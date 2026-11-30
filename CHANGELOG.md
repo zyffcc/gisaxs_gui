@@ -192,6 +192,13 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
 
 ### Release preparation — Windows and macOS
 
+- **Physics and Methods 12.4: a size–spacing exponent for the grains on Si, and four tested alternatives.** The
+  interference function of a grain size R_j can be taken at the spacing D (R_j/R_m)^γ_D, between the local
+  monodisperse approximation (γ_D = 1) and one spacing for all sizes (γ_D = 0), with γ_D fitted in every window. In
+  whole-run fits of the Si reference scans it lowered the deviation of both metals; it is in the analysis source and
+  enters the package with its next build, not yet any trained family. One spacing for all sizes, the hard-disc
+  function in the paracrystal family's whole-run fits, a share of the footprint coated at a lower rate and a substrate
+  term from a separate bare-substrate scan were tested and are listed as not adopted.
 - **Physics and Methods 12.4: the forward model of Sputter as a library of its components.** What every system
   shares (deviance, the measured pre-state as substrate, layer stack, optics, exit-angle smear, the assembly of the
   model image), each component with its construction, parameters and bounds and the families that switch it on, the

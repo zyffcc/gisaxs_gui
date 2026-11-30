@@ -4267,7 +4267,7 @@ I_gr is the scattering of the metal (grains, small islands, large clusters I_L, 
 I_gr(α_f, q) = r_e² |ρ_M|² n Σ_j w_j |Σ_n P_n σ(R_j r(z_n) / R, q)|² S(q; D R_j / R_m),   σ(r, q) = 2π r² J₁(q r)/(q r)      (12.7)
 ```
 
-n = η / ⟨πR²⟩ the number density and D = R_m √(2π / (√3 η)) the spacing; the interference function is taken at the local spacing D R_j / R_m of each size (local monodisperse approximation; Renaud et al., 2009). S is the radial paracrystal
+n = η / ⟨πR²⟩ the number density and D = R_m √(2π / (√3 η)) the spacing; the interference function is taken at the local spacing D R_j / R_m of each size (local monodisperse approximation; Renaud et al., 2009); with the size–spacing exponent (table below) it is taken at D (R_j / R_m)^γ_D instead. S is the radial paracrystal
 
 ```text
 S(q) = (1 − F²) / (1 − 2F cos(qD) + F²),   F = exp(−(q ω D)² / 2)                                  (12.8)
@@ -4297,6 +4297,7 @@ I_fl(α_f) = ε P μ_abs h Ē_i (ω / 4π) Ē_f(α_f)                           
 | Component (term in **Components**) | Object and construction | Parameters (bounds) | Status, families |
 |---|---|---|---|
 | Grains and islands (*grains*) | Columnar grains and small islands, equations (12.7)–(12.8) | ln R [ln 0.5, ln 60] nm, s [0.05, 0.6], η [0.15, 0.98], f_cap [0, 1], ω [0.05, 0.6], s_H [0, 0.4]; ln R_s [ln 0.5, ln 4] nm, ln a_s [ln 0.3, ln 2], c_s [0, 0.6], ω_s [0.15, 0.6] | In use, all grain families; hard disc in `si_p3h`, `si_u1`; s_H in the Si families |
+| Size–spacing exponent (changes *grains*) | Size class R_j scatters with the interference function at the spacing D (R_j / R_m)^γ_D instead of D R_j / R_m; γ_D = 1 is the local monodisperse approximation, γ_D = 0 one spacing for all sizes, γ_D fitted in every window | γ_D [0, 1] | Tested on the Si reference scans (whole-run fits): lower deviation for both metals, and the coalescence range of Au no longer depends on the start; implemented in the analysis source (`IAM_SQ=gamma`, analysis commit 38040fb9), not yet in this package or a trained family |
 | Continuous base layer (in the fields and Γ, no term of its own) | Laterally uniform metal under the grains, thickness t_b = f_b h / r_b at relative density r_b; the grains get (1 − f_b) h | f_b [0, 0.98], r_b [0.5, 1] | In use, all grain families |
 | Large clusters (*large clusters*) | Flat hemispheroids (R_L, a_L, log-normal width 0.3) without positional order (S = 1), number f_L h / V_L; field products softened vertically by exp(−s_L² (±k_iz ± k_fz)² / 2); own smear σ_L | ln R_L [ln 10, ln 80] nm, ln a_L [ln 0.05, ln 1], ln f_L [ln 10⁻⁴, ln 0.8], s_L [0, 3] nm, σ_L [0, 0.3]° | In use, all grain families; σ_L in the polymer and Cu families |
 | Film term (*film*) | Equation (12.9) | ln R_P [ln 8, ln 150] nm (from ln 2 in the self-affine form), ln A_P [ln 10⁻⁶, ln 5], H_f [0, 1] | In use, all grain families; self-affine in `cu_p5`, `cu_u1` |
@@ -4351,6 +4352,10 @@ The networks predict every free parameter of their family (27 for Si, 25 for Ag 
 | Composite base layer with metal domains (*domains*) | Cu on polymer films | Rejected in the joint fit (it was not taken up in enough windows and did not lower the deviation enough) |
 | Dense film with narrow through-gaps instead of tall narrow grains | Cu on polymer films | Rejected in every window |
 | Lateral variation of the film thickness | Cu on polymer films | Rejected |
+| One spacing for all sizes of a window (γ_D = 0 throughout) | Si | Worse in whole-run fits; replaced by the fitted size–spacing exponent |
+| Hard-disc interference function in whole-run fits of the paracrystal family | Si | Worse on the reference scans (the per-window family `si_p3h` keeps it) |
+| A share of the footprint coated at a lower rate (the run as a mixture of one homogeneous run at reduced amounts), as the origin of the late change at large lateral scales | Si | Rejected: the mixture fits worse than a single amount, and its large-scale change comes early |
+| The substrate term from a bare-substrate scan taken before the run instead of the run's own pre-deposition frames | Si | Rejected: the two optical environments are still needed, and one reference scan fits much worse |
 | A thin film without base layer; an incidence or exit angle offset; non-wetting truncated-sphere grains; a scaled or mixed optical density of the metal layer; a thicker, sparser base | Si | Rejected (the angle offset only compensated a metal amount that was too low) |
 | q_z-corrected cluster terms on porous TiO₂ (four-channel DWBA with the slices' k_z; the clusters' height phase on the cap) | Au, Ag on TiO₂ | Passed the comparison with BornAgain; available, not in the shipped networks |
 | A waveguide in cap and porous layer | Au on TiO₂ | Withdrawn: the peak it was to explain was specular leakage into a coarse low-q cell |
@@ -4365,7 +4370,7 @@ The networks predict every free parameter of their family (27 for Si, 25 for Ag 
 - Ag on polymers in coalescence: the model's dominant size lies well above the lateral scale read from the data.
 - Strong diffuse scattering at low q_y reaching high exit angles from the first window on some Ag on PS samples: outside what the polymer networks were trained on.
 - Some Au scans on porous TiO₂: the model's Yoneda maximum is sharper than the measured one, and an early peak at high q_y is missing; the joint fit lowers their deviation little.
-- On Si, the optical density at large lateral scales can rise later than at small ones; not modelled.
+- On Si, the optical density at large lateral scales can rise later than at small ones; the two optical environments describe it phenomenologically, and a lower rate on part of the footprint and the choice of the pre-state are ruled out as its origin (table *Not adopted*).
 - An Au amount above the registered one on Si cannot be told from the uncertainty of Au's f₁ next to its L₃ edge at 12 keV.
 - On TiO₂ small steps at low α_f come from the slice grid (a model artefact), and for Au the split between clusters on the cap and the pore network is not determined.
 
