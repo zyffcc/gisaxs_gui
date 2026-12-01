@@ -18,7 +18,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import numpy as np
 import pytest
-from PyQt5.QtCore import QCoreApplication, QEventLoop, QThread, QTimer
+from PyQt5.QtCore import QThread
 from PyQt5.QtWidgets import QApplication
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,42 +69,6 @@ def test_a_pool_task_can_call_lapack_and_save_a_figure(tmp_path: Path) -> None:
         assert results["inverse"] == pytest.approx(0.5) and results["picture"] > 0
     finally:
         tasks.shutdown()
-
-
-def test_the_prediction_threads_ask_for_the_stack_and_can_compute() -> None:
-    from src.gimap.features.prediction.presentation.image_worker import PredictionImageLoader
-    from src.gimap.features.prediction.presentation.prediction_worker import PredictionWorker
-
-    _app()
-
-    class Model:  # what the workers call: here both invert a matrix on their thread
-        state = None
-
-        def load_stack(self, _path, _count):
-            raise AssertionError("not started in this test")
-
-        def prepare_input(self, _image, _module):
-            from types import SimpleNamespace
-
-            return SimpleNamespace(values=_invert(), steps=())
-
-        def predict_prepared(self, values, _module, _path, _steps):
-            return values
-
-    loader = PredictionImageLoader(Model())
-    assert loader.stackSize() == ENOUGH
-    worker = PredictionWorker(Model(), image=None, typed_module=None, model_path="model.h5", run_id=7)
-    assert worker.stackSize() == ENOUGH
-    finished: list[tuple] = []
-    worker.prediction_finished.connect(lambda *values: finished.append(values))
-    loop = QEventLoop()
-    worker.finished.connect(loop.quit)
-    QTimer.singleShot(30000, loop.quit)
-    worker.start()
-    loop.exec_()
-    assert worker.wait(5000)
-    QCoreApplication.processEvents()
-    assert finished and finished[0][0] == 7 and finished[0][3] == "" and finished[0][2] == pytest.approx(0.5)
 
 
 def _threads_without_a_stack(path: Path) -> list[int]:

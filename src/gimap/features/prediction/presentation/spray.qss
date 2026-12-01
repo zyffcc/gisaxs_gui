@@ -1,0 +1,52 @@
+QFrame#sprayCommandBar,
+QFrame[sprayCard="true"] {
+    background: @surface@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+QLabel#sprayFolder {
+    color: @text@;
+    font-weight: 600;
+    padding: 0 4px;
+}
+
+QLabel[sprayChip="true"] {
+    color: @text_muted@;
+    background: @surface_alt@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+    padding: 2px 9px;
+}
+
+QLabel[sprayChip="true"][state="ok"] {
+    color: @success@;
+    background: @success_soft@;
+    border-color: @success_border@;
+}
+
+QLabel[sprayChip="true"][state="busy"] {
+    color: @info@;
+    background: @info_soft@;
+    border-color: @info_border@;
+}
+
+QLabel[sprayChip="true"][state="warn"] {
+    color: @warning@;
+    background: @warning_soft@;
+    border-color: @warning_border@;
+}
+
+QLabel[sprayChip="true"][state="error"] {
+    color: @danger@;
+    background: @danger_soft@;
+    border-color: @danger_border@;
+}
+
+QLabel#sprayDecision {
+    color: @info@;
+    background: @info_soft@;
+    border: 1px solid @info_border@;
+    border-radius: 6px;
+    padding: 5px 8px;
+}

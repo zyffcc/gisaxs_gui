@@ -4,17 +4,17 @@
 - **Scope**: 探测器帧从读取、有效像素、校正、几何到曲线，再到 Fitting 的数据所有权与谱系；
   显示状态与科学数据的边界
 - **Related code**: `src/gimap/shared/detector_io/`（NeXus / HDF5：`nexus_layout.py`、`nexus_modules.py`、`nexus_datasets.py`、
-  `nexus_reading.py`、`nexus_metadata.py`、`nexus_files.py`）、`src/gimap/shared/signed_cut.py`、`src/gimap/shared/geometry/`、
-  `src/gimap/features/analyze/domain/`（`validity.py`、`bad_pixels.py`、`preprocess.py`、`corrections.py`、`intensity.py`、
+  `nexus_reading.py`、`nexus_metadata.py`、`nexus_files.py`）、`src/gimap/shared/signed_cut.py`、`src/gimap/shared/bad_pixels.py`、`src/gimap/shared/geometry/`、
+  `src/gimap/features/analyze/domain/`（`validity.py`、`preprocess.py`、`corrections.py`、`intensity.py`、
   `binning.py`、`gisaxs.py`、`giwaxs.py`、`symmetry.py`）、`src/gimap/features/analyze/application/frame_preprocessing.py`、
   `use_cases.py`、`export_record.py`、
   `src/gimap/features/analyze/infrastructure/adapters/csv_export.py`、
   `src/gimap/features/fitting/infrastructure/adapters/local_files.py`、
   `src/gimap/features/fitting/presentation/view_binding.py`、
-  `src/gimap/features/prediction/infrastructure/adapters/module_preprocessing.py`
+  `src/gimap/features/prediction/infrastructure/frames.py`、`src/gimap/features/prediction/domain/spray/`
 - **Related tests**: `tests/test_analyze_domain.py`、`tests/test_analyze_frames_and_center.py`、
   `tests/test_analyze_fit_input_contract.py`、`tests/test_analyze_workspace.py`、
-  `tests/test_stable_metadata_ui.py`、`tests/test_prediction_adapters.py`、`tests/test_bad_pixels.py`、
+  `tests/test_stable_metadata_ui.py`、`tests/test_spray_files.py`、`tests/test_spray_model.py`、`tests/test_bad_pixels.py`、
   `tests/test_intensity_corrections.py`、`tests/test_curve_quality.py`
 - **Last verified**: 2026-11-01（帧的准备、曲线的 σ 两节对照 `frame_preprocessing.py`、`binning.py`、`export_record.py`）；
   读取、帧、导出与交接、两半各节 2026-10-14；其余沿用 2026-09-28
@@ -81,7 +81,7 @@ flowchart LR
 每一步的公式与假设见 Physics Manual §4.4–4.9 与第 5 章。顺序：
 
 1. 探测器自己的无效像素（读取器掩膜、缝隙码；`valid_pixels`）。
-2. 帧中找到的坏像素（`domain/bad_pixels.py`：孤立的热像素、死像素（只在计数帧上判断）、缺陷行 / 列上零散的亮像素；
+2. 帧中找到的坏像素（`shared/bad_pixels.py`：孤立的热像素、死像素（只在计数帧上判断）、缺陷行 / 列上零散的亮像素；
    Mask 步骤或设置 `analyze.bad_pixels` 可关）。
 3. 画的掩膜与掩膜文件（`domain/preprocess.rasterize`、`_file_mask`）。
 4. 背景：`frame − scale × background`，两帧都有效的像素才有效；背景帧按文件版本缓存一次。
@@ -194,39 +194,20 @@ CurvePlot 的 log 轴与图例都属于显示状态：
 - 不触发重新分析（拖动带、拾取中心、改校正除外——它们是科学输入，会重新分析）；
 - q map 视图是同一校正后数据在规范几何下的投影，显示用下采样不得进入曲线或导出。
 
-## 2D Prediction module preprocessing
+## 2D Prediction：喷涂过程的分析
 
-Prediction 的 detector input 与 Analyze 是两个明确的 workflow。Prediction 加载单张 CBF 或先求和
-一个 stack，然后只执行一次所选 module 的 preprocessing entry；它不复用界面显示数组，也不在
-TensorFlow worker 中再次预处理。
+帧用 Analyze 的读取器读取（`shared/detector_io`），保留存储值。几何是数据文件夹里唯一的 `.poni`，没有时用匹配的仪器配置；
+每帧的 α_i 优先取自文件头或旁文件。像素归入 k_z = k₀ sin α_f 和 q_y 的单元，角度和 q 与 Analyze 一样来自 `grazing_q_map`
+（规范像素坐标），所以每个像素的位置只有一种算法（`tests/test_spray_model.py` 逐像素核对训练工具的映射）。
 
-每个 Prediction module 的 `module.yaml` 是预处理顺序和参数的唯一事实来源：
+- 缝隙、掩膜、坏像素（`shared/bad_pixels`，与 Analyze 相同）、达到 10⁶ 计数的像素、镜面反射点和阴影都不使用；数量写入记录。
+- 单元保存计数 Y 和曝光 E（像素数 × 秒），不做平场、归一化或强度校正，也不插值；拟合直接比较计数，方差包括计数噪声、模型误差和
+  裸基底帧的噪声。
+- 裸基底是测量的帧，不从帧中减去；模型只改变它受样品影响的部分。只有在硅片上没有裸基底帧时，才用模型计算基底。
+- 网络的输入按训练时的方式准备，包括每个单元的像素数与按面积应有的像素数之比（单元可能比一个像素窄）。显示用的图样不进入计算。
+- 网络只提出估计，拟合决定数值；显示和记录都写明数值来自哪一个。单位在页面和记录中写明：q 用 nm⁻¹，长度用 nm。
 
-- `steps` 按声明顺序执行，重复步骤也必须重复执行并在诊断快照中区分；
-- `params` 原样传给 module-owned entry，crop、resize interpolation、invalid replacement、log scaling、
-  mask 和 cut 都属于模型输入契约；
-- 声明的 mask 缺失、shape 不兼容、未知步骤或不支持的 interpolation 必须明确失败，禁止静默换成另一套
-  算法后继续预测；
-- preprocessing step preview 可以把 `-1` sentinel 隐藏为无效像素以避免颜色误导，但送入模型和 export
-  的数组必须保持原数值。
-
-`Gold on Silicon 15nm (DESY P03)` 模块与训练/验证 preprocessing 对齐：crop 后通过
-`scipy.ndimage.zoom(order=0)` 缩放到 256×256，再处理 invalid，并在 normalization 前应用 detector
-mask 和 column cut；随后使用排除指定 detector bands 后的正最大值执行
-`log(e · intensity / max + eps)`，再应用一次相同 mask、column cut 和 bottom row cut，确保 log 产生的
-无效值仍为训练约定的 `-1`。该模型会把空间特征展开到 dense layer，因此 nearest 与 bilinear 不是
-可互换的显示选择，而是会改变预测结果的科学配置。
-
-模块的联合分布 output 必须在 `module.yaml` 声明 matrix row/column 对应的物理量、单位与范围；domain
-沿与该声明正交的维度计算 marginal，presentation 不得硬编码或猜测轴方向。Au SavedModel 的 matrix
-row 是 `R=0.05–15 nm`，column 在训练 bundle 中是半高度 `h=0.05–15 nm`；对用户和论文图展示时转换为
-完整高度 `H=2h=0.1–30 nm`，但不得 transpose 或修改模型输出概率。
-
-没有声明的轴只是显示占位（0.05–15 nm），轴记录里为 `declared: false`；SEM 对比只接受 module 声明了
-`key: r`、`unit: nm`、`min` 和 `max` 的 row 轴（`array_contracts.normalize_prediction_output`、
-`presentation/bindings/sem_comparison.py`）。`module.yaml` 是程序文件，运行时只读：用户用 Import model...
-选的模型文件夹记在用户偏好 `prediction.model_paths`（按 module id，没有 id 时按文件夹名），载入时优先于
-`model.model_path`（`infrastructure/adapters/model_paths.py`）。
+方法见《物理与方法》13.4 节。
 
 ## XRR
 

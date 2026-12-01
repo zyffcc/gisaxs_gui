@@ -1,26 +1,20 @@
-"""Cross-workspace parameter coordination at the application composition boundary."""
+"""Fitting's parameters and stored model in a file (File ▸ Fitting Parameters)."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import logging
 
 from .project_parameters import LoadProjectParameters, SaveProjectParameters
 
+logger = logging.getLogger(__name__)
+
 
 class WorkspaceParameterCoordinator:
-    """Coordinate public parameter APIs without knowing feature internals."""
+    """Read and write Fitting's parameters through its public API, without knowing its internals. Parts of older
+    files for pages that are gone are left alone."""
 
-    def __init__(
-        self,
-        *,
-        repository,
-        fitting,
-        prediction,
-        status: Callable[[str], None],
-    ):
+    def __init__(self, *, repository, fitting):
         self.fitting = fitting
-        self.prediction = prediction
-        self.status = status
         self._load = LoadProjectParameters(repository) if repository is not None else None
         self._save = SaveProjectParameters(repository) if repository is not None else None
 
@@ -34,7 +28,6 @@ class WorkspaceParameterCoordinator:
             }
             if hasattr(self.fitting, "model_params_manager")
             else {},
-            "gisaxs_predict": self.prediction.get_parameters(),
         }
 
     def load(self, file_path) -> bool:
@@ -45,43 +38,28 @@ class WorkspaceParameterCoordinator:
             if "fitting" in parameters:
                 self.fitting.set_parameters(parameters["fitting"])
             self._restore_fitting_model_parameters(parameters)
-            if "gisaxs_predict" in parameters:
-                self.prediction.set_parameters(parameters["gisaxs_predict"])
-            self.status(f"Parameters loaded from {file_path} successfully")
             return True
         except Exception as exc:
-            self.status(f"Failed to load parameters: {exc}")
+            logger.exception("The parameters of %s could not be loaded: %s", file_path, exc)
             return False
 
     def save(self, file_path) -> bool:
         try:
             if self._save is None:
                 raise RuntimeError("Project parameter storage is unavailable")
-            saved_path = self._save.execute(file_path, self.snapshot())
-            self.status(f"Parameters saved to {saved_path} successfully")
+            self._save.execute(file_path, self.snapshot())
             return True
         except Exception as exc:
-            self.status(f"Failed to save parameters: {exc}")
+            logger.exception("The parameters could not be saved to %s: %s", file_path, exc)
             return False
 
     def validate(self) -> list[tuple[str, bool, str]]:
-        results = []
-        for name, runtime in (
-            ("Fitting parameters", self.fitting),
-            ("GISAXS prediction parameters", self.prediction),
-        ):
-            if hasattr(runtime, "validate_parameters"):
-                is_valid, message = runtime.validate_parameters()
-                results.append((name, is_valid, message))
-        return results
+        if not hasattr(self.fitting, "validate_parameters"):
+            return []
+        return [("Fitting parameters", *self.fitting.validate_parameters())]
 
     def reset(self) -> None:
-        for runtime in (
-            self.fitting,
-            self.prediction,
-        ):
-            runtime.reset_to_defaults()
-        self.status("All parameters have been reset to default values")
+        self.fitting.reset_to_defaults()
 
     def _restore_fitting_model_parameters(self, parameters: dict) -> None:
         model_parameters = parameters.get("fitting_model_parameters") or {}

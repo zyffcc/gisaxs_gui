@@ -33,6 +33,7 @@ WORKER_MODULES = (
     "src.gimap.integrations.bornagain",
     "src.gimap.integrations.bornagain.worker",
     "src.gimap.integrations.tensorflow.worker",
+    "src.gimap.features.prediction.infrastructure.worker",
     "src.gimap.features.xrr.infrastructure.workers",
     "src.gimap.features.analyze.infrastructure.frame_workers",
     "src.gimap.features.fitting.infrastructure.adapters.workflow_v5",

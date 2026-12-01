@@ -1,4 +1,4 @@
-"""Shell widgets of the main window: page stack, menu bar and status bar.
+"""Shell widgets of the main window: page stack and menu bar (every page has its own status line).
 
 Feature pages replace the ``*PageHost`` placeholders of ``mainWindowWidget``;
 the composition root puts the navigation sidebar in front of
@@ -30,15 +30,15 @@ class MainWindowView(object):
             QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding
         )
 
-        self.gisaxsPredictPageHost = QtWidgets.QWidget()
-        self.gisaxsPredictPageHost.setObjectName("gisaxsPredictPageHost")
-        self.mainWindowWidget.addWidget(self.gisaxsPredictPageHost)
         self.gisaxsFittingPageHost = QtWidgets.QWidget()
         self.gisaxsFittingPageHost.setObjectName("gisaxsFittingPageHost")
         self.mainWindowWidget.addWidget(self.gisaxsFittingPageHost)
         self.comparePageHost = QtWidgets.QWidget()
         self.comparePageHost.setObjectName("comparePageHost")
         self.mainWindowWidget.addWidget(self.comparePageHost)
+        self.predictPageHost = QtWidgets.QWidget()
+        self.predictPageHost.setObjectName("predictPageHost")
+        self.mainWindowWidget.addWidget(self.predictPageHost)
         self.analyzePageHost = QtWidgets.QWidget()
         self.analyzePageHost.setObjectName("analyzePageHost")
         self.mainWindowWidget.addWidget(self.analyzePageHost)
@@ -49,12 +49,9 @@ class MainWindowView(object):
         self.menubar = QtWidgets.QMenuBar(MainWindow)
         self.menubar.setObjectName("menubar")
         MainWindow.setMenuBar(self.menubar)
-        self.statusbar = QtWidgets.QStatusBar(MainWindow)
-        self.statusbar.setObjectName("statusbar")
-        MainWindow.setStatusBar(self.statusbar)
 
         self.retranslateUi(MainWindow)
-        self.mainWindowWidget.setCurrentIndex(2)
+        self.mainWindowWidget.setCurrentIndex(0)
         QtCore.QMetaObject.connectSlotsByName(MainWindow)
 
     def retranslateUi(self, MainWindow):

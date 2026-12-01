@@ -13,55 +13,11 @@ outside the map.
 
 from __future__ import annotations
 
-import csv
-from dataclasses import dataclass
-from pathlib import Path
 from typing import Optional, Sequence
 
 import numpy as np
 
-from .series_times import _seconds
-
-TIME_COLUMNS = ("utc", "time", "timestamp", "datetime", "date")
-LABEL_COLUMNS = ("label", "event", "pulse", "name")
-NO_TIME_COLUMN = "{name} has no time column (utc, time, timestamp, datetime or date) with ISO times."
-NO_EVENTS = "{name} holds no event with a time."
-
-
-@dataclass(frozen=True)
-class Event:
-    label: str
-    seconds: float
-    """Seconds since the epoch (a time without a zone taken as local time)."""
-    text: str
-    """The time as the file writes it."""
-
-
-def read_events(path: Path) -> tuple[Event, ...]:
-    """The events of a CSV file, in time order (``ValueError`` with the reason when there are none)."""
-    path = Path(path)
-    with open(path, newline="", encoding="utf-8-sig") as handle:
-        rows = list(csv.reader(handle))
-    if not rows:
-        raise ValueError(NO_EVENTS.format(name=path.name))
-    header = [cell.strip().casefold() for cell in rows[0]]
-    time_index = next((header.index(name) for name in TIME_COLUMNS if name in header), None)
-    if time_index is None:
-        raise ValueError(NO_TIME_COLUMN.format(name=path.name))
-    label_index = next((header.index(name) for name in LABEL_COLUMNS if name in header), None)
-    events = []
-    for number, row in enumerate(rows[1:], start=1):
-        if len(row) <= time_index:
-            continue
-        seconds = _seconds(row[time_index].strip())
-        if seconds is None:
-            continue
-        label = row[label_index].strip() if label_index is not None and len(row) > label_index else ""
-        events.append(Event(label or str(number), float(seconds), row[time_index].strip()))
-    if not events:
-        raise ValueError(NO_EVENTS.format(name=path.name))
-    return tuple(sorted(events, key=lambda event: event.seconds))
-
+from src.gimap.shared.events import NO_EVENTS, NO_TIME_COLUMN, Event, read_events, stamp_seconds
 
 def first_row_time(series) -> Optional[float]:
     """Seconds since the epoch of the map's first row, from its file time or header time stamp (``None``: the map
@@ -70,7 +26,7 @@ def first_row_time(series) -> Optional[float]:
         return None
     fact = series.facts[0]
     for text in ((fact.file_time if series.time_from == "file_times" else ""), fact.timestamp, fact.file_time):
-        seconds = _seconds(text) if text else None
+        seconds = stamp_seconds(text) if text else None
         if seconds is not None:
             return float(seconds)
     return None

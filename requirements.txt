@@ -1,6 +1,6 @@
 # The core of GIMaP: Analyze, Geometry Calibration, Fitting, Series, Batch Export, the automatic analysis,
 # XRR, Sputter and SEM. Optional parts have their own files:
-#   requirements-tensorflow.txt  2D Prediction and Trainset training
+#   requirements-tensorflow.txt  TensorFlow, for research training only
 #   requirements-bornagain.txt   BornAgain simulations (Trainset, the Sputter reference)
 #   requirements-ai.txt          Process with AI (Claude, DeepSeek, Qwen, OpenAI, local models)
 #   requirements-full.txt        all of them (what the portable packages contain)

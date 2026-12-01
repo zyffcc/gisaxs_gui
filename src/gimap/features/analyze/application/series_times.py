@@ -1,7 +1,7 @@
 """The times of the rows of a Series map (``series_times``), also of rows that arrive one after another (``RowTimes``).
 
 Read from all its rows at every drawing, the times of a live map of 50 000 rows took 0.08 s of a busy computer, and
-0.3 s once the time stamps read before no longer fitted in the cache of ``_text_seconds`` (a file time of its own for
+0.3 s once the time stamps read before no longer fitted in the cache of ``stamp_seconds`` (a file time of its own for
 every frame: about 60 000 rows, 1.7 hours at 10 frames a second), longer with every row more. ``RowTimes`` reads the
 time stamps of a row once, when it arrives, and keeps what each way of reading the times found of the rows so far;
 which way is used still depends on all the rows. ``series_times`` is ``RowTimes`` of all the rows: a map made whole
@@ -10,44 +10,18 @@ and a map grown have the same times, value for value.
 
 from __future__ import annotations
 
-import re
-from datetime import datetime
-from functools import lru_cache
 from typing import Optional, Sequence
 
 import numpy as np
+
+from src.gimap.shared.events import stamp_seconds as _seconds
 
 from ..domain.series_map import RowFacts
 
 FILE_TIME_AGREEMENT_S = 1.5
 """How far the files' modification times may stray from their header time stamps (whole seconds, plus writing)."""
 
-_STAMP = re.compile(
-    r"(?P<moment>\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?)(?:[.,](?P<fraction>\d+))?\s*"
-    r"(?P<zone>Z|[+-]\d{2}(?::?\d{2})?)?")
 _NOT_SEEN = object()
-
-
-def _seconds(stamp: str) -> Optional[float]:
-    """Seconds of an ISO time stamp, also as detectors write it: “+0200” for “+02:00” (the P03 Lambda), “Z”, a
-    space for the “T”, a fraction of any length (Python 3.10 reads only 3 or 6 digits and “+HH:MM”)."""
-    return _text_seconds(str(stamp or "").strip())
-
-
-@lru_cache(maxsize=1 << 16)
-def _text_seconds(text: str) -> Optional[float]:
-    """``_seconds`` of a stripped text, kept (a map made whole again reads the time stamps of all its rows)."""
-    found = _STAMP.fullmatch(text)
-    if found is not None:
-        zone = found["zone"] or ""
-        zone = "+00:00" if zone == "Z" else (zone if len(zone) != 5 else f"{zone[:3]}:{zone[3:]}")
-        zone = f"{zone}:00" if len(zone) == 3 else zone
-        fraction = f".{found['fraction'][:6].ljust(6, '0')}" if found["fraction"] else ""
-        text = found["moment"].replace(" ", "T") + fraction + zone
-    try:
-        return datetime.fromisoformat(text).timestamp() if text else None
-    except ValueError:
-        return None
 
 
 class _PerFrame:

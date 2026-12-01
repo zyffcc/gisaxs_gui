@@ -43,6 +43,7 @@ from .zh_tips_fitting import TIPS_FITTING_ZH
 from .zh_tips_tools import TIPS_TOOLS_ZH
 from .zh_tips_labs import TIPS_LABS_ZH
 from .zh_review import REVIEW_ZH
+from .zh_spray import SPRAY_ZH
 
 ZH = {
     # -- menus --------------------------------------------------------------------------
@@ -52,11 +53,6 @@ ZH = {
     "&Help": "帮助(&H)",
     "&Open Data…": "打开数据(&O)…",
     "Open &Folder…": "打开文件夹(&F)…",
-    "&Load Workspace Parameters…": "载入工作区参数(&L)…",
-    "&Save Workspace Parameters As…": "工作区参数另存为(&S)…",
-    "Load the parameters of Fitting and the Labs from a JSON file (Analyze keeps its own set-up: Export ▸ Load Settings…)":
-        "从 JSON 文件载入拟合和 Labs 的参数（分析有自己的设置：导出 ▸ 载入设置…）",
-    "Save the parameters of Fitting and the Labs to a JSON file": "把拟合和 Labs 的参数保存为 JSON 文件",
     "Open &Recent": "最近打开(&R)",
     "No recent data": "没有最近的数据",
     "Clear the List": "清空列表",
@@ -131,8 +127,6 @@ ZH = {
     "Log": "对数",
     "Log I": "对数 I",
     "Log q": "对数 q",
-    "Log X": "对数 X",
-    "Log Y": "对数 Y",
     "Log scale": "对数坐标",
     "Auto levels": "自动色阶",
     "Levels": "色阶",
@@ -310,9 +304,7 @@ ZH = {
         "选择组分和全局参数，绘制模型并精修，或让一维预测来拟合曲线。",
     "Inspect the experimental curve alone or compare it with the current model.": "单独查看实验曲线，或与当前模型比较。",
     "Run a manual or AI-assisted fit to compare\nmeasured data and the fitted curve.": "运行手动或 AI 辅助拟合，\n比较测量数据与拟合曲线。",
-    "Export result...": "导出结果...",
     "Export results…": "导出结果…",
-    "Export input...": "导出输入...",
     "Export Output...": "导出输出...",
     "Export Plot…": "导出曲线图…",
     "Export Data…": "导出数据…",
@@ -351,7 +343,6 @@ ZH = {
     "View parameters used…": "查看所用参数…",
     "Save analysis settings": "保存分析设置",
     "Process sequence": "处理序列",
-    "Open batch results": "打开批量结果",
     "Open curve heatmap": "打开曲线热图",
     "Open trend monitor": "打开趋势监视",
     "Inspect trends, the curve heatmap and the persistent session cache.": "查看趋势、曲线热图和持久会话缓存。",
@@ -373,8 +364,6 @@ ZH = {
     "Idle": "空闲",
     "Current curve: -": "当前曲线：-",
     "No processed curves yet": "还没有处理过的曲线",
-    "No batch result selected": "未选择批量结果",
-    "Batch results": "批量结果",
     "Run Log": "运行日志",
     "Clear session cache": "清除会话缓存",
     "Open cache folder": "打开缓存文件夹",
@@ -405,7 +394,6 @@ ZH = {
     "Refresh": "刷新",
     "Details": "详情",
     "Close": "关闭",
-    "Browse Models": "浏览模型",
     "Status: Ready": "状态：就绪",
     "Waiting for data": "等待数据",
     "Width": "宽度",
@@ -416,7 +404,6 @@ ZH = {
     "Source": "来源",
     "Samples": "样本",
     "Input": "输入",
-    "Output": "输出",
     "Output folder": "输出文件夹",
     "Preview": "预览",
     "Process": "处理",
@@ -428,8 +415,6 @@ ZH = {
     "Normalize": "归一化",
     "Smoothing": "平滑",
     "Colormap": "色图",
-    "Colormap:": "色图：",
-    "Color Scale:": "色标：",
     "Zoom": "缩放",
     "Intensity": "强度",
     "Distance (mm)": "距离（mm）",
@@ -447,36 +432,15 @@ ZH = {
     "Warning": "警告",
     "Error": "错误",
     # -- labs: 2D prediction ---------------------------------------------------------------
-    "Prediction workbench": "预测工作台",
-    "Import detector data, load a compatible model, then run prediction.": "导入探测器数据，载入兼容模型，然后运行预测。",
-    "Import data": "导入数据",
-    "Import model": "导入模型",
-    "Import model...": "导入模型...",
-    "1. Import data": "1. 导入数据",
-    "2. Import model": "2. 导入模型",
-    "3. Predict": "3. 预测",
-    "Single file": "单个文件",
-    "Folder batch": "文件夹批量",
-    "Choose GISAXS File": "选择 GISAXS 文件",
-    "Choose Folder": "选择文件夹",
     "Choose detector file": "选择探测器文件",
     "Choose data folder": "选择数据文件夹",
     "Choose a detector file or folder batch to begin.": "选择一个探测器文件或文件夹批量开始。",
     "Import data to begin.": "导入数据开始。",
     "Import data first": "请先导入数据",
-    "Prediction canvas": "预测画布",
-    "Prediction setup": "预测设置",
-    "Model: Not loaded": "模型：未载入",
     "No model loaded or selected": "未载入或未选择模型",
-    "Input: Missing": "输入：缺失",
-    "Not loaded": "未载入",
     "Load model": "载入模型",
-    "Model Library": "模型库",
-    "Run / Prediction": "运行 / 预测",
-    "Results / Preview": "结果 / 预览",
     "Export prediction CSV": "导出预测 CSV",
     "Import a detector file or folder batch\nto preview the GISAXS input.": "导入探测器文件或文件夹批量\n以预览 GISAXS 输入。",
-    "Run prediction to display the generated\n2D result and parameter curve.": "运行预测以显示生成的\n二维结果和参数曲线。",
     # -- labs: trainset build ---------------------------------------------------------------
     "Trainset builder": "训练集构建器",
     "Design a simulated GISAXS dataset, validate it locally, then prepare training jobs.": "设计模拟 GISAXS 数据集，在本地验证，然后准备训练任务。",
@@ -593,5 +557,5 @@ ZH.update(TIPS_ANALYZE_ZH)
 ZH.update(TIPS_FITTING_ZH)
 ZH.update(TIPS_TOOLS_ZH)
 ZH.update({**TIPS_LABS_ZH, **REVIEW_ZH})
-ZH.update(FEATURES_ZH)
+ZH.update({**FEATURES_ZH, **SPRAY_ZH})
 __all__ = ["ZH"]

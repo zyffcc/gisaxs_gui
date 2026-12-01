@@ -14,8 +14,6 @@ _EXPORTS = {
         "AdvancedSection", "CurvePlot", "DetectorView", "EmptyState", "ErrorBanner", "FilePicker", "JobStatus",
         "ParameterSection", "PlotPanel", "ScientificImageViewer", "ResultTable", "SafeWheelComboBox",
         "SafeWheelDoubleSpinBox", "SafeWheelInputFilter", "SafeWheelSpinBox", "install_safe_wheel_behavior")},
-    "CardContentResizeHandle": ".collapsible_card",
-    "CollapsibleCardFrame": ".collapsible_card",
     "NAVIGATION_ITEMS": ".navigation",
     "NavigationItem": ".navigation",
     "NavigationSidebar": ".navigation",

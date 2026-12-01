@@ -314,7 +314,7 @@ python main.py
 
 `requirements.txt` is the core: Analyze, Geometry Calibration, Fitting with Predict parameters, Series, Batch Export, the
 automatic analysis, XRR, Sputter and SEM. The optional parts have their own files: `requirements-tensorflow.txt`
-(2D Prediction, Trainset training), `requirements-bornagain.txt` (BornAgain simulations) and
+(TensorFlow, for research training only: no page of GIMaP needs it), `requirements-bornagain.txt` (BornAgain simulations) and
 `requirements-ai.txt` (Process with AI); `requirements-full.txt` installs everything. A function whose package is
 missing says which file to install.
 
@@ -343,8 +343,6 @@ GIMaP runs without these. Each is needed only for the function named.
 | An AI account or a local model | **Ask AI…**, **Tools ▸ Process with AI…** | The Python packages come with `requirements-ai.txt` (in `requirements-full.txt` and `Start_GIMaP.bat`); set up the AI in **Tools ▸ Settings… ▸ Assistant** (chapter 10) |
 | StarDist | Separating touching particles in **Tools ▸ SEM Particle Analysis…** | A separate Python environment with `requirements-sem-stardist.txt`, and a local model folder (chapter 9) |
 | The analysis package | **Analyze** and **Static Frames** of the Sputter workspace | Comes with GIMaP (`utils/sputter_client`); it needs no further Python package. **Choose Folder…** or `GIMAP_SPUTTER_CLIENT` use another one (section 8.1) |
-
-TensorFlow runs on the CPU; a GPU set-up is not configured.
 
 ### 2.4 Updating
 
@@ -442,8 +440,8 @@ For source installations on a Mac with Python 3.10 or 3.11, run `python -m pip i
 Frames… below it), the image in the middle, the curves on the right.*
 
 - **The sidebar** (left) holds the pages. *Workspaces*: **Start**, **Analyze**, **Fitting**,
-  **Compare**, **Sputter**. *Labs*: **2D Prediction**, the experimental machine-learning
-  tools. **« Collapse** at its foot (or `Ctrl+B`) reduces it to icons. `Ctrl+1` … `Ctrl+6` switch pages
+  **Compare**, **Sputter**. *Labs*: **2D Prediction**, the experimental analysis of
+  spray runs. **« Collapse** at its foot (or `Ctrl+B`) reduces it to icons. `Ctrl+1` … `Ctrl+6` switch pages
   in this order: Start, Analyze, Fitting, Compare, Sputter, 2D Prediction (so Sputter
   is `Ctrl+5`).
 - **The menu bar**: **File, Edit, View, Analyze, Fitting, Tools, Help** (section 3.6). The tool windows
@@ -543,7 +541,7 @@ spreadsheet.
 
 | Menu | Entries |
 |---|---|
-| File | Open Data… (`Ctrl+O`), Open Folder… (`Ctrl+Shift+O`), Open Recent, Open Project… (`Ctrl+Shift+P`), Save Project (`Ctrl+S`), Save Project As… (`Ctrl+Shift+S`), Labs Parameters ▸ Load… / Save As…, Exit |
+| File | Open Data… (`Ctrl+O`), Open Folder… (`Ctrl+Shift+O`), Open Recent, Open Project… (`Ctrl+Shift+P`), Save Project (`Ctrl+S`), Save Project As… (`Ctrl+Shift+S`), Fitting Parameters ▸ Load… / Save As…, Exit |
 | Edit | Undo (`Ctrl+Z`), Redo (`Ctrl+Y`; `Ctrl+Shift+Z` also works): the set-up in Analyze, the model in Fitting's Single analysis |
 | View | *Workspaces* and *Labs*: the pages (`Ctrl+1`…`Ctrl+6`), Collapse Sidebar (`Ctrl+B`), Full Screen (`F11`), Theme ▸ Light / Dark, Font Size ▸ Larger (`Ctrl++`) / Smaller (`Ctrl+-`) / Reset (`Ctrl+0`), Language ▸ English / 中文 |
 | Analyze | Run Automatic Analysis, Stop Automatic Analysis, Repeat Analysis (`F5`), Absolute Scale from a Standard…, Export Curves… (`Ctrl+E`), Batch Export… (`Ctrl+Shift+E`), Batch Export a Folder…, Send to Fitting, Send Both Cuts to Fitting, Send Series to Fitting…, Send Series to Compare, Set-up Files ▸ Save Settings… / Load Settings… / Save Cuts… / Load Cuts… / Save Masks… / Load Masks…, Figures ▸ Save Image… / Save q-Map Data… / Save View Data…, Tools ▸ Reproduce from Record…, Clear Frame List |
@@ -571,8 +569,8 @@ the folders GIMaP keeps, and the links to GitHub, the citation, the notices and 
 - The keys shown next to Undo, Redo, Repeat Analysis, Export Curves…, Batch Export… and Fit belong to
   the page: they act while that page has the keyboard focus (section 3.7). The menu entries work from
   any page.
-- *Labs Parameters* are the settings of 2D Prediction. The file also holds Fitting's model (the
-  particles and global parameters of the Single analysis). **Load…** replaces Fitting's model with the
+- *Fitting Parameters* are Fitting's options and its model (the particles and global parameters of the
+  Single analysis) as a file. **Load…** replaces Fitting's model with the
   one in the file, without asking, and keeps it as the stored model; save a project first if you need
   the current model. Analyze keeps its own set-up in settings files
   (**Analyze ▸ Set-up Files ▸ Save Settings… / Load Settings…**, also in the page's **Export** menu and
@@ -639,8 +637,8 @@ A project (`.gimap`, a JSON file) reopens a sample as it was left:
   Frames), scan/mask/output paths and the reference to the result folder shown (the result is not copied). A project
   of an older version keeps its geometry; its result of the earlier method (Predict) is not opened.
 
-**File ▸ Labs Parameters ▸ Save As…** saves the 2D Prediction settings, with Fitting's model, in a file of
-their own. An older project without Sputter resets that workspace to its empty form.
+**File ▸ Fitting Parameters ▸ Save As…** saves Fitting's options and model in a file of their own. 2D Prediction
+keeps its options by itself, and each analysis writes its own record (section 11.1). An older project without Sputter resets that workspace to its empty form.
 
 **File ▸ Save Project** (`Ctrl+S`) writes it; the first time it asks where (next to the first frame
 by default). **Open Project…**, the Start page's **Open Project…**, **Open Recent** (projects first)
@@ -1353,15 +1351,18 @@ so the watch takes at most half of the time.
 **Rehearsing a run without beamtime** (source checkout). `tools/beamline_sim.py` writes a synthetic spray run as
 ALS 7.3.3 writes it — Pilatus EDF frames with module gaps stored as 0 and `.txt` side files, 0.1 s frames during and
 after each spray pulse, 1 s frames later, short looks at other incidence angles between pulses — and replays it into a
-folder at the beamline's pace, with `spray_log.csv` growing as the pulses happen:
+folder at the beamline's pace, with its geometry (`geometry.poni`) and with `spray_log.csv` growing as the pulses
+happen:
 
 ```text
 python tools/beamline_sim.py render --out D:/rehearsal/staged --pulses 3
 python tools/beamline_sim.py replay --src D:/rehearsal/staged --dst D:/rehearsal/live
 ```
 
-Watch the `live` folder (with an instrument profile of the geometry in `staged/manifest.json`), load
-`spray_log.csv` as **Events File…** in the Series options, and the run plays as at the beamline. The frames are a test
+In Analyze, watch the `live` folder (with an instrument profile made from `geometry.poni`) and load
+`spray_log.csv` as **Events File…** in the Series options. Or choose the `live` folder in **Labs ▸ 2D Prediction**
+(section 11.1), with **Cellulose film** as the substrate (**Silicon** after `render --sample au10_si`): it finds the
+geometry and the log itself. The run plays as at the beamline. The frames are a test
 signal from a simple model, not a sample; a Pilatus 2M run of three pulses takes about 1.7 GB.
 
 #### NeXus and HDF5 files
@@ -4010,8 +4011,8 @@ counted pixel centres from 0 then.
 
 Open **Tools ▸ SEM Particle Analysis…** to measure particle sizes in an SEM image, or to load sizes
 measured elsewhere from a CSV file. The window works on its own: it needs no prediction model, no
-TensorFlow and no scattering data. A radius distribution predicted in **Labs ▸ 2D Prediction** can be
-compared with it: **SEM comparison…** there opens this window with a copy of the prediction attached
+TensorFlow and no scattering data. The sphere sizes found in **Labs ▸ 2D Prediction** can be
+compared with it: **SEM Comparison…** there opens this window with a copy of them attached
 (section 11.1).
 
 ![The SEM Particle Analysis window after an extraction](manual_images/en/17_sem.png)
@@ -4416,140 +4417,149 @@ its defaults may not fit your question, and how to check it on a GIWAXS measurem
 
 ## 11. Labs
 
-The **Labs** pages (sidebar ▸ Labs) are experimental. Their settings are the *Labs parameters*: **File ▸
-Labs Parameters ▸ Load… / Save As…** reads and writes them, together with Fitting's model.
+The **Labs** pages (sidebar ▸ Labs) are experimental.
 
 ### 11.1 2D Prediction
 
-**2D Prediction** runs a trained prediction module on GISAXS detector frames. Three steps on the left,
-the canvas on the right.
+**2D Prediction** analyses a spray run while it is measured, or afterwards: gold spheres sprayed onto a silicon wafer
+or onto a film of cellulose nanofibrils, seen in grazing-incidence frames at one or several incidence angles. For
+every new frame it says what the gold on the surface looks like and how sure that is, and it ranks the incidence
+angles by how much a frame there would tell. The model, its fit and the ranking are in
+[Physics and Methods, section 13.4](Physics_Manual.md#134-2d-prediction-spray-runs-labs).
 
-![2D Prediction with a frame loaded](manual_images/en/20_prediction.png)
-*A CBF frame is loaded and shown under Input preview; no model is imported yet. The three states under 3. Predict say what is still missing, and Predict stays disabled until all three are ready.*
+![2D Prediction with the example run analysed](manual_images/en/20_prediction.png)
+*The example run after its analysis. Top left: the pattern, measured on the left half and the fitted model on the right one. Top right: the values with their intervals. Bottom: how the chosen value changed over the run (grey lines: pulses), and the incidence angles ranked for the next frame.*
 
-1. **Import data.**
-   - **Single file**: **Choose frame…**, or drop a frame on the canvas. **Stack** is how many
-     consecutive detector files (of the format of the first) make one input.
-   - **Folder batch**: a folder of numbered frames, the **Range** of frame numbers and **Files per
-     prediction**; a line under the fields says how many files and predictions that makes. In a folder with
-     frames of several formats, the numbered frames of the format most of them have are used.
-   - **Watch for new frames** (folder batch): after the frames in the folder, the batch goes on with every frame
-     written into it while it runs — for a measurement in progress; the folder may still be empty when you press
-     **Predict**. A new frame is taken once it is completely written: an EDF as soon as it holds the size its
-     header announces, any other file once its size and time are the same at two looks (the folder is looked at
-     when it changes, and at least every second). An EDF that stays shorter than its header says is taken after
-     5 s without a change; its row then says why it could not be predicted. With **Files per prediction** above 1, new frames are summed in
-     stacks of that many; a frame outside the **Range** is not predicted (the Activity log counts them). Each new
-     prediction gets its row under **Batch results**, and an open trend or heatmap window is drawn again every
-     second. **Stop** ends the batch; unticking **Watch for new frames** ends it once the frames taken are predicted.
-   - **Keep up with the detector** (on by default, with Watch): when frames arrive faster than the model predicts
-     them, at most two frames (or stacks) wait for the model and older ones are left out, so what is predicted is
-     never more than a few frames behind the newest. A model as fast as the detector leaves nothing out. The status
-     line counts the frames left out; they stay in the folder, and a folder batch afterwards predicts them all.
-     Unticked, every frame is predicted in turn, however far behind the detector that falls.
+**To start:**
 
-   2D Prediction reads CBF, EDF and TIFF frames, with the readers of Analyze. Values stay as stored; pixels the
-   reader knows hold no data (module gaps stored as 0 on a Pilatus EDF or TIFF, an EDF `Dummy` value) are given to
-   the module as −1, the code a Pilatus CBF stores in its gaps. A NeXus/HDF5 series: convert it first
-   (**Tools ▸ Format Converter**). Use frames like those the module was trained on: a model trained on one
-   beamline's detector and geometry does not know another's.
-2. **Import model.** Choose the **Prediction setup** — a module from `modules/` (section 11.3) — and
-   press **Import model...**; the *Model* state under 3. Predict says whether it is loaded. Folded: **Advanced model
-   configuration** (the framework check, **Reload Config**, **Edit Config**) and **Advanced model
-   sources** (the model library).
-   - The shipped modules come without a model. The first **Import model...** asks for the folder of the
-     trained model (a TensorFlow SavedModel folder). GIMaP remembers that folder for you in the user data
-     folder (section 3.11), not in the module's `module.yaml`, so the program files stay unchanged; the
-     next **Import model...** loads it without asking.
-   - Press **Import model...** again once the model is loaded to choose another folder.
-   - The Activity log says when a module has no model yet, and names a remembered folder that no longer
-     exists. **Reset All Settings…** also forgets the remembered folders.
-3. **Predict.** Three states — *Input*, *Model*, *Framework* — say what is still missing; **Predict** is
-   enabled when all three are ready. A prediction runs in the background; **Stop** ends it.
+1. Choose the **Substrate**: **Silicon** or **Cellulose film**.
+2. Press **Choose Run Folder…**, or drop the folder on the page. It can be the folder the frames are being written
+   into, also while it is still empty, or a run that is finished.
 
-   The model runs in a separate process that stays open: **Import model...** loads it there (TensorFlow and the
-   model take about 10 s), and each prediction after that uses the loaded model (a fraction of a second for a
-   256 × 256 input). The process ends after 15 minutes without a prediction, when a prediction runs past its
-   time limit, and when GIMaP quits; the next prediction starts it again.
+Everything else GIMaP finds by itself, and the analysis starts when it has what it needs. Without data of your own,
+press **Try the Example Run**: GIMaP makes a simulated run on your computer (36 frames, 44 MB, in its local folder,
+section 12) and analyses it.
 
-The canvas shows **Input preview** once a frame is loaded and **Prediction result** after a prediction.
-*Preprocessed* shows the steps of the module in order with the image each one produced (click one to see
-it large).
+**What GIMaP looks for** stands in the row under the buttons (✓ found, ! less good, ✕ missing, … looking); point at
+an entry for details:
 
-- **Export input...** saves the frame as displayed, with a JSON record.
-- **Export result...** saves the result as a picture, its data beside it, and a JSON record of the
-  module, the model, the preprocessing steps and the input file.
-- A folder batch lists its results under **Batch results**, with filter, sorting and export. Click a completed
-  row to see it in the canvas. While a batch runs, **Show the newest result** (beside the name of the result
-  shown, on by default) makes the canvas follow its newest completed prediction, drawn at most once a second and
-  without the *Preprocessed* panel (that would read the frame again); the panel in view stays in view. Clicking a
-  row during the run unticks it, so the row you chose stays; tick it again to follow the run. An open
-  **Distribution Heatmap...** or **Parameter Trend...** window follows the run too, drawn again at most once a
-  second.
-- The **Activity log** is folded at the bottom.
+| | What it uses | Without it |
+|---|---|---|
+| Frames | the CBF, EDF or TIFF frames in the folder itself, in the order of their numbers; with several formats, the one most frames have | it waits for frames |
+| Geometry | the only `.poni` file in the folder, otherwise the saved instrument profile that matches the detector and the image size. Each frame's incidence angle comes from its header or its side file (the `.txt` of ALS 7.3.3), otherwise from the profile | a message says what is missing, and **Geometry Calibration…** opens the calibration. The analysis starts by itself once there is a geometry |
+| Pulses | the spray log: the newest CSV file with *spray*, *pulse* or *event* in its name and a column of times (`time`, `utc` …) in the folder, otherwise in the folder above. While the run goes on, the log is read again every 2 s | the states have no pulse numbers |
+| Bare substrate | the frames that ended before the first pulse, or as many of the first frames as you enter under **Options** | on silicon its scattering is modelled, which is less reliable. A cellulose film needs these frames: a run in progress waits for its first pulse, a finished run says what is missing |
+| Network | a trained network for the substrate and the photon energy (**Options ▸ Install a Network…**) | there is no quick estimate and the first fit takes longer |
 
-**SEM comparison…** (above the canvas) opens **SEM Particle Analysis** (section 9.3) with the current
-prediction attached, when the module declares a radius axis in nm in its `module.yaml` (section 11.3);
-otherwise the tool opens without a prediction and the Activity log says why. Of the shipped modules
-only `Au_Silicon_15nm` declares its axes. Then open the SEM image or the sizes CSV there. What is attached is a
-copy: the radius distribution with its source (input files, module, model, preprocessing, runtime). Changing the
-input or model on the prediction page afterwards leaves an open comparison as it is, and an outdated result is
-not attached again.
+Take frames of the bare substrate before the first pulse, at the same spot and at **every** incidence angle you may
+use. A frame without one at its angle cannot join the others, and only these angles are ranked.
 
-The two distributions are different quantities. SEM gives the projected-area radius of the particles in a small
-field of view, counted per particle. The prediction gives the radius distribution of the module's model, from the
-scattering of the illuminated area. A difference between them is a result to discuss; it does not show that
-either is wrong.
+**A run in progress** (its newest frame is less than 2 minutes old) is followed until you press **Stop**. The folder
+is looked at five times a second. A frame is read once it is whole: an EDF as soon as it has the size its header
+announces, other formats once they are the same at two looks, and, where the other frames have a side file with the
+incidence angle, once its own is there. GIMaP stays with the newest frame: frames that arrive meanwhile are passed
+over. The status line counts them, and they stay in the folder. Of the frames that were there before, at most 12,
+evenly spread, are analysed first; new frames wait for these a few seconds. While a run waits for its first pulse,
+GIMaP gets its processes ready with the frames that are there.
+
+**A finished run** is analysed from its first to its last frame, at most 300 of them, evenly spread. When new frames
+appear later, GIMaP starts again and follows the run.
+
+**States.** Each analysed frame gives a *state*: what the sample is at that moment. It joins the frames at the same
+angle just before it (**Add up frames over**, 1 s) and the newest frame at each other angle that is not too old (**Use
+frames at other angles for**, 5 s), never across a pulse. With a network, the state gets an estimate at once. Then the
+model is fitted to the last state before each pulse and, in a run in progress, to the newest state when nothing else
+waits. A fit starts from the estimate and from the fit before it; only the first fit without a network has to search
+and takes longer. **Fit This State** fits the state shown first, also when **Fit the model to the states** is off. A
+new frame waits neither for a fit nor for a ranking.
+
+**The pattern** (top left) is the state's frame at the chosen angle (αi), in q_y and q_z. After a fit you can also
+show **Measured and model** (left half measured, right half the model) and the **Residual** (in standard deviations,
+red where more was measured and blue where less). Pixels without data, the specular spot and shadows stay empty.
+Follow the states with **◂**, **▸**, the arrow keys or a click on the course; **Follow the newest** goes back to the
+newest one.
+
+**The values** (top right): each with its 68 % interval, drawn as a bar in the model's range. Point at a value to
+see what it is; click it to see its course below.
+
+- *Pale*: the data say little about this value. Do not read it.
+- *Diamond* beside a fit: the network's estimate. The fit's values are the ones to use.
+- **Above the substrate** comes straight from the counts and needs neither a network nor a fit.
+- The **gold** amounts are relative while the intensity scale is not calibrated: compare the small with the large
+  spheres and follow them through the run, but do not read them as an absolute thickness.
+- A warning says when the model misses the frames by more than 10 % beyond the noise (the values are then
+  *indications only*), when another solution fits nearly as well, and when a value is at the end of the model's range.
+
+**The next incidence angle** (bottom right). For each angle with frames of the bare substrate, the bar says how many
+bits a further frame there would add, with the same exposure as the newest one. One bit halves the uncertainty of one
+value. The thin line is how much this differs between the solutions, and *narrows* names the values that gain most.
+**Choose** notes the angle you take. **GIMaP does not move anything**: set the angle at the beamline yourself. When a
+frame at that angle arrives, the line under the list says so. In a finished run you see the ranking of each fitted
+state, without **Choose**.
+
+**The record.** Each analysis writes a folder `gimap_analysis/2d_prediction_<date>_<time>/` in the run's folder, or
+in the one set under **Options ▸ Record folder**; nothing else in the run's folder is changed.
+
+- `run.jsonl` has one line for the run (versions, settings, geometry, the network with its SHA-256, the frames of the
+  bare substrate, the pixels left out) and one for every state, fit, ranking and choice, with the SHA-256 of each
+  frame. It is written as things happen, so an interruption loses nothing. Physics and Methods, section 14.11.
+- `states.csv` is the table of the values, written at the end: each state's fit, or the network's estimate where it
+  was not fitted.
+
+When the folder cannot be written, a message offers **Choose a Folder…**; what is already known is then written
+there. Without **Write a record** nothing is written. **Save** has the table so far, the course and the pattern.
+
+**SEM Comparison…** opens SEM Particle Analysis (section 9.3) with the sphere sizes of the state shown: the share of
+all spheres, by number, in each radius bin of 0.25 nm, from the two log-normal populations. It is a copy, and a later
+state does not change it. The two distributions are different quantities: SEM gives the projected-area radius of the
+particles in a small field of view, 2D Prediction the spheres of a model from the scattering of the illuminated area.
+A difference between them is a result to discuss; it does not show that either is wrong.
+
+**Options:**
+
+| Option | Default | Meaning |
+|---|---|---|
+| **First frames that show the bare substrate** | From the spray log | or the number of the first frames that show it; this number then counts, not the log |
+| **Dry film: thickness**, **Dry film: cellulose** (cellulose film only) | Not known: 200 nm and 70 % | the film before the first pulse, as measured (ellipsometry, X-ray reflectivity): its thickness, and the share of its volume that is cellulose, that is its density over 1.5 g/cm³. How the film's own scattering changes is computed from them. A wrong film makes wrong values, so enter both; the line below the values says which film was used, and whether it was assumed |
+| **Add up frames over** | 1 s | total exposure of the frames at one angle that are added up |
+| **Use frames at other angles for** | 5 s | how much older a frame at another angle may be |
+| **Fit the model to the states** | on | off: only the network's estimates; **Fit This State** still works |
+| **Mask** | none | an image of the detector (`.npy`, `.edf`, `.tif`, `.msk`) whose non-zero pixels are left out |
+| **Write a record**, **Record folder** | on, in the run's folder | see above |
+| **Network ▸ Install a Network…** | — | copies a trained network (`.npz`, with its `.json` beside it) into the user data folder (`networks/`) after checking its SHA-256, model version, parameter ranges and cells |
+
+A change of the substrate or of an option is used at once: the run is analysed again, in a new record. The substrate,
+the dry film, the times, the switches and the record folder are kept for the next run; the mask and the number of bare frames are
+not.
+
+**What to keep in mind**
+
+- GIMaP comes without a trained network for 2D Prediction at present; until you install one, the first fit of a run
+  has no estimate to start from.
+- The model knows spheres in two sizes, on the surface or in the cellulose film, as single particles and in fractal
+  clusters, dry or under a water film. It does not know rods, wires or layers of stacked particles.
+- **On cellulose films, check every fit: it can be wrong without a warning.** In simulated tests, 8 of 12 fits with a
+  start close to the truth found the state again; the 4 others were all below the 10 % limit. Without a start 3 of 6
+  found it, and the others were marked. On silicon 12 of 14 were found, and one wrong fit was not marked. Enter the
+  measured dry film, use frames at several angles, and compare neighbouring states, the residual and other solutions
+  before you use a value.
+- **Enter the dry film as measured.** A wrong one is not marked: told 60 % and 230 nm instead of 70 % and 200 nm, the
+  fit still described simulated frames to about 1 %, but only about half of its values were in their intervals.
+- **How long it takes** (Intel Core i9-13900HX): Pilatus 2M frames arriving ten a second had their state 0.2 s after
+  each was written, and with a network of the released size their estimate after 0.4 s, all within 1 s once GIMaP had
+  caught up (about 3 s). Ranking four angles took 2–3 s. A fit, in the background, takes about 10–30 s on silicon and
+  1.5–3.5 minutes on a cellulose film.
+- It has been checked with simulated data only, not against an independent measurement of sprayed films.
 
 ### 11.2 Trainset Build
 
-Trainset Build has been removed from GIMaP. Train models outside GIMaP and import a compatible model into 2D
-Prediction (section 11.3); existing training files are not deleted.
+Trainset Build has been removed from GIMaP. Existing training files are not deleted.
 
-### 11.3 Prediction modules
+### 11.3 Where the networks are
 
-A prediction module is a folder under `modules/` with a `module.yaml`. Its main fields:
-
-| Field | Meaning |
-|---|---|
-| `id`, `name`, `version` | internal identifier, the name shown, the version |
-| `framework` | the model framework, for example TensorFlow/Keras |
-| `model.model_path` | the default model: empty, or a path relative to the module folder. A folder chosen with **Import model...** is kept in your user data folder and takes precedence |
-| `preprocess.entry`, `preprocess.steps`, `preprocess.params` | the preprocessing entry point, steps and parameters |
-| `io.input_type`, `io.stack_axis`, `io.input_shape` | the format of the training frames (for example `cbf`; for information, not checked), the stack axis, the model's input shape |
-| `io.geometry` | `required`: predict only with the geometry of the frames (a saved instrument profile that matches the detector and image size); otherwise the module runs without it |
-| `outputs` | the outputs: parameter names, ranges or output type; for a distribution, `axes: row` and `axes: column` with `key`, `label`, `unit`, `min`, `max` |
-
-When you add a module, make sure the input type, the preprocessing code and the output definition match
-the trained model. Leave `model_path` empty: each user chooses the model with **Import model...**, which never
-writes into `module.yaml`. A path that a `module.yaml` already names is used when no folder was chosen. A module
-that external training tools register names the model file of this computer in its `module.yaml`. What 2D
-Prediction does with a frame, and what it does not correct, is in
-[Physics and Methods, section 13.4](Physics_Manual.md#134-2d-prediction-labs).
-
-**What a module may know about the frames.** A module whose preprocessing entry takes a `context` parameter, as
-in `def run(image, config, *, module_folder="", return_steps=False, context=None)`, is given what GIMaP knows of
-the frames: `files`, `format`, `shape`, `detector`, `frame` (the reader's facts: αi and where it came from, the
-exposure time, time stamps, monitors of a side file) and, when an instrument profile matches the detector and image
-size, `geometry` (pixel size, distance, beam centre in GIMaP's pixel coordinates, wavelength, αi) with
-`geometry_source`. `context["q_map"]()` gives q_x, q_y, q_z, q_∥ (Å⁻¹) and α_f (°) for every pixel, row 0 at the
-top, the same q as Analyze. αi is the frame's when its header or side file states one, otherwise the profile's.
-A module that resamples the frame onto a q grid with these does not depend on the beamline's pixels. What the
-module was given, without the q maps, is written into the first preprocessing step (`frame_context`) and so into
-the record of an exported result. A module without a `context` parameter is called as before.
-
-The q maps of a geometry are computed once and kept for the frames after it (their arrays are read-only: copy one
-before changing it). A module's Python file is imported once and again only when it changes on disk, so what it
-keeps between calls — a table from pixels to its q grid, say — stays from frame to frame, and an edited file is used
-at the next prediction.
-
-For the SEM comparison, the module must declare the radius axis: `outputs: axes: row` with `key: r`,
-`unit: nm`, `min` and `max`, as in `Au_Silicon_15nm`. A distribution whose module declares no axes is
-drawn on placeholder axes (0.05–15 nm on both), which are not a physical scale, and is not attached to the SEM
-comparison.
-
-Predict parameters uses its network in `src/gimap/features/fitting/domain/posterior/data/` (section 6.4), not a
-prediction module.
+- **2D Prediction**: the networks you installed are in `networks/` of the user data folder. Those for this version
+  are trained with `tools/ml2d/` (see its `README.md`).
+- **Predict parameters** uses its network in `src/gimap/features/fitting/domain/posterior/data/` (section 6.4).
 
 The 1D Predict `request.json` and `fitting_run_summary.json` identify the network's record by SHA-256 (the record
 names the SHA-256 of the weights, checked when they are loaded). The request records the normalized options and the
@@ -4598,14 +4608,16 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | XRR Series Extractor ▸ **Export CSV…** | `<source>_xrr.csv` + `.json` | next to the source file; for a folder chosen with **Folder…**, inside it, named after it | the JSON (every value that determines qz and its origin; `center_convention`; `source_layout` with every file read) |
 | Format Converter | converted frames: `<source>.<ext>` for a single-frame source; for a multi-frame source by default `<source>_<frame counted from 1, 6 digits>.<ext>`; `_001` … added on a name collision; or one `converted_images.h5` (`converted_images_001.h5` … when it exists) | `converted/` next to the first input | `conversion_report.json`, `conversion_metadata.json` (or one JSON per frame) |
 | SEM Particle Analysis ▸ **Export SEM results…** | the files of section 9.3 | a new `SEM_analysis_<date>_<time>/` in the folder you choose; never overwrites | `sem_analysis.json`; `#` header line in the CSVs |
-| 2D Prediction ▸ **Export input...** / **Export result...** | `<input>_input.png` + `.json`; `<input>_prediction.png` + `.json` (+ `.txt` when the result has a curve or map) | the export folder used last, else the input's folder | the JSON |
-| 2D Prediction ▸ **Export result...** with several files | your choice of `prediction_results_<time>.jsonl`; `prediction_curves_<time>.txt` (or `prediction_parameters_<time>.txt`); images in `prediction_images_<time>/` | a folder you choose (starts at the export folder used last) | `#` header lines in the `.txt` |
+| 2D Prediction (automatic, section 11.1) | `2d_prediction_<date>_<time>/` with `run.jsonl` and, at the end, `states.csv`; never overwrites | `gimap_analysis/` in the run's folder, or the **Record folder** set under **Options** | `run.jsonl` |
+| 2D Prediction ▸ **Save** | the values as `<run>_values.csv`, the course and the pattern as PNG or SVG | a file you choose (starts in the record's folder) | `#` header lines in the CSV |
+| 2D Prediction ▸ **Try the Example Run** | the simulated run: `example_runs/spray_on_silicon/` (44 MB; safe to delete, made again when needed) | GIMaP's local folder (Windows `%LOCALAPPDATA%\GIMaP`) | `example.json` (says that it is simulated) |
+| 2D Prediction ▸ **Options ▸ Install a Network…** | `<network>.npz` + `.json` | user data folder: `networks/` | the JSON (SHA-256 of the network, how it was trained) |
 | Geometry Calibration ▸ **Export .poni…** | `<image>.gimap-calibration.poni` | beside the standard image by default | pyFAI geometry and wavelength |
 | Geometry Calibration ▸ **Export Calibration…** | `<image>.gimap-calibration.json` | next to the calibrant image | the file (beam centre counted from pixel centres at 0, 0.5 px lower than the windows show; `metadata.center_convention`) |
 | Geometry Calibration ▸ **Apply** | the instrument profile | user data folder: `instrument_profiles.json` | — |
 | **Tools ▸ Settings… ▸ Assistant** ▸ **API key** ▸ **Save** | API credential for the selected provider. **Remove** deletes it. | OS credential store when available, otherwise `claude_api_key.txt` or `assistant_provider_keys.json` in plain text in the user data folder | section 10.1 |
 | **File ▸ Save Project** | `<name>.gimap`; `<name>.<generation>.compare.npz` when Compare holds embedded arrays | next to the first frame | the project (data referenced by path); move the current `compare.arrays_file` with it (section 3.8). Sputter results stay in their result folder |
-| **File ▸ Labs Parameters ▸ Save As…** | `gimap_parameters.json` | save dialog in the current working folder | — |
+| **File ▸ Fitting Parameters ▸ Save As…** | `gimap_parameters.json` | save dialog in the current working folder | — |
 | Errors (automatic) | `logs/errors.log` (moved to `errors.old.log` above 2 MB) | user data folder | — |
 | **Help ▸ Example Data** | the example's frame with its `.poni` (and mask), and `SOURCE_AND_LICENCE.md` | a folder you choose, by default `Documents/GIMaP examples/<example>/`; files already there are kept | `SOURCE_AND_LICENCE.md` (source and licence of the data) |
 | `tools/gimap_agent.py` | Each frame folder contains `report.md`, `report.json`, a q map, curves and fit tables. CSV `#` headers give the release, input SHA-256 digests and geometry. Module files share one folder per scan. `--series` uses `<name>_series/`. Same-name frames from different folders use `<name>_<folder>/`. Top-level `summary.md` links each report, with `summary.json` alongside. | `--out`, otherwise `assistant_runs/cli/<time>/` in the user data folder. To reuse a folder containing an earlier summary, specify `--overwrite`. | `report.json` records the release, UTC time, original options, each input’s path, size and SHA-256, mask or absence of one, and Analyze’s frame record. Fits also record network, weight SHA-256 and seed. |
@@ -4659,9 +4671,8 @@ The reduction record includes frame indices and sums, the geometry and instrumen
 - Export, **Curves as Data…** (folder dialog), Send to Fitting, watched exports and AI exports replace same-name files in the destination folder. The Format Converter also replaces its report and metadata JSON.
 - Batch Export and Send Series to Fitting ask what to do with an earlier export of the same data. Choose **Replace**, **Keep Both in a New Subfolder** or **Cancel** (section 5.7).
 - The Format Converter protects converted images (it adds
-`_001` … or stops), and SEM Particle Analysis never overwrites its results. Sputter writes the tables of a
-result folder again when you change the rate, t0 or end or add refined windows, and **Register best model in 2D
-Prediction** replaces the module of the same project.
+`_001` … or stops), and SEM Particle Analysis and the records of 2D Prediction never overwrite results. Sputter
+writes the tables of a result folder again when you change the rate, t0 or end or add refined windows.
 
 **Text files.** Read CSV, TXT, DAT, Fitting curves and `README.txt` as UTF-8 without a byte-order mark. GIMaP writes ASCII symbols (`1/A`, `deg`, `2theta`, `alpha_i`, `chi`, `sigma`, `+/-`) and preserves file names, frame names and paths in exports and JSON records. In a script, use `encoding="utf-8"`, for example `numpy.loadtxt(path, encoding="utf-8")`. Double-clicking a CSV in Excel can garble non-ASCII names. The numbers keep their values.
 
@@ -4675,9 +4686,7 @@ Analyze imports are in the local folder `%LOCALAPPDATA%\GIMaP\sputter_client` (m
 `~/Library/Caches/GIMaP/sputter_client`, Linux `~/.cache/gimap/sputter_client`), kept under a limit (**Details ▸
 Storage**, default 5 GB); those an older GIMaP kept in `sputter_client/` of the user data folder are still used, and
 Storage lists and removes them. Outside
-that folder, `Start_GIMaP.bat` keeps Matplotlib's font cache in `%LOCALAPPDATA%\GIMaP\matplotlib`, and on
-Windows whether a few cards of Fitting and 2D Prediction are folded is kept in the registry, under
-`HKEY_CURRENT_USER\Software\GIMaP`.
+that folder, `Start_GIMaP.bat` keeps Matplotlib's font cache in `%LOCALAPPDATA%\GIMaP\matplotlib`.
 
 **The Windows package.** In the ZIP, `licenses\` holds the component licences and `licenses\README.txt` lists them. The ZIP also includes `THIRD_PARTY_NOTICES.md` (**Help ▸ Third-party Notices**) and `LICENSE`. The release page lists the SHA-256 for each download in `SHA256SUMS.txt`. Check a file with `Get-FileHash -Algorithm SHA256 <file>` in PowerShell, or check the files you downloaded with `sha256sum -c --ignore-missing SHA256SUMS.txt`.
 
@@ -4723,9 +4732,11 @@ Version 0.2.0 is a pre-release. For the assumptions of each method, see [Physics
 | **In uint16 TIFF or CBF, missing pixels read back as valid 65535 values.** | In Format Converter, keep the stored data type (the default) or write HDF5 to preserve gaps and bad pixels (§9.1). |
 | **SEM extraction needs a scale for each image.** | Enter the known nm per pixel or calibrate from a scale bar of known length. |
 | **SEM sizes depend on segmentation.** | Check every outline and prefer a model trained on SEM images. The default StarDist weights were trained on cell nuclei. |
-| **2D Prediction reads CBF, EDF and TIFF frames, not NeXus/HDF5 series.** | Convert a series with the Format Converter (§9.1). |
-| **2D Prediction uses only the module’s preprocessing.** | Choose a module trained for your setup: 2D Prediction applies no frame geometry or corrections itself; a module can ask for the geometry (§11.3). |
-| **The Ag and Cu distribution modules have no calibrated axes.** | Read only the distribution shape on the 0.05–15 nm placeholder axes. Add the trained model’s axes to `module.yaml` for physical sizes, including the radius axis for SEM comparison (§11.3). |
+| **2D Prediction on cellulose films: a fit can be wrong without a warning.** In simulated tests 4 of 12 fits with a start close to the truth ended at a wrong state below the 10 % limit; on silicon one of 14 did (*Physics and Methods* 13.4). | Enter the measured dry film, use frames at several angles, and compare neighbouring states, the residual and other solutions before you use a value. |
+| **2D Prediction on cellulose films needs the dry film as measured.** Without it 200 nm and 70 % are assumed (the page says so); a wrong film makes wrong values without a warning. | Enter the thickness (ellipsometry, X-ray reflectivity) and the cellulose share under **Options**. |
+| **2D Prediction comes without a trained network.** | Fits work without one; the first fit of a run searches and takes longer. Networks are trained with `tools/ml2d` and installed under **Options** (§11.1). |
+| **2D Prediction models gold spheres only and has been checked with simulated data only.** Rods, wires and stacked layers are not in the model; the gold amounts are relative while the intensity scale is not calibrated. | Judge a fit by its model error and residual, and compare with SEM where you can (§11.1). |
+| **2D Prediction reads folders of CBF, EDF and TIFF frames, not NeXus/HDF5 series.** | Convert a series with the Format Converter (§9.1). |
 | **Some text keeps its original language after a language switch.** | Run the analysis again or restart GIMaP. |
 | **Older reduction or fit records may lack a reproduction recipe.** | Look for the `reproduction` block (§12). If it is missing, export a fresh record from the original inputs and settings. |
 | **Without a supported credential store, saved API keys are plain text.** | Anyone who can read your user data folder can read the keys. On a shared computer, use the provider’s environment variable or **Remove** the saved key after use (§10.1). |
@@ -4738,7 +4749,6 @@ Version 0.2.0 is a pre-release. For the assumptions of each method, see [Physics
 | **Sputter ▸ Analyze runs the analysis package that comes with GIMaP**, which analyses only the pairs of metal and substrate the package has a network for; its values are model values that were not compared with an independent measurement of your sample (section 8.1). The frames it reads are kept, one copy per request that changes the import (rate, geometry, mask, substrate …), in GIMaP's local folder, at most 5 GB together by default: the ones not used for the longest time are removed first. | Judge a solution by its model image beside the measured one, and compare with SEM, AFM or XRR where you can. **Details ▸ Storage** lists the imports, removes them and sets the limit. |
 | **Sputter reads folders of CBF frames only** (chapter 8). | For NeXus series, use Analyze's series map (section 5.6) and Fitting's in-situ series (section 6.5). |
 | **Sputter keeps every result folder** in the user data folder unless you chose another place; nothing removes them, and **File ▸ Save Project** holds the Sputter form and references its result folder. | For long scans choose **More options ▸ Save results in** on a data disk; delete old folders yourself; open a result again with **Open Result…**. |
-| **TensorFlow runs on the CPU on Windows and macOS.** | Use the bundled CPU runtime. |
 
 ## 14. Troubleshooting, FAQ, version and contact
 
@@ -4764,11 +4774,15 @@ The portable package and Git repository include both files. For a source checkou
 
 Without the network, Fitting skips its GISAXS recommendation for Predict parameters. Select it to see the missing file under **Method** (section 6.2). *Refine the values in Model* and *Search the ranges, then refine* work without network files.
 
-### 14.4 Predict is disabled, or the model is not imported (2D Prediction)
+### 14.4 2D Prediction does not start
 
-**Predict** needs all three states above it to be ready. For *Input*, select a detector frame (CBF, EDF, TIFF) or a folder of them. For *Model*, press **Import model...**. For *Framework*, install the framework the module needs.
+The row under the buttons and the message below it say what is missing (section 11.1). GIMaP looks again every few seconds and starts by itself.
 
-If the model fails to load, the Activity log shows the folder GIMaP tried. Use **Import model...** to choose a local folder if the one in `module.yaml` is missing or belongs to another computer. The same button changes the folder of a loaded model.
+- **No geometry.** Calibrate the detector with **Geometry Calibration…** and apply the result, or put one `.poni` file for this detector into the run's folder. When there are several `.poni` files, none is used.
+- **No incidence angle.** It must be in the frames' headers, in their side files or in the instrument profile. A `.poni` file holds none.
+- **A cellulose film without frames of the bare film.** Give their number under **Options ▸ First frames that show the bare substrate**, or check that the spray log's times and the frames' times come from the same clock.
+- **No network, although you installed one.** Point at the *No network* entry: it says why. The network may be for the other substrate, another photon energy or an older model.
+- **The record cannot be written.** Choose another folder in the message. Nothing is lost.
 
 ### 14.5 SEM Particle Analysis does not extract
 
@@ -4823,7 +4837,7 @@ Windows warns about the unsigned installer and launcher (`.bat`), and your insti
 
 ### 14.9 An export is empty or fails
 
-- **Export is empty.** The selection may contain no valid data. Check the q or frame range, masks, cut and frame values. In Fitting, also check the fitting range, parameter bounds, scale and background. In 2D Prediction, check the frame stack count and whether the module suits the data.
+- **Export is empty.** The selection may contain no valid data. Check the q or frame range, masks, cut and frame values. In Fitting, also check the fitting range, parameter bounds, scale and background. In 2D Prediction, there must be at least one state.
 - **Export fails.** The destination may be missing or read-only. Choose an existing, writable folder outside protected system folders. Export asks for one if it cannot write `gimap_analysis/` beside the data. On a read-only share, choose another folder for XRR CSVs, Format Converter, Geometry Calibration exports and projects too.
 
 ### 14.10 The window is too large for the screen
@@ -4834,7 +4848,7 @@ GIMaP follows the operating system’s display scaling and fits a 1280 × 720 sc
 
 **Is GIMaP production-ready?** Version 0.2.0 is a pre-release. Treat it as beta scientific software and check important results.
 
-**Can I use my own trained model?** In 2D Prediction, describe the model in a module configuration with a supported loader (section 11.3). In SEM Particle Analysis, select a local StarDist model
+**Can I use my own trained model?** In 2D Prediction, install a network trained with `tools/ml2d` for this version's model (section 11.1). In SEM Particle Analysis, select a local StarDist model
 folder. Predict parameters uses the network that comes with GIMaP (`tools/ml1d` trains another one). Sputter uses
 the analysis package that comes with GIMaP in
 `utils/sputter_client/`, or another one you choose (section 8.1); a new package comes with a GIMaP update.
@@ -4849,7 +4863,7 @@ set with **More options ▸ Save results in** (section 8.2; chapter 12); a resul
 
 **Does anything leave my computer?** Your data leave it only when you use a remote AI assistant (Claude Code, Claude API or another provider's server), which receives the frame status and numerical values of reduced curves. The detector file stays on your computer. Sending a small q-map image requires your permission (section 10.6). With a model on your computer or lab server, the data stay on that network. StarDist, Predict parameters and 2D Prediction run locally without downloads. GIMaP itself goes online only when you choose **Help ▸ Check for Updates…** in a source folder: it then asks GitHub for the newest version and downloads it (section 2.4). Nothing about you or your data is sent.
 
-**Help ▸ GitHub Repository**, **Report a Problem…**, the 2D Prediction model library and, outside a source folder, **Check for Updates…** open your browser on request. **Report a Problem…** copies the GIMaP and system versions to the clipboard and opens a new GitHub issue. You choose what to paste and submit. The clipboard summary contains no paths or data.
+**Help ▸ GitHub Repository**, **Report a Problem…** and, outside a source folder, **Check for Updates…** open your browser on request. **Report a Problem…** copies the GIMaP and system versions to the clipboard and opens a new GitHub issue. You choose what to paste and submit. The clipboard summary contains no paths or data.
 
 ### 14.12 Version and Contact
 

@@ -1,4 +1,4 @@
-"""Chinese for Sputter, 2D Prediction and Trainset Build: the shorter on-screen texts and the tooltips
+"""Chinese for Sputter and Trainset Build: the shorter on-screen texts and the tooltips
 that took over the explanations which used to stand under the controls (2026-11 small-text review)."""
 
 TIPS_LABS_ZH = {
@@ -42,14 +42,6 @@ TIPS_LABS_ZH = {
     "PyTorch is checked when you press Predict": "按“预测”时检查 PyTorch",
     "Model: bundled with GIMaP · Python: {python}": "模型：随 GIMaP 提供 · Python：{python}",
     # -- 2D Prediction ----------------------------------------------------------------------------------------------
-    "A detector frame (CBF, EDF or TIFF), or the first of a numbered series, to predict from: use frames like "
-    "those the module was trained on.":
-        "用于预测的探测器帧（CBF、EDF 或 TIFF），或编号序列的第一帧：请使用与模块训练数据相同类型的帧。",
-    "A folder of numbered detector frames (CBF, EDF or TIFF; the format most of them have): those in the range "
-    "below are used.":
-        "带编号的探测器帧（CBF、EDF 或 TIFF；取大多数帧的格式）所在的文件夹：使用下面范围内的帧。",
-    "How many consecutive detector files contribute to this prediction.": "叠加数决定有多少个连续的探测器文件参与这次预测。",
-    "Model: Canceled": "模型：已取消",
     # -- Trainset Build -------------------------------------------------------------------------------------------
     "Design a simulated GISAXS dataset, validate it locally, then prepare training jobs.":
         "设计模拟 GISAXS 数据集，在本地验证，然后准备训练任务。",

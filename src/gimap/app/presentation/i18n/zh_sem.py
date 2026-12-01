@@ -46,7 +46,6 @@ SEM_ZH = {
         "没有颗粒通过筛选。请检查分割轮廓、检测设置和图像 ROI。",
     "SE&M Particle Analysis…": "SEM 粒径分析(&M)…",
     "SEM Particle Analysis": "SEM 粒径分析",
-    "SEM comparison…": "SEM 对比…",
     "Extract particle sizes from SEM images or compare SEM data with a radius prediction":
         "从 SEM 图像提取粒径，或将 SEM 数据与预测半径分布比较",
     "Extract particle sizes from an SEM image, or import measured sizes from CSV. Prediction comparison is optional.":

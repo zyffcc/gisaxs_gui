@@ -1,6 +1,6 @@
 """Analyze domain: automatic GISAXS/GIWAXS reductions on the canonical geometry."""
 
-from .bad_pixels import BadPixels, find_bad_pixels
+from src.gimap.shared.bad_pixels import BadPixels, find_bad_pixels
 from .intensity import describe_intensity_corrections, film_absorption_on, has_intensity_corrections, intensity_factor
 from .flat_field import FlatField, apply_flat_field, check_flat_shape, normalise_flat_field
 from .normalisation import Normalisation, NormalisationUse, header_values, normalisation_use, summed_header_values

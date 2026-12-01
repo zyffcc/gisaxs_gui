@@ -11,7 +11,7 @@ from types import SimpleNamespace
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PyQt5.QtCore import QEventLoop, QMimeData, QPoint, QPointF, Qt, QTimer, QUrl
+from PyQt5.QtCore import QEventLoop, QMimeData, QPointF, Qt, QUrl
 from PyQt5.QtGui import QDragEnterEvent, QDropEvent
 from PyQt5.QtWidgets import QApplication, QMessageBox
 
@@ -61,51 +61,18 @@ def _navigate(window, key: str) -> None:
         window.components.show_page(key)
 
 
-# -- the Labs status bar -----------------------------------------------------------------------------
+# -- the sidebar ---------------------------------------------------------------------------------------
 
 
-def test_the_labs_status_bar_keeps_step_instructions_and_says_nothing_on_parameter_edits(window) -> None:
-    from src.gimap.app.presentation.i18n import ZH, apply_language
-
-    runtime = window.runtime
-    statusbar = window.statusbar
-    _navigate(window, "predict")
-    _settle()
-    messages = []
-    statusbar.messageChanged.connect(messages.append)
-    runtime.prediction.status_updated.emit("Click the direct-beam position on the full detector")
-    # No timeout: the instruction stays while its mode lasts (QStatusBar keeps no running timer).
-    assert statusbar.currentMessage() == "Click the direct-beam position on the full detector"
-    assert not [timer for timer in statusbar.findChildren(QTimer) if timer.isActive()]
-    messages.clear()
-    runtime.prediction.parameters_changed.emit({"roi": 1})
-    assert messages == [] and statusbar.currentMessage() == "Click the direct-beam position on the full detector"
-    assert runtime.current_parameters["GISAXS prediction parameters"] == {"roi": 1}
-    try:
-        apply_language("zh")
-        runtime.prediction.status_updated.emit("Trainset settings restored")
-        assert statusbar.currentMessage() == ZH["Trainset settings restored"]
-    finally:
-        apply_language("en")
-
-
-def test_the_status_bar_sits_under_the_page_and_the_sidebar_keeps_its_height(window) -> None:
+def test_the_sidebar_keeps_its_height_on_every_page(window) -> None:
     components = window.components
-    assert window.statusbar.parentWidget() is window.mainContentWidget
     heights = {}
     for key in ("analyze", "fitting", "predict", "home"):
         components.show_page(key)
         _settle(0.1)
         heights[key] = components.sidebar.height()
-        assert window.statusbar.isVisible() == (key == "predict"), key
     assert len(set(heights.values())) == 1, heights
     assert heights["predict"] == window.centralwidget.height()
-    statusbar = window.statusbar
-    status_bottom = statusbar.mapTo(window, statusbar.rect().bottomLeft()).y()
-    components.show_page("predict")
-    _settle(0.1)
-    assert statusbar.mapTo(window, QPoint(0, 0)).x() >= components.sidebar.width()
-    assert status_bottom <= window.centralwidget.geometry().bottom()
 
 
 # -- Analyze ▸ Clear and the automatic analysis -------------------------------------------------------

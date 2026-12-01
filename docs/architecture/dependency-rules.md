@@ -27,7 +27,7 @@
 | 带自定按钮的提问用 `app/presentation/question_box.py` 的 `QuestionBox` / `ask_choice`，不构造 `QMessageBox(...)`：Windows 的 offscreen 平台上显示 `QMessageBox` 会使进程崩溃（访问冲突）。 | `tests/test_open_frames_question.py::test_no_question_is_built_as_a_qmessagebox` |
 | 删除的顶层包不回来：`calibration/`、`controllers/`、`trainset/`、`ui/`、`WAXS/` 下没有 `.py`；`utils/` 顶层除 `__init__.py` 外没有 `.py`；`core/`、`config/` 没有 `.py`；没有 `legacy_bridge.py` / `legacy_controller.py`；`src/gimap` 不 `import` 顶层 `calibration`、`controllers`、`trainset`、`ui`、`utils`、`waxs`、`core`、`config`。 | `test_deleted_compatibility_aliases_do_not_regrow`、`test_new_source_does_not_depend_on_legacy_compatibility_packages`、`test_settings_live_in_the_user_store_only`、`test_production_source_does_not_use_internal_legacy_bridges` |
 | 每个 `.qss` 在浅色和深色主题下都能被 Qt 解析。 | `test_every_style_sheet_parses_in_qt_in_both_themes` |
-| 真实主窗口能 offscreen 启动：6 个页面、fitting / prediction / trainset 三个 binding、一个 Compare 页面。 | `tools/offscreen_smoke.py`（`tools/check.py` 的一步） |
+| 真实主窗口能 offscreen 启动：6 个页面，第一次用到时创建的 Compare、Sputter 和 2D Prediction 都能创建。 | `tools/offscreen_smoke.py`（`tools/check.py` 的一步） |
 
 检查方式是扫描 `import` 语句的模块路径段，所以 `from ..domain import x` 和 `import src.gimap.features.y` 都会被发现。
 
@@ -48,7 +48,7 @@ infrastructure → 实现 application 的 ports（并使用 domain）
 ## 跨 feature 协作
 
 feature 不导入另一个 feature。需要组合时在组合根注入：`src/gimap/app/main_window.py`（页面、Run Automatic Analysis 放进 Analyze、
-Process with AI）、`menus.py`（Tools 窗口）、`window_view.py`（经典 Fitting / Prediction 控件）、`runtime.py`（Labs 与 Fitting 的 binding）、
+Process with AI）、`menus.py`（Tools 窗口）、`window_view.py`（经典 Fitting 控件）、`runtime.py`（Fitting 的 binding）、
 `headless_assistant.py`（`tools/gimap_agent.py` 用）。例：Fitting 的 Predict parameters 由 `create_curve_fit()` 创建，注入
 自动分析与 Process with AI（assistant）和 Analyze 的批量拟合（`page.set_model_fitter`）；Calibration 的
 `create_headless_calibration()` 同样注入自动分析与 Process with AI。

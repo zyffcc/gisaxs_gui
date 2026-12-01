@@ -158,28 +158,6 @@ def test_fitting_layout_is_single_analysis_and_the_series():
     window.close()
 
 
-def test_prediction_layout_uses_modern_three_step_workbench_and_original_actions():
-    _app()
-    window = MainWindow(_context())
-    workspace = window.components.predict_workspace
-
-    assert workspace.prediction_input_section.title_label.text() == "1. Import data"
-    assert workspace.prediction_configure_section.title_label.text() == "2. Import model"
-    assert workspace.prediction_preview_panel.title_label.text() == "Preview"
-    assert workspace.prediction_run_section.title_label.text() == "3. Predict"
-    assert workspace.prediction_results_section.title_label.text() == "Results"
-    assert workspace.prediction_advanced_section.is_expanded() is False
-    assert window.gisaxsPredictWorkspaceSplitter.count() == 2
-    assert window.predictionPlotPanel.title_label.text() == "Prediction canvas"
-    assert window.predictionBatchResultsSection.title_label.text() == "Batch results"
-    assert workspace.prediction_export_section.isHidden()
-    assert window.predictStatusTextBrowser.parent() is workspace.prediction_results_section.content
-    toolbar = workspace.workbench_layout.plot_panel.toolbar_widget
-    assert window.gisaxsImageExportButton.parent() is toolbar
-    assert window.predict2dExportButton.parent() is toolbar
-    window.close()
-
-
 def test_compare_layout_is_steps_and_plots_with_every_command_explained():
     from src.gimap.features.compare.bootstrap import create_compare_service
     from src.gimap.features.compare.presentation.page import ComparePage
@@ -197,4 +175,3 @@ def test_compare_layout_is_steps_and_plots_with_every_command_explained():
         assert plot.parent() is not None
     page.dispose()
     page.close()
-

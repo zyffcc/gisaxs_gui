@@ -12,12 +12,12 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication, QWidget
+from PyQt5.QtWidgets import QApplication, QStatusBar, QWidget
 
 from main import MainWindow
 from src.gimap.app import AppContext
 from src.gimap.app.presentation.components import visible_toasts
-from src.gimap.app.presentation.i18n import translate
+from src.gimap.app.presentation.i18n import tr, translate
 from src.gimap.app.presentation.theme import theme_color, theme_manager
 from src.gimap.features.trainset.presentation.bindings import validation_files
 from src.gimap.features.trainset.presentation.page import ArrayCanvas, TrainsetBuildPage
@@ -73,7 +73,8 @@ def _trainset(tmp_path):
         trainset_view_model=create_trainset_view_model(context, simulation), page=page,
         project_root=Path(__file__).resolve().parents[1])
     window.runtime.trainset = binding
-    binding.status_updated.connect(lambda text: window.runtime._page_says("trainset", text))
+    window.statusbar = QStatusBar(window)  # the shell has none: here to read what the page says
+    binding.status_updated.connect(lambda text: window.statusbar.showMessage(tr(str(text))))
     binding.generation_started.connect(lambda: binding.status_updated.emit("Trainset generation started..."))
     binding.generation_finished.connect(lambda: binding.status_updated.emit("Trainset generation completed!"))
     original_pages = window.components._language_pages

@@ -28,6 +28,7 @@ from contextlib import contextmanager
 from typing import Optional, Sequence
 
 from src.gimap.integrations.jobs.light_main import light_main
+from src.gimap.integrations.jobs.priority import lower_priority
 from src.gimap.shared.geometry.instrument_profile import InstrumentProfile, best_profile
 
 SINGLE_THREAD_VARIABLES = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS")
@@ -55,28 +56,11 @@ class _Profiles:
         return best_profile(self.load_all(), detector_name=detector_name, shape=shape)
 
 
-def _lower_priority() -> None:
-    try:
-        if sys.platform == "win32":
-            import ctypes
-            from ctypes import wintypes
-
-            below_normal = 0x00004000
-            kernel32 = ctypes.windll.kernel32
-            kernel32.GetCurrentProcess.restype = wintypes.HANDLE  # a 64-bit pseudo-handle, not an int
-            kernel32.SetPriorityClass.argtypes = (wintypes.HANDLE, wintypes.DWORD)
-            kernel32.SetPriorityClass(kernel32.GetCurrentProcess(), below_normal)
-        else:
-            os.nice(10)
-    except (OSError, AttributeError):
-        pass
-
-
 def _start_worker(profiles: Sequence[InstrumentProfile], low_priority: bool) -> None:
     global _TOOLS
     os.environ["MPLBACKEND"] = "Agg"
     if low_priority:
-        _lower_priority()
+        lower_priority()
     from ..application import AnalyzeFrame, ExportAnalysis, FrameTools
     from .adapters import CsvCurveWriter, DetectorIoFrameSource, MatplotlibFigureWriter
 

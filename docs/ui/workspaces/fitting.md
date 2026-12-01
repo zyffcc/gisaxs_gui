@@ -136,7 +136,7 @@ Save Model…、Save Data and Fit…、Save Plot…、In-situ Series ▸ Start /
 - 1D Predict 窗口（`view_binding.py` 的 `FittingViewBinding`）拟合 Single analysis 的曲线：从文件重新读取（保留 Analyze
   写的探测器列像素数），按页面选的两半取符号，按拟合范围（|q|）和排除的点取列。旧的单曲线页与旧的 In-situ 页
   （Recipe、Live Watch）原本仍在后台构造但不显示，2026-11-16 删除。
-- 手动模型存在用户数据目录的 `model_parameters.json` 里（File ▸ Save / Load Labs Parameters… 带着它），每个组分每种形状一个块（`sphere`、`cylinder`、
+- 手动模型存在用户数据目录的 `model_parameters.json` 里（File ▸ Fitting Parameters 带着它），每个组分每种形状一个块（`sphere`、`cylinder`、
   `vertical_cylinder`）；形状名不论怎么写（“Vertical Cylinder”、`vertical_cylinder`）都指同一个块
   （`model_parameters_store.shape_block_name`）。早先的版本只把名字转成小写，在 1D Predict 窗口里选中一个竖直圆柱的解之后，
   文件里会多出一个 `vertical cylinder` 块，而 `vertical_cylinder` 还是原来的数。这样的文件照常读取（两个块都在时以

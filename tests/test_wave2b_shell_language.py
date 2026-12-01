@@ -123,8 +123,8 @@ def test_view_language_switches_like_settings_and_stays_in_step_with_it(window, 
     assert current_language() == "en" and english.isChecked()
 
 
-def test_a_language_switch_reaches_the_labs_bindings_and_the_tool_windows(window, monkeypatch) -> None:
-    components, runtime = window.components, window.runtime
+def test_a_language_switch_reaches_every_page_and_the_tool_windows(window, monkeypatch) -> None:
+    components = window.components
     refreshed = []
 
     class ToolWindow(QDialog):
@@ -134,11 +134,8 @@ def test_a_language_switch_reaches_the_labs_bindings_and_the_tool_windows(window
     tool = window.menus.tools.show("probe", lambda parent: ToolWindow(parent))
     pages = {"analyze": components.analyze_page, "compare": components.compare_page,
              "single": components.fitting_workspace.fit_page, "series": components.fitting_workspace.series_page,
-             "prediction": runtime.prediction}
+             "prediction": components.predict_page}
     for name, page in pages.items():
-        monkeypatch.setattr(page, "refresh_language", lambda name=name: refreshed.append(name), raising=False)
-    # The Labs pages hand over to their bindings: told through the binding only, not twice.
-    for name, page in {"predict page": components.predict_workspace}.items():
         monkeypatch.setattr(page, "refresh_language", lambda name=name: refreshed.append(name), raising=False)
     expected = sorted([*pages, "tool"])
     try:
@@ -148,12 +145,6 @@ def test_a_language_switch_reaches_the_labs_bindings_and_the_tool_windows(window
         assert len(refreshed) == len(expected)
         window.menus.set_language("en")
         assert len(refreshed) == 2 * len(expected)
-
-        refreshed.clear()  # before the Labs runtime has started (the first moments after the window shows)
-        with monkeypatch.context() as patch:
-            patch.delattr(window, "runtime")
-            window.menus.set_language("zh")
-        assert {"predict page"} <= set(refreshed) and not {"prediction"} & set(refreshed)
     finally:
         apply_language(DEFAULT_LANGUAGE, [window])
         tool.close()
@@ -206,8 +197,7 @@ def test_the_shells_messages_follow_the_interface_language(window, monkeypatch, 
 
 def test_a_closed_main_window_is_not_told(window, monkeypatch) -> None:
     refreshed = []
-    monkeypatch.setattr(window.runtime.prediction, "refresh_language", lambda: refreshed.append("prediction"),
-                        raising=False)
+    monkeypatch.setattr(window.components.predict_page, "refresh_language", lambda: refreshed.append("prediction"))
     monkeypatch.setattr(QMessageBox, "question", lambda *_args, **_kwargs: QMessageBox.Yes)
     window.close()
     try:

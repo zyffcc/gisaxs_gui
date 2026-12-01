@@ -14,7 +14,7 @@
 | `calibration` | Tools ▸ Geometry Calibration… | 用标样（AgBh、LaB6…）标定束流中心与探测器距离；无界面标定也注入自动分析 |
 | `format_converter` | Tools ▸ Format Converter…、Convert Current File… | 探测器图像的格式转换：读 NXS、CBF、TIFF，写 TIFF、CBF、HDF5 或 NumPy |
 | `xrr` | Tools ▸ XRR Series Extractor… | 从 NXS / CBF 角度序列提取 XRR 强度 |
-| `prediction` | Labs ▸ 2D Prediction | 二维图样的机器学习预测 |
+| `prediction` | Labs ▸ 2D Prediction | 边测边分析喷涂过程：网络估计、模型拟合、下一个入射角的排序 |
 | `trainset` | Labs ▸ Trainset Build | 模拟训练集 |
 
 规则（`tests/test_architecture_dependencies.py` 检查，详见 `docs/architecture/dependency-rules.md`）：

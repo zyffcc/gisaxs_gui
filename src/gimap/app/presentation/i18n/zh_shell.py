@@ -28,7 +28,6 @@ SHELL_ZH = {
     "GISAXS and GIWAXS step by step: data, geometry, mask, cuts, results, export":
         "GISAXS 与 GIWAXS 逐步分析：数据、几何、掩膜、切线、结果、导出",
     "Fit 1D curves with particle models: one curve or an in-situ series": "用颗粒模型拟合一维曲线：单条曲线或原位序列",
-    "Machine-learning prediction from 2D patterns": "由二维图样进行机器学习预测",
     "Simulate training sets": "模拟训练集",
     "Start\nOpen data and choose what you want to know": "开始\n打开数据，选择你想知道什么",
     "Analyze\nGISAXS and GIWAXS step by step: data, geometry, mask, cuts, results, export":
@@ -38,7 +37,6 @@ SHELL_ZH = {
         "比较\n把多次测量或多个样品放在一起：异常帧、阶段、各自变化多快、哪些相似",
     "Sputter\nIn-situ sputter series: grain size, height and spacing over time, fitted window by window":
         "溅射\n原位溅射序列：逐时间窗拟合的晶粒尺寸、高度和间距随时间的变化",
-    "2D Prediction\nMachine-learning prediction from 2D patterns": "二维预测\n由二维图样进行机器学习预测",
     "Trainset Build\nSimulate training sets": "训练集构建\n模拟训练集",
     "Opened the project {name}": "已打开项目 {name}",
     "Saved the project {name}": "已保存项目 {name}",
@@ -88,7 +86,6 @@ SHELL_ZH = {
     "Halves of the curve and log axes": "曲线的两半与对数坐标轴",
     # -- review round (2026-10-06) -------------------------------------------------------------------
     "Series map": "序列热图",
-    "GIMaP ready": "GIMaP 已就绪",
     "Trainset generation started...": "训练集生成已开始…",
     "Trainset generation completed!": "训练集生成完成！",
     "Automatic TrainSet memory enabled": "已开启训练集设置自动记忆",
@@ -113,14 +110,6 @@ SHELL_ZH = {
     "Submitted Maxwell jobs: {jobs}": "已提交 Maxwell 任务：{jobs}",
     "Saved trainset project: {path}": "已保存训练集项目：{path}",
     "Loaded trainset project: {path}": "已载入训练集项目：{path}",
-    "Starting GISAXS prediction...": "正在开始 GISAXS 预测…",
-    "GISAXS prediction finished!": "GISAXS 预测完成！",
-    "Failed to start multi-file prediction": "多文件预测启动失败",
-    "Model load cancel requested (Ctrl+C).": "已请求取消模型载入（Ctrl+C）。",
-    "GISAXS prediction error: {error}": "GISAXS 预测出错：{error}",
-    "Processing file: {name}": "正在处理文件：{name}",
-    "Predicting file: {name}": "正在预测文件：{name}",
-    "Image loading {progress}%: {message}": "图像载入 {progress}%：{message}",
     "Batch results are ready in the workspace": "批量结果已在工作区中就绪",
     "Both halves on |x|, the negative one dashed in a second shade: are they the same?":
         "两侧都画在 |x| 上，负半轴为另一深浅的虚线：两侧是否一致？",

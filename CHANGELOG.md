@@ -4,6 +4,30 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
 
 ## 0.2.0 — unreleased (pre-release)
 
+- **2D Prediction is a new page: it analyses a spray run while it is measured, or afterwards.** Choose the folder of
+  a run (gold spheres sprayed onto silicon or a cellulose film) and the analysis starts by itself. GIMaP finds the
+  geometry (the `.poni` in the folder or a saved profile), every frame's incidence angle (header or ALS 7.3.3 side
+  file), the pulses (spray log) and the frames of the bare substrate, and says what is missing.
+  - Every state (the newest frame, with the frames at the same and other angles close in time) is fitted with one
+    model of the pattern on both sides and at all angles. Each value has its 68 % interval; a value the data say
+    little about, another solution and a model that misses the frames by more than 10 % are marked. The measured
+    pattern, the model and the residual are shown, and the course of any value over the run.
+  - On a cellulose film, enter the dry film's thickness and cellulose share as measured: the change of the film's own
+    scattering is computed from them. Without them 200 nm and 70 % are assumed, and the page says so.
+  - The incidence angles are ranked by how many bits a further frame there would add. Your choice is recorded; GIMaP
+    moves nothing.
+  - A trained network, when one is installed, gives an estimate of each new frame before the fit. None comes with
+    GIMaP at present; the fits work without one.
+  - Each analysis writes a record (`run.jsonl`, with versions, checksums, settings, every fit, ranking and choice) and a
+    table (`states.csv`). **Try the Example Run** makes and analyses a simulated run; **SEM Comparison…** takes a
+    state's sphere sizes.
+  - The earlier page is removed, with its modules (`modules/`), **Import model…**, the folder batch and the trend and
+    heatmap windows. GIMaP no longer uses TensorFlow on any page. Model folders of your own are not touched.
+    **File ▸ Labs Parameters** is now **File ▸ Fitting Parameters** (it keeps Fitting's options and model), and the
+    status bar of the Labs pages is gone.
+  - User Manual 11.1, *Physics and Methods* 13.4 and 14.11; `tools/benchmarks/spray_recovery.py` and `spray_run.py`
+    repeat the checks.
+
 - **Predict parameters on another computer** (User Manual, Known limitations): on a cut with several solutions of nearly the same probability, another processor, operating system or NumPy/SciPy build can change which solution comes first and whether the compositions are compared by evidence or by BIC; on Apple silicon the last digits can also change from one run to the next. The benchmark audit of drawn cuts (`tools/benchmarks/check_case_overlap.py`) compares the drawn numbers to 9 significant digits, so a draw repeated on Linux, whose exp differs in the last bits, counts as the same draw.
 
 - **Predict parameters is about five times faster and shows what it does.** Its least-squares fits, its searches of the ranges and the likelihoods of the network's samples now run in worker processes, as many as it has threads (fewer when the computer's memory is short). On threads they had mostly waited for each other: an evaluation of the model is many small steps that only one thread at a time can take. The model also keeps each population's smeared term while only other values change. The numbers are the same as before: on a 794-point GISAXS cut Predict took 48 s instead of 262 s and gave the same solution to the last digit. While it runs, the plot shows the network's first guess, then the fit just refined (grey, dashed) and the best so far (green), each with its χ²ᵣ (User Manual 6.4).
@@ -11,16 +35,14 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
 - **Folder watches keep up with long runs.** Analyze's folder watch measures the frames already in its folder from
   one listing of the folder (with their 7.3.3 side files) instead of asking the file system three times for each
   frame, and names them in the folder resolved once: on a test computer a look at a folder of 20 000 EDF frames went
-  from 23 s to under 1 s, and starting the watch from 51 s to about 3 s. 2D Prediction lists a folder batch in one
-  listing (20 000 frames: 14 s → 0.2 s), and Watch for new frames no longer opens the frames it has taken at every
-  look. A growing Series map of more than 1 000 rows is put together in the background and then shown (at most once
+  from 23 s to under 1 s, and starting the watch from 51 s to about 3 s. A growing Series map of more than 1 000 rows is put together in the background and then shown (at most once
   a second, as before, and less often the longer putting it together takes): with 20 000 rows the window is busy for
   about 0.15 s per redraw instead of 2.7 s. The frame axis ticks the rows in view: a tick for every one of 20 000 rows
   cost 0.6 s at every redraw, zoom and pan. Rows reduced alike now hold their x once: a map of 50 000 rows of
   1 000 points takes about 1.3 GB instead of 1.8 GB. What is found, read and drawn is unchanged.
 
-- **A watch keeps up with ten frames a second for a whole run.** Tested with Analyze's watch, its live Series map and
-  2D Prediction's watch side by side on synthetic ALS 7.3.3 frames (Pilatus 2M, EDF) written at 10 Hz for 30 minutes:
+- **A watch keeps up with ten frames a second for a whole run.** Tested with Analyze's watch and its live Series map
+  (beside a watch of the earlier 2D Prediction page) on synthetic ALS 7.3.3 frames (Pilatus 2M, EDF) written at 10 Hz for 30 minutes:
   - A watch reduces a few new frames at a time (2 to 4 by the processor cores, fewer when free memory is short); the
     others wait in line, in order. Starting every frame at once used all the memory left within half a minute (frames
     failed: "Unable to allocate …"), after which the map stopped growing until the detector paused, and the window
@@ -76,13 +98,6 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
     is added (in a test, half the time): a `.poni` dropped into a quiet folder could go unseen. A folder of few
     entries is now listed at every frame (well under a millisecond), one of thousands at most every ten times its
     listing took.
-  - 2D Prediction's watch looks at its folder again no sooner than its look before took (back to back, listing a
-    folder of 26 000 frames kept a thread busy all the time, and the window waited for it), and each look takes
-    half as long (0.13 s → 0.05 s for 52 000 files).
-  - 2D Prediction's batch results count their rows by state as rows are added and change state, instead of
-    counting all of them at each change: adding 50 000 rows took 6 minutes of the window (each one 15 ms at the
-    end), now 4 s; a change of state 18 ms at 50 000 rows, now about 3 ms whatever the number of rows. An open
-    Distribution Heatmap or Parameter Trend is drawn again at most once a second, not at every change of a row.
   - The stages of a growing map are looked for one map at a time; the map shown when a search ends is searched next.
     Every redraw had started one more search (10–30 s for a few thousand frames on a busy computer): while a watch
     caught up after the detector stopped, a dozen ran at once, the window waited for them, and the memory grew by
@@ -98,32 +113,6 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   information an exposure at each angle adds (Fisher information with a model-error floor, the footprint and, optionally,
   particles buried in a film), the relative error each parameter could reach, and a record of the angle chosen in
   `angle_decisions.jsonl`. *Physics and Methods* 9.20.
-
-- **2D Prediction keeps its model loaded.** The model runs in a process that stays open between predictions:
-  TensorFlow and the model are loaded once (about 10 s, at **Import model...**), and each prediction after that
-  takes a fraction of a second (0.15 s for a small 256 × 256 model on a test computer, against about 10 s before).
-  The process ends after 15 minutes without a prediction, after a prediction past its time limit and when GIMaP
-  quits.
-
-- **2D Prediction reads EDF and TIFF frames** as well as CBF, with the readers of Analyze. Module gaps stored as 0
-  (ALS 7.3.3 EDF) are given to the module as −1, as a Pilatus CBF stores them; a P03 CBF gives the same input as
-  before. A module whose preprocessing takes a `context` parameter is told what is known about the frames (αi,
-  times, monitors and, with a matching instrument profile, the geometry and q of every pixel), and the export
-  record says what it was told; `io.geometry: required` in `module.yaml` refuses to predict without the geometry.
-  User Manual 11.1 and 11.3, *Physics and Methods* 13.4.
-
-- **2D Prediction can follow a measurement.** A folder batch with **Watch for new frames** goes on with every frame
-  written into its folder while it runs (an EDF as soon as it holds the size its header announces, other files once
-  they rest), each in a row of its own; open trend and heatmap windows are drawn again every second. **Keep up with the
-  detector** (on by default) lets at most two frames wait for the model and leaves out older ones (counted), so the
-  estimate stays a few frames behind the newest when frames come faster than the model; a model as fast as the
-  detector leaves nothing out. Unticked, every frame is predicted in turn. A module's Python file is now imported
-  once (again only when it changes), and the q maps of a geometry are computed once: preprocessing a Pilatus 2M frame
-  onto a q grid went from about 0.35 s to a few tens of ms. While any folder batch runs, **Show the newest result**
-  (Batch results, on by default) makes the canvas follow the newest completed prediction, at most once a second;
-  clicking a row unticks it. The canvas now also shows a batch result when no input preview was loaded (a watched
-  folder that was empty), where it used to stay on its empty state.
-  User Manual 11.1.
 
 - **An In-situ series fits the frames of one incidence angle.** Analyze names the αi of a GISAXS cut in its fit
   input (`alpha_i_deg` in the `# observation:` line). Fitting's In-situ series fits the frames at the αi of Single
@@ -185,8 +174,8 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
 What changed since 0.1.0 (2026-10-13). New are the **Sputter** workspace, **SEM Particle Analysis**, the
 **Edit**, **Analyze** and **Fitting** menus with a fuller **Help** menu, NeXus/HDF5 files read by what they
 hold, a source folder that starts with one double-click, and a reference of the methods, *Physics and
-Methods*. Some results differ from those of 0.1.0, and a model folder imported in 2D Prediction has to be
-chosen once more: read *Updating from 0.1.0* at the end of this version before you update.
+Methods*; **2D Prediction** is a new page. Some results differ from those of 0.1.0: read *Updating from 0.1.0* at
+the end of this version before you update.
 
 ### Release preparation — Windows and macOS
 
@@ -734,7 +723,7 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
 - **Fitting, D ≥ 2R:** a fit keeps the paracrystal's distance at or above twice the mean radius, so the particles
   do not overlap (D could fall to 1 nm before); a D at 2R is reported at its lower bound (Physics and Methods 9.6).
 - **Lighter install:** `requirements.txt` is the core (Analyze, Calibration, Fitting with Predict parameters, Series, Batch
-  Export, the automatic analysis, XRR, Sputter, SEM). TensorFlow (2D Prediction, Trainset training),
+  Export, the automatic analysis, XRR, Sputter, SEM). TensorFlow (research training only),
   BornAgain and the AI clients are optional: `requirements-tensorflow.txt`, `requirements-bornagain.txt`,
   `requirements-ai.txt`, all of them `requirements-full.txt`. GIMaP starts and opens every workspace without them,
   and a feature that needs one says which file to install. `Start_GIMaP.bat` and the portable packages still set up
@@ -974,9 +963,7 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
 - Exports include particle radii and diameters, comparison plots, reusable instance-label TIFFs and records of
   the source, the scale, the ROI, the settings and the SHA-256 of the model files. Review the outlines and the
   image calibration before interpreting size statistics; general pretrained nuclei models are not SEM-validated.
-- **2D Prediction ▸ SEM comparison…** copies a radius prediction into the same window, when the module declares
-  its radius axis (`outputs: axes: row` with key `r`, unit `nm`, `min` and `max`). Otherwise nothing is attached
-  and the Activity log says why; the axis records say whether the module declared them (`declared`).
+- **2D Prediction ▸ SEM Comparison…** copies the sphere sizes of the state shown into the same window.
 
 ### Menus and Help
 
@@ -1259,8 +1246,7 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
 - A saved AI report is titled *AI report – `<frame>`*, whichever provider ran it (the footer names the model).
 - In the Chinese interface, *paracrystal* is 次晶 (it was 准晶, which means quasicrystal).
 - Labs texts and identifiers no longer name where a model or method came from by a person's name: the tooltip of
-  Trainset's physical background, the ids of the two Cu prediction modules (now `CuPolymer_FF_256` and
-  `CuPolymer_SF_4Para`, as written into export records) and the Trainset simulation engine (now `bornagain`; a
+  Trainset's physical background and the Trainset simulation engine (now `bornagain`; a
   project saved with the former name still loads and is saved under the new one, and form-factor grids cached
   under the former name are still found).
 
@@ -1321,12 +1307,6 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
   records `stored_dtype`.
 - Peak fits with a Gaussian or Lorentzian profile no longer fit η (it is exactly 0 or 1): they converge, with
   tens of model evaluations instead of thousands.
-- **2D Prediction ▸ Import model...** wrote the chosen model folder into the module's `module.yaml`, a program
-  file shared by everyone who uses the installation (and tracked in git). The folder is now remembered in the user
-  data folder and takes precedence over the module's `model_path`; `module.yaml` is never written. A path that a
-  `module.yaml` already names still loads. The shipped modules name no model folder any more (they named four
-  folders of one computer). Once a model is loaded, **Import model...** asks for another folder; the Activity log
-  says when a module has no model yet or a remembered folder is gone.
 - Fitting's AI proposal and 1D Predict found no model when GIMaP was started from another folder than its own
   (`main.py` double-clicked, an IDE, a shortcut): the models, and relative folders in the settings, are now
   looked up in the program folder.
@@ -1373,8 +1353,6 @@ Found in development copies of 0.2.0, and fixed before this release (for those w
 - A link from one Help document to another (the User Manual to a section of Physics and Methods, and back) opened
   the raw Markdown file. It now opens the other document's page at that section.
 - The Chinese tooltip of the **Sputter** entry in the sidebar was in English.
-- **2D Prediction ▸ SEM comparison…** attached the results of the Ag and Cu distribution modules, which declare
-  no axes, with a placeholder 0.05–15 nm axis that is not a physical scale.
 - The screenshots of both manuals still showed 0.1.0 (four menus, no Sputter in the sidebar). They are taken again
   with this version, in English and Chinese, on the public example data, the example frames in `TestSAXSdata/` or
   synthetic data, and three are new: the Sputter workspace (chapter 8) and the Analyze and Help menus (section 3.6).
@@ -1387,7 +1365,7 @@ Found in development copies of 0.2.0, and fixed before this release (for those w
   and the manual say; the README now says so and no longer promises error columns.
 - A Format Converter container read one numbered frame on its own (`/entry/data/image_000003`) with the
   `pixel_mask` row of the first frame; it now takes the frame's own row.
-- **File ▸ Labs Parameters ▸ Load…** also replaces Fitting's model (Single analysis) with the one in the file, which
+- **File ▸ Fitting Parameters ▸ Load…** (was *Labs Parameters*) also replaces Fitting's model (Single analysis) with the one in the file, which
   the tooltips and section 3.6 of the manual did not say. They now do.
 - The README described only the installer of a split package (a package under 1900 MiB is one ZIP), left PyTorch
   out of the first start of a source folder, and said that **Stop** keeps the best values for every Fit method (only
@@ -1529,10 +1507,15 @@ hold.
   value.
 - **SEM sizes depend on the segmentation**, and the default StarDist weights are trained on cell nuclei, not
   SEM. The scale is never read from the image.
-- **2D Prediction reads CBF, EDF and TIFF frames, not NeXus/HDF5 series, and applies no geometry and no
-  correction** to a frame itself: the module's own preprocessing is all that runs (a module can ask for the
-  geometry). **The Ag and Cu distribution modules declare no axes**: their maps and
-  curves are drawn on a placeholder axis (0.05–15 nm), which is not a physical scale.
+- **2D Prediction on cellulose films: a fit can be wrong without a warning.** In simulated tests 4 of 12 fits with a
+  start close to the truth ended at a wrong state, all below the 10 % limit (on silicon one of 14; *Physics and
+  Methods* 13.4). Use frames at several angles and compare neighbouring states, the residual and other solutions. It
+  also needs the dry film as measured: 200 nm and 70 % are assumed without it (the page says so), and a wrong film
+  makes wrong values without a warning.
+- **2D Prediction models gold spheres only and has been checked with simulated data only**, not against an independent
+  measurement. Rods, wires and stacked layers are not in the model; the gold amounts are relative while the
+  intensity scale is not calibrated. It reads folders of CBF, EDF and TIFF frames, not NeXus/HDF5 series.
+- **2D Prediction comes without a trained network**: the first fit of a run searches and takes longer.
 
 - **Predict parameters knows Fitting's model only** (for example, a known substrate with four-term DWBA or
   an unknown substrate with a fitted effective reflection coefficient). It was checked on simulated curves of an independent model and on
@@ -1575,14 +1558,12 @@ hold.
 - **Source checkout:** double-click `Update_GIMaP.bat`, or run `powershell -ExecutionPolicy Bypass -File
   tools\update_source.ps1`. `requirements.txt` gained `hdf5plugin`. With `Start_GIMaP.bat` there is nothing to do;
   in an environment you set up yourself, run `python -m pip install -r requirements.txt`.
-- **A model folder imported in 2D Prediction** with 0.1.0 was written into the module's `module.yaml`, which no
-  longer names one. Choose it once more with **Import model...**; from then on it is kept in the user data
-  folder. In a portable version the new folder has its own `module.yaml`. In a source checkout the update script
-  reports such a `module.yaml` as an edit of yours: when it does not fit the new version, it waits in the stash
-  and the script ends with exit code 2. When it was your only edit, delete that copy with `git stash drop` after
-  importing the folder again.
-- **The sidebar has a page more**: Sputter is `Ctrl+5`; 2D Prediction moved to `Ctrl+6` and Trainset Build to
-  `Ctrl+7`.
+- **2D Prediction no longer runs TensorFlow modules** (see above). The modules that came with 0.1.0 are removed
+  from `modules/`. In a source checkout, a module you edited (0.1.0 wrote the folder of an imported model into its
+  `module.yaml`) is an edit of yours: the update script says so, and when it does not fit the new version, the edit
+  waits in the stash and the script ends with exit code 2. When it was your only edit, delete that copy with
+  `git stash drop`.
+- **The sidebar has a page more**: Sputter is `Ctrl+5`, and 2D Prediction moved to `Ctrl+6`.
 - **Results that can differ from those of 0.1.0** (each is described above):
   - Fitting's curves of large or broadly distributed particles at high q (the size and orientation averages now
     converge), and its spacing disorder, now σnn/D = √(2π)·σD/D. New particles have sizes by number.
@@ -1595,8 +1576,8 @@ hold.
   - Stages and odd frames: a frame that differs in only a few points is odd, not a stage.
   - Frames converted by the Format Converter or Batch Export keep their stored type and gap codes.
 - **Scripts that read GIMaP's exports**: text files are UTF-8 without a byte-order mark and use ASCII symbols
-  (*Exported text*); Send Series to Fitting writes into `<name>_fitting/`; the two Cu prediction modules are
-  named `CuPolymer_FF_256` and `CuPolymer_SF_4Para` in the records of 2D Prediction.
+  (*Exported text*); Send Series to Fitting writes into `<name>_fitting/`; 2D Prediction writes `run.jsonl` and
+  `states.csv` instead of its earlier exports.
 
 ## 0.1.0 — 2026-10-13 (pre-release)
 

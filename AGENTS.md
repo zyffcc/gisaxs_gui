@@ -10,9 +10,10 @@ GIMaP 是掠入射 X 射线散射（GISAXS、GIWAXS）的 PyQt5 桌面分析软�
     Search；fit1d 工具包和快速物理拟合（Find the particle shape）已在 0.2.0 删除，不要再加回第二种网络方法。
   - **Compare**：多个序列或样品的阶段、异常帧、谁和谁相像。
   - **Sputter**：原位溅射序列逐时间窗的晶粒尺寸、高度、间距（随仓库的分析包在子进程里运行）；详情只放分析用到的选项和所示结果的时间窗、报告、日志。
-- **Labs**：2D Prediction。Trainset Build 已从导航、菜单和应用启动移除，研究组件不随发布包提供。
+- **Labs**：2D Prediction（边测边分析喷涂过程：网络给初估，模型拟合给数值和区间，按信息量给下一个入射角排序；
+    旧的 TensorFlow 模块已删除）。Trainset Build 已从导航、菜单和应用启动移除，研究组件不随发布包提供。
 - **Tools 菜单**：Geometry Calibration、Format Converter（含 Convert Current File）、XRR Series Extractor、
-  SEM Particle Analysis（SEM 图像粒径分析；2D Prediction 结果区的 SEM comparison… 也打开它）、
+  SEM Particle Analysis（SEM 图像粒径分析；2D Prediction 的 SEM Comparison… 也打开它）、
   1D Predict — Fit Many Curves（一维曲线批量拟合，只有 Predict parameters 一种方法）、Process with AI、Settings。
 - **其他菜单**：Edit（Undo / Redo）、Analyze、Fitting 列出这两个工作区的命令，键仍归页面
   （`app/presentation/workspace_menus.py`，命令由 `app/workspace_commands.py` 注入）；Help 有 User Manual（F1）、
@@ -66,6 +67,10 @@ GIMaP 是掠入射 X 射线散射（GISAXS、GIWAXS）的 PyQt5 桌面分析软�
   - `src/gimap/app/presentation/`：应用壳与共用界面，包括 `components/`、`theme/`、`i18n/` 和 `task_runner.py`；
   - `src/gimap/shared/`：探测器读取、几何、`series_stages`（阶段与异常帧）、`figures`；
   - `src/gimap/integrations/`：用户数据（UserStore）、任务、BornAgain、TensorFlow；
+  - `src/gimap/features/prediction/domain/spray/`：2D Prediction 的模型、拟合、选角和网络（numpy）。`tools/ml2d/` 用 PyTorch
+    推导、模拟和训练，两边是同一个模型；改模型、参数范围或网格单元时两边一起改，`family.VERSION` 加 1，并更新
+    `tests/data/spray_model_reference.json`。网络没有随仓库提供，用户安装的放在用户数据目录的 `networks/`；检查用
+    `tools/benchmarks/spray_recovery.py` 和 `spray_run.py`。`modules/` 不再是程序文件夹，可能放着用户自己的模型：不读、不改、不打包；
   - `src/gimap/features/fitting/domain/posterior/`：Predict parameters（建议网络、cut_model 上的后验与精修，numpy），网络权重
     `data/flow_v1.npz` 用 `git add -f` 跟踪，记录 `flow_v1.json` 写有它的 SHA-256（载入和发布构建时校验）；训练、模拟与检查在
     `tools/ml1d/`（PyTorch 只在那里需要），基准在 `tools/benchmarks/posterior_recovery.py`。
@@ -132,7 +137,7 @@ GIMaP 是掠入射 X 射线散射（GISAXS、GIWAXS）的 PyQt5 桌面分析软�
   - 死像素（只在计数探测器上判断）；
   - 缺陷探测器行 / 列上零散的亮像素。
 
-  代码在 `analyze/domain/bad_pixels.py`；可以在 Mask 步骤或设置 `analyze.bad_pixels` 里关掉。
+  代码在 `shared/bad_pixels.py`；可以在 Mask 步骤或设置 `analyze.bad_pixels` 里关掉。
 - **来源与记录**：每条曲线都能在图上显示来源（Sources）。曲线导出旁边写 `<stem>_analysis.json`（设置、几何、校正）；
   q 图、cake 的 CSV 和 `_fit_input.dat` 把来源写在 `#` 头行里。新增一种数据导出时，至少要带上来源和设置。
 - **SEM 标尺**：nm/像素只来自用户明确给出的数值或已知标尺长度，不从图中文字、倍率或 DPI 猜；

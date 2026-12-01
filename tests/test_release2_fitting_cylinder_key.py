@@ -226,17 +226,15 @@ def test_a_model_section_of_an_earlier_version_put_into_the_store_reads_the_same
 
 
 
-def test_a_labs_parameter_file_of_an_earlier_version_loads_and_is_saved_again(tmp_path, monkeypatch) -> None:
-    """File ▸ Save / Load Labs Parameters… carries the stored model: a file saved by an earlier version with a
-    vertical cylinder holds both blocks; it loads, and the stored model is saved again as it came."""
+def test_a_parameter_file_of_an_earlier_version_loads_and_is_saved_again(tmp_path, monkeypatch) -> None:
+    """File ▸ Fitting Parameters carries the stored model: a file saved by an earlier version with a vertical
+    cylinder holds both blocks; it loads, and the stored model is saved again as it came."""
     from src.gimap.app.workspace_parameters import WorkspaceParameterCoordinator
     from src.gimap.integrations.state.project_parameters import JsonProjectParametersRepository
 
     with _window(tmp_path / "home", monkeypatch) as (binding, window, path):
         runtime = window.runtime  # the test window has no file store for these commands: the application's one
-        labs = WorkspaceParameterCoordinator(
-            repository=JsonProjectParametersRepository(), fitting=runtime.fitting,
-            prediction=runtime.prediction, status=lambda message: None)
+        labs = WorkspaceParameterCoordinator(repository=JsonProjectParametersRepository(), fitting=runtime.fitting)
         saved = tmp_path / "made_up_labs_parameters.json"
         assert labs.save(str(saved))
         document = json.loads(saved.read_text(encoding="utf-8"))

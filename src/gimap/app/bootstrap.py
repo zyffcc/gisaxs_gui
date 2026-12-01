@@ -50,7 +50,7 @@ def create_app_context(
         preferences=StorePreferencesRepository(store),
         session=session or JsonSessionRepository(folder / SESSION_FILE),
         jobs=LocalProcessJobRunner(),
-        model_jobs=KeptProcessJobRunner(),
+        run_jobs=tuple(KeptProcessJobRunner() for _ in range(3)),
         project_parameters=JsonProjectParametersRepository(),
         instrument_profiles=profiles,
         data_dir=folder,

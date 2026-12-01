@@ -43,7 +43,7 @@ NAVIGATION_ITEMS = (
     NavigationItem("sputter", "Sputter", "Sputter.svg", "Workspaces",
                    "In-situ sputter series: grain size, height and spacing over time, fitted window by window"),
     NavigationItem("predict", "2D Prediction", "Predict.svg", "Labs",
-                   "Machine-learning prediction from 2D patterns"),
+                   "Spray runs while they are measured: what the gold looks like, and the next incidence angle"),
 )
 """Workspaces in sidebar order: everyday analysis first, then the
 experimental machine-learning tools ("Labs")."""
