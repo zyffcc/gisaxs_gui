@@ -28,6 +28,8 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   - User Manual 11.1, *Physics and Methods* 13.4 and 14.11; `tools/benchmarks/spray_recovery.py` and `spray_run.py`
     repeat the checks.
 
+- **Sputter ▸ Analyze: a retrained Cu network, and one network fewer for Ag on polymer films.** The Cu network of one wavelength (`cu_p5`) was trained again with a fixed number of fine-tuning passes on measured data: the last pass is kept, instead of the pass that scored best on a second measured scan that was also used to judge the network. Its GPU training now runs in a deterministic mode, so the network retrains bit for bit from its seed on the same GPU type. On the measured Cu scans it fits about as well as the network it replaces, and the network comparison still shows the best of `cu_p5`, `cu_v4` and `cu_u1` for each scan. `polyag_v5` is no longer shipped: it fitted best on none of the polymer scans it was compared on, so Ag on a polymer film now compares `polyag_p3` and `polyag_u1` (one network step less).
+
 - **Predict parameters on another computer** (User Manual, Known limitations): on a cut with several solutions of nearly the same probability, another processor, operating system or NumPy/SciPy build can change which solution comes first and whether the compositions are compared by evidence or by BIC; on Apple silicon the last digits can also change from one run to the next. The benchmark audit of drawn cuts (`tools/benchmarks/check_case_overlap.py`) compares the drawn numbers to 9 significant digits, so a draw repeated on Linux, whose exp differs in the last bits, counts as the same draw.
 
 - **Predict parameters is about five times faster and shows what it does.** Its least-squares fits, its searches of the ranges and the likelihoods of the network's samples now run in worker processes, as many as it has threads (fewer when the computer's memory is short). On threads they had mostly waited for each other: an evaluation of the model is many small steps that only one thread at a time can take. The model also keeps each population's smeared term while only other values change. The numbers are the same as before: on a 794-point GISAXS cut Predict took 48 s instead of 262 s and gave the same solution to the last digit. While it runs, the plot shows the network's first guess, then the fit just refined (grey, dashed) and the best so far (green), each with its χ²ᵣ (User Manual 6.4).
@@ -179,6 +181,13 @@ the end of this version before you update.
 
 ### Release preparation — Windows and macOS
 
+- **Physics and Methods 12.4: a size–spacing exponent for the grains on Si, and four tested alternatives.** The
+  interference function of a grain size R_j can be taken at the spacing D (R_j/R_m)^γ_D, between the local
+  monodisperse approximation (γ_D = 1) and one spacing for all sizes (γ_D = 0), with γ_D fitted in every window. In
+  whole-run fits of the Si reference scans it lowered the deviation of both metals; it is in the analysis source and
+  enters the package with its next build, not yet any trained family. One spacing for all sizes, the hard-disc
+  function in the paracrystal family's whole-run fits, a share of the footprint coated at a lower rate and a substrate
+  term from a separate bare-substrate scan were tested and are listed as not adopted.
 - **Physics and Methods 12.4: the forward model of Sputter as a library of its components.** What every system
   shares (deviance, the measured pre-state as substrate, layer stack, optics, exit-angle smear, the assembly of the
   model image), each component with its construction, parameters and bounds and the families that switch it on, the
