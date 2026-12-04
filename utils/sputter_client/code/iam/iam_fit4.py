@@ -65,6 +65,10 @@ if GSH:
 if os.environ.get("IAM_SQ", "lma") == "free":
     PAR = PAR + [("lnkD", np.log(0.7), np.log(6.0), 0.0)]
 
+
+if os.environ.get("IAM_SQ", "lma") == "gamma":
+    PAR = PAR + [("gsq", 0.0, 1.0, 1.0)]
+
 BASEVOID = os.environ.get("IAM_BASEVOID", "0") == "1"
 BURIED = os.environ.get("IAM_BURIED", "0") == "1"
 
@@ -198,6 +202,8 @@ class Fit:
             self.mdl.dom = (float(np.exp(p["lnLd"])), float(np.exp(p["lnXd"])), float(np.exp(p["lnAd"])))
         if "lnkD" in p:
             m.kD = float(np.exp(p["lnkD"]))
+        if "gsq" in p:
+            m.gsq = float(p["gsq"])
         self.mdl.nu_isl = p["nu"]
         if SCALE:
             self.mdl.nu_top = p["nut"]

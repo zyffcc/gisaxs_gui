@@ -57,6 +57,14 @@ def variant_args(family, sequence):
     return list(VARIANT_ARGS) if sequence and family in VARIANT_FAMILIES else []
 
 
+FAST_SUM_FAMILIES = ("cu_p5", "cu_u1", "cu_v4", "polyag_p3", "polyag_u1")
+
+
+def fast_sums(family, sequence, a):
+    "Whether predict of this family gets --fast-sums: refine mode's whole-scan refinement of FAST_SUM_FAMILIES."
+    return bool(sequence) and a.mode == "refine" and not a.exact_sums and family in FAST_SUM_FAMILIES
+
+
 MODES = dict(quick=dict(refine=0, sequence=0, max_windows=60), refine=dict(refine=0, sequence=6, max_windows=24),
              full=dict(refine=30, sequence=30, max_windows=96))
 FILES = dict(report_md="REPORT.md", report_png="report.png", report_csv="report.csv", windows_csv="windows.csv",
@@ -190,6 +198,8 @@ def main(argv=None):
     ap.add_argument("--growth-prior", choices=["auto", "on", "off"], default="auto",
                     help="growth-law prior of the whole-scan refinement: auto = on for Ag on PS (held-out test passed), "
                          "on = for every system with a law in the package's reference, off = never")
+    ap.add_argument("--exact-sums", action="store_true", help="refine mode: the whole-scan refinement with the "
+                    "model's own sums instead of iampred.fastsum (slower; the numbers of releases before 2026-12-04)")
     a = ap.parse_args(argv)
     fam, like = choose(a.metal, a.substrate) if not a.family else (a.family, None)
     if not a.family:
@@ -303,6 +313,7 @@ def main(argv=None):
             args += ["--sequence", sequence] if sequence else []
             args += variant_args(f, sequence)
             args += ["--growth-prior", "default"] if sequence and a.prior_used else []
+            args += ["--fast-sums"] if fast_sums(f, sequence, a) else []
             args += ["--like", like] if like else []
             return args + (["--data", data] if data is not None else [])
 
@@ -468,6 +479,10 @@ def _analysis(a, out, data, fam, tried, like, steps, status):
             res["reading"] = reading
     res["workers"] = int(a.workers)
     res["numerics"] = NUM.describe()
+    try:
+        res["sums"] = json.loads((out / fam / "summary.json").read_text(encoding="utf-8")).get("sums")
+    except (OSError, ValueError, AttributeError):
+        res["sums"] = None
 
 
     gp = None

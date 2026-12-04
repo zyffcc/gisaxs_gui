@@ -93,24 +93,25 @@ def _eval(args):
         m_ = len(xs)
         R = np.empty((m_, n + nfr)); rep = np.full((m_, len(ctx.cfg["reported"])), np.nan)
         d5 = np.full(m_, BIG); hh = np.full(m_, np.nan); good = np.zeros(m_, bool)
-        for i in range(m_):
-            try:
-                x = np.asarray(xs[i], float)
-                if sh is not None:
-                    h = mass(meta, ctx.t_mean, sh[i][0], sh[i][1])
-                    x = np.r_[x, math.log(h / max(ctx.h_nom_ctx, 0.002))]
-                (mu, _, _), mo, p, h = ctx.render(x)
-                v, d = ctx.dev5(mu)
-                if not np.isfinite(v):
-                    raise FloatingPointError("dev5 is not finite")
-                R[i, :n] = (np.sign(ctx.w["Y"] - mu * ctx.w["E"]) * np.sqrt(d))[ok] / math.sqrt(n)
-                if nfr:
-                    R[i, n:] = math.sqrt(lam / nfr) * fringe_rows(fr, mu, ok)
-                rep[i] = ctx.reported(mo, p, h); d5[i] = v; hh[i] = h; good[i] = True
-                if save and i == 0:
-                    np.savez_compressed(Path(save) / "mu" / f"{scan}_{t:g}_seq.npz", mu=mu.astype(np.float32))
-            except (Exception, SystemExit):
-                R[i] = math.sqrt(BIG / n)
+        with runner.model_scope():
+            for i in range(m_):
+                try:
+                    x = np.asarray(xs[i], float)
+                    if sh is not None:
+                        h = mass(meta, ctx.t_mean, sh[i][0], sh[i][1])
+                        x = np.r_[x, math.log(h / max(ctx.h_nom_ctx, 0.002))]
+                    (mu, _, _), mo, p, h = ctx.render(x)
+                    v, d = ctx.dev5(mu)
+                    if not np.isfinite(v):
+                        raise FloatingPointError("dev5 is not finite")
+                    R[i, :n] = (np.sign(ctx.w["Y"] - mu * ctx.w["E"]) * np.sqrt(d))[ok] / math.sqrt(n)
+                    if nfr:
+                        R[i, n:] = math.sqrt(lam / nfr) * fringe_rows(fr, mu, ok)
+                    rep[i] = ctx.reported(mo, p, h); d5[i] = v; hh[i] = h; good[i] = True
+                    if save and i == 0:
+                        np.savez_compressed(Path(save) / "mu" / f"{scan}_{t:g}_seq.npz", mu=mu.astype(np.float32))
+                except (Exception, SystemExit):
+                    R[i] = math.sqrt(BIG / n)
         out.append((t, None if lite else R, rep, d5, hh, good))
     return out
 

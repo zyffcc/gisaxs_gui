@@ -43,8 +43,53 @@ def _init(env):
     try:
         from . import adapter
         adapter.activate(env)
+        _speed_switches()
     except BaseException as e:
         _INIT_ERROR = f"{type(e).__name__}: {e}"
+
+
+def _speed_switches():
+    'Switches of a worker, off unless set (results/iam/fastsum_refine_20261203). Not IAM_* names: activate()'
+    import sys
+    fit, eps = os.environ.get("IAMPRED_FASTSUM"), os.environ.get("IAMPRED_PERTURB")
+    seed = os.environ.get("IAMPRED_PERTURB_SEED")
+    if fit:
+        from . import fastsum
+        fastsum.install(fit)
+        print(f"[speed] fastsum on ({fit}), pid {os.getpid()}", file=sys.stderr, flush=True)
+    if eps:
+        import iam as M
+        e = float(eps)
+        M.incoherent_sum = perturbed(M.incoherent_sum, e, seed)
+        print(f"[speed] incoherent_sum x (1 + {e:g} v), seed {seed}, pid {os.getpid()}", file=sys.stderr, flush=True)
+
+
+def perturbed(base, eps, seed=None):
+    "base (iam.incoherent_sum) times (1 + eps v), v in [-1, 1) from a hash of the call's inputs (and of seed first,"
+    import hashlib
+
+    import numpy as np
+
+    def incoherent_sum(*args, **kwargs):
+        out = base(*args, **kwargs)
+        h = hashlib.blake2b(digest_size=8)
+        if seed is not None:
+            h.update(int(seed).to_bytes(8, "little", signed=True))
+        for a in list(args) + [kwargs[k] for k in sorted(kwargs)]:
+            if a is not None:
+                h.update(np.ascontiguousarray(a).tobytes())
+        v = 2.0 * int.from_bytes(h.digest(), "little") / 2.0 ** 64 - 1.0
+        return out * (1.0 + eps * v)
+
+    return incoherent_sum
+
+
+def model_scope():
+    "fastsum's reuse scope when it is installed in this process; otherwise a context that does nothing."
+    import contextlib
+    import sys
+    fs = sys.modules.get(f"{__package__}.fastsum")
+    return fs.scope() if fs is not None and fs.installed() else contextlib.nullcontext()
 
 
 class Guard:

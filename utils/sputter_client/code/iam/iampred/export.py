@@ -294,6 +294,10 @@ def methods_text(result, main, analysis, request, wins, choice, shown_t):
         "",
         f"- Analysis package `{(request or {}).get('package_id', '')[:12] or 'unknown'}`, mode `{analysis.get('mode', '')}`, "
         f"run {(request or {}).get('written', '')}; {(request or {}).get('software_version', '')}.",
+
+        f"- Forward-model sums: {analysis.get('sums', 'exact') or 'unknown'}"
+        + (" (iampred.fastsum: the same model to rounding, a faster way to compute it)."
+           if str(analysis.get("sums", "")).startswith("fast") else "."),
     ]
     return "\n".join(lines) + "\n"
 

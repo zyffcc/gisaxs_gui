@@ -713,9 +713,17 @@ def main():
                     "default: the family's \"monotone\" list, else lnD,cov")
     ap.add_argument("--path-weight", type=float, default=1.0, help="penalty weight of the no-decrease rule in the "
                     "time path and in --sequence (dev5 units)")
+    ap.add_argument("--fast-sums", action="store_true", help="the forward model's sums done by iampred.fastsum in the "
+                    "worker processes of this run (families fitted with iam_fit4; ignored for the others): the same "
+                    "model to rounding, the refinement 3-5 times faster; analyze's refine mode passes it to its "
+                    "whole-scan refinement")
     a = ap.parse_args()
     t_start = time.time()
     cfg = REG.load(a.family)
+
+
+    if a.fast_sums and cfg.get("fitter") == "iam_fit4":
+        os.environ["IAMPRED_FASTSUM"] = cfg["fitter"]
     netfam = REG.network_family(cfg)
     ncfg = cfg if netfam == cfg["family"] else REG.load(netfam)
     if a.model is None:
@@ -1106,6 +1114,7 @@ def main():
                 models=model_paths if n_net > 1 else None, n_networks=n_net, model_family_hash=meta["family_hash"], model_forward_hash=meta["forward_hash"],
                 family_hash=cfg["family_hash"], forward_hash=cfg["forward_hash"], warnings=warn, notes=notes,
                 numerics=NUM.describe(),
+                sums=("fast (iampred.fastsum)" if os.environ.get("IAMPRED_FASTSUM") else "exact"),
                 metal=info["metal"], onset_s=info["t_dep"],
                 onset_source=("scan.json (given at intake)" if client and "t_dep" in scan_meta else "forward-model rule"),
                 position_factor=info["position_factor"], scan_json=scan_meta or None,

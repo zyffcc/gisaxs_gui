@@ -203,8 +203,8 @@ The table lists the symbols that occur in more than one chapter. Every other sym
 | f | – | Hermans orientation factor (the program writes "Herman's f") | section 7.7 |
 | q* | Å⁻¹ (nm⁻¹ in Sputter) | position of the in-plane correlation peak of a GISAXS cut | section 8.4 |
 | R | nm | radius of a particle or an island | section 9.4 |
-| σ_R/R, σ_h/h, σnn/D | – | relative spreads of R and h (by the size distribution chosen, section 9.3) and relative standard deviation of the neighbour distance D (Hosemann; the w/D of fit1d, removed in 0.2.0) | sections 9.3, 9.5 |
-| σ_D/D | – | the paracrystal spread of earlier Fitting, and of the quick fit and 1D Predict V5 (both removed in 0.2.0): (σnn/D)/√(2π) | (9.13) |
+| σ_R/R, σ_h/h, σnn/D | – | relative spreads of R and h (by the size distribution chosen, section 9.3) and relative standard deviation of the neighbour distance D (Hosemann; w/D in fit1d results written before 0.2.0) | sections 9.3, 9.5 |
+| σ_D/D | – | the paracrystal spread written by earlier versions of Fitting, the quick fit and 1D Predict V5: (σnn/D)/√(2π) | (9.13) |
 | P(q), S(q) | – | form factor and structure factor | sections 9.4, 9.5 |
 | p | – | paracrystal factor exp(−q² σ_nn² / 2) | (9.12) |
 | δ, β | – | refractive-index decrement and absorption index, n = 1 − δ + iβ | section 13.5 |
@@ -323,7 +323,7 @@ Implementation: `src/gimap/features/analyze/application/geometry_resolution.py`,
 
 ### 1.5 Exception: Trainset's legacy convention
 
-The retired Trainset research code, outside the application, keeps the convention of its training data. Its detector grid is
+The Trainset research code, outside the application, keeps the convention of its training data. Its detector grid is
 
 ```text
 X_j = (j − x_c,index) · p_x,      Y_i = (y_c,index − i) · p_y          (1.6)
@@ -451,7 +451,7 @@ When a frame has a geometry, Analyze proposes the technique from the largest sca
 
 where `W` and `H` are the numbers of columns and rows. The frame is GIWAXS when `2θ_max > 20°` and GISAXS otherwise. The user can force either mode; Analyze then points out when the forced mode disagrees with this rule. Without a geometry nothing is reduced. `tools/gimap_agent.py` uses the same rule (`--technique` forces it).
 
-**SAXS/WAXS in transmission.** A powder calibrant measured in transmission at a SAXS distance would be GISAXS by this rule. Analyze's Auto therefore takes a frame as transmission (mode **SAXS**, SAXS/WAXS in transmission, section 6.11) when no incidence angle is known (none set, and 0° in the geometry) and either the file name names a standard (the words `agbh`, `agbe`, `behenate`, `lab6`, `ceo2`) or the frame shows three or more complete rings by the test below. An incidence angle above 0 always means grazing incidence. The mode can also be chosen by hand. The ring test runs once per frame and beam centre (`analyze/application/technique.py`).
+**SAXS/WAXS in transmission.** A powder calibrant measured in transmission at a SAXS distance would be GISAXS by this rule. Analyze's Auto therefore takes a frame as transmission (mode **SAXS**, SAXS/WAXS in transmission, section 6.11) when no incidence angle is known (none set, and 0° in the geometry) and either the file name names a standard (the words `agbh`, `agbe`, `behenate`, `lab6`, `ceo2`) or the rule gives GISAXS and the frame shows three or more complete rings by the test below. An incidence angle above 0 always means grazing incidence. The mode can also be chosen by hand. The ring test runs once per frame and beam centre (`analyze/application/technique.py`).
 
 The ring test averages the valid pixels in 1-pixel rings about the beam centre and in 24 sectors of 15°. A ring is a maximum of the ring average that exceeds its 61-pixel running median by 6 robust σ and by 30 % of that median, and is at most 25 pixels wide at half height. It is complete when the detector covers at least 90° of azimuth at its radius and at least 80 % of the covered sectors show 30 % of its height above their own background. With three or more complete rings Analyze reduces the frame in transmission. The automatic analysis reports it as a transmission frame of a calibrant or powder, runs its GISAXS procedure on it (the cuts are written) and fits no particle model (`analyze/domain/ring_frame.py`, `assistant/application/ring_frames.py`). The public silver behenate frame has five such rings, the public GALAXI GISAXS frame none.
 
@@ -714,7 +714,7 @@ tilt = arccos(cos rot_1 cos rot_2)                                      (3.13)
 
 - `L_poni` is the normal distance in metres. Equations (3.10)–(3.11) give the beam centre in orientation 3. For a detector of width W and height H, orientation 1 uses `(W − x, H − y)`, 2 uses `(x, H − y)`, 3 uses `(x, y)` and 4 uses `(W − x, y)`. These transforms act on continuous corner coordinates. A reversed array index uses `N − 1 − i`. GIMaP applies the same signs to pixel displacements before the rotations. If an axis is reversed, its dimension must be available from the detector configuration, a known detector shape or the frame. Unsupported orientation values are rejected.
 - The pixel sizes come from `PixelSize1/2`, from `detector_config`, or from a known detector name (Pilatus 172 µm, Eiger 75 µm, PerkinElmer 200 µm, Lambda 55 µm, MAR345 100 µm, Jungfrau 75 µm). The wavelength is converted from m to Å.
-- The rotations go into the geometry with the direct beam and the distance (section 3.7); the instrument profile also keeps the file's distance, PONI, rotations and pixel sizes (`tilt` in `instrument_profiles.json`; `dropped_tilt` up to 0.2.0, still read). Above 0.5° the file's inspection notes the tilt.
+- The rotations go into the geometry with the direct beam and the distance (section 3.7); the instrument profile also keeps the file's distance, PONI, rotations and pixel sizes (`tilt` in `instrument_profiles.json`; `dropped_tilt` in profiles saved by 0.2.0 development versions, still read). Above 0.5° the file's inspection notes the tilt.
 - Analyze compares the stated detector dimensions and pixel sizes against the frame. **Load .poni…** reports a shape mismatch or a pixel size differing by more than 1 % from the header. Automatic loading skips incompatible files. A file without a wavelength needs one typed. Run Automatic Analysis requires matching ordered dimensions for flipped detectors. The signed ray coordinates of all four orientations agree with pyFAI 2026.9.0.
 - **Writing.** Analyze and Geometry Calibration export PONI 2.1 with the pixel sizes, frame shape, detector orientation, normal distance, PONI coordinates, rotations and wavelength. Undo the orientation flip before applying the inverse of (3.10)–(3.12). The default orientation is 3.
 
@@ -768,7 +768,7 @@ that of its rows upward. Without rotations in orientation 3, (3.15) is `(L, X, Y
   (6.06°, at the corner farthest from the beam). Rot3 alone leaves |q| unchanged and turns χ by rot_3.
 - The automatic analysis lists the tilt under *Decisions* (`detector tilt: 6.06° in the geometry`), and the
   Geometry step and its summary say `detector tilt 6.06°`. The record has the rotations in `geometry`.
-- Profiles saved by GIMaP 0.1 kept the tilt beside a flat geometry (`dropped_tilt`); they are read with the tilt
+- Profiles saved by 0.2.0 development versions kept the tilt beside a flat geometry (`dropped_tilt`); they are read with the tilt
   in the geometry. The Detector geometry dialog of Analyze has fields for rot1, rot2 and rot3 (degrees).
 - **Checking rot3 with a GISAXS frame.** In **Geometry ▸ Check rot3**, pick two distant points on the observed rod. On the plane of incidence the exact condition is `q_y = k X′/|t| = 0`. The signed magnitude q∥ includes q_x and can be nonzero along that plane. For the two rays, the tool holds ψ fixed and solves `ΔX′ = 0` as rot3 varies, taking the solution nearest the current angle modulo 180°. Both endpoint q_y values test the beam centre as well. Enter the angle in the geometry dialog. A second pair on the horizon or the same Yoneda band tests Δα_f = 0 using (2.8).
 - The initial ring search before tilt refinement still assumes a perpendicular detector. A horizontal cut defined by detector rows can also mix exit angles (section 6.7).
@@ -1269,7 +1269,7 @@ s_k² = [Σ X² − (Σ X)² / n_k] / (n_k − 1)                               
 
 For `n_k < 10`, the default estimates pixel variance from a line `v_k = a + b I_k`. The fit uses the unbiased variances of bins with at least two pixels on this curve, weighted by `n−1` and downweighted for large residuals using Huber weights. With sparsely populated bins, groups of nearby intensity are first averaged by degrees of freedom (target up to 24 per group). Evaluation is restricted to the fitted intensity range. For one distinct intensity the fit gives a constant.
 
-If the line predicts `v_j ≤ 0` for bins with `n_j ≥ 2`, their measured scatter sets a floor `V = Σ (n_j−1)s_j² / Σ (n_j−1)`, summed over those bins. Otherwise `V = 0`. The variance of a sparse bin's mean is `σ_k² = max(v_k, V) / n_k`. This retains measured χ bins whose scatter is positive where the line crosses zero. With pooling off, a singleton takes the median measured variance. If every bin is a singleton the scatter is unmeasurable and the reported σ is zero. Texture and gradients within a bin contribute to scatter.
+If the line predicts `v_j ≤ 0` for bins with `n_j ≥ 2`, their measured scatter sets a floor `V = Σ (n_j−1)s_j² / Σ (n_j−1)`, summed over those bins. Otherwise `V = 0`. The variance of a sparse bin's mean is `σ_k² = max(v_k, V) / n_k`. Where the line crosses zero, χ bins with measured scatter thus keep a positive σ and take part in the orientation analysis. With pooling off, a singleton takes the median measured variance. If every bin is a singleton the scatter is unmeasurable and the reported σ is zero. Texture and gradients within a bin contribute to scatter.
 
 **(c) Propagated errors.** Scaled Poisson uses sections 4.10 and 5.5. **Given σ frame** takes an independent standard deviation in sample input units for each pixel (for a sum, supply σ of the sum). Convert it by `g`, propagate through all corrections, add reference variance and use `σ_k² = Σ Var(X_p) / n_k²` without a one-count floor. Charge sharing, correlations between bins and covariance between frames using the same references are outside these point uncertainties.
 
@@ -1489,7 +1489,7 @@ is used:
 
 Mirror filling and the GIWAXS intensity corrections are not applied. A pinned GISAXS or GIWAXS mode on such a frame
 is pointed out like any mode that disagrees with Auto. On the public silver behenate frame (five complete rings)
-Auto takes this mode; I(χ) covers −180° to 180°, where GIWAXS kept only the half above the horizon.
+Auto takes this mode; I(χ) covers −180° to 180°, where the GIWAXS mode keeps only the half above the horizon.
 
 Implementation: `src/gimap/features/analyze/domain/transmission.py`, `src/gimap/features/analyze/application/technique.py`
 
@@ -2122,7 +2122,7 @@ An additive q zero shift Δq₀ represents an empirical offset over the measured
 
 **Refraction.** With a supplied film critical angle, use transmitted-channel q for both the incoming and outgoing beam as in §7.10. For a propagating exit ray, q∥ is conserved and qz = k[√(sin²αf − sin²αc) + Re√(sin²αi − sin²αc)]. When the overlay selects a different αc, the frame is binned again on this map and peak positions and errors are fitted again. A full ring has no single exit angle. A curve already reduced with that αc supplies its fitted centres directly. For a supplied 2D spot, the measured direction gives its exit angle, and its radial error is propagated at fixed direction as σT = |∂qT/∂qmap| σmap. The model assumes the transmitted branch for these positions. [Jiang, J. Appl. Cryst. 48, 917–926 (2015)](https://journals.iucr.org/j/issues/2015/03/00/rg5085/).
 
-**Errors.** For the weighted Jacobian J and ν = N − number of fitted parameters, C = (JᵀJ)⁻¹ max(1, χ²/ν). At ν = 0 the supplied absolute peak errors determine C and χ²red is undefined. The full covariance propagates to the direct cell and V = |det A|. For a length u, εᵤ = u/u₀ − 1 and σ²(εᵤ) = (σᵤ/u₀)² + (u σ₀/u₀²)² for independent measured and reference cells. The volume change follows the same formula, with reference-cell errors propagated through V. Dimensions tied by symmetry share their CIF uncertainty. Other reference parameters are treated as independent. A missing CIF uncertainty contributes no known variance. Leave-one-centre-out fits give the range of parameters for retained subsets and identify subsets of insufficient rank. Separate fits remeasure radial positions with refraction off and on at the supplied film critical angle or the angle from CIF optics. Residuals are observed minus fitted q in Å⁻¹.
+**Errors.** For the weighted Jacobian J and ν = N − number of fitted parameters, C = (JᵀJ)⁻¹ max(1, χ²/ν). At ν = 0 the supplied absolute peak errors determine C and χ²red is undefined. The full covariance propagates to the direct cell and V = |det A|. For a length u, εᵤ = u/u₀ − 1 and σ²(εᵤ) = (σᵤ/u₀)² + (u σ₀/u₀²)² for independent measured and reference cells. The volume change follows the same formula, with reference-cell errors propagated through V. Dimensions tied by symmetry share their CIF uncertainty. Other reference parameters are treated as independent. A missing CIF uncertainty contributes no known variance. Leave-one-centre-out fits give the range of parameters over the subsets that determine the cell and the number of subsets that do not (for example, of insufficient rank). Separate fits remeasure radial positions with refraction off and on at the supplied film critical angle or the angle from CIF optics. Residuals are observed minus fitted q in Å⁻¹.
 
 **Directional strain.** For one resolved fibre pole, each reference reciprocal vector is split into P perpendicular to the director and Z along it. The directional model fits q̂ = √[(P/(1+ε∥))² + (Z/(1+εz))²] + Δq₀ against independent measured radii with the same weighting and rank rules. A measured spot direction selects its symmetry-equivalent pole. For sector I(q) the angular limits must select a single distinct reference pole angle. The panel uses the non-overlapping in-plane and out-of-plane sectors. The fitted pole indices are held fixed. For the directional strains and any fitted offset, the reported covariance adds G C₀ Gᵀ. G is the derivative of the refitted parameters with respect to each independent CIF cell coordinate, including the change in director and reciprocal-vector projections. C₀ contains the reported reference variances.
 
@@ -2222,7 +2222,7 @@ Example (invented): q* = 0.020 Å⁻¹ gives D* = 314 Å = 31.4 nm.
 **Why D\* is not called a spacing.** A side maximum of I(q_y) can come from the interparticle correlation, but the
 knee of a form factor and the tail of the direct beam make a shoulder too, and with the paracrystal model of chapter 9
 the fitted D differs from 2π/q* when the disorder is large. On 14 BornAgain simulations with known parameters, 2π/q*
-was within 10 % of the true distance in 1 of 10 cuts with interference, and a maximum or shoulder appeared on all 4
+is within 10 % of the true distance in 1 of 10 cuts with interference, and a maximum or shoulder appears on all 4
 cuts without interference. D* is therefore a result of its own, and the fit of section 8.5 takes no start from it. The
 records keep its value under the key `spacing.distance_nm`.
 
@@ -2355,8 +2355,7 @@ Like the GIWAXS report (section 7.9), the GISAXS report's *Decisions* always say
 Fitting fits one curve, or every frame of a series, with its own model. The Fit step has three methods: the
 numerical *Refine the values in Model* (Refine) and *Search the ranges, then refine* (Search), described in this
 chapter, and *Predict parameters*, GIMaP's network and the posterior of this model (section 9.13). Predict parameters
-also fits the cut of the GISAXS automatic analysis (section 8.5); the 1D Predict window is chapter 10. *Find the
-particle shape (no AI)* and *Predict parameters (fit1d)* were removed in 0.2.0 (sections 9.9 and 9.12).
+also fits the cut of the GISAXS automatic analysis (section 8.5); the 1D Predict window is chapter 10.
 
 **Units: Fitting works in nm⁻¹ internally.** A curve read in Å⁻¹ (an Analyze `_fit_input.dat`) is multiplied by 10.
 Sizes and distances are in nm, w in nm⁻¹, the spreads σ_R/R, σ_h/h, σnn/D are relative.
@@ -2440,7 +2439,7 @@ is the total model. Component visibility and axis limits change only the plot. A
 negative values.
 
 **One forward model.** Fitting computes (9.1) with `cut_model`, GIMaP's one implementation of a 1D cut, which the
-proposal network's training and refinement are to use as well. On q = 0.02–3 nm⁻¹ its largest relative deviation over a
+proposal network's training and refinement use as well. On q = 0.02–3 nm⁻¹ its largest relative deviation over a
 curve is 2.7 · 10⁻⁵ from an independent implementation (`tools/benchmarks/yoneda_truth.py`, no shared code) and
 3.9 · 10⁻⁴ from BornAgain 24 for spheres and upright cylinders on Si in the four-term DWBA with σR/R = 0.2
 (`tools/benchmarks/cut_model_checks.py`, `cut_model_bornagain.py`; [README](../tools/benchmarks/README.md)).
@@ -2485,8 +2484,8 @@ the definition: weighted by R⁶, the upper cut removes about 1.5 % of a sphere'
 The **older mean-parameterized log-normal** takes R and σR/R as the number mean and relative standard deviation. It is
 integrated from 4s below its median to 4s above the median of its V²-weighted form (a log-normal of the same s with
 the median times exp(p s²), V² ∝ R^p), so its largest particles, which dominate the intensity of a broad
-distribution, are included. The Gaussian by intensity is Fitting's earlier distribution for spheres and random
-cylinders: every size scatters the same at q = 0.
+distribution, are included. The Gaussian by intensity is the distribution of spheres and random
+cylinders in models saved by earlier versions (section 9.2): every size scatters the same at q = 0.
 
 For (9.2), R and σ = R·w are the Gaussian centre and standard deviation before truncation. The reported
 number mean and relative width are ⟨x⟩ and √(⟨x²⟩ − ⟨x⟩²)/⟨x⟩ of the retained population.
@@ -2540,10 +2539,6 @@ value, and two paths are about 23 times faster. Narrower distributions (and poin
 intensity, the DWBA, two paths in the decoupling approximation and the coherent term at q_z ≠ 0 use the direct
 quadrature.
 
-Earlier versions used fixed rectangle rules, which alias at large q·R·σ: on q ≤ 3 nm⁻¹ a sphere of R = 20 nm and
-σR/R = 0.4 was off by up to 67 % (`tools/benchmarks/cut_model_checks.json`). Fits of large or broad particles to high
-q therefore change with this version.
-
 **By number and by intensity.** After a fit the results give each particle's mean radius and relative spread both
 ways (*Sizes by number | by intensity*; `derived` in the exported record: `R_number_mean_nm`, `sigma_R_number_rel`,
 `R_intensity_mean_nm`, `sigma_R_intensity_rel`), weighted by V² ∝ R⁶ for spheres and R⁴ for cylinders. Microscopy
@@ -2590,8 +2585,7 @@ section 9.3 the grids and the orientation rule end at 2·q_cut, and beyond it th
 For one size the result agrees with adaptive quadrature to 10⁻⁵. With sizes by number the radius and height averages
 on the grids come from the tables of section 9.3, and the orientation rule follows the characteristic size of the
 intensity-weighted distribution. A random cylinder takes 15–200 ms to evaluate once (a broad log-normal up to 0.8 s),
-much more than a sphere. Earlier versions used a 24-point rectangle rule in α, off by up to 55 % at q ≤ 3 nm⁻¹
-(R = 5 nm, h = 30 nm).
+much more than a sphere.
 
 **Vertical cylinder** at q_z = 0 (cylinders standing on the substrate, q in the plane; V ∝ R² at a fixed height):
 
@@ -2600,8 +2594,8 @@ P_vc(q) = ⟨R⁴ (2 J_1(q R)/(q R))²⟩ / ⟨R⁴⟩,   P_vc(0) = 1           
 ```
 
 For independent radii and heights, the horizontal scale absorbs the axial factor in P_vc. The DA also needs the
-coherent height average (section 9.5). Earlier versions did not normalise the vertical cylinder
-(`P_vc = 10⁻⁶ ⟨R⁴ (2 J_1(qR)/(qR))²⟩/4`, R in nm), so its Int had other units than a sphere's; a model saved then is
+coherent height average (section 9.5). In models saved by earlier versions the vertical cylinder
+is not normalised (`P_vc = 10⁻⁶ ⟨R⁴ (2 J_1(qR)/(qR))²⟩/4`, R in nm), so its Int has other units than a sphere's; such a model is
 converted when read (section 9.2).
 
 In the two-path or DWBA geometry the sphere's amplitude is the sum of its paths (9.29, 9.27). Random cylinders are
@@ -2623,7 +2617,7 @@ S(q) = ( 1 − p² ) / ( 1 − 2 p cos(q D) + p² ),   p = exp( −q² σ_nn² /
 S is evaluated as `−expm1(2 ln p) / (expm1(ln p)² + 4p sin²(qD/2))`, without cancellation at small q, and
 `S(0) = (σnn/D)²`. Otherwise S = 1.
 
-Earlier versions used σD/D with `p = exp(−π q² σ_D²)`, σ_D = (σD/D)·D. This is the same function for
+Models saved by earlier versions use σD/D with `p = exp(−π q² σ_D²)`, σ_D = (σD/D)·D. This is the same function for
 
 ```text
 σ_nn = √(2π) · σ_D,   i.e.   σnn/D = √(2π) · σD/D ≈ 2.507 · σD/D                                       (9.13)
@@ -2846,12 +2840,12 @@ Implementation: `src/gimap/features/fitting/domain/fit_engine.py`, `src/gimap/fe
 
 ### 9.9 Find the particle shape (removed in 0.2.0)
 
-Until 0.2.0 the Fit step had a fourth method, *Find the particle shape (no AI)*, the quick numerical fit that the GISAXS
-automatic analysis then used. *Predict parameters* (section 9.13) replaces it in Fitting and in the automatic analysis
-(section 8.5), whose solutions **Show in Fitting** takes over unchanged; `native_solution.py` still converts the quick
-fit's solutions in records made before 0.2.0.
+*Find the particle shape (no AI)* was the quick numerical fit of the Fit step and of the GISAXS automatic analysis in
+versions before 0.2.0. Fitting and the automatic analysis (section 8.5) use *Predict parameters* (section 9.13) in its
+place; **Show in Fitting** takes over the automatic analysis's solutions unchanged. `native_solution.py` converts the
+quick fit's solutions in records made before 0.2.0.
 
-Implementation (now): `src/gimap/features/fitting/application/single_fit.py` (`model_from_solution`,
+Implementation: `src/gimap/features/fitting/application/single_fit.py` (`model_from_solution`,
 `cut_model_solution`), `src/gimap/features/fitting/domain/native_solution.py`
 
 ### 9.10 Spheres and cylinders in a horizontal cut: the effective interface approximation
@@ -2932,7 +2926,7 @@ few percent on both substrates, and also on a dense particle film whose own laye
 - Two settings of r can describe a cut equally well with radii about 5 % apart. Refine from the EIA radius, and
   compare a second start with arg r shifted by π.
 - r is an effective number: it also takes up r_i, the particle layer and the phase convention. It is not the
-  reflectivity of the substrate (a dense film needed |r| > 1; the default range stops at 1).
+  reflectivity of the substrate (a dense film needs |r| > 1; the default range stops at 1).
 - With the angles entered and |r| fixed at 0 the sphere is the Born term at the vacuum q_z. It does no better than
   q_z = 0: on Si it is worse from R = 4 nm, because the exit-reflected path pulls the effective q_z below q₊.
 - Upright cylinders of one height retain the radial shape (9.28). Random cylinders stay at |q|.
@@ -2995,9 +2989,9 @@ then Refine):
 
 ### 9.12 fit1d (removed in 0.2.0)
 
-Until 0.2.0 the Fit step and the 1D Predict window offered *Predict parameters (fit1d)*, a separate kit
-(`utils/gisaxs1d_gui_kit`) with its own model, network and least-squares fit; *Predict parameters* (section 9.13)
-replaces it. Its benchmark on the held-out curves of `tools/benchmarks/recovery_cases.py`, which section 9.13 compares
+*Predict parameters (fit1d)* was a separate kit (`utils/gisaxs1d_gui_kit`) with its own model, network and
+least-squares fit, offered by the Fit step and the 1D Predict window in versions before 0.2.0; *Predict parameters*
+(section 9.13) takes its place. Its benchmark on the held-out curves of `tools/benchmarks/recovery_cases.py`, which section 9.13 compares
 with, runs with a copy of the kit in `GISAXS1D_KIT_HOME` (`tools/benchmarks/fit1d_recovery.py`, stored summary
 `tools/benchmarks/history/fit1d_recovery_summary.json`; [README](../tools/benchmarks/README.md)).
 
@@ -3229,7 +3223,7 @@ index and need no such approximation, so GIMaP says when it matters:
   the angles of its cut. At level 1 the measured q₊ can be entered separately for the flags on reflected-beam data;
   the fit still evaluates the effective interface at q_z = 0.
 - For a sphere or random cylinder on a reflected-beam cut fitted at level 1 or 2, `qzR_cov:R_n` marks the intervals
-  as not calibrated above q₊R = 1.2: on simulated DWBA cuts at q₊R 1.2–1.7, the 68 % intervals held the true radius
+  as not calibrated above q₊R = 1.2: on simulated DWBA cuts at q₊R 1.2–1.7, the 68 % intervals hold the true radius
   in only 20–24 % of cases. Level 2 adds `qzR_fail:R_n` above 2, where its model error becomes strong: use level 3 or
   a four-term DWBA fit. Level 3 raises `qzR_cov:R_n` above q₊R = 1.7. These sphere thresholds also apply to random
   cylinders, as a precaution.
@@ -3249,11 +3243,11 @@ index and need no such approximation, so GIMaP says when it matters:
   level used.
 
 **The model error.** A model error per point says how well the model can describe a measured cut. Without it, the
-68 % intervals were too narrow on simulated curves that Fitting's model describes closely but not exactly: the values
-the curve fixes sharply, above all D and σnn/D, moved by more than the counting errors allow. 5 % is the smallest
-floor at which the 68 % intervals held the truth in at least 68 % of the cases on simulated development curves, both
+68 % intervals are too narrow on simulated curves that Fitting's model describes closely but not exactly: the values
+the curve fixes sharply, above all D and σnn/D, move by more than the counting errors allow. 5 % is the smallest
+floor at which the 68 % intervals hold the truth in at least 68 % of the cases on the simulated calibration curves, both
 in Fitting's own model and with a beam tail, roughness and resolution. On the benchmark curves with these effects the
-intervals of R hold the truth less often (*Benchmark* below). Steps 1–3 keep the counting errors, because the floor there led some fits into
+intervals of R hold the truth less often (*Benchmark* below). Steps 1–3 keep the counting errors, because the floor there leads some fits into
 other modes. On curves that the model describes exactly, the 68 % intervals are therefore conservative.
 
 The floor was calibrated on a **linear grid** of 397 points from 0.02 to 2 nm⁻¹ (Δq = 0.005 nm⁻¹; on average 198.5
@@ -3348,7 +3342,7 @@ at least 2(R + t) for a core–shell sphere, and R_HS at least the outer radius 
 | 2D paracrystal, D 12–35 nm, σ 0.05–0.25 | BornAgain's formula, complex, by adaptive quadrature | 10⁻⁶ |
 | 2D paracrystal, D 20 nm, σ 0.1 | a BornAgain 24.1 simulation (Born approximation, particles of 0.5 nm, divided by a dilute layout and by the lattice's density) | 2 · 10⁻³ (skipped without BornAgain) |
 
-Against BornAgain simulations over D = 12–35 nm and σ = 0.04–0.25 the largest deviation was 10⁻⁵–10⁻² (median
+Against BornAgain simulations over D = 12–35 nm and σ = 0.04–0.25 the largest deviation is 10⁻⁵–10⁻² (median
 10⁻⁶–10⁻³), the largest at the sharp peaks of the smallest σ, where BornAgain's adaptive integration is the coarser.
 
 Implementation: `src/gimap/features/fitting/domain/model_library.py`
@@ -3671,7 +3665,7 @@ below 1.05. The estimated effective sample count is 2Wn/τ. A ⚠ marks a value 
 the reference. Agreement between ensembles can still miss a mode that neither visited.
 
 **Checks.** With two ensembles of 4000 steps, the quantiles of a correlated four-dimensional Gaussian are within
-0.062σ of the exact ones. On a synthetic sphere cut, both checks started from the prior did not converge (largest R̂
+0.062σ of the exact ones. On a synthetic sphere cut, both checks started from the prior do not converge (largest R̂
 1984 for a manual fit and 60 for Predict): read the verdict before the intervals. [Results](../tools/benchmarks/predict_composition_checks.json)
 On one core a sphere population takes about 1.5 ms per evaluation of a manual fit and 1 ms of Predict's likelihood per
 row: 4000 steps of 16 walkers about 90 s, of 24 walkers on Predict's posterior about 130 s. A random cylinder takes
@@ -3721,7 +3715,7 @@ above it, leaves it above 400 %. Radius and spacing, already fixed to below 1 %,
 and above the film's critical angle between spray pulses.
 
 **What it does not cover.** Only the horizontal cut at one exit angle is scored; the vertical cut, the exit angles
-below the Yoneda band (where the vertical information is, section 2.3) and a refracted `q_z` are not yet in it. The
+below the Yoneda band (where the vertical information is, section 2.3) and a refracted `q_z` are not in it. The
 score is only as good as the model: a wrong model gives confident but wrong advice. Positions, beam damage and the
 time the motors take are not weighed.
 
@@ -4173,17 +4167,27 @@ The Sputter workspace follows an in-situ sputter deposition series. Its **Analyz
 
 **Inputs handed to the package.** The folder of CBF frames; the metal and the substrate; the deposition rate in nm/s, either as the rate at the sample or as the reading of the quartz balance (section 12.2); α_i; the sample–detector distance; the energy or the wavelength; the direct-beam position, entered in GIMaP's pixel coordinates and handed over minus 0.5 px as 0-based pixel centres (section 1.3), or, when it is empty, the request to estimate it from the frames; the sample roll (0° when empty); optionally a detector mask (without one the package uses the pixel mask it was built with), the time of the scan at which the deposition started, its duration, and the thickness of a polymer film. GIMaP changes none of these values. The package keeps an imported scan under a label; GIMaP derives the label from all these inputs, so a changed input is imported anew and never read from an earlier import.
 
-**Network and photon energy.** The package picks its networks by metal and substrate. Each system has a network trained at one wavelength (12 keV; Cu 0.105 nm) and α_i 0.40°, and an any-energy network trained on images simulated at 8–15 keV and α_i 0.25°, 0.40° and 0.55°, with parts of the detector area cut away at random (as by another distance, detector size or beamstop); the any-energy network of the polymers was then fine-tuned on measured scans by rendering its candidates with the differentiable forward model and comparing them with the counts. The one-wavelength Cu network (`cu_p5`) was fine-tuned the same way on one measured Cu scan for a fixed six passes, and the last pass is kept; a second measured Cu scan was scored after each pass for the record only and did not choose the pass. Its training runs in a deterministic mode on the GPU (fixed order of the sums), so it retrains bit for bit from its recorded seed on the same GPU type. The any-energy networks use the package's optical constants at E₀ = 12 keV (Cu: 0.105 nm), changed with the energy by the ratio of the tabulated values, δ(E) = δ(E₀) · δ_tab(E)/δ_tab(E₀) and the same for β, so at E₀ they are the earlier ones exactly; they read the image on a grid of k_z = k₀ sin α_f with k₀ = 2π/λ and get k₀ and k₀ sin α_i as inputs. Within 5 % of a one-wavelength network's wavelength (Au: 12 keV only) the package runs that network with its own optical constants, the earlier networks of the same kind and the any-energy network where it renders with the same optical constants (at that wavelength), and keeps the one with the lowest median fit deviation. Elsewhere within 8–15 keV it runs the any-energy network alone at the scan's energy: on simulated scans at 10 and 14 keV its first candidates were closer to the true values than those of the one-wavelength network in each quantity compared (size, spacing, coverage). For Au and Ag on TiO₂ the any-energy network is the primary network everywhere in 8–15 keV, and the earlier 12 keV network runs beside it at 12 keV. Outside 8–15 keV the package computes the optical constants at the scan's energy from its table (4–30 keV) and uses the network's candidates only as starting solutions. GIMaP hands over the energy unchanged and shows which network was used.
+**Network and photon energy.** The package picks its networks by metal and substrate. Each system has a network trained at one wavelength (12 keV; Cu 0.105 nm) and α_i 0.40°, and an any-energy network trained on images simulated at 8–15 keV and α_i 0.25°, 0.40° and 0.55°, with parts of the detector area cut away at random (as by another distance, detector size or beamstop); the any-energy network of the polymers was then fine-tuned on measured scans by rendering its candidates with the differentiable forward model and comparing them with the counts. The one-wavelength Cu network (`cu_p5`) was fine-tuned the same way on one measured Cu scan for a fixed six passes, and the last pass is kept; a second measured Cu scan was scored after each pass for the record only and did not choose the pass. Its training runs in a deterministic mode on the GPU (fixed order of the sums), so it retrains bit for bit from its recorded seed on the same GPU type. The any-energy networks use the package's optical constants at E₀ = 12 keV (Cu: 0.105 nm), changed with the energy by the ratio of the tabulated values, δ(E) = δ(E₀) · δ_tab(E)/δ_tab(E₀) and the same for β, so at E₀ they are unchanged; they read the image on a grid of k_z = k₀ sin α_f with k₀ = 2π/λ and get k₀ and k₀ sin α_i as inputs. Within 5 % of a one-wavelength network's wavelength (Au: 12 keV only) the package runs that network with its own optical constants, the other networks of the same kind and the any-energy network where it renders with the same optical constants (at that wavelength), and keeps the one with the lowest median fit deviation. Elsewhere within 8–15 keV it runs the any-energy network alone at the scan's energy: on simulated scans at 10 and 14 keV its first candidates were closer to the true values than those of the one-wavelength network in each quantity compared (size, spacing, coverage). For Au and Ag on TiO₂ the any-energy network is the primary network everywhere in 8–15 keV, and the 12 keV network runs beside it at 12 keV. Outside 8–15 keV the package computes the optical constants at the scan's energy from its table (4–30 keV) and uses the network's candidates only as starting solutions. GIMaP hands over the energy unchanged and shows which network was used.
 
 **A time between the windows.** For a time t that is not one of the analysed windows the package (`iampred.at_time`) interpolates the parameters of the joint fit between the two neighbouring windows t_a < t < t_b, linearly in u = ln(t − t_onset), the axis along which the joint fit is smooth: x(t) = (1 − w) x(t_a) + w x(t_b), w = (u − u_a)/(u_b − u_a) (linearly in t when a neighbour is not after the onset; at or beyond the first or last window the nearest window's solution). The window of the frames at t is then built as the analysis builds its windows and refined by the same least-squares refinement as a window of mode Refine (8 evaluations per parameter), starting from the better of the interpolated solution and the nearest window's joint solution. Both entries are drawn and described like any entry: the interpolation shows what the joint fit implies at t, the refinement what the frames at t ask for; the difference of their fit deviations says how much the frames at t add.
 
-**Quantities.** For every time window the package gives several *entries*: up to three candidates of its network, ranked, and, when it refined, the refined solution and the joint fit of the whole scan (every window refined together over the scan, smooth in time; the package then marks it as lying on its smooth evolution). For Cu and Ag on a polymer film (every network family of these systems — `cu_p5`, `cu_v4`, `cu_u1`, `polyag_p3`, `polyag_u1` — whichever the comparison of the networks chose or the energy of the scan routed to) the joint fit of modes Refine and Full has more starting points: in every window whose best candidate has at least half of its metal in the continuous layer, two copies of that candidate — one with the whole-film density fluctuation switched on (correlation length 6 nm, amplitude 1), one as a dense film (base share 0.9, grains of 3 nm radius on it) with the same fluctuation — are each refined on their own for 15 steps, and the time path the joint fit starts from may take them; the optimiser does not switch the fluctuation on or reach the dense film by itself. For these families the no-decrease rule of the joint fit holds only for the metal amount and the film thickness, not for the grain size, spacing and coverage: on a closed film the grains are relief on it, and keeping them from shrinking held the metal out of the film, which then was too thin for its thickness fringes. The package's development test on its polymer scans required that no scan's median fit deviation exceed that of the previous setting by more than 5 %, that the median over the scans not exceed it, and that on a Cu scan with a thick film the residual of the fringes fall to at most 0.8 of the plain joint fit's; the joint fit takes a few times longer than without the extra starts. An entry holds the grain radius R, the grain height H, the centre-to-centre distance D, the gap D − 2R, the width σ of the log-normal distribution of the radius, the coverage (0 to 1) and the metal amount (nm), each as the package defines it for the model family of the sample; a quantity a family does not have is absent and is not shown. Every entry of a grain family also holds the thickness t_b of the continuous metal layer under the grains (0 for separate islands; the grains stand on it, their caps H − t_b high, section 12.3); it is shown as a value only when the result lists it among its quantities (a newer package), otherwise it is used for the real-space picture alone. Lengths are in nm, the time t in s from the first frame; the nominal deposit of a window is the package's value. GIMaP shows the values with three significant digits (two for σ and the coverage) and computes none of them.
+**Quantities.** For every time window the package gives several *entries*: up to three candidates of its network, ranked, and, when it refined, the refined solution and the joint fit of the whole scan (every window refined together over the scan, smooth in time; the package then marks it as lying on its smooth evolution). For Cu and Ag on a polymer film (every network family of these systems — `cu_p5`, `cu_v4`, `cu_u1`, `polyag_p3`, `polyag_u1` — whichever the comparison of the networks chose or the energy of the scan routed to) the joint fit of modes Refine and Full has more starting points: in every window whose best candidate has at least half of its metal in the continuous layer, two copies of that candidate — one with the whole-film density fluctuation switched on (correlation length 6 nm, amplitude 1), one as a dense film (base share 0.9, grains of 3 nm radius on it) with the same fluctuation — are each refined on their own for 15 steps, and the time path the joint fit starts from may take them; the optimiser does not switch the fluctuation on or reach the dense film by itself. For these families the no-decrease rule of the joint fit holds only for the metal amount and the film thickness, not for the grain size, spacing and coverage: on a closed film the grains are relief on it, and keeping them from shrinking holds the metal out of the film, which is then too thin for its thickness fringes. On the package's polymer scans no scan's median fit deviation exceeds that of the plain joint fit by more than 5 %, the median over the scans does not exceed it, and on a Cu scan with a thick film the residual of the fringes falls to at most 0.8 of the plain joint fit's; the joint fit takes a few times longer than without the extra starts. An entry holds the grain radius R, the grain height H, the centre-to-centre distance D, the gap D − 2R, the width σ of the log-normal distribution of the radius, the coverage (0 to 1) and the metal amount (nm), each as the package defines it for the model family of the sample; a quantity a family does not have is absent and is not shown. Every entry of a grain family also holds the thickness t_b of the continuous metal layer under the grains (0 for separate islands; the grains stand on it, their caps H − t_b high, section 12.3); it is shown as a value only when the result lists it among its quantities (a newer package), otherwise it is used for the real-space picture alone. Lengths are in nm, the time t in s from the first frame; the nominal deposit of a window is the package's value. GIMaP shows the values with three significant digits (two for σ and the coverage) and computes none of them.
 
 **Fit deviation.** The package's measure of how far the model image of an entry is from the measured image (its deviance per cell with a floor for the model error; lower is better). GIMaP shows the number and does not turn it into a grade, a probability or a threshold.
 
 **Which entry is shown.** In this order: the entry the user chose for the window; the entry the package marks as lying on its smooth evolution over the whole scan; the entry it marks as having the lowest fit deviation; the entry with the lowest fit deviation; the first entry. The evolution plots show the entries so chosen, one per window, against t; a window without a solution leaves a gap in the lines.
 
-**Reproducibility.** The refinement steps of the package are local least-squares runs that stop after a fixed number of steps (each start variant after 15, the joint fit after 6 iterations); a difference in the last bit of one forward evaluation can make such a run end in another solution, and the joint fit then starts elsewhere. NumPy and OpenBLAS choose their machine code by processor (NumPy uses AVX-512 where the processor has it, OpenBLAS picks its kernels by processor), so the same command gave different solutions on two processors: one window's fit deviation 13 % apart, one parameter 0.34 apart. On one computer the result was the same bit for bit, also with another number of parallel processes. The package therefore puts every process it runs, before NumPy is loaded, into one numerical mode on 64-bit x86 processors: NumPy's AVX-512 paths are off (`NPY_DISABLE_CPU_FEATURES`) and, on processors with AVX2 and FMA3, OpenBLAS uses one kernel (`OPENBLAS_CORETYPE=Haswell`; for an MKL build of NumPy `MKL_CBWR=AVX2`). With it the same input gave the same bits on an AMD EPYC with AVX-512 and one without (3 % slower on the first); on processors without AVX-512 nothing changes. Bit-identical results are to be expected between x86-64 computers with AVX2 that run the same operating system and the same library versions; another operating system (its maths library) or an ARM processor (Apple silicon) can still differ in the last bit, which the refinement can turn into another solution in single windows. `analysis.json` and the network's `summary.json` record the mode (`numerics`); a variable the user has set is kept, and `IAMPRED_NUMERICS=native` leaves the processes as they are.
+**Reproducibility.** The refinement steps of the package are local least-squares runs that stop after a fixed number of steps (each start variant after 15, the joint fit after 6 iterations); a difference in the last bit of one forward evaluation can make such a run end in another solution, and the joint fit then starts elsewhere. NumPy and OpenBLAS choose their machine code by processor (NumPy uses AVX-512 where the processor has it, OpenBLAS picks its kernels by processor), so the same command gave different solutions on two processors: one window's fit deviation 13 % apart, one parameter 0.34 apart. On one computer the result was the same bit for bit, also with another number of parallel processes. The package therefore puts every process it runs, before NumPy is loaded, into one numerical mode on 64-bit x86 processors: NumPy's AVX-512 paths are off (`NPY_DISABLE_CPU_FEATURES`) and, on processors with AVX2 and FMA3, OpenBLAS uses one kernel (`OPENBLAS_CORETYPE=Haswell`; for an MKL build of NumPy `MKL_CBWR=AVX2`). With it the same input gave the same bits on an AMD EPYC with AVX-512 and one without (3 % slower on the first); on processors without AVX-512 nothing changes. Bit-identical results are to be expected between x86-64 computers with AVX2 that run the same operating system and the same library versions; another operating system (its maths library) or an ARM processor (Apple silicon) can still differ in the last bit, which the refinement can turn into another solution in single windows. This is not rare: multiplying one sum of the model by 1 + 10⁻⁸ v (v a pseudo-random number in [−1, 1) fixed by the sum's inputs, so not smooth in the parameters, like a sum done in another order) moves a noticeable share of the windows to another local solution of the joint fit, with another fit deviation, and their reported quantities change by about as much as the refinement changes the network's result. The refined value of a single window therefore carries a spread that the package does not report. On simulated windows, where the truth is known, the refined values are closer to it than the network's result in the median. `analysis.json` and the network's `summary.json` record the mode (`numerics`); a variable the user has set is kept, and `IAMPRED_NUMERICS=native` leaves the processes as they are.
+
+**Fast sums.** In mode Refine for Cu and Ag on a polymer film (`cu_p5`, `cu_v4`, `cu_u1`, `polyag_p3`, `polyag_u1`) the refinement of the start variants and the joint fit evaluate the grain term (12.7) with fast sums (`iampred.fastsum`); the formulas are the same. (1) σ(r, q) is read from a spline of degree 7 in r with uniform knots 0.35/q_max apart, so a pair of size and depth needs 8 spline weights instead of one Bessel function per q. (2) Each exit angle's row of field products P_n is divided by its norm |P| and written on an orthonormal real basis V_m of depth functions, grown from fixed random combinations of what it misses until no row misses more than 10⁻⁹ of its norm. With P_n = |P| Σ_m C_m V_mn,
+
+```text
+Σ_j w_j S_j(q) |Σ_n P_n σ(r_jn, q)|² = |P|² Σ_mm′ Re(C_m C*_m′) G_mm′(q)
+G_mm′(q) = Σ_j w_j S_j(q) T_jm(q) T_jm′(q),   T_jm(q) = Σ_n V_mn σ(r_jn, q)
+```
+
+with r_jn = R_j r(z_n)/R and S_j(q) the interference function of size j, so the sum over the sizes is done once per q and pair of basis functions, not once per exit angle. The coherent sum uses the same spline, and the layer recursion computes the wave vectors and amplitudes of all layers at once. Sums of at most 4 × 10⁵ Bessel functions, and sums with non-finite inputs, are evaluated directly. What is computed for one geometry is reused only within one window's task, so a result does not depend on the number of processes. The model images agree with the exact sums to relative differences of order 10⁻¹¹, and the refinement is several times faster. Like any last-bit difference (Reproducibility, above), this can end single windows at other solutions. On 2000 simulated windows the median errors of R, D and H against the truth were 3.2, 3.0 and 7.2 % (exact sums: 3.3, 3.0 and 7.6 %); the 90th percentile of the errors of R and D was up to 5 % larger than with the exact sums, within the statistical uncertainty of the comparison. Si, TiO₂ and the modes Quick and Full use the exact sums. `analysis.json` and the network's `summary.json` record which sums were used (`sums`); the package's `analyze --exact-sums` uses the exact sums.
+
 
 **Images.** The measured count rate and the model of each entry are arrays over the exit angle α_f (°) and q_y (nm⁻¹) on the package's cells, which need not be evenly spaced. Both are drawn on those cells (cell edges halfway between neighbouring centres), with q_y on a logarithmic axis when every q_y is positive, on identical axes and with one logarithmic colour scale. Its limits are the 1 % and 99.7 % percentiles of the positive measured values (of the model's when nothing was measured), so they do not depend on the entry shown. Cells without data are left empty; measured values below the lower limit, zero counts included, are drawn in the lowest colour. The arrays are not changed.
 
@@ -4191,9 +4195,9 @@ The Sputter workspace follows an in-situ sputter deposition series. Its **Analyz
 
 **Growth process.** From the entries shown by default (the joint fit when every window has one, else the smooth path) the package describes the growth against the metal amount h (nm; the equivalent thickness of the joint fit — mass factor × rate × time — so it does not depend on the X-ray wavelength): the amounts at which the coverage first reaches 0.5 and at which half of the metal is in the continuous layer (the film forms; log-linear interpolation between windows); the power laws D = D₁ h^p and R = R₁ h^q fitted by least squares in ln h over the windows before the film forms (at least three windows spanning at least a factor e^0.3 in h); the median D and R once the film has formed; for a scan whose deposition stopped, the amount then and the change of ln D per decade of time after it; the median fit deviation; and the number of steps back between neighbouring windows (R by more than 10 %, D by more than 5 %, the coverage by more than 0.03). The stage of a window is *islands* below coverage 0.5, *coalescence* above it, *continuous film* once half of the metal is in the continuous layer and *after the deposition* once the amount stays constant, taken on the running maximum of the coverage and of the film share, because sputtering only adds metal; on porous TiO₂ the stages are *clusters* and *metal film* (the film term above half of its largest value). The package lists the median and range of each descriptor over the scans of the same metal on the same substrate it was built from (development reference, without independent characterisation) and whether this scan lies within, below or above that range (only with at least two scans). GIMaP shows these values and draws the stages as bands behind the evolution plots (a boundary halfway between the windows of neighbouring stages); it computes none of them.
 
-**Growth-law prior.** With the prior on (*Analyze options*), the joint fit of the whole scan gets, for every window before the deposition stopped and for each law X ∈ {D, R}, the residual r = √(w g(h)) (ln X − ln X₁ − p ln h) / σ(h), σ(h)² = s_a² + (ln h)² s_p², g(h) = 1 / (1 + (h / h_base)⁶). ln X₁ and p are the medians of the power laws above over the package's reference scans of the same metal on the same substrate, s_a = max(half their range of ln X₁, 0.15), s_p = max(half their range of p, 0.10), h_base the median amount at which the film forms, and w = 1, so a departure of one width costs as much as one unit of fit deviation in a window. A law of fewer than two reference scans is not used. The same terms also weigh the candidates when the start path through the scan is chosen. *Auto* switches the prior on only for the systems where it passed a leave-one-out test whose criteria were fixed before the runs (each reference scan fitted with the laws of the other scans of its system and compared with its joint fit without the prior: median and sum of the fit deviation at most 1.15 times, no more steps back, and on most scans no larger jumps Σ(|Δ ln D| + |Δ ln R|) between neighbouring windows before the film): at present Ag on PS. The laws are model values of the reference scans (development reference, without independent characterisation).
+**Growth-law prior.** With the prior on (*Analyze options*), the joint fit of the whole scan gets, for every window before the deposition stopped and for each law X ∈ {D, R}, the residual r = √(w g(h)) (ln X − ln X₁ − p ln h) / σ(h), σ(h)² = s_a² + (ln h)² s_p², g(h) = 1 / (1 + (h / h_base)⁶). ln X₁ and p are the medians of the power laws above over the package's reference scans of the same metal on the same substrate, s_a = max(half their range of ln X₁, 0.15), s_p = max(half their range of p, 0.10), h_base the median amount at which the film forms, and w = 1, so a departure of one width costs as much as one unit of fit deviation in a window. A law of fewer than two reference scans is not used. The same terms also weigh the candidates when the start path through the scan is chosen. *Auto* switches the prior on only for the systems where it passed a leave-one-out test (each reference scan fitted with the laws of the other scans of its system and compared with its joint fit without the prior: median and sum of the fit deviation at most 1.15 times, no more steps back, and on most scans no larger jumps Σ(|Δ ln D| + |Δ ln R|) between neighbouring windows before the film): Ag on PS. The laws are model values of the reference scans (development reference, without independent characterisation).
 
-**Deposition-stop reminder.** When no deposition duration is given, the package's model adds metal until the last window; if the shutter closed earlier, every window after the stop is fitted with too much metal. The package (`iampred/stop_hint.py`) then checks two signs, and both must be there. (A) The lateral scale L = 2π/q_knee read from the counts of each window (the knee of the horizontal cut, without the model; readings at the low-q edge of the range are left out) stops growing: the slope of ln L against ln(t − t_onset) over the second half of the readings is below 0.15 (at least three readings spanning at least a factor 1.3 in time; otherwise nothing is decided). (B) The windows after the break fit clearly worse: the median fit deviation of the windows after the break is at least 1.5 times that of the windows before (at least two before and three after; the deviation of the solution shown — joint fit, else refined, else the best candidate). The break t_b is that of the least-squares hinge ln L = a + b min(ln t, ln t_b) over all readings, with t_b among the readings' own times. The reminder gives t_b (seconds after the start of the deposition, what the duration field takes) and the nominal deposit then; it changes nothing in the analysis. Both signs are needed because L can also stop growing while metal is still added, and the model with a continuous deposition then still fits. The package's development test of the rule (on its reference scans, criteria fixed before the runs) is recorded with the package. L stops one or two windows after the deposition, so t_b tends to be late. With the joint fit (mode Refine) the scan's mass factor and the growth-law prior can absorb a missing stop, so that the later windows do not fit worse and no reminder appears: the reminder does not replace entering the duration.
+**Deposition-stop reminder.** When no deposition duration is given, the package's model adds metal until the last window; if the shutter closed earlier, every window after the stop is fitted with too much metal. The package (`iampred/stop_hint.py`) then checks two signs, and both must be there. (A) The lateral scale L = 2π/q_knee read from the counts of each window (the knee of the horizontal cut, without the model; readings at the low-q edge of the range are left out) stops growing: the slope of ln L against ln(t − t_onset) over the second half of the readings is below 0.15 (at least three readings spanning at least a factor 1.3 in time; otherwise nothing is decided). (B) The windows after the break fit clearly worse: the median fit deviation of the windows after the break is at least 1.5 times that of the windows before (at least two before and three after; the deviation of the solution shown — joint fit, else refined, else the best candidate). The break t_b is that of the least-squares hinge ln L = a + b min(ln t, ln t_b) over all readings, with t_b among the readings' own times. The reminder gives t_b (seconds after the start of the deposition, what the duration field takes) and the nominal deposit then; it changes nothing in the analysis. Both signs are needed because L can also stop growing while metal is still added, and the model with a continuous deposition then still fits. The test of the rule on the package's reference scans is recorded with the package. L stops one or two windows after the deposition, so t_b tends to be late. With the joint fit (mode Refine) the scan's mass factor and the growth-law prior can absorb a missing stop, so that the later windows do not fit worse and no reminder appears: the reminder does not replace entering the duration.
 
 **Compare Scans.** **Compare…** places several results side by side and computes nothing. Its curves are against the nominal deposit of each window as the package gives it (rate × time since the onset; or against that time): two scans at different rates meet at the same nominal amount. They are the solution shown of each window and, as open squares, the report's model-free readings whose source is *reading* (the film thickness from the fringes, the grain height from its fringe, (α/α_c)² of the metal's Yoneda peak, 2π/q of the knee); the report's estimates are left out. Its growth table holds the descriptors above, whose metal amounts are those of the joint fit (mass factor × rate × time): where the package's mass factor of a scan is not 1, its descriptors sit at amounts that differ from the nominal axis of the curves by that factor.
 
@@ -4217,7 +4221,7 @@ Implementation: `src/gimap/features/sputter/application/client.py` (`QCM_FACTOR`
 
 **Real Space** draws the solution shown at its size; the arrangement is an illustration. The top view is a square of 7 D. Grains sit on a hexagonal lattice of spacing D, each shifted by 0.12 D times a standard normal number in x and in y; the radius of each is r = R exp(σ z), with z standard normal clipped to ±2.5, and the height of its cap above the base layer is (H − b) r/R, b being the thickness of the continuous base layer (`base_nm`; a cap of height R without H). The side view is a cut 4 D long through one row of grains. The random numbers come from one fixed seed and are drawn in the same order for every solution, so another window or solution changes the sizes and not the positions.
 
-On a polymer film a line under the views says that no metal inside the polymer is drawn: the package's model has none. For Cu on polymer films the line says the data did not resolve it (two forms were tested with the package: clusters buried below the film, which improved single-window fits too little and which the whole-scan fit, started without them, took up in few windows, and a Cu/polymer composite base layer with Cu domains, which the whole-scan fit did not take up); for the other metals it says the model has none. The reasons are in the measurement: at an incidence angle above the critical angles of the metal, the polymer and Si the incident field reaches the whole film, so only the narrow band of exit angles below the polymer's critical angle carries depth information, and it is shaped as much by the optics of the metal layer on top; clusters below about 1.5 nm and dissolved atoms scatter nearly evenly up to the end of the package's q_y grid (about 1.8 nm⁻¹), like fluorescence and background; the pre-deposition frames of these polymer films show no lateral correlation peak that metal in one phase would strengthen at a fixed q_y; and a metal amount below the quartz balance's is not separable from the balance's and the intensity scale's errors.
+On a polymer film a line under the views says that no metal inside the polymer is drawn: the package's model has none. For Cu on polymer films the line says the data do not resolve it (two forms were tested with the package: clusters buried below the film, which improve single-window fits too little and which the whole-scan fit, started without them, takes up in few windows, and a Cu/polymer composite base layer with Cu domains, which the whole-scan fit does not take up); for the other metals it says the model has none. The reasons are in the measurement: at an incidence angle above the critical angles of the metal, the polymer and Si the incident field reaches the whole film, so only the narrow band of exit angles below the polymer's critical angle carries depth information, and it is shaped as much by the optics of the metal layer on top; clusters below about 1.5 nm and dissolved atoms scatter nearly evenly up to the end of the package's q_y grid (about 1.8 nm⁻¹), like fluorescence and background; the pre-deposition frames of these polymer films show no lateral correlation peak that metal in one phase would strengthen at a fixed q_y; and a metal amount below the quartz balance's is not separable from the balance's and the intensity scale's errors.
 
 Two grains touch when their centres are no farther apart than the sum of their radii; touching grains form a cluster. The arrangement is *islands* when no two grains of the view touch, *network* when a cluster connects two opposite edges of the square (percolated), else *coalescing*. A solution with b > 0 is a closed film: the top view is the metal of the base layer over the whole square, with the grains as relief on it.
 
@@ -4297,7 +4301,7 @@ I_fl(α_f) = ε P μ_abs h Ē_i (ω / 4π) Ē_f(α_f)                           
 | Component (term in **Components**) | Object and construction | Parameters (bounds) | Status, families |
 |---|---|---|---|
 | Grains and islands (*grains*) | Columnar grains and small islands, equations (12.7)–(12.8) | ln R [ln 0.5, ln 60] nm, s [0.05, 0.6], η [0.15, 0.98], f_cap [0, 1], ω [0.05, 0.6], s_H [0, 0.4]; ln R_s [ln 0.5, ln 4] nm, ln a_s [ln 0.3, ln 2], c_s [0, 0.6], ω_s [0.15, 0.6] | In use, all grain families; hard disc in `si_p3h`, `si_u1`; s_H in the Si families |
-| Size–spacing exponent (changes *grains*) | Size class R_j scatters with the interference function at the spacing D (R_j / R_m)^γ_D instead of D R_j / R_m; γ_D = 1 is the local monodisperse approximation, γ_D = 0 one spacing for all sizes, γ_D fitted in every window | γ_D [0, 1] | Tested on the Si reference scans (whole-run fits): lower deviation for both metals, and the coalescence range of Au no longer depends on the start; implemented in the analysis source (`IAM_SQ=gamma`, analysis commit 38040fb9), not yet in this package or a trained family |
+| Size–spacing exponent (changes *grains*) | Size class R_j scatters with the interference function at the spacing D (R_j / R_m)^γ_D instead of D R_j / R_m; γ_D = 1 is the local monodisperse approximation, γ_D = 0 one spacing for all sizes, γ_D fitted in every window | γ_D [0, 1] | Available (`IAM_SQ=gamma`; no shipped network uses it). On the Si reference scans (whole-run fits) the deviation is lower for both metals, and the solution in the coalescence range of Au does not depend on the start, as it does with γ_D = 1 |
 | Continuous base layer (in the fields and Γ, no term of its own) | Laterally uniform metal under the grains, thickness t_b = f_b h / r_b at relative density r_b; the grains get (1 − f_b) h | f_b [0, 0.98], r_b [0.5, 1] | In use, all grain families |
 | Large clusters (*large clusters*) | Flat hemispheroids (R_L, a_L, log-normal width 0.3) without positional order (S = 1), number f_L h / V_L; field products softened vertically by exp(−s_L² (±k_iz ± k_fz)² / 2); own smear σ_L | ln R_L [ln 10, ln 80] nm, ln a_L [ln 0.05, ln 1], ln f_L [ln 10⁻⁴, ln 0.8], s_L [0, 3] nm, σ_L [0, 0.3]° | In use, all grain families; σ_L in the polymer and Cu families |
 | Film term (*film*) | Equation (12.9) | ln R_P [ln 8, ln 150] nm (from ln 2 in the self-affine form), ln A_P [ln 10⁻⁶, ln 5], H_f [0, 1] | In use, all grain families; self-affine in `cu_p5`, `cu_u1` |
@@ -4339,11 +4343,11 @@ I_net = A · 8π h_opt ξ³ r_e² |ρ_M|² ⟨E_i E_f⟩ exp(−(q_z σ_z)²) (1
 
 The networks predict every free parameter of their family (27 for Si, 25 for Ag on polymers, 26 for `cu_p5` and `cu_u1`, 22 for TiO₂); K, the polymer slab, the TiO₂ stack and the fixed widths are not fitted. The reported quantities derived from them are those of section 12.1 (*Quantities*): for Si R, D = R_m √(2π/(√3 η)), the coverage min(η + large + small, 1), the height T + t_b and the base metal f_b h; for the polymer and Cu families number- and mass-weighted R and D over grains and small islands, the film thickness t_b + (1 − f_b) h and the top height (1 − f_b) h / coverage.
 
-**Not adopted.** Tested on measured scans; the criteria were fixed before the runs.
+**Not adopted.** Tested on measured scans.
 
 | Component | Systems | Result |
 |---|---|---|
-| Connected-network (Teubner–Strey) spectrum of the film term | Cu on polymer films | Better in single windows; in the full analysis, as it was and after retraining, it did not pass its criteria (the difference between two trainings of one family was as large as the thresholds): not shown to be better |
+| Connected-network (Teubner–Strey) spectrum of the film term | Cu on polymer films | Better in single windows; in the full analysis, with and without retraining, it does not pass its criteria (two trainings of one family differ by as much as the thresholds): not shown to be better |
 | Hard-disc interference function | Ag on polymers, Cu | No consistent gain (adopted on Si) |
 | Conformal interface: the base top's roughness repeated at its bottom, coherently | Polymer films | Rejected: the fringe residual and the attribution criteria failed, its amplitude went to its bound |
 | Roughness of the base layer's top (*base roughness*) | Polymer films, Si | Rejected: amplitude at its bound, the low-q deficit unchanged |
@@ -4361,7 +4365,7 @@ The networks predict every free parameter of their family (27 for Si, 25 for Ag 
 | A waveguide in cap and porous layer | Au on TiO₂ | Withdrawn: the peak it was to explain was specular leakage into a coarse low-q cell |
 | Polymer interface-fluctuation layer; vertical shapes of the large clusters; grain height T ∝ R^γ; Debye–Waller damping in q_z; two variants of the TiO₂ film term | various | Rejected in the first model versions |
 
-**Open.** Signals in measured scans that no component describes (development scans, without independent characterisation):
+**Open.** Signals in measured scans that no component describes (reference scans, without independent characterisation):
 
 - The thickness fringes along α_f of a continuous Cu film on a polymer: the measured ones weaken with q_y, the model's do not unless the film term carries them; the joint fit takes them only in part (section 12.1, *Quantities*).
 - The model is brighter than the data below the metal's critical angle in the lowest q_y cells (Ag on polymers, Au and Ag on Si).
@@ -4979,7 +4983,7 @@ before compression. Replay restores the user mask and checks the final excluded 
 
 The release version is written in one place, `src/gimap/shared/version.py`; `SOFTWARE` is `GIMaP v` followed by that
 version (`GIMaP v0.2.0` for this release). These records name the release that wrote them, under the key
-`software_version` with the value `SOFTWARE` (section 14.9 lists what still does not):
+`software_version` with the value `SOFTWARE` (section 14.9 lists those that do not):
 
 | Record | Where the release is | Other key that names the program |
 |---|---|---|
@@ -5093,7 +5097,7 @@ window's records:
   `reproduced_report.json` holds the values.
 - `summary.json` is one object: `software_version`, `created`, `options`, `arguments` (one sentence per pattern or
   folder among the arguments: how many files it stood for) and `frames`, the list of the frame reports without
-  `tables`, `analysis_record` and `options`. Before 0.2.0 the file was that list alone;
+  `tables`, `analysis_record` and `options`. A `summary.json` written before 0.2.0 is that list alone;
   `tools/eval_giwaxs_agent.py --from` reads both.
 - Every CSV (`radial.csv`, `horizontal.csv` …, `fit_curve.csv`, `fit_solutions.csv`) is ASCII in its header (one
   spelling of the units in the column names: `qy (A^-1), I, sigma`, `q (A^-1), I, sigma, I_fit`, `chi (deg)`) and
@@ -5162,7 +5166,7 @@ fits, and names the section that states it in full.
   refractive index and assumes independent radii and heights. Dense or high-Z layers can give heights that are too
   low, and radius–height correlation can bias the height even with a good fit (section 9.18).
 - **Paracrystal spread.** Results of the quick fit and 1D Predict written before 0.2.0 give σ_D/D, √(2π) ≈ 2.51
-  times smaller than the relative standard deviation of the neighbour distance σnn/D used now (section 9.5); the
+  times smaller than the relative standard deviation of the neighbour distance σnn/D (section 9.5); the
   1D Predict window gives both.
 
 ### 15.2 Instrument and geometry

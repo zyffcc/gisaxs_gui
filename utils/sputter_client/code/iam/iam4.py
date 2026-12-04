@@ -146,7 +146,11 @@ class Model4(M2.Model2):
         E, z_up, wz = self._nodes(m, slab0)
         P = (E[:, 1:] * (E[:, 0] * wz)[:, None]).T
         rho2 = RE ** 2 * abs(rho_e(self.s.metal, self.f1)) ** 2
-        S = M.s_lat(self.q[None, :], lma_D(m.D * getattr(m, "kD", 1.0), m.Rj, m.Rm)[:, None], m.omega)
+        if getattr(m, "gsq", None) is None:
+            S = M.s_lat(self.q[None, :], lma_D(m.D * getattr(m, "kD", 1.0), m.Rj, m.Rm)[:, None], m.omega)
+        else:
+            Dg = m.D * getattr(m, "kD", 1.0) * m.Rj ** m.gsq / m.Rm ** m.gsq
+            S = M.s_lat(self.q[None, :], Dg[:, None], m.omega)
         out = 0.0
         for wk, rr in m.rel_radius_nodes(z_up):
 

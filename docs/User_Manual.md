@@ -180,7 +180,7 @@ intervals, so the report names no value to check. The two populations describe
 the cut's broad log-normal sizes and its rise at low q. For this sample you know the particles are
 spheres: fit that model in Fitting (step 5).
 
-The screenshot shows an earlier fit: an upright cylinder with a paracrystal beside a second, larger
+The screenshot shows a different fit of this cut: an upright cylinder with a paracrystal beside a second, larger
 upright cylinder (R = 3.17 / 6.15 nm, D = 44 / – nm, χ²ᵣ 1.07, probability 0.39).
 
 ![GISAXS results](manual_images/en/08_gisaxs_results.png)
@@ -428,7 +428,7 @@ Choose the package for **Apple Silicon (arm64)** or **Intel (x86_64)**; no Pytho
 needed. Extract the ZIP, then double-click `Start_GIMaP.command`. The first launch verifies and unpacks
 its Python runtime into `~/Library/Application Support/GIMaP/runtimes/`; the Terminal window shows the
 preparation and any launch errors. Later launches reuse that runtime. Keep the launcher, `app/` and
-`runtime.tar.gz` together. The package is not signed yet: for a download you trust, use macOS's Open
+`runtime.tar.gz` together. The package is not signed: for a download you trust, use macOS's Open
 action. Do not turn off system protection.
 
 For source installations on a Mac with Python 3.10 or 3.11, run `python -m pip install -r requirements-release.txt` to select the official SciPy wheel for that interpreter and architecture.
@@ -637,7 +637,7 @@ A project (`.gimap`, a JSON file) reopens a sample as it was left:
   says how many), and the series of Compare;
 - the Sputter form (the input bar with the rate's unit, the geometry, the options of Analyze and of Static
   Frames), scan/mask/output paths and the reference to the result folder shown (the result is not copied). A project
-  of an older version keeps its geometry; its result of the earlier method (Predict) is not opened.
+  of an older version keeps its geometry; a result of its Predict method is not opened.
 
 **File ▸ Labs Parameters ▸ Save As…** saves the 2D Prediction settings, with Fitting's model, in a file of
 their own. An older project without Sputter resets that workspace to its empty form.
@@ -703,7 +703,7 @@ or dropping a `.gimap` file on the window opens it.
   its unit and whether it is a QCM reading, the mode, the start and duration of the deposition and the film
   thickness), the values used last (another folder does not take over the mask, the sample roll or a rate), the
   geometry presets, the folder of the analysis package and the result shown last (opened again at the next start).
-  What an older version remembered for its earlier method (Predict) is not read.
+  What an older version remembered for its Predict method is not read.
 - The window size and position, the positions of the dividers between panels (splitters), the theme, the
   font size and the language are restored at the next start.
 
@@ -927,7 +927,7 @@ tilted detector ([Physics and Methods, section 3.7](Physics_Manual.md#37-the-det
 **Geometry** and the summary say *detector tilt 6.06°*, and the automatic analysis lists it under *Decisions*. A
 beam centre moved later (the GISAXS symmetry axis, or by hand) keeps the tilt. The Xeuss example of
 **Help ▸ Example Data** is such a case: without its 6.06° tilt, |q| is off by up to 6.3 % (GIMaP 0.1
-left the tilt out). Geometry Calibration fits the tilt (rot1, rot2; section 4.3), and the **Geometry**
+does not apply the tilt). Geometry Calibration fits the tilt (rot1, rot2; section 4.3), and the **Geometry**
 dialog has fields for rot1, rot2 and rot3.
 
 **Check rot3 on a GISAXS frame.** Powder rings fix rot1 and rot2. To check rot3, the rotation about the
@@ -974,7 +974,7 @@ profile, and Analyze analyses the frame again with it. The calibrated beam centr
 earlier in this session.
 
 A fourth button, **Use Previous Geometry…**, appears only after an update from 0.0.2: it saves the
-geometry of the former Cut & Fitting page as a profile.
+geometry of the Cut & Fitting page of 0.0.2 as a profile.
 
 ![The Detector geometry dialog](manual_images/en/04_geometry_dialog.png)
 *Geometry…: the geometry in use (here from the LaB₆ `.poni` beside the P08 frame), with the energy, the line saying
@@ -1045,8 +1045,8 @@ Start page (*Calibrate the detector*).
    **Clean image** hides all overlays for a moment, to compare the rings with the frame. **Reset view**
    shows the whole detector mosaic again after zooming or panning, and **Focus image** hides the result
    panels to give tall WAXS mosaics more room. The horizontal divider can be dragged.
-   Each 1σ is one estimated standard error. With three rings, GIMaP also refits with each ring left
-   out. If a pair of rings gives an unstable fit, the tilt 1σ comes from the covariance of the full
+   Each 1σ is one estimated standard error. With three or more rings, GIMaP also refits with each ring left
+   out. With exactly three rings and a fitted tilt, if a pair of rings gives an unstable fit, the tilt 1σ comes from the covariance of the full
    fit, and the errors of beam centre and distance are the larger of the covariance error and the
    ring-to-ring error with the tilt fixed. Physics and Methods §3.3 gives the measured coverage of these
    errors.
@@ -1120,7 +1120,7 @@ records of the XRR Series Extractor count pixel centres from 0, half a pixel low
 show. Each file says so (`metadata.center_convention` in the calibration
 file, `center_convention` in the XRR record). Importing such a file shows the window's numbers again.
 
-The retired Trainset research code keeps its legacy coordinate convention; it is not a GIMaP workspace. The
+The Trainset research code, which is not a GIMaP workspace, uses its own legacy coordinate convention. The
 conventions and the conversion between them are defined in
 [Physics and Methods, sections 1.2 and 1.3](Physics_Manual.md#12-canonical-pixel-coordinates).
 
@@ -1388,8 +1388,8 @@ you choose).
 **Orientation.** Files written by the Lambda server (P03) are stitched by module position, then transposed
 and flipped (rotated by 90°); the Data step says *P03 Lambda: transposed and flipped*. Every other NeXus/HDF5
 image is read as stored, row 0 on top, like a CBF or TIFF of the same detector (*Image as stored in the file*).
-Earlier versions also rotated these other files, so a geometry or mask made on such a file with an earlier
-version no longer fits it. Check it: a square frame still matches its old instrument profile by size.
+A geometry or mask made on such a file with an earlier version, which rotated these files as well, does not fit
+it. Check it: a square frame still matches its old instrument profile by size.
 
 **Values.** Header values are read in their units — an exposure written in ms is shown in s, the energy
 in eV or keV, the distance in mm or m. A value in a unit GIMaP does not know is left out.
@@ -1846,7 +1846,7 @@ header records the factors and limits of the analysed ring of that curve.
 **Fit level.** The fit uses what is known about the sample and the cut; the report states the level and the
 reason under *Decisions*:
 
-- known substrate, wavelength and both cut angles: four-term DWBA (level 4);
+- known substrate, wavelength, incidence angle αi and the exit angle αf of the Yoneda band the cut is on: four-term DWBA (level 4);
 - unknown substrate, both angles known: the Born term at the cut's vacuum q_z = (2π/λ)(sin αi + sin αf)
   (level 2);
 - either angle unknown: the effective interface at q_z = 0 (level 1).
@@ -1988,11 +1988,11 @@ qy 0.05 Å⁻¹); the red arrow beside the map marks it, and it does not make a 
    progress, time left, **Pause** and **Stop** are shown, and rows already done stay. A growing map (also one a
    folder watch adds to) is drawn again at most once a second. A map of more than 1 000 rows is put together in the
    background and then shown, less often the longer that takes, so the window stays free to use. It grows from the
-   map drawn before: only the rows that arrived are added, the same map as one put together whole. On a busy test
-   computer a map of 50 000 rows of 1 000 points was put together in about 0.25 s instead of 2 s, drawn about once a
+   map drawn before: only the rows that arrived are added, the same map as one put together whole. On a busy
+   computer a map of 50 000 rows of 1 000 points is put together in about 0.25 s (put together whole: 2 s), drawn about once a
    second, the window busy for 0.1–0.25 s each time; it takes about 1.3 GB of memory, also at its peak (put together
    whole each time: up to 2.3 GB). Zoomed in on the last 1 000 rows of such a map, a redraw or a zoom step draws only
-   the part in view and around it: about 15 ms instead of 0.45 s, the picture the same. A map of a curve, halves or
+   the part in view and around it: about 15 ms (drawing the whole map: 0.45 s), the picture the same. A map of a curve, halves or
    Sum chosen is put together whole.
 3. Drag the horizontal band to pick a frame: its curve is drawn below; **Open** shows that frame in
    Analyze, with the cut of the series.
@@ -2659,7 +2659,7 @@ Contributions are intensities that add up to the model, not particle fractions. 
   M and s = SD(ln R); its number mean is M exp(s²/2) and its relative standard deviation √(exp(s²) − 1).
   **Schulz (Gamma), by number** uses number mean R and relative standard deviation w, with shape 1/w² and scale Rw².
   The results give the number mean and relative standard deviation after normalization. Saved models keep their
-  original laws. Models with the new laws, weights or file resolution are saved in the `gimap_fit_model_v3` JSON
+  original laws. Models with these laws, weights or file resolution are saved in the `gimap_fit_model_v3` JSON
   format.
 - Under **Resolution**, choose **Constant σ_q** (0 gives an unsmeared curve) or **Resolution from the file**.
   The latter averages each particle term at |qᵢ + dQᵢ Z|, with Z a standard normal variable. dQ must be finite and
@@ -3105,7 +3105,7 @@ counted as a failed fit. **Pause** lets the current frame finish first. Complete
   0.4°…*, is not fitted and does not break the chain or start the next frame. The summary counts them
   (*2 at another αi*), and the record lists them under `other_angle`. To fit another angle, set the model up on
   one of its frames and run a series of its own. Curves without an αi in their header, and a model with αi 0,
-  are fitted as before.
+  are fitted without this check.
 - **Halves of the cut**: every frame is fitted on one curve — **Mean of both halves**, **q > 0 half** or **q < 0
   half**. Until you choose, it takes the halves Analyze sent the curves with; else those of Single analysis, unless
   they are both on |q|; else the mean. The line under it says where the value comes from. Curves with q on one side
@@ -3295,8 +3295,7 @@ Stages and Compare answer three questions about a series of scattering frames, w
 - where the series changes course (stages), and how fast;
 - which runs or samples are alike.
 
-Both use Analyze's curves, with the same geometry, masks and cuts. They replace the Classification page of
-version 0.0.2. Stages here are segments of a series found from its curves alone; the growth stages of a sputter
+Both use Analyze's curves, with the same geometry, masks and cuts. Stages here are segments of a series found from its curves alone; the growth stages of a sputter
 series (islands, coalescence, film) are a different thing, described in chapter 8.
 
 ### 7.1 Stages and odd frames
@@ -3579,8 +3578,8 @@ Analysing the same request again shows the result it has. On another computer th
 
 | Field | What it is for |
 |---|---|
-| **Mode** | **Auto**: Quick for Si and TiO₂, Refine for polymer substrates. **Quick**: the network's candidates, each drawn by the physical model (about a second per time window). **Refine**: also refines the solution of every window (minutes per window on a polymer). **Full**: a longer refinement of every window and of the whole scan together (hours). For Cu and Ag on a polymer film, Refine and Full — whichever of the package's networks fits the scan best — also start every film window from two more points — the model's film-density fluctuation switched on, and a dense film with small grains on it and the fluctuation on —, refine each on its own and let the joint fit choose; over the scan the joint fit then keeps only the metal amount and the film thickness from decreasing (not the grain size, spacing and coverage: on a closed film the grains are relief on it). On the tested polymer scans this lowered the fit deviation and let the thickness fringes of a continuous film come out; the joint fit takes several times longer. |
-| **Growth-law prior** | Whether the joint fit of the whole scan keeps the grain distance D and radius R near the growth laws D = D₁ h^p and R = R₁ h^q of the metal on this substrate before the film forms (h: the metal amount; *Physics and Methods*, section 12.1). **Auto** (the default): on for Ag on PS, where it passed a held-out test whose criteria were fixed before the runs; off for the other systems. **On**: for every system with a law in the package; for a system without one it changes nothing. **Off**: never. Only the joint fit uses it (Refine and Full; Auto picks Refine for polymers). For a sample that grows differently from the package's reference scans, choose **Off**. **Details ▸ Report** says whether it was used and whose laws; the export's `METHODS.md` gives the laws. |
+| **Mode** | **Auto**: Quick for Si and TiO₂, Refine for polymer substrates. **Quick**: the network's candidates, each drawn by the physical model (about a second per time window). **Refine**: also refines the solution of every window (minutes per window on a polymer); for Cu and Ag on a polymer film it evaluates the model with fast sums, the same model to rounding, which makes the refinement several times faster (*Physics and Methods* 12.1, Fast sums). **Full**: a longer refinement of every window and of the whole scan together (hours). For Cu and Ag on a polymer film, Refine and Full — whichever of the package's networks fits the scan best — also start every film window from two more points — the model's film-density fluctuation switched on, and a dense film with small grains on it and the fluctuation on —, refine each on its own and let the joint fit choose; over the scan the joint fit then keeps only the metal amount and the film thickness from decreasing (not the grain size, spacing and coverage: on a closed film the grains are relief on it). On the tested polymer scans this lowers the fit deviation and lets the thickness fringes of a continuous film come out; the joint fit takes several times longer. |
+| **Growth-law prior** | Whether the joint fit of the whole scan keeps the grain distance D and radius R near the growth laws D = D₁ h^p and R = R₁ h^q of the metal on this substrate before the film forms (h: the metal amount; *Physics and Methods*, section 12.1). **Auto** (the default): on for Ag on PS, where it passed a held-out test; off for the other systems. **On**: for every system with a law in the package; for a system without one it changes nothing. **Off**: never. Only the joint fit uses it (Refine and Full; Auto picks Refine for polymers). For a sample that grows differently from the package's reference scans, choose **Off**. **Details ▸ Report** says whether it was used and whose laws; the export's `METHODS.md` gives the laws. |
 | **Parallel processes** | How many processes the analysis runs at once, for Analyze and Static Frames. **Automatic (N)** (the default): one per core, two cores left free and at most 16, fewer when the free memory is short; N is worked out again whenever the box is shown and when the analysis starts. Or a number from 1 to the computer's cores. Kept for the next session. The live view and **Details ▸ Report** say how many ran. |
 | **Start of deposition (s)** | The time of the scan at which the deposition started. Empty: found in the data. |
 | **Deposition duration (s)** | How long the deposition lasted after its start; the metal amount stays constant afterwards. Empty: to the end of the scan. If the deposition stopped before the end of the scan, enter it: otherwise every window after the stop is fitted with too much metal and its values are wrong. When the field is empty but the scan looks stopped — the lateral scale read from the counts stops growing and the windows after that fit clearly worse — a line under the window selector says *the deposition may have stopped about … s after its start (… nm)* in the warning colour, and its tooltip says why; the report begins with the same reminder. Enter your recipe's duration (the time given is an estimate, often a little late) and analyse again; if the deposition went on, ignore it. The reminder does not change the result, and with the joint fit (mode Refine, Auto on a polymer film) it may not appear although the deposition stopped: always enter the duration when you know it (*Physics and Methods*, section 12.1). |
@@ -3628,7 +3627,7 @@ Analysing the same request again shows the result it has. On another computer th
   the two images, in nm. Left a cut through a row of grains: the substrate (a polymer film is drawn, its
   thickness not to scale), the continuous layer under the grains when there is one, and the grains with their
   radius and height. On a polymer film a line under the views says that no metal inside the polymer is drawn: the
-  model has none, and for Cu the data did not resolve it (chapter 13). Right the view from above: grains with the
+  model has none, and for Cu the data do not resolve it (chapter 13). Right the view from above: grains with the
   radius and size distribution of the solution. The
   whole scan is drawn as one growing film: the view has the same size in nm in every window — its height is that of
   the highest metal of the scan, so the cut keeps its size as the film grows —, and the grains of a window are
@@ -3758,7 +3757,7 @@ evolution that is smooth over the scan. They were not compared with an independe
 (**Details ▸ Report**) says for every quantity whether it is read from the counts, a model value or an estimate.
 
 **Open Result…** shows a result analysed before: choose its folder, or the scan's results folder to get its newest
-result. A folder without a result of Analyze (one of the earlier method, Predict, which is no longer part of GIMaP)
+result. A folder without a result of Analyze (for example one written by the Predict method, which GIMaP does not have)
 is not opened. Chapter 12 says where the results are.
 
 **Compare scans.** **Compare…** (in the bar, beside **Export…**) puts several results side by side — for example the
@@ -4268,7 +4267,7 @@ When no instrument profile matches the frame, the AI does not stop; it looks for
      (`.json`);
    - images of a calibration standard, the standard taken from the file or folder name (AgBH / silver
      behenate, LaB6, CeO2, a LaB6 + CeO2 mixture; Si, Al2O3 and Cr2O3 are recognised but cannot be
-     fitted yet); a multi-module NeXus series (`*_m01.nxs` … `*_m11.nxs`) counts as one image;
+     fitted); a multi-module NeXus series (`*_m01.nxs` … `*_m11.nxs`) counts as one image;
    - logs and parameter files (`.log`, `.fio`, `.txt` …) that state the energy, distance, beam centre or
      incidence angle.
 3. **The choice.** Ready calibration files are listed by folder first (the frame's own folder, then
@@ -4536,7 +4535,7 @@ size, `geometry` (pixel size, distance, beam centre in GIMaP's pixel coordinates
 top, the same q as Analyze. αi is the frame's when its header or side file states one, otherwise the profile's.
 A module that resamples the frame onto a q grid with these does not depend on the beamline's pixels. What the
 module was given, without the q maps, is written into the first preprocessing step (`frame_context`) and so into
-the record of an exported result. A module without a `context` parameter is called as before.
+the record of an exported result. A module without a `context` parameter is called without it.
 
 The q maps of a geometry are computed once and kept for the frames after it (their arrays are read-only: copy one
 before changing it). A module's Python file is imported once and again only when it changes on disk, so what it
@@ -4604,7 +4603,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Geometry Calibration ▸ **Export Calibration…** | `<image>.gimap-calibration.json` | next to the calibrant image | the file (beam centre counted from pixel centres at 0, 0.5 px lower than the windows show; `metadata.center_convention`) |
 | Geometry Calibration ▸ **Apply** | the instrument profile | user data folder: `instrument_profiles.json` | — |
 | **Tools ▸ Settings… ▸ Assistant** ▸ **API key** ▸ **Save** | API credential for the selected provider. **Remove** deletes it. | OS credential store when available, otherwise `claude_api_key.txt` or `assistant_provider_keys.json` in plain text in the user data folder | section 10.1 |
-| **File ▸ Save Project** | `<name>.gimap`; `<name>.<generation>.compare.npz` when Compare holds embedded arrays | next to the first frame | the project (data referenced by path); move the current `compare.arrays_file` with it (section 3.8). Sputter results stay in their result folder |
+| **File ▸ Save Project** | `<name>.gimap`; `<name>.<generation>.compare.npz` when Compare holds embedded arrays | next to the first frame | the project (data referenced by path); move the current `compare.arrays_file` with it (section 3.8). The project holds the Sputter form and references its result folder; the result files stay in that folder |
 | **File ▸ Labs Parameters ▸ Save As…** | `gimap_parameters.json` | save dialog in the current working folder | — |
 | Errors (automatic) | `logs/errors.log` (moved to `errors.old.log` above 2 MB) | user data folder | — |
 | **Help ▸ Example Data** | the example's frame with its `.poni` (and mask), and `SOURCE_AND_LICENCE.md` | a folder you choose, by default `Documents/GIMaP examples/<example>/`; files already there are kept | `SOURCE_AND_LICENCE.md` (source and licence of the data) |
@@ -4730,11 +4729,11 @@ Version 0.2.0 is a pre-release. For the assumptions of each method, see [Physics
 | **Older reduction or fit records may lack a reproduction recipe.** | Look for the `reproduction` block (§12). If it is missing, export a fresh record from the original inputs and settings. |
 | **Without a supported credential store, saved API keys are plain text.** | Anyone who can read your user data folder can read the keys. On a shared computer, use the provider’s environment variable or **Remove** the saved key after use (§10.1). |
 | **Sputter ▸ Analyze reads Cu with networks trained for Cu on two polymer films (a homopolymer and a block copolymer)**. | For Cu on another substrate, choose **Polymer** for a polymer film and compare the model image with the measured one before using the values. |
-| **Sputter draws and reports no metal inside a polymer film.** The model has no metal that went into the polymer. For Cu on polymer films two forms were tested — clusters buried below the film, also in the whole-scan fit, and a Cu/polymer composite layer with Cu domains — and the data did not resolve either; Ag on polymer films was not tested. Why these measurements cannot tell: the incidence angle (0.4°) is above the critical angles of the metal, the polymer and Si, so the beam goes through the whole film and the image holds no depth selection; clusters smaller than about 1.5 nm and dissolved atoms scatter almost evenly over the measured q_y range; the polymer films have no lateral structure of their own that metal in one of their phases could make stronger; and metal missing against the quartz balance cannot be told from an error of the balance or of the intensity scale. A line under the **Real Space** views and the last section of the report (*What the model does not describe*) say so. | Do not read the missing metal in the picture as no metal: GISAXS here cannot tell. Use a depth-resolved measurement for it: GISAXS at several incidence angles around the critical angles of the polymer and the metal, XRR or neutron reflectivity, or cross-section microscopy (TEM with EDX). |
-| **Sputter can still miss the thickness fringes of a continuous film on a polymer** — the horizontal stripes along the exit angle once the film has formed. Refine and Full start the film windows from a dense film with the film-density fluctuation on and keep only the metal amount and the film thickness from decreasing, which matched them on the tested scans; a window whose joint solution did not take that film, and a result of Quick (no joint fit), can miss them and then has part of its fit deviation from them. | Take the film thickness from the fringes themselves (the report's film thickness is read from them); in the film stage read the model's base layer as its closest description, not as a measurement, and compare the model image with the measured one (**Patterns**, a line drawn on the images). |
-| **Sputter ▸ Analyze away from 12 keV: the any-energy networks were checked on simulated scans, not on measured ones.** Every system has a network trained at one wavelength (0.105 nm for Cu, 12 keV for the others) and αi 0.40°, and an any-energy network trained at 8–15 keV and αi 0.25–0.55°. Within 5 % of the one-wavelength network's wavelength (for Au: at 12 keV only) the package runs that network, the earlier networks of the same kind and, where the optical constants are the same, the any-energy network, and shows the one that fits best. Elsewhere in 8–15 keV it analyses the scan with the any-energy network at its own energy. On simulated scans at 10 and 14 keV the any-energy networks came closer to the true values than the one-wavelength networks; measured scans at other energies or from other beamlines have not been available to check them. On TiO₂ neither network fits every measured scan best: at 12 keV both run and the better one is shown, away from 12 keV only the any-energy network is available. Outside 8–15 keV the package computes the optical constants at the scan's own energy from its table (4–30 keV), the networks give only the starting solutions, and **Auto** picks **Refine**; the result is the joint fit's. A photon energy outside 4–30 keV is refused when the scan is imported, with the reason. A scan analysed by an any-energy network at an αi outside 0.25–0.55° gets a warning in the log of the network step under **Details**. | Away from 12 keV (Cu: 0.105 nm) judge the result by its fit deviation; outside 8–15 keV use **Refine** or **Full**. Keep the photon energy that was measured: changing it to match a network scales every q. |
-| **Sputter ▸ Analyze on porous TiO₂: with Quick the Cap share and the Film share are only roughly known.** **Auto** uses **Quick** for TiO₂ at 12 keV. On the development scans the joint fit of **Refine** kept the island size, the island share and the lateral scale close to the network's values but moved the cap share, and less the film share, far from them — in most windows outside the network's own uncertainty range (16–84 %, in `windows.csv`). Which of the two is closer to the sample was not checked against an independent measurement. | When it matters where the metal sits (on the particles or in the pores), run **Refine** and read the two shares from its joint fit; compare the model image with the measured one. |
-| **Sputter ▸ Analyze: on another operating system or on Apple silicon, a refined result can differ in single time windows.** The package runs in one numerical mode on 64-bit x86 processors, so the same request gives the same numbers on x86-64 computers with AVX2 that run the same operating system and library versions. Another operating system or an ARM processor can still differ in the last bit of a calculation, and the refinement, which stops after a fixed number of steps, can turn that into another solution of a single window (*Physics and Methods* 12.1). | Compare results analysed on the same kind of computer. For a publication, note the computer, the operating system and `numerics` in `analysis.json`. |
+| **Sputter draws and reports no metal inside a polymer film.** The model has no metal that went into the polymer. For Cu on polymer films two forms were tested — clusters buried below the film, also in the whole-scan fit, and a Cu/polymer composite layer with Cu domains — and the data resolve neither; Ag on polymer films was not tested. Why these measurements cannot tell: the incidence angle (0.4°) is above the critical angles of the metal, the polymer and Si, so the beam goes through the whole film and the image holds no depth selection; clusters smaller than about 1.5 nm and dissolved atoms scatter almost evenly over the measured q_y range; the polymer films have no lateral structure of their own that metal in one of their phases could make stronger; and metal missing against the quartz balance cannot be told from an error of the balance or of the intensity scale. A line under the **Real Space** views and the last section of the report (*What the model does not describe*) say so. | Do not read the missing metal in the picture as no metal: GISAXS here cannot tell. Use a depth-resolved measurement for it: GISAXS at several incidence angles around the critical angles of the polymer and the metal, XRR or neutron reflectivity, or cross-section microscopy (TEM with EDX). |
+| **Sputter can miss the thickness fringes of a continuous film on a polymer** — the horizontal stripes along the exit angle once the film has formed. Refine and Full start the film windows from a dense film with the film-density fluctuation on and keep only the metal amount and the film thickness from decreasing, which matches them on the tested scans; a window whose joint solution does not take that film, and a result of Quick (no joint fit), can miss them and then has part of its fit deviation from them. | Take the film thickness from the fringes themselves (the report's film thickness is read from them); in the film stage read the model's base layer as its closest description, not as a measurement, and compare the model image with the measured one (**Patterns**, a line drawn on the images). |
+| **Sputter ▸ Analyze away from 12 keV: the any-energy networks were checked on simulated scans, not on measured ones.** Every system has a network trained at one wavelength (0.105 nm for Cu, 12 keV for the others) and αi 0.40°, and an any-energy network trained at 8–15 keV and αi 0.25–0.55°. Within 5 % of the one-wavelength network's wavelength (for Au: at 12 keV only) the package runs that network, the other networks of the same kind and, where the optical constants are the same, the any-energy network, and shows the one that fits best. Elsewhere in 8–15 keV it analyses the scan with the any-energy network at its own energy. On simulated scans at 10 and 14 keV the any-energy networks come closer to the true values than the one-wavelength networks; they are not checked on measured scans at other energies or from other beamlines. On TiO₂ neither network fits every measured scan best: at 12 keV both run and the better one is shown, away from 12 keV only the any-energy network is available. Outside 8–15 keV the package computes the optical constants at the scan's own energy from its table (4–30 keV), the networks give only the starting solutions, and **Auto** picks **Refine**; the result is the joint fit's. A photon energy outside 4–30 keV is refused when the scan is imported, with the reason. A scan analysed by an any-energy network at an αi outside 0.25–0.55° gets a warning in the log of the network step under **Details**. | Away from 12 keV (Cu: 0.105 nm) judge the result by its fit deviation; outside 8–15 keV use **Refine** or **Full**. Keep the photon energy that was measured: changing it to match a network scales every q. |
+| **Sputter ▸ Analyze on porous TiO₂: with Quick the Cap share and the Film share are only roughly known.** **Auto** uses **Quick** for TiO₂ at 12 keV. On the package's reference scans the joint fit of **Refine** keeps the island size, the island share and the lateral scale close to the network's values but moves the cap share, and less the film share, far from them — in most windows outside the network's own uncertainty range (16–84 %, in `windows.csv`). Which of the two is closer to the sample was not checked against an independent measurement. | When it matters where the metal sits (on the particles or in the pores), run **Refine** and read the two shares from its joint fit; compare the model image with the measured one. |
+| **Sputter ▸ Analyze: a refined value of a single time window depends on the last bits of the calculation.** The refinement stops after a fixed number of steps, so a difference in the last bit of a calculation can end a single window at another local solution with another fit deviation. Such differences come from another operating system, an ARM processor (Apple silicon) or the fast sums of Refine (*Physics and Methods* 12.1). This is not rare: a relative change of 10⁻⁸ in one sum moves a noticeable share of the windows, and their values change by about as much as the refinement changes the network's result. The package does not report this spread. On 64-bit x86 computers with AVX2 that run the same operating system and library versions, the same request gives the same numbers. | Compare a single window's refined value with its neighbours, with the preliminary (network) result and with the model image, and rely on what several windows show. Compare results made on the same kind of computer with the same GIMaP version and the same `sums`. For a publication, note the computer, the operating system, the GIMaP version, and `numerics` and `sums` in `analysis.json`. |
 | **Sputter ▸ Analyze runs the analysis package that comes with GIMaP**, which analyses only the pairs of metal and substrate the package has a network for; its values are model values that were not compared with an independent measurement of your sample (section 8.1). The frames it reads are kept, one copy per request that changes the import (rate, geometry, mask, substrate …), in GIMaP's local folder, at most 5 GB together by default: the ones not used for the longest time are removed first. | Judge a solution by its model image beside the measured one, and compare with SEM, AFM or XRR where you can. **Details ▸ Storage** lists the imports, removes them and sets the limit. |
 | **Sputter reads folders of CBF frames only** (chapter 8). | For NeXus series, use Analyze's series map (section 5.6) and Fitting's in-situ series (section 6.5). |
 | **Sputter keeps every result folder** in the user data folder unless you chose another place; nothing removes them, and **File ▸ Save Project** holds the Sputter form and references its result folder. | For long scans choose **More options ▸ Save results in** on a data disk; delete old folders yourself; open a result again with **Open Result…**. |
@@ -4781,7 +4780,7 @@ If the model fails to load, the Activity log shows the folder GIMaP tried. Use *
 
 The start dialog shows whether the selected AI provider is ready. Open **Tools ▸ Settings… ▸ Assistant** and check the setup for that provider.
 
-- **Claude Code** needs an installed program and an active sign-in. Install Claude Code, or use **Browse…** beside **Program** to select `claude.exe` under `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\claude-code`. Then use **Sign In…** and **Check**.
+- **Claude Code** needs an installed program and an active sign-in. Install Claude Code, or use **Browse…** beside **Program** to select the `claude.exe` that the Claude desktop app includes, under `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\claude-code`. Then use **Sign In…** and **Check**.
 - **Claude API** needs the Python package and a valid key. Run `pip install anthropic`, enter the key and press **Test Connection**.
 - **Other providers** also need a model that supports tool calling. Run `pip install openai`, enter the key, choose that model and press **Test Connection**.
 

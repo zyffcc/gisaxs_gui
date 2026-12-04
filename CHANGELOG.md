@@ -4,7 +4,11 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
 
 ## 0.2.0 — unreleased (pre-release)
 
-- **Sputter ▸ Analyze: a retrained Cu network, and one network fewer for Ag on polymer films.** The Cu network of one wavelength (`cu_p5`) was trained again with a fixed number of fine-tuning passes on measured data: the last pass is kept, instead of the pass that scored best on a second measured scan that was also used to judge the network. Its GPU training now runs in a deterministic mode, so the network retrains bit for bit from its seed on the same GPU type. On the measured Cu scans it fits about as well as the network it replaces, and the network comparison still shows the best of `cu_p5`, `cu_v4` and `cu_u1` for each scan. `polyag_v5` is no longer shipped: it fitted best on none of the polymer scans it was compared on, so Ag on a polymer film now compares `polyag_p3` and `polyag_u1` (one network step less).
+- **Sputter ▸ Analyze: Refine is several times faster for Cu and Ag on polymer films** (analysis package 5981b93a; *Physics and Methods* 12.1, Fast sums). The refinement evaluates the model's grain sums with fast sums: the Bessel functions come from a spline in the radius, and the sum over the depths is taken on a small basis of depth functions, so the sum over the sizes is done once per q instead of once per exit angle. The model is the same to rounding. Because the refinement stops after a fixed number of steps, single windows can end at another solution than with the exact sums; on 2000 simulated windows the median errors against the truth are the same, and the 90th percentile of the errors of grain radius and spacing is up to 5 % larger. `analysis.json` and the export's `METHODS.md` record the sums (`sums`); the package's `analyze --exact-sums` uses the exact sums. Si, TiO₂, Quick and Full use the exact sums.
+
+- **Sputter ▸ Analyze: a refined value of a single time window depends on the last bits of the calculation** (User Manual, Known limitations; *Physics and Methods* 12.1). A relative change of 10⁻⁸ in one sum, another operating system or Apple silicon can end a single window at another local solution, with a change of its values about as large as the refinement's change of the network's result. Read a single window's refined value against its neighbours, the preliminary result and the model image.
+
+- **Sputter ▸ Analyze: a retrained Cu network, and one network fewer for Ag on polymer films.** The Cu network of one wavelength (`cu_p5`) is trained again with a fixed number of fine-tuning passes on measured data, and the last pass is kept. Its GPU training runs in a deterministic mode, so the network retrains bit for bit from its seed on the same GPU type. On the measured Cu scans it fits about as well as the network it replaces, and the network comparison still shows the best of `cu_p5`, `cu_v4` and `cu_u1` for each scan. `polyag_v5` is no longer shipped: it fitted best on none of the polymer scans it was compared on, so Ag on a polymer film now compares `polyag_p3` and `polyag_u1` (one network step less).
 
 - **Predict parameters on another computer** (User Manual, Known limitations): on a cut with several solutions of nearly the same probability, another processor, operating system or NumPy/SciPy build can change which solution comes first and whether the compositions are compared by evidence or by BIC; on Apple silicon the last digits can also change from one run to the next. The benchmark audit of drawn cuts (`tools/benchmarks/check_case_overlap.py`) compares the drawn numbers to 9 significant digits, so a draw repeated on Linux, whose exp differs in the last bits, counts as the same draw.
 
@@ -159,7 +163,7 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
 
 - The joint-fit height benchmark records which vertical χ² and height-range warnings appear for each BornAgain case and Poisson draw. The vertical χ² warning points to *Physics and Methods* §9.18 for the measured height biases.
 
-- The Search baseline can use the same first-set or fresh curves as Predict and replay their archived predecessors. The Table 3 verifier defaults to revision 15 and checks its 25 rows against the supplied manuscript and benchmark records. Use `--revision 14` for the archived table.
+- The Search baseline can use the same first-set or fresh curves as Predict and replay their archived predecessors. `tools/benchmarks/table3_sources.py` checks the rows of the paper's validation table against the benchmark records and a copy of the table you supply; `--revision` selects an earlier edition of the table.
 
 - Chained in-situ fits also retry a frame with **Predict parameters** when χ²ᵣ rises gradually above 2 and exceeds three times its value at the start of the current chain. The fit kept at that frame sets the new reference.
 
@@ -195,25 +199,24 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
 - **Physics and Methods 12.4: a size–spacing exponent for the grains on Si, and four tested alternatives.** The
   interference function of a grain size R_j can be taken at the spacing D (R_j/R_m)^γ_D, between the local
   monodisperse approximation (γ_D = 1) and one spacing for all sizes (γ_D = 0), with γ_D fitted in every window. In
-  whole-run fits of the Si reference scans it lowered the deviation of both metals; it is in the analysis source and
-  enters the package with its next build, not yet any trained family. One spacing for all sizes, the hard-disc
+  whole-run fits of the Si reference scans it lowers the deviation of both metals. The analysis package has it as a
+  switch, off; no shipped network uses it. One spacing for all sizes, the hard-disc
   function in the paracrystal family's whole-run fits, a share of the footprint coated at a lower rate and a substrate
   term from a separate bare-substrate scan were tested and are listed as not adopted.
 - **Physics and Methods 12.4: the forward model of Sputter as a library of its components.** What every system
   shares (deviance, the measured pre-state as substrate, layer stack, optics, exit-angle smear, the assembly of the
   model image), each component with its construction, parameters and bounds and the families that switch it on, the
-  components tested and not adopted, and the signals no component describes yet; later model work starts from it.
+  components tested and not adopted, and the signals no component describes yet.
 - **Sputter ▸ Analyze: the Polymer film thickness entered is now used.** The shipped networks fixed the polymer film
   themselves (Ag on PS, PSBMA, PET, PEO: 30 nm on Si; Cu: 40 nm) and ignored a thickness entered, and for Ag on PNO a
   thickness entered made the package compute the metal on Si. Now a thickness entered is the film of every term of the
   model (analysis package 549974a8), and the result's `summary.json` records the film used. With the field empty the
   results are unchanged; with the networks' own value (30 nm for Ag on PS, PSBMA, PET, PEO; 40 nm for Cu) they are
   identical to empty.
-- **Sputter ▸ Analyze on porous TiO₂: the Cap share and the Film share of Quick are marked as rough.** On the
-  development scans the joint fit of Refine kept the sizes of Quick but moved the cap share, and less the film share,
+- **Sputter ▸ Analyze on porous TiO₂: the Cap share and the Film share of Quick are marked as rough.** On measured
+  scans the joint fit of Refine kept the sizes of Quick but moved the cap share, and less the film share,
   far from the network's values, mostly outside the network's own 16–84 % range. Their tooltips, the manual's porous-TiO₂
-  paragraph and *Known limitations* now say so and point to Refine; Auto still uses Quick for TiO₂ at 12 keV (making
-  it refine by itself when the network fits badly was tried and not adopted: it improved the fit too little).
+  paragraph and *Known limitations* now say so and point to Refine; Auto still uses Quick for TiO₂ at 12 keV.
 - **Sputter ▸ Analyze: a reminder when the deposition seems to have stopped.** Left empty, **Deposition duration** means
   metal is added until the end of the scan; when the shutter closed earlier, every window after the stop was fitted
   with too much metal and its values were wrong, with no sign of it but a poor fit. Now, when the field is empty, the
@@ -230,8 +233,8 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
   more on scans with many small grains).
 - **Sputter ▸ Analyze, Refine and Full on a polymer film, whichever network is chosen**: the starts from the film-density
   fluctuation and from a dense film, and the no-decrease rule on the metal amount and the film thickness only, now apply
-  whichever of the package's networks for Cu or Ag on a polymer film the comparison chose (before: only two of them; a
-  Cu-on-PEO test scan was refined with an earlier network without them) and at other energies, where the any-energy
+  whichever of the package's networks for Cu or Ag on a polymer film the comparison chose (before: only two of them, so a
+  Cu-on-PEO scan for which the comparison chose an earlier network was refined without them) and at other energies, where the any-energy
   network runs (analysis package 26151c8e). On that scan the fit deviation fell; values of such scans change.
 - **Sputter ▸ Compare…**: several results side by side, for example the same metal on a homopolymer and on a block
   copolymer. The result shown and the newest other one start ticked; more can be ticked or added from any folder and
@@ -273,9 +276,9 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
   wavelength of the earlier network it runs beside that network and the better fit is shown; elsewhere in 8–15 keV it
   analyses the scan at its own energy, where before only the tabulated optical constants with the earlier network's
   starting solutions were used and **Auto** switched to **Refine**. Checked on simulated scans at other energies
-  (closer to the true values than before) and on reference scans that were kept apart until now (no scan fitted worse
-  than with the previous package); not yet on measured scans from another energy or beamline. Outside 8–15 keV nothing
-  changes. Fixed on the way: a Si scan away from 12 keV stopped during the import (*shadow table extraction failed*);
+  (closer to the true values than before) and on held-out reference scans (no scan fitted worse
+  than with the previous package); not on measured scans from another energy or beamline. Outside 8–15 keV nothing
+  changes. Also fixed: a Si scan away from 12 keV stopped during the import (*shadow table extraction failed*);
   it is now imported with its own wavelength. Manual chapter 13; *Physics and Methods* 12.1.
 - Analyze saves indexed q maps with their visible phase and region overlays, legend and publication settings.
   The GIWAXS report opens with phase matches, ring orientations and warnings. Replacing a sample offers to
@@ -320,7 +323,7 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
   orientation curve when it differs from the model for the radial curve.
 
 - The README and User Manual give the command that reproduces the paper's GALAXI Yoneda cut.
-  Desktop CI checks Python 3.10 and 3.11 and reads NXcanSAS exports with SasView's loader.
+  GIMaP is tested on Python 3.10 and 3.11, including that SasView's loader reads its NXcanSAS exports.
   Two Predict fits are checked against the archived numerical results. The AI assistant asks before
   sending data to a service, records the provider and model, and uses the OS credential store when available.
 - **GIWAXS ring orientation** uses polarisation-corrected pixel means and an exit-angle cut. Reports give measured Hermans f with a statistical error and systematic range, fitted f and the background-dependent oriented fraction. Poor pole fits are flagged. Tilted-axis models average over azimuth. Lorentz weighting is available for peak areas, with an exclusion band around the plane of incidence. Phase assignments identify the q convention, Δq, Δd/d, ambiguous matches and unassigned peaks.
@@ -346,8 +349,8 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
   The automatic vertical cut clears the specular rod by 15 columns where possible. Joint fitting warns
   about a vertical band on the rod, and automatic horizontal cuts warn when the horizon crosses more than half a row.
 
-- **In-situ series after a user test.** The chained fit no longer breaks where a value reaches a bound of its range (the beam tail, the background or any other), at an undetermined value or at a poor fit — those are flagged; it breaks only at a failed or unconverged fit, a new stage or a jump of χ²ᵣ, and there Predict parameters (unchanged) restarts from its solution closest to the frame before among those at least a tenth as probable as the most probable one. A smooth series no longer gets steps from restarts (a linked two-sphere model jumped by a factor 2 in R₁ where only the beam tail's exponent had reached its bound). The table's new **Started from** column says “continued from frame n” or “restarted from Predict (why)”, with the rule that chose Predict's solution on hover; the saved table and record add `start_frame` and `predict_choice`. **Refine** and **Search** go on from their own result while χ²ᵣ falls by more than 0.1 % (at most 5 more runs, counted in the Run Log, the record and the report). **Fit New Frames in Fitting…** ticks **Watch for new curves** and starts once the model is set up; a map the watch begins includes the frame on screen when watching began; the Series map comes back with a project and after a crash; NXcanSAS files of fits mark their entries as data or model, and opened again offer the measured curves. Manual 3.9, 5.1, 6.1, 6.2, 6.5; *Physics and Methods* 9.8, 11.13, 14.2.
-- **Third user test: Analyze and GIWAXS.** Opening frames while others are listed no longer ends the program on a
+- **In-situ series.** The chained fit no longer breaks where a value reaches a bound of its range (the beam tail, the background or any other), at an undetermined value or at a poor fit — those are flagged; it breaks only at a failed or unconverged fit, a new stage or a jump of χ²ᵣ, and there Predict parameters (unchanged) restarts from its solution closest to the frame before among those at least a tenth as probable as the most probable one. A smooth series no longer gets steps from restarts (a linked two-sphere model jumped by a factor 2 in R₁ where only the beam tail's exponent had reached its bound). The table's new **Started from** column says “continued from frame n” or “restarted from Predict (why)”, with the rule that chose Predict's solution on hover; the saved table and record add `start_frame` and `predict_choice`. **Refine** and **Search** go on from their own result while χ²ᵣ falls by more than 0.1 % (at most 5 more runs, counted in the Run Log, the record and the report). **Fit New Frames in Fitting…** ticks **Watch for new curves** and starts once the model is set up; a map the watch begins includes the frame on screen when watching began; the Series map comes back with a project and after a crash; NXcanSAS files of fits mark their entries as data or model, and opened again offer the measured curves. Manual 3.9, 5.1, 6.1, 6.2, 6.5; *Physics and Methods* 9.8, 11.13, 14.2.
+- **Analyze and GIWAXS.** Opening frames while others are listed no longer ends the program on a
   computer without a display (the Replace / Add to List question, and the other questions of Analyze, Batch
   Export, Sputter, Format Converter and the session, are now GIMaP's own question window). A CIF that names its
   space group without listing the operations gets them from the symbol (all 230 groups and the common settings);
@@ -392,11 +395,10 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
 - **Sputter ▸ Analyze: Au and Ag on TiO₂ at any energy from 8 to 15 keV.** The TiO₂ network was retrained on images
   simulated at 8–15 keV and αi 0.25–0.55°, with optical constants that follow the energy (the earlier ones exactly at
   12 keV) and with parts of the detector cut away, so a TiO₂ scan in that range is analysed as usual at its own energy,
-  Au included; before, only Au at 12 keV and Ag within 5 % of it were. It passed the tests set before it was trained,
+  Au included; before, only Au at 12 keV and Ag within 5 % of it were. It was checked
   on the reference scans at 12 keV and on simulated scans at other energies, angles and detector coverage. The earlier
   network stays the alternative at 12 keV, and the better of the two is shown. A TiO₂ scan at an αi outside
-  0.25–0.55° gets a warning in the log. The networks for Si, polymers and Cu are unchanged: their retrained versions
-  did not pass those tests. The package's report under **Details** now lists the model values for Si, polymer and Cu
+  0.25–0.55° gets a warning in the log. The package's report under **Details** now lists the model values for Si, polymer and Cu
   scans as well (before, only the direct readings). Manual chapter 13; *Physics and Methods* 12.1.
 - **GISAXS cuts of your own, in q: bands, boxes, sectors and lines in any direction.** The Cuts step of a GISAXS
   frame has a **Cuts** table: the automatic Yoneda cut (the one Fitting takes) and vertical cut first, then as many
@@ -518,7 +520,7 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
   said 17 % and 23 %, from an earlier run), the true composition is the most probable solution's in 88 % and 65 %,
   and the extended set has 600 curves. "True composition most probable" is judged on the most probable solution,
   and the documents now say so. Predict parameters itself is unchanged.
-- **Fixes from a user test (fitting, command line, records).** *Fitting:* a Refine or Search that could not
+- **Fixes (fitting, command line, records).** *Fitting:* a Refine or Search that could not
   beat its start now says *did not improve on the start values* instead of *converged* and gives no errors; points
   whose σ is zero, negative or missing are left out with their number (before, one such point silently dropped
   the whole σ column while the card still said *σ from the file*); a curve with fewer points than free values
@@ -684,7 +686,7 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
   *Network cu_v4: drawing the candidates with the forward model, window 7 of 24*, *Joint fit: iteration 2 of 6 ·
   median fit deviation 11.3 · 5:40 so far, about 11 min left*. While the joint fit runs, its current solution is
   drawn dashed over the preliminary result's evolution after every iteration, until the final result replaces it.
-- **Sputter: the growth laws as a prior of the joint fit.** **Details ▸ Analyze options ▸ Growth-law prior**: **Auto** (the default) keeps D and R near the growth laws of the metal on its substrate before the film forms for Ag on PS, where this passed a held-out test fixed before the runs, and not for the other systems; **On** and **Off** decide for every system. Only the joint fit uses it (*Physics and Methods* 12.1 gives the terms). **Details ▸ Report** and the export's `METHODS.md` say whether it was used. An older analysis package gets **On** or **Off** as an option it does not know: keep **Auto** with it.
+- **Sputter: the growth laws as a prior of the joint fit.** **Details ▸ Analyze options ▸ Growth-law prior**: **Auto** (the default) keeps D and R near the growth laws of the metal on its substrate before the film forms for Ag on PS, where it was validated on held-out scans, and not for the other systems; **On** and **Off** decide for every system. Only the joint fit uses it (*Physics and Methods* 12.1 gives the terms). **Details ▸ Report** and the export's `METHODS.md` say whether it was used. An older analysis package gets **On** or **Off** as an option it does not know: keep **Auto** with it.
 - **Sputter: a damaged frame no longer stops the import.** A frame file that cannot be decoded (cut short on disk, for example) is left out, and **Details ▸ Report** names it in the row of the import; before, the whole scan could not be analysed.
 - **Sputter: the model split into its physical terms, and the growth process.** With a newer analysis package the
   switch beside the window selector has **Components**: the model image of the solution shown split into its terms
@@ -835,8 +837,7 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
   candidate fits as well as before or better (fit deviation 0.82 of before on average for the polymer scans, 0.94
   for the Cu scan; the first Cu candidate 1.07). The TiO2 network and the two networks of Static Frames were trained
   the same way: their candidates fit the reference frames clearly better than before (fit deviation 0.61 of before
-  on 13 TiO2 scans, 0.78 on 211 static frames). The Si network is the one before (two retrainings did not fit the
-  reference scans as well). Static Frames use the automatic mask too, so frames of another detector size are read
+  on 13 TiO2 scans, 0.78 on 211 static frames). The Si network is unchanged. Static Frames use the automatic mask too, so frames of another detector size are read
   instead of failing on the mask.
 - Sputter: Cu is Cu. The metal list says Cu (no more "approximated with the Ag model"); Analyze reads Cu with its own
   networks, and the earlier method (Predict), whose networks are for Ag and Au, does not run for Cu and says so.
@@ -944,7 +945,7 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
 - Fitting projects and sessions restore the model and the chosen method with the curve.
 - Stop remains a stopped outcome during boundary refinement and queued result delivery, while retaining
   the completed numerical result; an interrupted boundary check does not claim convergence or a settled bound.
-- Removed Trainset Build from navigation, menus and application startup. Existing research files remain untouched.
+- Removed Trainset Build from navigation, menus and application startup.
 - Windows help preserves the original formula spacing and inline code across Qt versions. NeXus monitoring
   reinspects recent writes and pending writers so appended frames are detected even when the file size
   and timestamp are unchanged; settled archived files retain their cached layouts.
@@ -957,9 +958,8 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
 - Fitting keeps physical **Fit a Folder of Curves…** separate from the experimental **1D Predict — Fit Many Curves…** entry; the manual explains which workflow to use.
 - 1D Predict writes `AI_Fitting_Output/v5_<date>_<time>_<µs>/` in the user data folder, independent of the launch folder.
   Sputter, 1D Predict, AI assistant and command-line reports identify the GIMaP release.
-- Added a macOS portable builder and checks for Windows x64, macOS Apple Silicon and Intel. Package acceptance
-  remains separate from source checks; release assets state the tested systems.
-- Research code and bundled network licences confirmed by their author Yufeng Zhai as MIT; dependency licences unchanged.
+- Added a macOS portable builder and checks for Windows x64, macOS Apple Silicon and Intel; release assets state the tested systems.
+- The bundled research code and networks are under the MIT License; dependency licences are unchanged.
 
 
 ### Sputter (new workspace)
@@ -1239,7 +1239,7 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
 
 ### Fewer small texts on screen
 
-- The grey explanatory lines were reviewed screen by screen. What is needed every time stays on screen: the state
+- What is needed every time stays on screen: the state
   of each step, results, failures, missing or guessed values, where a value comes from, and what an AI run sends.
   How to use a control, why a default is what it is, and the description of a section are now the tooltip of
   that control or of the section's title (the pointer shows a question mark there). A result is written once per
@@ -1278,7 +1278,7 @@ chosen once more: read *Updating from 0.1.0* at the end of this version before y
 - **Linux (from source):** the interface uses Ubuntu's font, Ubuntu Sans (else Liberation Sans or Arimo), where it
   is installed, instead of DejaVu Sans, which is about 13 % wider: the panels fit as on Windows and macOS. A
   calibration file named in the notes in other letter cases (`GEOMETRY.PONI` for `geometry.poni`) is found there
-  too, as on Windows and macOS. Seen first on Linux, fixed everywhere: a wrapped line of Fitting ▸ In-situ series's
+  too, as on Windows and macOS. Also fixed on every system: a wrapped line of Fitting ▸ In-situ series's
   list of frames could lose its last letters at the right edge; Analyze's command bar could misjudge by a pixel or two
   when to use its shorter texts; the value fields of XRR's geometry did not line up when a tag's longest word was
   wider than half the row.
@@ -1590,8 +1590,8 @@ hold.
   reports such a `module.yaml` as an edit of yours: when it does not fit the new version, it waits in the stash
   and the script ends with exit code 2. When it was your only edit, delete that copy with `git stash drop` after
   importing the folder again.
-- **The sidebar has a page more**: Sputter is `Ctrl+5`; 2D Prediction moved to `Ctrl+6` and Trainset Build to
-  `Ctrl+7`.
+- **The sidebar changed**: Sputter is `Ctrl+5`, 2D Prediction moved to `Ctrl+6`, and Trainset Build is no longer
+  in the sidebar.
 - **Results that can differ from those of 0.1.0** (each is described above):
   - Fitting's curves of large or broadly distributed particles at high q (the size and orientation averages now
     converge), and its spacing disorder, now σnn/D = √(2π)·σD/D. New particles have sizes by number.
