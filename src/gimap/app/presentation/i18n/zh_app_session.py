@@ -9,7 +9,6 @@ APP_SESSION_ZH = {
     "Reading the settings…": "正在读取设置…",
     "Building Analyze…": "正在构建分析页面…",
     "Building Fitting…": "正在构建拟合页面…",
-    "Building the Labs…": "正在构建实验室页面…",
     "Building the automatic analysis…": "正在构建自动分析…",
     "Opening the window…": "正在打开窗口…",
     "Opening Compare…": "正在打开比较页面…",

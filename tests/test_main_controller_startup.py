@@ -34,11 +34,7 @@ def test_delayed_startup_initializes_each_feature_binding_once() -> None:
     source = RUNTIME.read_text(encoding="utf-8")
     tree = ast.parse(source)
 
-    assert _binding_initialize_calls(_method(tree, "_initialize_ui")) == []
-    assert _binding_initialize_calls(_method(tree, "_delayed_feature_initialization")) == [
-        "fitting",
-        "prediction",
-    ]
+    assert _binding_initialize_calls(_method(tree, "_delayed_feature_initialization")) == ["fitting"]
 
 
 def test_main_composition_root_does_not_construct_the_retired_simulator() -> None:

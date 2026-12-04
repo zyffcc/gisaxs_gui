@@ -10,14 +10,11 @@ import numpy as np
 import pytest
 
 from src.gimap.app.jobs import JobError, JobResult
-from src.gimap.features.prediction.application import RunPrediction
-from src.gimap.features.prediction.domain import (
+from src.gimap.integrations.jobs import encode_numpy_tree
+from src.gimap.integrations.tensorflow import (
     ModelRuntimeInfo,
     PredictionRequest,
     PredictionResult,
-)
-from src.gimap.integrations.jobs import encode_numpy_tree
-from src.gimap.integrations.tensorflow import (
     TensorFlowModelProxy,
     TensorFlowModelError,
     TensorFlowPredictor,
@@ -82,14 +79,6 @@ def _fake_keras_model(tmp_path: Path, manifest: dict | None = None) -> Path:
     if manifest is not None:
         (model_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     return model_dir
-
-
-def test_prediction_application_uses_fake_predictor_without_tensorflow_or_qapplication():
-    use_case = RunPrediction(FakePredictor())
-    result = use_case.execute(
-        PredictionRequest(model_path=Path("unused.keras"), inputs=np.array([1.0, 2.0]))
-    )
-    np.testing.assert_array_equal(result.outputs, np.array([2.0, 4.0]))
 
 
 def test_legacy_model_proxy_exposes_numpy_tensor_surface():

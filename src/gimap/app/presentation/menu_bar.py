@@ -187,15 +187,14 @@ class MainMenuBar(QObject):
                   tip="Save the project under another name")
         menu.addSeparator()
         if c.load_parameters is not None or c.save_parameters is not None:
-            labs = self.labs_menu = menu.addMenu("&Labs Parameters")
+            parameters = self.parameters_menu = menu.addMenu("Fittin&g Parameters")
             # On the entry in File (a QMenu's own tooltip is never shown there).
-            labs.menuAction().setToolTip("The settings of 2D Prediction, and Fitting's model")
-            self._submenus.append(labs)
-            self._add(labs, "load_parameters", "&Load…", c.load_parameters,
-                      tip="Load the settings of the Labs pages (2D Prediction) and Fitting's model from a "
-                          "JSON file; Fitting's model is replaced")
-            self._add(labs, "save_parameters", "&Save As…", c.save_parameters,
-                      tip="Save the settings of the Labs pages and Fitting's model to a JSON file")
+            parameters.menuAction().setToolTip("Fitting's options and model as a file")
+            self._submenus.append(parameters)
+            self._add(parameters, "load_parameters", "&Load…", c.load_parameters,
+                      tip="Load Fitting's options and model from a JSON file; the model is replaced")
+            self._add(parameters, "save_parameters", "&Save As…", c.save_parameters,
+                      tip="Save Fitting's options and model to a JSON file")
             menu.addSeparator()
         self._add(menu, "quit", "E&xit", c.quit, shortcut=QKeySequence.Quit)
 

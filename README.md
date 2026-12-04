@@ -53,8 +53,8 @@ right.*
   Automatic analysis runs locally without an AI account.
 - **Command line and MCP**: `tools/gimap_agent.py` runs the automatic analysis without the window and
   serves the analysis tools to agents over MCP (see [Command Line and MCP](#command-line-and-mcp)).
-- **Labs** (experimental): 2D Prediction runs trained TensorFlow modules on GISAXS frames (no trained model
-  comes with GIMaP).
+- **Labs** (experimental): 2D Prediction analyses a spray run while it is measured: what the gold on the surface
+  looks like, how sure that is, and which incidence angle to use next.
 - **Records**: every curve shows its sources on the plot. Curve exports write `<stem>_analysis.json`
   (source frames, geometry, corrections, settings) beside them, and the CSV and `_fit_input.dat` files
   name their sources in `#` header lines.
@@ -146,7 +146,7 @@ window in a temporary user data folder, checks that its six pages are there and 
 automatic analysis, XRR, Sputter and SEM. Add the optional parts you need, or all of them with
 `python -m pip install -r requirements-full.txt`:
 
-- `requirements-tensorflow.txt`: 2D Prediction and Trainset training;
+- `requirements-tensorflow.txt`: TensorFlow, for research training only (no page of GIMaP needs it);
 - `requirements-bornagain.txt`: BornAgain simulations (Trainset);
 - `requirements-ai.txt`: Process with AI.
 
@@ -363,8 +363,7 @@ Where you rely on a method or a data set that GIMaP builds on, cite it as well: 
   In the fresh core installation, replaying the public GALAXI horizontal cut from the command line
   reached 169 MiB of process-tree resident memory (sampled every 20 ms). Run
   `python tools/check_wheel.py` to repeat the install, disk measurement and headless replay.
-- **CPU**: everything runs on the CPU. GPU TensorFlow setups are not configured by this repository and must
-  be installed separately if required.
+- **CPU**: everything runs on the CPU.
 
 ## Dependencies
 
@@ -388,7 +387,7 @@ The core, `requirements.txt`:
 Optional parts, each needed only for the function named; GIMaP starts without them and says which file to install:
 
 - `requirements-tensorflow.txt`: tensorflow>=2.15,<=2.16 on Linux and macOS, tensorflow-intel>=2.15,<=2.16 on
-  Windows, for 2D Prediction and Trainset training;
+  Windows, for research training only;
 - `requirements-bornagain.txt`: BornAgain==24.1 on Windows and Linux (installed separately on macOS);
 - `requirements-ai.txt`: anthropic>=1.8 and openai>=1.40, for Process with AI;
 - `requirements-full.txt`: all of them.

@@ -24,8 +24,9 @@ class AppContext:
     session: SessionRepository
     preferences: UserPreferencesRepository
     jobs: JobRunner | None = None
-    model_jobs: JobRunner | None = None
-    """Runs model jobs in a worker kept between them (2D Prediction keeps its model loaded); None: ``jobs``."""
+    run_jobs: tuple[JobRunner, ...] = ()
+    """Three runners whose workers are kept between jobs: 2D Prediction reads frames in one, fits in the second and
+    ranks the incidence angles in the third. Empty: ``jobs``."""
     project_parameters: ProjectParametersRepository | None = None
     instrument_profiles: InstrumentProfileRepository | None = None
     data_dir: Path | None = None

@@ -64,7 +64,7 @@ QSS 放在应用级 `app/presentation/theme/base.qss` 或 owner 的 `presentatio
 以下内容可以由 `page.py`/`dialog.py` 或职责明确的 presentation component 动态创建：
 
 - Matplotlib canvas 与 toolbar；
-- 数量由模型、module.yaml 或 plugin 决定的参数编辑器；
+- 数量由模型或 plugin 决定的参数编辑器；
 - 大型结果表的 model/delegate；
 - 当前工作流临时生成的结果 dialog；
 - 运行时 plugin 提供的控件。
@@ -82,7 +82,7 @@ QSS 放在应用级 `app/presentation/theme/base.qss` 或 owner 的 `presentatio
 | Compare | page | 比较结果表格与 pyqtgraph 曲线图 |
 | Analyze | page、steps、Options panel、regions、series、batch export、batch progress | pyqtgraph detector/curve views、automatic analysis panels |
 | Trainset | shell + Dataset/Preview/Model/Run/Monitor 五步页面 | catalog/plugin 字段、交互画布、JobStatus |
-| Prediction | controls、workspace、multi-file results、export/heatmap/trend dialogs | model-driven controls、Matplotlib canvas |
+| Prediction | page（命令栏、状态标签、选项、图样 / 数值 / 变化 / 角度四块面板） | 数值表和增益条（自绘）、pyqtgraph 图样和曲线 |
 | Fitting | Single（page、steps）、In-situ series（新页面与经典页面的序列区）、经典 Fitting 控制面、独立拟合窗口 | 动态模型参数、pyqtgraph 曲线、经典页面的 Matplotlib canvas/toolbar |
 | XRR | series extractor dialog | detector/ROI 与 XRR curve Matplotlib canvases、worker progress |
 | Sputter | page（输入栏下的两个视图与详情的布局）、main screen（输入栏、主屏、分析选项） | Matplotlib 画布（实测图与模型图、演化、尺寸趋势、文献对照、结构示意）、按时间窗建立的解的选择、JobStatus |

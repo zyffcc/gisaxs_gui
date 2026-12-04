@@ -31,14 +31,7 @@ EXPECTED_VIEWS_BY_OWNER = {
         "folder_import_dialog_view.py",
         "format_converter_dialog_view.py",
     },
-    "prediction": {
-        "distribution_heatmap_dialog_view.py",
-        "export_dialog_view.py",
-        "multifile_results_widget_view.py",
-        "parameter_trend_dialog_view.py",
-        "prediction_page_view.py",
-        "prediction_workspace_view.py",
-    },
+    "prediction": {"spray_page_view.py"},
     "trainset": {
         "dataset_page_view.py",
         "model_page_view.py",
@@ -148,7 +141,7 @@ def test_application_shell_view_contains_hosts_not_feature_controls() -> None:
         SOURCE_ROOT / "app/presentation/views/main_window_view.py"
     ).read_text(encoding="utf-8")
     for host in (
-        "gisaxsPredictPageHost",
+        "predictPageHost",
         "gisaxsFittingPageHost",
         "comparePageHost",
         "analyzePageHost",

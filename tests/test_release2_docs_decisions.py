@@ -865,7 +865,7 @@ def test_a_vertical_cylinder_is_stored_as_the_changelog_says(tmp_path: Path) -> 
                  "the extra one leaves the file the next time a value of a vertical cylinder is saved"):
         assert said in fixed, said
     menu = _text(ROOT / "src" / "gimap" / "app" / "presentation" / "menu_bar.py")
-    assert 'addMenu("&Labs Parameters")' in menu and '"&Save As…"' in menu
+    assert 'addMenu("Fittin&g Parameters")' in menu and '"&Save As…"' in menu
     page = _text(FITTING_PAGE)
     assert "`model_parameters_store.shape_block_name`" in page and "tests/test_release2_fitting_cylinder_key.py" in page
     # The same page says what the template is tied to (a changed default fails that test until the JSON follows).

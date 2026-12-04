@@ -132,5 +132,3 @@ def test_a_registered_model_is_ignored_by_git(tmp_path):
         probe = subprocess.run(["git", "check-ignore", "-q", f"modules/{registered.module_dir.name}/{name}"],
                                cwd=root, timeout=120)
         assert probe.returncode == 0, name
-    kept = subprocess.run(["git", "check-ignore", "-q", "modules/Au_Silicon_15nm/module.yaml"], cwd=root, timeout=120)
-    assert kept.returncode == 1  # the modules that come with GIMaP stay tracked

@@ -1,7 +1,7 @@
 """Composition of the main window: feature pages, sidebar and page switching.
 
-``ApplicationWindowView`` creates the shell widgets and the classic Fitting /
-Prediction controls; this module builds the remaining feature pages into the
+``ApplicationWindowView`` creates the shell widgets and the classic Fitting
+controls; this module builds the remaining feature pages into the
 page stack and owns navigation between them.  Workspaces are addressed by the
 keys of ``NAVIGATION_ITEMS`` ("analyze", "fitting", ...).  What one workspace hands to another
 (Send to Fitting, Send to Compare, the Start page's series entry) is in ``handover.py``.
@@ -21,29 +21,17 @@ from . import startup_progress
 from .handover import SERIES_TASKS, HandoverMixin
 from .lazy_pages import LazyPagesMixin
 from .series_frames import SeriesFrames
-from .presentation.collapsible_card import (
-    CardContentResizeHandle,
-    CollapsibleCardFrame,
-)
 from .presentation.components import dismiss_toasts, show_toast
 from .presentation.components.toast import set_toast_inset
-from .presentation.i18n import DEFAULT_LANGUAGE, apply_to, current_language, language_changed, tr, translate
-from .presentation.layout_metrics import LAYOUT
+from .presentation.i18n import DEFAULT_LANGUAGE, apply_to, current_language, language_changed, tr
 from .presentation.navigation import NAVIGATION_ITEMS, NavigationSidebar
 from .presentation.page_scroll import scroll_pages
 from .presentation.task_runner import TaskRunner
-from src.gimap.features.prediction.presentation import (
-    GisaxsPredictWorkspace,
-    PredictCard,
-    PredictModelLibraryCard,
-)
 from src.gimap.features.fitting.presentation import FittingWorkspace
 from src.gimap.shared.detector_io import DETECTOR_SUFFIXES
 
 logger = logging.getLogger(__name__)
 SIDEBAR_COLLAPSED_KEY = "shell.sidebar_collapsed"
-STATUS_BAR_PAGES = ("predict",)
-"""The Labs pages report through the status bar under the page; every other page has its own status line."""
 TASK_MODES = {"giwaxs": "GIWAXS", "gisaxs": "GISAXS"}
 
 
@@ -66,8 +54,8 @@ def _accepts(function, name: str) -> bool:
 
 
 class MainWindowComponents(LazyPagesMixin, HandoverMixin):
-    """Builds and owns the feature pages and the navigation sidebar (Compare and Sputter on first use:
-    ``lazy_pages.py``)."""
+    """Builds and owns the feature pages and the navigation sidebar (Compare, Sputter and 2D Prediction on first
+    use: ``lazy_pages.py``)."""
 
     def __init__(self, ui):
         self.ui = ui
@@ -89,8 +77,6 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             view_model=self.fitting_view_model,
             frames=SeriesFrames(lambda: getattr(self.analyze_page, "view_model", None)),  # frames cut as in Analyze
         )
-        startup_progress.report("Building the Labs…")
-        self.predict_workspace = GisaxsPredictWorkspace(ui, LAYOUT)
         self.home_page = self._create_home_page()
         startup_progress.report("Building the automatic analysis…")
         self.guided = self._create_guided_analysis()
@@ -98,7 +84,7 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             "home": self.home_page,
             "analyze": ui.analyzePage,
             "fitting": ui.gisaxsFittingPage,
-            "predict": ui.gisaxsPredictPage,
+            "predict": self._lazy_placeholders["predict"],
             "compare": self._lazy_placeholders["compare"],
             "sputter": self._lazy_placeholders["sputter"],
         }
@@ -113,7 +99,6 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
         ui.horizontalLayout.insertWidget(0, self.sidebar)
         # Notices lie under the page, not over the sidebar, and keep off the progress bar and Cancel of its status line.
         set_toast_inset(ui, self.sidebar.width, band=self._status_band)
-        self._place_status_bar()
         self.sidebar.pageRequested.connect(self._page_requested)
         self.sidebar.collapsedChanged.connect(self._remember_sidebar)
         ui.mainWindowWidget.currentChanged.connect(self._sync_sidebar)
@@ -348,15 +333,6 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
 
     # -- navigation -------------------------------------------------------
 
-    def _place_status_bar(self) -> None:
-        """The Labs status bar goes under the page, not across the window: the sidebar keeps its full
-        height on every page. Taken out of the window's own layout, it no longer shows the menus' status
-        tips either, which would wipe a step instruction while a menu is open."""
-        statusbar = getattr(self.ui, "statusbar", None)
-        column = getattr(self.ui, "verticalLayout_2", None)  # the page column (mainContentWidget)
-        if statusbar is not None and column is not None:
-            column.addWidget(statusbar)
-
     def show_page(self, key: str) -> None:
         page = self.page_widget(key)
         if current_language() != DEFAULT_LANGUAGE:
@@ -367,9 +343,6 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             dismiss_toasts(self.ui)
         self.ui.mainWindowWidget.setCurrentWidget(page)
         self.sidebar.set_active(key)
-        statusbar = getattr(self.ui, "statusbar", None)
-        if statusbar is not None:
-            statusbar.setVisible(key in STATUS_BAR_PAGES)
 
     def current_page_key(self) -> str | None:
         current = self.ui.mainWindowWidget.currentWidget()
@@ -386,8 +359,8 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             self.show_page(key)
 
     def _status_band(self) -> list:
-        """What lies along the bottom of the window, under the notices: the page shown and the Labs status bar."""
-        return [self.ui.mainWindowWidget.currentWidget(), getattr(self.ui, "statusbar", None)]
+        """What lies along the bottom of the window, under the notices: the page shown."""
+        return [self.ui.mainWindowWidget.currentWidget()]
 
     def _sync_sidebar(self, _index: int) -> None:
         key = self.current_page_key()
@@ -413,8 +386,7 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             (tr("AI analysis"), lambda: self._assistant is not None and self._assistant.running()),
             (tr("Fitting"), lambda: fitting.fit_page.fit_running()),
             (tr("In-situ series"), lambda: bool(getattr(fitting.series_page, "running", False))),
-            # The Labs runtime starts after the window is shown: no runtime yet is an AttributeError, skipped.
-            (tr("2D Prediction"), lambda: self.ui.runtime.prediction.prediction_running()),
+            (tr("2D Prediction"), lambda: self.built_page("predict").running()),
             (tr("SEM Particle Analysis"), lambda: self.ui.menus.sem_running()),
             (tr("Sputter analysis"), lambda: self.built_page("sputter").running()),
         )
@@ -444,7 +416,6 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
         """After a switch of the interface language (``language_changed()``, which comes after the widget walker
         and only on a real switch): every page that has ``refresh_language`` composes the texts it made with
         ``tr`` / ``trf`` again, for what it shows now. One page that fails does not keep the others English."""
-        self._status_bar_language()
         error = None
         for page in self._language_pages():
             refresh = getattr(page, "refresh_language", None)
@@ -460,20 +431,14 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             raise error
 
     def _language_pages(self) -> list:
-        """The pages, once each, that may hold run-time texts: Fitting's pages as well as its workspace, the Labs
-        pages and the tool windows open now (Tools ▸ Geometry Calibration, Format Converter, XRR).
-
-        A Labs page is reached through its view binding once the Labs runtime has started (after the window is
-        shown): the binding composes its own texts and its page's (2D Prediction, Trainset Build), and the page
-        hands over to it, so only one of the two is told; before that, the page itself."""
+        """The pages, once each, that may hold run-time texts: Fitting's pages as well as its workspace, and the
+        tool windows open now (Tools ▸ Geometry Calibration, Format Converter, XRR)."""
         workspace = self.fitting_workspace
-        runtime = getattr(self.ui, "runtime", None)
         tools = getattr(getattr(self.ui, "menus", None), "tools", None)
         candidates = (self.home_page, self.analyze_page, getattr(self, "guided", None), self.built_page("compare"),
-                      self.built_page("sputter"), workspace,
-                      getattr(workspace, "fit_page", None), getattr(workspace, "series_page", None),
-                      self._labs_page(getattr(runtime, "prediction", None), self.predict_workspace),
-                      self._assistant, *(tools.windows() if tools is not None else ()))
+                      self.built_page("sputter"), self.built_page("predict"), workspace,
+                      getattr(workspace, "fit_page", None), getattr(workspace, "series_page", None), self._assistant,
+                      *(tools.windows() if tools is not None else ()))
         pages, seen = [], set()
         for page in candidates:
             if page is not None and id(page) not in seen:
@@ -481,32 +446,12 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
                 pages.append(page)
         return pages
 
-    def _status_bar_language(self) -> None:
-        """The Labs status bar's message shown now, in the new language when the table knows it (the next
-        ones come through ``tr``; the walker does not reach a status bar message)."""
-        statusbar = getattr(self.ui, "statusbar", None)
-        try:
-            message = statusbar.currentMessage() if statusbar is not None else ""
-            switched = translate(message, current_language()) if message else None
-            if switched:
-                statusbar.showMessage(switched)
-        except RuntimeError:  # the window is going
-            pass
-
-    @staticmethod
-    def _labs_page(binding, page):
-        """The Labs view binding when it composes texts after a language switch, else its page."""
-        return binding if callable(getattr(binding, "refresh_language", None)) else page
-
     def save_state(self) -> None:
         self.preferences.save()
 
     def shutdown(self) -> None:
         """Stop every job (the quit question promised it), wait for background work and release
         pyqtgraph views before the window goes."""
-        # 2D Prediction first: main.py shuts the job runner down after this, and a worker still preprocessing
-        # must not start a model process then (a batch ends after its file).
-        self._stop_predictions()
         menus = getattr(self.ui, "menus", None)
         if menus is not None:
             menus.shutdown_sem()
@@ -517,25 +462,17 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
         if self._assistant is not None:
             self._assistant.shutdown()
         self._stop_automatic_analysis()
-        # A Single fit and an In-situ series: stop, wait (2 s at most) for their threads, release the plots;
-        # Sputter: the analysis package's whole process tree is ended.
-        for page in (self.fitting_workspace.fit_page, self.fitting_workspace.series_page, self.built_page("sputter")):
+        # 2D Prediction: its record is finished and its processes are ended; a Single fit and an In-situ series: stop,
+        # wait (2 s at most) for their threads, release the plots; Sputter: the analysis package's whole process tree
+        # is ended.
+        for page in (self.built_page("predict"), self.fitting_workspace.fit_page, self.fitting_workspace.series_page,
+                     self.built_page("sputter")):
             try:
                 page.dispose()
             except (AttributeError, RuntimeError):  # not built (``None``), or its widgets are already gone
                 continue
         self.analyze_page.dispose()
         self.task_runner.shutdown()
-
-    def _stop_predictions(self) -> None:
-        prediction = getattr(getattr(self.ui, "runtime", None), "prediction", None)  # Labs: after the window shows
-        stop = getattr(prediction, "stop_predictions", None)
-        if stop is None:
-            return
-        try:
-            stop()
-        except Exception as exc:  # the other jobs are still stopped
-            logger.exception("Could not stop 2D Prediction on close: %s", exc)
 
     def _stop_automatic_analysis(self, timeout_s: float = 2.0) -> None:
         """End the automatic analysis before its next step and give the step in progress up to
@@ -552,13 +489,4 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             time.sleep(0.01)
 
 
-__all__ = [
-    "CardContentResizeHandle",
-    "CollapsibleCardFrame",
-    "FittingWorkspace",
-    "GisaxsPredictWorkspace",
-    "MainWindowComponents",
-    "NavigationSidebar",
-    "PredictCard",
-    "PredictModelLibraryCard",
-]
+__all__ = ["FittingWorkspace", "MainWindowComponents", "NavigationSidebar"]

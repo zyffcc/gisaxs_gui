@@ -51,27 +51,19 @@ def main() -> int:
         lambda: bool(
             window._initialization_completed
             and hasattr(window, "runtime")
-            and window.runtime.prediction._initialized
+            and window.runtime.fitting._initialized
         ),
         timeout=15.0,
     )
-    bindings = tuple(
-        name
-        for name in ("fitting", "prediction")
-        if getattr(window.runtime, name, None) is not None
-    )
-    compare = getattr(window.components, "compare_page", None)
-    sputter = getattr(window.components, "sputter_page", None)
-    if window.mainWindowWidget.count() != 6 or len(bindings) != 2 or compare is None or sputter is None:
-        raise RuntimeError(
-            f"Unexpected workspace composition: pages={window.mainWindowWidget.count()}, "
-            f"bindings={bindings}"
-        )
+    built = [name for name in ("compare_page", "sputter_page", "predict_page")  # each is built when it is asked for
+             if getattr(window.components, name, None) is not None]
+    if window.mainWindowWidget.count() != 6 or len(built) != 3:
+        raise RuntimeError(f"Unexpected workspace composition: pages={window.mainWindowWidget.count()}, built={built}")
     print(
         "Offscreen startup OK: "
         f"pages={window.mainWindowWidget.count()}, "
         f"current={window.mainWindowWidget.currentIndex()}, "
-        f"bindings={','.join(bindings)}"
+        f"built={','.join(built)}"
     )
     window.close()
     app.processEvents()

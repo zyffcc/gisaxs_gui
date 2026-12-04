@@ -139,7 +139,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [13.1 XRR Series Extractor](#131-xrr-series-extractor)
   - [13.2 SEM Particle Analysis](#132-sem-particle-analysis)
   - [13.3 Format Converter](#133-format-converter)
-  - [13.4 2D Prediction (Labs)](#134-2d-prediction-labs)
+  - [13.4 2D Prediction: spray runs (Labs)](#134-2d-prediction-spray-runs-labs)
   - [13.5 Trainset Build (Labs)](#135-trainset-build-labs)
 - [14. Provenance and reproducibility](#14-provenance-and-reproducibility)
   - [14.1 Sources of a curve on the detector](#141-sources-of-a-curve-on-the-detector)
@@ -152,6 +152,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [14.8 Seeds and deterministic runs](#148-seeds-and-deterministic-runs)
   - [14.9 What the records do not yet contain](#149-what-the-records-do-not-yet-contain)
   - [14.10 The record of a run without the window](#1410-the-record-of-a-run-without-the-window)
+  - [14.11 The record of a spray run](#1411-the-record-of-a-spray-run)
 - [15. What GIMaP does not model](#15-what-gimap-does-not-model)
   - [15.1 Scattering physics](#151-scattering-physics)
   - [15.2 Instrument and geometry](#152-instrument-and-geometry)
@@ -223,7 +224,7 @@ The table lists the symbols that occur in more than one chapter. Every other sym
 
 - Equations are numbered per chapter: (5.3) is the third numbered equation of chapter 5, while "section 5.3" is a section.
 - A "valid pixel" is defined in section 4.1. A "usable pixel" is valid and above the sample horizon (section 2.3).
-- Each method ends with a line "Implementation:" that names the modules, with paths relative to the root of the repository. Paths under `utils/` and `modules/` are research code and prediction modules that GIMaP runs in separate processes.
+- Each method ends with a line "Implementation:" that names the modules, with paths relative to the root of the repository. Paths under `utils/` are research code that GIMaP runs in separate processes.
 - Defaults and thresholds are those of GIMaP 0.2.0.
 - Numbers in the examples come from the public data in `tests/data/external` (with the geometry in its README), from the example frames in `TestSAXSdata` (the authors' own measurements), or they are invented and marked as such.
 - Numerical routines named `scipy.…` are those of SciPy (Virtanen et al., 2020).
@@ -918,7 +919,7 @@ dead:  I ≤ 0    and    every valid neighbour ≥ 20 counts         (integer fr
 
 Anything wider than one pixel, such as a Bragg spot, a streak, a rod, the beam-stop edge or the Yoneda band, is kept. The numbers go into the record as `bad_pixels_left_out` (`hot`, `dead`, `defective_line_pixels`). Clusters of bad pixels and bad pixels of the background frame are not searched for.
 
-Implementation: `src/gimap/features/analyze/domain/bad_pixels.py`
+Implementation: `src/gimap/shared/bad_pixels.py`
 
 ### 4.5 Masks and value limits
 
@@ -4499,7 +4500,7 @@ Implementation: `src/gimap/features/xrr/domain/reflectometry.py` (equations), `s
 ### 13.2 SEM Particle Analysis
 
 **Purpose.** The tool measures projected particle sizes in an electron micrograph, or reads sizes measured
-elsewhere, and compares their radius distribution with one predicted by 2D Prediction (Tools ▸ SEM Particle
+elsewhere, and compares their radius distribution with the spheres found by 2D Prediction (Tools ▸ SEM Particle
 Analysis). Measurements are made on the pixel grid of the original image.
 
 **Image input.** Pillow reads the image. A palette image is first converted to RGB. A colour image becomes grey
@@ -4658,10 +4659,11 @@ The mass outside [r_min, r_max] is recorded. In the *Paper display* the SEM hist
 prediction is drawn on its own axis with its minimum subtracted and its peak scaled to the largest p_k of (13.27);
 the record then says `display_model_is_probability: false`.
 
-**The prediction handed over by 2D Prediction.** It is accepted when the module declares its row axis with the key
-`r` and the unit `nm`. The radius distribution is the row marginal of the predicted matrix (equation (13.38)), on the
-bin centres of the module's axis (equation (13.37)). The comparison holds a frozen copy with the module, model
-path, preprocessing steps and settings, runtime and input files.
+**The sphere sizes handed over by 2D Prediction.** From the values shown for a state (section 13.4), in bins of
+0.25 nm: the number of spheres of both log-normal populations at each radius,
+(h/⟨V⟩) exp(−(ln(R/R̄)/s)²/2)/(R s) each with ⟨V⟩ = (4π/3) R̄³ exp(9s²/2), normalised to a sum of 1. The comparison
+holds a frozen copy with every value and its interval, the frames and angles of the state, the model, and whether
+the values come from a fit or from the network.
 
 **What is and is not computed.** GIMaP computes the counts (detected, accepted, rejected, invalid pixels), the
 per-particle values of (13.18)–(13.23) and the binned probabilities of (13.27) and (13.30). It computes no summary
@@ -4744,127 +4746,260 @@ records), `src/gimap/features/format_converter/domain/rules.py` ((13.31), (13.32
 `src/gimap/shared/detector_io/output_values.py` (the rule (4.1), written type and codes), `src/gimap/shared/detector_io/writing.py`
 (containers, `pixel_mask`).
 
-### 13.4 2D Prediction (Labs)
+### 13.4 2D Prediction: spray runs (Labs)
 
-**Purpose.** 2D Prediction runs a trained neural network ("prediction module") on GISAXS detector frames and
-shows what it predicts: a joint size distribution or a set of sample parameters (Labs ▸ 2D Prediction). GIMaP
-applies no geometry itself: no beam centre, no q map and no physical model enter the computation unless a module
-asks for the geometry and uses it (below). The result is what the module's
-network was trained to output, on the axes the module declares.
+**Purpose.** 2D Prediction analyses grazing-incidence frames of gold spheres sprayed onto silicon or onto a film of
+cellulose nanofibrils (CNF) on silicon, at one or several incidence angles. It fits one model to all frames of a
+state, with intervals; a trained network, when there is one, gives a first estimate within a fraction of a second.
+It then computes what a further frame at each incidence angle would add. Lengths are in nm, q in nm⁻¹.
 
-**Input.** CBF, EDF and TIFF frames are read with the shared readers of Analyze (fabio, Knudsen et al., 2013), as
-float32 of the stored values: no transform and no mask are applied, and negative gap codes stay in the image. The
-one change to a value: a pixel the reader marks as holding no data while its stored value is 0 or more (a Pilatus
-module gap stored as 0, section 4.1; an EDF `Dummy` value) becomes −1, the code a Pilatus CBF stores in its gaps,
-which the modules' `set_invalid`, `mask` and `experiment_mask` steps treat as invalid. A P03 CBF stores −1 in its
-gaps already, so its input is unchanged. A stack of N consecutive files of one format (sorted by name; in a folder
-batch, each group of *Files per prediction*) is summed:
+**Cells.** Every pixel is assigned to a cell of
 
 ```text
-I = Σ_{f=1…N} I_f                                                                (13.33)
+k_z = k₀ sin α_f,   q_y,        k₀ = 2π/λ                                           (13.33)
 ```
 
-**Module.** A module is a folder under `modules/` with a `module.yaml` and its own `preprocess.py`. GIMaP calls the
-entry named in `preprocess.entry` with the image, the configured steps and parameters, and the module folder. The
-steps are the module's own code. An entry that takes a `context` parameter is also given the frames' facts and,
-with an instrument profile matching the detector and image size, their geometry and a function for q of every pixel
-(`grazing_q_map`, chapter 2, in Å⁻¹ with the exact exit-angle model; αi from the frame's header or side file when it
-states one, otherwise from the profile). The plain part is recorded in the first step (`frame_context`). None of
-the shipped modules takes it: their input is the stored pixels. The shipped modules use these steps:
+with the exit angle and q_y of Analyze's q maps (chapter 2, α_i of the frame), so neither the detector nor its
+distance or beam centre enters the model. Rows: 0.004 nm⁻¹ wide up to k_z = 0.25 nm⁻¹ (the Yoneda bands), then 35
+logarithmic ones up to 1.6 nm⁻¹. Columns: 128 logarithmic cells of |q_y| from 0.02 to 2.5 nm⁻¹ on each side. A cell
+holds the counts Y of its usable pixels and their exposure E (pixels × seconds). Rows below k_z = 0.04 nm⁻¹ (exit
+angles under about 0.045° at 10 keV) see the sample's edge and are not used. The model is the same for ±q_y, so the
+fit adds the two sides. A cell may be narrower than a pixel; it then holds one pixel or none.
 
-| Module folder | Steps (in order) | Model input | Output |
-|---|---|---|---|
-| `Au_Silicon_15nm` | crop (left 800, up 800, down 450, right 250) → resize 256 × 256 nearest → set_invalid (NaN and `I < 0` → −1) → mask → cut_columns (0–20 → −1) → log_and_normalize (maximum without columns 0–10 and rows 240–256) → mask → cut_columns → cut_rows (240–256 → −1) | 1 × 256 × 256 × 1 | joint distribution; rows R 0.05–15 nm, columns H 0.1–30 nm |
-| `Ag_Polymer_Silicon_Ale`, `Ag_Polymer_Silicon_Geo` (same code and steps) | crop (200, 800, 300, 700) → resize nearest → experiment_mask (g = 0) → log_and_normalize → mask | 1 × 256 × 256 × 1 | 30 × 30 distribution, no axes declared |
-| `Cu_Polymer_Silicon_Sputter` | crop (530, 1100, 300, 670) → resize nearest → experiment_mask (g = −1e-5) → log_and_normalize → mask | 1 × 256 × 256 × 1 | 30 × 30 distribution, no axes declared |
-| `Cu_Polymer_Silicon_Sputter_SF` | crop (530, 1100, 300, 670) → resize nearest → detector_cleanup → log_and_normalize → fixed_mask → add_mask_channel | 1 × 256 × 256 × 2 | 4 parameters `t_Cu`, `t_polymer`, `D`, `sigma` |
+**Pixels left out.** The gaps and codes the reader knows, the mask, the bad pixels of section 4.4, and
 
-Crop values are (left, up, down, right) in stored pixels.
+- pixels of 10⁶ counts or more in one frame (the limit of 20-bit counters, and the codes written above it);
+- a disc of 12 pixels radius around the specular spot (α_f = α_i, q_y = 0);
+- shadows (the beamstop, its holder, a flange): in the sum of the first frames of each angle, blocks of 4 × 4 pixels
+  whose mean is below 0.3 times the median of the blocks up to 150 pixels away in the same rows (their own and the
+  two next to it), where these hold at least 12 counts per block. Single blocks are not taken; those found are
+  widened by one block.
 
-**Preprocessing steps as implemented.** For an image of H × W pixels, cropped to H_c × W_c:
+The numbers are in the record (section 14.11).
+
+**The frames of one state.** The newest frame is summed with the frames of the same angle (within 0.02°) before it,
+as long as together they cover at most *Add up frames over* (1 s). The newest frame at each other angle joins when it
+is at most *Use frames at other angles for* (5 s) older. Nothing is taken across a pulse, and frames without a time
+stay alone.
+
+**The bare substrate.** Its scattering is measured, not modelled: the frames that ended before the first pulse of the
+spray log (or the number of first frames given) are summed for each angle, at most 20 of them. Each frame of a state
+needs one at its angle; frames without one are left out when others have one. On silicon without any bare frame the
+substrate is modelled (below). On a CNF film bare frames are required.
+
+**Layers and wave fields.** The stack is vacuum, water (thickness h_w ≥ 0.1 nm: adsorbed water is never switched
+off), the CNF film, 1.5 nm SiO₂ and Si. δ and β of n = 1 − δ + iβ come from tabulated atomic scattering factors
+(section 9.17) and the densities 19.32 (Au), 2.329 (Si), 2.20 (SiO₂), 1.50 (cellulose, C₆H₁₀O₅) and 0.997 g cm⁻³
+(water). The film is a mix by volume: a share c_s of cellulose, a share p_w of the pores filled with water, and the
+gold inside it. Parratt's recursion (Parratt, 1954; sharp interfaces) gives the field in layer j of thickness d_j
+below its top, at Δ = z − z_j ≤ 0,
 
 ```text
-crop:     I_c = I[up : H − down, left : W − right]                               (13.34)
-resize:   scipy.ndimage.zoom(I_c, (256/H_c, 256/W_c), order = 0)   (nearest neighbour)
+E_j(z) = T_j [exp(−i k_j Δ) + ρ_j exp(i k_j (2d_j + Δ))],   k_j = k₀ √(sin²α − 2δ_j + 2iβ_j)   (13.34)
 ```
 
-The logarithmic scaling of `Au_Silicon_15nm` is
+for α = α_i and α = α_f; its two terms are the waves going down (E⁻) and up (E⁺).
+
+**One sphere.** In the distorted-wave Born approximation (Renaud et al., 2009) a sphere of radius R with its centre at
+the height z in layer j scatters with
 
 ```text
-I_log = ln(I · e / (I_max + ε) + ε)   where the argument is > 0;   I_log = −1 elsewhere;   ε = 1e-8   (13.35)
+A_j = (Δδ − iΔβ) V [c₊ Φ(q₊R) + c₋ Φ(q₋R)],   Φ(x) = 3 (sin x − x cos x)/x³,   V = 4πR³/3    (13.35)
+c₊ = E_i⁻E_f⁻ + E_i⁺E_f⁺,   c₋ = E_i⁺E_f⁻ + E_i⁻E_f⁺,   q±² = q_∥² + (k_f,j ± k_i,j)²
 ```
 
-I_max is the maximum outside the excluded bands. The brightest pixel maps to 1, a masked pixel (−1) maps to −1,
-and a valid zero maps to ln ε ≈ −18.42. The Ag, Cu and SF modules use the same expression with I_max over the
-whole image; non-finite results become −1.
+Δδ, Δβ are those of gold less those of layer j, and q_∥ contains q_x. A sphere on the surface is either in the water
+film, with its centre at R above the solid surface, or dry on top of it. The two are blended without a switch, with
+the weight w = 1/(1 + exp(−(h_w − 2R̄)/1 nm)): A = w A_water + (1 − w) A_vacuum.
 
-The `experiment_mask` step of the Ag and Cu modules builds a mask on the resized image:
-
-1. invalid = not finite, or I ≤ g (g = `gap_value_threshold`: 0 for Ag, so zeros are masked; −1e-5 for Cu);
-2. a row or column with more than 80% invalid pixels is masked entirely;
-3. pixels with `|I − median_5(I)| > b · 1.4826 · MAD` are masked; with the shipped b = 1e6 this test is in effect
-   off;
-4. two discs are masked: centre (row 0, column 270), radius 30 px, and centre (row 246, column 256), radius 20 px;
-5. optional edge bands (Cu module only; zero in the shipped YAML), one binary dilation, and filling of holes.
-
-Before the logarithm, masked and negative pixels are filled with the maximum of the valid pixels; after it, masked
-pixels are set to −1. The `mask` step sets the pixels of the module's `assets/mask.npy` to −1. In the SF module,
-`detector_cleanup` replaces non-finite values and values ≥ 10⁶ by the maximum of the valid pixels; negative values
-are not replaced and become −1 in the logarithm. `add_mask_channel` appends the fixed mask (1 = masked) as a second
-channel. The modules differ in how they fail: `Au_Silicon_15nm` stops on an unknown step or a missing mask file,
-while the Ag, Cu and SF modules skip both without a message.
-
-**Shape contract.** The output of the module is brought to NHWC. If the model's height and width still differ, a
-nearest-index resize is applied, and channels are repeated or cut to the model's number.
-
-**Model.** The network runs with TensorFlow/Keras in a separate worker process. An optional `manifest.json` beside
-a `.keras` file may give its SHA-256, which is then checked before loading.
-
-**What is predicted, and the axis contract.**
-
-*Parameter outputs* (`outputs.type` = `parameters`, `sf_parameters` or `sf_4_parameters`): the network output
-y ∈ [0, 1] of the first sample is scaled per parameter,
+**The deposit.** Two populations (small and large) have log-normal radii of median R̄ and width s, averaged over 7
+Gauss–Hermite nodes. Their amounts are thicknesses h of compact gold, so that there are h/⟨V⟩ spheres per area. A share σ_s of
+the gold is on the surface (1 on silicon); the rest is in the CNF film with a density ∝ exp(z/ℓ) below its surface,
+without interference. For each population the decoupling approximation (Kotlarchyk & Chen, 1983) gives
 
 ```text
-p = y · (p_max − p_min) + p_min                                                  (13.36)
+D = Σ (h/⟨V⟩) {σ_s [⟨|A|²⟩ + |⟨A⟩|² (S − 1)] + (1 − σ_s) ⟨|A|²⟩_film},   S = (1 − c) S_p + c S_f      (13.36)
+S_p = (1 − f²)/(1 − 2f cos(q_∥a) + f²),   f = exp(−(q_∥ω a)²/2),   a = 2R̄ · (distance/diameter)         (13.37)
+S_f = 1 + [d_f Γ(d_f − 1)/(q_∥R̄)^d_f] sin[(d_f − 1) arctan(q_∥ξ)] / [1 + 1/(q_∥ξ)²]^((d_f − 1)/2)      (13.38)
 ```
 
-with the names and ranges of the YAML. Without them GIMaP falls back to `t_Cu, t_polymer, D, sigma` with
-p_min = (0, 10, 4, 0.2) and p_max = (25, 50, 20, 4). No unit is declared or applied.
+S_p is a radial paracrystal (Hosemann & Bagchi, 1962) and S_f a mass-fractal cluster (Teixeira, 1988) that holds the
+share c of the spheres on the surface. Each population has its own S: spheres of different populations do not interfere.
 
-*Distribution outputs*: a matrix M of n_r rows and n_c columns. Each axis has a key, label, unit, minimum and
-maximum from `outputs.axes.row` and `outputs.axes.column`, and its points are bin centres:
+**Expected counts.** For a frame with its bare frame (rate I_b = Y_b/E_b), the expected rate per pixel and second is
 
 ```text
-a_i = min + (i + ½)(max − min)/n,    i = 0 … n − 1                               (13.37)
-P_row(i) = Σ_j M_ij,    P_col(j) = Σ_i M_ij                                       (13.38)
+μ = [b_s g (1 − b) + b] I_b + κ D,        m = μ E                                  (13.39)
 ```
 
-The marginals of (13.38) are not normalised. When a module declares no axes, GIMaP draws the rows with the key `r`,
-unit `nm` and 0.05–15 nm, and the columns with the key `h` and 0.05–15 nm; these placeholder axes are not a
-physical scale. For `Au_Silicon_15nm`, the YAML comment says the network was trained with rows = R and
-columns = H/2, and the column axis shows the full height H (0.1–30 nm).
+- g = F₁/F₀ is how much F(α_f) = ⟨|E_i|²|E_f|²⟩ at the substrate's scatterers has changed from the bare frame (F₀)
+  to now (F₁): through the CNF film (6 nodes), or 0.5 nm below the surface of the silicon. F₀ needs the film before
+  the first pulse: its thickness and its cellulose share are entered (Options ▸ **Dry film**); without them 200 nm
+  and 70 % are assumed, and the page and the record say so. They are not taken from the bare frames: on simulated
+  bare frames that also held surface scattering and scattering along the beam, the film found that way was off by
+  about 30 nm. The gold on the surface counts as a layer of the height 2R̄ of the small spheres, its share of gold
+  given by the amounts.
+- b_s is the substrate's own change, and b the share of the bare frame that the sample cannot change (windows, slits,
+  air).
+- κ is one scale per incidence angle, because the footprint changes with the angle. It is free, so the absolute gold
+  amounts hang on the weak effect of the gold on the fields; only their ratio is reliable while the intensity scale
+  is not calibrated.
+- D is blurred along α_f by a Gaussian of width σ_α (S). The bare frame was measured blurred. What it was before is
+  taken as F₀w with the smooth w = I_b/S[F₀], and the factor on it as S[(b_s(1 − b)F₁ + bF₀) w]/S[F₀w]. In a CNF
+  film F₀ and F₁ have narrow resonances: blurring their ratio g instead was off by 3 % (up to 18 %) in simulated
+  patterns, this form by 0.01 % (up to 0.3 %; rms of a frame, median of 8 states at four angles, the film known).
 
-**Points to confirm with the model authors.**
+Without bare frames (silicon only) the substrate is a₁ g R + a₂ g B: the rough surface
+R = |1 + r_i|² |1 + r_f|² ξ_s²/(1 + (q_∥ξ_s)²)^(1+H) (after Sinha et al., 1988) and the path of the beam
+B = (q_y² + (k_z,i + k_z,f)²)^(−p/2), both blurred like D. a₁ and a₂ belong to one frame; ξ_s, H and p (1–3) are shared.
 
-- The Ag and Cu distribution modules declare no axes, so they are shown on the placeholder axes and are not handed
-  to the SEM comparison.
-- The four SF parameters have no units in the YAML; nm for `t_Cu`, `t_polymer`, `D` and `sigma` is likely.
+**Parameters.** Each has a range and a position u in it (logarithmic where marked), and is fitted as
+z = ln(u/(1 − u)). A CNF film has all 20; on silicon the five marked CNF are left out (15 parameters).
 
-**What is not done.** A prediction has no uncertainty. The input is not corrected (no flat field, background or
-transform), and the preprocessing differs between modules. Use a module only for frames like those it was trained
-on.
+| Parameter | Range | | Parameter | Range |
+|---|---|---|---|---|
+| gold in small spheres | 0.001–5 nm (log) | | share on the film σ_s (CNF) | 0–1 |
+| median radius, small | 3–8 nm | | depth ℓ (CNF) | 2–200 nm (log) |
+| width of their sizes | 0.03–0.5 | | cellulose share c_s (CNF) | 0.45–1 |
+| gold in large spheres | 0.001–5 nm (log) | | film thickness (CNF) | 150–260 nm |
+| median radius, large | 8–32 nm | | water in the pores p_w (CNF) | 0–1 |
+| width of their sizes | 0.03–0.5 | | water film h_w | 0.1–1500 nm (log) |
+| distance / diameter | 1–4 | | change of the substrate b_s | 0.05–1.5 (log) |
+| spread of the distances ω | 0.05–0.5 | | scattering on the way b | 0–0.5 |
+| share in clusters c | 0–1 | | blur of the exit angle σ_α | 0.002–0.05° (log) |
+| fractal dimension d_f | 1.5–2.9 | | size of the clusters ξ | 20–3000 nm (log) |
 
-Implementation: `src/gimap/features/prediction/infrastructure/adapters/fabio_images.py` (input, stack sum),
-`src/gimap/features/prediction/infrastructure/adapters/module_preprocessing.py` (module entry, shape),
-`src/gimap/features/prediction/domain/array_contracts.py` (shape, (13.36)–(13.38)),
-`modules/Au_Silicon_15nm/preprocess.py`, `modules/Cu_Polymer_Silicon_Sputter/preprocess.py`,
-`modules/Cu_Polymer_Silicon_Sputter_SF/preprocess.py` (steps), `src/gimap/integrations/tensorflow/predictor.py` (model run).
+**The fit.** The variance of a cell is
+
+```text
+V = m + (f m)² + V_b,     V_b = (F E)² max(Y_b, 1)/E_b²,     f = 5 %                (13.40)
+```
+
+with F the factor on the bare frame in (13.39): counting noise, a model error and the noise of the bare frame. The
+fit solves Σ (m − Y) ∂m/V + P z = 0 by damped Gauss–Newton steps with V from the current model; P = 3/π² is the
+precision of the uniform prior of u in z. A first stage in ln(1 + Y), with the variance 1/(1 + Y) + 0.3², finds its
+way from further away. The misfit has many minima, mainly because the films make fringes that repeat with their
+thickness (and, for the CNF film, its density), so a fit
+
+1. starts from the network's estimate and from the last fit before the state. Without either it starts from six
+   typical states and the twelve best of 240 random ones (seed 1). The scales of each are solved for (non-negative
+   least squares), which also gives its distance: the mean squared difference of ln(1 + Y), with the variance above;
+2. works on every sixth column (never fewer rows: the resonances of the film are narrow in α_f). At the three nearest
+   starts it tries 41 thicknesses of the water film (0.1–1500 nm) and adds the two deepest dips of the distance. It
+   follows the nearest starts and dips: up to three of them, or six without a network's estimate and an earlier fit.
+   One at a distance below 4 is also followed without the stage in ln(1 + Y), which can lose its way;
+3. tries other films at the best end: 56 thicknesses of the CNF film (its 4 deepest dips), the 41 of the water film (2)
+   and 20 cellulose shares (2). It follows the dips at most twice as far away as the end itself. This is repeated at
+   the best end not tried yet (one of the best three), at up to eight ends, until three in a row gave no better one
+   (by 1 %): only where the other parameters are nearly right does the right film stand out. On silicon there is
+   only the water film;
+4. follows up to two different ends on every third column (the second only while its misfit is within 1.5 of the
+   first) and finishes on all columns. A descent has ended when a step gains less than 0.1 of χ² and moves no z by
+   0.05.
+
+The misfit is the value of the minimised sum (χ² and prior) per cell. Another end whose misfit is within 10 % of the
+best one's and that differs by more than 0.5 in some z is reported as another solution.
+
+**Model error and intervals.** How much the model misses beyond the noise is measured on the cells with m ≥ 25,
+
+```text
+f̂² = mean{[(Y − m)² − m − V_b]/m²}                                                 (13.41)
+Σ = [Σ_cells JᵀJ/V(f = max(5 %, f̂)) + P]⁻¹,    J = ∂m/∂x                             (13.42)
+```
+
+with Σ taken over the whole vector (parameters, scales, a modelled substrate) and its parameter block used, so the
+scales are integrated out. The interval is the parameter at z ± √Σ_zz. With f̂ > 10 % the values are *indications
+only*. A value is drawn pale ("the data say little") when its interval covers more than 40 % of its range (the range
+alone gives 72 %), and is reported at the end of the range when u < 2 % or u > 98 %. The derivatives J are finite
+differences of 3 × 10⁻⁴ in z (10⁻³ for the radii and their widths). These are linearised (Wald) errors.
+
+**The next incidence angle.** For each angle with a bare frame (without any, each angle of the first frames), a
+planned frame gets its expected counts from (13.39), with the exposure of the newest frame, the pixels the first
+frames at that angle see, its own κ (unknown; its value is taken from the measured frame nearest in angle), and V
+with f = max(5 %, f̂). Its gain is
+
+```text
+G = ½ log₂(det Σ / det Σ′)   bits                                                  (13.43)
+```
+
+with Σ and Σ′ the covariance of the parameters without and with the planned frame: one bit halves the uncertainty of
+one parameter. It is computed on every second column (counted twice) and averaged over the best fit, its other
+solutions and two states drawn from Σ (seed 1). The list is sorted by this mean; the line on each bar is the range
+over these states. Before there is a fit, the network's estimate and its errors are used instead. "Narrows" names up
+to three parameters whose own uncertainty falls by more than 0.1 bit. The operator decides; the choice is recorded,
+and GIMaP moves nothing. The gain is an expectation within the model: it says nothing about what the model leaves out.
+
+**The network** (when one is installed). It reads every frame of the state within 0.03° of its angles (0.1°, 0.25°,
+0.4° and 0.6°) that has a bare frame, at 10 keV ± 1 %. For each frame it gets three maps on the cells:
+ln(1 + Y) and ln(1 + Y_b), each less ln s, the logarithm of its mean counts per valid cell and the mean training
+pattern of its angle, and s itself: the pixels of the cell over the number its area in q would hold, A/(k₀p/L)²
+(pixel size p, distance L). It also gets k₀ sin α_i of the network's angle and the two mean counts. A convolutional residual
+network reads each frame (scaled and shifted by these numbers), attention joins the frames, and the output is a mean
+and a width for every z. It was trained on simulated states of this model with fresh counting noise, detector
+coverages and combinations of angles. The estimate starts the fit; where there is a fit, the fit's values are shown.
+GIMaP runs the network in numpy. A network is used only when its SHA-256 matches its record and its model version,
+parameter ranges and cells are those of this GIMaP.
+
+**Checks.** The model agrees with the training tools' PyTorch model to rounding, and that model with BornAgain 24
+(median deviation 1–3 × 10⁻³ in eight cases); every pixel falls into the cell the training tools use. The network's
+input made from frames equals that of the training code to 2 × 10⁻⁵, and the numpy network equals the PyTorch one
+(`tests/test_spray_model.py`, `tests/test_ml2d_physics.py`).
+
+*Finding a simulated state again* (`tools/benchmarks/spray_recovery.py`): z is drawn with a spread of 0.9, the model
+makes the patterns at the four angles (Pilatus 2M at 3.5 m, 3 × 10⁶ counts per frame, 20 s of the bare substrate per
+angle, counting noise on both), and the fit is told the right dry film. It has found the state when its misfit is
+within 2 % of the one reached from the truth itself. The table uses seeds 101 on, none of which was used to tune the search:
+
+| Substrate and start | Found | Not found: above / below 10 % | Values of found states in their 68 % interval | Median time of a fit |
+|---|---:|---:|---:|---:|
+| Si, every z off by 0.3 (σ, random) | 7 of 8 | 0 / 1 | 76 % | 13 s |
+| Si, no start | 5 of 6 | 1 / 0 | 78 % | 26 s |
+| CNF, every z off by 0.3 (σ, random) | 8 of 12 | 0 / 4 | 78 % | 1.7 min |
+| CNF, no start | 3 of 6 | 3 / 0 | 87 % | 3.4 min |
+
+- **On CNF films a wrong fit is often not marked.** The four below the limit had model errors of 1.6–6.6 % and values
+  up to more than 1000 σ from the truth; only one named another solution. Found states have model errors of at most
+  2.5 %, but a real sample has a model error of its own, so this does not tell them apart.
+- Their values lay within 2.3 σ of the truth on CNF (4.9 σ on Si), except on one CNF film: there the fit took another
+  solution whose misfit was 0.4 % higher, with values up to 50 σ away, and named another solution.
+- The intervals are Wald errors and somewhat wider than needed where a state is found.
+- **A wrong dry film is not marked either.** Told 60 % and 230 nm instead of 70 % and 200 nm, four of these CNF fits
+  found the best state for that film at model errors of at most 1.4 %, but only 56 % of the values lay in their
+  interval (85 % with the right film), some up to 13 σ away.
+- The same model makes and fits the data, so this checks the fit, not the physics. The times are from a computer (Intel
+  Core i9-13900HX) that other programs also used.
+
+*Speed* (`tools/benchmarks/spray_run.py`, the same computer, idle): `tools/beamline_sim.py` wrote Pilatus 2M frames for
+CNF, ten a second after each pulse. With a network of the released size and random weights (so only its speed means
+anything), the estimate was there 0.41 s after a frame was written (median; at most 0.8 s, all within 1 s), after the 12
+frames from before, which took up to 3.1 s. Four angles were ranked in 1.9 s (median; at most 2.9 s). With fits instead of
+the network, a state was there after 0.17 s (at most 0.4 s) while fits of about 2.7 min ran beside it.
+
+**What it does not do.**
+
+- Other shapes (rods, wires), correlation between the two populations, stacked spheres and roughness of the films are
+  not modelled. Nor are a ring around the specular spot or a shifted Yoneda band; where they occur they raise f̂.
+- The gold amounts are relative while the intensity scale is not calibrated.
+- **On CNF films a fit can end at a wrong state without a warning**: 4 of 12 simulated fits from a start did, all
+  below the 10 % limit (see the checks). Enter the measured dry film, use frames at several angles, and compare
+  neighbouring states and other solutions before using a value.
+- The share b of the bare frame that the sample cannot change has the same pattern as the rest of it. On simulated bare
+  frames with 40 % of scattering along the beam, whose pattern differs, the substrate's part was off by about 20 %
+  (rms) however the smear was applied.
+- The footprint, the coherence of the beam and beam damage are not modelled; the incidence angle is taken as the
+  frame, its side file or the profile states it.
+
+Implementation: `src/gimap/features/prediction/domain/spray/`: `grid.py` (13.33), `optics.py`, `fields.py`
+((13.34), g), `pattern.py` ((13.35)–(13.38), the modelled substrate), `expected.py` (13.39), `fit.py`
+((13.40)–(13.42)), `information.py` (13.43), `network.py`, `pixels.py` (pixels left out);
+`src/gimap/features/prediction/domain/run.py` (states, bare frames);
+`src/gimap/features/prediction/application/live_run.py` (which frames are read, fitted and ranked). Training and the
+derivation: `tools/ml2d/` (`DERIVATION.md`).
 
 ### 13.5 Trainset Build (Labs)
 
-This workspace has been removed from GIMaP. Models are trained outside GIMaP and imported into 2D Prediction
-(section 13.4); existing research files are not changed.
+This workspace has been removed from GIMaP; existing research files are not changed. The networks of 2D Prediction
+are trained with `tools/ml2d/` (section 13.4).
 
 ## 14. Provenance and reproducibility
 
@@ -4993,8 +5128,8 @@ version (`GIMaP v0.2.0` for this release). These records name the release that w
 | Analyze series exports (`#` header lines of the tables) | the line `# software_version: GIMaP v…` | `# software: GIMaP Analyze 1` |
 | Fitting `<curve>_fit.json` (also after Predict), series table `series_fit.json` | `software_version` | `series_fit.json`: `software`, the same value |
 | Geometry Calibration export `<image>.gimap-calibration.json` | `software_version` | — |
-| XRR record, SEM `sem_analysis.json`, 2D Prediction `<input>_*.json` and every line of `prediction_results_<time>.jsonl` | `software_version` | — |
-| 2D Prediction `prediction_curves_<time>.txt`, `prediction_parameters_<time>.txt` | the line `# Software: GIMaP v…` | — |
+| XRR record, SEM `sem_analysis.json`, the first line of 2D Prediction's `run.jsonl` | `software_version` | — |
+| 2D Prediction `states.csv` | the line `# Software: GIMaP v…` | — |
 | Format Converter: the record of every frame (`conversion_metadata.json`, the JSON per frame, the header of a converted CBF, EDF or HDF5 frame), `conversion_report.json` | `software_version` | — |
 | `tools/gimap_agent.py`: `report.json` of every frame, `summary.json`; its CSV tables (section 14.10) | `software_version`; the first `#` line `# GIMaP v… (command line)` | — |
 
@@ -5008,11 +5143,11 @@ beside them names the release.
 |---|---|---|
 | XRR Series Extractor | `<name>.json` beside `<name>_xrr.csv` (`gimap-xrr-curve-record`, version 1) | `software_version`; `center_convention`; the column definitions with units; θ first and last; `source_layout` (every file read, the reader's warnings); `series` (source, kind, pattern, angle mode, start and step or dataset); `geometry` (distance, E, λ, pixel sizes, beam centre, direction, pixel convention, the source of each value, and the calibration used); `extraction` (radius, aggregation); `formulas` (13.1), (13.3) and (13.6) as text |
 | SEM Particle Analysis | `sem_analysis.json` (schema 1); the same source, settings and comparison as one JSON `#` line at the top of `sem_particles.csv` and `sem_distribution.csv` | `software_version`; source path, SHA-256 and size; grey conversion; scale; ROI; method and every setting; threshold and its method; radius, perimeter and centroid definitions; counts; for StarDist the library versions, Python, normalisation (13.16), scale, tiles, thresholds, model configuration, score range and the SHA-256 and size of every model file; for existing labels the SHA-256 of the label file; the comparison settings, normalisation and rebinning rules, the prediction's source and arrays; plot settings; the list of files |
-| 2D Prediction | `<input>_prediction.json` (`gimap.prediction-export/1`) | `software_version`; input files, mode and stack; module name, id, version and YAML file; model path, framework, runtime and its version; the configured steps and the steps applied (names, and the shape of each intermediate image); display settings |
+| 2D Prediction | `run.jsonl` (`gimap.spray-run/1`) and `states.csv` | section 14.11 |
 | Format Converter | `conversion_metadata.json` (or one JSON per frame), `conversion_report.json`, header `GIMaP_metadata` | `software_version` (in each frame's record and in the report); the reader's metadata of each frame, source, frame number, output name, shape and type; `pixel_values` (stored and written type, number of pixels without data, how they were written, the rule (4.1)); frames written and failed; in HDF5 the `pixel_mask` |
 
 Implementation: `src/gimap/features/xrr/application/export_record.py`, `src/gimap/features/sem/infrastructure/exporter.py`,
-`src/gimap/features/prediction/application/export_record.py`,
+`src/gimap/features/prediction/application/record.py`,
 `src/gimap/features/format_converter/infrastructure/adapters/local_files.py`.
 
 ### 14.7 Checksums
@@ -5033,8 +5168,8 @@ SHA-256 digests identify files whose content matters:
   when one was used, each with its path, size and SHA-256 (`inputs` of `report.json`); the same digests of the
   frame's files in the `#` lines of every CSV; and for a model fit the SHA-256 of the network's weights
   (`gisaxs.fit.method.network.sha256`; section 14.10).
-- 2D Prediction: an optional `manifest.json` beside a `.keras` model may give a SHA-256, which is checked before
-  the model is loaded. The digest is not written to the export record.
+- 2D Prediction: every frame it analysed, the mask, and the network, which is used only when its file has the
+  SHA-256 its record gives (section 14.11).
 
 ### 14.8 Seeds and deterministic runs
 
@@ -5048,8 +5183,10 @@ Where an algorithm draws random numbers, the seed is fixed, so the same input an
 | Fitting, AI fitting profile | `random_seed`, default 123 (can be set in the AI settings) | passed to the research code in its subprocess |
 | Geometry Calibration, centre estimate | 0 | random pairs of gradient pixels |
 | Run Automatic Analysis, Hermans orientation factor | 0 (default) | Monte Carlo error of f |
+| 2D Prediction | 1 | the random starting states of a fit, and the states drawn to rank the incidence angles (section 13.4) |
+| 2D Prediction, the example run | 733 | its counting noise |
 
-StarDist inference and the 2D Prediction networks draw no random numbers in GIMaP. The seeds are part of the code
+StarDist inference and the network of 2D Prediction draw no random numbers in GIMaP. The seeds are part of the code
 or of the saved settings. Research run records state their seed policy; not every runtime exposes a controllable seed.
 
 The 1D Predict request and summary also record the SHA-256 of the network's record, which names the SHA-256 of the
@@ -5062,16 +5199,15 @@ Keep the following information separately when you need it.
 
 - Fitting model files and masks/cuts settings name no release. Sputter, AI assistant, command-line and 1D Predict
   run records name it (`software_version`); older records may lack it.
-- The 2D Prediction record has no hash of the model weights, the YAML file or `preprocess.py`. It names the steps
-  without their parameters (crop margins, thresholds), which stay in the module's YAML file and can change later;
-  the copy handed to the SEM comparison carries them. Axes filled in by default (section 13.4) are not marked.
+- 2D Prediction's record has no hash of the spray log, of the `.poni` (it holds every value of the geometry) or of
+  the frames' side files (it holds the angle and monitors read from them).
 - The XRR record does not name the companion NeXus file from which a CBF series took its energy.
 - The SEM record holds no summary statistics, because none are computed (section 13.2).
 - The uint16 modes of the Format Converter write pixels without data as 65535; outside HDF5, which marks them in
   its `pixel_mask`, they read back as valid values (section 13.3).
 - Older Analyze and Fitting records may lack the inputs and settings for replay. See User Manual §12.
-- `<stem>_analysis.json` gives its time of creation in UTC (`created`), as the XRR and SEM records do; the 2D
-  Prediction record gives local time without a time zone.
+- `<stem>_analysis.json` gives its time of creation in UTC (`created`), as the XRR and SEM records do; 2D
+  Prediction gives its times in seconds since 1970-01-01 (UTC).
 
 ### 14.10 The record of a run without the window
 
@@ -5128,6 +5264,37 @@ window's records:
 Implementation: `src/gimap/app/headless_record.py`, `src/gimap/features/assistant/application/run_record.py`,
 `src/gimap/app/headless_inputs.py`,
 `src/gimap/shared/file_digest.py`, `src/gimap/features/assistant/application/gisaxs_export.py`.
+
+### 14.11 The record of a spray run
+
+2D Prediction writes a folder `2d_prediction_<date>_<time>/` for each analysis (User Manual, section 11.1). In
+`run.jsonl` each line is one JSON object, written when it happens (`gimap.spray-run/1`). States are counted from 1 as
+on the page; lengths are in nm, angles in degrees and times in seconds since 1970-01-01 (UTC).
+
+| `type` | What the line holds |
+|---|---|
+| `run` (first line) | `software_version`, `source_commit`; the folder, the detector and the frame size; `geometry` (the name of the `.poni` or the profile, every value, the energy); `model` (family, version, substrate, the least model error and its limit, and every parameter with its range, scale and unit); `network` (name, SHA-256, energy, angles) or `null`; `settings` (with the SHA-256 of the mask, and, on a CNF film, `dry_film`: its cellulose share and thickness, and which of them were entered); the spray log and its pulses; whether the substrate was measured or modelled, and every frame it was measured with; the pixels left out at each angle, by reason |
+| `state` | `frame`: file name, SHA-256, α_i and where it comes from, exposure, end of the exposure and the monitors of its side file; `frames` (every frame of the state) and their `angles_deg`; the number of the last pulse and the time since it; `excess` (the share above the substrate); with a network `network_estimate` and, in a run in progress, `latency_s` (from the end of the exposure to the estimate) |
+| `fit` | the angles used; `estimate`; ln κ of each frame; `misfit`, `model_error` (13.41), `indication_only`; `start` (where the fit began); the number of other solutions; whether the substrate was modelled; its duration |
+| `fit_failed` | the reason |
+| `advice` | the ranked angles with their gain in bits (mean, lowest, highest) and the parameters they narrow; what it is based on (`fit` or `network`), the exposure assumed and the time it took |
+| `decision` | the angle chosen, the one recommended, and when |
+| `pulses` | all pulses, when the spray log has grown |
+| `end` | how many frames there were, how many were analysed, passed over or unreadable, and how many fits |
+
+An estimate holds for every parameter its value, the 68 % limits, z and its σ (section 13.4), whether it is
+determined (its interval covers less than 40 % of its range) and whether it is at the end of its range. `states.csv`
+has one row per state: the fit's values, or the network's where it was not fitted (`source`). Its `#` lines name the
+release, the folder and the substrate.
+
+The random starts and draws have fixed seeds (section 14.8). A finished run analysed again with the same frames,
+settings, network and kind of computer gives the same values, unless states were fitted on request. In a run in
+progress, the frames analysed and the fits depend on the timing; `frames` says what each state was made of. The
+record does not hold the frames on the cells or the model's patterns: both are computed again from the frames.
+
+Implementation: `src/gimap/features/prediction/application/record.py`,
+`src/gimap/features/prediction/application/record_keeper.py`,
+`src/gimap/features/prediction/infrastructure/run_files.py`.
 
 ## 15. What GIMaP does not model
 
@@ -5203,7 +5370,7 @@ standard is in the calibration record. Data on the same scale share its error σ
   Hermans factor propagates only the bin errors (Poisson counting errors or the pixel scatter), not the background,
   the window, the geometry or the bins next to the sample horizon (section 7.7).
 - **Geometry in the uncertainties.** No reported ± of a peak position, a d-spacing, a size or f contains the uncertainty of the beam centre, the distance or α_i, or the q_z shift of refraction; the GIWAXS report says so in *Decisions* (section 7.9).
-- **Quantities without an uncertainty.** The symmetry centre (section 8.2), the reference-peak position (section 6.10), the moment width of a peak in a window (section 11.2), stage boundaries, odd-frame flags and Compare groups (section 11.11), XRR points (section 13.1), 2D Prediction outputs (section 13.4).
+- **Quantities without an uncertainty.** The symmetry centre (section 8.2), the reference-peak position (section 6.10), the moment width of a peak in a window (section 11.2), stage boundaries, odd-frame flags and Compare groups (section 11.11), XRR points (section 13.1).
 - **Scores.** The scores of the automatic analysis and the 1D Predict window (χ²ᵣ, RMS/σ, logRMSE) are not
   probabilities, and mixture weights are not volume or mass fractions. The probabilities and intervals of Predict
   parameters hold within Fitting's model and its prior (section 9.13); its benchmarks are simulated curves of an
@@ -5228,7 +5395,7 @@ standard is in the calibration record. Data on the same scale share its error σ
   or refraction correction, and no θ offset (section 13.1).
 - **SEM Particle Analysis.** The scale comes only from the user. The default StarDist model is not validated for SEM. The circularity of a digitised disc is about 0.90, not 1. A SEM distribution and a scattering prediction are different quantities (section 13.2).
 - **Format Converter.** The uint16 modes lose the marking of pixels without data outside HDF5 (section 13.3).
-- **2D Prediction.** No geometry and no correction enter; the preprocessing is the module's own; axes that a module does not declare are filled in by default; the units of the SF parameters are not declared (section 13.4).
+- **2D Prediction.** Gold spheres only, in two populations that do not interfere with each other; relative gold amounts; no roughness of the films, no ring around the specular spot, no footprint. On cellulose films a wrong fit is not always marked, and the intervals are often too narrow (section 13.4).
 
 ### 15.7 Records
 
@@ -5265,6 +5432,7 @@ The list follows the style of the IUCr journals: titles are given for books, pro
 - Jiang, Z. (2015). *J. Appl. Cryst.* **48**, 917–926. https://doi.org/10.1107/S1600576715004434
 - Kahn, R., Fourme, R., Gadet, A., Janin, J., Dumas, C. & André, D. (1982). *J. Appl. Cryst.* **15**, 330–337. https://doi.org/10.1107/S0021889882012060
 - Knudsen, E. B., Sørensen, H. O., Wright, J. P., Goret, G. & Kieffer, J. (2013). *J. Appl. Cryst.* **46**, 537–539. https://doi.org/10.1107/S0021889813000150
+- Kotlarchyk, M. & Chen, S.-H. (1983). *J. Chem. Phys.* **79**, 2461–2469. https://doi.org/10.1063/1.446055
 - Könnecke, M. et al. (2015). *J. Appl. Cryst.* **48**, 301–305. https://doi.org/10.1107/S1600576714027575
 - Künsch, H. R. (1989). *Ann. Stat.* **17**, 1217–1241. https://doi.org/10.1214/aos/1176347265
 - Langford, J. I. & Wilson, A. J. C. (1978). *J. Appl. Cryst.* **11**, 102–113. https://doi.org/10.1107/S0021889878012844
@@ -5298,6 +5466,7 @@ The list follows the style of the IUCr journals: titles are given for books, pro
 - Sinha, S. K., Sirota, E. B., Garoff, S. & Stanley, H. B. (1988). *Phys. Rev. B*, **38**, 2297–2311. https://doi.org/10.1103/PhysRevB.38.2297
 - Smilgies, D.-M. (2009). *J. Appl. Cryst.* **42**, 1030–1034. https://doi.org/10.1107/S0021889809040126
 - Storn, R. & Price, K. (1997). *J. Glob. Optim.* **11**, 341–359. https://doi.org/10.1023/A:1008202821328
+- Teixeira, J. (1988). *J. Appl. Cryst.* **21**, 781–785. https://doi.org/10.1107/S0021889888000263
 - Teubner, M. & Strey, R. (1987). *J. Chem. Phys.* **87**, 3195–3200. https://doi.org/10.1063/1.453006
 - Theil, H. (1950). *Proc. K. Ned. Akad. Wet.* **53**, 386–392, 521–525, 1397–1412.
 - Thompson, P., Cox, D. E. & Hastings, J. B. (1987). *J. Appl. Cryst.* **20**, 79–83. https://doi.org/10.1107/S0021889887087090

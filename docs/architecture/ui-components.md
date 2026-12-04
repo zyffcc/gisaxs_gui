@@ -50,7 +50,7 @@ src/gimap/features/<feature>/presentation/   feature 自己的页面与组件
 | `show_toast(parent, text, *, level="info", action=None, timeout_ms=None)` / `Toast` | 浮在页面右下角的非阻塞通知，不抢焦点。level：`info` / `ok` / `warning` / `error`；默认停留：error 直到关闭、warning 10 s、其他 5 s（`timeout_ms=0` 直到关闭）。最多同时 3 条，相同文字只显示一次。`action=(title, callback)` 加一个按钮，写文件后用 `("Open Folder", 打开所在文件夹)`。文字给英文，在这里 `tr`。 |
 | `JobStatus` | 长任务状态：`set_state(state, message, *, progress)`，state 为 idle / queued / running / paused / succeeded / failed / cancelled / timed_out，`progress=None` 为不定进度；Pause / Cancel / Details 按钮发出 `pauseRequested(bool)` / `cancelRequested` / `detailsRequested`；`set_actions_visible(...)`。 |
 | `EmptyState` / `ErrorBanner` | 无输入或无结果时的引导（`set_content(title, message, action_text)`、`actionRequested`）；页面内横幅（`set_level`：info / warning / error / success，其他值当作 error；`set_message(title, message)`、`dismissed`、`detailsRequested`）。 |
-| `page_status.PageStatus(page, status_signal)` | 共用一条状态栏的页面（Labs：2D Prediction、Trainset Build）各自记住最后一条消息，页面再次显示时恢复，避免显示另一个页面的消息。 |
+| `page_status.PageStatus(page, status_signal)` | 共用一条状态栏的页面（研究用的 Trainset Build）各自记住最后一条消息，页面再次显示时恢复，避免显示另一个页面的消息。 |
 | `TaskRunner.submit(key, fn, *, on_done, on_error)` | 在线程池上运行 `fn()`，在 GUI 线程回调；同一 key 的新提交使旧结果作废（拖动切带、翻帧只显示最新结果）。**不会中断正在运行的工作**：要能停止，把取消标志传进 `fn`。另有 `cancel(key)`（只是忽略它的结果）、`is_busy()`、`busy_changed`、`wait`、`shutdown`。 |
 
 ## 输入、表格与布局
@@ -62,7 +62,6 @@ src/gimap/features/<feature>/presentation/   feature 自己的页面与组件
 | `ParameterSection` / `AdvancedSection` | 常规区块（标题、说明、header action）；低频选项的折叠区（`expandedChanged`、`set_expanded`）。核心流程不能依赖展开 Advanced。 |
 | `FilePicker`、`ResultTable`、`PlotPanel`、`FlowLayout` | 路径输入（`browseRequested`、`clearRequested`）；只读结果表与空状态；带工具栏和空状态的绘图容器；放不下时换行的按钮行。 |
 | `SafeWheelSpinBox` / `SafeWheelDoubleSpinBox` / `SafeWheelComboBox`、`install_safe_wheel_behavior(root)` | 普通滚轮滚动页面；只有获得焦点并按住 Alt/Option 时滚轮才改值。静态页面构造完调用一次，运行时新建的子树再调用一次（可重复调用）。 |
-| `CollapsibleCardFrame`（`app/presentation/collapsible_card.py`） | Fitting 与 Prediction 经典页面共用的持久化折叠卡片。 |
 
 ## 新增公共组件
 

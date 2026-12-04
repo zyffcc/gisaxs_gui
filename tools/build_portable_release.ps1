@@ -1,10 +1,6 @@
 # Builds the portable Windows release: the packed Conda environment plus the application files.
 #
-# The application files are an allow list, never "everything in the folder":
-#   1. the files git tracks, and
-#   2. the model files 1D Predict needs at run time that git ignores (*.h5, *.npz, *.keras under
-#      modules/, outside the development records).
-# A developer's folder also holds personal settings (config/user_*.json), the instrument geometry of
+# The application files are the files git tracks, never "everything in the folder". A developer's folder also holds personal settings (config/user_*.json), the instrument geometry of
 # their own beamtime (config/instrument_profiles.json), reports, research folders, notebooks and
 # caches. None of them may reach a release: GIMaP imports <program>/config/*.json into a new user's
 # data folder on the first start, so a shipped profile would be applied to that person's frames.
@@ -146,7 +142,7 @@ $Forbidden = @(
     @{ Pattern = '^licenses/'; Why = "the folder the build writes the licence texts into" }
 )
 # Folders the program is loaded from: a file here that git does not track would be missing.
-$ProgramPaths = @("src", "modules", "utils", "assets", "config", "main.py")
+$ProgramPaths = @("src", "utils", "assets", "config", "main.py")
 # Documents the program opens (Help: User Manual, Physics and Methods, How to Cite, Example Data) and
 # the manuals' images and links: a file here that git does not track would be missing as well.
 $DocumentPaths = @("docs", "CITATION.cff", "README.md", "CHANGELOG.md", "tests/data/external")
@@ -161,13 +157,9 @@ $Problems = [System.Collections.Generic.List[string]]::new()
 $Warnings = [System.Collections.Generic.List[string]]::new()
 
 $Tracked = @(Get-GitPaths @("ls-files"))
-$IgnoredModelFiles = @(
-    Get-GitPaths @("ls-files", "--others", "--ignored", "--exclude-standard", "--", "modules") |
-        Where-Object { $_ -match '\.(h5|npz|keras)$' -and $_ -notmatch '(^|/)development/' }
-)
 $LeftOut = @($Tracked | Where-Object { Test-AnyPattern $_ $NotShipped })
 $ApplicationFiles = @(
-    @($Tracked) + @($IgnoredModelFiles) |
+    $Tracked |
         Where-Object { -not (Test-AnyPattern $_ $NotShipped) } |
         Sort-Object -Unique
 )
@@ -282,13 +274,10 @@ if ($ListOnly) {
 }
 Write-Note ("Application files for $PackageName" + ": $($ApplicationFiles.Count) files, " +
     ("{0:N1} MB" -f ($TotalBytes / 1MB)) + " (from $ProjectRoot)")
-Write-Note ("  tracked by git: $($Tracked.Count - $LeftOut.Count); model files git ignores: " +
-    "$($IgnoredModelFiles.Count); tracked but left out (working papers): $($LeftOut.Count)")
+Write-Note ("  tracked by git: $($Tracked.Count - $LeftOut.Count); tracked but left out (working papers): " +
+    "$($LeftOut.Count)")
 foreach ($Top in ($CountByTop.Keys | Sort-Object)) {
     Write-Note ("  {0,-16} {1,5} files {2,8:N1} MB" -f $Top, $CountByTop[$Top], ($BytesByTop[$Top] / 1MB))
-}
-foreach ($ModelFile in $IgnoredModelFiles) {
-    Write-Note "  model file: $ModelFile"
 }
 foreach ($Warning in $Warnings) {
     Write-Note "WARNING: $Warning"

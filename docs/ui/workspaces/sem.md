@@ -13,11 +13,9 @@
 **Tools → SEM Particle Analysis…（工具 → SEM 粒径分析…）** 打开独立窗口。可以只分析 SEM
 图像或已测量的粒径 CSV；这条流程不需要模型文件、TensorFlow 或预测结果。
 
-在 **Labs → 2D Prediction（实验室 → 二维预测）** 完成预测后，点击结果区的
-**SEM comparison…（SEM 对比…）**，再选择 SEM 图像或粒径 CSV。当前结果具有明确的 nm
-半径轴时，会带入该次预测的半径分布及输入、模型、预处理和运行时来源。带入的数据是复制的
-快照；之后切换预测页的输入不会改写已经打开的对比。预测页更换输入、模块、模型或预处理后，
-旧结果不会被当作当前预测再次带入。
+在 **Labs → 2D Prediction（实验室 → 二维预测）** 中选择一个有数值的状态，按
+**SEM Comparison…（与 SEM 比较…）**，再选择 SEM 图像或粒径 CSV。窗口会带入这个状态的金球尺寸（两个对数正态群体，按个数计，
+每 0.25 nm 一格），以及数值、区间、帧和角度。带入的数据是复制的快照，之后的状态不会改变它。
 
 **Remove prediction（移除预测）** 保留 SEM 测量结果，重新生成独立的 SEM 分布。从 Tools
 菜单打开这个工具时，也会移除复用窗口中原先附带的预测。
@@ -173,7 +171,7 @@ StarDist 取消会终止并回收本地模型子进程；替换请求串行等�
 ## 开发调用链与检查
 
 ```text
-Tools 菜单 / Prediction 的 SEM comparison 信号
+Tools 菜单 / 2D Prediction 的 semComparisonRequested 信号
     → app.menus.ApplicationMenus.open_sem
     → sem.bootstrap.create_sem_window / create_sem_service
     → presentation.SemWindow + SemViewModel

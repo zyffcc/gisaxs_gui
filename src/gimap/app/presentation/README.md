@@ -30,7 +30,7 @@
 ## Shell
 
 - `navigation.py`：`NAVIGATION_ITEMS`（key、标题、图标、分组）与 `NavigationSidebar`（图标 + 文字，可折叠为图标栏；
-  发出 `pageRequested(key)`）。Workspaces：Start、Analyze、Fitting、Compare；Labs：2D Prediction、Trainset Build。
+  发出 `pageRequested(key)`）。Workspaces：Start、Analyze、Fitting、Compare、Sputter；Labs：2D Prediction。
 - `home_page.py`：Start 页面（打开数据、选任务卡片、问 AI），只发出请求，由主窗口决定打开哪个工作区。
 - `menu_bar.py`：`MainMenuBar`（File / Edit / View / Analyze / Fitting / Tools / Help）只认识 `MenuCommands` 中注入的可调用对象；
   缺少的命令不显示，一个命令都没有的菜单不加进菜单栏。命令的组合在 `app/menus.py`。
@@ -56,8 +56,8 @@
 - `app_dialogs.py`：shell 用的文件选择与提示框（`QFileDialog` / `QMessageBox` 只允许出现在 presentation）。
 - `task_runner.py`：`TaskRunner`，线程池上的后台任务，同一 key 只保留最新结果。
 - `stage_text.py`：阶段与奇异帧的界面文字（Analyze ▸ Series、Fitting ▸ In-situ series、Compare 共用）；`recent_items.py`：最近文件的显示名。
-- `layout_metrics.py`：一套逻辑像素尺寸 `LAYOUT` 与窗口放置函数；`layout_primitives.py`：紧凑的按钮 / 输入框高度。
-- `views/main_window_view.py`：页面栈（各 feature 的 host）、菜单栏与状态栏；`app/window_view.py` 装配 Fitting / Prediction
+- `layout_metrics.py`：一套逻辑像素尺寸 `LAYOUT` 与窗口放置函数。
+- `views/main_window_view.py`：页面栈（各 feature 的 host）与菜单栏（每个页面有自己的状态行）；`app/window_view.py` 装配 Fitting
   的经典控件；`app/main_window.py` 装配其余页面与侧栏、按 key 切换页面，并在切换语言后调用各页面的 `refresh_language()`。
 
 ## 组件（`components/`）
@@ -65,5 +65,4 @@
 `CurvePlot`、`DetectorView`（及 `levels`、`marks`、`ShapeLayer`、`box_zoom`）、`StepRail`、`show_toast` / `Toast`、`JobStatus`、
 `EmptyState`、`ErrorBanner`、`SegmentedControl`、`RowGroups` 与阶段颜色、`table_copy.enable_table_copy`、`plot_export.export_plot`、
 `page_status.PageStatus`、`ParameterSection` / `AdvancedSection`、`FilePicker`、`ResultTable`、`PlotPanel`、`FlowLayout`、
-`ScientificImageViewer`、安全滚轮输入框。`collapsible_card.py` 的 `CollapsibleCardFrame` 是 Fitting 与 Prediction 经典页面共用的
-持久化折叠卡片。各自的用途与 API 见 `docs/architecture/ui-components.md`。
+`ScientificImageViewer`、安全滚轮输入框。各自的用途与 API 见 `docs/architecture/ui-components.md`。

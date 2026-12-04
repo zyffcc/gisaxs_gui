@@ -12,7 +12,6 @@ NIGHT_ZH = {
     "Save what is open in Analyze and Fitting as a project (.gimap)": "把分析和拟合里打开的内容保存为项目（.gimap）",
     "Save Project &As…": "项目另存为(&A)…",
     "Save the project under another name": "用另一个名字保存项目",
-    "&Labs Parameters": "实验室参数(&L)",
     "The settings of 2D Prediction, Trainset Build and Classification": "二维预测、训练集构建和分类的设置",
     "Load the settings of the Labs pages (2D Prediction, Trainset Build, Classification) from a JSON file":
         "从 JSON 文件载入实验室页面（二维预测、训练集构建、分类）的设置",
@@ -25,7 +24,6 @@ NIGHT_ZH = {
     "The AI works with the same tools as you, with what you wrote as its task; its changes come back as cards to preview, apply or undo":
         "AI 用和你一样的工具，按你写的任务工作；它的修改以卡片形式返回，可以预览、应用或撤销",
     "Save this plot as a figure, or its curves as data": "把这张图保存为图片，或把其中的曲线保存为数据",
-    "Show or hide: {title}": "显示或隐藏：{title}",
     "GIMaP is still starting; try again in a moment.": "GIMaP 还在启动；请稍后再试。",
     "The parameters could not be saved.": "参数无法保存。",
     "The parameters could not be loaded.": "参数无法载入。",
@@ -176,10 +174,6 @@ NIGHT_ZH = {
     "Copy the paths of the selected samples": "复制所选样本的路径",
     "Save the list of the selected samples as a table": "把所选样本的列表保存为表格",
     "Show or hide the log of what was done on this page": "显示或隐藏本页的操作日志",
-    "A detector frame (or the first of a numbered series) to predict from": "用于预测的探测器帧（或编号序列的第一帧）",
-    "A trained model file for the prediction setup chosen above": "适用于上面所选预测设置的已训练模型文件",
-    "Run the model on the chosen data (needs data, a model and the framework)": "用模型对所选数据做预测（需要数据、模型和框架）",
-    "Show or hide: where the model files come from": "显示或隐藏：模型文件的来源",
     "A measured detector image, to place the beam centre, ROI and masks on": "一张测量的探测器图像，用来确定光束中心、ROI 和掩膜",
     "Click the direct-beam position on the image on the right": "在右边的图上点击直射束的位置",
     "Drag a rectangle on the image: the region the training images keep": "在图上拖一个矩形：训练图像保留的区域",
@@ -187,8 +181,6 @@ NIGHT_ZH = {
     "Simulate a few images with these settings to see what the training set looks like": "用这些设置模拟几张图，看看训练集是什么样",
     "Show or hide: detector, particle and sampling settings used less often": "显示或隐藏：不常用的探测器、颗粒和采样设置",
     # -- older texts of the main pages ----------------------------------------------------------
-    "Save Labs Parameters": "保存实验室参数",
-    "Load Labs Parameters": "载入实验室参数",
     "User Data": "用户数据",
     "This session keeps its data in memory.": "本次会话的数据只保存在内存中。",
     "Calibrate beam centre and detector distance from a standard (AgBh, LaB6 …)": "用标样（AgBh、LaB6 …）标定光束中心和探测器距离",

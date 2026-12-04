@@ -496,7 +496,7 @@ def main():
         "series_listed": len(series.paths),
         "fit_inputs": sorted(path.name for path in (destination / "fit_input").glob("*_fit_input.dat")),
         "start_is_home": start_page == window.mainWindowWidget.indexOf(window.components.home_page),
-        "page_after_fit": window.mainWindowWidget.currentIndex(),
+        "page_after_fit": window.components.current_page_key(),
         "status": page.status_text(),
     }))
     window.close()
@@ -541,7 +541,7 @@ def test_fit_opens_the_curve_and_the_series_in_fitting(tmp_path: Path) -> None:
     )
     result = json.loads(result_line)
     assert result["start_is_home"]  # a new user starts on the Start page
-    assert result["page_after_fit"] == 2
+    assert result["page_after_fit"] == "fitting"
     assert result["file"].endswith("_fit_input.dat") and result["predict_file"] == result["file"]
     assert result["points"] > 100
     assert result["side"] == "both"

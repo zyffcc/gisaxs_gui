@@ -415,10 +415,10 @@ class ApplicationMenus:
         return runtime
 
     def save_parameters(self) -> None:
-        runtime = self._runtime_or_warn("Save Labs Parameters")
+        runtime = self._runtime_or_warn("Save Fitting Parameters")
         if runtime is None:
             return
-        path = ask_save_json(self.window, tr("Save Labs Parameters"), "gimap_parameters.json", tr(JSON_FILTER))
+        path = ask_save_json(self.window, tr("Save Fitting Parameters"), "gimap_parameters.json", tr(JSON_FILTER))
         if not path:
             return
         if runtime.save_parameters_to_file(normalize_path(path)):
@@ -426,19 +426,19 @@ class ApplicationMenus:
             show_toast(self.window, trf("Saved {name}", name=written.name), level="ok",
                        action=(tr("Open Folder"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(written.parent)))))
         else:
-            warn(self.window, tr("Save Labs Parameters"), tr("The parameters could not be saved."))
+            warn(self.window, tr("Save Fitting Parameters"), tr("The parameters could not be saved."))
 
     def load_parameters(self) -> None:
-        runtime = self._runtime_or_warn("Load Labs Parameters")
+        runtime = self._runtime_or_warn("Load Fitting Parameters")
         if runtime is None:
             return
-        path = ask_open_json(self.window, tr("Load Labs Parameters"), "", tr(JSON_FILTER))
+        path = ask_open_json(self.window, tr("Load Fitting Parameters"), "", tr(JSON_FILTER))
         if not path:
             return
         if runtime.load_parameters_from_file(normalize_path(path)):
             show_toast(self.window, trf("Loaded {name}", name=Path(normalize_path(path)).name), level="ok")
         else:
-            warn(self.window, tr("Load Labs Parameters"), tr("The parameters could not be loaded."))
+            warn(self.window, tr("Load Fitting Parameters"), tr("The parameters could not be loaded."))
 
     # -- tools --------------------------------------------------------------
 

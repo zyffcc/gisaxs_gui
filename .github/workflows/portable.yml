@@ -120,7 +120,7 @@ jobs:
                   deadline = time.monotonic() + 240
                   while time.monotonic() < deadline:
                       text = log_path.read_text()
-                      if 'Feature initialization complete' in text:
+                      if 'Feature runtimes started' in text:
                           break
                       if process.poll() is not None:
                           raise RuntimeError(text)

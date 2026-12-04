@@ -1,9 +1,9 @@
-"""Workspaces that are built when they are first needed: Compare and Sputter.
+"""Workspaces that are built when they are first needed: Compare, Sputter and 2D Prediction.
 
-Building every page before the window appeared cost seconds of a start-up that showed nothing; Compare and
-Sputter are not needed before the user goes there (or Analyze sends a series to Compare, or a project with
-their part is opened). Until then an empty placeholder holds their place in the page stack, so the stack
-keeps its order and size. ``compare_page`` / ``sputter_page`` build the page on first use; ``built_page``
+Building every page before the window appeared cost seconds of a start-up that showed nothing; these are not
+needed before the user goes there (or Analyze sends a series to Compare, or a project with their part is
+opened). Until then an empty placeholder holds their place in the page stack, so the stack keeps its order and
+size. ``compare_page``, ``sputter_page`` and ``predict_page`` build the page on first use; ``built_page``
 answers without building (what the quit question, a language switch, a project save and the change watch
 use: a page that was never built has nothing to say, stop or save).
 """
@@ -14,19 +14,19 @@ from PyQt5.QtWidgets import QWidget
 
 from . import startup_progress
 
-LAZY_PAGES = ("compare", "sputter")
-BUILDING = {"compare": "Opening Compare…", "sputter": "Opening Sputter…"}
+LAZY_PAGES = ("compare", "sputter", "predict")
+BUILDING = {"compare": "Opening Compare…", "sputter": "Opening Sputter…", "predict": "Opening 2D Prediction…"}
 """What the splash says while a page is built during the start-up (a project that has its part)."""
 
 
 class LazyPagesMixin:
-    """Needs ``ui`` (with ``mainWindowWidget`` and ``comparePageHost``), ``pages``, ``task_runner``,
-    ``preferences`` and ``analyze_page``."""
+    """Needs ``ui`` (with ``mainWindowWidget``, ``comparePageHost`` and ``predictPageHost``), ``pages``,
+    ``task_runner``, ``preferences`` and ``analyze_page``."""
 
     def _prepare_lazy_pages(self) -> None:
         self._built_pages: dict[str, QWidget] = {}
         self._page_built_callbacks: list = []
-        self._lazy_placeholders = {"compare": self.ui.comparePageHost}
+        self._lazy_placeholders = {"compare": self.ui.comparePageHost, "predict": self.ui.predictPageHost}
         sputter = QWidget()
         sputter.setObjectName("sputterPageHost")
         self.ui.mainWindowWidget.addWidget(sputter)
@@ -59,10 +59,15 @@ class LazyPagesMixin:
     def sputter_page(self):
         return self.page_widget("sputter")
 
+    @property
+    def predict_page(self):
+        return self.page_widget("predict")
+
     def _build_lazy_page(self, key: str) -> None:
         startup_progress.report(BUILDING[key])
         placeholder = self._lazy_placeholders.pop(key)
-        page = self._create_compare_page() if key == "compare" else self._create_sputter_page()
+        page = {"compare": self._create_compare_page, "sputter": self._create_sputter_page,
+                "predict": self._create_predict_page}[key]()
         stack = self.ui.mainWindowWidget
         index = stack.indexOf(placeholder)
         stack.insertWidget(index if index >= 0 else stack.count(), page)
@@ -71,8 +76,9 @@ class LazyPagesMixin:
         stack.removeWidget(placeholder)
         placeholder.setParent(None)
         placeholder.deleteLater()
-        if getattr(self.ui, "comparePageHost", None) is placeholder:
-            delattr(self.ui, "comparePageHost")
+        for host in ("comparePageHost", "predictPageHost"):
+            if getattr(self.ui, host, None) is placeholder:
+                delattr(self.ui, host)
         self._built_pages[key] = page
         self.pages[key] = page
         for callback in list(self._page_built_callbacks):
@@ -95,6 +101,17 @@ class LazyPagesMixin:
 
         page = SputterPage(create_sputter_service(), task_runner=self.task_runner, preferences=self.preferences)
         self.ui.sputterPage = page
+        return page
+
+    def _create_predict_page(self):
+        """2D Prediction: a spray run analysed while it is measured, or afterwards."""
+        from src.gimap.features.prediction.bootstrap import create_spray_service
+        from src.gimap.features.prediction.presentation.page import SprayPage
+
+        page = SprayPage(create_spray_service(self.ui.app_context), preferences=self.preferences)
+        page.semComparisonRequested.connect(lambda sizes: self.ui.menus.open_sem(sizes))
+        page.calibrationRequested.connect(lambda: self.ui.menus.open_geometry_calibration())
+        self.ui.predictPage = page
         return page
 
 

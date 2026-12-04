@@ -1,180 +1,78 @@
-# Prediction 界面与交互说明
+# 2D Prediction：喷涂过程的在线分析
 
-- **Status**: Current
-- **Scope**: GIMaP Prediction workspace 的 PyQt layout ownership、控件映射与手动验收
+- **Status**: Current（2026-12-01 起取代运行 TensorFlow 模块的旧页面；旧页面、`modules/` 里的模块和 `module.yaml` 已全部删除）
+- **Scope**: Labs ▸ 2D Prediction 从数据文件夹到记录的调用链、各层职责、测试和手动验收
 - **Related code**:
-  [`src/gimap/features/prediction/presentation/`](../../../src/gimap/features/prediction/presentation/)、
-  [`src/gimap/app/main_window.py`](../../../src/gimap/app/main_window.py)、
-  [`src/gimap/app/window_view.py`](../../../src/gimap/app/window_view.py)
-- **Related tests**:
-  [`tests/test_prediction_presentation.py`](../../../tests/test_prediction_presentation.py)、
-  [`tests/test_prediction_multifile_presentation.py`](../../../tests/test_prediction_multifile_presentation.py)、
-  [`tests/test_prediction_watch.py`](../../../tests/test_prediction_watch.py)、
-  [`tests/test_prediction_view_model.py`](../../../tests/test_prediction_view_model.py)、
-  [`tests/test_ui_workspace_layouts.py`](../../../tests/test_ui_workspace_layouts.py)
-- **Last verified**: 2026-11-26
+  [`src/gimap/features/prediction/`](../../../src/gimap/features/prediction/)、
+  [`src/gimap/app/lazy_pages.py`](../../../src/gimap/app/lazy_pages.py)（第一次打开时创建页面）、
+  [`src/gimap/app/context.py`](../../../src/gimap/app/context.py)（`run_jobs`：三个常驻进程）、
+  [`tools/ml2d/`](../../../tools/ml2d/)（推导、模拟、训练和发布网络）
+- **Related tests**: `tests/test_spray_model.py`（模型、拟合、区间、选角）、`tests/test_spray_run.py`（状态、调度、记录、消息）、
+  `tests/test_spray_files.py`（文件夹、帧、网络、真实工作进程）、`tests/test_spray_page.py`（页面）、
+  `tests/test_ml2d_physics.py`（需要 PyTorch：numpy 网络与训练用的网络一致）
+- **Last verified**: 2026-12-01（合成示例，浅色英文和深色中文）
 
-## 当前状态
+用户操作见《用户手册》11.1 节；模型、拟合和选角的公式见《物理与方法》13.4 节，记录格式见 14.11 节。改动方法、默认值或
+记录时，这几处中英文一起更新。
 
-Prediction 已按真实操作顺序重做为现代双栏工作台。唯一 workspace layout 实现仍由 feature
-拥有；`workspace.py` 组装既有控件，`workbench_layout.py` 只负责左侧流程栏和右侧画布，
-`workflow_components.py` 提供模式切换、可导航三步状态、折叠区域和空状态，
-`workflow_state.py` 保存不依赖点击历史的 typed workflow snapshot，样式集中在
-`prediction_theme.qss`：
+## 调用链
 
 ```text
-feature-owned Python View factory
-                 ↓
-feature-owned GisaxsPredictWorkspace / PredictionWorkbenchLayout
-                 ↓
-PredictionViewBinding → PredictionViewModel → application use cases
+选择文件夹 / 拖放 / 示例数据                           presentation/page.py
+    → SprayService.overview                          application/use_cases.py
+        → LocalRunFolder（帧、.poni 或仪器配置、喷涂日志）  infrastructure/run_files.py
+    → SprayService.analyse → Analysis + LiveRun       application/analysis.py、live_run.py
+每条线（frames / fits / angles）一次一步：
+    Analysis.next_step(lane) → Step.work（TaskRunner 线程，只计算）→ Step.done（界面线程，写入状态和记录）
+        → ProcessWorkers → 三个常驻进程里的 worker.py   infrastructure/processes.py、worker.py
+            → domain/spray：像素 → 单元 → 网络 / 拟合 / 选角
+文件夹监视：QTimer → SprayService.look → FrameWatch.take → LiveRun.add_files
 ```
 
-Application shell（`src/gimap/app/main_window.py`）不定义 Prediction workspace 或专用 cards，
-只从 feature public presentation API 导入并组装。旧的 `ui/` 与 `controllers/` 兼容别名已删除。
+## 各层
 
-Prediction controls 的构造现由 `presentation/control_view_factory.py` 单一拥有；
-`Ui_MainWindow.setupUi` 只调用该工厂并继续提供 binding 所需的相同属性名；页面文本、默认
-显示值和 tab 标题也由同模块的 `translate_prediction_controls` 单一设置。生产运行时直接构造
-`PredictionViewBinding`；旧 `GisaxsPredictController` 名称只是兼容别名。
+- **`domain/run.py`**：一帧在单元上的值（`Cells`）、裸基底（`BareFrames`）、喷涂时刻（`Pulses`）、哪些帧组成一个状态
+  （`StateBuilder`）和比裸基底多的比例（`excess`）。
+- **`domain/spray/`**（纯 numpy）：`grid.py` 单元；`optics.py`、`fields.py` 光学常数和 Parratt 波场；`pattern.py` 沉积物的散射
+  （按所依赖的参数缓存，只有真空层的形状因子用单精度）；`expected.py` 预期计数和导数；`fit.py` 搜索、拟合、模型误差和区间；
+  `information.py` 选角；`network.py` 网络（与训练代码一致）；`pixels.py` 不使用的像素。
+  与训练工具 `tools/ml2d` 使用同一个模型、参数范围和单元（`family.VERSION`）；任何一边改变时，两边都要改，版本号加 1，
+  已安装的网络随之失效（`network.check`），并更新 `tests/data/spray_model_reference.json`
+  （`tools/ml2d/checks/model_reference.py`，需要 PyTorch）。
+- **`application/live_run.py`**：没有线程、文件和 Qt 的调度：先读裸基底帧和阴影，再读其他帧（实时时始终用最新帧），
+  决定拟合哪个状态、给哪个状态排序角度，并记下选择。
+- **`application/analysis.py`**：把调度变成一步一步的 `Step`。`work` 只计算，不改变状态，可以在任何线程运行；
+  `done` / `failed` 在调用方的线程写入结果。`stop()` 之后到达的结果一律忽略。
+- **`application/record.py`、`record_keeper.py`**：记录的每一行。文件夹写不了时，各行留在内存里，`move_to` 换文件夹后全部写出。
+- **`application/pictures.py`、`summary.py`**：只供显示的图样，以及区间位置、其他解和交给 SEM 的金球尺寸。
+  presentation 不能导入 domain，所以放在这里。
+- **`application/messages.py`**：所有给用户的句子（英文模板，带数值）。presentation 的 `texts.message_text` 反查模板后用 `trf`；
+  记录里保留英文。
+- **`infrastructure/`**：`frames.py` 列出、读取帧并归入单元（每个几何的像素映射保留在进程中）；`worker.py` 是进程里的函数，
+  `payloads.py` 用 base64 传数组（逐个数字写成 JSON 比分析一帧还慢）；`networks.py` 检查并安装网络；
+  `example_run.py` 生成示例数据。
+- **`presentation/`**：`run_flow.py` 查找、开始、跟踪和停止；`options.py` 选项；`panels.py` 图样、数值和角度；`course.py`
+  变化曲线；`values_table.py` 和 `angle_rows.py` 自绘区间和增益；`spray.qss` 样式；中文在 `i18n/zh_spray.py`。
 
-静态 UI 现在有明确的 Python View source：
+## 约定
 
-- `views/prediction_page_view.py` 保存 ViewBinding 使用的原始控件、objectName、默认值和
-  GISAXS/Predict-2D tabs；
-- `views/prediction_workspace_view.py` 保存用户实际看到的 Input、Configure、Advanced、Preview、
-  Run、Results、Export section hierarchy；
-- `views/multifile_results_widget_view.py` 保存多文件结果过滤、排序、表格和 action bar；
-- `views/export_dialog_view.py`、`views/distribution_heatmap_dialog_view.py`、
-  `views/parameter_trend_dialog_view.py` 保存相应辅助窗体的静态布局，Matplotlib canvas 仍在运行时
-  注入各自的 `plot_host`。
+- 三个常驻进程互不等待：新帧不等拟合，选角也不等拟合；拟合进程使用低于正常的优先级。停止时会结束正在运行的拟合和选角进程。
+- 页面没有自己的“开始”按钮：条件齐备就开始；缺什么写在横幅里，每 3 s 重新查看。已测完的数据分析结束后继续监视文件夹，
+  有新帧就重新开始并跟踪。
+- 改变选项立即生效（停顿 0.7 s 后重新分析）。掩膜和裸基底帧数属于一次数据，不保留到下一次。
+- GIMaP 不移动任何设备；**选择**只写入记录。
+- 纤维素膜的干膜（厚度和纤维素占比）由用户填写；`RunSettings.dry_film` 随每个拟合和选角任务传给工作进程，数值下方和记录
+  都写明用的是哪种干膜、是不是假设值。不从裸基底帧推算：在还含有表面和光路散射的模拟裸基底帧上，那样求得的厚度约差 30 nm（《物理与方法》13.4 节）。
+- 示例数据由模型本身生成，在 `local_data_dir()/example_runs`；不含任何测量数据。
 
-`control_view_factory.py` 只实例化 `PredictionPageView` 并把既有属性暴露给 application shell。
-`workspace.py` 通过 `PredictionWorkspaceView` 的语义化 host 重组这些同一控件实例；
-module.yaml 驱动的参数和预测结果仍由运行时组件维护。页面的信息架构不再是需要从上滚到下
-的六个等权区域，而是：
+## 手动验收
 
-```text
-左侧操作栏                         右侧工作台
-1. Import data                    Input preview / Prediction result
-   Single file | Folder batch    Display / zoom / curve controls
-2. Import model                  Export results
-   Basic setup + Import          Activity log（默认折叠）
-   Advanced（默认折叠）
---------------------------------  Folder batch results
-3. Predict（底部常驻）             filter / sort / trend / export
-   readiness + Predict / Stop
-```
+1. 试试示例数据：几秒内显示 28 个状态，每次喷涂后的最后一个状态逐个拟合；小球半径约 5 nm，大球半径约 25 nm，
+   间距 / 直径从约 2.35 降到 1.6，团簇占比从 0.2 升到 0.5；每个拟合状态都有角度排序。
+2. 用 `tools/beamline_sim.py render` 和 `replay` 模拟线站写文件（`render` 写出几何，`replay` 把它一起复制）：选择空文件夹，
+   基底选纤维素膜，页面先等待，然后跟踪；点“选择”后出现提示，该角度的帧到来后提示改变。
+3. 选择没有几何的文件夹：横幅说明原因；放入一个 `.poni` 后几秒内开始。
+4. 把记录文件夹设为写不了的位置：出现提示；换文件夹后，记录从第一行起完整。
+5. 在浅色、深色、英文、中文下各看一遍；关闭窗口时，正在跟踪的分析会先询问。
 
-运行 prediction 后，Preprocessed 展示所选 module 的 YAML 顺序以及每一步的真实输出缩略图；点击任一
-缩略图会在主画布显示该步。selector 固定在主图上方，不需要先滚过主图；同名的重复步骤以
-`(1/2)`、`(2/2)` 区分。原始强度步骤只在 preview 使用对数色阶以显示弱散射，mask/cut 使用的 `-1`
-sentinel 也只在 preview 中作为无效像素隐藏；两种显示处理都不会改写送入模型的 tensor。结果页复用
-该次 inference 已捕获的 snapshots，不会为了画图再次运行 preprocessing。YAML 声明的 mask 或
-preprocessing 配置无效时，workflow 显示错误并停止，不再用隐式 fallback 产生看似成功但科学输入
-不一致的预测。
-
-联合分布页从 module output-axis contract 读取物理轴。Au 模型显示 `p(H,R)`（H 0.1–30 nm、R
-0.05–15 nm），顶部/侧边 marginal 以及单独的 `p(H)`、`p(R)` 曲线共享同一组 bin centers；导出曲线
-时也写出这些物理坐标，不再导出 0–29 的数组下标。
-
-单文件模式只显示 detector file 和 Stack；Folder batch 只显示 folder、Range、
-Files per prediction 和 Watch for new frames / Keep up with the detector，并实时显示文件数、job 数和无法组成完整 stack 的尾部文件数。
-Watch：`bindings/frame_watch.py` 在批量跑完已有帧后继续看文件夹（`QFileSystemWatcher` 加每秒一次，列目录在 `TaskRunner` 里），
-新帧写完整后（`application/frame_watch.FrameWatch`：EDF 看文件头的 Size，其他文件看两次相同）追加一行并交给
-`batch_manager.MultiFilePredictManager`（队列，`follow` 时等待新帧）；Keep up（`KeepUp`）最多让两叠等待模型（`can_take` 时一次给一叠），更早的计数跳过。
-文件夹变化后的下一次查看至少隔上一次查看所用的时间（`_watch_soon` 的间隔，至少 `SOON_MS`）：几万帧的文件夹列一次要零点几秒，一次接一次地看会让一个线程一直忙、与窗口争解释器；`adapters/fabio_images.look` 用 `_suffix` 和先拼好的文件夹前缀代替 `os.path.splitext` / `os.path.join`（52 000 个文件 0.13 s → 0.05 s）。批量结果按状态计数（`result_models.counts`，加行和改状态时增量维护），打开的趋势和分布窗口至多每 `WINDOWS_MS` 重画一次（`results_widget`）：5 万行时加一行 14.6 → 0.2 ms，改一次状态 17.6 → 约 2 ms，`tests/test_prediction_multifile_presentation.py`。
-Show the newest result（Batch results 里、当前结果名称旁，默认勾选）：`bindings/live_canvas.py` 在任何文件夹批量运行时把最新完成的结果
-画到画布（`_display_prediction(live=True)`：不写日志、保留正在看的子面板、不抢主 tab，只有一轮的第一个结果切到 Prediction result），
-至多每 `SHOW_MS` 一次；页面不可见时不画；运行中用户点了某行就取消勾选。只有结果、没有 Input preview 时画布也离开空状态。
-两种模式共用原有 prediction command 和数据结构，不是两套预测实现。
-
-右侧复用 app presentation design system 的 `PlotPanel`。无输入时只显示下一步；输入加载
-成功后自动显示 Input preview；预测成功或选择已完成的 batch row 后自动显示 Prediction
-result。二维输出保留 AutoScale、LogScale、Colormap 和 Zoom，手动 Vmin/Vmax 收入
-`Manual color range`；曲线输出只显示 Log X、Log Y、AutoScale 和轴范围，不混入无意义的
-二维色阶。Input 与 Prediction export 是当前 tab 的上下文 action。
-
-顶部工作流状态来自 input/model/framework/job/result 的成功状态，不再根据“点击过按钮”
-推断完成。步骤可点击或通过键盘跳转；Predict/Stop 位于固定底部 action area。
-
-单文件预测在后台线程运行（`presentation/prediction_worker.py`），窗口不会冻结；运行时显示 Stop。
-Stop 后 Predict 显示 “Stopping…” 并保持禁用，直到模型进程结束，因此同一时间最多一个模型进程。
-运行期间改了帧、module 或模型时，结果被丢弃并给出警告 toast，不会把两帧的结果混在一个视图里。
-活动日志经信号写入（线程安全），Show Log 会滚动到日志处。界面上的图跟随主题，Export 写出的图
-仍是原来的浅色出版样式。关闭 GIMaP 时若预测在运行，退出确认会列出 “2D Prediction”。1280 px 宽
-的窗口下视图与面板上下排列。
-
-输入接受 CBF、EDF、TIFF（`domain/sequences.FRAME_SUFFIXES`）：按钮为 “Choose frame…”，对话框标题 “Select Detector Frame”，
-提示写明三种格式；空状态的按钮直接打开选择框；也可以把帧拖到图区，别的文件给出 “Unsupported Format”。帧由
-`infrastructure/adapters/detector_images.py` 经 `shared/detector_io.load_detector_image` 读取：存储值不变，读取器标为无数据且
-值 ≥ 0 的像素（存为 0 的 Pilatus 缝隙、EDF Dummy）给 −1；P03 CBF 与原 fabio 读取逐像素相同
-（`tests/test_prediction_frames.py`）。文件夹扫描取多数编号帧的格式；叠加只取与第一帧同格式的文件。
-
-预处理入口带 `context` 参数时，`ProfileFrameContexts`（bootstrap 注入 `AppContext.instrument_profiles`）给出帧的事实、
-匹配仪器配置的几何与 `q_map()`；普通值写进第一步的 `frame_context`，从而进入导出记录。`io.geometry: required` 缺几何时
-拒绝预测（`application/use_cases.PreparePredictionInput`）。模型在 `AppContext.model_jobs`（`integrations/jobs/kept_process.py`）
-的常驻进程中运行，`integrations/tensorflow/worker.py` 保留最近两个模型；退出时 `window.py` 与 `_cancel_model_jobs` 关掉它。导出结果：保存对话框建议 `<输入文件名>_prediction.png`（PNG），数据以同名写在旁边，
-另写 `<同名>.json` 记录（模块、模型路径、框架、运行时版本、预处理步骤、输入文件与叠加数），完成后 toast 可打开文件夹，
-失败时显示错误。状态栏只显示当前打开的 Labs 页面自己的消息，切换语言后随之翻译。
-
-## 控件映射
-
-| 功能/控件区域 | 当前位置 | 行为 |
-| --- | --- | --- |
-| single/multi mode | `1. Import data / segmented selector` | 文案改为 Single file / Folder batch；原 mode signal 不变 |
-| file picker + Stack | `Single file page` | 只在单文件模式显示；路径和 stacking 语义不变 |
-| folder picker + Range + Every | `Folder batch page` | 显示为 Files per prediction；inclusive range 与 stacking 语义不变，新增 job summary |
-| Watch for new frames + Keep up with the detector | `Folder batch page`，Every 下面一行 | 只在 Folder batch 显示；Keep up 默认勾选，只在 Watch 勾选时可用；运行中可勾选或取消 |
-| Show the newest result | `Batch results`，当前结果名称同一行右侧 | 默认勾选；批量运行时画布跟随最新结果（≤ 1 次/s）；运行中点选一行即取消勾选 |
-| module selector + model import/status | `2. Import model / Basic` | 主任务前置；`module.yaml`、manifest validation、model discovery 和 lazy loading 不变 |
-| framework、reload、edit config | `Advanced model configuration` | 默认折叠；原 framework 检查和 config actions 不变 |
-| DESY Model Library | `Advanced model sources` | 默认折叠；URL 和 Browse Models action 不变 |
-| readiness、Predict、Stop | `sticky 3. Predict` | 原 signal、worker process 和 stop behavior 不变；真实状态驱动，Stop 运行时显示 |
-| GISAXS/Predict-2D tabs 与 graphics views | shared `PlotPanel` | Input preview / Prediction result；按 widget identity 切换，不依赖可见文案 |
-| display / curve controls | 当前 output 的 inspector | 二维 quick controls + 折叠手动范围；curve-only axis controls |
-| 空 graphics view | `PlotPanel EmptyState` + canvas overlay | 只提供下一步提示，不拦截鼠标，不参与计算 |
-| run log | `Activity log` | 默认折叠；错误与运行消息仍保留 |
-| multi-file result widget | embedded `Batch results` | 复用原 filter/sort/trend/export 和 result selection，不再作为唯一外部窗口 |
-| GISAXS Export、Predict-2D Export | PlotPanel contextual actions | Input 加载后可导出 input；预测完成后可导出 prediction |
-
-页面布局和 presentation ownership 不修改 Prediction domain、use case、ViewModel、TensorFlow adapter 或
-预测 workflow。TensorFlow 仍按需加载并通过 worker 边界运行；单文件和多文件
-结果继续使用原数据结构。为保持 UI 契约，所有 View 控件、objectName、button instances、
-tab 顺序及 `gisaxsPredictImageShowTabWidget` 均未拆开或替换。
-
-## 手动验收清单
-
-- [ ] Single file 只显示 detector file 和 Stack；
-- [ ] 页面初始显示 Import detector data，不显示无效 display/export controls；
-- [ ] 文件选择或路径回车成功后自动显示 Input preview，失败时 workflow 不前进；
-- [ ] Folder batch 只显示 folder、Range 和 Files per prediction；
-- [ ] Folder batch summary 的 file/job/skipped 数量与实际 grouping 一致；
-- [ ] Watch for new frames：空文件夹也能开始；写入的新帧写完后出现新行并被预测；取消勾选后跑完已取用的帧即结束，Stop 立即结束；
-- [ ] Keep up：帧比模型快时最多两帧等待、更早的跳过，状态栏给出跳过的帧数；模型够快时不跳过；不勾选时依次预测每一帧；
-- [ ] Show the newest result：批量运行时画布每秒至多更新一次为最新结果，正在看的子面板不跳走；运行中点选一行后取消勾选并停在该行；
-- [ ] Open batch results 能滚动到嵌入式结果表；
-- [ ] module.yaml reload、module selector、framework 状态和 Edit Config 正常；
-- [ ] Import Model、model manifest error 和 compatibility message 正常；
-- [ ] Advanced model configuration 和 Advanced model sources 折叠/展开不改变已选 module/model；
-- [ ] GISAXS Preview 的 current、display limits、log、colormap 和 zoom 正常；
-- [ ] Preprocessed steps 顺序与 module.yaml 一致，重复步骤标签可区分，mask/cut 区域不会显示成高强度；
-- [ ] 缺失 mask、无效 resize method 或未知 step 会停止预测并显示错误；
-- [ ] Predict readiness 四项状态、Predict 与 Stop 正常；
-- [ ] Predict 常驻可见，Stop 仅在 batch job 运行时显示；
-- [ ] 成功加载 model 后 workflow 进入 Predict，失败或取消不显示完成；
-- [ ] 预测成功后自动显示 Prediction result；
-- [ ] 2D result 的 AutoScale、LogScale、manual range、colormap 和 zoom 正常；
-- [ ] curve 的 Log X、Log Y、AutoScale 和手动轴范围正常且不显示色阶；
-- [ ] 单文件结果与固定 fixture 数值一致；
-- [ ] 多文件 batch 顺序、失败提示、aggregation 和结果窗口一致；
-- [ ] Activity log 保留原进度、异常和完成消息；
-- [ ] Input export 在 input 加载后可用，Prediction export 只在结果完成后可用；
-- [ ] GISAXS Export 与 Predict-2D Export 使用原文件格式和内容。
-
-## SEM 粒径与预测对比
-
-预测结果区的 **SEM comparison…（SEM 对比…）** 可把当前半径分布带入 SEM 工具，选择 SEM 图像
-或粒径 CSV 后直接生成并导出对比图。独立的 **Tools → SEM Particle Analysis…** 也可在没有模型
-结果时提取、统计和导出 SEM 粒径。校准、分割审查、CSV 映射、归一化与来源记录见
-[SEM 粒径分析与预测对比](sem.md)。
+`tools/benchmarks/spray_run.py` 测量读帧、估计、拟合和选角的时间（`--live` 边写边分析示例数据，`--folder` 跟踪任意文件夹）；`tools/benchmarks/spray_recovery.py` 检查拟合能否还原模拟状态。

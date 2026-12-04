@@ -53,6 +53,8 @@ class DetectorView(QWidget):
     boxChanged = pyqtSignal(float, float, float, float)
     """The user moved or resized the rectangle: ``(x0, y0, x1, y1)`` in view units."""
     pickModeChanged = pyqtSignal(bool)
+    value_label = "I"
+    """What the colour bar shows in linear display; a page that shows something else names it before ``set_image``."""
 
     def __init__(self, parent: Optional[QWidget] = None):
         import pyqtgraph as pg
@@ -316,7 +318,7 @@ class DetectorView(QWidget):
         self._clip.show(shown, rect, levels or (0.0, 1.0))
         if levels is not None:
             self.color_bar.set_levels(levels)
-        self.color_bar.set_label("log₁₀ I" if self.log_check.isChecked() else "I")
+        self.color_bar.set_label("log₁₀ I" if self.log_check.isChecked() else self.value_label)
         if not keep_view:
             self.fit_view()
             self._clip.follow()

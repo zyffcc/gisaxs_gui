@@ -7,8 +7,8 @@ without beamtime.
 render: synthetic GISAXS frames of Au spheres sprayed onto Si or a cellulose nanofibril (CNF) film, as 7.3.3 files:
         Pilatus EDF (int32, module gaps stored as 0, a few bad pixels at -2, header with Date and count_time) and a
         ``.txt`` side file per frame in the layout of the 7.3.3 side files (``Motors:``, ``Sample Alpha Stage``,
-        ``Izero``, ``I1``, ``Beam Current``), plus ``manifest.json``: the schedule, the geometry and what each frame
-        holds (deposited amount, wetness, spacing). A run: reference frames at every angle, then spray pulses with
+        ``Izero``, ``I1``, ``Beam Current``), plus ``geometry.poni`` and ``manifest.json``: the schedule, the geometry
+        and what each frame holds (deposited amount, wetness, spacing). A run: reference frames at every angle, then spray pulses with
         0.1 s frames during spraying and the first drying, 1 s frames afterwards, and frames at the other incidence
         angles between pulses (0.4 deg reference, 0.1, 0.25 and 0.6 deg by default).
 replay: puts the frames into a folder at the times of the schedule (``--speed`` faster), each with its header Date and
@@ -27,6 +27,7 @@ import csv
 import json
 import math
 import os
+import shutil
 import sys
 import time
 from datetime import datetime, timedelta
@@ -37,6 +38,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 PIXEL = 172e-6
+GEOMETRY = "geometry.poni"
 ENERGY_KEV = 10.0
 WAVELENGTH = 12.398419843320026 / ENERGY_KEV
 K = 2 * math.pi / WAVELENGTH
@@ -172,6 +174,7 @@ def detector_layout(detector: str, seed: int):
 
 def render(args) -> None:
     from src.gimap.shared.geometry import DetectorGeometry
+    from src.gimap.shared.geometry.poni import format_poni
     from src.gimap.shared.geometry.q_mapping import grazing_q_map
 
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
@@ -267,6 +270,11 @@ def render(args) -> None:
         side_file_alpha_offset_deg=args.alpha_offset, pulse_times_s=pulse_times, start=start.isoformat(),
         frames=record)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    geometry = DetectorGeometry(pixel_size_x_m=PIXEL, pixel_size_y_m=PIXEL, distance_m=args.distance,
+                                beam_center_x_px=bx, beam_center_y_px=by, wavelength_angstrom=WAVELENGTH,
+                                incidence_deg=0.0)
+    (out / GEOMETRY).write_text(format_poni(geometry, shape=SHAPE, comments=("simulated (tools/beamline_sim.py)",)),
+                                encoding="utf-8")
     print(f"wrote {len(frames)} frames to {out}")
 
 
@@ -275,6 +283,8 @@ def render(args) -> None:
 def replay(args) -> None:
     src, dst = Path(args.src), Path(args.dst)
     dst.mkdir(parents=True, exist_ok=True)
+    if (src / GEOMETRY).exists() and not (dst / GEOMETRY).exists():
+        shutil.copyfile(src / GEOMETRY, dst / GEOMETRY)
     manifest = json.loads((src / "manifest.json").read_text(encoding="utf-8"))
     frames = manifest["frames"]
     pulses = list(manifest["pulse_times_s"])

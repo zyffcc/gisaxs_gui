@@ -84,21 +84,18 @@ def test_the_quit_question_takes_the_batch_kind_from_analyze(window, monkeypatch
     assert components.running_jobs() == ["Batch Export"]
 
 
-def test_a_running_2d_prediction_is_asked_about_and_stopped_before_the_jobs(window, monkeypatch) -> None:
+def test_a_running_2d_prediction_is_asked_about_and_ended_before_the_jobs(window, monkeypatch) -> None:
     components = window.components
-    prediction = window.runtime.prediction
+    assert components.running_jobs() == [] and components.built_page("predict") is None  # asking builds no page
+    prediction = components.predict_page
     assert components.running_jobs() == []
-    monkeypatch.setattr(prediction, "prediction_running", lambda: True)
+    monkeypatch.setattr(prediction, "running", lambda: True)
     assert components.running_jobs() == ["2D Prediction"]
-    with monkeypatch.context() as patch:  # the Labs runtime has not started yet: nothing to ask about or stop
-        patch.delattr(window, "runtime")
-        assert components.running_jobs() == []
-        components._stop_predictions()
 
     calls = []
-    stop, jobs = prediction.stop_predictions, window.app_context.jobs
+    dispose, jobs = prediction.dispose, window.app_context.jobs
     shutdown = jobs.shutdown
-    monkeypatch.setattr(prediction, "stop_predictions", lambda: (calls.append("prediction"), stop()))
+    monkeypatch.setattr(prediction, "dispose", lambda: (calls.append("prediction"), dispose()))
     monkeypatch.setattr(components, "_stop_automatic_analysis", lambda: calls.append("automatic"))
     components._assistant = SimpleNamespace(shutdown=lambda: calls.append("assistant"), running=lambda: False)
     monkeypatch.setattr(jobs, "shutdown", lambda: (calls.append("jobs"), shutdown()))
@@ -106,7 +103,7 @@ def test_a_running_2d_prediction_is_asked_about_and_stopped_before_the_jobs(wind
     monkeypatch.setattr(QMessageBox, "question", lambda *args, **_kwargs: questions.append(args) or QMessageBox.Yes)
     window.close()
     assert window._closed and questions[0][2] == "Still running: 2D Prediction. Stop them and quit?"
-    assert calls[:3] == ["prediction", "assistant", "automatic"] and calls[-1] == "jobs"
+    assert calls[:3] == ["assistant", "automatic", "prediction"] and calls[-1] == "jobs"
 
 
 # -- Geometry Calibration from Analyze --------------------------------------------------------------

@@ -1,5 +1,6 @@
 """安全、延迟、进程隔离的 TensorFlow integration。"""
 
+from .contracts import ModelRuntimeInfo, PredictionRequest, PredictionResult, Predictor
 from .errors import (
     TensorFlowIntegrationError,
     TensorFlowModelError,
@@ -20,7 +21,11 @@ from .predictor import (
 )
 
 __all__ = [
+    "ModelRuntimeInfo",
     "NumpyTensorValue",
+    "PredictionRequest",
+    "PredictionResult",
+    "Predictor",
     "TensorFlowArtifact",
     "TensorFlowIntegrationError",
     "TensorFlowModelError",

@@ -1,5 +1,4 @@
-"""Review fixes, Labs: the status messages made at run time can be translated (trf), and the shared Labs
-status bar shows the message of the tool that is open, never the other tool's."""
+"""Review fixes, Labs: the status messages made at run time can be translated (trf)."""
 
 from __future__ import annotations
 
@@ -11,7 +10,7 @@ import pytest
 from PyQt5.QtWidgets import QMessageBox
 
 from src.gimap.app.presentation.i18n import ZH, apply_language
-from tests.test_labs_trainset import _settle, _trainset, _wait
+from tests.test_labs_trainset import _trainset
 
 ROOT = Path(__file__).resolve().parents[1]
 LABS = [ROOT / "src" / "gimap" / "features" / name / "presentation" for name in ("trainset", "prediction")]
@@ -98,11 +97,7 @@ def _no_modal_boxes(monkeypatch):
 
 def test_the_formatted_status_messages_reach_the_bar_in_chinese(tmp_path, _no_modal_boxes):
     window, trainset, page = _trainset(tmp_path)
-    prediction = window.runtime.prediction
-    _wait(lambda: prediction._initialized)
     try:
-        # Each tool speaks on its own page (the shell may show only the open tool's messages).
-        window.runtime.navigate("trainset")
         # English is unchanged: the templates give the very text the f-strings gave.
         trainset._region_created("beam_center", {"x": 12.0, "y": 34.5})
         assert _message(window) == "Beam center selected at x=12.0, y=34.5 px"
@@ -119,59 +114,6 @@ def test_the_formatted_status_messages_reach_the_bar_in_chinese(tmp_path, _no_mo
         assert _message(window) == ZH["Draw a rectangular fixed mask in ROI coordinates"]
         trainset._begin_mask("ellipse")
         assert _message(window) == ZH["Draw an elliptical fixed mask in ROI coordinates"]
-
-        window.runtime.navigate("predict")
-        prediction.current_parameters["input_file"] = str(tmp_path / "frame_00007.cbf")
-        prediction._predict_single_file()
-        assert _message(window) == ZH["Processing file: {name}"].format(name="frame_00007.cbf")
-        prediction._latest_display_request = 41
-        prediction._on_loader_progress(41, 40, "frame_00007.cbf")
-        key = "Image loading {progress}%: {message}"
-        assert _message(window) == ZH[key].format(progress=40, message="frame_00007.cbf")
-    finally:
-        apply_language("en")
-        window.close()
-
-
-def test_switching_between_the_labs_tools_shows_the_open_tools_own_message(tmp_path):
-    window, trainset, _page = _trainset(tmp_path)
-    prediction = window.runtime.prediction
-    _wait(lambda: prediction._initialized)
-    runtime = window.runtime
-    window.show()
-    _settle(0.3)
-    try:
-        runtime.navigate("trainset")
-        trainset.status_updated.emit("Draw the rectangular ROI on the detector image")
-        runtime.navigate("predict")
-        prediction._append_status_message("Batch results are ready in the workspace")
-        assert _message(window) == "Batch results are ready in the workspace"
-
-        runtime.navigate("trainset")  # the Prediction message does not stay over Trainset
-        assert _message(window) == "Draw the rectangular ROI on the detector image"
-        runtime.navigate("predict")
-        assert _message(window) == "Batch results are ready in the workspace"
-
-        # A message said while the other tool is open is that tool's again when it is shown.
-        trainset.generation_started.emit()  # the runtime says it for Trainset
-        runtime.navigate("analyze")
-        runtime.navigate("trainset")
-        assert _message(window) == "Trainset generation started..."
-        prediction.status_updated.emit("GISAXS prediction finished!")
-        runtime.navigate("predict")
-        assert _message(window) == "GISAXS prediction finished!"
-
-        # A tool that has said nothing yet clears the bar rather than keeping the other tool's line.
-        prediction.page_status.text = ""
-        runtime.navigate("trainset")
-        runtime.navigate("predict")
-        assert _message(window) == ""
-
-        apply_language("zh")
-        trainset.status_updated.emit("Trainset settings restored")
-        runtime.navigate("predict")
-        runtime.navigate("trainset")
-        assert _message(window) == ZH["Trainset settings restored"]
     finally:
         apply_language("en")
         window.close()
@@ -190,25 +132,3 @@ def test_a_failed_preview_is_marked_failed_in_either_language(tmp_path):
     finally:
         apply_language("en")
         window.close()
-
-
-def test_the_batch_summary_and_counts_keep_their_english_and_follow_chinese():
-    from PyQt5.QtWidgets import QLabel
-
-    from src.gimap.features.prediction.presentation.workflow_components import PredictionInputModePanel
-
-    holder = type("Holder", (), {})()
-    holder.summary = QLabel()
-    PredictionInputModePanel.set_batch_summary(holder, files=7, jobs=3, skipped=1)
-    assert holder.summary.text() == "7 files selected · 3 prediction jobs · 1 trailing file skipped"
-    PredictionInputModePanel.set_batch_summary(holder, files=2, jobs=1)
-    assert holder.summary.text() == "2 files selected · 1 prediction job"
-    try:
-        apply_language("zh")
-        PredictionInputModePanel.set_batch_summary(holder, files=7, jobs=3, skipped=2)
-        summary = ZH["{files} files selected · {jobs} prediction jobs"].format(files=7, jobs=3)
-        assert holder.summary.text() == ZH["{summary} · {skipped} trailing files skipped"].format(
-            summary=summary, skipped=2
-        )
-    finally:
-        apply_language("en")

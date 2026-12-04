@@ -10,7 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from types import SimpleNamespace
 
-from PyQt5.QtWidgets import QApplication, QMainWindow, QPushButton, QStatusBar
+from PyQt5.QtWidgets import QApplication, QMainWindow, QPushButton
 
 from src.gimap.app.presentation import i18n
 from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, apply_language
@@ -47,31 +47,6 @@ def test_the_start_pages_recent_rows_follow_a_language_switch(tmp_path) -> None:
     finally:
         apply_language(DEFAULT_LANGUAGE, [page])
         page.close()
-
-
-def test_the_labs_status_message_shown_follows_a_language_switch() -> None:
-    from src.gimap.app.main_window import MainWindowComponents
-
-    _app()
-    bar = QStatusBar()
-    components = SimpleNamespace(ui=SimpleNamespace(statusbar=bar))
-    try:
-        bar.showMessage("Trainset generation started...")
-        apply_language("zh", [])
-        MainWindowComponents._status_bar_language(components)
-        assert bar.currentMessage() == i18n.ZH["Trainset generation started..."]
-        apply_language(DEFAULT_LANGUAGE, [])
-        MainWindowComponents._status_bar_language(components)
-        assert bar.currentMessage() == "Trainset generation started..."
-        bar.showMessage("frame_00012.cbf")  # not in the table: left as it is
-        apply_language("zh", [])
-        MainWindowComponents._status_bar_language(components)
-        assert bar.currentMessage() == "frame_00012.cbf"
-        bar.deleteLater()
-        QApplication.sendPostedEvents(None, 52)  # QEvent.DeferredDelete: a window that is gone is no error
-        MainWindowComponents._status_bar_language(components)
-    finally:
-        apply_language(DEFAULT_LANGUAGE, [])
 
 
 def test_settings_composes_its_own_texts_again_when_the_language_is_chosen_there() -> None:

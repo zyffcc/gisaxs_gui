@@ -1,4 +1,4 @@
-# Training the 1D proposal network (tools/ml1d/train_flow.py): PyTorch on top of the core. The program and its
-# releases never import it; they evaluate the exported network with numpy.
+# Training the 1D proposal network (tools/ml1d/train_flow.py) and the 2D spray network (tools/ml2d): PyTorch on top
+# of the core. The program and its releases never import it; they evaluate the exported networks with numpy.
 -r requirements.txt
 torch>=2.1

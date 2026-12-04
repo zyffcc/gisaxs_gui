@@ -1,9 +1,9 @@
 """JobRunner that keeps one worker process from job to job, so what a handler loaded stays loaded.
 
-``LocalProcessJobRunner`` starts a process for every job: isolated, but a TensorFlow model is imported
-and loaded again for every frame (about 10 s, while the model itself answers in milliseconds). This
-runner starts one spawned process at the first job and hands it the next jobs in turn; a handler may
-keep what it loaded in its own module (``integrations/tensorflow/worker.py`` keeps the last models).
+``LocalProcessJobRunner`` starts a process for every job: isolated, but starting one and loading a
+network takes seconds, while a frame is read and a network answers in milliseconds. This runner starts
+one spawned process at the first job and hands it the next jobs in turn; a handler may keep what it
+loaded in its own module (2D Prediction's ``infrastructure/worker.py`` keeps the cells and the network).
 
 The process stays as isolated as before: a native crash ends it, not the GUI. A job that is cancelled
 or runs past its timeout ends the process (a running model cannot be interrupted), and so does a crash;
@@ -22,7 +22,7 @@ from .light_main import light_main
 from .local_process import LocalProcessJobRunner, _worker_main
 
 IDLE_SECONDS = 900.0
-"""A kept process with no job for this long ends (a TensorFlow model holds about 1 GB)."""
+"""A kept process with no job for this long ends, so nobody's memory is held for nothing."""
 
 
 def _kept_main(requests, messages, cancelled) -> None:

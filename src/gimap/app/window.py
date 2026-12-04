@@ -211,7 +211,7 @@ class MainWindow(QMainWindow, ApplicationWindowView):
                 self.components.shutdown()
             except Exception as exc:
                 logger.exception("Failed to stop the running work on close: %s", exc)
-            for runner in (self.app_context.jobs, self.app_context.model_jobs):
+            for runner in (self.app_context.jobs, *self.app_context.run_jobs):
                 if runner is not None:
                     runner.shutdown()
             if document is not None:  # closed properly: nothing to recover at the next start

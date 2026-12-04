@@ -1,150 +1,222 @@
-"""Prediction application requests/results。"""
+"""What the analysis of a spray run takes and gives (plain values and arrays; no Qt, no files)."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, Literal, Mapping
+from dataclasses import dataclass, replace
+from typing import Any
 
 import numpy as np
 
-from ..domain import ModelRuntimeInfo, PredictionModule
+from ..domain.run import Cells, FrameFacts, Pulses, State, StateRules
+from ..domain.spray.family import SUBSTRATES
+from ..domain.spray.fields import DRY_FILM
+from ..domain.spray.fit import Estimate, Fit
+from ..domain.spray.information import Gain
+
+MISFIT_LIMIT = 0.10
+"""A model error above this (relative, beyond the counting noise): the values are indications only."""
 
 
 @dataclass(frozen=True)
-class IndexedPredictionFile:
-    path: Path
-    index: int
+class RunSettings:
+    """What the user can choose; everything else is found."""
 
-
-@dataclass(frozen=True)
-class LoadedPredictionImage:
-    image: np.ndarray
-    source_paths: tuple[Path, ...]
-    facts: Mapping[str, Any] = field(default_factory=dict)
-    """What the reader found in the first frame (αi and its source, times, header values): plain values."""
-
-    def __post_init__(self) -> None:
-        image = np.asarray(self.image, dtype=np.float32)
-        if image.ndim != 2 or image.size == 0:
-            raise ValueError("Prediction image must be a non-empty 2D array")
-        if not self.source_paths:
-            raise ValueError("Prediction image requires at least one source path")
-        object.__setattr__(self, "image", image)
-
-
-@dataclass(frozen=True)
-class PreprocessedPredictionInput:
-    values: np.ndarray
-    steps: tuple[Mapping[str, Any], ...] = ()
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "values", np.asarray(self.values, dtype=np.float32))
-
-
-@dataclass(frozen=True)
-class PredictImageRequest:
-    image: np.ndarray
-    module: PredictionModule
-    model_path: Path
-    allow_unsafe_lambda: bool = False
-    precision_policy: str | None = None
-    timeout_seconds: float | None = None
-    source: "LoadedPredictionImage | None" = None
-    """The frames ``image`` was loaded from: their format is checked and a module may be told about them."""
-
-
-@dataclass(frozen=True)
-class PredictPreparedInputRequest:
-    values: np.ndarray
-    module: PredictionModule
-    model_path: Path
-    preprocess_steps: tuple[Mapping[str, Any], ...] = ()
-    allow_unsafe_lambda: bool = False
-    precision_policy: str | None = None
-    timeout_seconds: float | None = None
-
-
-@dataclass(frozen=True)
-class ImagePredictionResult:
-    outputs: Mapping[str, Any]
-    model_input: np.ndarray
-    preprocess_steps: tuple[Mapping[str, Any], ...] = ()
-    runtime: ModelRuntimeInfo | None = None
-
-
-@dataclass(frozen=True)
-class PredictFileBatchRequest:
-    paths: tuple[Path, ...]
-    module: PredictionModule
-    model_path: Path
-    allow_unsafe_lambda: bool = False
-    precision_policy: str | None = None
-    timeout_seconds: float | None = None
-
-
-PredictionItemStatus = Literal["succeeded", "failed", "cancelled"]
-
-
-@dataclass(frozen=True)
-class FilePredictionResult:
-    paths: tuple[Path, ...]
-    status: PredictionItemStatus
-    prediction: ImagePredictionResult | None = None
-    error_message: str = ""
-
-
-@dataclass(frozen=True)
-class PredictMultipleFilesRequest:
-    batches: tuple[tuple[Path, ...], ...]
-    module: PredictionModule
-    model_path: Path
-    continue_on_error: bool = True
-    allow_unsafe_lambda: bool = False
-    precision_policy: str | None = None
-    timeout_seconds: float | None = None
-
-
-@dataclass(frozen=True)
-class PredictionProgress:
-    completed: int
-    total: int
-    current_paths: tuple[Path, ...] = ()
-    status: PredictionItemStatus | Literal["running"] = "running"
-    message: str = ""
+    substrate: str = "si"
+    bare_frames: int = 0
+    """How many of the first frames show the bare substrate (0: those before the first pulse of the spray log)."""
+    film_nm: float = 0.0
+    """Thickness of the cellulose film before the first pulse (0: not known, that of ``DRY_FILM`` is assumed)."""
+    film_percent: float = 0.0
+    """The share of its volume that is cellulose, in % (0: not known)."""
+    sum_seconds: float = 1.0
+    context_seconds: float = 5.0
+    mask: str = ""
+    """A mask image (read as Analyze's Load Masks reads it), or none."""
+    fit: bool = True
+    record: bool = True
+    record_folder: str = ""
+    """Where the records go; empty: ``gimap_analysis`` in the run's folder."""
 
     @property
-    def fraction(self) -> float:
-        return 1.0 if self.total == 0 else min(1.0, self.completed / self.total)
-
-
-@dataclass(frozen=True)
-class MultiplePredictionResult:
-    items: tuple[FilePredictionResult, ...] = field(default_factory=tuple)
-    cancelled: bool = False
+    def dry_film(self) -> tuple[float, float]:
+        """(cellulose share, thickness in nm) of the cellulose film before the first pulse."""
+        share, thickness = DRY_FILM
+        return min(self.film_percent, 100.0) / 100.0 or share, self.film_nm or thickness
 
     @property
-    def failed_count(self) -> int:
-        return sum(item.status == "failed" for item in self.items)
+    def film_is_known(self) -> bool:
+        return self.film_nm > 0.0 and self.film_percent > 0.0
+
+    def rules(self) -> StateRules:
+        return StateRules(self.sum_seconds, self.context_seconds)
+
+    def with_values(self, values: dict[str, Any]) -> "RunSettings":
+        """These settings with the known ones of ``values`` that have the right kind: a file of another version, or
+        one edited by hand, changes nothing else."""
+        known: dict[str, Any] = {}
+        for name, current in self.__dict__.items():
+            value = values.get(name)
+            if isinstance(current, bool) or isinstance(value, bool):
+                if isinstance(current, bool) and isinstance(value, bool):
+                    known[name] = value
+            elif isinstance(current, (int, float)) and isinstance(value, (int, float)):
+                if 0 <= value < 1e6:
+                    known[name] = type(current)(value)
+            elif isinstance(current, str) and isinstance(value, str):
+                known[name] = value
+        if known.get("substrate", self.substrate) not in SUBSTRATES:
+            del known["substrate"]
+        return replace(self, **known)
 
 
 @dataclass(frozen=True)
-class PredictionExportItem:
-    """Framework-neutral snapshot of one completed legacy prediction row."""
+class Geometry:
+    """The geometry of the frames and where it comes from."""
 
-    filename: str
-    filepath: str
-    stack_count: int
-    timestamp: str | None
-    processing_time: float
-    confidence: float | None
-    prediction_data: Mapping[str, Any] | None = None
+    profile: str
+    values: dict[str, float]
+    """A ``DetectorGeometry``; its incidence angle is used for frames that state none."""
+    energy_kev: float
 
 
 @dataclass(frozen=True)
-class PredictionArrayExportRequest:
-    path: Path
-    values: np.ndarray
-    fmt: str = "%.6g"
-    header: str = ""
-    comments: str = "# "
+class NetworkInfo:
+    name: str
+    path: str
+    sha256: str
+    substrate: str
+    energy_kev: float
+    angles: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class Overview:
+    """What is known of a folder before it is analysed. The problems are sentences in English (``trf`` templates are
+    looked up by the page)."""
+
+    folder: str
+    frames: tuple[str, ...]
+    live: bool = True
+    """Frames are (or may still be) arriving; otherwise the run is finished."""
+    pulses: Pulses = Pulses()
+    pulse_file: str = ""
+    before_first_pulse: int | None = None
+    """How many of ``frames`` ended before the first pulse (``None``: not known)."""
+    detector: str = ""
+    shape: tuple[int, int] | None = None
+    geometry: Geometry | None = None
+    problem: str = ""
+    """Why the run cannot be analysed (empty: it can, or there is no frame yet)."""
+
+    @property
+    def ready(self) -> bool:
+        return bool(self.frames) and self.geometry is not None and not self.problem
+
+
+@dataclass(frozen=True, eq=False)
+class Reference:
+    """What the first frames say of one angle: them on the cells, and the shadows on the detector (packed; only the
+    workers read them)."""
+
+    cells: Cells
+    shadow: dict
+    left_out: dict[str, int]
+
+
+@dataclass(frozen=True)
+class NetworkEstimate:
+    estimates: tuple[Estimate, ...]
+    mean: np.ndarray | None
+    sigma: np.ndarray | None
+
+
+@dataclass(frozen=True, eq=False)
+class Result:
+    """What is known of the sample at the moment of one frame."""
+
+    number: int
+    facts: FrameFacts
+    """The newest frame's."""
+    files: tuple[str, ...]
+    """Every frame of the state, the newest frame's own angle first."""
+    angles: tuple[float, ...]
+    pulse: int
+    since_pulse: float | None
+    excess: float | None
+    network: NetworkEstimate | None = None
+    latency: float | None = None
+    """Seconds from the end of the exposure to the network's estimate (live runs)."""
+    fit: Fit | None = None
+
+    @property
+    def shown(self) -> tuple[Estimate, ...]:
+        """The values to show: the fit's when there is one (the network proposes, the model decides)."""
+        if self.fit is not None:
+            return self.fit.estimates
+        return self.network.estimates if self.network is not None else ()
+
+    def value(self, name: str) -> Estimate | None:
+        return next((one for one in self.shown if one.name == name), None)
+
+
+@dataclass(frozen=True)
+class Advice:
+    """The incidence angles ranked by what a frame there would add to what is known after one result."""
+
+    number: int
+    gains: tuple[Gain, ...]
+    seconds: float
+    """Exposure assumed for the next frame."""
+    based_on: str
+    """``fit`` or ``network``."""
+    took: float
+
+
+@dataclass(frozen=True)
+class Decision:
+    """What the operator chose after an advice."""
+
+    number: int
+    chosen: float
+    recommended: float
+    time: float
+
+
+@dataclass(frozen=True, eq=False)
+class FitTask:
+    number: int
+    state: State
+    bare: tuple[Cells | None, ...]
+    starts: tuple[tuple[str, np.ndarray], ...]
+    dry_film: tuple[float, float]
+
+
+@dataclass(frozen=True, eq=False)
+class RankTask:
+    number: int
+    state: State
+    bare: tuple[Cells | None, ...]
+    candidates: tuple[Cells, ...]
+    """The first frames at every angle that could be next."""
+    seconds: float
+    fit: Fit | None
+    network: NetworkEstimate | None
+    dry_film: tuple[float, float]
+
+
+@dataclass(frozen=True)
+class Progress:
+    """How far the analysis of a run is."""
+
+    frames: int = 0
+    analysed: int = 0
+    waiting: int = 0
+    skipped: int = 0
+    """Frames passed over to stay with the newest ones, or to keep a finished run short."""
+    failed: int = 0
+
+
+__all__ = [
+    "Advice", "Decision", "FitTask", "Geometry", "MISFIT_LIMIT", "NetworkEstimate", "NetworkInfo", "Overview",
+    "Progress", "RankTask", "Reference", "Result", "RunSettings",
+]

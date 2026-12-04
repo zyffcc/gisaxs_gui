@@ -3,20 +3,16 @@
 import logging
 from pathlib import Path
 
-from PyQt5.QtCore import QObject, QTimer, pyqtSignal
+from PyQt5.QtCore import QObject, QTimer
 
 from .fitting_session import FittingSessionCoordinator
-from .presentation.i18n import tr
 from .presentation.parameter_validation import show_parameter_validation
 from .workspace_parameters import WorkspaceParameterCoordinator
 
 logger = logging.getLogger(__name__)
 
 class ApplicationRuntime(QObject):
-    """Connect the application shell to feature-owned presentation runtimes."""
-
-    status_updated = pyqtSignal(str)
-    progress_updated = pyqtSignal(int)
+    """Connect the application shell to Fitting's presentation runtime."""
 
     def __init__(self, ui, parent=None):
         super().__init__(parent)
@@ -40,8 +36,6 @@ class ApplicationRuntime(QObject):
         self.workspace_parameters = WorkspaceParameterCoordinator(
             repository=self.app_context.project_parameters,
             fitting=self.fitting,
-            prediction=self.prediction,
-            status=self.status_updated.emit,
         )
         self._setup_connections()
         QTimer.singleShot(200, self._delayed_feature_initialization)
@@ -51,10 +45,6 @@ class ApplicationRuntime(QObject):
         from src.gimap.features.fitting.bootstrap import create_fitting_view_model
         from src.gimap.features.fitting.presentation.view_binding import (
             FittingViewBinding,
-        )
-        from src.gimap.features.prediction.bootstrap import create_prediction_view_model
-        from src.gimap.features.prediction.presentation.view_binding import (
-            PredictionViewBinding,
         )
         self.fitting = FittingViewBinding(
             self.ui,
@@ -66,83 +56,30 @@ class ApplicationRuntime(QObject):
             )
             or create_fitting_view_model(self.app_context),
         )
-        self.prediction = PredictionViewBinding(
-            self.ui,
-            self,
-            prediction_view_model=create_prediction_view_model(self.app_context),
-        )
 
     def _delayed_feature_initialization(self) -> None:
         """Initialize feature presentation only after the shell is visible."""
         try:
             logger.info("Starting the feature runtimes")
-            self._initialize_ui()
             self.fitting.initialize()
-            self.prediction.initialize()
             QTimer.singleShot(1000, self.fitting_session.load_last_session)
             logger.info("Feature runtimes started")
         except Exception as exc:
             logger.exception("The feature runtimes could not start: %s", exc)
 
     def _setup_connections(self) -> None:
-        statusbar = getattr(self.ui, "statusbar", None)
-        if statusbar is not None:
-            # No timeout: a step instruction ("Click the direct-beam position …") stays while its mode lasts,
-            # until the next message replaces it. Fixed English texts are translated here (the zh table).
-            self.status_updated.connect(lambda text: statusbar.showMessage(tr(str(text))))
-
-        fitting = self.fitting
-        fitting.parameters_changed.connect(
+        self.fitting.parameters_changed.connect(
             lambda params: self._on_parameters_changed("Fitting parameters", params)
         )
-        fitting.status_updated.connect(self.status_updated)
-        fitting.progress_updated.connect(self.progress_updated)
-
-        prediction = self.prediction
-        prediction.parameters_changed.connect(
-            lambda params: self._on_parameters_changed(
-                "GISAXS prediction parameters", params
-            )
-        )
-        prediction.status_updated.connect(lambda text: self._page_says("predict", text))
-        prediction.progress_updated.connect(self.progress_updated)
-        open_sem = getattr(getattr(self.ui, "menus", None), "open_sem", None)
-        if open_sem is not None:
-            prediction.sem_comparison_requested.connect(open_sem)
-
-    def _page_says(self, key: str, text: str) -> None:
-        """A Labs page's message reaches the shared status bar only while that page is shown."""
-        components = getattr(self.ui, "components", None)
-        current = getattr(components, "current_page_key", None)
-        if current is None or current() == key:
-            self.status_updated.emit(text)
-
-    def _initialize_ui(self) -> None:
-        # The composition chose the start page (Analyze); keep whatever is shown now.
-        self.status_updated.emit("GIMaP ready")
-
-    def _open_registered_prediction_module(self, module_name: str) -> None:
-        prediction = self.prediction
-        prediction._refresh_modules()
-        combo = getattr(self.ui, "gisaxsPredictModuleSelectCombox", None)
-        if combo is not None and combo.findText(module_name) >= 0:
-            combo.setCurrentText(module_name)
-        prediction._on_module_selected(module_name)
-        self.navigate("predict")
 
     def navigate(self, key: str) -> None:
         """Show a workspace and initialise its feature on first use."""
         self.ui.components.show_page(key)
-        binding = {
-            "fitting": self.fitting,
-            "predict": self.prediction,
-        }.get(key)
-        if binding is not None and not binding._initialized:
-            binding.initialize()
+        if key == "fitting" and not self.fitting._initialized:
+            self.fitting.initialize()
 
     def _on_parameters_changed(self, module_name, parameters) -> None:
-        """Keep the latest parameters of a module. Nothing is said: the page sends them on edits and
-        autosave, which would fill the status bar with noise (and push out the step instruction)."""
+        """Keep the latest parameters of a module."""
         self.current_parameters[module_name] = parameters
 
     def get_all_parameters(self) -> dict:
@@ -172,11 +109,6 @@ class ApplicationRuntime(QObject):
 
     def handle_window_close(self) -> None:
         self.save_session_on_close()
-
-    @property
-    def gisaxs_predict_controller(self):
-        """Deprecated runtime attribute retained for third-party integrations."""
-        return self.prediction
 
     @property
     def fitting_controller(self):

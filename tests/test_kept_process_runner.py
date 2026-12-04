@@ -1,5 +1,5 @@
-"""KeptProcessJobRunner: one worker process lasts from job to job (2D Prediction keeps its model loaded),
-and stays as isolated as a worker per job: a crash, a cancel or a timeout ends it and the next job starts
+"""KeptProcessJobRunner: one worker process lasts from job to job (2D Prediction keeps its pixel
+maps and its network loaded), and stays as isolated as a worker per job: a crash, a cancel or a timeout ends it and the next job starts
 a fresh one."""
 
 import importlib

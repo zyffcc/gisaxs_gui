@@ -51,36 +51,12 @@ def test_the_batch_record_and_readme_name_the_release(tmp_path: Path) -> None:
     assert text.splitlines()[:3] == ["GIMaP Analyze batch export - run", "3 frames.", f"Written by {SOFTWARE}."]
 
 
-def test_xrr_and_2d_prediction_records_name_the_release(tmp_path: Path) -> None:
-    from src.gimap.features.prediction.application.export_record import ExportPredictionRecord, PredictionRecordRequest
+def test_xrr_records_name_the_release() -> None:
     from src.gimap.features.xrr.application.export_record import RECORD_FORMAT, xrr_export_record
 
     request = SimpleNamespace(result=SimpleNamespace(points=()), settings=None, geometry_sources={}, calibration=None)
     record = xrr_export_record(request, "series_xrr.csv", created="2026-10-13T00:00:00+00:00")
     assert record["format"] == RECORD_FORMAT and record["format_version"] == 1 and record["software_version"] == SOFTWARE
-    prediction = ExportPredictionRecord.record(PredictionRecordRequest(path=tmp_path / "frame_prediction.json"))
-    assert prediction["schema"] == "gimap.prediction-export/1" and prediction["software_version"] == SOFTWARE
-
-
-def test_the_2d_prediction_batch_exports_name_the_release(tmp_path: Path) -> None:
-    from src.gimap.features.prediction.application import ExportPredictionAscii, ExportPredictionJsonl
-    from src.gimap.features.prediction.application.models import PredictionExportItem
-
-    class Repository:
-        def __init__(self):
-            self.writes = []
-
-        def write_text(self, path, content):
-            self.writes.append((Path(path), content))
-            return Path(path)
-
-    item = PredictionExportItem("one.cbf", "C:/invented/one.cbf", 1, "12:00", 0.1, None,
-                                {"prediction_data": {"h": np.array([1.0, 2.0])}})
-    repository = Repository()
-    ExportPredictionJsonl(repository).execute((item,), tmp_path, "20261101_000000")
-    assert json.loads(repository.writes[0][1])["software_version"] == SOFTWARE
-    ExportPredictionAscii(repository).execute((item,), tmp_path, "20261101_000000")
-    assert f"# Software: {SOFTWARE}" in repository.writes[1][1].splitlines()[:4]
 
 
 def test_fitting_records_name_the_release() -> None:

@@ -11,7 +11,6 @@ import json
 import threading
 import time
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -22,8 +21,6 @@ from PyQt5.QtWidgets import QFileDialog, QWidget
 from src.gimap.app.menus import ApplicationMenus
 from src.gimap.app.presentation import i18n
 from src.gimap.app.presentation.menu_bar import ToolWindows
-from src.gimap.features.prediction.domain import PredictionModule, PreprocessSpec
-from src.gimap.features.prediction.presentation.bindings.sem_comparison import SemComparisonMixin
 from src.gimap.features.sem.application import (
     SemComparisonSettings,
     SemCsvSettings,
@@ -138,55 +135,6 @@ def test_gui_standalone_image_needs_calibration_and_exports_without_prediction(
     finally:
         window.dispose()
         window.close()
-
-
-def _prediction_bridge():
-    module = PredictionModule(
-        id="synthetic", name="Synthetic model", version="1",
-        preprocess=PreprocessSpec(steps=("crop",), params={"crop": {"left": 2}}),
-    )
-    outputs = {
-        "distribution_axes": {"row": {"key": "r", "unit": "nm", "label": "R", "declared": True}},
-        "r_x": np.array([1.0, 2.0, 3.0]), "r": np.array([0.2, 0.5, 0.3]),
-    }
-    bridge = SimpleNamespace(
-        _current_image=np.ones((5, 7)), _typed_prediction_module=lambda: bridge.module,
-        module=module, current_parameters={"module_model_path": "synthetic_model"},
-        _current_input_files=["synthetic.cbf"], _current_input_stack=1,
-        prediction_results=outputs,
-    )
-    SemComparisonMixin._capture_sem_prediction(bridge, outputs)
-    return bridge, outputs
-
-
-@pytest.mark.parametrize("change", ["image", "module", "model_path", "outputs", "nested_preprocess"])
-def test_prediction_comparison_cannot_relabel_an_old_result_as_current(change):
-    bridge, _outputs = _prediction_bridge()
-    assert SemComparisonMixin._sem_prediction_for_comparison(bridge) is not None
-    if change == "image":
-        bridge._current_image = bridge._current_image.copy()
-    elif change == "module":
-        bridge.module = PredictionModule(id="synthetic", name="Synthetic model", version="2")
-    elif change == "model_path":
-        bridge.current_parameters["module_model_path"] = "another_model"
-    elif change == "outputs":
-        bridge.prediction_results = dict(bridge.prediction_results)
-    else:
-        bridge.module.preprocess.params["crop"]["left"] = 3
-    assert SemComparisonMixin._sem_prediction_for_comparison(bridge) is None
-
-
-def test_prediction_comparison_captures_values_and_source_at_inference_time():
-    bridge, outputs = _prediction_bridge()
-    outputs["r"][:] = 0
-    outputs["r_x"][:] = 20
-    bridge._current_input_files[0] = "later.cbf"
-    snapshot = SemComparisonMixin._sem_prediction_for_comparison(bridge)
-    np.testing.assert_array_equal(snapshot["radius_nm"], [1, 2, 3])
-    np.testing.assert_array_equal(snapshot["probability"], [0.2, 0.5, 0.3])
-    assert snapshot["metadata"]["input_files"] == ["synthetic.cbf"]
-    snapshot["metadata"]["preprocessing_settings"]["crop"]["left"] = 100
-    assert SemComparisonMixin._sem_prediction_for_comparison(bridge)["metadata"]["preprocessing_settings"]["crop"]["left"] == 2
 
 
 def test_independent_menu_entry_removes_prediction_from_a_reused_tool(qt_application, tmp_path):
@@ -411,7 +359,7 @@ def test_main_window_keeps_parent_alive_when_sem_shutdown_is_pending(qt_applicat
     window = MainWindow(context)
     window.show()
     _wait(qt_application, lambda: window._initialization_completed, timeout=30)
-    _wait(qt_application, lambda: getattr(window.runtime.prediction, "_initialized", False), timeout=30)
+    _wait(qt_application, lambda: getattr(window.runtime.fitting, "_initialized", False), timeout=30)
     ready = False
     monkeypatch.setattr(window.menus, "sem_running", lambda: True)
     monkeypatch.setattr(window.menus, "shutdown_sem", lambda: ready)

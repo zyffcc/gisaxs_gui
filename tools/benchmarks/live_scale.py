@@ -1,9 +1,9 @@
 """What a long run costs the window when a watched folder already holds N frames: listing them, starting the watch,
 a look that finds ten new frames (the window's part of it, after the look at the folder on the watch's own thread),
 the watch's applying of a look to N files listed (in memory: with the look's marks, and looking at every file as
-before them), a redraw or zoom step of a Series map of N rows zoomed in on its last 1 000, and a change of a row of
-2D Prediction's batch results when they hold N rows. Public data only: eight crops of the GALAXI frame (tests/data/external), linked
-N times into a temporary folder (hard links: no disk space), and synthetic map pictures.
+before them), and a redraw or zoom step of a Series map of N rows zoomed in on its last 1 000. Public data only: eight
+crops of the GALAXI frame (tests/data/external), linked N times into a temporary folder (hard links: no disk space),
+and synthetic map pictures.
 
     python tools/benchmarks/live_scale.py --frames 50000 --json live_scale.json
 
@@ -115,24 +115,6 @@ def _take(files: int) -> dict:
     return {kind: round(statistics.median(values), 5) for kind, values in times.items()}
 
 
-def _prediction_rows(rows: int) -> dict:
-    from src.gimap.features.prediction.presentation.result_types import PredictStatus
-    from src.gimap.features.prediction.presentation.results_widget import MultiFilePredictResultsWidget
-
-    widget = MultiFilePredictResultsWidget()
-    began = time.perf_counter()
-    for index in range(rows):
-        widget.addPredictResult(f"frame_{index:06d}.edf")
-    listed = time.perf_counter() - began
-    began = time.perf_counter()
-    for index in range(rows - 20, rows):
-        widget.updatePredictResult(index, status=PredictStatus.RUNNING)
-        widget.updatePredictResult(index, status=PredictStatus.COMPLETED)
-    update = (time.perf_counter() - began) / 40
-    widget.close()
-    return {"list_s": round(listed, 2), "update_s": round(update, 5)}
-
-
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Time the window's work of a long watched run at N frames.")
     parser.add_argument("--frames", type=int, default=20000, help="frames in the folder before the watch starts")
@@ -194,7 +176,6 @@ def main(argv=None) -> int:
             "frames": args.frames, "list_s": round(listed, 2), "start_watch_s": round(started, 2),
             "first_look_s": round(max(looks[:2]), 3), "look_s_median": round(statistics.median(looks[2:] or looks), 3),
             "take_s": _take(args.frames), "map_zoomed_redraw_s": _map_zoom(args.frames),
-            "prediction_rows": _prediction_rows(args.frames),
         }
     text = json.dumps(report, indent=2)
     print(text)

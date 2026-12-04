@@ -1,8 +1,7 @@
 """The portable release packs an allow list, never the developer's whole folder.
 
-``tools/build_portable_release.ps1 -ListOnly`` prints the application files: what git tracks plus
-the model files 1D Predict needs that git ignores.  A developer's folder also holds personal
-settings, the instrument geometry of their own beamtime, reports, research folders, notebooks and
+``tools/build_portable_release.ps1 -ListOnly`` prints the application files: what git tracks.  A
+developer's folder also holds models of their own (``modules/`` is their folder), personal settings, the instrument geometry of their own beamtime, reports, research folders, notebooks and
 caches; GIMaP imports ``<program>/config/*.json`` into a new user's data folder on the first start,
 so a shipped profile would be applied to that person's frames.  The builder once packed everything
 but a short list of folders, and shipped them.
@@ -83,18 +82,14 @@ LOCAL = {
     "test.ipynb": "{}\n",
     "src/gimap/__pycache__/app.cpython-310.pyc": "cache",
     "TestSAXSdata/gimap_analysis/frame_fit_input.dat": "# output\n",
-    "modules/Example/development/evidence/dataset.npz": "development record",
+    "modules/My_Model/weights.h5": "a user's own model",
+    "modules/My_Model/development/dataset.npz": "development record",
     "_handoff/report.md": "personal report\n",
-}
-# Weights of a model of the modules folder as a new one is until `git add -f`: ignored by git (*.h5, *.npz); the builder
-# packs them too.
-MODEL = {
-    "modules/Example/weights.h5": "weights",
 }
 # The proposal network of Predict parameters: its weights tracked (`git add -f`, as in this repository) and its record
 # naming their SHA-256.
 NETWORK_FILES = {f"{NETWORK}.npz": "network"}
-PACKED = set(TRACKED) | set(MODEL) | set(NETWORK_FILES) | {f"{NETWORK}.json"} | {
+PACKED = set(TRACKED) | set(NETWORK_FILES) | {f"{NETWORK}.json"} | {
     "tools/build_portable_release.ps1", "tools/collect_licenses.py",
     "tools/append_release_files.py",
 }
@@ -128,7 +123,7 @@ def _list(root: Path, *arguments: str):
 def developer_folder(tmp_path):
     """A small git repository that looks like a developer's folder, personal files included."""
     root = tmp_path / "gimap"
-    for name, text in {**TRACKED, **WORKING_PAPERS, **LOCAL, **MODEL, **NETWORK_FILES}.items():
+    for name, text in {**TRACKED, **WORKING_PAPERS, **LOCAL, **NETWORK_FILES}.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode("utf-8"))
@@ -142,20 +137,21 @@ def developer_folder(tmp_path):
     _git(root, "init", "--quiet")
     # ``git add`` with paths: the ignored files stay out, and so does the untracked ``_handoff``.
     _git(root, "add", "--", ".gitignore", "main.py", "Start_GIMaP.bat", "src", "config", "docs",
-         "work", "GISAXS_HANDOFF_20260909.md", "modules", "tools", "LICENSE", "THIRD_PARTY_NOTICES.md",
+         "work", "GISAXS_HANDOFF_20260909.md", "tools", "LICENSE", "THIRD_PARTY_NOTICES.md",
          "CITATION.cff", "tests")
     # As in this repository: tracked although ``research/`` and ``*.npz`` are ignored.
     _git(root, "add", "--force", "--", "docs/research/outline.md", f"{NETWORK}.npz")
     return root
 
 
-def test_the_list_is_what_git_tracks_plus_the_model_files(developer_folder):
+def test_the_list_is_what_git_tracks(developer_folder):
     code, listed, said = _list(developer_folder)
     assert code == 0, said
     assert set(listed) == PACKED
     assert len(listed) == len(set(listed))
     assert not [path for path in listed if _personal(path)]
-    assert "model files git ignores: 1; tracked but left out (working papers): 3" in said
+    assert not [path for path in listed if path.startswith("modules/")]  # a user's own models stay at home
+    assert "tracked but left out (working papers): 3" in said
     # The version is the program's own, so the package cannot be named after another release.
     assert "GIMaP-9.8.7-windows-x64-portable" in said
     assert not (developer_folder / "release").exists()  # nothing is written

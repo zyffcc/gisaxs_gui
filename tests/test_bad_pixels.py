@@ -92,7 +92,7 @@ def _sparse_counting_frame(seed: int, counts: float) -> tuple[np.ndarray, np.nda
 
 
 def test_a_sparse_counting_frame_is_searched_from_its_bright_pixels_and_flags_the_same(monkeypatch) -> None:
-    from src.gimap.features.analyze.domain import bad_pixels
+    from src.gimap.shared import bad_pixels
 
     for seed in range(4):
         for counts in (0.02, 0.5, 2.0):

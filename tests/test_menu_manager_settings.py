@@ -90,7 +90,7 @@ def test_menus_show_their_descriptions_and_name_what_they_open(tmp_path) -> None
         NAVIGATION_ITEMS,
     )
     for menu in (menus.file_menu, menus.view_menu, menus.tools_menu, menus.help_menu, menus.recent_menu,
-                 menus.labs_menu, menus.theme_menu, menus.font_menu):
+                 menus.parameters_menu, menus.theme_menu, menus.font_menu):
         assert menu.toolTipsVisible(), menu.title()
     tools = _titles(menus.tools_menu)
     assert "1D &Predict — Fit Many Curves…" in tools and not any("Fit Settings" in text for text in tools)

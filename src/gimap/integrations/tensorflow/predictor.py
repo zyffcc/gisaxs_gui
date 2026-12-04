@@ -8,9 +8,8 @@ from typing import Any
 import numpy as np
 
 from ...app.jobs import JobRequest, JobRunner, JobResult
-from ...features.prediction.application.ports import Predictor
-from ...features.prediction.domain import ModelRuntimeInfo, PredictionRequest, PredictionResult
 from ..jobs import LocalProcessJobRunner, decode_numpy_tree, encode_numpy_tree
+from .contracts import ModelRuntimeInfo, PredictionRequest, PredictionResult, Predictor
 from .errors import (
     TensorFlowIntegrationError,
     TensorFlowModelError,

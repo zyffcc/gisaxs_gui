@@ -1,10 +1,8 @@
 """Where Analyze keeps its import caches, and the caches on disk (``application/storage.py`` says what they are).
 
-**The local folder** (``local_data_dir``): ``%LOCALAPPDATA%\\GIMaP`` on Windows, ``~/Library/Caches/GIMaP`` on macOS,
-``$XDG_CACHE_HOME/gimap`` (``~/.cache/gimap``) elsewhere; with ``GIMAP_HOME`` set, ``<GIMAP_HOME>/cache``. Not the user
-data folder: on Windows that is the roaming profile, which on many institute computers is a slow network home with a
-quota, and an import is gigabytes. Imports GIMaP made before in the user data folder stay where they are: Analyze
-uses one found there (``ClientPackageRunner.roots``), and they are listed and can be removed like the others.
+They go into GIMaP's local folder (``integrations.state.local_data``), not the user data folder: an import is
+gigabytes. Imports GIMaP made before in the user data folder stay where they are: Analyze uses one found there
+(``ClientPackageRunner.roots``), and they are listed and can be removed like the others.
 
 **A cache** is a folder ``<root>/sputter_client/<package version>/data/<mask>/<label>`` (only GIMaP's own labels,
 ``gui_…``), with ``<label>.trace`` and ``<label>.gimap.json`` beside it. Its last use is the time of the marker
@@ -15,9 +13,10 @@ from __future__ import annotations
 
 import os
 import shutil
-import sys
 from pathlib import Path
 from typing import Callable
+
+from src.gimap.integrations.state.local_data import local_data_dir
 
 from ..application import LABEL_PREFIX
 from ..application.storage import PLACE_LOCAL, PLACE_USER, ImportCache
@@ -25,22 +24,6 @@ from ..application.storage import PLACE_LOCAL, PLACE_USER, ImportCache
 STORAGE_FOLDER = "sputter_client"
 IMPORT_MARKER = ".gimap.json"
 TRACE_SUFFIX = ".trace"
-
-
-def local_data_dir(environ=None, system: str = "", home=None) -> Path:
-    """GIMaP's local folder for large files it can make again (the import caches of Analyze). ``environ``, ``system``
-    (``win32``, ``darwin``, ``linux``) and ``home``: this computer's unless given."""
-    environ = os.environ if environ is None else environ
-    system = system or ("win32" if os.name == "nt" else sys.platform)
-    home = Path(home) if home is not None else Path.home()
-    override = str(environ.get("GIMAP_HOME", "")).strip()
-    if override:
-        return Path(override).expanduser() / "cache"
-    if system == "win32":
-        return Path(environ.get("LOCALAPPDATA") or home / "AppData" / "Local") / "GIMaP"
-    if system == "darwin":
-        return home / "Library" / "Caches" / "GIMaP"
-    return Path(environ.get("XDG_CACHE_HOME") or home / ".cache") / "gimap"
 
 
 def folder_size(folder: Path) -> int:

@@ -87,31 +87,20 @@ class MemoryProjectRepository:
 
 
 def _workspace_coordinator(repository=None):
-    messages = []
-    runtimes = {
-        "fitting": FakeFittingRuntime({"points": 50}),
-        "prediction": FakeFeatureRuntime({"module": "example"}),
-    }
-    coordinator = WorkspaceParameterCoordinator(
-        repository=repository,
-        status=messages.append,
-        **runtimes,
-    )
-    return coordinator, runtimes, messages
+    fitting = FakeFittingRuntime({"points": 50})
+    return WorkspaceParameterCoordinator(repository=repository, fitting=fitting), fitting
 
 
 def test_workspace_parameter_coordinator_preserves_snapshot_shape(tmp_path):
     repository = MemoryProjectRepository()
-    coordinator, runtimes, messages = _workspace_coordinator(repository)
+    coordinator, fitting = _workspace_coordinator(repository)
 
     assert coordinator.save(tmp_path / "parameters.json")
     assert repository.values == {
         "fitting": {"points": 50},
         "fitting_model_parameters": {"fitting": {"BG": 0.1}},
-        "gisaxs_predict": {"module": "example"},
     }
-    assert messages[-1].startswith("Parameters saved to")
-    assert runtimes["fitting"].model_params_manager.saved is False
+    assert fitting.model_params_manager.saved is False
 
 
 def test_workspace_parameter_coordinator_loads_each_public_feature_api():
@@ -124,29 +113,30 @@ def test_workspace_parameter_coordinator_loads_each_public_feature_api():
             "gisaxs_predict": {"module": "new"},
         }
     )
-    coordinator, runtimes, messages = _workspace_coordinator(repository)
+    coordinator, fitting = _workspace_coordinator(repository)
 
-    assert coordinator.load("parameters.json")
-    assert "trainset" not in coordinator.snapshot()  # retired section of older settings is ignored
-    assert "classification" not in runtimes  # a section of an older file (the page is gone) is left alone
-    assert runtimes["prediction"].values == {"module": "new"}
-    assert runtimes["fitting"].model_params_manager.values["fitting"] == {"BG": 0.2}
-    assert runtimes["fitting"].model_params_manager.saved
-    assert runtimes["fitting"].reloaded
-    assert messages[-1].startswith("Parameters loaded from")
+    assert coordinator.load("parameters.json")  # the sections of pages that are gone are left alone
+    assert set(coordinator.snapshot()) == {"fitting", "fitting_model_parameters"}
+    assert fitting.values == {"points": 80}
+    assert fitting.model_params_manager.values["fitting"] == {"BG": 0.2}
+    assert fitting.model_params_manager.saved
+    assert fitting.reloaded
+
+
+def test_parameters_that_cannot_be_read_are_refused():
+    coordinator, fitting = _workspace_coordinator()  # no storage
+
+    assert not coordinator.load("parameters.json") and not coordinator.save("parameters.json")
+    assert fitting.values == {"points": 50}
 
 
 def test_workspace_parameter_validation_and_reset_are_feature_neutral():
-    coordinator, runtimes, messages = _workspace_coordinator()
+    coordinator, fitting = _workspace_coordinator()
 
-    assert [result[0] for result in coordinator.validate()] == [
-        "Fitting parameters",
-        "GISAXS prediction parameters",
-    ]
+    assert coordinator.validate() == [("Fitting parameters", True, "ok")]
     coordinator.reset()
 
-    assert all(runtime.reset_count == 1 for runtime in runtimes.values())
-    assert messages[-1] == "All parameters have been reset to default values"
+    assert fitting.reset_count == 1
 
 
 def test_fitting_session_coordinator_saves_and_restores_without_global_state():

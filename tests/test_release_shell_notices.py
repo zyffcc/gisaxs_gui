@@ -88,7 +88,7 @@ def test_a_confirmation_of_the_page_left_goes_when_the_page_changes(window) -> N
     components.show_page("compare")  # the page already shown: nothing changed, the notice stays
     assert visible_toasts(window) == [plain]
     components.show_page("predict")
-    assert visible_toasts(window) == []  # not over Trainset's buttons
+    assert visible_toasts(window) == []  # not over the buttons of 2D Prediction
 
     error = show_toast(window, "Could not read frame 12.", level="error")
     warning = show_toast(window, "2 frames were skipped.", level="warning")

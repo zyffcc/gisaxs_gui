@@ -222,8 +222,8 @@ where present. This confirmation does not change the separate licences of third-
   (fit1d)* and the method *fit1d* of 1D Predict, was removed in 0.2.0 together with that method; it remains in the
   repository's history (added 2026-11-02, under the MIT License). The benchmark scripts
   `tools/benchmarks/fit1d_recovery.py` and `galaxi_fit1d.py` run with a copy of it that you give them.
-- The **2D Prediction** modules (`modules/*/module.yaml`, `preprocess.py`) are configuration and
-  preprocessing only. No 2D network weights are shipped.
+- **2D Prediction** comes with no network weights. Its example run is simulated with GIMaP's own model on the
+  user's computer.
 
 ## 6. Questions
 

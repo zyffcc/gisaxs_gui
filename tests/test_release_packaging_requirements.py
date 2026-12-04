@@ -45,6 +45,9 @@ ISOLATED_RUNTIMES = {
 TRAINING_RUNTIME = "requirements-training.txt"
 TRAINING_FILES = ("tools/ml1d/flow_torch.py", "tools/ml1d/train_flow.py", "tools/ml1d/make_flow_fixture.py",
                   "tools/ml1d/export_checkpoint.py")
+# The 2D spray network (tools/ml2d): its physics, simulation, training and checks run by hand with PyTorch (BornAgain for
+# the comparison); the program runs only the released network, in numpy (src/gimap/features/prediction).
+TRAINING_DIRS = ("tools/ml2d/",)
 
 
 OPTIONAL = {
@@ -94,7 +97,7 @@ def code():
                 continue
             if path.relative_to(ROOT).as_posix() in ISOLATED_RUNTIMES:
                 continue  # checked against its own runtime manifest below
-            if path.relative_to(ROOT).as_posix() in TRAINING_FILES:
+            if path.relative_to(ROOT).as_posix() in TRAINING_FILES or path.relative_to(ROOT).as_posix().startswith(TRAINING_DIRS):
                 continue  # checked against the training requirements below
             if parts[0] != "src":
                 # The research and model code imports its neighbours by their bare names. ``src`` is
@@ -201,6 +204,15 @@ def test_the_training_requirements_name_what_the_training_imports():
     for name in TRAINING_FILES:
         imported = _imports(ast.parse((ROOT / name).read_text(encoding="utf-8"))) - set(sys.stdlib_module_names)
         assert {module.lower() for module in imported - own} <= allowed, name
+    # tools/ml2d: its own package, and the Sputter package's optics table imported by its bare name (physics/optics.py)
+    own_2d = own | {"tools", "xray_optics"}
+    allowed_2d = allowed | {IMPORTED_AS.get(name, name).lower() for name in _requirements("requirements-bornagain.txt")}
+    for folder in TRAINING_DIRS:
+        for path in sorted((ROOT / folder).rglob("*.py")):
+            if "__pycache__" in path.parts:
+                continue
+            imported = _imports(ast.parse(path.read_text(encoding="utf-8"))) - set(sys.stdlib_module_names)
+            assert {module.lower() for module in imported - own_2d} <= allowed_2d, path.relative_to(ROOT).as_posix()
     assert "torch" in _requirements(TRAINING_RUNTIME) and "torch" not in _listed()
 
 

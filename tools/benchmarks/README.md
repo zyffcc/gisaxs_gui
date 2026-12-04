@@ -640,6 +640,8 @@ To read the archived level-4 parameter and timing results, use the four bundled 
 | `cut_model_checks.py` | `cut_model`, GIMaP's one 1D forward model, against Fitting's formulas before 0.3, 1D Predict V5's forward, the fit1d kit's tables (when a copy of the kit is in `utils/gisaxs1d_gui_kit`) and the independent `yoneda_truth.py` (Born at the cut's q_z and four-term DWBA, LMA and DA); time of 1000 curves on one core (Physics and Methods 9.2) | `cut_model_checks.json` |
 | `cut_model_bornagain.py` | `cut_model` against BornAgain: spheres and upright cylinders on Si in the four-term DWBA, one size, a size distribution and a radial paracrystal (Physics and Methods 9.2). Needs BornAgain | `cut_model_bornagain.json` |
 | `vertical_height_bias.py` | Height of upright cylinders from joint fits of BornAgain cuts on Si across average-layer, roughness, resolution, correlated-height and combined cases (referee round 5, M8). Historical results below. | `history/vertical_height_bias.json` |
+| `spray_recovery.py` | how well 2D Prediction's fit finds simulated spray states again, and whether its intervals hold the truth (Physics and Methods 13.4; [section above](#2d-prediction-finding-simulated-states-again-and-the-speed-of-a-live-run)) | – |
+| `spray_run.py` | how long 2D Prediction takes, for a finished run and for one followed while it is written | – |
 | `yoneda_truth.py` | the forward model of a horizontal GISAXS cut used by the fit1d benchmark: sphere or upright cylinder on a substrate, four-term DWBA, paracrystal, resolution, beam tail, roughness, counts. It shares no code with GIMaP or fit1d | – |
 
 The other scripts (the commands of the paper's Predict runs are above):
@@ -751,17 +753,16 @@ The JSON gives each frame's timings, settings and the network checksum. Running 
 links, at most 1 000 of one file), lists the folder in Analyze, starts the watch and times the window's part of
 looks that each find ten new frames (the look at the folder itself runs on the watch's own thread and is not
 timed). It also times the watch's applying of a look to 50 000 listed files (`take_s`: a listing in memory, with
-the marks the look made on its own thread, and looking at every file as before them), one redraw of a 50 000 × 1 000
-Series map zoomed in on its last 1 000 rows, given to the image whole and cut to the view
-(`components/image_clip.py`), and a change of state of a row of 2D Prediction's batch results when they hold 50 000
-rows. Runs on a busy Intel Core i9-13900HX, 2026-11-27: the first with other programs using most of its processors;
+the marks the look made on its own thread, and looking at every file as before them), and one redraw of a
+50 000 × 1 000 Series map zoomed in on its last 1 000 rows, given to the image whole and cut to the view
+(`components/image_clip.py`). Runs on a busy Intel Core i9-13900HX, 2026-11-27: the first with other programs using most of its processors;
 the second after the Data list counted its rows in Qt and the window applied the looks' marks, with all processors
 busy (another test run: listing and the map redraw of the whole picture took about twice as long as in the first):
 
-| Run | Listing | Starting the watch | First look | Later looks (median) | Applying a look, marked / every file | Zoomed map redraw, whole / cut | Prediction rows: listing 50 000 / one change |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| first | 4.45 s | 2.64 s | 0.127 s | 0.049 s | — / (in the look) | 0.369 s / 0.015 s | 5.94 s / 0.03 ms |
-| second | 8.51 s | 4.34 s | 0.158 s | 0.016 s | 0.05 ms / 17.6 ms | 0.508 s / 0.019 s | 14.3 s / 0.07 ms |
+| Run | Listing | Starting the watch | First look | Later looks (median) | Applying a look, marked / every file | Zoomed map redraw, whole / cut |
+|---|---:|---:|---:|---:|---:|---:|
+| first | 4.45 s | 2.64 s | 0.127 s | 0.049 s | — / (in the look) | 0.369 s / 0.015 s |
+| second | 8.51 s | 4.34 s | 0.158 s | 0.016 s | 0.05 ms / 17.6 ms | 0.508 s / 0.019 s |
 
 At 500 000 files, applying a look takes 0.07 ms marked and 232 ms looking at every file. The Data list alone (a
 list view of 50 000 rows, ten added and the last scrolled to): 49 ms with the row count answered from Python, 1.8 ms
@@ -769,6 +770,34 @@ from Qt's string list.
 
 The looks find, number and list the same frames as before they were made incremental; the map is drawn the same,
 pixel for pixel (`tests/test_watch_scale.py`, `tests/test_image_clip.py`).
+
+## 2D Prediction: finding simulated states again, and the speed of a live run
+
+`spray_recovery.py` fits simulated states of 2D Prediction's model (*Physics and Methods* 13.4), from a start 0.3 away
+from the truth in every parameter or from none, and counts the states found, the wrong ones that are not marked, and the
+values within their intervals. Its search was developed on seeds 1–8. The numbers in the manuals are seeds 101 on:
+
+```bash
+python tools/benchmarks/spray_recovery.py --substrate si --start near --cases 8 --first-seed 101
+python tools/benchmarks/spray_recovery.py --substrate cnf --start near --cases 12 --first-seed 101
+python tools/benchmarks/spray_recovery.py --substrate si --start none --cases 6 --first-seed 101
+python tools/benchmarks/spray_recovery.py --substrate cnf --start none --cases 6 --first-seed 101
+python tools/benchmarks/spray_recovery.py --substrate cnf --start near --cases 4 --first-seed 106 --film 0.6 230  # a wrong dry film
+```
+
+`spray_run.py` analyses the example run through the real worker processes, finished or (`--live`) while it is written,
+and prints the time of every kind of step and the time from a frame's last file to its state. `--folder` follows
+another folder, such as a replay of `tools/beamline_sim.py`; `--network` adds a network, with random weights unless a
+file is given (then only its speed means anything). The numbers in *Physics and Methods* 13.4 come from these commands,
+the replay in a second terminal once the second command waits for frames:
+
+```bash
+python tools/beamline_sim.py render --out staged --pulses 3
+python tools/benchmarks/spray_run.py --folder live --substrate cnf --network --no-fit   # then without --network --no-fit
+python tools/beamline_sim.py replay --src staged --dst live
+```
+
+`spray_network.py` writes such a network with random weights. Neither script writes a summary here.
 
 ## Geometry Calibration against pyFAI, and the coverage of its 1σ
 

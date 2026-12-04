@@ -44,7 +44,7 @@ asked (`AGENTS.md`). `docs/development.md` ("Version and release") describes the
 - Check the manuals against what changed (`AGENTS.md`, "每次更新都要检查手册"). Retake screenshots of
   windows that changed.
 - Commit everything that belongs to the release. `git status` must show no modified file and no untracked
-  file in the program folders (`src`, `modules`, `utils`, `assets`, `config`, `main.py`) or in the
+  file in the program folders (`src`, `utils`, `assets`, `config`, `main.py`) or in the
   documents the program and the manuals use (`docs`, `CITATION.cff`, `README.md`, `CHANGELOG.md`,
   `tests/data/external`). New files such as `THIRD_PARTY_NOTICES.md`, `tools/collect_licenses.py`,
   `CITATION.cff`, `docs/Physics_Manual*.md` and new screenshots in `docs/manual_images/` must be tracked
