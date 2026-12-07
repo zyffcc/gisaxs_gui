@@ -189,12 +189,22 @@ def _refine_variants(cfg, s, vtodo, var):
         try:
             xv = np.asarray(v["x"], float)
             ctx.render(xv)
-            xr, _ = ctx.f.run(np.clip(xv[:nf], ctx.f.lb + 1e-9, ctx.f.ub - 1e-9), var["refine"])
+            sub, pj = var.get("subspace"), var.get("jac")
+            if sub:
+                from . import subspace as SS
+                xr, srec = SS.refine(ctx, xv, *sub)
+            elif pj:
+                from . import pjac
+                with runner.model_scope():
+                    xr, srec = pjac.run(ctx.f, np.clip(xv[:nf], ctx.f.lb + 1e-9, ctx.f.ub - 1e-9), var["refine"], *pj)
+            else:
+                xr, _ = ctx.f.run(np.clip(xv[:nf], ctx.f.lb + 1e-9, ctx.f.ub - 1e-9), var["refine"])
             xr = np.r_[xr, xv[nf:]]
             (mu, _, _), m, p, h = ctx.render(xr)
             d5, _ = ctx.dev5(mu)
             v["refined"] = dict(dev5=d5, reported=ctx.reported(m, p, h).tolist(), x=xr.tolist(), h_m=h,
-                                seconds=time.time() - t0, nfev=var["refine"])
+                                seconds=time.time() - t0, nfev=var["refine"],
+                                **({"subspace": srec} if sub else {"jac": srec} if pj else {}))
         except (Exception, SystemExit) as e:
             v["refined"] = dict(dev5=float("nan"), error=str(e)[:120])
     if vtodo:
@@ -591,8 +601,8 @@ def film_windows(feats, times, porous=False, how="reading", rows=None, pnames=No
     return [st == "film" for st, _ in _stages(lines, porous)]
 
 
-def parse_variants(specs, pnames, refine, min_fb):
-    '--variant NAME=VALUE,... (repeatable) -> dict(variants=[(label, [(name, value)])], refine, min_fb) for _render,'
+def parse_variants(specs, pnames, refine, min_fb, subspace="", jac=""):
+    '--variant NAME=VALUE,... (repeatable) -> dict(variants=[(label, [(name, value)])], refine, min_fb[, subspace])'
     if not specs:
         return None
     out = []
@@ -604,7 +614,18 @@ def parse_variants(specs, pnames, refine, min_fb):
                 raise SystemExit(f"--variant {n_}: not a parameter of the forward model ({', '.join(pnames)})")
             setv.append((n_, float(v_)))
         out.append(("+".join(n_ for n_, _ in setv), setv))
-    return dict(variants=out, refine=int(refine), min_fb=float(min_fb))
+    res = dict(variants=out, refine=int(refine), min_fb=float(min_fb))
+    if subspace:
+        vals = [int(v_) for v_ in str(subspace).split(",") if v_]
+        if len(vals) not in (2, 3) or min(vals) < 1:
+            raise SystemExit(f"--variant-subspace {subspace}: K,M[,ROUNDS] with positive integers")
+        res["subspace"] = tuple(vals + [1] * (3 - len(vals)))
+    if jac:
+        vals = [v_ for v_ in str(jac).split(",") if v_]
+        if len(vals) != 2 or int(vals[0]) < 1 or not 0.0 <= float(vals[1]) <= 1.0:
+            raise SystemExit(f"--variant-jac {jac}: REFRESH,ACTIVE (a positive integer, a share 0-1)")
+        res["jac"] = (int(vals[0]), float(vals[1]))
+    return res
 
 
 def start_overrides(xs, times, pnames, start_file, fluct, notes):
@@ -686,6 +707,14 @@ def main():
                     "by itself; 2026-11-23, conform_20261123 round 9). Repeatable; default: none")
     ap.add_argument("--variant-refine", type=int, default=0, help="--variant: refinement of each variant (as --refine); "
                     "0 = drawn only")
+    ap.add_argument("--variant-subspace", default="", help="--variant: K,M[,ROUNDS] - refine each variant in its window's "
+                    "K strongest parameter directions (singular vectors of the start Jacobian), M residual evaluations per "
+                    "round, instead of over every free parameter (iampred.subspace; results/iam/seq_track_20261205); "
+                    "default: off")
+    ap.add_argument("--variant-jac", default="", help="--variant: REFRESH,ACTIVE - the variants' refinement takes every "
+                    "Jacobian column by finite differences only every REFRESH-th iteration, in between only the columns whose "
+                    "effect over the parameter range reaches ACTIVE of the largest (the others kept; as the whole-scan "
+                    "refinement's Jacobian); iampred.pjac, results/iam/seq_track_20261205; default: off (every column)")
     ap.add_argument("--variant-min-fb", type=float, default=0.5, help="--variant: only windows whose best candidate has "
                     "a base share fb at least this (film stage); 0 = every window")
     ap.add_argument("--film-free", default="", help="--sequence: NAME,... of the no-decrease quantities not charged for a "
@@ -839,7 +868,8 @@ def main():
         items = [dict(t=d["t"], cands=[dict(weight=c["weight"], x=c["x"].tolist()) for c in cs[:a.k * n_net]])
                  for d, cs in zip(okf, cands)]
         chunks = [items[i::nw] for i in range(nw)]
-        var = parse_variants(a.variant, info["pnames"], a.variant_refine, a.variant_min_fb)
+        var = parse_variants(a.variant, info["pnames"], a.variant_refine, a.variant_min_fb, a.variant_subspace,
+                             a.variant_jac)
         var_now = None if pool_dirs and a.sequence > 0 else var
         rows = sum(runner.run(cfg, [(cfg, a.scan, c, a.refine, str(out), len(items)) + ((var_now,) if var_now else ())
                                     for c in chunks if c], _render, nw, data=a.data, shadow=a.shadow), [])
@@ -853,7 +883,8 @@ def main():
             r.pop("foreign", None)
         okf = [d for d in feats if d["ok"]]
         print(f"--reuse: {len(okf)} windows (features, candidates, per-window refinement) from state.json.gz", flush=True)
-        var = parse_variants(a.variant, info["pnames"], a.variant_refine, a.variant_min_fb)
+        var = parse_variants(a.variant, info["pnames"], a.variant_refine, a.variant_min_fb, a.variant_subspace,
+                             a.variant_jac)
         if var and a.sequence > 0 and not pool_dirs:
             LV.step("joint.pool", "running", summary="film windows: start variants refined on their own")
             t_var = time.time()
@@ -963,7 +994,9 @@ def main():
             if a.variant:
                 setup_notes["variants"] = dict(specs=list(a.variant), refine=a.variant_refine, min_fb=a.variant_min_fb,
                                                windows=sorted(float(r["t"]) for r in use if r.get("variants")),
-                                               start_from={f"{t:g}": chosen[t].get("src") for t, _ in pools})
+                                               start_from={f"{t:g}": chosen[t].get("src") for t, _ in pools},
+                                               **({"subspace": a.variant_subspace} if a.variant_subspace else {}),
+                                               **({"jac": a.variant_jac} if a.variant_jac else {}))
             if getattr(a, "_pool_note", None):
                 setup_notes["pool_from"] = dict(a._pool_note, start_from_other_network=sorted(
                     float(t) for t, _ in pools if not str(chosen[t].get("src", "")).startswith(("candidate", "refined", "variant", "from t="))))
@@ -1115,6 +1148,9 @@ def main():
                 family_hash=cfg["family_hash"], forward_hash=cfg["forward_hash"], warnings=warn, notes=notes,
                 numerics=NUM.describe(),
                 sums=("fast (iampred.fastsum)" if os.environ.get("IAMPRED_FASTSUM") else "exact"),
+                variant_jacobian=(None if not (a.variant and a.sequence > 0) else
+                                  f"partial {a.variant_jac} (iampred.pjac), {a.variant_refine} evaluations" if a.variant_jac
+                                  else f"every column, {a.variant_refine} evaluations"),
                 metal=info["metal"], onset_s=info["t_dep"],
                 onset_source=("scan.json (given at intake)" if client and "t_dep" in scan_meta else "forward-model rule"),
                 position_factor=info["position_factor"], scan_json=scan_meta or None,

@@ -298,6 +298,11 @@ def methods_text(result, main, analysis, request, wins, choice, shown_t):
         f"- Forward-model sums: {analysis.get('sums', 'exact') or 'unknown'}"
         + (" (iampred.fastsum: the same model to rounding, a faster way to compute it)."
            if str(analysis.get("sums", "")).startswith("fast") else "."),
+
+        *([f"- Start variants of the whole-scan refinement: Jacobian {analysis['variant_jacobian']}"
+           + (" (every 3rd Jacobian takes every column, in between only the columns with an effect of at least 0.3 of the "
+              "largest)." if str(analysis["variant_jacobian"]).startswith("partial") else ".")]
+          if analysis.get("variant_jacobian") else []),
     ]
     return "\n".join(lines) + "\n"
 

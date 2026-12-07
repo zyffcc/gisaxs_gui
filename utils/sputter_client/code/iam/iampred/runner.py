@@ -53,6 +53,11 @@ def _speed_switches():
     import sys
     fit, eps = os.environ.get("IAMPRED_FASTSUM"), os.environ.get("IAMPRED_PERTURB")
     seed = os.environ.get("IAMPRED_PERTURB_SEED")
+    sim = os.environ.get("IAMPRED_SIMSEQ")
+    if sim:
+        from . import simseq
+        simseq.install(sim)
+        print(f"[speed] simulated scan {sim}, pid {os.getpid()}", file=sys.stderr, flush=True)
     if fit:
         from . import fastsum
         fastsum.install(fit)

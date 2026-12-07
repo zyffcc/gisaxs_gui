@@ -52,9 +52,24 @@ VARIANT_ARGS = ["--variant", "lnRP=1.791759,lnAP=0", "--variant", "fb=0.9,lnR=1.
                 "--variant-refine", 15, "--monotone", "lnh_mass,lnt_film"]
 
 
-def variant_args(family, sequence):
+PARTIAL_JACOBIAN = ["--variant-refine", 20, "--variant-jac", "3,0.3"]
+
+
+def partial_jacobian(a):
+    "Whether refine mode's start variants get the partial Jacobian (PARTIAL_JACOBIAN)."
+    return a is not None and a.mode == "refine" and not a.full_jacobian
+
+
+def variant_args(family, sequence, a=None):
     'The start-variant arguments of predict for this family when it runs the whole-scan refinement.'
-    return list(VARIANT_ARGS) if sequence and family in VARIANT_FAMILIES else []
+    if not (sequence and family in VARIANT_FAMILIES):
+        return []
+    args = list(VARIANT_ARGS)
+    if partial_jacobian(a):
+        i = args.index("--variant-refine")
+        args[i:i + 2] = PARTIAL_JACOBIAN[:2]
+        args += PARTIAL_JACOBIAN[2:]
+    return args
 
 
 FAST_SUM_FAMILIES = ("cu_p5", "cu_u1", "cu_v4", "polyag_p3", "polyag_u1")
@@ -200,6 +215,9 @@ def main(argv=None):
                          "on = for every system with a law in the package's reference, off = never")
     ap.add_argument("--exact-sums", action="store_true", help="refine mode: the whole-scan refinement with the "
                     "model's own sums instead of iampred.fastsum (slower; the numbers of releases before 2026-12-04)")
+    ap.add_argument("--full-jacobian", action="store_true", help="refine mode: the start variants refined with every "
+                    "Jacobian column at every step for 15 evaluations, as in full mode (slower; the numbers of releases "
+                    "before 2026-12-05)")
     a = ap.parse_args(argv)
     fam, like = choose(a.metal, a.substrate) if not a.family else (a.family, None)
     if not a.family:
@@ -311,7 +329,7 @@ def main(argv=None):
             args = [f, "--scan", a.label, "--out", out / f, "--times", "all", "--step", a.step, "--max-windows",
                     a.max_windows or mode["max_windows"], "--k", 3, "--workers", a.workers, "--refine", refine]
             args += ["--sequence", sequence] if sequence else []
-            args += variant_args(f, sequence)
+            args += variant_args(f, sequence, a)
             args += ["--growth-prior", "default"] if sequence and a.prior_used else []
             args += ["--fast-sums"] if fast_sums(f, sequence, a) else []
             args += ["--like", like] if like else []
@@ -483,6 +501,10 @@ def _analysis(a, out, data, fam, tried, like, steps, status):
         res["sums"] = json.loads((out / fam / "summary.json").read_text(encoding="utf-8")).get("sums")
     except (OSError, ValueError, AttributeError):
         res["sums"] = None
+    try:
+        res["variant_jacobian"] = json.loads((out / fam / "summary.json").read_text(encoding="utf-8")).get("variant_jacobian")
+    except (OSError, ValueError, AttributeError):
+        res["variant_jacobian"] = None
 
 
     gp = None
