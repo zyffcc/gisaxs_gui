@@ -4537,17 +4537,19 @@ not.
   has no estimate to start from.
 - The model knows spheres in two sizes, on the surface or in the cellulose film, as single particles and in fractal
   clusters, dry or under a water film. It does not know rods, wires or layers of stacked particles.
-- **On cellulose films, check every fit: it can be wrong without a warning.** In simulated tests, 8 of 12 fits with a
-  start close to the truth found the state again; the 4 others were all below the 10 % limit. Without a start 3 of 6
-  found it, and the others were marked. On silicon 12 of 14 were found, and one wrong fit was not marked. Enter the
-  measured dry film, use frames at several angles, and compare neighbouring states, the residual and other solutions
-  before you use a value.
+- **Check every fit: it can be wrong without a warning.** In simulated tests on cellulose films, 10 of 12 fits with
+  a start close to the truth found the state again, and 3 of 6 without a start; on silicon 6 of 8 and 5 of 6. None of
+  the wrong fits was marked: all were below the 10 % limit. Enter the measured dry film, use frames at several angles,
+  and compare neighbouring states, the residual and other solutions before you use a value.
+- **An interval can be far too narrow** where two values make up for each other: a water film below about 1 nm, and
+  the median radius and width of a broad size distribution. There a fit can be off by many intervals at the same
+  misfit (*Physics and Methods* 13.4).
 - **Enter the dry film as measured.** A wrong one is not marked: told 60 % and 230 nm instead of 70 % and 200 nm, the
   fit still described simulated frames to about 1 %, but only about half of its values were in their intervals.
-- **How long it takes** (Intel Core i9-13900HX): Pilatus 2M frames arriving ten a second had their state 0.2 s after
-  each was written, and with a network of the released size their estimate after 0.4 s, all within 1 s once GIMaP had
-  caught up (about 3 s). Ranking four angles took 2–3 s. A fit, in the background, takes about 10–30 s on silicon and
-  1.5–3.5 minutes on a cellulose film.
+- **How long it takes** (Apple M1 Pro): Pilatus 2M frames arriving ten a second had their state 0.1 s after each
+  was written, and with a network of the released size their estimate after 0.25 s, all within 1 s once GIMaP had
+  caught up (about 2.5 s). Ranking four angles took about 5 s. A fit, in the background, takes about 1–1.5 minutes on
+  silicon and 5–10 minutes on a cellulose film.
 - It has been checked with simulated data only, not against an independent measurement of sprayed films.
 
 ### 11.2 Trainset Build
@@ -4731,7 +4733,7 @@ Version 0.2.0 is a pre-release. For the assumptions of each method, see [Physics
 | **In uint16 TIFF or CBF, missing pixels read back as valid 65535 values.** | In Format Converter, keep the stored data type (the default) or write HDF5 to preserve gaps and bad pixels (§9.1). |
 | **SEM extraction needs a scale for each image.** | Enter the known nm per pixel or calibrate from a scale bar of known length. |
 | **SEM sizes depend on segmentation.** | Check every outline and prefer a model trained on SEM images. The default StarDist weights were trained on cell nuclei. |
-| **2D Prediction on cellulose films: a fit can be wrong without a warning.** In simulated tests 4 of 12 fits with a start close to the truth ended at a wrong state below the 10 % limit; on silicon one of 14 did (*Physics and Methods* 13.4). | Enter the measured dry film, use frames at several angles, and compare neighbouring states, the residual and other solutions before you use a value. |
+| **2D Prediction: a fit can be wrong without a warning.** In simulated tests 2 of 12 fits on cellulose films with a start close to the truth ended at a wrong state, and 2 of 8 on silicon, all below the 10 % limit (*Physics and Methods* 13.4). | Enter the measured dry film, use frames at several angles, and compare neighbouring states, the residual and other solutions before you use a value. |
 | **2D Prediction on cellulose films needs the dry film as measured.** Without it 200 nm and 70 % are assumed (the page says so); a wrong film makes wrong values without a warning. | Enter the thickness (ellipsometry, X-ray reflectivity) and the cellulose share under **Options**. |
 | **2D Prediction comes without a trained network.** | Fits work without one; the first fit of a run searches and takes longer. Networks are trained with `tools/ml2d` and installed under **Options** (§11.1). |
 | **2D Prediction models gold spheres only and has been checked with simulated data only.** Rods, wires and stacked layers are not in the model; the gold amounts are relative while the intensity scale is not calibrated. | Judge a fit by its model error and residual, and compare with SEM where you can (§11.1). |

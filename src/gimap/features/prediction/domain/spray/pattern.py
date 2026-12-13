@@ -1,9 +1,11 @@
 """The scattering pattern of a sprayed sample on the cells, fast enough to fit while a run goes on (numpy).
 
 The same physics as the training tools' ``tools/ml2d/render.py`` (Physics and Methods 13.4; the two agree to rounding,
-``tests/test_spray_model.py``): the distorted-wave Born approximation with its four channels, log-normal radii (7
-nodes), the decoupling approximation within a population and the local monodisperse one between them, a radial
-paracrystal or mass-fractal clusters, spheres inside the cellulose film with a density ∝ exp(z/ℓ).
+``tests/test_spray_model.py``): the distorted-wave Born approximation with its four channels, log-normal radii cut
+at ±3 widths (25 nodes), the decoupling approximation within a population and the local monodisperse one between
+them, a radial paracrystal or mass-fractal clusters, spheres inside the cellulose film with a density ∝ exp(z/ℓ).
+Every sphere lies inside the layer it scatters in: a sphere the water film does not cover is on top of it, and a
+sphere in the cellulose film lies between its surface and its bottom.
 
 What makes it fast: the four channels need the form factor at two |q| only; the fields are one value per row; and a
 ``Pattern`` keeps what it computed last by the parameters it depends on, so a change of an amount, a distance or the
@@ -24,8 +26,22 @@ from .fields import DEPTH_W, DEPTH_X, DRY_FILM, bare_stack, film, parratt, stack
 from .grid import points
 from .optics import Optics
 
-_SIZE_X, _weights = np.polynomial.hermite_e.hermegauss(7)
-_SIZE_W = _weights / _weights.sum()
+SIZE_SPAN, SIZE_SPACING = 3.0, 0.25
+"""Radii R̄ e^{s x}, x from −3 to 3 in steps of 0.25, weighted by the normal density (trapezoidal): the intensity of
+a wide distribution comes from its large spheres (∝ R⁶ at small q) and oscillates with qR, which Gauss–Hermite nodes
+(7 of them reached 3.75 widths) sample too coarsely; within ±3 widths these nodes are within a few per cent of the
+limit of fine steps at s = 0.5 and much closer at narrower widths."""
+
+
+def size_nodes() -> tuple[np.ndarray, np.ndarray]:
+    """x = ln(R/R̄)/s of the radii and their number weights (they add up to 1)."""
+    x = np.arange(-SIZE_SPAN, SIZE_SPAN + 1e-9, SIZE_SPACING)
+    weights = np.exp(-0.5 * x**2)
+    weights[[0, -1]] *= 0.5
+    return x, weights / weights.sum()
+
+
+_SIZE_X, _SIZE_W = size_nodes()
 KEPT = {"form": 8, "particle": 24, "field": 16, "smear": 4, "deposit": 4, "structure": 6}
 """How many results of each kind a ``Pattern`` keeps: a fit changes one parameter at a time."""
 _FIELD = ("R_small", "h_small", "h_large", "surface", "cnf_solid", "cnf_thickness", "pore_water", "water_film")
@@ -37,7 +53,7 @@ NEGLIGIBLE = 1e-10
 
 
 def sigmoid(x: float) -> float:
-    """1/(1 + exp(−x)): a particle is in the water film with the weight σ((h_w − 2R̄)/1 nm), on top of it otherwise."""
+    """1/(1 + exp(−x)): the effective deposit layer is wet with the weight σ((h_w − 2R̄)/1 nm)."""
     return 1.0 / (1.0 + math.exp(-min(max(x, -700.0), 700.0)))
 
 
@@ -71,6 +87,37 @@ def sphere_shape(x: np.ndarray) -> np.ndarray:
         y = x[small] ** 2
         out[small] = 1.0 - y / 10.0 + y * y / 280.0
     return out
+
+
+def paracrystal(q: np.ndarray, distance: float, omega: float) -> np.ndarray:
+    """S(q_∥) of a radial paracrystal of mean distance D and relative disorder ω:
+    (1 − f²)/(1 − 2f cos qD + f²), f = exp(−(qωD)²/2)."""
+    f = np.exp(-0.5 * (q * omega * distance) ** 2)
+    return (1.0 - f * f) / np.maximum(1.0 - 2.0 * f * np.cos(q * distance) + f * f, 1e-12)
+
+
+def in_water_film(water_nm: float, median: float, radii: np.ndarray) -> np.ndarray:
+    """Weight of "in the water film" (centre R above the solid surface) against "on top of it", radius by radius:
+    σ((h_w − 2R̄)/1 nm) σ((h_w − 2R)/1 nm). The film holds the population when it covers its median sphere (as in
+    version 3, so a dry film says nothing through the smallest spheres), and a sphere it does not cover is on top of
+    it: the fields of the film are never taken outside it."""
+    def sigma(x):
+        return 1.0 / (1.0 + np.exp(-np.clip(x, -700.0, 700.0)))
+
+    return sigma(water_nm - 2.0 * median) * sigma(water_nm - 2.0 * np.asarray(radii, float))
+
+
+def film_depths(thickness: float, length: float, radii: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Centre heights (film surface at 0) and weights, (depths, radii) each, of spheres in a film of ``thickness``
+    with a density ∝ exp(z/ℓ): Gauss–Legendre nodes between −t + R and −R for every radius R, the middle of the film
+    for a sphere thicker than the film."""
+    radii = np.asarray(radii, float)
+    low, high = -thickness + radii, -radii
+    inside = low <= high
+    low, high = np.where(inside, low, -0.5 * thickness), np.where(inside, high, -0.5 * thickness)
+    z = 0.5 * (high - low)[None, :] * DEPTH_X[:, None] + 0.5 * (high + low)[None, :]
+    weight = DEPTH_W[:, None] * np.exp(z / max(length, 1e-3))
+    return z, weight / weight.sum(axis=0, keepdims=True)
 
 
 class Pattern:
@@ -135,17 +182,19 @@ class Pattern:
         incident = parratt(optics.k0, self.points.alpha_i, layers)
         out = parratt(optics.k0, self.points.alpha_f, layers)
         gold, wet, water = optics["Au"], optics["water"], -incident.top[2]
-        in_water = sigmoid(water - 2.0 * median)
+        in_water = in_water_film(water, median, radii)
         amplitude = 0.0
-        if 1.0 - in_water > NEGLIGIBLE:
-            contrast = (1.0 - in_water) * complex(gold.delta, -gold.beta)
-            amplitude = contrast * self._amplitude(incident, out, 0, radii, radii)
-        if in_water > NEGLIGIBLE:
-            contrast = in_water * complex(gold.delta - wet.delta, -(gold.beta - wet.beta))
-            amplitude = amplitude + contrast * self._amplitude(incident, out, 1, radii - water, radii)
+        # the contrast (complex) first, then the shares (real): a real factor rounds the same whatever the layout
+        if (1.0 - in_water).max() > NEGLIGIBLE:
+            dry = complex(gold.delta, -gold.beta) * self._amplitude(incident, out, 0, radii, radii)
+            amplitude = (1.0 - in_water).astype(dry.real.dtype)[None, :, None] * dry
+        if in_water.max() > NEGLIGIBLE:
+            contrast = complex(gold.delta - wet.delta, -(gold.beta - wet.beta))
+            wetted = contrast * self._amplitude(incident, out, 1, radii - water, radii)
+            amplitude = amplitude + in_water[None, :, None] * wetted
         square = self._over_sizes(amplitude.real**2 + amplitude.imag**2)
         mean = self._over_sizes(amplitude)
-        inside = self._in_film(values, incident, out, radii, median) if self.substrate == "cnf" else None
+        inside = self._in_film(values, incident, out, radii) if self.substrate == "cnf" else None
         return square, mean.real**2 + mean.imag**2, inside
 
     def _form_factors(self, layer: int, incident, out, radii: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -178,29 +227,37 @@ class Pattern:
 
     @staticmethod
     def _over_sizes(values: np.ndarray) -> np.ndarray:
-        """The mean over the radii (rows, radii, side), in double precision."""
-        weights = _SIZE_W.astype(values.real.dtype)
-        mean = (weights @ values.reshape(values.shape[0], values.shape[1], -1)).reshape(values.shape[0], -1)
-        return mean.astype(np.result_type(mean.dtype, np.float64))
+        """The mean over the radii (rows, radii, side), in double precision, added up node by node: a matrix product
+        in single precision rounds differently with the memory layout, and a fit compares results to many digits."""
+        kind = np.result_type(values.dtype, np.float64)
+        mean = np.zeros((values.shape[0], values.shape[2]), kind)
+        for index, weight in enumerate(_SIZE_W):
+            mean += values[:, index, :].astype(kind) * weight
+        return mean
 
-    def _in_film(self, values, incident, out, radii, median) -> np.ndarray:
+    def _in_film(self, values, incident, out, radii) -> np.ndarray:
         """Mean |amplitude|² of spheres in the film (they do not interfere), their depth averaged in the fields alone:
-        the form factors do not depend on it."""
-        low, high = -values["cnf_thickness"] + median, -median
-        z = 0.5 * (high - low) * DEPTH_X + 0.5 * (high + low)
-        depth = DEPTH_W * np.exp(z / max(values["depth"], 1e-3))
-        depth = depth / depth.sum()
+        the form factors do not depend on it. A sphere's centre lies between R below the film's surface and R above
+        its bottom (in the middle of the film when it is thicker than the film)."""
+        z, depth = film_depths(values["cnf_thickness"], values["depth"], radii)  # (depths, radii) each
         plus, minus = self._form_factors(2, incident, out, radii)
-        c_plus, c_minus = self._channels(incident, out, 2, incident.top[2] + z)
-        own_plus = ((np.abs(c_plus) ** 2) @ depth)[:, None, None]
-        own_minus = ((np.abs(c_minus) ** 2) @ depth)[:, None, None]
-        cross = 2.0 * ((c_plus * c_minus.conj()) @ depth)[:, None, None]
+        c_plus, c_minus = (c.reshape(c.shape[0], *z.shape) for c in
+                           self._channels(incident, out, 2, incident.top[2] + z.ravel()))
+        own_plus = own_minus = cross_re = cross_im = 0.0
+        for index, weight in enumerate(depth):  # node by node and in real numbers: the same rounding in any layout
+            pr, pi, mr, mi = (part[:, index, :] for c in (c_plus, c_minus) for part in (c.real, c.imag))
+            own_plus = own_plus + (pr * pr + pi * pi) * weight
+            own_minus = own_minus + (mr * mr + mi * mi) * weight
+            cross_re = cross_re + 2.0 * (pr * mr + pi * mi) * weight  # 2 c₊ c₋*
+            cross_im = cross_im + 2.0 * (pi * mr - pr * mi) * weight
+        own_plus, own_minus = own_plus[:, :, None], own_minus[:, :, None]
+        cross_re, cross_im = cross_re[:, :, None], cross_im[:, :, None]
         delta, beta = film(values, self.optics)
         gold = self.optics["Au"]
         contrast = abs(complex(gold.delta - delta, -(gold.beta - beta))) ** 2
         square = ((plus.real**2 + plus.imag**2) * own_plus + (minus.real**2 + minus.imag**2) * own_minus
-                  + cross.real * (plus.real * minus.real + plus.imag * minus.imag)
-                  - cross.imag * (plus.imag * minus.real - plus.real * minus.imag))
+                  + cross_re * (plus.real * minus.real + plus.imag * minus.imag)
+                  - cross_im * (plus.imag * minus.real - plus.real * minus.imag))
         return contrast * self._over_sizes(square)
 
     def _structure(self, values: dict, median: float) -> np.ndarray:
@@ -210,9 +267,7 @@ class Pattern:
 
     def _structure_factor(self, values: dict, median: float) -> np.ndarray:
         q = self.points.q_par
-        distance = values["spacing"] * 2.0 * median
-        f = np.exp(-0.5 * (q * values["omega"] * distance) ** 2)
-        s = (1.0 - f * f) / np.maximum(1.0 - 2.0 * f * np.cos(q * distance) + f * f, 1e-12)
+        s = paracrystal(q, values["spacing"] * 2.0 * median, values["omega"])
         share = values["cluster_share"]
         if share <= 0.0:
             return s
@@ -256,4 +311,4 @@ class Pattern:
         return np.hypot(self.points.side[None, :], q_z[:, None]) ** (-power)
 
 
-__all__ = ["Pattern", "sigmoid", "sphere_shape"]
+__all__ = ["Pattern", "film_depths", "in_water_film", "paracrystal", "sigmoid", "size_nodes", "sphere_shape"]

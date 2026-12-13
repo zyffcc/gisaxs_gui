@@ -15,7 +15,10 @@ dense Au layer forms near α_c(Au) = 0.44° (the Sputter library lists the dense
 Conventions shared with ``render.py`` (this module is its loop-by-loop reference): the water film is always in the
 stack, at least 0.1 nm thick (adsorbed water; even 0.1 nm moves the reflected wave enough to change |A|² by a few
 per cent at interference minima, so it is not switched off); a surface particle is "in the water film" with the
-weight σ((h_w − 2R̄)/1 nm) and "on top of it" with the rest.
+weight σ((h_w − 2R̄)/1 nm) σ((h_w − 2R)/1 nm) and "on top of it" with the rest (version 4: radius by radius, so no
+sphere is in a film that does not cover it); a sphere in the CNF film lies between R below its surface and R above
+its bottom. Radii: a log-normal cut at ±3 widths on 25 nodes (``physics.ensembles.size_nodes``; version 4, was 7
+Gauss–Hermite nodes).
 """
 
 from __future__ import annotations
@@ -143,7 +146,7 @@ def render_spheres(p: dict, grid: Grid, alpha_i_deg: float, substrate: str, bare
 
     pops = []
     for tag in ("small", "large"):
-        radii, weights = en.lognormal(p[f"R_{tag}"], p[f"s_{tag}"], 7)
+        radii, weights = en.lognormal(p[f"R_{tag}"], p[f"s_{tag}"])
         volume = float(np.sum(weights * 4.0 / 3.0 * np.pi * radii ** 3))
         pops.append((tag, radii, weights, p[f"h_{tag}"] / volume, p[f"R_{tag}"]))
 
@@ -158,14 +161,16 @@ def render_spheres(p: dict, grid: Grid, alpha_i_deg: float, substrate: str, bare
     q_par = torch.sqrt(qx * qx + qy * qy)
     deposit = torch.zeros(qx.shape, dtype=torch.float64)
     for tag, radii, weights, number, median in pops:
-        # surface population: in the water film (weight w_in) or on top of it, radius by radius
-        w_in = 1.0 / (1.0 + math.exp(-(h_w - 2 * median) / 1.0))
+        # surface population: in the water film (weight w_in) or on top of it: in the film when it covers the median
+        # sphere, and then a sphere it does not cover is on top (version 4)
+        w_pop = 1.0 / (1.0 + math.exp(-min(max((h_w - 2 * median) / 1.0, -700.0), 700.0)))
         c_top = complex(au.delta, -au.beta)
         c_wet = complex(au.delta - water.delta, -(au.beta - water.beta))
         msq = torch.zeros(qx.shape, dtype=torch.float64)
         mean_a = torch.zeros(qx.shape, dtype=torch.complex128)
         for radius, wr in zip(radii, weights):
             r = float(radius)
+            w_in = w_pop / (1.0 + math.exp(-min(max((h_w - 2 * r) / 1.0, -700.0), 700.0)))
             ff = lambda qz, r=r: shapes.sphere(qx, qy, qz, r)  # noqa: E731
             a_top = c_top * en._coherent(en._channels(inc, ex, 0, r), ff)
             a_wet = c_wet * en._coherent(en._channels(inc, ex, water_layer, -h_w + r), ff)
@@ -181,10 +186,11 @@ def render_spheres(p: dict, grid: Grid, alpha_i_deg: float, substrate: str, bare
         if cnf and surface < 1.0:
             film = mix({"cellulose": p["cnf_solid"], "water": (1 - p["cnf_solid"]) * p["pore_water"]}, energy)
             contrast_in = complex(au.delta - film.delta, -(au.beta - film.beta))
-            z, wz = en.depth_nodes(p["cnf_thickness"], p["depth"], median, 6)
-            z = z + float(inc.top[cnf_layer])  # relative to the film top
-            msq_in, _ = en.spheres(inc, ex, cnf_layer, z, wz, qx, qy, radii, weights, contrast_in)
-            deposit += (1 - surface) * number * msq_in
+            for radius, wr in zip(radii, weights):  # every sphere inside the film: its own depth range
+                z, wz = en.depth_nodes(p["cnf_thickness"], p["depth"], float(radius), 6)
+                z = z + float(inc.top[cnf_layer])  # relative to the film top
+                msq_in, _ = en.spheres(inc, ex, cnf_layer, z, wz, qx, qy, [radius], [1.0], contrast_in)
+                deposit += (1 - surface) * number * wr * msq_in
 
     # the bare frame: before the first pulse (dry CNF or bare Si, no deposit)
     cnf_bare = (bare_amp["cnf_solid0"], bare_amp["cnf_thickness0"], 0.0, 0.0) if cnf else None

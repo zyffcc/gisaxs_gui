@@ -4,6 +4,10 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
 
 ## 0.2.0 — unreleased (pre-release)
 
+- **2D Prediction: wide size distributions are averaged correctly, and every sphere lies inside its layer** (*Physics and Methods* 13.4, The deposit). The log-normal radii are cut at ±3 widths and averaged over 25 radii instead of 7; with 7, the mean intensity of a size width of 0.4–0.5 was off by a quarter to a third. A sphere larger than the water film lies on top of it, and a sphere in the cellulose film lies inside the film. A fit takes about twice as long. The model is now version 4: networks trained for version 3 are not accepted; train them again with `tools/ml2d/`.
+
+- **2D fits of a layered sample, from scripts** (*Physics and Methods* 13.6). Spheres or spheroids in any layer of a stack you describe (films with δ, β and thickness), fitted on the whole pattern of one frame with intervals; the resolution along the exit angle can have a tail, and the exit angles an offset. On the public GALAXI frame the whole pattern fixes the particles' aspect ratio and distance, which the Yoneda cut leaves open (`tools/benchmarks/galaxi_2d.py`). The window does not offer it.
+
 - **Sputter ▸ Analyze: Refine takes about a third less time again for Cu and Ag on polymer films** (analysis package ba1eb443; *Physics and Methods* 12.1, Partial Jacobian of the start variants). The start variants of the joint fit recompute, in most steps, only the derivatives that matter and take 20 instead of 15 evaluations. On simulated scans with a known time path the errors against the truth are those of the full Jacobian; like the fast sums, it can end single windows at another solution. `analysis.json` and the export's `METHODS.md` record the setting (`variant_jacobian`); the package's `analyze --full-jacobian` keeps the full Jacobian. Full is unchanged.
 
 - **Sputter ▸ Analyze: Refine is several times faster for Cu and Ag on polymer films** (analysis package 5981b93a; *Physics and Methods* 12.1, Fast sums). The refinement evaluates the model's grain sums with fast sums: the Bessel functions come from a spline in the radius, and the sum over the depths is taken on a small basis of depth functions, so the sum over the sizes is done once per q instead of once per exit angle. The model is the same to rounding. Because the refinement stops after a fixed number of steps, single windows can end at another solution than with the exact sums; on 2000 simulated windows the median errors against the truth are the same, and the 90th percentile of the errors of grain radius and spacing is up to 5 % larger. `analysis.json` and the export's `METHODS.md` record the sums (`sums`); the package's `analyze --exact-sums` uses the exact sums. Si, TiO₂, Quick and Full use the exact sums.
@@ -1518,9 +1522,10 @@ hold.
   value.
 - **SEM sizes depend on the segmentation**, and the default StarDist weights are trained on cell nuclei, not
   SEM. The scale is never read from the image.
-- **2D Prediction on cellulose films: a fit can be wrong without a warning.** In simulated tests 4 of 12 fits with a
-  start close to the truth ended at a wrong state, all below the 10 % limit (on silicon one of 14; *Physics and
-  Methods* 13.4). Use frames at several angles and compare neighbouring states, the residual and other solutions. It
+- **2D Prediction: a fit can be wrong without a warning.** In simulated tests 2 of 12 fits on cellulose films with a
+  start close to the truth ended at a wrong state, and 2 of 8 on silicon, all below the 10 % limit (*Physics and
+  Methods* 13.4). An interval can be far too narrow for a water film below about 1 nm and for the median radius and
+  width of a broad size distribution. Use frames at several angles and compare neighbouring states, the residual and other solutions. It
   also needs the dry film as measured: 200 nm and 70 % are assumed without it (the page says so), and a wrong film
   makes wrong values without a warning.
 - **2D Prediction models gold spheres only and has been checked with simulated data only**, not against an independent

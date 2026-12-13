@@ -141,6 +141,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [13.3 Format Converter](#133-format-converter)
   - [13.4 2D Prediction: spray runs (Labs)](#134-2d-prediction-spray-runs-labs)
   - [13.5 Trainset Build (Labs)](#135-trainset-build-labs)
+  - [13.6 A layered sample in 2D (scripts)](#136-a-layered-sample-in-2d-scripts)
 - [14. Provenance and reproducibility](#14-provenance-and-reproducibility)
   - [14.1 Sources of a curve on the detector](#141-sources-of-a-curve-on-the-detector)
   - [14.2 The record `<stem>_analysis.json`](#142-the-record-stem_analysisjson)
@@ -4812,12 +4813,20 @@ c₊ = E_i⁻E_f⁻ + E_i⁺E_f⁺,   c₋ = E_i⁺E_f⁻ + E_i⁻E_f⁺,   q±�
 
 Δδ, Δβ are those of gold less those of layer j, and q_∥ contains q_x. A sphere on the surface is either in the water
 film, with its centre at R above the solid surface, or dry on top of it. The two are blended without a switch, with
-the weight w = 1/(1 + exp(−(h_w − 2R̄)/1 nm)): A = w A_water + (1 − w) A_vacuum.
+the weight w(R) = σ((h_w − 2R̄)/1 nm) σ((h_w − 2R)/1 nm), σ(x) = 1/(1 + e^(−x)): A = w A_water + (1 − w) A_vacuum.
+The film holds a population when it covers its median sphere, and a sphere it does not cover is on top of it, so the
+fields of the film are never taken outside it.
 
-**The deposit.** Two populations (small and large) have log-normal radii of median R̄ and width s, averaged over 7
-Gauss–Hermite nodes. Their amounts are thicknesses h of compact gold, so that there are h/⟨V⟩ spheres per area. A share σ_s of
-the gold is on the surface (1 on silicon); the rest is in the CNF film with a density ∝ exp(z/ℓ) below its surface,
-without interference. For each population the decoupling approximation (Kotlarchyk & Chen, 1983) gives
+**The deposit.** Two populations (small and large) have log-normal radii of median R̄ and width s, cut at ±3s in ln R
+(as SasView does by default). The averages run over 25 radii R̄ e^(sx), x = −3, −2.75, …, 3, weighted by the normal
+density (trapezoidal rule). The intensity of a wide distribution comes from its large spheres (∝ R⁶ at small q) and
+oscillates with qR. Gauss–Hermite nodes sample this too coarsely: 7 of them put the mean intensity off by up to 24 %
+at s = 0.4 and 33 % at s = 0.5. The 25 nodes are within a few per cent of finer steps at s = 0.5 and much closer at
+smaller widths. Their amounts are thicknesses h of compact gold, so that there are h/⟨V⟩ spheres per area. A share
+σ_s of the gold is on the surface (1 on silicon); the rest is in the CNF film with a density ∝ exp(z/ℓ) below its
+surface, without interference. A sphere of radius R lies with its centre between R below the film's surface and R
+above its bottom (6 Gauss–Legendre nodes for each radius; in the middle of the film if the sphere is thicker than
+the film). For each population the decoupling approximation (Kotlarchyk & Chen, 1983) gives
 
 ```text
 D = Σ (h/⟨V⟩) {σ_s [⟨|A|²⟩ + |⟨A⟩|² (S − 1)] + (1 − σ_s) ⟨|A|²⟩_film},   S = (1 − c) S_p + c S_f      (13.36)
@@ -4954,37 +4963,47 @@ within 2 % of the one reached from the truth itself. The table uses seeds 101 on
 
 | Substrate and start | Found | Not found: above / below 10 % | Values of found states in their 68 % interval | Median time of a fit |
 |---|---:|---:|---:|---:|
-| Si, every z off by 0.3 (σ, random) | 7 of 8 | 0 / 1 | 76 % | 13 s |
-| Si, no start | 5 of 6 | 1 / 0 | 78 % | 26 s |
-| CNF, every z off by 0.3 (σ, random) | 8 of 12 | 0 / 4 | 78 % | 1.7 min |
-| CNF, no start | 3 of 6 | 3 / 0 | 87 % | 3.4 min |
+| Si, every z off by 0.3 (σ, random) | 6 of 8 | 0 / 2 | 67 % | 72 s |
+| Si, no start | 5 of 6 | 0 / 1 | 84 % | 95 s |
+| CNF, every z off by 0.3 (σ, random) | 10 of 12 | 0 / 2 | 83 % | 6.8 min |
+| CNF, no start | 3 of 6 | 0 / 3 | 75 % | 9.8 min |
 
-- **On CNF films a wrong fit is often not marked.** The four below the limit had model errors of 1.6–6.6 % and values
-  up to more than 1000 σ from the truth; only one named another solution. Found states have model errors of at most
-  2.5 %, but a real sample has a model error of its own, so this does not tell them apart.
-- Their values lay within 2.3 σ of the truth on CNF (4.9 σ on Si), except on one CNF film: there the fit took another
-  solution whose misfit was 0.4 % higher, with values up to 50 σ away, and named another solution.
-- The intervals are Wald errors and somewhat wider than needed where a state is found.
-- **A wrong dry film is not marked either.** Told 60 % and 230 nm instead of 70 % and 200 nm, four of these CNF fits
-  found the best state for that film at model errors of at most 1.4 %, but only 56 % of the values lay in their
-  interval (85 % with the right film), some up to 13 σ away.
-- The same model makes and fits the data, so this checks the fit, not the physics. The times are from a computer (Intel
-  Core i9-13900HX) that other programs also used.
+- **A wrong fit is not marked.** All eight fits that ended at a wrong state stayed below the 10 % limit, with model
+  errors of 1.9–6.5 % and values up to more than 1000 σ from the truth; two of them named another solution. Found
+  states have model errors of at most 1.9 %, and a real sample has a model error of its own, so this does not tell
+  them apart.
+- In 20 of the 24 found states every value lay within 2 σ of the truth; 79 % of all values of found states lay in
+  their 68 % interval. The intervals are Wald errors, and along a bent valley they can be far too narrow:
+  - A water film below about 1 nm lies along such a valley with the gold's depth profile and the thickness of the CNF
+    film. On three noise draws of one dry film (0.12 nm), the fit put the water at 0.19, 0.19 and 0.53 nm, the last
+    14 σ away by its interval.
+  - The median radius and width of a broad population can trade against each other. On two silicon films the large
+    population's median radius came out 12 % and 28 % low (16.5 nm for 18.7 nm, 16.9 nm for 23.6 nm) and its width
+    larger (0.41 for 0.37, 0.46 for 0.37), at the same misfit and 60 σ away by its interval.
+  - A length beyond the largest the cells resolve (2π/0.02 nm⁻¹ ≈ 310 nm) is not determined: on one CNF film the
+    clusters' ξ came out 272 nm for 1380 nm (10 σ).
+- **A wrong dry film is not marked either.** Told 60 % and 230 nm instead of 70 % and 200 nm, three of four CNF fits
+  found the best state for that film at model errors of at most 1.1 % (the fourth ended at a wrong state, as it does
+  with the right film), but only 50 % of their values lay in their interval (85 % with the right film), some up to
+  14 σ away.
+- The same model makes and fits the data, so this checks the fit, not the physics. The times are from a computer
+  (Apple M1 Pro) that ran nothing else.
 
 *Speed* (`tools/benchmarks/spray_run.py`, the same computer, idle): `tools/beamline_sim.py` wrote Pilatus 2M frames for
 CNF, ten a second after each pulse. With a network of the released size and random weights (so only its speed means
-anything), the estimate was there 0.41 s after a frame was written (median; at most 0.8 s, all within 1 s), after the 12
-frames from before, which took up to 3.1 s. Four angles were ranked in 1.9 s (median; at most 2.9 s). With fits instead of
-the network, a state was there after 0.17 s (at most 0.4 s) while fits of about 2.7 min ran beside it.
+anything), the estimate was there 0.25 s after a frame was written (median; at most 0.63 s, all within 1 s), after the 12
+frames from before, which took up to 2.1 s. Four angles were ranked in 5.1 s (median; at most 5.6 s). With fits instead of
+the network, a state was there after 0.12 s (at most 0.32 s) while fits of about 5.5 min ran beside it.
 
 **What it does not do.**
 
 - Other shapes (rods, wires), correlation between the two populations, stacked spheres and roughness of the films are
   not modelled. Nor are a ring around the specular spot or a shifted Yoneda band; where they occur they raise f̂.
 - The gold amounts are relative while the intensity scale is not calibrated.
-- **On CNF films a fit can end at a wrong state without a warning**: 4 of 12 simulated fits from a start did, all
-  below the 10 % limit (see the checks). Enter the measured dry film, use frames at several angles, and compare
-  neighbouring states and other solutions before using a value.
+- **A fit can end at a wrong state without a warning**: of the simulated fits, 2 of 12 from a start and 3 of 6
+  without one did on CNF films, 2 of 8 and 1 of 6 on silicon, all below the 10 % limit (see the checks). Enter the
+  measured dry film, use frames at several angles, and compare neighbouring states and other solutions before using a
+  value.
 - The share b of the bare frame that the sample cannot change has the same pattern as the rest of it. On simulated bare
   frames with 40 % of scattering along the beam, whose pattern differs, the substrate's part was off by about 20 %
   (rms) however the smear was applied.
@@ -5002,6 +5021,95 @@ derivation: `tools/ml2d/` (`DERIVATION.md`).
 
 This workspace has been removed from GIMaP; existing research files are not changed. The networks of 2D Prediction
 are trained with `tools/ml2d/` (section 13.4).
+
+### 13.6 A layered sample in 2D (scripts)
+
+**Purpose.** The model of section 13.4 for a sample that the user describes: a stack of layers and one population of
+particles in one of them. A fit to one frame gives the particles' size, shape and arrangement with intervals, from
+the whole pattern instead of a cut. It is used from scripts (`layered.py`, `layered_fit.py`). The GALAXI frame of the
+external data is its check (`tools/benchmarks/galaxi_2d.py`, below). Lengths are in nm, q in nm⁻¹, angles in degrees.
+
+**The sample.** Vacuum on top, films of given δ, β and thickness, and a substrate. The particles are spheres or
+spheroids of in-plane radius R and half-height εR, with log-normal radii of median R̄ and width s, cut and averaged as
+in 13.4 (25 radii; s = 0: one size). They lie in one layer, the host: on the surface (in vacuum), in a film or in the
+substrate. They rest on the host's lower interface or hang from its upper one, and may be raised from there by a lift
+h. Every particle is taken to lie inside its layer: its scattering uses the fields of the host at its centre. The
+thickness of a film and a factor on its δ and β can be fitted.
+
+**One particle.** Equation (13.35) with the spheroid's form factor and the host as the medium:
+
+```text
+A = (Δδ − iΔβ) V [c₊ Φ(x₊) + c₋ Φ(x₋)],   x±² = q_∥²R² + (k_f ± k_i)² ε²R²,   V = 4πεR³/3        (13.44)
+```
+
+with k_i, k_f, c₊ and c₋ those of the host layer. ε = 1 is the sphere.
+
+**The pattern.** The decoupling approximation over the sizes and a radial paracrystal of mean distance D and relative
+disorder ω (13.37, with a = D; without D the particles are dilute):
+
+```text
+I = ⟨|A|²⟩ + |⟨A⟩|² (S_p − 1)                                                                          (13.45)
+m = N [κ (K ∗ I)(α_f + Δα_f) + c]                                                                       (13.46)
+```
+
+N is the number of pixels of a cell, κ a scale and c a flat background per pixel. The resolution K along the exit
+angle is a Gaussian core of width σ_c and, if wanted, a broader Gaussian tail of width σ_t with the share p_t. Δα_f
+is a constant offset of the exit angles (an error in the direct beam's height or in α_i), applied to the fields and
+to q_z.
+
+**The fit.** For given shape parameters κ and c (both ≥ 0) follow by weighted linear least squares. The shape
+parameters minimise
+
+```text
+χ² = Σ (Y − m)² / (m + (0.05 m)²)                                                                      (13.47)
+```
+
+(counting noise and a 5 % model error) by Levenberg–Marquardt in the logit of each parameter's position in its box,
+with derivatives by finite differences. The fit starts from every start given and keeps the best end. The intervals
+come from the curvature of χ² at the end and are widened by √(χ²/ν) where χ²/ν > 1.
+
+**Check on a measured frame** (`tools/benchmarks/galaxi_2d.py`). The GALAXI frame of the external data (section 9.10;
+λ = 0.134 nm, α_i = 0.463°) with BornAgain's sample: Si, PTFE 22.1 nm, HMDSO 18.5 nm and Ag particles resting on the
+bottom of the HMDSO, with BornAgain's indices at this wavelength. The cells are rows of one pixel in α_f from 0.05° to
+1.6° and logarithmic columns of |q_y| from 0.08 to 1.2 nm⁻¹ (at least two pixels wide): 13,485 cells, without the
+module gaps, a disc of 12 pixels around the specular spot and the specular rod (α_f 0.40–0.53°, |q_y| < 0.12 nm⁻¹).
+
+| Model | χ²/ν | R̄ (nm) | s | ε | D (nm) | ω |
+|---|---:|---:|---:|---:|---:|---:|
+| spheres | 17.1 | 1.19 | 0.72 | 1 | 69.1 | 0.20 |
+| spheroids | 4.25 | 1.61 | 0.65 | 0.652 | 67.3 | 0.26 |
+| spheroids, core and tail, Δα_f | 2.72 | 1.30 | 0.73 | 0.691 | 68.2 | 0.25 |
+| BornAgain's particles, one size | 114.5 | 5.75 | 0 | 1 | 53.6 | 0.196 |
+| the same, ε free | 43.8 | 5.75 | 0 | 0.637 | 53.6 | 0.196 |
+| BornAgain's particles, s = 0.4 | 38.5 | 5.75 | 0.4 | 1 | 53.6 | 0.196 |
+| the same, ε free | 18.5 | 5.75 | 0.4 | 0.555 | 53.6 | 0.196 |
+
+With a free ε the particles come out oblate (ε 0.55–0.69) in every fit. The resolution of the third row has a core of
+0.010°, a tail of 0.043° with a share of 0.52 and an offset Δα_f = −0.010°; the others have one Gaussian (0.022–0.031°).
+The fitted size distributions are wide, and their large particles carry the intensity: the largest radius of the cut
+distribution, R̄ e^(3s), is 11.4 and 11.6 nm in the two spheroid fits. Most of the remaining misfit lies along the Yoneda band,
+which is narrower in the frame than any of these resolutions makes it.
+
+*The whole pattern against a cut.* The spheroid fit (second row) with counting noise, two draws, was fitted again from
+a grid of starts: on the whole map (8 starts) and on the Yoneda rows alone (α_f 0.169–0.192°, the rows of Analyze's
+cut, 200 cells; 16 starts, the smear known).
+
+- On the map every start ended at one solution, with every value within 2.2 σ of the truth: ε 0.6498 and 0.6497
+  (true 0.6518, intervals ± 0.001), D 67.9 and 67.7 nm (true 67.3 nm, ± 0.5 nm). The next distinct end was higher by
+  183 and 312 in χ².
+- On the cut, ends with ε from 0.69 to 1.16 and D from 23 to 1139 nm lay within 0.4–10 in χ² of the best. On one draw
+  the best end was the true solution (ε 0.685 ± 0.03, D 67.5 ± 1.9 nm); on the other it was another one (ε 1.09,
+  D 135 nm), with the truth far outside its intervals.
+
+The intensity along α_f at many q_∥ fixes the particles' height and the distance between them, which a single cut
+leaves open.
+
+**What it does not do.** One population of particles in one layer; no roughness or diffuse scattering of the
+interfaces; a particle is not checked to lie inside its layer; one frame at a time; the window does not offer it.
+
+Implementation: `src/gimap/features/prediction/domain/spray/layered.py` ((13.44)–(13.46)), `layered_fit.py` (13.47);
+`tests/test_layered_sample.py` (the model of 13.4 for its own sample to 10⁻⁹, the spheroid against its volume
+integral, a simulated fit).
 
 ## 14. Provenance and reproducibility
 

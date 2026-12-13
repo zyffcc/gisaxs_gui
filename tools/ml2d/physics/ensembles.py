@@ -23,10 +23,23 @@ _HD_X, _HD_W = np.polynomial.legendre.leggauss(64)
 _HD_X, _HD_W = 0.5 * (_HD_X + 1.0), 0.5 * _HD_W
 
 
-def lognormal(median: float, width: float, nodes: int = 9) -> tuple[np.ndarray, np.ndarray]:
-    """Radii and number weights of a log-normal distribution (Gauss–Hermite in ln R)."""
-    x, w = np.polynomial.hermite_e.hermegauss(nodes)
-    return median * np.exp(width * x), w / w.sum()
+SIZE_SPAN, SIZE_SPACING = 3.0, 0.25
+
+
+def size_nodes(span: float = SIZE_SPAN, spacing: float = SIZE_SPACING) -> tuple[np.ndarray, np.ndarray]:
+    """x and number weights of a log-normal cut at ±``span`` widths: steps of ``spacing`` in x = ln(R/R̄)/s, weighted by
+    the normal density (trapezoidal). Gauss–Hermite nodes sample the large spheres, which carry the intensity of a
+    wide distribution (∝ R⁶ at small q) and oscillate with qR, too coarsely (version 4 of family "spheres")."""
+    x = np.arange(-span, span + 1e-9, spacing)
+    w = np.exp(-0.5 * x * x)
+    w[[0, -1]] *= 0.5
+    return x, w / w.sum()
+
+
+def lognormal(median: float, width: float) -> tuple[np.ndarray, np.ndarray]:
+    """Radii and number weights of a log-normal distribution cut at ±3 widths (``size_nodes``)."""
+    x, w = size_nodes()
+    return median * np.exp(width * x), w
 
 
 # ------------------------------------------------------------------------------------ interference functions
@@ -136,8 +149,10 @@ def wires(incident: Fields, exit_: Fields, layer: int, height, qx, qy, radii, we
 
 def depth_nodes(film_thickness: float, length: float, radius: float, nodes: int = 8):
     """Centre heights (film top at 0, negative inside) and weights of p(z) ∝ exp(z/ℓ) on [−t_f + R, −R]
-    (Gauss–Legendre)."""
+    (Gauss–Legendre); a sphere thicker than the film sits in its middle."""
     lo, hi = -film_thickness + radius, -radius
+    if lo > hi:
+        lo = hi = -0.5 * film_thickness
     x, w = np.polynomial.legendre.leggauss(nodes)
     z = 0.5 * (hi - lo) * x + 0.5 * (hi + lo)
     density = np.exp(z / max(length, 1e-3))

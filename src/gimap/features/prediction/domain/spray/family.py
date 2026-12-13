@@ -4,7 +4,7 @@ Two populations of spheres, each log-normal in radius: on the surface (or in the
 paracrystal or — a share of them — in mass-fractal clusters; on a cellulose film the rest has gone into the film with
 a density ∝ exp(z/ℓ). A network and a fit work with each parameter's position u ∈ [0, 1] in its box, through
 z = logit u; ``log`` boxes are even in the logarithm. The boxes are those of the training tools' family "spheres",
-version 3 (``tools/ml2d/families.py``).
+version 4 (``tools/ml2d/families.py``; version 4 has the boxes of version 3 and the sizes of ``pattern.py``).
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-FAMILY, VERSION = "spheres", 3
+FAMILY, VERSION = "spheres", 4
 
 
 @dataclass(frozen=True)

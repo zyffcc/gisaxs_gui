@@ -17,6 +17,7 @@ data of a sample.
 | Family "spheres" (§7: A, B) | `families.py` (loop reference), `render.py` (vectorised, differentiable) | equal to 10⁻¹⁵, gradients equal to finite differences to 4 × 10⁻⁷ |
 | Family "spheres", version 2 | + a share c of the surface particles in mass-fractal clusters (§5.4: c, d_f, ξ), wider size widths, the horizon (α_f ≲ 0.03°) masked in training | a first fit to a measured spray frame: clusters lowered the misfit clearly, stacked particles and a wider exit-angle smear did not; 20 parameters on CNF, 15 on Si |
 | Family "spheres", version 3 | version 2 with wider boxes: small-population width to 0.5, the large population from 8 nm (was 18) with width to 0.5, exit-angle smear to 0.05° | fits to the ends of the cycles of a measured spray run: with the version-2 boxes the large population sat at its lower edge (and on some cycles the size width and the smear at theirs); with these boxes the fits stay inside, with a second, larger population (aggregates). The misfit barely changes: the reason is that the training boxes must hold the measured states |
+| Family "spheres", version 4 | version 3 with the sizes and the positions of version 4: log-normal radii cut at ±3 widths on 25 nodes (x = −3, −2.75, …, 3 in ln(R/R̄)/s, normal-density weights, trapezoidal) instead of 7 Gauss–Hermite nodes; a sphere's water weight σ((h_w − 2R̄)/1 nm) σ((h_w − 2R)/1 nm), so a sphere the water film does not cover is on top of it; a sphere in the CNF film between R below its surface and R above its bottom, radius by radius (`physics/ensembles.size_nodes`, `depth_nodes`) | the intensity of a wide distribution comes from its large spheres (∝ R⁶ at small q): with 7 nodes the mean was off by 24 % at s = 0.4 and 33 % at s = 0.5; denser nodes over the whole Gaussian took the fields of a layer far outside it (water and CNF channels growing by orders of magnitude). The vectorised renderer equals the loop reference to 10⁻¹², GIMaP's numpy model the renderer to 10⁻⁷ (`tests/data/spray_model_reference.json`) |
 | Fisher bounds (§8) | `fisher.py` | result below |
 | Shards, network, training, evaluation | `simulate.py`, `network.py`, `train.py`, `evaluate.py`, `maxwell/` | end-to-end on CPU; shards on Maxwell GPUs (0.3 s per state and four angles on a V100) |
 | Refinement (§7, Output) | `refine.py` | in test |
@@ -25,7 +26,8 @@ data of a sample.
 
 Convention found while checking: a water film of even 0.1 nm moves the reflected wave enough to change |A|² by a few
 per cent at interference minima, so the water film is always in the stack (at least 0.1 nm, adsorbed water) and
-particles are blended between "in the film" and "on top" with σ((h_w − 2R̄)/1 nm) — no switch anywhere in the model.
+particles are blended between "in the film" and "on top" with σ((h_w − 2R̄)/1 nm) — no switch anywhere in the model
+(version 4: times σ((h_w − 2R)/1 nm) radius by radius, so no sphere is taken in a film that does not cover it).
 BornAgain 24 places a particle with its bottom on the *bottom* interface of its layer (found by comparison;
 `checks/bornagain_cases.py` says how).
 

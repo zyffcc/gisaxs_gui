@@ -16,12 +16,13 @@ import numpy as np
 import torch
 
 from .physics import bare as bare_terms
+from .physics.ensembles import size_nodes
 from .physics.optics import decrement, k0 as k0_of
 from .physics.stack import Fields, parratt
 
 ENERGY_KEV = 10.0
 SIO2_NM = 1.5
-_HX, _HW = np.polynomial.hermite_e.hermegauss(7)
+_HX, _HW = size_nodes()
 _LX, _LW = np.polynomial.legendre.leggauss(6)
 
 
@@ -100,7 +101,7 @@ def render(p: dict, af, qx, qy, alpha_i_deg: float, substrate: str, bare_frame, 
     k = k0_of(energy)
     ai = torch.tensor(math.radians(alpha_i_deg), dtype=torch.float64)
     cnf = substrate == "cnf"
-    hx, hw = torch.tensor(_HX, dtype=torch.float64), torch.tensor(_HW / _HW.sum(), dtype=torch.float64)
+    hx, hw = torch.tensor(_HX, dtype=torch.float64), torch.tensor(_HW, dtype=torch.float64)
     water = torch.clamp(p["water_film"], min=0.1)
     surface = p["surface"] if cnf else torch.ones((), dtype=torch.float64)
     au = m["Au"]
@@ -142,7 +143,8 @@ def render(p: dict, af, qx, qy, alpha_i_deg: float, substrate: str, bare_frame, 
         w_stack = torch.tensor([1.0, 0.0, 0.0, 0.0], dtype=torch.float64)
     deposit = 0
     for radii, number, median, _v in pops:
-        w_in = torch.sigmoid((water - 2 * median) / 1.0)
+        # in the film when it covers the median sphere; a sphere it does not cover is on top (version 4)
+        w_in = torch.sigmoid((water - 2 * median) / 1.0) * torch.sigmoid((water - 2 * radii) / 1.0)
         a_wet = _amplitude(*_channels(inc, ex, 1, -water + radii), q_par2, radii) * contrast_w
         msq, ma2 = 0, 0
         for j in range(4):
@@ -188,16 +190,24 @@ def render(p: dict, af, qx, qy, alpha_i_deg: float, substrate: str, bare_frame, 
         else:
             deposit = deposit + surface * number * (msq - ma2 + ma2 * structure(q_par))
         if cnf:
-            top = inc.top[2]
-            lo, hi = -p["cnf_thickness"] + median, -median
-            zn = 0.5 * (hi - lo) * torch.tensor(_LX, dtype=torch.float64) + 0.5 * (hi + lo)
-            wz = torch.tensor(_LW, dtype=torch.float64) * torch.exp(zn / torch.clamp(p["depth"], min=1e-3))
-            wz = wz / wz.sum()
-            channels, ki, kf = _channels(inc, ex, 2, top + zn)
-            channels = [(c[..., :, None], a, bb) for c, a, bb in channels]          # (G…, n_z, 1)
+            # every sphere inside the film: its centre between −t + R and −R (the middle when 2R > t)
+            top, thickness = inc.top[2], p["cnf_thickness"]
+            lo, hi = -thickness + radii, -radii
+            inside = lo <= hi
+            lo, hi = torch.where(inside, lo, -0.5 * thickness), torch.where(inside, hi, -0.5 * thickness)
+            lx = torch.tensor(_LX, dtype=torch.float64)[:, None]
+            zn = 0.5 * (hi - lo) * lx + 0.5 * (hi + lo)                                # (n_z, n_r)
+            wz = torch.tensor(_LW, dtype=torch.float64)[:, None] * torch.exp(zn / torch.clamp(p["depth"], min=1e-3))
+            wz = wz / wz.sum(0, keepdim=True)
+            channels, ki, kf = _channels(inc, ex, 2, top + zn.reshape(-1))
             contrast_in = (au.delta - film_d) - 1j * (au.beta - film_b)
-            a_in = _amplitude(channels, ki, kf, q_par2, radii) * contrast_in       # (G…, n_z, n_r)
-            msq_in = (wz[:, None] * hw[None, :] * a_in.abs() ** 2).sum((-1, -2))
+            a_in = 0
+            for coefficient, a, bb in channels:                                      # coefficient (G…, n_z·n_r)
+                qz = a * ki + bb * kf
+                ff = _sphere_ff((q_par2 + qz * qz)[..., None], radii)                # (G…, n_r)
+                a_in = a_in + coefficient.reshape(*coefficient.shape[:-1], *zn.shape) * ff[..., None, :]
+            a_in = a_in * contrast_in                                                # (G…, n_z, n_r)
+            msq_in = (wz * hw[None, :] * a_in.abs() ** 2).sum((-1, -2))
             deposit = deposit + (1 - surface) * number * msq_in
 
     # field ratio g of the layer that scatters in the bare frame: now (water, deposit layer, CNF with Au) vs bare
