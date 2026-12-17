@@ -21,13 +21,14 @@ from PyQt5.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QSizePolicy,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
-from .detector_display import _colormap, _image_item_class, display_array, display_image, display_levels
+from .detector_display import _colormap, _image_item_class, colormap_swatch, display_array, display_image, display_levels
 from .image_clip import ImageClip
 from .levels import LevelControl, level_bar
 from .marks import DETECTOR_MARKS, MarkLayers
@@ -104,11 +105,26 @@ class DetectorView(QWidget):
         for key, title in DETECTOR_MARKS:
             self.marks.add_layer(key, title)
         self.marks_button = self.marks.menu_button(self)
-        for widget in (self.log_check, self.colormap_combo, self.auto_levels_button, self.zoom_button, self.fit_button,
-                       self.marks_button):
+        # The colour map is chosen in the Levels ▾ panel; the button shows it as a small strip.
+        self.levels.add_choice("Colour map", self.colormap_combo)
+        self.auto_levels_button.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        for widget in (self.log_check, self.auto_levels_button, self.zoom_button, self.fit_button, self.marks_button):
             controls.addWidget(widget)
         self._compact: Optional[bool] = None
         self._icons = IconTools(self, {"zoom": self.zoom_button, "fit": self.fit_button, "marks": self.marks_button})
+        self._overflow: list[QToolButton] = []
+        """Menu buttons of the toolbar that a narrow view shows in its “⋯” menu (``add_overflow``)."""
+        self.more_button = QToolButton(self)
+        self.more_button.setObjectName("detectorViewMore")
+        self.more_button.setText("⋯")
+        self.more_button.setPopupMode(QToolButton.InstantPopup)
+        more_menu = QMenu(self.more_button)
+        more_menu.aboutToShow.connect(lambda: self._fill_more(more_menu))
+        self.more_button.setMenu(more_menu)
+        self.more_button.hide()
+        from ..i18n import language_changed
+
+        language_changed().connect(self._language_changed)  # the “⋯” tooltip names the buttons in it
         controls.addStretch(1)
         controls.addWidget(self.title_label)
         layout.addLayout(controls)
@@ -343,9 +359,39 @@ class DetectorView(QWidget):
             self.image_item.setLevels(levels)
             self.color_bar.set_levels(levels)
 
+    def add_overflow(self, button: QToolButton) -> None:
+        """``button`` (a menu button already in the toolbar) moves into the “⋯” menu while the view is narrow, as the
+        options of a narrow curve plot do. Its menu opens there as a submenu with the button's text."""
+        self._overflow.append(button)
+        if self.toolbar_layout.indexOf(self.more_button) < 0:
+            self.toolbar_layout.addWidget(self.more_button)
+        self._show_overflow()
+
+    def _show_overflow(self) -> None:
+        narrow = bool(self._compact)
+        for button in self._overflow:
+            button.setVisible(not narrow)
+        self.more_button.setVisible(narrow and bool(self._overflow))
+        names = ", ".join(button.text().replace("&", "") for button in self._overflow)
+        self.more_button.setToolTip(names)
+
+    def _language_changed(self, _language: str) -> None:
+        try:
+            self._show_overflow()
+        except RuntimeError:  # the view is gone
+            pass
+
+    def _fill_more(self, menu: QMenu) -> None:
+        menu.clear()
+        for button in self._overflow:
+            submenu = button.menu()
+            submenu.setTitle(button.text())
+            menu.addMenu(submenu).setEnabled(button.isEnabled())
+
     def set_colormap(self, name: str) -> None:
         colormap = _colormap(str(name))
         self.color_bar.setColorMap(colormap)
+        self.auto_levels_button.setIcon(colormap_swatch(str(name)))
         if self.colormap_combo.currentText() != name:
             index = self.colormap_combo.findText(name)
             if index >= 0:
@@ -362,6 +408,9 @@ class DetectorView(QWidget):
             self.fit_button.setText(tr("Reset" if compact else "Fit view"))
             self.title_label.setVisible(not compact)
             self._icons.set_on(compact)
+            # Narrow: the Levels button is its colour-map strip (the name in its tooltip), Save and the like in “⋯”.
+            self.auto_levels_button.setToolButtonStyle(Qt.ToolButtonIconOnly if compact else Qt.ToolButtonTextBesideIcon)
+            self._show_overflow()
             self.color_bar.set_compact(compact)  # slim, but its handles still drag
             self.plot.getAxis("bottom").setTickDensity(0.5 if compact else 1.0)  # labels that do not run together
 

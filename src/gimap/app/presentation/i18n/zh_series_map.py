@@ -208,6 +208,12 @@ SERIES_MAP_ZH = {
     "Selected Frame's Curve as Figure…": "所选帧的曲线（图）…",
     "Selected Frame's Curve as Table…": "所选帧的曲线（表格）…",
     "Trace as Figure…": "随帧变化的曲线（图）…",
+    "Map and Trace as Figure…": "热图与曲线（一张图）…",
+    "Save Map and Trace": "保存热图与曲线",
+    "One figure for a paper: the run along x (frame, time or a logged quantity that only rises or falls), the map's "
+    "axis up, and the trace below on the same x; events as dashed lines, pauses of the run left blank":
+        "一张用于论文的图：横轴为运行进程（帧、时间，或只升或只降的记录物理量），纵轴为热图的轴，下方曲线共用同一横轴；"
+        "事件画成虚线，运行中的停顿留白",
     "Trace as Table…": "随帧变化的曲线（表格）…",
     "CSV: the value of the trace plot for every frame": "CSV：右下图里每一帧的数值",
     "Export the Frame's Curve": "导出这一帧的曲线",
@@ -251,6 +257,45 @@ SERIES_MAP_ZH = {
     "the map is drawn.":
         "在热图上标出运行中的事件（喷涂脉冲、快门打开）：一个 CSV 表，含时间列（utc、time 或 timestamp；ISO 时间），"
         "可另有标签列。运行中不断增长的文件在每次重画热图时重新读取。",
+    # -- a logged quantity as the frame axis (bindings/series_log.py)
+    "Logged quantity": "记录的物理量",
+    "Log File…": "日志文件…",
+    "Logged Quantity of the Run": "运行中记录的物理量",
+    "Logs (*.csv *.txt *.dat)": "日志 (*.csv *.txt *.dat)",
+    "No log file": "没有日志文件",
+    "{name}: {names}. Choose one under Frame axis.": "{name}：{names}。在“帧轴”中选择其一。",
+    "{column} from {name}: {n} of {total} frames": "{name} 中的 {column}：{total} 帧中的 {n} 帧",
+    "{matched} ({reasons})": "{matched}（{reasons}）",
+    "{n} before the log": "{n} 帧早于日志",
+    "{n} after the log": "{n} 帧晚于日志",
+    "{n} in a gap of the log": "{n} 帧落在日志的中断处",
+    "{n} without a time": "{n} 帧没有时间",
+    "None of the frames lies within the times of {name}: check the clock offset below, and that the log and the frames "
+    "use the same clock and time zone.":
+        "没有一帧落在 {name} 的时间范围内：请检查下面的时钟偏差，以及日志和帧是否用同一个时钟和时区。",
+    "{column} from {name}: no frame has a value, as {why}.": "{name} 中的 {column}：没有一帧有数值，因为{why}。",
+    "the frames carry no time": "这些帧没有时间",
+    "the map's first row has no absolute time (time stamp or file time)": "热图第一行没有绝对时间（时间戳或文件时间）",
+    "{column} goes up and down: the map keeps its rows in the order measured; the plot under it is drawn against "
+    "{column}, the arrows showing the direction of the run.":
+        "{column} 有升有降：热图的行保持测量顺序；下方的图以 {column} 为横轴，箭头表示运行的方向。",
+    "Could not read the log: {error}": "无法读取日志：{error}",
+    "No logged quantity: the frame axis counts frames or seconds again": "不用记录的物理量：帧轴重新按帧号或秒计数",
+    "Log clock − detector clock": "日志时钟 − 探测器时钟",
+    "The log's clock minus the detector's: when the log's clock runs 5 s ahead of the detector's, enter 5 s":
+        "日志时钟减去探测器时钟：日志时钟比探测器快 5 s 时，填 5 s",
+    "A quantity logged during the run (a stage temperature, a potential) as the frame axis: a CSV table with a clock "
+    "column (ISO times, seconds from the map's first row as time_s, or frame numbers as frame) and columns of "
+    "numbers, the unit in brackets in the column name. Each frame takes the linear interpolation of the two samples "
+    "around its time.":
+        "把运行中记录的物理量（样品台温度、电位）作为帧轴：一个 CSV 表，含时钟列（ISO 时间；以 time_s 给出的、"
+        "从热图第一行起的秒数；或以 frame 给出的帧号）和数值列，单位写在列名的括号里。每帧取其时间前后两个记录点的线性插值。",
+    "{name} has no clock column: utc, time, timestamp, datetime or date (ISO times), time_s or elapsed_s (seconds "
+    "from the map's first row), or frame.":
+        "{name} 没有时钟列：utc、time、timestamp、datetime 或 date（ISO 时间），time_s 或 elapsed_s（从热图第一行起的"
+        "秒数），或 frame。",
+    "{name} has no column of numbers besides its clock.": "{name} 除时钟列外没有数值列。",
+    "{name} holds no sample with a time.": "{name} 中没有带时间的记录。",
     "No measured point here": "这里没有测量点",
     "Non-positive value hidden on log scale": "对数显示已隐藏非正值",
 }

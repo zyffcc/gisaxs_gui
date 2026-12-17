@@ -130,6 +130,8 @@ class AnalyzePage(
         self._batch_pending = False
         self._scale_sources = {}
         self._lower_profile = "azimuthal"
+        """What Fit Peaks in a Window… was given last (``WindowSetup``): its next opening and Batch Export use it."""
+        self._peak_window_dialog = None
         self._watch_timer = QTimer(self)
         self._watch_timer.setInterval(WATCH_INTERVAL_MS)
         self._watch_timer.timeout.connect(self._watch_tick)  # looks on its own thread (``bindings/batch_watch.py``)
@@ -214,6 +216,7 @@ class AnalyzePage(
         for plot, suffix in ((self.top_plot, "upper"), (self.bottom_plot, "lower")):
             plot.saveFigureRequested.connect(lambda plot=plot, suffix=suffix: self.save_plot(plot, suffix))
             plot.saveDataRequested.connect(lambda name=suffix: self.save_plot_data(name))
+        self.fit_peaks_button.clicked.connect(self.peak_window_dialog)
         self.detector_view.set_readout(self._readout)
         # Ctrl+O / Ctrl+Shift+O are File-menu shortcuts of the main window.
         for keys, slot in (
@@ -450,6 +453,12 @@ class AnalyzePage(
         if analysis.reduction is not None:
             self._offer_last_setup()
         self._batch_when_ready(analysis)
+
+    def peak_window_dialog(self):
+        """Fit Peaks in a Window… for the frame shown (the Curves tab, the Analyze menu)."""
+        from .peak_window_dialog import open_peak_window
+
+        return open_peak_window(self)
 
     def _analysis_failed(self, message: str, details: str) -> None:
         """The frame asked for could not be analysed (``FrameChecksMixin._analysis_failed`` says why). An open

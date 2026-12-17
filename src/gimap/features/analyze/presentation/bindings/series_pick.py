@@ -298,15 +298,18 @@ class SeriesPickMixin:
         if how == "none":  # nothing measured in the window: no curve (nor a legend of one), the sentence says why
             self.series_trace_plot.set_curves([])
             return
-        # A row that sums fewer frames than the others is no point of the line: drawn apart, and named.
-        short = series.short_rows
+        # A row that sums fewer frames than the others is no point of the line: drawn apart, and named. A row without
+        # a value of the logged quantity on the axis is no point at all.
+        placed = np.isfinite(axis)
+        short = series.short_rows & placed
+        whole = ~series.short_rows & placed
         # (one point alone draws no line: a dot)
-        regular = np.asarray(values)[~short]
+        regular = np.asarray(values)[whole]
         # A peak visible in isolated frames has no line segment. Show the measured points without bridging gaps.
         points = len(regular) == 1 or (kind in PEAK_NAMES and not np.isfinite(regular).all())
-        curves, markers = [(legend, axis[~short], regular)], [points]
+        curves, markers = [(legend, axis[whole], regular)], [points]
         labels = np.asarray(series.labels, dtype=object)
-        names = [labels[~short]]  # the hover reads the frame's value and file, not the cursor's position
+        names = [labels[whole]]  # the hover reads the frame's value and file, not the cursor's position
         if short.any():
             last = int(np.flatnonzero(short)[-1])
             curves.append((sum_note(row_fact(series, last)), axis[short], np.asarray(values)[short]))
@@ -314,12 +317,14 @@ class SeriesPickMixin:
             names.append(labels[short])
         self._series_whole_frames(axis)
         self.series_trace_plot.set_curves(curves, markers=markers, read_points=True, point_names=names)
+        if self._series_back_and_forth(series):
+            self._series_mark_direction(axis[whole], regular)
 
     def _series_whole_frames(self, axis) -> None:
         """The trace's frame axis has ticks at whole frames only (never “frame 1.5”); seconds: as they fall."""
         bottom = self.series_trace_plot.plot.getAxis("bottom")
         series = self._series_map
-        if series is None or self._series_in_time(series) or not len(axis):
+        if series is None or self._series_axis_kind(series) != "frame" or not len(axis):
             bottom.setTickSpacing()
             return
         major = nice_step(float(axis[-1] - axis[0]) + 1.0)

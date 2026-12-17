@@ -1,0 +1,216 @@
+"""Layout of Fit Peaks in a Window: the curve and window, the peaks, the amorphous halo, the plot and the table."""
+
+from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import (
+    QAbstractItemView, QComboBox, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView,
+    QLabel, QMenu, QPushButton, QScrollArea, QTableWidget, QToolButton, QVBoxLayout, QWidget,
+)
+
+from src.gimap.app.presentation.components import AdvancedSection
+from src.gimap.app.presentation.components.curve_plot import CurvePlot
+from src.gimap.app.presentation.i18n import DATA_VALUES
+
+PEAK_COLUMNS = ("Peak", "q (Å⁻¹)", "d (Å)", "FWHM (Å⁻¹)", "Area", "L (nm)", "Note")
+PEAK_SHAPES = (("Pseudo-Voigt", "pseudo_voigt"), ("Gaussian", "gaussian"), ("Lorentzian", "lorentzian"))
+HALO_CHOICES = (("None", "none"), ("Broad Gaussian", "gaussian"), ("Measured amorphous curve", "reference"))
+
+
+def _form(parent):
+    form = QFormLayout(parent)
+    form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+    form.setRowWrapPolicy(QFormLayout.DontWrapRows)
+    return form
+
+
+def _q_spin(parent, value=0.0, *, decimals=4, maximum=100.0):
+    spin = QDoubleSpinBox(parent)
+    spin.setDecimals(decimals)
+    spin.setRange(0.0, maximum)
+    spin.setSingleStep(0.01)
+    spin.setValue(value)
+    spin.setKeyboardTracking(False)
+    spin.setSuffix(" Å⁻¹")
+    return spin
+
+
+class PeakWindowView:
+    def setup_window_view(self):
+        self.setWindowTitle("Fit Peaks in a Window")
+        self.resize(1080, 720)
+        layout = QVBoxLayout(self)
+        body = QHBoxLayout()
+        layout.addLayout(body, 1)
+
+        scroll = QScrollArea(self)
+        scroll.setFrameShape(QScrollArea.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setMinimumWidth(360)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        panel = QWidget(scroll)
+        left = QVBoxLayout(panel)
+        left.setContentsMargins(0, 0, 5, 0)
+        left.addWidget(self._window_group(panel))
+        left.addWidget(self._peaks_group(panel))
+        left.addWidget(self._halo_group(panel))
+        left.addWidget(self._size_section(panel))
+        left.addStretch(1)
+        scroll.setWidget(panel)
+        body.addWidget(scroll, 3)
+
+        right = QVBoxLayout()
+        body.addLayout(right, 5)
+        self.fit_plot = CurvePlot("", self, log_y=False, sides=False)
+        self.fit_plot.set_labels("q (Å⁻¹)", "I")
+        self.fit_plot.set_empty_text("This frame has no I(q) curve to fit.")
+        self.residual_plot = CurvePlot("Residual (data − fit) / σ", self, log_y=False, sides=False)
+        self.residual_plot.log_check.hide()
+        self.residual_plot.marks_button.hide()
+        self.residual_plot.set_labels("q (Å⁻¹)", "(I − fit) / σ")
+        self.residual_plot.set_empty_text("", bare=True)
+        right.addWidget(self.fit_plot, 4)
+        right.addWidget(self.residual_plot, 1)
+        self.crystallinity_label = QLabel(self)
+        self.crystallinity_label.setObjectName("peakWindowCrystallinity")
+        self.crystallinity_label.setWordWrap(True)
+        self.crystallinity_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.crystallinity_label.hide()
+        right.addWidget(self.crystallinity_label)
+        self.peak_table = QTableWidget(0, len(PEAK_COLUMNS), self)
+        self.peak_table.setObjectName("peakWindowTable")
+        self.peak_table.setHorizontalHeaderLabels(list(PEAK_COLUMNS))
+        self.peak_table.verticalHeader().hide()
+        self.peak_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.peak_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.peak_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.peak_table.horizontalHeader().setStretchLastSection(True)
+        self.peak_table.setMinimumHeight(110)
+        right.addWidget(self.peak_table, 2)
+        self.details_label = QLabel(self)
+        self.details_label.setWordWrap(True)
+        self.details_label.setProperty("gimapRole", "muted")
+        self.details_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        right.addWidget(self.details_label)
+
+        footer = QHBoxLayout()
+        self.feedback = QLabel(self)
+        self.feedback.setWordWrap(True)
+        self.feedback.setTextFormat(Qt.PlainText)
+        self.feedback.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        footer.addWidget(self.feedback, 1)
+        self.buttons = QDialogButtonBox(self)
+        self.fit_button = self.buttons.addButton("Fit", QDialogButtonBox.ActionRole)
+        self.fit_button.setProperty("gimapRole", "primary")
+        self.fit_button.setToolTip("Fit the peaks and the halo in the window (Ctrl+Return)")
+        self.save_button = self.buttons.addButton("Save Table…", QDialogButtonBox.ActionRole)
+        self.save_button.setToolTip("The peaks as a CSV table with its settings, and a JSON record beside it")
+        self.save_button.setEnabled(False)
+        self.batch_button = self.buttons.addButton("Use in Batch Export", QDialogButtonBox.ActionRole)
+        self.batch_button.setToolTip(
+            "Batch Export ▸ Fitting fits these peaks in every frame, each frame starting from the one before")
+        self.batch_button.setEnabled(False)
+        self.close_button = self.buttons.addButton(QDialogButtonBox.Close)
+        for button in self.buttons.buttons():
+            button.setAutoDefault(False)
+        footer.addWidget(self.buttons)
+        layout.addLayout(footer)
+
+    def _window_group(self, parent):
+        group = QGroupBox("Curve and window", parent)
+        form = _form(group)
+        self.curve_combo = QComboBox(group)
+        self.curve_combo.setToolTip("Which I(q) curve of this frame to fit")
+        form.addRow("Curve", self.curve_combo)
+        self.low_spin = _q_spin(group)
+        self.high_spin = _q_spin(group)
+        form.addRow("Window from", self.low_spin)
+        form.addRow("to", self.high_spin)
+        hint = QLabel("Drag the shaded band or its edges on the plot to set the window.", group)
+        hint.setWordWrap(True)
+        hint.setProperty("gimapRole", "muted")
+        form.addRow(hint)
+        return group
+
+    def _peaks_group(self, parent):
+        group = QGroupBox("Peaks", parent)
+        form = _form(group)
+        self.peaks_label = QLabel(group)
+        self.peaks_label.setObjectName("peakWindowPeaks")
+        self.peaks_label.setWordWrap(True)
+        self.peaks_label.setProperty(DATA_VALUES, True)
+        form.addRow(self.peaks_label)
+        buttons = QHBoxLayout()
+        self.find_button = QPushButton("Find Peaks", group)
+        self.find_button.setToolTip("Start from the peaks the automatic search finds in the window")
+        self.clear_peaks_button = QPushButton("Clear", group)
+        self.clear_peaks_button.setToolTip("No peaks: add them by clicking the plot")
+        buttons.addWidget(self.find_button)
+        buttons.addWidget(self.clear_peaks_button)
+        buttons.addStretch(1)
+        form.addRow(buttons)
+        hint = QLabel("Click the plot to add a peak; drag its line to move it; right-click the line to remove it.",
+                      group)
+        hint.setWordWrap(True)
+        hint.setProperty("gimapRole", "muted")
+        form.addRow(hint)
+        self.shape_combo = QComboBox(group)
+        for text, key in PEAK_SHAPES:
+            self.shape_combo.addItem(text, key)
+        self.shape_combo.setToolTip("One shape for every peak; the pseudo-Voigt fits one Lorentzian fraction η for all")
+        form.addRow("Peak shape", self.shape_combo)
+        return group
+
+    def _halo_group(self, parent):
+        group = QGroupBox("Amorphous halo", parent)
+        form = _form(group)
+        self.halo_combo = QComboBox(group)
+        for text, key in HALO_CHOICES:
+            self.halo_combo.addItem(text, key)
+        self.halo_combo.setToolTip(
+            "A broad amorphous component under the peaks. With it, the fit gives the apparent crystallinity Xc.")
+        form.addRow("Halo", self.halo_combo)
+        self.halo_width_spin = _q_spin(group, 0.25, decimals=3, maximum=10.0)
+        self.halo_width_spin.setToolTip("The halo is at least this wide (FWHM) and 3 × the widest peak")
+        self.halo_width_label = QLabel("At least", group)
+        form.addRow(self.halo_width_label, self.halo_width_spin)
+        row = QHBoxLayout()
+        self.amorphous_label = QLabel("No amorphous curve", group)
+        self.amorphous_label.setWordWrap(True)
+        self.amorphous_button = QToolButton(group)
+        self.amorphous_button.setText("Amorphous Curve…")
+        self.amorphous_button.setPopupMode(QToolButton.InstantPopup)
+        self.amorphous_menu = QMenu(self.amorphous_button)
+        self.amorphous_file_action = self.amorphous_menu.addAction("From a File…")
+        self.amorphous_file_action.setToolTip("An I(q) table of the amorphous state (q in Å⁻¹ in the first column)")
+        self.amorphous_frame_action = self.amorphous_menu.addAction("The Curve of This Frame")
+        self.amorphous_frame_action.setToolTip(
+            "The chosen curve of the frame shown in Analyze now (open the amorphous frame first, e.g. the melt or "
+            "the first frame of a crystallisation)")
+        self.amorphous_button.setMenu(self.amorphous_menu)
+        row.addWidget(self.amorphous_label, 1)
+        row.addWidget(self.amorphous_button)
+        self.amorphous_row = QWidget(group)
+        self.amorphous_row.setLayout(row)
+        row.setContentsMargins(0, 0, 0, 0)
+        form.addRow(self.amorphous_row)
+        return group
+
+    def _size_section(self, parent):
+        section = AdvancedSection(
+            "Crystallite size (Scherrer)", "L = 2πK / FWHM; without the instrument's width L is a lower bound", parent)
+        form = QFormLayout()
+        self.shape_factor_spin = QDoubleSpinBox(section)
+        self.shape_factor_spin.setRange(0.5, 2.0)
+        self.shape_factor_spin.setDecimals(2)
+        self.shape_factor_spin.setSingleStep(0.05)
+        self.shape_factor_spin.setValue(0.9)
+        self.shape_factor_spin.setToolTip("The Scherrer constant K (0.9 for crystallites of about equal sides)")
+        form.addRow("K", self.shape_factor_spin)
+        self.instrument_spin = _q_spin(section, 0.0, decimals=4, maximum=1.0)
+        self.instrument_spin.setSingleStep(0.001)
+        self.instrument_spin.setSpecialValueText("not known")
+        self.instrument_spin.setToolTip(
+            "The FWHM a perfect crystal gives in this set-up (from a standard such as LaB₆), removed in quadrature")
+        form.addRow("Instrument FWHM", self.instrument_spin)
+        section.add_layout(form)
+        self.size_section = section
+        return section

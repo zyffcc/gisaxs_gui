@@ -1,0 +1,124 @@
+"""Fit Peaks in a Window from the Curves tab, on a synthetic ring frame: peaks found in the window, a click adds one,
+the fit fills the table, a halo gives Xc or says why not, the table is saved with its record, the setup goes to
+Batch Export, and the dialog follows the frame shown."""
+
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile
+from tests.test_analyze_workspace import _app, _context
+from tests.test_assistant_calibration import CENTER, DISTANCE_M, PIXEL, SHAPE, WAVELENGTH
+from tests.test_normalisation import _save_edf
+from tests.test_series_map import _ring_frame
+
+
+@pytest.fixture
+def page(tmp_path: Path):
+    from src.gimap.features.analyze.bootstrap import create_analyze_view_model
+    from src.gimap.features.analyze.presentation.page import AnalyzePage
+    from src.gimap.integrations.state import InMemoryInstrumentProfileRepository
+
+    _app()
+    paths = [_save_edf(tmp_path / f"film_{index:05d}.edf", _ring_frame(200.0 + 50.0 * index, seed=index).astype(np.int32),
+                       {"count_time": "1"}) for index in range(2)]
+    profile = InstrumentProfile("synthetic", DetectorGeometry(PIXEL, PIXEL, DISTANCE_M, CENTER[0], CENTER[1],
+                                                              WAVELENGTH, 0.2), None, SHAPE)
+    page = AnalyzePage(create_analyze_view_model(_context(InMemoryInstrumentProfileRepository([profile]))))
+    page.resize(1400, 900)
+    page.show()
+    page.set_mode_choice("giwaxs")
+    page.add_paths([str(path) for path in paths])
+    page.tasks.wait(60)
+    _app().processEvents()
+    yield page
+    dialog = getattr(page, "_peak_window_dialog", None)
+    if dialog is not None:
+        dialog.close()
+    page.dispose()
+    time.sleep(0.05)
+
+
+def _fit(page, dialog) -> None:
+    dialog.fit()
+    page.tasks.wait(60)
+    _app().processEvents()
+
+
+def _ring_window(dialog) -> tuple[float, float]:
+    curve = dialog._curve()
+    good = np.isfinite(curve.intensity) & (curve.q > 0.2 * np.nanmax(curve.q))
+    top = float(curve.q[good][np.argmax(curve.intensity[good])])
+    return top - 0.15, top + 0.15
+
+
+def test_peaks_in_a_window_from_the_curves_tab(page, tmp_path: Path, monkeypatch) -> None:
+    from PyQt5.QtWidgets import QFileDialog
+
+    assert not page.fit_peaks_button.isHidden()
+    page.fit_peaks_button.click()
+    dialog = page._peak_window_dialog
+    assert dialog is not None and dialog.isVisible() and dialog.curve_combo.count() >= 1
+    low, high = _ring_window(dialog)
+    dialog.low_spin.setValue(low)
+    dialog.high_spin.setValue(high)
+    dialog.find_peaks()
+    assert len(dialog._seeds) >= 1 and all(low < seed < high for seed in dialog._seeds)
+    assert "peak" in dialog.peaks_label.text() and len(dialog._lines) == len(dialog._seeds)
+    dialog.set_seeds(dialog._seeds[:1])
+    dialog._clicked(low - 0.5, 0.0)  # outside the window: said, not added
+    assert len(dialog._seeds) == 1 and "inside the window" in dialog.feedback.text()
+
+    _fit(page, dialog)
+    assert dialog._result is not None and dialog._result.ok, dialog.feedback.text()
+    assert dialog.peak_table.rowCount() == 1 and dialog.peak_table.item(0, 1).text() != "—"
+    assert dialog.peak_table.item(0, 5).text().startswith("≥")  # no instrument width: a lower bound
+    assert "No halo" in dialog.crystallinity_label.text()
+    assert dialog.save_button.isEnabled() and dialog.batch_button.isEnabled()
+
+    target = tmp_path / "out" / "film_peaks.csv"
+    target.parent.mkdir()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_args, **_kw: (str(target), ""))
+    dialog.save_table()
+    text = target.read_text(encoding="utf-8")
+    assert "# source: film_00000.edf" in text and "q (1/A)" in text and "every L is a lower bound" in text
+    record = json.loads(target.with_suffix(".json").read_text(encoding="utf-8"))
+    assert record["setup"]["window_q_A^-1"] == pytest.approx([low, high], abs=1e-4) and record["peaks"]
+
+    dialog.halo_combo.setCurrentIndex(dialog.halo_combo.findData("gaussian"))
+    assert dialog._result is None and not dialog.save_button.isEnabled()  # another setup: the fit shown is gone
+    dialog.halo_width_spin.setValue(0.05)
+    _fit(page, dialog)
+    assert dialog._result is not None and dialog._result.fit.halo is not None
+    assert "Xc" in dialog.crystallinity_label.text()
+
+    dialog.use_in_batch()
+    setup = page.view_model.peak_window_setup
+    assert setup is not None and setup.halo == "gaussian"
+    assert setup.window == pytest.approx((low, high), abs=1e-4)
+
+    page.select_file(1) if hasattr(page, "select_file") else page.file_list.setCurrentRow(1)
+    page.tasks.wait(60)
+    _app().processEvents()
+    assert dialog._result is None and dialog._window() == pytest.approx((low, high), abs=1e-4)
+    assert "frame changed" in dialog.feedback.text()
+
+
+def test_the_dialog_speaks_chinese(page) -> None:
+    from src.gimap.app.presentation.i18n import apply_language
+
+    dialog = page.peak_window_dialog()
+    try:
+        apply_language("zh", [dialog])
+        dialog._language()
+        assert dialog.windowTitle() != "Fit Peaks in a Window"
+        assert dialog.fit_button.text() != "Fit" and dialog.find_button.text() != "Find Peaks"
+        dialog.set_seeds([])
+        assert dialog.peaks_label.text() != "No peaks yet: Find Peaks, or click the plot."
+    finally:
+        apply_language("en", [dialog])

@@ -15,9 +15,6 @@ FIX_7_ZH = {
     # Needs attention ▸ values: several solutions of the reported model place a value elsewhere.
     "{name} is {first_value} in the reported solution; other solutions of the same model give {other_values}.":
         "报告的解中 {name} 为 {first_value}；同一模型的其他解给出 {other_values}。",
-    # The bar before a run: when the automatic analysis replaces an entered αi (two features of the frame).
-    "Automatic analysis replaces this αi only if two features of the frame each contradict it. Keep entered αi prevents that.":
-        "只有帧中两个特征各自与此 αi 矛盾时，自动分析才会替换它；勾选“保留输入的 αi”可避免替换。",
     # The GISAXS outcome line: a radius another solution of the same model places elsewhere.
     "not determined: other fits of this model give {values} nm": "未确定：此模型的其他拟合解给出 {values} nm",
     # Analyze ▸ Geometry: ψ has its own name; αi is the command bar's field.

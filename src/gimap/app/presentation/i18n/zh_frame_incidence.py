@@ -6,6 +6,14 @@ FRAME_INCIDENCE_ZH = {
     "Sample roll ψ and incidence αi": "样品滚转角 ψ 与入射角 αi",
     "Measure sample roll and incidence angle from this frame.": "从当前帧测量样品滚转角和入射角。",
     "Keep entered αi": "保留输入的 αi",
+    # The bar before a run: what the automatic analysis does with the αi shown (two features of the frame).
+    "Run Analysis keeps this αi unless two features of the frame contradict it.":
+        "运行分析会保留此 αi，除非帧中两个特征各自与它矛盾。",
+    "Run Analysis finds the peaks and keeps this αi unless two features of the frame contradict it.":
+        "运行分析会寻峰，并保留此 αi，除非帧中两个特征各自与它矛盾。",
+    "Use the entered αi for the automatic analysis whatever the frame shows. Without it, the analysis replaces this "
+    "αi only if two features of the frame each contradict it.":
+        "自动分析使用输入的 αi，不论帧显示什么。不勾选时，只有帧中两个特征各自与此 αi 矛盾，分析才会替换它。",
     "Use frame-header αi": "使用帧头的 αi",
     "Frame header αi  {value}°": "帧头 αi  {value}°",
     "Entered αi  {value}° · frame header  {header}°": "输入的 αi  {value}° · 帧头  {header}°",

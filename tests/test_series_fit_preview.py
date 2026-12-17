@@ -271,3 +271,31 @@ def test_a_few_odd_rows_do_not_materialize_a_million_lazy_requests():
     assert len(kept) == 999_997 and not touched
     assert kept[0] == 1 and kept[122] == 124 and kept[-1] == 999_998
     assert touched == [1, 124, 999_998]
+
+
+
+def test_the_batch_fit_trend_follows_the_series_axis_frame_by_frame():
+    """Xc(T): the fitted frames are found on the map by file and frame, not by their place in the list."""
+    from src.gimap.features.analyze.presentation.bindings.series_fit_results import SeriesFitResultsMixin
+
+    class Page(SeriesFitResultsMixin):
+        _series_map = SimpleNamespace(refs=((Path("/d/a.edf"), 0), (Path("/d/a.edf"), 1), (Path("/d/b.edf"), 0)))
+        kind = "quantity"
+
+        def _series_axis_kind(self, series):
+            return self.kind
+
+        def _series_axis_values(self, series):
+            return np.array([25.0, 30.0, 35.0])
+
+        def _series_axis_label(self, series):
+            return "T (°C)"
+
+    page = Page()
+    entries = [SimpleNamespace(ref=(Path("/d/b.edf"), 0)), SimpleNamespace(ref=(Path("/d/a.edf"), 1))]
+    values, label = page._series_fit_axis(entries)
+    assert list(values) == [35.0, 30.0] and label == "T (°C)"
+    page.kind = "frame"
+    assert page._series_fit_axis(entries) is None  # frame numbers, as before
+    page.kind = "time"
+    assert page._series_fit_axis([SimpleNamespace(ref=(Path("/d/c.edf"), 0))]) is None  # not on the map

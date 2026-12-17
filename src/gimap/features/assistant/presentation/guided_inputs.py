@@ -18,6 +18,13 @@ from .guided_questions import answer_text, calibration_filters
 from .guided_text import label
 
 AUTOMATIC_MATCH = " · Picked from the saved profiles by detector: check it is this experiment's"
+KEEPS_ANGLE = "Run Analysis keeps this αi unless two features of the frame contradict it."
+KEEPS_ANGLE_PEAKS = "Run Analysis finds the peaks and keeps this αi unless two features of the frame contradict it."
+"""Before a run, in one line: what the automatic analysis does with the αi shown (and, in GIWAXS, that it finds the
+peaks). Keep entered αi beside it says the whole rule in its tooltip."""
+KEEP_ANGLE_TIP = ("Use the entered αi for the automatic analysis whatever the frame shows. Without it, the analysis "
+                  "replaces this αi only if two features of the frame each contradict it.")
+PEAKS_NOT_RUN = "Peak search has not run. Select Run Analysis to find peaks."
 
 
 def locked_conflict(measurement):
@@ -172,14 +179,14 @@ def _angle_source(status, notes, answer):
     return None, None
 
 
-def reference_angle(status, notes, answer, *, before_run=False):
+def reference_angle(status, notes, answer, *, before_run=False, peaks=False):
     value, source = _angle_source(status, notes, answer)
     if value is None:
         return tr("αi unknown · Check the frame estimate against the log")
     reference = trf("αi reference {value}° · {source}", value=value, source=source)
     reference += _angle_mismatch(incidence_evidence(status.get("header"), value))
     if before_run and not status.get("incidence_locked"):
-        reference += "\n" + tr("Automatic analysis replaces this αi only if two features of the frame each contradict it. Keep entered αi prevents that.")
+        reference += "\n" + tr(KEEPS_ANGLE_PEAKS if peaks else KEEPS_ANGLE)
     return reference
 
 
@@ -300,6 +307,7 @@ class GuidedInputsMixin:
         self.choose_file.setText(tr("Choose calibration…"))
         self.edit_angle.setText(tr("Review αi"))
         self.keep_angle.setText(tr("Keep entered αi"))
+        self.keep_angle.setToolTip(tr(KEEP_ANGLE_TIP))
         self.confirm_angle.setText(tr("Confirm αi"))
         self.confirm_angle.setToolTip(tr("Use this αi for the frames of this folder too"))
         self.inputs.setVisible(bool(self._shown_path))
@@ -338,7 +346,10 @@ class GuidedInputsMixin:
             name = tr("No calibration · Search on run")
         notes, answer = self.notes_edit.toPlainText(), self._answer("incidence_deg")
         before_run = not self.report and not self._busy()
-        angle = reference_angle(status, notes, answer, before_run=before_run)
+        transmission = "transmission" in (status.get("mode"), status.get("measurement"))
+        peaks = bool(before_run and geometry and not self.pending_calibration()
+                     and status.get("measurement") == "giwaxs" and not transmission)
+        angle = reference_angle(status, notes, answer, before_run=before_run, peaks=peaks)
         if self.report and self.report.get("ok") and angle_note(self.report) and not self._other_frames():
             angle = applied_inputs(self.report).splitlines()[-1]
         if self.report and self.report.get("ok") and not self._other_frames():
@@ -350,7 +361,6 @@ class GuidedInputsMixin:
         if self._expired:
             prefix = tr("Previous results expired") + "    |    " + prefix
         size_hint = ""
-        transmission = "transmission" in (status.get("mode"), status.get("measurement"))
         preview = status.get("incidence_preview") and not transmission and not self._busy()
         if preview:
             warning = tr("Curve preview at 0° · αi unknown. Enter the logged angle above and press Enter.")
@@ -375,7 +385,7 @@ class GuidedInputsMixin:
             angle += "\n" + tr("Keep entered αi")
             if before_run:
                 unlocked = dict(status, incidence_locked=False)
-                size_hint = prefix + reference_angle(unlocked, notes, answer, before_run=True)
+                size_hint = prefix + reference_angle(unlocked, notes, answer, before_run=True, peaks=peaks)
         if self._angle_pending and not transmission:
             angle = (tr("Enter αi from 0 to 10° with up to 3 decimal places.") if self._angle_pending == "invalid"
                      else tr("New αi not applied. Press Enter to update the curves."))
@@ -389,10 +399,11 @@ class GuidedInputsMixin:
             distance = "\n" + trf("⚠ Check distance · Current curves {used} mm · File header {header} mm",
                                   used=apart["used"], header=apart["header"])
             distance += "\n" + tr("Keep or change the calibration in the Geometry step.")
-        if before_run and geometry and not self.pending_calibration() and status.get("measurement") == "giwaxs" and not transmission:
-            hint = "\n" + tr("Peak search has not run. Select Run Analysis to find peaks.")
+        if peaks and tr(KEEPS_ANGLE_PEAKS) not in angle:  # (said with the αi rule when that is shown)
+            # Locked, on the line of Keep entered αi: never taller than the line of the rule it replaces.
+            hint = (" · " if angle.endswith(tr("Keep entered αi")) else "\n") + tr(PEAKS_NOT_RUN)
             angle += hint
-            if size_hint:
+            if size_hint and tr(KEEPS_ANGLE_PEAKS) not in size_hint:
                 size_hint += hint
         from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS
 

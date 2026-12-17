@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Optional
 
 from PyQt5.QtCore import QEvent, QSize, Qt
-from PyQt5.QtWidgets import QFrame, QLabel, QSizePolicy, QWidget
+from PyQt5.QtWidgets import QFrame, QLabel, QSizePolicy, QToolButton, QWidget
 
 from src.gimap.app.presentation.i18n import tr
 
@@ -21,6 +21,9 @@ COMPACT_WIDTH = 1180
 """Below this bar width the compact texts and the hidden extras apply (also when the full row would fit)."""
 FULL_AGAIN = 12
 """A compact bar shows the full row again once it has this much room (px) more than the row needs."""
+NAME_ROOM = 140
+"""Outside the compact row the file name keeps this much room (px; less when it is shorter): the long button
+texts are made short before the name is."""
 
 
 class ElidedLabel(QLabel):
@@ -93,7 +96,8 @@ class CommandBar(QFrame):
     instead of clipping the mode control and the buttons:
 
     * full — every part, the full button texts;
-    * ``short`` — when the full row does not fit: the texts of ``set_compact_parts(texts=...)`` are the short ones;
+    * ``short`` — when the full row does not fit: the texts of ``set_compact_parts(texts=...)`` are made short, one
+      after the other in their order, as few as make the row fit (``shortened`` of them);
     * ``compact`` — below ``COMPACT_WIDTH``, or when that does not fit either: the parts named in
       ``set_compact_parts(hidden=...)`` are left out too;
     * ``wrapped`` — when the compact row does not fit: the actions (``set_rows``) go to a second row.
@@ -107,6 +111,8 @@ class CommandBar(QFrame):
         self._actions: tuple = ()
         self.compact: Optional[bool] = None
         self.short = False
+        self.shortened = 0
+        """How many of the texts (the first ones) are short now; ``short``: any of them."""
         self.wrapped = False
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt API
@@ -125,6 +131,7 @@ class CommandBar(QFrame):
         with the stretch is left out then, and the buttons would be stretched instead)."""
         self._row, self._second = row, second
         self._actions, self._separator, self._filler = tuple(actions), separator, filler
+        self._filler_least = least_width(filler) if filler is not None else 0
 
     def set_compact_parts(self, *, hidden=(), texts=()) -> None:
         """``texts``: ``(button, full, short)``; buttons keep at least their text width."""
@@ -153,10 +160,12 @@ class CommandBar(QFrame):
         found = [layout.itemAt(index).widget() for layout in layouts for index in range(layout.count())]
         return [widget for widget in found if widget is not None]
 
-    def row_need(self, *, short: bool = False, compact: bool = False) -> int:
+    def row_need(self, *, short=False, compact: bool = False) -> int:
         """The least width (px) of the bar as one row: with the full texts and every wanted part; with the
-        ``short`` texts; or ``compact``, the short texts and without the parts left out. Computed from the
-        widgets in the same way whatever the bar's state is now, so a state never changes what the next needs."""
+        ``short`` texts (``True``: all; a number: the first so many); or ``compact``, the short texts and without
+        the parts left out. Computed from the widgets in the same way whatever the bar's state is now, so a state
+        never changes what the next needs."""
+        count = len(self._texts) if short is True or compact else int(short or 0)
         need = parts = 0
         for widget in self._parts():
             if widget in self._hidden:
@@ -164,12 +173,12 @@ class CommandBar(QFrame):
             else:  # (the separator of the actions is hidden only while they are on the second row)
                 shown = widget is self._separator or not widget.isHidden()
             if shown:
-                need += least_width(widget)
+                need += self._name_room(compact) if widget is self._filler else least_width(widget)
                 parts += 1
-        for button, full, brief in self._texts:  # the texts the buttons would have, against those they have
+        for index, (button, full, brief) in enumerate(self._texts):  # the texts they would have, against those they have
             if not button.isHidden():
                 metrics = button.fontMetrics()
-                wanted, now = tr(brief if short or compact else full), tr(brief if self.short else full)
+                wanted, now = tr(brief if index < count else full), tr(brief if index < self.shortened else full)
                 # measured as QPushButton measures its text: rounded up (horizontalAdvance rounds to the nearest,
                 # which differs by a pixel where a font's widths are fractional, as on Linux)
                 need += (metrics.size(Qt.TextShowMnemonic, wanted).width()
@@ -178,6 +187,12 @@ class CommandBar(QFrame):
         margins = layout.contentsMargins() if layout is not None else self.contentsMargins()
         spacing = max(0, self._row.spacing() if self._row is not None else layout.spacing() if layout is not None else 0)
         return need + margins.left() + margins.right() + spacing * max(0, parts - 1)
+
+    def _name_room(self, compact: bool) -> int:
+        """The least width of the file name: its own least in the compact row, else up to ``NAME_ROOM``."""
+        if compact or self._filler is None:
+            return self._filler_least
+        return max(self._filler_least, min(NAME_ROOM, self._filler.sizeHint().width()))
 
     def full_need(self) -> int:
         """``row_need()``: what the full row needs."""
@@ -192,9 +207,14 @@ class CommandBar(QFrame):
             return room < need + (FULL_AGAIN if now else 0)
 
         compact = self.width() < COMPACT_WIDTH or lacks(self.row_need(short=True), bool(self.compact))
-        short = compact or lacks(self.row_need(), self.short)
+        count = len(self._texts)
+        if not compact:  # as few short texts as make the row fit (more room to give one back)
+            count = next((number for number in range(len(self._texts) + 1)
+                          if not lacks(self.row_need(short=number), number < self.shortened)), count)
+        if self._filler is not None:
+            self._filler.setMinimumWidth(self._name_room(compact))
         self._apply(compact)
-        self._shorten(short)
+        self._shorten(count)
         self._wrap(compact and lacks(self.row_need(compact=True), self.wrapped))
 
     def _apply(self, compact: bool) -> None:
@@ -204,25 +224,26 @@ class CommandBar(QFrame):
         self.compact = compact
         for widget in self._hidden:
             widget.setVisible(not compact and widget.property("gimapWanted") is not False)
-        self.short = not compact  # so that the texts are set, also the first time
-        self._shorten(compact)
+        self.shortened = -1  # so that the texts are set, also the first time
+        self._shorten(len(self._texts) if compact else 0)
         if self._row is not None and self._filler is not None:
             self._row.setStretchFactor(self._filler, 1 if compact else 0)
 
-    def _shorten(self, short: bool) -> None:
-        if short == self.short:
+    def _shorten(self, count: int) -> None:
+        """The first ``count`` texts short, the others full."""
+        if count == self.shortened:
             return
-        self.short = short
-        for button, full, brief in self._texts:
-            button.setText(tr(brief if short else full))
+        self.shortened, self.short = count, count > 0
+        for index, (button, full, brief) in enumerate(self._texts):
+            _set_text(button, tr(brief if index < count else full))
             button.setToolTip(button.toolTip() or tr(full))
 
     def retranslate(self) -> None:
         """After a switch of the interface language: the texts of the state the bar is in, said again. A text
         the bar set itself in the other language is not one the language walker can turn back exactly (the
         short “拟合” of “Fitting” is also the Chinese of “fit”)."""
-        for button, full, brief in self._texts:
-            button.setText(tr(brief if self.short else full))
+        for index, (button, full, brief) in enumerate(self._texts):
+            _set_text(button, tr(brief if index < self.shortened else full))
 
     def _wrap(self, wrapped: bool) -> None:
         """The actions on the second row (their separator is not needed there), or back at the end of the first."""
@@ -235,6 +256,16 @@ class CommandBar(QFrame):
         for widget in self._actions:
             source.removeWidget(widget)
             target.addWidget(widget)
+
+
+def _set_text(button, text: str) -> None:
+    """The text a button shows. A tool button that shows an action shows the action's icon text: set there, it stays
+    when the action changes (enabled or not), and the action's menu entries keep their whole text."""
+    action = button.defaultAction() if isinstance(button, QToolButton) else None
+    if action is not None:
+        action.setIconText(text)
+    else:
+        button.setText(text)
 
 
 __all__ = ["COMPACT_WIDTH", "FULL_AGAIN", "CommandBar", "ElidedLabel", "least_width"]

@@ -128,7 +128,7 @@ def test_a_calibration_from_analyze_leaves_no_window_behind(window, monkeypatch,
 def test_a_calibration_whose_frame_cannot_be_loaded_leaves_no_window_behind(window, monkeypatch) -> None:
     from src.gimap.features.calibration.presentation.dialog import GeometryCalibrationDialog
 
-    def unreadable(_self, _path):
+    def unreadable(_self, _path, **_frames):
         raise OSError("not a detector frame")
 
     monkeypatch.setattr(GeometryCalibrationDialog, "load_image", unreadable)

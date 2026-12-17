@@ -41,6 +41,7 @@ from ..series_texts import (
 )
 from ..views.series_view import VIEW_TIPS
 from .series_later import made_here
+from .series_log import LOG_BACK_AND_FORTH
 from .series_stages import series_name
 
 RING_CURVE = "azimuthal"
@@ -70,6 +71,9 @@ class SeriesDisplayMixin:
 
     def _connect_series_display(self) -> None:
         self._series_time_requested = False
+        self._series_axis_requested = "frame"
+        """What the frame axis was last set to count in (``frame``, ``time``, ``log:<column>``): a map that offers
+        it again (a map with times, a log chosen) counts in it again."""
         self._series_view = "both"
         """The halves a map of a signed cut is stacked in (``series_view_combo``)."""
         self._series_built: dict = {}
@@ -152,12 +156,13 @@ class SeriesDisplayMixin:
     def _draw_series_map(self, built, *, keep_view: bool, keep_q: Optional[bool] = None) -> None:
         series, name, (picture, left, width), (valid, prepared) = built
         self._series_map, self._series_name = series, name
+        self._series_reload_log()
         self._series_image_key = None
         self._series_extent = (left, left + width)
         self.series_map_view.set_image(
             picture, valid=valid, prepared=prepared, rect=(left, 0.0, width, float(series.rows)),
             y_down=True, title=self._series_title(series),
-            x_label=series.x_label, y_label=self._series_axis_label(series), keep_view=keep_view,
+            x_label=series.x_label, y_label=self._series_map_axis(series)[1], keep_view=keep_view,
             context=f"series:{self._series_key}",  # each curve its own limits (I(q) and I(χ) differ)
         )
         self._series_draw_frame_axis(series)
@@ -231,15 +236,37 @@ class SeriesDisplayMixin:
     def _series_in_time(self, series) -> bool:
         return self.series_axis_combo.currentData() == "time" and getattr(series, "times", None) is not None
 
+    def _series_axis_kind(self, series) -> str:
+        """``quantity`` (a logged quantity is chosen), ``time`` or ``frame``: what the traces are drawn against."""
+        if self._series_quantity(series) is not None:
+            return "quantity"
+        return "time" if self._series_in_time(series) else "frame"
+
     def _series_axis_values(self, series) -> np.ndarray:
-        """What the frame axis counts for every row: the frame numbers, or the seconds since the first row."""
+        """What the frame axis counts for every row: the frame numbers, the seconds since the first row, or the
+        logged quantity (NaN: no value at that row)."""
+        found = self._series_quantity(series)
+        if found is not None:
+            return np.asarray(found.values, dtype=float)
         if self._series_in_time(series):
             return np.asarray(series.times, dtype=float)
         numbers = getattr(series, "numbers", None) or range(1, series.rows + 1)
         return np.asarray(list(numbers), dtype=float)
 
     def _series_axis_label(self, series) -> str:
+        found = self._series_quantity(series)
+        if found is not None:
+            return found.label
         return AXIS_LABELS["time" if self._series_in_time(series) else "frame"]
+
+    def _series_map_axis(self, series) -> tuple[np.ndarray, str, bool]:
+        """``(values, title, whole)`` of the map's frame axis: as the traces' — except a logged quantity that goes
+        back and forth, which no map of rows in time order can be drawn along: then its time, or frame numbers."""
+        if self._series_quantity(series) is not None and self._series_back_and_forth(series):
+            if getattr(series, "times", None) is not None:
+                return np.asarray(series.times, dtype=float), AXIS_LABELS["time"], False
+            return np.asarray(series.numbers, dtype=float), AXIS_LABELS["frame"], True
+        return self._series_axis_values(series), self._series_axis_label(series), self._series_axis_kind(series) == "frame"
 
     def _series_draw_frame_axis(self, series) -> None:
         """Frame numbers (or seconds) in the middle of the rows; “Time” is offered when the frames carry one."""
@@ -249,21 +276,29 @@ class SeriesDisplayMixin:
         if item is not None:
             item.setEnabled(timed)
             item.setToolTip(tr(MAP_TIME[series.time_from]) if timed and series.time_from in MAP_TIME else tr(NO_TIME))
-        if timed and self._series_time_requested:
+        requested = self._series_axis_requested
+        wanted = self.series_axis_combo.findData(requested)
+        if requested == "time" and not timed or wanted < 0:
+            wanted = self.series_axis_combo.findData("frame")
+        if wanted != self.series_axis_combo.currentIndex():
             with QSignalBlocker(self.series_axis_combo):
-                self.series_axis_combo.setCurrentIndex(index)
-        elif not timed and self.series_axis_combo.currentData() == "time":
-            with QSignalBlocker(self.series_axis_combo):
-                self.series_axis_combo.setCurrentIndex(max(0, self.series_axis_combo.findData("frame")))
+                self.series_axis_combo.setCurrentIndex(max(0, wanted))
         note = clock_note(series)
         source = MAP_TIME.get(series.time_from, "") if timed else ""
-        self.series_clock_label.setText(tr(note or source) if note or source else "")
-        self.series_clock_label.setVisible(bool(note or source))
-        values = np.array(self._series_axis_values(series), dtype=float)
+        found = self._series_quantity(series)
+        if found is not None and self._series_back_and_forth(series):
+            words = trf(LOG_BACK_AND_FORTH, column=found.name)
+        else:
+            words = tr(note or source) if note or source else ""
+        self.series_clock_label.setText(words)
+        self.series_clock_label.setVisible(bool(words))
+        values, title, whole = self._series_map_axis(series)
+        values = np.array(values, dtype=float)
         values.setflags(write=False)  # (kept by the axis for every zoom and pan: ``frame_axis``)
-        self._series_ticks = (values, not self._series_in_time(series))
+        self._series_ticks = (values, whole)
         self._series_ticks_in_view()
-        self.series_map_view.plot.setLabel("left", self._series_axis_label(series))
+        self.series_map_view.plot.setLabel("left", title)
+        self._series_say_log()
 
     def _series_ticks_in_view(self) -> None:
         """The ticks of the rows in view (``frame_ticks``): again at every zoom and pan."""
@@ -275,13 +310,17 @@ class SeriesDisplayMixin:
         self.series_map_view.plot.getAxis("left").setTicks(frame_ticks(values, whole=whole, shown=shown))
 
     def _series_axis_chosen(self) -> None:
-        self._series_time_requested = self.series_axis_combo.currentData() == "time"
+        self._series_axis_requested = str(self.series_axis_combo.currentData() or "frame")
+        self._series_time_requested = self._series_axis_requested == "time"
         series = self._series_map
         if series is None:
+            self._series_say_log()
             return
         self._series_draw_frame_axis(series)
         self._series_describe()  # (where the time is from)
         self._series_redraw_trace()
+        if getattr(self, "_series_fit_entries", None):  # the batch-fit trend on the same axis
+            self._series_fit_draw_trend()
 
     # -- the halves ------------------------------------------------------------------------------------
 

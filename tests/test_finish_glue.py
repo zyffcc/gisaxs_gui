@@ -64,11 +64,8 @@ class _MapExport(SeriesExportsMixin):
         })
         self.view_model = SimpleNamespace(save_image_figure=self.save)
 
-    def _series_axis_values(self, series):
-        return self.values
-
-    def _series_axis_label(self, series):
-        return self.axis
+    def _series_map_axis(self, series):
+        return self.values, self.axis, self.axis == "frame"
 
     def save(self, target, image, **state):
         self.saved.update(state, image=image)

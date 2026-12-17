@@ -33,9 +33,10 @@ from ..domain import GISAXS, Curve, SeriesCorrection
 from .export_record import detector_title
 from .batch_export import BALANCED, FAST, FOLDERS, GENTLE, SPEEDS, BatchChoices, chosen_curves, export_frame
 from .batch_geometry import FolderCalibration
-from .batch_fit import FIT_MODEL, FIT_PEAKS, peak_inputs
+from .batch_fit import FIT_MODEL, FIT_PEAKS, FIT_WINDOW, peak_inputs
 from .geometry_checks import geometry_checks
 from .models import AnalysisRequest, FrameAnalysis
+from .peak_window import window_curve_of
 from .ports import FigureWriter
 from .series import CorrectSeriesFrame
 from .export_record import frame_cuts, frame_name
@@ -144,6 +145,8 @@ class FrameJob:
     batch_suffix: str = ""
     """What tells this source's output names from another source's of the same name (``batch_names``)."""
     folder_source: Optional[FolderCalibration] = None
+    window_curve: str = ""
+    """The key of the curve whose window is fitted (``FIT_WINDOW``)."""
 
 
 @dataclass
@@ -161,6 +164,8 @@ class FrameOutcome:
     """``(x, intensity, x_label, label, (path, frame_index))`` of the live curve."""
     peak_inputs: list = field(default_factory=list)
     model_curve: Optional[Curve] = None
+    window_curve: Any = None
+    """The curve of the window fit (``peak_window.WindowCurve``; ``None``: the frame has none)."""
     metadata: dict = field(default_factory=dict)
     series_info: dict = field(default_factory=dict)
     seconds: float = 0.0
@@ -284,6 +289,8 @@ def run_frame_job(tools: FrameTools, job: FrameJob) -> FrameOutcome:
         outcome.peak_inputs = peak_inputs(analysis, maps=tools.analyze_frame.maps_of(analysis))
     elif choices.fit == FIT_MODEL:
         outcome.model_curve = fit_input_curve(analysis)
+    elif choices.fit == FIT_WINDOW and job.window_curve:
+        outcome.window_curve = window_curve_of(analysis, job.window_curve)
     if job.live_key:
         try:
             x, intensity, x_label = series_row(analysis, job.live_key)

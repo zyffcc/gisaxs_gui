@@ -31,7 +31,7 @@ from src.gimap.shared.version import SOFTWARE as RELEASE
 
 from ..domain import GISAXS
 from .batch_export import BATCH_TITLE, FOLDERS, BatchChoices, CurveTables, output_names
-from .batch_fit import FIT_MODEL, FIT_NONE, HALVES_WORDS, FitStarts, FitTable, model_fit_record
+from .batch_fit import FIT_MODEL, FIT_NONE, FIT_WINDOW, HALVES_WORDS, FitStarts, FitTable, model_fit_record
 from .batch_folder import RECORD_FORMAT
 from .geometry_checks import check_record, conflict_lines
 
@@ -99,6 +99,8 @@ class BatchRun:
     """The place of each frame done among the listed frames, from 1."""
     fit_keys: list = field(default_factory=list)
     """The curve keys of the peaks fitted (for the names of their files)."""
+    window_setup: Any = None
+    """What a window fit fits in every frame (``peak_window.WindowSetup``; ``FIT_WINDOW``)."""
     series_cut: Optional[dict] = None
     """What was held the same for every frame (the view model's ``series_cut()``); ``None``: nothing."""
     series_cut_text: str = ""
@@ -166,6 +168,12 @@ _MEANING = {
     "fit": "the fit of every frame, one row per frame (values, errors, reduced chi2, and a note when a fit failed)",
     "fit_plot": "the fitted values against the frame number",
     "fit_curves": "per frame and fitted peak: q (1/A), the data and the fit",
+    "window_fit": "the peaks of one q window fitted in every frame, one row per frame: with an amorphous halo Xc "
+                  "(the apparent crystallinity, the peaks' share of the area inside the window) and its error, then "
+                  "q, d, FWHM, area and the Scherrer size L of every peak, eta, the reduced chi2 and a note; NaN: "
+                  "not determined (the note says why); its header gives the window, the model and how to read Xc and L",
+    "window_curves": "per frame: q (1/A), the data, the fit and each part of it (each peak and the halo without the "
+                     "background, then the background) inside the window",
     "model_curves": "per frame: |q| in 1/nm (q in 1/A = q in 1/nm / 10), the points fitted, their sigma and the model",
     "model_fit": "the model fit of every frame (Predict parameters), one row per frame: the halves and points it was "
                  "fitted on, the most probable model ((S): with a paracrystal distance D), chi2 = the reduced chi2 "
@@ -310,6 +318,9 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
     if choices.fit == FIT_MODEL:
         meaning["fit_curves"] = meaning["model_curves"]
         meaning["fit"] = meaning["model_fit"]  # its chi2 is chi2/N, not a reduced chi2 (batch_model.py's header)
+    elif choices.fit == FIT_WINDOW:
+        meaning["fit_curves"] = meaning["window_curves"]
+        meaning["fit"] = meaning["window_fit"]
     lines = [f"{BATCH_TITLE} - {batch}" + (f" - {started}" if started else ""), f"{frames} frames.",
              f"Written by {RELEASE}."]
     if run is not None:
@@ -405,8 +416,11 @@ def batch_record(run: BatchRun, files: Sequence[Path]) -> dict[str, Any]:
         record["sources"] = [dict(source) for source in run.sources]
     if run.earlier:
         record["earlier_export"] = dict(run.earlier)
+    if run.window_setup is not None and choices.fit == FIT_WINDOW:
+        record["window_fit"] = run.window_setup.record()
     if run.fit_frames:  # what every frame's model fit was made of, and the frames it failed on with the reason
-        record["model_fit"] = model_fit_record(choices.fit_halves, run.fit_frames)
+        if choices.fit == FIT_MODEL:
+            record["model_fit"] = model_fit_record(choices.fit_halves, run.fit_frames)
         record["fit_failed"] = [{"frame": frame["frame"], "why": frame["reason"]} for frame in unfitted]
     if run.replay_records:
         tables = {key: run.tables.reference_columns(key) for key in run.table_frames}

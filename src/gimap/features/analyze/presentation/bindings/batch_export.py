@@ -37,6 +37,7 @@ from ...application import (
     TECHNIQUE_NAMES,
     batch_geometry_lines,
     FIT_PEAKS,
+    FIT_WINDOW,
     GISAXS,
     SCALE_SCREEN,
     BatchChoices,
@@ -57,7 +58,9 @@ from ...application.batch_names import with_suffix
 from ..batch_dialog import BatchExportDialog
 from ..batch_texts import made_of_text, model_parameters_text, spacing_text, try_failed_text
 from ..source_texts import warning_texts
-from ..texts import curve_title
+from ..texts import curve_title, message_text
+from ..peak_window_dialog import XC_NONE
+from ...application.peak_window import no_peak_note
 from .settings_import import SETTINGS_FILTER, SettingsImportMixin
 
 SUM_SWITCHED_OFF = "Sum {n} of the automatic analysis was switched off for the series (Data ▸ Sum N to sum again)."
@@ -142,6 +145,7 @@ class BatchExportMixin(SettingsImportMixin):
             no_geometry=no_geometry, folder_sources=by_folder,
             cut_text=self._batch_cut_text if said is not None and self._batch_cut_text() else None,
             pin_cuts=None if pinned is None else bool(pinned), set_pin_cuts=set_pin,
+            window_text=window_setup_text(model.peak_window_setup),
             cost=self._batch_cost, beside=beside, carried=carried,
             reading=self._batch_rereading(analysis),  # the sum switched off: the frame on screen is read again
             parent=self,
@@ -546,8 +550,47 @@ class BatchExportMixin(SettingsImportMixin):
         )
 
 
+HALO_SAID = {"none": "no halo", "gaussian": "broad Gaussian halo", "reference": "measured amorphous curve"}
+WINDOW_SETUP = "{curve}, q = {low} to {high} Å⁻¹, {peaks} peaks, {halo}"
+WINDOW_SETUP_ONE = "{curve}, q = {low} to {high} Å⁻¹, 1 peak, {halo}"
+WINDOW_NOT_FITTED = "Not fitted — {why}"
+WINDOW_PEAK = "Peak {number}: q = {q} Å⁻¹ (d = {d} Å), FWHM {w} Å⁻¹, area {a}"
+
+
+def window_setup_text(setup) -> str:
+    """The window fit set up in Fit Peaks in a Window in a few words, or ``""``."""
+    if setup is None:
+        return ""
+    template = WINDOW_SETUP_ONE if len(setup.seeds) == 1 else WINDOW_SETUP
+    return trf(template, curve=curve_title(setup.curve_title or setup.curve), low=f"{setup.window[0]:.4g}",
+               high=f"{setup.window[1]:.4g}", peaks=len(setup.seeds), halo=tr(HALO_SAID.get(setup.halo, setup.halo)))
+
+
+def _window_summary(result) -> tuple[str, str]:
+    """A trial window fit (``peak_window.WindowResult``) in a few lines."""
+    fit = result.fit
+    if not result.ok:
+        return trf(WINDOW_NOT_FITTED, why=message_text(fit.message)), "warning"
+    lines, level = [], "ok"
+    if fit.halo is not None:
+        if math.isfinite(fit.crystallinity):
+            lines.append("Xc = " + format_number(fit.crystallinity, fit.crystallinity_err)
+                         + (" — " + message_text(no_peak_note(fit)) if no_peak_note(fit) else ""))
+        else:
+            level = "warning"
+            lines.append(trf(XC_NONE, reason="; ".join(message_text(part) for part in fit.crystallinity_note.split("; "))))
+    for row in result.rows:
+        lines.append(trf(WINDOW_PEAK, number=row.number, q=format_number(row.q, row.q_err),
+                         d=format_number(row.d, row.d_err), w=format_number(row.fwhm, row.fwhm_err),
+                         a=format_number(row.area, row.area_err)))
+    lines.append("χ²ᵣ " + format_number(fit.chi2_red))
+    return "\n".join(lines), level
+
+
 def fit_summary(result, choices: BatchChoices) -> tuple[str, str]:
     """The outcome of a trial fit in a few lines (``(text, level)``)."""
+    if choices.fit == FIT_WINDOW:
+        return _window_summary(result)
     if choices.fit == FIT_PEAKS:
         lines, ok = [], True
         for target, fit in result:

@@ -1502,12 +1502,14 @@ QWidget[gimapStep="true"]:focus {
 
 /* These menu buttons already have their own dots or arrow. */
 QToolButton#curvePlotMore::menu-indicator,
+QToolButton#detectorViewMore::menu-indicator,
 QToolButton#fitComponentOptions::menu-indicator {
     image: none;
     width: 0px;
 }
 
-QToolButton#curvePlotMore {
+QToolButton#curvePlotMore,
+QToolButton#detectorViewMore {
     font-weight: 700;
     padding: 0px 3px;
 }

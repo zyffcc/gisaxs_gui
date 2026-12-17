@@ -195,6 +195,10 @@ class FigureWriter(Protocol):
         """Stacked panels sharing x (a fit trend against frame)."""
         ...
 
+    def write_map_and_trace(self, image: Any, path: Path, **parts: Any) -> Path:
+        """A Series map with the run along x and the trace under it on the same x."""
+        ...
+
 
 __all__ = ["CurveWriter", "FRAME_OF", "FigureWriter", "FitPreviewCache", "FrameSource", "InstrumentProfileStore", "frame_label",
            "module_files", "parts_missing", "source_name", "source_stem"]

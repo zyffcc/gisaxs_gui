@@ -310,6 +310,10 @@ def series_header(series: SeriesMap) -> list[str]:
         marked = [f"{event['label']} at frame {event['row']}" for event in events if event["row"] is not None]
         lines.append(f"events: {len(marked)} of {len(events)} from {Path(built['events']['file']).name}"
                      + (f" ({'; '.join(marked)})" if marked else ""))
+    log = built.get("log") or {}
+    if log:
+        lines.append(f"logged quantity: {log['column']} from {log['file']}, {log['matched']} of {log['rows']} rows "
+                     f"({log['interpolation']}; clock offset {float(log['clock_offset_s']):g} s)")
     groups = {fact.group for fact in series.facts}
     if groups - {1}:
         short = [fact.number for fact in series.facts if fact.incomplete]
@@ -337,6 +341,7 @@ def series_record(series: SeriesMap) -> dict[str, Any]:
         "time_check": clock_note(series) or None,
         "time_from": series.time_from or None, "incidence": built.get("incidence") or None,
         "events": built.get("events") or None,
+        "logged_quantity": built.get("log") or None,
         "rows": [
             {"frame": fact.number, "label": str(series.labels[row]), "file": fact.source,
              "frame_index": fact.frame_index, "frame_count": fact.frame_count, "summed_frames": fact.summed,
@@ -370,6 +375,16 @@ def _peak_settings(track) -> dict:
                 missing="too few finite points or no signal above background")
 
 
+def _logged(series: SeriesMap) -> tuple[list[str], list[list[float]]]:
+    """The column of the logged quantity on the frame axis, if any (``built_with["log"]``): its header and its cell
+    of every row (NaN: no value at that row)."""
+    log = series.built_with.get("log") or {}
+    values = log.get("values")
+    if not values or len(values) != series.rows:
+        return [], [[] for _ in range(series.rows)]
+    return [str(log["column"])], [[float("nan") if value is None else float(value)] for value in values]
+
+
 def export_series_track(writer: CurveWriter, series: SeriesMap, track, path: Path) -> Path:
     """The peak followed through the series (``track_peak``) as a CSV table, one row per frame."""
     unit = _unit(series)
@@ -383,12 +398,14 @@ def export_series_track(writer: CurveWriter, series: SeriesMap, track, path: Pat
         WIDTH_NOTE,
         f"blank = fewer than {track.MIN_POINTS} finite points or no intensity above the straight background",
     ]
+    logged, cells = _logged(series)
     rows = [
         [series.number(index), label, float(track.position[index]), float(track.fwhm[index]), float(track.area[index]),
-         float(track.height[index])]
+         float(track.height[index]), *cells[index]]
         for index, label in enumerate(series.labels)
     ]
-    return _with_record(writer, series, Path(path), comments, ["frame", "file", "position", "fwhm", "area", "height"],
+    return _with_record(writer, series, Path(path), comments,
+                        ["frame", "file", "position", "fwhm", "area", "height", *logged],
                         rows, table="peak in a window", width=WIDTH_NOTE, **_peak_settings(track))
 
 
@@ -420,11 +437,12 @@ def export_series_trace(writer: CurveWriter, series: SeriesMap, name: str, value
     """One value per frame (the trace under the map) as a table: frame, file, the value (``name``).
     ``what``: one English line saying how the value was made (the window, the kind)."""
     comments = ["GIMaP Analyze series: one value per frame (the trace of the map)", *series_header(series), what]
-    header = ["frame", "file", name] + (["time_s"] if series.times is not None else [])
+    logged, logged_cells = _logged(series)
+    header = ["frame", "file", name] + (["time_s"] if series.times is not None else []) + logged
     rows = []
     for row, label in enumerate(series.labels):
         cells = [series.number(row), label, float(values[row])]
-        rows.append(cells + ([float(series.times[row])] if series.times is not None else []))
+        rows.append(cells + ([float(series.times[row])] if series.times is not None else []) + logged_cells[row])
     return _with_record(writer, series, Path(path), comments, header, rows, table="one value per frame", value=name,
                         what=what, **(_peak_settings(track) if track is not None else {}))
 

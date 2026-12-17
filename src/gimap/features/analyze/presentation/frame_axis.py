@@ -40,11 +40,12 @@ def _decimals(values, array: np.ndarray) -> int:
     listed = array.tolist()
     if np.isfinite(array).all():
         steps = np.sort(np.abs(array[1:] - array[:-1])[array[1:] != array[:-1]]).tolist()
-    else:  # (NaN sorts nowhere in particular: as ever)
-        steps = sorted(abs(b - a) for a, b in zip(listed, listed[1:]) if b != a)
+    else:  # (a row without a value — NaN — gives no step)
+        steps = sorted(abs(b - a) for a, b in zip(listed, listed[1:]) if b != a and math.isfinite(b - a))
     usual = steps[len(steps) // 2] if steps else 1.0
     decimals = int(min(4, max(0, 1 - math.floor(math.log10(usual))))) if usual > 0 else 0
-    while decimals > 0 and all(f"{value:.{decimals}f}".endswith("0") for value in listed):
+    named = [value for value in listed if math.isfinite(value)]  # (a row without a value has no name)
+    while decimals > 0 and all(f"{value:.{decimals}f}".endswith("0") for value in named):
         decimals -= 1
     if isinstance(values, np.ndarray) and not values.flags.writeable:  # (values that cannot change: the axis's)
         _DECIMALS_KEPT[:] = [values, decimals]
@@ -52,12 +53,12 @@ def _decimals(values, array: np.ndarray) -> int:
 
 
 def _tick_names(values, array: np.ndarray, whole: bool):
-    """The name of a row on the frame axis: its frame number, or its seconds with the decimals of their usual step
-    — the same for every row."""
+    """The name of a row on the frame axis: its frame number, or its seconds (or logged value) with the decimals of
+    their usual step — the same for every row; none for a row without a value."""
     if whole:
         return lambda row: f"{int(round(float(array[row])))}"
     decimals = _decimals(values, array)
-    return lambda row: f"{float(array[row]):.{decimals}f}"
+    return lambda row: f"{float(array[row]):.{decimals}f}" if math.isfinite(float(array[row])) else ""
 
 
 def _on_step(rows: np.ndarray, rounded: np.ndarray, step: int, by_row: bool) -> np.ndarray:

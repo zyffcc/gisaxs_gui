@@ -109,6 +109,25 @@ def test_svg_is_one_column_with_7_and_8_pt_text(plot, tmp_path: Path) -> None:
     assert 'stroke-width="1.6"' in svg  # a curve's width in the same units: 0.8 pt
 
 
+def _page_contents(data: bytes) -> list[bytes]:
+    """The page's content, as the page draws it: its ``/Contents`` streams joined in their order (a PDF writer may
+    split one page into several streams, as Qt does on Windows: the strokes in one, the text in another; the
+    graphics state runs on from one to the next). Fonts and character maps are left out."""
+    def stream_of(number: bytes) -> bytes:
+        found = re.search(rb"(?<!\d)" + number + rb"\s+0\s+obj(.*?)endobj", data, re.S)
+        body = re.search(rb"stream\r?\n(.*?)\r?\nendstream", found.group(1), re.S).group(1) if found else b""
+        try:
+            return zlib.decompress(body)
+        except zlib.error:
+            return body
+
+    contents = []
+    for single, many in re.findall(rb"/Contents\s*(?:(\d+)\s+0\s+R|\[([^\]]*)\])", data):
+        numbers = [single] if single else re.findall(rb"(\d+)\s+0\s+R", many)
+        contents.append(b"\n".join(stream_of(number) for number in numbers))
+    return contents
+
+
 def _pdf_text_and_lines(data: bytes) -> tuple[list, list]:
     """Font sizes and line widths in points as a PDF page draws them: each text run's size and each stroke's
     width, scaled by the transformation in force then (``cm`` within ``q`` … ``Q``)."""
@@ -116,13 +135,7 @@ def _pdf_text_and_lines(data: bytes) -> tuple[list, list]:
     number = re.compile(rb"[-+]?(?:\d+\.?\d*|\.\d+)")
     token = re.compile(rb"<[0-9A-Fa-f]*>|\((?:\\.|[^\\)])*\)|[\[\]]|/[^\s/\[\]<>()]+|[-+]?(?:\d+\.?\d*|\.\d+)"
                        rb"|[A-Za-z'\"*]+")
-    for stream in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S):
-        try:
-            content = zlib.decompress(stream)
-        except zlib.error:
-            continue
-        if b" Tf" not in content or b" cm" not in content or b"BT" not in content:
-            continue  # a font, a character map: not what the page draws
+    for content in _page_contents(data):
         saved, scale, line, text_scale, font, operands = [], 1.0, 1.0, 1.0, 0.0, []
         for item in token.findall(content):
             if number.fullmatch(item):
@@ -154,18 +167,18 @@ def _pdf_text_and_lines(data: bytes) -> tuple[list, list]:
 
 
 def _painting(data: bytes) -> str:
-    """What the page's content streams draw with: the painting operators and line widths counted (for a failure)."""
+    """What the page's content draws with: the painting operators and line widths counted (for a failure)."""
     import collections
 
-    counts = collections.Counter()
-    for stream in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S):
-        try:
-            content = zlib.decompress(stream)
-        except zlib.error:
-            continue
+    counts, pages = collections.Counter(), _page_contents(data)
+    for content in pages:
         counts.update(item.decode() for item in re.findall(rb"(?<![A-Za-z/])(?:S|s|f\*?|F|B\*?|b\*?|n|W\*?|re|Do)(?![A-Za-z])", content))
         counts.update(f"{width.decode()} w" for width in re.findall(rb"([-+]?\d*\.?\d+) w\b", content))
-    return f"painting operators and line widths in the page: {dict(counts.most_common(25))}"
+    first = pages[0] if pages else b""
+    where = first.find(b" w")
+    return (f"painting operators and line widths in the page: {dict(counts.most_common(25))}; contents "
+            f"{re.findall(rb'/Contents[^/>]*', data)}, {len(first)} bytes, BT {b'BT' in first}, cm {b' cm' in first}; "
+            f"around the first width: {first[max(0, where - 200):where + 120]!r}")
 
 
 def test_pdf_is_a_vector_page_one_column_wide_with_7_and_8_pt_text(plot, tmp_path: Path) -> None:

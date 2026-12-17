@@ -13,6 +13,7 @@ turn the whole set-up into a settings file and back.
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
@@ -26,6 +27,7 @@ from ..application import (
     FIT_MODEL,
     FIT_NONE,
     FIT_PEAKS,
+    FIT_WINDOW,
     FOLDERS,
     HALVES_WORDS,
     NO_FITTER,
@@ -58,9 +60,20 @@ from ..application import (
     peak_preview,
     readme_text,
     run_frame_job,
+    window_preview,
     written_kinds,
 )
 from ..application.batch_names import source_suffixes
+from ..application.peak_window import (
+    NO_WINDOW_CURVE,
+    WINDOW_KEY,
+    clean_start,
+    fit_peaks_in_window,
+    window_comments,
+    window_curve_of,
+    window_fit_curve,
+    window_row,
+)
 from ..application.peak_reproduction import fit_recorded_peaks
 
 BATCH_SECTION = "analyze_batch"
@@ -69,11 +82,14 @@ MISSING_NAMED = 6
 
 
 def _trend_panels(table: FitTable, kind: str) -> list:
-    """The fitted values against frame: position, width and area of the peaks, or the model's sizes."""
-    if kind == FIT_PEAKS:  # with the errors of the fit as bars
-        return [(label, table.trend(suffix, error)) for label, suffix, error in (
+    """The fitted values against frame: position, width and area of the peaks (and Xc of a window fit with a
+    halo), or the model's sizes."""
+    if kind in (FIT_PEAKS, FIT_WINDOW):  # with the errors of the fit as bars
+        panels = [("Xc", table.trend("Xc", "Xc err"))] if kind == FIT_WINDOW else []
+        panels += [(label, table.trend(suffix, error)) for label, suffix, error in (
             ("q (1/A)", " q (1/A)", " q err"), ("FWHM (1/A)", " FWHM (1/A)", " FWHM err"), ("area", " area", " area err"),
         )]
+        return [panel for panel in panels if panel[1]]
     panels = [("χ²ᵣ", table.trend("chi2"))]  # the reduced χ² of Predict parameters, over the points it fitted
     for label, suffix in (("R (nm)", " R"), ("D (nm)", " D"), ("h (nm)", " h")):
         panels.append((label, table.trend(suffix)))
@@ -105,6 +121,9 @@ class BatchModelMixin:
     """``system_resources()`` → ``(physical cores, free memory in bytes or None)`` (injected)."""
     preview_cache_factory = None
     """Bounded RAM and private temporary overflow for actual fitted points (injected by bootstrap)."""
+    peak_window_setup = None
+    """The setup of Curves ▸ Fit Peaks in a Window that a batch fits in every frame (``peak_window.WindowSetup``;
+    ``None``: none given yet)."""
 
     # -- remembered choices ------------------------------------------------------------
 
@@ -163,9 +182,13 @@ class BatchModelMixin:
         """The state of one batch (its frames are then run with ``run_job`` and folded in order)."""
         run = BatchRun(choices=choices, destination=Path(destination), stem=stem, series=series, live_key=live_key)
         run.suffixes = self.batch_suffixes()
+        if choices.fit == FIT_WINDOW:
+            if self.peak_window_setup is None:
+                raise ValueError("Set up the window first: Curves ▸ Fit Peaks in a Window…, then Use in Batch Export.")
+            run.window_setup = self.peak_window_setup
         if choices.fit != FIT_NONE:
             run.fit_table = FitTable(choices.fit)
-            if choices.fit == FIT_PEAKS:  # Predict parameters needs no start: every frame from its own data
+            if choices.fit in (FIT_PEAKS, FIT_WINDOW):  # Predict parameters needs no start: each frame from its data
                 run.starts = FitStarts(choices.fit_start)
             if self.preview_cache_factory is not None:
                 run.preview_cache = self.preview_cache_factory()
@@ -180,6 +203,7 @@ class BatchModelMixin:
             batch_suffix=run.suffixes.get(request.path, ""),
             series=run.series, series_factor=run.series_state.get("factor"), live_key=run.live_key,
             display=run.display, number=number, series_spool=self.series_spool if run.live_key else None,
+            window_curve=run.window_setup.curve if run.window_setup is not None and run.choices.fit == FIT_WINDOW else "",
         )
 
     def watch_frame_job(self, request: AnalysisRequest, key: str) -> FrameJob:
@@ -266,6 +290,8 @@ class BatchModelMixin:
     def _fit_outcome(self, outcome: FrameOutcome, run: "BatchRun") -> list[Path]:
         choices, written, label = run.choices, [], outcome.label
         stem, text = outcome.stem, choices.text_format
+        if choices.fit == FIT_WINDOW:
+            return self._window_outcome(outcome, run)
         if choices.fit == FIT_PEAKS:
             fits = fit_recorded_peaks(outcome, choices.fit_profile, run.starts)
             values = peak_row(label, fits)
@@ -305,6 +331,40 @@ class BatchModelMixin:
             written.append(self._export.writer.write_table(path, *model_fit_curve(label, rows, halves=halves)))
         return written
 
+    def _window_outcome(self, outcome: FrameOutcome, run: "BatchRun") -> list[Path]:
+        """The window of one frame fitted from the previous (or first) frame's values; its row, preview and curve."""
+        setup, label, written = run.window_setup, outcome.label, []
+        result, reason = None, ""
+        if outcome.window_curve is None:
+            reason = NO_WINDOW_CURVE.format(curve=setup.curve_title or setup.curve)
+        else:
+            result = fit_peaks_in_window(outcome.window_curve, setup, start=run.starts.for_key(WINDOW_KEY))
+            begin = clean_start(result)
+            if begin is not None:  # the next frame starts from the last clean fit (``clean``)
+                run.starts.remember(WINDOW_KEY, begin)
+            if not result.ok:
+                reason = result.fit.message
+        values = window_row(label, setup, result, reason)
+        run.fit_table.add(values, outcome.number)
+        self._remember_batch_preview(run, window_preview(outcome, result, values))
+        fitted = result is not None and result.ok
+        run.fit_frames.append({"frame": label, "state": "ok" if fitted else "failed", "reason": reason,
+                               "xc_determined": bool(fitted and math.isfinite(values["Xc"])) if "Xc" in values else None})
+        run.fit_keys = run.fit_keys or [WINDOW_KEY]
+        if not fitted:
+            run.last_fit = reason
+        else:
+            peaks = "; ".join(
+                f"peak {number}: q {format_number(values[f'peak {number} q (1/A)'], values[f'peak {number} q err'])} Å⁻¹"
+                for number in range(1, min(len(setup.seeds), 2) + 1))
+            xc = values.get("Xc")
+            run.last_fit = (f"Xc {format_number(xc, values['Xc err'])}; " if xc is not None and math.isfinite(xc)
+                            else "") + peaks
+            if run.choices.fit_curves:
+                path = run.destination / FOLDERS["fit_curves"] / f"{outcome.stem}_{WINDOW_KEY}_fit.{run.choices.text_format}"
+                written.append(self._export.writer.write_table(path, *window_fit_curve(label, result)))
+        return written
+
     def _remember_batch_preview(self, run, preview) -> None:
         with run.preview_lock:
             cache = run.preview_cache
@@ -338,6 +398,14 @@ class BatchModelMixin:
         model: the solutions), so the settings can be checked before the batch."""
         if analysis is None or analysis.reduction is None:
             raise ValueError("Open a frame with a geometry first.")
+        if choices.fit == FIT_WINDOW:
+            setup = self.peak_window_setup
+            if setup is None:
+                raise ValueError("Set up the window first: Curves ▸ Fit Peaks in a Window…, then Use in Batch Export.")
+            curve = window_curve_of(analysis, setup.curve)
+            if curve is None:
+                raise ValueError(NO_WINDOW_CURVE.format(curve=setup.curve_title or setup.curve))
+            return fit_peaks_in_window(curve, setup)
         if choices.fit == FIT_PEAKS:
             fits = fit_peaks(analysis, choices.fit_profile, maps=self._analyze_frame.maps_of(analysis))
             if not fits:
@@ -380,7 +448,7 @@ class BatchModelMixin:
         # The halves a fit takes of the cut: of a batch of GISAXS frames only (an I(q) has none).
         halves = choices.fit_halves if is_gisaxs(run) else None
         if run.fit_table is not None and run.fit_table.rows:
-            comments = [
+            comments = window_comments(run.window_setup, choices.fit_start) if choices.fit == FIT_WINDOW else [
                 f"start values: {choices.fit_start}; peak shape: {choices.fit_profile} on a straight background"
                 if choices.fit == FIT_PEAKS else
                 f"model: {choices.fit_model} (Predict parameters, the most probable solution of each frame; q of the "

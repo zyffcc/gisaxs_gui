@@ -50,7 +50,7 @@ from src.gimap.shared.signed_cut import FIT_HALVES, fit_halves
 
 from ..domain import GISAXS, PROFILES, Curve
 from ..domain.normalisation import ABSOLUTE_UNIT
-from .batch_fit import FIT_MODEL, FIT_NONE, FIT_PEAKS, MODEL_COMPONENTS, STARTS
+from .batch_fit import FIT_MODEL, FIT_NONE, FIT_PEAKS, FIT_WINDOW, MODEL_COMPONENTS, STARTS
 from .batch_tables import batch_table_columns, common_x
 from .detector_sum import sum_metadata
 from .export_record import source_files
@@ -80,7 +80,7 @@ _CHOICES = {
     "speed": SPEEDS,
     "image_scale": (SCALE_AUTO, SCALE_SCREEN),
     "text_format": tuple(TEXT_FORMATS), "image_format": tuple(IMAGE_FORMATS), "frame_format": tuple(FRAME_FORMATS),
-    "fit": (FIT_NONE, FIT_PEAKS, FIT_MODEL), "fit_profile": PROFILES, "fit_start": STARTS,
+    "fit": (FIT_NONE, FIT_PEAKS, FIT_MODEL, FIT_WINDOW), "fit_profile": PROFILES, "fit_start": STARTS,
     "fit_model": tuple(MODEL_COMPONENTS), "fit_halves": FIT_HALVES,
 }
 
@@ -171,10 +171,10 @@ def output_names(choices: BatchChoices, *, batch: str, frame: str, curve: str = 
     """The file each choice writes (relative to the batch folder), for the dialog and the README.
 
     ``fit_key``: the curve key of a fitted peak (its region) for the name of its fitted curve — ``curve`` when
-    not given; the particle model's is always ``<frame>_model_fit``."""
+    not given; the particle model's is always ``<frame>_model_fit``, the window fit's ``<frame>_window_fit``."""
     text, image = choices.text_format, choices.image_format
-    peaks_or_model = "peak_fits" if choices.fit != FIT_MODEL else "model_fits"
-    fitted = "model" if choices.fit == FIT_MODEL else (fit_key or curve)
+    peaks_or_model = {FIT_MODEL: "model_fits", FIT_WINDOW: "window_fits"}.get(choices.fit, "peak_fits")
+    fitted = {FIT_MODEL: "model", FIT_WINDOW: "window"}.get(choices.fit, fit_key or curve)
     return {
         "tables": f"{batch}_{curve}_frames.{text}",
         "per_frame": f"{FOLDERS['per_frame']}/{frame}_{curve}.{text}",

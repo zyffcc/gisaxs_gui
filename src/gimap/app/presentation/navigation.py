@@ -19,7 +19,7 @@ from PyQt5.QtWidgets import (
 )
 
 from src.gimap.app.presentation.assets import ICON_ROOT, app_icon
-from src.gimap.app.presentation.i18n import tr
+from src.gimap.app.presentation.i18n import language_changed, tr
 
 
 @dataclass(frozen=True)
@@ -56,6 +56,9 @@ class NavigationSidebar(QWidget):
     collapsedChanged = pyqtSignal(bool)
 
     EXPANDED_WIDTH = 184
+    """The widest the expanded sidebar gets. It is as wide as its longest label needs and at least
+    ``MIN_EXPANDED_WIDTH``, so a small screen keeps room for the page and the labels stay whole."""
+    MIN_EXPANDED_WIDTH = 132
     COLLAPSED_WIDTH = 52
     ICON_SIZE = 20
 
@@ -121,6 +124,20 @@ class NavigationSidebar(QWidget):
         layout.addWidget(self.toggle_button, 0, Qt.AlignLeft)
 
         self.set_collapsed(collapsed, emit_signal=False)
+        language_changed().connect(self._language_changed)
+
+    def _language_changed(self, _language: str) -> None:
+        try:
+            self.set_collapsed(self._collapsed, emit_signal=False)  # the labels' new widths
+        except RuntimeError:  # the sidebar is gone with its window
+            pass
+
+    def expanded_width(self) -> int:
+        """The width of the expanded sidebar: its widest label, entry or button with the margins."""
+        margins = self.layout().contentsMargins()
+        parts = [*self._buttons.values(), *self._section_labels, self.toggle_button]
+        widest = max((part.sizeHint().width() for part in parts), default=0)
+        return max(self.MIN_EXPANDED_WIDTH, min(self.EXPANDED_WIDTH, widest + margins.left() + margins.right() + 8))
 
     def _create_button(self, item: NavigationItem) -> QToolButton:
         button = QToolButton(self)
@@ -182,7 +199,7 @@ class NavigationSidebar(QWidget):
         # Texts set again at run time go through tr(): the table is applied only when a window is shown.
         self.toggle_button.setText(tr("»") if self._collapsed else tr("«  Collapse"))
         self.toggle_button.setToolTip(tr("Expand sidebar") if self._collapsed else tr("Collapse sidebar"))
-        self.setFixedWidth(self.COLLAPSED_WIDTH if self._collapsed else self.EXPANDED_WIDTH)
+        self.setFixedWidth(self.COLLAPSED_WIDTH if self._collapsed else self.expanded_width())
         if emit_signal:
             self.collapsedChanged.emit(self._collapsed)
 

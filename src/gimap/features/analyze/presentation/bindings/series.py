@@ -39,6 +39,7 @@ from .series_exports import SeriesExportsMixin
 from .series_pick import SeriesPickMixin
 from .series_fit_results import SeriesFitResultsMixin
 from .series_events import SeriesEventsMixin
+from .series_log import SeriesLogMixin
 from .series_later import SeriesLaterMixin
 from .series_mixed import SeriesMixedMixin
 from .series_timeline import SeriesTimelineMixin
@@ -50,7 +51,7 @@ REDRAW_EVERY = 5
 
 
 class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, SeriesFitResultsMixin, SeriesTimelineMixin,
-                  SeriesMixedMixin, SeriesEventsMixin, SeriesLaterMixin):
+                  SeriesMixedMixin, SeriesEventsMixin, SeriesLogMixin, SeriesLaterMixin):
     """Needs the Series widgets (``views/series_view.py``), ``view_model``, ``tasks`` and ``_status``."""
 
     def _connect_series(self) -> None:
@@ -86,6 +87,7 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
             spin.valueChanged.connect(lambda _value: self._series_range_changed())
         self.right_tabs.currentIndexChanged.connect(lambda _index: self._series_show_info())  # (the cut may be another)
         self._connect_series_display()
+        self._connect_series_log()
         self._connect_series_pick()
         self._connect_series_exports()
         self._connect_series_fit_results()
@@ -377,6 +379,7 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
         self._series_rows = []
         self._series_forget_angles()
         self._series_mark_events()  # (no map: no lines; the events file stays chosen)
+        self._series_say_log()  # (the log stays chosen too)
         self._series_memory = {}
         if not self.batch_running() and not self.tasks.is_busy():
             self.view_model.release_series_spool()

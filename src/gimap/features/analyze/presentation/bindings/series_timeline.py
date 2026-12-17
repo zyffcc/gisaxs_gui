@@ -117,9 +117,13 @@ class SeriesTimelineMixin:
             markers.append("x")
         self._series_whole_frames(axis)
         plot.set_curves(curves, colors, markers=markers, legend=[False] + [True] * (len(curves) - 1))  # (the title names the line)
-        if stages is not None:  # a dashed line between the last frame of a stage and the first of the next
+        if self._series_back_and_forth(series):
+            self._series_mark_direction(axis, values)
+        elif stages is not None:
+            # a dashed line between the last frame of a stage and the first of the next (not on an axis that goes
+            # back and forth: such a line would cut through other stages)
             for edge in stages.edges[1:-1]:
-                if 0 < edge < series.rows:
+                if 0 < edge < series.rows and np.isfinite(axis[edge - 1] + axis[edge]):
                     line = pg.InfiniteLine(pos=0.5 * (axis[edge - 1] + axis[edge]), angle=90,
                                            pen=pg.mkPen(BOUNDARY_COLOR, width=1, style=Qt.DashLine))
                     plot.plot.addItem(line, ignoreBounds=True)
@@ -132,9 +136,11 @@ class SeriesTimelineMixin:
         if series is None or self.batch_running():
             return
         axis = self._series_axis_values(series)
-        if not len(axis) or not np.isfinite(x):
+        if not len(axis) or not np.isfinite(x) or not np.isfinite(axis).any():
             return
-        row = int(np.nanargmin(np.abs(axis - float(x))))
+        row = self._series_nearest_point(float(x), float(_y), axis) if self._series_back_and_forth(series) else None
+        if row is None:
+            row = int(np.nanargmin(np.abs(axis - float(x))))
         self._series_pick_row(row + 0.5)
         self.open_series_row(row)
 

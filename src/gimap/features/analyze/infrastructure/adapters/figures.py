@@ -46,6 +46,12 @@ def _whole_rows(bottom: float, top: float, rows: int) -> bool:
 
 
 class MatplotlibFigureWriter:
+    def write_map_and_trace(self, image, path: Path, **parts) -> Path:
+        """The Series map and the trace under it on the same x: the run (``series_figure.write_map_and_trace``)."""
+        from .series_figure import write_map_and_trace
+
+        return write_map_and_trace(Path(path), image, **parts)
+
     def write_panels(self, panels, path: Path, *, x_label: str = "frame", title: str = "") -> Path:
         """Stacked panels sharing x: ``panels`` = ``[(y_label, [(name, x, y[, error]), …]), …]`` (a fit trend).
 

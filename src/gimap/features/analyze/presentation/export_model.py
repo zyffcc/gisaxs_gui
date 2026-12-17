@@ -205,6 +205,20 @@ class ExportModelMixin:
             raise ValueError("Figure export is not available in this session.")
         return self.figures.write_image(image, Path(path), **display)
 
+    def write_window_table(self, path: Path, result) -> Path:
+        """The peaks of Fit Peaks in a Window as a table, with its record beside it."""
+        from ..application.peak_window import write_window_table
+
+        written = write_window_table(self._export.writer, result, Path(path))
+        self.remember_export_folder(Path(path).parent)
+        return written
+
+    def save_map_and_trace_figure(self, path: Path, image, **parts) -> Path:
+        """The Series map with the run along x and its trace under it (one figure, one x)."""
+        if self.figures is None:
+            raise ValueError("Figure export is not available in this session.")
+        return self.figures.write_map_and_trace(image, Path(path), **parts)
+
     def save_curves_figure(self, path: Path, curves, **labels) -> Path:
         if self.figures is None:
             raise ValueError("Figure export is not available in this session.")

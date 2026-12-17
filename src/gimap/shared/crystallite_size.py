@@ -13,9 +13,15 @@ import math
 from dataclasses import dataclass
 from typing import Optional
 
-from .peaks import BROAD_RELATIVE_WIDTH
+from .radial_peaks import BROAD_RELATIVE_WIDTH
 
 DEFAULT_SHAPE_FACTOR = 0.9
+NO_WIDTH = "No peak width is available for this peak."
+BROAD_HALO = ("The peak is a broad halo (FWHM {fwhm} Å⁻¹ = {share} of its q): amorphous or liquid-like order, not "
+              "crystallites. Its correlation length 2π/FWHM ≈ {length} nm is not a crystal size.")
+NOT_RESOLVED = ("The peak (FWHM {fwhm} Å⁻¹) is not broader than the instrumental width {width} Å⁻¹, so its size "
+                "cannot be resolved.")
+SIZE_TEMPLATES = (BROAD_HALO, NOT_RESOLVED)
 
 
 @dataclass(frozen=True)
@@ -52,21 +58,18 @@ def scherrer_size(
 ) -> CrystalliteSize:
     notes = [f"Scherrer with K = {shape_factor:g}; strain and disorder also broaden peaks."]
     if fwhm is None or not math.isfinite(fwhm) or fwhm <= 0:
-        return CrystalliteSize(q, fwhm, None, None, None, False, shape_factor, "No peak width is available for this peak.", tuple(notes))
+        return CrystalliteSize(q, fwhm, None, None, None, False, shape_factor, NO_WIDTH, tuple(notes))
     if fwhm > BROAD_RELATIVE_WIDTH * q:
         return CrystalliteSize(
             q, fwhm, None, None, None, False, shape_factor,
-            f"The peak is a broad halo (FWHM {fwhm:.3g} Å⁻¹ = {fwhm / q:.0%} of its q): amorphous or "
-            f"liquid-like order, not crystallites. Its correlation length 2π/FWHM ≈ "
-            f"{2.0 * math.pi / fwhm / 10.0:.2g} nm is not a crystal size.",
+            BROAD_HALO.format(fwhm=f"{fwhm:.3g}", share=f"{fwhm / q:.0%}", length=f"{2.0 * math.pi / fwhm / 10.0:.2g}"),
             tuple(notes),
         )
     instrumental = max(0.0, float(instrumental_fwhm or 0.0))
     if instrumental >= fwhm:
         return CrystalliteSize(
             q, fwhm, None, None, None, False, shape_factor,
-            f"The peak (FWHM {fwhm:.4g} Å⁻¹) is not broader than the instrumental width "
-            f"{instrumental:.4g} Å⁻¹, so its size cannot be resolved.",
+            NOT_RESOLVED.format(fwhm=f"{fwhm:.4g}", width=f"{instrumental:.4g}"),
             tuple(notes),
         )
     corrected = math.sqrt(fwhm ** 2 - instrumental ** 2)
@@ -89,4 +92,4 @@ def scherrer_size(
     return CrystalliteSize(q, fwhm, corrected, size, size_err, lower_bound, shape_factor, "", tuple(notes))
 
 
-__all__ = ["CrystalliteSize", "DEFAULT_SHAPE_FACTOR", "scherrer_size"]
+__all__ = ["BROAD_HALO", "NOT_RESOLVED", "NO_WIDTH", "SIZE_TEMPLATES", "CrystalliteSize", "DEFAULT_SHAPE_FACTOR", "scherrer_size"]

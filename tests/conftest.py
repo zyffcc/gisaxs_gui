@@ -52,7 +52,29 @@ def pytest_runtest_teardown(item, nextitem):
     del item, nextitem
     yield
     _delete_closed_dialogs()
+    _release_held_mouse_buttons()
     gc.collect()
+
+
+def _release_held_mouse_buttons() -> None:
+    """``QTest.mouseDClick`` leaves Qt 5 holding the button down: every mouse move of a later test would then be a
+    drag that a deleted widget grabs, and a readout under the cursor would never update. Release it here."""
+    from PyQt5.QtCore import QCoreApplication, QEvent, QPoint, Qt
+    from PyQt5.QtTest import QTest
+    from PyQt5.QtWidgets import QApplication, QWidget
+
+    held = QApplication.mouseButtons()
+    if not held:
+        return
+    target = QWidget()
+    target.resize(8, 8)
+    target.show()
+    for button in (Qt.LeftButton, Qt.RightButton, Qt.MiddleButton):
+        if held & button:
+            QTest.mouseRelease(target, button, pos=QPoint(2, 2))
+    target.close()
+    target.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
 
 
 def _delete_closed_dialogs() -> None:

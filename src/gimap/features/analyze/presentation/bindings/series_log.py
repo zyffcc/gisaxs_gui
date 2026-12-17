@@ -1,0 +1,234 @@
+"""A quantity logged during the run — a stage temperature, a potential — as the frame axis of the Series tab.
+
+The log is a CSV table chosen in the options under the plots (``application/series_quantity.py``). Its columns of
+numbers join **Frame axis** as choices. A quantity that only rises (or only falls) — a temperature ramp — is the axis
+of the map and of the plot under it; one that goes back and forth — heating, then cooling — cannot be the axis of a
+map whose rows are frames in time order: the map keeps its time (or frame) axis, and the plot under it is drawn
+against the quantity, its arrows showing the direction of the run. A frame without a value (outside the log, in a gap
+of it) has no point in the plot and no tick on the map. A log that grows while the run goes on is read again
+whenever the map is drawn.
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+from PyQt5.QtCore import QPointF, QSignalBlocker
+from PyQt5.QtWidgets import QFileDialog
+
+from src.gimap.app.presentation.i18n import tr, trf
+
+from ...application.series_quantity import FRAME, RowQuantity, read_quantity_log, row_quantity
+from ..texts import message_text
+from .series_events import _stamp
+
+LOG_PREFIX = "log:"
+"""The data of a quantity's item of the frame-axis combo: ``log:<column>``."""
+LOG_FILTER = "Logs (*.csv *.txt *.dat)"
+LOG_NONE = "No log file"
+LOG_READ = "{name}: {names}. Choose one under Frame axis."
+LOG_MATCHED = "{column} from {name}: {n} of {total} frames"
+LOG_WHY = "{matched} ({reasons})"
+LOG_BEFORE = "{n} before the log"
+LOG_AFTER = "{n} after the log"
+LOG_GAP = "{n} in a gap of the log"
+LOG_UNTIMED = "{n} without a time"
+LOG_OUTSIDE = ("None of the frames lies within the times of {name}: check the clock offset below, and that the log "
+               "and the frames use the same clock and time zone.")
+LOG_NO_TIME = "{column} from {name}: no frame has a value, as {why}."
+LOG_BACK_AND_FORTH = ("{column} goes up and down: the map keeps its rows in the order measured; the plot under it is "
+                      "drawn against {column}, the arrows showing the direction of the run.")
+LOG_FAILED = "Could not read the log: {error}"
+ARROWS = 6
+"""About this many arrows along a trace drawn against a quantity that goes back and forth."""
+
+
+class SeriesLogMixin:
+    """Needs ``series_log_button``, ``series_log_clear_button``, ``series_log_label``, ``series_log_offset_row``,
+    ``series_log_offset_spin``, ``series_axis_combo``, ``series_trace_plot``, ``_series_map``, ``_last_folder``,
+    ``_status`` and ``_series_axis_chosen``."""
+
+    def _connect_series_log(self) -> None:
+        self._series_log = None
+        self._series_log_path: Optional[Path] = None
+        self._series_log_stamp = None
+        self._series_log_kept: tuple = (None, None)
+        """``(key, RowQuantity)`` of the last map and quantity matched (asked for at every drawing)."""
+        self._series_arrows: list = []
+        self.series_log_button.clicked.connect(self.choose_series_log)
+        self.series_log_clear_button.clicked.connect(self.clear_series_log)
+        self.series_log_offset_spin.valueChanged.connect(lambda _value: self._series_log_changed())
+        self.series_trace_plot.plot.getViewBox().sigRangeChanged.connect(lambda *_args: self._series_turn_arrows())
+        self._series_say_log()
+
+    def choose_series_log(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, tr("Logged Quantity of the Run"), self._last_folder, tr(LOG_FILTER))
+        if path:
+            self.load_series_log(Path(path))
+
+    def load_series_log(self, path: Path) -> bool:
+        """The quantities of ``path`` as choices of the frame axis; the first of them chosen."""
+        try:
+            log = read_quantity_log(Path(path))
+        except (OSError, ValueError) as exc:
+            self._status(trf(LOG_FAILED, error=message_text(exc)), "error")
+            return False
+        self._series_forget_log_items()
+        self._series_log, self._series_log_path, self._series_log_stamp = log, Path(path), _stamp(Path(path))
+        self._series_log_kept = (None, None)
+        combo = self.series_axis_combo
+        with QSignalBlocker(combo):
+            for name in log.names():
+                combo.addItem(name, f"{LOG_PREFIX}{name}")
+            combo.setCurrentIndex(combo.findData(f"{LOG_PREFIX}{log.names()[0]}"))
+        self.series_log_clear_button.show()
+        self.series_log_offset_row.setVisible(log.clock != FRAME)
+        self._series_axis_chosen()
+        self._series_say_log()
+        return True
+
+    def clear_series_log(self) -> None:
+        self._series_forget_log_items()
+        self._series_log, self._series_log_path, self._series_log_stamp = None, None, None
+        self._series_log_kept = (None, None)
+        self.series_log_clear_button.hide()
+        self.series_log_offset_row.hide()
+        self._series_axis_chosen()
+        self._series_say_log()
+
+    def _series_forget_log_items(self) -> None:
+        """The quantities of the log before leave the frame-axis combo (frame numbers chosen if one of them was)."""
+        combo = self.series_axis_combo
+        with QSignalBlocker(combo):
+            chosen = str(combo.currentData() or "").startswith(LOG_PREFIX)
+            for index in reversed(range(combo.count())):
+                if str(combo.itemData(index) or "").startswith(LOG_PREFIX):
+                    combo.removeItem(index)
+            if chosen:
+                combo.setCurrentIndex(max(0, combo.findData("frame")))
+
+    def _series_log_changed(self) -> None:
+        """Another clock offset: the quantity matched again."""
+        self._series_log_kept = (None, None)
+        if self._series_log is not None:
+            self._series_axis_chosen()
+        self._series_say_log()
+
+    def _series_reload_log(self) -> None:
+        """The log again when it changed since it was read (a log written while the run goes on)."""
+        path = self._series_log_path
+        if path is None:
+            return
+        stamp = _stamp(path)
+        if stamp is not None and stamp != self._series_log_stamp:
+            try:
+                log = read_quantity_log(path)
+            except (OSError, ValueError):
+                return  # (caught in the middle of a write: the next drawing reads it)
+            self._series_log, self._series_log_stamp, self._series_log_kept = log, stamp, (None, None)
+
+    def _series_log_column(self) -> Optional[str]:
+        data = str(self.series_axis_combo.currentData() or "")
+        if self._series_log is None or not data.startswith(LOG_PREFIX):
+            return None
+        name = data[len(LOG_PREFIX):]
+        return name if name in self._series_log.quantities else None
+
+    def _series_quantity(self, series) -> Optional[RowQuantity]:
+        """The quantity chosen on the frame axis at every row of ``series`` (``None``: none is chosen)."""
+        name = self._series_log_column()
+        if series is None:
+            return None
+        if name is None:
+            series.built_with.pop("log", None)  # (the exports name no quantity the axis does not count in)
+            return None
+        key = (id(series), series.rows, name, float(self.series_log_offset_spin.value()), self._series_log_stamp)
+        if self._series_log_kept[0] == key:
+            return self._series_log_kept[1]
+        found = row_quantity(series, self._series_log, name, offset_s=self.series_log_offset_spin.value())
+        self._series_log_kept = (key, found)
+        record = found.record()
+        record["values"] = [None if not math.isfinite(value) else float(value) for value in found.values]
+        series.built_with["log"] = record  # (for the exports: ``series_header``, ``series_record``)
+        return found
+
+    def _series_say_log(self) -> None:
+        label, log, path = self.series_log_label, self._series_log, self._series_log_path
+        if log is None or path is None:
+            label.setText(tr(LOG_NONE))
+            return
+        series = getattr(self, "_series_map", None)
+        found = self._series_quantity(series)
+        if found is None:
+            label.setText(trf(LOG_READ, name=path.name, names=", ".join(log.names())))
+            return
+        matched = found.matched
+        if found.why_none:
+            label.setText(trf(LOG_NO_TIME, column=found.name, name=path.name, why=tr(found.why_none)))
+            return
+        if not matched.matched and matched.untimed < matched.values.size:
+            label.setText(trf(LOG_OUTSIDE, name=path.name))
+            return
+        text = trf(LOG_MATCHED, column=found.name, name=path.name, n=matched.matched, total=matched.values.size)
+        reasons = [trf(template, n=count) for template, count in (
+            (LOG_BEFORE, matched.before), (LOG_AFTER, matched.after), (LOG_GAP, matched.gap),
+            (LOG_UNTIMED, matched.untimed)) if count]
+        label.setText(trf(LOG_WHY, matched=text, reasons="; ".join(reasons)) if reasons else text)
+
+    # -- the direction of a trace against a quantity that goes back and forth -----------------------------
+
+    def _series_back_and_forth(self, series) -> bool:
+        found = self._series_quantity(series)
+        return found is not None and found.direction is None and found.matched.matched > 1
+
+    def _series_mark_direction(self, x, y) -> None:
+        """Arrows along the trace (``x`` the quantity, ``y`` the value, in row order) from the first frame to the
+        last: where heating and cooling cross, which way the run went."""
+        import pyqtgraph as pg
+
+        self._series_arrows = []
+        x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+        finite = np.flatnonzero(np.isfinite(x) & np.isfinite(y))
+        if finite.size < 3:
+            return
+        plot = self.series_trace_plot
+        colour = plot.curve_colors()[0] if plot.curve_count() else "#2563eb"
+        for at in np.unique(np.linspace(1, finite.size - 2, min(ARROWS, finite.size - 2)).round().astype(int)):
+            here, after = finite[at], finite[at + 1]
+            arrow = pg.ArrowItem(pos=(x[here], y[here]), angle=0, headLen=13, tipAngle=36, brush=colour, pen=None)
+            arrow.setZValue(20)
+            plot.plot.addItem(arrow, ignoreBounds=True)
+            plot.add_extra(arrow)
+            self._series_arrows.append((arrow, (x[here], y[here]), (x[after], y[after])))
+        self._series_turn_arrows()
+
+    def _series_turn_arrows(self) -> None:
+        """Each arrow along its step on the screen (again when the plot is zoomed: the step turns with the axes)."""
+        arrows = [entry for entry in getattr(self, "_series_arrows", []) if entry[0].scene() is not None]
+        self._series_arrows = arrows
+        box = self.series_trace_plot.plot.getViewBox()
+        for arrow, start, end in arrows:
+            first, second = box.mapViewToScene(QPointF(*start)), box.mapViewToScene(QPointF(*end))
+            dx, dy = second.x() - first.x(), second.y() - first.y()
+            if dx or dy:  # (the arrow's tip points left at 0°, turning clockwise on the screen)
+                arrow.setStyle(angle=math.degrees(math.atan2(dy, dx)) + 180.0)
+
+    def _series_nearest_point(self, x: float, y: float, axis: np.ndarray) -> Optional[int]:
+        """The row of the trace's point nearest to a click at ``(x, y)``, on the screen's scale: of a trace that goes
+        back and forth the heating and the cooling are told apart by the value too."""
+        found = self._series_trace_values() if hasattr(self, "_series_trace_values") else None
+        values = None if found is None else np.asarray(found[1], dtype=float)
+        if values is None or values.shape != axis.shape:
+            return None
+        (left, right), (bottom, top) = self.series_trace_plot.plot.getViewBox().viewRange()
+        width, height = (right - left) or 1.0, (top - bottom) or 1.0
+        distance = ((axis - x) / width) ** 2 + ((values - y) / height) ** 2
+        if not np.isfinite(distance).any():
+            return None
+        return int(np.nanargmin(distance))
+
+
+__all__ = ["LOG_PREFIX", "SeriesLogMixin"]

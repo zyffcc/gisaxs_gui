@@ -674,13 +674,13 @@ def test_reference_angle_explains_the_choice_only_before_an_unlocked_run():
         apply_language("en")
         status = {"incidence_override": .12}
         before = reference_angle(status, "", None, before_run=True)
-        assert "0.12°" in before and "only if two features of the frame each contradict it" in before
+        assert "0.12°" in before and "keeps this αi unless two features of the frame contradict it" in before
         assert "two features" not in reference_angle(status, "", None)
         assert "two features" not in reference_angle(dict(status, incidence_locked=True), "", None, before_run=True)
         assert "unknown" in reference_angle({}, "", None, before_run=True)
         apply_language("zh")
         hint = reference_angle({}, "alpha_i = 0.08 deg", None, before_run=True)
-        assert "0.08°" in hint and "两个特征各自" in hint and "保留输入的 αi" in hint
+        assert "0.08°" in hint and "运行分析会保留此 αi" in hint and "两个特征各自" in hint
     finally:
         apply_language(language)
 
@@ -700,8 +700,11 @@ def test_locking_the_entered_angle_keeps_the_step_rail_in_place(monkeypatch, tmp
         apply_language(language, [guided.inputs])
         guided._refresh_inputs()
         app.processEvents()
-        assert ("only if two features" if language == "en" else "两个特征各自") in guided.input_summary.text()
-        assert ("尚未寻峰" if language == "zh" else "Peak search has not run") in guided.input_summary.text()
+        # Before a run, one line says what Run Analysis does: it finds the peaks and keeps αi unless the frame
+        # contradicts it twice; Keep entered αi has the whole rule in its tooltip.
+        assert ("finds the peaks and keeps this αi" if language == "en" else "运行分析会寻峰") in guided.input_summary.text()
+        assert ("尚未寻峰" if language == "zh" else "Peak search has not run") not in guided.input_summary.text()
+        assert ("only if two features" if language == "en" else "两个特征各自") in guided.keep_angle.toolTip()
         assert not guided.keep_angle.isHidden() and not guided.keep_angle.isChecked()
         layout = guided.inputs.layout()
         heights = [layout.heightForWidth(width) for width in (740, 1040)]
@@ -710,6 +713,7 @@ def test_locking_the_entered_angle_keeps_the_step_rail_in_place(monkeypatch, tmp
         guided._refresh_inputs()
         app.processEvents()
         assert ("Keep entered αi" if language == "en" else "保留输入的 αi") in guided.input_summary.text()
+        assert ("尚未寻峰" if language == "zh" else "Peak search has not run") in guided.input_summary.text()
         assert guided.keep_angle.isChecked()
         assert [layout.heightForWidth(width) for width in (740, 1040)] == heights
         status["mode"] = "transmission"

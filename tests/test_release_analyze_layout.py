@@ -113,8 +113,13 @@ def test_the_bar_computes_what_each_state_needs_from_its_widgets(tmp_path: Path)
             _size(host, page, max(COMPACT_WIDTH, brief) + MARGINS + 30)
             assert (bar.short, bar.compact, bar.wrapped) == (True, False, False)
             assert state_needs() == needs  # the same numbers in every state
-            assert bar.layout().minimumSize().width() == brief
-            assert page.run_pipeline_button.text() == "Run Analysis" and page.fit_button.text() == "Send Curve"
+            # as few texts made short as the room needs, the first ones first
+            room = bar.contentsRect().width()
+            assert 1 <= bar.shortened <= len(bar._texts) and bar.row_need(short=bar.shortened) <= room
+            assert bar.row_need(short=bar.shortened - 1) > room
+            assert bar.layout().minimumSize().width() == bar.row_need(short=bar.shortened)
+            assert page.run_pipeline_button.text() == "Run Analysis"
+            assert page.assistant_button.text() == ("AI…" if bar.shortened == len(bar._texts) else "Ask AI…")
             assert not page.previous_file_button.isHidden() and page.file_position_label.text() == "1 / 3"
 
         _size(host, page, least + MARGINS + 40)  # not even with the short texts: the stepper and details go
@@ -296,7 +301,11 @@ def test_the_series_tab_scrolls_in_a_laptop_window_and_keeps_its_map_and_plots_u
         assert content.minimumSizeHint().width() <= view.width()
         panel = page.splitter.widget(2)
         assert scroll.minimumSizeHint().width() == content.minimumSizeHint().width() + bar.sizeHint().width()
-        assert panel.minimumSizeHint().width() <= page.series_controls.minimumSizeHint().width() + 30
+        # The panel is as narrow as the series controls, their scroll bar and the panel's margins and frame allow (the
+        # bar is the style's: 10 px on macOS, wider on Linux and Windows).
+        margins = panel.layout().contentsMargins()
+        overhead = bar.sizeHint().width() + margins.left() + margins.right() + 2 * panel.frameWidth() + 4
+        assert panel.minimumSizeHint().width() <= page.series_controls.minimumSizeHint().width() + overhead
         for widget in (page.series_curve_combo, page.series_step_spin, page.series_build_button, page.series_batch_button):
             assert widget.geometry().right() < content.width(), widget.objectName()  # the controls are whole
         # The wheel over a combo that was not clicked scrolls the tab instead of changing the choice.

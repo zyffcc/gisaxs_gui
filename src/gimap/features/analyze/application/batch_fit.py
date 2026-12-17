@@ -50,7 +50,8 @@ from .models import FrameAnalysis
 from .ports import CurveWriter
 from .use_cases import SOFTWARE, fit_input_curve
 
-FIT_NONE, FIT_PEAKS, FIT_MODEL = "none", "peaks", "model"
+FIT_NONE, FIT_PEAKS, FIT_MODEL, FIT_WINDOW = "none", "peaks", "model", "window"
+"""No fit; a peak per ring region; the particle model; the peaks (and halo) of Curves ▸ Fit Peaks in a Window."""
 FIT_MARGIN = 1.0
 """The fit window is the region's q window widened by this many times its width on each side."""
 START_PREVIOUS, START_FIRST, START_FRESH = "previous", "first", "fresh"
@@ -385,8 +386,9 @@ class FitTable:
 
     def write(self, writer: CurveWriter, path: Path, comments: Sequence[str] = ()) -> Path:
         columns = self.columns()
-        title = "peaks of the ring regions fitted in every frame" if self.kind == FIT_PEAKS else (
-            "a particle model fitted to the horizontal cut of every frame")
+        title = {FIT_PEAKS: "peaks of the ring regions fitted in every frame",
+                 FIT_WINDOW: "the peaks (and the amorphous halo) of one q window fitted in every frame"}.get(
+            self.kind, "a particle model fitted to the horizontal cut of every frame")
         lines = [f"GIMaP Analyze batch fit ({SOFTWARE}): {title}", *comments]
         body = [[row.get(column, "") for column in columns] for row in self.rows]
         if self.numbers and all(number is not None for number in self.numbers) and columns[:1] == ["frame"]:
@@ -417,7 +419,7 @@ class FitTable:
 
 
 __all__ = [
-    "FIT_MARGIN", "FIT_MODEL", "FIT_NONE", "FIT_PEAKS", "FitStarts", "FitTable", "HALVES_WORDS",
+    "FIT_MARGIN", "FIT_MODEL", "FIT_NONE", "FIT_PEAKS", "FIT_WINDOW", "FitStarts", "FitTable", "HALVES_WORDS",
     "MODEL_COMPONENTS", "NO_CURVE", "NO_FITTER", "NO_INTENSITY", "NO_SOLUTION", "NUMBER_COLUMN", "PeakInput", "PeakTarget",
     "START_FIRST",
     "START_FRESH",

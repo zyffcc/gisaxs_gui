@@ -265,6 +265,8 @@ class LevelControl(QObject):
         self.context = "image"
         self.unit = "I"
         self.button: Optional[QToolButton] = None
+        self._panel_layout: Optional[QVBoxLayout] = None
+        self._choices = False
         from ..i18n import language_changed
 
         # The button's tooltip is composed from the state (the rule, the limits): the language walker does not
@@ -419,6 +421,7 @@ class LevelControl(QObject):
         self.limit_hint = hint
         for item in (self.auto_check, rule_row, grid, buttons, self.limit_error, hint):
             (layout.addWidget if isinstance(item, QWidget) else layout.addLayout)(item)
+        self._panel_layout = layout
         action = QWidgetAction(menu)
         action.setDefaultWidget(panel)
         menu.addAction(action)
@@ -431,6 +434,20 @@ class LevelControl(QObject):
         self.button = button
         self._refresh_button()
         return button
+
+    def add_choice(self, text: str, widget: QWidget) -> None:
+        """A row at the top of the ▾ panel, before the limits: another choice of how the image is shown (its colour
+        map). Call it after ``make_button``."""
+        from ..i18n import tr
+
+        row = QHBoxLayout()
+        panel = self._panel_layout.parentWidget()
+        row.addWidget(QLabel(tr(text), panel))
+        widget.setParent(panel)
+        row.addWidget(widget, 1)
+        self._panel_layout.insertLayout(0, row)
+        self._choices = True
+        self._refresh_button()
 
     def _fill_panel(self) -> None:
         state = self.state
@@ -482,7 +499,9 @@ class LevelControl(QObject):
         from ..i18n import tr
 
         self.button.setText(tr("Levels") if self.state.auto else tr("Levels (fixed)"))
-        self.button.setToolTip(self.describe() + "\n" + tr("Click: auto once; ▾ for the options and exact limits"))
+        menu = (tr("Click: auto once; ▾ for the colour map, the options and exact limits") if self._choices
+                else tr("Click: auto once; ▾ for the options and exact limits"))
+        self.button.setToolTip(self.describe() + "\n" + menu)
 
     @pyqtSlot(str)
     def _language_changed(self, _language: str) -> None:

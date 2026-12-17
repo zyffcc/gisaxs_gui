@@ -66,6 +66,21 @@ def _colormap(name: str):
         return pg.colormap.getFromMatplotlib(name)
 
 
+def colormap_swatch(name: str, width: int = 18, height: int = 10):
+    """A small strip of the colour map ``name`` (low to high, left to right): the icon of the Levels button."""
+    from PyQt5.QtGui import QColor, QIcon, QPainter, QPixmap
+
+    table = _colormap(name).getLookupTable(0.0, 1.0, width, alpha=False)
+    pixmap = QPixmap(width, height)
+    painter = QPainter(pixmap)
+    for x, (red, green, blue) in enumerate(np.asarray(table, dtype=int)[:, :3]):
+        painter.fillRect(x, 0, 1, height, QColor(int(red), int(green), int(blue)))
+    painter.setPen(QColor(128, 128, 128))
+    painter.drawRect(0, 0, width - 1, height - 1)
+    painter.end()
+    return QIcon(pixmap)
+
+
 def display_levels(values: np.ndarray) -> Optional[tuple[float, float]]:
     """Robust colour limits (1–99.7 % of a sample of the finite displayed values; pass the sample of
     ``display_image`` so that in log display the pixels at or below 0 do not count)."""

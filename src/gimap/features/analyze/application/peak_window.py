@@ -1,0 +1,429 @@
+"""Peaks in a window of one I(q) curve, with or without an amorphous halo: the use case behind Curves ▸ Fit Peaks
+in Window… and the batch fit of the same setup.
+
+The fit is ``domain.peak_window.fit_window``. This adds d = 2π/q, the Scherrer size of every resolved peak
+(``shared/crystallite_size``: a lower bound while the instrument's width is not given), the curves of the frame
+that can be fitted, the starting peaks found in a window, and the table and record that a saved fit writes.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Optional, Sequence
+
+import numpy as np
+
+from src.gimap.shared.crystallite_size import DEFAULT_SHAPE_FACTOR, scherrer_size
+from src.gimap.shared.version import SOFTWARE
+
+from ..domain import GISAXS, q_from_two_theta
+from ..domain.peak_fit import PSEUDO_VOIGT
+from ..domain.peak_window import (
+    AS_WIDE,
+    AT_EDGE,
+    HALO_GAUSSIAN,
+    HALO_NONE,
+    HALO_REFERENCE,
+    NO_CRYSTALLINE_PEAK,
+    NOT_SIGNIFICANT,
+    WindowFit,
+    fit_window,
+)
+from .models import FrameAnalysis
+from .ports import CurveWriter
+from .standard_curves import read_standard_curve
+
+HALO_MIN_FWHM = 0.25
+"""Å⁻¹: the narrowest Gaussian halo (an amorphous halo of a polymer or a glass is about 0.3–0.6 Å⁻¹ wide)."""
+HALO_WORDS = {HALO_NONE: "none", HALO_GAUSSIAN: "broad Gaussian", HALO_REFERENCE: "measured amorphous curve, scaled"}
+SHAPE_WORDS = {"gaussian": "Gaussian", "lorentzian": "Lorentzian", "pseudo_voigt": "pseudo-Voigt"}
+NO_CURVES = "This frame has no I(q) curve to fit."
+XC_MEANING = "1D, from this curve's window, not corrected for orientation: compare only curves measured and cut alike"
+
+
+@dataclass(frozen=True)
+class AmorphousCurve:
+    """A measured amorphous curve (the halo's shape): q in Å⁻¹, its intensity, and where it comes from."""
+
+    q: np.ndarray
+    intensity: np.ndarray
+    source: str
+
+
+def read_amorphous_curve(path: Path) -> AmorphousCurve:
+    """q (Å⁻¹) and I of a two- to four-column text file, as GIMaP's own I(q) tables are written."""
+    q, intensity, _sigma = read_standard_curve(Path(path), "1/A")
+    return AmorphousCurve(np.asarray(q, dtype=float), np.asarray(intensity, dtype=float), str(path))
+
+
+@dataclass(frozen=True)
+class WindowCurve:
+    """One I(q) curve of a frame, q in Å⁻¹."""
+
+    key: str
+    title: str
+    q: np.ndarray
+    intensity: np.ndarray
+    sigma: Optional[np.ndarray]
+    source: str
+    """The frame (file, frame number) the curve comes from."""
+
+
+def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
+    """The I(q) curves of the frame (the full ring, the regions with a q axis; 2θ turned into q), in order."""
+    reduction = None if analysis is None else analysis.reduction
+    if reduction is None:
+        return []
+    source = Path(str(analysis.path)).name + (
+        f", frame {analysis.frame_index + 1} of {analysis.frame_count}" if analysis.frame_count > 1 else "")
+    curves = []
+    for curve in reduction.curves:
+        label = str(curve.x_label)
+        if curve.is_empty or curve.key.endswith("_chi") or not (label.startswith("q") or label.startswith("2θ")):
+            continue
+        if reduction.kind == GISAXS and not label.startswith("q ("):
+            continue
+        q = np.asarray(curve.x, dtype=float)
+        if label.startswith("2θ"):
+            if analysis.geometry is None:
+                continue
+            q = q_from_two_theta(q, analysis.geometry.wavelength_angstrom)
+        sigma = None if curve.sigma is None else np.asarray(curve.sigma, dtype=float)
+        curves.append(WindowCurve(curve.key, str(curve.title), q, np.asarray(curve.intensity, dtype=float), sigma,
+                                  source))
+    return curves
+
+
+SEED_SIGNIFICANCE = 5.0
+"""A starting peak stands at least this many σ above the envelope of the curve."""
+SEED_SHARE = 0.03
+"""… and at least this share of the most prominent peak of the window (the rest: click to add)."""
+
+
+def find_seeds(curve: WindowCurve, window: tuple[float, float], *, max_peaks: int = 8) -> tuple[float, ...]:
+    """Starting peaks in ``window``: the local maxima of the curve above its lower envelope (a grey opening over a
+    twelfth of the window's points, smoothed) by ``SEED_SIGNIFICANCE`` σ and by ``SEED_SHARE`` of the most
+    prominent, the ``max_peaks`` most prominent of them, by q. The envelope follows a broad halo, so peaks on it
+    are found as well as peaks on a flat background."""
+    from scipy.ndimage import gaussian_filter1d, grey_opening
+    from scipy.signal import find_peaks as local_maxima
+
+    low, high = sorted(float(value) for value in window)
+    good = np.isfinite(curve.q) & np.isfinite(curve.intensity) & (curve.q >= low) & (curve.q <= high)
+    order = np.argsort(curve.q[good])
+    x, y = curve.q[good][order], curve.intensity[good][order]
+    if x.size < 7:
+        return ()
+    sigma = None if curve.sigma is None else np.asarray(curve.sigma, dtype=float)[good][order]
+    size = max(7, x.size // 12)
+    net = y - gaussian_filter1d(grey_opening(y, size=size), size / 3.0)
+    if sigma is not None and np.isfinite(sigma).any() and np.nanmedian(sigma) > 0:
+        noise = float(np.nanmedian(sigma))
+    else:
+        noise = float(1.4826 * np.median(np.abs(np.diff(net)))) / math.sqrt(2.0) or 1.0
+    found, properties = local_maxima(net, prominence=SEED_SIGNIFICANCE * noise, height=SEED_SIGNIFICANCE * noise)
+    if not found.size:
+        return ()
+    prominence = properties["prominences"]
+    keep = prominence >= SEED_SHARE * prominence.max()
+    found, prominence = found[keep], prominence[keep]
+    best = found[np.argsort(prominence)[::-1][:max_peaks]]
+    return tuple(sorted(float(x[index]) for index in best))
+
+
+@dataclass(frozen=True)
+class WindowSetup:
+    """What to fit: the window (Å⁻¹), the starting peaks, the shape, the halo and the Scherrer settings."""
+
+    window: tuple[float, float]
+    seeds: tuple[float, ...] = ()
+    profile: str = PSEUDO_VOIGT
+    halo: str = HALO_NONE
+    amorphous: Optional[AmorphousCurve] = None
+    halo_min_fwhm: float = HALO_MIN_FWHM
+    shape_factor: float = DEFAULT_SHAPE_FACTOR
+    instrument_fwhm: float = 0.0
+    """Å⁻¹; 0: not given (the sizes are lower bounds)."""
+    curve: str = ""
+    """The key of the curve fitted (``radial``, ``region1``…)."""
+    curve_title: str = ""
+
+    def record(self) -> dict[str, Any]:
+        record = {
+            "curve": self.curve, "curve_title": self.curve_title, "window_q_A^-1": list(self.window),
+            "starting_peaks_q_A^-1": list(self.seeds), "peak_shape": SHAPE_WORDS.get(self.profile, self.profile),
+            "eta": "one for all peaks of the window" if self.profile == PSEUDO_VOIGT else "fixed by the shape",
+            "halo": HALO_WORDS[self.halo], "background": "straight line" + (", >= 0" if self.halo != HALO_NONE else ""),
+            "scherrer_K": self.shape_factor, "instrument_fwhm_A^-1": self.instrument_fwhm or None,
+        }
+        if self.halo == HALO_GAUSSIAN:
+            record["halo_fwhm_at_least_A^-1"] = self.halo_min_fwhm
+        if self.halo == HALO_REFERENCE and self.amorphous is not None:
+            record["amorphous_curve"] = self.amorphous.source
+        return record
+
+
+@dataclass(frozen=True)
+class PeakRow:
+    number: int
+    q: float
+    q_err: float
+    d: float
+    """Å."""
+    d_err: float
+    fwhm: float
+    fwhm_err: float
+    area: float
+    area_err: float
+    area_window: float
+    height: float
+    size_nm: Optional[float]
+    size_err_nm: Optional[float]
+    size_lower_bound: bool
+    size_note: str
+    """Why there is no size, or what bounds it."""
+    note: str
+
+
+@dataclass(frozen=True)
+class WindowResult:
+    setup: WindowSetup
+    fit: WindowFit
+    rows: tuple[PeakRow, ...]
+    source: str
+
+    @property
+    def ok(self) -> bool:
+        return self.fit.ok
+
+    def record(self) -> dict[str, Any]:
+        fit = self.fit
+        record: dict[str, Any] = {
+            "software": SOFTWARE, "source": self.source, "setup": self.setup.record(), "ok": fit.ok,
+            "message": fit.message, "points": fit.points, "chi2_reduced": fit.chi2_red,
+            "eta": fit.eta, "eta_err": fit.eta_err,
+            "background_at_window_ends": list(fit.background), "background_err": list(fit.background_err),
+            "peaks": [vars(row) for row in self.rows],
+            "areas": "integrated intensity of the unit-area shape; area_window: the part inside the window",
+        }
+        if fit.halo is not None:
+            record["halo"] = {key: value for key, value in vars(fit.halo).items()}
+            record["crystallinity"] = {
+                "Xc": None if not math.isfinite(fit.crystallinity) else fit.crystallinity,
+                "Xc_err": None if not math.isfinite(fit.crystallinity_err) else fit.crystallinity_err,
+                "not_determined": fit.crystallinity_note or None, "meaning": XC_MEANING,
+                "upper_bound_95": None if not math.isfinite(fit.crystallinity_bound) else fit.crystallinity_bound,
+                "formula": "Xc = C / (C + H), C and H the peaks' and the halo's areas inside the window",
+                "crystalline_area_window": fit.crystalline_area,
+            }
+        return record
+
+
+def _rows(fit: WindowFit, setup: WindowSetup, step: float) -> tuple[PeakRow, ...]:
+    rows = []
+    for number, peak in enumerate(fit.peaks, start=1):
+        d = 2.0 * math.pi / peak.center if peak.center > 0 else math.nan
+        d_err = d * peak.center_err / peak.center if peak.center > 0 else math.nan
+        size_nm = size_err_nm = None
+        lower = False
+        if peak.unresolved_with:
+            size_note = "no size: the peak is not resolved from its neighbour"
+        else:
+            size = scherrer_size(peak.center, peak.fwhm, peak.fwhm_err, shape_factor=setup.shape_factor,
+                                 instrumental_fwhm=setup.instrument_fwhm, bin_width=step)
+            size_note = size.reason
+            if size.size is not None:
+                size_nm = size.size / 10.0
+                size_err_nm = None if size.size_err is None else size.size_err / 10.0
+                lower = size.lower_bound
+                size_note = ("a lower bound: the instrument's width is not given" if setup.instrument_fwhm <= 0
+                             else "a lower bound: the peak spans few points" if lower else "")
+        rows.append(PeakRow(number, peak.center, peak.center_err, d, d_err, peak.fwhm, peak.fwhm_err, peak.area,
+                            peak.area_err, peak.area_window, peak.height, size_nm, size_err_nm, lower, size_note,
+                            peak.note))
+    return tuple(rows)
+
+
+def clean(fit: WindowFit) -> bool:
+    """A fit good enough to start the next frame from: fitted, Xc determined (with a halo), and no peak at a limit
+    of its width or position or below its significance (an amorphous frame's peaks would lead the next astray)."""
+    return fit.ok and (fit.halo is None or math.isfinite(fit.crystallinity)) and not any(
+        word in peak.note for peak in fit.peaks for word in (AS_WIDE, AT_EDGE, NOT_SIGNIFICANT))
+
+
+def clean_start(result: "WindowResult") -> Optional[dict]:
+    """The start for the next frame of a series (``WindowFit.as_start()``), or ``None`` when ``clean`` says no."""
+    return result.fit.as_start() if clean(result.fit) else None
+
+
+def no_peak_note(fit: WindowFit) -> str:
+    """``no crystalline peak detected (Xc < … at 95 %)`` when no peak of the window is significant, else ``""``."""
+    if not math.isfinite(fit.crystallinity_bound):
+        return ""
+    return NO_CRYSTALLINE_PEAK.format(bound=f"{fit.crystallinity_bound:.2g}")
+
+
+def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Optional[dict] = None) -> WindowResult:
+    """``setup`` fitted to ``curve``. ``start``: an earlier frame's ``clean_start``; when the fit from it is not
+    ``clean``, the frame is fitted afresh too and the better of the two kept (a clean one, else the lower χ²ᵣ)."""
+    reference = None
+    if setup.halo == HALO_REFERENCE and setup.amorphous is not None:
+        reference = (setup.amorphous.q, setup.amorphous.intensity)
+
+    def fitted(begin):
+        return fit_window(curve.q, curve.intensity, curve.sigma, setup.window, setup.seeds, profile=setup.profile,
+                          halo=setup.halo, reference=reference, halo_min_fwhm=setup.halo_min_fwhm, start=begin)
+
+    fit = fitted(start)
+    if start is not None and not clean(fit):
+        fresh = fitted(None)
+        if clean(fresh) or (fresh.ok and (not fit.ok or fresh.chi2_red < fit.chi2_red)):
+            fit = fresh
+    step = float(np.median(np.diff(fit.x))) if fit.x.size > 1 else math.nan
+    return WindowResult(setup, fit, _rows(fit, setup, step) if fit.ok else (), f"{curve.source}, {curve.title}")
+
+
+TABLE_COLUMNS = ("peak", "q (1/A)", "q err (1/A)", "d (A)", "d err (A)", "FWHM (1/A)", "FWHM err (1/A)", "area",
+                 "area err", "area in window", "height", "L (nm)", "L err (nm)", "L is", "note")
+
+
+def table_rows(result: WindowResult) -> list[list[Any]]:
+    """One row per peak (``TABLE_COLUMNS``); NaN or None: no value."""
+    rows = []
+    for row in result.rows:
+        kind = "" if row.size_nm is None else ("lower bound" if row.size_lower_bound else "value")
+        rows.append([row.number, row.q, row.q_err, row.d, row.d_err, row.fwhm, row.fwhm_err, row.area, row.area_err,
+                     row.area_window, row.height, row.size_nm if row.size_nm is not None else math.nan,
+                     row.size_err_nm if row.size_err_nm is not None else math.nan, kind,
+                     "; ".join(part for part in (row.note, row.size_note if row.size_nm is None else "") if part)])
+    return rows
+
+
+def table_comments(result: WindowResult) -> list[str]:
+    fit, setup = result.fit, result.setup
+    lines = [
+        "GIMaP Analyze: peaks fitted in a q window", f"software: {SOFTWARE}", f"source: {result.source}",
+        f"window: q = {setup.window[0]:.6g} to {setup.window[1]:.6g} 1/A ({fit.points} points)",
+        f"model: {SHAPE_WORDS.get(setup.profile, setup.profile)} peaks + halo: {HALO_WORDS[setup.halo]} + straight "
+        "background; weighted least squares, errors scaled by sqrt(chi2_red) when it is above 1",
+        f"chi2_red: {fit.chi2_red:.4g}",
+        f"Scherrer: L = 2 pi K / FWHM, K = {setup.shape_factor:g}"
+        + (f", instrument FWHM {setup.instrument_fwhm:g} 1/A removed in quadrature" if setup.instrument_fwhm > 0
+           else "; the instrument's width is not given: every L is a lower bound"),
+    ]
+    if setup.halo == HALO_REFERENCE and setup.amorphous is not None:
+        lines.append(f"amorphous curve: {setup.amorphous.source}")
+    if fit.halo is not None:
+        if math.isfinite(fit.crystallinity):
+            lines.append(f"Xc = {fit.crystallinity:.4f} +- {fit.crystallinity_err:.4f}: {XC_MEANING}")
+            if no_peak_note(fit):
+                lines.append(no_peak_note(fit))
+        else:
+            lines.append(f"Xc not determined: {fit.crystallinity_note}")
+    return lines
+
+
+def write_window_table(writer: CurveWriter, result: WindowResult, path: Path) -> Path:
+    """The table of the peaks at ``path`` (``#`` lines: source, window, model, Xc) and ``<name>.json`` beside it."""
+    path = Path(path)
+    comments = [*table_comments(result), f"record with the settings: {path.with_suffix('.json').name}"]
+    written = writer.write_table(path, comments, list(TABLE_COLUMNS), table_rows(result))
+    writer.write_record(path.with_suffix(".json"), result.record())
+    return written
+
+
+def curve_named(curves: Sequence[WindowCurve], key: str) -> Optional[WindowCurve]:
+    return next((curve for curve in curves if curve.key == key), None)
+
+
+NO_WINDOW_CURVE = "This frame has no curve {curve}."
+WINDOW_KEY = "window"
+"""The key of the window fit among the batch's starting values and in the names of its files."""
+
+
+def window_curve_of(analysis: Optional[FrameAnalysis], key: str) -> Optional[WindowCurve]:
+    """The frame's I(q) curve ``key`` (q in Å⁻¹), or ``None``."""
+    return curve_named(window_curves(analysis), key)
+
+
+def window_row(label: str, setup: WindowSetup, result: Optional[WindowResult], reason: str = "") -> dict[str, Any]:
+    """One row of a batch table: ``Xc`` and ``Xc err`` (with a halo; the Gaussian halo's q and FWHM), then
+    ``peak k`` q, d, FWHM, area and Scherrer L of every starting peak, η, χ²ᵣ and a ``note``. Every frame has the
+    same columns; NaN where a value was not determined, the reason in the note."""
+    fit = None if result is None else result.fit
+    ok = fit is not None and fit.ok
+    nan = math.nan
+    row: dict[str, Any] = {"frame": label}
+    if setup.halo != HALO_NONE:
+        determined = ok and math.isfinite(fit.crystallinity)
+        row["Xc"] = fit.crystallinity if determined else nan
+        row["Xc err"] = fit.crystallinity_err if determined else nan
+        halo = fit.halo if ok else None
+        if setup.halo == HALO_GAUSSIAN:
+            row["halo q (1/A)"] = halo.center if halo is not None else nan
+            row["halo q err"] = halo.center_err if halo is not None else nan
+            row["halo FWHM (1/A)"] = halo.fwhm if halo is not None else nan
+            row["halo FWHM err"] = halo.fwhm_err if halo is not None else nan
+        row["halo area in window"] = halo.area_window if halo is not None else nan
+    rows = result.rows if ok else ()
+    notes = [reason or ("" if ok or fit is None else fit.message)]
+    if ok and fit.halo is not None and not math.isfinite(fit.crystallinity):
+        notes.append(f"Xc not determined: {fit.crystallinity_note}")
+    if ok:
+        notes.append(no_peak_note(fit))
+    for number in range(1, len(setup.seeds) + 1):
+        peak = rows[number - 1] if number <= len(rows) else None
+        values = (("q (1/A)", "q"), ("q err", "q_err"), ("d (A)", "d"), ("FWHM (1/A)", "fwhm"), ("FWHM err", "fwhm_err"),
+                  ("area", "area"), ("area err", "area_err"), ("L (nm)", "size_nm"))
+        for column, field_name in values:
+            value = None if peak is None else getattr(peak, field_name)
+            row[f"peak {number} {column}"] = nan if value is None else float(value)
+        if peak is not None and peak.note:
+            notes.append(f"peak {number}: {peak.note}")
+    row["eta"] = fit.eta if ok and setup.profile == PSEUDO_VOIGT else nan
+    row["chi2 red"] = fit.chi2_red if ok else nan
+    row["note"] = "; ".join(note for note in notes if note)
+    return row
+
+
+def window_comments(setup: WindowSetup, start: str) -> list[str]:
+    """The ``#`` lines of a batch table of window fits: what was fitted, and how to read Xc and L."""
+    lines = [
+        f"curve: {setup.curve_title or setup.curve} ({setup.curve}); window: q = {setup.window[0]:.6g} to "
+        f"{setup.window[1]:.6g} 1/A; starting peaks at q = {', '.join(f'{seed:.6g}' for seed in setup.seeds)} 1/A",
+        f"model: {SHAPE_WORDS.get(setup.profile, setup.profile)} peaks + halo: {HALO_WORDS[setup.halo]} + straight "
+        f"background; start values: {start}",
+        "L (nm): Scherrer, L = 2 pi K / FWHM, K = " + f"{setup.shape_factor:g}"
+        + (f", instrument FWHM {setup.instrument_fwhm:g} 1/A removed in quadrature" if setup.instrument_fwhm > 0
+           else "; the instrument's width is not given: every L is a lower bound"),
+    ]
+    if setup.halo != HALO_NONE:
+        lines.append(f"Xc = C / (C + H), C and H the peaks' and the halo's areas inside the window: {XC_MEANING}; "
+                     "NaN: not determined, the note says why")
+    if setup.halo == HALO_REFERENCE and setup.amorphous is not None:
+        lines.append(f"amorphous curve: {setup.amorphous.source}")
+    return lines
+
+
+def window_fit_curve(label: str, result: WindowResult) -> tuple[list[str], list[str], list[list[float]]]:
+    """``(comments, columns, rows)`` of one frame's fitted window: q, the data, σ, the fit and each part."""
+    fit = result.fit
+    names = [name for name in fit.parts if name.startswith("peak")] + [
+        name for name in ("halo", "background") if name in fit.parts]
+    columns = ["q (1/A)", "I", "fit", *names]
+    body = [[float(fit.x[i]), float(fit.y[i]), float(fit.fitted[i]), *(float(fit.parts[name][i]) for name in names)]
+            for i in range(fit.x.size)]
+    comments = [f"{label}: peaks in the window q = {result.setup.window[0]:.6g} to {result.setup.window[1]:.6g} 1/A of "
+                f"{result.setup.curve_title or result.setup.curve}; each part without the background, except background"]
+    return comments, columns, body
+
+
+__all__ = [
+    "AmorphousCurve", "HALO_MIN_FWHM", "HALO_WORDS", "NO_CURVES", "NO_WINDOW_CURVE", "PeakRow", "SHAPE_WORDS",
+    "TABLE_COLUMNS", "WINDOW_KEY", "WindowCurve", "WindowResult", "WindowSetup", "XC_MEANING", "clean",
+    "clean_start", "curve_named", "no_peak_note",
+    "find_seeds", "fit_peaks_in_window", "read_amorphous_curve", "table_comments", "table_rows", "window_comments",
+    "window_curve_of", "window_curves", "window_fit_curve", "window_row", "write_window_table",
+]

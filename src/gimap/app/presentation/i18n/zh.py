@@ -32,6 +32,7 @@ from .zh_series import SERIES_ZH
 from .zh_fit_series import FIT_SERIES_ZH
 from .zh_fit1d import FIT1D_ZH
 from .zh_series_map import SERIES_MAP_ZH
+from .zh_peak_window import PEAK_WINDOW_ZH
 from .zh_handover import HANDOVER_ZH
 from .zh_series_results import SERIES_RESULTS_ZH
 from .zh_frame_import import FRAME_IMPORT_ZH
@@ -550,6 +551,7 @@ ZH.update(SERIES_ZH)
 ZH.update(FIT_SERIES_ZH)
 ZH.update(FIT1D_ZH)
 ZH.update(SERIES_MAP_ZH)
+ZH.update(PEAK_WINDOW_ZH)
 ZH.update(HANDOVER_ZH)
 ZH.update(SERIES_RESULTS_ZH)
 ZH.update(FRAME_IMPORT_ZH)

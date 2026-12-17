@@ -24,6 +24,7 @@ from PyQt5.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialogButtonBox,
+    QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
@@ -149,6 +150,10 @@ class SeriesView(SeriesFitView):
         self.series_export_trace_action = menu.addAction("Trace as Figure…")
         self.series_export_trace_data_action = menu.addAction("Trace as Table…")
         self.series_export_trace_data_action.setToolTip("CSV: the value of the trace plot for every frame")
+        self.series_export_map_trace_action = menu.addAction("Map and Trace as Figure…")
+        self.series_export_map_trace_action.setToolTip(
+            "One figure for a paper: the run along x (frame, time or a logged quantity that only rises or falls), the "
+            "map's axis up, and the trace below on the same x; events as dashed lines, pauses of the run left blank")
         self.series_export_track_action = menu.addAction("Peak Table of Every Frame…")
         menu.addSeparator()
         self.series_export_store_action = menu.addAction("Save Results Database…")
@@ -414,6 +419,7 @@ class SeriesView(SeriesFitView):
         events.addWidget(self.series_events_button)
         events.addWidget(self.series_events_clear_button)
         section.add_layout(events)
+        self._setup_series_log(section)
         self.series_follow_check = QCheckBox("Show the picked frame's image", section)
         self.series_follow_check.setObjectName("analyzeSeriesFollow")
         self.series_follow_check.setToolTip(
@@ -430,6 +436,49 @@ class SeriesView(SeriesFitView):
         section.add_widget(self.series_watch_follow_check)
         section.hide()  # shown once several frames are listed
         host.addWidget(section)
+
+    def _setup_series_log(self, section) -> None:
+        """A logged quantity of the run (a stage temperature …) as the frame axis (``bindings/series_log.py``)."""
+        log = QHBoxLayout()
+        log.setSpacing(6)
+        self.series_log_label = QLabel("", section)
+        self.series_log_label.setObjectName("analyzeSeriesLog")
+        self.series_log_label.setProperty("gimapRole", "muted")
+        self.series_log_label.setWordWrap(True)
+        self.series_log_button = QPushButton("Log File…", section)
+        self.series_log_button.setObjectName("analyzeSeriesLogFile")
+        self.series_log_button.setToolTip(
+            "A quantity logged during the run (a stage temperature, a potential) as the frame axis: a CSV table with "
+            "a clock column (ISO times, seconds from the map's first row as time_s, or frame numbers as frame) and "
+            "columns of numbers, the unit in brackets in the column name. Each frame takes the linear interpolation "
+            "of the two samples around its time.")
+        self.series_log_clear_button = QPushButton("Clear", section)
+        self.series_log_clear_button.setObjectName("analyzeSeriesLogClear")
+        self.series_log_clear_button.setToolTip("No logged quantity: the frame axis counts frames or seconds again")
+        self.series_log_clear_button.hide()
+        log.addWidget(QLabel("Logged quantity", section))
+        log.addStretch(1)
+        log.addWidget(self.series_log_button)
+        log.addWidget(self.series_log_clear_button)
+        section.add_layout(log)
+        section.add_widget(self.series_log_label)  # (a line of its own: what was matched, and why not)
+        self.series_log_offset_row = QWidget(section)
+        offset = QHBoxLayout(self.series_log_offset_row)
+        offset.setContentsMargins(0, 0, 0, 0)
+        offset.setSpacing(6)
+        self.series_log_offset_spin = QDoubleSpinBox(self.series_log_offset_row)
+        self.series_log_offset_spin.setObjectName("analyzeSeriesLogOffset")
+        self.series_log_offset_spin.setRange(-1.0e6, 1.0e6)
+        self.series_log_offset_spin.setDecimals(1)
+        self.series_log_offset_spin.setSuffix(" s")
+        self.series_log_offset_spin.setKeyboardTracking(False)
+        self.series_log_offset_spin.setToolTip(
+            "The log's clock minus the detector's: when the log's clock runs 5 s ahead of the detector's, enter 5 s")
+        offset.addWidget(QLabel("Log clock − detector clock", self.series_log_offset_row))
+        offset.addWidget(self.series_log_offset_spin)
+        offset.addStretch(1)
+        self.series_log_offset_row.hide()
+        section.add_widget(self.series_log_offset_row)
 
     def _setup_stages(self, parent: QWidget, host: QVBoxLayout) -> None:
         """Under the controls: how many stages, where they are; folded: what changes and the odd frames."""

@@ -310,3 +310,36 @@ def test_hdf5_files_can_be_opened_and_dropped(tmp_path: Path) -> None:
         mime = QMimeData()
         mime.setUrls([QUrl.fromLocalFile(str(path))])
         assert dropped_calibration_file(mime) == str(path)
+
+
+
+def test_analyze_opens_the_calibration_on_the_frame_and_the_sum_it_shows(tmp_path: Path) -> None:
+    """Calibrate… in Analyze ▸ Geometry reads the image Analyze shows: its frame of a multi-frame file, and the
+    sum of the following frames of that file; a sum over several files gives the frame alone."""
+    from types import SimpleNamespace
+
+    from src.gimap.features.analyze.presentation.bindings.profile_actions import ProfileActionsMixin
+
+    path = tmp_path / "standard.h5"
+    calls = []
+
+    class Page(ProfileActionsMixin):
+        added = ()
+        view_model = SimpleNamespace(current_path=path, state=SimpleNamespace(frame_index=4))
+        _calibrate = staticmethod(lambda where, **frames: calls.append((where, frames)))
+
+        def _refresh_profiles(self):
+            pass
+
+        def run_analysis(self):
+            pass
+
+    page = Page()
+    page.view_model.summed_frames_for = lambda _path, _frame: page.added
+    page._open_calibration()
+    page.added = ((path, 5), (path, 6))
+    page._open_calibration()
+    page.added = ((tmp_path / "other.h5", 0),)
+    page._open_calibration()
+    assert calls == [(path, {"frame": 4, "sum_frames": 1}), (path, {"frame": 4, "sum_frames": 3}),
+                     (path, {"frame": 4, "sum_frames": 1})]

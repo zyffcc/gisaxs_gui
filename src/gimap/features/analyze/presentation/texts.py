@@ -30,6 +30,10 @@ from ..application.technique import BY_RINGS
 from .views.mask_tools_view import RULES, SHAPES
 from ..application.indexing import CIF_COMPOSITION, SYMMETRY_TEMPLATES
 from ..application.series_events import NO_EVENTS, NO_TIME_COLUMN
+from ..application.series_quantity import NO_CLOCK, NO_QUANTITY, NO_SAMPLES
+from ..domain.peak_window import TEMPLATES as PEAK_WINDOW_TEMPLATES
+from ..application.peak_window import NO_WINDOW_CURVE
+from src.gimap.shared.crystallite_size import SIZE_TEMPLATES
 
 NO_PROFILE = "No instrument profile for {detector} ({shape}). Calibrate once or enter the geometry to get q curves."
 PROFILE_SHAPE = "Profile “{name}” is for {profile_shape} frames; this frame is {shape}."
@@ -121,6 +125,12 @@ TEMPLATES: tuple[tuple[str, dict[str, Callable[[str], str]]], ...] = (
     (CIF_COMPOSITION, {"sites": tr, "formula": tr, "z": tr}),
     (NO_TIME_COLUMN, {}),  # an events file of the Series map that cannot be used
     (NO_EVENTS, {}),
+    (NO_CLOCK, {}),  # a log of the Series tab that cannot be used
+    (NO_QUANTITY, {}),
+    (NO_SAMPLES, {}),
+    *((template, {}) for template in PEAK_WINDOW_TEMPLATES),  # Fit Peaks in a Window: why not, and each note
+    (NO_WINDOW_CURVE, {}),  # a frame of a batch without the curve of the window
+    *((template, {}) for template in SIZE_TEMPLATES),  # why a peak has no Scherrer size
     *((template, {"error": _frame_beyond} if template == FEWER_FRAMES else {}) for template in READ_ERRORS),
 )
 """English templates of the messages made elsewhere, with what to do with each value (default: keep it)."""

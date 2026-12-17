@@ -45,7 +45,7 @@ from .peaks import (
     reliable,
 )
 from .profiles import Profile, downsample, significant, snip_background
-from .size import DEFAULT_SHAPE_FACTOR, CrystalliteSize, scherrer_size
+from src.gimap.shared.crystallite_size import DEFAULT_SHAPE_FACTOR, CrystalliteSize, scherrer_size
 
 __all__ = [
     "HalvesChoice",

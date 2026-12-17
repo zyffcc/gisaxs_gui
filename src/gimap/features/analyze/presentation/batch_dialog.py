@@ -27,12 +27,13 @@ from typing import Callable, Optional, Sequence
 from PyQt5.QtCore import QSignalBlocker, Qt
 from PyQt5.QtWidgets import QApplication, QDialog, QListWidgetItem
 
-from src.gimap.app.presentation.i18n import tr
+from src.gimap.app.presentation.i18n import tr, trf
 
 from ..application import (
     FIT_MODEL,
     FIT_NONE,
     FIT_PEAKS,
+    FIT_WINDOW,
     FRAME_FORMATS,
     IMAGE_FORMATS,
     NO_GEOMETRY,
@@ -58,6 +59,8 @@ from .views.batch_export_view import (
 FIT_PASSES = 3
 """How often ``fit_to_screen`` measures the dialog again (once more is enough when wrapped lines were squeezed)."""
 LoadSettings = Callable[[], Optional[tuple[str, list, Optional[BatchChoices]]]]
+WINDOW_FIRST = "Set it up first: Curves ▸ Fit Peaks in a Window…, then Use in Batch Export"
+WINDOW_LINE = "Window: {setup} (change it in Fit Peaks in a Window…)"
 TryFit = Callable[[BatchChoices, Callable[[str, str], None]], None]
 
 
@@ -99,6 +102,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         reading: bool = False,
         no_geometry: bool = False,
         folder_sources=None,
+        window_text: str = "",
         parent=None,
     ):
         """``frames``: what the batch has to do, one for each request (a sum of N frames is one);
@@ -108,7 +112,8 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         one cut for every frame, and how to change that. ``cost(choices, frames)`` → bytes per frame, bytes in
         all, seconds. ``fit_keys``: the curve keys of ``fit_targets``. ``beside``: the folder next to the data;
         ``carried``: ``destination`` is the folder of a batch of other data. ``reading``: the frame on screen is
-        being read again (Export waits until ``frame_shown`` says it is there)."""
+        being read again (Export waits until ``frame_shown`` says it is there). ``window_text``: the window fit of
+        Fit Peaks in a Window in a few words (``""``: none set up)."""
         super().__init__(parent)
         self._no_geometry = no_geometry
         self.angle_fields = {}
@@ -125,6 +130,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         self._try_fit = try_fit
         self._fit_targets = list(fit_targets)
         self._fit_keys = list(fit_keys)
+        self._window_text = window_text
         self._curve_titles: dict[str, str] = {}
         self.setWindowTitle(tr("Send Series to Fitting" if for_fitting else "Batch Export"))
         if frames_text:
@@ -181,7 +187,10 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         self.fit_model_radio.setEnabled(model_available)
         if not model_available:
             self.fit_model_radio.setToolTip(tr("The particle-model fit of Fitting is not available in this session"))
-        for button in (self.fit_none_radio, self.fit_peaks_radio, self.fit_model_radio):
+        self.fit_window_radio.setEnabled(bool(window_text))
+        if not window_text:
+            self.fit_window_radio.setToolTip(tr(WINDOW_FIRST))
+        for button in (self.fit_none_radio, self.fit_peaks_radio, self.fit_model_radio, self.fit_window_radio):
             button.toggled.connect(self._sync)
         for combo in (self.fit_profile_combo, self.fit_model_combo):
             combo.currentIndexChanged.connect(self._sync)
@@ -247,9 +256,11 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
             if index >= 0:
                 combo.setCurrentIndex(index)
         kind = FIT_NONE if self._no_geometry else choices.fit
-        if (kind == FIT_PEAKS and (self._gisaxs or not self._fit_targets)) or (kind == FIT_MODEL and not self._gisaxs):
+        if ((kind == FIT_PEAKS and (self._gisaxs or not self._fit_targets)) or (kind == FIT_MODEL and not self._gisaxs)
+                or (kind == FIT_WINDOW and not self._window_text)):
             kind = FIT_NONE
-        {FIT_NONE: self.fit_none_radio, FIT_PEAKS: self.fit_peaks_radio, FIT_MODEL: self.fit_model_radio}[kind].setChecked(True)
+        {FIT_NONE: self.fit_none_radio, FIT_PEAKS: self.fit_peaks_radio, FIT_MODEL: self.fit_model_radio,
+         FIT_WINDOW: self.fit_window_radio}[kind].setChecked(True)
         self.fit_start_radios.get(choices.fit_start, self.fit_start_radios["previous"]).setChecked(True)
         self.fit_curves_check.setChecked(choices.fit_curves)
 
@@ -258,6 +269,8 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
             return FIT_PEAKS
         if self.fit_model_radio.isChecked() and self.fit_model_radio.isEnabled():
             return FIT_MODEL
+        if self.fit_window_radio.isChecked() and self.fit_window_radio.isEnabled():
+            return FIT_WINDOW
         return FIT_NONE
 
     def halves(self) -> str:
@@ -441,8 +454,10 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         for widget in (self.fit_model_caption, self.fit_model_combo):
             widget.setVisible(kind == FIT_MODEL)
         for widget in (self.fit_start_caption, *self.fit_start_radios.values()):  # Predict parameters needs no start
-            widget.setVisible(kind == FIT_PEAKS)
-        if kind == FIT_PEAKS:
+            widget.setVisible(kind in (FIT_PEAKS, FIT_WINDOW))
+        if kind == FIT_WINDOW:
+            self.fit_targets_label.setText(trf(WINDOW_LINE, setup=self._window_text))
+        elif kind == FIT_PEAKS:
             self.fit_targets_label.setText(tr("Peaks: {names} (the regions with a q window; add more with Cuts ▸ Ring)").format(
                 names=", ".join(self._fit_targets)))
         else:

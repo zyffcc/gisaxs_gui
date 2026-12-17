@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from .batch_preview import FitCurvePreview, FrameFitPreview, failed_preview, model_preview, peak_preview
+from .batch_preview import FitCurvePreview, FrameFitPreview, failed_preview, model_preview, peak_preview, window_preview
 
 from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile, lab_rays, scattering_vectors
 from ..domain.mask_edits import MaskEdit, MaskImage, MaskRule, mask_edit_from_record, mask_edit_record
@@ -68,6 +68,7 @@ from .batch_fit import (
     FIT_MODEL,
     FIT_NONE,
     FIT_PEAKS,
+    FIT_WINDOW,
     HALVES_WORDS,
     MODEL_COMPONENTS,
     NO_CURVE,
@@ -229,7 +230,7 @@ def q_at_position(geometry: DetectorGeometry, x_px: float, y_px: float) -> dict[
 
 __all__ = [
     "FlatFieldUse",
-    "FitCurvePreview", "FrameFitPreview", "failed_preview", "model_preview", "peak_preview",
+    "FitCurvePreview", "FrameFitPreview", "failed_preview", "model_preview", "peak_preview", "window_preview",
     "BatchRun",
     "EarlierExport",
     "NOT_A_FOLDER",
@@ -271,6 +272,7 @@ __all__ = [
     "FIT_MODEL",
     "FIT_NONE",
     "FIT_PEAKS",
+    "FIT_WINDOW",
     "HALVES_WORDS",
     "MODEL_COMPONENTS",
     "NO_CURVE",

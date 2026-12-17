@@ -302,8 +302,13 @@ class BatchExportView:
             "GISAXS: Predict parameters on the curve for Fitting — the most probable particles (spheres and "
             "cylinders with size dispersity and a spacing D) and their probability"
         )
+        self.fit_window_radio = QRadioButton("Peaks in a window", self.fit_group)
+        self.fit_window_radio.setToolTip(
+            "The peaks (and the amorphous halo) set in Curves ▸ Fit Peaks in a Window, fitted in every frame: "
+            "Xc and the peaks against frame"
+        )
         self.fit_kind_group = QButtonGroup(self.fit_group)
-        for button in (self.fit_none_radio, self.fit_peaks_radio, self.fit_model_radio):
+        for button in (self.fit_none_radio, self.fit_peaks_radio, self.fit_model_radio, self.fit_window_radio):
             self.fit_kind_group.addButton(button)
             choice.addWidget(button)
         choice.addStretch(1)

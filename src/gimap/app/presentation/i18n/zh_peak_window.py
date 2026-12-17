@@ -1,0 +1,133 @@
+"""Chinese for Fit Peaks in a Window (Analyze): several peaks and an amorphous halo in one q window, Xc and sizes."""
+
+PEAK_WINDOW_ZH = {
+    # where it opens
+    "Fit Peaks…": "拟合峰…",
+    "Fit Peaks in a Window: overlapping peaks and an amorphous halo in one q window of I(q), with d, crystallite "
+    "sizes and the apparent crystallinity":
+        "窗口内拟合峰：在 I(q) 的一个 q 窗口内同时拟合重叠的峰和非晶峰，给出 d、晶粒尺寸和表观结晶度",
+    "Fit &Peaks in a Window…": "窗口内拟合峰(&P)…",
+    "Overlapping peaks and an amorphous halo in one q window of I(q): d, crystallite sizes and the apparent "
+    "crystallinity": "在 I(q) 的一个 q 窗口内拟合重叠的峰和非晶峰：d、晶粒尺寸和表观结晶度",
+    # the window
+    "Fit Peaks in a Window": "窗口内拟合峰",
+    "Residual (data − fit) / σ": "残差（数据 − 拟合）/ σ",
+    "This frame has no I(q) curve to fit.": "这一帧没有可拟合的 I(q) 曲线。",
+    "Peak": "峰号",
+    "Area": "面积",
+    "Fit the peaks and the halo in the window (Ctrl+Return)": "拟合窗口内的峰和非晶峰（Ctrl+Return）",
+    "The peaks as a CSV table with its settings, and a JSON record beside it": "把峰保存为带设置的 CSV 表格，旁边附 JSON 记录",
+    "Use in Batch Export": "用于批量导出",
+    "Batch Export ▸ Fitting fits these peaks in every frame, each frame starting from the one before":
+        "批量导出 ▸ 拟合会在每一帧拟合这些峰，每帧从上一帧的结果开始",
+    "Curve and window": "曲线与窗口",
+    "Which I(q) curve of this frame to fit": "拟合这一帧的哪条 I(q) 曲线",
+    "Window from": "窗口从",
+    "Drag the shaded band or its edges on the plot to set the window.": "在图上拖动阴影带或其边缘来设定窗口。",
+    "Find Peaks": "找峰",
+    "Start from the peaks the automatic search finds in the window": "以自动寻峰在窗口内找到的峰作为初值",
+    "No peaks: add them by clicking the plot": "清空峰：之后在图上点击添加",
+    "Click the plot to add a peak; drag its line to move it; right-click the line to remove it.":
+        "在图上点击添加一个峰；拖动它的竖线可移动；右键单击竖线可删除。",
+    "One shape for every peak; the pseudo-Voigt fits one Lorentzian fraction η for all":
+        "所有峰用同一峰形；Pseudo-Voigt 对所有峰拟合同一个洛伦兹比例 η",
+    "Amorphous halo": "非晶峰",
+    "Broad Gaussian": "宽高斯峰",
+    "Measured amorphous curve": "实测非晶曲线",
+    "A broad amorphous component under the peaks. With it, the fit gives the apparent crystallinity Xc.":
+        "峰下方的宽非晶成分。加上它，拟合会给出表观结晶度 Xc。",
+    "Halo": "非晶峰",
+    "The halo is at least this wide (FWHM) and 3 × the widest peak": "非晶峰的半高宽至少为此值，且至少是最宽晶体峰的 3 倍",
+    "At least": "最小宽度",
+    "No amorphous curve": "没有非晶曲线",
+    "Amorphous Curve…": "非晶曲线…",
+    "From a File…": "从文件…",
+    "An I(q) table of the amorphous state (q in Å⁻¹ in the first column)": "非晶态的 I(q) 表格（第一列为 q，单位 Å⁻¹）",
+    "The Curve of This Frame": "这一帧的曲线",
+    "The chosen curve of the frame shown in Analyze now (open the amorphous frame first, e.g. the melt or the first "
+    "frame of a crystallisation)":
+        "分析中当前显示的帧的所选曲线（先打开非晶态的帧，例如熔体，或结晶过程的第一帧）",
+    "Crystallite size (Scherrer)": "晶粒尺寸（Scherrer）",
+    "L = 2πK / FWHM; without the instrument's width L is a lower bound": "L = 2πK / FWHM；不给仪器展宽时 L 是下限",
+    "The Scherrer constant K (0.9 for crystallites of about equal sides)": "Scherrer 常数 K（各边长度相近的晶粒取 0.9）",
+    "Instrument FWHM": "仪器半高宽",
+    "not known": "未知",
+    "The FWHM a perfect crystal gives in this set-up (from a standard such as LaB₆), removed in quadrature":
+        "理想晶体在本装置中给出的半高宽（由 LaB₆ 等标准样测得），按平方差扣除",
+    # what it says
+    "No peaks yet: Find Peaks, or click the plot.": "还没有峰：点击“找峰”，或在图上点击。",
+    "{count} peaks at q = {values} Å⁻¹": "{count} 个峰，q = {values} Å⁻¹",
+    "1 peak at q = {values} Å⁻¹": "1 个峰，q = {values} Å⁻¹",
+    "Apparent crystallinity Xc = {value} ({meaning})": "表观结晶度 Xc = {value}（{meaning}）",
+    "Xc not determined: {reason}": "Xc 未确定：{reason}",
+    "No halo: add one to get the apparent crystallinity.": "没有非晶峰：加上非晶峰才能得到表观结晶度。",
+    "χ²ᵣ = {chi2} · {points} points · {source}": "χ²ᵣ = {chi2} · {points} 个点 · {source}",
+    "Fitted. Check the residual: a pattern in it means a peak is missing or the window is too wide.":
+        "已拟合。请看残差：残差中若有规律的起伏，说明缺了峰或窗口太宽。",
+    "Not fitted: {reason}": "未能拟合：{reason}",
+    "Choose the amorphous curve first (Amorphous Curve…).": "请先选择非晶曲线（非晶曲线…）。",
+    "Batch Export ▸ Fitting ▸ Peaks in a window now fits these peaks in every frame.":
+        "批量导出 ▸ 拟合 ▸ 窗口内的峰 现在会在每一帧拟合这些峰。",
+    "The frame changed: fit again for this frame.": "帧已更换：请对这一帧重新拟合。",
+    "Click inside the window to add a peak.": "请在窗口内点击来添加峰。",
+    "Fitting…": "正在拟合…",
+    "Amorphous curve": "非晶曲线",
+    "Curve tables (*.csv *.txt *.dat);;All files (*)": "曲线表格 (*.csv *.txt *.dat);;所有文件 (*)",
+    "Save the peaks": "保存峰表",
+    "Peak {number}": "峰 {number}",
+    "Peak {number}: drag to move, right-click to remove": "峰 {number}：拖动可移动，右键单击可删除",
+    "1D, from this curve's window, not corrected for orientation: compare only curves measured and cut alike":
+        "一维，取自这条曲线的窗口，未做取向校正：只在测量和切线方式相同的曲线之间比较",
+    "no crystalline peak detected (Xc < {bound} at 95 %)": "未检测到晶体峰（Xc < {bound}，95 % 置信）",
+    # Batch Export ▸ Fitting ▸ Peaks in a window
+    "Peaks in a window": "窗口内的峰",
+    "The peaks (and the amorphous halo) set in Curves ▸ Fit Peaks in a Window, fitted in every frame: Xc and the "
+    "peaks against frame": "在“曲线 ▸ 窗口内拟合峰”中设定的峰（及非晶峰），逐帧拟合：得到 Xc 和各峰随帧的变化",
+    "Set it up first: Curves ▸ Fit Peaks in a Window…, then Use in Batch Export":
+        "请先设定：曲线 ▸ 窗口内拟合峰…，然后点“用于批量导出”",
+    "Set up the window first: Curves ▸ Fit Peaks in a Window…, then Use in Batch Export.":
+        "请先设定窗口：曲线 ▸ 窗口内拟合峰…，然后点“用于批量导出”。",
+    "Window: {setup} (change it in Fit Peaks in a Window…)": "窗口：{setup}（在“窗口内拟合峰…”中修改）",
+    "{curve}, q = {low} to {high} Å⁻¹, {peaks} peaks, {halo}": "{curve}，q = {low} 至 {high} Å⁻¹，{peaks} 个峰，{halo}",
+    "{curve}, q = {low} to {high} Å⁻¹, 1 peak, {halo}": "{curve}，q = {low} 至 {high} Å⁻¹，1 个峰，{halo}",
+    "no halo": "无非晶峰",
+    "broad Gaussian halo": "宽高斯非晶峰",
+    "measured amorphous curve": "实测非晶曲线",
+    "Not fitted — {why}": "未能拟合 — {why}",
+    "Peak {number}: q = {q} Å⁻¹ (d = {d} Å), FWHM {w} Å⁻¹, area {a}":
+        "峰 {number}：q = {q} Å⁻¹（d = {d} Å），半高宽 {w} Å⁻¹，面积 {a}",
+    "This frame has no curve {curve}.": "这一帧没有曲线 {curve}。",
+    "peaks in a window: {fitted} of {frames} frames fitted": "窗口内的峰：{frames} 帧中拟合了 {fitted} 帧",
+    "peaks in a window: {fitted} of {frames} frames fitted — {why}": "窗口内的峰：{frames} 帧中拟合了 {fitted} 帧 — {why}",
+    "Xc not determined in {n} frame(s): the note column says why": "{n} 帧的 Xc 未确定：原因见“说明”列",
+    # the notes of a peak and the reasons
+    "no size: the peak is not resolved from its neighbour": "无尺寸：这个峰与相邻峰没有分开",
+    "a lower bound: the instrument's width is not given": "下限：没有给出仪器展宽",
+    "a lower bound: the peak spans few points": "下限：峰只覆盖很少几个点",
+    "no peaks to fit: add at least one": "没有可拟合的峰：请至少添加一个",
+    "only {points} points in the window for {values} values: widen the window": "窗口内只有 {points} 个点，要拟合 {values} 个量：请加宽窗口",
+    "no amorphous curve given": "没有给出非晶曲线",
+    "the amorphous curve does not cover the window": "非晶曲线没有覆盖整个窗口",
+    "the amorphous curve has no intensity in the window": "非晶曲线在窗口内没有强度",
+    "the window is too narrow for a halo at least {width} wide: widen it to more than {half}":
+        "窗口太窄，放不下至少 {width} 宽的非晶峰：请加宽到 {half} 以上",
+    "the fit did not converge ({reason})": "拟合没有收敛（{reason}）",
+    "unresolved from peak {others}: only their sum is determined": "与峰 {others} 未分开：只有它们的面积之和是确定的",
+    "not significant (area < 3 × its error)": "不显著（面积小于其误差的 3 倍）",
+    "as wide as half the window": "宽达窗口的一半",
+    "at the edge of its range": "位于允许范围的边缘",
+    "the halo's width ended at its lower limit": "非晶峰的宽度停在了下限",
+    "the halo's width ended at its upper limit: widen the window": "非晶峰的宽度停在了上限：请加宽窗口",
+    "{share} of the halo lies outside the window: widen it": "非晶峰有 {share} 落在窗口外：请加宽窗口",
+    "the halo trades off with the background (ρ = {rho}): widen the window or give a measured amorphous curve":
+        "非晶峰与背景此消彼长（ρ = {rho}）：请加宽窗口，或给出实测非晶曲线",
+    "the halo trades off with the peaks (ρ = {rho})": "非晶峰与晶体峰此消彼长（ρ = {rho}）",
+    "the halo trades off with peak {number} (ρ = {rho})": "非晶峰与峰 {number} 此消彼长（ρ = {rho}）",
+    "No peak width is available for this peak.": "这个峰没有可用的宽度。",
+    "The peak is a broad halo (FWHM {fwhm} Å⁻¹ = {share} of its q): amorphous or liquid-like order, not "
+    "crystallites. Its correlation length 2π/FWHM ≈ {length} nm is not a crystal size.":
+        "这个峰是宽的非晶峰（FWHM {fwhm} Å⁻¹，为其 q 的 {share}）：是非晶或类液体的有序，不是晶粒。"
+        "它的关联长度 2π/FWHM ≈ {length} nm 不是晶粒尺寸。",
+    "The peak (FWHM {fwhm} Å⁻¹) is not broader than the instrumental width {width} Å⁻¹, so its size cannot be "
+    "resolved.": "这个峰（FWHM {fwhm} Å⁻¹）不比仪器展宽 {width} Å⁻¹ 更宽，无法分辨其尺寸。",
+}

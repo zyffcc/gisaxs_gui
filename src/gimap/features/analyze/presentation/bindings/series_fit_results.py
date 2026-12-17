@@ -242,11 +242,29 @@ class SeriesFitResultsMixin:
             return
         entries = self._series_fit_entries
         x = np.asarray([entry.number if entry.number is not None else index + 1 for index, entry in enumerate(entries)], dtype=float)
+        x_label = tr("Frame number")
+        along = self._series_fit_axis(entries)
+        if along is not None:  # the Series axis: Xc(T), q(t) …
+            x, x_label = along
         y = np.asarray([entry.values.get(key, math.nan) if entry.ok else math.nan for entry in entries], dtype=float)
         plot.set_curves([(parameter_label(key), x, y)], markers=[True])
         plot.set_title(parameter_label(key))
-        plot.plot.setLabel("bottom", tr("Frame number"))
+        plot.plot.setLabel("bottom", x_label)
         plot.plot.setLabel("left", parameter_label(key))
+
+    def _series_fit_axis(self, entries):
+        """``(values, label)`` of the Series axis at every fitted frame when it is the time or a logged quantity,
+        each frame found on the map by its file and frame number; ``None`` (frame numbers) when the axis counts
+        frames, or a fitted frame is not a row of the map."""
+        series = getattr(self, "_series_map", None)
+        if series is None or not series.refs or not entries or self._series_axis_kind(series) == "frame":
+            return None
+        values = self._series_axis_values(series)
+        rows = {(str(Path(path)), int(index)): row for row, (path, index) in enumerate(series.refs)}
+        found = [rows.get((str(Path(entry.ref[0])), int(entry.ref[1]))) for entry in entries]
+        if any(row is None for row in found):
+            return None
+        return np.asarray([values[row] for row in found], dtype=float), tr(self._series_axis_label(series))
 
     def _series_fit_language(self) -> None:
         self.series_fit_results.setTitle(tr("Results: batch fitting"))

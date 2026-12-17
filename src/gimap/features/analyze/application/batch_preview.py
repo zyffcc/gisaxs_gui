@@ -91,9 +91,21 @@ def peak_preview(outcome, fits, values: dict) -> FrameFitPreview:
                            "; ".join(failed))
 
 
+def window_preview(outcome, result, values: dict) -> FrameFitPreview:
+    """A frame's window fit (``peak_window.WindowResult`` or ``None``) for Series ▸ Results: batch fitting."""
+    fit = None if result is None else result.fit
+    curves = ()
+    if fit is not None and fit.ok and fit.x.size:
+        name = result.setup.curve_title or result.setup.curve or "window"
+        curves = (FitCurvePreview(name, _array(fit.x), _array(fit.y), _array(fit.fitted)),)
+    return FrameFitPreview(outcome.label, outcome.number, _ref(outcome), bool(curves), dict(values), curves,
+                           str(values.get("note") or ""))
+
+
 def failed_preview(label: str, number: Optional[int], ref, reason: str) -> FrameFitPreview:
     return FrameFitPreview(label, number, (Path(ref[0]), int(ref[1])), False,
                            {"frame": label, "points": 0, "note": reason}, note=reason)
 
 
-__all__ = ["FitCurvePreview", "FrameFitPreview", "component_intervals", "failed_preview", "model_preview", "peak_preview"]
+__all__ = ["FitCurvePreview", "FrameFitPreview", "component_intervals", "failed_preview", "model_preview", "peak_preview",
+           "window_preview"]

@@ -373,8 +373,9 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             )
         return self._assistant
 
-    def _calibrate_for_analyze(self, path) -> None:
-        """Open Geometry Calibration on the frame shown in Analyze (blocking)."""
+    def _calibrate_for_analyze(self, path, *, frame: int = 0, sum_frames: int = 1) -> None:
+        """Open Geometry Calibration on the frame shown in Analyze (blocking): frame ``frame`` (0-based) of
+        ``path``, or the sum of ``sum_frames`` frames from it on."""
         from src.gimap.features.calibration.presentation.dialog import GeometryCalibrationDialog
 
         dialog = GeometryCalibrationDialog(self.ui)
@@ -388,7 +389,7 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             if wavelength and hasattr(dialog, "offer_energy"):  # used when the frame states none, said to be checked
                 dialog.offer_energy(HC_KEV_ANGSTROM / float(wavelength))
             if path is not None:
-                dialog.load_image(str(path))
+                dialog.load_image(str(path), frame=int(frame), sum_frames=max(1, int(sum_frames)))
             dialog.exec_()
         finally:
             # One window per calibration (also when the frame could not be loaded): deleted now, or when a

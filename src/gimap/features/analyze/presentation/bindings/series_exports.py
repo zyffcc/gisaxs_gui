@@ -50,6 +50,7 @@ class SeriesExportsMixin:
         self.series_export_profile_data_action.triggered.connect(lambda: self.export_series_frame_table())
         self.series_export_trace_action.triggered.connect(lambda: self.export_series_trace_figure())
         self.series_export_trace_data_action.triggered.connect(lambda: self.export_series_trace_table())
+        self.series_export_map_trace_action.triggered.connect(lambda: self.export_series_map_and_trace())
         self.series_export_track_action.triggered.connect(lambda: self.export_series_track())
         self.series_trace_plot.more_button.menu().aboutToShow.connect(self._trace_export_actions)
 
@@ -101,25 +102,54 @@ class SeriesExportsMixin:
 
     def export_series_figure(self, path: Optional[Path] = None) -> Optional[Path]:
         """The map as shown (colours, log, limits), frame 1 at the top as on screen, the frame axis in the
-        numbers (or seconds) of the rows."""
+        numbers (or seconds, or logged values) of the rows."""
         series, state = self._series_map, self.series_map_view.display_state()
         if series is None or state is None:
             return None
         path = path or self._series_path("Save Series Map", "map.png", self.FIGURE_FILTER)
         image = state.pop("image")
         left, right = state["extent"][:2]
-        values = self._series_axis_values(series)
+        values, state["y_label"], _whole = self._series_map_axis(series)
         rows = figure_rows(values)
-        state["y_label"] = self._series_axis_label(series)
         if rows is None:
             rows = (0.5, series.rows + 0.5)
             ticks = np.unique(np.linspace(0, series.rows - 1, min(series.rows, 6), dtype=int))
-            state["y_ticks"] = [(float(row + 1), f"{values[row]:g}") for row in ticks]
+            state["y_ticks"] = [(float(row + 1), f"{values[row]:g}" if np.isfinite(values[row]) else "")
+                                for row in ticks]
         state["extent"] = (left, right, rows[1], rows[0])  # (left, right, bottom, top): the first row on top
         if halves_words(series):  # a short title (a long one is cut at the picture's edges): the curve, the halves
             state["title"] = " · ".join(part for part in (state.get("title", ""), halves_words(series)) if part)
         return self._series_saved(lambda target: self.view_model.save_image_figure(target, image, **state), path,
                                   "Could not save the figure: {error}")
+
+    def export_series_map_and_trace(self, path: Optional[Path] = None) -> Optional[Path]:
+        """The map turned so that the run goes along x, and the trace under it on the same x (``series_figure``)."""
+        series, state, found = self._series_map, self.series_map_view.display_state(), self._series_trace_values()
+        if series is None or state is None or found is None:
+            self._status(tr("The trace has no values yet."), "warning")
+            return None
+        path = path or self._series_path("Save Map and Trace", "map_trace.png", self.FIGURE_FILTER)
+        image = state["image"]
+        left, right = state["extent"][:2]
+        along, along_label, whole = self._series_map_axis(series)
+        events = []
+        timed = self._series_axis_kind(series) == "time"
+        for event in ((series.built_with.get("events") or {}).get("events") or []):
+            if event.get("row") is None:
+                continue
+            after = int(event["row"]) - 1  # the first frame measured after the event
+            if timed and event.get("seconds_after_first_row") is not None:  # at its own time
+                events.append((event["label"], float(event["seconds_after_first_row"])))
+            elif np.isfinite(along[after]):  # between that frame and the one before, as on the map
+                before = along[after - 1] if after >= 1 and np.isfinite(along[after - 1]) else along[after]
+                events.append((event["label"], 0.5 * (before + along[after])))
+        parts = dict(x_edges=np.linspace(left, right, image.shape[1] + 1), along=along, along_label=along_label,
+                     x_label=state["x_label"], trace=found[1],
+                     trace_label=self.series_trace_plot.plot.getAxis("left").labelText,
+                     colormap=state["colormap"], log_scale=state["log_scale"], levels=state["levels"],
+                     title=state.get("title", ""), events=events, whole=whole)
+        return self._series_saved(lambda target: self.view_model.save_map_and_trace_figure(target, image, **parts),
+                                  path, "Could not save the figure: {error}")
 
     # -- the frame picked and the trace ----------------------------------------------------------------
 

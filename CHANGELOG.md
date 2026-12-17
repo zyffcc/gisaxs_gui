@@ -30,6 +30,29 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   5° and a 3° rotation at 2θ ≈ 22°); an untilted detector gives the same profiles as before. The pole-figure result
   and the report name the factor, the source they assumed and the tilt correction (User Manual 5.2; *Physics and
   Methods* 5.3, 7.7).
+- **Overlapping peaks and an amorphous halo can be fitted in one q window, with the apparent crystallinity.**
+  **Fit Peaks…** above the curve plot (or **Analyze ▸ Fit Peaks in a Window…**) fits several pseudo-Voigt, Gaussian
+  or Lorentzian peaks with a broad Gaussian halo, or a measured amorphous curve, on a straight background. It gives
+  every peak's q, d, FWHM and area with errors, the Scherrer size (a lower bound without the instrument's width) and
+  Xc = C/(C + H) inside the window with its error; Xc is not determined, with the reason, when the halo cannot be
+  told from the background or the peaks, and a frame without a significant peak also gives its 95 % upper bound.
+  **Use in Batch Export** fits the same window in every frame, each starting from the last clean fit, and writes Xc
+  and the peaks against frame; **Results: batch fitting** in Series draws them against the frame axis, also a logged
+  temperature (User Manual 5.4, 5.6, 5.7; *Physics and Methods* 7.14).
+- **Analyze gives the image more room on a laptop screen.** At 1280 × 800 the command bar fits on one row
+  (narrower, its long texts are shortened as far as needed, *Run Analysis* first), the line under it says in one sentence what Run Analysis does with αi, and
+  the image toolbar takes two rows: the colour map is chosen in **Levels ▾**, whose button shows it as a small strip,
+  and in a narrow image panel **Save ▾** and **Panels ▾** move into **⋯**. **Phases** is not shown on a GISAXS frame
+  unless phases are given. The sidebar is as wide as its longest label (User Manual 3.3, 3.4, 5, 5.4, 5.9).
+- **A logged temperature, potential or humidity can be the frame axis of a series.** In the Series options,
+  **Log File…** reads a CSV log of the run (ISO times, seconds or frame numbers, and columns of numbers) and offers
+  its quantities under **Frame axis**. Each frame takes the value interpolated at its time, never extrapolated nor
+  bridged over a pause of the logger; the line beside the button says how many frames got a value, and a clock offset
+  corrects a log written by another computer. A ramp becomes the axis of the map and of the trace; a heating and
+  cooling cycle keeps the map in time order and draws the trace against the temperature with arrows in the direction
+  of the run. The trace and peak tables add the value as a column. **Export ▸ Map and Trace as Figure…** writes one
+  figure with the run along x, the map above and the trace below on the same x, events as dashed lines and pauses
+  left blank (User Manual 5.6, 12; *Physics and Methods* 11.15).
 - **A GIWAXS peak's d gives its 2θ for Cu Kα.** Hover over d in the peak table to compare a peak with a laboratory
   diffractogram (User Manual 1.2).
 - **GIMaP starts whatever is in its user data folder.** An instrument profile file or a last session that cannot

@@ -195,7 +195,21 @@ class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMi
     def _open_calibration(self) -> None:
         if self._calibrate is None:
             return
-        self._calibrate(self.view_model.current_path)  # its Apply calls ``geometry_calibrated``
+        frame, frames = self._calibration_frames()  # the image shown here, also of a multi-frame file
+        self._calibrate(self.view_model.current_path, frame=frame, sum_frames=frames)  # Apply: ``geometry_calibrated``
+
+    def _calibration_frames(self) -> tuple[int, int]:
+        """The frame shown (0-based) and how many frames its sum adds from it on, for Geometry Calibration to read
+        the image Analyze shows. A sum over several files gives the frame alone: the calibration sums frames of
+        one file."""
+        path = self.view_model.current_path
+        if path is None:
+            return 0, 1
+        frame = int(self.view_model.state.frame_index)
+        added = self.view_model.summed_frames_for(path, frame)
+        following = all(Path(other) == Path(path) and int(index) == frame + 1 + step
+                        for step, (other, index) in enumerate(added))
+        return frame, (1 + len(added)) if following else 1
         self._refresh_profiles()
         self.run_analysis()
 

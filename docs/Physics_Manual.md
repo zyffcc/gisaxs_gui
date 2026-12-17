@@ -87,6 +87,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [7.11 Pole figure of a ring and its orientation distribution](#711-pole-figure-of-a-ring-and-its-orientation-distribution)
   - [7.12 Unit-cell refinement from indexed peaks](#712-unit-cell-refinement-from-indexed-peaks)
   - [7.13 Relative degree of crystallinity of a ring](#713-relative-degree-of-crystallinity-of-a-ring)
+  - [7.14 Peaks and an amorphous halo in one window; apparent crystallinity](#714-peaks-and-an-amorphous-halo-in-one-window-apparent-crystallinity)
 - [8. GISAXS automatic analysis](#8-gisaxs-automatic-analysis)
   - [8.1 Yoneda band and the cuts](#81-yoneda-band-and-the-cuts)
   - [8.2 Beam-centre column from mirror symmetry](#82-beam-centre-column-from-mirror-symmetry)
@@ -133,6 +134,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [11.12 Neighbour-frame and reference comparisons](#1112-the-timeline-how-far-each-frame-is-from-its-neighbour-and-from-a-reference-frame)
   - [11.13 Chained fits, Predict choices and the continuity prior](#1113-chained-fit-of-an-in-situ-series)
   - [11.14 The results database](#1114-the-results-database)
+  - [11.15 A logged quantity as the frame axis, and the map along the run](#1115-a-logged-quantity-as-the-frame-axis-and-the-map-along-the-run)
 - [12. Sputter](#12-sputter)
   - [12.1 Analyze: what the main screen shows](#121-analyze-what-the-main-screen-shows)
   - [12.2 The deposition rate](#122-the-deposition-rate)
@@ -2122,7 +2124,7 @@ length.
 For example, q_0 = 1.50 Å⁻¹ and FWHM = 0.03000 ± 0.00060 Å⁻¹ give d = 4.19 Å and
 τ ≥ 188.5 ± 3.8 Å. In nm the report gives τ ≥ 18.85 ± 0.38 nm.
 
-Implementation: `src/gimap/features/assistant/domain/size.py`
+Implementation: `src/gimap/shared/crystallite_size.py`
 
 ### 7.9 What the report states
 
@@ -2501,6 +2503,65 @@ that turns face-on while it crystallises can show a falling rDoC_meas.
 Implementation: `src/gimap/features/analyze/domain/crystal/pole_figure.py` (`PoleFit.relative_crystallinity`,
 `over_band`), `src/gimap/features/analyze/application/pole_figure.py` (`PoleFigure.relative_crystallinity`),
 `src/gimap/shared/orientation_notes.py` (`crystallinity_text`)
+
+### 7.14 Peaks and an amorphous halo in one window; apparent crystallinity
+
+**Fit Peaks in a Window** (Analyze) fits to the points of one I(q) curve with low ≤ q ≤ high
+
+```text
+I(q) = Σ_k A_k S(q; c_k, w_k, η) + H(q) + b(q)                                               (7.51)
+H(q) = A_h G(q; c_h, w_h)   or   H(q) = s · I_ref(q)   or   H(q) = 0                          (7.52)
+b(q) = b_lo + (b_hi − b_lo) (q − low) / (high − low)                                          (7.53)
+```
+
+S is the unit-area Gaussian, Lorentzian or pseudo-Voigt of §7.4 with FWHM w_k; the pseudo-Voigt has one η for all
+peaks of the window. A_k is the integrated intensity of peak k. The halo is a unit-area Gaussian G of FWHM w_h, or a
+measured amorphous curve I_ref interpolated linearly onto the points and scaled by s, not shifted. The fit is weighted
+least squares with the curve's σ as in §7.4; the covariance is scaled by max(1, χ²ᵣ).
+
+Each c_k stays between the midpoints to its neighbours' starting positions (two peaks cannot swap) and inside the
+window; w_k lies between half a point step and half the window, and with a Gaussian halo at most 0.6 × the lower
+limit of w_h, so that a peak cannot widen into the halo (a π-stacking peak of 0.1–0.2 Å⁻¹ fits under the default).
+w_h runs from max(halo_min_fwhm, 3 × the widest
+starting peak width, 4 point steps) to twice the window, with halo_min_fwhm = 0.25 Å⁻¹ by default (the amorphous halo
+of a polymer or a glass is about 0.3–0.6 Å⁻¹ wide). With a halo, b_lo and b_hi are ≥ 0: a broad halo and a background
+that falls below zero would otherwise trade off. The starting widths and areas of the peaks are measured on the curve
+above its lower envelope (a grey opening, smoothed), which follows a halo. A Gaussian halo is started at the window's
+centre, quarter and three quarters, and the lowest χ² is kept. In a batch a frame can start from the last frame
+whose fit was clean: fitted, Xc determined, and no peak at a limit of its width or position or below 3 × its error.
+When the fit from that start is not clean, the frame is also fitted afresh and the clean fit, else the one of lower
+χ²ᵣ, is kept.
+
+The apparent crystallinity:
+
+```text
+C = Σ_k A_k ∫_low^high S(q; c_k, w_k, η) dq,        H = ∫_low^high H(q) dq                    (7.54)
+Xc = C / (C + H)                                                                              (7.55)
+σ²(Xc) = ∇Xc · V · ∇Xc                                                                        (7.56)
+```
+
+The integrals of (7.54) are analytic (erf for the Gaussian, arctan for the Lorentzian); for I_ref the trapezoid rule
+on a fine grid. ∇Xc is taken numerically and V is the full covariance of the fit, so the trade-off between the peaks
+and the halo enters σ(Xc).
+
+Xc is *not determined*, and the reason given, when the halo's area correlates with the background's, with the sum of
+the peaks' or with one peak's by |ρ| > 0.95; when w_h ends within 0.5 % of its range of a limit; or when more than
+20 % of a Gaussian halo lies outside the window. Two neighbouring peaks are *not resolved* when their centres are
+closer than half their mean FWHM or their areas anti-correlate by ρ < −0.95: their sum holds, their single areas do
+not, and they get no size. A peak whose area is below 3 × its error is *not significant*. When every peak of the
+window is not significant, Xc is near 0 and is also given as an upper bound, Xc < max(0, Xc) + 1.96 σ(Xc) (95 %).
+
+Xc is the share of the intensity in the window that lies in the peaks. It is apparent: one-dimensional (a cut of the
+2D pattern of an oriented film holds only part of each ring), not corrected for the Lorentz and polarisation
+factors, the Debye–Waller factor, incoherent scattering or the different scattering of the crystalline and the
+amorphous phase (Ruland, 1961), and it depends on the window. It compares frames of one sample measured and cut
+alike, such as a crystallisation series; it is not a mass fraction.
+
+The size of every resolved peak is the Scherrer size of §7.8 (K = 0.9 by default, FWHM_instr given by the user;
+without it every size is a lower bound).
+
+Implementation: `src/gimap/features/analyze/domain/peak_window.py` (`fit_window`),
+`src/gimap/features/analyze/application/peak_window.py` (`fit_peaks_in_window`, `window_row`)
 
 ## 8. GISAXS automatic analysis
 
@@ -4696,6 +4757,20 @@ A composition change means a change in the number of populations of any family o
 
 Analyze records the curve of every row of a map (as reduced: both halves of a cut as measured, on the x of the frame, with its frame number, file, frame index, sum and time) in `gimap_series.sqlite` (SQLite, WAL), Fitting the fit of every frame (state, χ²ᵣ, values and errors in nm and nm⁻¹, flags, start), and a watch the files it skipped and why. Arrays are kept as little-endian float64; a frame written again replaces its row. Compare stacks one curve of one series on the x of its first frame by linear interpolation inside each curve's own range, preserving gaps as in section 11.10. Implementation: `src/gimap/shared/series_store.py`
 
+### 11.15 A logged quantity as the frame axis, and the map along the run
+
+**Matching.** A log of the run (a CSV table) gives a quantity q_k at clock values t_k. Its clock is matched to each row of the map: ISO times to the row's absolute time (the absolute time of the map's first row, from its header time stamp or file time, plus the row's seconds since it, section 11.1); seconds (`time_s`, `elapsed_s` …) to the row's seconds since the map's first row; `frame` to the row's frame number. A clock offset Δ (the log's clock minus the detector's) is taken off the log's times first: t_k → t_k − Δ. A row at time t with t_k ≤ t ≤ t_k+1 gets
+
+```text
+q(t) = q_k + (t − t_k) (q_k+1 − q_k) / (t_k+1 − t_k)
+```
+
+A row before the first sample or after the last gets no value (no extrapolation), nor does a row inside a step t_k+1 − t_k longer than max(3 Δt̃, 60 s), Δt̃ the median step of the log (for a `frame` clock: longer than 3 Δt̃): a logger that stopped is not bridged. Samples whose cell holds no number are left out of that column. The rows without a value are counted by reason (before the log, after it, in a gap, without a time). The unit is the text in brackets at the end of the column's name, or a unit after its last underscore (`temperature_C` → °C). Implementation: `src/gimap/shared/quantity_log.py`, `src/gimap/features/analyze/application/series_quantity.py`.
+
+**Axis of the map.** A quantity whose matched values never fall (or never rise) and change at all is the axis of the map and of the trace; the map's rows keep their order and height, and their ticks name the rows' values (a row without a value has no name). A quantity that goes back and forth (heating, then cooling) cannot be the axis of a map whose rows are frames in time order: the map keeps the time (or frame) axis, and the trace is drawn against the quantity with arrows along it in the order of the frames; a click on the trace picks the frame nearest on the screen in both the quantity and the trace's value, so the heating and the cooling branch are told apart.
+
+**The map along the run (figure).** *Map and Trace as Figure…* draws the map with the run along x and the trace below it on the same x. Each row is a strip from halfway to the row before to halfway to the row after. A step more than 2 Δx̃ (Δx̃ the median step of the run) is a pause: the rows on either side keep strips half a median step wide, and the pause stays blank. Along the map's own axis (q, q_y or χ, upwards) the cells are those of the map's even grid, as on screen; an event is a dashed line through both panels at its own time (time axis) or between the first row after it and the row before (other axes). Implementation: `src/gimap/features/analyze/infrastructure/adapters/series_figure.py`.
+
 ## 12. Sputter
 
 The Sputter workspace follows an in-situ sputter deposition series. Its **Analyze** runs a separate analysis package (`iampred`, bundled with GIMaP as `utils/sputter_client`) as a subprocess and shows what the package writes. The networks, the physical forward model and the refinement are the package's; this chapter states what GIMaP does with the package's input and output (12.1), with the deposition rate (12.2), how it draws a solution in real space (12.3), and the package's forward model as a library of its components (12.4).
@@ -6273,6 +6348,7 @@ The list follows the style of the IUCr journals: titles are given for books, pro
 - Renaud, G., Lazzari, R. & Leroy, F. (2009). *Surf. Sci. Rep.* **64**, 255–380. https://doi.org/10.1016/j.surfrep.2009.07.002
 - Robertson, T., Wright, F. T. & Dykstra, R. L. (1988). *Order Restricted Statistical Inference*. Chichester: Wiley.
 - Rosenfeld, Y. (1990). *Phys. Rev. A*, **42**, 5978–5989. https://doi.org/10.1103/PhysRevA.42.5978
+- Ruland, W. (1961). *Acta Cryst.* **14**, 1180–1185. https://doi.org/10.1107/S0365110X61003429
 - Ryan, C. G., Clayton, E., Griffin, W. L., Sie, S. H. & Cousens, D. R. (1988). *Nucl. Instrum. Methods Phys. Res. B*, **34**, 396–402. https://doi.org/10.1016/0168-583X(88)90063-8
 - Savikhin, V., Steinrück, H.-G., Liang, R.-Z., Collins, B. A., Oosterhout, S. D., Beaujuge, P. M. & Toney, M. F. (2020). *J. Appl. Cryst.* **53**, 1108–1129. https://doi.org/10.1107/S1600576720005476
 - Schrode, B., Pachmajer, S., Dohr, M., Röthel, C., Domke, J., Fritz, T., Resel, R. & Werzer, O. (2019). *J. Appl. Cryst.* **52**, 683–689. https://doi.org/10.1107/S1600576719004485

@@ -278,9 +278,12 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
         bar.set_compact_parts(
             hidden=(self.previous_file_button, self.next_file_button, self.file_position_label, self.file_meta,
                     self.roll_step_button),
+            # (shortened in this order, as few as the room needs: the clearest short texts first)
             texts=((self.run_pipeline_button, "Run Automatic Analysis", "Run Analysis"),
+                   (self.fit_button, "Send to Fitting", "Send Curve"),
+                   (self.export_button, "Export Curves", "Export"),
                    (self.batch_export_button, "Batch Export…", "Batch…"),
-                   (self.fit_button, "Send to Fitting", "Send Curve")),
+                   (self.assistant_button, "Ask AI…", "AI…")),
         )
         return bar
 
@@ -458,6 +461,8 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
             action.setChecked(True)
         self.panels_button.setMenu(panels_menu)
         self.detector_view.toolbar_layout.addWidget(self.panels_button)
+        for button in (self.canvas_save_button, self.panels_button):  # in “⋯” while the image panel is narrow
+            self.detector_view.add_overflow(button)
         layout.addWidget(self.detector_view, 1)
         return center
 
@@ -500,6 +505,15 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
         self.lower_choice.setToolTip("Which GIWAXS profile the lower plot shows")
         self.lower_choice.hide()
         self.bottom_plot.header_layout.insertWidget(0, self.lower_choice)
+        self.fit_peaks_button = QToolButton(curves)
+        self.fit_peaks_button.setObjectName("analyzeFitPeaks")
+        self.fit_peaks_button.setText("Fit Peaks…")
+        self.fit_peaks_button.setToolTip(
+            "Fit Peaks in a Window: overlapping peaks and an amorphous halo in one q window of I(q), with d, "
+            "crystallite sizes and the apparent crystallinity")
+        self.top_plot.header_layout.insertWidget(self.top_plot.header_layout.indexOf(self.top_plot.save_button) + 1,
+                                                 self.fit_peaks_button)
+        self.top_plot.compact_header.update()
         curves_layout.addWidget(self.top_plot, 1)
         curves_layout.addWidget(self.bottom_plot, 1)
 

@@ -1,0 +1,487 @@
+"""Fit Peaks in a Window: several peaks and an amorphous halo fitted together in one q window of the frame's I(q),
+with d, Scherrer sizes and the apparent crystallinity; the setup can go on to Batch Export."""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+from PyQt5.QtCore import QSignalBlocker, Qt, QUrl
+from PyQt5.QtGui import QDesktopServices, QKeySequence
+from PyQt5.QtWidgets import QDialog, QFileDialog, QShortcut, QTableWidgetItem
+
+from src.gimap.app.presentation.components import show_toast
+from src.gimap.app.presentation.components.table_copy import enable_table_copy
+from src.gimap.app.presentation.i18n import language_changed, tr, trf
+from src.gimap.shared.numbers import format_number
+from src.gimap.app.presentation.components.curve_plot_parts import CURVE_COLORS
+
+from ..application.peak_window import (
+    AmorphousCurve,
+    HALO_MIN_FWHM,
+    NO_CURVES,
+    WindowSetup,
+    XC_MEANING,
+    curve_named,
+    find_seeds,
+    fit_peaks_in_window,
+    no_peak_note,
+    read_amorphous_curve,
+    window_curves,
+)
+from .texts import curve_title, message_text
+from .views.peak_window_view import PeakWindowView
+
+PEAKS_NONE = "No peaks yet: Find Peaks, or click the plot."
+PEAKS_LIST = "{count} peaks at q = {values} Å⁻¹"
+ONE_PEAK = "1 peak at q = {values} Å⁻¹"
+XC_VALUE = "Apparent crystallinity Xc = {value} ({meaning})"
+XC_NONE = "Xc not determined: {reason}"
+NO_HALO = "No halo: add one to get the apparent crystallinity."
+DETAILS = "χ²ᵣ = {chi2} · {points} points · {source}"
+ETA = "η = {eta}"
+FITTED = "Fitted. Check the residual: a pattern in it means a peak is missing or the window is too wide."
+FAILED = "Not fitted: {reason}"
+NO_AMORPHOUS = "No amorphous curve"
+NEED_AMORPHOUS = "Choose the amorphous curve first (Amorphous Curve…)."
+SAVED = "Saved {name} and its settings record."
+FOR_BATCH = "Batch Export ▸ Fitting ▸ Peaks in a window now fits these peaks in every frame."
+STALE = "The frame changed: fit again for this frame."
+OUTSIDE = "Click inside the window to add a peak."
+PEAK_COLOURS = ("#16a34a", "#9333ea", "#f97316", "#0891b2", "#b45309", "#be185d", "#4d7c0f", "#7c3aed")
+
+
+def open_peak_window(page) -> Optional["PeakWindowDialog"]:
+    """The dialog for the frame shown (one per page: opened again, it comes to the front with this frame)."""
+    curves = window_curves(page.view_model.state.analysis)
+    if not curves:
+        show_toast(page.window(), tr(NO_CURVES), level="warning")
+        return None
+    dialog = getattr(page, "_peak_window_dialog", None)
+    if dialog is None:
+        dialog = PeakWindowDialog(page.window(), page)
+        page._peak_window_dialog = dialog
+        dialog.finished.connect(lambda _: setattr(page, "_peak_window_dialog", None))
+    dialog.load(curves)
+    dialog.show()
+    dialog.raise_()
+    dialog.activateWindow()
+    return dialog
+
+
+def _with_error(value: float, error: float, *, compact: bool = False) -> str:
+    """The value to the place of its error's two significant digits (``compact``: 0.87071(11))."""
+    if error is not None and not math.isfinite(error):
+        error = None
+    return format_number(value, error, compact=compact)
+
+
+class PeakWindowDialog(QDialog, PeakWindowView):
+    def __init__(self, parent, page):
+        super().__init__(parent)
+        self.setAttribute(Qt.WA_DeleteOnClose)
+        self._page = page
+        self._key = f"peak_window_{id(self)}"
+        self._curves = []
+        self._seeds: list[float] = []
+        self._lines: list = []
+        self._amorphous: Optional[AmorphousCurve] = None
+        self._result = None
+        self._feedback = ("", {})
+        self.setup_window_view()
+        enable_table_copy(self.peak_table)
+        self.curve_combo.currentIndexChanged.connect(self._curve_changed)
+        self.low_spin.valueChanged.connect(self._window_typed)
+        self.high_spin.valueChanged.connect(self._window_typed)
+        self.fit_plot.windowChanged.connect(self._window_dragged)
+        self.fit_plot.positionClicked.connect(self._clicked)
+        self.fit_plot.curvesRedrawn.connect(self._draw_lines)
+        self.find_button.clicked.connect(self.find_peaks)
+        self.clear_peaks_button.clicked.connect(lambda: self.set_seeds([]))
+        self.shape_combo.currentIndexChanged.connect(self._setup_changed)
+        self.halo_combo.currentIndexChanged.connect(self._halo_changed)
+        self.halo_width_spin.valueChanged.connect(self._setup_changed)
+        self.shape_factor_spin.valueChanged.connect(self._setup_changed)
+        self.instrument_spin.valueChanged.connect(self._setup_changed)
+        self.amorphous_file_action.triggered.connect(self.choose_amorphous_file)
+        self.amorphous_frame_action.triggered.connect(self.use_frame_as_amorphous)
+        self.fit_button.clicked.connect(self.fit)
+        self.save_button.clicked.connect(self.save_table)
+        self.batch_button.clicked.connect(self.use_in_batch)
+        self.close_button.clicked.connect(self.close)
+        QShortcut(QKeySequence("Ctrl+Return"), self, activated=self.fit)
+        self.finished.connect(lambda _: self._page.tasks.cancel(self._key))
+        page.analysisShown.connect(self._frame_shown)
+        language_changed().connect(self._language)
+        self._halo_changed()
+
+    # -- the curve, the window and the peaks -------------------------------------------------------------------
+
+    def load(self, curves) -> None:
+        """The curves of the frame shown; the last setup of this page comes back when its curve is there."""
+        previous = self._setup_now() if self._curves else self._page.view_model.peak_window_setup
+        had_fit = self._result is not None
+        self._curves = list(curves)
+        with QSignalBlocker(self.curve_combo):
+            self.curve_combo.clear()
+            for curve in self._curves:
+                self.curve_combo.addItem(curve_title(curve.title), curve.key)
+        index = 0
+        if previous is not None and curve_named(self._curves, previous.curve) is not None:
+            index = self.curve_combo.findData(previous.curve)
+        self.curve_combo.setCurrentIndex(max(0, index))
+        if previous is not None:
+            self._restore(previous)
+        else:
+            self._whole_window()
+            self.find_peaks()
+        if had_fit:
+            self._clear_result(STALE)
+        self._draw()
+
+    def _frame_shown(self, analysis) -> None:
+        """Another frame on screen: its curves, with the same setup (the fit shown was of the frame before)."""
+        curves = window_curves(analysis)
+        if curves:
+            self.load(curves)
+
+    def _restore(self, setup: WindowSetup) -> None:
+        for combo, value in ((self.shape_combo, setup.profile), (self.halo_combo, setup.halo)):
+            with QSignalBlocker(combo):
+                combo.setCurrentIndex(max(0, combo.findData(value)))
+        for spin, value in ((self.halo_width_spin, setup.halo_min_fwhm), (self.shape_factor_spin, setup.shape_factor),
+                            (self.instrument_spin, setup.instrument_fwhm)):
+            with QSignalBlocker(spin):
+                spin.setValue(value)
+        self._amorphous = setup.amorphous
+        self._set_window(*setup.window)
+        self._seeds = [seed for seed in setup.seeds]
+        self._halo_changed()
+
+    def _curve(self):
+        return curve_named(self._curves, self.curve_combo.currentData())
+
+    def _finite(self, curve):
+        good = np.isfinite(curve.q) & np.isfinite(curve.intensity)
+        return curve.q[good], curve.intensity[good]
+
+    def _whole_window(self) -> None:
+        curve = self._curve()
+        if curve is None:
+            return
+        q, _ = self._finite(curve)
+        if q.size:
+            self._set_window(float(np.min(q)), float(np.max(q)))
+
+    def _set_window(self, low: float, high: float) -> None:
+        low, high = sorted((float(low), float(high)))
+        for spin, value in ((self.low_spin, low), (self.high_spin, high)):
+            with QSignalBlocker(spin):
+                spin.setValue(value)
+        self.fit_plot.show_window(low, high)
+
+    def _window(self) -> tuple[float, float]:
+        return tuple(sorted((self.low_spin.value(), self.high_spin.value())))
+
+    def _window_typed(self, *_):
+        self.fit_plot.show_window(*self._window())
+        self._setup_changed()
+
+    def _window_dragged(self, low, high):
+        self._set_window(low, high)
+        self._setup_changed()
+
+    def _curve_changed(self, *_):
+        self._clear_result("")
+        self._draw()
+
+    def find_peaks(self) -> None:
+        curve = self._curve()
+        if curve is not None:
+            self.set_seeds(find_seeds(curve, self._window()))
+
+    def set_seeds(self, seeds) -> None:
+        self._seeds = sorted(float(seed) for seed in seeds)
+        self._setup_changed()
+
+    def _clicked(self, x, _y):
+        low, high = self._window()
+        if not low < x < high:
+            self._say(OUTSIDE)
+            return
+        self.set_seeds([*self._seeds, x])
+
+    def _line_moved(self, line):
+        index = self._lines.index(line) if line in self._lines else -1
+        if 0 <= index < len(self._seeds):
+            self._seeds[index] = float(line.value())
+            self._seeds.sort()
+            self._setup_changed()
+
+    def _line_clicked(self, line, event):
+        if event.button() == Qt.RightButton and line in self._lines:
+            index = self._lines.index(line)
+            event.accept()
+            self.set_seeds([seed for number, seed in enumerate(self._seeds) if number != index])
+
+    # -- the halo ------------------------------------------------------------------------------------------------
+
+    def _halo_changed(self, *_):
+        halo = self.halo_combo.currentData()
+        self.halo_width_label.setVisible(halo == "gaussian")
+        self.halo_width_spin.setVisible(halo == "gaussian")
+        self.amorphous_row.setVisible(halo == "reference")
+        self._say_amorphous()
+        self._setup_changed()
+
+    def _say_amorphous(self):
+        if self._amorphous is None:
+            self.amorphous_label.setText(tr(NO_AMORPHOUS))
+            self.amorphous_label.setToolTip("")
+        else:
+            self.amorphous_label.setText(Path(self._amorphous.source.split(", ")[0]).name)
+            self.amorphous_label.setToolTip(self._amorphous.source)
+
+    def choose_amorphous_file(self) -> None:
+        folder = self._page.view_model.last_export_folder() or self._data_folder()
+        path, _ = QFileDialog.getOpenFileName(self, tr("Amorphous curve"), str(folder),
+                                              tr("Curve tables (*.csv *.txt *.dat);;All files (*)"))
+        if not path:
+            return
+        try:
+            self._amorphous = read_amorphous_curve(Path(path))
+        except (OSError, ValueError) as exc:
+            show_toast(self, message_text(str(exc)), level="error")
+            return
+        self._say_amorphous()
+        self._setup_changed()
+
+    def use_frame_as_amorphous(self) -> None:
+        curve = self._curve()
+        if curve is None:
+            return
+        q, intensity = self._finite(curve)
+        self._amorphous = AmorphousCurve(q, intensity, f"{curve.source}, {curve.title}")
+        self._say_amorphous()
+        self._setup_changed()
+
+    # -- the fit ------------------------------------------------------------------------------------------------
+
+    def _setup_now(self) -> Optional[WindowSetup]:
+        curve = self._curve()
+        if curve is None:
+            return None
+        return WindowSetup(
+            window=self._window(), seeds=tuple(self._seeds), profile=self.shape_combo.currentData(),
+            halo=self.halo_combo.currentData(), amorphous=self._amorphous if self.halo_combo.currentData() == "reference"
+            else None, halo_min_fwhm=self.halo_width_spin.value() or HALO_MIN_FWHM,
+            shape_factor=self.shape_factor_spin.value(), instrument_fwhm=self.instrument_spin.value(),
+            curve=curve.key, curve_title=curve.title,
+        )
+
+    def _setup_changed(self, *_):
+        self._say_peaks()
+        if self._result is not None:
+            self._clear_result("")
+        self._draw()
+
+    def fit(self) -> None:
+        curve, setup = self._curve(), self._setup_now()
+        if curve is None or setup is None:
+            return
+        if setup.halo == "reference" and setup.amorphous is None:
+            self._say(NEED_AMORPHOUS)
+            return
+        self.fit_button.setEnabled(False)
+        self._say("Fitting…")
+        self._page.tasks.submit(self._key, lambda: fit_peaks_in_window(curve, setup),
+                                on_done=self._fitted, on_error=self._fit_failed)
+
+    def _fit_failed(self, reason, _details):
+        self.fit_button.setEnabled(True)
+        self._say(FAILED, reason=message_text(reason))
+
+    def _fitted(self, result) -> None:
+        self.fit_button.setEnabled(True)
+        if result.setup != self._setup_now():  # changed while it ran: that fit is of another setup
+            return
+        if not result.ok:
+            self._clear_result("")
+            self._say(FAILED, reason=message_text(result.fit.message))
+            return
+        self._result = result
+        self.save_button.setEnabled(True)
+        self.batch_button.setEnabled(True)
+        self._say(FITTED)
+        self._show_result()
+        self._draw()
+
+    def _clear_result(self, message: str) -> None:
+        self._result = None
+        self.save_button.setEnabled(False)
+        self.batch_button.setEnabled(False)
+        self.peak_table.setRowCount(0)
+        self.crystallinity_label.hide()
+        self.details_label.clear()
+        self.residual_plot.set_curves([])
+        self._say(message)
+
+    def _show_result(self) -> None:
+        result = self._result
+        fit = result.fit
+        self.peak_table.setRowCount(len(result.rows))
+        for index, row in enumerate(result.rows):
+            if row.size_nm is None:
+                size = "—"
+            else:
+                size = ("≥ " if row.size_lower_bound else "") + _with_error(row.size_nm, row.size_err_nm)
+            parts = [*row.note.split("; "), row.size_note if row.size_nm is None else ""]
+            note = "; ".join(message_text(part) for part in parts if part)
+            cells = (str(row.number), _with_error(row.q, row.q_err, compact=True),
+                     _with_error(row.d, row.d_err, compact=True), _with_error(row.fwhm, row.fwhm_err, compact=True),
+                     _with_error(row.area, row.area_err), size, note)
+            for column, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                if column == 5 and row.size_note:
+                    item.setToolTip(message_text(row.size_note))
+                if column == 6:
+                    item.setToolTip(note)
+                self.peak_table.setItem(index, column, item)
+        if fit.halo is None:
+            self.crystallinity_label.setText(tr(NO_HALO))
+            self.crystallinity_label.setProperty("gimapRole", "muted")
+        elif math.isfinite(fit.crystallinity):
+            text = trf(XC_VALUE, value=_with_error(fit.crystallinity, fit.crystallinity_err), meaning=tr(XC_MEANING))
+            amorphous = no_peak_note(fit)  # every peak below its significance: an upper bound says more
+            self.crystallinity_label.setText(text + (" — " + message_text(amorphous) if amorphous else ""))
+            self.crystallinity_label.setProperty("gimapRole", "")
+        else:
+            reasons = "; ".join(message_text(part) for part in fit.crystallinity_note.split("; "))
+            self.crystallinity_label.setText(trf(XC_NONE, reason=reasons))
+            self.crystallinity_label.setProperty("gimapRole", "warning")
+        self.crystallinity_label.style().polish(self.crystallinity_label)
+        self.crystallinity_label.show()
+        details = trf(DETAILS, chi2=f"{fit.chi2_red:.3g}", points=fit.points, source=result.source)
+        if result.setup.profile == "pseudo_voigt" and math.isfinite(fit.eta):
+            details += " · " + trf(ETA, eta=_with_error(fit.eta, fit.eta_err))
+        self.details_label.setText(details)
+        sigma = None
+        curve = self._curve()
+        if curve is not None and curve.sigma is not None:
+            keep = np.isin(curve.q, fit.x)
+            sigma = curve.sigma[keep] if keep.sum() == fit.x.size else None
+        scale = sigma if sigma is not None and np.all(sigma > 0) else np.ones_like(fit.y)
+        self.residual_plot.set_curves([("residual", fit.x, (fit.y - fit.fitted) / scale)], colors=["#555555"],
+                                      markers=[True], legend=[False])
+
+    # -- drawing ------------------------------------------------------------------------------------------------
+
+    def _draw(self) -> None:
+        curve = self._curve()
+        if curve is None:
+            self.fit_plot.set_curves([])
+            return
+        q, intensity = self._finite(curve)
+        curves = [(curve_title(curve.title), q, intensity)]
+        colours = [CURVE_COLORS[0]]
+        markers, styles, legend = [True], [None], [True]
+        if self._result is not None:
+            fit = self._result.fit
+            curves.append((tr("Fit"), fit.x, fit.fitted))
+            colours.append(CURVE_COLORS[4])
+            markers.append(False)
+            legend.append(True)
+            styles.append(None)
+            for index, (name, values) in enumerate(fit.parts.items()):
+                if name == "background":
+                    part = values
+                    colour = "#a3a3a3"
+                else:
+                    part = values + fit.parts["background"]
+                    colour = "#78716c" if name == "halo" else PEAK_COLOURS[index % len(PEAK_COLOURS)]
+                title = (tr("Amorphous halo") if name == "halo" else tr("Background") if name == "background"
+                         else trf("Peak {number}", number=name[5:]))
+                curves.append((title, fit.x, part))
+                colours.append(colour)
+                markers.append(False)
+                legend.append(name in ("halo", "background"))
+                styles.append(None)
+        self.fit_plot.set_curves(curves, colors=colours, markers=markers, legend=legend, preserve_view=True)
+        self.fit_plot.show_window(*self._window())
+        self._draw_lines()
+
+    def _draw_lines(self) -> None:
+        import pyqtgraph as pg
+
+        for line in self._lines:
+            self.fit_plot.plot.removeItem(line)
+        self._lines = []
+        fitted = self._result.fit.peaks if self._result is not None else ()
+        for index, seed in enumerate(self._seeds):
+            colour = PEAK_COLOURS[index % len(PEAK_COLOURS)]
+            line = pg.InfiniteLine(pos=fitted[index].center if index < len(fitted) else seed, angle=90, movable=True,
+                                   pen=pg.mkPen(colour, width=1.5, style=Qt.DashLine),
+                                   hoverPen=pg.mkPen(colour, width=3))
+            line.setToolTip(trf("Peak {number}: drag to move, right-click to remove", number=index + 1))
+            line.setZValue(20)
+            line.sigPositionChangeFinished.connect(self._line_moved)
+            line.sigClicked.connect(self._line_clicked)
+            self.fit_plot.plot.addItem(line, ignoreBounds=True)
+            self._lines.append(line)
+
+    # -- texts ------------------------------------------------------------------------------------------------
+
+    def _say_peaks(self) -> None:
+        if not self._seeds:
+            self.peaks_label.setText(tr(PEAKS_NONE))
+        else:
+            values = ", ".join(f"{seed:.4f}" for seed in self._seeds)
+            self.peaks_label.setText(trf(ONE_PEAK, values=values) if len(self._seeds) == 1 else
+                                     trf(PEAKS_LIST, count=len(self._seeds), values=values))
+
+    def _say(self, template: str, **values) -> None:
+        self._feedback = (template, values)
+        self.feedback.setText(trf(template, **values) if values else tr(template) if template else "")
+
+    def _language(self, *_):
+        self._say_peaks()
+        self._say_amorphous()
+        self._say(*self._feedback[:1], **self._feedback[1])
+        for index, curve in enumerate(self._curves):
+            self.curve_combo.setItemText(index, curve_title(curve.title))
+        if self._result is not None:
+            self._show_result()
+        self._draw()
+
+    # -- saving and the batch ----------------------------------------------------------------------------------
+
+    def _data_folder(self) -> Path:
+        analysis = self._page.view_model.state.analysis
+        return Path(str(analysis.path)).parent if analysis is not None else Path.home()
+
+    def save_table(self) -> None:
+        if self._result is None:
+            return
+        analysis = self._page.view_model.state.analysis
+        stem = Path(str(analysis.path)).stem if analysis is not None else "peaks"
+        folder = self._page.view_model.last_export_folder() or self._data_folder()
+        path, _ = QFileDialog.getSaveFileName(self, tr("Save the peaks"), str(Path(folder) / f"{stem}_peaks.csv"),
+                                              tr("CSV files (*.csv)"))
+        if not path:
+            return
+        try:
+            saved = self._page.view_model.write_window_table(Path(path), self._result)
+        except (OSError, ValueError) as exc:
+            show_toast(self, str(exc), level="error")
+            return
+        show_toast(self, trf(SAVED, name=saved.name),
+                   action=(tr("Open Folder"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(saved.parent)))))
+
+    def use_in_batch(self) -> None:
+        setup = self._setup_now()
+        if setup is None:
+            return
+        self._page.view_model.peak_window_setup = setup
+        show_toast(self, tr(FOR_BATCH))

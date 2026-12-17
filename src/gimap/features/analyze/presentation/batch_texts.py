@@ -20,7 +20,7 @@ from src.gimap.shared.fit_names import interval_text
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.signed_cut import MISSING_HALF
 
-from ..application import NO_INTENSITY
+from ..application import FIT_WINDOW, NO_INTENSITY
 from ..application.batch_preview import component_intervals
 from .texts import message_text
 
@@ -172,6 +172,22 @@ def fits_failed(run) -> int:
     return sum(1 for frame in getattr(run, "fit_frames", ()) if frame.get("state") != "ok")
 
 
+def _window_end_text(frames) -> str:
+    """The window fits of a batch in one sentence: how many frames were fitted, why the others were not, and in
+    how many of the fitted Xc was not determined (with a halo)."""
+    reasons = Counter(str(frame.get("reason") or "") for frame in frames if frame.get("state") != "ok")
+    fitted = len(frames) - sum(reasons.values())
+    said = [trf("{n} frame(s): {reason}", n=count, reason=fit_reason_text(reason))
+            for reason, count in reasons.most_common(REASONS_SHOWN)]
+    no_xc = sum(1 for frame in frames if frame.get("state") == "ok" and frame.get("xc_determined") is False)
+    if no_xc:
+        said.append(trf("Xc not determined in {n} frame(s): the note column says why", n=no_xc))
+    if not said:
+        return trf("peaks in a window: {fitted} of {frames} frames fitted", fitted=fitted, frames=len(frames))
+    return trf("peaks in a window: {fitted} of {frames} frames fitted — {why}", fitted=fitted, frames=len(frames),
+               why=_joined(said))
+
+
 def fit_end_text(run) -> str:
     """The model fits of a batch in one sentence — “model fit: 2 of 3 frames fitted — No points on the q > 0
     half” — or ``""`` for a batch without a model fit. Several reasons: each with its number of frames. Under
@@ -180,6 +196,8 @@ def fit_end_text(run) -> str:
     frames = list(getattr(run, "fit_frames", ()) or ())
     if not frames:
         return ""
+    if getattr(getattr(run, "choices", None), "fit", "") == FIT_WINDOW:
+        return _window_end_text(frames)
     reasons = Counter(str(frame.get("reason") or "") for frame in frames if frame.get("state") != "ok")
     values = dict(fitted=len(frames) - sum(reasons.values()), frames=len(frames))
     said = []

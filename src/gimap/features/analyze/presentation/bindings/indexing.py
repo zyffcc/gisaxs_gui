@@ -47,7 +47,10 @@ class IndexingMixin:
         """Called once when the next analysis is shown (a pole figure after the ring was moved)."""
         self.analysisShown.connect(self._indexing_analysis_shown)
 
-    def _indexing_analysis_shown(self, _analysis) -> None:
+    def _indexing_analysis_shown(self, analysis) -> None:
+        # Known phases are for crystal reflections: a GISAXS frame shows the button only while phases are given.
+        self.phases_button.setVisible(analysis is None or analysis.kind != GISAXS or bool(self.indexing.phases)
+                                      or self.phases_button.isChecked())
         if self._indexing_panel is not None and self._indexing_panel.isVisible():
             self._indexing_panel.refresh()
         pending, self._after_indexing_analysis = self._after_indexing_analysis, None

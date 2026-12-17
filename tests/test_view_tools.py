@@ -117,7 +117,7 @@ def _readout_says(view, text: str, seconds: float = 2.0) -> bool:
 
 
 def test_a_stationary_cursor_reads_the_new_frame_without_a_mouse_move():
-    from PyQt5.QtCore import QPointF
+    from PyQt5.QtCore import QPoint, QPointF
     from PyQt5.QtTest import QTest
     from PyQt5.QtWidgets import QApplication
     from src.gimap.app.presentation.components import DetectorView
@@ -135,8 +135,15 @@ def test_a_stationary_cursor_reads_the_new_frame_without_a_mouse_move():
         for other in QApplication.topLevelWidgets():
             if other is not view.window() and other.isVisible():
                 other.hide()
-        QTest.mouseMove(view.graphics.viewport(), point)
+        # The cursor is brought over the image … (Qt sends no move to where the cursor already is — an earlier test
+        # may have left it there —, so it comes from a pixel beside; again on a busy runner that dropped a move.)
+        for attempt in range(8):
+            QTest.mouseMove(view.graphics.viewport(), point + QPoint(2 + attempt, 2))
+            QTest.mouseMove(view.graphics.viewport(), point)
+            if _readout_says(view, "I = 80", 0.75):
+                break
         assert _readout_says(view, "I = 80")
+        # … and stays: the new frame's value is read without another move.
         view.set_image(np.full((120, 160), 320.0), keep_view=True)
         assert _readout_says(view, "I = 320")
         view.clear()
