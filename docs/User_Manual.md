@@ -2144,7 +2144,15 @@ semicrystalline polymer, a perovskite or another film with a broad amorphous hum
 
 The table gives every peak's q, d = 2π/q, FWHM and area with their errors, and its Scherrer size L
 (**Crystallite size (Scherrer)**: K = 0.9 by default, and the **Instrument FWHM** from a standard such as LaB₆).
-Without the instrument's FWHM every L is a lower bound, shown as "≥". Two peaks closer than half their FWHM are
+Without the instrument's FWHM every L is a lower bound, shown as "≥". In GIWAXS the lit length of the sample
+broadens every peak too (a 10 mm footprint 300 mm from the detector broadens a peak about as much as 30 nm
+crystallites do): give **Beam height** (FWHM at the sample) and/or **Sample length** along the beam, and each peak is
+fitted convolved with that footprint at the frame's αi, so that its FWHM and L are the crystallites' own. The line
+below the boxes says how many millimetres are lit (a beam height typed in µm instead of mm shows there). When L
+moves by more than 5 % for the footprint 10 % shorter and longer, both are shown beside it, as in
+"≥ 30.0 ± 0.1 (27–34)": quote the range, not only the ±. The note says when the footprint hides the peak's width
+(then L is only a lower bound) and when the peaks are narrower than the footprint allows (it is then not removed:
+check the two values and αi). Two peaks closer than half their FWHM are
 *not resolved*: their sum holds, their single areas do not, and they get no size.
 
 With a halo, the window gives the **apparent crystallinity** Xc = C/(C + H), C and H the areas of the peaks and of

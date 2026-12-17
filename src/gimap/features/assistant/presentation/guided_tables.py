@@ -36,8 +36,9 @@ PEAK_COLUMNS = (
     ("FWHM (Å⁻¹)", "The width of the fitted peak (full width at half maximum). It includes the instrument's "
                    "broadening."),
     ("trust", "✓ means no peak warnings. Hover over ⚠ or select the peak and open Fit details to see what to check."),
-    ("size (nm)", "Scherrer: L = 2π·0.9 / FWHM. The instrument's broadening is not removed, so it is a lower "
-                  "bound (≥) of the crystallite size."),
+    ("size (nm)", "Scherrer: L = 2π·0.9 / FWHM. The instrument's broadening and the beam footprint are not removed, "
+                  "so it is a lower bound (≥) of the crystallite size. Analyze ▸ Fit Peaks in a Window removes both "
+                  "when you give them."),
     ("in-/out-of-plane", "The net intensity per pixel at this q in the out-of-plane sector (χ ≈ 0°, along the "
                          "surface normal) compared with the in-plane sector (χ ≈ ±90°). OOP: mainly out-of-plane; "
                          "IP: mainly in-plane; both: alike in the two; OOP* or IP*: only that sector could be "

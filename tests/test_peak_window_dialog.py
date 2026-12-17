@@ -122,3 +122,17 @@ def test_the_dialog_speaks_chinese(page) -> None:
         assert dialog.peaks_label.text() != "No peaks yet: Find Peaks, or click the plot."
     finally:
         apply_language("en", [dialog])
+
+
+def test_the_footprint_given_says_how_much_is_lit_before_the_fit(page) -> None:
+    """A beam height typed in µm as mm shows at once: 26 mm at αi = 0.2° lights metres of sample."""
+    dialog = page.peak_window_dialog()
+    assert dialog.footprint_label.isHidden()
+    dialog.beam_height_spin.setValue(0.026)
+    assert not dialog.footprint_label.isHidden() and "7.45 mm" in dialog.footprint_label.text()
+    assert "beam height / sin αi" in dialog.footprint_label.text()
+    dialog.sample_length_spin.setValue(5.0)
+    assert "5 mm" in dialog.footprint_label.text() and "the beam is longer" in dialog.footprint_label.text()
+    dialog.beam_height_spin.setValue(0.0)
+    dialog.sample_length_spin.setValue(0.0)
+    assert dialog.footprint_label.isHidden()

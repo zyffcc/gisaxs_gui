@@ -48,7 +48,38 @@ PEAK_WINDOW_ZH = {
     "frame of a crystallisation)":
         "分析中当前显示的帧的所选曲线（先打开非晶态的帧，例如熔体，或结晶过程的第一帧）",
     "Crystallite size (Scherrer)": "晶粒尺寸（Scherrer）",
-    "L = 2πK / FWHM; without the instrument's width L is a lower bound": "L = 2πK / FWHM；不给仪器展宽时 L 是下限",
+    "L = 2πK / FWHM; without the instrument's width L is a lower bound; in GIWAXS give the footprint":
+        "L = 2πK / FWHM；不给仪器展宽时 L 是下限；GIWAXS 请给出光斑足迹",
+    "Beam height": "光束高度",
+    "Sample length": "样品长度",
+    "not given": "未给出",
+    "The beam's height (FWHM) at the sample. In GIWAXS the beam lights height / sin αi of the sample, and a "
+    "ring from every point of it lands elsewhere on the detector: each peak is fitted convolved with that "
+    "footprint, so its FWHM is the crystallites' own":
+        "光束在样品处的高度（半高宽）。GIWAXS 中光束照亮样品上 高度 / sin αi 的长度，其上每一点散射的环落在探测器上不同位置："
+        "每个峰与这个足迹卷积后拟合，所以拟合的半高宽是晶粒本身的",
+    "The sample's length along the beam: the footprint ends there (the sample centred on the beam). "
+    "Either value alone is enough: the length alone when the beam lights the whole sample":
+        "样品沿光束方向的长度：足迹到此为止（假定样品居中于光束）。只给其中一个也可以：光束照亮整个样品时只给长度",
+    "Footprint removed: {length} mm lit at αi = {alpha}°; each FWHM is the peak's own":
+        "已去除光斑足迹：αi = {alpha}° 时照亮 {length} mm；每个半高宽是峰本身的",
+    "the footprint is not removed: {why}": "未去除光斑足迹：{why}",
+    "the footprint removed at each frame's αi": "按每一帧的 αi 去除光斑足迹",
+    "Lit: {length} mm of the sample along the beam at αi = {alpha}° ({how})":
+        "照亮：αi = {alpha}° 时沿光束照亮样品 {length} mm（{how}）",
+    "beam height / sin αi": "光束高度 / sin αi",
+    "the sample's length": "样品长度",
+    "beam height / sin αi, inside the sample": "光束高度 / sin αi，在样品之内",
+    "the sample's length: the beam is longer": "样品长度：光束照到的比样品长",
+    "This curve's frame has no αi: the footprint cannot be removed": "这条曲线所在的帧没有 αi：无法去除光斑足迹",
+    "the peaks are narrower than {length} mm lit would make them (χ²ᵣ {with_it} with it, {without} without): "
+    "check Beam height and Sample length":
+        "峰比照亮 {length} mm 时应有的宽度还窄（带足迹 χ²ᵣ {with_it}，不带 {without}）：请检查光束高度和样品长度",
+    "the frame has no incidence angle αi": "这一帧没有入射角 αi",
+    "the frame has no sample–detector distance or wavelength": "这一帧没有样品到探测器的距离或波长",
+    "a lower bound: the footprint's width hides the peak's own": "下限：光斑足迹的展宽掩盖了峰本身的宽度",
+    "{low}–{high} nm for the footprint ±10 %": "足迹 ±10 % 时为 {low}–{high} nm",
+    "as narrow as the fit allows: the broadening hides the peak's own width": "已窄到拟合允许的下限：展宽掩盖了峰本身的宽度",
     "The Scherrer constant K (0.9 for crystallites of about equal sides)": "Scherrer 常数 K（各边长度相近的晶粒取 0.9）",
     "Instrument FWHM": "仪器半高宽",
     "not known": "未知",

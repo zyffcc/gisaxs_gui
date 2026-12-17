@@ -16,6 +16,10 @@ Model, on the points of the window [q₁, q₂]:
 * b(q) — a straight background given by its values at the window's two ends. With a halo both are ≥ 0, so the
   background is ≥ 0 everywhere (a broad halo and a background falling below zero would otherwise trade off).
 
+With ``kernel_at`` (a beam footprint and an instrument width, ``crystallite_size.broadening_kernel``) each peak
+is its shape convolved with the kernel at its starting centre, Σⱼ vⱼ · shape(q − oⱼ; cₖ, wₖ, η): wₖ is then the
+peak's own width, and may go down to a tenth of a point step.
+
 Weighted least squares as in ``peak_fit`` (``curve_fit`` with absolute σ; the errors scaled by √χ²ᵣ when the
 scatter is larger than σ says). A Gaussian halo is started from three centres (the window's middle and its
 quarters), and the best fit is kept.
@@ -36,7 +40,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Optional, Sequence
+from typing import Callable, Optional, Sequence
 
 import numpy as np
 from scipy.ndimage import gaussian_filter1d, grey_opening
@@ -71,6 +75,7 @@ UNRESOLVED_NOTE = "unresolved from peak {others}: only their sum is determined"
 NOT_SIGNIFICANT = f"not significant (area < {SIGNIFICANCE:g} × its error)"
 AS_WIDE = "as wide as half the window"
 AT_EDGE = "at the edge of its range"
+AT_NARROWEST = "as narrow as the fit allows: the broadening hides the peak's own width"
 HALO_LOW = "the halo's width ended at its lower limit"
 HALO_HIGH = "the halo's width ended at its upper limit: widen the window"
 HALO_OUT = "{share} of the halo lies outside the window: widen it"
@@ -101,6 +106,8 @@ class WindowPeak:
     """Empty, or why a value of this peak is not to be used alone (unresolved, not significant, at a limit)."""
     unresolved_with: tuple[int, ...] = ()
     """The other peaks (0-based) it is unresolved from: report their sum."""
+    broadening: float = 0.0
+    """The FWHM the kernel adds at this peak (Å⁻¹, of the Gaussian of the kernel's variance); 0 without one."""
 
     def as_start(self) -> dict:
         return {"center": self.center, "fwhm": self.fwhm, "area": self.area}
@@ -175,6 +182,15 @@ def _inside(center: float, fwhm: float, eta: float, profile: str, low: float, hi
     return eta * lorentz + (1.0 - eta) * gauss
 
 
+def _kernel_width(kernel) -> float:
+    """The FWHM a kernel ``(offsets, weights)`` adds, as a Gaussian of the same variance; 0 for none."""
+    if kernel is None:
+        return 0.0
+    offsets, weights = (np.asarray(part, dtype=float) for part in kernel)
+    mean = float(np.sum(weights * offsets))
+    return math.sqrt(max(float(np.sum(weights * (offsets - mean) ** 2)), 0.0)) / _SIGMA_OF_FWHM
+
+
 def _start_peak(x: np.ndarray, net: np.ndarray, center: float, left: float, right: float, step: float, span: float) -> dict:
     """A seed's width and area from the curve above a straight line, within its neighbours' midpoints."""
     near = (x >= left) & (x <= right)
@@ -210,6 +226,7 @@ def fit_window(
     x, y, sigma=None, window: Optional[tuple[float, float]] = None, seeds: Sequence = (), *,
     profile: str = PSEUDO_VOIGT, halo: str = HALO_NONE, reference: Optional[tuple] = None,
     halo_min_fwhm: float = 0.0, start: Optional[dict] = None,
+    kernel_at: Optional[Callable[[float], tuple]] = None,
 ) -> WindowFit:
     """Fit the peaks at ``seeds`` (centres, or dicts with ``center`` and optional ``fwhm`` and ``area``) and the
     ``halo`` in ``window`` (see the module docstring). ``reference``: ``(q, I)`` of a measured amorphous curve
@@ -276,16 +293,21 @@ def fit_window(
     upper: list = []
     scale: list = []
     peak_starts = []
+    kernels = [kernel_at(centre) for centre in centres] if kernel_at is not None else [None] * len(centres)
+    added = [_kernel_width(kernel) for kernel in kernels]
+    narrowest = 0.5 * step if kernel_at is None else 0.1 * step
     for index, seed in enumerate(seeds):
         guess = _start_peak(x, peak_net, centres[index], middles[index], middles[index + 1], step, span)
+        if added[index] > 0:  # the start's own width: what the curve shows less what the kernel adds
+            guess["fwhm"] = math.sqrt(max(guess["fwhm"] ** 2 - added[index] ** 2, step ** 2))
         for key in ("fwhm", "area"):
             if seed.get(key) is not None and np.isfinite(seed[key]):
                 guess[key] = float(seed[key])
-        guess["fwhm"] = float(np.clip(guess["fwhm"], step, 0.5 * span))
+        guess["fwhm"] = float(np.clip(guess["fwhm"], narrowest if kernel_at is not None else step, 0.5 * span))
         guess["area"] = max(guess["area"], 1e-12)
         peak_starts.append(guess)
         p0 += [centres[index], guess["fwhm"], guess["area"]]
-        lower += [middles[index], 0.5 * step, 0.0]
+        lower += [middles[index], narrowest, 0.0]
         upper += [middles[index + 1], 0.5 * span, np.inf]
         scale += [step, step, guess["area"]]
     if eta_free:
@@ -309,11 +331,18 @@ def fit_window(
     halo_at = len(p0)
     halo_start = (start or {}).get("halo") or {}
 
+    def peak_unit(xs, k, c, w, e):
+        """Peak k's unit-area shape on ``xs``, convolved with its kernel when there is one."""
+        if kernels[k] is None:
+            return shape(xs, c, w, e, profile)
+        offsets, weights = kernels[k]
+        return weights @ shape(np.asarray(xs, dtype=float)[None, :] - offsets[:, None], c, w, e, profile)
+
     def peaks_part(values, xs):
         eta = values[3 * n_peaks] if eta_free else fixed_eta
         total = np.zeros_like(xs)
         for k in range(n_peaks):
-            total = total + values[3 * k + 2] * shape(xs, values[3 * k], values[3 * k + 1], eta, profile)
+            total = total + values[3 * k + 2] * peak_unit(xs, k, values[3 * k], values[3 * k + 1], eta)
         return total
 
     def halo_part(values, xs):
@@ -331,8 +360,8 @@ def fit_window(
     def model(xs, *values):
         return peaks_part(values, xs) + halo_part(values, xs) + background_part(values, xs)
 
-    peaks_start = sum(guess["area"] * shape(x, guess["center"], guess["fwhm"], fixed_eta if not eta_free else 0.5, profile)
-                      for guess in peak_starts) if peak_starts else np.zeros_like(x)
+    peaks_start = sum(guess["area"] * peak_unit(x, k, guess["center"], guess["fwhm"], fixed_eta if not eta_free else 0.5)
+                      for k, guess in enumerate(peak_starts)) if peak_starts else np.zeros_like(x)
     starts = []
     if halo == HALO_GAUSSIAN:
         rest = y - peaks_start
@@ -399,7 +428,11 @@ def fit_window(
         return values[3 * n_peaks] if eta_free else fixed_eta
 
     def peak_window_area(values, k):
-        return values[3 * k + 2] * _inside(values[3 * k], values[3 * k + 1], eta_of(values), profile, low, high)
+        if kernels[k] is None:
+            return values[3 * k + 2] * _inside(values[3 * k], values[3 * k + 1], eta_of(values), profile, low, high)
+        offsets, weights = kernels[k]
+        return values[3 * k + 2] * sum(weight * _inside(values[3 * k] + offset, values[3 * k + 1], eta_of(values),
+                                                         profile, low, high) for offset, weight in zip(offsets, weights))
 
     def crystalline(values):
         return sum(peak_window_area(values, k) for k in range(n_peaks))
@@ -431,7 +464,7 @@ def fit_window(
     unresolved: dict[int, set] = {k: set() for k in range(n_peaks)}
     for k in range(n_peaks - 1):
         gap = popt[3 * (k + 1)] - popt[3 * k]
-        mean_width = 0.5 * (popt[3 * k + 1] + popt[3 * (k + 1) + 1])
+        mean_width = 0.5 * (math.hypot(popt[3 * k + 1], added[k]) + math.hypot(popt[3 * (k + 1) + 1], added[k + 1]))
         if gap < UNRESOLVED * mean_width or rho(peak_grads[k], peak_grads[k + 1]) < -TRADE_OFF:
             unresolved[k].add(k + 1)
             unresolved[k + 1].add(k)
@@ -446,13 +479,15 @@ def fit_window(
             notes.append(NOT_SIGNIFICANT)
         if w >= (1.0 - AT_LIMIT) * bounds[1][3 * k + 1]:
             notes.append(AS_WIDE)
+        elif kernels[k] is not None and w <= (1.0 + 0.1) * bounds[0][3 * k + 1]:
+            notes.append(AT_NARROWEST)
         if not unresolved[k] and min(c - bounds[0][3 * k], bounds[1][3 * k] - c) <= AT_LIMIT * span:
             notes.append(AT_EDGE)
         peaks.append(WindowPeak(
             center=c, center_err=float(errors[3 * k]), fwhm=w, fwhm_err=float(errors[3 * k + 1]), area=a,
             area_err=float(errors[3 * k + 2]), area_window=float(peak_window_area(popt, k)),
-            height=float(a * shape(np.array([c]), c, w, eta, profile)[0]), note="; ".join(notes),
-            unresolved_with=tuple(sorted(unresolved[k])),
+            height=float(a * peak_unit(np.array([c]), k, c, w, eta)[0]), note="; ".join(notes),
+            unresolved_with=tuple(sorted(unresolved[k])), broadening=float(added[k]),
         ))
 
     halo_fit = None
@@ -496,7 +531,7 @@ def fit_window(
             if peaks and all(NOT_SIGNIFICANT in peak.note for peak in peaks):  # an amorphous frame: Xc near 0
                 xc_bound = max(0.0, xc) + 1.96 * xc_err
 
-    parts = {f"peak {k + 1}": popt[3 * k + 2] * shape(x, popt[3 * k], popt[3 * k + 1], eta if seeds else 0.5, profile)
+    parts = {f"peak {k + 1}": popt[3 * k + 2] * peak_unit(x, k, popt[3 * k], popt[3 * k + 1], eta if seeds else 0.5)
              for k in range(n_peaks)}
     if halo != HALO_NONE:
         parts["halo"] = halo_part(popt, x)

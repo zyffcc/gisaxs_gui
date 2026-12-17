@@ -2115,7 +2115,7 @@ respect to FWHM. Defaults: K = 0.9 (Patterson, 1939; Langford & Wilson, 1978). *
 instrumental width (FWHM_instr = 0)**, so every automatic size is a lower bound of the coherence length and is
 reported with "≥". The beam footprint and divergence, the sample–detector distance and pixel size, the q binning, the
 mixing of directions over all χ (Smilgies, 2009), strain and paracrystalline disorder all broaden the radial peak, and
-none of them is subtracted. A size is also a lower bound when FWHM is below 3 bins (binning-limited). A script or
+none of them is subtracted. **Fit Peaks in a Window** removes the footprint by convolution (§7.14). A size is also a lower bound when FWHM is below 3 bins (binning-limited). A script or
 Process with AI can pass K and FWHM_instr to the tool.
 
 No size is given when FWHM ≤ FWHM_instr or FWHM > 0.15 q_0. For such a halo the report gives 2π/FWHM as a correlation
@@ -2560,8 +2560,39 @@ alike, such as a crystallisation series; it is not a mass fraction.
 The size of every resolved peak is the Scherrer size of §7.8 (K = 0.9 by default, FWHM_instr given by the user;
 without it every size is a lower bound).
 
+**The beam footprint.** At grazing incidence the beam lights a length of the sample along its path, and every
+point of it is a source: a scatterer x along the beam moves a ring by Δ(2θ) = x sin 2θ / R on the detector, R the
+sample–pixel distance, in every direction around the ring (Smilgies, 2009). For a detector normal to the beam at
+distance D (R = D / cos 2θ):
+
+```text
+∂q/∂x = k cos θ sin 2θ cos 2θ / D,   k = 2π/λ                                                 (7.57)
+p(x) ∝ exp(−4 ln 2 · x² sin² αi / h²)  for |x| ≤ L_s/2,  0 beyond                              (7.58)
+I_k(q) = A_k Σ_j v_j S(q − o_j; c_k, w_k, η),   o_j = x_j ∂q/∂x at c_k,  v_j ∝ p(x_j) ⊗ G_instr  (7.59)
+```
+
+h is the beam height (FWHM) at the sample and L_s the sample length along the beam, the sample centred on the beam;
+either may be left out (a long sample: the Gaussian alone; a sample lit all over: a box of L_s). When either is
+given, each peak of (7.51) is replaced by (7.59): the peak's shape convolved with the footprint p mapped to q at its
+starting centre and with a Gaussian of FWHM_instr, as discrete weights v_j at offsets o_j spaced at most a quarter
+of a point step. w_k is then the peak's own width, and τ = 2πK / w_k with no subtraction; it may go down to a tenth
+of a point step. Subtracting the footprint's FWHM in quadrature instead is wrong when the sample cuts the footprint
+(a box) or the peak has Lorentzian content: for 30 nm crystallites under a 10 mm box (D = 300 mm, 2θ = 10°,
+λ = 1 Å) it gives 46–108 nm, the convolution 30 nm. αi, D and λ are the frame's; a frame without αi is fitted without the footprint, and the
+result says so. The window is also fitted without the footprint; when its χ²ᵣ exceeds 5 χ²ᵣ(without) + 5, or
+2 χ²ᵣ(without) + 2 with a peak pinned at its narrowest, the footprint given is longer than the peaks allow (a sample only partly
+lit, a wrong αi or h), and the fit without it is kept with that said. The fit is repeated with h and L_s 10 %
+smaller and larger; when the size moves by more than 5 %, the sizes of both are given beside it. A peak whose own width the footprint hides — w_k at its lower limit, below
+2 σ(w_k), or halved by the 10 % longer footprint — gets only the lower bound τ ≥ 2πK / max(w_k + 2σ(w_k),
+w_k at the shorter footprint). The variance-equivalent FWHM of the kernel at each peak is recorded as its broadening.
+(7.57) holds for a detector normal to the beam; a detector tilted by a few degrees changes it by a few per cent
+around the ring. FWHM_instr, measured on a standard, holds the rest: the beam's width and divergence, the pixel
+size and the binning.
+
 Implementation: `src/gimap/features/analyze/domain/peak_window.py` (`fit_window`),
-`src/gimap/features/analyze/application/peak_window.py` (`fit_peaks_in_window`, `window_row`)
+`src/gimap/features/analyze/application/peak_window.py` (`fit_peaks_in_window`, `window_row`),
+`src/gimap/features/analyze/application/peak_window_footprint.py`, `src/gimap/shared/crystallite_size.py`
+(`broadening_kernel`)
 
 ## 8. GISAXS automatic analysis
 

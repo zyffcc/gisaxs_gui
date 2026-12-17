@@ -15,9 +15,11 @@ from PyQt5.QtWidgets import QDialog, QFileDialog, QShortcut, QTableWidgetItem
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.components.table_copy import enable_table_copy
 from src.gimap.app.presentation.i18n import language_changed, tr, trf
+from src.gimap.shared.crystallite_size import Footprint
 from src.gimap.shared.numbers import format_number
 from src.gimap.app.presentation.components.curve_plot_parts import CURVE_COLORS
 
+from ..application.peak_window_footprint import FOOTPRINT_RANGE, NO_INSTRUMENT
 from ..application.peak_window import (
     AmorphousCurve,
     HALO_MIN_FWHM,
@@ -42,6 +44,16 @@ XC_NONE = "Xc not determined: {reason}"
 NO_HALO = "No halo: add one to get the apparent crystallinity."
 DETAILS = "χ²ᵣ = {chi2} · {points} points · {source}"
 ETA = "η = {eta}"
+FOOTPRINT_REMOVED = "Footprint removed: {length} mm lit at αi = {alpha}°; each FWHM is the peak's own"
+LIT = "Lit: {length} mm of the sample along the beam at αi = {alpha}° ({how})"
+LIT_HOW = {
+    "beam": "beam height / sin αi",
+    "sample": "the sample's length",
+    "beam inside": "beam height / sin αi, inside the sample",
+    "sample cuts": "the sample's length: the beam is longer",
+}
+LIT_NO_ALPHA = "This curve's frame has no αi: the footprint cannot be removed"
+RANGE_SUFFIX = FOOTPRINT_RANGE.rsplit("}", 1)[1]  # " nm for the footprint ±10 %": shown beside L instead
 FITTED = "Fitted. Check the residual: a pattern in it means a peak is missing or the window is too wide."
 FAILED = "Not fitted: {reason}"
 NO_AMORPHOUS = "No amorphous curve"
@@ -69,6 +81,11 @@ def open_peak_window(page) -> Optional["PeakWindowDialog"]:
     dialog.raise_()
     dialog.activateWindow()
     return dialog
+
+
+def _rounded(value: float) -> str:
+    """A size of a range, to the nanometre (two significant digits below 10 nm)."""
+    return f"{value:.0f}" if value >= 10.0 else f"{value:.2g}"
 
 
 def _with_error(value: float, error: float, *, compact: bool = False) -> str:
@@ -105,6 +122,8 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         self.halo_width_spin.valueChanged.connect(self._setup_changed)
         self.shape_factor_spin.valueChanged.connect(self._setup_changed)
         self.instrument_spin.valueChanged.connect(self._setup_changed)
+        self.beam_height_spin.valueChanged.connect(self._setup_changed)
+        self.sample_length_spin.valueChanged.connect(self._setup_changed)
         self.amorphous_file_action.triggered.connect(self.choose_amorphous_file)
         self.amorphous_frame_action.triggered.connect(self.use_frame_as_amorphous)
         self.fit_button.clicked.connect(self.fit)
@@ -152,12 +171,14 @@ class PeakWindowDialog(QDialog, PeakWindowView):
             with QSignalBlocker(combo):
                 combo.setCurrentIndex(max(0, combo.findData(value)))
         for spin, value in ((self.halo_width_spin, setup.halo_min_fwhm), (self.shape_factor_spin, setup.shape_factor),
-                            (self.instrument_spin, setup.instrument_fwhm)):
+                            (self.instrument_spin, setup.instrument_fwhm), (self.beam_height_spin, setup.beam_height_mm),
+                            (self.sample_length_spin, setup.sample_length_mm)):
             with QSignalBlocker(spin):
                 spin.setValue(value)
         self._amorphous = setup.amorphous
         self._set_window(*setup.window)
         self._seeds = [seed for seed in setup.seeds]
+        self._say_footprint()
         self._halo_changed()
 
     def _curve(self):
@@ -195,6 +216,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
 
     def _curve_changed(self, *_):
         self._clear_result("")
+        self._say_footprint()
         self._draw()
 
     def find_peaks(self) -> None:
@@ -278,10 +300,12 @@ class PeakWindowDialog(QDialog, PeakWindowView):
             halo=self.halo_combo.currentData(), amorphous=self._amorphous if self.halo_combo.currentData() == "reference"
             else None, halo_min_fwhm=self.halo_width_spin.value() or HALO_MIN_FWHM,
             shape_factor=self.shape_factor_spin.value(), instrument_fwhm=self.instrument_spin.value(),
+            beam_height_mm=self.beam_height_spin.value(), sample_length_mm=self.sample_length_spin.value(),
             curve=curve.key, curve_title=curve.title,
         )
 
     def _setup_changed(self, *_):
+        self._say_footprint()
         self._say_peaks()
         if self._result is not None:
             self._clear_result("")
@@ -337,7 +361,11 @@ class PeakWindowDialog(QDialog, PeakWindowView):
                 size = "—"
             else:
                 size = ("≥ " if row.size_lower_bound else "") + _with_error(row.size_nm, row.size_err_nm)
-            parts = [*row.note.split("; "), row.size_note if row.size_nm is None else ""]
+            if row.size_range_nm is not None and row.size_note.endswith(RANGE_SUFFIX):  # L moves by more than 5 %
+                size += f" ({_rounded(row.size_range_nm[0])}–{_rounded(row.size_range_nm[1])})"
+            sizes = [part for part in row.size_note.split("; ")
+                     if row.size_nm is None or (part != NO_INSTRUMENT and not part.endswith(RANGE_SUFFIX))]
+            parts = [*row.note.split("; "), *sizes]  # (a lower bound without the instrument: said by "≥")
             note = "; ".join(message_text(part) for part in parts if part)
             cells = (str(row.number), _with_error(row.q, row.q_err, compact=True),
                      _with_error(row.d, row.d_err, compact=True), _with_error(row.fwhm, row.fwhm_err, compact=True),
@@ -366,6 +394,12 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         details = trf(DETAILS, chi2=f"{fit.chi2_red:.3g}", points=fit.points, source=result.source)
         if result.setup.profile == "pseudo_voigt" and math.isfinite(fit.eta):
             details += " · " + trf(ETA, eta=_with_error(fit.eta, fit.eta_err))
+        footprint = result.footprint
+        if footprint.get("removed"):
+            details += "\n" + trf(FOOTPRINT_REMOVED, length=f"{footprint['lit_length_fwhm_mm']:.3g}",
+                                   alpha=f"{footprint['incidence_deg']:.3g}")
+        elif result.footprint_note:
+            details += "\n" + message_text(result.footprint_note)
         self.details_label.setText(details)
         sigma = None
         curve = self._curve()
@@ -433,6 +467,24 @@ class PeakWindowDialog(QDialog, PeakWindowView):
 
     # -- texts ------------------------------------------------------------------------------------------------
 
+    def _say_footprint(self) -> None:
+        """How much of the sample the footprint given lights at this curve's αi (a height in µm typed as mm shows)."""
+        footprint, curve = Footprint(self.beam_height_spin.value() or None,
+                                     self.sample_length_spin.value() or None), self._curve()
+        if not footprint.given or curve is None:
+            self.footprint_label.hide()
+            return
+        alpha = curve.incidence_deg
+        if not (math.isfinite(alpha) and alpha > 0.0):
+            self.footprint_label.setText(tr(LIT_NO_ALPHA))
+        else:
+            spread, length = footprint.spread_mm(alpha), footprint.sample_length_mm
+            how = ("sample" if spread is None else "beam" if not length
+                   else "beam inside" if spread < length else "sample cuts")
+            self.footprint_label.setText(trf(LIT, length=f"{footprint.fwhm_mm(alpha):.3g}", alpha=f"{alpha:.3g}",
+                                             how=tr(LIT_HOW[how])))
+        self.footprint_label.show()
+
     def _say_peaks(self) -> None:
         if not self._seeds:
             self.peaks_label.setText(tr(PEAKS_NONE))
@@ -446,6 +498,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         self.feedback.setText(trf(template, **values) if values else tr(template) if template else "")
 
     def _language(self, *_):
+        self._say_footprint()
         self._say_peaks()
         self._say_amorphous()
         self._say(*self._feedback[:1], **self._feedback[1])

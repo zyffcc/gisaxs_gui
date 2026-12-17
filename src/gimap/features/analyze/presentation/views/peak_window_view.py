@@ -33,6 +33,17 @@ def _q_spin(parent, value=0.0, *, decimals=4, maximum=100.0):
     return spin
 
 
+def _mm_spin(parent, decimals: int, maximum: float, step: float):
+    spin = QDoubleSpinBox(parent)
+    spin.setDecimals(decimals)
+    spin.setRange(0.0, maximum)
+    spin.setSingleStep(step)
+    spin.setKeyboardTracking(False)
+    spin.setSuffix(" mm")
+    spin.setSpecialValueText("not given")
+    return spin
+
+
 class PeakWindowView:
     def setup_window_view(self):
         self.setWindowTitle("Fit Peaks in a Window")
@@ -196,7 +207,8 @@ class PeakWindowView:
 
     def _size_section(self, parent):
         section = AdvancedSection(
-            "Crystallite size (Scherrer)", "L = 2πK / FWHM; without the instrument's width L is a lower bound", parent)
+            "Crystallite size (Scherrer)",
+            "L = 2πK / FWHM; without the instrument's width L is a lower bound; in GIWAXS give the footprint", parent)
         form = QFormLayout()
         self.shape_factor_spin = QDoubleSpinBox(section)
         self.shape_factor_spin.setRange(0.5, 2.0)
@@ -211,6 +223,22 @@ class PeakWindowView:
         self.instrument_spin.setToolTip(
             "The FWHM a perfect crystal gives in this set-up (from a standard such as LaB₆), removed in quadrature")
         form.addRow("Instrument FWHM", self.instrument_spin)
+        self.beam_height_spin = _mm_spin(section, 3, 5.0, 0.005)
+        self.beam_height_spin.setToolTip(
+            "The beam's height (FWHM) at the sample. In GIWAXS the beam lights height / sin αi of the sample, and a "
+            "ring from every point of it lands elsewhere on the detector: each peak is fitted convolved with that "
+            "footprint, so its FWHM is the crystallites' own")
+        form.addRow("Beam height", self.beam_height_spin)
+        self.sample_length_spin = _mm_spin(section, 1, 200.0, 1.0)
+        self.sample_length_spin.setToolTip(
+            "The sample's length along the beam: the footprint ends there (the sample centred on the beam). "
+            "Either value alone is enough: the length alone when the beam lights the whole sample")
+        form.addRow("Sample length", self.sample_length_spin)
         section.add_layout(form)
+        self.footprint_label = QLabel(section)
+        self.footprint_label.setWordWrap(True)
+        self.footprint_label.setProperty("gimapRole", "muted")
+        self.footprint_label.hide()
+        section.add_widget(self.footprint_label)
         self.size_section = section
         return section

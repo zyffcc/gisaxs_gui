@@ -1,0 +1,142 @@
+"""The beam footprint in Fit Peaks in a Window: the kernel each peak is fitted convolved with, and its Scherrer size.
+
+A sample lit over a length along the beam broadens every ring (``shared/crystallite_size.py``). With the beam height
+and/or the sample length given, each peak is fitted as its own shape convolved with the footprint (and the
+instrument's width), so that its FWHM is the crystallites' own. The fit is repeated with the footprint 10 % shorter
+and longer: a size that moves by more than 5 % says by how much, and a peak whose own width the footprint hides (at the fit's
+narrowest, below 2 σ, or halved by a 10 % longer footprint) gives a lower bound only.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any, Callable, Mapping, Optional
+
+import numpy as np
+
+from src.gimap.shared.crystallite_size import Footprint, broadening_kernel, scherrer_size
+
+from ..domain.peak_window import AT_NARROWEST, WindowFit, WindowPeak
+
+NO_INCIDENCE = "the frame has no incidence angle αi"
+NO_GEOMETRY = "the frame has no sample–detector distance or wavelength"
+FOOTPRINT_NOT_REMOVED = "the footprint is not removed: {why}"
+TOO_WIDE = ("the peaks are narrower than {length} mm lit would make them (χ²ᵣ {with_it} with it, {without} without): "
+            "check Beam height and Sample length")
+WORSE_BY = 2.0
+"""A footprint that pins a peak at its narrowest and gives a χ²ᵣ above this × the fit without it + 2 is longer than
+the data allow, and is not removed (a misfit of the halo raises both χ²ᵣ alike; a slightly wrong shape of the
+footprint raises it without pinning a peak) …"""
+MUCH_WORSE_BY = 5.0
+"""… and so is one whose χ²ᵣ is above this × the fit without it + 5, pinned or not (the peak's shape then bends to
+narrow the model, and its width means nothing)."""
+FOOTPRINT_HIDES = "a lower bound: the footprint's width hides the peak's own"
+FOOTPRINT_RANGE = "{low}–{high} nm for the footprint ±10 %"
+NO_INSTRUMENT = "a lower bound: the instrument's width is not given"
+FEW_POINTS = "a lower bound: the peak spans few points"
+SENSITIVITY = 0.1
+"""The footprint is also taken this much shorter and longer."""
+SHOWN_ABOVE = 0.05
+"""… and the sizes are given as a range when one of them moves by more than this."""
+HIDDEN_BELOW = 0.5
+"""A peak whose own width falls below this share of it when the footprint is 10 % longer is hidden by the footprint."""
+TEMPLATES = (FOOTPRINT_NOT_REMOVED, FOOTPRINT_RANGE, TOO_WIDE)
+
+
+def footprint_fits(fit: WindowFit, plain: WindowFit) -> bool:
+    """Whether the fit with the footprint describes the data about as well as the fit without it (it cannot be
+    better by much: a footprint longer than the sample's lit length makes the model peaks wider than the data's)."""
+    if not plain.ok:
+        return True
+    pinned = any(AT_NARROWEST in peak.note for peak in fit.peaks)
+    limit = WORSE_BY * plain.chi2_red + 2.0 if pinned else MUCH_WORSE_BY * plain.chi2_red + 5.0
+    return fit.chi2_red <= limit
+
+
+def footprint_kernel(curve, setup, factor: float = 1.0) -> tuple[Optional[Callable[[float], tuple]], str]:
+    """``(kernel_at, why_not)``: the kernel of ``setup``'s footprint (× ``factor``) and instrument width at a q of
+    ``curve``, or ``None`` and why (no footprint given: ``""``)."""
+    footprint: Footprint = setup.footprint
+    if not footprint.given:
+        return None, ""
+    wavelength, distance = float(curve.wavelength), float(curve.distance_mm)
+    if not (math.isfinite(wavelength) and wavelength > 0 and math.isfinite(distance) and distance > 0):
+        return None, NO_GEOMETRY
+    alpha = float(curve.incidence_deg)
+    if not (math.isfinite(alpha) and alpha > 0):
+        return None, NO_INCIDENCE
+    q = np.asarray(curve.q, dtype=float)
+    q = q[np.isfinite(q)]
+    spacing = 0.25 * float(np.median(np.abs(np.diff(np.sort(q))))) if q.size > 2 else None
+    scaled = footprint.scaled(factor)
+
+    def kernel_at(center: float) -> tuple:
+        return broadening_kernel(center, wavelength=wavelength, distance_mm=distance, alpha_deg=alpha,
+                                 footprint=scaled, instrument_fwhm=setup.instrument_fwhm, spacing=spacing)
+
+    return kernel_at, ""
+
+
+def footprint_record(curve, setup, why: str) -> dict[str, Any]:
+    """What the footprint was, as the record writes it (empty when none is given)."""
+    if not setup.footprint.given:
+        return {}
+    record: dict[str, Any] = {**setup.footprint.record(), "removed": not why, "why_not": why or None}
+    if not why:
+        record.update({"incidence_deg": float(curve.incidence_deg), "distance_mm": float(curve.distance_mm),
+                       "wavelength_A": float(curve.wavelength),
+                       "lit_length_fwhm_mm": setup.footprint.fwhm_mm(float(curve.incidence_deg)),
+                       "method": "each peak fitted as its shape convolved with the footprint"
+                                 + (" and the instrument's Gaussian width" if setup.instrument_fwhm > 0 else ""),
+                       "sensitivity": f"refitted with the footprint {SENSITIVITY:.0%} shorter and longer"})
+    return record
+
+
+def _size_nm(peak: Optional[WindowPeak], setup, convolved: str, step: float):
+    if peak is None or peak.unresolved_with or not math.isfinite(peak.fwhm):
+        return None
+    return scherrer_size(peak.center, peak.fwhm, peak.fwhm_err, shape_factor=setup.shape_factor,
+                         instrumental_fwhm=setup.instrument_fwhm, bin_width=step, convolved=convolved)
+
+
+def peak_size(k: int, fit: WindowFit, setup, step: float, convolved: str,
+              variants: Mapping[float, WindowFit]) -> dict[str, Any]:
+    """Peak ``k``'s Scherrer size: ``size_nm``, ``size_err_nm``, ``lower`` (a lower bound), ``note`` and, with a
+    footprint, ``range_nm`` (the sizes for the footprint ±10 %)."""
+    peak = fit.peaks[k]
+    if peak.unresolved_with:
+        return {"size_nm": None, "size_err_nm": None, "lower": False, "range_nm": None,
+                "note": "no size: the peak is not resolved from its neighbour"}
+    size = _size_nm(peak, setup, convolved, step)
+    if size.size is None:
+        return {"size_nm": None, "size_err_nm": None, "lower": False, "range_nm": None, "note": size.reason}
+    size_nm = size.size / 10.0
+    error = None if size.size_err is None else size.size_err / 10.0
+    note = (NO_INSTRUMENT if setup.instrument_fwhm <= 0 else FEW_POINTS if size.lower_bound else "")
+    result = {"size_nm": size_nm, "size_err_nm": error, "lower": size.lower_bound, "range_nm": None, "note": note}
+    if not convolved:
+        return result
+    others = {factor: (variant.peaks[k] if variant.ok and k < len(variant.peaks) else None)
+              for factor, variant in variants.items()}
+    shorter, longer = others.get(1.0 - SENSITIVITY), others.get(1.0 + SENSITIVITY)
+    hidden = (AT_NARROWEST in peak.note or (math.isfinite(peak.fwhm_err) and peak.fwhm < 2.0 * peak.fwhm_err)
+              or longer is None or AT_NARROWEST in longer.note or longer.fwhm < HIDDEN_BELOW * peak.fwhm)
+    if hidden:  # the width left is noise: L from the widest the peak's own width can be
+        widest = peak.fwhm + 2.0 * (peak.fwhm_err if math.isfinite(peak.fwhm_err) else 0.0)
+        if shorter is not None and math.isfinite(shorter.fwhm):
+            widest = max(widest, shorter.fwhm)
+        return {"size_nm": 2.0 * math.pi * setup.shape_factor / widest / 10.0, "size_err_nm": None, "lower": True,
+                "range_nm": None, "note": FOOTPRINT_HIDES}
+    sizes = [_size_nm(other, setup, convolved, step) for other in (shorter, longer)]
+    values = [entry.size / 10.0 for entry in sizes if entry is not None and entry.size is not None]
+    if len(values) == 2:
+        low, high = min(values + [size_nm]), max(values + [size_nm])
+        result["range_nm"] = (low, high)
+        if max(abs(value - size_nm) for value in values) > SHOWN_ABOVE * size_nm:
+            spread = FOOTPRINT_RANGE.format(low=f"{low:.3g}", high=f"{high:.3g}")
+            result["note"] = "; ".join(part for part in (note, spread) if part)
+    return result
+
+
+__all__ = ["FOOTPRINT_HIDES", "FOOTPRINT_NOT_REMOVED", "FOOTPRINT_RANGE", "NO_GEOMETRY", "NO_INCIDENCE", "SENSITIVITY",
+           "TEMPLATES", "TOO_WIDE", "footprint_fits", "footprint_kernel", "footprint_record", "peak_size"]

@@ -9,13 +9,13 @@ that can be fitted, the starting peaks found in a window, and the table and reco
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
 import numpy as np
 
-from src.gimap.shared.crystallite_size import DEFAULT_SHAPE_FACTOR, scherrer_size
+from src.gimap.shared.crystallite_size import DEFAULT_SHAPE_FACTOR, Footprint
 from src.gimap.shared.version import SOFTWARE
 
 from ..domain import GISAXS, q_from_two_theta
@@ -32,6 +32,15 @@ from ..domain.peak_window import (
     fit_window,
 )
 from .models import FrameAnalysis
+from .peak_window_footprint import (
+    FOOTPRINT_NOT_REMOVED,
+    SENSITIVITY,
+    TOO_WIDE,
+    footprint_fits,
+    footprint_kernel,
+    footprint_record,
+    peak_size,
+)
 from .ports import CurveWriter
 from .standard_curves import read_standard_curve
 
@@ -69,6 +78,10 @@ class WindowCurve:
     sigma: Optional[np.ndarray]
     source: str
     """The frame (file, frame number) the curve comes from."""
+    wavelength: float = math.nan
+    """Å; with ``distance_mm`` and ``incidence_deg``: the frame's geometry, for the footprint."""
+    distance_mm: float = math.nan
+    incidence_deg: float = math.nan
 
 
 def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
@@ -78,6 +91,10 @@ def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
         return []
     source = Path(str(analysis.path)).name + (
         f", frame {analysis.frame_index + 1} of {analysis.frame_count}" if analysis.frame_count > 1 else "")
+    geometry = analysis.geometry
+    known = {} if geometry is None else {
+        "wavelength": float(geometry.wavelength_angstrom), "distance_mm": 1000.0 * float(geometry.distance_m),
+        "incidence_deg": float(geometry.incidence_deg)}
     curves = []
     for curve in reduction.curves:
         label = str(curve.x_label)
@@ -92,7 +109,7 @@ def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
             q = q_from_two_theta(q, analysis.geometry.wavelength_angstrom)
         sigma = None if curve.sigma is None else np.asarray(curve.sigma, dtype=float)
         curves.append(WindowCurve(curve.key, str(curve.title), q, np.asarray(curve.intensity, dtype=float), sigma,
-                                  source))
+                                  source, **known))
     return curves
 
 
@@ -146,9 +163,17 @@ class WindowSetup:
     shape_factor: float = DEFAULT_SHAPE_FACTOR
     instrument_fwhm: float = 0.0
     """Å⁻¹; 0: not given (the sizes are lower bounds)."""
+    beam_height_mm: float = 0.0
+    """FWHM of the beam at the sample; with ``sample_length_mm`` the footprint (0: not given)."""
+    sample_length_mm: float = 0.0
+    """The sample's length along the beam (0: not given)."""
     curve: str = ""
     """The key of the curve fitted (``radial``, ``region1``…)."""
     curve_title: str = ""
+
+    @property
+    def footprint(self) -> Footprint:
+        return Footprint(self.beam_height_mm or None, self.sample_length_mm or None)
 
     def record(self) -> dict[str, Any]:
         record = {
@@ -158,6 +183,8 @@ class WindowSetup:
             "halo": HALO_WORDS[self.halo], "background": "straight line" + (", >= 0" if self.halo != HALO_NONE else ""),
             "scherrer_K": self.shape_factor, "instrument_fwhm_A^-1": self.instrument_fwhm or None,
         }
+        if self.footprint.given:
+            record["footprint"] = self.footprint.record()
         if self.halo == HALO_GAUSSIAN:
             record["halo_fwhm_at_least_A^-1"] = self.halo_min_fwhm
         if self.halo == HALO_REFERENCE and self.amorphous is not None:
@@ -185,6 +212,10 @@ class PeakRow:
     size_note: str
     """Why there is no size, or what bounds it."""
     note: str
+    size_range_nm: Optional[tuple[float, float]] = None
+    """With a footprint: the sizes for the footprint 10 % shorter and longer (and this one), lowest and highest."""
+    broadening: float = 0.0
+    """The FWHM the footprint and the instrument add at this peak (Å⁻¹, as a Gaussian); 0 without a footprint."""
 
 
 @dataclass(frozen=True)
@@ -193,6 +224,14 @@ class WindowResult:
     fit: WindowFit
     rows: tuple[PeakRow, ...]
     source: str
+    footprint: dict = field(default_factory=dict)
+    """The footprint as removed (``footprint_record``), or why it was not; empty when none is given."""
+
+    @property
+    def footprint_note(self) -> str:
+        """Why a given footprint is not removed (empty when it is, or none is given)."""
+        why = self.footprint.get("why_not")
+        return FOOTPRINT_NOT_REMOVED.format(why=why) if why else ""
 
     @property
     def ok(self) -> bool:
@@ -208,6 +247,8 @@ class WindowResult:
             "peaks": [vars(row) for row in self.rows],
             "areas": "integrated intensity of the unit-area shape; area_window: the part inside the window",
         }
+        if self.footprint:
+            record["footprint"] = self.footprint
         if fit.halo is not None:
             record["halo"] = {key: value for key, value in vars(fit.halo).items()}
             record["crystallinity"] = {
@@ -221,28 +262,16 @@ class WindowResult:
         return record
 
 
-def _rows(fit: WindowFit, setup: WindowSetup, step: float) -> tuple[PeakRow, ...]:
+def _rows(fit: WindowFit, setup: WindowSetup, step: float, convolved: str = "",
+          variants: Optional[dict] = None) -> tuple[PeakRow, ...]:
     rows = []
     for number, peak in enumerate(fit.peaks, start=1):
         d = 2.0 * math.pi / peak.center if peak.center > 0 else math.nan
         d_err = d * peak.center_err / peak.center if peak.center > 0 else math.nan
-        size_nm = size_err_nm = None
-        lower = False
-        if peak.unresolved_with:
-            size_note = "no size: the peak is not resolved from its neighbour"
-        else:
-            size = scherrer_size(peak.center, peak.fwhm, peak.fwhm_err, shape_factor=setup.shape_factor,
-                                 instrumental_fwhm=setup.instrument_fwhm, bin_width=step)
-            size_note = size.reason
-            if size.size is not None:
-                size_nm = size.size / 10.0
-                size_err_nm = None if size.size_err is None else size.size_err / 10.0
-                lower = size.lower_bound
-                size_note = ("a lower bound: the instrument's width is not given" if setup.instrument_fwhm <= 0
-                             else "a lower bound: the peak spans few points" if lower else "")
+        size = peak_size(number - 1, fit, setup, step, convolved, variants or {})
         rows.append(PeakRow(number, peak.center, peak.center_err, d, d_err, peak.fwhm, peak.fwhm_err, peak.area,
-                            peak.area_err, peak.area_window, peak.height, size_nm, size_err_nm, lower, size_note,
-                            peak.note))
+                            peak.area_err, peak.area_window, peak.height, size["size_nm"], size["size_err_nm"],
+                            size["lower"], size["note"], peak.note, size["range_nm"], peak.broadening))
     return tuple(rows)
 
 
@@ -272,17 +301,32 @@ def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Option
     if setup.halo == HALO_REFERENCE and setup.amorphous is not None:
         reference = (setup.amorphous.q, setup.amorphous.intensity)
 
-    def fitted(begin):
+    kernel_at, why = footprint_kernel(curve, setup)
+
+    def fitted(begin, kernel=kernel_at):
         return fit_window(curve.q, curve.intensity, curve.sigma, setup.window, setup.seeds, profile=setup.profile,
-                          halo=setup.halo, reference=reference, halo_min_fwhm=setup.halo_min_fwhm, start=begin)
+                          halo=setup.halo, reference=reference, halo_min_fwhm=setup.halo_min_fwhm, start=begin,
+                          kernel_at=kernel)
 
     fit = fitted(start)
     if start is not None and not clean(fit):
         fresh = fitted(None)
         if clean(fresh) or (fresh.ok and (not fit.ok or fresh.chi2_red < fit.chi2_red)):
             fit = fresh
+    if kernel_at is not None and fit.ok:  # a footprint longer than the lit length fits worse than none
+        plain = fitted(start, None)
+        if not footprint_fits(fit, plain):
+            why = TOO_WIDE.format(length=f"{setup.footprint.fwhm_mm(curve.incidence_deg):.3g}",
+                                  with_it=f"{fit.chi2_red:.3g}", without=f"{plain.chi2_red:.3g}")
+            fit, kernel_at = plain, None
+    convolved, variants = "", {}
+    if kernel_at is not None and fit.ok:  # the footprint 10 % shorter and longer: how much L depends on it
+        convolved = "footprint and instrument" if setup.instrument_fwhm > 0 else "footprint"
+        for factor in (1.0 - SENSITIVITY, 1.0 + SENSITIVITY):
+            variants[factor] = fitted(fit.as_start(), footprint_kernel(curve, setup, factor)[0])
     step = float(np.median(np.diff(fit.x))) if fit.x.size > 1 else math.nan
-    return WindowResult(setup, fit, _rows(fit, setup, step) if fit.ok else (), f"{curve.source}, {curve.title}")
+    rows = _rows(fit, setup, step, convolved, variants) if fit.ok else ()
+    return WindowResult(setup, fit, rows, f"{curve.source}, {curve.title}", footprint_record(curve, setup, why))
 
 
 TABLE_COLUMNS = ("peak", "q (1/A)", "q err (1/A)", "d (A)", "d err (A)", "FWHM (1/A)", "FWHM err (1/A)", "area",
@@ -309,9 +353,7 @@ def table_comments(result: WindowResult) -> list[str]:
         f"model: {SHAPE_WORDS.get(setup.profile, setup.profile)} peaks + halo: {HALO_WORDS[setup.halo]} + straight "
         "background; weighted least squares, errors scaled by sqrt(chi2_red) when it is above 1",
         f"chi2_red: {fit.chi2_red:.4g}",
-        f"Scherrer: L = 2 pi K / FWHM, K = {setup.shape_factor:g}"
-        + (f", instrument FWHM {setup.instrument_fwhm:g} 1/A removed in quadrature" if setup.instrument_fwhm > 0
-           else "; the instrument's width is not given: every L is a lower bound"),
+        _scherrer_line(setup, result),
     ]
     if setup.halo == HALO_REFERENCE and setup.amorphous is not None:
         lines.append(f"amorphous curve: {setup.amorphous.source}")
@@ -382,10 +424,34 @@ def window_row(label: str, setup: WindowSetup, result: Optional[WindowResult], r
             row[f"peak {number} {column}"] = nan if value is None else float(value)
         if peak is not None and peak.note:
             notes.append(f"peak {number}: {peak.note}")
+        if peak is not None and setup.footprint.given and peak.size_note:
+            notes.append(f"peak {number} L: {peak.size_note}")
+    if ok and result.footprint_note:
+        notes.append(result.footprint_note)
     row["eta"] = fit.eta if ok and setup.profile == PSEUDO_VOIGT else nan
     row["chi2 red"] = fit.chi2_red if ok else nan
     row["note"] = "; ".join(note for note in notes if note)
     return row
+
+
+def _scherrer_line(setup: WindowSetup, result: Optional[WindowResult]) -> str:
+    """How L was made: K, the instrument's width and the footprint (removed by convolution, or why not)."""
+    footprint = setup.footprint
+    line = f"Scherrer: L = 2 pi K / FWHM, K = {setup.shape_factor:g}"
+    if footprint.given and (result is None or not result.footprint_note):
+        parts = [f"beam height {footprint.beam_height_mm:g} mm" if footprint.beam_height_mm else "",
+                 f"sample length {footprint.sample_length_mm:g} mm" if footprint.sample_length_mm else ""]
+        line += ("; footprint (" + ", ".join(part for part in parts if part) + ", at the frame's incidence angle)"
+                 + (f" and instrument FWHM {setup.instrument_fwhm:g} 1/A" if setup.instrument_fwhm > 0 else "")
+                 + " removed by fitting each peak convolved with them: FWHM is the peak's own; L is also given for "
+                 f"the footprint {SENSITIVITY:.0%} shorter and longer when it moves by more than 5 %")
+        if setup.instrument_fwhm <= 0:
+            line += "; the instrument's width is not given: every L is a lower bound"
+        return line
+    if result is not None and result.footprint_note:
+        line += f"; {result.footprint_note}"
+    return line + (f", instrument FWHM {setup.instrument_fwhm:g} 1/A removed in quadrature" if setup.instrument_fwhm > 0
+                   else "; the instrument's width is not given: every L is a lower bound")
 
 
 def window_comments(setup: WindowSetup, start: str) -> list[str]:
@@ -395,9 +461,7 @@ def window_comments(setup: WindowSetup, start: str) -> list[str]:
         f"{setup.window[1]:.6g} 1/A; starting peaks at q = {', '.join(f'{seed:.6g}' for seed in setup.seeds)} 1/A",
         f"model: {SHAPE_WORDS.get(setup.profile, setup.profile)} peaks + halo: {HALO_WORDS[setup.halo]} + straight "
         f"background; start values: {start}",
-        "L (nm): Scherrer, L = 2 pi K / FWHM, K = " + f"{setup.shape_factor:g}"
-        + (f", instrument FWHM {setup.instrument_fwhm:g} 1/A removed in quadrature" if setup.instrument_fwhm > 0
-           else "; the instrument's width is not given: every L is a lower bound"),
+        "L (nm): " + _scherrer_line(setup, None),
     ]
     if setup.halo != HALO_NONE:
         lines.append(f"Xc = C / (C + H), C and H the peaks' and the halo's areas inside the window: {XC_MEANING}; "

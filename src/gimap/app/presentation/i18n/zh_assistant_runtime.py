@@ -40,8 +40,10 @@ ASSISTANT_RUNTIME_ZH = {
     "2θ = {two_theta}° for Cu Kα (λ = 1.5406 Å)": "Cu Kα（λ = 1.5406 Å）下 2θ = {two_theta}°",
     "The width of the fitted peak (full width at half maximum). It includes the instrument's broadening.":
         "拟合峰的宽度（半高全宽），其中包含仪器展宽。",
-    "Scherrer: L = 2π·0.9 / FWHM. The instrument's broadening is not removed, so it is a lower bound (≥) of the crystallite size.":
-        "Scherrer：L = 2π·0.9 / FWHM。没有扣除仪器展宽，因此它是晶粒尺寸的下限（≥）。",
+    "Scherrer: L = 2π·0.9 / FWHM. The instrument's broadening and the beam footprint are not removed, so it is a "
+    "lower bound (≥) of the crystallite size. Analyze ▸ Fit Peaks in a Window removes both when you give them.":
+        "Scherrer：L = 2π·0.9 / FWHM。没有扣除仪器展宽和光斑足迹，因此它是晶粒尺寸的下限（≥）。"
+        "给出这两项后，Analyze ▸ 窗口内拟合峰会去除它们。",
     "The net intensity per pixel at this q in the out-of-plane sector (χ ≈ 0°, along the surface normal) compared "
     "with the in-plane sector (χ ≈ ±90°). OOP: mainly out-of-plane; IP: mainly in-plane; both: alike in the two; "
     "OOP* or IP*: only that sector could be measured (the other is shadowed or off the detector), so nothing is "

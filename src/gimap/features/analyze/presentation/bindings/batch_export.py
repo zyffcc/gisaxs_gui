@@ -553,6 +553,7 @@ class BatchExportMixin(SettingsImportMixin):
 HALO_SAID = {"none": "no halo", "gaussian": "broad Gaussian halo", "reference": "measured amorphous curve"}
 WINDOW_SETUP = "{curve}, q = {low} to {high} Å⁻¹, {peaks} peaks, {halo}"
 WINDOW_SETUP_ONE = "{curve}, q = {low} to {high} Å⁻¹, 1 peak, {halo}"
+WINDOW_FOOTPRINT = "the footprint removed at each frame's αi"
 WINDOW_NOT_FITTED = "Not fitted — {why}"
 WINDOW_PEAK = "Peak {number}: q = {q} Å⁻¹ (d = {d} Å), FWHM {w} Å⁻¹, area {a}"
 
@@ -562,8 +563,9 @@ def window_setup_text(setup) -> str:
     if setup is None:
         return ""
     template = WINDOW_SETUP_ONE if len(setup.seeds) == 1 else WINDOW_SETUP
-    return trf(template, curve=curve_title(setup.curve_title or setup.curve), low=f"{setup.window[0]:.4g}",
+    text = trf(template, curve=curve_title(setup.curve_title or setup.curve), low=f"{setup.window[0]:.4g}",
                high=f"{setup.window[1]:.4g}", peaks=len(setup.seeds), halo=tr(HALO_SAID.get(setup.halo, setup.halo)))
+    return text + (", " + tr(WINDOW_FOOTPRINT) if setup.footprint.given else "")
 
 
 def _window_summary(result) -> tuple[str, str]:
