@@ -19,7 +19,7 @@ import numpy as np
 from ....shared.numbers import format_number
 from ..domain import TRANSMISSION
 from ..domain.giwaxs import q_from_two_theta
-from .structure_text import NEXT_STRUCTURE, WORDS, fill, structure_values
+from .structure_text import NEXT_STRUCTURE, SEPARATOR, WORDS, fill, structure_values
 from ..domain.mesophase import CUBIC_NEEDS_FOUR
 from ..domain.model_free import (
     AT_BOUND,
@@ -243,7 +243,7 @@ def row_text(row: Row, translate=lambda text: text) -> str:
             values[key] = translate(values[key])
     parts = [translate(row.value).format(**values)]
     parts += [fill(template, note_values, translate) for template, note_values in row.notes]
-    return "; ".join(parts)
+    return translate(SEPARATOR).join(parts)
 
 
 def write_model_free(report: ModelFreeReport, path: Path, header: Optional[dict] = None) -> Path:

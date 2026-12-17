@@ -2158,6 +2158,13 @@ resolved peaks at low q (below 0.3 Å⁻¹) are checked for an ordered structure
 line **Peak positions** under the table says which one they are consistent with, with d₁ and the lattice length
 (saved with the table and in the Batch Export note of every frame).
 
+On a GISAXS frame the **Curve** can also be the horizontal cut I(qy), for the in-plane order of a film (block
+copolymer domains, nanoparticle superlattices). The window starts on the side qy > 0; there is no halo and no Xc,
+the footprint is not applied, and **L∥ (nm)** is the lateral coherence length 2πK/FWHM along qy (a lower bound
+without the instrument's width along qy). A cut along qy holds the in-plane spacings only: standing cylinders give
+1:√3:2; standing lamellae and lying cylinders both give 1:2:3 (lying cylinders also have peaks off the Yoneda band);
+lamellae parallel to the substrate give none along qy.
+
 With a halo, the window gives the **apparent crystallinity** Xc = C/(C + H), C and H the areas of the peaks and of
 the halo inside the window, with its error. It is one-dimensional, from this curve, and not corrected for
 orientation: compare it only between curves measured and cut alike, such as the frames of one crystallisation.

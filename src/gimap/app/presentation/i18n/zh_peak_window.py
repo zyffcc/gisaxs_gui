@@ -66,6 +66,16 @@ PEAK_WINDOW_ZH = {
     "the footprint is not removed: {why}": "未去除光斑足迹：{why}",
     "the footprint removed at each frame's αi": "按每一帧的 αi 去除光斑足迹",
     "Peak positions: {text}": "峰位：{text}",
+    "A cut along qy has no amorphous halo to separate: no Xc": "沿 qy 的切线没有需要分离的非晶峰：不给 Xc",
+    "Lateral coherence length L∥ = 2πK / FWHM along qy: the in-plane extent of ordered domains (a lower bound "
+    "without the instrument's width along qy)":
+        "横向相干长度 L∥ = 2πK / 沿 qy 的半高宽：有序畴在面内的尺度（不给沿 qy 的仪器展宽时是下限）",
+    "a cut along qy holds the in-plane spacings only: standing cylinders give 1:√3:2; standing lamellae and lying "
+    "cylinders both give 1:2:3 (lying cylinders also have peaks off the Yoneda band); lamellae parallel to the "
+    "substrate give none along qy":
+        "沿 qy 的切线只含面内间距：竖立的柱给出 1:√3:2；竖立的层状结构和平躺的柱都给出 1:2:3（平躺的柱在 Yoneda 带之外"
+        "还有峰）；平行于基底的层状结构沿 qy 没有峰",
+    "a cut along qy, which the footprint along the beam hardly broadens": "沿 qy 的切线，光束方向的足迹几乎不使它变宽",
     "Lit: {length} mm of the sample along the beam at αi = {alpha}° ({how})":
         "照亮：αi = {alpha}° 时沿光束照亮样品 {length} mm（{how}）",
     "beam height / sin αi": "光束高度 / sin αi",

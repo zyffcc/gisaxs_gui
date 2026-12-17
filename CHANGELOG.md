@@ -48,7 +48,8 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   ordered structure three or more Bragg peaks are consistent with — lamellae, hexagonally packed cylinders, BCC or
   FCC spheres, or the double gyroid — with d₁ and the lattice length (the centre-to-centre distance of cylinders,
   the cubic lattice parameter), the reflections not seen, and the other structure when two fit; random or mixed
-  peaks name none (User Manual 5.4; *Physics and Methods* 6.12).
+  peaks name none. On a GISAXS frame the window can be on the horizontal cut I(qy), for in-plane order, with the
+  lateral coherence length L∥ (User Manual 5.4; *Physics and Methods* 6.12, 7.14).
 - **Analyze gives the image more room on a laptop screen.** At 1280 × 800 the command bar fits on one row
   (narrower, its long texts are shortened as far as needed, *Run Analysis* first), the line under it says in one sentence what Run Analysis does with αi, and
   the image toolbar takes two rows: the colour map is chosen in **Levels ▾**, whose button shows it as a small strip,

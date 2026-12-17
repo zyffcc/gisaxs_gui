@@ -85,10 +85,13 @@ class WindowCurve:
     """Å; with ``distance_mm`` and ``incidence_deg``: the frame's geometry, for the footprint."""
     distance_mm: float = math.nan
     incidence_deg: float = math.nan
+    lateral: bool = False
+    """A GISAXS cut along qy: in-plane spacings; no halo, no footprint, L the lateral coherence length."""
 
 
 def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
-    """The I(q) curves of the frame (the full ring, the regions with a q axis; 2θ turned into q), in order."""
+    """The I(q) curves of the frame (the full ring, the regions with a q axis; 2θ turned into q; of a GISAXS frame
+    the curves along |q| and the cuts along qy), in order."""
     reduction = None if analysis is None else analysis.reduction
     if reduction is None:
         return []
@@ -103,7 +106,8 @@ def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
         label = str(curve.x_label)
         if curve.is_empty or curve.key.endswith("_chi") or not (label.startswith("q") or label.startswith("2θ")):
             continue
-        if reduction.kind == GISAXS and not label.startswith("q ("):
+        lateral = reduction.kind == GISAXS and label.startswith("qy (")
+        if reduction.kind == GISAXS and not (label.startswith("q (") or lateral):
             continue
         q = np.asarray(curve.x, dtype=float)
         if label.startswith("2θ"):
@@ -112,7 +116,7 @@ def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
             q = q_from_two_theta(q, analysis.geometry.wavelength_angstrom)
         sigma = None if curve.sigma is None else np.asarray(curve.sigma, dtype=float)
         curves.append(WindowCurve(curve.key, str(curve.title), q, np.asarray(curve.intensity, dtype=float), sigma,
-                                  source, **known))
+                                  source, **known, lateral=lateral))
     return curves
 
 
@@ -221,6 +225,11 @@ class PeakRow:
     """The FWHM the footprint and the instrument add at this peak (Å⁻¹, as a Gaussian); 0 without a footprint."""
 
 
+IN_PLANE = ("a cut along qy holds the in-plane spacings only: standing cylinders give 1:√3:2; standing lamellae and "
+            "lying cylinders both give 1:2:3 (lying cylinders also have peaks off the Yoneda band); lamellae parallel "
+            "to the substrate give none along qy")
+
+
 @dataclass(frozen=True)
 class WindowResult:
     setup: WindowSetup
@@ -229,6 +238,8 @@ class WindowResult:
     source: str
     footprint: dict = field(default_factory=dict)
     """The footprint as removed (``footprint_record``), or why it was not; empty when none is given."""
+    lateral: bool = False
+    """Fitted on a GISAXS cut along qy: in-plane spacings, L the lateral coherence length."""
 
     @property
     def footprint_note(self) -> str:
@@ -269,7 +280,9 @@ class WindowResult:
         if self.footprint:
             record["footprint"] = self.footprint
         if self.structure_said:
-            record["structure"] = self.structure.record()
+            record["structure"] = {**self.structure.record(), **({"note": IN_PLANE} if self.lateral else {})}
+        if self.lateral:
+            record["size_is"] = "lateral coherence length 2πK/FWHM(qy) (a lower bound without the instrument's width)"
         if fit.halo is not None:
             record["halo"] = {key: value for key, value in vars(fit.halo).items()}
             record["crystallinity"] = {
@@ -347,7 +360,8 @@ def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Option
             variants[factor] = fitted(fit.as_start(), footprint_kernel(curve, setup, factor)[0])
     step = float(np.median(np.diff(fit.x))) if fit.x.size > 1 else math.nan
     rows = _rows(fit, setup, step, convolved, variants) if fit.ok else ()
-    return WindowResult(setup, fit, rows, f"{curve.source}, {curve.title}", footprint_record(curve, setup, why))
+    return WindowResult(setup, fit, rows, f"{curve.source}, {curve.title}", footprint_record(curve, setup, why),
+                        lateral=bool(curve.lateral))
 
 
 TABLE_COLUMNS = ("peak", "q (1/A)", "q err (1/A)", "d (A)", "d err (A)", "FWHM (1/A)", "FWHM err (1/A)", "area",
@@ -387,6 +401,10 @@ def table_comments(result: WindowResult) -> list[str]:
             lines.append(f"Xc not determined: {fit.crystallinity_note}")
     if result.structure.ok:
         lines.append(f"peak positions: {structure_text(result.structure)}")
+        if result.lateral:
+            lines.append(IN_PLANE)
+    if result.lateral:
+        lines.append("L (nm): the lateral coherence length 2πK/FWHM along qy")
     return lines
 
 
@@ -452,7 +470,7 @@ def window_row(label: str, setup: WindowSetup, result: Optional[WindowResult], r
     if ok and result.footprint_note:
         notes.append(result.footprint_note)
     if ok and result.structure.ok:
-        notes.append(structure_text(result.structure))
+        notes.append(structure_text(result.structure) + (f" ({IN_PLANE})" if result.lateral else ""))
     row["eta"] = fit.eta if ok and setup.profile == PSEUDO_VOIGT else nan
     row["chi2 red"] = fit.chi2_red if ok else nan
     row["note"] = "; ".join(note for note in notes if note)

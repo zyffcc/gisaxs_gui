@@ -21,6 +21,7 @@ from ..domain.peak_window import AT_NARROWEST, WindowFit, WindowPeak
 NO_INCIDENCE = "the frame has no incidence angle αi"
 NO_GEOMETRY = "the frame has no sample–detector distance or wavelength"
 FOOTPRINT_NOT_REMOVED = "the footprint is not removed: {why}"
+ALONG_QY = "a cut along qy, which the footprint along the beam hardly broadens"
 TOO_WIDE = ("the peaks are narrower than {length} mm lit would make them (χ²ᵣ {with_it} with it, {without} without): "
             "check Beam height and Sample length")
 WORSE_BY = 2.0
@@ -59,6 +60,8 @@ def footprint_kernel(curve, setup, factor: float = 1.0) -> tuple[Optional[Callab
     footprint: Footprint = setup.footprint
     if not footprint.given:
         return None, ""
+    if getattr(curve, "lateral", False):
+        return None, ALONG_QY
     wavelength, distance = float(curve.wavelength), float(curve.distance_mm)
     if not (math.isfinite(wavelength) and wavelength > 0 and math.isfinite(distance) and distance > 0):
         return None, NO_GEOMETRY

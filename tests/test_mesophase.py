@@ -163,3 +163,44 @@ def test_a_beam_stop_edge_below_the_orders_and_weak_bumps_do_not_hide_lamellae()
     found = structure(positions, 0.0005, strengths)
     assert found.lattice is LAMELLAE and found.ratios() == "1:2:3:4:5" and found.below == (0.0136,)
     assert not structure(positions, 0.0005).ok  # positions alone: every maximum counts
+
+
+def _qy_cut():
+    """A GISAXS horizontal cut I(qy) of standing cylinders: their 1:√3:2 on both sides of qy = 0."""
+    from src.gimap.features.analyze.domain.peak_fit import shape
+
+    qy = np.linspace(-0.12, 0.12, 1601)
+    model = 20.0 + sum(3.0 / ratio * (shape(qy, Q1 * ratio, 0.002, 0.3, "pseudo_voigt")
+                                      + shape(qy, -Q1 * ratio, 0.002, 0.3, "pseudo_voigt"))
+                       for ratio in (1.0, math.sqrt(3), 2.0))
+    intensity = np.random.default_rng(8).poisson(model * 50.0) / 50.0
+    return qy, intensity, np.sqrt(np.maximum(intensity, 1.0) / 50.0)
+
+
+def test_a_gisaxs_cut_along_qy_names_standing_cylinders_with_no_halo_and_no_footprint() -> None:
+    from types import SimpleNamespace
+
+    from src.gimap.features.analyze.application.peak_window import (
+        IN_PLANE,
+        WindowSetup,
+        fit_peaks_in_window,
+        window_curves,
+        window_row,
+    )
+    from src.gimap.features.analyze.application.peak_window_footprint import ALONG_QY
+    from src.gimap.features.analyze.domain import GISAXS
+    from src.gimap.features.analyze.domain.models import Curve, Reduction
+
+    qy, intensity, sigma = _qy_cut()
+    cut = Curve("horizontal", "Horizontal cut I(qy)", qy, intensity, sigma, np.ones_like(qy), "qy (Å⁻¹)")
+    analysis = SimpleNamespace(reduction=Reduction(kind=GISAXS, curves=(cut,)), path="film.tif", frame_index=0,
+                               frame_count=1, geometry=None)
+    curves = window_curves(analysis)
+    assert [curve.key for curve in curves] == ["horizontal"] and curves[0].lateral
+    setup = WindowSetup(window=(0.02, 0.1), seeds=(Q1, math.sqrt(3) * Q1, 2 * Q1), curve="horizontal",
+                        sample_length_mm=10.0)
+    result = fit_peaks_in_window(curves[0], setup)
+    assert result.ok and result.lateral and result.structure.lattice is HEXAGONAL
+    assert ALONG_QY in result.footprint_note  # the footprint is not applied along qy
+    assert IN_PLANE in window_row("frame 1", setup, result)["note"]
+    assert result.record()["structure"]["note"] == IN_PLANE

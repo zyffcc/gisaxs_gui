@@ -2,6 +2,7 @@
 in the numbers without a model and in Fit Peaks in a Window."""
 
 MESOPHASE_ZH = {
+    "; ": "；",
     "consistent with {structure} ({ratios}): d{index} = {d} nm, {length} {a} nm":
         "与{structure}一致（{ratios}）：d{index} = {d} nm，{length} {a} nm",
     "{ratios} not seen (a form factor can extinguish reflections)": "未见 {ratios}（形状因子可使反射消光）",

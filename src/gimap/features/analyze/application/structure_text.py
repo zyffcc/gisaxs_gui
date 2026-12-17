@@ -13,6 +13,8 @@ NOT_SEEN = "{ratios} not seen (a form factor can extinguish reflections)"
 ALSO = "also consistent with {structure} if {unseen} is too weak to see"
 NEXT_STRUCTURE = "A reflection only one of them has decides: look at the 2D pattern, or measure to higher q."
 SUBSCRIPTS = {"10": "₁₀", "110": "₁₁₀", "111": "₁₁₁", "211": "₂₁₁", "001": "₀₀₁"}
+SEPARATOR = "; "
+"""Between the structure and its notes (translated: a full-width semicolon in Chinese)."""
 WORDS = ("structure", "length", "meaning")
 """Values that are words, translated with their template (a structure's name, what its length is)."""
 
@@ -45,9 +47,9 @@ def structure_text(found: Structure, translate=lambda text: text) -> str:
     if not found.ok:
         return ""
     template, values, notes = structure_values(found)
-    return "; ".join([fill(template, values, translate), *(fill(note, note_values, translate)
-                                                            for note, note_values in notes)])
+    return translate(SEPARATOR).join([fill(template, values, translate), *(fill(note, note_values, translate)
+                                                                          for note, note_values in notes)])
 
 
-__all__ = ["ALSO", "NEXT_STRUCTURE", "NOT_SEEN", "ORDERS_VALUE", "STRUCTURE_VALUE", "WORDS", "fill",
+__all__ = ["ALSO", "NEXT_STRUCTURE", "NOT_SEEN", "ORDERS_VALUE", "SEPARATOR", "STRUCTURE_VALUE", "WORDS", "fill",
            "structure_text", "structure_values"]

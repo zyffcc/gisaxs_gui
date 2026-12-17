@@ -136,3 +136,22 @@ def test_the_footprint_given_says_how_much_is_lit_before_the_fit(page) -> None:
     dialog.beam_height_spin.setValue(0.0)
     dialog.sample_length_spin.setValue(0.0)
     assert dialog.footprint_label.isHidden()
+
+
+def test_a_cut_along_qy_has_no_halo_no_footprint_and_a_lateral_size(page) -> None:
+    from src.gimap.features.analyze.application.peak_window import WindowCurve
+    from tests.test_mesophase import _qy_cut
+
+    qy, intensity, sigma = _qy_cut()
+    dialog = page.peak_window_dialog()
+    dialog.load([WindowCurve("horizontal", "Horizontal cut I(qy)", qy, intensity, sigma, "film.tif", lateral=True)])
+    assert dialog._window()[0] > 0  # the side qy > 0
+    assert not dialog.halo_combo.isEnabled() and dialog.halo_combo.currentData() == "none"
+    assert not dialog.beam_height_spin.isEnabled() and not dialog.sample_length_spin.isEnabled()
+    assert dialog.peak_table.horizontalHeaderItem(5).text() == "L∥ (nm)"
+    dialog.set_seeds([0.0314, 0.0314 * 3 ** 0.5, 0.0628])
+    _fit(page, dialog)
+    assert dialog._result is not None and dialog._result.ok, dialog.feedback.text()
+    assert dialog.crystallinity_label.isHidden()
+    assert "hexagonally packed cylinders" in dialog.details_label.text()
+    assert "in-plane spacings only" in dialog.details_label.text()

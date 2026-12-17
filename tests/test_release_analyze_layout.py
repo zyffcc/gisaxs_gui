@@ -232,11 +232,13 @@ def test_more_files_shorten_the_bar_without_a_resize(tmp_path: Path) -> None:
     try:
         bar = page.command_bar
         page.set_automatic_analysis(run=lambda: None, find_geometry=lambda: None)
+        empty = bar.row_need()  # the row without files (its hint can be wider than a short file name)
         paths = _frames(tmp_path, 3)
         page.add_paths([str(paths[0])])
         _done(page)
-        # The full row of one file fits with a little to spare (the default 1440 px window is such a width).
-        _size(host, page, max(COMPACT_WIDTH, bar.row_need()) + MARGINS + 30)
+        # The full row of one file, and of none, fits with a little to spare (the default 1440 px window is such
+        # a width).
+        _size(host, page, max(COMPACT_WIDTH, bar.row_need(), empty) + MARGINS + 30)
         assert (bar.short, bar.compact) == (False, False) and _cut(page) == []
         page.add_paths([str(path) for path in paths[1:]])  # the arrows, “2 / 3” and Batch Export… appear
         _done(page)

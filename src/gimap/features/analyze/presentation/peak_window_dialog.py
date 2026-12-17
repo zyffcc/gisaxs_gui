@@ -22,6 +22,7 @@ from src.gimap.app.presentation.components.curve_plot_parts import CURVE_COLORS
 from ..application.peak_window_footprint import FOOTPRINT_RANGE, NO_INSTRUMENT
 from ..application.structure_text import fill, structure_text
 from ..application.peak_window import (
+    IN_PLANE,
     AmorphousCurve,
     HALO_MIN_FWHM,
     NO_CURVES,
@@ -47,6 +48,9 @@ DETAILS = "χ²ᵣ = {chi2} · {points} points · {source}"
 ETA = "η = {eta}"
 FOOTPRINT_REMOVED = "Footprint removed: {length} mm lit at αi = {alpha}°; each FWHM is the peak's own"
 PEAK_POSITIONS = "Peak positions: {text}"
+NO_HALO_ON_QY = "A cut along qy has no amorphous halo to separate: no Xc"
+LATERAL_SIZE = ("Lateral coherence length L∥ = 2πK / FWHM along qy: the in-plane extent of ordered domains (a lower "
+                "bound without the instrument's width along qy)")
 LIT = "Lit: {length} mm of the sample along the beam at αi = {alpha}° ({how})"
 LIT_HOW = {
     "beam": "beam height / sin αi",
@@ -149,10 +153,11 @@ class PeakWindowDialog(QDialog, PeakWindowView):
             self.curve_combo.clear()
             for curve in self._curves:
                 self.curve_combo.addItem(curve_title(curve.title), curve.key)
-        index = 0
-        if previous is not None and curve_named(self._curves, previous.curve) is not None:
-            index = self.curve_combo.findData(previous.curve)
+        if previous is not None and curve_named(self._curves, previous.curve) is None:
+            previous = None  # a setup of a curve this frame does not have: start afresh
+        index = 0 if previous is None else self.curve_combo.findData(previous.curve)
         self.curve_combo.setCurrentIndex(max(0, index))
+        self._lateral_or_not()
         if previous is not None:
             self._restore(previous)
         else:
@@ -195,6 +200,8 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         if curve is None:
             return
         q, _ = self._finite(curve)
+        if curve.lateral:  # a cut along qy: the side qy > 0
+            q = q[q > 0]
         if q.size:
             self._set_window(float(np.min(q)), float(np.max(q)))
 
@@ -218,8 +225,28 @@ class PeakWindowDialog(QDialog, PeakWindowView):
 
     def _curve_changed(self, *_):
         self._clear_result("")
+        self._lateral_or_not()
         self._say_footprint()
         self._draw()
+
+    def _lateral_or_not(self) -> None:
+        """A GISAXS cut along qy: no halo (no Xc), no footprint, L the lateral coherence length."""
+        curve = self._curve()
+        lateral = curve is not None and curve.lateral
+        if lateral and self.halo_combo.currentData() != "none":
+            self.halo_combo.setCurrentIndex(max(0, self.halo_combo.findData("none")))
+        self.halo_combo.setEnabled(not lateral)
+        self.halo_combo.setToolTip(tr(NO_HALO_ON_QY) if lateral else "")
+        for spin in (self.beam_height_spin, self.sample_length_spin):
+            spin.setEnabled(not lateral)
+        axis = "qy (Å⁻¹)" if lateral else "q (Å⁻¹)"
+        self.fit_plot.set_labels(axis, "I")
+        self.residual_plot.set_labels(axis, "(I − fit) / σ")
+        for column, (plain, along) in ((1, ("q (Å⁻¹)", "qy (Å⁻¹)")), (5, ("L (nm)", "L∥ (nm)"))):
+            item = self.peak_table.horizontalHeaderItem(column)
+            if item is not None:
+                item.setText(along if lateral else tr(plain))
+                item.setToolTip(tr(LATERAL_SIZE) if lateral and column == 5 else "")
 
     def find_peaks(self) -> None:
         curve = self._curve()
@@ -379,7 +406,9 @@ class PeakWindowDialog(QDialog, PeakWindowView):
                 if column == 6:
                     item.setToolTip(note)
                 self.peak_table.setItem(index, column, item)
-        if fit.halo is None:
+        if result.lateral:
+            self.crystallinity_label.hide()
+        elif fit.halo is None:
             self.crystallinity_label.setText(tr(NO_HALO))
             self.crystallinity_label.setProperty("gimapRole", "muted")
         elif math.isfinite(fit.crystallinity):
@@ -392,7 +421,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
             self.crystallinity_label.setText(trf(XC_NONE, reason=reasons))
             self.crystallinity_label.setProperty("gimapRole", "warning")
         self.crystallinity_label.style().polish(self.crystallinity_label)
-        self.crystallinity_label.show()
+        self.crystallinity_label.setVisible(not result.lateral)
         details = trf(DETAILS, chi2=f"{fit.chi2_red:.3g}", points=fit.points, source=result.source)
         if result.setup.profile == "pseudo_voigt" and math.isfinite(fit.eta):
             details += " · " + trf(ETA, eta=_with_error(fit.eta, fit.eta_err))
@@ -405,7 +434,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         if result.structure_said:
             ordered = result.structure
             said = structure_text(ordered, tr) if ordered.ok else fill(ordered.reason, ordered.reason_values, tr)
-            details += "\n" + trf(PEAK_POSITIONS, text=said)
+            details += "\n" + trf(PEAK_POSITIONS, text=said) + (" — " + tr(IN_PLANE) if result.lateral else "")
         self.details_label.setText(details)
         sigma = None
         curve = self._curve()
@@ -504,6 +533,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         self.feedback.setText(trf(template, **values) if values else tr(template) if template else "")
 
     def _language(self, *_):
+        self._lateral_or_not()
         self._say_footprint()
         self._say_peaks()
         self._say_amorphous()

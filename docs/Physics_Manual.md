@@ -2588,7 +2588,9 @@ alike, such as a crystallisation series; it is not a mass fraction.
 
 The size of every resolved peak is the Scherrer size of §7.8 (K = 0.9 by default, FWHM_instr given by the user;
 without it every size is a lower bound). The centres of three or more significant, resolved peaks are checked
-against the ordered structures of §6.12 (δ = 2 σ of the least certain centre).
+against the ordered structures of §6.12 (δ = 2 σ of the least certain centre). On a GISAXS cut along qy the
+window holds no halo, the footprint is not applied (it broadens qy little), and τ = 2πK/w_k is the lateral coherence
+length L∥ of the in-plane order.
 
 **The beam footprint.** At grazing incidence the beam lights a length of the sample along its path, and every
 point of it is a source: a scatterer x along the beam moves a ring by Δ(2θ) = x sin 2θ / R on the detector, R the
