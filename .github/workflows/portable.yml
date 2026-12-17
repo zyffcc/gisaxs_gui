@@ -124,23 +124,25 @@ jobs:
           (data / 'instrument_profiles.json').write_text('{"schema_version":1,"profiles":[]}')
           env = dict(os.environ, HOME=str(home), GIMAP_HOME=str(data), PYTHONUNBUFFERED='1')
           log_path = base / 'launcher.log'
+          app_log = data / 'logs' / 'gimap.log'  # GIMaP logs to its user folder; the Terminal shows only the launcher
+          def app_text():
+              return app_log.read_text(errors='replace') if app_log.exists() else '(no gimap.log yet)'
           with log_path.open('w') as log:
               process = subprocess.Popen([str(package / 'Start_GIMaP.command')], env=env, stdout=log, stderr=subprocess.STDOUT)
               try:
                   deadline = time.monotonic() + 900  # the first launch unpacks the whole runtime (about 4 min here)
                   while time.monotonic() < deadline:
-                      text = log_path.read_text()
-                      if 'Feature runtimes started' in text:
+                      if 'Feature runtimes started' in app_text():
                           break
                       if process.poll() is not None:
-                          raise RuntimeError(text)
+                          raise RuntimeError(log_path.read_text() + app_text())
                       time.sleep(.5)
                   else:
-                      raise RuntimeError('Packed launcher timed out: ' + log_path.read_text())
+                      raise RuntimeError('Packed launcher timed out: ' + log_path.read_text() + app_text())
               finally:
                   process.terminate()
                   process.wait(timeout=30)
-          print(log_path.read_text())
+          print(log_path.read_text() + app_text())
           build = json.loads((package / 'BUILD.json').read_text())
           runtime = home / 'Library/Application Support/GIMaP/runtimes' / build['runtime_sha256']
           env.pop('PYTHONPATH', None); env.pop('PYTHONHOME', None)
