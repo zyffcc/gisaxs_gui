@@ -1750,14 +1750,43 @@ Q = ∫ I q² dq                                      (measured q only, trapezoi
   whose prominence (the height above the higher of the lowest points between the peak and a higher one on either
   side) is at least 3σ of that average. q* is the most prominent; the same is done for the Lorentz-corrected I·q²
   (Strobl & Schneider, 1980). A position is the vertex of the parabola through the highest measured point and its
-  neighbours; its ± is half the bin width. Three or more peaks at n·q₁ (n ≤ 8, each within 1.5 % or half a bin),
-  with the first order and at least two of the orders 2–4, are the orders of a stack of layers: q₁ is fitted to all
-  of them (q_n = n q₁), with the scatter about n q₁ as its ±, and R_g and p, unless determined, *do not apply*. With R_g
-  determined, a maximum of I·q² at q·R_g ≥ 1 is the particles' own (Kratky) maximum and is not given, and a peak of I
+  neighbours; its ± is half the bin width. Three or more peaks at the ratios of an ordered structure (below) are its
+  reflections: q₁ is fitted to all of them, d₁ = 2π/q₁ is given with the structure's lattice length, and R_g and p,
+  unless determined, *do not apply*. With R_g determined, a maximum of I·q² at q·R_g ≥ 1 is the particles' own (Kratky) maximum and is not given, and a peak of I
   at q·R_g ≥ 3 is said to be a peak of the shape of particles of similar size, not a spacing.
 - **Invariant (6.23).** Over the measured q with the counting σ propagated, without extrapolation to q = 0 or q = ∞.
   Its unit is that of I times Å⁻³; it compares frames of the same set-up, thickness and corrections only, and it
   includes any part of the curve that is not masked (the beam-stop edge, a shadow).
+
+**Ordered structures from peak ratios.** Mesophases — block copolymers, surfactant and lipid phases, mesoporous
+silica — give Bragg peaks at fixed ratios to the first, q_n / q₁ = √(m / m₁), with m the allowed h² + k² + l²
+(h² + hk + k² for a 2D hexagonal lattice, n² for lamellae):
+
+| Structure | Ratios (first ones) | d₁ | Lattice length a |
+|---|---|---|---|
+| lamellae | 1 : 2 : 3 : 4 : 5 | d₀₀₁ | period a = d₀₀₁ |
+| hexagonally packed cylinders | 1 : √3 : 2 : √7 : 3 | d₁₀ | centre-to-centre distance a = 2 d₁₀ / √3 |
+| body-centred cubic spheres (BCC, Im3̄m) | 1 : √2 : √3 : 2 : √5 | d₁₁₀ | a = √2 d₁₁₀ |
+| face-centred cubic spheres (FCC, Fm3̄m) | √3 : √4 : √8 : √11 : √12 | d₁₁₁ | a = √3 d₁₁₁ |
+| double gyroid (Ia3̄d) | √6 : √8 : √14 : √16 : √20 | d₂₁₁ | a = √6 d₂₁₁ |
+
+Structures with a free axial ratio (hexagonal close packing, Fddd) are not checked: they match nearly any set of
+peaks. Peaks less prominent than 5 % of the most prominent are not judged. The lowest peak is taken as the first
+reflection; when that names no structure, the second is tried, and a peak below it (such as the edge of the beam
+stop's shadow) is recorded apart. A first peak at q₁ ≥ 0.3 Å⁻¹ (d₁ < 2.1 nm)
+is taken as an atomic reflection, not judged. A peak matches a reflection of ratio r within max(1.5 % · r, (1 + r) δ / q₁),
+δ the ± of one position. A structure is named when it explains every peak up to 5 q₁ (lamellae: up to the tenth
+order; peaks further out, such as a particle form factor's, are not judged), with at least three peaks (four for a
+cubic structure, on whose close reflections three random peaks fall about one time in twelve) and no more of its
+reflections up to the highest peak unseen than seen. Of several, the one with the fewest reflections up to the
+highest peak is named: the reflections of lamellae and cylinders are among those of BCC and those of FCC among the
+gyroid's, so the denser lattice is named only when a reflection that only it has is seen. Another that explains
+the peaks with at most half as many reflections unseen as seen is also given, with the reflections it would add,
+and the result is then marked to check. q₁ is the least-squares fit of q_n = r_n q₁ through the origin, its ± the
+larger of the scatter and δ / √Σr_n². Reflections allowed but not seen are listed: a form factor can extinguish
+some (symmetric lamellae lose the even orders). The result reads *consistent with*: peak ratios of a 1D curve
+cannot prove a structure (the 2D pattern of an oriented sample decides). On sets of random peaks between q₁ and
+2.5 q₁, three, four or five peaks name a structure in under 1.5 % of cases.
 
 On synthetic curves (q = 0.004–0.35 Å⁻¹, 600 points, 10⁹ counts at the maximum) R_g of spheres of R = 3 and 10 nm is
 found within 1 %, p of a q⁻⁴ curve within 0.05 and of a q⁻²·³ curve within 0.02; spheres of R = 50 nm give *not
@@ -2558,7 +2587,8 @@ amorphous phase (Ruland, 1961), and it depends on the window. It compares frames
 alike, such as a crystallisation series; it is not a mass fraction.
 
 The size of every resolved peak is the Scherrer size of §7.8 (K = 0.9 by default, FWHM_instr given by the user;
-without it every size is a lower bound).
+without it every size is a lower bound). The centres of three or more significant, resolved peaks are checked
+against the ordered structures of §6.12 (δ = 2 σ of the least certain centre).
 
 **The beam footprint.** At grazing incidence the beam lights a length of the sample along its path, and every
 point of it is a source: a scatterer x along the beam moves a ring by Δ(2θ) = x sin 2θ / R on the detector, R the

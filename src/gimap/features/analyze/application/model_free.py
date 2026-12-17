@@ -19,6 +19,8 @@ import numpy as np
 from ....shared.numbers import format_number
 from ..domain import TRANSMISSION
 from ..domain.giwaxs import q_from_two_theta
+from .structure_text import NEXT_STRUCTURE, WORDS, fill, structure_values
+from ..domain.mesophase import CUBIC_NEEDS_FOUR
 from ..domain.model_free import (
     AT_BOUND,
     BACKGROUND,
@@ -53,11 +55,10 @@ POROD_TIP = "I = A q^−p + B fitted over q = {low}–{high} Å⁻¹ ({points} p
 SPACING_VALUE = "{d} nm (peak of I at q* = {q} Å⁻¹)"
 LONG_PERIOD_VALUE = "{d} nm (long period: peak of the Lorentz-corrected I·q² at {q} Å⁻¹)"
 BOTH_VALUE = "{d} nm (peak of I at q* = {q} Å⁻¹); long period {long} nm from the peak of I·q²"
-ORDERS_VALUE = "d = {d} nm from {count} orders at {ratios} (a lamellar stack)"
 SPACING_TIP = ("2π/q* is a length the curve shows: a spacing when the peak comes from order between particles or "
                "layers. The Lorentz-corrected peak of I·q² gives the long period of stacked layers. The ± of one peak is "
                "half the bin width at q*; of several orders, their scatter about n·q₁.")
-DOES_NOT_APPLY = "does not apply: the curve is made of the Bragg orders of a lamellar stack"
+DOES_NOT_APPLY = "does not apply: the curve is made of the Bragg peaks of an ordered structure"
 FORM_FACTOR = ("{d} nm at q* = {q} Å⁻¹, where q·R_g = {qrg}: a peak of the shape of particles of similar size, "
                "not a spacing")
 NO_SPACING = "none: no peak in I or in I·q²"
@@ -95,6 +96,8 @@ class Row:
     """What to do next (a template without values), for a value that is missing or needs a look."""
     reason_values: dict = field(default_factory=dict)
     """Values of the domain's reason template inside ``value`` (``{reason}``)."""
+    notes: tuple = ()
+    """More to say after the value: (template, values) pairs, each translated on its own."""
 
 
 @dataclass(frozen=True)
@@ -119,7 +122,7 @@ def _guinier_row(result: ModelFree) -> Row:
             "low": f"{found.q_low:.4g}", "high": f"{found.q_high:.4g}", "qrg_low": f"{found.q_low * found.rg:.2f}",
             "qrg_high": f"{found.q_high * found.rg:.2f}", "points": found.points,
             "radius": _n(SPHERE_FACTOR * found.rg / 10.0, SPHERE_FACTOR * found.rg_err / 10.0)})
-    if result.peak.orders:
+    if result.peak.structure.ok:
         return Row("rg", RG, NONE, DOES_NOT_APPLY)
     step = {RISES: NEXT_RISES, TOO_LARGE: NEXT_TOO_LARGE, CURVED: NEXT_CURVED}.get(found.reason, NEXT_MODEL)
     return Row("rg", RG, NONE, NOT_DETERMINED, {"reason": found.reason}, next=step, reason_values=found.reason_values)
@@ -129,7 +132,7 @@ def _porod_row(result: ModelFree) -> Row:
     law = result.power_law
     tip_values = {"low": f"{law.q_low:.3g}", "high": f"{law.q_high:.3g}", "points": law.points,
                   "upper": _n(law.upper_exponent)}
-    if not law.ok and result.peak.orders:
+    if not law.ok and result.peak.structure.ok:
         return Row("porod", POROD, NONE, DOES_NOT_APPLY)
     if not law.ok:
         step = {BACKGROUND: NEXT_BACKGROUND, ENDS_BEFORE_POROD: NEXT_HIGHER_Q, AT_BOUND: NEXT_MODEL,
@@ -145,6 +148,13 @@ def _porod_row(result: ModelFree) -> Row:
                                                  "meaning": power_words(law.exponent)}, POROD_TIP, tip_values)
 
 
+def _structure_row(ordered) -> Row:
+    """The spacing of the ordered structure the maxima are consistent with: ✓, or ! when another fits as well."""
+    template, values, notes = structure_values(ordered)
+    mark, step = (CHECK, NEXT_STRUCTURE) if ordered.also else (OK, "")
+    return Row("spacing", SPACING, mark, template, values, SPACING_TIP, next=step, notes=notes)
+
+
 def _spacing_row(result: ModelFree) -> Row:
     found = result.peak
     if not found.ok:
@@ -152,18 +162,20 @@ def _spacing_row(result: ModelFree) -> Row:
         return Row("spacing", SPACING, NONE, text, tip=SPACING_TIP)
     d = _n(found.spacing / 10.0, found.spacing_err / 10.0)
     peak_q, long_q = found.q, found.q_lorentz
-    if found.orders:
-        return Row("spacing", SPACING, OK, ORDERS_VALUE, {"d": d, "count": len(found.orders),
-                   "ratios": ":".join(str(n) for n in found.orders)}, SPACING_TIP)
+    ordered = found.structure
+    if ordered.ok:
+        return _structure_row(ordered)
+    # Three maxima on a cubic structure: said after the single maximum's length, with what decides.
+    notes = ((ordered.reason, dict(ordered.reason_values)),) if ordered.reason == CUBIC_NEEDS_FOUR else ()
     if found.form_factor:
         return Row("spacing", SPACING, CHECK, FORM_FACTOR, {
             "d": d, "q": f"{peak_q:.4g}", "qrg": f"{peak_q * result.guinier.rg:.2g}"}, SPACING_TIP,
             next=NEXT_FORM_FACTOR)
     if math.isfinite(peak_q) and math.isfinite(long_q) and abs(found.spacing - found.long_period) > 0.02 * found.spacing:
         return Row("spacing", SPACING, OK, BOTH_VALUE, {"d": d, "q": f"{peak_q:.4g}",
-                                                        "long": _n(found.long_period / 10.0)}, SPACING_TIP)
+                                                        "long": _n(found.long_period / 10.0)}, SPACING_TIP, notes=notes)
     if math.isfinite(peak_q):
-        return Row("spacing", SPACING, OK, SPACING_VALUE, {"d": d, "q": f"{peak_q:.4g}"}, SPACING_TIP)
+        return Row("spacing", SPACING, OK, SPACING_VALUE, {"d": d, "q": f"{peak_q:.4g}"}, SPACING_TIP, notes=notes)
     return Row("spacing", SPACING, OK, LONG_PERIOD_VALUE, {"d": _n(found.long_period / 10.0), "q": f"{long_q:.4g}"},
                SPACING_TIP)
 
@@ -226,7 +238,12 @@ def row_text(row: Row, translate=lambda text: text) -> str:
         values["reason"] = translate(values["reason"]).format(**row.reason_values)
     if values.get("unit") == INTENSITY_UNIT:
         values["unit"] = translate(INTENSITY_UNIT)
-    return translate(row.value).format(**values)
+    for key in WORDS:
+        if key in values:
+            values[key] = translate(values[key])
+    parts = [translate(row.value).format(**values)]
+    parts += [fill(template, note_values, translate) for template, note_values in row.notes]
+    return "; ".join(parts)
 
 
 def write_model_free(report: ModelFreeReport, path: Path, header: Optional[dict] = None) -> Path:

@@ -65,6 +65,7 @@ PEAK_WINDOW_ZH = {
         "已去除光斑足迹：αi = {alpha}° 时照亮 {length} mm；每个半高宽是峰本身的",
     "the footprint is not removed: {why}": "未去除光斑足迹：{why}",
     "the footprint removed at each frame's αi": "按每一帧的 αi 去除光斑足迹",
+    "Peak positions: {text}": "峰位：{text}",
     "Lit: {length} mm of the sample along the beam at αi = {alpha}° ({how})":
         "照亮：αi = {alpha}° 时沿光束照亮样品 {length} mm（{how}）",
     "beam height / sin αi": "光束高度 / sin αi",

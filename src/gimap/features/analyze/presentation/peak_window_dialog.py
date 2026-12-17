@@ -20,6 +20,7 @@ from src.gimap.shared.numbers import format_number
 from src.gimap.app.presentation.components.curve_plot_parts import CURVE_COLORS
 
 from ..application.peak_window_footprint import FOOTPRINT_RANGE, NO_INSTRUMENT
+from ..application.structure_text import fill, structure_text
 from ..application.peak_window import (
     AmorphousCurve,
     HALO_MIN_FWHM,
@@ -45,6 +46,7 @@ NO_HALO = "No halo: add one to get the apparent crystallinity."
 DETAILS = "χ²ᵣ = {chi2} · {points} points · {source}"
 ETA = "η = {eta}"
 FOOTPRINT_REMOVED = "Footprint removed: {length} mm lit at αi = {alpha}°; each FWHM is the peak's own"
+PEAK_POSITIONS = "Peak positions: {text}"
 LIT = "Lit: {length} mm of the sample along the beam at αi = {alpha}° ({how})"
 LIT_HOW = {
     "beam": "beam height / sin αi",
@@ -400,6 +402,10 @@ class PeakWindowDialog(QDialog, PeakWindowView):
                                    alpha=f"{footprint['incidence_deg']:.3g}")
         elif result.footprint_note:
             details += "\n" + message_text(result.footprint_note)
+        if result.structure_said:
+            ordered = result.structure
+            said = structure_text(ordered, tr) if ordered.ok else fill(ordered.reason, ordered.reason_values, tr)
+            details += "\n" + trf(PEAK_POSITIONS, text=said)
         self.details_label.setText(details)
         sigma = None
         curve = self._curve()

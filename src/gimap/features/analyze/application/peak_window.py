@@ -19,6 +19,7 @@ from src.gimap.shared.crystallite_size import DEFAULT_SHAPE_FACTOR, Footprint
 from src.gimap.shared.version import SOFTWARE
 
 from ..domain import GISAXS, q_from_two_theta
+from ..domain.mesophase import ATOMIC, FEW_MAXIMA, Structure, structure
 from ..domain.peak_fit import PSEUDO_VOIGT
 from ..domain.peak_window import (
     AS_WIDE,
@@ -28,6 +29,7 @@ from ..domain.peak_window import (
     HALO_REFERENCE,
     NO_CRYSTALLINE_PEAK,
     NOT_SIGNIFICANT,
+    UNRESOLVED_NOTE,
     WindowFit,
     fit_window,
 )
@@ -42,6 +44,7 @@ from .peak_window_footprint import (
     peak_size,
 )
 from .ports import CurveWriter
+from .structure_text import structure_text
 from .standard_curves import read_standard_curve
 
 HALO_MIN_FWHM = 0.25
@@ -237,6 +240,22 @@ class WindowResult:
     def ok(self) -> bool:
         return self.fit.ok
 
+    @property
+    def structure(self) -> Structure:
+        """The ordered structure the centres of the significant, resolved peaks are consistent with (three or more
+        of them below ``mesophase.MESOSCALE_Q``; δ: twice the largest σ of a centre)."""
+        if not self.fit.ok:
+            return Structure()
+        unresolved = UNRESOLVED_NOTE.split("{")[0]
+        peaks = [peak for peak in self.fit.peaks if NOT_SIGNIFICANT not in peak.note and unresolved not in peak.note]
+        errors = [peak.center_err for peak in peaks if math.isfinite(peak.center_err)]
+        return structure([peak.center for peak in peaks], 2.0 * max(errors, default=0.0))
+
+    @property
+    def structure_said(self) -> bool:
+        """Whether the structure is worth a line: named, or three or more mesoscale peaks that name none."""
+        return self.structure.ok or self.structure.reason not in (ATOMIC, FEW_MAXIMA, "")
+
     def record(self) -> dict[str, Any]:
         fit = self.fit
         record: dict[str, Any] = {
@@ -249,6 +268,8 @@ class WindowResult:
         }
         if self.footprint:
             record["footprint"] = self.footprint
+        if self.structure_said:
+            record["structure"] = self.structure.record()
         if fit.halo is not None:
             record["halo"] = {key: value for key, value in vars(fit.halo).items()}
             record["crystallinity"] = {
@@ -364,6 +385,8 @@ def table_comments(result: WindowResult) -> list[str]:
                 lines.append(no_peak_note(fit))
         else:
             lines.append(f"Xc not determined: {fit.crystallinity_note}")
+    if result.structure.ok:
+        lines.append(f"peak positions: {structure_text(result.structure)}")
     return lines
 
 
@@ -428,6 +451,8 @@ def window_row(label: str, setup: WindowSetup, result: Optional[WindowResult], r
             notes.append(f"peak {number} L: {peak.size_note}")
     if ok and result.footprint_note:
         notes.append(result.footprint_note)
+    if ok and result.structure.ok:
+        notes.append(structure_text(result.structure))
     row["eta"] = fit.eta if ok and setup.profile == PSEUDO_VOIGT else nan
     row["chi2 red"] = fit.chi2_red if ok else nan
     row["note"] = "; ".join(note for note in notes if note)

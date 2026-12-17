@@ -25,7 +25,7 @@ MODEL_FREE_ZH = {
         "Guinier 拟合 ln I = ln I₀ − q²R_g²/3，q = {low}–{high} Å⁻¹（q·R_g {qrg_low}–{qrg_high}，{points} 个点）。"
         "均匀球的半径 R = 1.29 R_g = {radius} nm。",
     "not determined: {reason}": "未确定：{reason}",
-    "does not apply: the curve is made of the Bragg orders of a lamellar stack": "不适用：这条曲线由层状堆叠的各级 Bragg 峰构成",
+    "does not apply: the curve is made of the Bragg peaks of an ordered structure": "不适用：这条曲线由有序结构的 Bragg 峰构成",
     "{p} — {meaning}": "{p} —— {meaning}",
     "{low}–{high}: the slope still changes between q = {q_low} and {q_high} Å⁻¹":
         "{low}–{high}：在 q = {q_low} 到 {q_high} Å⁻¹ 之间斜率仍在变化",

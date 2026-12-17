@@ -2092,7 +2092,7 @@ whenever the frame or a setting changes. The line under the title names the file
 |---|---|---|
 | **Radius of gyration R_g** | Guinier fit of ln I against q² at low q, in nm; the tooltip gives the window and R = 1.29 R_g for homogeneous spheres | I rises with q at low q (particles interfere, or the beam-stop edge is not masked); the particles are too large for the lowest q; ln I against q² is curved (a broad size distribution) |
 | **Porod exponent p** | The slope of the high-q points, with what it usually means (4 smooth sharp interfaces, 3–4 rough, 2–3 a mass fractal …); a range when the slope still changes | Peaks inside the high-q range, the background dominating, or a slope that does not settle |
-| **Characteristic length 2π/q*** | The length of the most prominent peak of I, ± half a bin. When the Lorentz-corrected I·q² peaks elsewhere, its peak gives the long period of layers too. Three or more peaks at 1:2:3 … are the orders of a stack of layers: d comes from all of them, and R_g and p *do not apply* | No peak; a peak that belongs to the shape of the particles is said to be one, not a spacing |
+| **Characteristic length 2π/q*** | The length of the most prominent peak of I, ± half a bin. When the Lorentz-corrected I·q² peaks elsewhere, its peak gives the long period of layers too. Three or more peaks at the ratios of an ordered structure are its reflections: 1:2:3 … the orders of lamellae (d from all of them), 1:√3:2:√7 hexagonally packed cylinders (d₁₀ and the centre-to-centre distance), 1:√2:√3:2 BCC spheres, √3:√4:√8:√11 FCC and √6:√8:√14:√16 the double gyroid (d₁ and the cubic lattice parameter; four peaks at least). The value says *consistent with*, lists the reflections not seen, and is marked ! with the other structure when another fits as well. R_g and p *do not apply* | No peak; a peak that belongs to the shape of the particles is said to be one, not a spacing |
 | **Invariant Q** | ∫ I q² dq over the measured q only, not extrapolated, ± from counting statistics: compare it only between frames of the same set-up, thickness and corrections, with the beam-stop edge and shadows masked | Too few points |
 
 A number that is not determined says why, and the muted line under it says what to do next (mask the beam stop, a
@@ -2153,7 +2153,10 @@ moves by more than 5 % for the footprint 10 % shorter and longer, both are shown
 "≥ 30.0 ± 0.1 (27–34)": quote the range, not only the ±. The note says when the footprint hides the peak's width
 (then L is only a lower bound) and when the peaks are narrower than the footprint allows (it is then not removed:
 check the two values and αi). Two peaks closer than half their FWHM are
-*not resolved*: their sum holds, their single areas do not, and they get no size.
+*not resolved*: their sum holds, their single areas do not, and they get no size. Three or more significant,
+resolved peaks at low q (below 0.3 Å⁻¹) are checked for an ordered structure as in the numbers without a model: the
+line **Peak positions** under the table says which one they are consistent with, with d₁ and the lattice length
+(saved with the table and in the Batch Export note of every frame).
 
 With a halo, the window gives the **apparent crystallinity** Xc = C/(C + H), C and H the areas of the peaks and of
 the halo inside the window, with its error. It is one-dimensional, from this curve, and not corrected for

@@ -124,6 +124,39 @@ def test_a_curve_of_bragg_orders_says_guinier_and_porod_do_not_apply():
     assert "counts/pixel·Å⁻³" in row_text(rows["invariant"])
 
 
+def _bragg(ratios, q1=0.05, q=Q):
+    """Bragg peaks at ``ratios`` × q1 of a mesophase on a q⁻³ background."""
+    background = 1e2 * q ** -3 + 50.0
+    peaks = sum(2e6 / ratio ** 2 * np.exp(-((q - ratio * q1) / 0.0012) ** 2) for ratio in ratios)
+    return _counted(background + peaks, counts=1e8)
+
+
+def test_cylinders_give_d10_and_the_centre_distance_and_say_when_bcc_fits_as_well():
+    curve = Curve("radial", "I(q)", Q, *_bragg((1, math.sqrt(3), 2, math.sqrt(7))), np.ones_like(Q), "q (Å⁻¹)")
+    rows = {row.key: row for row in model_free_report(_analysis(curve)).rows}
+    text = row_text(rows["spacing"])
+    assert text.startswith("consistent with hexagonally packed cylinders (1:√3:2:√7): d₁₀ = 12.5")
+    assert "centre-to-centre distance 14.5" in text and rows["spacing"].mark == "ok"
+    assert row_text(rows["rg"]).startswith("does not apply: ")
+    three = Curve("radial", "I(q)", Q, *_bragg((1, math.sqrt(3), 2)), np.ones_like(Q), "q (Å⁻¹)")
+    spacing = {row.key: row for row in model_free_report(_analysis(three)).rows}["spacing"]
+    assert spacing.mark == "check" and spacing.next
+    assert "also consistent with body-centred cubic spheres (BCC) if √2 is too weak to see" in row_text(spacing)
+
+
+def test_the_structure_speaks_chinese():
+    from src.gimap.app.presentation.i18n import apply_language, tr
+
+    curve = Curve("radial", "I(q)", Q, *_bragg((1, math.sqrt(3), 2)), np.ones_like(Q), "q (Å⁻¹)")
+    spacing = {row.key: row for row in model_free_report(_analysis(curve)).rows}["spacing"]
+    apply_language("zh", [])
+    try:
+        text = row_text(spacing, tr)
+    finally:
+        apply_language("en", [])
+    assert text.startswith("与六方堆积柱一致") and "体心立方堆积球" in text and "柱心间距" in text
+
+
 def test_invariant_of_a_known_curve():
     q = np.linspace(0.01, 0.2, 400)
     found = invariant(q, np.full_like(q, 3.0), np.full_like(q, 0.1))

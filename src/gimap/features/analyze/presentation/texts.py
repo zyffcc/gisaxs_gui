@@ -34,6 +34,7 @@ from ..application.series_quantity import NO_CLOCK, NO_QUANTITY, NO_SAMPLES
 from ..domain.peak_window import TEMPLATES as PEAK_WINDOW_TEMPLATES
 from ..application.peak_window import NO_WINDOW_CURVE
 from ..application.peak_window_footprint import TEMPLATES as FOOTPRINT_TEMPLATES
+from ..domain.mesophase import TEMPLATES as MESOPHASE_TEMPLATES
 from src.gimap.shared.crystallite_size import SIZE_TEMPLATES
 
 NO_PROFILE = "No instrument profile for {detector} ({shape}). Calibrate once or enter the geometry to get q curves."
@@ -133,6 +134,7 @@ TEMPLATES: tuple[tuple[str, dict[str, Callable[[str], str]]], ...] = (
     (NO_WINDOW_CURVE, {}),  # a frame of a batch without the curve of the window
     *((template, {}) for template in SIZE_TEMPLATES),  # why a peak has no Scherrer size
     *((template, {}) for template in FOOTPRINT_TEMPLATES),  # the footprint: why it is not removed, how L moves
+    *((template, {}) for template in MESOPHASE_TEMPLATES),  # why the peaks name no ordered structure
     *((template, {"error": _frame_beyond} if template == FEWER_FRAMES else {}) for template in READ_ERRORS),
 )
 """English templates of the messages made elsewhere, with what to do with each value (default: keep it)."""

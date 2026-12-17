@@ -8,8 +8,8 @@
 * ``power_law`` — I = A q^−p + B on the points above the Guinier window (or the upper ``POWER_SHARE`` of log q): the
   Porod exponent p of the interfaces, mass fractals or chains.
 * ``peak`` — the most prominent significant local maximum of I(q), or of the Lorentz-corrected I·q²: the repeat
-  distance d = 2π/q*. Three or more significant maxima at integer multiples of one q (orders 1:2:3 … of a stack of
-  layers, at least two of the orders 2, 3, 4) give d from all of them.
+  distance d = 2π/q*. Three or more significant maxima at the ratios of an ordered structure (``mesophase``: orders
+  1:2:3 … of a stack of layers, 1:√3:2 of cylinders …) give d₁ from all of them.
 * ``invariant`` — Q = ∫ I q² dq over the measured q (trapezoids), without extrapolation.
 
 q in Å⁻¹; lengths in Å. Each result says why it is not determined, in words the interface shows.
@@ -24,6 +24,8 @@ from typing import Optional
 import numpy as np
 from scipy.optimize import least_squares
 from scipy.signal import find_peaks
+
+from .mesophase import LAMELLAE, Structure, structure
 
 GUINIER_POINTS = 8
 """Fewest points of a Guinier window."""
@@ -69,9 +71,6 @@ SLOPE_CHANGE = 0.3
 FORM_FACTOR_QRG = 3.0
 """A maximum of I at q·R_g at or above this lies where the form factor of the particles oscillates."""
 PEAK_SIGMA = 3.0
-MAX_ORDER = 8
-ORDER_TOLERANCE = 0.015
-"""Orders of layers: n·q₁ up to the 8th order, each within 1.5 % (or half a bin) of n·q₁."""
 """A local maximum counts as a peak when it stands this many σ above the lower of the minima on either side."""
 
 
@@ -152,9 +151,11 @@ class Peak:
     form_factor: bool = False
     """The maximum of I lies at q·R_g ≥ ``FORM_FACTOR_QRG``: likely an oscillation of the particle form factor."""
     q_err: float = math.nan
-    """σ of ``q``: half the local bin spacing for one maximum, the scatter about n·q₁ for orders."""
+    """σ of ``q``: half the local bin spacing for one maximum, the scatter about r_n·q₁ for a structure."""
     orders: tuple = ()
     """The orders n of a stack of layers found at n·q (``q`` is then q₁ fitted to all of them)."""
+    structure: Structure = field(default_factory=Structure)
+    """The ordered structure the maxima are consistent with (``q`` is then its q₁), or why none."""
 
     @property
     def spacing(self) -> float:
@@ -172,7 +173,8 @@ class Peak:
         return {"ok": self.ok, "reason": self.reason, "q_inv_A": _finite(self.q), "q_err_inv_A": _finite(self.q_err),
                 "d_A": _finite(self.spacing), "d_err_A": _finite(self.spacing_err), "orders": list(self.orders),
                 "q_lorentz_inv_A": _finite(self.q_lorentz), "long_period_A": _finite(self.long_period),
-                "significance_sigma": _finite(self.significance), "form_factor_region": self.form_factor}
+                "significance_sigma": _finite(self.significance), "form_factor_region": self.form_factor,
+                "structure": self.structure.record()}
 
 
 @dataclass(frozen=True)
@@ -266,34 +268,18 @@ def _half_bin(q: np.ndarray, index: int) -> float:
     return 0.5 * float(q[high] - q[low]) / max(1, high - low)
 
 
-def _orders(q: np.ndarray, y: np.ndarray, s: np.ndarray) -> tuple[tuple, float, float]:
-    """The orders of a stack of layers: three or more significant maxima at n·q₁ (n ≤ ``MAX_ORDER``, within
-    ``ORDER_TOLERANCE`` of n·q₁ or half a bin), with the first order and at least two of the orders 2–4. Returns
-    ``(orders, q₁, σ(q₁))`` from the least-squares line q_n = n·q₁ (``((), nan, nan)`` when there are none)."""
-    positions = sorted(_vertex(q, y, index) for index, _significance in _peaks(y, s))
-    best: tuple = ((), math.nan, math.nan)
-    for first in positions:
-        matched: dict[int, float] = {}
-        for other in positions:
-            n = int(round(other / first))
-            if 1 <= n <= MAX_ORDER and abs(other - n * first) <= max(ORDER_TOLERANCE * n * first,
-                                                                       _half_bin(q, int(np.searchsorted(q, other)))):
-                if n not in matched or abs(other - n * first) < abs(matched[n] - n * first):
-                    matched[n] = other
-        if 1 not in matched or len(matched) < 3 or len({2, 3, 4} & set(matched)) < 2:
-            continue
-        orders = np.array(sorted(matched), dtype=float)
-        at = np.array([matched[int(n)] for n in orders])
-        q1 = float(np.sum(orders * at) / np.sum(orders ** 2))
-        scatter = math.sqrt(float(np.sum((at - orders * q1) ** 2)) / max(1, orders.size - 1) / float(np.sum(orders ** 2)))
-        floor = _half_bin(q, int(np.searchsorted(q, q1))) / math.sqrt(float(np.sum(orders ** 2)))
-        if len(orders) > len(best[0]):
-            best = (tuple(int(n) for n in orders), q1, max(scatter, floor))
-    return best
+def _structure(q: np.ndarray, y: np.ndarray, s: np.ndarray) -> Structure:
+    """The structure the significant maxima of I are consistent with (``mesophase.structure``; δ: the widest half
+    bin at the maxima; their prominence in σ as their strength)."""
+    found = _peaks(y, s)
+    positions = [_vertex(q, y, index) for index, _significance in found]
+    delta = max((_half_bin(q, index) for index, _significance in found), default=0.0)
+    return structure(positions, delta, [significance for _index, significance in found])
 
 
 def peak(q, intensity, sigma=None) -> Peak:
-    """The most prominent maximum of I(q) and of I·q², or the orders of a stack of layers (module docstring)."""
+    """The most prominent maximum of I(q) and of I·q², or the first reflection of an ordered structure (module
+    docstring)."""
     q, y, s = clean(q, intensity, sigma)
     if q.size < 8:
         return Peak(False, FEW_POINTS)
@@ -301,12 +287,13 @@ def peak(q, intensity, sigma=None) -> Peak:
     lorentz, _ = _best_peak(y * q ** 2, s * q ** 2)
     if index is None and lorentz is None:
         return Peak(False, NO_PEAK)
-    orders, q1, q1_err = _orders(q, y, s)
-    if orders:
-        return Peak(True, "", q1, math.nan, significance, q_err=q1_err, orders=orders)
+    found = _structure(q, y, s)
+    if found.ok:
+        orders = tuple(math.isqrt(m) for m in found.matched) if found.lattice is LAMELLAE else ()
+        return Peak(True, "", found.q1, math.nan, significance, q_err=found.q1_err, orders=orders, structure=found)
     position = _vertex(q, y, index)
     return Peak(True, "", position, _vertex(q, y * q ** 2, lorentz), significance,
-                q_err=_half_bin(q, index) if index is not None else math.nan)
+                q_err=_half_bin(q, index) if index is not None else math.nan, structure=found)
 
 
 def _vertex(q: np.ndarray, y: np.ndarray, index: Optional[int]) -> float:
@@ -527,7 +514,7 @@ def model_free(q, intensity, sigma=None) -> ModelFree:
     if found.ok:  # particles: a maximum of I·q² beyond the Guinier region is theirs (Kratky), not a long period
         lorentz = maximum.q_lorentz if maximum.q_lorentz * found.rg < 1.0 else math.nan
         maximum = replace(maximum, q_lorentz=lorentz,
-                          form_factor=not maximum.orders and maximum.q * found.rg >= FORM_FACTOR_QRG)
+                          form_factor=not maximum.structure.ok and maximum.q * found.rg >= FORM_FACTOR_QRG)
         if not math.isfinite(maximum.q) and not math.isfinite(lorentz):
             maximum = replace(maximum, ok=False, reason=PARTICLE_MAXIMUM)
     return ModelFree(found, law, maximum, invariant(cq, cy, cs), int(cq.size),
