@@ -301,11 +301,13 @@ def test_the_series_tab_scrolls_in_a_laptop_window_and_keeps_its_map_and_plots_u
         assert content.minimumSizeHint().width() <= view.width()
         panel = page.splitter.widget(2)
         assert scroll.minimumSizeHint().width() == content.minimumSizeHint().width() + bar.sizeHint().width()
-        # The panel is as narrow as the series controls, their scroll bar and the panel's margins and frame allow (the
-        # bar is the style's: 10 px on macOS, wider on Linux and Windows).
+        # The Series page asks for no more width than its controls and their scroll bar (the bar is the style's:
+        # 10 px on macOS, wider on Linux and Windows), and the panel for no more than its widest page (the plots of
+        # Curves keep their header buttons in one row, as wide as the fonts of the platform make them).
+        assert scroll.minimumSizeHint().width() <= page.series_controls.minimumSizeHint().width() + bar.sizeHint().width() + 4
         margins = panel.layout().contentsMargins()
-        overhead = bar.sizeHint().width() + margins.left() + margins.right() + 2 * panel.frameWidth() + 4
-        assert panel.minimumSizeHint().width() <= page.series_controls.minimumSizeHint().width() + overhead
+        widest = max(page.right_stack.widget(index).minimumSizeHint().width() for index in range(page.right_stack.count()))
+        assert panel.minimumSizeHint().width() <= widest + margins.left() + margins.right() + 2 * panel.frameWidth() + 4
         for widget in (page.series_curve_combo, page.series_step_spin, page.series_build_button, page.series_batch_button):
             assert widget.geometry().right() < content.width(), widget.objectName()  # the controls are whole
         # The wheel over a combo that was not clicked scrolls the tab instead of changing the choice.
