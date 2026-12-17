@@ -5,7 +5,7 @@ from itertools import combinations
 import math
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import gaussian_filter1d, label
 from scipy.signal import find_peaks, peak_widths
 
 from src.gimap.shared.geometry.detector_geometry import roll_transverse
@@ -81,8 +81,32 @@ def _arc_contrast(frame, valid, geometry, scattering_angle, radial_fwhm, angular
     return float(max(net[1:])/net[0])
 
 
+def _resolved_spot(patch, noise):
+    """Whether a candidate has the extent of a reflected beam: resolved along the specular axis, present across it.
+
+    The spot's row gives αi. The reflected beam is the image of the incident beam, spread by its height and
+    divergence, the sample's curvature and the detector's point spread. A maximum that stays above half of itself
+    in a single pixel row — a hot pixel, a read-out spike, a one-row streak — has no such extent, and its centre is
+    not resolved along the axis. The height is that of the connected region around the maximum above half of it: a
+    lower threshold lets a streak or a step in the neighbouring rows pass as the spot's height. Across the axis a
+    narrow synchrotron beam may fill one large pixel at half maximum, so two columns above 15 % of the peak suffice;
+    the peak pixel may hold at most 55 % of the excess.
+    """
+    peak = float(patch.max())
+    if peak <= 0.:
+        return False
+    half, _count = label(patch > max(2*noise, .5*peak))
+    core = half == half.flat[int(np.argmax(patch))]
+    support = patch > max(2*noise, .15*peak)
+    return bool(core.any(axis=1).sum() >= 2 and support.any(axis=0).sum() >= 2 and peak <= .55*patch.sum())
+
+
 def _specular(frame, valid, g):
-    """Look for an isolated peak on the calculated specular ray above both side strips."""
+    """Look for an isolated peak on the calculated specular ray above both side strips.
+
+    A candidate must have the extent of a reflected beam (``_resolved_spot``). A shadow below it (a beamstop that
+    also covers the lower part of the spot) does not disqualify it: only its visible maximum is located.
+    """
     pitch = min(g.pixel_size_x_m, g.pixel_size_y_m) / g.distance_m
     # 0–3° incidence, with at most one sample per pixel and a bounded working array.
     theta = np.linspace(0., math.radians(6), max(2, min(4*max(frame.shape), int(math.radians(6)/pitch))+1))
@@ -134,13 +158,11 @@ def _specular(frame, valid, g):
             if np.max(line[abs(offsets) <= 3]) < np.max(line[abs(offsets) >= 5]):
                 continue
             # Count distinct detector pixels before axial smoothing. An isolated hot
-            # pixel has an apparent width after interpolation and smoothing.
+            # pixel or a one-row spike has an apparent width after interpolation and smoothing.
             row, column = int(y[index]), int(x[index])
             region = np.s_[max(0, row-3):row+4, max(0, column-3):column+4]
             patch = np.where(valid[region], frame[region]-flank[index], 0.).clip(min=0.)
-            support = patch > max(2*noise, .15*float(patch.max()))
-            if (support.any(axis=0).sum() < 2 or support.any(axis=1).sum() < 2
-                    or patch.max() > .55*patch.sum()):
+            if not _resolved_spot(patch, noise):
                 continue
             arc_ratio = _arc_contrast(frame, valid, g, theta[index], width*theta[1], theta[1])
             if arc_ratio is None or arc_ratio >= .5:

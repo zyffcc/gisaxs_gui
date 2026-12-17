@@ -8,7 +8,7 @@ They are not GIMaP's data: keep the licences and the attribution below when you 
 |---|---|---|---|---|
 | `gisaxs_galaxi/` | `galaxi_data.tif` (decompressed from `galaxi_data.tif.gz`) | BornAgain r23 test data, `https://jugit.fz-juelich.de/mlz/bornagain/-/raw/r23/testdata/scatter2d/galaxi_data.tif.gz` | GPL-3.0 (BornAgain) | GISAXS, GALAXI (Jülich), Pilatus 1M, 981 × 1043 px |
 | `saxs_agbh_pyfai/` | `Pilatus1M.edf`, `Pilatus1M.poni` | pyFAI test images, `http://www.silx.org/pub/pyFAI/testimages/` | MIT (pyFAI); the licence of the test-image server's files is not stated there: to be confirmed | Silver behenate calibration image (ESRF BM26, Pilatus 1M) |
-| `giwaxs_p08_mapi/` | `S121_MAI_A2_00841.tif`, `LaB6_2021_12_DESY_P08.poni`, `S121_MAI_A2_metadata.yaml` | pygid usage examples, Zenodo 10.5281/zenodo.17466183 (attribution below) | CC BY 4.0 | GIWAXS of a MAPbI₃ film, DESY P08, PerkinElmer 2048², notebook αi = 0.075° |
+| `giwaxs_p08_mapi/` | `S121_MAI_A2_00841.tif`, `LaB6_2021_12_DESY_P08.poni`, `S121_MAI_A2_metadata.yaml` | pygid usage examples, Zenodo 10.5281/zenodo.17466183 (attribution below) | CC BY 4.0 | GIWAXS of a MAPbI₃ film, DESY P08, PerkinElmer 2048², notebook αi = 0.075° (the frame's specular spot gives ≈ 0.50°) |
 | `giwaxs_xeuss_pbte/` | `PbTe_3010_r1_PT_1_10_0_00028.edf`, `mask_PbTe_3010.edf`, `AgBe_250403_XENOCS.poni` | same Zenodo record | CC BY 4.0 | GIWAXS of PbTe nanoplatelets, Xeuss 2.0 lab source, Pilatus 300K, αi = 0.235° |
 
 `galaxi_bornagain.poni`, `manifest.json` and `reference_values.json` are GIMaP's own files (see below).
@@ -53,7 +53,9 @@ sources in the table. A candidate CIF supplies expected reflections for comparis
   `.poni` to compare pixel-to-q conversions with pyFAI, not as the distance of this image.
 - **P08 MAPbI₃**: `.poni` → direct beam (545.5, 1826.9) px, L = 811.8 mm, λ = 0.6888 Å, tilt 0.31°.
   Radial peaks at q ≈ 0.899 (PbI₂ 001), 0.999 (MAPbI₃ 110), 1.41, 1.99, 2.23 Å⁻¹. The raw frame is
-  dark-subtracted floating-point data: negative values are real (noise), not detector gaps.
+  dark-subtracted floating-point data: negative values are real (noise), not detector gaps. The example notebook
+  gives αi = 0.075°; the specular spot on the frame gives 0.501 ± 0.012°, and the shadow edge does not resolve the
+  angle (*Physics and Methods* 2.3).
 - **Xeuss PbTe**: `.poni` → direct beam (7.0, 589.5) px, L = 147.6 mm, λ = 1.54 Å, **6° detector tilt** (kept on
   purpose as a tilt case; Analyze applies pyFAI's rot1 and rot2, and its q equals pyFAI's at the reference pixels).
   The EDF header says `Center_1/2` = (8.3, 590.39), `SampleDistance` = 0.37 m, `Dummy` = −1.5 ± 0.6.

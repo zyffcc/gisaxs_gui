@@ -69,11 +69,12 @@ def ask_save_changes(parent: Optional[QWidget], name: str) -> str:
 
 
 def ask_restore_session(parent: Optional[QWidget], when: str) -> bool:
-    """After GIMaP was not closed properly: restore the work it autosaved at ``when``?"""
+    """After GIMaP was not closed properly: restore the work it autosaved at ``when``? Only Discard says no: Esc or
+    the window's close button restore it, so the work is never deleted without choosing to."""
     answer = _choose(parent, tr("Restore the Session"),
                      trf("GIMaP was not closed properly. Restore the work autosaved at {time}?", time=when),
                      ((tr("Restore"), ACCEPT), (tr("Discard"), DESTRUCTIVE)),
-                     default=0, escape=1)
+                     default=0, escape=0)
     return answer == 0
 
 

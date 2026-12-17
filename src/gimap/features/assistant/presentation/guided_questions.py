@@ -4,7 +4,9 @@ A run that misses αi, the energy, the pixel size, the calibration or its standa
 that share a value share its field (and its tooltip, with every reason). The calibration file has **…** beside
 it: a file dialog that starts in the frame's folder (images of a standard and .poni files). The standard is a
 choice of the four GIMaP can fit. Enter in any field runs again. Answers are kept for this session only (until
-Analyze ▸ Clear or a project opens), never saved: an old αi or energy would silently change qz of new data.
+Analyze ▸ Clear or a project opens), never saved: an old αi or energy would silently change qz of new data. A
+calibration answer belongs to the folder of the frame (``GuidedAnalysis`` keeps one per folder); in another folder
+the last one is offered, preselected, when a run asks for the calibration (``suggest``).
 """
 
 from __future__ import annotations
@@ -26,16 +28,46 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from src.gimap.app.presentation.components.numeric_inputs import SafeWheelComboBox
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ..application import READABLE_IMAGE_SUFFIXES, SUPPORTED_STANDARDS
-from .guided_text import OPTION_FIELDS, answerable, label, listed
+from .guided_text import OPTION_FIELDS, answerable, label, listed, required
 from .guided_words import words
 
 STANDARD_LABELS = {"agbh": "AgBH", "lab6": "LaB6", "ceo2": "CeO2", "lab6_ceo2": "LaB6 + CeO2"}
+SHAPE_LABELS = {"sphere": "Spheres", "vertical_cylinder": "Upright cylinders"}
+"""The particle shapes a GISAXS run can be given (``PipelineOptions.particle_shape``), as the choice names them."""
+CHOICES = {"standard": STANDARD_LABELS, "particle_shape": SHAPE_LABELS}
+"""The questions answered by a choice, not typed: their keys and how the choice shows each (labels of shapes are
+translated; formulas of standards are not)."""
 """What the choice of the standard shows (formulas, never translated); the run reads the key (``agbh`` …)."""
 CHOOSE_TEXT = "Choose…"
+SHAPE_KEPT = ("The cut was fitted with one population of this shape. Choose another and run again, or Choose… to let "
+              "the fit choose the composition.")
 CALIBRATION_TITLE = "Calibration File"
+
+
+def candidate_prompt(attention):
+    reasons = {item.get("candidate_reason") for item in attention}
+    if reasons.intersection(("multiple_local", "multiple_notes")):
+        return tr("Several calibrations found. Check the measurement log, then choose a file in Results.")
+    return tr("These files are outside the frame folder. Check the experiment, then select a file in Results or choose another calibration.")
+
+
+def candidate_summary(item: dict, path: str) -> str:
+    values = item.get("candidate_details", {}).get(path, {})
+    if not values:
+        return ""
+    parts = [f"{values['distance_mm']:g} mm"]
+    if values.get("wavelength_angstrom"):
+        parts.append(f"λ {values['wavelength_angstrom']:g} Å")
+    if values.get("beam_center_px"):
+        x, y = values["beam_center_px"]
+        parts.append(trf("Beam centre ({x}, {y}) px", x=f"{x:g}", y=f"{y:g}"))
+    if values.get("rotations_deg"):
+        parts.append("rot1–3 " + ", ".join(f"{angle:.6g}°" for angle in values["rotations_deg"]))
+    return " · ".join(parts)
 
 
 def answer_text(field: QWidget) -> str:
@@ -69,6 +101,7 @@ class _EnterRuns(QObject):
 class AnswerForm(QFrame):
     """The fields for the questions of the last run, the answers given before, and Run Again."""
 
+    edited = pyqtSignal()
     runRequested = pyqtSignal()
     """Run Again, or Enter in a field."""
 
@@ -78,6 +111,10 @@ class AnswerForm(QFrame):
         self.setObjectName("guidedQuestions")
         self.setProperty("gimapInfoCard", True)
         self._folder = folder
+        self.suggestion: Optional[tuple[str, Optional[str]]] = None
+        """(calibration file, name of the folder it was used for, ``None`` when it comes from a saved profile):
+        offered, preselected, when a run asks for the calibration of a frame in another folder; never used without
+        that click."""
         self.fields: dict[str, QWidget] = {}
         """The field of every question shown (a ``QLineEdit``, or a ``QComboBox`` for the standard)."""
         self.answers: dict[str, str] = {}
@@ -95,17 +132,23 @@ class AnswerForm(QFrame):
         layout.addWidget(self.again_button, 0, Qt.AlignLeft)
         self.answers_label = label("", self, role="muted")
         layout.addWidget(self.answers_label)
+        self.suggestion_label = label("", self, role="warning")
+        self.suggestion_label.setObjectName("guidedSuggestedCalibration")
+        self.suggestion_label.hide()
+        layout.insertWidget(layout.indexOf(self.again_button), self.suggestion_label)
         self.again_button.clicked.connect(self.runRequested)
         self.hide()
 
     # -- the answers --------------------------------------------------------------------------
 
     def remember(self) -> None:
-        """Keep what the fields hold now (an empty field keeps the answer given before)."""
+        """Keep what the fields hold now (clearing a calibration or energy withdraws it)."""
         for option, field in self.fields.items():
             text = answer_text(field)
             if text:
                 self.answers[option] = text
+            elif option in ("calibration", "energy_kev", "particle_shape"):  # Choose… withdraws a shape
+                self.answers.pop(option, None)
 
     def clear(self) -> None:
         """No fields (the answers stay)."""
@@ -113,19 +156,47 @@ class AnswerForm(QFrame):
             self.form.removeRow(0)
         self.fields.clear()
         self.answers_label.setText("")
+        self.suggestion_label.hide()
         self.hide()
 
     def forget(self) -> None:
         """Analyze ▸ Clear or a project: no fields and no answers (an old αi would override a project's own)."""
         self.answers.clear()
+        self.suggestion = None
         self._attention = []
         self.clear()
 
-    def show_questions(self, attention) -> None:
-        """One field per value the run asks for (``answerable``), filled with the answer given before."""
+    @staticmethod
+    def _select_candidate(target, path):
+        if path:
+            target.setText(path)
+
+    def _offered(self, item: dict) -> list:
+        """The candidates of a calibration question, with the suggested file first when the run asks to choose
+        among files outside the frame's folder (several files beside the frame are not overruled by it)."""
+        candidates = list(item.get("candidates") or ())
+        if self.suggestion is None or item.get("candidate_reason") in ("multiple_local", "multiple_notes"):
+            return candidates
+        path = self.suggestion[0]
+        return [path] + [other for other in candidates if other != path]
+
+    def show_questions(self, attention, shape: str = "") -> None:
+        """One field per value the run asks for (``answerable``), filled with the answer given before. ``shape``: the
+        particle shape the run's fit was given, whose field stays so that it can be changed or withdrawn."""
         self.remember()
         self.clear()
         self._attention = list(attention or ())
+        if shape and not any(item.get("option") == "particle_shape" for item in self._attention):
+            self._attention.append({"item": "particle shape", "option": "particle_shape", "why": SHAPE_KEPT, "hint": ""})
+        if any(item.get("candidates") for item in self._attention):
+            self.title_label.setText(tr("Check the log and choose a calibration"))
+            self.again_button.setText(tr("Apply and Run Analysis"))
+        elif answerable(self._attention) and not required(self._attention):
+            self.title_label.setText(tr("Optional: the results stand without these; give them and run again to refine:"))
+            self.again_button.setText(tr("Run Again with These Answers"))
+        else:
+            self.title_label.setText(tr("Only you can answer these — then run again:"))
+            self.again_button.setText(tr("Run Again with These Answers"))
         for item in answerable(self._attention):
             option = item["option"]
             title, placeholder = OPTION_FIELDS[option]
@@ -134,12 +205,56 @@ class AnswerForm(QFrame):
             field.setToolTip("\n\n".join(
                 f"{words(point.get('why'))}\n{words(point.get('hint'))}".strip()
                 for point in self._attention if point.get("option") == option))
+            candidates = self._offered(item) if option == "calibration" else None
+            if option == "calibration":
+                self._suggest_into(field, candidates)
+            if candidates:
+                choices = SafeWheelComboBox(self)
+                choices.setObjectName("guidedCandidates")
+                choices.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+                choices.addItem(tr("Choose a matching file…"), "")
+                for path in candidates:
+                    summary = candidate_summary(item, path)
+                    title_text = f"{Path(path).parent.name}/{Path(path).name}"
+                    choices.addItem(f"{title_text} · {summary}" if summary else title_text, path)
+                    choices.setItemData(choices.count() - 1, (path + "\n" + summary).strip(), Qt.ToolTipRole)
+                choices.setCurrentIndex(max(0, choices.findData(field.text())))
+                choices.activated.connect(lambda index, box=choices, target=field:
+                                          self._select_candidate(target, box.itemData(index)))
+                field.textChanged.connect(lambda text, box=choices: box.setCurrentIndex(max(0, box.findData(text))))
+                choices.setToolTip(tr("Check the full path against the measurement log before choosing a file."))
+                self.form.addRow(choices)
             self.form.addRow(tr(title), shown)  # built after the window was translated
             self.fields[option] = field
+        self._show_earlier_answers()
+        self.setVisible(bool(self.fields))
+
+    def _suggest_into(self, field: QLineEdit, candidates) -> bool:
+        """Preselect the suggested calibration in an empty calibration field and say where it was used."""
+        offered = self.suggestion is not None and not field.text() and (
+            not candidates or candidates[0] == self.suggestion[0])
+        if offered:
+            path, folder = self.suggestion
+            field.setText(path)
+            self.suggestion_label.setText(trf(
+                "Preselected: {name}, the calibration used for the folder {folder}. Check that it belongs to this "
+                "measurement, then apply.", name=Path(path).name, folder=folder) if folder else trf(
+                "Preselected: {name}, the calibration of the last automatic analysis with this detector. Check "
+                "that it belongs to this measurement, then apply.", name=Path(path).name))
+        self.suggestion_label.setVisible(offered)
+        return offered
+
+    def withdraw_energy(self) -> None:
+        """A new note may describe a different acquisition."""
+        if "energy_kev" in self.fields:
+            self.fields["energy_kev"].clear()
+        if self.answers.pop("energy_kev", None) is not None:
+            self._show_earlier_answers()
+
+    def _show_earlier_answers(self) -> None:
         given = [f"{tr(OPTION_FIELDS[key][0])}: {self._shown_answer(key, value)}" for key, value in self.answers.items()
                  if key in OPTION_FIELDS and key not in self.fields]
         self.answers_label.setText(trf("Your earlier answers are kept: {answers}", answers=listed(given, "; ")) if given else "")
-        self.setVisible(bool(self.fields))
 
     def refresh_language(self) -> None:
         """The titles, tooltips and choices again in the interface language; what is typed stays."""
@@ -159,17 +274,20 @@ class AnswerForm(QFrame):
 
     @staticmethod
     def _shown_answer(option: str, value: str) -> str:
+        if option == "particle_shape":
+            return tr(SHAPE_LABELS.get(value, value))
         return STANDARD_LABELS.get(value, value) if option == "standard" else value
 
     # -- the fields ---------------------------------------------------------------------------
 
     def _field(self, option: str, placeholder: str) -> tuple[QWidget, QWidget]:
         """(the field that holds the answer, what the form shows: the field, or the field with its …)."""
-        if option == "standard":
+        if option in CHOICES:
             choice = QComboBox(self)
             choice.addItem(tr(CHOOSE_TEXT), "")
-            for key in SUPPORTED_STANDARDS:
-                choice.addItem(STANDARD_LABELS.get(key, key), key)
+            for key in (SUPPORTED_STANDARDS if option == "standard" else SHAPE_LABELS):
+                shown = CHOICES[option].get(key, key)
+                choice.addItem(tr(shown) if option == "particle_shape" else shown, key)
             choice.setCurrentIndex(max(0, choice.findData(self.answers.get(option, ""))))
             choice.installEventFilter(_EnterRuns(self.runRequested.emit, choice))
             return choice, choice
@@ -177,6 +295,7 @@ class AnswerForm(QFrame):
         field.setPlaceholderText(tr(placeholder))
         field.setText(self.answers.get(option, ""))
         field.returnPressed.connect(self.runRequested)
+        field.textChanged.connect(self.edited)
         if option != "calibration":
             return field, field
         row = QWidget(self)

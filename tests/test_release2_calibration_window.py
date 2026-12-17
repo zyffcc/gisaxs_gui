@@ -179,7 +179,10 @@ def test_every_number_of_the_window_is_the_centre_of_the_saved_profile(window, y
     dialog = window.dialog
     candidate = dialog.result.selected_candidate
     fitted = (candidate.center_x_px, candidate.center_y_px, candidate.distance_mm)
+    # until it is applied, Analyze does not use the result: Close says so
+    assert dialog.close_button.text() == "Close Without Applying"
     profile = _apply(dialog)
+    assert dialog.close_button.text() == "Close"
     saved = (profile.geometry.beam_center_x_px, profile.geometry.beam_center_y_px)
 
     # The fit is what it was (pixel-centre indices); the profile is the same point in canonical pixels.
@@ -192,6 +195,7 @@ def test_every_number_of_the_window_is_the_centre_of_the_saved_profile(window, y
     x = format_number(saved[0], candidate.center_x_sigma_px, value_only=True, digits=7)
     y = format_number(saved[1], candidate.center_y_sigma_px, value_only=True, digits=7)
     distance = format_number(fitted[2], candidate.distance_sigma_mm, value_only=True, digits=6)
+    assert dialog.result_uncertainty.isVisible() and dialog.result_uncertainty.text().startswith("± 1σ (")
     assert dialog.result_center_x.text() == f"{x} px"
     assert dialog.result_center_y.text() == f"{y} px"
     assert dialog.result_distance.text() == f"{distance} mm"
@@ -273,7 +277,7 @@ def test_analyze_shows_the_numbers_of_the_window_for_the_applied_profile(window,
         assert geometry.distance_m == profile.geometry.distance_m
         # Analyze's button follows its 0.0001 px editor step. Calibration reports the fitted precision.
         button = page.center_button.text()
-        assert button == f"Beam {saved[0]:.4f}, {saved[1]:.4f} px · profile"
+        assert button == f"Beam {saved[0]:.4f}, {saved[1]:.4f} px\nprofile"
         best = dialog.result.selected_candidate
         x = format_number(saved[0], best.center_x_sigma_px, value_only=True, digits=7)
         y = format_number(saved[1], best.center_y_sigma_px, value_only=True, digits=7)
@@ -321,7 +325,7 @@ def test_a_centre_typed_in_the_window_lands_on_that_pixel_in_analyze(window, yes
             page.add_paths([window.frame])
             assert page.tasks.wait(120)
             analysis = page.view_model.state.analysis
-            assert page.center_button.text() == "Beam 200.5000, 300.5000 px · profile"
+            assert page.center_button.text() == "Beam 200.5000, 300.5000 px\nprofile"
             # q = 0 at the centre of that pixel, and no other pixel is nearer to the direct beam.
             q = transmission_map(analysis.shape, analysis.geometry).q
             assert np.unravel_index(np.argmin(q), q.shape) == (row, column)

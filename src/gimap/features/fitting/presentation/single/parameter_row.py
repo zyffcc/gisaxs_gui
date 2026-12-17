@@ -35,7 +35,7 @@ VALUE_LIMIT = 1e15
 COLUMNS = ("", "value", "±", "min", "max", "", "fit", "")
 """The header of a card's grid (``header``): name, value, error, min, max, ∞, fit, link."""
 RANGE_WIDTH = 52
-VALUE_WIDTH = 64
+VALUE_WIDTH = 92
 BUTTON_WIDTH = 22
 LINK_TIP = "Link this value to another parameter or to an expression of others (e.g. 2*R_1); it then follows them"
 EXPRESSION_HELP = ("{name} = an expression of other parameters, e.g. 2*R_1, sigma_R_1, R_1 + t_shell_1.\n"
@@ -79,8 +79,12 @@ def spin(parent: QWidget, value: float, name: str, width: int, *, fixed: bool = 
 
 
 def set_value(box: ScientificDoubleSpinBox, value: float) -> None:
+    # Another row may emit an edit while this field still has uncommitted text, e.g. after a modal.
+    target = float(value) if math.isfinite(value) else VALUE_LIMIT
+    if box.lineEdit().isModified() and box.value() == target:
+        return
     box.blockSignals(True)
-    box.setValue(float(value) if math.isfinite(value) else VALUE_LIMIT)
+    box.setValue(target)
     box.setSingleStep(max(abs(float(value)) * 0.05, 1e-6) if math.isfinite(value) else 1.0)
     box.blockSignals(False)
 
@@ -144,6 +148,7 @@ class ParameterRow:
                                          self.free, self.link)):
             grid.addWidget(widget, row, column)
         self.value.valueChanged.connect(self._value)
+        self.free.pressed.connect(self.value.commit_input)
         self.free.toggled.connect(lambda on: editor.change(path, free=bool(on)))
         self.lower.valueChanged.connect(lambda value: editor.change(path, lower=float(value)))
         self.upper.valueChanged.connect(lambda value: editor.change(path, upper=float(value)))

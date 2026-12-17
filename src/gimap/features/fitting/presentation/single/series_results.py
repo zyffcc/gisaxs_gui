@@ -21,6 +21,7 @@ from PyQt5.QtCore import QSignalBlocker, QTimer
 from PyQt5.QtGui import QBrush
 from PyQt5.QtWidgets import QFileDialog, QMessageBox, QTableWidgetItem
 
+from src.gimap.app.presentation.components.plot_export import PLOT_FILE_FILTER
 from src.gimap.app.presentation.i18n import current_language, tr, trf
 from src.gimap.app.presentation.theme import theme_manager
 from src.gimap.shared.numbers import format_number
@@ -63,6 +64,10 @@ def frame_numbers(indices) -> str:
     """“3, 7, 11”: frame numbers for a sentence (the first few of many)."""
     numbers = [str(index + 1) for index in sorted(indices)]
     return ", ".join(numbers[:NAMED_FRAMES]) + (" …" if len(numbers) > NAMED_FRAMES else "")
+
+TO_SINGLE_TIP = "Open the selected curve in Single analysis to set up a model, or inspect its fitted model"
+TO_SINGLE_WAIT = ("Available once the selected curve has been read, and not while the curves are listed or the series "
+                  "is fitted")
 
 
 class FitSeriesResultsMixin:
@@ -403,7 +408,10 @@ class FitSeriesResultsMixin:
 
     def _refresh_open_frame(self):
         self.to_single_button.setVisible(bool(self.paths))
-        self.to_single_button.setEnabled(self._can_open_selected())
+        ready = bool(self._can_open_selected())
+        self.to_single_button.setEnabled(ready)
+        # a greyed button says why: a click on it does nothing, and nobody should guess whether it was taken
+        self.to_single_button.setToolTip(tr(TO_SINGLE_TIP if ready else TO_SINGLE_WAIT))
 
     def _open_in_single(self) -> None:
         if not self._can_open_selected():
@@ -415,6 +423,12 @@ class FitSeriesResultsMixin:
         self.openFrameRequested.emit(self.paths[self._selected], frame.result.model if frame is not None and frame.ok else None)
 
     # -- results that were not saved --------------------------------------------------------
+
+    def results_kept(self) -> None:
+        """A project was saved with the fits of every frame (``series_results_state``): they are no longer lost
+        when they go, and nobody is asked to save them as a table. A run in progress is not in the project."""
+        if not self.running:
+            self._unsaved = False
 
     def _may_drop_results(self) -> bool:
         """Before the fits go (a new Start, other curves): asks when frames were fitted and not saved.
@@ -514,7 +528,7 @@ class FitSeriesResultsMixin:
         start = start_folder(self.folder, self._remembered("folder"))  # no series yet: not the program's folder
         stem, title = self._plot_words(name)
         path = path or QFileDialog.getSaveFileName(self, tr("Save Plot"), str(start / f"{stem}.png"),
-                                                   "PNG image (*.png);;SVG vector (*.svg)")[0]
+                                                   PLOT_FILE_FILTER)[0]
         if not path:
             return None
         try:

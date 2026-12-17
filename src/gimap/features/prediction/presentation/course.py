@@ -6,7 +6,7 @@ import numpy as np
 from PyQt5.QtCore import Qt
 
 from src.gimap.app.presentation.components.curve_plot import Marker
-from src.gimap.app.presentation.components.plot_export import export_plot
+from src.gimap.app.presentation.components.plot_export import PLOT_FILE_FILTER, export_plot
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.theme import theme_color
 
@@ -129,7 +129,7 @@ class CourseMixin:
     def save_course(self, path: str = "") -> None:
         if not self.course_plot.has_curves():
             return
-        path = path or self._save_name(tr("Plot of the Course"), "course.png", "PNG (*.png);;SVG (*.svg)")
+        path = path or self._save_name(tr("Plot of the Course"), "course.png", PLOT_FILE_FILTER)
         if path:
             self._saved(path, lambda: export_plot(self.course_plot, path))
 

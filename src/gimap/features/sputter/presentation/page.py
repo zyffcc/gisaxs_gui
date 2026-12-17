@@ -143,11 +143,11 @@ class SputterPage(SputterProjectMixin, SputterClientMixin, ClientPanelMixin, Exp
         self.refresh_steps_language()
         self.refresh_storage()
         self._fill_workers()  # Automatic (N) in the new language
-        self._at_time_sync()  # the note of a time analysed on demand
+        self.sync_export_buttons()  # includes the note of a time analysed on demand
 
     def running(self) -> bool:
         """Analyze or Analyze Sample is at work (the window asks before it closes)."""
-        return self.analyzing() or self.static_analyzing()
+        return self.analyzing() or self.static_analyzing() or getattr(self, "_at_time_busy", False)
 
     def dispose(self) -> None:
         self.close_compare()

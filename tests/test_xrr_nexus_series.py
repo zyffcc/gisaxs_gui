@@ -223,6 +223,23 @@ def _request(spec: XrrSeriesSpec) -> XrrExtractionRequest:
     )
 
 
+@pytest.mark.parametrize("dtype, expected", [(np.int32, None), (np.float32, -3.0)])
+def test_motor_order_and_negative_pixels_follow_the_source(tmp_path, dtype, expected):
+    angles = [0.006, 0.0, 0.002, 0.001]
+    path = tmp_path / "nonuniform.nxs"
+    with h5py.File(path, "w") as handle:
+        frames = np.stack([np.full((H, W), value, dtype=dtype) for value in (2, -3, 0, 9)])
+        handle.create_dataset(f"{DET}/data", data=frames)
+        handle.create_dataset(OMEGA, data=angles).attrs["units"] = "deg"
+    spec = XrrSeriesSpec(path, angle_mode="nxs_dataset", angle_dataset_path=OMEGA)
+    points = ExtractXrrSeries(LocalXrrSeriesRepository()).execute(_request(spec)).points
+    assert [point.theta_deg for point in points] == angles
+    assert [point.intensity for point in points] == [2, expected, 0, 9]
+    assert points[1].valid_pixels == int(expected is not None)
+    qz = 4 * np.pi * np.sin(np.deg2rad(angles)) * 12.0 / 12.398419843320026
+    np.testing.assert_allclose([point.qz_inv_angstrom for point in points], qz)
+
+
 def test_the_inspection_says_what_the_series_consists_of_and_the_extraction_reads_every_file(tmp_path: Path) -> None:
     files = _one_per_file(tmp_path, count=6)
     spec = XrrSeriesSpec(files[0], theta_start_deg=0.0, theta_step_deg=0.001)

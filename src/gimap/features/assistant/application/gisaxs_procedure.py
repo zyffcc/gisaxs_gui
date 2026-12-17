@@ -5,13 +5,14 @@ After the geometry and the frames (shared with GIWAXS): the horizontal cut at th
 halves chosen with their reason, the length scale 2π/q* of a side maximum or shoulder of I(qy)
 (a length the curve shows, not necessarily the particle spacing), and — when a fitter is
 available — Predict parameters on the curve: the most probable solution is reported with its
-model probability and intervals. Competing compositions prompt a model choice. Solutions of the
-reported composition are checked against each other's size intervals.
+model probability and intervals; with the particle shape given (``--shape``), one population of that shape is
+fitted. Competing compositions prompt a model choice, and solutions of the reported composition are checked against
+each other's size intervals; both ask for the shape when it was not given.
 Each step is a tool call, so the GUI shows it and the AI could do the same. Like the GIWAXS run, the
 report always says what its numbers are (q kinematic, uncertainties statistical only:
 ``giwaxs_decisions``), and a reported fit far from its curve (χ²ᵣ above Fitting's poor-fit limit),
-with a value at a bound of its range, or with a sphere too large for the form factor at q_z = 0 (``qzR``) is a point
-to check.
+with a value of a population at a bound of its range, or with a sphere too large for the form factor at q_z = 0
+(``qzR``) is a point to check; values of the background, beam tail and resolution at a bound are decisions.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from src.gimap.shared import fit_names
 
 from ..domain.notes import substrate_from_notes
 from ..domain.substrate_optics import substrate_record
+from .report_numbers import gisaxs_chi2
 from .gisaxs_choice import (
     INTERVAL_KEYS,
     LENGTH_SCALE,
@@ -44,8 +46,9 @@ from .gisaxs_choice import (
     zero_terms,
 )
 from .gisaxs_report import cut_locations
-from .gisaxs_tools import MAX_SYMMETRY_SHIFT_PX
+from .gisaxs_tools import MAX_SYMMETRY_SHIFT_PX, PARTICLE_SHAPES
 from .giwaxs_decisions import flat_field_decision, refraction_decision, uncertainty_decision
+from .pipeline_progress import FIT_STAGES, fit_stage_text
 from .pipeline_roll import choose_frame_angles
 from .ring_frames import NO_FIT
 
@@ -78,7 +81,10 @@ AT_BOUND = "The reported solution ({model}) has {bounds}: those values are not d
 AT_BOUND_HINT = (
     "Refine the model you expect in Fitting (Send to Fitting), with the value at the bound fixed or its range changed."
 )
-"""A reported solution with a non-linear value at a bound of its range (``at_bounds``)."""
+BROAD_SIZES_HINT = ("σR/R at its upper bound: the sizes spread at least this widely. In Fitting, refine with Sizes "
+                    "Log-normal, by number (median), which takes a wider spread, and compare the fits.")
+"""A reported solution with a non-linear value at a bound of its range (``at_bounds``); the hint when the size spread
+is at its largest (a log-normal reaches the large sizes a broad distribution scatters most from)."""
 POOR_FIT = (
     "The reported solution ({model}) has χ²ᵣ = {chi2}, above {limit}: it misses the curve by far more than the σ of "
     "its points, so none of the compositions Predict parameters tried describes this cut, and its R and D are not "
@@ -92,9 +98,20 @@ POOR_FIT_HINT = (
 PROBABLE = "The curve alone does not decide the model. Model probabilities: {models}."
 BIC_DECISION = "Predict parameters on {curve} compared the solutions by BIC weight after evidence sampling failed."
 BIC_RIVALS = "The curve alone does not decide the model. Model BIC weights: {models}."
-PROBABLE_HINT = "Choose the particle shape you expect and refine that model in Fitting; compare the fitted curves."
+SHAPE_OPTION = "particle_shape"
+"""The question a run asks when the shape would settle what the cut leaves open (``--shape``; Results: Particle shape)."""
+SHAPE_HINT = ("If you know the particle shape, give it (Particle shape in Results, --shape on the command line) and run "
+              "again: the cut is then fitted with one population of that shape. Or refine a model in Fitting.")
+SHAPE_GIVEN = "{shape}, as given: one population, with or without a paracrystal"
+SHAPE_GIVEN_WHY = ("a shape the person knows settles what one cut leaves open: the network does not choose among one "
+                   "or two populations of spheres and upright cylinders")
+PARACRYSTAL_HINT = ("Both are one population of the shape you gave, with and without a paracrystal: compare their fitted "
+                    "curves, or refine the one you expect in Fitting.")
+INTERVAL_CAVEAT_WHY = "said in the population's row; the intervals are statistical and narrower than the error here"
 OVERLAP = "{n} solutions of this model with overlapping 68 % intervals."
 DIFFERENT_VALUES = "Two solutions of the same model give {name} values of {first_value} and {second_value}."
+SEVERAL_VALUES = "{name} is {first_value} in the reported solution; other solutions of the same model give {other_values}."
+"""One sentence per value differing in more than one other solution: the reported value, then the others."""
 VALUES_UNDECIDED = "The curve does not decide between these values."
 VALUES_HINT = "In Fitting, refine from each start and compare the fitted curves and parameter values."
 SPACING = "length scale"
@@ -114,7 +131,7 @@ def _solution_text(solution: dict, solutions=()) -> str:
     """Formatted once, from the fit record (the tool's answer is rounded to 4 significant digits: 48.3484 → 48.35,
     which ``.3g`` then made 48.4 while the table said 48.3). D only for a solution with a paracrystal."""
     said = chance(solution, solutions)
-    return f"{solution['model']}: {sizes(solution)}, χ²ᵣ = {solution['chi2']:.3g}" + (f", {said}" if said else "")
+    return f"{solution['model']}: {sizes(solution)}, χ²ᵣ = {gisaxs_chi2(solution['chi2'])}" + (f", {said}" if said else "")
 
 
 def _interval_text(solution: dict) -> str:
@@ -260,8 +277,24 @@ class GisaxsProcedureMixin:
         except ValueError as exc:
             self._attention("substrate", str(exc), "--substrate", "Give one material or a complete optical description.")
             return
-        outcome = (self._call("fit_horizontal_cut", {"substrate": substrate}) if substrate is not None else
-                   self._call("fit_horizontal_cut"))
+        listener = given = getattr(self.catalog, "fit_progress", None)
+        if listener is None:  # the command line: one line as each stage of the fit begins
+            begun = set()
+
+            def listener(info: dict) -> None:
+                stage = info.get("stage")
+                if stage in FIT_STAGES and stage not in begun:
+                    begun.add(stage)
+                    text = fit_stage_text(info)
+                    self.progress(f"fit_horizontal_cut: {text[:1].lower()}{text[1:]}")
+
+        shape = getattr(options, "particle_shape", None)
+        arguments = {**({"substrate": substrate} if substrate is not None else {}), **({"shape": shape} if shape else {})}
+        self.catalog.fit_progress = listener
+        try:
+            outcome = self._call("fit_horizontal_cut", arguments) if arguments else self._call("fit_horizontal_cut")
+        finally:
+            self.catalog.fit_progress = given
         if outcome is None:
             return
         # The fit as the tool kept it, at full precision: every number below is formatted once from it.
@@ -271,8 +304,14 @@ class GisaxsProcedureMixin:
             return
         if fit.get("substrate_metadata_warning"):
             self._decide("substrate", "file optics unused", fit["substrate_metadata_warning"])
+        if fit.get("shape"):
+            self._decide("particle shape", SHAPE_GIVEN.format(shape=PARTICLE_SHAPES[fit["shape"]]), SHAPE_GIVEN_WHY)
         if fit.get("substrate_level") == 4:
             self._decide("model fit", "at the fourth level", fit["sphere_model"])
+        elif fit.get("substrate_level") == 3:
+            self._decide("model fit", "at the third level",
+                         f"Born term at the cut's q_z = {fit['cut_qz']['q_z_inv_nm']:.4g} nm⁻¹; spheres also on the "
+                         f"exit-reflected path at k_i − k_f = {fit['cut_qz']['q_z_minus_inv_nm']:.4g} nm⁻¹ with a free r")
         elif fit.get("substrate_level") == 2:
             self._decide("model fit", "at the second level",
                          f"Born term at the cut's q_z = {fit['cut_qz']['q_z_inv_nm']:.4g} nm⁻¹")
@@ -309,15 +348,24 @@ class GisaxsProcedureMixin:
                 "fit caveat", f"D = {component_number(best, 'D', 0)} nm: this solution has no interparticle correlation in the q range",
                 "a structure factor that is flat here; D itself is not determined by the curve",
             )
+        shape = fit.get("shape")
+        ask = None if shape else SHAPE_OPTION  # what a person can answer that the cut cannot
         others = rivals(solutions, best)
         if others:
-            self._model_question([best, *others], solutions)
+            self._model_question([best, *others], solutions, shape)
         if differences:
-            details = [DIFFERENT_VALUES.format(name=name, first_value=first, second_value=second)
-                       for name, first, second in differences]
-            self._attention("values", " ".join([*details, VALUES_UNDECIDED]), None, VALUES_HINT)
-        if bounds_text(best):
-            self._attention("fit", AT_BOUND.format(model=best["model"], bounds=bounds_text(best)), None, AT_BOUND_HINT)
+            grouped: dict[str, tuple[str, list[str]]] = {}
+            for name, first, second in differences:  # one sentence per value, however many solutions differ
+                grouped.setdefault(name, (first, []))[1].append(second)
+            details = [DIFFERENT_VALUES.format(name=name, first_value=first, second_value=others[0]) if len(others) == 1
+                       else SEVERAL_VALUES.format(name=name, first_value=first, other_values=", ".join(others))
+                       for name, (first, others) in grouped.items()]
+            self._attention("values", " ".join([*details, VALUES_UNDECIDED]), ask, VALUES_HINT if shape else SHAPE_HINT)
+        if bounds_text(best, particles=True):  # those of the background, beam tail and resolution: in the decisions
+            broad = any(item.get("parameter") == "sigma_R" and item.get("bound") == "upper"
+                        for item in best.get("at_bounds") or ())
+            self._attention("fit", AT_BOUND.format(model=best["model"], bounds=bounds_text(best, particles=True)), None,
+                            BROAD_SIZES_HINT if broad else AT_BOUND_HINT)
         if not best.get("converged", True):
             self._attention(
                 "fit", "The best fit did not converge.", None,
@@ -328,13 +376,20 @@ class GisaxsProcedureMixin:
             self._attention("fit", caveat, None, QZ_R_HINT)
         grazing = [flag for flag in best.get("flags") or () if flag.split(":", 1)[0] in fit_names.GRAZING_FLAGS
                    and not flag.startswith("qzR:")]
-        for note in fit_names.sentences(grazing, len(best.get("components") or ()) > 1):
-            self._attention("fit", note, None, "")
+        many = len(best.get("components") or ()) > 1
+        for kind in dict.fromkeys(flag.split(":", 1)[0] for flag in grazing):
+            for note in fit_names.sentences([flag for flag in grazing if flag.startswith(kind + ":")], many):
+                if kind == "qzR_cov":  # the row of the population says it, with the error of such radii
+                    self._decide("fit caveat", note, INTERVAL_CAVEAT_WHY)
+                elif kind == "cyl_sphere":
+                    self._attention("fit", note, ask, "" if shape else SHAPE_HINT)
+                else:
+                    self._attention("fit", note, None, "")
         if poor_fit(best):  # converged, but far from the curve: Fitting's poor-fit limit
-            self._attention("fit", POOR_FIT.format(model=best["model"], chi2=f"{best['chi2']:.3g}", limit=f"{POOR_CHI2:g}"),
+            self._attention("fit", POOR_FIT.format(model=best["model"], chi2=gisaxs_chi2(best["chi2"]), limit=f"{POOR_CHI2:g}"),
                             None, POOR_FIT_HINT)
 
-    def _model_question(self, probable: list[dict], solutions: list[dict]) -> None:
+    def _model_question(self, probable: list[dict], solutions: list[dict], shape: Optional[str] = None) -> None:
         """Name the competing compositions and keep the spacing comparison tied to their representative fits."""
         spacing = self.catalog.results.gisaxs.get("spacing")
         agree = [
@@ -348,7 +403,8 @@ class GisaxsProcedureMixin:
                      + " (2π/q* is a length scale, not necessarily the particle spacing). ")
         listed = ", ".join(f"{item['model']} ({weight_text(model_probability(item))})" for item in probable)
         template = BIC_RIVALS if fit_names.weight_key(probable[0]) == "bic_weight" else PROBABLE
-        self._attention("model", template.format(models=listed), None, hint + PROBABLE_HINT)
+        self._attention("model", template.format(models=listed), None if shape else SHAPE_OPTION,
+                        hint + (PARACRYSTAL_HINT if shape else SHAPE_HINT))
 
     def _gisaxs_report(self) -> Optional[dict]:
         results = self.catalog.results
@@ -359,6 +415,7 @@ class GisaxsProcedureMixin:
         return {
             "cuts": status.get("gisaxs"),
             "symmetry": results.gisaxs.get("symmetry"),
+            "horizontal_export": {"axis": "signed_qy", "unit": "1/A", "averaged_halves": False},
             "halves": None if halves is None else {
                 "side": halves.side, "fit_side": halves.fit_side, "reason": halves.reason,
                 "coverage": halves.coverage, "reach": halves.reach, "mismatch": halves.mismatch,

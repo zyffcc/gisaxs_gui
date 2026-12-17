@@ -82,6 +82,8 @@ def compare_verdict(fits: list[dict], distance_hint: Optional[float] = None) -> 
 def line_quality(result: dict) -> Optional[float]:
     """Mean relative q error of the standard's lines, when enough lines were measured."""
     check = result.get("line_check") or {}
+    if result.get("insufficient_support"):
+        return None
     if int(check.get("lines_checked") or 0) >= GOOD_RINGS and check.get("mean_relative") is not None:
         return float(check["mean_relative"])
     return None
@@ -89,6 +91,8 @@ def line_quality(result: dict) -> Optional[float]:
 
 def assessment(result: dict) -> str:
     """One-line verdict on a calibration: good, usable, doubtful or unreliable, and why."""
+    if result.get("insufficient_support"):
+        return "unreliable: fewer than two assigned rings were confirmed by the sector search"
     relative = line_quality(result)
     if relative is not None:
         lines = result["line_check"]["lines_checked"]
@@ -97,6 +101,8 @@ def assessment(result: dict) -> str:
         if relative <= USABLE_RELATIVE_DQ:
             return f"usable: {lines} lines within {relative:.2%} of their q; peak positions good to about that"
         return f"doubtful: the standard's lines are {relative:.2%} off on average; try another image or standard"
+    if result.get("partial_support"):
+        return "doubtful: too few rings agree over half their observable sectors; check the outer arcs"
     rings = int(result.get("matched_rings") or 0)
     rms = result.get("rms_residual_px")
     rms = float(rms) if isinstance(rms, (int, float)) and math.isfinite(rms) else None

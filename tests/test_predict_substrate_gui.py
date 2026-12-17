@@ -69,3 +69,61 @@ def test_substrate_needs_two_angles_and_the_material_table_needs_an_in_range_ene
         assert dialog.ok.isEnabled() and "substrate" not in dialog.cut()
     finally:
         dialog.deleteLater()
+
+
+def test_curve_record_and_model_geometry_are_separate_and_do_not_leak(tmp_path, monkeypatch):
+    from tests.test_handover import _fit_input
+    from tests.test_project import _window
+    from src.gimap.features.fitting.application.single_predict import cut_geometry
+
+    path = _fit_input(tmp_path / "horizontal_fit_input.dat")
+    body = path.read_text().replace('# observation: {', '# geometry: distance 800 mm, wavelength 1.25 A, alpha_i 0.32 deg\n'
+                                  '# observation: {"alpha_i_deg": 0.32, ')
+    path.write_text(body)
+    window = _window()
+    try:
+        page = window.components.fitting_workspace.fit_page
+        assert page.open_curve(path)
+        initial = page.session.model
+        assert cut_geometry(initial) == (0., {})
+
+        def copy(dialog):
+            assert "0.32°" in dialog.record_note.text() and "0.125 nm" in dialog.record_note.text()
+            assert "counts/pixel" in dialog.record_note.text()
+            assert "qz = 0" in dialog.level_note.text()
+            dialog.beam_unit.setCurrentIndex(dialog.beam_unit.findData("energy"))
+            dialog.copy_record.click()
+            assert dialog.beam_unit.currentData() == "wavelength"
+            assert float(dialog.beam.text()) == .125 and float(dialog.incidence.text()) == .32
+            assert float(dialog.exit.text()) == 0 and not dialog.support.currentData()
+            assert "Born" in dialog.level_note.text()
+            return 0
+
+        monkeypatch.setattr(PredictSubstrateDialog, "exec_", copy)
+        page.edit_predict_cut()
+        assert page.session.model == initial
+
+        def accept(dialog):
+            copy(dialog)
+            return 1
+
+        monkeypatch.setattr(PredictSubstrateDialog, "exec_", accept)
+        page.edit_predict_cut()
+        assert cut_geometry(page.session.model)[0] == pytest.approx(2 * np.pi / .125 * np.sin(np.deg2rad(.32)))
+        saved = page.project_state()
+        assert page.open_curve(_fit_input(tmp_path / "other_fit_input.dat"))
+        def other(dialog):
+            assert dialog.copy_record.isHidden() and "0.32" not in dialog.record_note.text()
+            return 0
+        monkeypatch.setattr(PredictSubstrateDialog, "exec_", other)
+        page.edit_predict_cut()
+        assert not page.apply_project_state(saved)
+        assert page.session.model.globals["alpha_i"].value == .32
+        def reopened(dialog):
+            assert "0.32°" in dialog.record_note.text()
+            assert float(dialog.incidence.text()) == .32 and float(dialog.beam.text()) == .125
+            return 0
+        monkeypatch.setattr(PredictSubstrateDialog, "exec_", reopened)
+        page.edit_predict_cut()
+    finally:
+        window.close()

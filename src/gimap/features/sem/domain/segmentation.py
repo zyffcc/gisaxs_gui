@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from concurrent.futures import CancelledError
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import heapq
 import math
 
@@ -113,6 +113,71 @@ def _perimeter(mask):
     return float(lookup[codes].sum())
 
 
+SCALE_BAR_PAD_ALONG = 0.05
+SCALE_BAR_PAD_ACROSS = 0.3
+"""The region about a measured scale bar reaches this share of the bar's length beyond its ends and to either side of
+it (at least 5 pixels): enough for the label written above or below a bar, as microscopes place it."""
+SCALE_BAR_CORE_ACROSS = 0.05
+"""The bar itself: this share of its length to either side of it (at least 5 pixels), and the ends as above."""
+SPARE_CIRCULARITY = 0.8
+SPARE_AREA_SHARE = 0.5
+"""In the region but clear of the bar itself, an object with at least this circularity and at least this share of the
+median area of the particles accepted elsewhere is a particle, not part of the label: label characters are below
+circularity 0.5, except a decimal point, which is smaller than a quarter of the largest character."""
+
+
+def scale_bar_region(settings: SemExtractionSettings):
+    """``(x0, y0, x1, y1)`` in original pixels about the scale bar measured on the image, or None (no bar measured, or
+    its exclusion switched off)."""
+    ends = settings.scale_bar_endpoints_px
+    if not settings.exclude_scale_bar or not ends:
+        return None
+    ax, ay, bx, by = (float(value) for value in ends)
+    length = math.hypot(bx - ax, by - ay)
+    along, across = max(5.0, SCALE_BAR_PAD_ALONG * length), max(5.0, SCALE_BAR_PAD_ACROSS * length)
+    pad_x, pad_y = (along, across) if abs(bx - ax) >= abs(by - ay) else (across, along)
+    return min(ax, bx) - pad_x, min(ay, by) - pad_y, max(ax, bx) + pad_x, max(ay, by) + pad_y
+
+
+def scale_bar_core(settings: SemExtractionSettings):
+    """``(x0, y0, x1, y1)`` of the measured bar itself (``SCALE_BAR_CORE_ACROSS``), or None as ``scale_bar_region``."""
+    region = scale_bar_region(settings)
+    if region is None:
+        return None
+    ax, ay, bx, by = (float(value) for value in settings.scale_bar_endpoints_px)
+    length = math.hypot(bx - ax, by - ay)
+    across = max(5.0, SCALE_BAR_CORE_ACROSS * length)
+    if abs(bx - ax) >= abs(by - ay):
+        return region[0], min(ay, by) - across, region[2], max(ay, by) + across
+    return min(ax, bx) - across, region[1], max(ax, bx) + across, region[3]
+
+
+def spare_round_particles(particles, candidates) -> tuple[list, int]:
+    """Keep the objects of ``candidates`` (indices: about the scale bar, clear of the bar itself) that are round and
+    particle-sized (``SPARE_CIRCULARITY``, ``SPARE_AREA_SHARE``); with fewer than 3 particles accepted elsewhere
+    there is no size to compare with and none is kept. Returns the particles and how many were kept."""
+    elsewhere = [particle.area_px for particle in particles if particle.accepted]
+    if not candidates or len(elsewhere) < 3:
+        return list(particles), 0
+    least, out, spared = SPARE_AREA_SHARE * float(np.median(elsewhere)), list(particles), 0
+    for index in candidates:
+        particle = out[index]
+        if particle.circularity >= SPARE_CIRCULARITY and particle.area_px >= least:
+            reasons = [reason for reason in particle.rejection_reason.split(";") if reason and reason != "at_scale_bar"]
+            out[index] = replace(particle, accepted=not reasons, rejection_reason=";".join(reasons))
+            spared += 1
+    return out, spared
+
+
+def meets_region(bounds, x0: int, y0: int, region) -> bool:
+    """The pixel box of an object (``bounds`` in the cropped image offset by ``x0``, ``y0``) meets ``region``."""
+    if region is None:
+        return False
+    rows, columns = bounds
+    return (columns.start + x0 < region[2] and columns.stop + x0 > region[0]
+            and rows.start + y0 < region[3] and rows.stop + y0 > region[1])
+
+
 def extract_particles(image: SemImage, settings: SemExtractionSettings, *, cancelled=None) -> SemMeasurements:
     _check_cancelled(cancelled)
     raw = image.image
@@ -128,6 +193,7 @@ def extract_particles(image: SemImage, settings: SemExtractionSettings, *, cance
     _check_cancelled(cancelled)
     particles = []
     nmpp = float(settings.nm_per_pixel)
+    bar, core, near_bar = scale_bar_region(settings), scale_bar_core(settings), []
     for label, bounds in enumerate(ndimage.find_objects(labels), 1):
         _check_cancelled(cancelled)
         if bounds is None:
@@ -142,6 +208,10 @@ def extract_particles(image: SemImage, settings: SemExtractionSettings, *, cance
         reasons = []
         if settings.exclude_border and border:
             reasons.append("touches_roi_border")
+        if meets_region(bounds, x0, y0, bar):
+            reasons.append("at_scale_bar")
+            if not meets_region(bounds, x0, y0, core):
+                near_bar.append(len(particles))
         if area < settings.min_area_px:
             reasons.append("area_below_minimum")
         if settings.max_area_px is not None and area > settings.max_area_px:
@@ -156,6 +226,7 @@ def extract_particles(image: SemImage, settings: SemExtractionSettings, *, cance
             centroid_y_px=float(rows.mean() + bounds[0].start + y0 + 0.5),
             circularity=circularity, accepted=not reasons, rejection_reason=";".join(reasons),
         ))
+    particles, spared = spare_round_particles(particles, near_bar)
     _check_cancelled(cancelled)
     full_labels = np.zeros(raw.shape, np.int32)
     full_labels[y0:y1, x0:x1] = labels
@@ -166,7 +237,8 @@ def extract_particles(image: SemImage, settings: SemExtractionSettings, *, cance
                      "radius_definition": "sqrt(area_px/pi) * nm_per_pixel",
                      "centroid_convention": "pixel corners integer; pixel centers x=column+0.5,y=row+0.5",
                      "perimeter_method": "marching_squares_halfway_contour",
-                     "segmentation_method": "inverse_distance_marker_watershed" if settings.split_touching else "8_connected_components"})
+                     "segmentation_method": "inverse_distance_marker_watershed" if settings.split_touching else "8_connected_components",
+                     "kept_near_scale_bar": spared})
     result = SemMeasurements(
         radius_nm=np.asarray(accepted), particles=tuple(particles),
         source={"path": image.source_path, "kind": "sem_image", **dict(image.metadata)},

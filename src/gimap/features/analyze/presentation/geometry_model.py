@@ -12,6 +12,7 @@ its own centre.
 from __future__ import annotations
 
 from dataclasses import asdict, replace
+from pathlib import Path
 from typing import Any, Optional
 
 from src.gimap.shared.geometry.instrument_profile import OTHER_SCALE_SETUP
@@ -171,12 +172,18 @@ class GeometryModelMixin:
 
     # -- profiles ----------------------------------------------------------------------
 
+    def poni_profile(self, name):
+        """The chosen file-backed profile, including ones from older settings."""
+        profile = self._profiles.find(name) if name and self._profiles else None
+        return profile if profile and profile.from_poni_file else None
+
     def set_profile(self, name: Optional[str]) -> None:
         if (name or None) != self.state.profile_name:
             self.state.forced_shapes = ()  # “Use Anyway” applied to the previous profile
             norm = self.state.corrections.normalisation
             if name and norm.standard_calibration and name != norm.standard_calibration["instrument_profile"]:
                 self.set_normalisation(replace(norm, absolute_factor=None, standard_calibration=None))
+        self.state.frame_profile = None
         self.state.profile_name = name or None
 
     def absolute_scale_profile(self) -> InstrumentProfile:
@@ -227,10 +234,10 @@ class GeometryModelMixin:
                 self.set_profile(profile.name)  # the sibling geometry is now a named, saved instrument
         self.set_normalisation(norm)
 
-    def profile_names(self) -> list[str]:
+    def profile_names(self, *, automatic_only: bool = False) -> list[str]:
         if self._profiles is None:
             return []
-        return [profile.name for profile in self._profiles.load_all()]
+        return [profile.name for profile in self._profiles.load_all() if not automatic_only or not profile.manual_only]
 
     def detector_response(self) -> DetectorResponse:
         profile = None
@@ -254,6 +261,23 @@ class GeometryModelMixin:
         self._profiles.save(replace(profile, detector_response=response))
         self.state.corrections = replace(self.state.corrections, use_profile_response=True, **asdict(DetectorResponse()))
 
+    def profile_change(self, name: str, geometry: DetectorGeometry) -> str:
+        """What saving ``geometry`` as the saved profile ``name`` would change of it (distance, beam centre,
+        wavelength: “distance 811.8 → 810.4 mm”), or ``""`` (no such profile, or nothing beyond rounding)."""
+        existing = self._profiles.find(name) if name and self._profiles is not None else None
+        if existing is None:
+            return ""
+        old, parts = existing.geometry, []
+        if abs(old.distance_m - geometry.distance_m) > 1e-4 * old.distance_m:
+            parts.append(f"distance {old.distance_m * 1e3:.1f} → {geometry.distance_m * 1e3:.1f} mm")
+        if max(abs(old.beam_center_x_px - geometry.beam_center_x_px),
+               abs(old.beam_center_y_px - geometry.beam_center_y_px)) > 0.5:
+            parts.append(f"beam centre ({old.beam_center_x_px:.1f}, {old.beam_center_y_px:.1f}) → "
+                         f"({geometry.beam_center_x_px:.1f}, {geometry.beam_center_y_px:.1f}) px")
+        if abs(old.wavelength_angstrom - geometry.wavelength_angstrom) > 1e-5 * old.wavelength_angstrom:
+            parts.append(f"λ {old.wavelength_angstrom:.5g} → {geometry.wavelength_angstrom:.5g} Å")
+        return ", ".join(parts)
+
     def suggested_profile_name(self) -> str:
         analysis = self.state.analysis
         if analysis is None:
@@ -269,7 +293,7 @@ class GeometryModelMixin:
         return geometry_from_fitting_settings(self._read_setting, analysis.shape[0])
 
     def save_profile(self, name: str, geometry: DetectorGeometry, *, source: str, dropped_tilt=None,
-                     sample_roll_measurement=None) -> InstrumentProfile:
+                     sample_roll_measurement=None, poni_reference=None) -> InstrumentProfile:
         """Save ``geometry`` as the profile of the frame shown. The geometry just saved is then the one used:
         a beam centre set earlier in this session for frames of this shape (dragged, typed, or refined by an
         automatic analysis) is forgotten, or it would silently replace the centre saved here. A session
@@ -286,8 +310,10 @@ class GeometryModelMixin:
             source=self._linked_source(source),
             dropped_tilt=dropped_tilt,
             detector_response=None if preserve_response else self.detector_response(),
-            sample_roll_measurement=sample_roll_measurement,
+            sample_roll_measurement=sample_roll_measurement, poni_reference=poni_reference,
+            confirmed_folder=Path(analysis.path).parent if analysis is not None and poni_reference else None,
         )
+        self.state.frame_profile = None
         self.state.profile_name = None  # let the new profile match automatically
         held = self.state.beam_center_shape
         if held is None or analysis is None or tuple(held) == tuple(int(value) for value in analysis.shape):
@@ -303,6 +329,16 @@ class GeometryModelMixin:
             named = resolution.profile.source.split(": ", 1)[-1]
             return source if named in source else f"{source} · from {resolution.profile.source}"
         return source
+
+    def confirm_profile_folder(self, name: str, folder) -> Optional[InstrumentProfile]:
+        """The calibration ``name`` is confirmed for the frames of ``folder`` too (saved with the profile, so it is
+        matched there without asking from now on). ``None``: there is no such profile."""
+        profile = self._profiles.find(name) if name and self._profiles is not None else None
+        if profile is None:
+            return None
+        profile = profile.with_folder(folder)
+        self._profiles.save(profile)
+        return profile
 
     def delete_profile(self, name: str) -> bool:
         if self._profiles is None or not self._profiles.delete(name):

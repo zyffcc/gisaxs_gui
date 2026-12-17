@@ -17,6 +17,7 @@ calibration comes from (the file and the instrument profile), the mask and the c
 
 from __future__ import annotations
 
+import math
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,15 +46,22 @@ def profile_source(actor: str, origin: str, path: Optional[str] = None) -> str:
 
 def file_geometry(path: str, info: dict, pixel_um: Optional[float]) -> dict:
     """The inspected file in the calibration record format used throughout a batch."""
+    pixels = [(info.get(key) or 0) * 1e6 or pixel_um for key in ("pixel_size_x_m", "pixel_size_y_m")]
     if info.get("kind") == "GIMaP calibration":
-        return {key: value for key, value in info.items() if key != "kind"}
+        result = {key: value for key, value in info.items() if key != "kind"}
+        tilt = result.get("detector_tilt")
+        if tilt and all(key in tilt for key in ("rot1_rad", "rot2_rad", "rot3_rad")):
+            result["rotations_deg"] = [math.degrees(tilt[f"rot{i}_rad"]) for i in (1, 2, 3)]
+        result.update(beam_center_px=[info["beam_center_x_px"], info["beam_center_y_px"]], pixel_size_um=pixels)
+        return result
     return {
         "distance_mm": info["distance_mm"],
         "beam_center_px": [info["beam_center_x_px"], info["beam_center_y_px"]],
         "wavelength_angstrom": info.get("wavelength_angstrom"),
         "energy_kev": info.get("energy_kev"),
-        "pixel_size_um": [pixel_um, pixel_um] if pixel_um else None,
+        "pixel_size_um": pixels if all(pixels) else None,
         "source_image": path,
+        **({"poni_reference": dict(info["poni_reference"])} if info.get("poni_reference") else {}),
         "shape": None,
         "from_file": True,
         "detector_tilt": info.get("detector_tilt"),
@@ -108,6 +116,7 @@ def mask_record(record: Optional[dict], mask_path: Optional[str] = None) -> dict
         "file": _existing(path) if (image or shapes) else None,
         "kind": kind,
         "masked_pixels": record.get("drawn_mask_pixels"),
+        "before_corrections": record.get("user_mask_before_corrections"),
         "bad_pixels_left_out": record.get("bad_pixels_left_out"),
     }
 
@@ -125,9 +134,24 @@ def input_files(report: dict, record: Optional[dict]) -> dict:
             seen.append(str(path))
     corrections = record.get("corrections") or {}
     calibration = report.get("calibration") or {}
+    path = calibration.get("calibration_file") or calibration.get("source_image")
+    reference = calibration.get("poni_reference") or {}
+    # The captured reference identifies the input even if a link now leads elsewhere.
+    calibration_file = dict(reference) if path and reference.get("sha256") else _existing(path)
+    if not path:
+        # A manually loaded or adjacent .poni can arrive via an instrument profile.
+        # Use the digest captured with the frame, even when the file has since changed.
+        files = (record.get("incidence_measurement") or {}).get("calibration_files")
+        if isinstance(files, dict) and len(files) == 1:
+            ref = next(iter(files.values()))
+            if isinstance(ref, dict) and all(ref.get(k) for k in ("file", "path", "sha256")):
+                calibration_file = dict(ref)
+        saved = (report.get("geometry") or {}).get("poni_reference") or {}
+        if all(saved.get(k) for k in ("file", "path", "sha256")):
+            calibration_file = dict(saved)
     return {
         "frame": [file_record(path) for path in seen],
-        "calibration": _existing(calibration.get("calibration_file") or calibration.get("source_image")),
+        "calibration": calibration_file,
         "mask": _existing(corrections.get("mask_path")),
         "mask_sources": [file_record(source) for source in corrections.get("mask_sources") or ()],
         "background": _existing(corrections.get("background_path")),
@@ -163,6 +187,10 @@ def mask_lines(mask: dict) -> list[str]:
         path = file.get("path") or file.get("file")
         label = f"`{path}`" if path else "Analyze user mask"
         lines = [f"- mask applied: {label} ({mask.get('kind')}{pixels}{digest})"]
+        coverage = mask.get("before_corrections")
+        if coverage:
+            lines.append(f"- before corrections, {coverage['already_excluded']} marked pixels already excluded, "
+                         f"{coverage['newly_excluded']} more excluded by the combined user mask")
     else:
         lines = ["- mask applied: none (no mask file was given)"]
     bad = mask.get("bad_pixels_left_out")

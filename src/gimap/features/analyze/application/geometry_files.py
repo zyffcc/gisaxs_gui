@@ -21,13 +21,13 @@ from __future__ import annotations
 
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Optional
 
 from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile
-from src.gimap.shared.geometry.poni import PoniFile, format_poni, read_poni
-from src.gimap.shared.reproduction import file_reference
+from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS, PoniFile, format_poni, read_poni
+from src.gimap.shared.file_digest import captured_file
 
 PIXEL_TOLERANCE = 0.01
 """A ``.poni`` whose pixel size differs from the frame header's by more than this share is for another detector."""
@@ -54,13 +54,9 @@ _PONI_LISTINGS: dict[str, tuple[float, int, list, float]] = {}
 
 def geometry_references(resolution):
     """Source calibration when it is available. The profile's complete values survive removal of that file."""
-    source = resolution.profile.source if resolution.profile else ""
-    for template in (SIBLING_SOURCE, LOADED_SOURCE):
-        prefix = template.partition("{path}")[0]
-        if source.startswith(prefix):
-            path = source[len(prefix):]
-            if resolution.how == "file" or Path(path).is_file():
-                return {path: file_reference(path)}
+    ref = resolution.profile.poni_reference if resolution.profile else None
+    if ref and ref.get("path") and ref.get("sha256"):
+        return {ref["path"]: dict(ref)}
     return {}
 
 
@@ -71,9 +67,14 @@ def _shape_text(shape) -> str:
 def read_poni_file(path, *, frame_shape=None) -> PoniFile:
     """The ``.poni`` at ``path`` (``ValueError`` when it is no geometry file; ``OSError`` when unreadable)."""
     raw = Path(path).read_bytes()
+    return _parse_poni(raw, captured_file(path, raw), frame_shape)
+
+
+def _parse_poni(raw, reference, frame_shape):
     for encoding in POSSIBLE_ENCODINGS:
         try:
-            return read_poni(raw.decode(encoding), frame_shape=frame_shape)
+            poni = read_poni(raw.decode(encoding), frame_shape=frame_shape)
+            return replace(poni, reference=reference)
         except UnicodeDecodeError:
             continue
     raise ValueError("The .poni file is not a text file.")
@@ -100,16 +101,21 @@ def poni_profile(
     if not poni.wavelength_angstrom and not wavelength_angstrom:
         raise ValueError(NO_WAVELENGTH)
     geometry = poni.geometry(wavelength_angstrom=wavelength_angstrom, incidence_deg=incidence_deg)
+    source = source_template.format(path=str(path))
+    if poni.insufficient_support:
+        source += " · " + UNVERIFIED_RINGS
     return InstrumentProfile(
-        name=name, geometry=geometry, detector_name=detector_name, sample_roll_measurement=poni.sample_roll_measurement,
+        name=name, geometry=geometry, detector_name=detector_name, poni_reference=poni.reference, sample_roll_measurement=poni.sample_roll_measurement,
         detector_shape=tuple(int(v) for v in shape[:2]) if shape is not None else poni.shape,
-        source=source_template.format(path=str(path)), dropped_tilt=poni.tilt if poni.tilted else None,
+        source=source, dropped_tilt=poni.tilt if poni.tilted else None,
     )
 
 
 def write_poni_file(geometry: DetectorGeometry, path, *, shape=None, source: str = "", sample_roll_measurement=None) -> Path:
     """Write ``geometry`` as a ``.poni`` (version 2.1) at ``path``; returns the path."""
     comments = ("Written by GIMaP (Analyze ▸ Geometry ▸ Export .poni…)",) + ((f"Geometry: {source}",) if source else ())
+    if UNVERIFIED_RINGS in source:
+        comments += (UNVERIFIED_RINGS,)
     target = Path(path)
     target.write_text(format_poni(geometry, shape=shape, comments=comments,
                                   sample_roll_measurement=sample_roll_measurement), encoding="utf-8")
@@ -142,6 +148,21 @@ def _poni_files(folder: Path) -> list:
     return found
 
 
+def local_ponis(folder: Path) -> tuple[Path, ...]:
+    """Distinct targets, including unreadable candidates so they cannot make a choice for us."""
+    found = {}
+    try:
+        for path in _poni_files(folder):
+            try:
+                target = path.resolve(strict=True)
+            except (OSError, RuntimeError):
+                target = path
+            found.setdefault(target, path)
+    except OSError:
+        return ()
+    return tuple(found.values())
+
+
 def sibling_poni(frame_path) -> Optional[Path]:
     """The ``.poni`` beside a frame (see the module docstring), or ``None``."""
     frame = Path(frame_path)
@@ -169,9 +190,11 @@ class _Cached:
 class SiblingPoni:
     """``(frame_path, shape, pixel_size_m, detector_name)`` → the profile of the ``.poni`` beside the frame, or
     ``None`` (no file, no wavelength, or one that does not fit the frame). The file read last is kept until its
-    folder or the file changes."""
+    folder or the file changes. ``selected``: this ``.poni`` instead of the one found beside the frame (the
+    calibration chosen for a folder in Batch Export)."""
 
-    def __init__(self) -> None:
+    def __init__(self, selected=None) -> None:
+        self._selected = Path(selected) if selected else None
         self._cache: dict[str, _Cached] = {}
 
     def _read(self, frame_path, shape) -> tuple[Optional[Path], Optional[PoniFile]]:
@@ -180,10 +203,10 @@ class SiblingPoni:
             stamp = (os.stat(folder).st_mtime_ns, tuple(shape))
         except OSError:
             return None, None
-        path = sibling_poni(frame_path)
+        path = self._selected or sibling_poni(frame_path)
         if path is not None:
             try:
-                stamp += (path.name, os.stat(path).st_mtime_ns)
+                stamp += (str(path), os.stat(path).st_mtime_ns)
             except OSError:
                 return None, None
         key = f"{folder}|{Path(frame_path).stem}"

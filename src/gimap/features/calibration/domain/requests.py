@@ -23,6 +23,8 @@ class CalibrationRequest:
     energy_source: str = ""
     """Where the energy came from (``file header``, ``entered by user`` …), written into the result's metadata."""
 
+    pixel_size_source: str = ""
+
     def algorithm_options(self) -> dict:
         return {
             "energy_kev": self.energy_kev,
@@ -35,4 +37,5 @@ class CalibrationRequest:
             "tilt": self.tilt,
             "rot3_deg": self.rot3_deg,
             "energy_source": self.energy_source,
+            **({"pixel_size_source": self.pixel_size_source} if self.pixel_size_source else {}),
         }

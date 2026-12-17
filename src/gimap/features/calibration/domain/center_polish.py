@@ -23,7 +23,7 @@ LIMIT = 4
 MIN_RADIUS_PX = 40
 
 
-def _sharpness(analysis: AnalysisImage):
+def _sharpness(analysis: AnalysisImage, scale):
     valid = analysis.valid
     if not np.any(valid):
         return None
@@ -35,7 +35,7 @@ def _sharpness(analysis: AnalysisImage):
     rows, cols = rows.astype(np.float64), cols.astype(np.float64)
 
     def score(x: float, y: float) -> float:
-        bins = np.hypot(cols - x, rows - y).astype(np.int64)
+        bins = np.hypot((cols - x) * scale[0], (rows - y) * scale[1]).astype(np.int64)
         profile = np.bincount(bins, weights=weights)
         detail = profile - gaussian_filter1d(profile, 6.0)
         detail[:MIN_RADIUS_PX] = 0.0
@@ -44,9 +44,9 @@ def _sharpness(analysis: AnalysisImage):
     return score
 
 
-def polished_centers(analysis: AnalysisImage, centers: list[CenterProposal]) -> list[CenterProposal]:
+def polished_centers(analysis: AnalysisImage, centers: list[CenterProposal], scale=(1., 1.)) -> list[CenterProposal]:
     """Polished copies of the leading arc proposals (none that lands on a proposal already there)."""
-    score = _sharpness(analysis)
+    score = _sharpness(analysis, scale)
     if score is None:
         return []
     added: list[CenterProposal] = []

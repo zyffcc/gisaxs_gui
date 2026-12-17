@@ -199,3 +199,85 @@ def test_a_file_that_is_not_a_project_is_refused(tmp_path) -> None:
     path.write_text(json.dumps({"format": "something else"}), encoding="utf-8")
     with pytest.raises(ValueError, match="not a GIMaP project"):
         project.read(path)
+
+
+def test_reopen_uses_saved_geometry_despite_local_profile_with_same_name(tmp_path):
+    from dataclasses import replace
+    from src.gimap.shared.geometry import InstrumentProfile
+    from src.gimap.features.analyze.application import settings_record
+
+    window = _window()
+    try:
+        page = window.components.analyze_page
+        vm = page.view_model
+        local = vm._profiles.find("GALAXI")
+        snapshot = replace(local, geometry=replace(local.geometry, distance_m=2.75))
+        settings = replace(vm.current_settings(), profile_name=local.name, profile=snapshot)
+        record = {"files": [str(GALAXI)], "settings": settings_record(settings)}
+        for _ in range(2):
+            notes = page.apply_project_state(record)
+            assert page.tasks.wait(30)
+            assert any("different local profile" in n for n in notes)
+            assert vm.state.analysis.geometry.distance_m == pytest.approx(2.75)
+            assert vm._profiles.find(local.name) == local
+            assert len(vm._profiles.load_all()) == 2
+            copy = vm.current_settings().profile
+            assert copy.name != local.name and copy.manual_only
+            restored = InstrumentProfile.from_dict(copy.to_dict())
+            assert restored.match_score(detector_name=None, shape=local.detector_shape) == 0
+            assert vm._profiles.match(detector_name=None, shape=local.detector_shape) == local
+    finally:
+        window.close()
+
+
+def test_recovery_hint_for_incomplete_project_keeps_current_work(tmp_path, monkeypatch):
+    from src.gimap.app import menus
+    window = _window()
+    try:
+        warnings = []
+        monkeypatch.setattr(menus, "warn", lambda _parent, _title, text: warnings.append(text))
+        broken = tmp_path / "interrupted.gimap"
+        broken.write_text('{"format": "gimap-project", "version":', encoding="utf-8")
+        before = broken.read_bytes()
+        assert not window.menus.open_project(broken)
+        assert "original frames" in warnings[0] and "new name" in warnings[0]
+        assert broken.read_bytes() == before and not window.menus.project_path
+    finally:
+        window.close()
+
+
+def test_project_follows_link_to_selected_source_and_preserves_frame_subset(tmp_path):
+    import h5py
+    import numpy as np
+    from src.gimap.features.analyze.presentation.frame_selection import FrameSelection
+
+    real = tmp_path / "source"
+    real.mkdir()
+    alias = tmp_path / "link"
+    try:
+        alias.symlink_to(real, target_is_directory=True)
+    except OSError:
+        pytest.skip("No permission to create directory links")
+    for name in ("first.h5", "second.h5"):
+        with h5py.File(real / name, "w") as store:
+            store["entry/data/data"] = np.ones((5, 64, 64), dtype=np.int32)
+    first, second = (str(alias / name) for name in ("first.h5", "second.h5"))
+    state = {"files": [first, second], "current": 1, "frame": 3,
+             "import_selections": {second: FrameSelection.explicit([1, 3]).to_record()}}
+    window = _window()
+    try:
+        page = window.components.analyze_page
+        vm = page.view_model
+        notes = page.apply_project_state(state)
+        assert page.tasks.wait(30)
+        assert vm.current_path.resolve() == (real / "second.h5").resolve(), notes
+        assert vm.state.frame_index == 3
+        assert list(vm.selected_frame_indices(vm.current_path)) == [1, 3]
+        assert not any("unavailable" in note for note in notes)
+        state["files"][1] = str(alias / "absent.h5")
+        notes = page.apply_project_state(state)
+        assert page.tasks.wait(30)
+        assert any("unavailable" in note for note in notes)
+        assert vm.current_path.resolve() == (real / "first.h5").resolve()
+    finally:
+        window.close()

@@ -14,7 +14,8 @@ from typing import Callable, Optional
 
 import numpy as np
 from PyQt5 import sip
-from PyQt5.QtCore import QRectF, Qt, pyqtSignal
+from PyQt5.QtCore import QRectF, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QCursor
 from PyQt5.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -56,11 +57,12 @@ class DetectorView(QWidget):
     value_label = "I"
     """What the colour bar shows in linear display; a page that shows something else names it before ``set_image``."""
 
-    def __init__(self, parent: Optional[QWidget] = None):
+    def __init__(self, parent: Optional[QWidget] = None, *, single_click: bool = False):
         import pyqtgraph as pg
 
         super().__init__(parent)
         self.setObjectName("detectorView")
+        self._single_click = single_click
         self._data: Optional[np.ndarray] = None
         self._valid: Optional[np.ndarray] = None
         self._rect: Optional[tuple[float, float, float, float]] = None
@@ -85,7 +87,7 @@ class DetectorView(QWidget):
         self.colormap_combo = QComboBox(self)
         self.colormap_combo.addItems(COLORMAPS)
         self.colormap_combo.setToolTip("Colour map")
-        self.levels = LevelControl(self)
+        self.levels = LevelControl(self, intensities=lambda: (self._data, self._valid))
         self.auto_levels_button = self.levels.make_button(self, self.auto_levels)
         self.fit_button = QToolButton(self)
         self.fit_button.setText("Fit view")
@@ -116,7 +118,6 @@ class DetectorView(QWidget):
         for side in ("left", "bottom"):
             # Units are in the axis label (Å⁻¹, pixel); never rescale them to "x0.001".
             self.plot.getAxis(side).enableAutoSIPrefix(False)
-            self.plot.getAxis(side).setStyle(showValues=False)  # no tick values before the first frame (set_image)
         self.plot.getAxis("bottom").tickSpacing = roomy_ticks(self.plot.getAxis("bottom"))  # labels never run together
         self.image_item = _image_item_class()(axisOrder="row-major")
         self.image_item.setAutoDownsample(True)
@@ -124,6 +125,7 @@ class DetectorView(QWidget):
         self._clip = ImageClip(self.image_item, self.view_box)  # a large picture: the part in view (image_clip.py)
         self.color_bar = level_bar(self.image_item)  # a histogram with absolute handles (components/levels.py)
         self.graphics.addItem(self.color_bar, row=0, col=1)
+        self._axis_values(False)
         self.color_bar.edited.levels.connect(lambda low, high: self.levels.edited(low, high, self.log_check.isChecked()))
         self.levels.changed.connect(self._apply_levels)
         self.marks.track("colorbar", self.color_bar)
@@ -198,8 +200,6 @@ class DetectorView(QWidget):
         self.graphics.scene().sigMouseClicked.connect(self._mouse_clicked)
         self.set_colormap(self.colormap_combo.currentText())
 
-    # -- image -----------------------------------------------------------------------
-
     def set_image(
         self,
         data: np.ndarray,
@@ -239,13 +239,19 @@ class DetectorView(QWidget):
         self.title_label.setText(title)
         self._idle_readout()
         self._redraw(keep_view=keep_view)
+        if self.graphics.viewport().underMouse():
+            QTimer.singleShot(0, self._refresh_cursor)
+
+    def _refresh_cursor(self) -> None:
+        viewport = self.graphics.viewport()
+        if viewport.underMouse() and self.isVisible():
+            self._mouse_moved(self.graphics.mapToScene(viewport.mapFromGlobal(QCursor.pos())))
 
     def clear(self) -> None:
         self._data = None
         self._valid = None
         self._clip.clear()
         self.image_item.clear()
-        self.color_bar.plot.setData([], [])  # no histogram and no tick values of the frame before
         self._axis_values(False)
         self.clear_overlays()
         self.hide_labels()
@@ -260,6 +266,7 @@ class DetectorView(QWidget):
         self.readout_label.setToolTip(tr(READOUT_HINT))
 
     def _axis_values(self, shown: bool) -> None:
+        self.color_bar.show_values(shown)
         for side in ("left", "bottom"):
             self.plot.getAxis(side).setStyle(showValues=shown)
 
@@ -586,7 +593,7 @@ class DetectorView(QWidget):
             self.set_pick_mode(False)
             self.beamCenterMoved.emit(float(point.x()), float(point.y()))
             return
-        if event.double():
+        if event.double() or (self._single_click and self.view_box.sceneBoundingRect().contains(event.scenePos())):
             self.positionClicked.emit(float(point.x()), float(point.y()))
 
 

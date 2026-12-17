@@ -133,11 +133,49 @@ SHELL_ZH = {
     "Loaded {name}": "已载入 {name}",
     "Some workspaces could not start: {error}": "部分工作区无法启动：{error}",
     "Fitting is still starting; try again in a moment.": "拟合还在启动；请稍后再试。",
+    # What the start found in the user data folder (app/bootstrap.py)
+    "GIMaP cannot write to its user data folder ({folder}). Changes to settings, instrument profiles and the session "
+    "are not saved.":
+        "GIMaP 无法写入用户数据文件夹（{folder}）。对设置、仪器配置和会话的修改不会保存。",
+    "settings.json was saved by a newer GIMaP. This version starts with its default settings, leaves that file as it "
+    "is and does not save settings changed now.":
+        "settings.json 由更新版本的 GIMaP 保存。本版本以默认设置启动，不改动那个文件，现在修改的设置也不会保存。",
+    "The instrument profiles were saved by a newer GIMaP. This version neither reads nor changes them; profiles made "
+    "now are not saved.":
+        "仪器配置由更新版本的 GIMaP 保存。本版本既不读取也不改动它们；现在新建的配置不会保存。",
+    "The instrument profiles could not be read and were kept as {kept} in the user data folder. GIMaP started without "
+    "saved profiles: check the geometry before analysis.":
+        "仪器配置无法读取，已在用户数据文件夹中另存为 {kept}。GIMaP 在没有已存配置的情况下启动：分析前请核对几何。",
+    "The instrument profiles could not be opened ({reason}). GIMaP started without them and leaves the file as it is; "
+    "profiles made now are not saved. Check the geometry before analysis.":
+        "无法打开仪器配置（{reason}）。GIMaP 在没有这些配置的情况下启动，不改动该文件；现在新建的配置不会保存。分析前请核对几何。",
+    "The instrument profiles could not be read. GIMaP started without them and leaves the file as it is; profiles "
+    "made now are not saved. Check the geometry before analysis.":
+        "仪器配置无法读取。GIMaP 在没有这些配置的情况下启动，不改动该文件；现在新建的配置不会保存。分析前请核对几何。",
+    "The last session could not be read and was kept as {kept}. GIMaP started with a new session.":
+        "上次的会话无法读取，已另存为 {kept}。GIMaP 以新会话启动。",
+    "The last session could not be opened ({reason}). GIMaP started with a new session.":
+        "无法打开上次的会话（{reason}）。GIMaP 以新会话启动。",
+    "Could not read settings.json. Defaults are in use. Check the user data folder and verify geometry before analysis.":
+        "无法读取 settings.json，当前使用默认设置。请检查用户数据文件夹，并在分析前核对几何。",
+    "{name} appears incomplete. Try a backup or open the original frames and calibration. "
+    "Save the rebuilt project under a new name.":
+        "{name} 可能不完整。请尝试打开备份，或用原始帧和标定文件重新开始。请换个名称保存重建的项目。",
+    "Using the project's geometry “{name}”. It will not be matched automatically to other frames.":
+        "已采用项目保存的几何“{name}”。其他帧不会自动匹配到此配置。",
+    "Using project geometry “{copy}”. The different local profile “{name}” is unchanged.":
+        "已采用项目保存的几何“{copy}”。本机同名配置“{name}”的内容不同，已保留原样。",
     "not a GIMaP project": "不是 GIMaP 项目",
     "made by a newer GIMaP": "由更新版本的 GIMaP 创建",
     "JSON Files (*.json);;All Files (*)": "JSON 文件 (*.json);;所有文件 (*)",
     "GIMaP project (*.gimap);;All files (*)": "GIMaP 项目 (*.gimap);;所有文件 (*)",
     "Opened the project {name}.": "已打开项目 {name}。",
+    "&Close Project": "关闭项目(&C)",
+    "Close Project": "关闭项目",
+    "Close the frames, curves, series and comparisons: every page as it starts (unsaved work is asked about)":
+        "关闭帧、曲线、序列和比较：每个页面回到刚启动时的样子（未保存的工作会先询问）",
+    "Stop {jobs} first, then close the project.": "请先停止{jobs}，再关闭项目。",
+    "Closed the project. Open frames, a curve or a project to start again.": "已关闭项目。打开帧、曲线或项目即可重新开始。",
     "Opened the project {name}: {notes}": "已打开项目 {name}：{notes}",
     "&Yes": "是(&Y)",
     "&No": "否(&N)",
@@ -165,8 +203,6 @@ SHELL_ZH = {
     "{names} and {n} more": "{names}，另有 {n} 个",
     "{notes} … and {n} more": "{notes}……另有 {n} 条",
     "Details…": "详情…",
-    "The project keeps the paths as they were saved. If the data moved, open it from its new place and save the project; saving now would write the project without what is missing.":
-        "项目按保存时的路径记录数据。如果数据移动了，请从新位置打开数据后再保存项目；现在保存，写入的项目里就不再有缺失的部分。",
     "No longer there ({count}):": "已经不在原处（{count} 个）：",
     "What the pages could not restore:": "各页面未能恢复的内容：",
     "No such file or directory": "没有这个文件或文件夹",

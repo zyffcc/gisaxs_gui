@@ -61,8 +61,14 @@ def structural_results(report):
     return dict(angles=angles, assignments=peaks, orientation=orientation, cells=cells)
 
 
-def compare_archive(actual, expected, *, path=()):
-    """Keep categorical outputs exact. Floating-point tolerances below apply only across platforms."""
+def compare_archive(actual, expected, *, path=(), elsewhere=()):
+    """Keep categorical outputs exact. Floating-point tolerances below apply only across platforms. ``elsewhere``:
+    orientation fields of the archive refreshed on another platform, which the archive platform checks to 1e-8."""
+    if ARCHIVE_PLATFORM and elsewhere:
+        actual, expected = json.loads(json.dumps(actual)), json.loads(json.dumps(expected))
+        for mine, kept in zip(actual.get("orientation", []), expected.get("orientation", [])):
+            for key in elsewhere:
+                assert mine.pop(key) == pytest.approx(kept.pop(key), rel=1e-8), (*path, key)
     if ARCHIVE_PLATFORM:
         # JSON's round-trippable float representation distinguishes one ULP and the sign of zero.
         assert json.dumps(actual, sort_keys=True, allow_nan=False) == json.dumps(
@@ -124,8 +130,11 @@ def export_public_frame(case, folder, *extra_options):
         assert hashlib.sha256(dest.read_bytes()).hexdigest() == digest
     frame = inputs / spec["frame"]
     command = [sys.executable, "-m", "tools.gimap_agent", "auto", str(frame),
-               "--no-saved-profiles", "--calibration", str(inputs / spec["calibration"]),
-               "--incidence-deg", str(spec["reference_incidence_deg"]), "--out", str(folder / "export")]
+               "--no-saved-profiles", "--calibration", str(inputs / spec["calibration"]), "--out", str(folder / "export")]
+    # P08 archives no angle: the notebook's 0.075° would be kept against the frame's single specular spot, and the
+    # archive holds the reduction at the measured 0.501° (Physics and Methods 2.3).
+    if spec["reference_incidence_deg"] is not None:
+        command += ["--incidence-deg", str(spec["reference_incidence_deg"])]
     for cif in spec["phases"]:
         command += ["--phase", str(inputs / cif)]
     if "mask" in spec:
@@ -188,7 +197,8 @@ def test_export_replays_structural_results_on_public_frame(exported, tmp_path, m
     # Check both ends. The numerical archive is independent of this test run and of the replay comparator.
     for report in (record, replay):
         if ARCHIVE_PLATFORM or case == "p08":
-            compare_archive(structural_results(report), archive["expected"])
+            compare_archive(structural_results(report), archive["expected"],
+                            elsewhere=archive.get("refreshed_elsewhere", ()))
         else:
             compare_gisaxs(structural_results(report), archive["expected"])
 

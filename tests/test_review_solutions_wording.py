@@ -71,6 +71,9 @@ def test_an_interval_is_printed_with_digits_that_tell_it_from_its_value() -> Non
     assert fit_names.interval_text(6.0, 5.99, 6.01, "nm") == "6.000 [5.990, 6.010] nm"
     assert fit_names.interval_text(4.556, 4.556, 7.52, "nm") == "4.6 [4.6, 7.5] nm"
     assert fit_names.interval_text(0.2, 0.1996, 0.2004) == "0.20000 [0.19960, 0.20040]"
+    assert fit_names.interval_values(1.1526, .4982, 171.06) == ("1", "0.5", "171")
+    assert fit_names.interval_values(1.1526, 0, 171.06)[1] == "0"
+    assert fit_names.interval_values(-1.1526, -171.06, -.4982)[2] == "-0.5"
     assert fit_names.at_edge(4.556, 4.556, 7.52) and not fit_names.at_edge(6.0, 5.99, 6.01)
 
 
@@ -142,6 +145,17 @@ def test_the_report_says_which_points_chi2_is_of_and_keeps_the_nuisance_notes_ap
     assert ",1.05," in csv and "the reduced chi^2" in csv
 
 
+def test_gisaxs_chi2_is_not_rounded_again_in_the_summary_or_table():
+    from src.gimap.features.assistant.application.report_numbers import gisaxs_chi2
+    first = {**gisaxs_tools._solution(_row()), "chi2": 7.155}
+    second = {**first, "chi2": 7.162}
+    assert gisaxs_chi2(None) == "—"
+    text = "\n".join(fit_rows({"solutions": [first, second], "chosen": 0}))
+    for row in (first, second):
+        assert str(row["chi2"]) in _solution_text(row)
+        assert str(row["chi2"]) in text
+
+
 def test_one_composition_tried_is_not_a_probability_of_one() -> None:
     solution = gisaxs_tools._solution(_row(probability=1.0, conditions_source="user_composition"))
     solution["alone"] = True
@@ -174,6 +188,35 @@ def test_a_row_carries_the_solutions_own_chi2_and_the_points_it_is_of() -> None:
     (row,) = posterior_job.curve_rows(item, [solution], np.linspace(0.02, 2.0, 50), chosen_by="user_composition")
     assert row["best_chi2_weighted"] == row["chi2_reduced"] == 1.234  # the one number, not a mean over other points
     assert row["points"] == {"fitted": 200, "given": 203, "below_window": 3, "unusable": 0}
+    assert row["used_in_fit"] == [False] * 3 + [True] * 200
+    from dataclasses import replace
+    from src.gimap.features.fitting.domain.fit_model import evaluate
+    from src.gimap.features.assistant.application.gisaxs_export import fit_curve_table
+    from src.gimap.features.assistant.presentation.guided_gisaxs import fit_point_summary
+    fit = dict(curve="positive", points=len(q), solutions=[gisaxs_tools._solution(row)],
+               data=dict(q_inv_angstrom=(q / 10).tolist(), intensity=y.tolist(), sigma=sigma.tolist()),
+               native=[gisaxs_tools._native(row)])
+    header, data = fit_curve_table(fit)
+    assert "used_in_fit" in header and data.shape == (203, 5)
+    np.testing.assert_array_equal(data[:, -1], row["used_in_fit"])
+    assert np.isnan(data[:3, 3]).all()
+    np.testing.assert_array_equal(data[3:, 3], row["fitted_intensity"])
+    # Resolution integration depends on the fitted grid. Taking a slice of the
+    # whole model or interpolating a line drawn for display gives different χ².
+    resolution = replace(model.globals["q_resolution"], value=.015)
+    solution.model = replace(model, predict_level=1, globals={**model.globals, "q_resolution": resolution})
+    exact = evaluate(solution.model, q[3:])
+    assert not np.array_equal(exact, evaluate(solution.model, q)[3:])
+    resolved = posterior_job.solution_row(solution, item, np.linspace(.02, 2., 50))
+    _, marked = fit_curve_table({**fit, "native": [gisaxs_tools._native(resolved)]})
+    np.testing.assert_array_equal(marked[3:, 3], exact)
+    wrong_weights = {**fit["data"], "fit_sigma": (sigma * 2).tolist()}
+    assert "used_in_fit" not in fit_curve_table({**fit, "data": wrong_weights})[0]
+    assert "200 of 203 points" in fit_point_summary(fit)
+    assert "3 below the network's q window" in fit_point_summary(fit)
+    fit["native"][0]["q_inv_nm"].reverse()
+    assert "used_in_fit" not in fit_curve_table(fit)[0]
+    assert "unavailable" in fit_point_summary({**fit, "solutions": []})
     assert row["flags"] == ["at_bound:sigma_R_1"]  # nothing about the absent tail
     assert row["warnings"] == ["σR/R stopped at a bound of its range"] and row["more_warnings"] == []
     encoded = posterior_job.encode(solution, points)

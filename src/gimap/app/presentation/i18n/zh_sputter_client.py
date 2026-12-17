@@ -24,10 +24,10 @@ SPUTTER_CLIENT_ZH = {
         "晶粒位置按间距 D 随机排布；半径、尺寸分布、高度和底层取自所选的解：{name}",
     "One growing film, built on the windows before (positions illustrative); sizes from the solution: {name}":
         "同一片膜的生长，建立在前面各窗之上（位置为示意）；尺寸取自所选的解：{name}",
-    "Connected film {thickness} nm; channels down to the substrate: {share} % of the view":
-        "连通的膜 {thickness} nm；通到基底的沟道占视场的 {share} %",
-    "Connected network across the view; channels down to the substrate: {share} % of the view":
-        "贯穿视场的连通网络；通到基底的沟道占视场的 {share} %",
+    "Sketch of film {thickness} nm · drawn channels: {share} %":
+        "膜示意图 {thickness} nm · 图中沟道占 {share} %",
+    "Network sketch · drawn channels: {share} %":
+        "连通网络示意图 · 图中沟道占 {share} %",
     "Separate islands": "分立的岛",
     "Coalescing: neighbouring grains touch": "聚并中：相邻晶粒相接",
     "Connected network across the view (percolated)": "连成贯穿视场的网络（已逾渗）",
@@ -75,11 +75,23 @@ SPUTTER_CLIENT_ZH = {
     "Previous time window": "上一个时间窗",
     "Next time window": "下一个时间窗",
     "Time window shown": "显示的时间窗",
-    "t = {time} s · {deposit} nm deposited": "t = {time} s · 已沉积 {deposit} nm",
+    "Scan {time} s": "扫描 {time} s",
+    " · since onset {onset} s": " · 距沉积开始 {onset} s",
+    "nominal {deposit} nm": "名义厚度 {deposit} nm",
+    "Since deposition onset (s)": "距沉积开始（s）",
     "Time window {index} of {count}.": "第 {index} 个时间窗，共 {count} 个。",
     "Time window {index} of {count}: {onset} s after the start of the deposition.":
         "第 {index} 个时间窗，共 {count} 个：沉积开始后 {onset} s。",
     "Solution shown": "显示的解",
+    "Your choice": "手动选择",
+    "Default from the smooth scan": "默认解由全扫描平滑演化选出",
+    "Analysis default": "分析记录的默认解",
+    "First available solution": "首个可用解",
+    "Lowest deviation": "拟合偏差最小",
+    "{source} · lowest deviation here": "{source} · 本时间窗拟合偏差最小",
+    "{source} · lowest deviation here: {name} ({value})": "{source} · 本时间窗最小偏差为{name}（{value}）",
+    "Height unavailable. No side view.": "没有高度数据，不显示截面。",
+    "Simulated positions, viewed from above.": "右侧为模拟位置的俯视图。",
     "The number beside each solution is its fit deviation: lower is better.": "每个解旁边的数字是它的拟合偏差：越小越好。",
     "Back to Default": "恢复默认解",
     "Show again the solution the smooth evolution over the scan selects for this window.":
@@ -95,6 +107,10 @@ SPUTTER_CLIENT_ZH = {
     "Size distribution width": "尺寸分布宽度",
     "Coverage": "金属覆盖率",
     "Radius of the grains.": "晶粒的半径。",
+    "Not determined for the solution shown: the analysis gives it no value here, while other solutions of this result "
+    "have one.":
+        "所显示的解没有确定这个值：分析在这里没有给出数值，而本结果的其他解有。",
+    "No uncertainty range: the analysis gives none for this value.": "没有不确定度范围：分析没有给出这个值的范围。",
     "Height of the grains.": "晶粒的高度。",
     "Centre-to-centre distance of neighbouring grains.": "相邻晶粒的中心间距。",
     "Gap between neighbouring grains: D − 2R.": "相邻晶粒之间的间隙：D − 2R。",
@@ -144,6 +160,18 @@ SPUTTER_CLIENT_ZH = {
     "not found": "未找到",
     "Choose the Folder of the Analysis Package": "选择分析包的文件夹",
     "Open Report": "打开报告",
+    "Open Original Report": "打开原始报告",
+    "Manual changes: {count}. The original report stays unchanged. Export the current selections.":
+        "已改选 {count} 个时间窗。原始报告不会随之更新。请用“导出”保存当前选择。",
+    "GIMaP cannot match the original report to these windows. Check the original scan before quoting sizes or stages.":
+        "原报告无法与这些时间窗逐一对应。请先核对原扫描，再引用尺寸或阶段。",
+    "Original report: poor fit in this window. Your selection was not reassessed.":
+        "原报告指出此时间窗拟合较差。改选的解尚未重新评估。",
+    "Original report: poor fit in this window. Check the pattern before quoting sizes.":
+        "原报告指出此时间窗拟合较差。引用尺寸前，请核对实测图和模型图。",
+    "Original report: poor fit in {poor} of {total} windows. Treat model values there as estimates.":
+        "原始报告中，{total} 个时间窗有 {poor} 个拟合较差。这些窗的模型值仅作估计。",
+    "Run log: the forward model code has changed since training.": "运行日志显示，正向模型代码与训练时不同。",
     "The report of the result shown: every quantity with its range and where it comes from.":
         "所显示结果的报告：每个量的数值、范围和来源。",
     "Open the folder of the result shown in the file manager.": "在文件管理器里打开所显示结果的文件夹。",
@@ -194,6 +222,8 @@ SPUTTER_CLIENT_ZH = {
     "{file} does not fit this detector.": "像素掩膜：从帧本身得出的自动掩膜（挡块及支撑杆 {shadow} 个像素，死像素 {dead} 个，热像素 {hot} 个）；{file} 与这台探测器不符。",
     "{folder} is not an analysis package ({missing} is missing): the one that comes with GIMaP is used.":
         "{folder} 不是分析包（缺少 {missing}）：改用随 GIMaP 提供的分析包。",
+    "No new result. Could not calculate the shadow background. Check the beam centre, incidence angle and mask. See Details.":
+        "本次无结果。无法计算阴影区背景。请核对光束中心、入射角和掩膜，见详情。",
     "The analysis stopped with an error ({status}); its last lines are under Details.":
         "分析出错结束（{status}）；最后几行在“详情”里。",
     "Stopped. Frames that were read completely are kept and reused by the next run of the same request.":
@@ -239,12 +269,6 @@ SPUTTER_CLIENT_ZH = {
     "Range: {low} – {high}": "范围：{low} – {high}",
     "Nominal thickness": "名义厚度",
     "Model solution": "模型解",
-    "In Situ: choose the folder of a scan recorded during the deposition, give the metal, the substrate and the "
-    "deposition rate, and press Analyze. After Deposition: Add Samples… lists the samples of a folder, their nominal "
-    "thickness read from the folder names, and Analyze analyses the ticked ones. Open Result… shows a folder analysed "
-    "before.":
-        "原位：选择沉积过程中记录的扫描文件夹，给出金属、基底和沉积速率，然后按“分析”。沉积后：“添加样品…”列出一个文件夹里的样品，"
-        "名义厚度从文件夹名里读出，按“分析”分析勾选的样品。“打开结果…”可以显示以前分析过的文件夹。",
     # -- Details: Static Frames ----------------------------------------------------------------------------------------
     "Static Frames (after deposition)": "静态帧（沉积之后测量）",
     "Sample": "样品",
@@ -338,16 +362,39 @@ SPUTTER_CLIENT_ZH = {
     "Along the line": "沿线剖面",
     "Clear Line": "清除线",
     # -- a time between the windows, on demand (at_time_panel.py, 2026-11-22) ----------------------------------------
-    "Structure at any time:": "任意时刻的结构：",
+    "Scan time:": "采集时间：",
     "Analyze This Time": "分析这个时刻",
-    "A time of the scan that is not one of the analysed windows: the joint fit interpolated there at once, then refined "
-    "to the frames of that time (about a minute or more)":
-        "扫描中不在已分析时间窗上的某个时刻：先立即给出联合精修在这里的插值，再用这个时刻的帧精修（约一分钟或更久）",
-    "{time} s: interpolating the joint fit …": "{time} s：正在插值联合精修解……",
+    "Enter scan time in seconds. View an existing window or calculate a new one. New windows are saved in the result folder.":
+        "输入从采集开始算起的秒数，可查看已有时间窗或计算新的时间窗。新时间窗会写入结果文件夹。",
+    "Show Window": "查看时间窗",
+    "Existing window · no recalculation": "已有时间窗，无需重算",
+    "Saved time · no recalculation": "已保存的按需时间窗，无需重算",
+    "Still showing {time} s · new calculations will be saved here": "当前仍显示 {time} s。计算新时刻会写入当前结果文件夹",
+    "Refine This Time": "精修这个时刻",
+    "Interpolation only · refine using the frames for this time": "只有插值，可用这个时刻的帧精修",
+    "Interpolating at {time} s": "正在插值 · {time} s",
+    "Refining at {time} s · estimate only": "正在精修 {time} s · 暂为估计值",
+    "Refined at {time} s": "已精修 {time} s",
+    "Time analysis failed": "按需分析失败",
+    "Time analysis stopped": "已停止按需分析",
+    "Model relief H − t_b ≈ {value} nm.": "模型凸起高度 H − t_b ≈ {value} nm。",
+    "Stopping time analysis…": "正在停止当前时刻的分析……",
+    "Time analysis stopped. Check saved windows when reopening.": "已停止分析。重新打开时请核对已保存的时间窗。",
+    "No matching solution was returned for {time} s. Check the result folder.":
+        "没有返回 {time} s 对应的解，请检查结果文件夹。",
+    "{time} s: interpolating saved solutions …": "{time} s：正在用已有的解插值……",
     "{time} s: interpolated; refining to the frames of this time …": "{time} s：已插值；正在用这个时刻的帧精修……",
     "{time} s: refined to the frames of this time (fit deviation {deviation}).": "{time} s：已用这个时刻的帧精修（拟合偏差 {deviation}）。",
     "Choose a time between the first and the last window ({first}–{last} s).": "请选择第一个和最后一个时间窗之间的时刻（{first}–{last} s）。",
-    "Interpolated (joint fit)": "插值（联合精修）",
+    "Interpolated estimate": "插值估计",
+    "Nearest anchor uses a candidate.": "插值中较近一端使用候选解。",
+    "Nearest anchor uses a window fit.": "插值中较近一端使用单窗精修解。",
+    "Nearest anchor uses a joint fit.": "插值中较近一端使用联合精修解。",
+    "Export All…": "全部导出…",
+    "On demand · no original grade": "按需分析，原报告未评级",
+    "Nominal deposit uses mean frame time, which can differ from the requested time.":
+        "名义沉积量按所用帧的平均时刻计算，可能与输入时刻的推算值不同。",
+    "H includes the continuous layer.": "高度 H 包含连续层厚度。",
     " · on demand": " · 按需分析",
     "The analysis of {time} s stopped with an error; its last lines are under Details.": "{time} s 的分析因错误停止；最后几行输出见详情。",
     "This analysis package cannot analyse a time between its windows, or the result does not say where the scan was "

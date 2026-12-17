@@ -278,7 +278,9 @@ class HelpCommands:
 
     def log_folder(self) -> Path:
         """Where the logs are (``<user data>/logs``: ``gimap.log``, ``crash.log``, ``errors.log``)."""
-        return (Path(self.window.app_context.data_dir or ".") / "logs").resolve()
+        from .logging_setup import log_folder
+
+        return Path(log_folder(self.window.app_context.data_dir or ".")).resolve()
 
     def open_error_log(self) -> bool:
         folder = self.log_folder()

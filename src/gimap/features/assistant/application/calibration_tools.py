@@ -17,6 +17,8 @@ import time
 from pathlib import Path
 from typing import Optional
 
+from src.gimap.shared.geometry.calibration_origin import NAMED_MARK
+from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS
 from src.gimap.shared.numbers import format_number
 
 from ..domain import (
@@ -38,7 +40,6 @@ from ..domain import (
     line_quality,
     module_series,
     name_preference,
-    parse_poni,
     path_candidates,
     private_path,
     rms_px,
@@ -49,6 +50,7 @@ from ..domain import (
     wavelength_angstrom,
 )
 from .calibration_report import fitted_rings
+from .poni_input import inspect_poni
 from .models import PERMISSION_CONFIRM, ToolInputError, ToolOutcome
 from .run_record import file_geometry, profile_source
 
@@ -65,12 +67,33 @@ OPEN_LEVELS = 2
 """Folders above the frame whose whole tree may be read without asking (usually the beamtime folder)."""
 
 
+def _calibration_values(result: dict) -> dict:
+    """The same unrounded geometry for a fitted standard, a saved JSON and subsequent batch frames."""
+    values = {
+        "distance_mm": result["distance_mm"],
+        "beam_center_x_px": result["beam_center_px"][0],
+        "beam_center_y_px": result["beam_center_px"][1],
+        "wavelength_angstrom": result["wavelength_angstrom"],
+        "pixel_size_x_m": result["pixel_size_um"][0] * 1e-6,
+        "pixel_size_y_m": result["pixel_size_um"][1] * 1e-6,
+        "sample_roll_deg": result.get("sample_roll_deg", 0.0),
+        "sample_roll_measurement": result.get("sample_roll_measurement"),
+    }
+    if result.get("insufficient_support"):
+        values["insufficient_support"] = True
+    if result.get("detector_tilt"):
+        values["detector_tilt"] = dict(result["detector_tilt"])
+    return values
+
+
 class CalibrationToolsMixin:
     """Tool handlers mixed into ``ToolCatalog`` (which provides the ports and results)."""
 
     actor = "assistant"
     """Who chose a geometry, for the instrument profile's source: the AI, or "automatic analysis" (no AI) while the
     standard pipeline runs (``StandardPipeline.run``)."""
+    named_geometry = False
+    """Set by the pipeline while it applies a calibration the person named (not one its search found)."""
 
     def _setup_calibration(self) -> None:
         self._known_files: set[str] = set()
@@ -363,49 +386,34 @@ class CalibrationToolsMixin:
         summary = f"{len(results)} calibration file(s), {len(images)} standard image(s), {len(logs)} log(s)"
         return payload, summary
 
+    def inspected_geometry(self, path: str) -> dict:
+        """Values before rounding for display in a tool response. Nothing has been applied."""
+        return dict(self._file_geometries.get(file_key(path), {}))
+
     def _tool_inspect_file(self, path: str) -> ToolOutcome:
         if self.explorer is None:
             raise ToolInputError("Reading files is not available in this session.")
         key = self._allow(path)
         ending = suffix(path)
         name = Path(path).name
+        self._file_geometries.pop(key, None)
         if ending == ".poni":
-            geometry = parse_poni(self.explorer.read_text(path), frame_shape=self._frame().get("shape"))
-            values = {
-                "distance_mm": geometry.distance_mm,
-                "beam_center_x_px": geometry.beam_center_x_px,
-                "beam_center_y_px": geometry.beam_center_y_px,
-                "wavelength_angstrom": geometry.wavelength_angstrom,
-                "pixel_size_x_m": geometry.pixel_size_x_m,
-                "pixel_size_y_m": geometry.pixel_size_y_m,
-                "sample_roll_deg": geometry.sample_roll_deg,
-                "sample_roll_measurement": geometry.sample_roll_measurement,
-            }
-            if geometry.tilt is not None:  # dropped by the flat geometry: Analyze says what that costs in |q|
-                values["detector_tilt"] = geometry.tilt.to_dict()
+            geometry, values, payload = inspect_poni(self.explorer, path, self._frame().get("shape"))
             self._file_geometries[key] = values
-            payload = {
-                "kind": "pyFAI calibration (.poni)", **values,
-                "energy_kev": energy_kev(geometry.wavelength_angstrom),
-                "detector": geometry.detector, "tilt_deg": geometry.tilt_deg, "notes": list(geometry.notes),
-            }
             return self._ok(payload, f"{name}: .poni, distance {geometry.distance_mm:.1f} mm")
         if ending == ".json":
-            text = self.explorer.read_text(path, 2_000_000)
+            read = getattr(self.explorer, "read_poni_source", None)
+            text, reference = read(path) if read else (self.explorer.read_text(path, 2_000_000), None)
             try:
                 data = json.loads(text)
             except ValueError:
                 data = None
             if isinstance(data, dict) and data.get("format") == "gimap-geometry-calibration" and self.calibrator is not None:
-                result = self.calibrator.read_result(path)
-                self._file_geometries[key] = {
-                    "distance_mm": result["distance_mm"],
-                    "beam_center_x_px": result["beam_center_px"][0],
-                    "beam_center_y_px": result["beam_center_px"][1],
-                    "wavelength_angstrom": result["wavelength_angstrom"],
-                    "pixel_size_x_m": result["pixel_size_um"][0] * 1e-6,
-                    "pixel_size_y_m": result["pixel_size_um"][1] * 1e-6,
-                }
+                decode = getattr(self.calibrator, "read_payload", None)
+                result = decode(data) if decode else self.calibrator.read_result(path)
+                self._file_geometries[key] = _calibration_values(result)
+                if reference and decode:
+                    self._file_geometries[key]["poni_reference"] = reference
                 return self._ok({"kind": "GIMaP calibration", **result, "assessment": assessment(result)}, f"{name}: GIMaP calibration")
             keys = sorted(data)[:40] if isinstance(data, dict) else None
             return self._ok({"kind": "json", "keys": keys, "lines": text_hints(text)}, f"{name}: json")
@@ -508,18 +516,7 @@ class CalibrationToolsMixin:
             if not 0 <= index < len(self.results.calibrations):
                 raise ToolInputError(f"calibration_index must be 0…{len(self.results.calibrations) - 1}.")
             result = self.results.calibrations[index]
-            values = {
-                "distance_mm": result["distance_mm"],
-                "beam_center_x_px": result["beam_center_px"][0],
-                "beam_center_y_px": result["beam_center_px"][1],
-                "wavelength_angstrom": result["wavelength_angstrom"],
-                "pixel_size_x_m": result["pixel_size_um"][0] * 1e-6,
-                "pixel_size_y_m": result["pixel_size_um"][1] * 1e-6,
-                "sample_roll_deg": result.get("sample_roll_deg", 0.0),
-                "sample_roll_measurement": result.get("sample_roll_measurement"),
-            }
-            if result.get("detector_tilt"):  # a .poni reused for the next frame of a batch (``file_geometry``)
-                values["detector_tilt"] = dict(result["detector_tilt"])
+            values = _calibration_values(result)
             origin = (
                 f"the saved calibration {Path(result.get('source_image', '')).name}" if result.get("from_file") else
                 f"{result.get('standard')} calibration of {Path(result.get('source_image', '')).name} "
@@ -529,10 +526,9 @@ class CalibrationToolsMixin:
             path = arguments.get("path")
             if not path:
                 raise ToolInputError("path is needed for source 'file'.")
-            values = self._file_geometries.get(file_key(path))
-            if values is None:
+            values = self.inspected_geometry(path)
+            if not values:
                 raise ToolInputError("Inspect the .poni or calibration file with inspect_file first.")
-            values = dict(values)
             origin = Path(path).name
         else:
             missing = [name for name in ("distance_mm", "beam_center_x_px", "beam_center_y_px") if arguments.get(name) is None]
@@ -546,12 +542,21 @@ class CalibrationToolsMixin:
                 "wavelength_angstrom": float(wavelength),
             }
             known = self._file_geometries.get(file_key(arguments["path"])) if arguments.get("path") else None
+            if known and known.get("insufficient_support"):
+                raise ToolInputError(UNVERIFIED_RINGS)
             if known:
                 values["sample_roll_deg"] = known.get("sample_roll_deg", 0.0)
                 values["sample_roll_measurement"] = known.get("sample_roll_measurement")
             if known and known.get("detector_tilt"):  # a .poni's distance and centre at another energy: same tilt
                 values["detector_tilt"] = dict(known["detector_tilt"])
             origin = arguments.get("note") or "values given to the assistant"
+        if values.get("insufficient_support"):
+            raise ToolInputError(UNVERIFIED_RINGS)
+        if arguments.get("frame_energy_kev") is not None:
+            if source not in ("file", "calibration") or arguments["frame_energy_kev"] <= 0:
+                raise ToolInputError("A frame energy must be positive and requires a file or calibration.")
+            values["wavelength_angstrom"] = wavelength_angstrom(arguments["frame_energy_kev"])
+            origin = arguments.get("note") or f"{origin} (frame energy {arguments['frame_energy_kev']:g} keV)"
         if values.get("wavelength_angstrom") is None:
             wavelength = arguments.get("wavelength_A") or wavelength_angstrom(arguments.get("energy_kev"))
             if not wavelength:
@@ -567,10 +572,12 @@ class CalibrationToolsMixin:
 
     def _tool_use_geometry(self, source: str, **arguments) -> ToolOutcome:
         values, origin = self._geometry_values({"source": source, **arguments})
-        source = profile_source(self.actor, origin, arguments.get("path") or values.get("source_image"))  # with its path
+        named = NAMED_MARK if self.named_geometry else ""  # the person named it: ``shared/geometry/calibration_origin``
+        source = profile_source(self.actor, named + origin, arguments.get("path") or values.get("source_image"))
         if self.results.provider:
             source += f" ({self.results.provider} · {self.results.model})"
         status = self.workbench.use_geometry(values, arguments.get("profile_name"), source)
+        self.results.clear_measurements()
         self.results.geometry_used = {**values, "source": origin}
         self.results.status = status
         kind = (status.get("measurement") or "no reduction").upper()

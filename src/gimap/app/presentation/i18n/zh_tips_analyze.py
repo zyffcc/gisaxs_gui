@@ -2,6 +2,20 @@
 that took over the explanations which used to stand under the controls (2026-11 small-text review)."""
 
 TIPS_ANALYZE_ZH = {
+    "Ticks control the plot. Export Curves includes hidden regions.": "勾选只控制图中显示。导出曲线时也包含隐藏区域。",
+    "Hidden regions were included.": "已包含隐藏区域。",
+    "All azimuths. χ is 0° to the right and 90° up.": "覆盖所有方位。χ 向右为 0°，向上为 90°。",
+    "Radial bins: {n} → {points} points. Adjust in More cut settings.":
+        "径向分箱：{n} → {points} 个点。在“更多切线设置”中调整。",
+    "Sparse bins can merge. Empty bins are omitted.": "稀疏分箱可能合并，空分箱省略。",
+    "Horizontal ±": "水平方向 ±",
+    "Add left + right": "分别提取左右",
+    "Add two separate horizontal cuts. Enter the angle above and below each side.":
+        "输入水平线上下各取的角度，分别生成左侧和右侧两条切线。",
+    "Enter a half angle from 0.5° to 89.9° with at most one decimal place.":
+        "请输入 0.5° 到 89.9° 的半角，最多一位小数。",
+    "Choose the point on the detector or cake to resolve its q.": "请在探测器图或展开图中选点，以确定 q。",
+    "Fold the upper and lower halves onto |χ|.": "把上下两侧折叠到 |χ|。",
     # -- the command bar, the Data step, the plots -------------------------------------------------------------
     "No data yet": "还没有数据",
     "Open or drop detector frames (CBF, NeXus/HDF5, TIFF, EDF) or a folder.":
@@ -26,12 +40,6 @@ TIPS_ANALYZE_ZH = {
     "horizontal cut (its edges change its height), or double-click a column to move the vertical cut.":
         "Yoneda 带处的水平切线给出面内结构，竖直切线给出面外结构。先使左右对称，再对两半取平均。"
         "拖动图上的橙色带移动水平切线（拖动边缘可改变高度），或双击某一列移动竖直切线。",
-    "Every region is cut along q (upper plot) and along χ (lower plot). Tick a region to show its curves and outline; "
-    "select it to change it below. Delete removes a region you added. Drag a region on the Cake view (χ against q) "
-    "to move or resize it; the q map shows it in the same colour, Sources shows its pixels on the detector.":
-        "每个区域沿 q（上图）和沿 χ（下图）各切一条曲线。勾选区域以显示其曲线和轮廓；选中后可在下方修改。"
-        "按 Delete 删除你添加的区域。在展开图（χ 对 q）上拖动区域可移动或改变大小；q 图用同样的颜色显示它，"
-        "“来源”在探测器图上显示它的像素。",
     "Every χ above the horizon; its bins and the q or 2θ axis: More cut settings.":
         "地平线以上所有 χ；分箱和 q 或 2θ 坐标在“更多切线设置”里。",
     # -- Export --------------------------------------------------------------------------------------------------------
@@ -81,7 +89,9 @@ TIPS_ANALYZE_ZH = {
     "Reported: rank {rank} ({model}), the best-ranked converged solution within {percent} of the first's χ²ᵣ with "
     "no non-linear value at a search bound.":
         "报告第 {rank} 名（{model}）：χ²ᵣ 在第一名的 {percent} 以内、已收敛且没有非线性参数处于搜索边界的解中排名最靠前的一个。",
-    "Fitted: {curve} ({points} points) · R, h and D in nm.": "已拟合：{curve}（{points} 个点）· R、h、D 单位为 nm。",
+    "Input curve: {curve} ({points} points) · R, h and D in nm.": "输入曲线：{curve}（{points} 个点）· R、h、D 单位为 nm。",
+    "Fitted for χ²ᵣ: {fitted} of {given} points.": "实际参与拟合和 χ²ᵣ 计算的点数为 {fitted}/{given}。",
+    "Number of fitted points unavailable.": "没有记录实际参与拟合的点数。",
     "Numerical fits of single particle families with size dispersity and a paracrystal distance D, a screening step: "
     "choose the model from what you know of the sample and confirm it in Fitting.":
         "对单一粒子类型做数值拟合（含尺寸分布和次晶距离 D），只是一次筛选：请根据你对样品的了解选择模型，并在拟合中确认。",

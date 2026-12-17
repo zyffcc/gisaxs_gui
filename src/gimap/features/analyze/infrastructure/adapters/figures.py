@@ -21,7 +21,7 @@ from src.gimap.shared.figures import (
 
 CURVE_COLORS = ("#1f4e9c", "#d9480f", "#2b8a3e", "#7048e8", "#c92a2a", "#0b7285")
 SIDE_COLORS = {1: "#1f4e9c", -1: "#d9480f", 0: "#2b8a3e"}
-TALL_FRAME = 0.8
+TALL_FRAME = 0.78
 """rows / columns from which the picture of a frame is laid out around the box of the frame.
 
 The room for the frame is about as tall as wide (1.02 times with a title, 1.08 without). A wider frame fills the
@@ -127,7 +127,8 @@ class MatplotlibFigureWriter:
             cmap=colormap,
             vmin=vmin,
             vmax=vmax,
-            extent=extent,
+            extent=extent if extent is not None else (
+                (0, columns, rows, 0) if origin_upper else (0, columns, 0, rows)),
             origin="upper" if origin_upper else "lower",
             aspect="equal" if extent is None else "auto",
             interpolation="nearest",
@@ -144,7 +145,8 @@ class MatplotlibFigureWriter:
             colorbar.set_label("log₁₀ I" if log_scale else "I", size=font_pt)
             colorbar.ax.tick_params(labelsize=font_pt - 1, width=0.6, length=2.5)
         axes.set_xlabel(x_label)
-        axes.set_ylabel(y_label)
+        # Leave enough horizontal space for the frame and its attached colour bar.
+        axes.set_ylabel(y_label, labelpad=3 if around_the_frame else None)
         if title:
             axes.set_title(title, fontsize=8)
         style_publication_axes(axes)
@@ -217,6 +219,7 @@ class MatplotlibFigureWriter:
         title: str = "",
         sides: Optional[Sequence[Optional[np.ndarray]]] = None,
         colors: Optional[Sequence[str]] = None,
+        show_points: Optional[Sequence[bool]] = None,
     ) -> Path:
         """One line per curve (in ``colors`` when given, as on screen); a curve with ``sides`` draws each half in its own colour."""
         figure = publication_figure(COLUMN_WIDTH_CM, COLUMN_WIDTH_CM * 0.75)
@@ -231,7 +234,10 @@ class MatplotlibFigureWriter:
             side = sides[index] if sides is not None and index < len(sides) else None
             if side is None:
                 color = colors[index] if colors is not None and index < len(colors) else CURVE_COLORS[index % len(CURVE_COLORS)]
-                axes.plot(*break_at_gaps(x, y), lw=0.9, color=color, label=name)
+                if show_points is not None and index < len(show_points) and show_points[index]:
+                    axes.plot(x, y, marker="o", markersize=3, linestyle="none", color=color, label=name)
+                else:
+                    axes.plot(*break_at_gaps(x, y), lw=0.9, color=color, label=name)
                 continue
             for sign, label in ((1, "qy > 0"), (-1, "qy < 0"), (0, "mean")):
                 keep = np.asarray(side) == sign

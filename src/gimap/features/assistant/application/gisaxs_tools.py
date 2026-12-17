@@ -15,6 +15,7 @@ from src.gimap.shared.signed_cut import prepare_cut
 
 from ..domain import Profile, choose_halves, find_peaks, spacing_from_peaks
 from ..domain.substrate_optics import substrate_record
+from .report_numbers import gisaxs_chi2
 from .gisaxs_choice import bounds_text, chance, probability, rivals, sizes
 from .models import ToolInputError, ToolOutcome
 
@@ -39,14 +40,19 @@ INTERVAL_NAMES = ("median", "low68", "high68", "low95", "high95")
 """The posterior of a value as a row gives it: best, then these, then the least-squares error."""
 
 
+PARTICLE_SHAPES = {"sphere": "spheres", "vertical_cylinder": "upright cylinders"}
+"""The shapes a person can give the fit of the cut (``--shape``; the fitter's ``shape``) and how they are said."""
 SPHERE_MODEL = "effective interface (q_z = 0)"
+TWO_PATHS = "two paths (direct + exit-reflected)"
+"""Level 3: spheres scatter on the direct and the exit-reflected path, with a free effective reflection coefficient."""
 """The sphere model recorded when the angles of the cut are unavailable."""
 
 
 def cut_qz(status: Optional[dict]) -> Optional[dict]:
-    """The vacuum q_z of the horizontal cut, k(sin αi + sin αf) in nm⁻¹ (``q_z_inv_nm``), with the angles and λ it is
-    from: αi and λ of the geometry, αf of the Yoneda band the cut is at. ``None`` when one of them is not known (a
-    cut elsewhere, no αi): nothing is guessed."""
+    """The vacuum q_z of the horizontal cut, k(sin αi + sin αf) in nm⁻¹ (``q_z_inv_nm``), and k(sin αi − sin αf) where
+    the exit-reflected path of a sphere is evaluated (``q_z_minus_inv_nm``), with the angles and λ they are from: αi
+    and λ of the geometry, αf of the Yoneda band the cut is at. ``None`` when one of them is not known (a cut
+    elsewhere, no αi): nothing is guessed."""
     status = status or {}
     geometry, cuts = status.get("geometry") or {}, status.get("gisaxs") or {}
     wavelength, alpha_i, alpha_f = (geometry.get("wavelength_A"), geometry.get("incidence_deg"),
@@ -57,7 +63,8 @@ def cut_qz(status: Optional[dict]) -> Optional[dict]:
     if not (wavelength > 0 and 0 < alpha_i < 90 and 0 < alpha_f < 90):
         return None
     k = 2.0 * math.pi / (wavelength / 10.0)  # nm⁻¹
-    return {"q_z_inv_nm": k * (math.sin(math.radians(alpha_i)) + math.sin(math.radians(alpha_f))),
+    incident, exit_angle = math.sin(math.radians(alpha_i)), math.sin(math.radians(alpha_f))
+    return {"q_z_inv_nm": k * (incident + exit_angle), "q_z_minus_inv_nm": k * (incident - exit_angle),
             "alpha_i_deg": alpha_i, "alpha_f_deg": alpha_f, "wavelength_A": wavelength}
 
 
@@ -155,7 +162,7 @@ def _solution(row: dict) -> dict:
 def _brief(solution: dict, solutions=()) -> str:
     """Every population's R (and D), χ²ᵣ and the probability, as the report's decision says them."""
     said = chance(solution, solutions)
-    return f"{solution['model']}, {sizes(solution)}, χ²ᵣ = {solution['chi2']:.3g}" + (f", {said}" if said else "")
+    return f"{solution['model']}, {sizes(solution)}, χ²ᵣ = {gisaxs_chi2(solution['chi2'])}" + (f", {said}" if said else "")
 
 
 def _curve(row: dict) -> dict:
@@ -169,6 +176,9 @@ def _native(row: dict) -> dict:
     record = {key: [float(value) for value in row.get(source, ())] for key, source in (
         ("q_inv_nm", "native_q"), ("fit", "native_fit"), ("observed", "observed"), ("sigma", "sigma"),
         ("display_q", "display_q"), ("display_fit", "display_fit"))}
+    if row.get("used_in_fit") is not None:
+        record["used_in_fit"] = list(row["used_in_fit"])
+        record["fitted_intensity"] = list(row.get("fitted_intensity") or ())
     return {**record, "units": dict(row.get("unit_contract") or {}), "source": row.get("best_source"),
             **({"model": row["model"]} if isinstance(row.get("model"), dict) else {})}
 
@@ -205,6 +215,7 @@ class GisaxsToolsMixin:
         outcome = self._tracked("set_beam_center", {"x_px": float(found["x_px"]), "y_px": centre_y})
         if outcome.is_error:
             return outcome
+        self.results.gisaxs["symmetry"] = record  # evidence for this centre adjustment
         before = "unavailable" if found["loss_before"] is None else f"{found['loss_before']:.3g}"
         return self._ok(
             {**record, "changed": True},
@@ -284,9 +295,14 @@ class GisaxsToolsMixin:
         return self._ok(data, f"{spacing.kind} of the cut at |qy| = {spacing.q:.4g} Å⁻¹ → 2π/q* = "
                               f"{spacing.distance_nm:.3g} nm (a length scale, not necessarily the particle spacing)")
 
-    def _tool_fit_horizontal_cut(self, side: Optional[str] = None, components=None, substrate=None) -> ToolOutcome:
+    def _tool_fit_horizontal_cut(self, side: Optional[str] = None, components=None, substrate=None,
+                                 shape: Optional[str] = None) -> ToolOutcome:
         if self.fitter is None:
             raise ToolInputError("No curve fitter is available in this session: use Send to Fitting in the GUI.")
+        if shape is not None and shape not in PARTICLE_SHAPES:
+            raise ToolInputError(f"shape is one of {', '.join(PARTICLE_SHAPES)}, not {shape!r}.")
+        if shape is not None and components:
+            raise ToolInputError("Give the composition or the shape, not both.")
         side, prepared = self._fit_input(side)
         x, y, note = prepared.q, prepared.intensity, prepared.note
         marginal, sigma = prepared.errors_or_estimate()
@@ -294,6 +310,9 @@ class GisaxsToolsMixin:
         cut = cut_qz(status)
         surface = {}
         fallback = ""
+        # Both angles and λ of the cut: level 3 without a substrate, level 4 with one (``create_curve_fit``).
+        grazing = None if cut is None else dict(wavelength=cut["wavelength_A"] / 10.0, alpha_i=cut["alpha_i_deg"],
+                                                alpha_f=cut["alpha_f_deg"])
         if substrate is None:
             substrate = status.get("substrate")
         from_header = substrate is None
@@ -308,10 +327,12 @@ class GisaxsToolsMixin:
                 fallback = str(exc)
             else:
                 if cut is not None:
-                    surface = dict(substrate=known, grazing=dict(wavelength=cut["wavelength_A"] / 10.0,
-                                   alpha_i=cut["alpha_i_deg"], alpha_f=cut["alpha_f_deg"]))
+                    surface = dict(substrate=known)
         fit_args = dict(components=tuple(components or ()), cancelled=self.cancelled,
-                        cut_qz=None if cut is None else cut["q_z_inv_nm"])
+                        cut_qz=None if cut is None else cut["q_z_inv_nm"],
+                        **({"grazing": grazing} if grazing else {}),
+                        **({"shape": shape} if shape else {}),
+                        **({"report": listener} if (listener := getattr(self, "fit_progress", None)) else {}))
         try:
             rows = self.fitter(x, y, sigma, **fit_args, **surface)
         except ValueError as exc:
@@ -323,15 +344,21 @@ class GisaxsToolsMixin:
             rows = self.fitter(x, y, sigma, **fit_args)
         if not rows:
             raise ToolInputError("Predict parameters found no solution.")
+        diagnostics = rows[0].get("diagnostics") or {}
+        # As the fit reports it; else as the fitter's contract says (``CurveFitter``): both angles make level 3.
+        level = diagnostics.get("substrate_level") or (4 if surface else 3 if grazing else 2 if cut is not None else 1)
         solutions = [_solution(row) for row in rows]  # most probable first: the first is the one reported
-        if len(solutions) == 1 and components:  # one composition, given: its probability of 1 is no finding
+        if len(solutions) == 1 and (components or shape):  # one composition, given: its probability of 1 is no finding
             solutions[0]["alone"] = True
         self.results.gisaxs["fit"] = {
             "side": side, "curve": note, "points": int(x.size), "q_range_inv_angstrom": [float(x.min()), float(x.max())],
-            "substrate_level": 4 if surface else 2 if cut is not None else 1,
-            "sphere_model": rows[0]["scattering"] if surface else "Born term at the cut's q_z" if cut else SPHERE_MODEL,
+            "substrate_level": level,
+            **({"shape": shape} if shape else {}),  # the person's shape: one population of it was fitted
+            "sphere_model": (rows[0]["scattering"] if surface else TWO_PATHS if level == 3 else
+                             "Born term at the cut's q_z" if cut else SPHERE_MODEL),
             **({"substrate_metadata_warning": fallback} if fallback else {}),
             **surface,
+            **({"grazing": grazing} if level in (3, 4) else {}),
             "cut_qz": cut,
             # the points χ²ᵣ is of: fitted, given, below_window (below the network's q window), unusable
             "fitted_points": None if not rows[0].get("points") else dict(rows[0]["points"]),
@@ -363,4 +390,4 @@ class GisaxsToolsMixin:
                          "chosen": head}, summary)
 
 
-__all__ = ["GisaxsToolsMixin", "SPHERE_MODEL", "cut_qz"]
+__all__ = ["GisaxsToolsMixin", "PARTICLE_SHAPES", "SPHERE_MODEL", "TWO_PATHS", "cut_qz"]

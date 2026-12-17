@@ -8,8 +8,14 @@ from typing import Callable, Optional
 from src.gimap.integrations.state.user_store import user_data_dir
 
 from .application import ClientService, CompareService, SputterService, StaticService
+from .domain import ANALYSIS_FILE, MAIN_FILE, MAIN_FOLDER
 from .infrastructure import (CbfHeaderInspector, ClientFolderReader, ClientPackageRunner, CompareFolderFiles,
                              StaticPackageRunner, local_data_dir)
+
+
+def is_result_folder(folder: Path) -> bool:
+    """Only direct result folders. Never treat a generic analysis or curves export as a scan."""
+    return (folder / ANALYSIS_FILE).is_file() and (folder / MAIN_FOLDER / MAIN_FILE).is_file()
 
 
 def default_results_root() -> Path:
@@ -44,4 +50,4 @@ def create_client_service(*, runner=None, reader=None, static_runner=None) -> Cl
     return ClientService(runner, reader, StaticService(static_runner, reader) if static_runner is not None else None)
 
 
-__all__ = ["create_client_service", "create_sputter_service", "default_results_root", "default_series_root"]
+__all__ = ["is_result_folder", "create_client_service", "create_sputter_service", "default_results_root", "default_series_root"]

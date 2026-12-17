@@ -437,11 +437,67 @@ def test_an_in_situ_series_with_poor_fits_ends_with_a_warning_that_counts_them(t
 # -- 9. a GIWAXS frame: what Fitting fits ---------------------------------------------------------------------------
 
 
-GIWAXS_TIP = ("Open the I(q) in Fitting (q in Å⁻¹). Fitting's models are particle form factors for the horizontal cut of "
-              "a GISAXS frame: the peaks of a GIWAXS frame are fitted in Batch Export ▸ Peaks of the ring regions.")
+GIWAXS_TIP = ("Send the I(q) curve (q in Å⁻¹) to Fitting for particle models. "
+                  "For GIWAXS peaks use Run Automatic Analysis, or Batch Export for ring regions.")
 SENT_GIWAXS = ("Fitting ▸ In-situ series fits particle form factors, made for the horizontal cut of a GISAXS frame: they do "
                "not describe diffraction peaks. To follow the peaks of this series use Batch Export ▸ Peaks of the ring "
                "regions.")
+
+
+def test_giwaxs_handoff_offers_peaks_before_writing_a_particle_curve(tmp_path, monkeypatch):
+    from src.gimap.app.presentation.question_box import QuestionBox
+    from src.gimap.features.analyze.presentation.page import AnalyzePage
+
+    _app()
+    sent, started, asked = [], [], []
+    page = AnalyzePage(create_analyze_view_model(_context(_profiles())),
+                       send_to_fitting=lambda path, side: sent.append(path),
+                       run_pipeline=lambda: started.append(True))
+    target = tmp_path / "gimap_analysis"
+    choice = "Cancel"
+
+    def choose(box):
+        asked.append(box.informativeText())
+        assert not target.exists()
+        if choice == "Cancel":
+            box.reject()
+        else:
+            if choice == "change":
+                page.clear_files()
+            name = "Send I(q)" if choice == "change" else choice
+            next(button for button in box.buttons() if button.text() == name).click()
+
+    monkeypatch.setattr(QuestionBox, "exec_", choose)
+    try:
+        page.set_mode_choice("giwaxs")
+        path = save_tiff(tmp_path / "ring_0.tif", _two_ring_frame(300.0))
+        page.add_paths([str(path)])
+        _done(page)
+        page.fit_button.click()
+        assert asked and "gimap_analysis" in asked[0]
+        assert not target.exists() and not sent
+        page.show_curves_action.setChecked(False)
+        page.show_steps_action.setChecked(False)
+        choice = "Go to Peaks"
+        page.export_fit_button.click()
+        assert page.current_right() == "results"
+        assert page.step_stack.currentWidget() is page.step_pages["results"]
+        assert page.show_curves_action.isChecked() and page.show_steps_action.isChecked()
+        assert not target.exists() and not sent and not started
+        choice = "change"
+        page.fit_current()
+        assert not target.exists() and not sent
+        page.add_paths([str(path)])
+        _done(page)
+        choice = "Send I(q)"
+        page.fit_current()
+        assert len(asked) == 4 and len(sent) == 1
+        assert sent[0].is_file() and sent[0].with_suffix(".json").is_file()
+        assert sent[0].parent == target and not started
+        page.fit_current()  # Send I(q) was chosen: not asked again
+        assert len(asked) == 4 and len(sent) == 2
+    finally:
+        _close(page)
 
 
 def test_on_a_giwaxs_frame_the_fitting_button_says_where_its_peaks_are_fitted(tmp_path: Path) -> None:

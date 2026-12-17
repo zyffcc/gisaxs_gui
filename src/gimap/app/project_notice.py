@@ -14,6 +14,8 @@ SHOWN_NAMES = 3
 SHOWN_NOTES = 2
 NOTE_CHARS = 120
 """A note in the notice is one line of at most this many characters; the whole of it is in Details…"""
+MISSING_HELP = ("The project keeps the paths as they were saved. If the data moved, open it from its new place and "
+                "save the project. Saving now can leave out what is missing; Save Project As… keeps the original.")
 
 
 def _short(note: str) -> str:
@@ -50,12 +52,11 @@ def opened_notice(name: str, missing, notes) -> tuple[str, str, str]:
         text = trf("Opened the project {name}: {notes}", name=name, notes=shown)
     summary, parts = text, []
     if missing:
-        summary += "\n\n" + tr("The project keeps the paths as they were saved. If the data moved, open it from its new "
-                               "place and save the project; saving now would write the project without what is missing.")
+        summary += "\n\n" + tr(MISSING_HELP)
         parts.append(trf("No longer there ({count}):", count=len(missing)) + "\n" + _by_folder(missing))
     if notes:
         parts.append(tr("What the pages could not restore:") + "\n" + "\n".join(notes))
     return text, summary, "\n\n".join(parts)
 
 
-__all__ = ["NOTE_CHARS", "SHOWN_NAMES", "SHOWN_NOTES", "opened_notice"]
+__all__ = ["MISSING_HELP", "NOTE_CHARS", "SHOWN_NAMES", "SHOWN_NOTES", "opened_notice"]

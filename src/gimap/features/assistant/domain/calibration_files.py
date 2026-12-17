@@ -208,6 +208,7 @@ class PoniGeometry:
     ``None`` when the file has no rotation. Analyze estimates from it how far |q| is off (``detector_tilt``)."""
     sample_roll_deg: float = 0.0
     sample_roll_measurement: Optional[dict] = None
+    insufficient_support: bool = False
 
 
 def parse_poni(text: str, *, frame_shape=None) -> PoniGeometry:
@@ -240,6 +241,7 @@ def parse_poni(text: str, *, frame_shape=None) -> PoniGeometry:
         tilt=poni if stated.tilted or poni.orientation != 3 else None,
         sample_roll_deg=stated.sample_roll_deg or 0.0,
         sample_roll_measurement=stated.sample_roll_measurement,
+        insufficient_support=stated.insufficient_support,
     )
 
 

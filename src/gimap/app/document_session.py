@@ -217,26 +217,29 @@ class DocumentSession(QObject):
         return written
 
     def restore(self, recovery: dict) -> bool:
-        """Open the autosave ``recovery`` (``pending_recovery``) in the window; the project it came from stays
-        the one Save writes to."""
+        """Open the autosave ``recovery`` (``pending_recovery``) in the window as new work: Save asks for a file, so
+        the project it came from is not replaced by the recovered state unless the person chooses it."""
         path = Path(recovery["path"])
+        components, menus = self.window.components, getattr(self.window, "menus", None)
         try:
             data = project.read(path)
-        except (OSError, ValueError) as exc:
+            project.apply(components, data, path)
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError, OverflowError) as exc:
             logger.warning("The autosave could not be read: %s", exc)
             show_toast(self.window, trf("The autosaved session could not be read: {error}", error=exc), level="warning")
             return False
-        components, menus = self.window.components, getattr(self.window, "menus", None)
-        project.apply(components, data, path)
+        decline = getattr(components.analyze_page, "decline_last_setup", None)
+        if decline is not None:
+            decline()
         if menus is not None:
-            original = recovery.get("project") or ""
-            menus.project_path = original if original and Path(original).is_file() else ""
+            menus.project_path = ""
             menus._sync_title()
         page = data.get("page") if data.get("page") in components.pages else "analyze"
         show = getattr(menus, "show_workspace", None)
         (show or components.show_page)(page)
         self.mark_restored()
-        show_toast(self.window, tr("Restored the autosaved session. Save it to keep it."), level="ok")
+        show_toast(self.window, tr("Restored a copy. Use File → Save Project to keep it."), level="ok",
+                   action=(tr("Save Project"), menus.save_project) if menus else None)
         return True
 
     def _write_marker(self) -> None:

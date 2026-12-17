@@ -5,7 +5,8 @@ Predict parameters (Fitting's ``create_curve_fit``) gives the distinct solutions
 network proposes compositions and values, each solution is refined by least squares and weighted by its posterior
 probability. The run reports the most probable solution (the first; the fit record keeps its index, ``chosen``).
 When another composition has weight at least ``ASK_PROBABILITY``, the run asks the person to choose the model
-(``rivals``). For probable solutions of the same composition, it compares R, h and D with their 68 % intervals.
+(``rivals``). For the solutions of the same composition the curve does not strongly set apart from the reported one
+(``SAME_MODEL_RATIO``), it compares R, h and D with their 68 % intervals.
 A non-linear value that ended on a bound of its
 range (``at_bounds`` of a solution, e.g. D at its upper bound) is not determined by the curve: a point to check.
 
@@ -25,7 +26,24 @@ from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 
 ASK_PROBABILITY = 0.2
-"""Minimum weight for a competing composition or an alternative set of values within the reported composition."""
+"""Minimum weight for a competing composition."""
+GIVEN_SHAPE_RADIUS_ERROR = 0.23
+"""Level 3, a sphere radius above q₊R = 1.7 (flag ``qzR_cov``) of a fit whose composition was given: on the 200 DWBA
+cuts on Si of ``tools/benchmarks/posterior_dwba_pairs.json`` (``si_tp_new``, the true composition given) 9 of 10 such
+radii lay within 17 %, 21 % and 23 % of the truth at q₊R 1.7–2.3, 2.3–3.5 and above, while their 68 % intervals held
+it in 36 %, 48 % and 53 % (Physics and Methods 8.5). The largest of the three is said with the radius."""
+NEGLIGIBLE_SHARE = 0.01
+"""A population with less of the intensity in a solution scatters too little to fix its R, h or D: its values are not
+results, and other solutions placing them elsewhere is no finding."""
+SAME_MODEL_DELTA_BIC = 6.0
+SAME_MODEL_RATIO = math.exp(-SAME_MODEL_DELTA_BIC / 2)
+SAME_MODEL_POOR_BIC = 10.0
+"""Another solution of the reported composition is compared with it when the curve does not strongly prefer the
+reported one (Kass & Raftery 1995): its BIC at its own optimum (with the model-error floor, ``diagnostics.mode_bic``)
+is at most ``SAME_MODEL_DELTA_BIC`` above the reported solution's, or its weight is at least ``SAME_MODEL_RATIO``
+(e^−3 ≈ 0.05) of the reported solution's, unless its BIC is more than ``SAME_MODEL_POOR_BIC`` above. Both, because
+with few effective samples a posterior share can starve a mode that fits as well, or lift a poor one. An absolute
+weight would miss a second mode that fits as well but drew fewer samples."""
 BOUND_NAMES = {key: fit_names.NAMES[key] for key in ("R", "sigma_R", "h", "sigma_h", "D", "sigma_D", "sigma_nn",
                                                       "sigma_Res", "nu_Res")}
 """How a value at a bound is named: the names of Fitting's Model table (``shared/fit_names``; Tail w, Tail ν: the
@@ -133,12 +151,16 @@ def zero_terms(solution: Optional[dict]) -> list[str]:
     return found
 
 
-def bound_phrases(solution: dict) -> list[str]:
+def bound_phrases(solution: dict, particles: Optional[bool] = None) -> list[str]:
     """``["D at its upper bound", …]``: the values of a solution that ended on a bound of their range (empty when the
-    fit did not say). With more than one component the component's number follows the name (``R (2)``)."""
+    fit did not say). With more than one component the component's number follows the name (``R (2)``).
+    ``particles``: True, only the populations' values; False, only those of the whole curve (background, beam tail,
+    resolution, diffuse term); None, all."""
     phrases = []
     many = len(solution.get("components") or ()) > 1
     for item in solution.get("at_bounds") or ():
+        if particles is not None and (item.get("component") is not None) != particles:
+            continue
         name = fit_names.display_name(str(item.get("parameter")), False)
         if many and item.get("component") is not None:
             name = f"{name} ({int(item['component']) + 1})"
@@ -146,9 +168,9 @@ def bound_phrases(solution: dict) -> list[str]:
     return phrases
 
 
-def bounds_text(solution: dict) -> str:
-    """The values at a bound, in one line ("" when none)."""
-    return ", ".join(bound_phrases(solution))
+def bounds_text(solution: dict, particles: Optional[bool] = None) -> str:
+    """The values at a bound, in one line ("" when none; ``particles`` as ``bound_phrases``)."""
+    return ", ".join(bound_phrases(solution, particles))
 
 
 def component_estimate(solution, key, index):
@@ -236,9 +258,33 @@ def _estimate_text(value, bounds):
     return fit_names.interval_text(value, *bounds, "nm")
 
 
+def radius_error(fit: Optional[dict]) -> Optional[float]:
+    """The relative error a run states for a radius whose interval is not calibrated at its q_z·R (``qzR_cov``):
+    ``GIVEN_SHAPE_RADIUS_ERROR`` when the person gave the shape and the fit is at level 3, else None (such a radius
+    is then not determined: with the network's choice of compositions, other fits often place it elsewhere)."""
+    fit = fit or {}
+    return GIVEN_SHAPE_RADIUS_ERROR if fit.get("shape") and fit.get("substrate_level") == 3 else None
+
+
+def negligible(solution: dict, index: int) -> bool:
+    """Whether population ``index`` (from 0) has less than ``NEGLIGIBLE_SHARE`` of the solution's intensity (a solution
+    of one population, or without shares — none, or all 0 as the record keeps missing ones — has none)."""
+    components = solution.get("components") or ()
+    if len(components) < 2 or index >= len(components):
+        return False
+    shares = [_finite(component.get("weight")) for component in components]
+    if not any(share > 0 for share in shares):
+        return False
+    return shares[index] < NEGLIGIBLE_SHARE
+
+
 def _value_differences(reported, other):
+    """``(key, index, name, reported text, other text)`` of each R, h and D whose 68 % intervals do not overlap (not of
+    a population negligible in both solutions; one that takes a fair share in the other is a different description)."""
     count = max(len(reported.get("components") or ()), len(other.get("components") or ()), 1)
     for index in range(count):
+        if negligible(reported, index) and negligible(other, index):
+            continue
         for key in INTERVAL_KEYS:
             first = component_estimate(reported, key, index)
             second = component_estimate(other, key, index)
@@ -249,30 +295,67 @@ def _value_differences(reported, other):
             if a and b and a[0] <= b[1] and b[0] <= a[1]:  # the 68 % intervals overlap: one mode found twice
                 continue
             name = fit_names.display_name(f"{key}_{index + 1}", count > 1)
-            yield name, _estimate_text(first, a), _estimate_text(second, b)
+            yield key, index, name, _estimate_text(first, a), _estimate_text(second, b)
+
+
+def _mode_bic(solution: dict) -> float:
+    return _finite(((solution or {}).get("diagnostics") or {}).get("mode_bic"))
+
+
+def _compared(solutions: list[dict], reported: dict):
+    """The other solutions of the reported composition the curve does not strongly set apart from it
+    (``SAME_MODEL_DELTA_BIC``, ``SAME_MODEL_RATIO``)."""
+    least = SAME_MODEL_RATIO * probability(reported)
+    base = _mode_bic(reported)
+    for other in solutions:
+        if other is reported or not reported.get("model") or other.get("model") != reported["model"]:
+            continue
+        weight, delta = probability(other), _mode_bic(other) - base  # NaN without a recorded BIC
+        if math.isnan(least):  # an older record without weights: an absolute weight, as then
+            close = weight >= ASK_PROBABILITY
+        else:
+            close = delta <= SAME_MODEL_DELTA_BIC or (weight >= least and not delta > SAME_MODEL_POOR_BIC)
+        if close:
+            yield other
 
 
 def compare_same_model(solutions: list[dict], reported: Optional[dict] = None) -> tuple[int, list[tuple[str, str, str]]]:
     """Count solutions consistent with the reported one (including itself), and list differences for the others.
 
-    A probable solution agrees when, for every refined R, h and D, its 68 % interval overlaps that of the reported
-    solution (two starts that ended in one mode); a missing interval counts as a difference. The comparison uses full precision before formatting the differences.
+    Every other solution of the reported composition with at least ``SAME_MODEL_RATIO`` of its weight is compared.
+    It agrees when, for every refined R, h and D, its 68 % interval overlaps that of the reported solution (two starts
+    that ended in one mode); a missing interval counts as a difference. The comparison uses full precision before
+    formatting the differences.
     """
     if not solutions:
         return 0, []
     reported = reported or solutions[0]
     overlapping = 1
     differences = []
-    for other in solutions:
-        if other is reported or not reported.get("model") or other.get("model") != reported["model"]:
-            continue
-        if probability(other) >= ASK_PROBABILITY:
-            distinct = list(_value_differences(reported, other))
-            if distinct:
-                differences.extend(distinct)
-            else:
-                overlapping += 1
+    for other in _compared(solutions, reported):
+        distinct = [(name, first, second) for _key, _index, name, first, second in _value_differences(reported, other)]
+        if distinct:
+            differences.extend(distinct)
+        else:
+            overlapping += 1
     return overlapping, differences
+
+
+def undecided_values(solutions: list[dict], reported: Optional[dict] = None) -> dict[tuple[str, int], list[float]]:
+    """``(key, population number from 1)`` → the other solutions' values, for each R, h and D of the reported solution
+    that another solution of its composition places elsewhere (``compare_same_model``): the curve does not decide
+    these values."""
+    found: dict[tuple[str, int], list[float]] = {}
+    if not solutions:
+        return found
+    reported = reported or solutions[0]
+    for other in _compared(solutions, reported):
+        for key, index, *_text in _value_differences(reported, other):
+            value = _finite(component_estimate(other, key, index))
+            found.setdefault((key, index + 1), [])
+            if math.isfinite(value):
+                found[(key, index + 1)].append(value)
+    return {name: sorted(values) for name, values in found.items()}
 
 
 def _bounds(found, level):
@@ -329,7 +412,9 @@ def interface_caveat(solution: Optional[dict], cut: Optional[dict]) -> str:
 
 
 __all__ = [
-    "ASK_PROBABILITY", "AT_LOWER", "AT_UPPER", "BOUND_NAMES", "INTERVAL_KEYS", "LENGTH_SCALE", "LINEAR_TERMS", "POOR_CHI2",
+    "ASK_PROBABILITY", "AT_LOWER", "AT_UPPER", "BOUND_NAMES", "INTERVAL_KEYS", "LENGTH_SCALE", "LINEAR_TERMS",
+    "GIVEN_SHAPE_RADIUS_ERROR", "NEGLIGIBLE_SHARE", "POOR_CHI2", "negligible", "radius_error",
+    "SAME_MODEL_DELTA_BIC", "SAME_MODEL_POOR_BIC", "SAME_MODEL_RATIO", "undecided_values",
     "QZ_R", "QZ_R_HINT", "QZ_R_LIMIT", "bound_phrases", "bounds_text", "chance", "chosen", "compare_same_model",
     "composition_modes", "interface_caveat", "interval", "model_probability", "poor_fit", "probability", "rivals",
     "sizes", "weight_text", "zero_terms",

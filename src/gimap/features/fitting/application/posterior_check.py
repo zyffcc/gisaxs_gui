@@ -21,7 +21,7 @@ from src.gimap.shared.version import SOFTWARE
 
 from ..domain import mcmc
 from ..domain.fit_engine import FitData
-from ..domain.fit_model import FitModel
+from ..domain.fit_model import FitModel, model_to_dict
 from ..domain.posterior.refine import MODEL_ERROR_FLOOR, model_values
 from ..domain.posterior_check import ENSEMBLES, CheckResult, FitTarget, PredictTarget, run_check
 from .single_predict import compositions, cut_geometry, cut_qz_minus, upright_distributions
@@ -127,6 +127,17 @@ def verdict(result: CheckResult) -> tuple[str, dict]:
     return NOT_CONVERGED, {**values, "limit": f"{mcmc.RHAT_LIMIT:g}"}
 
 
+def check_source(curve, model, selection) -> dict:
+    """Capture the loaded curve's source, including the original digest when available."""
+    side, q_range, excluded = selection
+    return {
+        "curve": {"name": curve.name, "path": str(curve.path) if curve.path else None,
+                  "q_unit_of_file": curve.source_unit, "source": curve.source},
+        "model": model_to_dict(model),
+        "selection": {"side": side, "q_range_nm^-1": q_range, "left_out_q_nm^-1": sorted(excluded)},
+    }
+
+
 def record(result: CheckResult, checked: Checked) -> dict:
     """The run as JSON (Save Check…)."""
     def number(value):
@@ -179,5 +190,5 @@ def trace(result: CheckResult, name: str) -> tuple[np.ndarray, np.ndarray]:
     return result.trace_steps, result.trace[:, :, index]
 
 
-__all__ = ["BIC_REFERENCE", "CHECK_ONLY", "CHANGED", "CONVERGED", "ENSEMBLES", "NOT_CONVERGED", "PREDICT_CHECK",
+__all__ = ["check_source", "BIC_REFERENCE", "CHECK_ONLY", "CHANGED", "CONVERGED", "ENSEMBLES", "NOT_CONVERGED", "PREDICT_CHECK",
            "Checked", "NOTHING", "record", "report_blocks", "rows", "run", "target_for", "trace", "verdict"]

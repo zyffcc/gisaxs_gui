@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from PyQt5.QtWidgets import QApplication
+from PyQt5.QtWidgets import QApplication, QFileDialog
 
 from src.gimap.features.calibration.domain import DetectorImage
 from src.gimap.features.calibration.presentation.dialog import GeometryCalibrationDialog
@@ -32,7 +32,8 @@ def test_the_calibration_energy_is_required_when_the_file_states_none() -> None:
     _app()
     dialog = GeometryCalibrationDialog(app_context=_calibration_context())
     try:
-        image = DetectorImage(np.ones((32, 40), np.float32), np.zeros((32, 40), bool), Path("standard.cbf"))
+        image = DetectorImage(np.ones((32, 40), np.float32), np.zeros((32, 40), bool), Path("standard.cbf"),
+                              pixel_size_x_m=75e-6, pixel_size_y_m=75e-6)
         dialog._image_loaded(image)
         assert dialog.energy_spin.value() == 0 and dialog.energy_spin.text() == "Required"  # no 12 keV made up
         assert not dialog.calibrate_button.isEnabled()
@@ -56,6 +57,34 @@ def _galaxi_profile() -> InstrumentProfile:
     return InstrumentProfile("GALAXI", geometry, None, (1043, 981), source="test")
 
 
+def test_export_suggestion_avoids_repeated_poni_and_existing_calibration(tmp_path, monkeypatch):
+    from dataclasses import replace
+    from PyQt5.QtWidgets import QFileDialog
+    from tests.test_assistant_gui import _write_frame
+
+    frame = _write_frame(tmp_path / "film.tif")
+    source = tmp_path / "beam.poni"
+    source.write_text("original")
+    profile = replace(_galaxi_profile(), name="beam.poni", detector_shape=(400, 400))
+    page = _page(_context(InMemoryInstrumentProfileRepository([profile])))
+    suggestions = []
+
+    def cancel(parent, title, path, filters):
+        suggestions.append(Path(path))
+        return "", ""
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", cancel)
+    try:
+        page.add_paths([str(frame)])
+        _done(page)
+        assert page.export_poni() is None
+        assert suggestions == [tmp_path / "beam_copy.poni"]
+        assert source.read_text() == "original" and not suggestions[0].exists()
+    finally:
+        page.dispose()
+        page.close()
+
+
 def test_calibration_passes_fixed_roll_from_advanced_configuration_and_restores_it_on_import(monkeypatch):
     from tests.test_calibration_feature import _result
     from tests.test_release2_calibration_window import _dispose, _wait
@@ -63,7 +92,7 @@ def test_calibration_passes_fixed_roll_from_advanced_configuration_and_restores_
     dialog = GeometryCalibrationDialog(app_context=_calibration_context())
     try:
         image = DetectorImage(np.ones((32, 40), np.float32), np.zeros((32, 40), bool), Path("powder.cbf"),
-                              energy_kev=12.)
+                              energy_kev=12., pixel_size_x_m=172e-6, pixel_size_y_m=172e-6)
         dialog._image_loaded(image)
         requests = []
 
@@ -93,7 +122,7 @@ def test_calibration_passes_fixed_roll_from_advanced_configuration_and_restores_
 
 
 @requires_public
-def test_the_geometry_dialog_has_the_tilt_and_says_where_the_wavelength_comes_from(tmp_path: Path) -> None:
+def test_the_geometry_dialog_has_the_tilt_and_says_where_the_wavelength_comes_from(tmp_path: Path, monkeypatch) -> None:
     frame = tmp_path / GALAXI.name
     shutil.copy2(GALAXI, frame)  # no .poni beside it, and its TIFF states no wavelength
     context = _context(InMemoryInstrumentProfileRepository([_galaxi_profile()]))
@@ -119,7 +148,11 @@ def test_the_geometry_dialog_has_the_tilt_and_says_where_the_wavelength_comes_fr
         dialog.wavelength_spin.setValue(1.34)
         dialog.rot2_spin.setValue(-0.25)
         assert math.degrees(dialog.geometry().rot2_rad) == pytest.approx(-0.25)
-        written = page.export_poni(str(tmp_path / "out.poni"), dialog=dialog)
+        owners = []
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(
+            lambda parent, *_a, **_k: (owners.append(parent), (str(tmp_path / "out.poni"), ""))[1]))
+        written = page.export_poni(dialog=dialog)  # the file dialog belongs to the geometry window: it stays in front
+        assert owners == [dialog] and written == tmp_path / "out.poni"
         poni = read_poni(written.read_text(encoding="utf-8"))
         assert math.degrees(poni.tilt.rot2_rad) == pytest.approx(-0.25) and poni.shape == (1043, 981)
         assert poni.geometry().beam_center_x_px == pytest.approx(dialog.center_x_spin.value(), abs=1e-6)

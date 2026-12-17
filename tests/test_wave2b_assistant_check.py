@@ -41,7 +41,8 @@ SOURCES = [*(ROOT / "assistant" / "domain").glob("*.py"), *(ROOT / "assistant" /
            ROOT / "fitting" / "infrastructure" / "adapters" / "posterior_job.py",  # the warnings of Predict parameters
            ROOT.parent / "shared" / "fit_names.py",  # … whose sentences and names are written there
            ROOT.parent / "shared" / "orientation_notes.py",  # the measured χ coverage warning
-           ROOT.parent / "shared" / "geometry" / "header_check.py"]  # the header's distance against the calibration
+           ROOT.parent / "shared" / "geometry" / "header_check.py",  # the header's distance against the calibration
+           ROOT / "assistant" / "presentation" / "guided_folders.py"]  # an αi carried over from another folder
 ZH_TEST = {
     "tilted: maximum at χ ≈ ±{chi}°": "倾斜取向：极大值位于 χ ≈ ±{chi}°",
     "oriented along the surface normal (out-of-plane, χ ≈ 0°)": "沿表面法线取向（面外，χ ≈ 0°）",
@@ -200,6 +201,35 @@ def test_a_put_away_answer_form_stays_hidden_through_a_language_switch(zh) -> No
     guided.refresh_language()
     assert guided.questions.isHidden() and guided.questions.title_label.text() == "只有你能回答这些问题 —— 然后再运行："
     guided.results.deleteLater()
+
+
+@pytest.mark.parametrize("language", ["en", "zh"])
+def test_narrow_solution_details_keep_the_interval_in_view(zh, language):
+    from src.gimap.features.assistant.presentation.guided_details import _Values
+
+    _app()
+    apply_language(language)
+    holder = QWidget()
+    layout = QVBoxLayout(holder)
+    layout.setContentsMargins(0, 0, 0, 0)
+    panel = _Values(holder)
+    layout.addWidget(panel)
+    interval = i18n.trf("Posterior median {value} (68 % {low}–{high})", value="0.1461", low="0.1448", high="0.1498")
+    panel.set_values([("sigma_R_2", interval), ("q_resolution", "0.00124 nm⁻¹ (68 %: 0.000926–0.00267)")])
+    holder.show()
+    try:
+        for width in (228, 312, 880, 228):
+            holder.resize(width, 420)
+            QApplication.processEvents()
+            assert panel.width() == width
+            for key, value in panel._cells:
+                assert value.geometry().right() < width
+                assert value.width() >= value.minimumSizeHint().width()
+                assert value.height() >= value.heightForWidth(value.width())
+                assert key.geometry().right() < value.geometry().left() or key.geometry().bottom() < value.geometry().top()
+    finally:
+        holder.close()
+        holder.deleteLater()
 
 
 def test_fit_details_never_make_the_results_tab_wider(zh) -> None:

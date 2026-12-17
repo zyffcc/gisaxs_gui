@@ -122,13 +122,14 @@ def test_computed_ring_table_reports_the_measured_range_and_conditional_pole_fit
                                                    "background": 12., "horizon_fraction": .05}}}}))
     page = report_html(outcome)
     assert "Pole fit not determined (reduced χ² exceeds 5)" in page
-    assert "(stat) [0.0100, 0.0900], f_iso =" in page and "1 − φ is conditional on the background b." in page
-    assert "orientation factor is not determined by the measured χ range" in page
+    assert "(stat) [0.0100, 0.0900], f_iso =" in page
+    assert "Diagnostic only, not a result: pole f = " in page  # a fit that fails its criteria: its numbers say so
+    assert "f lies between 0.01 and 0.09 (systematic range)" in page
     assert "Excluded αf &lt; 0.3°. Polarisation 0.99." in page
     assert "Excluded |χ| 82–87°" in page and "Lower limit from horizon gap continued" in page
     chinese = report_html(outcome, language="中文")
     assert "极图拟合未能确定取向" in chinese and "下限取自按邻近强度补全地平线缺口" in chinese and "|χ| 82–87°" in chinese
-    assert "实测 χ 范围不足以确定取向因子" in chinese
+    assert "f 在 0.01 到 0.09 之间（系统范围）" in chinese
 
 
 def test_final_geometry_uses_only_the_calibration_errors_that_still_apply():

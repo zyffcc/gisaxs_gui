@@ -25,6 +25,7 @@ from .bindings.frame_checks import FrameChecksMixin
 from .bindings.incidence import IncidenceMixin
 from .bindings.sample_roll import SampleRollMixin
 from .bindings.indexing import IndexingMixin
+from .bindings.known_peak import KnownPeakMixin
 from .bindings.options import OptionsMixin
 from .bindings.marks import MarksMixin
 from .bindings.masks import MaskToolsMixin
@@ -39,14 +40,13 @@ from .bindings.batch_run import BatchRunMixin
 from .bindings.session_memory import SessionMemoryMixin
 from .bindings.undo import UndoMixin
 from .bindings.workspace import WorkspaceMixin, show_card
-from .source_texts import FILE_FILTER, FORMATS
+from .source_texts import FORMATS, OPEN_FILTER
 from .view_model import AnalyzeViewModel
 from .views.analyze_page_view import FIT_SIDE_ITEMS, NO_DATA_TEXT, NO_FRAME_TEXT, AnalyzePageView
 WATCH_INTERVAL_MS = 2000
 STATUS_LEVELS = ("info", "ok", "warning", "error")
-FIT_TIP_GIWAXS = ("Open the I(q) in Fitting (q in Å⁻¹). Fitting's models are particle form factors for the horizontal "
-                  "cut of a GISAXS frame: the peaks of a GIWAXS frame are fitted in Batch Export ▸ Peaks of the ring "
-                  "regions.")
+FIT_TIP_GIWAXS = ("Send the I(q) curve (q in Å⁻¹) to Fitting for particle models. "
+                  "For GIWAXS peaks use Run Automatic Analysis, or Batch Export for ring regions.")
 """The tooltip of Send to Fitting on a GIWAXS frame (it has no halves to choose)."""
 
 
@@ -66,6 +66,7 @@ class AnalyzePage(
     SeriesMixin,
     SeriesStagesMixin,
     ProfileActionsMixin,
+    KnownPeakMixin,
     BatchWatchMixin,
     BatchExportMixin,
     BatchRunMixin,
@@ -81,7 +82,12 @@ class AnalyzePage(
 ):
     """Open → geometry → reduction → curves, with every step visible and adjustable."""
 
+    incidencePending = pyqtSignal(str)
+    fileChanging = pyqtSignal()
+    analysisRequested = pyqtSignal()
     analysisShown = pyqtSignal(object)
+    geometryReviewed = pyqtSignal()
+    """A geometry question was settled without a new frame (Keep Calibration): what reads the status reads it again."""
     frameImportStarted = pyqtSignal()
     analysisFailed = pyqtSignal(str)
     filesCleared = pyqtSignal()
@@ -122,6 +128,7 @@ class AnalyzePage(
         self._batch_series_state: dict = {}
         self._batch_dialog = None
         self._batch_pending = False
+        self._scale_sources = {}
         self._lower_profile = "azimuthal"
         self._watch_timer = QTimer(self)
         self._watch_timer.setInterval(WATCH_INTERVAL_MS)
@@ -162,6 +169,9 @@ class AnalyzePage(
     # -- wiring ------------------------------------------------------------------------
 
     def _connect(self) -> None:
+        self.detector_view.levels.lockChanged.connect(self._record_scale_choice)
+        self.filesCleared.connect(self._scale_sources.clear)
+        self.filesCleared.connect(self.detector_view.levels.clear_limits)
         self.open_files_button.clicked.connect(self.open_files)
         self.open_folder_action.triggered.connect(self.open_folder)
         self.clear_button.clicked.connect(self.clear_files)
@@ -171,7 +181,7 @@ class AnalyzePage(
         self.mode_combo.activated.connect(self._mode_chosen)
         self.incidence_spin.valueChanged.connect(self._incidence_changed)
         self.auto_cuts_button.clicked.connect(self._auto_cuts)
-        self.export_button.clicked.connect(self.export_current)
+        self.export_results_action.triggered.connect(self.export_current)
         self.fit_button.clicked.connect(self.fit_current)
         self.assistant_button.clicked.connect(self._start_assistant)
         self.fit_side_group.triggered.connect(self._fit_side_chosen)
@@ -208,7 +218,7 @@ class AnalyzePage(
         # Ctrl+O / Ctrl+Shift+O are File-menu shortcuts of the main window.
         for keys, slot in (
             ("Ctrl+E", self.export_current),
-            ("F5", self.run_analysis),
+            ("F5", self.repeat_analysis),
             ("Esc", lambda: self.detector_view.set_pick_mode(False)),
         ):
             shortcut = QShortcut(QKeySequence(keys), self)
@@ -229,8 +239,11 @@ class AnalyzePage(
 
     def open_files(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(
-            self, tr("Open detector frames"), self._last_folder, FILE_FILTER
+            self, tr("Open detector frames"), self._last_folder, OPEN_FILTER
         )
+        self.open_selected_files(paths)
+
+    def open_selected_files(self, paths) -> None:
         if paths:
             self._remember(last_folder=str(Path(paths[0]).parent))
             self.import_paths(paths)
@@ -292,6 +305,7 @@ class AnalyzePage(
         self._cancel_center_refinement()
         self._center_analysis_pending = False
         self._drop_run()
+        self._end_sum_job()
         self.tasks.cancel("analyze")
         self._shown_status = None  # nor the frame it names (``refresh_language``)
         self.view_model.clear_files()
@@ -356,8 +370,7 @@ class AnalyzePage(
         self.run_analysis()
 
     # -- analysis ------------------------------------------------------------------------
-
-    def run_analysis(self) -> None:
+    def run_analysis(self, *, after_shown=None) -> None:
         if self._import_applying or self._analysis_waits():  # (one at a time while watching: ``watch_pace.py``)
             return
         self._cancel_roll_measurement()
@@ -371,23 +384,28 @@ class AnalyzePage(
         self._center_analysis_pending = True
         self._update_center_control()
         self._started_at = time.perf_counter()
-        self._failed = None  # what failed before is no longer what is asked for
+        if self._failed:
+            self._failed = None
+            self._show_imported()
         self._status(trf("Analysing {name} …", name=self.source_name(request.path)))
-        self._analysis_ticket = self.tasks.submit(
-            "analyze",
-            lambda: self.view_model.analyze(request),
-            on_done=self._analysis_done,
-            on_error=self._analysis_error,
-        )
+        def shown(analysis):
+            self._analysis_done(analysis)
+            if after_shown is not None and self.view_model.state.analysis is analysis:
+                after_shown(analysis)
+
+        self.analysisRequested.emit()
+        self._submit_screen_analysis(request, shown)
 
     def show_analysis(self, analysis: FrameAnalysis) -> None:
         if self._drop_carried_incidence(analysis):
-            return  # analysed again without the αi of another profile's last session
+            return
         self._cancel_center_refinement()
         self._center_analysis_pending = False
         previous = self.view_model.state.analysis
         self.view_model.accept(analysis)
-        self._failed = None
+        if self._failed:
+            self._failed = None
+            self._show_imported()
         show_card(self.summary_label, self.view_model.geometry_summary(tr))
         self._update_frame_controls(analysis)
         self._update_incidence(analysis)
@@ -469,6 +487,7 @@ class AnalyzePage(
         command bar's short or full button texts, and the status line when it still says what the analysis found.
         Nothing is reduced again; a run or a batch goes on as it was."""
         analysis = self.view_model.state.analysis
+        self.results_prompt.refresh()
         self.command_bar.retranslate()  # the short or full button texts of the state the bar is in
         self._sync_reduction_errors()
         self._update_center_control()
@@ -506,8 +525,6 @@ class AnalyzePage(
         if self._failed is not None:  # a setting that could not be applied to the frame shown
             self._say_failure()
 
-    # -- automation (the assistant) --------------------------------------------------------
-
     def automation(self):
         """The page's automation surface (created once), for another component to operate it."""
         if self._automation is None:
@@ -543,6 +560,8 @@ class AnalyzePage(
 
     def dispose(self) -> None:
         """Stop background work and release the pyqtgraph views (call before deletion)."""
+        self._end_sum_job()
+        self._cancel_detector_range()
         self._dispose_frame_import()
         self._close_geometry_editors()
         self._cancel_center_refinement()
@@ -553,7 +572,7 @@ class AnalyzePage(
             self._notice_folder(None)
         self.view_model.stop_watch()
         self._watch_pace_close()
-        for task in ("analyze", "batch", "series", "cake", "mask_preview", "sample-roll"):
+        for task in ("analyze", "save-raw-sum", "batch", "series", "cake", "mask_preview", "sample-roll"):
             self.tasks.cancel(task)
         self.shape_layer.cancel_drawing()
         self.shutdown_batch()

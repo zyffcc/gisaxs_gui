@@ -107,7 +107,7 @@ def pole_result_text(result) -> str:
                                 reasons=", ".join(tr(reason) for reason in fit.quality_reasons)))
     measured, error, _ = fit.measured_moment
     if measured is not None:
-        text = trf("Measured f = {value}", value=measured_f_text(measured, error, stat_label=tr("stat")))
+        text = trf("Measured f = {value}", value=measured_f_text(measured, error, stat_label=tr("stat"), word=tr))
         limits = result.systematics.get("range")
         if limits:
             text += trf(" [{low}, {high}] (systematic)", low=f"{limits[0]:#.3g}", high=f"{limits[1]:#.3g}")

@@ -72,6 +72,8 @@ class MatplotlibCurveFigureWriter:
             shown = shown[np.isfinite(shown) & (shown > 0)]
             if shown.size:  # the points and curves decide the axis; an error bar below 0 runs off it
                 axes.set_ylim(0.5 * shown.min(), 2.0 * shown.max())
+        if request.caption:
+            axes.set_title(request.caption, fontsize=8, parse_math=False)
         axes.set_ylabel(request.y_label)
         if len(request.series) > 1:
             axes.legend(fontsize=7, frameon=False, markerscale=3)

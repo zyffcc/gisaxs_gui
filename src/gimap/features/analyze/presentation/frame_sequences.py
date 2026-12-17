@@ -144,7 +144,7 @@ class SumGroups(Sequence):
         for path, indices in frames.spans:
             single = counts.get(str(path).casefold(), 1) <= 1
             if single:
-                number, key = numbers[(str(path).casefold(), 0)], path.suffix.lower()
+                number, key = numbers[(str(path).casefold(), 0)], (path.parent, path.suffix.lower())
                 if single_spans and (single_key != key or number != previous_number + 1):
                     add(single_spans, size)
                     single_spans = []
@@ -238,6 +238,7 @@ class BatchRequests(Sequence):
 
     def __init__(self, groups, prototype, cut, apply_cut):
         self.groups, self.prototype, self.cut, self.apply_cut = groups, prototype, cut, apply_cut
+        self.folder_angles = {}
 
     def __len__(self):
         return len(self.groups)
@@ -247,8 +248,12 @@ class BatchRequests(Sequence):
             return SequenceSlice(self, index)
         group = self.groups[index]
         path, frame_index = group[0]
-        return self.apply_cut(replace(self.prototype, path=path, frame_index=frame_index,
-                                      summed_frames=tuple(group[1:])), self.cut)
+        request = replace(self.prototype, path=path, frame_index=frame_index, summed_frames=tuple(group[1:]))
+        if path.parent in self.folder_angles:
+            angle = self.folder_angles[path.parent]
+            request = replace(request, incidence_deg=angle, incidence_measurement=None,
+                              incidence_locked=angle is not None)
+        return self.apply_cut(request, self.cut)
 
 
 class BatchGroups(Sequence):

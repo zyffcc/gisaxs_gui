@@ -10,7 +10,7 @@ import math
 from typing import Optional
 
 from src.gimap.shared.numbers import format_number
-from src.gimap.shared.orientation_notes import coverage_warning, measured_f_text
+from src.gimap.shared.orientation_notes import coverage_warning, measured_f_text, range_ends, wide_range
 from src.gimap.shared.radial_peaks import orientation_peak_rows
 
 from .pipeline_assignment import assignment_lines, assignment_text, axis_text
@@ -25,6 +25,38 @@ POLE_RULE = (
     "The strongest maximum sets χ0 to 0° below 20° or 90° above 70°. Otherwise χ0 is fitted. "
     "The fitted f includes the model in the missing wedge. 1 − φ is conditional on the background b."
 )
+RANGE_RULE = ("Given as its systematic range when that is wider than 0.05: the measured χ range does not fix f more "
+              "closely. The ring rows of the report name the settings at each end.")
+POLE_NOT_DETERMINED = "q = {q} Å⁻¹: not determined ({reasons}); its width and oriented share are not given"
+POLE_NEXT = ("f stands without the pole fit. For the width, fit the ring in Phases ▸ Pole Figure with another model "
+             "(Gaussian mosaic, Maier–Saupe), or Crystal orientation (from phase), which allows two populations.")
+"""Decisions when a ring's pole fit fails its quality criteria: its estimates are diagnostic, f comes from the
+measured bins (Physics and Methods 7.11)."""
+CRYSTAL_HINT = ("Open Phases ▸ Pole Figure, choose Crystal orientation (from phase) and look at the ring with the "
+                "largest reduced χ²: a reflection of another phase in its window or a background that changes with χ "
+                "is not in the model.")
+CRYSTAL_RANDOM_HINT = ("The rings are described as well without an oriented population: within these data the phase "
+                       "may be randomly oriented. Phases ▸ Pole Figure ▸ Crystal orientation (from phase) shows the fit.")
+CRYSTAL_RIVAL_HINT = ("Two orientations describe the rings about equally well. Phases ▸ Pole Figure ▸ Crystal "
+                      "orientation (from phase) shows both; a ring of this phase at another q can tell them apart.")
+CRYSTAL_HINTS = (("reduced χ²", CRYSTAL_HINT), ("isotropic", CRYSTAL_RANDOM_HINT),
+                 ("three standard errors", CRYSTAL_RANDOM_HINT), ("competing orientation", CRYSTAL_RIVAL_HINT))
+"""The next step for an undetermined crystal orientation, by the first of its reasons that has one."""
+
+
+def crystal_hint(reasons) -> str:
+    for reason in reasons:
+        for words, hint in CRYSTAL_HINTS:
+            if words in reason:
+                return hint
+    return "Inspect the assigned rings in Phases ▸ Pole Figure."
+
+
+RESULT_CHECKS = {"orientation factor", "pole figure", "film absorption", "saturation", "peak edge", "refraction",
+                 "distance from known peak", "crystal orientation"}
+"""Points that qualify results the run computed (it completed with checks); every other point asks for something."""
+OPTIONAL_ANSWERS = {"refraction"}
+"""Result checks with a value the person may give (the critical angle), without which the results still stand."""
 
 
 def orientation_checks_only(report: dict) -> bool:
@@ -32,7 +64,8 @@ def orientation_checks_only(report: dict) -> bool:
         return False
     points = report.get("needs_attention") or ()
     return bool(points and all(
-        item.get("item") in {"orientation factor", "pole figure"} and not item.get("option") for item in points))
+        item.get("item") in RESULT_CHECKS and (not item.get("option") or item.get("item") in OPTIONAL_ANSWERS)
+        for item in points))
 
 
 def phase_sections(report, language, word=str):
@@ -122,13 +155,12 @@ class PhaseStepsMixin:
             self._reported_pole = True
         reasons = pole.get("quality_reasons") or []
         q = sum(ring.q_window) / 2
-        warning = coverage_warning(pole.get("systematics") or {})
-        if ring.herman is not None and warning:
-            self._attention("orientation factor", f"q = {q:.4g} Å⁻¹. {warning}", None,
-                            "Check the angular coverage and the range endpoints in Phases ▸ Pole Figure.")
-        if reasons:
-            self._attention("pole figure", f"At q = {q:.4g} Å⁻¹ the pole fit is not determined ({', '.join(reasons)}).",
-                            None, "Inspect the profile and background in Phases ▸ Pole Figure.")
+        limits = wide_range(pole.get("systematics") or {})
+        if ring.herman is not None and limits:  # the range is the answer: said in the ring's row, no point to check
+            low, high = range_ends(limits)
+            self._decide("orientation factor", f"q = {q:.4g} Å⁻¹: f between {low} and {high}", RANGE_RULE)
+        if reasons:  # its estimates are diagnostic and not reported, so nothing can be misread
+            self._decide("pole figure", POLE_NOT_DETERMINED.format(q=f"{q:.4g}", reasons=", ".join(reasons)), POLE_NEXT)
 
     def _fit_crystal_orientation(self) -> None:
         workbench = self._workbench_with("crystal_orientation")
@@ -149,7 +181,7 @@ class PhaseStepsMixin:
         for phase in self._crystal_orientation:
             if not phase["determined"]:
                 self._attention("crystal orientation", f"{phase['phase']}: " + ", ".join(phase["reasons"]),
-                                None, "Inspect the assigned rings in Phases ▸ Pole Figure.")
+                                None, crystal_hint(phase["reasons"]))
 
     def _refine_cells(self) -> None:
         workbench = self._workbench_with("refine_cells")
@@ -219,8 +251,8 @@ def pole_summary(record: dict) -> dict:
         if key in values:
             summary[key] = values[key]
             summary[f"{key}_err"] = errors.get(key)
-    for key in ("herman_measured", "herman_measured_err", "herman_isotropic", "reduced_chi2", "points", "weighted_coverage", "fitted_up_to_chi_deg",
-                "lorentz_corrected_input"):
+    for key in ("herman_measured", "herman_measured_err", "herman_isotropic", "reduced_chi2", "reduced_chi2_statistical",
+                "relative_systematic_floor", "points", "weighted_coverage", "fitted_up_to_chi_deg", "lorentz_corrected_input"):
         summary[key] = record.get(key)
     summary["at_bound"] = list(record.get("at_bound") or ())
     summary["quality_reasons"] = list(record.get("quality_reasons") or ())

@@ -10,7 +10,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional, Protocol
 
-from ..domain.compare import ComparedScan, compare_csv, default_name, growth_csv, report_readings
+from ..domain.compare import ComparedScan, compare_csv, default_name, distinct_names, growth_csv, report_readings
+
+from .client import ResultTexts
 
 MAX_LISTED = 40
 """Results listed from a results root (the newest)."""
@@ -55,8 +57,17 @@ class CompareService:
             choices = self.client.choices(result)
         except (OSError, ValueError):
             choices = {}
-        readings = report_readings(self.files.report_text(result.file("report_csv")))
-        return ComparedScan(name or default_name(result), result, readings, choices)
+        raw = self.files.report_text(result.file("report_csv"))
+        report = ResultTexts(report_table=raw)
+        # Sparse readings are allowed. Every time that is present must still identify one window.
+        valid = report.report_rows(result, allow_partial=True)
+        readings = report_readings(raw) if valid else {}
+        unmatched = bool(result.files.get("report_csv") and not valid)
+        counts = report.original_fit_counts(result)
+        return ComparedScan(name or default_name(result), result, readings, choices, unmatched,
+                            counts[0] if counts else 0)
+
+    distinct_names = staticmethod(distinct_names)
 
     @staticmethod
     def tables(scans, axis: str) -> tuple:

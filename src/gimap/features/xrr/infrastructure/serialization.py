@@ -58,6 +58,7 @@ def layout_to_payload(layout: XrrSeriesLayout | None) -> dict | None:
         "summary": [layout.summary[0], dict(layout.summary[1])],
         "warnings": [[template, dict(values)] for template, values in layout.warnings],
         "members": [str(member) for member in layout.members],
+        "angle_sources": [list(source) for source in layout.angle_sources],
     }
 
 
@@ -70,6 +71,7 @@ def layout_from_payload(payload: dict | None) -> XrrSeriesLayout | None:
         summary=(payload["summary"][0], dict(payload["summary"][1])),
         warnings=tuple((template, dict(values)) for template, values in payload.get("warnings", ())),
         members=tuple(payload.get("members", ())),
+        angle_sources=tuple((name, units) for name, units in payload.get("angle_sources", ())),
     )
 
 

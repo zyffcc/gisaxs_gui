@@ -1,0 +1,66 @@
+"""Chinese interface text of the answer at a glance at the top of the Results tab, and of its Details."""
+
+GLANCE_ZH = {
+    # The bar above the image: the calibration file (its SHA-256 in the tooltip).
+    "Saved geometry · {file} at load": "载入时的几何 · {file}",
+    # Results tab: the sections under Details.
+    "Where the inputs came from, the cut, every ring in words, the checks with the q map, the geometry and the full "
+    "text of the report": "输入的来源、切线、各衍射环的文字说明、检查项与 q 图、几何以及报告全文",
+    "Points fitted": "参与拟合的点",
+    # The outcome line and To check.
+    "done · {n} to check": "已完成 · {n} 处待查看",
+    "done": "已完成",
+    "To check ({n})": "待查看（{n}）",
+    "Under each point: what to do next.": "每一项下面写着下一步该做什么。",
+    "Next: {hint}": "下一步：{hint}",
+    # GISAXS rows.
+    "{d} nm (peak)": "{d} nm（峰）",
+    "{d} nm (shoulder)": "{d} nm（肩峰）",
+    "At |qy| = {q} Å⁻¹. A length the curve shows (2π/q* of its side maximum or shoulder): not necessarily the "
+    "particle spacing.": "位于 |qy| = {q} Å⁻¹。这是曲线显示的长度（侧峰或肩峰的 2π/q*），不一定是颗粒间距。",
+    "No side maximum or shoulder away from qy = 0": "qy = 0 之外没有侧峰或肩峰",
+    "Not fitted here: Refine in Fitting fits a model you choose": "这里没有拟合：用“在拟合中精修”按你选的模型拟合",
+    "Fit quality χ²ᵣ": "拟合质量 χ²ᵣ",
+    "{percent} % of the intensity": "占强度 {percent} %",
+    "minor: {percent} % of the intensity": "次要：占强度 {percent} %",
+    "— {family}: negligible ({percent} % of the intensity)": "— {family}：可忽略（占强度 {percent} %）",
+    "— {family}: not used (Scale 0)": "— {family}：未使用（标度为 0）",
+    "{name} not determined": "{name} 未确定",
+    "not determined (this fit {value} nm; others of this model {values} nm)":
+        "未确定（此拟合 {value} nm；同一模型的其他拟合 {values} nm）",
+    "not determined (this fit {value} nm)": "未确定（此拟合 {value} nm）",
+    "tentative: the size of a population is not determined": "暂定：有一个颗粒群的尺寸未确定",
+    "A composition with a population whose size the curve does not determine is one description of the curve, not a "
+    "finding about the sample. Refine the model you expect in Fitting.":
+        "含有尺寸未被曲线确定的颗粒群时，这个组成只是对曲线的一种描述，不是关于样品的结论。请在 Fitting 中精修你预期的模型。",
+    "Several solutions fit this curve about equally well: another run, on another computer or with another number of "
+    "threads, may put a different one first.": "有几个解对这条曲线拟合得差不多好：再运行一次、换一台电脑或换线程数，排在最前的解可能不同。",
+    "{name} of its population not determined": "所属颗粒群的 {name} 未确定",
+    "σnn/D at its upper bound: the curve shows no neighbour order": "σnn/D 停在上限：曲线上看不出近邻有序",
+    "tentative: spheres of a similar radius may describe this cut as well": "暂定：半径相近的球也可能同样描述这条切线",
+    "At this size (q_z·R above 2) the cut of upright cylinders and that of spheres of a similar radius look alike: the "
+    "cut does not tell the shape. Refine both shapes in Fitting and compare.":
+        "在这个尺寸下（q_z·R 大于 2），竖直圆柱和半径相近的球给出的切线很相像：切线分不出形状。请在 Fitting 中分别精修两种形状并比较。",
+    "may stand for spheres of a similar radius": "也可能是半径相近的球",
+    "{chi} — other models or values fit as well": "{chi} — 其他模型或数值也拟合得一样好",
+    # GIWAXS rows.
+    "{n} found": "找到 {n} 个",
+    "{k} flagged in the table": "表中 {k} 个有标记",
+    "None found": "未找到",
+    "{m} of {n} peaks indexed ({phases})": "{n} 个峰中 {m} 个已指标化（{phases}）",
+    "{k} ambiguous": "{k} 个有歧义",
+    "None given: add candidate phases in Phases to index the peaks": "未给出：在“物相”中添加候选物相以指标化各峰",
+    "Ring {q} Å⁻¹": "衍射环 {q} Å⁻¹",
+    "f not determined: {percent} % of the χ range measured": "f 未确定：只测到 {percent} % 的 χ 范围",
+    "f not determined": "f 未确定",
+    "{percent} % oriented": "取向部分 {percent} %",
+    "pole fit not determined": "极图拟合未确定",
+    "Orientation of {phase}": "{phase} 的取向",
+    "{plane} FWHM {width}° · {share} %": "{plane} 半高宽 {width}° · {share} %",
+    "isotropic material only": "只有各向同性晶粒",
+    "Values of the preferred candidate, for diagnosis only: {values}": "首选候选模型的数值，仅供诊断：{values}",
+    # Fitting ▸ Results: the terms that are not the particles, folded under the values.
+    "Background and resolution ({n})": "背景与分辨率（{n}）",
+    "Background, beam tail, diffuse scattering and resolution: the terms of the curve that are not the particles":
+        "背景、光束拖尾、漫散射和分辨率：曲线中不属于颗粒的各项",
+}

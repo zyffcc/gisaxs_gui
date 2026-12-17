@@ -231,6 +231,9 @@ class CalibrationViewModel:
     def import_result(self, path: str | Path) -> CalibrationResult:
         imported = self._import_calibration(self._normalize_path(path))
         self.result = imported.result
+        # Older hand-edited records can list only the previous geometry as a candidate.
+        if self.result.selected_index() is None:
+            self.result.candidates.insert(0, self.result.selected_candidate)
         self.state.last_result_source = imported.result.source_image
         if imported.image is not None:
             self.image = imported.image

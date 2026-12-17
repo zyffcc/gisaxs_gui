@@ -97,7 +97,7 @@ PAGE_KEYS = (
              "analyzePage"),
     PageKeys("Analyze", ("Ctrl+Z",), "Undo a change of the set-up (menu: Edit ▸ Undo)", "analyzePage"),
     PageKeys("Analyze", ("Ctrl+Y", "Ctrl+Shift+Z"), "Redo it (menu: Edit ▸ Redo)", "analyzePage"),
-    PageKeys("Analyze", ("Ctrl+E",), "Export the curves of this frame (menu: Analyze ▸ Export Curves…)", "analyzePage"),
+    PageKeys("Analyze", ("Ctrl+E",), "Export the curves of this frame (menu: Analyze ▸ Export Curves)", "analyzePage"),
     PageKeys("Analyze", ("Ctrl+Shift+E",), "Batch Export… (menu: Analyze ▸ Batch Export…)", "analyzePage"),
     PageKeys("Analyze", ("F5",), "Analyse the frame again (menu: Analyze ▸ Repeat Analysis)", "analyzePage"),
     PageKeys("Analyze", ("Del", "Backspace"),

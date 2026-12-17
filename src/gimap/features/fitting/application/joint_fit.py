@@ -5,7 +5,10 @@ A curve is a horizontal cut (I(|q_y|) at one exit angle: its αi, αf and λ; bo
 vertical cut (I(q_z) at one in-plane q: its αi, λ, q_∥ and, when Analyze refracted its q_z, the film's critical angle)
 or another curve (no angles: the effective interface). Analyze ▸ Send Both Cuts to Fitting writes the vertical cut
 with its geometry in the ``# observation:`` line (``cut`` = ``vertical``, ``alpha_i_deg``, ``wavelength_nm``,
-``q_parallel_nm``, ``critical_angle_deg``, ``horizontal_alpha_f_deg``), which ``hints`` reads.
+``q_parallel_nm``, ``critical_angle_deg``, ``horizontal_alpha_f_deg``), which ``hints`` reads. A horizontal cut of
+Analyze states its own αi and λ (``alpha_i_deg``, ``wavelength_nm``; ``alpha_f_deg`` when recorded): what it does not
+state is taken from the page's model, as for any other curve, and the result and its record say so
+(``CurveSpec.geometry_from_page``, ``PAGE_GEOMETRY``).
 
 Every curve's model is the page's model with that curve's geometry: a horizontal cut with both angles and a known
 substrate is in the four-term DWBA on it, without the angles at q_z = 0, otherwise at the page model's level; a
@@ -24,6 +27,7 @@ import numpy as np
 
 from src.gimap.shared.version import SOFTWARE
 
+from .fit_quality import POOR_CHI2, poor_agreement
 from ..domain import fit_links
 from ..domain.fit_engine import FitData, fit_scales, residuals
 from ..domain.fit_resolution import MISSING_DQ
@@ -48,6 +52,10 @@ HEIGHT_RANGE_LINE = ("{height} is {selected} nm at the selected cutoff and {alte
                      "at a cutoff of {multiple} αc.")
 HEIGHT_RANGE_WARNING = ("{height} depends on the vertical fit range. The change exceeds twice the combined "
                         "height uncertainty or 2% of the selected height.")
+PAGE_GEOMETRY = "{name}: {quantities} not recorded in the file; the current page geometry was used ({values})."
+GEOMETRY_SYMBOLS = {"alpha_i": ("αi", "°"), "alpha_f": ("αf", "°"), "wavelength": ("λ", " nm")}
+HORIZONTAL_WARNING = ("Poor fit on {name} (horizontal χ²ᵣ = {chi2} > 10). Check residuals, σ and the model "
+                      "before quoting sizes or errors.")
 LAYER_WARNING = ("{name} has a vertical reduced χ² of {chi2} (> 3). The model omits the effective refractive index "
                  "of the particle layer. For dense or high-Z layers the fitted height is likely underestimated. "
                  "See Physics and Methods §9.18 for height biases in the BornAgain benchmark.")
@@ -76,16 +84,25 @@ class CurveSpec:
     dq: Optional[np.ndarray] = None
     band_crosses_specular: Optional[bool] = None
     source: Optional[dict] = None
+    geometry_from_page: tuple[str, ...] = ()
+    """The geometry (``alpha_i``, ``alpha_f``, ``wavelength``) an Analyze cut did not record, taken from the page."""
 
     def with_geometry(self, **changes) -> "CurveSpec":
         return replace(self, **changes)
 
 
 def hints(observation: Optional[Mapping]) -> dict:
-    """The kind and geometry a curve file states (``# observation:`` of Analyze's vertical cut)."""
+    """Read each cut's own geometry from its observation, without borrowing from another cut."""
     observation = dict(observation or {})
     if observation.get("cut") != "vertical":
-        return {"kind": "horizontal"} if observation.get("source") == "native_detector_columns" else {}
+        if observation.get("cut") != "horizontal" and observation.get("source") != "native_detector_columns":
+            return {}
+        out = {"kind": "horizontal"}  # what the cut does not state is the page's (module docstring), never 0°
+        for key, name in (("alpha_i_deg", "alpha_i"), ("alpha_f_deg", "alpha_f"), ("wavelength_nm", "wavelength")):
+            value = observation.get(key)
+            if type(value) in (float, int) and math.isfinite(value):
+                out[name] = float(value)
+        return out
     out = {"kind": "vertical"}
     if isinstance(observation.get("band_crosses_specular"), bool):
         out["band_crosses_specular"] = observation["band_crosses_specular"]
@@ -329,13 +346,58 @@ def height_range_rows(result: JointResult) -> list[dict]:
     return rows
 
 
-def needs_attention(result: JointResult, specs: Sequence[CurveSpec]) -> list[tuple[str, dict]]:
-    messages = warnings(specs)
+def curve_label(specs, index: int) -> str:
+    name = specs[index].name
+    return f"{index + 1} · {name}" if len({s.name.casefold() for s in specs}) < len(specs) else name
+
+
+def horizontal_review(result: JointResult, index: int) -> dict:
+    """A warning with supplied σ only. Retain the raw statistic in the fit record even if too unstable to rate."""
+    dof = result.curve_dof[index]
+    choice = result.models[index].weighting
+    weighting = result.weightings[index]
+    reduced = result.reduced_chi2_for(index)
+    if choice != "file" or weighting != "sigma":
+        status = "no_supplied_sigma"
+    elif not math.isfinite(dof) or dof < 1:
+        status = "insufficient_dof"
+    elif not math.isfinite(reduced):
+        status = "unavailable"
+    else:
+        status = "poor" if poor_agreement(weighting, choice, reduced) else "below_or_at_threshold"
+    return {"status": status, "threshold": POOR_CHI2, "residual_dof": float(dof) if math.isfinite(dof) else None,
+            "chi2_reduced": float(reduced) if status in ("poor", "below_or_at_threshold") else None}
+
+
+def page_geometry(specs: Sequence[CurveSpec]) -> list[tuple[str, dict]]:
+    """(``PAGE_GEOMETRY``, values) of each horizontal cut whose angles or wavelength came from the page."""
+    messages = []
     for index, spec in enumerate(specs):
+        keys = [key for key in GEOMETRY_SYMBOLS if key in spec.geometry_from_page]
+        if spec.kind != "horizontal" or not keys:
+            continue
+        values = ", ".join(f"{GEOMETRY_SYMBOLS[key][0]} = {getattr(spec, key):g}{GEOMETRY_SYMBOLS[key][1]}"
+                           for key in keys)
+        messages.append((PAGE_GEOMETRY, {"name": curve_label(specs, index), "values": values,
+                                         "quantities": ", ".join(GEOMETRY_SYMBOLS[key][0] for key in keys)}))
+    return messages
+
+
+def needs_attention(result: JointResult, specs: Sequence[CurveSpec]) -> list[tuple[str, dict]]:
+    messages = warnings(specs) + page_geometry(specs)
+    for index, spec in enumerate(specs):
+        if spec.kind == "horizontal":
+            review = horizontal_review(result, index)
+            if review["status"] == "poor":
+                chi2 = review["chi2_reduced"]
+                shown = f"{chi2:.4g}"
+                if float(shown) <= POOR_CHI2:
+                    shown = str(chi2)
+                messages.append((HORIZONTAL_WARNING, {"name": curve_label(specs, index), "chi2": shown}))
         if spec.kind == "vertical":
             chi2 = result.reduced_chi2_for(index)
             if chi2 > 3.0:
-                messages.append((LAYER_WARNING, {"name": spec.name, "chi2": f"{chi2:.3g}"}))
+                messages.append((LAYER_WARNING, {"name": curve_label(specs, index), "chi2": f"{chi2:.3g}"}))
     if result.height_range_check is not None and result.height_range_check.unavailable:
         messages.append((result.height_range_check.unavailable, {}))
     messages.extend((HEIGHT_RANGE_WARNING, {"height": row["height"]}) for row in height_range_rows(result)
@@ -362,6 +424,10 @@ def joint_record(result: JointResult, specs: Sequence[CurveSpec], substrate: Opt
             "errors": {fit_links.parameter_name(path): number(error)
                        for path, error in curve_errors(result, index).items()},
         })
+        if spec.kind == "horizontal":
+            curves[-1]["horizontal_review"] = horizontal_review(result, index)
+            if spec.geometry_from_page:  # not recorded in the file: the page's model at the time of the fit
+                curves[-1]["geometry_from_page"] = [key for key in GEOMETRY_SYMBOLS if key in spec.geometry_from_page]
         if model.cut is not None:
             curves[-1]["vertical_range"] = {"min_exit_angle_ac": model.cut.min_exit_angle_ac,
                                             "min_exit_angle_deg": model.cut.min_exit_angle_deg}
@@ -412,6 +478,7 @@ def model_for_page(page_model: FitModel, result: JointResult, number: int = 0) -
 
 __all__ = ["DEFAULT_MIN_EXIT_ANGLE_AC", "FEW_ABOVE_CUTOFF", "HEIGHT_ASSUMPTION", "HEIGHT_RANGE_LINE", "KINDS",
            "CurveSpec", "SHARED", "curve_data", "curve_errors", "curve_model", "default_shared",
-           "height_range_rows", "hints", "joint_curves", "joint_record",
+           "height_range_rows", "hints", "curve_label", "horizontal_review", "HORIZONTAL_WARNING", "joint_curves", "joint_record",
+           "PAGE_GEOMETRY", "page_geometry",
            "key_name", "model_for_page", "needs_attention", "plot_points", "run_joint_fit", "shareable", "substrate_of",
            "values_of", "warnings", "with_heights"]

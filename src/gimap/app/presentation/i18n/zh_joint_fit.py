@@ -17,7 +17,20 @@ JOINT_FIT_ZH = {
     "Both cuts are those of a GISAXS frame: this frame has no horizontal and vertical cut.":
         "两条切线指 GISAXS 帧的水平切线和垂直切线：这一帧没有这两条切线。",
     "The vertical cut of this frame is empty: set it in the Cuts step first.": "这一帧的垂直切线是空的：请先在切线步骤中设置。",
+    "Poor fit on {name} (horizontal χ²ᵣ = {chi2} > 10). Check residuals, σ and the model before quoting sizes or errors.":
+        "{name} 水平切线拟合较差（χ²ᵣ = {chi2} > 10）。引用尺寸或误差前，请核对残差、σ 和模型。",
+    "χ²ᵣ {value} (effective dof {dof})": "χ²ᵣ {value}（有效自由度 {dof}）",
+    "Not assessed without supplied σ.": "未使用给定的 σ，未评估。",
+    "Not assessed. Effective dof below 1 or unknown.": "有效自由度不足 1 或未知，未评估。",
+    "Not assessed. χ²ᵣ unavailable.": "χ²ᵣ 不可用，未评估。",
+    "Review the flagged cut first, then compare the other curves.": "先核对标出的切线，再对照其他曲线。",
     # the dialog
+    "Fit incomplete. Check the result before using these values.": "拟合未完成。请先核对结果，再使用这些数值。",
+    "Check the height before using it. Review the vertical fit and compare fit ranges.":
+        "请先核实高度。查看垂直切线的拟合效果，并比较不同拟合范围的结果。",
+    "Check the vertical fit before using these values.": "使用这些数值前，请先核对垂直切线的拟合效果。",
+    "Curves or geometry changed. Fit again to update the result.": "曲线或几何已更改。请重新拟合以更新结果。",
+    "Check the angles and wavelength in the file.": "请核对文件中的角度和波长。",
     "Fit Several Curves Together": "多条曲线联合拟合",
     "Curves": "曲线",
     "Kind": "类型",

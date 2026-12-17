@@ -352,7 +352,10 @@ class SputterClientMixin:
                      for key, value in values.items()}
             words.append(text(template, **shown))
         self.analyze_status.set_state(state, " — ".join(word for word in words if word), progress=progress)
-        self.analyze_status.cancel_button.setEnabled(state == "running" and self._client_busy and not self._client_stop)
+        timing = getattr(self, "_at_time_busy", False)
+        cancellable = not self._at_time_stop if timing else self._client_busy and not self._client_stop
+        self.analyze_status.cancel_button.setEnabled(state == "running" and cancellable)
+        self.analyze_status.details_button.setVisible(not timing)
 
     def _client_refused(self, message: str) -> None:
         self._client_status("failed", [("{error}", {"error": message})], 0.0)
@@ -363,7 +366,7 @@ class SputterClientMixin:
             self.analyze_static()
             return
         client = self.service.client
-        if self._client_busy or client is None or self.static_analyzing():
+        if self.running() or client is None:
             return
         picker = self.scan_picker.path()
         if picker and not self.header_ready():
@@ -419,6 +422,9 @@ class SputterClientMixin:
                 self._client_status("idle", [], 0.0)
 
     def stop_analysis(self) -> None:
+        if self._at_time_busy:
+            self._stop_at_time()
+            return
         if self.static_analyzing():  # Cancel of the shared job status: the analysis of a sample
             self.stop_static()
             return

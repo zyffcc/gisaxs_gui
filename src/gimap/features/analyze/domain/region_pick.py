@@ -157,12 +157,12 @@ def peak_near(x, y, x0: float, *, search: float, reach: Optional[float] = None) 
     return Peak(centre, fwhm, low, high, height, height / max(noise, 1e-12))
 
 
-def _mirrored_chi(chi: np.ndarray, values: np.ndarray, both_sides: bool) -> tuple[np.ndarray, np.ndarray]:
+def _mirrored_chi(chi: np.ndarray, values: np.ndarray, both_sides: bool, end=90.0) -> tuple[np.ndarray, np.ndarray]:
     """On |χ|, a peak at 0° or 90° continues across the edge: mirror the profile there."""
     if not both_sides or chi.size == 0:
         return chi, values
     return (
-        np.concatenate([-chi[::-1], chi, 180.0 - chi[::-1]]),
+        np.concatenate([-chi[::-1], chi, 2 * end - chi[::-1]]),
         np.concatenate([values[::-1], values, values[::-1]]),
     )
 
@@ -183,14 +183,14 @@ def q_profile(maps, values, usable, q0: float, chi_range, both_sides: bool, sear
     return x, mean
 
 
-def chi_profile(maps, values, usable, q_range, both_sides: bool):
+def chi_profile(maps, values, usable, q_range, both_sides: bool, end=90.0):
     """I(χ) (on |χ| when folded) of the pixels in ``q_range``, bins no narrower than 1° or a pixel."""
     chi = _chi_of(maps, both_sides)
-    low_limit = 0.0 if both_sides else -90.0
+    low_limit = 0.0 if both_sides else -end
     inside = usable & (maps.q >= q_range[0]) & (maps.q <= q_range[1])
     q_mid = max(0.5 * (q_range[0] + q_range[1]), 1e-9)
     step = max(1.0, math.degrees(2.0 * float(getattr(maps, "q_step", 0.0)) / q_mid))
-    accumulator = BinnedMean.linear(low_limit, 90.0, max(10, int(round((90.0 - low_limit) / step))))
+    accumulator = BinnedMean.linear(low_limit, end, max(10, int(round((end - low_limit) / step))))
     accumulator.add(chi[inside], values[inside])
     x, mean, _sigma, _pixels = accumulator.result()
     return x, mean
@@ -216,13 +216,13 @@ def snap_q(
 
 
 def snap_chi(
-    maps, values, usable, chi0: float, q_range, both_sides: bool, *, reach: float = 0.0,
+    maps, values, usable, chi0: float, q_range, both_sides: bool, *, reach: float = 0.0, end=90.0,
 ) -> tuple[tuple[float, float], Optional[Peak]]:
     """The χ window of the azimuthal peak at ``chi0`` in ``q_range`` (or ± ``SECTOR_HALF_DEG``)."""
     chi0 = abs(chi0) if both_sides else chi0
-    limit = (0.0, 90.0) if both_sides else (-90.0, 90.0)
-    x, y = chi_profile(maps, values, usable, q_range, both_sides)
-    x, y = _mirrored_chi(x, y, both_sides)
+    limit = (0.0 if both_sides else -end, end)
+    x, y = chi_profile(maps, values, usable, q_range, both_sides, end)
+    x, y = _mirrored_chi(x, y, both_sides, end)
     peak = peak_near(x, y, chi0, search=CHI_SEARCH_DEG, reach=max(CHI_REACH_DEG, float(reach)))
     if peak is None:
         half = SECTOR_HALF_DEG
@@ -239,6 +239,7 @@ def snap_chi(
 
 def pick_region(
     kind: str, q: float, chi: float, maps, values, usable, *, name: str, both_sides: bool = True, chi_band=None,
+    transmission: bool = False,
 ) -> Pick:
     """A region of ``kind`` at the clicked ``(q, χ)`` (see the module docstring).
 
@@ -251,21 +252,22 @@ def pick_region(
     q = float(q)
     chi = float(chi)
     chi_here = abs(chi) if both_sides else chi
-    full_chi = (0.0, 90.0) if both_sides else (-90.0, 90.0)
-    band = chi_band or (max(full_chi[0], chi_here - PROFILE_CHI_DEG), min(90.0, chi_here + PROFILE_CHI_DEG))
+    end = 180.0 if transmission else 90.0
+    full_chi = (0.0 if both_sides else -end, end)
+    band = chi_band or (max(full_chi[0], chi_here - PROFILE_CHI_DEG), min(end, chi_here + PROFILE_CHI_DEG))
     q_range, q_peak = snap_q(maps, values, usable, q, band, both_sides)
     if q_peak is None and band != full_chi:  # nothing (or no data) around the click: the whole ring
         q_range, q_peak = snap_q(maps, values, usable, q, full_chi, both_sides)
     chi_range, chi_peak = full_chi, None
     if kind in (SECTOR, SPOT):
-        chi_range, chi_peak = snap_chi(maps, values, usable, chi_here, q_range, both_sides)
-    region = CutRegion(name, None if kind == SECTOR else q_range, chi_range, both_sides)
+        chi_range, chi_peak = snap_chi(maps, values, usable, chi_here, q_range, both_sides, end=end)
+    region = CutRegion(name, None if kind == SECTOR else q_range, chi_range, both_sides, transmission)
     return Pick(region, kind, q_peak if kind != SECTOR else None, chi_peak, q, chi)
 
 
 def region_kind(region: CutRegion) -> str:
     """``ring`` (every χ), ``sector`` (every q) or ``spot`` (both limited)."""
-    full = (0.0, 90.0) if region.both_sides else (-90.0, 90.0)
+    full = region.chi_limits
     every_chi = region.chi_range[0] <= full[0] + 1e-6 and region.chi_range[1] >= full[1] - 1e-6
     if region.q_range is None:
         return SECTOR
@@ -287,9 +289,10 @@ def snap_region(region: CutRegion, maps, values, usable) -> Pick:
     if kind in (SECTOR, SPOT):
         window = q_range if q_range is not None else (float(np.nanmin(maps.q)), float(np.nanmax(maps.q)))
         reach = 1.5 * (region.chi_range[1] - region.chi_range[0])
-        chi_range, chi_peak = snap_chi(maps, values, usable, chi_mid, window, region.both_sides, reach=reach)
+        chi_range, chi_peak = snap_chi(maps, values, usable, chi_mid, window, region.both_sides, reach=reach,
+                                             end=region.chi_limits[1])
     q_mid = 0.5 * (q_range[0] + q_range[1]) if q_range is not None else float("nan")
-    snapped = CutRegion(region.name, q_range, chi_range, region.both_sides)
+    snapped = CutRegion(region.name, q_range, chi_range, region.both_sides, region.transmission)
     return Pick(snapped, kind, q_peak, chi_peak, q_mid, chi_mid)
 
 

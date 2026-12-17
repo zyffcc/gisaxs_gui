@@ -2,31 +2,57 @@
 
 from __future__ import annotations
 
+import json
+import re
 import time
 from pathlib import Path
 
-from PyQt5.QtCore import QSignalBlocker
+import numpy as np
+from PyQt5.QtCore import QSignalBlocker, Qt
+from PyQt5.QtWidgets import QTableWidgetItem
 
-from src.gimap.app.presentation.components.plot_export import export_plot
+from src.gimap.app.presentation.components.plot_export import PLOT_FILE_FILTER, export_plot
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ..application import pictures
+from ..application.record import image_entry
 from ..application.models import MISFIT_LIMIT, Advice, Result
 from ..application.summary import bar, is_indication, other_solutions, radius_distribution
 from .angle_rows import AngleRow, AngleRows
+from .reference_frames import BareFramesDialog
 from .texts import EXCESS, GROUPS, NAMES, interval, joined, name_of, number
 from .values_table import Interval, Row
+from .views.spray_page_view import ImageFramesDialog
 
 DIVERGING = "CET-D1"
 RESIDUAL_LIMIT = 5.0
 """The residual's colours end at this many standard deviations."""
 
 
+def _image_suffixes(paths: list[Path]) -> str:
+    """Short, literal identifiers for long names with one shared prefix and extension."""
+    if not 1 <= len(paths) <= 4 or all(len(path.name) <= 40 for path in paths):
+        return ""
+    matches = [re.fullmatch(r"(.*\D)(\d{1,9})", path.stem) for path in paths]
+    if not all(matches) or len({path.suffix for path in paths}) != 1:
+        return ""
+    numbers = [match[2] for match in matches]
+    if len({match[1] for match in matches}) != 1 or len(set(numbers)) != len(paths):
+        return ""
+    return ", ".join(numbers)
+
+
 class PanelsMixin:
     """Needs the widgets of the view, ``analysis`` and ``draw_course``."""
 
     def _init_panels(self) -> None:
+        self.bare_dialog = None
+        self.chips["substrate"].clicked.connect(self._show_bare_frames)
+        self.frames_dialog = None
+        self.frames_button.clicked.connect(self._show_image_frames)
+        self._save_anchor = None
         self._number_shown: int | None = None
+        self._angle_state: int | None = None
         self._picture_kind, self._colormap = "measured", self.pattern_view.colormap_combo.currentText()
         self._fitting: int | None = None
         self._angle_rows = AngleRows(self.angles_box, self.choose_angle)
@@ -49,13 +75,21 @@ class PanelsMixin:
         results = self.analysis.run.results if self.analysis is not None else []
         if not results:
             return None
+        if self.newest_check.isChecked() and self._save_anchor is not None:
+            owner, index = self._save_anchor
+            if owner is self.analysis and index < len(results):
+                return results[index]
         if self.newest_check.isChecked() or self._number_shown is None or self._number_shown >= len(results):
             return results[-1]
         return results[self._number_shown]
 
     def results_cleared(self) -> None:
         """Another run (or the same one again): nothing is shown of the one before."""
-        self._number_shown = None
+        if self.bare_dialog is not None:
+            self.bare_dialog.close()
+        if self.frames_dialog is not None:
+            self.frames_dialog.close()
+        self._number_shown = self._angle_state = None
         with QSignalBlocker(self.newest_check):
             self.newest_check.setChecked(True)
         self.pattern_view.clear()
@@ -94,10 +128,11 @@ class PanelsMixin:
         if result is None:
             self.state_label.setText(tr("No state yet"))
             self.frame_label.setText("")
+            self.frame_label.setToolTip("")
         else:
             self.state_label.setText(trf("State {n} of {total}", n=result.number + 1, total=count))
             self.frame_label.setText(self._frame_text(result))
-            self.frame_label.setToolTip("\n".join([self._frame_text(result), *(Path(path).name for path in result.files[1:])]))
+
         self._fill_angles(result)
         self._show_picture()
         self._show_values(result)
@@ -105,14 +140,12 @@ class PanelsMixin:
 
     @staticmethod
     def _frame_text(result: Result) -> str:
-        parts = [Path(result.facts.path).name]
+        parts = [trf("State αi {angle}°", angle=f"{result.facts.alpha_deg:.6g}"), Path(result.facts.path).name]
         if result.since_pulse is not None:
             parts.append(trf("{seconds} s after pulse {n}", seconds=f"{result.since_pulse:.1f}", n=result.pulse))
         if len(result.files) > 1:
             parts.append(trf("{n} frames at {angles}", n=len(result.files),
                              angles=joined(f"{angle:.3g}°" for angle in result.angles)))
-        else:
-            parts.append(f"{result.angles[0]:.3g}°")
         if result.latency is not None:
             parts.append(trf("estimate {seconds} s after the exposure", seconds=f"{result.latency:.1f}"))
         return " · ".join(parts)
@@ -121,15 +154,92 @@ class PanelsMixin:
 
     def _fill_angles(self, result: Result | None) -> None:
         angles = result.angles if result is not None else ()
-        texts = [f"αi {angle:.3g}°" for angle in angles]
-        if [self.angle_combo.itemText(i) for i in range(self.angle_combo.count())] == texts:
-            return
-        before = self.angle_combo.currentText()
+        number = result.number if result is not None else None
+        # The first group contains this state's newest frame. An older view
+        # remains selected only while refreshing the very same state.
+        position = self.angle_combo.currentIndex() if number == self._angle_state else 0
+        self._angle_state = number
+        texts = [trf("Image {angle}°", angle=f"{angle:.6g}") for angle in angles]
         with QSignalBlocker(self.angle_combo):
             self.angle_combo.clear()
             self.angle_combo.addItems(texts)
-            self.angle_combo.setCurrentIndex(max(0, self.angle_combo.findText(before)))
+            self.angle_combo.setCurrentIndex(max(0, position))
         self.angle_combo.setVisible(len(texts) > 1)
+
+    @staticmethod
+    def _exposure_title(info):
+        if info["assumed_frames"]:
+            return trf("{n} frames · exposure unknown…", n=info["frame_count"])
+        template = "1 frame · {seconds} s…" if info["frame_count"] == 1 else "{n} frames · {seconds} s…"
+        return trf(template, n=info["frame_count"], seconds=f"{info['exposure_s']:.7g}")
+
+    def _show_bare_frames(self) -> None:
+        if self.analysis is None or self.analysis.run.bare is None:
+            return
+        if self.bare_dialog is None or not self.bare_dialog.isVisible():
+            if self.bare_dialog is not None:
+                self.bare_dialog.deleteLater()
+            self.bare_dialog = BareFramesDialog(self)
+            self.bare_dialog.save.clicked.connect(self.record_copy_action.trigger)
+        self.bare_dialog.update_run(self.analysis.run, self.record_copy_action.isEnabled())
+        self.bare_dialog.showNormal()
+        self.bare_dialog.raise_()
+        self.bare_dialog.activateWindow()
+
+    def _show_image_frames(self) -> None:
+        result = self.shown()
+        if result is None or not result.image_frames:
+            return
+        if self.frames_dialog is not None and not self.frames_dialog.isVisible():
+            self.frames_dialog.deleteLater()
+            self.frames_dialog = None
+        if self.frames_dialog is None:
+            self.frames_dialog = ImageFramesDialog(self)
+        self._frame_snapshot = result, max(0, self.angle_combo.currentIndex()), self.analysis.run.pulses
+        self._fill_frame_list()
+        self.frames_dialog.showNormal()
+        self.frames_dialog.raise_()
+        self.frames_dialog.activateWindow()
+
+    def _fill_frame_list(self) -> None:
+        dialog = self.frames_dialog
+        result, index, pulses = self._frame_snapshot
+        frames = result.image_frames[index]
+        info = image_entry(frames)
+        dialog.setWindowTitle(trf("Image frames · state {n} · {angle}°", n=result.number + 1,
+                                  angle=f"{info['angle_deg']:.6g}"))
+        span = info["end_span_s"]
+        summary = trf("State {n} · {count} sample frames at {angle}° · time between first and last ends {span} s",
+                      n=result.number + 1, count=len(frames), angle=f"{info['angle_deg']:.6g}",
+                      span=f"{span:g}" if span is not None else "–")
+        if info["assumed_frames"]:
+            known = sum(frame.seconds for frame in frames if not frame.exposure_assumed)
+            total = trf("Total exposure unknown. Recorded {known} s. Missing durations: {missing}. Assumed 1 s each "
+                        "({used} s in the calculation).", known=f"{known:.7g}", missing=info["assumed_frames"],
+                        used=f"{info['used_exposure_s']:.7g}")
+        else:
+            total = trf("Total exposure {seconds} s", seconds=f"{info['exposure_s']:.7g}")
+        dialog.summary.setText(summary + "\n" + total)
+        dialog.note.setText(tr("The measured image shows counts per pixel per second. Bare substrate frames "
+                               "are separate. Select rows to copy."))
+        table = dialog.table
+        columns = ["Exposure file", "αi (°)", "Exposure (s)", "Time after pulse (s)", "SHA-256"]
+        table.setColumnCount(len(columns))
+        table.setHorizontalHeaderLabels([tr(label) for label in columns])
+        table.setRowCount(len(frames))
+        for row, frame in enumerate(frames):
+            since = pulses.since(frame.time)
+            values = [Path(frame.path).name, f"{frame.alpha_deg:.6g}",
+                      tr("1 (assumed)") if frame.exposure_assumed else f"{frame.seconds:.7g}",
+                      "–" if since is None else f"{since:.6g}", frame.sha256 or "–"]
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                item.setToolTip(value)
+                table.setItem(row, column, item)
+        table.setTextElideMode(Qt.ElideMiddle)
+        table.resizeColumnsToContents()
+        table.setColumnWidth(0, min(300, table.columnWidth(0)))
+        table.setColumnWidth(4, 140)
 
     def _show_picture(self) -> None:
         result, run = self.shown(), self.analysis.run if self.analysis is not None else None
@@ -138,9 +248,24 @@ class PanelsMixin:
         available = pictures.kinds(result, position) if state is not None else ()
         for index in range(self.picture_control.count()):
             self.picture_control.button(index).setEnabled(self.picture_control.itemData(index) in available)
+        self.frames_button.setVisible(state is not None)
         if state is None:
+            self.angle_combo.setToolTip("")
             self.pattern_view.clear()
             return
+        cells = state.cells[position]
+        self.frames_button.setText(self._exposure_title(image_entry(cells.frames)))
+        # Show literal suffixes of the displayed angle's files. Never infer intervening frames.
+        paths = [Path(frame.path) for frame in cells.frames]
+        names = _image_suffixes(paths)
+        if names:
+            self.frame_label.setText(trf("Image files ending in {numbers}", numbers=names)
+                                     + " · " + self._frame_text(result))
+        else:
+            self.frame_label.setText(self._frame_text(result))
+        self.frame_label.setToolTip("\n".join([self._frame_text(result), *(path.name for path in paths)]))
+        detail = tr("Earlier angle in this state") if position else tr("Angle of the newest frame in this state")
+        self.angle_combo.setToolTip("\n".join([detail, *(Path(frame.path).name for frame in cells.frames)]))
         wanted = self.picture_control.currentData()
         kind = wanted if wanted in available else "measured"
         shown = pictures.picture(kind, state, result, position, run.bare_at(result.angles[position]),
@@ -339,11 +464,66 @@ class PanelsMixin:
     # -- saving ------------------------------------------------------------------------------------------------------------
 
     def save_pattern(self, path: str = "") -> None:
-        if not self.pattern_view.has_image():
+        result = self.shown()
+        if result is None or not self.pattern_view.has_image():
             return
-        path = path or self._save_name(tr("Picture of the Pattern"), "pattern.png", "PNG (*.png);;SVG (*.svg)")
-        if path:
-            self._saved(path, lambda: export_plot(self.pattern_view.plot, path))
+        state = self.analysis.run.state(result.number)
+        if state is None:
+            return
+        index, kind = self.angle_combo.currentIndex(), self._picture_kind
+        cells = state.cells[index]
+        angle = f"{cells.alpha_deg:.6g}"
+        name = f"state{result.number + 1}_{angle}deg_{kind}_pattern.png"
+        analysis = self.analysis
+        self._save_anchor = (analysis, result.number)
+        try:
+            self._save_selected_image(path, name, result, cells, angle, index, kind)
+        finally:
+            self._save_anchor = None
+            if self.analysis is analysis and self.newest_check.isChecked() and self.shown() is not result:
+                self.show_state()
+                self.draw_course()
+
+    def _same_pattern(self, pixels: np.ndarray) -> bool:
+        shown = self.pattern_view.display_state()
+        return shown is not None and np.array_equal(pixels, shown["image"], equal_nan=True)
+
+    def _save_selected_image(self, path, name, result, cells, angle, index, kind):
+        # The file chooser runs a nested event loop. Keep receiving frames and verify the actual plot
+        # against a copy of the pixels and the serialized provenance captured when Save was pressed.
+        pixels = np.array(self.pattern_view.display_state()["image"], copy=True)
+        info = image_entry(cells.frames)
+        description = json.dumps(dict(state=result.number + 1, image_angle_deg=cells.alpha_deg,
+                                      state_angle_deg=result.facts.alpha_deg, kind=kind,
+                                      pulse=result.pulse, sum_limit_s=self.analysis.run.settings.sum_seconds,
+                                      total_exposure_s=info["exposure_s"], **info))
+        path = path or self._save_name(tr("Picture of the Pattern"), name, PLOT_FILE_FILTER)
+        if not path:
+            return
+        if (result is not self.shown() or index != self.angle_combo.currentIndex() or kind != self._picture_kind
+                or not self._same_pattern(pixels)):
+            self.say(lambda: tr("The image changed. Select the state and save again."), "warning")
+            return
+
+        def write():
+            plot = self.pattern_view.plot
+            title = plot.titleLabel.text
+            try:
+                count = len(cells.frames)
+                exposure = "exposure unknown" if info["assumed_frames"] else f"{cells.seconds:.7g} s"
+                plot.setTitle(f"State {result.number + 1} · {kind} · αi {angle}°<br>{count} "
+                              f"{'frame' if count == 1 else 'frames'} · {exposure}")
+                plot.titleLabel.setMaximumHeight(46)
+                plot.layout.setRowFixedHeight(0, 46)
+                plot.layout.activate()
+                export_plot(plot, path, description=description)
+            finally:
+                if not title:
+                    plot.titleLabel.setText("")
+                plot.setTitle(title or None)
+                plot.layout.activate()
+
+        self._saved(path, write, state=result.number + 1)
 
 
 __all__ = ["PanelsMixin"]

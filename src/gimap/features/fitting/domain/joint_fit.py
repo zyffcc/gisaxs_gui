@@ -267,14 +267,12 @@ def _covariance(models, curves, problem: _JointProblem):
         model = models[0] if owner == SHARED else models[owner]
         return float(model.get(path).value), model.get(path)
 
-    def moved(key, value):
-        owner, path = key
-        out = []
-        for number, model in enumerate(models):
-            if owner == SHARED or owner == number:
-                model = model.with_values({path: value})
-            out.append(problem.problems[number].links.apply(model) if problem.problems[number].links.ties else model)
-        return out
+    def moved(number, path, value):
+        model = models[number].with_values({path: value})
+        links = problem.problems[number].links
+        if links.ties:
+            model = links.apply(model)
+        return fit_engine.residuals(model, curves[number].data)
 
     values, scale = [], []
     for key in keys:
@@ -283,13 +281,18 @@ def _covariance(models, curves, problem: _JointProblem):
         values.append(value)
         scale.append(abs(value) if value else (float(width) if math.isfinite(width) and width > 0 else 1.0))
     scale = np.array(scale)
-    jacobian = np.empty((residual.size, len(keys)))
-    for column, key in enumerate(keys):
+    # A local parameter cannot affect another curve. Keep these derivatives exactly
+    # zero instead of differencing two rounded evaluations of the unchanged model.
+    edges = np.cumsum([0, *points])
+    jacobian = np.zeros((residual.size, len(keys)))
+    for column, (owner, path) in enumerate(keys):
         step = 1e-4 * scale[column]
         with np.errstate(all="ignore"):
-            upper = joint_residuals(moved(key, values[column] + step), curves)
-            lower = joint_residuals(moved(key, values[column] - step), curves)
-        jacobian[:, column] = (upper - lower) / (2.0 * step)
+            for number in (range(len(curves)) if owner == SHARED else (owner,)):
+                upper = moved(number, path, values[column] + step)
+                lower = moved(number, path, values[column] - step)
+                rows = slice(edges[number], edges[number + 1])
+                jacobian[rows, column] = (upper - lower) / (2.0 * step)
     if not np.all(np.isfinite(jacobian)):
         return {key: math.nan for key in keys}, None, keys, (math.nan,) * len(curves)
     variance = float(residual @ residual) / (residual.size - len(keys))

@@ -117,37 +117,14 @@ class ImageLoadingMixin:
         self._remember_folder(image.source_path)  # where Open… and Import… start next time
         self.result = None
         self._fitted_geometry = None
+        self._sync_close_label()
         self._preview_cache.clear()
         self._reset_preview_view = True
         self.clean_preview_button.setChecked(False)
         self.manual_group.setChecked(False)
-        self.progress.setRange(0, 100)
-        self.progress.setValue(100)
         self._image_energy(image)  # its own energy, or a warning that it states none (``EnergySourceMixin``)
-        if image.pixel_size_x_m:
-            self.pixel_x_spin.setValue(image.pixel_size_x_m * 1e6)
-        if image.pixel_size_y_m:
-            self.pixel_y_spin.setValue(image.pixel_size_y_m * 1e6)
         self._prefill_estimated_distance(image)
-        if image.pixel_size_x_m and image.pixel_size_y_m:
-            self._show_file_pixel_size(image)
-        else:
-            self.pixel_label.setText(tr("Not detected — enter it under Advanced configuration"))
-            self.calibration_advanced_section.set_expanded(True)
-        self.detector_label.setText(image.detector_name or tr("Not identified"))
-        detector_index = 0
-        if image.detector_name:
-            normalized = " ".join(image.detector_name.lower().split())
-            for index in range(1, self.detector_combo.count()):
-                model_name = self.detector_combo.itemData(index)
-                if model_name and model_name != "custom" and model_name.lower() in normalized:
-                    detector_index = index
-                    break
-        self.detector_combo.setCurrentIndex(detector_index)
-        if not image.detector_name:
-            hint = ("Model unknown. Check the pixel size above." if image.pixel_size_x_m and image.pixel_size_y_m
-                    else "Not identified — choose a detector model")
-            self.detector_label.setText(tr(hint))
+        self._load_pixels(image)
         detected_standards = self.view_model.detected_standard_keys(image.source_path)
         if len(detected_standards) == 1:
             standard_index = self.standard_combo.findData(detected_standards[0])
@@ -180,7 +157,10 @@ class ImageLoadingMixin:
     def _show_loaded_status(self) -> None:
         stage = ("Image loaded{notes}. Click Auto Calibration." if self.energy_spin.value() > 0 else
                  "Image loaded{notes}. Enter the energy or wavelength to calibrate.")
-        self.job_status.set_state("succeeded", trf(stage, notes=self._loaded_notes), progress=1.0)
+        if self.energy_spin.value() > 0 and not self._pixels_ready():
+            stage = "Image loaded{notes}. Enter Pixel X and Y in µm or choose a detector model."
+        self.job_status.STATE_TEXT["idle"] = "Not calibrated"
+        self.job_status.set_state("idle", trf(stage, notes=getattr(self, "_loaded_notes", "")), progress=0.0)
 
     def _show_file_pixel_size(self, image) -> None:
         template = ("{x} × {y} µm (from frame size; check)" if image.metadata.get("pixel_size_source") == "frame shape"
@@ -225,22 +205,6 @@ class ImageLoadingMixin:
             return
         spin.setValue(distance_mm)
         self._prefilled_distance_mm = spin.value()
-
-    def _detector_model_changed(self) -> None:
-        model_name = self.detector_combo.currentData()
-        if not model_name or model_name == "custom":
-            if model_name == "custom":
-                self.calibration_advanced_section.set_expanded(True)
-            return
-        model = self.detector_models.get(model_name, {})
-        pixel_x = model.get("pixel_size_x")
-        pixel_y = model.get("pixel_size_y", pixel_x)
-        if pixel_x:
-            self.pixel_x_spin.setValue(float(pixel_x))
-        if pixel_y:
-            self.pixel_y_spin.setValue(float(pixel_y))
-        self.pixel_label.setText(f"{float(pixel_x):.3f} × {float(pixel_y):.3f} µm ({model_name})")
-        self.detector_label.setText(model_name)
 
     def _image_failed(self, path: str, exc: Exception) -> None:
         self._loading_request = None

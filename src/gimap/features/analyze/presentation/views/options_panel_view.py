@@ -315,7 +315,8 @@ class OptionsPanelView(NormalisationView, ReductionErrorsView):
         self.box_grid = QWidget(section)
         self.box_grid.setLayout(box)
         section.add_widget(self.box_grid)
-        section.add_widget(_hint("Values in Å⁻¹.", section))
+        self.box_hint = _hint("Values in Å⁻¹.", section)
+        section.add_widget(self.box_hint)
         return section
 
 

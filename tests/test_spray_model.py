@@ -33,7 +33,10 @@ def test_the_boxes_and_cells_are_those_the_networks_are_trained_on() -> None:
     for substrate in family.SUBSTRATES:
         found = [[p.name, p.low, p.high, p.log] for p in family.parameters(substrate)]
         assert found == REFERENCE["boxes"][substrate]
-    assert np.array_equal(GRID.kz_edges, REFERENCE["kz_edges"]) and np.array_equal(GRID.qy_edges, REFERENCE["qy_edges"])
+    # The edges come from exp/log of the platform's maths library, which may differ in the last bit (Linux and macOS).
+    np.testing.assert_allclose(GRID.kz_edges, REFERENCE["kz_edges"], rtol=1e-12, atol=0)
+    np.testing.assert_allclose(GRID.qy_edges, REFERENCE["qy_edges"], rtol=1e-12, atol=0)
+    assert len(GRID.kz_edges) == len(REFERENCE["kz_edges"]) and len(GRID.qy_edges) == len(REFERENCE["qy_edges"])
 
 
 def test_the_optical_constants_are_close_to_the_training_tools() -> None:

@@ -16,16 +16,23 @@ from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, current_language, 
 from src.gimap.shared import fit_names
 from src.gimap.shared.orientation_notes import COVERAGE_WARNING
 
-from ..application.gisaxs_procedure import BIC_RIVALS, DIFFERENT_VALUES, OVERLAP, PROBABLE
+from ..application.gisaxs_procedure import BIC_RIVALS, DIFFERENT_VALUES, OVERLAP, PROBABLE, SEVERAL_VALUES
+from ..application.pipeline_roll import COMBINED_ONLY_WHY, SINGLE_FEATURE_WHY, SUPPORTED, UNCORROBORATED_HINT, UNCORROBORATED_WHY
+from ..application.giwaxs_checks import (ABSORPTION_WHY, PEAK_EDGE_WHY, REFRACTION_HINT, REFRACTION_WHY,
+                                         REFRACTION_WHY_NO_PEAK, SATURATION_WHY)
 
 SENTENCES = (
+    "Peak search skipped · {points} of {minimum} required points",
+    "used the calibration opened with the frames (instrument profile '{name}')",  # pipeline_geometry.OPENED_DECISION
     "The estimate draws {weight}% of its weight from {feature}.",
     "{reference} and frame αi = {value}° ({method}) differ by more than 3σ.",
     "{reference} and frame αi = {value}° ({method}) agree within 3σ.",
     "frame αi = {value}° ({method}).",
     "The frame estimate is unresolved ({method}).",
+    UNCORROBORATED_WHY, COMBINED_ONLY_WHY, UNCORROBORATED_HINT, SINGLE_FEATURE_WHY, SUPPORTED,
     "q = {q} Å⁻¹.", COVERAGE_WARNING,
-    "At q = {q} Å⁻¹ the pole fit is not determined ({bounds}).",
+    ABSORPTION_WHY, REFRACTION_WHY, REFRACTION_WHY_NO_PEAK, REFRACTION_HINT, SATURATION_WHY,  # giwaxs_checks:
+    PEAK_EDGE_WHY,  # the points to check of a GIWAXS run
     "Exclude pixels with αf < {angle}° ({source}). Polarisation: {factor}.",
     "no clear preferred orientation; the strongest measured bin is at |χ| ≈ {chi}°",
     "no single preferred orientation: the maximum at |χ| ≈ {chi}° and the measured moment disagree",
@@ -64,9 +71,12 @@ SENTENCES = (
     # The points a GISAXS run asks a person to look at (application/gisaxs_procedure.py).
     "cut of the series (rows {rows})",
     "Born term at the cut's q_z = {qz} nm⁻¹",
+    "Born term at the cut's q_z = {qz} nm⁻¹; spheres also on the exit-reflected path at k_i − k_f = {qm} nm⁻¹ with a "
+    "free r",
+    "two paths (direct + exit-reflected)",
     "four-term DWBA on {substrate}",
     "Unsupported substrate material {material}.",
-    PROBABLE, BIC_RIVALS, OVERLAP, DIFFERENT_VALUES,
+    PROBABLE, BIC_RIVALS, OVERLAP, DIFFERENT_VALUES, SEVERAL_VALUES,
     "Model probabilities: {models}.",
     "Model BIC weights: {models}.",
     "{fit_values}. {n} solutions of this model with overlapping 68 % intervals.",
@@ -155,6 +165,9 @@ SENTENCES = (
     "GIMaP's geometry is a flat detector perpendicular to the beam; leaving the tilt out changes |q| by at most "
     "{error} % over the valid detector area (an open point above {limit_deg}° or {limit_error} %)",
     "{tilt}° left out",
+    "{tilt}° in the geometry",
+    "The calibration's rotations (rot1, rot2, rot3 = {rotations}°) are part of the geometry: q, χ and the solid "
+    "angle are those of the tilted detector, as pyFAI computes them.",
     "The calibration's rotation about the beam (Rot3 = {rotation}°) is left out. Rot3 alone does not change |q|, "
     "but it rotates χ and changes the directional assignment of qy/qz and in-plane/out-of-plane cuts.",
     "Rot3 = {rotation}° left out",
@@ -166,7 +179,16 @@ SENTENCES = (
     "{name} was found by the search in another folder than the frame's and was made at {energy} keV, while the "
     "frame was measured at {frame_energy} keV: its distance and beam centre are used with the frame's energy.",
     "{name}: made at another energy than the frame's",
-    "The file header gives a detector distance of {header} mm, the calibration in use {used} mm ({percent} % apart).",
+    # One calibration saved twice near the frame (calibration_match.SAME_GEOMETRY_*), an αi answer carried into
+    # another folder (guided_folders.CARRIED_*).
+    "{used} used; {other} gives the same geometry",
+    "the two files agree in distance, beam centre, wavelength, pixel size and detector rotations within rounding: "
+    "one calibration saved twice, counted once (the GIMaP calibration is preferred)",
+    "{value}° carried over from the folder {folder}, not confirmed for this one",
+    "answered for a frame in another folder; the αi of these data may differ, and qz depends on it",
+    "The file header gives λ = {header} Å. The curves use λ = {used} Å.",
+    "The file header gives a detector distance of {header} mm, the calibration in use {used} mm ({percent} % apart); "
+    "q is computed with the calibration's.",
     "a transmission frame of a calibrant or powder ({rings} complete rings about the beam centre)",
     "no incidence angle is known and the frame shows {rings} sharp rings concentric with the direct beam that run "
     "through every direction the detector covers, as a powder in transmission gives; a grazing-incidence frame is "
@@ -182,7 +204,7 @@ NESTED = frozenset({"texture", "agree", "extend", "now", "place", "feature", "me
                     "fit_values", "fit_weight"})
 """Values that are sentences themselves (a texture, whether the halves agree, how far one goes on, "no frame",
 where the search found a file)."""
-LISTS = frozenset({"bounds"})
+LISTS = frozenset({"bounds", "features"})
 """Values that are lists of such sentences joined by ", " (the values of a fit solution at a search bound)."""
 _FIELD = re.compile(r"\{(\w+)\}")
 _SENTENCE_BREAK = re.compile(r"(?<=[.。])\s+(?=[A-Z])")

@@ -237,7 +237,9 @@ def test_the_notice_counts_the_missing_files_and_names_the_first() -> None:
     assert text == ("Opened the project sample one.gimap. 9 files or folders it names are no longer there: "
                     "film_00001.tif, film_00002.tif, film_00003.tif and 6 more")
     assert "Errno" not in text and "beamtime" not in text  # no raw error, no path: those are in Details…
-    assert summary.startswith(text) and "saving now would write the project without what is missing" in summary
+    # what to do, for any page's files: not a Compare-only sentence
+    assert summary.startswith(text) and "keeps the paths as they were saved" in summary and "Compare" not in summary
+    assert "Saving now can leave out what is missing" in summary and "Save Project As…" in summary
     folder = str(Path("D:/beamtime/frames"))
     # Every file, under its folder said once; every note in full.
     assert details.startswith("No longer there (9):\n" + folder + "\n    film_00001.tif\n    film_00002.tif\n")

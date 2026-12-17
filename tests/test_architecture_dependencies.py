@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -36,7 +37,9 @@ APPLICATION_FORBIDDEN_SEGMENTS = frozenset(
 )
 
 ALLOWED_LAYER_DEPENDENCIES = {
-    "presentation": frozenset({"application"}),
+    # The domain is pure (no Qt, no files), so the interface may read its types and helpers. A fit, a solver, a job
+    # or a record still runs through an application use case (docs/architecture/dependency-rules.md).
+    "presentation": frozenset({"application", "domain"}),
     "application": frozenset({"domain"}),
     "domain": frozenset(),
     "infrastructure": frozenset({"application", "domain"}),
@@ -111,22 +114,10 @@ def test_domain_files_do_not_import_forbidden_runtimes() -> None:
     assert not violations, "Domain 包含禁止的外部依赖：\n" + "\n".join(violations)
 
 
-def test_presentation_can_depend_on_application() -> None:
+def test_presentation_can_depend_on_application_and_the_pure_domain() -> None:
     assert _layer_dependency_is_allowed("presentation", "application")
-
-
-def test_presentation_does_not_import_domain_directly() -> None:
-    violations: list[str] = []
-    for file_path in _python_files_in_layer("presentation"):
-        source = file_path.read_text(encoding="utf-8")
-        for module_name, line_number in _imported_names(source):
-            if "domain" in _module_segments(module_name):
-                relative_path = file_path.relative_to(PROJECT_ROOT)
-                violations.append(f"{relative_path}:{line_number}: {module_name}")
-
-    assert not violations, "Presentation 只能通过 application API 使用 domain：\n" + "\n".join(
-        violations
-    )
+    assert _layer_dependency_is_allowed("presentation", "domain")
+    assert not _layer_dependency_is_allowed("presentation", "infrastructure")
 
 
 def test_presentation_files_do_not_import_concrete_adapters() -> None:
@@ -298,48 +289,68 @@ def test_settings_live_in_the_user_store_only() -> None:
     assert not violations, "设置只能经由 AppContext 的 user store：\n" + "\n".join(violations)
 
 
-def test_runtime_python_modules_do_not_regrow_into_monoliths() -> None:
-    """Require an explicit architecture review before a runtime module exceeds 600 lines."""
+MODULE_LIMIT = 1500
+"""Lines a module may have: the failure it prevents is a module nobody can read and review in one sitting. Long
+modules below it are listed by ``tools/check.py`` (over 800 lines) as candidates to split by responsibility."""
+DATA_TABLES = ("src/gimap/app/presentation/i18n/",)
+"""Tables of data (the translations) have no limit: they are read entry by entry, not as code."""
+PHASE_NAMED_TESTS = re.compile(r"^test_(release2?|review|wave\d+[a-z]*|round\d+|usability|fix\d*)_")
+"""Test files named after a development round (``test_review_…``) say when they were written, not what they check.
+The ones from before 2026-12-15 are listed in ``tests/data/round_named_tests.txt``; they may be renamed or deleted
+without an edit there, and no new one may join them."""
 
-    runtime_roots = ("src",)
+
+def test_modules_stay_readable() -> None:
     violations: list[str] = []
-    for root_name in runtime_roots:
-        for file_path in sorted((PROJECT_ROOT / root_name).rglob("*.py")):
-            line_count = len(file_path.read_text(encoding="utf-8-sig").splitlines())
-            if line_count > 600:
-                relative_path = file_path.relative_to(PROJECT_ROOT)
-                violations.append(f"{relative_path}: {line_count} lines")
-
-    assert not violations, "Runtime Python module 超过 600 行 monolith 门禁：\n" + "\n".join(
-        violations
-    )
-
-
-def test_presentation_composition_entries_do_not_regrow_into_monoliths() -> None:
-    """Keep stable entry points small while focused modules hold the behavior."""
-
-    entry_names = {"dialog.py", "multifile_results.py", "page.py", "view_binding.py"}
-    violations: list[str] = []
-    features_root = GIMAP_ROOT / "features"
-    for file_path in sorted(features_root.rglob("*.py")):
-        if file_path.name not in entry_names or "presentation" not in file_path.parts:
+    for file_path in sorted((PROJECT_ROOT / "src").rglob("*.py")):
+        relative_path = file_path.relative_to(PROJECT_ROOT).as_posix()
+        if relative_path.startswith(DATA_TABLES):
             continue
-        line_count = len(file_path.read_text(encoding="utf-8").splitlines())
-        if line_count > 600:
-            relative_path = file_path.relative_to(PROJECT_ROOT)
+        line_count = len(file_path.read_text(encoding="utf-8-sig").splitlines())
+        if line_count > MODULE_LIMIT:
             violations.append(f"{relative_path}: {line_count} lines")
-
-    assert not violations, "Presentation 聚合入口超过 600 行 review 阈值：\n" + "\n".join(
-        violations
-    )
+    assert not violations, f"Modules over {MODULE_LIMIT} lines; split them by responsibility:\n" + "\n".join(violations)
 
 
-def test_feature_view_models_stay_within_review_threshold() -> None:
-    violations: list[str] = []
-    for file_path in sorted((GIMAP_ROOT / "features").rglob("view_model.py")):
-        line_count = len(file_path.read_text(encoding="utf-8").splitlines())
-        if line_count > 300:
-            relative_path = file_path.relative_to(PROJECT_ROOT)
-            violations.append(f"{relative_path}: {line_count} lines")
+PHASE_NAMED_TABLES = re.compile(r"^zh_(fix|round\d*|review|usability|wave\d*[a-z]*|release\d*)(_|\.py$)")
+OLD_PHASE_NAMED_TABLES = frozenset({
+    "zh_fix_1.py",
+    "zh_fix_2.py",
+    "zh_fix_3.py",
+    "zh_fix_4.py",
+    "zh_fix_5.py",
+    "zh_fix_6.py",
+    "zh_fix_7.py",
+    "zh_review.py",
+    "zh_review_curves.py",
+    "zh_review_display.py",
+    "zh_review_phases.py",
+    "zh_review_records.py",
+    "zh_review_solutions.py",
+    "zh_round2_analyze.py",
+    "zh_round2_joint.py",
+    "zh_round2_resume.py",
+    "zh_round2_series.py",
+    "zh_usability_analyze.py",
+    "zh_usability_calibration.py",
+    "zh_usability_gisaxs.py",
+    "zh_usability_giwaxs.py",
+})
+"""Translation tables named after a development round (``zh_fix_3.py``) do not say where a sentence belongs. New
+sentences go into the table of their area (a new area gets ``zh_<area>.py``); these old ones may only go away."""
 
-    assert not violations, "ViewModel 超过 300 行 review 阈值：\n" + "\n".join(violations)
+
+def test_new_translations_go_into_the_table_of_their_area() -> None:
+    folder = GIMAP_ROOT / "app" / "presentation" / "i18n"
+    new = sorted(path.name for path in folder.glob("zh_*.py")
+                 if PHASE_NAMED_TABLES.match(path.name) and path.name not in OLD_PHASE_NAMED_TABLES)
+    assert not new, f"translation tables named after a development round: {new}; put the sentences into the table of their area"
+
+
+def test_new_test_files_are_named_for_what_they_test() -> None:
+    listed = PROJECT_ROOT / "tests" / "data" / "round_named_tests.txt"
+    old = {line.strip() for line in listed.read_text(encoding="utf-8").splitlines()
+           if line.strip() and not line.startswith("#")}
+    new = sorted(path.name for path in (PROJECT_ROOT / "tests").glob("test_*.py")
+                 if PHASE_NAMED_TESTS.match(path.name) and path.name not in old)
+    assert not new, f"test files named after a development round: {new}; name them for the feature or behaviour they check"

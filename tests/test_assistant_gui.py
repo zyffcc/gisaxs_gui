@@ -7,6 +7,8 @@ synthetic film, and what the panel, the start dialog and the settings show.
 
 from __future__ import annotations
 
+from src.gimap.features.assistant.presentation.service_notice import claude_destination
+
 import dataclasses
 import json
 import os
@@ -91,7 +93,9 @@ def _write_frame(path: Path) -> Path:
 def _context(tmp_path: Path) -> AppContext:
     profile = InstrumentProfile("Synthetic GIWAXS", GEOMETRY, None, SHAPE)
     return AppContext(
-        settings=InMemorySettingsRepository({"assistant": {"approved_services": ["Anthropic"]}}),
+        settings=InMemorySettingsRepository({"assistant": {"approved_services": [
+            claude_destination().approval("analysis"), claude_destination(code=True).approval("analysis"),
+        ]}}),
         session=InMemorySessionRepository(),
         preferences=InMemoryUserPreferencesRepository(),
         instrument_profiles=InMemoryInstrumentProfileRepository([profile]),
@@ -208,14 +212,15 @@ def test_claude_operates_analyze_and_reports_every_requested_result(analyze, tmp
     assert json.loads((folder / "film_giwaxs_analysis.json").read_text("utf-8"))["assistant"] == identity
 
     panel = controller.panel
-    assert panel.state_label.text() == "Finished"
+    assert panel.state_label.text() == "Review needed"  # also requested three GISAXS results
+    assert "Missing calculation" in panel.report_view.toPlainText()
     texts = [panel.step_list.item(row).text() for row in range(panel.step_list.count())]
     # Steps in words; the raw call stays in the tooltip.
     assert texts[0].startswith("1. Reading the frame and its header — GIWAXS")
     assert any(text.startswith("2. Finding the peaks of I(q)") for text in texts)
     assert panel.step_list.item(0).toolTip().startswith("get_status(")
     assert not any("_" in text.split(" — ")[0] for text in texts if text[:1].isdigit())
-    assert "Claude: Peaks first." in texts
+    assert "Claude: Peaks first." in texts  # missing requested results are marked; the AI's text stays
     report_text = panel.report_view.toPlainText()
     assert "Peak table" in report_text and "Computed results" in report_text and "Crystallite size" in report_text
     assert "≈ $" in panel.usage_label.text()
@@ -517,7 +522,7 @@ def test_the_ai_flow_follows_the_interface_language(analyze, tmp_path: Path, mon
         _wait(lambda: controller.outcome is not None)
         panel = controller.panel
         assert controller._dock.windowTitle() == "AI 助手"
-        assert panel.state_label.text() == "已完成" and panel.copy_button.text() == "复制" and panel.follow_button.text() == "提问"
+        assert panel.state_label.text() == "需复核" and panel.copy_button.text() == "复制" and panel.follow_button.text() == "提问"
         assert panel.operations.undo_all_button.text() == "全部撤销"
         assert panel.operations.cards[0].origin_label.text() == "由 AI 建议"  # cards are rebuilt for every run
     finally:
@@ -547,6 +552,16 @@ def test_the_ai_report_is_saved_next_to_the_data(analyze, tmp_path: Path, monkey
     _wait(lambda: controller.outcome is not None)
     assert controller.save_report() == str(target) and target.with_suffix(".json").exists()
     saved = target.read_text(encoding="utf-8")  # the title does not name one provider: any AI may have run
+    record = json.loads(target.with_suffix(".json").read_text(encoding="utf-8"))
+    assert record["results"]["report_evidence"]["unsupported"] == ["peaks"]
+    assert "Synthetic film analysed." not in saved + json.dumps(record)
+    assert "Missing calculation" in saved
+    assert controller._record(controller.outcome, transcript=True)["steps"][-1]["arguments"]["summary"] == "Synthetic film analysed."
+    seen = []
+    with monkeypatch.context() as patch:
+        patch.setattr(controller, "run", lambda goals: seen.append(goals) or True)
+        assert controller.follow_up("Check again")
+    assert "Synthetic film analysed." not in seen[0].instructions
     assert "<title>AI report – " in saved and "Claude report" not in saved
     assert Path(proposed[0]) == tmp_path / "film_giwaxs_ai_report.html"  # the frame's folder (no gimap_analysis yet)
     toast = visible_toasts(window)[-1]
@@ -557,3 +572,37 @@ def test_the_ai_report_is_saved_next_to_the_data(analyze, tmp_path: Path, monkey
 
 def _refuse(_path, _text):
     raise PermissionError(13, "Permission denied")
+
+
+def test_step_click_jumps_to_tools_and_back_with_missing_size(analyze, tmp_path):
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtTest import QTest
+    from PyQt5.QtWidgets import QApplication
+
+    window, page, context = analyze
+    llm = ScriptedLlm([
+        turn(call("find_peaks", curve="radial"), text="18.7 nm"),
+        turn(report(("peaks", "done"), summary="18.7 nm")),
+    ])
+    controller = _controller(window, page, context, _services(tmp_path, llm))
+    assert controller.run(AnalysisGoals(goals=("peaks", "crystallite_size"), permission=PERMISSION_AUTO))
+    _wait(lambda: controller.outcome is not None)
+    panel = controller.panel
+    panel.report_view.setFixedHeight(140)
+    window.show()
+    QApplication.processEvents()
+    panel.copy_button.click()
+    copied = QApplication.clipboard().text()
+    # The unbacked size claim stays visible, grey and marked as not checked.
+    assert "18.7 nm" in copied and "Missing calculation" in copied and "radial" in copied
+    assert "Not checked against this run's results" in copied
+    steps = panel.step_list
+    items = [steps.item(i) for i in range(steps.count())]
+    assert all("18.7 nm" not in item.toolTip() for item in items if item.data(Qt.UserRole) == "submit_report")
+    bar = panel.report_view.verticalScrollBar()
+    assert bar.maximum() > 0
+    for tool, at_top in [("find_peaks", False), ("submit_report", True)]:
+        row = next(item for item in items if item.data(Qt.UserRole) == tool)
+        steps.scrollToItem(row)
+        QTest.mouseClick(steps.viewport(), Qt.LeftButton, pos=steps.visualItemRect(row).center())
+        assert (bar.value() == 0) == at_top

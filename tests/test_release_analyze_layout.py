@@ -114,7 +114,7 @@ def test_the_bar_computes_what_each_state_needs_from_its_widgets(tmp_path: Path)
             assert (bar.short, bar.compact, bar.wrapped) == (True, False, False)
             assert state_needs() == needs  # the same numbers in every state
             assert bar.layout().minimumSize().width() == brief
-            assert page.run_pipeline_button.text() == "Run Analysis" and page.fit_button.text() == "Fitting"
+            assert page.run_pipeline_button.text() == "Run Analysis" and page.fit_button.text() == "Send Curve"
             assert not page.previous_file_button.isHidden() and page.file_position_label.text() == "1 / 3"
 
         _size(host, page, least + MARGINS + 40)  # not even with the short texts: the stepper and details go
@@ -179,6 +179,46 @@ def test_nothing_in_the_bar_is_clipped_from_a_wide_window_down_to_the_narrowest(
         assert page.mode_combo.width() >= page.mode_combo.sizeHint().width()
     finally:
         apply_language("en")
+        _close(host, page)
+
+
+@pytest.mark.parametrize("language", ["en", "zh"])
+def test_wide_command_bar_releases_the_page_when_the_window_shrinks(tmp_path, language):
+    from PyQt5.QtWidgets import QStackedWidget, QVBoxLayout
+    from src.gimap.app.presentation.page_scroll import scroll_pages
+
+    host = QWidget()
+    stack = QStackedWidget(host)
+    QVBoxLayout(host).addWidget(stack)
+    page = _page(_context(_profiles()))
+    stack.addWidget(page)
+    scroll = scroll_pages(stack)
+    try:
+        host.resize(1100, 850)
+        host.show()
+        page.set_automatic_analysis(run=lambda: None, find_geometry=lambda: None)
+        page.add_paths([str(path) for path in _frames(tmp_path, 3)])
+        _done(page)
+        apply_language(language, [host])
+        page.refresh_language()
+        for width in (1100, 1900, 1100):
+            host.resize(width, 850)
+            for _ in range(12):
+                _app().processEvents()
+            assert scroll.horizontalScrollBar().maximum() == 0, (language, width)
+            assert not _cut(page)
+            assert page.command_bar.compact == (width == 1100)
+        apply_language("en" if language == "zh" else "zh", [host])
+        page.refresh_language()
+        for _ in range(12):
+            _app().processEvents()
+        assert scroll.horizontalScrollBar().maximum() == 0 and not _cut(page)
+        for control in (page.incidence_spin, page.run_pipeline_button, page.export_button):
+            centre = control.mapTo(scroll.viewport(), control.rect().center())
+            assert control.isVisible() and scroll.viewport().rect().contains(centre)
+            target = scroll.viewport().childAt(centre)
+            assert target is control or control.isAncestorOf(target)
+    finally:
         _close(host, page)
 
 

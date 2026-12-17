@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import math
+from dataclasses import replace
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
@@ -22,13 +23,20 @@ from src.gimap.shared.geometry.detector_tilt import DetectorTilt
 
 from ..application import q_from_two_theta, refine_center_by_symmetry, regions_from_dicts, ring_frame
 from ..application.export_record import analysis_metadata, binning, error_model
+from ..application.known_peak import known_peak_summary, reference_q, with_record
+from ..application.peak_pixels import peak_pixel_checks
 from .bindings.batch_watch import exported_text
 from .automation_indexing import IndexingAutomationMixin
+from .automation_origin import GeometryOriginAutomationMixin
 from .automation_gisaxs import gisaxs_cut_status
 from .automation_sample_roll import SampleRollAutomationMixin
 from .automation_rings import RING_STATES, _draw_rings  # noqa: F401 - imported from here too
 from .geometry_dialog import geometry_defaults
 from .views.analyze_page_view import INCIDENCE_FROM_PROFILE
+
+THICK_FILM_CURVE = "azimuthal_thick_film"
+"""Curve key of the ring's I(χ) in the thick-film limit (``Reduction.thick_film_profile``); the assistant asks for it
+by this name."""
 
 Done = Callable[[bool, str], None]
 
@@ -52,6 +60,7 @@ def header_values(metadata: dict) -> dict:
         "pixel_size_um": [_number(metadata, "pixel_size_x_m", 1e6), _number(metadata, "pixel_size_y_m", 1e6)],
         "energy_kev": _number(metadata, "energy_kev"),
         "incidence_deg": _number(metadata, "incidence_deg"),
+        "incidence_source": metadata.get("incidence_source") if metadata.get("incidence_deg") is not None else None,
         "wavelength_angstrom": _number(metadata, "wavelength_angstrom") or _number(metadata, "header_wavelength_angstrom"),
         "distance_mm": _number(metadata, "distance_m", 1e3) or _number(metadata, "header_distance_m", 1e3),
         "beam_center_px_as_written": center,
@@ -62,9 +71,11 @@ def header_values(metadata: dict) -> dict:
     return {key: value for key, value in values.items() if value not in (None, [None, None])}
 
 
-class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin):
+class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, GeometryOriginAutomationMixin):
     def __init__(self, page):
         self._page = page
+        self.analysis_requested = getattr(page, "analysisRequested", None)
+        self.files_cleared = getattr(page, "filesCleared", None)
         self._waiting: list[Done] = []
         page.analysisShown.connect(self._shown)
         page.analysisFailed.connect(self._failed)
@@ -74,6 +85,15 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin):
         self._symmetry: Optional[dict] = None
 
     # -- re-analysis -------------------------------------------------------------------
+
+    def selected_frame(self) -> dict:
+        req = self._page.view_model.request()
+        return dict(file=req.path.name, frame=req.frame_index + 1, summed_frames=1 + len(req.summed_frames)) if req else {}
+
+    def analysis_pending(self) -> bool:
+        ticket = getattr(self._page, "_analysis_ticket", None)
+        return bool(ticket is not None and self._page.tasks.is_pending(ticket)
+                    or getattr(self._page, "_analysis_wanted", False) or self._page._failed)
 
     def reanalyse(self, done: Done) -> None:
         if self._page.view_model.request() is None:
@@ -124,6 +144,7 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin):
             detector=analysis.detector_name,
             shape=list(analysis.shape),
             measurement=analysis.kind,
+            incidence_preview=analysis.incidence_preview,
         )
         info["header"] = header_values(analysis.metadata or {})
         info["error_model"] = error_model(analysis)  # what the curves' σ are, as the record says
@@ -132,6 +153,8 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin):
         geometry = analysis.geometry
         profile = analysis.resolution.profile
         info.update(self.sample_roll_status(analysis))
+        info["profile_source"] = profile.source if profile else ""
+        info["calibration_reference_q"] = reference_q(info["profile_source"])  # a peak the distance was set from
         info["geometry"] = None if geometry is None else {
             "distance_mm": geometry.distance_m * 1e3,
             "wavelength_A": geometry.wavelength_angstrom,
@@ -140,7 +163,8 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin):
             "beam_center_px": [geometry.beam_center_x_px, geometry.beam_center_y_px],
             "pixel_size_um": [geometry.pixel_size_x_m * 1e6, geometry.pixel_size_y_m * 1e6],
             "instrument_profile": profile.name if profile else None,
-            "resolved_by": analysis.resolution.how,  # chosen, matched, or file: the .poni beside the frame (no profile)
+            **({"poni_reference": dict(profile.poni_reference)} if profile and profile.poni_reference else {}),
+            "resolved_by": analysis.resolution.how, **self.geometry_origin(analysis),  # who picked it; distance kept
             "flat_detector": analysis.flat_detector.to_dict() if analysis.flat_detector is not None else None,
             "tilt_deg": geometry.tilt_deg,
             "orientation": geometry.orientation,
@@ -210,7 +234,10 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin):
     def curve(self, key: str) -> Optional[dict]:
         analysis = self._page.view_model.state.analysis
         reduction = analysis.reduction if analysis is not None else None
-        curve = reduction.curve(key) if reduction is not None else None
+        if key == THICK_FILM_CURVE:  # not drawn or exported: the other end of the range of f (no film absorption)
+            curve = getattr(reduction, "thick_film_profile", None)
+        else:
+            curve = reduction.curve(key) if reduction is not None else None
         if curve is None or curve.is_empty:
             return None
         x, x_label = self._to_q(curve.x, curve.x_label)
@@ -219,6 +246,10 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin):
             "sigma": np.asarray(curve.sigma, dtype=float), "pixels": np.asarray(curve.pixels, dtype=float),
             "x_label": x_label, "region": dict(curve.region),
         }
+
+    def peak_pixel_checks(self, peaks) -> list[dict]:
+        """Ring coverage, gap edge and saturated pixels of each ``(q, fwhm)`` peak of the frame shown (Å⁻¹)."""
+        return peak_pixel_checks(self._page.view_model.state.analysis, peaks)
 
     # -- settings ----------------------------------------------------------------------
 
@@ -468,9 +499,41 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin):
         profile_name = (name or "").strip() or page.view_model.suggested_profile_name()
         tilt = DetectorTilt.from_dict(values.get("detector_tilt"))  # a .poni's tilt the flat geometry leaves out
         page.view_model.save_profile(profile_name, geometry, source=source, dropped_tilt=tilt,
-                                     sample_roll_measurement=values.get("sample_roll_measurement"))
+                                     sample_roll_measurement=values.get("sample_roll_measurement"),
+                                     poni_reference=values.get("poni_reference"))
+        if values.get("poni_reference"):
+            page.view_model.state.frame_profile = (analysis.path, profile_name)
         self._waiting.append(done)
         page._profile_saved(profile_name)
+
+    def known_peak_distance(self, d_known: float) -> dict:
+        """The peaks of the frame's I(q) near the known spacing ``d_known`` (Å) and, for exactly one, the distance
+        that puts it there (``known_peak_summary``); nothing is applied."""
+        return known_peak_summary(self._page.view_model.state.analysis, d_known)
+
+    def set_distance(self, distance_mm: float, record: str, done: Done) -> None:
+        """Save the geometry in use with only the distance changed (the beam centre in use, tilt, wavelength and the
+        profile's incidence kept) as this detector's profile, its source naming the known peak (``record``), then
+        re-analyse."""
+        page = self._page
+        analysis = page.view_model.state.analysis
+        if analysis is None or analysis.geometry is None:
+            done(False, "Open a frame with a geometry first.")
+            return
+        current, profile = analysis.geometry, analysis.resolution.profile
+        saved = profile is not None and analysis.resolution.how != "file"
+        base = profile.geometry if saved else replace(current, critical_angle_deg=0.0)  # αc is the sample's
+        try:
+            geometry = replace(base, distance_m=float(distance_mm) * 1e-3).with_beam_center(
+                current.beam_center_x_px, current.beam_center_y_px)
+        except (TypeError, ValueError) as exc:
+            done(False, f"The distance is not valid: {exc}")
+            return
+        name = profile.name if saved else page.view_model.suggested_profile_name()
+        page.view_model.save_profile(name, geometry, source=with_record(profile.source if saved else "", record),
+                                     dropped_tilt=profile.dropped_tilt if saved else None)
+        self._waiting.append(done)
+        page._profile_saved(name)
 
     # -- view and output ---------------------------------------------------------------
 

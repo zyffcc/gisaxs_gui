@@ -22,6 +22,13 @@ def _truth() -> FitModel:
                               ("globals", "background"): 3.0})
 
 
+def with_structure(model: FitModel) -> FitModel:
+    """``model`` with S(q) on for every particle (a new model starts without it)."""
+    from dataclasses import replace
+
+    return replace(model, components=tuple(replace(c, structure=True) for c in model.components))
+
+
 def _curve_file(tmp_path, *, signed=False, sigma=True, name="sample_fit_input.dat"):
     exact = evaluate(_truth(), Q_NM)
     noise = np.sqrt(exact) + 0.5
@@ -176,7 +183,8 @@ def test_a_curve_opens_on_the_first_step_that_needs_the_person(tmp_path) -> None
 def test_refine_finds_the_values_with_errors_and_undo_brings_the_start_back(tmp_path) -> None:
     page = _page()
     page.open_curve(_curve_file(tmp_path))
-    start = page.session.model.with_values({(0, "R"): 5.3, (0, "D"): 44.0})
+    # a new model has no S(q); this curve has an interference peak, so S(q) is turned on as a person would
+    start = with_structure(page.session.model).with_values({(0, "R"): 5.3, (0, "D"): 44.0})
     page.set_model(start)
     page.set_method("local")
     page.run_fit()
@@ -215,7 +223,7 @@ def test_each_thing_is_said_once_and_a_missing_sigma_or_a_bound_is_a_warning(tmp
         assert page.quality_label.text() == "No fit yet." and page.step_intro["results"].isHidden()
         assert page.open_curve(_curve_file(tmp_path, sigma=False))
         fitted = page._data().q.size  # (without σ the points I ≤ 0 cannot be fitted on ln I)
-        assert page.step_rail.detail("curve") == f"{fitted} points fitted"  # the file's name: on the chip
+        assert page.step_rail.detail("curve") == f"{fitted} points in range"  # the file's name: on the chip
         assert page.curve_chip.text() == "sample_fit_input.dat" and "σ from the file" not in page.curve_info.text()
         assert not page.sigma_warning.isHidden() and page.sigma_warning.property("gimapRole") == "warning"
         card = page.sigma_warning.text().splitlines()  # what each method does without σ, and the points ln I lacks
@@ -232,7 +240,7 @@ def test_each_thing_is_said_once_and_a_missing_sigma_or_a_bound_is_a_warning(tmp
         page.refresh_language()
         assert page.sigma_warning.text().startswith("⚠ 文件里没有 σ。预测参数：使用 ")
         assert "精修和搜索：拟合 ln I，每个点权重相同。" in page.sigma_warning.text()
-        assert page.step_rail.detail("curve") == f"拟合 {fitted} 个点"
+        assert page.step_rail.detail("curve") == f"拟合范围内 {fitted} 个点"
         apply_language("en", [page])
         page.refresh_language()
         page.set_model(page.session.model.with_values({(0, "R"): 5.3, (0, "D"): 44.0}))
@@ -501,6 +509,36 @@ def test_saves_report_errors_and_leave_no_table_without_its_record(tmp_path, mon
     page.dispose()
 
 
+def test_same_named_curves_distinguish_the_source_and_the_starting_model(tmp_path, monkeypatch):
+    (tmp_path / "A").mkdir()
+    (tmp_path / "B").mkdir()
+    a, b = [_curve_file(tmp_path / name, name="cut.dat") for name in ("A", "B")]
+    page = _page()
+    try:
+        assert page.open_curve(a)
+        page.set_method("local")
+        page.run_fit()
+        _wait(page)
+        assert page.session.result_is_current()
+        assert page.open_curve(b)
+        assert page.curve_chip.text() == "B/cut.dat · Starting model from A/cut.dat"
+        assert page.curve_chip.toolTip().endswith(str(b))
+        assert page.session.result is None and not page.session.solutions
+        assert page.quality_label.text() == "No fit yet."
+        saved = []
+        monkeypatch.setattr(page, "_save_path", lambda title, name, filters: saved.append(name))
+        page.export_data_dialog()
+        assert saved == ["B_cut_fit.csv"]
+        page.run_fit()
+        _wait(page)
+        assert page.session.result_is_current() and page.curve_chip.text() == "B/cut.dat"
+        assert page.open_curve(a)
+        assert page.curve_chip.text() == "A/cut.dat · Starting model from B/cut.dat"
+        assert page.session.curve.name == "cut.dat"
+    finally:
+        page.dispose()
+
+
 def test_a_fit_that_ends_after_another_curve_was_opened_is_not_kept(tmp_path) -> None:
     first = _curve_file(tmp_path, name="a_fit_input.dat")
     q, intensity, sigma = np.loadtxt(first, unpack=True)
@@ -683,6 +721,7 @@ def test_the_methods_that_take_one_curve_go_over_to_the_mean_when_both_halves_ar
     _wait(page)
     assert page.session.result is not None and page.session.result.points == 480 and page.session.side == "both"
     assert said() == 2
+    assert "Both halves on |q|" in page.quality_label.text()
     # With one half or the mean chosen, Predict takes those points and has nothing to say.
     page.set_side("negative")
     page.set_method("predict")
@@ -771,3 +810,20 @@ def test_points_left_out_by_name_are_marked_and_counted_as_the_fit_takes_them(tm
     assert crossed.size == 3 and np.allclose(sorted(crossed), points.q[[50, 51, 52]])
     assert page.left_out() == 3 and page.excluded_label.text() == "Points left out of the fit: 3"
     page.dispose()
+
+
+def test_the_fit_details_window_comes_back_after_escape() -> None:
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtTest import QTest
+
+    page = _page()
+    try:
+        page.fit_notes_button.click()
+        assert page.fit_notes_dialog.isVisible()
+        QTest.keyClick(page.fit_notes_dialog, Qt.Key_Escape)
+        assert not page.fit_notes_dialog.isVisible()
+        page.fit_notes_button.click()  # the same button opens it again, in front
+        assert page.fit_notes_dialog.isVisible()
+    finally:
+        page.fit_notes_dialog.hide()
+        page.dispose()

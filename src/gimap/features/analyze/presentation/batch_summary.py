@@ -260,9 +260,10 @@ class BatchFolderMixin:
     def accept(self) -> None:
         """Export. A folder that holds an earlier export first asks what is to become of it; *Cancel* there
         leaves the dialog open."""
-        if self._reading:  # (Enter) the cut every frame gets is not known yet
+        if self._reading or not self.export_button.isEnabled():  # (Enter) the cut every frame gets is not known yet
             return
         self._new_target, self._earlier_answer = None, ""
+        self._earlier_seen = None  # look again: the folder may have changed while the dialog was open
         earlier = self._earlier()
         if earlier is not None:
             answer = self._ask_earlier(earlier)

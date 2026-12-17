@@ -113,6 +113,7 @@ def preview(path) -> CurveTablePreview:
         curve_titles=tuple(curve.title or f"curve {number}" for number, curve in enumerate(curves, 1)),
         resolution_columns=(len(names) - 1,) if first.dq is not None else (), q_columns=(0,),
         curve_roles=tuple(curve_role(curve) for curve in curves),
+        curve_units=tuple(q_unit(curve.q_unit) for curve in curves),
     )
 
 

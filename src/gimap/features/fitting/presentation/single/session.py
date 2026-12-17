@@ -22,6 +22,17 @@ COALESCE_SECONDS = 1.0
 
 
 @dataclass(frozen=True)
+class SolutionState:
+    """Only solution switches replace the active fit with a prediction in the same list."""
+    solutions: list
+    side: str
+    result: Optional[FitResult]
+    selection: Optional[tuple]
+    refined_from: Optional[dict]
+    model_from: Optional[int]
+
+
+@dataclass(frozen=True)
 class Snapshot:
     """One step of Undo: the model, the fitting range and the left-out points — the last two of ``curve``
     (going back past another curve brings back only the model)."""
@@ -30,6 +41,7 @@ class Snapshot:
     q_range: Optional[tuple]
     excluded: frozenset
     curve: object = field(default=None, compare=False)
+    switch: Optional[SolutionState] = field(default=None, compare=False, repr=False)
     label: tuple = field(default=(), compare=False)
     """The change that came after this state: ``(template, values)`` in English (``"the fit ({method})"``), what
     Undo takes back and Redo brings again; ``()``: a change not named."""
@@ -90,7 +102,8 @@ def path_name(model: FitModel, path: tuple, *, unit: bool = False, translate: bo
 
 
 def starting_model() -> FitModel:
-    return FitModel((new_component("sphere"),))
+    """A sphere without S(q): the simplest model (S(q) is turned on where the curve shows an interference peak)."""
+    return FitModel((new_component("sphere", structure=False),))
 
 
 @dataclass
@@ -201,30 +214,71 @@ class FitSession:
 
     # -- undo -----------------------------------------------------------------------------
 
-    def snapshot(self, label: tuple = ()) -> Snapshot:
-        return Snapshot(self.model, self.q_range, frozenset(self.excluded), self.curve, label)
+    def snapshot(self, label: tuple = (), *, switching=False) -> Snapshot:
+        state = (SolutionState(self.solutions, self.side, self.result, self.result_selection,
+                               self.refined_from, self.model_from) if switching else None)
+        return Snapshot(self.model, self.q_range, frozenset(self.excluded), self.curve, switch=state, label=label)
+
+    def use_solution(self, index: int) -> None:
+        model = self.solutions[index].model
+        if self.result is None and self.model == model and self.model_from == index:
+            return
+        self.record("solution", label=("solution {number} in Model", {"number": index + 1}))
+        self.result = self.refined_from = self.result_selection = None
+        self.model_from = index
+        self.set_model(model, record=False)
+
+    def _same_search(self, snapshot: Snapshot) -> bool:
+        state = snapshot.switch
+        return (state is not None and snapshot.curve is self.curve and self.solutions is state.solutions
+                and self.side == state.side)
+
+    def steps_to_fit(self) -> int:
+        """Only consecutive switches on this curve, never step over edits or another run."""
+        if self.result is not None:
+            return 0
+        steps = 0
+        for step in reversed(self._undo):
+            if not self._same_search(step) or step.model.weighting != self.model.weighting:
+                return 0
+            state = step.switch
+            if (state.side, step.q_range, step.excluded) != self.selection():
+                return 0
+            steps += 1
+            if state.result is not None:
+                if state.result.model == step.model and state.selection == self.selection():
+                    return steps
+                return 0
+        return 0
 
     def record(self, kind: str = "", *, now: Optional[float] = None, label: tuple = ()) -> None:
         """Remember the model, range and left-out points before a change (``label``: what the change is). A change
         of the same ``kind`` (``"range"``) within ``COALESCE_SECONDS`` of the last one continues that step."""
         now = time.monotonic() if now is None else now
-        continuing = bool(kind) and kind == self._last_kind and now - self._last_time < COALESCE_SECONDS and self._undo
+        continuing = kind == "range" and kind == self._last_kind and now - self._last_time < COALESCE_SECONDS and self._undo
         self._last_kind, self._last_time = kind, now
         if continuing:
             self._redo.clear()
             return
-        self._undo.append(self.snapshot(label))
+        self._undo.append(self.snapshot(label, switching=kind == "solution"))
         del self._undo[:-HISTORY]
         self._redo.clear()
 
     def _is_current(self, snapshot: Snapshot) -> bool:
         """Bringing ``snapshot`` back would change nothing."""
+        if self._same_search(snapshot) and (snapshot.switch.result is not self.result
+                                            or snapshot.switch.model_from != self.model_from):
+            return False
         if snapshot.model != self.model:
             return False
         return snapshot.curve is not self.curve or (
             snapshot.q_range == self.q_range and snapshot.excluded == frozenset(self.excluded))
 
     def _bring_back(self, snapshot: Snapshot) -> None:
+        if self._same_search(snapshot):
+            state = snapshot.switch
+            self.result, self.result_selection = state.result, state.selection
+            self.refined_from, self.model_from = state.refined_from, state.model_from
         self.model = snapshot.model
         if snapshot.curve is self.curve:  # the range and points of another curve mean nothing for this one
             self.q_range = snapshot.q_range
@@ -237,7 +291,7 @@ class FitSession:
         if not source:
             return False
         back = source.pop()
-        target.append(self.snapshot(back.label))  # Redo (or Undo again) names the same step
+        target.append(self.snapshot(back.label, switching=self._same_search(back)))
         self._bring_back(back)
         self.last_step = back.label
         return True

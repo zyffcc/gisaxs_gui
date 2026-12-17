@@ -21,8 +21,9 @@ import os
 from pathlib import Path
 from typing import Callable, Optional
 
-from PyQt5.QtCore import QSignalBlocker
+from PyQt5.QtCore import QEvent, QObject, QSignalBlocker
 
+from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 
 RESULTS_INTRO = ""
@@ -64,6 +65,70 @@ def other_frames(frames, analysis) -> Optional[tuple[int, int]]:
     return first, first + summed - 1
 
 
+class ResultsPrompt(QObject):
+    """Fill the right tab only when neither a report nor its progress/error panel is shown."""
+
+    def __init__(self, page):
+        super().__init__(page)
+        self.page = page
+        self.panels = []
+        self.summary = ""
+        self.card = page.results_panel_empty
+        self.card.actionRequested.connect(page.run_automatic)
+        page.run_pipeline_button.installEventFilter(self)
+
+    def watch(self, panel):
+        self.panels.append(panel)
+        panel.installEventFilter(self)
+        self.refresh()
+
+    def inputs_changed(self, summary):
+        self.summary = summary
+        analysis = self.page.view_model.state.analysis
+        if analysis is not None and analysis.geometry is not None:
+            self.page._show_geometry_state(analysis)
+        self.refresh()
+
+    def eventFilter(self, watched, event):
+        if event.type() in (QEvent.ShowToParent, QEvent.HideToParent, QEvent.EnabledChange):
+            self.refresh()
+        return False
+
+    def refresh(self):
+        page = self.page
+        if any(not panel.isHidden() for panel in self.panels):
+            self.card.hide()
+            return
+        ready = page.view_model.current_path is not None and getattr(page, "_failed", None) is None
+        analysis = page.view_model.state.analysis
+        transmission = "transmission" in (page.view_model.state.mode, getattr(analysis, "kind", None))
+        curves = (ready and analysis is not None and analysis.reduction is not None
+                  and any(not curve.is_empty for curve in analysis.reduction.curves))
+        pending = getattr(page, "pending_calibration", None)
+        apply_geometry = ready and pending and pending()
+        title = tr("No automatic results yet")
+        if curves:
+            title = (tr("Curve preview · Check αi") if analysis.incidence_preview else tr("Curves ready"))
+        if not ready:
+            message = tr("Open a detector frame to start.")
+        elif apply_geometry:
+            title = tr("Check calibration")
+            message = tr("Check the calibration and acquisition energy, then run analysis before using these curves.")
+        elif transmission:
+            message = tr("Transmission curves update automatically. See Curves for the current frame.")
+        else:
+            message = (tr("Export saves the curves and their analysis record. Run analysis only if "
+                          "you need GIWAXS peaks or a GISAXS size estimate.") if curves else
+                       tr("Opening a frame updates the curves. Run analysis to find GIWAXS peaks or "
+                          "estimate GISAXS particle sizes. No AI needed."))
+            if self.summary:
+                message += "\n\n" + self.summary
+        action = tr("Run Analysis") if ready and (apply_geometry or not transmission) and page._run_pipeline is not None else ""
+        self.card.set_content(title, message, action)
+        self.card.action_button.setEnabled(bool(action) and page.run_pipeline_button.isEnabled())
+        self.card.show()
+
+
 class ResultsStateMixin:
     """Needs the step rail and intros (``set_step_state``, ``step_intro``, ``_intro``), ``show_right``,
     ``current_right``, ``show_step``, the command-bar buttons of the automatic analysis and ``_status``."""
@@ -91,6 +156,25 @@ class ResultsStateMixin:
 
     # -- the run (called by the component that runs the automatic analysis) --------------------
 
+    def _show_transmission_curves(self, *, after_run=False) -> None:
+        pending = getattr(self, "pending_calibration", None)
+        needs_check = pending and pending()
+        details = getattr(self, "transmission_details", None)
+        if not after_run and not needs_check and details and details():
+            self.show_right("results")
+            return
+        self.show_right("results" if needs_check else "curves")
+        if needs_check:
+            self.show_step("results")
+            show_toast(self, tr("Check the calibration and acquisition energy, then run analysis before using these curves."),
+                       level="warning")
+            return
+        if self.view_model.state.analysis is None or self.view_model.state.analysis.geometry is None:
+            self.show_step("geometry")
+            return
+        show_toast(self, tr("Your transmission results are in Curves. Use Export to save the curves "
+                            "and analysis record."))
+
     def automatic_started(self, message: str) -> None:
         self._automatic_busy = True
         self._automatic_dropped = False
@@ -111,6 +195,11 @@ class ResultsStateMixin:
     def automatic_progress(self, text: str) -> None:
         if not self._automatic_dropped:  # a run whose files were cleared says nothing over the new state
             self._status(text)
+
+    def automatic_saved(self, path: str) -> None:
+        """The automatic analysis saved a file (peak table, report): the status line says so too, not the save
+        before it."""
+        self._status(trf("Saved {name}", name=Path(str(path)).name), "ok")
 
     def automatic_stopping(self) -> None:
         """Stop was asked for (here or on the progress panel): the run ends after the step in progress."""
@@ -219,7 +308,8 @@ class ResultsStateMixin:
     def _keep_frame(self, keep: bool) -> None:
         """While a run works on the frame shown, the controls that show another frame are disabled. Watch
         stays: it only lists new frames (``_frame_kept`` keeps the one shown), and it must stay stoppable."""
-        for widget in (self.file_list, self.frame_list, self.frame_spin, self.open_files_button, self.clear_button):
+        for widget in (self.file_list, self.frame_list, self.frame_spin, self.open_files_button, self.clear_button,
+                       self.remove_frame_button):
             widget.setEnabled(not keep)
         self.open_folder_action.setEnabled(not keep)
         row, count = self.file_list.currentRow(), self.file_list.count()

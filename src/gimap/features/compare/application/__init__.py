@@ -4,6 +4,7 @@ from ..domain import END_FRAMES, Comparison, SeriesData, SeriesResult
 from .sources import CurveKind, FolderContent, FolderReader, SeveralKinds
 from .use_cases import (
     CURVE_SUFFIXES,
+    DIFFERENCE_NOTE,
     ERRORS,
     METHOD,
     PROGRESS_EVERY,
@@ -19,7 +20,7 @@ from .use_cases import (
 )
 
 __all__ = [
-    "CURVE_SUFFIXES", "END_FRAMES", "ERRORS", "METHOD", "PROGRESS_EVERY", "TOO_FEW_READ", "UNREAD_FILE",
+    "CURVE_SUFFIXES", "DIFFERENCE_NOTE", "END_FRAMES", "ERRORS", "METHOD", "PROGRESS_EVERY", "TOO_FEW_READ", "UNREAD_FILE",
     "CompareService", "CompareSettings", "Comparison", "CurveKind", "CurveReader", "FolderContent", "FolderReader",
     "Progress", "SeriesData", "SeriesResult", "SeveralKinds", "TableWriter", "curve_files", "natural_key",
 ]

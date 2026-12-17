@@ -128,6 +128,22 @@ def test_the_readout_shows_data_units_and_unlogs_only_a_log_axis() -> None:
         _close(host, plot)
 
 
+def test_bin_readout_respects_gaps_log_and_empty_bins():
+    from src.gimap.app.presentation.components.curve_plot_readout import BinReadout
+
+    sample = BinReadout([1, 2, 3, 40, 41, 42], [3, 2, 1, -3, 0, np.nan], [5, 0, 7, 4, 5, 9])
+
+    def read(q, log=False):
+        return sample.text(q, "q", "Å⁻¹", "I", "counts/pixel", log_y=log)
+
+    assert all(read(q) == "No bin here" for q in (0, 2, 21, 42, 43, float("inf")))
+    assert read(40) == "q = 40 Å⁻¹\nI = -3 counts/pixel\nBin · 4 pixels"
+    assert read(41, True) == read(40, True) == "Non-positive bin hidden on log scale"
+    assert read(2.8) == read(3) and read(1.3) == read(1)
+    with pytest.raises(ValueError):
+        BinReadout([1, 2], [1, 2], [1])
+
+
 def test_the_readout_goes_when_the_cursor_leaves_the_plot_area() -> None:
     host, plot = _plot()
     try:
@@ -466,3 +482,24 @@ def test_a_disposed_plot_ignores_late_signals() -> None:
 
 if __name__ == "__main__":  # pragma: no cover
     raise SystemExit(pytest.main([__file__, "-q"]))
+
+
+def test_narrow_end_plot_keeps_both_coordinates_in_view():
+    from src.gimap.app.presentation.components.curve_plot_extras import view_rect
+
+    host, plot = _plot(285, 230)
+    try:
+        plot.set_labels("q (Å⁻¹)", "Original intensity")
+        plot.set_curves([("A", [.152, .155, .158], [30., 38., 30.])])
+        plot.log_check.setChecked(False)
+        _settle()
+        _hover(plot, .155, 37.72)
+        label = plot.readout.label
+        assert "37.72" in label.text() and "0.155 Å⁻¹" in label.text()
+        assert "…" not in label.text() and view_rect(plot).contains(label.geometry())
+        host.resize(880, 400)
+        _settle()
+        _hover(plot, .155, 37.72)
+        assert label.text() == plot.readout.text and "\n" not in label.text()
+    finally:
+        _close(host, plot)

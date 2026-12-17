@@ -121,8 +121,12 @@ class FrameChoiceMixin:
         )
 
     def _say_imported_frames(self, imported_text: str) -> None:
+        if self.result is not None and self.result.selected_candidate.manually_adjusted:
+            self._show_fit_status()
+            return
         frames = frames_text(self.image) if self.image is not None else ""
-        self.stage_label.setText(imported_text + (" | " + frames if frames else ""))
+        text = imported_text + (" | " + frames if frames else "")
+        self.job_status.set_state("succeeded", text, progress=1.0)
 
     def _imported_sum_read(self, image, imported_text: str) -> None:
         """The sum has arrived: it is the image now; the imported result and its rings stay."""
@@ -131,7 +135,6 @@ class FrameChoiceMixin:
         self._preview_cache.clear()
         self._show_frame_choice(image)
         self._say_imported_frames(imported_text)
-        self.job_status.set_state("succeeded", self.stage_label.text(), progress=1.0)
         if self.result is not None:
             self._show_candidate(self.result.selected_candidate)
         self._set_running(False)

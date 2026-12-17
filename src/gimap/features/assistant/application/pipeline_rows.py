@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from typing import Optional
 
+from src.gimap.shared.geometry.header_check import header_placeholder
+
 from ..domain import caveat
+from .peak_status import search_record
 from .tools import clean
 
 FULL = 15
@@ -18,6 +21,8 @@ def peak_rows(results) -> list[dict]:
     if search is None:
         return []
     rows = []
+    reference = (results.status or {}).get("calibration_reference_q")
+    nearest = min(search.peaks, key=lambda peak: abs(peak.q - reference), default=None) if reference else None
     for peak in search.peaks:
         sector = min(results.sector_rows, key=lambda row: abs(row.q - peak.q), default=None)
         if sector is not None and abs(sector.q - peak.q) > 0.5 * peak.fwhm:
@@ -36,6 +41,12 @@ def peak_rows(results) -> list[dict]:
             "size_is_lower_bound": None if size is None else size.lower_bound,
             "size_note": None if size is None else size.reason,
         }
+        pixels = min(results.peak_pixels, key=lambda item: abs(item["q"] - peak.q), default=None)
+        if pixels is not None and abs(pixels["q"] - peak.q) <= 0.5 * peak.fwhm:
+            row.update({key: pixels.get(key) for key in ("ring_coverage", "low_ring_coverage", "gap_edge",
+                                                         "saturated_pixels", "saturation_level")})
+        if peak is nearest and abs(peak.q - reference) <= max(0.5 * peak.fwhm, 1e-3 * reference):
+            row["calibration_reference"] = True  # the distance was set so that this peak lies at its known spacing
         row = clean(row, digits=FULL)
         fit = peak_fit(search, peak)
         if fit is not None:
@@ -66,7 +77,7 @@ def peak_search(results) -> Optional[dict]:
         return None
     # ``points``: the I(q) points searched (not bins: sparse bins are joined into one point); ``radial_bins``: the
     # bins of the reduction, as <stem>_analysis.json gives them (``binning``), when the status says.
-    record = {"q_range": list(search.x_range), "points": search.points, "bin_width": search.step,
+    record = {"q_range": list(search.x_range), **search_record(search), "bin_width": search.step,
               "background_window": search.background_window, "min_snr": search.min_snr,
               "min_relative_height": search.min_relative_height,
               "candidates": search.candidates, "max_peaks": search.max_peaks, "truncated": search.truncated}
@@ -82,7 +93,7 @@ def ring_row(ring) -> dict:
         "q": 0.5 * (low + high), "q_window": ring.q_window, "coverage": ring.coverage,
         "weighted_coverage": ring.weighted_coverage, "herman": ring.herman, "herman_err": ring.herman_err,
         "herman_isotropic": ring.herman_isotropic, "herman_excess": ring.herman_excess,
-        "texture_margin": ring.texture_margin,
+        "texture_margin": ring.texture_margin, "herman_thick_film": ring.herman_thick_film,
         "texture": ring.texture, "reason": ring.reason,
         "maxima": ring.maxima, "notes": ring.notes, "missing": ring.missing, "shadowed": ring.shadowed,
     })
@@ -97,4 +108,19 @@ def ring_row(ring) -> dict:
     return row
 
 
-__all__ = ["peak_fit", "peak_rows", "peak_search", "ring_row"]
+def header_values(header: Optional[dict]) -> dict:
+    """The detector distance (mm) and wavelength (Å) the frame's header states, as the report records them to compare
+    with the geometry used. An unset detector server's 1.0 m and 1.0 Å (``header_check.header_placeholder``) state
+    none: both are then ``None`` and ``header_placeholder`` says why."""
+    header = header or {}
+    distance, wavelength = header.get("distance_mm"), header.get("wavelength_angstrom")
+    try:
+        metres = float(distance) / 1e3
+    except (TypeError, ValueError):
+        metres = None
+    if header_placeholder(metres, wavelength):
+        return {"header_distance_mm": None, "header_wavelength_A": None, "header_placeholder": True}
+    return {"header_distance_mm": distance, "header_wavelength_A": wavelength}
+
+
+__all__ = ["header_values", "peak_fit", "peak_rows", "peak_search", "ring_row"]

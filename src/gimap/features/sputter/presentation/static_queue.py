@@ -80,7 +80,7 @@ class StaticQueueMixin:
     def analyze_static(self, samples: Optional[list] = None) -> None:
         """Analyse ``samples`` (None: the ticked samples of the list that have a thickness) one after another."""
         static = self._static_service()
-        if static is None or self._static_busy or self._client_busy:
+        if static is None or self.running():
             return
         unsupported = static.defaults().problem
         if unsupported:

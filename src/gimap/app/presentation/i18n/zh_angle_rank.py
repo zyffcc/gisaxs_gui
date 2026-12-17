@@ -23,7 +23,7 @@ ANGLE_RANK_ZH = {
     "The height of the beam at the sample (mm): the footprint is height / sin αi": "样品处光束的高度（mm）：光斑长度为 高度 / sin αi",
     "The length of the sample along the beam (mm): the footprint ends there": "样品沿光束方向的长度（mm）：光斑到此为止",
     "mm beam on": "mm 光束，样品",
-    "mm sample": "mm",
+    "mm sample": "mm（样品）",
     "Candidate angles (°)": "候选角度（°）",
     "Exposure per angle (s)": "每个角度的曝光（s）",
     "Measured so far": "已测",

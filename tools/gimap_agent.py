@@ -25,7 +25,14 @@ where it lies (report.md: Geometry and Decisions; a line under the summary table
 taken from another folder than the frame's (or one below it) is an open item as well
 (exit code 2): check that it belongs to the measurement and give it as --calibration.
 A .poni that states, or names a detector of, another shape than the frame's is not
-used ("the calibration does not match this frame").
+used ("the calibration does not match this frame").  --known-peak D sets the distance of
+a GIWAXS frame from one reflection of known spacing D (Å), as Analyze ▸ Geometry ▸ Distance
+from a known peak does, once the geometry is applied; with several peaks within ±15 % or
+none, or a change above 3 % of a calibrated distance (10 % of another), the distance is
+kept and the report says so (exit code 2; --known-peak-max-change raises the limit once the
+peak is checked).  With several frames each
+sets its own distance from its own peak: use a reflection that does not change during the
+series (a substrate, a calibrant), never the film's own peak whose spacing is measured.
 
 Other commands:
 
@@ -121,6 +128,10 @@ def _outcome_data(outcome) -> dict:
         return {"text": outcome.content}
 
 
+SHAPE_ARGUMENTS = {"sphere": "sphere", "upright-cylinder": "vertical_cylinder"}
+"""``--shape`` → the fit's particle shape."""
+
+
 def options_given(arguments, notes: str) -> dict:
     """The options of a command as they were given, for the record (report.json, summary.json): every argument
     by its name, and ``notes_text``: the notes the analysis read (``--notes`` and the text of ``--notes-file``)."""
@@ -140,6 +151,7 @@ def command_auto(arguments) -> int:
     options = PipelineOptions(
         calibration=arguments.calibration, standard=arguments.standard, energy_kev=arguments.energy_kev,
         incidence_deg=arguments.incidence_deg, critical_angle_deg=arguments.critical_angle_deg,
+        known_peak_d=arguments.known_peak, known_peak_max_change=arguments.known_peak_max_change,
         sample_roll_deg=arguments.sample_roll_deg, keep_incidence=arguments.keep_incidence,
         yoneda_critical_deg=arguments.yoneda_critical_deg,
         yoneda_material=arguments.yoneda_material,
@@ -150,6 +162,7 @@ def command_auto(arguments) -> int:
         rings=arguments.rings, max_peaks=arguments.max_peaks, recalibrate=arguments.recalibrate, notes=notes,
         technique=arguments.technique, follow_detection=arguments.technique is None, fit=not arguments.no_fit,
         phases=tuple(arguments.phase or ()), substrate=getattr(arguments, "substrate", None), notes_source=notes_source,
+        particle_shape=SHAPE_ARGUMENTS.get(getattr(arguments, "shape", None)),
     )
     out = Path(arguments.out) if arguments.out else default_output_folder()
     progress = (lambda _text: None) if arguments.quiet else (lambda text: print(text, file=sys.stderr, flush=True))
@@ -199,6 +212,13 @@ def check_arguments(arguments) -> None:
         raise ArgumentProblem("--sample-roll-deg must be between −180° and 180°.")
     if minimum_exit is not None and not 0 <= minimum_exit <= 90:
         raise ArgumentProblem("--orientation-min-exit-deg must be between 0° and 90°.")
+    known = getattr(arguments, "known_peak", None)
+    if known is not None and not 0.0 < known < 1e4:  # nan fails the comparison too
+        raise ArgumentProblem(f"--known-peak {known:g}: give the known d-spacing in Å, above 0 (q = 2π/d).")
+    most = getattr(arguments, "known_peak_max_change", None)
+    if most is not None and not 0.0 < most <= 15.0:
+        raise ArgumentProblem(f"--known-peak-max-change {most:g}: give a percentage above 0 and at most 15 (the window "
+                              "the peak is looked for in).")
     critical = arguments.critical_angle_deg
     if critical is not None and not 0.0 <= critical < 90.0:
         raise ArgumentProblem(f"--critical-angle-deg {critical:g}: the critical angle must be within [0°, 90°).")
@@ -338,6 +358,9 @@ def parser() -> argparse.ArgumentParser:
     auto.add_argument("--incidence-deg", type=float, help="incidence angle αi in degrees, above 0 and below 90 (beats the notes and the profile)")
     auto.add_argument("--substrate", choices=("Si", "SiO2", "glass", "Au"),
                       help="known GISAXS substrate for the four-term DWBA fit at the Yoneda band")
+    auto.add_argument("--shape", choices=tuple(SHAPE_ARGUMENTS),
+                      help="GISAXS: the particle shape, when you know it: the cut is fitted with one population of "
+                           "that shape, with or without a paracrystal")
     auto.add_argument("--keep-incidence", action="store_true",
                       help="keep the nominal αi even if the frame measurement differs by more than 3σ")
     yoneda = auto.add_mutually_exclusive_group()
@@ -352,6 +375,20 @@ def parser() -> argparse.ArgumentParser:
                       help="Minimum pixel exit angle for GIWAXS ring orientation (default: twice αc or twice αi).")
     auto.add_argument("--critical-angle-deg", type=float,
                       help="critical angle αc of the film in degrees: q_z is corrected for refraction (default: kinematic)")
+    auto.add_argument(
+        "--known-peak", type=float, metavar="D_ANGSTROM",
+        help="d-spacing in Å of one GIWAXS reflection whose value is known (substrate, a calibrant on the sample): "
+             "the distance is set so that the one peak of I(q) within ±15 %% of q = 2π/d lies there, the beam centre, "
+             "tilt and wavelength kept (as Analyze ▸ Geometry ▸ Distance from a known peak). That peak is then the "
+             "calibration reference, not a measurement. Several peaks or none in the window, or a change above "
+             "--known-peak-max-change: the distance is kept and the report says so",
+    )
+    auto.add_argument(
+        "--known-peak-max-change", type=float, metavar="PERCENT",
+        help="largest change of the distance --known-peak may make, in %% (default: 3 for a distance from a "
+             "calibration, where the sample stands a few mm off the calibrant at most, else 10); give it only after "
+             "checking that the peak is the reflection meant",
+    )
     auto.add_argument(
         "--phase", action="append", metavar="CIF",
         help="a CIF of a phase the GIWAXS rings are assigned to (nearest reflection within max(3 σ, FWHM/2)); "

@@ -11,6 +11,7 @@ list sets its centre and half width exactly. Behaviour: ``bindings/regions.py`` 
 
 from __future__ import annotations
 
+from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -131,12 +132,32 @@ class RegionsView(GisaxsCutsView):
             self.region_pick_buttons[key] = button
         layout.addLayout(picks)
 
+        self.horizontal_pair = QWidget(panel)
+        pair = QHBoxLayout(self.horizontal_pair)
+        pair.setContentsMargins(0, 0, 0, 0)
+        pair.addWidget(QLabel("Horizontal ±", self.horizontal_pair))
+        self.horizontal_half = QLineEdit("10", self.horizontal_pair)
+        self.horizontal_half.setFixedWidth(44)
+        pair.addWidget(self.horizontal_half)
+        pair.addWidget(QLabel("°", self.horizontal_pair))
+        self.horizontal_pair_button = QPushButton("Add left + right", self.horizontal_pair)
+        self.horizontal_pair_button.setToolTip("Add two separate horizontal cuts. Enter the angle above and below each side.")
+        pair.addWidget(self.horizontal_pair_button)
+        pair.addStretch(1)
+        self.horizontal_pair.hide()
+        layout.addWidget(self.horizontal_pair)
         self.region_list = QListWidget(panel)
         self.region_list.setObjectName("analyzeRegionList")
         self.region_list.setSelectionMode(QAbstractItemView.SingleSelection)
         self.region_list.setWordWrap(True)
+        self.region_list.setTextElideMode(Qt.ElideNone)
         self.region_list.setToolTip(REGION_LIST_TIP)
         layout.addWidget(self.region_list)
+        self.region_export_hint = QLabel("Ticks control the plot. Export Curves includes hidden regions.", panel)
+        self.region_export_hint.setWordWrap(True)
+        self.region_export_hint.setProperty("gimapRole", "muted")
+        self.region_export_hint.hide()
+        layout.addWidget(self.region_export_hint)
 
         self.region_editor = QStackedWidget(panel)
         self.region_editor.setObjectName("analyzeRegionEditor")

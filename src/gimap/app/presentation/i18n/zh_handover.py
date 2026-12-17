@@ -1,6 +1,12 @@
 """Chinese for hand-overs between workspaces (Analyze to Fitting and Compare, projects, the Start page)."""
 
 HANDOVER_ZH = {
+    "Transmission I(q)": "透射 I(q)",
+    "Radial I(q) · measurement geometry unknown": "径向 I(q) · 测量几何未知",
+    "Check the measurement geometry and model before fitting. The particle models are designed "
+    "for horizontal GISAXS cuts. No particle-shape search was set up automatically.":
+        "拟合前请核对测量几何和模型。颗粒模型针对 GISAXS 水平切线设计，此处未自动设置颗粒形状搜索。",
+    "{name} · {kind} · Check the model before fitting.": "{name} · {kind} · 拟合前请核对模型。",
     "Series not opened in Fitting — the exported curves are in {folder}.": "序列没有在拟合中打开——导出的曲线位于 {folder}。",
     # -- Compare: a folder Analyze wrote holds several kinds of curves ---------------------------------
     "{folder} holds {n} kinds of curves ({kinds}): choose one of them.": "{folder} 中有 {n} 种曲线（{kinds}）：请选择其中一种。",
@@ -59,11 +65,22 @@ HANDOVER_ZH = {
     "Opened {name} in Fitting. The folder of the data cannot be written: the file is in {folder}":
         "已在拟合中打开 {name}。数据所在的文件夹不可写：文件位于 {folder}",
     "Cannot write in {folder} ({error}); export to…": "无法写入 {folder}（{error}）；导出到…",
+    "Send Curve": "发送曲线",
+    "GIWAXS analysis": "GIWAXS 分析",
+    "Find diffraction peaks or send I(q) to a particle model?": "要查找衍射峰，还是把 I(q) 发送到颗粒模型？",
+    "Go to Peaks": "查看衍射峰",
+    "Send I(q)": "发送 I(q)",
+    "Go to Peaks opens Results to review peaks or run automatic analysis. "
+    "Send I(q) writes a curve and a record in gimap_analysis next to the data. "
+    "It can replace files with the same names.":
+        "选“查看衍射峰”进入结果页，可核对峰表或运行自动分析。"
+        "选“发送 I(q)”会在数据旁的 gimap_analysis 文件夹写入曲线和记录，可能覆盖同名文件。",
+    "The frame changed. Check the current frame and try again.": "当前帧已变更，请核对后重试。",
     # Analyze ▸ Send to Fitting on a GIWAXS frame (analyze/presentation/page.FIT_TIP_GIWAXS)
-    "Open the I(q) in Fitting (q in Å⁻¹). Fitting's models are particle form factors for the horizontal cut of a "
-    "GISAXS frame: the peaks of a GIWAXS frame are fitted in Batch Export ▸ Peaks of the ring regions.":
-        "在拟合中打开 I(q)（q 以 Å⁻¹ 为单位）。拟合页的模型是颗粒形状因子，用于 GISAXS 帧的水平切线：GIWAXS 帧的峰"
-        "请在“批量导出 ▸ 环区域中的峰”里拟合。",
+    "Send the I(q) curve (q in Å⁻¹) to Fitting for particle models. "
+    "For GIWAXS peaks use Run Automatic Analysis, or Batch Export for ring regions.":
+        "将 I(q) 曲线（q 以 Å⁻¹ 为单位）发送到拟合页的颗粒模型。查找 GIWAXS 衍射峰请用“运行自动分析”，"
+        "按环区域拟合请用“批量导出”。",
     # Export New Frames While Watching when no folder takes the files (analyze/presentation/bindings/batch_watch.py)
     "Export New Frames While Watching is off: the folder of the data cannot be written ({error}) and no other "
     "folder was chosen.": "“监视时导出新帧”已关闭：数据所在的文件夹不可写（{error}），也没有选择其他文件夹。",

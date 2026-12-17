@@ -163,3 +163,21 @@ def test_clearing_the_list_stops_a_map_being_built(tmp_path: Path) -> None:
     finally:
         page.tasks.wait(30)
         page.dispose()
+
+
+def test_stage_summary_does_not_dismiss_intensity_maxima_or_claim_a_manual_choice():
+    from src.gimap.app.presentation.stage_text import stages_summary
+    from src.gimap.features.analyze.application.series_stages import stage_summary
+    from src.gimap.shared.series_stages import find_stages
+    from tests.test_series_stages import Q, _series
+
+    x = np.arange(64) / 64
+    image = np.array([1., 2., 3., 7., 5., 4.])[:, None] * (1 + x)
+    short = find_stages(x, image)
+    assert short.count == 1 and np.argmax(short.level) == 3
+    assert stage_summary(short) == stages_summary(short)
+    assert "curve shape" in stages_summary(short) and "10 usable frames" in stages_summary(short)
+    manual = find_stages(Q, _series()).with_count(1)
+    assert manual.suggested > 1
+    assert "10 usable frames" not in stages_summary(manual)
+    assert "rise and fall" in stages_summary(manual) and stage_summary(manual) == stages_summary(manual)

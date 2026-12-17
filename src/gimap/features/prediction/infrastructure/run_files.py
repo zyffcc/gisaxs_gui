@@ -6,10 +6,12 @@ that matches the detector.
 
 from __future__ import annotations
 
+import csv
 import json
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Callable
 
 from src.gimap.shared.detector_io import load_detector_image
@@ -42,7 +44,7 @@ def spray_log(folder: Path) -> tuple[Path | None, Pulses]:
         for path in sorted(found, key=lambda one: one.stat().st_mtime, reverse=True):
             try:
                 events = read_events(path)
-            except (OSError, ValueError, UnicodeDecodeError):
+            except (OSError, ValueError, csv.Error, OverflowError):
                 continue
             return path, Pulses(tuple(e.seconds for e in events), tuple(e.label for e in events))
     return None, Pulses()
@@ -83,7 +85,9 @@ class LocalRunFolder:
         geometry = Geometry(source, frames.geometry_record(detector_geometry), energy)
         if frames.stated_angle(image.metadata or {}) is None and not frames.usable_angle(detector_geometry.incidence_deg):
             return replace(found, problem=NO_ANGLE.format(file=Path(paths[0]).name, profile=source))
-        return replace(found, geometry=geometry, before_first_pulse=self._before(paths, pulses))
+        before, ambiguous = self._before(paths, pulses)
+        return replace(found, geometry=geometry, before_first_pulse=before, ambiguous_pulse=ambiguous,
+                       first_frame_end=frames.frame_time(image.metadata or {}))
 
     def _geometry(self, folder: Path, image, shape: tuple[int, int]) -> tuple[str, DetectorGeometry]:
         """(where it comes from, the geometry); ``ValueError`` says why there is none."""
@@ -102,30 +106,56 @@ class LocalRunFolder:
             raise ValueError(NO_GEOMETRY.format(detector=name or "?", columns=shape[1], rows=shape[0]))
         return profile.name, profile.geometry
 
-    def pulses(self, overview: Overview) -> Overview:
+    def pulses(self, overview: Overview, ready: tuple[str, ...] | None = None) -> Overview:
         log, pulses = spray_log(Path(overview.folder))
-        if log is None or pulses.times == overview.pulses.times:
-            return overview
-        paths = frames.list_frames(overview.folder)
-        return replace(overview, frames=paths, pulses=pulses, pulse_file=log.name,
-                       before_first_pulse=self._before(paths, pulses))
+        # A log may arrive before the last reference image finishes writing. Only the
+        # watcher's complete frames may settle that boundary, even with an unchanged log.
+        if log is None:
+            pulses = overview.pulses
+        if pulses.times == overview.pulses.times:
+            if not overview.waiting_for_sample or ready is None or len(ready) <= len(overview.frames):
+                return overview
+        paths = frames.list_frames(overview.folder) if ready is None else ready
+        before, ambiguous = self._before(paths, pulses)
+        return replace(overview, frames=paths, pulses=pulses, pulse_file=log.name if log else overview.pulse_file,
+                       before_first_pulse=before, ambiguous_pulse=ambiguous)
 
-    def _before(self, paths: tuple[str, ...], pulses: Pulses) -> int | None:
-        """How many frames ended before the first pulse. They were taken in the order of their numbers, so a few are
-        read, not all of them."""
+    def _before(self, paths: tuple[str, ...], pulses: Pulses) -> tuple[int | None, bool]:
+        """(how many frames certainly ended before the first pulse, whether frames after them were left out because
+        their end, known only to the whole second, falls in the second of the first pulse).
+
+        The frames were taken in the order of their numbers (``paths`` is in that order: ``img_2`` before ``img_10``),
+        so a few are read, not all of them. A copy can lose the fraction of a file time: a frame that ended at the
+        whole second t, with the first pulse in [t, t + 1 s), may or may not have been sprayed. Such frames are not
+        taken for the bare substrate; the frames before them are."""
         if not pulses.times or not paths:
-            return None
+            return None, False
+        first, times = pulses.times[0], {}
+
+        def time_of(index: int) -> float | None:
+            if index not in times:
+                times[index] = self._time(paths[index])
+            return times[index]
+
         low, high = 0, len(paths)  # frames before ``low`` ended before the pulse, those from ``high`` on after it
         while low < high:
             middle = (low + high) // 2
-            time = self._time(paths[middle])
+            time = time_of(middle)
             if time is None:
-                return None
-            if time <= pulses.times[0]:
+                return None, False
+            if time <= first:
                 low = middle + 1
             else:
                 high = middle
-        return low
+        count = low
+        while count > 0:
+            time = time_of(count - 1)
+            if time is None:
+                return None, False
+            if not (float(time).is_integer() and time <= first < time + 1.0):
+                break
+            count -= 1
+        return count, count < low
 
     def _time(self, path: str) -> float | None:
         try:
@@ -139,7 +169,11 @@ class JsonLinesRecord:
         self.folder = folder
         folder.mkdir(parents=True)
         self._handle = open(folder / "run.jsonl", "x", encoding="utf-8", newline="\n")
-        self.write(header)
+        try:
+            self.write(header)
+        except Exception:
+            self.close()
+            raise
 
     def write(self, entry: dict) -> None:
         self._handle.write(json.dumps(entry, ensure_ascii=False, allow_nan=False) + "\n")
@@ -163,8 +197,19 @@ class LocalRecords:
             return '"' + text.replace('"', '""') + '"' if any(c in text for c in ',"\n') else text
 
         lines = [f"# {line}" for line in header] + [",".join(cell(one) for one in row) for row in (columns, *rows)]
-        with open(path, "w", encoding="utf-8-sig", newline="\n") as handle:
-            handle.write("\n".join(lines) + "\n")
+        # A full disk must not leave a truncated table in place of a previous export.
+        path = Path(path)
+        payload = ("\n".join(lines) + "\n").encode("utf-8-sig")
+        temp = None
+        try:
+            with NamedTemporaryFile(dir=path.parent, delete=False) as handle:
+                temp = Path(handle.name)
+                if handle.write(payload) != len(payload):
+                    raise OSError("Incomplete table write")
+            temp.replace(path)
+        finally:
+            if temp is not None:
+                temp.unlink(missing_ok=True)
 
 
 __all__ = ["LIVE_S", "LocalRecords", "LocalRunFolder", "spray_log"]

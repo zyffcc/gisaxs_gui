@@ -66,6 +66,9 @@ def _application():
 
     application = QApplication.instance() or QApplication([])
     if not _APPLICATION:
+        from src.gimap.app.presentation.components.numeric_inputs import prepare_number_fields
+
+        prepare_number_fields()
         _APPLICATION.append(application)
     return application
 
@@ -263,6 +266,9 @@ class HeadlessSession:
 
     def curve(self, key: str) -> Optional[dict]:
         return self.page.automation().curve(key)
+
+    def peak_pixel_checks(self, peaks) -> list[dict]:
+        return self.page.automation().peak_pixel_checks(peaks)
 
     def preview_png(self, max_size: int = 1100, rings=()) -> Optional[bytes]:
         return self.page.automation().preview_png(max_size, rings=rings)

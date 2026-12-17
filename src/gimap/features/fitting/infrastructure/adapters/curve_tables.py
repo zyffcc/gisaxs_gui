@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
+from src.gimap.shared.peak_tables import PEAK_TABLE, extract_marker, peak_header
+from src.gimap.shared.curve_roles import column_kind as _column_kind
 from ...application.curve_sources import ColumnMapping, CurveTablePreview, validate_columns
 from .curve_units import COMMENTS, file_q_unit
 from .scattering_curve_files import NO_DATA_ROWS, TOO_FEW_POINTS, XYData, _optional_float, _split, _to_float
@@ -57,40 +60,84 @@ def _header_cells(text: str, delimiter: str) -> tuple[str, ...]:
     return tuple(re.findall(r"[^\s]+(?:\s+\([^)]*\)|\s+\[[^]]*\])?", text.strip()))
 
 
-def _column_kind(name: str) -> str:
-    text = re.sub(r"\([^)]*\)|\[[^]]*\]", "", name).strip().lower()
-    if re.fullmatch(r"(?:dq|sigma[_ ]?q|σ[_ ]?q)(?:[_ ]?(?:nm|a|å|m).*)?", text):
-        return "dq"
-    if re.fullmatch(r"\|?q\|?(?:[xyz]|xy|zxy|_?par|_?perp)?(?:[_ ]?(?:nm|a|å).*)?", text):
-        return "q"
-    if re.fullmatch(r"(?:(?:i|intensity)[ _-])?(?:sigma|σ|err(?:or)?|di|d_i|std(?:dev)?|uncertainty)"
-                    r"(?:[ _-]?\d+|[ _-].+)?", text):
-        return "sigma"
-    if re.fullmatch(r"(?:i|intensity)(?:[ _-]?\d+|[ _-].+)?", text):
-        return "intensity"
-    if text in {"pixels", "pixel_count", "npixels"}:
-        return "pixels"
-    return "unknown"
+_NAME = re.compile(r"[\w|.^/*+\-'⁻¹²·]+")
+_NAME_LENGTH = 24
+"""A column name is a short word (a unit in brackets aside): longer fields are a sentence, not a header."""
+
+
+def _header_like(names) -> bool:
+    """A line of column names, not a sentence: two or more fields, each a short name with a letter (``q (1/A)``,
+    ``sigma_I``, ``|q|``), none of them a number."""
+    if len(names) < 2:
+        return False
+    for name in names:
+        bare = re.sub(r"\([^)]*\)|\[[^]]*\]", "", name).strip()
+        if not bare or len(bare) > _NAME_LENGTH or not _NAME.fullmatch(bare) or not re.search(r"[^\W\d_]", bare):
+            return False
+        try:
+            float(bare.replace(",", "."))
+        except ValueError:
+            continue
+        return False
+    return True
+
+
+def _comment_cells(comment: str) -> tuple[str, ...]:
+    """The fields of a comment, split at its tabs, semicolons or commas when it has them (``qy (A^-1), I, sigma``)."""
+    for delimiter in ("\t", ";", ","):
+        if delimiter in comment:
+            return _header_cells(comment, delimiter)
+    return _header_cells(comment, "whitespace")
+
+
+def _names_fit(names, count: int) -> bool:
+    """Column names that can head these data: as many as the data have columns, or (as GIMaP's own files may have
+    an unnamed pixel column) a header that starts with q and names nothing it does not know."""
+    if not _header_like(names):
+        return False
+    if len(names) == count:
+        return True
+    kinds = tuple(map(_column_kind, names))
+    return kinds[0] == "q" and "unknown" not in kinds
 
 
 def _table_from_lines(path: Path, lines, *, preview_only: bool) -> _Table:
     header, columns, column_comment = "", "", ""
-    analyze = False
+    analyze = fit_input = False
+    cut_kind = None
     first, delimiter = None, "whitespace"
     for index, line in enumerate(lines):
         text = line.strip().lstrip("\ufeff")
         if not text:
             continue
+        if extract_marker(text):
+            raise ValueError(PEAK_TABLE)
         if text.startswith(COMMENTS):
             comment = text.lstrip("#%;/").strip()
             analyze |= comment.startswith("GIMaP Analyze fit input") or comment.startswith("GIMaP Analyze export")
+            if index == 0:
+                fit_input = text.startswith("# GIMaP Analyze fit input")
+            if fit_input and text.startswith("# observation:"):
+                try:
+                    record = json.loads(text.partition(":")[2])
+                except ValueError:
+                    record = None
+                cut_kind = None
+                if isinstance(record, dict):
+                    if record.get("cut") == "vertical":
+                        cut_kind = "vertical"
+                    elif record.get("cut") == "horizontal" or record.get("source") == "native_detector_columns":
+                        cut_kind = "horizontal"
             if comment.lower().startswith("columns:"):
                 columns = comment.split(":", 1)[1].strip()
-            candidate_names = _header_cells(comment, _delimiter(comment))
+            candidate_names = _comment_cells(comment)
             candidate_kinds = tuple(map(_column_kind, candidate_names))
-            if len(candidate_names) >= 2 and (candidate_kinds[0] == "q" or {"q", "dq", "intensity"} <= set(candidate_kinds)):
-                column_comment = comment
+            if (_header_like(candidate_names)
+                    and (candidate_kinds[0] == "q" or {"q", "intensity"} <= set(candidate_kinds))):
+                column_comment = comment  # (an instrument note after it does not replace it)
             continue
+        if peak_header(text):
+            raise ValueError(PEAK_TABLE)
         candidate = _delimiter(text)
         if _is_data(_split(text, candidate), candidate):
             first, delimiter = index, candidate
@@ -114,13 +161,9 @@ def _table_from_lines(path: Path, lines, *, preview_only: bool) -> _Table:
             break
     rows = tuple(collected)
     count = max(len(row) for row in rows if _is_data(row, delimiter))
-    names = _header_cells(header or columns, delimiter)
-    if names and _column_kind(names[0]) != "q" and len(names) != count:
-        names = _header_cells(columns, delimiter)
-    if not names:
-        candidate = _header_cells(column_comment, delimiter)
-        if candidate:
-            names = candidate
+    # The first of the line above the data, the ``columns:`` comment and a header comment that fits the data.
+    names = next((found for found in (_header_cells(text, delimiter) for text in (header, columns, column_comment))
+                  if found and _names_fit(found, count)), ())
     has_header = bool(names)
     # A named header defines the schema. Short data rows are kept for per-curve validation.
     if names:
@@ -129,7 +172,8 @@ def _table_from_lines(path: Path, lines, *, preview_only: bool) -> _Table:
         names = tuple(f"Column {index + 1}" for index in range(count))
     kinds = tuple(map(_column_kind, names)) if has_header else ()
     analyze |= len(kinds) >= 4 and kinds[:4] == ("q", "intensity", "sigma", "pixels")
-    if (analyze or count == 2 or (len(kinds) >= 3 and kinds[:3] == ("q", "intensity", "sigma"))
+    if (analyze or count == 2 or (kinds.count("q") == kinds.count("intensity") == 1 and kinds.count("sigma") == 1)
+            or (len(kinds) >= 3 and kinds[:3] == ("q", "intensity", "sigma"))
             or ("dq" in kinds and kinds.count("intensity") == 1)):
         suggested = "single"
     elif count >= 3 and kinds and kinds[0] == "q" and all(kind == "intensity" for kind in kinds[1:]):
@@ -139,9 +183,18 @@ def _table_from_lines(path: Path, lines, *, preview_only: bool) -> _Table:
     uncertainty = tuple(index for index, kind in enumerate(kinds) if kind == "sigma")
     intensity = tuple(index for index, kind in enumerate(kinds) if kind == "intensity")
     resolution = tuple(index for index, kind in enumerate(kinds) if kind == "dq")
-    preview = CurveTablePreview(path, names, rows[:10], count, suggested, analyze, file_q_unit(path), has_header,
+    unit = file_q_unit(path, preview_only=preview_only)
+    if kinds.count("q") == 1 and kinds.index("q") != 0:
+        from .curve_units import _units_in
+        stated = _units_in(names[kinds.index("q")])
+        if len(stated) > 1:
+            from .curve_units import BOTH_UNITS
+            raise ValueError(BOTH_UNITS)
+        if stated:
+            unit = next(iter(stated))
+    preview = CurveTablePreview(path, names, rows[:10], count, suggested, analyze, unit, has_header,
                                 uncertainty, intensity, resolution_columns=resolution,
-                                q_columns=tuple(index for index, kind in enumerate(kinds) if kind == "q"))
+                                q_columns=tuple(index for index, kind in enumerate(kinds) if kind == "q"), cut_kind=cut_kind)
     return _Table(preview, rows, delimiter, first + 1)
 
 

@@ -8,8 +8,10 @@ one :class:`DetectorGeometry` plus the facts used to recognise the detector
 
 from __future__ import annotations
 
+import os
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional
 
 from .detector_geometry import DetectorGeometry
@@ -26,6 +28,31 @@ OTHER_SCALE_SETUP = "This standard calibration belongs to another instrument set
 
 def _normalized_name(value: Optional[str]) -> str:
     return " ".join(str(value or "").split()).casefold()
+
+
+def _poni_reference(values):
+    ref = values.get("poni_reference")
+    if not isinstance(ref, dict) or not all(isinstance(ref.get(key), str) and ref[key] for key in ("file", "path", "sha256")):
+        return None
+    if len(ref["sha256"]) != 64 or any(c not in "0123456789abcdef" for c in ref["sha256"]):
+        return None
+    return {key: ref.get(key) for key in ("file", "path", "sha256", "bytes")}
+
+
+def folder_key(folder) -> str:
+    """One spelling of a folder, so that two paths of it compare equal (links resolved, case on Windows)."""
+    return os.path.normcase(os.path.realpath(os.fspath(folder)))
+
+
+def _source_file(source: str) -> Optional[str]:
+    """The calibration file an older file-backed profile names in its source (``… [path]`` or ``…: path``)."""
+    text = str(source or "").split(" · ")[0].strip()
+    if text.endswith("]") and "[" in text:
+        return text[text.rindex("[") + 1:-1].strip() or None
+    for prefix in (".poni loaded: ", ".poni beside the frame: ", ".poni opened with the frames: "):
+        if text.startswith(prefix):
+            return text[len(prefix):].strip() or None
+    return None
 
 
 def scale_geometry(geometry: DetectorGeometry) -> dict[str, float]:
@@ -52,6 +79,16 @@ class InstrumentProfile:
     """Absolute intensity scale and its measurement record, saved separately from the geometry source."""
     detector_response: DetectorResponse = field(default_factory=DetectorResponse)
     sample_roll_measurement: Optional[dict] = field(default=None, hash=False)
+    manual_only: bool = False
+    """A project can bring its own geometry without volunteering it for unrelated detector frames."""
+
+    poni_reference: Optional[dict] = field(default=None, hash=False)
+    """Historical field for a captured file (PONI or GIMaP calibration JSON). Absent for manual and legacy profiles."""
+
+    folders: tuple[str, ...] = field(default=(), hash=False)
+    """The folders of frames a file-backed profile was confirmed for (it was loaded or saved there, or the person
+    said to use it there). With the calibration file's own folder, these are where it is matched without asking
+    (``confirmed_for``)."""
 
     def __post_init__(self) -> None:
         if not str(self.name).strip():
@@ -74,6 +111,8 @@ class InstrumentProfile:
         A known shape that differs rules the profile out, because a q map for
         another frame size is never right.  Otherwise name and shape each add.
         """
+        if self.manual_only:
+            return 0
         score = 0
         if self.detector_shape is not None and shape is not None:
             if tuple(int(value) for value in shape[:2]) != self.detector_shape:
@@ -84,6 +123,37 @@ class InstrumentProfile:
         if wanted and own and (wanted == own or wanted.startswith(own) or own.startswith(wanted)):
             score += 2
         return score
+
+    @property
+    def from_poni_file(self) -> bool:
+        """Includes older file-backed profiles without a captured digest."""
+        source = self.source or ""
+        return bool(self.poni_reference or source.startswith((".poni loaded: ", ".poni beside the frame: ",
+                                                               ".poni opened with the frames: "))
+                    or (source.startswith(("automatic analysis:", "assistant:")) and ".poni" in source.lower()))
+
+    def calibration_folders(self) -> tuple[str, ...]:
+        """The folders whose frames this profile is matched to without asking: the folder of its calibration file
+        and the folders it was confirmed for. Empty for a profile entered or calibrated in GIMaP."""
+        found = list(self.folders)
+        ref = self.poni_reference or {}
+        path = ref.get("path") or _source_file(self.source)
+        if path:
+            found.append(str(Path(path).parent))
+        return tuple(dict.fromkeys(found))
+
+    def confirmed_for(self, folder) -> bool:
+        """Whether frames in ``folder`` may take this profile without being asked: always for a profile that does
+        not come from a calibration file; for one that does, in the folders of ``calibration_folders``. A
+        calibration found elsewhere may belong to another experiment, so the person confirms it once per folder."""
+        if not self.from_poni_file:
+            return True
+        key = folder_key(folder)
+        return any(folder_key(known) == key for known in self.calibration_folders())
+
+    def with_folder(self, folder) -> "InstrumentProfile":
+        """The profile confirmed for the frames of ``folder`` too."""
+        return replace(self, folders=tuple(dict.fromkeys((*self.folders, str(folder)))))
 
     def check_scale_setup(self, record, geometry, shape) -> None:
         required_shape = record.get("detector_shape")
@@ -101,6 +171,7 @@ class InstrumentProfile:
             self,
             geometry=geometry,
             source=source,
+            poni_reference=None,
             updated_at=datetime.now(timezone.utc).isoformat(),
             dropped_tilt=dropped_tilt,
             sample_roll_measurement=(self.sample_roll_measurement if self.geometry.sample_roll_deg == geometry.sample_roll_deg else None),
@@ -117,6 +188,12 @@ class InstrumentProfile:
             "source": self.source,
             "updated_at": self.updated_at,
         }
+        if self.poni_reference:
+            values["poni_reference"] = dict(self.poni_reference)
+        if self.manual_only:
+            values["manual_only"] = True
+        if self.folders:  # written only when there are some: older files stay as they were
+            values["confirmed_folders"] = list(self.folders)
         if self.dropped_tilt is not None:  # written only when there is one: older files stay as they were
             values[TILT_KEY] = self.dropped_tilt.to_dict()
         if self.sample_roll_measurement is not None:
@@ -141,6 +218,9 @@ class InstrumentProfile:
             standard_calibration=values.get("standard_calibration"),
             detector_response=DetectorResponse(**(values.get("detector_response") or {})),
             sample_roll_measurement=measurement_record(values.get("sample_roll_measurement")),
+            manual_only=bool(values.get("manual_only", False)),
+            poni_reference=_poni_reference(values),
+            folders=tuple(str(item) for item in values.get("confirmed_folders") or () if isinstance(item, str) and item),
         )
 
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import math
 
+from src.gimap.shared.geometry.incidence_support import corroborated
+
 from ..domain.mask_bitmap import bitmap_record
 from .detector_response import with_profile_response
 from .record_values import plain
@@ -18,11 +20,18 @@ _PIXEL_INPUTS = ("dark_path", "dark_frame", "dark_scale", "background_path", "ba
                  "background_already_dark_subtracted", "flat_already_dark_subtracted", "counts_per_adu", "offset_adu")
 
 
+DECISIONS = ("user_override", "unresolved", "measured", "disagreement", "agreement", "uncorroborated")
+"""Why the frame estimate was used or not: kept by request, no estimate, supplied a missing angle, replaced the
+nominal angle, agreed with it, or differed from it on the evidence of a single feature."""
+
+
 def incidence_choice(reference_deg, measurement_dict, *, locked=False):
     """Return the frame-derived override, if any, and why it was selected or withheld.
 
     Published or typed values normally carry no uncertainty. Compare against three
     reported standard errors of the frame measurement, conditional on its calibration.
+    A positive nominal angle is replaced only when two features each exclude it on their own
+    (``shared/geometry/incidence_support.py``); otherwise it is kept as ``uncorroborated``.
     """
     if locked:
         return None, "user_override"
@@ -32,7 +41,9 @@ def incidence_choice(reference_deg, measurement_dict, *, locked=False):
     if reference_deg is None or reference_deg <= 0:
         return measured, "measured"
     if abs(measured - reference_deg) > 3 * error:
-        return measured, "disagreement"
+        if corroborated(measurement_dict, reference_deg):
+            return measured, "disagreement"
+        return None, "uncorroborated"
     return None, "agreement"
 
 
@@ -117,7 +128,7 @@ def checked_incidence_record(record):
     if not isinstance(record, dict) or not isinstance(record.get("method"), str):
         raise ValueError(message)
     if (not isinstance(record.get("calibration"), dict) or not isinstance(record.get("path"), str)
-            or record.get("decision") not in ("user_override", "unresolved", "measured", "disagreement", "agreement")
+            or record.get("decision") not in DECISIONS
             or "reference_deg" not in record):
         raise ValueError(message)
     try:

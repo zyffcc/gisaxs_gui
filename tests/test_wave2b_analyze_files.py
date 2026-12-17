@@ -243,15 +243,122 @@ def test_the_series_map_loses_the_rows_of_a_removed_file(tmp_path: Path) -> None
     _close(page)
 
 
-def test_frames_summed_across_files_leave_the_map_of_the_earlier_list(tmp_path: Path) -> None:
-    page, _paths = _listed(tmp_path, 3)
-    page.view_model.set_sum_count(2)
-    page._series_map = SimpleNamespace(rows=2)  # a map of two groups of two frames
-    page._series_rows = []
-    assert page.remove_file(2)
-    _done(page)
-    assert "Map of the earlier list (2 frames) — Build Map again without the removed file" in page.series_info_label.text()
-    _close(page)
+@pytest.mark.parametrize("change_sum", [False, True])
+def test_removing_a_member_invalidates_summed_map_and_it_rebuilds_with_the_short_tail(tmp_path: Path, change_sum) -> None:
+    page, paths = _listed(tmp_path, 4, mode="giwaxs")
+    try:
+        page.sum_spin.setValue(2)
+        _done(page)
+        page.series_build_button.click()
+        _wait(page, lambda: page._series_map is not None and not page.batch_running())
+        earlier = page._series_map
+        assert [fact.summed for fact in earlier.facts] == [2, 2]
+        if change_sum:
+            page.sum_spin.setValue(1)
+            _done(page)
+        assert page.remove_file(2)
+        _done(page)
+        target = tmp_path / "obsolete.csv"
+        assert not page.export_series_csv(target) and not target.exists()
+        assert page._series_map is None
+        assert page.series_export_button.isHidden() and page.series_compare_button.isHidden()
+        assert "Build Map" in page.series_info_label.text()
+        page.sum_spin.setValue(2)
+        _done(page)
+        page.series_build_button.click()
+        _wait(page, lambda: page._series_map is not None and not page.batch_running())
+        rebuilt = page._series_map
+        assert [fact.summed for fact in rebuilt.facts] == [2, 1]
+        assert rebuilt.facts[-1].incomplete
+        assert [Path(path) for path, _frame in rebuilt.refs] == [paths[0], paths[3]]
+    finally:
+        _close(page)
+
+
+def test_quick_remove_is_only_for_a_single_frame_source_in_a_list(tmp_path):
+    from tests.test_series_cut import _ring_stack
+
+    page, paths = _listed(tmp_path, 1, mode="giwaxs")
+    try:
+        assert page.remove_frame_button.isHidden()
+        page.add_paths([str(_ring_stack(tmp_path / "series.h5", 4))])
+        _done(page)
+        model = page.frame_list.model()
+        page.frame_list.setCurrentIndex(model.index(1, 0))
+        _done(page)
+        assert page.remove_frame_button.isHidden()
+        page.remove_frame_button.click()
+        assert len(page.view_model.state.files) == 2
+        page.frame_list.setCurrentIndex(model.index(0, 0))
+        _done(page)
+        assert not page.remove_frame_button.isHidden()
+        page.remove_frame_button.click()
+        _done(page)
+        assert paths[0].is_file() and len(page.view_model.state.files) == 1
+        assert page.remove_frame_button.isHidden()
+    finally:
+        _close(page)
+
+
+def test_explicit_series_sum_can_match_the_previous_automatic_count(tmp_path):
+    page, _ = _listed(tmp_path, 4, mode="giwaxs")
+    try:
+        page.sum_spin.setValue(2)
+        page.view_model.set_sum_count(2, by="automatic")
+        page._refresh_series_curves(page.view_model.state.analysis)
+        assert page.series_sum_spin.value() == 1
+        page.series_sum_spin.setValue(2)
+        assert page.view_model.sum_set_by == "user" and page.view_model.sum_count == 2
+        page.series_build_button.click()
+        _wait(page, lambda: page._series_map is not None and not page.batch_running())
+        assert [x.summed for x in page._series_map.facts] == [2, 2]
+    finally:
+        _close(page)
+
+
+def test_series_can_sum_every_pair_or_sample_the_pairs_and_previews_the_difference(tmp_path: Path) -> None:
+    page, paths = _listed(tmp_path, 6, mode="giwaxs")
+    try:
+        page.show_right("series")
+        page.series_step_spin.setValue(2)
+        assert "3 of 6 frames, without summing" in page.series_sampling_note.text()
+        page.series_sum_spin.setValue(2)
+        assert page.sum_spin.value() == page.view_model.sum_count == 2
+        assert "2 of 3 sums" in page.series_sampling_note.text()
+        page.series_build_button.click()
+        _wait(page, lambda: page._series_map is not None and not page.batch_running())
+        assert page._series_map.numbers == (1, 5)
+        sampled = page.export_series_csv(tmp_path / "sampled.csv").read_text(encoding="utf-8-sig")
+        assert "2 rows from 4 of 6 listed frames" in sampled and "1 in 2 groups" in sampled
+        assert [x.summed for x in page._series_map.facts] == [2, 2]
+        page.series_step_spin.setValue(1)
+        assert page.series_sampling_note.isHidden()
+        page.series_build_button.click()
+        _wait(page, lambda: page._series_map is not None and not page.batch_running())
+        assert page._series_map.numbers == (1, 3, 5)
+        page.frame_list.setCurrentIndex(page.frame_list.model().index(2, 0))
+        _done(page)
+        assert not page.remove_frame_button.isHidden()
+        page.remove_frame_button.click()
+        _done(page)
+        assert paths[2].is_file() and paths[2] not in page.view_model.state.files
+        assert page._series_map is None
+        page.series_build_button.click()
+        _wait(page, lambda: page._series_map is not None and not page.batch_running())
+        assert [fact.summed for fact in page._series_map.facts] == [2, 2, 1]
+        saved = page.export_series_csv(tmp_path / "all.csv").read_text(encoding="utf-8-sig")
+        assert "3 rows from 5 of 5 listed frames" in saved
+        assert "sum of 1 of 2 (incomplete)" in saved
+        assert "film_2.tif" not in saved
+        assert [Path(path) for path, _frame in page._series_map.refs] == [paths[0], paths[3], paths[5]]
+        page.sum_spin.setValue(1)
+        assert page.series_sum_spin.value() == 1
+        page.series_first_spin.setValue(3)
+        page.series_step_spin.setValue(3)
+        assert "1 of 3 frames" in page.series_sampling_note.text()
+        assert "at least two rows" in page.series_sampling_note.text()
+    finally:
+        _close(page)
 
 
 # -- ‹ 2 / 3 › ---------------------------------------------------------------------------------------------

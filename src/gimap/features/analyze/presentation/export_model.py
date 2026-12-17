@@ -62,6 +62,13 @@ class ExportModelMixin:
 
     # -- export ------------------------------------------------------------------------
 
+    export_notes: dict = {}
+    """What the page knows that an export records too and the frame's analysis does not (an αi carried over from
+    another folder and not yet kept for this one: ``bindings/incidence.py``)."""
+    review_notes: dict = {}
+    """What the person settled for the frame on screen (a header distance the calibration was kept against:
+    ``bindings/distance_review.py``), recorded with the export too."""
+
     def default_export_dir(self) -> Optional[Path]:
         path = self.current_path
         return path.parent / EXPORT_FOLDER if path is not None else None
@@ -75,11 +82,22 @@ class ExportModelMixin:
         if self.settings is not None:
             self.settings.set("analyze", EXPORT_FOLDER_KEY, str(folder))
 
+    def settings_geometry_source(self, analysis):
+        """The file the active geometry came from, only while that same profile is in use."""
+        source = getattr(self, "_settings_geometry", None)
+        if source and analysis is not None and analysis.resolution.profile == source[0]:
+            return source[1]
+        return None
+
     def export(self, destination: Optional[Path] = None, *, extra_metadata: Optional[dict] = None) -> list[Path]:
         analysis = self.state.analysis
         if analysis is None:
             raise ValueError("Open a frame first.")
         target = Path(destination) if destination is not None else self.default_export_dir()
+        source = self.settings_geometry_source(analysis)
+        if source:
+            extra_metadata = {**(extra_metadata or {}), "settings_geometry_source": dict(source)}
+        extra_metadata = {**(extra_metadata or {}), **self.export_notes, **self.review_notes} or None
         # its curve for Fitting says the Cuts step's halves
         return self._export(analysis, target, extra_metadata, halves=self.fit_side, nxcansas=self.export_nxcansas)
 
@@ -112,7 +130,8 @@ class ExportModelMixin:
         analysis = self.state.analysis
         if analysis is None or analysis.reduction is None:
             raise ValueError("Open a frame with a geometry first.")
-        return self._export.curves(analysis, list(keys), Path(destination), nxcansas=self.export_nxcansas)
+        return self._export.curves(analysis, list(keys), Path(destination), {**self.export_notes, **self.review_notes} or None,
+                                   nxcansas=self.export_nxcansas)
 
     def export_series_track(self, series: SeriesMap, track, path: Path) -> Path:
         return export_series_track(self._export.writer, series, track, Path(path))

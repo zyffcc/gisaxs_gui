@@ -23,7 +23,7 @@ from ..application.flat_field import FLAT_FIELD_TEMPLATES
 from ..application.frame_preprocessing import BAD_VALUE, NORMALISATION_TEMPLATES
 from ..application.geometry_resolution import CENTER_NOT_USED, CENTER_NOT_USED_HEADER
 from ..application.gisaxs_cuts import CUT_TEMPLATES
-from ..application.geometry_resolution import CENTER_NOT_USED, CENTER_NOT_USED_HEADER, PROFILE_REFUSED
+from ..application.geometry_resolution import CENTER_NOT_USED, CENTER_NOT_USED_HEADER, PROFILE_HELD, PROFILE_REFUSED
 from ..application.geometry_files import PIXEL_MISMATCH, SHAPE_MISMATCH
 from ..application.frame_import import OTHER_DETECTOR
 from ..application.technique import BY_RINGS
@@ -63,6 +63,7 @@ READ_ERRORS = (
     "{name} looks damaged or incomplete (the NeXus/HDF5 file could not be opened) — if it is still being written, "
     "try again later.",
     "{name} could not be read: the file looks damaged, incomplete or of another kind ({error}).",
+    "{name} could not be read as TIFF. Check that the copy is complete or choose another frame. Reader details ({error}).",
     "{name} could not be read ({error}).",
 )
 """Why a frame could not be read (``infrastructure/adapters/frames.py`` ``readable_read_error``, written out
@@ -111,6 +112,7 @@ TEMPLATES: tuple[tuple[str, dict[str, Callable[[str], str]]], ...] = (
     (MASK_SHAPE, {}),
     *((template, {}) for template in CUT_TEMPLATES),  # a GISAXS cut that cannot be made or holds nothing
     (PROFILE_REFUSED, {}),
+    (PROFILE_HELD, {}),
     (SHAPE_MISMATCH, {}),
     (PIXEL_MISMATCH, {}),
     (OTHER_DETECTOR, {"detector": tr}),  # “detector not named” when the file names none

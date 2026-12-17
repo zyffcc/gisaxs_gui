@@ -1,0 +1,51 @@
+{
+ "cuts": 200,
+ "set": "fresh",
+ "seed0": 20261116,
+ "truth": "four-term DWBA on Si",
+ "network": "flow_v1.npz",
+ "levels": {
+  "2": {
+   "all": {
+    "cuts": 200,
+    "families_right": 66,
+    "all_R_within_15_percent": 118,
+    "median_largest_R_error_percent": 9.7
+   },
+   "cyl_sphere": {
+    "cuts": 164,
+    "families_right": 43,
+    "all_R_within_15_percent": 88,
+    "median_largest_R_error_percent": 10.82
+   },
+   "no cyl_sphere": {
+    "cuts": 36,
+    "families_right": 23,
+    "all_R_within_15_percent": 30,
+    "median_largest_R_error_percent": 1.74
+   },
+   "median_seconds": 33.9
+  },
+  "3": {
+   "all": {
+    "cuts": 200,
+    "families_right": 84,
+    "all_R_within_15_percent": 139,
+    "median_largest_R_error_percent": 9.25
+   },
+   "cyl_sphere": {
+    "cuts": 135,
+    "families_right": 37,
+    "all_R_within_15_percent": 90,
+    "median_largest_R_error_percent": 10.06
+   },
+   "no cyl_sphere": {
+    "cuts": 65,
+    "families_right": 47,
+    "all_R_within_15_percent": 49,
+    "median_largest_R_error_percent": 5.01
+   },
+   "median_seconds": 69.2
+  }
+ }
+}

@@ -35,11 +35,13 @@ from .bindings.result_preview import ResultPreviewMixin
 from .bindings.manual_refinement import ManualRefinementMixin
 from .bindings.persistence import PersistenceMixin
 from .bindings.energy_source import EnergySourceMixin
+from .bindings.pixel_source import PixelSourceMixin
 
 __all__ = ["CalibrationWorker", "GeometryCalibrationDialog", "ImageLoaderWorker"]
 
 
 class GeometryCalibrationDialog(
+    PixelSourceMixin,
     FrameChoiceMixin,
     FormSetupMixin,
     ImageLoadingMixin,
@@ -110,4 +112,5 @@ class GeometryCalibrationDialog(
         self._connect_signals()
         self._bind_frame_choice()
         self._set_running(False)
+        self._bind_pixels()
         self._bind_energy_source()

@@ -77,7 +77,7 @@ ANALYZE_MENU = (
     Entry("analyze_absolute_scale", "Absol&ute Scale from a Standard…",
           "Calibrate intensity against water or a reference curve measured in this set-up"),
     SEPARATOR,
-    Entry("analyze_export", "&Export Curves…",
+    Entry("analyze_export", "&Export Curves",
           "Write CSV curves and a JSON record next to the data (gimap_analysis/) — Ctrl+E", ("Ctrl+E",)),
     Entry("analyze_batch", "&Batch Export…",
           "Every listed frame with the current settings, to a folder you choose — Ctrl+Shift+E", ("Ctrl+Shift+E",)),

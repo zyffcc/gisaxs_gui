@@ -18,6 +18,12 @@ NIGHT_ZH = {
     "&Save As…": "另存为(&S)…",
     "Save the settings of the Labs pages to a JSON file": "把实验室页面的设置保存为 JSON 文件",
     "Open every frame of a folder in Analyze": "在分析中打开一个文件夹里的所有帧",
+    "Convert Files…": "转换文件格式…",
+    "Batch Export Folder…": "批量导出文件夹…",
+    "Convert detector data from one file or a folder, including multi-frame files":
+        "转换单个文件或文件夹中的探测器数据，支持多帧文件",
+    "Detector data: {types}": "探测器数据格式：{types}",
+    "floating point ({dtype})": "浮点数（{dtype}）",
     "Open Project…": "打开项目…",
     "Reopen a sample as it was left (File ▸ Save Project)": "按离开时的样子重新打开一个样品（文件 ▸ 保存项目）",
     "Every detector frame of a folder, opened in Analyze": "一个文件夹里的所有探测器帧，在分析中打开",
@@ -110,6 +116,13 @@ NIGHT_ZH = {
     "Start": "开始",
     "Pause": "暂停",
     "Continue": "继续",
+    "Several folders have curves. Choose one or tick “Also in subfolders”.":
+        "多个文件夹中有曲线。请选择其中一个，或勾选“包括子文件夹”。",
+    "No matching files. Use Import Curves… to pick files, or change Files to match their names "
+    "(e.g. sample_*.dat) and press Enter.":
+        "没有匹配的文件。用“导入曲线…”直接选文件，或在“文件”中输入与文件名匹配的模式（如 sample_*.dat），再按回车。",
+    "Listing files…": "正在列出文件…",
+    "Check the folder and file pattern": "核对文件夹和文件名模式",
     "Choose the folder of the curves": "选择曲线所在的文件夹",
     "A folder of curves, e.g. the gimap_analysis folder of Analyze's Batch Export or Send Series to Fitting.":
         "一个曲线文件夹，例如分析的批量导出或“把序列发送到拟合”写出的 gimap_analysis 文件夹。",

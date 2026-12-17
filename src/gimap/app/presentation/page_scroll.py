@@ -12,7 +12,7 @@ a width (a page of wrapped texts would then scroll at sizes where it fits by squ
 
 from __future__ import annotations
 
-from PyQt5.QtCore import QSize, Qt
+from PyQt5.QtCore import QEvent, QSize, Qt
 from PyQt5.QtWidgets import QFrame, QScrollArea, QSizePolicy, QStackedWidget, QWidget
 
 
@@ -27,6 +27,18 @@ class PageHolder(QWidget):
         stack.show()
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
         stack.currentChanged.connect(lambda _index: self.updateGeometry())
+        # The holder positions the stack directly. Changes inside the visible page
+        # (e.g. hiding the PCA plots) otherwise need a window resize to reach the scroll area.
+        self._needed = QSize()
+        stack.installEventFilter(self)
+
+    def eventFilter(self, watched, event) -> bool:  # noqa: N802 - Qt API
+        if event.type() == QEvent.LayoutRequest and watched is self.stack:
+            needed = self.minimumSizeHint()
+            if needed != self._needed:
+                self._needed = needed
+                self.updateGeometry()
+        return super().eventFilter(watched, event)
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt API
         page = self.stack.currentWidget()

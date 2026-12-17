@@ -29,7 +29,7 @@ from src.gimap.app.presentation.theme import theme_manager
 
 from ..application import CompareService, CompareSettings, SeriesData
 from .errors import error_text
-from .render import CompareRenderMixin
+from .render import CompareRenderMixin, difference_text
 from .series_input import CompareInputMixin, same_series
 from .views.compare_page_view import RANGE_DECIMALS, RANGE_LIMITS, ComparePageView
 
@@ -40,13 +40,21 @@ DELAY_MS = 300
 
 class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageView):
     def __init__(self, service: CompareService, *, task_runner: Optional[TaskRunner] = None, preferences=None,
-                 analyze_map: Optional[Callable[[], Optional[tuple]]] = None, parent: Optional[QWidget] = None):
+                 analyze_map: Optional[Callable[[], Optional[tuple]]] = None,
+                 compare_sputter: Optional[Callable[[], None]] = None,
+                 route_folders: Optional[Callable[[list[Path]], bool]] = None, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.setup_ui(self)
         self.service = service
         self.tasks = task_runner or TaskRunner(self)
         self.preferences = preferences
         self._analyze_map = analyze_map
+        self._route_folders = route_folders
+        self.sputter_action.setVisible(compare_sputter is not None)
+        if compare_sputter is not None:
+            self.sputter_action.triggered.connect(compare_sputter)
+        else:
+            self.add_button.menu().removeAction(self.sputter_action)
         self.series: list[SeriesData] = []
         self.comparison = None
         self._compared: list[SeriesData] = []
@@ -86,19 +94,7 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
         self.delete_shortcut.activated.connect(self.remove_selected)
         self.clear_button.clicked.connect(self.clear_all)
         self.series_table.itemChanged.connect(self._renamed)
-        self.q_low_spin.valueChanged.connect(lambda _value: self._range_edited())
-        self.q_high_spin.valueChanged.connect(lambda _value: self._range_edited())
-        self.whole_range_button.clicked.connect(self.whole_range)
-        self.end_spin.valueChanged.connect(lambda _value: self._schedule())
-        self.shape_check.toggled.connect(lambda _on: self._schedule())
-        self.x_axis_combo.currentIndexChanged.connect(lambda _index: self._draw_change())
-        self.component_combo.currentIndexChanged.connect(lambda _index: self._draw_change())
-        self.distance_combo.currentIndexChanged.connect(lambda _index: self._fill_distances() if self.comparison else None)
-        self.save_series_action.triggered.connect(lambda: self.save_series_table())
-        self.save_frames_action.triggered.connect(lambda: self.save_frames_table())
-        self.save_change_action.triggered.connect(lambda: self._save_plot(self.change_plot, "change"))
-        self.save_paths_action.triggered.connect(lambda: self._save_plot(self.paths_plot, "paths"))
-        self.save_end_action.triggered.connect(lambda: self._save_plot(self.end_plot, "end_states"))
+        self._connect_result_controls()
         theme_manager().changed.connect(self._restyle)
 
     def set_analyze_source(self, provider: Optional[Callable[[], Optional[tuple]]]) -> None:
@@ -143,6 +139,7 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
     def _unique(self, name: str, *, skip: Optional[int] = None) -> str:
         """``name``, or “name (2)” … when another series has it (``skip``: the row being renamed)."""
         names = {item.name for index, item in enumerate(self.series) if index != skip}
+        names.update(entry.get("name", "") for entry in self._unloaded.values())
         if name not in names:
             return name
         index = 2
@@ -157,6 +154,14 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
             if same_series(existing, data):
                 self._status(lambda name=existing.name: tr("{name} is already in Compare.").format(name=name), "warning")
                 return existing
+        if data.paths and self._unloaded:
+            expected = sorted(data.paths)
+            for index, entry in self._unloaded.items():
+                if sorted(entry["files"]) == expected:
+                    del self._unloaded[index]
+                    if not self._unloaded:
+                        self._close_restore_notice()
+                    break
         data = data.renamed(self._unique(data.name))
         self.series.append(data)
         self._announce = True  # one toast when its comparison is ready
@@ -164,6 +169,7 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
             name=name, frames=rows))
         self.refresh()
         self._schedule()
+        QTimer.singleShot(0, self._ask_units)  # files without a q unit: asked once (``reading``)
         return data
 
     def add_map(self, series_map, name: str) -> Optional[SeriesData]:
@@ -190,24 +196,13 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
             return None
         return self.add_map(*found)
 
-    def remove_selected(self) -> None:
-        """Remove Selected (or the Delete key in the Series table)."""
-        rows = sorted({index.row() for index in self.series_table.selectedIndexes()}, reverse=True)
-        rows = [row for row in rows if 0 <= row < len(self.series)]
-        if not rows:
-            self._status(lambda: tr("Select a series to remove"))
-            return
-        for row in rows:
-            del self.series[row]
-        self.refresh()
-        self._schedule()
-
     def _emptied(self) -> None:
         """No series left (Remove All, or the last one removed): the empty state, and the next series
         start from their whole range."""
         self.comparison = None
         self._compared, self._failure = [], None
         self._announce = False
+        self._close_error_notice()
         self._q_range = None
         self._show_range(0.0, 0.0, limits=RANGE_LIMITS)
         self.status_label.setText("")  # the last comparison's line would be stale
@@ -264,7 +259,8 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
                     span = float(limits[1]) - float(limits[0])
                     if span > 0:
                         spin.setSingleStep(max(10.0 ** -RANGE_DECIMALS, 10.0 ** math.floor(math.log10(span / 100.0))))
-                spin.setValue(float(value))
+                if spin.value() != float(value):
+                    spin.setValue(float(value))
 
     # -- comparing ------------------------------------------------------------------------------
 
@@ -328,7 +324,8 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
         self.comparison, self._compared, self._failure = comparison, list(series), None
         self._compared_settings = settings
         self._close_error_notice()  # “Could not compare …” was about series that are compared now
-        low, high = _outward(comparison.compared.min(), comparison.compared.max())
+        # A partial edit can finish before the user enters the second bound. Keep their first bound.
+        low, high = settings.q_range or _outward(comparison.q.min(), comparison.q.max())
         self._show_range(low, high, limits=_outward(np.nanmin(comparison.q), np.nanmax(comparison.q)))
         self.refresh()
         self._render()
@@ -344,7 +341,7 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
             return tr("{n} series compared.").format(n=count)
         if groups > 1:
             return tr("{n} series compared: {k} groups.").format(n=count, k=groups)
-        return tr("{n} series compared: all alike.").format(n=count)
+        return tr("{n} series compared. No clear groups.").format(n=count)
 
     def _failed(self, series, settings, message: str) -> None:
         if not self._finished():
@@ -361,14 +358,13 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
 
     def refresh(self) -> None:
         """The series table, the chip and what each step says."""
+        self._show_unloaded()
+        self.q_unit_button.setVisible(any(item.unstated_units for item in self.series))
+        self.q_unit_button.setEnabled(not self._reading)
         with QSignalBlocker(self.series_table):
             self.series_table.setRowCount(len(self.series))
             for row, item in enumerate(self.series):
-                # From: the folder's name (its path in the tooltip), or the workspace's — “Analyze”, said in the
-                # interface language; the series keeps the English ``source``, which the record and the project hold.
-                origin, tip = Path(item.source).name, item.source
-                if item.source == "Analyze":
-                    origin = tip = tr("Analyze")
+                origin, tip = self._series_origin(item)
                 name = QTableWidgetItem(item.name)
                 name.setToolTip(tip)
                 self.series_table.setItem(row, 0, name)
@@ -379,8 +375,9 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
                     self.series_table.setItem(row, column, cell)
         frames = sum(item.rows for item in self.series)
         has = bool(self.series)
+        self.sputter_button.setVisible(not has and self.sputter_action.isVisible())
         self.remove_button.setVisible(has)
-        self.clear_button.setVisible(has)
+        self.clear_button.setVisible(has or bool(self._unloaded))
         # No series: the chip is empty and the empty state on the right says what to do (Add Series' tooltip: how).
         self.chip.setText(tr("{n} series · {frames} frames").format(n=len(self.series), frames=frames) if has else "")
         self.step_rail.set_state("series", "busy" if self._reading else "ok" if has else "pending",
@@ -407,7 +404,7 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
             span = f"{comparison.compared.min():.4g}–{comparison.compared.max():.4g}"
             self.step_rail.set_state("compare", "ok", tr("{axis} {span} · {what}").format(
                 axis=axis, span=span, what=tr("shape") if comparison.shape_only else tr("shape and level")))
-            self.step_rail.set_state("results", "ok", self._results_detail(comparison))
+            self._set_result_step(comparison)
         self.range_label.setText(tr("{axis} range").format(axis=axis))
         tip = tr("The range of {label} compared; leave out a noisy edge or a detector artefact").format(label=x_label)
         for widget in (self.q_low_spin, self.q_high_spin, self.whole_range_button):
@@ -431,15 +428,15 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
         series on (one series: that it was described)."""
         count, groups = len(comparison.results), len(set(comparison.groups))
         if count == 2:
-            return trf("End states {end} % apart", end=f"{float(comparison.distance[0, 1]):.0f}")
+            return trf("End states {end} % apart", end=difference_text(comparison.distance[0, 1]))
         if count < 3:
             return tr("{n} series compared").format(n=count)
-        return tr("{n} groups").format(n=groups) if groups > 1 else tr("All alike")
+        return tr("{n} groups").format(n=groups) if groups > 1 else tr("No clear groups")
 
     # -- status, preferences, project ---------------------------------------------------------
 
     def _status(self, text, level: str = "info", *, toast: Optional[bool] = None, action=None,
-                comparison_error=False) -> None:
+                comparison_error=False, restore_error=False) -> None:
         """The status line; a toast for warnings and errors (``toast`` decides otherwise), shown wherever
         the user is in the window. ``action``: ``(title, callback)`` on the toast. ``text``: the line, or a
         function that makes it — made again after a switch of the interface language (a composed text, an
@@ -456,6 +453,15 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
                 shown = show_toast(self.window(), text, level=level, action=action)
             if level == "error" and comparison_error:
                 self._error_notice = shown
+            if level == "error" and restore_error:
+                self._restore_notice = shown
+
+    _restore_notice = None
+
+    def _close_restore_notice(self) -> None:
+        notice, self._restore_notice = self._restore_notice, None
+        if isinstance(notice, Toast) and notice in visible_toasts(self.window()):
+            notice.close()
 
     _error_notice = None
     """The notice of the last error (it stays until it is closed, or until a comparison succeeds)."""
@@ -486,17 +492,25 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
         arrays = {}
         for index, item in enumerate(self.series):
             if item.paths:
-                state["series"].append({"name": item.name, "files": list(item.paths)})
+                entry = {"name": item.name, "files": list(item.paths)}
+                if item.missing_q_unit:
+                    entry["missing_q_unit"] = item.missing_q_unit
+                if item.file_sha256:
+                    entry["file_sha256"] = list(item.file_sha256)
+                state["series"].append(entry)
                 continue
             arrays[f"x_{index}"], arrays[f"image_{index}"] = item.x, item.image
             state["series"].append({"name": item.name, "arrays": index, "labels": list(item.labels),
-                                    "x_label": item.x_label, "source": item.source})
+                                    "x_label": item.x_label, "source": item.source,
+                                    "batch_table": getattr(item, "batch_table", False)})
         if arrays and project_path is not None:
             sidecar = Path(project_path).with_suffix(".compare.npz")
             np.savez_compressed(sidecar, **arrays)
             state["arrays_file"] = sidecar.name
         elif arrays:
             state["series"] = [entry for entry in state["series"] if "files" in entry]
+        for index, entry in getattr(self, "_unloaded", {}).items():
+            state["series"].insert(index, dict(entry))
         return state
 
     def apply_project_state(self, data: dict, project_path=None) -> list[str]:
@@ -506,6 +520,11 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
         self._running = self._again = False
         self._timer.stop()
         self.status_progress.hide()
+        self._close_restore_notice()
+        self._changed, self._header_units = [], []
+        self._units_asked.clear()
+        self._unloaded = {index: dict(entry) for index, entry in enumerate(data.get("series") or ())
+                          if entry.get("files")}
         self.series.clear()
         self._emptied()
         with QSignalBlocker(self.shape_check):

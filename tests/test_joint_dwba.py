@@ -26,6 +26,7 @@ from src.gimap.features.fitting.domain import joint_fit as jf
 from src.gimap.features.fitting.domain.cut_model import Geometry, population_terms
 from src.gimap.features.fitting.domain.substrates import CUSTOM, Substrate, optical_constants
 from src.gimap.features.fitting.domain.vertical_cut import VerticalCut, cylinder_averages, sphere_averages
+from tests.repeatability import assert_same
 
 CU_KALPHA = 1.239841984 / 8.04879
 LAMBDA, ALPHA_I = 0.1045, 0.4
@@ -102,7 +103,9 @@ def test_substrate_needs_both_angles_and_leaves_other_models_as_they_were():
     assert np.array_equal(fm.evaluate(no_angles, q), fm.evaluate(base, q))
     assert "substrate" not in fm.model_to_dict(plain)  # a model without one is written as in earlier versions
     again = fm.model_from_dict(fm.model_to_dict(known))
-    assert again.substrate == Substrate("Si") and np.array_equal(fm.evaluate(again, q), fm.evaluate(known, q))
+    assert again.substrate == Substrate("Si")
+    assert fm.model_to_dict(again) == fm.model_to_dict(known)
+    assert_same(fm.evaluate(again, q), fm.evaluate(known, q))
 
 
 def test_upright_cylinder_heights_are_parameters_only_when_asked():
@@ -198,6 +201,21 @@ def test_four_paths_against_an_independent_sum():
                                                                                                          rel=1e-5)
 
 
+def test_vertical_cylinder_intensities_do_not_depend_on_temporary_array_layout():
+    cut = _cut()
+    coefficients, wave = cut.paths(np.linspace(.78, 1.76, 120))
+    # A change in the last bit here can lead a local refinement into another minimum.
+    def intensity():
+        return cylinder_averages(.3, coefficients, wave, "number_gauss", 4., .15, 6.08, .02, False)[0]
+
+    expected = intensity()
+    for n in range(256):
+        pad = np.empty((n + 1, 19))
+        actual = intensity()
+        assert np.array_equal(actual, expected)
+        del pad
+
+
 def test_upright_cylinders_against_a_direct_double_sum():
     cut = _cut(0.4)
     k = 2 * math.pi / LAMBDA
@@ -271,6 +289,34 @@ def _cylinder_curves(seed: int = 3):
         y = rng.poisson(fm.evaluate(model, x)).astype(float)
         curves.append(jf.JointCurve(name, fe.FitData.prepare(x, y, np.sqrt(np.maximum(y, 1.0))), model))
     return truth, curves
+
+
+def test_independent_scales_cannot_pick_up_roundoff_from_the_other_curve(monkeypatch):
+    _, curves = _cylinder_curves()
+    models = []
+    for curve in curves:
+        model = curve.model
+        for path, parameter in model.parameters():
+            if parameter.free and path != (0, "Int"):
+                model = model.with_parameter(path, free=False)
+        models.append(model)
+    curves = [replace(c, model=m) for c, m in zip(curves, models)]
+    problem = jf._JointProblem(curves, set(), None, None, 1)
+    original = fe.residuals
+    calls = [0, 0]
+
+    def residuals(model, data):
+        i = int(data is curves[1].data)
+        calls[i] += 1
+        # Simulate rounding that differs between successive vector evaluations.
+        return original(model, data) + (calls[i] % 2) * 1e-12
+
+    monkeypatch.setattr(fe, "residuals", residuals)
+    _, covariance, keys, _ = jf._covariance(models, curves, problem)
+    assert keys == [(0, (0, "Int")), (1, (0, "Int"))]
+    assert np.all(np.diag(covariance) > 0)
+    assert covariance[0, 1] == covariance[1, 0] == 0
+    assert calls == [3, 3]  # baseline and two perturbations of each curve's own scale
 
 
 def test_joint_fit_recovers_the_height_only_the_vertical_cut_sees():

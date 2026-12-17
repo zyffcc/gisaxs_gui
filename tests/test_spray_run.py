@@ -403,6 +403,29 @@ def drive(analysis: Analysis, limit: int = 200) -> None:
 NETWORK = NetworkInfo("net", "C:/net.npz", "1" * 64, "si", 10.0, (0.1, 0.25, 0.4, 0.6))
 
 
+@pytest.mark.parametrize(("lane", "count"), [("frames", 1), ("fits", 4)])
+def test_stop_records_unprocessed_frames_and_cancelled_fit_even_after_late_callback(lane, count):
+    records = Records()
+    keeper = RecordKeeper(records, Path("C:/run/gimap_analysis"))
+    analysis = Analysis(overview(6, pulses=(10.,), before=2), RunSettings(), None, Workers(), keeper)
+    for _ in range(count + 1):
+        step = analysis.next_step("frames")
+        step.done(step.work(lambda *_: None))
+    assert analysis.run.progress.analysed == count
+    pending = analysis.next_step(lane)
+    assert pending is not None
+    analysis.stop()
+    pending.done(None)
+    assert not analysis.finished and not analysis.want_fit(0) and analysis.decide(.25) is None
+    analysis.stop()
+    end = records.lines[keeper.folder][-2]
+    assert end["analysis_status"] == "stopped" and end["interrupted_lanes"] == [lane]
+    assert (end["bare_frame_count"], end["analysed"], end["remaining"], end["fits"]) == (2, count, 4 - count, 0)
+    saved = records.tables[keeper.folder / "states.csv"]
+    assert saved == record.table(analysis.run)
+    assert "analysis_status: stopped" in saved[0] and f"remaining: {4 - count}" in saved[0]
+
+
 def test_a_run_is_analysed_step_by_step_and_written_down() -> None:
     records = Records()
     keeper = RecordKeeper(records, Path("C:/run/gimap_analysis"))
@@ -414,6 +437,7 @@ def test_a_run_is_analysed_step_by_step_and_written_down() -> None:
     analysis.stop()
     (folder, lines), = records.lines.items()
     assert keeper.folder == folder and lines[-1] == "closed"
+    assert lines[-2]["analysis_status"] == "finished" and lines[-2]["remaining"] == 0
     kinds = [line["type"] for line in lines[:-1]]
     assert kinds[0] == "run" and kinds[-1] == "end" and kinds.count("state") == 4 and kinds.count("fit") == 2
     run = lines[0]
@@ -430,6 +454,7 @@ def test_a_run_is_analysed_step_by_step_and_written_down() -> None:
     assert path == folder / "states.csv" and len(rows) == 4 and [row[7] for row in rows] == ["network"] * 2 + ["fit"] * 2
     assert "R_small (nm)" in columns and all(len(row) == len(columns) for row in rows) and "relative" in header[-1]
     assert header[0] == f"Software: {SOFTWARE}"
+    assert any("model-based 68 %" in line and "too narrow" in line for line in header)
 
 
 def test_a_failed_step_is_said_and_the_analysis_goes_on() -> None:
@@ -483,6 +508,21 @@ def test_a_decision_is_written_down_with_what_was_recommended() -> None:
     line = next(iter(records.lines.values()))[-1]
     assert (line["type"], line["chosen_deg"], line["recommended_deg"], line["number"]) == ("decision", 0.4, 0.25, 2)
     assert math.isfinite(line["time"])
+
+
+def test_the_record_distinguishes_bare_frames_from_a_verified_pulse_time() -> None:
+    records = Records()
+    found = replace(overview(7, pulses=(1.0,), before=0), first_frame_end=8.5)
+    analysis = Analysis(found, RunSettings(bare_frames=3, fit=False), None, Workers(),
+                        RecordKeeper(records, Path("C:/out")))
+    drive(analysis)
+    lines = next(iter(records.lines.values()))
+    assert lines[0]["settings"]["bare_frames"] == 3
+    assert lines[0]["pulse_timing"] == {"status": "no_pre_pulse_frame", "frames_before_first_pulse": 0,
+                                         "frames": 7, "first_frame_end": 8.5}
+    analysis.take_pulses(overview(7, pulses=(10.,), before=3))
+    assert analysis.run.overview.before_first_pulse == 3
+    assert "pulse_timing" not in lines[-1] and lines[-1]["pulses"] == [10.]
 
 
 def test_pulses_that_come_during_the_run_are_written_down() -> None:
@@ -616,3 +656,64 @@ def test_every_message_has_its_chinese_with_the_same_values() -> None:
     finally:
         apply_language("en")
     assert message_text("Following: the last fit") == "Following: the last fit"
+
+
+def test_late_reference_does_not_become_a_sample_before_its_time_is_checked():
+    found = overview(6, live=True, pulses=(10.,), before=6)
+    analysis = Analysis(found, RunSettings(substrate="cnf", fit=False), None, Workers(), None)
+    run = analysis.run
+    final = overview(9, live=True, pulses=(10.,), before=7)
+    run.add_files(list(final.frames[6:7]))
+    assert run.reference_frames() is None
+    assert run.overview.pulse_timing(7) == "waiting"
+    analysis.take_pulses(overview(7, live=True, pulses=(10.,), before=7))
+    run.add_files(list(final.frames[7:]))
+    assert run.reference_frames() is None
+    analysis.take_pulses(final)
+    assert run.reference_frames() == (list(final.frames[:7]), True)
+    assert run.set_references(references(0.25), True) == ""
+    assert run.next_frame() == final.frames[7]
+
+
+def test_reference_search_does_not_skip_an_earlier_frame_still_being_written():
+    watch = FrameWatch()
+    last_reference = FolderEntry("f6.edf", (56, 1), False)
+    first_sample = FolderEntry("f7.edf", (180, 2), True)
+    assert watch.take([last_reference, first_sample], now=0, ordered=True) == []
+    assert not watch.known
+    assert watch.take([replace(last_reference, complete=True), first_sample], now=1, ordered=True) == [
+        "f6.edf", "f7.edf"]
+
+
+@pytest.mark.parametrize("substrate", ["si", "cnf"])
+def test_frames_in_the_second_of_the_first_pulse_are_left_out_but_earlier_ones_stay_the_reference(substrate):
+    # f0002 ends at a whole second that holds the first pulse: it is a sample frame, f0000 and f0001 are bare.
+    records = Records()
+    found = replace(overview(6, pulses=(10.5,), before=2), ambiguous_pulse=True)
+    network = NETWORK if substrate == "si" else None
+    workers = Workers()
+    analysis = Analysis(found, RunSettings(substrate=substrate, fit=False), network, workers,
+                        RecordKeeper(records, Path("C:/out")))
+    drive(analysis)
+    assert not analysis.problem and analysis.run.bare_frame_count == 2
+    assert analysis.run.bare.angles() and len(analysis.run.results) == 4
+    assert ("estimate" in workers.asked) == (substrate == "si")
+    assert found.pulse_timing(6) == ""
+    header = next(iter(records.lines.values()))[0]
+    assert header["substrate"] == "measured"
+    assert header["pulse_timing"]["status"] == "same_second_not_bare"
+    assert header["pulse_timing"]["frames_before_first_pulse"] == 2
+
+
+def test_without_a_certain_reference_frame_silicon_goes_on_without_the_network_and_cellulose_stops():
+    from src.gimap.features.prediction.application.messages import AMBIGUOUS_PULSE
+
+    found = replace(overview(6, pulses=(10.5,), before=0), ambiguous_pulse=True)
+    workers = Workers()
+    silicon = Analysis(found, RunSettings(fit=False), NETWORK, workers, None)
+    drive(silicon)
+    assert not silicon.problem and silicon.run.bare.angles() == () and len(silicon.run.results) == 6
+    assert "estimate" not in workers.asked and found.pulse_timing(6) == "unresolved_second"
+    film = Analysis(found, RunSettings(substrate="cnf", fit=False), None, Workers(), None)
+    drive(film)
+    assert film.problem == AMBIGUOUS_PULSE and not film.run.results

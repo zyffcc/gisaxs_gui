@@ -56,6 +56,27 @@ def test_layer_at_zero_normal_wavevector_and_a_thick_absorbing_film():
     assert reflected(delta, 2e-7, 1e7) == pytest.approx(expected, abs=1e-14)
 
 
+@pytest.mark.parametrize("exit_angle", (0.15, 0.4))
+def test_four_path_sphere_repeats_across_array_layouts(exit_angle):
+    from src.gimap.features.fitting.domain.cut_model import dwba_sphere
+
+    geometry = Substrate("Si").geometry(0.1045, 0.4, exit_angle)
+    terms = geometry.sphere_terms()
+    q = np.geomspace(.0001, 8., 122)
+    r = np.linspace(.003, 150., 2048)[:, None]
+    amplitude = shapes.sphere_amplitude
+    expected = sum(c * amplitude(r * np.hypot(q, z)) * np.exp(-1j * z * r) for c, z in terms)
+    intensity, field = dwba_sphere._paths(q, r, terms, amplitude)
+    np.testing.assert_allclose(field, expected, rtol=2e-12, atol=2e-15)
+    np.testing.assert_allclose(intensity, np.abs(expected) ** 2, rtol=2e-12, atol=2e-15)
+    for offset in range(1, 9):
+        shifted = np.empty((len(r) + offset, 1))[offset:]
+        shifted[:] = r
+        other, field_other = dwba_sphere._paths(q, shifted, terms, amplitude)
+        np.testing.assert_array_equal(field_other, field)
+        np.testing.assert_array_equal(other, intensity)
+
+
 def test_four_path_batched_quadrature_matches_direct_scalar_evaluations():
     q = np.linspace(0.03, 2.0, 100)
     radius = np.linspace(3., 6., 48)

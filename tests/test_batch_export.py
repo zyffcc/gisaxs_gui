@@ -110,6 +110,21 @@ def batch_page(tmp_path: Path):
     page.close()
 
 
+def test_batch_returns_to_the_picked_source_without_changing_the_image(batch_page, tmp_path: Path) -> None:
+    from tests.test_series_map_display import _build
+
+    page = batch_page
+    _build(page, 3)
+    page._series_pick_row(1.5, by_hand=True)
+    ref = page._series_map.refs[1]
+    image = page.view_model.state.analysis.path
+    page.run_batch(tmp_path / "out", BatchChoices(curves=("radial",)), stem="series")
+    _settle(page, lambda: "Exported 3/3" in page.status_text())
+    assert page._series_map.refs[page._series_row] == ref
+    assert page.view_model.state.analysis.path == image
+    assert page.series_selection_label.text() == "Map frame 2 · Image frame 1"
+
+
 def test_batch_export_writes_tables_and_per_frame_files_to_the_chosen_folder(batch_page, tmp_path: Path, monkeypatch) -> None:
     from PyQt5.QtWidgets import QDialog
 

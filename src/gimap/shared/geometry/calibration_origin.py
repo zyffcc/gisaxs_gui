@@ -1,0 +1,49 @@
+"""Who picked the calibration a frame's geometry comes from: one of three origins, in Analyze's records and the
+automatic analysis's report alike.
+
+* ``opened_with_frames``: a ``.poni`` opened together with the frames (dropped with them, or selected with them in
+  the open dialog). It counts as named by the person.
+* ``chosen``: picked by the person — Load .poni…, a profile chosen in the Geometry step, a settings file, the
+  calibration named in the Results step (Choose calibration…) or in the notes, a geometry entered or calibrated.
+* ``automatic_search``: found without being named — the ``.poni`` lying beside the frame, a calibration the
+  automatic analysis's search found.
+
+The origin is read from how Analyze resolved the geometry (``how``: chosen, file, matched) and from the source the
+instrument profile was saved with. Profiles keep their source between sessions: a saved profile matched later by the
+detector's name and frame size keeps the origin of the calibration it was made from (one the person loaded,
+entered or calibrated is ``chosen``; one the search found stays ``automatic_search``).
+"""
+
+from __future__ import annotations
+
+from typing import Optional
+
+OPENED_WITH_FRAMES, CHOSEN, AUTOMATIC_SEARCH = "opened_with_frames", "chosen", "automatic_search"
+ORIGINS = (OPENED_WITH_FRAMES, CHOSEN, AUTOMATIC_SEARCH)
+OPENED_SOURCE = ".poni opened with the frames: {path}"
+"""The source of the instrument profile made from a ``.poni`` opened together with the frames."""
+NAMED_MARK = "named by the person: "
+"""Put by the automatic analysis before the origin in the source of a profile it saved from a calibration the person
+named (Choose calibration…, the notes): ``automatic analysis: named by the person: <file> [<path>]``. Such a profile
+is the person's choice, not the search's."""
+RUN_PREFIXES = ("automatic analysis:", "assistant:")
+"""Sources of profiles the automatic analysis or the AI saved."""
+
+
+def origin_of(how: Optional[str], source: Optional[str]) -> Optional[str]:
+    """The origin of a geometry Analyze resolved ``how`` (chosen, file, matched) from a profile saved with ``source``;
+    ``None`` without a calibration (missing) or for a geometry read back from a record."""
+    source = str(source or "")
+    if how not in ("chosen", "file", "matched"):
+        return None
+    if source.startswith(OPENED_SOURCE.partition("{path}")[0]):
+        return OPENED_WITH_FRAMES
+    if how == "file" or source.startswith(".poni beside the frame: "):
+        return AUTOMATIC_SEARCH
+    if source.startswith(RUN_PREFIXES):
+        return CHOSEN if NAMED_MARK in source else AUTOMATIC_SEARCH
+    return CHOSEN
+
+
+__all__ = ["AUTOMATIC_SEARCH", "CHOSEN", "NAMED_MARK", "OPENED_SOURCE", "OPENED_WITH_FRAMES", "ORIGINS", "RUN_PREFIXES",
+           "origin_of"]

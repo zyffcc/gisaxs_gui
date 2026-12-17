@@ -61,6 +61,14 @@ def test_confidence_uses_the_larger_of_point_and_ring_radius_rms():
     candidate = CalibrationCandidate("agbh", 120, 140, 1000, matched_ring_count=4,
                                      rms_residual_px=0.25, azimuthal_coverage=0.8)
     assert score_candidate(candidate).confidence == "High"
+    candidate.tilt_refined = True
+    candidate.point_rms_px = 1.
+    assert score_candidate(candidate).confidence == "Medium"
+    assert any("outer rings" in text for text in candidate.warnings)
+    candidate.point_rms_px = .99
+    assert score_candidate(candidate).confidence == "High"
+    assert not any("outer rings" in text for text in candidate.warnings)
+    candidate.tilt_refined = False
     candidate.point_rms_px = 3
     assert score_candidate(candidate).confidence == "Medium"
 

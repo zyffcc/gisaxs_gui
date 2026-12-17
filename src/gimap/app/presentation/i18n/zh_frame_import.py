@@ -1,5 +1,7 @@
 """Frame import choices and progress in Analyze."""
 FRAME_IMPORT_ZH = {
+    "Opening frames and a .poni together does not select the calibration. Check Geometry or choose Load .poni…":
+        "同时打开原图和 .poni 不会指定标定。请核对几何，或选择“载入 .poni…”。",
     "Import": "导入",
     "Remove Source from List": "从列表移除整个数据源",
     "Import Frames": "导入帧",

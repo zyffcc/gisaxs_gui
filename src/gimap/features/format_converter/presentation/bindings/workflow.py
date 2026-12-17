@@ -105,7 +105,11 @@ class WorkflowMixin:
                 self, tr("Output settings"), trf("Invalid output settings:\n{error}", error=tr(str(exc)))
             )
             return
-        dialog = QuestionBox(self, tr("Confirm conversion"), review_text(review, options.output_format))
+        text = review_text(review, options.output_format)
+        warning = self.view_model.output_preview(options).dtype_warning
+        if warning:
+            text += "\n\n" + tr(warning)
+        dialog = QuestionBox(self, tr("Confirm conversion"), text)
         back = dialog.addButton(tr("Back"), REJECT)
         convert = dialog.addButton(tr("Convert"), ACCEPT)
         dialog.addButton(tr("Cancel"), DESTRUCTIVE)

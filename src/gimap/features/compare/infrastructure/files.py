@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -10,33 +11,18 @@ from typing import Sequence
 
 import numpy as np
 
-from ..application.sources import NO_TABLE, NOT_NUMBERS
+from src.gimap.shared.peak_tables import reject_peak_table as _reject_peaks
+from src.gimap.shared.curve_roles import checked_roles
+from src.gimap.shared.curve_units import NM, _first_cell as first_cell, q_header
 
-NM_UNIT =re.compile(r"nm\s*(\^?-1|⁻¹|-1)|1\s*/\s*nm", re.IGNORECASE)
-COLUMNS = "columns"
-"""A comment line that names the columns begins with this word (``# columns: q (1/A)  I  sigma``)."""
+from ..application.sources import CURVE_COLUMNS, CONFLICTING_Q, NO_TABLE, NOT_NUMBERS, ConflictingColumns, ConflictingQUnit
+
 CURVE = "curve:"
 """… and one that says which curve the file holds, with this (``# curve: In-plane sector I(q)``)."""
 TABLE_TITLE = "): "
 """What a table of a batch says before its curve (``# GIMaP Analyze batch export (GIMaP Analyze 1): I(q)``)."""
 HEAD_LINES = 12
 """Comment lines at the top of a file that are looked at for its title."""
-
-
-def first_cell(text: str) -> str:
-    """The name of the first column in a header row or a ``columns`` line, whatever parts the columns: commas,
-    semicolons, tabs, two or more spaces (``q (1/A)  I  sigma``) or single ones (``q_(1/A) I sigma``)."""
-    text = text.strip()
-    for separator in (",", ";", "\t"):
-        if separator in text:
-            return text.split(separator)[0].strip()
-    parts = re.split(r"\s{2,}", text)
-    if len(parts) > 1:
-        return parts[0]
-    words = text.split()
-    if len(words) > 1 and words[1].startswith("("):  # “q (1/A) I”: the unit belongs to the name
-        return " ".join(words[:2])
-    return words[0] if words else ""
 
 
 def axis_label(name: str) -> str:
@@ -56,53 +42,152 @@ def axis_label(name: str) -> str:
     return "q (Å⁻¹)"
 
 
-def _columns_line(comment: str) -> str:
-    """What a comment line says about the columns (``# columns: …``), else ``""``. A line that merely holds
-    the word — Analyze's ``# region: {"rows": …, "columns": …}`` — says nothing about them."""
-    text = comment.lstrip("#").strip()
-    return text[len(COLUMNS):].lstrip(":").strip() if text.lower().startswith(COLUMNS) else ""
+def _axis(lines, path: Path) -> tuple[str, str | None]:
+    try:
+        column, unit = q_header(lines)
+    except ValueError as exc:
+        raise ConflictingQUnit(CONFLICTING_Q.format(name=path.name)) from exc
+    label = axis_label(column)
+    return label, unit if label.endswith("(Å⁻¹)") else None
 
 
-def _axis(header: str, columns: str) -> tuple[str, float]:
-    """``(x label, factor that brings x to Å⁻¹)`` from the header row (it wins) and the ``columns`` line."""
-    label = axis_label(first_cell(header) or first_cell(columns))
-    in_nm = label.endswith("(Å⁻¹)") and NM_UNIT.search(f"{header} {columns}") is not None
-    return label, 0.1 if in_nm else 1.0
+_DELIMITERS = re.compile(r"[ ,;\t]+")
+_BLANK = re.compile(r"([,;\t]) *\1")
+_NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
+_PAIR = re.compile(rf"^{_NUMBER}([ ;,\t]+)(?:{_NUMBER}|nan|inf)(?=[ ;,\t]|$)", re.I)
+_DECIMAL_Q = re.compile(r"^[+-]?\d+,\d+(?:[Ee][+-]?\d+)? *[;\t]")
+
+
+def _layout(lines, csv_file):
+    """Choose one layout for the whole file. Only a legacy text file may mix separators."""
+    formats = set()
+    for line in lines:
+        values = line.lstrip(" ;\t,")
+        decimal = _DECIMAL_Q.match(values)
+        if decimal:
+            formats.add(decimal[0][-1])
+        elif match := _PAIR.match(values):
+            sep = match[1]
+            formats.add(next((s for s in (";", "\t", ",") if s in sep), " "))
+    if not csv_file and len(formats) > 1:
+        return "mixed"
+    return next((s for s in (";", "\t", ",") if s in formats), " ")
+
+
+def _declared(roles, lines, layout) -> tuple:
+    """Column names count only as a header: as many names as the data has columns, or every name known with q
+    first (``# q I sigma`` above an unnamed extra column). A sentence that mentions q and I is not one: the
+    columns are then read by place (q, I)."""
+    if not roles:
+        return roles
+    first = next((line for line in lines if line.lstrip(" ;,\t")[:1] in "0123456789.+-"), "")
+    content = first.strip(" ;,\t")
+    width = len(content.split(layout)) if layout in (";", "\t", ",") else len(_DELIMITERS.split(content))
+    return roles if len(roles) == width or ("unknown" not in roles and roles[0] == "q") else ()
+
+
+def _numbers(line, layout, intensity=1):
+    if intensity != 1:
+        # Keep blank cells in delimited input. No missing value may shift sigma into I.
+        cells = line.split() if layout == " " else line.split(layout)
+        if not cells or not cells[0].strip():
+            return None
+        x, y = cells[0].strip(), cells[intensity].strip() if len(cells) > intensity else ""
+        if layout in (";", "\t"):
+            x, y = x.replace(",", "."), y.replace(",", ".")
+        return float(x), float(y) if y else np.nan, False
+    return _first_pair(line, layout)
+
+
+def _first_pair(line, layout):
+    """Return x, I, and whether a second column could be blank in free-form text."""
+    if layout == "mixed":
+        if line.lstrip(" ").startswith((",", "\t")):
+            return None
+        content = line.lstrip(" ;")
+        if decimal := _DECIMAL_Q.match(content):
+            return _numbers(content, decimal[0][-1])
+        if line.lstrip().startswith(";") and ";" not in content:
+            return None
+        cells = _DELIMITERS.split(content, 2)
+        if len(cells) < 2:
+            return None
+        gap = content[len(cells[0]):].lstrip(" ")
+        return float(cells[0]), float(cells[1]), bool(_BLANK.match(gap))
+    if layout == " ":
+        cells = line.strip(" ").split(" ")
+        cells = [cell for cell in cells if cell]
+    else:
+        cells = line.split(layout, 2)
+    if len(cells) < 2:
+        return None
+    x, y = cells[0].strip(), cells[1].strip()
+    if layout in (";", "\t"):
+        x, y = x.replace(",", "."), y.replace(",", ".")
+    return float(x), float(y) if y else np.nan, False
+
+
+def reject_peak_table(lines):
+    try:
+        _reject_peaks(lines)
+    except ValueError as exc:
+        raise ConflictingColumns(str(exc)) from exc
 
 
 class TextCurveReader:
     """Two or more columns (x, I, …), ``#`` comments, comma, tab or space separated; a header row is
     allowed. The x axis is read from the header row — the last line of words before the numbers —, else
-    from a ``# columns:`` line: q, qy, qz, χ, 2θ (``axis_label``). q in nm⁻¹ (said there) is converted
+    from a q comment or a ``# columns:`` line: q, qy, qz, χ, 2θ (``axis_label``). q in nm⁻¹ (said there) is converted
     to Å⁻¹."""
 
     def read(self, path: Path) -> tuple[np.ndarray, np.ndarray, str]:
-        text = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
-        header, columns, rows = "", "", []
-        for line in text:
-            stripped = line.strip()
-            if not stripped:
-                continue
-            if stripped.startswith("#"):
-                if not rows:
-                    columns = _columns_line(stripped) or columns
-                continue
-            # Cells between commas, semicolons, tabs and spaces (a regular expression gives the same cells and
-            # takes three times as long over the lines of a thousand files).
-            cells = [cell for cell in stripped.replace(",", " ").replace(";", " ").replace("\t", " ").split(" ") if cell]
+        curve, _digest, _unit, _mixed, _blank = self.read_columns(path)
+        return curve
+
+    def read_for_series(self, path: Path):
+        """``((x, I, x label), sha256 of the bytes read, q unit the file states or None, mixed separators)``.
+        Exclude an ambiguous second field before a later number can be taken as intensity."""
+        curve, digest, unit, mixed, blank = self.read_columns(path)
+        if blank:
+            curve[1][blank] = np.nan
+        return curve, digest, unit, mixed
+
+    def read_columns(self, path: Path):
+        """Raw numeric pairs for legacy callers, plus column boundaries for comparison and a digest."""
+        raw = Path(path).read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        text = raw.decode("utf-8-sig", errors="replace").splitlines()
+        del raw
+        reject_peak_table(text)
+        label, unit = _axis(text, Path(path))
+        lines = [line for line in text if line.strip() and not line.lstrip().startswith(("#", "%", "//"))]
+        layout = _layout(lines, Path(path).suffix.casefold() == ".csv")
+        try:
+            roles = _declared(checked_roles(text), lines, layout)
+        except ValueError as exc:
+            raise ConflictingColumns(CURVE_COLUMNS.format(name=path.name)) from exc
+        intensity = 1
+        if roles:
+            if roles[0] != "q" or roles.count("intensity") != 1:
+                raise ConflictingColumns(CURVE_COLUMNS.format(name=path.name))
+            intensity = roles.index("intensity")
+            if intensity != 1 and layout == "mixed":
+                raise ConflictingColumns(CURVE_COLUMNS.format(name=path.name))
+        rows, blank = [], []
+        for line in lines:
             try:
-                values = [float(cell) for cell in cells[:2]]
+                pair = _numbers(line, layout, intensity)
             except ValueError:
-                if not rows:
-                    header = stripped  # the header row
                 continue
-            if len(values) == 2:
-                rows.append(values)
+            if pair is not None:
+                if pair[2]:
+                    blank.append(len(rows))
+                rows.append(pair[:2])
         if len(rows) < 3:
             raise ValueError("fewer than three points of two numbers")
         data = np.asarray(rows, dtype=float)
-        label, factor = _axis(header, columns)
-        return data[:, 0] * factor if factor != 1.0 else data[:, 0], data[:, 1], label
+        x = data[:, 0] / 10.0 if unit == NM else data[:, 0]
+        return (x, data[:, 1], label), digest, unit, layout == "mixed", blank
 
     @staticmethod
     def _table_rows(path: Path) -> list[list[str]]:
@@ -110,6 +195,7 @@ class TextCurveReader:
         spaces, a comma-separated one may be quoted), else separated by white space."""
         lines = [line for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
                  if line.strip() and not line.lstrip().startswith("#")]
+        reject_peak_table(lines)
         if not lines:
             return []
         separator = "," if "," in lines[0] else "\t" if "\t" in lines[0] else None
@@ -127,9 +213,15 @@ class TextCurveReader:
                                for row in rows[1:]], dtype=float)
         except ValueError as exc:
             raise ValueError(NOT_NUMBERS.format(error=exc)) from exc
-        label, factor = _axis(header[0], "")
+        label, unit = _axis([header[0]], Path(path))
+        divisor = 10.0 if unit == NM else 1.0
         kept = np.isfinite(data[:, 0])
-        return data[kept, 0] * factor, data[kept, 1:].T, tuple(name.strip() for name in header[1:]), label
+        return data[kept, 0] / divisor, data[kept, 1:].T, tuple(name.strip() for name in header[1:]), label
+
+    @staticmethod
+    def is_batch_table(path: Path) -> bool:
+        with Path(path).open(encoding="utf-8-sig", errors="replace") as stream:
+            return stream.readline(256).startswith("# GIMaP Analyze batch export (")
 
     def table_frames(self, path: Path) -> int:
         """How many frames a table holds (its columns after the first)."""

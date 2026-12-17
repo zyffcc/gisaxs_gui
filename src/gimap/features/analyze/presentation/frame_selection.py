@@ -236,7 +236,7 @@ class ImportSelectionMixin:
         return {str(path): selected.to_record() for path in self.state.files
                 if (selected := self.import_selection(path)) is not None}
 
-    def apply_import_selections(self, record: dict, *, sources=()) -> list[str]:
+    def apply_import_selections(self, record: dict, *, sources=(), resolved=None) -> list[str]:
         """Restore selections of present listed sources; old projects without this field mean All."""
         self._import_selections.clear()
         paths = {str(path).casefold(): path for path in self.state.files}
@@ -245,10 +245,15 @@ class ImportSelectionMixin:
         for source in sources:
             if str(source).casefold() not in named:
                 entries[str(source)] = None  # an omitted source selected all of its own frames
-        direct = {str(name).casefold() for name in entries} & paths.keys()
+        # Map after adding the implicit All selections. Several saved names may refer to
+        # one image stack; keep each selection for the union below instead of overwriting.
+        resolved = resolved or {}
+        mapped = [(resolved.get(name, name), selection) for name, selection in entries.items()
+                  if resolved.get(name, name) is not None]
+        direct = {str(name).casefold() for name, _ in mapped} & paths.keys()
         restored = set()
         notes = []
-        for name, selected in entries.items():
+        for name, selected in mapped:
             path = paths.get(str(name).casefold())
             alias = path is None
             if path is None:

@@ -49,6 +49,7 @@ class MaskToolsMixin(MaskFilesMixin):
         self.mask_clear_button.clicked.connect(self._clear_masks)
         self.mask_save_button.clicked.connect(lambda: self.save_masks())
         self.mask_load_button.clicked.connect(lambda: self.load_masks())
+        self.mask_beside_label.linkActivated.connect(self._load_mask_beside)
         self._mask_tool_changed()
         self._refresh_mask_list()
 
@@ -212,6 +213,7 @@ class MaskToolsMixin(MaskFilesMixin):
             widget.setVisible(bool(self.mask_list.count()))
         self._show_mask_count()
         self._show_flat_field()
+        self._offer_mask_beside()  # gone once that file is loaded
 
     def _remove_mask(self) -> None:
         corrections = self.view_model.state.corrections

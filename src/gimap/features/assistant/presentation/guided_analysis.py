@@ -21,10 +21,13 @@ import dataclasses
 import json
 import re
 import threading
+from pathlib import Path
 from typing import Callable, Optional
 
 from PyQt5.QtCore import QObject, Qt, pyqtSignal
 from PyQt5.QtWidgets import QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
+
+from src.gimap.app.presentation.components import AdvancedSection
 
 from ..application import (
     GOALS,
@@ -40,20 +43,25 @@ from ..application import (
 )
 from src.gimap.app.presentation.i18n import tr, trf
 
+from ..application.peak_status import comparison_problem
 from ..application.peak_export import peak_table_csv
 from .gui_bridge import GuiBridge
 from .gui_workbench import GuiWorkbench
+from .guided_folders import GuidedFoldersMixin
 from .guided_frames import GuidedFramesMixin, frame_key
+from .guided_inputs import GuidedInputsMixin
 from .guided_progress import GuidedProgressPanel
 from .guided_questions import AnswerForm
 from .guided_report import attach_record, report_markdown, report_page
-from .guided_results import GuidedResultsPanel
+from .guided_results import GuidedResultsPanel, automatic_outcome
+from .peak_copy import preview_copy
 from .guided_text import (
     GEOMETRY_MESSAGE,
     IDLE_TEXT,
     NO_FRAME_TEXT,
     NOTES_LABEL,
     NOTES_TIP,
+    OPTIONAL_OPTIONS,
     RUN_MESSAGE,
     START_MESSAGE,
     ask_save_path,
@@ -75,6 +83,8 @@ _TOOL_NAME = re.compile(r"[a-z][a-z0-9_]*")
 class _Worker(QObject):
     progressed = pyqtSignal(str)
     stepped = pyqtSignal(object)
+    fitting = pyqtSignal(object)
+    """How far the fit of a GISAXS cut is (``CurveFitter``'s ``report``), from the run's thread."""
     finished = pyqtSignal(object)
     failed = pyqtSignal(str)
 
@@ -85,7 +95,11 @@ class _Worker(QObject):
             self.failed.emit(str(exc) or type(exc).__name__)
 
 
-class GuidedAnalysis(GuidedFramesMixin, QObject):
+class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, QObject):
+    preparingRun = pyqtSignal()
+    inputsChanged = pyqtSignal(str)
+    invalidated = pyqtSignal()
+    outcomeTranslated = pyqtSignal(str, str)
     started = pyqtSignal(str)
     progressed = pyqtSignal(str)
     finished = pyqtSignal(object)
@@ -97,6 +111,10 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
     """GISAXS: open the prepared curve in Fitting with this solution (a ``native_v5`` candidate) drawn."""
     stopping = pyqtSignal()
     """Stop was asked for: the run ends before its next step."""
+    reportScopeChanged = pyqtSignal()
+    """Whose results are shown changed (``report_scope``): a run ended, results were forgotten, another frame shown."""
+    saved = pyqtSignal(str)
+    """A file was saved from the Results (path): Analyze's status line says it too."""
 
     def __init__(
         self,
@@ -136,6 +154,7 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
         self._clear_after_run = False  # Analyze was cleared during a run: all is forgotten when it ends
         self._step_arguments: dict[str, dict] = {}
         self._step_failed: set[str] = set()  # tools whose last call ended in an error
+        self._build_inputs(parent)
         self.controls = self._build_controls(parent)
         self.progress_panel = GuidedProgressPanel(parent)
         # A narrow Results tab wraps the title ("Automatic analysis — done") instead of pushing the tab wider
@@ -148,6 +167,7 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
         self.results.compareRequested.connect(self.compare_start)
         self.results.saveRequested.connect(self.save_report)
         self.results.savePeaksRequested.connect(self.save_peak_table)
+        self.results.copyPeaksRequested.connect(lambda: preview_copy(self))
         self.results.refineRequested.connect(lambda: self._for_this_frame() and self.refineRequested.emit())
         self.results.solutionRequested.connect(lambda row: self._for_this_frame() and self.solutionRequested.emit(row))
 
@@ -159,16 +179,20 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
         layout = QVBoxLayout(box)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
-        layout.addWidget(label(NOTES_LABEL, box, role="muted"))
+        notes = AdvancedSection(NOTES_LABEL, NOTES_TIP, box)  # closed: the run asks for what it cannot find
+        notes.setObjectName("guidedNotesSection")
+        layout.addWidget(notes)
         self.notes_edit = QPlainTextEdit(box)
         self.notes_edit.setObjectName("guidedNotes")
         self.notes_edit.setPlaceholderText("e.g. GIWAXS, alpha_i = 0.2 deg, 12.4 keV, calibration in D:\\beamtime\\calib")
         self.notes_edit.setToolTip(NOTES_TIP)
         self.notes_edit.setFixedHeight(74)
-        layout.addWidget(self.notes_edit)
+        notes.add_widget(self.notes_edit)
         self.notes_found = label("", box, role="muted")
         self.notes_found.setObjectName("guidedNotesFound")
-        layout.addWidget(self.notes_found)
+        notes.add_widget(self.notes_found)
+        self.notes_edit.textChanged.connect(  # notes restored with a session are seen
+            lambda: notes.set_expanded(True) if self.notes_edit.toPlainText().strip() else None)
         self.run_button = QPushButton("Run Automatic Analysis", box)
         self.run_button.setObjectName("guidedRunButton")
         self.run_button.setToolTip("The standard procedure without AI: geometry, mask, cuts and results, each step "
@@ -179,11 +203,13 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
         self.status_label.setObjectName("guidedStatus")
         self.status_label.setVisible(bool(IDLE_TEXT))
         layout.addWidget(self.status_label)
-        self.questions = AnswerForm(self._frame_folder, box)  # Run Again, or Enter in a field
+        self.questions = AnswerForm(self._frame_folder, box)
         self.again_button, self.answers_label = self.questions.again_button, self.questions.answers_label
         layout.addWidget(self.questions)
         layout.addStretch(1)  # spare height below the controls, not between them
-        self.notes_edit.textChanged.connect(self._read_notes)
+        self.notes_edit.textChanged.connect(self._notes_edited)
+        self.notes_edit.textChanged.connect(self._input_changed)
+        self.questions.edited.connect(self._input_changed)
         self.run_button.clicked.connect(self.run)
         self.questions.runRequested.connect(self.run)
         return box
@@ -203,7 +229,11 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
         self.questions.answers = answers
 
     def _read_notes(self) -> None:
-        self.notes_found.setText(notes_found(self.notes_edit.toPlainText()))
+        report = self.report or {}
+        wavelength = None
+        if report.get("ok") and self._for_this_frame() and not self._busy():
+            wavelength = (report.get("geometry") or {}).get("wavelength_A")
+        self.notes_found.setText(notes_found(self.notes_edit.toPlainText(), wavelength))
 
     # -- running -------------------------------------------------------------------------
 
@@ -218,13 +248,14 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
     def options(self) -> PipelineOptions:
         self.questions.remember()
         # follow_detection: Auto still undecided (no geometry yet) → the technique it detects once the run applied one.
-        values: dict = {"notes": self.notes_edit.toPlainText(), "follow_detection": True}
+        values: dict = {"notes": self.notes_edit.toPlainText(), "follow_detection": True,
+                        "confirm_external_calibration": True}
         for option, text in self._answers.items():
-            if option in ("calibration", "standard"):
-                values[option] = text
+            if option in ("calibration", "standard", "particle_shape"):
+                values[option] = text or None
             else:
                 try:
-                    values[option] = float(text)
+                    values[option] = float(text.replace(",", "."))
                 except ValueError:
                     continue
         technique = detected_technique(self._status(), bool(values.get("calibration")))
@@ -253,14 +284,21 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
         return True
 
     def run(self) -> None:
-        if self._busy() or self._no_frame():
+        if self._status().get("mode") == "transmission":
+            # The in-panel Apply action follows the same path as Run Analysis in the toolbar.
+            self.find_geometry()
+            return
+        if self._busy() or self._no_frame() or self._invalid_energy():
+            return
+        self.preparingRun.emit()
+        if self._angle_pending:
             return
         self.start_report = None
         self._launch(self.options(), self._finished, RUN_MESSAGE)
 
     def find_geometry(self) -> None:
         """Only the geometry: look for a calibration near the data, fit and check it, save the profile."""
-        if self._busy() or self._no_frame():
+        if self._busy() or self._no_frame() or self._invalid_energy():
             return
         options = dataclasses.replace(self.options(), stop_after_geometry=True)
         self._launch(options, self._finished, GEOMETRY_MESSAGE)
@@ -268,7 +306,7 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
     def compare_start(self) -> None:
         """The start of the series (as many frames as the end shows: of a short series its first frame alone,
         never a sum that reaches into the end) with the same settings, then Analyze back at the end."""
-        if self._busy() or self.report is None:
+        if self._busy() or self.report is None or self._invalid_energy():
             return
         end = self.report.get("frames") or {}
         count = int(end.get("summed") or 1)
@@ -277,32 +315,44 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
         self._launch(options, self._compared, START_MESSAGE, restore=restore)
 
     def _launch(self, options: PipelineOptions, on_finished, message: str, *, restore: Optional[dict] = None) -> None:
+        self._angle_answered()
+        carried = self._carried_decision()  # an αi of another folder, not confirmed: the report says so
         goals = AnalysisGoals(goals=tuple(GOALS), permission=PERMISSION_AUTO, instructions=options.notes)
         self.results_record = RunResults()
         # pin_frame: only the run's file is acted on; a Clear ends a wait for a re-analysis it dropped (never done).
         workbench = GuiWorkbench(self._automation(), self._bridge, pin_frame=True, cancelled=lambda: self._clear_after_run)
-        catalog = ToolCatalog(workbench, goals, self.results_record, explorer=self._explorer,
-                              calibrator=self._calibrator, fitter=self._fitter)
+        stop = self._stop_event = threading.Event()
+        # Stop reaches into the long steps too (calibration, the fit of a GISAXS cut), not only between them.
         worker = _Worker()
+        catalog = ToolCatalog(workbench, goals, self.results_record, explorer=self._explorer,
+                              calibrator=self._calibrator, fitter=self._fitter,
+                              cancelled=lambda: stop.is_set() or self._clear_after_run, fit_progress=worker.fitting.emit)
+        worker.fitting.connect(self.progress_panel.fit_progress)
         worker.stepped.connect(self._stepped)
         worker.progressed.connect(self._progress)
         worker.stepped.connect(self.progress_panel.step)
         worker.finished.connect(on_finished)
         worker.failed.connect(self._failed)
-        self._stop_event = threading.Event()
         pipeline = StandardPipeline(
             catalog, options, worker.progressed.emit, stop=self._stop_event, events=worker.stepped.emit,
         )
-
         automation = self._automation()
 
         def job() -> dict:
             report = pipeline.run()
+            if carried is not None and options.incidence_deg is not None:
+                report.setdefault("decisions", []).append(carried)
             attach_record(report, automation)  # here, not on the GUI thread: it hashes the input files
             if restore is not None:
                 catalog.execute(ToolCall("restore", "set_frame", restore))
             return report
 
+        if restore is None and self.report is not None:
+            self._expire()
+            self._refresh_inputs()
+        self.inputs.setEnabled(False)
+        self.questions.setEnabled(False)
+        self.notes_edit.setEnabled(False)
         self._worker = worker
         self._step_arguments, self._step_failed = {}, set()
         self._frames_elsewhere = False
@@ -315,7 +365,8 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
         self._thread.start()
 
     def stop(self) -> None:
-        """End the run before its next step (a step in progress finishes first); results so far are kept."""
+        """End the run: before its next step, or within a long one that asks for it (calibration, a GISAXS fit);
+        results so far are kept."""
         if not self.running() or self._stop_event is None or self._stop_event.is_set():
             return
         self._stop_event.set()
@@ -357,6 +408,9 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
 
     def _done(self) -> None:
         self._thread = None
+        self.inputs.setEnabled(True)
+        self.questions.setEnabled(True)
+        self.notes_edit.setEnabled(True)
         self.run_button.setEnabled(True)
         self.again_button.setEnabled(True)
 
@@ -384,7 +438,7 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
 
     def _status_text(self, report: dict) -> str:
         """The line under Run: what the run found and where to look (questions only when there are fields below)."""
-        return run_status(report, len(self.question_fields))
+        return run_status(report, sum(option not in OPTIONAL_OPTIONS for option in self.question_fields))
 
     def _keep(self, report: dict, start_report: Optional[dict]) -> None:
         key = frame_key(report.get("frame"))
@@ -392,17 +446,26 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
             return
         self._reports.pop(key, None)
         self._reports[key] = (report, start_report)
+        self._snapshots[key] = self._snapshot()
         while len(self._reports) > KEPT_REPORTS:
-            self._reports.pop(next(iter(self._reports)))
+            oldest = next(iter(self._reports))
+            self._reports.pop(oldest)
+            self._snapshots.pop(oldest, None)
 
     def _finished(self, report: dict) -> None:
         self._done()
         try:
+            self._expired = False
             self.report = report
             self._keep(report, self.start_report)
             if self._shown_path is None:
                 self._shown_path = frame_key(report.get("frame"))
-            self._show_questions(report.get("needs_attention") or [])
+            if report.get("ok") and self._answer("calibration"):
+                self._choice_applied(self._answer("calibration"))
+            attention = report.get("needs_attention") or []
+            if any(item.get("option") == "calibration" for item in attention):
+                self._suggest_saved()
+            self._show_questions(attention, report)
             self.progress_panel.finish(report, failed=str(report.get("failed") or ""))  # the frame changed: an error
             self._say(lambda: self._status_text(report))
             self._frames_elsewhere = False
@@ -421,8 +484,11 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
                 self.results.show_report(self.report, self.start_report)
                 self._sync_actions()
             changes = series_changes(report, self.report or {})
-            self._say(lambda: trf("Start versus end: {summary}.", summary=changes_summary(changes)) if report.get("ok")
-                      else tr("The start of the series could not be analysed."))
+            if not report.get("ok"):
+                self._say(lambda: tr("The start of the series could not be analysed."))
+            else:
+                self._say(lambda: comparison_problem(report, self.report or {}, tr)
+                          or trf("Start versus end: {summary}.", summary=changes_summary(changes)))
         finally:  # as in _finished; without the end's report (discarded meanwhile) the run counts as failed
             if self.report is not None:
                 self.finished.emit(self.report)
@@ -430,9 +496,17 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
                 self.failed.emit(tr("The start of the series could not be analysed."))
             self._after_run()
 
-    def _show_questions(self, attention: list) -> None:
-        """One field per value only a person knows (``AnswerForm``); answers of earlier rounds are kept."""
-        self.questions.show_questions(attention)
+    def _show_questions(self, attention: list, report: Optional[dict] = None) -> None:
+        """One field per value only a person knows (``AnswerForm``); answers of earlier rounds are kept, and the shape
+        a GISAXS fit was given keeps its field."""
+        fit = ((report or {}).get("gisaxs") or {}).get("fit") or {}
+        self.questions.show_questions(attention, str(fit.get("shape") or ""))
+        # Keep the choice and the action together, above the optional notes when a run is waiting.
+        layout = self.controls.layout()
+        first = any(item.get("candidates") or item.get("option") == "energy_kev" for item in attention)
+        if first != (layout.indexOf(self.questions) == 0):
+            layout.removeWidget(self.questions)
+            layout.insertWidget(0 if first else layout.count() - 1, self.questions)
 
     # -- the interface language ----------------------------------------------------------------
 
@@ -453,9 +527,12 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
         self.status_label.setVisible(bool(said))
         self._read_notes()
         self.questions.refresh_language()
+        self._refresh_inputs()
         self.progress_panel.refresh_language()
         if self.report is not None and not self.results.isHidden():
             self.results.refresh_language()
+            if self._for_this_frame() and not self._busy():
+                self.outcomeTranslated.emit(*automatic_outcome(self.report))
 
     # -- the report --------------------------------------------------------------------------
 
@@ -478,6 +555,16 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
             save_failed_toast(self.controls, path, exc.strerror or str(exc))
             return
         saved_toast(self.controls, path)
+        self.saved.emit(str(path))
+
+    def write_report_into(self, folder) -> Optional[str]:
+        """Export Curves with the report: the same web page as Save Report… (``<frame stem>_report.html``) written
+        into ``folder``; ``None`` when there is no report of this frame. ``OSError`` when it cannot be written."""
+        if self.report is None or self._save_text is None or not self._for_this_frame():
+            return None
+        stem = Path(str(self.report.get("frame") or "frame")).stem or "frame"
+        path = Path(str(folder)) / f"{stem}_report.html"
+        return self._save_text(str(path), self.report_page()) or str(path)
 
     def save_report(self) -> Optional[str]:
         """Save HTML with figures, Markdown or a JSON record of the completed automatic analysis."""
@@ -505,6 +592,7 @@ class GuidedAnalysis(GuidedFramesMixin, QObject):
             save_failed_toast(self.controls, path, exc.strerror or str(exc))
             return None
         saved_toast(self.controls, written or path)
+        self.saved.emit(str(written or path))
         return written
 
 

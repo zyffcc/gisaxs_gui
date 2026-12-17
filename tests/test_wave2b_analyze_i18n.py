@@ -210,10 +210,10 @@ def test_a_frame_without_a_geometry_says_so_in_the_interface_language(tmp_path: 
 SERIES_ZH = {
     "Frame {n}: {label}": "第 {n} 帧：{label}",
     "{curve} — {n} frames": "{curve} — {n} 帧",
-    "I at {axis} = {centre} ± {half}": "{axis} = {centre} ± {half} 处的 I",
+    "Fixed window · Mean I at {axis} = {centre} ± {half}": "固定窗口 · {axis} = {centre} ± {half} 内的平均强度",
     "{rows} frames × {points} points. Click or drag the horizontal band to pick a frame, drag the vertical band (and "
-    "its edges) to pick a {axis} window; Open shows the frame in Analyze.":
-        "{rows} 帧 × {points} 个点。点击或拖动水平带选择一帧，拖动竖直带（及其边缘）选择 {axis} 窗口；“打开”在分析页显示这一帧。",
+    "its edges) to pick a {axis} window; use the button above the map to show its image.":
+        "{rows} 帧 × {points} 个点。点击或拖动水平带选择一帧，拖动竖直带（及其边缘）选择 {axis} 窗口；用热图上方的按钮显示这一帧的原图。",
     "In-plane sector I(q)": "面内扇区 I(q)",
 }
 
@@ -254,7 +254,8 @@ def test_the_series_tab_is_composed_again_after_a_switch(tmp_path: Path, english
         page.refresh_language()
         assert page.series_profile_plot.title_label.text() == f"第 {row + 1} 帧：{labels[row]}"
         assert page.series_map_view.title_label.text() == "I(q) — 3 帧"
-        assert page.series_trace_plot.title_label.text().endswith("处的 I")
+        assert page.series_trace_plot.title_label.text().startswith("固定窗口 · q = ")
+        assert page.series_trace_plot.title_label.text().endswith("内的平均强度")
         assert "选择 q 窗口" in page.series_map_view.toolTip()
         titles = [page.series_curve_combo.itemText(index) for index in range(page.series_curve_combo.count())]
         assert "面内扇区 I(q)" in titles and page.series_curve_combo.currentData() == "radial"

@@ -172,7 +172,7 @@ def test_the_command_expands_its_arguments_and_refuses_what_it_cannot_run(monkey
 class Fitter:
     """Two solutions as Fitting's ``create_curve_fit`` gives them, named by network and seed (no network is run)."""
 
-    def __call__(self, q, intensity, sigma, *, components=(), report=None, cancelled=None, cut_qz=None):
+    def __call__(self, q, intensity, sigma, *, components=(), report=None, cancelled=None, cut_qz=None, grazing=None):
         from tests.test_guided_gisaxs import _row
 
         rows = [_row(q, intensity, sigma, 1, "sphere", 9.4, 53.4, 1.31, probability=0.9),
@@ -271,7 +271,11 @@ def test_the_record_identifies_the_inputs_the_options_and_the_fit(two_of_one_nam
     # Analyze's own record of the frame: one vocabulary with the window's exports.
     record = report["analysis_record"]
     assert record["software"] == "GIMaP Analyze 1" and record["created"] == report["created"]
-    assert record["input_sha256"] == [{"file": "galaxi_data.tif", "sha256": digest}]
+    assert record["input_sha256"] == [
+        {"file": "galaxi_data.tif", "sha256": digest},
+        {"file": poni.name, "sha256": _sha256(poni)},
+    ]
+    assert record["instrument_profile"]["poni_reference"]["sha256"] == _sha256(poni)
     assert record["geometry"]["distance_m"] == pytest.approx(1.73) and record["error_model"] == "poisson"
     assert "updated_at" not in record["instrument_profile"]  # a profile the run made: no clock time of its own
     # The fit: the network by name and the SHA-256 of its weights, the seed, the solutions with their intervals.
@@ -294,18 +298,21 @@ def test_every_csv_starts_with_the_same_lines_that_name_the_inputs(two_of_one_na
     digest = _sha256(Path(two_of_one_name["frames"][0]))
     tables = sorted(folder.glob("*.csv"))
     assert {path.name for path in tables} == {"horizontal.csv", "vertical.csv", "fit_curve.csv", "fit_solutions.csv"}
-    heads = {path.name: path.read_text(encoding="utf-8").splitlines()[:5] for path in tables}
+    poni = two_of_one_name["poni"]
+    inputs = [f"# input: galaxi_data.tif sha256 {digest}", f"# input: {poni.name} sha256 {_sha256(poni)}"]
+    common = 1 + len(inputs) + 3  # software, every input, frame, geometry, error model
+    heads = {path.name: path.read_text(encoding="utf-8").splitlines()[:common] for path in tables}
     assert len({tuple(head) for head in heads.values()}) == 1, heads
     head = heads["fit_solutions.csv"]
     assert head[0] == f"# {SOFTWARE} (command line); settings and decisions in report.json"
-    assert head[1] == f"# input: galaxi_data.tif sha256 {digest}" and head[2].startswith("# frame: ")
+    assert head[1:-3] == inputs and head[-3].startswith("# frame: ")
     report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
     angle = report["geometry"]["incidence_deg"]
-    assert head[3].startswith("# geometry: distance 1730.0000 mm, direct beam (") and f"alpha_i {angle:.4g} deg" in head[3]
-    assert head[4] == "# error model: poisson, observed sample shot variance"
-    solutions = (folder / "fit_solutions.csv").read_text(encoding="utf-8").splitlines()
-    assert solutions[5].startswith("# GISAXS fit solutions [") and solutions[6].startswith("# units: ")
-    assert solutions[7].startswith("rank,model,chi2,probability") and b"\r" not in (folder / "fit_solutions.csv").read_bytes()
+    assert head[-2].startswith("# geometry: distance 1730.0000 mm, direct beam (") and f"alpha_i {angle:.4g} deg" in head[-2]
+    assert head[-1] == "# error model: poisson, observed sample shot variance"
+    solutions = (folder / "fit_solutions.csv").read_text(encoding="utf-8").splitlines()[common:]
+    assert solutions[0].startswith("# GISAXS fit solutions [") and solutions[1].startswith("# units: ")
+    assert solutions[2].startswith("rank,model,chi2,probability") and b"\r" not in (folder / "fit_solutions.csv").read_bytes()
     for path in tables:  # a reader that skips the comment lines still gets numbers
         if path.name != "fit_solutions.csv":
             assert np.loadtxt(path, delimiter=",", encoding="utf-8").shape[1] >= 3
@@ -340,6 +347,15 @@ def test_a_mask_is_applied_as_analyze_reads_it_and_the_report_says_which(tmp_pat
     assert report["mask"]["file"] == {"file": mask.name, "path": str(mask), "bytes": mask.stat().st_size,
                                       "sha256": _sha256(mask)} == report["inputs"]["mask"]
     assert report["analysis_record"]["corrections"]["mask_path"] == str(mask)
+    expected = [frame, mask, Path(options.calibration)]
+    assert report["analysis_record"]["input_sha256"] == [
+        {"file": path.name, "sha256": _sha256(path)} for path in expected
+    ]
+    csv = tmp_path / "masked" / frame.stem / "radial.csv"
+    lines = csv.read_text(encoding="utf-8").splitlines()
+    assert [s for s in lines if s.startswith("# input:")] == [
+        f"# input: {path.name} sha256 {_sha256(path)}" for path in expected
+    ]
     assert report["analysis_record"]["drawn_mask_pixels"] == report["mask"]["masked_pixels"]
     text = (tmp_path / "masked" / frame.stem / "report.md").read_text(encoding="utf-8")
     assert f"- mask applied: `{mask}` (mask image: its non-zero pixels are left out; " in text

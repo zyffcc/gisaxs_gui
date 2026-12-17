@@ -41,7 +41,7 @@ class WorkspaceCommands:
     """Binds the menu entries to the Analyze page and the Fitting workspace of ``menus.window``."""
 
     def __init__(self, menus):
-        self.menus = menus  # ApplicationMenus: show_workspace, _curve_page_shown, open_ai_fitting_workspace
+        self.menus = menus  # ApplicationMenus: show_workspace, open_ai_fitting_workspace
 
     # -- the pages ------------------------------------------------------------
 
@@ -154,7 +154,10 @@ class WorkspaceCommands:
         return "" if page.clear_button.isEnabled() else AUTOMATIC_KEEPS_FRAME
 
     def _curve(self) -> str:
-        return "" if self._fitting.fit_page.session.curve is not None else NO_CURVE
+        page = self._fitting.fit_page
+        if page.reviewing_unit():
+            return "Choose the q unit to continue"
+        return "" if page.session.curve is not None else NO_CURVE
 
     def _fit(self) -> str:
         return FIT_RUNNING if self._fitting.fit_page.fit_running() else self._curve()
@@ -188,7 +191,7 @@ class WorkspaceCommands:
         key = self._components.current_page_key()
         if key == "analyze":
             return "analyze"
-        return "fitting" if self.menus._curve_page_shown() else ""
+        return "fitting" if key == "fitting" and self._fitting.fit_page.isVisible() else ""
 
     def _history(self, step: str):
         def run():
@@ -235,7 +238,7 @@ class WorkspaceCommands:
             # Analyze
             "analyze_run_automatic": MenuEntry(analyze(lambda: page().run_automatic()), self._run_automatic),
             "analyze_stop_automatic": MenuEntry(analyze(lambda: page().stop_automatic()), self._stop_automatic),
-            "analyze_repeat": MenuEntry(analyze(lambda: page().run_analysis()), self._frame),
+            "analyze_repeat": MenuEntry(analyze(lambda: page().repeat_analysis()), self._frame),
             "analyze_absolute_scale": MenuEntry(analyze(lambda: page().absolute_scale_dialog()), self._standard_profile),
             "analyze_export": MenuEntry(analyze(lambda: page().export_current()), self._analysis),
             "analyze_reproduce": MenuEntry(analyze(lambda: self.menus.reproduce_from_record())),

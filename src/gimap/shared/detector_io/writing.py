@@ -2,7 +2,9 @@
 
 The values are written as they are given (no rescaling); the format decides only the container:
 
-* ``tiff`` — ``.tif`` through fabio (32-bit float stays float, integers stay integers);
+* ``tiff`` — ``.tif`` through fabio (integers stay integers; floating-point samples are 32-bit, and only values
+  beyond the 32-bit float range, or whole numbers 32-bit float would round, are written as 64-bit float:
+  ``output_values.tiff_floats``);
 * ``edf`` — ``.edf`` (ESRF data format) through fabio;
 * ``cbf`` — ``.cbf`` through fabio; non-integer data become int32 as fabio writes them, NaN/inf as −1;
 * ``npy`` — ``.npy`` (NumPy, no pickle);
@@ -24,13 +26,14 @@ from __future__ import annotations
 
 import json
 import os
+import struct
 import uuid
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
 import numpy as np
 
-from .output_values import NO_DATA_BIT, NO_DATA_CODE
+from .output_values import NO_DATA_BIT, NO_DATA_CODE, tiff_floats
 
 FRAME_FORMATS = {"tiff": ".tif", "edf": ".edf", "cbf": ".cbf", "npy": ".npy", "hdf5": ".h5"}
 
@@ -134,7 +137,11 @@ def _write(path: Path, data: np.ndarray, fmt: str, header: dict, keep: bool, inv
     elif fmt == "tiff":
         from fabio.tifimage import TifImage
 
-        TifImage(data=data, header=header).write(str(path))
+        data, _ = tiff_floats(data)  # (``output_frame`` has done it already and recorded it)
+        if data.dtype == np.float64:  # fabio would round these to float32, where they do not fit
+            _write_float64_tiff(path, data, header)
+        else:
+            TifImage(data=data, header=header).write(str(path))
     elif fmt == "edf":
         from fabio.edfimage import EdfImage
 
@@ -147,6 +154,32 @@ def _write(path: Path, data: np.ndarray, fmt: str, header: dict, keep: bool, inv
             # CBF holds integers (fabio truncates to int32): a value that is not a number would become a count.
             cbf_data = np.where(np.isfinite(cbf_data), cbf_data, NO_DATA_CODE).astype(np.float32)
         CbfImage(data=cbf_data, header=header).write(str(path))
+
+
+def _write_float64_tiff(path: Path, data: np.ndarray, header: dict) -> None:
+    """A baseline TIFF (little-endian, one uncompressed strip) of 64-bit float samples, with the header as its
+    ImageDescription in fabio's ``key=value`` lines."""
+    data = np.ascontiguousarray(data, dtype="<f8")
+    rows, columns = data.shape
+    description = "".join(f"{key}={value}\n" for key, value in header.items()).encode("utf-8") + b"\0"
+    tags = [(256, 4, columns), (257, 4, rows), (258, 3, 64), (259, 3, 1), (262, 3, 1), (270, 2, None),
+            (273, 4, None), (277, 3, 1), (278, 4, rows), (279, 4, data.nbytes), (339, 3, 3)]
+    ifd_size = 2 + 12 * len(tags) + 4
+    text_at = 8 + ifd_size
+    data_at = text_at + len(description) + (-(text_at + len(description)) % 8)
+    entries = []
+    for tag, kind, value in tags:
+        if tag == 270:
+            entries.append(struct.pack("<HHII", tag, kind, len(description), text_at))
+        elif kind == 3:  # SHORT: the value sits left-justified in the four bytes
+            entries.append(struct.pack("<HHIHH", tag, kind, 1, value, 0))
+        else:
+            entries.append(struct.pack("<HHII", tag, kind, 1, data_at if tag == 273 else value))
+    with open(path, "wb") as handle:
+        handle.write(b"II" + struct.pack("<HI", 42, 8))
+        handle.write(struct.pack("<H", len(tags)) + b"".join(entries) + struct.pack("<I", 0))
+        handle.write(description + b"\0" * (data_at - text_at - len(description)))
+        handle.write(data.tobytes())
 
 
 __all__ = ["FRAME_FORMATS", "frame_suffix", "nexus_detector", "pixel_mask_values", "write_frame"]

@@ -377,7 +377,7 @@ def test_the_automatic_yoneda_cut_is_typed_as_its_rows_and_duplicated_into_a_cut
     page.duplicate_gisaxs_cut()
     _settle(page)
     copy = page.view_model.gisaxs_cuts[0]
-    assert copy.kind == "horizontal" and copy.name == "Yoneda cut (2)"
+    assert copy.kind == "horizontal" and copy.name == "Horizontal cut (2)"
     assert tools.range_to_unit(GEOMETRY, tools.UNIT_PIXEL, "qz", copy.qz) == pytest.approx((48.0, 53.0), abs=1e-6)
 
 
@@ -437,6 +437,10 @@ def test_the_export_states_each_cut_in_q(page, tmp_path: Path) -> None:
     assert region["qy"] == pytest.approx(list(page.view_model.gisaxs_cuts[0].qy)) and "two_theta_f_deg" in region
     horizontal = next(path for path in written if path.name.endswith("_horizontal.csv")).read_text(encoding="utf-8")
     assert '"qz_edges"' in horizontal and '"alpha_f_edges_deg"' in horizontal
+    sampling = "signed qy, halves not averaged"
+    assert sampling in horizontal and sampling not in cut.read_text(encoding="utf-8")
+    for suffix in ("_analysis.json", "_fit_input.dat"):
+        assert sampling in next(path for path in written if path.name.endswith(suffix)).read_text(encoding="utf-8")
 
 
 def test_a_frame_of_another_detector_asks_before_the_cuts_are_kept(page) -> None:
@@ -485,3 +489,172 @@ def test_every_text_of_the_cuts_panel_has_its_chinese(page) -> None:
     missing = sorted(text for text in texts if text not in plain and not set(text) <= set("0123456789.±–, ()")
                      and text not in ZH and not text.startswith("= "))
     assert missing == []
+
+
+@pytest.mark.parametrize("index, key, dimension", [(0, "horizontal", "rows"), (1, "vertical", "columns")])
+def test_pixel_edges_in_the_editor_do_not_gain_an_extra_detector_line(page, index, key, dimension):
+    page.cut_table.selectRow(index)
+    page.cut_unit_combo.setCurrentIndex(page.cut_unit_combo.findData("pixel"))
+    page.cut_spins[1].setValue(5)
+    _settle(page)
+    page.cut_spins[0].setValue(15)
+    _settle(page)
+    result = page.view_model.state.analysis.reduction
+    assert result.curve(key).region[dimension] == (10, 20)
+    assert result.markers[key + "_source"] == "manual"
+    assert "Manual" in page.cut_table.item(index, 1).text()
+    assert "Yoneda" not in page.cut_table.item(index, 0).text()
+
+
+def test_plot_data_export_rechecks_the_selection_after_choosing_folder(page, monkeypatch, tmp_path):
+    from PyQt5.QtWidgets import QFileDialog
+
+    out = tmp_path / "wrong"
+
+    def change_selection(*_):
+        page._plot_keys["top"] = []
+        return str(out)
+
+    assert page._plot_keys["top"]
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", change_selection)
+    page.save_plot_data("upper")
+    assert not out.exists() and "curves changed" in page.status_text()
+
+
+def test_a_hidden_main_cut_is_sent_and_named_and_exact_rows_restore_it(page, monkeypatch, tmp_path):
+    from PyQt5.QtWidgets import QMessageBox
+    from src.gimap.features.analyze.presentation.views.gisaxs_cuts_view import FittingRowsDialog
+
+    sent = []
+    page._send_to_fitting = lambda path, side: sent.append(path)
+    page.add_gisaxs_cut("horizontal")
+    _settle(page)
+    page.cut_table.item(0, 0).setCheckState(Qt.Unchecked)
+    assert "horizontal" not in page._plot_keys["top"]
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: pytest.fail("no question before Send or Export"))
+    page.send_to_fitting()  # the first cut goes, and the status line says which one it is
+    assert len(sent) == 1 and "Fitting gets the first cut, Horizontal cut, rows " in page.status_text()
+    page.export_current()
+    assert "Fitting gets the first cut" in page.status_text() and list(tmp_path.glob("gimap_analysis/*_fit_input.dat"))
+    sent.clear()
+
+    def choose(dialog):
+        assert dialog.windowTitle() == "Set horizontal cut rows"
+        assert page.fit_rows_button.text() == "Set horizontal cut rows…"
+        dialog.first.setValue(20)
+        dialog.last.setValue(18)
+        assert not dialog.use.isEnabled()
+        dialog.first.setValue(10)
+        dialog.last.setValue(19)
+        assert dialog.use.isEnabled() and dialog.count.text() == "Rows to average: 10"
+        return 1
+
+    monkeypatch.setattr(FittingRowsDialog, "exec_", choose)
+    page.fit_rows_button.click()
+    _settle(page)
+    assert "horizontal" in page._plot_keys["top"] and page.cut_table.currentRow() == 0
+    curve = page.view_model.state.analysis.reduction.curve("horizontal")
+    assert curve.region["rows"] == (10, 20)
+    page.send_to_fitting()
+    assert len(sent) == 1 and "Fitting gets" not in page.status_text()  # nothing on screen suggests another curve
+    np.testing.assert_allclose(np.loadtxt(sent[0])[:, 1], curve.intensity)
+
+
+def test_primary_qz_edit_selects_pixel_centres_through_save_export_and_fitting(page, tmp_path):
+    page.cut_table.selectRow(0)
+    page.cut_unit_combo.setCurrentIndex(page.cut_unit_combo.findData(tools.UNIT_Q))
+    page.cut_spins[0].setValue(0.045)
+    _settle(page)
+    page.cut_spins[1].setValue(0.0007)
+    _settle(page)
+    vm = page.view_model
+    analysis = vm.state.analysis
+    curve = analysis.reduction.curve("horizontal")
+    maps = gisaxs_maps(SHAPE, GEOMETRY)
+    keep = (maps.qz >= 0.0443) & (maps.qz <= 0.0457) & maps.above_horizon
+    keep &= analysis.valid
+    np.testing.assert_array_equal(curve.pixels, keep.sum(axis=0)[keep.any(axis=0)])
+    np.testing.assert_array_equal(curve_source_mask(curve, analysis.valid, maps), keep)
+    assert curve.region["qz_edges"] == pytest.approx((0.0443, 0.0457))
+    assert "pixel centres" in page.cut_range_label.text()
+    assert settings_from_record(settings_record(vm.current_settings())).gisaxs == vm.state.gisaxs
+    written = page.export_curves(tmp_path / "out")
+    target = next(p for p in written if p.name.endswith("_fit_input.dat"))
+    assert target.read_bytes() == vm.write_fit_input().read_bytes()
+    obs = next(line for line in target.read_text().splitlines() if line.startswith("# observation: "))
+    assert json.loads(obs.split(": ", 1)[1])["qz_band"]["pixels"] == int(keep.sum())
+    from tests.test_fit_page import _page
+    fitting = _page()
+    try:
+        assert fitting.open_curve(target)
+        assert "qz 0.0443–0.0457 Å⁻¹" in fitting.curve_info.text()
+        assert f"{int(keep.sum())} pixel centres" in fitting.curve_info.text()
+    finally:
+        fitting.dispose()
+        fitting.close()
+    page.cut_unit_combo.setCurrentIndex(page.cut_unit_combo.findData("pixel"))
+    assert vm.state.gisaxs.horizontal_qz is not None
+    page.cut_spins[0].setValue(40)
+    _settle(page)
+    assert vm.state.gisaxs.horizontal_qz is None
+
+
+def test_visible_band_can_become_the_fit_input_without_retyping(page, tmp_path, monkeypatch):
+    from PyQt5.QtWidgets import QMessageBox
+
+    model = page.view_model
+    sent = []
+    page._send_to_fitting = lambda path, side: sent.append(path)
+    band = tools.GisaxsCut("Favourite", "horizontal", qz=(.0443, .0457))
+    page.add_gisaxs_cut("horizontal", band)
+    _settle(page)
+    page.cut_table.item(0, 0).setCheckState(Qt.Unchecked)
+    page.cut_table.item(1, 0).setCheckState(Qt.Unchecked)
+    assert page.bottom_plot.isHidden()
+    assert not page.use_band_button.isHidden()
+    old = model.state.analysis
+    candidate = old.reduction.curve("cut1")
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: pytest.fail("no question before Send or Export"))
+    page.send_to_fitting()  # the first cut goes; the status line names it and the way to send the band
+    assert len(sent) == 1 and model.state.analysis is old and model.state.gisaxs.horizontal_qz is None
+    assert "To fit Favourite instead, press Use band for Fitting" in page.status_text()
+    sent.clear()
+    page.use_band_button.click()
+    _settle(page)
+    assert model.state.gisaxs.horizontal_qz == band.qz and page._plot_keys["top"] == ["horizontal"]
+    assert page.cut_table.currentRow() == 0
+    page.export_curves(tmp_path / "chosen")
+    page.send_to_fitting()
+    out = next((tmp_path / "chosen").glob("*_fit_input.dat"))
+    assert out.read_bytes() == sent[0].read_bytes()
+    np.testing.assert_array_equal(np.loadtxt(out)[:, 1], candidate.intensity)
+    page.cut_table.item(1, 0).setCheckState(Qt.Checked)
+    assert not page.bottom_plot.isHidden()
+
+
+def test_empty_band_does_not_replace_primary_cut(page, monkeypatch):
+    sent = []
+    page._send_to_fitting = lambda path, side: sent.append(path)
+    page.add_gisaxs_cut("horizontal", tools.GisaxsCut("Outside", "horizontal", qz=(0.2, 0.21)))
+    _settle(page)
+    page.use_band_button.click()
+    assert "No usable pixels" in page.status_text()
+    assert page.view_model.state.gisaxs.horizontal_qz is None
+    page.send_to_fitting()  # the first cut, as before
+    assert len(sent) == 1 and page.view_model.state.gisaxs.horizontal_qz is None
+
+
+@pytest.mark.parametrize("geometry", [GEOMETRY, replace(GEOMETRY, rot3_rad=.06),
+                                      replace(GEOMETRY, sample_roll_deg=5.0)])
+def test_physical_horizontal_and_extra_band_remain_identical_across_geometries(geometry):
+    data = _frame()
+    band = GisaxsCut("Target", "horizontal", qz=(0.0443, 0.0457))
+    settings = GisaxsCutSettings(horizontal_qz=band.qz, regions=(band,))
+    valid = valid_pixels(data)
+    valid[34:44, 100:150] = False
+    reduction = reduce_gisaxs(data, valid, geometry, settings)
+    main, extra = reduction.curve("horizontal"), reduction.curve("cut1")
+    assert not main.is_empty
+    for field in ("x", "intensity", "sigma", "pixels"):
+        np.testing.assert_array_equal(getattr(main, field), getattr(extra, field))
+    assert main.region["qz_edges"] == list(band.qz)

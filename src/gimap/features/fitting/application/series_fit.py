@@ -27,6 +27,8 @@ from src.gimap.shared.version import SOFTWARE
 from ..domain import beam_tail
 from ..domain.fit_engine import FitResult
 from ..domain.fit_model import FAMILIES, INFO, FitModel, model_to_dict
+from .fit_uncertainty import TAIL_CAUTION
+from .fit_quality import POOR_CHI2
 from .single_fit import Curve, PreparedCurve, fit_resolving, prepare_points, tail_for_curve
 from .models import InSituSourceFrame
 from .fit_reproduction import fit_recipe, with_prediction
@@ -42,9 +44,6 @@ STATES = ("ok", "not converged", "stopped", "failed", "other angle")
 """What became of a frame (``FrameFit.state``): fitted and converged; fitted, but the fit did not converge;
 stopped by the person in the middle of its fit (its values are where the fit was, not a result); no fit;
 measured at another incidence angle than the model's, not fitted (``series_incidence``)."""
-POOR_CHI2 = 10.0
-"""A converged fit weighted by σ whose χ²ᵣ is above this is a poor fit (``poor_fit``): the model misses the
-curve by far more than its noise — a model that was never set up, another stage of the sample."""
 
 
 @dataclass(frozen=True)
@@ -492,6 +491,8 @@ def series_record(model: FitModel, settings: SeriesSettings, folder: str, patter
                                                         ("start_frame", frame.start_frame), ("chain_break", frame.chain),
                                                         ("predict_choice", frame.predict_choice),
                                                         ("fit_pass", frame.fit_pass)) if value},
+                       **({"covariance_warning": TAIL_CAUTION}
+                          if beam_tail.sensitive_tail_errors(frame.result) else {}),
                        "weighting": frame.result.weighting if frame.result is not None else "",
                        **({"weight_mode": frame.result.model.weighting,
                            "resolution_mode": frame.result.model.resolution_mode,

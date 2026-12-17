@@ -315,3 +315,54 @@ def test_convert_current_file_hands_the_frame_to_the_open_converter_its_own_way(
         assert menus.open_format_converter(include_current=False) is opened and len(handed) == 1  # no frame asked for
     finally:
         opened.close()
+
+
+def test_detector_save_selects_one_original_frame_and_preserves_an_open_conversion(window, tmp_path):
+    from tests.test_format_converter_headers import _stack
+    page = window.components.analyze_page
+    window.components.show_page("analyze")
+    page.add_paths([_stack(tmp_path / "import.nxs")])
+    assert page.tasks.wait(30)
+    page.show_frame(0, 1)
+    assert page.tasks.wait(30)
+    page.canvas_save_button.menu().aboutToShow.emit()
+    assert not page.canvas_save_data_action.isVisible()
+    assert page.convert_frame_action.isEnabled()
+    page.convert_frame_action.trigger()
+    dialog = window.menus.tools._open["converter"]
+    try:
+        assert dialog.sources[0].selected_frames == [1]
+        assert dialog.custom_frames.text() == "" and dialog.custom_frames.placeholderText()
+        page.show_frame(0, 2)
+        assert page.tasks.wait(30)
+        page.convert_frame_action.trigger()
+        assert dialog.sources[0].selected_frames == [1]
+    finally:
+        deadline = time.monotonic() + 8
+        while dialog._preview_thread is not None and time.monotonic() < deadline:
+            _settle(0.02)
+        dialog.close()
+
+
+def test_converter_tracks_the_open_frame_but_adds_it_only_when_asked(window, tmp_path):
+    from tests.test_format_converter_headers import _stack
+
+    page = window.components.analyze_page
+    window.components.show_page("analyze")
+    dialog = window.menus.open_format_converter(include_current=False)
+    try:
+        assert not dialog.current_button.isEnabled() and dialog.current_button.toolTip()
+        frame = _stack(tmp_path / "import.nxs")
+        page.add_paths([frame])
+        assert page.tasks.wait(30)
+        assert not dialog.sources and dialog.current_button.isEnabled()
+        assert dialog.current_button.toolTip() == str(frame)
+        dialog.current_button.click()
+        assert len(dialog.sources) == 1
+        page.filesCleared.emit()
+        assert not dialog.current_button.isEnabled() and len(dialog.sources) == 1
+    finally:
+        deadline = time.monotonic() + 8
+        while dialog._preview_thread is not None and time.monotonic() < deadline:
+            _settle(0.02)
+        dialog.close()

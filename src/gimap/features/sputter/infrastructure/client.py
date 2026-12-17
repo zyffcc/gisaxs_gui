@@ -45,25 +45,25 @@ from typing import Callable, Optional
 import numpy as np
 
 from src.gimap.shared.geometry.conventions import index_center_from_canonical
+from src.gimap.shared.resources import RESOURCE_ROOT
 from src.gimap.shared.version import SOFTWARE
 
 from ..application import (CLIENT_FALLBACK, CLIENT_INCOMPLETE, CLIENT_MISSING, ENGINE_FOLDER, EXPORT_FAILED, EXPORT_OLD,
                            LABEL_PREFIX, MASK_UNREADABLE, ClientActivity, ClientFailed, ClientPackage, ClientProgress,
                            ClientRequest, ClientRun, ResultTexts, live_event, parse_live)
-from ..domain import (ANALYSIS_FILE, BAD_ARRAYS, BAD_MAIN, MAIN_FILE, MAIN_FOLDER, NO_ARRAYS, NO_MAIN, ClientResult,
-                      ClientWindow, WindowPatterns, client_result, window_patterns)
+from ..domain import (ANALYSIS_FILE, BAD_ARRAYS, MAIN_FILE, MAIN_FOLDER, NO_ARRAYS, ClientResult,
+                      ClientWindow, WindowPatterns, window_patterns)
 from ..application.storage import DEFAULT_LIMIT_BYTES, PLACE_LOCAL, PLACE_USER, prune
 from .cache_store import IMPORT_MARKER, STORAGE_FOLDER, TRACE_SUFFIX, ImportCacheStore
 from .process import TAIL_LINES, child_environment, console_python, default_workers, run_streaming
+from .window_records import read_windows
 from .trace_files import read_detail, save_steps, steps_record, trace_files
 
 CLIENT_OVERRIDE = "GIMAP_SPUTTER_CLIENT"
-LOCAL_PACKAGE = Path(__file__).resolve().parents[5] / "utils" / "sputter_client"
+LOCAL_PACKAGE = RESOURCE_ROOT / "utils" / "sputter_client"
 IAM = Path("code") / "iam"
 PACKAGE_PARTS = (IAM / "iampred" / "analyze.py", Path("code") / "gimap", Path("code") / "toolkit", Path("models"))
 CLIENT_REQUEST_FILE = "gimap_request.json"
-AT_TIME_FILE = "at_time.json"
-"""``main/at_time.json``: the windows analysed on demand (``iampred.at_time``)."""
 AT_TIME_MODULE = "at_time.py"
 NO_AT_TIME = ("This analysis package cannot analyse a time between its windows, or the result does not say where the "
               "scan was imported: analyse the scan again with the package that comes with this GIMaP.")
@@ -293,16 +293,22 @@ class ClientPackageRunner:
 
     def export(self, result_folder: Path, out_folder: Path, shown: list) -> list:
         """``python -m iampred.export RESULT OUT --shown <the solutions shown>`` (a package without ``iampred.export``
-        says it is too old). The list of the solutions shown is written into OUT for the run and removed after it."""
+        says it is too old). The list of the solutions shown is written into OUT for the run and removed after it.
+        The package's files are left as it writes them; the times analysed on demand, which the package's export does
+        not cover, go into ``on_demand.csv`` beside them (``window_export.py``)."""
+        from .window_export import write_on_demand
+
         package = self.package()
         if package.problem:
             raise FileNotFoundError(package.problem)
         if not (Path(package.home) / IAM / "iampred" / "export.py").is_file():
             raise ClientFailed(EXPORT_OLD)
+        result = read_windows(Path(result_folder), _json(Path(result_folder) / ANALYSIS_FILE))
+        extra = {window.time_s for window in result.windows if window.on_demand}
         out = Path(out_folder)
         out.mkdir(parents=True, exist_ok=True)
         listed = out / EXPORT_SHOWN
-        listed.write_text(json.dumps(shown), encoding="utf-8")
+        listed.write_text(json.dumps([item for item in shown if float(item["t"]) not in extra]), encoding="utf-8")
         command = [self.python, "-u", "-m", "iampred.export", str(result_folder), str(out), "--shown", str(listed)]
         root = Path(self.storage_root())
         try:
@@ -311,6 +317,7 @@ class ClientPackageRunner:
             listed.unlink(missing_ok=True)
         if run.code != 0:
             raise ClientFailed(EXPORT_FAILED, "\n".join(run.tail[-15:]))
+        write_on_demand(out, result, shown)
         return sorted(path for path in out.iterdir() if path.is_file())
 
     # -- where the package keeps its data ---------------------------------------------------------------------
@@ -467,27 +474,7 @@ class ClientFolderReader:
         return bool(_json(folder / MAIN_FOLDER / MAIN_FILE).get("windows"))
 
     def read(self, folder: Path) -> ClientResult:
-        folder = Path(folder)
-        main_file = folder / MAIN_FOLDER / MAIN_FILE
-        if not main_file.is_file():
-            raise FileNotFoundError(NO_MAIN.format(folder=folder))
-        try:
-            main = json.loads(main_file.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            raise ValueError(BAD_MAIN.format(folder=folder, reason=f"{type(exc).__name__}: {exc}")) from exc
-        return client_result(folder, main, self.analysis(folder), self._on_demand(folder, main_file))
-
-    @staticmethod
-    def _on_demand(folder: Path, main_file: Path) -> list:
-        """The windows analysed on demand for this very ``main.json`` (none when the scan was analysed again since)."""
-        doc = _json(Path(folder) / MAIN_FOLDER / AT_TIME_FILE)
-        if not doc:
-            return []
-        try:
-            same = doc.get("main_sha256") == hashlib.sha256(main_file.read_bytes()).hexdigest()
-        except OSError:
-            return []
-        return [record for record in doc.get("windows") or () if isinstance(record, dict)] if same else []
+        return read_windows(Path(folder), self.analysis(Path(folder)))
 
     def patterns(self, result: ClientResult, window: ClientWindow) -> WindowPatterns:
         if not window.arrays:
@@ -535,7 +522,7 @@ class ClientFolderReader:
     def texts(self, result: ClientResult) -> ResultTexts:
         """The report (``REPORT.md``), ``analysis.json`` and the logs of the steps, in the order of the steps."""
         folder = Path(result.folder)
-        report = _tail(result.file("report_md") or folder / REPORT_FILE)
+        report = _tail(result.file("report_md"))
         analysis = self.analysis(folder)
         steps = analysis.get("steps") if isinstance(analysis.get("steps"), list) else []
         named = [Path(step["log"]).name for step in steps if isinstance(step, dict) and isinstance(step.get("log"), str)
@@ -545,7 +532,8 @@ class ClientFolderReader:
         except OSError:
             found = {}
         order = [name for name in named if name in found] + sorted(name for name in found if name not in named)
-        return ResultTexts(report, analysis, tuple((name, _tail(found[name])) for name in dict.fromkeys(order)))
+        logs = tuple((name, _tail(found[name])) for name in dict.fromkeys(order))
+        return ResultTexts(report, analysis, logs, _tail(result.file("report_csv")))
 
     # -- the steps of the run ------------------------------------------------------------------------------------
     def steps(self, folder: Path) -> tuple:

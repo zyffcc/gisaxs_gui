@@ -8,6 +8,8 @@ half the width of the solution's 68 % posterior interval (``solution_texts.predi
 
 from __future__ import annotations
 
+from .export_context import model_state
+
 import errno
 import json
 import math
@@ -23,9 +25,11 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
+from ...application.fit_quality import caution, POOR_FIT
 from ...application.solution_export import intervals_by_path, posterior_by_path
 from ...application.single_fit import (
     GRAZING,
+    SIDES,
     INFO,
     export_table,
     grazing,
@@ -36,7 +40,7 @@ from ...application.single_fit import (
     parameter_info,
 )
 from ...application.fit_nxcansas import fit_curves, write_curves
-from ..views.step_widgets import fit_to_rows, show_line
+from ..views.step_widgets import fold_rows, show_line
 from .method_hint import note_text
 from . import predict_texts
 from .session import path_name
@@ -49,6 +53,17 @@ PLOT_FILTER = "PNG image (*.png);;SVG vector (*.svg);;PDF (*.pdf)"
 SAVE_DATA_FILTER = "CSV (*.csv);;NXcanSAS (*.h5)"
 """Save Data and Fit: the table with every term, or NXcanSAS for SasView and other NeXus programs."""
 BY_NUMBER = "Sizes by number | by intensity: {values}"
+WHICH_R = ("Which radius to report: R of the table, {meanings}, with its interval, the size law and its width. The two "
+           "means above describe the same sizes for comparison: by number as a microscope counts, by intensity "
+           "(weighted by V²) as the curve sees them.")
+R_MEANING = {"gaussian": "the mean by number", "lognormal_median": "the median by number",
+             "schulz": "the mean by number", "intensity_gauss": "the centre of the distribution by intensity",
+             "number_gauss": "the mean by number", "lognormal": "the mean by number"}
+"""What the fitted R of each size law is (``manual_sizes.LABELS``)."""
+LEAST_SQUARES_TIP = "The refined value, the one Model uses. Report it with its 68 % interval (Fit details…)."
+MEDIAN_TIP = ("Posterior median: the middle of the values that describe the curve about as well; hover over a value "
+              "for its central 68 % interval. Far from the least-squares value, the curve pins the value down "
+              "poorly: report the interval, not the value alone.")
 
 
 def _item(text: str, tip: str = "") -> QTableWidgetItem:
@@ -75,8 +90,8 @@ def start_folder(*folders) -> Path:
 
 
 def write_plot(item, path) -> None:
-    """A pyqtgraph plot as PNG (1600 px wide) or SVG, on the light plot palette in either theme (a figure for
-    paper and slides); ``OSError`` when the file could not be written."""
+    """A pyqtgraph plot as a one-column figure — PNG or TIFF at 600 dpi, SVG or PDF — on the light plot palette in
+    either theme (``plot_export.export_plot``); ``OSError`` when the file could not be written."""
     from src.gimap.app.presentation.components.plot_export import export_plot
 
     export_plot(item, path)
@@ -185,6 +200,7 @@ class FitResultsMixin:
         self.parameters_table.horizontalHeaderItem(2).setToolTip(tr(PLUS_HEADER_TIP))
         self.solutions_table.setHorizontalHeaderLabels(["#", tr("model"), "R (nm)", "D (nm)", "χ²", "p"])
         self.use_solution_button.clicked.connect(self.use_selected_solution)
+        self.globals_toggle.toggled.connect(lambda _shown: self._fold_globals())
         self.solutions_table.cellDoubleClicked.connect(lambda _row, _column: self.use_selected_solution())
         self.solutions_table.itemSelectionChanged.connect(
             lambda: self.use_solution_button.setEnabled(self.solutions_table.currentRow() >= 0))
@@ -202,6 +218,8 @@ class FitResultsMixin:
     def _state_text(result) -> str:
         if getattr(result, "start_kept", False):  # nothing tried was better than the start: not a minimum found
             return tr("did not improve on the start values")
+        if caution(result) == POOR_FIT:
+            return tr("Optimizer converged · poor fit")
         return tr("converged") if result.converged else tr("stopped") if result.stopped else tr("not converged")
 
     @staticmethod
@@ -218,6 +236,8 @@ class FitResultsMixin:
     @classmethod
     def _rail_quality(cls, result) -> str:
         """The Fit row of the rail: “χ²ᵣ 1.39 · converged”."""
+        if caution(result) == POOR_FIT:
+            return tr("poor fit") + f" · χ²ᵣ {result.chi2_reduced:.3g}"
         return trf("{chi} {value} · {state}", chi=cls._chi_name(result), value=f"{result.chi2_reduced:.3g}",
                    state=cls._state_text(result))
 
@@ -229,6 +249,8 @@ class FitResultsMixin:
             and session.solutions_are_current() else None
         if best is not None and best.points and best.points[0] != best.points[1]:
             return trf("{fitted} of {given} points fitted", fitted=best.points[0], given=best.points[1])
+        if session.result is None and not session.solutions:
+            return trf("{points} points in range", points=count)
         return tr("{points} points fitted").format(points=count)
 
     def render_results(self) -> None:
@@ -261,9 +283,8 @@ class FitResultsMixin:
                 self.quality_label.setText(tr("Needs attention") + " · " + current.label)
             self.warnings_label.setText("\n".join(self.posterior_lines() + search_note))
             self.warnings_label.setToolTip("")
-            stale = tr("Changed after the fit: Fit again") + " · " if old_search else ""
-            show_line(self.step_intro["results"], stale + trf(
-                "{solutions} to compare.", solutions=predict_texts.count_solutions(len(session.solutions))))
+            # The rail and the box below give the count: the line under the heading says only a stale search.
+            show_line(self.step_intro["results"], tr("Changed after the fit: Fit again") if old_search else "")
         elif result is None:
             saved = session.saved_fit
             if saved is None:
@@ -273,6 +294,8 @@ class FitResultsMixin:
                 if saved.quality is not None:
                     metric = "χ²ᵣ" if saved.weighting == "sigma" else "var ln I"
                     text += f" · {metric} {saved.quality:.3g}"
+                if saved.quality_warning:
+                    text += "\n⚠ " + tr(saved.quality_warning)
                 self.quality_label.setText(text)
             self.warnings_label.setText("")
             self.warnings_label.setToolTip("")
@@ -284,6 +307,14 @@ class FitResultsMixin:
             ).format(quality=self._quality_text(result), rmse=f"{result.log_rmse:.3g}", evaluations=result.evaluations,
                      seconds=f"{result.seconds:.1f}", method=tr("Search the ranges") if result.method == "global" else tr("Refine"))
                 + (f"\n{origin}" if origin else ""))
+            if session.curve is not None and session.curve.signed and session.result_selection:
+                fitted_side = session.result_selection[0]
+                self.quality_label.setText(self.quality_label.text() + "\n" + tr(dict(SIDES)[fitted_side]))
+            if not session.result_is_current():
+                self.quality_label.setText("⚠ " + tr("Changed after the fit: Fit again") + "\n" + self.quality_label.text())
+            elif warning := caution(result):
+                self.quality_label.setText(self.quality_label.text() + "\n⚠ " + tr(warning)
+                                           + ("\n" + tr(self.poor_fit_next(result)[0]) if warning == POOR_FIT else ""))
             self._correlated_tip = ""
             self.warnings_label.setText("\n".join(self._size_lines() + self._grazing_lines() + self._warnings(result)
                                                    + search_note))
@@ -318,7 +349,9 @@ class FitResultsMixin:
             lines.append("⚠ " + tr("Strongly correlated, so the data do not separate them (fix one, or read their "
                                    "errors as a range): {pairs}.").format(pairs=shown))
             self._correlated_tip = "\n".join(pairs)
-        if result.weighting == "sigma" and result.chi2_reduced > 3 and not result.stopped:
+        if warning := caution(result):
+            lines.append("⚠ " + tr(warning))
+        elif result.weighting == "sigma" and result.model.weighting == "file" and result.chi2_reduced > 3:
             lines.append("⚠ " + tr("χ²ᵣ well above 1: the model misses features of the curve, or σ is underestimated."))
         other_points = predict_texts.refine_points_line(result, self.session.solutions)
         if other_points:  # Predict left out the points below the network's q window: another χ²ᵣ for the same values
@@ -342,7 +375,12 @@ class FitResultsMixin:
                 text = f"{index}: R {values['R_number_mean_nm']:.3g} nm, σR/R {values['sigma_R_number_rel']:.2g}"
             text += f" | R {values['R_intensity_mean_nm']:.3g} nm, σR/R {values['sigma_R_intensity_rel']:.2g}"
             parts.append(text)
-        return [trf(BY_NUMBER, values="; ".join(parts))] if parts else []
+        if not parts:
+            return []
+        components = self.session.model.components
+        meanings = [tr(R_MEANING.get(component.law, "the mean by number")) for component in components]
+        said = meanings[0] if len(meanings) == 1 else "; ".join(f"{i}: {m}" for i, m in enumerate(meanings, start=1))
+        return [trf(BY_NUMBER, values="; ".join(parts)), trf(WHICH_R, meanings=said)]
 
     def _grazing_lines(self) -> list[str]:
         """q₊R of the spheres, as information (the range of each sphere model is in the Physics Manual)."""
@@ -372,7 +410,8 @@ class FitResultsMixin:
         self.parameters_table.setColumnHidden(3, predicted is None)
         self.parameters_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeToContents)
         self.parameters_table.horizontalHeaderItem(1).setText(tr("least-squares\nvalue") if predicted else tr("value"))
-        self.parameters_table.horizontalHeaderItem(3).setToolTip(tr("Posterior median. Hover over a value for its central 68 % interval."))
+        self.parameters_table.horizontalHeaderItem(1).setToolTip(tr(LEAST_SQUARES_TIP) if predicted else "")
+        self.parameters_table.horizontalHeaderItem(3).setToolTip(tr(MEDIAN_TIP))
         for path, parameter in self.session.model.parameters():
             if self._unused(path, parameter):
                 continue  # an unused term (no resolution peak, no background, spheres at q_z = 0)
@@ -402,7 +441,12 @@ class FitResultsMixin:
             interval = (fit_names.interval_text(sampled["median"], sampled["low68"], sampled["high68"])
                         if sampled and "low68" in sampled else "")
             self.parameters_table.setItem(line, 3, _item(median, interval))
-        fit_to_rows(self.parameters_table)  # every row shown: only the step's page scrolls
+        self._fold_globals()
+
+    def _fold_globals(self) -> None:
+        """Every row shown but the background and resolution ones, which fold under a toggle; the page scrolls."""
+        rows = [line for line, path in enumerate(self._row_paths) if path[0] == "globals"]
+        fold_rows(self.parameters_table, self.globals_toggle, rows, trf("Background and resolution ({n})", n=len(rows)))
 
     def _fill_solutions(self) -> None:
         solutions = self.session.solutions
@@ -457,19 +501,17 @@ class FitResultsMixin:
         line = self.solutions_table.currentRow()
         if not 0 <= line < len(self.session.solutions):
             return
-        solution, solutions = self.session.solutions[line], list(self.session.solutions)
-        self.session.result = None
-        self.session.refined_from = None
-        self.set_model(solution.model, message=lambda: tr(  # named in the language of when it is said
-            "{model} is in Model (Undo brings the previous one back).").format(model=numbered_labels(solutions)[line]),
-            label=("solution {number} in Model", {"number": line + 1}))
-        self.session.model_from = line
+        solutions = list(self.session.solutions)
+        self.session.use_solution(line)
+        self._model_changed(editor=True)
+        self._status(lambda: tr("{model} is in Model (Undo brings the previous one back).").format(
+            model=numbered_labels(solutions)[line]), "ok")
 
     # -- save -------------------------------------------------------------------------------
 
     def _save_path(self, title: str, name: str, filters: str):
         """Asks where to save, starting in the folder of the last save, else of the last curve opened, else
-        of this curve, else the home folder (Save Plot and Save Model also work with no curve)."""
+        of this curve, else the home folder (Save Model works without a curve)."""
         curve = self.session.curve
         folder = start_folder(self._remembered("save_folder"), self._remembered("folder"),
                               InSituSourceFrame.from_token(curve.path).path.parent
@@ -484,11 +526,16 @@ class FitResultsMixin:
         return (source_stem(curve.path) if curve.path else Path(curve.name).stem) if curve is not None else "fit"
 
     def export_data_dialog(self, path=None):
+        if self.reviewing_unit() or not self.commit_fit_inputs():
+            return None
         data = self._data()
         if data is None or not data.q.size:
             self._status(tr("Open a curve first."), "warning")
             return None
-        path = path or self._save_path("Save Curve and Parameters…", f"{self._stem()}_fit.csv", SAVE_DATA_FILTER)
+        if not path:
+            folder = self._curve_folder(self.session.curve)
+            prefix = folder.replace("/", "_") + "_" if folder else ""
+            path = self._save_path("Save Curve and Parameters…", f"{prefix}{self._stem()}_fit.csv", SAVE_DATA_FILTER)
         if not path:
             return None
         names, table = export_table(self.session.model, data)
@@ -497,6 +544,7 @@ class FitResultsMixin:
                             result=self.session.result if self.session.result_is_current() else None,
                             excluded=self.session.excluded, curve_table=(names, table))
         record.update(self.solutions_record(record))
+        record["displayed_model_state"] = model_state(self.session)
         saved = self.session.saved_fit
         if saved is not None:
             record["parent_fit_record"] = {"path": str(saved.path), "sha256": saved.sha256}
@@ -516,17 +564,30 @@ class FitResultsMixin:
 
     def export_plot_dialog(self, path=None):
         """The plot with its residuals as one figure (``figure_export.py``): PNG, SVG or PDF."""
-        path = path or self._save_path("Save Plot", f"{self._stem()}_fit.png", PLOT_FILTER)
+        if self.reviewing_unit():
+            return None
+        if self.session.curve is None:
+            self._status(lambda: tr("Open a curve to save a plot. For parameters alone, choose Save → Model…"), "warning")
+            return None
+        if not self.commit_fit_inputs():
+            return None
+        state = model_state(self.session)
+        suffix = {"unfitted": "trial", "fitted": "fit"}.get(state, state)
+        path = path or self._save_path("Save Plot", f"{self._stem()}_{suffix}.png", PLOT_FILTER)
         if not path:
             return None
         return self.write_figure(path)
 
     def save_model_dialog(self, path=None):
+        if self.reviewing_unit() or not self.commit_fit_inputs():
+            return None
         path = path or self._save_path("Save Model", f"{self._stem()}_model.json", "Fit model (*.json)")
         if not path:
             return None
         try:
-            write_text_whole(path, json.dumps(model_to_dict(self.session.model), indent=2))
+            record = model_to_dict(self.session.model)
+            record.update(record_type="model_preset", displayed_model_state=model_state(self.session))
+            write_text_whole(path, json.dumps(record, indent=2))
         except OSError as exc:
             return self._save_failed(exc)
         self._status(lambda: tr("Saved {name}.").format(name=Path(path).name), "ok", action=folder_action(path))

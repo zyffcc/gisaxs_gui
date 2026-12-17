@@ -30,6 +30,8 @@ def _measurement_text(measured, kind):
         lines.append(f"{tr(names.get(method, 'Estimate'))}  {_estimate_text(measured)}")
         if measured.get("origin") == "automatic" and not measured.get("significant"):
             lines.append(tr("Below the automatic threshold."))
+        elif not measured.get("significant"):
+            lines.append(tr("Within 3σ of 0°: not applied. Enter ψ to use it."))
     elif method == "unsupported fibre tilt":
         lines.append(tr("The rings show a fibre tilt without an independently resolved surface tilt."))
     elif method == "disagreement":
@@ -172,7 +174,7 @@ class SampleRollMixin:
                 result, incidence = results
                 record = dict(result.as_dict(), origin="measured", path=str(analysis.path), frame_index=analysis.frame_index,
                               summed_frames=[[str(path), index] for path, index in analysis.summed_frames])
-                if result.deg is not None:
+                if result.significant:  # as the automatic analysis: a ψ within 3σ of 0° is not applied
                     model.set_sample_roll(result.deg, record)
                 reference, source = nominal_incidence(analysis)
                 estimates = incidence.as_dict()
@@ -184,7 +186,7 @@ class SampleRollMixin:
                     analysis, estimates, origin="measured", reference_deg=reference, reference_source=source,
                     applied_deg=applied, decision=decision))
                 self.run_analysis()
-                if result.deg is None:
+                if not result.significant:
                     self._roll_attempt = record
             self._sync_sample_roll_widgets()
 
@@ -194,6 +196,6 @@ class SampleRollMixin:
             self._status(trf("Could not measure ψ and αi. {error}", error=tr(message)), "warning")
 
         self.tasks.submit("sample-roll", lambda: measure_frame_angles(
-            analysis, model.frames, use_resolved_roll=True, critical_angle_deg=request.yoneda_critical_deg,
+            analysis, model.frames, critical_angle_deg=request.yoneda_critical_deg,
             yoneda_material=request.yoneda_material),
                           on_done=measured, on_error=failed)

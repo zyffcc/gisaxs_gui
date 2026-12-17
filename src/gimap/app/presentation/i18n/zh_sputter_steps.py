@@ -28,13 +28,14 @@ SPUTTER_STEPS_ZH = {
         "连成一片的膜上起伏的间距（组成它的晶粒的中心距）：是膜表面的横向相关长度，不是分开颗粒的间距。",
     # -- the export (export_flow.py, application/client.py) ------------------------------------------------------------
     "Export…": "导出…",
-    "Write the result shown for a paper or a talk: figures as PDF, SVG and PNG (300 dpi), the solution shown in each "
-    "window as a CSV with units, every solution, and a methods text with this run's numbers.":
-        "把显示的结果写成可用于论文或报告的文件：图（PDF、SVG 和 300 dpi 的 PNG）、每个时间窗显示的解（带单位的 CSV）、"
-        "全部解，以及带本次运行数字的方法说明。",
-    "Choose the Folder for the Export": "选择导出到的文件夹",
+    "Export all time windows. Extra times are in on_demand.csv. Scan figures as PDF, SVG and PNG (300 dpi), "
+    "scan solutions as CSV and a methods text.":
+        "导出所有时间窗。按需时间窗另存为 on_demand.csv。原扫描包含 PDF、SVG、300 dpi PNG 图、CSV 解表和方法说明。",
+    "Export All Time Windows": "导出所有时间窗",
     "Exporting {scan}…": "正在导出 {scan}…",
-    "Exported {count} files to {folder}": "已导出 {count} 个文件到 {folder}",
+    "All time windows · {count} files saved to {folder}": "已导出所有时间窗，共 {count} 个文件，位置 {folder}",
+    "All time windows · extra times in on_demand.csv · {count} files saved to {folder}":
+        "按需时间窗见 on_demand.csv。全部时间窗共 {count} 个文件，位置 {folder}",
     "This analysis package cannot export (it is older than the export): update GIMaP or choose a newer package.":
         "这个分析包不能导出（它早于导出功能）：请更新 GIMaP，或选择较新的分析包。",
     "The export stopped with an error; its last lines are under Details.": "导出出错停止；最后几行在“详情”里。",

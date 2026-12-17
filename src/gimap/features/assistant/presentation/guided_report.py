@@ -33,6 +33,7 @@ from ..application import (
     ring_overlays,
     series_markdown,
 )
+from ..application.report_numbers import gisaxs_chi2
 from ..application.gisaxs_choice import chance, population_values
 from ..application.run_record import run_record
 from ..application.report_language import CHINESE, ENGLISH, heading
@@ -54,7 +55,7 @@ CAPTIONS = {
     "giwaxs": (
         "The q map of the analysed frames with the analysed rings: white = measured, orange = in a shadow, "
         "red dashed = not measured.",
-        "I(q) of the whole detector with the peaks: red dashed = reliable, grey dotted = flagged (spike, halo, weak).",
+        "Whole-detector I(q). Red dashed peaks are eligible for ring analysis. Grey dotted peaks are excluded. Check fit warnings in the table.",
     ),
     "gisaxs": (
         "The q map (q∥–qz, log intensity) of the analysed frames.",
@@ -127,6 +128,8 @@ def report_html(
     procedure = procedure or procedure_of(report)
     title = title or TITLES.get(procedure, f"{procedure.upper()} report")
     q_caption, curve_caption = captions or CAPTIONS.get(procedure, CAPTIONS["giwaxs"])
+    if procedure == "giwaxs" and not report.get("peaks") and curve_caption == CAPTIONS["giwaxs"][1]:
+        curve_caption = "Whole-detector I(q)."
     if procedure == "gisaxs" and curve_caption == CAPTIONS["gisaxs"][1]:
         _, solution = chosen_solution((report.get("gisaxs") or {}).get("fit"))
         if fit_names.weight_key(solution or {}) == "bic_weight":
@@ -218,7 +221,7 @@ def fit_png(report: dict, width: int = 1000) -> Optional[bytes]:
         axes.loglog(q[fitted], model[fitted], "-", color=FIT_COLOURS[1], linewidth=1.4,
                     label=f"{which}: {name}{detail} ("
                     + (f"{weight}, " if weight else "")
-                    + f"χ²ᵣ {float(top.get('chi2') or 0):.3g})" + (f" ⚠ {bounds}" if bounds else ""))
+                    + f"χ²ᵣ {gisaxs_chi2(top.get('chi2'))})" + (f" ⚠ {bounds}" if bounds else ""))
     axes.set_xlabel("|qy| (Å⁻¹)")
     axes.set_ylabel("Intensity")
     axes.set_title(str(fit.get("curve") or "horizontal cut"), fontsize=9)
@@ -228,7 +231,7 @@ def fit_png(report: dict, width: int = 1000) -> Optional[bytes]:
     return buffer.getvalue()
 
 
-def report_page(report: dict, start_report: Optional[dict], automation: Callable[[], object]) -> str:
+def report_pictures(report: dict, automation: Callable[[], object]):
     """The web page, with the pictures drawn on the GUI thread (``AnalyzeAutomation`` for the frame's own)."""
     procedure = procedure_of(report)
     rings = ring_overlays(report)
@@ -259,6 +262,11 @@ def report_page(report: dict, start_report: Optional[dict], automation: Callable
         except Exception:
             pictures["curve"] = None
         captions[1] = GISAXS_CUT_CAPTION
+    return procedure, pictures, captions
+
+
+def report_page(report: dict, start_report: Optional[dict], automation: Callable[[], object], *, rendered=None) -> str:
+    procedure, pictures, captions = rendered or report_pictures(report, automation)
     return report_html(report, report_markdown(report, start_report), procedure=procedure,
                        captions=(captions[0], captions[1]), **pictures)
 

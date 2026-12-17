@@ -297,3 +297,15 @@ def test_tools_explain_what_is_missing_instead_of_guessing() -> None:
     images = ToolCatalog(FakeWorkbench(), AnalysisGoals(goals=("peaks",), allow_images=True), RunResults())
     shown = images.execute(call("view_preview"))
     assert shown.content[0]["type"] == "image" and shown.content[0]["source"]["media_type"] == "image/png"
+
+
+def test_first_request_exposes_the_paths_and_instructions_named_in_the_notice():
+    llm = ScriptedLlm([turn(report(("peaks", "done")))])
+    workbench = FakeWorkbench()
+    goals = AnalysisGoals(goals=("peaks",), instructions="check this sample", standing_instructions="lab note")
+    _task(llm, workbench)(goals)
+    request = llm.requests[0]
+    content = request["messages"][0]["content"]
+    assert all(item in content for item in (goals.instructions, goals.standing_instructions,
+                                           workbench.status()["path"], "geometry", "curves"))
+    assert not any(tool["name"] == "view_preview" for tool in request["tools"])

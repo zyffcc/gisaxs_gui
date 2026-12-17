@@ -99,10 +99,14 @@ def stated_angle(metadata: dict) -> float | None:
 
 def frame_time(metadata: dict) -> float | None:
     """When the exposure ended: the file's time when the header's agrees with it, else the header's, else the file's."""
+    return _frame_clock(metadata)[0]
+
+
+def _frame_clock(metadata: dict) -> tuple[float | None, str]:
     stamped, written = (stamp_seconds(str(metadata.get(key) or "")) for key in ("timestamp", "file_time"))
-    if stamped is not None and written is not None:
-        return written if abs(stamped - written) <= TIMES_AGREE_S else stamped
-    return stamped if stamped is not None else written
+    if written is not None and (stamped is None or abs(stamped - written) <= TIMES_AGREE_S):
+        return written, "file_time"
+    return stamped, "timestamp" if stamped is not None else ""
 
 
 def facts(image: DetectorImage, path: str, fallback_deg: float, *, digest: bool = True) -> FrameFacts:
@@ -118,8 +122,11 @@ def facts(image: DetectorImage, path: str, fallback_deg: float, *, digest: bool 
         seconds = math.nan
     monitors = metadata.get("side_monitors")
     monitors = {str(k): float(v) for k, v in monitors.items()} if isinstance(monitors, dict) else {}
-    return FrameFacts(str(path), alpha, source, seconds if math.isfinite(seconds) and seconds > 0 else 1.0,
-                      frame_time(metadata), (sha256_of(path) or "") if digest else "", monitors)
+    assumed = not (math.isfinite(seconds) and seconds > 0)
+    end, source_clock = _frame_clock(metadata)
+    return FrameFacts(str(path), alpha, source, 1.0 if assumed else seconds,
+                      end, (sha256_of(path) or "") if digest else "", monitors, exposure_assumed=assumed,
+                      end_time_source=source_clock)
 
 
 class FrameReader:

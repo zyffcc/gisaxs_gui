@@ -1,6 +1,6 @@
 """The substrate and the options of the analysis: shown, changed, remembered.
 
-A change is used at once: the run is analysed again with it (a moment later, so that typing a number does it once).
+Changing analysis parameters restarts the run after typing stops. A new record destination keeps the current run.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from PyQt5.QtCore import QSignalBlocker, Qt, QTimer
 from PyQt5.QtWidgets import QFileDialog
 
 from src.gimap.app.presentation.components import show_toast
+from src.gimap.app.presentation.components.spin_input import replace_placeholder_on_click
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ..application.models import RunSettings
@@ -34,6 +35,7 @@ class OptionsMixin:
             self.settings = self.settings.with_values({key: saved.get(key) for key in REMEMBERED})
             last = saved.get("folder")
             self._last_folder = last if isinstance(last, str) else ""
+        replace_placeholder_on_click(self.sum_spin, self.context_spin, first_click=True)
         self._options_timer = QTimer(self)
         self._options_timer.setSingleShot(True)
         self._options_timer.setInterval(DELAY_MS)
@@ -52,7 +54,7 @@ class OptionsMixin:
         self.mask_button.clicked.connect(lambda: self.choose_mask())
         self.mask_clear.clicked.connect(lambda: self.change(mask=""))
         self.record_button.clicked.connect(lambda: self.choose_record_folder())
-        self.record_clear.clicked.connect(lambda: self.change(record_folder=""))
+        self.record_clear.clicked.connect(lambda: self._set_record_folder(""))
         self.network_button.clicked.connect(lambda: self.install_network())
 
     def _fold_options(self, shown: bool) -> None:
@@ -120,24 +122,62 @@ class OptionsMixin:
         if path:
             self.change(mask=path)
 
+    def save_record_copy(self) -> None:
+        analysis = self.analysis
+        if analysis is None or not analysis.stopped or analysis.keeper is None:
+            return
+        folder = QFileDialog.getExistingDirectory(self, tr("Save a Copy of This Record…"),
+                                                  self.settings.record_folder or self._last_folder)
+        if not folder or self.analysis is not analysis:
+            return
+        try:
+            saved = analysis.keeper.save_copy(Path(folder))
+        except (ValueError, OSError) as exc:
+            self.say(lambda reason=str(exc): trf("The record cannot be written: {reason}", reason=reason), "warning")
+            return
+        message = "Record copied to {folder}" if analysis.finished else "Partial record saved in {folder}"
+        show_toast(self.window(), lambda: trf(message, folder=saved.name), level="ok" if analysis.finished else "info",
+                   action=("Open Folder", lambda: self.open_path(saved)))
+
     def choose_record_folder(self, folder: str = "") -> None:
         """Another folder for the records: what could not be written yet is written there, and nothing starts again."""
+        analysis = self.analysis
         folder = folder or QFileDialog.getExistingDirectory(
             self, tr("Choose a Folder for the Records"), self.settings.record_folder or self._last_folder)
+        if analysis is not self.analysis:
+            return
+        keeper = analysis.keeper if analysis is not None else None
         if not folder:
+            if keeper is not None and keeper.problem:
+                self._record_problem()
             return
-        keeper = self.analysis.keeper if self.analysis is not None else None
-        if keeper is None or not keeper.problem:
-            self.change(record_folder=folder)
-            return
-        keeper.move_to(Path(folder))
-        self._told_record = keeper.problem
-        if keeper.problem:
-            self._record_problem()
-            return
+        self._set_record_folder(folder)
+
+    def _set_record_folder(self, folder: str) -> None:
+        analysis = self.analysis
+        keeper = analysis.keeper if analysis is not None else None
+        if keeper is not None:
+            destination = default_folder(self.folder, folder)
+            reason = keeper.move_to(destination)
+            self._told_record = keeper.problem
+            if keeper.problem:
+                self._record_problem()
+                return
+            if reason:
+                self.say(lambda: trf("Could not change the record folder. Keeping the previous one. {reason}",
+                                     reason=reason), "warning")
+                return
+        self._dismiss_record_notice()
         self.settings = replace(self.settings, record_folder=folder)
         self.remember_options()
         self.refresh_run()
+        if keeper is not None and analysis.stopped:
+            self._tell_record()
+        elif keeper is not None and keeper.folder is not None:
+            saved = keeper.folder
+            show_toast(self.window(), lambda: trf("Recording continues in {folder}. No restart.",
+                                                 folder=saved.name), level="ok",
+                       action=("Open Folder", lambda: self.open_path(saved)))
 
     def install_network(self, path: str = "") -> None:
         path = path or QFileDialog.getOpenFileName(self, tr("Install a Network"), "", tr("Networks (*.npz)"))[0]

@@ -19,10 +19,11 @@ from src.gimap.app.presentation.components.table_copy import enable_table_copy
 from src.gimap.app.presentation.i18n import current_language, tr, trf
 from src.gimap.app.presentation.theme import theme_manager
 from src.gimap.shared.numbers import format_number
-from src.gimap.shared.orientation_notes import coverage_warning, orientation_notes
+from src.gimap.shared.orientation_notes import POLE_DIAGNOSTIC, POLE_RESULT, coverage_warning, orientation_notes
 
 from ..application import herman_texts
-from ..application.pipeline_phases import pole_estimate
+from ..application.pipeline_phases import POLE_NEXT, pole_estimate
+from ..application.pipeline_report import FLAG_WORDS
 from ..application.report_numbers import peak_value
 from .guided_words import words
 
@@ -32,13 +33,14 @@ PEAK_COLUMNS = (
     ("d (Å)", "The lattice spacing of this reflection: d = 2π / q."),
     ("FWHM (Å⁻¹)", "The width of the fitted peak (full width at half maximum). It includes the instrument's "
                    "broadening."),
-    ("trust", "Whether this is a crystal peak: spikes (one hot pixel, a streak or a flat-topped box from one detector "
-              "row), broad halos (amorphous "
-              "order) and weak peaks are flagged."),
+    ("trust", "✓ means no peak warnings. Hover over ⚠ or select the peak and open Fit details to see what to check."),
     ("size (nm)", "Scherrer: L = 2π·0.9 / FWHM. The instrument's broadening is not removed, so it is a lower "
                   "bound (≥) of the crystallite size."),
     ("in-/out-of-plane", "The net intensity per pixel at this q in the out-of-plane sector (χ ≈ 0°, along the "
-                         "surface normal) compared with the in-plane sector (χ ≈ ±90°)."),
+                         "surface normal) compared with the in-plane sector (χ ≈ ±90°). OOP: mainly out-of-plane; "
+                         "IP: mainly in-plane; both: alike in the two; OOP* or IP*: only that sector could be "
+                         "measured (the other is shadowed or off the detector), so nothing is compared; neither: "
+                         "seen in neither sector; n/a: not measured at this q, or the sectors cannot be compared."),
 )
 """The full name of every column of the peak table and how its value is obtained (the header tooltips).
 The verdict first, the orientation last (the column that stretches)."""
@@ -124,38 +126,54 @@ def compact_trust(caveat: str, at_edge: bool = False) -> str:
     return "⚠ " + next((tr(short) for start, _verdict, short in TRUST_WORDS if caveat.startswith(start)), tr("check"))
 
 
+def _peak_review(peak):
+    """One short reason in the cell, all checks in its tooltip."""
+    caveat = str(peak.get("caveat") or "")
+    flags = peak.get("flags") or ()
+    reasons = [tr(caveat)] if caveat else []
+    reasons.extend(tr(EDGE_NOTE if flag == "at_edge" else FLAG_WORDS.get(flag, flag)) for flag in flags)
+    if caveat or not flags:
+        verdict, short = trust(caveat), compact_trust(caveat)
+    elif "at_edge" in flags:
+        verdict, short = tr(EDGE_VERDICT), compact_trust("", True)
+    else:
+        labels = (("poor_fit", "poor fit"), ("overlap", "overlap"), ("resolution_limited", "bin limit"))
+        verdict = next((tr(label) for flag, label in labels if flag in flags), tr("check"))
+        short = "⚠ " + verdict
+    return (verdict, "\n".join(reasons)), short
+
+
 def peak_rows(peaks: list[dict]) -> list[list]:
     """The full words of every cell of the peak table (``PEAK_COLUMNS``), each with its whole sentence."""
-    rows = []
+    return [row for row, _short in _peak_rows(peaks)]
+
+
+def _peak_rows(peaks):
     for peak in peaks:
         size = peak.get("size_nm")
         orientation = str(peak.get("orientation") or "")
-        caveat = str(peak.get("caveat") or "")
         size_text = "—" if size is None else ("≥ " if peak.get("size_is_lower_bound") else "") + format_number(
             size, peak.get("size_err_nm"), compact=True)
-        at_edge = not caveat and "at_edge" in (peak.get("flags") or ())
-        rows.append([
+        review, short = _peak_review(peak)
+        yield [
             *(peak_value(peak, key, compact=True) for key in ("q", "d_A", "fwhm")),
-            (tr(EDGE_VERDICT), tr(EDGE_NOTE)) if at_edge else (trust(caveat), tr(caveat) if caveat else ""),
+            review,
             (size_text, tr(str(peak.get("size_note") or ""))),
             (short_orientation(orientation), tr(orientation)),
-        ])
-    return rows
+        ], short
 
 
 def peak_cells(peaks: list[dict]) -> list[list]:
     """The compact peak table: numbers, ✓ or ⚠ and a word (coloured), OOP / IP …; every cell's tooltip is its
     full words and sentence (``peak_rows``)."""
     cells = []
-    for peak, full in zip(peaks, peak_rows(peaks)):
-        caveat = str(peak.get("caveat") or "")
-        at_edge = not caveat and "at_edge" in (peak.get("flags") or ())
+    for peak, (full, short) in zip(peaks, _peak_rows(peaks)):
         verdict, why = full[3]
         size, size_note = full[4]
         words, sentence = full[5]
         cells.append([
             full[0], full[1], full[2],
-            (compact_trust(caveat, at_edge), _joined(verdict, why), "warning" if caveat or at_edge else "success"),
+            (short, _joined(verdict, why), "warning" if why else "success"),
             (size, size_note),
             (compact_orientation(str(peak.get("orientation") or "")), _joined(words, sentence)),
         ])
@@ -239,25 +257,25 @@ def ring_summary(ring: dict) -> tuple[str, str]:
     details = [words(text) for text in (ring.get("reason"), ring.get("texture"), *(ring.get("notes") or ())) if text]
     details.extend(orientation_notes(ring.get("orientation_settings") or {}, pole.get("systematics") or {}, trf))
     if pole:
-        if reasons and (ring.get("herman") is None or coverage_warning(pole.get("systematics") or {})):
+        if reasons:
             headline += "\n" + trf("Pole fit not determined ({reasons}).", reasons=reasons)
-        if pole.get("ok"):
-            headline += "\n" + trf("Pole f = {f}, oriented fraction = {fraction}. 1 − φ is conditional on the background b.",
-                                    f=pole_estimate(pole, "herman"), fraction=pole_estimate(pole, "oriented_fraction"))
+            if ring.get("herman") is not None:
+                headline += " " + tr(POLE_NEXT)
+        if pole.get("ok"):  # a fit that fails the quality criteria gives diagnostic estimates (Physics 7.11)
+            template = POLE_DIAGNOSTIC if reasons else POLE_RESULT
+            headline += "\n" + trf(template, f=pole_estimate(pole, "herman"),
+                                    fraction=pole_estimate(pole, "oriented_fraction"))
     return headline, "\n".join(details)
 
 
 def _measured_summary(ring: dict, reasons: str) -> str:
     q = f"{ring.get('q'):.4g}"
     texture = words(ring.get("texture"))
-    texts = herman_texts(ring, stat_label=tr("stat"))
+    texts = herman_texts(ring, stat_label=tr("stat"), word=tr)
     if texts is not None:
         warning = coverage_warning((ring.get("pole_figure") or {}).get("systematics") or {}, trf)
         if warning:
             return trf("Ring q ≈ {q} Å⁻¹: {reason}", q=q, reason=warning) + "\n" + trf("Measured f = {value}", value=texts["f"])
-        if reasons:
-            return trf("Ring q ≈ {q} Å⁻¹: pole fit not determined ({reasons}). Measured f = {f}",
-                       q=q, reasons=reasons, f=texts["f"])
         return trf("Ring q ≈ {q} Å⁻¹: f = {f} — {texture}", q=q, f=texts["f"], texture=texture)
     covered = ring.get("weighted_coverage")
     if covered is not None and "is measured at this q" in str(ring.get("reason") or ""):
@@ -394,6 +412,11 @@ def peak_table(peaks: list[dict], parent: QWidget, name: str = "guidedPeakTable"
         copy_headers = copy_headers[:3] + [full for full, _tip in ASSIGNMENT_COLUMNS] + copy_headers[3:]
         numbers = tuple(column if column < 3 else column + 3 for column in PEAK_NUMBERS) + (5,)
     widget = table(headers, cells, parent, name, numbers=numbers, row_numbers=False, copy_headers=copy_headers)
+    # Keep the warning beside q in a narrow pane. Only move the visual section:
+    # copying a row retains the established order and full headers with units.
+    header = widget.horizontalHeader()
+    trust = next(index for index, (name, _tip) in enumerate(headers) if name == "trust")
+    header.moveSection(header.visualIndex(trust), 1)
     widget.setProperty("gimapCompactTable", True)
     return widget
 

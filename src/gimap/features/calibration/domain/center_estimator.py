@@ -86,8 +86,8 @@ def _beamstop_proposals(source_data: np.ndarray) -> list[CenterProposal]:
     return proposals[:3]
 
 
-def _profile_sharpness(signal: np.ndarray, valid: np.ndarray, x: float, y: float) -> float:
-    profile = calculate_radial_profile(signal, valid, x, y)
+def _profile_sharpness(signal: np.ndarray, valid: np.ndarray, x: float, y: float, scale) -> float:
+    profile = calculate_radial_profile(signal, valid, x, y, scale=scale)
     smooth = gaussian_filter1d(profile.intensity, 1.1)
     usable = (profile.counts >= 3) & (profile.coverage >= 0.015)
     if usable.sum() < 15:
@@ -107,6 +107,7 @@ def _concentric_arc_proposals(
     signal: np.ndarray,
     valid: np.ndarray,
     stride: int,
+    scale=(1., 1.),
 ) -> list[CenterProposal]:
     """Estimate centers from partial powder arcs, including off-detector centers.
 
@@ -134,6 +135,11 @@ def _concentric_arc_proposals(
     smooth = cv2.GaussianBlur(source, (0, 0), 1.0)
     grad_x = cv2.Sobel(smooth, cv2.CV_32F, 1, 0, ksize=3)
     grad_y = cv2.Sobel(smooth, cv2.CV_32F, 0, 1, ksize=3)
+    # The gradient of a ring in array coordinates is proportional to
+    # (dx * pitch_x**2, dy * pitch_y**2). Vote along its radius in the array.
+    if scale != (1., 1.):
+        grad_x /= scale[0] ** 2
+        grad_y /= scale[1] ** 2
     magnitude = np.hypot(grad_x, grad_y)
     signal_cutoff = float(np.percentile(source[eroded], 94.0))
     gradient_cutoff = float(np.percentile(magnitude[eroded], 75.0))
@@ -199,7 +205,7 @@ def _concentric_arc_proposals(
         y = 0.5 * (y_edges[row] + y_edges[row + 1])
         if any(np.hypot(x - old_x, y - old_y) < 1.7 * bin_size for old_x, old_y, _, _ in provisional):
             continue
-        sharpness = _profile_sharpness(signal, valid, x, y)
+        sharpness = _profile_sharpness(signal, valid, x, y, scale)
         provisional.append((x, y, vote, sharpness))
         # Weak, highly partial rings often form a lower-vote but much sharper
         # mode than detector seams. Keep enough modes for the independent
@@ -225,7 +231,7 @@ def _concentric_arc_proposals(
         for offset_y in (-bin_size, 0.0, bin_size):
             for offset_x in (-bin_size, 0.0, bin_size):
                 trial_x, trial_y = x + offset_x, y + offset_y
-                trial_score = _profile_sharpness(signal, valid, trial_x, trial_y)
+                trial_score = _profile_sharpness(signal, valid, trial_x, trial_y, scale)
                 if trial_score > best[0]:
                     best = (trial_score, trial_x, trial_y)
         refined.append((best[1], best[2], vote, best[0]))
@@ -253,6 +259,7 @@ def estimate_center_candidates(
     metadata_center: tuple[float, float] | None = None,
     max_preview_pixels: int = 180_000,
     source_data: np.ndarray | None = None,
+    scale=(1., 1.),
 ) -> list[CenterProposal]:
     height, width = analysis.signal.shape
     stride = max(1, int(np.ceil(np.sqrt(analysis.signal.size / max_preview_pixels))))
@@ -264,7 +271,7 @@ def estimate_center_candidates(
     arc_proposals = _concentric_arc_proposals(
         analysis.signal[::arc_stride, ::arc_stride],
         analysis.valid[::arc_stride, ::arc_stride],
-        arc_stride,
+        arc_stride, scale,
     )
     proposals.extend(arc_proposals)
     if arc_proposals:
@@ -301,7 +308,7 @@ def estimate_center_candidates(
 
     best_x, best_y, best_score, best_method = seeds[0][0], seeds[0][1], -1e9, "radial sharpness"
     for x, y, method in seeds:
-        score = _profile_sharpness(signal, valid, x, y)
+        score = _profile_sharpness(signal, valid, x, y, scale)
         support = 0.70 if method == "metadata" else (0.20 if method == "180-degree symmetry" else 0.0)
         proposals.append(CenterProposal(x * stride, y * stride, score, method, support))
         if score > best_score:
@@ -315,7 +322,7 @@ def estimate_center_candidates(
             for dx in range(-3, 4):
                 x = float(np.clip(best_x + dx * step, bounds[0], bounds[1]))
                 y = float(np.clip(best_y + dy * step, bounds[2], bounds[3]))
-                score = _profile_sharpness(signal, valid, x, y)
+                score = _profile_sharpness(signal, valid, x, y, scale)
                 if score > local_best[0]:
                     local_best = (score, x, y)
         best_score, best_x, best_y = local_best

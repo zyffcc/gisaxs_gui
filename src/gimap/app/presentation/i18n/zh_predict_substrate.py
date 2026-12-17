@@ -19,6 +19,18 @@ PREDICT_SUBSTRATE_ZH = {
     "four-term DWBA on {substrate}": "{substrate} 上的四项 DWBA",
     "Cut geometry and substrate…": "切线几何与基底…",
     "Cut geometry and substrate": "切线几何与基底",
+    "File: {total} points · With selected halves: {shown}": "文件共 {total} 点 · 按当前两半选项得到 {shown} 点",
+    "Intensity: counts/pixel": "强度：counts/pixel",
+    "Analyze record: αi {angle} · λ {wave}": "分析记录：αi {angle} · λ {wave}",
+    "No Analyze geometry loaded. Check the model settings against this measurement.":
+        "未载入分析几何记录。请对照本次测量核对模型设置。",
+    "Copy αi and λ to model fields": "将 αi 和 λ 填入模型",
+    "Model settings · Check αf and substrate separately": "模型设置 · 请单独核对出射角 αf 和基底",
+    "Both angles are zero. The effective interface model uses qz = 0.":
+        "两个角均为零，等效界面模型使用 qz = 0。",
+    "Single-angle Born term. The model uses αf = 0° even if the exit angle is unknown.":
+        "单角度 Born 项。即使实际出射角未知，模型也按 αf = 0° 计算。",
+    "Single-angle Born term. The model uses αi = 0°.": "单角度 Born 项。模型按 αi = 0° 计算。",
     "Substrate δ": "基底 δ",
     "Substrate β": "基底 β",
     "Incidence angle αi (°)": "入射角 αi（°）",

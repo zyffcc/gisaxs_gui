@@ -18,7 +18,7 @@ import numpy as np
 ANGLE_STEP_DEG = 0.02
 """Frames whose incidence angles differ by less belong to the same angle."""
 BARE_FRAMES_KEPT = 20
-"""Frames of the bare substrate added up per angle (more would not add to its precision)."""
+"""Maximum number of groups per angle. A group can already sum many exposures."""
 SIGNAL_QY, SIGNAL_KZ = (0.1, 1.0), (0.05, 0.3)
 """The cells (nm⁻¹) whose counts say how much more than the bare substrate a frame scatters."""
 
@@ -36,6 +36,9 @@ class FrameFacts:
     """End of the exposure, seconds since the epoch."""
     sha256: str = ""
     monitors: dict = field(default_factory=dict)
+    exposure_assumed: bool = False
+    """No positive duration in metadata. The calculation uses one second."""
+    end_time_source: str = ""
 
 
 @dataclass(frozen=True, eq=False)
@@ -100,7 +103,15 @@ class BareFrames:
         return tuple(sorted(parts[0].alpha_deg for parts in self._parts))
 
     def count(self, alpha_deg: float) -> int:
-        return next((len(p) for p in self._parts if same_angle(p[0].alpha_deg, alpha_deg)), 0)
+        """Individual exposures, including those summed before they reached this collection."""
+        return len(self.frames_at(alpha_deg))
+
+    def frames_at(self, alpha_deg: float) -> tuple[FrameFacts, ...]:
+        """Retained exposures, without recalculating the summed image."""
+        for parts in self._parts:
+            if same_angle(parts[0].alpha_deg, alpha_deg):
+                return tuple(frame for part in parts for frame in part.frames)
+        return ()
 
 
 @dataclass(frozen=True)

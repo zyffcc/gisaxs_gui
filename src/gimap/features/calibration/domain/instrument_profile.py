@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import Optional
 
 from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile
-from src.gimap.shared.geometry.poni import format_poni
+from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS, format_poni
 from src.gimap.shared.geometry.conventions import (
     canonical_from_index_center,
     index_center_from_canonical,
@@ -60,7 +60,11 @@ def calibration_source(result: CalibrationResult) -> str:
         f"calibration {candidate.standard_key} · {result.calibration_timestamp} · "
         f"{result.source_image}"
     )
-    if candidate.distance_sigma_mm is not None:  # the 1σ of the calibration goes wherever the profile is recorded
+    if candidate.manually_adjusted:
+        source += " · manual geometry, unverified"
+    elif candidate.insufficient_support:
+        source += " · unverified geometry, insufficient ring support"
+    if candidate.distance_sigma_mm is not None and not candidate.insufficient_support:  # the 1σ of the calibration goes wherever the profile is recorded
         source += (f" · 1σ centre ({candidate.center_x_sigma_px:.2g}, {candidate.center_y_sigma_px:.2g}) px, "
                    f"distance {candidate.distance_sigma_mm:.2g} mm ({candidate.uncertainty_method})")
     if candidate.tilt_refined:
@@ -81,6 +85,10 @@ def calibration_poni_text(result: CalibrationResult) -> str:
     candidate = result.selected_candidate
     comments = (f"Written by GIMaP from a {candidate.standard_key} calibration of {result.source_image}",
                 f"Calibration done on {result.calibration_timestamp}")
+    if candidate.manually_adjusted:
+        comments += ("Manual geometry, unverified. The calibration image precedes the adjustment.",)
+    elif candidate.insufficient_support:
+        comments += (UNVERIFIED_RINGS,)
     return format_poni(calibrated_geometry(result), shape=calibrated_shape(result), comments=comments)
 
 

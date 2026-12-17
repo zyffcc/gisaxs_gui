@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ast
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -77,18 +78,33 @@ def _imports(tree) -> set[str]:
     return imported
 
 
+def _untracked_python() -> set[str]:
+    """Python files under ``utils/`` that git neither tracks nor ignores: a user's own copies (the program's code
+    there, utils/sputter_client among it, is tracked, and AGENTS.md allows no new ``.py`` under utils/). Untracked files elsewhere can be new program source and
+    are checked. Empty outside a git checkout."""
+    try:
+        listed = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "--", "utils/*.py"], cwd=ROOT,
+                                capture_output=True, text=True, timeout=60, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    return {line.strip() for line in listed.splitlines() if line.strip()}
+
+
 @pytest.fixture(scope="module")
 def code():
     """``(top-level modules imported anywhere, names of the program's own modules and folders)``."""
     if not hasattr(sys, "stdlib_module_names"):
         pytest.skip("needs Python 3.10 or later to tell the standard library apart")
     imported, own = set(EXTERNAL_RUNTIME), {"main", "tests", *CODE}
+    untracked = _untracked_python()
     for entry in CODE:
         start = ROOT / entry
         for path in [start] if start.is_file() else sorted(start.rglob("*.py")):
             parts = path.relative_to(ROOT).parts
             if "development" in parts or "__pycache__" in parts:
                 continue  # research records and caches: not part of the program, nor of a release
+            if path.relative_to(ROOT).as_posix() in untracked:
+                continue  # a user's own untracked copy under utils/: not part of a release
             if parts[:2] == ("utils", "sputter_client"):
                 # the bundled analysis package of the Sputter page, a release build of research code run as a
                 # subprocess in the program's Python: its commands need NumPy, SciPy and Matplotlib (fabio when

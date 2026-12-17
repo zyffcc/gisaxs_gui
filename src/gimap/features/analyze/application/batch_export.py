@@ -52,6 +52,7 @@ from ..domain import GISAXS, PROFILES, Curve
 from ..domain.normalisation import ABSOLUTE_UNIT
 from .batch_fit import FIT_MODEL, FIT_NONE, FIT_PEAKS, MODEL_COMPONENTS, STARTS
 from .batch_tables import batch_table_columns, common_x
+from .detector_sum import sum_metadata
 from .export_record import source_files
 from .nxcansas_export import nxcansas_name
 from .models import FrameAnalysis
@@ -62,7 +63,7 @@ BATCH_TITLE = "GIMaP Analyze batch export"
 TEXT_FORMATS = {"csv": "CSV — comma separated (.csv)", "txt": "TXT — tab separated (.txt)", "dat": "DAT — space separated (.dat)"}
 IMAGE_FORMATS = {"png": "PNG (.png)", "tif": "TIFF (.tif)", "svg": "SVG, vector (.svg)", "pdf": "PDF, vector (.pdf)"}
 FRAME_FORMATS = {
-    "tiff": "TIFF, 32-bit (.tif)", "edf": "EDF (.edf)", "npy": "NumPy (.npy)", "hdf5": "HDF5 / NeXus (.h5)",
+    "tiff": "TIFF (.tif)", "edf": "EDF (.edf)", "npy": "NumPy (.npy)", "hdf5": "HDF5 / NeXus (.h5)",
 }
 FOLDERS = {
     "per_frame": "curves", "nxcansas": "nxcansas", "fit_input": "fit_input", "q_map": "maps", "cake": "maps",
@@ -112,16 +113,25 @@ class BatchChoices:
     image_scale: str = SCALE_AUTO
 
     @property
+    def detector_only(self) -> bool:
+        """Only pixel-domain outputs. A mixed request must never silently omit its q data."""
+        return (self.detector_image or self.frames) and not any((
+            self.tables, self.per_frame, self.nxcansas, self.fit_input, self.needs_map, self.cake, self.fit != FIT_NONE,
+        ))
+
+    @property
     def needs_map(self) -> bool:
         """The reduction must also regrid the q map (it takes time; skipped otherwise)."""
         return self.q_map or self.q_map_image
 
     @property
+    def writes_frame_files(self) -> bool:
+        return any((self.per_frame, self.nxcansas, self.fit_input, self.q_map, self.cake, self.detector_image,
+                    self.q_map_image, self.frames, self.fit != FIT_NONE and self.fit_curves))
+
+    @property
     def writes_anything(self) -> bool:
-        return any((
-            self.tables, self.per_frame, self.nxcansas, self.fit_input, self.q_map, self.cake, self.detector_image,
-            self.q_map_image, self.frames, self.fit != FIT_NONE,
-        ))
+        return self.tables or self.fit != FIT_NONE or self.writes_frame_files
 
     def to_dict(self) -> dict[str, Any]:
         record = asdict(self)
@@ -214,6 +224,7 @@ def export_frame(
     *,
     cake=None,
     extra_metadata: Optional[Mapping[str, Any]] = None,
+    frame_record: Optional[dict] = None,
 ) -> list[Path]:
     """What ``choices`` asks for of one frame, except the images, the fits and the tables."""
     destination = Path(destination)
@@ -243,12 +254,13 @@ def export_frame(
         written.append(export.cake(analysis, cake, destination / FOLDERS["cake"] / f"{stem}_cake.{text}"))
     if choices.frames:
         written.append(_write_converted_frame(
-            analysis, destination / FOLDERS["frames"] / f"{stem}{frame_suffix(choices.frame_format)}", choices.frame_format,
+            analysis, destination / FOLDERS["frames"] / f"{stem}{frame_suffix(choices.frame_format)}",
+            choices.frame_format, frame_record,
         ))
     return written
 
 
-def _write_converted_frame(analysis: FrameAnalysis, path: Path, fmt: str) -> Path:
+def _write_converted_frame(analysis: FrameAnalysis, path: Path, fmt: str, frame_record: Optional[dict] = None) -> Path:
     """The frame as read (modules stitched, frames summed), in the type it was stored in: counts stay counts,
     gap codes stay, and every pixel the reading found without data reads back as such (``output_frame``)."""
     data = analysis.raw_data if analysis.raw_data is not None else analysis.data
@@ -266,8 +278,19 @@ def _write_converted_frame(analysis: FrameAnalysis, path: Path, fmt: str) -> Pat
     files = source_files(analysis.path, analysis.metadata)
     if files:
         source["source_files"] = files
+    if fmt == "tiff" and analysis.summed_frames:
+        source["gimap_raw_sum"] = sum_metadata(analysis, frame.data)
     source["pixel_values"] = frame.record
-    return write_frame(path, frame.data, fmt, source, invalid=frame.invalid)
+    written = write_frame(path, frame.data, fmt, source, invalid=frame.invalid)
+    if frame_record is not None:
+        if "gimap_raw_sum" in source:
+            info = source["gimap_raw_sum"]
+            frame_record.update(frames_summed=info["frames"], total_exposure_s=info["total_exposure_s"],
+                                unconfirmed_exposures=info["unconfirmed_exposures"],
+                                contains_sums=info["contains_sums"])
+        frame_record.update(file=written.name, stored_dtype=frame.record["stored_dtype"],
+                            written_dtype=frame.record["written_dtype"])
+    return written
 
 
 def fit_curve_rows(analysis: FrameAnalysis, fits) -> list[tuple[str, list[str], list[list[float]]]]:

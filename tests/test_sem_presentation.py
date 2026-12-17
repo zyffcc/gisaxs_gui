@@ -42,6 +42,27 @@ def test_csv_ui_requires_column_and_preserves_explicit_quantity(qt_application, 
         window.close()
 
 
+def test_a_tsv_shows_tab_as_its_delimiter_and_reads_its_columns(qt_application, tmp_path):
+    """A real tab character in the Delimiter box looked like an empty box."""
+    source = tmp_path / "synthetic_sizes.tsv"
+    source.write_text("size\tother\n4\t100\n6\t200\n", encoding="utf-8")
+    window = create_sem_window()
+    try:
+        window._open_source(source, "csv")
+        assert window._runner.wait(5)
+        qt_application.processEvents()
+        assert window.csv_delimiter_edit.text() == "Tab"
+        assert window.view_model.state.columns == ("size", "other")
+        for typed in ("tab", "\\t", "\t"):
+            window.csv_delimiter_edit.setText(typed)
+            assert window._delimiter() == "\t"
+        window.csv_delimiter_edit.setText(";")
+        assert window._delimiter() == ";"
+    finally:
+        window.dispose()
+        window.close()
+
+
 def test_zero_accepted_particles_still_shows_reviewable_labels(qt_application, tmp_path):
     source = tmp_path / "synthetic_sem.png"
     image = np.zeros((40, 40), dtype=np.uint8)

@@ -1,6 +1,16 @@
 """Chinese text for Predict parameters results in a GISAXS automatic analysis."""
 
 GISAXS_POSTERIOR_ZH = {
+    "Do not use {names} as a measured radius. The model fails at this q_z·R.":
+        "此处 q_z·R 超出模型适用范围。请勿把 {names} 当作实测半径。",
+    "The approximation at q_z = 0 can bias {names}.":
+        "q_z = 0 近似可能使 {names} 有偏差。",
+    "The intervals for {names} are uncalibrated at this q_z·R.":
+        "此处 q_z·R 下，{names} 的区间未经校准。",
+    "Height h (nm)":
+        "高度 h (nm)",
+    "Poor fit":
+        "拟合不佳",
     "Predict parameters on {curve} compared the solutions by BIC weight after evidence sampling failed.":
         "证据抽样失败，预测参数对 {curve} 的解按 BIC 权重作了比较。",
     "{n} solutions have a BIC weight of at least {limit} ({solutions}).":

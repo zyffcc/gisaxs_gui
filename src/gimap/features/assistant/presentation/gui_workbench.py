@@ -26,6 +26,7 @@ class GuiWorkbench:
         self._bridge = bridge
         self._cancelled = cancelled
         self._pin = pin_frame
+        self.requesting_analysis = False
         self.start_path: Optional[str] = None
         """The file the run started on (``pin_frame``)."""
 
@@ -47,7 +48,13 @@ class GuiWorkbench:
     def _apply(self, start) -> dict:
         def begin(done) -> None:
             self._check_frame()
-            start(lambda ok, text: done((ok, text)))
+            # Only the synchronous request belongs to this tool. Another user
+            # selection while the worker is reducing this frame is independent.
+            self.requesting_analysis = True
+            try:
+                start(lambda ok, text: done((ok, text)))
+            finally:
+                self.requesting_analysis = False
 
         ok, message = self._bridge.call_async(begin, cancelled=self._cancelled)
         if not ok:
@@ -129,6 +136,9 @@ class GuiWorkbench:
         data = self._call(self._automation.curve, key)
         return None if data is None else CurveData(**data)
 
+    def peak_pixel_checks(self, peaks) -> list[dict]:
+        return self._call(self._automation.peak_pixel_checks, [tuple(peak) for peak in peaks]) or []
+
     def show(self, view: Optional[str] = None, lower_profile: Optional[str] = None) -> None:
         self._call(self._automation.show, view, lower_profile)
 
@@ -140,6 +150,12 @@ class GuiWorkbench:
 
     def use_geometry(self, values: dict, name: Optional[str], source: str) -> dict:
         return self._apply(lambda done: self._automation.use_geometry(values, name, source, done))
+
+    def known_peak_distance(self, d_known: float) -> dict:
+        return self._call(self._automation.known_peak_distance, float(d_known)) or {}
+
+    def set_distance(self, distance_mm: float, record: str) -> dict:
+        return self._apply(lambda done: self._automation.set_distance(distance_mm, record, done))
 
     def symmetry_center(self) -> dict:
         return self._call(self._automation.symmetry_center)

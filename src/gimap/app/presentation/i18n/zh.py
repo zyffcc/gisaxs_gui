@@ -5,6 +5,15 @@ A key that no longer matches the English text is simply not used (the English st
 the newer Analyze tools are in ``zh_analyze.py``.
 """
 
+from .zh_guided_inputs import GUIDED_INPUTS_ZH
+from .zh_fix_1 import FIX_1_ZH
+from .zh_fix_2 import FIX_2_ZH
+from .zh_fix_3 import FIX_3_ZH
+from .zh_fix_4 import FIX_4_ZH
+from .zh_fix_5 import FIX_5_ZH
+from .zh_fix_6 import FIX_6_ZH
+from .zh_fix_7 import FIX_7_ZH
+from .zh_glance import GLANCE_ZH
 from .zh_analyze import ANALYZE_ZH
 from .zh_analyze_runtime import ANALYZE_RUNTIME_ZH
 from .zh_fitting import FITTING_ZH
@@ -91,7 +100,6 @@ ZH = {
     # -- Start page ---------------------------------------------------------------------
     "Grazing-incidence scattering, step by step: open your data, say what you want to know, and every result comes with how it was found.":
         "掠入射散射，一步一步来：打开数据，说出你想知道什么，每个结果都附带它是怎么得到的。",
-    "Drag detector images or a folder here": "把探测器图像或文件夹拖到这里",
     "Open Files…": "打开文件…",
     "Open Folder…": "打开文件夹…",
     "What do you want to know?": "你想知道什么？",
@@ -214,7 +222,6 @@ ZH = {
     "Run Automatic Analysis (no AI needed) or Ask AI; what they find — peaks, orientation, sizes, checks — appears here with its evidence.":
         "运行自动分析（无需 AI）或问 AI；找到的结果——峰、取向、尺寸、检查——会连同证据显示在这里。",
     # -- Analyze export step ------------------------------------------------------------
-    "Export Curves…": "导出曲线…",
     "Save Image…": "保存图像…",
     "The detector image or q map as shown, with a colour bar (PNG, TIFF, SVG, PDF).": "按当前显示保存探测器图像或 q 图，带色标（PNG、TIFF、SVG、PDF）。",
     "Save q-Map Data…": "保存 q 图数据…",
@@ -558,4 +565,7 @@ ZH.update(TIPS_FITTING_ZH)
 ZH.update(TIPS_TOOLS_ZH)
 ZH.update({**TIPS_LABS_ZH, **REVIEW_ZH})
 ZH.update({**FEATURES_ZH, **SPRAY_ZH})
+ZH.update(GUIDED_INPUTS_ZH)
+ZH.update({**FIX_1_ZH, **FIX_2_ZH, **FIX_3_ZH, **FIX_4_ZH, **FIX_5_ZH, **FIX_6_ZH, **FIX_7_ZH})
+ZH.update(GLANCE_ZH)
 __all__ = ["ZH"]

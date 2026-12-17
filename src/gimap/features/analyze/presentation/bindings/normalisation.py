@@ -15,6 +15,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import Normalisation
 from ..texts import message_text
+from .exposure import exposure_warning
 from ..views.analyze_page_view import FILE_FILTER
 
 HEADER_ITEM = "header:"
@@ -200,6 +201,9 @@ class NormalisationMixin:
             f"{key} = {value:.6g}" for key, value in monitors.items()]
         self.header_values_label.setText(trf("In the file header: {items}", items="; ".join(items)) if items else tr(
             "The file header gives no exposure time and no monitor value.") if analysis is not None else "")
+        warning = exposure_warning(analysis)
+        if warning:
+            self.header_values_label.setText(self.header_values_label.text() + "\n⚠ " + warning)
         self.header_values_label.setVisible(analysis is not None)  # (no frame: nothing to say of a header)
         self._fill_monitors(monitors)
         use = getattr(analysis, "normalisation", None)

@@ -1,6 +1,7 @@
 """Open a recorded model on its verified curve and compare its values after a new fit."""
 
 from concurrent.futures import CancelledError
+from dataclasses import replace
 from pathlib import Path
 
 from PyQt5.QtCore import Qt
@@ -9,7 +10,9 @@ from PyQt5.QtWidgets import QAbstractItemView, QDialog, QDialogButtonBox, QFileD
 from src.gimap.app.presentation.i18n import language_changed, tr, trf
 from src.gimap.app.presentation.reproduction import ReproductionProgress, reproduction_error_text
 from src.gimap.shared.reproduction import verified_path, verify_run
+from ...application.fit_quality import caution
 from ...application.models import LoadCurveRequest
+from ...application.curve_units import CHOSEN, FROM_SETTING
 from ...application.saved_fit import read_saved_fit
 from ...application.single_fit import SIDES, parameter_text
 from ..views.step_widgets import read_only_table
@@ -38,9 +41,12 @@ def open_saved_fit(page, path=None) -> bool:
                 raise ValueError(outcome.error.message)
             # A file replaced while the curve reader was open must still pass verification.
             verified_path({"path": str(saved.source.path.resolve()), "sha256": saved.source_sha256}, saved.path.parent)
-            curve = page._loaded_curve(outcome.value, saved.source.token, saved.source.display_name,
+            loaded = outcome.value
+            if saved.unit_from == CHOSEN and loaded.q_unit_from == FROM_SETTING:
+                loaded = replace(loaded, q_unit_from=CHOSEN)
+            curve = page._loaded_curve(loaded, saved.source.token, saved.source.display_name,
                                        verified_sha256=saved.source_sha256)
-            return saved, curve, outcome.value
+            return saved, curve, loaded
 
     progress.runner.submit("open_saved_fit", read, on_done=progress.finished_run, on_error=progress.failed_run)
     progress.exec_()
@@ -122,8 +128,12 @@ def compare_saved_fit(page):
         if saved.quality is not None:
             metric = "χ²ᵣ" if saved.weighting == "sigma" else "var ln I"
             previous += f" · {metric} {saved.quality:.3g}"
+        if saved.quality_warning:
+            previous += "\n⚠ " + tr(saved.quality_warning)
         if result is not None:
             current += f" · {page._chi_name(result)} {result.chi2_reduced:.3g}"
+            if warning := caution(result):
+                current += "\n⚠ " + tr(warning)
         label.setText("\n".join((trf("Saved in {name} · {selection}", name=saved.path.name, selection=previous),
                                  trf("Current selection · {selection}", selection=current),
                                  tr("± gives the least-squares error where available."))))

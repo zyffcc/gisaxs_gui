@@ -131,6 +131,7 @@ def test_each_plot_saves_its_curves_and_the_cake_saves_as_data(page, tmp_path: P
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(lambda *args, **kwargs: str(tmp_path / "upper")))
     page.save_plot_data("upper")
     names = sorted(path.name for path in (tmp_path / "upper").iterdir())
+    assert all(name in page.status_text() for name in names)
     assert any(name.endswith("_radial.csv") for name in names) and any(name.endswith("_analysis.json") for name in names)
     page.set_view(2)
     _settle(page, lambda: getattr(page, "_cake", None) is not None)
@@ -187,3 +188,24 @@ def test_the_ai_sets_cut_regions_that_can_be_undone(page) -> None:
     assert inverse_arguments("set_cut_regions", before) == {"regions": []}
     bad = catalog.execute(ToolCall("t2", "set_cut_regions", {"regions": [{"name": "x", "chi_min_deg": -10, "chi_max_deg": 10}]}))
     assert bad.is_error and "both_sides" in bad.content
+
+
+def test_automatic_reads_the_angle_just_typed_without_return(page):
+    from PyQt5.QtTest import QTest
+
+    received = []
+    page.set_automatic_analysis(run=lambda: received.append(page.automation().status()["incidence_override"]),
+                                find_geometry=lambda: None)
+    spin = page.incidence_spin
+    spin.setFocus()
+    spin.selectAll()
+    QTest.keyClicks(spin, "0.463")
+    assert "0.463" in spin.text()
+    page.run_pipeline_button.click()
+    assert received == [pytest.approx(0.463)]
+    assert page.tasks.wait()
+    assert page.view_model.state.analysis.geometry.incidence_deg == pytest.approx(0.463)
+    page.reset_incidence()
+    assert page.tasks.wait()
+    page.run_pipeline_button.click()
+    assert received[-1] is None

@@ -88,7 +88,7 @@ def test_a_result_shows_its_default_solution_on_the_tiles(tmp_path):
     assert page.open_client_result(write_result(tmp_path / "out"))
     assert page.result_stack.currentIndex() == 1 and page.client_result.scan == "zz_invented_scan"
     assert (page.window_slider.minimum(), page.window_slider.maximum(), page.window_slider.value()) == (0, 3, 0)
-    assert page.window_label.text() == "t = 2 s · 0.4 nm deposited"
+    assert page.window_label.text() == "Scan 2 s · since onset 1.5 s\nnominal 0.4 nm"
     assert "1.5 s after the start of the deposition" in page.window_label.toolTip()
     assert page.result_name.text() == "zz_invented_scan · Ag/Si · zz_family"  # scan, metal on substrate, model
     # the solution of the smooth evolution is shown first, although another one has the lowest fit deviation
@@ -101,6 +101,20 @@ def test_a_result_shows_its_default_solution_on_the_tiles(tmp_path):
     assert page.deviation_value.text() == "4.4" and not page.default_button.isVisible()
     assert page.patterns.titles == ("Measured image", "Model image: Candidate 2")
     assert page.report_button.isEnabled() and page.result_folder_button.isEnabled()
+    _close(page)
+
+
+def test_a_value_the_solution_shown_lacks_is_said_undetermined_not_hidden(tmp_path):
+    """8 s has candidates without a height while other windows have one: the tile says so instead of vanishing; a
+    value without a range says that the analysis gives none."""
+    page = _page(tmp_path)
+    page.show()
+    page.open_client_result(write_result(tmp_path / "out"))
+    page.window_slider.setValue(3)
+    assert page.window_label.text().startswith("Scan 8 s")
+    assert _tiles(page)["H_nm"] == "not determined" and _tiles(page)["R_nm"] == "3"
+    assert "Not determined for the solution shown" in page.tiles["H_nm"].toolTip()
+    assert page.tiles["R_nm"].toolTip().endswith("No uncertainty range: the analysis gives none for this value.")
     _close(page)
 
 
@@ -124,7 +138,7 @@ def test_another_solution_changes_the_tiles_and_the_model_image_and_is_remembere
     assert choices["choices"] == {"2": "refined"}
     # another window keeps its own solution
     page.window_next.click()
-    assert page.window_label.text() == "t = 4 s · 0.8 nm deposited" and page.client_entry_label() == "refined"
+    assert page.window_label.text() == "Scan 4 s · since onset 3.5 s\nnominal 0.8 nm" and page.client_entry_label() == "refined"
     assert not page.default_button.isVisible()  # this window shows its default
     _close(page)
     # opened again (also at the next start): the choice is back
@@ -138,6 +152,44 @@ def test_another_solution_changes_the_tiles_and_the_model_image_and_is_remembere
     _close(again)
 
 
+def test_track_click_goes_to_requested_window_and_preserves_steps(tmp_path):
+    from PyQt5.QtCore import QPoint
+    from PyQt5.QtTest import QTest
+
+    page = _page(tmp_path)
+    try:
+        page.show()
+        page.open_client_result(write_result(tmp_path / "out"))
+        _settle(seconds=.15)
+        slider = page.window_slider
+        QTest.mouseClick(slider, Qt.LeftButton, pos=QPoint(slider.width() - 2, slider.height() // 2))
+        assert slider.value() == 3 and page.client_window().time_s == 8
+        assert "Scan 8 s" in page.window_label.text() and "since onset 7.5 s" in page.window_label.text()
+        assert "nominal 1.6 nm" in page.window_label.text()
+        QTest.keyClick(slider, Qt.Key_Left)
+        assert page.client_window().time_s == 6 and "since onset" not in page.window_label.text()
+        QTest.mouseClick(slider, Qt.LeftButton, pos=QPoint(1, slider.height() // 2))
+        assert slider.value() == 0 and page.client_window().time_s == 2
+        assert page.evolution._marks[0].get_xdata()[0] == 2
+        assert page.windows_table.item(0, 1).text() == "1.5"
+        assert not page.windows_table.item(2, 1).text()
+        from PyQt5.QtCore import QEvent, QPointF
+        from PyQt5.QtGui import QMouseEvent
+        from PyQt5.QtWidgets import QApplication, QStyle, QStyleOptionSlider
+        option = QStyleOptionSlider()
+        slider.initStyleOption(option)
+        thumb = slider.style().subControlRect(QStyle.CC_Slider, option, QStyle.SC_SliderHandle, slider)
+        QTest.mousePress(slider, Qt.LeftButton, pos=thumb.center())
+        assert slider.isSliderDown()
+        target = QPoint(slider.width() - 3, thumb.center().y())
+        QApplication.sendEvent(slider, QMouseEvent(QEvent.MouseMove, QPointF(target), Qt.NoButton,
+                                                   Qt.LeftButton, Qt.NoModifier))
+        QTest.mouseRelease(slider, Qt.LeftButton, pos=target)
+        assert not slider.isSliderDown() and page.client_window().time_s == 8
+    finally:
+        _close(page)
+
+
 def test_windows_are_chosen_with_the_slider_the_arrows_and_a_click_on_the_evolution(tmp_path):
     page = _page(tmp_path)
     page.show()
@@ -147,19 +199,20 @@ def test_windows_are_chosen_with_the_slider_the_arrows_and_a_click_on_the_evolut
     # 4 s: no smooth entry, the lowest fit deviation is shown; three entries, so the selector is built again
     assert page.client_window().time_s == 4.0 and page.client_entry_label() == "refined"
     assert page.entry_control.count() == 3 and _tiles(page)["H_nm"] == "3.3"
-    page.entry_control.button(1).click()  # a candidate without a height: its tile goes
-    assert "H_nm" not in _tiles(page) and _tiles(page)["R_nm"] == "2.6"
+    page.entry_control.button(1).click()  # a candidate without a height: its tile says so
+    assert _tiles(page)["H_nm"] == "not determined" and _tiles(page)["R_nm"] == "2.6"
     # 6 s: the package had no solution; the page says why and shows no values
     page.window_next.click()
     assert page.client_window().time_s == 6.0 and _tiles(page) == {}
     assert page.patterns.titles == ("", "") and not page.deviation_value.isVisible()
-    assert not page.entry_control.isVisible() and page.window_label.text() == "t = 6 s"
+    assert not page.entry_control.isVisible() and page.window_label.text() == "Scan 6 s"
     # a click on the evolution selects the nearest window; the mark follows
     assert page.evolution.window_at(0, 7.4) == page.evolution.window_at(1, 7.4, 0.2) == 3
     page.select_window(page.evolution.window_at(0, 7.4))
     assert page.client_window().time_s == 8.0 and page.window_slider.value() == 3
     assert page.evolution._marks[0].get_xdata()[0] == 8.0
-    assert _tiles(page) == {"R_nm": "3", "D_nm": "12", "gap_nm": "6", "width": "0.21", "coverage": "0.55"}
+    assert _tiles(page) == {"R_nm": "3", "H_nm": "not determined", "D_nm": "12", "gap_nm": "6", "width": "0.21",
+                            "coverage": "0.55"}
     assert not page.window_next.isEnabled() and page.window_previous.isEnabled()
     times, heights = page.evolution.series["H_nm"]
     assert times == [2.0, 4.0, 6.0, 8.0] and np.isnan(heights[1:]).all()  # gaps where a solution has no height
@@ -333,7 +386,8 @@ def test_the_main_screen_fits_the_window_without_expanding_anything(tmp_path, wi
     assert bar.minimumSizeHint().width() <= room and page.client_view.minimumSizeHint().width() <= room
     assert bar.minimumSizeHint().height() + page.layout().spacing() + page.client_view.minimumSizeHint().height() \
         <= height - margins.top() - margins.bottom()
-    for widget in (page.analyze_button, page.analyze_status, page.view_switch, page.window_slider, page.window_label,
+    for widget in (page.analyze_button, page.analyze_status, page.input_stack, page.qcm_check, page.view_switch,
+                   page.window_slider, page.window_label,
                    page.patterns.canvas, page.entry_control, page.default_button, page.tiles["R_nm"],
                    page.tiles["coverage"], page.deviation_value, page.evolution.canvas):
         corner = widget.mapTo(page, widget.rect().bottomRight())
@@ -566,6 +620,37 @@ def test_a_folder_gets_places_to_wrap_and_reads_the_same():
     assert wrappable("zz (in the program folder)") == "zz (in the program folder)"  # words wrap at their spaces
 
 
+def test_missing_shadow_background_explains_what_to_check_in_both_languages(tmp_path):
+    from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, apply_language
+    from src.gimap.features.sputter.infrastructure import ClientFolderReader
+
+    detail = "no usable window; reasons: ValueError: shadow term not finite (a side without shadow pixels?)"
+
+    class Reader(ClientFolderReader):
+        def failure_details(self, folder, analysis):
+            return detail
+
+    page = _page(tmp_path, client=FakeClientRunner(status="failed at predict"), reader=Reader())
+    try:
+        page.show()
+        _fill(page, scan_folder(tmp_path))
+        page.analyze()
+        _settle(lambda: not page.analyzing())
+        assert page.client_result is None and page.analyze_button.isEnabled()
+        assert "shadow" in page.analyze_status.message_label.text()
+        assert "beam centre" in page.analyze_status.message_label.text()
+        apply_language("zh", roots=(page,))
+        page.refresh_language()
+        assert "阴影" in page.analyze_status.message_label.text()
+        assert "光束中心" in page.analyze_status.message_label.text()
+        page.analyze_status.details_button.click()
+        assert page.client_log.isVisible() and detail in page.client_log.toPlainText()
+    finally:
+        apply_language(DEFAULT_LANGUAGE, roots=(page,))
+        page.refresh_language()
+        _close(page)
+
+
 def test_cancel_stops_the_package_and_a_failure_keeps_its_last_lines(tmp_path):
     runner = FakeClientRunner(wait_for_stop=True)
     page = _page(tmp_path, client=runner)
@@ -701,7 +786,7 @@ def test_the_main_screen_speaks_chinese_after_a_switch(tmp_path):
                        and not re.fullmatch(r"[\w.\- ·/]+", w.text().replace("​", ""))})
         assert kept == []
         assert page.analyze_button.text() == "分析" and page.view_switch.itemText(0) == "主屏"
-        assert page.window_label.text() == "t = 2 s · 已沉积 0.4 nm"
+        assert page.window_label.text() == "扫描 2 s · 距沉积开始 1.5 s\n名义厚度 0.4 nm"
         assert [page.entry_control.itemText(i) for i in range(2)] == ["候选 1 · 3.2", "候选 2 · 4.4"]
         assert page.entry_control.itemText(3) == "精修解 · 2.1" and page.client_entry_label() == "candidate 2"
         assert page.patterns.titles == ("实测图", "模型图：候选 2")
@@ -803,7 +888,9 @@ def test_coalescing_grains_and_a_porous_layer_are_drawn_as_they_are(tmp_path):
     assert page.real_space.arrangement == "islands" and "Separate islands" in _picture_texts(page)
     page.select_window(1)  # the same grains grown together on a continuous layer: a film with channels
     assert page.real_space.arrangement == "network"
-    caption = next(words for words in _picture_texts(page) if words.startswith("Connected film 2 nm; channels"))
+    assert any(words.startswith("Model sketch (") for words in _picture_texts(page))
+    assert not any("exposed area" in words or "conductivity" in words for words in _picture_texts(page))
+    caption = next(words for words in _picture_texts(page) if words.startswith("Sketch of film 2 nm"))
     assert 0 < float(caption.split(": ")[1].split(" %")[0]) <= 100 * (1 - 0.85) + 1
     # the tiles of a joined film: the grains are its relief, no gap
     assert page.tile_captions["D_nm"].full_text() == "Relief spacing D" and not page.tiles["gap_nm"].isVisibleTo(page)
@@ -811,6 +898,11 @@ def test_coalescing_grains_and_a_porous_layer_are_drawn_as_they_are(tmp_path):
     # a connected film: drawn as the film - the height of the metal (no grain outlines), lighter where it is low and
     # darker where the grains rise, the channels down to the substrate as holes; the side view is its cut
     side, top = page.real_space.figure.axes
+    # In-plot labels sit on light metal and substrate even when the canvas turns dark.
+    from src.gimap.app.presentation.theme.figures import apply_figure_colors
+    apply_figure_colors(page.real_space.figure, background="black", foreground="white", grid="grey")
+    assert len(side.texts) >= 2
+    assert all(max(to_rgba(label.get_color())[:3]) < 0.3 for label in side.texts)
     square = top.patches[0]
     assert (square.get_width(), square.get_height()) == (page.real_space.drawn.field,) * 2
     fill, edge = (to_rgba(colour) for colour in real_space_view.METAL_COLOURS["Ag"])
@@ -893,7 +985,7 @@ def test_a_porous_result_shows_its_own_tiles_and_plots(tmp_path):
                             "xi_nm": "4.8", "film_share": "0.04"}
     assert page.tile_captions["R_nm"].full_text() == "Island radius (relative)"
     assert "relative size" in page.tiles["R_nm"].toolTip() and "pores" in page.tiles["xi_nm"].toolTip()
-    assert page.window_label.text() == "t = 3 s · 0.6 nm deposited" and page.entry_control.count() == 2
+    assert page.window_label.text() == "Scan 3 s · since onset 2.5 s\nnominal 0.6 nm" and page.entry_control.count() == 2
     sizes, shares = page.evolution.figure.axes[:2]
     assert _legend(sizes) == ["Island radius (relative)", "Vertical correlation", "Lateral correlation"]
     assert _legend(shares) == ["Island share", "Cap share", "Film share"]
@@ -971,7 +1063,7 @@ def test_a_static_series_is_shown_sample_by_sample_and_never_speaks_of_time(tmp_
     assert [text for text in words + plots if re.search(r"\btime\b|\bt = |deposited|\bscan\b", text, re.I)] == []
     # a result of a scan afterwards has its time words back
     page.open_client_result(write_result(tmp_path / "scan"))
-    assert page.window_label.text().startswith("t = 2 s") and page.window_next.toolTip() == "Next time window"
+    assert page.window_label.text().startswith("Scan 2 s") and page.window_next.toolTip() == "Next time window"
     assert page.evolution.figure.axes[0].get_xlabel() == "Time in the scan (s)"
     _close(page)
 

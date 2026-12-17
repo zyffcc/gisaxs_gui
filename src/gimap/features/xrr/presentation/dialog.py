@@ -5,14 +5,15 @@ from __future__ import annotations
 from pathlib import Path
 import math
 
-from PyQt5.QtCore import QThread, Qt
-from PyQt5.QtWidgets import QDialog, QMessageBox
+from PyQt5.QtCore import QEvent, QObject, QSignalBlocker, QThread, Qt
+from PyQt5.QtWidgets import QAbstractSpinBox, QDialog, QMessageBox
 
 from src.gimap.app.bootstrap import create_standalone_legacy_context
 from src.gimap.app.presentation import install_safe_wheel_behavior
 from src.gimap.app.presentation.assets import app_icon
 from src.gimap.app.presentation.i18n import language_changed, tr, trf
 from src.gimap.app.presentation.task_runner import WORKER_STACK_BYTES
+from src.gimap.app.presentation.theme import set_role
 
 from ..application import (
     SpecularGeometry,
@@ -30,6 +31,19 @@ from .workers import XrrExtractionWorker, XrrInspectWorker
 
 ROI_CENTER_COLUMNS = (4, 5)
 """``ROI x`` and ``ROI y`` of the results table."""
+MOTOR_FOUND = ("The file records angles ({names}), but θ comes from Theta start and step. Choose the sample angle θ "
+               "above, or check start and step: they are not read from the file.")
+"""The hint under the angle source while the file offers angle datasets and θ is typed (``_sync_motor``)."""
+
+
+class _SelectNumber(QObject):
+    """Replace the entire value even if the pointer is over the integer part."""
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.MouseButtonDblClick and event.button() == Qt.LeftButton:
+            watched.selectAll()
+            return True
+        return False
 
 
 class XrrSeriesDialog(XrrFilesMixin, GeometrySourcesMixin, QDialog, XrrSeriesDialogView):
@@ -77,6 +91,9 @@ class XrrSeriesDialog(XrrFilesMixin, GeometrySourcesMixin, QDialog, XrrSeriesDia
         self._init_geometry_sources()
         self._refresh_roi_column_tips()
         language_changed().connect(self._refresh_roi_column_tips)
+        language_changed().connect(self._redraw_curve)
+        self._motor_candidates = ()
+        language_changed().connect(self._refresh_motors)
         self._connect_signals()
         self._update_angle_controls()
         self._update_source_controls()
@@ -92,16 +109,58 @@ class XrrSeriesDialog(XrrFilesMixin, GeometrySourcesMixin, QDialog, XrrSeriesDia
         self.source_kind_combo.currentIndexChanged.connect(self._update_source_controls)
         self.pick_center_button.toggled.connect(self._pick_center_toggled)
         self.log_y_check.toggled.connect(self._redraw_curve)
+        self.source_picker.pathChanged.connect(self._series_changed)
+        self.source_kind_combo.currentIndexChanged.connect(self._series_changed)
+        self.pattern_edit.textChanged.connect(self._series_changed)
+        self.motor_choices.currentIndexChanged.connect(self._choose_motor)
+        self.angle_dataset_edit.textChanged.connect(self._sync_motor)
+        self.angle_dataset_edit.textChanged.connect(self._invalidate_points)
+        for combo in (self.angle_mode_combo, self.direction_combo, self.aggregation_combo):
+            combo.currentIndexChanged.connect(self._invalidate_points)
+        self._number_selection = _SelectNumber(self)
+        for spin in self.findChildren(QAbstractSpinBox):
+            spin.lineEdit().installEventFilter(self._number_selection)
+            spin.valueChanged.connect(self._invalidate_points)
         for control in (self.center_x_spin, self.center_y_spin, self.radius_spin):
             control.valueChanged.connect(self._redraw_detector)
 
-    def _series_spec(self) -> XrrSeriesSpec:
+    def _series_changed(self, *_args):
+        self._motor_candidates = ()
+        self._refresh_motors()
+        self.angle_dataset_edit.clear()
+        self._inspection_summary = None
+        self.view_model.state.inspection = None
+        self.series_summary.clear()
+        self._last_preview = self._last_preview_shape = self._last_roi_center = None
+        self.live_frame_label.clear()
+        self.live_panel.show_empty()
+        self._invalidate_points()
+
+    def _invalidate_points(self, *_args):
+        state = self.view_model.state
+        if state.result is None:
+            return
+        state.result = state.request = None
+        self._last_roi_center = None
+        self._render_result(None)
+        self._redraw_detector()
+        self.job_status.set_state("idle", tr("Inputs changed. Run extraction again to update the curve."), progress=0.0)
+
+    def _lock_inputs(self, locked):
+        if locked:
+            self.pick_center_button.setChecked(False)
+        for widget in (self.controls, self.radius_spin, self.aggregation_combo):
+            widget.setEnabled(not locked)
+
+    def _series_spec(self, *, preview=False) -> XrrSeriesSpec:
         path = self.source_picker.path()
         if not path:
             raise ValueError("Select an NXS module file or a CBF series first.")
         kinds = ("auto", "nxs", "cbf")
         angle_mode = "nxs_dataset" if self.angle_mode_combo.currentIndex() == 1 else "linear"
-        dataset_path = self.angle_dataset_edit.text().strip()
+        if preview:
+            angle_mode = "linear"  # the preview needs the frame, even when the motor path is unknown
+        dataset_path = self.angle_dataset_edit.text().strip() if angle_mode == "nxs_dataset" else ""
         if angle_mode == "nxs_dataset" and not dataset_path:
             raise ValueError("Enter the NXS motor dataset path containing theta values.")
         return XrrSeriesSpec(
@@ -148,11 +207,11 @@ class XrrSeriesDialog(XrrFilesMixin, GeometrySourcesMixin, QDialog, XrrSeriesDia
         ):
             return
         try:
-            spec = self._series_spec()
+            spec = self._series_spec(preview=True)
         except Exception as exc:
             self._show_input_error(str(exc))
             return
-        self.inspect_button.setEnabled(False)
+        self._lock_inputs(True)
         self.series_summary.setText(tr("Reading first frame…"))
         self._inspect_thread = QThread(self)
         self._inspect_thread.setStackSize(WORKER_STACK_BYTES)
@@ -168,6 +227,8 @@ class XrrSeriesDialog(XrrFilesMixin, GeometrySourcesMixin, QDialog, XrrSeriesDia
 
     def _on_inspected(self, inspection) -> None:
         frame = inspection.first_frame
+        self._motor_candidates = inspection.angle_candidates
+        self._refresh_motors()
         unused_values = self._apply_metadata(frame.metadata, frame.data.shape)
         self._show_inspection_summary(inspection, unused_values)
         if self.source_picker.path():  # a series that could be read: Browse… starts there next time
@@ -183,7 +244,7 @@ class XrrSeriesDialog(XrrFilesMixin, GeometrySourcesMixin, QDialog, XrrSeriesDia
         self.job_status.set_state("failed", message, progress=0.0)
 
     def _cleanup_inspection(self) -> None:
-        self.inspect_button.setEnabled(True)
+        self._lock_inputs(False)
         if self._inspect_worker is not None:
             self._inspect_worker.deleteLater()
         if self._inspect_thread is not None:
@@ -207,10 +268,11 @@ class XrrSeriesDialog(XrrFilesMixin, GeometrySourcesMixin, QDialog, XrrSeriesDia
         self._last_progress_total = 0
         self._run_geometry_sources = self.geometry_sources()
         self.view_model.state.result = None
-        self.results_table.set_rows(())
-        self.export_button.setEnabled(False)
+        self._last_roi_center = None
+        self._render_result(None)
+        self._redraw_detector()
         self.run_button.setEnabled(False)
-        self.inspect_button.setEnabled(False)
+        self._lock_inputs(True)
         self.job_status.set_state("running", "Starting XRR extraction…", progress=0.0)
         self._extract_thread = QThread(self)
         self._extract_thread.setStackSize(WORKER_STACK_BYTES)
@@ -263,7 +325,8 @@ class XrrSeriesDialog(XrrFilesMixin, GeometrySourcesMixin, QDialog, XrrSeriesDia
 
     def _cleanup_extraction(self) -> None:
         self.run_button.setEnabled(True)
-        self.inspect_button.setEnabled(True)
+        self._lock_inputs(False)
+        self.export_button.setEnabled(self.results_table.rowCount() > 0)
         if self._extract_worker is not None:
             self._extract_worker.deleteLater()
         if self._extract_thread is not None:
@@ -281,7 +344,10 @@ class XrrSeriesDialog(XrrFilesMixin, GeometrySourcesMixin, QDialog, XrrSeriesDia
         self._extract_worker.cancel()
 
     def _render_result(self, result: XrrExtractionResult | None) -> None:
-        self.plotter.render_curve(result, log_y=self.log_y_check.isChecked())
+        omitted = self.plotter.render_curve(result, log_y=self.log_y_check.isChecked())
+        self.log_note.setText(trf("Not shown: {n} intensities ≤ 0. See the table or turn off log scale.", n=omitted)
+                              if omitted else "")
+        self.log_note.setVisible(bool(omitted))
         points = () if result is None else result.points
         rows = []
         for point in points:
@@ -291,14 +357,14 @@ class XrrSeriesDialog(XrrFilesMixin, GeometrySourcesMixin, QDialog, XrrSeriesDia
                     point.sequence_index + 1,
                     f"{point.theta_deg:.8g}",
                     f"{point.qz_inv_angstrom:.8g}",
-                    "—" if point.intensity is None else f"{point.intensity:.8g}",
+                    "—" if point.intensity is None else f"{point.intensity:.12g}",
                     f"{roi_x:.2f}",
                     f"{roi_y:.2f}",
                     point.valid_pixels,
                 )
             )
         self.results_table.set_rows(rows)
-        self.export_button.setEnabled(bool(points))
+        self.export_button.setEnabled(bool(points) and self._extract_thread is None)
 
     def _refresh_roi_column_tips(self, *_args) -> None:
         """Which pixels ``ROI x`` and ``ROI y`` are (the exported CSV keeps the extraction's own numbers)."""
@@ -359,11 +425,45 @@ class XrrSeriesDialog(XrrFilesMixin, GeometrySourcesMixin, QDialog, XrrSeriesDia
         """
         self.close()
 
+    def _refresh_motors(self, *_args):
+        choices = self.motor_choices
+        with QSignalBlocker(choices):
+            choices.clear()
+            choices.addItem(tr("Choose sample θ from the file…"))
+            for path, units in self._motor_candidates:
+                label = f"{path.rsplit('/', 1)[-1]} · {units or tr('degrees assumed')} · {path}"
+                choices.addItem(label, path)
+                choices.setItemData(choices.count() - 1, label, Qt.ToolTipRole)
+        choices.setVisible(bool(self._motor_candidates))
+        self._sync_motor()
+
+    def _choose_motor(self, index):
+        if index > 0:
+            self.angle_dataset_edit.setText(self.motor_choices.itemData(index))
+            self.angle_mode_combo.setCurrentIndex(1)
+        elif index == 0:
+            self.angle_dataset_edit.clear()
+
+    def _sync_motor(self, *_args):
+        path = self.angle_dataset_edit.text().strip() if self.angle_mode_combo.currentIndex() else ""
+        with QSignalBlocker(self.motor_choices):
+            self.motor_choices.setCurrentIndex(max(0, self.motor_choices.findData(path)))
+        self.motor_choices.setToolTip(self.motor_choices.currentText())
+        # A file that records its angles while θ still comes from start + step: the angles are typed, not read, and a
+        # wrong step scales every qz. Said in warning colour until a dataset is chosen or the person keeps the line.
+        typed = bool(self._motor_candidates) and not path
+        self.motor_hint.setText(
+            trf(MOTOR_FOUND, names=", ".join(name.rsplit("/", 1)[-1] for name, _units in self._motor_candidates))
+            if typed else tr("First file only. Check the sample angle θ, not detector 2θ."))
+        set_role(self.motor_hint, "warning" if typed else None)
+        self.motor_hint.setVisible(bool(self._motor_candidates))
+
     def _update_angle_controls(self) -> None:
         dataset_mode = self.angle_mode_combo.currentIndex() == 1
         self.theta_start_spin.setEnabled(not dataset_mode)
         self.theta_step_spin.setEnabled(not dataset_mode)
         self.angle_dataset_edit.setEnabled(dataset_mode)
+        self._sync_motor()
 
     def _update_source_controls(self) -> None:
         nxs = self.source_kind_combo.currentIndex() == 1

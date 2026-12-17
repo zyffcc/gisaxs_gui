@@ -23,6 +23,7 @@ from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import GISAXS, BatchChoices, SeriesMap
+from ..batch_texts import geometry_notice
 from ..series_texts import (
     CUT_OF_SERIES, HOW_TO, HOW_TO_SUMS, LISTED_FILES, LISTED_FRAMES, LISTED_SUMS, LISTED_SUMS_SHORT, MAP_DONE_SUMS,
     MAP_DONE_SUMS_FAILED, NEEDS_GEOMETRY, NO_FRAMES_IN_RANGE, SUM_SWITCHED_OFF, cut_sentence, map_group, map_title,
@@ -60,6 +61,10 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
         self._series_failures: list[str] = []
         self._series_total = 0
         self._series_row = 0
+        self._rebuild_when_ready = None
+        self.analysisShown.connect(self._resume_series_build)
+        self.analysisFailed.connect(self._forget_series_build)
+        self.fileChanging.connect(self._forget_series_build)
         self._series_note = ""
         """Said with the line of a finished map (a Sum N of the automatic analysis that was switched off)."""
         self._series_done_text = None
@@ -67,6 +72,9 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
         # Every way files are listed (opened, dropped, folder watching) tells a map of the earlier list.
         self.file_list.model().rowsInserted.connect(lambda *_args: self._series_list_grew())
         self.series_build_button.clicked.connect(self.build_series_map)
+        self.series_sum_spin.valueChanged.connect(self._series_set_sum)
+        self.sum_spin.valueChanged.connect(self._series_show_info)
+        self.series_step_spin.valueChanged.connect(self._series_show_info)
         self.series_open_button.clicked.connect(lambda: self.open_series_row())
         self.series_map_view.horizontalBandChanged.connect(lambda *_args: self._batch_unfollow())
         self.series_watch_follow_check.toggled.connect(self._watch_series_follow_toggled)
@@ -129,6 +137,7 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
         else:
             self._series_show_info()  # (the cut's check box as the setting is now)
         self._series_mark_stale()
+        self._series_selection_text(analysis)
 
     def _series_say_listed(self, analysis, files: int, frames: int) -> None:
         """What Build Map would stack — frames, or sums of N frames (with a last sum of fewer) — and where the
@@ -170,8 +179,39 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
             limited = range_words(self.series_first_spin.value(), self.series_last_spin.value())
             text += f" {limited}" if limited else ""
         self.series_info_label.setText(text)
+        self._series_grouping()
         self.series_options.toggle_button.setText(
             range_words(self.series_first_spin.value(), self.series_last_spin.value(), options=True))
+
+    def _series_set_sum(self, size: int) -> None:
+        if self.sum_spin.value() == size:
+            # Explicitly choosing the automatic analysis's count makes it a user sum.
+            self._sum_changed(size)
+            self._series_show_info()
+        else:
+            self.sum_spin.setValue(size)
+
+    def _series_grouping(self) -> None:
+        """Show the next run's sampling separately from the map already on screen."""
+        model = self.view_model
+        size = 1 if model.sum_set_by == "automatic" else model.sum_count
+        with QSignalBlocker(self.series_sum_spin):
+            self.series_sum_spin.setValue(size)
+        every = self.series_step_spin.value()
+        words = ""
+        if every > 1 and model.state.files:
+            with model.only_frames(self.series_first_spin.value(), self.series_last_spin.value() or None):
+                total = len(model.batch_groups()) if size > 1 else model.batch_group_summary()['frames']
+            count = len(range(0, total, every))
+            if size > 1:
+                words = trf("Next map keeps {count} of {total} sums. Set 1 to keep all groups.",
+                            count=count, total=total)
+            else:
+                words = trf("Next map keeps {count} of {total} frames, without summing.", count=count, total=total)
+            if count < 2:
+                words += " " + tr("A map needs at least two rows.")
+        self.series_sampling_note.setText(words)
+        self.series_sampling_note.setVisible(bool(words))
 
     def _series_range_changed(self) -> None:
         """Options ▸ Frames: said under the buttons and in the title of the folded options at once."""
@@ -253,7 +293,24 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
     @property
     def _series_queue(self) -> list:
         """The frames of a map being built still to start (a map-only batch, see ``bindings/batch_run.py``)."""
+        if self._rebuild_when_ready:
+            return [self._rebuild_when_ready]
         return self._batch if getattr(self, "_batch_map_only", False) else []
+
+    def _forget_series_build(self, *_):
+        self._rebuild_when_ready = None
+
+    def _resume_series_build(self, analysis):
+        pending, self._rebuild_when_ready = self._rebuild_when_ready, None
+        if not pending or pending[:2] != (analysis.path, analysis.frame_index):
+            return
+        index = self.series_curve_combo.findData(pending[2])
+        if index < 0:
+            self.series_build_button.setEnabled(self._series_ready and not self.batch_running())
+            self._status(tr("This curve is unavailable. Select a curve and rebuild the map."), "warning")
+            return
+        self.series_curve_combo.setCurrentIndex(index)
+        self.build_series_map()
 
     def build_series_map(self) -> None:
         """Reduce every listed frame (every n-th) and stack the chosen curve — through the batch runner, so
@@ -262,6 +319,12 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
         key = self.series_curve_combo.currentData()
         if self.batch_running():
             self._status(tr("A batch is running: its frames appear in this map as they are done."), "warning")
+            return
+        ticket = getattr(self, "_analysis_ticket", None)
+        if key is None and self._series_map is not None and ticket is not None and self.tasks.is_pending(ticket):
+            # Reopening a row clears its old curves immediately. Wait for the selected frame’s actual cuts.
+            self._rebuild_when_ready = model.current_path, model.state.frame_index, self._series_key
+            self._status(tr("Reading the selected frame before rebuilding the map…"))
             return
         self._series_note = ""
         if key is not None and model.sum_set_by == "automatic" and model.sum_count > 1:
@@ -281,8 +344,6 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
                 return
             remembered = model.batch_preferences()[0]
             choices = BatchChoices(tables=False, every=self.series_step_spin.value(), speed=remembered.speed)
-            self.series_export_button.hide()
-            self._clear_stages()
             self.run_batch(Path("."), choices, stem="series", map_only=True, live_key=key)
         if self._series_note:
             self._status(self._series_note, "warning")
@@ -290,6 +351,7 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
 
     def cancel_series_map(self) -> None:
         """Stop after the frames being reduced; the rows so far stay in the map."""
+        self._forget_series_build()
         if getattr(self, "_batch_map_only", False):
             self.cancel_batch()
 
@@ -298,6 +360,7 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
 
         A map being built is stopped and its late rows are dropped; a running Batch Export goes on
         writing its files, but no longer draws its frames into the map."""
+        self._forget_series_build()
         self._stop_watch_series()
         self._reset_series_fit()
         if getattr(self, "_batch_map_only", False) and self.batch_running():
@@ -307,6 +370,10 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
         self._series_later_forget()  # (a map being stacked is not shown)
         self._series_live_forget()
         self._series_map, self._series_name = None, None
+        self._series_q_chosen = False  # (another series: its window starts where it changes most)
+        self.series_clock_label.hide()
+        self.series_axis_combo.model().item(self.series_axis_combo.findData("time")).setEnabled(True)
+        self.series_selection.hide()
         self._series_rows = []
         self._series_forget_angles()
         self._series_mark_events()  # (no map: no lines; the events file stays chosen)
@@ -349,20 +416,22 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
         if series is not None and not getattr(self, "_batch_live", False):
             self._series_say("Map of the earlier list ({n} frames) — Build Map again to include the new files", n=series.rows)
 
-    def _series_drop_file(self, path, *, summed_across: bool = False) -> None:
+    def _series_drop_file(self, path) -> None:
         """A file left the list (not while a batch runs): its rows leave the map, which is drawn again, and its
-        stages are found again; fewer than two rows left: no map. With frames summed across files
-        (``summed_across``) every later group changes, so the map stays and says it is of the earlier list."""
+        stages are found again; fewer than two rows left: no map. Summed rows can contain the removed file
+        even when their first frame is from another file. Drop those maps and all dependent exports."""
         series = self._series_map
         if series is None:
+            return
+        # Check the recipe of the actual map, even if the Sum control changed after the build.
+        if (getattr(self, "_series_built", {}).get("group", 1) > 1
+                or any(fact.group > 1 for fact in series.facts)):
+            self._reset_series()
+            show_toast(self.window(), tr("File removed. Build Map again to regroup the remaining frames."), level="warning")
             return
         key = str(path).casefold()
         kept = [row for row in self._series_rows if str(row[4][0]).casefold() != key]
         self._series_aside = [row for row in self._series_aside if str(row[4][0]).casefold() != key]
-        if summed_across:
-            self._series_say("Map of the earlier list ({n} frames) — Build Map again without the removed file",
-                             n=series.rows)
-            return
         if len(kept) == len(self._series_rows):
             return  # none of its frames is in the map (every n-th frame)
         if len(kept) < 2:
@@ -387,6 +456,7 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
             return
         self._show_series_map(keep_view=False)
         note = self._series_note
+        checks = [(fact.number, fact.header_checks) for fact in self._series_map.facts] if self._series_map else []
 
         def said() -> str:  # (said again in the interface language after a switch, see ``_series_language``)
             values = dict(n=len(self._series_rows), curve=self._series_curve_name())
@@ -398,10 +468,10 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
             else:
                 text = (trf("Series map: {n} frames of {curve}; {failed} failed: {names}", **failed, **values)
                         if failures else trf("Series map: {n} frames of {curve}", **values))
-            return f"{text} · {note}" if note else text
+            return " · ".join(filter(None, (text, geometry_notice(checks), note)))
 
         text = said()
-        level = "warning" if failures or note else "ok"
+        level = "warning" if failures or note or geometry_notice(checks) else "ok"
         # The line above the map says what it holds: the status line says the map only when something went wrong.
         self._status(text if level == "warning" else "", level if level == "warning" else "info")
         self._series_done_text = (self.status_text(), said) if level == "warning" else None

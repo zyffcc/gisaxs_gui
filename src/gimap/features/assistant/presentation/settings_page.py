@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PyQt5 import sip
-from PyQt5.QtCore import QTimer
+from PyQt5.QtCore import QEvent, QTimer
 from PyQt5.QtWidgets import (
     QButtonGroup,
     QComboBox,
@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QRadioButton,
+    QScrollArea,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -36,14 +37,10 @@ from src.gimap.app.presentation.i18n import tr
 from . import preferences
 from .code_section import ROW_SPACING, ClaudeCodeSection
 from .provider_section import KEY_STORAGE, ProviderSection
-from .service_notice import allow_requests
-from ..application.providers import anthropic_service
+from .service_notice import DATA_NOTE, allow_requests, claude_destination, save_approvals
 from .services import AssistantServices
 
 
-SENT_NOTE = ("Each run sends the frame's status and reduced curves (numbers) to the chosen provider — "
-             "never the detector file.")
-"""What leaves the computer: the page's first line (kept on screen)."""
 EFFORT_NOTE = ("Higher effort lets Claude think longer per step: slower, and more of your plan's usage or more "
                "tokens (other providers use their model's own setting).")
 SINGLE_RUN_NOTE = "The start dialog can change the brain and the permission for a single run."
@@ -66,7 +63,19 @@ class AssistantSettingsPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
-        layout.addWidget(_muted(tr(SENT_NOTE), self))
+        self.data_note = _muted(tr(DATA_NOTE), self)
+        layout.addWidget(self.data_note)
+        self.clear_approvals = QPushButton(tr("Clear AI service approvals"), self)
+        self.clear_approvals.clicked.connect(self._forget_approvals)
+        layout.addWidget(self.clear_approvals)
+        self.approvals_note = _muted("", self)
+        self.approvals_note.hide()
+        layout.addWidget(self.approvals_note)
+        # Keep disclosures within the viewport even if a provider form needs horizontal scrolling.
+        self._viewport = parent.parentWidget() if parent is not None else None
+        if self._viewport is not None and isinstance(self._viewport.parentWidget(), QScrollArea):
+            self._viewport.installEventFilter(self)
+            self._fit_disclosure()
 
         form = QFormLayout()
         form.setHorizontalSpacing(16)
@@ -163,6 +172,32 @@ class AssistantSettingsPage(QWidget):
         self.remove_key_button.clicked.connect(self._remove_key)
         self.test_button.clicked.connect(self._test)
 
+    def eventFilter(self, watched, event):
+        if watched is getattr(self, "_viewport", None) and event.type() == QEvent.Resize:
+            self._fit_disclosure()
+        return super().eventFilter(watched, event)
+
+    def _fit_disclosure(self):
+        margins = self.parentWidget().layout().contentsMargins()
+        width = max(180, self._viewport.width() - margins.left() - margins.right())
+        for label in (self.data_note, self.approvals_note):
+            label.setFixedWidth(width)
+            label.setMinimumHeight(label.heightForWidth(width))
+        self.clear_approvals.setMaximumWidth(width)
+
+    def _forget_approvals(self) -> None:
+        from src.gimap.app.presentation.theme import set_role
+
+        saved = save_approvals(self.settings, [])
+        set_role(self.approvals_note, "muted" if saved else "warning")
+        self.approvals_note.setText(
+            tr("Approvals cleared. The next request will ask again. Stop active runs separately.")
+            if saved else tr("Approvals cleared in this window only. Settings could not be saved. "
+                             "Old approvals may return after restart. Stop active runs separately.")
+        )
+        self.approvals_note.setMinimumHeight(self.approvals_note.heightForWidth(self.approvals_note.width()))
+        self.approvals_note.show()
+
     def _api_section(self) -> QGroupBox:
         box = QGroupBox(tr("Claude API — API key"), self)
         box.setObjectName("assistantApiSection")
@@ -257,7 +292,7 @@ class AssistantSettingsPage(QWidget):
             self.test_label.setText(tr("Key removed."))
 
     def _test(self) -> None:
-        if not allow_requests(self, self.settings, anthropic_service()):
+        if not allow_requests(self, self.settings, claude_destination(), purpose="connection"):
             return
         self._remember_model()
         model = str(preferences.read(self.settings, "model"))

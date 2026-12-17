@@ -21,14 +21,49 @@ from .energy_source import FROM_IMPORT
 
 LOGGER = logging.getLogger(__name__)
 
+CLOSE_UNAPPLIED = "Close Without Applying"
+"""The Close button while the result shown has not been applied: Analyze does not use it then."""
+
 
 class PersistenceMixin:
     """Own persistence presentation behavior."""
 
+    _unverified_confirmed = None
+    """The unverified candidate the person agreed to use: Apply and Export do not ask again for it."""
+    _applied_key = None
+    """The solution and values last applied (``_shown_key``); the Close button says when the one shown differs."""
+
+    def _shown_key(self):
+        if self.result is None:
+            return None
+        return self.result.selected_index(), geometry_text(self.result.selected_candidate)
+
+    def _sync_close_label(self, *_args) -> None:
+        """Close says “Close Without Applying” while a result is shown that Analyze does not use yet."""
+        unapplied = self.result is not None and self._shown_key() != self._applied_key
+        self.close_button.setText(tr(CLOSE_UNAPPLIED if unapplied else "Close"))
+
+    def _confirm_unverified(self):
+        candidate = self.result.selected_candidate
+        if not candidate.insufficient_support or candidate is self._unverified_confirmed:
+            return True
+        if QMessageBox.question(
+            self, tr("Unverified"),
+            tr("Fewer than two rings are confirmed. Use this geometry only if you verified it independently. Continue?"),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+        ) != QMessageBox.Yes:
+            return False
+        self._unverified_confirmed = candidate
+        return True
+
     def apply_result(self) -> None:
         if self.result is None:
             return
+        if self._running:
+            return
         self._commit_manual_values()
+        if not self._confirm_unverified():
+            return
         changed = self.view_model.significantly_changed_profile()
         if changed is not None:
             answer = QMessageBox.question(
@@ -45,6 +80,8 @@ class PersistenceMixin:
             if answer != QMessageBox.Yes:
                 return
         self.view_model.apply_result()
+        self._applied_key = self._shown_key()
+        self._sync_close_label()
         self._sync_main_window_geometry()
         self.calibrationApplied.emit(self.result)
         # One confirmation: a toast that never blocks (no message box after the overwrite question).
@@ -69,7 +106,11 @@ class PersistenceMixin:
     def export_result(self, *, poni: bool = False) -> None:
         if self.result is None:
             return
+        if self._running:
+            return
         self._commit_manual_values()
+        if not self._confirm_unverified():
+            return
         default = self.view_model.default_export_path(self.result.source_image)
         poni_filter = tr("pyFAI geometry (*.poni)")
         filters = poni_filter if poni else f"{tr('JSON Files (*.json)')};;{poni_filter}"
@@ -89,7 +130,15 @@ class PersistenceMixin:
                 return
             # The name only: the full path is one click away (Open Folder in the toast).
             text = trf("Calibration exported: {name}", name=self.view_model.source_name(path))
-            self.stage_label.setText(text)
+            candidate = self.result.selected_candidate
+            if candidate.manually_adjusted:
+                distance = geometry_text(candidate)[2]
+                if Path(path).suffix.lower() == ".poni":
+                    self.stage_label.setText(trf("Saved manual geometry · {distance} mm. Unverified.", distance=distance))
+                else:
+                    self.stage_label.setText(trf("Read back JSON · {distance} mm. Unverified.", distance=distance))
+            else:
+                self.stage_label.setText(text)
             self._show_saved_toast(text, path)
 
     def import_result(self) -> None:
@@ -110,8 +159,8 @@ class PersistenceMixin:
                 self._preview_cache.clear()
                 self._show_imported_frames()
             self._set_energy(self.result.energy_kev, FROM_IMPORT)
-            self.pixel_x_spin.setValue(self.result.pixel_size_x_m * 1e6)
-            self.pixel_y_spin.setValue(self.result.pixel_size_y_m * 1e6)
+            self._set_pixels(self.result.pixel_size_x_m * 1e6, self.result.pixel_size_y_m * 1e6,
+                             "imported calibration", "custom")
             roll = self.result.selected_candidate.rot3_deg
             self.rot3_spin.setValue(roll if -180 <= roll <= 180 else (roll + 180) % 360 - 180)
             # A new run fits the standard this calibration was made with: left on "Auto Detect" it could
@@ -121,7 +170,7 @@ class PersistenceMixin:
                 self.standard_combo.setCurrentIndex(standard_index)
             candidate_blocker = QSignalBlocker(self.candidate_table)
             self._populate_candidates()
-            self.candidate_table.selectRow(0)
+            self.candidate_table.selectRow(self.result.selected_index())
             del candidate_blocker
             # Manual mode starts only from 'Manual refine'.
             self.manual_group.setChecked(False)

@@ -17,6 +17,7 @@ the pattern, one frame each.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +39,20 @@ from ...application.models import (
     ONE_FRAME_EACH,
     SETS_ONE_FRAME_EACH,
 )
+
+DEGREES = {"deg", "degree", "degrees", "°"}
+RADIANS = {"rad", "radian", "radians"}
+MILLIRADIANS = {"mrad", "milliradian", "milliradians"}
+MICRORADIANS = {"urad", "microradian", "microradians"}
+ANGLE_UNITS = DEGREES | RADIANS | MILLIRADIANS | MICRORADIANS
+
+
+def _unit(dataset) -> str:
+    value = dataset.attrs.get("units", "")
+    if isinstance(value, bytes):
+        value = value.decode("utf-8", errors="replace")
+    return str(value).strip()
+
 
 NO_IMAGE = "{name} holds no detector image."
 _LAST_NUMBER = re.compile(r"^(?P<head>.*?)(?P<number>\d+)(?P<tail>\D*)$")
@@ -141,7 +156,7 @@ class LocalXrrSeriesRepository:
             metadata["beam_center_x_px"] = None if center is None else float(center[0]) - 0.5
             metadata["beam_center_y_px"] = None if center is None else float(center[1]) - 0.5
         return XrrDetectorFrame(
-            data=np.asarray(loaded.data, dtype=np.float32),
+            data=np.asarray(loaded.data),
             invalid_mask=invalid_pixels(loaded.data, loaded.mask, loaded.metadata.get("stored_dtype")),
             metadata=metadata,
         )
@@ -160,14 +175,49 @@ class LocalXrrSeriesRepository:
             return "cbf" if cls._cbf_paths(source, pattern) or not _hdf5_files(source) else "nxs"
         raise ValueError("Select an NXS module file or a folder containing CBF files.")
 
+    @staticmethod
+    def angle_candidates(first: XrrFrameRef) -> tuple[tuple[str, str], ...]:
+        """Only metadata from the first source. The extraction validates every selected array."""
+        if first.path.suffix.casefold() not in HDF5_SUFFIXES:
+            return ()
+        found = []
+        visited = 0
+
+        def inspect(name, item):
+            nonlocal visited
+            visited += 1
+            if visited > 2048 or len(found) >= 64:
+                return True
+            if getattr(item, "size", None) != first.frames_in_file or item.dtype.kind not in "iuf":
+                return None
+            if sum(n > 1 for n in item.shape) > 1:
+                return None
+            units = _unit(item)
+            key = units.casefold().replace("µ", "u").replace("μ", "u")
+            named = re.search(r"theta|omega|alpha|angle|pitch|θ|ω", name.rsplit("/", 1)[-1], re.I)
+            if key in ANGLE_UNITS or (not key and named):
+                found.append(("/" + name, units))
+            return None
+
+        try:
+            with open_nexus(first.path) as handle:
+                handle.visititems(inspect)
+        except (AttributeError, OSError, TypeError, ValueError, RuntimeError):
+            return ()  # Optional assistance must not prevent a manual or linear scan.
+        return tuple(sorted(found, key=lambda pair: ("/sample/" not in pair[0].lower(), pair[0])))
+
     def _discover_nxs(
         self, source: Path, spec: XrrSeriesSpec
     ) -> tuple[tuple[XrrFrameRef, ...], XrrSeriesLayout]:
         layouts, left_out = self._nxs_sources(source)
         refs: list[XrrFrameRef] = []
+        sources = []
         for layout in layouts:
             count = int(layout.frames)
-            angles = self._nxs_angles(layout, spec.angle_dataset_path, count)
+            angles = raw = None
+            if spec.angle_mode == "nxs_dataset" and spec.angle_dataset_path:
+                angles, raw, units = self._nxs_angles(layout, spec.angle_dataset_path, count)
+                sources.append((str(layout.path), units))
             name = scan_stem(layout)
             for index in range(count):
                 refs.append(
@@ -178,9 +228,16 @@ class LocalXrrSeriesRepository:
                         theta_deg=None if angles is None else float(angles[index]),
                         name=name,
                         frames_in_file=count,
+                        motor_value=None if raw is None else float(raw[index]),
                     )
                 )
-        return tuple(refs), series_layout(layouts, left_out)
+        summary = series_layout(layouts, left_out)
+        warnings = list(summary.warnings)
+        absent = sum(not unit for _, unit in sources)
+        if absent:
+            warnings.append(("Missing angle units in {count} source(s). Check the assumption of degrees.",
+                             {"count": absent}))
+        return tuple(refs), replace(summary, warnings=tuple(warnings), angle_sources=tuple(sources))
 
     def _nxs_sources(self, source: Path) -> tuple[list[NexusLayout], tuple[str, ...]]:
         """The sources of the series, in order (see the module's docstring), and the names of files
@@ -232,38 +289,34 @@ class LocalXrrSeriesRepository:
         return sorted(series, key=lambda found: _natural_key(found.path)), tuple(path.name for path in left_out)
 
     @staticmethod
-    def _nxs_angles(layout: NexusLayout, dataset_path: str, count: int) -> np.ndarray | None:
-        if not dataset_path:
-            return None
+    def _nxs_angles(layout: NexusLayout, dataset_path: str, count: int):
         with open_nexus(layout.path) as handle:
             if dataset_path not in handle:
                 raise ValueError(f"NXS angle dataset was not found: {dataset_path}")
             dataset = handle[dataset_path]
-            values = np.asarray(dataset[()], dtype=float).reshape(-1)
-            raw_units = dataset.attrs.get("units", "deg")
-            if isinstance(raw_units, bytes):
-                raw_units = raw_units.decode("utf-8", errors="replace")
-            units = str(raw_units).casefold()
-        if count < values.size <= max(layout.member_frames or (count,)):
-            # Module files with different frame counts: the frames every module has keep their angles
-            # (frame k has angle k); the layout's warning says which frames are left out.
-            values = values[:count]
-        if values.size != count:
-            raise ValueError(
-                f"NXS angle dataset contains {values.size} values but the series has {count} frames."
-            )
-        units = units.strip().replace("µ", "u").replace("μ", "u")
-        if units in {"urad", "microradian", "microradians"}:
-            values = np.degrees(values / 1e6)
-        elif units in {"mrad", "milliradian", "milliradians"}:
-            values = np.degrees(values / 1000.0)
-        elif units in {"rad", "radian", "radians"}:
-            values = np.degrees(values)
-        elif units not in {"", "deg", "degree", "degrees", "°"}:
+            size = getattr(dataset, "size", None)
+            if size is None:
+                raise ValueError(f"Select an angle dataset, not a group: {dataset_path}")
+            # Check the extent before reading: a mistyped path can refer to the full detector stack.
+            if not count <= size <= max(layout.member_frames or (count,)):
+                raise ValueError(f"NXS angle dataset contains {size} values but the series has {count} frames.")
+            raw_units = _unit(dataset)
+            # Unequal module sets use only the exposures common to all modules.
+            raw = np.asarray(dataset[()], dtype=float).reshape(-1)[:count]
+        units = raw_units.casefold().replace("µ", "u").replace("μ", "u")
+        if units in MICRORADIANS:
+            values = np.degrees(raw / 1e6)
+        elif units in MILLIRADIANS:
+            values = np.degrees(raw / 1000.0)
+        elif units in RADIANS:
+            values = np.degrees(raw)
+        elif not units or units in DEGREES:
+            values = raw
+        else:
             raise ValueError(f"Unsupported angle unit {units!r}; use degrees, rad, mrad or urad.")
         if not np.isfinite(values).all():
             raise ValueError("The angle dataset contains non-finite values.")
-        return values
+        return values, raw, raw_units
 
     @staticmethod
     def _cbf_paths(folder: Path, pattern: str) -> list[Path]:

@@ -2,8 +2,8 @@
 
 Shown at the top of the Results tab while a run lasts, like the AI's panel: one line says what is
 being done (and, for a slow step, that it can take a while), the phases are ticked off as the run
-goes, a bar shows how far it is. **Stop** asks the run to end before its next step; a step that is
-running cannot be interrupted, so the line then says the run is waiting for it. After a stop the
+goes, a bar shows how far it is. **Stop** asks the run to end before its next step; the geometry fit and the
+fit of a GISAXS cut end at their next round, other steps are short and finish, and the line says which. After a stop the
 panel says what was kept and offers **Save Report…** and **Discard**; the results found so far are
 shown below it either way until discarded.
 """
@@ -16,10 +16,15 @@ from typing import Optional
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QToolButton, QVBoxLayout, QWidget
 
-from src.gimap.app.presentation.i18n import tr
+from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.theme import theme_manager
 
-from ..application import PHASES, SLOW, phase_of, step_text
+from ..application.peak_status import search_problem
+from ..application import PHASES, SLOW, fit_best_text, fit_stage_text, phase_of, step_text
+
+INTERRUPTIBLE = ("calibrate_geometry", "fit_horizontal_cut")
+"""Steps that ask for Stop while they run (``ToolCatalog.cancelled``): they end at their next round."""
+STOPPING_WITHIN = "Stopping “{step}” at its next round ({time} so far) …"
 
 
 def _seconds(value: float) -> str:
@@ -95,6 +100,8 @@ class GuidedProgressPanel(QFrame):
         self._started = 0.0
         self._step_started = 0.0
         self._current: Optional[dict] = None
+        self._fit: dict = {}
+        """How far the fit of a GISAXS cut in progress is: its stage and the best fit so far (``fit_progress``)."""
         self._phases: list[str] = []
         self._done_phases: set[str] = set()
         self._phase_seconds: dict[str, float] = {}
@@ -134,7 +141,7 @@ class GuidedProgressPanel(QFrame):
         if tool in ("refine_beam_center_symmetry", "in_plane_spacing", "fit_horizontal_cut"):
             self._expected = PHASES["gisaxs"]
         if event.get("state") == "start":
-            self._current, self._step_started = event, time.monotonic()
+            self._current, self._step_started, self._fit = event, time.monotonic(), {}
             if phase is not None and phase not in self._phases:
                 for earlier in self._phases:
                     self._done_phases.add(earlier)
@@ -148,6 +155,14 @@ class GuidedProgressPanel(QFrame):
         self.bar.setRange(0, len(self._expected))
         self.bar.setValue(len(self._done_phases))
         self._render_phases()
+
+    def fit_progress(self, info: dict) -> None:
+        """The fit of a GISAXS cut reports its stage (``{"stage", "done", "total"}``) or its best fit so far
+        (``{"best", "chi2"}``): the line under way says it."""
+        if self._current is None or not isinstance(info, dict):
+            return
+        self._fit.update({key: value for key, value in info.items() if key in ("stage", "done", "total", "best", "chi2")})
+        self._show_now()
 
     def stopping(self) -> None:
         """Stop was pressed: the run ends after the step in progress."""
@@ -192,7 +207,12 @@ class GuidedProgressPanel(QFrame):
                 "save it as a report, or discard it."
             ).format(steps=self._steps, next=step_text(str(report["stopped"]), None, tr)))
         else:
-            self.title_label.setText(tr("Automatic analysis — done"))
+            if report and search_problem(report):
+                self.title_label.setText(tr("Automatic analysis — incomplete"))
+            elif report and not report.get("ok"):
+                self.title_label.setText(tr("Automatic analysis — needs input"))
+            else:
+                self.title_label.setText(tr("Automatic analysis — done"))
             self.elapsed_label.setText(tr("{steps} steps · {time}").format(steps=self._steps, time=total))
             text = tr("It finished the last step before it could stop.") if self._stopping else ""
             self.now_label.setText(text)
@@ -234,9 +254,16 @@ class GuidedProgressPanel(QFrame):
         running = time.monotonic() - self._step_started
         line = tr("Now: {step} … {time}").format(step=text, time=_seconds(running))
         slow = SLOW.get(tool)
-        if self._stopping:
+        if self._stopping and tool in INTERRUPTIBLE:
+            line = trf(STOPPING_WITHIN, step=text, time=_seconds(running))
+        elif self._stopping:
             line = tr("Stopping: waiting for “{step}” to finish ({time} so far").format(step=text, time=_seconds(running))
             line += tr("; this step {slow})").format(slow=tr(slow)) if slow else ")"
+        elif tool == "fit_horizontal_cut" and fit_stage_text(self._fit):  # a line each: the column is narrow
+            line += "\n" + fit_stage_text(self._fit, tr)
+            best = fit_best_text(self._fit, tr)
+            if best:
+                line += "\n" + best
         elif slow and running > 2.0:
             line += " — " + tr("this step {slow}").format(slow=tr(slow))
         self.now_label.setText(line)

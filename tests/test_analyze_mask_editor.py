@@ -98,6 +98,41 @@ def test_mask_bitmap_round_trip_and_orientation(tmp_path, extension):
     np.testing.assert_array_equal(stored, expected.astype(np.uint8))
 
 
+def test_mask_overlap_and_extra_exclusions_before_guard(page, tmp_path):
+    from src.gimap.features.assistant.application.run_record import mask_lines, mask_record
+
+    state = page.view_model.state
+    rows, cols = state.analysis.shape
+    gaps = np.zeros((rows, cols), dtype=bool)
+    gaps[:, 60:66] = True
+    half = np.zeros_like(gaps)
+    half[:rows // 2, :] = True
+    page.show_step("mask")
+    for step, bitmap in enumerate((gaps, half)):
+        path = tmp_path / f"overlay{step}.npy"
+        np.save(path, bitmap)
+        assert page.load_masks(path) and page.tasks.wait()
+        new = 0 if not step else int((half & ~gaps).sum())
+        before = int(gaps.sum())
+        if new:
+            assert f"{before} already excluded, {new} more excluded" in page.mask_summary_label.text()
+            assert f"Mask: {new} more excluded" in page.step_rail.detail("mask")
+        else:  # a mask of only the gaps: said in words, not as “0 more excluded” (it did load)
+            assert (f"User mask ({before} pixels) covers only pixels that were already excluded (detector gaps or "
+                    "flagged pixels): it changes nothing.") in page.mask_summary_label.text()
+            assert "more excluded" not in page.mask_summary_label.text()
+            assert "Mask changes nothing" in page.step_rail.detail("mask")
+        record_path = page.save_masks(tmp_path / f"applied{step}.npy").with_suffix(".npy.json")
+        record = json.loads(record_path.read_text(encoding="utf-8"))["analysis"]
+        assert record["user_mask_before_corrections"] == {
+            "marked": before + new, "already_excluded": before, "newly_excluded": new,
+            "excluded_before": before, "excluded_after": before + new,
+        }
+        assert f"{new} more excluded" in " ".join(mask_lines(mask_record(record)))
+    assert not state.analysis.valid[:rows // 2].any()
+    assert state.analysis.valid[-1, -1]
+
+
 def test_composite_files_recipe_and_export_record(page, tmp_path):
     state = page.view_model.state
     shape = state.analysis.shape
@@ -180,3 +215,59 @@ def test_failed_bitmap_export_preserves_previous_record(tmp_path):
     with pytest.raises(OSError):
         write_mask_export(destination, {"masks": []}, np.ones((2, 3), dtype=bool))
     assert destination.is_dir() and sidecar.read_text(encoding="utf-8") == "previous record"
+
+
+def test_repeat_mask_exports_keep_both_sets_and_plot_records(page, tmp_path, monkeypatch):
+    from PyQt5.QtWidgets import QFileDialog
+
+    out = tmp_path / "chosen"
+    out.mkdir()
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: str(out))
+    page.choose_export_folder()  # Change… under Export Curves
+    first = page.export_curves(page.export_target())
+    old = {f: f.read_bytes() for f in first}
+    state = page.view_model.state
+    bitmap = np.zeros(state.analysis.shape, dtype=bool)
+    bitmap[:bitmap.shape[0] // 2, :] = True
+    mask = tmp_path / "top.npy"
+    np.save(mask, bitmap)
+    assert page.load_masks(mask) and page.tasks.wait()
+    again = page.export_curves(page.export_target())
+    assert {f.name for f in first} == {f.name for f in again}
+    folder = again[0].parent
+    assert folder.parent == out and all(f.parent == folder for f in again)
+    assert str(folder) in page.status_text()
+    assert page.view_model.last_export_folder() == out
+    record = json.loads(next(folder.glob("*_analysis.json")).read_text(encoding="utf-8"))
+    assert record["user_mask_before_corrections"]["newly_excluded"] > 0
+    assert all((folder / f).exists() for f in record["files"])
+    page.save_plot_data("upper")
+    assert len(list(out.glob("*/*_analysis.json"))) == 2
+    assert all(f.read_bytes() == before for f, before in old.items())
+
+
+def test_curve_set_rolls_back_partial_writes_on_failure(tmp_path, monkeypatch):
+    from src.gimap.features.analyze.application.manual_export import save_curve_set
+
+    def write(folder):
+        files = [folder / "q.csv", folder / "data.json"]
+        for file in files:
+            file.write_text("new", encoding="utf-8")
+        return files
+
+    replace = Path.replace
+
+    def interrupted(source, target):
+        if source.name == "data.json":
+            raise OSError("disk full")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", interrupted)
+    with pytest.raises(OSError, match="disk full"):
+        save_curve_set(tmp_path, write)
+    assert not list(tmp_path.iterdir())
+    original = tmp_path / "DATA.json"
+    original.write_text("old", encoding="utf-8")
+    with pytest.raises(OSError, match="disk full"):
+        save_curve_set(tmp_path, write)
+    assert list(tmp_path.iterdir()) == [original] and original.read_text(encoding="utf-8") == "old"

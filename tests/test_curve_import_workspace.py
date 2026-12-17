@@ -79,7 +79,7 @@ def test_workspace_entry_preserves_selection_and_unit_and_cleans_up(monkeypatch,
     calls = []
 
     class Dialog:
-        import_plan = SimpleNamespace(sources=sources, independent=True, q_unit="nm^-1")
+        import_plan = SimpleNamespace(sources=sources, independent=True, q_unit="nm^-1", unit_chosen=False)
 
         def __init__(self, paths, inspector, parent, **kwargs):
             calls.append((paths, inspector, parent, kwargs))
@@ -95,13 +95,14 @@ def test_workspace_entry_preserves_selection_and_unit_and_cleans_up(monkeypatch,
 
     series = SimpleNamespace(running=False, open_imported_sources=lambda *args, **kwargs:
                              calls.append((args, kwargs)) or True)
-    fit = SimpleNamespace(unit_setting=lambda: "nm", _remembered=lambda _key: "", _remember=lambda **kw: calls.append(kw))
+    fit = SimpleNamespace(unit_setting=lambda: "nm", _remembered=lambda _key: "", _remember=lambda **kw: calls.append(kw),
+                          folder_unit=lambda *paths: None)
     workspace = SimpleNamespace(series_page=series, fit_page=fit, context_container=object(),
                                 view_model=SimpleNamespace(inspect_curve_table=object()),
                                 show_context=lambda context: calls.append(context))
     monkeypatch.setattr(workspace_imports, "CurveImportDialog", Dialog)
     workspace_imports.CurveImportMixin.import_curves(workspace, selected)
-    assert calls[0][0] == selected and calls[0][3] == {"q_unit": "nm"}
+    assert calls[0][0] == selected and calls[0][3] == {"q_unit": "nm", "folder_unit": None}
     assert calls[1] == ((sources,), {"independent": True, "q_unit": "nm"})
     assert calls[-3:] == ["insitu", "disposed", "deleted"]
 

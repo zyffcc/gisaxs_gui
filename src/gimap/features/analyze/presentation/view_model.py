@@ -42,6 +42,7 @@ class AnalyzeState:
     frame_index: int = 0
     mode: str = AUTO
     profile_name: Optional[str] = None
+    frame_profile: Optional[tuple[Path, str]] = None
     incidence_deg: Optional[float] = None
     sample_roll_deg: Optional[float] = None
     sample_roll_measurement: Optional[dict] = None
@@ -117,12 +118,13 @@ class AnalyzeViewModel(
         """The current settings applied to a frame; ``summed`` defaults to the current sum."""
         if summed is None:
             summed = self.summed_frames_for(Path(path), frame_index)
+        active = self.state.frame_profile
         return AnalysisRequest(
             path=Path(path),
             frame_index=int(frame_index),
             summed_frames=summed,
             mode=self.state.mode,
-            profile_name=self.state.profile_name,
+            profile_name=self.state.profile_name or (active[1] if active and active[0] == Path(path) else None),
             incidence_deg=self.state.incidence_deg,
             incidence_measurement=self.state.incidence_measurement, incidence_locked=self.state.incidence_locked,
             yoneda_critical_deg=None if self.state.yoneda_material else self.state.yoneda_critical_deg,
@@ -138,7 +140,7 @@ class AnalyzeViewModel(
         )
 
     def clear_files(self) -> None:
-        self.state = replace(self.state, files=[], current_index=-1, frame_index=0, analysis=None)
+        self.state = replace(self.state, files=[], current_index=-1, frame_index=0, analysis=None, frame_profile=None)
         self.forget_frame_halves()
         self._init_frames()
         self._init_sources(keep_watch=self.watch.active)  # (a watched file that grows later comes back)
@@ -190,11 +192,12 @@ class AnalyzeViewModel(
     def set_incidence_measurement(self, record: Optional[dict]) -> None:
         self.state.incidence_measurement = dict(record) if record else None
 
-    def set_horizontal_band(self, low: float, high: float) -> None:
+    def set_horizontal_band(self, low: float, high: float, *, qz=None) -> None:
         low, high = sorted((float(low), float(high)))
         self.state.gisaxs = replace(
             self.state.gisaxs,
             horizontal_row=0.5 * (low + high),
+            horizontal_qz=qz,
             horizontal_half_height_px=max(0.5, 0.5 * (high - low)),
         )
 
@@ -221,9 +224,9 @@ class AnalyzeViewModel(
             settings = replace(settings, pin_series_cuts=bool(self.pin_series_cuts))
         return settings
 
-    def apply_settings(self, settings) -> list[str]:
+    def apply_settings(self, settings, *, project=False) -> list[str]:
         """A loaded set-up (``batch_model``), with its pin of a series when it says one (``None``: as it is)."""
-        notes = super().apply_settings(settings)
+        notes = super().apply_settings(settings, project=project)
         self.set_pin_series_cuts(getattr(settings, "pin_series_cuts", None))
         return notes
 
@@ -242,22 +245,19 @@ class AnalyzeViewModel(
             return None
         return self._shown_request(self.request_for(path, self.state.frame_index)).with_scoped_roll()
 
-    def analyze(self, request: AnalysisRequest) -> FrameAnalysis:
-        """Thread-safe: reuses the frame already in memory when it is the requested one and its files are as
-        they were when it was read (a module file that arrived since, a file written again: read again)."""
-        stamp = self.files_stamp(request.path, request.summed_frames)
-        loaded = self.state.analysis
-        if loaded is not None and self._read_stamps.of(loaded, stamp) != stamp:
-            loaded = None
-        analysis = self._analyze_frame(request, loaded=loaded)
-        self._read_stamps.keep(analysis, stamp)
-        return analysis
+    def detector_for_scale(self, request: AnalysisRequest) -> FrameAnalysis:
+        """Read only the corrected detector frame, without q curves or a map."""
+        from dataclasses import replace
+
+        return self._analyze_frame(replace(request, with_record=False, with_map=False), detector_only=True)
 
     def source_masks(self, analysis: FrameAnalysis, keys) -> dict:
         """Thread-safe: the pixels behind each named curve (see ``AnalyzeFrame.source_masks``)."""
         return self._analyze_frame.source_masks(analysis, list(keys))
 
     def accept(self, analysis: FrameAnalysis) -> None:
+        if self.state.frame_profile and analysis.path != self.state.frame_profile[0]:
+            self.state.frame_profile = None
         self.state.analysis = analysis
         if self._read_stamps.of(analysis) is None:  # not read by ``analyze``: its files as they are now
             self._read_stamps.keep(analysis, self.files_stamp(analysis.path, analysis.summed_frames))

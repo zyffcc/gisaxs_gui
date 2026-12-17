@@ -64,7 +64,7 @@ class BatchFinishMixin:
         self._series_fit_changed(finished=True)
         self._batch_panel_finish(done, seconds, live=live)
         then, self._batch_then = self._batch_then, None
-        if then is not None and done:
+        if then is not None and done and not tables_error and not run.write_error:
             try:
                 then(destination / FOLDERS["fit_input"] if run.choices.fit_input else destination)
             except (RuntimeError, ValueError, OSError) as exc:

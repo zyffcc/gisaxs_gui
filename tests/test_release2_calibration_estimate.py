@@ -234,6 +234,9 @@ def test_a_damaged_distance_of_the_applied_geometry_is_no_estimate_and_does_not_
         assert _shown(dialog) == (0.0, "Optional")
         assert dialog.open_button.isEnabled() and not dialog.calibrate_button.isEnabled()  # no energy in the frame
         dialog.energy_spin.setValue(12.0)
+        assert not dialog.calibrate_button.isEnabled()
+        dialog.pixel_x_spin.setValue(75)
+        dialog.pixel_y_spin.setValue(75)
         assert dialog.calibrate_button.isEnabled()
     finally:
         _dispose(dialog)

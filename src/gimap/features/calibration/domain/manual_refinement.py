@@ -10,10 +10,14 @@ from .models import MANUAL_REFINEMENT_WARNING, CalibrationCandidate, Calibration
 def _adjust(candidate: CalibrationCandidate, x: float, y: float, distance: float) -> None:
     if (x, y, distance) == (candidate.center_x_px, candidate.center_y_px, candidate.distance_mm):
         return
+    if not candidate.manually_adjusted:
+        # Keep the fitted solution separate from the edited geometry in the exported record.
+        candidate._prior_fit = candidate.to_dict()
+        candidate._prior_fit["point_rms_px"] = candidate.point_rms_px
+        candidate._prior_fit["initial_point_rms_px"] = candidate.initial_point_rms_px
+        candidate.warnings = [MANUAL_REFINEMENT_WARNING, *candidate.warnings]
     candidate.center_x_px, candidate.center_y_px, candidate.distance_mm = x, y, distance
-    candidate.clear_fit_statistics()
-    if MANUAL_REFINEMENT_WARNING not in candidate.warnings:
-        candidate.warnings = [*candidate.warnings, MANUAL_REFINEMENT_WARNING]
+    candidate.invalidate_matches()
 
 
 def preview_manual_candidate(
@@ -40,6 +44,9 @@ def commit_manual_refinement(
 ) -> CalibrationCandidate:
     candidate = result.selected_candidate
     if enabled:
+        row = result.selected_index()
+        if row is not None and result.candidates[row] is not candidate:
+            _adjust(result.candidates[row], center_x_px, center_y_px, distance_mm)
         _adjust(candidate, center_x_px, center_y_px, distance_mm)
     return candidate
 

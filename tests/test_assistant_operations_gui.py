@@ -84,7 +84,7 @@ def test_a_follow_up_question_continues_on_the_same_frame(analyze, tmp_path: Pat
     ])
     controller = _controller(window, page, context, _services(tmp_path, llm), backend=BACKEND_API)
     assert not controller.follow_up("too early")  # nothing to follow up yet
-    assert controller.run(AnalysisGoals(goals=tuple(GOALS), permission=PERMISSION_PREVIEW))
+    assert controller.run(AnalysisGoals(goals=("peaks",), permission=PERMISSION_PREVIEW))
     _wait(lambda: controller.outcome is not None, 60)
     assert controller.panel.follow_button.isEnabled()
     controller.panel.follow_edit.setText("How can I separate the orientations better?")
@@ -93,5 +93,8 @@ def test_a_follow_up_question_continues_on_the_same_frame(analyze, tmp_path: Pat
     question = llm.requests[2]["messages"][0]["content"]
     assert "Follow-up question: How can I separate the orientations better?" in question
     assert "Two lamellar orders out of plane." in question  # the previous report as context
+    # The follow-up proposed changes but did not search again. Previous peaks are not new evidence.
+    assert "Missing calculation" in controller.panel.report_view.toPlainText()
+    assert "Narrower sectors would separate them." not in controller.panel.report_view.toPlainText()
     (card,) = controller.panel.operations.cards
     assert card.title_label.text() == "Narrower sectors"

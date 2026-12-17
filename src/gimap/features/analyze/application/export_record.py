@@ -23,6 +23,9 @@ from typing import Any, Mapping, Optional
 import numpy as np
 
 from src.gimap.shared.file_digest import input_digests
+from src.gimap.shared.geometry.header_check import incidence_evidence
+from src.gimap.shared.geometry.calibration_origin import origin_of
+from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS
 from src.gimap.shared.geometry.q_inverse import q_of_positions
 from src.gimap.shared.signed_cut import FIT_HALVES
 from src.gimap.shared.version import SOFTWARE as RELEASE
@@ -35,7 +38,9 @@ from ..domain import (
     has_intensity_corrections,
     q_from_two_theta,
 )
+from ..domain.gisaxs import QY_SAMPLING
 from ..domain.mask_edits import MaskImage, mask_edit_record
+from .batch_names import with_suffix
 from .flat_detector import flat_detector_record
 from .frame_preprocessing import photon_counts
 from .incidence_record import nominal_incidence
@@ -60,7 +65,8 @@ POISSON, PIXEL_SCATTER, SCALED_POISSON = "poisson", "pixel_scatter", "scaled_poi
 """Established record names for the Poisson and pixel scatter estimators."""
 MERGE_RULE = (
     "a bin with fewer pixels than max(8, 10 % of the curve's median) is joined with its neighbours until the point "
-    "has enough, never across a gap of more than 2.5 bin steps; the point has the pixel-weighted mean of q and of I"
+    "has enough, never across a gap of more than 2.5 bin steps; the point has the pixel-weighted mean of "
+    "the original q bin centres and intensities"
 )
 """How the sparse bins of an I(q) are joined (``domain/binning.merge_sparse_bins``), for the record's ``binning``."""
 
@@ -78,8 +84,9 @@ def frame_stem(path: str | Path, source: Any = None, *, frame_index: int = 0, fr
 
 
 def export_stem(analysis: FrameAnalysis) -> str:
-    return frame_stem(analysis.path, analysis.metadata, frame_index=analysis.frame_index,
+    stem = frame_stem(analysis.path, analysis.metadata, frame_index=analysis.frame_index,
                       frame_count=analysis.frame_count, frame_total=analysis.frame_total)
+    return with_suffix(stem, analysis.path, analysis.metadata, getattr(analysis, "batch_suffix", ""))
 
 
 def frame_name_of(path: str | Path, source: Any = None, *, frame_index: int = 0, frame_count: int = 1,
@@ -93,8 +100,21 @@ def frame_name_of(path: str | Path, source: Any = None, *, frame_index: int = 0,
 
 
 def frame_name(analysis: FrameAnalysis) -> str:
-    return frame_name_of(analysis.path, analysis.metadata, frame_index=analysis.frame_index,
-                         frame_count=int(analysis.frame_count or 1), summed=len(analysis.summed_frames or ()))
+    label = frame_name_of(analysis.path, analysis.metadata, frame_index=analysis.frame_index,
+                          frame_count=int(analysis.frame_count or 1), summed=len(analysis.summed_frames or ()))
+    return with_suffix(label, analysis.path, analysis.metadata, getattr(analysis, "batch_suffix", ""), stem=False)
+
+
+def detector_title(analysis: FrameAnalysis) -> str:
+    label = frame_name(analysis)
+    metadata = analysis.metadata or {}
+    counts = metadata.get("exposure_count_mismatch")
+    if counts:
+        what = "Total exposure" if analysis.summed_frames else "Exposure"
+        label += f"\n{what} unknown ({counts[0]} times for {counts[1]} frames)"
+    elif metadata.get("exposure_unit_assumed"):
+        label += "\nExposure unit missing (seconds assumed)"
+    return label
 
 
 def frame_cuts(metadata: Optional[Mapping[str, Any]]) -> dict[str, Any]:
@@ -136,6 +156,15 @@ def recorded_region(analysis, curve):
     return _plain(region)
 
 
+def calibration_origin(analysis) -> Optional[str]:
+    """Who picked the calibration of the frame's geometry (``shared/geometry/calibration_origin``): opened with the
+    frames, chosen by the person or found automatically; ``None`` without one."""
+    resolution = getattr(analysis, "resolution", None)
+    if resolution is None:
+        return None
+    return origin_of(resolution.how, getattr(resolution.profile, "source", None))
+
+
 def analysis_metadata(analysis: FrameAnalysis, *, curve_keys=None, with_reproduction=True) -> dict[str, Any]:
     """Provenance written next to exported curves."""
     reduction = analysis.reduction
@@ -159,13 +188,16 @@ def analysis_metadata(analysis: FrameAnalysis, *, curve_keys=None, with_reproduc
             {**_plain(analysis.geometry), **_plain(flat_detector_record(getattr(analysis, "flat_detector", None)))}
             if analysis.geometry is not None else None
         ),
+        **incidence_evidence(loaded, getattr(analysis.geometry, "incidence_deg", None)),
         "geometry_convention": GEOMETRY_CONVENTION,
         "sample_roll_measurement": getattr(analysis, "sample_roll_measurement", None),
         "incidence_measurement": getattr(analysis, "incidence_measurement", None),
         "geometry_resolution": {
             "method": analysis.resolution.how, "beam_center_source": analysis.resolution.center_source,
+            "calibration_origin": calibration_origin(analysis),  # opened_with_frames, chosen or automatic_search
             "header_beam_center_px": _plain(analysis.resolution.header_center),
             "nominal_incidence_deg": reference, "nominal_incidence_source": reference_source,
+            "incidence_preview": getattr(analysis, "incidence_preview", False),
         },
         "instrument_profile": (
             profile.to_dict()
@@ -176,6 +208,9 @@ def analysis_metadata(analysis: FrameAnalysis, *, curve_keys=None, with_reproduc
                         "reference_dark": getattr(analysis, "reference_dark", None)},
         "normalisation": None if getattr(analysis, "normalisation", None) is None else analysis.normalisation.to_record(),
         "header_values": _plain(getattr(analysis, "header_values", None) or {}),
+        **({"exposure_count_mismatch": list(loaded["exposure_count_mismatch"])}
+           if loaded.get("exposure_count_mismatch") else {}),
+        **({"exposure_unit": "assumed_seconds_no_unit"} if loaded.get("exposure_unit_assumed") else {}),
         "intensity_corrections": (
             describe_intensity_corrections(analysis.corrections) if analysis.kind == GIWAXS else None
         ),
@@ -184,6 +219,7 @@ def analysis_metadata(analysis: FrameAnalysis, *, curve_keys=None, with_reproduc
             "defective_line_pixels": analysis.bad_pixels.line_count,
         },
         "module_gaps_left_out": (analysis.metadata or {}).get("module_gaps"),
+        "user_mask_before_corrections": analysis.user_mask_coverage,
         "drawn_mask_pixels": None if analysis.drawn_mask is None else int(analysis.drawn_mask.sum()),
         "pixels_filled_from_mirror": None if analysis.filled_pixels is None else int(analysis.filled_pixels.sum()),
         "markers": _plain(reduction.markers) if reduction is not None else {},
@@ -197,6 +233,8 @@ def analysis_metadata(analysis: FrameAnalysis, *, curve_keys=None, with_reproduc
         "binning": binning(analysis),
         "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),  # UTC, when the record was written
     }
+    if profile is not None and UNVERIFIED_RINGS in (profile.source or ""):
+        record["geometry_status"] = "unverified"  # a calibration fewer than two rings confirmed (``poni``)
     if getattr(analysis, "calibrated_curve_unit", None) is not None:
         record["output_intensity_unit"] = analysis.calibrated_curve_unit
     if getattr(analysis, "reference_peak_scale", None) is not None:
@@ -265,6 +303,12 @@ def provenance_lines(record: Mapping[str, Any], written_by: str, settings: Optio
             f"{geometry['beam_center_y_px']:.3f}) px, wavelength {geometry['wavelength_angstrom']:.6g} A, "
             f"alpha_i {geometry['incidence_deg']:.4g} deg, sample roll {roll:.4g} deg, detector tilt {tilt:.4g} deg" + (
                 f", q_z refracted, alpha_c {critical:.4g} deg" if critical > 0.0 else ""))
+        if (record.get("geometry_resolution") or {}).get("incidence_preview"):
+            lines[-1] += ", PREVIEW: incidence unknown, 0 deg assumed"
+        if record.get("geometry_status") == "unverified":
+            lines[-1] += ", geometry: unverified"
+        if record.get("incidence_carried_from_folder"):
+            lines[-1] += f", alpha_i carried over from {record['incidence_carried_from_folder']} (not confirmed)"
     return lines + intensity_lines(record)
 
 
@@ -295,6 +339,11 @@ def intensity_lines(record: Mapping[str, Any]) -> list[str]:
             lines.append(f"ring orientation error model: {estimator(ring)}")
         else:
             lines.append(f"error model: {estimator(model)}")
+    if record.get("exposure_unit") == "assumed_seconds_no_unit":
+        lines.append("header exposure: seconds assumed, unit missing. Check the original acquisition log.")
+    if record.get("exposure_count_mismatch"):
+        count, total = record["exposure_count_mismatch"]
+        lines.append(f"header exposure unavailable: {count} times for {total} frames")
     norm = record.get("normalisation")
     if norm:
         terms = ", ".join(f"{key} {item['value']:.6g} ({item['source']})" for key, item in norm.items()
@@ -422,13 +471,23 @@ def fit_input_observation(analysis: FrameAnalysis, halves: Optional[str] = None)
         "gap_guard_px": int(corrections.gap_guard_px),
         "summed_frames": analysis.frame_total,
     }
+    if analysis.kind != GISAXS:
+        record["measurement"] = analysis.kind
     if analysis.kind == GIWAXS and corrections.lorentz:
         radial = analysis.reduction.curve("radial") if analysis.reduction is not None else None
         if radial is not None:
             record["intensity_unit"] = radial.y_label.removeprefix("I (").removesuffix(")")
             record["aggregation"] = radial.region.get("aggregation")
+    if analysis.kind == GISAXS and getattr(analysis, "reduction", None) is not None:
+        horizontal = analysis.reduction.curve("horizontal")
+        if horizontal is not None and horizontal.region.get("selection") == "qz_pixel_centres":
+            record["qz_band"] = {"edges_A_inv": list(horizontal.region["qz_edges"]),
+                                 "selection": "pixel_centres", "pixels": int(sum(horizontal.pixels))}
     if analysis.kind == GISAXS and halves in FIT_HALVES:
         record["halves"] = halves
+    wavelength = getattr(getattr(analysis, "geometry", None), "wavelength_angstrom", None)
+    if analysis.kind == GISAXS and wavelength is not None and math.isfinite(wavelength) and wavelength > 0:
+        record["wavelength_nm"] = float(wavelength) / 10
     incidence = getattr(getattr(analysis, "geometry", None), "incidence_deg", None)
     if analysis.kind == GISAXS and incidence is not None and math.isfinite(float(incidence)) and float(incidence) > 0:
         record["alpha_i_deg"] = float(incidence)  # the αi the q of the cut were computed with (a series fits one)
@@ -448,13 +507,30 @@ def fit_input_observation(analysis: FrameAnalysis, halves: Optional[str] = None)
 
 
 def fit_input_metadata(analysis: FrameAnalysis, metadata: Mapping[str, Any], halves: Optional[str] = None) -> dict[str, Any]:
-    return {**metadata, "observation": fit_input_observation(analysis, halves)}
+    observation = fit_input_observation(analysis, halves)
+    if analysis.kind == GISAXS:
+        observation["qy_sampling"] = QY_SAMPLING
+    return {**metadata, "observation": observation}
+
+
+def write_fit_input(writer, analysis: FrameAnalysis, destination: Path, halves: Optional[str],
+                    horizontal_exit_deg: Optional[float]) -> Path:
+    """Save a cut and its matching record, including the exit angle for a pair of cuts."""
+    curve = fit_input_curve(analysis)
+    if curve is None:
+        raise ValueError("Nothing to fit: this frame has no usable curve.")
+    path = Path(destination) / f"{export_stem(analysis)}_fit_input.dat"
+    metadata = fit_input_metadata(analysis, analysis_metadata(analysis, curve_keys=["fit_input"]), halves)
+    if horizontal_exit_deg is not None:
+        metadata["observation"].update(cut="horizontal", alpha_f_deg=horizontal_exit_deg)
+    writer.write_record(path.with_suffix(".json"), {**metadata, "files": [path.name]})
+    return writer.write_xy(curve, path, metadata)
 
 
 __all__ = [
     "GEOMETRY_CONVENTION", "MERGE_RULE", "PIXEL_SCATTER", "POISSON", "Q_LABEL", "SCALED_POISSON", "SOFTWARE",
-    "analysis_metadata", "binning", "error_model", "export_stem", "fit_input_curve", "fit_input_metadata", "flat_field_record",
-    "fit_input_observation", "frame_cuts", "frame_name", "frame_name_of", "frame_stem", "intensity_lines",
+    "analysis_metadata", "binning", "calibration_origin", "error_model", "export_stem", "fit_input_curve", "fit_input_metadata", "flat_field_record",
+    "fit_input_observation", "write_fit_input", "frame_cuts", "frame_name", "frame_name_of", "frame_stem", "intensity_lines",
     "provenance_lines",
     "source_files",
 ]

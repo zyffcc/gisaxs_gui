@@ -192,6 +192,10 @@ class FormatConverterViewModel:
                 "values read back as gap codes (no data). Use TIFF or HDF5 to keep them; a metadata sidecar is "
                 "recommended."
             )
+        elif options.data_mode == "float32":
+            warning = "Float32 can round high counts above 16,777,216 and reduce precision. Keep the stored data type for analysis."
+        elif options.data_mode in ("scale_uint16", "clip_uint16"):
+            warning = "Converting to uint16 can change pixel values. Keep the stored data type for analysis."
         return OutputPreviewState(
             example=example,
             image_count=count,
@@ -244,7 +248,7 @@ class FormatConverterViewModel:
                     "frame": frame + 1,
                     "data": array,
                     "shape": tuple(array.shape),
-                    # The type the file stores (and the conversion keeps), not the reader's 32-bit float.
+                    # The type the file stores (and the conversion keeps), independent of the working precision.
                     "dtype": str((metadata or {}).get("stored_dtype") or array.dtype),
                     "minimum": minimum,
                     "maximum": maximum,

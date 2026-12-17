@@ -35,9 +35,9 @@ class SprayService:
         """The frames of the folder that are not among ``known``."""
         return self._folders.look(folder, known)
 
-    def pulses(self, overview: Overview) -> Overview:
+    def pulses(self, overview: Overview, ready: tuple[str, ...] | None = None) -> Overview:
         """The overview with the spray log as it is now."""
-        return self._folders.pulses(overview)
+        return self._folders.pulses(overview, ready)
 
     def network(self, substrate: str, geometry: Geometry | None) -> tuple[NetworkInfo | None, str]:
         """(the network to use, "") or (None, why none is used; empty: there is none)."""

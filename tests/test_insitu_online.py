@@ -211,3 +211,18 @@ def test_every_new_text_has_its_chinese(tmp_path):
     finally:
         page.stop_watch()
         _close(page)
+
+
+def test_pause_is_only_offered_while_watching(tmp_path):
+    page = _page(_context())
+    try:
+        assert not page.watch_pause_action.isVisible()
+        page.start_watch(tmp_path)
+        assert page.watch_pause_action.isVisible()
+        page.watch_pause_action.setChecked(True)
+        assert page.watch_paused()
+        page.stop_watch()
+        assert not page.watch_pause_action.isVisible()
+        assert not page.watch_pause_action.isChecked()
+    finally:
+        _close(page)

@@ -155,15 +155,18 @@ def test_bic_gisaxs_report_preserves_weights_and_flags_and_names_their_kind():
     assert "| R_1 | 6 | 5.80 | 5.50–5.90 |" in text
 
     procedure = GisaxsProcedureMixin()
-    attention = []
+    attention, decided = [], []
     procedure._attention = lambda item, why, option, hint: attention.append(why)
-    procedure._decide = lambda *args: None
+    procedure._decide = lambda what, decision, why: decided.append(decision)
     procedure.progress = lambda message: None
     procedure._call = lambda name: fit
     procedure.catalog = SimpleNamespace(results=SimpleNamespace(gisaxs=report["gisaxs"]))
     procedure._fit()
     assert any("Model BIC weights: cylinder (0.70), sphere (0.30)." in item for item in attention)
-    assert all(fit_names.SENTENCES[flag.split(":")[0]].format(name="R") in attention for flag in flags[1:])
+    sentence = {kind: fit_names.SENTENCES[kind].format(name="R") for kind in ("qzR_cov", "qzR_fail", "cyl_sphere")}
+    # The uncalibrated interval is said in the population's row and the decisions, not as a point to check.
+    assert sentence["qzR_cov"] in decided and sentence["qzR_cov"] not in attention
+    assert sentence["qzR_fail"] in attention and sentence["cyl_sphere"] in attention
 
 
 def test_the_caveat_names_each_flagged_population_with_its_q_z_r() -> None:
@@ -184,13 +187,17 @@ def test_automatic_report_records_the_level_and_the_flags_of_the_fit(known_angle
     from src.gimap.features.assistant.application.pipeline import PipelineOptions
     from src.gimap.features.assistant.application.pipeline_report import pipeline_markdown
     from src.gimap.features.assistant.presentation.guided_words import words
+    from src.gimap.features.fitting.bootstrap import exit_path_qz
     from tests.test_guided_gisaxs import DATA, GALAXI, FakeFitter, _geometry, _row
 
     class LargeSphere(FakeFitter):
-        def __call__(self, q, intensity, sigma, *, components=(), report=None, cancelled=None, cut_qz=None):
-            self.calls.append({"cut_qz": cut_qz})
-            flags = ["qzR_cov:R_1", "qzR_fail:R_1"] if cut_qz is not None else []
-            return [_row(q, intensity, sigma, 1, "sphere", 9.4, 53.4, 1.1, flags=flags)]
+        def __call__(self, q, intensity, sigma, *, components=(), report=None, cancelled=None, cut_qz=None, grazing=None):
+            # As Predict parameters: with both angles, level 3 (the exit-reflected path at k_i − k_f).
+            self.calls.append({"cut_qz": cut_qz, "grazing": grazing})
+            row = _row(q, intensity, sigma, 1, "sphere", 9.4, 53.4, 1.1, flags=["qzR_cov:R_1"] if cut_qz else [])
+            if grazing is not None:
+                row["diagnostics"] = {"substrate_level": 3, "cut_qz_minus": exit_path_qz(grazing)}
+            return [row]
 
     session = open_headless_session(DATA / GALAXI["frame"], saved_profiles=False)
     try:
@@ -213,16 +220,20 @@ def test_automatic_report_records_the_level_and_the_flags_of_the_fit(known_angle
     decision = next(item for item in report["decisions"] if item["what"] == "model fit")
     flags = fit["solutions"][0]["flags"]
     if known_angles:
-        assert fit["substrate_level"] == 2 and fit["sphere_model"] == "Born term at the cut's q_z"
+        assert fit["substrate_level"] == 3 and fit["sphere_model"] == "two paths (direct + exit-reflected)"
         assert cut["alpha_i_deg"] == pytest.approx(GALAXI["incidence_deg"]) and cut["wavelength_A"] == pytest.approx(1.34)
         assert cut["alpha_f_deg"] == pytest.approx(report["gisaxs"]["cuts"]["yoneda_alpha_f_deg"])
         assert fitter.calls[-1]["cut_qz"] == pytest.approx(cut["q_z_inv_nm"]) and 0.3 < cut["q_z_inv_nm"] < 1.0
-        assert decision["decision"] == "at the second level"
-        assert decision["why"] == f"Born term at the cut's q_z = {cut['q_z_inv_nm']:.4g} nm⁻¹"
-        notes = fit_names.sentences(flags, many=False)
-        assert len(notes) == 2 and agent.exit_code([report]) == 2
-        attention = [item["why"] for item in report["needs_attention"] if item["item"] == "fit"]
-        assert all(note in attention for note in notes)
+        grazing = fitter.calls[-1]["grazing"]  # both angles and λ (nm) of the cut: the fit takes the exit path too
+        assert grazing == pytest.approx({"wavelength": 0.134, "alpha_i": cut["alpha_i_deg"], "alpha_f": cut["alpha_f_deg"]})
+        assert fit["grazing"] == grazing and cut["q_z_minus_inv_nm"] == pytest.approx(exit_path_qz(grazing))
+        assert decision["decision"] == "at the third level"
+        assert decision["why"] == (f"Born term at the cut's q_z = {cut['q_z_inv_nm']:.4g} nm⁻¹; spheres also on the "
+                                   f"exit-reflected path at k_i − k_f = {cut['q_z_minus_inv_nm']:.4g} nm⁻¹ with a free r")
+        notes = fit_names.sentences(flags, many=False)  # the interval of the radius, uncalibrated at its q_z·R:
+        assert len(notes) == 1 and agent.exit_code([report]) == 0  # said in its row and the decisions, nothing to ask
+        assert not [item for item in report["needs_attention"] if item["item"] == "fit"]
+        assert any(item["decision"] == notes[0] for item in report["decisions"] if item["what"] == "fit caveat")
     else:
         assert report["incidence_measurement"]["decision"] == "unresolved"
         assert cut is None and fitter.calls[-1]["cut_qz"] is None
@@ -232,7 +243,8 @@ def test_automatic_report_records_the_level_and_the_flags_of_the_fit(known_angle
     assert decision["why"] in pipeline_markdown(report).split("## Decisions")[1].split("## Steps")[0]
     apply_language("zh")
     try:
-        assert words(decision["decision"]).startswith("第二层" if known_angles else "第一层")
+        assert words(decision["decision"]).startswith("第三层" if known_angles else "第一层")
         assert words(decision["why"]).startswith("取切线 q_z" if known_angles else "切线的入射角或出射角未知")
+        assert ("出射反射路径" in words(decision["why"])) == known_angles
     finally:
         apply_language(DEFAULT_LANGUAGE)

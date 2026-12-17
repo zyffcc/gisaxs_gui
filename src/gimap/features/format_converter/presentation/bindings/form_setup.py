@@ -124,6 +124,8 @@ class FormSetupMixin:
         for format_name, button in self.format_buttons.items():
             button.setProperty("format_name", format_name)
             self.format_group.addButton(button)
+        self.container_check.setProperty("format_name", "HDF5")
+        self.format_group.addButton(self.container_check)
         remembered = self.format_buttons.get(self.view_model.state.output_format)
         if remembered is not None:  # the format of the last conversion
             remembered.setChecked(True)
@@ -150,7 +152,7 @@ class FormSetupMixin:
         self.destination_edit.textChanged.connect(self._update_output_preview)
         self.container_check.toggled.connect(self._container_toggled)
         self.write_sidecar.toggled.connect(self._sidecar_toggled)
-        self.data_mode.currentIndexChanged.connect(self._update_output_preview)
+        self.data_mode.currentIndexChanged.connect(self._data_mode_changed)
         self.preserve_values.toggled.connect(self._preserve_values_toggled)
         self.back_button.clicked.connect(self._back)
         self.next_button.clicked.connect(self._next)

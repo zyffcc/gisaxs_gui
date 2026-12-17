@@ -82,7 +82,7 @@ class FrameSum:
         self._total: Optional[np.ndarray] = None
         self._valid: Optional[np.ndarray] = None
 
-    def add(self, data: np.ndarray, valid: np.ndarray) -> None:
+    def add(self, data: np.ndarray, valid: np.ndarray, *, counts=False) -> None:
         data, valid = np.asarray(data), np.asarray(valid, dtype=bool)
         if self._total is None:
             self._total, self._valid = np.where(valid, data, 0.0).astype(np.float64), valid.copy()
@@ -93,12 +93,19 @@ class FrameSum:
                 f"{self._total.shape[0]}×{self._total.shape[1]} frames."
             )
         self._valid &= valid
+        # Test before adding. 2**53 + 1 already rounds back to 2**53 in float64.
+        if counts and data.size and (np.max(self._total) >= 2**52 or np.max(data, where=valid, initial=0) >= 2**52):
+            room = 2**53 - self._total
+            if np.any(self._valid & (data > room)):
+                raise ValueError("The sum exceeds the exact integer range (2^53). Sum fewer frames.")
         self._total += np.where(valid, data, 0.0)
 
     def result(self) -> tuple[np.ndarray, np.ndarray]:
         if self._total is None:
             raise ValueError("No frames to sum.")
-        summed = self._total.astype(np.float32)
+        # Do not lose an odd count when a sum crosses the consecutive-integer range of float32.
+        large = np.any(self._total > 2**24) or np.any(self._total < -(2**24))
+        summed = self._total.copy() if large else self._total.astype(np.float32)
         summed[~self._valid] = np.nan
         return summed, self._valid
 

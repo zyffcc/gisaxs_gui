@@ -11,7 +11,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
 
-from ..domain import GISAXS, CutRegion, Pick, pick_region, snap_region
+from ..domain import GISAXS, TRANSMISSION, CutRegion, Pick, pick_region, snap_region
 from .models import FrameAnalysis
 from .use_cases import AnalyzeFrame
 
@@ -41,10 +41,14 @@ class PlaceRegions:
 
     def pick(self, analysis: FrameAnalysis, kind: str, q: float, chi: float, *, name: str, chi_band=None) -> Pick:
         maps, values, usable = self._inputs(analysis)
-        return pick_region(kind, q, chi, maps, values, usable, name=name, chi_band=chi_band)
+        return pick_region(kind, q, chi, maps, values, usable, name=name, chi_band=chi_band,
+                           transmission=analysis.kind == TRANSMISSION)
 
     def snap(self, analysis: FrameAnalysis, region: CutRegion) -> Pick:
         maps, values, usable = self._inputs(analysis)
+        if analysis.kind == TRANSMISSION and not region.transmission:
+            from dataclasses import replace
+            region = replace(region, transmission=True)
         return snap_region(region, maps, values, usable)
 
 
@@ -52,6 +56,7 @@ def region_to_dict(region: CutRegion) -> dict[str, Any]:
     q_min, q_max = region.q_range if region.q_range is not None else (None, None)
     return {
         "name": region.name, "q_min": q_min, "q_max": q_max,
+        **({"transmission": True} if region.transmission else {}),
         "chi_min_deg": region.chi_range[0], "chi_max_deg": region.chi_range[1], "both_sides": region.both_sides,
     }
 
@@ -67,6 +72,7 @@ def regions_from_dicts(items: Iterable[Mapping[str, Any]]) -> list[CutRegion]:
                 None if q_min is None or q_max is None else (float(q_min), float(q_max)),
                 (float(item["chi_min_deg"]), float(item["chi_max_deg"])),
                 bool(item.get("both_sides", True)),
+                transmission=item.get("transmission") is True,
             ))
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             raise ValueError(f"Region {index + 1} is not valid: {exc}") from exc

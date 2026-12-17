@@ -47,7 +47,9 @@ class InspectXrrSeries:
         frames, layout = frames_and_layout(self._repository, spec)
         if not frames:
             raise ValueError("No detector frames were found for the selected XRR series.")
+        candidates = getattr(self._repository, "angle_candidates", None)
         return XrrSeriesInspection(
+            angle_candidates=candidates(frames[0]) if candidates is not None else (),
             frame_count=len(frames),
             first_ref=frames[0],
             first_frame=self._repository.load_frame(frames[0]),
@@ -101,6 +103,7 @@ class ExtractXrrSeries:
                 roi_center_x_px=roi_x,
                 roi_center_y_px=roi_y,
                 valid_pixels=measurement.valid_pixels,
+                motor_value=ref.motor_value if request.series.angle_mode == "nxs_dataset" else None,
             )
             points.append(point)
             if on_progress is not None:

@@ -20,6 +20,7 @@ import numpy as np
 from PyQt5.QtCore import Qt
 
 from src.gimap.app.presentation.i18n import tr, trf
+from ..unit_texts import converted_note, read_error
 from src.gimap.app.presentation.theme import set_role
 
 from ...application.models import CURVE_NOT_FOUND
@@ -99,7 +100,8 @@ class FitSeriesPreviewMixin:
         model = frame.result.model if frame is not None and frame.ok else self._start_model or self.single.session.model
         self._drawn_with = (index, settings, self._preview_unit(), model.weighting, model.resolution_mode)
         path = self.paths[index]
-        self.frame_plot.set_title(f"{index + 1} · {file_name(path)}")
+        note = converted_note(getattr(curve, "source_unit", "")) if curve is not None else ""  # q read ≠ q shown
+        self.frame_plot.set_title(" · ".join((f"{index + 1}", file_name(path), *([note] if note else []))))
         if curve is None and (path, self._preview_unit()) in self._preview_pending:
             self.frame_plot.hide_window()
             self.frame_plot.set_curves([])
@@ -176,7 +178,7 @@ class FitSeriesPreviewMixin:
         angles = other_angle_values(reason)
         if angles is not None:
             return trf(OTHER_ANGLE, **angles)
-        return trf(CURVE_NOT_FOUND, path=reason[len(head):]) if reason.startswith(head) else tr(reason)
+        return trf(CURVE_NOT_FOUND, path=reason[len(head):]) if reason.startswith(head) else read_error(reason)
 
     def _frame_not_drawn(self, index: int, reason: str) -> None:
         """A frame that cannot be fitted as the series stands: why, over the empty plot and above it."""

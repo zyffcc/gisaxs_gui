@@ -16,7 +16,9 @@ from PyQt5.QtWidgets import QFileDialog, QLabel, QLayout, QSizePolicy, QWidget
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, current_language, tr, trf
 
-from ..application import energy_from_notes, incidence_from_notes, pixel_size_from_notes
+from ..application import conflicting_energies, energy_from_notes, incidence_from_notes, pixel_size_from_notes
+from ..application.giwaxs_summary import review_count
+from ..application.peak_status import EMPTY, no_detection, search_problem
 from ..application.operations import HALVES_NAMES, halves_label
 from .guided_tables import (  # named here as before (``__all__``)
     PEAK_COLUMNS,
@@ -38,8 +40,10 @@ OPTION_FIELDS = {
     "incidence_deg": ("Incidence angle αi (°)", "e.g. 0.2"),
     "energy_kev": ("X-ray energy (keV)", "e.g. 12.4"),
     "pixel_size_um": ("Pixel size (µm)", "Pilatus 172, Eiger 75, Lambda 55"),
+    "critical_angle_deg": ("Critical angle αc of the film (°)", "e.g. 0.15; organic films about 0.1–0.15 at 10 keV"),
     "calibration": ("Calibration file", "an image of a standard, or a .poni file"),
     "standard": ("Standard in that image", "agbh, lab6, ceo2 or lab6_ceo2"),
+    "particle_shape": ("Particle shape (GISAXS)", ""),
 }
 HALVES_DONE = "halves: "
 """How ``set_halves`` reports a success (``AnalyzeAutomation.set_halves``): ``halves: <side>``."""
@@ -158,9 +162,14 @@ def live_summary(tool: str, arguments, summary: str, *, failed: bool = False) ->
     return said if said != shown else ""
 
 
-def notes_found(notes: str) -> str:
+def notes_found(notes: str, applied_wavelength=None) -> str:
     """What the beamtime notes give (αi, energy, pixel size), in one line; empty when nothing."""
     found = []
+    if conflicting_energies(notes):
+        if applied_wavelength:
+            found.append(trf("Different energies · Used λ {value} Å", value=f"{applied_wavelength:.7g}"))
+        else:
+            found.append(tr("Different energies in the notes · Check the acquisition energy"))
     for template, read in NOTES_FOUND:
         value = read(notes)
         if value is not None:
@@ -221,9 +230,30 @@ def answerable(attention) -> list[dict]:
     return questions
 
 
+OPTIONAL_OPTIONS = frozenset({"critical_angle_deg", "particle_shape"})
+"""Values a run uses when given, without which its results still stand: their points are points to check (with
+the text shown), and their field is offered without asking."""
+
+
+def required(attention) -> list[dict]:
+    """The questions without whose answer the run has no results it can stand by (``answerable`` less the optional)."""
+    return [item for item in answerable(attention) if item["option"] not in OPTIONAL_OPTIONS]
+
+
 def to_check(attention) -> list[dict]:
-    """The other points: advice to look at (the model, the fit, the beam centre …), no field to fill in."""
-    return [item for item in attention or () if item.get("option") not in OPTION_FIELDS]
+    """The other points: advice to look at (the model, the fit, the beam centre, an optional value …)."""
+    return [item for item in attention or ()
+            if item.get("option") not in OPTION_FIELDS or item.get("option") in OPTIONAL_OPTIONS]
+
+
+def giwaxs_summary(report: dict) -> str:
+    if problem := search_problem(report, tr):
+        return problem
+    if no_detection(report):
+        return tr(EMPTY)
+    peaks, rings = report.get("peaks") or [], report.get("rings") or []
+    return trf("{peaks} peaks ({flagged} with a warning) · {rings} rings analysed",
+               peaks=len(peaks), flagged=review_count(peaks), rings=len(rings))
 
 
 def run_status(report: dict, questions: int) -> str:
@@ -234,6 +264,8 @@ def run_status(report: dict, questions: int) -> str:
     if report.get("stopped"):
         return tr("Stopped by you — what was found so far is in the Results tab.")
     if report.get("ok"):
+        if problem := search_problem(report, tr):
+            return problem
         text = tr("Done — see the Results tab.")
         gap = "" if current_language() == "zh" else " "  # Chinese sentences follow each other without a space
         if questions:
@@ -371,9 +403,9 @@ def save_failed_toast(widget: QWidget, path, error) -> None:
 __all__ = [
     "ATTENTION_TITLES", "BADGE_ROLES", "CHANGE_TEXTS", "EXPORT_FOLDER", "GEOMETRY_MESSAGE", "GISAXS_NOTE", "GOOD",
     "IDLE_TEXT", "NOTE", "NOTES_LABEL", "NOTES_TIP", "NO_FRAME_TEXT", "OPTION_FIELDS", "OTHER_FRAMES_TEXT",
-    "PEAK_COLUMNS", "RUN_ANYWAY_TEXT", "RUN_MESSAGE", "RUN_TEXT", "START_MESSAGE", "STEPS", "WARN", "ScaledPixmapLabel", "answerable", "ask_save_path",
+    "OPTIONAL_OPTIONS", "PEAK_COLUMNS", "RUN_ANYWAY_TEXT", "RUN_MESSAGE", "RUN_TEXT", "START_MESSAGE", "STEPS", "WARN", "ScaledPixmapLabel", "answerable", "ask_save_path",
     "attention_title", "badge", "changes_summary", "clear_layout", "coverage_notes", "detected_technique", "label",
     "listed", "live_summary", "notes_found", "other_frames", "peak_rows", "proposed_save_path",
-    "remember_save_folder", "ring_summary", "run_status", "save_failed_toast", "saved_toast", "short_orientation",
+    "remember_save_folder", "required", "ring_summary", "run_status", "save_failed_toast", "saved_toast", "short_orientation",
     "step_summary", "table", "to_check", "trust",
 ]

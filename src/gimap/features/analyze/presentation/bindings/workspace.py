@@ -17,13 +17,18 @@ from PyQt5.QtWidgets import QFileDialog, QMenu, QShortcut, QSizePolicy
 
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
+from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS
 
-from ...application import GISAXS, FrameAnalysis, export_stem, source_labels
+from ...application import GISAXS, TRANSMISSION, FrameAnalysis, export_stem, source_labels
 from ...application.frame_preprocessing import floating
 from ..geometry_summary import incidence_angle_text
+from ..mask_texts import user_mask_line, user_mask_state
 from ..texts import flat_detector_summary, message_text, tilt_summary
 from .display import PLOT_SIDES, VIEW_DETECTOR, cut_lines
 
+PLOT_UPPER = ("Save Upper Plot: {title}…", "Save Upper Plot…")
+PLOT_LOWER = ("Save Lower Plot: {title}…", "Save Lower Plot…")
+"""The Plots menu of Export: each item names the plot by its title (``_name_plot_actions``)."""
 MASK_COLOR = "#ef4444"
 BAD_PIXEL_COLOR = "#f59e0b"
 FILLED_COLOR = "#22d3ee"
@@ -58,7 +63,7 @@ IMAGE_SHARE = 0.58
 class EvenSplit(QObject):
     """Steps | image | curves and results: of what the steps leave the image takes ``IMAGE_SHARE`` (it is the
     largest panel), at least ``keep`` px, as long as the right panel keeps ``RIGHT_SHARE`` of the room and its least
-    width (a 1600 px window: 300 | 730 | 530). Until the person moves a handle: their split stays, and further room
+    width (a 1600 px window: about 310 | 725 | 525). Until the person moves a handle: their split stays, and further room
     is shared by the splitter's stretch factors. A side panel hidden (Panels ▾) leaves the image the room."""
 
     def __init__(self, splitter, keep: int = IMAGE_KEEPS):
@@ -111,11 +116,14 @@ class WorkspaceMixin:
     _run_pipeline: Optional[Callable[[], None]] = None
 
     def _connect_workspace(self) -> None:
+        from .results_state import ResultsPrompt
+
+        self.results_prompt = ResultsPrompt(self)
         self._overlay = None  # "mask", "sources" or None
         self._only_source: Optional[tuple[str, int]] = None
         self._plot_keys: dict[str, list[str]] = {"top": [], "bottom": []}
         self.step_rail.stepChosen.connect(self._step_chosen)
-        self.right_tabs.activated.connect(lambda index: self.show_right(self.right_tabs.itemData(index)))
+        self.right_tabs.activated.connect(self._right_tab_chosen)
         # ‹ ›, Page Up / Page Down: the previous / next frame of the series (``bindings/file_list.py``).
         self.previous_file_button.clicked.connect(lambda: self._step_frame(-1))
         self.next_file_button.clicked.connect(lambda: self._step_frame(+1))
@@ -127,7 +135,8 @@ class WorkspaceMixin:
         batch.setContext(Qt.WidgetWithChildrenShortcut)
         batch.activated.connect(lambda: self.batch_export_dialog())
         self.options_button.toggled.connect(lambda on: on and self.show_step("mask"))
-        self.export_curves_button.clicked.connect(lambda: self.export_curves())  # asks for the folder
+        self.export_curves_button.clicked.connect(self.export_current)  # Export Curves (Ctrl+E), as in the command bar
+        self._connect_export_target()  # where it writes, under the button, and Change… (``export_target.py``)
         self.export_nxcansas_check.toggled.connect(self._nxcansas_toggled)
         self.export_image_button.clicked.connect(self.save_image)
         self.export_map_button.clicked.connect(self.save_map_data)
@@ -135,6 +144,7 @@ class WorkspaceMixin:
         plots = QMenu(self.export_plots_button)
         plots.addAction(self.save_upper_plot_action)
         plots.addAction(self.save_lower_plot_action)
+        plots.aboutToShow.connect(self._name_plot_actions)
         self.export_plots_button.setMenu(plots)
         self.export_all_button.clicked.connect(lambda: self.batch_export_dialog())
         self.export_fit_button.clicked.connect(self.fit_current)
@@ -146,7 +156,7 @@ class WorkspaceMixin:
         self.top_plot.curveClicked.connect(lambda index: self._curve_clicked("top", index))
         self.bottom_plot.curveClicked.connect(lambda index: self._curve_clicked("bottom", index))
         self.tasks.busy_changed.connect(self._busy_changed)
-        self.load_poni_button.clicked.connect(lambda _checked=False: self.load_poni())
+        self._connect_calibration_files()  # Load .poni… and Keep Calibration (``distance_review.py``)
         self.export_poni_button.clicked.connect(lambda _checked=False: self.export_poni())
         self.banner_poni_button.clicked.connect(lambda _checked=False: self.load_poni())
         self.banner_anyway_button.clicked.connect(lambda _checked=False: self.use_profile_anyway())
@@ -171,17 +181,34 @@ class WorkspaceMixin:
 
     # -- steps -----------------------------------------------------------------------
 
+
+    def _name_plot_actions(self) -> None:
+        """Each plot named by what it shows now (its title), so the menu says which curve goes into the file."""
+        for action, plot, (named, plain) in ((self.save_upper_plot_action, self.top_plot, PLOT_UPPER),
+                                             (self.save_lower_plot_action, self.bottom_plot, PLOT_LOWER)):
+            title = plot.title_label.text().strip()
+            action.setText(trf(named, title=title) if title else tr(plain))
     def show_step(self, key: str) -> None:
         if key not in self.step_pages:
             return
         self.step_rail.set_current(key)
         self.step_stack.setCurrentWidget(self.step_pages[key])
 
+    def _right_tab_chosen(self, index: int) -> None:
+        key = self.right_tabs.itemData(index)
+        if key == "results" and self.view_model.state.mode == TRANSMISSION:
+            self._show_transmission_curves()
+        else:
+            self.show_right(key)
+
     def _step_chosen(self, key: str) -> None:
         """A step chosen by the user also brings up what it is about on the right."""
         self.show_step(key)
         if key == "results":
-            self.show_right("results")
+            if self.view_model.state.mode == TRANSMISSION:
+                self._show_transmission_curves()
+            else:
+                self.show_right("results")
         elif key in ("geometry", "mask", "cuts"):
             self.show_right("curves")
 
@@ -207,7 +234,7 @@ class WorkspaceMixin:
     def add_result_panel(self, widget) -> None:
         """A panel another component fills with results (the automatic analysis, the AI)."""
         self.results_panel_host.insertWidget(self.results_panel_host.count() - 1, widget)
-        self.results_panel_empty.hide()
+        self.results_prompt.watch(widget)
 
     def current_step(self) -> Optional[str]:
         return self.step_rail.current()
@@ -251,6 +278,8 @@ class WorkspaceMixin:
         self.step_intro[key].setVisible(bool(text))
 
     def _refresh_workspace(self, analysis: Optional[FrameAnalysis]) -> None:
+        self.canvas_save_button.setEnabled(analysis is not None)
+        self.results_prompt.refresh()
         if analysis is None:
             self._data_empty()
             for key in ("geometry", "mask", "cuts", "results", "export"):
@@ -268,6 +297,7 @@ class WorkspaceMixin:
         """What the Data, Geometry, Mask and Cuts steps found for ``analysis`` (also after a language switch)."""
         self._show_data_info(analysis, self.file_list.count())
         self._show_geometry_state(analysis)
+        self._offer_mask_beside(analysis)
         self._show_mask_state(analysis)
         self._show_cut_state(analysis)
 
@@ -275,12 +305,32 @@ class WorkspaceMixin:
         geometry = analysis.geometry
         self._intro("geometry")  # the step rail, the card and (without a geometry) the banner say it
         if geometry is None:
-            self.set_step_state("geometry", "warn", tr("No geometry yet"))
+            held = analysis.resolution.held_profile if analysis.resolution is not None else None
+            self.set_step_state("geometry", "warn", trf("Confirm “{name}” for this folder", name=held) if held
+                                else tr("No geometry yet"))
+            return
+        pending = getattr(self, "pending_calibration", None)
+        if pending and pending():
+            self.set_step_state("geometry", "warn", tr("Previous geometry · Run again"))
             return
         detail = f"{geometry.distance_m * 1e3:.1f} mm · λ {geometry.wavelength_angstrom:.4g} Å · αi {incidence_angle_text(analysis)}°"
+        source = self.view_model.settings_geometry_source(analysis)
+        if source:
+            detail = f"{Path(source['path']).name} · {detail}"
         flat = getattr(analysis, "flat_detector", None)  # a .poni tilt the flat geometry leaves out, when it matters
         detail = " · ".join((detail, *tilt_summary(geometry, tr), *flat_detector_summary(flat, tr)))
-        self.set_step_state("geometry", "warn" if flat is not None and flat.needs_attention else "ok", detail)
+        distance, wave = self._header_conflicts(analysis)  # less a distance the person kept (``distance_review``)
+        # What can make the numbers wrong stays said here until it is settled (no question box).
+        profile = analysis.resolution.profile if analysis.resolution is not None else None
+        unverified = profile is not None and UNVERIFIED_RINGS in (profile.source or "")
+        carried = self.incidence_carried() is not None
+        notes = [tr("Check wavelength" if wave else "Check distance")] if wave or distance else []
+        notes += [tr("Unverified calibration")] if unverified else []
+        notes += [tr("αi from another folder: press Enter in αi to keep it")] if carried else []
+        notes += [tr("αi missing · 0° used")] if getattr(analysis, "incidence_preview", False) else []
+        detail = " · ".join((*notes, detail))
+        review = bool(notes) or (flat is not None and flat.needs_attention)
+        self.set_step_state("geometry", "warn" if review else "ok", detail)
 
     def _show_mask_state(self, analysis: FrameAnalysis) -> None:
         valid = np.asarray(analysis.valid, dtype=bool)
@@ -301,8 +351,9 @@ class WorkspaceMixin:
             )
             if bad.line_count:
                 lines.append(tr("· defective detector rows or columns: {count} pixels").format(count=bad.line_count))
-        if drawn.any():
-            lines.append(tr("· masks you drew or loaded: {pixels}").format(pixels=_pixels(int(drawn.sum()), total)))
+        coverage = analysis.user_mask_coverage
+        if coverage is not None:
+            lines.append(user_mask_line(coverage))  # a mask that adds nothing says so in words
         if analysis.filled_pixels is not None:
             lines.append(tr("· filled from the mirror side: {pixels} (now used)").format(
                 pixels=_pixels(int(analysis.filled_pixels.sum()), total)
@@ -331,13 +382,17 @@ class WorkspaceMixin:
         if corrections is not None and getattr(corrections, "lorentz", False):
             said.append(tr("Lorentz factor"))
         said.append(tr("{share} % of the pixels left out").format(share=f"{share:.2g}"))
-        self.set_step_state("mask", "ok", " · ".join(said))
+        if coverage is not None:
+            said.append(user_mask_state(coverage))
+        beside = self._mask_beside_step(coverage)  # a mask file beside the frame and no user mask (mask_files.py)
+        self.set_step_state("mask", "warn" if beside else "ok", " · ".join([beside] * bool(beside) + said))
         self._intro("mask")
 
     def _show_cut_state(self, analysis: FrameAnalysis) -> None:
         reduction = analysis.reduction
         gisaxs = analysis.kind == GISAXS
         self.gisaxs_cuts.setVisible(gisaxs)
+        self.fit_rows_button.setVisible(bool(gisaxs and reduction and not analysis.geometry.sample_roll_deg))
         self.giwaxs_section.setVisible(not gisaxs)
         self._intro("cuts")  # what the cuts give and how to move them: the tooltips of the card and the region list
         if reduction is None:  # the Geometry step and the banner say why
@@ -348,6 +403,8 @@ class WorkspaceMixin:
             source = markers.get("horizontal_source")
             self.cuts_info_label.setText("\n".join(cut_lines(analysis)))
             self.set_step_state("cuts", "ok", tr(CUT_SOURCES.get(source, "Cut {source}")).format(source=source))
+        elif analysis.kind == TRANSMISSION:
+            self.set_step_state("cuts", "ok" if reduction.curves else "pending", tr("Full ring") if reduction.curves else "")
         else:
             regions = len(self.view_model.state.giwaxs.regions)
             self.set_step_state(
@@ -486,13 +543,14 @@ class WorkspaceMixin:
             return
         self.notify_written(trf("Saved the q map to {name}", name=written.name), written.parent)
 
-    def notify_written(self, text: str, folder: Optional[Path]) -> None:
-        """Status line and a toast with a button that opens the folder (``text`` in the interface language)."""
-        self._status(text, "ok")
+    def notify_written(self, text: str, folder: Optional[Path], *, level: str = "ok", keep: bool = False) -> None:
+        """Status line and a toast with a button that opens the folder (``text`` in the interface language; ``keep``:
+        the toast stays until it is closed)."""
+        self._status(text, level)
         action = None
         if folder is not None:
             action = (tr("Open Folder"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))))
-        show_toast(self, text, level="ok", action=action)
+        show_toast(self, text, level=level, action=action, timeout_ms=0 if keep else None)
 
     # -- extensions from the composition root -----------------------------------------------
 
@@ -504,6 +562,7 @@ class WorkspaceMixin:
         self.run_pipeline_button.show()
         self.find_geometry_button.show()
         self.banner_find_button.show()
+        self.results_prompt.refresh()
 
     def _needs_frame(self) -> bool:
         """``True`` (and the status line says so) when no frame is open, or the one chosen could not be read:
@@ -526,14 +585,21 @@ class WorkspaceMixin:
             self._find_geometry()
 
     def _run_pipeline_clicked(self) -> None:
-        if self._run_pipeline is not None and not self._needs_frame():
-            self._geometry_run = False
-            self._run_pipeline()
+        self.run_automatic()
 
     def run_automatic(self) -> bool:
         """Run Automatic Analysis as its button does (the Analyze menu): ``False`` when it cannot start now (none
         is set, one runs, or no frame is open — the status line then says so)."""
         if self._run_pipeline is None or not self.run_pipeline_button.isEnabled() or self._needs_frame():
+            return False
+        if self.view_model.state.mode == TRANSMISSION:
+            pending = getattr(self, "pending_calibration", None)
+            if pending and pending(check_file=True) and self._find_geometry is not None:
+                self._find_geometry_clicked()
+                return True
+            self._show_transmission_curves(after_run=True)
+            return False
+        if not self.commit_pending_incidence():
             return False
         self._geometry_run = False
         self._run_pipeline()

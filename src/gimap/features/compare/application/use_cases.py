@@ -15,11 +15,14 @@ from typing import Callable, Optional, Protocol, Sequence
 
 import numpy as np
 
+from src.gimap.shared.series_interpolation import interpolate_curve
 from src.gimap.shared.series_store import NEWER_STORE, NO_CURVES, NO_SERIES, NOT_A_STORE, SeriesStore, read_curves, stacked
 from src.gimap.shared.version import SOFTWARE
 
 from ..domain import COMPARE_ERRORS, Comparison, SeriesData, compare
 from .sources import (
+    CONFLICTING_Q,
+    CURVE_COLUMNS, ConflictingColumns, ConflictingQUnit,
     KIND_IN_NAME,
     NO_SUCH_KIND,
     NO_TABLE,
@@ -36,11 +39,12 @@ PROGRESS_EVERY = 25
 """Curve files read between two calls of ``progress`` (``series_from_files``)."""
 Progress = Callable[[int, int], None]
 """``progress(done, total)``: curve files read so far, of how many."""
+DIFFERENCE_NOTE = "Compared points have equal weight. No weighting by σ and no statistical significance test."
 METHOD = (
     "Curves on the q range every series covers (the first series' points, the others interpolated); log10 I "
-    "compared in shape (each frame's mean removed) unless the level is included; odd frames per series (a frame "
+    "compared in shape (each frame's mean removed) unless the level is included; odd frames per series (no finite positive data or a frame "
     "matching neither the frames before nor after it) left out; main components of all kept frames; end state: "
-    "mean shape of the last frames; difference of two end states: RMS of their log I difference, as a percentage; "
+    "mean shape of the last frames; difference of two end states: RMS of their log I difference, as an unsigned percentage; "
     "groups (3+ series): Ward clustering of the end states, split where a merge distance jumps (≥ 2×)."
 )
 # Why a series cannot be made from files: the English of each error (``str(exc)``), from these templates so that
@@ -56,8 +60,11 @@ TOO_FEW_IN_STORE = "The results database holds fewer than two frames of {name} �
 STAGE_PERCENT = ("change of I from the stage before, relative to the rest of the curve (the mean change of log I "
                  "over the compared range removed), in %")
 """What ``percent`` of a series' ``stage_details`` means (the record says it next to the numbers)."""
-ERRORS = (TOO_FEW_FILES, TOO_FEW_READ, DIFFERENT_FILE_AXES, TOO_FEW_IN_FOLDER, TOO_FEW_IN_TABLE, SEVERAL_KINDS,
-          NO_SUCH_KIND, NO_TABLE, NOT_NUMBERS, TOO_FEW_IN_STORE, NOT_A_STORE, NEWER_STORE, NO_SERIES, NO_CURVES,
+UNIT_FAILED = "Could not read the files of {name} again. Restore them and choose the q unit again, or remove this series."
+FILE_MISSING = "file missing or unreadable"
+"""Why a frame of a project's series is empty: its file could not be read when the project was opened."""
+ERRORS = (UNIT_FAILED, CONFLICTING_Q, TOO_FEW_FILES, TOO_FEW_READ, DIFFERENT_FILE_AXES, TOO_FEW_IN_FOLDER, TOO_FEW_IN_TABLE,
+          SEVERAL_KINDS, CURVE_COLUMNS, NO_SUCH_KIND, NO_TABLE, NOT_NUMBERS, TOO_FEW_IN_STORE, NOT_A_STORE, NEWER_STORE, NO_SERIES, NO_CURVES,
           *COMPARE_ERRORS)
 """Every error template of Compare's files and comparison (a template without values is an exact text)."""
 
@@ -65,6 +72,9 @@ ERRORS = (TOO_FEW_FILES, TOO_FEW_READ, DIFFERENT_FILE_AXES, TOO_FEW_IN_FOLDER, T
 class CurveReader(Protocol):
     def read(self, path: Path) -> tuple[np.ndarray, np.ndarray, str]:
         """``(x, intensity, x_label)`` of a curve file; q in Å⁻¹, angles in degrees."""
+
+    def is_batch_table(self, path: Path) -> bool:
+        ...
 
     def read_table(self, path: Path) -> tuple[np.ndarray, np.ndarray, tuple, str]:
         """``(x, intensities (frames × points), frame labels, x_label)`` of a table with one column per frame."""
@@ -103,41 +113,70 @@ class CompareService:
 
     def series_from_files(self, paths: Sequence[Path], name: Optional[str] = None, *,
                           progress: Optional[Progress] = None, source: Optional[Path] = None,
-                          cancelled: Optional[Callable[[], bool]] = None) -> SeriesData:
+                          cancelled: Optional[Callable[[], bool]] = None,
+                          missing_q_unit: Optional[str] = None, keep_places: bool = False) -> SeriesData:
         """One series from curve files (in counting order); frames on the first file's grid. ``progress(done,
         total)`` is called before the first file and then every ``PROGRESS_EVERY`` files: an in-situ folder of
         a thousand curves takes seconds (longer the first time), and the caller can say how far it is.
-        ``source``: where the series is from when that is not the folder of its files (the batch folder)."""
+        ``source``: where the series is from when that is not the folder of its files (the batch folder).
+        ``missing_q_unit``: the unit (``nm`` or ``angstrom``) of the files that state none. ``keep_places``: a file
+        that cannot be read (a project's file moved away) stays as an empty frame in its place (``missing_rows``),
+        so the frames keep their numbers; otherwise it is left out."""
         paths = sorted((Path(path) for path in paths), key=natural_key)
+        if missing_q_unit not in (None, "nm", "angstrom"):
+            raise ValueError("Invalid q unit.")
         if len(paths) < 2:
             raise ValueError(TOO_FEW_FILES)
         curves, failed = [], []
+        """``(path, x, y, x_label, sha256, q unit, mixed separators)`` of every file read, ``None`` for one kept in
+        its place unread."""
+        read_for_series = getattr(self.reader, "read_for_series", None)
         for done, path in enumerate(paths):
             if cancelled is not None and cancelled():
                 raise InterruptedError("Import cancelled")
             if progress is not None and done % PROGRESS_EVERY == 0:
                 progress(done, len(paths))
             try:
-                curves.append((path, *self.reader.read(path)))
+                if read_for_series is not None:
+                    (x, y, label), digest, unit, mixed = read_for_series(path)
+                    if unit is None and missing_q_unit == "nm" and label.endswith("(Å⁻¹)"):
+                        x = x / 10.0
+                else:
+                    (x, y, label), digest, unit, mixed = self.reader.read(path), "", None, False
+                curves.append((path, x, y, label, digest, unit, mixed))
+            except (ConflictingColumns, ConflictingQUnit):
+                raise
             except (OSError, ValueError) as exc:
                 failed.append(UNREAD_FILE.format(name=path.name, error=exc))
-        if len(curves) < 2:
+                if keep_places:
+                    curves.append(None)
+        read = [curve for curve in curves if curve is not None]
+        if len(read) < 2:
             raise ValueError(TOO_FEW_READ.format(files="; ".join(failed[:3])))
-        x_labels = {label for _p, _x, _y, label in curves}
+        x_labels = {curve[3] for curve in read}
         if len(x_labels) > 1:
             raise ValueError(DIFFERENT_FILE_AXES.format(axes=", ".join(sorted(x_labels))))
-        grid = np.sort(curves[0][1])
+        grid = np.sort(read[0][1])
+        grid = grid[np.isfinite(grid)]
         image = np.full((len(curves), grid.size), np.nan)
-        for row, (_path, x, y, _label) in enumerate(curves):
+        for row, curve in enumerate(curves):
             if cancelled is not None and cancelled():
                 raise InterruptedError("Import cancelled")
-            order = np.argsort(x)
-            x, y = x[order], y[order]
-            inside = (grid >= x[0]) & (grid <= x[-1])
-            image[row, inside] = np.interp(grid[inside], x, y)
-        folder = paths[0].parent
-        return SeriesData(name or folder.name, grid, image, tuple(path.name for path, *_ in curves),
-                          x_label=curves[0][3], source=str(source or folder), paths=tuple(str(path) for path, *_ in curves))
+            if curve is not None:
+                image[row] = interpolate_curve(grid, curve[1], curve[2])
+        kept = [path for path, curve in zip(paths, curves) if curve is not None] if not keep_places else paths
+        missing = tuple(row for row, curve in enumerate(curves) if curve is None)
+        stated = read_for_series is not None and read[0][3].endswith("(Å⁻¹)")  # else q in Å⁻¹ by the reader's contract
+
+        def each(column, empty):
+            return tuple(empty if curve is None else curve[column] for curve in curves)
+
+        return SeriesData(name or paths[0].parent.name, grid, image, tuple(path.name for path in kept),
+                          x_label=read[0][3], source=str(source or paths[0].parent), paths=tuple(str(path) for path in kept),
+                          file_points=tuple(0 if curve is None else int(np.sum(np.isfinite(curve[1]) & np.isfinite(curve[2])))
+                                            for curve in curves),
+                          mixed_separators=each(6, False), file_sha256=each(4, ""), missing_q_unit=missing_q_unit,
+                          file_q_units=each(5, None) if stated else (), missing_rows=missing)
 
     def series_from_table(self, table: Path, name: Optional[str] = None, *, source: Optional[Path] = None) -> SeriesData:
         """One series from a table with x in its first column and one column per frame (a Batch Export's
@@ -148,7 +187,7 @@ class CompareService:
             raise ValueError(TOO_FEW_IN_TABLE.format(name=table.name))
         order = np.argsort(x, kind="stable")
         return SeriesData(name or table.stem, x[order], image[:, order], tuple(labels), x_label=x_label,
-                          source=str(source or table.parent))
+                          source=str(source or table.parent), batch_table=self.reader.is_batch_table(table))
 
     def folder_content(self, folder: Path, pattern: str = "*") -> FolderContent:
         """What a series from ``folder`` is called and the kinds of curves the folder holds (``sources.py``)."""
@@ -205,47 +244,80 @@ class CompareService:
     @staticmethod
     def series_from_map(series_map, name: str) -> SeriesData:
         """Analyze's Series map (``x``, ``image``, ``labels``, ``x_label``)."""
-        return SeriesData(name, np.asarray(series_map.x, dtype=float), np.asarray(series_map.image, dtype=float),
+        return SeriesData(name, np.asarray(series_map.x, dtype=float), np.array(series_map.image, copy=True),
                           tuple(series_map.labels), x_label=str(series_map.x_label), source="Analyze")
 
     # -- the comparison ------------------------------------------------------------------------
 
     @staticmethod
     def compare(series: Sequence[SeriesData], settings: CompareSettings) -> Comparison:
+        for item in series:
+            if item.unit_read_failed:
+                raise ValueError(UNIT_FAILED.format(name=item.name))
         return compare(series, q_range=settings.q_range, shape_only=settings.shape_only, end_frames=settings.end_frames)
 
     # -- tables ----------------------------------------------------------------------------------
 
+    @staticmethod
+    def _unit_notes(series):
+        notes = []
+        for item in series:
+            if item.unstated_units:
+                origin = "chosen" if item.missing_q_unit else "assumed"
+                name = " ".join(item.name.splitlines())
+                notes.append(f"{name}: q unit {origin} for files without units: {item.missing_q_unit or 'angstrom'}^-1")
+        return notes
+
     def export_series_table(self, series: Sequence[SeriesData], comparison: Comparison, path: Path) -> Path:
         """CSV: one row per series (frames, odd frames, stages, half / 90 % of the change, group, distances)."""
         names = comparison.names
-        header = ["series", "frames", "odd_frames", "stages", "half_of_change_frame", "ninety_percent_frame", "group"]
+        header = ["series", "frames", "odd_frames", "stages", "half_of_change_frame", "ninety_percent_frame", "group",
+                  "change_start_to_end_percent"]
         header += [f"differs_from_{name}_percent" for name in names]
+        header += [f"start_differs_from_{name}_percent" for name in names]
+        header += ["start_frame_numbers", "end_frame_numbers", "overlap_frame_numbers"]
         rows = []
         for index, (item, result) in enumerate(zip(series, comparison.results)):
             label = lambda row: item.labels[row] if row is not None and row < len(item.labels) else ""  # noqa: E731
             rows.append([result.name, result.rows, len(result.odd), result.stages.count if result.stages else "",
-                         label(result.half_row), label(result.ninety_row), comparison.groups[index]]
-                        + [round(float(value), 3) for value in comparison.distance[index]])
+                         label(result.half_row), label(result.ninety_row), comparison.groups[index],
+                         round(result.change_percent, 3)]
+                        + [round(float(value), 3) for value in comparison.distance[index]]
+                        + [round(float(value), 3) for value in comparison.start_distance[index]]
+                        + [" ".join(map(str, frames)) for frames in
+                           (result.start_frame_numbers, result.end_frame_numbers, result.overlap_frame_numbers)])
         comments = ["GIMaP Compare: every series, its odd frames and stages, how fast it changed and where it ended",
-                    comparison.group_text()]
+                    comparison.group_text(), "differs_from_* is the end difference.",
+                    *self._state_notes(comparison), *self._unit_notes(series)]
         written = self.writer.write_table(Path(path), [line for line in comments if line], header, rows)
         self.writer.write_record(Path(path).with_suffix(".json"), self.record(series, comparison))
         return written
+
+    @staticmethod
+    def _state_notes(comparison):
+        mode = "shape only" if comparison.shape_only else "shape and overall intensity"
+        return [f"Start and end: up to {comparison.end_frames} non-odd frames each, numbered from 1. Mode: {mode}.",
+                "Shared frames contribute to both states.", DIFFERENCE_NOTE,
+                f"Comparison: {len(comparison.compared)} points used, {len(comparison.excluded_x)} excluded for "
+                "insufficient shared data. See excluded_x in the JSON record."]
 
     def export_frames_table(self, series: Sequence[SeriesData], comparison: Comparison, path: Path) -> Path:
         """CSV: one row per frame of every series (odd and why, stage, place along the main changes)."""
         components = comparison.results[0].scores.shape[1] if comparison.results else 0
         header = ["series", "frame", "file", "odd", "why", "stage"] + [f"component_{i + 1}" for i in range(components)]
+        header += ["in_start", "in_end"]
         rows = []
         for item, result in zip(series, comparison.results):
+            first, last = set(result.start_frame_numbers), set(result.end_frame_numbers)
             odd = {frame.row: frame for frame in result.odd}
             for row in range(result.rows):
                 frame = odd.get(row)
                 stage = result.stages.stage_of(row) if result.stages else ""
-                rows.append([result.name, row + 1, item.labels[row], bool(frame), frame.reason if frame else "", stage]
-                            + [float(value) for value in result.scores[row]])
-        written = self.writer.write_table(Path(path), ["GIMaP Compare: every frame of every series"], header, rows)
+                why = FILE_MISSING if row in item.missing_rows else frame.reason if frame else ""
+                rows.append([result.name, row + 1, item.labels[row], bool(frame), why, stage]
+                            + [float(value) if np.isfinite(value) else "" for value in result.scores[row]] + [row + 1 in first, row + 1 in last])
+        written = self.writer.write_table(Path(path), ["GIMaP Compare: every frame of every series", *self._state_notes(comparison),
+                                                        *self._unit_notes(series)], header, rows)
         self.writer.write_record(Path(path).with_suffix(".json"), self.record(series, comparison))
         return written
 
@@ -254,19 +326,38 @@ class CompareService:
         return {
             "software": "GIMaP", "software_version": SOFTWARE, "title": "Compare", "method": METHOD,
             "x_label": comparison.x_label,
+            "uncertainty_weighted": False, "significance_test": False,
+            "x_requested": comparison.requested_range,
+            "excluded_x": list(comparison.excluded_x), "compared_points": len(comparison.compared),
+            "grid_policy": "Linear interpolation preserves missing intensities and gaps over ten local steps. "
+                           "Positive finite data in every series and at least 95% of all frames per compared point.",
             "x_compared": [float(comparison.compared.min()), float(comparison.compared.max())],
             "shape_only": comparison.shape_only, "end_frames": comparison.end_frames,
             "components_explained": [round(float(value), 5) for value in comparison.explained[:5]],
-            "groups": comparison.group_text(),
+            "groups": comparison.group_text(), "q_unit_notes": CompareService._unit_notes(series),
             "series": [
                 {"name": result.name, "source": item.source, "frames": result.rows, "group": comparison.groups[index],
-                 "odd_frames": [{"frame": frame.row + 1, "file": item.labels[frame.row], "why": frame.reason}
+                 "start_frame_numbers": list(result.start_frame_numbers),
+                 "end_frame_numbers": list(result.end_frame_numbers),
+                 "overlap_frame_numbers": list(result.overlap_frame_numbers),
+                 "missing_q_unit": item.missing_q_unit,
+                 "inputs": [{"path": path, "sha256": sha,
+                             **({"finite_points": item.file_points[i]} if item.file_points else {}),
+                             **({"mixed_separators": item.mixed_separators[i]} if item.mixed_separators else {}),
+                             **({"q_unit": item.file_q_units[i]} if item.file_q_units else {}),
+                             **({"missing": True} if i in item.missing_rows else {}),
+                             **({"changed_since_project_saved": True} if i in item.changed_rows else {})}
+                            for i, (path, sha) in enumerate(zip(item.paths, item.file_sha256))],
+                 "odd_frame_log10_roundoff": item.log_roundoff,
+                 "odd_frames": [{"frame": frame.row + 1, "file": item.labels[frame.row],
+                                 "why": FILE_MISSING if frame.row in item.missing_rows else frame.reason}
                                 for frame in result.odd],
                  "stages": None if result.stages is None else [
                      {"first": item.labels[first], "last": item.labels[last]} for first, last in result.stages.ranges()],
                  "stage_details": None if result.stages is None else stage_details(result.stages, comparison.x_label),
                  "half_of_change": None if result.half_row is None else item.labels[result.half_row],
                  "ninety_percent": None if result.ninety_row is None else item.labels[result.ninety_row],
+                 "change_start_to_end_percent": round(result.change_percent, 3),
                  "differs_at_the_end_percent": {other: round(float(value), 3) for other, value in
                                                 zip(comparison.names, comparison.distance[index])},
                  "differs_at_the_start_percent": {other: round(float(value), 3) for other, value in

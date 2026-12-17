@@ -2,14 +2,15 @@
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
-    QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel,
+    QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QHeaderView, QLabel,
     QLineEdit, QPushButton, QScrollArea, QSpinBox, QSplitter, QTabWidget,
     QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from src.gimap.app.presentation.components import (
-    AdvancedSection, JobStatus, ParameterSection, PlotPanel, ResultTable,
+    AdvancedSection, ErrorBanner, JobStatus, ParameterSection, PlotPanel, ResultTable,
 )
+from src.gimap.app.presentation.components.pixel_scale_input import PixelScaleInput
 from src.gimap.app.presentation.components.sections import describe_title
 from src.gimap.app.presentation.components.table_copy import enable_table_copy
 from src.gimap.app.presentation.i18n import DATA_HEADERS, DATA_VALUES
@@ -41,6 +42,14 @@ class SemWindowView(SemInstanceView):
         window.setWindowTitle("SEM Particle Analysis")
         root = QVBoxLayout(window)
         root.setContentsMargins(12, 12, 12, 12)
+        # A photo dropped on Start opens here without a question; this says so until it is closed.
+        self.photo_note = ErrorBanner(
+            "Opened as an ordinary image.",
+            "For scattering data, open the original detector file (TIFF / CBF / HDF5) in Analyze.",
+            window, level="info")
+        self.photo_note.dismiss_button.setToolTip("Close this note")
+        self.photo_note.hide()
+        root.addWidget(self.photo_note)
         split = QSplitter(Qt.Horizontal, window)
         root.addWidget(split, 1)
         scroll = QScrollArea(split)
@@ -95,6 +104,7 @@ class SemWindowView(SemInstanceView):
             output, empty_message="No measured particles yet",
         )
         self.particles_table.setProperty(DATA_HEADERS, True)
+        self.particles_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         enable_table_copy(self.particles_table)
         self.result_tabs.addTab(self.image_panel, "SEM image / outlines")
         self.result_tabs.addTab(self.distribution_panel, "Distribution / comparison")
@@ -139,7 +149,7 @@ class SemWindowView(SemInstanceView):
     def _calibration_controls(self, layout, parent):
         # Where the scale comes from decides how far every size can be trusted: the one description kept on screen.
         self.calibration_section = ParameterSection(
-            "Image calibration", "Scale from these values only — never read from the image.", parent,
+            "Image calibration", "Enter nm per pixel or measure a bar of known length.", parent,
             show_description=True,
         )
         describe_title(
@@ -150,15 +160,16 @@ class SemWindowView(SemInstanceView):
         form = QFormLayout()
         self.calibration_mode_combo = QComboBox(parent)
         self.calibration_mode_combo.addItems(["nm per pixel", "Scale-bar length / pixels"])
-        self.nm_per_pixel_spin = _decimal(parent, decimals=6)
-        self.nm_per_pixel_spin.setSpecialValueText("Enter calibration")
-        self.scale_bar_nm_spin = _decimal(parent)
-        self.scale_bar_pixels_spin = _decimal(parent)
+        self.nm_per_pixel_spin = PixelScaleInput(parent)
+        self.scale_bar_nm_spin = PixelScaleInput(parent, decimals=4)
+        self.scale_bar_pixels_spin = PixelScaleInput(parent, decimals=4)
         form.addRow("Calibration method", self.calibration_mode_combo)
         form.addRow("nm per pixel", self.nm_per_pixel_spin)
         form.addRow("Scale-bar length (nm)", self.scale_bar_nm_spin)
         form.addRow("Scale-bar length (px)", self.scale_bar_pixels_spin)
         self.calibration_section.add_layout(form)
+        self.measure_bar_button = QPushButton("Measure horizontal scale bar…", parent)
+        self.calibration_section.add_widget(self.measure_bar_button)
         layout.addWidget(self.calibration_section)
 
     def _segmentation_controls(self, layout, parent):
@@ -178,6 +189,13 @@ class SemWindowView(SemInstanceView):
         self.circularity_spin = _decimal(parent, maximum=1, decimals=3)
         self.clear_border_check = QCheckBox("Exclude particles touching the ROI boundary", parent)
         self.clear_border_check.setChecked(True)
+        self.scale_bar_check = QCheckBox("Exclude objects at the measured scale bar and its label", parent)
+        self.scale_bar_check.setChecked(True)
+        self.scale_bar_check.setToolTip(
+            "After Measure horizontal scale bar…: objects within 30 % of the bar's length above or below it (and 5 % "
+            "beyond its ends) are excluded with the reason at_scale_bar. A round object the size of the particles "
+            "elsewhere that does not touch the bar is kept. Untick when particles lie on the bar."
+        )
         self.split_touching_check = QCheckBox("Split touching particles (watershed)", parent)
         self.peak_distance_spin = _integer(parent, minimum=1, maximum=10000, value=3)
         self.roi_check = QCheckBox("Use image ROI (pixel edges)", parent)
@@ -193,6 +211,7 @@ class SemWindowView(SemInstanceView):
         ):
             form.addRow(text, control)
         form.addRow(self.clear_border_check)
+        form.addRow(self.scale_bar_check)
         form.addRow(self.split_touching_check)
         form.addRow(self.roi_check)
         for text, control in (("ROI left x", self.roi_x0_spin), ("ROI top y", self.roi_y0_spin),

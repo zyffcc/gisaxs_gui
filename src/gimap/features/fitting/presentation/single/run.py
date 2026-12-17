@@ -24,6 +24,7 @@ from PyQt5.QtCore import QObject, Qt, pyqtSignal
 
 from src.gimap.app.presentation.i18n import tr, trf
 
+from ...application.fit_quality import POOR_FIT, caution
 from ...application.single_fit import (
     BOTH_USES_MEAN,
     ONE_CURVE_METHODS,
@@ -32,6 +33,7 @@ from ...application.single_fit import (
     fit_resolving,
     stopped_result,
 )
+from ..layout_primitives import ScientificDoubleSpinBox
 from .method_hint import fit_error_text
 from .predict_progress import stage_line
 from .predict_texts import count_solutions, points_text
@@ -117,12 +119,33 @@ class FitRunMixin:
 
     # -- run ------------------------------------------------------------------------------
 
+    def discard_fit_edits(self):
+        """A replaced model or curve cannot inherit an unfinished numeric edit."""
+        for field in self.findChildren(ScientificDoubleSpinBox):
+            field.discard_edit()
+
+    def commit_fit_inputs(self) -> bool:
+        """Commit a focused edit even when a shortcut starts the fit without moving focus."""
+        for field in self.findChildren(ScientificDoubleSpinBox):
+            if field.isEnabled() and not field.commit_input():
+                self.show_step("curve" if field in (self.range_min_spin, self.range_max_spin) else "model")
+                if field.objectName().startswith(("fitLower_", "fitUpper_")):
+                    self.show_ranges_check.setChecked(True)
+                field.setFocus()
+                field.selectAll()
+                self._status(tr("Check the number. Use a decimal point without grouping, or press Esc to restore it."),
+                             "warning")
+                return False
+        return True
+
     def run_fit(self, method: Optional[str] = None) -> None:
         """``method``: one of ``METHOD_NAMES``; the one chosen in the Fit step if None."""
-        if self.fit_running():
+        if self.fit_running() or self.reviewing_unit():
             return
         if self.session.curve is None:
             self._status(tr("Open a curve first."), "warning")
+            return
+        if not self.commit_fit_inputs():
             return
         method = method or self.method()
         if method not in METHOD_NAMES:
@@ -286,6 +309,11 @@ class FitRunMixin:
         if result.stopped:
             self._status(lambda: tr("Stopped: the best values so far are kept ({quality}).").format(
                 quality=self._quality_text(result)), "warning")
+        elif caution(result) == POOR_FIT:
+            line, action = self.poor_fit_next(result)
+            self._status(lambda: tr(POOR_FIT) + " " + tr(line), "warning", action=action)
+        elif caution(result):
+            self._status(lambda: tr(caution(result)), "warning")
         else:
             self._status(lambda: trf("Fit finished: {state}.", state=self._state_text(result)),  # the rest: Results
                          "ok" if result.converged else "warning")

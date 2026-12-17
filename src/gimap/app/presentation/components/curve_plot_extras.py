@@ -34,6 +34,7 @@ from PyQt5.QtWidgets import QActionGroup, QLabel, QMenu, QSizePolicy, QToolButto
 from ..theme import theme_manager
 from ..theme.tokens import font_tokens
 from .box_zoom import tool_icon
+from .curve_plot_readout import axis_parts, readout_text
 
 MORE_TEXT = "⋯"
 HYSTERESIS = 24
@@ -282,8 +283,9 @@ class PlotMenu(QObject):
             _check_action(menu, tr(check.text()), check)
         if getattr(plot, "save_button", None) is not None:
             menu.addSeparator()
-            menu.addAction(tr("Plot as Figure…"), plot.saveFigureRequested.emit)
-            menu.addAction(tr("Curves as Data…"), plot.saveDataRequested.emit)
+            ready = plot.save_button.isEnabled()
+            menu.addAction(tr("Plot as Figure…"), plot.saveFigureRequested.emit).setEnabled(ready)
+            menu.addAction(tr("Curves as Data…"), plot.saveDataRequested.emit).setEnabled(ready)
         menu.addSeparator()
         menu.addAction(tr("Copy Image"), plot.copy_image)
         menu.addAction(tr("Copy Data"), plot.copy_data).setEnabled(bool(plot.figure_state()["curves"]))
@@ -325,35 +327,6 @@ def view_rect(plot) -> QRect:
     """The plot area (pyqtgraph's view box, without the axes) in the plot widget's coordinates."""
     widget = plot.plot_widget
     return widget.mapFromScene(plot.plot.getViewBox().sceneBoundingRect()).boundingRect().translated(widget.viewport().pos())
-
-
-def axis_parts(label: str, *, folded: bool = False, fallback: str = "x") -> tuple[str, str]:
-    """Quantity and unit of an axis label: “q (Å⁻¹)” → (q, Å⁻¹), “χ or |χ| (°)” → (χ, °) or, while the halves
-    are drawn on |x| (``folded``), (|χ|, °); “Intensity” → (I, “”)."""
-    text, unit = str(label or "").strip(), ""
-    start = text.rfind(" (")
-    if start >= 0 and text.endswith(")"):
-        text, unit = text[:start], text[start + 2:-1].strip()
-    symbol = text.split(" or ")[0].strip() or fallback
-    if folded:
-        return f"|{symbol.strip('|')}|", unit
-    return ("I" if symbol.lower() == "intensity" else symbol), unit
-
-
-def _quantity(symbol: str, value: float, unit: str) -> str:
-    return f"{symbol} = {value:.4g}" + (unit if unit in ("°", "%") else f" {unit}" if unit else "")
-
-
-def readout_text(plot, x: float, y: float) -> str:
-    """“q = 0.0213 Å⁻¹ · I = 1.52e+04 counts/pixel” at the view position ``(x, y)`` of a ``CurvePlot``: an axis
-    on log holds log10 of the value (10**v only there); quantities and units from the axis labels."""
-    with np.errstate(over="ignore"):
-        x = float(np.power(10.0, x)) if plot.log_x_check.isChecked() else x
-        y = float(np.power(10.0, y)) if plot.log_check.isChecked() else y
-    folded = any(half.startswith("|") for half in plot._shown_halves)
-    x_symbol, x_unit = axis_parts(plot.plot.getAxis("bottom").labelText, folded=folded)
-    y_symbol, y_unit = axis_parts(plot.plot.getAxis("left").labelText, fallback="y")
-    return f"{_quantity(x_symbol, x, x_unit)} · {_quantity(y_symbol, y, y_unit)}"
 
 
 class _Overlay(QObject):
@@ -501,9 +474,18 @@ class CursorReadout(_Overlay):
         room = max(0, area.width() - 2 * OVERLAY_MARGIN)
         label.ensurePolished()
         label.setText(self.text)
-        chrome = label.sizeHint().width() - label.fontMetrics().horizontalAdvance(self.text)
         if label.sizeHint().width() > room:
-            label.setText(label.fontMetrics().elidedText(self.text, Qt.ElideRight, max(0, room - chrome)))
+            lines = self.text.splitlines()
+            if len(lines) == 1 and " · " in self.text:
+                label.setText(self.text.replace(" · ", "\n", 1))
+                if label.sizeHint().height() <= area.height() - 2 * OVERLAY_MARGIN:
+                    lines = label.text().splitlines()
+                else:
+                    label.setText(self.text)
+            metrics = label.fontMetrics()
+            chrome = label.sizeHint().width() - max(map(metrics.horizontalAdvance, lines), default=0)
+            label.setText("\n".join(metrics.elidedText(line, Qt.ElideRight, max(0, room - chrome))
+                                    for line in lines))
         label.resize(min(label.sizeHint().width(), room), label.sizeHint().height())
         width, height = label.width(), label.height()
         top = area.bottom() - OVERLAY_MARGIN - height + 1

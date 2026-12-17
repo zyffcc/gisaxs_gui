@@ -36,14 +36,17 @@ from PyQt5.QtCore import QFileSystemWatcher, QSignalBlocker, QTimer
 from PyQt5.QtWidgets import QFileDialog
 
 from src.gimap.app.presentation.components import show_toast
+from ...application.export_record import detector_title
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.task_runner import TaskRunner
 from src.gimap.shared.figures import FIGURE_FILE_FILTER
 
 from ...application import cannot_write, export_stem
+from ...application.manual_export import save_curve_set
 from ...application.ports import parts_missing, source_name
 from ..source_texts import new_frames_text
 from ..texts import left_unfinished, message_text
+from .export_target import ExportTargetMixin
 from .watch_series import WatchSeriesMixin
 
 WATCH_WAITS = "Watching {folder}: {reason}"
@@ -63,42 +66,67 @@ AUTO_EXPORT_OFF = ("Export New Frames While Watching is off: the folder of the d
 """The folder of the data takes no file and the question for another one was cancelled (``_auto_export_folder``)."""
 
 
-class BatchWatchMixin(WatchSeriesMixin):
+class BatchWatchMixin(ExportTargetMixin, WatchSeriesMixin):
     """Own everything that writes results or follows new files."""
 
-    def export_current(self) -> None:
-        """Export next to the data; if that folder takes no file, into the session's folder (asked for once:
-        ``write_elsewhere``, the one Send to Fitting uses too)."""
-        try:
-            try:
-                written = self.view_model.export()
-            except OSError as exc:
-                written, _folder = self.write_elsewhere(lambda folder: self.view_model.export(folder), exc)
-        except (ValueError, OSError) as exc:
-            self._status(trf("Export failed: {error}", error=message_text(exc)), "error")
-            return
-        self.notify_written(exported_text(written), written[0].parent)
+    def _cannot_export_curves(self) -> bool:
+        if self._wait_for_angle():
+            return True
+        if self._failed and self.view_model.state.analysis is None:
+            # A failed read is final. In particular, do not offer a report for the last readable file.
+            self._status(trf("Export failed: {error}", error=tr("Open a frame first.")), "error")
+            return True
+        return self._band_handover_pending()
 
-    def export_curves(self, folder: Optional[str | Path] = None) -> Optional[list]:
-        """Export Curves…: the frame's curves, its record and its curve for Fitting into a folder the person
-        chooses (``folder``: without asking). The question starts in the folder chosen last, else next to the
-        data; the folder chosen is remembered for the next time. ``None`` when nothing was written."""
+    def _curves_ready(self, analysis):
+        model = self.view_model
+        return (analysis is not None and model.state.analysis is analysis and analysis.reduction is not None
+                and not self._automatic_busy and not self._band_handover_pending()
+                and model.request() == analysis.request
+                and any(not curve.is_empty for curve in analysis.reduction.curves))
+
+    def _still_current(self, analysis, hidden):
+        if self._curves_ready(analysis) and self._hidden_cuts == hidden:
+            return True
+        self._status(tr("The curves changed. Check the current frame and cuts before exporting."), "warning")
+        return False
+
+    def export_curves(self, folder: str | Path) -> Optional[list]:
+        """The frame's curves, its record and its curve for Fitting into ``folder``, which then holds for Export Curves
+        (Ctrl+E) for the frames of this data folder (``keep_export_folder``). ``None`` when nothing was written."""
+        if self._cannot_export_curves():
+            return None
         if self.view_model.state.analysis is None:
             self._status(trf("Export failed: {error}", error=tr("Open a frame first.")), "error")
             return None
-        if folder is None:
-            start = self.view_model.last_export_folder() or self.view_model.default_export_dir() or Path(
-                self._last_folder or ".")
-            folder = QFileDialog.getExistingDirectory(self, tr("Export Curves: choose a folder"), str(start))
-            if not folder:
-                return None
         try:
-            written = self.view_model.export(Path(folder))
+            written = save_curve_set(Path(folder), self.view_model.export)
         except (ValueError, OSError) as exc:
             self._status(trf("Export failed: {error}", error=message_text(exc)), "error")
             return None
         self.view_model.remember_export_folder(Path(folder))
-        self.notify_written(exported_text(written), written[0].parent)
+        self.keep_export_folder(folder)  # Export (Ctrl+E) writes there too, for the frames of this data folder
+        return self._tell_exported(written, Path(folder))
+
+    def _tell_exported(self, written, folder: Path, note: str = "") -> list:
+        """The status line and a toast for an export of the frame on screen into ``folder`` (``note``: which curve
+        Fitting gets, ``fit_cut_note``)."""
+        notice = exported_text(written)
+        analysis = self.view_model.state.analysis
+        if any(path.name.endswith("_analysis.json") for path in written):
+            notice = trf("Saved {n} files including the curve settings and sources to {folder}",
+                         n=len(written), folder=written[0].parent)
+        if written[0].parent != Path(folder):
+            notice = trf("Earlier files kept. New curves saved to {folder}", folder=written[0].parent)
+        if self._has_hidden_regions():
+            notice = tr("Hidden regions were included.") + " " + notice
+        if note:
+            notice += "\n" + note
+        if analysis.incidence_preview:
+            notice = tr("Preview saved at 0°. Check αi before using these curves.") + "\n" + notice
+            self.notify_written(notice, written[0].parent, level="warning", keep=True)  # curves at 0°: until closed
+        else:
+            self.notify_written(notice, written[0].parent)
         return written
 
     def _auto_export_folder(self, destination: Path) -> Optional[Path]:
@@ -150,7 +178,13 @@ class BatchWatchMixin(WatchSeriesMixin):
             self._status(tr("Open a frame first."), "warning")
             return
         view = self.view_combo.currentIndex()
-        if view == 1:
+        if view == 0:
+            # Detector axes use square pixel units, even for a non-square array.
+            state["extent"] = None
+            analysis = self.view_model.state.analysis
+            if analysis is not None:
+                state["title"] = detector_title(analysis)
+        elif view == 1:
             from ..qmap_figure import displayed_layers, figure_options
 
             state["layers"] = displayed_layers(self)
@@ -197,20 +231,31 @@ class BatchWatchMixin(WatchSeriesMixin):
 
     def save_plot_data(self, which: str) -> None:
         """The curves of the upper or lower plot, one CSV each (with the JSON record)."""
-        keys = self._plot_keys.get("top" if which == "upper" else "bottom", [])
+        if self._wait_for_angle() or self._band_handover_pending():
+            return
+        analysis = self.view_model.state.analysis
+        hidden = self._hidden_cuts.copy()
+        plot = "top" if which == "upper" else "bottom"
+        keys = list(self._plot_keys.get(plot, []))
         destination = self.view_model.default_export_dir()
         if not keys or destination is None:
             self._status(tr("The plot shows no curve."), "warning")
             return
         folder = QFileDialog.getExistingDirectory(self, tr("Save the Curves of the Plot"), str(destination))
-        if not folder:
+        if not folder or self._wait_for_angle() or not self._still_current(analysis, hidden):
+            return
+        if keys != list(self._plot_keys.get(plot, [])):
+            self._status(tr("The curves changed. Check the current frame and cuts before exporting."), "warning")
             return
         try:
-            written = self.view_model.export_curves(keys, Path(folder))
+            written = save_curve_set(Path(folder), lambda target: self.view_model.export_curves(keys, target))
         except (ValueError, OSError) as exc:
             self._status(trf("Could not save the curves: {error}", error=message_text(exc)), "error")
             return
-        self.notify_written(trf("Saved {n} files", n=len(written)), written[0].parent)
+        names = ", ".join(path.name for path in written)
+        message = (trf("Saved {files} to {folder}", files=names, folder=written[0].parent)
+                   if len(names) <= 135 else exported_text(written))
+        self.notify_written(message, written[0].parent)
 
     def save_plot(self, plot, suffix: str) -> None:
         state = plot.figure_state()
@@ -249,6 +294,7 @@ class BatchWatchMixin(WatchSeriesMixin):
         before = len(self.view_model.state.files)
         self._watch_told = {}  # (what a watch before said is news to this one)
         self.view_model.start_watch(folder)
+        self.watch_pause_action.setVisible(self.view_model.watch.active)
         self._watch_series_align_groups()
         before -= len(self.view_model.dropped)  # (rows of files that belong to another listed source left the list)
         self._rows_regrouped()
@@ -352,6 +398,7 @@ class BatchWatchMixin(WatchSeriesMixin):
             read = read or not self._automatic_busy  # (the automatic analysis keeps the frame it works on)
         if grown or changed:
             self._refresh_rows([*changed, *(path for path, _count in grown)])
+            self._check_range(rewritten=set(changed))
             self.refresh_batch_entry()
         if grown:
             self._series_list_grew()  # a map built before holds the frames of then, and says so

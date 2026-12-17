@@ -8,6 +8,8 @@ instrument profile.
 
 from __future__ import annotations
 
+from src.gimap.features.assistant.presentation.service_notice import claude_destination
+
 import json
 import math
 import os
@@ -537,7 +539,9 @@ def test_a_frame_without_geometry_is_calibrated_from_files_nearby(tmp_path: Path
     log = touch(root / "logs" / "beamtime.log", "Energy: 12.3984 keV\nSDD approx 100 mm\nalpha_i = 0.2 deg\n")
     profiles = InMemoryInstrumentProfileRepository([])
     context = AppContext(
-        settings=InMemorySettingsRepository({"assistant": {"approved_services": ["Anthropic"]}}), session=InMemorySessionRepository(),
+        settings=InMemorySettingsRepository({"assistant": {"approved_services": [
+            claude_destination().approval("analysis"), claude_destination(code=True).approval("analysis"),
+        ]}}), session=InMemorySessionRepository(),
         preferences=InMemoryUserPreferencesRepository(), instrument_profiles=profiles,
     )
     page = AnalyzePage(create_analyze_view_model(context))
@@ -636,7 +640,9 @@ def test_a_calibration_named_in_the_notes_is_used_even_far_away(tmp_path: Path, 
     far = save_tiff(tmp_path.parent / f"{tmp_path.name}_other_disk" / "2026" / "img_0005.tif", agbh_image())
     profiles = InMemoryInstrumentProfileRepository([])
     context = AppContext(
-        settings=InMemorySettingsRepository({"assistant": {"approved_services": ["Anthropic"]}}), session=InMemorySessionRepository(),
+        settings=InMemorySettingsRepository({"assistant": {"approved_services": [
+            claude_destination().approval("analysis"), claude_destination(code=True).approval("analysis"),
+        ]}}), session=InMemorySessionRepository(),
         preferences=InMemoryUserPreferencesRepository(), instrument_profiles=profiles,
     )
     page = AnalyzePage(create_analyze_view_model(context))
@@ -681,3 +687,21 @@ def test_a_calibration_named_in_the_notes_is_used_even_far_away(tmp_path: Path, 
     assert min(abs(q - 0.40) for q in found) < 0.02
     page.tasks.wait(60)
     window.close()
+
+
+def test_related_files_ignore_unrelated_json_even_in_a_calibration_folder(tmp_path):
+    folder = tmp_path / "beam" / "session" / "frames"
+    folder.mkdir(parents=True)
+    frame = folder / "frame.tif"
+    frame.touch()
+    setup = folder / "calibration"
+    setup.mkdir()
+    (setup / "layout.json").write_text('{"colors": []}')
+    (setup / "geometry_cache.json").write_text('{"format": "example"}')
+    (setup / "angles.json").write_text('{"format":"gimap-geometry-calibration","format_version":1}')
+    (setup / "instrument.poni").write_text("Distance: 1")
+    explorer = LocalFileExplorer()
+    listing = explorer.related_files(str(frame))
+    found = {Path(e["path"]).name for e in listing["entries"] if Path(e["path"]).parent == setup}
+    assert found == {"angles.json", "instrument.poni"}
+    assert explorer.search(str(setup), "layout")["entries"]

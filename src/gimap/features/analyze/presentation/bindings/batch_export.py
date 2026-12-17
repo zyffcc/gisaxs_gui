@@ -17,7 +17,6 @@ own subfolder ``<name>_fitting``.
 
 from __future__ import annotations
 
-import json
 import math
 from pathlib import Path
 from typing import Callable, Optional
@@ -35,7 +34,6 @@ from src.gimap.shared.numbers import applied_angle, format_number
 
 from ...application import (
     AUTO,
-    NO_GEOMETRY,
     TECHNIQUE_NAMES,
     batch_geometry_lines,
     FIT_PEAKS,
@@ -52,16 +50,16 @@ from ...application import (
     module_files,
     parts_missing,
     peak_targets,
-    settings_from_record,
-    settings_record,
     source_name,
 )
+from ...application.batch_geometry import folder_calibrations, needs_folder_angles
+from ...application.batch_names import with_suffix
 from ..batch_dialog import BatchExportDialog
 from ..batch_texts import made_of_text, model_parameters_text, spacing_text, try_failed_text
 from ..source_texts import warning_texts
-from ..texts import curve_title, message_text
+from ..texts import curve_title
+from .settings_import import SETTINGS_FILTER, SettingsImportMixin
 
-SETTINGS_FILTER = "GIMaP Analyze settings (*.json)"
 SUM_SWITCHED_OFF = "Sum {n} of the automatic analysis was switched off for the series (Data ▸ Sum N to sum again)."
 SOURCE_PART_MISSING = "{name}: a module file is missing or cannot be read yet — every frame lacks that part of the detector."
 SOURCE_ARRIVING = "{name} is still arriving: the batch takes the {frames} frames that are there now."
@@ -71,12 +69,28 @@ CAKE_CELLS = 160_000
 """The cells of an unwrapped χ–q map (for the size of its table, before one is made)."""
 
 
-class BatchExportMixin:
+class BatchExportMixin(SettingsImportMixin):
     """Needs ``view_model``, ``tasks``, the progress widgets, ``run_analysis`` and the options widgets."""
 
     # -- the dialog --------------------------------------------------------------------
 
-    def batch_export_dialog(self, *, for_fitting: bool = False, then: Optional[Callable[[Path], None]] = None) -> None:
+    def _record_scale_choice(self, context):
+        if context in ("detector", "qmap"):
+            self._scale_sources[context] = tuple(self.view_model.state.files)
+
+    def _fixed_pictures(self):
+        view = self.detector_view
+        files = tuple(self.view_model.state.files)
+        selected = []
+        for context, output in (("detector", "detector_image"), ("qmap", "q_map_image")):
+            state = view.levels.state_for(context)
+            if (self._scale_sources.get(context) == files and not state.auto and state.fixed
+                    and (not view.log_check.isChecked() or state.fixed[0] > 0)):
+                selected.append(output)
+        return tuple(selected)
+
+    def batch_export_dialog(self, *, for_fitting: bool = False, then: Optional[Callable[[Path], None]] = None,
+                            resume=None) -> None:
         model = self.view_model
         notes = self._batch_own_sum()  # before the frames are counted: the automatic analysis' sum is not the person's
         requests = model.batch_requests()
@@ -92,27 +106,40 @@ class BatchExportMixin:
         files = model.state.files
         stem = batch_stem(files, model.describe(files[0]) if len(files) == 1 else None)
         choices, destination, subfolder, beside, carried = self._batch_folder(stem)
+        if resume is not None:
+            choices, destination, subfolder = resume
         subfolder = subfolder or for_fitting  # a send: always its own folder ``<name>_fitting``, beside any export
         frames_text, sum_size, source_notes = self._batch_frames(requests)
-        geometry_notes, no_geometry = self._batch_geometry(files)
+        geometry_notes, no_geometry = self._batch_geometry(files, for_fitting=for_fitting)
         analysis, first = model.state.analysis, requests[0]
+        folders = folder_calibrations(files)
+        if any(source.choices for source in folders.values()):
+            no_geometry = False
+        by_folder = folders if not no_geometry and needs_folder_angles(folders, first) else {}
+        if by_folder:
+            geometry_notes = []
+            if choices.tables and not for_fitting:
+                choices = replace(choices, tables=False, per_frame=True)
         targets = peak_targets(analysis) if analysis is not None else []
         said, set_pin = getattr(model, "series_cut_text", None), getattr(model, "set_pin_series_cuts", None)
         pinned = getattr(model, "pin_series_cuts", None)  # (one cut for every frame: the series map's choice)
         dialog = BatchExportDialog(
-            frames=len(requests), files=len(files), stem=stem, settings_text=self.settings_summary(),
+            frames=len(requests), files=len(files), stem=stem, settings_text=self.settings_summary(by_folder=bool(by_folder)),
             choices=choices, destination=destination, subfolder=subfolder,
             series=model.series_options, curve_options=self.batch_curve_options(),
             gisaxs=model.is_gisaxs(analysis), for_fitting=for_fitting,
             load_settings=self._load_settings_for_dialog, save_settings=lambda chosen: self.save_settings(choices=chosen),
-            frame_stem=frame_stem(first.path, model.describe(first.path), frame_index=first.frame_index,
-                                  frame_count=model.known_frame_count(first.path), frame_total=1 + len(first.summed_frames)),
+            frame_stem=with_suffix(frame_stem(
+                first.path, model.describe(first.path), frame_index=first.frame_index,
+                frame_count=model.known_frame_count(first.path), frame_total=1 + len(first.summed_frames)),
+                first.path, model.describe(first.path), model.batch_suffixes().get(first.path, "")),
             fit_targets=[target.name for target in targets], fit_keys=[target.key for target in targets],
             model_available=model.model_fitter is not None, try_fit=self.try_batch_fit,
             speeds=self.batch_speed_options(len(requests)), screen_scale=self.batch_display_text(),
+            fixed_pictures=() if resume or for_fitting else self._fixed_pictures(),
             halves=model.fit_side,  # the halves of the Cuts step (both halves on |qy|: those of the last batch)
             frames_text=frames_text, sum_size=sum_size, notes=[*notes, *source_notes, *geometry_notes],
-            no_geometry=no_geometry,
+            no_geometry=no_geometry, folder_sources=by_folder,
             cut_text=self._batch_cut_text if said is not None and self._batch_cut_text() else None,
             pin_cuts=None if pinned is None else bool(pinned), set_pin_cuts=set_pin,
             cost=self._batch_cost, beside=beside, carried=carried,
@@ -120,10 +147,15 @@ class BatchExportMixin:
             parent=self,
         )
         self._batch_dialog = dialog
+        if by_folder and first.incidence_deg is not None:  # the αi set by hand, for each folder to confirm
+            dialog.prefill_folder_angles(first.incidence_deg)
         try:
             accepted = dialog.exec_() == QDialog.Accepted
         finally:
             self._batch_dialog = None
+        if dialog.resume_options is not None:
+            QTimer.singleShot(0, lambda: self.batch_export_dialog(for_fitting=for_fitting, then=then, resume=dialog.resume_options))
+            return
         if not accepted:
             if set_pin is not None and pinned is not None and bool(model.pin_series_cuts) != bool(pinned):
                 set_pin(bool(pinned))  # the box was tried and the dialog cancelled: as it was
@@ -132,12 +164,19 @@ class BatchExportMixin:
         if for_fitting:  # its one choice; what the last Batch Export wrote, and where, stays as it was
             model.remember_halves(chosen.fit_halves)
         else:
+            if chosen.image_scale != SCALE_SCREEN:
+                # A deliberate per-frame choice wins until those levels are adjusted again.
+                if chosen.detector_image:
+                    self._scale_sources.pop("detector", None)
+                if chosen.q_map_image:
+                    self._scale_sources.pop("qmap", None)
             model.remember_batch(chosen, dialog.destination(), dialog.subfolder(),
                                  data_folder=Path(files[0]).parent, data_name=stem)
         model.remember_series_options(series)
         self._batch_again = lambda: self.batch_export_dialog(for_fitting=for_fitting, then=then)  # another folder
         self.run_batch(dialog.target(), chosen, series=series, stem=stem, then=then,
-                       replace_earlier=dialog.replaces_earlier())
+                       replace_earlier=dialog.replaces_earlier(),
+                       **({"folder_inputs": (by_folder, dialog.folder_angles(), dialog.folder_choices())} if by_folder else {}))
 
     def _batch_own_sum(self) -> list[str]:
         """Run Automatic Analysis sums the last frames for its own result; a series is not to be exported in
@@ -257,14 +296,11 @@ class BatchExportMixin:
     def _batch_when_ready(self, analysis) -> None:
         """A frame is shown. An open Batch Export dialog says the cut of every frame again (it is that of the frame
         on screen) and lets Export go once the frame is read again without the automatic analysis' sum. After
-        ``batch_from_folder``: open the dialog once a frame has a geometry (its curves are the batch's)."""
+        ``batch_from_folder``: open for pictures and converted frames even before calibration."""
         dialog = getattr(self, "_batch_dialog", None)
         if dialog is not None:
             dialog.frame_shown(reading=self._batch_rereading(analysis))
         if not self._batch_pending:
-            return
-        if analysis.reduction is None:
-            self._status(tr("Set the geometry first (Geometry step); Batch Export opens after."), "warning")
             return
         self._batch_pending = False
         QTimer.singleShot(0, self.batch_export_dialog)
@@ -325,7 +361,10 @@ class BatchExportMixin:
         self.batch_export_button.setProperty("gimapWanted", many)
         self.batch_export_button.setVisible(many)
         self.data_batch_button.setVisible(many)
+        self.pixel_maxima_button.setVisible(many)
         size = self.view_model.sum_count
+        self.pixel_maxima_button.setText(tr("Summed maxima and rates…") if size > 1
+                                         else tr("Pixel maxima and rates…"))
         if many and size > 1:  # a Sum N is in force: the batch exports sums, and its entry says so
             self.data_batch_button.setText(trf("Batch Export {count} Frames in Sums of {n}…", count=frames, n=size))
         else:
@@ -351,16 +390,16 @@ class BatchExportMixin:
             return []
         return [(curve.key, curve_title(curve.title)) for curve in analysis.reduction.curves if not curve.is_empty]
 
-    def _batch_geometry(self, files) -> tuple[list[str], bool]:
+    def _batch_geometry(self, files, *, for_fitting=False) -> tuple[list[str], bool]:
         """What the dialog says about the geometry of each folder of frames, and whether none can have one."""
         analysis = self.view_model.state.analysis
         source = self._geometry_source_text(analysis) if analysis is not None and analysis.geometry is not None else None
         lines, possible = batch_geometry_lines(files, self.view_model.current_path, source,
-                                               have_profiles=bool(self.view_model.profile_names()))
+                                               have_profiles=bool(self.view_model.profile_names(automatic_only=True)))
         notes = [trf(template, **values) for template, values in lines]
-        if not possible:
-            notes.append(tr(NO_GEOMETRY))
-        return notes, not possible
+        if possible:
+            return notes, False
+        return BatchExportDialog.geometry_warning(for_fitting, self.view_model.series_options), True
 
     def _geometry_source_text(self, analysis) -> str:
         resolution = analysis.resolution
@@ -368,20 +407,22 @@ class BatchExportMixin:
         return {"chosen": trf("profile “{name}”", name=name), "matched": trf("profile “{name}” (matched)", name=name),
                 "file": trf("{name} beside the frame", name=name)}.get(resolution.how, tr("geometry in use"))
 
-    def settings_summary(self) -> str:
+    def settings_summary(self, *, by_folder=False) -> str:
         """The set-up in one line: mode, the geometry of the frame on screen, αi, cuts, masks, corrections."""
         state = self.view_model.state
-        mode = {AUTO: tr("technique by angle (transmission for a calibrant)")}.get(
+        mode = {AUTO: tr("Auto: GISAXS or GIWAXS from the angles the detector covers (a calibrant: transmission)")}.get(
             state.mode, TECHNIQUE_NAMES.get(state.mode, state.mode.upper()))
         parts = [mode]
         analysis = state.analysis
-        if analysis is not None and analysis.geometry is not None:
+        if by_folder:
+            parts.append(tr("Calibration and αi by folder"))
+        elif analysis is not None and analysis.geometry is not None:
             parts.append(self._geometry_source_text(analysis))
         else:
             parts.append(tr("no geometry"))
         if state.sample_roll_deg is not None:
             parts.append(f"ψ {applied_angle(state.sample_roll_deg, state.sample_roll_measurement)}°")
-        if state.incidence_deg is not None:
+        if not by_folder and state.incidence_deg is not None:
             parts.append(f"αi {state.incidence_deg:g}°")
         regions = len(state.giwaxs.regions)
         if regions and state.mode != GISAXS:
@@ -410,64 +451,11 @@ class BatchExportMixin:
             parts.append(tr("sum of {n} frames").format(n=self.view_model.sum_count))
         return " · ".join(parts)
 
-    # -- settings files ------------------------------------------------------------------
-
-    def save_settings(self, path: str | Path | None = None, *, choices: Optional[BatchChoices] = None) -> Optional[Path]:
-        if path is None:
-            folder = self.view_model.default_export_dir() or Path(self._last_folder or ".")
-            path, _ = QFileDialog.getSaveFileName(self, tr("Save Settings"), str(folder / "analyze_settings.json"), SETTINGS_FILTER)
-            if not path:
-                return None
-        path = Path(path)
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            record = settings_record(self.view_model.current_settings(choices))
-            path.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
-        except OSError as exc:
-            self._status(tr("Could not save the settings: {error}").format(error=exc), "error")
-            return None
-        self.notify_written(tr("Saved {name}").format(name=path.name), path.parent)
-        return path
-
-    def load_settings(self, path: str | Path | None = None) -> bool:
-        """Use a settings file (asks for one when ``path`` is ``None``); ``True`` when it was applied."""
-        return self._read_settings(path) is not None
-
-    def _read_settings(self, path: str | Path | None = None):
-        if path is None:
-            path, _ = QFileDialog.getOpenFileName(self, tr("Load Settings"), self._last_folder, SETTINGS_FILTER)
-            if not path:
-                return None
-        path = Path(path)
-        try:
-            settings = settings_from_record(json.loads(path.read_text(encoding="utf-8")))
-        except (OSError, ValueError) as exc:
-            self._status(tr("Could not read the settings: {error}").format(error=exc), "error")
-            return None
-        notes = self.view_model.apply_settings(settings)
-        self._sync_settings_widgets()
-        self.run_analysis()
-        text = tr("Settings loaded from {name}").format(name=path.name)
-        notes = [message_text(note) for note in notes]  # the view model's notes are English
-        self._status(text + ("; " + "; ".join(notes) if notes else ""), "warning" if notes else "ok")
-        return settings, (BatchChoices.from_dict(settings.export) if settings.export is not None else None)
-
-    def _load_settings_for_dialog(self):
-        loaded = self._read_settings()
-        if loaded is None:
-            return None
-        self.tasks.wait(120)  # the frame on screen with the new settings: its curves are the batch's
-        self._app_process_events()
-        return self.settings_summary(), self.batch_curve_options(), loaded[1]
-
-    def _app_process_events(self) -> None:
-        from PyQt5.QtWidgets import QApplication
-
-        QApplication.processEvents()
-
     def _sync_settings_widgets(self) -> None:
         """Every control shows the state again (after a settings file, a project or Undo/Redo was applied)."""
         state = self.view_model.state
+        # The imported settings supply their own angle: it is not one carried over from another folder.
+        self._entered_in(None)
         self._sync_sample_roll_widgets()
         corrections, giwaxs = state.corrections, state.giwaxs
         self._refresh_profiles()

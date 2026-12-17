@@ -128,6 +128,7 @@ class FrameChecksMixin:
         """Why the frame asked for is not shown: the Data step, the command bar and, forgotten, the Data card;
         the status line too, the first time and after a language switch while it still says so."""
         message, forgotten, said = self._failed
+        self._show_imported()
         shown = message_text(message)
         if said is None or self.status_text() == said:
             self._status(trf("Could not analyse the frame: {error}", error=shown), "error")
@@ -139,8 +140,8 @@ class FrameChecksMixin:
             path = self.view_model.current_path  # what is known of the file asked for (its files, its warnings)
             self._show_source(self.view_model.describe(path) if path is not None else None, path)
 
-    def _forget_frame_shown(self) -> bool:
-        """The frame asked for could not be analysed. Unless it is the frame held (a setting that cannot be
+    def _forget_frame_shown(self, *, loading=False) -> bool:
+        """Another file is loading or the frame could not be analysed. Unless it is the frame held (a setting that cannot be
         applied: its last good reduction stays on screen), nothing of the frame before stays under the new
         file's name: no image, no curves, no green steps, nothing to export or send to Fitting. ``True`` when
         the frame before was forgotten."""
@@ -153,13 +154,13 @@ class FrameChecksMixin:
             self._update_frame_controls(None)  # another file: how many frames it has is not known
         self.view_model.forget_analysis()
         self._shown_status = None
-        self._empty_views(NOT_ANALYSED_TEXT)
+        self._empty_views("reading…" if loading else NOT_ANALYSED_TEXT)
         show_card(self.summary_label, self.view_model.geometry_summary(tr))
         self._refresh_workspace(None)  # Geometry, Mask and Cuts no longer describe the frame before
         self._refresh_series_curves(None)  # nor does the Series tab offer its curves
         if self._automatic_busy:  # a run goes on: its step stays as it was
             self.set_step_state("results", "busy", tr("Running…"))
-        elif self._results_by_path:
+        elif self._results_by_path and not loading:
             self._show_results_elsewhere()  # results kept are another file's, and named so
         self.fit_button.setEnabled(False)
         self._update_center_control()

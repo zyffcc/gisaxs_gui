@@ -216,6 +216,75 @@ ROI 提取，GUI 收到的降采样 preview 只能用于显示，不能成为 sc
 CBF ordering、specular geometry 和 intensity 定义见
 [`xrr-series-workflow.md`](xrr-series-workflow.md)。
 
+## 硬性约定
+
+`AGENTS.md` 只列这些约定的要点；完整的说法在这里。改动其中任何一条是科学上的决定，要在同一次改动里更新《物理与方法》和本节。
+
+- 显示上的优化不改科学数值、单位、数组方向和数据谱系。
+- **单位**：Analyze 里 q 用 Å⁻¹；Fitting 内部用 nm⁻¹，界面标明单位；送去拟合的 `<stem>_fit_input.dat` 用 Å⁻¹。
+- **规范像素坐标**：像素角点在整数上，第 0 行在上，光束中心是直射束位置；像素（第 i 行、第 j 列）的中心在
+  (x, y) = (j+0.5, i+0.5)。坐标换算只用 `shared/geometry/conventions.py`，否则会差半个像素。
+  - Analyze、Geometry Calibration 和 XRR Series Extractor 显示和输入的光束中心都用这套坐标，三处的数相同。
+    - 标定引擎内部和导出的标定 `.json` 仍按像素中心从 0 数（小 0.5 px），窗口在
+      `calibration/presentation/pixel_coordinates.py` 里换算。
+    - XRR 的提取内部、导出的 CSV / JSON 记录也仍按像素中心从 0 数（小 0.5 px，记录里用 `center_convention` 写明），
+      窗口在 `xrr/presentation/pixel_coordinates.py` 里换算。
+    - 设置里的 `detector.beam_center_x / _y`（最近一次 Apply 的标定）同样是从 0 数的那一套。
+  - SEM 的 ROI 用原图像素边界坐标 `(left, top, right, bottom)`，第 0 行在上，同一套约定。
+  - 例外：Trainset 故意沿用生成训练数据时的约定（`shared/geometry/legacy_conventions.py`，q 用 nm⁻¹）。
+    改它是科学上的决定（见 `docs/architecture/geometry.md`），未经用户同意不要统一。
+- **存储值**：读取器保留存储值（`metadata["stored_dtype"]`）。整数计数探测器的负值是缝隙码；浮点帧（已扣暗场或背景）的
+  负值是数据（`valid_pixels(..., negatives_valid=True)`）。
+- **NeXus / HDF5**（`shared/detector_io/nexus_*.py`）：先看内容，文件名只作提议。一个源可以是单帧、一个文件装整个序列、
+  每个探测器模块一个文件（P03 Lambda 9M，按模块位置拼接）或 master 加数据文件，每一帧都读。方向：Lambda 服务器写的文件
+  照旧做 P03 变换（按模块平移拼接、整体转置、上下翻转；模块的存储方向需要时先转置模块）；其他 NeXus / HDF5 图像按存储
+  原样读（第 0 行在上）。
+  实际做了什么写在 `metadata["transformations"]`。
+- **坏像素**：每帧自动排除以下几类，不会整行整列去掉；数量写进导出元数据 `bad_pixels_left_out`：
+  - 孤立的热像素；
+  - 死像素（只在计数探测器上判断）；
+  - 缺陷探测器行 / 列上零散的亮像素。
+
+  代码在 `shared/bad_pixels.py`；可以在 Mask 步骤或设置 `analyze.bad_pixels` 里关掉。
+- **来源与记录**：每条曲线都能在图上显示来源（Sources）。曲线导出旁边写 `<stem>_analysis.json`（设置、几何、校正）；
+  q 图、cake 的 CSV 和 `_fit_input.dat` 把来源写在 `#` 头行里。新增一种数据导出时，至少要带上来源和设置。
+- **SEM 标尺**：nm/像素只来自用户明确给出的数值或已知标尺长度，不从图中文字、倍率或 DPI 猜；
+  没有标尺就不提取。导出记录写明来源、标尺、ROI、方法和模型文件的 SHA-256。
+- **强度校正**：GIWAXS 强度校正（立体角、偏振、薄膜吸收）默认关闭。开启时 I / factor、q 不变，光子计数的方差按
+  value / factor 传递；公式和参数写进 JSON（`analyze/domain/intensity.py`）。
+- **导出的图要用浅色配色**：
+  - pyqtgraph 的图用 `components/plot_export.export_plot`，它会自动切到浅色；
+  - 屏幕上按主题着色的 Matplotlib 图，要在 `with theme.figures.exported_colors(figure):` 里保存；
+  - 新建的出版图用 `shared/figures.save_figure`：默认浅色，中文自动换中文字体。
+
+### 随仓库的模型、网络和分析包
+
+- **其他共用部分**：
+  - `src/gimap/app/presentation/`：应用壳与共用界面，包括 `components/`、`theme/`、`i18n/` 和 `task_runner.py`；
+  - `src/gimap/shared/`：探测器读取、几何、`series_stages`（阶段与异常帧）、`figures`；
+  - `src/gimap/integrations/`：用户数据（UserStore）、任务、BornAgain、TensorFlow；
+  - `src/gimap/features/prediction/domain/spray/`：2D Prediction 的模型、拟合、选角和网络（numpy）。`tools/ml2d/` 用 PyTorch
+    推导、模拟和训练，两边是同一个模型；改模型、参数范围或网格单元时两边一起改，`family.VERSION` 加 1，并更新
+    `tests/data/spray_model_reference.json`。网络没有随仓库提供，用户安装的放在用户数据目录的 `networks/`；检查用
+    `tools/benchmarks/spray_recovery.py` 和 `spray_run.py`。`modules/` 不再是程序文件夹，可能放着用户自己的模型：不读、不改、不打包；
+  - `src/gimap/features/fitting/domain/posterior/`：Predict parameters（建议网络、cut_model 上的后验与精修，numpy），网络权重
+    `data/flow_v1.npz` 用 `git add -f` 跟踪，记录 `flow_v1.json` 写有它的 SHA-256（载入和发布构建时校验）；训练、模拟与检查在
+    `tools/ml1d/`（PyTorch 只在那里需要），基准在 `tools/benchmarks/posterior_recovery.py`。
+  - fit1d 工具包 `utils/gisaxs1d_gui_kit/`（Predict parameters (fit1d)、1D Predict 的 fit1d）已在 0.2.0 删除，留在仓库历史里；
+    `tools/benchmarks/fit1d_recovery.py` 用环境变量 `GISAXS1D_KIT_HOME` 指向的一份来重现对照记录，held-out 曲线在
+    `tools/benchmarks/recovery_cases.py`。
+  - `utils/sputter_client/`：Sputter 页“分析”和“静态帧”的分析包，研究代码 `iampred` 的发布版（只有这两个命令用到的文件和
+    numpy 网络，不含开发时所用私有数据的名字），随仓库提供，只按路径用子进程调用（`features/sputter/infrastructure/client.py`）；
+    `GIMAP_SPUTTER_CLIENT` 或用户选的文件夹优先。不在这里改：在研究代码里用 `python -m iampred.release` 重新构建后整体替换。
+    每个文件按 `MANIFEST.json` 校验（`.gitattributes` 关掉换行转换），`tests/test_sputter_client_bundle.py` 检查字节、
+    私有名称、用当前 Python 能编译、不装 PyTorch 也能启动各命令、每个网络能加载，以及网络带着的哈希。
+    私有名称从被 git 忽略的 `docs/agents/eval/local/private_tokens.txt`（每行一个）读取，名称本身不写进提交的文件。
+  - **不在仓库里的可选运行时**，都在可取消的子进程里运行，主程序不导入它们：
+    - SEM 的 StarDist：单独的 Python 环境（`requirements-sem-stardist.txt`，`GIMAP_SEM_STARDIST_HOME`），
+      模型权重放在仓库外，不联网下载。
+
+    没有这些时，相关功能要说清缺什么、放在哪里，其他功能照常可用；测试不能依赖它们存在。
+
 ## 实现与 review 门禁
 
 - Domain 拥有有效像素、校正、binning、切割与对称中心等 framework-neutral 科学函数；

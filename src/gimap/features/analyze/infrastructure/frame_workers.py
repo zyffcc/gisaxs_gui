@@ -28,6 +28,7 @@ from contextlib import contextmanager
 from typing import Optional, Sequence
 
 from src.gimap.integrations.jobs.light_main import light_main
+from src.gimap.integrations.jobs.parent_watch import end_with_parent
 from src.gimap.integrations.jobs.priority import lower_priority
 from src.gimap.shared.geometry.instrument_profile import InstrumentProfile, best_profile
 
@@ -58,6 +59,7 @@ class _Profiles:
 
 def _start_worker(profiles: Sequence[InstrumentProfile], low_priority: bool) -> None:
     global _TOOLS
+    end_with_parent()
     os.environ["MPLBACKEND"] = "Agg"
     if low_priority:
         lower_priority()

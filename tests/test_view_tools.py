@@ -101,3 +101,28 @@ def test_the_two_images_are_separate_choices() -> None:
     assert BatchChoices.from_dict({"images": True}).detector_image  # choices saved before the split
     choices = BatchChoices(q_map_image=True)
     assert choices.needs_map and not BatchChoices(detector_image=True).needs_map
+
+
+def test_a_stationary_cursor_reads_the_new_frame_without_a_mouse_move():
+    from PyQt5.QtCore import QPointF
+    from PyQt5.QtTest import QTest
+    from src.gimap.app.presentation.components import DetectorView
+
+    _app()
+    view = DetectorView()
+    view.resize(650, 560)
+    view.show()
+    try:
+        view.set_image(np.full((120, 160), 80.0))
+        QTest.qWait(100)
+        point = view.graphics.mapFromScene(view.view_box.mapViewToScene(QPointF(76.5, 52.5)))
+        QTest.mouseMove(view.graphics.viewport(), point)
+        QTest.qWait(100)
+        assert "I = 80" in view.readout_label.text()
+        view.set_image(np.full((120, 160), 320.0), keep_view=True)
+        QTest.qWait(80)
+        assert "I = 320" in view.readout_label.text()
+        view.clear()
+        assert not view.readout_label.text().strip()
+    finally:
+        view.close()

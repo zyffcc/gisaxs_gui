@@ -27,7 +27,7 @@ from ..domain.run import BareFrames, Cells, Pulses, State, StateBuilder, excess,
 from ..domain.spray import family
 from ..domain.spray.fit import Fit
 from ..domain.spray.grid import default_grid
-from .messages import NEEDS_BARE, NO_BARE_YET
+from .messages import AMBIGUOUS_PULSE, NEEDS_BARE, NO_BARE_YET
 from .models import (Advice, Decision, FitTask, NetworkEstimate, Overview, Progress, RankTask, Reference, Result,
                      RunSettings)
 
@@ -64,6 +64,10 @@ class LiveRun:
         self.before = overview.before_first_pulse or 0
         """How many of the first frames ended before the first pulse."""
         self.live = overview.live
+        # Acquisition mode and analysis completion are independent.
+        self.analysis_status = "in_progress"
+        self.interrupted_lanes: tuple[str, ...] = ()
+        self.bare_frame_count = 0
         self.bare: BareFrames | None = None
         """The substrate at every angle (``None``: not read yet; empty: there are no frames of it)."""
         self.references: tuple[Reference, ...] = ()
@@ -108,7 +112,8 @@ class LiveRun:
             return None
         wanted = self._bare_count()
         if self.live and (self.waits_for_pulse or len(self.files) < (wanted or SHADOW_FRAMES)
-                          or (not self.settings.bare_frames and self.pulses.times and wanted >= len(self.files))):
+                          or (not self.settings.bare_frames and self.pulses.times
+                              and (wanted >= len(self.files) or self.overview.waiting_for_sample))):
             return None  # (the last case: the pulse is logged, its first frame is not there yet)
         return spread(self.files[: wanted or SHADOW_FRAMES], REFERENCE_FRAMES), wanted > 0
 
@@ -119,6 +124,8 @@ class LiveRun:
     def set_references(self, references: list[Reference], show_bare: bool) -> str:
         """Take the first frames in and queue the others; returns why the run cannot go on (empty: it can)."""
         if not show_bare and self.settings.substrate == "cnf":
+            if self.overview.ambiguous_pulse:
+                return AMBIGUOUS_PULSE
             return NO_BARE_YET if self.pulses.times else NEEDS_BARE
         self.references = tuple(references)
         self.bare = BareFrames()
@@ -127,6 +134,7 @@ class LiveRun:
             for reference in references:
                 self.bare.add(reference.cells)
             count = self._bare_count()
+        self.bare_frame_count = min(count, len(self.files))
         rest = self.files[count:]
         chosen = spread(rest, LIVE_HISTORY if self.live else HISTORY)
         self._skipped += len(rest) - len(chosen)
@@ -170,6 +178,7 @@ class LiveRun:
             files=tuple(frame.path for cells in state.cells for frame in cells.frames), angles=state.angles,
             pulse=state.pulse, since_pulse=state.since_pulse,
             excess=excess(own, self.bare_at(own.alpha_deg), grid.rows, grid.columns), network=network,
+            image_frames=tuple(cells.frames for cells in state.cells),
             latency=latency if latency is not None and 0.0 <= latency < 3600.0 else None)
         self.results.append(result)
         self._reading = None
@@ -221,6 +230,15 @@ class LiveRun:
 
     def waits_for_fit(self, number: int) -> bool:
         return number in self._fit_wanted
+
+    def fits_left(self) -> int | None:
+        """How many states a finished run still fits (asked for, and the last state before each pulse);
+        ``None`` while the run is live (more frames may come)."""
+        if self.live:
+            return None
+        ends = {n for n in self._states if n not in self._fit_tried and self._ends_interval(n)}
+        return len(ends | {n for n in self._fit_wanted if n in self._states}) if self.settings.fit else len(
+            [n for n in self._fit_wanted if n in self._states])
 
     def next_fit(self) -> FitTask | None:
         """The state to fit now (``None``: none waits)."""

@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from src.gimap.shared.reproduction import compare_column, numerical_environment, unpack_column, verified_path, verify_run
-from src.gimap.shared.revision import source_commit
+from src.gimap.shared.revision import source_changes, source_commit
 from src.gimap.shared.version import SOFTWARE
 
 
@@ -179,9 +179,15 @@ def reproduce_record(record_path, out=None, *, should_cancel=None) -> dict:
             raise ValueError(f"Invalid reproduction record {path.name}: {exc}") from exc
         if relocated:
             comparison["relocated_inputs"] = relocated
+        previous = record["reproduction"].get("runtime")
+        if isinstance(previous, dict):
+            comparison["recorded_runtime"] = {
+                k: v for k, v in previous.items() if k in numerical_environment()
+                and isinstance(v, str) and re.fullmatch(r"[a-zA-Z0-9._+ -]{1,60}", v)
+            }
         comparison.update(source_record=str(path), source_record_sha256=record_digest,
                           output_dir=str(destination), software_version=SOFTWARE,
-                          commit=source_commit(), runtime=numerical_environment())
+                          commit=source_commit(), **source_changes(), runtime=numerical_environment())
         (staged / "comparison.json").write_text(
             json.dumps(comparison, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         _check_cancel(should_cancel)

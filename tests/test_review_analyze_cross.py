@@ -278,7 +278,7 @@ def test_refresh_language_composes_the_texts_of_the_frame_shown(monkeypatch, eng
     assert page.step_rail.detail("cuts") == "Yoneda cut"
     assert page.top_plot.title_label.text() == english_title
     assert page.status_text() == english_status
-    assert page.center_button.text().endswith("· profile")
+    assert page.center_button.text().endswith("\nprofile")
     page.dispose()
     page.close()
 

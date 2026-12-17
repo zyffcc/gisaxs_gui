@@ -15,6 +15,14 @@ from src.gimap.app.presentation.i18n import apply_language, tr
 from tests.test_analyze_frames_and_center import FakeFrames, _geometry, _symmetric_frame, _view_model
 
 
+def save_profile(dialog) -> None:
+    """Save Profile on a profile matched by detector: the first click says what it would change (a second
+    replaces it), so nothing that other experiments use changes by surprise."""
+    dialog.save_button.click()
+    if "was matched to this frame by its detector" in dialog.status_label.text():
+        dialog.save_button.click()
+
+
 @pytest.fixture
 def page(tmp_path, qt_application):
     del qt_application
@@ -102,6 +110,82 @@ def test_repeated_apply_changes_curve_q_without_closing_or_saving_profile(page, 
     assert model.state.beam_center == pytest.approx((201.1256, 109.8765))
 
 
+def test_geometry_angle_fraction_double_click_replaces_entire_angle(page):
+    dialog, _, _ = _open(page, "geometry")
+    spin = dialog.incidence_spin
+    spin.setValue(0)
+    dialog.show()
+    dialog.activateWindow()
+    spin.setFocus()
+    QApplication.processEvents()
+    edit = spin.lineEdit()
+    pos = QPoint(edit.fontMetrics().horizontalAdvance("0.00"), edit.height() // 2)
+    QTest.mouseDClick(edit, Qt.LeftButton, pos=pos)
+    QTest.mouseRelease(edit, Qt.LeftButton, pos=pos)
+    assert edit.selectedText() == spin.cleanText()
+    QTest.keyClicks(edit, "0.20")
+    QTest.keyClick(edit, Qt.Key_Tab)
+    assert spin.value() == pytest.approx(.2)
+    assert dialog.geometry().incidence_deg == pytest.approx(.2)
+
+
+def test_energy_only_edit_does_not_round_loaded_geometry(page):
+    from dataclasses import replace
+    from src.gimap.features.analyze.presentation.geometry_dialog import SOURCE_PONI
+
+    dialog, _, _ = _open(page, "geometry")
+    raw = replace(dialog.geometry(), distance_m=1.000274615, pixel_size_x_m=.00010000037,
+                  pixel_size_y_m=.00012500036, beam_center_x_px=160.251972766653,
+                  beam_center_y_px=155.5012345, rot1_rad=.0050030123, rot2_rad=-.007011895,
+                  rot3_rad=.0002921253)
+    dialog.set_geometry(raw, source=SOURCE_PONI)
+    dialog.energy_spin.setValue(10.)
+    g = dialog.geometry()
+    for field in ("distance_m", "pixel_size_x_m", "pixel_size_y_m", "beam_center_x_px", "beam_center_y_px",
+                  "rot1_rad", "rot2_rad", "rot3_rad"):
+        assert getattr(g, field) == pytest.approx(getattr(raw, field), abs=1.e-13)
+    dialog.center_x_spin.setValue(159.2)
+    assert dialog.geometry().beam_center_x_px == 159.2
+    assert dialog.geometry().beam_center_y_px == raw.beam_center_y_px
+
+
+@pytest.mark.parametrize("side", ["integer", "fraction"])
+def test_double_click_replaces_the_whole_energy_without_the_unit(page, side):
+    dialog, _, _ = _open(page, "geometry")
+    spin = dialog.energy_spin
+    spin.setValue(12.3984)
+    dialog.show()
+    dialog.activateWindow()
+    spin.setFocus()
+    QApplication.processEvents()
+    edit = spin.lineEdit()
+    pos = QPoint(6 if side == "integer" else edit.fontMetrics().horizontalAdvance("12.39"), edit.height() // 2)
+    QTest.mouseDClick(edit, Qt.LeftButton, pos=pos)
+    QTest.mouseRelease(edit, Qt.LeftButton, pos=pos)
+    assert edit.selectedText() == spin.cleanText()
+    QTest.keyClicks(edit, "10.00")
+    assert edit.text().startswith("10.00")
+    QTest.keyClick(edit, Qt.Key_Tab)
+    QApplication.processEvents()
+    assert spin.value() == 10 and edit.text().endswith(" keV")
+    assert dialog.wavelength_spin.value() == pytest.approx(1.23984)
+    assert dialog.geometry().wavelength_angstrom == pytest.approx(1.2398419843320026, abs=1.e-12)
+    assert "Save Profile" in dialog.status_label.text()
+    original = page.view_model.state.analysis.geometry.wavelength_angstrom
+    dialog.apply_button.click()
+    assert page.tasks.wait(10)
+    assert page.view_model.state.analysis.geometry.wavelength_angstrom == original
+    assert "Save Profile" in dialog.status_label.text()
+    save_profile(dialog)
+    assert page.tasks.wait(10)
+    assert page.view_model.state.analysis.geometry.wavelength_angstrom == pytest.approx(1.2398419843320026, abs=1.e-12)
+    assert "Save Profile" not in dialog.status_label.text()
+    # the save is confirmed in the window itself (the page's status line is behind it)
+    assert dialog.status_label.text().startswith("Saved instrument profile “") and "Curves use beam centre" in \
+        dialog.status_label.text()
+    assert dialog.status_label.property("gimapRole") == "success"
+
+
 def test_geometry_save_stores_full_geometry_and_keeps_adjustment_window_open(page):
     model = page.view_model
     dialog, _x, _y = _open(page, "geometry")
@@ -113,6 +197,11 @@ def test_geometry_save_stores_full_geometry_and_keeps_adjustment_window_open(pag
     # Apply Centre changes only the session centre; the other entries wait for Save.
     assert model.state.analysis.geometry.distance_m == pytest.approx(2.0)
     assert model._profiles.find("Test").geometry == _geometry()
+    dialog.save_button.click()  # “Test” was matched by detector: the first click says what would change
+    assert "“Test” was matched to this frame by its detector" in dialog.status_label.text()
+    assert "distance 2000.0 → 2350.0 mm" in dialog.status_label.text()
+    assert dialog.status_label.property("gimapRole") == "warning"
+    assert model._profiles.find("Test").geometry == _geometry()  # nothing replaced yet
     dialog.save_button.click()
     assert page.tasks.wait(10)
     assert dialog.isVisible()

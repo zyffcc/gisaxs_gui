@@ -23,6 +23,7 @@ from .gisaxs_cuts import NO_PIXELS, GisaxsCut, column_band_q, cut_curve, cut_key
 from .models import GISAXS, Curve, GisaxsCutSettings, ReciprocalSpaceMap, Reduction, YonedaEstimate
 from .vertical_band import LIMITED_CLEARANCE, SPECULAR_EXCLUSION_PX, default_vertical_column
 
+QY_SAMPLING = "signed qy, halves not averaged"
 YONEDA_SEARCH_MAX_DEG = 1.5
 """Highest exit angle searched for the Yoneda band (above any common αc)."""
 HORIZON_TOLERANCE_DEG = 0.2
@@ -321,6 +322,15 @@ def _rolled_band(key, image, valid, geometry, maps, counts, region, edges):
     return replace(curve, title=title, region={**region, **curve.region, **edges})
 
 
+def _fixed_qz_band(image, valid, geometry, maps, counts, limits):
+    """The same centre-in-band mask and native column means as an additional horizontal cut."""
+    curve = _rolled_band("horizontal", image, valid, geometry, maps, counts, {}, {"qz_edges": list(limits)})
+    region = curve.region
+    rows = tuple(region.get("pixel_rows", (0, 0)))
+    return replace(curve, region={**region, "rows": rows, "columns": (0, image.shape[1]),
+                                  "alpha_f_edges_deg": region["alpha_f_deg"], "selection": "qz_pixel_centres"})
+
+
 def _with_q_edges(curves, geometry: DetectorGeometry) -> tuple[Curve, ...]:
     """The automatic cuts with where their bands lie in q and in exit angle (``row_band_q``, ``column_band_q``), for
     the record of an export: the pixels and the numbers stay as they are."""
@@ -328,7 +338,7 @@ def _with_q_edges(curves, geometry: DetectorGeometry) -> tuple[Curve, ...]:
     if geometry.sample_roll_deg:
         return curves  # the cut already records its actual sample-frame edges
     rows, columns = horizontal.region["rows"], vertical.region["columns"]
-    extra_h = row_band_q(geometry, *rows) if rows[1] > rows[0] else {}
+    extra_h = row_band_q(geometry, *rows) if rows[1] > rows[0] and "gisaxs_cut" not in horizontal.region else {}
     extra_v = column_band_q(geometry, *columns) if columns[1] > columns[0] else {}
     return (
         Curve(horizontal.key, horizontal.title, horizontal.x, horizontal.intensity, horizontal.sigma, horizontal.pixels,
@@ -373,7 +383,10 @@ def reduce_gisaxs(
         if abs(a) * columns > abs(b) * 0.5:
             warnings_out.append(ROW_BAND_WARNING)
     yoneda = locate_yoneda(image, valid, geometry)
-    if settings.horizontal_row is not None:
+    if settings.horizontal_qz is not None:
+        horizontal_row = 0.0  # replaced by the span of occupied rows below
+        horizontal_source = "manual"
+    elif settings.horizontal_row is not None:
         horizontal_row = float(settings.horizontal_row)
         horizontal_source = "manual"
     elif yoneda is not None:
@@ -395,18 +408,18 @@ def reduce_gisaxs(
             warnings_out.append(LIMITED_CLEARANCE)
     else:
         vertical_column = float(settings.vertical_column)
-    if geometry.sample_roll_deg and maps is None:
+    if maps is None and settings.needs_maps(geometry):
         maps = gisaxs_maps(image.shape, geometry)
+    if settings.horizontal_qz is not None:
+        horizontal = _fixed_qz_band(image, valid, geometry, maps, counts, settings.horizontal_qz)
+        horizontal_band = horizontal.region["rows"]
+    else:
+        half = settings.horizontal_half_height_px
+        horizontal = horizontal_cut(image, valid, geometry, center_row=horizontal_row,
+                                    half_height_px=half, counts=counts, maps=maps)
+        horizontal_band = horizontal_row - half, horizontal_row + half
     curves = (
-        horizontal_cut(
-            image,
-            valid,
-            geometry,
-            center_row=horizontal_row,
-            half_height_px=settings.horizontal_half_height_px,
-            counts=counts,
-            maps=maps,
-        ),
+        replace(horizontal, region={**horizontal.region, "qy_sampling": QY_SAMPLING}),
         vertical_cut(
             image,
             valid,
@@ -422,8 +435,6 @@ def reduce_gisaxs(
         if curve.is_empty:
             warnings_out.append(f"{curve.title}: no valid pixels in the cut band.")
     if settings.regions:
-        if maps is None:
-            maps = gisaxs_maps(image.shape, geometry)
         usable = np.asarray(valid, dtype=bool) & maps.above_horizon
         step = q_per_pixel(geometry)
         for index, cut in enumerate(settings.regions):
@@ -434,10 +445,7 @@ def reduce_gisaxs(
     markers = {
         "beam_center": (geometry.beam_center_x_px, geometry.beam_center_y_px),
         "horizon_row": horizon if math.isfinite(horizon) else None,
-        "horizontal_band": (
-            horizontal_row - settings.horizontal_half_height_px,
-            horizontal_row + settings.horizontal_half_height_px,
-        ),
+        "horizontal_band": horizontal_band,
         "horizontal_source": horizontal_source,
         "vertical_source": "automatic" if settings.vertical_column is None else "manual",
         "vertical_band": (

@@ -23,9 +23,9 @@ from ...application import (
 )
 
 
-from ..pixel_coordinates import fitted_center, image_extent, image_limits, shown_center
+from ..pixel_coordinates import image_extent, image_limits, shown_center
 from ..residual_text import rms_text, rms_tip, rms_title
-from ..result_numbers import geometry_text
+from ..result_numbers import geometry_text, uncertainty_text
 from ..preview_style import (
     CENTER_COLOR,
     DETECTED_RING_COLOR,
@@ -36,6 +36,8 @@ from ..preview_style import (
 LOGGER = logging.getLogger(__name__)
 # Two-column selected solution only while the candidate table keeps at least this width.
 CANDIDATES_MIN_WIDTH = 260
+UNCERTAINTY_LINE = "± 1σ ({method}): beam centre {x}, {y} px · distance {distance} mm"
+"""The line under the solution: the uncertainties of the three numbers Apply carries over, in view."""
 WARNING_TIPS = {
     "Matched rings have very limited azimuthal coverage; verify the overlay before applying.":
         "Few azimuths carry matched ring points, so the centre and the distance are poorly constrained. Check "
@@ -100,19 +102,17 @@ class ResultPreviewMixin:
         """
         try:
             self._show_overlay_legend()
-            if self.image and self.image.pixel_size_x_m and self.image.pixel_size_y_m and not self.detector_combo.currentData():
-                self._show_file_pixel_size(self.image)
+            self._show_pixel_source()
+            if self.image is not None and self.result is None and not self._running and (
+                    self.job_status.state_label.property("gimapJobState") == "idle"):
+                self._show_loaded_status()
             if self.result is not None:
-                candidate = self.result.selected_candidate
+                candidate = self._display_candidate()
                 if self.stage_label.text() == getattr(self, "_fit_status", None):
-                    self._show_fit_status()
-                self._show_uncertainty(candidate)
-                self._show_tilt(candidate)
-                self._show_rms(candidate)
-                for row, other in enumerate(self.result.candidates):
-                    item = self.candidate_table.item(row, 4)
-                    if item is not None:
-                        item.setToolTip(rms_title(other) + " " + rms_tip(other))
+                    self._show_fit_status(candidate)
+                self._show_solution_values(candidate)
+                with QSignalBlocker(self.candidate_table):
+                    self._populate_candidates(candidate)
             if getattr(self, "_shown_warnings", None):
                 self._show_warnings(self._shown_warnings)
         except RuntimeError:  # the dialog is being destroyed
@@ -128,7 +128,7 @@ class ResultPreviewMixin:
         """Give Results the few pixels a longer solution (a wrapped warning) needs, taken from
         the preview only down to its minimum, and never after the user moved the split."""
         try:
-            if self._results_user_sized or self.calibration_results_section.isHidden():
+            if self._results_user_sized or self.calibration_results_section.isHidden() or self.result_scroll.isHidden():
                 return
             viewport = self.result_scroll.viewport()
             form = self.result_form_widget
@@ -146,20 +146,43 @@ class ResultPreviewMixin:
         if grow > 0:
             self.right_splitter.setSizes([preview - grow, results + grow])
 
-    def _show_candidate(self, candidate: CalibrationCandidate) -> None:
+    def _show_solution_values(self, candidate: CalibrationCandidate) -> None:
+        # An unverified estimate stays in view, titled so and with the warning note below it until another
+        # candidate or calibration replaces it; Apply and Export ask once (``_confirm_unverified``).
         # The centre in the pixels of Analyze and of the saved profile (see ``pixel_coordinates``).
-        center_x, center_y = shown_center(candidate)
         x_text, y_text, distance = geometry_text(candidate)
+        if candidate.insufficient_support:
+            title = tr("Unverified estimate")
+        elif candidate.manually_adjusted:
+            title = trf("Manual · {distance} mm", distance=distance)
+        else:
+            title = tr("Selected solution")
+        self.result_group.setTitle(title)
+        prior = candidate.replaced_distance_mm
+        self.prior_distance.setVisible(prior is not None)
+        if prior is not None:
+            self.prior_distance.setText(trf("Original fit · {old} mm (superseded). Manual geometry unverified.",
+                                            old=f"{prior:.9g}"))
+        self.verification_note.setText(tr("Verify independently before use"))
+        self.verification_note.setVisible(candidate.insufficient_support)
         self.result_labels["Beam center X"].setText(f"{x_text} px")
         self.result_labels["Beam center Y"].setText(f"{y_text} px")
         self.result_labels["Distance"].setText(f"{distance} mm")
         self._show_uncertainty(candidate)
         self._show_tilt(candidate)
-        self.result_labels["Matched rings"].setText(str(candidate.matched_ring_count))
+        self.result_labels["Matched rings"].setText("—" if candidate.manually_adjusted or candidate.insufficient_support else str(candidate.matched_ring_count))
         self._show_rms(candidate)
         # Confidence and warnings are the engine's English (also in the exported record), shown translated.
         self.result_labels["Confidence"].setText(tr(candidate.confidence))
         self._show_warnings(candidate.warnings)
+        if candidate.insufficient_support:
+            self.overlay_legend.setText(tr("Unverified · Center and rings hidden"))
+        else:
+            self._show_overlay_legend(manual=candidate.manually_adjusted)
+
+    def _show_candidate(self, candidate: CalibrationCandidate) -> None:
+        self._show_solution_values(candidate)
+        center_x, center_y = shown_center(candidate)
         blockers = [
             QSignalBlocker(widget)
             for widget in (
@@ -179,6 +202,11 @@ class ResultPreviewMixin:
         self._refit_results()
 
     def _show_uncertainty(self, candidate: CalibrationCandidate) -> None:
+        line = uncertainty_text(candidate)
+        self.result_uncertainty.setText(
+            trf(UNCERTAINTY_LINE, method=tr(candidate.uncertainty_method or "fit"), **line) if line else "")
+        self.result_uncertainty.setVisible(bool(line))
+        self._sync_close_label()
         for key, value, unit in (("Beam center X", candidate.center_x_sigma_px, "px"),
                                  ("Beam center Y", candidate.center_y_sigma_px, "px"),
                                  ("Distance", candidate.distance_sigma_mm, "mm")):
@@ -212,7 +240,7 @@ class ResultPreviewMixin:
                              rot1=format_number(candidate.rot1_sigma_deg, candidate.rot1_sigma_deg, value_only=True),
                              rot2=format_number(candidate.rot2_sigma_deg, candidate.rot2_sigma_deg, value_only=True),
                              method=tr(candidate.tilt_uncertainty_method))
-        label.setToolTip(tip)  # (the residual with and without the tilt: the RMS row and its tooltip)
+        label.setToolTip(trf("rot1, rot2 = {angles}\n{tip}", angles=angles, tip=tip))
 
     def _show_warnings(self, warnings) -> None:
         """The Warning row: the engine's warnings (translated) in the warning style, why they matter as its
@@ -225,6 +253,10 @@ class ResultPreviewMixin:
         label.setToolTip(" ".join(tr(WARNING_TIPS[warning]) for warning in warnings if warning in WARNING_TIPS))
 
     def _clear_result_labels(self) -> None:
+        self.result_group.setTitle(tr("Selected solution"))
+        self.verification_note.hide()
+        self.prior_distance.hide()
+        self._show_overlay_legend()
         for label in self.result_labels.values():
             label.setText("—")
         set_role(self.result_labels["Warning"], None)
@@ -234,13 +266,9 @@ class ResultPreviewMixin:
     def _display_candidate(self) -> Optional[CalibrationCandidate]:
         """The selected candidate, with the manual values while manual mode is on (as the fit holds a
         centre: pixel-centre indices)."""
-        center_x, center_y = fitted_center(self.manual_x.value(), self.manual_y.value())
-        return self.view_model.display_candidate(
-            manual_enabled=self.manual_group.isChecked(),
-            center_x_px=center_x,
-            center_y_px=center_y,
-            distance_mm=self.manual_distance.value(),
-        )
+        if self.result is None:
+            return None
+        return self.view_model.display_candidate(**self._manual_parameters())
 
     def _prepared_preview(self) -> tuple:
         """Return a cached, resolution-adaptive detector preview."""
@@ -351,21 +379,28 @@ class ResultPreviewMixin:
                 interpolation="nearest",
             )
         candidate = self._display_candidate()
-        if candidate is not None and not clean_preview:
+        if candidate is not None and not clean_preview and not candidate.insufficient_support:
             # The axes are in canonical pixels (pixel j spans j…j+1): so are the centre lines and the rings.
             cx, cy = shown_center(candidate)
             if self.center_check.isChecked():
                 self.axes.axvline(cx, color=CENTER_COLOR, linestyle="-.", linewidth=1.2, alpha=0.95)
                 self.axes.axhline(cy, color=CENTER_COLOR, linestyle="-.", linewidth=1.2, alpha=0.95)
             if self.rings_check.isChecked() and self.result is not None:
-                for radius in candidate.detected_peak_radii_px:
-                    if not self._ellipse_intersects_image(cx, cy, radius, radius, width, height):
+                # Older files recorded circular radii in raw array coordinates.
+                sx = sy = 1.
+                if self.result.metadata.get("radial_profile_unit") == "mean_pixel_pitch":
+                    px, py = self.result.pixel_size_x_m, self.result.pixel_size_y_m
+                    mean_pitch = 0.5 * (px + py)
+                    sx, sy = mean_pitch / px, mean_pitch / py
+                for radius in (() if candidate.manually_adjusted else candidate.detected_peak_radii_px):
+                    rx, ry = radius * sx, radius * sy
+                    if not self._ellipse_intersects_image(cx, cy, rx, ry, width, height):
                         continue
                     self.axes.add_patch(
                         Ellipse(
                             (cx, cy),
-                            2 * radius,
-                            2 * radius,
+                            2 * rx,
+                            2 * ry,
                             fill=False,
                             edgecolor=DETECTED_RING_COLOR,
                             linestyle=":",

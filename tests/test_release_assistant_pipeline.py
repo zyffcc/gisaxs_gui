@@ -24,6 +24,7 @@ from src.gimap.features.assistant.application.pipeline_geometry import INCIDENCE
 from src.gimap.features.assistant.application.pipeline_report import technique_run
 from tests.test_assistant_calibration import POOR_AGBH, touch
 from tests.test_assistant_pipeline import setup
+from tests.assistant_fakes import besides_refraction
 
 # -- a calibration the search found (R3, R78) -------------------------------------------------------------
 
@@ -44,8 +45,8 @@ def test_a_calibration_found_in_a_sibling_folder_is_said_to_be_searched_and_asks
     catalog, _workbench, _calibrator = setup(tmp_path)
     report = StandardPipeline(catalog, PipelineOptions(energy_kev=12.4, incidence_deg=0.2)).run()
 
-    assert report["ok"] and report["needs_attention"] == []  # information only: nothing more is asked
-    assert gimap_agent.exit_code([report]) == gimap_agent.EXIT_DONE
+    assert report["ok"] and besides_refraction(report) == []  # information only: nothing more is asked
+    assert gimap_agent.exit_code([report]) == gimap_agent.EXIT_QUESTIONS  # but the film's αc at αi = 0.2°
     (said,) = _searched(report)
     image = tmp_path / "beamtime" / "raw" / "calib" / "AgBH_00001.tif"
     assert Path(said["decision"]).is_absolute() and Path(said["decision"]).samefile(image)  # the full path
@@ -71,7 +72,7 @@ def test_a_calibration_file_three_folders_up_is_adopted_and_the_report_says_from
     report = StandardPipeline(catalog, PipelineOptions(energy_kev=10.0, incidence_deg=0.2)).run()
 
     assert report["ok"] and calibrator.calls == []
-    (asked,) = report["needs_attention"]
+    (asked,) = besides_refraction(report)
     assert asked["item"] == SEARCHED and asked["option"] == "calibration" and "agbh.poni" in asked["why"]
     (said,) = _searched(report)
     assert Path(said["decision"]).samefile(poni)
@@ -109,7 +110,7 @@ def test_later_frames_of_a_batch_and_its_summary_say_that_the_calibration_was_se
     second, _workbench, calibrator = setup(tmp_path / "b")
     two = StandardPipeline(second, PipelineOptions(energy_kev=12.4, incidence_deg=0.2, geometry=pipeline.calibration)).run()
 
-    assert two["ok"] and calibrator.calls == [] and two["needs_attention"] == []
+    assert two["ok"] and calibrator.calls == [] and besides_refraction(two) == []
     (again,) = _searched(two)
     assert again["decision"] == _searched(one)[0]["decision"]
     assert again["why"] == ("sibling folder calib, seen from the folder of film_00001_m01.nxs, "
@@ -117,7 +118,8 @@ def test_later_frames_of_a_batch_and_its_summary_say_that_the_calibration_was_se
     summary = batch_markdown([one, two])
     notes = [line for line in summary.splitlines() if line.startswith("Calibration found by the automatic search")]
     assert len(notes) == 1 and again["decision"] in notes[0] and "2 frame(s)" in notes[0]
-    assert "Open questions" not in summary  # said, not asked
+    asked = summary.split("## Open questions")[1] if "## Open questions" in summary else ""
+    assert "**refraction**" in asked and SEARCHED not in asked  # said, not asked (only the film's αc is asked)
 
 
 # -- the summary of a batch (R11, R77) --------------------------------------------------------------------
@@ -372,7 +374,7 @@ def test_the_command_line_distinguishes_the_calibration_notice_from_poor_pole_fi
 
     import json
     record = json.loads((out / "P3HT_00012" / "report.json").read_text(encoding="utf-8"))
-    assert {item["item"] for item in record["needs_attention"]} == {"pole figure", "orientation factor"}
+    assert {item["item"] for item in record["needs_attention"]} == {"refraction"}
     assert code == gimap_agent.EXIT_QUESTIONS
     assert printed.startswith("# GIWAXS — batch") and "P3HT_00012.tif | completed with checks" in printed
     note = next(line for line in printed.splitlines() if line.startswith("Calibration found by the automatic search"))
@@ -382,7 +384,7 @@ def test_the_command_line_distinguishes_the_calibration_notice_from_poor_pole_fi
     found = next(line for line in report.splitlines() if line.startswith("- found by the automatic search"))
     assert f"`{image}`" in found and "(sibling folder calib, seen from the frame's folder)" in found
     assert report.index("- source: AgBH_00001.tif") < report.index(found) < report.index("- quality: good")
-    assert "Status: **COMPLETED WITH CHECKS**" in report and "## Orientation checks" in report
+    assert "Status: **COMPLETED WITH CHECKS**" in report and "## Checks of the results" in report  # with the αc
     assert f"- **{SEARCHED}**: {image} — sibling folder calib" in report
     assert note in (out / "summary.md").read_text(encoding="utf-8")
     assert not (root / "P3HT_film" / "gimap_analysis").exists() and not (root / "calib" / "gimap_analysis").exists()

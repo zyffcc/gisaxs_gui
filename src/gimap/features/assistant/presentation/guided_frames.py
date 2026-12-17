@@ -3,8 +3,9 @@
 The results belong to one file and, in a series, to the frames the run analysed: ``frame_shown(path)`` puts
 away the results of another file (they come back with it) and turns off what acts on the frame while Analyze
 shows other frames of the series, so a report is never saved or sent to Fitting next to another frame.
-``files_cleared()`` (Clear, a project opened) forgets every report and earlier answer; ``file_removed(path)`` the
-reports of one file taken off the list.
+The answers stay with the folder (``GuidedFoldersMixin``): another file of it keeps them, another folder keeps αi
+(marked as carried over) and offers its calibration only preselected. ``files_cleared()`` (Clear, a project opened)
+forgets every report and earlier answer; ``file_removed(path)`` the reports of one file taken off the list.
 """
 
 from __future__ import annotations
@@ -25,6 +26,20 @@ def frame_key(path) -> Optional[str]:
 
 class GuidedFramesMixin:
     """``frame_shown`` / ``files_cleared`` and what follows from them; needs the ``GuidedAnalysis`` state."""
+
+    def file_changing(self) -> None:
+        """Hide the previous file's inputs and results until a new frame is actually available (the answers stay
+        until ``frame_shown`` says which folder the next frame is in)."""
+        if self._busy():
+            return
+        if self.report is not None:
+            self._put_away(self.report)
+        self.questions.clear()
+        self._shown_path = self._frames_given = None
+        self._expired = False
+        self.inputs.hide()
+        self.inputsChanged.emit("")
+        self._sync_actions()
 
     def frame_shown(self, path: str, frame: Optional[int] = None, summed: Optional[int] = None) -> None:
         """Analyze shows ``path`` (``analysisShown``); ``frame`` (1-based) and ``summed``: which frames of a
@@ -50,6 +65,8 @@ class GuidedFramesMixin:
         if key == self._shown_path:
             self._follow_frames()  # the same file: perhaps other frames of it
             return
+        self._enter_folder(key)
+        self._expired = False
         self._shown_path = key
         shown = self.report
         if shown is not None and frame_key(shown.get("frame")) == key:
@@ -76,6 +93,7 @@ class GuidedFramesMixin:
         key = frame_key(path)
         if key is None or self._busy():  # the list is locked during a run, so no run is about this file
             return
+        getattr(self, "_snapshots", {}).pop(key, None)
         self._reports.pop(key, None)
         if self.report is not None and frame_key(self.report.get("frame")) == key:
             self.report = self.start_report = None
@@ -85,11 +103,18 @@ class GuidedFramesMixin:
             self._say(lambda: tr(IDLE_TEXT))
             self._frames_elsewhere = False
         if self._shown_path == key:
+            if hasattr(self, "inputs"):
+                self.questions.clear()
+                self.inputs.hide()
             self._shown_path = None
         self._sync_actions()
 
     def _forget_all(self) -> None:
         self._clear_after_run = False
+        self._snapshots.clear()
+        self._forget_folders()
+        self._expired = False
+        self.inputs.hide()
         self._reports.clear()
         self.report = self.start_report = None
         self._shown_path = self._pending_path = None
@@ -105,7 +130,7 @@ class GuidedFramesMixin:
         """The results of a file analysed before, as they were."""
         self.report, self.start_report = report, start_report
         self.progress_panel.dismiss()
-        self._show_questions(report.get("needs_attention") or [])
+        self._show_questions(report.get("needs_attention") or [], report)
         self.results.show_report(report, start_report)
         self._say(lambda: self._status_text(report))
         self._frames_elsewhere = False
@@ -142,6 +167,7 @@ class GuidedFramesMixin:
 
     def _follow_frames(self) -> None:
         """The actions follow the frames shown; the status says when they are other frames of the series."""
+        self._review_inputs()
         other = self._other_frames()
         if other is not None:
             self._say(lambda: trf(OTHER_FRAMES_TEXT, a=other[0], b=other[1]))
@@ -164,6 +190,19 @@ class GuidedFramesMixin:
         current = self._for_this_frame()
         self.results.set_actions_enabled(current)
         self.progress_panel.save_button.setEnabled(current)
+        changed = getattr(self, "reportScopeChanged", None)  # Analyze's Export step offers the report only for this frame
+        if changed is not None:
+            changed.emit()
+
+    def report_scope(self) -> tuple[str, str]:
+        """Whose results the Results tab holds, for Export Curves: ``("this_frame", name)`` — the report of the file
+        and frames Analyze shows; ``("other_frame", name)`` — of another file (``name``: its name, "" when it is put
+        away) or of other frames of this series; ``("none", "")`` — no results."""
+        report = self.report
+        if report is not None:
+            name = Path(str(report.get("frame") or "")).name
+            return ("this_frame" if self._for_this_frame() else "other_frame"), name
+        return ("other_frame", "") if self._reports else ("none", "")
 
     def _frame_folder(self) -> str:
         """The folder of the frame Analyze shows (else of the results' frame): where a calibration file dialog starts."""

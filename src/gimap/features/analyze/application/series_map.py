@@ -17,14 +17,16 @@ from src.gimap.shared.version import SOFTWARE as RELEASE
 
 from ..domain import GISAXS, GIWAXS, SeriesMap, q_from_two_theta, series_map
 from ..domain.series_map import VIEW_BOTH, VIEW_FOLDED, VIEW_MEAN, VIEW_NEGATIVE, VIEW_POSITIVE, RowFacts
+from .batch_names import with_suffix
 from .incidence_record import nominal_incidence
+from .geometry_checks import check_record, conflict_lines, geometry_checks
 from .models import FrameAnalysis
 from .ports import FRAME_OF, CurveWriter, source_name
 from .series_reproduction import series_recipe
 from .series_times import series_times
 from .use_cases import SOFTWARE
 
-SERIES_TITLE = "GIMaP Analyze series map: rows = frames in list order, columns = x; mean intensity per bin, blank = no data"
+SERIES_TITLE = "GIMaP Analyze series map: rows = frames or sums in list order, columns = x; mean intensity per bin, blank = no data"
 FRAMES_OF = "frames {first}–{last} of {n}"
 """The frames of a multi-frame source summed into one row, counted from 1 (``frame_text``)."""
 ALSO_SUMMED = " (+{n} summed)"
@@ -37,13 +39,26 @@ VIEW_WORDS = {
     VIEW_MEAN: "mean of both halves on |{axis}| (a point of one half alone where the other has none)",
 }
 """What the rows of a map of a signed cut hold, for its exports (``{axis}``: qy)."""
+def clock_note(series):
+    """What can safely be claimed about a row interval, for the axis and its exports."""
+    if series.rows < 2:
+        return ""
+    if series.times is None:
+        return "No reliable time intervals. Use frame numbers and check the acquisition log before calculating rates."
+    if series.time_from == "file_times":
+        return "Estimated from file modification times. Check the original times before calculating rates."
+    if series.time_from == "timestamps" and np.any(np.diff(series.times) == 0):
+        return "Some frames share a timestamp. Their individual time intervals are unknown."
+    return ""
+
+
 TIME_WORDS = {
     "timestamps": "seconds since the first row, from the time stamps of the frames",
     "exposure": "seconds since the first row, frame number x exposure time (no time stamp per frame in the file)",
     "start_exposure": "seconds since the first row, start time of each file + frame number x exposure time (no "
                       "time stamp per frame in the files)",
     "file_times": "seconds since the first row, from the files' modification times (finer than the whole-second time "
-                  "stamps of their headers, which they agree with)",
+                  "stamps of their headers, estimated)",
 }
 WIDTH_NOTE = (
     "fwhm is the moment width: 2.355 x the standard deviation of the intensity above the background inside the "
@@ -52,7 +67,7 @@ WIDTH_NOTE = (
 )
 """Said with the peak table and at the trace (``track_peak``)."""
 _FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s",
-          "incidence_deg", "file_time")
+          "incidence_deg", "file_time", "header_checks")
 
 
 class RowLabel(str):
@@ -72,6 +87,7 @@ class RowLabel(str):
     frame_time_s: Optional[float] = None
     incidence_deg: Optional[float] = None
     """The nominal αi of a grazing-incidence frame (``series_angles``: one map per angle)."""
+    header_checks: tuple = ()
     file_time: str = ""
     """When the frame's file was last written (``series_times`` uses it when it agrees with the header)."""
 
@@ -111,14 +127,15 @@ def row_label(analysis: FrameAnalysis) -> RowLabel:
     “_m01” —, the frame of a multi-frame source counted from 1 (“frame 4 of 12”), and how many further
     frames were summed with it. The same words as the columns of a Batch Export's tables."""
     metadata = analysis.metadata or {}
-    name = source_name(analysis.path, metadata)
+    name = with_suffix(source_name(analysis.path, metadata), analysis.path, metadata,
+                       getattr(analysis, "batch_suffix", ""), stem=False)
     count = int(analysis.frame_count or 1)
     summed = 1 + len(analysis.summed_frames or ())
     text = name + (" " + frame_text(analysis.frame_index, count) if count > 1 else "")
     text += ALSO_SUMMED.format(n=summed - 1) if summed > 1 else ""
     grazing = getattr(analysis, "kind", None) in (GISAXS, GIWAXS) and getattr(analysis, "resolution", None) is not None
     return RowLabel(
-        text, name=name, source=str(analysis.path), frame_index=int(analysis.frame_index), frame_count=count,
+        text, name=name, header_checks=geometry_checks(analysis), source=str(analysis.path), frame_index=int(analysis.frame_index), frame_count=count,
         summed=summed, timestamp=str(metadata.get("timestamp") or ""), exposure_s=_number(metadata.get("exposure_time_s")),
         frame_time_s=_number(metadata.get("frame_time_s")),
         incidence_deg=_number(nominal_incidence(analysis)[0]) if grazing else None,
@@ -184,6 +201,7 @@ def row_facts(rows: Sequence[tuple], *, numbers: Optional[Mapping] = None, group
             timestamp=str(getattr(label, "timestamp", "") or ""), exposure_s=getattr(label, "exposure_s", None),
             frame_time_s=getattr(label, "frame_time_s", None), incidence_deg=getattr(label, "incidence_deg", None),
             file_time=str(getattr(label, "file_time", "") or ""),
+            header_checks=tuple(tuple(check) for check in getattr(label, "header_checks", ())),
         ))
     return tuple(facts)
 
@@ -253,6 +271,7 @@ def series_header(series: SeriesMap) -> list[str]:
     built = series.built_with
     lines = [f"software: {SOFTWARE}", f"software_version: {RELEASE}",
              f"curve: {series.curve}" + (f" - {series.title}" if series.title else "")]
+    lines.extend(conflict_lines((fact.number, fact.header_checks) for fact in series.facts))
     first_frame = built.get("first_frame") or {}
     unit = first_frame.get("output_intensity_unit")
     if not unit:  # a map built from live rows may have only the set-up captured at its start
@@ -268,7 +287,20 @@ def series_header(series: SeriesMap) -> list[str]:
     if built.get("name"):
         listed = f"; {series.rows} of {built['listed']} listed frames" if built.get("listed") else ""
         every = f", every {built['every']}. frame" if int(built.get("every") or 1) > 1 else ""
+        grouped = len(series.facts) == series.rows and any(fact.group > 1 for fact in series.facts)
+        if grouped:
+            used = sum(fact.summed for fact in series.facts)
+            total = f" of {built['listed']} listed" if built.get("listed") else ""
+            listed = f"; {series.rows} rows from {used}{total} frames"
+            every = f", kept 1 in {built['every']} groups" if every else ""
         lines.append(f"series: {built['name']}{listed}{every}")
+        lines.append(f"sampling step: {int(built.get('every') or 1)} ({'sums' if grouped else 'frames'}; 1: every one)")
+    if built.get("settings") is not None:  # a frame subtracted from every frame before the curves were made
+        corrections = (built["settings"] or {}).get("corrections") or {}
+        background = corrections.get("background_path")
+        lines.append(f"background frame: {Path(background).name} subtracted, scale "
+                     f"{float(corrections.get('background_scale', 1.0)):g}" if background else
+                     "background frame: none subtracted")
     if built.get("cut_text"):
         lines.append(f"cut of the series: {built['cut_text']}")
     if built.get("incidence"):
@@ -281,11 +313,14 @@ def series_header(series: SeriesMap) -> list[str]:
     groups = {fact.group for fact in series.facts}
     if groups - {1}:
         short = [fact.number for fact in series.facts if fact.incomplete]
-        lines.append(f"sum: each row is the sum of {max(groups)} frames (intensities are sums, not means)" + (
+        lines.append(f"sum: each row sums up to {max(groups)} frames (intensities are sums, not means)" + (
             f"; incomplete: frame {', '.join(str(number) for number in short)}" if short else ""))
+        lines.append("group start: the first column identifies the first frame in each sum")
     lines.append("frame: the number of the frame in the listed series, counted from 1 (for one file: the frame in the file)")
     if series.times is not None:
         lines.append(f"time: {TIME_WORDS.get(series.time_from, series.time_from)}")
+    if note := clock_note(series):
+        lines.append(f"time check: {note}")
     return lines
 
 
@@ -299,6 +334,7 @@ def series_record(series: SeriesMap) -> dict[str, Any]:
         "x_label": series.x_label, "halves": series.view, "halves_in_words": view_words(series),
         "series": built.get("name"), "listed_frames": built.get("listed"), "every": built.get("every"),
         "cut_of_the_series": built.get("cut"), "cut_in_words": built.get("cut_text"),
+        "time_check": clock_note(series) or None,
         "time_from": series.time_from or None, "incidence": built.get("incidence") or None,
         "events": built.get("events") or None,
         "rows": [
@@ -306,6 +342,7 @@ def series_record(series: SeriesMap) -> dict[str, Any]:
              "frame_index": fact.frame_index, "frame_count": fact.frame_count, "summed_frames": fact.summed,
              "sum_of": fact.group, "incomplete_sum": fact.incomplete,
              "time_s": None if times is None else times[row], "timestamp": fact.timestamp or None,
+             "header_checks": check_record(fact.header_checks),
              "incidence_deg": fact.incidence_deg, "file_time": fact.file_time or None}
             for row, fact in enumerate(series.facts)
         ],
@@ -326,6 +363,13 @@ def _with_record(writer: CurveWriter, series: SeriesMap, path: Path, comments: l
     return written
 
 
+def _peak_settings(track) -> dict:
+    return dict(window=list(track.window), minimum_points=track.MIN_POINTS,
+                valid_points=track.valid_points.tolist(), edge_points=track.edge_points,
+                background="line through the means of the first and last edge_points finite points",
+                missing="too few finite points or no signal above background")
+
+
 def export_series_track(writer: CurveWriter, series: SeriesMap, track, path: Path) -> Path:
     """The peak followed through the series (``track_peak``) as a CSV table, one row per frame."""
     unit = _unit(series)
@@ -337,6 +381,7 @@ def export_series_track(writer: CurveWriter, series: SeriesMap, track, path: Pat
         f"position and fwhm in {unit.strip('()') or 'the unit of x'}; area: intensity x {unit.strip('()') or 'x'} "
         "(integrated over x); height: intensity above the background",
         WIDTH_NOTE,
+        f"blank = fewer than {track.MIN_POINTS} finite points or no intensity above the straight background",
     ]
     rows = [
         [series.number(index), label, float(track.position[index]), float(track.fwhm[index]), float(track.area[index]),
@@ -344,7 +389,7 @@ def export_series_track(writer: CurveWriter, series: SeriesMap, track, path: Pat
         for index, label in enumerate(series.labels)
     ]
     return _with_record(writer, series, Path(path), comments, ["frame", "file", "position", "fwhm", "area", "height"],
-                        rows, table="peak in a window", window=[float(low), float(high)], width=WIDTH_NOTE)
+                        rows, table="peak in a window", width=WIDTH_NOTE, **_peak_settings(track))
 
 
 def export_series_map(writer: CurveWriter, series: SeriesMap, path: Path) -> Path:
@@ -371,7 +416,7 @@ def export_series_curve(writer: CurveWriter, series: SeriesMap, row: int, path: 
                         table="curve of one frame", frame=series.number(row), **({"reproduction": recipe} if recipe else {}))
 
 
-def export_series_trace(writer: CurveWriter, series: SeriesMap, name: str, values, path: Path, *, what: str) -> Path:
+def export_series_trace(writer: CurveWriter, series: SeriesMap, name: str, values, path: Path, *, what: str, track=None) -> Path:
     """One value per frame (the trace under the map) as a table: frame, file, the value (``name``).
     ``what``: one English line saying how the value was made (the window, the kind)."""
     comments = ["GIMaP Analyze series: one value per frame (the trace of the map)", *series_header(series), what]
@@ -381,7 +426,7 @@ def export_series_trace(writer: CurveWriter, series: SeriesMap, name: str, value
         cells = [series.number(row), label, float(values[row])]
         rows.append(cells + ([float(series.times[row])] if series.times is not None else []))
     return _with_record(writer, series, Path(path), comments, header, rows, table="one value per frame", value=name,
-                        what=what)
+                        what=what, **(_peak_settings(track) if track is not None else {}))
 
 
 __all__ = [

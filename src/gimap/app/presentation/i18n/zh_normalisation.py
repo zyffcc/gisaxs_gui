@@ -49,11 +49,6 @@ NORMALISATION_ZH = {
     "The absolute-scale factor": "绝对强度因子",
     "The transmission must be above 0 and at most 1.": "透射率必须大于 0 且不大于 1。",
     # -- Export Curves…, the panels, the αi of the Results
-    "Export Curves: choose a folder": "导出曲线：选择文件夹",
-    "One CSV per curve (q, I, σ, pixels), a cut region's under its name, and a JSON record of the settings, to a "
-    "folder you choose (it starts in the last one).":
-        "每条曲线一个 CSV（q、I、σ、像素数；切线区域的曲线以区域名命名）以及一份设置的 JSON 记录，保存到你选择的文件夹"
-        "（从上次选择的文件夹开始）。",
     "Panels": "面板",
     "Hide the steps or the curves and results, so the image has the room; show them again here":
         "隐藏步骤栏或曲线与结果栏，把空间留给图像；在这里重新显示",

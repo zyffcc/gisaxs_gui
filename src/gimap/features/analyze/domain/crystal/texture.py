@@ -9,7 +9,7 @@ import numpy as np
 
 from .....shared.ring_profile import measured_hermans
 from .film_optics import FilmAbsorption
-from .pole_figure import MIN_BINS, PoleProfile
+from .pole_figure import MIN_BINS, SYSTEMATIC_FLOOR, PoleProfile
 from .pole_models import GAUSSIAN_MOSAIC, hermans
 from .reflections import Phase, reflections
 from .texture_kernel import BIN_SAMPLES, LOG_WIDTHS, MAX_DEGREE, WIDTH_BOUNDS, PoleLibrary, candidate_axes, ring_families
@@ -45,7 +45,8 @@ def _error(covariance, i):
 
 
 def _diagnostics(problem, x):
-    """Joint Jacobian incl. the profiled scales/weights, and each ring's residual degrees of freedom."""
+    """Joint Jacobian incl. the profiled scales/weights, and each ring's residual degrees of freedom. χ²_red with σ
+    alone scales the covariance; the joint and ring χ²_red returned add the systematic error (``SYSTEMATIC_FLOOR``)."""
     blocks, residuals, amplitudes = [], [], []
     start = len(x)
     for i, ring in enumerate(problem.rings):
@@ -79,7 +80,10 @@ def _diagnostics(problem, x):
         df = float(len(residual) - lev.sum())
         local_dof.append(df)
         local_red.append(float(residual @ residual) / df if df > 0. else None)
-    return red, covariance, amplitudes, local_red, local_dof
+    judged = [r * ring.judged for r, ring in zip(residuals, problem.rings)]
+    judged_red = sum(float(r @ r) for r in judged) / dof
+    local_judged = [float(r @ r) / df if df > 0. else None for r, df in zip(judged, local_dof)]
+    return red, covariance, amplitudes, local_red, local_dof, judged_red, local_judged
 
 
 def _ring_record(data, trial, coeff, red, dof):
@@ -225,7 +229,8 @@ def fit_crystal_orientation(phase: Phase, rings: Sequence[TextureRing], *, check
                          "max_near_random_replacement_delta_chi2_per_bin": 1.,
                          "min_separable_fraction_sigma": MIN_FRACTION_SIGMA,
                          "max_broad_isotropic_fraction_correlation": MAX_BROAD_ISOTROPIC_CORRELATION,
-                         "min_isotropic_explained_variance_fraction": .5},
+                         "min_isotropic_explained_variance_fraction": .5,
+                         "relative_systematic_floor": SYSTEMATIC_FLOOR},
     )
     data = []
     for ring in rings:
@@ -249,7 +254,7 @@ def fit_crystal_orientation(phase: Phase, rings: Sequence[TextureRing], *, check
     best = trials[0]
     runner = trials[1] if len(trials) > 1 else None
     problem = Hypothesis(data, best.indices, best.free)
-    red, covariance, amplitudes, local_red, local_dof = _diagnostics(problem, best.x)
+    statistical, covariance, amplitudes, local_statistical, local_dof, red, local_red = _diagnostics(problem, best.x)
     if problem.absorption:
         index = len(best.x) - 1
         result["film_absorption"] = data[0].ring.absorption.record(best.x[index], _error(covariance, index))
@@ -300,7 +305,7 @@ def fit_crystal_orientation(phase: Phase, rings: Sequence[TextureRing], *, check
                                 if not near_random and runner is not None and abs(t.bic-runner.bic) <= BIC_TIE],
         "runner_up_bic": float(runner.bic) if runner is not None else None, "delta_bic": delta,
         "bic": float(best.bic), "points": problem.points, "parameters": problem.parameters,
-        "reduced_chi2": float(red),
+        "reduced_chi2": float(red), "reduced_chi2_statistical": float(statistical),
         "fwhm_deg": populations[0]["fwhm_deg"] if len(populations) == 1 else None,
         "fwhm_err_deg": populations[0]["fwhm_err_deg"] if len(populations) == 1 else None,
         "fraction_iso": phi, "fraction_iso_err": phi_err, "oriented_fraction": 1. - phi,
@@ -308,6 +313,7 @@ def fit_crystal_orientation(phase: Phase, rings: Sequence[TextureRing], *, check
         "herman_crystal": sum(p["fraction"] * hermans(GAUSSIAN_MOSAIC, 0., p["fwhm_deg"], 0.)
                               for p in populations),
         "herman_crystal_reference": "each population's own fibre axis relative to the surface normal",
-        "rings": [_ring_record(r, best, c, v, df) for r, c, v, df in zip(data, amplitudes, local_red, local_dof)],
+        "rings": [{**_ring_record(r, best, c, v, df), "reduced_chi2_statistical": _finite(w)}
+                  for r, c, v, df, w in zip(data, amplitudes, local_red, local_dof, local_statistical)],
     })
     return result

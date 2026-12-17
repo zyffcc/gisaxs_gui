@@ -12,6 +12,8 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
     QFrame,
@@ -23,6 +25,7 @@ from PyQt5.QtWidgets import (
     QSpinBox,
     QSplitter,
     QStackedWidget,
+    QTableWidget,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -36,6 +39,7 @@ from src.gimap.app.presentation.components import (
     FlowLayout,
     SegmentedControl,
 )
+from src.gimap.app.presentation.components.table_copy import enable_table_copy
 
 from ..elided_label import ElidedLabel
 from ..values_table import ValuesTable
@@ -159,6 +163,7 @@ class SprayPageView:
         self.save_course_action = menu.addAction("Plot of the Course…")
         self.save_pattern_action = menu.addAction("Picture of the Pattern…")
         menu.addSeparator()
+        self.record_copy_action = menu.addAction("Save a Copy of This Record…")
         self.open_record_action = menu.addAction("Open the Record's Folder")
         self.save_button.setMenu(menu)
         row.addWidget(self.open_button)
@@ -176,13 +181,22 @@ class SprayPageView:
         layout = FlowLayout()
         layout.setContentsMargins(0, 0, 0, 0)
         self.chip_row.setLayout(layout)
-        self.chips: dict[str, QLabel] = {}
+        self.chips: dict[str, QLabel | QPushButton] = {}
         for key in CHIPS:
-            chip = QLabel("", self.chip_row)
+            if key == "substrate":
+                chip = QPushButton(self.chip_row)
+                chip.setCursor(Qt.PointingHandCursor)
+                chip.setEnabled(False)
+            else:
+                chip = QLabel("", self.chip_row)
             chip.setProperty("sprayChip", True)
             chip.setProperty("state", "pending")
             layout.addWidget(chip)
             self.chips[key] = chip
+            if key == "frames":
+                self.mode_button = QPushButton(self.chip_row)
+                layout.addWidget(self.mode_button)
+                self.mode_button.hide()
         self.chip_row.hide()
         return self.chip_row
 
@@ -331,11 +345,16 @@ class SprayPageView:
         self.newest_check.setToolTip("Always show the newest state; choosing another one turns this off")
         self.newest_check.setChecked(True)
         row.addWidget(self.state_label)
-        row.addWidget(self.frame_label, 1)
+        self.frames_button = QPushButton(card)
+        self.frames_button.setToolTip("Show the exposures in this image")
+        self.frames_button.hide()
+        row.addWidget(self.frames_button)
+        row.addStretch(1)
         row.addWidget(self.newest_check)
         row.addWidget(self.previous_button)
         row.addWidget(self.next_button)
         layout.addLayout(row)
+        layout.addWidget(self.frame_label)
         tools = QHBoxLayout()
         self.picture_control = SegmentedControl(card)
         self.picture_control.setObjectName("sprayPicture")
@@ -426,4 +445,27 @@ class SprayPageView:
         return row
 
 
-__all__ = ["CHIPS", "EMPTY_TEXT", "EMPTY_TITLE", "PICTURES", "SUBSTRATES", "SprayPageView"]
+class ImageFramesDialog(QDialog):
+    """Snapshot of the exposures at the angle displayed when the user requested the list."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.resize(800, 390)
+        layout = QVBoxLayout(self)
+        self.summary = QLabel(self)
+        self.summary.setWordWrap(True)
+        self.summary.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        layout.addWidget(self.summary)
+        self.table = QTableWidget(self)
+        self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+        enable_table_copy(self.table)
+        layout.addWidget(self.table, 1)
+        self.note = QLabel(self)
+        self.note.setWordWrap(True)
+        layout.addWidget(self.note)
+        self.buttons = QDialogButtonBox(QDialogButtonBox.Close, parent=self)
+        self.buttons.rejected.connect(self.close)
+        layout.addWidget(self.buttons)
+
+
+__all__ = ["CHIPS", "EMPTY_TEXT", "EMPTY_TITLE", "ImageFramesDialog", "PICTURES", "SUBSTRATES", "SprayPageView"]

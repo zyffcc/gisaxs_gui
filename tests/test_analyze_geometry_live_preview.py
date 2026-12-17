@@ -10,6 +10,7 @@ import pytest
 from PyQt5.QtTest import QTest
 
 from tests.test_analyze_geometry_adjustment import _open, _wheel_up, page
+from tests.test_analyze_geometry_adjustment import save_profile
 
 
 def _wait_for_worker(started):
@@ -313,7 +314,7 @@ def test_immediate_save_cancels_queued_previews_and_keeps_the_saved_profile_cent
     geometry.center_y_spin.setValue(110.1234)
     # A different point is still queued in the other editor when Save is pressed.
     center.x_spin.setValue(205.2345)
-    geometry.save_button.click()
+    save_profile(geometry)
     _settle(page)
     assert len(requests) == 1
     assert page.view_model.state.beam_center is None

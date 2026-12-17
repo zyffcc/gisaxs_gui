@@ -16,7 +16,7 @@ from pathlib import Path, PureWindowsPath
 import numpy as np
 
 from .file_digest import file_record
-from .revision import source_commit
+from .revision import source_changes, source_commit
 from .version import SOFTWARE
 
 
@@ -106,7 +106,7 @@ def numerical_environment() -> dict:
 def replay_header(kind: str, tables: dict) -> dict:
     reference = {table: {name: pack_column(values) for name, values in columns.items()}
                  for table, columns in tables.items()}
-    return {"schema": 1, "kind": kind, "software_version": SOFTWARE, "commit": source_commit(),
+    return {"schema": 1, "kind": kind, "software_version": SOFTWARE, "commit": source_commit(), **source_changes(),
             "runtime": numerical_environment(), "reference": reference}
 
 

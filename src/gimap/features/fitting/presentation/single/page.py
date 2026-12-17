@@ -20,9 +20,12 @@ from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import QFileDialog, QInputDialog, QMenu, QShortcut, QWidget
 
 from src.gimap.app.presentation.components import show_toast
+from src.gimap.app.presentation.peak_table import show_peak_table
 from src.gimap.app.presentation.i18n import tr, trf
+from ..unit_texts import read_error
 from src.gimap.app.presentation.task_runner import TaskRunner
 
+from ...application.fit_quality import caution
 from ...application import COLUMNS_TO_CHOOSE, CURVE_SUFFIXES, LoadCurveRequest
 from ...application.models import InSituSourceFrame
 from ...application.single_fit import (
@@ -40,6 +43,7 @@ from ..views.fit_page_view import FitPageView
 from ..views.step_widgets import show_line
 from .curve_info import CurveInfoMixin
 from .curve_unit import CurveUnitMixin
+from ...application.curve_units import CHOSEN, FROM_SETTING
 from .drops import CurveDropMixin, SplitterMemoryMixin
 from .exclusion import FitExclusionMixin
 from .figure_export import FigureExportMixin
@@ -106,7 +110,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         """Makes the status line again in another interface language (``refresh_language``)."""
         self.tasks = TaskRunner(self)
         self.setup_ui(self)
-        self.model_editor = FitModelEditor(self)
+        self.model_editor = FitModelEditor(self, commit_inputs=self.commit_fit_inputs)
         self.model_host.addWidget(self.model_editor)
         family_menu = QMenu(self.add_component_button)
         for key, (name, _keys) in FAMILIES.items():
@@ -166,18 +170,18 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
     # -- steps ----------------------------------------------------------------------------
 
     def show_step(self, key: str) -> None:
+        if self.reviewing_unit():
+            key = "curve"
         self.step_rail.set_current(key)
-        self.step_stack.setCurrentWidget(self.step_pages[key])
+        self.step_stack.setCurrentWidget(self.unit_wait_page if self.reviewing_unit() else self.step_pages[key])
 
     def _refresh_steps(self) -> None:
         session, data = self.session, self._data()
         self.refresh_predict_cut()
         curve = session.curve
+        self._show_curve_identity(curve)
         # The rail says where each step stands; a step's own line only what it does not (the curve's name: the chip).
-        if curve is None:
-            self.step_rail.set_state("curve", "pending", tr("Open a curve"))
-        else:
-            self.step_rail.set_state("curve", "ok", self._rail_points(0 if data is None else data.q.size))
+        check_file = self._curve_rail(curve, data)
         count = len(session.model.components)
         names = model_label(session.model)
         free = sum(1 for _path, parameter in session.model.parameters() if parameter.free)
@@ -195,7 +199,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         elif result is not None and result.stopped:
             self.step_rail.set_state("fit", "warn", tr("Stopped: the best values so far are kept"))
         elif result is not None:
-            self.step_rail.set_state("fit", "ok" if result.converged else "warn", self._rail_quality(result))
+            self.step_rail.set_state("fit", "warn" if caution(result) else "ok", self._rail_quality(result))
         elif searched and not current:
             self.step_rail.set_state("fit", "warn", stale)
         elif searched:
@@ -207,12 +211,16 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
                 value=f"{best.chi2:.3g}" if np.isfinite(best.chi2) else "—"))
         elif solutions:  # a solution of Analyze: its χ² is Analyze's, not of a fit here
             self.step_rail.set_state("fit", "pending", tr("From Analyze: Fit to refine it"))
+        elif check_file:
+            self.step_rail.set_state("fit", "warn", tr("Check the curve first"))
         else:
             self.step_rail.set_state("fit", "pending", tr("Ready to fit") if curve is not None
                                     else tr("Choose a method, then Fit"))
         if result is not None:
             current_result = session.result_is_current()
-            self.step_rail.set_state("results", "ok" if current_result else "warn", "" if current_result else stale)
+            review = current_result and caution(result)
+            self.step_rail.set_state("results", "ok" if current_result and not review else "warn",
+                                     tr("Needs attention") if review else "" if current_result else stale)
         elif searched:
             self.step_rail.set_state("results", "ok" if current else "warn",
                                      trf("{solutions} to compare", solutions=count_solutions(len(solutions)))
@@ -220,8 +228,16 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         else:
             self.step_rail.set_state("results", "pending", tr("After a fit"))
         self.refresh_history_buttons()  # with the step each would take (history.py)
-        self.fit_button.setEnabled(curve is not None and not self.fit_running())
-        self.fit_step_button.setEnabled(curve is not None and not self.fit_running())
+        if self._starting_model_visible():
+            if curve is None:
+                self.step_rail.set_state("model", "pending", tr("Choose a model after opening a curve"))
+            elif count:
+                self.step_rail.set_state("model", "pending", trf("Starting model · {model}", model=names))
+                show_line(self.step_intro["model"], tr("Check the particle shape, then go to Fit to choose a method."))
+        pending = self._show_unit_review()
+        ready = curve is not None and not pending and not self.fit_running()
+        self.fit_button.setEnabled(ready)
+        self.fit_step_button.setEnabled(ready)
         self._refresh_method_hint()
 
     # -- the curve ------------------------------------------------------------------------
@@ -235,6 +251,8 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
 
     def open_curve_file(self, path) -> bool:
         """Open Curve… and a dropped file: an NXcanSAS file of several curves asks which one (by their titles)."""
+        if show_peak_table(self, [path]):
+            return True
         if Path(path).suffix.lower() == ".json":
             return open_saved_fit(self, path)
         titles, measured = (), ()
@@ -254,30 +272,56 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
             if not ok:
                 return False
             path = InSituSourceFrame(Path(path), frame_index=measured[items.index(chosen)]).token
-        if self.open_curve(path):
-            return True
-        if self.view_model.state.error_message != COLUMNS_TO_CHOOSE:
+        self._needs_columns = False
+        self._opening_file = True
+        try:
+            if self.open_curve(path):
+                return True
+        finally:
+            self._opening_file = False
+        if not getattr(self, "_needs_columns", False):
             return False
         chosen = choose_columns(self, path, self.view_model.inspect_curve_table, self.unit_setting())
         if chosen is None:
             self._status(lambda: tr(NOT_CHOSEN).format(name=Path(path).name), "warning")
             return False
         columns, unit = chosen
-        return self.open_curve(InSituSourceFrame(Path(path), columns=columns).token, unit=unit)
+        return self.open_curve(InSituSourceFrame(Path(path), columns=columns).token, unit=unit, chosen=True)
 
-    def open_curve(self, path, side: Optional[str] = None, *, unit: Optional[str] = None) -> bool:
+    def open_curve(self, path, side: Optional[str] = None, *, unit: Optional[str] = None, chosen=False) -> bool:
         """Load a curve file (Analyze's cuts: q in Å⁻¹, signed); ``side`` as Analyze names it. Its q is read in the
         unit its header states, else in ``unit`` (the one it was saved with) or the setting (``curve_unit.py``)."""
         path = Path(path)
         source = _saved_source(path)
         name = source.display_name if source is not None else path.name.split("::gimap", 1)[0]
-        outcome = self.view_model.load_curve(LoadCurveRequest(path, unit or self.unit_setting(), keep_missing_sigma=True))
+        manual = getattr(self, "_opening_file", False)
+        request = LoadCurveRequest(path, unit or self.unit_setting(), keep_missing_sigma=True)
+        outcome = self.view_model.read_series_curve(request) if manual else self.view_model.load_curve(request)
+        self._needs_columns = outcome.error is not None and outcome.error.message == COLUMNS_TO_CHOOSE
         if outcome.error is not None:  # (columns to choose: Open Curve… asks next, open_curve_file)
-            self._status(lambda: tr("Could not open {name}: {reason}").format(name=name, reason=tr(outcome.error.message)),
+            self._status(lambda: tr("Could not open {name}: {reason}").format(name=name, reason=read_error(outcome.error.message)),
                          "info" if outcome.error.message == COLUMNS_TO_CHOOSE else "error")
             return False
-        curve = self._loaded_curve(outcome.value, path, name)
-        return self._show_loaded_curve(curve, outcome.value, source, side, unit)
+        loaded = outcome.value
+        if chosen and loaded.q_unit_from == FROM_SETTING:
+            from dataclasses import replace
+            loaded = replace(loaded, q_unit_from=CHOSEN)
+        curve = self._loaded_curve(loaded, path, name)
+        if manual and loaded.q_unit_from == FROM_SETTING:
+            self.cancel_unit_review()
+            self._review_unit(curve, loaded, source, side)
+            return True
+        if manual or chosen:
+            self.view_model.accept_loaded_curve(name, loaded)
+        return self._show_loaded_curve(curve, loaded, source, side, unit)
+
+    def show_imported_curve(self, source, loaded):
+        from dataclasses import replace
+        if loaded.q_unit_from == FROM_SETTING:
+            loaded = replace(loaded, q_unit_from=CHOSEN)
+        curve = self._loaded_curve(loaded, source.token, source.display_name)
+        self.view_model.accept_loaded_curve(curve.name, loaded)
+        return self._show_loaded_curve(curve, loaded, source, None, None)
 
     @staticmethod
     def _loaded_curve(loaded, path, name, *, verified_sha256=None):
@@ -290,9 +334,16 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
                                  verified_sha256=verified_sha256)
 
     def _show_loaded_curve(self, curve, loaded, source, side, unit) -> bool:
+        self._clear_open_notice()
+        self.cancel_unit_review()
         path, name = curve.path, curve.name
+        self.discard_fit_edits()
+        self._track_starting_model(curve)
         self._halt_fit()  # a fit of the curve before stops; what it brings back is not kept (run.py)
         self.session.set_curve(curve)
+        self._project_digest = None
+        self.reset_cut_flags()  # even the same path can hold a new cut
+        self._cut_record = (curve, dict(getattr(loaded, "observation", None) or {}))
         if side is not None and curve.signed:  # a curve with one side has no halves to choose from
             self.session.side = ANALYZE_SIDES.get(side, side if side in dict(SIDES) else "mean")
         data = self._data()
@@ -300,6 +351,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
             self.follow_tail(data)  # the beam tail's ranges nobody chose follow this curve (tail_ranges.py)
         if not self.session.edited and data is not None and data.q.size >= 3:
             self.session.model = fit_scales(self.session.model, data)  # the starting model at the curve's level
+        self._initial_model = self.session.model
         self._follow_saved_unit()
         self._remember(folder=str(source.path.parent), curve={"path": str(path), "side": self.session.side,
                                                        "unit": curve.source_unit})
@@ -308,7 +360,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         self._curve_opened_step(getattr(loaded, "observation", None))  # Predict first for a GISAXS cut (method_hint)
         self._remember_curve()
         note = self._saved_unit_note(unit)  # a header that states another unit than the one saved
-        self._opened_status(name, note)  # and what was assumed of the curve (curve_info.py)
+        self._opened_status(self._curve_title(curve), note)  # and what was assumed of the curve (curve_info.py)
         self.curveOpened.emit(str(path))
         return True
 
@@ -320,8 +372,8 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
 
     def _remember_curve(self) -> None:
         curve = self.session.curve
-        if curve is not None and curve.path:
-            self._remember(curve={"path": curve.path, "side": self.session.side, "unit": curve.source_unit,
+        if curve is not None and curve.path and not self.reviewing_unit():
+            self._remember(curve={"path": curve.path, "side": self.session.side, "unit": curve.source_unit, "chosen": curve.unit_from == CHOSEN,
                                   "q_range": None if self.session.q_range is None else list(self.session.q_range),
                                   "excluded": sorted(self.session.excluded)})
 
@@ -364,6 +416,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
 
     def _model_changed(self, *, editor: bool = False) -> None:
         if editor:
+            self.discard_fit_edits()
             result = self.session.result if self.session.result_is_current() else None
             self.model_editor.set_model(self.session.model, result.errors if result else {},
                                         result.at_bounds if result else ())
@@ -414,6 +467,8 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
             model=label, percent=f"{100 * deviation:.3g}")
 
     def load_model_dialog(self) -> None:
+        if self.reviewing_unit():
+            return
         import json
 
         path, _ = QFileDialog.getOpenFileName(self, tr("Load Model"), str(self._remembered("folder") or ""),
@@ -434,12 +489,17 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
     def _render_all(self, *, preserve_view: bool = False) -> None:
         session = self.session
         curve = session.curve
-        self.curve_chip.setText(curve.name if curve is not None else "")  # none: the plot says how to open one
+        if self.reviewing_unit():
+            self._refresh_steps()
+            return
         self._show_left_out()
         self.side_combo.setCurrentIndex(max(0, self.side_combo.findData(session.side)))
         signed = curve is not None and curve.signed
         self.open_curve_step_button.setVisible(curve is None)  # afterwards: Open Curve… in the command bar
         self.open_folder_step_button.setVisible(curve is None)  # afterwards: Results ▸ Fit Every Curve in This Folder…
+        self.open_hint.setVisible(curve is None)
+        for control in self.range_controls:
+            control.setVisible(curve is not None)
         self.side_combo.setVisible(signed)
         self.side_label.setVisible(signed)
         self._fill_curve_card()
@@ -451,7 +511,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
 
     # -- status, log, preferences ---------------------------------------------------------
 
-    def _status(self, text, level: str = "info", action=None) -> None:
+    def _status(self, text, level: str = "info", action=None):
         """The status line and the log; a toast for outcomes (``action``: e.g. Open Folder after a save).
         ``text``: the line, or a function that makes it — made again after a switch of the interface language."""
         self._status_text = text if callable(text) else None
@@ -459,7 +519,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         self.status_label.setText(text)  # one line, shortened to fit; its tooltip has it whole
         self._log(text)
         if (level in TOAST_LEVELS or (level == "ok" and action is not None)) and self.isVisible():
-            show_toast(self.window(), text, level=level, action=action, refresh=self._status_text)
+            return show_toast(self.window(), text, level=level, action=action, refresh=self._status_text)
 
     def _log(self, text: str) -> None:
         from datetime import datetime
@@ -504,7 +564,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
     def _reopen(self, last: dict) -> None:
         if self.session.curve is not None:  # a curve arrived meanwhile (Send to Fitting)
             return
-        if self.open_curve(last["path"], last.get("side"), unit=last.get("unit")):
+        if self.open_curve(last["path"], last.get("side"), unit=last.get("unit"), chosen=last.get("chosen", False)):
             self.session.excluded = {float(value) for value in last.get("excluded") or ()}
             q_range = last.get("q_range")
             if isinstance(q_range, list) and len(q_range) == 2:

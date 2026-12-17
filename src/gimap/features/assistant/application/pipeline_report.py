@@ -7,6 +7,7 @@ that is not available says why.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Optional
 
@@ -16,7 +17,9 @@ from src.gimap.shared.orientation_notes import coverage_warning, measured_f_text
 from ..domain import AT_EDGE
 from .calibration_report import calibration_quality, calibration_rms, geometry_estimates
 from .gisaxs_report import gisaxs_batch_table, gisaxs_sections
+from .giwaxs_checks import peak_notes
 from .giwaxs_summary import result_lines
+from .peak_status import EMPTY, comparison_problem, no_detection, search_problem
 from .pipeline_geometry import ROTATION_WHY, SEARCHED
 from .pipeline_roll import incidence_lines
 from .pipeline_crystal import compact_crystal
@@ -34,6 +37,8 @@ OPTION_FLAGS = {
     "pixel_size_um": "--pixel-size-um P",
     "technique": "--technique giwaxs|gisaxs",
     "phase": "--phase FILE.cif",
+    "critical_angle_deg": "--critical-angle-deg A",
+    "particle_shape": "--shape sphere|upright-cylinder",
 }
 """The command-line flag that answers an open question (``needs_attention[].option``; MCP: the argument of that name)."""
 
@@ -69,13 +74,13 @@ def reliable_row(peak: dict) -> bool:
     return not peak.get("caveat") and "at_edge" not in (peak.get("flags") or ())
 
 
-def herman_texts(ring: dict, stat_label="stat") -> Optional[dict]:
+def herman_texts(ring: dict, stat_label="stat", word=str) -> Optional[dict]:
     """Measured f with its statistical error, systematic limits and same-coverage reference."""
     if ring.get("herman") is None:
         return None
 
     return {"f": measured_f_text(ring["herman"], ring.get("herman_err"), ring.get("herman_systematic_range"),
-                                 stat_label=stat_label, isotropic=ring.get("herman_isotropic"))}
+                                 stat_label=stat_label, isotropic=ring.get("herman_isotropic"), word=word)}
 
 
 def found_by_search(report: dict) -> Optional[dict]:
@@ -103,6 +108,12 @@ def _geometry_lines(report: dict) -> list[str]:
         f"αi {applied_angle(geometry.get('incidence_deg'), report.get('incidence_measurement'))}°",
     ]
     pixel, wavelength = geometry.get("pixel_size_um") or (), geometry.get("wavelength_A")
+    original = (report.get("calibration") or {}).get("wavelength_angstrom")
+    header = report.get("header_wavelength_A")
+    if header and wavelength:
+        lines.append(f"- file header λ {header:.7g} Å, used λ {wavelength:.7g} Å")
+    if original and wavelength and not math.isclose(original, wavelength, rel_tol=1.e-9):
+        lines.append(f"- calibration λ {original:.7g} Å, applied λ {wavelength:.7g} Å")
     lines.extend(incidence_lines(report))
     roll = report.get("sample_roll_measurement")
     if "sample_roll_deg" in geometry:
@@ -168,7 +179,8 @@ def _peak_table(peaks: list[dict]) -> list[str]:
             size_text = "n/a"
         flags = "; ".join(FLAG_WORDS.get(flag, flag) for flag in peak.get("flags") or () if flag in FLAG_WORDS)
         cells = [peak_value(peak, key, compact=True) for key in ("q", "d_A", "fwhm")]
-        caveat = "; ".join(filter(None, (peak.get("caveat"), flags)))
+        caveat = "; ".join(filter(None, (peak.get("caveat"), flags,
+                                         *(text.format(**values) for text, values in peak_notes(peak)))))
         cells += [format_number(peak.get("snr")), peak.get("orientation") or "—", size_text, caveat]
         lines.append(table_row(cells, notes, move_columns=(6, 4)))
     notes += [
@@ -225,7 +237,6 @@ RING_NOTES_SHOWN = ("missing wedge", "shadowed", "next to the sample horizon", "
 
 
 def _hints_title(report: dict) -> str:
-    """What the series hints were taken from: the reliable peaks, of a list cut at the cap when it was."""
     search = report.get("peak_search") or {}
     if search.get("truncated"):
         return (f"Series hints (reliable peaks among the {search.get('max_peaks')} most prominent of "
@@ -249,7 +260,11 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
     if report.get("ok") and not gisaxs and report.get("procedure") != "geometry":
         lines += [section("Result summary", language), "", *("- " + line for line in result_lines(report, summary_word)), ""]
     if attention:
-        heading = "Orientation checks" if orientation_checks_only(report) else "Needs attention (answer, then run again)"
+        heading = "Needs attention (answer, then run again)"
+        if orientation_checks_only(report):
+            orientation = all(item.get("item") in {"orientation factor", "pole figure", "film absorption"}
+                              for item in attention)
+            heading = "Orientation checks" if orientation else "Checks of the results"
         lines += [section(heading, language), ""]
         for number, item in enumerate(attention, 1):
             option = OPTION_FLAGS.get(item.get("option") or "", "")
@@ -272,7 +287,9 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
     if report.get("ok") and gisaxs:
         lines += gisaxs_sections(report, language)
     elif report.get("ok") and report.get("procedure") != "geometry":
-        lines += [section("Peaks (radial I(q))", language), "", *_peak_table(report.get("peaks") or []), ""]
+        note = search_problem(report, summary_word) or (summary_word(EMPTY) if no_detection(report) else "")
+        rows = [note] if note else _peak_table(report.get("peaks") or [])
+        lines += [section("Peaks (radial I(q))", language), "", *rows, ""]
         search = report.get("peak_search") or {}
         if search.get("truncated"):
             lines += [f"The {search.get('max_peaks')} most prominent of {search.get('candidates')} candidate peaks "
@@ -482,6 +499,8 @@ def series_changes(start: dict, end: dict, tolerance: float = SAME_Q, *, display
     ``NEARBY_Q``) becomes one "moved?" row.  ``start`` / ``end``: "yes", "weak" or "—".
     With ``display=True``, q_text gives the q measurement in compact notation.
     """
+    if comparison_problem(start, end):
+        return []
     def pick(report: dict, weak: bool) -> list[dict]:
         return [
             peak for peak in report.get("peaks") or [] if peak.get("q")
@@ -544,6 +563,8 @@ def series_markdown(start: dict, end: dict, *, language: str = ENGLISH) -> str:
     """The start-versus-end comparison of a series as a Markdown section (empty without both reports)."""
     if not start.get("ok") or not end.get("ok"):
         return ""
+    if message := comparison_problem(start, end):
+        return message + "\n"
     def frames(report: dict) -> str:
         info = report.get("frames") or {}
         first, summed = int(info.get("first") or 1), int(info.get("summed") or 1)

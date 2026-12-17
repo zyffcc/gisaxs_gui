@@ -22,7 +22,7 @@ from src.gimap.features.assistant.application import (
     pipeline_markdown,
 )
 from src.gimap.features.assistant.infrastructure import LocalFileExplorer, McpDispatcher, serve_stdio
-from tests.assistant_fakes import FakeWorkbench, call
+from tests.assistant_fakes import FakeWorkbench, besides_refraction, call
 from tests.test_assistant_calibration import (
     ENERGY_KEV,
     POOR_AGBH,
@@ -74,7 +74,7 @@ def test_the_pipeline_finds_a_calibration_and_says_why_it_did_everything(tmp_pat
     catalog, workbench, calibrator = setup(tmp_path, notes="P03 GIWAXS, alpha_i = 0.2 deg")
     report = StandardPipeline(catalog, PipelineOptions(energy_kev=12.4, notes="P03 GIWAXS, alpha_i = 0.2 deg")).run()
 
-    assert report["ok"] and report["needs_attention"] == []
+    assert report["ok"] and besides_refraction(report) == []
     assert calibrator.calls == [("AgBH_00001.tif", "agbh", 12.4, None, None)]
     assert decision(report, "geometry")["decision"] == "calibrated from AgBH_00001.tif"
     assert decision(report, "geometry")["why"].startswith("good")
@@ -188,7 +188,7 @@ def test_the_baseline_is_an_optional_tool_and_every_other_tool_stays_available(t
     outcome = catalog.execute(call("run_standard_pipeline"))
     baseline = json.loads(outcome.content)
     assert not outcome.is_error and outcome.summary.startswith("baseline done")
-    assert baseline["ok"] and baseline["needs_attention"] == [] and "tables" not in baseline
+    assert baseline["ok"] and besides_refraction(baseline) == [] and "tables" not in baseline
     assert decision(baseline, "requested ring")["decision"] == "q ≈ 0.8 Å⁻¹"  # the user's ring, though not among the strongest
     assert any(abs(ring["q"] - 0.8) < 0.05 for ring in baseline["rings"])
     assert catalog.results.pipeline["tables"]["peaks"]  # the full tables stay in the results
@@ -224,13 +224,82 @@ def test_a_saved_poni_is_used_before_fitting_images_and_the_frames_energy_wins(t
     assert report["calibration_quality"]["assessment"].startswith("a saved calibration file")
 
 
+@pytest.mark.parametrize("energy", [None, 10.0])
+def test_energy_change_keeps_the_file_geometry_and_both_pixel_axes(tmp_path, energy):
+    catalog, bench, _ = setup(tmp_path)
+    text = (POOR_AGBH.replace("Distance: 0.1", "Distance: 1.00027")
+            .replace('"pixel1": 0.0001,', '"pixel1": 0.000125,')
+            .replace("Poni1: 0.025", "Poni1: 0.0194375").replace("Poni2: 0.02", "Poni2: 0.016025"))
+    poni = touch(bench.frame.parent / "beam.poni", text)
+    # This fake normally returns a hard-coded wavelength. Mirror Analyze's status for the report.
+    status = bench.status
+
+    def applied_status():
+        result = status()
+        if bench.geometry:
+            result["geometry"] = dict(bench.geometry, wavelength_A=bench.geometry["wavelength_angstrom"],
+                                      beam_center_px=[bench.geometry["beam_center_x_px"], bench.geometry["beam_center_y_px"]])
+        return result
+
+    bench.status = applied_status
+    options = PipelineOptions(energy_kev=energy, incidence_deg=.2, calibration=str(poni), stop_after_geometry=True)
+    report = StandardPipeline(catalog, options).run()
+    assert report["ok"]
+    applied = next(args for name, args, *_ in bench.calls if name == "use_geometry")
+    assert applied["distance_mm"] == pytest.approx(1000.27, abs=1e-10)
+    assert applied["beam_center_x_px"] == pytest.approx(160.25, abs=1e-10)
+    assert applied["beam_center_y_px"] == pytest.approx(155.5, abs=1e-10)
+    assert [applied["pixel_size_x_m"], applied["pixel_size_y_m"]] == pytest.approx([.0001, .000125])
+    assert applied["wavelength_angstrom"] == pytest.approx(12.398419843320026 / energy if energy else 1)
+    original = report["calibration"]
+    assert original["wavelength_angstrom"] == pytest.approx(1)
+    assert original["distance_mm"] == pytest.approx(1000.27, abs=1e-10)
+    assert original["beam_center_px"] == pytest.approx([160.25, 155.5], abs=1e-10)
+    assert original["pixel_size_um"] == pytest.approx([100, 125])
+    if energy:
+        from src.gimap.features.assistant.application import pipeline_markdown
+        assert "calibration λ 1 Å, applied λ 1.239842 Å" in pipeline_markdown(report)
+
+
+def test_batch_change_of_energy_preserves_pixel_axes_tilt_and_roll(tmp_path):
+    catalog, bench, _ = setup(tmp_path)
+    record = dict(from_file=True, source_image="beam.poni", energy_kev=12.398419843320026, wavelength_angstrom=1,
+                  distance_mm=1000.27, beam_center_px=[160.25, 155.5], pixel_size_um=[100, 125],
+                  sample_roll_deg=2.125, detector_tilt={"rot1_rad": .00245})
+    report = StandardPipeline(catalog, PipelineOptions(energy_kev=10, incidence_deg=.2, geometry=record,
+                                                       stop_after_geometry=True)).run()
+    assert report["ok"]
+    assert bench.geometry["wavelength_angstrom"] == pytest.approx(1.2398419843320026)
+    assert bench.geometry["incidence_deg"] == .2 and bench.geometry["sample_roll_deg"] == 2.125
+    assert bench.geometry["detector_tilt"] == record["detector_tilt"]
+    assert bench.geometry["pixel_size_y_m"] == pytest.approx(.000125)
+    assert record["wavelength_angstrom"] == 1
+
+
+@pytest.mark.parametrize("given", [10., None])
+def test_desktop_does_not_inherit_the_last_energy_when_a_local_file_can_be_read(tmp_path, given):
+    catalog, bench, _ = setup(tmp_path)
+    path = touch(bench.frame.parent / "beam.poni", POOR_AGBH)
+    status = bench.status
+    previous = 1. if given else 1.2398419843320026
+    note = "" if given else " (made at 12.3984 keV; the frame's 10 keV used)"
+    bench.status = lambda: dict(status(), geometry=bench.geometry or dict(resolved_by="matched", wavelength_A=previous),
+                                profile_source=f"automatic analysis: beam.poni{note} [{path}]")
+    options = PipelineOptions(energy_kev=given, incidence_deg=.2, confirm_external_calibration=True,
+                              stop_after_geometry=True)
+    report = StandardPipeline(catalog, options).run()
+    assert report["ok"] and bench.geometry is not None
+    assert bench.geometry["wavelength_angstrom"] == pytest.approx(1.2398419843320026 if given else 1.)
+    assert report["calibration"]["wavelength_angstrom"] == pytest.approx(1.)
+
+
 def test_a_saved_instrument_profile_is_kept(tmp_path: Path) -> None:
     workbench = FakeWorkbench()
     catalog = ToolCatalog(workbench, AnalysisGoals(goals=tuple(GOALS), permission=PERMISSION_AUTO), RunResults())
     report = StandardPipeline(catalog).run()
     assert report["ok"] and "kept the instrument profile" in decision(report, "geometry")["decision"]
     assert not any(step["tool"] == "find_calibration_files" for step in report["steps"])
-    assert report["needs_attention"] == []  # the profile has αi
+    assert besides_refraction(report) == []  # the profile has αi
 
 
 def test_set_frame_counts_from_the_end_and_never_sums_past_the_last_frame(tmp_path: Path) -> None:
@@ -253,7 +322,7 @@ def test_a_batch_summary_lists_lines_every_frame_shares(tmp_path: Path) -> None:
         catalog, _workbench, _calibrator = setup(tmp_path / name)
         reports.append(StandardPipeline(catalog, PipelineOptions(energy_kev=12.4, incidence_deg=0.2)).run())
     text = batch_markdown(reports)
-    assert "| film_00001_m01.nxs | OK | 248–257 of 257 |" in text
+    assert "| film_00001_m01.nxs | completed with checks | 248–257 of 257 |" in text  # the film's αc at αi = 0.2°
     assert "Lines at the same q" in text and "0.4" in text
 
 
@@ -294,7 +363,7 @@ def test_the_command_line_pipeline_analyses_real_images_end_to_end(tmp_path: Pat
     reports = analyse_frames([str(frame)], PipelineOptions(notes=notes, technique="giwaxs"), out, saved_profiles=False)
 
     report = reports[0]
-    assert report["ok"] and {item["item"] for item in report["needs_attention"]} == {"pole figure", "orientation factor"}
+    assert report["ok"] and {item["item"] for item in report["needs_attention"]} == {"refraction"}
     assert decision(report, "geometry")["decision"] == "calibrated from AgBH_00001.tif"
     assert decision(report, "technique")["why"].startswith("forced")
     assert report["measurement"] == "giwaxs" and report["geometry"]["incidence_deg"] == pytest.approx(0.2)
@@ -304,7 +373,7 @@ def test_the_command_line_pipeline_analyses_real_images_end_to_end(tmp_path: Pat
     folder = out / "P3HT_00012"
     for name in ("report.md", "report.json", "radial.csv", "qmap.png"):
         assert (folder / name).is_file(), name
-    assert "P3HT_00012.tif | completed with checks" in (out / "summary.md").read_text(encoding="utf-8")
+    assert "P3HT_00012.tif | completed with checks" in (out / "summary.md").read_text(encoding="utf-8")  # the film's αc
 
     # The same tools over MCP stdio, as Codex or Claude Code would call them.
     requests = [
@@ -328,7 +397,86 @@ def test_the_command_line_pipeline_analyses_real_images_end_to_end(tmp_path: Pat
     assert not answers[4]["result"]["isError"]
     pipeline = json.loads(answers[5]["result"]["content"][0]["text"])
     assert pipeline["ok"] and "tables" not in pipeline
-    assert {item["item"] for item in pipeline["needs_attention"]} == {"pole figure", "orientation factor"}
+    assert {item["item"] for item in pipeline["needs_attention"]} == {"refraction"}
     assert (tmp_path / "mcp_out" / "report.md").is_file() and len(pipeline["outputs"]) >= 4
     ring = json.loads(answers[6]["result"]["content"][0]["text"])
     assert not answers[6]["result"]["isError"] and ring["coverage"] > 0.5
+
+
+@pytest.mark.parametrize("energy", [None, 10.0])
+def test_exported_calibration_json_preserves_full_tilt_on_first_frame_and_reuse(tmp_path, energy):
+    import math
+    from src.gimap.features.calibration.bootstrap import create_headless_calibration
+    from src.gimap.features.calibration.domain.instrument_profile import calibration_poni_text
+    from src.gimap.features.calibration.domain.models import CalibrationCandidate, CalibrationResult
+    from src.gimap.features.calibration.infrastructure.adapters.serialization import save_calibration
+
+    catalog, bench, _ = setup(tmp_path)
+    catalog.calibrator = create_headless_calibration()
+    angles = (13.001254, -6.128374, .0123481)
+    candidate = CalibrationCandidate(
+        "agbh", 199.7281, 202.9514, 321.384061, matched_ring_count=6, rms_residual_px=.25,
+        confidence="High", tilt_refined=True, rot1_deg=angles[0], rot2_deg=angles[1], rot3_deg=angles[2],
+    )
+    result = CalibrationResult(
+        str(tmp_path / "standard.tif"), 12, 24, "abc", 12., 12.398419843320026 / 12., "Detector",
+        75e-6, 125e-6, candidate, [candidate], "2026-01-01T00:00:00Z", metadata={"image_shape": [400, 400]},
+    )
+    path = bench.frame.parent / "test.gimap-calibration.json"
+    save_calibration(result, path)
+    options = dict(incidence_deg=.2, energy_kev=energy, stop_after_geometry=True)
+    report = StandardPipeline(catalog, PipelineOptions(calibration=str(path) if energy else None, **options)).run()
+    assert report["ok"], report.get("attention")
+    original = report["calibration"]
+    applied = bench.geometry
+    assert original["rotations_deg"] == pytest.approx(angles, abs=1e-12)
+    assert applied.get("detector_tilt") == pytest.approx(original["detector_tilt"], rel=1e-14)
+    for i, angle in enumerate(angles, 1):
+        assert applied["detector_tilt"][f"rot{i}_rad"] == pytest.approx(math.radians(angle), abs=1e-14)
+    for source in (dict(geometry=original), dict(calibration=str(touch(tmp_path / "beam.poni", calibration_poni_text(result))))):
+        other, frame, _ = setup(tmp_path / ("batch" if "geometry" in source else "reference"))
+        check = StandardPipeline(other, PipelineOptions(**source, **options)).run()
+        assert check["ok"], check.get("attention")
+        for key in ("beam_center_x_px", "beam_center_y_px", "distance_mm", "wavelength_angstrom",
+                    "pixel_size_x_m", "pixel_size_y_m"):
+            assert frame.geometry[key] == pytest.approx(applied[key], rel=1e-12)
+        for key in ("rot1_rad", "rot2_rad", "rot3_rad", "poni1_m", "poni2_m", "distance_m"):
+            assert frame.geometry["detector_tilt"][key] == pytest.approx(applied["detector_tilt"][key], abs=1e-14)
+
+    # The same path may now hold a legacy record with no rotation keys.
+    candidate.tilt_refined = False
+    candidate.rot1_deg = candidate.rot2_deg = candidate.rot3_deg = 0.
+    save_calibration(result, path)
+    assert "rot1_deg" not in json.loads(path.read_text())["selected_candidate"]
+    catalog._tool_inspect_file(str(path))
+    assert not catalog.inspected_geometry(str(path)).get("detector_tilt")
+
+
+@pytest.mark.parametrize("kind", ["poni", "json", "batch", "search"])
+def test_unverified_geometry_stops_before_a_fallback_or_profile_write(tmp_path, kind):
+    from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS
+
+    catalog, bench, calibrator = setup(tmp_path)
+    record = dict(calibrator.calibrate("reference.tif", standard="agbh", energy_kev=12),
+                  insufficient_support=True, confidence="Unverified")
+    calibrator.calls.clear()
+    kwargs = {}
+    if kind == "batch":
+        kwargs["geometry"] = record
+    elif kind == "json":
+        path = touch(bench.frame.parent / "test.gimap-calibration.json", '{"format":"gimap-geometry-calibration"}')
+        calibrator.read_result = lambda _: record
+        kwargs["calibration"] = str(path)
+    else:
+        path = touch(bench.frame.parent / "standard.poni", f"# {UNVERIFIED_RINGS}\n{POOR_AGBH}")
+        if kind != "search":
+            kwargs["calibration"] = str(path)
+    report = StandardPipeline(catalog, PipelineOptions(incidence_deg=.2, **kwargs)).run()
+    assert not report["ok"] and not report["failed"]
+    assert any("Fewer than two rings" in item["why"] for item in report["needs_attention"])
+    assert not calibrator.calls and not bench.geometry
+    assert not any(c[0] == "use_geometry" for c in bench.calls)
+    if kind != "batch":
+        from src.gimap.features.assistant.application.models import ToolInputError
+        with pytest.raises(ToolInputError, match="Unverified geometry"):
+            catalog._geometry_values(dict(source="file", path=str(path)))

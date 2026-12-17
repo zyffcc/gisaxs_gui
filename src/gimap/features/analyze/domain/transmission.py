@@ -93,7 +93,7 @@ def reduce_transmission(
         curves.append(_profile(
             "azimuthal", f"I(χ), q = {low:.3f}–{high:.3f} Å⁻¹", "χ (°)", maps.chi_deg, image, ring,
             low=CHI_RANGE[0], high=CHI_RANGE[1], bins=int(round((CHI_RANGE[1] - CHI_RANGE[0]) / CHI_BIN_DEG)),
-            region={"q_window": (low, high)}, merge=False, counts=counts,
+            region={"q_window": (low, high), "chi_deg": CHI_RANGE}, merge=False, counts=counts,
         ))
     for index, region in enumerate(settings.regions):
         curves.extend(region_curves(

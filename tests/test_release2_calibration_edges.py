@@ -358,3 +358,214 @@ def test_an_older_file_with_less_in_it_reads_as_indices_and_is_written_with_the_
     written = json.loads((tmp_path / "again.json").read_text(encoding="utf-8"))
     assert written["metadata"]["center_convention"]["name"] == "index"
     assert written["selected_candidate"]["center_x_px"] == 182.25
+
+
+@pytest.mark.parametrize("recorded, expected", [(False, (300.4, 300.4)), (True, (450.6, 225.3))])
+def test_detected_rings_follow_the_recorded_profile_metric(window, tmp_path, recorded, expected):
+    result = _result(tmp_path / "frame.cbf", 400., 400.)
+    result.pixel_size_x_m, result.pixel_size_y_m = 75e-6, 150e-6
+    if recorded:
+        result.metadata["radial_profile_unit"] = "mean_pixel_pitch"
+    _show(window, result)
+    detected = next(patch for patch in window.axes.patches if patch.get_linestyle() == ":")
+    assert detected.center == (400.5, 400.5)
+    assert (detected.width, detected.height) == pytest.approx(expected)
+
+
+
+def test_manual_distance_updates_preview_and_saved_evidence_without_rounding_the_centre(window, tmp_path, monkeypatch):
+    from PyQt5.QtWidgets import QFileDialog
+    from src.gimap.features.calibration.application.headless import describe_calibration
+    from src.gimap.features.calibration.domain.instrument_profile import calibration_poni_text, calibration_source
+    from src.gimap.features.calibration.domain.models import CalibrationResult
+
+    result = _result(tmp_path / "frame.cbf", 122.456789, 234.987654)
+    fitted = result.selected_candidate
+    fitted.point_rms_px, fitted.initial_point_rms_px = 0.21, 1.0
+    original = fitted.center_x_px, fitted.center_y_px
+    _show(window, result)
+    window._set_running(False)
+    window.manual_refine_button.click()
+    window.manual_distance.setValue(1502.123)
+    assert window.result_labels["Distance"].text() == "1502.123 mm"
+    assert window.job_status.state_label.text() == "UNVERIFIED"
+    assert "Predicted rings" in window.overlay_legend.text() and "Matched" not in window.overlay_legend.text()
+    window.manual_distance.setValue(1500.)
+    assert window.result_labels["Confidence"].text() == "High"
+    assert window.result_labels["RMS residual"].text() == "0.21 px"
+    assert (fitted.center_x_px, fitted.center_y_px) == original
+    window.manual_distance.setValue(1502.)
+    assert window.result_labels["Distance"].text() == "1502 mm"
+    assert window.result_labels["Confidence"].text() == "Unverified"
+    assert window.result_labels["RMS residual"].text() == "—"
+    assert window.result_labels["Matched rings"].text() == "—"
+    assert window.result_group.title() == "Manual · 1502 mm"
+    assert window.candidate_table.item(0, 0).text() == "Manual"
+    assert window.candidate_table.item(0, 1).text() == "1502 mm"
+    assert window.candidate_table.item(0, 4).text() == "—"
+    assert "Manual" in window.stage_label.text() and "High" not in window.stage_label.text()
+    from src.gimap.app.presentation.i18n import apply_language
+    try:
+        apply_language("zh", [window])
+        assert window.candidate_table.item(0, 0).text() == "手动"
+        assert window.result_labels["Confidence"].text() == "未验证"
+        assert "1502 mm" in window.result_group.title()
+    finally:
+        apply_language("en", [window])
+    assert window.manual_distance.value() == 1502.
+    assert window.progress.value() == 0
+    path = tmp_path / "manual.json"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(path), ""))
+    window.export_result()
+    assert "1502 mm" in window.stage_label.text() and "Unverified" in window.stage_label.text()
+    payload = json.loads(path.read_text())
+    c = payload["selected_candidate"]
+    assert c["distance_mm"] == 1502. and (c["center_x_px"], c["center_y_px"]) == original
+    assert c["confidence"] == "Unverified" and c["rms_residual_px"] is None
+    assert c["matched_ring_count"] == 0 and not c["matched_rings"]
+    prior = payload["metadata"]["manual_geometry"]["prior_fit"]
+    assert prior["distance_mm"] == 1500 and prior["confidence"] == "High"
+    assert prior["matched_ring_count"] == 2 and prior["point_rms_px"] == .21
+    reopened = CalibrationResult.from_dict(payload)
+    assert reopened.to_dict()["metadata"]["manual_geometry"]["prior_fit"] == prior
+    assert describe_calibration(reopened)["rms_residual_px"] is None
+    assert "unverified" in calibration_poni_text(reopened)
+    assert "unverified" in calibration_source(reopened)
+    window.reset_manual_button.click()
+    assert window.result_labels["Confidence"].text() == "High"
+    assert window.result_labels["RMS residual"].text() == "0.21 px"
+    assert "manual_geometry" not in result.to_dict()["metadata"]
+    assert result.selected_candidate.distance_mm == 1500
+    window.import_result_from(str(path))
+    assert "Manual" in window.stage_label.text()
+    window.manual_refine_button.click()
+    window.manual_distance.setValue(1500.)
+    assert window.result_labels["Distance"].text() == "1500 mm"
+    assert window.prior_distance.isHidden()
+    assert window.result_labels["Confidence"].text() == "Unverified"
+    assert window.result_labels["RMS residual"].text() == "—"
+
+
+def test_reopening_legacy_manual_records_does_not_restore_stale_metrics(tmp_path):
+    from src.gimap.features.calibration.domain.models import CalibrationResult, MANUAL_REFINEMENT_WARNING
+
+    payload = _result(tmp_path / "frame.cbf", 100, 100).to_dict()
+    payload["selected_candidate"]["warnings"] = [MANUAL_REFINEMENT_WARNING]
+    restored = CalibrationResult.from_dict(payload)
+    changed = restored.selected_candidate
+    assert changed.confidence == "Unverified" and changed.rms_residual_px is None
+    assert not changed.matched_rings
+    assert "prior_fit" not in restored.to_dict()["metadata"]["manual_geometry"]
+
+
+def test_enter_confirms_a_manual_distance_without_starting_another_fit(window, tmp_path):
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtTest import QTest
+
+    _show(window, _result(tmp_path / "frame.cbf", 122.456789, 234.987654))
+    window._set_running(False)
+    window.manual_refine_button.click()
+    started = []
+    window.calibrate_button.clicked.disconnect()
+    window.calibrate_button.clicked.connect(lambda: started.append(True))
+    window.activateWindow()
+    window.calibrate_button.setDefault(True)
+    window.calibrate_button.setEnabled(True)
+    field = window.manual_distance
+    field.setFocus()
+    _settle(_app())
+    field.selectAll()
+    QTest.keyClicks(field, "1503.125")
+    QTest.keyClick(field, Qt.Key_Return)
+    assert not started
+    assert window.result_labels["Distance"].text() == "1503.125 mm"
+    assert window.candidate_table.item(0, 1).text() == "1503.125 mm"
+    QTest.mouseDClick(field.lineEdit(), Qt.LeftButton)
+    assert field.lineEdit().selectedText() == "1503.125"
+    for spin in (window.manual_x, window.manual_y):
+        spin.setFocus()
+        QTest.keyClick(spin, Qt.Key_Enter)
+    assert not started
+
+
+def test_revised_import_updates_the_selected_row_and_keeps_original_evidence(window, tmp_path, monkeypatch):
+    from PyQt5.QtWidgets import QFileDialog
+    from src.gimap.features.calibration.domain.manual_refinement import commit_manual_refinement
+
+    original = _result(tmp_path / "frame.cbf", 122.456789, 234.987654)
+    original.candidates.insert(0, _candidate(10., 20., 900.))
+    commit_manual_refinement(original, enabled=True, center_x_px=122.456789, center_y_px=234.987654, distance_mm=1502.)
+    record = tmp_path / "first.json"
+    JsonCalibrationStorageAdapter().save(original, record)
+    window.import_result_from(str(record))
+    assert window.candidate_table.currentRow() == 1
+    assert "1500 mm (superseded)" in window.prior_distance.text()
+    assert window.prior_distance.isVisible()
+    window.manual_refine_button.click()
+    window.manual_distance.setValue(1503.125)
+    path = tmp_path / "second.json"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(path), ""))
+    window.export_result()
+    assert window.candidate_table.item(1, 1).text() == "1503.125 mm"
+    assert "Read back" in window.stage_label.text() and "Unverified" in window.stage_label.text()
+    payload = json.loads(path.read_text())
+    assert payload["selected_candidate"] == payload["candidates"][1]
+    assert payload["selected_candidate"]["distance_mm"] == 1503.125
+    assert payload["metadata"]["manual_geometry"] == original.to_dict()["metadata"]["manual_geometry"]
+    assert payload["candidates"][0]["distance_mm"] == 900.
+    window.reset_manual_button.click()
+    assert window.result_labels["Distance"].text() == "1502 mm"
+    assert window.result_labels["Confidence"].text() == "Unverified"
+    window.import_result_from(str(path))
+    assert window.candidate_table.currentRow() == 1
+    assert window.result_labels["Distance"].text() == "1503.125 mm"
+    assert window.result_labels["Confidence"].text() == "Unverified"
+
+
+def test_manual_readback_rejects_a_different_distance_and_skips_poni(tmp_path):
+    from src.gimap.features.calibration.application.use_cases import ExportCalibration
+    from src.gimap.features.calibration.domain.manual_refinement import commit_manual_refinement
+
+    result = _result(tmp_path / "frame.cbf", 122.456789, 234.987654)
+    commit_manual_refinement(result, enabled=True, center_x_px=122.456789, center_y_px=234.987654, distance_mm=1502.)
+
+    class Changed(JsonCalibrationStorageAdapter):
+        def load(self, path):
+            assert path.suffix == ".json"
+            saved = super().load(path)
+            saved.selected_candidate.distance_mm += 1
+            return saved
+
+    export = ExportCalibration(Changed())
+    with pytest.raises(ValueError, match="saved calibration differs"):
+        export(result, tmp_path / "edited.json")
+    assert not (tmp_path / "edited.json").exists()  # a record that does not say what was selected is not left
+    export(result, tmp_path / "edited.poni")
+    assert "unverified" in (tmp_path / "edited.poni").read_text()
+
+
+def test_manual_readback_accepts_unset_statistics(tmp_path):
+    """NaN (an unset statistic) reads back as NaN: the same record, not a difference."""
+    from src.gimap.features.calibration.application.use_cases import ExportCalibration
+    from src.gimap.features.calibration.domain.manual_refinement import commit_manual_refinement
+
+    result = _result(tmp_path / "frame.cbf", 122.456789, 234.987654)
+    commit_manual_refinement(result, enabled=True, center_x_px=122.456789, center_y_px=234.987654, distance_mm=1502.)
+    result.selected_candidate.center_x_sigma_px = float("nan")
+    ExportCalibration(JsonCalibrationStorageAdapter())(result, tmp_path / "nan.json")
+    assert (tmp_path / "nan.json").exists()
+
+
+def test_old_record_with_detached_manual_selection_shows_both_geometries(window, tmp_path):
+    from src.gimap.features.calibration.domain.manual_refinement import commit_manual_refinement
+
+    result = _result(tmp_path / "frame.cbf", 100, 200)
+    commit_manual_refinement(result, enabled=True, center_x_px=100, center_y_px=200, distance_mm=1502.)
+    payload = result.to_dict()
+    payload["selected_candidate"]["distance_mm"] = 1503.
+    path = tmp_path / "legacy.json"
+    path.write_text(json.dumps(payload))
+    window.import_result_from(str(path))
+    assert window.candidate_table.currentRow() == 0
+    assert window.result_labels["Distance"].text() == "1503 mm"
+    assert [window.candidate_table.item(i, 1).text() for i in range(2)] == ["1503 mm", "1502 mm"]

@@ -32,6 +32,11 @@ from typing import Optional, Sequence
 
 import numpy as np
 
+# Two log10 intensities, each centred on a row mean. Each of the four
+# terms can contribute half a float32 epsilon of relative rounding.
+SINGLE_LOG_ROUNDOFF = 2 * np.finfo(np.float32).eps / np.log(10.0)
+BATCH_LOG_ROUNDOFF = 2e-7 / np.log(10.0)  # eight significant decimal digits
+
 COVERAGE = 0.95
 """A bin is compared when this share of the frames has data there."""
 ODD_RATIO = 5.0
@@ -67,21 +72,24 @@ class Comparable:
     columns: np.ndarray
     """Indices of the compared bins in the original grid."""
     shape_only: bool
+    log_roundoff: float = 0.0
 
 
 @dataclass(frozen=True)
 class OddFrame:
     row: int
-    z: float
+    z: Optional[float]
     """How far it is from both sides, in units of the series' movement per frame there (over the whole curve, or
     for a spike in its few most different bins)."""
-    q: float
+    q: Optional[float]
     """Where it differs most (the median q of its largest differences)."""
     narrow: bool
     """The difference sits in a few bins: probably the detector, not the sample."""
 
     @property
     def reason(self) -> str:
+        if self.q is None:
+            return "no finite positive intensity in the compared range"
         if self.narrow:
             return f"differs only near q {self.q:.4g}: probably the detector, not the sample"
         return f"differs from the frames before and after it ({self.z:.0f}× their step), most near q {self.q:.4g}"
@@ -101,25 +109,35 @@ def comparable(q, image, *, q_range: Optional[Sequence[float]] = None, coverage:
                shape_only: bool = True) -> Comparable:
     """``image``: ``(rows, len(q))`` intensities (NaN where a frame has no data)."""
     q = np.asarray(q, dtype=float)
+    single_precision = np.asarray(image).dtype == np.float32
     image = np.asarray(image, dtype=float)
     if image.ndim != 2 or image.shape[1] != q.size:
         raise ValueError("The curves must share one q grid: (frames, points).")
     with np.errstate(invalid="ignore", divide="ignore"):
-        log = np.where(image > 0, np.log10(image), np.nan)
+        log = np.where(np.isfinite(image) & (image > 0), np.log10(image), np.nan)
     inside = np.isfinite(q)
     if q_range is not None:
         low, high = sorted(float(value) for value in q_range)
         inside &= (q >= low) & (q <= high)
-    keep = inside & (np.mean(np.isfinite(log), axis=0) >= coverage)
+    measured = np.isfinite(log)
+    # A frame without any data in the range (a blank frame, a file missing) says nothing about which bins are
+    # measured: the share is taken over the other frames.
+    rows = measured[:, inside].any(axis=1)
+    share = measured[rows].mean(axis=0) if rows.any() else np.zeros(q.size)
+    keep = inside & (share >= coverage)
     if keep.sum() < 3:
         raise ValueError("Fewer than three q points have data in nearly every frame: widen the q range.")
     columns = np.flatnonzero(keep)
     log = log[:, columns]
+    # A missing bin can be filled from other curves. An entirely empty row has no measured shape.
+    empty = ~np.isfinite(log).any(axis=1)
     fill = np.nanmedian(log, axis=0)
     log = np.where(np.isfinite(log), log, fill)
+    log[empty] = np.nan
     level = log.mean(axis=1)
     x = log - level[:, None] if shape_only else log
-    return Comparable(x=x, q=q[columns], level=level, columns=columns, shape_only=shape_only)
+    return Comparable(x=x, q=q[columns], level=level, columns=columns, shape_only=shape_only,
+                      log_roundoff=SINGLE_LOG_ROUNDOFF if single_precision else 0.0)
 
 
 def _rms(values) -> float:
@@ -144,7 +162,7 @@ def _where(difference: np.ndarray, q: np.ndarray, count: int) -> tuple[np.ndarra
 
 
 def _odd_once(x: np.ndarray, q: np.ndarray, *, ratio: float, floor: float, neighbours: int,
-              spike: float) -> list[OddFrame]:
+              spike: float, roundoff: float) -> list[OddFrame]:
     """One look at every row of ``x`` (rows: positions in ``x``)."""
     rows = x.shape[0]
     jumps = np.abs(np.diff(x, axis=0))  # (rows - 1, bins): every step at every bin
@@ -162,7 +180,7 @@ def _odd_once(x: np.ndarray, q: np.ndarray, *, ratio: float, floor: float, neigh
         # the steps near the frame, without the two that touch it
         around = [j for j in range(max(0, row - neighbours - 1), min(rows - 1, row + neighbours + 1)) if j not in (row - 1, row)]
         movement = max(float(np.median(steps[around])) if around else typical, typical)
-        if distance / movement > ratio and distance > floor * typical:  # different over the whole curve
+        if distance / movement > ratio and distance > max(roundoff, floor * typical):  # different over the whole curve
             _top, where, narrow = _where(difference, q, count)
             found.append(OddFrame(row=int(row), z=float(distance / movement), q=where, narrow=narrow))
             continue
@@ -171,8 +189,9 @@ def _odd_once(x: np.ndarray, q: np.ndarray, *, ratio: float, floor: float, neigh
         moves = _rms(usual[top])  # how far those bins move per frame: over the series, and near the frame
         if around:
             moves = max(moves, float(np.median(np.sqrt(np.mean(jumps[np.ix_(around, top)] ** 2, axis=1)))))
-        score = _rms(both[top]) / max(moves, 1e-12)
-        if score > spike:  # a spike: a few bins far off both sides, the same way
+        amplitude = _rms(both[top])
+        score = amplitude / max(moves, 1e-12)
+        if amplitude > roundoff and score > spike:  # a spike: a few bins far off both sides, the same way
             found.append(OddFrame(row=int(row), z=float(score), q=where, narrow=narrow))
     return found
 
@@ -181,15 +200,27 @@ def odd_frames(data: Comparable, *, ratio: float = ODD_RATIO, floor: float = ODD
                neighbours: int = NEIGHBOURS, spike: float = SPIKE_RATIO) -> tuple[OddFrame, ...]:
     """Frames that match neither the frames before them nor those after them. An odd frame does not vote: the
     frames that had one among their neighbours are looked at again without it (``PASSES``)."""
-    x, rows = data.x, data.x.shape[0]
-    if rows < 4:
-        return ()
-    found: dict[int, OddFrame] = {}
+    roundoff = data.log_roundoff
+    valid = np.isfinite(data.level)
+    found = [OddFrame(int(row), None, None, False) for row in np.flatnonzero(~valid)]
+    # A missing curve is a break in acquisition. Never test a point against a neighbour across it.
+    edges = np.flatnonzero(np.diff(np.r_[False, valid, False]))
+    for start, end in edges.reshape(-1, 2):
+        if end - start >= 4:
+            run = _odd_run(data.x[start:end], data.q, ratio, floor, neighbours, spike, roundoff)
+            found.extend(replace(frame, row=int(start + frame.row)) for frame in run)
+    return tuple(sorted(found, key=lambda frame: frame.row))
+
+
+def _odd_run(x, q, ratio, floor, neighbours, spike, roundoff):
+    rows = len(x)
     kept = previous = np.arange(rows)
+    found = {}
     recent = None
     for _ in range(PASSES):
         frames = [replace(frame, row=int(kept[frame.row]))
-                  for frame in _odd_once(x[kept], data.q, ratio=ratio, floor=floor, neighbours=neighbours, spike=spike)]
+                  for frame in _odd_once(x[kept], q, ratio=ratio, floor=floor, neighbours=neighbours,
+                                         spike=spike, roundoff=roundoff)]
         if recent is not None:  # only a frame whose neighbours were left out can have changed
             place = {int(row): index for index, row in enumerate(previous)}
             frames = [frame for frame in frames
@@ -201,7 +232,7 @@ def odd_frames(data: Comparable, *, ratio: float = ODD_RATIO, floor: float = ODD
         kept = np.array([row for row in range(rows) if row not in found], dtype=int)
         if kept.size < 4:
             break
-    return tuple(found[row] for row in sorted(found))
+    return found.values()
 
 
 def principal(x, keep: Optional[Sequence[int]] = None, *, variance: float = 0.95, most: int = 10) -> Components:

@@ -2,7 +2,7 @@
 
 The curve for Fitting is written next to the data (``gimap_analysis/``). Raw data of a beamline are read-only
 for the people who measured them, so that folder often cannot be written. ``send_to_fitting`` then asks for
-another folder, as Export does — once: a folder a file was written into is kept for the session
+another folder — once: a folder a file was written into is kept for the session
 (``session_export_dir``) and the next curve goes there without a question. The status line says where the
 file is; so does Fitting's notice.
 
@@ -15,7 +15,7 @@ says why, and the next send asks anew.
 the same Send to Fitting. (This mixin stands before ``BatchWatchMixin`` among the page's bases, which had a
 ``fit_current`` of its own that knew no other folder.)
 
-``write_elsewhere(write, error)`` is for any file of the frame on screen that the data folder refuses: Export
+``write_elsewhere(write, error)`` is for any file of the frame on screen that the data folder refuses: automatic export
 can take the session's folder through it too.
 """
 
@@ -24,10 +24,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, Optional, TypeVar
 
+import numpy as np
 from PyQt5.QtWidgets import QFileDialog
 
-from src.gimap.app.presentation.i18n import trf
+from src.gimap.app.presentation.i18n import tr, trf
+from src.gimap.app.presentation.question_box import ACTION, REJECT, ask_choice
 
+from ...application import GIWAXS, TRANSMISSION, gisaxs_cut_tools as tools
 from ..texts import message_text
 
 SENT_ELSEWHERE = "Opened {name} in Fitting. The folder of the data cannot be written: the file is in {folder}"
@@ -84,10 +87,72 @@ class FitHandoverMixin:
             self._session_export_dir = folder
             return written, folder
 
+    def _band_handover_pending(self):
+        pending = getattr(self, "pending_calibration", None)
+        if pending and pending():
+            self._status(tr("Check the calibration and acquisition energy, then run analysis before using these curves."), "warning")
+            return True
+        ticket = getattr(self, "_analysis_ticket", None)
+        if self._failed:
+            if not self._needs_frame():
+                self._status(tr("The cut failed. Check the settings and run it again."), "error")
+            return True
+        if ticket is not None and self.tasks.is_pending(ticket):
+            self._status(tr("Wait for the current cut to finish."), "warning")
+            return True
+        return False
+
+    def _fit_band_candidate(self, selected):
+        """Only offer an unambiguous visible horizontal band. Never substitute a box or a line."""
+        visible = self._visible_cut_rows()
+        if selected and not selected.auto and selected in visible:
+            return selected if selected.kind == tools.HORIZONTAL else None
+        if "horizontal" in self._hidden_cuts:
+            shown = [r for r in visible if r.axis == "qy"]
+            if len(shown) == 1 and shown[0].kind == tools.HORIZONTAL:
+                return shown[0]
+        return None
+
+    def _use_fit_band(self, row, after=None):
+        geometry = self._cut_geometry()
+        if not geometry or not row or row.auto or row.kind != tools.HORIZONTAL or self._band_handover_pending():
+            return
+        vm = self.view_model
+        original = vm.state.analysis
+        candidate = original.reduction.curve(row.key)
+        if candidate is None or candidate.is_empty:
+            self._status(tr("No usable pixels in this band. Adjust its qz range first."), "warning")
+            return
+        edges = row.cut.qz
+        bounds = tools.range_to_unit(geometry, tools.UNIT_PIXEL, "qz", edges)
+        vm.set_horizontal_band(*bounds, qz=edges)
+        self._hidden_cuts.discard("horizontal")
+        self._hidden_cuts.add(row.key)  # keep the original band without plotting it twice
+        self._cut_table_state = None
+        self._pending_cut_key = "horizontal"
+
+        def checked(shown):
+            primary = shown.reduction.curve("horizontal") if shown.reduction else None
+            if (not primary or shown.path != original.path or shown.frame_index != original.frame_index
+                    or shown.summed_frames != original.summed_frames or shown.geometry != geometry
+                    or tuple(primary.region.get("qz_edges", ())) != edges
+                    or not all(np.array_equal(getattr(candidate, key), getattr(primary, key), equal_nan=True)
+                               for key in ("x", "intensity", "sigma", "pixels"))):
+                self._status(tr("The curve changed. Check the first cut before continuing."), "warning")
+                return
+            if after:
+                after()
+            else:
+                self._status(tr("The first cut now uses this band. The original copy is hidden."), "ok")
+
+        self.run_analysis(after_shown=checked)
+
     def send_to_fitting(self) -> None:
         """Send to Fitting: write the curve of the frame on screen and open it in Fitting ▸ Single analysis.
         Next to the data when that folder can be written, else in the session's folder (``write_elsewhere``)."""
-        if self._send_to_fitting is None:
+        if self._wait_for_angle() or self._band_handover_pending():
+            return
+        if self._send_to_fitting is None or not self._confirm_fit_cut():
             return
         model = self.view_model
         elsewhere: Optional[Path] = None
@@ -103,13 +168,43 @@ class FitHandoverMixin:
         except (ValueError, OSError, RuntimeError) as exc:
             self._status(trf("Could not open the curve in Fitting: {error}", error=message_text(exc)), "error")
             return
-        if elsewhere is None:
-            self._status(trf("Opened {name} in Fitting.", name=path.name), "ok")
-        else:
-            self._status(trf(SENT_ELSEWHERE, name=path.name, folder=path.parent), "ok")
+        opened = (trf("Opened {name} in Fitting.", name=path.name) if elsewhere is None else
+                  trf(SENT_ELSEWHERE, name=path.name, folder=path.parent))
+        self._status(" ".join(filter(None, (opened, self.fit_cut_note))), "ok")  # which cut, when others are on screen
+
+    _sends_giwaxs_curve = False
+    """Send I(q) was chosen once: Send to Fitting on a GIWAXS frame sends it from then on without the question."""
 
     def fit_current(self) -> None:
-        """The Fitting buttons of Analyze (module docstring): Send to Fitting."""
+        """Distinguish a diffraction peak search from writing I(q) for a particle model: asked until Send I(q) is
+        chosen once (Go to Peaks is a way to the peaks, not remembered)."""
+        model = self.view_model
+        analysis = model.state.analysis
+        if (analysis is not None and analysis.kind == GIWAXS and analysis.reduction is not None
+                and model.state.mode != TRANSMISSION and self._run_pipeline is not None
+                and self._send_to_fitting is not None and not self._sends_giwaxs_curve):
+            if self._band_handover_pending():
+                return
+            choice = ask_choice(
+                self, tr("GIWAXS analysis"), tr("Find diffraction peaks or send I(q) to a particle model?"),
+                [(tr("Go to Peaks"), ACTION), (tr("Send I(q)"), ACTION), (tr("Cancel"), REJECT)],
+                default=2, escape=2,
+                informative=tr("Go to Peaks opens Results to review peaks or run automatic analysis. "
+                               "Send I(q) writes a curve and a record in gimap_analysis next to the data. "
+                               "It can replace files with the same names."),
+            )
+            if choice not in (0, 1):
+                return
+            if (model.state.analysis is not analysis or model.current_path != analysis.path
+                    or self._band_handover_pending()):
+                self._status(tr("The frame changed. Check the current frame and try again."), "warning")
+                return
+            if choice == 0:
+                self.show_steps_action.setChecked(True)
+                self.show_curves_action.setChecked(True)
+                self._step_chosen("results")
+                return
+            self._sends_giwaxs_curve = True
         self.send_to_fitting()
 
 

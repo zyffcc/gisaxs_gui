@@ -4,9 +4,15 @@
 """
 import copy
 import json
+import logging
 import os
+import tempfile
 from typing import Dict, Any
 from PyQt5.QtCore import QObject, pyqtSignal
+
+from src.gimap.integrations.state.user_store import replace_file, set_aside
+
+logger = logging.getLogger(__name__)
 
 
 def shape_block_name(shape: str) -> str:
@@ -57,6 +63,8 @@ class ModelParametersManager(QObject):
         
         # 参数存储
         self._parameters = {}
+        self._unread = None
+        """The bytes of a file that could not be read: kept as .damaged-… at the first save, never on reading."""
         
         # 加载参数
         self.load_parameters()
@@ -65,15 +73,25 @@ class ModelParametersManager(QObject):
         """加载模型参数"""
         try:
             if os.path.exists(self.config_file):
-                with open(self.config_file, 'r', encoding='utf-8') as f:
+                # utf-8-sig: a file saved by Windows Notepad starts with a byte-order mark
+                with open(self.config_file, 'r', encoding='utf-8-sig') as f:
                     self._parameters = json.load(f)
                 return True
             else:
                 # 创建默认参数
                 self._create_default_parameters()
                 return self.save_parameters()
-        except Exception as e:
-            print(f"Failed to load model parameters: {e}")
+        except ValueError as e:  # a damaged file: the defaults in memory, the file kept aside at the first save
+            try:
+                with open(self.config_file, 'rb') as f:
+                    self._unread = f.read()
+            except OSError:
+                self._unread = None
+            logger.warning("Could not read the model parameters %s (%s); defaults in use", self.config_file, e)
+            self._create_default_parameters()
+            return False
+        except Exception as e:  # e.g. no permission: the file stays as it is
+            logger.warning("Could not read the model parameters %s: %s; defaults in use", self.config_file, e)
             self._create_default_parameters()
             return False
     
@@ -82,12 +100,27 @@ class ModelParametersManager(QObject):
         try:
             # 确保目录存在
             os.makedirs(os.path.dirname(self.config_file), exist_ok=True)
+            if self._unread is not None:  # the file that could not be read, still as it was: kept as .damaged-…
+                with open(self.config_file, 'rb') as f:
+                    unchanged = f.read() == self._unread
+                if unchanged and set_aside(self.config_file) is None:
+                    raise OSError("the model parameters that could not be read could not be kept aside")
+                self._unread = None
             
-            with open(self.config_file, 'w', encoding='utf-8') as f:
-                json.dump(self._parameters, f, indent=4, ensure_ascii=False)
+            # A temporary file that replaces the parameters: a crash while writing leaves the last ones.
+            handle, temporary = tempfile.mkstemp(prefix=".model_parameters.", suffix=".json",
+                                                 dir=os.path.dirname(self.config_file) or ".")
+            try:
+                with os.fdopen(handle, 'w', encoding='utf-8') as f:
+                    json.dump(self._parameters, f, indent=4, ensure_ascii=False)
+                replace_file(temporary, self.config_file)
+            except BaseException:
+                if os.path.exists(temporary):
+                    os.remove(temporary)
+                raise
             return True
         except Exception as e:
-            print(f"Failed to save model parameters: {e}")
+            logger.warning("Could not save the model parameters %s: %s", self.config_file, e)
             return False
     
     def _create_default_parameters(self):

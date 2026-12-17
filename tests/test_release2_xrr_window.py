@@ -24,6 +24,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import numpy as np
 import pytest
+from PyQt5.QtTest import QTest
 from matplotlib.backend_bases import MouseEvent
 from PyQt5.QtCore import QCoreApplication, QEvent
 from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
@@ -456,6 +457,12 @@ def test_the_image_centre_is_the_middle_of_the_frame_as_drawn(shape, shown, inde
         dialog._on_inspected(_inspection(shape=shape))
         assert dialog.geometry_sources()["center_x"] == dialog.geometry_sources()["center_y"] == "image center"
         assert (dialog.center_x_spin.value(), dialog.center_y_spin.value()) == shown == (shape[1] / 2, shape[0] / 2)
+        # the same value typed by the person is entered, not the image centre any more; tabbing through is not
+        edit = dialog.center_y_spin.lineEdit()
+        edit.selectAll()
+        QTest.keyClicks(edit, dialog.center_y_spin.cleanText())
+        assert dialog.geometry_sources()["center_y"] == "typed" and dialog.center_y_spin.value() == shown[1]
+        assert dialog.geometry_sources()["center_x"] == "image center"
         geometry = dialog._geometry()
         # The point the former window used: ((columns - 1) / 2, (rows - 1) / 2) as indices.
         assert (geometry.beam_center_x_px, geometry.beam_center_y_px) == index == ((shape[1] - 1) / 2, (shape[0] - 1) / 2)
@@ -844,7 +851,7 @@ def test_the_public_agbh_calibration_reads_the_same_in_calibration_analyze_and_x
         assert page.tasks.wait(120)
         analysis = page.view_model.state.analysis.geometry
         assert (analysis.beam_center_x_px, analysis.beam_center_y_px) == saved
-        assert page.center_button.text() == f"Beam {saved[0]:.4f}, {saved[1]:.4f} px · profile"
+        assert page.center_button.text() == f"Beam {saved[0]:.4f}, {saved[1]:.4f} px\nprofile"
         assert (f"{analysis.beam_center_x_px:.2f}", f"{analysis.beam_center_y_px:.2f}") == shown
         # The settings other tools read still hold the calibration's own numbers.
         assert (

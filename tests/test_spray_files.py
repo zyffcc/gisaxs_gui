@@ -87,6 +87,7 @@ def test_the_example_run_says_all_that_is_needed(example) -> None:
     assert found.ready and not found.live and len(found.frames) == len(example_run.schedule()) == 36
     assert found.geometry.profile == "geometry.poni" and found.geometry.energy_kev == pytest.approx(10.0, rel=1e-6)
     assert found.pulse_file == "spray_log.csv" and len(found.pulses.times) == example_run.PULSES
+    assert found.first_frame_end is not None and found.first_frame_end < found.pulses.times[0]
     assert found.before_first_pulse == 8  # two frames of the bare substrate at four angles
     again = example_run.write_example(example.parent)
     assert again == str(example)  # made once
@@ -306,6 +307,46 @@ def test_the_rows_next_to_the_horizon_do_not_reach_the_network(example, tmp_path
 # -- records -----------------------------------------------------------------------------------------------------------------------
 
 
+def test_delayed_recovery_writes_the_same_complete_record_as_a_writable_folder(tmp_path) -> None:
+    from src.gimap.features.prediction.application.analysis import Analysis
+    from src.gimap.features.prediction.application.record_keeper import RecordKeeper
+    from tests.test_spray_run import NETWORK, Workers, drive as finish_steps, overview
+
+    target = tmp_path / "records"
+    blocked = tmp_path / "unavailable"
+    blocked.write_bytes(b"keep")
+    direct, retry = (RecordKeeper(LocalRecords(), parent) for parent in (target, blocked))
+    run = Analysis(overview(6, pulses=(10.0, 13.5), before=2), RunSettings(), NETWORK, Workers(), direct)
+    finish_steps(run)
+    run.stop()
+    entries = [json.loads(line) for line in (direct.folder / "run.jsonl").read_text(encoding="utf-8").splitlines()]
+    retry.start(entries[0])
+    for entry in entries[1:-1]:
+        retry.write(entry)
+    retry.finish(run.run)
+    assert retry.problem
+    retry.move_to(blocked)
+    assert retry.problem and blocked.read_bytes() == b"keep"
+    retry.move_to(target)
+    assert not retry.problem and direct.folder != retry.folder
+    for name in ("run.jsonl", "states.csv"):
+        assert (direct.folder / name).read_bytes() == (retry.folder / name).read_bytes()
+
+
+def test_table_publish_failure_preserves_existing_table(tmp_path, monkeypatch) -> None:
+    path = tmp_path / "values.csv"
+    path.write_bytes(b"prior values")
+
+    def denied(self, destination):
+        assert self.parent == tmp_path and destination == path
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(Path, "replace", denied)
+    with pytest.raises(PermissionError, match="locked"):
+        LocalRecords().write_table(path, [], ["value"], [["new"]])
+    assert path.read_bytes() == b"prior values" and list(tmp_path.iterdir()) == [path]
+
+
 def test_a_record_folder_is_never_reused_and_a_table_is_readable(tmp_path) -> None:
     records = LocalRecords()
     first, second = (records.open(tmp_path / "gimap_analysis", {"type": "run"}) for _ in range(2))
@@ -436,3 +477,183 @@ def test_the_processes_read_rank_and_fit_side_by_side(example, tmp_path) -> None
     finally:
         workers.shutdown()
     assert not any(runner.alive for runner in runners)
+
+
+def test_relocation_keeps_a_complete_copy_and_marks_only_the_interrupted_record(tmp_path):
+    from src.gimap.features.prediction.application.analysis import Analysis
+    from src.gimap.features.prediction.application.record_keeper import RecordKeeper
+    from tests.test_spray_run import NETWORK, Workers, drive as finish_steps, overview
+
+    old, new, archive = (tmp_path / name for name in ("old", "new", "archive"))
+    keeper = RecordKeeper(LocalRecords(), old)
+    run = Analysis(overview(6, pulses=(10.0, 13.5), before=2), RunSettings(), NETWORK, Workers(), keeper)
+    finish_steps(run)
+    first = keeper.folder
+    prefix = (first / "run.jsonl").read_bytes()
+    keeper.move_to(first.parent)
+    assert keeper.folder == first
+    keeper.move_to(new)
+    second = keeper.folder
+    assert (second / "run.jsonl").read_bytes() == prefix
+    assert not (first / "states.csv").exists()
+    assert json.loads((first / "run.jsonl").read_bytes()[len(prefix):]) == {"type": "relocated"}
+    run.stop()
+    keeper.move_to(archive)
+    for name in ("run.jsonl", "states.csv"):
+        assert (second / name).read_bytes() == (keeper.folder / name).read_bytes()
+
+
+def test_failed_relocation_keeps_the_working_destination(tmp_path):
+    from src.gimap.features.prediction.application.record_keeper import RecordKeeper
+    from tests.test_spray_run import Records
+
+    records = Records()
+    keeper = RecordKeeper(records, tmp_path / "working")
+    keeper.start({"type": "run"})
+    keeper.write({"type": "state", "number": 1})
+    old = keeper.folder
+    records.broken.add(tmp_path / "blocked")
+    assert keeper.move_to(tmp_path / "blocked")
+    assert keeper.folder == old and not keeper.problem
+    keeper.write({"type": "state", "number": 2})
+    assert [row["type"] for row in records.lines[old]] == ["run", "state", "state"]
+    keeper.move_to(tmp_path / "saved")
+    assert records.lines[keeper.folder] == records.lines[old][:3]
+
+
+def test_relocation_keeps_the_completed_pair_after_a_failed_copy(tmp_path, monkeypatch):
+    from src.gimap.features.prediction.application.analysis import Analysis
+    from src.gimap.features.prediction.application.record_keeper import RecordKeeper
+    from tests.test_spray_run import NETWORK, Workers, drive as finish_steps, overview
+
+    writer = LocalRecords()
+    keeper = RecordKeeper(writer, tmp_path / "direct")
+    analysis = Analysis(overview(6, pulses=(10.,), before=2), RunSettings(), NETWORK, Workers(), keeper)
+    finish_steps(analysis)
+    analysis.stop()
+    first = keeper.folder
+    with monkeypatch.context() as patch:
+        def full(*_args):
+            raise OSError("no space")
+        patch.setattr(writer, "write_table", full)
+        assert "no space" in keeper.move_to(tmp_path / "full")
+        assert keeper.folder == first and not keeper.problem
+    keeper.move_to(tmp_path / "another")
+    for name in ("run.jsonl", "states.csv"):
+        assert (first / name).read_bytes() == (keeper.folder / name).read_bytes()
+
+@pytest.mark.parametrize("given", [None, 0, float("nan"), -2.])
+def test_bad_exposure_is_flagged_even_if_the_fallback_matches_the_neighbor(given):
+    from types import SimpleNamespace
+    from src.gimap.features.prediction.application.record import image_entry
+    from src.gimap.features.prediction.infrastructure.payloads import facts_to_dict
+    from src.gimap.features.prediction.domain.run import FrameFacts
+    source = SimpleNamespace(metadata={"exposure_time_s": given})
+    frame = frames.facts(source, "second.edf", .4, digest=False)
+    valid = FrameFacts("first.edf", .4, "header", 1., 9.)
+    assert FrameFacts(**facts_to_dict(frame)) == frame
+    summary = image_entry((valid, frame))
+    assert summary["exposure_s"] is None and summary["used_exposure_s"] == 2.
+    assert summary["assumed_frames"] == 1
+    assert [f["exposure_source"] for f in summary["frames"]] == ["metadata", "assumed_1s"]
+    assert summary["end_span_s"] is None
+
+
+def test_copy_with_only_whole_seconds_cannot_move_sample_frames_into_the_bare_reference():
+    from types import SimpleNamespace
+    from src.gimap.shared.events import stamp_seconds
+    from src.gimap.features.prediction.domain.run import Pulses
+
+    base = "2024-06-08T10:12:"
+    paths = ("start", "bare", "sample", "end")
+    clocks = dict(zip(paths, ["02.88", "03.12", "03.67", "04.27"]))
+    def read(path):
+        value = clocks[path]
+        return SimpleNamespace(metadata={"timestamp": base + value[:2], "file_time": base + value})
+
+    folder = LocalRunFolder(None, read)
+    pulse = Pulses((stamp_seconds(base + "03.50"),))
+    assert folder._before(paths, pulse) == (2, False)
+    # A frame known only to the second of the pulse is not taken for the substrate; the frames before it are.
+    clocks["sample"] = "03"
+    assert folder._before(paths, pulse) == (2, True)
+    clocks["sample"] = "03.67"
+    assert folder._before(paths, pulse) == (2, False)
+    def copied(path):
+        return SimpleNamespace(metadata={"timestamp": base + clocks[path][:2], "file_time": base + "56.42"})
+    folder = LocalRunFolder(None, copied)
+    assert folder._before(paths, pulse) == (1, True)
+    assert folder._before(paths, Pulses((stamp_seconds(base + "03"),))) == (1, True)
+    assert folder._before(("start", "end"), pulse) == (1, False)
+    assert folder._before(("bare", "sample", "end"), pulse) == (0, True)
+
+
+def test_frames_sharing_the_whole_second_of_the_first_pulse_follow_the_numbers_of_their_names(tmp_path):
+    from types import SimpleNamespace
+    from src.gimap.shared.events import stamp_seconds
+    from src.gimap.features.prediction.domain.run import Pulses
+
+    base = "2024-06-08T10:12:"
+    seconds = {2: "01", 3: "02", 4: "03", 5: "03", 10: "03", 11: "04"}  # img_10 was taken after img_5
+    for number in seconds:
+        (tmp_path / f"img_{number}.edf").write_bytes(b"")
+    paths = frames.list_frames(tmp_path)
+    assert [Path(path).stem for path in paths] == ["img_2", "img_3", "img_4", "img_5", "img_10", "img_11"]
+    read = lambda path: SimpleNamespace(metadata={"timestamp": base + seconds[int(Path(path).stem[4:])]})
+    folder = LocalRunFolder(None, read)
+    assert folder._before(paths, Pulses((stamp_seconds(base + "03.40"),))) == (2, True)
+    assert folder._before(paths, Pulses((stamp_seconds(base + "04.40"),))) == (5, True)
+    assert folder._before(paths, Pulses((stamp_seconds(base + "05.40"),))) == (6, False)
+
+
+def test_log_arriving_ahead_of_the_frames_rechecks_only_ready_exposures(example, tmp_path):
+    run = copied(example, tmp_path / "run", range(1, 7))
+    folder = LocalRunFolder(None)
+    initial = replace(folder.overview(str(run), time.time()), live=True)
+    assert initial.before_first_pulse == 6
+    copied(example, run, range(7, 11))
+    ready = frames.list_frames(str(run))
+    # More files can be on disk than the watcher has verified.
+    pending = folder.pulses(initial, ready[:7])
+    assert pending.pulse_timing(7) == "waiting"
+    assert pending.before_first_pulse == 7
+    assert folder.pulses(pending, ready[:7]) is pending
+    final = folder.pulses(pending, ready)
+    assert final.before_first_pulse == 8 and final.pulse_timing(10) == ""
+    assert folder.pulses(final, ready) is final
+
+
+@pytest.mark.parametrize("stamp,written,expected", [
+    ("01", "01.780", "file_time"), ("01", "04", "timestamp"),
+    ("01", "", "timestamp"), ("", "02", "file_time"), ("", "", None),
+])
+def test_end_time_source_survives_process_and_record(stamp, written, expected):
+    from types import SimpleNamespace
+    from src.gimap.features.prediction.application.record import frame_entry
+    from tests.test_spray_run import cells
+    base = "2024-01-03T11:23:"
+    meta = {"timestamp": base + stamp if stamp else "", "file_time": base + written if written else ""}
+    frame = frames.facts(SimpleNamespace(metadata=meta), "image.edf", .4, digest=False)
+    item = replace(cells("image.edf"), frames=(frame,))
+    entry = frame_entry(cells_from_dict(cells_to_dict(item), np.float32).frames[0])
+    assert entry["end_time_source"] == expected
+    assert entry["end_time"] == frames.frame_time(meta)
+
+
+def test_reference_worker_keeps_all_exposures_in_a_same_angle_group(monkeypatch):
+    from src.gimap.features.prediction.domain.run import BareFrames
+    from tests.test_spray_run import cells
+
+    def read(path, geometry, mask):
+        return cells(path).frames[0], np.ones((5, 5)), np.ones((5, 5), dtype=bool), {}
+
+    monkeypatch.setattr(worker._READER, "read", read)
+    monkeypatch.setattr(worker._READER, "cells", lambda facts, *args: cells(Path(facts.path).name))
+    monkeypatch.setattr(worker, "shadow", lambda total, valid: ~valid)
+    paths = [f"example{i:02d}.edf" for i in range(21)]
+    result = worker.prepare_run({"frames": paths, "geometry": {}, "mask": ""}, lambda *_: None, lambda: False)
+    assert not result["failed"] and len(result["angles"]) == 1
+    bare = BareFrames()
+    assert bare.add(cells_from_dict(result["angles"][0]["cells"]))
+    assert bare.count(.4) == 21
+    assert [Path(f.path).name for f in bare.frames_at(.4)] == paths

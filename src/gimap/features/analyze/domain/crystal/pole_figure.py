@@ -12,7 +12,9 @@ unmeasured bins do not enter the fit; the oriented fraction 1 − φ and the Her
 distribution include them as the model fills them. Errors: the covariance (JᵀJ)⁻¹ scaled by max(1, χ²_red) (as
 (7.12)); the errors of derived quantities (oriented fraction, FWHM of a Maier–Saupe fit, f, the 2D order) by
 linear propagation through the numerical Jacobian. They are statistical: the background b, the model and the
-window are taken as exact.
+window are taken as exact. The χ²_red reported and judged (``quality_reasons``) adds a relative systematic error to σ,
+σ_sys = ``SYSTEMATIC_FLOOR`` · N_total (N_total the bin's density before the background is subtracted); the fit's
+weights and the scale of its covariance use σ alone.
 """
 
 from __future__ import annotations
@@ -33,6 +35,11 @@ MIN_BINS = 8
 FWHM_BOUNDS = (0.3, 150.0)
 M_BOUNDS = (-60.0, 60000.0)
 CHI_MAX = 90.0
+SYSTEMATIC_FLOOR = 0.02
+"""Relative systematic error of the corrected ring intensity per 1° bin (flat field, polarisation, absorption and
+solid-angle corrections): added in quadrature to σ in the χ²_red of the orientation fits, which decides whether a fit
+describes its profile (Physics and Methods 7.11). It scales with the total intensity, the background included. The
+fits' weights, their errors and the model selection use σ alone."""
 """The input already has the exit-angle exclusion. An explicit polar-angle limit can narrow it further."""
 START_WIDTHS = (4.0, 15.0, 45.0)
 """Further starting FWHMs (°) of the fit."""
@@ -63,6 +70,11 @@ class PoleProfile:
     def coverage(self) -> float:
         return float(self.measured.mean())
 
+    def gate_sigma(self, floor: float = SYSTEMATIC_FLOOR) -> np.ndarray:
+        """σ of the χ²_red judged: σ with ``floor`` times the bin's total density (background included) in quadrature."""
+        total = np.maximum(self.value + self.background * np.sin(np.radians(self.chi)), 0.0)
+        return np.sqrt(self.sigma ** 2 + (floor * total) ** 2)
+
     def herman_measured(self) -> Optional[float]:
         """f from the measured bins. Negative net counts are retained after background subtraction."""
         return measured_hermans(self.chi[self.measured], self.value[self.measured])[0]
@@ -91,6 +103,8 @@ class PoleFit:
     converged: bool = False
 
     chi_max: float = CHI_MAX
+    chi2_red_statistical: float = math.nan
+    """χ²_red with σ alone (it scales the covariance); ``chi2_red`` adds ``SYSTEMATIC_FLOOR``."""
 
     @property
     def measured_bins(self):
@@ -144,7 +158,8 @@ class PoleFit:
             "model": self.model, "ok": self.ok, "message": self.message,
             "values": dict(self.values), "errors": dict(self.errors), "fixed": list(self.fixed),
             "at_bound": list(self.at_bound), "converged": self.converged, "quality_reasons": list(self.quality_reasons),
-            "reduced_chi2": self.chi2_red, "points": self.points,
+            "reduced_chi2": self.chi2_red, "reduced_chi2_statistical": self.chi2_red_statistical,
+            "relative_systematic_floor": SYSTEMATIC_FLOOR, "points": self.points,
             "coverage": None if profile is None else float(self.measured_bins.mean()),
             "weighted_coverage": self.weighted_coverage,
             "herman_measured": self.measured_moment[0], "herman_measured_err": self.measured_moment[1],
@@ -281,6 +296,7 @@ def fit_pole_figure(profile: PoleProfile, model: str = GAUSSIAN, *, chi0_deg: Op
         return PoleFit(False, model, "the fit failed from every start", profile, chi_max=chi_max)
     dof = max(1, len(data) - len(free))
     chi2_red = float(np.sum(solution.fun ** 2) / dof)
+    judged = float(np.sum((solution.fun * error / profile.gate_sigma()[measured]) ** 2) / dof)  # with the systematic error
     values = values_of(solution.x)
     try:
         # Scale columns before inversion. The count scale and the fraction can
@@ -343,7 +359,9 @@ def fit_pole_figure(profile: PoleProfile, model: str = GAUSSIAN, *, chi0_deg: Op
     if at_bound:
         message = (message + "; " if message else "") + "at its bound: " + ", ".join(at_bound)
     return PoleFit(True, model, message, profile, {k: float(v) for k, v in values.items()}, errors, fixed,
-                   chi2_red, int(len(data)), grid, curve, tuple(at_bound), bool(solution.success), chi_max)
+                   judged, int(len(data)), grid, curve, tuple(at_bound), bool(solution.success), chi_max,
+                   chi2_red_statistical=chi2_red)
 
 
-__all__ = ["BINS", "GAUSSIAN", "MAIER_SAUPE", "PoleFit", "PoleProfile", "fit_pole_figure", "fold_profile"]
+__all__ = ["BINS", "GAUSSIAN", "MAIER_SAUPE", "PoleFit", "PoleProfile", "SYSTEMATIC_FLOOR", "fit_pole_figure",
+           "fold_profile"]

@@ -30,6 +30,7 @@ def _guided(busy: bool = False):
             self.results, self.questions, self.progress_panel = _Hidden(), _Hidden(), _Hidden()
             self.progress_panel.save_button = SimpleNamespace(setEnabled=lambda _on: None)
             self.said = []
+            self._expired = False
 
         def _busy(self):
             return busy
@@ -48,7 +49,7 @@ def test_the_reports_of_a_removed_file_are_forgotten(tmp_path) -> None:
 
     guided = _guided()
     shown, other = tmp_path / "a.tif", tmp_path / "b.tif"
-    guided.report = {"frame": str(shown)}
+    guided.report = {"frame": str(shown), "ok": True, "procedure": "giwaxs"}
     guided._shown_path = frame_key(shown)
     guided._reports[frame_key(other)] = ({"frame": str(other)}, None)
     guided.file_removed(str(other))

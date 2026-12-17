@@ -1,6 +1,6 @@
 """Static layout of the Compare page (behaviour in ``presentation/page.py``).
 
-A command bar — Add ▾, what is loaded, Save ▾ — then the steps Series → Compare → Results on the left
+A command bar — Add ▾, what is loaded, Export Results ▾ — then the steps Series → Compare → Results on the left
 and three plots on the right: how far every series has changed frame by frame, their paths through
 the two main changes, and the end state of each (an empty state with Add Series until there is a
 comparison). A status line closes the page.
@@ -211,6 +211,12 @@ class ComparePageView:
         self.import_job.set_actions_visible(pause=False, details=False)
         self.import_job.hide()
         root.addWidget(self.import_job)
+        self.restore_note = QLabel("", page)
+        self.restore_note.setTextFormat(Qt.PlainText)
+        self.restore_note.setWordWrap(True)
+        self.restore_note.setProperty("gimapRole", "warning")
+        self.restore_note.hide()
+        root.addWidget(self.restore_note)
         row = QHBoxLayout()
         self.status_label = QLabel("", page)
         self.status_label.setObjectName("compareStatus")
@@ -246,14 +252,17 @@ class ComparePageView:
         self.add_store_action = menu.addAction("Results Database…")
         self.add_store_action.setToolTip("A series Analyze recorded in a results database (gimap_series.sqlite): every "
                                          "frame's curve, without its frames")
+        self.sputter_action = menu.addAction("Compare Sputter Results…")
+        self.sputter_button = QToolButton(bar)
+        self.sputter_button.setDefaultAction(self.sputter_action)
         self.add_button.setMenu(menu)
         self.chip = QLabel("", bar)  # what is loaded; empty without a series (the empty state says what to do)
         self.chip.setObjectName("compareChip")
         self.chip.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.save_button = QToolButton(bar)
         self.save_button.setObjectName("compareSave")
-        self.save_button.setText("Save")
-        self.save_button.setToolTip("Save the tables (CSV with a JSON record) or the plots")
+        self.save_button.setText("Export Results")
+        self.save_button.setToolTip("Export tables (CSV and JSON) or plots. To keep the project, use File → Save Project As…")
         self.save_button.setPopupMode(QToolButton.InstantPopup)
         menu = QMenu(self.save_button)
         self.save_series_action = menu.addAction("Table of Every Series…")
@@ -267,6 +276,15 @@ class ComparePageView:
         self.save_button.setMenu(menu)
         self.save_button.hide()  # shown once there is a comparison
         row.addWidget(self.add_button)
+        row.addWidget(self.sputter_button)
+        self.q_unit_button = QToolButton(bar)
+        self.q_unit_button.setObjectName("compareMissingUnits")
+        self.q_unit_button.setText("Set q Units")
+        self.q_unit_button.setToolTip("Only for files without a q unit. Units stated in the files are kept.")
+        self.q_unit_button.setPopupMode(QToolButton.InstantPopup)
+        self.q_unit_button.setMenu(QMenu(self.q_unit_button))
+        self.q_unit_button.hide()
+        row.addWidget(self.q_unit_button)
         row.addWidget(self.chip, 1)
         row.addWidget(self.save_button)
         return bar
@@ -371,11 +389,10 @@ class ComparePageView:
         self.end_spin.setObjectName("compareEndFrames")
         self.end_spin.setRange(1, 1000)
         self.end_spin.setValue(10)
-        self.end_spin.setPrefix("last ")
         self.end_spin.setSuffix(" frames")
         self.end_spin.setMaximumWidth(160)
-        self.end_spin.setToolTip("The end state of a series: the mean of its last frames (odd frames left out)")
-        form.addRow("End state", self.end_spin)
+        self.end_spin.setToolTip("Average up to this many frames at each end, excluding odd frames.")
+        form.addRow("Start and end", self.end_spin)
         layout.addLayout(form)
         self.shape_check = QCheckBox("Compare the shape only", parent)
         self.shape_check.setObjectName("compareShapeOnly")
@@ -384,9 +401,22 @@ class ComparePageView:
             "Each frame's mean level removed: a brighter beam, a thicker film or a longer exposure is not a new "
             "structure. Off: the overall intensity counts too")
         layout.addWidget(self.shape_check)
+        self.scale_note = _muted("The end plot keeps the original intensity scale. Hover to read cursor coordinates.", parent)
+        layout.addWidget(self.scale_note)
         self.method_label = _muted("", parent)  # one line; the whole method in its tooltip (and in every record)
         self.method_label.setObjectName("compareMethod")
         layout.addWidget(self.method_label)
+        self.window_warning = QLabel("", parent)
+        self.window_warning.setProperty("gimapRole", "warning")
+        self.window_warning.setWordWrap(True)
+        self.window_warning.setTextFormat(Qt.PlainText)
+        layout.addWidget(self.window_warning)
+        self.separate_button = QPushButton(parent)
+        layout.addWidget(self.separate_button, 0, Qt.AlignLeft)
+        self.window_frames = _muted("", parent)
+        self.window_frames.setTextFormat(Qt.PlainText)
+        self.window_frames.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        layout.addWidget(self.window_frames)
 
     def _results_step(self, parent: QWidget, layout: QVBoxLayout) -> None:
         self.summary_card, self.summary_label = _card(parent, "compareSummary")
@@ -487,7 +517,8 @@ class ComparePageView:
         self.paths_plot.set_empty_text(PATHS_EMPTY)  # shown when every series has one main change only
         self.end_plot = CurvePlot("End states", panel, log_y=True)
         self.end_plot.setObjectName("compareEndPlot")
-        self.end_plot.set_labels("q (Å⁻¹)", "Intensity")
+        self.end_plot.set_labels("q (Å⁻¹)", "Original intensity")
+        self.end_plot.set_empty_text("No intensity to show. Check the range or switch off the log scale.")
         lower.addWidget(self.paths_plot, 1)
         lower.addWidget(self.end_plot, 1)
         layout.addLayout(lower, 2)

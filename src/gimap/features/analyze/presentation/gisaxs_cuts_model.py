@@ -43,11 +43,14 @@ class GisaxsCutsModelMixin:
 
     def person_cut_count(self) -> int:
         """The cuts the person defined, GISAXS and GIWAXS (the ones a frame of another set-up asks about)."""
-        return len(self.state.gisaxs.regions) + len(self.state.giwaxs.regions)
+        return len(self.state.gisaxs.regions) + len(self.state.giwaxs.regions) + int(self.state.gisaxs.horizontal_qz is not None)
 
     def drop_person_cuts(self) -> None:
         """Only the automatic cuts stay (GISAXS cuts and GIWAXS regions removed)."""
         self.set_gisaxs_cuts(())
+        if self.state.gisaxs.horizontal_qz is not None:
+            self.state.gisaxs = replace(self.state.gisaxs, horizontal_qz=None, horizontal_row=None,
+                                        horizontal_half_height_px=type(self.state.gisaxs)().horizontal_half_height_px)
         self.state.giwaxs = replace(self.state.giwaxs, regions=())
 
     def cut_setup_changes(self, analysis) -> list[str]:

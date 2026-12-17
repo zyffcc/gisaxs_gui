@@ -15,7 +15,11 @@ from PyQt5.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
     QDoubleSpinBox,
+    QFormLayout,
+    QSpinBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -31,6 +35,7 @@ from PyQt5.QtWidgets import (
 )
 
 from src.gimap.app.presentation.components import FlowLayout
+from src.gimap.app.presentation.i18n import tr, trf
 
 CUT_UNITS = (("q", "q (Å⁻¹)"), ("angle", "Angles (°)"), ("pixel", "Pixels (px)"))
 """The units a cut is typed and shown in (the tooltip says which angles and which pixels)."""
@@ -60,6 +65,42 @@ CUT_UNIT_TIP = (
     "rows along the beam-centre column and columns along the calculated horizon."
 )
 CUT_NOTICE_TIP = "The cuts are in q: kept, they cut this frame at the same q; removed, only the automatic cuts stay."
+
+
+class FittingRowsDialog(QDialog):
+    """Edit a whole-row band without converting the row numbers to q."""
+    def __init__(self, rows, bounds, parent):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Set horizontal cut rows"))
+        form = QFormLayout(self)
+        note = QLabel(tr("The top row is 0. Include both ends. The plot, exported horizontal curve and input for Fitting use these rows. You can export without fitting."), self)
+        note.setWordWrap(True)
+        note.setMinimumWidth(310)
+        form.addRow(note)
+        self.first, self.last = QSpinBox(self), QSpinBox(self)
+        for spin, value in ((self.first, bounds[0]), (self.last, bounds[1] - 1)):
+            spin.setRange(0, rows - 1)
+            spin.setValue(value)
+        form.addRow(tr("First row"), self.first)
+        form.addRow(tr("Last row"), self.last)
+        self.count = QLabel(self)
+        form.addRow(self.count)
+        buttons = QDialogButtonBox(QDialogButtonBox.Cancel, self)
+        self.use = buttons.addButton(tr("Use rows"), QDialogButtonBox.AcceptRole)
+        self.use.setDefault(True)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+        for spin in (self.first, self.last):
+            spin.valueChanged.connect(self._refresh)
+        self._refresh()
+        self.first.selectAll()
+
+    def _refresh(self):
+        count = self.last.value() - self.first.value() + 1
+        self.use.setEnabled(count > 0)
+        self.count.setText(trf("Rows to average: {count}", count=count) if count > 0 else
+                           tr("Last row must be at least the first row."))
 
 
 def _spin(parent: QWidget) -> QDoubleSpinBox:
@@ -153,7 +194,7 @@ class GisaxsCutsView:
         self.cut_table.setToolTip(CUT_TABLE_TIP)
         layout.addWidget(self.cut_table)
 
-        actions = QHBoxLayout()
+        actions = FlowLayout(spacing=6)  # wraps: “Use band for Fitting” beside the others is wider than the panel
         self.cut_duplicate_button = QPushButton("Duplicate", panel)
         self.cut_duplicate_button.setObjectName("analyzeCutDuplicate")
         self.cut_duplicate_button.setToolTip("A copy of the selected cut, to move to another position")
@@ -163,7 +204,10 @@ class GisaxsCutsView:
         self.cut_remove_button.setToolTip("Remove the selected cut (the automatic cuts stay; untick them to hide them)")
         actions.addWidget(self.cut_duplicate_button)
         actions.addWidget(self.cut_remove_button)
-        actions.addStretch(1)
+        self.use_band_button = QPushButton("Use band for Fitting", panel)
+        self.use_band_button.setObjectName("analyzeUseBand")
+        self.use_band_button.hide()
+        actions.addWidget(self.use_band_button)
         layout.addLayout(actions)
 
         self.cut_editor = QWidget(panel)

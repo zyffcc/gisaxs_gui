@@ -74,18 +74,3 @@ def test_view_binding_routes_scientific_work_through_view_model():
     assert not any("fitting.domain" in name for name in imported)
     assert "def _sort_filter_pairs" not in source
     assert "def _interpolate_series(x, y, x_new" not in source
-
-
-def test_fitting_view_models_remain_below_architecture_review_threshold():
-    root = BINDING.parent
-
-    assert len((root / "view_model.py").read_text(encoding="utf-8").splitlines()) <= 300
-    assert len(
-        (root / "storage_view_model.py").read_text(encoding="utf-8").splitlines()
-    ) <= 300
-    assert len(
-        (root / "insitu_view_model.py").read_text(encoding="utf-8").splitlines()
-    ) <= 300
-    assert len(
-        (root / "scientific_view_model.py").read_text(encoding="utf-8").splitlines()
-    ) <= 300

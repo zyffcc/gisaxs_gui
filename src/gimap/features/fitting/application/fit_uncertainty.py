@@ -35,6 +35,9 @@ renumbered = fit_links.renumbered
 with_inequalities = fit_links.with_inequalities
 undetermined = beam_tail.undetermined
 tail_flags = beam_tail.tail_flags
+sensitive_tail_errors = beam_tail.sensitive_tail_errors
+TAIL_CAUTION = ("Beam tail amplitude is at its zero bound. Errors can depend on the starting shape of the tail. "
+                "Check the χ² profile or compare fits from different starting values.")
 flagged = beam_tail.flagged
 
 
@@ -86,6 +89,7 @@ def uncertainty_record(result) -> dict:
         if paths else [],
         f"correlated_above_{SHOWN_CORRELATION:g}": [[_name(a), _name(b), round(r, 6)] for a, b, r in strong_pairs(result)],
         "undetermined": [_name(path) for path in undetermined(result)],
+        **({"covariance_warning": TAIL_CAUTION} if sensitive_tail_errors(result) else {}),
         "beam_tail_flags": [[_name(path), why] for path, why in tail_flags(result)],
     }
 
@@ -104,7 +108,7 @@ def interference_label(component) -> str:
     return INTERFERENCES[component.interference][0] if component.structure else "none"
 
 
-__all__ = ["SHOWN_CORRELATION", "Expression", "Inequality", "Profile", "chi2_profile", "correlation", "describe_links",
+__all__ = ["SHOWN_CORRELATION", "TAIL_CAUTION", "sensitive_tail_errors", "Expression", "Inequality", "Profile", "chi2_profile", "correlation", "describe_links",
            "flagged", "interference_label", "link_names", "linked", "parameter_label", "parameter_name",
            "profile_values", "prune_links", "renumbered", "strong_pairs", "tail_flags", "uncertainty_record",
            "undetermined", "with_inequalities"]

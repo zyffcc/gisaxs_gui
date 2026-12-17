@@ -365,7 +365,14 @@ def test_a_small_window_scrolls_the_page_instead_of_cutting_it(window) -> None:
     needed = page.minimumSizeHint()
     assert page.width() >= min(needed.width(), page.maximumWidth()) and page.height() >= needed.height()
     scroll = window.components.page_scroll
+    # Compact command bars can now fit at 1024 × 640 with small fonts. Force
+    # a viewport smaller than the page on every platform to exercise scrolling.
+    original = scroll.maximumSize()
+    scroll.setMaximumSize(max(1, needed.width() - 70), max(1, needed.height() - 50))
+    _settle(0.2)
+    assert page.width() >= page.minimumSizeHint().width() and page.height() >= page.minimumSizeHint().height()
     assert scroll.horizontalScrollBar().maximum() > 0 or scroll.verticalScrollBar().maximum() > 0
+    scroll.setMaximumSize(original)
     window.runtime.navigate("home")  # Start needs less: Analyze's size no longer counts
     _settle(0.2)
     home = window.components.home_page
@@ -387,3 +394,28 @@ def test_f1_opens_the_manual_at_the_chapter_of_the_workspace_shown(window, monke
     assert help_documents.section_anchor(page, "3.2") == "32-the-start-page"
     assert help_documents.section_anchor(page, "5") == "5-analyze"
     window.runtime.navigate("home")
+
+
+def test_the_wheel_scrolls_a_page_and_changes_no_input_on_the_way(window) -> None:
+    """A wheel over αi, the frame number or a unit list changed it while the user scrolled the panel (in Analyze;
+    Fitting had the guard). On every page an input takes the wheel only with focus and Alt/Option."""
+    from PyQt5.QtCore import QPoint, QPointF, Qt
+    from PyQt5.QtGui import QWheelEvent
+    from PyQt5.QtWidgets import QAbstractSpinBox, QComboBox
+
+    components = window.components
+    window.runtime.navigate("compare")
+    window.runtime.navigate("analyze")
+    unguarded = []
+    for page in (components.analyze_page, components.home_page, window.gisaxsFittingPage,
+                 components.built_page("compare")):
+        unguarded += [(type(page).__name__, type(item).__name__, item.objectName())
+                      for item in page.findChildren((QAbstractSpinBox, QComboBox))
+                      if not item.property("gimapSafeWheelInput")]
+    assert unguarded == []
+    spin = components.analyze_page.incidence_spin
+    spin.setValue(0.2)
+    centre = spin.rect().center()
+    QApplication.sendEvent(spin, QWheelEvent(QPointF(centre), QPointF(spin.mapToGlobal(centre)), QPoint(0, 0),
+                                             QPoint(0, 120), Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False))
+    assert spin.value() == pytest.approx(0.2)

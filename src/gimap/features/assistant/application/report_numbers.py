@@ -5,6 +5,11 @@ from math import isfinite
 from src.gimap.shared.numbers import format_number
 
 
+def gisaxs_chi2(value):
+    """Keep the record's three decimal places. A second rounding can hide close solutions."""
+    return format_number(value, digits=12)
+
+
 def peak_value(peak, key, *, compact=False, value_only=False):
     errors = {"q": "q_err", "d_A": "d_err_A", "fwhm": "fwhm_err"}
     error = (peak.get("fit") or {}).get(errors[key])

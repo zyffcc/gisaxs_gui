@@ -65,11 +65,24 @@ def sinc_half(x):
 
 def upright_axial_amplitude(heights, coefficients, wave):
     """Sum of the axial paths for each height and detector point, before multiplying by the cylinder volume."""
-    amplitude = 0j
+    # Keep the operation order independent of array alignment. Some arm64 NumPy
+    # complex loops round the products differently across repeated evaluations.
+    real, imag = 0.0, 0.0
     for c, q_z in zip(coefficients, wave):
         x = heights[:, None] * q_z
-        amplitude = amplitude + c * sinc_half(x) * np.exp(-0.5j * x)
+        phase = np.exp(-0.5j * x)
+        scale = sinc_half(x)
+        a, b = np.real(c) * scale, np.imag(c) * scale
+        real = real + (a * phase.real - b * phase.imag)
+        imag = imag + (a * phase.imag + b * phase.real)
+    amplitude = np.empty_like(real, dtype=complex)
+    amplitude.real, amplitude.imag = real, imag
     return amplitude
+
+
+def squared_modulus(amplitude):
+    """Squared amplitude without the layout-dependent complex absolute value and square root."""
+    return amplitude.real**2 + amplitude.imag**2
 
 
 def upright_height_coherence(law, height, spread, geometry):
@@ -80,8 +93,8 @@ def upright_height_coherence(law, height, spread, geometry):
     nodes, weights = sizes.nodes(law, height, spread, power=2, panels=panels)
     heights, weights = nodes[0], weights[0]
     axial = heights * upright_axial_amplitude(heights, coefficients, wave)[:, 0]
-    intensity = weights @ (np.abs(axial) ** 2)
-    return float(abs(weights @ axial) ** 2 / intensity) if intensity > 0 else 0.0
+    intensity = weights @ squared_modulus(axial)
+    return float(squared_modulus(weights @ axial) / intensity) if intensity > 0 else 0.0
 
 
 def _blocks(rows: int, columns: int, per_element: int):

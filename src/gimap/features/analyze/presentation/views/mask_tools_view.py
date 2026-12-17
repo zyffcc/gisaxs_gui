@@ -31,6 +31,12 @@ def add_mask_editor(view, page, layout):
     title = QLabel("User mask", page)
     title.setProperty("gimapSectionTitle", True)
     layout.addWidget(title)
+    view.mask_beside_label = QLabel("", page)  # a mask file in the frame's folder, not loaded: Load (mask_files.py)
+    view.mask_beside_label.setObjectName("analyzeMaskBeside")
+    view.mask_beside_label.setWordWrap(True)
+    view.mask_beside_label.setProperty("gimapRole", "hint")
+    view.mask_beside_label.hide()
+    layout.addWidget(view.mask_beside_label)
     row = QHBoxLayout()
     view.mask_tool = QComboBox(page)
     for key, label in SHAPES.items():

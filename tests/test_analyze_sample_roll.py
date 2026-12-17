@@ -13,9 +13,14 @@ from src.gimap.shared.geometry.sample_roll import RollEstimate, RollMeasurement
 from tests.test_analyze_geometry_adjustment import page  # noqa: F401  (workspace with two memory-backed sources)
 
 
-def _incidence():
+def _incidence(*features):
+    """A frame estimate of 0.50 ± 0.012° that two features each resolve (one feature: ``_incidence("specular")``)."""
+    features = features or ("horizon", "specular")
     estimate = {"deg": 0.50, "error_deg": 0.012}
-    return SimpleNamespace(as_dict=lambda: dict(estimate, horizon=estimate, specular=None, yoneda=None, method="horizon"))
+    record = dict(estimate, horizon=None, specular=None, yoneda=None, used_estimators=features,
+                  method="combined" if len(features) > 1 else features[0])
+    record.update({name: estimate for name in features})
+    return SimpleNamespace(as_dict=lambda: dict(record))
 
 
 @pytest.mark.parametrize(("value", "record", "expected"), [
@@ -35,8 +40,8 @@ def test_measure_roll_on_worker_and_round_trip(page, monkeypatch, tmp_path):
     main = get_ident()
     result = RollMeasurement(RollEstimate(1.234, .12), RollEstimate(1.236, .1), 1.235619, .1, "combined", "specular rod")
 
-    def measure(analysis, source, *, use_resolved_roll, critical_angle_deg, yoneda_material):
-        assert use_resolved_roll
+    def measure(analysis, source, *, critical_angle_deg, yoneda_material, use_resolved_roll=False):
+        assert not use_resolved_roll  # as the automatic analysis: αi with the ψ that is applied (a significant one)
         assert yoneda_material is None
         assert critical_angle_deg == pytest.approx(.134)
         assert source is page.view_model.frames
@@ -256,3 +261,38 @@ def test_material_selection_uses_frame_wavelength_and_preserves_manual_entry(pag
     assert unavailable["material_optics_error"] and unavailable["yoneda"] is None
     assert unavailable["material_wavelength_angstrom"] == pytest.approx(4.)
     assert model.state.analysis.geometry.critical_angle_deg == 0
+
+
+def test_one_feature_keeps_the_entered_angle_until_the_frame_value_is_used(page, monkeypatch):
+    """A frame estimate that rests on one feature does not replace the entered αi; Use frame αi enters it."""
+    model = page.view_model
+    monkeypatch.setattr(sample_roll, "measure_frame_angles", lambda *_, **_options: (
+        RollMeasurement(None, None, None, None, "unavailable"), _incidence("specular")))
+    page._use_incidence(.075)
+    assert page.tasks.wait(10)
+    page.incidence_lock_check.setChecked(False)
+    assert page.tasks.wait(10)
+    page.measure_roll_button.click()
+    assert page.tasks.wait(10)
+    record = model.state.analysis.incidence_measurement
+    assert record["decision"] == "uncorroborated" and record["applied_deg"] is None
+    assert model.state.analysis.geometry.incidence_deg == pytest.approx(.075)
+    text = page.incidence_estimate_label.text()
+    assert "Using reference αi (0.075°)" in text and "the specular-like spot alone" in text
+    page.use_frame_incidence()
+    assert page.tasks.wait(10)
+    assert model.state.incidence_deg == pytest.approx(.5) and model.state.incidence_locked
+    assert model.state.analysis.geometry.incidence_deg == pytest.approx(.5)
+    assert model.state.analysis.incidence_measurement["decision"] == "user_override"
+
+
+def test_measure_from_frame_applies_only_a_psi_beyond_three_sigma(page, monkeypatch):
+    """As the automatic analysis: a ψ within 3σ of 0° is shown with its error but not applied (invented values)."""
+    weak = RollMeasurement(RollEstimate(.43, .3), RollEstimate(.43, .3), .43, .3, "combined", "specular rod")
+    monkeypatch.setattr(sample_roll, "measure_frame_angles", lambda *args, **kwargs: (weak, _incidence()))
+    page.roll_step_button.click()
+    page.measure_roll_button.click()
+    assert page.tasks.wait(10)
+    assert page.view_model.state.analysis.geometry.sample_roll_deg == 0
+    text = page.roll_estimate_label.text()
+    assert "0.43 ± 0.30°" in text and "Within 3σ of 0°: not applied. Enter ψ to use it." in text

@@ -74,9 +74,9 @@ class SeriesModelMixin:
         """The timeline of the map (χ² to the frame before and to the reference frame) as a table."""
         return export_series_timeline(self._export.writer, series, timeline, Path(path), stages=stages)
 
-    def write_series_trace(self, series: SeriesMap, name: str, values, path: Path, *, what: str) -> Path:
+    def write_series_trace(self, series: SeriesMap, name: str, values, path: Path, *, what: str, track=None) -> Path:
         """One value per frame (the trace shown under the map) as a table."""
-        return export_series_trace(self._export.writer, series, name, values, Path(path), what=what)
+        return export_series_trace(self._export.writer, series, name, values, Path(path), what=what, track=track)
 
 
 __all__ = ["SeriesModelMixin", "settings_key"]

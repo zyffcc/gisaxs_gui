@@ -17,15 +17,14 @@ class OutputOptionsMixin:
     """Own output options presentation behavior."""
 
     def _configure_output_formats(self) -> None:
-        visibility = self.view_model.output_format_visibility(
-            container=self.container_check.isChecked(),
-        )
+        visibility = self.view_model.output_format_visibility()
         for name, button in self.format_buttons.items():
             button.setVisible(visibility[name])
+        # The whole page is hidden while moving from preview to output.
         checked = self.format_group.checkedButton()
-        if checked is None or not checked.isVisible():
+        if checked is None or checked.isHidden():
             for button in self.format_buttons.values():
-                if button.isVisible():
+                if not button.isHidden():
                     button.setChecked(True)
                     break
         self._update_output_preview()
@@ -42,19 +41,20 @@ class OutputOptionsMixin:
             self.destination_edit.setText(self.view_model.normalize_path(folder))
 
     def _container_toggled(self, checked: bool) -> None:
-        if checked:
-            self.format_buttons["HDF5"].setVisible(True)
-            self.format_buttons["HDF5"].setChecked(True)
         self.naming_combo.setEnabled(not checked)
         self.add_suffix.setEnabled(not checked)
         if checked:
-            self._update_output_preview()
-        else:
-            self._configure_output_formats()
+            self.single_json.setChecked(True)
+        self._sidecar_toggled(self.write_sidecar.isChecked())
+        self._update_output_preview()
 
     def _sidecar_toggled(self, checked: bool) -> None:
         self.single_json.setEnabled(checked)
-        self.per_image_json.setEnabled(checked)
+        self.per_image_json.setEnabled(checked and not self.container_check.isChecked())
+
+    def _data_mode_changed(self, _index: int) -> None:
+        self.preserve_values.setChecked(self.data_mode.currentData() == "original")
+        self._update_output_preview()
 
     def _preserve_values_toggled(self, checked: bool) -> None:
         if checked:

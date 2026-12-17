@@ -204,3 +204,87 @@ def test_create_app_context_uses_one_user_folder(tmp_path: Path) -> None:
     assert again.settings.get("beam", "energy_kev") == 12.0
     assert again.preferences.get("fit.points_num") == 64
     again.jobs.shutdown()
+
+
+def test_damaged_settings_preserved_once_on_first_save(tmp_path):
+    from src.gimap.integrations.state.user_store import UserStore
+
+    for n, data in enumerate((b'{"settings":', b'[]', b'{"schema_version":true}',
+                              b'{"schema_version":"bad"}', b'{"settings":[]}', b'\xff')):
+        path = tmp_path / f"prefs-{n}.json"
+        path.write_bytes(data)
+        store = UserStore(path)
+        assert store.settings_unreadable
+        store.read_only = True
+        store.save()
+        assert path.read_bytes() == data and not list(tmp_path.glob(path.name + ".damaged-*"))
+        store.read_only = False
+        store.save()
+        store.save()
+        backup, = tmp_path.glob(path.name + ".damaged-*")
+        assert backup.read_bytes() == data
+        assert not UserStore(path).settings_unreadable
+
+
+def test_settings_backup_failure_or_newer_version_preserves_original(tmp_path, monkeypatch):
+    import pytest
+    from src.gimap.integrations.state.user_store import UserStore
+
+    path = tmp_path / "settings.json"
+    path.write_bytes(b'{"schema_version": 99}')
+    with pytest.raises(ValueError, match="newer GIMaP"):
+        UserStore(path)
+    path.write_bytes(b'{')
+    store = UserStore(path)
+    said = []
+    store.on_save_problem = said.append
+    def denied(**_kwargs):
+        raise PermissionError("backup unavailable")
+    monkeypatch.setattr("tempfile.NamedTemporaryFile", denied)
+    assert store.save() is False  # closing the window or the Settings dialog must not raise
+    assert path.read_bytes() == b'{' and said == ["backup unavailable"]
+    path.write_bytes(b'{}')
+    assert store.save() is False and store.save() is False
+    assert path.read_bytes() == b'{}'
+    assert said == ["backup unavailable", "settings.json changed on disk while GIMaP was running. Restart GIMaP to use it."]
+
+
+def test_settings_that_could_not_be_read_are_left_alone_and_said_once(tmp_path):
+    from src.gimap.integrations.state.user_store import SETTINGS_NOT_READ, UserStore
+
+    path = tmp_path / "settings.json"
+    path.mkdir()  # reading it fails with an OSError other than "not there"
+    store = UserStore(path)
+    said = []
+    store.on_save_problem = said.append
+    assert store.settings_unreadable
+    store.settings.setdefault("analyze", {})["x"] = 1
+    assert store.save() is False and store.save() is False
+    assert path.is_dir() and said == [SETTINGS_NOT_READ] and store.save_problem == SETTINGS_NOT_READ
+    path.rmdir()
+    store._read_failed = False
+    assert store.save() is True and store.save_problem is None and path.is_file()
+
+
+def test_the_window_says_once_why_settings_were_not_saved(tmp_path):
+    from PyQt5.QtWidgets import QApplication, QWidget
+
+    from src.gimap.app.presentation.components import visible_toasts
+    from src.gimap.app.window import watch_settings_saves
+    from src.gimap.integrations.state.user_store import SETTINGS_NOT_READ, StoreSettingsRepository, UserStore
+
+    path = tmp_path / "settings.json"
+    path.mkdir()
+    settings = StoreSettingsRepository(UserStore(path))
+    window = QWidget()
+    try:
+        settings.save()  # while the window is being built
+        watch_settings_saves(window, AppContext(settings=settings, preferences=InMemoryUserPreferencesRepository(),
+                                                session=JsonSessionRepository(tmp_path / "session.json")))
+        QApplication.processEvents()
+        settings.save()
+        settings.save()
+        texts = [(toast.property("level"), toast.text()) for toast in visible_toasts(window)]
+        assert texts == [("warning", f"Settings were not saved: {SETTINGS_NOT_READ}")]
+    finally:
+        window.deleteLater()

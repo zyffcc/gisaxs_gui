@@ -62,6 +62,37 @@ TOOL_TEXT = {
 FIT_TAKES = "some seconds to a few minutes"
 """How long Predict parameters takes on one cut: it grows with the number of points and of compositions tried, and
 depends on the computer, so no single figure is true."""
+FIT_STAGES = {
+    "proposals": "The network suggests particle models: composition {number} of {total}",
+    "refinement": "Fitting the suggested models: composition {number} of {total}",
+    "starts": "Fitting again from other starting values: composition {number} of {total}",
+    "search": "Searching the parameter ranges for a model the suggestions missed",
+    "sampling": "68 % intervals of the solutions: solution {number} of {total}",
+}
+"""What the fit of a GISAXS cut is doing (Predict parameters' stages, Physics and Methods 8.2), with the composition or
+solution under way."""
+FIT_BEST = "Leading model so far: {model}"
+"""The composition of the best least-squares fit (lowest BIC) while the fit runs. Its χ²ᵣ is not shown: refits with
+the model-error floor can raise it, and the result may still call the model tentative."""
+
+
+def fit_stage_text(info: Mapping[str, Any], translate: Callable[[str], str] = lambda text: text) -> str:
+    """The stage of a running cut fit (``CurveFitter``'s ``report``: ``{"stage", "done", "total"}``) in words, ``""``
+    for a stage of no known name."""
+    template = FIT_STAGES.get(str(info.get("stage") or ""))
+    if template is None:
+        return ""
+    total = max(int(info.get("total") or 0), 1)
+    return translate(template).format(number=min(int(info.get("done") or 0) + 1, total), total=total)
+
+
+def fit_best_text(info: Mapping[str, Any], translate: Callable[[str], str] = lambda text: text) -> str:
+    """The leading model so far of a running cut fit (``{"best": model, …}``) in words, ``""`` without one."""
+    if not info.get("best"):
+        return ""
+    return translate(FIT_BEST).format(model=info["best"])
+
+
 SLOW = {
     "calibrate_geometry": "can take up to a minute",
     "fit_horizontal_cut": "takes some seconds to a few minutes",
@@ -114,6 +145,6 @@ def step_text(
 
 
 __all__ = [
-    "FrameChanged", "PHASES", "PipelineStopped", "SLOW", "TOOL_PHASE", "TOOL_TEXT", "frame_changed", "phase_of",
-    "same_file", "step_text",
+    "FIT_BEST", "FIT_STAGES", "FrameChanged", "PHASES", "PipelineStopped", "SLOW", "TOOL_PHASE", "TOOL_TEXT",
+    "fit_best_text", "fit_stage_text", "frame_changed", "phase_of", "same_file", "step_text",
 ]

@@ -14,6 +14,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
+from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile
+from src.gimap.shared.geometry.detector_response import DetectorResponse
+from src.gimap.shared.geometry.detector_tilt import DetectorTilt
+
 from .models import CENTER_HEADER, CENTER_PROFILE, CENTER_SESSION, GeometryResolution
 from .ports import InstrumentProfileStore
 
@@ -51,12 +55,67 @@ def shape_text(shape) -> str:
     return f"{rows}×{columns}"
 
 
+class SaveInstrumentProfile:
+    def __init__(self, profiles: Optional[InstrumentProfileStore]):
+        self.profiles = profiles
+
+    def __call__(
+        self,
+        name: str,
+        geometry: DetectorGeometry,
+        *,
+        detector_name: Optional[str],
+        shape: Optional[tuple[int, int]],
+        source: str,
+        dropped_tilt: Optional[DetectorTilt] = None,
+        detector_response: Optional[DetectorResponse] = None,
+        sample_roll_measurement: Optional[dict] = None,
+        poni_reference: Optional[dict] = None,
+        confirmed_folder=None,
+    ) -> InstrumentProfile:
+        """``dropped_tilt``: the tilt of the ``.poni`` the geometry comes from, which the flat geometry leaves out.
+        ``poni_reference``: the calibration file the geometry was read from; ``confirmed_folder``: the folder of
+        the frames it was taken for (they and the file's own folder take it without asking: ``confirmed_for``)."""
+        if self.profiles is None:
+            raise ValueError("Instrument profiles are not available in this session.")
+        existing = self.profiles.find(name)
+        same_file = bool(existing is not None and poni_reference
+                         and (existing.poni_reference or {}).get("sha256") == poni_reference.get("sha256"))
+        if existing is not None:
+            profile = existing.updated(geometry, source=source, dropped_tilt=dropped_tilt)
+        else:
+            profile = InstrumentProfile(
+                name=name,
+                geometry=geometry,
+                detector_name=detector_name,
+                detector_shape=shape,
+                source=source,
+                dropped_tilt=dropped_tilt,
+            )
+        if sample_roll_measurement is not None:
+            profile = replace(profile, sample_roll_measurement=sample_roll_measurement)
+        if detector_response is not None:
+            profile = replace(profile, detector_response=detector_response)
+        if poni_reference:
+            # Another file under the same name starts again from its own folders.
+            profile = replace(profile, poni_reference=dict(poni_reference), folders=profile.folders if same_file else ())
+            if confirmed_folder:
+                profile = profile.with_folder(confirmed_folder)
+        self.profiles.save(profile)
+        return profile
+
+
+
+
 def _made_from(profile, beside, path) -> bool:
     """Whether a saved profile was made from the ``.poni`` beside the frame or for frames of its folder (its source
     names the file or the folder: a centre or geometry saved in Analyze, the file loaded): then it is the newer word
     on these frames and wins over the file itself."""
     source = str(profile.source or "")
     named = beside.source.split(": ", 1)[-1]
+    kept, now = profile.poni_reference or {}, beside.poni_reference or {}
+    if kept.get("sha256") and now.get("sha256") and kept.get("path") == now.get("path") and kept["sha256"] != now["sha256"]:
+        return False  # the file was written again since the profile was read from it: the file is the newer word
     return bool(source) and (named in source or str(Path(path).parent) in source)
 
 
@@ -71,8 +130,11 @@ class ResolveGeometry:
     anyway: ``force_profile``); the ``.poni`` beside the frame (``geometry_files.SiblingPoni``), when it fits the
     frame; a profile matched by detector name and frame size; else none. A profile picked by hand for frames of
     another size is not used, and the resolution says so (``refused_profile``): a frame of another detector never
-    takes the geometry in use silently. A ``.poni`` carries no incident angle: when it is used, the profile matched
-    for the detector, if it has one, still gives α_i (a GISAXS frame is not reduced at α_i = 0 because of it).
+    takes the geometry in use silently. A matched profile read from a calibration file is used for the frames of
+    the folders it was confirmed for (``InstrumentProfile.confirmed_for``); in another folder it is held back until
+    the person confirms it there (``held_profile``): the file may be another experiment's. A ``.poni`` carries no
+    incident angle: when it is used, the profile matched for the detector, if it has one, still gives α_i (a GISAXS
+    frame is not reduced at α_i = 0 because of it).
 
     The beam centre is the geometry's (the calibrated one) unless the session overrides it, or the user asked to
     trust file headers and the file has a header centre. A session override wins over the header — on frames of
@@ -90,19 +152,22 @@ class ResolveGeometry:
             if profile is not None:
                 fits = profile.detector_shape is None or _same_shape(profile.detector_shape, shape)
                 if fits or force_profile:
-                    return profile, "chosen", None
+                    return profile, "chosen", None, None
                 refused = profile
         matched = self.profiles.match(detector_name=detector_name, shape=shape) if self.profiles is not None else None
         beside = self.sibling(path, shape, pixel_size_m, detector_name) if self.sibling is not None and path else None
+        held = None
+        if matched is not None and path and not matched.confirmed_for(Path(path).parent):
+            held, matched = matched, None  # nor does its incidence angle go to a .poni beside the frame
         if beside is not None and not (matched is not None and _made_from(matched, beside, path)):
             incidence = matched.geometry.incidence_deg if matched is not None else 0.0
             if incidence and not beside.geometry.incidence_deg:
                 # A .poni carries no incident angle: the profile of this detector keeps giving it.
                 beside = replace(beside, geometry=beside.geometry.with_incidence(float(incidence)))
-            return beside, "file", refused
+            return beside, "file", refused, None
         if matched is not None:
-            return matched, "matched", refused
-        return None, "missing", refused
+            return matched, "matched", refused, None
+        return None, "missing", refused, held
 
     def __call__(
         self,
@@ -121,8 +186,10 @@ class ResolveGeometry:
         pixel_size_m=None,
         force_profile: bool = False,
     ) -> GeometryResolution:
-        profile, how, refused = self._pick(profile_name, detector_name, shape, path, pixel_size_m, force_profile)
+        profile, how, refused, held = self._pick(profile_name, detector_name, shape, path, pixel_size_m, force_profile)
         refusal = dict(refused_profile=refused.name, refused_shape=tuple(refused.detector_shape)) if refused else {}
+        if held is not None:
+            refusal.update(held_profile=held.name, held_folders=held.calibration_folders())
         if profile is None:
             return GeometryResolution(None, None, "missing", header_center=header_center, **refusal)
         geometry = profile.geometry
@@ -151,6 +218,18 @@ PROFILE_REFUSED = ("Profile “{name}” is for {profile_shape} frames; this {sh
                    "is not used.")
 
 
+PROFILE_HELD = ("Calibration “{name}” comes from another folder ({folder}). Check that it belongs to these frames, "
+                "then use it for this folder.")
+
+
+def held_profile_message(resolution: GeometryResolution) -> Optional[str]:
+    """Why the matched calibration was not used for this frame: it was confirmed for other folders only."""
+    if resolution is None or not resolution.held_profile:
+        return None
+    folders = resolution.held_folders or ("?",)
+    return PROFILE_HELD.format(name=resolution.held_profile, folder=Path(folders[-1]).name or folders[-1])
+
+
 def refused_profile_message(resolution: GeometryResolution, shape) -> Optional[str]:
     """Why the profile picked by hand was not used for this frame (``None`` when it was, or none was picked)."""
     if resolution is None or not resolution.refused_profile or resolution.refused_shape is None:
@@ -173,7 +252,9 @@ def center_not_used_message(
 
 
 __all__ = [
+    "PROFILE_HELD",
     "PROFILE_REFUSED",
+    "held_profile_message",
     "refused_profile_message",
     "CENTER_NOT_USED",
     "CENTER_NOT_USED_HEADER",

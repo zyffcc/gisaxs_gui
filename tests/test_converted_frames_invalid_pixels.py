@@ -238,8 +238,10 @@ def test_how_an_integer_frame_is_written() -> None:
     big[1, 1] = 70_000.0  # an unsigned frame with values beyond int16: int32
     assert output_frame(big, "cbf", invalid=gaps, stored_dtype="uint16").data.dtype == np.int32
     huge = counts.copy()
-    huge[1, 1] = 2.0**33  # beyond int32 (a sum of many frames): int64
-    assert output_frame(huge, "tiff", invalid=gaps, stored_dtype="int32").data.dtype == np.int64
+    huge[1, 1] = 2.0**33  # beyond int32 (a sum of many frames): int64; a TIFF holds it as float, exactly
+    assert output_frame(huge, "npy", invalid=gaps, stored_dtype="int32").data.dtype == np.int64
+    in_tiff = output_frame(huge, "tiff", invalid=gaps, stored_dtype="int32").data
+    assert in_tiff.dtype.kind == "f" and in_tiff[1, 1] == 2**33 and np.isnan(in_tiff[0, 0])
     scaled = counts.copy()
     scaled[1, 1] = 7.5  # no longer whole numbers (scaled or corrected): float, NaN on the pixels without data
     as_float = output_frame(scaled, "tiff", invalid=gaps, stored_dtype="int32")

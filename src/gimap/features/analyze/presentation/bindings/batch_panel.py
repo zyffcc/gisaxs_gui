@@ -20,7 +20,8 @@ from PyQt5.QtGui import QDesktopServices
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import frame_name_of
-from ..batch_texts import end_title, failed_lines, latest_fit_text, short_folder, with_fits, written_text
+from ...application.batch_names import with_suffix
+from ..batch_texts import batch_conditions, end_title, failed_lines, geometry_notice, latest_fit_text, short_folder, with_fits, written_text
 
 TEXT_S = 0.4
 
@@ -43,8 +44,10 @@ class BatchPanelMixin:
         """A frame that is being reduced, as its files and tables will name it (``frame 4 of 12`` of a source
         that holds several; no file is read for it)."""
         model = self.view_model
-        return frame_name_of(request.path, model.describe(request.path), frame_index=request.frame_index,
+        name = frame_name_of(request.path, model.describe(request.path), frame_index=request.frame_index,
                              frame_count=model.known_frame_count(request.path), summed=len(request.summed_frames))
+        return with_suffix(name, request.path, model.describe(request.path), self._batch_run.suffixes.get(request.path, ""),
+                           stem=False)
 
     def _batch_panel_title(self) -> None:
         panel, run = self.batch_panel, self._batch_run
@@ -189,9 +192,10 @@ class BatchPanelMixin:
         panel.now_label.setText(text)
         panel.now_label.setToolTip("" if map_only else str(run.destination))
         failed = "" if map_only else failed_lines(run)  # every frame that failed, with its reason
-        panel.failed_label.setText(failed)
-        panel.failed_label.setVisible(bool(failed))
-        details = [] if map_only else [written_text(run)]
+        warning = geometry_notice(getattr(run, "header_checks", ()))
+        panel.failed_label.setText("\n".join(filter(None, (warning, failed))))
+        panel.failed_label.setVisible(bool(failed or warning))
+        details = [] if map_only else [batch_conditions(run), written_text(run)]
         if live:
             details.append(tr("The map of every frame is in the Series tab (Export ▸ Map as CSV Table…)."))
         panel.detail_label.setText("\n".join(line for line in details if line))

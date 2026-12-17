@@ -1,13 +1,104 @@
 """Chinese for the texts Analyze composes at run time (steps, status line, beam centre, Series, file list)."""
 
 ANALYZE_RUNTIME_ZH = {
+    "Input type": "输入类型",
+    "Input min": "输入最小值",
+    "Input max": "输入最大值",
+    "Input < 0": "输入负值数",
+    "Invalid": "无效数",
+    "Hot pixels": "热像素数",
+    "Analysis min": "分析最小值",
+    "Analysis max": "分析最大值",
+    "Analysis valid": "分析有效数",
+    "{value} · {path} · Frame {n}": "{value} · {path} · 第 {n} 帧",
+    "Input excludes gaps, file masks and missing values. Analysis uses your masks and "
+    "corrections. Hot pixels are flagged automatically (— if off). Each sum is one image.":
+        "输入已排除缝隙、文件内掩膜和缺失值。分析另应用当前掩膜与校正。热像素由软件自动标记（— 表示未启用）。求和后每组计作一张图像。",
+    "Some images have no positive analysis values. Turn off Log to see them.":
+        "部分图像的分析值全部小于或等于零，关闭“对数”即可查看。",
+    "Scan again": "重新扫描",
+    "Scan out of date. Selection changed from {old} to {new} images.":
+        "扫描结果已过期。上次选了 {old} 张图像，当前选了 {new} 张。",
+    "Scan out of date. The data or settings changed.": "扫描结果已过期。数据或设置已改变。",
+    "This scan excludes later arrivals. Scan again after acquisition ends.":
+        "本次扫描不含后续新增帧。采集结束后，请重新扫描。",
+    "The CSV includes source files, frame numbers, exposures and settings.":
+        "逐帧统计表（CSV）已包含源文件、帧号、曝光时间和设置。",
+    "Saved snapshot of {n} images · {name}": "已保存本次扫描的 {n} 张图像的统计表 · {name}",
+    "Verified: {image}\nSource record: {record}": "已核对：{image}\n来源记录：{record}",
+    "Summed maxima and rates…": "求和图最大值与计数率…",
+    "Summing {done}/{n}": "求和中 {done}/{n}",
+    "Sum cancelled. Showing one frame.": "已取消求和，恢复单帧显示。",
+    "Check {name}, frame {n}": "请检查 {name} 的第 {n} 帧",
+    "Check input {n} in the sum": "请检查求和时的第 {n} 个输入",
+    "Also sets the group size for Series, Batch Export and watching.": "序列、批量导出和监视也将按这个数量分组。",
+    "Sum last files…": "将最后几张图求和…",
+    "Sum last files": "将最后几张图求和",
+    "Choose how many single-frame files to add from the end of the list": "从列表末尾选取若干单帧文件求和",
+    "Number of files, ending with the last one listed. Repeat for new arrivals.":
+        "从列表末尾往前取几个文件？新图到达后请重新求和。",
+    "Raw sum · {n} images": "原始求和 · {n} 张图",
+    "Saved sum · {n} images": "已保存的求和图 · {n} 张图",
+    "Showing {actual} of {asked} images": "要求 {asked} 张图，实际显示 {actual} 张",
+    "Some inputs are already summed. Check for overlapping exposures.": "输入中已有求和图。请核对是否重复计入了同一次曝光。",
+    "Images with unknown exposure: {n}": "曝光时长未知的图像数：{n}",
+    "The list or analysis changed. Choose the files again.": "列表或分析已变更，请重新选择文件。",
+    "The sum starts at the selected frame.": "从选中的帧开始向后求和。",
+    "Showing {actual} of {asked} frames": "要求 {asked} 帧，实际显示 {actual} 帧",
+    "Total exposure unknown. Rate unavailable.": "总曝光时间未知，无法计算每秒值。",
+    "Missing or invalid durations: {n}": "曝光时长缺失或无效的帧数：{n}",
+    "Check exposure times and units.": "请核对曝光时长和单位。",
+    "Raw sum · {n} frames": "原始求和 · {n} 帧",
+    "Saved sum · 1 image from {n} frames": "已保存的求和图 · 1 张图含 {n} 帧",
+    "Raw maximum: {value}": "原始累计最大值：{value}",
+    "Total exposure: {t} s": "总曝光：{t} s",
+    "Mean at maximum: {rate} /s": "最大值处平均每秒：{rate}",
+    "Check exposures and units. Rate unavailable.": "请核对曝光和单位。无法计算每秒值。",
+    "Show individual frames": "恢复逐帧显示",
+    "Sum {n} frames into one": "将 {n} 帧求和为一张图",
+    "Save raw sum as TIFF…": "将原始求和图保存为 TIFF…",
+    "Saving and checking the raw sum…": "正在保存并核对原始求和图…",
+    "The frame or selection changed. Recompute the sum before saving.": "帧或选区已变更，请重新求和后保存。",
+    "Verified TIFF and source record saved: {name}": "已核对 TIFF 并保存来源记录：{name}",
+    "Sum verification failed. Check the detector pixels and exposure.": "求和图核对失败。请检查探测器像素与曝光。",
+    "The sum exceeds the exact integer range (2^53). Sum fewer frames.": "和值超出精确整数范围（2^53）。请减少求和帧数。",
+
+    "Listed: {n} · Current frame unreadable": "列表 {n} 帧 · 当前帧无法读取",
     "Save a geometry profile before applying the centre.": "请先保存几何配置，再应用中心。",
     "Curves use beam centre ({x}, {y}) px.": "当前曲线使用的光束中心为 ({x}, {y}) px。",
     "Updating curves for beam centre ({x}, {y}) px …": "正在按光束中心 ({x}, {y}) px 更新曲线…",
     "Could not update the curves: {error}": "无法更新曲线：{error}",
     "Could not save the geometry: {error}": "无法保存几何：{error}",
+    "“{name}” was matched to this frame by its detector, and frames from this detector use it: {change}. Save Profile "
+    "again to replace it, or enter a new name to keep both.":
+        "“{name}”是按探测器自动匹配到这一帧的配置，这台探测器的其他帧也会用它：{change}。再点一次“保存配置”即替换它；"
+        "输入新名称则两份都保留。",
     # -- second wave (2026-10-06) ------------------------------------------------------------------
     "reading…": "读取中…",
+    "Using geometry “{name}” from the settings file for this selection only.":
+        "已载入设置文件中的几何“{name}”，其他数据不会自动匹配这份配置。",
+    "Using “{copy}” from the settings file ({distance} mm, λ {wavelength} Å). Local “{name}” is unchanged.":
+        "已使用设置文件中的“{copy}”（{distance} mm，λ {wavelength} Å），保留本机原配置“{name}”。",
+    "Stop the current task or folder watch before loading settings.": "请先停止当前任务或文件夹监视，再载入设置。",
+    "Choose either an Analyze settings file or a .poni file, then check Geometry.":
+        "请在分析设置文件和 .poni 文件中选择一个，然后核对几何。",
+    "Fitting · pixel centres in qz · {count} pixels": "送至拟合 · 按 qz 选取像素中心 · {count} 个像素",
+    "rows {first}–{last}": "第 {first}–{last} 行",
+    "Fitting uses detector rows. Edit qz to select by pixel centre.":
+        "拟合使用探测器行。编辑 qz 可改为按像素中心选取。",
+    "qz {low}–{high} Å⁻¹ by pixel centre": "qz {low}–{high} Å⁻¹（按像素中心选取）",
+    "Choose a finite qz interval with a positive width.": "请设置宽度大于零、上下限均为有限值的 qz 区间。",
+    "Hidden on screen. Export Curves still saves all cuts.": "已在图中隐藏。导出曲线仍会保存所有切线。",
+    "Use band for Fitting": "将此带用于拟合",
+    "Wait for the current cut to finish.": "请等待当前切线计算完成。",
+    "The cut failed. Check the settings and run it again.": "切线计算失败。请核对设置后重新运行。",
+    "No usable pixels in this band. Adjust its qz range first.": "此条带中没有可用像素，请先调整 qz 范围。",
+    "The curve changed. Check the first cut before continuing.": "曲线已变化，请先核对第一行切线再继续。",
+    "The first cut now uses this band. The original copy is hidden.": "第一行切线已采用此条带，原条带已隐藏。",
+    "Load one Analyze settings file at a time.": "请一次只载入一个分析设置文件。",
+    "This Analyze settings version is not supported.": "不支持此版本的分析设置。",
+    "Invalid instrument profile name.": "仪器配置名无效。",
+    "Curves and analysis record saved to {folder}": "曲线和分析记录已保存到 {folder}",
     "Reading {name} …": "正在读取 {name} …",
     "frame {i} of {n}": "第 {i} 帧，共 {n} 帧",
     "frame {i} of {n}, sum of {total} frames": "第 {i} 帧，共 {n} 帧，{total} 帧求和",
@@ -101,8 +192,8 @@ ANALYZE_RUNTIME_ZH = {
     "Save Series Map": "保存序列热图",
     "Could not export the map: {error}": "无法导出热图：{error}",
     "Could not save the figure: {error}": "无法保存图：{error}",
-    "{rows} frames × {points} points. Click or drag the horizontal band to pick a frame, drag the vertical band (and its edges) to pick a {axis} window; Open shows the frame in Analyze.":
-        "{rows} 帧 × {points} 个点。点击或拖动水平带选择一帧，拖动竖直带（及其边缘）选择 {axis} 窗口；“打开”在分析页显示这一帧。",
+    "{rows} frames × {points} points. Click or drag the horizontal band to pick a frame, drag the vertical band (and its edges) to pick a {axis} window; use the button above the map to show its image.":
+        "{rows} 帧 × {points} 个点。点击或拖动水平带选择一帧，拖动竖直带（及其边缘）选择 {axis} 窗口；用热图上方的按钮显示这一帧的原图。",
     "A difference near one {axis} in a few points is the detector: mask it in the Mask step.":
         "只在某个 {axis} 附近几个点上的差别来自探测器：请在掩膜步骤里把它遮掉。",
     "Exported {done}/{total} frames to {folder} in {seconds} s": "已导出 {done}/{total} 帧到 {folder}，用时 {seconds} s",
@@ -135,6 +226,7 @@ ANALYZE_RUNTIME_ZH = {
     "Direct-beam position in detector pixels: x from the left edge, y from the top edge of the image as shown.":
         "直射束在探测器像素中的位置：x 从图像左边缘算起，y 从所显示图像的上边缘算起。",
     "Cannot write next to the data ({error}); export to…": "无法写到数据旁边（{error}）；导出到…",
+    "Saved {files} to {folder}": "已保存 {files} 到 {folder}",
     "Exported {n} files to {folder}": "已导出 {n} 个文件到 {folder}",
     "Save Image": "保存图像",
     "Could not save the image: {error}": "无法保存图像：{error}",
@@ -246,6 +338,8 @@ ANALYZE_RUNTIME_ZH = {
         "{name} 不是 GIMaP 能读取的探测器图像（CBF、TIFF、EDF 或 NeXus）。",
     "{name} looks damaged or incomplete (the NeXus/HDF5 file could not be opened) — if it is still being written, try again later.":
         "{name} 看起来已损坏或不完整（NeXus/HDF5 文件无法打开）——如果它还在写入，请稍后再试。",
+    "{name} could not be read as TIFF. Check that the copy is complete or choose another frame. Reader details ({error}).":
+        "无法按 TIFF 读取 {name}。请核对文件是否复制完整，或选择另一帧。读取详情（{error}）。",
     "{name} could not be read ({error}).": "无法读取 {name}（{error}）。",
     "No curves: this frame could not be analysed": "没有曲线：这一帧无法分析",
 }

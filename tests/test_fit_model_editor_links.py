@@ -132,6 +132,40 @@ def test_after_a_fit_the_uncertainty_window_shows_the_matrix_a_profile_and_saves
         assert saved and text.startswith("<!doctype html>") and "R_1" in text and "χ²ᵣ" in text
         page.report_format.setCurrentIndex(page.report_format.findData("markdown"))
         assert page.report_view.toPlainText().startswith("# GIMaP fit report")
+        page.render_uncertainty()
+        assert "68 % interval" in page.profile_result.text()
+        page.uncertainty_dialog.hide()
+        page.open_curve(_curve_file(tmp_path, name="next_fit_input.dat"))
+        page.show_uncertainty()
+        assert "68 % interval" not in page.profile_result.text()
+        assert not page.profile_plot.curve_count() and not page.profile_plot._source
+        assert all(page.profile_plot.plot.getAxis(side)._tickLevels == [] for side in ("bottom", "left"))
+        assert not page.profile_run.isEnabled()
+    finally:
+        page.dispose()
+
+
+def test_old_profile_callbacks_cannot_label_a_different_selection(tmp_path, monkeypatch):
+    page = _page()
+    try:
+        page.open_curve(_curve_file(tmp_path))
+        page.run_fit("local")
+        _wait(page)
+        page.show_uncertainty()
+        pending = {}
+        monkeypatch.setattr(page.tasks, "submit", lambda tag, job, **callbacks: pending.update(callbacks))
+        page.run_profile()
+        page.profile_points.setValue(9)
+        pending["on_done"](object())
+        assert not page.profile_plot._source and "Run Profile" in page.profile_result.text()
+        page.run_profile()
+        page.profile_parameter.setCurrentIndex(1)
+        pending["on_error"]("obsolete")
+        assert "obsolete" not in page.profile_result.text()
+        page.run_profile()
+        page.open_curve(_curve_file(tmp_path, name="new.dat"))
+        pending["on_done"](object())
+        assert not page.profile_plot._source and not page.profile_run.isEnabled()
     finally:
         page.dispose()
 
@@ -154,3 +188,47 @@ def test_the_beam_tail_takes_the_curves_ranges_when_a_curve_opens_or_a_fit_start
         assert any("beam tail's ranges were set" in line for line in page.log_view.toPlainText().splitlines())
     finally:
         page.dispose()
+
+
+def test_scrolling_through_rebuilt_model_controls_preserves_the_distribution():
+    from PyQt5.QtCore import QPoint, QPointF
+    from PyQt5.QtGui import QWheelEvent
+    from PyQt5.QtWidgets import QScrollArea
+
+    page = _page()
+    try:
+        editor = _two(page)
+        page.show_step("model")
+        page.resize(1150, 620)
+        page.show()
+        QApplication.processEvents()
+        for index in (0, 1):
+            box = editor.findChild(QComboBox, f"fitSizes_{index}")
+            scroll = box.parentWidget()
+            while scroll is not None and not isinstance(scroll, QScrollArea):
+                scroll = scroll.parentWidget()
+            assert scroll is not None
+            bar = scroll.verticalScrollBar()
+            bar.setValue(0)
+            before = page.session.model
+            def wheel(modifiers):
+                delta = -120 if box.currentIndex() + 1 < box.count() else 120
+                if delta > 0:
+                    bar.setValue(bar.maximum())
+                previous = bar.value()
+                event = QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(), QPoint(0, delta),
+                                    Qt.NoButton, modifiers, Qt.NoScrollPhase, False)
+                QApplication.sendEvent(box, event)
+                return previous != bar.value()
+            moved = wheel(Qt.NoModifier)
+            assert page.session.model == before
+            assert moved
+            box.setFocus()
+            wheel(Qt.NoModifier)
+            assert page.session.model == before
+            wheel(Qt.AltModifier)
+            assert page.session.model != before
+            QApplication.processEvents()
+    finally:
+        page.dispose()
+        page.close()

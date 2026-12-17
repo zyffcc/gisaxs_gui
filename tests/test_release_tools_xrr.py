@@ -83,7 +83,7 @@ def _run(dialog, tmp_path: Path) -> dict[str, str]:
     dialog.source_picker.set_path(str(tmp_path / "scan_a.nxs"))
     dialog.angle_mode_combo.setCurrentIndex(1)  # NXS motor dataset
     dialog.angle_dataset_edit.setText("")
-    dialog._inspect_series()
+    dialog._run_extraction()  # preview can now find motors before a path is selected
     said["no dataset"] = _job_line(dialog)
 
     points = tuple(_point(index) for index in range(3))

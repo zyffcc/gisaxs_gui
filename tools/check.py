@@ -16,6 +16,9 @@ Qt runs offscreen (``QT_QPA_PLATFORM``), and the steps use a temporary user data
 name test files or folders, only those run instead of ``tests`` (an option's value, as in
 ``-k tests`` or ``--deselect tests/test_x.py::t``, does not count).
 
+After the summary it lists the modules of ``src`` over 800 lines (not a gate): candidates to split by responsibility
+when they are next changed. The gate is 1500 lines (``tests/test_architecture_dependencies.py``).
+
 Exit code: 0 when every gate step that ran passed, 1 when one failed or the run was interrupted
 (2 for a wrong command line).
 """
@@ -103,6 +106,30 @@ def _run(step: Step, env: dict[str, str]) -> None:
 def _duration(seconds: float) -> str:
     minutes, seconds = divmod(round(seconds), 60)
     return f"{minutes}m{seconds:02d}s" if minutes else f"{seconds}s"
+
+
+LONG_MODULE = 800
+
+
+def _long_modules() -> list[tuple[int, str]]:
+    """Modules of src over ``LONG_MODULE`` lines, longest first (translation tables are data and left out)."""
+    found = []
+    for path in (PROJECT_ROOT / "src").rglob("*.py"):
+        relative = path.relative_to(PROJECT_ROOT).as_posix()
+        if "/i18n/" in relative:
+            continue
+        count = len(path.read_text(encoding="utf-8-sig").splitlines())
+        if count > LONG_MODULE:
+            found.append((count, relative))
+    return sorted(found, reverse=True)
+
+
+def _health() -> None:
+    long = _long_modules()
+    if long:
+        print(f"\nModules over {LONG_MODULE} lines (split by responsibility when next changed; not a gate):")
+        for count, relative in long:
+            print(f"  {count:>5}  {relative}")
 
 
 def _summary(steps: list[Step]) -> bool:
@@ -208,7 +235,9 @@ def main(argv=None) -> int:
         except KeyboardInterrupt:
             _summary(steps)
             return 1
-    return 0 if _summary(steps) else 1
+    passed = _summary(steps)
+    _health()
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":

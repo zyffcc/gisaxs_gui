@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Optional
 
 import numpy as np
 from PyQt5.QtCore import QUrl
@@ -22,12 +22,13 @@ from PyQt5.QtWidgets import QFileDialog, QTableWidgetItem
 
 from src.gimap.app.presentation.components import text_color
 from src.gimap.app.presentation.components.curve_plot import CURVE_COLORS, Marker
-from src.gimap.app.presentation.components.plot_export import export_plot
+from src.gimap.app.presentation.components.plot_export import PLOT_FILE_FILTER, export_plot
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.stage_text import axis_symbol, change_text, odd_reason
 
-from ..application import METHOD
+from ..application import DIFFERENCE_NOTE, METHOD
 from .errors import error_text
+from .labels import _frame_ranges, _same_text, difference_text, display_names
 from .views.compare_page_view import EMPTY_TEXT, EMPTY_TITLE, GROUP_COLUMN, fit_columns, fit_to_rows
 
 FAILED_TITLE = "Could not compare these series"
@@ -45,44 +46,43 @@ ODD_MARK = Marker("x", 10.0)
 """An odd frame on the change plot (left out of the comparison), in the colour of its series (big enough to
 read as a ×, not a dot, on a line of the same colour)."""
 
-_COPY = re.compile(r"(.*?)( \(\d+\))?", re.DOTALL)
-"""A name and the “ (2)” that made it unique (a pasted line break is part of the name)."""
-
-
 def series_color(index: int) -> str:
     return CURVE_COLORS[index % len(CURVE_COLORS)]
 
 
-def display_names(names: Sequence[str]) -> list[str]:
-    """Short names: each name split on ``_`` without the parts every name shares (“runA_012” from
-    “abc_xy_runA_10s_5hz_012_00001”); a copy's “ (2)” is kept. The full names when a short one would be
-    empty (one series) or two would be the same."""
-    names = [str(name) for name in names]
-    split = []
-    for name in names:
-        match = _COPY.fullmatch(name)
-        base, copy = (match.group(1), match.group(2) or "") if match else (name, "")
-        split.append((base.split("_"), copy))
-    if not split:
-        return []
-    shared = set.intersection(*(set(parts) for parts, _copy in split))
-    bases = ["_".join(part for part in parts if part not in shared) for parts, _copy in split]
-    short = [base + copy for base, (_parts, copy) in zip(bases, split)]
-    if not all(bases) or len(set(short)) < len(short):
-        return names
-    return short
-
-
-def _same_text(low: float, high: float) -> bool:
-    return f"{low:.0f}" == f"{high:.0f}"
+CHANGED = "From start to end state: {changes}."
+"""How much each series changed itself (``SeriesResult.change_percent``), the same measure as “% apart”."""
+APART_TIP = ("“x % apart”: the two curves differ by about x % in intensity, on average over q (10 % apart: about "
+             "10 %). The end state is the mean of the last {frames} frames, the start state of the first ones, odd "
+             "frames left out. The curves are compared as log₁₀ I on the q range every series covers (in shape: each "
+             "frame's mean level removed); x = 100 × (10^RMS − 1), with RMS the root mean square of the difference of "
+             "two states. “From start to end state”: the same x between a series' own start and end states.")
+PLOT_TITLES = {"change": "Save Change Plot", "paths": "Save Paths Plot", "end_states": "Save End States Plot"}
 
 
 class CompareRenderMixin:
     """Needs the widgets of ``ComparePageView``, ``series``, ``comparison`` with ``_compared`` (the series it
     was made from), ``failure_reason()``, ``service`` and ``_status``."""
 
+    def _connect_result_controls(self) -> None:
+        for spin in (self.q_low_spin, self.q_high_spin):
+            spin.valueChanged.connect(lambda _value: self._range_edited())
+        self.whole_range_button.clicked.connect(self.whole_range)
+        self.end_spin.valueChanged.connect(lambda _value: self._schedule())
+        self.separate_button.clicked.connect(self._separate_windows)
+        self.shape_check.toggled.connect(lambda _on: self._schedule())
+        self.x_axis_combo.currentIndexChanged.connect(lambda _index: self._draw_change())
+        self.component_combo.currentIndexChanged.connect(lambda _index: self._draw_change())
+        self.distance_combo.currentIndexChanged.connect(lambda _index: self._fill_distances() if self.comparison else None)
+        self.save_series_action.triggered.connect(lambda: self.save_series_table())
+        self.save_frames_action.triggered.connect(lambda: self.save_frames_table())
+        self.save_change_action.triggered.connect(lambda: self._save_plot(self.change_plot, "change"))
+        self.save_paths_action.triggered.connect(lambda: self._save_plot(self.paths_plot, "paths"))
+        self.save_end_action.triggered.connect(lambda: self._save_plot(self.end_plot, "end_states"))
+
     def _render(self) -> None:
         comparison = self.comparison if self.comparison_current() else None
+        self.end_spin.setSuffix(" " + tr("frame" if self.end_spin.value() == 1 else "frames"))
         self.method_label.setText(tr(METHOD_LINE))
         self.method_label.setToolTip(tr(METHOD))
         has = comparison is not None
@@ -92,6 +92,9 @@ class CompareRenderMixin:
         for widget in (self.results_table, self.details_section):
             widget.setVisible(has)
         if not has:
+            self.window_warning.hide()
+            self.window_frames.hide()
+            self.separate_button.hide()
             self._shown_names = []
             self._show_waiting()
             self.results_table.setRowCount(0)
@@ -110,8 +113,12 @@ class CompareRenderMixin:
             self.component_combo.clear()
             return
         self._shown_names = display_names(comparison.names)
+        self._show_windows(comparison)
         self.summary_card.show()
-        self.summary_label.setText(self._summary())
+        note = tr(DIFFERENCE_NOTE) if len(comparison.results) >= 2 else ""
+        self.summary_label.setText("\n".join(filter(None, (self.window_warning.text(), self._summary(), note))))
+        self.summary_label.setToolTip(trf(APART_TIP, frames=comparison.end_frames) if len(comparison.results) >= 2
+                                      else "")
         self._fill_results()
         self._fill_distances()
         self.details_label.setText(self._details())
@@ -172,19 +179,87 @@ class CompareRenderMixin:
         stem = Path(label).stem
         return stem if len(stem) <= 22 else stem[:9] + "…" + stem[-12:]
 
+    @staticmethod
+    def _separate_limit(comparison):
+        return min(result.rows - len(result.odd) for result in comparison.results) // 2
+
+    def _separate_windows(self):
+        if self.comparison is not None and self.comparison_current():
+            limit = self._separate_limit(self.comparison)
+            if limit:
+                self.end_spin.setValue(limit)
+
+    def _set_result_step(self, comparison):
+        self.step_rail.set_state("results", "ok", self._results_detail(comparison))
+
+    def _show_windows(self, comparison):
+        lines = [tr("Frames used · Start → End")]
+        same, partial = [], []
+        for i, result in enumerate(comparison.results):
+            first, last = result.start_frame_numbers, result.end_frame_numbers
+            name = self._shown(i)
+            line = f"{name} · {_frame_ranges(first)} → {_frame_ranges(last)}"
+            points = self._compared[i].file_points
+            if points:
+                low, high = min(points), max(points)
+                count = str(low) if low == high else f"{low}–{high}"
+                line += " · " + trf("{n} input points per frame", n=count)
+            lines.append(line)
+            if first == last:
+                same.append(name)
+            elif result.overlap_frame_numbers:
+                partial.append(name)
+        if len(comparison.results) >= 2:
+            lines.append(tr(DIFFERENCE_NOTE))
+        self.window_frames.setText("\n".join(lines))
+        self.window_frames.show()
+        warnings = []
+        if same:
+            warnings.append(trf("Start and end use the same frames for {names}.", names=", ".join(same)))
+        if partial:
+            warnings.append(trf("Start and end overlap for {names}.", names=", ".join(partial)))
+        limit = self._separate_limit(comparison)
+        if not limit:
+            warnings.append(tr("Each series needs two usable frames to compare separate states."))
+        elif warnings:
+            warnings.append(trf("For separate states, set Start and end to {n} or less.", n=limit))
+            self.separate_button.setText(trf("Use {n} per state", n=limit))
+        self.separate_button.setVisible(bool(warnings and limit))
+        if comparison.excluded_x:
+            warnings.append(trf("{n} points excluded for insufficient shared data. Check gaps before comparing peaks.",
+                                n=len(comparison.excluded_x)))
+        mixed = [self._shown(i) for i, item in enumerate(self._compared) if any(item.mixed_separators)]
+        if mixed:
+            warnings.append(trf("Mixed separators in {names}. Check point counts. Mark missing intensities with nan.",
+                                names=", ".join(mixed)))
+        self.window_warning.setText("\n".join(warnings))
+        self.window_warning.setVisible(bool(warnings))
+
     def _summary(self) -> str:
         comparison = self.comparison
         count = len(comparison.results)
         names = [self._shown(index) for index in range(count)]
         lines = []
+        converted = [names[i] for i, item in enumerate(self._compared) if "nm" in item.file_q_units or item.missing_q_unit == "nm"]
+        for index, item in enumerate(self._compared):
+            if item.missing_q_unit:
+                unit = "nm⁻¹" if item.missing_q_unit == "nm" else "Å⁻¹"
+                lines.append(trf("{name} · chosen for files without units: {unit}", name=names[index], unit=unit))
+        if converted:
+            lines.append(trf("Converted q from nm⁻¹ to Å⁻¹ for {names}.", names=", ".join(converted)))
         if count == 2:
-            lines.append(tr("{a} and {b}: end states {end:.0f} % apart ({start:.0f} % at the start).").format(
-                a=names[0], b=names[1], end=float(comparison.distance[0, 1]), start=float(comparison.start_distance[0, 1])))
+            lines.append(tr("{a} and {b}: end states {end} % apart ({start} % at the start).").format(
+                a=names[0], b=names[1], end=difference_text(comparison.distance[0, 1]),
+                start=difference_text(comparison.start_distance[0, 1])))
         elif count >= 3:
             lines += self._group_lines(names)
             if len(set(comparison.groups)) > 1:
                 lines.append(self._apart_line(comparison.distance, names, start=False))
             lines.append(self._apart_line(comparison.start_distance, names, start=True))
+        lines.append(trf(CHANGED, changes=", ".join(  # each series against itself, after the series against each other
+            f"{names[index]} {difference_text(result.change_percent)} %" for index, result in enumerate(comparison.results))))
+        if count >= 2 and not comparison.shape_only:
+            lines.append(tr("The percentage shows how much the curves differ. Check the intensities to see which is stronger."))
         # (The share of the first main change: the change plot's “Component 1 (… %)”.)
         odd = sum(len(result.odd) for result in comparison.results)
         if odd:
@@ -196,7 +271,7 @@ class CompareRenderMixin:
         for name, group in zip(names, self.comparison.groups):
             members.setdefault(int(group), []).append(name)
         if len(members) == 1:
-            return [tr("No clear groups: the end states are all alike.")]
+            return [tr("No clear groups. Check pairwise differences between end states.")]
         return [tr("Group {n}: {names}").format(n=group, names=", ".join(found)) for group, found in sorted(members.items())]
 
     @staticmethod
@@ -206,17 +281,17 @@ class CompareRenderMixin:
         np.fill_diagonal(values, np.nan)
         apart = values[np.isfinite(values)]
         if apart.size and _same_text(float(apart.min()), float(apart.max())):  # no series stands out
-            return (tr("At the start, every two series are {value:.0f} % apart.") if start else
-                    tr("The end states of every two series are {value:.0f} % apart.")).format(value=float(apart.min()))
+            return (tr("At the start, every two series are {value} % apart.") if start else
+                    tr("The end states of every two series are {value} % apart.")).format(value=difference_text(apart.min()))
         far = int(np.nanargmax(np.nanmean(values, axis=1)))
         low, high = float(np.nanmin(values[far])), float(np.nanmax(values[far]))
         if _same_text(low, high):
-            return (tr("At the start, {name} differs most ({value:.0f} %).") if start else
-                    tr("{name} differs most from the others (end states {value:.0f} % apart).")).format(
-                name=names[far], value=low)
-        return (tr("At the start, {name} differs most ({low:.0f}–{high:.0f} %).") if start else
-                tr("{name} differs most from the others (end states {low:.0f}–{high:.0f} % apart).")).format(
-            name=names[far], low=low, high=high)
+            return (tr("At the start, {name} differs most ({value} %).") if start else
+                    tr("{name} differs most from the others (end states {value} % apart).")).format(
+                name=names[far], value=difference_text(low))
+        return (tr("At the start, {name} differs most ({low}–{high} %).") if start else
+                tr("{name} differs most from the others (end states {low}–{high} % apart).")).format(
+            name=names[far], low=difference_text(low), high=difference_text(high))
 
     def _fill_results(self) -> None:
         comparison = self.comparison
@@ -263,7 +338,7 @@ class CompareRenderMixin:
             item.setToolTip(comparison.results[row].name)
             table.setItem(row, 0, item)
             for column in range(count):
-                table.setItem(row, column + 1, QTableWidgetItem("—" if row == column else f"{values[row, column]:.0f} %"))
+                table.setItem(row, column + 1, QTableWidgetItem("—" if row == column else f"{difference_text(values[row, column])} %"))
         self._color_names(table)
         fit_columns(table)
         fit_to_rows(table)
@@ -314,6 +389,7 @@ class CompareRenderMixin:
             rows = np.setdiff1d(np.arange(result.rows), odd).astype(int)
             name, color = self._shown(index), series_color(index)
             for kept, chosen, label in ((lines, rows, name), (marks, np.array(odd, dtype=int), f"{name} (odd)")):
+                chosen = chosen[np.isfinite(result.scores[chosen, component])]
                 if chosen.size:
                     x = chosen / max(result.rows - 1, 1) if share else chosen + 1.0
                     kept.append(((label, x.astype(float), result.scores[chosen, component]), color))
@@ -345,21 +421,36 @@ class CompareRenderMixin:
 
     def _draw_end(self) -> None:
         comparison = self.comparison
-        curves = [(self._shown(index), comparison.q, result.end_curve) for index, result in enumerate(comparison.results)]
-        self.end_plot.set_title(tr("End states (mean of the last {n} frames)").format(n=comparison.end_frames))
-        self.end_plot.set_labels(comparison.x_label, "Intensity")
+        # Crop the displayed common grid, never the source or the full mean intensity curves.
+        # Keep interior bins (including missing values) so a range change cannot bridge a gap.
+        span = slice(None)
+        if self._compared_settings.q_range is not None:
+            low, high = comparison.compared[[0, -1]]
+            span = slice(comparison.q.searchsorted(low), comparison.q.searchsorted(high, side="right"))
+        x = comparison.q[span]
+        curves = [(self._shown(index), x, result.end_curve[span]) for index, result in enumerate(comparison.results)]
+        counts = [len(result.end_frame_numbers) for result in comparison.results]
+        used = str(min(counts)) if min(counts) == max(counts) else f"{min(counts)}–{max(counts)}"
+        title = (tr("End states · Last usable frame") if max(counts) == 1
+                 else trf("End states · Mean intensity ({n} frames)", n=used))
+        self.end_plot.set_title(title)
+        self.end_plot.set_labels(comparison.x_label, "Original intensity")
         self.end_plot.set_curves(curves, [series_color(index) for index in range(len(curves))])
 
-    # -- saving -------------------------------------------------------------------------------------
+    def _end_description(self) -> str:
+        """Record the comparison window and contributing frames, without adding paths to the plot."""
+        result = self.comparison
+        low, high = result.compared[[0, -1]]
+        mode = "shape only" if result.shape_only else "shape and overall intensity"
+        lines = ["GIMaP Compare. End states on the original intensity scale.",
+                 f"Comparison: {mode}. {result.x_label} {low:.12g}–{high:.12g}.", DIFFERENCE_NOTE]
+        if result.excluded_x:
+            lines.append(f"{len(result.excluded_x)} points excluded for insufficient shared data.")
+        for i, series in enumerate(result.results, 1):
+            lines.append(f"Series {i} end frames: {_frame_ranges(series.end_frame_numbers)}")
+        return "\n".join(lines)
 
-    def _folder(self) -> str:
-        """Where the save dialogs start: the folder of the first series read from files, else the folder curves
-        were last read from, else the home folder (never a bare name, which would land in the working folder)."""
-        folders = [item.source for item in self.series if item.source and item.source != "Analyze"]
-        for folder in (*folders, self._remembered("folder")):
-            if isinstance(folder, str) and folder and Path(folder).is_dir():
-                return folder
-        return str(Path.home())
+    # -- saving -------------------------------------------------------------------------------------
 
     def save_series_table(self, path=None) -> Optional[Path]:
         return self._save_table(path, "compare_series.csv", tr("Save Table of Every Series"), self.service.export_series_table)
@@ -373,7 +464,7 @@ class CompareRenderMixin:
         if not self.comparison_current():  # a series added, removed or renamed since: the rows would not match
             self._status(lambda: tr("The series or settings changed: save when they are compared again."), "warning")
             return None
-        path = path or QFileDialog.getSaveFileName(self, title, str(Path(self._folder()) / name), "CSV (*.csv)")[0]
+        path = path or QFileDialog.getSaveFileName(self, title, self._suggest_export(name), "CSV (*.csv)")[0]
         if not path or not self.comparison_current():
             return None  # a modal file dialog can deliver callbacks that change the series
         try:
@@ -389,12 +480,14 @@ class CompareRenderMixin:
             if self.comparison is not None:
                 self._status(lambda: tr("The series or settings changed: save when they are compared again."), "warning")
             return None
-        path = path or QFileDialog.getSaveFileName(self, tr("Save Plot"), str(Path(self._folder()) / f"compare_{name}.png"),
-                                                   "PNG image (*.png);;SVG vector (*.svg)")[0]
+        title = tr(PLOT_TITLES.get(name, "Save Plot"))  # which of the three plots: the dialogs look alike
+        path = path or QFileDialog.getSaveFileName(self, title, self._suggest_export(f"compare_{name}.png"),
+                                                   PLOT_FILE_FILTER)[0]
         if not path or not self.comparison_current():
             return None  # a modal file dialog can deliver callbacks that change the series
         try:
-            export_plot(plot, path)  # PNG 1600 px wide or SVG on the light plot palette; OSError: nothing written
+            description = self._end_description() if plot is self.end_plot else ""
+            export_plot(plot, path, description=description)
         except (OSError, ValueError, RuntimeError) as exc:
             self._status(lambda error=str(exc): tr("Could not save: {error}").format(error=error), "error")
             return None
@@ -404,6 +497,7 @@ class CompareRenderMixin:
     def _written(self, text, path: Path) -> None:
         """A file was written: say so (``text``: the line, or a function that makes it), with Open Folder."""
         folder = Path(path).resolve().parent
+        self._export_folder = folder
         self._status(text, "ok", toast=True,
                      action=(tr("Open Folder"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))))
 

@@ -19,6 +19,8 @@ Behaviour: ``batch_dialog.py``.
 
 from __future__ import annotations
 
+from src.gimap.app.presentation.components.numeric_inputs import SafeWheelComboBox
+
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QAbstractItemView,
@@ -455,6 +457,42 @@ class BatchExportView:
         self.buttons.addButton(self.export_button, QDialogButtonBox.AcceptRole)
         self.export_button.setDefault(True)
         layout.addWidget(self.buttons)
+
+    def setup_folder_angles(self, title, labels, defaults, hint, options):
+        body = self.options_scroll.widget()
+        self.angle_group, grid = self._group(title, body)
+        body.layout().insertWidget(0, self.angle_group)
+        hint_label = QLabel(hint, self.angle_group)
+        hint_label.setWordWrap(True)
+        grid.addWidget(hint_label, 0, 0, 1, 2)
+        self.calibration_fields = {}
+        row = 1
+        for folder, text in labels.items():
+            label = QLabel(self.angle_group)
+            label.setTextFormat(Qt.PlainText)
+            label.setText(text)
+            label.setWordWrap(True)
+            label.setToolTip(str(folder))
+            grid.addWidget(label, row, 0)
+            field = self.angle_fields[folder] = QLineEdit(self.angle_group)
+            field.setAccessibleName(text + " αi (°)")
+            field.setPlaceholderText("0 – 10°")
+            field.setMaximumWidth(110)
+            label.setBuddy(field)
+            grid.addWidget(field, row, 1)
+            row += 1
+            if folder in options:
+                box = self.calibration_fields[folder] = SafeWheelComboBox(self.angle_group)
+                box.setAccessibleName(text + " · PONI")
+                box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+                for caption, item in options[folder]:
+                    box.addItem(caption, item)
+                    if item:
+                        box.setItemData(box.count() - 1, str(item.path) + "\nSHA-256 " + item.digest, Qt.ToolTipRole)
+                grid.addWidget(box, row, 0, 1, 2)
+                row += 1
+        self.angle_defaults = QCheckBox(defaults, self.angle_group)
+        grid.addWidget(self.angle_defaults, row, 0, 1, 2)
 
     def _group(self, title: str, parent: QWidget) -> tuple[QGroupBox, QGridLayout]:
         group = QGroupBox(title, parent)

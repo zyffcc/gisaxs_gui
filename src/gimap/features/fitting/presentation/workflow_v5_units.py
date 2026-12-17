@@ -16,7 +16,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from ..application.workflow_v5 import FROM_FILE, q_unit_of_file
 from .intake_texts import note_text, row_note_lines
-from .unit_texts import UNIT_LABEL, UNIT_SHOWN, read_in
+from .unit_texts import UNIT_LABEL, UNIT_SHOWN, read_error, read_in
 
 UNIT_TIP = ("A file whose header states the unit of q is read in that unit, whatever is set here: Analyze's "
             "_fit_input.dat files state 1/A. This unit is for files that state none. Use current cut is converted "
@@ -77,7 +77,7 @@ class WorkflowV5UnitsMixin:
             return [trf(STATED_ALL if stated else SETTING_ALL, unit=UNIT_SHOWN[unit])]
         lines = [trf(STATED if stated else SETTING, unit=UNIT_SHOWN[unit], names=names_text(paths))
                  for (stated, unit), paths in sorted(groups.items(), key=lambda item: (not item[0][0], item[0][1]))]
-        lines += [trf(UNCLEAR, name=Path(path).name, reason=tr(reason)) for path, reason in unclear[:UNCLEAR_SHOWN]]
+        lines += [trf(UNCLEAR, name=Path(path).name, reason=read_error(reason)) for path, reason in unclear[:UNCLEAR_SHOWN]]
         if len(unclear) > UNCLEAR_SHOWN:
             lines.append(f"… (+{len(unclear) - UNCLEAR_SHOWN})")
         return lines

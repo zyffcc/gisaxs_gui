@@ -136,3 +136,27 @@ def test_a_runaway_tail_is_flagged_and_a_series_counts_it():
     frames = [FrameFit(0, "a.dat", result), FrameFit(1, "b.dat", at_top), FrameFit(2, "c.dat", error="no data")]
     assert [flagged_fit(frame) for frame in frames] == [False, True, False]
     assert flag_names(frames[1]) == ["res_amplitude (bound)"]
+
+
+def test_free_tail_at_zero_warns_about_covariance_in_single_and_series_exports():
+    from src.gimap.features.fitting.application.fit_uncertainty import TAIL_CAUTION, uncertainty_record
+    from src.gimap.features.fitting.application.series_chain import flags_text
+    from src.gimap.features.fitting.application.series_fit import SeriesSettings, series_record
+
+    truth, data = _sphere_curve()
+    fit_result = fit(truth, data)
+    amplitude = ("globals", "res_amplitude")
+    for value in (0.0, 1e-12):
+        model = truth.with_values({amplitude: value})
+        result = replace(fit_result, model=model, at_bounds=(amplitude,))
+        assert uncertainty_record(result)["covariance_warning"] == TAIL_CAUTION
+        frame = FrameFit(0, "test.dat", result)
+        assert "check errors with other beam tail starts" in flags_text(frame)
+        summary = series_record(model, SeriesSettings(), "", "*.dat", [frame])
+        assert summary["per_frame"][0]["covariance_warning"] == TAIL_CAUTION
+        fixed = model.with_parameter(amplitude, free=False)
+        assert not beam_tail.sensitive_tail_errors(replace(result, model=fixed))
+        for key in ("res_width", "res_exponent"):
+            model = model.with_parameter(("globals", key), free=False)
+        assert not beam_tail.sensitive_tail_errors(replace(result, model=model))
+    assert not beam_tail.sensitive_tail_errors(replace(fit_result, at_bounds=()))

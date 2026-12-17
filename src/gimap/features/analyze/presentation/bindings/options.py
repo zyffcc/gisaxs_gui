@@ -55,6 +55,7 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin):
         for spin in (self.in_plane_spin, self.out_of_plane_spin):
             spin.valueChanged.connect(self._sector_widths_changed)
         self.bins_spin.valueChanged.connect(self._bins_changed)
+        self.giwaxs_section.expandedChanged.connect(self._reveal_cut_grid)
         self.x_axis_control.activated.connect(self._x_axis_changed)
         self.sector_check.toggled.connect(self._sector_changed)
         for spin in (self.sector_chi_min, self.sector_chi_max, self.sector_q_min, self.sector_q_max):
@@ -74,6 +75,7 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin):
         self._options_timer.start()
 
     def _sum_changed(self, value: int) -> None:
+        self._show_sum_tools(None)
         self.view_model.set_sum_count(value)
         self._options_changed()
 
@@ -183,6 +185,27 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin):
         self.view_model.set_sector_widths(self.in_plane_spin.value(), self.out_of_plane_spin.value())
         self._options_changed()
 
+    def _reveal_cut_grid(self, open_: bool) -> None:
+        if open_ and self.giwaxs_section.isVisible():
+            QTimer.singleShot(0, self._scroll_to_grid)
+
+    def _scroll_to_grid(self) -> None:
+        if self.bins_spin.isVisible():
+            self.step_pages["cuts"].ensureWidgetVisible(self.x_axis_control, 0, 12)
+
+    def _cut_mode_texts(self, transmission: bool) -> None:
+        self.giwaxs_section.toggle_button.setToolTip(
+            tr("All azimuths. χ is 0° to the right and 90° up.") if transmission
+            else tr("χ = 0° is the surface normal, ±90° the sample plane."))
+        for widget in (self.box_check, self.box_grid, self.box_hint):
+            widget.setVisible(not transmission)
+        for action in (self.region_add_in_plane_action, self.region_add_out_of_plane_action):
+            action.setVisible(not transmission)
+        self.horizontal_pair.setVisible(transmission)
+        self.region_both_check.setToolTip(
+            tr("Fold the upper and lower halves onto |χ|.") if transmission
+            else tr("GIWAXS patterns are symmetric in ±q∥: take the χ range on both sides, folded onto |χ|"))
+
     def _bins_changed(self, value: int) -> None:
         self.view_model.set_radial_bins(value or None)
         self._options_changed()
@@ -232,8 +255,9 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin):
         """GIWAXS cuts only make sense for a GIWAXS reduction; the GISAXS ones for GISAXS. In transmission the cut
         regions (rings, sectors) apply, the in-/out-of-plane sectors and the GIWAXS corrections do not."""
         grazing_wide = kind not in ("gisaxs", "transmission")
-        self.giwaxs_section.setEnabled(kind == "giwaxs")
-        self.giwaxs_section.setVisible(grazing_wide)
+        self.giwaxs_section.setEnabled(kind in ("giwaxs", "transmission"))
+        self.giwaxs_section.setVisible(kind != "gisaxs")
+        self._cut_mode_texts(kind == "transmission")
         self.regions_panel.setVisible(kind in ("giwaxs", "transmission"))
         self.gisaxs_cuts.setVisible(kind == "gisaxs")
         self.mirror_fill_check.setVisible(grazing_wide)  # a GIWAXS correction: not offered for GISAXS

@@ -32,6 +32,8 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.stage_text import axis_symbol
 
 from ...application import GISAXS, build_series_map
+from ...application.series_map import clock_note
+from ..batch_texts import geometry_notice
 from ..frame_axis import MAJOR_TICKS, MINOR_ROWS, frame_ticks, nice_step
 from ..series_texts import (
     AXIS_LABELS, HOW_TO, HOW_TO_SUMS, MAP_TIME, MAP_WAITING, NO_TIME, STALE_CURVE, STALE_SETTINGS, cut_sentence,
@@ -67,6 +69,7 @@ class SeriesDisplayMixin:
     """Needs the Series widgets, ``view_model``, ``splitter``, ``even_split`` and the state of ``SeriesMixin``."""
 
     def _connect_series_display(self) -> None:
+        self._series_time_requested = False
         self._series_view = "both"
         """The halves a map of a signed cut is stacked in (``series_view_combo``)."""
         self._series_built: dict = {}
@@ -149,6 +152,7 @@ class SeriesDisplayMixin:
     def _draw_series_map(self, built, *, keep_view: bool, keep_q: Optional[bool] = None) -> None:
         series, name, (picture, left, width), (valid, prepared) = built
         self._series_map, self._series_name = series, name
+        self._series_image_key = None
         self._series_extent = (left, left + width)
         self.series_map_view.set_image(
             picture, valid=valid, prepared=prepared, rect=(left, 0.0, width, float(series.rows)),
@@ -179,20 +183,23 @@ class SeriesDisplayMixin:
         self._series_reload_events()
         self._series_mark_events()
         self._series_pick_row(min(self._series_row, series.rows - 1) + 0.5)
-        if not (keep_view if keep_q is None else keep_q) or not hasattr(self, "_series_q"):  # where the series changes most
-            centre = series.most_changing_x()
-            self._series_pick_q(centre - self._series_step(), centre + self._series_step())
+        keep = keep_view if keep_q is None else keep_q
+        # A window the person chose stays when the map is built again on the same axis (Batch Export, a rebuild)
+        # and still lies on it; the default follows the new map.
+        chosen = getattr(self, "_series_q_chosen", False)
+        if keep_q is None and chosen and hasattr(self, "_series_q") and getattr(self, "_series_q_axis", None) == \
+                series.x_label and series.x.min() <= self._series_q[0] < self._series_q[1] <= series.x.max():
+            keep = True
+        self._series_q_axis = series.x_label
+        if not keep or not hasattr(self, "_series_q"):  # where the series changes most
+            self._series_pick_q(*series.default_window(), chosen=False)
         else:
-            self._series_pick_q(*self._series_q)
+            self._series_pick_q(*self._series_q, chosen=chosen)
 
     def _series_show_how(self) -> None:
         """The map's tooltip: its rows and points, how to pick a row and an x window (again after a language switch)."""
         template, values = getattr(self, "_series_how", ("", {})) if self._series_map is not None else ("", {})
         self.series_map_view.setToolTip(trf(template, **values) if template else "")
-
-    def _series_step(self) -> float:
-        x = self._series_map.x
-        return float(np.nanmedian(np.abs(np.diff(x)))) * 2 if x.size > 1 else 0.01
 
     def _series_mark_short_sums(self, series=None) -> None:
         """A plate on every row that sums fewer frames than the others (“sum of 2 of 5”): the last group of a
@@ -242,9 +249,16 @@ class SeriesDisplayMixin:
         if item is not None:
             item.setEnabled(timed)
             item.setToolTip(tr(MAP_TIME[series.time_from]) if timed and series.time_from in MAP_TIME else tr(NO_TIME))
-        if not timed and self.series_axis_combo.currentData() == "time":
+        if timed and self._series_time_requested:
+            with QSignalBlocker(self.series_axis_combo):
+                self.series_axis_combo.setCurrentIndex(index)
+        elif not timed and self.series_axis_combo.currentData() == "time":
             with QSignalBlocker(self.series_axis_combo):
                 self.series_axis_combo.setCurrentIndex(max(0, self.series_axis_combo.findData("frame")))
+        note = clock_note(series)
+        source = MAP_TIME.get(series.time_from, "") if timed else ""
+        self.series_clock_label.setText(tr(note or source) if note or source else "")
+        self.series_clock_label.setVisible(bool(note or source))
         values = np.array(self._series_axis_values(series), dtype=float)
         values.setflags(write=False)  # (kept by the axis for every zoom and pan: ``frame_axis``)
         self._series_ticks = (values, not self._series_in_time(series))
@@ -261,6 +275,7 @@ class SeriesDisplayMixin:
         self.series_map_view.plot.getAxis("left").setTicks(frame_ticks(values, whole=whole, shown=shown))
 
     def _series_axis_chosen(self) -> None:
+        self._series_time_requested = self.series_axis_combo.currentData() == "time"
         series = self._series_map
         if series is None:
             return
@@ -308,6 +323,10 @@ class SeriesDisplayMixin:
         cut = cut_sentence(built.get("cut_shown"))
         if cut and self._series_cut_matters(built.get("kind"), self._series_key):
             parts.append(cut)
+        if (series.rows > 1 and series.times is None and not getattr(self, "_batch_live", False)
+                and (self._series_time_requested or series.facts[0].timestamp)):
+            # An attempted time axis or a clock in the header merits an explanation even with Options closed.
+            parts.append(tr("Frame order only · time intervals unknown"))
         if self._series_in_time(series) and series.time_from in MAP_TIME:
             parts.append(tr(MAP_TIME[series.time_from]))
         parts.append(self._series_angle_words())
@@ -323,6 +342,9 @@ class SeriesDisplayMixin:
             label.hide()
             return
         notes = []
+        warning = geometry_notice((fact.number, fact.header_checks) for fact in series.facts)
+        if warning:
+            notes.append(warning)
         if self.view_model.state.analysis is not None and self.view_model.series_settings_changed(self._series_built):
             notes.append(tr(STALE_SETTINGS))
         key = self.series_curve_combo.currentData()
@@ -349,7 +371,7 @@ class SeriesDisplayMixin:
             before, by_hand = self._series_wide_before
             self._series_wide_before = None
             split.by_hand = by_hand
-            if by_hand and sum(before) == sum(sizes):
+            if sum(before) == sum(sizes):  # restore the previous widths, including an automatic split
                 splitter.setSizes(before)
             else:
                 image = max(1, math.floor(0.5 * (sizes[1] + sizes[2])))

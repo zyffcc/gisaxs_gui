@@ -31,8 +31,8 @@ APP_SESSION_ZH = {
     "GIMaP was not closed properly. Restore the work autosaved at {time}?":
         "GIMaP 上次没有正常关闭。恢复 {time} 自动保存的工作吗？",
     "Restore": "恢复",
+    "Restored a copy. Use File → Save Project to keep it.": "已恢复为副本。请用“文件 → 保存项目”保留它。",
     "an unknown time": "未知时间",
-    "Restored the autosaved session. Save it to keep it.": "已恢复自动保存的会话。要保留它，请保存。",
     "The autosaved session could not be read: {error}": "无法读取自动保存的会话：{error}",
     # -- Recent, the command line ---------------------------------------------------------------------------
     "{name} could not be opened and was removed from Recent.": "无法打开 {name}，已将它从最近使用中移除。",

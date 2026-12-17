@@ -38,7 +38,7 @@ src/gimap/features/<feature>/presentation/   feature 自己的页面与组件
 | `ShapeLayer` | `DetectorView` 上的形状：轮廓、可编辑矩形、画新掩膜（矩形 / 多边形 / 点，Esc 取消）。 |
 | `RowGroups(view)` | 在图像上按行分组（序列的阶段）：右边色条、组界虚线、组号、奇异帧红箭头；`show(edges, x_range, odd_rows=…)`。 |
 | `stage_color(n)` / `STAGE_COLORS` / `stage_text_color(n)` / `text_color(c)` | 阶段颜色：图像色条和曲线用 `stage_color`（两种主题相同）；列表、表格里的名字用 `stage_text_color` / `text_color`（深色主题更亮、浅色主题保证 ≥ 4.5:1）。 |
-| `plot_export.export_plot(plot, path, *, width=1600)` | 把 `CurvePlot`（或 pyqtgraph `PlotWidget` / `PlotItem`）写成 SVG，或 1600 px 宽的 PNG 等图像；**总用浅色主题的图配色**（导出时临时换色，之后还原，失败也还原），曲线颜色不变。什么也没写成时抛 `OSError`——调用方此时不能说 “Saved”。 |
+| `plot_export.export_plot(plot, path, *, description="")`、`PLOT_FILE_FILTER` | 把 `CurvePlot`（或 pyqtgraph `PlotWidget` / `PlotItem`）按后缀写成 PNG / TIFF（600 dpi，2008 px 宽）、SVG 或 PDF（矢量）；各格式都是单栏图：8.5 cm × 6.4 cm（241 × 181 pt），刻度和图例 7 pt、轴标题和标题 8 pt，线宽和符号按屏幕上每像素 0.5 pt（`plot_publication.py`，与 `shared/figures` 的 Matplotlib 图一致）。**总用浅色主题的图配色**；版式和配色都只在导出时临时改，之后原样还原（失败也还原），曲线颜色不变。`description` 写进文件（PNG/TIFF 的 Description、SVG 的 `<desc>`、PDF 的 XMP）。保存对话框用 `PLOT_FILE_FILTER`。什么也没写成时抛 `OSError`——调用方此时不能说 “Saved”。 |
 | `box_zoom`：`install_box_zoom`、`zoom_button`、`MplBoxZoom` | 框选放大：所有 pyqtgraph 视图 Shift+拖动；Zoom 按钮；Matplotlib 画布拖框、双击还原。 |
 | `ScientificImageViewer` | 像素图像查看器（导出在公共 API 里）；目前没有页面使用，只有 `tests/test_scientific_image_viewer.py`。新页面用 `DetectorView`。 |
 

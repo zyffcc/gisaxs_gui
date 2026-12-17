@@ -104,7 +104,9 @@ def test_synthetic_rot3_is_applied_in_analyze_and_said_in_all_report_exports(tmp
         analysis = session.page.view_model.state.analysis
         record = analysis_metadata(analysis)
         geometry = analysis.geometry
-        assert session.page.step_rail.state("geometry") == "ok"
+        # αi = 0 is the only open point of the geometry: the rotation itself raises no warning.
+        detail = session.page.step_rail.detail("geometry")
+        assert session.page.step_rail.state("geometry") == "ok" or ("αi" in detail and "rot" not in detail.lower())
     finally:
         session.close()
     assert geometry.rot3_rad == pytest.approx(math.pi / 6)

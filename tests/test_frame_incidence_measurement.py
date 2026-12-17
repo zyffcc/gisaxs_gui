@@ -142,3 +142,73 @@ def test_public_incidence_vs_published_angle(name):
         assert result["deg"] is None and result["specular"] is None
         edge = result["horizon"]
         assert abs(edge["deg"]-record["published_incidence_deg"]) <= 3*edge["error_deg"]
+
+
+# -- what counts as a specular spot, and when the frame estimate may replace a nominal angle -----------------
+
+
+def _spot_pixel(inc=.43):
+    """The detector pixel (row, column) of the specular spot at ``inc`` on the frame of ``_frame(roll=0)``."""
+    data, valid, g = _frame(spot=inc, roll=0.)
+    x, y = measure_incidence(data, g, valid=valid, roll_deg=0.).specular.position_px
+    return int(y), int(x)
+
+
+def test_one_row_spike_on_the_specular_axis_is_not_a_spot():
+    """Seven bright pixels in one row, at the top of a brighter band on the beam side (a streak, a read-out row):
+    at half maximum one row high, so not the image of a beam, although the band makes it look taller."""
+    row, col = _spot_pixel()
+    data, valid, g = _frame(roll=0.)
+    data[row+1:row+31, col-4:col+5] += 35
+    data[row, col-3:col+4] += 190
+    result = measure_incidence(data, g, valid=valid, roll_deg=0.)
+    assert result.specular is None and result.deg is None
+
+
+def test_spot_above_a_beamstop_shadow_is_found_but_alone_keeps_a_nominal_angle():
+    """A beamstop that covers the direct beam and the axis up to just below the spot: the spot is still a spot,
+    one feature, so it supplies a missing angle but does not replace a given one."""
+    from src.gimap.features.analyze.application.incidence_record import incidence_choice
+
+    row, col = _spot_pixel()
+    data, valid, g = _frame(spot=.43, roll=0.)
+    data[row+3:int(g.beam_center_y_px)+20, col-25:col+26] = 0
+    record = measure_incidence(data, g, valid=valid, roll_deg=0.).as_dict()
+    assert abs(record["specular"]["deg"] - .43) < .01 and record["used_estimators"] == ("specular",)
+    assert incidence_choice(.075, record) == (None, "uncorroborated")
+    assert incidence_choice(None, record) == (record["deg"], "measured")
+
+
+def test_one_sharp_spot_does_not_replace_a_nominal_angle():
+    from src.gimap.features.analyze.application.incidence_record import incidence_choice
+
+    data, valid, g = _frame(spot=.43)
+    record = measure_incidence(data, g, valid=valid, roll_deg=2.2).as_dict()
+    assert record["used_estimators"] == ("specular",) and record["dominant_estimator"] == "specular"
+    assert incidence_choice(.12, record) == (None, "uncorroborated")
+    assert incidence_choice(.43, record) == (None, "agreement")
+    assert incidence_choice(None, record) == (record["deg"], "measured")  # it still supplies a missing angle
+    assert incidence_choice(.12, record, locked=True) == (None, "user_override")
+
+
+def test_spot_and_shadow_edge_that_agree_replace_a_nominal_angle():
+    from src.gimap.features.analyze.application.incidence_record import incidence_choice
+    from src.gimap.shared.geometry.incidence_support import supporting_features
+
+    data, valid, g = _frame(horizon=.31, spot=.31, orientation=4)
+    record = measure_incidence(data, g, valid=valid, roll_deg=2.2).as_dict()
+    assert supporting_features(record, .12) == ("horizon", "specular")
+    assert incidence_choice(.12, record) == (record["deg"], "disagreement")
+
+
+def test_a_second_feature_corroborates_only_when_it_excludes_the_nominal_angle_on_its_own():
+    from src.gimap.features.analyze.application.incidence_record import incidence_choice
+
+    spot = {"deg": .501, "error_deg": .012}
+    record = {"deg": .501, "error_deg": .012, "used_estimators": ("horizon", "specular"), "specular": spot,
+              "horizon": {"deg": .65, "error_deg": .57}}  # agrees with the spot, but resolves nothing
+    assert incidence_choice(.075, record) == (None, "uncorroborated")
+    record["horizon"] = {"deg": .40, "error_deg": .12}  # resolved, but 0.075° lies within its 3σ
+    assert incidence_choice(.075, record) == (None, "uncorroborated")
+    record["horizon"] = {"deg": .48, "error_deg": .05}  # resolved and excludes 0.075°, at 5 % of the weight
+    assert incidence_choice(.075, record) == (.501, "disagreement")

@@ -9,6 +9,14 @@ from ..application.sample_roll import measure_frame_angles, measure_frame_roll
 
 
 class SampleRollAutomationMixin:
+    def analysis_inputs(self):
+        """Scientific inputs only. Display scale, zoom and theme do not change a result."""
+        analysis = self._page.view_model.state.analysis
+        if analysis is not None:
+            profile = analysis.resolution.profile if analysis.resolution else None
+            reference = profile.poni_reference if profile else None
+            return analysis.request, analysis.geometry, dict(reference) if reference else None
+
     @staticmethod
     def sample_roll_status(analysis):
         return {"sample_roll_override": getattr(analysis.request, "sample_roll_deg", None),

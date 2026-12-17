@@ -25,6 +25,7 @@ class RingData:
     def __init__(self, ring, families, library, mask):
         self.ring, self.families, self.library, self.mask = ring, families, library, mask
         error = ring.profile.sigma[mask]
+        self.judged = error / ring.profile.gate_sigma()[mask]  # residual scale of the χ²_red judged (SYSTEMATIC_FLOOR)
         self.y = ring.profile.value[mask] / error
         self.iso = library.isotropic[mask] / error
         # Spline coefficients: order, knot, axis, family, measured bin.

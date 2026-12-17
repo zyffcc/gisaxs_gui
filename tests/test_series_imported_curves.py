@@ -148,6 +148,7 @@ def test_restored_selection_reports_missing_or_changed_source_without_remapping(
         _loaded(series)
         assert series.paths == [source.token for source in sources]
         assert len(series._read_errors) == 2
+        assert not series.start_button.isEnabled()
         assert all(series._frame_state(index)[0] == "failed" for index in (0, 1))
         assert "cannot be read" in series.status_label.text()
         assert not series.frame_plot.has_curves()
@@ -244,6 +245,35 @@ def test_damaged_selection_project_reports_error_before_listing(tmp_path, damage
         assert len(notes) == 1 and "could not be restored" in notes[0]
         assert not series.paths and not series._listing_busy and not series.imported_mode()
         assert series.project_state().get("sources") is None
+    finally:
+        series.dispose()
+        single.dispose()
+
+
+def test_failed_import_counts_and_start_follow_selected_subset(tmp_path):
+    from tests.test_curve_block_units import split_file
+
+    single, series = _pages()
+    try:
+        single.set_model(_model(5.2))
+        good = _sources(series, _table(tmp_path / "ok.txt"))[0]
+        bad = InSituSourceFrame(split_file(tmp_path / "joined.dat"))
+        assert series.open_imported_sources([bad, good], independent=True)
+        _loaded(series)
+        assert "1 unreadable" in series.folder_chip.text()
+        assert series.start_button.isEnabled()
+        series.last_spin.setValue(1)
+        assert not series.start_button.isEnabled()
+        series.start()
+        assert not series.running and not series.fits
+        series.last_spin.setValue(2)
+        assert series.start_button.isEnabled()
+        series.start()
+        _wait(series)
+        assert not series.fits[0].ok and series.fits[1].ok
+        series.save_table(str(tmp_path / "out.csv"))
+        record = json.loads((tmp_path / "out.json").read_text())
+        assert len(record["per_frame"]) == 2 and "1722" in json.dumps(record["per_frame"][0])
     finally:
         series.dispose()
         single.dispose()

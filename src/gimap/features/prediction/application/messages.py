@@ -17,7 +17,9 @@ NO_ANGLE = "Neither {file} nor {profile} states the incidence angle."
 NO_FOLDER = "The folder cannot be read: {reason}"
 # its substrate
 NEEDS_BARE = "A cellulose film needs frames of the bare substrate: its own scattering is not modelled."
-NO_BARE_YET = "No frame of the bare substrate was found before the first pulse."
+AMBIGUOUS_PULSE = ("A frame and the first pulse share the same second. Restore the original file times or enter "
+                   "a verified bare frame count in Options.")
+NO_BARE_YET = "No frame of the bare substrate was found before the first pulse. Check the detector and spray log clocks."
 NO_FRAME = "None of the first frames could be read: {reason}"
 # single frames
 FRAME_FAILED = "{file} was left out: {reason}"
@@ -40,14 +42,14 @@ FAILED = "The computation failed"
 STOPPED = "Stopped"
 
 MESSAGES = (
-    NO_GEOMETRY, NO_FRAME_READ, OTHER_SHAPE, ENERGY, NO_ANGLE, NO_FOLDER, NEEDS_BARE, NO_BARE_YET, NO_FRAME,
+    AMBIGUOUS_PULSE, NO_GEOMETRY, NO_FRAME_READ, OTHER_SHAPE, ENERGY, NO_ANGLE, NO_FOLDER, NEEDS_BARE, NO_BARE_YET, NO_FRAME,
     FRAME_FAILED, NOT_A_FRAME, MASK_SHAPE, FRAME_WITHOUT_ANGLE, FRAME_SHAPE, NETWORK_ENERGY, NETWORK_ANGLES,
     ESTIMATE_FAILED, NETWORK_MISSING, NETWORK_RECORD, NETWORK_OTHER, UNUSABLE, NETWORK_NO_FOLDER, FIT_FAILED,
     RANK_FAILED, FAILED, STOPPED, *network.MESSAGES, *fit.MESSAGES,
 )
 
 __all__ = [
-    "ENERGY", "ESTIMATE_FAILED", "FAILED", "FIT_FAILED", "FRAME_FAILED", "FRAME_SHAPE", "FRAME_WITHOUT_ANGLE",
+    "AMBIGUOUS_PULSE", "ENERGY", "ESTIMATE_FAILED", "FAILED", "FIT_FAILED", "FRAME_FAILED", "FRAME_SHAPE", "FRAME_WITHOUT_ANGLE",
     "MASK_SHAPE", "MESSAGES", "NEEDS_BARE", "NETWORK_ANGLES", "NETWORK_ENERGY", "NETWORK_MISSING", "NETWORK_NO_FOLDER",
     "NETWORK_OTHER", "NETWORK_RECORD", "NOT_A_FRAME", "NO_ANGLE", "NO_BARE_YET", "NO_FOLDER", "NO_FRAME",
     "NO_FRAME_READ", "NO_GEOMETRY", "OTHER_SHAPE", "RANK_FAILED", "STOPPED", "UNUSABLE",

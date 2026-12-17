@@ -168,17 +168,13 @@ class FitSeriesPage(FitSeriesProjectMixin, FitSeriesImportsMixin, FitSeriesLoadi
     def refresh(self) -> None:
         """Where each step stands, and what the Start step will use."""
         listed = self._listed()
-        self._refresh_imported_controls()
+        failed = self._failed_imports(listed)
+        self._refresh_imported_controls(listed, failed)
         self.refresh_frames_card()
         self._show_halves()
         self._show_units()
         self._schedule_stages()
-        # The rail and the chip say it (the folders it takes: Choose Folder…'s tooltip, ``CURVES_HINT``).
-        if not self.paths:
-            self.step_rail.set_state("curves", "pending", tr("Choose the folder of the curves"))
-        else:
-            self.step_rail.set_state("curves", "ok", tr("{listed} of {total} curves").format(
-                listed=len(listed), total=len(self.paths)))
+        self._show_listing_state(listed, failed)
         session = self.single.session
         model = session.model
         free = sum(1 for _path, parameter in model.parameters() if parameter.free)
@@ -199,10 +195,11 @@ class FitSeriesPage(FitSeriesProjectMixin, FitSeriesImportsMixin, FitSeriesLoadi
         self._show_set_up()  # (what Start does: its tooltip; how to read the table of every frame: the table's)
         self._refresh_results(listed)
         self.start_button.setVisible(not self.running and not self._listing_busy)
-        self.start_button.setEnabled(bool(listed) and bool(model.components) and not self._listing_busy)
+        self.start_button.setEnabled(len(listed) > failed and bool(model.components) and not self._listing_busy)
         self.start_button.setToolTip(
             tr("Fit every listed curve with the model of Single analysis") + ("\n" + tr(NOT_SET_UP) if untouched else "")
             if self.start_button.isEnabled() else
+            tr("No readable curves selected. Check the errors and import again.") if failed and failed == len(listed) else
             tr("Choose a folder of curves first") if not listed else tr("Set up a model in Single analysis first"))
         self.pause_button.setVisible(self.running)
         self.stop_button.setVisible(self.running or self._listing_busy)
@@ -270,10 +267,15 @@ class FitSeriesPage(FitSeriesProjectMixin, FitSeriesImportsMixin, FitSeriesLoadi
     # -- the run ------------------------------------------------------------------------------
 
     def start(self) -> None:
+        if not self.single.commit_fit_inputs():
+            self._status(tr("Correct the number in Single analysis before fitting."), "warning")
+            return
         session = self.single.session
         model = session.model
-        if self.running or self._listing_busy or not self._listed() or not model.components or not self.predict_can_start(model) \
-                or not self.ready_to_cut() or not self._may_drop_results():
+        listed = self._listed()
+        if (self.running or self._listing_busy or len(listed) <= self._failed_imports(listed)
+                or not model.components or not self.predict_can_start(model)
+                or not self.ready_to_cut() or not self._may_drop_results()):
             return
         self._probe_signed()  # a half is only chosen for curves that have two (other frames chosen since the listing)
         listed = self._without_odd(self._listed())

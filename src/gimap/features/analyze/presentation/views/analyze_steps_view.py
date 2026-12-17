@@ -35,6 +35,7 @@ from PyQt5.QtWidgets import (
 from src.gimap.app.presentation.components import EmptyState, StepRail
 
 from .mask_tools_view import add_mask_editor
+from .step_options import add_distance_review, add_report_option
 
 STEPS = (
     ("data", "Data"),
@@ -51,6 +52,7 @@ FIT_SIDE_ITEMS = (
     ("positive", "qy > 0 half"),
 )
 PROFILE_TIP = "Instrument profile: the detector geometry used for q — distance, beam centre, wavelength, αi"
+ROLL_HEADING = "Sample roll ψ (αi: in the bar above)"
 CENTER_TIP = ("Drag the cyan cross on the image to move the centre; the change holds for every file of this detector "
               "until Back to Profile Centre (Save to Profile keeps it).")
 MASK_TIP = ("Pixels without data — detector gaps, bad pixels, your masks — are left out of every curve before any cut; "
@@ -65,7 +67,8 @@ EXPORT_TIPS = (
     ("export_all_button", "Every listed frame with the current settings, to a folder you choose: a table per curve with "
                           "every frame a column, and per-frame files. Settings can be saved for the next data set."),
     ("export_curves_button", "One CSV per curve (q, I, σ, pixels), a cut region's under its name, and a JSON record of "
-                             "the settings, to a folder you choose (it starts in the last one)."),
+                             "the settings, to the folder named below it (gimap_analysis/ next to the data unless you "
+                             "change it) — Ctrl+E."),
     ("export_image_button", "The detector image or q map as shown, with a colour bar (PNG, TIFF, SVG, PDF), to a file "
                             "you choose."),
     ("export_map_button", "The intensity on a regular q grid (qy–qz or q∥–qz) as a CSV table with its axes, to a file "
@@ -75,7 +78,7 @@ EXPORT_TIPS = (
     ("export_series_button", "Every listed frame exported and opened in Fitting ▸ In-situ series."),
 )
 """The Export step: one button per product, what it writes and where in its tooltip."""
-NXCANSAS_TIP = ("Export Curves…, Save the Curves of the Plot and Export New Frames While Watching also write "
+NXCANSAS_TIP = ("Export Curves, Save the Curves of the Plot and Export New Frames While Watching also write "
                 "<frame>_nxcansas.h5: the curves against q (Q in 1/Å, I, σ, the wavelength, distance and αi, and the "
                 "record) as NXcanSAS (HDF5), for SasView and other NeXus programs. I(χ) and 2θ curves stay CSV only.")
 
@@ -196,6 +199,10 @@ class AnalyzeStepsView:
             label.setMinimumWidth(0)
             label.hide()
             layout.addWidget(label)
+        self._sum_tools(page, layout)
+        self.pixel_maxima_button = QPushButton("Pixel maxima and rates…", page)
+        self.pixel_maxima_button.hide()
+        layout.addWidget(self.pixel_maxima_button)
         header = QHBoxLayout()
         header.setSpacing(4)
         self.files_title = QLabel("Frames", page)
@@ -209,6 +216,12 @@ class AnalyzeStepsView:
             "Watch a folder: new frames are added and shown as soon as they are completely written"
         )
         self._setup_watch_menu(page)
+        self.remove_frame_button = QToolButton(page)
+        self.remove_frame_button.setObjectName("analyzeRemoveFrame")
+        self.remove_frame_button.setText("Remove frame")
+        self.remove_frame_button.setAutoRaise(True)
+        self.remove_frame_button.setToolTip("Remove the selected frame from this list. The file stays on disk.")
+        self.remove_frame_button.hide()
         self.clear_button = QToolButton(page)
         self.clear_button.setText("Clear")
         self.clear_button.setAutoRaise(True)
@@ -217,6 +230,7 @@ class AnalyzeStepsView:
         layout.addWidget(self.files_title)
         header.addStretch(1)
         header.addWidget(self.watch_button)
+        header.addWidget(self.remove_frame_button)
         header.addWidget(self.clear_button)
         layout.addLayout(header)
         self.file_list = QListWidget(page)
@@ -272,6 +286,7 @@ class AnalyzeStepsView:
     # -- 2 geometry --------------------------------------------------------------------
 
     def _geometry_step(self, page: QWidget, layout: QVBoxLayout) -> None:
+        add_distance_review(self, page, layout)  # a header distance the calibration disagrees with: Keep Calibration
         self.profile_combo = QComboBox(page)
         self.profile_combo.setObjectName("analyzeProfileCombo")
         self.profile_combo.setMinimumContentsLength(14)
@@ -279,11 +294,12 @@ class AnalyzeStepsView:
         self.profile_combo.setToolTip(PROFILE_TIP)
         layout.addWidget(muted("Instrument profile", page))
         layout.addWidget(self.profile_combo)
-        layout.addWidget(muted("Sample roll ψ and incidence αi", page))
+        layout.addWidget(muted(ROLL_HEADING, page))  # αi is the command bar's field: this one is ψ alone
         roll = QHBoxLayout()
         self.sample_roll_spin = QDoubleSpinBox(page)
         self.sample_roll_spin.setRange(-180, 180)
         self.sample_roll_spin.setDecimals(4)
+        self.sample_roll_spin.setPrefix("ψ ")  # the value is named in the field, as αi is in the command bar
         self.sample_roll_spin.setSuffix(" °")
         self.sample_roll_spin.setSingleStep(0.05)
         self.sample_roll_spin.setKeyboardTracking(False)
@@ -294,9 +310,9 @@ class AnalyzeStepsView:
         self.measure_roll_button = QPushButton("Measure from frame", page)
         self.measure_roll_button.setToolTip("Measure sample roll and incidence angle from this frame.")
         roll.addWidget(self.sample_roll_spin)
-        roll.addWidget(self.measure_roll_button)
         roll.addStretch(1)
         layout.addLayout(roll)
+        layout.addWidget(self.measure_roll_button, 0, Qt.AlignLeft)  # beside ψ the two outgrow a narrow step panel
         self.incidence_lock_check = QCheckBox("Keep entered αi", page)
         self.incidence_lock_check.setToolTip("Keep the entered, header or profile angle even when the frame measurement disagrees.")
         layout.addWidget(self.incidence_lock_check)
@@ -351,7 +367,10 @@ class AnalyzeStepsView:
             "Edit the geometry of the profile in use (or save it under a new name), or delete it"
         )
         self.calibrate_button = QPushButton("Calibrate…", page)
-        self.calibrate_button.setToolTip("Find the beam centre and distance from a standard (AgBh …)")
+        self.calibrate_button.setToolTip(
+            "Find the beam centre and distance from a standard (AgBh …). No standard measured, but a peak of known "
+            "spacing in this frame: Geometry… ▸ Distance from a known peak."
+        )
         buttons.addWidget(self.edit_geometry_button)
         buttons.addWidget(self.calibrate_button)
         buttons.addStretch(1)
@@ -420,12 +439,8 @@ class AnalyzeStepsView:
     # -- 3 mask and corrections ----------------------------------------------------------
 
     def _mask_step(self, page: QWidget, layout: QVBoxLayout) -> None:
-        # Keep intensity corrections together above the detector errors and mask controls.
+        # What is left out first, the person's mask right after it; the intensity corrections stay together below.
         self.corrections_section.set_expanded(False)
-        layout.addWidget(self.normalisation_section)
-        layout.addWidget(self.corrections_section)
-        layout.addWidget(self.intensity_section)
-        layout.addWidget(self.detector_errors_section)
         card, self.mask_summary_label = info_card(page)
         self.mask_summary_label.setObjectName("analyzeMaskSummary")
         self.mask_summary_label.setToolTip(MASK_TIP)
@@ -453,6 +468,9 @@ class AnalyzeStepsView:
         self.show_mask_button.setToolTip("Circle every pixel left out (gaps, hot and dead pixels, your masks) on the image")
         self.show_mask_button.setCheckable(True)
         layout.addWidget(self.show_mask_button, 0, Qt.AlignLeft)
+        for section in (self.normalisation_section, self.corrections_section, self.intensity_section,
+                        self.detector_errors_section):
+            layout.addWidget(section)
         layout.addStretch(1)
 
     # -- 4 cuts ------------------------------------------------------------------------
@@ -469,6 +487,9 @@ class AnalyzeStepsView:
         self.cuts_info_label.setObjectName("analyzeCutsInfo")
         self.cuts_info_label.setToolTip(GISAXS_CUTS_TIP)
         gisaxs.addWidget(card)
+        self.fit_rows_button = QPushButton("Set horizontal cut rows…", self.gisaxs_cuts)
+        self.fit_rows_button.setObjectName("analyzeFitRows")
+        gisaxs.addWidget(self.fit_rows_button, 0, Qt.AlignLeft)
         self.symmetry_button = QPushButton("Make Left and Right Symmetric", self.gisaxs_cuts)
         self.symmetry_button.setObjectName("analyzeSymmetryButton")
         self.symmetry_button.setToolTip(
@@ -480,6 +501,8 @@ class AnalyzeStepsView:
         gisaxs.addWidget(muted("Halves of the horizontal cut", self.gisaxs_cuts))
         self.halves_combo = QComboBox(self.gisaxs_cuts)
         self.halves_combo.setObjectName("analyzeHalvesCombo")
+        self.halves_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)  # fits the panel
+        self.halves_combo.setMinimumContentsLength(16)
         for key, title in FIT_SIDE_ITEMS:
             self.halves_combo.addItem(title, key)
         self.halves_combo.setToolTip("Which half of I(qy) the curve for Fitting uses (also in Send to Fitting ▾)")
@@ -509,7 +532,11 @@ class AnalyzeStepsView:
     # -- 6 export ----------------------------------------------------------------------
 
     def _export_step(self, page: QWidget, layout: QVBoxLayout) -> None:
-        self.export_curves_button = QPushButton("Export Curves…", page)
+        self.export_target_label = QLabel("", page)  # where Export Curves (Ctrl+E) writes, with Change…
+        self.export_target_label.setObjectName("analyzeExportTarget")
+        self.export_target_label.setProperty("gimapRole", "muted")
+        self.export_target_label.setWordWrap(True)  # a long folder wraps rather than widening the step
+        self.export_curves_button = QPushButton("Export Curves", page)  # the command bar's Export Curves
         self.export_curves_button.setObjectName("analyzeExportCurvesButton")
         self.export_image_button = QPushButton("Save Image…", page)
         self.export_map_button = QPushButton("Save q-Map Data…", page)
@@ -528,7 +555,9 @@ class AnalyzeStepsView:
             button.setToolTip(tip)
             layout.addWidget(button, 0, Qt.AlignLeft)
             if name == "export_curves_button":
+                layout.addWidget(self.export_target_label)
                 layout.addWidget(self.export_nxcansas_check, 0, Qt.AlignLeft)
+                add_report_option(self, page, layout)  # the automatic analysis's report, with the curves
         self.export_extra_host = QVBoxLayout()
         layout.addLayout(self.export_extra_host)
         layout.addStretch(1)

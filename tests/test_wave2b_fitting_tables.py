@@ -9,7 +9,7 @@ from PyQt5.QtGui import QKeyEvent
 from PyQt5.QtWidgets import QAbstractItemView, QApplication
 
 from src.gimap.features.fitting.application.single_fit import FitModel, new_component
-from tests.test_fit_page import _curve_file, _page
+from tests.test_fit_page import _curve_file, _page, with_structure
 from tests.test_fit_series import _model, _pages, _series, _wait
 from tests.test_wave2b_fitting_series_list import _close
 
@@ -67,6 +67,7 @@ def test_a_model_of_one_particle_names_its_values_short_and_the_full_name_is_on_
     assert path_name(two, (1, "R")) == "2·Random cylinder R" and path_name(two, ("globals", "background")) == "Background"
     page = _page()
     page.open_curve(_curve_file(tmp_path))
+    page.set_model(with_structure(page.session.model))  # S(q) on: its D is listed too
     table = page.parameters_table
     names = {table.item(line, 0).text(): table.item(line, 0).toolTip() for line in range(table.rowCount())}
     assert names["R"].splitlines() == ["1·Sphere R", "Mean radius (of the size distribution chosen in Sizes)"]

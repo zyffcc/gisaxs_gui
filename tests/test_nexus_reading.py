@@ -317,7 +317,8 @@ def test_signed_and_float_pixels_keep_their_values(tmp_path: Path) -> None:
     signed[0, 8:12, :] = -1                       # a Pilatus-style gap code: Analyze's validity rule, not the reader's
     signed[0, 0, 0] = np.iinfo(np.int32).max      # not a sentinel in signed data
     image = load_detector_image(_write(tmp_path / "signed.nxs", signed))
-    np.testing.assert_array_equal(image.data, signed[0].astype(np.float32))
+    np.testing.assert_array_equal(image.data, signed[0])
+    assert int(image.data[0, 0]) == 2**31 - 1
     assert not image.mask.any() and image.metadata["sentinel_pixels"] == 0 and image.metadata["stored_dtype"] == "int32"
 
 

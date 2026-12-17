@@ -14,10 +14,12 @@ from typing import Optional
 from PyQt5.QtCore import QSignalBlocker, pyqtSignal
 from PyQt5.QtWidgets import QDialog, QWidget
 
+from src.gimap.app.presentation.components.spin_input import replace_placeholder_on_click
 from src.gimap.app.presentation.i18n import tr
 from src.gimap.app.presentation.theme import set_role
 
 from ..application import DetectorGeometry
+from .known_peak_controls import KnownPeakControls
 from .views.geometry_dialog_view import GeometryDialogView, PROFILE_NAME_WIDTH  # noqa: F401  (re-exported)
 
 HC_KEV_ANGSTROM = 12.398419843320026
@@ -59,13 +61,16 @@ def geometry_defaults(metadata: dict, shape: tuple[int, int]) -> dict:
     }
 
 
-class GeometryDialog(QDialog, GeometryDialogView):
+class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
+    unverified_rings = False
     applyCenterRequested = pyqtSignal()
     saveRequested = pyqtSignal()
     deleteRequested = pyqtSignal()
     validationFailed = pyqtSignal(str)
     loadPoniRequested = pyqtSignal()
     exportPoniRequested = pyqtSignal()
+    knownPeakRequested = pyqtSignal(float, object)
+    """Find Distance of “Distance from a known peak”: the spacing in Å and the chosen peak (``None``: not chosen)."""
 
     DELETED = 2
     """Legacy result retained for callers that compare the deleted result code."""
@@ -84,6 +89,7 @@ class GeometryDialog(QDialog, GeometryDialogView):
         self.setup_geometry_ui(
             name, defaults, allow_delete=allow_delete, center_step_px=center_step_px,
         )
+        self._exact_wavelength = defaults.get("wavelength_angstrom") or 0.
         self._exact_roll = defaults.get("sample_roll_deg", 0.0)
         self.roll_measurement = defaults.get("sample_roll_measurement")
         self.sample_roll_spin.valueChanged.connect(self._roll_typed)
@@ -96,9 +102,19 @@ class GeometryDialog(QDialog, GeometryDialogView):
         self.export_poni_button.clicked.connect(self._export_if_known)
         if self.delete_button is not None:
             self.delete_button.clicked.connect(self.deleteRequested)
+        self._geometry_fields = {
+            self.distance_spin: "distance_mm", self.pixel_x_spin: "pixel_x_um", self.pixel_y_spin: "pixel_y_um",
+            self.center_x_spin: "center_x", self.center_y_spin: "center_y", self.incidence_spin: "incidence_deg",
+            self.rot1_spin: "rot1_deg", self.rot2_spin: "rot2_deg", self.rot3_spin: "rot3_deg",
+        }
+        self._original_values = {spin: (spin.value(), defaults[key]) for spin, key in self._geometry_fields.items()
+                                 if key in defaults and spin.minimum() <= defaults[key] <= spin.maximum()}
+        replace_placeholder_on_click(self.energy_spin, self.wavelength_spin, self.sample_roll_spin,
+                                     *self._geometry_fields)
         self.wavelength_spin.valueChanged.connect(self._wavelength_typed)
         self.energy_spin.valueChanged.connect(self._energy_typed)
         self._show_wavelength_source()
+        self._setup_known_peak()
 
     # -- wavelength and energy --------------------------------------------------------------
 
@@ -110,6 +126,7 @@ class GeometryDialog(QDialog, GeometryDialogView):
         return self.wavelength_spin.value() > 0
 
     def _set_pair(self, wavelength: float) -> None:
+        self._exact_wavelength = wavelength
         with QSignalBlocker(self.wavelength_spin), QSignalBlocker(self.energy_spin):
             self.wavelength_spin.setValue(wavelength if wavelength > 0 else 0.0)
             self.energy_spin.setValue(HC_KEV_ANGSTROM / wavelength if wavelength > 0 else 0.0)
@@ -173,10 +190,17 @@ class GeometryDialog(QDialog, GeometryDialogView):
         self.status_label.setText(text)
         set_role(self.status_label, "success" if level == "ok" else level)
 
+    def _value(self, spin):
+        """Keep calibration precision while the displayed digits have not been edited."""
+        original = self._original_values.get(spin)
+        if original and spin.value() == original[0]:
+            return original[1]
+        return spin.value()
+
     def center(self) -> tuple[float, float]:
         self.center_x_spin.interpretText()
         self.center_y_spin.interpretText()
-        return self.center_x_spin.value(), self.center_y_spin.value()
+        return self._value(self.center_x_spin), self._value(self.center_y_spin)
 
     def profile_name(self) -> str:
         return self.name_edit.text().strip()
@@ -194,6 +218,10 @@ class GeometryDialog(QDialog, GeometryDialogView):
                             (self.rot2_spin, math.degrees(geometry.rot2_rad)),
                             (self.rot3_spin, math.degrees(geometry.rot3_rad))):
             spin.setValue(value)
+            if spin in self._geometry_fields:
+                self._original_values.pop(spin, None)
+                if spin.minimum() <= value <= spin.maximum():
+                    self._original_values[spin] = (spin.value(), value)
         self._exact_roll = geometry.sample_roll_deg
         self.set_wavelength(geometry.wavelength_angstrom, source, name)
 
@@ -205,17 +233,17 @@ class GeometryDialog(QDialog, GeometryDialogView):
         if not self.wavelength_known():
             raise ValueError(WAVELENGTH_REQUIRED)
         return DetectorGeometry(
-            pixel_size_x_m=self.pixel_x_spin.value() * 1e-6,
-            pixel_size_y_m=self.pixel_y_spin.value() * 1e-6,
-            distance_m=self.distance_spin.value() * 1e-3,
-            beam_center_x_px=self.center_x_spin.value(),
-            beam_center_y_px=self.center_y_spin.value(),
-            wavelength_angstrom=self.wavelength_spin.value(),
-            incidence_deg=self.incidence_spin.value(),
+            pixel_size_x_m=self._value(self.pixel_x_spin) * 1e-6,
+            pixel_size_y_m=self._value(self.pixel_y_spin) * 1e-6,
+            distance_m=self._value(self.distance_spin) * 1e-3,
+            beam_center_x_px=self._value(self.center_x_spin),
+            beam_center_y_px=self._value(self.center_y_spin),
+            wavelength_angstrom=self._exact_wavelength,
+            incidence_deg=self._value(self.incidence_spin),
             sample_roll_deg=self._exact_roll,
-            rot1_rad=math.radians(self.rot1_spin.value()),
-            rot2_rad=math.radians(self.rot2_spin.value()),
-            rot3_rad=math.radians(self.rot3_spin.value()),
+            rot1_rad=math.radians(self._value(self.rot1_spin)),
+            rot2_rad=math.radians(self._value(self.rot2_spin)),
+            rot3_rad=math.radians(self._value(self.rot3_spin)),
             orientation=self._orientation,
         )
 
@@ -224,7 +252,11 @@ class GeometryDialog(QDialog, GeometryDialogView):
         source, name = self._wavelength_source
         origin = {SOURCE_HEADER: "file header", SOURCE_PONI: name or ".poni", SOURCE_PROFILE: f"profile {name}",
                   SOURCE_USER: "entered by hand"}.get(source, "entered by hand")
-        return f"entered by hand · wavelength: {origin}"
+        from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS
+
+        warning = " · " + UNVERIFIED_RINGS if self.unverified_rings else ""
+        known = self.known_peak_record()
+        return f"entered by hand · wavelength: {origin}" + (f" · {known}" if known else "") + warning
 
 
 __all__ = ["GeometryDialog", "SOURCE_HEADER", "SOURCE_NONE", "SOURCE_PONI", "SOURCE_PROFILE", "SOURCE_USER",

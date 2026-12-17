@@ -34,11 +34,11 @@ FWHM_PER_SIGMA = 2.0 * math.sqrt(2.0 * math.log(2.0))
 GAUSS_AREA = math.sqrt(math.pi / (4.0 * math.log(2.0)))
 """Gaussian area = height × FWHM × GAUSS_AREA."""
 SERIES = {
-    "lamellar (1:2:3:4)": (1.0, 2.0, 3.0, 4.0),
-    "hexagonal (1:√3:2:√7:3)": (1.0, math.sqrt(3.0), 2.0, math.sqrt(7.0), 3.0),
+    "lamellar": (("1", 1.0), ("2", 2.0), ("3", 3.0), ("4", 4.0)),
+    "hexagonal": (("1", 1.0), ("√3", math.sqrt(3.0)), ("2", 2.0), ("√7", math.sqrt(7.0)), ("3", 3.0)),
 }
 SERIES_TOLERANCE = 0.02
-CONSECUTIVE_SERIES = frozenset({"lamellar (1:2:3:4)"})
+CONSECUTIVE_SERIES = frozenset({"lamellar"})
 """Series whose orders must be found one after the other: a peak at five times the first with the third and
 fourth order missing (ratios 1 : 1.99 : 4.92) is no lamellar series."""
 POOR_FIT_CHI2 = 10.0
@@ -288,17 +288,22 @@ def _series_hints(qs: list[float]) -> tuple[str, ...]:
     for base in qs[:3]:
         for name, ratios in SERIES.items():
             orders, own = [base], name in CONSECUTIVE_SERIES
-            for ratio in ratios[1:]:
+            matched = [ratios[0][0]]
+            for label, ratio in ratios[1:]:
                 target = base * ratio
                 match = [q for q in qs if abs(q - target) <= SERIES_TOLERANCE * target]
                 if match:
+                    matched.append(label)
                     orders.append(min(match, key=lambda q: abs(q - target)))
                     own = own or abs(ratio - round(ratio)) > 1e-6  # √3 or √7: what tells it from 1:2:3
                 elif name in CONSECUTIVE_SERIES:
                     break
             if len(orders) >= 3 and own:
                 listed = ", ".join(f"{q:.4g}" for q in orders)
-                hints.append(f"q = {listed} Å⁻¹ follow a {name} series (within 2 %) from {base:.4g} Å⁻¹")
+                hints.append(
+                    f"q = {listed} Å⁻¹ match {name} ({':'.join(matched)}) within 2 % of the expected positions "
+                    f"from {base:.4g} Å⁻¹. Peak ratios alone do not identify a phase."
+                )
     return tuple(dict.fromkeys(hints))
 
 

@@ -13,7 +13,7 @@ from PyQt5.QtWidgets import QFileDialog
 
 from src.gimap.features.fitting.application import CURVE_SUFFIXES, UNSUPPORTED_CURVE, LoadCurve, LoadCurveRequest
 from src.gimap.features.fitting.infrastructure.adapters import LocalCurveRepository
-from tests.test_fit_page import _curve_file, _page
+from tests.test_fit_page import _curve_file, _page, _wait, with_structure
 
 REFUSAL_ZH = ("拟合读取 .dat、.txt 和 .csv 曲线（q、I、σ）以及 NXcanSAS .h5 文件。来自分析的切线，请用“发送到拟合”，或打开它的 "
               "_fit_input.dat 文件。")
@@ -90,31 +90,49 @@ def asked(tmp_path, monkeypatch):
     return types.SimpleNamespace(home=home, program=program, starts=starts)
 
 
-def test_save_plot_and_save_model_with_no_curve_start_at_home_not_in_the_programs_folder(tmp_path, asked) -> None:
+def test_save_plot_requires_a_curve_and_model_starts_at_home_without_one(tmp_path, asked) -> None:
     page = _page()
-    assert page.session.curve is None
-    assert page.export_plot_dialog() is None and page.save_model_dialog() is None
-    assert asked.starts == [asked.home / "fit_fit.png", asked.home / "fit_model.json"]
-    assert all(start.is_absolute() and asked.program not in start.parents for start in asked.starts)
-    assert sorted(asked.program.iterdir()) == []  # and nothing was written there
-    del asked.starts[:]
-    page._remember(save_folder=str(tmp_path / "no_longer_there"))  # a remembered folder that is gone
-    page.save_model_dialog()
-    assert asked.starts == [asked.home / "fit_model.json"]
-    del asked.starts[:]
-    curves = tmp_path / "curves"
-    curves.mkdir()
-    page.open_curve(_curve_file(curves))
-    page.export_plot_dialog()
-    assert asked.starts == [curves / "sample_fit_input_fit.png"]  # the folder of the curve opened last
-    del asked.starts[:]
-    saved = tmp_path / "figures"
-    saved.mkdir()
-    page._remember(save_folder=str(saved))
-    page.export_data_dialog()
-    page.save_model_dialog()
-    assert asked.starts == [saved / "sample_fit_input_fit.csv", saved / "sample_fit_input_model.json"]  # the last save
-    page.dispose()
+    try:
+        assert page.session.curve is None
+        page.export_plot_action.trigger()
+        assert "Save" in page.status_label.text() and "Model" in page.status_label.text()
+        assert not asked.starts
+        page.export_plot_step_button.click()
+        assert not asked.starts
+        assert page.save_model_dialog() is None
+        assert asked.starts == [asked.home / "fit_model.json"]
+        assert all(start.is_absolute() and asked.program not in start.parents for start in asked.starts)
+        assert sorted(asked.program.iterdir()) == []  # and nothing was written there
+        del asked.starts[:]
+        page._remember(save_folder=str(tmp_path / "no_longer_there"))  # a remembered folder that is gone
+        page.save_model_dialog()
+        assert asked.starts == [asked.home / "fit_model.json"]
+        del asked.starts[:]
+        curves = tmp_path / "curves"
+        curves.mkdir()
+        page.open_curve(_curve_file(curves))
+        page.export_plot_dialog()
+        assert asked.starts == [curves / "sample_fit_input_trial.png"]  # the folder of the curve opened last
+        del asked.starts[:]
+        saved = tmp_path / "figures"
+        saved.mkdir()
+        page._remember(save_folder=str(saved))
+        page.export_data_dialog()
+        page.save_model_dialog()
+        assert asked.starts == [saved / "sample_fit_input_fit.csv", saved / "sample_fit_input_model.json"]  # the last save
+        del asked.starts[:]
+        page.set_model(with_structure(page.session.model))  # the curve has an interference peak
+        page.set_method("local")
+        page.run_fit()
+        _wait(page)
+        page.export_plot_dialog()
+        assert asked.starts == [saved / "sample_fit_input_fit.png"]
+        page.set_model(page.session.model.with_values({(0, "R"): 8.0}))
+        page.export_plot_dialog()
+        assert asked.starts[-1] == saved / "sample_fit_input_stale.png"
+        assert not list(asked.program.iterdir())
+    finally:
+        page.dispose()
 
 
 def test_the_series_page_saves_a_plot_from_home_when_no_folder_was_chosen(asked) -> None:

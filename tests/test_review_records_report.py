@@ -69,6 +69,26 @@ def _report(frame: Path, poni: Path) -> dict:
     }
 
 
+def test_profile_calibration_uses_the_captured_reference_not_a_new_file_at_that_path(tmp_path):
+    from src.gimap.shared.reproduction import file_reference
+
+    frame, poni = _files(tmp_path)
+    report = _report(frame, poni)
+    report["calibration"] = None
+    record = _analysis_record(frame, f".poni loaded: {poni}")
+    captured = file_reference(poni)
+    record["incidence_measurement"] = {"calibration_files": {str(poni): captured}}
+    poni.write_text("Distance: 0.41\n", encoding="utf-8")
+    report.update(run_record(report, record))
+    assert report["inputs"]["calibration"] == captured
+    assert captured["sha256"] in "\n".join(record_lines(report))
+    record["incidence_measurement"]["calibration_files"]["other"] = dict(captured, file="other.poni")
+    assert run_record(report, record)["inputs"]["calibration"] is None
+    # An explicit calibration still has priority over profile references.
+    explicit = _report(frame, poni)
+    assert run_record(explicit, record)["inputs"]["calibration"]["sha256"] == sha256_of(poni)
+
+
 def test_a_saved_report_names_the_release_the_input_and_the_calibration(tmp_path: Path) -> None:
     frame, poni = _files(tmp_path)
     source = profile_source("automatic analysis", poni.name, str(poni))
@@ -128,7 +148,10 @@ def test_the_peak_table_gives_the_errors_and_says_how_many_peaks_passed(tmp_path
 def test_a_lamellar_hint_needs_consecutive_orders() -> None:
     assert _series_hints([0.4524, 0.8989, 2.225]) == ()  # ratios 1 : 1.99 : 4.92: orders 3 and 4 are missing
     hints = _series_hints([0.2, 0.4, 0.6])
-    assert len(hints) == 1 and "lamellar (1:2:3:4)" in hints[0] and "0.2, 0.4, 0.6" in hints[0]
+    assert len(hints) == 1 and "lamellar (1:2:3)" in hints[0] and "0.2, 0.4, 0.6" in hints[0]
+    assert _series_hints([0.2, 0.4, 0.6, 0.825]) == hints  # fourth peak misses the 2% window
+    assert "lamellar (1:2:3:4)" in _series_hints([0.2, 0.4, 0.6, 0.8])[0]
+    assert "hexagonal (1:2:√7)" in _series_hints([0.2, 0.4, 0.2 * 7 ** 0.5])[0]
     assert _series_hints([0.2, 0.4, 0.6, 1.0]) == hints  # a fifth order is no part of a 1:2:3:4 series
     hexagonal = _series_hints([0.2, 0.2 * 3 ** 0.5, 0.4])
     assert len(hexagonal) == 1 and "hexagonal" in hexagonal[0]  # named only with an order 1:2:3 does not have

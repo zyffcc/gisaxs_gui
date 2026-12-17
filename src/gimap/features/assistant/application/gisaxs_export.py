@@ -26,7 +26,13 @@ def fit_on(q_inv_angstrom, best_curve: Optional[dict]) -> np.ndarray:
     return np.interp(q, x[order], y[order], left=np.nan, right=np.nan)
 
 
-def fit_curve_table(fit: dict) -> tuple[str, np.ndarray]:
+def fit_has_flags(fit: dict) -> bool:
+    index, _ = chosen(fit)
+    native = fit.get("native") or []
+    return index < len(native) and native[index].get("used_in_fit") is not None
+
+
+def fit_curve_table(fit: dict, *, require_flags: bool = False) -> tuple[str, np.ndarray]:
     """``(header, columns)``: q (Å⁻¹), I, σ of the fitted curve and the fit the run reports (``best_curve``: the
     chosen solution, ``gisaxs_choice``) at the same q."""
     data = fit.get("data") or {}
@@ -39,6 +45,30 @@ def fit_curve_table(fit: dict) -> tuple[str, np.ndarray]:
     if "fit_sigma" in data:
         columns = np.column_stack((columns, data["fit_sigma"]))
         header += ", fit_sigma"
+    # Never infer membership from a displayed model value. The model extends
+    # beyond the fitted range. Older records need not have a row-by-row mask.
+    index, solution = chosen(fit)
+    native = fit.get("native") or []
+    row = native[index] if index < len(native) else {}
+    used = np.asarray(row.get("used_in_fit"))
+    predicted = np.asarray(row.get("fitted_intensity"))
+    weights = np.asarray(data.get("fit_sigma", data.get("sigma")))
+    counts = (solution or {}).get("points") or fit.get("fitted_points") or {}
+    if (q.size and used.dtype.kind == "b" and used.shape == q.shape and counts.get("given") == q.size
+            and counts.get("fitted") == int(used.sum()) and predicted.shape == (int(used.sum()),)
+            and predicted.dtype.kind in "fiu" and np.isfinite(predicted).all()
+            and np.array_equal(row.get("sigma"), weights)
+            and np.shape(row.get("q_inv_nm")) == q.shape
+            and np.allclose(row["q_inv_nm"], q * A_TO_NM, rtol=1e-13, atol=0)
+            and np.array_equal(row.get("observed"), columns[:, 1])):
+        columns[:, 3] = np.nan
+        columns[used, 3] = predicted
+        columns = np.column_stack((columns, used))
+        header += ", used_in_fit"
+    elif require_flags:
+        raise ValueError("Fit rows do not match. Deselect the fitted curve or run the analysis again.")
+    else:
+        header += " [I_fit interpolated for display, point usage unavailable]"
     return f"{header}  [{fit.get('curve')}]", columns
 
 

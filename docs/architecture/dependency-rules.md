@@ -7,20 +7,22 @@
 > **Related tests**：`tests/test_architecture_dependencies.py`、`tests/test_ui_source_of_truth.py`、
 > `tests/test_ui_design_system.py`、`tools/offscreen_smoke.py`
 >
-> **Last verified**：2026-10-06（逐条对照上述测试）
+> **Last verified**：2026-12-15（逐条对照上述测试）
 
 文档与测试不一致时以测试为准。下面第一节是测试会挡住的硬规则；其余是设计意图，靠 review 维护。
+每条由测试强制的规则都要说得出它防止的是什么错误；那种错误不会再发生时，规则和测试一起删掉。
 
 ## 测试强制的规则
 
 | 规则 | 测试 |
 | --- | --- |
-| `src/` 下每个 `.py` 不超过 **600 行**。为了模块可读、可 review；按职责拆分，不为凑行数切碎内聚的代码。 | `test_runtime_python_modules_do_not_regrow_into_monoliths` |
-| 每个 feature 的 `view_model.py` 不超过 **300 行**。 | `test_feature_view_models_stay_within_review_threshold` |
+| `src/` 下每个 `.py` 不超过 **1500 行**（防止一个模块大到没人能一次读完、审完）。翻译表是数据，不受限制。超过 800 行的模块由 `tools/check.py` 在总结后列出（不是关卡）：下次改它时按职责拆分。 | `test_modules_stay_readable` |
+| 新的中文文字放进它所属区域的翻译表（`zh_analyze.py` …），新区域就建 `zh_<区域>.py`；不按开发轮次新建表（`zh_fix_3.py`），这类旧表只能减少。 | `test_new_translations_go_into_the_table_of_their_area` |
+| 新的测试文件按它检查的功能或行为命名，不按开发轮次（`test_review_…`、`test_wave2b_…`）。这类旧文件列在 `tests/data/round_named_tests.txt`：改名或删掉不用改清单，新的不能加入。 | `test_new_test_files_are_named_for_what_they_test` |
 | **domain** 不导入 PyQt5/6、PySide2/6、TensorFlow、Keras、BornAgain。 | `test_domain_files_do_not_import_forbidden_runtimes` |
 | **application** 不导入路径中含 `presentation`、`infrastructure` 的模块，也不导入 PyQt/PySide、TensorFlow、Keras、BornAgain。 | `test_application_cannot_depend_on_presentation`、`test_application_files_do_not_import_gui_runtimes_or_concrete_adapters` |
-| **presentation**（任何路径含 `presentation` 的文件，包括 `app/presentation`）不导入路径中含 `domain`、`infrastructure` 或 `adapters` 的模块，也不导入顶层 `utils`。可以导入本 feature 的 application、`src.gimap.shared`、`src.gimap.app`（AppContext、ports、jobs）和 `src.gimap.app.presentation`。 | `test_presentation_does_not_import_domain_directly`、`test_presentation_files_do_not_import_concrete_adapters`、`test_presentation_files_do_not_import_legacy_utils_package` |
-| **静态视图** `presentation/views/*_view.py` 更严：不导入 application、domain、infrastructure、controllers、TensorFlow、Keras、BornAgain；文件集合必须与 `EXPECTED_VIEWS_BY_OWNER` 完全一致（新增、删除、改名都要改表）。不再有 Qt Designer（`.ui`、`_generated`、`tools/compile_ui.py`）。 | `tests/test_ui_source_of_truth.py` |
+| **presentation**（任何路径含 `presentation` 的文件，包括 `app/presentation`）不导入路径中含 `infrastructure` 或 `adapters` 的模块，也不导入顶层 `utils`。可以导入本 feature 的 application 和 domain（domain 是纯的：不碰 Qt、不读写文件，界面可以直接用它的类型和小函数）、`src.gimap.shared`、`src.gimap.app`（AppContext、ports、jobs）和 `src.gimap.app.presentation`。 | `test_presentation_can_depend_on_application_and_the_pure_domain`、`test_presentation_files_do_not_import_concrete_adapters`、`test_presentation_files_do_not_import_legacy_utils_package` |
+| **静态视图** `presentation/views/*_view.py` 更严：不导入 application、domain、infrastructure、controllers、TensorFlow、Keras、BornAgain（只放布局）。不再有 Qt Designer（`.ui`、`_generated`、`tools/compile_ui.py`）。 | `tests/test_ui_source_of_truth.py` |
 | **feature 之间不互相导入**：`src/gimap/features/X/` 里不能出现 `src.gimap.features.Y`（Y ≠ X）。 | `test_features_do_not_import_other_feature_internals` |
 | `src/gimap/shared` 和 `src/gimap/app/presentation` 都不导入 `src.gimap.features`。 | `test_shared_does_not_import_feature_implementations`、`test_ui_design_system.py::test_shared_components_construct_without_feature_or_scientific_dependencies` |
 | `QFileDialog`、`QMessageBox` 只在路径含 `presentation` 的模块里导入（`app/menus.py` 等经 `app/presentation/app_dialogs.py`）。 | `test_qt_file_and_message_dialogs_are_confined_to_presentation` |
@@ -44,6 +46,13 @@ infrastructure → 实现 application 的 ports（并使用 domain）
 - **infrastructure**：文件、BornAgain、TensorFlow/Keras 等具体实现，放在 `infrastructure/adapters/`；在边界处转换外部类型；不显示对话框。
 - **presentation**：页面、ViewModel、bindings。ViewModel 只管界面状态、命令、调用用例和把结果变成显示状态；
   ViewModel 和 bindings 不做科学计算、不写具体文件系统实现、不编排第二层工作流。用户选的路径作为请求的一部分交给 application。
+  可以读 domain 的类型、常量和格式化之类的小函数；拟合、求解、后台任务和来源记录一律经 application 的用例，不从 Qt 的槽里直接调用。
+
+## 模块怎么分
+
+- 按职责拆分，不为凑行数拆：不要 `*_part2.py`、`*_more.py`、`*_helpers2.py` 这样的文件。
+- 能放进一个内聚的现有模块，就不新建文件；只为转手导出而存在的模块（re-export），调用方迁走后删掉。
+- 新代码需要 domain 里的东西时直接导入，不要再往 application 里加转手的名字。
 
 ## 跨 feature 协作
 
@@ -67,5 +76,5 @@ Process with AI）、`menus.py`（Tools 窗口）、`window_view.py`（经典 Fi
 - 代码属于哪个 feature？依赖方向对吗？对话框只在 presentation 吗？
 - BornAgain、TensorFlow 和文件系统细节在 ports / adapters 后面吗？
 - 跨 feature 的组合在组合根吗？shared 抽取有两个稳定使用方吗？
-- 模块接近 600 行（或 `view_model.py` 接近 300 行）时，是否按职责拆分了，而不是硬切？
+- 模块变长（`tools/check.py` 列出超过 800 行的）时，是否按职责拆分了，而不是硬切？
 - 科学输出没变吗？每个新用例有测试吗？

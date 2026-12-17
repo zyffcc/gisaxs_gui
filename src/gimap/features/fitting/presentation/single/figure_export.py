@@ -17,6 +17,7 @@ from src.gimap.app.presentation.i18n import tr
 
 from ...application.models import ExportCurveFigureRequest, FigureSeries
 from ...application.single_fit import left_out_points, prepare_curve, residuals
+from .export_context import figure_caption, model_state
 from .plotting import LEFT_OUT_COLOR, MODEL_COLOR, OUTSIDE_COLOR, component_style, plotted_model
 from .points import BOTH_HALVES, DATA_COLOR, measured_series
 
@@ -56,7 +57,9 @@ class FigureExportMixin:
                          if name in halves else data.sigma)
             series.append(FigureSeries(name, q, intensity, color, error=sigma))
         q_model, total, parts = plotted_model(session.model, full, data)
-        series.append(FigureSeries("model", q_model, total, MODEL_COLOR, style="line"))
+        state = model_state(session)
+        series.append(FigureSeries("model", q_model, total, MODEL_COLOR, style="line",
+                                   dashed=state not in ("fitted", "poor")))
         if self.terms_check.isChecked():
             for index, (name, values) in enumerate(parts.items()):
                 if self._component_choices.get(name, True):
@@ -70,7 +73,8 @@ class FigureExportMixin:
         return ExportCurveFigureRequest(
             Path(path), tuple(series), "|q| (nm⁻¹)", INTENSITY, "log" if self.plot.log_x_check.isChecked() else "linear",
             log_y=self.plot.log_check.isChecked(), residuals=tuple(below),
-            residual_label="Δ/σ" if weighted else "Δ ln I", band=tuple(band))
+            residual_label="Δ/σ" if weighted else "Δ ln I", band=tuple(band),
+            caption=figure_caption(session.curve, state))
 
     def write_figure(self, path):
         from .results import folder_action

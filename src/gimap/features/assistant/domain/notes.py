@@ -12,10 +12,14 @@ from typing import Optional
 
 from .substrate_optics import material_name
 
-_NUMBER = r"(\d+(?:\.\d+)?)"
+# Match a whole reading. In particular, never extract the 75 of "12,75 keV".
+_NUMBER = (r"(?<![\d.,+\-−])(?<!\d[eE])(\d+(?:[.,]\d+)?(?:[eE][+\-]?\d+)?)"
+           r"(?!\d|[.,]\d|[eE][+\-\d])")
 _INCIDENCE = re.compile(
-    r"(?:α\s*_?\s*i|alpha[\s_-]?i|\bai\b|incidence(?:\s+angle)?|incident\s+angle|掠?入射角)"
-    r"\s*(?:of|is|was|=|:|≈|~)?\s*" + _NUMBER + r"\s*(?:°|deg(?:rees?)?|度)?",
+    r"(?:α\s*_?\s*i|alpha[\s_-]?i|\bai\b|incidence(?:\s+angle)?|incident\s+angle|\bEinfallswinkel\b|掠?入射角)"
+    r"\s*(?:of|is|was|=|:|≈|~)?\s*" + _NUMBER
+    + r"(?!\s*(?:°\s*[CF]\b|(?:m|µ|μ|u)?rad(?:ians?)?\b|[–—−\-]\s*\d))"
+    + r"\s*(?:°|deg(?:rees?)?|度)?",
     re.IGNORECASE,
 )
 _ENERGY = re.compile(_NUMBER + r"\s*kev\b", re.IGNORECASE)
@@ -42,6 +46,10 @@ _CALIBRANTS = {
 """The calibrants GIMaP's calibration can fit, as people write them (AgBH, AgBe, silver behenate, LaB₆, ceria …)."""
 
 
+def _read_number(text: str) -> float:
+    return float(text.replace(",", "."))
+
+
 def _unique(values: list[float], tolerance: float) -> Optional[float]:
     if not values:
         return None
@@ -51,14 +59,23 @@ def _unique(values: list[float], tolerance: float) -> Optional[float]:
 
 def incidence_from_notes(text: str) -> Optional[float]:
     """The incidence angle αi (degrees) the notes give, when they give exactly one (0–5°)."""
-    values = [float(match.group(1)) for match in _INCIDENCE.finditer(text or "")]
+    values = [_read_number(match.group(1)) for match in _INCIDENCE.finditer(text or "")]
     return _unique([value for value in values if 0.0 < value < 5.0], 1e-6)
+
+
+def _energies(text: str) -> list[float]:
+    values = (_read_number(match.group(1)) for match in _ENERGY.finditer(text or ""))
+    return [value for value in values if 1.0 <= value <= 200.0]
+
+
+def conflicting_energies(text: str) -> bool:
+    values = _energies(text)
+    return bool(values) and _unique(values, 1e-3) is None
 
 
 def energy_from_notes(text: str) -> Optional[float]:
     """The X-ray energy (keV) the notes give, when they give exactly one (1–200 keV)."""
-    values = [float(match.group(1)) for match in _ENERGY.finditer(text or "")]
-    return _unique([value for value in values if 1.0 <= value <= 200.0], 1e-3)
+    return _unique(_energies(text), 1e-3)
 
 
 def substrate_from_notes(text: str) -> Optional[str]:
@@ -72,7 +89,7 @@ def substrate_from_notes(text: str) -> Optional[str]:
 
 def pixel_size_from_notes(text: str) -> Optional[float]:
     """The detector pixel size (µm) the notes give, when they give exactly one (10–1000 µm)."""
-    values = [float(match.group(1) or match.group(2)) for match in _PIXEL.finditer(text or "")]
+    values = [_read_number(match.group(1) or match.group(2)) for match in _PIXEL.finditer(text or "")]
     return _unique([value for value in values if 10.0 <= value <= 1000.0], 1e-6)
 
 
@@ -100,4 +117,4 @@ def standard_from_notes(text: str) -> Optional[str]:
     return named[0] if len(named) == 1 else None
 
 
-__all__ = ["calibrants_in_notes", "energy_from_notes", "incidence_from_notes", "pixel_size_from_notes", "standard_from_notes"]
+__all__ = ["calibrants_in_notes", "conflicting_energies", "energy_from_notes", "incidence_from_notes", "pixel_size_from_notes", "standard_from_notes"]

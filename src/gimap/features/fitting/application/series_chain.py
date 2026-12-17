@@ -64,7 +64,7 @@ CHOSEN_TOP = "the most probable solution (no previous result to follow)"
 CHOICES = (CHOSEN_CLOSEST, CHOSEN_TOP)
 """How Predict's solution was chosen where the chain broke (English templates, ``FrameFit.predict_choice``)."""
 FLAG_KINDS = ("failed", "not converged", "stopped", "poor fit", "at a bound", "beam tail", "undetermined",
-              "chain broke", "backward")
+              "chain broke", "backward", "check errors with other beam tail starts")
 
 
 def _converged(frame: Optional[FrameFit]) -> bool:
@@ -207,6 +207,8 @@ def frame_flags(frame: FrameFit) -> list[tuple[str, str]]:
     tail = beam_tail.tail_flags(result)
     tail_paths = {path for path, _why in tail}
     bounds = [parameter_name(path) for path in result.at_bounds if path not in tail_paths]
+    if beam_tail.sensitive_tail_errors(result):
+        flags.append(("check errors with other beam tail starts", ""))
     if bounds:
         flags.append(("at a bound", ", ".join(bounds)))
     if tail:

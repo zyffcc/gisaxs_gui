@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QFileDialog, QWidget
 
@@ -16,10 +17,15 @@ from src.gimap.app.presentation.task_runner import TaskRunner
 from ..application import SemComparisonSettings, SemCsvSettings, SemExtractionSettings
 from .instance_detection import SemInstanceDetectionMixin
 from .plotting import SemPlotPresenter
+from .scale_bar import ScaleBarMixin
 from .views import SemWindowView
 
+TAB_NAME = "Tab"
+SIZE_LINE = "R = {mean} ± {sd} nm (mean ± standard deviation of {n} particles: their spread), median {median} nm"
+"""What the Delimiter box shows and takes for a tab (``\\t`` and a typed tab work too)."""
 
-class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
+
+class SemWindow(ScaleBarMixin, SemInstanceDetectionMixin, QWidget, SemWindowView):
     def __init__(self, view_model, parent=None):
         super().__init__(parent, Qt.Window)
         self.view_model = view_model
@@ -28,11 +34,13 @@ class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
         self._disposed = False
         self._status = ("idle", "", {}, 0.0)  # the empty image panel says how to begin
         self.setupUi(self)
+        self.setAcceptDrops(True)
         self._init_instance_detection()
         self.setWindowIcon(app_icon())
         self.setAttribute(Qt.WA_DeleteOnClose)
         install_safe_wheel_behavior(self)
         self.plotter = SemPlotPresenter(self.image_panel, self.distribution_panel)
+        self._init_scale_bar()
         self._connect_signals()
         language_changed().connect(self.refresh_language)
         self._runner.busy_changed.connect(self._on_busy_changed)
@@ -52,7 +60,7 @@ class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
             self.calibration_mode_combo, self.nm_per_pixel_spin, self.scale_bar_nm_spin,
             self.scale_bar_pixels_spin, self.threshold_mode_combo, self.threshold_spin,
             self.polarity_combo, self.min_area_spin, self.max_area_spin, self.circularity_spin,
-            self.clear_border_check, self.split_touching_check, self.peak_distance_spin,
+            self.clear_border_check, self.scale_bar_check, self.split_touching_check, self.peak_distance_spin,
             self.roi_check, self.roi_x0_spin, self.roi_y0_spin, self.roi_x1_spin, self.roi_y1_spin,
             self.csv_quantity_combo, self.csv_unit_combo, self.csv_skip_spin,
         )
@@ -63,6 +71,8 @@ class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
             if signal is None:
                 signal = control.toggled
             signal.connect(self._invalidate_measurements)
+        for field in (self.nm_per_pixel_spin, self.scale_bar_nm_spin, self.scale_bar_pixels_spin):
+            field.invalidEntry.connect(self._invalid_calibration)
         self.csv_column_combo.currentTextChanged.connect(self._invalidate_measurements)
         self.csv_delimiter_edit.textChanged.connect(self._invalidate_measurements)
         for control in (self.bins_spin, self.radius_scale_spin, self.radius_min_spin, self.radius_max_spin):
@@ -77,6 +87,33 @@ class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
         self._update_controls()
         if self.view_model.state.measurements is not None:
             self._update_comparison()
+
+    def _invalid_calibration(self):
+        self._set_status("failed", "Invalid calibration. Enter a positive number without units, e.g. {example}.",
+                         example=self.locale().toString(1.5, 'f', 1), progress=0.0)
+
+    @staticmethod
+    def _dropped_image(event):
+        urls = event.mimeData().urls()
+        if len(urls) == 1 and urls[0].isLocalFile():
+            path = Path(urls[0].toLocalFile())
+            if path.suffix.lower() in {".tif", ".tiff", ".png", ".jpg", ".jpeg", ".bmp"} and path.is_file():
+                return path
+        return None
+
+    def dragEnterEvent(self, event):
+        if not self.view_model.state.running and self._dropped_image(event):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dropEvent(self, event):
+        path = self._dropped_image(event)
+        if path is None or self.view_model.state.running:
+            event.ignore()
+            return
+        event.acceptProposedAction()
+        self._open_source(path, "image")
 
     def _browse_image(self):
         path, _ = QFileDialog.getOpenFileName(
@@ -93,10 +130,44 @@ class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
         if path:
             self._open_source(path, "csv")
 
-    def _open_source(self, path, kind):
+    def open_image(self, path, *, independent=False, photo_note=False):
+        """Decode before replacing a previous image, calibration or prediction. ``independent``: a new analysis
+        (an attached prediction goes, unless this is the image already shown). ``photo_note``: opened from a drop
+        on Start, without a question; the note at the top says so."""
         self._cancel_current(show_status=False)
+
+        def loaded(image):
+            previous = self.view_model.state.image
+            old_digest = previous.metadata.get("sha256") if previous is not None else None
+            changed = not old_digest or old_digest != image.metadata.get("sha256")
+            known = self.view_model.state.source_path
+            same = not changed and bool(known) and Path(known).resolve() == Path(path).resolve()
+            if independent and not same:
+                self.view_model.set_prediction(None)
+                self.prediction_label.setText(tr("No prediction attached"))
+            self._select_source(path, "image", reset_scale=changed)
+            self.photo_note.setVisible(photo_note)
+            self._image_loaded(image)
+
+        self._submit(lambda: self.view_model.load_image(path), loaded, "Reading SEM image…")
+
+    def _open_source(self, path, kind):
+        if kind == "image":
+            self.open_image(path)
+            return
+        self._cancel_current(show_status=False)
+        self._select_source(path, kind)
+        if Path(path).suffix.lower() == ".tsv":
+            self.csv_delimiter_edit.setText(TAB_NAME)  # a real tab character would look like an empty box
+        self._read_csv_columns()
+
+    def _select_source(self, path, kind, *, reset_scale=False):
+        if self.bar_dialog is not None:
+            self.bar_dialog.reject()
+        self.photo_note.hide()
         previous_path = self.view_model.state.source_path
-        if not previous_path or Path(previous_path).resolve() != Path(path).resolve():
+        if reset_scale or not previous_path or Path(previous_path).resolve() != Path(path).resolve():
+            self._bar_endpoints = None
             for control in (self.nm_per_pixel_spin, self.scale_bar_nm_spin, self.scale_bar_pixels_spin):
                 control.blockSignals(True)
                 control.setValue(0)
@@ -111,12 +182,6 @@ class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
         self.plotter.render_image(None)
         self.plotter.render_distribution(None)
         self._refresh_summary()
-        if kind == "image":
-            self._submit(lambda: self.view_model.load_image(path), self._image_loaded, "Reading SEM image…")
-        else:
-            if Path(path).suffix.lower() == ".tsv":
-                self.csv_delimiter_edit.setText("\\t")
-            self._read_csv_columns()
 
     def _image_loaded(self, image):
         self.view_model.state.image = image
@@ -127,13 +192,26 @@ class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
             control.setValue(value)
             control.blockSignals(False)
         self.plotter.render_image(image.image)
-        self._set_status("succeeded", "SEM image loaded: {width} × {height} pixels. Enter its calibration before extraction.",
-                         width=width, height=height, progress=1.0)
+        self._show_image_calibration()
         self._update_controls()
+
+    def _show_image_calibration(self):
+        image = self.view_model.state.image
+        if image is None:
+            return
+        height, width = image.image.shape
+        try:
+            scale = self._nm_per_pixel()
+        except ValueError:
+            self._set_status("succeeded", "SEM image loaded: {width} × {height} pixels. Enter its calibration before extraction.",
+                             width=width, height=height, progress=1.0)
+        else:
+            self._set_status("succeeded", "Image calibration: {scale} nm/pixel. Check the scale before extraction.",
+                             scale=str(scale), progress=1.0)
 
     def _delimiter(self):
         text = self.csv_delimiter_edit.text()
-        return "\t" if text == "\\t" else text
+        return "\t" if text.strip().casefold() in {TAB_NAME.casefold(), "\\t"} or text == "\t" else text
 
     def _read_csv_columns(self):
         if self.view_model.state.source_kind != "csv":
@@ -181,8 +259,9 @@ class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
             bright_particles=self.polarity_combo.currentIndex() == 0,
             min_area_px=self.min_area_spin.value(), max_area_px=self.max_area_spin.value() or None,
             min_circularity=self.circularity_spin.value(), exclude_border=self.clear_border_check.isChecked(),
+            exclude_scale_bar=self.scale_bar_check.isChecked(),
             split_touching=self.split_touching_check.isChecked(), peak_min_distance_px=self.peak_distance_spin.value(),
-            **self._instance_options(),
+            **self._calibration_record(), **self._instance_options(),
         )
 
     def _csv_settings(self):
@@ -194,6 +273,7 @@ class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
             value_column=column, quantity="diameter" if self.csv_quantity_combo.currentIndex() == 0 else "radius",
             unit=unit, nm_per_pixel=self._nm_per_pixel() if unit == "px" else None,
             skip_rows=self.csv_skip_spin.value(), delimiter=self._delimiter(),
+            **(self._calibration_record() if unit == "px" else {}),
         )
 
     def _comparison_settings(self):
@@ -253,7 +333,7 @@ class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
             def value(number):
                 return "—" if number is None else f"{number:.6g}"
             self.particles_table.set_rows(
-                (p.label, tr("Yes") if p.accepted else tr("No"), value(p.radius_nm), value(p.diameter_nm),
+                (p.label, tr("Kept") if p.accepted else tr("Excluded"), value(p.radius_nm), value(p.diameter_nm),
                  value(p.area_px), value(p.circularity), value(p.centroid_x_px), value(p.centroid_y_px),
                  tr(p.rejection_reason)) for p in state.measurements.particles
             )
@@ -266,8 +346,14 @@ class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
             self.summary_label.setText("")
         else:
             total = len(state.measurements.particles)
+            radii = np.asarray(state.measurements.radius_nm, dtype=float)
+            radii = radii[np.isfinite(radii)]
             count = len(state.measurements.radius_nm)
-            self.summary_label.setText(trf("{accepted} accepted / {total} measured particles", accepted=count, total=total))
+            line = trf("{accepted} accepted / {total} measured particles", accepted=count, total=total)
+            if len(radii) >= 2:  # the spread of the sizes, not an uncertainty of the mean
+                line += " · " + trf(SIZE_LINE, mean=f"{radii.mean():.3g}", sd=f"{radii.std(ddof=1):.2g}",
+                                    median=f"{np.median(radii):.3g}", n=len(radii))
+            self.summary_label.setText(line)
         # What R is: the tooltip of the distribution's title and of the radius column.
         definition = tr(
             "CSV sizes are converted to radius in nm using the selected column, quantity, and unit."
@@ -297,11 +383,13 @@ class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
 
     def _invalidate_measurements(self, *_args):
         self._cancel_current(show_status=False)
-        self.view_model.invalidate_measurements()
-        self.particles_table.set_rows(())
-        self.plotter.render_distribution(None)
-        image = self.view_model.state.image
-        self.plotter.render_image(image.image if image is not None else None)
+        if self.view_model.state.measurements is not None:
+            self.view_model.invalidate_measurements()
+            self.particles_table.set_rows(())
+            self.plotter.render_distribution(None)
+            image = self.view_model.state.image
+            self.plotter.render_image(image.image if image is not None else None)
+        self._show_image_calibration()
         self._refresh_summary()
         self._update_controls()
 
@@ -388,6 +476,8 @@ class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
         self.nm_per_pixel_spin.setEnabled(direct)
         self.scale_bar_nm_spin.setEnabled(not direct)
         self.scale_bar_pixels_spin.setEnabled(not direct)
+        self.measure_bar_button.setVisible(not csv)
+        self.measure_bar_button.setEnabled(image and state.image is not None and not state.running)
         instance_ready = self._update_instance_controls(image=image, running=state.running)
         for control in (self.roi_x0_spin, self.roi_y0_spin, self.roi_x1_spin, self.roi_y1_spin):
             control.setEnabled(self.roi_check.isChecked())
@@ -436,6 +526,8 @@ class SemWindow(SemInstanceDetectionMixin, QWidget, SemWindowView):
         if self._disposed:
             return
         self._disposed = True
+        if self.bar_dialog is not None:
+            self.bar_dialog.reject()
         self._cancel_current(show_status=False)
         self.plotter.dispose()
         try:

@@ -72,6 +72,8 @@ def _wait(app, condition, timeout: float) -> None:
 
 def _clipped_texts(root: QWidget) -> list[tuple]:
     """Visible single-line labels, buttons, combo texts and placeholders wider than their room."""
+    from PyQt5.QtWidgets import QAbstractSpinBox
+
     clipped = []
     for widget in root.findChildren(QWidget):
         if not widget.isVisibleTo(root) or widget.visibleRegion().isEmpty():
@@ -82,7 +84,11 @@ def _clipped_texts(root: QWidget) -> list[tuple]:
                 clipped.append(("label", widget.objectName(), widget.text()))
         elif isinstance(widget, QLineEdit) and not widget.text() and widget.placeholderText():
             option = QStyleOptionFrame()
-            widget.initStyleOption(option)
+            # A spin box creates its own QLineEdit in Qt. Its protected initStyleOption is unavailable in PyQt.
+            if isinstance(widget.parentWidget(), QAbstractSpinBox):
+                option.initFrom(widget)
+            else:
+                widget.initStyleOption(option)
             field = widget.style().subElementRect(QStyle.SE_LineEditContents, option, widget)
             margins = widget.textMargins()
             # QLineEdit keeps 2 px on each side of the text.

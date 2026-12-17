@@ -21,7 +21,7 @@ from . import startup_progress
 from .handover import SERIES_TASKS, HandoverMixin
 from .lazy_pages import LazyPagesMixin
 from .series_frames import SeriesFrames
-from .presentation.components import dismiss_toasts, show_toast
+from .presentation.components import dismiss_toasts, install_safe_wheel_behavior, show_toast
 from .presentation.components.toast import set_toast_inset
 from .presentation.i18n import DEFAULT_LANGUAGE, apply_to, current_language, language_changed, tr
 from .presentation.navigation import NAVIGATION_ITEMS, NavigationSidebar
@@ -29,9 +29,11 @@ from .presentation.page_scroll import scroll_pages
 from .presentation.task_runner import TaskRunner
 from src.gimap.features.fitting.presentation import FittingWorkspace
 from src.gimap.shared.detector_io import DETECTOR_SUFFIXES
+from src.gimap.shared.detector_io.radiation import HC_KEV_ANGSTROM
 
 logger = logging.getLogger(__name__)
 SIDEBAR_COLLAPSED_KEY = "shell.sidebar_collapsed"
+START_CURVES = (".dat", ".csv")
 TASK_MODES = {"giwaxs": "GIWAXS", "gisaxs": "GISAXS"}
 
 
@@ -88,6 +90,8 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             "compare": self._lazy_placeholders["compare"],
             "sputter": self._lazy_placeholders["sputter"],
         }
+        for page in (self.analyze_page, self.home_page, ui.gisaxsFittingPage):
+            install_safe_wheel_behavior(page)  # the wheel scrolls the page over an input (αi …); Alt edits it
         importing = getattr(self.analyze_page, "frameImportStarted", None)
         if importing is not None:
             importing.connect(self._frame_import_started)
@@ -132,8 +136,11 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
 
         page = HomePage()
         self.ui.mainWindowWidget.addWidget(page)
-        page.openRequested.connect(lambda: self._open_and_guide(self.analyze_page.open_files))
+        page.openRequested.connect(self.open_start_files)
         page.folderRequested.connect(lambda: self._open_and_guide(self.analyze_page.open_folder))
+        page.convertRequested.connect(
+            lambda: getattr(self.ui, "menus", None) and self.ui.menus.open_format_converter(include_current=False)
+        )
         page.batchRequested.connect(lambda: self._open_and_guide(self.analyze_page.batch_from_folder))
         page.projectRequested.connect(lambda: getattr(self.ui, "menus", None) and self.ui.menus.open_project())
         # The same list as File ▸ Open Recent (projects first), once the menus exist.
@@ -165,14 +172,36 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             self.ui.app_context, automation=page.automation, calibrator=create_headless_calibration(),
             fitter=create_curve_fit(), parent=page,
         )
+        if hasattr(guided, "inputs"):
+            page.layout().insertWidget(1, guided.inputs)
+            page.pending_calibration = guided.pending_calibration
+            page.transmission_details = getattr(guided, "has_transmission_report", None)
+            guided.preparingRun.connect(page.commit_pending_incidence)
+            page.incidencePending.connect(guided.set_angle_pending)
+            page.geometryReviewed.connect(guided.geometry_reviewed)
+            page.fileChanging.connect(guided.file_changing)
+            guided.inputsChanged.connect(page.results_prompt.inputs_changed)
+            guided.invalidated.connect(page.forget_results)
+            guided.outcomeTranslated.connect(lambda state, text: page.set_step_state("results", state, text))
+            guided.keep_angle.clicked.connect(page.incidence_lock_check.setChecked)
+            review = guided.angle_review  # Review αi: the comparison under the bar, one click for either angle
+            review.use_frame.clicked.connect(page.use_frame_incidence)
+            review.keep_nominal.clicked.connect(lambda: page.incidence_lock_check.setChecked(True))
+            review.edit.clicked.connect(lambda: page.show_step("geometry"))
+            review.edit.clicked.connect(lambda: page.incidence_spin.setFocus())
+            review.edit.clicked.connect(lambda: page.incidence_spin.selectAll())
         page.add_step_panel("results", guided.controls)
         page.add_result_panel(guided.progress_panel)
         page.add_result_panel(guided.results)
         page.set_automatic_analysis(run=guided.run, find_geometry=guided.find_geometry, stop=guided.stop)
+        if hasattr(guided, "report_scope"):  # Export Curves can write the report of the frame on screen too
+            page.set_automatic_report(guided.report_scope, guided.write_report_into)
+            guided.reportScopeChanged.connect(page.refresh_report_option)
         page.set_model_fitter(create_curve_fit())  # batch fits of GISAXS cuts use Fitting's Predict parameters
         guided.stopping.connect(page.automatic_stopping)
         guided.started.connect(page.automatic_started)
         guided.progressed.connect(page.automatic_progress)
+        guided.saved.connect(page.automatic_saved)
         guided.failed.connect(page.automatic_failed)
         guided.refineRequested.connect(self._send_to_fitting)
         guided.solutionRequested.connect(self._show_fit_solution)
@@ -195,7 +224,8 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
         """The outcome on Analyze's Results step, for the file the run started on and the frames it analysed
         (``report["frames"]``): other frames of that series are not called done."""
         self.analyze_page.automatic_finished(*_automatic_outcome(report),
-                                             show_results=report.get("procedure") != "geometry",
+                                             show_results=report.get("procedure") != "geometry" or any(
+                                                 item.get("candidates") for item in report.get("needs_attention", [])),
                                              path=report.get("frame"), frames=report.get("frames"))
 
     @staticmethod
@@ -240,6 +270,22 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
         if getattr(self, "_series_import_requested", False):
             self.analyze_page.show_right("series")
 
+    def open_start_files(self) -> None:
+        page = self.analyze_page
+        paths = self.home_page.choose_data(page.last_folder, (*DETECTOR_SUFFIXES, *START_CURVES))
+        if paths and self._start_curve_selection(paths) is None:
+            self._open_and_guide(lambda: page.open_selected_files(paths))
+
+    def _start_curve_selection(self, paths):
+        """Handle the selection here even on cancellation, so it never falls through to Analyze."""
+        curves = [p for p in paths if Path(p).suffix.lower() in START_CURVES and Path(p).is_file()]
+        if not curves:
+            return None
+        if len(curves) != len(paths):
+            show_toast(self.ui, tr("Open 1D curves separately from other files."), level="warning")
+            return False
+        return self._import_cuts(curves)
+
     def open_dropped(self, paths) -> bool:
         """Request a background frame import; True means accepted, without waiting for pixels to decode."""
         paths = [str(Path(path)) for path in paths]
@@ -247,7 +293,25 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
         menus = getattr(self.ui, "menus", None)
         if projects and menus is not None:
             return bool(menus.open_project(projects[0]))
-        sources = [path for path in paths if Path(path).suffix.lower() in DETECTOR_SUFFIXES or Path(path).is_dir()]
+        if (menus is not None and self.current_page_key() == "home" and paths
+                and all(Path(p).suffix.lower() in {".png", ".jpeg", ".jpg", ".bmp"} and Path(p).is_file()
+                        for p in paths)):
+            if len(paths) > 1:
+                show_toast(self.ui, tr("Drop one image at a time for SEM particle analysis."), level="warning")
+                return False
+            return menus.open_sem_photo(paths[0])
+        if self.current_page_key() == "home":
+            opened = self._start_curve_selection(paths)
+            if opened is not None:
+                return opened
+        setup = any(path.lower().endswith(".json") for path in paths)
+        if setup and any(path.lower().endswith(".poni") for path in paths):
+            show_toast(self.ui, tr("Choose either an Analyze settings file or a .poni file, then check Geometry."),
+                       level="warning")
+            return False
+        sources = [path for path in paths if Path(path).suffix.lower() in DETECTOR_SUFFIXES
+                   or Path(path).suffix.lower() == ".json" or Path(path).is_dir()]
+        sources += [path for path in paths if Path(path).suffix.lower() == ".poni"] if sources else []  # their calibration
         accepted = bool(sources) and bool(self.analyze_page.import_paths(sources))
         if accepted:
             self._page_requested("analyze")
@@ -255,6 +319,12 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             show_toast(self.ui, tr("Nothing opened: drop detector frames (CBF, NeXus/HDF5, TIFF, EDF), "
                                    "a folder of them or a project (.gimap)"), level="warning")
         return accepted
+
+    def _import_cuts(self, paths=None) -> bool:
+        if self.fitting_workspace.series_page.running:
+            show_toast(self.ui, tr("Stop the batch fit before importing curves."), level="warning")
+            return False
+        return self.fitting_workspace.import_curves(paths, on_accept=lambda: self._page_requested("fitting"))
 
     def _task_requested(self, key: str) -> None:
         page = self.analyze_page
@@ -273,6 +343,8 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             )
             if not page.view_model.state.files:
                 self._open_and_guide(page.open_files)
+        elif key == "cuts":
+            self._import_cuts()
         elif key in SERIES_TASKS:
             self._series_import_requested = True
             try:
@@ -310,6 +382,11 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
         if tools is not None:  # where Tools ▸ Geometry Calibration was left, inside the screen
             tools.place("calibration", dialog)
         try:
+            analysis = getattr(getattr(self.analyze_page, "view_model", None), "state", None)
+            geometry = getattr(getattr(analysis, "analysis", None), "geometry", None)
+            wavelength = getattr(geometry, "wavelength_angstrom", None)
+            if wavelength and hasattr(dialog, "offer_energy"):  # used when the frame states none, said to be checked
+                dialog.offer_energy(HC_KEV_ANGSTROM / float(wavelength))
             if path is not None:
                 dialog.load_image(str(path))
             dialog.exec_()

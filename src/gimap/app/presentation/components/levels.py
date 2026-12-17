@@ -22,14 +22,13 @@ from typing import Optional
 
 import numpy as np
 from PyQt5.QtCore import QObject, Qt, pyqtSignal, pyqtSlot
-from PyQt5.QtGui import QDoubleValidator, QFont
+from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (
     QCheckBox,
     QComboBox,
     QGridLayout,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QMenu,
     QPushButton,
     QToolButton,
@@ -37,6 +36,8 @@ from PyQt5.QtWidgets import (
     QWidget,
     QWidgetAction,
 )
+
+from .spin_input import NumberEdit
 
 AUTO_RULES = (
     ("p1", "1–99.7 %"),
@@ -59,14 +60,14 @@ SAMPLE = 400_000
 def auto_levels(values, rule: str = DEFAULT_RULE) -> Optional[tuple[float, float]]:
     """Colour limits of the displayed values by ``rule`` (``None`` when nothing is finite)."""
     array = np.asarray(values)
+    if rule == "minmax":
+        return _extrema(array)
     stride = max(1, int(np.ceil(np.sqrt(array.size / SAMPLE)))) if array.ndim == 2 else 1
     sample = array[::stride, ::stride] if array.ndim == 2 else array.ravel()
     finite = sample[np.isfinite(sample)]
     if finite.size == 0:
         return None
-    if rule == "minmax":
-        low, high = float(finite.min()), float(finite.max())
-    elif rule == "std3":
+    if rule == "std3":
         mean, spread = float(finite.mean()), float(finite.std())
         low, high = max(float(finite.min()), mean - 3 * spread), min(float(finite.max()), mean + 3 * spread)
     else:
@@ -74,6 +75,24 @@ def auto_levels(values, rule: str = DEFAULT_RULE) -> Optional[tuple[float, float
     if not high > low:
         high = low + (abs(low) * 1e-6 or 1.0)
     return low, high
+
+
+def _extrema(values, valid=None, log=False):
+    """Use every valid intensity before conversion to the float32 display or log scale."""
+    if values is None:
+        return None
+    keep = np.isfinite(values)
+    if valid is not None:
+        keep &= valid
+    if log:
+        keep &= values > 0
+    if not keep.any():
+        return None
+    # Seed with a real element so masked reductions also work on signed and unsigned integers.
+    seed = values.flat[keep.argmax()]
+    low = float(np.min(values, where=keep, initial=seed))
+    high = float(np.max(values, where=keep, initial=seed))
+    return low, high if high > low else low + (abs(low) * 1e-6 or 1.0)
 
 
 def to_display(levels, log: bool) -> Optional[tuple[float, float]]:
@@ -103,6 +122,7 @@ class LevelState:
     """Intensity limits kept for every frame (``auto`` off)."""
     shown: Optional[tuple[float, float]] = None
     """The intensity limits last shown."""
+    log: bool = False
 
 
 _BAR_CLASS = None
@@ -127,6 +147,13 @@ def level_bar(image_item):
                 self._label = ""
                 self.vb.setMaximumWidth(56)
                 self.vb.setMinimumWidth(32)
+
+            def show_values(self, shown: bool) -> None:
+                """Clear the last image's histogram and hide its values, keeping any chosen limits."""
+                if not shown:
+                    self.plot.setData([], [])
+                self.axis.setStyle(showValues=shown)
+                self.region.setVisible(shown)
 
             def set_compact(self, compact: bool) -> None:
                 """A narrow bar for a narrow view: a slim histogram whose handles still drag, the colour strip
@@ -226,11 +253,14 @@ class _Edits(QObject):
 class LevelControl(QObject):
     """The limits of one view, per context, and its **Levels ▾** button."""
 
+    lockChanged = pyqtSignal(str)
+    """A user fixed the limits or returned to automatic scaling in this view."""
     changed = pyqtSignal()
     """The limits or the mode changed: apply them to the image."""
 
-    def __init__(self, parent: Optional[QObject] = None):
+    def __init__(self, parent: Optional[QObject] = None, *, intensities=None):
         super().__init__(parent)
+        self._intensities = intensities
         self._states: dict[str, LevelState] = {}
         self.context = "image"
         self.unit = "I"
@@ -254,15 +284,30 @@ class LevelControl(QObject):
 
     # -- the limits ----------------------------------------------------------------------
 
+    def clear_limits(self) -> None:
+        """A new file list starts with automatic limits, retaining the chosen rules."""
+        for state in self._states.values():
+            state.auto, state.shown, state.fixed = True, None, None
+        self._refresh_button()
+
+    def _automatic(self, shown, log, sample):
+        if self.state.rule == "minmax" and self._intensities is not None:
+            limits = _extrema(*self._intensities(), log=log)
+            return to_display(limits, log), limits
+        values = shown if sample is None or self.state.rule == "minmax" else sample
+        levels = auto_levels(values, self.state.rule) if values is not None else None
+        return levels, None if levels is None else to_intensity(levels, log)
+
     def levels_for(self, shown, log: bool, sample=None) -> Optional[tuple[float, float]]:
         """The displayed limits for ``shown`` (auto by the rule over ``sample``, the values they are taken from:
         ``shown`` when not given; or the fixed ones), recorded as shown."""
         state = self.state
-        levels = None if state.auto or state.fixed is None else to_display(state.fixed, log)
+        state.log = log
+        levels = None if state.auto else to_display(state.fixed, log)
         if levels is None:
-            levels = auto_levels(shown if sample is None else sample, state.rule)
-        if levels is not None:
-            state.shown = to_intensity(levels, log)
+            levels, state.shown = self._automatic(shown, log, sample)
+        else:
+            state.shown = state.fixed
         return levels
 
     def edited(self, low: float, high: float, log: bool) -> None:
@@ -270,6 +315,7 @@ class LevelControl(QObject):
         state = self.state
         state.fixed = state.shown = to_intensity((low, high), log)
         state.auto = False
+        self.lockChanged.emit(self.context)
         self._refresh_button()
 
     def fix(self, low: float, high: float) -> None:
@@ -279,16 +325,17 @@ class LevelControl(QObject):
             high = low + (abs(low) * 1e-6 or 1.0)
         state = self.state
         state.fixed, state.auto = (low, high), False
+        self.lockChanged.emit(self.context)
         self._refresh_button()
         self.changed.emit()
 
     def auto_once(self, shown, log: bool, sample=None) -> None:
         """The rule's limits for the image shown now (over ``sample`` when given), kept for the next frames."""
-        values = shown if sample is None else sample
-        levels = auto_levels(values, self.state.rule) if values is not None else None
+        _, levels = self._automatic(shown, log, sample)
         if levels is None:
             return
-        self.state.fixed, self.state.auto = to_intensity(levels, log), False
+        self.state.fixed, self.state.auto = levels, False
+        self.lockChanged.emit(self.context)
         self._refresh_button()
         self.changed.emit()
 
@@ -297,6 +344,7 @@ class LevelControl(QObject):
         if not auto:
             self.state.fixed = self.state.shown or self.state.fixed
         self.state.auto = bool(auto)
+        self.lockChanged.emit(self.context)
         self._refresh_button()
         self.changed.emit()
 
@@ -340,11 +388,9 @@ class LevelControl(QObject):
             self.rule_combo.addItem(tr(text), key)
         rule_row.addWidget(self.rule_combo, 1)
         grid = QGridLayout()
-        self.min_edit, self.max_edit = QLineEdit(panel), QLineEdit(panel)
-        validator = QDoubleValidator(panel)
-        validator.setNotation(QDoubleValidator.ScientificNotation)
+        self.min_edit, self.max_edit = NumberEdit(panel), NumberEdit(panel)
         for row, (label, edit) in enumerate(((tr("Min"), self.min_edit), (tr("Max"), self.max_edit))):
-            edit.setValidator(validator)
+            edit.textChanged.connect(self._validate_limits)
             edit.setMinimumWidth(110)
             edit.returnPressed.connect(self._apply_typed)
             grid.addWidget(QLabel(label, panel), row, 0)
@@ -355,7 +401,7 @@ class LevelControl(QObject):
         buttons = QHBoxLayout()
         once = QPushButton(tr("Auto Once"), panel)
         once.setToolTip(tr("The rule's limits for this frame, kept for the next frames"))
-        apply = QPushButton(tr("Apply"), panel)
+        apply = self.apply_button = QPushButton(tr("Apply"), panel)
         apply.setProperty("gimapRole", "primary")
         buttons.addWidget(once)
         buttons.addStretch(1)
@@ -365,7 +411,13 @@ class LevelControl(QObject):
         hint.setWordWrap(True)
         hint.setProperty("gimapRole", "muted")
         hint.setMaximumWidth(280)
-        for item in (self.auto_check, rule_row, grid, buttons, hint):
+        self.limit_error = QLabel(panel)
+        self.limit_error.setWordWrap(True)
+        self.limit_error.setMaximumWidth(280)
+        self.limit_error.setProperty("gimapRole", "warning")
+        self.limit_error.hide()
+        self.limit_hint = hint
+        for item in (self.auto_check, rule_row, grid, buttons, self.limit_error, hint):
             (layout.addWidget if isinstance(item, QWidget) else layout.addLayout)(item)
         action = QWidgetAction(menu)
         action.setDefaultWidget(panel)
@@ -373,7 +425,7 @@ class LevelControl(QObject):
         menu.aboutToShow.connect(self._fill_panel)
         self.auto_check.toggled.connect(lambda on: self.set_auto(on) if on != self.state.auto else None)
         self.rule_combo.activated.connect(lambda _index: self.set_rule(self.rule_combo.currentData()))
-        apply.clicked.connect(lambda: (self._apply_typed(), menu.close()))
+        apply.clicked.connect(self._apply_typed)
         once.clicked.connect(lambda: (auto_once(), menu.close()))
         button.setMenu(menu)
         self.button = button
@@ -390,13 +442,39 @@ class LevelControl(QObject):
         self.min_edit.setText("" if low is None else f"{low:.6g}")
         self.max_edit.setText("" if high is None else f"{high:.6g}")
         self.unit_label.setText(self.unit)
+        self._validate_limits()
+
+    def _validate_limits(self):
+        from ..i18n import tr
+
+        def number(field):
+            text = field.text().strip().replace("−", "-").replace(",", ".")
+            if "_" in text:
+                raise ValueError
+            return float(text)
+
+        problem = ""
+        try:
+            low, high = number(self.min_edit), number(self.max_edit)
+            if not math.isfinite(low) or not math.isfinite(high):
+                raise ValueError
+            if low >= high:
+                problem = tr("Min must be less than Max.")
+            elif self.state.log and low <= 0:
+                problem = tr("Log scale needs a positive Min. Use linear scale to include zero or negative values.")
+        except ValueError:
+            problem = tr("Enter two finite numbers without units or thousands separators.")
+        self.limit_error.setText(problem)
+        self.limit_error.setVisible(bool(problem))
+        self.limit_hint.setVisible(not problem)
+        self.apply_button.setEnabled(not problem)
+        return None if problem else (low, high)
 
     def _apply_typed(self) -> None:
-        try:
-            low, high = float(self.min_edit.text().replace(",", ".")), float(self.max_edit.text().replace(",", "."))
-        except ValueError:
-            return
-        self.fix(low, high)
+        limits = self._validate_limits()
+        if limits is not None:
+            self.fix(*limits)
+            self.button.menu().close()
 
     def _refresh_button(self) -> None:
         if self.button is None:

@@ -1,7 +1,16 @@
 """GIWAXS ring orientation fit results and uncertainty estimates."""
 
 ORIENTATION_REPORT_ZH = {
-    "Ring q ≈ {q} Å⁻¹: pole fit not determined ({reasons}). Measured f = {f}": "环 q ≈ {q} Å⁻¹：极图拟合未能确定取向（{reasons}）。实测 f = {f}",
+    "f between {low} and {high} (systematic range)": "f 在 {low} 到 {high} 之间（系统范围）",
+    "f between {low} and {high}": "f 在 {low} 到 {high} 之间",
+    "width not determined": "宽度未确定",
+    "f lies between {low} and {high} (systematic range): the measured χ range does not fix it more closely.":
+        "f 在 {low} 到 {high} 之间（系统范围）：实测的 χ 范围不能把它定得更准。",
+    "The range includes 0: a random orientation is not excluded.": "范围包含 0：不能排除无规取向。",
+    "f stands without the pole fit. For the width, fit the ring in Phases ▸ Pole Figure with another model "
+    "(Gaussian mosaic, Maier–Saupe), or Crystal orientation (from phase), which allows two populations.":
+        "f 不依赖极图拟合。要得到宽度，请在“物相 ▸ 极图”中换一个模型（高斯镶嵌、Maier–Saupe）拟合这个环，"
+        "或用“晶体取向（依据物相）”拟合，它允许两个取向群体。",
     "no clear preferred orientation; the strongest measured bin is at |χ| ≈ {chi}°":
         "择优取向不明显，最强的实测分箱位于 |χ| ≈ {chi}°",
     "no single preferred orientation: the maximum at |χ| ≈ {chi}° and the measured moment disagree":
@@ -17,7 +26,6 @@ ORIENTATION_REPORT_ZH = {
     "The missing wedge covers |χ| < {angle}°. The measured f excludes these orientations.": "缺失楔覆盖 |χ| < {angle}°。实测 f 不含这些取向。",
     "The measured f excludes the missing wedge (red dashed near qz), |χ| {where} Å⁻¹.": "实测 f 不含缺失楔（qz 附近的红色虚线），|χ| {where} Å⁻¹。",
     "Pole figure at q = {q} Å⁻¹": "q = {q} Å⁻¹ 处的极图",
-    "At q = {q} Å⁻¹ the pole fit is not determined ({bounds}).": "q = {q} Å⁻¹ 处的极图拟合未能确定取向（{bounds}）。",
     "Exclude pixels with αf < {angle}° ({source}). Polarisation: {factor}.": "排除 αf < {angle}° 的像素（{source}）。偏振：{factor}。",
     "statistical ± and systematic range for f": "统计误差 ± 及 f 的系统变化范围",
     "Binned means sample the pole density. Hermans f and the pole fit use (I − b) sin χ. The systematic range varies the exit threshold, background and missing-wedge fill.":
@@ -33,10 +41,62 @@ ORIENTATION_REPORT_ZH = {
     "direction at a bound": "方向达到边界",
     "Pole f = {f}, oriented fraction = {fraction}. 1 − φ is conditional on the background b.":
         "极图 f = {f}，取向分数 = {fraction}。1 − φ 取决于背景 b。",
+    "Diagnostic only, not a result: pole f = {f}, oriented fraction = {fraction}.":
+        "仅供诊断，不是结果：极图 f = {f}，取向分数 = {fraction}。",
     "Background {value} counts/pixel ({source}). 1 − φ is conditional on the background b.":
         "背景 {value} 计数/像素（{source}）。1 − φ 取决于背景 b。",
     "Excluded αf < {angle}°. Polarisation {factor}.": "排除 αf < {angle}° 的像素。偏振因子 {factor}。",
     "Measured f systematic range [{low}, {high}]": "实测 f 的系统变化范围 [{low}, {high}]",
     "Some systematic estimates are unavailable.": "部分系统变化估计无法计算。",
-    "Inspect the profile and background in Phases ▸ Pole Figure.": "请在“物相 ▸ 极图”中检查剖面和背景。",
+    # Points to check of a GIWAXS run (assistant/application/giwaxs_checks.py)
+    "Film absorption": "薄膜吸收",
+    "Refraction": "折射",
+    "At q = {q} Å⁻¹ the orientation factor f (1 along the surface normal, 0 random, −0.5 in the plane) is {thin} "
+    "with the intensities as measured (thin-film limit) and {thick} for a film much thicker than its attenuation "
+    "length × sin αi (thick-film limit); no film absorption correction is set.":
+        "在 q = {q} Å⁻¹ 处，取向因子 f（沿表面法线为 1，无规为 0，在样品面内为 −0.5）按实测强度为 {thin}（薄膜极限），"
+        "对远厚于“衰减长度 × sin αi”的薄膜则为 {thick}（厚膜极限）；没有设置薄膜吸收校正。",
+    "Enter the film thickness and attenuation length (or δ and β) under Analyze ▸ Intensity corrections (GIWAXS) ▸ "
+    "Absorption in the film and run again, or report f as this range. Thin organic films lie near the thin-film limit; "
+    "thick films and films of heavy elements approach the thick-film limit.":
+        "在“分析 ▸ 强度校正（GIWAXS） ▸ 薄膜内的吸收”中输入膜厚和衰减长度（或 δ 和 β）后重新运行，或者把 f 报告为这个范围。"
+        "薄的有机薄膜接近薄膜极限；厚膜和含重元素的薄膜接近厚膜极限。",
+    "q_z is not corrected for refraction: for a film critical angle up to {critical}° (common at this wavelength) q_z "
+    "can be too large by up to {shift} Å⁻¹ at αi = {angle}°, about {percent} % of q for the lowest peak (q = {q} Å⁻¹) "
+    "if it lies along the surface normal; in-plane peaks barely move.":
+        "q_z 未做折射校正：薄膜临界角最大取 {critical}°（这个波长下常见的上限）时，αi = {angle}° 的 q_z 最多可能偏大 "
+        "{shift} Å⁻¹；最低的峰（q = {q} Å⁻¹）若沿表面法线，约为其 q 的 {percent} %；面内的峰几乎不动。",
+    "q_z is not corrected for refraction: for a film critical angle up to {critical}° (common at this wavelength) q_z "
+    "can be too large by up to {shift} Å⁻¹ at αi = {angle}°; in-plane peaks barely move.":
+        "q_z 未做折射校正：薄膜临界角最大取 {critical}°（这个波长下常见的上限）时，αi = {angle}° 的 q_z 最多可能偏大 "
+        "{shift} Å⁻¹；面内的峰几乎不动。",
+    "Give the film's critical angle αc in degrees to correct q_z (typically {low}–{high}° at this wavelength, from "
+    "organic films to lead-halide perovskites; from the film's density in tables such as CXRO, or from the Yoneda "
+    "band); in Analyze it is under Corrections ▸ Refraction in the film, αc.":
+        "给出薄膜的临界角 αc（单位：度）即可校正 q_z（这个波长下一般为 {low}–{high}°，从有机薄膜到铅卤钙钛矿；可由薄膜"
+        "密度查 CXRO 等表格，或由 Yoneda 带得到）；在“分析”中位于：校正 ▸ 薄膜内的折射，αc。",
+    "Saturation": "饱和",
+    "{n} saturated pixels (raw value {level} or more) lie in the peak at q = {q} Å⁻¹: its height and area are too "
+    "small, and its orientation looks more isotropic than it is.":
+        "q = {q} Å⁻¹ 的峰中有 {n} 个饱和像素（原始值不低于 {level}）：峰高和面积偏小，取向看起来比实际更接近各向同性。",
+    "Use a frame with a shorter exposure or an attenuated beam for this peak, or leave its area and f out. Pixels "
+    "above a raw value can be excluded under Analyze ▸ Corrections ▸ Valid raw intensity.":
+        "这个峰请改用曝光更短或加了衰减片的帧，或者不使用它的面积和 f。高于某个原始值的像素可以在“分析 ▸ 校正 ▸ 有效原始强度”中排除。",
+    "q = {q} Å⁻¹: {note}": "q = {q} Å⁻¹：{note}",
+    "the detector covers only {percent} % of its ring (|χ| 0–90°): area, width and orientation are less certain":
+        "探测器只覆盖它所在环的 {percent} %（|χ| 0–90°）：面积、宽度和取向的可靠性较低",
+    "Peak edge": "峰上的边缘",
+    "calibration reference: the detector distance was set so that this peak lies at its known spacing, so its q and d "
+    "are not measurements":
+        "标定参考：探测器距离是按这个峰的已知间距定的，所以它的 q 和 d 不是测量值",
+    "A detector gap, the beamstop or a mask edge crosses the peak at q = {q} Å⁻¹: its position, width and area in "
+    "I(q) are partly those of the edge.":
+        "探测器缝隙、束流阻挡器或掩膜边缘穿过 q = {q} Å⁻¹ 的峰：它在 I(q) 中的位置、宽度和面积部分来自这条边缘。",
+    "Look at the ring in the image (Analyze ▸ Cuts): move a mask edge off it, or measure with the detector moved so "
+    "that the ring falls on whole modules; otherwise leave this peak's width, size and area out.":
+        "在图像中查看这个环（分析 ▸ 切线）：把掩膜边缘移开，或者移动探测器再测，让这个环落在完整的模块上；否则不要使用这个峰的"
+        "宽度、尺寸和面积。",
+    "Critical angle αc of the film (°)": "薄膜的临界角 αc (°)",
+    "e.g. 0.15; organic films about 0.1–0.15 at 10 keV": "例如 0.15；10 keV 时有机薄膜约 0.1–0.15",
+    "Checks of the results": "结果核查",
 }

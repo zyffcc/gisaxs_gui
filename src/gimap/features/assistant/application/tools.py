@@ -33,6 +33,8 @@ from ..domain import (
     scherrer_size,
     significant,
 )
+from .report_evidence import review_report
+from .peak_status import problem_text, search_record
 from .gisaxs_tools import GisaxsToolsMixin
 from .giwaxs_tools import GiwaxsToolsMixin
 from .models import (
@@ -136,6 +138,7 @@ def validate(schema: dict, arguments: Any) -> dict:
 
 def results_payload(results: RunResults) -> dict:
     """The computed tables of a run (for export and the saved report)."""
+    review = review_report(results)
     searches = {
         curve: {
             key: value
@@ -151,7 +154,9 @@ def results_payload(results: RunResults) -> dict:
         "sectors": clean(results.sector_rows),
         "rings": clean(results.rings),
         "crystallite_sizes": clean([size.record() for size in results.sizes]),
-        "report": clean(results.report),
+        "report": clean(review.report),
+        **({"report_evidence": review.record()} if review.report else {}),
+        **({"gisaxs": clean(results.gisaxs, digits=15)} if review.report and results.gisaxs else {}),
         "calibrations": clean(results.calibrations),
         "geometry_used": clean(results.geometry_used, digits=15),  # as applied, not as shown to the model
         "feature_requests": clean(results.feature_requests),
@@ -174,8 +179,11 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
         chooser: Optional[Chooser] = None,
         fitter: Optional[CurveFitter] = None,
         cancelled: Callable[[], bool] = lambda: False,
+        fit_progress: Optional[Callable[[dict], None]] = None,
     ):
+        """``fit_progress``: hears how far the fit of a GISAXS cut is while it runs (``CurveFitter``'s ``report``)."""
         self.workbench = workbench
+        self.fit_progress = fit_progress
         self.fitter = fitter
         self.goals = goals
         self.results = results
@@ -322,19 +330,19 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
         in_plane = min(45.0, max(0.5, float(in_plane_half_width_deg)))
         out_of_plane = min(45.0, max(0.5, float(out_of_plane_half_width_deg)))
         status = self.workbench.set_sector_widths(in_plane, out_of_plane)
-        return self._ok(status, f"sectors ±{in_plane:g}° in-plane, ±{out_of_plane:g}° out-of-plane")
+        return self._updated(status, f"sectors ±{in_plane:g}° in-plane, ±{out_of_plane:g}° out-of-plane")
 
     def _tool_set_radial_bins(self, bins: int) -> ToolOutcome:
         value = None if int(bins) <= 0 else min(5000, max(50, int(bins)))
         status = self.workbench.set_radial_bins(value)
-        return self._ok(status, f"radial bins {value or 'auto'}")
+        return self._updated(status, f"radial bins {value or 'auto'}")
 
     def _tool_set_custom_sector(self, enabled: bool, chi_min_deg=None, chi_max_deg=None, q_min=None, q_max=None) -> ToolOutcome:
         if enabled and (chi_min_deg is None or chi_max_deg is None):
             raise ToolInputError("chi_min_deg and chi_max_deg are needed to add a sector")
         chi = (float(chi_min_deg), float(chi_max_deg)) if enabled else None
         status = self.workbench.set_custom_sector(chi, (q_min, q_max))
-        return self._ok(status, f"custom sector χ = {chi_min_deg}…{chi_max_deg}°" if enabled else "custom sector removed")
+        return self._updated(status, f"custom sector χ = {chi_min_deg}…{chi_max_deg}°" if enabled else "custom sector removed")
 
     def _tool_set_q_box(self, enabled: bool, q_parallel_min=None, q_parallel_max=None, qz_min=None, qz_max=None) -> ToolOutcome:
         values = (q_parallel_min, q_parallel_max, qz_min, qz_max)
@@ -342,7 +350,7 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
             raise ToolInputError("All four box limits are needed to add a q box")
         box = ((q_parallel_min, q_parallel_max), (qz_min, qz_max)) if enabled else (None, None)
         status = self.workbench.set_q_box(*box)
-        return self._ok(status, "q box set" if enabled else "q box removed")
+        return self._updated(status, "q box set" if enabled else "q box removed")
 
     def _tool_get_curve(self, curve: str, max_points: int = 150, x_min=None, x_max=None) -> ToolOutcome:
         data, profile = self._profile(curve)
@@ -389,7 +397,7 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
         payload = {
             "curve": curve,
             "q_range": search.x_range,
-            "points": search.points,  # the I(q) points searched (sparse bins are joined into one point)
+            **search_record(search),
             "bin_width": search.step,
             "background_window": search.background_window,
             "min_snr": search.min_snr,
@@ -419,7 +427,7 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
             f"{len(search.peaks)} peak(s) on {curve}{cut}: " + ", ".join(format_number(p.q, p.q_err, value_only=True) for p in search.peaks[:6])
             if search.peaks else f"no peaks on {curve}"
         )
-        return self._ok(payload, summary)
+        return self._ok(payload, problem_text(payload) or summary)
 
     def _tool_compare_sectors(self, q_values=None, window_fwhm: float = 1.0) -> ToolOutcome:
         search = self._radial_search()
@@ -473,7 +481,7 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
         else:
             half = 0.015 * center
         low, high = center - half, center + half
-        self.workbench.set_chi_window(low, high)
+        self.results.status = self.workbench.set_chi_window(low, high)
         self.workbench.show(lower_profile="azimuthal")
         curve, profile = self._profile("azimuthal")
         settings = {key: curve.region[key] for key in (
@@ -486,7 +494,8 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
         result = ring_orientation(profile, q_window=(low, high), background=background,
                                   horizon_chi_deg=settings.get("horizon_chi_deg"))
         pole = fit_ring_pole(self.workbench, result, background=None if "background" in settings else background)
-        result = replace(result, orientation_settings=settings, pole_figure=pole)
+        result = replace(result, orientation_settings=settings, pole_figure=pole,
+                         herman_thick_film=self._thick_film_herman(result, background, settings))
         self.results.rings.append(result)
         payload = clean(result)
         if peak is None:
@@ -502,6 +511,37 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
         if peak is not None and caveat(peak):
             summary += f" ({caveat(peak).split(':')[0]})"
         return self._ok(payload, summary)
+
+    def _thick_film_herman(self, result, background: float, settings: dict) -> Optional[float]:
+        """f of the ring in the thick-film limit (Analyze's ``azimuthal_thick_film``: no film absorption entered).
+
+        The thick-film curve has only pixels with αf ≥ αi; the ring's f is shifted by the difference of the two limits
+        over those same |χ| bins, so the bracket reflects the absorption and not the bins near the horizon."""
+        if result.herman is None:
+            return None
+        thick_curve = self.workbench.curve("azimuthal_thick_film")
+        if thick_curve is None:
+            return None
+        nominal_curve = self.workbench.curve("azimuthal")
+        thick_y = np.asarray(thick_curve.y, dtype=float)
+        if nominal_curve is None or len(nominal_curve.y) != len(thick_y):
+            return None
+        measured = np.isfinite(thick_y)
+        if thick_curve.pixels is not None:
+            measured &= np.asarray(thick_curve.pixels) > 0
+        nominal_y = np.where(measured, np.asarray(nominal_curve.y, dtype=float), np.nan)
+        nominal_sigma = None if nominal_curve.sigma is None else np.where(measured, nominal_curve.sigma, np.nan)
+        nominal_pixels = None if nominal_curve.pixels is None else np.where(measured, nominal_curve.pixels, 0)
+
+        def herman(x, y, sigma, pixels):
+            return ring_orientation(Profile.of(x, y, sigma, pixels), q_window=result.q_window, background=background,
+                                    horizon_chi_deg=settings.get("horizon_chi_deg")).herman
+
+        thin, thick = (herman(nominal_curve.x, nominal_y, nominal_sigma, nominal_pixels),
+                       herman(thick_curve.x, thick_y, thick_curve.sigma, thick_curve.pixels))
+        if thin is None or thick is None:
+            return None
+        return float(result.herman + (thick - thin))
 
     def _tool_crystallite_size(
         self, q_center: float, curve: str = "radial", shape_factor: float = DEFAULT_SHAPE_FACTOR,
@@ -558,7 +598,7 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
 
     def _tool_set_valid_intensity_range(self, minimum, maximum) -> ToolOutcome:
         status = self.workbench.set_valid_range(minimum, maximum)
-        return self._ok(status, f"valid range {minimum} … {maximum}")
+        return self._updated(status, f"valid range {minimum} … {maximum}")
 
     def _tool_export_results(self, include_tables: bool) -> ToolOutcome:
         model = self.results.model_record()
@@ -585,6 +625,7 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
             caveats=tuple(str(text) for text in caveats),
             suggestions=tuple(str(text) for text in suggestions),
         )
+        self.results.requested_goals = tuple(self.goals.goals)
         self.results.report = report
         return ToolOutcome("Report received. The run is complete.", "report submitted", final=True)
 

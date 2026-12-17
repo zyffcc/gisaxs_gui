@@ -297,7 +297,8 @@ def test_the_public_xeuss_frame_says_its_header_distance_in_the_report_and_in_th
     finally:
         session.close()
     point = next(item for item in report["needs_attention"] if item["item"] == "detector distance")
-    assert point["why"] == "The file header gives a detector distance of 370 mm, the calibration in use 147.6 mm (151 % apart)."
+    assert point["why"] == ("The file header gives a detector distance of 370 mm, the calibration in use 147.6 mm (151 % "
+                            "apart); q is computed with the calibration's.")
     assert "**detector distance**" in pipeline_markdown(report)
     assert "370 mm" in card and "147.6 mm" in card and "⚠" in card
 

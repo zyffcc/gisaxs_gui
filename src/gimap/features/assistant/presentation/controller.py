@@ -28,6 +28,7 @@ from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, apply_to, current_
 from src.gimap.app.presentation.layout_metrics import fit_to_screen
 from src.gimap.app.presentation.task_runner import TaskRunner
 
+from ..application.report_evidence import review_report
 from ..application import (
     BACKEND_API,
     BACKEND_CLAUDE_CODE,
@@ -55,7 +56,7 @@ from .panel import AssistantPanel
 from .provider_section import chosen_provider, describe_provider
 from .report_view import report_html, report_title
 from .services import AssistantServices
-from .service_notice import allow_requests
+from .service_notice import allow_requests, claude_destination, provider_destination
 from ..application.providers import anthropic_service, provider_service
 from .settings_page import AssistantSettingsPage
 from .start_dialog import AssistantStartDialog
@@ -150,6 +151,9 @@ class AssistantController(QObject):
         self.panel: Optional[AssistantPanel] = None
         self._goals: Optional[AnalysisGoals] = None
         self._frame: Optional[str] = None
+        self._expired = self._cards_expired = False
+        self._observed = self._workbench = None
+        self._source_name = ""
         self._model = ""
         self._provider = ""
         self._backend = ""
@@ -278,16 +282,48 @@ class AssistantController(QObject):
             return agent, label, RunAgentTask
         return self.services.create_llm(self.model(), effort), self.model(), RunAssistantTask
 
+    def _analysis_changed(self) -> None:
+        if self._goals is None or self.panel is None:
+            return
+        running = self._thread is not None
+        if running and self._workbench.requesting_analysis:
+            return
+        # Applying a card invalidates the displayed numbers but must leave
+        # the very same cards available for undo. A manual change retires both.
+        cards = self._operation_tools
+        own_card = not running and cards is not None and cards.workbench.requesting_analysis
+        self._expired = True
+        self._cards_expired |= not own_card
+        if running:
+            self._cancel.set()
+        self._show_expired(keep_cards=not self._cards_expired, running=running)
+
+    def _show_expired(self, **options) -> None:
+        selected = getattr(self._observed, "selected_frame", lambda: {})()
+        self.panel.expire(self._source(selected) if selected else "", **options)
+
+    def _source(self, status: dict) -> str:
+        name = status.get("file") or "frame"
+        if status.get("frame") is not None:
+            name = trf("{name} · Frame {n}", name=name, n=status["frame"])
+        if (status.get("summed_frames") or 1) > 1:
+            name += trf(" · Sum of {n} frames", n=status["summed_frames"])
+        return name
+
     def run(self, goals: AnalysisGoals, status: Optional[dict] = None) -> bool:
         if self.running():
             return False
+        was_current = not self._expired
         backend = self.backend()
         if backend == BACKEND_PROVIDER:
             key, _model, url = chosen_provider(self.settings)
             service = provider_service(key, url)
+            target = provider_destination(key, url)
         else:
             service = anthropic_service() if backend == BACKEND_API else "Anthropic"
-        if not allow_requests(self.window, self.settings, service):
+            target = claude_destination(code=backend == BACKEND_CLAUDE_CODE)
+        purpose = "images" if goals.allow_images else "analysis"
+        if not allow_requests(self.window, self.settings, target, purpose=purpose):
             return False
         try:
             brain, model, task_type = self._brain()
@@ -301,13 +337,27 @@ class AssistantController(QObject):
         if standing:
             goals = dataclasses.replace(goals, standing_instructions=standing)
         automation = self._automation()
-        status = status or automation.status()
+        if getattr(automation, "analysis_pending", lambda: False)():
+            show_toast(self.window, tr("Wait for the current frame to finish loading or correct its settings."), level="info")
+            return False
+        if self._observed is not automation:
+            for signal in ("analysis_requested", "files_cleared"):
+                changed = getattr(automation, signal, None)
+                if changed is not None:
+                    changed.connect(self._analysis_changed)
+            self._observed = automation
+        if was_current and self._expired:
+            return False  # a new frame arrived while the service dialog was open
+        status = automation.status()
+        self._expired = self._cards_expired = False
         self._cancel = threading.Event()
         cancelled = self._cancel.is_set
+        self._workbench = GuiWorkbench(automation, self._bridge, cancelled=cancelled, pin_frame=True)
+        self._workbench.start_path = status.get("path")
         worker = _RunWorker()
         task = task_type(
             brain,
-            GuiWorkbench(automation, self._bridge, cancelled=cancelled),
+            self._workbench,
             confirmer=GuiConfirmer(self._bridge, self.window, cancelled=cancelled),
             store=self.services.store,
             events=worker,
@@ -331,7 +381,8 @@ class AssistantController(QObject):
         self._frame = status.get("path")
         self.outcome = None
         self._started = time.monotonic()
-        panel.begin(status.get("file") or "frame", goals, model, goals.permission)
+        self._source_name = self._source(status)
+        panel.begin(self._source_name, goals, model, goals.permission)
         self._thread = threading.Thread(
             target=worker.run, args=(task, goals, cancelled), name="gimap-claude", daemon=True
         )
@@ -340,13 +391,17 @@ class AssistantController(QObject):
 
     def follow_up(self, question: str) -> bool:
         """A new run on the same frame and settings: the person's question, with the last report as context."""
-        if self.running() or self._goals is None or not question.strip():
+        if self._expired or self.running() or self._goals is None or not question.strip():
             return False
         context = ""
-        report = self.outcome.results.report if self.outcome is not None else None
+        review = review_report(self.outcome.results) if self.outcome is not None else None
+        report = review.report if review is not None else None
         if report is not None:
-            findings = "; ".join(f"{item.item}: {item.findings}" for item in report.items)
-            context = f"\n\nWhat you found in the previous run on this frame: {report.summary} {findings}"[:2400]
+            # Only what this run's calculations back: an unchecked claim is not handed back as a finding.
+            findings = "; ".join(f"{item.item}: {item.findings}" for item in report.items
+                                 if item.item not in review.unsupported)
+            summary = "" if review.summary_unchecked else report.summary
+            context = f"\n\nWhat you found in the previous run on this frame: {summary} {findings}"[:2400]
         goals = dataclasses.replace(self._goals, instructions=f"Follow-up question: {question.strip()}{context}")
         return self.run(goals)
 
@@ -406,20 +461,33 @@ class AssistantController(QObject):
             outcome.results.model = outcome.model = self._model
         self.outcome = outcome
         self._thread = None
+        if self._expired:
+            if self.panel is not None:
+                self._show_expired()
+            return
+        self._source_name = self._source(outcome.results.status) if outcome.results.status else self._source_name
         if self.panel is not None:
+            self.panel.show_source(self._source_name)
             self.panel.finish(outcome, cost=self._cost(outcome), elapsed=elapsed, language=self._language())
+            # Preview mode can restore the original inputs after computing on a different frame.
+            if outcome.results.status:
+                now = self._automation().status()
+                keys = ("path", "frame", "summed_frames", "measurement", "geometry", "corrections", "giwaxs", "gisaxs")
+                if any(outcome.results.status.get(k) != now.get(k) for k in keys):
+                    self._expired = True
+                    self._show_expired(keep_cards=True)
         try:
             self.services.save_run(self._record(outcome, transcript=True))
         except OSError:
             pass
-        if self.window is not None:
+        if self.window is not None and not self._expired:
             show_toast(self.window, trf("AI: {message}", message=outcome.message), level="info")
 
     # -- the changes (operation cards) ----------------------------------------------------
 
     def _operations(self) -> Optional[ToolCatalog]:
         """Applies and undoes the run's changes on the GUI thread (no model involved)."""
-        if self.outcome is None or self._goals is None:
+        if self._cards_expired or self.outcome is None or self._goals is None:
             return None
         if self._operation_tools is None or self._operation_tools.results is not self.outcome.results:
             self._operation_tools = ToolCatalog(GuiWorkbench(self._automation(), self._bridge), self._goals, self.outcome.results)
@@ -477,10 +545,14 @@ class AssistantController(QObject):
         }
         if transcript:
             record["transcript"] = outcome.transcript
+        else:
+            for step in record["steps"]:
+                if step["tool"] == "submit_report":
+                    step["arguments"] = {"see": "results.report"}
         return record
 
     def report_document(self, outcome: RunOutcome) -> str:
-        name = Path(self._frame).name if self._frame else "frame"
+        name = self._source_name or (Path(self._frame).name if self._frame else "frame")
         cost = self._cost(outcome)
         return (
             "<!DOCTYPE html><html><head><meta charset='utf-8'>"
@@ -492,11 +564,11 @@ class AssistantController(QObject):
     def save_report(self) -> Optional[str]:
         """The AI report (HTML) and its record (JSON beside it), proposed next to the data."""
         outcome = self.outcome
-        if outcome is None:
+        if self._expired or outcome is None:
             return None
         frame = self._frame or str(Path.home() / "frame")
         path, _ = ask_save_path(self.window, "Save AI Report", frame, "ai_report.html", "HTML report (*.html)")
-        if not path:
+        if not path or self._expired or self.outcome is not outcome:
             return None
         try:
             written = self.services.save_text(path, self.report_document(outcome))

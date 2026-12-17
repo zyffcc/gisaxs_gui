@@ -356,8 +356,6 @@ class FileListMixin:
             self._status(tr(kept), "warning")
             return False
         path = Path(files[row])
-        # Summed with the next listed files (single-frame files): every later group of the map changes.
-        summed_across = self.view_model.sum_count > 1 and self.view_model.frame_count(path) == 1
         if len(files) == 1:
             self.clear_files()  # the last one: as Clear (nothing on screen, the automatic analysis forgets its reports)
         else:
@@ -370,7 +368,7 @@ class FileListMixin:
                 self.file_list.takeItem(row)
                 self.file_list.setCurrentRow(self.view_model.state.current_index)
             self.forget_results(path)
-            self._series_drop_file(path, summed_across=summed_across)
+            self._series_drop_file(path)
             self.refresh_batch_entry()
             self._show_file_position()
             if current:

@@ -70,7 +70,11 @@ def test_the_view_keeps_dragged_limits_and_updates_itself_quietly() -> None:
     view.color_bar._programmatic = False  # as when the person drags the handles
     view.color_bar.region.setRegion((15.0, 250.0))
     assert edits and view.levels.state.fixed == pytest.approx((15.0, 250.0))
+    view.clear()
+    assert not view.color_bar.axis.style["showValues"] and not view.color_bar.region.isVisible()
+    assert view.levels.state.fixed == pytest.approx((15., 250.))
     view.set_image(FRAME * 5, context="detector", keep_view=True)  # a new frame: the limits stay
+    assert view.color_bar.axis.style["showValues"] and view.color_bar.region.isVisible()
     assert view.color_bar.levels() == pytest.approx((15.0, 250.0))
     assert tuple(view.image_item.levels) == pytest.approx((15.0, 250.0))
     assert view.auto_levels_button.text() == "Levels (fixed)"
@@ -205,3 +209,81 @@ def test_the_series_map_keeps_its_limits_per_curve(tmp_path) -> None:
     assert view.color_bar.levels() == pytest.approx((0.2, 0.9))
     page.dispose()
     page.close()
+
+
+def test_exact_limits_replace_signed_decimals_and_keep_invalid_edits_open(qt_application):
+    from PyQt5.QtCore import QPoint, Qt
+    from PyQt5.QtTest import QTest
+    from PyQt5.QtWidgets import QWidget
+
+    owner = QWidget()
+    control = LevelControl(owner)
+    button = control.make_button(owner, lambda: None)
+    menu = button.menu()
+    try:
+        control.levels_for(FRAME, False)
+        control.fix(-1.375, 12.625)
+        owner.show()
+        menu.popup(QPoint(10, 10))
+        qt_application.processEvents()
+        for field, text in [(control.min_edit, "-2.5"), (control.max_edit, "30.75")]:
+            QTest.mouseDClick(field, Qt.LeftButton, pos=QPoint(10, field.height() // 2))
+            assert field.selectedText() == field.text()
+            QTest.keyClicks(field, text)
+        control.apply_button.click()
+        assert control.state.fixed == (-2.5, 30.75)
+        assert not menu.isVisible()
+        menu.popup(QPoint(10, 10))
+        for lo, hi in (("4", "4"), ("5", "3"), ("2", "2e999"), ("nan", "7"), ("", "4")):
+            control.min_edit.setText(lo)
+            control.max_edit.setText(hi)
+            assert not control.apply_button.isEnabled() and not control.limit_error.isHidden()
+            control._apply_typed()
+            assert control.state.fixed == (-2.5, 30.75)
+            assert menu.isVisible()
+        control.min_edit.setText("−1,25")
+        control.max_edit.setText("1e2")
+        QTest.keyClick(control.max_edit, Qt.Key_Return)
+        assert control.state.fixed == (-1.25, 100.0)
+        control.levels_for(FRAME, True)
+        menu.popup(QPoint(10, 10))
+        control.min_edit.setText("0")
+        assert not control.apply_button.isEnabled()
+        control.min_edit.setText(".1")
+        assert control.apply_button.isEnabled()
+    finally:
+        menu.close()
+        owner.close()
+
+@pytest.mark.parametrize("size", [48, 900])
+def test_minmax_uses_all_valid_pixels_in_original_units(size):
+    from src.gimap.app.presentation.components import DetectorView
+
+    _app()
+    view = DetectorView()
+    try:
+        values = np.ones((size, size), dtype=np.float64)
+        values[1, 3], values[1, 5] = .05551654968319, 272.875
+        values[2, 0], values[3, 0], values[0, 0] = 10000., -2.125, np.nan
+        valid = values != 10000.
+        view.log_check.setChecked(True)
+        view.set_image(values, valid=valid, context="detector")
+        view.levels.set_rule("minmax")
+        assert view.levels.state.shown == (.05551654968319, 272.875)
+        view.auto_levels()
+        assert view.levels.state.fixed == (.05551654968319, 272.875)
+        view.log_check.setChecked(False)
+        view.auto_levels()
+        assert view.levels.state.fixed == (-2.125, 272.875)
+        view.set_image(values * 2, valid=valid, context="detector")
+        assert view.levels.state.fixed == (-2.125, 272.875)
+        view.levels.set_auto(True)
+        assert view.levels.state.shown == (-4.25, 545.75)
+    finally:
+        view.close()
+
+
+def test_minmax_finds_unsampled_extrema_for_a_large_array():
+    values = np.ones((901, 903))
+    values[3, 5], values[1, 9] = -9., 710.
+    assert auto_levels(values, "minmax") == (-9., 710.)

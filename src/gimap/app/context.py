@@ -34,6 +34,9 @@ class AppContext:
     read_only: bool = False
     """A second GIMaP started while one runs: settings, session and profiles are read, never written."""
     project_state: ProjectState = field(default_factory=ProjectState)
+    settings_unreadable: bool = False
+    startup_notes: list[tuple[str, dict]] = field(default_factory=list)
+    """What the start found in the user data folder: ``(English sentence, its values)``; the window shows each."""
 
     def restore_session(self) -> bool:
         state = self.session.load()

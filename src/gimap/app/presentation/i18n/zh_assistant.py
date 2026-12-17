@@ -1,6 +1,15 @@
 """Chinese for the automatic analysis, its results and the AI dock."""
 
 ASSISTANT_ZH = {
+    "Current selection · {source}": "当前选择 · {source}",
+    "No frame selected": "未选择帧",
+    "Open a frame in Analyze to begin.": "先在分析工作区打开一帧图像。",
+    "Report out of date": "报告已过期",
+    "The frame or settings changed. Run again on the current frame to get a new report.":
+        "帧或设置已更改。请重新分析当前帧，获取新报告。",
+    "Analyze current frame…": "分析当前帧…",
+    "Wait for the current frame to finish loading or correct its settings.":
+        "请等待当前帧加载完成，或先更正帧的设置。",
     "Process with AI": "用 AI 处理",
     "no frame": "没有帧",
     "NO GEOMETRY YET": "还没有几何参数",
@@ -63,6 +72,15 @@ ASSISTANT_ZH = {
     "AI Assistant": "AI 助手",
     "Working…": "正在工作…",
     "Finished": "已完成",
+    "Review needed": "需复核",
+    "Report received": "已收到报告",
+    "Report overview": "报告开头",
+    "Click an analysis step for its current table. Click the report step to return to the top.":
+        "点击分析步骤查看当前结果表，点击撰写报告返回开头。",
+    "Showing the current table for this type of analysis. Check the curve and quality flags.":
+        "已定位到这类分析的当前结果表。请核对曲线和质量标记。",
+    "No separate table for this step. Hover over the step for its record.":
+        "这一步没有单独的表格。将鼠标停在步骤上可以查看记录。",
     "Stopped": "已中止",
     "Failed": "失败",
     "Starting…": "正在启动…",
@@ -213,7 +231,18 @@ ASSISTANT_ZH = {
     "{n} question(s) below.": "下面有 {n} 个问题。",
     "{n} point(s) to check there.": "那里有 {n} 处需要查看。",
     "No results: the Results tab says why.": "没有结果：原因见结果标签页。",
-    "{peaks} peaks ({reliable} reliable), {rings} rings analysed": "{peaks} 个峰（{reliable} 个可靠），分析了 {rings} 个环",
+    "{peaks} peaks ({flagged} with a warning) · {rings} rings analysed": "{peaks} 个峰（{flagged} 个有警告）· 已分析 {rings} 个环",
+    "Orientation, from the in-plane and out-of-plane sectors: of {n} peaks {out} mainly out of plane, {inside} mainly "
+    "in plane, {both} in both":
+        "取向（比较面内与面外扇区）：{n} 个峰中 {out} 个主要在面外，{inside} 个主要在面内，{both} 个两边都有",
+    " — a sign of preferred orientation (texture). Qualitative: refraction and absorption also change the intensity "
+    "between the sectors; the orientation factor of a ring gives the degree.":
+        "——有择优取向（织构）的迹象。这是定性判断：折射和吸收也会改变两个扇区的强度；取向程度看各个环的取向因子。",
+    " — a weak sign of preferred orientation: most peaks are alike in both sectors. Qualitative: refraction and "
+    "absorption also change the intensity between the sectors; the orientation factor of a ring gives the degree.":
+        "——择优取向的迹象很弱：多数峰在两个扇区里差不多。这是定性判断：折射和吸收也会改变两个扇区的强度；取向程度看各个环的取向因子。",
+    " — no sign of preferred orientation from this comparison (an orientation between the two sectors is not seen "
+    "by it).": "——这项比较看不出择优取向（介于两个扇区之间的取向它看不出来）。",
     "Stopped by you; what was found so far is kept (Results tab).": "已由你停止；目前找到的内容已保留（结果标签页）。",
     "Needs {n} answer(s) only you can give (Results step).": "需要 {n} 个只有你能给出的回答（结果步骤）。",
     "No results yet: see the Results tab for why.": "还没有结果：原因见结果标签页。",

@@ -7,6 +7,8 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from .user_store import atomic_write_json
+
 
 class InMemorySessionRepository:
     def __init__(self, initial: dict[str, Any] | None = None):
@@ -42,11 +44,8 @@ class JsonSessionRepository:
             return None
 
     def save(self, state: dict[str, Any]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(
-            json.dumps(state, indent=2, ensure_ascii=False),
-            encoding="utf-8",
-        )
+        """Written to a temporary file that then replaces the session: a crash while writing leaves the last one."""
+        atomic_write_json(self.path, state)
 
     def clear(self) -> None:
         self.path.unlink(missing_ok=True)

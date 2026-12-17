@@ -30,9 +30,13 @@ from .workspace_imports import CurveImportMixin
 from .workspace_joint import JointFitMixin
 from ..application.models import InSituSourceFrame
 
-GIWAXS_SOURCE = "radial_bins"
-"""How Analyze marks the I(q) of a GIWAXS frame in a curve it writes for Fitting (``"source"`` of the file's
-``# observation:`` line; a GISAXS cut is ``native_detector_columns``)."""
+RADIAL_TITLES = {
+    "transmission": "Transmission I(q)",
+    "unknown": "Radial I(q) · measurement geometry unknown",
+}
+RADIAL_MESSAGE = ("Check the measurement geometry and model before fitting. The particle models are designed "
+                  "for horizontal GISAXS cuts. No particle-shape search was set up automatically.")
+RADIAL_OPENED = "{name} · {kind} · Check the model before fitting."
 NOTE_TITLE = {"single": "A GIWAXS I(q), not a GISAXS cut", "insitu": "GIWAXS I(q) curves, not GISAXS cuts"}
 NOTE_TEXT = {
     "single": "Fitting's models are particle form factors for the horizontal cut of a GISAXS frame: they do not "
@@ -106,6 +110,7 @@ class FittingWorkspace(CurveImportMixin, JointFitMixin):
         self.context_container = FittingContextContainer(self.fit_page, self.series_page, self.ui.gisaxsFittingPage)
         self.context_bar = self.context_container.context_bar
         self.context_stack = self.context_container.stack
+        self.context_stack.currentChanged.connect(lambda index: self.fit_page.cancel_unit_review() if index == 1 else None)
         self.context_button_group = self.context_container.button_group
         self.single_context_button = self.context_container.single_button
         self.insitu_context_button = self.context_container.insitu_button
@@ -180,35 +185,39 @@ class FittingWorkspace(CurveImportMixin, JointFitMixin):
         self._run_timer.timeout.connect(self._series_run_ended)
         self._run_ends = _RunEnds(self.series_page.status_progress, self._run_timer)
 
-    def is_giwaxs_curve(self, path) -> bool:
-        """Whether Analyze wrote the curve file as the I(q) of a GIWAXS frame. A file that does not say how
-        its points were measured (a curve from elsewhere) is taken as it is."""
+    def _radial_measurement(self, path) -> Optional[str]:
+        """Radial binning alone cannot identify the experiment in an older export."""
         path = str(path)
         source = InSituSourceFrame.from_token(path)
         if source.columns is not None and source.columns.sigma is None:
             # Shared-q imports cannot be Analyze exports. Do not reread their entire table for this note.
-            return False
+            return None
         try:
             stamp = os.stat(source.path).st_mtime_ns
         except OSError:
-            return False
+            return None
         known = self._observed.get(path)
         if known is None or known[0] != stamp:
             outcome = self.view_model.load_curve(LoadCurveRequest(Path(path), "angstrom"))
             observation = getattr(outcome.value, "observation", None) if outcome.error is None else None
-            known = self._observed[path] = (stamp, str((observation or {}).get("source", "")))
+            kind = None
+            if observation and observation.get("source") == "radial_bins":
+                value = observation.get("measurement")
+                kind = value if value in ("giwaxs", "transmission") else "unknown"
+            known = self._observed[path] = (stamp, kind)
             while len(self._observed) > 8:  # the curve of Single analysis and the first one of a few series
                 self._observed.pop(next(iter(self._observed)))
-        return known[1] == GIWAXS_SOURCE
+        return known[1]
 
     def _noted(self) -> Optional[tuple]:
-        """``(kind, what it is about)`` when the page shown holds a GIWAXS I(q): the curve of Single analysis,
-        or the series (judged by its first curve)."""
+        """Identify the open radial curve, or the first curve of the current series."""
         if self.context_stack.currentWidget() is self.series_page:
             paths = self.series_page.paths
-            return ("insitu", self.series_page.folder) if paths and self.is_giwaxs_curve(paths[0]) else None
+            kind = self._radial_measurement(paths[0]) if paths else None
+            return ("insitu", self.series_page.folder, kind) if kind else None
         curve = self.fit_page.session.curve
-        return ("single", curve.path) if curve is not None and curve.path and self.is_giwaxs_curve(curve.path) else None
+        kind = self._radial_measurement(curve.path) if curve is not None and curve.path else None
+        return ("single", curve.path, kind) if kind else None
 
     def _sync_note(self) -> None:
         """Show the note when the page shown holds a GIWAXS I(q) and the note was not closed for it."""
@@ -217,7 +226,10 @@ class FittingWorkspace(CurveImportMixin, JointFitMixin):
         noted = self._noted()
         shown = noted is not None and noted != self._note_closed
         if shown:
-            self.handover_note.set_message(tr(NOTE_TITLE[noted[0]]), self._note_text(noted))
+            if noted[2] == "giwaxs":
+                self.handover_note.set_message(tr(NOTE_TITLE[noted[0]]), self._note_text(noted))
+            else:
+                self.handover_note.set_message(tr(RADIAL_TITLES[noted[2]]), tr(RADIAL_MESSAGE))
         self.handover_note.setVisible(shown)
         self.note_host.setVisible(shown)
 
@@ -237,7 +249,7 @@ class FittingWorkspace(CurveImportMixin, JointFitMixin):
         when it was closed for this series — and says how many frames are poor fits: the page's own last
         sentence counts every converged frame as fitted."""
         page = self.series_page
-        if page.running or not page.fits or not page.paths or not self.is_giwaxs_curve(page.paths[0]):
+        if page.running or not page.fits or not page.paths or self._radial_measurement(page.paths[0]) is None:
             return
         frames = list(page.fits.values())
         counts = series_counts(frames)
@@ -255,12 +267,16 @@ class FittingWorkspace(CurveImportMixin, JointFitMixin):
         series): for a GIWAXS I(q) the particle search a first curve starts with (Predict parameters) is taken back — the
         Curve step is shown and the method is Refine — and the status line says why."""
         page = self.fit_page
-        if self.is_giwaxs_curve(path):
+        kind = self._radial_measurement(path)
+        if kind:
             if page.method() == "predict":  # the particle search is for a GISAXS cut
                 page.set_method("local")
             page.show_step("curve")
             name = InSituSourceFrame.from_token(path).display_name
-            page._status(lambda: trf(GIWAXS_OPENED, name=name))
+            if kind == "giwaxs":
+                page._status(lambda: trf(GIWAXS_OPENED, name=name))
+            else:
+                page._status(lambda: trf(RADIAL_OPENED, name=name, kind=tr(RADIAL_TITLES[kind])))
         self._sync_note()
 
     def refresh_language(self) -> None:

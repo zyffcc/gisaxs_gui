@@ -34,6 +34,7 @@ from src.gimap.app.presentation.components.table_copy import enable_table_copy
 from src.gimap.app.presentation.i18n import DATA_VALUES
 
 from .sputter_live_view import SputterLiveView
+from .compact import ActiveStack
 from .sputter_main_view import SputterMainView
 from .sputter_samples_view import LIST_WIDTH, SputterSamplesView
 from .sputter_static_view import MASKS_BUTTON, MASKS_TIP, SputterStaticView
@@ -108,7 +109,7 @@ class SputterPageView(SputterMainView, SputterLiveView, SputterStaticView, Sputt
         outer.setContentsMargins(12, 12, 12, 12)
         outer.setSpacing(10)
         outer.addWidget(self._input_bar(page, _number_edit, _meta))
-        self.view_stack = QStackedWidget(page)
+        self.view_stack = ActiveStack(page)
         self.view_stack.setObjectName("sputterViews")
         self.view_stack.addWidget(self._main_view(self.view_stack))
         self.view_stack.addWidget(self._details_view(self.view_stack))
@@ -221,6 +222,11 @@ class SputterPageView(SputterMainView, SputterLiveView, SputterStaticView, Sputt
         layout = QVBoxLayout(report)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(8)
+        self.report_context = QLabel("", report)
+        self.report_context.setWordWrap(True)
+        self.report_context.setTextFormat(Qt.PlainText)
+        self.report_context.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.report_context.hide()
         self.report_facts = QLabel("", report)
         self.report_facts.setObjectName("sputterReportFacts")
         self.report_facts.setWordWrap(True)
@@ -237,6 +243,7 @@ class SputterPageView(SputterMainView, SputterLiveView, SputterStaticView, Sputt
         self.report_view = QTextBrowser(report)
         self.report_view.setObjectName("sputterReport")
         self.report_view.setOpenExternalLinks(True)
+        layout.addWidget(self.report_context)
         layout.addWidget(self.report_facts)
         layout.addWidget(self.report_steps)
         layout.addWidget(self.report_disk_note)

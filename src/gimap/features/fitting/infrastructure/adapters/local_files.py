@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
+from src.gimap.shared.curve_roles import checked_roles
 from .curve_columns import column_q_unit, curve_columns, resolution_unit
 from .curve_units import file_q_unit
 from .scattering_curve_files import LoadOptions, load_xy_any
@@ -53,6 +54,30 @@ class LocalInSituFrameRepository:
 
 
 ANALYZE_FIT_INPUT_MARKER = "# GIMaP Analyze fit input"
+HEADER_TIME = re.compile(r"^#\s*(?:time|t|elapsed(?:\s+time)?|time\s+since\s+start)\s*[:=]?\s*"
+                         r"([-+]?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)\s*(ms|s|sec|seconds?|min|minutes?|h|hours?)\s*$",
+                         re.IGNORECASE)
+"""A header line that says when the curve's frame was measured, with its unit: ``# time 80 s``, ``# t = 1.5 min``,
+``# elapsed time: 12 s``. Exposure or counting times have other words and are not read; a time without a unit is
+not read either (no unit is assumed)."""
+TIME_UNITS_S = {"ms": 1e-3, "s": 1.0, "sec": 1.0, "second": 1.0, "seconds": 1.0, "min": 60.0, "minute": 60.0,
+                "minutes": 60.0, "h": 3600.0, "hour": 3600.0, "hours": 3600.0}
+
+
+def header_time_s(path: Path, lines_read: int = 40) -> float | None:
+    """The time a curve file's header states (``HEADER_TIME``), in seconds; ``None`` when it states none."""
+    try:
+        with Path(path).open(encoding="utf-8-sig", errors="replace") as stream:
+            for _number, line in zip(range(lines_read), stream):
+                text = line.strip()
+                if text and not text.startswith("#"):
+                    return None  # the data begin: the header said no time
+                match = HEADER_TIME.match(text)
+                if match:
+                    return float(match[1]) * TIME_UNITS_S[match[2].lower()]
+    except OSError:
+        return None
+    return None
 
 
 def read_fit_input_extras(path: Path) -> tuple[np.ndarray | None, dict]:
@@ -65,10 +90,18 @@ def read_fit_input_extras(path: Path) -> tuple[np.ndarray | None, dict]:
     if not lines or not lines[0].startswith(ANALYZE_FIT_INPUT_MARKER):
         return None, {}
     observation: dict = {}
+    wavelength_nm = None
     pixels: list[float] = []
     complete = True
     for line in lines:
         text = line.strip()
+        if text.startswith("# geometry:"):
+            match = re.search(r"\bwavelength ([0-9.eE+-]+) A(?:,|$)", text)
+            if match:
+                try:
+                    wavelength_nm = float(match[1]) / 10
+                except ValueError:
+                    wavelength_nm = None
         if text.startswith("# observation:"):
             try:
                 loaded = json.loads(text.split(":", 1)[1])
@@ -83,6 +116,10 @@ def read_fit_input_extras(path: Path) -> tuple[np.ndarray | None, dict]:
             pixels.append(float(parts[3]))
         except (IndexError, ValueError):
             complete = False
+    # Older Analyze files carried the wavelength only in their geometry comment.
+    if (observation.get("source") == "native_detector_columns" and wavelength_nm is not None
+            and np.isfinite(wavelength_nm) and wavelength_nm > 0):
+        observation.setdefault("wavelength_nm", wavelength_nm)
     return (np.asarray(pixels, dtype=float) if complete and pixels else None), observation
 
 
@@ -99,10 +136,16 @@ class LocalCurveRepository:
         if source.suffix.lower() not in CURVE_SUFFIXES:
             raise ValueError(UNSUPPORTED_CURVE)
         columns = curve_columns(source, selection.columns)
+        with source.open(encoding="utf-8-sig", errors="replace") as stream:
+            checked_roles(stream)
         chosen_by = "selection" if selection.columns is not None else "header"
         loaded = (load_xy_any(str(source), LoadOptions(keep_missing_sigma=request.keep_missing_sigma)) if columns is None
                   else load_table_curve(source, columns, keep_missing_sigma=request.keep_missing_sigma))
         pixels, observation = read_fit_input_extras(source)
+        if "frame_time_s" not in observation and "timestamp" not in observation:
+            stated = header_time_s(source)  # a plain curve's “# time 80 s”: the trend can be drawn against time
+            if stated is not None:
+                observation = dict(observation, frame_time_s=stated, frame_time_from="file header")
         if pixels is not None and pixels.size != np.asarray(loaded.q).size:
             pixels = None  # rows were dropped as non-finite: counts no longer align
         dq = loaded.dq

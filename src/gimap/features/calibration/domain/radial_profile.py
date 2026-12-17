@@ -38,10 +38,11 @@ def calculate_radial_profile(
     center_y_px: float,
     *,
     bin_width_px: float = 1.0,
+    scale=(1., 1.),
 ) -> RadialProfile:
     height, width = signal.shape
     yy, xx = np.ogrid[:height, :width]
-    radii = np.hypot(xx - float(center_x_px), yy - float(center_y_px))
+    radii = np.hypot((xx - float(center_x_px)) * scale[0], (yy - float(center_y_px)) * scale[1])
     bins = np.floor(radii / float(bin_width_px)).astype(np.int32)
     selected = np.asarray(valid, dtype=bool)
     flat_bins = bins[selected].ravel()
@@ -54,7 +55,7 @@ def calculate_radial_profile(
     intensity = np.divide(sums, counts, out=np.zeros_like(sums), where=counts > 0)
     radius = (np.arange(length, dtype=np.float32) + 0.5) * float(bin_width_px)
     ideal = np.maximum(1.0, 2.0 * np.pi * radius * float(bin_width_px))
-    coverage = np.clip(counts / ideal, 0.0, 1.0)
+    coverage = np.clip(counts * (scale[0] * scale[1]) / ideal, 0.0, 1.0)
     return RadialProfile(radius, intensity, coverage, counts)
 
 
@@ -67,9 +68,11 @@ def calculate_azimuthal_profile(
     angle_bins: int = 360,
     percentile: float = 60.0,
     radial_step_px: float = 1.0,
+    scale=(1., 1.),
 ) -> RadialProfile:
     """Robust polar profile that rejects localized GISAXS streaks and gaps.
 
+    scale converts column and row offsets to radii in units of the mean pixel pitch.
     Powder rings stay at one radius over many azimuths, whereas the specular
     rod, Yoneda band, module gaps, cables, and aperture edges occupy limited or
     radius-varying azimuths.  A polar percentile therefore preserves partial
@@ -78,14 +81,16 @@ def calculate_azimuthal_profile(
     try:
         import cv2
     except ImportError:
-        return calculate_radial_profile(signal, valid, center_x_px, center_y_px)
+        return calculate_radial_profile(signal, valid, center_x_px, center_y_px, scale=scale)
     height, width = signal.shape
     corners = ((0.0, 0.0), (width - 1.0, 0.0), (0.0, height - 1.0), (width - 1.0, height - 1.0))
-    max_radius = int(np.ceil(max(np.hypot(x - center_x_px, y - center_y_px) for x, y in corners)))
+    sx, sy = scale
+    max_radius = int(np.ceil(max(np.hypot((x - center_x_px) * sx, (y - center_y_px) * sy)
+                                 for x, y in corners)))
     radii = np.arange(0.0, max_radius + radial_step_px, radial_step_px, dtype=np.float32)
     angles = np.linspace(-np.pi, np.pi, int(angle_bins), endpoint=False, dtype=np.float32)
-    map_x = (float(center_x_px) + np.cos(angles)[:, None] * radii[None, :]).astype(np.float32)
-    map_y = (float(center_y_px) + np.sin(angles)[:, None] * radii[None, :]).astype(np.float32)
+    map_x = (float(center_x_px) + np.cos(angles)[:, None] * radii[None, :] / sx).astype(np.float32)
+    map_y = (float(center_y_px) + np.sin(angles)[:, None] * radii[None, :] / sy).astype(np.float32)
     polar = cv2.remap(
         np.asarray(signal, dtype=np.float32), map_x, map_y, cv2.INTER_LINEAR,
         borderMode=cv2.BORDER_CONSTANT, borderValue=0.0,

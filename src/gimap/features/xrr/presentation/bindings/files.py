@@ -128,6 +128,14 @@ class XrrFilesMixin:
         event.acceptProposedAction()
         self.use_series(path)
 
+    def offer_analyze_series(self, path: str) -> None:
+        """Preview a compatible series on first open. Never replace a series or start an extraction."""
+        if self._busy() or self.source_picker.path() or self.view_model.state.result is not None:
+            return
+        location = Path(path)
+        if location.suffix.casefold() in SERIES_SUFFIXES and location.is_file():
+            self.use_series(str(location))
+
     def use_series(self, path: str) -> None:
         """A dropped series: as if chosen with Browse…, and its first frame is loaded at once."""
         location = Path(path)

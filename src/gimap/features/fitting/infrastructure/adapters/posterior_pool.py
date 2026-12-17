@@ -32,6 +32,14 @@ RESERVE = 1536 * 2**20
 """Bytes left to the job's own process and the other programs."""
 
 
+def _worker_start() -> None:
+    """A worker of the pool: ends with GIMaP (``parent_watch``), then starts as ``parallel.worker_start``."""
+    from src.gimap.integrations.jobs.parent_watch import end_with_parent
+
+    end_with_parent()
+    parallel.worker_start()
+
+
 def available() -> bool:
     """Worker processes need threadpoolctl, which keeps their BLAS on one thread."""
     try:
@@ -106,7 +114,7 @@ class FitPool:
             os.environ[BLAS_VARIABLE] = "1"
             try:
                 self._executor = ProcessPoolExecutor(self.workers, mp_context=multiprocessing.get_context("spawn"),
-                                                     initializer=parallel.worker_start)
+                                                     initializer=_worker_start)
                 for _ in range(self.workers):  # a worker is started for each task while none is idle
                     self._executor.submit(parallel.worker_pid)
             finally:

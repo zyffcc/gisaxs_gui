@@ -13,16 +13,17 @@ from typing import Optional
 
 import numpy as np
 from PyQt5.QtCore import QTimer
+from PyQt5.QtWidgets import QDialog, QDialogButtonBox
 
-from src.gimap.app.presentation.i18n import trf
+from src.gimap.app.presentation.i18n import apply_to, current_language, language_changed, tr, trf
 
-from ...application import track_peak
+from ...application import PeakTrack, track_peak
 from ...application.series_stages import STAGES_LEAST_FRAMES
 from ..series_texts import (
-    FRAME_NAME, PEAK_LABELS, PEAK_NAMES, READOUT, TRACE_INTENSITY, TRACE_NEAREST, TRACE_NO_POINT, TRACE_PEAK,
-    TRACE_WORDS, frame_title, row_fact, sum_note,
+    FRAME_NAME, PEAK_LABELS, PEAK_NAMES, PEAK_WINDOW_DEFAULT, READOUT, TRACE_INTENSITY, TRACE_NEAREST, TRACE_NO_POINT,
+    TRACE_PEAK, TRACE_PEAK_LATE, TRACE_WORDS, frame_title, row_fact, sum_note,
 )
-from ..views.series_view import CHANGE_EMPTY, CHANGE_FEW
+from ..views.series_view import CHANGE_EMPTY, CHANGE_FEW, PeakWindowView
 from .series_display import nice_step
 from .series_timeline import TIMELINE_KINDS
 
@@ -32,6 +33,45 @@ FOLLOW_MS = 300
 
 def unit_of(x_label: str) -> str:
     return x_label[x_label.find("("):] if "(" in x_label else ""
+
+
+class PeakWindowDialog(QDialog, PeakWindowView):
+    def __init__(self, series, bounds, parent):
+        super().__init__(parent)
+        self.series = series
+        self.setup_peak_window(bounds)
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        self.low_edit.textChanged.connect(self._validate)
+        self.high_edit.textChanged.connect(self._validate)
+        language_changed().connect(self.refresh_language)
+        self.refresh_language()
+        self.low_edit.selectAll()
+
+    def refresh_language(self, *_args):
+        apply_to(self, current_language())
+        x = self.series.x
+        self.axis_note.setText(trf("Range of {axis}: {low} – {high}", axis=self.series.x_label,
+                                   low=f"{x[0]:.6g}", high=f"{x[-1]:.6g}"))
+        self._validate()
+
+    def _validate(self, *_args):
+        self.bounds = None
+        try:
+            low, high = (float(field.text().strip().replace(",", ".")) for field in (self.low_edit, self.high_edit))
+        except ValueError:
+            low = high = np.nan
+        if not (np.isfinite(low) and np.isfinite(high) and low < high):
+            text = tr("Enter two numbers with the lower edge first.")
+        else:
+            x = self.series.x
+            count = int(np.count_nonzero((x >= low) & (x <= high)))
+            text = trf("{n} grid points. Each frame needs at least {minimum} usable points.",
+                       n=count, minimum=PeakTrack.MIN_POINTS)
+            if count >= PeakTrack.MIN_POINTS:
+                self.bounds = (low, high)
+        self.feedback.setText(text)
+        self.buttons.button(QDialogButtonBox.Ok).setEnabled(self.bounds is not None)
 
 
 class SeriesPickMixin:
@@ -49,7 +89,8 @@ class SeriesPickMixin:
         view.verticalBandChanged.connect(lambda low, high: self._series_pick_q(low, high, move_band=False))
         view.positionClicked.connect(self._series_clicked)
         view.set_readout(self._series_readout)
-        self.series_trace_combo.currentIndexChanged.connect(lambda _index: self._series_redraw_trace())
+        self.series_peak_window_button.clicked.connect(self._edit_peak_window)
+        self.series_trace_combo.currentIndexChanged.connect(self._series_trace_kind_changed)
 
     # -- a frame ---------------------------------------------------------------------------------------
 
@@ -59,6 +100,7 @@ class SeriesPickMixin:
             return
         row = int(np.clip(np.floor(y), 0, series.rows - 1))
         self._series_row = row
+        self._series_selection_text(self.view_model.state.analysis)
         if move_band:
             self.series_map_view.show_horizontal_band(row, row + 1)
         self.series_profile_plot.set_title(frame_title(series, row))
@@ -71,8 +113,47 @@ class SeriesPickMixin:
         if by_hand and self.series_follow_check.isChecked():
             self._series_follow_timer.start()
 
+    def _series_selection_text(self, analysis):
+        """Compare the map selection with the displayed reduction, not a requested frame still loading."""
+        series, row = self._series_map, self._series_row
+        if series is None or not 0 <= row < len(getattr(series, "refs", ())):
+            self.series_selection.hide()
+            return
+        fact = row_fact(series, row)
+        count = fact.summed if fact else 1
+        number = series.number(row)
+        pick = (trf("Map frame {n}", n=number) if count == 1 else
+                trf("Map sum from {n} × {count}", n=number, count=count))
+        image = tr("No image")
+        if analysis is not None:
+            # Dragging the band must not scan a long series for each mouse move.
+            key = str(analysis.path), analysis.frame_index
+            if key != getattr(self, "_series_image_key", None):
+                self._series_image_key = key
+                self._series_image_row = next((i for i, ref in enumerate(series.refs)
+                                               if ref and ref[1] == key[1] and str(ref[0]) == key[0]), None)
+            current = self._series_image_row
+            if current is None:
+                image = tr("Image outside map")
+            elif analysis.frame_total > 1:
+                image = trf("Image sum from {n} × {count}", n=series.number(current), count=analysis.frame_total)
+            else:
+                image = trf("Image frame {n}", n=series.number(current))
+        self.series_selection_label.setText(" · ".join((pick, image)))
+        tip = frame_title(series, row)
+        if fact and fact.frame_count > 1:
+            tip += "\n" + trf("Frame {n} in this file uses _frame{index} in exported names.",
+                               n=fact.frame_index + 1, index=f"{fact.frame_index:04d}")
+        self.series_selection_label.setToolTip(tip)
+        self.series_open_button.setText(trf("Show frame {n}", n=number) if count == 1 else tr("Open selection"))
+        self.series_selection.show()
+
     def _series_clicked(self, x: float, y: float) -> None:
-        self._series_pick_row(y, by_hand=True)
+        if self._series_map is None or not 0 <= y < self._series_map.rows:
+            return
+        left, right = self._series_extent
+        if left <= x < right:
+            self._series_pick_row(y, by_hand=True)
 
     def _series_follow_row(self) -> None:
         """Show the picked row's frame in Analyze (not while a batch reduces the frames)."""
@@ -92,15 +173,38 @@ class SeriesPickMixin:
 
     # -- an x window, and its trace -------------------------------------------------------------------
 
-    def _series_pick_q(self, low: float, high: float, *, move_band: bool = True) -> None:
+    def _edit_peak_window(self) -> None:
+        series = self._series_map
+        if series is None:
+            return
+        dialog = PeakWindowDialog(series, self._series_q, self)
+        try:
+            if dialog.exec_() == QDialog.Accepted and dialog.bounds is not None:
+                if series is self._series_map:
+                    self._series_pick_q(*dialog.bounds)
+                else:
+                    self._status(tr("The map changed. Check the peak window again."), "warning")
+        finally:
+            dialog.deleteLater()
+
+    def _series_pick_q(self, low: float, high: float, *, move_band: bool = True, chosen: bool = True) -> None:
+        """The x window of the trace; ``chosen``: by the person (kept when the map is built again), not the
+        default where the series changes most."""
         series = self._series_map
         if series is None:
             return
         low, high = sorted((float(low), float(high)))
         self._series_q = (low, high)
+        self._series_q_chosen = bool(chosen)
         if move_band:
             self.series_map_view.show_vertical_band(low, high)
         self._series_redraw_trace()
+
+    def _series_trace_kind_changed(self, _index=None) -> None:
+        self._series_redraw_trace()
+        kind = self.series_trace_combo.currentData()
+        if kind in PEAK_NAMES and self._series_map is not None and not getattr(self, "_series_q_chosen", False):
+            self._status(tr(PEAK_WINDOW_DEFAULT), "info")
 
     def _series_window(self) -> tuple[np.ndarray, str]:
         """``SeriesMap.trace_columns`` of the x window: ``none`` when nothing was measured in it."""
@@ -131,6 +235,17 @@ class SeriesPickMixin:
         self._series_track = track
         return kind, dict(track.table())[kind], words
 
+    def _peak_empty_text(self, track):
+        if self._series_window()[1] == "none":
+            return tr(TRACE_NO_POINT)
+        if np.isfinite(track.height).any():
+            return ""
+        maximum = int(track.valid_points.max(initial=0))
+        if maximum < track.MIN_POINTS:
+            return trf("No peak values. At most {n} usable points per frame. Widen the window to include at least {minimum}.",
+                       n=maximum, minimum=track.MIN_POINTS)
+        return tr("No peak above background in usable frames. Move the window over one peak.")
+
     def _series_redraw_trace(self) -> None:
         """The lower-right plot: mean intensity in the x window, or a property of its peak, against frame."""
         series = self._series_map
@@ -139,7 +254,9 @@ class SeriesPickMixin:
         low, high = self._series_q
         centre, half = 0.5 * (low + high), 0.5 * (high - low)
         kind = self.series_trace_combo.currentData() or "intensity"
+        self.series_peak_window_button.setVisible(kind in PEAK_NAMES)
         self.series_trace_plot.title_label.setToolTip("")  # (the change and the timeline say what they are)
+        self.series_trace_plot.more_button.setToolTip(tr("Log axes and trace exports"))
         if kind in TIMELINE_KINDS and self._draw_timeline_trace(kind):
             return
         few = series.rows < STAGES_LEAST_FRAMES  # no stages are looked for in so short a map
@@ -164,8 +281,19 @@ class SeriesPickMixin:
             self.series_trace_plot.set_labels(frame_axis, "Intensity")
             legend = f"{centre:.4g}"
         else:
-            self.series_trace_plot.set_title(trf(TRACE_PEAK, low=f"{low:.3g}", high=f"{high:.3g}"))
+            template = TRACE_PEAK if getattr(self, "_series_q_chosen", False) else TRACE_PEAK_LATE
+            title = trf(template, low=f"{low:.4g}", high=f"{high:.4g}", n=int(np.isfinite(values).sum()),
+                        total=series.rows)
+            self.series_trace_plot.set_title(title)
             self.series_trace_plot.set_labels(frame_axis, PEAK_LABELS[kind].format(unit=unit_of(series.x_label)).strip())
+            empty = self._peak_empty_text(self._series_track)
+            if empty:
+                self.series_trace_plot.set_empty_text(empty)
+                self.series_trace_plot.set_curves([])
+                return
+            self.series_trace_plot.title_label.setToolTip(trf(
+                "Straight background through the mean of {n} usable points at each end. "
+                "Edges on a peak can reduce its measured height.", n=self._series_track.edge_points))
             legend = PEAK_NAMES[kind]
         if how == "none":  # nothing measured in the window: no curve (nor a legend of one), the sentence says why
             self.series_trace_plot.set_curves([])
@@ -173,13 +301,19 @@ class SeriesPickMixin:
         # A row that sums fewer frames than the others is no point of the line: drawn apart, and named.
         short = series.short_rows
         # (one point alone draws no line: a dot)
-        curves, markers = [(legend, axis[~short], np.asarray(values)[~short])], [True if (~short).sum() == 1 else False]
+        regular = np.asarray(values)[~short]
+        # A peak visible in isolated frames has no line segment. Show the measured points without bridging gaps.
+        points = len(regular) == 1 or (kind in PEAK_NAMES and not np.isfinite(regular).all())
+        curves, markers = [(legend, axis[~short], regular)], [points]
+        labels = np.asarray(series.labels, dtype=object)
+        names = [labels[~short]]  # the hover reads the frame's value and file, not the cursor's position
         if short.any():
             last = int(np.flatnonzero(short)[-1])
             curves.append((sum_note(row_fact(series, last)), axis[short], np.asarray(values)[short]))
             markers.append("x")
+            names.append(labels[short])
         self._series_whole_frames(axis)
-        self.series_trace_plot.set_curves(curves, markers=markers)
+        self.series_trace_plot.set_curves(curves, markers=markers, read_points=True, point_names=names)
 
     def _series_whole_frames(self, axis) -> None:
         """The trace's frame axis has ticks at whole frames only (never “frame 1.5”); seconds: as they fall."""

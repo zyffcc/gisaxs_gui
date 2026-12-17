@@ -176,6 +176,27 @@ def test_stop_ends_the_whole_process_tree_without_waiting_for_a_line(tmp_path):
     assert not _alive(grandchild)
 
 
+def test_a_run_ends_when_gimap_ends_without_stopping_it(tmp_path):
+    """A crash or a forced quit of GIMaP while the package computes quietly: the supervisor ends the whole tree."""
+    script, pid_file = tmp_path / "child.py", tmp_path / "grandchild.pid"
+    script.write_text(CHILD, encoding="utf-8")
+    root = Path(__file__).resolve().parents[1]
+    crash = (f"import os, sys\nsys.path.insert(0, {str(root)!r})\n"
+             "from src.gimap.features.sputter.infrastructure import run_streaming\n"
+             f"run_streaming([sys.executable, {str(script)!r}, {str(pid_file)!r}], on_line=lambda line: os._exit(1),\n"
+             "              should_stop=lambda: False)\n")
+    subprocess.run([sys.executable, "-c", crash], cwd=str(root), timeout=60, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+    grandchild = int(pid_file.read_text())
+    deadline = time.monotonic() + 10
+    while _alive(grandchild) and time.monotonic() < deadline:
+        time.sleep(.1)
+    alive = _alive(grandchild)
+    if alive:
+        os.kill(grandchild, 9)
+    assert not alive, "the package's processes computed on after GIMaP ended"
+
+
 def test_stop_waits_while_it_may_not_stop(tmp_path):
     script = tmp_path / "quick.py"
     script.write_text("import time\nprint('one', flush=True)\ntime.sleep(.6)\nprint('two', flush=True)\n",
@@ -184,6 +205,15 @@ def test_stop_waits_while_it_may_not_stop(tmp_path):
     outcome = run_streaming([sys.executable, str(script)], on_line=lines.append, should_stop=lambda: True,
                             can_stop=lambda: False)
     assert not outcome.stopped and outcome.code == 0 and lines == ["one", "two"]
+
+
+def test_the_exit_code_and_output_of_the_package_come_through_its_supervisor(tmp_path):
+    script = tmp_path / "fails.py"
+    script.write_text("import sys\nprint('working', flush=True)\nprint('oops', file=sys.stderr, flush=True)\n"
+                      "sys.exit(3)\n", encoding="utf-8")
+    lines = []
+    outcome = run_streaming([sys.executable, str(script)], on_line=lines.append, should_stop=lambda: False)
+    assert outcome.code == 3 and not outcome.stopped and sorted(lines) == ["oops", "working"]
 
 
 def test_the_model_runs_in_the_console_python_of_this_environment():

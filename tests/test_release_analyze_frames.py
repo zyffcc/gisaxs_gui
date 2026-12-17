@@ -154,6 +154,7 @@ def test_a_frame_that_cannot_be_read_takes_the_frame_before_off_the_screen(tmp_p
         page.add_paths([str(broken)])
         _done(page)
         assert page.view_model.current_path == broken.resolve()
+        assert "Current frame unreadable" in page.frames_imported_label.text()
         assert len(failed) == 1 and failed[0].startswith("broken_frame.cbf ")  # English, for the assistant
         # Nothing of the frame before under the new file's name.
         assert page.view_model.state.analysis is None
@@ -163,6 +164,12 @@ def test_a_frame_that_cannot_be_read_takes_the_frame_before_off_the_screen(tmp_p
         assert page.top_plot.title_label.text() == "" and page._plot_keys == {"top": [], "bottom": []}
         assert page.step_rail.state("data") == "error"
         assert [page.step_rail.state(key) for key in ("geometry", "mask", "cuts")] == ["pending"] * 3
+        assert not page.canvas_save_button.isEnabled()
+        assert not page.detector_view.color_bar.axis.style["showValues"]
+        for plot in (page.top_plot, page.bottom_plot):
+            assert not plot.save_button.isEnabled()
+            save = [a for a in plot.plot_menu.fill().actions() if a.text() in ("Plot as Figure…", "Curves as Data…")]
+            assert len(save) == 2 and not any(a.isEnabled() for a in save)
         assert page.file_chip.full_text() == "broken_frame.cbf" and page.file_meta.text() == "could not be read"
         assert page.status_level() == "error" and page.status_text().startswith(
             "Could not analyse the frame: broken_frame.cbf ")
@@ -173,6 +180,8 @@ def test_a_frame_that_cannot_be_read_takes_the_frame_before_off_the_screen(tmp_p
         assert page.banner.isHidden()
         # … and nothing of it is written: Export has no frame.
         page.export_current()
+        assert page.export_curves(tmp_path / "bad-export") is None
+        assert not (tmp_path / "bad-export").exists()
         assert page.status_text() == "Export failed: Open a frame first." and not (tmp_path / "gimap_analysis").exists()
         page.fit_current()
         assert sent == []
@@ -184,8 +193,11 @@ def test_a_frame_that_cannot_be_read_takes_the_frame_before_off_the_screen(tmp_p
 
         page.file_list.setCurrentRow(0)  # the good frame again: shown as before
         _done(page)
+        assert "imported" in page.frames_imported_label.text()
         again = page.view_model.state.analysis
         assert again is not None and again.path == paths[0].resolve() and again.reduction is not None
+        assert page.canvas_save_button.isEnabled() and page.top_plot.save_button.isEnabled()
+        assert page.detector_view.color_bar.axis.style["showValues"]
         assert page.detector_view.has_image() and page.top_plot.has_curves()
         assert _empty_texts(page) == ["", ""] and page.step_rail.state("data") == "ok"
         assert page.fit_button.isEnabled()
@@ -277,6 +289,9 @@ def test_a_setting_that_cannot_be_applied_keeps_the_frame_shown(tmp_path: Path) 
         assert page.view_model.state.analysis is good  # kept: it is this frame
         assert page.detector_view.has_image() and page.top_plot.has_curves()
         assert [page.step_rail.state(key) for key in ("geometry", "mask", "cuts")] == ["ok"] * 3
+        assert page.export_curves(tmp_path / "failed-setting") is None
+        assert not (tmp_path / "failed-setting").exists()
+        assert page.status_text() == "The cut failed. Check the settings and run it again."
         page.view_model.set_background(None)
         page.run_analysis()
         _done(page)
@@ -415,11 +430,12 @@ def test_the_export_step_says_nothing_untrue_about_where_files_go() -> None:
         tips = {button.text(): button.toolTip() for button in (
             page.export_curves_button, page.export_all_button, page.export_image_button, page.export_map_button,
             page.export_plots_button)}
-        assert tips["Export Curves…"].endswith("to a folder you choose (it starts in the last one).")
+        assert "the folder named below it (gimap_analysis/ next to the data unless you change it)" in tips["Export Curves"]
         assert "to a folder you choose" in tips["Batch Export…"]
         for name in ("Save Image…", "Save q-Map Data…", "Save Plots…"):
             assert tips[name].endswith("to a file you choose."), name
-        labels = [label.text() for label in page.step_pages["export"].widget().findChildren(QLabel)]
-        assert not any("gimap_analysis" in text for text in labels)  # (no line under the buttons repeats them)
+        labels = [label for label in page.step_pages["export"].widget().findChildren(QLabel) if label.text()]
+        # one line only, under Export Curves: where it writes (shown once a frame is open)
+        assert all(label is page.export_target_label for label in labels if "gimap_analysis" in label.text())
     finally:
         _close(page)

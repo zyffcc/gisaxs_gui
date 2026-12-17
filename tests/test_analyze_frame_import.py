@@ -313,3 +313,22 @@ def test_disposing_the_page_disconnects_frame_list_updates_before_its_widgets_ar
         assert errors == [], "Frame-list reset called back after the underlying widget was destroyed"
     finally:
         page.close()
+
+
+def test_a_poni_dropped_with_the_frames_is_their_calibration_and_an_unreadable_one_says_why(tmp_path):
+    """A ``.poni`` opened together with frames is their calibration (``bindings/opened_calibration.py``; a readable
+    one is covered in ``test_novice_trial_ui``). One that cannot be read opens the frames anyway and says why, without
+    asking: nothing is taken from it."""
+    frame = _sparse(tmp_path / "frame.nxs", count=1)
+    first = tmp_path / "one.poni"
+    first.write_text("Distance: 0.1\n", encoding="utf-8")
+    page = _page(_context())
+    try:
+        assert page.import_paths([frame, first])
+        _done(page)
+        assert page.view_model.current_path == frame
+        assert page.status_label.text().startswith("Could not read the .poni file")
+        assert not page.view_model.state.analysis.geometry_files
+        assert page.view_model.state.analysis.resolution.how == "missing"
+    finally:
+        _close(page)

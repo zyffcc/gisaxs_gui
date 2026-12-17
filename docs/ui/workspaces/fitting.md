@@ -85,8 +85,7 @@ Save Model…、Save Data and Fit…、Save Plot…、In-situ Series ▸ Start /
   步骤标题下的说明行只在步骤栏和控件没说的时候出现（`show_line`，空时隐藏），用法写在控件提示里；切线两半（Mean of both halves / Both halves on |q| / q > 0 half /
   q < 0 half，`single_fit.SIDES`）。平均（`shared/signed_cut.py`）只在另一半两侧 2.5 个步长内都有测量点处求平均，其余处
   （另一半的缺口、另一半到头之后）用这一半原样，不跨缺口插值。Predict parameters 只能拟合一条曲线（`ONE_CURVE_METHODS`）：
-  选着 Both halves on |q| 时 Fit 先把下拉换成平均，并说 “Both halves on |q| cannot be fitted by this method: the mean of
-  both halves is used.”；Refine 与 Search 照旧拟合两半；
+  选着 Both halves on |q| 时 Fit 先把下拉换成平均，并说明原因（`BOTH_USES_MEAN`）；Refine 与 Search 照旧拟合两半；
   拟合范围（nm⁻¹，或拖动图上的橙色区域；Whole Curve）；折叠的 *File* 里是 *q unit of files without one in their header*：
   文件头写明 q 单位的文件按写明的单位读（Analyze 的 `_fit_input.dat`：1/A），这个设置只用于没写明的文件，原位序列也用它
   （规则 `application/curve_units.q_unit_read`，在 `LoadCurve` 里执行；页面部分在 `single/curve_unit.py`）。Curve 卡片最后一行

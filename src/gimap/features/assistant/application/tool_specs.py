@@ -230,11 +230,14 @@ def tool_specs(*, allow_images: bool) -> tuple[ToolSpec, ...]:
             "not determined by the curve), and 'chosen', the solution the standard procedure reports. "
             "Ask about the model when another composition has a comparison weight of 0.2 or more. "
             "For solutions of the same composition, compare their refined R, h and D with each other's 68 % intervals. "
+            "When the person knows the particle shape, give it as 'shape' (sphere or vertical_cylinder): one "
+            "population of that shape is fitted, with or without a paracrystal. "
             "Confirm the model in Fitting. Takes some seconds to a few minutes (more points and more compositions "
             "take longer).",
             _object({
                 "side": {"type": "string", "enum": ["mean", "negative", "positive"]},
                 "components": {"type": "array", "items": {"type": "integer", "enum": [1, 2, 3]}, "maxItems": 3},
+                "shape": {"type": "string", "enum": ["sphere", "vertical_cylinder"]},
                 "substrate": substrate,
             }, ()),
         ),
@@ -491,11 +494,14 @@ def tool_specs(*, allow_images: bool) -> tuple[ToolSpec, ...]:
             ".poni or GIMaP calibration file (path), 'values' numbers read from a file or given by the "
             "user (distance_mm, beam_center_x_px, beam_center_y_px in pixels with the first pixel's "
             "centre at 0.5, energy_kev or wavelength_A; note says where they come from). "
-            "incidence_deg sets αi when known. The user may have to approve it.",
+            "For a file or calibration only, frame_energy_kev explicitly replaces the wavelength when the "
+            "frame was acquired at another known energy. incidence_deg sets αi when known. "
+            "The user may have to approve it.",
             _object(
                 {
                     "source": {"type": "string", "enum": ["calibration", "file", "values"]},
                     "calibration_index": {"type": ["integer", "null"]},
+                    "frame_energy_kev": NUMBER_OR_NULL,
                     "path": {"type": ["string", "null"]},
                     "distance_mm": NUMBER_OR_NULL,
                     "beam_center_x_px": NUMBER_OR_NULL,

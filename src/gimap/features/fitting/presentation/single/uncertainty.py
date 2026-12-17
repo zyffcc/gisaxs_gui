@@ -16,7 +16,7 @@ import threading
 from pathlib import Path
 
 import numpy as np
-from PyQt5.QtCore import QObject, pyqtSignal
+from PyQt5.QtCore import QObject, QSignalBlocker, pyqtSignal
 from PyQt5.QtGui import QBrush, QColor
 from PyQt5.QtWidgets import QApplication, QTableWidgetItem
 
@@ -24,6 +24,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 
+from ...application.fit_quality import caution
 from ...application.fit_report import FORMATS, format_of, report, suffix
 from ...application.fit_uncertainty import (
     SHOWN_CORRELATION,
@@ -33,9 +34,12 @@ from ...application.fit_uncertainty import (
     profile_values,
     strong_pairs,
     tail_flags,
+    TAIL_CAUTION,
+    sensitive_tail_errors,
     undetermined,
 )
 from ..views.fit_uncertainty_view import build_uncertainty_dialog
+from .profile_export import ProfileExportMixin
 from .session import path_name
 
 NO_FIT = ("Fit first (Refine or Search): the errors and the correlations are those of the last fit, of the values it "
@@ -69,12 +73,16 @@ def _heat(value: float) -> tuple[QColor, QColor]:
     return colour, QColor(255, 255, 255) if strength > 0.6 else QColor(0, 0, 0)
 
 
-class UncertaintyMixin:
+class UncertaintyMixin(ProfileExportMixin):
     """Needs the page's widgets, ``session``, ``tasks``, ``_data``, ``_status`` and ``_save_path``."""
 
     def setup_uncertainty(self) -> None:
         build_uncertainty_dialog(self, self)
         self._profile_stop = threading.Event()
+        self._profile_context = None
+        self.profile_plot.set_empty_text("", bare=True)
+        self.profile_parameter.currentIndexChanged.connect(self._clear_profile)
+        self.profile_points.valueChanged.connect(self._clear_profile)
         self._profile_signal = _ProfileProgress(self)
         self._profile_signal.changed.connect(self._profile_progress)
         for key in FORMATS:
@@ -83,6 +91,10 @@ class UncertaintyMixin:
         self.report_format.currentIndexChanged.connect(lambda _i: self._render_report())
         self.report_copy.clicked.connect(lambda: QApplication.clipboard().setText(self._report_text()))
         self.report_save.clicked.connect(lambda: self.save_report_dialog())
+        self._profile_result = None
+        self.profile_save.clicked.connect(lambda: self.save_profile_dialog())
+        self.profile_open_folder.clicked.connect(self._open_profile_folder)
+        self._profile_folder = self._profile_error = None
         self.profile_run.clicked.connect(self.run_profile)
         self.profile_stop.clicked.connect(self._profile_stop.set)
 
@@ -90,22 +102,62 @@ class UncertaintyMixin:
         result = self.session.result
         return result if result is not None and self.session.result_is_current() else None
 
+    def _clear_profile(self) -> None:
+        if self._profile_context is None:
+            return
+        self._profile_context = self._profile_result = None
+        self._profile_folder = self._profile_error = None
+        self.profile_delivery.hide()
+        self.profile_save.setEnabled(False)
+        self._profile_stop.set()
+        self.profile_plot.set_curves([])  # discard the data used by Copy Data as well
+        self.profile_plot.set_labels("", "Δχ²")
+        self.profile_result.setText(tr("Run Profile to calculate the interval for this selection."))
+
+    def _check_profile(self) -> None:
+        if self._profile_context is not None:
+            curve, result, _path = self._profile_context
+            if curve is not self.session.curve or result is not self._current_result():
+                self._clear_profile()
+
     def refresh_uncertainty(self) -> None:
+        self._check_profile()
+        if hasattr(self, "_check_context"):
+            self._validate_check()
+            if self.uncertainty_dialog.isVisible():
+                self.render_check()
         self.uncertainty_button.setVisible(self.session.curve is not None)
         if self.uncertainty_dialog.isVisible():
             self.render_uncertainty()
 
     def show_uncertainty(self) -> None:
         self.render_uncertainty()
-        self.uncertainty_dialog.show()
-        self.uncertainty_dialog.raise_()
+        dialog = self.uncertainty_dialog
+        if dialog.isMinimized():
+            dialog.showNormal()
+        else:
+            dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
 
     # -- errors and correlations ------------------------------------------------------------------
 
     def render_uncertainty(self) -> None:
+        self._render_profile_save()
         result = self._current_result()
         model = self.session.model
-        self.profile_parameter.clear()
+        self._check_profile()
+        selected = self.profile_parameter.currentData()
+        with QSignalBlocker(self.profile_parameter):
+            self.profile_parameter.clear()
+            if result is not None:
+                for path in result.covariance_paths:
+                    self.profile_parameter.addItem(f"{parameter_name(path)} · {path_name(model, path, full=True)}", path)
+                index = self.profile_parameter.findData(selected)
+                if index >= 0:
+                    self.profile_parameter.setCurrentIndex(index)
+        if self.profile_parameter.currentData() != selected:
+            self._clear_profile()
         if result is None:
             self.uncertainty_summary.setText(tr(NO_FIT))
             for table in (self.uncertainty_values, self.correlation_table):
@@ -117,10 +169,12 @@ class UncertaintyMixin:
             chi = "χ²ᵣ" if result.weighting == "sigma" else "var ln I"
             self.uncertainty_summary.setText(trf(SUMMARY, chi=chi, value=f"{result.chi2_reduced:.3g}",
                                                  points=result.points, free=result.free))
+            if warning := caution(result):
+                self.uncertainty_summary.setText("⚠ " + tr(warning) + "\n" + self.uncertainty_summary.text())
+            if sensitive_tail_errors(result):
+                self.uncertainty_summary.setText(self.uncertainty_summary.text() + "\n⚠ " + tr(TAIL_CAUTION))
             self._fill_values(model, result)
             self._fill_matrix(model, result)
-            for path in result.covariance_paths:
-                self.profile_parameter.addItem(f"{parameter_name(path)} · {path_name(model, path, full=True)}", path)
             self.profile_run.setEnabled(bool(result.covariance_paths) and not self.tasks.is_busy())
         self._render_report()
 
@@ -175,6 +229,8 @@ class UncertaintyMixin:
         if result is None or data is None or path is None or self.tasks.is_busy():
             return
         path = tuple(path)
+        self._clear_profile()
+        context = self._profile_context = (self.session.curve, result, path)
         try:
             values = profile_values(result.model, path, result.errors.get(path), self.profile_points.value())
         except ValueError as exc:
@@ -190,29 +246,41 @@ class UncertaintyMixin:
         model, signal = result.model, self._profile_signal
         job = lambda: chi2_profile(model, data, path, values, progress=signal.changed.emit,  # noqa: E731
                                    stop=self._profile_stop.is_set)
-        self.tasks.submit("profile", job, on_done=lambda done: self._profile_done(done, result),
-                          on_error=lambda message, _details="": self._profile_failed(message))
+        self.tasks.submit("profile", job, on_done=lambda done: self._profile_done(done, context),
+                          on_error=lambda message, _details="": self._profile_failed(message, context))
 
     def _profile_progress(self, fraction: float, _line: str) -> None:
         self.profile_progress.setValue(int(100 * fraction))
 
-    def _profile_finish(self) -> None:
+    def _profile_finish(self, context) -> bool:
+        self._check_profile()
         self.profile_stop.hide()
         self.profile_progress.hide()
-        self.profile_run.setEnabled(self._current_result() is not None)
+        self.profile_run.setEnabled(self._current_result() is not None and self.profile_parameter.count() > 0)
+        return context is self._profile_context
 
-    def _profile_failed(self, message: str) -> None:
-        self._profile_finish()
-        self.profile_result.setText(trf("The profile failed: {reason}", reason=message))
+    def _profile_failed(self, message: str, context) -> None:
+        if self._profile_finish(context):
+            self.profile_result.setText(trf("The profile failed: {reason}", reason=message))
 
-    def _profile_done(self, profile, result) -> None:
-        self._profile_finish()
+    def _profile_done(self, profile, context) -> None:
+        if not self._profile_finish(context):
+            return
+        _, result, _path = context
         x, delta = np.asarray(profile.values, float), profile.delta
-        keep = np.isfinite(delta)
+        self._profile_result = None
+        self.profile_save.setEnabled(False)
         name = parameter_name(profile.path)
-        self.profile_plot.set_labels(name, "Δχ²")
-        self.profile_plot.set_curves([("Δχ²", x[keep], delta[keep]), ("Δχ² = 1", np.array([x.min(), x.max()]),
+        from ...application.single_fit import INFO
+        unit = INFO[profile.path[-1]].unit
+        self.profile_plot.set_labels(f"{name} ({unit})" if unit else name, "Δχ²")
+        self.profile_plot.set_curves([("Δχ²", x, delta), ("Δχ² = 1", np.array([x.min(), x.max()]),
                                                                        np.ones(2))], markers=[True, None])
+        if profile.stopped or not np.isfinite(delta).all():
+            self.profile_result.setText(tr("Profile incomplete. Run it again before reading an interval or saving."))
+            return
+        self._profile_result = profile
+        self.profile_save.setEnabled(True)
         low, high = profile.interval()
         error = result.errors.get(profile.path)
         _, lo_text, hi_text = fit_names.interval_values(profile.best_value, low, high)
@@ -222,8 +290,10 @@ class UncertaintyMixin:
                    error=format_number(error, error, value_only=True))
         if np.nanmin(delta) < -BETTER:  # a point of the grid, the others fitted again, beat the fit
             text += " " + tr(FOUND_BETTER)
-        if profile.stopped:
-            text += " " + tr("Stopped: the values done so far are shown.")
+        if any(trial.status != "converged" for trial in profile.trials):
+            text += " " + tr("Some grid fits did not converge. Check the saved grid.")
+        if result.at_bounds or any(trial.bounds for trial in profile.trials):
+            text += " " + tr("A parameter reached a bound. The interval depends on that limit.")
         self.profile_result.setText(text)
 
     # -- the report ---------------------------------------------------------------------------------
@@ -268,7 +338,7 @@ class UncertaintyMixin:
 
     def flag_lines(self, result) -> list[str]:
         """Warnings of the values the curve does not determine and of a beam tail at an edge (``beam_tail``)."""
-        lines = []
+        lines = ["⚠ " + tr(TAIL_CAUTION)] if sensitive_tail_errors(result) else []
         tail = tail_flags(result)
         for path, why in tail:
             lines.append(trf(TAIL_LINE, name=self._path_name(path),

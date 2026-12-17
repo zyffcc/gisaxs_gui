@@ -6,6 +6,25 @@
 >
 > **Last verified**：2026-09-28（全文）；2026-10-06（assistant 一行、Feature 边界、文件大小）；2026-10-14（shared scientific kernel 一段）
 
+## 工作区与菜单
+
+- **工作区**：
+  - **Analyze**：打开帧 → 几何 → 掩膜与校正 → 切线 → 结果 → 导出；不需要 AI 的 Run Automatic Analysis；Series 热图；
+    Batch Export。
+  - **Fitting**：一维模型拟合，可以拟合单条曲线或原位序列。Fit 步骤只有一种网络方法 Predict parameters，另有 Refine 和
+    Search；fit1d 工具包和快速物理拟合（Find the particle shape）已在 0.2.0 删除，不要再加回第二种网络方法。
+  - **Compare**：多个序列或样品的阶段、异常帧、谁和谁相像。
+  - **Sputter**：原位溅射序列逐时间窗的晶粒尺寸、高度、间距（随仓库的分析包在子进程里运行）；详情只放分析用到的选项和所示结果的时间窗、报告、日志。
+- **Labs**：2D Prediction（边测边分析喷涂过程：网络给初估，模型拟合给数值和区间，按信息量给下一个入射角排序；
+    旧的 TensorFlow 模块已删除）。Trainset Build 已从导航、菜单和应用启动移除，研究组件不随发布包提供。
+- **Tools 菜单**：Geometry Calibration、Format Converter（含 Convert Current File）、XRR Series Extractor、
+  SEM Particle Analysis（SEM 图像粒径分析；2D Prediction 的 SEM Comparison… 也打开它）、
+  1D Predict — Fit Many Curves（一维曲线批量拟合，只有 Predict parameters 一种方法）、Process with AI、Settings。
+- **其他菜单**：Edit（Undo / Redo）、Analyze、Fitting 列出这两个工作区的命令，键仍归页面
+  （`app/presentation/workspace_menus.py`，命令由 `app/workspace_commands.py` 注入）；Help 有 User Manual（F1）、
+  Physics and Methods、Keyboard Shortcuts、Example Data、Report a Problem、错误日志和用户数据文件夹、GitHub、
+  Check for Updates、How to Cite GIMaP、Third-party Notices、About。
+
 ## 架构风格
 
 GIMaP 采用 **feature-first modular monolith（按功能组织的模块化单体）**。它是一个
@@ -300,7 +319,6 @@ characterization tests 或记录可信输出。架构、UI 和性能修改必须
 
 ## 文件大小指导
 
-`src/` 下每个 Python 模块最多 600 行，每个 feature 的 `view_model.py` 最多 300 行；两者都是测试强制的
-硬门禁（`tests/test_architecture_dependencies.py`，2026-10-06 核对），目的是让模块保持可读、可 review。
-接近上限时按职责拆分；禁止为了满足行数而把内聚的代码切成没有意义的碎片。全部由测试强制的规则见
-[`dependency-rules.md`](dependency-rules.md)。
+`src/` 下每个 Python 模块最多 1500 行（测试强制，`tests/test_architecture_dependencies.py`；翻译表是数据，不受限制），
+防止一个模块大到没人能一次读完、审完。超过 800 行的模块由 `tools/check.py` 列出，下次改它时按职责拆分；
+不为满足行数把内聚的代码切成碎片。全部由测试强制的规则见 [`dependency-rules.md`](dependency-rules.md)。

@@ -23,6 +23,7 @@ def spool_row(folder, analysis, key, label, metadata=None):
         return label
     fields = ("source_file", "frame_index", "summed_frames", "instrument_profile", "reference_peak_scale",
               "error_model", "binning", "normalisation", "detector_name", "frame_shape", "header_values", "curves",
+              "header_incidence_deg", "header_incidence_source", "header_incidence_status",
               "geometry_resolution", "intensity_corrections")
     saved = {field: metadata[field] for field in fields if field in metadata}
     saved["reproduction"] = {k: v for k, v in recipe.items() if k not in ("reference", "peak_fits")}

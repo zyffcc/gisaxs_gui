@@ -28,7 +28,7 @@ from src.gimap.app.presentation.i18n import tr
 
 from ..application import ResultTexts, disk_slow
 from .client_panel import TILE_DIGITS, mask_text
-from .client_texts import entry_name, shown_number
+from .client_texts import REPORT_UNMATCHED, entry_name, shown_number
 from .evolution_view import RELATIVE_RADIUS
 from .live_panel import REUSED_LINE, STEP_NAMES
 from .live_static import STATIC_STEP_NAMES
@@ -36,7 +36,7 @@ from .reading_texts import PROCESSES, SLOW_DISK_NOTE, clock_time, disk_words
 from .texts import message_text, text
 from .views.sputter_main_view import TILES
 
-COLUMN_TIME, COLUMN_SAMPLE, COLUMN_NOMINAL = "Time (s)", "Sample", "Nominal thickness (nm)"
+COLUMN_TIME, COLUMN_SAMPLE, COLUMN_NOMINAL = "Time in the scan (s)", "Sample", "Nominal thickness (nm)"
 COLUMN_DEVIATION, COLUMN_SOLUTION = "Fit deviation", "Solution"
 NO_SOLUTION_CELL = "no solution: {reason}"
 FACT_NETWORK = "Network used: {family}"
@@ -48,6 +48,10 @@ FACT_STATUS = "Status: {status}"
 FACT_TIME = "Run time: {time}"
 MINUTES = "{minutes} min"
 SECONDS = "{seconds} s"
+ORIGINAL_REPORT = "Open Original Report"
+REPORT_CHANGES = "Manual changes: {count}. The original report stays unchanged. Export the current selections."
+REPORT_FIT = "Original report: poor fit in {poor} of {total} windows. Treat model values there as estimates."
+REPORT_MODEL = "Run log: the forward model code has changed since training."
 NO_REPORT_TEXT = "This result has no report (REPORT.md)."
 NO_LOGS = "This result has no log files."
 STEPS_TITLE = "Time per step"
@@ -57,6 +61,7 @@ FRAMES_READ_ONLY = "{read} frames read"
 FRAMES_LEFT_OUT = "{count} damaged frames left out: {frames}"
 TEMPLATES = (COLUMN_TIME, COLUMN_SAMPLE, COLUMN_NOMINAL, COLUMN_DEVIATION, COLUMN_SOLUTION, NO_SOLUTION_CELL,
              FACT_NETWORK, FACT_TRIED, FACT_MODE, FACT_PRIOR_USED, FACT_PRIOR_UNUSED, FACT_STATUS, FACT_TIME, MINUTES,
+             ORIGINAL_REPORT, REPORT_CHANGES, REPORT_FIT, REPORT_MODEL,
              NO_REPORT_TEXT, NO_LOGS, STEPS_TITLE, COLUMN_STEP, COLUMN_STEP_TIME, TOTAL_ROW, FRAMES_READ,
              FRAMES_READ_ONLY, FRAMES_LEFT_OUT)
 """The texts of the three tabs that need Chinese."""
@@ -186,6 +191,8 @@ class ResultTabsMixin:
     """Needs the tabs of ``views/sputter_page_view.py``, ``service``, ``client_result`` and ``client_choices``."""
 
     def _init_result_tabs(self) -> None:
+        self._report_grades = {}
+        self._report_unmatched = False
         self._result_texts: Optional[ResultTexts] = None
         self.log_choice.currentIndexChanged.connect(self._show_log)
         self.show_result_details()
@@ -199,6 +206,10 @@ class ResultTabsMixin:
                 self._result_texts = self.service.client.texts(result)
             except (OSError, ValueError):
                 self._result_texts = ResultTexts()
+        self._report_grades = (self._result_texts.original_fit_grades(result) or {}) if self._result_texts else {}
+        self._report_unmatched = bool(result and not result.static and result.files.get("report_csv")
+                                      and not self._report_grades)
+        self._show_report_note()
         for tab in (self.tab_windows, self.tab_report, self.tab_log, self.tab_steps):
             tab.setCurrentIndex(0 if result is None else 1)
         self.refresh_windows_table()
@@ -212,6 +223,8 @@ class ResultTabsMixin:
         """(key, header) of the table: the position, the tiles the result has a value for, the fit and its name."""
         result = self.client_result
         first = [("sample", tr(COLUMN_SAMPLE))] if result.static else [("time", tr(COLUMN_TIME))]
+        if not result.static and any(w.since_onset_s is not None for w in result.windows):
+            first.append(("since_onset", tr("Since deposition onset (s)")))
         columns = first + [("nominal", tr(COLUMN_NOMINAL))]
         chosen = [window.chosen(self.client_choices) for window in result.windows]
         for key, caption, unit, _tip in TILES:
@@ -236,6 +249,8 @@ class ResultTabsMixin:
             for column, (key, _header) in enumerate(columns):
                 if key == "time":
                     words = shown_number(window.time_s, 4)
+                elif key == "since_onset":
+                    words = shown_number(window.since_onset_s, 4)
                 elif key == "sample":
                     words = window.label or shown_number(window.time_s)
                 elif key == "nominal":
@@ -247,13 +262,35 @@ class ResultTabsMixin:
                     words = shown_number(entry.fit_deviation)
                 elif key == "solution":
                     words = entry_name(entry.label)
+                    if window.on_demand:
+                        words += tr(" · on demand")
                 else:
                     words = shown_number(entry.value(key), TILE_DIGITS.get(key, 3))
                 table.setItem(row, column, QTableWidgetItem(words))
         table.resizeColumnsToContents()
 
     # -- Report ----------------------------------------------------------------------------------------------------
+    def _refresh_report_context(self) -> None:
+        found, result = self._result_texts, self.client_result
+        notes = []
+        changed = 0
+        if found is not None and result is not None and not result.static:
+            changed = sum(w.chosen_label(self.client_choices) != w.default_label() for w in result.windows)
+            if changed and found.report:
+                notes.append(text(REPORT_CHANGES, count=changed))
+            if self._report_unmatched:
+                notes.append(tr(REPORT_UNMATCHED))
+            counts = found.original_fit_counts(result)
+            if counts and counts[0]:
+                notes.append(text(REPORT_FIT, poor=counts[0], total=counts[1]))
+            if found.model_changed():
+                notes.append(tr(REPORT_MODEL))
+        self.report_button.setText(tr(ORIGINAL_REPORT) if changed else tr("Open Report"))
+        self.report_context.setText("\n".join(notes))
+        self.report_context.setVisible(bool(notes))
+
     def _show_report_tab(self) -> None:
+        self._refresh_report_context()
         found, result = self._result_texts, self.client_result
         if found is None or result is None:
             self.report_facts.clear()

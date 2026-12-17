@@ -93,10 +93,11 @@ def _record_open(window, monkeypatch) -> list[str]:
     components = window.components
     monkeypatch.setattr(components.fitting_workspace.fit_page, "open_curve_dialog", lambda: calls.append("curve"))
     monkeypatch.setattr(components.analyze_page, "open_files", lambda: calls.append("data"))
+    monkeypatch.setattr(components.home_page, "choose_data", lambda *_: calls.append("start") or [])
     return calls
 
 
-def test_open_data_opens_a_curve_on_fitting_and_frames_everywhere_else(window, monkeypatch) -> None:
+def test_open_data_selects_the_start_fitting_or_detector_picker(window, monkeypatch) -> None:
     calls = _record_open(window, monkeypatch)
     components = window.components
     action = window.menus.menu_bar.actions["open_files"]
@@ -114,7 +115,8 @@ def test_open_data_opens_a_curve_on_fitting_and_frames_everywhere_else(window, m
         calls.clear()
         _navigate(window, key)
         action.trigger()
-        assert calls == ["data"]
+        assert calls == (["start"] if key == "home" else ["data"])
+        assert components.current_page_key() == key
 
 
 def test_ctrl_o_on_the_fitting_page_is_not_ambiguous(window, monkeypatch) -> None:
@@ -143,7 +145,8 @@ def test_ctrl_o_on_the_fitting_page_is_not_ambiguous(window, monkeypatch) -> Non
     _settle()
     QTest.keyClick(QApplication.focusWidget() or window, Qt.Key_O, Qt.ControlModifier)
     _settle()
-    assert calls == ["curve", "data"]
+    assert calls == ["curve", "start"]
+    assert components.current_page_key() == "home"
 
 
 # -- Start cards, Ask AI and the automatic analysis ----------------------------------------------
@@ -333,6 +336,26 @@ def test_a_curve_dropped_on_fitting_opens_there(window, monkeypatch, tmp_path) -
     assert _drop(fit_page, [curve])
     # As Open Curve: no side, so the halves chosen in Fitting stay.
     assert opened == [(str(curve), None)] and components.current_page_key() == "fitting"
+
+
+def test_dropping_several_curves_on_the_window_keeps_them_together(window, tmp_path):
+    _navigate(window, "fitting")
+    _settle()
+    workspace = window.components.fitting_workspace
+    single = workspace.fit_page
+    paths = [tmp_path / f"curve_{number}.dat" for number in range(2)]
+    for path in paths:
+        path.write_text("0.1 10 1\n0.2 8 1\n0.3 6 1\n", encoding="utf-8")
+    single.importCurvesRequested.disconnect(workspace.import_curves)
+    requested = []
+    single.importCurvesRequested.connect(requested.append)
+    window.open_dropped(paths)
+    assert requested == [[str(path) for path in paths]]
+    assert not single.reviewing_unit()
+    window.open_dropped(paths[:1])
+    assert single.reviewing_unit()
+    workspace.show_context("insitu")
+    assert not single.reviewing_unit() and single.session.curve is None
 
 
 # -- the window title and Save Project -----------------------------------------------------------

@@ -10,11 +10,12 @@ new frames of a run taken as finished start its analysis again.
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from PyQt5.QtCore import QTimer
 
-from src.gimap.app.presentation.components import show_toast
+from src.gimap.app.presentation.components import show_toast, visible_toasts
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ..application.analysis import LANES, Analysis, Step
@@ -27,6 +28,10 @@ LOOK_MS, LOOK_AGAIN_MS = 200, 3000
 PULSES_S = 2.0
 """How often the spray log of a run is read again."""
 
+ANALYSED_SHORT = "Analysed: {states} states, {fits} of them fitted"
+ANALYSED = ("Analysed: {states} states, {fits} of them fitted (the last state before each pulse); the others carry "
+            "the network's estimate. Fit This State fits the one shown.")
+
 
 class RunFlowMixin:
     """Needs the page's widgets and methods, ``service``, ``settings``, ``tasks`` and its signal ``_lane_says``
@@ -36,12 +41,14 @@ class RunFlowMixin:
         self.folder = ""
         self.overview: Overview | None = None
         self.analysis: Analysis | None = None
+        self._as_finished = False
         self._number = 0
         """Counts the analyses: the keys of their background tasks."""
         self._watch: FrameWatch | None = None
         self._looking = False
         self._pulses_read = 0.0
         self._told_record = ""
+        self._record_notice = None
         self._doing: dict[str, str] = {}
         """What a lane says it is doing (the progress of a fit)."""
         self._look_timer = QTimer(self)
@@ -53,6 +60,9 @@ class RunFlowMixin:
     def open_folder(self, folder: str) -> None:
         """Look through a folder and analyse it as soon as it can be."""
         self._end()
+        self._dismiss_record_notice()
+        if str(folder) != self.folder:
+            self._as_finished = False
         self.folder, self.overview, self.analysis = str(folder), None, None
         self.results_cleared()
         self.refresh_run()
@@ -67,7 +77,7 @@ class RunFlowMixin:
     def _found(self, folder: str, overview: Overview) -> None:
         if folder != self.folder or self._disposed:
             return
-        self.overview = overview
+        self.overview = replace(overview, live=False) if self._as_finished else overview
         if overview.ready:
             self.start()
         else:  # no frame yet, or something is missing: look again
@@ -85,13 +95,21 @@ class RunFlowMixin:
         if self.overview is None or not self.overview.ready:
             return
         self._end()
+        self._dismiss_record_notice()
         self._told_record = ""
         self._number += 1
         self.analysis = self.service.analyse(self.overview, self.settings)
         self.results_cleared()
         self._watch, self._pulses_read = FrameWatch(self.overview.frames), 0.0
-        self._look_timer.start(LOOK_MS if self.overview.live else LOOK_AGAIN_MS)
+        if not self._as_finished:
+            self._look_timer.start(LOOK_MS if self.overview.live else LOOK_AGAIN_MS)
         self._pump()
+
+    def toggle_processing_mode(self) -> None:
+        """A newly copied folder can look live. Keep the choice local to this run folder."""
+        if self.overview is not None:
+            self._as_finished = not self._as_finished
+            self.again()
 
     def again(self) -> None:
         """Look through the folder again and analyse the run from its first frame."""
@@ -108,6 +126,8 @@ class RunFlowMixin:
     def stop(self) -> None:
         """End the analysis and the watch of the folder (Stop); the results stay."""
         self._end()
+        self._show_fit_button(self.shown())
+        self.show_advice()
         self._tell_record()
         self.refresh_run()
 
@@ -146,9 +166,11 @@ class RunFlowMixin:
             self._record_problem()
         if analysis.finished:  # the folder stays watched
             analysis.stop()
+            self._show_fit_button(self.shown())
             self._tell_record()
             states, fits = len(analysis.run.results), sum(one.fit is not None for one in analysis.run.results)
-            self.say(lambda: trf("Analysed: {states} states, {fits} of them fitted", states=states, fits=fits))
+            template = ANALYSED if analysis.run.settings.fit and fits else ANALYSED_SHORT  # which states, when it fits
+            self.say(lambda: trf(template, states=states, fits=fits))
         self.refresh_run()
 
     def _run(self, analysis: Analysis, step: Step) -> None:
@@ -187,11 +209,14 @@ class RunFlowMixin:
             return
         folder, known, overview = self.folder, watch.known, analysis.run.overview
         read_pulses = time.monotonic() - self._pulses_read >= PULSES_S
+        if overview.waiting_for_sample and len(analysis.run.files) > len(overview.frames):
+            read_pulses = True
+        ready = tuple(analysis.run.files) if read_pulses else ()
         if read_pulses:
             self._pulses_read = time.monotonic()
 
         def look():
-            return self.service.look(folder, known), self.service.pulses(overview) if read_pulses else overview
+            return self.service.look(folder, known), self.service.pulses(overview, ready) if read_pulses else overview
 
         def looked(found) -> None:
             self._looking = False
@@ -207,7 +232,7 @@ class RunFlowMixin:
 
     def _seen(self, entries, newer: Overview) -> None:
         analysis, run = self.analysis, self.analysis.run
-        new = self._watch.take(entries)
+        new = self._watch.take(entries, ordered=run.bare is None)
         changed, first_pulse = newer is not run.overview, bool(newer.pulses.times) and not run.pulses.times
         if changed:
             analysis.take_pulses(newer)
@@ -224,19 +249,39 @@ class RunFlowMixin:
 
     # -- the record --------------------------------------------------------------------------------------------------
 
+    def _dismiss_record_notice(self) -> None:
+        notice, self._record_notice = self._record_notice, None
+        if notice is not None and notice in visible_toasts(self.window()):
+            notice.close()
+
     def _record_problem(self) -> None:
-        reason = self._told_record
+        self._dismiss_record_notice()
+        reason, analysis = self._told_record, self.analysis
         if reason:
-            show_toast(self.window(), lambda: trf("The record cannot be written: {reason}", reason=reason),
-                       level="warning", timeout_ms=0, action=("Choose a Folder…", self.choose_record_folder))
+            def retry():
+                if self.analysis is analysis and analysis.keeper.problem:
+                    self.choose_record_folder()
+
+            self._record_notice = show_toast(
+                self.window(), lambda: trf("The record cannot be written: {reason}", reason=reason),
+                level="warning", timeout_ms=0, action=("Choose a Folder…", retry))
 
     def _tell_record(self) -> None:
         """Where the record of the analysis that just ended is."""
         keeper = self.analysis.keeper if self.analysis is not None else None
-        if keeper is None or keeper.folder is None or keeper.problem:
+        if keeper is None:
+            return
+        if keeper.problem:
+            self._told_record = keeper.problem
+            self._record_problem()
+            return
+        self._dismiss_record_notice()
+        if keeper.folder is None:
             return
         folder = keeper.folder
-        show_toast(self.window(), lambda: trf("Analysis recorded in {folder}", folder=Path(folder).name), level="ok",
+        complete = self.analysis.finished
+        message = "Analysis recorded in {folder}" if complete else "Partial record saved in {folder}"
+        show_toast(self.window(), lambda: trf(message, folder=Path(folder).name), level="ok" if complete else "info",
                    action=("Open Folder", lambda: self.open_path(folder)))
 
 

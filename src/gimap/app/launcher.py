@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Optional, Sequence
 
@@ -82,14 +83,18 @@ def launch(argv: Optional[Sequence[str]] = None) -> int:
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)
     app.setOrganizationName(APP_NAME)
+    from src.gimap.app.presentation.components.numeric_inputs import prepare_number_fields
+
+    prepare_number_fields()  # 0.5, never 0,5, under every system region; typing replaces a placeholder word
     if sys.platform.startswith("win"):
         app.setFont(QFont("Segoe UI"))
 
     from src.gimap.app.presentation.i18n import normalized_language, translator
     from src.gimap.app.presentation.splash import StartupSplash
-    from src.gimap.integrations.state.user_store import user_data_dir
+    from src.gimap.integrations.state.user_store import folder_writable, user_data_dir
 
     data_dir = user_data_dir()
+    writable = folder_writable(data_dir)  # else: no lock to take, a log elsewhere and changes kept in memory
     language, theme = saved_appearance(data_dir)
     # Texts composed from now on (the question below, the pages) are in the saved language; the walker that
     # translates windows as they are shown starts with the window (``Appearance.apply_language``).
@@ -101,9 +106,9 @@ def launch(argv: Optional[Sequence[str]] = None) -> int:
 
     from src.gimap.app.single_instance import SingleInstance
 
-    instance = SingleInstance(data_dir)
-    read_only = False
-    if not instance.acquire(RESTART_WAIT_MS if restarted else 100):
+    instance = SingleInstance(data_dir) if writable else None
+    read_only = not writable
+    if instance is not None and not instance.acquire(RESTART_WAIT_MS if restarted else 100):
         from src.gimap.app.presentation.app_dialogs import ask_already_running
 
         splash.hide()
@@ -120,7 +125,8 @@ def launch(argv: Optional[Sequence[str]] = None) -> int:
 
     from src.gimap.app import logging_setup, startup_progress
 
-    logging_setup.configure_logging(data_dir, version=__version__, second=read_only)
+    logging_setup.configure_logging(data_dir if writable else _temporary_log_home(), version=__version__,
+                                    second=read_only and writable)
     startup_progress.listen(splash.step)
     splash.step("Loading the analysis modules…")
     from src.gimap.shared.blas_threads import load_numerics
@@ -132,8 +138,22 @@ def launch(argv: Optional[Sequence[str]] = None) -> int:
         return run_window(app, options, splash=splash, instance=instance, data_dir=data_dir, read_only=read_only)
     finally:
         startup_progress.listen(None)
-        instance.release()
+        if instance is not None:
+            instance.release()
         logging_setup.stop_logging()
+
+
+def _temporary_log_home() -> Path:
+    """Where the log goes when the user data folder cannot be written: a folder of this user in the system's
+    temporary folder (``/tmp`` is shared by everyone on a lab computer)."""
+    import getpass
+
+    try:
+        user = getpass.getuser()
+    except (OSError, KeyError, ImportError):
+        user = "user"
+    name = "".join(c if c.isalnum() or c in "-_." else "_" for c in user) or "user"
+    return Path(tempfile.gettempdir()) / f"gimap-{name}"
 
 
 def _allow_foreground() -> None:

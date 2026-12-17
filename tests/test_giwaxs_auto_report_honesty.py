@@ -18,6 +18,7 @@ import pytest
 from src.gimap.features.assistant.application import PipelineOptions, batch_markdown, pipeline_markdown
 from src.gimap.features.assistant.application.pipeline import FROM_COMMAND_BAR
 from src.gimap.features.assistant.application.pipeline_geometry import INCIDENCE_ITEM
+from src.gimap.features.assistant.application.pipeline_roll import FRAME_INCIDENCE_ITEM
 
 P08 = Path(__file__).parent / "data" / "external" / "giwaxs_p08_mapi"
 FRAME, PONI = "S121_MAI_A2_00841.tif", "LaB6_2021_12_DESY_P08.poni"
@@ -61,14 +62,18 @@ def test_the_frame_angle_is_checked_against_the_command_bar(p08, how: str) -> No
 
     assert report["ok"] and report["procedure"] == "giwaxs"
     measured = report["incidence_measurement"]
-    assert measured["reference_deg"] == 0.075 and measured["decision"] == "disagreement"
+    # The frame value differs by more than 3σ, but only the specular-like spot excludes 0.075°: the shadow edge
+    # resolves nothing. The entered angle stays, and the run asks.
+    assert measured["reference_deg"] == 0.075 and measured["decision"] == "uncorroborated"
     assert measured["deg"] == pytest.approx(.50, abs=.02) and measured["error_deg"] > 0.
-    assert report["geometry"]["incidence_deg"] == pytest.approx(measured["applied_deg"], abs=1e-10)
+    assert measured["applied_deg"] is None and report["geometry"]["incidence_deg"] == pytest.approx(0.075)
     assert measured["horizon"] and measured["specular"]
     spot = measured["specular"]["details"]
     assert spot["axial_profile"] and len(spot["direct_beam_px"]) == 2
     assert len(measured["horizon"]["details"]["strip_edges_px"]) >= 8
     assert measured["dominant_estimator"] == "specular" and measured["estimator_weights"]["specular"] > .99
+    frame_item, = [item for item in report["needs_attention"] if item["item"] == FRAME_INCIDENCE_ITEM]
+    assert "rests on the specular-like spot alone" in frame_item["why"] and "--incidence-deg 0.501" in frame_item["hint"]
     assert report["geometry"]["sample_roll_deg"] == 0.
     assert report["sample_roll_measurement"]["method"] == "unsupported fibre tilt"
     assert session.page.automation().analysis_record()["incidence_measurement"] == measured
@@ -77,6 +82,7 @@ def test_the_frame_angle_is_checked_against_the_command_bar(p08, how: str) -> No
     assert alpha["decision"] == "αi = 0.075°" and alpha["why"] == FROM_COMMAND_BAR
     markdown = pipeline_markdown(report)
     assert "differ by more than 3σ" in markdown and "0.075°" in markdown
+    assert "Fewer than two features exclude the nominal angle on their own" in markdown
     assert "a single specular-like spot" in markdown and "near-beam shadow intercept" in markdown
     assert "relative to the calibrated direct beam at" in markdown
     assert "0° is used" not in markdown
@@ -155,10 +161,13 @@ def test_the_report_says_what_its_numbers_are_and_where_the_list_was_cut(p08, tm
     assert {s["threshold_multiplier"] for s in pole["systematics"]["scenarios"]} == {0.5, 1.0, 2.0}
     assert pole["systematics"]["background_rule"] == "fitted sigma"
     assert "reduced χ² exceeds 5" in pole["quality_reasons"]
-    assert any("0.997" in item["why"] and "not determined" in item["why"] for item in report["needs_attention"])
-    warning = "orientation factor is not determined by the measured χ range (systematic range [0.0731, 0.148])"
+    # f is given as its range (two decimals) and the failed pole fit is a decision: neither is a point to check.
+    assert not any(item["item"] in ("orientation factor", "pole figure") for item in report["needs_attention"])
+    warning = "f lies between 0.07 and 0.15 (systematic range): the measured χ range does not fix it more closely."
     assert any(warning in line for line in text.splitlines() if "q ≈ 0.997" in line)
-    assert any(warning in item["why"] for item in report["needs_attention"] if item["item"] == "orientation factor")
+    decided = {item["what"]: item for item in report["decisions"] if item["decision"].startswith("q = 0.99")}
+    assert decided["orientation factor"]["decision"].endswith("f between 0.07 and 0.15")
+    assert decided["pole figure"]["decision"].endswith("its width and oriented share are not given")
     assert f"Measured f = {ring['herman']:.4f} ± 0.0027 (stat) [0.0731, 0.148], f_iso = 0.046" in text
     assert "Lower limit from attenuated bins and horizon gap continued" in text
     assert "Upper limit from attenuated bins removed, horizon gap empty" in text

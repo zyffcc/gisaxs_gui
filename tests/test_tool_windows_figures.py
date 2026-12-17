@@ -118,14 +118,19 @@ def test_exported_colors_save_matplotlib_colours_and_restore_the_theme(tmp_path)
     apply_theme("dark", 9)
     try:
         figure, axes = _figure()
+        legend = figure.legend(axes.lines, ["sample"], title="Scans")
         restyle_figure(figure)
+        assert to_hex(legend.get_texts()[0].get_color()) == theme_color("plot_fg").name()
+        assert to_hex(legend.get_title().get_color()) == theme_color("plot_fg").name()
         path = tmp_path / "figure.png"
         with exported_colors(figure):
             assert to_hex(axes.xaxis.label.get_color()) == to_hex(rcParams["text.color"])
+            assert to_hex(legend.get_texts()[0].get_color()) == to_hex(rcParams["text.color"])
             figure.savefig(path)
         corner = imread(path)[1, 1, :3]
         assert to_hex(tuple(corner)) == to_hex(rcParams["figure.facecolor"])
         # The screen copy is themed again.
+        assert to_hex(legend.get_texts()[0].get_color()) == theme_color("plot_fg").name()
         assert to_hex(figure.patch.get_facecolor()) == theme_color("plot_bg").name()
         assert to_hex(axes.xaxis.label.get_color()) == theme_color("plot_fg").name()
     finally:

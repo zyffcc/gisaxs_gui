@@ -57,11 +57,12 @@ class _PerFrame:
 class _FileTimes:
     """Seconds since the first row from the files' modification times, when every row is a file of its own with a
     header time stamp of whole seconds that two rows share somewhere (frames faster than the stamps), and the files'
-    times agree with those stamps (one offset, within ``FILE_TIME_AGREEMENT_S``) and never run backwards. Files
-    copied without their times disagree, and are not used."""
+    times agree with advancing stamps. Equal stamps alone cannot distinguish acquisition from copying.
+    Reject write intervals shorter than both exposures, allowing for microsecond timestamp rounding."""
 
     def __init__(self) -> None:
         self.holds, self._tie, self._written = True, False, []
+        self._advanced, self._exposure = False, None
         self._low, self._high, self._stamp = float("inf"), float("-inf"), None
 
     def extend(self, facts: Sequence[RowFacts], stamps: Sequence[Optional[float]]) -> None:
@@ -75,19 +76,25 @@ class _FileTimes:
             self.holds, self._written = False, []
             return
         written, stamped = np.asarray(files, dtype=float), np.asarray(stamps, dtype=float)
+        exposures = [fact.exposure_s or 0.0 for fact in facts]
         if self._written:  # (the rows before: their last file time and stamp)
             written, stamped = np.r_[self._written[-1], written], np.r_[self._stamp, stamped]
-        if np.any(np.diff(written) < 0):
+            exposures.insert(0, self._exposure)
+        self._exposure = exposures[-1]
+        gaps, ticks = np.diff(written), np.diff(stamped)
+        minimum = np.minimum(exposures[1:], exposures[:-1])
+        if np.any(gaps <= 0) or np.any(ticks < 0) or np.any(gaps + 1e-6 < minimum):
             self.holds, self._written = False, []
             return
-        self._tie = self._tie or bool(np.any(np.diff(stamped) == 0))
+        self._tie = self._tie or bool(np.any(ticks == 0))
+        self._advanced = self._advanced or bool(np.any(ticks > 0))
         offsets = np.asarray(files, dtype=float) - np.asarray(stamps, dtype=float)
         self._low, self._high = min(self._low, float(offsets.min())), max(self._high, float(offsets.max()))
         self._written.extend(files)
         self._stamp = stamps[-1]
 
     def times(self) -> Optional[np.ndarray]:
-        if not (self.holds and self._tie) or float(self._high - self._low) > FILE_TIME_AGREEMENT_S:
+        if not (self.holds and self._tie and self._advanced) or float(self._high - self._low) > FILE_TIME_AGREEMENT_S:
             return None
         written = np.asarray(self._written, dtype=float)
         times = written - written[0]

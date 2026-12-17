@@ -38,7 +38,7 @@ from ...domain.models import (
     ConversionResult,
     InputSource,
 )
-from ...domain.rules import build_jobs, convert_dtype
+from ...domain.rules import build_jobs, convert_dtype, values_kept
 
 NO_IMAGE = "{name} holds no detector image."
 WRITER_FORMATS = {"NumPy": "npy", "HDF5": "hdf5", "TIFF": "tiff", "CBF": "cbf", "EDF": "edf"}
@@ -59,6 +59,29 @@ def _json_safe(value: Any) -> Any:
     if isinstance(value, (str, int, float, bool)) or value is None:
         return value
     return str(value)
+
+
+def _record_paths(folder: Path) -> tuple[Path, Path]:
+    """The report and combined metadata share an unused number, even after a partial run."""
+    index = 0
+    while True:
+        suffix = f"_{index:03d}" if index else ""
+        report = folder / f"conversion_report{suffix}.json"
+        metadata = folder / f"conversion_metadata{suffix}.json"
+        if not any(path.exists() or path.is_symlink() for path in (report, metadata)):
+            return report, metadata
+        index += 1
+
+
+def _write_record(path: Path, data: Any) -> None:
+    text = json.dumps(data, indent=2, ensure_ascii=False)
+    stream = path.open("x", encoding="utf-8")
+    try:
+        with stream:
+            stream.write(text)
+    except OSError:
+        path.unlink(missing_ok=True)
+        raise
 
 
 def discard_failed_output(path: Path, was_there: bool) -> None:
@@ -240,17 +263,20 @@ class LocalConversionExecutor:
         destination.mkdir(parents=True, exist_ok=True)
         sources = list(request.sources)
         planning_options = replace(options, destination=str(destination))
-        jobs = build_jobs(
-            sources,
-            planning_options,
-            output_exists=lambda candidate: Path(candidate).exists(),
-        )
+        per_frame = options.write_sidecar and not options.single_metadata_file and not options.container
+
+        def occupied(candidate: str) -> bool:
+            image = Path(candidate)
+            paths = (image, image.with_suffix(".json")) if per_frame else (image,)
+            return any(path.exists() or path.is_symlink() for path in paths)
+
+        jobs = build_jobs(sources, planning_options, output_exists=occupied)
         report = ConversionResult(started_at=time.time())
         metadata_records: list[dict[str, Any]] = []
         container: h5py.File | None = None
         try:
             if options.container and jobs:
-                container = h5py.File(jobs[0].output_path, "w")
+                container = h5py.File(jobs[0].output_path, "x")
                 container.attrs["NX_class"] = "NXroot"
                 container.create_group("entry").attrs["NX_class"] = "NXentry"
             for position, job in enumerate(jobs, start=1):
@@ -273,6 +299,7 @@ class LocalConversionExecutor:
                         {
                             "source": job.source.path,
                             "frame_number": job.frame_index + 1,
+                            "data_mode": options.data_mode,
                             "output": job.output_path,
                             "shape": list(frame.data.shape),
                             "dtype": str(frame.data.dtype),
@@ -281,22 +308,32 @@ class LocalConversionExecutor:
                         }
                     )
                     if container is not None:
+                        metadata["output_dataset"] = f"/entry/data/image_{position:06d}"
                         self._write_container_frame(container, frame.data, metadata, position, options, frame.invalid)
                     else:
-                        self._write_frame(Path(job.output_path), frame.data, metadata, options, frame.invalid)
+                        image = Path(job.output_path)
+                        if per_frame:
+                            _write_record(image.with_suffix(".json"), metadata)
+                        try:
+                            self._write_frame(image, frame.data, metadata, options, frame.invalid)
+                        except Exception:
+                            if per_frame:
+                                image.with_suffix(".json").unlink(missing_ok=True)
+                            raise
                     metadata_records.append(metadata)
                     report.succeeded.append(
                         {
                             "source": job.source.path,
                             "frame": job.frame_index + 1,
                             "output": job.output_path,
+                            **({"output_dataset": metadata["output_dataset"]} if container is not None else {}),
+                            **({"written_dtype": frame.data.dtype.name}
+                               if container is None and options.output_format == "TIFF" else {}),
+                            **({"tiff_readback": "verified"} if container is None and options.output_format == "TIFF"
+                               and options.data_mode == "original" else {}),
+                            "values": values_kept(frame.data.dtype, options.output_format, options.data_mode),
                         }
                     )
-                    if options.write_sidecar and not options.single_metadata_file and container is None:
-                        Path(job.output_path).with_suffix(".json").write_text(
-                            json.dumps(metadata, indent=2, ensure_ascii=False),
-                            encoding="utf-8",
-                        )
                 except Exception as exc:
                     job.source.status = "Failed"
                     job.source.error = str(exc)
@@ -312,24 +349,19 @@ class LocalConversionExecutor:
         finally:
             if container is not None:
                 container.close()
+                if not report.succeeded:
+                    Path(jobs[0].output_path).unlink(missing_ok=True)
 
-        if options.write_sidecar and options.single_metadata_file and metadata_records:
-            metadata_path = destination / "conversion_metadata.json"
-            metadata_path.write_text(
-                json.dumps(metadata_records, indent=2, ensure_ascii=False),
-                encoding="utf-8",
-            )
+        report_path, metadata_path = _record_paths(destination)
+        if options.write_sidecar and (options.single_metadata_file or options.container) and metadata_records:
+            _write_record(metadata_path, metadata_records)
         failed_sources = {item["source"] for item in report.failed}
         for source in sources:
             if source.included and source.path not in failed_sources:
                 source.status = "Cancelled" if report.cancelled else "Completed"
         report.finished_at = time.time()
-        report_path = destination / "conversion_report.json"
         report.report_path = str(report_path)
-        report_path.write_text(
-            json.dumps({"software_version": SOFTWARE, **report.as_dict()}, indent=2, ensure_ascii=False),
-            encoding="utf-8",
-        )
+        _write_record(report_path, {"software_version": SOFTWARE, **report.as_dict()})
         return report
 
     @staticmethod
@@ -368,6 +400,13 @@ class LocalConversionExecutor:
             # (The shared writer keeps the record of a CBF or EDF frame as ASCII JSON: it reads back exactly;
             # an HDF5 file gets the pixels without data in its NeXus pixel_mask.)
             write_frame(path, data, fmt, kept, invalid=invalid)
+            if fmt == "tiff" and options.data_mode == "original":
+                # Compare the stored samples to the actual output array, including integer gap codes.
+                import fabio
+                with fabio.open(str(path)) as saved:
+                    if (saved.data is None or saved.data.dtype.name != data.dtype.name
+                            or not np.array_equal(saved.data, data, equal_nan=True)):
+                        raise ValueError("TIFF verification failed. Check the data type and pixel values.")
         except Exception:
             discard_failed_output(path, was_there)
             raise

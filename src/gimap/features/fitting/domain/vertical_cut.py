@@ -36,7 +36,7 @@ import numpy as np
 
 from . import model_library
 from .cut_model import sizes
-from .cut_model.shapes import disc_amplitude, sphere_amplitude, upright_axial_amplitude
+from .cut_model.shapes import disc_amplitude, sphere_amplitude, squared_modulus, upright_axial_amplitude
 from .cut_model.structure import paracrystal
 
 FAMILIES = ("sphere", "vertical_cylinder")
@@ -162,9 +162,9 @@ def cylinder_averages(q_parallel: float, coefficients, wave, law: str, radius: f
     coh = np.empty(points) if coherent else None
     for cols in _blocks(heights.size, points):
         amplitude = upright_axial_amplitude(heights, coefficients[:, cols], wave[:, cols])
-        form[cols] = radial_sq * (h2 @ (np.abs(amplitude) ** 2)) / h2.sum()
+        form[cols] = radial_sq * (h2 @ squared_modulus(amplitude)) / h2.sum()
         if coherent:
-            coh[cols] = radial**2 * np.abs((h_weights * heights) @ amplitude) ** 2 / h2.sum()
+            coh[cols] = radial**2 * squared_modulus((h_weights * heights) @ amplitude) / h2.sum()
     return form, coh
 
 

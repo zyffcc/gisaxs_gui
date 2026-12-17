@@ -39,6 +39,9 @@ class SemExtractionSettings:
     max_area_px: int | None = None
     min_circularity: float = 0.0
     exclude_border: bool = True
+    exclude_scale_bar: bool = True
+    """Objects whose box meets the region about a scale bar measured on the image (``scale_bar_region``) are
+    excluded: the bar and the digits of its label are not particles."""
     split_touching: bool = False
     peak_min_distance_px: int = 3
     method: str = "threshold"
@@ -50,6 +53,10 @@ class SemExtractionSettings:
     overlap_threshold: float | None = None
     normalize_low: float = 1.0
     normalize_high: float = 99.8
+    calibration_source: str = "nm_per_pixel"
+    scale_bar_nm: float | None = None
+    scale_bar_pixels: float | None = None
+    scale_bar_endpoints_px: tuple[int, int, int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -77,6 +84,10 @@ class SemCsvSettings:
     nm_per_pixel: float | None = None
     skip_rows: int = 0
     delimiter: str = ","
+    calibration_source: str | None = None
+    scale_bar_nm: float | None = None
+    scale_bar_pixels: float | None = None
+    scale_bar_endpoints_px: tuple[int, int, int, int] | None = None
 
 
 @dataclass(frozen=True)

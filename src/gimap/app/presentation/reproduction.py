@@ -15,6 +15,7 @@ from .i18n import language_changed, tr, trf
 from .i18n.zh_automatic_replay import AUTOMATIC_REPLAY_ERRORS
 from .i18n.zh_reproduction import REPLAY_ERROR_TEMPLATES
 from .task_runner import TaskRunner
+from .question_box import ACCEPT, REJECT, ask_choice
 
 
 def reproduction_error_text(message):
@@ -79,8 +80,32 @@ class ReproductionProgress(QDialog):
         super().reject()
 
 
-def choose_record(parent, reproduce):
-    record = ask_open_json(parent, tr("Reproduce from Record"), file_filter=tr(JSON_FILTER))
+def _runtime_note(result):
+    recorded = result.get("recorded_runtime") or {}
+    current = result.get("runtime") or {}
+    changes = []
+    for key, name in (("scipy", "SciPy"), ("numpy", "NumPy"), ("python", "Python"),
+                      ("system", ""), ("machine", "")):
+        before, after = recorded.get(key), current.get(key)
+        if before and after and before != after:
+            changes.append(f"{name} {before} → {after}".strip())
+    return trf("Recorded → current environment: {changes}", changes=", ".join(changes)) if changes else ""
+
+
+def offer_record(parent, reproduce, path=None):
+    if path is not None:
+        answer = ask_choice(parent, tr("Reproduce from Record"),
+                            trf("Reproduce {name} in a separate folder?", name=Path(path).name),
+                            ((tr("Choose Folder…"), ACCEPT), (tr("Cancel"), REJECT)), default=0, escape=1,
+                            informative=tr("The current curves and model will stay open."))
+        if answer != 0:
+            return
+    return choose_record(parent, reproduce, path)
+
+
+def choose_record(parent, reproduce, record=None):
+    if record is None:
+        record = ask_open_json(parent, tr("Reproduce from Record"), file_filter=tr(JSON_FILTER))
     if not record:
         return
     folder = QFileDialog.getExistingDirectory(
@@ -102,5 +127,8 @@ def choose_record(parent, reproduce):
     identical = result["status"] == "identical"
     text = ("The reproduced values are bitwise identical." if identical
             else "The reproduced values differ. See comparison.json for details.")
-    show_toast(parent, tr(text), level="ok" if identical else "warning",
+    note = _runtime_note(result)
+    message = tr(text) + ("\n" + note if note else "")
+    show_toast(parent, message, level="ok" if identical else "warning",
+               timeout_ms=10000 if note else None,
                action=(tr("Open Folder"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(result["output_dir"])))))

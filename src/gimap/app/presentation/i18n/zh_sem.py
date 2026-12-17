@@ -1,6 +1,28 @@
 """Chinese interface texts for independent SEM particle measurements and comparison."""
 
 SEM_ZH = {
+    "Measure horizontal scale bar…": "在图上量水平比例尺…",
+    "Measure horizontal scale bar": "测量水平比例尺",
+    "Click both outer ends of the horizontal bar. Zoom with the wheel. Adjust x by one pixel with the arrows.":
+        "依次点击水平比例尺两端的外边缘。滚轮缩放，用箭头逐像素微调 x。",
+    "Known length (nm)": "实际长度 (nm)",
+    "Start x (px)": "起点 x (px)",
+    "End x (px)": "终点 x (px)",
+    "Click the first end on the image.": "请在图上点击第一端。",
+    "Click the other end. Only horizontal distance is measured.": "请点击另一端。只测水平方向的长度。",
+    "The ends must have different x coordinates.": "两端的 x 坐标必须不同。",
+    "{pixels} px · Enter the known length in nm.": "{pixels} px · 请填入已知的实际长度 (nm)。",
+    "{pixels} px · {scale} nm/pixel · Check both ends. Exclude the bar and text from the image ROI.":
+        "{pixels} px · {scale} nm/像素 · 请核对两端，并在图像 ROI 中排除比例尺和文字。",
+    "Use this scale": "使用此标尺",
+    "Fit whole image": "显示整张图",
+    "Pick again": "重新选点",
+    "Drop one image at a time for SEM particle analysis.": "进行 SEM 粒径分析时，请每次只拖入一张图像。",
+    "SEM is busy. The image was not replaced.": "SEM 任务正在运行，未替换图像。",
+    "Kept": "保留",
+    "Excluded": "已排除",
+    "Invalid calibration. Enter a positive number without units, e.g. {example}.":
+        "标尺无效。请输入不带单位的正数，例如 {example}。",
     "General pretrained nuclei models are not validated for SEM. Review particle boundaries before using size statistics.":
         "通用细胞核预训练模型尚未针对 SEM 验证。使用粒径统计前请检查颗粒边界。",
     "Particle detection": "颗粒检测方法",
@@ -87,6 +109,12 @@ SEM_ZH = {
     "Minimum circularity": "最小圆度",
     "No upper limit": "不设上限",
     "Exclude particles touching the ROI boundary": "排除接触 ROI 边界的颗粒",
+    "Exclude objects at the measured scale bar and its label": "排除测量过的比例尺及其文字处的物体",
+    "After Measure horizontal scale bar…: objects within 30 % of the bar's length above or below it (and 5 % "
+    "beyond its ends) are excluded with the reason at_scale_bar. A round object the size of the particles "
+    "elsewhere that does not touch the bar is kept. Untick when particles lie on the bar.":
+        "用“在图上量水平比例尺…”量过比例尺后：比例尺上下各 30 % 比例尺长度（两端外 5 %）以内的物体会被排除，原因记为“位于比例尺处”。"
+        "不碰到比例尺、又圆又和别处颗粒一样大的物体仍保留。比例尺上确有颗粒时取消勾选。",
     "Split touching particles (watershed)": "分开接触颗粒（分水岭）",
     "Watershed peak distance (px)": "分水岭峰最小间距 (px)",
     "Use image ROI (pixel edges)": "使用图像 ROI（像素边界）",
@@ -138,6 +166,8 @@ SEM_ZH = {
     "Reading SEM image…": "正在读取 SEM 图像…",
     "SEM image loaded: {width} × {height} pixels. Enter its calibration before extraction.":
         "已读取 SEM 图像：{width} × {height} 像素。提取前请输入图像标尺。",
+    "Image calibration: {scale} nm/pixel. Check the scale before extraction.":
+        "图像标尺为 {scale} nm/像素。提取前请核对标尺。",
     "Reading CSV columns…": "正在读取 CSV 列名…",
     "CSV loaded. Select a size column, its quantity, and its unit.": "已读取 CSV。请选择粒径列、半径或直径，以及单位。",
     "Select the CSV column containing particle sizes.": "请选择包含粒径数值的 CSV 列。",
@@ -149,6 +179,8 @@ SEM_ZH = {
     "No particles passed the filters. Review the outlines, threshold, and image ROI.":
         "没有颗粒通过筛选。请检查分割轮廓、阈值和图像 ROI。",
     "{accepted} accepted / {total} measured particles": "保留 {accepted} 个 / 共测量 {total} 个颗粒",
+    "R = {mean} ± {sd} nm (mean ± standard deviation of {n} particles: their spread), median {median} nm":
+        "R = {mean} ± {sd} nm（{n} 个颗粒的平均值 ± 标准差，即尺寸的分散），中位数 {median} nm",
     "R is the equivalent-circle radius. Original measurements and every comparison setting are included in the export.":
         "R 为面积等效圆半径。导出结果包含原始测量值和全部比较设置。",
     "Updating particle-size distribution…": "正在更新粒径分布…",
@@ -178,6 +210,7 @@ SEM_ZH = {
     "Probability per bin": "每个分箱的概率",
     "Prediction": "预测",
     "touches_roi_border": "接触 ROI 边界",
+    "at_scale_bar": "位于比例尺处",
     "area_below_minimum": "面积小于下限",
     "area_above_maximum": "面积大于上限",
     "circularity_below_minimum": "圆度小于下限",

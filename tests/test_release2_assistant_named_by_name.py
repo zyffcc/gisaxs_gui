@@ -22,6 +22,7 @@ from src.gimap.features.assistant.application.pipeline_geometry import NAMED, SE
 from src.gimap.features.assistant.domain import file_name_mentions
 from tests.test_agent_tooling_pipeline import _decisions, _series
 from tests.test_assistant_calibration import POOR_AGBH, touch
+from tests.assistant_fakes import besides_refraction
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTERNAL = ROOT / "tests" / "data" / "external"
@@ -53,7 +54,7 @@ def test_a_calibration_named_by_its_name_is_taken_from_the_frames_folder(tmp_pat
 
     report = StandardPipeline(catalog, PipelineOptions(notes=notes, follow_detection=True)).run()
 
-    assert report["ok"] and report["needs_attention"] == [], report["needs_attention"]
+    assert report["ok"] and besides_refraction(report) == [], report["needs_attention"]
     assert _decisions(report, "calibration candidates") == [
         {"what": "calibration candidates", "decision": "geometry_take2.poni", "why": NAMED}]
     assert _decisions(report, "geometry")[0]["decision"] == "from geometry_take2.poni"

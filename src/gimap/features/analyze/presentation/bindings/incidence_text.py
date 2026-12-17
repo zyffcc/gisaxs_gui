@@ -1,7 +1,10 @@
 """Display frame-derived incidence and its comparison with the angle entered in Analyze."""
 
 from src.gimap.app.presentation.i18n import tr, trf
+from src.gimap.shared.geometry.incidence_support import corroborated, leading_feature, supporting_features
 from src.gimap.shared.numbers import format_number
+
+FEATURE_WORDS = {"specular": "the specular-like spot", "horizon": "the shadow edge", "yoneda": "the Yoneda band"}
 
 
 def measured_incidence(record):
@@ -38,6 +41,13 @@ def incidence_text(record, kind):
     if decision == "disagreement":
         observed.append(trf("Using measured αi. The reference ({value}°) differs by more than 3σ.",
                             value=f"{reference:g}"))
+    elif decision == "uncorroborated":
+        observed.append(trf("Using reference αi ({value}°). The measurement differs by more than 3σ but rests on "
+                            "{feature} alone. If the logbook agrees, use it: Review αi ▸ Use frame αi.",
+                            value=f"{reference:g}", feature=tr(FEATURE_WORDS.get(_alone(record, reference), "one feature"))))
+    elif decision == "measured" and not corroborated(record):
+        observed.append(trf("The measured αi supplies the missing angle from {feature} alone. Check it against the logbook.",
+                            feature=tr(FEATURE_WORDS.get(_alone(record, None), "one feature"))))
     elif decision == "agreement":
         observed.append(trf("Using reference αi ({value}°), within 3σ of the measurement.", value=f"{reference:g}"))
     elif decision == "user_override":
@@ -47,3 +57,9 @@ def incidence_text(record, kind):
         else:
             observed.append(tr("Using the entered αi."))
     return "\n".join(observed)
+
+
+def _alone(record, reference):
+    """The one feature a frame estimate rests on: the one that resolves it, else the one with most of its weight."""
+    supporting = supporting_features(record, reference)
+    return supporting[0] if supporting else leading_feature(record)

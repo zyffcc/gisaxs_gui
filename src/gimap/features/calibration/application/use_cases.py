@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -100,6 +102,35 @@ class ExportCalibration:
 
     def __call__(self, result: CalibrationResult, path: str | Path) -> None:
         self.storage.save(result, path)
+        if result.selected_candidate.manually_adjusted and Path(path).suffix.lower() != ".poni":
+            # Check the small record only, without reloading the detector image or changing the active fit.
+            saved = self.storage.load(path)
+            if _as_saved(saved) != _as_saved(result):
+                Path(path).unlink(missing_ok=True)  # never leave a record that does not say what was selected
+                raise ValueError(READBACK_DIFFERS)
+
+
+READBACK_DIFFERS = "The saved calibration differs from the selected geometry, so the file was removed. Export again."
+
+
+def _as_saved(result: CalibrationResult) -> str:
+    """What the read-back check compares, as JSON text with an unset statistic (NaN, written as null) as null: a
+    dataclass comparison finds NaN unequal to itself, and never equal to the null read back."""
+    return json.dumps(_unset_as_none([
+        [candidate.to_dict() for candidate in (result.selected_candidate, *result.candidates)],
+        result.image_sha256, result.to_dict()["metadata"]["manual_geometry"],
+        result.pixel_size_x_m, result.pixel_size_y_m, result.wavelength_angstrom,
+    ]), sort_keys=True, default=str)
+
+
+def _unset_as_none(value):
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {key: _unset_as_none(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_unset_as_none(item) for item in value]
+    return value
 
 
 @dataclass(frozen=True)
@@ -110,7 +141,9 @@ class ImportCalibration:
     def __call__(self, path: str | Path, *, summed: bool = False) -> ImportedCalibration:
         """The saved result and, when its file is still there, the image it was made on. For a calibration
         made on summed frames that is the first of them unless ``summed`` (see ``source_image``)."""
-        result = self.storage.load(path)
+        return self.with_image(self.storage.load(path), summed=summed)
+
+    def with_image(self, result: CalibrationResult, *, summed: bool) -> ImportedCalibration:
         image = self.source_image(result, summed=summed) if self.images.exists(result.source_image) else None
         if image is not None and "image_shape" not in result.metadata:
             # Calibrations saved before the frame shape was recorded.

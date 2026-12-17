@@ -11,9 +11,9 @@ import numpy as np
 from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile
 from src.gimap.shared.geometry.detector_tilt import FlatDetectorError
 
-from ..domain import BadPixels, Corrections, GisaxsCutSettings, GiwaxsSettings, NormalisationUse, Reduction
+from ..domain import GISAXS, GIWAXS, BadPixels, Corrections, GisaxsCutSettings, GiwaxsSettings, NormalisationUse, Reduction
 from .flat_field import FlatFieldUse
-from .incidence_record import same_measurement_frame, selected_incidence_record
+from .incidence_record import nominal_incidence, same_measurement_frame, selected_incidence_record
 
 AUTO = "auto"
 MODES = (AUTO, "gisaxs", "giwaxs", "transmission")
@@ -71,6 +71,9 @@ class AnalysisRequest:
     """Critical angle of the material producing the Yoneda band, independent of film refraction."""
     yoneda_material: Optional[str] = None
 
+    batch_poni: Optional[Path] = None
+    """Explicit folder selection, used by this batch only. Never resolve a substitute profile."""
+
     def with_scoped_roll(self) -> AnalysisRequest:
         """Match frame-specific measurements before applying a request to another frame or sum."""
         result = self
@@ -120,6 +123,11 @@ class GeometryResolution:
     """The profile picked by hand when it was not used because it is for frames of another size (another
     detector): a frame never takes the geometry of another detector without being told to."""
     refused_shape: Optional[tuple[int, int]] = None
+    held_profile: Optional[str] = None
+    """A matched profile read from a calibration file that was not used because it was confirmed for frames of
+    other folders only (``InstrumentProfile.confirmed_for``): one click confirms it for this folder."""
+    held_folders: tuple[str, ...] = ()
+    """The folders ``held_profile`` was confirmed for."""
 
 
 @dataclass(frozen=True)
@@ -181,6 +189,33 @@ class FrameAnalysis:
     """Paths and digests of the inputs to the pixel corrections."""
     geometry_files: dict = field(default_factory=dict)
     """Calibration file read for this frame, when its geometry came from a sibling .poni."""
+
+    batch_suffix: str = ""
+    """In a batch, what tells this source's output names and labels from another source's of the same name
+    (``batch_names.source_suffixes``). The source path and its metadata stay as they are."""
+    added_geometry_headers: tuple = ()
+    """Distance (mm) and wavelength (Å) of each added frame, in sum order."""
+
+    @property
+    def user_mask_coverage(self) -> Optional[dict[str, int]]:
+        """Combined user mask at its actual place in preprocessing, before the gap guard."""
+        mask = self.drawn_mask
+        if mask is None:
+            return None
+        raw = self.raw_valid if self.raw_valid is not None else self.valid
+        usable = raw if self.bad_pixels is None else raw & ~self.bad_pixels.mask
+        marked = int(np.count_nonzero(mask))
+        added = int(np.count_nonzero(mask & usable))
+        before = int(raw.size - np.count_nonzero(usable))
+        return {"marked": marked, "already_excluded": marked - added, "newly_excluded": added,
+                "excluded_before": before, "excluded_after": before + added}
+
+    @property
+    def incidence_preview(self) -> bool:
+        """A missing angle fell back to zero. A recorded or explicitly entered zero is different."""
+        return (self.kind in (GISAXS, GIWAXS) and self.geometry is not None
+                and self.geometry.incidence_deg == 0 and nominal_incidence(self)[0] is None
+                and (self.incidence_measurement or {}).get("applied_deg") is None)
 
     @property
     def incidence_measurement(self) -> Optional[dict]:

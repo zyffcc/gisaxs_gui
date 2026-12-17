@@ -38,12 +38,15 @@ ASSISTANT_RUNTIME_ZH = {
     "The lattice spacing of this reflection: d = 2π / q.": "这条衍射对应的晶面间距：d = 2π / q。",
     "The width of the fitted peak (full width at half maximum). It includes the instrument's broadening.":
         "拟合峰的宽度（半高全宽），其中包含仪器展宽。",
-    "Whether this is a crystal peak: spikes (one hot pixel, a streak or a flat-topped box from one detector row), broad halos (amorphous order) and weak peaks are flagged.":
-        "是否为晶体峰：尖峰（单个热像素、条纹或探测器某一行造成的平顶方块）、宽的晕环（非晶有序）和弱峰都会被标出。",
     "Scherrer: L = 2π·0.9 / FWHM. The instrument's broadening is not removed, so it is a lower bound (≥) of the crystallite size.":
         "Scherrer：L = 2π·0.9 / FWHM。没有扣除仪器展宽，因此它是晶粒尺寸的下限（≥）。",
-    "The net intensity per pixel at this q in the out-of-plane sector (χ ≈ 0°, along the surface normal) compared with the in-plane sector (χ ≈ ±90°).":
-        "在这个 q 处，面外扇区（χ ≈ 0°，沿表面法线）与面内扇区（χ ≈ ±90°）每像素净强度的比较。",
+    "The net intensity per pixel at this q in the out-of-plane sector (χ ≈ 0°, along the surface normal) compared "
+    "with the in-plane sector (χ ≈ ±90°). OOP: mainly out-of-plane; IP: mainly in-plane; both: alike in the two; "
+    "OOP* or IP*: only that sector could be measured (the other is shadowed or off the detector), so nothing is "
+    "compared; neither: seen in neither sector; n/a: not measured at this q, or the sectors cannot be compared.":
+        "在这个 q 处，面外扇区（χ ≈ 0°，沿表面法线）与面内扇区（χ ≈ ±90°）每像素净强度的比较。OOP：主要在面外；IP：主要在面内；"
+        "两者：两个扇区相近；OOP* 或 IP*：只有这个扇区测得到（另一个被遮挡或不在探测器上），无法比较；均未见：两个扇区都没看到；"
+        "未定：这个 q 处没有测到，或两个扇区无法比较。",
     "mainly out-of-plane": "主要在面外",
     "mainly in-plane": "主要在面内",
     "both sectors (no strong preference)": "两个扇区都有（无明显偏好）",

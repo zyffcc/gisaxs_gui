@@ -24,7 +24,7 @@ class RingEvidence:
     supporting_sectors: int
     match: MatchedRing | None
     detector_radius_ranges_px: tuple[tuple[float, float], ...]
-    """Raw detector-pixel radii sampled at the peak, one interval per supporting sector."""
+    """Radii in the independent profile’s units sampled at the peak, one interval per supporting sector."""
     resolved_radial_match: MatchedRing | None = None
     """An independently resolved line whose neighbour leaves no room for background flanks."""
 
@@ -88,7 +88,7 @@ def _evidence(analysis, cx, cy, dx, dy, radii, nominal, index, q, window, flank)
         shift = float(np.median(shifts[significant] * nominal / local_radius[significant]))
         match = MatchedRing(index, q, nominal + shift, nominal, shift,
                             float(np.median(height[significant])), n_found / N_SECTORS)
-        # A circular profile measures detector pixels, even on a tilted or non-square detector.
+        # Use the same radial units as the independent profile, also for tilted detectors.
         # Keep the span of each measured arc, excluding rays that missed the detector or a module.
         sectors = np.flatnonzero(significant)
         peak_bins = argmax[sectors] + flank
@@ -102,7 +102,7 @@ def _evidence(analysis, cx, cy, dx, dy, radii, nominal, index, q, window, flank)
 
 def search_rings(
     analysis: AnalysisImage, candidate: CalibrationCandidate, standard: CalibrationStandard,
-    wavelength: float, px: float, py: float,
+    wavelength: float, px: float, py: float, *, profile_scale=(1., 1.),
 ) -> list[RingEvidence]:
     """Test each reachable standard line, including the already assigned lines.
 
@@ -114,12 +114,13 @@ def search_rings(
     params = (cx, cy, candidate.distance_mm, *np.radians([candidate.rot1_deg, candidate.rot2_deg]))
     geometry = _geometry(params, wavelength, px, py, math.radians(candidate.rot3_deg))
     angles = (np.arange(N_SECTORS * RAYS_PER_SECTOR) + 0.5) * (2 * np.pi / (N_SECTORS * RAYS_PER_SECTOR))
-    dx, dy = np.cos(angles), np.sin(angles)
+    sx, sy = profile_scale
+    dx, dy = np.cos(angles) / sx, np.sin(angles) / sy
     columns, up_rows = geometry.in_plane_axes()
     along, right, up = np.asarray(columns)[:, None] * (px * dx) - np.asarray(up_rows)[:, None] * (py * dy)
     transverse = np.hypot(right, up)
     rows, cols = analysis.signal.shape
-    reach = np.hypot(max(abs(cx), abs(cols - 1 - cx)), max(abs(cy), abs(rows - 1 - cy)))
+    reach = np.hypot(max(abs(cx), abs(cols - 1 - cx)) * sx, max(abs(cy), abs(rows - 1 - cy)) * sy)
     q_values = np.asarray(standard.q_values_inv_angstrom)
     ratios = q_values * wavelength / (4 * np.pi)
     indices = np.flatnonzero((ratios > 0) & (ratios < math.sin(np.pi / 4)))

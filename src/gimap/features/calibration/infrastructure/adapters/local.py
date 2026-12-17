@@ -136,7 +136,11 @@ class JsonCalibrationStorageAdapter:
 
     def load(self, path: str | Path) -> CalibrationResult:
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
-        if payload.get("format") != "gimap-geometry-calibration":
+        return self.decode(payload)
+
+    @staticmethod
+    def decode(payload: dict) -> CalibrationResult:
+        if not isinstance(payload, dict) or payload.get("format") != "gimap-geometry-calibration":
             raise ValueError("This file is not a GIMaP geometry calibration.")
         if int(payload.get("format_version", 0)) != 1:
             raise ValueError("Unsupported geometry calibration file version.")

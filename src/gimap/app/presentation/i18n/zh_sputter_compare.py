@@ -12,6 +12,15 @@ SPUTTER_COMPARE_ZH = {
     "the growth stages, for example the same metal on two polymers.":
         "把几条扫描的结果按沉积量并排比较：尺寸、覆盖率、膜厚和生长阶段，例如同一种金属在两种聚合物上。",
     "Compare Scans": "比较扫描",
+    "{name}: deposition times missing or inconsistent. Time curves omitted. Try Nominal deposit.":
+        "{name} 的沉积时间缺失或不一致，已略去该组时间曲线。可切换到名义沉积量。",
+    "Original scan windows only. Extra times excluded.": "仅比较原扫描时间窗，不含按需时间窗。",
+    "Open each result in Sputter for extra times. Export All saves on_demand.csv.":
+        "请在溅射中分别打开结果查看按需时间窗。全部导出时另存为 on_demand.csv。",
+    "{name}: {n} excluded (scan time in s: {times}).": "{name} 未纳入 {n} 个按需窗（采集开始后 {times} 秒）。",
+    "{name}: unmatched report, direct readings omitted.": "{name} 的报告与时间窗不符，已略去图样直接读数。",
+    "{name}: poor fits in {n} original windows. Check the patterns.": "{name} 原报告中有 {n} 个时间窗拟合较差，请核对图样。",
+    "No curves on this axis. Check the scan records.": "该横轴下没有可用曲线，请核对扫描记录。",
     "Nominal deposit": "名义沉积量",
     "Time": "时间",
     "Each line is the solution shown of each window (as chosen on the main screen); the film thickness, the grain "
@@ -35,7 +44,9 @@ SPUTTER_COMPARE_ZH = {
     "Write the curves and the growth table (CSV) and the plots (PNG, PDF) into a folder.":
         "把曲线和生长表（CSV）以及图（PNG、PDF）写进一个文件夹。",
     # -- behaviour (compare_dialog.py) -------------------------------------------------------------------------------
-    "Comparison written to {folder}": "比较结果已写入 {folder}",
+    "Saved {count} files for {axis} in {folder}": "已保存 {count} 个文件，横轴为{axis}，位置 {folder}",
+    "Could not save the comparison. Check the destination and free space. {error}":
+        "无法保存比较结果。请检查保存位置和剩余空间。{error}",
     "Tick at least one result to export.": "至少勾选一个结果才能导出。",
     "Unit": "单位",
     "Add the Folder of a Result": "添加一个结果文件夹",

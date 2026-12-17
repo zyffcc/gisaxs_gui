@@ -21,6 +21,7 @@ from typing import Optional
 from src.gimap.app.presentation.i18n import tr
 from src.gimap.shared.numbers import format_number
 
+from ..application.geometry_checks import conflict_lines
 from ..application import (
     FIT_MODEL,
     FIT_NONE,
@@ -59,6 +60,7 @@ from ..application import (
     run_frame_job,
     written_kinds,
 )
+from ..application.batch_names import source_suffixes
 from ..application.peak_reproduction import fit_recorded_peaks
 
 BATCH_SECTION = "analyze_batch"
@@ -152,10 +154,15 @@ class BatchModelMixin:
 
     # -- one frame of a batch ------------------------------------------------------------
 
+    def batch_suffixes(self):
+        """The sources whose output names would be the same, with what tells them apart (``source_suffixes``)."""
+        return source_suffixes(self.state.files, self.describe)
+
     def start_batch(self, destination: Path, choices: BatchChoices, stem: str, series=None,
                     live_key: Optional[str] = None) -> "BatchRun":
         """The state of one batch (its frames are then run with ``run_job`` and folded in order)."""
         run = BatchRun(choices=choices, destination=Path(destination), stem=stem, series=series, live_key=live_key)
+        run.suffixes = self.batch_suffixes()
         if choices.fit != FIT_NONE:
             run.fit_table = FitTable(choices.fit)
             if choices.fit == FIT_PEAKS:  # Predict parameters needs no start: every frame from its own data
@@ -169,6 +176,8 @@ class BatchModelMixin:
         its place among the listed frames, from 1."""
         return FrameJob(
             index=int(index), request=request, choices=run.choices, destination=run.destination,
+            folder_source=run.folder_sources.get(request.path.parent),
+            batch_suffix=run.suffixes.get(request.path, ""),
             series=run.series, series_factor=run.series_state.get("factor"), live_key=run.live_key,
             display=run.display, number=number, series_spool=self.series_spool if run.live_key else None,
         )
@@ -230,8 +239,21 @@ class BatchModelMixin:
             run.replay_records.append(outcome.metadata)
         if run.fit_table is not None:
             written.extend(self._fit_outcome(outcome, run))
+        if run.folder_sources and outcome.metadata:
+            profile = outcome.metadata.get("instrument_profile") or {}
+            ref = profile.get("poni_reference") or {}
+            run.frame_conditions.append({
+                "frame": label, "number": outcome.number, "source_file": outcome.metadata.get("source_file"),
+                "frame_index": outcome.metadata.get("frame_index"),
+                "incidence_deg": (outcome.metadata.get("geometry") or {}).get("incidence_deg"),
+                "incidence_source": (outcome.metadata.get("geometry_resolution") or {}).get("nominal_incidence_source"),
+                "poni": ref.get("path"), "poni_sha256": ref.get("sha256"),
+                "distance_mm": (float(outcome.metadata["geometry"]["distance_m"]) * 1000
+                                if (outcome.metadata.get("geometry") or {}).get("distance_m") is not None else None),
+            })
         run.frames.append(label)
         run.numbers.append(outcome.number)
+        run.header_checks.append((outcome.number or outcome.index + 1, outcome.header_checks))
         run.sums.append(int(outcome.summed or 1))
         run.cuts.append({"frame": label, **(outcome.cuts or {})})
         run.written.extend(written)  # every file of the batch goes into its record
@@ -328,7 +350,7 @@ class BatchModelMixin:
     def _table_notes(self, run: "BatchRun") -> list[str]:
         """What a table of every frame must say besides its numbers: a batch that was stopped, the frames that
         failed (their columns are missing), sums of different sizes (their intensities are not alike)."""
-        notes = []
+        notes = conflict_lines(run.header_checks)
         requested = run.requested or len(run.frames) + len(run.failed)
         if run.stopped or run.write_error:
             notes.append(f"the batch ended early: {len(run.frames)} of {requested} frames are here")
@@ -425,17 +447,18 @@ class BatchModelMixin:
             export=export.to_dict() if export is not None else None,
         )
 
-    def apply_settings(self, settings: AnalyzeSettings) -> list[str]:
+    def apply_settings(self, settings: AnalyzeSettings, *, project=False) -> list[str]:
         """Use a loaded set-up; returns what could not be taken over (missing files, a new profile)."""
-        notes: list[str] = []
+        from .embedded_geometry import embedded_geometry
+
+        settings, notice = embedded_geometry(settings, self._profiles, project=project)
+        notes = [notice] if notice else []
         name = settings.profile_name
         if name and self._profiles is not None and self._profiles.find(name) is None:
-            if settings.profile is not None:
-                self._profiles.save(replace(settings.profile, name=name))
-                notes.append(f"Instrument profile “{name}” added from the settings file.")
-            else:
-                notes.append(f"Instrument profile “{name}” is not here: the geometry is matched automatically.")
-                name = None
+            notes.append(f"Instrument profile “{name}” is not here: the geometry is matched automatically.")
+            name = None
+        self._settings_geometry = None
+        self.state.forced_shapes = ()  # a previous "Use Anyway" does not validate this calibration
         corrections = settings.corrections
         for label, key in (("Mask file", "mask_path"), ("Background frame", "background_path"),
                            ("Flat-field file", "flat_field_path"), ("Dark frame", "dark_path")):

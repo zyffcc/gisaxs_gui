@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
+CHOSEN = "chosen for this curve"
 FROM_FILE = "stated in the file"
 FROM_SETTING = "not stated in the file: the setting for files without one"
 FROM_FRAME = "cut from a detector frame as Analyze cuts it"
@@ -30,4 +31,4 @@ def q_unit_read(stated_unit: Optional[Callable], path, setting: str) -> tuple[st
     return (setting, FROM_SETTING) if stated is None else (stated, FROM_FILE)
 
 
-__all__ = ["FROM_FILE", "FROM_FRAME", "FROM_REQUEST", "FROM_SETTING", "q_unit_read"]
+__all__ = ["CHOSEN", "FROM_FILE", "FROM_FRAME", "FROM_REQUEST", "FROM_SETTING", "q_unit_read"]

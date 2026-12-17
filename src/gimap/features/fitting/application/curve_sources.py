@@ -7,8 +7,13 @@ from pathlib import Path
 import re
 from typing import Literal
 
+from src.gimap.shared.curve_roles import column_kind
+
 
 TableLayout = Literal["single", "shared_q"]
+
+POSITIONAL_COLUMNS = 3
+"""A table without a header, or with names that say nothing, is read by place (q, I, σ) up to this many columns."""
 
 
 @dataclass(frozen=True)
@@ -88,6 +93,18 @@ class CurveTablePreview:
     curve_roles: tuple[str, ...] = ()
     """An NXcanSAS file: what each curve is, ``data`` or ``model`` (empty: not said; a file of GIMaP's fits says it)."""
 
+    curve_units: tuple[str | None, ...] = ()
+    """Recognized Q units in SASdata group order, before conversion. None requires an explicit choice."""
+
+    cut_kind: str | None = None
+    """Explicit horizontal or vertical cut in an Analyze fitting input, independent of the file name."""
+
+    @property
+    def imported_units(self) -> tuple[str | None, ...]:
+        if self.curve_units:
+            return tuple(self.curve_units[i] for i in self.measured_curves)
+        return (self.unit,)
+
     @property
     def measured_curves(self) -> tuple[int, ...]:
         """The places of the measured curves of an NXcanSAS file: all of them, unless the file says which are models
@@ -96,6 +113,12 @@ class CurveTablePreview:
         if "model" not in roles:
             return tuple(range(len(self.curve_titles)))
         return tuple(index for index, role in enumerate(roles) if role != "model")
+
+    @property
+    def named_single(self) -> bool:
+        return (self.has_header and not self.curve_titles and len(self.q_columns) == 1
+                and len(self.intensity_columns) == 1 and len(self.uncertainty_columns) <= 1
+                and len(self.resolution_columns) <= 1)
 
     @property
     def allow_shared_q(self) -> bool:
@@ -128,6 +151,10 @@ def sources_from_table(preview: CurveTablePreview, layout: TableLayout):
     columns = range(1, preview.column_count) if layout == "shared_q" else (1,)
     sigma = 2 if layout == "single" and preview.column_count >= 3 else None
     q, dq = 0, None
+    if layout == "single" and preview.named_single and not unnamed_roles(preview):  # else by place, as shown
+        q = preview.q_columns[0]
+        columns = preview.intensity_columns
+        sigma = preview.uncertainty_columns[0] if preview.uncertainty_columns else None
     if preview.resolution_columns:
         if len(preview.resolution_columns) != 1:
             raise ValueError("Each curve must have one resolution column.")
@@ -169,6 +196,48 @@ def validate_columns(preview: CurveTablePreview, columns: ColumnMapping) -> None
                              "the named uncertainty column is elsewhere.")
         if columns.sigma in preview.intensity_columns:
             raise ValueError("An intensity column cannot be used as sigma. Choose Shared q or correct the column names.")
+
+
+def _number(text) -> float:
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return float(str(text).replace(",", "."))
+
+
+def sigma_plausible(preview: CurveTablePreview) -> bool:
+    """The third column of the first rows can be σ of the second: never negative, not larger than I in most rows."""
+    larger = counted = 0
+    for row in preview.sample_rows:
+        try:
+            intensity, sigma = _number(row[1]), _number(row[2])
+        except (IndexError, ValueError):
+            continue
+        if sigma < 0:
+            return False
+        if intensity > 0 and sigma == sigma:
+            counted += 1
+            larger += sigma > intensity
+    return 2 * larger <= counted
+
+
+def unnamed_roles(preview: CurveTablePreview) -> bool:
+    """A header of which a column read by place (the first three: q, I, σ) has a name that says nothing."""
+    if not preview.has_header or preview.curve_titles:
+        return False
+    return "unknown" in [column_kind(name) for name in preview.column_names[:POSITIONAL_COLUMNS]]
+
+
+def by_position(preview: CurveTablePreview) -> bool:
+    """A header whose names do not say every role is read by place, q, I [, σ], like a file without one: at most
+    three columns, the names it knows in their places (q first, I second, σ third), a third column that can be σ
+    (``sigma_plausible``). Otherwise the columns are to be chosen (``infrastructure/adapters/curve_columns.py``)."""
+    if not unnamed_roles(preview) or preview.column_count > POSITIONAL_COLUMNS:
+        return False
+    kinds = [column_kind(name) for name in preview.column_names]
+    if any(kind not in ("unknown", place) for kind, place in zip(kinds, ("q", "intensity", "sigma"))):
+        return False
+    return preview.column_count < 3 or sigma_plausible(preview)
 
 
 def source_record(token, *, verified_sha256=None) -> dict:

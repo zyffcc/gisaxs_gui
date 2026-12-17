@@ -55,7 +55,23 @@ def test_vertical_chi2_warning_uses_vertical_degrees_of_freedom():
     warning, = record["needs_attention"]
     assert "vertical reduced χ² of 3.04 (> 3)" in warning and "Physics and Methods §9.18" in warning
     on_limit = replace(result, curve_dof=(199, 20), curve_chi2=(100, 3))
-    assert joint.needs_attention(on_limit, specs) == []
+    horizontal, = joint.needs_attention(on_limit, specs)
+    assert horizontal[0] == joint.HORIZONTAL_WARNING  # vertical at the threshold is not flagged
+    assert not joint.needs_attention(replace(on_limit, curve_chi2=(9.95, 3)), specs)  # 9.95 × 200 / 199 = 10
+    for choice in ("poisson", "relative", "none"):
+        models = (replace(result.models[0], weighting=choice), result.models[1])
+        other = replace(on_limit, models=models)
+        assert not joint.needs_attention(other, specs)
+        assert joint.horizontal_review(other, 0)["status"] == "no_supplied_sigma"
+    missing = replace(on_limit, weightings=("log", "sigma"))
+    assert not joint.needs_attention(missing, specs)
+    for dof in (.9, 0, np.nan):
+        short = replace(on_limit, curve_dof=(dof, 20))
+        assert not joint.needs_attention(short, specs)
+        assert joint.horizontal_review(short, 0)["status"] == "insufficient_dof"
+    poor = replace(on_limit, curve_dof=(1., 20), curve_chi2=(0.05000000000001, 3))
+    assert joint.horizontal_review(poor, 0)["status"] == "poor"
+    assert joint.needs_attention(poor, specs)[0][1]["chi2"] != "10"
     log_fit = replace(result, weightings=("sigma", "relative"))
     assert joint.needs_attention(log_fit, specs) == []
     assert joint.HEIGHT_ASSUMPTION in record["model_assumptions"]

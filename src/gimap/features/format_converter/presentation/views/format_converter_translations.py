@@ -83,7 +83,7 @@ class FormatConverterTranslations:
         self.rangeLabel.setText(_translate("FormatConverterDialog", "Range:"))
         self.rangeToLabel.setText(_translate("FormatConverterDialog", "to"))
         self.customLabel.setText(_translate("FormatConverterDialog", "Custom:"))
-        self.custom_frames.setText(_translate("FormatConverterDialog", "1, 5, 8–20"))
+        self.custom_frames.setPlaceholderText(_translate("FormatConverterDialog", "1, 5, 8–20"))
         self.nthLabel.setText(_translate("FormatConverterDialog", "Every N:"))
         self.apply_frames.setText(_translate("FormatConverterDialog", "Apply selection"))
         self.formatPreviewTitle.setText(_translate("FormatConverterDialog", "Preview"))
@@ -114,7 +114,7 @@ class FormatConverterTranslations:
         self.hdf5_format_button.setProperty(
             "format_name", _translate("FormatConverterDialog", "HDF5")
         )
-        self.hdf5_format_button.setText(_translate("FormatConverterDialog", "HDF5"))
+        self.hdf5_format_button.setText(_translate("FormatConverterDialog", "HDF5 per frame"))
         self.numpy_format_button.setProperty(
             "format_name", _translate("FormatConverterDialog", "NumPy")
         )
@@ -143,7 +143,7 @@ class FormatConverterTranslations:
         self.formatOutputAdvancedDescription.setText(
             _translate(
                 "FormatConverterDialog",
-                "Data type conversion, metadata layout and container options.",
+                "Data type conversion and metadata options.",
             )
         )
         self.values_group.setTitle(
@@ -178,7 +178,6 @@ class FormatConverterTranslations:
         self.per_image_json.setText(
             _translate("FormatConverterDialog", "One JSON file beside each output image")
         )
-        self.advanced_group.setTitle(_translate("FormatConverterDialog", "Advanced"))
         self.container_check.setToolTip(
             _translate(
                 "FormatConverterDialog",
@@ -186,7 +185,7 @@ class FormatConverterTranslations:
             )
         )
         self.container_check.setText(
-            _translate("FormatConverterDialog", "Export as one NeXus/HDF5 container")
+            _translate("FormatConverterDialog", "Merge into one HDF5 file")
         )
         self.formatRunTitle.setText(_translate("FormatConverterDialog", "Run, Results & Export"))
         self.formatRunDescription.setText(

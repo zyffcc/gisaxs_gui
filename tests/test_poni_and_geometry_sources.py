@@ -163,6 +163,85 @@ def test_a_profile_saved_from_the_poni_beside_the_frames_wins_over_the_file(tmp_
     assert resolution.how == "matched" and resolution.geometry.beam_center_x_px == 11
 
 
+@pytest.mark.parametrize("source", [".poni loaded: {path}", "automatic analysis: north.poni [{path}]"])
+@pytest.mark.parametrize("case", ["external", "ambiguous", "other_only", "specific", "linked", "same", "rewritten", "legacy"])
+def test_a_calibration_file_is_matched_in_the_folders_it_was_confirmed_for(tmp_path, source, case):
+    """A profile read from a calibration file is matched for frames of its file's folder (and of folders it was
+    confirmed for); in another folder it is held back, offered in one click, and gives no αi to another file."""
+    from src.gimap.features.analyze.application import SiblingPoni
+    from src.gimap.features.analyze.application.geometry_resolution import held_profile_message
+
+    frame = tmp_path / "run" / "sample.tif"
+    frame.parent.mkdir()
+    folder = tmp_path / "run_x" if case in ("external", "linked") else frame.parent
+    folder.mkdir(exist_ok=True)
+    old = folder / "north.poni"
+    g = DetectorGeometry(172e-6, 172e-6, 1.0, 10, 10, 1.0)
+    old.write_text(format_poni(g))
+    previous = InstrumentProfile("lab", g.with_incidence(.48), None, (100, 90), source=source.format(path=old),
+                                 poni_reference=read_poni_file(old).reference)
+    previous = InstrumentProfile.from_dict(previous.to_dict())
+    assert previous.poni_reference["sha256"] == read_poni_file(old).reference["sha256"]
+    if case == "rewritten":
+        old.write_text(format_poni(DetectorGeometry(172e-6, 172e-6, .8, 15, 15, 1.0)))
+    if case == "legacy":  # saved before GIMaP kept the file's digest: its source names the file
+        previous = InstrumentProfile("lab", previous.geometry, None, (100, 90), source=previous.source)
+    store = Store([previous])
+    resolve = ResolveGeometry(store, SiblingPoni())
+    if case == "linked":
+        try:
+            (frame.parent / old.name).symlink_to(old)
+        except OSError:
+            pytest.skip("Symlinks not available")
+    if case in ("ambiguous", "specific", "other_only"):
+        if case == "other_only":
+            old.unlink()
+        local = frame.parent / ("sample.poni" if case == "specific" else "south.poni")
+        local.write_text(format_poni(DetectorGeometry(172e-6, 172e-6, .8, 15, 15, 1.0)))
+    kwargs = dict(detector_name=None, shape=(100, 90), path=frame)
+    result = resolve(**kwargs)
+    if case == "external":
+        assert result.how == "missing" and result.geometry is None and result.held_profile == "lab"
+        assert "comes from another folder (run_x)" in held_profile_message(result)
+        store.save(previous.with_folder(frame.parent))  # Use “lab” for This Folder
+        assert resolve(**kwargs).how == "matched"
+        assert InstrumentProfile.from_dict(store.find("lab").to_dict()).confirmed_for(frame.parent)
+    elif case == "linked":  # the file put beside the frames is used; the held profile gives it no αi
+        assert result.how == "file" and result.geometry.distance_m == pytest.approx(1.0)
+        assert not result.geometry.incidence_deg
+    elif case == "rewritten":  # the file was written again after the profile was read from it: the file wins
+        assert result.how == "file" and result.geometry.distance_m == pytest.approx(.8)
+        assert result.geometry.incidence_deg == .48  # the profile confirmed for this folder still gives αi
+    else:  # same, ambiguous, legacy; another file beside the frames does not replace the one read for this folder
+        assert result.how == "matched" and result.geometry.incidence_deg == .48
+        assert result.geometry.distance_m == pytest.approx(1.0)
+    assert resolve(**kwargs, profile_name="lab").geometry == previous.geometry
+
+
+def test_saving_a_calibration_file_profile_confirms_the_folder_of_its_frames(tmp_path):
+    from src.gimap.features.analyze.application import SaveInstrumentProfile
+
+    elsewhere = tmp_path / "standards" / "north.poni"
+    elsewhere.parent.mkdir()
+    elsewhere.write_text(format_poni(DetectorGeometry(172e-6, 172e-6, 1.0, 10, 10, 1.0)))
+    reference = read_poni_file(elsewhere).reference
+    store = Store()
+    save = SaveInstrumentProfile(store)
+    first = save("lab", DetectorGeometry(172e-6, 172e-6, 1.0, 10, 10, 1.0), detector_name=None, shape=(100, 90),
+                 source=f".poni loaded: {elsewhere}", poni_reference=reference, confirmed_folder=tmp_path / "a")
+    assert first.confirmed_for(tmp_path / "a") and first.confirmed_for(elsewhere.parent)
+    assert not first.confirmed_for(tmp_path / "b")
+    again = save("lab", first.geometry, detector_name=None, shape=(100, 90), source=first.source,
+                 poni_reference=reference, confirmed_folder=tmp_path / "b")
+    assert again.confirmed_for(tmp_path / "a") and again.confirmed_for(tmp_path / "b")  # the same file: both
+    elsewhere.write_text(format_poni(DetectorGeometry(172e-6, 172e-6, .9, 10, 10, 1.0)))
+    other = save("lab", first.geometry, detector_name=None, shape=(100, 90), source=first.source,
+                 poni_reference=read_poni_file(elsewhere).reference, confirmed_folder=tmp_path / "c")
+    assert other.confirmed_for(tmp_path / "c") and not other.confirmed_for(tmp_path / "a")  # another file: anew
+    manual = InstrumentProfile("typed", first.geometry, None, (100, 90), source="entered in Analyze")
+    assert manual.confirmed_for(tmp_path / "anywhere")  # a geometry entered or calibrated in GIMaP: everywhere
+
+
 # -- the transmission technique ----------------------------------------------------------------------
 
 
@@ -231,7 +310,7 @@ def test_batch_export_says_where_each_folder_gets_its_geometry(tmp_path: Path) -
     assert lines[1][0].endswith("geometry from {poni} beside them.") and lines[1][1]["poni"] == "cal.poni"
     (second / "cal.poni").unlink()
     _lines, possible = batch_geometry_lines(files, files[0], None, have_profiles=False)
-    assert not possible  # nothing can give these frames a geometry: Batch Export is off
+    assert not possible  # only pixel-domain exports can proceed
 
 
 def test_frames_of_another_detector_are_not_added_to_the_list() -> None:

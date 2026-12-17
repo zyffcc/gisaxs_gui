@@ -12,11 +12,12 @@ RANGE_TOOLTIP = (
 )
 # (English text, the control label it refers to); both go through the zh tables.
 REFERENCES = (
-    ("Not detected — enter it under Advanced configuration", "Advanced configuration"),
+    ("Pixel size could not be determined. Select the detector model or enter Pixel X and Y in µm under Experiment.", "Experiment"),
     (RANGE_TOOLTIP, "Advanced configuration"),
     (RANGE_TOOLTIP, "Custom"),
     (
-        "Calibration standard. Auto Detect compares the ring patterns of all known standards.",
+        "Calibration standard. Auto Detect compares the ring patterns of all known standards. No standard measured: "
+        "Analyze ▸ Geometry… ▸ Distance from a known peak sets the distance from one peak of known spacing in the sample.",
         "Auto Detect",
     ),
     (

@@ -13,7 +13,7 @@ from PyQt5.QtWidgets import (
 
 from src.gimap.app.presentation.i18n import tr
 
-from ..pixel_coordinates import fitted_center, shown_center
+from ..pixel_coordinates import edited_center, shown_center
 
 LOGGER = logging.getLogger(__name__)
 # A press this close to the center marker (screen pixels) starts a drag.
@@ -140,7 +140,9 @@ class ManualRefinementMixin:
             return
         self._restore_fitted_geometry()
         self._refresh_manual_result()
-        self.stage_label.setText(tr("Manual values reset to the fitted solution."))
+        self._show_fit_status()
+        if not self.result.selected_candidate.manually_adjusted:
+            self.stage_label.setText(tr("Manual values reset to the fitted solution."))
 
     def _refresh_manual_result(self) -> None:
         """Keep geometry, RMS and uncertainties together in the result panel and table."""
@@ -151,19 +153,34 @@ class ManualRefinementMixin:
         del blocker
         self._show_candidate(self.result.selected_candidate)
 
-    def _manual_values_changed(self) -> bool:
-        """Whether the manual fields differ from the fitted solution as the fields show it."""
-        fitted = self.result.selected_candidate
-        center_x, center_y = shown_center(fitted)
-        for spin, value in (
-            (self.manual_x, center_x),
-            (self.manual_y, center_y),
-            (self.manual_distance, fitted.distance_mm),
-        ):
-            decimals = spin.decimals()
-            if abs(spin.value() - round(value, decimals)) > 0.5 * 10.0 ** -decimals:
-                return True
-        return False
+    def _manual_parameters(self):
+        """Keep unedited fields at the fit's full precision, including a subpixel centre."""
+        candidate = self.result.selected_candidate
+        shown_x, shown_y = shown_center(candidate)
+
+        def edited(spin, shown):
+            return spin.value() != round(shown, spin.decimals())
+
+        x, y = edited_center(candidate, self.manual_x.value() if edited(self.manual_x, shown_x) else None,
+                            self.manual_y.value() if edited(self.manual_y, shown_y) else None)
+        return dict(
+            manual_enabled=self.manual_group.isChecked(),
+            center_x_px=x, center_y_px=y,
+            distance_mm=(self.manual_distance.value() if edited(self.manual_distance, candidate.distance_mm)
+                         else candidate.distance_mm),
+        )
+
+    def _manual_entry_changed(self):
+        if self.result is not None and self.manual_group.isChecked() and not self._running:
+            # Preview from the pre-edit fit even after exporting a previous manual value.
+            self._restore_fitted_geometry()
+            preview = self._display_candidate()
+            self._show_solution_values(preview)
+            self._show_fit_status(preview)
+            blocker = QSignalBlocker(self.candidate_table)
+            self._populate_candidates(preview)
+            del blocker
+        self._overlay_timer.start()
 
     def _commit_manual_values(self) -> None:
         """Make the result match the window: the fitted solution, plus the manual values only
@@ -171,14 +188,7 @@ class ManualRefinementMixin:
         if self.result is None:
             return
         self._restore_fitted_geometry()
-        # What was typed or dragged is in canonical pixels; the result keeps the fit's pixel-centre indices.
-        center_x, center_y = fitted_center(self.manual_x.value(), self.manual_y.value())
-        self.view_model.commit_manual_refinement(
-            manual_enabled=self.manual_group.isChecked() and self._manual_values_changed(),
-            center_x_px=center_x,
-            center_y_px=center_y,
-            distance_mm=self.manual_distance.value(),
-        )
+        self.view_model.commit_manual_refinement(**self._manual_parameters())
         self._refresh_manual_result()
 
     def _sync_main_window_geometry(self) -> None:

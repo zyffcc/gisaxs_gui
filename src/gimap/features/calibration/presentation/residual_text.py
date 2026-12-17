@@ -9,12 +9,14 @@ POINTS = "ring points"
 RADII = "ring radii"
 
 
-def shown_rms(candidate) -> tuple[float, str]:
+def shown_rms(candidate) -> tuple[float | None, str]:
     """``(value in px, what it is: POINTS or RADII)`` of a calibration solution."""
+    if getattr(candidate, "insufficient_support", False):
+        return None, POINTS
     points = getattr(candidate, "point_rms_px", None)
     if points is not None:
         return float(points), POINTS
-    return float(candidate.rms_residual_px), RADII
+    return candidate.rms_residual_px, RADII
 
 
 TITLES = {POINTS: "Ring-point RMS:", RADII: "Ring-radius RMS:"}
@@ -23,7 +25,7 @@ TITLES = {POINTS: "Ring-point RMS:", RADII: "Ring-radius RMS:"}
 
 def rms_text(candidate) -> str:
     value, _kind = shown_rms(candidate)
-    return f"{format_number(value)} px"
+    return "—" if value is None else f"{format_number(value)} px"
 
 
 def rms_title(candidate) -> str:
@@ -31,7 +33,11 @@ def rms_title(candidate) -> str:
 
 
 def rms_tip(candidate) -> str:
-    _, kind = shown_rms(candidate)
+    if getattr(candidate, "insufficient_support", False):
+        return tr(candidate.warnings[0])
+    value, kind = shown_rms(candidate)
+    if value is None:
+        return tr("The automatic ring-matching step applies only to the original geometry.")
     if kind == POINTS:
         tip = tr("RMS distance of the fitted ring points from the rings of this geometry.")
         initial = getattr(candidate, "initial_point_rms_px", None)

@@ -19,7 +19,9 @@ solution per window next to the result. Frames measured after the deposition go 
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -61,6 +63,8 @@ CLIENT_MISSING = ("The analysis package was not found. Choose its folder (it hol
 CLIENT_INCOMPLETE = "{folder} is not an analysis package: {missing} is missing."
 CLIENT_FALLBACK = "{folder} is not an analysis package ({missing} is missing): the one that comes with GIMaP is used."
 CLIENT_FAILED = "The analysis stopped with an error ({status}); its last lines are under Details."
+SHADOW_FAILED = ("No new result. Could not calculate the shadow background. "
+                 "Check the beam centre, incidence angle and mask. See Details.")
 AT_TIME_FAILED = "The analysis of {time} s stopped with an error; its last lines are under Details."
 CLIENT_STOPPED = "Stopped. Frames that were read completely are kept and reused by the next run of the same request."
 CLIENT_NO_MAIN = ("The analysis finished, but this package does not write the data of the main screen "
@@ -72,7 +76,7 @@ EXPORT_FAILED = "The export stopped with an error; its last lines are under Deta
 EXPORT_NOTHING = "The result shown has no window with a solution to export."
 EXPORT_FOLDER = "{scan}_export"
 """The folder the export writes into, under the folder the user picks."""
-CLIENT_TEMPLATES = (EXPORT_OLD, EXPORT_FAILED, EXPORT_NOTHING, *CLIENT_PROBLEMS, CLIENT_MISSING, CLIENT_INCOMPLETE, CLIENT_FALLBACK, CLIENT_FAILED, AT_TIME_FAILED, CLIENT_STOPPED, CLIENT_NO_MAIN,
+CLIENT_TEMPLATES = (SHADOW_FAILED, EXPORT_OLD, EXPORT_FAILED, EXPORT_NOTHING, *CLIENT_PROBLEMS, CLIENT_MISSING, CLIENT_INCOMPLETE, CLIENT_FALLBACK, CLIENT_FAILED, AT_TIME_FAILED, CLIENT_STOPPED, CLIENT_NO_MAIN,
                     MASK_UNREADABLE, *CLIENT_RESULT_TEMPLATES, *DETAIL_TEMPLATES)
 """Messages of the engine the page says in its language (the package's own lines stay as they are)."""
 
@@ -198,6 +202,40 @@ class ResultTexts:
     report: str = ""
     analysis: dict = field(default_factory=dict)
     logs: tuple = ()
+    report_table: str = ""
+
+    def original_fit_counts(self, result: ClientResult) -> Optional[tuple]:
+        grades = self.original_fit_grades(result)
+        return (list(grades.values()).count("poor"), len(grades)) if grades else None
+
+    def report_rows(self, result: ClientResult, *, allow_partial=False) -> Optional[dict]:
+        """Only quote the package's report for the solved windows of this scan."""
+        if result.static or not self.report_table:
+            return None
+        solved = [w for w in result.windows if w.labels() and not w.on_demand]
+        expected = {w.time_s: w for w in solved}
+        try:
+            rows = list(csv.DictReader(io.StringIO(self.report_table)))
+            indexed = {float(row["t"]): row for row in rows}
+        except (csv.Error, KeyError, TypeError, ValueError):
+            return None
+        if not rows or len(rows) != len(indexed) or len(expected) != len(solved):
+            return None
+        if not indexed.keys() <= expected.keys() or (not allow_partial and len(indexed) != len(expected)):
+            return None
+        return indexed
+
+    def original_fit_grades(self, result: ClientResult) -> Optional[dict]:
+        rows = self.report_rows(result)
+        if not rows or any(row.get("fit_grade") not in {"poor", "fair", "good"} for row in rows.values()):
+            return None
+        return {time: row["fit_grade"] for time, row in rows.items()}
+
+    def model_changed(self) -> bool:
+        """The package warned that its forward model changed since the network was trained. Its note that the current
+        code reproduces every reference fit ("treated as equivalent") is not a warning."""
+        return any("WARNING:" in line and "forward-model code changed since training" in line
+                   for _, log in self.logs for line in log.splitlines())
 
 
 @dataclass(frozen=True)
@@ -232,7 +270,7 @@ class ClientMissing(RuntimeError):
 
 
 class ClientFailed(RuntimeError):
-    """The package ended without a result: the message (made from ``CLIENT_FAILED`` or ``CLIENT_NO_MAIN``) and the
+    """The package ended without a result: the message and the
     last lines of the failed step."""
 
     def __init__(self, message: str, details: str = ""):
@@ -458,6 +496,9 @@ class ClientService:
         status = str(analysis.get("status") or "")
         if run.code != 0 or status != "ok":
             details = self.reader.failure_details(out, analysis) or "\n".join(run.tail[-15:])
+            if status == "failed at predict" and any(
+                    "no usable window" in line and "shadow term not finite" in line for line in details.splitlines()):
+                raise ClientFailed(SHADOW_FAILED, details)
             raise ClientFailed(CLIENT_FAILED.format(status=status or f"exit code {run.code}"), details)
         if not self.reader.complete(out):
             raise ClientFailed(CLIENT_NO_MAIN.format(folder=out), "\n".join(run.tail[-15:]))

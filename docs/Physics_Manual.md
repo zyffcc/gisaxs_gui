@@ -309,12 +309,15 @@ Analyze takes the geometry of a frame from an instrument profile: a stored geome
 
 - **Order.** (1) The profile picked by the user, when it is for frames of this size or has no stored size. (2) The `.poni` beside the frame: in the frame's own folder, the `.poni` whose name begins like the frame's (or the frame's like its), else the only `.poni` there; it is used when it states a wavelength, its `max_shape` (if stated) equals the frame shape and its pixel size agrees within 1 % with the header's (if stated). (3) The profile matched by score (below). (4) None: nothing is reduced.
 - **Another detector.** A profile picked by the user for frames of another size is not used on this frame: the frame then takes (2) or (3), and the message says which profile was set aside and why. Only an explicit **Use Anyway** for that frame size uses it.
-- **Score.** Every profile gets a score: a profile with a stored frame shape that differs from the frame scores 0 and is never used; an equal shape adds 1; a detector name that equals or prefixes the other (case-insensitive, runs of spaces ignored) adds 2. The highest score wins; ties go to the most recently updated profile.
+- **Projects and Analyze settings.** Loading either selects its embedded profile. Its geometry takes precedence over a different local profile of the same name, which is kept as it is; the embedded geometry is stored as a separate copy with its reference to any absolute calibration. Such a copy is used only when selected: it scores zero for automatic matching and is not restored at startup. Frame shape checks still apply. A previous size override does not transfer to a newly loaded setup.
+- **Score.** Every other profile gets a score: a profile with a stored frame shape that differs from the frame scores 0 and is never used; an equal shape adds 1; a detector name that equals or prefixes the other (case-insensitive, runs of spaces ignored) adds 2. The highest score wins; ties go to the most recently updated profile.
+- **Batch Export with several adjacent PONI files.** One explicitly chosen file applies to the selected frames from that folder; filename similarity and a single-frame profile do not decide. The export uses the chosen PONI directly, without substituting a profile or carrying a profile's angle over. Frames that need different files are exported in separate groups.
+- **Profiles loaded from a PONI.** Such a profile is matched without asking only for frames in the folder of its file and in the folders it was confirmed for (`confirmed_folders`, kept with the profile). For a frame of another folder it is held back: the frame takes (2) or no geometry, the message names the profile and its folder, and one confirmation adds the folder. Loading the file or selecting the profile confirms it for the folder of the frame shown; a selected PONI profile is set aside before a frame of a folder it is not confirmed for is read.
 - **A `.poni` beside the frame and a matched profile.** The file wins over a profile matched by score, because a profile of the same detector may come from another experiment. A profile whose `source` names that file or the frame's folder wins over the file: it holds a beam centre or geometry saved in Analyze while the file was in use, so the later values are used.
 - **Overrides.** Each override replaces one field and nothing else:
   - a beam centre set in the session (only on frames of the shape it was set on);
   - the beam centre written in the file header (CBF `Beam_xy`, NeXus `beam_center_x/y`), only when the user opts in; the default is off;
-  - the grazing angle α_i;
+  - the grazing angle α_i. In the interactive frame list an entered angle is kept when the next frame lies in another folder, and it is marked as carried over from the previous folder until it is confirmed or changed. A project or settings file supplies its own angle;
   - the distance (used by the series distance alignment, section 6.10).
 - **α_i and calibration.** A new profile made from a calibration starts with `α_i = 0`, because the calibration image is a transmission pattern. Updating an existing profile from a calibration keeps its α_i.
 - **Symmetry refinement.** The GISAXS action Make Left and Right Symmetric changes `x_c` only (section 6.7).
@@ -433,15 +436,15 @@ Example (GALAXI geometry of section 1.4): `row_horizon` = 638.3 and `row_specula
 
 At fixed vacuum |q|, rays on opposite sides of the incidence plane have equal |χ|. Write their laboratory azimuths from vertical as β = atan2(X,Y). For each strong ring, the second estimator minimises the mean of `[I(ψ+β) − I(ψ−β)]²` over the same measured pairs of angular bins at every trial ψ. A ring with a flat profile, an ambiguous minimum or too little coverage on both sides gives no estimate. The uncertainty includes angular sampling, correlated sector residuals and differences between rings. In GISAXS the second estimator fits the direction of a narrow central specular rod in laboratory coordinates.
 
-A shadow edge, Yoneda band or specular rod alone can give the roll. A tilted fibre axis gives the same ring symmetry as a rolled substrate. A GIWAXS ring estimate is therefore applied only when the edge also lies three standard errors from zero and agrees with the rings, or when the user states that the fibre axis is the surface normal. Conflicting estimates give no roll. Two estimates with standard errors s₁ and s₂ agree when `|ψ₁ − ψ₂| ≤ 2√(s₁²+s₂²)`; they are then averaged with inverse-variance weights. Both come from the same frame, so the error of the mean is the larger of the smaller single error and half their difference. A disagreement is recorded with both estimates. Automatic analysis uses a roll supplied for the run or set in Analyze (zero included) and keeps a nonzero roll of the resolved geometry. Otherwise it applies the frame estimate when `|ψ| ≥ 3s`. The errors assume a correct detector calibration.
+A shadow edge, Yoneda band or specular rod alone can give the roll. A tilted fibre axis gives the same ring symmetry as a rolled substrate. A GIWAXS ring estimate is therefore applied only when the edge also lies three standard errors from zero and agrees with the rings, or when the user states that the fibre axis is the surface normal. Conflicting estimates give no roll. Two estimates with standard errors s₁ and s₂ agree when `|ψ₁ − ψ₂| ≤ 2√(s₁²+s₂²)`; they are then averaged with inverse-variance weights. Both come from the same frame, so the error of the mean is the larger of the smaller single error and half their difference. A disagreement is recorded with both estimates. Automatic analysis uses a roll supplied for the run or set in Analyze (zero included) and keeps a nonzero roll of the resolved geometry. Otherwise it applies the frame estimate when `|ψ| ≥ 3s`. **Measure from frame** in Analyze's Geometry step applies a measured ψ under the same condition; a smaller one is shown but not applied, and the current ψ stays. The incidence angle measured at the same time (below) uses the ψ applied. The errors assume a correct detector calibration.
 
 Implementation: `src/gimap/shared/geometry/detector_geometry.py`, `src/gimap/features/analyze/domain/gisaxs.py`, `src/gimap/features/analyze/domain/giwaxs.py`
 
 **Measuring the external incidence angle.** The direct beam, pixel pitches and detector rotations define a ray for each pixel. Write its components as (b, x, z) along the beam, across it and up in the plane of the rolled sample normal. On the horizon the exit angle is zero, giving αᵢ = atan2(z,b). For an on-axis specular reflection the ray has turned through 2αᵢ, giving αᵢ = ½ atan2(z,b). A GISAXS band at a known material critical angle α_c satisfies (z cos αᵢ − b sin αᵢ)/|r| = sin α_c. On the incidence plane this gives αᵢ = atan2(z,b) − α_c. For a band from a multilayer, choose the interface. For a selected Si, SiO₂, plate glass or Au layer, the program computes α_c ≃ √(2δ) in radians from the density and the wavelength-dependent forward scattering factors of §9.17. Outside the table's 4.895–30 keV the band is left out, the report says why, and the other estimators still run. A known α_c can also be entered directly.
 
-The shadow fit finds its intercept with the input αᵢ set to zero. Its error includes sampling, leaving out contiguous detector strips, and the shift when only strips near the beam are used. The specular search tests incidence angles of 0–3° and needs a localized peak on the calculated ray, above both flanks. To reject Bragg arcs it follows the cone of constant |q|: after subtraction of a local radial background, the peak is rejected when either side keeps at least half the axial signal at 1.5–3 radial widths. A compact diffraction spot exactly on that ray can still pass as a specular reflection. The specular error is half the larger of one sampling interval and FWHM/2.355 of the peak, in scattering angle. The GISAXS band uses the off-axis Yoneda estimate; its width and row sampling give its error, and its illuminated flank does not also count as a shadow.
+The shadow fit finds its intercept with the input αᵢ set to zero. Its error includes sampling, leaving out contiguous detector strips, and the shift when only strips near the beam are used. The specular search tests incidence angles of 0–3° and needs a localized peak on the calculated ray, above both flanks. The spot's row gives αᵢ, so the region connected to the maximum above half of it must span at least two pixel rows: the reflected beam is the image of the incident beam, spread by its height and divergence, the sample's curvature and the detector's point spread, while a hot pixel, a read-out spike or a one-row streak stays above half maximum in one row only. Across the axis two columns above 15 % of the peak suffice, since a narrow synchrotron beam can fill one large pixel at half maximum, and the brightest pixel may hold at most 55 % of the excess over the flanks summed in the 7 × 7 pixels around it. A beamstop that hides the lower part of the spot does not disqualify it; the visible maximum is located. To reject Bragg arcs it follows the cone of constant |q|: after subtraction of a local radial background, the peak is rejected when either side keeps at least half the axial signal at 1.5–3 radial widths. A compact diffraction spot exactly on that ray can still pass as a specular reflection. The specular error is half the larger of one sampling interval and FWHM/2.355 of the peak, in scattering angle. The GISAXS band uses the off-axis Yoneda estimate; its width and row sampling give its error, and its illuminated flank does not also count as a shadow.
 
-The program takes the largest set of estimates in which every pair agrees within three combined standard errors. When that set is unique, it reports their inverse-variance weighted mean. The error of the mean is at least the smallest single error and grows with excess scatter between the methods. A selected angle must exceed zero by more than three standard errors. The errors assume a correct calibration, feature identification and supplied critical angle. The weight of estimator j is (1/sⱼ²)/Σ(1/sₖ²) over the selected estimates. The report names an estimator with a weight of 90 % or more, for example a single specular-like spot. The near-beam intercept checks the full shadow trace. The JSON keeps the individual estimates (also when none is selected), the calibrated direct beam, the unsmoothed spot and flank intensities, and the strongest edge position of each strip used.
+The program takes the largest set of estimates in which every pair agrees within three combined standard errors. When that set is unique, it reports their inverse-variance weighted mean. The error of the mean is at least the smallest single error and grows with excess scatter between the methods. A selected angle must exceed zero by more than three standard errors. The errors assume a correct calibration, feature identification and supplied critical angle. The weight of estimator j is (1/sⱼ²)/Σ(1/sₖ²) over the selected estimates. The report names an estimator with a weight of 90 % or more, for example a single specular-like spot. A feature corroborates the selected angle when it belongs to the selected set and lies more than three of its own standard errors both above zero and from the nominal angle (from zero when there is none). The selected angle replaces a nominal angle only when at least two features corroborate it: one misidentified feature (a compact diffraction spot on the specular axis, a spot at the edge of a beamstop shadow) can carry almost all of the weight. With fewer, the nominal angle is kept (decision `uncorroborated`), and the report names the feature, its value and how to adopt it. Without a nominal angle the selected angle is used; when fewer than two features corroborate it, the report lists it as a point to check. On the public P08 frame, for example, the specular spot gives 0.501 ± 0.012° and the shadow edge 0.65 ± 0.57°, which does not resolve the angle: an entered 0.075° (the value of the example notebook) is kept and the frame value is offered. On the public GALAXI frame the specular spot gives 0.4615 ± 0.0042°; with the Si substrate named for the Yoneda band, the band gives 0.444 ± 0.026°, and both exclude an entered 0.2°. The near-beam intercept checks the full shadow trace. The JSON keeps the individual estimates (also when none is selected), the calibrated direct beam, the unsmoothed spot and flank intensities, and the strongest edge position of each strip used.
 
 ### 2.4 GISAXS or GIWAXS
 
@@ -507,6 +510,17 @@ Implementation: `src/gimap/shared/geometry/q_mapping.py` (`refracted_qz`), `src/
 
 ## 3. Calibration
 
+**Which calibration file is used.** The desktop automatic analysis (GISAXS and GIWAXS) and Find Calibration
+Automatically adopt a calibration file only when it is the one calibration in the frame's folder and its
+subfolders, or when the user has chosen or confirmed it. A `.json` and a `.poni` whose distance, wavelength and
+pixel sizes agree to a relative 10⁻⁶, whose beam centres agree within 10⁻³ px and whose rot1–rot3 agree within
+10⁻⁶ rad (no tilt counts as zero) are one calibration: the `.json` is used, and *Decisions* says that the other
+file gives the same geometry. Files that differ are reported as a conflict and need a choice. A calibration confirmed for a folder is used for the later frames of
+that folder; in another folder it is preselected and needs one confirmation. A candidate found outside the frame's
+folder supplies no q scale, fit or saved instrument profile until it is confirmed. When the notes name several
+calibration files, a choice is needed as well; a file chosen in the window takes precedence over the notes. The
+command line keeps its own search order (section 14.10).
+
 Geometry Calibration (Tools menu) finds the beam centre, the distance and the detector tilt (pyFAI's rot1 and rot2, section 3.8) from a powder pattern of a standard. The energy and the pixel size are fixed inputs. The energy comes from the file header (or the companion NXS of a CBF) or is entered, and the record says which (`metadata.energy_source`: `file header`, `companion NXS`, `entered by user`, `imported calibration`). Without an energy, Auto Calibration does not start. The same engine runs without the window in Run Automatic Analysis and in `tools/gimap_agent.py`.
 
 ### 3.1 Calibrants
@@ -546,13 +560,26 @@ r = L tan 2θ                    [m]                                     (3.5)
 r_px = L tan 2θ / p̄,      p̄ = (p_x + p_y) / 2                           (3.6)
 ```
 
-The initial radial scan uses the mean pixel size `p̄`. The guided ring search and joint refinement (section 3.3) use `p_x` and `p_y` separately. For a perpendicular detector, the overlay has width `2r/p_x` and height `2r/p_y`. For a tilted detector it follows contours of constant 2θ. A line with `qλ/4π > 1` cannot be reached and is refused.
+For an offset (Δx, Δy) in columns and rows, the radial scan uses
+r_px = hypot(Δx p_x, Δy p_y) / p̄. Its azimuth is measured in the physical detector plane.
+This applies to centre sharpness, peak detection, the guided sector search and the centre
+displacement used for ranking. In array coordinates the direction of a radial vote is
+(∂I/∂x / p_x², ∂I/∂y / p_y²), since both differentiation and the displacement use pixel indices.
+One radial step at angle φ samples (p̄ cos φ / p_x, p̄ sin φ / p_y) in the original array.
+The record marks this convention with metadata.radial_profile_unit = mean_pixel_pitch.
+Joint refinement uses the two pitches separately. For a perpendicular detector, the overlay has width `2r/p_x` and height `2r/p_y`. For a tilted detector it follows contours of constant 2θ. A line with `qλ/4π > 1` cannot be reached and is refused.
 
 Implementation: `src/gimap/features/calibration/domain/geometry_model.py`, `src/gimap/features/calibration/domain/ring_geometry.py`
 
 ### 3.3 What the engine refines and how
 
-Inputs: the image, the energy (λ from (1.1)), the pixel size (from the header or entered), the standard or Auto, an optional estimated distance, and a distance range of 30 to 10 000 mm. Internally all positions are index coordinates (section 1.3), and so are the candidates of the result and of the exported `.json`; the window, Apply (section 3.5) and the summary of the automatic analysis shift them by +0.5 px with (1.5).
+A uniform change of scale in both pixel pitches and detector distance leaves the ring positions in
+pixels unchanged, so the ring residual does not test the absolute length scale: it rests on the pixel pitches.
+The window needs both pitches before fitting. The JSON record identifies their source in `metadata.pixel_size_source`
+(file header, inference from frame shape, detector model, manual input or imported calibration).
+A pitch inferred from the frame shape is wrong for a cropped or binned image of the same dimensions.
+
+Inputs: the image, the energy (λ from (1.1)), the pixel sizes, the standard or Auto, an optional estimated distance, and a distance range of 30 to 10 000 mm. Internally all positions are index coordinates (section 1.3), and so are the candidates of the result and of the exported `.json`; the window, Apply (section 3.5) and the summary of the automatic analysis shift them by +0.5 px with (1.5).
 
 1. **Preprocessing.** Valid pixels are finite, not masked by the reader and above 0, so zero-filled gaps and apertures are left out. Percentiles and the maximum are taken on a sample of about 2.5 × 10⁵ valid pixels. When the maximum exceeds `max(20 P_99.95, 10⁶)`, the pixels at that value are dropped. Values are clipped to `[0, P_99.9]` and transformed with `ln(1 + I)`. By default a smooth background is subtracted: a Gaussian of σ = `max(6, min(H, W)/90)` px, normalised by the smoothed valid mask so that gaps do not bleed in; negative results are set to 0.
 2. **Beam-centre proposals.** Up to 14 initial proposals, at least 3 px apart, each with a support between 0 and 1. They come from the direct beam and beam stop along the bright beam column, from voting of intensity-gradient lines of partial arcs (which can place a centre outside the detector), from the image centre, from the header centre (support 0.70), from 180° symmetry by phase correlation (support 0.20), and from a coarse-to-fine search for the sharpest radial profile.
@@ -597,7 +624,8 @@ supporting sectors and at least 20 % of the observable sectors.
 
 **Final geometry and ranking.** With at least two matches and enough points, the engine refines the centre
 and distance on the sector centroids in section 3.8. Automatic tilt refinement frees rot1 and rot2 with
-at least three orders contributing centroids. The comparison of ring assignments uses the following dimensionless score.
+at least three orders contributing centroids. Warnings about unexplained inner peaks are evaluated
+again with the final orders. The comparison of ring assignments uses the following dimensionless score.
 
 ```text
 S = ½ Σ_confirmed (1 + s/o) + ½ Σ_untested min(1, p/0.1) − ½ Σ_absent o/72
@@ -607,7 +635,7 @@ S = ½ Σ_confirmed (1 + s/o) + ½ Σ_untested min(1, p/0.1) − ½ Σ_absent o/
 Here s and o are the supporting and observable sector counts, and p is the prominence of an independently
 matched radial peak whose predicted ring has fewer than four observable sectors. An absent line has at least
 four observable sectors and fails the acceptance test. For each supporting sector, use the interval between
-the smallest and largest detector-pixel radius r(φ) + δₛ on its valid rays at the measured peak offset δₛ.
+the smallest and largest equivalent radius r(φ) + δₛ on its valid rays at the measured peak offset δₛ.
 A match from an untestable arc contributes its observed radial-scan radius. U counts independent radial
 peaks of at least 30 % of the strongest prominence whose radius r lies farther from every such interval
 or observed radius than max(3 px, 0.018 r) plus the beam-centre displacement since that scan. R is the final ring-point RMS
@@ -659,9 +687,21 @@ For the confidence thresholds below, RMS is the larger of the ring-radius RMS an
 
 | Confidence | Condition |
 |---|---|
-| High | at least 4 rings, RMS ≤ 2 px and coverage ≥ 0.18 |
+| High | at least 4 rings, RMS ≤ 2 px and coverage ≥ 0.18. A free tilt fit also requires ring-point RMS < 1 px |
 | Medium | at least 2 rings and RMS ≤ 6 px; or at least 4 rings, centre support ≥ 0.8, RMS ≤ 8 px and coverage ≥ 0.05; or at least 5 rings, centre support ≥ 0.8, RMS ≤ 10 px and coverage ≥ 0.015 |
 | Low | otherwise |
+
+For AgBh with no detected specular rod, the final sector search also tests the assigned orders
+that have at least four observable sectors. With at least two tested orders but fewer than two
+confirmed, the candidate is Unverified. With at least four tested, High requires four confirmed
+orders each supported over at least half its observable sectors. Otherwise a provisional High
+becomes Medium. The denominator excludes sectors without usable flanks or search pixels. A low
+point RMS can result from fitting only the intersections of the predicted and measured rings.
+The horizontal-band warning is checked again at the final beam centre.
+
+An automatic assignment with too few confirmed orders is marked unverified, as a warning of the selected
+candidate in a GIMaP calibration JSON and as a comment in a PONI written by GIMaP. Automatic analysis does
+not adopt such a calibration for fitting or for a saved profile, and its report says why.
 
 **Line positions (Run Automatic Analysis, `tools/gimap_agent.py`).** The ring residual depends on how many rings are fitted and on what the model cannot describe. The automatic analysis therefore also checks where the standard's lines land in q:
 
@@ -680,6 +720,10 @@ For the confidence thresholds below, RMS is the larger of the ring-radius RMS an
 | doubtful | ε larger |
 | good (no line check possible) | at least 3 rings, RMS ≤ 1.5 px and confidence High or Medium |
 | unreliable (no line check possible) | fewer than 2 rings |
+
+An automatic AgBh assignment marked Unverified by the sector check is unreliable even when
+individual peak positions look accurate. It cannot win a line comparison. A downgrade for partial
+sector support needs independent line positions to be rated good or usable.
 
 When AgBh assignments ranked by guided ring evidence are compared, the accepted lines of the first-ranked AgBh
 solution form a reference set if there are at least three. An alternative AgBh assignment must measure every line
@@ -704,6 +748,24 @@ Apply in Geometry Calibration turns the selected candidate into an instrument pr
 Implementation: `src/gimap/features/calibration/domain/instrument_profile.py`, `src/gimap/features/calibration/domain/manual_refinement.py`
 
 ### 3.6 pyFAI `.poni` files
+
+Analyze compares the wavelength λₕ reported by the reader with the wavelength λᵤ used for q.
+For finite positive values it flags |λₕ − λᵤ| > 0.002 λᵤ, equivalent to |Eᵤ − Eₕ| > 0.002 Eₕ.
+The automatic report records λₕ in `header_wavelength_A` and λᵤ in `geometry.wavelength_A`, in Å.
+A header that gives λ = 1.0 Å together with a distance of 1.0 m (to a relative 10⁻⁶; the values a detector writes
+when the beamline has set none), or one of the two with the other zero, not finite or missing, counts as unset and
+is not compared; a wavelength or distance that is zero, not finite or missing is not compared either. A single value
+of 1.0 beside a real other value is compared as usual.
+A CBF or EDF wavelength hint does not supply an acquisition energy for automatic replacement.
+
+For a file calibration with known energy E₀ and acquisition energy E, automatic analysis uses
+λ = hc/E if |E − E₀| > 0.002 E. It carries the calibration distance, beam centre, detector tilt
+and both pixel pitches at their original precision. The energy replacement precedes any GISAXS
+symmetry adjustment. The original wavelength stays in the calibration record. A desktop automatic
+match is rechecked when the frame energy changes beyond this tolerance or an earlier energy
+override is no longer supplied. With no explicit answer or frame header energy, different
+energies in the notes pause desktop analysis. The parser accepts values from 1 to 200 keV and
+compares them to the first reading with an absolute tolerance of 0.001 keV.
 
 Run Automatic Analysis, `tools/gimap_agent.py` and Analyze (**Load .poni…**, and the `.poni` beside a frame, section 1.4) accept a pyFAI `.poni` file as the geometry. Its PONI is converted to the direct beam with the relations of pyFAI's `getFit2D` (the Fit2D geometry; Hammersley, 2016):
 
@@ -731,6 +793,11 @@ Examples from the public data: the P08 file gives (545.46, 1826.95) px, `L` = 81
 Implementation: `src/gimap/shared/geometry/poni.py`, `src/gimap/features/assistant/domain/calibration_files.py`, `src/gimap/features/analyze/application/geometry_files.py`
 
 ### 3.7 The detector tilt of a `.poni`
+
+Automatic analysis also uses these rotations for GIMaP calibration JSON. The selected candidate's
+`rot1_deg`, `rot2_deg` and `rot3_deg` are converted to radians before computing q; a rotation that the
+file does not give is zero. The stored distance in mm is along the direct
+beam. The PONI distance is the perpendicular distance.
 
 A `.poni` tilt is part of the geometry: the rotations rot_1, rot_2, rot_3 are stored with it (`rot1_rad`,
 `rot2_rad`, `rot3_rad`) and every pixel is placed where pyFAI places it. pyFAI's vector from the sample to the
@@ -807,6 +874,33 @@ L by ±25 % within the distance range, rot_1 and rot_2 within ±30°. The points
 the new geometry and the fit repeated, four passes at most (fewer when the centre moves less than 0.01 px and the
 rotations less than 10⁻⁶ rad). On the final set of points the record gives the RMS of the starting geometry (`initial_point_rms_px`) and the fitted geometry (`point_rms_px`). A tilted fit also reports `untilted_point_rms_px` after fitting centre and distance on these points with rot_1 = rot_2 = 0.
 
+**Tilt direction.** Opposite tilts can give similar distances but different outer arcs. For a fitted tilt
+with at least three assigned rings and ring-point RMS ≥ 1 px, the engine retries the same orders from
+(rot_1, rot_2) multiplied by −1, 2 and −2 in turn, clipped to ±30° per axis. Each trial starts from the
+original point fit. Acceptance requires a lower point RMS and a higher ranking score, retaining all orders
+contributing points, all confirmed assigned orders and at least their total sector support. Retries stop
+on reaching a point RMS below 1 px. The calibration metadata `tilt_restarts` gives each accepted change
+as [rot_1 (°), rot_2 (°), point RMS (px)] before and after, with zero-based order indices. The 1 px
+threshold flags a discrepancy on the pixel scale.
+
+**Bright ellipse as a starting point.** If the leading solution is below High, AgBh is among the
+standards searched, tilt fitting is enabled and no specular rod is detected, a separate proposal uses
+valid raw pixels at or above percentile 99.94 (120 to 50,000 points). Coordinates use mean pitch
+as the length unit. On coordinates x relative to the sample mean of these pixels, fit
+xᵀ H x + dᵀ x = 1 with Cauchy loss (scale 0.04, at most 60 evaluations). Require positive H with
+eigenvalue ratio ≤ 2, semiaxes a ≥ 1.03 b and b ≥ 40. After scaling both axes to the unit circle,
+at least 90% of points must have radial error ≤ 1.5/b and populate at least 32 of 36 angular bins.
+
+For each of the first three orders let t = tan(2θ), h = (b/a)² and u be a physical offset from the
+direct beam (row coordinate down). If g is the in-plane projection of the incident direction,
+|u|² − (g·u)² = t² (L + g·u)². Hence |g|² = (1 − h)/(1 + t²), L = (b/t) √[h/(1 − |g|²)].
+Try both signs of the major axis for g = (−cos(rot2) sin(rot1), sin(rot2)). Subtract t² L g/h
+from the ellipse centre to obtain the direct beam. Enforce the distance range and ±30° per axis.
+Before and after point refinement each of orders 1–4 must be supported by at least 36 of 72 sectors.
+The fit must use four or more orders, have High confidence, beat the previous score and improve any
+previous point RMS. The five highest scoring candidates are retained. The field `center_method`
+identifies this starting point as `bright ellipse`.
+
 **When.** The point fit needs at least 30 accepted centroids on at least two distinct orders. With the
 window's **Refine rot1, rot2** option enabled, tilt is fitted when three or more orders contribute centroids
 after the sector checks. With two contributing orders, or with the option cleared, the centre and distance
@@ -816,7 +910,13 @@ In a calibration JSON, `metadata.ring_point_fits` stores the before and after va
 
 **Uncertainty.** Section 3.3 gives the uncertainty for each parameter from the final set of centroids. For a fitted tilt, the record includes `rot1_sigma_deg` and `rot2_sigma_deg`.
 
-Applying or exporting a manually changed geometry clears the point-fit RMS values and uncertainties. The retained ring-radius RMS describes the original automatic ring matches.
+A manual centre or distance change does not refit the rings. It invalidates the assignments,
+the confidence rating, both kinds of RMS and their uncertainties. The current solution is unverified.
+In the JSON record `matched_ring_count = 0` means no verified assignments for this geometry and
+`rms_residual_px = null` means no measured residual. The original automatic solution, when known,
+is in `metadata.manual_geometry.prior_fit`. Subsequent manual edits keep that original fit.
+The selected row and `selected_candidate` contain the current geometry. Intermediate changes
+are not logged. A PONI comment and the instrument profile source flag manual changes.
 
 **Validation.** From an untilted start 3 % off in distance, ring points of the public Xeuss `.poni` geometry
 (tilt 6.06°) give rot_1 and rot_2 within 0.012° of the file's values. On the public AgBh frame at λ = 1.0 Å, GIMaP
@@ -826,15 +926,71 @@ pyFAI calibration, and the two distances to the direct beam are 1633.473 and 163
 Implementation: `src/gimap/features/calibration/domain/tilt_fit.py`, `src/gimap/features/calibration/domain/optimizer.py`
 (`estimate_uncertainty`), `src/gimap/features/calibration/domain/engine.py`
 
+### 3.9 Distance from a known peak
+
+**Analyze ▸ Geometry ▸ Distance from a known peak** changes only the sample–detector distance L, so that one peak of
+the frame's I(q) whose spacing d_k is known lies at q_k = 2π/d_k. The beam centre, the detector tilt rot1–rot3 and the
+wavelength stay as they are; the result is only as good as they are.
+
+The candidates are the fitted peaks of the radial I(q) (section 7.3) within |q/q_k − 1| ≤ 0.15, nearest first. With
+more than one candidate the person chooses the reflection; nothing is computed before. For the chosen peak (centre q₀,
+FWHM w, local linear background b + s(q − q₀)), the pixels used are the valid ones (above the sample horizon for
+GIWAXS, mirror-filled pixels excluded) with |q − q₀| ≤ w. Each has the net weight
+
+```text
+w_p = max(0, I_p − b − s(q_p − q₀))                                                  (3.18)
+q̄(L) = Σ w_p q_p(L) / Σ w_p                                                          (3.19)
+q̄(L) = q_k + (q̄(L₀) − q₀)                                                            (3.20)
+```
+
+where q_p(L) is the |q| of pixel p computed with distance L and all other geometry unchanged (section 2.2; the
+transmission q for transmission frames). (3.20) keeps the offset between the weighted pixel mean and the fitted centre
+at L₀, so a peak that is asymmetric in its pixels moves as a whole. The root is found by Brent's method in [L₀/4, 4L₀].
+The uncertainty is that of the peak position alone,
+
+```text
+σ_L = |L(q_k − σ_q₀) − L(q_k + σ_q₀)| / 2                                            (3.21)
+```
+
+with σ_q₀ the fit uncertainty of q₀; it does not contain the uncertainty of the centre, tilt or wavelength, nor that
+of the beam footprint on a grazing-incidence sample (its length along the beam shifts the scattering point).
+
+The dialog states the relative change ΔL/L₀ and says when |ΔL/L₀| > 10 % (another reflection or a unit error is then
+more likely than a distance error). For GIWAXS it gives the share of the weights Σ w_p at |χ| < 45°; above 70 % the
+peak is mostly out of the sample plane, and without a critical angle (section 2.6) refraction shifts its q_z, so an
+in-plane peak gives a distance free of that shift. The saved profile records d_k, q_k, q₀, L₀, L and σ_L. Once saved,
+the peak lies at q_k by construction: refitting it checks the solution, not the geometry, and it is no longer an
+independent measurement. The record lets the automatic analysis find q_k again and mark the peak as the calibration
+reference (section 7.9).
+
+The automatic analysis without the window (`tools/gimap_agent.py auto --known-peak d_k`) solves the same equations for a
+GIWAXS frame after the geometry is applied and before αi and the roll are measured from the frame. Nobody is there to
+choose or to look at the peak, so it solves L for every candidate in the window and counts only those with |ΔL/L₀|
+within 3 % when L₀ came from a calibration (a standard image or a calibration file) or within 10 % otherwise. A sample
+stands at most a few mm off the calibrant's position, about 1–2 % of a GIWAXS distance, so a larger change more likely
+answers another reflection or a unit error. Exactly one such candidate sets L; candidates set aside are recorded with
+their L and raise a point to check of the result, since a detector moved further than the limit would make one of them
+the reflection. With two or more such candidates, none, or a frame not analysed as GIWAXS, L stays L₀ and the run asks,
+listing each candidate with its L; a limit given by the person (`--known-peak-max-change`, at most the 15 % of the
+window) replaces 3 % or 10 %. A peak mostly out of the plane without a critical angle is a point to check of the
+result. The dialog lists the same L and ΔL/L₀ beside each candidate, marks |ΔL/L₀| > 10 % as unlikely, and chooses the
+candidate when only one is within 10 %; the person confirms it. Each frame of a batch solves its own L.
+
+Implementation: `src/gimap/features/analyze/domain/known_peak.py`, `src/gimap/features/analyze/application/known_peak.py`,
+`src/gimap/features/assistant/application/known_peak_step.py`
+
 ## 4. Reading and preparing frames
 
 ### 4.1 Stored values and valid pixels
 
-The readers convert each frame to single precision, without rescaling or offset. They record the stored data type in `metadata["stored_dtype"]` (TIFF, EDF, CBF and NeXus/HDF5; a frame without this entry is treated as integer counts). Each reader also returns a mask of pixels that carry no data:
+The readers apply no rescaling or offset. They use single precision except for double-precision
+input or integer frames with magnitudes above 2²⁴ (16,777,216), which require double precision.
+They reject integer samples outside ±2⁵³ to avoid rounding consecutive counts. A NeXus sentinel
+excluded by the reader is exempt. They record the stored data type in `metadata["stored_dtype"]` (TIFF, EDF, CBF and NeXus/HDF5; a frame without this entry is treated as integer counts). Each reader also returns a mask of pixels that carry no data:
 
 - **CBF:** non-finite or negative values.
 - **EDF:** non-finite values, and `|I − Dummy| ≤ DDummy` when the header gives a non-zero `Dummy`.
-- **TIFF:** non-finite values only; negative codes are left to Analyze.
+- **TIFF:** non-finite values; negative codes are left to Analyze. Unsigned 32-bit samples are read as unsigned, and the value 0xFFFFFFFF (the largest of the type, the gap and bad-pixel code as in NeXus) is masked. The largest value of an 8- or 16-bit TIFF is a saturated pixel and stays data.
 - **NeXus/HDF5:** the `pixel_mask` bits with a defined invalid meaning, bits 0, 1, 2, 3, 4, 6 and 8 (`0x15F`: gap, dead, under-responding, over-responding, noisy, problematic cluster, user mask); undefined bits such as 10 and the virtual-pixel bit 31 are kept. Also the largest value of an unsigned integer type (the detector's "no data" value), non-finite values, and parts of a stitched canvas that no module covers. These pixels are NaN in the data.
 
 Analyze then decides which pixels are valid:
@@ -892,15 +1048,33 @@ Implementation: `src/gimap/shared/detector_io/nexus_layout.py`, `src/gimap/share
 
 ### 4.3 Summing frames
 
+Sum N groups consecutive frames within a multi-frame source or consecutive single-frame
+files of one format in one folder. A folder boundary closes even an incomplete group.
+
 Frames listed with Sum N are added pixel by pixel:
 
 ```text
 I_sum(p) = Σ_k I_k(p)    if p is valid in every frame k;   otherwise NaN and invalid      (4.2)
 ```
 
-The running total is kept in double precision and stored in single precision. A sum of photon counts is still photon counts, so the Poisson model of section 6.4 applies to it.
+The running total uses double precision. The sum is stored in single precision unless a magnitude exceeds 2²⁴, in which case it stays in double precision. For integer counts a sum above 2⁵³ at a valid pixel is refused before rounding. A sum of photon counts is still photon counts, so the Poisson model of section 6.4 applies to it.
 
-Implementation: `src/gimap/features/analyze/application/frame_preprocessing.py`, `src/gimap/features/analyze/domain/corrections.py`
+For the raw maximum, take the largest valid sum in (4.2), before automatic bad-pixel removal,
+user masks and corrections. The mean rate there is max(I_sum) / Σₖ tₖ, using all header exposures
+in seconds. It requires positive exposures for all frames and unambiguous units and indexing.
+This can differ from both the highest individual rate and the average of the frame maxima.
+A hot pixel may dominate this raw statistic. For corrected data use the detector range scan.
+
+Both the single-sum and batch TIFFs store the raw sum with the coding of §13.3.
+The count is the number of inputs to this addition. If an input is a recognised sum, `contains_sums`
+flags that inputs may overlap, so the count is then not the number of distinct exposures.
+Where durations can be checked individually, `first_unconfirmed_input` identifies the first
+missing or invalid one in input order starting at 1. An integer sum that outgrows its
+stored type uses a wider type. On reopening, the reader takes the recorded frame count and confirmed
+exposure from the GIMaP sum header only when shape, type and the SHA-256 of the pixel array match.
+The digest covers the pixel array only, not the header.
+
+Implementation: `src/gimap/features/analyze/application/frame_preprocessing.py`, `src/gimap/features/analyze/domain/corrections.py`, `src/gimap/features/analyze/application/detector_sum.py`
 
 ### 4.4 Bad pixels found in the frame
 
@@ -927,7 +1101,7 @@ Implementation: `src/gimap/shared/bad_pixels.py`
 - **Mask order.** The editable user mask starts empty or with a loaded mask image. Edits are replayed in order for each frame. An image adds every non-zero pixel (the pyFAI convention). The shape must match the detector array, with row 0 at the top. An exclude operation adds a region and an include operation removes it. Detector validity and the automatic bad-pixel exclusions apply independently. [pyFAI mask convention](https://pyfai.readthedocs.io/en/stable/conventions.html)
 - **Pixel shapes.** Test the centre of each pixel, `(j + 0.5, i + 0.5)`. Rectangle edges are included. Polygons use Matplotlib's point-in-path test. For a centre `(cx, cy)`, write `u = x − cx`, `v = y − cy`. A disk has `u² + v² ≤ R²` and an annulus has `r² ≤ u² + v² ≤ R²`. An axis-aligned ellipse with semiaxes `a, b` has `(u/a)² + (v/b)² ≤ 1`. A brush or eraser selects centres within the chosen radius of any segment of the stroke, including the endpoints. A single click gives a disk.
 - **Beam-centred q annulus.** Select `q_min ≤ |q| ≤ q_max`, in Å⁻¹, where `|q| = (4π/λ) sin(2θ/2)`. The laboratory scattering angle 2θ is measured from the direct beam to the ray through the pixel centre. It includes detector tilt and both pixel pitches (section 2). The limits refer to vacuum scattering angles for any film refraction setting.
-- **Value rules.** Write `I` for the finite raw value in Analyze’s single-precision frame (section 4.1), before subtracting dark or background frames. During frame summing, `I` is the sum (section 4.3). Above and below select `I > T` and `I < T`. An absolute threshold is in the frame's units. A relative threshold is `T = k × median(I)`, computed over detector-valid pixels remaining after automatic bad-pixel removal and preceding user edits. The saturation rule uses `I ≥ S` with an explicitly supplied saturation level. The negative rule uses `I < 0`.
+- **Value rules.** Write `I` for the finite raw value in the frame in Analyze (section 4.1), before subtracting dark or background frames. During frame summing, `I` is the sum (section 4.3). Above and below select `I > T` and `I < T`. An absolute threshold is in the frame's units. A relative threshold is `T = k × median(I)`, computed over detector-valid pixels remaining after automatic bad-pixel removal and preceding user edits. The saturation rule uses `I ≥ S` with an explicitly supplied saturation level. The negative rule uses `I < 0`.
 - **Morphology.** For an integer radius n in pixels, use the disk of integer offsets satisfying `dx² + dy² ≤ n²`. Dilation masks a centre if any pixel in that disk was masked. Erosion keeps it masked if all pixels in the disk were masked. Pixels outside the frame count as unmasked. Inversion complements the user mask within the detector array. Clearing returns it to zero everywhere.
 - **Record.** `drawn_mask_pixels` counts the final user mask. `corrections.mask_path` names an initial image if present, `corrections.mask_shapes` records each subsequent edit and its parameters, and `corrections.mask_sources` lists the source paths. Their file digests are in `input_sha256`. Exporting a mask image writes 0 or 1 for this frame's user mask.
 - **Valid value range.** Optional limits `[I_min, I_max]`, both inclusive, applied to the pixel value at that step of the order (section 4.9), that is after background subtraction.
@@ -1042,12 +1216,17 @@ I_norm,p = c · I′_p,      c = A_abs / (t_exp · M · T · d)                 
 
 | Term | Meaning | Source |
 | --- | --- | --- |
-| `t_exp` | exposure time (s) | the file header (`exposure_time_s` of the reader: CBF `Exposure_time`, EDF `ExposureTime` / `count_time`, NeXus `count_time` / `frame_time`) or typed |
+| `t_exp` | exposure time (s) | the file header (`exposure_time_s` of the reader: CBF `Exposure_time`, EDF `ExposureTime` / `count_time`, NeXus `count_time` / `exposure_time` / `collection/count_time`) or typed |
 | `M` | monitor (ion chamber, diode, `Flux` of a Pilatus CBF, ring current) | a header value chosen by its name (EDF keywords such as `Monitor`, `I0`, `Intensity0`; NeXus `NXmonitor` `data` / `integral` or `control/integral` of the frame; the counters of a 7.3.3 side file, `Izero`, `I1`, `GiSAXS Beamstop Counter`, `Beam Current`, section 4.1) or typed |
 | `T` | transmission of the sample, `0 < T ≤ 1` | typed |
 | `d` | thickness entered in mm, converted to cm for a standard-derived scale | typed |
 | `A_abs` | absolute-scale factor | typed or fitted to a standard measured in the same set-up |
 
+- The [NeXus NXdetector definition](https://manual.nexusformat.org/classes/base_classes/NXdetector.html)
+  includes readout in `frame_time`. This field is excluded from exposure. Use the first present exposure field
+  in the order above. Accept a scalar or one value per frame, ignoring singleton axes. A mismatched length,
+  unknown unit or nonpositive or nonfinite entry leaves the exposure unavailable. Missing units retain the
+  seconds convention for header normalization.
 - A term that is off is 1. The Normalisation section lists the header values of the frame shown (exposure time
   and monitors). A frame whose header lacks the chosen value is not analysed, and the message says why. For a sum
   of frames (section 4.3) `t_exp` and `M` are the sums over the frames summed.
@@ -1171,7 +1350,24 @@ F_A = A(α_f,d) / A(α_i,d)                                                     
 
 When only Λ_att is supplied, GIMaP uses (5.6–5.8) directly. F_A tends to 1 in the thin limit and to S(α_i)/S(α_f) in the thick limit. Film thickness is entered in nm and the tabulated attenuation length in µm. [Gasser et al., §§2.5–2.6 and Table 2](https://journals.iucr.org/j/issues/2025/01/00/xx5064/)
 
-Implementation: `src/gimap/features/analyze/domain/refracted_film.py`, `src/gimap/features/analyze/domain/intensity.py`
+**Thick-film limit of the ring orientation.** When no film absorption is entered, the ring orientation uses the
+intensities as measured, which is the thin-film limit F_A → 1. Analyze also reduces the same ring in the thick-film
+limit of (5.8),
+
+```text
+F_thick(α_f) = S(α_i) / S(α_f) = 2 / (1 + sin α_i / sin α_f),     α_f ≥ α_i            (5.8a)
+I_thick,p = b + (I_p − b) / F_thick(α_f,p)                                                (5.8b)
+```
+
+for the pixels of the nominal ring with α_f ≥ α_i (b: the ring's radial background; shadowed |χ| bins of the nominal
+ring stay unmeasured). F_thick runs from 4/3 at the default exit cut α_f = 2α_i to 2 along the surface normal, so the
+limit raises the in-plane part of the ring relative to the out-of-plane part. f computed from both (section 7.7)
+brackets the f of a film of unknown thickness and absorption. The difference f_thick − f_thin is taken over the |χ|
+bins the thick-film I(χ) has, so that the bins next to the horizon (α_f < α_i) do not enter it, and the reported
+thick-film f is the measured f plus this difference; section 7.9 says when it is reported as a point to check.
+
+Implementation: `src/gimap/features/analyze/domain/refracted_film.py`, `src/gimap/features/analyze/domain/intensity.py`,
+`src/gimap/features/analyze/domain/orientation_reduction.py` (`THICK_FILM`)
 
 ### 5.5 Uncertainty of corrected photon counts
 
@@ -1277,6 +1473,11 @@ If the line predicts `v_j ≤ 0` for bins with `n_j ≥ 2`, their measured scatt
 
 ### 6.5 Merging sparse bins along q
 
+For a transmission plot showing only the radial profile, the cursor selects the stored bin with
+the smallest absolute difference in q. It uses the reduced q, mean intensity and pixel count after
+merging. It neither interpolates between bins nor fits a peak. The readout excludes gaps in the
+drawn line and hides non-positive intensities on a log axis.
+
 Near the beam, at the edge of a sector, next to a gap or in the missing wedge, a bin can contain few pixels. Analyze joins sparse bins along x in GIWAXS radial, sector, q-box and region profiles, transmission radial profiles, and user-defined GISAXS sector and line cuts. I(χ), native GISAXS detector-line profiles and peak-fit windows retain their original sampling.
 
 - Threshold: `n_min = max(8, round(0.1 · median n))`. A curve whose bins all reach `n_min` is returned unchanged.
@@ -1342,7 +1543,16 @@ With nonzero sample roll the Yoneda search follows constant exit angle across th
 rows i = ⌊r_c − h⌋ … ⌈r_c + h⌉ − 1,       h = 2.5 px by default                    (6.12)
 ```
 
+For detector-row and column cuts, pixel inputs give the edges directly. The primary vertical cut converts q or angle inputs to columns first. An edge within 10⁻⁹ px of an integer is treated as that integer before applying (6.12) or (6.13) to avoid including an extra detector line through roundoff.
+
 These are all rows whose area overlaps `[r_c − h, r_c + h]`: 5 rows when `r_c` is a pixel centre, 6 otherwise. Every valid pixel of these rows is used, including pixels below the horizon if the band is moved there. One point per column (6.4), `x = mean q_y`, signed.
+
+**Fixed q_z interval.** Editing q_z or α_f on the primary horizontal cut replaces (6.12) with the same
+pixel-centre criterion as a horizontal band in q. Convert α_f to q_z at the time of editing. Require
+`q_z,min ≤ q_z(i,j) ≤ q_z,max` on the single-precision q map, with the same validity and exit-angle mask
+as an added band. Each occupied column contributes its signed mean q_y and its mean intensity with the
+selected error model. In a series, use the same q_z limits for each geometry. The minimum and maximum
+occupied rows are descriptive. A row inside that span need not contribute at every column.
 
 **Vertical cut I(q_z).**
 
@@ -1429,7 +1639,7 @@ Implementation: `src/gimap/features/analyze/domain/binning.py`, `src/gimap/featu
 
 ### 6.9 The two halves of a signed cut
 
-The horizontal GISAXS cut has signed `q_y`, and I(χ) has signed χ. The plots show both halves as measured (±), one half (+ or −), or both folded onto |x|. This choice changes only the display.
+The horizontal GISAXS cut has signed `q_y`, and I(χ) has signed χ. The plots show both halves as measured (±), one half (+ or −), or both folded onto |x|. This choice changes only the display. The horizontal CSV and fit input retain signed qy in Å⁻¹ before any averaging of the halves.
 
 A model is a function of |q|, so a fit takes one curve: one half, or the mean of the halves on |q|:
 
@@ -1486,8 +1696,14 @@ is used:
   GIWAXS χ of section 6.6;
 - `radial`: I(q) over the whole ring, with the bins and errors of section 6.6;
 - `azimuthal`: I(χ) from −180° to 180° in 1° bins, in the q window of the strongest ring (or the one set);
-- the cut regions (rings, sectors, spots) in this χ;
+- the cut regions (rings, sectors, spots) in this χ. For paired horizontal cuts of half angle δ,
+  the left selection is |χ| ≥ 180° − δ and the right is |χ| ≤ δ. Both include their boundaries.
+  Each side uses the valid pixels of that side alone. Folding to |χ| combines positive and negative
+  angles without counting any pixel twice, including at ±180°. The allowed δ is 0.5° to 89.9°
+  in 0.1° steps, initially 10°. The two sectors do not overlap;
 - the q map in q_y–q_z and the cake over χ from −180° to 180° (0.5° rows).
+  On the q map a ring of magnitude q has a projected radius q cos θ, with sin θ = q λ / (4π).
+  Its coordinates are (q cos θ cos χ, q cos θ sin χ).
 
 Mirror filling and the GIWAXS intensity corrections are not applied. A pinned GISAXS or GIWAXS mode on such a frame
 is pointed out like any mode that disagrees with Auto. On the public silver behenate frame (five complete rings)
@@ -1583,6 +1799,12 @@ q range. At least 12 bins are needed.
    converges closer than half the larger FWHM to a peak already accepted is dropped, unless the widths differ by more
    than a factor 3 and both have SNR ≥ 5 (a sharp reflection on a halo).
 
+**Search status.** The radial search requires at least 12 measured points after range selection,
+merging sparse bins and excluding non-finite values, empty bins and nonpositive errors. The configured
+bin count can be larger. In the automatic analysis record, `peak_search.status` is `insufficient_points`
+below this minimum and `failed` on a search error. In both cases `peak_count` is null. A
+`completed` search with `peak_count` zero found no reportable peak under these conditions.
+
 **The cap.** The limit of 12 keeps a run short: candidates that fail or merge take most of the time. When more
 candidates qualify, the report says so. The *Decisions* line *peak search* gives "N candidate peaks
 found; the 12 most prominent were fitted", the peak search record gives `candidates`, `max_peaks` and `truncated`, and
@@ -1666,7 +1888,7 @@ end of the data: check". The peaks left, without a caveat and not at the edge, a
 series (1 : 2 : 3 : 4) and of a hexagonal series (1 : √3 : 2 : √7 : 3), each order matched within 2 % of its
 expected q. A series is reported when at least three orders (the first included) match. The orders of a lamellar
 series must follow one another: the search ends at the first missing order. A hexagonal series must include √3 or √7, the orders a
-lamellar series does not have. This is a hint; no phase is assigned.
+lamellar series does not have. Only the matched ratios are listed beside the series name. No phase is assigned.
 
 Implementation: `src/gimap/features/assistant/domain/peaks.py`
 
@@ -1761,7 +1983,7 @@ f = ( 3 ⟨cos²χ⟩ − 1 ) / 2                                               
 The sums run over the measured bins. f = 1 means all orientations along the normal, f = 0 random, f = −½ all in the
 plane (Hermans & Platzek, 1939; for GIWAXS see Baker et al., 2010).
 
-Both sums use the solid-angle measure for pole density, sin χ (5.12), for either map Lorentz setting. Signed net intensities allow upward and downward background fluctuations to cancel. Near zero total signal the ratio is unstable.
+Both sums use the solid-angle measure for pole density, sin χ (5.12), for either map Lorentz setting. Signed net intensities allow upward and downward background fluctuations to cancel. Near zero total signal the ratio is unstable: an f outside [−½, 1] by more than twice its statistical error is shown with the note that it lies outside the range of an orientation factor and is no orientation.
 
 **Isotropic reference.** Because unmeasured bins bias f, the report gives the value an isotropic ring would have on
 the same measured bins:
@@ -1812,7 +2034,7 @@ missing from f.
 - With an attenuated tail, also the tail dropped with the horizon gap left empty, and tail and gap both filled at the band density.
 - Separately, the wedge from 0° to the first measured bin filled at the mean net density of the first 10° of coverage. When the nominal pole fit and the fit for that selection are both determined, their model fill of this wedge also enters, with one propagated standard error on either side (§7.11).
 
-Band means are arithmetic means of the measured folded Ī_k. A continued density is bounded below by zero and multiplied by sin χ_k **at the target bin** in both sums. Elsewhere the signed measured densities are kept. Internal gaps stay empty. The bracket gives the smallest and largest f across these alternatives and names the settings and scenario of each endpoint. When its width exceeds 0.05 the report flags that the measured χ range does not determine the orientation factor. An unmeasured peak stronger than the neighbouring band can put f outside this range; errors of the geometry and a background that varies with χ also shift f.
+Band means are arithmetic means of the measured folded Ī_k. A continued density is bounded below by zero and multiplied by sin χ_k **at the target bin** in both sums. Elsewhere the signed measured densities are kept. Internal gaps stay empty. The bracket gives the smallest and largest f across these alternatives and names the settings and scenario of each endpoint. When its width exceeds 0.05, the report gives f as this range, rounded to two decimals, in place of the central value; a range that includes 0 adds that a random orientation is not excluded. An unmeasured peak stronger than the neighbouring band can put f outside this range; errors of the geometry and a background that varies with χ also shift f.
 
 For the public P08 MAPbI₃ ring at 0.997 Å⁻¹ and α_i = 0.075°, the central estimate is f = 0.142 ± 0.00275 (stat), with f_iso = 0.0563. The unmeasured 84–90° interval accounts for 10.5% of the full sin χ weight (7.24). Continuing the 71–81° band through both 81–84° and the gap gives the lower limit of 0.0711 at b − σ_b. Omitting 81–84° and leaving the gap empty gives the upper limit of 0.157 at b + σ_b.
 
@@ -1860,9 +2082,57 @@ share of measured 1° bins), C_w, measured f ± σ_f [systematic range], isotrop
 - *peak search* records the candidate cap, *texture rule* gives the isotropic comparison, and *ring orientation* states the exit cut and polarisation.
 - *phase assignment* when phases were given, and *pole figure* when rings were analysed (sections 7.10, 7.11).
 
-*Incidence angle* records the nominal value from the run options, notes, Analyze command bar, a unit-labelled sample incidence in the selected frame header (or the `Sample Alpha Stage` of its side file, section 4.1), or instrument profile, in that order. A frame sum uses a header value only when its members agree. The frame measurement in §2.3 supplies a missing nominal angle and replaces a nominal angle that differs by more than three measured standard errors. **Keep entered αi** or `--keep-incidence` retains the nominal angle and still reports the comparison. When both sources are missing, the run uses 0° and asks for αi. The JSON record keeps geometry and peak-fit values to 15 significant digits. The tool-response snapshots use the precision specified in section 14.10.
+Free-text notes accept a decimal point or comma between digits, without thousands separators.
+For example, `Einfallswinkel 0,463°` gives 0.463° and `12,75 keV` gives 12.75 keV. Angles are in degrees,
+energy in keV and detector pixel size in µm. Distinct in-range values for the same quantity leave
+that quantity unresolved in the notes.
 
-Implementation: `src/gimap/features/assistant/application/pipeline_rows.py`
+**Acquisition angle check.** `header_incidence_deg` preserves the recorded sample angle in degrees,
+including a value from a side file when applicable. `header_incidence_source` identifies that source.
+`header_incidence_status` compares the recorded value with `geometry.incidence_deg` as used.
+For two finite values strictly between 0° and 90°, the result is `within_tolerance` when their
+absolute difference is at most the larger of 10⁻⁹° and 10⁻⁹ times the larger angle. Otherwise
+it is `conflict`. Missing or invalid input yields `unverified`. The tolerance covers numeric rounding only;
+the comparison with the frame measurement below is separate.
+
+*Incidence angle* records the nominal value from the run options, notes, Analyze command bar, a unit-labelled sample incidence in the selected frame header (or the `Sample Alpha Stage` of its side file, section 4.1), or instrument profile, in that order. A frame sum uses a header value only when its members agree. The frame measurement in §2.3 supplies a missing nominal angle (listed under *Needs attention* as *frame estimate of αi* when fewer than two features corroborate it) and replaces a nominal angle that differs by more than three measured standard errors when at least two features corroborate it. With fewer, the nominal angle is kept, and *Needs attention* names the feature, its value and how to adopt it (exit code 2). **Keep entered αi** or `--keep-incidence` retains the nominal angle and still reports the comparison. When both sources are missing, the run uses 0° and asks for αi. The JSON record keeps geometry and peak-fit values to 15 significant digits. The tool-response snapshots use the precision specified in section 14.10.
+
+**Points to check of a GIWAXS run.** Defaults that can make a number wrong without a sign in it become points to
+check (exit code 2). They qualify results the run computed, so the run is *completed with checks*:
+
+- *refraction*: no critical angle is given and 0 < α_i < 2α_c,max, with α_c,max = 0.25° × λ/Å the largest critical
+  angle common at the wavelength (organic films about 0.10° × λ/Å, lead-halide perovskites about 0.25° × λ/Å; α_c ∝ λ).
+  The line gives the overestimate of the kinematic q_z (2.7) over (2.18) for α_c = α_c,max,
+
+  ```text
+  Δq_z = k [ (sin α_i − Re√(sin²α_i − sin²α_c)) + (sin α_f − Re√(sin²α_f − sin²α_c)) ]       (7.32a)
+  sin α_f = max(sin α_c, q₀ / k − sin α_i)                                                       (7.32b)
+  ```
+
+  at the lowest reliable peak q₀ taken along the surface normal, and Δq_z / q₀. Below α_c the incident term is
+  k sin α_i; above it the term falls as sin²α_c / (2 sin α_i), so the size shrinks as α_i rises. In-plane peaks
+  (q_z ≈ 0) barely move. Without a peak, (7.32b) is sin α_c, the largest exit term. The answer is the critical angle
+  (section 2.6); the hint gives 0.10–0.25° × λ/Å.
+- *film absorption*: no film absorption is entered and |f_thin − f_thick| > max(2σ_f, 0.05), with f_thin the measured f
+  and f_thick that of the thick-film limit (5.8a–b, over the same |χ| bins). A ring with f_thin or f_thick outside
+  −0.5 − 0.05 to 1 + 0.05 is not compared: its χ range does not determine f, which is a point of its own.
+- *saturation*: at least one saturated pixel that is not isolated lies within q₀ ± w of a peak: two saturated pixels
+  side by side (4-neighbours), or one with a pixel above half the level among its 8 neighbours. The level is the upper
+  limit of the valid raw range when one is set, else the counter's full scale 2ⁿ − 1 (12 ≤ n ≤ 32) when it equals the
+  frame's highest value (single frames only). Saturation lowers the height and area and flattens I(χ), so f moves
+  towards the isotropic value. A frame with neither level (floating-point or processed frames, sums) is not checked,
+  and a decision of the run says so.
+- *peak edge*: the share of valid pixels among those above the horizon differs by more than 20 % between the six equal
+  q slices of q₀ ± w: a gap, the beamstop or a mask edge runs along the peak and shapes its position, width and area
+  in I(q).
+
+Two further conditions are noted with the peak and change no exit code: the share of 1° |χ| bins (0–90°, folded) with
+a valid pixel above the horizon within q₀ ± w/2 is below 25 % (area, width and orientation rest on a small part of the
+ring); and the peak nearest the known q of a profile whose distance was set from a known peak (section 3.9), within
+max(w/2, 10⁻³ q), is the calibration reference: its q and d are not measurements.
+
+Implementation: `src/gimap/features/assistant/application/pipeline_rows.py`,
+`src/gimap/features/assistant/application/giwaxs_checks.py`, `src/gimap/features/analyze/domain/peak_pixels.py`
 
 ### 7.10 Reflection overlay and phase assignment
 
@@ -2046,6 +2316,18 @@ densities, χ₀ from the highest), and the fit also starts from FWHM = 4°, 15�
 those of derived quantities by linear propagation through the numerical Jacobian. They are statistical: b, the
 window and the model are taken as exact.
 
+**Systematic error in χ²_red.** The flat-field, polarisation, absorption and solid-angle corrections are taken as
+uncertain by 2% in each corrected 1° bin, an error that counting statistics do not contain. The χ²_red reported and
+judged adds it to σ,
+
+```text
+σ_tot,k² = σ_k² + (0.02 · N_tot,k)²,     N_tot,k = N_k + b sin χ_k   (≥ 0)                              (7.48a)
+```
+
+where N_tot is the bin's density before the background is subtracted. The fit weights, the errors and the model
+comparison use σ alone. The record gives both values (`reduced_chi2`, `reduced_chi2_statistical`) and the factor
+(`relative_systematic_floor`). Bright rings, where counting errors are smallest, gain most.
+
 **Results.** The oriented fraction 1 − φ, the FWHM, χ₀, and the Hermans factor of the fitted distribution
 
 ```text
@@ -2056,7 +2338,7 @@ which includes the missing wedge as the model fills it, next to f from the measu
 and the 2D order `2⟨cos²χ⟩ − 1` of ρ along the ring without the sin χ weight (the orientation parameter
 SciAnalysis reports). Statistical errors of the fit and of its derived moments use the fitted covariance. For the filled-wedge sensitivity, the measured bins are held fixed and the Jacobian of the hybrid moment propagates covariance of all fitted parameters through the extrapolation.
 
-**Automatic analysis.** A Gaussian cone plus an isotropic component is fitted to each selected ring. The highest I(χ) maximum fixes χ₀ to 0° below 20° or to 90° above 70°. Other directions are fitted. The report gives the measured f, the model f and the oriented fraction together. **1 − φ depends on the background b.** A fit is *not determined* when it does not converge, reaches a bound of a free parameter, gives χ²_red > 5 or FWHM > 100°, or has parameters that cannot be identified. *Needs attention* gives the reason; the values of such a fit are diagnostic only, and its extrapolation is left out of the systematic range of §7.7.
+**Automatic analysis.** A Gaussian cone plus an isotropic component is fitted to each selected ring. The highest I(χ) maximum fixes χ₀ to 0° below 20° or to 90° above 70°. Other directions are fitted. The report gives the measured f, the model f and the oriented fraction together. **1 − φ depends on the background b.** A fit is *not determined* when it does not converge, reaches a bound of a free parameter, gives χ²_red > 5 (7.48a) or FWHM > 100°, or has parameters that cannot be identified. *Decisions* gives the reason; the values of such a fit are diagnostic only and are not reported as the ring's width or oriented fraction, and its extrapolation is left out of the systematic range of §7.7. The ring's f, from the measured bins (7.25–7.26), does not depend on it.
 
 **Export.** *Export…* writes the profile as CSV (`chi_deg N sigma measured model`; the source, geometry and fit in
 `#` lines) and `<stem>_indexing.json` beside it: the record of the frame (14.2), the phases with their source files
@@ -2099,13 +2381,13 @@ The default orientation model uses the thick-film limit when the thickness is un
 
 The search compares isotropic material with one or two oriented populations. Each has its own width (2°–120°) and axis, including two widths about the same axis. Primitive (hkl) with |h|, |k|, |l| ≤ 2 are grouped by symmetry and inversion. For N measured bins, BIC = χ² + k ln N. With m oriented populations, k includes 2m shared continuous parameters and one scale per ring, or one amplitude per family per ring when its weights are free. A pair must improve on each constituent's single-component BIC. Two distinct axes require noncollinear reflection poles. Against each constituent alone and its supported two-width fit, the two-axis prediction must change at least one measured ring by √(Σₖ(ΔNₖ/σₖ)²) > 1 after refitting scales and weights.
 
-An orientation is **determined** when the joint and every ring’s reduced χ² are ≤ 5, the next candidate is at least 6 BIC units worse, the parameters are identifiable, widths lie away from their bounds and φ is below the isotropic limit. The per-ring degrees of freedom subtract that ring’s share of the weighted Jacobian leverage. The full covariance, scaled by max(1, χ²_red), gives conditional 1σ errors for each width and each absolute fraction including their correlations. These local errors exclude uncertainty in the background, optical constants, phase assignment and model choice. A parameter on a bound can have an asymmetric interval.
+An orientation is **determined** when the joint and every ring’s reduced χ² with the systematic error of (7.48a) are ≤ 5, the next candidate is at least 6 BIC units worse, the parameters are identifiable, widths lie away from their bounds and φ is below the isotropic limit. The per-ring degrees of freedom subtract that ring’s share of the weighted Jacobian leverage. The full covariance, scaled by max(1, χ²_red) with σ alone, gives conditional 1σ errors for each width and each absolute fraction including their correlations. These local errors exclude uncertainty in the background, optical constants, phase assignment and model choice. A parameter on a bound can have an asymmetric interval.
 
 Each population is tested against an isotropic replacement on the measured bins, with the other populations and the ring amplitudes refitted. A BIC increase below 6 is weak evidence for that population. If either of two components can be removed, the better single-component fit is kept (the closer width for a tie). A second test uses the joint covariance. If pₐ < 3σ(pₐ) and corr(pₐ, φ) < −1/√2, more than half the local variance of pₐ is exchange with random material; the component is **near-random** when its replacement also raises χ² by at most one per measured bin on average. In a two-component fit the broader fraction is also pooled when |corr(p_broad, φ)| > 0.99 and p_broad < 3σ(p_broad), even when it improves the profile shape. For a single fibre component φ = 1 − p forces correlation −1, so this test does not apply. Near-random components and components with weak BIC support are pooled with φ, and their axes are omitted. The pooled error follows from the covariance of 1 − Σ pₐ over the retained components. An oriented fraction below three standard errors among the remaining components leaves the axis undetermined. The saved record gives the replacement ΔBIC, the fraction correlation and the original fitted width.
 
 The reported crystal Hermans factor is Σₐ pₐ ∫ Kₐ(γ) P₂(cos γ) sin γ dγ over the hemisphere, with P₂(x) = (3x²−1)/2. The sum includes the resolved populations, and each population’s own axis defines γ. Each ring also reports its model-free f over the measured bins (§7.7). When the fit fails the quality criteria, its axes, widths and fractions are diagnostic estimates.
 
-For the public P08 frame (λ = 0.688801 Å), the MAPbI₃ formula with four units per cell gives ρₑ = 1.0423 e Å⁻³, δ = 2.183 × 10⁻⁶, β = 1.269 × 10⁻⁷ and αc = 0.1197°. The benchmark CIF has refined positions for Pb and I only, and with automatic frame angles the roll stays at 0°. The fit to the film pole angles has joint reduced χ² = 6.63. The preferred candidate has a narrow population of 3.42 ± 0.52% with FWHM 11.43 ± 0.53°; the broader population is pooled with the isotropic material (fraction correlation −0.99985). The orientation is undetermined. [Public-frame benchmark](../tools/benchmarks/README.md#p08-crystal-orientation-at-the-measured-incidence-and-roll)
+For the public P08 frame (λ = 0.688801 Å), the MAPbI₃ formula with four units per cell gives ρₑ = 1.0423 e Å⁻³, δ = 2.183 × 10⁻⁶, β = 1.269 × 10⁻⁷ and αc = 0.1197°. The benchmark CIF has refined positions for Pb and I only, and with automatic frame angles the roll stays at 0°. The fit to the film pole angles has joint reduced χ² = 5.57 (6.63 with counting errors alone); the 1.990 Å⁻¹ ring has 16.2. The preferred candidate has a narrow population of 3.42 ± 0.52% with FWHM 11.43 ± 0.53°; the broader population is pooled with the isotropic material (fraction correlation −0.99985). The orientation is undetermined. [Public-frame benchmark](../tools/benchmarks/README.md#p08-crystal-orientation-at-the-measured-incidence-and-roll)
 
 ### 7.12 Unit-cell refinement from indexed peaks
 
@@ -2236,20 +2518,25 @@ The prepared curve (section 8.3; q = 10 `abs(q_y)` in nm⁻¹) is fitted with **
 of Fitting (section 9.13): GIMaP's network proposes compositions and values, every solution is refined by bounded
 least squares in Fitting's model (9.1), its posterior is sampled around it, and the solutions are weighted by their
 posterior probability. The same function fits the cut in Batch Export's *Particle model of the horizontal cut*, in
-Process with AI and the MCP tool `fit_horizontal_cut`, and on the command line (`tools/gimap_agent.py`). It takes about
-25 s per cut on one core.
+Process with AI and the MCP tool `fit_horizontal_cut`, and on the command line (`tools/gimap_agent.py`). On one core it
+takes a median of 69 s per cut when both angles are known (level 3; 200 simulated cuts, `tools/benchmarks/auto_shape.py`)
+and about 25 s when they are not (level 1).
 
 **Model and compositions.** When the geometry supplies α_i and λ and the cut is on the Yoneda band of exit angle α_f,
 the automatic fit uses four-term DWBA if the session or frame metadata identifies the substrate (level 4).
-Otherwise it uses the Born term at the cut's vacuum q_z = (2π/λ)(sin α_i + sin α_f), in nm⁻¹ for λ in nm
-(level 2, section 9.13). When either angle is unknown, it uses the effective interface at q_z = 0 (level 1).
+Otherwise it uses the Born term at the cut's vacuum q₊ = (2π/λ)(sin α_i + sin α_f), in nm⁻¹ for λ in nm, and for
+spheres also the exit-reflected path at k_i − k_f = (2π/λ)(sin α_i − sin α_f) with a free effective reflection
+coefficient r (level 3, section 9.13). When either angle is unknown, it uses the effective interface at q_z = 0
+(level 1).
 The report states the level under *Decisions*. The other model settings are Fitting's defaults: sizes Gaussian
 by number, the paracrystal of section 9.5 in the LMA, the beam tail A / (1 + (q/w)²), the diffuse term of a rough
 interface and a constant background (9.1).
 
 Without a given composition (as in Run Automatic Analysis) the network chooses among one or two populations of
 spheres and upright cylinders, each with or without a paracrystal (the head's four most probable of these, and its
-most probable of one and of two populations). A given composition (1 sphere, 2 random cylinder, 3 vertical cylinder,
+most probable of one and of two populations). With the particle shape given (**Particle shape** in the Results step,
+`--shape`, the tool's `shape`), it chooses between one population of that shape with and without a paracrystal. A
+given composition (1 sphere, 2 random cylinder, 3 vertical cylinder,
 each population with a paracrystal: Batch Export's **Model**, the `components` of the tool) is fitted whole. Random
 cylinders and three populations are fitted only then; random cylinders take far longer. The network needs no start.
 The fit needs at least 8 points; a cut of more than 1000 points is merged first (section 6.9).
@@ -2288,7 +2575,10 @@ want below zero, or an absent beam tail, so that w and ν no longer change the c
 reported solution among the *Decisions* (*fit caveat*: *Background at 0, the non-negativity limit*).
 
 **The solution the automatic analysis reports** is the most probable one, the first. The fit record keeps its index
-(`chosen`), the Results tab selects it, and `fit_curve.csv` holds its curve. The report's *Decisions* give:
+(`chosen`), the Results tab selects it, and `fit_curve.csv` holds its curve. When the input rows match the recorded fit,
+`used_in_fit` marks the points used for χ²ᵣ (1 included, 0 excluded). For these rows `I_fit` is evaluated on the fitted grid,
+with NaN at excluded points. Resolution integration depends on that grid. Use the rows marked 1
+with `fit_sigma` for χ²ᵣ. The report's *Decisions* give:
 
 - *fit*: the model, the R of every population and the D of those with a paracrystal in the order of the radii
   (`R = 3.06 / 6.02 nm, D = 49.4 / – nm`), χ²ᵣ and the probability;
@@ -2305,13 +2595,45 @@ Further rules of the report (`gisaxs_choice.py`):
   composition and each such alternative with its composition probability or BIC weight. Each composition is represented
   by its most probable solution, and the report marks representatives whose D is within 15 % of D* (section 8.4).
   For a model with several solutions, the fit decision gives both the model's total weight and the reported solution's weight.
-- Each other solution of the reported composition with solution weight ≥ 0.2 is compared with the reported one on the
-  refined R, h and D of each population. When the 68 % intervals of every applicable value overlap, the two starts
+- Another solution of the reported composition is compared with the reported one on the refined R, h and D of each
+  population when the curve does not strongly reject it: its BIC at its own optimum (with the model error σ_m of
+  section 9.13) is at most 6 above that of the reported solution, or its weight is at least e⁻³ ≈ 0.05 of the reported
+  solution's weight and its BIC at most 10 above. A BIC difference up to 6 is not strong evidence against a model
+  (Kass & Raftery, 1995). The weight alone does not decide: with few effective posterior samples a mode that fits as
+  well can receive a small share. A record without these weights compares the solutions with weight ≥ 0.2. When the 68 % intervals of every applicable value overlap, the two starts
   ended in one mode, and the fit decision records this. When the intervals of a value do not overlap or an interval is
   missing, *Needs attention* (**values**) names the parameter and shows the estimates and the available intervals.
-- A value of the reported solution at a bound: *Needs attention* (**fit**) says that the curve does not determine it.
+  A population with less than 1 % of the intensity in both solutions is left out: a share this small hardly
+  constrains its values.
+- A value of a population of the reported solution at a bound: *Needs attention* (**fit**) says that the curve does
+  not determine it. Values of the whole curve at a bound (background, beam tail, resolution, diffuse term) are a
+  *fit caveat* under *Decisions*.
+- When another composition has p ≥ 0.2, when another solution of the reported model places a value elsewhere, or
+  with `cyl_sphere`, the point to check asks for the particle shape (option `particle_shape`, `--shape`), unless it
+  was given. One cut of a broad size distribution often fits several compositions, and a shape known from the sample
+  removes that choice.
+- A sphere or random-cylinder radius flagged `qzR_cov` (level 3, q₊R above 1.7, section 9.13) is *not determined*
+  when the network chose the composition: other fits of such a cut often place it elsewhere. With the shape given,
+  the Results tab gives the radius to two digits with *within about 23 %*: on the 200 DWBA cuts on Si of
+  `tools/benchmarks/posterior_dwba_pairs.json` (`si_tp_new`: level 3, the true composition given), 9 of 10 sphere
+  radii lay within 17 %, 21 % and 23 % of the truth at q₊R 1.7–2.3, 2.3–3.5 and above (median errors 4.0 %, 6.7 %
+  and 7.0 %), while their 68 % intervals held the truth in 36 %, 48 % and 53 %. A 68 % interval wider than ±23 % of
+  the radius is the larger error, and the row gives it instead (*68 % interval 3.0–10.4 nm*). The flag's sentence is a
+  *fit caveat* under *Decisions*.
 - D ≥ 250 nm in the reported solution: there is no interparticle correlation in the q range, and the curve does not
   determine D.
+- On the Results tab, the D of a population whose R is not determined (competing values of the same model, a bound,
+  or an undetermined flag) is *not determined*: with the form factor unknown, the curve does not separate it from the
+  structure factor. A D whose σnn/D is at its upper bound (0.5) is *not determined* too: at that disorder
+  p = exp(−2π² (σnn/D)²) ≈ 0.007 at q = 2π/D in (9.12), and S(q) has no peak left to place D. While a population's
+  R is not determined, the model row is tentative, as when another model is probable.
+- An upright cylinder with the flag `cyl_sphere` (fitted q₊R above 2, section 9.13) makes the model row tentative,
+  and its R row says that it may stand for spheres of a similar radius; the value stays. On 200 cuts simulated with
+  the four-term DWBA on Si (one or two populations of spheres or upright cylinders with a paracrystal;
+  `tools/benchmarks/auto_shape.py`), the automatic analysis at level 3 reported such a cylinder for 135: the families
+  were right in 37 and every R within 15 % of the truth in 90 (median of the largest R error 10 %). In the other 65
+  the families were right in 47 and every R within 15 % in 49 (median 5.0 %). Over all 200 cuts the families were
+  right in 84 and every R within 15 % in 139, against 66 and 118 at level 2.
 - A reported solution with χ²ᵣ > 10 is a **poor fit** (*Needs attention*, **fit**): none of the compositions tried
   describes the cut, and its R and D are not measurements. Fitting uses the same limit for the poor fits of a series
   (User Manual, section 6.5).
@@ -2321,12 +2643,29 @@ population of each solution: rank, model, χ²ᵣ (`chi2`; a `#` line gives the 
 68 % intervals of R, h and D, `at_bounds` (`name:upper` or `name:lower`) and `chosen`.
 
 **GALAXI.** On the public GALAXI frame (α_i = 0.463°, `galaxi_bornagain.poni`; the worked example of User Manual
-section 10.7) the leading model is a sphere with a paracrystal and an upright cylinder. Its probability rounds to 1.00,
-shared by two solutions whose 68 % intervals overlap (R (1) 3.267–3.441 and 3.294–3.471 nm), so the report records one
-mode and asks nothing about the values. The two populations describe the cut's broad log-normal sizes and its low-q
-rise. The sample's particles are spheres (BornAgain's model, section 9.10); a fit with a sphere in Model and the
+section 10.7) Predict parameters at level 3 finds several solutions that fit about equally well; which of them come
+first, and whether the compositions are weighed by evidence or by BIC, depends on the computer and the number of
+threads (User Manual, chapter 13; stability above). In one run the leading model (probability 0.64) is an upright
+cylinder with a negligible share of the intensity plus spheres with a paracrystal: R 25.0 nm [23.5, 26.7], D about
+380 nm, χ²ᵣ 1.008. A second model, a sphere with a paracrystal plus a sphere (0.36), is listed under **model**; one of
+its solutions (χ²ᵣ 1.114) puts the two populations at R 2.7 and 5.3 nm. The interval of the 25 nm radius is not
+calibrated at its q₊R (`qzR_cov`), and the Results tab gives this R and its D as *not determined*: the curve does not
+decide the sphere radius. Two populations can describe the cut's broad log-normal sizes and its low-q rise. The sample's particles are spheres (BornAgain's model, section 9.10); a fit with a sphere in Model and the
 particles of Model as the composition describes them (section 9.13). The choice of model is the user's: the automatic
 analysis describes the cut and gives Fitting a start.
+
+**Stability on GALAXI.** The automatic analysis of the same frame was repeated 16 times at level 3: α_i from 0.455 to
+0.471° (the frame's own estimate is 0.4615 ± 0.0042°), the cut limited to |q| ≤ 0.20 or 0.15 Å⁻¹, the cut rebinned to
+about 100 log-spaced points, and four seeds of the network, each run on one thread. The length scale 2π/q* is 55.6 nm
+in every run. The population that scatters most is a sphere population in every run. Its R is 5.3–6.6 nm in 7 runs
+(the frame's model has spheres of R = 5.75 nm with a broad log-normal spread, section 9.10), 7.4–9.4 nm in 5 and
+17–52 nm in 4; which solution comes first changes with α_i changed by 0.3 %, with another seed and with the number of
+threads, and the Results tab gives this R as *not determined* in every run. Where that population has a paracrystal
+(3 runs), its D, 268–616 nm against the model's 53.6 nm, is *not determined* as well (rule above). In two runs a
+second sphere population of R 2.7 nm with D 17 nm takes 34–38 % of the intensity and is shown with its values: two
+populations can describe one broad size distribution, which is why the model row is tentative in every run. A
+population with less than 1 % of the intensity is shown as negligible, without R or D. One sphere population with a
+paracrystal fits the cut with χ²ᵣ 1.17 (R 5.6 nm, σR/R 0.49; σnn/D at its upper bound).
 
 Implementation: `create_curve_fit()` in `src/gimap/features/fitting/bootstrap.py` (Predict parameters as a function:
 `domain/posterior/refine.py`, the rows of `infrastructure/adapters/posterior_job.py`), the choice and its texts in
@@ -2335,8 +2674,9 @@ Implementation: `create_curve_fit()` in `src/gimap/features/fitting/bootstrap.py
 
 ### 8.6 What the GISAXS analysis does not model
 
-- With the Born term (level 2, section 8.5) the fit uses a single vacuum q_z for the Yoneda band; reflected paths,
-  refraction and the change of the Yoneda enhancement across the band are left out.
+- At level 3 (section 8.5) the fit uses a single vacuum q₊ and k_i − k_f for the Yoneda band. The exit-reflected path
+  of spheres has a free effective r in place of the substrate's reflection coefficient; the reflected paths of
+  cylinders, refraction and the change of the Yoneda enhancement across the band are left out.
 - The beam tail and the diffuse term are added to the particle terms; the particle terms are not convolved with the
   beam's Lorentzian wings.
 - The Yoneda row is found without αc, and the beam-centre row is not refined (sections 8.1, 8.2).
@@ -2370,13 +2710,28 @@ uses q_z = 0. Run Automatic Analysis takes αf from the Yoneda band and αi and 
 
 ### 9.1 Points that are fitted
 
+**Unit of q in Single analysis.** Opening or dropping a single curve whose header gives no unit requires
+a choice, which is remembered for the file's folder (the last 50 folders): the next such file of that folder is read
+in it without asking. The fit record says where the unit came from in `q_unit_from` (`chosen for this curve` for a
+choice). The original columns
+remain unchanged. Both q and dQ are multiplied by 10 for Å⁻¹ input and by 1 for nm⁻¹ input to work in nm⁻¹.
+
 **Text-table input.** The import preview shows the header and the first ten rows of a `.dat` or `.txt` file.
-The single-curve layout reads `q I [sigma]`. The shared-q layout reads `q I1 I2 …` as separate curves, each paired
+The single-curve layout reads `q I [sigma]` without named columns. A header line counts as column names only
+when every field is a short name (at most 24 characters besides a unit in brackets) containing a letter and not a
+number; a sentence describing the data is a header line, not column names. Names that are not recognised are read
+by position as `q I [sigma]` when the table has at most three columns, the recognised names stand in their places
+and the third column can be sigma: no negative value, and not larger than I in more than half of the preview rows.
+Otherwise the columns are chosen in the preview. When q, intensity and its uncertainty
+are uniquely named, their roles follow the names. For example, in `q sigma I` the third column supplies
+I and the second supplies its standard deviation. A different declared order in a subsequent data block
+stops the read. The shared-q layout reads `q I1 I2 …` as separate curves, each paired
 with the first q column. Column names such as `q I1 I2` suggest the shared-q layout; an unlabelled three-column table
 stays single-curve until you choose otherwise. Analyze's marked exports and its `q I sigma pixels` schema are always
 one curve. Named uncertainty columns (such as `sigma1`, `sigma2`) also turn off shared-q splitting. An interleaved
 `q I1 sigma1 I2 sigma2 …` table is read as one curve, from its first q/I/sigma triple. A unit stated in the file
-overrides the setting for files without a unit; contradictory unit declarations are an error. A named intensity
+overrides the unit chosen at import. **Import Curves…** requires an explicit unit for unmarked curves, including
+measured NXcanSAS groups with no recognized Q unit. Contradictory unit declarations in text files are an error. A named intensity
 column is never used as sigma: rearrange a table such as `q I1 I2 sigma` into a supported layout.
 
 Each curve takes its q, I and optional sigma from the same row. Rows whose selected values are missing, unreadable or
@@ -2751,6 +3106,12 @@ Solved with bounded linear least squares (`scipy.optimize.lsq_linear`, BVLS, `to
 Implementation: `src/gimap/features/fitting/domain/fit_engine.py`
 
 ### 9.8 Refine, Search, goodness of fit and the errors
+
+For a single curve, Refine and Search flag a converged fit as poor when the fit uses the supplied
+pointwise σ and χ²ᵣ > 10. For 3 < χ²ᵣ ≤ 10, review the residuals and the noise estimate. These
+are screening thresholds: χ²ᵣ ≤ 3 does not ensure that the model and the σ values are appropriate. Relative, generated Poisson and log-intensity weights do not trigger this test.
+When the optimizer has not converged, parameters and errors remain provisional. The fit record
+stores the warning separately from the numerical convergence flag (`fit.quality_warning`).
 
 **Coordinates.** Every free non-linear parameter needs a finite range [l, u] and is mapped to t ∈ [0, 1]:
 
@@ -3218,7 +3579,7 @@ index and need no such approximation, so GIMaP says when it matters:
   usually too small; give both angles of the cut (αi, αf) so that spheres are fitted with the exit-reflected path
   (random cylinders stay at q_z = 0)*. This flag applies only at level 1.
 - Automatic analysis uses level 4 when it knows the substrate, α_i, λ and the cut's Yoneda exit angle α_f. With the
-  same geometry and an unknown substrate it uses level 2. For a cut away from the Yoneda band or without α_i, the fit
+  same geometry and an unknown substrate it uses level 3. For a cut away from the Yoneda band or without α_i, the fit
   uses level 1 and has no measured q₊ for these flags. The report records the level and the source of q₊ (section
   14.10).
 - The Fit page and the 1D Predict window take the level from the angles they are given. A curve file does not carry
@@ -3393,6 +3754,12 @@ Implementation: `src/gimap/features/fitting/domain/fit_links.py`, `linked_fit.py
 with its 1σ error and relative error. The pairs with |ρ| > 0.9 are listed; the Results step's own warning uses 0.95.
 The record of **Save Data and Fit…** holds the same (`fit.correlation`, `fit.covariance`, `fit.correlated_above_0.9`).
 
+**Beam tail at zero.** When the solver flags a free beam tail amplitude at its zero lower bound and
+the width or exponent is free, the fit records a `covariance_warning`. At zero amplitude the measured
+curve cannot determine the tail shape, but the Jacobian column for amplitude still depends on that
+shape. Different starts can then give similar residuals and different local errors on other parameters.
+Compare profiles and fits from several starting values.
+
 **Values not determined.** A free value whose 1σ error is not finite, or — for sizes, spreads, distances and the
 tail's shape — larger than 10 times the value, is *not determined by the curve*: ⚠ in the Results table and the report,
 `fit.undetermined` in the record. Not counted: values at a bound (said as such), a scale at 0, and the values of a term
@@ -3410,7 +3777,20 @@ The 68 % interval is where Δχ² ≤ 1 (linear interpolation between grid point
 first). With χ²_red = 1 this is the usual Δχ² = 1 rule. In units of s², the covariance errors scaled by χ²_red (9.8)
 are the linear approximation of this interval: the two agree for a well-determined value, and the profile shows where
 they do not (an asymmetric or open interval). A grid point with Δχ² < 0 means the fit had not reached its minimum:
-Refine again. The profile runs in the background; **Stop** keeps the points done.
+Refine again. The profile runs in the background. **Stop** keeps the points calculated so far for preview.
+
+For a complete grid, `profile.csv` gives x, Σr², scaled Δχ² (9.39), the solver status, parameters
+at a bound and all parameter values after each local fit. The selected parameter is held at x.
+`start_kept` means that the solver retained the starting point. Check it and any `not_converged` rows
+before interpreting crossings. The graph marks these cases and bounds. In `profile.json`,
+`profile.interval` gives the two crossings in the selected parameter’s units, with null on an open side.
+The record also gives parameter units, the source, point selection, model, degrees of freedom and scale, and
+states what was profiled: `chi2_definition` (the total Σr² over the fitted points, not reduced),
+`residual_definition` (r = (I − model)/σ, (I − model)/I, (I − model)/√I or ln I − ln model, as in the fit),
+`sigma_weighted` (whether the file's σ weights r), `points` (N) and `free_parameters` (p). The third header line of
+`profile.csv` repeats them.
+For log residuals the total is the sum of squared log residuals. An interrupted or incomplete grid
+has no reported interval and cannot be saved as a completed profile.
 
 **Fit report.** Markdown, HTML or plain text (**Copy**, **Save Report…**), made from the same record as **Save Data
 and Fit…**: the data file with its SHA-256, the points, their q range, halves and weighting; the model (families,
@@ -3432,6 +3812,10 @@ four-term DWBA of a particle on that substrate (Renaud, Lazzari & Leroy, 2009; I
 A(q_∥) = F(q_∥, k_i+k_f) + r_i F(q_∥, k_f−k_i) + r_f F(q_∥, k_i−k_f) + r_i r_f F(q_∥, −k_i−k_f)              (9.40)
 r(α) = (k_z − k_z,s) / (k_z + k_z,s),   k_z = k sin α,   k_z,s = k √(sin²α − 2δ + 2iβ)                       (9.41)
 ```
+
+For a sphere on a horizontal cut the two paths with opposite Q have the same radial amplitude.
+Writing c = cos(QR) and s = sin(QR), their complex weight is
+a(c − i s) + b(c + i s), and the intensity is Re(A)² + Im(A)².
 
 The four terms in (9.40) use the reflection amplitudes at αi and αf. Equation (9.41) gives the bare-interface
 amplitude and (9.41a) below gives it for a layered substrate. Both coefficients are fixed by the optical inputs.
@@ -3521,11 +3905,22 @@ tied between the curves.
 ```
 
 Refine and Search are those of section 9.8 on the joint vector of the free non-linear values; the errors come from
-the Jacobian of all residuals with respect to every free value (shared, per curve and the scales), (9.24)–(9.26). The
-summary gives χ²_red and every curve's Σr²/N, and marks curves weighted differently (some by σ, some by ln I) as not
+the Jacobian of all residuals with respect to every free value (shared, per curve and the scales), (9.24)–(9.26).
+Horizontal cuts exported with the vertical cut record αi, αf and λ in the horizontal file. When reloaded,
+the joint fit uses the recorded values. For an Analyze horizontal cut without a recorded αf, the joint fit uses
+the geometry of the current page model, and the results and the exported record say that αf was not recorded.
+
+A shared parameter is varied in all curves together. For a parameter specific to one curve, only that curve
+is evaluated at the two displaced values. The derivatives of every other curve's residuals are exactly zero.
+The summary gives χ²_red and every curve's Σr²/N, and marks curves weighted differently (some by σ, some by ln I) as not
 comparable. For a vertical cut with file or Poisson standard deviations, the report also gives its reduced
 χ² = Σᵢr_c,i² / [N_c − tr(H_cc)]. Here H = JJ⁺ projects onto the columns of the weighted joint Jacobian J. The
 diagonal block H_cc assigns the cut its share of the fitted parameters, including shared ones.
+
+The horizontal-cut warning uses the same denominator ν_c = N_c − tr(H_cc) and only the supplied
+standard deviations used in the fit. It flags Σᵢr_c,i² / ν_c > 10, using unrounded values, when ν_c ≥ 1.
+With Poisson, relative or log weighting, ν_c below 1 or a nonfinite statistic the horizontal check is
+unassessed. A short cut can have a large ratio even when the ratio over the entire joint fit is near one.
 
 **Kinds of curve.** A *horizontal cut* (I(|q_y|) at one exit angle; both halves of a signed cut on |q|) has αi, αf and
 λ: with both angles and a substrate chosen in the window it is in the four-term DWBA (section 9.17), without angles at
@@ -3778,6 +4173,21 @@ Units follow the source of the curves. In Analyze the x of a map is q (Å⁻¹),
 
 ### 11.1 The series map
 
+In a map built from a fixed list, sampling is applied after grouping. For a stride k, groups 1, 1 + k,
+1 + 2k and so on are selected. The sum uses the actual number of frames in each group (section 4.3).
+A short group is retained if selected. Its intensity is not rescaled to a full group.
+For summed rows the CSV header distinguishes the number of rows from the number of contributing frames. The header
+also gives `sampling step: k (frames|sums; 1: every one)` and `background frame: <name> subtracted, scale s` (or
+`background frame: none subtracted`).
+The first column identifies the start of each group. The JSON fields `summed_frames` and `sum_of` give
+the actual and requested counts for that row.
+
+Series and Batch Export compare every available header with the geometry used for that row.
+The warning thresholds are |λ_header − λ_used| / λ_used > 0.002 and |L_header − L_used| / L_used > 0.05.
+A header that holds the unset values of section 3.6 is not compared.
+For each quantity a sum records the first conflict (`conflict`), otherwise the first missing or
+invalid value (`unverified`), otherwise the first value (`within_tolerance`).
+
 Each row of the map is one frame, or one group of summed frames, in list order. Each column is one x value. The cut found on the chosen frame is held for every frame. The map keeps the measured values and resamples only when it must (case 3).
 
 1. When all curves have the same x, the rows are stacked as they are.
@@ -3798,11 +4208,14 @@ t_r = (T_file(r) + j_r · t_exp) − (T_file(1) + j_1 · t_exp)   (several multi
 
 Here `T` is a time stamp, `T_file(r)` the start time of the file of row `r`, `j_r` the frame index in its file and t_exp the single exposure time of all frames. Times from (11.2) and (11.3) are lower bounds: the read-out time between frames is not in the file. The time axis changes only the drawing and the exports. Stages (section 11.7) are always cut in row order.
 
-**Frames faster than their time stamps.** An EDF header stamps whole seconds (`Date`), so at 10 frames per second ten
-rows share a stamp. When every row is a file of its own, two rows share a stamp somewhere, and the files'
-modification times `M_r` never run backwards and agree with the stamps, `max_r(M_r − T_r) − min_r(M_r − T_r) ≤ 1.5 s`,
-the time is taken from them, `t_r = M_r − M_1` (`time_from`: `file_times`). The agreement test rejects files copied
-without their times. Otherwise (11.1) holds with the whole-second stamps.
+**Frames faster than their time stamps.** For one file per row, the modification times `M_r` can
+estimate intervals below the resolution of the header stamps `T_r`. At least one pair of stamps must
+coincide and at least one must advance. Header stamps cannot go backwards, file times must increase,
+and `max_r(M_r − T_r) − min_r(M_r − T_r) ≤ 1.5 s`. If both neighbouring exposures are known, their
+shorter duration cannot exceed the file interval by more than 1 µs (timestamp rounding). Then
+`t_r = M_r − M_1` (`time_from` = `file_times`). If they fail, (11.1) can still give whole seconds. A shared stamp cannot resolve the
+interval within that group. If all stamps coincide and no other clock is available, only frame order
+is reported. The exported `time_s` is null, with the reason in `time_check`.
 
 **Events.** An events file (Analyze ▸ Series ▸ Options) gives absolute times `E_k`. With the absolute time `A_1` of the
 first row (its file time when the map's times come from files, else its header stamp), event `k` lies on the first
@@ -3911,13 +4324,13 @@ Stages, odd frames and Compare work on one representation of the curves. With th
 
 ```text
 y_{f,b} = log10 I_{f,b}            if I_{f,b} > 0,   else missing                              (11.23)
-bin b kept  ⇔  q_b finite, q_b in the q range, y finite in ≥ 95 % of the frames                (11.24)
+bin b kept  ⇔  q_b finite, q_b in the q range, y finite in ≥ 95 % of the frames with data      (11.24)
 y_{f,b} ← median_f y_{f,b}         where missing (kept bins only)                              (11.25)
 ȳ_f = mean_b y_{f,b}                                                                            (11.26)
 x_{f,b} = y_{f,b} − ȳ_f            (shape only, default);   x_{f,b} = y_{f,b} otherwise         (11.27)
 ```
 
-Fewer than 3 kept bins is an error ("widen the q range"). Non-positive values (gap codes, zero counts) are missing, not zero. A missing value filled with the median of its bin cannot make a frame look odd. With *shape only* an overall change of intensity (beam current, thickness, exposure) does not count as a change of structure; the level `ȳ_f` is exported separately.
+Fewer than 3 kept bins is an error ("widen the q range"). Non-positive values (gap codes, zero counts) are missing, not zero. Equation (11.25) fills gaps within a row only when at least one kept bin has finite positive intensity in that row. The frames with data in (11.24) are those with a finite positive value somewhere in the q range: a blank frame or a missing file says nothing about which bins are measured and does not count towards the 95 %. A row with no finite positive value in the q range, or with no kept bin of finite positive intensity, is marked odd before the neighbour tests. It retains its index with no level or component scores. Neighbour tests run separately on each uninterrupted block of at least four rows with data. It contributes to neither neighbours nor stage fits nor start and end states. With *shape only* an overall change of intensity (beam current, thickness, exposure) does not count as a change of structure; the level `ȳ_f` is exported separately.
 
 Implementation: `src/gimap/shared/series_stages/comparable.py`
 
@@ -3936,6 +4349,15 @@ m_f     = max( median_{j ∈ J_f} s_j, s_typ ),    J_f = {f−4 … f+3} without
 ```
 
 Only the sides that exist are used; at an end of the series there is one side. The distance is to the *closer* side: a frame right after a sudden change matches the frames that follow it, so it is not odd.
+
+For a single-precision series map, the RMS difference in the numerator of each test below must also
+exceed `2 ε₃₂ / ln(10) ≈ 1.04 × 10⁻⁷` in log₁₀ units, with `ε₃₂ = 2⁻²³`. For normal floating-point
+intensities, this allows half an epsilon of relative rounding in each of two values and their two
+row means after taking logs. This numerical check applies to each single-precision input separately
+in Compare, before using an odd-frame flag. For Analyze batch tables identified by their header,
+eight significant digits give an analogous threshold of `2 × 10⁻⁷ / ln(10)`, even after loading as
+double precision. The comparison JSON records the applied tolerance as `odd_frame_log10_roundoff`.
+Other double-precision inputs have no such extra threshold.
 
 **Whole-curve test.**
 
@@ -3969,7 +4391,7 @@ With the kept (not odd) rows `K` and their mean `x̄`:
 ```text
 X_K − x̄ = U S Vᵀ,    γ_i = S_ii² / ∑_l S_ll²                                                          (11.40)
 n_pc = min( 10, first n with ∑_{i≤n} γ_i ≥ 0.95, rank )                                            (11.41)
-scores = (x − x̄) V_{n_pc}ᵀ          (every row, odd rows projected too)                              (11.42)
+scores = (x − x̄) V_{n_pc}ᵀ          (rows with data, including odd ones)                              (11.42)
 ```
 
 The sign of a component is arbitrary. It is turned so that the mean score of the last `n_end` kept rows minus that of the first `n_end` is not negative, `n_end = max(1, min(10, ⌊|K|/4⌋))`. The first component is the "Change along the series" trace of Analyze.
@@ -4051,6 +4473,13 @@ Implementation: `src/gimap/features/analyze/application/series_stages.py`, `src/
 ### 11.10 Compare
 
 The Compare page puts several series side by side. All series must have the same x label.
+Before gridding individual curve files, Compare multiplies q stated in nm⁻¹ by 0.1 to obtain Å⁻¹. The unit is taken only from a file's header or metadata, never from the q values. For a series with unlabelled files the page asks once for the unit, which then applies to those files before interpolation; until one is chosen they are compared as Å⁻¹, and `q_unit_notes` of the record says `q unit assumed for files without units: angstrom^-1` (`chosen` once a unit is chosen).
+
+When a project is reopened, a curve file that changed since saving is read as it is now and named once (`changed_since_project_saved: true` for that input). A missing or unreadable file keeps its frame number as a frame without data: it is left out of averages, differences and the coverage of (11.24), and the tables write `file missing or unreadable`, the record `missing: true`.
+
+For individual curve files the count of finite x and I pairs, zero and negative intensities included, is taken
+before interpolation and can exceed the number of points compared. The percentage difference gives equal weight to
+each compared position; it does not use per-point standard deviations and has no significance test.
 
 **Common grid.**
 
@@ -4059,16 +4488,32 @@ x_lo = max_series ( lowest x with data ),   x_hi = min_series ( highest x with d
 grid = the first series' x in [x_lo, x_hi]          (at least 3 points)                          (11.55)
 ```
 
-Every frame is interpolated linearly in I onto this grid, only between its own first and last finite points (never extrapolated). Inside that span the interpolation bridges missing values, so a detector gap inside a frame is filled linearly here, unlike in the Series map.
+Frames are interpolated linearly in I between adjacent finite measurements, without extrapolation.
+A non-finite intensity breaks the line. When rows are omitted entirely, interpolation across a step
+is suppressed if the step exceeds ten times the larger of the median positive step and the smaller
+of the positive neighbouring steps (one neighbour suffices). The endpoints remain. This permits
+gradually changing spacing on logarithmic grids. Shorter omissions without an explicit missing
+value can still be interpolated. The same rule aligns individual curve files and stored curves
+to the first frame's grid before comparing series.
 
 **One representation, one space.**
 
 1. The curves of all frames of all series are stacked and made comparable together (section 11.4): the 95 % coverage is counted over the stack, with the chosen q range and *shape only* (default on).
+   A retained point must also have finite positive intensity in at least one frame of every series.
+   This prevents median replacement from supplying an entire sample at that position. At least
+   three points must remain. The JSON record lists excluded grid positions in `excluded_x`.
 2. Odd frames are found per series, on that series' block of the common representation (section 11.5). They can differ from the odd frames Analyze shows for the same series, because the grid and range differ.
 3. The main components (section 11.6) are computed once from the kept frames of all series. Each series' scores are its rows in that common space. Each component is turned so that, summed over all series, the mean of the last `n_end` kept frames minus the first `n_end` is not negative.
 4. Per series: the half and 90 % frames (section 11.8) along the common first component; its own stages (section 11.7) on its block, with its own components (none when it is too short to cut).
 
-**End and start states.** With `N_e` = 10 frames by default (odd frames left out):
+If a series has no usable frame after these exclusions, the comparison stops.
+
+**End and start states.** The default request is 10 frames per state. For a series with
+`M` retained frames after exclusions, `N_e` is the smaller of the requested count and `M`.
+The two averages share `max(0, 2 N_e − M)` frames. When `N_e = M` they are identical by construction.
+The largest common non-overlapping count is the minimum of `floor(M/2)` over all series.
+The plot shows the arithmetic mean of end-frame intensities on the common grid. The distance
+table uses the mean of the log intensities, centred per frame for shape-only comparisons.
 
 ```text
 e_i = mean of x over the last N_e kept frames of series i                                       (11.56)
@@ -4076,7 +4521,7 @@ a_i = mean of x over the first N_e kept frames of series i                      
 δ_ij = 100 · ( 10^{ RMS_b( e_i,b − e_j,b ) } − 1 )   [%]                                        (11.58)
 ```
 
-`δ_ij` is the typical ratio of the two end-state curves expressed as a percentage of intensity (of shape, when *shape only* is on). The same formula with `a` gives the table at the start. For example, an RMS log10 difference of 0.01 is 2.3 %.
+`δ_ij` is the typical ratio of the two end-state curves expressed as a percentage of intensity (of shape, when *shape only* is on). The same formula with `a` gives the table at the start. For example, an RMS log10 difference of 0.01 is 2.3 %. The change of one series, from its start to its end state, is the same formula between `a_i` and `e_i`: `Δ_i = 100 · ( 10^{ RMS_b( e_i,b − a_i,b ) } − 1 )`.
 
 **Groups** (three or more series). Ward linkage (Ward, 1963; SciPy, Euclidean distance) is run on the end-state vectors `e_i` themselves, not on the percentage matrix. With the sorted merge heights `g_1 ≤ … ≤ g_{n−1}`:
 
@@ -4095,7 +4540,7 @@ Implementation: `src/gimap/features/compare/domain/comparison.py`, `src/gimap/fe
 ### 11.11 Limits of the series methods
 
 - Stages and odd frames are found in frame order. With uneven time steps (skipped frames, a paused acquisition), a change that is steady in time is not straight in frame order and may be cut.
-- A long gap in some frames removes its q region from the comparison (the 95 % rule of section 11.4).
+- A gap excludes a grid point when coverage falls below 95 % or one series has no usable intensity there. At a retained point, the median replacement of section 11.4 can still affect individual frames.
 - The thresholds (5, 8, 0.8, 5 %, 2×, 2 %) are working choices stated in the code; no noise model of the user's detector gives them. Stage boundaries, odd-frame flags and groups carry no confidence values.
 - A series measured on a much finer grid than the first series is compared only at the first series' points (section 11.10).
 
@@ -4159,7 +4604,7 @@ A composition change means a change in the number of populations of any family o
 
 ### 11.14 The results database
 
-Analyze records the curve of every row of a map (as reduced: both halves of a cut as measured, on the x of the frame, with its frame number, file, frame index, sum and time) in `gimap_series.sqlite` (SQLite, WAL), Fitting the fit of every frame (state, χ²ᵣ, values and errors in nm and nm⁻¹, flags, start), and a watch the files it skipped and why. Arrays are kept as little-endian float64; a frame written again replaces its row. Compare stacks one curve of one series on the x of its first frame by linear interpolation inside each curve's own range, never across a gap wider than 10 of its steps. Implementation: `src/gimap/shared/series_store.py`
+Analyze records the curve of every row of a map (as reduced: both halves of a cut as measured, on the x of the frame, with its frame number, file, frame index, sum and time) in `gimap_series.sqlite` (SQLite, WAL), Fitting the fit of every frame (state, χ²ᵣ, values and errors in nm and nm⁻¹, flags, start), and a watch the files it skipped and why. Arrays are kept as little-endian float64; a frame written again replaces its row. Compare stacks one curve of one series on the x of its first frame by linear interpolation inside each curve's own range, preserving gaps as in section 11.10. Implementation: `src/gimap/shared/series_store.py`
 
 ## 12. Sputter
 
@@ -4171,15 +4616,17 @@ The Sputter workspace follows an in-situ sputter deposition series. Its **Analyz
 
 **Network and photon energy.** The package picks its networks by metal and substrate. Each system has a network trained at one wavelength (12 keV; Cu 0.105 nm) and α_i 0.40°, and an any-energy network trained on images simulated at 8–15 keV and α_i 0.25°, 0.40° and 0.55°, with parts of the detector area cut away at random (as by another distance, detector size or beamstop); the any-energy network of the polymers was then fine-tuned on measured scans by rendering its candidates with the differentiable forward model and comparing them with the counts. The one-wavelength Cu network (`cu_p5`) was fine-tuned the same way on one measured Cu scan for a fixed six passes, and the last pass is kept; a second measured Cu scan was scored after each pass for the record only and did not choose the pass. Its training runs in a deterministic mode on the GPU (fixed order of the sums), so it retrains bit for bit from its recorded seed on the same GPU type. The any-energy networks use the package's optical constants at E₀ = 12 keV (Cu: 0.105 nm), changed with the energy by the ratio of the tabulated values, δ(E) = δ(E₀) · δ_tab(E)/δ_tab(E₀) and the same for β, so at E₀ they are unchanged; they read the image on a grid of k_z = k₀ sin α_f with k₀ = 2π/λ and get k₀ and k₀ sin α_i as inputs. Within 5 % of a one-wavelength network's wavelength (Au: 12 keV only) the package runs that network with its own optical constants, the other networks of the same kind and the any-energy network where it renders with the same optical constants (at that wavelength), and keeps the one with the lowest median fit deviation. Elsewhere within 8–15 keV it runs the any-energy network alone at the scan's energy: on simulated scans at 10 and 14 keV its first candidates were closer to the true values than those of the one-wavelength network in each quantity compared (size, spacing, coverage). For Au and Ag on TiO₂ the any-energy network is the primary network everywhere in 8–15 keV, and the 12 keV network runs beside it at 12 keV. Outside 8–15 keV the package computes the optical constants at the scan's energy from its table (4–30 keV) and uses the network's candidates only as starting solutions. GIMaP hands over the energy unchanged and shows which network was used.
 
-**A time between the windows.** For a time t that is not one of the analysed windows the package (`iampred.at_time`) interpolates the parameters of the joint fit between the two neighbouring windows t_a < t < t_b, linearly in u = ln(t − t_onset), the axis along which the joint fit is smooth: x(t) = (1 − w) x(t_a) + w x(t_b), w = (u − u_a)/(u_b − u_a) (linearly in t when a neighbour is not after the onset; at or beyond the first or last window the nearest window's solution). The window of the frames at t is then built as the analysis builds its windows and refined by the same least-squares refinement as a window of mode Refine (8 evaluations per parameter), starting from the better of the interpolated solution and the nearest window's joint solution. Both entries are drawn and described like any entry: the interpolation shows what the joint fit implies at t, the refinement what the frames at t ask for; the difference of their fit deviations says how much the frames at t add.
+**A time between the windows.** For a requested scan time t, the package (`iampred.at_time`) takes each solved window’s joint parameters if available, then a single-window refinement, then its best candidate. Between two such windows t_a < t < t_b it uses x(t) = (1 − w) x(t_a) + w x(t_b), where w = (u − u_a)/(u_b − u_a). Here u = ln(t − t_onset) if both anchors follow onset and u = t otherwise. At or beyond either end of the solved range it uses the nearest endpoint. The recorded source describes the nearer endpoint on that axis only. For refinement, the lower-deviation start among the interpolated and nearer solutions is fitted to the frames at t by least squares (8 evaluations per parameter).
 
-**Quantities.** For every time window the package gives several *entries*: up to three candidates of its network, ranked, and, when it refined, the refined solution and the joint fit of the whole scan (every window refined together over the scan, smooth in time; the package then marks it as lying on its smooth evolution). For Cu and Ag on a polymer film (every network family of these systems — `cu_p5`, `cu_v4`, `cu_u1`, `polyag_p3`, `polyag_u1` — whichever the comparison of the networks chose or the energy of the scan routed to) the joint fit of modes Refine and Full has more starting points: in every window whose best candidate has at least half of its metal in the continuous layer, two copies of that candidate — one with the whole-film density fluctuation switched on (correlation length 6 nm, amplitude 1), one as a dense film (base share 0.9, grains of 3 nm radius on it) with the same fluctuation — are each refined on their own (15 evaluations in mode Full, 20 with a partial Jacobian in mode Refine; Partial Jacobian of the start variants, below), and the time path the joint fit starts from may take them; the optimiser does not switch the fluctuation on or reach the dense film by itself. For these families the no-decrease rule of the joint fit holds only for the metal amount and the film thickness, not for the grain size, spacing and coverage: on a closed film the grains are relief on it, and keeping them from shrinking holds the metal out of the film, which is then too thin for its thickness fringes. On the package's polymer scans no scan's median fit deviation exceeds that of the plain joint fit by more than 5 %, the median over the scans does not exceed it, and on a Cu scan with a thick film the residual of the fringes falls to at most 0.8 of the plain joint fit's; the joint fit takes a few times longer than without the extra starts. An entry holds the grain radius R, the grain height H, the centre-to-centre distance D, the gap D − 2R, the width σ of the log-normal distribution of the radius, the coverage (0 to 1) and the metal amount (nm), each as the package defines it for the model family of the sample; a quantity a family does not have is absent and is not shown. Every entry of a grain family also holds the thickness t_b of the continuous metal layer under the grains (0 for separate islands; the grains stand on it, their caps H − t_b high, section 12.3); it is shown as a value only when the result lists it among its quantities (a newer package), otherwise it is used for the real-space picture alone. Lengths are in nm, the time t in s from the first frame; the nominal deposit of a window is the package's value. GIMaP shows the values with three significant digits (two for σ and the coverage) and computes none of them.
+**Time and amount.** The requested time since onset is t − t_onset. The package computes nominal deposit as rate × max(0, mean frame time − t_onset), capping the duration at the stated deposition duration when supplied. Nearby requests may use identical measured frames. The extra-window record does not store the mean frame time or frame indices. The scan figures and original grading exclude these requests. In `on_demand.csv`, `nearest_source` records joint (`seq`), single-window (`refined`) or candidate (`best`) parameters, and `refine_start` gives the chosen start.
+
+**Quantities.** For every time window the package gives several *entries*: up to three candidates of its network, ranked, and, when it refined, the refined solution and the joint fit of the whole scan (every window refined together over the scan, smooth in time; the package then marks it as lying on its smooth evolution). For Cu and Ag on a polymer film (every network family of these systems — `cu_p5`, `cu_v4`, `cu_u1`, `polyag_p3`, `polyag_u1` — whichever the comparison of the networks chose or the energy of the scan routed to) the joint fit of modes Refine and Full has more starting points: in every window whose best candidate has at least half of its metal in the continuous layer, two copies of that candidate — one with the whole-film density fluctuation switched on (correlation length 6 nm, amplitude 1), one as a dense film (base share 0.9, grains of 3 nm radius on it) with the same fluctuation — are each refined on their own (15 evaluations in mode Full, 20 with a partial Jacobian in mode Refine; Partial Jacobian of the start variants, below), and the time path the joint fit starts from may take them; the optimiser does not switch the fluctuation on or reach the dense film by itself. For these families the no-decrease rule of the joint fit holds only for the metal amount and the film thickness, not for the grain size, spacing and coverage: on a closed film the grains are relief on it, and keeping them from shrinking holds the metal out of the film, which is then too thin for its thickness fringes. On the package's polymer scans no scan's median fit deviation exceeds that of the plain joint fit by more than 5 %, the median over the scans does not exceed it, and on a Cu scan with a thick film the residual of the fringes falls to at most 0.8 of the plain joint fit's; the joint fit takes a few times longer than without the extra starts. An entry holds the grain radius R, the grain height H, the centre-to-centre distance D, the gap D − 2R, the width σ of the log-normal distribution of the radius, the coverage (0 to 1) and the metal amount (nm), each as the package defines it for the model family of the sample; a quantity a family does not have is absent and is not shown. Every entry of a grain family also holds the thickness t_b of the continuous metal layer under the grains (0 for separate islands; the grains stand on it, their caps H − t_b high, section 12.3); it is shown as a value only when the result lists it among its quantities (a newer package), otherwise it is used for the real-space picture alone. Lengths are in nm, the time t in s from the first frame; the nominal deposit of a window is the package's value. GIMaP displays these saved values with three significant digits (two for σ and coverage). For an on-demand grain solution that reports both heights, with H ≥ t_b > 0, the additional model relief is H − t_b in nm. The subtraction uses the stored heights before display rounding.
 
 **Fit deviation.** The package's measure of how far the model image of an entry is from the measured image (its deviance per cell with a floor for the model error; lower is better). GIMaP shows the number and does not turn it into a grade, a probability or a threshold.
 
 **Which entry is shown.** In this order: the entry the user chose for the window; the entry the package marks as lying on its smooth evolution over the whole scan; the entry it marks as having the lowest fit deviation; the entry with the lowest fit deviation; the first entry. The evolution plots show the entries so chosen, one per window, against t; a window without a solution leaves a gap in the lines.
 
-**Reproducibility.** The refinement steps of the package are local least-squares runs that stop after a fixed number of steps (each start variant after 15 evaluations, 20 in mode Refine, the joint fit after 6 iterations); a difference in the last bit of one forward evaluation can make such a run end in another solution, and the joint fit then starts elsewhere. NumPy and OpenBLAS choose their machine code by processor (NumPy uses AVX-512 where the processor has it, OpenBLAS picks its kernels by processor), so the same command gave different solutions on two processors: one window's fit deviation 13 % apart, one parameter 0.34 apart. On one computer the result was the same bit for bit, also with another number of parallel processes. The package therefore puts every process it runs, before NumPy is loaded, into one numerical mode on 64-bit x86 processors: NumPy's AVX-512 paths are off (`NPY_DISABLE_CPU_FEATURES`) and, on processors with AVX2 and FMA3, OpenBLAS uses one kernel (`OPENBLAS_CORETYPE=Haswell`; for an MKL build of NumPy `MKL_CBWR=AVX2`). With it the same input gave the same bits on an AMD EPYC with AVX-512 and one without (3 % slower on the first); on processors without AVX-512 nothing changes. Bit-identical results are to be expected between x86-64 computers with AVX2 that run the same operating system and the same library versions; another operating system (its maths library) or an ARM processor (Apple silicon) can still differ in the last bit, which the refinement can turn into another solution in single windows. This is not rare: multiplying one sum of the model by 1 + 10⁻⁸ v (v a pseudo-random number in [−1, 1) fixed by the sum's inputs, so not smooth in the parameters, like a sum done in another order) moves a noticeable share of the windows to another local solution of the joint fit, with another fit deviation, and their reported quantities change by about as much as the refinement changes the network's result. The refined value of a single window therefore carries a spread that the package does not report. On simulated windows, where the truth is known, the refined values are closer to it than the network's result in the median. `analysis.json` and the network's `summary.json` record the mode (`numerics`); a variable the user has set is kept, and `IAMPRED_NUMERICS=native` leaves the processes as they are.
+**Reproducibility.** The refinement steps of the package are local least-squares runs that stop after a fixed number of steps (each start variant after 15 evaluations, 20 in mode Refine, the joint fit after 6 iterations); a difference in the last bit of one forward evaluation can make such a run end in another solution, and the joint fit then starts elsewhere. NumPy and OpenBLAS choose their machine code by processor (NumPy uses AVX-512 where the processor has it, OpenBLAS picks its kernels by processor), so without a fixed numerical mode the same command can give different solutions on two processors (on one scan, one window's fit deviation 13 % apart and one parameter 0.34 apart), while on one x86 computer a scan gives the same result bit for bit, also with another number of parallel processes. The package therefore puts every process it runs, before NumPy is loaded, into one numerical mode on 64-bit x86 processors: NumPy's AVX-512 paths are off (`NPY_DISABLE_CPU_FEATURES`) and, on processors with AVX2 and FMA3, OpenBLAS uses one kernel (`OPENBLAS_CORETYPE=Haswell`; for an MKL build of NumPy `MKL_CBWR=AVX2`). In this mode the same input gives the same bits on an AMD EPYC with AVX-512 and on one without (the first runs 3 % slower); on processors without AVX-512 nothing changes. Bit-identical results are to be expected between x86-64 computers with AVX2 that run the same operating system and the same library versions; another operating system (its maths library) or an ARM processor (Apple silicon) can still differ in the last bit, which the refinement can turn into another solution in single windows. Such last-bit differences often change single windows: multiplying one sum of the model by 1 + 10⁻⁸ v (v a pseudo-random number in [−1, 1) fixed by the sum's inputs, so not smooth in the parameters, like a sum done in another order) moves a noticeable share of the windows to another local solution of the joint fit, with another fit deviation, and their reported quantities change by about as much as the refinement changes the network's result. The refined value of a single window therefore carries a spread that the package does not report. On simulated windows, where the truth is known, the refined values are closer to it than the network's result in the median. `analysis.json` and the network's `summary.json` record the mode (`numerics`); a variable the user has set is kept, and `IAMPRED_NUMERICS=native` leaves the processes as they are.
 
 **Fast sums.** In mode Refine for Cu and Ag on a polymer film (`cu_p5`, `cu_v4`, `cu_u1`, `polyag_p3`, `polyag_u1`) the refinement of the start variants and the joint fit evaluate the grain term (12.7) with fast sums (`iampred.fastsum`); the formulas are the same. (1) σ(r, q) is read from a spline of degree 7 in r with uniform knots 0.35/q_max apart, so a pair of size and depth needs 8 spline weights instead of one Bessel function per q. (2) Each exit angle's row of field products P_n is divided by its norm |P| and written on an orthonormal real basis V_m of depth functions, grown from fixed random combinations of what it misses until no row misses more than 10⁻⁹ of its norm. With P_n = |P| Σ_m C_m V_mn,
 
@@ -4203,7 +4650,9 @@ with r_jn = R_j r(z_n)/R and S_j(q) the interference function of size j, so the 
 
 **Deposition-stop reminder.** When no deposition duration is given, the package's model adds metal until the last window; if the shutter closed earlier, every window after the stop is fitted with too much metal. The package (`iampred/stop_hint.py`) then checks two signs, and both must be there. (A) The lateral scale L = 2π/q_knee read from the counts of each window (the knee of the horizontal cut, without the model; readings at the low-q edge of the range are left out) stops growing: the slope of ln L against ln(t − t_onset) over the second half of the readings is below 0.15 (at least three readings spanning at least a factor 1.3 in time; otherwise nothing is decided). (B) The windows after the break fit clearly worse: the median fit deviation of the windows after the break is at least 1.5 times that of the windows before (at least two before and three after; the deviation of the solution shown — joint fit, else refined, else the best candidate). The break t_b is that of the least-squares hinge ln L = a + b min(ln t, ln t_b) over all readings, with t_b among the readings' own times. The reminder gives t_b (seconds after the start of the deposition, what the duration field takes) and the nominal deposit then; it changes nothing in the analysis. Both signs are needed because L can also stop growing while metal is still added, and the model with a continuous deposition then still fits. The test of the rule on the package's reference scans is recorded with the package. L stops one or two windows after the deposition, so t_b tends to be late. With the joint fit (mode Refine) the scan's mass factor and the growth-law prior can absorb a missing stop, so that the later windows do not fit worse and no reminder appears: the reminder does not replace entering the duration.
 
-**Compare Scans.** **Compare…** places several results side by side and computes nothing. Its curves are against the nominal deposit of each window as the package gives it (rate × time since the onset; or against that time): two scans at different rates meet at the same nominal amount. They are the solution shown of each window and, as open squares, the report's model-free readings whose source is *reading* (the film thickness from the fringes, the grain height from its fringe, (α/α_c)² of the metal's Yoneda peak, 2π/q of the knee); the report's estimates are left out. Its growth table holds the descriptors above, whose metal amounts are those of the joint fit (mass factor × rate × time): where the package's mass factor of a scan is not 1, its descriptors sit at amounts that differ from the nominal axis of the curves by that factor.
+**Compare Scans.** **Compare…** places several results side by side and computes nothing. Its curves are against the nominal deposit of each window as the package gives it (using mean frame time), or against time since onset: two scans at different rates meet at the same nominal amount. They are the solution shown of each window and, as open squares, the report's model-free readings whose source is *reading* (the film thickness from the fringes, the grain height from its fringe, (α/α_c)² of the metal's Yoneda peak, 2π/q of the knee); the report's estimates are left out. Its growth table holds the descriptors above, whose metal amounts are those of the joint fit (mass factor × rate × time): where the package's mass factor of a scan is not 1, its descriptors sit at amounts that differ from the nominal axis of the curves by that factor.
+
+For the time axis, each solved window must give its time since deposition began. The onset times obtained by subtraction must agree within 1 ms, the resolution of the recorded relative times. Otherwise that scan is omitted on this axis. Nominal amounts are taken from the records. Report readings can cover a subset of solved windows. Every reported time must identify a distinct solved window, otherwise all direct readings from that report are omitted.
 
 ### 12.2 The deposition rate
 
@@ -4456,7 +4905,7 @@ frames stay data. Analyze's bad-pixel search, drawn masks and thresholds are not
 
 ```text
 θ_n = θ_start + n · Δθ,    n = 0, 1, … (position in the whole series)            (13.8)
-θ_n = v_n · c_unit,         c_unit = 180/(1000π) for "mrad", 180/π for "rad", 1 otherwise   (13.9)
+θ_n = v_n · c_unit,         c_unit = 180/(10⁶π) for "urad", 180/(1000π) for "mrad", 180/π for "rad", 1 for degrees   (13.9)
 ```
 
 Defaults: θ_start = 0°, Δθ = 0.01°. In (13.9) the `units` attribute of the dataset decides:
@@ -4524,6 +4973,12 @@ s = b_nm / b_px                                                                 
 
 with b_nm the bar length in nm and b_px its length in pixels, both `> 0`. GIMaP does not read the scale-bar text,
 the magnification or the DPI of the file. Without a positive scale nothing is extracted.
+For a horizontal bar, the selected outer ends are rounded to the nearest integer pixel edges in the original
+image. The second point is projected onto the horizontal line through the first. The length in pixels is
+|x₂ − x₁| after any manual adjustment. Zoom and screen density do not enter the calculation.
+The measurement settings record `calibration_source` (`nm_per_pixel`, `scale_bar_typed` or
+`scale_bar_horizontal`), `scale_bar_nm`, `scale_bar_pixels` and, for a picked bar,
+`scale_bar_endpoints_px` as [left, y, right, y]. Point selection uncertainty is not propagated.
 
 **ROI.** `(left, top, right, bottom)` in integer pixel edges of the original image, row 0 at the top, with
 `0 ≤ left < right ≤ W` and `0 ≤ top < bottom ≤ H`. The default is the whole image.
@@ -4622,11 +5077,22 @@ for large digitised discs. On synthetic discs of radius 5–100 px the median C 
 | Reason | Default |
 |---|---|
 | `touches_roi_border` (its bounding box touches the ROI edge) | on |
+| `at_scale_bar` (its bounding box meets the region about a scale bar measured on the image) | on |
 | `area_below_minimum` | `A < 9` px |
 | `area_above_maximum` | no maximum |
 | `circularity_below_minimum` | `C < 0` (off) |
 
-Only accepted objects enter the radius distribution. Every result is marked `review_required`.
+The region about a measured scale bar of length L (pixels between its clicked ends) reaches max(5 px, 0.05 L)
+beyond its ends and max(5 px, 0.3 L) to either side, which holds the label a microscope writes above or below the
+bar. An object in this region that does not meet the bar itself (max(5 px, 0.05 L) to either side of it) is kept when
+it is round and particle-sized: circularity at least 0.8 and an area at least half the median area of the objects
+accepted elsewhere (at least 3 of them). Rendered label characters stay below circularity 0.5, except a decimal point,
+which has less than a quarter of the area of the largest character; the number kept is recorded
+(`kept_near_scale_bar`). It applies only to a bar measured on the image; a typed scale excludes nothing.
+
+Only accepted objects enter the radius distribution. Every result is marked `review_required`. The window states
+the mean, the sample standard deviation s (N − 1) and the median of the accepted radii; s is the spread of the
+sizes, and the standard error of the mean is s/√N.
 
 **Sizes from a CSV file.** A column chosen by the user, with its quantity and unit:
 
@@ -4696,15 +5162,29 @@ negative and the stored type is not floating point. The reader's mask holds the 
 the maximum of an unsigned type and the parts of a stitched canvas that no module covers. Negative values in
 integer data are the gap and bad-pixel codes of counting detectors (Pilatus −1, −2).
 
-**Values and type.** The reader returns float32 values together with the stored type (`stored_dtype`). The data mode
+**Values and type.** The reader returns the values in §4.1 together with the stored type (`stored_dtype`). The data mode
 decides what is written:
 
 | Data mode (window text) | Written values |
 |---|---|
-| Keep the stored data type (default) | the stored type and every stored value |
+| Keep the stored data type (default) | the stored type and every stored value (TIFF: as in *TIFF samples* below) |
 | Save as 32-bit float | float32 |
 | Convert to uint16 using the original data range | uint16, equation (13.31) |
 | Clip to the uint16 range | uint16, equation (13.32) |
+
+**TIFF samples.** A TIFF holds whole numbers in an integer type. An integer frame of up to 32 bits keeps its type
+(int32 with its negative codes; uint32 when its counts exceed the int32 range, with 4 294 967 295 on the pixels
+without data). A floating-point frame whose values are whole numbers from 0 to 4 294 967 294 — a frame summed in
+floating point, say — is written as uint32, with 4 294 967 295 on the pixels without data. Whole numbers that no
+32-bit integer type holds as data (above 4 294 967 294, or negative values in a floating-point frame) are written
+as float64 when float32 would round them (beyond 2²⁴), which keeps every count up to 2⁵³. Other values are written
+as float32: a float64 value keeps about 7 significant digits, and the record counts the pixels whose value changed
+(`values_rounded_to_float32`). A frame with a finite value beyond the float32 range is written as float64. The
+record names a float64 TIFF (`tiff_sample`), and the completion message of the converter says so; some programs
+do not open such a file. **Save as 32-bit float** always writes float32. The summed TIFFs of section 4.3 and the
+converted frames of Batch Export follow the same rule.
+In default TIFF mode the converter reopens the file and requires matching type and pixel values after output
+coding, treating paired NaNs as equal.
 
 In the default mode an integer frame keeps its stored type and values, its stored negative codes included. A pixel
 without data that has no stored code (NaN from the reader) is written as −1. An unsigned frame that needs such a
@@ -4742,7 +5222,11 @@ codes) through every output format gives:
 into the header (`GIMaP_metadata`, ASCII JSON for CBF, EDF and TIFF) or the HDF5 attribute `metadata_json`, and into
 `conversion_metadata.json`. Its `pixel_values` entry gives the stored type, the written type, the number of pixels
 without data, how they were written and the rule (4.1). `conversion_report.json` lists every frame written or
-failed.
+failed. Frame records give the selected conversion in `data_mode`. For a merged HDF5 file each successful entry gives the dataset path in `output_dataset`; for a TIFF it gives the written type in `written_dtype` and, in the default mode, the read-back check in `tiff_readback`.
+Reading a converted frame, GIMaP takes the detector name, pixel size, energy, distance and exposure time from this
+record where the file's own header gives none (a pixel size inferred from the frame shape gives way to a recorded one
+that was not itself inferred); it never takes the format, type, frame number or transformations of the source, and
+lists what it took under `restored_metadata`.
 
 Implementation: `src/gimap/features/format_converter/infrastructure/adapters/local_files.py` (reading, writing,
 records), `src/gimap/features/format_converter/domain/rules.py` ((13.31), (13.32)),
@@ -4780,15 +5264,31 @@ fit adds the two sides. A cell may be narrower than a pixel; it then holds one p
 
 The numbers are in the record (section 14.11).
 
-**The frames of one state.** The newest frame is summed with the frames of the same angle (within 0.02°) before it,
-as long as together they cover at most *Add up frames over* (1 s). The newest frame at each other angle joins when it
-is at most *Use frames at other angles for* (5 s) older. Nothing is taken across a pulse, and frames without a time
-stay alone.
+**The frames of one state.** The newest frame always contributes. GIMaP looks back through up to 64 earlier
+sample frames, newest first. For the same angle (absolute difference below 0.02°), a frame joins only
+if its end time is less than *Add up frames over* (default 1 s) before the newest end, the summed
+exposure stays below that limit plus 0.000001 s, and the group has at most 64 frames. For each other
+angle it takes only the newest frame within *Use frames at other angles for* (default 5 s, inclusive).
+The search stops at a pulse boundary or an unknown end time. The measured rate is the sum of counts
+divided by the sum of valid pixel-seconds. A missing or invalid exposure duration contributes an
+assumed 1 s to the calculation and makes the recorded total unknown.
 
 **The bare substrate.** Its scattering is measured, not modelled: the frames that ended before the first pulse of the
-spray log (or the number of first frames given) are summed for each angle, at most 20 of them. Each frame of a state
+spray log (or the specified initial frames) supply up to 80 evenly spaced exposures in total.
+Readable exposures are summed by angle and image shape. At most 20 such groups per angle are combined.
+One group can include more than 20 exposures. Each frame of a state
 needs one at its angle; frames without one are left out when others have one. On silicon without any bare frame the
 substrate is modelled (below). On a CNF film bare frames are required.
+
+The exposure end uses the file modification time if it differs from the header time by at most
+1.5 s, otherwise the header time. With only one timestamp, that one is used. Frames are searched
+in acquisition order. If an end time t encountered in the search is an integer second and the first
+pulse falls in [t, t + 1 s), the automatic reference count is unresolved. This conservative check
+also applies to an exposure ending exactly on the second. A verified manual count selects the
+reference frames without improving the time resolution. If all checked frames ended at or before
+the first pulse, the live automatic count remains provisional. As further frames become ready,
+the boundary is checked again even when the log has not changed. The ordering assumes frame
+numbers follow acquisition order.
 
 **Layers and wave fields.** The stack is vacuum, water (thickness h_w ≥ 0.1 nm: adsorbed water is never switched
 off), the CNF film, 1.5 nm SiO₂ and Si. δ and β of n = 1 − δ + iβ come from tabulated atomic scattering factors
@@ -5142,7 +5642,7 @@ Every curve export of Analyze writes `<stem>_analysis.json` beside the curve fil
 | Time | `created`: the UTC time the record was written (ISO 8601, for example `2026-11-01T05:52:31+00:00`) |
 | Corrections | `corrections` (every setting; `flat_field`: file, path, SHA-256, normalisation mean, floor, pixels left out, shape and how it was applied, section 4.10, `null` without one), `intensity_corrections` (GIWAXS: how applied, formulas, parameters), `bad_pixels_left_out`, `drawn_mask_pixels`, `pixels_filled_from_mirror` |
 | Results | `markers` (beam centre, horizon row, cut bands, Yoneda estimate, I(χ) window, peaks …), `curves` (key, title, x label, region of each curve), `messages` |
-| Files | `source_files` (every file a frame was read from: module files, master and data files), `input_sha256` (every input file by name with its SHA-256: the source, its module or data files and the frames summed with it), `source_layout` for NeXus/HDF5 (kind, summary, dataset path, `transformations`), `files` (the files written) |
+| Files | `source_files` (every file a frame was read from: module files, master and data files), `input_sha256` (every input file by name with its SHA-256: the source, its module or data files, summed frames, recorded correction files and linked PONI or calibration JSON if available), `source_layout` for NeXus/HDF5 (kind, summary, dataset path, `transformations`), `files` (the files written) |
 
 The numbers are those of the reduction; `geometry` is the geometry that was applied.
 
@@ -5156,6 +5656,29 @@ evaluation budget. A joint fit also stores the geometry of each vertical cut. Pr
 seed, options and network weights.
 
 For a reference column `r` and a reproduced column `a`, the maximum relative difference is `max_i (|a_i − r_i| / |r_i|)`. Equal entries contribute zero, including matching infinities and paired NaNs. A nonzero value against a zero reference, or unmatched nonfinite values, give `"infinity"`. A missing column or unequal row count gives `null`. The separate `identical` test compares array types and bytes, so it distinguishes positive and negative zero. The record gives the Python, NumPy and SciPy versions used for the calculation.
+
+For the detector, q map and cake, **Min–max** uses the extrema of all finite, unmasked intensities in
+the current frame before conversion to the display precision. Log display uses only strictly positive
+intensities. The other automatic rules can use a strided sample on large frames.
+
+**Find min and max across frames…** scans the detector images with the same summation, corrections,
+normalization and masks as the individual images and takes both extrema over all finite valid pixels,
+without subsampling or log conversion. The range is applied to linear intensity.
+
+**Pixel maxima and rates…** uses the same scan. For image i, M_i is the largest valid corrected pixel and
+M_i / t_i its rate, with t_i the header exposure in seconds summed over the contributing frames. A rate needs a
+positive exposure, an explicit unit for a NeXus exposure and no active normalization; a row without a rate gives
+the reason, and then no group ranking is made. `pixel_maxima.csv` records sources, 1-based frames, settings,
+extrema and rates. Its `detector_*` columns describe the input on its finite detector-valid pixels before analysis
+(excluded positions, negative values, whether the image is a sum, the stored type); `analysis_valid`, `minimum` and
+`maximum` use the valid pixels after analysis masks and corrections. `pixels_sha256` is a digest of the processed
+image (shape, valid mask and selected values), not of the file. Analysis records mark a NeXus exposure without unit
+(`exposure_unit = assumed_seconds_no_unit`) or a count of exposure entries that differs from the source frames
+(`exposure_count_mismatch`); detector pictures and curve headers flag the same conditions.
+
+For batch pictures, fixed limits of a view apply to every frame of the file list. The batch record gives the
+intensity limits and, in `pictures.detector_pixels_outside_limits`, the number of valid detector pixels below and
+above the range in each frame (in log display, positive intensities only).
 
 An NXcanSAS export (`<stem>_nxcansas.h5`, NeXus definition NXcanSAS 1.1; Batch Export `nxcansas/`, the command
 line `curves_nxcansas.h5`) carries the same record, with the key `curve` (key, title, x label and region of that
@@ -5174,7 +5697,37 @@ fitted" and ": the model").
 Implementation: `src/gimap/features/analyze/application/export_record.py`, `src/gimap/features/analyze/infrastructure/adapters/csv_export.py`;
 NXcanSAS: `src/gimap/shared/nxcansas.py`, `src/gimap/features/analyze/application/nxcansas_export.py`.
 
+For batches with per-folder settings, including a single folder with a calibration choice,
+`frame_conditions` in `<batch>_batch.json` lists each successful
+output frame, its source file and index, detector distance in mm, applied incidence in degrees, nominal source
+and the calibration path and SHA-256 when available. A folder entry overrides the frame header
+and profile for that run.
+
+For grazing incidence, `geometry_resolution.incidence_preview` is true if the reduction used 0° for
+an unknown α_i. A zero supplied by the user or recorded in the header does not set this flag.
+`incidence_carried_from_folder` names the folder an α_i entered by hand was entered for, when a frame of another
+folder used it before it was kept there. `geometry_status` is `unverified` when the geometry comes from a
+calibration with too little ring support (section 3.4).
+
+`geometry_resolution.calibration_origin` says who picked the calibration: `opened_with_frames` (a `.poni` opened or
+dropped together with the frames), `chosen` (**Load .poni…**, a chosen instrument profile or settings file, a
+calibration named in the notes, on the command line or with **Choose calibration…**, a geometry entered or calibrated
+by hand) or `automatic_search` (a `.poni` beside the frame, or a calibration the automatic analysis found); `null`
+without a calibration. When the frame header states a detector distance more than 5 % from the calibration in use,
+`header_distance_review` holds both distances (`header_mm`, `used_mm`), `percent_apart` and the decision:
+`calibration kept` after **Keep Calibration** in the Geometry step, `not reviewed` otherwise. The decision holds for
+the session, for frames of the same data folder with the same calibration (the `.poni` by path and SHA-256, otherwise
+the instrument profile by name and source) and the same header distance; the distance used is not changed.
+
+When two sources of a batch would give files of the same name, `source_suffixes` in `<batch>_batch.json` lists the
+suffix each of them got (the shortest part of its folder path that tells them apart, or a number); every other
+source keeps its name.
+
 ### 14.3 Header lines of the text tables
+
+A provisional 0° adds `PREVIEW: incidence unknown, 0 deg assumed` to `# geometry:`, an unverified calibration
+`geometry: unverified`, and an α_i carried over from another folder `alpha_i carried over from <folder> (not
+confirmed)`.
 
 Text tables begin with `#` lines, so that `numpy.loadtxt`, Origin and spreadsheet programs skip them. They are
 UTF-8 without a byte-order mark; GIMaP's own symbols are written in ASCII (`1/A`, `deg`).
@@ -5187,7 +5740,7 @@ UTF-8 without a byte-order mark; GIMaP's own symbols are written in ASCII (`1/A`
 - Fit input `<stem>_fit_input.dat` (q in Å⁻¹, the curve Fitting reads): the title
   `# GIMaP Analyze fit input (q in 1/A)`, the source, frame and curve lines, `# observation:` (JSON) and
   `# columns:`. The observation says how the points were measured: `source` (`native_detector_columns` for
-  GISAXS, `radial_bins` for GIWAXS), `file_format`, `intensity_unit` (`counts_per_pixel` by default, cm⁻¹ for absolute intensity), `counting_model_valid`
+  GISAXS, `radial_bins` for GIWAXS or transmission), `measurement` (`giwaxs` or `transmission` for radial curves), `file_format`, `intensity_unit` (`counts_per_pixel` by default, cm⁻¹ for absolute intensity), `counting_model_valid`
   (whether σ may be taken from Poisson statistics: true for photon counts in the sense of section 6.4, without
   GIWAXS intensity corrections or a reference-peak normalisation), `threshold_enabled` (a value range
   was set), `gap_guard_px`, `summed_frames`, for GISAXS the halves a fit should take when they were chosen and
@@ -5249,18 +5802,39 @@ beside them names the release.
 
 ### 14.6 Records of the tool windows and Labs
 
+In an AI report, the frame number in the results status is one-based. For sums it identifies
+the first frame. The count includes that frame. Changing the frame, sum, geometry or radial
+binning during a run discards prior peak searches and derived tables. A new search is required.
+The ring orientation calculation records its selected azimuthal integration window. Changing
+that window alone leaves the radial peak search valid.
+
+In a saved AI report with a model submission, `results.report_evidence` lists result types
+marked done or partial without matching tool output (`unsupported`) and requested types with
+neither an entry nor output (`missing`). Paragraphs of the narrative that cannot be matched to a result
+computed in this run stay in the report, shown in grey with the note "Not checked against this run's results" (marked †).
+Only when the run computed no results at all is the narrative removed from `results.report`, and
+`model_text_withheld` says so.
+When available, `results.gisaxs` records the GISAXS calculations to 15 significant digits.
+
 | Tool | Record | What it holds |
 |---|---|---|
-| XRR Series Extractor | `<name>.json` beside `<name>_xrr.csv` (`gimap-xrr-curve-record`, version 1) | `software_version`; `center_convention`; the column definitions with units; θ first and last; `source_layout` (every file read, the reader's warnings); `series` (source, kind, pattern, angle mode, start and step or dataset); `geometry` (distance, E, λ, pixel sizes, beam centre, direction, pixel convention, the source of each value, and the calibration used); `extraction` (radius, aggregation); `formulas` (13.1), (13.3) and (13.6) as text |
-| SEM Particle Analysis | `sem_analysis.json` (schema 1); the same source, settings and comparison as one JSON `#` line at the top of `sem_particles.csv` and `sem_distribution.csv` | `software_version`; source path, SHA-256 and size; grey conversion; scale; ROI; method and every setting; threshold and its method; radius, perimeter and centroid definitions; counts; for StarDist the library versions, Python, normalisation (13.16), scale, tiles, thresholds, model configuration, score range and the SHA-256 and size of every model file; for existing labels the SHA-256 of the label file; the comparison settings, normalisation and rebinning rules, the prediction's source and arrays; plot settings; the list of files |
+| XRR Series Extractor | `<name>.json` beside `<name>_xrr.csv` (`gimap-xrr-curve-record`, version 1) | `software_version`; `center_convention`; the column definitions with units; θ first and last; `source_layout` (every file read, the reader's warnings); `series` (source, kind, pattern, angle mode, start and step or motor path, per-source units and assumptions in `angle_sources`, original readings in `motor_values`); `geometry` (distance, E, λ, pixel sizes, beam centre, direction, pixel convention, the source of each value, and the calibration used); `extraction` (radius, aggregation); `formulas` (13.1), (13.3) and (13.6) as text |
+| SEM Particle Analysis | `sem_analysis.json` (schema 1); the same source, settings and comparison as one JSON `#` line at the top of `sem_particles.csv` and `sem_distribution.csv` | `software_version`; source path, SHA-256 and size; grey conversion; scale and calibration source (13.2); ROI; method and every setting; threshold and its method; radius, perimeter and centroid definitions; counts; for StarDist the library versions, Python, normalisation (13.16), scale, tiles, thresholds, model configuration, score range and the SHA-256 and size of every model file; for existing labels the SHA-256 of the label file; the comparison settings, normalisation and rebinning rules, the prediction's source and arrays; plot settings; the list of files |
 | 2D Prediction | `run.jsonl` (`gimap.spray-run/1`) and `states.csv` | section 14.11 |
-| Format Converter | `conversion_metadata.json` (or one JSON per frame), `conversion_report.json`, header `GIMaP_metadata` | `software_version` (in each frame's record and in the report); the reader's metadata of each frame, source, frame number, output name, shape and type; `pixel_values` (stored and written type, number of pixels without data, how they were written, the rule (4.1)); frames written and failed; in HDF5 the `pixel_mask` |
+| Format Converter | `conversion_metadata.json` (or one JSON per frame), `conversion_report.json`, header `GIMaP_metadata` | `software_version` (in each frame's record and in the report); the reader's metadata of each frame, source, frame number, output name, shape, type and `data_mode`, plus `output_dataset` for merges and `written_dtype` and `tiff_readback` for TIFF; `pixel_values` (stored and written type, number of pixels without data, how they were written, the rule (4.1)); frames written and failed; in HDF5 the `pixel_mask` |
 
 Implementation: `src/gimap/features/xrr/application/export_record.py`, `src/gimap/features/sem/infrastructure/exporter.py`,
 `src/gimap/features/prediction/application/record.py`,
 `src/gimap/features/format_converter/infrastructure/adapters/local_files.py`.
 
 ### 14.7 Checksums
+
+In a project, `fitting.single.curve.sha256` identifies the bytes of the source file at loading,
+even before the first fit. A table with several curves has one file checksum. The selected columns
+are recorded separately. When a project is opened and the file's checksum differs from the recorded one, a
+notice names the changed file once and the curve is read as it is now; the saved fitting range and left-out points,
+which belong to the old points, are not applied, and the saved results are shown as stale. A project without a
+recorded checksum loads without a notice.
 
 Refitting from an exported single-curve record adds `parent_fit_record` to the new fit JSON.
 It names the original record and the SHA-256 of its bytes at opening. If replay uses a copy of a
@@ -5272,11 +5846,13 @@ SHA-256 digests identify files whose content matters:
 - SEM: the source image, a label image and a CSV source; every StarDist model file, before and after the run
   (a change refuses the result).
 - Geometry Calibration: the calibrant image (`image_sha256`).
+- Desktop automatic analysis: the PONI or calibration JSON it used. Detector shape, geometry and SHA-256 come
+  from one read of the file, so the digest is that of the bytes read (`poni_reference`, for either file type).
 - Analyze: every input file of an export, by file name (`input_sha256` of `<stem>_analysis.json`: the source, its
-  module or data files and the frames summed with it).
+  module or data files, summed frames, recorded correction files and linked PONI if available).
 - Command line (`tools/gimap_agent.py`): the frame's files, the calibration file and a mask or background file
   when one was used, each with its path, size and SHA-256 (`inputs` of `report.json`); the same digests of the
-  frame's files in the `#` lines of every CSV; and for a model fit the SHA-256 of the network's weights
+  reduction inputs in the `#` lines of every CSV. A model fit includes the SHA-256 of the network's weights
   (`gisaxs.fit.method.network.sha256`; section 14.10).
 - 2D Prediction: every frame it analysed, the mask, and the network, which is used only when its file has the
   SHA-256 its record gives (section 14.11).
@@ -5329,12 +5905,12 @@ window's records:
 |---|---|
 | Program and time | `software_version` (the release, section 14.5); `created` (UTC, ISO 8601, to the second; one time for every report of a batch and its `summary.json`) |
 | Options | `options`: every option of the command line under its own name, as it was given (`frames`: the arguments before patterns and folders were expanded; `calibration`, `mask`, `flat_field`, `incidence_deg`, `technique`, `no_fit` …; `notes` and `notes_file`), and `notes_text`: the notes the analysis read. `null` when the files were written through MCP or `call` |
-| Inputs | `inputs.frame`: every file the frame was read from (module files, a master with its data files) and every frame summed with it; `inputs.calibration`: the `.poni`, calibration `.json` or image of a standard the geometry was taken from (`null` for a saved instrument profile); `inputs.mask`, `inputs.background` and `inputs.flat_field`: the mask, the background and the flat-field file when one was used, else `null` (the flat field is also named among the Decisions, with the pixels it left out, section 4.10). Each file is `{"file": name, "path": the path as given, "bytes": size, "sha256": SHA-256}` |
+| Inputs | `inputs.frame`: every file the frame was read from (module files, a master with its data files) and every frame summed with it; `inputs.calibration`: the `.poni`, calibration `.json` or image of a standard the geometry was taken from (a saved profile can supply the original PONI or calibration JSON reference recorded at load time, otherwise `null` if no file can be identified); `inputs.mask`, `inputs.background` and `inputs.flat_field`: the mask, the background and the flat-field file when one was used, else `null` (the flat field is also named among the Decisions, with the pixels it left out, section 4.10). Each file is `{"file": name, "path": the path as given, "bytes": size, "sha256": SHA-256}` |
 | Mask | `mask`: `applied` (true or false), `file` (as above), `kind` (a mask image whose non-zero pixels are left out, or a GIMaP masks file with its number of drawn shapes), `masked_pixels`, and `bad_pixels_left_out` (section 14.4): the pixels found automatically are counted apart from the mask. `report.md` says the same under **Mask**, also when no mask was applied |
 | Analyze's record | `analysis_record`: the record of section 14.2 for the frame as it was reduced (geometry, corrections, error model, binning, markers, `input_sha256`), without `files` |
-| Structural replay | A completed run has a top-level `reproduction` recipe with the source commit, numerical environment, SHA-256 file references (including a supplied notes file), initial Analyze settings, pipeline options, phase definitions and CIF hashes, and measured and applied incidence and roll. A Predict fit records the hashes of its weights and network manifest, composition choices, sampling settings and seed. |
+| Structural replay | A completed run has a top-level `reproduction` recipe with the source commit, numerical environment, SHA-256 file references (including a supplied notes file), initial Analyze settings, pipeline options, phase definitions and CIF hashes, and measured and applied incidence and roll. `reproduction.settings` describes the state before the run and may contain an earlier profile. For the applied calibration check `inputs.calibration` and `geometry`. A Predict fit records the hashes of its weights and network manifest, composition choices, sampling settings and seed. |
 | Results | the decisions with their reasons (`decisions`), the open questions (`needs_attention`), the steps, the peaks and rings (GIWAXS) or `gisaxs` (cuts, symmetry axis, halves, length scale, fit), `tables` and `folder` (the frame's folder, relative to the summary); in `summary.json` each frame also has `outputs` (the files written) |
-| Model fit | `gisaxs.fit.method`: `name` (`Predict parameters`), `network` (`name`, for example `flow_v1`, and `sha256`: the SHA-256 of the weights file, the value the network's record names and the loader checks) and `seed` (0, section 14.8). `gisaxs.fit.solutions` holds every solution with its model, parameters, probability, χ²ᵣ (`chi2`, with `points`: `fitted`, `given`, `below_window`, `unusable`), `flags`, `warnings` and `more_warnings` (the flags as sentences: of the particles and the solution, and of background, beam tail and resolution) and `intervals` (median, 68 % and 95 % limits; the texts print the refined value with the 68 % limits); `fitted_points` repeats the points of the fit; `curve`, `points` and `q_range_inv_angstrom` say what was fitted, `data` holds the fitted points; `substrate_level` and `sphere_model` record the approximation used. At level 2 (`Born term at the cut's q_z`), `cut_qz` holds the vacuum `q_z_inv_nm` and its inputs `alpha_i_deg`, `alpha_f_deg` and `wavelength_A`. Level 4 also records `substrate` (material or optical constants and any layers) and `grazing` (angles and wavelength in nm). When the file optics cannot be used, `substrate_metadata_warning` and the Decisions entry explain why. At level 1 (`effective interface (q_z = 0)`), `cut_qz` is `null`. Section 9.13 explains the q_z·R flags |
+| Model fit | `gisaxs.fit.method`: `name` (`Predict parameters`), `network` (`name`, for example `flow_v1`, and `sha256`: the SHA-256 of the weights file, the value the network's record names and the loader checks) and `seed` (0, section 14.8). `gisaxs.fit.solutions` holds every solution with its model, parameters, probability, χ²ᵣ (`chi2`, with `points`: `fitted`, `given`, `below_window`, `unusable`), `flags`, `warnings` and `more_warnings` (the flags as sentences: of the particles and the solution, and of background, beam tail and resolution) and `intervals` (median, 68 % and 95 % limits; the texts print the refined value with the 68 % limits); `fitted_points` repeats the points of the fit; `curve`, `points` and `q_range_inv_angstrom` say what was fitted, `data` holds the fitted points; `substrate_level` and `sphere_model` record the approximation used; `shape` (`sphere`, `vertical_cylinder`) the particle shape the person gave, when given. When both angles are known, `cut_qz` holds the vacuum `q_z_inv_nm`, `q_z_minus_inv_nm` (k(sin α_i − sin α_f), where the exit-reflected path of spheres is evaluated) and their inputs `alpha_i_deg`, `alpha_f_deg` and `wavelength_A`. Level 3 (`two paths (direct + exit-reflected)`) also records `grazing` (angles and wavelength in nm); level 4 records `substrate` (material or optical constants and any layers) and `grazing`. A record fitted at level 2 (`Born term at the cut's q_z`) used `q_z_inv_nm` alone. When the file optics cannot be used, `substrate_metadata_warning` and the Decisions entry explain why. At level 1 (`effective interface (q_z = 0)`), `cut_qz` is `null`. Section 9.13 explains the q_z·R flags |
 
 - `gimap reproduce report.json --out check` measures the original frames again and compares the reduction columns,
   the measured angles and the structural sections of the report: for GIWAXS the assignments, orientation verdicts,
@@ -5352,7 +5928,11 @@ window's records:
   wavelength, α_i, detector tilt, and α_c when q_z is refracted). `fit_solutions.csv` then says what the table is
   and the units of its columns. One function writes these lines for the command line and for the files Analyze
   exports in the window (`export_record.provenance_lines`; there the first line reads `(Analyze)`).
-- `geometry` holds the values q was computed with, to 15 significant digits; `report.md` rounds them for reading. For GISAXS its `beam_center_px[0]` is
+  Read through all initial `#` lines. The number of input files can vary even for a single frame.
+- `geometry` holds the values q was computed with, to 15 significant digits; `report.md` rounds them for reading.
+  `geometry.calibration_origin` names who picked the calibration (as in section 14.2: `opened_with_frames`,
+  `chosen`, `automatic_search`); `geometry.header_distance_kept` is true when the calibration was kept against the
+  header's detector distance in Analyze (the run then records that decision instead of asking about the distance). For GISAXS its `beam_center_px[0]` is
   the symmetry axis the run moved the centre to. `calibration` and `tables.geometry_used` hold the calibration as
   it was read and first applied, before that refinement (`gisaxs.symmetry` has both: `initial_x_px`, `x_px`, and
   `not_applied` when the axis was too far to be used). `geometry.critical_angle_deg` is `null` when no critical
@@ -5377,20 +5957,50 @@ Implementation: `src/gimap/app/headless_record.py`, `src/gimap/features/assistan
 
 ### 14.11 The record of a spray run
 
-2D Prediction writes a folder `2d_prediction_<date>_<time>/` for each analysis (User Manual, section 11.1). In
+With recording enabled, 2D Prediction writes a folder `2d_prediction_<date>_<time>/` for each analysis (User Manual, section 11.1). In
 `run.jsonl` each line is one JSON object, written when it happens (`gimap.spray-run/1`). States are counted from 1 as
 on the page; lengths are in nm, angles in degrees and times in seconds since 1970-01-01 (UTC).
 
 | `type` | What the line holds |
 |---|---|
-| `run` (first line) | `software_version`, `source_commit`; the folder, the detector and the frame size; `geometry` (the name of the `.poni` or the profile, every value, the energy); `model` (family, version, substrate, the least model error and its limit, and every parameter with its range, scale and unit); `network` (name, SHA-256, energy, angles) or `null`; `settings` (with the SHA-256 of the mask, and, on a CNF film, `dry_film`: its cellulose share and thickness, and which of them were entered); the spray log and its pulses; whether the substrate was measured or modelled, and every frame it was measured with; the pixels left out at each angle, by reason |
+| `run` (first line) | `software_version`, `source_commit`; the folder, the detector and the frame size, `processing_mode` (`live` or `finished`), `bare_frame_count` (the number of initial frames set aside before selecting up to 80 references); `geometry` (the name of the `.poni` or the profile, every value, the energy); `model` (family, version, substrate, the least model error and its limit, and every parameter with its range, scale and unit); `network` (name, SHA-256, energy, angles) or `null`; `settings` (with the SHA-256 of the mask, and, on a CNF film, `dry_film`: its cellulose share and thickness, and which of them were entered); the spray log and its pulses; whether the substrate was measured or modelled, and every frame it was measured with; the pixels left out at each angle, by reason |
 | `state` | `frame`: file name, SHA-256, α_i and where it comes from, exposure, end of the exposure and the monitors of its side file; `frames` (every frame of the state) and their `angles_deg`; the number of the last pulse and the time since it; `excess` (the share above the substrate); with a network `network_estimate` and, in a run in progress, `latency_s` (from the end of the exposure to the estimate) |
 | `fit` | the angles used; `estimate`; ln κ of each frame; `misfit`, `model_error` (13.41), `indication_only`; `start` (where the fit began); the number of other solutions; whether the substrate was modelled; its duration |
 | `fit_failed` | the reason |
 | `advice` | the ranked angles with their gain in bits (mean, lowest, highest) and the parameters they narrow; what it is based on (`fit` or `network`), the exposure assumed and the time it took |
 | `decision` | the angle chosen, the one recommended, and when |
 | `pulses` | all pulses, when the spray log has grown |
-| `end` | how many frames there were, how many were analysed, passed over or unreadable, and how many fits |
+| `relocated` | final line of a partial record when the destination changed during analysis. Use the record at the new location for the full history |
+| `end` | `analysis_status` (finished, stopped or failed), `interrupted_lanes` (frames, fits or angles), total frames, bare frames, frames analysed, remaining, passed over or unreadable, and the number of fits |
+
+For reference and sample frames, `end_time` is the exposure end in Unix seconds.
+`end_time_source` gives the selected clock (`file_time` for the file modification time, `timestamp`
+for the header, null if unavailable). The reference list subtracts the first logged pulse from each
+end, including negative offsets before that pulse. These offsets differ from time since the most
+recent pulse in a sample state. If the clocks cannot be matched, the list omits the offsets.
+
+Each state lists its
+`images` by angle, newest angle first. Each group records every source frame and its SHA-256,
+`exposure_source` (`metadata` or `assumed_1s`), the total `exposure_s` (null if any duration was assumed),
+the duration used (`used_exposure_s`), the assumed frame count and the span between exposure ends.
+In `states.csv`, `image_frame_count`, `image_exposure_s` (blank if unknown), `image_assumed_frames`
+and `image_end_span_s` describe the newest angle only.
+
+The same counts and status appear in the table header. A table saved during analysis says `in_progress`.
+After substrate preparation, `frames = bare_frame_count + analysed + remaining + passed_over + not_readable`.
+A frame in progress counts as remaining. A fit may be interrupted with zero frames remaining.
+`processing_mode` gives the acquisition mode only (`live` while frames arrive, `finished` for a complete folder); whether the analysis finished is the status above.
+
+If the first pulse cannot be placed between available frames, the `run` or `pulses` entry includes
+`pulse_timing`. It gives the first exposure end time, the frame count and how many frames ended at or
+before the first pulse. The status distinguishes missing times, no frame before or after the pulse, and
+waiting for a frame in a live run. A manual bare-frame count does not shift these times.
+Frames are ordered by the numbers in their file names. A frame whose end, known only to the whole second t, has the
+first pulse in [t, t + 1 s) may have been sprayed and is not taken for the reference; the frames before it are. With
+such frames and reference frames before them, `pulse_timing` has the status `same_second_not_bare` and
+`frames_before_first_pulse` counts the reference frames. With no reference frame left the status is
+`unresolved_second` and `frames_before_first_pulse` is 0; the field `bare_source` is then `manual` for a supplied
+count and `unresolved` otherwise.
 
 An estimate holds for every parameter its value, the 68 % limits, z and its σ (section 13.4), whether it is
 determined (its interval covers less than 40 % of its range) and whether it is at the end of its range. `states.csv`
@@ -5460,7 +6070,9 @@ fits, and names the section that states it in full.
 - **Beam.** Divergence, energy bandwidth and footprint are not modelled (section 2.5).
 - **Calibration.** Wavelength and pixel sizes are inputs. Calibrant constants are fixed without a temperature
   correction, and ring radii use a 1 px grid. A good fit to the calibrant image does not show that the calibration
-  belongs to the sample's measurement. `.poni` orientations 1–4 are supported (section 3.6).
+  belongs to the sample's measurement. `.poni` orientations 1–4 are supported (section 3.6); their signed q_y and
+  q_z follow pyFAI 2026.9.0, while pyFAI 2025.3.0 gives the opposite sign of one or both transverse components for
+  orientations 1, 2 and 4 (|q| agrees).
 - **Instrumental broadening.** Run Automatic Analysis subtracts no broadening (instrument, footprint, divergence,
   distance, pixel size, binning, strain, paracrystalline disorder), so every automatic Scherrer size is a lower
   bound (section 7.8).
@@ -5475,6 +6087,8 @@ standard is in the calibration record. Data on the same scale share its error σ
 - **Independence.** Pixels are taken as independent: charge sharing and correlated noise are not modelled, and no covariance between the points of a curve is computed (section 6.4).
 - **Pixel scatter.** Real structure inside a bin inflates the pixel-scatter error; after mirror filling it is somewhat too small (section 6.4).
 - **Maps.** q maps, the cake and the series maps carry no σ (sections 6.8, 11.1).
+- **Local minima.** The joint fit of upright cylinders can end in a local minimum that depends on the starting
+  height; its local error estimate holds only for that minimum (section 9.18).
 - **Fitted parameters.** All parameter errors are linearised (Wald) errors, not profile intervals. χ²_red only
   inflates the GIWAXS peak errors and scales the Fitting errors in both directions (sections 7.4, 9.8). σ_f of the
   Hermans factor propagates only the bin errors (Poisson counting errors or the pixel scatter), not the background,
@@ -5491,13 +6105,13 @@ standard is in the calibration record. Data on the same scale share its error σ
 
 - **Bad pixels.** Only single hot and dead pixels and scattered pixels of defective lines are found; clusters and the bad pixels of a background frame are not searched for (section 4.4).
 - **Mirror filling** assumes a pattern symmetric in ±q_∥ (section 4.8).
-- **Gaps.** Analyze never interpolates across gaps (sections 6.1, 11.1); Compare interpolates across a gap inside a frame (section 11.10).
+- **Gaps.** Analyze never interpolates across gaps (sections 6.1, 11.1); Compare preserves explicit missing intensities and large gaps. Short runs of omitted rows may still be interpolated (section 11.10).
 - **Reference-peak corrections.** The peak position is limited by the bin width, and the distance scaling is a small-angle relation made exact by iteration (section 6.10).
 
 ### 15.5 Series and Sputter
 
-- **Series.** Stages and odd frames are found in frame order, not in time; only positive intensities enter; a q bin with data in fewer than 95 % of the frames is not compared; *shape only* removes the overall level; the thresholds are working choices, not derived from a noise model of the detector (section 11.11).
-- **Sputter.** The values are the analysis package's (section 12.1): GIMaP neither computes nor grades them; the rate and t_0 are not measured by GISAXS, and the nominal deposit scales with the rate given; the range of usual rates is a check of the unit, not a limit (section 12.2); the real-space picture places the grains at random (section 12.3). The package's model has no metal inside a polymer film (section 12.3), and its whole-scan fit can miss the thickness fringes of a continuous film on a polymer along the exit angle where the joint solution does not take the dense film of section 12.1 (and always without a joint fit, mode Quick); the report reads the film thickness from the fringes directly.
+- **Series.** Stages and odd frames are found in frame order, not in time; only positive intensities enter; a q bin with data in fewer than 95 % of the frames that have data in the q range is not compared; *shape only* removes the overall level; the thresholds are working choices, not derived from a noise model of the detector (section 11.11).
+- **Sputter.** The values are the analysis package's (section 12.1): GIMaP neither computes nor grades them; the rate and t_0 are not measured by GISAXS, and the nominal deposit scales with the rate given; the range of usual rates is a check of the unit, not a limit (section 12.2); the real-space picture places the grains at random (section 12.3). The package's model has no metal inside a polymer film (section 12.3), and its whole-scan fit can miss the thickness fringes of a continuous film on a polymer along the exit angle where the joint solution does not take the dense film of section 12.1 (and always without a joint fit, mode Quick); the report reads the film thickness from the fringes directly. Repeated refinements at the same time between the windows can end in different local solutions; this spread is not part of the reported uncertainty (section 12.1).
 
 ### 15.6 Tool windows and Labs
 
@@ -5541,6 +6155,7 @@ The list follows the style of the IUCr journals: titles are given for books, pro
 - Jackson, B., Scargle, J. D., Barnes, D., Arabhi, S., Alt, A., Gioumousis, P., Gwin, E., Sangtrakulcharoen, P., Tan, L. & Tsai, T. T. (2005). *IEEE Signal Process. Lett.* **12**, 105–108. https://doi.org/10.1109/LSP.2001.838216
 - Jiang, Z. (2015). *J. Appl. Cryst.* **48**, 917–926. https://doi.org/10.1107/S1600576715004434
 - Kahn, R., Fourme, R., Gadet, A., Janin, J., Dumas, C. & André, D. (1982). *J. Appl. Cryst.* **15**, 330–337. https://doi.org/10.1107/S0021889882012060
+- Kass, R. E. & Raftery, A. E. (1995). *J. Am. Stat. Assoc.* **90**, 773–795. https://doi.org/10.1080/01621459.1995.10476572
 - Knudsen, E. B., Sørensen, H. O., Wright, J. P., Goret, G. & Kieffer, J. (2013). *J. Appl. Cryst.* **46**, 537–539. https://doi.org/10.1107/S0021889813000150
 - Kotlarchyk, M. & Chen, S.-H. (1983). *J. Chem. Phys.* **79**, 2461–2469. https://doi.org/10.1063/1.446055
 - Könnecke, M. et al. (2015). *J. Appl. Cryst.* **48**, 301–305. https://doi.org/10.1107/S1600576714027575

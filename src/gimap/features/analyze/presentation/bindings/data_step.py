@@ -29,7 +29,8 @@ from src.gimap.shared.detector_io.nexus_modules import MODULES_UNEQUAL
 from src.gimap.shared.geometry.header_check import (
     HEADER_DISTANCE_HINT,
     HEADER_DISTANCE_WHY,
-    header_distance_disagreement,
+    HEADER_WAVELENGTH_HINT,
+    HEADER_WAVELENGTH_WHY,
 )
 
 from ...application import FrameAnalysis
@@ -44,7 +45,9 @@ from ..source_texts import (
     warning_texts,
 )
 from ..texts import detector_text
+from ...application.geometry_checks import header_conflicts
 from .workspace import show_card
+from .exposure import exposure_warning
 
 OPEN_HINT = "Open or drop detector frames (CBF, NeXus/HDF5, TIFF, EDF) or a folder."
 """The Data step's sentence while nothing is open: the one place the empty page says what to do (how files that
@@ -72,15 +75,24 @@ class DataStepMixin:
 
     def _file_loading(self, path: Path) -> None:
         """Immediately after a file is chosen: its name, and that it is being read."""
+        self._show_sum_tools(None)
+        held = self.view_model.state.analysis
+        self._check_profile_folder(path)
+        self._check_export_folder(path)
+        if held is not None and held.path != path:
+            self._forget_frame_shown(loading=True)
+            self.fileChanging.emit()
         name = self.source_name(path)
         self.file_chip.setText(name)
         self.file_chip.setToolTip(str(path))
         self.file_meta.setText(tr("reading…"))
         self._show_file_position()  # ‹ 3 / 40 ›: only with more than one file (``bindings/file_list.py``)
         self.set_step_state("data", "busy", trf("Reading {name} …", name=name))
+        self._show_export_target()
 
     def _data_empty(self) -> None:
         """No frame is shown: the sentence of the empty step, no card, no source."""
+        self._show_sum_tools(None)
         self._intro("data", OPEN_HINT)
         show_card(self.data_info_label, "")
         self._show_source(None)
@@ -94,6 +106,7 @@ class DataStepMixin:
         detector (the name the file gives it, else the instrument profile it matched; without either, nothing is
         said of it), the frame size — once, when the detector's name holds it already — and the frame shown of a
         multi-frame file. The card says only what the detail does not."""
+        self._show_sum_tools(analysis)
         rows, columns = analysis.shape
         size = f"{rows}×{columns}"
         detector = detector_text(analysis)
@@ -106,11 +119,16 @@ class DataStepMixin:
             detail.append(trf("frame {i} of {n}, sum of {total} frames", i=shown, n=frames, total=total)
                           if analysis.summed_frames else frame_text(analysis.frame_index, frames))
         detail = " · ".join(detail)
-        self.file_chip.setText(name)
-        self.file_chip.setToolTip(str(analysis.path))
+        short = self._partial_sum_text(analysis)
+        label = "Raw sum · {n} images" if (analysis.metadata or {}).get("sum_contains_sums") else "Raw sum · {n} frames"
+        prefix = short or (trf(label, n=total) if analysis.summed_frames else "")
+        self.file_chip.setText(" · ".join(filter(None, (prefix, name))))
+        paths = dict.fromkeys([str(analysis.path), *(str(p) for p, _ in analysis.summed_frames)])
+        self.file_chip.setToolTip("\n".join(paths))
         self.file_meta.setText("")  # (“reading…” until now): the name is the command bar's; the rest is the step's
         expected = self._expected(analysis.path)
-        self.set_step_state("data", "warn" if warning_texts(layout, notes=False, without=expected) else "ok", detail)
+        warn = short or (analysis.metadata or {}).get("sum_contains_sums") or warning_texts(layout, notes=False, without=expected)
+        self.set_step_state("data", "warn" if warn else "ok", detail)
         metadata = analysis.metadata or {}
         lines = []
         geometry = analysis.geometry
@@ -126,14 +144,18 @@ class DataStepMixin:
             header.append(f"{float(metadata['energy_kev']):g} keV")
         if metadata.get("header_distance_m"):
             header.append(trf("distance {value} mm", value=f"{float(metadata['header_distance_m']) * 1e3:g}"))
-        if metadata.get("exposure_time_s"):
-            header.append(trf("exposure {value} s", value=f"{float(metadata['exposure_time_s']):g}"))
+        exposure = ((analysis.header_values or {}).get("exposure_time_s") if analysis.summed_frames
+                    else metadata.get("exposure_time_s"))
+        if exposure:
+            header.append(trf("total exposure {value} s", value=f"{float(exposure):g}") if (analysis.summed_frames or metadata.get("saved_detector_sum"))
+                          else trf("exposure {value} s", value=f"{float(exposure):g}"))
         if header:
             lines.append(trf("File header: {items}", items=", ".join(header)))
-        apart = header_distance_disagreement(
-            1e3 * float(metadata.get("header_distance_m") or 0.0), 1e3 * geometry.distance_m if geometry is not None else None)
+        apart, wave = header_conflicts(analysis)
         if apart:  # the automatic analysis's report says the same (Needs attention)
             lines.append("⚠ " + trf(HEADER_DISTANCE_WHY, **apart) + " " + tr(HEADER_DISTANCE_HINT))
+        if wave:
+            lines.append("⚠ " + trf(HEADER_WAVELENGTH_WHY, **wave) + " " + tr(HEADER_WAVELENGTH_HINT))
         listed = self.view_model.listed_frames()
         if files > 1 and listed > files:  # the total Batch Export and the Series map work on (files: the list says)
             lines.append(trf("Frames listed: {n}", n=listed))
@@ -141,6 +163,12 @@ class DataStepMixin:
         self.frame_total_label.setText(trf(FRAMES_TOTAL, n=frames))  # (again after a switch of the language)
         self._intro("data")  # the command bar names the file, the step's detail says the rest
         self._show_source(layout, analysis.path)
+        warning = exposure_warning(analysis)
+        if warning:
+            previous = "" if self.source_warning_label.isHidden() else self.source_warning_label.text() + "\n"
+            self.source_warning_label.setText(previous + warning)
+            self.source_warning_label.setToolTip(previous + warning)
+            self.source_warning_label.show()
         shown = self.view_model.current_path  # its row says the same (frames, files, warnings) as the step
         if shown is not None and str(shown).casefold() == str(analysis.path).casefold():
             self._write_row(self.view_model.state.current_index, shown)
@@ -196,6 +224,7 @@ class DataStepMixin:
 
     def _update_frame_controls(self, analysis: Optional[FrameAnalysis]) -> None:
         """“Frame [4] of 12” above the steps, for a source of several frames; then the stepper's position."""
+        self._show_sum_tools(analysis)
         count = self.frames_now(analysis) if analysis is not None else 1
         self.frame_bar.setVisible(count > 1)
         if analysis is not None:

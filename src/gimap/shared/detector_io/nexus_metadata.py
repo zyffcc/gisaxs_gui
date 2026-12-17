@@ -250,11 +250,50 @@ def _substrate(handle, entry, frame):
     return surface
 
 
+def _exposure(handle, detector, frame, frame_count):
+    """Use integration time, never the frame period. Read a single value without loading the sequence."""
+    paths = _places(detector, ("count_time", "exposure_time", "collection/count_time"))
+    dataset = _find(handle, paths)
+    missing = {"exposure_time_s": None}
+    if dataset is None:
+        return missing
+    length = int(dataset.size or 0)
+    if frame_count is not None:
+        missing["exposure_source"] = dataset.name
+        if length not in (1, frame_count):
+            missing["exposure_count_mismatch"] = (length, int(frame_count))
+            return missing
+    if not length or (length > 1 and sum(n > 1 for n in dataset.shape) != 1):
+        return missing
+    index = 0 if frame is None or length == 1 else frame
+    if index < 0 or index >= length:
+        return missing
+    try:
+        units = _units(dataset)
+        scale = _scale(_TIME_TO_SECOND, units) if units else 1.0
+        if scale is None:
+            return missing
+        value = float(dataset[tuple(index if n > 1 else 0 for n in dataset.shape)]) * scale
+    except (TypeError, ValueError, OSError, OverflowError):
+        return missing
+    if not np.isfinite(value) or value <= 0:
+        return missing
+    result = {"exposure_time_s": value}
+    if frame_count is not None:
+        result["exposure_source"] = dataset.name
+        if units:
+            result["exposure_input_unit"] = units
+        else:
+            result["exposure_unit_assumed"] = True
+    return result
+
+
 def extract_nexus_metadata(
     handle: h5py.File,
     detector_group: str = DEFAULT_DETECTOR_GROUP,
     entry: str = DEFAULT_ENTRY,
     frame: Optional[int] = None,
+    *, frame_count: Optional[int] = None,
 ) -> dict[str, Any]:
     """Header values of the detector in ``detector_group`` of ``entry`` (for ``frame`` where they are per frame)."""
     detector = tuple(dict.fromkeys((detector_group.rstrip("/"), DEFAULT_DETECTOR_GROUP)))
@@ -302,8 +341,7 @@ def extract_nexus_metadata(
         "beam_center_x_px": center_x,
         "beam_center_y_px": center_y,
         "header_beam_center_px": nxs_header_beam_center_px(handle, detector[0]),
-        "exposure_time_s": _quantity(handle, _places(detector, (
-            "count_time", "frame_time", "exposure_time", "collection/count_time")), _TIME_TO_SECOND, frame),
+        **_exposure(handle, detector, frame, frame_count),
         "timestamp": stamp,
         "frame_time_s": frame_time,
         "monitor": monitor,

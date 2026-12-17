@@ -34,7 +34,7 @@ def _fit_input(path: Path, *, giwaxs: bool = False, signed: bool = True, halves:
     if giwaxs:
         q = np.linspace(0.3, 3.0, 300)
         intensity = scale * (20.0 * q ** -1.5 + 400.0 * np.exp(-0.5 * ((q - 1.7) / 0.015) ** 2))
-        observation = {"source": "radial_bins"}
+        observation = {"source": "radial_bins", "measurement": "giwaxs"}
         label = "q (1/A)"
     else:
         half = Q_A
@@ -528,6 +528,20 @@ def test_a_giwaxs_curve_or_series_in_fitting_is_said_to_be_one_and_no_particle_f
         page.open_curve(ring)
         _settle()
         assert note.isVisibleTo(window) and page.method() == "local"
+        for kind, title in (("transmission", "Transmission I(q)"), (None, "Radial I(q) · measurement geometry unknown")):
+            radial = tmp_path / f"curve_{kind}.dat"
+            data = ring.read_text().splitlines()
+            header = next(line for line in data if line.startswith("# observation:"))
+            obs = {"source": "radial_bins"}
+            if kind:
+                obs["measurement"] = kind
+            radial.write_text(ring.read_text().replace(header, "# observation: " + json.dumps(obs)))
+            page.open_curve(radial)
+            _settle()
+            assert note.isVisibleTo(window) and note.title_label.text() == title
+            assert page.method() == "local" and title in page.status_label.text()
+        page.open_curve(ring)
+        _settle()
         # In-situ series: the same for a folder of GIWAXS curves; Single keeps its own
         series = tmp_path / "film" / "gimap_analysis" / "run" / "fit_input"
         for frame in range(5):
@@ -677,6 +691,21 @@ def test_opening_a_project_asks_before_unsaved_series_results_go(tmp_path: Path,
         assert menus.open_project(str(saved)) is True and len(asked) == 2
         assert series.paths == [] and not series.fits and menus.project_path == str(saved)
         assert menus.open_project(str(saved)) is True and len(asked) == 2  # nothing unsaved: no question
+        assert _open_series(series, folder) and len(series.paths) == 3
+        series.fits = {0: SimpleNamespace(fitted=True, ok=True)}
+        series._unsaved = True
+        monkeypatch.setattr(series, "series_results_state", lambda: {})  # (the stand-in fits are no real results)
+        assert menus._write_project(tmp_path / "kept.gimap")  # the project keeps the fits: no question after it
+        assert series._unsaved is False and series._may_drop_results() and len(asked) == 2
+        # File ▸ Close Project: unsaved fits are asked about first; then every page is as it starts
+        series._unsaved = True
+        answer(QMessageBox.Cancel)
+        assert menus.close_project() is False and len(asked) == 3 and series.paths  # Cancel: nothing closed
+        answer(QMessageBox.Discard)
+        assert menus.close_project() is True and len(asked) == 4
+        assert series.paths == [] and not series.fits and menus.project_path == ""
+        assert components.analyze_page.view_model.state.analysis is None
+        assert components.current_page_key() == "home" and "close_project" in menus.menu_bar.actions
     finally:
         window.close()
         _settle()
@@ -1083,6 +1112,7 @@ def test_every_sentence_of_the_hand_overs_has_its_chinese_with_the_same_values()
             series_input.FIT_INPUT_TITLE, series_input.FIT_INPUT_TITLE_PLAIN, series_input.OTHER_TITLE,
             sources.NO_TABLE, sources.NOT_NUMBERS, fit_handover.FOLDER_REFUSED, fit_handover.DATA_REFUSED,
             compare_page_view.FOLDER_TIP, workspace.NOTE_RUN, workspace.NOTE_RUN_POOR,
+            *workspace.RADIAL_TITLES.values(), workspace.RADIAL_MESSAGE, workspace.RADIAL_OPENED,
             *workspace.NOTE_TITLE.values(), *workspace.NOTE_TEXT.values(), workspace.GIWAXS_OPENED,
             "Close this note",
             *(tip for links in TASK_LINKS.values() for _request, _text, tip in links),
@@ -1096,3 +1126,46 @@ def test_every_sentence_of_the_hand_overs_has_its_chinese_with_the_same_values()
         assert chinese and chinese != english, english
         assert fields(chinese) == fields(english), english
     assert sources.KIND_IN_NAME == "{name} · {kind}"  # a name: data, said as it is in either language
+
+
+def test_compare_offers_sputter_results_without_creating_the_page_until_used():
+    window = _window()
+    try:
+        parts = window.components
+        parts.show_page("compare")
+        page = parts.compare_page
+        assert not page.sputter_button.isHidden() and page.sputter_action.isVisible()
+        assert page.sputter_action in page.add_button.menu().actions()
+        assert parts.built_page("sputter") is None
+        page.sputter_button.click()
+        _settle()
+        assert parts.current_page_key() == "sputter"
+        dialog = parts.sputter_page._compare_dialog
+        assert dialog is not None and dialog.isVisible()
+        dialog.close()
+        parts.show_page("compare")
+        page.sputter_action.trigger()
+        _settle()
+        assert parts.current_page_key() == "sputter"
+        assert parts.sputter_page._compare_dialog.isVisible()
+        parts.sputter_page._compare_dialog.close()
+    finally:
+        window.close()
+
+
+def test_dropping_whole_sputter_results_on_compare_routes_only_those_folders(tmp_path):
+    from tests.sputter_client_fixtures import write_result
+    window = _window()
+    try:
+        parts = window.components
+        parts.show_page("compare")
+        page = parts.compare_page
+        a, b = [write_result(tmp_path / name, scan=name) for name in ("left", "right")]
+        assert page.add_dropped([a, b]) == []
+        _settle()
+        assert parts.current_page_key() == "sputter" and not page.series
+        dialog = parts.sputter_page._compare_dialog
+        assert [x.folder.resolve() for x in dialog.ticked()] == [a.resolve(), b.resolve()]
+        dialog.close()
+    finally:
+        window.close()

@@ -133,7 +133,7 @@ python main.py
 `python main.py` also opens what it is given (`python main.py frame_0001.cbf scan_folder sample.gimap`) and
 `python main.py --version` prints the version. Run `python -m pip install .` from the tagged source checkout
 to install a wheel with the `gimap` command, the English and Chinese illustrated manuals, the calibration
-detector catalogue, the icons and the Predict network. You can then run `gimap FILE_OR_FOLDER …` or
+detector catalogue, the icons, the Predict network and the Sputter analysis package. You can then run `gimap FILE_OR_FOLDER …` or
 `gimap reproduce RECORD.json` from any directory. For **Help ▸ Example Data** and the worked examples below,
 run `python -m pip install -e .` in the tagged checkout and keep that folder. The public example frames and
 their calibrations stay in `tests/data/external/` to keep the wheel small.
@@ -166,7 +166,7 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-The analysis package of Sputter's **Analyze** and **Static Frames** is part of the repository (`utils/sputter_client`, about 75 MB) and needs only
+The analysis package of Sputter's **Analyze** and **Static Frames** comes with the source checkout and the wheel (`utils/sputter_client`, about 102 MiB) and needs only
 `requirements.txt`; another folder chosen in the workspace or `GIMAP_SPUTTER_CLIENT` use another package.
 
 **macOS and BornAgain.** The released analysis workspaces do not require BornAgain. It is optional for
@@ -180,8 +180,8 @@ Use the `macos-arm64` package on Apple Silicon or `macos-x86_64` on Intel (targe
 Extract it and double-click `Start_GIMaP.command`; preparation and any errors appear in Terminal.
 The first launch verifies and installs its bundled runtime under
 `~/Library/Application Support/GIMaP/runtimes/`. No separate Python installation is needed.
-Keep `app/`, `runtime.tar.gz` and the launcher together. Packages are unsigned; use macOS's Open action
-for a trusted download. Do not disable system protection. Only download an asset matching the documented
+Keep `app/`, `runtime.tar.gz` and the launcher together. Packages are unsigned: for a trusted download, allow the
+first start under System Settings ▸ Privacy & Security ▸ Open Anyway (macOS 15). Do not disable system protection. Only download an asset matching the documented
 GIMaP version: older releases have different pages and features. Until that version has a package,
 use the source installation above.
 
@@ -353,8 +353,8 @@ Where you rely on a method or a data set that GIMaP builds on, cite it as well: 
 - **Python** >=3.10 to run from source, tested on 3.10 and 3.11.
 - **Screen**: 1280 × 720 or larger (the smallest window is 1024 × 640). GIMaP follows the display scaling of
   the operating system; **View ▸ Font Size** changes the text size.
-- **Disk**: the core wheel measured 37 MiB on Windows x64 with Python 3.10.18.
-  Its fresh virtual environment occupied 609 MiB, counting installed file sizes and excluding
+- **Disk**: the wheel with the Sputter package measured 139 MiB on Apple silicon with Python 3.10.
+  Its fresh virtual environment occupied 677 MiB, counting installed file sizes and excluding
   the base interpreter and pip cache. The environment with all optional packages needs about 2 GB.
 - **Memory and speed**: reducing one frame in Analyze takes 0.06 s for a Pilatus 1M GISAXS frame and 0.7 s for a
   2048 × 2048 GIWAXS frame (the first frame of a detector 0.13 s and 1.0 s), and the process then holds about

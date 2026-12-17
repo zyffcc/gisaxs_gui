@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import replace
+from html import escape
 from pathlib import Path
 
 from PyQt5.QtWidgets import QFileDialog
@@ -17,6 +18,12 @@ FORMATS = {
     ".npy": "NumPy (*.npy)", ".msk": "Fit2D (*.msk)",
 }
 ALL_MASKS = "Masks (*.json *.edf *.tif *.tiff *.npy *.msk)"
+MASK_SUFFIXES = (".json", ".edf", ".tif", ".tiff", ".npy", ".msk")
+MASK_BESIDE = "Mask file beside the frame, not loaded: {name}"
+"""A file named like a mask in the frame's folder that no mask of the session uses: offered, never loaded by itself
+(the person decides whether it belongs to this detector and this run)."""
+MASK_BESIDE_STEP = "Mask not loaded: {name} beside the frame"
+"""The same in the step rail, while no user mask is loaded: first in the step's line, which a narrow rail cuts."""
 NOT_JSON = "{name} is not a GIMaP masks file (it is not valid JSON)."
 NO_MASK_LIST = "{name} is not a GIMaP masks file (it has no masks list)."
 
@@ -46,7 +53,62 @@ def _shapes_of(path: Path) -> list:
     return imported
 
 
+_NAMED: dict[Path, tuple[int, list[Path]]] = {}
+"""Per folder, its modification time and its files named like a mask: a series folder may hold tens of thousands of
+frames (or be on a network share), and every frame shown asks."""
+
+
+def _named_masks(folder: Path) -> list[Path]:
+    try:
+        stamp = folder.stat().st_mtime_ns
+        listed = _NAMED.get(folder)
+        if listed is None or listed[0] != stamp:  # listed again only when a file was added, removed or renamed
+            if len(_NAMED) > 64:
+                _NAMED.clear()
+            listed = _NAMED[folder] = (stamp, [path for path in folder.iterdir() if "mask" in path.name.lower()
+                                               and path.suffix.lower() in MASK_SUFFIXES and path.is_file()])
+    except OSError:
+        return []
+    return listed[1]
+
+
+def masks_beside(frame, loaded=()) -> list[Path]:
+    """Files whose name contains “mask” in the folder of ``frame`` (mask formats only, not the frame), not in
+    ``loaded``."""
+    frame = Path(frame)
+    used = {Path(path).resolve() for path in loaded} | {frame.resolve()}
+    found = [path for path in _named_masks(frame.parent) if path.exists() and path.resolve() not in used]
+    return sorted(found, key=lambda path: path.name.lower())
+
+
 class MaskFilesMixin:
+    _mask_beside: Path | None = None
+
+    def _offer_mask_beside(self, analysis=None) -> None:
+        """The Mask step names a mask file in the frame's folder that is not loaded, with Load."""
+        analysis = analysis if analysis is not None else self.view_model.state.analysis
+        corrections = self.view_model.state.corrections
+        loaded = [corrections.mask_path] if corrections.mask_path else []
+        loaded += [edit.path for edit in corrections.mask_shapes if getattr(edit, "kind", "") == "image"]
+        found = masks_beside(analysis.path, loaded) if analysis is not None and analysis.path else []
+        self._mask_beside = found[0] if found else None
+        label = self.mask_beside_label
+        if not found:
+            label.hide()
+            return
+        link = '<a href="load">{}</a>'.format(tr("Load"))
+        label.setText(" · ".join((trf(MASK_BESIDE, name=escape(found[0].name)), link)))
+        label.setToolTip(str(found[0]))
+        label.show()
+
+    def _mask_beside_step(self, coverage) -> str:
+        """For the step rail: the file beside the frame while no user mask is loaded (``coverage`` is None)."""
+        found = self._mask_beside if coverage is None else None
+        return trf(MASK_BESIDE_STEP, name=found.name) if found is not None else ""
+
+    def _load_mask_beside(self, _link: str = "") -> None:
+        if self._mask_beside is not None:
+            self.load_masks(self._mask_beside)
     def save_masks(self, path: str | Path | None = None):
         state = self.view_model.state
         corrections = state.corrections

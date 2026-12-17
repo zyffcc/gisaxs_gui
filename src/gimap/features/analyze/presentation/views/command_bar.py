@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PyQt5.QtCore import QEvent, Qt
+from PyQt5.QtCore import QEvent, QSize, Qt
 from PyQt5.QtWidgets import QFrame, QLabel, QSizePolicy, QWidget
 
 from src.gimap.app.presentation.i18n import tr
@@ -108,6 +108,14 @@ class CommandBar(QFrame):
         self.compact: Optional[bool] = None
         self.short = False
         self.wrapped = False
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        # The outer scroll area must let a wide row shrink before resizeEvent can
+        # shorten or wrap it. Only the two-row layout needs its full minimum.
+        size = super().minimumSizeHint()
+        if self._second is not None and not self.wrapped:
+            size.setWidth(0)
+        return size
 
     def set_rows(self, row, second, *, actions=(), separator: Optional[QWidget] = None,
                  filler: Optional[QWidget] = None) -> None:

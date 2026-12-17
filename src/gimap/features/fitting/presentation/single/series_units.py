@@ -11,6 +11,7 @@ cut in Å⁻¹ and the frames card says how: no line here.
 from __future__ import annotations
 
 from src.gimap.app.presentation.i18n import tr, trf
+from ..unit_texts import read_error
 
 from ...application.curve_units import FROM_FILE, q_unit_read
 from ...application.series_fit import file_name
@@ -53,7 +54,7 @@ class FitSeriesUnitsMixin:
                  for (from_setting, unit), paths in sorted(groups.items())]
         if unclear:
             name, reason = unclear[0]
-            lines.append(trf(UNCLEAR, count=len(unclear), name=file_name(name), reason=tr(reason)))
+            lines.append(trf(UNCLEAR, count=len(unclear), name=file_name(name), reason=read_error(reason)))
         return lines
 
     def _show_units(self) -> None:

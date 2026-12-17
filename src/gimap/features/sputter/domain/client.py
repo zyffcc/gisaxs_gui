@@ -143,6 +143,9 @@ class ClientWindow:
     """A time the user asked for after the analysis (``iampred.at_time``: the joint path interpolated there and
     refined to that time's frames), not a window of the analysis itself."""
 
+    nearest_source: str = ""
+    """Source of the nearer anchor only, when the on-demand calculation recorded it."""
+
     @property
     def key(self) -> str:
         """The name of the window in the choices and in its files: the sample's label, else the time."""
@@ -208,6 +211,9 @@ class ClientResult:
     """The package's reminder that the deposition seems to have stopped although no duration was given (None: no
     reminder, or an older package)."""
 
+    source_sha256: str = ""
+    """Digest of the saved on-demand record when used, otherwise of the main record."""
+
     @property
     def static(self) -> bool:
         return self.kind == STATIC_KIND
@@ -216,6 +222,11 @@ class ClientResult:
     def porous(self) -> bool:
         """The entries hold the quantities of a porous substrate (their radius is a relative size)."""
         return any(key in entry.values for window in self.windows for entry in window.entries for key in POROUS_KEYS)
+
+    def has_value(self, key: str) -> bool:
+        """Some solution of some window has a value of ``key``: a solution without one has it undetermined, not a
+        model without that quantity."""
+        return any(entry.value(key) is not None for window in self.windows for entry in window.entries)
 
     def shows(self, key: str) -> bool:
         """The page shows this quantity of the result (a tile, a curve, a column) when an entry has it: always, except
@@ -231,6 +242,13 @@ class ClientResult:
     def file(self, key: str) -> Optional[Path]:
         """A result file the package names (``report_md``, ``report_png`` …) when it is there."""
         value = self.files.get(key)
+        # A copied scan can still name files in the original, even on another operating system.
+        if key in ("report_md", "report_csv"):
+            name = "REPORT.md" if key == "report_md" else "report.csv"
+            if not value and key == "report_csv":
+                return None
+            path = Path(self.folder) / name
+            return path if path.is_file() and not path.is_symlink() else None
         path = Path(value) if isinstance(value, str) and value else None
         return path if path is not None and path.is_file() else None
 
@@ -354,7 +372,8 @@ def _window(record, keys) -> Optional[ClientWindow]:
                         "" if unique else NO_SOLUTION, label, str(record.get("sample") or ""),
                         str(record.get("substrate") or ""), str(record.get("reference") or ""),
                         None if frames is None else int(frames), str(record.get("stage") or ""),
-                        bool(record.get("on_demand")))
+                        nearest_source=str(record["at_time"].get("source") or "") if isinstance(record.get("at_time"), dict) else "",
+                        on_demand=bool(record.get("on_demand")))
 
 
 @dataclass(frozen=True)

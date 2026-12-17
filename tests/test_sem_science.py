@@ -56,6 +56,53 @@ def test_dark_particles_otsu_and_roi_exclude_scale_bar_and_border_particle():
     assert result.settings["threshold_method"] == "otsu_256_bins"
 
 
+def test_the_measured_scale_bar_and_its_label_are_not_counted_as_particles():
+    """A bar measured on the image (100 px) and the digits of its label 18 px below: both lie in the region about the
+    bar and are excluded; a particle well above it is kept; unticked, the bar and digits count again."""
+    image = np.zeros((200, 200))
+    image[40:50, 40:50] = 100  # a particle
+    image[150:153, 60:160] = 100  # the bar, measured from x 60 to 160 on row 151
+    for left in (90, 100, 110):
+        image[166:174, left:left + 5] = 100  # the digits of "100 nm"
+    bar = dict(scale_bar_nm=50.0, scale_bar_pixels=100.0, scale_bar_endpoints_px=(60, 151, 160, 151))
+    result = extract_particles(SemImage(image, "synthetic"), SemExtractionSettings(0.5, threshold=50, **bar))
+    kept = [p for p in result.particles if p.accepted]
+    assert len(kept) == 1 and kept[0].area_px == 100
+    assert sorted(p.rejection_reason for p in result.particles if not p.accepted) == ["at_scale_bar"] * 4
+    unticked = extract_particles(SemImage(image, "synthetic"),
+                                 SemExtractionSettings(0.5, threshold=50, exclude_scale_bar=False, **bar))
+    assert unticked.summary["accepted_count"] == 5
+    without_bar = extract_particles(SemImage(image, "synthetic"), SemExtractionSettings(0.5, threshold=50))
+    assert without_bar.summary["accepted_count"] == 5  # nothing measured on the image: nothing is excluded
+
+
+def _disc(image, x, y, radius):
+    rows, columns = np.ogrid[:image.shape[0], :image.shape[1]]
+    image[(columns - x) ** 2 + (rows - y) ** 2 <= radius ** 2] = 100
+
+
+def test_a_round_particle_beside_the_scale_bar_is_kept_and_the_label_is_not():
+    """In the region about the bar but clear of the bar itself, a round object the size of the particles elsewhere is
+    a particle; the thin strokes of the label, and a particle lying on the bar, are not counted."""
+    image = np.zeros((240, 240))
+    for x in (40, 90, 140, 190):
+        _disc(image, x, 40, 6)  # particles elsewhere
+    image[180:183, 60:160] = 100  # the bar, measured from x 60 to 160 on row 181
+    _disc(image, 110, 160, 6)  # a particle 21 px above the bar: in the region (30 px), clear of the bar (5 px)
+    _disc(image, 75, 176, 3)  # a small round object touching the bar itself
+    image[194:204, 100:102] = 100  # the stroke of a "1" in the label below
+    bar = dict(scale_bar_nm=50.0, scale_bar_pixels=100.0, scale_bar_endpoints_px=(60, 181, 160, 181))
+    result = extract_particles(SemImage(image, "synthetic"), SemExtractionSettings(0.5, threshold=50, **bar))
+    beside = min(result.particles, key=lambda p: abs(p.centroid_x_px - 110.5) + abs(p.centroid_y_px - 160.5))
+    assert beside.accepted and beside.rejection_reason == ""
+    assert result.summary["accepted_count"] == 5 and result.settings["kept_near_scale_bar"] == 1
+    assert sorted(p.rejection_reason for p in result.particles if not p.accepted) == ["at_scale_bar"] * 2
+    alone = image.copy()
+    alone[:100] = 0  # no particles elsewhere to compare its size with: it stays excluded
+    lonely = extract_particles(SemImage(alone, "synthetic"), SemExtractionSettings(0.5, threshold=50, **bar))
+    assert lonely.summary["accepted_count"] == 0 and lonely.settings["kept_near_scale_bar"] == 0
+
+
 def test_split_touching_disks_preserves_area_and_does_not_make_tiny_fragment():
     y, x = np.mgrid[:100, :120]
     foreground = (((x - 45) ** 2 + (y - 50) ** 2 < 20 ** 2)

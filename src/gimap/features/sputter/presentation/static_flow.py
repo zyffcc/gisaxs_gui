@@ -239,7 +239,7 @@ class SputterStaticMixin:
 
     def _sync_run_buttons(self) -> None:
         """One analysis at a time; After Deposition needs a package that knows static frames."""
-        busy = self._client_busy or self._static_busy
+        busy = self._client_busy or self._static_busy or getattr(self, "_at_time_busy", False)
         static = self._static_service()
         can_static = static is not None and not static.defaults().problem
         self.analyze_button.setEnabled(not busy and (self.analysis_kind() != "static" or can_static))

@@ -67,7 +67,7 @@ class GisaxsCutDisplayMixin:
         return names, [curve for _row, curve in shown], [row.color for row, _curve in shown], [row.key for row, _ in shown]
 
     def _show_gisaxs_curves(self, analysis) -> None:
-        from .display import _horizontal_where, cut_lines, pixel_range
+        from .display import _horizontal_where, cut_lines, incidence_of, pixel_range
 
         top = self.top_plot
         reduction = analysis.reduction
@@ -81,7 +81,8 @@ class GisaxsCutDisplayMixin:
             top.title_label.setToolTip(lines[0])
         elif "horizontal" in keys:  # short title (the header also holds the halves, Save and Log); the sentence in the tooltip
             top.set_title(tr("I(qy) · rows {rows} · {where}").format(
-                rows=pixel_range(*horizontal.region["rows"]), where=_horizontal_where(reduction, short=True)))
+                rows=pixel_range(*horizontal.region["rows"]), where=_horizontal_where(reduction, short=True,
+                                                                     incidence=incidence_of(analysis))))
             top.title_label.setToolTip(lines[0])
         else:
             top.set_title("I(qy) of the cuts")
@@ -136,6 +137,7 @@ class GisaxsCutDisplayMixin:
         legend = [False] if keys == ["vertical"] else None  # one automatic curve: the title names it
         bottom.set_curves([(name, curve.x, curve.intensity) for name, curve in zip(names, curves)], colors, legend=legend)
         self._plot_keys["bottom"] = keys
+        bottom.setVisible(bool(keys) or not self._plot_keys.get("top") or not self.lower_choice.isHidden())
 
     # -- outlines ---------------------------------------------------------------------------------
 
@@ -187,7 +189,9 @@ class GisaxsCutDisplayMixin:
         if row.auto:
             geometry = self._cut_geometry()
             if row.kind == tools.HORIZONTAL:
-                self.view_model.set_horizontal_band(*tools.range_to_unit(geometry, tools.UNIT_PIXEL, "qz", (y0, y1)))
+                bounds = tools.range_to_unit(geometry, tools.UNIT_PIXEL, "qz", (y0, y1))
+                qz = tuple(sorted((y0, y1))) if self.view_model.state.gisaxs.horizontal_qz is not None else None
+                self.view_model.set_horizontal_band(*bounds, qz=qz)
             else:
                 self.view_model.set_vertical_band(*tools.range_to_unit(geometry, tools.UNIT_PIXEL, "qy", (x0, x1)))
             self._pending_cut_key = row.key

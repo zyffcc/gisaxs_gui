@@ -60,7 +60,7 @@ def build_joint_dialog(owner, parent: QWidget) -> QDialog:
     owner.joint_dialog = dialog
     outer = QVBoxLayout(dialog)
     splitter = QSplitter(Qt.Horizontal, dialog)
-    outer.addWidget(splitter)
+    outer.addWidget(splitter, 1)
 
     left = QWidget(splitter)
     column = QVBoxLayout(left)
@@ -164,8 +164,10 @@ def build_joint_dialog(owner, parent: QWidget) -> QDialog:
     owner.joint_progress.setObjectName("fitJointProgress")
     owner.joint_progress.hide()
     column.addWidget(owner.joint_progress)
-    owner.joint_status = _note(left, "fitJointStatus")
-    column.addWidget(owner.joint_status)
+    # Keep save notices in the status row, clear of the actions on either side of the splitter.
+    owner.joint_status = _note(dialog, "fitJointStatus")
+    owner.joint_status.setMinimumHeight(2 * owner.joint_status.fontMetrics().lineSpacing())
+    outer.addWidget(owner.joint_status)
 
     right = QWidget(splitter)
     column = QVBoxLayout(right)

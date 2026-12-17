@@ -21,6 +21,7 @@ from ..frame_selection import FrameSelection
 from ..source_texts import row_tooltip
 from ..texts import message_text
 from .file_list import DELETE_KEYS
+from .opened_calibration import OpenedCalibrationMixin
 
 SUMMED_LOCKED = {
     "automatic": "The automatic analysis works on the frame in Analyze: stop it first.",
@@ -42,7 +43,7 @@ class _ImportSignals(QObject):
     progress = pyqtSignal(object, int, int, str)
 
 
-class FrameImportMixin:
+class FrameImportMixin(OpenedCalibrationMixin):  # a .poni opened with the frames: ``opened_calibration``
     _import_applying = _importing = _asking_import = False
     def _connect_frame_import(self):
         self._frame_import_disposed = False
@@ -53,9 +54,11 @@ class FrameImportMixin:
         self._import_signals.progress.connect(self._frame_import_progress)
         self.frame_listing_model = FrameListingModel(self.frame_list)
         self.frame_list.setModel(self.frame_listing_model)
+        self._connect_detector_range()
         self.frame_list.selectionModel().currentChanged.connect(self._frame_row_selected)
         self.frame_list.customContextMenuRequested.connect(self._frame_list_menu)
         self.frame_list.viewport().installEventFilter(self._right_press)
+        self.remove_frame_button.clicked.connect(self._remove_single_frame)
         self.choose_frames_button.clicked.connect(self.choose_imported_frames)
         self.import_cancel_button.clicked.connect(self.cancel_frame_import)
         for keys in DELETE_KEYS:
@@ -63,6 +66,7 @@ class FrameImportMixin:
             shortcut.setContext(Qt.WidgetShortcut)
             shortcut.activated.connect(self._remove_visible_source)
         self.analysisShown.connect(lambda _analysis: self._sync_frame_list())
+        self.analysisShown.connect(self._use_opened_calibration)
         for signal in (self.file_list.model().rowsInserted, self.file_list.model().rowsRemoved,
                        self.file_list.model().dataChanged, self.file_list.model().modelReset):
             signal.connect(self._frame_list_model_changed)
@@ -110,7 +114,9 @@ class FrameImportMixin:
         return path, kept[3], kept[4], count, kept[5]
 
     def _show_imported(self):
-        text = imported_text(self.frame_listing_model.rowCount())
+        count = self.frame_listing_model.rowCount()
+        text = (trf("Listed: {n} · Current frame unreadable", n=count)
+                if count and self._failed and self._failed[1] else imported_text(count))
         self.frames_imported_label.setText(text)
         self.frames_imported_label.setVisible(bool(text))
 
@@ -138,12 +144,25 @@ class FrameImportMixin:
             self.frame_list.setCurrentIndex(index)
             if index.isValid():
                 self.frame_list.scrollTo(index)
+        self.remove_frame_button.setVisible(self._can_remove_single_frame())
+
+    def _can_remove_single_frame(self):
+        index = self.frame_list.currentIndex()
+        if not index.isValid() or len(self.view_model.state.files) < 2:
+            return False
+        path, _frame = self.frame_listing_model.ref(index.row())
+        return self.view_model.known_frame_count(path) == 1
+
+    def _remove_single_frame(self):
+        if not self._importing and self._can_remove_single_frame():
+            self._remove_visible_source()
 
     def _frame_row_selected(self, current, _previous):
         if not current.isValid() or self._import_applying or self._frame_kept():
             if self._frame_kept():
                 self._sync_frame_list()
             return
+        self.remove_frame_button.setVisible(self._can_remove_single_frame())
         path, frame = self.frame_listing_model.ref(current.row())
         keys = [str(source).casefold() for source in self.view_model.state.files]
         row = keys.index(str(path).casefold())
@@ -207,14 +226,16 @@ class FrameImportMixin:
         buttons = [(tr("Replace"), ACCEPT), (tr("Add to List"), ACTION), (tr("Cancel"), REJECT)]
         if carried:
             buttons.append((tr("Replace and reset"), ACTION))
-        answer = ask_choice(self, tr("Open Frames"),
-                            trf("{count} frames are listed. Replace them with the frames opened now, or add these to "
-                                "the list?", count=len(self.view_model.state.files)),
-                            buttons, default=0, escape=2, informative=carried)
+        count = len(self.view_model.state.files)
+        question = (tr("1 frame is listed. Replace it with the frames opened now, or add these to the list?")
+                    if count == 1 else
+                    trf("{count} frames are listed. Replace them with the frames opened now, or add these to "
+                        "the list?", count=count))
+        answer = ask_choice(self, tr("Open Frames"), question, buttons, default=0, escape=2, informative=carried)
         return ("replace", "add", None, "reset")[answer]
 
     def _sample_choices(self):
-        kept = []
+        kept = []  # (a calibration file is not among them: it goes with the folders it was confirmed for)
         angle = self.view_model.state.incidence_deg
         if angle is not None:
             kept.append(trf("Incidence override: {value}°", value=f"{angle:g}"))
@@ -246,6 +267,7 @@ class FrameImportMixin:
                           tr("Reset uses the frame’s incidence, hides the previous phases and shows all cuts and marks.")])
 
     def _reset_sample_choices(self):
+        self.view_model.state.frame_profile = None
         for index in range(len(self.indexing.phases)):
             self.indexing.replace(index, visible=False)
         self._region_rows = []
@@ -273,6 +295,14 @@ class FrameImportMixin:
             return False
         if self._list_kept():
             self._status(tr("Wait for the current task before changing imported frames."), "warning")
+            return False
+        if interactive:
+            handled = self._import_with_settings(paths, on_imported)
+            if handled is not None:
+                return handled
+        paths, *self._import_calibration = self._split_calibration(paths)  # a .poni opened with them: their calibration
+        if not paths:
+            self._say_calibration_refused(self._import_calibration[1])
             return False
         appending = False
         replacement = None
@@ -440,8 +470,13 @@ class FrameImportMixin:
             self.clear_files()
             if replacement == "reset":
                 self._reset_sample_choices()
+        calibration, refused = getattr(self, "_import_calibration", None) or (None, None)
+        self._hold_opened_calibration(calibration, paths)  # used once the first of these frames is shown
         if self._apply_frame_import(sources, choices, on_imported=on_imported):
             self.remember_recent(paths)
+            self._say_calibration_refused(refused)
+        else:
+            self._hold_opened_calibration(None, ())
 
     def _apply_frame_import(self, sources, choices, *, on_imported=None):
         self._import_applying = True
@@ -479,7 +514,8 @@ class FrameImportMixin:
         if before != after and (self._series_map is not None or getattr(self, "_series_fit_run", None) is not None):
             self._reset_series()
         if on_imported is not None and model.imported_frame_count():
-            on_imported()
+            if on_imported() is False:  # could not apply the settings dropped with these frames
+                return False
         if not self._frame_kept():
             for source in sources:
                 indices = model.selected_frame_indices(source.path)

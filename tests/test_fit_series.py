@@ -171,10 +171,7 @@ def test_series_saves_report_errors_and_leave_no_table_without_its_record(tmp_pa
 
 
 def test_before_start_the_frames_and_the_trend_choices_are_shown(tmp_path) -> None:
-    from pathlib import Path
-
     from src.gimap.features.fitting.application.single_fit import Curve, prepare_curve
-    from src.gimap.features.fitting.presentation.single import series_page
     from src.gimap.features.fitting.presentation.single.series_stages import TREND_EMPTY
 
     single, series = _pages()
@@ -188,7 +185,7 @@ def test_before_start_the_frames_and_the_trend_choices_are_shown(tmp_path) -> No
     series.frame_list.setCurrentRow(3)
     _loaded(series)
     state = series.frame_plot.figure_state()
-    assert state["title"] == "4 · run_00004_fit_input.dat"
+    assert state["title"] == "4 · run_00004_fit_input.dat · q read in Å⁻¹, shown in nm⁻¹"  # the files state Å⁻¹
     q, intensity, sigma = np.loadtxt(folder / "run_00004_fit_input.dat", unpack=True)
     expected = prepare_curve(Curve.from_arrays(q, intensity, sigma, name="run_00004_fit_input.dat"), "mean", (0.5, 1.5))
     name, x, y = state["curves"][0]
@@ -201,7 +198,6 @@ def test_before_start_the_frames_and_the_trend_choices_are_shown(tmp_path) -> No
         series.stage_tasks.wait(0.1)
         QApplication.processEvents()
     assert len(series._preview_curves) == 5 and series.frame_list.currentRow() == 3  # still selected
-    assert len(Path(series_page.__file__).read_text(encoding="utf-8").splitlines()) <= 600
     series.dispose()
     single.dispose()
 
@@ -503,7 +499,10 @@ def test_a_frame_without_the_chosen_half_fails_and_is_not_fitted_on_the_other() 
     assert record["per_frame"][2] == {"frame": 3, "file": "run_00003.dat", "state": "failed", "reason": "No points on the q > 0 half",
                                       "points": 0, "halves_used": "", "averaged": 0, "left_out": 0, "weighting": "",
                                       "q_unit": "angstrom", "q_unit_from": ""}  # (a curve made here: nobody said)
-    assert record["per_frame"][0] == {"frame": 1, "file": "run_00001.dat", "state": "ok", "reason": "", "points": 200,
+    from src.gimap.features.fitting.application.fit_uncertainty import TAIL_CAUTION, sensitive_tail_errors
+
+    warning = {"covariance_warning": TAIL_CAUTION} if sensitive_tail_errors(frames[0].result) else {}
+    assert record["per_frame"][0] == {**warning, "frame": 1, "file": "run_00001.dat", "state": "ok", "reason": "", "points": 200,
                                       "halves_used": "positive", "averaged": 0, "left_out": 0, "weighting": "sigma",
                                       "weight_mode": "file", "resolution_mode": "constant", "size_laws": ["gaussian"],
                                       "q_unit": "angstrom", "q_unit_from": ""}
@@ -982,6 +981,9 @@ def test_the_hint_names_fit_input_and_a_chosen_gimap_analysis_folder_finds_it(tm
     assert _open_series(series, chosen)  # the folder Batch Export was given, not the one it wrote the curves into
     assert len(series.paths) == 3 and series.folder == str(folder) and series.folder_chip.toolTip() == str(folder)
     assert series.status_label.text() == "3 curves listed, in fit_input of the chosen folder."
+    series.pattern_edit.editingFinished.emit()  # the same curves listed again (the field lost the focus)
+    _loaded(series)
+    assert series.status_label.text() == "3 curves listed."  # (the folder is now fit_input itself), not “Listing …”
     # Several sends below one folder: nothing is guessed, the places are named.
     for name in ("first", "second"):
         (tmp_path / "sends" / name / "fit_input").mkdir(parents=True)
@@ -995,6 +997,19 @@ def test_the_hint_names_fit_input_and_a_chosen_gimap_analysis_folder_finds_it(tm
     empty.mkdir()
     assert _open_series(series, empty) is False
     assert series.status_label.text() == f"No curves matching *_fit_input.dat in {empty}."
+    hint = series.frame_plot.empty_overlay.label
+    assert "Import Curves…" in hint.text() and "sample_*.dat" in hint.text()
+    _write(empty / "sample_01.dat", 5.0, 1)
+    (empty / "peaks.csv").write_text("q,I\n1,2\n")
+    series.pattern_edit.setText("absent*.dat")
+    series._list_curves()
+    _loaded(series)
+    assert not series.paths and "absent*.dat" in series.status_label.text()
+    series.pattern_edit.setText("sample_*.dat")
+    series._list_curves()
+    _loaded(series)
+    assert series.paths == [str(empty / "sample_01.dat")]
+    assert hint.isHidden()
     series.dispose()
     single.dispose()
 
@@ -1032,7 +1047,8 @@ def test_a_line_of_the_list_leads_with_the_state_and_wraps_instead_of_being_cut(
     _open_series(series, folder)
     assert series.frame_list.item(0).text() == "· 1  …00001"
     assert series.frame_list.horizontalScrollBarPolicy() == Qt.ScrollBarAlwaysOff and series.frame_list.wordWrap()
-    assert series.frame_plot.figure_state()["title"] == f"1 · {names[0]}"  # the whole name: where the frame is shown
+    # the whole name: where the frame is shown; then the unit the file was read in, when it is not the one shown
+    assert series.frame_plot.figure_state()["title"] == f"1 · {names[0]} · q read in Å⁻¹, shown in nm⁻¹"
     series.start()
     _wait(series)
     texts = [series.frame_list.item(row).text() for row in range(5)]

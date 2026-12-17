@@ -21,14 +21,20 @@ a long series are gigabytes).
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Optional
 
+import numpy as np
+
 from ..domain import GISAXS, Curve, SeriesCorrection
+from .export_record import detector_title
 from .batch_export import BALANCED, FAST, FOLDERS, GENTLE, SPEEDS, BatchChoices, chosen_curves, export_frame
+from .batch_geometry import FolderCalibration
 from .batch_fit import FIT_MODEL, FIT_PEAKS, peak_inputs
+from .geometry_checks import geometry_checks
 from .models import AnalysisRequest, FrameAnalysis
 from .ports import FigureWriter
 from .series import CorrectSeriesFrame
@@ -135,6 +141,9 @@ class FrameJob:
     number: Optional[int] = None
     """The place of the frame among the listed frames, counted from 1 (every n-th frame: 1, n + 1, …)."""
     series_spool: Optional[str] = None
+    batch_suffix: str = ""
+    """What tells this source's output names from another source's of the same name (``batch_names``)."""
+    folder_source: Optional[FolderCalibration] = None
 
 
 @dataclass
@@ -161,6 +170,7 @@ class FrameOutcome:
     """Where the automatic cuts of this frame were taken (``export_record.frame_cuts``)."""
     summed: int = 1
     """Frames summed into this one (1: none)."""
+    header_checks: tuple = ()
 
 
 @dataclass
@@ -181,7 +191,7 @@ def write_frame_images(
     ``display``: log or linear, the colour map, and fixed limits per picture (``None``: each frame's own)."""
     display = display or {}
     style = {"log_scale": bool(display.get("log", True)), "colormap": str(display.get("colormap", "viridis"))}
-    stem, title = export_stem(analysis), frame_name(analysis)  # the title says which frame of its source it is
+    stem, title = export_stem(analysis), detector_title(analysis)  # the title says which frame of its source it is
     images = []
     if detector:
         images.append(figures.write_frame(
@@ -204,18 +214,41 @@ def run_frame_job(tools: FrameTools, job: FrameJob) -> FrameOutcome:
     started = time.perf_counter()
     choices = job.choices
     request = replace(job.request, with_map=choices.needs_map, with_record=choices.writes_anything or bool(job.series_spool))
+    source = job.folder_source
+    if source and source.selected:
+        request = replace(request, batch_poni=source.path, profile_name=None, forced_shapes=())
     info: dict = {}
     if job.series is None or job.series.is_identity:
         analysis = tools.analyze_frame(request)
     else:
         analysis, info = CorrectSeriesFrame(tools.analyze_frame)(request, job.series, factor=job.series_factor)
-    if analysis.reduction is None:
+    if analysis.reduction is None and not (analysis.geometry is None and choices.detector_only):
         raise ValueError(analysis.messages[0] if analysis.messages else "No geometry.")
+    if source and source.path:
+        profile = analysis.resolution.profile
+        reference = (profile.poni_reference if profile else None) or {}
+        if (not source.digest or source.digest != reference.get("sha256")
+                or str(source.target or source.path.resolve()) != str(reference.get("path"))):
+            raise ValueError("The calibration used does not match the batch preview. Check this folder separately.")
+    if choices.detector_image or choices.q_map_image:
+        if tools.figures is None:
+            raise ValueError("Picture export is unavailable.")
+        if choices.image_scale == "screen":
+            display = job.display or {}
+            for key, selected in (("detector", choices.detector_image), ("qmap", choices.q_map_image)):
+                if selected:
+                    limits = display.get(key)
+                    if (limits is None or not all(map(math.isfinite, limits)) or limits[0] >= limits[1]
+                            or (display.get("log", True) and limits[0] <= 0)):
+                        raise ValueError("Set valid colour limits on screen first or use each frame’s own limits.")
+    if job.batch_suffix:
+        analysis = replace(analysis, batch_suffix=job.batch_suffix)
     giwaxs = analysis.kind != GISAXS
     cake = tools.analyze_frame.cake(analysis) if choices.cake and giwaxs else None
+    frame_record = {}
     written = export_frame(
         tools.export, analysis, Path(job.destination), choices, cake=cake,
-        extra_metadata={"series": info} if info else None,
+        extra_metadata={"series": info} if info else None, frame_record=frame_record,
     )
     if (choices.detector_image or choices.q_map_image) and tools.figures is not None:
         written.extend(write_frame_images(
@@ -228,10 +261,22 @@ def run_frame_job(tools: FrameTools, job: FrameJob) -> FrameOutcome:
     if choices.fit_input and fit_input_curve(analysis) is not None:
         keys.append("fit_input")
     metadata = analysis_metadata(analysis, curve_keys=keys) if choices.writes_anything else {}
+    if frame_record:
+        metadata["converted_frame"] = frame_record
+    if choices.detector_image and choices.image_scale == "screen":
+        low, high = job.display["detector"]
+        valid = analysis.valid
+        values = analysis.data
+        if job.display.get("log", True):
+            valid = valid & (values > 0)
+        metadata["detector_colour_clipping"] = {
+            "below": int(np.count_nonzero(valid & (values < low))),
+            "above": int(np.count_nonzero(valid & (values > high))),
+        }
     outcome = FrameOutcome(
         index=job.index, label=frame_name(analysis), stem=export_stem(analysis), written=written,
         metadata=metadata, series_info=info, number=job.number, cuts=frame_cuts(metadata),
-        summed=analysis.frame_total,
+        summed=analysis.frame_total, header_checks=geometry_checks(analysis),
     )
     if choices.tables:
         outcome.curves = selected

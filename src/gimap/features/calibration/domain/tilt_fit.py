@@ -112,7 +112,7 @@ def tilted_ring_points(
         if values.size < 12:
             continue
         sectors = int(np.clip(np.pi * radius, 36, min(720, POINTS_PER_RING)))
-        angle = np.arctan2(cy - ys, xs - cx)
+        angle = np.arctan2(cy - ys, xs - cx) if px == py else np.arctan2((cy - ys) * py, (xs - cx) * px)
         sector = np.minimum(((angle + np.pi) / (2 * np.pi) * sectors).astype(np.int64), sectors - 1)
         order = np.lexsort((values, sector))
         counts = np.bincount(sector, minlength=sectors)

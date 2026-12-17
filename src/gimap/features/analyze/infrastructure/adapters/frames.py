@@ -90,6 +90,10 @@ def readable_read_error(path: Path, exc: BaseException) -> str:
         if _NO_FRAMES.fullmatch(text):  # the file is there, its frames are not written yet
             return NO_FRAMES_YET.format(name=name)
         return f"{name} has fewer frames than asked for ({exc})."
+    if isinstance(exc, IndexError) and path.suffix.lower() in (".tif", ".tiff"):
+        # A partial TIFF header can reach the fallback reader. The exception alone cannot establish corruption.
+        return (f"{name} could not be read as TIFF. Check that the copy is complete or choose another frame. "
+                f"Reader details ({type(exc).__name__}: {text}).")
     lowered = text.lower()
     if "could not identify" in lowered or "unknown" in lowered and "format" in lowered or "unsupported detector image" in lowered:
         return f"{name} is not a detector image GIMaP can read (CBF, TIFF, EDF or NeXus)."
@@ -371,7 +375,9 @@ class DetectorIoFrameSource:
             # An HDF5 source keeps the folder its files are in.
             source = path if is_hdf5(path) or str(path) in resolved else path.resolve()
             unique.setdefault(str(source).casefold(), source)
-        return sorted(unique.values(), key=lambda path: (_natural_key(path.parent), _natural_key(path)))
+        # Numeric ties (2 vs 02, or equal parent names) must not follow filesystem enumeration order.
+        return sorted(unique.values(), key=lambda path: (
+            _natural_key(path.parent), _natural_key(path), len(path.name), path.name, str(path)))
 
 
 __all__ = ["DetectorIoFrameSource", "FrameReadError", "NO_FILTER", "NO_FRAMES_YET", "SUPPORTED_SUFFIXES",

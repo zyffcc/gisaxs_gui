@@ -261,3 +261,30 @@ def test_a_monitor_of_the_entry_is_read_per_frame_with_its_place(tmp_path: Path)
     control = _header(tmp_path, {"/entry/monitor/data": [0.0], "/entry/control/integral": 5.5e5})
     assert control["monitor"] == 5.5e5 and control["monitor_source"] == "/entry/control/integral"
     assert _header(tmp_path, {})["monitor"] is None
+
+
+@pytest.mark.parametrize("times, expected", [
+    ([100, 500], [None] * 3),
+    ([100, 500, 300, 100], [None] * 3),
+    ([[100], [500], [300]], [.1, .5, .3]),
+    ([[100, 500, 300]], [.1, .5, .3]),
+    ([100, np.nan, 0], [.1, None, None]),
+    ([[100, 500], [300, 400]], [None] * 3),
+    (500, [.5] * 3),
+])
+def test_exposure_never_borrows_a_different_frame_or_the_readout_period(tmp_path, times, expected):
+    path = _file(tmp_path / "time.nxs", {
+        f"{DET}/frame_time": (2., "s"), f"{DET}/count_time": (times, "ms")})
+    actual = [load_detector_image(path, frame_idx=i).metadata["exposure_time_s"] for i in range(3)]
+    assert actual == pytest.approx(expected)
+
+
+def test_frame_period_is_not_exposure_and_unitless_seconds_remain_identifiable(tmp_path):
+    period = {f"{DET}/frame_time": (2., "s")}
+    assert _header(tmp_path, period)["exposure_time_s"] is None
+    explicit = {**period, f"{DET}/exposure_time": (500., "ms")}
+    assert _header(tmp_path, explicit)["exposure_time_s"] == .5
+    path = _file(tmp_path / "unitless.nxs", {f"{DET}/count_time": .25})
+    metadata = load_detector_image(path).metadata
+    assert metadata["exposure_time_s"] == .25 and metadata["exposure_unit_assumed"]
+    assert metadata["exposure_source"] == f"{DET}/count_time"

@@ -41,7 +41,11 @@ asked (`AGENTS.md`). `docs/development.md` ("Version and release") describes the
 
 - Run `python tools/check.py` and wait for all three gates (main suite, offscreen smoke, ruff) to pass
   (about 15 minutes).
-- Check the manuals against what changed (`AGENTS.md`, "每次更新都要检查手册"). Retake screenshots of
+- Run `python tools/check_wheel.py` from the complete checkout. The installed
+  wheel must find the bundled Sputter package without an override and verify its
+  files against the release manifest. Check the distribution size against the
+  chosen hosting service before uploading.
+- Check the manuals against what changed (`AGENTS.md`, "文档"). Retake screenshots of
   windows that changed.
 - Commit everything that belongs to the release. `git status` must show no modified file and no untracked
   file in the program folders (`src`, `utils`, `assets`, `config`, `main.py`) or in the
@@ -291,7 +295,9 @@ architecture-named ZIP and SHA-256 file. The ZIP contains `app/`, `runtime.tar.g
 `Start_GIMaP.command`, `BUILD.json` and `pip-freeze.txt`. On first launch the runtime is verified and
 relocated into `~/Library/Application Support/GIMaP/runtimes/<sha256>/`; application and input folders
 need not be writable. Later launches reuse it. The launcher preserves a supplied `GIMAP_HOME`.
-Packages are unsigned; explain the normal macOS Open action instead of disabling system protection.
+Packages are unsigned; on macOS 15 the first start is allowed under System Settings ▸ Privacy & Security ▸ Open
+Anyway (Control-click ▸ Open no longer overrides Gatekeeper there). Check that the manuals describe this step in the
+clean-account test, never the disabling of system protection.
 
 Before publishing either platform package, extract it on a clean machine/user account without Python:
 open a public example, set geometry, analyze, send to Fitting, fit, export, save and reopen a project,
@@ -315,7 +321,7 @@ in committed checks. Private cases and results remain in the ignored local evalu
 | GIWAXS geometry and reduction | Public AgBh/P08 examples: calibration and expected peaks agree within the existing reference tolerances. | `test_public_data.py` |
 | Series to map and comparison | Synthetic frames/curves: every imported frame has the right row; curve names, read progress and errors remain intelligible. | `test_series_map.py`, `test_release_analyze_series.py`, `test_release_compare_reading.py` |
 | Reopen a multi-source project | Synthetic HDF5/TIFF: saved order, source identity, physical frame number, adjacent sums and imported scope survive reopening; a restored master maps old chunks, and missing current sources give an explicit fallback. | `test_workflow_analyze_restore.py`, `test_project.py` |
-| Restore fitting inputs | Synthetic curves: a new curve clears cut qz; projects/sessions restore their own options and method; empty projects clear native results and residuals. | `test_workflow_fitting_state.py`, `test_release_shell_project.py` |
+| Restore fitting inputs | Synthetic curves: opening a curve or project clears the reflected-beam and measured q_z inputs. A range change or failed load keeps them. Projects restore the saved method and range. Empty projects clear previous results. | `test_workflow_fitting_state.py`, `test_release_shell_project.py` |
 | Stop and continue working | Synthetic fits: stopping during refinement or result delivery preserves usable values with stopped status; old work cannot replace the current curve. | `test_workflow_fit_cancellation.py`, `test_release_fitting_progress.py` |
 | Restore Sputter work | Synthetic form/scan inspection: project settings are restored; an older project's empty state and a late inspection cannot mix samples. | `test_release_readiness.py` |
 | Start and find help | Native Windows, Apple Silicon and Intel Mac: six pages start, both manuals open, formula/code contents survive rendering. Package installation is checked separately above. | `offscreen_smoke.py`, `test_help_code.py`, desktop and portable workflows |

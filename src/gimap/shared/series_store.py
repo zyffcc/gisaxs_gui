@@ -361,28 +361,13 @@ def stacked(curves: Sequence[StoredCurve]) -> tuple[np.ndarray, np.ndarray]:
     range, NaN outside it and never across a gap wider than ten of their steps)."""
     if not curves:
         raise ValueError("No curves.")
-    first = curves[0]
-    order = np.argsort(first.x)
-    grid = np.asarray(first.x, dtype=float)[order]
+    from .series_interpolation import interpolate_curve
+
+    grid = np.sort(np.asarray(curves[0].x, dtype=float))
+    grid = grid[np.isfinite(grid)]
     image = np.full((len(curves), grid.size), np.nan)
     for row, item in enumerate(curves):
-        x, y = np.asarray(item.x, dtype=float), np.asarray(item.intensity, dtype=float)
-        keep = np.isfinite(x) & np.isfinite(y)
-        x, y = x[keep], y[keep]
-        if x.size < 2:
-            continue
-        sort = np.argsort(x)
-        x, y = x[sort], y[sort]
-        if x.shape == grid.shape and np.allclose(x, grid):
-            image[row] = y
-            continue
-        inside = (grid >= x[0]) & (grid <= x[-1])
-        values = np.interp(grid[inside], x, y)
-        steps = np.diff(x)
-        usual = float(np.median(steps)) if steps.size else 0.0
-        after = np.clip(np.searchsorted(x, grid[inside]), 1, x.size - 1)
-        values[steps[after - 1] > 10 * usual] = np.nan
-        image[row, inside] = values
+        image[row] = interpolate_curve(grid, item.x, item.intensity)
     return grid, image
 
 

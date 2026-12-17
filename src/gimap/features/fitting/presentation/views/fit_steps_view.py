@@ -80,6 +80,8 @@ class FitStepsView:
             self.step_stack.addWidget(scroll)
             self.step_pages[key] = scroll
             self.step_intro[key] = intro
+        self.unit_wait_page = QWidget(self.step_stack)
+        self.step_stack.addWidget(self.unit_wait_page)
         layout.addWidget(self.step_stack, 1)
         self.step_rail.set_current("curve")
         return panel
@@ -98,6 +100,7 @@ class FitStepsView:
         self.curve_card.layout().addWidget(self.sigma_warning)
         layout.addWidget(self.curve_card)
         self.open_curve_step_button = QPushButton("Open Curve…", page)
+        self.open_curve_step_button.setProperty("gimapPrimaryAction", True)
         self.open_curve_step_button.setObjectName("fitOpenCurveStep")
         self.open_curve_step_button.setToolTip(
             "A 1D curve: columns q, I and optionally σ (.dat, .txt). Analyze ▸ Send to Fitting opens its cut here."
@@ -113,6 +116,11 @@ class FitStepsView:
         opening.addWidget(self.open_folder_step_button)
         opening.addStretch(1)
         layout.addLayout(opening)
+        self.open_hint = muted("Drag one curve here, or use Import Curves… for several files. "
+                               "A curve needs q and intensity. Uncertainty σ is optional.", page)
+        layout.addWidget(self.open_hint)
+        self.change_unit_button = QPushButton("Change q unit…", page)
+        layout.addWidget(self.change_unit_button, 0, Qt.AlignLeft)
 
         self.side_label = QLabel("Halves of the cut", page)
         self.side_label.setProperty("gimapRole", "strong")
@@ -140,13 +148,15 @@ class FitStepsView:
             spin.setKeyboardTracking(False)
             spin.setToolTip(RANGE_TIP)
         row.addWidget(self.range_min_spin, 1)
-        row.addWidget(QLabel("–", page))
+        dash = QLabel("–", page)
+        row.addWidget(dash)
         row.addWidget(self.range_max_spin, 1)
         layout.addLayout(row)
         self.whole_range_button = QPushButton("Whole Curve", page)
         self.whole_range_button.setObjectName("fitWholeRange")
         self.whole_range_button.setToolTip("Fit every point of the curve")
         layout.addWidget(self.whole_range_button, 0, Qt.AlignLeft)
+        self.range_controls = (range_title, self.range_min_spin, dash, self.range_max_spin, self.whole_range_button)
         self.excluded_row = QWidget(page)
         excluded = QHBoxLayout(self.excluded_row)
         excluded.setContentsMargins(0, 0, 0, 0)
@@ -161,6 +171,7 @@ class FitStepsView:
         layout.addWidget(self.excluded_row)
 
         more = AdvancedSection("File", "", page)
+        self.unit_defaults = more
         more.setObjectName("fitCurveMore")
         unit_row = QHBoxLayout()
         unit_label = QLabel("q unit of files without one in their header", more)

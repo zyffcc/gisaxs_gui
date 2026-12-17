@@ -12,17 +12,22 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterable, Iterator, Optional
 
-from ..domain import READABLE_IMAGE_SUFFIXES, STANDARD_NAMES, assessment, standard_from_name, suffix
+from ..domain import READABLE_IMAGE_SUFFIXES, STANDARD_NAMES, assessment, energy_kev, standard_from_name, suffix
+from src.gimap.shared.geometry.calibration_origin import OPENED_WITH_FRAMES
 from src.gimap.shared.geometry.header_check import (
     HEADER_DISTANCE_HINT,
     HEADER_DISTANCE_ITEM,
     HEADER_DISTANCE_WHY,
+    HEADER_WAVELENGTH_HINT,
+    HEADER_WAVELENGTH_WHY,
     header_distance_disagreement,
+    header_wavelength_disagreement,
 )
 
-from .calibration_match import (OTHER_ENERGY_DECISION, SEARCHED_HINT, SEARCHED_ITEM, SEARCHED_WHY, beside_frame,
-                                searched_mismatch, searched_other_energy, shape_mismatch)
+from .calibration_match import (CalibrationChoices, ENERGY_TOLERANCE, OTHER_ENERGY_DECISION, SEARCHED_HINT, SEARCHED_ITEM, SEARCHED_WHY, beside_frame,
+                                UnverifiedCalibration, searched_mismatch, searched_other_energy, shape_mismatch)
 from .calibration_tools import file_geometry, file_key
+from .pipeline_rows import header_values
 from .tools import clean
 
 MAX_FILES = 2
@@ -31,6 +36,9 @@ MAX_IMAGES = 3
 ACCEPTED = ("good", "usable")
 NAMED = "named by the user (--calibration, then the notes): tried before the instrument profile and the search"
 SEARCHED = "calibration found by the search"
+OPENED_DECISION = "used the calibration opened with the frames (instrument profile '{name}')"
+OPENED_WHY = "a .poni opened together with the frames is the person's choice: no search"
+DISTANCE_KEPT = "calibration kept by the person (Keep Calibration); the header's distance taken as nominal"
 """The decision that names a calibration nobody gave and the automatic search adopted: its full path, and where it
 lies seen from the frame. Its quality says that it agrees with its own standard, not that it belongs to this
 measurement; the line is information, no question is raised for it."""
@@ -148,12 +156,14 @@ def _refresh_geometry_entry(run, name: str, said: Optional[tuple[str, dict]]) ->
         items.insert(len(items) if place is None else place, said[1])
 
 
-class GeometryStepsMixin:
+class GeometryStepsMixin(CalibrationChoices):
     """Needs ``catalog``, ``options``, ``_run``, ``_call``, ``_decide``, ``_attention``, ``_start_path`` and the
     values ``_energy``, ``_incidence``, ``_pixel``, ``_pixel_given``, ``_noted_standard``, ``_given_rejected``,
     ``_declined`` (``StandardPipeline``)."""
 
     def _incidence_missing(self) -> None:
+        if self.options.stop_after_geometry and (self.catalog.results.status or {}).get("mode") == "transmission":
+            return
         hint = "Beamtime notes, the logbook or the slides usually state it (typically 0.1–0.5°); otherwise ask."
         if self._incidence_suggestion is not None:  # never used silently, never saved in this detector's profile
             hint += " " + INCIDENCE_SUGGESTED.format(value=f"{float(self._incidence_suggestion):g}")
@@ -183,10 +193,15 @@ class GeometryStepsMixin:
             if said is not None:
                 (self._run.attention if said[0] == "attention" else self._run.decisions).append(said[1])
         status = self.catalog.results.status or {}
-        apart = header_distance_disagreement(
-            (status.get("header") or {}).get("distance_mm"), (status.get("geometry") or {}).get("distance_mm"))
-        if apart:  # the frame's own header and the calibration disagree: only the person can tell which holds
+        header, used = header_values(status.get("header")), status.get("geometry") or {}  # placeholders: no values
+        apart = header_distance_disagreement(header["header_distance_mm"], used.get("distance_mm"))
+        if apart and used.get("header_distance_kept"):  # the person kept the calibration in Analyze: settled
+            self._decide(HEADER_DISTANCE_ITEM, DISTANCE_KEPT, HEADER_DISTANCE_WHY.format(**apart))
+        elif apart:  # the frame's own header and the calibration disagree: only the person can tell which holds
             self._attention(HEADER_DISTANCE_ITEM, HEADER_DISTANCE_WHY.format(**apart), None, HEADER_DISTANCE_HINT)
+        wave = header_wavelength_disagreement(header["header_wavelength_A"], used.get("wavelength_A"))
+        if wave:  # said in the report and beside the geometry, no question (exit 0): q uses the calibration's λ
+            self._decide("energy", HEADER_WAVELENGTH_WHY.format(**wave), HEADER_WAVELENGTH_HINT)
 
     def _flat_detector_as_reported(self) -> None:
         """The tilt said again from the status the report describes, in the place where it was said: the frames
@@ -201,17 +216,46 @@ class GeometryStepsMixin:
         options = self.options
         existing = status.get("geometry")
         if options.geometry is not None:
+            if options.geometry.get("insufficient_support"):
+                raise UnverifiedCalibration
             self.catalog.results.calibrations.append(options.geometry)
             origin = Path(str(options.geometry.get("source_image") or "")).name
-            used = self._use_calibration(len(self.catalog.results.calibrations) - 1, f"{origin} (reused from the first frame of this batch)")
             searched = options.geometry.get("found_by_search")
+            self.catalog.named_geometry = not searched  # the first frame's origin: named, or found by the search
+            try:
+                used = self._use_calibration(len(self.catalog.results.calibrations) - 1, f"{origin} (reused from the first frame of this batch)")
+            finally:
+                self.catalog.named_geometry = False
             if used and searched:  # this frame's report says it too: nobody named that calibration
                 self._decide(SEARCHED, str(searched["path"]), SEEN_FROM_OTHER.format(place=searched["place"], frame=searched["frame"]))
                 if searched.get("file"):
                     self._searched_question(str(searched["path"]), str(searched["place"]))
             return used
         named = self._named()
+        if options.confirm_external_calibration and len(named) > 1:
+            if self._confirm_candidates(named, from_notes=True):
+                return False
+            named = [item for item in named if not self._repeats_json(item["path"])]
         found = self._first_fit(named)
+        if options.confirm_external_calibration:
+            # An invalid explicit selection must never silently turn into another calibration.
+            if named and not found and not self._declined:
+                self._attention("calibration", "The selected calibration could not be applied.", "calibration",
+                                "Check the detector, energy and file, then choose the calibration again.")
+                return False
+            source = status.get("profile_source") or ""
+            if existing and existing.get("resolved_by") == "matched" and source.startswith("automatic analysis:"):
+                path = source.partition(" [")[2].removesuffix("]")
+                if not path or not beside_frame(str(status.get("path") or ""), path):
+                    existing = None  # a previous run can match by detector size alone
+                elif self._recheck_energy(existing, source):
+                    existing = None  # re-read the calibration, including its original wavelength
+                elif not found and not self._declined and not options.recalibrate:
+                    listing = self._call("find_calibration_files", {"max_results": 12})
+                    if listing is None:
+                        existing = None
+                    elif self._confirm_candidates(listing.get("calibration_results", [])):
+                        return False
         # A geometry Analyze took from the .poni beside the frame is no saved profile: the search finds that file.
         if not found and not self._declined and existing and existing.get("resolved_by") != "file" and not options.recalibrate:
             found = self._keep_profile(existing)
@@ -250,7 +294,12 @@ class GeometryStepsMixin:
         """Try ``candidates`` in order until one gives the geometry; stop when the person declines."""
         for candidate in candidates:
             decided = len(self._run.decisions)
-            if self._try(candidate):
+            self.catalog.named_geometry = not candidate.get("searched")  # given, or named in the notes
+            try:
+                tried = self._try(candidate)
+            finally:
+                self.catalog.named_geometry = False
+            if tried:
                 if candidate.get("searched"):
                     self._found_by_search(candidate)
                 return True
@@ -284,8 +333,9 @@ class GeometryStepsMixin:
     def _named(self) -> list[dict]:
         """The calibration given (``calibration``), then the calibration files the notes name: tried first."""
         given = [self.options.calibration] if self.options.calibration else []
+        read_notes = not (given and self.options.confirm_external_calibration)
         noted = (self.catalog.named_calibration_files(self.options.notes)
-                 if self.options.notes and not self.recorded_calibration else [])
+                 if read_notes and self.options.notes and not self.recorded_calibration else [])
         paths = given + [path for path in noted if file_key(path) not in {file_key(item) for item in given}]
         if paths:
             self._decide("calibration candidates", ", ".join(Path(path).name for path in paths), NAMED)
@@ -293,6 +343,13 @@ class GeometryStepsMixin:
             {"path": path, "standard_key": standard_from_name(Path(path).name), "given": index < len(given)}
             for index, path in enumerate(paths)
         ]
+
+    def _recheck_energy(self, geometry: dict, source: str) -> bool:
+        """A previous frame's wavelength override does not establish this frame's energy."""
+        previous = energy_kev(geometry.get("wavelength_A"))
+        if self._energy:
+            return not previous or abs(previous - self._energy) > ENERGY_TOLERANCE * self._energy
+        return source.partition(" [")[0].endswith(" keV used)")
 
     def _keep_profile(self, existing: dict) -> bool:
         name = existing.get("instrument_profile") or "saved"
@@ -304,10 +361,13 @@ class GeometryStepsMixin:
             )
             return False
         self._run.geometry_source = f"instrument profile '{name}'"
-        self._decide(
-            "geometry", f"kept the instrument profile '{name}' this detector already has",
-            "a saved profile is the person's own calibration (recalibrate to replace it)",
-        )
+        if existing.get("calibration_origin") == OPENED_WITH_FRAMES:  # no search: the person opened it with the frames
+            self._decide("geometry", OPENED_DECISION.format(name=name), OPENED_WHY)
+        else:
+            self._decide(
+                "geometry", f"kept the instrument profile '{name}' this detector already has",
+                "a saved profile is the person's own calibration (recalibrate to replace it)",
+            )
         if self._incidence is not None:
             self._call("set_incidence_angle", {"degrees": self._incidence})
         elif not existing.get("incidence_deg"):
@@ -329,6 +389,10 @@ class GeometryStepsMixin:
             return
         files = [dict(item, file=True) for item in listing.get("calibration_results", []) if file_key(item["path"]) not in tried]
         images = [item for item in listing.get("standard_images", []) if self._fittable(item) and file_key(item["path"]) not in tried]
+        if self.options.confirm_external_calibration:
+            if self._confirm_candidates(files):
+                return
+            files = [item for item in files if not self._repeats_json(item["path"])]
         files, images = files[:MAX_FILES], images[:MAX_IMAGES]
         if not files and not images:
             searched = len(listing.get("folders_searched", []))
@@ -342,7 +406,17 @@ class GeometryStepsMixin:
         ranked = ", ".join(_placed(item) for item in files + images)  # the folder of each one not beside the frame
         if ranked:
             self._decide("calibration candidates", ranked, str(listing.get("ranking", "ranked by the search")))
-        yield from (dict(item, searched=True) for item in files + images)  # nobody named them
+        frame = str(self._start_path or (self.catalog.results.status or {}).get("path") or "")
+        external = []
+        for item in files + images:
+            if self.options.confirm_external_calibration and not beside_frame(frame, item["path"]):
+                external.append(str(Path(item["path"]).resolve()))
+            else:
+                yield dict(item, searched=True)
+        if external:  # no local candidate worked; never call _try on an unconfirmed file or standard
+            self._attention(SEARCHED_ITEM, "Calibration candidates outside the frame folder need confirmation.",
+                            "calibration", "Choose the calibration for this measurement, then run again.")
+            self._run.attention[-1]["candidates"] = list(dict.fromkeys(external))
 
     def _standard_for(self, candidate: dict, info: dict, name: str) -> str:
         """The standard to fit: the option, else the one calibrant the notes name, else the image's name, else
@@ -364,11 +438,15 @@ class GeometryStepsMixin:
         if info is None:
             self._decide("calibration", f"skipped {name}", "it could not be read")
             return False
+        if info.get("insufficient_support"):
+            self._decide("calibration", f"skipped {name}", "unverified ring assignments")
+            raise UnverifiedCalibration
         frame = self.catalog.results.status or {}
         if candidate.get("file") or info.get("kind") in ("pyFAI calibration (.poni)", "GIMaP calibration"):
             searched = bool(candidate.get("searched"))
-            text = self._poni_text(path)
-            foreign = (searched_mismatch(path, info, frame, text) if searched else None) or shape_mismatch(path, info, frame, text)
+            # Test the detector shape in the bytes that supplied the geometry and SHA-256.
+            check = dict(info, shape=info["poni_shape"]) if info.get("poni_shape") else info
+            foreign = (searched_mismatch(path, check, frame) if searched else None) or shape_mismatch(path, check, frame)
             if foreign:  # made for another detector shape (stated, or that of the detector it names)
                 self._decide("calibration", f"skipped {name}", foreign)
                 return False
@@ -427,24 +505,14 @@ class GeometryStepsMixin:
             index = int(fitted["calibration_index"])
         return self._use_calibration(index, f"{name}")
 
-    def _poni_text(self, path: str) -> str:
-        try:
-            return self.catalog.explorer.read_text(path) if suffix(path) == ".poni" else ""
-        except Exception:
-            return ""
-
     def _use_calibration(self, index: int, origin: str) -> bool:
         result = self.catalog.results.calibrations[index]
         arguments: dict = {"source": "calibration", "calibration_index": index}
         fit_energy = result.get("energy_kev")
-        if self._energy and fit_energy and abs(fit_energy - self._energy) > 2e-3 * self._energy:
+        if self._energy and fit_energy and abs(fit_energy - self._energy) > ENERGY_TOLERANCE * self._energy:
             # The calibrant was measured at another energy: its distance and centre hold, the frame's energy is used.
-            arguments = {
-                "source": "values", "distance_mm": result["distance_mm"],
-                "beam_center_x_px": result["beam_center_px"][0], "beam_center_y_px": result["beam_center_px"][1],
-                "energy_kev": self._energy, "pixel_size_um": result["pixel_size_um"][0],
-                "note": f"{origin} (calibrated at {fit_energy:g} keV; the frame's {self._energy:g} keV used)",
-            }
+            arguments.update(frame_energy_kev=self._energy,
+                             note=f"{origin} (calibrated at {fit_energy:g} keV; the frame's {self._energy:g} keV used)")
         if self._incidence is not None and not self._incidence_kept:
             arguments["incidence_deg"] = self._incidence
         if self._call("use_geometry", arguments) is None:
@@ -461,6 +529,12 @@ class GeometryStepsMixin:
         return True
 
     def _use_file(self, path: str, name: str, info: dict, frame: dict) -> bool:
+        # inspect_file is rounded for conversation. Fetch the geometry from the same read for analysis.
+        raw = self.catalog.inspected_geometry(path)
+        if not raw:
+            self._decide("calibration", f"skipped {name}", "not a readable calibration file")
+            return False
+        info = {**info, **raw, "energy_kev": energy_kev(raw.get("wavelength_angstrom")) or info.get("energy_kev")}
         header = frame.get("header") or {}
         frame_pixel = self._pixel if self._pixel_given else (header.get("pixel_size_um") or [None])[0]
         file_pixel = info.get("pixel_size_x_m")
@@ -484,14 +558,11 @@ class GeometryStepsMixin:
         values = file_geometry(path, info, file_pixel)
         arguments = {"source": "file", "path": path, "energy_kev": float(energy)}
         file_energy = info.get("energy_kev")
-        if self._energy and file_energy and abs(file_energy - self._energy) > 2e-3 * self._energy:
+        if self._energy and file_energy and abs(file_energy - self._energy) > ENERGY_TOLERANCE * self._energy:
             # Measured at another energy: the distance and centre hold, the frame's energy is used.
-            arguments = {
-                "source": "values", "distance_mm": values["distance_mm"], "path": path,  # path: the file's tilt
-                "beam_center_x_px": values["beam_center_px"][0], "beam_center_y_px": values["beam_center_px"][1],
-                "energy_kev": self._energy, "note": f"{name} (made at {file_energy:g} keV; the frame's {self._energy:g} keV used)",
-            }
-        if file_pixel and (arguments["source"] == "values" or self._pixel_given):
+            arguments.update(frame_energy_kev=self._energy,
+                             note=f"{name} (made at {file_energy:g} keV; the frame's {self._energy:g} keV used)")
+        if file_pixel and self._pixel_given and not raw.get("pixel_size_x_m"):
             arguments["pixel_size_um"] = float(file_pixel)
         if self._incidence is not None and not self._incidence_kept:
             arguments["incidence_deg"] = self._incidence
@@ -512,5 +583,5 @@ def _placed(item: dict) -> str:
     return name if not place or place.startswith("same folder") else f"{name} ({place})"
 
 
-__all__ = ["ACCEPTED", "GeometryStepsMixin", "MAX_FILES", "MAX_IMAGES", "SEARCHED", "TILT_HINT", "TILT_ITEM", "TILT_SMALL",
+__all__ = ["ACCEPTED", "GeometryStepsMixin", "MAX_FILES", "MAX_IMAGES", "DISTANCE_KEPT", "OPENED_DECISION", "OPENED_WHY", "SEARCHED", "TILT_HINT", "TILT_ITEM", "TILT_SMALL",
            "TILT_WHY", "ROTATION_HINT", "ROTATION_ITEM", "ROTATION_WHY", "rotation_entry", "tilt_entry"]

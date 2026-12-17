@@ -30,6 +30,7 @@ from .zh_geometry_orientation import GEOMETRY_ORIENTATION_ZH
 from .zh_geometry_tilt import ZH_GEOMETRY_TILT
 from .zh_gisaxs_cuts import GISAXS_CUTS_ZH
 from .zh_gisaxs_fit_level import GISAXS_FIT_LEVEL_ZH
+from .zh_particle_shape import PARTICLE_SHAPE_ZH
 from .zh_gisaxs_posterior import GISAXS_POSTERIOR_ZH
 from .zh_horizon_selection import HORIZON_SELECTION_ZH
 from .zh_indexing import INDEXING_ZH
@@ -99,6 +100,7 @@ FEATURES_ZH = {
     **PREDICT_SAMPLING_ZH,
     **VERTICAL_CONSISTENCY_ZH,
     **GISAXS_FIT_LEVEL_ZH,
+    **PARTICLE_SHAPE_ZH,
     **SIGNED_CUT_ZH,
     **ASSISTANT_SERVICE_ZH,
     **CALIBRATION_RESIDUALS_ZH,

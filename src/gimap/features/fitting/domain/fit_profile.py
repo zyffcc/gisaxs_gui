@@ -24,6 +24,13 @@ SPAN = 3.0
 
 
 @dataclass(frozen=True)
+class Trial:
+    status: str
+    bounds: tuple
+    parameters: tuple
+
+
+@dataclass(frozen=True)
 class Profile:
     path: tuple
     values: tuple
@@ -34,6 +41,7 @@ class Profile:
     scale: float
     """s² = Σr²/(N − p) of the best fit."""
     stopped: bool = False
+    trials: tuple = ()
 
     @property
     def delta(self) -> np.ndarray:
@@ -90,6 +98,7 @@ def profile(model: FitModel, data: FitData, path: tuple, values, *, progress: Op
     centre = float(model.get(path).value)
     values = np.asarray(sorted(float(v) for v in values), float)
     totals = np.full(values.shape, np.nan)
+    trials = [None] * len(values)
     by_distance = list(np.argsort(np.abs(values - centre), kind="stable"))  # outwards from the best fit, each side
     upwards = [i for i in by_distance if values[i] >= centre]
     downwards = [i for i in by_distance if values[i] < centre]
@@ -113,13 +122,16 @@ def profile(model: FitModel, data: FitData, path: tuple, values, *, progress: Op
                 break
             residual = residuals(result.model, data)
             totals[index] = float(residual @ residual) if np.all(np.isfinite(residual)) else math.nan
+            status = "converged" if result.converged else ("start_kept" if result.start_kept else "not_converged")
+            trials[index] = Trial(status, result.at_bounds, tuple((key, float(p.value))
+                                                                 for key, p in result.model.parameters()))
             start = result.model.with_parameter(path, free=model.get(path).free)
             done += 1
             if progress is not None:
                 progress(done / len(values), f"{done} of {len(values)} values")
         if stopped:
             break
-    return Profile(tuple(path), tuple(values.tolist()), tuple(totals.tolist()), centre, best_total, scale, stopped)
+    return Profile(tuple(path), tuple(values.tolist()), tuple(totals.tolist()), centre, best_total, scale, stopped, tuple(trials))
 
 
 __all__ = ["POINTS", "SPAN", "Profile", "grid", "profile"]

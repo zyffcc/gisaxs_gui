@@ -39,6 +39,11 @@ def apply_figure_colors(figure, *, background: str, foreground: str, grid: str) 
     figure.patch.set_facecolor(background)
     for text in figure.texts:
         _recolor_free_text(text, foreground)
+    for legend in figure.legends:
+        legend.get_frame().set_facecolor(background)
+        legend.get_frame().set_edgecolor(grid)
+        for text in (legend.get_title(), *legend.get_texts()):
+            text.set_color(foreground)
     for axes in figure.axes:
         axes.set_facecolor(background)
         for spine in axes.spines.values():

@@ -12,6 +12,9 @@ EDITOR_ATTRIBUTES = ("_geometry_dialog", "_center_dialog")
 LIVE_PREVIEW_DELAY_MS = 150
 
 
+SAVED_IN_USE = "Saved instrument profile “{name}”. Curves use beam centre ({x}, {y}) px."
+"""The window's line once a profile it saved is in use (the page's status line is behind the window)."""
+
 class GeometryEditorMixin:
     def _geometry_editor_target(self):
         analysis = self.view_model.state.analysis
@@ -50,6 +53,9 @@ class GeometryEditorMixin:
         dialog.setAttribute(Qt.WA_DeleteOnClose)
         dialog.finished.connect(lambda _result: self._geometry_editor_closed(attribute, dialog))
         dialog.center_step_spin.valueChanged.connect(self._remember_center_step)
+        if attribute == "_geometry_dialog":
+            dialog.energy_spin.valueChanged.connect(self._wavelength_edited)
+            dialog.wavelength_spin.valueChanged.connect(self._wavelength_edited)
         dialog._preview_pending = False
         dialog._preview_timer = QTimer(dialog)
         dialog._preview_timer.setSingleShot(True)
@@ -61,6 +67,20 @@ class GeometryEditorMixin:
             spin.lineEdit().textEdited.connect(lambda _text, dialog=dialog: self._queue_geometry_preview(dialog))
         self._geometry_editor_results(self.view_model.state.analysis, completed=False)
         dialog.show()
+
+    def _wavelength_edited(self):
+        analysis = self.view_model.state.analysis
+        if analysis is not None:
+            self._geometry_editor_results(analysis, completed=False)
+
+    def _wavelength_notice(self, dialog, geometry):
+        if not dialog.wavelength_known() or not geometry or math.isclose(
+                dialog._exact_wavelength, geometry.wavelength_angstrom, rel_tol=1.e-10):
+            return False
+        self._set_geometry_editor_status(
+            dialog, "{energy} keV not applied. Use Save Profile. Apply Centre changes only the centre. "
+                    "Export .poni… only writes a copy.", "warning", energy=f"{dialog.energy_spin.value():g}")
+        return True
 
     def _geometry_editor_closed(self, attribute, dialog):
         self._cancel_geometry_preview(dialog)
@@ -91,11 +111,21 @@ class GeometryEditorMixin:
             values = {**values, "error": message_text(values["error"])}
         dialog.set_status(trf(template, **values), level)
 
+    @staticmethod
+    def _show_frame_incidence(dialog, geometry):
+        label = dialog.frame_incidence_label
+        label.setText(trf("This frame αi = {value}°", value=f"{geometry.incidence_deg:.5g}")
+                      if geometry is not None else "")
+        label.setVisible(geometry is not None)
+
     def _refresh_geometry_editor_language(self, _language=None):
         for attribute in EDITOR_ATTRIBUTES:
             dialog = getattr(self, attribute, None)
             if dialog is not None and dialog._editor_message is not None:
                 self._render_geometry_editor_status(dialog)
+                if attribute == "_geometry_dialog":
+                    dialog.refresh_language()
+                    self._show_frame_incidence(dialog, getattr(self.view_model.state.analysis, "geometry", None))
 
     def _geometry_editor_results(self, analysis, *, completed=True):
         if completed:
@@ -103,20 +133,28 @@ class GeometryEditorMixin:
         self._invalidate_geometry_editors()
         if analysis is None:
             return
+        if completed:
+            self._known_peak_after_results(analysis)
         for attribute in EDITOR_ATTRIBUTES:
             dialog = getattr(self, attribute, None)
             if dialog is None:
                 continue
             geometry = analysis.geometry
+            if attribute == "_geometry_dialog":
+                self._show_frame_incidence(dialog, geometry)
             dialog.apply_button.setEnabled(geometry is not None)
             dialog.live_preview_check.setEnabled(geometry is not None)
+            if attribute == "_geometry_dialog" and self._wavelength_notice(dialog, geometry):
+                continue
             if geometry is None:
                 self._cancel_geometry_preview(dialog)
             if geometry is None:
                 self._set_geometry_editor_status(dialog, "Save a geometry profile before applying the centre.", "warning")
             else:
+                saved = getattr(dialog, "_just_saved", None)  # a Save Profile is confirmed in the window
+                dialog._just_saved = None
                 self._set_geometry_editor_status(
-                    dialog, "Curves use beam centre ({x}, {y}) px.", "ok",
+                    dialog, SAVED_IN_USE if saved else "Curves use beam centre ({x}, {y}) px.", "ok", name=saved or "",
                     x=f"{geometry.beam_center_x_px:.4f}", y=f"{geometry.beam_center_y_px:.4f}",
                 )
 
@@ -125,6 +163,8 @@ class GeometryEditorMixin:
         for attribute in EDITOR_ATTRIBUTES:
             dialog = getattr(self, attribute, None)
             if dialog is not None and self._geometry_editor_is_current(dialog):
+                if attribute == "_geometry_dialog":
+                    self._show_frame_incidence(dialog, None)
                 self._set_geometry_editor_status(dialog, "Could not update the curves: {error}", "error", error=message)
 
     def _apply_geometry_editor_center(self, dialog):

@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import (
 )
 
 
+from src.gimap.app.presentation.components.spin_input import replace_placeholder_on_click
 from src.gimap.app.presentation.i18n import language_changed, tr
 from src.gimap.app.presentation.theme import set_role
 from src.gimap.app.presentation.theme.figures import exported_colors, theme_figure
@@ -73,6 +74,7 @@ class FormSetupMixin:
     def _apply_dialog_style(self) -> None:
         """Semantic roles only; colours come from the application theme."""
         set_role(self.calibrate_button, "primary")
+        set_role(self.verification_note, "warning")
         for label in (
             self.preview_info_label,
             self.preview_cursor_label,
@@ -155,6 +157,7 @@ class FormSetupMixin:
         self.preview_info_label.setObjectName("previewInfo")
         self.overlay_legend.setObjectName("overlayLegend")
 
+        self.job_status.STATE_TEXT = {**self.job_status.STATE_TEXT, "idle": "Not calibrated"}
         self.job_status.set_actions_visible(
             pause=False,
             cancel=False,
@@ -202,6 +205,7 @@ class FormSetupMixin:
         self._result_two_columns = True  # as the View places the rows
         self.results_splitter.installEventFilter(self)
         language_changed().connect(self._result_language_changed)
+        language_changed().connect(self._sync_close_label)  # after the walker, which knows only “Close”
         # Results grows for a longer solution only until the user sets the split by hand.
         self._results_user_sized = False
         self.right_splitter.splitterMoved.connect(self._right_split_moved)
@@ -217,7 +221,7 @@ class FormSetupMixin:
         # The empty state ("Open a … calibration image") instead of a bare 0–1 axis.
         self.redraw_preview()
 
-    def _show_overlay_legend(self) -> None:
+    def _show_overlay_legend(self, *, manual=False) -> None:
         """The legend of the preview overlays, in the interface language (a Qt label, not figure text). The words
         take the label's own colour (the theme's text, light or dark); each line sample sits on the dark of the
         image it is drawn over, so the overlay colours read the same in both themes."""
@@ -227,6 +231,8 @@ class FormSetupMixin:
             (MATCHED_RING_COLOR, "━━", tr("Matched")),
             (UNMATCHED_RING_COLOR, "╌╌╌", tr("Other theoretical")),
         )
+        if manual:
+            entries = (entries[0], (UNMATCHED_RING_COLOR, "╌╌╌", tr("Predicted rings")))
         self.overlay_legend.setText(
             " &nbsp;&nbsp; ".join(
                 f'<span style="color:{colour}; background-color:{LEGEND_SAMPLE_BACKGROUND}">&nbsp;{line}&nbsp;</span> {word}'
@@ -258,8 +264,13 @@ class FormSetupMixin:
         self.manual_group.toggled.connect(self._manual_group_toggled)
         self.standard_combo.currentIndexChanged.connect(self._populate_theory_rings)
         self.detector_combo.currentIndexChanged.connect(self._detector_model_changed)
-        for widget in (self.manual_x, self.manual_y, self.manual_distance):
-            widget.valueChanged.connect(lambda _value: self._overlay_timer.start())
+        fields = self.manual_x, self.manual_y, self.manual_distance
+        self._geometry_edits = (*fields, self.rot3_spin)
+        replace_placeholder_on_click(*self._geometry_edits)
+        for widget in self._geometry_edits:
+            widget.installEventFilter(self)
+        for widget in fields:
+            widget.valueChanged.connect(self._manual_entry_changed)
         self.refine_ring_button.clicked.connect(self.fit_selected_ring)
         self.reset_manual_button.clicked.connect(self.reset_manual_to_fitted)
         self.canvas.mpl_connect("button_press_event", self._preview_press)
@@ -286,8 +297,7 @@ class FormSetupMixin:
             self.rot3_spin,
         ):
             widget.setEnabled(not running)
-        # Auto Calibration waits for an energy (``EnergySourceMixin``): none is made up.
-        self.calibrate_button.setEnabled(not running and self.image is not None and self.energy_spin.value() > 0)
+        self._refresh_calibrate_button()
         self.cancel_button.setEnabled(running)
         self.apply_button.setEnabled(not running and self.result is not None)
         self.export_button.setEnabled(not running and self.result is not None)
@@ -325,6 +335,13 @@ class FormSetupMixin:
         self._results_user_sized = True
 
     def eventFilter(self, watched, event) -> bool:
+        if (event.type() == QEvent.KeyPress and event.key() in (Qt.Key_Return, Qt.Key_Enter)
+                and watched in getattr(self, "_geometry_edits", ())):
+            # Confirm the typed value without passing Return on to the dialog's default action.
+            watched.interpretText()
+            watched.selectAll()
+            event.accept()
+            return True
         if event.type() == QEvent.Resize and hasattr(self, "candidate_table") and watched is self.candidate_table.viewport():
             self._fit_candidate_columns()
         elif watched is getattr(self, "job_status", None) and event.type() in (QEvent.Resize, QEvent.LayoutRequest):
@@ -413,6 +430,8 @@ class FormSetupMixin:
             # Manual mode off means the fitted solution, also after values were committed.
             self._restore_fitted_geometry()
             self._refresh_manual_result()
+            if self.result is not None and not self._running:
+                self._show_fit_status()
         self.manual_panel.setVisible(checked)
         self.manual_group.setMaximumHeight(16777215 if checked else 40)
         blocker = QSignalBlocker(self.manual_refine_button)

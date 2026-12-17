@@ -7,6 +7,42 @@ frames while others are listed (``bindings/frame_import.py``, ``application/fram
 of Batch Export (``application/batch_geometry.py``)."""
 
 GEOMETRY_ZH = {
+    "Choose a PONI file…": "请选择 PONI 文件…",
+    "Cannot verify this calibration": "无法核实此标定",
+    "Calibration and αi (°) for each folder": "每个文件夹的标定与入射角 αi (°)",
+    "Choose one calibration for all frames in each folder. Check the log and enter each angle. "
+    "If the calibration changes within a folder, export separate groups.":
+        "请对照实验记录，选择整个文件夹共用的标定并填写入射角。同一文件夹内如有不同标定，请分组导出。",
+    "Several PONI files. Choose a calibration for each folder in Batch Export.":
+        "找到多个 PONI 文件，请在批量导出中为每个文件夹选择标定。",
+    "This curve is unavailable. Select a curve and rebuild the map.": "该曲线不可用。请选择曲线并重新生成热图。",
+    "Reading the selected frame before rebuilding the map…": "正在读取所选帧，读完后重新生成热图…",
+    "Batch {done}/{total} · actual settings, separate from the current frame":
+        "批量 {done}/{total} · 实际采用的条件，与当前单帧分开",
+    "no PONI fingerprint": "无 PONI 指纹",
+    "{n} more groups in the batch JSON.": "其余 {n} 组见批量 JSON。",
+    "missing": "缺失",
+    "profile": "仪器配置",
+    "header": "文件头",
+    "Calibration and αi by folder": "按文件夹核对标定与 αi",
+    "Check the profile for each frame": "请逐帧核对仪器配置",
+    "Incidence αi (°) for each folder": "每个文件夹的入射角 αi (°)",
+    "Use frame headers or profiles instead (0° if missing)": "改用各帧的文件头或仪器配置（缺失时为 0°）",
+    "Enter each angle from your notes. Different calibrations or angles give no combined live map. "
+    "Sums stop at folder boundaries.": "请按实验记录分别填入角度。标定或角度不同不合并实时热图。求和不跨文件夹。",
+    "The folders or calibrations changed. Reopen Batch Export to check them.":
+        "文件夹或标定已变化。请重新打开批量导出核对。",
+    "Different folders. Select one experiment for a map or set each folder’s αi in Batch Export.":
+        "有多个文件夹。请选中一次实验绘制热图，或在批量导出中分别设置各文件夹的 αi。",
+    "The calibration used does not match the batch preview. Check this folder separately.":
+        "实际使用的标定与批量导出预览不符。请单独核对这个文件夹。",
+    "Profile αi": "配置 αi",
+    "This frame αi = {value}°": "本帧 αi = {value}°",
+    "⚠ Check distance · Current curves {used} mm · File header {header} mm":
+        "⚠ 请核对距离 · 当前曲线采用 {used} mm · 文件头 {header} mm",
+    "Bin · {count} pixels": "分箱 · {count} 个像素",
+    "No bin here": "此处没有分箱数据",
+    "Non-positive bin hidden on log scale": "对数显示已隐藏非正强度的分箱",
     # -- Geometry Calibration: energy and tilt ------------------------------------------------
     "Required": "必填",
     "Refine rot1, rot2": "精修 rot1、rot2",
@@ -20,6 +56,8 @@ GEOMETRY_ZH = {
     "From the imported calibration.": "来自导入的标定。",
     "Not in the file: enter the X-ray energy (it sets the wavelength of the calibration).":
         "文件中没有：请输入 X 射线能量（它决定标定的波长）。",
+    "Not in this file: the wavelength of the geometry in use in Analyze — check that the standard was measured at it.":
+        "文件里没有：用的是分析页当前几何的波长——请核对标样是否在这个波长下测量。",
     "Not in this file: the energy entered for the image before is used — check it.":
         "此文件中没有：沿用为上一张图像输入的能量——请核对。",
     "not refined": "未精修",
@@ -57,6 +95,8 @@ GEOMETRY_ZH = {
     "Wavelength from the file header.": "波长来自文件头。",
     "Wavelength from {name}.": "波长来自 {name}。",
     "Wavelength of profile “{name}”.": "波长来自配置“{name}”。",
+    "{energy} keV not applied. Use Save Profile. Apply Centre changes only the centre. Export .poni… only writes a copy.":
+        "{energy} keV 尚未生效。请点“保存配置”。“应用中心”只改束心，“导出 .poni…”只保存副本。",
     "Wavelength entered by you.": "波长由你输入。",
     "No wavelength or energy is known for this frame: enter one (q scales with it).":
         "这一帧没有已知的波长或能量：请输入一个（q 随它缩放）。",
@@ -103,9 +143,12 @@ GEOMETRY_ZH = {
     "Taken as SAXS/WAXS in transmission: {n} complete rings about the direct beam and no incidence angle is known.":
         "按透射 SAXS/WAXS 处理：绕直射束有 {n} 个完整的环，且没有已知的入射角。",
     "No valid pixels.": "没有有效像素。",
-    "technique by angle (transmission for a calibrant)": "按角度判断技术（标样按透射）",
+    "Auto: GISAXS or GIWAXS from the angles the detector covers (a calibrant: transmission)":
+        "自动：按探测器覆盖的散射角判断 GISAXS 或 GIWAXS（标样按透射）",
     # -- Analyze: opening frames while others are listed ------------------------------------------
     "Open Frames": "打开帧",
+    "1 frame is listed. Replace it with the frames opened now, or add these to the list?":
+        "列表中已有 1 帧。用现在打开的帧替换它，还是把这些帧加到列表中？",
     "{count} frames are listed. Replace them with the frames opened now, or add these to the list?":
         "列表中已有 {count} 帧。用现在打开的帧替换它们，还是把这些帧加到列表中？",
     "Add to List": "加到列表",
@@ -122,8 +165,79 @@ GEOMETRY_ZH = {
         "{folder} 中的 {n} 帧：逐帧使用所选配置或与其探测器和尺寸相符的配置；没有配置的帧不产生 q 曲线。",
     "No geometry: q curves cannot be made. Load a .poni, enter the geometry or calibrate first.":
         "没有几何：无法得到 q 曲线。请先载入 .poni、输入几何或标定。",
+    "Without geometry, select detector pictures or converted frames. "
+    "Load a .poni or calibrate first for q data and fitting.":
+        "没有几何时可勾选探测器图片或转换探测器数据。要导出 q 数据或拟合，请先载入 .poni 或标定。",
+    "Turn off reference-peak corrections to export without geometry.": "没有几何时，请先关闭参考峰校正再导出。",
+    "Min must be less than Max.": "最小值必须小于最大值。",
+    "Log scale needs a positive Min. Use linear scale to include zero or negative values.":
+        "对数色阶的最小值必须大于零。要显示零或负值，请改用线性色阶。",
+    "Enter two finite numbers without units or thousands separators.": "请输入两个有限数值，不带单位或千位分隔符。",
+    "Check the brightest frame first. Values outside these limits share the end colours.":
+        "先检查最亮的一帧。超出上下限的数值会显示为两端的颜色。",
+    "To compare brightness, use the same limits for every frame.": "比较亮度时，请为所有帧使用相同的上下限。",
+    "Set valid colour limits on screen first or use each frame’s own limits.":
+        "请先在屏幕上设置有效的色阶范围，或改为每帧使用各自的上下限。",
     "no geometry": "无几何",
     "geometry in use": "正在使用的几何",
+    # Distance from a known peak (analyze/presentation/known_peak_controls.py, views/known_peak_view.py,
+    # bindings/known_peak.py, application/known_peak.py, domain/known_peak.py)
+    "Distance from a known peak": "按已知峰定距离",
+    "Saved instrument profile “{name}”. Curves use beam centre ({x}, {y}) px.":
+        "已保存仪器配置“{name}”。曲线使用光束中心 ({x}, {y}) px。",
+    "Set the sample–detector distance from one peak whose spacing you know: a reflection of the film or the substrate, "
+    "or a calibrant on the sample. The beam centre, the detector tilt and the wavelength are kept as they are, so they "
+    "should be right first.":
+        "用一个已知晶面间距的峰确定样品–探测器距离：可以是薄膜或基底的衍射峰，也可以是样品上的标样。光束中心、探测器倾斜和波长"
+        "保持不变，所以要先确认它们是对的。",
+    "Spacing d of the known reflection in Å; q = 2π/d is shown beside it, to check the unit":
+        "已知衍射峰的晶面间距 d，单位 Å；旁边显示 q = 2π/d，用来核对单位",
+    "Find this peak in I(q) and the distance that puts it at the known spacing. The distance field above is filled in; "
+    "Save Profile uses it":
+        "在 I(q) 中找到这个峰，并求出使它落在已知间距上的距离。结果填入上面的距离栏；保存配置（Save Profile）后生效",
+    "Several peaks lie near the known spacing: choose the one that is this reflection":
+        "已知间距附近有几个峰：请选出对应这个衍射的那一个",
+    "Choose the peak…": "选择峰…",
+    "Known spacing d": "已知间距 d",
+    "Peak to use": "使用的峰",
+    "Find Distance": "求距离",
+    "Distance {old} → {new} mm ({change}): the peak at {measured} Å⁻¹ is then at the known {known} Å⁻¹.":
+        "距离 {old} → {new} mm（{change}）：原在 {measured} Å⁻¹ 的峰随之落在已知的 {known} Å⁻¹。",
+    "±{sigma} mm from the fitted peak position alone; errors of the beam centre, tilt, wavelength and of the beam "
+    "footprint on the sample are not included.":
+        "±{sigma} mm，只来自拟合峰位的不确定度；不含光束中心、倾斜、波长以及光束在样品上的照射区（footprint）带来的误差。",
+    "Save Profile to use this distance.": "保存配置（Save Profile）后使用这个距离。",
+    "The distance changes by more than 10 %: check that this peak is the reflection you mean and that d is in Å.":
+        "距离变化超过 10 %：请确认这个峰就是你说的那个衍射，并且 d 的单位是 Å。",
+    "This peak lies mostly out of the sample plane, where refraction shifts q_z and no critical angle is set: an "
+    "in-plane peak gives a distance free of that shift.":
+        "这个峰主要在样品面外，那里折射会使 q_z 偏移，而现在没有设临界角：用面内的峰求得的距离不受这种偏移影响。",
+    "{n} peaks lie within ±15 % of q = {q} Å⁻¹: choose the one that is this reflection, then Find Distance.":
+        "q = {q} Å⁻¹ 的 ±15 % 范围内有 {n} 个峰：请选出对应这个衍射的那一个，再点“求距离”。",
+    "Enter the known spacing d first.": "请先输入已知间距 d。",
+    "Choose the peak to use first.": "请先选择使用的峰。",
+    "Finding the peak and the distance …": "正在寻找峰并求距离…",
+    "After the save the peak lies at {q} Å⁻¹ (known: {known} Å⁻¹; {apart} % apart): the distance is in use. This peak "
+    "is now the calibration reference, not a measurement; the check says nothing about the beam centre, tilt or "
+    "wavelength.":
+        "保存后这个峰位于 {q} Å⁻¹（已知：{known} Å⁻¹；相差 {apart} %）：这个距离已在使用。这个峰现在是标定参考，不是测量值；"
+        "这项核对不说明光束中心、倾斜或波长是否正确。",
+    "q = {q} Å⁻¹ (d = {d} Å)": "q = {q} Å⁻¹（d = {d} Å）",
+    "→ {distance} mm ({change})": "→ {distance} mm（{change}）",
+    "unlikely: a change above 10 %": "不太可能：变化超过 10 %",
+    "{n} peaks lie within ±15 % of q = {q} Å⁻¹. Chosen: the only one that changes the distance by 10 % or less. Check "
+    "that it is this reflection, then Find Distance.":
+        "q = {q} Å⁻¹ 的 ±15 % 范围内有 {n} 个峰。已选中唯一一个使距离变化不超过 10 % 的峰。请确认它就是这个衍射，再点“求距离”。",
+    "No peak of I(q) lies within ±15 % of q = {q} Å⁻¹ (d = {d} Å). Check the spacing and its unit (Å), the wavelength "
+    "and the beam centre.":
+        "在 q = {q} Å⁻¹（d = {d} Å）的 ±15 % 范围内，I(q) 没有峰。请检查间距及其单位（Å）、波长和光束中心。",
+    "This frame has no radial I(q) to find the peak in (GIWAXS and transmission frames have one).":
+        "这一帧没有径向 I(q)，无法在其中找峰（GIWAXS 和透射帧才有）。",
+    "The known spacing must be a positive number.": "已知间距必须是正数。",
+    "The peak has no fitted position and width.": "这个峰没有拟合出的位置和宽度。",
+    "No pixel of this peak rises above its background.": "这个峰没有高出背底的像素。",
+    "No distance within a factor of four of the present one puts this peak at the known spacing.":
+        "在当前距离的四分之一到四倍之间，没有一个距离能让这个峰落在已知间距上。",
 }
 
 __all__ = ["GEOMETRY_ZH"]

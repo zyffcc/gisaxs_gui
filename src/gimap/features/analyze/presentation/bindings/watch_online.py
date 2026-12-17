@@ -77,6 +77,7 @@ class WatchOnlineMixin:
         for action in self.watch_settle_group.actions():
             action.setChecked(abs(float(action.data()) - settle) < 1e-9)
         self.view_model.watch.settle_s = settle
+        self.watch_pause_action.setVisible(False)
         self.watch_pause_action.toggled.connect(self._watch_pause_toggled)
         self.watch_map_action.toggled.connect(lambda on: self._watch_option("watch_map", bool(on)))
         self.watch_record_action.toggled.connect(self._watch_record_toggled)
@@ -117,6 +118,7 @@ class WatchOnlineMixin:
     def _watch_online_stopped(self) -> None:
         """The watch ended: not paused for the next one; the frames recorded are forgotten with the map's name."""
         self._watch_paused = False
+        self.watch_pause_action.setVisible(False)
         with QSignalBlocker(self.watch_pause_action):
             self.watch_pause_action.setChecked(False)
 

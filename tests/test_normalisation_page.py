@@ -6,8 +6,8 @@
 - log display: valid pixels at or below 0 take the lowest colour (not a hole), the automatic limits come from the
   positive values; linear display: percentile limits and a bar around them;
 - Find Calibration does not switch the right panel to Results; the Results geometry says the αi in use;
-- Export Curves… asks for its folder (starting in the last one) and remembers it; the image is the widest panel and
-  the side panels can be hidden.
+- Export Curves writes next to the data without a question and says where under its button; Change… there picks
+  another folder for this data folder; the image is the widest panel and the side panels can be hidden.
 """
 
 from __future__ import annotations
@@ -249,7 +249,7 @@ def test_the_results_geometry_says_the_incidence_angle_in_use() -> None:
         panel.deleteLater()
 
 
-def test_export_curves_asks_for_its_folder_and_starts_in_the_last_one(tmp_path: Path, monkeypatch) -> None:
+def test_export_curves_writes_next_to_the_data_and_change_picks_another_folder(tmp_path: Path, monkeypatch) -> None:
     paths = _frames(tmp_path / "raw", 1)
     out = tmp_path / "results"
     out.mkdir()
@@ -260,13 +260,37 @@ def test_export_curves_asks_for_its_folder_and_starts_in_the_last_one(tmp_path: 
         asked = []
         monkeypatch.setattr(QFileDialog, "getExistingDirectory",
                             staticmethod(lambda _parent, title, start, *_a: (asked.append((title, start)), str(out))[1]))
+        assert page.export_curves_button.text() == page.export_results_action.text() == "Export Curves"
+        assert "gimap_analysis" in page.export_target_label.text()
         page.export_curves_button.click()
-        assert asked == [("Export Curves: choose a folder", str(paths[0].parent / "gimap_analysis"))]
-        assert (out / f"{paths[0].stem}_horizontal.csv").is_file() and not (paths[0].parent / "gimap_analysis").exists()
-        assert page.status_text().endswith(str(out))
+        assert not asked and (paths[0].parent / "gimap_analysis" / f"{paths[0].stem}_horizontal.csv").is_file()
+        page.export_target_label.linkActivated.emit("change")  # Change…: starts where Export Curves writes now
+        assert asked == [("Export: choose a folder", str(paths[0].parent / "gimap_analysis"))]
         page.export_curves_button.click()
-        assert asked[-1][1] == str(out)  # the folder chosen last
+        assert (out / f"{paths[0].stem}_horizontal.csv").is_file() and page.status_text().endswith(str(out))
         monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(lambda *_a: ""))
-        assert page.export_curves() is None  # cancelled: nothing written, nothing said wrong
+        page.choose_export_folder()  # cancelled: the folder stays
+        assert page.export_target() == out
+    finally:
+        _close(page)
+
+
+def test_header_exposure_on_a_frame_without_one_says_so_and_does_not_normalise(tmp_path: Path) -> None:
+    """Normalisation by the header's exposure on a frame whose header gives none (a NeXus file with only
+    frame_time, say) is never silent: the frame is not divided, and the status line says what is missing."""
+    apply_language("en")
+    path = _edf(tmp_path / "film_0001.edf", _ring_frame(200.0, seed=1), {"Monitor": "5000"})
+    page = _page(_context(_profiles()))
+    try:
+        page.add_paths([str(path)])
+        _done(page)
+        page.exposure_combo.setCurrentIndex(page.exposure_combo.findData("header"))
+        page.exposure_combo.activated.emit(page.exposure_combo.currentIndex())
+        page._options_timer.stop()
+        page.run_analysis()
+        _done(page)
+        analysis = page.view_model.state.analysis
+        assert analysis is None or analysis.normalisation is None
+        assert "gives no exposure time" in page.status_text() and page.status_level() in ("error", "warning")
     finally:
         _close(page)

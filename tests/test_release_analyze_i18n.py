@@ -64,6 +64,8 @@ ZH = {
     "try again later.": "{name} 看起来已损坏或不完整（NeXus/HDF5 文件无法打开）——如果它还在写入，请稍后再试。",
     "{name} could not be read: the file looks damaged, incomplete or of another kind ({error}).":
         "无法读取 {name}：文件看起来已损坏、不完整，或者是另一种文件（{error}）。",
+    "{name} could not be read as TIFF. Check that the copy is complete or choose another frame. Reader details ({error}).":
+        "无法按 TIFF 读取 {name}。请核对文件是否复制完整，或选择另一帧。读取详情（{error}）。",
     "{name} could not be read ({error}).": "无法读取 {name}（{error}）。",
     # What the curve plots say with nothing to draw (R26, R33)
     "No curves: this frame could not be analysed": "没有曲线：这一帧无法分析",
@@ -130,6 +132,8 @@ def _read_errors(tmp_path: Path, monkeypatch) -> list[tuple[str, dict]]:
         handle.create_dataset("model_weights/dense/kernel:0", data=np.zeros((64, 32), dtype=np.float32))
     damaged = tmp_path / "damaged_00009.nxs"
     damaged.write_bytes(b"x" * 64)
+    tiff = tmp_path / "short.TIFF"
+    tiff.write_bytes(b"II*" + bytes(11))
     empty = tmp_path / "empty_frame.tif"
     empty.write_bytes(b"")
 
@@ -161,6 +165,8 @@ def _read_errors(tmp_path: Path, monkeypatch) -> list[tuple[str, dict]]:
         (readable_read_error(damaged, raised(damaged)), {"name": damaged.name}),
         (readable_read_error(frame, AttributeError("'NoneType' object has no attribute 'find'")),
          {"name": frame.name, "error": "AttributeError: 'NoneType' object has no attribute 'find'"}),
+        (readable_read_error(tiff, IndexError("missing header field")),
+         {"name": tiff.name, "error": "IndexError: missing header field"}),
         (readable_read_error(frame, RuntimeError("the reader gave up")),
          {"name": frame.name, "error": "RuntimeError: the reader gave up"}),
     ]
@@ -353,17 +359,17 @@ def test_the_short_button_texts_come_back_exactly_after_a_switch_from_chinese(ch
         for _ in range(4):
             _app().processEvents()
         bar = page.command_bar
-        assert bar.short and page.fit_button.text() == "拟合" and page.run_pipeline_button.text() == "运行分析"
+        assert bar.short and page.fit_button.text() == "发送曲线" and page.run_pipeline_button.text() == "运行分析"
         apply_language("en", [page])
         page.refresh_language()
-        assert (page.run_pipeline_button.text(), page.fit_button.text()) == ("Run Analysis", "Fitting")
+        assert (page.run_pipeline_button.text(), page.fit_button.text()) == ("Run Analysis", "Send Curve")
         for _ in range(4):
             _app().processEvents()
         spin = page.incidence_spin  # “αi from profile” is wider than “αi 来自配置”: the field follows
         assert spin.text() == "αi from profile" and spin.width() >= spin.sizeHint().width()
         apply_language("zh", [page])
         page.refresh_language()
-        assert page.fit_button.text() == "拟合"
+        assert page.fit_button.text() == "发送曲线"
         page.resize(1500, 700)  # room for the full texts: in the language of now
         for _ in range(4):
             _app().processEvents()

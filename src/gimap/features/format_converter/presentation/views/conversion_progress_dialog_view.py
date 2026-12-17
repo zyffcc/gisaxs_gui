@@ -35,6 +35,9 @@ class ConversionProgressDialogView:
             40, 20, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum
         )
         self.button_row.addItem(spacerItem)
+        self.inspect_button = QtWidgets.QPushButton(ConversionProgressDialog)
+        self.inspect_button.setVisible(False)
+        self.button_row.addWidget(self.inspect_button)
         self.open_button = QtWidgets.QPushButton(ConversionProgressDialog)
         self.open_button.setVisible(False)
         self.open_button.setObjectName("open_button")
@@ -59,6 +62,7 @@ class ConversionProgressDialogView:
         )
         self.title.setText(_translate("ConversionProgressDialog", "Preparing conversion…"))
         self.time_label.setText(_translate("ConversionProgressDialog", "Elapsed: 00:00:00"))
+        self.inspect_button.setText(_translate("ConversionProgressDialog", "Open in Analyze"))
         self.open_button.setText(_translate("ConversionProgressDialog", "Open output folder"))
         self.report_button.setText(_translate("ConversionProgressDialog", "View report"))
         self.close_button.setText(_translate("ConversionProgressDialog", "Close"))

@@ -3,8 +3,9 @@
 FIT_SERIES_ZH = {
     # A fit takes one curve of a cut: the mean of its halves, or one half (shared/signed_cut.py,
     # fitting/application/single_fit.py and series_fit.py write these in English; the pages translate them).
-    "Both halves on |q| cannot be fitted by this method: the mean of both halves is used.":
-        "这个方法不能拟合“|q| 上的两半”：改用两半取平均。",
+    "Predict parameters fits one curve, so the two halves of the cut (q < 0 and q > 0) were averaged into one "
+    "(Mean of both halves). Refine and Search the ranges fit both halves.":
+        "“预测参数”只拟合一条曲线，所以切线的两半（q < 0 和 q > 0）已平均成一条（两半取平均）。“精修”和“在范围内搜索”可以同时拟合两半。",
     "No points on the q > 0 half": "q > 0 一半没有数据点",
     "No points on the q < 0 half": "q < 0 一半没有数据点",
     "too few points in the fitting range": "拟合范围内的数据点太少",

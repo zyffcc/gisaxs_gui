@@ -29,6 +29,13 @@ def fitted_center(shown_x_px: float, shown_y_px: float) -> tuple[float, float]:
     return index_center_from_canonical(shown_x_px, shown_y_px)
 
 
+def edited_center(candidate, x: float | None, y: float | None) -> tuple[float, float]:
+    """Convert edited fields and retain the original index exactly on untouched axes."""
+    original_x, original_y = shown_center(candidate)
+    cx, cy = fitted_center(original_x if x is None else x, original_y if y is None else y)
+    return (candidate.center_x_px if x is None else cx, candidate.center_y_px if y is None else cy)
+
+
 def image_limits(width: int, height: int) -> tuple[tuple[float, float], tuple[float, float]]:
     """x and y limits that show the whole frame, row 0 at the top."""
     return (0.0, float(width)), (float(height), 0.0)
@@ -50,4 +57,4 @@ def image_extent(sampled_shape: tuple[int, int], stride: int = 1) -> tuple[float
     )
 
 
-__all__ = ["fitted_center", "image_extent", "image_limits", "shown_center"]
+__all__ = ["edited_center", "fitted_center", "image_extent", "image_limits", "shown_center"]

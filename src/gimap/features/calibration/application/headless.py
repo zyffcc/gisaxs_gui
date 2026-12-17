@@ -25,6 +25,7 @@ from ..domain import (
     standard_display_name,
     standard_options,
 )
+from ..domain.models import PARTIAL_ARCS
 from .use_cases import ImportCalibration, LoadCalibrationImage, RunCalibration
 
 
@@ -40,10 +41,12 @@ def _describe_candidate(result: CalibrationResult) -> dict:
         "point_rms_px": candidate.point_rms_px,
         "untilted_point_rms_px": candidate.untilted_point_rms_px,
         "matched_rings": int(candidate.matched_ring_count),
-        "rms_residual_px": float(candidate.rms_residual_px),
+        "rms_residual_px": candidate.rms_residual_px,
         "uncertainty": {"beam_center_px": [candidate.center_x_sigma_px, candidate.center_y_sigma_px],
                         "distance_mm": candidate.distance_sigma_mm, "method": candidate.uncertainty_method or None},
         "confidence": candidate.confidence,
+        "insufficient_support": candidate.insufficient_support,
+        "partial_support": PARTIAL_ARCS in candidate.warnings,
         "score": float(candidate.score),
         "warnings": list(candidate.warnings),
         "rotation_deg": float(candidate.detector_rotation_deg),
@@ -109,7 +112,15 @@ class HeadlessCalibration:
 
     def read_result(self, path: str) -> dict:
         # Checked on the image it was made on: all the frames of a sum, not the first one alone.
-        imported = self.import_calibration(Path(path), summed=True)
+        return self._describe(self.import_calibration(Path(path), summed=True))
+
+    def read_payload(self, payload: dict) -> dict:
+        """Use exactly the record inspected and fingerprinted by the caller."""
+        result = self.import_calibration.storage.decode(payload)
+        return self._describe(self.import_calibration.with_image(result, summed=True))
+
+    @staticmethod
+    def _describe(imported) -> dict:
         summary = describe_calibration(imported.result)
         return with_line_checks(summary, imported.image) if imported.image is not None else summary
 
@@ -137,6 +148,8 @@ def with_line_checks(summary: dict, image) -> dict:
         ))
     for candidate, check in zip(candidates, checks):
         candidate["line_check"] = check
+    # Keep diagnostic line positions. An unsupported radial assignment cannot win by chance.
+    checks = [None if c.get("insufficient_support") else check for c, check in zip(candidates, checks)]
     if summary.get("guided_ring_ranking") and summary["standard"] == "agbh":
         harmonic = [candidate["standard"] == "agbh" for candidate in candidates]
         best = best_by_lines(checks, compare_reference_lines=harmonic)

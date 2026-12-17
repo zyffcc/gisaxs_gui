@@ -193,13 +193,15 @@ class WatchPaceMixin:
 
     def watch_frames_waiting(self) -> int:
         """New frames waiting in line to be reduced."""
-        return len(getattr(self, "_watch_line", ()) or ())
+        # Include jobs awaiting the latest frame geometry, before dispatch to workers.
+        return (len(getattr(self, "_watch_line", ()) or ())
+                + len(getattr(self, "_watch_series_waiting", ()) or ()))
 
     # -- the frame on screen ---------------------------------------------------------------------------------------
 
     def _analysis_waits(self) -> bool:
         """``True``: the analysis of the frame on screen asked for now waits for the one under way (a watch is on);
-        the newest asked for is made once that one is shown (``_analysis_next``)."""
+        the newest asked for is made once that one finishes (``_analysis_next``)."""
         if not self.view_model.watch.active:
             return False
         ticket = getattr(self, "_analysis_ticket", None)
@@ -210,11 +212,16 @@ class WatchPaceMixin:
         return True
 
     def _analysis_done(self, analysis) -> None:
-        self.show_analysis(analysis)
+        # A later selection can already be in the command bar while the previous read finishes.
+        if (not getattr(self, "_analysis_wanted", False)
+                or (analysis.path == self.view_model.current_path
+                    and analysis.frame_index == self.view_model.state.frame_index)):
+            self.show_analysis(analysis)
         self._analysis_next()
 
     def _analysis_error(self, message: str, details: str) -> None:
-        self._analysis_failed(message, details)
+        if not getattr(self, "_analysis_wanted", False):
+            self._analysis_failed(message, details)
         self._analysis_next()
 
     def _analysis_next(self) -> None:

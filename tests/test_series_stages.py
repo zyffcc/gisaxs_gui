@@ -103,3 +103,33 @@ def test_a_long_series_is_cut_quickly() -> None:
     assert time.perf_counter() - tick < 20
     assert stages.suggested == 3
     assert abs(stages.boundaries[3][0] - 1000) <= 20 and abs(stages.boundaries[3][1] - 2400) <= 20
+
+
+def test_single_precision_map_does_not_report_roundoff_as_an_odd_frame():
+    from types import SimpleNamespace
+    from src.gimap.features.compare.application.use_cases import CompareService
+    from src.gimap.features.compare.domain.comparison import compare
+
+    y, x = np.indices((5, 320))
+    q = np.arange(320) * 0.001
+    band = 14 + 170 * np.exp(-0.5 * ((y - 2) / 5) ** 2) * (
+        1 + 2 * np.exp(-0.5 * ((np.abs(x - 159.75) - 52) / 10) ** 2))
+    image = np.outer([1, 2, 3, 7, 5, 4], np.rint(band).mean(axis=0)).astype(np.float32)
+    original = image.copy()
+    assert not find_stages(q, image).odd
+    frame_map = SimpleNamespace(x=q, image=image, labels=tuple(map(str, range(6))), x_label="q")
+    transferred = CompareService.series_from_map(frame_map, "run")
+    assert not compare([transferred]).results[0].odd
+    assert np.array_equal(image, original)
+    image[2, 70:73] *= 1.00001
+    assert [o.row for o in find_stages(q, image).odd] == [2]
+    assert np.array_equal(transferred.image, original)
+
+
+@pytest.mark.parametrize("wide", [False, True])
+def test_double_precision_differences_are_not_limited_by_map_roundoff(wide):
+    image = np.ones((8, 320), dtype=float)
+    image[3, :160 if wide else 3] += 1.e-8
+    q = np.arange(image.shape[1])
+    assert [o.row for o in odd_frames(comparable(q, image))] == [3]
+    assert not odd_frames(comparable(q, image.astype(np.float32)))

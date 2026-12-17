@@ -1,13 +1,38 @@
 """Chinese for stages, odd frames and Compare (Analyze ▸ Series, Fitting ▸ In-situ series, the Compare page)."""
 
 COMPARE_ZH = {
+    "“x % apart”: the two curves differ by about x % in intensity, on average over q (10 % apart: about 10 %). The "
+    "end state is the mean of the last {frames} frames, the start state of the first ones, odd frames left out. The "
+    "curves are compared as log₁₀ I on the q range every series covers (in shape: each frame's mean level removed); "
+    "x = 100 × (10^RMS − 1), with RMS the root mean square of the difference of two states. “From start to end "
+    "state”: the same x between a series' own start and end states.":
+        "“相差 x %”：两条曲线的强度在 q 上平均相差约 x %（相差 10 % 即约 10 %）。终态是最后 {frames} 帧的平均，开始状态是最前面几帧的平均，"
+        "都不含异常帧。比较的是所有序列共同覆盖的 q 范围内的 log₁₀ I（按形状比较时去掉每帧的平均水平）；x = 100 × (10^RMS − 1)，"
+        "RMS 是两个状态之差的均方根。“从开始到终态”：同一个 x，比较的是一个序列自己的开始状态和终态。",
+    "From start to end state: {changes}.": "从开始到终态：{changes}。",
+    "Compared points have equal weight. No weighting by σ and no statistical significance test.":
+        "各比较点等权，未按标准差 σ 加权，也未做显著性检验。",
+    "{n} input points per frame": "每帧读入 {n} 个有效点",
+    "Mixed separators in {names}. Check point counts. Mark missing intensities with nan.":
+        "{names} 使用混合分隔符。请核对点数，缺失强度用 nan 标记。",
     # -- navigation and menus ------------------------------------------------------------------
     "Compare": "比较",
+    "Set q Units": "设置 q 单位",
+    "Only for files without a q unit. Units stated in the files are kept.": "仅设置未注明 q 单位的文件。已注明的单位会保留。",
+    "{name} · {count} files without units": "{name} · {count} 个文件未注明单位",
+    "{name} · chosen for files without units: {unit}": "{name} · 未注明单位的文件已手动指定为 {unit}",
+    "Invalid q unit.": "q 单位无效。",
+    "Converted q from nm⁻¹ to Å⁻¹ for {names}.": "{names} 的 q 已从 nm⁻¹ 换算为 Å⁻¹。",
+    "Cannot identify a consistent intensity column in {name}. Use q first, one intensity column and the same column order throughout.":
+        "{name} 的强度列不明确。请把 q 放在首列，只保留一列强度，并让各段的列顺序一致。",
+    "Conflicting q units in {name}. Specify just one unit for the first column.": "{name} 的 q 单位冲突。请为首列只注明一种单位。",
     "Runs or samples side by side: odd frames, stages, how fast each changed, which are alike": "把多次测量或多个样品放在一起：异常帧、阶段、各自变化多快、哪些相似",
     "The settings of 2D Prediction and Trainset Build": "二维预测和训练集构建的设置",
     "Load the settings of the Labs pages (2D Prediction, Trainset Build) from a JSON file": "从 JSON 文件载入实验室页面（二维预测、训练集构建）的设置",
     # -- texts about stages (all pages) ----------------------------------------------------------
-    "One stage: no change of course": "一个阶段：变化方向没有转折",
+    "One stage by curve shape. Overall intensity may still rise and fall.":
+        "按曲线形状分为一个阶段。整体强度仍可升降。",
+    "Two stages need at least {n} usable frames.": "分成两个阶段至少需要 {n} 个可用帧。",
     "{count} stages: frames {ranges}": "{count} 个阶段：帧 {ranges}",
     "1 odd frame": "1 个异常帧",
     "{n} odd frames": "{n} 个异常帧",
@@ -72,7 +97,7 @@ COMPARE_ZH = {
     "Folder of Curves…": "曲线文件夹…",
     "Curve Files…": "曲线文件…",
     "Chosen curve files (q, I columns), in counting order: one series": "选中的曲线文件（q、I 两列），按编号顺序：作为一个序列",
-    "Save the tables (CSV with a JSON record) or the plots": "保存表格（CSV 及 JSON 记录）或图",
+    "Export tables (CSV and JSON) or plots. To keep the project, use File → Save Project As…": "导出表格（CSV 和 JSON）或图。要保留项目，请用文件 → 项目另存为…",
     "Table of Every Series…": "每个序列的表…",
     "CSV: frames, odd frames, stages, how fast, group and differences of every series": "CSV：每个序列的帧数、异常帧、阶段、变化快慢、分组和相互差别",
     "CSV: every frame of every series — odd and why, stage, place along the main changes": "CSV：每个序列的每一帧——是否异常及原因、阶段、在主要变化方向上的位置",
@@ -85,9 +110,21 @@ COMPARE_ZH = {
     "Start again with no series": "清空所有序列，重新开始",
     "In Analyze, open a sample and build its map in the Series tab, then Send to Compare; repeat for every sample. Curve files (q and I columns, e.g. a Batch Export) can be added as a folder too.":
         "在分析页打开一个样品，在序列标签页生成热图，再点“发送到比较”；每个样品重复一次。曲线文件（q、I 两列，例如批量导出的结果）也可以按文件夹添加。",
+    "The end plot keeps the original intensity scale. Hover to read cursor coordinates.": "终态图保留原强度标度。悬停显示指针坐标。",
+    "No intensity to show. Check the range or switch off the log scale.": "没有可显示的强度，请检查范围或关闭对数坐标。",
     "Whole Range": "全部范围",
     "Compare every q the series share": "比较所有序列共有的全部 q",
     "q range": "q 范围",
+    "Start and end": "初态和终态",
+    "Average up to this many frames at each end, excluding odd frames.": "排除异常帧后，开头和结尾各取最多这么多帧求平均。",
+    "Frames used · Start → End": "实际使用的帧号 · 初态 → 终态",
+    "End states · Last usable frame": "终态 · 最后一个可用帧",
+    "Start and end use the same frames for {names}.": "{names} 的初态和终态使用了完全相同的帧。",
+    "Start and end overlap for {names}.": "{names} 的初态和终态有重叠帧。",
+    "Each series needs two usable frames to compare separate states.": "要分开比较初态和终态，每组至少需要两个可用帧。",
+    "For separate states, set Start and end to {n} or less.": "要避免重叠，请把“初态和终态”设为 {n} 帧或更少。",
+    "Use {n} per state": "初态和终态各用 {n} 帧",
+    "End states · Mean intensity ({n} frames)": "终态 · 平均强度（{n} 帧）",
     "End state": "终态",
     "The end state of a series: the mean of its last frames (odd frames left out)": "序列的终态：最后几帧的平均（不含异常帧）",
     "Compare the shape only": "只比较形状",
@@ -129,9 +166,15 @@ COMPARE_ZH = {
     "{n} series": "{n} 个序列",
     "Could not add the map: {error}": "无法添加热图：{error}",
     "shape and level": "形状和整体强度",
+    "Not loaded: {names}. Only listed series are compared and exported. "
+    "Restore the original files and reopen the project. Saving keeps the missing references.":
+        "未加载：{names}。仅比较和导出列表中的序列。请恢复原文件后重新打开项目。保存项目时仍保留未加载序列的路径。",
     "Compare: {name} is missing": "比较：缺少 {name}",
     "Compare: {name} could not be read ({error})": "比较：无法读取 {name}（{error}）",
     "Save Table of Every Series": "保存每个序列的表",
+    "Save Change Plot": "保存变化图",
+    "Save Paths Plot": "保存路径图",
+    "Save End States Plot": "保存终态图",
     "Save Table of Every Frame": "保存每一帧的表",
     "Add a series: the comparison appears here.": "添加一个序列：比较结果会显示在这里。",
     "One main change only: no second direction": "只有一个主要变化：没有第二个方向",
@@ -139,16 +182,18 @@ COMPARE_ZH = {
     "End states (mean of the last {n} frames)": "终态（最后 {n} 帧的平均）",
     "Component {n} ({share:.0f} %)": "成分 {n}（{share:.0f} %）",
     "Groups by the end state: {groups}": "按终态分组：{groups}",
-    "{name} differs most from the others (end states {low:.0f}–{high:.0f} % apart).": "{name} 与其他序列差别最大（终态相差 {low:.0f}–{high:.0f} %）。",
+    "{name} differs most from the others (end states {low}–{high} % apart).": "{name} 与其他序列差别最大（终态相差 {low}–{high} %）。",
     "{n} odd frames left out (Odd frames and stages, below).": "排除了 {n} 个异常帧（见下方“异常帧和阶段”）。",
     "1 odd frame left out (Odd frames and stages, below).": "排除了 1 个异常帧（见下方“异常帧和阶段”）。",
     "Could not save: {error}": "无法保存：{error}",
     "{name}: {count} stages ({ranges})": "{name}：{count} 个阶段（{ranges}）",
     "{name}: one stage": "{name}：一个阶段",
     "odd: {label} — {why}": "异常：{label}——{why}",
-    "All alike at the end (no clear split).": "终态都相似（没有明显的分组）。",
     "Main component: {share:.0f} % of the change": "主成分：占变化的 {share:.0f} %",
-    "At the start, {name} differs most ({low:.0f}–{high:.0f} %).": "开始时 {name} 差别最大（{low:.0f}–{high:.0f} %）。",
+    "At the start, {name} differs most ({low}–{high} %).": "开始时 {name} 差别最大（{low}–{high} %）。",
+    "The percentage shows how much the curves differ. Check the intensities to see which is stronger.":
+        "百分比只表示差异大小。要判断哪组更强，请对照原始强度。",
+    "Compare Sputter Results…": "比较溅射结果…",
     "How different (percent of intensity, shape):": "差别有多大（强度的百分比，形状）：",
     "At the end": "结束时",
     "At the start": "开始时",
@@ -159,18 +204,19 @@ COMPARE_ZH = {
     "{rows} frames × {points} points. Click or drag the horizontal band to pick a frame, drag the vertical band (and its edges) to pick a q window; Open shows the frame in Analyze.":
         "{rows} 帧 × {points} 个点。点击或拖动水平带选择一帧，拖动竖直带（及其边缘）选择 q 窗口；“打开”在分析页显示这一帧。",
     # -- 2026-10-05 polish ------------------------------------------------------------------------
-    "No clear groups: the end states are all alike.": "没有明显的分组：各序列的终态都相似。",
+    "No clear groups. Check pairwise differences between end states.":
+        "没有明显分组。请查看各组终态之间的差异。",
     "Group {n}: {names}": "第 {n} 组：{names}",
-    "{a} and {b}: end states {end:.0f} % apart ({start:.0f} % at the start).":
-        "{a} 和 {b}：终态相差 {end:.0f} %（开始时相差 {start:.0f} %）。",
-    "At the start, every two series are {value:.0f} % apart.": "开始时，任意两个序列都相差 {value:.0f} %。",
-    "The end states of every two series are {value:.0f} % apart.": "任意两个序列的终态都相差 {value:.0f} %。",
-    "At the start, {name} differs most ({value:.0f} %).": "开始时 {name} 差别最大（{value:.0f} %）。",
-    "{name} differs most from the others (end states {value:.0f} % apart).": "{name} 与其他序列差别最大（终态相差 {value:.0f} %）。",
+    "{a} and {b}: end states {end} % apart ({start} % at the start).":
+        "{a} 和 {b}：终态相差 {end} %（开始时相差 {start} %）。",
+    "At the start, every two series are {value} % apart.": "开始时，任意两个序列都相差 {value} %。",
+    "The end states of every two series are {value} % apart.": "任意两个序列的终态都相差 {value} %。",
+    "At the start, {name} differs most ({value} %).": "开始时 {name} 差别最大（{value} %）。",
+    "{name} differs most from the others (end states {value} % apart).": "{name} 与其他序列差别最大（终态相差 {value} %）。",
     "could not write {path}": "无法写入 {path}",
-    "All alike": "全都相似",
+    "No clear groups": "没有明显分组",
     "Select a series to remove": "请先选中要移除的序列",
-    "{n} series compared: all alike.": "已比较 {n} 个序列：全都相似。",
+    "{n} series compared. No clear groups.": "已比较 {n} 个序列，没有明显分组。",
     "The range of {label} compared; leave out a noisy edge or a detector artefact": "比较的 {label} 范围；可去掉噪声大的边缘或探测器伪影",
     "How different (percent of intensity, shape and level):": "差别有多大（强度的百分比，形状和整体强度）：",
     "{n} series compared: {k} groups.": "已比较 {n} 个序列：分成 {k} 组。",
@@ -186,8 +232,6 @@ COMPARE_ZH = {
     "grows most at {axis} {list}": "增长最多的 {axis}：{list}",
     "falls most at {axis} {list}": "减少最多的 {axis}：{list}",
     # -- review round (2026-10-06) -------------------------------------------------------------------
-    "Curves on the q range every series covers (the first series' points, the others interpolated); log10 I compared in shape (each frame's mean removed) unless the level is included; odd frames per series (a frame matching neither the frames before nor after it) left out; main components of all kept frames; end state: mean shape of the last frames; difference of two end states: RMS of their log I difference, as a percentage; groups (3+ series): Ward clustering of the end states, split where a merge distance jumps (≥ 2×).":
-        "在所有序列都覆盖的 q 范围上比较曲线（取第一个序列的数据点，其他序列插值到这些点上）；比较 log10 I 的形状（去掉每帧的平均值），除非选择同时比较整体强度；排除每个序列中的异常帧（与前后的帧都不一致的帧）；对所有保留的帧求主成分；终态：最后几帧的平均形状；两个终态的差别：它们 log I 之差的均方根，以百分比表示；分组（3 个及以上序列）：对终态做 Ward 聚类，在合并距离跳变（≥ 2×）处分组。",
     "Could not compare these series": "无法比较这些序列",
     "Remove the series that does not fit (Series step) or widen the range (Whole Range, Compare step): the series are compared again by themselves.":
         "移除不匹配的序列（序列步骤），或放宽范围（比较步骤中的“全部范围”）：之后会自动重新比较。",
@@ -214,6 +258,11 @@ COMPARE_ZH = {
     "The files have different x axes: {axes}": "这些文件的横轴不同：{axes}",
     "Fewer than two curve files ({suffixes}) in {folder}.": "{folder} 中的曲线文件（{suffixes}）不足两个。",
     "Add a series first.": "请先添加一个序列。",
+    "no finite positive intensity in the compared range": "比较范围内没有有限的正强度值",
+    "{name} has no data with positive intensity in this range. Widen it or check the missing channels.":
+        "{name} 在此范围内没有有效的正强度数据。请扩大范围或检查缺失通道。",
+    "{n} points excluded for insufficient shared data. Check gaps before comparing peaks.":
+        "有 {n} 个点因共用数据不足被排除。请先核对缺口，再比较峰。",
     "{name} has no data.": "{name} 没有数据。",
     "The series have different x axes: {axes}": "这些序列的横轴不同：{axes}",
     "fewer than three points of two numbers": "两列数值的点不足三个",

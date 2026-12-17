@@ -1,0 +1,59 @@
+"""A GIWAXS ring's orientation as the automatic analysis reports it: f as its systematic range when the measured χ range
+leaves it open, a failed pole fit as a missing width (not a point to check), and an undetermined crystal orientation as
+a result check with a next step that fits its reason (Physics and Methods 7.7 and 7.11)."""
+
+from __future__ import annotations
+
+from src.gimap.features.assistant.application.pipeline_phases import (
+    CRYSTAL_HINT, CRYSTAL_RANDOM_HINT, CRYSTAL_RIVAL_HINT, crystal_hint, orientation_checks_only)
+from src.gimap.features.assistant.presentation.guided_glance import CHECK, OK, PARTIAL, giwaxs_rows
+from src.gimap.shared.orientation_notes import coverage_warning, range_ends
+
+
+def _ring(*, herman=0.14, limits=(0.13, 0.15), reasons=(), coverage=None):
+    pole = {"ok": True, "quality_reasons": list(reasons), "fwhm_deg": 12.0, "fwhm_deg_err": 0.5,
+            "oriented_fraction": 0.3, "oriented_fraction_err": 0.02, "systematics": {"range": list(limits)}}
+    return {"q": 1.0, "herman": herman, "herman_err": 0.003, "weighted_coverage": coverage, "texture": "tilted",
+            "pole_figure": pole}
+
+
+def _row(ring):
+    report = {"peaks": [{"q": 1.0, "flags": []}], "peak_search": {"status": "ok"}, "rings": [ring]}
+    return next(row for row in giwaxs_rows(report) if row.name.startswith("Ring"))
+
+
+def test_a_wide_systematic_range_is_the_answer_given_to_two_decimals() -> None:
+    assert coverage_warning({"range": [0.13, 0.15]}) == ""  # 0.05 wide or less: f is a value
+    assert coverage_warning({"range": [0.0711, 0.157]}) == (
+        "f lies between 0.07 and 0.16 (systematic range): the measured χ range does not fix it more closely.")
+    crossing = coverage_warning({"range": [-0.031, 0.08]})
+    assert crossing.startswith("f lies between −0.03 and 0.08") and crossing.endswith(
+        "The range includes 0: a random orientation is not excluded.")
+    assert range_ends((-0.001, 0.0888)) == ("0.00", "0.09")  # never “−0.00”
+
+
+def test_each_ring_row_is_marked_by_how_much_of_its_answer_is_given() -> None:
+    row = _row(_ring())
+    assert row.mark == OK and row.value == "f = 0.1400 ± 0.0030 · FWHM 12.00 ± 0.50° · 30.0 ± 2.0 % oriented"
+    row = _row(_ring(limits=(0.0711, 0.157)))
+    assert row.mark == PARTIAL and row.value.startswith("f between 0.07 and 0.16 · FWHM 12.00")
+    row = _row(_ring(reasons=["reduced χ² exceeds 5"]))
+    assert row.mark == PARTIAL and row.value == "f = 0.1400 ± 0.0030 — width not determined (reduced χ² exceeds 5)"
+    assert "f stands without the pole fit" in row.tip and "Phases ▸ Pole Figure" in row.tip
+    row = _row(_ring(herman=None, coverage=0.6, reasons=["reduced χ² exceeds 5"]))
+    assert row.mark == CHECK and row.value.startswith("f not determined: 60 % of the χ range measured")
+
+
+def test_an_undetermined_crystal_orientation_says_what_to_do_by_its_reason() -> None:
+    assert crystal_hint(["joint or ring reduced χ² exceeds 5"]) == CRYSTAL_HINT
+    assert crystal_hint(["the isotropic model has the lowest BIC"]) == CRYSTAL_RANDOM_HINT
+    assert crystal_hint(["the competing orientation is within 6 BIC units or unavailable"]) == CRYSTAL_RIVAL_HINT
+    assert crystal_hint(["fit parameters are not identifiable"]).startswith("Inspect the assigned rings")
+
+
+def test_an_undetermined_crystal_orientation_qualifies_a_completed_run() -> None:
+    point = {"item": "crystal orientation", "why": "MAPbI3: joint or ring reduced χ² exceeds 5", "option": None,
+             "hint": CRYSTAL_HINT}
+    refraction = {"item": "refraction", "why": "…", "option": "critical_angle_deg", "hint": "…"}
+    assert orientation_checks_only({"ok": True, "needs_attention": [point, refraction]})
+    assert not orientation_checks_only({"ok": True, "needs_attention": [point, {**refraction, "item": "X-ray energy"}]})

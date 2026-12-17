@@ -73,7 +73,7 @@ def test_peak_export_writes_report_values_and_keeps_ambiguity(tmp_path, monkeypa
         guided.results.show_report(report)
         button = guided.results.findChild(QAbstractButton, "guidedSavePeaks")
         labels = [x.text() for x in guided.results.findChildren(QLabel)]
-        assert "Strongest reliable ring by fitted area" in labels
+        assert "Ring with largest fitted peak area" in labels
         assert any("Coverage is incomplete" in line for line in labels)
         section = guided.results.peak_details
         if not section.is_expanded():
@@ -109,3 +109,35 @@ def test_orientation_checks_do_not_ask_for_an_unchanged_run():
     report["needs_attention"].append({"item": "incidence angle", "why": "Unknown.", "option": "incidence_deg"})
     text = pipeline_markdown(report)
     assert "NEEDS INPUT" in text and "--incidence-deg" in text
+
+
+def test_peak_review_is_separate_from_selection_for_ring_analysis():
+    from src.gimap.app.presentation.i18n import apply_language, current_language
+    from src.gimap.features.assistant.application.giwaxs_summary import result_lines
+    from src.gimap.features.assistant.application.pipeline_report import reliable_row
+    from src.gimap.features.assistant.presentation.guided_results import giwaxs_summary
+    from src.gimap.features.assistant.presentation.guided_tables import peak_cells
+
+    peaks = [{"q": i + .35, "flags": flags} for i, flags in enumerate((
+        ["poor_fit", "overlap"], ["resolution_limited"], ["overlap"], ["at_edge"], [], [], ["new_flag"],
+    ))]
+    peaks[4]["caveat"] = "weak"
+    report = {"peaks": peaks, "rings": [{"q": .35}]}
+    assert reliable_row(peaks[0]) and not reliable_row(peaks[3])
+    previous = current_language()
+    try:
+        for language, count, reason, action in (
+            ("en", "(6 with a warning)", "overlaps a neighbouring peak", "poor fit"),
+            ("zh", "（6 个有警告）", "与邻峰重叠", "拟合不佳"),
+        ):
+            apply_language(language)
+            assert count in giwaxs_summary(report)
+            cells = [row[3] for row in peak_cells(peaks)]
+            assert cells[5][0] == "✓" and cells[5][2] == "success"
+            assert all(cell[0].startswith("⚠") and cell[2] == "warning"
+                       for i, cell in enumerate(cells) if i != 5)
+            assert reason in cells[0][1] and action in cells[0][1]
+            assert cells[0][0] != cells[1][0] != cells[2][0]
+        assert any("0.35" in line and "FWHM" in line for line in result_lines(report))
+    finally:
+        apply_language(previous)

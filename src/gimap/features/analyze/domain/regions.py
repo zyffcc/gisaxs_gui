@@ -34,10 +34,16 @@ class CutRegion:
     q_range: Optional[tuple[float, float]] = None
     chi_range: tuple[float, float] = (0.0, 90.0)
     both_sides: bool = True
+    transmission: bool = False  # detector azimuth, not a sector relative to a sample surface
+
+    @property
+    def chi_limits(self):
+        end = 180.0 if self.transmission else 90.0
+        return (0.0 if self.both_sides else -end, end)
 
     def __post_init__(self) -> None:
         low, high = sorted(float(value) for value in self.chi_range)
-        limit = (0.0, 90.0) if self.both_sides else (-90.0, 90.0)
+        limit = self.chi_limits
         low, high = max(limit[0], low), min(limit[1], high)
         if high <= low:
             raise ValueError(f"Region {self.name!r}: the χ range is empty.")
@@ -91,6 +97,8 @@ def region_curves(
     record = {
         "cut_region": region.name, "q": (low, high), "chi_deg": (chi_low, chi_high), "both_sides": region.both_sides,
     }
+    if region.transmission:
+        record["chi_convention"] = "detector azimuth: 0° right of the beam, 90° up (transmission)"
     fraction = (high - low) / max(q_high - q_low, 1e-12)
     q_bins = max(20, int(round(bins * fraction)))
     chi_label = "|χ| (°)" if region.both_sides else "χ (°)"
@@ -125,11 +133,18 @@ def window_profile(maps, values, usable, q_range, chi_range, both_sides: bool, *
     return x, mean, sigma
 
 
-def region_outline(q_range: tuple[float, float], chi_range: tuple[float, float], *, points: int = 64):
+def region_outline(q_range: tuple[float, float], chi_range: tuple[float, float], *, points: int = 64,
+                   transmission_wavelength: Optional[float] = None):
     """``(q∥, qz)`` of a region's border in the q∥–qz plane (one side, χ as given).
 
     q∥ = q sin χ, qz = q cos χ: two arcs at the q limits joined by the two radial lines.
     """
+    if transmission_wavelength is not None:
+        # Project |q| onto qy–qz: q cos θ, with χ measured from +qy instead of +qz.
+        q = np.asarray(q_range, dtype=float)
+        projected = q * np.sqrt(np.maximum(0., 1. - (q * transmission_wavelength / (4. * np.pi)) ** 2))
+        z, y = region_outline(tuple(projected), chi_range, points=points)
+        return y, z
     (q0, q1), (c0, c1) = q_range, chi_range
     chi = np.radians(np.linspace(c0, c1, points))
     outer, inner = q1 * np.sin(chi), q1 * np.cos(chi)

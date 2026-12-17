@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from copy import deepcopy
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,20 +11,23 @@ from typing import Callable, Optional
 
 import numpy as np
 
-from .candidate_ranker import rank_candidates, score_candidate, score_ring_evidence
+from .candidate_ranker import (
+    TILT_RMS_LIMIT_PX, check_arc_support, rank_candidates, score_candidate, score_ring_evidence,
+)
 from .center_estimator import estimate_center_candidates
 from .center_polish import polished_centers
+from .ellipse_seed import agbh_proposals, supported_sequence
 from .geometry_model import energy_to_wavelength, q_to_ring_radius_m
 from .gisaxs_features import LitHalf, follows_horizontal_line, specular_rod_columns, without_columns
 from .guided_rings import search_rings
 from .models import CalibrationCandidate, CalibrationResult, DetectorImage
 from .optimizer import estimate_uncertainty, refine_candidate
 from .peak_detector import detect_radial_peaks
-from .peak_matcher import generate_distance_candidates, rematch_candidate
+from .peak_matcher import STRONG_PEAK_SHARE, generate_distance_candidates, rematch_candidate
 from .preprocessing import preprocess_detector_image
 from .radial_profile import calculate_azimuthal_profile
 from .standards import STANDARDS
-from .tilt_fit import NOT_REFINED_FEW_RINGS, point_rms_px, refine_ring_geometry
+from .tilt_fit import NOT_REFINED_FEW_RINGS, TILT_LIMIT_DEG, point_rms_px, refine_ring_geometry
 
 
 class CalibrationError(RuntimeError):
@@ -46,19 +50,20 @@ WINDOW_COVERAGE = 0.02
 """Least share of the azimuth with usable pixels for a radius to count as observable (AgBH order completeness)."""
 
 
-def _rings(analysis, center_x: float, center_y: float, lit: Optional[LitHalf] = None):
+def _rings(analysis, center_x: float, center_y: float, lit: Optional[LitHalf] = None, scale=(1., 1.)):
     """(radial peaks that may be powder rings, observable radius window, number of horizontal bands left out). With
     ``lit`` (a grazing-incidence image) only the half of the image the sample does not shadow is profiled."""
     valid = analysis.valid if lit is None else lit.valid(center_y)
     profile = calculate_azimuthal_profile(
         analysis.signal, valid, center_x, center_y,
-        angle_bins=360, percentile=60.0,
+        angle_bins=360, percentile=60.0, scale=scale,
     )
     peaks = detect_radial_peaks(profile, min_radius_px=10.0)
     # Central beamstop edges and support hardware are not powder rings.
     peaks = [peak for peak in peaks if peak.radius_px >= MIN_RING_RADIUS_PX]
     # The Yoneda band of a grazing-incidence image is a strong radial peak above the beam, not a ring.
-    rings = [peak for peak in peaks if not follows_horizontal_line(analysis, center_x, center_y, peak.radius_px)]
+    rings = [peak for peak in peaks if not follows_horizontal_line(
+        analysis, center_x, center_y, peak.radius_px, scale)]
     observed = profile.radius_px[(profile.counts >= WINDOW_COVERAGE * 360) & (profile.radius_px >= MIN_RING_RADIUS_PX)]
     window = (float(observed.min()), float(observed.max())) if observed.size else None
     return rings, window, len(peaks) - len(rings)
@@ -181,6 +186,22 @@ def _final_ring_measurements(candidate, evidence, wavelength, px, py):
     candidate.distance_consistency = float(np.std(scales) / np.mean(scales)) if len(scales) > 1 else 1.0
 
 
+def _ring_support(evidence, orders):
+    confirmed = {r.theoretical_index: r.supporting_sectors for r in evidence
+                 if r.match is not None and r.theoretical_index in orders}
+    return confirmed.keys(), sum(confirmed.values())
+
+
+def _tilt_seeds(candidate):
+    """The mirrored solution and a steeper tilt can move the outer arcs back into the search window."""
+    if candidate.tilt_refined and candidate.matched_ring_count >= 3 and (candidate.point_rms_px or 0.) >= TILT_RMS_LIMIT_PX:
+        start = np.array([candidate.rot1_deg, candidate.rot2_deg])
+        for scale in (-1., 2., -2.):
+            trial = deepcopy(candidate)
+            trial.rot1_deg, trial.rot2_deg = np.clip(start * scale, -TILT_LIMIT_DEG, TILT_LIMIT_DEG)
+            yield trial
+
+
 def _file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -213,6 +234,7 @@ class CalibrationEngine:
         tilt: str = "auto",
         rot3_deg: float = 0.0,
         energy_source: str = "",
+        pixel_size_source: str = "",
     ) -> CalibrationResult:
         """``tilt``: refine pyFAI's rot1 and rot2 with the centre and the distance (``TILT_MODES``); ``rot3_deg`` is
         kept as given (a turn about the beam does not change the rings). ``energy_source`` (where the energy came
@@ -224,8 +246,7 @@ class CalibrationEngine:
         py = float(pixel_size_y_m or image.pixel_size_y_m or px)
         if px <= 0 or py <= 0:
             raise CalibrationError(
-                "Pixel size could not be determined. Select the detector model or enter the pixel size "
-                "under Advanced configuration."
+                "Pixel size could not be determined. Select the detector model or enter Pixel X and Y in µm under Experiment."
             )
         wavelength = energy_to_wavelength(energy_kev)
         analysis = preprocess_detector_image(image, subtract_background=subtract_background)
@@ -242,23 +263,25 @@ class CalibrationEngine:
         metadata_center = None
         if image.beam_center_x_px is not None and image.beam_center_y_px is not None:
             metadata_center = (image.beam_center_x_px, image.beam_center_y_px)
-        centers = estimate_center_candidates(analysis, metadata_center, source_data=image.data)
+        # Ring radii use the mean pitch, but centres always stay in the original array.
+        mean_pitch = 0.5 * (px + py)
+        scale = (px / mean_pitch, py / mean_pitch)
+        centers = estimate_center_candidates(analysis, metadata_center, source_data=image.data, scale=scale)
         if not centers:
             raise CalibrationError("A stable beam-center proposal could not be found.")
         # A coarse voting cell can spread a narrow ring over several radii, even in transmission.
-        centers += polished_centers(ring_image, centers)
+        centers += polished_centers(ring_image, centers, scale)
 
         standard_keys = list(STANDARDS) if standard_key == "auto" else [standard_key]
         raw_candidates: list[CalibrationCandidate] = []
-        pixel_mean = 0.5 * (px + py)
         total_profiles = max(1, len(centers))
         for index, center in enumerate(centers):
             self._stage(35 + int(15 * index / total_profiles), "Detecting rings")
-            peaks, window, dropped = _rings(ring_image, center.x_px, center.y_px, lit)
+            peaks, window, dropped = _rings(ring_image, center.x_px, center.y_px, lit, scale)
             bands = max(bands, dropped)
             for key in standard_keys:
                 generated = generate_distance_candidates(
-                    peaks, STANDARDS[key], energy_kev, pixel_mean,
+                    peaks, STANDARDS[key], energy_kev, mean_pitch,
                     center.x_px, center.y_px, analysis.valid_fraction, distance_range_mm, window,
                 )
                 for candidate in generated:
@@ -277,8 +300,8 @@ class CalibrationEngine:
         for index, candidate in enumerate(refinement_seeds):
             self._stage(62 + int(23 * index / max(1, len(refinement_seeds))), "Optimizing geometry")
             candidate = refine_candidate(analysis, candidate, wavelength, px, py, distance_range_mm)
-            peaks, window, _ = _rings(ring_image, candidate.center_x_px, candidate.center_y_px, lit)
-            candidate = rematch_candidate(candidate, peaks, STANDARDS[candidate.standard_key], energy_kev, pixel_mean,
+            peaks, window, _ = _rings(ring_image, candidate.center_x_px, candidate.center_y_px, lit, scale)
+            candidate = rematch_candidate(candidate, peaks, STANDARDS[candidate.standard_key], energy_kev, mean_pitch,
                                           window)
             if _in_range(candidate, distance_range_mm):  # the range is a limit for every step, not only the first
                 refined.append(candidate)
@@ -289,7 +312,8 @@ class CalibrationEngine:
             # The shadow of a grazing-incidence sample hides arcs below the horizon.
             # The independent scan and guided absence test need the same illuminated half.
             searchable = ring_image if lit is None else replace(ring_image, valid=lit.valid(candidate.center_y_px))
-            return search_rings(searchable, candidate, STANDARDS[candidate.standard_key], wavelength, px, py)
+            return search_rings(searchable, candidate, STANDARDS[candidate.standard_key], wavelength, px, py,
+                                profile_scale=scale)
 
         self._stage(90, "Ranking candidates")
         ranked_candidates = rank_candidates(refined, estimated_distance_mm, limit=20, grazing=rod is not None)
@@ -301,7 +325,7 @@ class CalibrationEngine:
             standard = STANDARDS[candidate.standard_key]
             evidence = check_orders(candidate)
             _guided_matches(candidate, evidence)
-            score_ring_evidence(candidate, evidence, standard, estimated_distance_mm)
+            score_ring_evidence(candidate, evidence, standard, estimated_distance_mm, profile_scale=scale)
         ranked_candidates.sort(key=lambda item: item.score, reverse=True)
         candidates = ranked_candidates[:2]
         if radial_best not in candidates:
@@ -324,12 +348,20 @@ class CalibrationEngine:
         candidates = candidates[:5]
         if not candidates:
             raise CalibrationError("Calibration candidates were rejected as physically implausible.")
+        tilt_restarts = []
+
+        def grade(item, arcs):
+            _final_ring_measurements(item, arcs, wavelength, px, py)
+            score_candidate(item, estimated_distance_mm, grazing=rod is not None)
+            score_ring_evidence(item, arcs, STANDARDS[item.standard_key], estimated_distance_mm, profile_scale=scale)
+            if rod is None:
+                check_arc_support(item, arcs)
+
         for index, candidate in enumerate(candidates):
             self._stage(92 + index, "Optimizing geometry")
             initial = (candidate.center_x_px, candidate.center_y_px, candidate.distance_mm)
             points = refine_ring_geometry(fit_image, candidate, wavelength, px, py, tilt=tilt,
                                           distance_range_mm=distance_range_mm)
-            standard = STANDARDS[candidate.standard_key]
             evidence = check_orders(candidate)
             if _guided_matches(candidate, evidence):
                 points = refine_ring_geometry(fit_image, candidate, wavelength, px, py, tilt=tilt,
@@ -338,16 +370,69 @@ class CalibrationEngine:
                     candidate.initial_point_rms_px = point_rms_px(*points, initial, wavelength, px, py,
                                                                  np.radians(rot3_deg))
                 evidence = check_orders(candidate)
-            _final_ring_measurements(candidate, evidence, wavelength, px, py)
-            score_candidate(candidate, estimated_distance_mm, grazing=rod is not None)
-            score_ring_evidence(candidate, evidence, standard, estimated_distance_mm)
+            grade(candidate, evidence)
+            orders = {r.theoretical_index for r in candidate.matched_rings}
+            confirmed, sectors = _ring_support(evidence, orders)
+            for trial in _tilt_seeds(candidate):
+                self._stage(92 + index, "Optimizing geometry")
+                other = refine_ring_geometry(fit_image, trial, wavelength, px, py, tilt=tilt,
+                                             distance_range_mm=distance_range_mm)
+                if (other is None or not trial.tilt_refined or trial.point_rms_px >= candidate.point_rms_px
+                        or not set(points[2]).issubset(other[2])):
+                    continue
+                arcs = check_orders(trial)
+                supported, count = _ring_support(arcs, orders)
+                if not confirmed <= supported or count < sectors:
+                    continue
+                grade(trial, arcs)
+                if trial.score <= candidate.score:
+                    continue
+                trial.initial_point_rms_px = point_rms_px(*other, initial, wavelength, px, py, np.radians(rot3_deg))
+                tilt_restarts.append(dict(standard=trial.standard_key, orders=sorted(orders),
+                                          before=[candidate.rot1_deg, candidate.rot2_deg, candidate.point_rms_px],
+                                          after=[trial.rot1_deg, trial.rot2_deg, trial.point_rms_px]))
+                candidates[index] = candidate = trial
+                points, confirmed, sectors = other, supported, count
+                if trial.point_rms_px < TILT_RMS_LIMIT_PX:
+                    break
             estimate_uncertainty(points, candidate, wavelength, px, py)
         candidates.sort(key=lambda item: item.score, reverse=True)
         best = candidates[0]
+        # At steep tilt even the distance can be absent from the radial shortlist.
+        if (tilt != "off" and rod is None and "agbh" in standard_keys and best.confidence != "High"):
+            self._stage(96, "Optimizing geometry")
+            for item in agbh_proposals(fit_image, wavelength, px, py, rot3_deg, distance_range_mm):
+                self._stage(96, "Optimizing geometry")
+                arcs = check_orders(item)
+                if not supported_sequence(arcs):
+                    continue
+                _guided_matches(item, arcs)
+                points = refine_ring_geometry(fit_image, item, wavelength, px, py, tilt=tilt,
+                                              distance_range_mm=distance_range_mm)
+                if (points is None or not item.tilt_refined or not _in_range(item, distance_range_mm)
+                        or item.point_rms_px >= TILT_RMS_LIMIT_PX or np.unique(points[2]).size < 4
+                        or best.point_rms_px is not None and item.point_rms_px >= best.point_rms_px):
+                    continue
+                arcs = check_orders(item)
+                if not supported_sequence(arcs):
+                    continue
+                peaks, _, _ = _rings(ring_image, item.center_x_px, item.center_y_px, scale=scale)
+                item.detected_peak_radii_px = [peak.radius_px for peak in peaks]
+                strongest = max((peak.prominence for peak in peaks), default=0.)
+                item.strong_peak_radii = tuple(peak.radius_px for peak in peaks
+                                              if peak.prominence >= STRONG_PEAK_SHARE * strongest)
+                grade(item, arcs)
+                if item.confidence == "High" and item.score > best.score:
+                    estimate_uncertainty(points, item, wavelength, px, py)
+                    candidates.append(item)
+            candidates.sort(key=lambda c: c.score, reverse=True)
+            candidates = candidates[:5]
+            best = candidates[0]
         for candidate in candidates:
             if rod is not None and GRAZING_NOTE not in candidate.warnings:
                 candidate.warnings.append(GRAZING_NOTE)
-            if bands and BAND_NOTE not in candidate.warnings:
+            if (bands and BAND_NOTE not in candidate.warnings
+                    and _rings(ring_image, candidate.center_x_px, candidate.center_y_px, lit, scale)[2]):
                 candidate.warnings.append(BAND_NOTE)
         if best.matched_ring_count < 2:
             best.warnings.append(
@@ -376,8 +461,11 @@ class CalibrationEngine:
                 "estimated_distance_mm": estimated_distance_mm,
                 "distance_range_mm": list(distance_range_mm),
                 "tilt_mode": tilt,
+                "tilt_restarts": tilt_restarts,
                 "guided_ring_ranking": True,
+                "radial_profile_unit": "mean_pixel_pitch",
                 **({"energy_source": energy_source} if energy_source else {}),
+                **({"pixel_size_source": pixel_size_source} if pixel_size_source else {}),
             },
         )
         self._stage(100, "Calibration complete")

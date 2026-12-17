@@ -26,6 +26,7 @@ from PyQt5.QtCore import QTimer
 from PyQt5.QtWidgets import QFileDialog, QInputDialog
 
 from src.gimap.app.presentation.components import show_toast
+from src.gimap.app.presentation.peak_table import show_peak_table
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ..application import CURVE_SUFFIXES, SeriesData
@@ -146,6 +147,12 @@ class CompareInputMixin(CompareReadingMixin):
         self._remember(**{KIND_PREFERENCE: chosen})
         return chosen
 
+    @staticmethod
+    def _series_origin(item):
+        if item.source == "Analyze":
+            return tr("Analyze"), tr("Analyze")
+        return Path(item.source).name, item.source
+
     def add_files(self, paths=None) -> Optional[SeriesData]:
         if sip.isdeleted(self) or self._disposed:
             return None
@@ -153,6 +160,8 @@ class CompareInputMixin(CompareReadingMixin):
             filters = tr("Curve files") + " (" + " ".join(f"*{suffix}" for suffix in CURVE_SUFFIXES) + ")"
             paths, _ = QFileDialog.getOpenFileNames(self, tr("Curve Files of One Series"), self._remembered("folder") or "", filters)
         if not paths:
+            return None
+        if show_peak_table(self, paths):
             return None
         self._remember(folder=str(Path(paths[0]).parent))
         self._enqueue_import(paths=tuple(Path(path) for path in paths))
@@ -221,12 +230,14 @@ class CompareInputMixin(CompareReadingMixin):
             return []
         paths = [Path(path) for path in paths]
         folders = [path for path in paths if path.is_dir()]
+        if folders and len(folders) == len(paths) and self._route_folders and self._route_folders(folders):
+            return []
         curves = [path for path in paths if is_curve_file(path)]
         others = [path for path in paths if path not in folders and path not in curves]
         group = {}  # one kind choice is shared by the sequential requests of this drop
         for folder in folders:
             self._enqueue_import(folder=folder, group=group)
-        if curves:
+        if curves and not show_peak_table(self, paths):
             self._enqueue_import(paths=tuple(curves), group=group)
         if others and not sip.isdeleted(self):  # the page may have gone with its window while the files were read
             names = ", ".join(path.name or str(path) for path in others[:SHOWN_NAMES])
@@ -236,17 +247,57 @@ class CompareInputMixin(CompareReadingMixin):
                 names=names, suffixes=", ".join(CURVE_SUFFIXES)), "warning")
         return []  # completion is asynchronous; the series table reports accepted imports
 
+    def remove_selected(self) -> None:
+        """Remove Selected (or the Delete key in the Series table)."""
+        rows = sorted({index.row() for index in self.series_table.selectedIndexes()}, reverse=True)
+        rows = [row for row in rows if 0 <= row < len(self.series)]
+        if not rows:
+            self._status(lambda: tr("Select a series to remove"))
+            return
+        for row in rows:
+            del self.series[row]
+        self.refresh()
+        self._schedule()
+
+    def _folder(self) -> str:
+        """Where the save dialogs start: the folder of the first series read from files, else the folder curves
+        were last read from, else the home folder (never a bare name, which would land in the working folder)."""
+        folders = [item.source for item in self.series if item.source and item.source != "Analyze"]
+        for folder in (*folders, self._remembered("folder")):
+            if isinstance(folder, str) and folder and Path(folder).is_dir():
+                return folder
+        return str(Path.home())
+
+    def _suggest_export(self, name):
+        """The last export folder (else ``_folder``), with a number added rather than replacing an earlier
+        export (a table and its JSON record count together)."""
+        folder = getattr(self, "_export_folder", None)
+        path = (folder if folder and folder.is_dir() else Path(self._folder())) / name
+        candidate = path
+        number = 1
+        while candidate.exists() or (candidate.suffix == ".csv" and candidate.with_suffix(".json").exists()):
+            number += 1
+            candidate = path.with_name(f"{path.stem}_{number}{path.suffix}")
+        return str(candidate)
+
     # -- Remove All, and its Undo ------------------------------------------------------------------
 
     def clear_all(self) -> None:
         """Remove All: every series out at once; the toast's Undo puts them back."""
         self.cancel_import(announce=False)
         removed, q_range = list(self.series), self._q_range
+        self._close_restore_notice()
+        unloaded, self._unloaded = self._unloaded, {}
         self.series.clear()
         self._emptied()  # the empty state; the status line stays empty (the toast is the notice)
-        if removed and self.window().isVisible():
-            show_toast(self.window(), trf("Removed {n} series.", n=len(removed)), level="info",
-                       action=(tr("Undo"), lambda: self.undo_remove_all(removed, q_range)), timeout_ms=UNDO_MS)
+        if (removed or unloaded) and self.window().isVisible():
+            show_toast(self.window(), trf("Removed {n} series.", n=len(removed) + len(unloaded)), level="info",
+                       action=(tr("Undo"), lambda: self._undo_clear(removed, q_range, unloaded)), timeout_ms=UNDO_MS)
+
+    def _undo_clear(self, removed, q_range, unloaded):
+        self._unloaded.update(unloaded)
+        self.undo_remove_all(removed, q_range)
+        self.refresh()
 
     def undo_remove_all(self, removed: Sequence[SeriesData], q_range: Optional[tuple] = None) -> list[SeriesData]:
         """The series of a Remove All back, after any added since (one already here again is not doubled);

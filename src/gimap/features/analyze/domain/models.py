@@ -73,6 +73,18 @@ class GisaxsCutSettings:
     vertical_half_width_px: float = 5.0
     regions: tuple = ()
     """Cuts the person defined (``gisaxs_cuts.GisaxsCut``, in q): each gives one curve, keys ``cut1``, ``cut2`` …"""
+    horizontal_qz: tuple[float, float] | None = None
+    """Explicit horizontal band in Å⁻¹. Pixel coordinates are only editor hints while this is set."""
+
+    def needs_maps(self, geometry) -> bool:
+        """Whole detector rows and columns on an unrolled sample need no full q grid."""
+        return bool(self.regions or self.horizontal_qz is not None or geometry.sample_roll_deg)
+
+    def __post_init__(self):
+        if self.horizontal_qz is not None:
+            low, high = self.horizontal_qz
+            if not (np.isfinite(low) and np.isfinite(high) and low < high):
+                raise ValueError("Choose a finite qz interval with a positive width.")
 
 
 @dataclass(frozen=True)
@@ -152,6 +164,9 @@ class Reduction:
     """Measured angular profiles at each multiplier of the minimum exit angle."""
     orientation_indices: np.ndarray | None = None
     """Flat indices of the pixels contributing to the nominal azimuthal curve."""
+    thick_film_profile: Curve | None = None
+    """The nominal I(χ) a thick, absorbing film would give (``orientation_reduction.THICK_FILM``); ``None`` when the
+    film absorption was entered or no ring was reduced."""
 
     def curve(self, key: str) -> Curve | None:
         return next((curve for curve in self.curves if curve.key == key), None)

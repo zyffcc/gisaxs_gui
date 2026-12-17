@@ -33,9 +33,13 @@ from ..application import (
     probability,
     rivals,
 )
-from ..application.gisaxs_choice import chance, component_number, model_probability, population_values, weight_text
+from ..application.report_numbers import gisaxs_chi2
+from ..application.gisaxs_choice import (
+    chance, component_number, model_probability, population_values, radius_error, undecided_values, weight_text,
+)
 from ..application.operations import halves_label
 from .guided_details import SolutionDetails
+from .guided_populations import population_text, tentative_text
 from .guided_text import GOOD, NOTE, WARN, ask_save_path, badge, label, listed, save_failed_toast, saved_toast, table
 from .guided_words import parts, words
 
@@ -73,6 +77,32 @@ BIC_TIP = "Evidence sampling failed. The solutions are ranked by normalised BIC 
 BIC_NOTE = "Competing models and their BIC weights: {models}. Select a row to compare their fits."
 
 
+def _affected(row: dict, kind: str) -> list[str]:
+    flags = map(fit_names.flag_names, row.get("flags") or ())
+    return [name for code, names in flags if code == kind for name in names]
+
+
+def radius_warning(row: dict) -> str:
+    """The validity limit of a reported radius at the cut's q_z·R, kept beside it (also with one solution)."""
+    for kind, message in (
+        ("qzR_fail", "Do not use {names} as a measured radius. The model fails at this q_z·R."),
+        ("qzR", "The approximation at q_z = 0 can bias {names}."),
+        ("qzR_cov", "The intervals for {names} are uncalibrated at this q_z·R."),
+    ):
+        names = _affected(row, kind)
+        if names:
+            return trf(message, names=", ".join(fit_names.display_name(name, True) for name in names))
+    return ""
+
+
+def report_warning(report: dict) -> str:
+    """The radius limit of the solution a GISAXS run reports; empty for other runs."""
+    if report.get("procedure") == "gisaxs":
+        _, best = chosen_solution((report.get("gisaxs") or {}).get("fit"))
+        return radius_warning(best or {})
+    return ""
+
+
 def model_name(model: str) -> str:
     return str(model or "").replace("_", " ")
 
@@ -87,7 +117,7 @@ def _details(row: dict, solutions: list[dict]) -> str:
     notes = list(row.get("warnings") or ()) + ([] if row.get("converged", True) else ["not converged"])
     weight = chance(row, solutions, render=trf)
     more = [words(note) for note in row.get("more_warnings") or ()]
-    return (f"{model_name(row['model'])}: {values}; χ²ᵣ {_number(row['chi2'])}" + (f"; {weight}" if weight else "")
+    return (f"{model_name(row['model'])}: {values}; χ²ᵣ {gisaxs_chi2(row['chi2'])}" + (f"; {weight}" if weight else "")
             + "".join(f"\n⚠ {words(note)}" for note in notes) + "".join(f"\n⚠ {phrase}" for phrase in bound_words(row))
             + ("\n" + trf(fit_names.MORE, notes="; ".join(more)) if more else ""))
 
@@ -116,6 +146,21 @@ def _number(value, digits: int = 3) -> str:
     return format_number(value, digits=digits)
 
 
+def fit_point_summary(fit: dict) -> str:
+    """The curve after choosing sides can still contain points outside the fit."""
+    _, solution = chosen_solution(fit)
+    counts = (solution or {}).get("points") or fit.get("fitted_points") or {}
+    text = trf("Input curve: {curve} ({points} points) · R, h and D in nm.",
+               curve=parts(fit.get("curve")), points=fit.get("points", "—"))
+    if counts.get("fitted") is None:
+        return text + "\n" + tr("Number of fitted points unavailable.")
+    summary = trf("Fitted for χ²ᵣ: {fitted} of {given} points.",
+                  fitted=counts["fitted"], given=counts.get("given", fit.get("points", "—")))
+    notes = [trf(template, count=counts[key]) for key, template in
+             (("below_window", fit_names.BELOW_WINDOW), ("unusable", fit_names.UNUSABLE)) if counts.get(key)]
+    return text + "\n" + " · ".join([summary, *notes])
+
+
 def cut_rows(report: dict) -> str:
     """The rows of the horizontal cut in the report, both ends included (as the Cuts card says them)."""
     cuts = (report.get("gisaxs") or {}).get("cuts") or {}
@@ -142,17 +187,18 @@ def outcome_summary(report: dict) -> str:
     fit = gisaxs.get("fit") or {}
     _index, best = chosen_solution(fit)
     if best is not None:
-        values = {"model": model_name(best["model"]), "radius": population_values(best, "R"),
-                  "chi2": _number(best["chi2"])}
+        # Every radius with its population, by weight; what limits a value said beside it (``guided_populations``).
+        values = {"populations": population_text(best, undecided_values(fit["solutions"], best), radius_error(fit)),
+                  "chi2": gisaxs_chi2(best["chi2"])}
         weight = chance(best, fit["solutions"], render=trf)
         if best.get("alone") or not weight:
-            parts.append(trf("best fit {model} R {radius} nm (χ²ᵣ {chi2})", **values))
+            parts.append(trf("best fit {populations} (χ²ᵣ {chi2})", **values))
         else:
-            template = ("{model} R {radius} nm ({weight}, χ²ᵣ {chi2})" if fit_names.weight_key(best) == "bic_weight" else
-                        "most probable fit {model} R {radius} nm ({weight}, χ²ᵣ {chi2})")
+            template = ("{populations} ({weight}, χ²ᵣ {chi2})" if fit_names.weight_key(best) == "bic_weight" else
+                        "most probable fit {populations} ({weight}, χ²ᵣ {chi2})")
             parts.append(trf(template, weight=weight, **values))
-        if bound_words(best):  # values the curve does not determine
-            parts[-1] += " ⚠ " + _joined(bound_words(best))
+        if tentative := tentative_text(fit, best):  # another model has weight ≥ ASK_PROBABILITY: said in plain words
+            parts[-1] += ("；" if current_language() == "zh" else "; ") + tentative
     return listed(parts) if parts else tr("the horizontal cut is ready")  # Chinese: its own comma
 
 
@@ -170,8 +216,9 @@ class GisaxsResults(QWidget):
     """… with the selected solution drawn (Fit details ▸ Show in Fitting)."""
 
     def __init__(self, report: dict, parent: Optional[QWidget] = None, *,
-                 details: Optional[Callable[[], AdvancedSection]] = None):
-        """``details`` makes the (empty) Fit details section to put under the table."""
+                 details: Optional[Callable[[], AdvancedSection]] = None, aside: Optional[QVBoxLayout] = None):
+        """``details`` makes the (empty) Fit details section to put under the table; ``aside``: where the cut and the
+        length scale go (the Results tab's Details), else above the fit."""
         super().__init__(parent)
         self.setObjectName("guidedGisaxs")
         self.report = report
@@ -184,8 +231,9 @@ class GisaxsResults(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
-        self._cut(layout)
-        self._spacing(layout)
+        self._aside = aside if aside is not None else layout
+        self._cut(self._aside)
+        self._spacing(self._aside)
         self._fit(layout)
 
     # -- sections ----------------------------------------------------------------------
@@ -224,6 +272,7 @@ class GisaxsResults(QWidget):
             chosen.setObjectName("guidedHalves")
             chosen.setToolTip(words(halves["reason"]))
             layout.addWidget(chosen)
+            layout.addWidget(label(tr("For analysis only. Horizontal exports keep signed qy."), self, role="muted"))
 
     def _spacing(self, layout: QVBoxLayout) -> None:
         spacing = (self.report.get("gisaxs") or {}).get("spacing")
@@ -274,7 +323,7 @@ class GisaxsResults(QWidget):
             rows.append([(model_name(row["model"]) + (" ⚠" if flagged else ""), details), (_probability(row), details),
                          *((population_values(row, key) + (" ⚠" if key in ended else ""), details)
                            for key, _name in COLUMNS),
-                         (_number(row["chi2"]), details)])
+                         (gisaxs_chi2(row["chi2"]), details)])
             if bounds:
                 bounded.append(trf("{rank}: {bounds}", rank=row.get("rank"), bounds=_joined(bounds)))
                 named.append(trf("{rank}: {bounds}", rank=row.get("rank"), bounds=_joined(bound_names(row))))
@@ -293,13 +342,11 @@ class GisaxsResults(QWidget):
             layout.addWidget(bounds_label)
         index, best = chosen_solution(self.fit)
         others = rivals(solutions, best)
-        if others:
+        if others:  # the answer's Model line and To check say it too: a plain line under the table
             models = _joined(f"{model_name(row['model'])} ({weight_text(model_probability(row))})" for row in [best, *others])
-            layout.addWidget(badge(trf(BIC_NOTE if by_bic else PROBABLE_NOTE, models=models), WARN, self))
-        layout.addWidget(label(trf(
-            "Fitted: {curve} ({points} points) · R, h and D in nm.",
-            curve=parts(self.fit.get("curve")), points=self.fit.get("points")), self, role="muted",
-        ))
+            layout.addWidget(label(trf(BIC_NOTE if by_bic else PROBABLE_NOTE, models=models), self, role="muted"))
+        self._heading("Points fitted", self._aside)
+        self._aside.addWidget(label(fit_point_summary(self.fit), self))
         buttons = FlowLayout()
         save_curve = QPushButton(tr("Save Fitted Curve…"), self)
         save_curve.setObjectName("guidedSaveFitCurve")
@@ -378,14 +425,14 @@ class GisaxsResults(QWidget):
         return self._written(path, write)
 
     def save_plot(self, path: Optional[str] = None) -> Optional[str]:
-        """The fit plot as shown, PNG or SVG by the file suffix."""
+        """The fit plot as shown, PNG, TIFF, SVG or PDF by the file suffix (one column wide)."""
         if self.fit_plot is None:
             return None
-        path = self._path(path, "Save Fit Plot", "gisaxs_fit.png", "PNG image (*.png);;SVG vector (*.svg)")
+        from src.gimap.app.presentation.components.plot_export import PLOT_FILE_FILTER, export_plot
+
+        path = self._path(path, "Save Fit Plot", "gisaxs_fit.png", PLOT_FILE_FILTER)
         if not path:
             return None
-        from src.gimap.app.presentation.components.plot_export import export_plot
-
         plot = self.fit_plot  # on the light plot palette in either theme, as Compare and Fitting save theirs
         return self._written(path, lambda: export_plot(plot, path))
 

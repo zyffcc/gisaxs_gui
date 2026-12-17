@@ -12,6 +12,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Protocol, Sequence
 
+CONFLICTING_Q = "Conflicting q units in {name}. Specify just one unit for the first column."
+
+CURVE_COLUMNS = ("Cannot identify a consistent intensity column in {name}. "
+                 "Use q first, one intensity column and the same column order throughout.")
+
+
+class ConflictingColumns(ValueError):
+    """Stop the series when the column roles would mix different physical quantities."""
+
+
+class ConflictingQUnit(ValueError):
+    """Stop the series import rather than silently dropping a frame."""
+
+
 SEVERAL_KINDS = "{folder} holds {n} kinds of curves ({kinds}): choose one of them."
 NO_SUCH_KIND = "{folder} holds no curves “{kind}” ({kinds})."
 KIND_IN_NAME = "{name} · {kind}"

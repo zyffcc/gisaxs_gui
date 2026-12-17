@@ -36,7 +36,9 @@ class GeometryCalibrationTranslations:
         self.standard_combo.setToolTip(
             _translate(
                 "GeometryCalibrationDialog",
-                "Calibration standard. Auto Detect compares the ring patterns of all known standards.",
+                "Calibration standard. Auto Detect compares the ring patterns of all known standards. No standard "
+                "measured: Analyze ▸ Geometry… ▸ Distance from a known peak sets the distance from one peak of known "
+                "spacing in the sample.",
             )
         )
         self.estimatedDistanceLabel.setText(
@@ -76,16 +78,14 @@ class GeometryCalibrationTranslations:
         self.calibrationAdvancedDescription.setText(  # the tooltip of the toggle (bind_advanced_section)
             _translate(
                 "GeometryCalibrationDialog",
-                "Detector rotations, pixel sizes, distance limits and preview overlays.",
+                "Detector rotations, distance limits and preview overlays.",
             )
         )
         self.advanced_group.setTitle(
             _translate("GeometryCalibrationDialog", "Detector and display overrides")
         )
-        self.pixelXLabel.setText(_translate("GeometryCalibrationDialog", "Pixel X:"))
-        self.pixel_x_spin.setSuffix(_translate("GeometryCalibrationDialog", " µm"))
-        self.pixelYLabel.setText(_translate("GeometryCalibrationDialog", "Pixel Y:"))
-        self.pixel_y_spin.setSuffix(_translate("GeometryCalibrationDialog", " µm"))
+        self.pixelXLabel.setText(_translate("GeometryCalibrationDialog", "Pixel X (µm):"))
+        self.pixelYLabel.setText(_translate("GeometryCalibrationDialog", "Pixel Y (µm):"))
         self.customMinLabel.setText(_translate("GeometryCalibrationDialog", "Custom minimum:"))
         self.custom_min_spin.setSuffix(_translate("GeometryCalibrationDialog", " mm"))
         self.customMaxLabel.setText(_translate("GeometryCalibrationDialog", "Custom maximum:"))
@@ -189,11 +189,11 @@ class GeometryCalibrationTranslations:
         self.refine_ring_button.setText(
             _translate("GeometryCalibrationDialog", "Fit selected ring")
         )
-        self.reset_manual_button.setText(_translate("GeometryCalibrationDialog", "Reset to fitted"))
+        self.reset_manual_button.setText(_translate("GeometryCalibrationDialog", "Reset edits"))
         self.reset_manual_button.setToolTip(
             _translate(
                 "GeometryCalibrationDialog",
-                "Restore the center and distance of the selected fitted solution.",
+                "Restore the selected center and distance from before these edits.",
             )
         )
         self.calibrationExportTitle.setText(_translate("GeometryCalibrationDialog", "Export"))
@@ -207,3 +207,21 @@ class GeometryCalibrationTranslations:
         self.export_button.setText(_translate("GeometryCalibrationDialog", "Export Calibration…"))
         self.apply_button.setText(_translate("GeometryCalibrationDialog", "Apply"))
         self.close_button.setText(_translate("GeometryCalibrationDialog", "Close"))
+        self.export_button.setToolTip(_translate(
+            "GeometryCalibrationDialog",
+            "The full result (.json): every candidate, the 1σ and the warnings, to open again here with Import "
+            "Calibration…. Also writes a pyFAI .poni if you choose that type.",
+        ))
+        self.export_poni_button.setToolTip(_translate(
+            "GeometryCalibrationDialog",
+            "The geometry alone as a pyFAI .poni: for a collaborator, pyFAI or another program, and for Geometry ▸ "
+            "Load .poni… in Analyze.",
+        ))
+        self.apply_button.setToolTip(_translate(
+            "GeometryCalibrationDialog",
+            "Save this geometry as the detector's instrument profile: Analyze uses it for the frames of this "
+            "detector. The window stays open.",
+        ))
+        self.close_button.setToolTip(_translate(
+            "GeometryCalibrationDialog", "Close the window. A result not applied is not used by Analyze.",
+        ))

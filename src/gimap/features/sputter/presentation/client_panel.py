@@ -20,6 +20,7 @@ gives for a value is in the tooltip of its tile.
 
 from __future__ import annotations
 
+import math
 from typing import Optional
 
 from PyQt5.QtCore import QTimer
@@ -30,10 +31,10 @@ from src.gimap.app.presentation.theme import set_role
 
 from ..application import (COMPONENT_NAMES, ClientResult, ClientWindow, arrangement, grown, real_space, top_grains,
                            visible)
-from .client_texts import (JOINT_FAILED, PRELIMINARY, CHOICE_NOT_SAVED, EMPTY_ACTION, EMPTY_MESSAGE, EMPTY_TITLE,
+from .client_texts import (NO_RANGE_TIP, NOT_DETERMINED, NOT_DETERMINED_TIP, REPEAT_FITS, JOINT_FAILED, PRELIMINARY, CHOICE_NOT_SAVED, EMPTY_ACTION, EMPTY_MESSAGE, EMPTY_TITLE,
                            PACKAGE_ACTION, PACKAGE_TITLE,
                            MASK_AUTO, MASK_AUTO_ONLY, MASK_FILE, RELATIVE_RADIUS_TIP, RESULT_NAME, SAMPLE_CONTROLS, SAMPLE_ERROR, WINDOW_CONTROLS,
-                           WINDOW_ERROR, entry_name, entry_segment, entry_tip, range_text, shown_number, stop_hint_text,
+                           WINDOW_ERROR, entry_name, entry_segment, entry_tip, solution_hint, range_text, shown_number, stop_hint_text,
                            window_text, window_tip)
 from .components_view import ComponentsPicture
 from .evolution_view import RELATIVE_RADIUS, EvolutionPlot, axis_label
@@ -125,10 +126,11 @@ class ClientPanelMixin:
         live view stays (it shows this again when the run ends)."""
         if self.live_running():
             return
-        self.at_time_row.setVisible(False)
         if self.client_result is not None:
             self.result_stack.setCurrentIndex(1)
+            self.at_time_row.setVisible(self.service.client.can_analyse_time(self.client_result))
             return
+        self.at_time_row.setVisible(False)
         client = self.service.client
         problem = client.package().problem if client is not None else ""
         self._empty_kind = "package" if problem else "result"
@@ -153,6 +155,8 @@ class ClientPanelMixin:
         self.client_result = result
         self._pattern_cache = {}
         self.client_choices = {}
+        self._report_grades = {}
+        self._report_unmatched = False
         self.evolution.set_overlay(None, redraw=False)  # the joint fit at work belongs to the result it was drawn on
         has_report = result is not None and result.file("report_md") is not None
         self.report_button.setEnabled(has_report)
@@ -165,6 +169,7 @@ class ClientPanelMixin:
             self.evolution.draw(None, None, None)
             self.patterns.show(None, "", "")
             self._show_client_empty()
+            self._at_time_result_shown()
             self.show_result_details()
             return
         self.client_choices = self.service.client.choices(result)
@@ -188,6 +193,9 @@ class ClientPanelMixin:
         package's notes on it (in the interface language: drawn again when it changes)."""
         result = self.client_result
         named = "/".join(part for part in (result.metal, result.substrate) if part) or "?"  # the metal on its substrate
+        key = result.source_sha256[:10]
+        self.result_source.set_full_text(f"SHA-256 {key}  ·  {result.folder.name}" if key else result.folder.name)
+        self.result_source.setToolTip(f"{result.folder}\n{result.source_sha256}".strip())
         self.result_name.setText(RESULT_NAME.format(scan=result.scan or result.folder.name, sample=named,
                                                     family=result.family or "?"))
         self.result_name.setToolTip("\n".join(part for part in (str(result.folder), mask_text(result.mask)) if part))
@@ -245,6 +253,7 @@ class ClientPanelMixin:
             self.window_slider.blockSignals(False)
         self.evolution.mark(index)
         self._show_window()
+        self._follow_window_time()
 
     def _show_window(self) -> None:
         window, result = self.client_window(), self.client_result
@@ -287,6 +296,8 @@ class ClientPanelMixin:
         control.setVisible(bool(labels))
         self.entry_caption.setVisible(bool(labels))
         self.entry_hint.setVisible(bool(labels))
+        self.entry_hint.set_full_text(tr(ENTRY_HINT) if self.client_result.static else
+                                      solution_hint(window, self.client_choices))
         chosen = control.findData(window.chosen_label(self.client_choices)) if labels else -1
         if chosen >= 0:
             control.blockSignals(True)
@@ -309,12 +320,42 @@ class ClientPanelMixin:
         self._show_entry()
         self._draw_evolution()
         self.refresh_windows_table()
+        self._refresh_report_context()
         self.show_process_tab()
 
     def _back_to_default(self) -> None:
         window = self.client_window()
         if window is not None:
             self.select_entry(window.default_label())
+
+    def _show_report_note(self):
+        """One note beside the values: what a time analysed on demand rests on, or the original report's poor grade
+        of this window (the Report tab sums up the report as a whole)."""
+        window = self.client_window()
+        note = ""
+        if window is not None and window.on_demand:
+            entry = window.chosen(self.client_choices)
+            if window.nominal_nm is not None:
+                note = tr("Nominal deposit uses mean frame time, which can differ from the requested time.")
+            source = {"best": "Nearest anchor uses a candidate.", "refined": "Nearest anchor uses a window fit.",
+                      "seq": "Nearest anchor uses a joint fit."}.get(window.nearest_source)
+            if source:
+                note = (note + " " + tr(source)).strip()
+            if entry is not None and not self.client_result.porous:
+                base, height = entry.value("base_nm"), entry.value("H_nm")
+                if base is not None and base > 0 and height is not None and math.isfinite(height):
+                    note = (note + " " + tr("H includes the continuous layer.")).strip()
+                    if height >= base and self.client_result.shows("base_nm"):
+                        note += " " + text("Model relief H − t_b ≈ {value} nm.", value=shown_number(height - base))
+            if entry is not None and entry.label == "refined":
+                note = (note + " " + tr(REPEAT_FITS)).strip()
+        elif window is not None and not window.on_demand and self._report_grades.get(window.time_s) == "poor":
+            if window.chosen_label(self.client_choices) != window.default_label():
+                note = tr("Original report: poor fit in this window. Your selection was not reassessed.")
+            else:
+                note = tr("Original report: poor fit in this window. Check the pattern before quoting sizes.")
+        self.window_report_note.setText(note)
+        self.window_report_note.setVisible(bool(note))
 
     def _show_entry(self, pictures: bool = True) -> None:
         """The images (or the real-space picture), the tiles and the fit deviation of the solution shown; the pictures
@@ -326,19 +367,28 @@ class ClientPanelMixin:
         joined = not porous and entry is not None and _joined(entry, *self._space_series())
         for key, caption, unit, tip in TILES:
             value = entry.value(key) if entry is not None else None
+            # Missing here but present in other solutions: undetermined for this one, said as such (a quantity no
+            # solution has is one the model does not have, and its tile stays hidden).
+            undetermined = value is None and entry is not None and result.has_value(key)
             digits = TILE_DIGITS.get(key, 3)
-            self.tile_values[key].setText(shown_number(value, digits))
+            self.tile_values[key].setText(tr(NOT_DETERMINED) if undetermined else shown_number(value, digits))
             if not porous:
                 self.tile_captions[key].set_full_text(tr(CONNECTED_TILES[key][0] if joined and key in CONNECTED_TILES
                                                          else caption))
                 tip = CONNECTED_TILES[key][1] if joined and key in CONNECTED_TILES else tip
             words = [tr(RELATIVE_RADIUS_TIP if porous and key == "R_nm" else tip)]
             found = range_text(entry.range(key) if entry is not None else None, digits)
-            if found:
+            if undetermined:
+                words.append(tr(NOT_DETERMINED_TIP))
+            elif found:
                 words.append(f"{found} {unit}".rstrip())
+            elif value is not None:
+                words.append(tr(NO_RANGE_TIP))
             self.tiles[key].setToolTip("\n".join(words))
-            self.tiles[key].setVisible(value is not None and result.shows(key) and not (joined and key in CONNECTED_HIDDEN))
+            self.tiles[key].setVisible((value is not None or undetermined) and result.shows(key)
+                                       and not (joined and key in CONNECTED_HIDDEN))
         deviation = entry.fit_deviation if entry is not None else None
+        self._show_report_note()
         self.deviation_value.setText(shown_number(deviation))
         self.deviation_caption.setVisible(deviation is not None)
         self.deviation_value.setVisible(deviation is not None)

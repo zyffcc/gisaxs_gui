@@ -166,6 +166,7 @@ def settings_record(settings: AnalyzeSettings) -> dict[str, Any]:
         },
         "gisaxs": {
             "horizontal_row": gisaxs.horizontal_row,
+            **({"horizontal_qz": list(gisaxs.horizontal_qz)} if gisaxs.horizontal_qz is not None else {}),
             "horizontal_half_height_px": gisaxs.horizontal_half_height_px,
             "vertical_column": gisaxs.vertical_column,
             "vertical_half_width_px": gisaxs.vertical_half_width_px,
@@ -248,6 +249,7 @@ def settings_from_record(record: Any) -> AnalyzeSettings:
         values = record.get("gisaxs") or {}
         gisaxs = GisaxsCutSettings(
             horizontal_row=_optional_float(values.get("horizontal_row")),
+            horizontal_qz=_pair(values.get("horizontal_qz")),
             horizontal_half_height_px=float(values.get("horizontal_half_height_px", 2.5)),
             vertical_column=_optional_float(values.get("vertical_column")),
             vertical_half_width_px=float(values.get("vertical_half_width_px", 5.0)),

@@ -20,13 +20,14 @@ from typing import Any, Optional
 import h5py
 import numpy as np
 
-from .models import DetectorImage
+from .models import DetectorImage, detector_values
 from .nexus_datasets import CHUNK_NAME
 from .nexus_files import FRAME_BEYOND, NO_IMAGE
 from .nexus_layout import P03_LAMBDA, NexusLayout, open_nexus
 from .nexus_modules import lambda_layout, module_position
 from .nexus_metadata import extract_nexus_metadata
 from .radiation import energy_to_wavelength
+from .written_metadata import restore_written
 
 # NeXus NXdetector pixel masks are bit fields, not boolean arrays.  Reject the
 # bits with an explicitly defined invalid/unwanted meaning: gap (0), dead (1),
@@ -90,12 +91,13 @@ def _module(handle: h5py.File, layout: NexusLayout, dataset_path: str, local: in
     group = handle.get(layout.detector_group)
     invalid = _pixel_mask(group, frame, raw.shape, dataset)
     sentinel = raw == np.iinfo(raw.dtype).max if raw.dtype.kind == "u" else None
-    image = raw.astype(np.float32)
     if sentinel is not None:
         invalid = sentinel if invalid is None else invalid | sentinel
+    image = detector_values(raw, invalid)
     if invalid is not None:
         image[invalid] = np.nan
     return {"name": name, "image": image, "mask": invalid, "dtype": str(dataset.dtype),
+            "written": dataset.attrs.get("metadata_json"),
             "sentinels": 0 if sentinel is None else int(np.count_nonzero(sentinel)),
             "position": module_position(group), "stored": lambda_layout(group)}
 
@@ -130,7 +132,8 @@ def _p03_canvas(modules: list[dict[str, Any]], steps: list[str]) -> tuple[np.nda
     shift_x, shift_y = max(0, -min_tx), max(0, -min_ty)
     width_x = max(module_x + item["tx"] + shift_x for item in modules)
     width_y = max(module_y + item["ty"] + shift_y for item in modules)
-    grid = np.full((width_x, width_y), np.nan, dtype=np.float32)
+    dtype = np.result_type(*(item["image"].dtype for item in modules))
+    grid = np.full((width_x, width_y), np.nan, dtype=dtype)
     invalid = np.ones((width_x, width_y), dtype=bool)
     for item in modules:
         x0, y0 = item["tx"] + shift_x, item["ty"] + shift_y
@@ -143,7 +146,7 @@ def _p03_canvas(modules: list[dict[str, Any]], steps: list[str]) -> tuple[np.nda
         steps.append("placed at its P03 translation")
     steps += ["canvas transpose", "vertical flip"]
     # This is the exact transpose + vertical flip used by the embedded GIWAXS page.
-    return np.flipud(grid.T).astype(np.float32, copy=False), np.flipud(invalid.T)
+    return np.flipud(grid.T), np.flipud(invalid.T)
 
 
 def read_nexus_frame(layout: NexusLayout, frame_idx: int = 0, source_path: Optional[str | Path] = None
@@ -166,7 +169,8 @@ def read_nexus_frame(layout: NexusLayout, frame_idx: int = 0, source_path: Optio
         with open_nexus(member) as handle:
             modules.append(_module(handle, layout, dataset_path, local, index, member.name))
             if len(modules) == 1:  # the header values of a set are those of its first module
-                metadata = extract_nexus_metadata(handle, layout.detector_group, layout.entry, frame=index)
+                metadata = extract_nexus_metadata(handle, layout.detector_group, layout.entry,
+                                                  frame=index, frame_count=layout.frames)
 
     steps: list[str] = []
     if layout.orientation == P03_LAMBDA:
@@ -209,6 +213,8 @@ def read_nexus_frame(layout: NexusLayout, frame_idx: int = 0, source_path: Optio
         metadata["module_files"] = [str(member) for member in layout.members]
     elif layout.kind == "chunked_master":
         metadata["data_files"] = [str(member) for member in layout.members[1:]]
+    if len(modules) == 1:  # a frame GIMaP saved: the values it wrote with it, where the file states none
+        restore_written(metadata, modules[0]["written"])
     if metadata["wavelength_angstrom"] is None and metadata["energy_kev"]:
         metadata["wavelength_angstrom"] = energy_to_wavelength(metadata["energy_kev"])
     return DetectorImage(data=data, mask=mask, source_path=path, metadata=metadata, **{key: metadata[key] for key in (

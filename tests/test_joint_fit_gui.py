@@ -98,6 +98,89 @@ def _vertical_file(tmp_path, truth: FitModel) -> object:
     return path
 
 
+def test_joint_drop_keeps_each_files_geometry_and_units(tmp_path):
+    from src.gimap.features.fitting.presentation.single.joint_fit_dialog import JointFitDialog
+    from tests.test_wave2b_fitting_drops import _drop, _mime
+
+    page = _page()
+    dialog = JointFitDialog(page, page.view_model, page)
+    try:
+        horizontal = tmp_path / "horizontal.dat"
+        obs = {"source": "native_detector_columns", "alpha_i_deg": .27, "alpha_f_deg": .19, "wavelength_nm": .12}
+        horizontal.write_text("# GIMaP Analyze fit input (q in 1/A)\n# observation: " + json.dumps(obs) + "\n" +
+                              "".join(f"{n / 100} 10 1\n" for n in range(1, 21)), encoding="utf-8")
+        vertical = _vertical_file(tmp_path, _cylinders())
+        dialog.show()
+        assert not _drop(dialog.joint_dialog, _mime(tmp_path, horizontal))
+        assert not dialog.specs
+        assert _drop(dialog.joint_dialog, _mime(horizontal, vertical))
+        a, b = dialog.specs
+        assert (a.kind, a.alpha_i, a.alpha_f, a.wavelength) == ("horizontal", .27, .19, .12)
+        assert np.allclose(a.q, np.arange(1, 21) / 10)
+        assert (b.kind, b.alpha_i, b.q_parallel, b.wavelength) == ("vertical", ALPHA_I, .3, LAMBDA)
+        dialog.joint_curves.selectRow(0)
+        dialog.joint_alpha_i.setValue(.35)
+        assert dialog.specs[0].alpha_i == .35 and dialog.specs[1] is b
+        dialog.show()
+        assert dialog.specs[0].alpha_i == .35
+        assert page.session.curve is None
+    finally:
+        dialog.joint_dialog.close()
+        dialog.dispose()
+        page.dispose()
+        page.deleteLater()
+
+
+def test_same_named_rows_and_shown_curve_follow_each_other():
+    from src.gimap.features.fitting.presentation.single.joint_fit_dialog import JointFitDialog
+
+    page = _page()
+    dialog = JointFitDialog(page, page.view_model, page)
+    try:
+        q = np.linspace(.1, 1, 30)
+        for value in (1, 2):
+            dialog.add_spec(CurveSpec("cut.dat", q, value * np.ones_like(q), alpha_i=value / 10))
+        assert dialog.joint_shown.currentIndex() == dialog.joint_curves.currentRow() == 1
+        dialog.refresh_language()
+        assert dialog.joint_shown.currentIndex() == 1
+        np.testing.assert_array_equal(dialog.joint_plot.figure_state()["curves"][0][2], 2 * np.ones_like(q))
+        dialog.joint_shown.setCurrentIndex(0)
+        assert dialog.joint_curves.currentRow() == 0 and dialog.joint_alpha_i.value() == .1
+        dialog.joint_curves.selectRow(1)
+        assert dialog.joint_shown.currentIndex() == 1 and dialog.joint_alpha_i.value() == .2
+        dialog.remove_selected()
+        assert dialog.joint_shown.currentIndex() == dialog.joint_curves.currentRow() == 0
+    finally:
+        dialog.dispose()
+        page.dispose()
+        page.deleteLater()
+
+
+def test_reopening_joint_fit_activates_existing_curves():
+    from src.gimap.features.fitting.presentation.single.joint_fit_dialog import JointFitDialog
+
+    page = _page()
+    dialog = JointFitDialog(page, page.view_model, page)
+    try:
+        page.show()
+        dialog.show()
+        spec = CurveSpec("cut", np.linspace(.1, 1, 30), np.ones(30))
+        dialog.add_spec(spec)
+        QApplication.processEvents()
+        page.activateWindow()
+        QApplication.processEvents()
+        assert page.isActiveWindow()
+        dialog.show()
+        QApplication.processEvents()
+        assert dialog.joint_dialog.isActiveWindow()
+        assert dialog.specs == [spec]
+    finally:
+        dialog.joint_dialog.close()
+        dialog.dispose()
+        page.dispose()
+        page.deleteLater()
+
+
 def test_joint_window_fits_a_horizontal_and_a_vertical_cut(tmp_path):
     page = _page()
     try:
@@ -151,15 +234,36 @@ def test_joint_window_fits_a_horizontal_and_a_vertical_cut(tmp_path):
         assert "2 αc" in report and "correlations between height and radius" in report
         assert "dilute particle layer" in report and "at a cutoff of 0 αc" in report
         assert record["height_range_check"]["heights"][0]["height"] == "h_1"
+        dialog.result = replace(dialog.result, curve_chi2=(20., 0.1))
+        dialog._summary()
+        dialog._plot()
+        assert "Poor fit on" in dialog.joint_dimensions.text()
+        specs = [replace(s, name="same.dat") for s in dialog.specs]
+        dialog._done(dialog.result, specs, dialog.result_substrate, dialog._input_revision)
+        assert dialog.joint_shown.currentIndex() == dialog.joint_curves.currentRow() == 0
+        assert "1 · same.dat" in dialog.joint_dimensions.text()
+        assert "2 · same.dat" in dialog.joint_summary.text()
+        assert "D = " in dialog.joint_dimensions.text()
+        assert "effective dof" in dialog.joint_summary.text()
+        assert dialog.save_report_dialog(tmp_path / "horizontal.md")
+        assert "Poor fit on" in (tmp_path / "horizontal.md").read_text(encoding="utf-8")
         dialog.result = replace(dialog.result, curve_chi2=(0.1, 10.0))
         dialog._summary()
         assert "Needs attention" in dialog.joint_summary.text() and "likely underestimated" in dialog.joint_summary.text()
+        dialog._plot()
+        assert "Check the height" in dialog.joint_dimensions.text()
+        assert dialog.joint_dimensions.property("gimapRole") == "warning"
         assert dialog.save_report_dialog(tmp_path / "poor-fit.md")
         assert "Physics and Methods §9.18" in (tmp_path / "poor-fit.md").read_text(encoding="utf-8")
         dialog.run()  # use the chosen zero limit and the cylinder height now set in Model
         _settle(page, dialog.tasks)
         assert dialog.result.points[1] == len(dialog.specs[1].q)
         assert dialog.result.start_curves[1].model.get((0, "h")).value == page.session.model.get((0, "h")).value
+        dialog.joint_curves.selectRow(0)
+        dialog.joint_alpha_i.setValue(.3)
+        assert dialog.result is None and not dialog.joint_save.isEnabled()
+        assert not dialog.joint_summary.text() and dialog.joint_dimensions.isHidden()
+        assert not dialog.joint_use.isEnabled() and not dialog.joint_report.isEnabled()
         dialog.dispose()
     finally:
         page.dispose()
@@ -222,16 +326,31 @@ def test_posterior_check_of_a_refine_fit(tmp_path):
         assert page.check_trace_value.count() == 2
         assert page.save_check_dialog(tmp_path / "check.json")
         record = json.loads((tmp_path / "check.json").read_text(encoding="utf-8"))
+        assert record["curve"]["name"] == "spheres" and record["selection"]["side"] == page.session.side
+        assert record["model"]["components"][0]["family"] == "sphere"
         assert record["checked"] == "fit" and record["steps"] == 400 and len(record["values"]) == 2
         assert "split R̂" in page._report_text("text")
+        completed = page._check
+        context = page._check_context
         page.session.set_range((0.2, 1.0))
         page.render_check()
         assert not page.check_run.isEnabled() and "data selection changed" in page.check_verdict.text()
         assert page.check_report_blocks() == []
+        assert not page.save_check_dialog(tmp_path / "obsolete.json")
+        assert not (tmp_path / "obsolete.json").exists()
+        assert not page.check_save.isEnabled() and not page.check_trace._source
+        assert page.check_table.rowCount() == 0
         page.session.set_range(None)
         page.set_model(page.session.model.with_values({(0, "R"): 4.2}))
         page.render_check()
         assert "model changed" in page.check_verdict.text()
+        page.session.set_curve(Curve.from_arrays(q, y * 2, np.sqrt(np.maximum(y, 1)), name="next", unit="nm"))
+        page._check_done(completed[0], completed[1], context)
+        page._check_failed("obsolete", context)
+        assert page._check is None and not page.check_save.isEnabled()
+        assert "obsolete" not in page.check_verdict.text()
+        assert not page.save_check_dialog(tmp_path / "next.json")
+        assert "split R̂" not in page._report_text("text")
     finally:
         page.uncertainty_dialog.close()
         page.dispose()
@@ -283,6 +402,13 @@ def test_both_cuts_of_a_public_frame_reach_the_joint_fit(tmp_path):
         horizontal, vertical, geometry = write_both_cuts(model.frame_tools().export, model.state.analysis, tmp_path,
                                                          halves=model.fit_side)
         assert horizontal.name.endswith("_fit_input.dat") and vertical.name.endswith("_fit_input_qz.dat")
+        from src.gimap.features.fitting.infrastructure.adapters.curve_tables import inspect_curve_table
+
+        assert inspect_curve_table(horizontal).cut_kind == "horizontal"
+        assert inspect_curve_table(vertical).cut_kind == "vertical"
+        first = LocalCurveRepository().load(LoadCurveRequest(horizontal, "angstrom"))
+        assert hints(first.observation) == {"kind": "horizontal", "alpha_i": geometry["alpha_i_deg"],
+                                            "alpha_f": geometry["horizontal_alpha_f_deg"], "wavelength": .134}
         loaded = LocalCurveRepository().load(LoadCurveRequest(vertical, "angstrom"))
         found = hints(loaded.observation)
         assert found["kind"] == "vertical" and found["alpha_i"] == geometry["alpha_i_deg"] == 0.463
@@ -316,5 +442,78 @@ def test_joint_fit_warns_for_a_band_that_covers_the_rod_even_with_its_centre_off
         assert not dialog.joint_status.text()
         dialog.dispose()
     finally:
+        page.dispose()
+        page.deleteLater()
+
+
+def test_joint_save_notices_do_not_cover_other_actions(tmp_path):
+    from PyQt5.QtCore import QPoint, QRect
+    from src.gimap.app.presentation.components import visible_toasts
+    from src.gimap.features.fitting.presentation.single.joint_fit_dialog import JointFitDialog
+
+    page = _page()
+    joint = JointFitDialog(page, page.view_model, page)
+    dialog = joint.joint_dialog
+    try:
+        joint.show()
+        for width in (1024, 1080, 1240):
+            dialog.resize(width, 740)
+            QApplication.processEvents()
+            for name in ("joint_fit.json", "joint_fit.md", "long-" + "W" * 65 + ".json"):
+                assert joint._save_text(tmp_path / name, "synthetic")
+                QApplication.processEvents()
+                notices = visible_toasts(dialog)
+                assert notices
+                for button in (joint.joint_save, joint.joint_report, joint.joint_close, joint.joint_use, joint.joint_run):
+                    rect = QRect(button.mapTo(dialog, QPoint()), button.size())
+                    assert all(not t.geometry().intersects(rect) for t in notices), (width, button.text())
+            assert "…" in joint.joint_status.text() and joint.joint_status.toolTip().endswith(name)
+            joint._inputs_changed()
+            assert not visible_toasts(dialog)
+    finally:
+        dialog.close()
+        joint.dispose()
+        page.dispose()
+        page.deleteLater()
+
+
+def test_an_analyze_cut_without_alpha_f_uses_the_page_geometry_and_says_so(tmp_path):
+    """A horizontal cut of Analyze that records αi and λ but not αf: αf is the page model's (never 0°), and the result
+    and its record say so; a value typed in the window is the person's."""
+    from src.gimap.features.fitting.application.joint_fit import PAGE_GEOMETRY, joint_record, page_geometry, run_joint_fit
+    from src.gimap.features.fitting.presentation.single.joint_fit_dialog import JointFitDialog
+
+    page = _page()
+    dialog = JointFitDialog(page, page.view_model, page)
+    try:
+        truth = FitModel((new_component("sphere", radius=4.0, structure=False),)).with_values(
+            {(0, "Int"): 2e3, ("globals", "background"): 1.0})
+        page.set_model(truth.with_values({("globals", "alpha_i"): ALPHA_I, ("globals", "alpha_f"): 0.15,
+                                          ("globals", "wavelength"): LAMBDA}))
+        q_nm = np.linspace(0.1, 2.0, 40)
+        y = evaluate(truth, q_nm)
+        path = tmp_path / "film_fit_input.dat"
+        obs = {"source": "native_detector_columns", "alpha_i_deg": .27, "wavelength_nm": .12}
+        path.write_text("# GIMaP Analyze fit input (q in 1/A)\n# observation: " + json.dumps(obs) + "\n" +
+                        "".join(f"{q / 10:.6g} {i:.6g} {math.sqrt(i):.6g}\n" for q, i in zip(q_nm, y)), encoding="utf-8")
+        assert "alpha_f" not in hints({**obs, "cut": "horizontal"})
+        assert dialog.add_file(path)
+        (spec,) = dialog.specs
+        assert (spec.alpha_i, spec.alpha_f, spec.wavelength) == (.27, .15, .12)
+        assert spec.geometry_from_page == ("alpha_f",)
+        ((template, values),) = page_geometry(dialog.specs)
+        assert template == PAGE_GEOMETRY and template.format(**values) == (
+            "film_fit_input.dat: αf not recorded in the file; the current page geometry was used (αf = 0.15°).")
+        result = run_joint_fit(dialog.specs, page.session.model, None, frozenset())
+        record = joint_record(result, dialog.specs, None)
+        assert record["curves"][0]["geometry_from_page"] == ["alpha_f"]
+        assert record["curves"][0]["geometry"]["alpha_f_deg"] == .15
+        assert any("αf not recorded" in line for line in record["needs_attention"])
+        dialog.joint_curves.selectRow(0)
+        dialog.joint_alpha_f.setValue(.2)
+        assert dialog.specs[0].alpha_f == .2 and not dialog.specs[0].geometry_from_page
+        assert not page_geometry(dialog.specs)
+    finally:
+        dialog.dispose()
         page.dispose()
         page.deleteLater()

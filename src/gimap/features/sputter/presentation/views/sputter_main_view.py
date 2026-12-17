@@ -27,14 +27,16 @@ from __future__ import annotations
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (QCheckBox, QDoubleSpinBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit,
-                             QPlainTextEdit, QPushButton, QSizePolicy, QSlider, QStackedWidget, QToolButton, QVBoxLayout,
+                             QPlainTextEdit, QPushButton, QSizePolicy, QSlider, QStackedWidget, QStyle,
+                             QStyleOptionSlider, QToolButton, QVBoxLayout,
                              QWidget)
 
 from src.gimap.app.presentation.components import (CurvePlot, EmptyState, FilePicker, JobStatus, ParameterSection,
                                                    SafeWheelComboBox, SegmentedControl)
 from src.gimap.app.presentation.i18n import DATA_VALUES
 from .sputter_compare_view import compare_button
-from .widgets import ElidedLabel, ShownComboBox
+from .compact import ActiveStack, InputGrid, WrappingRow, selector_row
+from .widgets import ElidedLabel, ShownComboBox, WrappedNote
 
 
 STATUS_WIDTH = 400
@@ -115,10 +117,10 @@ ENTRY_HINT = "The number beside each solution is its fit deviation: lower is bet
 LINE_HINT = "Drag on either image to draw a line: the measured and the model count rate along it appear below."
 LINE_TITLE = "Along the line"
 CLEAR_LINE = "Clear Line"
-AT_TIME_CAPTION = "Structure at any time:"
+AT_TIME_CAPTION = "Scan time:"
 AT_TIME_BUTTON = "Analyze This Time"
-AT_TIME_TIP = ("A time of the scan that is not one of the analysed windows: the joint fit interpolated there at once, "
-               "then refined to the frames of that time (about a minute or more)")
+AT_TIME_TIP = ("Enter scan time in seconds. View an existing window or calculate a new one. "
+               "New windows are saved in the result folder.")
 FILM_TIP = ("Thickness of the polymer film on the wafer: the analysis models the polymer as a film of this thickness on "
             "Si. Empty: the networks' own setting (30 nm for Ag, 40 nm for Cu; on PNO the polymer is the substrate).")
 ONSET_TIP = "Time of the scan (s) at which the deposition started. Empty: found in the data."
@@ -147,17 +149,30 @@ def _caption(text: str, parent: QWidget) -> QLabel:
     return label
 
 
+class WindowSlider(QSlider):
+    """Select the nearest window on the track. Hand the thumb and keyboard to Qt."""
+
+    def mousePressEvent(self, event):
+        option = QStyleOptionSlider()
+        self.initStyleOption(option)
+        thumb = self.style().subControlRect(QStyle.CC_Slider, option, QStyle.SC_SliderHandle, self)
+        if event.button() == Qt.LeftButton and not thumb.contains(event.pos()):
+            groove = self.style().subControlRect(QStyle.CC_Slider, option, QStyle.SC_SliderGroove, self)
+            span = max(1, groove.width() - thumb.width())
+            offset = event.pos().x() - groove.left() - thumb.width() // 2
+            self.setValue(QStyle.sliderValueFromPosition(self.minimum(), self.maximum(), offset, span,
+                                                         option.upsideDown))
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+
 class SputterMainView:
     """The input bar, the main screen and the Analyze options. ``_number_edit`` and ``_meta`` are the page view's."""
 
     def _input_bar(self, page: QWidget, number_edit, meta) -> QWidget:
         bar = QWidget(page)
-        outer = QVBoxLayout(bar)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(6)
 
-        inputs = QHBoxLayout()
-        inputs.setSpacing(6)
         self.kind_switch = SegmentedControl(bar)  # in situ: a series during the deposition; after: one sample
         self.kind_switch.setObjectName("sputterKind")
         for index, (label, key, tip) in enumerate(KIND_CHOICES):
@@ -216,15 +231,6 @@ class SputterMainView:
             row.addWidget(widget)
         row.addWidget(self.rate_unit)
         row.addWidget(self.qcm_check)
-        inputs.addWidget(self.kind_switch)
-        inputs.addSpacing(4)
-        inputs.addWidget(self.input_stack, 1)
-        inputs.addSpacing(4)
-        inputs.addWidget(self.analyze_button)
-        outer.addLayout(inputs)
-
-        lower = QHBoxLayout()
-        lower.setSpacing(12)
         lines = QVBoxLayout()
         lines.setSpacing(4)
         first = QHBoxLayout()
@@ -260,13 +266,11 @@ class SputterMainView:
         self.scan_summary.setVisible(False)
         lines.addWidget(self.scan_summary)
         lines.addStretch(1)
-        lower.addLayout(lines, 1)
         self.analyze_status = JobStatus(bar)
         self.analyze_status.setObjectName("sputterAnalyzeStatus")
         self.analyze_status.set_actions_visible(pause=False, cancel=True, details=True)
         self.analyze_status.setFixedWidth(STATUS_WIDTH)
-        lower.addWidget(self.analyze_status, 0, Qt.AlignTop)
-        outer.addLayout(lower)
+        InputGrid(bar, self, lines)
         return bar
 
     def _static_inputs(self, page: QWidget, number_edit) -> None:
@@ -294,7 +298,7 @@ class SputterMainView:
 
     # -- the main screen -----------------------------------------------------------------------------------------
     def _main_view(self, page: QWidget) -> QWidget:
-        self.result_stack = QStackedWidget(page)
+        self.result_stack = ActiveStack(page)
         empty = QWidget(self.result_stack)  # the empty state in the middle, as wide as its sentence needs
         centred = QHBoxLayout(empty)
         centred.setContentsMargins(0, 0, 0, 0)
@@ -315,17 +319,15 @@ class SputterMainView:
         self.client_view = view
         layout = QVBoxLayout(view)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8)
+        layout.setSpacing(6)
 
-        selector = QHBoxLayout()
-        selector.setSpacing(6)
         self.window_previous = QToolButton(view)
         self.window_previous.setArrowType(Qt.LeftArrow)
         self.window_previous.setToolTip("Previous time window")
         self.window_next = QToolButton(view)
         self.window_next.setArrowType(Qt.RightArrow)
         self.window_next.setToolTip("Next time window")
-        self.window_slider = QSlider(Qt.Horizontal, view)
+        self.window_slider = WindowSlider(Qt.Horizontal, view)
         self.window_slider.setObjectName("sputterWindowSlider")
         self.window_slider.setRange(0, 0)
         self.window_slider.setPageStep(1)
@@ -339,23 +341,20 @@ class SputterMainView:
         self.result_name.setProperty("gimapRole", "muted")
         self.result_name.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.window_slider.setMinimumWidth(120)
-        selector.addWidget(self.window_previous)
-        selector.addWidget(self.window_slider, 1)
-        selector.addWidget(self.window_next)
-        selector.addSpacing(8)
-        selector.addWidget(self.window_label)
-        selector.addWidget(self.result_name)
+        self.result_source = ElidedLabel(view)
+        self.result_source.setTextFormat(Qt.PlainText)
+        self.result_source.setMinimumWidth(215)
+        self.result_source.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.result_name.setTextFormat(Qt.PlainText)
         self.image_switch = SegmentedControl(view)  # what the picture shows: the patterns or the solution in real space
         self.image_switch.setObjectName("sputterImageSwitch")
         for index, (label, key, tip) in enumerate(IMAGE_CHOICES):
             self.image_switch.addItem(label, key)
             self.image_switch.setItemToolTip(index, tip)
-        selector.addSpacing(8)
-        selector.addWidget(self.image_switch)
-        layout.addLayout(selector)
+        layout.addLayout(selector_row(self))
         # the package's notes on the result shown (its joint fit is running or did not finish, the deposition may have
         # stopped): a line of their own, wrapped, so that the window selector keeps its width
-        self.result_note = QLabel("", view)
+        self.result_note = WrappedNote("", view)
         self.result_note.setObjectName("sputterResultNote")
         self.result_note.setProperty("gimapRole", "warning")
         self.result_note.setWordWrap(True)
@@ -374,9 +373,10 @@ class SputterMainView:
         self.at_time_value.setToolTip(AT_TIME_TIP)
         self.at_time_button = QPushButton(AT_TIME_BUTTON, self.at_time_row)
         self.at_time_button.setToolTip(AT_TIME_TIP)
+        self.at_time_stop_button = QPushButton("Stop", self.at_time_row)
         self.at_time_note = ElidedLabel(self.at_time_row)
         self.at_time_note.setProperty("gimapRole", "muted")
-        for widget in (self.at_time_caption, self.at_time_value, self.at_time_button):
+        for widget in (self.at_time_caption, self.at_time_value, self.at_time_button, self.at_time_stop_button):
             at_time.addWidget(widget)
         at_time.addWidget(self.at_time_note, 1)
         self.at_time_row.setVisible(False)
@@ -397,7 +397,7 @@ class SputterMainView:
         note.addWidget(self.steps_button)
         layout.addLayout(note)
 
-        self.pattern_host = QStackedWidget(view)  # 0: the two images, 1: the real-space picture, 2: the model's terms
+        self.pattern_host = ActiveStack(view)  # 0: the two images, 1: the real-space picture, 2: the model's terms
         patterns_page, space_page = QWidget(self.pattern_host), QWidget(self.pattern_host)
         components_page = QWidget(self.pattern_host)
         self.pattern_layout = QVBoxLayout(patterns_page)
@@ -407,7 +407,7 @@ class SputterMainView:
         self.pattern_layout.addLayout(self.pattern_image_layout, 3)
         line_row = QHBoxLayout()  # a line drawn on the images: its two curves below them (pattern_line.py)
         line_row.setContentsMargins(4, 0, 4, 0)
-        self.line_hint = QLabel(LINE_HINT, patterns_page)
+        self.line_hint = WrappedNote(LINE_HINT, patterns_page)
         self.line_hint.setProperty("gimapRole", "caption")
         self.line_hint.setWordWrap(True)
         self.line_clear = QPushButton(CLEAR_LINE, patterns_page)
@@ -428,8 +428,7 @@ class SputterMainView:
         self.pattern_host.addWidget(components_page)
         layout.addWidget(self.pattern_host, 5)
 
-        entries = QHBoxLayout()
-        entries.setSpacing(8)
+        entries = WrappingRow(8)
         self.entry_caption = QLabel("Solution shown", view)
         self.entry_caption.setProperty("gimapRole", "strong")
         self.entry_layout = QHBoxLayout()  # the page puts the selector of this window's entries here
@@ -448,6 +447,12 @@ class SputterMainView:
         entries.addWidget(self.entry_hint, 1)
         layout.addLayout(entries)
 
+        self.window_report_note = WrappedNote("", view)
+        self.window_report_note.setObjectName("sputterWindowReportNote")
+        self.window_report_note.setWordWrap(True)
+        self.window_report_note.setProperty("gimapRole", "warning")
+        self.window_report_note.hide()
+        layout.addWidget(self.window_report_note)
         layout.addLayout(self._tiles(view))
 
         self.evolution_host = QWidget(view)
@@ -468,7 +473,7 @@ class SputterMainView:
             tile.setProperty("gimapSection", True)
             tile.setToolTip(tip)
             inner = QVBoxLayout(tile)
-            inner.setContentsMargins(12, 8, 12, 8)
+            inner.setContentsMargins(8, 8, 8, 8)
             inner.setSpacing(2)
             name = ElidedLabel(tile)  # the page sets the caption (in its language): a long one never widens the row
             name.setProperty("gimapRole", "caption")

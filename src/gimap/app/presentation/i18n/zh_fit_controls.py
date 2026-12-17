@@ -1,5 +1,19 @@
 """Concise fitting feedback and complete-solution selection."""
 FIT_CONTROLS_ZH = {
+    "Restore fit and errors": "恢复拟合与误差",
+    "Choosing a prediction replaces the fit. Undo restores the fit and its errors.":
+        "选用预测解会替换当前拟合。撤销可恢复拟合与误差。",
+    "Optimizer converged · poor fit": "优化已收敛 · 拟合差",
+    "Next: Predict parameters proposes particle shapes and start values from the curve; then check the model (shape, "
+    "structure factor) and the fitting range.":
+        "下一步：用“预测参数”从曲线给出粒子形状和起始值；再核对模型（形状、结构因子）和拟合范围。",
+    "Next: check the model (particle shape, structure factor) and the fitting range, or Search the ranges.":
+        "下一步：核对模型（粒子形状、结构因子）和拟合范围，或用“在范围内搜索”。",
+    "Predict Parameters": "预测参数",
+    "Poor fit. Check the residuals, model and σ before quoting any fitted value (including size and spacing) or its uncertainty.":
+        "拟合差。请先核对残差、模型和 σ，暂勿引用粒径、间距等拟合值及其不确定度。",
+    "The optimizer did not converge. Treat all parameters and errors as provisional.":
+        "优化未收敛。所有参数及误差仅供试算参考。",
     "did not improve on the start values": "未能比起始值更好（保留起始值）",
     "The fit did not improve on the start values: they are kept.": "拟合未能比起始值更好：保留起始值。",
     "Only {points} points in the fitting range for {free} free values: a fit needs at least {minimum}. Fix some values or widen the fitting range.":

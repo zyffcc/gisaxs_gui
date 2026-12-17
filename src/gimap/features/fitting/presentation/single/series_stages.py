@@ -22,7 +22,8 @@ from PyQt5.QtGui import QBrush, QColor, QIcon, QPainter, QPen, QPixmap
 
 from src.gimap.app.presentation.components import stage_color
 from src.gimap.app.presentation.i18n import tr, trf
-from src.gimap.app.presentation.stage_text import change_text
+from ..unit_texts import read_error
+from src.gimap.app.presentation.stage_text import change_text, one_shape_stage
 from src.gimap.app.presentation.task_runner import TaskRunner
 from src.gimap.app.presentation.theme import theme_manager
 
@@ -63,8 +64,8 @@ def _failure_text(message: str) -> str:
     """Why no stages were found, in the interface language: “too few frames”, or “<file>: <why it is no curve>”
     (the file name as it is)."""
     name, separator, reason = message.partition(": ")
-    if separator and tr(reason) != reason:
-        return f"{name}: {tr(reason)}"
+    if separator and read_error(reason) != reason:
+        return f"{name}: {read_error(reason)}"
     return tr(message)
 
 
@@ -247,7 +248,7 @@ class FitSeriesStagesMixin:
         else:
             ranges = ", ".join(f"{listed[first] + 1}–{listed[last] + 1}" for first, last in stages.ranges())
             text = (tr("{count} stages: frames {ranges}").format(count=stages.count, ranges=ranges) if stages.count > 1
-                    else tr("One stage: no change of course"))
+                    else one_shape_stage(stages))
             if stages.odd:
                 text += " · " + tr("odd frames: {frames}").format(frames=", ".join(str(listed[f.row] + 1) for f in stages.odd))
             self.stages_label.setToolTip("\n".join(change_text(change) for change in stages.stage_changes()))

@@ -45,9 +45,12 @@ class FrameWatch:
         """New frames seen that are still being written."""
         return len(self._last)
 
-    def take(self, entries: Iterable[FolderEntry], now: float | None = None) -> list[str]:
+    def take(self, entries: Iterable[FolderEntry], now: float | None = None, *, ordered: bool = False) -> list[str]:
         """The frames of this look that are completely written and were not taken before, in the look's order."""
         now = time.monotonic() if now is None else float(now)
+        # Before the first pulse is located, do not let an incomplete earlier
+        # reference slip behind an already complete sample in acquisition order.
+        blocked = False
         seen, taken = set(), []
         for entry in entries:
             seen.add(entry.path)
@@ -62,7 +65,8 @@ class FrameWatch:
                 whole = same and entry.stamp[0] > 0
             else:
                 whole = same and now - since >= INCOMPLETE_REST_S
-            if not whole:
+            if not whole or blocked:
+                blocked = ordered
                 self._last[entry.path] = (entry.stamp, since)
                 continue
             self._known.add(entry.path)

@@ -24,7 +24,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import QSignalBlocker, Qt
 from PyQt5.QtWidgets import QApplication, QDialog, QListWidgetItem
 
 from src.gimap.app.presentation.i18n import tr
@@ -35,12 +35,14 @@ from ..application import (
     FIT_PEAKS,
     FRAME_FORMATS,
     IMAGE_FORMATS,
+    NO_GEOMETRY,
     TEXT_FORMATS,
     BatchChoices,
     SeriesCorrection,
     fit_halves,
     output_names,
 )
+from .batch_conditions import FolderSettingsMixin
 from .batch_summary import BatchFolderMixin, Cost
 from .batch_texts import HALVES_FITTED, HALVES_NOTES, MODEL_LINES, SENT_GIWAXS, SENT_TO_FITTING
 from .views.batch_export_view import (
@@ -59,7 +61,7 @@ LoadSettings = Callable[[], Optional[tuple[str, list, Optional[BatchChoices]]]]
 TryFit = Callable[[BatchChoices, Callable[[str, str], None]], None]
 
 
-class BatchExportDialog(BatchFolderMixin, QDialog, BatchExportView):
+class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExportView):
     def __init__(
         self,
         *,
@@ -82,6 +84,7 @@ class BatchExportDialog(BatchFolderMixin, QDialog, BatchExportView):
         try_fit: Optional[TryFit] = None,
         speeds: Sequence[tuple[str, str]] = (),
         screen_scale: str = "",
+        fixed_pictures: Sequence[str] = (),
         halves: Optional[str] = None,
         frames_text: str = "",
         sum_size: int = 1,
@@ -95,6 +98,7 @@ class BatchExportDialog(BatchFolderMixin, QDialog, BatchExportView):
         carried: bool = False,
         reading: bool = False,
         no_geometry: bool = False,
+        folder_sources=None,
         parent=None,
     ):
         """``frames``: what the batch has to do, one for each request (a sum of N frames is one);
@@ -106,7 +110,9 @@ class BatchExportDialog(BatchFolderMixin, QDialog, BatchExportView):
         ``carried``: ``destination`` is the folder of a batch of other data. ``reading``: the frame on screen is
         being read again (Export waits until ``frame_shown`` says it is there)."""
         super().__init__(parent)
-        self._no_geometry = no_geometry  # no frame can have a geometry: nothing to export (the notes say why)
+        self._no_geometry = no_geometry
+        self.angle_fields = {}
+        self.resume_options = None
         self.setup_batch_export()
         self._sized = False
         self._stem = stem
@@ -144,6 +150,9 @@ class BatchExportDialog(BatchFolderMixin, QDialog, BatchExportView):
             self.image_scale_combo.addItem(tr(text), key)
         self.image_scale_combo.setCurrentIndex(max(0, self.image_scale_combo.findData(choices.image_scale)))
         self._screen_scale = screen_scale
+        self._fixed_pictures = fixed_pictures
+        self._previous_scale = choices.image_scale
+        self.image_scale_combo.currentIndexChanged.connect(self._scale_chosen)
         self._set_choices(choices)
         if gisaxs:  # the halves of the Cuts step; “both halves on |qy|” there is for looking: those of the last batch
             self.halves_combo.setCurrentIndex(max(0, self.halves_combo.findData(fit_halves(halves, choices.fit_halves))))
@@ -195,27 +204,49 @@ class BatchExportDialog(BatchFolderMixin, QDialog, BatchExportView):
         self._set_series(series)
         self.series_toggle.toggled.connect(self._toggle_series)
         self.normalize_check.toggled.connect(self._sync_series)
+        self.align_check.toggled.connect(self._sync)
+        self.normalize_check.toggled.connect(self._sync)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
         if for_fitting:
             for widget in (self.data_group, self.pictures_group, self.frames_group, self.fit_group):
                 widget.hide()
             self.setMinimumHeight(0)  # one group: as tall as it is (``fit_to_screen``), not a mostly empty window
+        elif no_geometry:
+            for widget in (self.data_group, self.fit_group, self.halves_group):
+                widget.hide()
+            self.series_toggle.setEnabled(not series.is_identity)
+            self.image_scale_label.setWordWrap(True)
+        if folder_sources:
+            self._folder_settings(folder_sources)
         self._sync()
 
     # -- choices in, choices out --------------------------------------------------------
 
+    @staticmethod
+    def geometry_warning(for_fitting: bool, series: SeriesCorrection) -> list[str]:
+        if for_fitting:
+            return [tr(NO_GEOMETRY)]
+        notes = [tr("Without geometry, select detector pictures or converted frames. "
+                    "Load a .poni or calibrate first for q data and fitting.")]
+        if not series.is_identity:
+            notes.append(tr("Turn off reference-peak corrections to export without geometry."))
+        return notes
+
     def _set_choices(self, choices: BatchChoices) -> None:
         self.every_spin.setValue(max(1, int(choices.every)))
         for key, check in self.output_checks.items():
-            check.setChecked(bool(getattr(choices, key)))
+            available = not self._no_geometry or key in ("detector_image", "frames")
+            if not available:
+                check.setEnabled(False)
+            check.setChecked(available and bool(getattr(choices, key)))
         for combo, value in ((self.text_format_combo, choices.text_format), (self.image_format_combo, choices.image_format),
                              (self.frame_format_combo, choices.frame_format), (self.fit_profile_combo, choices.fit_profile),
                              (self.fit_model_combo, choices.fit_model), (self.halves_combo, choices.fit_halves)):
             index = combo.findData(value)
             if index >= 0:
                 combo.setCurrentIndex(index)
-        kind = choices.fit
+        kind = FIT_NONE if self._no_geometry else choices.fit
         if (kind == FIT_PEAKS and (self._gisaxs or not self._fit_targets)) or (kind == FIT_MODEL and not self._gisaxs):
             kind = FIT_NONE
         {FIT_NONE: self.fit_none_radio, FIT_PEAKS: self.fit_peaks_radio, FIT_MODEL: self.fit_model_radio}[kind].setChecked(True)
@@ -384,7 +415,17 @@ class BatchExportDialog(BatchFolderMixin, QDialog, BatchExportView):
         label.setText(label.fontMetrics().elidedText(text, Qt.ElideMiddle, max(FILE_MIN_WIDTH, int(room))))
         label.setToolTip(text if label.text() != text else "")
 
+    def _scale_chosen(self, _index):
+        self._fixed_pictures = ()
+
     def _sync(self, *_args) -> None:
+        if self._fixed_pictures:
+            images = [name for name in ("detector_image", "q_map_image") if self.output_checks[name].isChecked()]
+            locked = images and all(name in self._fixed_pictures for name in images)
+            scale = "screen" if locked else self._previous_scale
+            if self.image_scale_combo.currentData() != scale:
+                with QSignalBlocker(self.image_scale_combo):
+                    self.image_scale_combo.setCurrentIndex(self.image_scale_combo.findData(scale))
         choices = self.choices()
         curves = self.chosen_curves()
         names = output_names(choices, batch=self._stem, frame=self._frame_stem, curve=curves[0] if curves else "region1",
@@ -425,13 +466,28 @@ class BatchExportDialog(BatchFolderMixin, QDialog, BatchExportView):
         self.fit_file_label.setText(tr("→ {table} (one row per frame) and {plot} (the values against frame)").format(
             table=names["fit"], plot=names["fit_plot"]))
         # the folder, and what it holds already; and the frame on screen, whose cut every frame gets, has been read
-        self.export_button.setEnabled(self._sync_folder(choices, curves) and not self.reading() and not self._no_geometry)
+        ready = self._sync_folder(choices, curves) and not self.reading()
+        if self._no_geometry:
+            ready = ready and choices.detector_only and self.series().is_identity
+        if self.angle_fields:
+            needed = not choices.detector_only or not self.series().is_identity
+            self.angle_group.setEnabled(needed)
+            for field in self.angle_fields.values():
+                field.setEnabled(not self.angle_defaults.isChecked())
+            ready = ready and (not needed or self._folder_settings_ready())
+        self.export_button.setEnabled(ready)
         pictures = self.output_checks["detector_image"].isChecked() or self.output_checks["q_map_image"].isChecked()
         self.image_scale_combo.setEnabled(pictures)
         self.image_scale_label.setText(
             tr("On screen: {scale}").format(scale=self._screen_scale)
             if self.image_scale_combo.currentData() == "screen" and self._screen_scale else "")
-        self.image_scale_label.setVisible(bool(self.image_scale_label.text()))  # no empty line in Pictures
+        if pictures and self._no_geometry:
+            if choices.image_scale == "screen":
+                hint = tr("Check the brightest frame first. Values outside these limits share the end colours.")
+            else:
+                hint = tr("To compare brightness, use the same limits for every frame.")
+            self.image_scale_label.setText((self.image_scale_label.text() + "\n" + hint).strip())
+        self.image_scale_label.setVisible(bool(self.image_scale_label.text()))
         count = self.frame_count()
         self.every_label.setText((tr("sum(s): {count} of {total}") if self._sum_size > 1 else tr("frame(s): {count} of {total}"))
                                  .format(count=count, total=self._frames))
@@ -459,10 +515,17 @@ class BatchExportDialog(BatchFolderMixin, QDialog, BatchExportView):
         loaded = self._load_settings()
         if loaded is None:
             return
-        settings_text, options, choices = loaded
+        settings_text, options, choices, *availability = loaded
+        if availability and self._no_geometry != availability[0]:
+            # Rebuild the groups for the new geometry without losing the destination or loaded choices.
+            self.resume_options = (choices or self.choices(), self.destination(), self.subfolder())
+            self.reject()
+            return
         self.settings_label.setText(settings_text)
         self._show_cut()  # another set-up: its cuts
         if choices is not None and not self._for_fitting:
+            self._fixed_pictures = ()
+            self.image_scale_combo.setCurrentIndex(max(0, self.image_scale_combo.findData(choices.image_scale)))
             self._set_choices(choices)
             self._set_curves(options, choices.curves)
         else:

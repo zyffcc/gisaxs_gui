@@ -212,14 +212,7 @@ def test_trainset_workflow_shell_is_owned_by_python_views() -> None:
 
     assert issubclass(TrainsetBuildPage, TrainsetPageView)
     assert "def _build(self)" not in source
-    assert {path.name for path in views.glob("*_view.py")} == {
-        "dataset_page_view.py",
-        "model_page_view.py",
-        "monitor_page_view.py",
-        "page_view.py",
-        "preview_page_view.py",
-        "run_page_view.py",
-    }
+    assert (views / "page_view.py").is_file()
 
 
 def test_application_shell_has_no_retired_trainset_host() -> None:

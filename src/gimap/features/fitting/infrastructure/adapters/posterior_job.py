@@ -278,10 +278,13 @@ def solution_row(solution, item, render_q, points=None) -> dict:
     q, y, sigma = (np.asarray(item[k], float) for k in ("q", "observed", "sigma"))
     points = points or fitted_points(q, y, sigma)
     fitted = evaluate(model, q)
-    used = np.isfinite(q) & np.isfinite(y) & (sigma > 0)
+    used = np.isfinite(q) & (q != 0) & np.isfinite(y) & np.isfinite(sigma) & (sigma > 0)
     if points.get("q_min") is not None:
         used &= np.abs(q) >= points["q_min"] * (1 - 1e-12)
-    residual = ((fitted - y) / sigma)[used]
+    # Resolution integration depends on the evaluation grid. For the residual
+    # table use precisely the q grid of the fit, not a crop of the display grid.
+    on_fit = fitted if used.all() else evaluate(model, q[used])
+    residual = (on_fit - y[used]) / sigma[used]
     flags = solution_flags(solution)
     first, second = fit_names.split_flags(flags)
     many = len(model.components) > 1
@@ -319,6 +322,8 @@ def solution_row(solution, item, render_q, points=None) -> dict:
         comparison_label=("BIC weight" if key == "bic_weight" else "Posterior probability of the composition and mode"),
         flags=list(flags), warnings=flag_sentences(first, many), more_warnings=flag_sentences(second, many),
         compared_by=(solution.extras or {}).get("compared_by"), ess=_number(solution.ess),
+        used_in_fit=used.tolist() if int(used.sum()) == points.get("fitted") else None,
+        fitted_intensity=on_fit.tolist(),
         native_q=(q * item["sign"]).tolist(), observed=y.tolist(), sigma=sigma.tolist(), native_fit=fitted.tolist(),
         display_q=(render_q * item["sign"]).tolist(), display_fit=evaluate(model, render_q).tolist())
 

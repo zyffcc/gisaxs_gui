@@ -40,6 +40,7 @@ from ..application import (
 from src.gimap.app.presentation.i18n import tr
 
 from . import preferences
+from .service_notice import DATA_NOTE
 
 GOAL_LABELS = {
     "peaks": "Peak table (q, d, FWHM, intensity)",
@@ -56,8 +57,6 @@ BRAINS = (
     (BACKEND_API, "Claude API — API key, billed per token"),
     (BACKEND_PROVIDER, "Other AI provider — DeepSeek, Qwen, OpenAI, Kimi, GLM, Gemini, Ollama … (Set Up AI…)"),
 )
-PRIVACY_NOTE = "Sent to the AI: the frame's status and reduced curves as numbers, never the detector file."
-"""What leaves the computer, after the brain's status on the same line (kept on screen)."""
 START_TIP = (
     "The AI operates the Analyze tools on this frame while you watch each step, then reports every result "
     "ticked above; what cannot be determined is reported with the reason (e.g. no signal above the noise)."
@@ -241,7 +240,7 @@ class AssistantStartDialog(QDialog):
     def set_status(self, ready: bool, text: str) -> None:
         """Whether the chosen brain can start, and what to tell the person about it."""
         self._ready = bool(ready)
-        self.credentials_label.setText(f"{text} — {tr(PRIVACY_NOTE)}" if text else tr(PRIVACY_NOTE))
+        self.credentials_label.setText(f"{text} — {tr(DATA_NOTE)}" if text else tr(DATA_NOTE))
         self._sync_start()
         if self.isVisible():  # a longer answer (e.g. where to find Claude Code) needs more height, not squeezed rows
             QTimer.singleShot(0, self._fit_height)

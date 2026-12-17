@@ -57,9 +57,11 @@ class MenuCommands:
     clear_recent: Command = None
     save_parameters: Command = None
     load_parameters: Command = None
+    reproduce_from_record: Command = None
     open_project: Command = None
     save_project: Command = None
     save_project_as: Command = None
+    close_project: Command = None
     quit: Command = None
     show_workspace: Optional[Callable[[str], object]] = None
     set_theme: Optional[Callable[[str], object]] = None
@@ -179,12 +181,16 @@ class MainMenuBar(QObject):
             self.recent_menu.aboutToShow.connect(self._fill_recent)
             self._submenus.append(self.recent_menu)
         menu.addSeparator()
+        self._add(menu, "reproduce_from_record", "Reproduce from Record…", c.reproduce_from_record,
+                  tip="Repeat a recorded reduction, fit or automatic analysis and compare the results")
         self._add(menu, "open_project", "Open &Project…", c.open_project, shortcut="Ctrl+Shift+P",
                   tip="Reopen a sample as it was left: the frames and set-up of Analyze, the curve and model of Fitting")
         self._add(menu, "save_project", "&Save Project", c.save_project, shortcut=QKeySequence.Save,
                   tip="Save what is open in Analyze and Fitting as a project (.gimap)")
         self._add(menu, "save_project_as", "Save Project &As…", c.save_project_as, shortcut="Ctrl+Shift+S",
                   tip="Save the project under another name")
+        self._add(menu, "close_project", "&Close Project", c.close_project,
+                  tip="Close the frames, curves, series and comparisons: every page as it starts (unsaved work is asked about)")
         menu.addSeparator()
         if c.load_parameters is not None or c.save_parameters is not None:
             parameters = self.parameters_menu = menu.addMenu("Fittin&g Parameters")

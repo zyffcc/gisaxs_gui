@@ -36,7 +36,7 @@ from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from typing import Optional, Sequence
 
-from ..application import GISAXS, AnalysisRequest, FrameRef
+from ..application import GISAXS, AnalysisRequest, FrameAnalysis, FrameRef
 from .frame_selection import ImportSelectionMixin
 from .frame_sequences import BatchGroups, BatchRequests, FrameNumbers, FrameSequence, SumGroups
 from .geometry_model import SECTION
@@ -45,11 +45,13 @@ MAX_SUM = 10000
 PIN_KEY = "pin_series_cuts"
 """Settings ▸ ``analyze.pin_series_cuts``: one cut for every frame of a series (on unless turned off)."""
 CUT_ROWS = "horizontal cut: rows {low}–{high} for every frame"
+CUT_ROWS_YONEDA = "horizontal cut: rows {low}–{high}, the Yoneda band of this frame, for every frame"
+CUT_ROWS_HORIZON = "horizontal cut: rows {low}–{high}, just above the sample horizon (no Yoneda band found), for every frame"
 CUT_EACH = "horizontal cut: found again in each frame"
 RING_Q = "I(χ) ring: q {low}–{high} Å⁻¹ for every frame"
 RING_EACH = "I(χ) ring: the strongest ring of each frame"
 CUT_BY_YOU = "cuts as set by you, the same for every frame"
-CUT_TEXTS = (CUT_ROWS, CUT_EACH, RING_Q, RING_EACH, CUT_BY_YOU)
+CUT_TEXTS = (CUT_ROWS, CUT_ROWS_YONEDA, CUT_ROWS_HORIZON, CUT_EACH, RING_Q, RING_EACH, CUT_BY_YOU)
 """The sentences of ``series_cut_text`` (rows: the pixel rows the band covers, both ends included, as the Cuts
 step counts them; ``series_cut`` keeps the edges of the band)."""
 BY_USER, BY_AUTOMATIC = "user", "automatic"
@@ -89,7 +91,7 @@ def with_cut(request: AnalysisRequest, cut: Optional[dict]) -> AnalysisRequest:
     named = {"series_cut": dict(cut)} if any(item.name == "series_cut" for item in fields(request)) else {}
     if cut.get("technique") == GISAXS:
         gisaxs, rows, columns = request.gisaxs, cut.get("horizontal_rows"), cut.get("vertical_columns")
-        if rows is not None and gisaxs.horizontal_row is None:
+        if rows is not None and gisaxs.horizontal_row is None and gisaxs.horizontal_qz is None:
             gisaxs = replace(gisaxs, horizontal_row=0.5 * (rows[0] + rows[1]))
         if columns is not None and gisaxs.vertical_column is None:
             gisaxs = replace(gisaxs, vertical_column=0.5 * (columns[0] + columns[1]))
@@ -178,6 +180,18 @@ class FramesModelMixin(ImportSelectionMixin):
         file its own time and size. Costs ``os.stat`` only."""
         return tuple(self._file_stamp(source) for source in dict.fromkeys([Path(path), *(Path(item[0]) for item in summed)]))
 
+    def analyze(self, request: AnalysisRequest, *, on_frame=None) -> FrameAnalysis:
+        """Thread-safe: reuses the frame already in memory when it is the requested one and its files are as
+        they were when it was read (a module file that arrived since, a file written again: read again)."""
+        stamp = self.files_stamp(request.path, request.summed_frames)
+        loaded = self.state.analysis
+        if loaded is not None and self._read_stamps.of(loaded, stamp) != stamp:
+            loaded = None
+        kwargs = {"on_frame": on_frame} if on_frame else {}
+        analysis = self._analyze_frame(request, loaded=loaded, **kwargs)
+        self._read_stamps.keep(analysis, stamp)
+        return analysis
+
     def shown_changed(self) -> bool:
         """The files of the frame held in memory changed since it was read (``analyze`` reads it again)."""
         analysis = self.state.analysis
@@ -265,7 +279,8 @@ class FramesModelMixin(ImportSelectionMixin):
         for candidate in files[position + 1 :]:
             if len(following) >= extra:
                 break
-            if (candidate.suffix.lower() != path.suffix.lower() or self.frame_count(candidate) > 1
+            if (candidate.parent != path.parent or candidate.suffix.lower() != path.suffix.lower()
+                    or self.frame_count(candidate) > 1
                     or not self.frame_is_imported(candidate, 0)):
                 break
             following.append((Path(candidate), 0))
@@ -285,9 +300,9 @@ class FramesModelMixin(ImportSelectionMixin):
         return self.frame_count(path) if usable is None else max(0, int(usable(path)))
 
     def _group_key(self, frame: FrameRef) -> tuple:
-        """Frames sum only with frames of the same kind: one multi-frame file, or one file type."""
+        """Frames sum only with frames of the same kind: one multi-frame file, or one file type in one folder."""
         path = Path(frame[0])
-        return path.suffix.lower(), source_key(path) if self.known_frame_count(path) > 1 else None
+        return path.parent, path.suffix.lower(), source_key(path) if self.known_frame_count(path) > 1 else None
 
     def _groups(
         self, frames: Sequence[FrameRef], *, keep_open_tail: bool = False
@@ -441,7 +456,7 @@ class FramesModelMixin(ImportSelectionMixin):
         if analysis.kind == GISAXS:
             settings = self.state.gisaxs
             return GISAXS, {
-                "horizontal_rows": _pair(markers.get("horizontal_band")) if settings.horizontal_row is None else None,
+                "horizontal_rows": _pair(markers.get("horizontal_band")) if settings.horizontal_row is None and settings.horizontal_qz is None else None,
                 "vertical_columns": _pair(markers.get("vertical_band")) if settings.vertical_column is None else None,
             }
         window = _pair(markers.get("chi_q_window")) if self.state.giwaxs.chi_q_window is None else None
@@ -472,9 +487,12 @@ class FramesModelMixin(ImportSelectionMixin):
                 return CUT_BY_YOU, {}
             if not self.pin_series_cuts:
                 return CUT_EACH, {}
-            curve = self.state.analysis.reduction.curve("horizontal")
+            reduction = self.state.analysis.reduction
+            curve = reduction.curve("horizontal")
             rows = band_rows((curve.region or {}).get("rows") if curve is not None else None, cuts["horizontal_rows"])
-            return CUT_ROWS, {"low": f"{rows[0]}", "high": f"{rows[1]}"}
+            source = (reduction.markers or {}).get("horizontal_source")
+            template = {"yoneda": CUT_ROWS_YONEDA, "horizon": CUT_ROWS_HORIZON}.get(source, CUT_ROWS)
+            return template, {"low": f"{rows[0]}", "high": f"{rows[1]}"}
         window = cuts["chi_q_window"]
         if window is None:
             return (CUT_BY_YOU, {}) if self.state.giwaxs.chi_q_window is not None else ("", {})

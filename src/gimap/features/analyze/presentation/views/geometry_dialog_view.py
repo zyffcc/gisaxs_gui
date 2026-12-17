@@ -15,6 +15,7 @@ from PyQt5.QtWidgets import (
 )
 
 from ..center_controls import make_center_step
+from .known_peak_view import build_known_peak_section
 
 PROFILE_NAME_WIDTH = 260
 """Room to read a detector profile name and its frame size."""
@@ -101,9 +102,16 @@ class GeometryDialogView:
         form.addRow("Beam centre x", self.center_x_spin)
         form.addRow("Beam centre y", self.center_y_spin)
         form.addRow("Centre step", self.center_step_spin)
-        form.addRow("Incidence angle αi", self.incidence_spin)
+        incidence = QHBoxLayout()
+        incidence.addWidget(self.incidence_spin, 1)
+        self.frame_incidence_label = QLabel(self)
+        self.frame_incidence_label.hide()
+        incidence.addWidget(self.frame_incidence_label)
+        form.addRow("Profile αi", incidence)
         form.addRow("Sample roll ψ", self.sample_roll_spin)
         layout.addLayout(form)
+        self.known_peak_section = build_known_peak_section(self, self)
+        layout.addWidget(self.known_peak_section)
         self.live_preview_check = QCheckBox("Live Preview", self)
         self.live_preview_check.setObjectName("analyzeGeometryLivePreview")
         self.live_preview_check.setToolTip(

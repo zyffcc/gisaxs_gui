@@ -118,6 +118,19 @@ def test_the_x_window_starts_on_the_line_that_changes_also_in_a_short_series(row
         assert _growing(rows, seed=seed).most_changing_x() == pytest.approx(1.7, abs=0.03), (rows, seed)
 
 
+@pytest.mark.parametrize("rows", [4, 20])
+def test_the_first_peak_window_holds_the_growing_line_with_background_on_both_sides(rows: int) -> None:
+    """11 points about the line (σ = 0.02, grid 0.005): enough for the peak's position, width, area and height
+    in every frame where the line shows; centred on its maximum, so the centroid lies at the line."""
+    series = _growing(rows, noise=0.2)
+    low, high = series.default_window()
+    inside = (series.x >= low) & (series.x <= high)
+    assert inside.sum() == 11 and low < 1.7 < high
+    track = track_peak(series, low, high)
+    assert np.isfinite(track.position[1:]).all()
+    assert track.position[-1] == pytest.approx(1.7, abs=0.005)
+
+
 # -- the halves of a signed cut ---------------------------------------------------------------------------------------
 
 
@@ -590,6 +603,93 @@ def test_a_frame_range_is_said_and_ends_with_the_list(tmp_path: Path) -> None:
         _close(page)
 
 
+def test_empty_peak_window_explains_the_limit_and_can_be_edited(tmp_path: Path, monkeypatch) -> None:
+    from PyQt5.QtWidgets import QDialogButtonBox
+    from src.gimap.features.analyze.presentation.bindings.series_pick import PeakWindowDialog
+
+    page, _paths = _giwaxs_page(tmp_path, 3)
+    try:
+        _build(page, 3)
+        x = page._series_map.x
+        page._series_pick_q(x[10], x[12])
+        page.series_trace_combo.setCurrentIndex(page.series_trace_combo.findData("height"))
+        plot = page.series_trace_plot
+        assert plot.figure_state()["curves"] == []
+        assert "0/3 frames" in plot.title_label.text()
+        assert "3 usable points" in plot.empty_overlay.text and "at least 5" in plot.empty_overlay.text
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *_a, **_k: pytest.fail("nothing to save")))
+        for save in (page.export_series_trace_table, page.export_series_track, page.export_series_trace_figure):
+            assert save() is None
+            assert "at least 5" in page.status_text()
+        assert page._series_q == (x[10], x[12])
+
+        def edit(dialog):
+            ok = dialog.buttons.button(QDialogButtonBox.Ok)
+            assert not ok.isEnabled()
+            from PyQt5.QtCore import Qt
+            from PyQt5.QtTest import QTest
+            for field in (dialog.low_edit, dialog.high_edit):
+                QTest.mouseDClick(field, Qt.LeftButton)
+                assert field.selectedText() == field.text()
+            for low in ("", "2", "NaN", "1.0,5"):
+                dialog.low_edit.setText(low)
+                dialog.high_edit.setText("1.2")
+                assert not ok.isEnabled()
+            dialog.low_edit.setText("1,0")
+            assert ok.isEnabled()
+            return dialog.Accepted
+
+        monkeypatch.setattr(PeakWindowDialog, "exec_", edit)
+        page.series_peak_window_button.click()
+        assert page._series_q == (1., 1.2)
+        assert "3/3 frames" in plot.title_label.text() and plot.has_curves()
+        menu = plot.more_button.menu()
+        for _ in range(2):
+            menu.aboutToShow.emit()
+            assert menu.actions().count(page.series_export_trace_data_action) == 1
+            assert menu.actions().count(page.series_export_track_action) == 1
+        table = page.export_series_trace_table(tmp_path / "height.csv")
+        record = json.loads(table.with_suffix(".json").read_text())
+        assert record["window"] == [1, 1.2] and record["edge_points"] == 3 and record["minimum_points"] == 5
+        assert plot.empty_overlay.label.isHidden()
+        page.series_trace_combo.setCurrentIndex(page.series_trace_combo.findData("intensity"))
+        assert page.series_peak_window_button.isHidden()
+    finally:
+        _close(page)
+
+
+def test_one_peak_is_visible_and_a_flat_window_explains_the_missing_result(tmp_path: Path, monkeypatch) -> None:
+    from dataclasses import replace
+    from src.gimap.features.analyze.infrastructure.adapters import figures
+
+    page, _paths = _giwaxs_page(tmp_path, 3)
+    try:
+        _build(page, 3)
+        series = page._series_map
+        values = np.ones_like(series.image)
+        page._series_map = replace(series, image=values)
+        page._series_pick_q(1., 1.2)
+        page.series_trace_combo.setCurrentIndex(page.series_trace_combo.findData("height"))
+        plot = page.series_trace_plot
+        assert "above background" in plot.empty_overlay.text and not plot.has_curves()
+        values[1] = series.image[1]
+        values[2] = np.nan
+        page._series_redraw_trace()
+        assert "1/3 frames" in plot.title_label.text() and plot._source_markers == [True]
+        assert np.isfinite(plot.figure_state()["curves"][0][2]).tolist() == [False, True, False]
+        table = page.export_series_track(tmp_path / "peaks.csv")
+        record = json.loads(table.with_suffix(".json").read_text())
+        assert record["minimum_points"] == 5 and record["valid_points"][0] > 5 and record["valid_points"][2] == 0
+        captured = []
+        monkeypatch.setattr(figures, "save_figure", lambda fig, path: captured.append(fig) or path)
+        page.view_model.figures = figures.MatplotlibFigureWriter()
+        page.export_series_trace_figure(tmp_path / "one.png")
+        line = captured[0].axes[0].lines[0]
+        assert line.get_marker() == "o" and np.isfinite(line.get_ydata()).sum() == 1
+    finally:
+        _close(page)
+
+
 def test_a_trace_window_without_a_measured_point_says_so_and_is_not_saved(tmp_path: Path, monkeypatch) -> None:
     page, _paths = _giwaxs_page(tmp_path, 3)
     try:
@@ -706,7 +806,8 @@ def test_a_gisaxs_map_is_stacked_in_the_halves_chosen_and_says_so(tmp_path: Path
         assert asked[-1] == ("Export Series Map", "film_horizontal_mean_map.csv") and written.name == asked[-1][1]
         lines = written.read_text(encoding="utf-8").splitlines()
         assert "# halves: mean of both halves on |qy| (a point of one half alone where the other has none)" in lines
-        assert "# cut of the series: horizontal cut: rows 202-206 for every frame" in lines  # the pixel rows of the band
+        # the pixel rows of the band, and where they came from
+        assert "# cut of the series: horizontal cut: rows 202-206, the Yoneda band of this frame, for every frame" in lines
         assert next(line for line in lines if not line.startswith("#")).startswith("frame \\ |qy| (1/A),")
         both = combo.findData("both")
         combo.setCurrentIndex(both)
@@ -818,6 +919,62 @@ def test_the_card_offers_what_it_asks_for(tmp_path: Path, monkeypatch) -> None:
         _close(page)
 
 
+def test_single_click_on_heatmap_selects_row_without_moving_q_band(tmp_path: Path) -> None:
+    from PyQt5.QtCore import QPointF, Qt
+    from PyQt5.QtTest import QTest
+
+    page, _paths = _giwaxs_page(tmp_path, 6)
+    try:
+        page.resize(1096, 772)
+        page.show()
+        page.show_right("series")
+        _build(page, 6)
+        page._series_pick_row(0.5)
+        view = page.series_map_view
+        _app().processEvents()
+        low, high = view.vertical_band.getRegion()
+        x = (low + high) / 2
+
+        def click(y):
+            scene = view.view_box.mapViewToScene(QPointF(x, y))
+            pos = view.graphics.mapFromScene(scene)
+            assert view.graphics.viewport().rect().contains(pos)
+            QTest.mouseClick(view.graphics.viewport(), Qt.LeftButton, pos=pos)
+            _app().processEvents()
+
+        click(2.5)
+        assert page._series_row == 2
+        assert view.horizontal_band.getRegion() == (2, 3)
+        assert view.vertical_band.getRegion() == (low, high)
+        assert not page._series_follow_timer.isActive()
+
+        # Drag across the q window over a different row. It must not be a click.
+        from PyQt5.QtCore import QEvent, QPoint
+        from tests.test_components_polish import _mouse
+
+        viewport = view.graphics.viewport()
+        start = view.graphics.mapFromScene(view.view_box.mapViewToScene(QPointF(x, 4.5)))
+        end = start + QPoint(24, 0)
+        _mouse(viewport, QEvent.MouseMove, start)
+        _mouse(viewport, QEvent.MouseButtonPress, start, Qt.LeftButton, Qt.LeftButton)
+        _mouse(viewport, QEvent.MouseMove, end, buttons=Qt.LeftButton)
+        _mouse(viewport, QEvent.MouseButtonRelease, end, Qt.LeftButton)
+        _app().processEvents()
+        assert page._series_row == 2
+        assert view.vertical_band.getRegion() != (low, high)
+        view.view_box.setYRange(-1, 7, padding=0)
+        _app().processEvents()
+        click(-.5)
+        assert page._series_row == 2
+        page.series_follow_check.setChecked(True)
+        click(4.5)
+        _wait(page, lambda: page.file_list.currentRow() == 4)
+        _done(page)
+        assert page.view_model.state.analysis.path.name == "film_04.tif"
+    finally:
+        _close(page)
+
+
 def test_a_picked_row_is_shown_in_analyze_when_that_is_asked_for(tmp_path: Path) -> None:
     page, _paths = _giwaxs_page(tmp_path, 4)
     try:
@@ -827,6 +984,11 @@ def test_a_picked_row_is_shown_in_analyze_when_that_is_asked_for(tmp_path: Path)
         page.series_map_view.positionClicked.emit(1.0, 2.5)  # a click on the third row
         _app().processEvents()
         assert page._series_row == 2 and page.file_list.currentRow() == 0 and not page._series_follow_timer.isActive()
+        assert page.series_selection_label.text() == "Map frame 3 · Image frame 1"
+        assert page.series_open_button.text() == "Show frame 3"
+        page.series_open_button.click()
+        _done(page)
+        assert page.series_selection_label.text() == "Map frame 3 · Image frame 3"
         page.series_follow_check.setChecked(True)
         page.series_map_view.positionClicked.emit(1.0, 3.5)
         assert page._series_follow_timer.isActive()  # not at once: dragging the band reads no frame
@@ -949,3 +1111,68 @@ def test_every_text_of_the_series_tab_has_its_chinese() -> None:
         assert sorted(text for text in words if translate(text, "zh") is None) == []
     finally:
         _close(page)
+
+
+def test_removing_a_file_drops_a_map_of_summed_rows_and_the_header_says_step_and_background(monkeypatch, tmp_path):
+    """Summed rows can hold frames of the removed file whatever their first frame: the map goes, said once. A series
+    export says its sampling step and whether a background frame was subtracted."""
+    from types import SimpleNamespace
+    from src.gimap.features.analyze.application.series_map import series_header
+    from src.gimap.features.analyze.presentation.bindings import series as series_bindings
+    from tests.test_analyze_workspace import _app, _context, _page
+
+    _app()
+    page = _page(_context())
+    said = []
+    monkeypatch.setattr(series_bindings, "show_toast", lambda _parent, text, **_kw: said.append(text))
+    try:
+        page._series_map = SimpleNamespace(facts=[SimpleNamespace(group=2), SimpleNamespace(group=2)])
+        page._series_built = {"group": 2}
+        page._series_drop_file(tmp_path / "gone.tif")
+        assert page._series_map is None and said == ["File removed. Build Map again to regroup the remaining frames."]
+    finally:
+        page.dispose()
+        page.close()
+    facts = [SimpleNamespace(group=1, summed=1, number=n, header_checks=(), incomplete=False) for n in (1, 3)]
+    built = {"name": "run", "listed": 4, "every": 2,
+             "settings": {"corrections": {"background_path": "/x/empty_cell.tif", "background_scale": 0.5}}}
+    series = SimpleNamespace(built_with=built, curve="radial", title="", facts=facts, rows=2, times=None,
+                             view="mean", halves=None)
+    monkeypatch.setattr("src.gimap.features.analyze.application.series_map.view_words", lambda _s: "")
+    lines = series_header(series)
+    assert "sampling step: 2 (frames; 1: every one)" in lines
+    assert "background frame: empty_cell.tif subtracted, scale 0.5" in lines
+    built["settings"] = {"corrections": {}}
+    assert "background frame: none subtracted" in series_header(series)
+
+
+def test_the_default_peak_window_is_said_and_a_chosen_one_survives_a_rebuild(tmp_path: Path) -> None:
+    """The default window lies where the last frames change most: a peak that moved there from elsewhere is not in it
+    in the early frames, so a peak trace says so (title and status). A window the person chose stays when the map
+    is built again on the same axis (as after Batch Export)."""
+    page, _paths = _giwaxs_page(tmp_path, 3)
+    try:
+        _build(page, 3)
+        assert page._series_q_chosen is False
+        page.series_trace_combo.setCurrentIndex(page.series_trace_combo.findData("position"))
+        assert "where the last frames change most" in page.series_trace_plot.title_label.text()
+        assert page.status_text().startswith("The peak window is where the last frames change most.")
+        x = page._series_map.x
+        page._series_pick_q(x[5], x[40])  # chosen by the person (a drag on the map, Window…)
+        assert "where the last frames change most" not in page.series_trace_plot.title_label.text()
+        page._show_series_map(keep_view=False)  # built again, as after a Batch Export
+        assert page._series_q == (x[5], x[40]) and page._series_q_chosen is True
+        page._reset_series()
+        assert page._series_q_chosen is False
+    finally:
+        _close(page)
+
+
+def test_the_trace_readout_reads_the_measured_point_of_a_frame_and_names_its_file():
+    from src.gimap.app.presentation.components.curve_plot_readout import PointReadout
+
+    readout = PointReadout([("height", np.array([1.0, 2.0, 3.0, 4.0]), np.array([10.0, np.nan, 30.0, 40.0]))],
+                           [np.array(["a_001.tif", "a_002.tif", "a_003.tif", "a_004.tif"], dtype=object)])
+    assert readout.text(3.2, "frame", "", "height", "counts", log_y=False) == "frame = 3 · height = 30 counts\na_003.tif"
+    assert readout.text(2.1, "frame", "", "height", "counts", log_y=False) == "No measured point here"  # no peak
+    assert readout.text(9.0, "frame", "", "height", "counts", log_y=False) == "No measured point here"

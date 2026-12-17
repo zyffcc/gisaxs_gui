@@ -79,14 +79,16 @@ class FitSeriesListingMixin:
 
     def _accept_listing(self, result, read, *, again, recursive, unit):
         paths, pattern, below, self._below, items = result
-        if not again and paths == self.paths:  # the same curves (the field only lost the focus): nothing changes
+        if not again and paths and paths == self.paths:  # the same curves (the field only lost the focus): nothing changes
             self._listing = (self.pattern_edit.text(), self.subfolders_check.isChecked())
+            self._say_listed()  # (not “Listing and previewing …” any longer)
             return bool(self.paths)
         if not again and not self._may_drop_results():  # the fits stay, and with them the curves as they are listed
             self.pattern_edit.setText(self._listing[0])
             self.subfolders_check.blockSignals(True)
             self.subfolders_check.setChecked(self._listing[1])
             self.subfolders_check.blockSignals(False)
+            self._say_listed()
             return bool(self.paths)
         self.pattern_edit.setText(pattern)
         self._frame_items = items
@@ -115,20 +117,44 @@ class FitSeriesListingMixin:
         if not self.paths:
             self._clear_frame()  # not the first frame of the curves listed before
             if self._below:
+                self.frame_plot.set_empty_text(
+                    "Several folders have curves. Choose one or tick “Also in subfolders”.")
                 self._status(lambda places=self._below: trf(
                     "No curves here, but in {places}: choose one of them, or tick “Also in subfolders”.", places=places), "warning")
             else:
+                self.frame_plot.set_empty_text(
+                    "No matching files. Use Import Curves… to pick files, or change Files to match their names "
+                    "(e.g. sample_*.dat) and press Enter.")
                 self._status(lambda pattern=self.pattern_edit.text(), folder=self.folder: tr(
                     "No curves matching {pattern} in {folder}.").format(pattern=pattern, folder=folder), "warning")
-        elif self._below:
+        else:
+            self._say_listed()
+        self.refresh()  # the halves these curves were sent with (read with the first frame)
+        return bool(self.paths)
+
+    def _say_listed(self) -> None:
+        """The status line once the curves are listed: how many, and where."""
+        if not self.paths:
+            return
+        if self._below:
             self._status(lambda count=len(self.paths), place=self._below: trf(
                 "{count} curves listed, in {place} of the chosen folder.", count=count, place=place))
         elif self.frames_mode():
             self._status(lambda count=len(self.paths): trf(FRAMES_LISTED, count=count))
         else:
             self._status(lambda count=len(self.paths): tr("{count} curves listed.").format(count=count))
-        self.refresh()  # the halves these curves were sent with (read with the first frame)
-        return bool(self.paths)
+
+    def _show_listing_state(self, listed, failed):
+        # The rail and the chip say it (the folders it takes: Choose Folder…'s tooltip, ``CURVES_HINT``).
+        if not self.paths:
+            hint = tr("Choose the folder of the curves") if not self.folder else (
+                tr("Listing files…") if self._listing_busy else tr("Check the folder and file pattern"))
+            self.step_rail.set_state("curves", "pending", hint)
+        elif failed:
+            self.step_rail.set_state("curves", "warn", trf("{n} selected · {failed} unreadable", n=len(listed), failed=failed))
+        else:
+            self.step_rail.set_state("curves", "ok", tr("{listed} of {total} curves").format(
+                listed=len(listed), total=len(self.paths)))
 
     def _listed(self) -> list[int]:
         """The frames to fit (indices into ``paths``): first to last, every n-th."""

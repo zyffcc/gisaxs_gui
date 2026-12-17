@@ -231,7 +231,7 @@ def test_the_results_name_a_searched_calibration_with_its_path_and_where_it_lies
 
 
 def test_giwaxs_results_point_to_the_searched_calibration_after_the_summary(zh) -> None:
-    """The note after the GIWAXS report controls points to the full calibration path under Geometry."""
+    """Details: the note after the summary points to the full calibration path under Geometry, which follows it."""
     _app()
     apply_language(DEFAULT_LANGUAGE)
     analysed = {**_geometry_report(_searched_decision()), "procedure": "giwaxs", "peaks": [], "rings": []}
@@ -243,8 +243,8 @@ def test_giwaxs_results_point_to_the_searched_calibration_after_the_summary(zh) 
                             "(Pilatus1M_long_name_00001.poni): see Geometry below.")
     detail = panel.findChild(QLabel, "guidedSearchedCalibration")
     assert detail is not None
-    layout = panel.layout()
-    assert 0 <= layout.indexOf(panel.report_view) < layout.indexOf(above) < layout.indexOf(detail)
+    layout = panel.more.content_layout  # Details
+    assert 0 <= layout.indexOf(above) < layout.indexOf(detail) < layout.indexOf(panel.report_view)
     apply_language("zh")
     panel.refresh_language()
     above = panel.findChild(QLabel, "guidedSearchedAbove")

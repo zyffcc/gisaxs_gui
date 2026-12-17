@@ -30,7 +30,7 @@ from src.gimap.shared.numbers import format_number
 from ..application import bound_phrases, probability
 from ..application.gisaxs_choice import composition_modes, displayed_estimate, model_probability, weight_text
 from ..application.pipeline_report import FLAG_WORDS
-from ..application.report_numbers import peak_value
+from ..application.report_numbers import gisaxs_chi2, peak_value
 from .guided_text import ScaledPixmapLabel, label
 from .guided_words import words
 
@@ -73,8 +73,7 @@ def method_text(peak: dict, report: dict) -> str:
 
 class _Values(QWidget):
     """Name–value pairs in two columns, or in one when the panel is too narrow for two (the widgets are
-    replaced for every row shown). The width is the panel's: the pairs never push it wider (a value and its
-    error stay on one line, so two columns of them were wider than the Results tab of a 1280-px window)."""
+    replaced for every row shown). Long intervals wrap within the available width."""
 
     def __init__(self, parent: QWidget):
         super().__init__(parent)
@@ -99,7 +98,6 @@ class _Values(QWidget):
             key = label(tr(name), self, role="muted")
             key.setMinimumWidth(min(key.sizeHint().width(), NAME_WIDTH))  # wrapped, never a character per line
             shown = label(str(value), self)
-            shown.setWordWrap(False)  # a number and its error on one line; the names wrap
             shown.setTextInteractionFlags(Qt.TextSelectableByMouse)
             self._cells.append((key, shown))
         self._arrange(self._fitting_columns())
@@ -110,8 +108,10 @@ class _Values(QWidget):
         if not half:
             return 2
         columns = (self._cells[:half], self._cells[half:])
-        needed = sum(max((max(cell[part].minimumSizeHint().width(), cell[part].minimumWidth()) for cell in column),
-                         default=0) for column in columns for part in (0, 1))
+        # Do not choose two columns just because each value could wrap to one word per line.
+        needed = sum(max((max(key.minimumSizeHint().width(), key.minimumWidth()) for key, _ in column), default=0)
+                     + max((value.fontMetrics().horizontalAdvance(value.text()) for _, value in column), default=0)
+                     for column in columns)
         return 2 if needed + 3 * self.grid.horizontalSpacing() <= self.width() else 1
 
     def _arrange(self, columns: int) -> None:
@@ -193,7 +193,7 @@ class PeakDetails(QWidget):
             ("fit window", "—" if not fit.get("window") else
              f"{format_number(fit['window'][0])}–{format_number(fit['window'][1])} Å⁻¹"),
             ("crystallite size", size_text),
-            ("out-of-plane / in-plane", format_number(peak.get("ratio_out_in"), peak.get("ratio_out_in_err"))),
+            ("Net sector means (OOP/IP)", format_number(peak.get("ratio_out_in"), peak.get("ratio_out_in_err"))),
         ]
         self.values.set_values(pairs)
         caveat = str(peak.get("caveat") or "")
@@ -297,7 +297,7 @@ class SolutionDetails(QWidget):
             pairs.append((weight_name, weight_text(weight)))
             if multiple:
                 pairs.append(("this solution", weight_text(probability(solution))))
-        pairs += [("χ²ᵣ", format_number(solution.get("chi2")) + over), ("log RMSE", format_number(solution.get("log_rmse"))),
+        pairs += [("χ²ᵣ", gisaxs_chi2(solution.get("chi2")) + over), ("log RMSE", format_number(solution.get("log_rmse"))),
                   ("converged", tr("yes") if solution.get("converged", True) else tr("no")),
                   ("time", "—" if solution.get("seconds") is None else f"{solution['seconds']:.1f} s")]
         for name, stat in (solution.get("posterior_summary") or {}).items():

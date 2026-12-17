@@ -255,15 +255,16 @@ def find_stages(q, image, *, q_range: Optional[Sequence[float]] = None, shape_on
                 most: int = MOST, shortest: int = SHORTEST, gain: float = GAIN,
                 data: Optional[Comparable] = None) -> SeriesStages:
     """Odd frames, main components, stages (1 … ``most``) and what changes, for a series of curves."""
-    image = np.asarray(image, dtype=float)
+    image = np.asarray(image)
     if image.shape[0] < 3:
         raise ValueError("At least three frames are needed to find stages.")
     data = data or comparable(q, image, q_range=q_range, shape_only=shape_only)
+    image = np.asarray(image, dtype=float)
     odd: tuple[OddFrame, ...] = odd_frames(data)
     odd_rows = {frame.row for frame in odd}
     kept = np.array([row for row in range(image.shape[0]) if row not in odd_rows], dtype=int)
     if kept.size < 3:
-        kept, odd = np.arange(image.shape[0]), ()
+        raise ValueError(f"At least {shortest} frames besides the odd ones are needed to find stages.")
     parts = principal(data.x, kept)
     parts = oriented(parts, kept)
     block = max(1, math.ceil(kept.size / MAX_ROWS))

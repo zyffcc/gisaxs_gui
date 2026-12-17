@@ -17,7 +17,8 @@ from __future__ import annotations
 import csv
 import io
 import math
-from dataclasses import dataclass, field
+from collections import Counter
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 from .client import ClientResult, number
@@ -51,6 +52,22 @@ class ComparedScan:
     choices: dict = field(default_factory=dict)
     """The user's choice of solution per window (``ClientResult`` keys), as on the main screen."""
 
+    report_unmatched: bool = False
+    poor_windows: int = 0
+
+    @property
+    def extra_times(self) -> tuple:
+        return tuple(w.time_s for w in self.result.windows if w.on_demand)
+
+    @property
+    def has_deposition_time(self) -> bool:
+        solved = [w for w in self.result.windows if w.labels() and not w.on_demand]
+        if not solved or any(w.since_onset_s is None for w in solved):
+            return False
+        # The package rounds each relative time to milliseconds.
+        starts = [w.time_s - w.since_onset_s for w in solved]
+        return max(starts) - min(starts) <= .001 + 1e-9
+
     @property
     def folder(self):
         return self.result.folder
@@ -60,6 +77,27 @@ def default_name(result: ClientResult) -> str:
     """The scan and the substrate (``scan · PEO``), or the folder's name."""
     scan = result.scan.removeprefix("gui_") or result.folder.parent.name or result.folder.name
     return f"{scan} · {result.substrate}" if result.substrate else scan
+
+
+def distinct_names(scans) -> list:
+    """Keep distinct labels and qualify duplicate labels by result folder, then position if necessary."""
+    scans = list(scans)
+    labels = [s.name.strip() or default_name(s.result) for s in scans]
+    counts = Counter(name.casefold() for name in labels)
+    used = set(counts)
+    result = []
+    for scan, label in zip(scans, labels):
+        if counts[label.casefold()] > 1:
+            folder = scan.folder
+            origin = folder.parent.name if folder.name.startswith("iampred-") else folder.name
+            base = label = f"{origin} · {label}"
+            number = 1
+            while label.casefold() in used:
+                number += 1
+                label = f"{base} ({number})"
+            used.add(label.casefold())
+        result.append(replace(scan, name=label) if label != scan.name else scan)
+    return result
 
 
 def report_readings(text: str) -> dict:
@@ -85,17 +123,19 @@ def report_readings(text: str) -> dict:
 
 def _x(window, axis: str) -> Optional[float]:
     if axis == "time":
-        return window.since_onset_s if window.since_onset_s is not None else window.time_s
+        return window.since_onset_s
     return window.nominal_nm
 
 
 def series(scan: ComparedScan, key: str, axis: str = "nominal") -> tuple:
     """(x, values) of one quantity of one scan, in time order; a window without the quantity is left out."""
     xs, ys = [], []
+    if axis == "time" and not scan.has_deposition_time:
+        return xs, ys
     if dict((k, s) for k, _n, _u, s in CURVES).get(key) == READ:
-        onset = _onset(scan.result)
+        relative = {w.time_s: w.since_onset_s for w in scan.result.windows if not w.on_demand}
         for time_s, nominal, value in scan.readings.get(key, ()):
-            x = nominal if axis == "nominal" else (time_s - onset if onset is not None else time_s)
+            x = nominal if axis == "nominal" else relative.get(time_s)
             if x is not None:
                 xs.append(x)
                 ys.append(value)
@@ -110,14 +150,6 @@ def series(scan: ComparedScan, key: str, axis: str = "nominal") -> tuple:
             xs.append(x)
             ys.append(value)
     return xs, ys
-
-
-def _onset(result: ClientResult) -> Optional[float]:
-    """The time of the onset (time minus time since the onset of a window that has both)."""
-    for window in result.windows:
-        if window.since_onset_s is not None:
-            return window.time_s - window.since_onset_s
-    return None
 
 
 def curves(scans) -> list:
@@ -161,9 +193,28 @@ def growth_rows(scans) -> list:
     return rows
 
 
+def _warnings(scans, axis=None) -> str:
+    lines = []
+    for scan in scans:
+        if times := scan.extra_times:
+            seconds = ", ".join(str(t) for t in times)
+            lines.append(f"# {scan.name}: excluded {len(times)} on-demand windows (scan time in s: {seconds}). "
+                         "See on_demand.csv in the individual scan export.\n")
+        if axis == "time" and not scan.has_deposition_time:
+            lines.append(f"# {scan.name}: missing or inconsistent deposition times, time curves omitted. "
+                         "Check the nominal deposit separately.\n")
+        if scan.report_unmatched:
+            lines.append(f"# {scan.name}: unmatched original report, direct readings omitted.\n")
+        if scan.poor_windows:
+            lines.append(f"# {scan.name}: poor fits in {scan.poor_windows} original windows. "
+                         "Manual choices have not been reassessed.\n")
+    return "".join(lines)
+
+
 def compare_csv(scans, axis: str = "nominal") -> str:
     """Every curve of every scan as rows (scan, quantity, unit, source, x, value), after ``#`` lines that say where
     each scan's values come from."""
+    scans = distinct_names(scans)
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
     out.write("# GIMaP Sputter ▸ Compare Scans: values of the analysis package side by side; GIMaP computes none.\n")
@@ -173,6 +224,7 @@ def compare_csv(scans, axis: str = "nominal") -> str:
                   f"substrate {result.substrate}; model family {result.family}; mode {result.mode}\n")
     out.write("# model: the solution shown of each window (the user's choice, else the default); reading: the "
               "package's report.csv, values read from the data\n")
+    out.write(_warnings(scans, axis))
     label = dict(AXES)[axis]
     writer.writerow(["scan", "quantity", "unit", "source", label, "value"])
     for scan in scans:
@@ -183,10 +235,14 @@ def compare_csv(scans, axis: str = "nominal") -> str:
 
 
 def growth_csv(scans) -> str:
+    scans = distinct_names(scans)
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
     out.write("# GIMaP Sputter ▸ Compare Scans: growth descriptors of the analysis package (process analysis of each "
               "result); metal amounts in nm as the package gives them\n")
+    for scan in scans:
+        out.write(f"# {scan.name}: folder {scan.folder}\n")
+    out.write(_warnings(scans))
     writer.writerow(["quantity", "unit", *(scan.name for scan in scans)])
     for name, texts in info_rows(scans):
         writer.writerow([name, "", *texts])
@@ -200,5 +256,5 @@ def _plain(value) -> str:
 
 
 __all__ = ["AXES", "COMPARE_TEMPLATES", "CURVES", "CURVE_NAMES", "ComparedScan", "INFO_ROWS", "NO_SCAN", "READ",
-           "STAGE_ROW", "compare_csv", "curves", "default_name", "growth_csv", "growth_rows", "info_rows", "report_readings",
+           "STAGE_ROW", "compare_csv", "curves", "default_name", "distinct_names", "growth_csv", "growth_rows", "info_rows", "report_readings",
            "series"]

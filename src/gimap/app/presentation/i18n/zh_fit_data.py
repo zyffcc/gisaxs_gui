@@ -3,6 +3,28 @@ solution, the stages of Predict parameters and what Stop keeps, where refined va
 the fits, Save Plot with residuals, and Undo / Redo that say what they did (``fitting/presentation/single/``)."""
 
 FIT_DATA_ZH = {
+    "{name} · Starting model from {previous}": "{name} · 初始模型沿用 {previous}",
+    "Cancelled. Still showing {name}.": "已取消。当前仍显示 {name}。",
+    "starting model": "初始模型",
+    "{points} points in range": "拟合范围内 {points} 个点",
+    "Starting model · {model}": "初始模型 · {model}",
+    "Check the particle shape, then go to Fit to choose a method.": "先核对粒子形状，再点第 3 步“拟合”选择方法。",
+    "Open one curve with q and intensity (optional σ), or send a cut from Analyze": "打开一条有 q 和强度的曲线（σ 可选），也可从分析页发送切线",
+    "Open a curve (q, I, σ) or drop a file here. σ is optional.\nFrom Analyze, choose Send to Fitting.":
+        "打开曲线或将文件拖到这里。需要 q 和强度 I，σ 可选。\n在分析页也可以选择“发送到拟合”。",
+    "Drag one curve here, or use Import Curves… for several files. A curve needs q and intensity. Uncertainty σ is optional.":
+        "把单个文件拖到这里。多个文件请点“导入曲线…”。曲线需要 q 和强度，误差 σ 可选。",
+    "Choose a model after opening a curve": "打开曲线后选择模型",
+    "Change q unit…": "更改 q 单位…",
+    "Which unit does the file use for q?": "文件里的 q 用什么单位？",
+    "No unit in the file. The q values run from {low} to {high}.": "文件没有注明单位。原始 q 值从 {low} 到 {high}。",
+    "Check the original export settings. Choosing the wrong unit changes sizes by a factor of ten. This choice applies only to this curve.":
+        "请查看原始导出设置。选错单位会让尺寸相差 10 倍。这个选择只对当前曲线生效。",
+    "Use Å⁻¹ (1/Å)": "使用 Å⁻¹（1/Å）",
+    "Use nm⁻¹ (1/nm)": "使用 nm⁻¹（1/nm）",
+    "chosen for this curve": "为当前曲线手动选择",
+    "Choose the q unit to continue": "选择 q 单位后继续",
+    "This curve keeps its own unit. Use Change q unit… to correct it.": "当前曲线保留单独选择的单位。如需修改，请点“更改 q 单位…”。",
     # CSV curves and Choose Columns (application/models.py, curve_columns_dialog.py, views/curve_columns_view.py)
     "The header of this table does not say which columns are q, I and σ: choose them.":
         "这张表的表头没有说明哪些列是 q、I 和 σ：请选择。",
@@ -95,6 +117,13 @@ FIT_DATA_ZH = {
     "Choose a .png, .svg or .pdf file: {name} is none of them.": "请选择 .png、.svg 或 .pdf 文件：{name} 都不是。",
     "the folder {folder} does not exist": "文件夹 {folder} 不存在",
     # Projects (single/project.py, single/series_project.py)
+    "File changed": "文件已更改",
+    "Check the curve first": "请先核对曲线",
+    "Columns by position: {mapping}": "按位置读取列：{mapping}",
+    "⚠ File changed. SHA-256 {old} → {new}. Previous range and exclusions reset.":
+        "⚠ 文件已更改。SHA-256 {old} → {new}。已重置原范围和排除点。",
+    "File matches the project (SHA-256 {digest}).": "文件与项目记录一致（SHA-256 {digest}）。",
+    "File changed. Check the q unit and range before fitting.": "文件已更改。拟合前请核对 q 单位和范围。",
     "the Fitting curve {name} changed since the project was saved: its fit results are shown as stale":
         "拟合曲线 {name} 在项目保存后改变了：它的拟合结果显示为已过时",
     "the Fitting results could not be read: {reason}": "无法读取拟合结果：{reason}",

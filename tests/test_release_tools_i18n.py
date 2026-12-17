@@ -61,8 +61,8 @@ CALIBRATION_ZH = {
     "Only one calibration ring was detected. The distance is ambiguous, so candidate solutions are shown.":
         "只检测到一个标定环。距离不确定，因此列出多个候选解。",
     "Geometry was manually adjusted after automatic calibration.": "自动标定之后，几何经过了手动调整。",
-    "Pixel size could not be determined. Select the detector model or enter the pixel size under Advanced configuration.":
-        "无法确定像素尺寸。请选择探测器型号，或在“高级配置”中填写像素尺寸。",
+    "Pixel size could not be determined. Select the detector model or enter Pixel X and Y in µm under Experiment.":
+        "无法确定像素尺寸。请选择探测器型号，或在“实验参数”中填写像素 X 和 Y（µm）。",
     "A stable beam-center proposal could not be found.": "找不到稳定的光束中心估计。",
     "No calibration-standard match was found. Check the energy, pixel size, distance range, and visible rings.":
         "没有找到与标样匹配的解。请检查能量、像素尺寸、距离范围，以及图像上是否能看到环。",
@@ -230,8 +230,7 @@ def test_a_sentence_that_names_a_button_names_its_chinese_label(chinese) -> None
     for english, label in (
         ("Check the ring overlay before Apply.", "Apply"),
         ("Image loaded{notes}. Click Auto Calibration.", "Auto Calibration"),
-        ("Pixel size could not be determined. Select the detector model or enter the pixel size under "
-         "Advanced configuration.", "Advanced configuration"),
+        ("Pixel size could not be determined. Select the detector model or enter Pixel X and Y in µm under Experiment.", "Experiment"),
     ):
         assert label in i18n.ZH, label
         assert f"“{i18n.ZH[label]}”" in ZH[english], (english, i18n.ZH[label])

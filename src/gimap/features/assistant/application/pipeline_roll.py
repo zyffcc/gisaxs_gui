@@ -1,5 +1,6 @@
 """Choose the sample frame before reducing cuts or fitting crystal orientations."""
 
+from src.gimap.shared.geometry.incidence_support import corroborated, leading_feature, supporting_features
 from src.gimap.shared.numbers import applied_angle, format_number
 
 from .pipeline_geometry import INCIDENCE_ITEM
@@ -11,6 +12,30 @@ GIVEN_ROLL = "Sample roll supplied for this run."
 MEASURED_ROLL = "The frame estimate reaches three standard errors."
 UNRESOLVED_ROLL = "The frame does not resolve a significant sample roll."
 DISAGREE_ROLL = "The frame estimates disagree by more than two combined standard errors."
+FRAME_INCIDENCE_ITEM = "frame estimate of αi"
+"""The open point when the frame's αi rests on one feature: the nominal angle kept, or a missing one supplied."""
+FEATURE_WORDS = {"specular": "the specular-like spot", "horizon": "the shadow edge", "yoneda": "the Yoneda band"}
+UNCORROBORATED_WHY = (
+    "The frame estimate αi = {value}° rests on {feature} alone: no second feature of the frame excludes the nominal "
+    "{reference}°, so the nominal angle was kept."
+)
+COMBINED_ONLY_WHY = (
+    "The frame estimate αi = {value}° excludes the nominal {reference}° only in combination: no feature of the frame "
+    "excludes it on its own, so the nominal angle was kept."
+)
+UNCORROBORATED_HINT = (
+    "If the logbook gives {rounded}°, use it: Review αi ▸ Use frame αi, or --incidence-deg {option}. If "
+    "{reference}° holds, select Keep entered αi or pass --keep-incidence."
+)
+SINGLE_FEATURE_WHY = (
+    "The frame estimate αi = {value}° that supplies the missing angle rests on {feature} alone: no second feature of "
+    "the frame confirms it."
+)
+SUPPORTED = "Features that each exclude the nominal angle on their own: {features}."
+SINGLE_FEATURE_HINT = (
+    "Check it against the logbook. If the logbook gives another angle, enter it (--incidence-deg) and select Keep "
+    "entered αi (--keep-incidence)."
+)
 
 
 def choose_frame_angles(pipeline):
@@ -58,6 +83,29 @@ def choose_frame_angles(pipeline):
         if incidence.get("applied_deg") is not None or (incidence.get("reference_deg") or 0) > 0:
             pipeline._incidence = final
             pipeline._run.attention[:] = [entry for entry in pipeline._run.attention if entry["item"] != INCIDENCE_ITEM]
+        point = single_feature_point(incidence)
+        if point is not None:
+            pipeline._attention(FRAME_INCIDENCE_ITEM, *point)
+
+
+def single_feature_point(record):
+    """``(why, option, hint)`` when the frame's αi rests on one feature: it was not used against a nominal angle
+    (``uncorroborated``), or it supplied a missing one (``measured``); ``None`` otherwise."""
+    decision, value, error = record.get("decision"), record.get("deg"), record.get("error_deg")
+    reference = record.get("override_deg", record.get("reference_deg"))
+    if value is None or not error:
+        return None
+    shown = format_number(value, error)
+    supporting = supporting_features(record, reference)
+    feature = FEATURE_WORDS.get(supporting[0] if supporting else leading_feature(record), "one feature")
+    if decision == "uncorroborated":
+        rounded = f"{round(value, 3):g}"
+        values = dict(value=shown, feature=feature, reference=f"{reference:g}", rounded=rounded, option=rounded)
+        why = (UNCORROBORATED_WHY if supporting else COMBINED_ONLY_WHY).format(**values)
+        return why, None, UNCORROBORATED_HINT.format(**values)
+    if decision == "measured" and not corroborated(record):
+        return SINGLE_FEATURE_WHY.format(value=shown, feature=feature), None, SINGLE_FEATURE_HINT
+    return None
 
 
 def incidence_reason(record):
@@ -77,8 +125,12 @@ def incidence_reason(record):
     reasons = {"disagreement": "The reduction uses the measured angle. Select Keep entered αi or pass --keep-incidence to override.",
                "measured": "The measured angle supplies the missing incidence.",
                "agreement": "The reduction retains the nominal angle.",
-               "user_override": "The user selected the nominal angle."}
+               "user_override": "The user selected the nominal angle.",
+               "uncorroborated": "Fewer than two features exclude the nominal angle on their own, so the reduction retains it."}
     text = comparison + " " + reasons[record["decision"]]
+    if record["decision"] == "disagreement":
+        names = ", ".join(FEATURE_WORDS[name] for name in supporting_features(record, reference))
+        text += " " + SUPPORTED.format(features=names)
     dominant = record.get("dominant_estimator")
     if dominant:
         feature = {"specular": "a single specular-like spot", "horizon": "the shadow edge", "yoneda": "the Yoneda band"}
@@ -88,10 +140,15 @@ def incidence_reason(record):
 
 
 def incidence_lines(report):
+    lines = []
+    header_angle = report.get("header_incidence_deg")
+    if header_angle is not None:
+        state = report.get("header_incidence_status", "unverified")
+        lines.append(f"- recorded αi {header_angle:.9g}° compared with the angle used: {state}")
     record = report.get("incidence_measurement")
     if not record:
-        return []
-    lines = ["- incidence measurement: " + incidence_reason(record)]
+        return lines
+    lines.append("- incidence measurement: " + incidence_reason(record))
     methods = ("horizon", "specular", "yoneda") if report.get("procedure") == "gisaxs" else ("horizon", "specular")
     for method in methods:
         estimate = record.get(method)

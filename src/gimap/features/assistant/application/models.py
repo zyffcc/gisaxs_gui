@@ -192,6 +192,8 @@ class RunResults:
     sector_rows: tuple = ()
     rings: list = field(default_factory=list)
     sizes: list = field(default_factory=list)
+    peak_pixels: list = field(default_factory=list)
+    """The pixel checks of the radial peaks (``AnalysisWorkbench.peak_pixel_checks``), one dict per peak."""
     exports: list = field(default_factory=list)
     feature_requests: list = field(default_factory=list)
     calibrations: list = field(default_factory=list)
@@ -207,6 +209,18 @@ class RunResults:
     report: Optional[AssistantReport] = None
     provider: str = ""
     model: str = ""
+    requested_goals: tuple[str, ...] = ()
+
+    def clear_measurements(self) -> None:
+        """A new input invalidates cached searches and every table derived from them."""
+        self.peak_searches.clear()
+        self.sector_rows = ()
+        self.rings.clear()
+        self.sizes.clear()
+        self.peak_pixels.clear()
+        self.pipeline = None
+        self.gisaxs.clear()
+        self.report = None
 
     def model_record(self) -> dict:
         """The responding model for this result. Local automatic analysis has no model service."""

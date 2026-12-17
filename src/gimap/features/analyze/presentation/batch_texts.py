@@ -282,6 +282,33 @@ def failed_lines(run) -> str:
     return "\n".join(lines)
 
 
+def batch_conditions(run):
+    """Summarise the successful reductions using the same metadata as the frame records."""
+    rows = getattr(run, "frame_conditions", ())
+    if not rows:
+        return ""
+    groups = Counter((Path(row["source_file"]).parent, row.get("poni_sha256"),
+                      row.get("incidence_deg"), row.get("incidence_source"),
+                      row.get("poni"), row.get("distance_mm")) for row in rows)
+    folders = Counter(p.name for p in {item[0] for item in groups})
+    lines = [trf("Batch {done}/{total} · actual settings, separate from the current frame",
+                 done=len(rows), total=run.requested or len(rows))]
+    for (folder, digest, angle, source, path, distance), count in list(groups.items())[:4]:
+        name = folder.name if folders[folder.name] == 1 else str(folder)
+        value = f"{angle:.9g}°" if angle is not None else "—"
+        origin = {"entered": tr("entered"), "profile": tr("profile"), "missing": tr("missing")}.get(
+            source, tr("header") if source else "—")
+        calibration = "SHA-256 " + digest[:10] if digest else tr("no PONI fingerprint")
+        if path:
+            calibration = f"{Path(path).name} · {calibration}"
+        if distance is not None:
+            calibration += f" · {distance:g} mm"
+        lines.append(f"{name} × {count} · αi {value} ({origin}) · {calibration}")
+    if len(groups) > 4:
+        lines.append(trf("{n} more groups in the batch JSON.", n=len(groups) - 4))
+    return "\n".join(lines)
+
+
 def written_text(run) -> str:
     """What a batch that has ended wrote, in one line: how many files, and in which folders."""
     files, destination = list(getattr(run, "files", ()) or ()), Path(run.destination)
@@ -297,6 +324,11 @@ def written_text(run) -> str:
     where = [f"{folder} {count}" for folder, count in sorted(folders.items()) if folder]
     if folders.get(""):
         where.append(trf("tables and records {n}", n=folders[""]))
+    types = sorted({item["written_dtype"] for item in getattr(run, "converted_frames", ())})
+    if types:
+        names = [trf("floating point ({dtype})", dtype=dtype) if dtype.startswith("float") else dtype
+                 for dtype in types]
+        where.append(trf("Detector data: {types}", types=", ".join(names)))
     return trf("{n} files written: {where}", n=len(files), where=", ".join(where))
 
 
@@ -317,6 +349,27 @@ def end_title(run, *, stopped: bool = False) -> str:
     return tr("Batch Export done")
 
 
+def geometry_notice(rows):
+    """List a few original frame numbers, even for a sparse sequence."""
+    groups = ([], [])
+    for number, checks in rows:
+        for group, check in zip(groups, checks):
+            if check[0] == "conflict":
+                group.append(str(number))
+    parts = []
+    for group, name in zip(groups, ("Detector distance", "Wavelength")):
+        if group:
+            ids = ", ".join(group[:4]) + ("…" if len(group) > 4 else "")
+            if len(group) == 1:
+                parts.append(trf("{name} conflicts with the header of frame {frame}", name=tr(name), frame=ids))
+            else:
+                parts.append(trf("{name} conflicts with {n} headers · frames {frames}",
+                                 name=tr(name), n=len(group), frames=ids))
+    if not parts:
+        return ""
+    return " · ".join(parts) + " — " + tr("Check the log before comparing q.")
+
+
 def end_toast_text(run, *, stopped: bool = False, tables_error: str = "") -> str:
     """The notice of a batch that did not end as a success: short (the status line has the folder), it says
     what happened and how far the batch got, then its model fits."""
@@ -331,7 +384,8 @@ def end_toast_text(run, *, stopped: bool = False, tables_error: str = "") -> str
         head = trf("Batch Export ended: {n} of {total} frames failed", n=failed, total=total)
     else:
         head = tr("Batch Export stopped") if stopped else tr("Batch Export done")
-    return _joined([head, fit_end_text(run)])
+    warning = geometry_notice(getattr(run, "header_checks", ()))
+    return _joined([head, warning, fit_end_text(run)])
 
 
 def batch_end_text(run, *, seconds: float, tables_error: str = "") -> tuple[str, str]:
@@ -355,6 +409,11 @@ def batch_end_text(run, *, seconds: float, tables_error: str = "") -> tuple[str,
         text = trf("Exported {done}/{total} frames to {folder} in {seconds} s", **values)
     if failed:
         text = _joined([text, tr("{n} failed").format(n=failed)])
+    warning = geometry_notice(getattr(run, "header_checks", ()))
+    if warning:
+        text = _joined([warning, text])
+        if level == "ok":
+            level = "warning"
     return with_fits(text, run), level
 
 

@@ -23,7 +23,11 @@ from src.gimap.shared.detector_io.nexus_modules import NOT_A_MODULE, SAME_POSITI
 from ..application.ports import FRAME_OF, source_name
 
 FILE_FILTER = f"Detector frames ({' '.join('*' + suffix for suffix in DETECTOR_SUFFIXES)});;All files (*)"
-"""The Open dialog's filter: every suffix the reader accepts."""
+"""The filter of dialogs that open one frame (background, dark): every suffix the reader accepts."""
+OPEN_FILTER = (f"Detector frames and calibration ({' '.join('*' + suffix for suffix in DETECTOR_SUFFIXES)} *.poni);;"
+               + FILE_FILTER)
+"""The Open dialog's filter: the frames and a ``.poni`` selected with them (their calibration,
+``bindings/opened_calibration``)."""
 FORMATS = "CBF, NeXus/HDF5, TIFF, EDF"
 ORIENTATIONS = {
     AS_STORED: "Image as stored in the file",
@@ -124,7 +128,7 @@ def row_tooltip(path, layout=None) -> str:
 
 
 __all__ = [
-    "FILE_FILTER", "FORMATS", "FRAMES_TOTAL", "LISTED_FOLDERS", "NAME_LIMIT", "NEW_FRAME", "NEW_FRAMES", "NOTES",
+    "FILE_FILTER", "FORMATS", "OPEN_FILTER", "FRAMES_TOTAL", "LISTED_FOLDERS", "NAME_LIMIT", "NEW_FRAME", "NEW_FRAMES", "NOTES",
     "ORIENTATIONS", "ROW_FRAMES", "frame_text", "names_text", "new_frames_text", "orientation_text", "row_text",
     "row_tooltip", "short_name", "summary_text", "warning_texts",
 ]

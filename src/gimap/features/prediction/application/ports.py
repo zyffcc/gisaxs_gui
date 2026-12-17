@@ -23,7 +23,7 @@ class RunFolder(Protocol):
         """The frames of the folder but those in ``skip``."""
         ...
 
-    def pulses(self, overview: Overview) -> Overview:
+    def pulses(self, overview: Overview, ready: tuple[str, ...] | None = None) -> Overview:
         """The overview with the spray log as it is now (it appears, and grows, while a run goes on)."""
         ...
 

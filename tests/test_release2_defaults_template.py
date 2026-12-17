@@ -135,9 +135,10 @@ def _same_model(read: FitModel, model: FitModel) -> None:
 
 @pytest.mark.parametrize("family", sorted(LEGACY_LAWS))
 def test_every_component_holds_the_defaults_of_a_new_component_of_each_family(family: str) -> None:
-    """Each family representable in the legacy store has the same defaults as a new component."""
+    """Each family representable in the legacy store has the same defaults as a new component of the model editor
+    (S(q) off: diameter and σ of the diameter 0)."""
     fitting = _template()["fitting"]
-    fresh = FitModel((new_component(family),))
+    fresh = FitModel((new_component(family, structure=False),))
     expected = to_manual(fresh).components[0]
     for name, entry in fitting["particles"].items():
         assert entry["parameters"][family] == expected.parameters, name
@@ -165,7 +166,7 @@ def test_the_store_and_the_domain_draw_the_same_finite_curve(family: str) -> Non
                             cyl_opts={"n_R": 101, "n_h": 101, "n_orient": 2000, "nsig": 4.0})
     curve = np.asarray(fine(q, *values), dtype=float)
     assert np.all(np.isfinite(curve)) and np.all(curve > 0)
-    legacy = FitModel((replace(new_component(family), law=LEGACY_LAWS[family]),))
+    legacy = FitModel((replace(new_component(family, structure=False), law=LEGACY_LAWS[family]),))
     # the manual model cuts a vertical cylinder's sizes at ±3σ (the domain at ±4σ); its orientations converge as 1/n
     tolerance = {"sphere": 1e-3, "vertical_cylinder": 1e-2, "cylinder": 5e-3}[family]
     np.testing.assert_allclose(curve, evaluate(legacy, q), rtol=tolerance)

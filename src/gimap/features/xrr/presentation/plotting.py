@@ -7,6 +7,7 @@ from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from matplotlib.patches import Circle
 
+from src.gimap.app.presentation.i18n import tr
 from src.gimap.app.presentation.theme.figures import restyle_figure, theme_figure
 from src.gimap.shared.figures import cjk_fallback
 
@@ -105,26 +106,42 @@ class XrrPlotPresenter:
         self._live_panel.show_plot()
         self.live_canvas.draw_idle()
 
-    def render_curve(self, result, *, log_y: bool) -> None:
+    def render_curve(self, result, *, log_y: bool) -> int:
+        """Return the number of finite points omitted from an otherwise visible log plot."""
         axis = self.curve_axis
         axis.clear()
         if result is None or not result.points:
             restyle_figure(self.curve_figure)
-            self._curve_panel.show_empty()
+            self._curve_panel.show_empty(tr("No XRR points"), tr("Run extraction to build the curve point by point."))
             self.curve_canvas.draw_idle()
-            return
+            return 0
         qz = result.qz
         intensity = result.intensity
+        omitted = 0
+        if log_y:
+            finite = np.isfinite(intensity)
+            positive = finite & (intensity > 0)
+            if not positive.any():
+                self._curve_panel.show_empty(
+                    tr("No positive intensities"),
+                    tr("Turn off Log intensity to see zero and negative values. Check the table for missing points."),
+                )
+                return 0
+            omitted = int(np.count_nonzero(finite & ~positive))
+            # Break the line at missing or nonpositive points instead of clipping it to the axis.
+            intensity = np.where(positive, intensity, np.nan)
         axis.plot(qz, intensity, "o-", color="#2f7ed8", markersize=4, linewidth=1.2)
         axis.set_xlabel("qz (Å⁻¹)")
-        axis.set_ylabel("Extracted intensity")
+        axis.set_ylabel(tr("Extracted intensity"))
         axis.grid(True, which="major")
         axis.grid(True, which="minor", alpha=0.45)
-        if log_y and np.any(np.isfinite(intensity) & (intensity > 0)):
+        if log_y:
             axis.set_yscale("log")
         restyle_figure(self.curve_figure)
+        cjk_fallback(self.curve_figure)
         self._curve_panel.show_plot()
         self.curve_canvas.draw_idle()
+        return omitted
 
 
 __all__ = ["XrrPlotPresenter"]

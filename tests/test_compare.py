@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from PyQt5.QtWidgets import QFileDialog
 
 from src.gimap.features.compare.application import CompareSettings, SeriesData
 from src.gimap.features.compare.bootstrap import create_compare_service
@@ -52,6 +53,11 @@ def test_alike_series_group_together_and_the_different_one_stands_apart() -> Non
     half_a, half_b = comparison.results[0].half_row, comparison.results[1].half_row
     assert abs(half_a / 120 - half_b / 60) < 0.05  # the same pace on the share of the series
     assert comparison.results[0].stages is not None and comparison.results[0].scores.shape[0] == 120
+    # each series' own change: the measure of “% apart” between its start and end states
+    from src.gimap.features.compare.domain.comparison import _apart
+    first = comparison.results[0]
+    assert first.change_percent == pytest.approx(_apart(np.array([first.start, first.end]))[0, 1])
+    assert first.change_percent > 0 and comparison.results[2].change_percent > first.change_percent  # C grew more
 
 
 def test_two_alike_series_are_not_split_and_a_different_axis_is_refused() -> None:
@@ -104,7 +110,10 @@ def test_curve_folders_are_read_in_counting_order_and_the_tables_written(tmp_pat
     table = service.export_series_table([a, b], comparison, tmp_path / "out" / "series.csv")
     rows = [line for line in table.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
     assert rows[0].startswith("series,frames,odd_frames,stages,half_of_change_frame") and len(rows) == 3
+    column = rows[0].split(",").index("change_start_to_end_percent")
+    assert float(rows[1].split(",")[column]) == pytest.approx(round(comparison.results[0].change_percent, 3))
     record = json.loads(table.with_suffix(".json").read_text(encoding="utf-8"))
+    assert record["series"][0]["change_start_to_end_percent"] == round(comparison.results[0].change_percent, 3)
     assert record["series"][1]["name"] == "sample_B" and "Ward" in record["method"]
     assert record["software_version"].startswith("GIMaP v")  # the release that wrote it
     frames = service.export_frames_table([a, b], comparison, tmp_path / "out" / "frames.csv")
@@ -167,6 +176,10 @@ def test_the_page_compares_on_every_change_and_reopens_from_a_project(tmp_path: 
         assert page.results_table.rowCount() == 3 and page.distance_table.columnCount() == 4
         assert page.comparison.groups == (1, 1, 2) and "hot differs most" in page.summary_label.text()
         assert "Group 1: run, run (2)" in page.summary_label.text() and page.step_rail.detail("results") == "2 groups"
+        # the summary's tooltip says what “x % apart” means, plain words first
+        assert page.summary_label.toolTip().startswith("“x % apart”: the two curves differ by about x % in intensity")
+        assert f"the last {page.comparison.end_frames} frames" in page.summary_label.toolTip()
+        assert "From start to end state: run " in page.summary_label.text()  # how much each series changed itself
         assert not page.save_button.isHidden() and page.step_rail.current() == "results"
         assert page.change_plot.curve_count() == 3 and page.end_plot.curve_count() == 3
         page.x_axis_combo.setCurrentIndex(1)
@@ -222,7 +235,7 @@ def test_display_names_drop_the_parts_every_name_shares() -> None:
 def _fake(names, distance, start, groups):
     from src.gimap.features.compare.domain import Comparison
 
-    results = tuple(SimpleNamespace(name=name, odd=()) for name in names)
+    results = tuple(SimpleNamespace(name=name, odd=(), change_percent=10.0 * (index + 1)) for index, name in enumerate(names))
     return Comparison(q=Q, compared=Q, x_label="q (Å⁻¹)", explained=np.array([0.9, 0.1]), results=results,
                       distance=np.asarray(distance, float), start_distance=np.asarray(start, float), groups=tuple(groups),
                       end_frames=10, shape_only=True)
@@ -237,18 +250,19 @@ def test_the_summary_says_what_the_distances_support() -> None:
     try:
         page.comparison = _fake(["A", "B"], [[0, 88.2], [88.2, 0]], [[0, 58], [58, 0]], (1, 1))
         summary = page._summary()
-        assert summary.splitlines()[0] == "A and B: end states 88 % apart (58 % at the start)."
+        assert summary.splitlines()[:2] == ["A and B: end states 88 % apart (58 % at the start).",
+                                            "From start to end state: A 10 %, B 20 %."]
         assert "differs most" not in summary and "–" not in summary
         equal = [[0, 5.1, 4.9], [5.1, 0, 5.0], [4.9, 5.0, 0]]
         page.comparison = _fake(["A", "B", "C"], equal, equal, (1, 1, 1))
         summary = page._summary()
-        assert summary.splitlines()[0] == "No clear groups: the end states are all alike."
+        assert summary.splitlines()[0] == "No clear groups. Check pairwise differences between end states."
         assert "differs most" not in summary and "–" not in summary and "every two series are 5 % apart" in summary
         page.comparison = _fake(["A", "B", "C"], [[0, 2, 40], [2, 0, 40.3], [40, 40.3, 0]], equal, (1, 1, 2))
         lines = page._summary().splitlines()
         assert lines[:3] == ["Group 1: A, B", "Group 2: C", "C differs most from the others (end states 40 % apart)."]
         assert page._results_detail(page.comparison) == "2 groups"
-        assert page._results_detail(_fake(["A", "B", "C"], equal, equal, (1, 1, 1))) == "All alike"
+        assert page._results_detail(_fake(["A", "B", "C"], equal, equal, (1, 1, 1))) == "No clear groups"
         assert page.comparison.group_text() == "A, B alike; C different"
     finally:
         page.dispose()
@@ -279,12 +293,13 @@ def test_each_step_says_its_thing_once() -> None:
         assert page.component_combo.itemText(0).startswith("Component 1 (")  # the share: on the change plot
         assert "grows most" not in page.details_label.text() and "a: 2 stages" in page.details_label.text()
         assert page.details_label.toolTip().splitlines()[0].startswith("a — Stage 1 → 2: grows most at q ")
-        odd = (SimpleNamespace(name="A", odd=(object(),)), SimpleNamespace(name="B", odd=()))
+        odd = (SimpleNamespace(name="A", odd=(object(),), change_percent=5.0), SimpleNamespace(name="B", odd=(), change_percent=3.0))
         page.comparison = Comparison(q=Q, compared=Q, x_label="q (Å⁻¹)", explained=np.array([0.9, 0.1]), results=odd,
                                      distance=np.array([[0, 8.2], [8.2, 0]]), start_distance=np.array([[0, 5], [5, 0]]),
                                      groups=(1, 1), end_frames=10, shape_only=True)
         page._shown_names = []
-        assert page._summary() == "A and B: end states 8 % apart (5 % at the start).\n1 odd frame left out (below)."
+        assert page._summary() == ("A and B: end states 8 % apart (5 % at the start).\nFrom start to end state: A 5 %, "
+                                   "B 3 %.\n1 odd frame left out (below).")
     finally:
         page.comparison = None
         _close(page)
@@ -368,6 +383,11 @@ def test_one_toast_per_action_and_honest_saves(tmp_path: Path, monkeypatch) -> N
         assert toasts[-1][1]["level"] == "ok" and toasts[-1][1]["action"][0] == "Open Folder"
         assert page._save_plot(page.end_plot, "end", path=str(tmp_path / "missing" / "end.svg")) is None
         assert toasts[-1][1]["level"] == "error"
+        titles = []  # each plot's file dialog says which plot it saves
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda _parent, title, *_a: titles.append(title) or ("", ""))
+        for action in (page.save_change_action, page.save_paths_action, page.save_end_action):
+            action.trigger()
+        assert titles == ["Save Change Plot", "Save Paths Plot", "Save End States Plot"]
         table = page.save_series_table(tmp_path / "series.csv")
         assert table is not None and toasts[-1][1]["action"][0] == "Open Folder"
         record = json.loads(table.with_suffix(".json").read_text(encoding="utf-8"))

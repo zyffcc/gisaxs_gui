@@ -1,25 +1,67 @@
 """Chinese for the tool windows: Geometry Calibration, Format Converter, XRR Series Extractor."""
 
 TOOLS_ZH = {
+    "Choose sample θ from the file…": "从文件中选择样品角 θ…",
+    "Missing angle units in {count} source(s). Check the assumption of degrees.":
+        "{count} 个数据源缺少角度单位，已按度处理。请核对实验记录。",
+    "degrees assumed": "无单位，按度处理",
+    "First file only. Check the sample angle θ, not detector 2θ.": "仅列首个文件的候选。请核对样品角 θ，避免误选探测器角 2θ。",
+    "The file records angles ({names}), but θ comes from Theta start and step. Choose the sample angle θ above, or "
+    "check start and step: they are not read from the file.":
+        "文件里记录了角度（{names}），但 θ 现在取自“Theta 起点”和“Theta 步长”。请在上面选择样品角 θ，或核对起点和步长：它们不是从文件读出的。",
     "Paste a path or use Open…": "粘贴路径，或点击“打开…”",
     "Experiment": "实验参数",
     "Auto · 30–10000 mm": "自动 · 30–10000 mm",
-    "Calibration standard. Auto Detect compares the ring patterns of all known standards.":
-        "标定标样。“自动识别”会比较所有已知标样的衍射环图样。",
+    "Calibration standard. Auto Detect compares the ring patterns of all known standards. No standard measured: "
+    "Analyze ▸ Geometry… ▸ Distance from a known peak sets the distance from one peak of known spacing in the sample.":
+        "标定标样。“自动识别”会比较所有已知标样的衍射环图样。没有测标样时：分析 ▸ 几何… ▸ “按已知峰定距离”"
+        "用样品中一个间距已知的峰定出距离。",
     "Sample-to-detector distances the search tries. Custom uses the bounds in Advanced configuration.":
         "搜索时尝试的样品到探测器距离。“自定义”使用“高级配置”中的上下限。",
     "Detector model; sets the pixel size. Auto detected keeps the pixel size from the file metadata.":
         "探测器型号，决定像素尺寸。“自动检测”沿用文件元数据中的像素尺寸。",
     "Selected solution": "选定解",
+    "The automatic ring-matching step applies only to the original geometry.": "自动匹配环的结果只适用于原标定。",
+    "Manual geometry · Unverified. Apply or export before leaving manual mode.":
+        "手动几何尚未验证。请在退出手动模式前应用或导出。",
+    "Manual geometry · Unverified.": "手动几何尚未验证。",
+    "Unverified · Center and rings hidden": "未验证 · 已隐藏束心和环",
+    "Unverified estimate": "未验证的估计值",
+    "Verify independently before use": "请先独立核实再使用",
+    "Predicted rings": "理论环",
+    "Manual · {distance} mm": "手动值 · {distance} mm",
+    "Saved manual geometry · {distance} mm. Unverified.": "已保存手动几何 · {distance} mm，尚未验证。",
+    "Manual": "手动",
+    "Unverified": "未验证",
+    "Check rings": "请核对环",
+    "Fewer than two rings confirmed across sectors. Check the standard or use a clearer image.":
+        "扇区检验确认的环不足两个。请核对标样或换用更清晰的图像。",
+    "Only parts of the rings agree. Check the outer arcs before using this geometry.":
+        "只有部分圆弧吻合。请先核对不同方位的外环。",
+    "Fewer than two rings are confirmed. Use this geometry only if you verified it independently. Continue?":
+        "确认的环不足两个。仅在已独立核实几何时使用。确定继续吗？",
     "Use manual values": "使用手动数值",
     "Drag the center marker on the preview or edit the values. The overlay updates at once; Apply and Export use these values.":
         "在预览中拖动中心标记，或直接编辑数值。叠加图即时更新；“应用”和“导出”使用这些数值。",
     "Center X (px):": "中心 X (px)：",
     "Center Y (px):": "中心 Y (px)：",
-    "Reset to fitted": "恢复拟合值",
-    "Restore the center and distance of the selected fitted solution.": "恢复所选拟合解的中心和距离。",
+    "Original fit · {old} mm (superseded). Manual geometry unverified.":
+        "原拟合距离 {old} mm（已替换）。手动几何尚未验证。",
+    "Reset edits": "撤销调整",
+    "Restore the selected center and distance from before these edits.": "恢复本次调整前选中解的中心和距离。",
+    "Read back JSON · {distance} mm. Unverified.": "已回读 JSON · {distance} mm，几何尚未验证。",
     "Import Calibration…": "导入标定…",
     "Export Calibration…": "导出标定…",
+    "The full result (.json): every candidate, the 1σ and the warnings, to open again here with Import "
+    "Calibration…. Also writes a pyFAI .poni if you choose that type.":
+        "完整结果（.json）：所有候选解、1σ 和警告，之后可在这里用“导入标定…”再次打开。在文件类型里选 pyFAI .poni 也可写出 .poni。",
+    "The geometry alone as a pyFAI .poni: for a collaborator, pyFAI or another program, and for Geometry ▸ "
+    "Load .poni… in Analyze.":
+        "只写几何，存成 pyFAI 的 .poni：给合作者、pyFAI 或其他程序用，也可在分析页的“几何 ▸ 载入 .poni…”中使用。",
+    "Save this geometry as the detector's instrument profile: Analyze uses it for the frames of this "
+    "detector. The window stays open.":
+        "把这个几何保存为该探测器的仪器配置：分析页对这个探测器的帧使用它。窗口保持打开。",
+    "Close the window. A result not applied is not used by Analyze.": "关闭窗口。没有应用的结果不会被分析页使用。",
     "Auto Detect": "自动识别",
     "Auto detected": "自动检测",
     "Custom pixel size": "自定义像素尺寸",
@@ -30,7 +72,6 @@ TOOLS_ZH = {
     "Show results": "显示结果",
     "Focus image": "聚焦图像",
     "Open Calibration Image": "打开标定图像",
-    "Not detected — enter it under Advanced configuration": "未检测到 — 请在“高级配置”中填写",
     "Not identified": "未识别",
     "Not identified — choose a detector model": "未识别 — 请选择探测器型号",
     "Open a .nxs, .cbf, .tif or .edf calibration image": "打开 .nxs、.cbf、.tif 或 .edf 标定图像",
@@ -54,6 +95,7 @@ TOOLS_ZH = {
     "RMS residual:": "RMS 残差：",
     "1σ: {value} {unit} ({method})": "1σ：{value} {unit}（{method}）",
     "ring jackknife": "环的刀切法",
+    "± 1σ ({method}): beam centre {x}, {y} px · distance {distance} mm": "± 1σ（{method}）：光束中心 {x}、{y} px · 距离 {distance} mm",
     "least squares": "最小二乘",
     "Confidence:": "置信度：",
     "Warning:": "警告：",
@@ -86,6 +128,7 @@ TOOLS_ZH = {
         "可以添加 NXS、CBF 和 TIFF 文件的任意组合。GIMaP 会自动识别单张图像和多帧输入。",
     "Add files": "添加文件",
     "Add folder": "添加文件夹",
+    "Open a detector file in Analyze first.": "请先在分析中打开探测器文件。",
     "Use currently opened file": "使用当前打开的文件",
     "Images / frames": "图像 / 帧",
     "Selection": "选择",
@@ -132,6 +175,10 @@ TOOLS_ZH = {
     "Pixel X (µm)": "像素 X（µm）",
     "Pixel Y (µm)": "像素 Y（µm）",
     "Reflection direction": "反射方向",
+    "Which way the reflected beam leaves the sample: up for a sample facing up (the usual set-up), down for one facing "
+    "down. Without detector rotations, up puts the reflection above the direct beam in the image, row 0 at the top.":
+        "反射光离开样品的方向：样品朝上（通常的设置）选向上，样品朝下选向下。探测器没有转动时，向上表示反射点在图像中位于直射束上方"
+        "（第 0 行在顶部）。",
     "Extract XRR": "提取 XRR",
     "Radius 0 reads one pixel; larger radii integrate a circular neighborhood.": "半径 0 只读一个像素；更大的半径对圆形邻域积分。",
     "Mean": "平均",
@@ -162,9 +209,13 @@ TOOLS_ZH = {
     "Multi-frame template:": "多帧命名模板：",
     "Add suffix automatically when names collide": "文件名冲突时自动添加后缀",
     "Advanced output options": "高级输出选项",
-    "Data type conversion, metadata layout and container options.": "数据类型转换、元数据布局和容器选项。",
+    "Data type conversion and metadata options.": "数据类型转换和元数据选项。",
     "Pixel values and data type": "像素值与数据类型",
     "Preserve original values and data type when supported": "在支持时保留原始数值和数据类型",
+    "Float32 can round high counts above 16,777,216 and reduce precision. Keep the stored data type for analysis.":
+        "转为 float32 可能使超过 16,777,216 的计数发生舍入，并降低精度。用于分析时请保留存储的数据类型。",
+    "Converting to uint16 can change pixel values. Keep the stored data type for analysis.":
+        "转为 uint16 可能改变像素值。用于分析时请保留存储的数据类型。",
     "Keep the stored data type": "保留存储的数据类型",
     "Save as 32-bit float": "保存为 32 位浮点数",
     "Convert to uint16 using the original data range": "按原始数据范围转换为 uint16",
@@ -174,7 +225,8 @@ TOOLS_ZH = {
     "Write metadata sidecar JSON": "另写元数据 JSON 文件",
     "One metadata file for the whole conversion": "整个转换只写一个元数据文件",
     "One JSON file beside each output image": "每张输出图像旁各写一个 JSON 文件",
-    "Export as one NeXus/HDF5 container": "导出为一个 NeXus/HDF5 容器文件",
+    "HDF5 per frame": "每帧一个 HDF5",
+    "Merge into one HDF5 file": "合并为一个 HDF5 文件",
     "Stores all selected images as compressed datasets in converted_images.h5.":
         "把所有选中的图像以压缩数据集存入 converted_images.h5。",
     "Run, Results & Export": "运行、结果与导出",
@@ -204,6 +256,12 @@ TOOLS_ZH = {
     "Recommended dataset is selected automatically.": "已自动选择推荐的数据集。",
     "Pixels": "像素数",
     "No extracted points": "没有提取的数据点",
+    "Extracted intensity": "提取强度",
+    "No positive intensities": "没有正强度值",
+    "Turn off Log intensity to see zero and negative values. Check the table for missing points.":
+        "取消勾选“对数强度”可查看零值和负值。缺失的数据点请查看下方表格。",
+    "Not shown: {n} intensities ≤ 0. See the table or turn off log scale.":
+        "图中未显示 {n} 个强度 ≤ 0 的点。请查看下表或关闭对数强度。",
     "XRR curve": "XRR 曲线",
     "Extracted intensity versus specular qz.": "提取的强度随镜面反射 qz 的变化。",
     "No XRR points": "没有 XRR 数据点",
@@ -311,13 +369,15 @@ TOOLS_ZH = {
     "Matched rings have very limited azimuthal coverage; verify the overlay before applying.":
         "匹配的环在方位角上覆盖很少；应用之前请核对叠加图。",
     "Matched rings are partial GISAXS arcs; verify the overlay before applying.": "匹配的环只是 GISAXS 的部分弧段；应用之前请核对叠加图。",
+    "Tilt fit misses ring points by at least 1 px RMS. Check the outer rings around the detector before applying.":
+        "倾斜拟合的环上点 RMS 达到或超过 1 像素。应用前请沿不同方位核对外环是否对齐。",
     "A strong inner radial peak is unexplained by this harmonic assignment.": "内侧有一个较强的径向峰，这种级次指认无法解释它。",
     "Too few experimental ring points were available for joint refinement.": "实验环上可用的点太少，无法做联合精修。",
     "Only one calibration ring was detected. The distance is ambiguous, so candidate solutions are shown.":
         "只检测到一个标定环。距离不确定，因此列出多个候选解。",
     "Geometry was manually adjusted after automatic calibration.": "自动标定之后，几何经过了手动调整。",
-    "Pixel size could not be determined. Select the detector model or enter the pixel size under Advanced configuration.":
-        "无法确定像素尺寸。请选择探测器型号，或在“高级配置”中填写像素尺寸。",
+    "Pixel size could not be determined. Select the detector model or enter Pixel X and Y in µm under Experiment.":
+        "无法确定像素尺寸。请选择探测器型号，或在“实验参数”中填写像素 X 和 Y（µm）。",
     "A stable beam-center proposal could not be found.": "找不到稳定的光束中心估计。",
     "No calibration-standard match was found. Check the energy, pixel size, distance range, and visible rings.":
         "没有找到与标样匹配的解。请检查能量、像素尺寸、距离范围，以及图像上是否能看到环。",
@@ -412,6 +472,28 @@ TOOLS_ZH = {
     "Conversion resumed": "转换已继续",
     "Cancelling after the current image…": "当前图像完成后取消…",
     "Conversion completed": "转换完成",
+    "Close Without Applying": "不应用并关闭",
+    "Pixel values unchanged: written as stored in the source.": "像素值未改变：按源文件中存储的值写出。",
+    "{count} of {total} frames written as 32-bit floats: values above 16,777,216 and 64-bit floats are rounded.":
+        "{total} 帧中有 {count} 帧写成 32 位浮点数：大于 16,777,216 的值和 64 位浮点数会被舍入。",
+    "Pixel values rescaled onto 0–65534: they are no longer counts. Use the source for analysis.":
+        "像素值已缩放到 0–65534：不再是计数。分析请用源文件。",
+    "Pixel values cut to 0–65535: values outside that range were changed. Use the source for analysis.":
+        "像素值已截到 0–65535：超出范围的值被改变。分析请用源文件。",
+    "{count} of {total} frames held floating-point values, which CBF stores as integers: truncated.":
+        "{total} 帧中有 {count} 帧是浮点值，CBF 只能存整数：已被截断。",
+    "Conversion needs attention": "转换存在问题，请核对",
+    "Open in Analyze": "在分析中打开",
+    "Convert original frame…": "转换当前原始帧…",
+    "Source frame {frame} → {name}": "源文件第 {frame} 帧 → {name}",
+    "{count} frames in {name}": "{count} 帧已合并到 {name}",
+    "TIFF read back · {dtype} and all output pixels verified": "已回读 TIFF · {dtype} 及全部输出像素核对一致",
+    "Could not open the converted file. Check its location.": "无法打开转换文件，请核对保存位置。",
+    "Could not select this frame. Check the input and frame number.": "无法选中当前帧，请核对输入文件和帧号。",
+    "Converter already open. Its inputs and frame selection were kept.": "转换器已打开，保留了原有输入和帧选择。",
+    "TIFF verification failed. Check the data type and pixel values.": "TIFF 回读核验失败。请检查数据类型和像素值。",
+    "Detector counts outside ±2^53 cannot be read with guaranteed integer precision.":
+        "探测器计数超出 ±2^53，无法保证整数精度。",
     "Conversion cancelled": "转换已取消",
     "Conversion could not be completed": "转换未能完成",
     "{succeeded} succeeded\n{failed} failed": "成功 {succeeded} 个\n失败 {failed} 个",
@@ -420,6 +502,7 @@ TOOLS_ZH = {
     "Select an NXS module file or a folder containing CBF files.": "请选择一个 NXS 模块文件，或一个包含 CBF 文件的文件夹。",
     "No detector frames were found for the selected XRR series.": "所选的 XRR 序列中没有找到探测器帧。",
     "There are no extracted XRR points to export.": "没有可导出的 XRR 数据点。",
+    "Inputs changed. Run extraction again to update the curve.": "输入已更改。请重新运行提取以更新曲线。",
     "Starting XRR extraction…": "正在开始 XRR 提取…",
     "Stopping extraction…": "正在停止提取…",
     "Extracted frame {done} of {total}": "已提取第 {done} 帧，共 {total} 帧",

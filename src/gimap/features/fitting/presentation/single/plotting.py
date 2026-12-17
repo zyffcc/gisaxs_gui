@@ -121,6 +121,11 @@ class FitPlotMixin:
         self.residual_plot.setToolTip(tip)
         self.residual_plot.plot.getAxis("left").setToolTip(tip)
 
+    def _starting_model_visible(self):
+        session = self.session
+        return (not session.result and not session.solutions and not session.saved_fit
+                and (not session.edited or session.model is getattr(self, "_initial_model", None)))
+
     def _redraw(self, *, preserve_view: bool = False) -> None:
         session = self.session
         full, data = (None, None) if session.curve is None else (session.all_points(), self._data())
@@ -148,10 +153,12 @@ class FitPlotMixin:
             except (ValueError, FloatingPointError):
                 total, parts = None, {}
             if total is not None:
-                curves.append((tr("model"), q_model, total))
+                initial = self._starting_model_visible()
+                curves.append((tr("starting model") if initial else tr("model"), q_model, total))
                 colors.append(MODEL_COLOR)
                 markers.append(False)
-                styles = [LineStyle(z=2) for _ in curves[:-1]] + [LineStyle(width=2.3, z=3)]
+                line = LineStyle(width=2.3, z=3, style=Qt.DashLine if initial else Qt.SolidLine)
+                styles = [LineStyle(z=2) for _ in curves[:-1]] + [line]
                 bounds = [True] * len(curves)
                 self._sync_component_menu(parts)
                 if self.terms_check.isChecked():

@@ -4,8 +4,7 @@ showing and hiding, the unit, and the question when a frame of another set-up co
 The rows are derived from the set-up after every analysis: the automatic horizontal cut (at the Yoneda band, the one
 Fitting takes), the automatic vertical cut, then the person's cuts (``AnalyzeState.gisaxs.regions``, kept in q). A cut
 has one colour everywhere: its row, its curve, its outline on the detector and on the q map, its pixels under Sources.
-Typed values are converted to q at once (``application.gisaxs_cuts``: one exact rule per axis); the automatic cuts
-stay bands of whole rows and columns, so typing them sets their rows and columns.
+The primary horizontal cut accepts physical bounds in qz or exit angle as well as detector rows.
 """
 
 from __future__ import annotations
@@ -22,6 +21,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import GISAXS, gisaxs_cut_tools as tools
 from ..texts import message_text
+from ..views.gisaxs_cuts_view import FittingRowsDialog
 from .gisaxs_cut_display import AUTO_COLORS, GisaxsCutDisplayMixin
 
 CUT_COLORS = ("#db2777", "#16a34a", "#7c3aed", "#2563eb", "#dc2626", "#65a30d", "#4f46e5", "#a21caf")
@@ -44,6 +44,7 @@ class CutRow:
     index: Optional[int] = None
     """The cut's place in ``gisaxs.regions`` (``None``: an automatic cut)."""
     cut: Optional[object] = None
+    source: str = ""
 
     @property
     def auto(self) -> bool:
@@ -64,15 +65,25 @@ class CutRow:
     @property
     def kind_word(self) -> str:
         if self.auto:
+            if self.source == "manual":
+                return "Manual I(qy)" if self.kind == "horizontal" else "Manual I(qz)"
+            if self.source == "series":
+                return "Series I(qy)" if self.kind == "horizontal" else "Series I(qz)"
             return KIND_WORDS[f"auto_{self.kind}"]
         if self.kind == tools.BOX:
             return KIND_WORDS[f"box_{self.cut.along}"]
         return KIND_WORDS[self.kind]
 
 
-def cut_rows(settings) -> list[CutRow]:
-    """The rows of the cuts table for these GISAXS settings."""
-    rows = [CutRow(kind, AUTO_NAMES[kind], kind, AUTO_COLORS[kind]) for kind in ("horizontal", "vertical")]
+def cut_rows(settings, markers=None) -> list[CutRow]:
+    """The first two rows keep their keys when moved, but their labels follow the actual cut."""
+    rows = []
+    for kind in ("horizontal", "vertical"):
+        source = (markers or {}).get(kind + "_source", "")
+        name = AUTO_NAMES[kind]
+        if kind == "horizontal" and source in ("manual", "series", "horizon"):
+            name = "Horizontal cut"
+        rows.append(CutRow(kind, name, kind, AUTO_COLORS[kind], source=source))
     for index, cut in enumerate(settings.regions):
         rows.append(CutRow(tools.cut_key(index), cut.name, cut.kind, CUT_COLORS[index % len(CUT_COLORS)], index, cut))
     return rows
@@ -84,10 +95,20 @@ def swatch(color: str) -> QIcon:
     return QIcon(pixmap)
 
 
+FITTING_GETS = "Fitting gets the first cut, {source} ({pixels} pixels); selecting or hiding another curve does not change it."
+"""Said after Send to Fitting or Export Curves when the cuts on screen could suggest another curve (no question)."""
+BAND_NOT_SENT = "To fit {name} instead, press Use band for Fitting in Cuts."
+
+
 class GisaxsCutsMixin(GisaxsCutDisplayMixin):
     """Needs the cuts widgets (``views/gisaxs_cuts_view.py``), ``view_model``, ``run_analysis``, ``_status``."""
 
+    fit_cut_note = ""
+    """Which curve the last Send to Fitting or Export Curves gave Fitting, when the cuts could suggest another."""
+
     def _connect_gisaxs_cuts(self) -> None:
+        self.fit_rows_button.clicked.connect(self._choose_fit_rows)
+        self.use_band_button.clicked.connect(lambda: self._use_fit_band(self._selected_cut()))
         self._hidden_cuts: set[str] = set()
         self._cut_rows: list[CutRow] = []
         self._cut_table_state = None
@@ -121,13 +142,70 @@ class GisaxsCutsMixin(GisaxsCutDisplayMixin):
 
     def _visible_cut_rows(self) -> list[CutRow]:
         """The ticked cuts of the set-up as it is now (the image is drawn before the table is filled again)."""
-        return [row for row in cut_rows(self.view_model.state.gisaxs) if row.key not in self._hidden_cuts]
+        state = self.view_model.state
+        reduction = state.analysis.reduction if state.analysis else None
+        rows = cut_rows(state.gisaxs, reduction.markers if reduction else None)
+        return [row for row in rows if row.key not in self._hidden_cuts]
+
+    def _choose_fit_rows(self) -> None:
+        analysis = self.view_model.state.analysis
+        if not self._cut_geometry() or analysis.geometry.sample_roll_deg:
+            return
+        bounds = analysis.reduction.curve("horizontal").region.get("rows")
+        if not bounds:
+            return
+        dialog = FittingRowsDialog(analysis.shape[0], bounds, self)
+        try:
+            if dialog.exec_() and analysis is self.view_model.state.analysis:
+                self._hidden_cuts.discard("horizontal")
+                self._cut_table_state = None
+                self._pending_cut_key = "horizontal"
+                self.view_model.set_horizontal_band(dialog.first.value(), dialog.last.value() + 1)
+                self.run_analysis()
+        finally:
+            dialog.deleteLater()
+
+    def _confirm_fit_cut(self, *, exporting: bool = False) -> bool:
+        """Whether the curve for Fitting may go now (not while a band is being made the first cut). No question: when
+        a hidden first cut or another selected curve could suggest otherwise, ``fit_cut_note`` says which curve
+        Fitting gets, for the status line after it went (``exporting``: kept for the callers)."""
+        self.fit_cut_note = ""
+        if not self._cut_geometry():
+            return True
+        if self._band_handover_pending():
+            return False
+        self.fit_cut_note = self._fit_cut_text()
+        return True
+
+    def _fit_cut_text(self) -> str:
+        """A visible custom q band and a detector-row cut can have the same point count: say which one goes."""
+        analysis = self.view_model.state.analysis
+        selected = self._selected_cut()
+        candidate = self._fit_band_candidate(selected)
+        if (candidate is None and "horizontal" not in self._hidden_cuts
+                and not (selected and not selected.auto and selected.axis == "qy")):
+            return ""
+        curve = analysis.reduction.curve("horizontal")
+        if curve is None or curve.is_empty:
+            return ""
+        bounds = curve.region.get("rows")
+        source = (trf("Horizontal cut, rows {first}–{last}", first=bounds[0], last=bounds[1] - 1)
+                  if bounds and not analysis.geometry.sample_roll_deg else tr("Horizontal cut"))
+        if "gisaxs_cut" in curve.region:
+            low, high = curve.region["qz_edges"]
+            source = trf("qz {low}–{high} Å⁻¹ by pixel centre", low=f"{low:.6g}", high=f"{high:.6g}")
+        text = trf(FITTING_GETS, source=source, pixels=int(sum(curve.pixels)))
+        return text + (" " + trf(BAND_NOT_SENT, name=candidate.name) if candidate is not None else "")
 
     def _auto_range(self, row: CutRow) -> Optional[tuple[float, float]]:
         """The q range of an automatic band (its continuous rows or columns on the beam-centre column / horizon)."""
         analysis, geometry = self.view_model.state.analysis, self._cut_geometry()
         if geometry is None:
             return None
+        if row.kind == "horizontal":
+            region = analysis.reduction.curve("horizontal").region
+            if region.get("selection") == "qz_pixel_centres":
+                return tuple(region["qz_edges"])
         band = analysis.reduction.markers.get("horizontal_band" if row.kind == "horizontal" else "vertical_band")
         if band is None:
             return None
@@ -145,7 +223,7 @@ class GisaxsCutsMixin(GisaxsCutDisplayMixin):
         if analysis is None or analysis.reduction is None or analysis.kind != GISAXS:
             self._cut_rows = []
             return
-        rows = cut_rows(self.view_model.state.gisaxs)
+        rows = cut_rows(self.view_model.state.gisaxs, analysis.reduction.markers)
         wheres = [self._where(row) for row in rows]
         state = (rows, wheres)  # (a tick is the table's own: nothing to rebuild for it)
         selected = self._selected_cut()
@@ -172,6 +250,9 @@ class GisaxsCutsMixin(GisaxsCutDisplayMixin):
                 table.setItem(number, 0, name)
                 table.setItem(number, 1, place)
             table.resizeRowsToContents()
+            slack = table.fontMetrics().lineSpacing() // 3  # a Chinese line drawn in a taller fallback font than measured
+            for number in range(table.rowCount()):
+                table.setRowHeight(number, table.rowHeight(number) + slack)
             keys = [row.key for row in rows]
             table.selectRow(keys.index(wanted) if wanted in keys else 0)
             self._fit_cut_table()
@@ -200,6 +281,8 @@ class GisaxsCutsMixin(GisaxsCutDisplayMixin):
         if hidden != (row.key in self._hidden_cuts):
             (self._hidden_cuts.add if hidden else self._hidden_cuts.discard)(row.key)
             self._cuts_shown_changed()
+            if hidden:
+                show_toast(self, tr("Hidden on screen. Export Curves still saves all cuts."))
             return
         if not row.auto and item.text().strip() and item.text().strip() != row.name:
             self._rename_cut(row, item.text())
@@ -244,6 +327,7 @@ class GisaxsCutsMixin(GisaxsCutDisplayMixin):
         self.cut_editor.setEnabled(row is not None and geometry is not None)
         self.cut_duplicate_button.setEnabled(row is not None and geometry is not None)
         self.cut_remove_button.setEnabled(row is not None and not row.auto)
+        self.use_band_button.setVisible(bool(row and not row.auto and row.kind == tools.HORIZONTAL))
         if row is None or geometry is None:
             return
         widgets = (*self.cut_spins, self.cut_along_combo, self.cut_all_q_check, self.cut_name_edit)
@@ -315,7 +399,17 @@ class GisaxsCutsMixin(GisaxsCutDisplayMixin):
             q_ranges = {axis: getattr(row.cut, axis) for axis in ("qy", "qz") if getattr(row.cut, axis) is not None}
         parts = [tools.span_text(geometry, unit, axis, q_range) for unit in others
                  for axis, q_range in q_ranges.items() if q_range is not None]
-        return "= " + " · ".join(parts)
+        hint = "= " + " · ".join(parts)
+        if row.auto and row.kind == tools.HORIZONTAL:
+            curve = self.view_model.state.analysis.reduction.curve("horizontal")
+            if "gisaxs_cut" in curve.region:
+                hint += "\n" + trf("Fitting · pixel centres in qz · {count} pixels", count=int(sum(curve.pixels)))
+                if curve.region.get("pixel_rows"):
+                    first, stop = curve.region["pixel_rows"]
+                    hint += " · " + trf("rows {first}–{last}", first=first, last=stop - 1)
+            else:
+                hint += "\n" + tr("Fitting uses detector rows. Edit qz to select by pixel centre.")
+        return hint
 
     def _cut_edited(self, *_args) -> None:
         row, geometry = self._selected_cut(), self._cut_geometry()
@@ -354,12 +448,17 @@ class GisaxsCutsMixin(GisaxsCutDisplayMixin):
         return replace(cut, start=start, end=end, half_width=tools.width_from_unit(geometry, unit, values[4]))
 
     def _auto_band_typed(self, row: CutRow, centre: float, half: float) -> None:
-        """An automatic band typed in any unit: its rows (columns) are set, as a drag of the band does."""
-        geometry = self._cut_geometry()
-        q_range = tools.range_from_unit(geometry, self._cut_unit, row.band_axis, (centre - half, centre + half))
-        low, high = tools.range_to_unit(geometry, tools.UNIT_PIXEL, row.band_axis, q_range)
+        """A horizontal qz or exit-angle edit defines the physical band used for Fitting."""
+        low, high = centre - half, centre + half
+        q_range = None
+        if self._cut_unit != tools.UNIT_PIXEL:
+            geometry = self._cut_geometry()
+            q_range = tools.range_from_unit(geometry, self._cut_unit, row.band_axis, (low, high))
+            low, high = tools.range_to_unit(geometry, tools.UNIT_PIXEL, row.band_axis, q_range)
+        # Discard sub-nanopixel roundoff before floor/ceil chooses the outer detector lines.
+        low, high = (round(edge) if abs(edge - round(edge)) < 1e-9 else edge for edge in (low, high))
         if row.kind == "horizontal":
-            self.view_model.set_horizontal_band(low, high)
+            self.view_model.set_horizontal_band(low, high, qz=q_range)
         else:
             self.view_model.set_vertical_band(low, high)
         self._pending_cut_key = row.key

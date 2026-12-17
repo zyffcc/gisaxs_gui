@@ -23,20 +23,23 @@ from PyQt5.QtWidgets import QFileDialog, QTableWidgetItem
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import FormattedText, language_changed, tr, trf
 from src.gimap.app.presentation.task_runner import TaskRunner
+from src.gimap.app.presentation.theme import set_role
 from src.gimap.shared.numbers import format_number
 
-from ...application import CURVE_SUFFIXES, LoadCurveRequest
 from ...application.joint_fit import (
     DEFAULT_MIN_EXIT_ANGLE_AC,
     FEW_ABOVE_CUTOFF,
     HEIGHT_ASSUMPTION,
+    HORIZONTAL_WARNING,
+    PAGE_GEOMETRY,
+    horizontal_review,
     HEIGHT_RANGE_LINE,
     KINDS,
     CurveSpec,
     curve_errors,
+    curve_label,
     default_shared,
     height_range_rows,
-    hints,
     joint_record,
     model_for_page,
     needs_attention,
@@ -48,21 +51,20 @@ from ...application.joint_fit import (
     warnings,
     with_heights,
 )
-from ...application.single_fit import FAMILIES, Curve
+from ...application.single_fit import FAMILIES
 from ...application.substrate_level import CUSTOM, SUBSTRATE_CHOICES
 from ..views.joint_fit_view import build_joint_dialog
+from .joint_inputs import CHANGED, JointCurveDrop, JointInputs
 from .results import folder_action
 from .run import progress_line
 from .session import path_name
 
-CURVE_FILTER = "Curves ({});;All files (*)".format(" ".join(f"*{suffix}" for suffix in CURVE_SUFFIXES))
 METHODS = (("local", "Refine: from the values in Model"), ("global", "Search the ranges, then refine"))
 SUMMARY = ("χ²ᵣ {chi2} over {points} points of {curves} curves and {free} free values · {outcome} · "
            "{evaluations} evaluations, {seconds:.1f} s")
 CURVE_LINE = "{name}: Σr²/N = {value} ({points} points, {weighting})"
 BOUNDS = "At a bound of its range: {names}"
 MIXED = "The curves are weighted differently (some by σ, some by ln I): their χ² are not comparable."
-NOT_ADDED = "{name} was not added: {reason}"
 GEOMETRY = {"horizontal": "αi {ai}°, αf {af}°, λ {wl} nm", "vertical": "αi {ai}°, q∥ {qp} nm⁻¹, λ {wl} nm",
             "other": "q_z = 0"}
 CHOOSE_SUBSTRATE = "Choose substrate for vertical cut"
@@ -72,11 +74,12 @@ class _Progress(QObject):
     changed = pyqtSignal(float, str)
 
 
-class JointFitDialog:
+class JointFitDialog(JointInputs):
     """The window and what it does; ``page``: Single analysis (its model, curve and ``set_model``)."""
 
     def __init__(self, page, view_model, parent):
         self.page, self.view_model = page, view_model
+        self._input_revision = 0
         self.specs: list[CurveSpec] = []
         self.result = None
         self.result_specs: list[CurveSpec] = []
@@ -87,6 +90,7 @@ class JointFitDialog:
         self._signal = _Progress(parent)
         self._signal.changed.connect(self._progress)
         build_joint_dialog(self, parent)
+        self._drop = JointCurveDrop(self)
         self.joint_min_exit.setValue(DEFAULT_MIN_EXIT_ANGLE_AC)
         for key, text in KINDS:
             self.joint_kind.addItem(tr(text), key)
@@ -111,10 +115,13 @@ class JointFitDialog:
                     self.joint_critical):
             box.valueChanged.connect(lambda _v: self._edited())
         self.joint_substrate.currentIndexChanged.connect(lambda _i: self._sync_substrate())
+        self.joint_substrate.currentIndexChanged.connect(self._inputs_changed)
+        for field in (self.joint_delta, self.joint_beta):
+            field.textChanged.connect(self._inputs_changed)
         self.joint_family.activated.connect(self._choose_family)
         self.joint_run.clicked.connect(self.run)
         self.joint_stop.clicked.connect(self._stop.set)
-        self.joint_shown.currentIndexChanged.connect(lambda _i: self._plot())
+        self.joint_shown.currentIndexChanged.connect(self._show_curve)
         self.joint_use.clicked.connect(self.use_in_model)
         self.joint_save.clicked.connect(lambda: self.save_record_dialog())
         self.joint_report.clicked.connect(lambda: self.save_report_dialog())
@@ -124,61 +131,14 @@ class JointFitDialog:
         self._summary()
         self.joint_dialog.show()
         self.joint_dialog.raise_()
+        self.joint_dialog.activateWindow()
 
     # -- curves -------------------------------------------------------------------------------------------------
 
-    def _page_globals(self) -> dict:
-        g = self.page.session.model.globals
-        return {key: float(g[name].value) for key, name in (("alpha_i", "alpha_i"), ("alpha_f", "alpha_f"),
-                                                             ("wavelength", "wavelength"))}
-
-    def add_spec(self, spec: CurveSpec) -> None:
-        self.specs.append(spec)
-        self._render()
-        self.joint_curves.selectRow(len(self.specs) - 1)
-        self._warn()
-
-    def add_page_curve(self) -> bool:
-        curve = self.page.session.curve
-        if curve is None:
-            self._say(tr("Single analysis has no curve open."), "warning")
-            return False
-        self.add_spec(CurveSpec(curve.name, curve.q, curve.intensity, curve.sigma, "horizontal", path=curve.path,
-                                dq=curve.dq, source=curve.source, **self._page_globals()))
-        return True
-
-    def add_file(self, path, geometry=None) -> bool:
-        """A curve file: its kind and geometry from the file (Analyze's vertical cut) or ``geometry``, else those of
-        the page's Model."""
-        path = Path(path)
-        outcome = self.view_model.load_curve(LoadCurveRequest(path, self.page.unit_setting(), keep_missing_sigma=True))
-        if outcome.error is not None:
-            self._say(trf(NOT_ADDED, name=path.name, reason=tr(outcome.error.message)), "error")
-            return False
-        loaded = outcome.value
-        curve = Curve.from_arrays(loaded.q, loaded.intensity, loaded.error, name=path.name, path=str(path),
-                                  unit=loaded.q_source_unit, dq=loaded.dq)
-        found = {**self._page_globals(), **hints(getattr(loaded, "observation", None)), **dict(geometry or {})}
-        kind = found.pop("kind", "horizontal")
-        alpha_f = found.pop("horizontal_alpha_f", None)
-        if kind == "horizontal" and alpha_f is not None:
-            found["alpha_f"] = alpha_f
-        allowed = {"alpha_i", "alpha_f", "wavelength", "q_parallel", "critical_angle", "band_crosses_specular"}
-        self.add_spec(CurveSpec(path.name, curve.q, curve.intensity, curve.sigma, kind, path=str(path),
-                                dq=curve.dq, source=curve.source, **{k: v for k, v in found.items() if k in allowed}))
-        return True
-
-    def add_files_dialog(self) -> None:
-        paths, _ = QFileDialog.getOpenFileNames(self.joint_dialog, tr("Add Curves"), "", CURVE_FILTER)
-        for path in paths:
-            self.add_file(path)
-
-    def remove_selected(self) -> None:
-        row = self.joint_curves.currentRow()
-        if 0 <= row < len(self.specs):
-            del self.specs[row]
-            self._render()
-            self._warn()
+    def _show_curve(self, index: int) -> None:
+        if 0 <= index < len(self.specs) and index != self.joint_curves.currentRow():
+            self.joint_curves.selectRow(index)
+        self._plot()
 
     def _selected(self) -> None:
         row = self.joint_curves.currentRow()
@@ -195,6 +155,8 @@ class JointFitDialog:
                                (self.joint_critical, spec.critical_angle)):
                 box.setValue(value)
             self._kind_fields(spec.kind)
+            if row < self.joint_shown.count() and self.joint_shown.currentIndex() != row:
+                self.joint_shown.setCurrentIndex(row)
         del blockers
 
     def _kind_fields(self, kind: str) -> None:
@@ -207,11 +169,15 @@ class JointFitDialog:
         row = self.joint_curves.currentRow()
         if not 0 <= row < len(self.specs):
             return
-        kind = str(self.joint_kind.currentData())
-        self.specs[row] = self.specs[row].with_geometry(
+        kind, before = str(self.joint_kind.currentData()), self.specs[row]
+        self.specs[row] = before.with_geometry(
             kind=kind, alpha_i=self.joint_alpha_i.value(), alpha_f=self.joint_alpha_f.value(),
             wavelength=self.joint_wavelength.value(), q_parallel=self.joint_q_parallel.value(),
             critical_angle=self.joint_critical.value())
+        edited = self.specs[row]  # a value typed here is the person's, no longer the page's
+        self.specs[row] = edited.with_geometry(geometry_from_page=tuple(
+            key for key in before.geometry_from_page if getattr(edited, key) == getattr(before, key)))
+        self._inputs_changed()
         self._kind_fields(kind)
         self._fill_curves()
         self._fill_parameters()
@@ -262,6 +228,7 @@ class JointFitDialog:
 
     def _choose_family(self, index: int) -> None:
         if len(self.page.session.model.components) == 1:
+            self._inputs_changed()
             self.page.model_editor.set_family(0, self.joint_family.itemData(index))
             self._render()
 
@@ -325,9 +292,9 @@ class JointFitDialog:
                 table.setItem(line, column, item)
 
     def _render(self) -> None:
-        row = self.joint_curves.currentRow()
+        row = min(max(0, self.joint_curves.currentRow()), len(self.specs) - 1)
         self._fill_curves()
-        if 0 <= row < len(self.specs):
+        if row >= 0:
             self.joint_curves.selectRow(row)
         self._selected()
         components = self.page.session.model.components
@@ -344,11 +311,10 @@ class JointFitDialog:
         self.joint_save.setEnabled(self.result is not None)
         self.joint_report.setEnabled(self.result is not None)
         blocker = QSignalBlocker(self.joint_shown)
-        previous = self.joint_shown.currentText()
         self.joint_shown.clear()
-        for spec in (self.result_specs if self.result is not None else self.specs):
-            self.joint_shown.addItem(spec.name)
-        self.joint_shown.setCurrentIndex(max(0, self.joint_shown.findText(previous)))
+        for index in range(len(self.specs)):
+            self.joint_shown.addItem(curve_label(self.specs, index))
+        self.joint_shown.setCurrentIndex(row)
         del blocker
         self._plot()
 
@@ -372,14 +338,17 @@ class JointFitDialog:
         dimensions = []
         for owner, component in enumerate(model.components):
             values = []
-            for key in ("R", "h"):
+            for key in ("R", "h", "D"):
                 if key in component.keys():
                     value = component.value(key)
                     error = errors.get((owner, key), math.nan)
                     estimate = format_number(value, error)
                     values.append(f"{key} = {estimate} nm")
             dimensions.append(" · ".join([tr(FAMILIES[component.family][0]), *values]))
-        self.joint_dimensions.setText(trf("Last fit: {dimensions}", dimensions="\n".join(dimensions)))
+        text = trf("Last fit: {dimensions}", dimensions="\n".join(dimensions))
+        warning = self._result_warning()
+        set_role(self.joint_dimensions, "warning" if warning else "strong")
+        self.joint_dimensions.setText(f"{warning}\n{text}" if warning else text)
         try:
             x, y, fitted = plot_points(spec, model)
         except ValueError as exc:
@@ -393,6 +362,9 @@ class JointFitDialog:
     def run(self) -> None:
         if not self.specs or self.tasks.is_busy():
             return
+        if not self.page.commit_fit_inputs():
+            self._say(tr("Correct the number in Single analysis before fitting."), "warning")
+            return
         try:
             substrate = self.substrate()
         except ValueError as exc:
@@ -401,6 +373,7 @@ class JointFitDialog:
         specs, model, shared = list(self.specs), self.page.session.model, self.shared()
         method = str(self.joint_method.currentData())
         min_exit_angle_ac = self.joint_min_exit.value()
+        revision = self._input_revision
         self._stop.clear()
         self.joint_run.setEnabled(False)
         self.joint_family.setEnabled(False)
@@ -412,7 +385,7 @@ class JointFitDialog:
         job = lambda: run_joint_fit(specs, model, substrate, shared, method=method,  # noqa: E731
                                     min_exit_angle_ac=min_exit_angle_ac, progress=self._signal.changed.emit,
                                     stop=self._stop.is_set)
-        self.tasks.submit("joint", job, on_done=lambda result: self._done(result, specs, substrate),
+        self.tasks.submit("joint", job, on_done=lambda result: self._done(result, specs, substrate, revision),
                           on_error=lambda message, _details="": self._failed(message))
 
     def _progress(self, fraction: float, line: str) -> None:
@@ -430,13 +403,38 @@ class JointFitDialog:
         self._say(trf("The fit failed: {reason}", reason=reason), "error")
         self._render()
 
-    def _done(self, result, specs, substrate) -> None:
+    def _done(self, result, specs, substrate, revision) -> None:
         self._finish()
+        if revision != self._input_revision:
+            self._render()
+            self._say(tr(CHANGED), "warning")
+            return
         self.result, self.result_specs, self.result_substrate = result, specs, substrate
         self._render()
         self._summary()
-        self._say(tr("Stopped: the best values so far are kept.") if result.stopped else tr("The curves were fitted "
-                                                                                             "together."), "ok")
+        if result.converged and not result.stopped:
+            for index, spec in enumerate(specs):
+                if spec.kind == "horizontal" and horizontal_review(result, index)["status"] == "poor":
+                    self.joint_shown.setCurrentIndex(index)
+                    self._say(tr("Review the flagged cut first, then compare the other curves."), "warning")
+                    return
+        warning = self._result_warning()
+        if result.stopped:
+            warning = tr("Stopped: the best values so far are kept.")
+        self._say(warning or tr("The curves were fitted together."), "warning" if warning else "ok")
+
+    def _result_warning(self) -> str:
+        if self.result.stopped or not self.result.converged:
+            return tr("Fit incomplete. Check the result before using these values.")
+        messages = needs_attention(self.result, self.result_specs)
+        for template, values in messages:
+            if template == HORIZONTAL_WARNING:
+                return trf(template, **values)
+        if [template for template, _values in messages if template != PAGE_GEOMETRY]:  # (that one: in the summary)
+            if any("h" in component.keys() for component in self.result.models[0].components):
+                return tr("Check the height before using it. Review the vertical fit and compare fit ranges.")
+            return tr("Check the vertical fit before using these values.")
+        return ""
 
     def _report_blocks(self) -> list:
         result = self.result
@@ -445,8 +443,21 @@ class JointFitDialog:
                      free=result.free, outcome=outcome, evaluations=result.evaluations, seconds=result.seconds)]
         for i, spec in enumerate(self.result_specs):
             value, points, weighting = result.curve_chi2[i], result.points[i], result.weightings[i]
-            lines.append(trf(CURVE_LINE, name=spec.name, value=f"{value:.4g}", points=points,
-                             weighting=tr("σ") if weighting == "sigma" else tr("ln I")))
+            label = {"relative": "relative", "poisson": "Poisson"}.get(result.models[i].weighting, "σ")
+            lines.append(trf(CURVE_LINE, name=curve_label(self.result_specs, i), value=f"{value:.4g}", points=points,
+                             weighting=tr(label) if weighting == "sigma" else tr("ln I")))
+            if spec.kind == "horizontal":
+                review = horizontal_review(result, i)
+                chi2 = review["chi2_reduced"]
+                if chi2 is not None:
+                    lines[-1] += " · " + trf("χ²ᵣ {value} (effective dof {dof})",
+                                              value=f"{chi2:.4g}", dof=f"{review['residual_dof']:.5g}")
+                elif review["status"] == "no_supplied_sigma":
+                    lines[-1] += " · " + tr("Not assessed without supplied σ.")
+                elif review["status"] == "insufficient_dof":
+                    lines[-1] += " · " + tr("Not assessed. Effective dof below 1 or unknown.")
+                else:
+                    lines[-1] += " · " + tr("Not assessed. χ²ᵣ unavailable.")
             cut = result.models[i].cut
             if cut is not None:
                 lines.append(trf("Lowest exit angle of the vertical cut ({name}) = {multiple} αc ({degrees}°).",
@@ -460,7 +471,8 @@ class JointFitDialog:
                              selected=format_number(row["selected_nm"], row["selected_sigma_nm"]),
                              alternate=format_number(row["alternate_nm"], row["alternate_sigma_nm"]),
                              multiple=f"{result.height_range_check.min_exit_angle_ac:g}"))
-        lines.append(tr(HEIGHT_ASSUMPTION))
+        if any(s.kind == "vertical" for s in self.result_specs):
+            lines.append(tr(HEIGHT_ASSUMPTION))
         attention = [trf(template, **values) for template, values in needs_attention(result, self.result_specs)]
         if len(set(result.weightings)) > 1:
             attention.append(tr(MIXED))
@@ -488,7 +500,9 @@ class JointFitDialog:
             return
         number = next((i for i, s in enumerate(self.result_specs) if s.kind == "horizontal"), 0)
         model = model_for_page(self.page.session.model, self.result, number)
-        self.page.set_model(model, message=lambda: tr("The values of the joint fit are in Model."),
+        warning = self._result_warning()
+        self.page.set_model(model, message=lambda: (tr("The values of the joint fit are in Model.") +
+                                                    (" " + warning if warning else "")),
                             label=("a joint fit", {}))
 
     def save_record_dialog(self, path=None):
@@ -520,7 +534,7 @@ class JointFitDialog:
                 if path_key[0] == "globals" and not parameter.free:
                     continue
                 error = errors.get(path_key, math.nan)
-                rows.append([spec.name, path_name(model, path_key, unit=True, full=True),
+                rows.append([curve_label(self.result_specs, index), path_name(model, path_key, unit=True, full=True),
                              format_number(parameter.value, error, value_only=True), format_number(error, error, value_only=True)])
         if rows:
             parts += [("h2", tr("Parameters")), ("table", [tr("Curve"), tr("Parameter"), tr("Value"), "± 1σ"], rows)]
@@ -532,9 +546,12 @@ class JointFitDialog:
         except OSError as exc:
             self._say(trf("Could not save {name}: {reason}", name=Path(path).name, reason=str(exc)), "error")
             return None
-        saved = trf("Saved {name}.", name=Path(path).name)
+        name = self.joint_status.fontMetrics().elidedText(Path(path).name, Qt.ElideMiddle, self.joint_dialog.width() // 3)
+        saved = trf("Saved {name}.", name=name)
         self._say(saved, "ok")
-        show_toast(self.joint_dialog, saved, level="ok", action=folder_action(path))
+        self.joint_status.setToolTip(str(path))
+        notice = show_toast(self.joint_dialog, saved, level="ok", action=folder_action(path))
+        notice.setProperty("jointSaved", True)
         return path
 
     def _say(self, text: str, level: str) -> None:
@@ -545,6 +562,7 @@ class JointFitDialog:
 
     def _set_status_text(self, text: str) -> None:
         self._formatted_status = text if isinstance(text, FormattedText) else None
+        self.joint_status.setToolTip("")
         self.joint_status.setText(text)
 
     def refresh_language(self) -> None:

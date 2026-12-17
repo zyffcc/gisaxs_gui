@@ -125,6 +125,11 @@ def test_gui_standalone_image_needs_calibration_and_exports_without_prediction(
         assert state.measurements.radius_nm.size == 2
         assert state.comparison.metadata["prediction_included"] is False
         assert window.export_button.isEnabled()
+        radii = np.sort(state.measurements.radius_nm)
+        assert window.summary_label.text() == (
+            f"2 accepted / {len(state.measurements.particles)} measured particles · R = {radii.mean():.3g} ± "
+            f"{radii.std(ddof=1):.2g} nm (mean ± standard deviation of 2 particles: their spread), median "
+            f"{np.median(radii):.3g} nm")
 
         output = tmp_path / "gui_export"
         monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_a, **_k: str(output))

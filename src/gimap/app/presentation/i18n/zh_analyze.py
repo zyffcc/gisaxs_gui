@@ -22,7 +22,11 @@ ANALYZE_ZH = {
     "· found in the frame: {hot} hot and {dead} dead pixels": "· 在本帧中找到：{hot} 个热像素、{dead} 个死像素",
     "· no hot or dead pixels found in the frame": "· 本帧中未发现热像素或死像素",
     "· defective detector rows or columns: {count} pixels": "· 有缺陷的探测器行或列：{count} 个像素",
-    "· masks you drew or loaded: {pixels}": "· 绘制或载入的掩膜：{pixels}",
+    "· User mask before corrections: {marked} marked, {old} already excluded, {new} more excluded":
+        "· 校正前用户掩膜标记 {marked} 个像素，已排除 {old} 个，新增排除 {new} 个",
+    "Earlier files kept. New curves saved to {folder}": "已保留原文件，新曲线保存到 {folder}",
+    "Two output files have the same name.": "两个输出文件同名。",
+    "Mask: {count} more excluded": "掩膜新增排除 {count} 个",
     "· filled from the mirror side: {pixels} (now used)": "· 由镜像一侧补齐：{pixels}（已参与计算）",
     "· floating-point frame: negative values are kept as data; error bars from the pixel scatter":
         "· 浮点帧：负值作为数据保留；误差棒取自像素离散度",
@@ -165,7 +169,12 @@ ANALYZE_ZH = {
     'Instrument profile: the detector geometry used for q': '仪器配置：用于计算 q 的探测器几何',
     "Look for calibration files and images of a standard near the data, fit the geometry and check it against the standard's lines": '在数据附近查找标定文件和标样图像，拟合几何并用标样的衍射线检验',
     'Edit the geometry of the profile in use (or save it under a new name), or delete it': '编辑当前配置的几何（或另存为新名称），或删除它',
-    'Find the beam centre and distance from a standard (AgBh …)': '用标样（AgBh …）求光束中心和距离',
+    "Mask not loaded: {name} beside the frame": "掩膜未载入：同目录的 {name}",
+    "Save Upper Plot: {title}…": "保存上方曲线图：{title}…",
+    "Save Lower Plot: {title}…": "保存下方曲线图：{title}…",
+    'Find the beam centre and distance from a standard (AgBh …). No standard measured, but a peak of known '
+    'spacing in this frame: Geometry… ▸ Distance from a known peak.':
+        '用标样（AgBh …）求光束中心和距离。没有测标样、但这一帧里有已知间距的峰时：几何… ▸ 按已知峰定距离。',
     'Click the direct-beam position on the detector image': '在探测器图像上点击直射束位置',
     'GISAXS: automatically locate the symmetry axis of the horizontal cut (qy = 0), then refine centre x using the plotted mean intensity, with more weight near the centre (low q). Numerical tolerance 0.0001 px is not measured accuracy; centre y is kept. Click again to cancel.': 'GISAXS：先自动粗定位水平切线的对称轴（qy = 0），再用与曲线一致的平均强度精修中心 x，并提高近中心（低 q）点的权重。0.0001 px 是数值容差，不是实测精度；中心 y 保持不变。再次点击可取消。',
     'Single pixels far brighter than all their neighbours (stuck pixels, zingers, overflow codes) or reading zero among bright neighbours. Found in every frame; anything wider than one pixel (a peak, a streak, the beam-stop edge) is kept. Remembered between sessions.': '比所有相邻像素亮得多的单个像素（卡死像素、宇宙线、溢出码），或亮邻居中读数为零的像素。每帧都会查找；宽于一个像素的特征（峰、条纹、束阻边缘）会保留。设置会在会话之间记住。',
@@ -218,6 +227,7 @@ ANALYZE_ZH = {
     'Now: {step} … {time}': '正在：{step} … {time}',
     'Stopping: the run ends before its next step …': '正在停止：运行将在下一步开始前结束 …',
     'Stopping: waiting for “{step}” to finish ({time} so far': '正在停止：等待“{step}”完成（已用 {time}',
+    'Stopping “{step}” at its next round ({time} so far) …': '正在停止“{step}”，将在它的下一轮结束（已用 {time}）…',
     '; this step {slow})': '；这一步{slow}）',
     'this step {slow}': '这一步{slow}',
     'Stopped after {steps} steps, before: {next}. What was found so far is below — keep it, save it as a report, or discard it.': '已在 {steps} 步后停止，未开始：{next}。已得到的结果在下方 —— 可以保留、保存为报告，或丢弃。',
@@ -250,6 +260,14 @@ ANALYZE_ZH = {
     'Predicting the particles of the horizontal cut': '预测水平切线的颗粒',
     'can take up to a minute': '可能需要一分钟左右',
     'takes some seconds to a few minutes': '需要几秒到几分钟',
+    # the stages of the fit of a GISAXS cut while it runs (pipeline_progress.FIT_STAGES, FIT_BEST)
+    'The network suggests particle models: composition {number} of {total}': '网络提出颗粒模型：第 {number} / {total} 种组成',
+    'Fitting the suggested models: composition {number} of {total}': '拟合提出的模型：第 {number} / {total} 种组成',
+    'Fitting again from other starting values: composition {number} of {total}':
+        '从其他初值再次拟合：第 {number} / {total} 种组成',
+    'Searching the parameter ranges for a model the suggestions missed': '在参数范围内搜索网络未提出的模型',
+    '68 % intervals of the solutions: solution {number} of {total}': '计算各个解的 68 % 区间：第 {number} / {total} 个解',
+    'Leading model so far: {model}': '目前领先的模型：{model}',
     'a few seconds': '需要几秒',
     'a few seconds when many frames are summed': '求和很多帧时需要几秒',
     'Each frame: the detector image (PNG)': '每帧：探测器图像（PNG）',
@@ -464,6 +482,46 @@ ANALYZE_ZH = {
     'Auto for every frame': '每帧自动',
     'Each new frame gets its own limits by the rule. Off: the limits stay the same for every frame (to compare frames); dragging the bar or typing limits turns it off': '每一帧按规则自动确定上下限。关闭：所有帧用同样的上下限（便于比较）；拖动色标或输入数值会自动关闭它',
     'Rule': '规则',
+    "Frame selection or sum changed. Scan again to update the fixed limits.":
+        "帧列表或求和设置已变化。当前仍沿用原色阶，请重新扫描以更新范围。",
+    "total exposure {value} s": "总曝光 {value} s",
+    "Exposure unknown · {count} times for {frames} frames. Check the acquisition log.":
+        "曝光未知 · {frames} 帧对应 {count} 项曝光时间。请核对采集记录。",
+    "Exposure unit missing. Header normalization assumes seconds. Check for milliseconds.":
+        "曝光缺少单位。按文件头归一化时默认用秒，请核对是否为毫秒。",
+    "A frame period includes readout and cannot replace exposure.": "帧周期包含读出时间，不能代替曝光时间。",
+    "Pixel maxima and rates…": "逐帧最大值与计数率…",
+    "Highest per second": "每秒最高值",
+    "Saving pixel table…": "正在保存逐帧统计表…",
+    "Show highest rate": "打开每秒值最高的帧",
+    "Save pixel table…": "保存逐帧统计表…",
+    " · Exposure {t} s": " · 曝光 {t} s",
+    "The highest pixel value and the highest rate are in different images.":
+        "像素最大值与每秒最高值出现在不同图像中。",
+    "Normalization is on. No additional division by exposure.": "已启用归一化，不再另除以曝光时间。",
+    "No rate ranking. Image #{n} comes from a source with {count} exposure values "
+    "for {frames} frames. Check the original acquisition log.":
+        "未按每秒值排名。第 {n} 张图像的源文件有 {frames} 帧，曝光记录有 {count} 项，无法逐帧对应。请核对原始采集记录。",
+    "No rate ranking. Image #{n} has no exposure unit. Check the acquisition log.":
+        "未按每秒值排名。第 {n} 张图像没有标明曝光单位。请核对原始采集记录。",
+    "No rate ranking. Check exposure and its unit in image #{n}.":
+        "未按每秒值排名。请核对第 {n} 张图像的曝光时间和单位。",
+    "Find min and max across frames…": "查找整组最小值和最大值…",
+    "Find the range across frames": "查找整组强度范围",
+    "Scale and rates use analysis values. Applying the scale switches to a fixed "
+    "linear range. Check exposures before comparing frames.":
+        "色阶与每秒值依据分析值计算。应用后使用固定的线性色阶。比较各帧前请核对曝光条件。",
+    "Apply scale": "应用色阶",
+    "Apply and show maximum": "应用并打开最大值所在帧",
+    "Scanning {done} of {total}": "正在扫描 {done}/{total}",
+    "Scale unchanged": "色阶未改变",
+    "Frames or settings changed. Scan again.": "帧列表或设置已改变，请重新扫描。",
+    "{name} · Frame {n}": "{name} · 第 {n} 帧",
+    " · Sum of {n} frames": " · {n} 帧求和",
+    "No valid pixels": "没有有效像素",
+    "Cannot use image {n} · {reason}": "第 {n} 张图像不可用 · {reason}",
+    "Scanned {n} images · First match shown": "已扫描 {n} 张图像 · 并列时显示首次出现的位置",
+    "All valid pixels have the same value. Scale unchanged.": "所有有效像素的数值相同。色阶未改变。",
     'Min–max': '最小–最大',
     'Mean ± 3σ': '均值 ± 3σ',
     'Auto Once': '自动一次',

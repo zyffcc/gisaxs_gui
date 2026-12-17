@@ -4,7 +4,15 @@ that took over the explanations which used to stand under the controls (2026-11 
 TIPS_TOOLS_ZH = {
     # -- Start page (home_page.py): one line per card, the whole text in the card's tooltip ---------------
     "Peaks, orientation, crystallite size — no AI needed.": "峰、取向、晶粒尺寸——无需 AI。",
-    "Yoneda cut, spacing and a model fit — no AI needed.": "Yoneda 切线、间距和模型拟合——无需 AI。",
+    "From a detector image to a Yoneda cut and fit. No AI needed.": "从探测器原图提取 Yoneda 切线并拟合，无需 AI。",
+    "Open detector frames in Analyze or preview 1D curves in Fitting — Ctrl+O":
+        "在分析中打开探测器帧，或在拟合中预览一维曲线 — Ctrl+O",
+    "Open detector frames or 1D curves": "打开探测器帧或一维曲线",
+    "Detector frames or 1D curves ({patterns});;All files (*)": "探测器帧或一维曲线 ({patterns});;所有文件 (*)",
+    "Open 1D curves separately from other files.": "请将一维曲线与其他文件分开打开。",
+    "Import 1D cuts…": "导入一维切线…",
+    "Drop detector images, a folder or 1D curves (.dat, .csv)": "拖入探测器原图、文件夹或一维曲线（.dat、.csv）",
+    "Preview curve files in Fitting and choose how to fit them": "预览曲线文件，选择如何在拟合页处理",
     "Frame × q map, stages, odd frames, Batch Export — and Compare.": "帧 × q 热图、阶段、异常帧、批量导出——以及比较。",
     "Distance and beam centre from a standard (AgBh, LaB6, CeO2).": "由标样（AgBh、LaB6、CeO2）得到距离和光束中心。",
     "CBF, TIFF, EDF, NeXus / HDF5 — single frames or whole series": "CBF、TIFF、EDF、NeXus / HDF5 —— 单帧或整个序列",
@@ -38,8 +46,6 @@ TIPS_TOOLS_ZH = {
         "程序：Claude Code 的 claude.exe。Claude 桌面应用在 "
         "%LOCALAPPDATA%\\Packages\\Claude_…\\LocalCache\\Roaming\\Claude\\claude-code 下自带一个。",
     # -- Process with AI, the start dialog (assistant/presentation/start_dialog.py) -------------------------
-    "Sent to the AI: the frame's status and reduced curves as numbers, never the detector file.":
-        "发送给 AI 的：帧的状态和约化曲线（数字），绝不发送探测器文件。",
     "The AI operates the Analyze tools on this frame while you watch each step, then reports every result ticked "
     "above; what cannot be determined is reported with the reason (e.g. no signal above the noise).":
         "AI 在这一帧上操作分析工具，你可以看着每一步，然后报告上面勾选的每个结果；无法确定的内容会连同原因一起报告（例如没有高于噪声的信号）。",
@@ -85,7 +91,7 @@ TIPS_TOOLS_ZH = {
     "{fields} (defaults)": "{fields}（默认值）",
     "{fields} (image center)": "{fields}（图像中心）",
     # -- SEM Particle Analysis (features/sem/presentation) ---------------------------------------------------
-    "Scale from these values only — never read from the image.": "标尺只取自这里输入的数值，不从图像读取。",
+    "Enter nm per pixel or measure a bar of known length.": "请填写每像素长度，或在图上量已知长度的比例尺。",
     "Enter nm per pixel, or a scale-bar length in nm and in pixels. Scale-bar text, magnification or DPI in the "
     "image are never used.": "输入 nm/像素，或比例尺的长度（nm 和像素）。图中的比例尺文字、放大倍数或 DPI 都不会被使用。",
     "Threshold / watershed works on the stored image intensities (no rescaling).":

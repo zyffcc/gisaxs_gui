@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from PyQt5.QtCore import QSignalBlocker, Qt
 
+from src.gimap.app.presentation.components import install_safe_wheel_behavior
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared import fit_names
 
@@ -19,7 +20,16 @@ FLAGS_TIP = "{label}: {flags}"
 
 class EquivalentSolutionsMixin:
     def setup_equivalent_solutions(self):
+        self.restore_fit_button.clicked.connect(self._restore_switched_fit)
+        install_safe_wheel_behavior(self.solution_selector)
         self.solution_selector.activated.connect(self.choose_equivalent_solution)
+
+    def _restore_switched_fit(self):
+        if self.fit_running():
+            return
+        steps = self.session.steps_to_fit()
+        for _ in range(steps):
+            self.undo()
 
     def _refined_shown(self):
         """The fit that started from a solution, while it holds (``FitSession.refined_from``)."""
@@ -43,12 +53,15 @@ class EquivalentSolutionsMixin:
             flags = "; ".join(trf(template, **values) for template, values in
                               fit_names.grouped(solution.flags, many, " ↔ ", tr))
             if flags:
-                combo.setItemData(combo.count() - 1, trf(FLAGS_TIP, label=labels[index], flags=flags), Qt.ToolTipRole)
+                combo.setItemData(combo.count() - 1, str(trf(FLAGS_TIP, label=labels[index], flags=flags)), Qt.ToolTipRole)
         if refined:
             combo.setCurrentIndex(0)
         elif solutions:
             combo.setCurrentIndex(next((i for i, s in enumerate(solutions) if s.model == self.session.model), 0))
         combo.setEnabled(bool(solutions) and not self.fit_running() and self.session.solutions_are_current())
+        self.solution_hint.setText(tr("Choosing a prediction replaces the fit. Undo restores the fit and its errors."))
+        self.solution_hint.setVisible(bool(refined) and combo.isEnabled())
+        self.restore_fit_button.setVisible(bool(self.session.steps_to_fit()) and not self.fit_running())
         self.solution_selector_table.setVisible(len(solutions) > 1 or bool(refined))
         del blocker
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from pathlib import Path
 
 from PyQt5.QtCore import QUrl
@@ -32,6 +34,8 @@ from .workspace_commands import WorkspaceCommands
 from src.gimap.shared.file_paths import normalize_path
 
 RECENT_PROJECTS_KEY = "recent_projects"
+CLOSE_TITLE = "Close Project"
+CLOSE_STOP_FIRST = "Stop {jobs} first, then close the project."
 
 
 def _geometry_calibration_dialog(parent):
@@ -64,6 +68,7 @@ class ApplicationMenus:
         components = window.components
         self.help = HelpCommands(self)  # Example Data, Report a Problem, the error log, How to Cite
         commands = MenuCommands(
+            reproduce_from_record=self.reproduce_from_record,
             open_files=self.open_files,
             open_files_label=self.open_files_label,
             open_folder=lambda: self._analyze_action("open_folder"),
@@ -75,6 +80,7 @@ class ApplicationMenus:
             open_project=self.open_project,
             save_project=self.save_project,
             save_project_as=self.save_project_as,
+            close_project=self.close_project,
             quit=window.close,
             show_workspace=self.show_workspace,
             set_theme=self.appearance.set_theme,
@@ -89,7 +95,7 @@ class ApplicationMenus:
             geometry_calibration=self.open_geometry_calibration,
             format_converter=lambda: self.open_format_converter(include_current=False),
             convert_current_file=lambda: self.open_format_converter(include_current=True),
-            xrr_extractor=lambda: self.tools.show("xrr", _xrr_series_dialog),
+            xrr_extractor=self.open_xrr_extractor,
             sem_analysis=self.open_sem,
             ai_fitting_workspace=self.open_ai_fitting_workspace,
             claude_assistant=components.ask_ai,  # as Analyze's Ask AI: with the notes of the Results step
@@ -114,14 +120,21 @@ class ApplicationMenus:
         # The title names the project and the frame shown. After Analyze ▸ Clear the data are no
         # longer the project's, so Save Project asks for a file instead of overwriting it.
         page = components.analyze_page
+        if hasattr(page, "convert_frame_action"):
+            page.canvas_save_button.menu().aboutToShow.connect(self._detector_save_menu)
+            page.convert_frame_action.triggered.connect(self._convert_frame)
         cleared = getattr(page, "filesCleared", None)  # the Analyze page's signal (contract)
         if cleared is not None:
             cleared.connect(self._files_cleared)
         page.analysisShown.connect(lambda _analysis: self._sync_title())
+        page.analysisShown.connect(lambda analysis: self._offer_current(str(analysis.path)))
+        if cleared is not None:
+            cleared.connect(lambda: self._offer_current(""))
         failed = getattr(page, "analysisFailed", None)  # a frame that could not be read is still the current one
         if failed is not None:
             failed.connect(lambda _message: self._sync_title())
             failed.connect(self._frame_failed)
+            failed.connect(lambda _: self._offer_current(""))
         # What changes the work: looked at at once by the window's DocumentSession (when it has one).
         for signal in (page.analysisShown, cleared, getattr(page, "fileRemoved", None)):
             if signal is not None:
@@ -157,6 +170,18 @@ class ApplicationMenus:
         else:
             self.window.components.show_page(key)
 
+    def open_sem_photo(self, path):
+        """A PNG, JPEG or BMP dropped on Start is no detector format: it opens in SEM without a question, and the
+        SEM window says how to analyse scattering data instead."""
+        from src.gimap.features.sem.bootstrap import create_sem_window
+
+        if self.sem_running():
+            show_toast(self.window, tr("SEM is busy. The image was not replaced."), level="warning")
+            return False
+        self.tools.show("sem", create_sem_window).open_image(path, independent=True, photo_note=True)
+        show_toast(self.window, trf("{name} opened in SEM Particle Analysis.", name=Path(path).name), level="info")
+        return True
+
     def open_sem(self, prediction=None):
         """Open independent SEM analysis, optionally with a copied radius prediction."""
         from src.gimap.features.sem.bootstrap import create_sem_window
@@ -183,23 +208,23 @@ class ApplicationMenus:
         self.show_workspace("analyze")
         getattr(self.window.components.analyze_page, name)()
 
-    def _curve_page_shown(self) -> bool:
-        """Fitting's Single analysis is shown (In-situ series hides it and keeps Open Data)."""
-        components = self.window.components
-        return components.current_page_key() == "fitting" and components.fitting_workspace.fit_page.isVisible()
+    def _open_command(self):
+        """Keep the menu label, hint and shortcut action in sync with the current workspace."""
+        c = self.window.components
+        page = c.current_page_key()
+        if page == "fitting" and c.fitting_workspace.fit_page.isVisible():
+            return (c.fitting_workspace.fit_page.open_curve_dialog, tr("&Open Curve…"),
+                    tr("Open a 1D curve (q, I, σ) — Analyze ▸ Send to Fitting opens its cut here"))
+        if page == "home":
+            return c.open_start_files, tr("&Open Data…"), c.home_page.open_button.toolTip()
+        return (lambda: self._analyze_action("open_files"), tr("&Open Data…"),
+                tr("Open detector frames (CBF, NeXus/HDF5, TIFF, EDF) in Analyze"))
 
     def open_files(self) -> None:
-        """File ▸ Open Data (Ctrl+O): a curve on Fitting's Single analysis, detector frames elsewhere."""
-        if self._curve_page_shown():
-            self.window.components.fitting_workspace.fit_page.open_curve_dialog()
-            return
-        self._analyze_action("open_files")
+        self._open_command()[0]()
 
     def open_files_label(self) -> tuple[str, str]:
-        """(text, tip) of File ▸ Open Data as the File menu opens: it says what Ctrl+O does on this page."""
-        if self._curve_page_shown():
-            return tr("&Open Curve…"), tr("Open a 1D curve (q, I, σ) — Analyze ▸ Send to Fitting opens its cut here")
-        return tr("&Open Data…"), tr("Open detector frames (CBF, NeXus/HDF5, TIFF, EDF) in Analyze")
+        return self._open_command()[1:]
 
     def open_recent(self, path: str) -> bool:
         """Projects restore directly; detector sources start a cancellable background import."""
@@ -287,6 +312,9 @@ class ApplicationMenus:
             # A file that cannot be read: the reason in words, not "[Errno 2] …" with the whole path again.
             reason = (exc.strerror if isinstance(exc, OSError) else "") or str(exc)
             text = trf("{name} could not be opened: {error}", name=Path(path).name, error=tr(reason))
+            if isinstance(exc.__cause__, json.JSONDecodeError) and exc.__cause__.doc.lstrip().startswith("{"):
+                text = trf("{name} appears incomplete. Try a backup or open the original frames and calibration. "
+                           "Save the rebuilt project under a new name.", name=Path(path).name)
             if self._forget_project(path):
                 text += "\n\n" + tr("It was removed from Recent.")
             warn(self.window, tr("Open Project"), text)
@@ -309,6 +337,27 @@ class ApplicationMenus:
         self._say_opened(Path(path).name, missing, notes)
         return True
 
+    def close_project(self) -> bool:
+        """File ▸ Close Project: every page as it starts (Analyze without frames, Fitting without a curve or a
+        series, Compare and Sputter empty), the title without a project. Unsaved work is asked about first, as
+        before a project opens; a running job keeps it open."""
+        from . import project
+
+        if self._jobs_keep_the_project_closed(CLOSE_TITLE, CLOSE_STOP_FIRST):
+            return False
+        if self.document is not None and not self.document.may_close():
+            return False
+        if not self._series_results_may_go():
+            return False
+        project.apply(self.window.components, {}, None)  # every page is told: none of its work stays
+        self.project_path = ""
+        if self.document is not None:
+            self.document.mark_clean()
+        self._sync_title()
+        self.show_workspace("home")
+        show_toast(self.window, tr("Closed the project. Open frames, a curve or a project to start again."), level="ok")
+        return True
+
     _project_notice = None
 
     def _say_opened(self, name: str, missing: list, notes: list) -> None:
@@ -329,19 +378,19 @@ class ApplicationMenus:
             self.window, text, level="warning", timeout_ms=0 if missing else None,
             action=(tr("Details…"), lambda: show_details(self.window, tr("Open Project"), summary, details)))
 
-    def _jobs_keep_the_project_closed(self) -> bool:
+    def _jobs_keep_the_project_closed(self, title: str = "Open Project",
+                                      template: str = "Stop {jobs} first, then open the project.") -> bool:
         """A project replaces what Analyze, Fitting and Compare hold, so it opens only when no job runs: a
         running In-situ series would otherwise go on under the new project and Save would write its frames
         there. Refused before anything is asked or applied (the project, the title and Recent stay). A job
         cannot be stopped and waited for here: Stop lets the frame in progress finish."""
         jobs = self.window.components.running_jobs()
         if jobs:
-            warn(self.window, tr("Open Project"),
-                 trf("Stop {jobs} first, then open the project.", jobs=self.window.components.jobs_text(jobs)))
+            warn(self.window, tr(title), trf(template, jobs=self.window.components.jobs_text(jobs)))
         return bool(jobs)
 
     def _series_results_may_go(self) -> bool:
-        """A project replaces the In-situ series, and a project keeps no fits: frames fitted there and not saved
+        """A project replaces the In-situ series: frames fitted there and not saved (as a table or in a project)
         are asked about first, with the series page's own question (Save, Discard, Cancel). ``False``: they
         stay — asked once the project could be read and before anything of it is applied, so a Cancel leaves
         the window, the title and Recent as they were."""
@@ -384,6 +433,9 @@ class ApplicationMenus:
             warn(self.window, tr("Save Project"), trf("The project could not be saved: {error}", error=exc))
             return False
         self._remember_project(written)
+        series = getattr(getattr(self.window.components, "fitting_workspace", None), "series_page", None)
+        if series is not None and hasattr(series, "results_kept"):
+            series.results_kept()  # the project holds the series' fits: Fitting asks no longer to save them
         if self.document is not None:
             self.document.mark_clean(settle=0)
         show_toast(self.window, trf("Saved the project {name}", name=written.name), level="ok",
@@ -442,11 +494,11 @@ class ApplicationMenus:
 
     # -- tools --------------------------------------------------------------
 
-    def reproduce_from_record(self):
-        from .presentation.reproduction import choose_record
+    def reproduce_from_record(self, parent=None, path=None):
+        from .presentation.reproduction import offer_record
         from .reproduce import reproduce_record
 
-        return choose_record(self.window, reproduce_record)
+        return offer_record(parent or self.window, reproduce_record, path)
 
     def open_geometry_calibration(self):
         return self.tools.show("calibration", _geometry_calibration_dialog)
@@ -459,6 +511,49 @@ class ApplicationMenus:
             path = components.analyze_page.view_model.current_path
             return str(path) if path else ""
         return ""
+
+    def open_xrr_extractor(self):
+        current = self.current_detector_file()
+
+        def create(parent):
+            dialog = _xrr_series_dialog(parent)
+            if current:
+                dialog.offer_analyze_series(current)
+            return dialog
+
+        return self.tools.show("xrr", create)
+
+    def _detector_save_menu(self):
+        page = self.window.components.analyze_page
+        detector = page.view_combo.currentIndex() == 0
+        page.canvas_save_data_action.setVisible(not detector)
+        analysis = page.view_model.state.analysis
+        page.convert_frame_action.setVisible(detector and not (analysis and analysis.summed_frames))
+        page.convert_frame_action.setEnabled(analysis is not None and not analysis.summed_frames
+                                             and analysis.path == page.view_model.current_path)
+
+    def _convert_frame(self):
+        page = self.window.components.analyze_page
+        frame = page.view_model.state.analysis
+        if not frame or frame.summed_frames or frame.path != page.view_model.current_path:
+            return
+
+        def create(parent):
+            dialog = _format_converter_dialog(parent, current_file=str(frame.path))
+            dialog.open_converted = self.open_recent
+            if not dialog.select_single_frame(frame.frame_index + 1):
+                show_toast(dialog, tr("Could not select this frame. Check the input and frame number."), level="warning")
+            return dialog
+
+        def existing(dialog):
+            show_toast(dialog, tr("Converter already open. Its inputs and frame selection were kept."), level="warning")
+
+        self.tools.show("converter", create, reuse=existing)
+
+    def _offer_current(self, path):
+        offer = getattr(self.tools.get("converter"), "offer_current_file", None)
+        if offer:
+            offer(path)
 
     def open_format_converter(self, *, include_current: bool):
         current = self.current_detector_file() if include_current else ""
@@ -474,11 +569,15 @@ class ApplicationMenus:
             dialog.current_button.setEnabled(True)
             dialog.add_paths([current])
 
-        return self.tools.show(
+        dialog = self.tools.show(
             "converter",
             lambda parent: _format_converter_dialog(parent, current_file=current),
             reuse=reuse,
         )
+        dialog.open_converted = self.open_recent
+        if not include_current:
+            self._offer_current(self.current_detector_file())
+        return dialog
 
     def open_ai_fitting_workspace(self) -> None:
         runtime = self._runtime_or_warn("1D Predict")

@@ -2,7 +2,7 @@
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
-    QAbstractItemView, QComboBox, QDialogButtonBox, QFormLayout, QHBoxLayout,
+    QAbstractItemView, QCheckBox, QComboBox, QDialogButtonBox, QFormLayout, QHBoxLayout,
     QHeaderView, QLabel, QListWidget, QPlainTextEdit, QPushButton, QSplitter,
     QTableWidget, QVBoxLayout, QWidget,
 )
@@ -29,8 +29,8 @@ class CurveImportView:
         splitter = QSplitter(Qt.Horizontal, self)
         self.file_list = QListWidget(splitter)
         self.file_list.setObjectName("curveImportFiles")
-        self.file_list.setMinimumWidth(180)
-        self.file_list.setWordWrap(True)
+        self.file_list.setMinimumWidth(245)
+        self.file_list.setTextElideMode(Qt.ElideMiddle)
         detail = QWidget(splitter)
         column = QVBoxLayout(detail)
         column.setContentsMargins(8, 0, 0, 0)
@@ -80,9 +80,11 @@ class CurveImportView:
         form.addRow("Use curves as", self.mode_combo)
         self.q_unit_combo = QComboBox(self)
         self.q_unit_combo.setObjectName("curveImportUnit")
+        self.q_unit_combo.addItem("Choose a q unit…", None)
         self.q_unit_combo.addItem("Å⁻¹", "A^-1")
         self.q_unit_combo.addItem("nm⁻¹", "nm^-1")
         form.addRow("q unit when absent from the header", self.q_unit_combo)
+        self.q_unit_label = form.labelForField(self.q_unit_combo)
         root.addLayout(form)
         self.order_note = QLabel(
             "Files keep their selected order; shared-q curves keep their left-to-right column order. "
@@ -95,6 +97,9 @@ class CurveImportView:
         self.error_details.setProperty("gimapRole", "warning")
         self.error_details.hide()
         root.addWidget(self.error_details)
+        self.skip_failed = QCheckBox("Skip the listed files and import the remaining samples", self)
+        self.skip_failed.hide()
+        root.addWidget(self.skip_failed)
         self.summary_label = QLabel("", self)
         self.summary_label.setWordWrap(True)
         root.addWidget(self.summary_label)

@@ -11,7 +11,7 @@ import time
 import pytest
 from PyQt5.QtWidgets import QApplication
 
-from tests.test_fit_page import _analyze_solution, _curve_file, _page, _predicting, _solutions
+from tests.test_fit_page import _analyze_solution, _curve_file, _page, _predicting, _solutions, with_structure
 from tests.test_fit_page import _wait as _wait_fit
 from tests.test_fit_series import _model, _pages, _series
 from tests.test_fit_series import _wait as _wait_series
@@ -69,7 +69,7 @@ def test_a_solution_of_analyze_is_a_start_not_a_fit(tmp_path) -> None:
 def test_results_warn_when_the_fit_no_longer_holds(tmp_path) -> None:
     page = _page()
     page.open_curve(_curve_file(tmp_path))
-    page.set_model(page.session.model.with_values({(0, "R"): 5.5, (0, "D"): 42.0}))
+    page.set_model(with_structure(page.session.model).with_values({(0, "R"): 5.5, (0, "D"): 42.0}))  # S(q) on
     page.set_method("local")
     page.run_fit()
     _wait_fit(page)

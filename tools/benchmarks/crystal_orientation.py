@@ -155,7 +155,7 @@ def coverage(name, trials):
                     sigma = pop[err]
                     counts[counter][i] += sigma is not None and abs(pop[key] - target) <= sigma
         fits.append({"seed": seed, **{key: fit.get(key) for key in (
-            "axes", "populations", "near_random", "fraction_iso", "reduced_chi2",
+            "axes", "populations", "near_random", "fraction_iso", "reduced_chi2", "reduced_chi2_statistical",
             "fraction_iso_err", "delta_bic", "determined", "parameter_status", "reasons")}})
     return {"phase": name, "truth": {"axis": axis, "fwhm_deg": widths, "fractions": fractions,
                                      "fraction_iso": phi, "exit_transmission": mixed,
@@ -269,9 +269,11 @@ def public_frame(*, with_phases=True, diagnostics=False, incidence_deg=None, sam
 
     info = json.loads((EXTERNAL / "manifest.json").read_text(encoding="utf-8"))["giwaxs_p08_mapi"]
     cifs = tuple(str(CIF / CIF_FILES[name]) for name in TEXTURES) if with_phases else ()
+    # Without an angle the run uses the frame's measured incidence. The notebook's 0.075° is not passed as the
+    # nominal angle: a single specular spot does not replace a nominal angle (Physics and Methods 2.3).
     options = PipelineOptions(technique="giwaxs", calibration=str(EXTERNAL / info["poni"]),
-                              incidence_deg=info["incidence_deg"] if incidence_deg is None else incidence_deg,
-                              keep_incidence=incidence_deg is not None, sample_roll_deg=sample_roll_deg, phases=cifs)
+                              incidence_deg=incidence_deg, keep_incidence=incidence_deg is not None,
+                              sample_roll_deg=sample_roll_deg, phases=cifs)
     with tempfile.TemporaryDirectory() as tmp:
         session = open_headless_session(EXTERNAL / info["frame"], saved_profiles=False, out_dir=tmp)
         try:

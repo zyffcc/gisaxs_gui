@@ -52,6 +52,8 @@ class XrrFrameRef:
     frames_in_file: int = 1
     """Frames the source of this frame holds: with more than one the label names the frame, also frame 1."""
 
+    motor_value: float | None = None
+
     @property
     def label(self) -> str:
         numbered = self.frame_index or self.frames_in_file > 1
@@ -75,6 +77,9 @@ class XrrSeriesLayout:
     """Every file the frames are read from, in the order of the frames (all module files of a set, a master
     and its data files): a point of the curve names only the first file of its source."""
 
+    angle_sources: tuple[tuple[str, str], ...] = ()
+    """Source path and unit as stored. An empty unit means degrees were assumed."""
+
     def summary_text(self) -> str:
         """The summary in English, for records (the window translates the template)."""
         return self.summary[0].format(**self.summary[1])
@@ -97,6 +102,8 @@ class XrrSeriesInspection:
     first_frame: XrrDetectorFrame
     layout: XrrSeriesLayout | None = None
     """What the series consists of (``None``: the repository does not say)."""
+    angle_candidates: tuple[tuple[str, str], ...] = ()
+    """Possible motor paths and units in the first source. None is automatically selected."""
 
 
 @dataclass(frozen=True)
@@ -123,6 +130,7 @@ class XrrPoint:
     roi_center_x_px: float
     roi_center_y_px: float
     valid_pixels: int
+    motor_value: float | None = None
 
 
 @dataclass(frozen=True)

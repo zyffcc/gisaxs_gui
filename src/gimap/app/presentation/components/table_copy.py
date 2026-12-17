@@ -37,8 +37,9 @@ def table_text(table: QAbstractItemView, rows: Optional[Iterable[int]] = None) -
     if model is None:
         return ""
     columns = [column for column in range(model.columnCount()) if not table.isColumnHidden(column)]
-    if rows is None:
-        rows = [row for row in range(model.rowCount()) if not table.isRowHidden(row)]
+    if rows is None:  # rows folded away under a toggle are data all the same (``gimapCopyFolded``)
+        rows = [row for row in range(model.rowCount())
+                if not table.isRowHidden(row) or table.property("gimapCopyFolded")]
     header = [_clean(_copy_header(model, column)) for column in columns]
     lines = ["\t".join(header)] if any(header) else []
     for row in rows:

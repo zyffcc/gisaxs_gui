@@ -21,6 +21,7 @@ from typing import Mapping, Optional
 import numpy as np
 
 from .models import InSituSourceFrame
+from .fit_quality import caution
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.signed_cut import MISSING_HALF, MissingHalf, local_steps, mean_of_halves
 from src.gimap.shared.version import SOFTWARE
@@ -84,7 +85,8 @@ SERIES_SIDES = tuple(item for item in SIDES if item[0] != "both")
 ANALYZE_SIDES = {"both_abs": "both", "mean": "mean", "positive": "positive", "negative": "negative"}
 ONE_CURVE_METHODS = ("predict",)
 """The methods that take one curve with one measurement per |q| (Refine and Search also fit both halves)."""
-BOTH_USES_MEAN = "Both halves on |q| cannot be fitted by this method: the mean of both halves is used."
+BOTH_USES_MEAN = ("Predict parameters fits one curve, so the two halves of the cut (q < 0 and q > 0) were averaged "
+                  "into one (Mean of both halves). Refine and Search the ranges fit both halves.")
 """Said when one of ``ONE_CURVE_METHODS`` runs while both halves are chosen: the page goes over to the mean,
 so that the points it shows and records are the points that were fitted."""
 CURVE_FIT_MIN_POINTS = 8
@@ -519,6 +521,7 @@ def fit_record(model: FitModel, data: FitData, curve: Optional[Curve], *, side: 
         record["reproduction"] = recipe
     if result is not None:
         record["fit"] = {
+            "quality_warning": caution(result) or None,
             "method": result.method, "chi2_reduced": number(result.chi2_reduced), "converged": result.converged,
             "evaluations": result.evaluations, "seconds": round(result.seconds, 3), "message": result.message,
             "restarts": int(getattr(result, "restarts", 0)),

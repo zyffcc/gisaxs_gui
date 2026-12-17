@@ -78,15 +78,21 @@ class _LogStream:
         return getattr(self.original, "encoding", None) or "utf-8"
 
 
+_folder: Path | None = None
+
+
 def log_folder(data_dir: Path | str) -> Path:
-    return Path(data_dir) / "logs"
+    """``<data_dir>/logs`` — or, once the session's log has started elsewhere (a user data folder GIMaP cannot
+    write), that folder: the error log and Help ▸ Open Log Folder follow it."""
+    return _folder if _folder is not None else Path(data_dir) / "logs"
 
 
 def configure_logging(data_dir: Path | str, *, version: str, second: bool = False) -> Path:
     """Start the session's log in ``<data_dir>/logs``; returns the log file. Called once per process."""
-    global _crash_stream, _handler
-    folder = log_folder(data_dir)
+    global _crash_stream, _handler, _folder
+    folder = Path(data_dir) / "logs"
     folder.mkdir(parents=True, exist_ok=True)
+    _folder = folder
     path = folder / (SECOND_LOG_FILE if second else LOG_FILE)
     root = logging.getLogger()
     if _handler is None:

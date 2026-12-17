@@ -59,13 +59,13 @@ def test_details_shows_the_windows_the_report_and_the_logs_of_the_result_shown(t
         assert tab.currentIndex() == 1
     # Windows: one row per window, the solution the main screen shows (its tiles only), with copy
     table = page.windows_table
-    assert _headers(table) == ["Time (s)", "Nominal thickness (nm)", "Radius R (nm)", "Height H (nm)",
+    assert _headers(table) == ["Time in the scan (s)", "Since deposition onset (s)", "Nominal thickness (nm)", "Radius R (nm)", "Height H (nm)",
                                "Distance D (nm)", "Gap (nm)", "Size distribution width", "Coverage", "Fit deviation",
                                "Solution"]
     rows = _cells(table)
-    assert rows[0] == ["2", "0.4", "1.5", "2.25", "6", "3", "0.21", "0.3", "4.4", "Candidate 2"]
-    assert rows[2][0] == "6" and rows[2][-1] == "no solution: no frames in this time window" and rows[2][2] == ""
-    assert rows[3][3] == ""  # a solution without a height
+    assert rows[0] == ["2", "1.5", "0.4", "1.5", "2.25", "6", "3", "0.21", "0.3", "4.4", "Candidate 2"]
+    assert rows[2][0] == "6" and rows[2][-1] == "no solution: no frames in this time window" and rows[2][1] == "" and rows[2][3] == ""
+    assert rows[3][4] == ""  # a solution without a height
     page.entry_control.button(3).click()  # the refined solution on the main screen: the row follows
     assert _cells(table)[0][-1] == "Refined" and _cells(table)[0][-2] == "2.1"
     # Report: the facts of analysis.json above the report
@@ -85,6 +85,76 @@ def test_details_shows_the_windows_the_report_and_the_logs_of_the_result_shown(t
     _close(page)
 
 
+def test_report_and_readings_follow_the_copy_not_the_original_location(tmp_path):
+    import shutil
+    from src.gimap.features.sputter.infrastructure import ClientFolderReader
+
+    original = write_result(tmp_path / "source")
+    meta = json.loads((original / "analysis.json").read_text(encoding="utf-8"))
+    meta["files"]["report_csv"] = str(original / "report.csv")
+    (original / "analysis.json").write_text(json.dumps(meta), encoding="utf-8")
+    (original / "report.csv").write_text("t,fit_grade\n2,good\n", encoding="utf-8")
+    copy = shutil.copytree(original, tmp_path / "copy")
+    (copy / "REPORT.md").write_text("# A separate copy", encoding="utf-8")
+    (copy / "report.csv").write_text("t,fit_grade\n2,poor\n4,fair\n8,poor\n", encoding="utf-8")
+    reader = ClientFolderReader()
+    result = reader.read(copy)
+    assert result.file("report_md") == copy / "REPORT.md"
+    assert result.file("report_csv") == copy / "report.csv"
+    assert reader.texts(result).report == "# A separate copy"
+    (copy / "report.csv").unlink()
+    (copy / "REPORT.md").unlink()
+    assert result.file("report_md") is None and result.file("report_csv") is None
+    assert not reader.texts(result).report
+
+
+def test_no_fit_count_is_inferred_from_partial_duplicate_or_unrecognised_report_rows(tmp_path):
+    from src.gimap.features.sputter.application.client import ResultTexts
+    from src.gimap.features.sputter.infrastructure import ClientFolderReader
+
+    result = ClientFolderReader().read(write_result(tmp_path / "out"))
+    for rows in ("", "2,poor", "2,poor\n4,fair\n8,unknown", "2,poor\n2,poor\n4,good\n8,fair",
+                 "2,poor\n4,good\n6,poor", "t,poor"):
+        assert ResultTexts(report_table="t,fit_grade\n" + rows).original_fit_counts(result) is None
+
+
+def test_report_marks_manual_choices_and_original_fit_assessment(tmp_path):
+    from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, apply_language
+
+    out = write_result(tmp_path / "out")
+    meta = json.loads((out / "analysis.json").read_text(encoding="utf-8"))
+    meta["files"]["report_csv"] = str(out / "report.csv")
+    (out / "analysis.json").write_text(json.dumps(meta), encoding="utf-8")
+    (out / "report.csv").write_text("t,fit_grade\n2,poor\n4,fair\n8,poor\n", encoding="utf-8")
+    (out / "analyze_predict.log").write_text(
+        "WARNING: forward-model code changed since training: candidates are rendered with the current code",
+        encoding="utf-8")
+    page = _page(tmp_path)
+    try:
+        page.show()
+        page.open_client_result(out)
+        assert "2 of 3" in page.report_context.text()
+        assert "since training" in page.report_context.text()
+        original = page.report_view.toPlainText()
+        page.select_entry("refined")
+        assert "Manual changes: 1" in page.report_context.text()
+        assert "Original Report" in page.report_button.text()
+        assert page.report_view.toPlainText() == original and _cells(page.windows_table)[0][-1] == "Refined"
+        apply_language("zh", roots=(page,))
+        page.refresh_language()
+        assert "已改选 1" in page.report_context.text() and "3 个" in page.report_context.text()
+        assert "原始报告" in page.report_button.text()
+        page._back_to_default()
+        assert "已改选" not in page.report_context.text()
+        assert page.report_button.text() == "打开报告"
+        page.show_client_result(None)
+        assert page.report_context.isHidden() and not page.report_context.text()
+    finally:
+        apply_language(DEFAULT_LANGUAGE, roots=(page,))
+        page.refresh_language()
+        _close(page)
+
+
 def test_a_result_without_report_and_logs_says_so(tmp_path):
     page = _page(tmp_path)
     page.open_client_result(write_result(tmp_path / "out", report=False))
@@ -100,8 +170,8 @@ def test_the_windows_table_can_be_copied(tmp_path):
     page.open_client_result(write_result(tmp_path / "out"))
     page.windows_table.selectRow(0)
     lines = copy_rows(page.windows_table).splitlines()
-    assert lines[0].split("\t")[:3] == ["Time (s)", "Nominal thickness (nm)", "Radius R (nm)"]
-    assert lines[1].split("\t")[:3] == ["2", "0.4", "1.5"] and len(lines) == 2
+    assert lines[0].split("\t")[:4] == ["Time in the scan (s)", "Since deposition onset (s)", "Nominal thickness (nm)", "Radius R (nm)"]
+    assert lines[1].split("\t")[:4] == ["2", "1.5", "0.4", "1.5"] and len(lines) == 2
     _close(page)
 
 
@@ -355,3 +425,63 @@ def test_an_older_project_opens_without_its_earlier_result(tmp_path):
     assert page.apply_project_state(older) == []
     assert page.sdd.text() == "1000" and page.sample_metal.currentData() == "Cu" and page.client_result is None
     _close(page)
+
+
+def test_poor_window_is_identified_beside_values_without_grading_a_new_choice(tmp_path):
+    out = write_result(tmp_path / "out")
+    meta = json.loads((out / "analysis.json").read_text(encoding="utf-8"))
+    meta["files"]["report_csv"] = str(out / "report.csv")
+    (out / "analysis.json").write_text(json.dumps(meta), encoding="utf-8")
+    (out / "report.csv").write_text("t,fit_grade\n4,good\n2,poor\n8,poor\n", encoding="utf-8")
+    page = _page(tmp_path)
+    try:
+        page.show()
+        page.open_client_result(out)
+        label = page.window_report_note
+        assert label.isVisibleTo(page.client_view) and "poor fit" in label.text()
+        assert "not reassessed" not in label.text()
+        page.select_entry("refined")
+        assert "poor fit" in label.text() and "not reassessed" in label.text()
+        page.window_slider.setValue(1)
+        assert not label.text() and label.isHidden()
+        page.window_slider.setValue(2)
+        assert not label.text() and label.isHidden()
+        page.window_slider.setValue(3)
+        assert "poor fit" in label.text() and "not reassessed" not in label.text()
+        page.show_client_result(None)
+        assert not label.text() and label.isHidden()
+    finally:
+        _close(page)
+
+
+@pytest.mark.parametrize("times", [(2, 4, 2), (2, 4, 8.00001)])
+def test_unmatched_report_is_said_once_in_the_report_tab(tmp_path, times):
+    out = write_result(tmp_path / "out")
+    meta = json.loads((out / "analysis.json").read_text(encoding="utf-8"))
+    meta["files"]["report_csv"] = str(out / "report.csv")
+    (out / "analysis.json").write_text(json.dumps(meta), encoding="utf-8")
+    (out / "report.csv").write_text("t,stage,stage_source,fit_grade\n"
+                                    + "".join(f"{t},{name},amount,poor\n" for t, name in
+                                              zip(times, ["nucleation", "islands", "film"])), encoding="utf-8")
+    page = _page(tmp_path)
+    try:
+        page.show()
+        assert page.open_client_result(out)
+        for i in (0, 3):
+            page.window_slider.setValue(i)
+            assert "cannot match" not in page.window_report_note.text()
+            assert "cannot match" in page.report_context.text()
+        page.open_client_result(write_result(tmp_path / "other"))
+        assert not page.window_report_note.text() and not page.report_context.text()
+    finally:
+        _close(page)
+
+
+def test_only_the_package_warning_says_the_forward_model_changed():
+    from src.gimap.features.sputter.application.client import ResultTexts
+
+    note = ("forward-model code changed since training; the current code reproduces every reference fit "
+            "(check max rel dev5 difference 1.0e-09): treated as equivalent")
+    assert not ResultTexts(logs=(("analyze_predict.log", "x\n" + note + "\n"),)).model_changed()
+    warning = "WARNING: forward-model code changed since training: candidates are rendered with the current code"
+    assert ResultTexts(logs=(("analyze_predict.log", "x\n" + warning + "\n"),)).model_changed()

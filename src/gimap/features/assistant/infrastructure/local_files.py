@@ -13,6 +13,7 @@ filter is given.
 
 from __future__ import annotations
 
+import json
 import os
 import time
 from pathlib import Path
@@ -21,8 +22,9 @@ from typing import Iterator, Optional
 import numpy as np
 
 from src.gimap.shared.detector_io import load_detector_image
+from src.gimap.shared.file_digest import captured_file
 
-from ..domain import READABLE_SUFFIXES, classify, private_name, suffix, tokens
+from ..domain import GIMAP_CALIBRATION, READABLE_SUFFIXES, classify, private_name, suffix, tokens
 
 MAX_ENTRIES = 120_000
 MAX_SECONDS = 15.0
@@ -110,7 +112,7 @@ class LocalFileExplorer:
             if budget["truncated"]:
                 return
 
-    def _collect(self, plan, budget: dict, keep) -> tuple[list[dict], list[str]]:
+    def _collect(self, plan, budget: dict, keep, *, related=False) -> tuple[list[dict], list[str]]:
         seen_paths: set[str] = set()
         entries, folders = [], []
         for folder, relation, depth in plan:
@@ -123,6 +125,8 @@ class LocalFileExplorer:
                 try:
                     stat = entry.stat()
                 except OSError:
+                    continue
+                if related and suffix(entry.name) == ".json" and not self._related(entry, relative, stat.st_size):
                     continue
                 entries.append({
                     "path": entry.path,
@@ -138,10 +142,28 @@ class LocalFileExplorer:
     def _budget(self) -> dict:
         return {"seen": 0, "truncated": False, "deadline": time.monotonic() + self.max_seconds}
 
+    @staticmethod
+    def _related(entry, relative: str, size: int) -> bool:
+        """A folder name can make any JSON look like a calibration. Exclude identifiable other formats.
+        Keep ambiguous or broken files visible for review rather than silently accepting a different file.
+        """
+        if classify(relative) != GIMAP_CALIBRATION or entry.is_symlink() or size > 2_000_000:
+            return True
+        try:
+            with open(entry.path, "rb") as stream:
+                raw = stream.read(2_000_001)
+            if len(raw) > 2_000_000:
+                return True
+            data = json.loads(raw)
+        except (OSError, ValueError, RecursionError):
+            return True
+        return isinstance(data, dict) and data.get("format") == "gimap-geometry-calibration"
+
     def related_files(self, frame_path: str) -> dict:
         frame = Path(frame_path).resolve()
         budget = self._budget()
-        entries, folders = self._collect(self._plan(frame), budget, lambda _name, relative: classify(relative) is not None)
+        entries, folders = self._collect(self._plan(frame), budget,
+                                         lambda _name, relative: classify(relative) is not None, related=True)
         try:
             frame_stat = frame.stat()
             frame_info = {"path": str(frame), "mtime": float(frame_stat.st_mtime), "size": int(frame_stat.st_size)}
@@ -187,6 +209,20 @@ class LocalFileExplorer:
         if text.count("�") > max(8, len(text) // 50):
             text = data.decode("latin-1")
         return text
+
+    @staticmethod
+    def read_poni_source(path: str) -> tuple[str, dict]:
+        """Read PONI or calibration JSON once for parsing and fingerprinting. Never truncate."""
+        path = Path(path).resolve()
+        with path.open("rb") as stream:
+            raw = stream.read(2_000_001)
+        if len(raw) > 2_000_000:
+            raise ValueError("Calibration text exceeds 2 MB.")
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            text = raw.decode("latin-1")
+        return text, captured_file(path, raw)
 
     @staticmethod
     def image_header(path: str) -> dict:

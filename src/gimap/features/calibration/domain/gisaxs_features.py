@@ -88,7 +88,8 @@ class LitHalf:
         return self._valid & (self._rows >= row)
 
 
-def follows_horizontal_line(analysis: AnalysisImage, center_x_px: float, center_y_px: float, radius_px: float) -> bool:
+def follows_horizontal_line(analysis: AnalysisImage, center_x_px: float, center_y_px: float, radius_px: float,
+                            scale=(1., 1.)) -> bool:
     """True when a radial peak above the beam is a horizontal band (the Yoneda band) rather than a ring: along rays
     15 to 45 degrees off the vertical, a ring keeps its maximum at its radius, a horizontal line at the peak's height
     moves it out to radius / cos(angle) (41 % farther at 45 degrees). Only a clear case counts: the line explains the
@@ -98,7 +99,8 @@ def follows_horizontal_line(analysis: AnalysisImage, center_x_px: float, center_
     image = np.where(analysis.valid, analysis.signal, np.nan)
     found = []
     for angle in psi:
-        xs, ys = center_x_px + radii * np.sin(angle), center_y_px - radii * np.cos(angle)
+        xs = center_x_px + radii * np.sin(angle) / scale[0]
+        ys = center_y_px - radii * np.cos(angle) / scale[1]
         values = map_coordinates(image, [ys, xs], order=1, cval=np.nan)
         if np.isfinite(values).sum() < 50:
             continue

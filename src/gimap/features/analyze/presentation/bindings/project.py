@@ -24,6 +24,8 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import RowLabel, settings_from_record, settings_record
 from ...application.series_reproduction import spool_recipe
+from ..texts import message_text
+
 
 MOST_KEPT = 4_000_000
 """Values (the x and intensity of every row) a project keeps of a Series map; a larger one is built again."""
@@ -31,7 +33,8 @@ MAP_NOT_KEPT = "The Series map ({rows} frames) was too large to keep in the proj
 MAP_UNREADABLE = "The Series map of the project could not be read: Build Map again."
 RECIPES_NOT_KEPT = ("The Series map was restored. Its reduction records exceeded the project size limit. "
                     "Build Map again to reproduce it.")
-_FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s")
+_FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s",
+          "file_time", "incidence_deg", "header_checks")
 
 
 def _encoded(values) -> dict:
@@ -61,6 +64,14 @@ def _row_from(record: dict) -> tuple:
     return _decoded(record["x"]), _decoded(record["y"]), str(record.get("x_label") or ""), label, (Path(path), int(index))
 
 
+def _restored_path(path):
+    """Match the detector reader's resolved names, including paths through linked folders."""
+    try:
+        return str(Path(path).resolve(strict=True))
+    except (OSError, RuntimeError):
+        return None
+
+
 class ProjectMixin:
     """Needs ``view_model``, ``file_list``, ``add_paths``, ``clear_files``, ``run_analysis`` and the Series map's
     state (``_series_map``, ``_series_rows``, ``_series_key``, ``_series_built``, ``_show_series_map``)."""
@@ -74,6 +85,10 @@ class ProjectMixin:
             "import_selections": self.view_model.export_import_selections(),
             "settings": settings_record(self.view_model.current_settings()),
         }
+        # A project carries a calibration for its own frames, not a match rule for future experiments.
+        profile = out["settings"].get("profile")
+        if profile is not None:
+            profile["manual_only"] = True
         series = self.series_map_state()
         if series is not None:
             out["series_map"] = series
@@ -142,13 +157,15 @@ class ProjectMixin:
         notes: list[str] = []
         self.clear_files()
         files = [str(path) for path in data.get("files") or ()]
-        present = [path for path in files if Path(path).exists()]
+        resolved = {name: _restored_path(name) for name in files}
+        present = [resolved[path] for path in files if resolved[path] is not None]
         missing = len(files) - len(present)
         if missing:
             notes.append(tr("{count} frames of the project are no longer there").format(count=missing))
         if data.get("settings"):
             try:
-                notes += self.view_model.apply_settings(settings_from_record(data["settings"]))
+                settings = settings_from_record(data["settings"])
+                notes += [message_text(note) for note in self.view_model.apply_settings(settings, project=True)]
                 self._sync_settings_widgets()
             except (ValueError, KeyError, TypeError) as exc:
                 notes.append(tr("the Analyze set-up could not be read: {reason}").format(reason=exc))
@@ -156,13 +173,16 @@ class ProjectMixin:
             self._import_applying = True
             try:
                 self.add_paths(present, preserve_order=True)
-                notes += self.view_model.apply_import_selections(data.get("import_selections") or {}, sources=files)
+                notes += self.view_model.apply_import_selections(
+                    data.get("import_selections") or {}, sources=files, resolved=resolved,
+                )
             finally:
                 self._import_applying = False
             sources = self.view_model.state.files
             current = min(max(0, int(data.get("current", 0) or 0)), len(files) - 1)
             saved_source = files[current]
-            found = self.view_model.locate_source_frame(saved_source, int(data.get("frame", 0) or 0))
+            actual = resolved[saved_source]
+            found = self.view_model.locate_source_frame(actual, int(data.get("frame", 0) or 0)) if actual else None
             if found is None and sources:
                 notes.append(trf("The previously displayed source {name} is unavailable; opened the first imported frame of another source.",
                                  name=Path(saved_source).name))

@@ -16,7 +16,7 @@ from .views.sputter_main_view import RATE_UNIT_TIP, RATE_UNITS
 ENTRY_CANDIDATE = "Candidate {rank}"
 ENTRY_REFINED = "Refined"
 ENTRY_JOINT = "Joint fit (whole scan)"
-ENTRY_INTERPOLATED = "Interpolated (joint fit)"
+ENTRY_INTERPOLATED = "Interpolated estimate"
 ON_DEMAND = " · on demand"
 """The solution of the joint refinement of the whole scan (the package labels it ``joint``): one per window, refined
 together over the scan and smooth in time."""
@@ -25,8 +25,9 @@ ENTRY_MODEL = "Model solution"
 ENTRY_SEGMENT = "{name} · {deviation}"
 ENTRY_TIP = "{name}: fit deviation {deviation}"
 ENTRY_TIP_WEIGHT = "{name}: fit deviation {deviation}, weight of the network {weight}"
-WINDOW_TEXT = "t = {time} s · {deposit} nm deposited"
-WINDOW_TEXT_PLAIN = "t = {time} s"
+WINDOW_TEXT = "Scan {time} s"
+WINDOW_ONSET = " · since onset {onset} s"
+WINDOW_NOMINAL = "nominal {deposit} nm"
 WINDOW_TIP = "Time window {index} of {count}."
 WINDOW_TIP_ONSET = "Time window {index} of {count}: {onset} s after the start of the deposition."
 RESULT_NAME = "{scan} · {sample} · {family}"
@@ -76,6 +77,10 @@ STOPPING_ANALYSIS = "Stopping…"
 DONE = "Done: {windows} time windows."
 SHOWN_AGAIN = "This request was analysed before: its result is shown ({windows} time windows)."
 READY_TOAST = "The analysis of {name} is ready."
+REPEAT_FITS = "Repeat fits can differ."
+"""Beside a refinement of a time analysed on demand: refining the same time again can end in another solution."""
+REPORT_UNMATCHED = ("GIMaP cannot match the original report to these windows. "
+                    "Check the original scan before quoting sizes or stages.")
 JOINT_FAILED = ("network result: the joint fit of the whole scan did not finish (Details ▸ Logs), so the evolution "
                 "can jump between windows")
 """Appended to the result's name when the package says its joint fit did not finish (analysis.json joint_fit)."""
@@ -99,7 +104,7 @@ UNUSUAL_RATE = "This rate is unusual for sputtering ({nm} nm/s = {angstrom} Å/s
 ANALYZE_ANYWAY = "Analyze Anyway"
 NOMINAL_AT_END = "≈ {thickness} nm deposited at the last frame ({rate} nm/s at the sample)"
 TEMPLATES = (ENTRY_CANDIDATE, ENTRY_REFINED, ENTRY_JOINT, ENTRY_INTERPOLATED, ON_DEMAND, ENTRY_MODEL, ENTRY_TIP, ENTRY_TIP_WEIGHT, WINDOW_TEXT,
-             WINDOW_TIP, WINDOW_TIP_ONSET, WINDOW_ERROR, *WINDOW_CONTROLS, *SAMPLE_CONTROLS, SAMPLE_TEXT, SAMPLE_TIP,
+             WINDOW_ONSET, WINDOW_NOMINAL, WINDOW_TIP, WINDOW_TIP_ONSET, WINDOW_ERROR, *WINDOW_CONTROLS, *SAMPLE_CONTROLS, SAMPLE_TEXT, SAMPLE_TIP,
              SAMPLE_TIP_FRAMES, SAMPLE_TIP_SUBSTRATE, SAMPLE_ERROR, TILE_RANGE, RELATIVE_RADIUS_TIP,
              EMPTY_TITLE, EMPTY_MESSAGE, EMPTY_ACTION, PACKAGE_TITLE, PACKAGE_ACTION,
              *(line for line in PACKAGE_LINE.values() if line != "{folder}"), PACKAGE_NONE,
@@ -138,6 +143,12 @@ def wrappable(text: str) -> str:
     return "".join(out)
 
 
+NOT_DETERMINED = "not determined"
+NOT_DETERMINED_TIP = ("Not determined for the solution shown: the analysis gives it no value here, while other "
+                      "solutions of this result have one.")
+NO_RANGE_TIP = "No uncertainty range: the analysis gives none for this value."
+
+
 def shown_number(value, digits: int = 3) -> str:
     """A value with ``digits`` significant digits ("" when it is missing)."""
     return "" if value is None else f"{float(value):.{digits}g}"
@@ -151,6 +162,33 @@ def entry_name(label: str) -> str:
     known = {"refined": ENTRY_REFINED, "joint": ENTRY_JOINT, "model": ENTRY_MODEL,
              "interpolated": ENTRY_INTERPOLATED}.get(label.strip().lower())
     return tr(known) if known else label
+
+
+def solution_hint(window, choices) -> str:
+    """Distinguish a saved choice and the scan's default from a local deviation minimum."""
+    shown = window.chosen(choices)
+    if shown is None:
+        return ""
+    if window.on_demand:
+        return tr("On demand · no original grade")
+    if shown.label != window.default_label():
+        source = tr("Your choice")
+    elif shown.label == window.smooth:
+        source = tr("Default from the smooth scan")
+    elif shown.label == window.pick:
+        source = tr("Analysis default")
+    elif shown.fit_deviation is not None:
+        return tr("Lowest deviation")
+    else:
+        source = tr("First available solution")
+    ranked = [e for e in window.entries if e.fit_deviation is not None]
+    if not ranked:
+        return source
+    best = min(ranked, key=lambda e: e.fit_deviation)
+    if shown.fit_deviation == best.fit_deviation:
+        return trf("{source} · lowest deviation here", source=source)
+    return trf("{source} · lowest deviation here: {name} ({value})",
+               source=source, name=entry_name(best.label), value=shown_number(best.fit_deviation))
 
 
 def entry_segment(entry) -> str:
@@ -176,10 +214,11 @@ def window_text(window, static: bool = False) -> str:
             return label
         return text(SAMPLE_TEXT, label=label, thickness=shown_number(window.nominal_nm))
     time = shown_number(window.time_s, 4)
-    if window.nominal_nm is None:
-        words = text(WINDOW_TEXT_PLAIN, time=time)
-    else:
-        words = text(WINDOW_TEXT, time=time, deposit=shown_number(window.nominal_nm))
+    words = text(WINDOW_TEXT, time=time)
+    if window.since_onset_s is not None:
+        words += text(WINDOW_ONSET, onset=shown_number(window.since_onset_s, 4))
+    if window.nominal_nm is not None:
+        words += "\n" + text(WINDOW_NOMINAL, deposit=shown_number(window.nominal_nm))
     return words + tr(ON_DEMAND) if getattr(window, "on_demand", False) else words
 
 

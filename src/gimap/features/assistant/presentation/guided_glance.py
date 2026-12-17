@@ -1,0 +1,387 @@
+"""The answer of an automatic analysis at a glance: the top of the Results tab.
+
+A card of a few rows, each a name, a mark and the value: ✓ the value can be used as it is, ! it needs a look (the
+reason follows the value), — nothing was found or nothing applies. Only the marks are coloured; the values are plain
+text that can be selected. Under the card, **To check** lists the points of the report a person looks at, one line
+each, with what to do in its tooltip. Every mark is read from a field of the report: no threshold of its own except
+``POOR_CHI2`` for a GISAXS fit and the shares that make a population ``MINOR`` or ``NEGLIGIBLE``.
+
+GISAXS: the length scale 2π/q*, the model, the radius of each population (its share of the scattered intensity when
+there are several), the paracrystal distance D, χ²ᵣ and αi. GIWAXS: the peaks, the phases, the orientation of each
+analysed ring and each phase, and αi.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QFont
+from PyQt5.QtWidgets import QFrame, QGridLayout, QLabel, QVBoxLayout, QWidget
+
+from src.gimap.app.presentation.i18n import current_language, tr, trf
+from src.gimap.shared import fit_names
+from src.gimap.shared.numbers import format_number
+from src.gimap.shared.orientation_notes import range_ends, wide_range
+
+from ..application import chosen_solution, rivals
+from ..application.giwaxs_summary import review_count
+from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, model_probability, radius_error,
+                                         undecided_values, weight_text)
+from ..application.peak_status import no_detection, search_problem
+from ..application.report_numbers import gisaxs_chi2
+from .guided_inputs import angle_note, incidence_line, transmission_geometry
+from .guided_populations import MAY_BE_BIASED, SPAN, UNDETERMINED_FLAGS, WITHIN, population_facts, tentative_text
+from .guided_text import attention_title, label, ring_summary
+from .guided_words import words
+
+OK, CHECK, NONE, PARTIAL = "ok", "check", "none", "partial"
+MARKS = {OK: ("✓", "success"), CHECK: ("!", "warning"), NONE: ("—", "muted"), PARTIAL: ("≈", "info")}
+"""PARTIAL: a usable answer that is a range or lacks a part (a ring's f as its systematic range, no pole-fit width)."""
+"""A row's mark and the role that colours it."""
+POOR_CHI2 = 10.0
+"""A GISAXS fit with χ²ᵣ above this misses its curve by far more than its σ: marked to look at."""
+MINOR, NEGLIGIBLE = 0.05, NEGLIGIBLE_SHARE
+"""A population scattering less than these shares of the intensity is said to be minor, or negligible (then its
+radius is not given: a share this small fixes it hardly at all)."""
+SPACING_TIP = ("At |qy| = {q} Å⁻¹. A length the curve shows (2π/q* of its side maximum or shoulder): not necessarily "
+               "the particle spacing.")
+SHARE = "{percent} % of the intensity"
+MINOR_SHARE = "minor: {percent} % of the intensity"
+NEGLIGIBLE_SHARE = "— {family}: negligible ({percent} % of the intensity)"
+NOT_USED = "— {family}: not used (Scale 0)"
+CHECK_HINT = "Under each point: what to do next."
+UNDECIDED = "not determined (this fit {value} nm; others of this model {values} nm)"
+UNSETTLED = "not determined (this fit {value} nm)"
+"""A value the curve does not fix leads with that, not with the number a novice would read first (Gemini, round 9)."""
+NOT_UNIQUE = "{chi} — other models or values fit as well"
+SIZE_UNSETTLED = "tentative: the size of a population is not determined"
+SIZE_UNSETTLED_TIP = ("A composition with a population whose size the curve does not determine is one description of "
+                      "the curve, not a finding about the sample. Refine the model you expect in Fitting.")
+RANK_MAY_CHANGE = ("Several solutions fit this curve about equally well: another run, on another computer or with "
+                   "another number of threads, may put a different one first.")
+"""The model of a solution with a population whose R is not determined (``_unsettled``)."""
+OWN_SIZE = "{name} of its population not determined"
+DISORDERED = "σnn/D at its upper bound: the curve shows no neighbour order"
+SHAPE_OPEN = "tentative: spheres of a similar radius may describe this cut as well"
+SHAPE_OPEN_TIP = ("At this size (q_z·R above 2) the cut of upright cylinders and that of spheres of a similar radius look "
+                  "alike: the cut does not tell the shape. Refine both shapes in Fitting and compare.")
+"""The model of a solution with an upright cylinder flagged ``cyl_sphere``; its R row says ``SPHERES_TOO``."""
+SPHERES_TOO = "may stand for spheres of a similar radius"
+WITHIN_TIP = ("At this q_z·R the 68 % interval of the radius is narrower than its error. On simulated cuts on Si fitted "
+              "with the right shape, 9 of 10 such radii lay within this percentage of the truth.")
+SPAN_TIP = ("At this q_z·R, on simulated cuts on Si fitted with the right shape, 9 of 10 radii lay within about {percent} % "
+            "of the truth. This fit's 68 % interval is wider than that, so it is the error given.")
+"""A D whose population's R is not determined: the distance of particles of unknown size is not determined either."""
+
+
+@dataclass(frozen=True)
+class Row:
+    name: str
+    value: str
+    mark: str = OK
+    tip: str = ""
+
+
+def _percent(share: float) -> str:
+    value = 100.0 * share
+    return f"{value:.1f}" if value < 10 else f"{value:.0f}"
+
+
+def _joined(items) -> str:
+    return ("；" if current_language() == "zh" else "; ").join(items)
+
+
+def _bracketed(text: str) -> str:
+    return (f"（{text}）" if current_language() == "zh" else f" ({text})") if text else ""
+
+
+def _kinds(solution: dict, key: str, slot: int) -> set:
+    """The kinds of the flags that name ``key`` of population ``slot`` (``unconstrained:D_2``)."""
+    found = set()
+    for flag in solution.get("flags") or ():
+        kind, names = fit_names.flag_names(flag)
+        if any(fit_names.split_name(name) == (key, slot) for name in names):
+            found.add(kind)
+    return found
+
+
+def _at_bound(solution: dict, key: str, index: int, side: str | None = None) -> bool:
+    return any(item.get("parameter") == key and item.get("component") == index
+               and (side is None or item.get("bound") == side) for item in solution.get("at_bounds") or ())
+
+
+def _left_aside(fact: dict, count: int) -> bool:
+    """A population the solution does not use, or one that scatters a negligible share: its row gives no radius."""
+    return fact["absent"] or (count > 1 and fact["share"] is not None and fact["share"] < NEGLIGIBLE)
+
+
+def _unsettled(fact: dict, count: int) -> bool:
+    """A population in use whose R the curve does not determine (competing values or undetermined)."""
+    return not _left_aside(fact, count) and bool(fact["competing"] or fact["undetermined"])
+
+
+def _radius(fact: dict, count: int) -> Row:
+    name = "R" if count == 1 else f"R ({fact['number']})"
+    family, share = fact["name"], fact["share"]
+    if fact["absent"]:
+        return Row(name, trf(NOT_USED, family=family), NONE)
+    portion = ""
+    if count > 1 and share is not None:
+        if share < NEGLIGIBLE:
+            return Row(name, trf(NEGLIGIBLE_SHARE, family=family, percent=_percent(share)), NONE)
+        portion = trf(MINOR_SHARE if share < MINOR else SHARE, percent=_percent(share))
+    reasons = [tr(MAY_BE_BIASED)] if fact["biased"] and not (fact["competing"] or fact["undetermined"]) else []
+    within = (trf(WITHIN, percent=f"{100 * fact['within']:.0f}") if fact["within"]
+              else trf(SPAN, span=fact["span"]) if fact.get("span") else "")
+    if fact["shape_open"]:
+        reasons.append(tr(SPHERES_TOO))
+    reasons += fact["others"]
+    if fact["competing"]:
+        lead = trf(UNDECIDED, value=fact["radius"], values=fact["competing"])
+    elif fact["undetermined"]:
+        lead = trf(UNSETTLED, value=fact["radius"])
+    else:
+        lead = f"{fact['radius']} nm"
+    value = " · ".join(part for part in (lead, within, family, portion) if part)
+    unsure = reasons or fact["competing"] or fact["undetermined"]  # a stated error is an answer, not a doubt
+    tip = (tr(WITHIN_TIP) if fact["within"]
+           else trf(SPAN_TIP, percent=f"{100 * GIVEN_SHAPE_RADIUS_ERROR:.0f}") if fact.get("span") else "")
+    return Row(name, value + (" — " + _joined(reasons) if reasons else ""), CHECK if unsure else OK, tip)
+
+
+def _distance(solution: dict, fact: dict, count: int) -> Row | None:
+    component = (solution.get("components") or [])[fact["index"]]
+    if component.get("D") is None or _left_aside(fact, count):  # its R row says the population is left aside
+        return None
+    number, index = fact["number"], fact["index"]
+    reasons = []
+    disordered = _at_bound(solution, "sigma_nn", index, "upper")  # the largest disorder: no peak left to place D
+    if disordered:
+        reasons.append(tr(DISORDERED))
+    elif _at_bound(solution, "sigma_nn", index) or _kinds(solution, "sigma_nn", number) & UNDETERMINED_FLAGS:
+        reasons.append(trf("{name} not determined", name="σnn/D"))
+    if _unsettled(fact, count):  # particles of a size not determined have no determined distance either
+        reasons.insert(0, trf(OWN_SIZE, name="R" if count == 1 else f"R ({number})"))
+    shown = format_number(float(component['D']), digits=3)
+    unsettled = (_at_bound(solution, "D", index) or _kinds(solution, "D", number) & UNDETERMINED_FLAGS
+                 or _unsettled(fact, count) or disordered)
+    value = trf(UNSETTLED, value=shown) if unsettled else f"{shown} nm"
+    return Row("D" if count == 1 else f"D ({number})", value + (" — " + _joined(reasons) if reasons else ""),
+               CHECK if reasons or unsettled else OK, tr("Mean distance between neighbours (paracrystal)"))
+
+
+def _incidence(report: dict) -> list[Row]:
+    if transmission_geometry(report) or not report.get("geometry"):
+        return []
+    # An angle kept against the frame asks nothing more (``check_angle``), but it is not a ✓ either.
+    return [Row(tr("Incidence angle αi"), incidence_line(report), CHECK if angle_note(report) else OK)]
+
+
+def gisaxs_rows(report: dict) -> list[Row]:
+    gisaxs = report.get("gisaxs") or {}
+    spacing = gisaxs.get("spacing")
+    if spacing:
+        template = "{d} nm (peak)" if spacing.get("kind") == "maximum" else "{d} nm (shoulder)"
+        rows = [Row(tr("Length scale 2π/q*"), trf(template, d=f"{spacing['distance_nm']:.3g}"), OK,
+                    trf(SPACING_TIP, q=f"{spacing['q']:.4g}"))]
+    else:
+        rows = [Row(tr("Length scale 2π/q*"), tr("No side maximum or shoulder away from qy = 0"), NONE)]
+    fit = gisaxs.get("fit") or {}
+    _index, best = chosen_solution(fit)
+    if best is None:
+        return rows + [Row(tr("Model"), tr("Not fitted here: Refine in Fitting fits a model you choose"), NONE)] + \
+            _incidence(report)
+    solutions = fit.get("solutions") or []
+    model = str(best.get("model") or "").replace("_", " ")
+    others = rivals(solutions, best)
+    facts = population_facts(best, undecided_values(solutions, best), radius_error(fit))
+    if others:
+        weights = ", ".join(f"{str(r['model']).replace('_', ' ')} ({weight_text(model_probability(r))})"
+                            for r in [best, *others])
+        rows.append(Row(tr("Model"), f"{model} — {tentative_text(fit, best)}", CHECK, f"{weights}\n{tr(RANK_MAY_CHANGE)}"))
+    elif any(_unsettled(fact, len(facts)) for fact in facts):  # the Model row never contradicts the χ²ᵣ row
+        rows.append(Row(tr("Model"), f"{model} — {tr(SIZE_UNSETTLED)}", CHECK,
+                        f"{tr(SIZE_UNSETTLED_TIP)} {tr(RANK_MAY_CHANGE)}"))
+    elif any(fact["shape_open"] and not _left_aside(fact, len(facts)) for fact in facts):
+        rows.append(Row(tr("Model"), f"{model} — {tr(SHAPE_OPEN)}", CHECK, tr(SHAPE_OPEN_TIP)))
+    else:
+        rows.append(Row(tr("Model"), model, OK))
+    rows += [_radius(fact, len(facts)) for fact in facts]
+    rows += [row for row in (_distance(best, fact, len(facts)) for fact in facts) if row is not None]
+    try:
+        poor = float(best.get("chi2")) > POOR_CHI2
+    except (TypeError, ValueError):
+        poor = False
+    chi2 = gisaxs_chi2(best.get("chi2"))
+    if others or any(fact["competing"] or fact["undetermined"] for fact in facts):  # a good χ² is not a unique answer
+        chi2 = trf(NOT_UNIQUE, chi=chi2)
+    rows.append(Row(tr("Fit quality χ²ᵣ"), chi2, CHECK if poor else OK, tr(fit_names.CHI2_DEFINITION)))
+    return rows + _incidence(report)
+
+
+def _phase_row(fit: dict) -> Row:
+    """The orientation fitted for one phase over all its rings."""
+    name = trf("Orientation of {phase}", phase=fit.get("phase") or "?")
+    populations = []
+    for pop in fit.get("populations") or ():
+        axis = pop.get("axis")
+        plane = "(" + " ".join(str(int(v)) for v in axis) + ")" if axis else ""
+        width = format_number(pop.get("fwhm_deg"), pop.get("fwhm_err_deg"))
+        share = format_number(100 * pop["fraction"], 100 * pop["fraction_err"]) if pop.get("fraction_err") is not None \
+            else format_number(100 * (pop.get("fraction") or 0.0))
+        populations.append(trf("{plane} FWHM {width}° · {share} %", plane=plane, width=width, share=share).strip())
+    found = " / ".join(populations) or tr("isotropic material only")
+    if fit.get("determined"):
+        return Row(name, found, OK)
+    reasons = _joined(words(str(reason)) for reason in fit.get("reasons") or ())
+    value = tr("not determined") + _bracketed(reasons)
+    return Row(name, value, CHECK, trf("Values of the preferred candidate, for diagnosis only: {values}", values=found))
+
+
+def _ring_row(ring: dict) -> Row:
+    """One analysed ring: the measured Hermans f (a value, or its systematic range when the measured χ range leaves it
+    open) and the pole fit's width and oriented share when that fit is determined. ✓ when all are given, ≈ for a
+    range or a missing width, ! when f itself is not determined."""
+    pole = ring.get("pole_figure") or {}
+    parts, gaps, mark = [], [], OK
+    limits = wide_range(pole.get("systematics") or {})
+    if ring.get("herman") is None:  # too little of the χ range f weighs was measured
+        coverage = ring.get("weighted_coverage")
+        gaps.append(trf("f not determined: {percent} % of the χ range measured",
+                        percent=f"{100 * float(coverage):.0f}") if coverage else tr("f not determined"))
+        mark = CHECK
+    elif limits:  # measured, but the unmeasured part leaves this range open
+        low, high = range_ends(limits)
+        parts.append(trf("f between {low} and {high}", low=low, high=high))
+        mark = PARTIAL
+    else:
+        parts.append(f"f = {format_number(ring['herman'], ring.get('herman_err'))}")
+    if pole and pole.get("ok") and not pole.get("quality_reasons"):
+        if pole.get("fwhm_deg") is not None:
+            parts.append(f"FWHM {format_number(pole['fwhm_deg'], pole.get('fwhm_deg_err'))}°")
+        if pole.get("oriented_fraction") is not None:
+            parts.append(trf("{percent} % oriented", percent=format_number(
+                100 * pole["oriented_fraction"], 100 * (pole.get("oriented_fraction_err") or 0.0) or None)))
+    elif pole:
+        why = _joined(words(str(reason)) for reason in pole.get("quality_reasons") or ())
+        gaps.append(tr("width not determined") + _bracketed(why))
+        mark = CHECK if mark == CHECK else PARTIAL
+    summary, detail = ring_summary(ring)
+    value = " · ".join(parts) + (" — " if parts and gaps else "") + _joined(gaps)
+    return Row(trf("Ring {q} Å⁻¹", q=f"{float(ring['q']):.3f}"), value, mark, summary + ("\n" + detail if detail else ""))
+
+
+def giwaxs_rows(report: dict) -> list[Row]:
+    peaks = report.get("peaks") or []
+    if problem := search_problem(report, tr):
+        rows = [Row(tr("Peaks"), problem, CHECK)]
+    elif no_detection(report):
+        rows = [Row(tr("Peaks"), tr("None found"), CHECK)]
+    else:
+        flagged = review_count(peaks)
+        value = trf("{n} found", n=len(peaks)) + (" · " + trf("{k} flagged in the table", k=flagged) if flagged else "")
+        rows = [Row(tr("Peaks"), value, CHECK if flagged else OK)]
+    matched = [peak for peak in peaks if peak.get("phase")]
+    if matched:
+        ambiguous = sum(bool(p.get("ambiguous") or p.get("alternatives")) for p in matched)
+        names = ", ".join(dict.fromkeys(str(p["phase"]) for p in matched))
+        value = trf("{m} of {n} peaks indexed ({phases})", m=len(matched), n=len(peaks), phases=names)
+        if ambiguous:
+            value += " — " + trf("{k} ambiguous", k=ambiguous)
+        rows.append(Row(tr("Phases"), value, CHECK if ambiguous else OK))
+    elif peaks:
+        if report.get("phase_assignment"):
+            rows.append(Row(tr("Phases"), tr("No phase matched the measured peaks."), CHECK))
+        else:
+            rows.append(Row(tr("Phases"), tr("None given: add candidate phases in Phases to index the peaks"), NONE))
+    rows += [_ring_row(ring) for ring in report.get("rings") or () if ring.get("q") is not None]
+    rows += [_phase_row(fit) for fit in report.get("crystal_orientation") or ()]
+    return rows + _incidence(report)
+
+
+class GlanceCard(QFrame):
+    """The rows of the answer: name | mark | value."""
+
+    def __init__(self, rows: list[Row], parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setObjectName("guidedGlance")
+        self.setProperty("gimapSection", True)
+        self.rows = list(rows)
+        grid = QGridLayout(self)
+        grid.setContentsMargins(10, 8, 10, 8)
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(5)
+        grid.setColumnStretch(2, 1)
+        self.marks: list[QLabel] = []
+        for line, row in enumerate(self.rows):
+            name = label(row.name, self, role="muted")
+            symbol, role = MARKS.get(row.mark, MARKS[NONE])
+            mark = QLabel(symbol, self)
+            mark.setProperty("gimapRole", role)
+            font = mark.font()
+            font.setWeight(QFont.DemiBold)
+            mark.setFont(font)
+            mark.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
+            value = label(row.value, self)
+            for widget in (name, mark, value):
+                widget.setToolTip(row.tip)
+            grid.addWidget(name, line, 0, Qt.AlignTop)
+            grid.addWidget(mark, line, 1, Qt.AlignTop)
+            grid.addWidget(value, line, 2)
+            self.marks.append(mark)
+
+    def checks(self) -> int:
+        return sum(row.mark == CHECK for row in self.rows)
+
+
+class ToCheck(QWidget):
+    """“To check (n)”: one line per point of the report a person looks at, and under it, muted, what to do next (the
+    point's hint): a point that only says what is wrong leaves a materials scientist without a way forward."""
+
+    def __init__(self, points: list[dict], parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setObjectName("guidedToCheck")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
+        heading = QLabel(trf("To check ({n})", n=len(points)), self)
+        heading.setProperty("gimapInspectorTitle", True)
+        heading.setToolTip(tr(CHECK_HINT))
+        layout.addWidget(heading)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(4)
+        grid.setColumnStretch(1, 1)
+        self.lines: list[QLabel] = []
+        self.hints: list[QLabel] = []
+        row = 0
+        for item in points:
+            mark = QLabel("!", self)
+            mark.setProperty("gimapRole", "warning")
+            font = mark.font()
+            font.setWeight(QFont.DemiBold)
+            mark.setFont(font)
+            text = label(trf("{title}: {why}", title=attention_title(item), why=words(item.get("why"))), self)
+            tip = words(item["hint"]) if item.get("hint") else ""
+            for widget in (mark, text):
+                widget.setToolTip(tip)
+            grid.addWidget(mark, row, 0, Qt.AlignTop)
+            grid.addWidget(text, row, 1)
+            self.lines.append(text)
+            row += 1
+            if tip:
+                hint = label(trf("Next: {hint}", hint=tip), self, role="muted")
+                grid.addWidget(hint, row, 1)
+                self.hints.append(hint)
+                row += 1
+        layout.addLayout(grid)
+
+
+def short_title(report: dict, points: int) -> str:
+    """The GISAXS line above the card: what was done and how many points to check (the card says the values)."""
+    return trf("done · {n} to check", n=points) if points else tr("done")
+
+
+__all__ = ["CHECK", "GlanceCard", "NONE", "OK", "POOR_CHI2", "Row", "ToCheck", "giwaxs_rows", "gisaxs_rows",
+           "short_title"]

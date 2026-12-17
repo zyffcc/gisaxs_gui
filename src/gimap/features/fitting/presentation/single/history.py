@@ -33,6 +33,7 @@ class HistoryMixin:
             self._history_moved(REDONE)
 
     def _history_moved(self, template: str) -> None:
+        self.discard_fit_edits()
         self._remember(model=model_to_dict(self.session.model))
         self._remember_curve()
         self._render_all()

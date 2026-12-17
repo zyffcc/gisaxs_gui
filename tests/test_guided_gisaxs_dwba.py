@@ -81,26 +81,28 @@ def _tools(header, fitter):
     ({"material": "Si", "top_layer/thickness": 50., "top_layer/delta": 1e-6, "top_layer/beta": 0.}, "film"),
     ({"material": "Si", "coating/thickness_nm": 10.}, "unrecognized"),
 ])
-def test_incomplete_file_optics_use_born_and_record_reason(tmp_path, fields, why):
+def test_incomplete_file_optics_fit_without_a_substrate_and_record_the_reason(tmp_path, fields, why):
     with h5py.File(tmp_path / "synthetic.nxs", "w") as file:
         for name, value in fields.items():
             file["entry/sample/substrate/" + name] = value
         header = header_values(extract_nexus_metadata(file))
 
-    def fitter(x, y, sigma, **kwargs):
+    def fitter(x, y, sigma, **kwargs):  # both angles without a substrate: level 3
         assert "substrate" not in kwargs and kwargs["cut_qz"] > 0
+        assert kwargs["grazing"] == pytest.approx(dict(wavelength=.118, alpha_i=.3, alpha_f=.15))
         return [_row(x, y, sigma, 1, "sphere", 4., 14., 1.)]
 
     tools = _tools(header, fitter)
     outcome = tools._tool_fit_horizontal_cut()
     fit = tools.results.gisaxs["fit"]
-    assert fit["substrate_level"] == 2 and why in fit["substrate_metadata_warning"]
+    assert fit["substrate_level"] == 3 and why in fit["substrate_metadata_warning"]
+    assert fit["sphere_model"] == "two paths (direct + exit-reflected)"
     assert outcome["substrate_metadata_warning"] == fit["substrate_metadata_warning"]
     with pytest.raises(ValueError, match=why):
         tools._tool_fit_horizontal_cut(substrate=header["substrate"])
 
 
-def test_out_of_table_header_energy_uses_born_only_for_file_optics():
+def test_out_of_table_header_energy_fits_without_the_substrate_only_for_file_optics():
     def fitter(x, y, sigma, **kwargs):
         if "substrate" in kwargs:
             raise ValueError("The table of substrates covers 4.9–30 keV (here 40 keV): type δ and β of the substrate")
@@ -108,7 +110,7 @@ def test_out_of_table_header_energy_uses_born_only_for_file_optics():
 
     tools = _tools({"substrate": "GOLD"}, fitter)
     tools._tool_fit_horizontal_cut()
-    assert tools.results.gisaxs["fit"]["substrate_level"] == 2
+    assert tools.results.gisaxs["fit"]["substrate_level"] == 3
     assert "energy" in tools.results.gisaxs["fit"]["substrate_metadata_warning"]
     with pytest.raises(ValueError, match="table of substrates"):
         tools._tool_fit_horizontal_cut(substrate="gold")

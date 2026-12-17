@@ -108,6 +108,12 @@ def xrr_export_record(
             "theta_step_deg": series.theta_step_deg if linear else None,
             "angle_dataset_path": "" if linear else series.angle_dataset_path,
         }
+        if not linear and layout is not None and layout.angle_sources:
+            record["series"]["angle_sources"] = [
+                {"file": file, "units": units or None, "assumed_degrees": not units}
+                for file, units in layout.angle_sources
+            ]
+            record["series"]["motor_values"] = [point.motor_value for point in points]
         record["geometry"] = {
             "distance_m": geometry.distance_m,
             "energy_kev": geometry.energy_kev,

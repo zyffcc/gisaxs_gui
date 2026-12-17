@@ -21,6 +21,7 @@ from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile
 from tests.test_analyze_frames_and_center import SHAPE, FakeFrames, _geometry, _symmetric_frame, _view_model
 from tests.test_analyze_workspace import _app, _context, _done, _page
 from tests.test_review_analyze_run_and_clear import _frames, _profiles
+from tests.test_analyze_geometry_adjustment import save_profile
 
 
 def _shown(tmp_path: Path):
@@ -80,7 +81,7 @@ def test_edit_geometry_in_the_page_saves_the_centre_typed_and_uses_it(tmp_path: 
         assert dialog.center_x_spin.value() == 150.0 and dialog.center_y_spin.value() == 200.0
         dialog.center_x_spin.setValue(201.5)
         dialog.center_y_spin.setValue(251.25)
-        dialog.save_button.click()
+        save_profile(dialog)
         _done(page)
         assert dialog.isVisible()
         geometry = page.view_model.state.analysis.geometry

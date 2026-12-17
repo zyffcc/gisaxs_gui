@@ -10,9 +10,10 @@ from typing import Optional
 import numpy as np
 
 from .metadata import extract_cbf_metadata, extract_edf_metadata, extract_nxs_metadata
-from .models import DetectorImage
+from .models import DetectorImage, detector_values
 from .module_gaps import zero_gaps
 from .side_files import side_file_metadata
+from .written_metadata import cbf_written_text, restore_written, sync_fields
 from .nexus_datasets import (  # noqa: F401  (re-exported: the dataset choosers import them from here)
     DEFAULT_DATASET_PATH,
     AmbiguousDatasetError,
@@ -88,10 +89,12 @@ def _read_cbf(path: Path) -> DetectorImage:
     with fabio.open(str(path)) as cbf:
         if cbf.data is None:
             raise ValueError(f"Empty CBF detector image: {path}")
-        data = np.asarray(cbf.data, dtype=np.float32)
+        data = detector_values(cbf.data)
         metadata = extract_cbf_metadata(cbf.header, data.shape)
         metadata["stored_dtype"] = str(np.asarray(cbf.data).dtype)  # Pilatus: int32 counts, −1/−2 gap codes
+        written = cbf.header.get("GIMaP_metadata")
         gaps = _gap_pixels(cbf.data, metadata)
+    restore_written(metadata, written or cbf_written_text(path))  # a frame GIMaP saved: the values it wrote
     invalid = ~np.isfinite(data) | (data < 0)
     if gaps is not None:
         invalid |= gaps
@@ -137,12 +140,13 @@ def _read_edf(path: Path) -> DetectorImage:
         image.close()
     if raw.ndim == 3:
         raw = raw[0]
-    data = np.asarray(raw, dtype=np.float32)
+    data = detector_values(raw)
     # Like TIFF, values stay as stored (negative integer sentinels are Analyze's call);
     # only the header's explicit Dummy marks pixels without data here.
     invalid = ~np.isfinite(data)
     metadata = extract_edf_metadata(header, data.shape)
     metadata["stored_dtype"] = str(raw.dtype)
+    restore_written(metadata, header.get("GIMaP_metadata"))  # a frame GIMaP saved: the values it wrote with it
     try:
         dummy = float(header.get("Dummy", 0.0))
         tolerance = float(header.get("DDummy", 0.0))
@@ -161,12 +165,55 @@ def _read_edf(path: Path) -> DetectorImage:
     return DetectorImage(data=data, mask=invalid, source_path=path, metadata=metadata, **fields)
 
 
+def _saved_detector_sum(description, data):
+    """Recognise only a GIMaP sum with the same stored pixels. Never follow paths in an image."""
+    import hashlib
+    import math
+
+    tag = "GIMaP_metadata="
+    if not isinstance(description, str) or not description.startswith(tag) or len(description) > 4_000_000:
+        return {}
+    try:
+        record = json.loads(description[len(tag):]).get("gimap_raw_sum")
+        if not isinstance(record, dict) or record.get("schema") != 1:
+            return {}
+        n = record["frames"]
+        if type(n) is not int or n < 2 or list(data.shape) != record["shape"] or data.dtype.name != record["dtype"]:
+            return {}
+        stored = np.ascontiguousarray(data, dtype=data.dtype.newbyteorder("<"))
+        if hashlib.sha256(stored).hexdigest() != record["pixels_sha256"]:
+            return {}
+        result = {"saved_detector_sum": n}
+        if record.get("contains_sums") is True:
+            result["sum_contains_sums"] = True
+        t = record.get("total_exposure_s")
+        if type(t) in (float, int) and math.isfinite(t) and t > 0:
+            result.update(exposure_time_s=float(t), exposure_source="GIMaP sum: total exposure")
+        else:
+            missing = record.get("unconfirmed_exposures")
+            if type(missing) is int and 0 < missing <= n:
+                result["sum_unconfirmed_exposures"] = missing
+                first = record.get("first_unconfirmed_input")
+                if type(first) is int and 1 <= first <= n - missing + 1:
+                    result["sum_first_unconfirmed"] = first
+        return result
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
+        return {}
+
+
 def _read_tiff(path: Path) -> DetectorImage:
     reader = "pillow"
     try:
         from PIL import Image
         with Image.open(path) as image:
+            if image.tag_v2.get(258) == (64,):  # Pillow reads 64-bit samples as 32-bit float: fabio keeps them
+                raise ValueError("64-bit samples")
             data = np.asarray(image)
+            description = image.tag_v2.get(270)
+            # Pillow exposes 32-bit unsigned TIFF samples as signed mode I.
+            if (data.dtype == np.int32 and image.tag_v2.get(258) == (32,)
+                    and image.tag_v2.get(339, (1,)) == (1,)):
+                data = data.view(np.uint32)
     except (ImportError, OSError, ValueError):
         # Some detector TIFFs store signed 32-bit samples with WhiteIsZero.
         # Matplotlib uses Pillow too, so retrying there cannot decode these.
@@ -179,6 +226,7 @@ def _read_tiff(path: Path) -> DetectorImage:
             if detector.data is None:
                 raise ValueError(f"Empty TIFF detector image: {path}")
             data = np.array(detector.data, copy=True)
+            description = detector.header.get("imageDescription")
         finally:
             detector.close()
         reader = "fabio"
@@ -186,12 +234,34 @@ def _read_tiff(path: Path) -> DetectorImage:
         data = np.mean(data[..., :3], axis=2)
     stored_dtype = str(np.asarray(data).dtype)
     metadata = {"format": "tiff", "reader": reader, "transformations": [], "stored_dtype": stored_dtype}
+    metadata.update(_saved_detector_sum(description, data))
+    restore_written(metadata, description)  # a frame GIMaP saved: the values it wrote with it
     gaps = _gap_pixels(data, metadata)
-    data = np.asarray(data, dtype=np.float32)
+    sentinel = _uint32_sentinel(data, metadata)
+    data = detector_values(data, sentinel)
     invalid = ~np.isfinite(data)
+    if sentinel is not None:
+        data[sentinel] = np.nan
+        invalid |= sentinel
     if gaps is not None:
         invalid |= gaps
     return DetectorImage(data, invalid, path, metadata=metadata)
+
+
+def _uint32_sentinel(raw: np.ndarray, metadata: dict) -> Optional[np.ndarray]:
+    """Pixels of an unsigned 32-bit frame at 0xFFFFFFFF: the code for a gap or bad pixel, as in NeXus files.
+
+    Read as signed (before Pillow's samples were taken as unsigned) they wrapped to −1 and were left out; they still
+    are. The largest value of an 8- or 16-bit frame is a saturated pixel, not a missing one, and stays data."""
+    if raw.dtype != np.uint32:
+        return None
+    sentinel = raw == np.iinfo(np.uint32).max
+    count = int(np.count_nonzero(sentinel))
+    metadata["sentinel_pixels"] = count
+    if not count:
+        return None
+    metadata["mask_semantics"] = "True is invalid; unsigned 32-bit pixels at 0xFFFFFFFF hold no data"
+    return sentinel
 
 
 def load_detector_image(
@@ -205,13 +275,16 @@ def load_detector_image(
         raise FileNotFoundError(f"Calibration image was not found: {source}")
     suffix = source.suffix.lower()
     if suffix in HDF5_SUFFIXES:
-        return read_nexus_frame(cached_layout(source, dataset_path), frame_idx, source_path=source)
+        image = read_nexus_frame(cached_layout(source, dataset_path), frame_idx, source_path=source)
+        sync_fields(image)
+        return image
     readers = {".cbf": _read_cbf, ".tif": _read_tiff, ".tiff": _read_tiff, ".edf": _read_edf}
     if suffix not in readers:
         raise ValueError(f"Unsupported detector image {source.name}: use CBF, NeXus/HDF5, TIFF or EDF.")
     image = readers[suffix](source)
     image.metadata.update(side_file_metadata(source, image.metadata))  # the beamline's .txt beside the image
     image.metadata["file_time"] = _file_time(source)
+    sync_fields(image)
     return image
 
 

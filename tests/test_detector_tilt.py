@@ -255,11 +255,23 @@ def test_a_tilted_poni_gives_the_q_of_pyfai_and_is_in_the_record(xeuss_run) -> N
     assert geometry["dropped_tilt_deg"] is None and geometry["flat_detector_q_error_max"] is None
     assert "tilted by pyFAI's rotations" in record["geometry_convention"]
     source = record["instrument_profile"]["source"]  # who chose it, from which file, and where that file is
-    assert source.startswith("automatic analysis: AgBe_250403_XENOCS.poni [") and source.endswith("AgBe_250403_XENOCS.poni]")
+    assert source.startswith("automatic analysis: named by the person: AgBe_250403_XENOCS.poni [") and source.endswith("AgBe_250403_XENOCS.poni]")
     assert not any("tilted by" in message for message in record["messages"])
     assert "detector tilt 6.06°" in session.page.summary_label.text()
     assert "detector tilt 6.06°" in session.page.step_rail.detail("geometry")
-    assert session.page.step_rail.state("geometry") == "ok"
+    # The warning belongs to the nominal 370 mm in this file, not to the applied rotations.
+    from dataclasses import replace
+    assert session.page.step_rail.state("geometry") == "warn"
+    assert "Check distance" in session.page.step_rail.detail("geometry")
+    assert "370 mm" in session.page.data_info_label.text()
+    consistent = replace(analysis, metadata={**analysis.metadata, "distance_m": analysis.geometry.distance_m,
+                                             "header_distance_m": analysis.geometry.distance_m})
+    try:
+        session.page._show_geometry_state(consistent)
+        assert session.page.step_rail.state("geometry") == "ok"
+        assert "detector tilt 6.06°" in session.page.step_rail.detail("geometry")
+    finally:
+        session.page._show_geometry_state(analysis)
     assert datetime.fromisoformat(record["created"]).utcoffset().total_seconds() == 0
     assert record["error_model"] == "poisson"
     binning = record["binning"]

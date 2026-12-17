@@ -32,7 +32,9 @@ THUMBNAIL_TIP = (
 
 
 def _number(value) -> str:
-    return "n/a" if value is None else f"{value:.6g}"
+    if value is None:
+        return "n/a"
+    return str(int(value)) if float(value).is_integer() and abs(value) <= 2**53 else f"{value:.6g}"
 
 
 def preview_statistics(item: dict, *, several: bool) -> list[str]:

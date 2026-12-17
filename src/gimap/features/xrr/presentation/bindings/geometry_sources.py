@@ -158,6 +158,9 @@ class GeometrySourcesMixin:
             spin.setProperty(GEOMETRY_KEY_PROPERTY, key)
             # A bound method, not a lambda holding the window: no reference cycle through Qt.
             spin.valueChanged.connect(self._geometry_spin_edited)
+            # Typed by the person, also when it is the value shown already (a default confirmed): entered.
+            spin.lineEdit().setProperty(GEOMETRY_KEY_PROPERTY, key)
+            spin.lineEdit().textEdited.connect(self._geometry_spin_edited)
         if any(source == "calibration" for _value, source in self._base_geometry.values()):
             self._calibration = calibration
         self._refresh_geometry_texts()

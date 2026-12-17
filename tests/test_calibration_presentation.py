@@ -151,6 +151,9 @@ def test_three_ring_uncertainty_tooltips_follow_the_display_language() -> None:
         dialog._show_candidate(candidate)
         assert dialog.result_center_x.text() == "124.000 px"
         assert dialog.result_distance.text() == "1456.70 mm"
+        # the 1σ of the three numbers Apply carries over, in view under the solution
+        assert dialog.result_uncertainty.text() == ("± 1σ (ring jackknife and least squares): beam centre 0.030, "
+                                                    "0.040 px · distance 0.20 mm")
         assert "0.030 px" in dialog.result_center_x.toolTip()
         assert "0.20 mm" in dialog.result_distance.toolTip()
         for language, centre_method, tilt_method in (("zh", "环的刀切法与最小二乘法", "最小二乘"),
@@ -166,6 +169,33 @@ def test_three_ring_uncertainty_tooltips_follow_the_display_language() -> None:
         assert "ring jackknife" in dialog.result_labels["Detector rotation"].toolTip()
     finally:
         apply_language(original_language, [dialog])
+        dialog.close()
+
+
+def test_narrow_solution_pane_shows_both_signed_tilts():
+    app = _app()
+    dialog = GeometryCalibrationDialog(app_context=_context())
+    try:
+        dialog.resize(970, 600)
+        dialog.show()
+        dialog.result = _result(Path("standard.edf"))
+        candidate = dialog.result.selected_candidate
+        candidate.tilt_refined = True
+        candidate.rot1_deg, candidate.rot2_deg = 17.99895, -12.00022
+        candidate.rot1_sigma_deg, candidate.rot2_sigma_deg = .00034, .00042
+        dialog._show_candidate(candidate)
+        for _ in range(3):
+            app.processEvents()
+        dialog.results_splitter.setSizes([240, 280])
+        for _ in range(3):
+            app.processEvents()
+        label = dialog.result_rotation
+        assert "17.99895°" in label.text() and "-12.00022°" in label.text()
+        assert label.text() in label.toolTip()
+        assert label.wordWrap()
+        assert label.height() >= label.heightForWidth(label.width()) > 0
+        assert dialog.result_form_widget.width() <= dialog.result_scroll.viewport().width()
+    finally:
         dialog.close()
 
 
@@ -241,5 +271,8 @@ def test_feature_dialog_accepts_loaded_image_offscreen() -> None:
     assert "choose a detector model" in dialog.detector_label.text()
     assert not dialog.calibrate_button.isEnabled()  # the file states no energy: it must be entered first
     dialog.energy_spin.setValue(12.0)
+    assert not dialog.calibrate_button.isEnabled()  # this image has no pixel size either
+    dialog.pixel_x_spin.setValue(75)
+    dialog.pixel_y_spin.setValue(75)
     assert dialog.calibrate_button.isEnabled()
     dialog.close()

@@ -13,6 +13,7 @@ from typing import Any
 from ...app.jobs import JobError, JobProgress, JobRequest, JobResult, ProgressObserver
 from ...app.jobs.models import ensure_serializable
 from .light_main import light_main
+from .parent_watch import end_with_parent
 
 
 def _resolve_handler(handler_path: str):
@@ -25,6 +26,7 @@ def _resolve_handler(handler_path: str):
 
 
 def _worker_main(request_data, messages, cancelled) -> None:
+    end_with_parent()
     request = JobRequest.from_dict(request_data)
 
     def report(

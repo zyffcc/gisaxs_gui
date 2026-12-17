@@ -38,6 +38,7 @@ DETECTOR_PIXELS_M = (
 """Pixel sizes of detectors a ``.poni`` file may name instead of listing ``pixel1``/``pixel2``."""
 MISSING_VALUES = "The .poni file lacks Distance, Poni1, Poni2 or the pixel size."
 PONI_VERSION = "2.1"
+UNVERIFIED_RINGS = "Unverified geometry, insufficient ring support. Verify independently before use."
 
 
 def _float(value) -> Optional[float]:
@@ -61,6 +62,8 @@ class PoniFile:
 
     sample_roll_deg: Optional[float] = None
     sample_roll_measurement: Optional[dict] = field(default=None, hash=False)
+    reference: Optional[dict] = field(default=None, hash=False, compare=False)
+    insufficient_support: bool = False
 
     @property
     def tilted(self) -> bool:
@@ -146,7 +149,9 @@ def read_poni(text: str, *, frame_shape: tuple[int, int] | None = None) -> PoniF
     if roll is not None and not math.isfinite(roll):
         raise ValueError("The sample roll must be finite.")
     measured = json.loads(metadata["sample_roll_measurement"]) if "sample_roll_measurement" in metadata else None
-    return PoniFile(tilt, wavelength * 1e10 if wavelength else None, detector, shape, roll, measurement_record(measured))
+    unsupported = any(line.strip() == "# " + UNVERIFIED_RINGS for line in text.splitlines())
+    return PoniFile(tilt, wavelength * 1e10 if wavelength else None, detector, shape, roll,
+                    measurement_record(measured), insufficient_support=unsupported)
 
 
 def tilt_from_geometry(geometry: DetectorGeometry, *, shape=None) -> DetectorTilt:

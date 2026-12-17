@@ -7,7 +7,11 @@ import math
 import numpy as np
 
 from .guided_rings import N_SECTORS, RingEvidence
-from .models import CalibrationCandidate, CalibrationStandard
+from .models import INSUFFICIENT_ARCS, PARTIAL_ARCS, CalibrationCandidate, CalibrationStandard
+
+TILT_RMS_LIMIT_PX = 1.0
+TILT_WARNING = "Tilt fit misses ring points by at least 1 px RMS. Check the outer rings around the detector before applying."
+INNER_PEAK = "A strong inner radial peak is unexplained by this harmonic assignment."
 
 RING_PROMINENCE_FULL = 0.1
 """Prominence of a matched ring (in the log1p-scaled radial profile: about its relative contrast, 0.1 = 10 %) from
@@ -95,7 +99,8 @@ def score_candidate(candidate: CalibrationCandidate, estimated_distance_mm: floa
     )
     # Median offsets of opposing arcs can cancel even when individual points miss the fitted cone.
     rms = max(candidate.rms_residual_px, candidate.point_rms_px or 0.0)
-    if rings >= 4 and rms <= 2.0 and candidate.azimuthal_coverage >= 0.18:
+    poor_tilt = candidate.tilt_refined and (candidate.point_rms_px or 0.) >= TILT_RMS_LIMIT_PX
+    if rings >= 4 and rms <= 2.0 and candidate.azimuthal_coverage >= 0.18 and not poor_tilt:
         candidate.confidence = "High"
     elif (
         rings >= 2 and rms <= 6.0
@@ -113,18 +118,39 @@ def score_candidate(candidate: CalibrationCandidate, estimated_distance_mm: floa
         candidate.confidence = "Low"
     if rings == 1:
         _add_warning(candidate, "Only one ring is matched; center and distance remain ambiguous.")
-    coverage_warnings = {
+    assignment_warnings = {
+        INNER_PEAK,
+        TILT_WARNING,
         "Matched rings have very limited azimuthal coverage; verify the overlay before applying.",
         "Matched rings are partial GISAXS arcs; verify the overlay before applying.",
     }
-    candidate.warnings[:] = [warning for warning in candidate.warnings if warning not in coverage_warnings]
+    candidate.warnings[:] = [warning for warning in candidate.warnings if warning not in assignment_warnings]
+    if poor_tilt:
+        _add_warning(candidate, TILT_WARNING)
     if candidate.azimuthal_coverage < 0.08:
         _add_warning(candidate, "Matched rings have very limited azimuthal coverage; verify the overlay before applying.")
     elif candidate.azimuthal_coverage < 0.15:
         _add_warning(candidate, "Matched rings are partial GISAXS arcs; verify the overlay before applying.")
     if inner_unmatched:
-        _add_warning(candidate, "A strong inner radial peak is unexplained by this harmonic assignment.")
+        _add_warning(candidate, INNER_PEAK)
     return candidate
+
+
+def check_arc_support(candidate: CalibrationCandidate, evidence: list[RingEvidence]) -> None:
+    """A low residual on short intersections need not describe the rest of the powder rings."""
+    if candidate.standard_key != "agbh":
+        return
+    candidate.warnings[:] = [w for w in candidate.warnings if w not in (INSUFFICIENT_ARCS, PARTIAL_ARCS)]
+    orders = {r.theoretical_index for r in candidate.matched_rings}
+    tested = [e for e in evidence if e.theoretical_index in orders and e.observable_sectors >= 4]
+    confirmed = [e for e in tested if e.match is not None]
+    if len(tested) >= 2 and len(confirmed) < 2:
+        candidate.confidence = "Unverified"
+        candidate.warnings.insert(0, INSUFFICIENT_ARCS)
+    elif (candidate.confidence == "High" and len(tested) >= 4
+          and sum(2 * e.supporting_sectors >= e.observable_sectors for e in confirmed) < 4):
+        candidate.confidence = "Medium"
+        candidate.warnings.insert(0, PARTIAL_ARCS)
 
 
 def rank_candidates(candidates: list[CalibrationCandidate], estimated_distance_mm: float | None = None, limit: int = 5,
@@ -147,7 +173,7 @@ def rank_candidates(candidates: list[CalibrationCandidate], estimated_distance_m
 
 
 def score_ring_evidence(candidate: CalibrationCandidate, evidence: list[RingEvidence], standard: CalibrationStandard,
-                        estimated_distance_mm: float | None = None) -> float:
+                        estimated_distance_mm: float | None = None, *, profile_scale=(1., 1.)) -> float:
     """Rank the fitted geometry in units of a confirmed ring.
 
     A confirmed order contributes 1/2 plus half its supporting fraction of observable sectors.
@@ -167,7 +193,8 @@ def score_ring_evidence(candidate: CalibrationCandidate, evidence: list[RingEvid
     # The independent profile is circular and may precede the final centre refinement.
     # Its peak can move by at most the centre displacement in addition to the radial match tolerance.
     old_center = getattr(candidate, "radial_profile_center", (candidate.center_x_px, candidate.center_y_px))
-    center_shift = math.hypot(old_center[0] - candidate.center_x_px, old_center[1] - candidate.center_y_px)
+    center_shift = math.hypot((old_center[0] - candidate.center_x_px) * profile_scale[0],
+                              (old_center[1] - candidate.center_y_px) * profile_scale[1])
     intervals = [span for item in confirmed for span in item.detector_radius_ranges_px]
     intervals.extend((ring.observed_radius_px, ring.observed_radius_px) for ring in untested)
     unexplained = 0

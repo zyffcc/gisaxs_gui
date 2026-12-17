@@ -3,6 +3,7 @@
 from PyQt5 import QtCore, QtWidgets
 
 
+from .destination_input import DestinationInput
 from .format_converter_translations import FormatConverterTranslations
 
 
@@ -389,6 +390,9 @@ class FormatConverterDialogView(FormatConverterTranslations):
         self.numpy_format_button = QtWidgets.QRadioButton(self.output_format_group)
         self.numpy_format_button.setObjectName("numpy_format_button")
         self.outputFormatLayout.addWidget(self.numpy_format_button)
+        self.container_check = QtWidgets.QRadioButton(self.output_format_group)
+        self.container_check.setObjectName("container_check")
+        self.outputFormatLayout.addWidget(self.container_check)
         spacerItem3 = QtWidgets.QSpacerItem(
             40, 20, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum
         )
@@ -403,7 +407,7 @@ class FormatConverterDialogView(FormatConverterTranslations):
         self.destinationForm.setWidget(0, QtWidgets.QFormLayout.LabelRole, self.destinationLabel)
         self.destinationLayout = QtWidgets.QHBoxLayout()
         self.destinationLayout.setObjectName("destinationLayout")
-        self.destination_edit = QtWidgets.QLineEdit(self.destination_group)
+        self.destination_edit = DestinationInput(self.destination_group)
         self.destination_edit.setObjectName("destination_edit")
         self.destinationLayout.addWidget(self.destination_edit)
         self.destination_button = QtWidgets.QPushButton(self.destination_group)
@@ -502,14 +506,6 @@ class FormatConverterDialogView(FormatConverterTranslations):
         self.per_image_json.setObjectName("per_image_json")
         self.metadataLayout.addWidget(self.per_image_json)
         self.formatOutputAdvancedContentLayout.addWidget(self.metadata_group)
-        self.advanced_group = QtWidgets.QGroupBox(self.formatOutputAdvancedContent)
-        self.advanced_group.setObjectName("advanced_group")
-        self.advancedLayout = QtWidgets.QVBoxLayout(self.advanced_group)
-        self.advancedLayout.setObjectName("advancedLayout")
-        self.container_check = QtWidgets.QCheckBox(self.advanced_group)
-        self.container_check.setObjectName("container_check")
-        self.advancedLayout.addWidget(self.container_check)
-        self.formatOutputAdvancedContentLayout.addWidget(self.advanced_group)
         self.formatOutputAdvancedLayout.addWidget(self.formatOutputAdvancedContent)
         self.outputContentLayout.addWidget(self.format_output_advanced)
         self.format_run_section = QtWidgets.QFrame(self.output_scroll_content)

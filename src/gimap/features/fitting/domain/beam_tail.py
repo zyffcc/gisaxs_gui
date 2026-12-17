@@ -118,6 +118,22 @@ def _upper_half(parameter) -> bool:
     return math.isfinite(parameter.upper) and parameter.value >= 0.5 * (parameter.lower + parameter.upper)
 
 
+def sensitive_tail_errors(result) -> bool:
+    """A free tail near the zero lower bound can change covariance through its amplitude derivative.
+
+    Use the solver's existing edge classification. A fixed or linked tail shape does not have
+    this ambiguity. Keep this separate from tail_flags, which describes a tail in use.
+    """
+    if result is None or getattr(result, "stopped", False) or getattr(result, "start_kept", False):
+        return False
+    if ("globals", TAIL[0]) not in result.at_bounds:
+        return False
+    values = result.model.globals
+    amplitude = values[TAIL[0]]
+    return bool(amplitude.free and not amplitude.tie and amplitude.lower == 0 and not _upper_half(amplitude)
+                and any(values[key].free and not values[key].tie for key in TAIL[1:]))
+
+
 def tail_flags(result) -> tuple:
     """The values of the tail and the diffuse term that are a problem while the term is in use (its amplitude free,
     above the lower edge of its range): at an edge of their range, or without a finite error:
@@ -156,4 +172,4 @@ def flagged(result) -> bool:
 
 
 __all__ = ["AMPLITUDE_FACTOR", "DIFFUSE", "EXPONENT_HIGH", "TAIL", "UNDETERMINED", "WIDTH_HIGH", "WIDTH_LOW", "flagged", "is_generic",
-           "limits", "start", "tail_flags", "tied_to_curve", "undetermined"]
+           "limits", "start", "sensitive_tail_errors", "tail_flags", "tied_to_curve", "undetermined"]

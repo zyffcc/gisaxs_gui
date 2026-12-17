@@ -13,7 +13,6 @@ from PyQt5.QtWidgets import (
     QAction,
     QActionGroup,
     QComboBox,
-    QDoubleSpinBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -29,12 +28,13 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from src.gimap.app.presentation.components import CurvePlot, DetectorView, EmptyState, SegmentedControl, ShapeLayer
+from src.gimap.app.presentation.components import CurvePlot, DetectorView, EmptyState, JobStatus, SegmentedControl, ShapeLayer
 from src.gimap.shared.detector_io import DETECTOR_SUFFIXES
 
 from .analyze_steps_view import FIT_SIDE_ITEMS, STEPS, AnalyzeStepsView
 from .batch_progress_view import BatchProgressPanel
 from .command_bar import CommandBar, ElidedLabel
+from .incidence_field import IncidenceField
 from .options_panel_view import OptionsPanelView
 from .regions_view import RegionsView
 from .series_view import SeriesScroll, SeriesView
@@ -47,7 +47,7 @@ VIEW_ITEMS = ("Detector", "q map", "Cake")
 VIEW_DETECTOR, VIEW_Q_MAP, VIEW_CAKE = range(3)
 RIGHT_TABS = (("Curves", "curves"), ("Results", "results"), ("Series", "series"))
 INCIDENCE_FROM_PROFILE = -0.001
-SPLITTER_SIZES = [300, 720, 520]  # the image widest (``bindings/workspace.EvenSplit`` keeps it so)
+SPLITTER_SIZES = [310, 715, 515]  # the image widest (``bindings/workspace.EvenSplit`` keeps it so)
 """Steps | image | curves and results before the page has its width."""
 INCIDENCE_TIP = (
     "Grazing angle αi of this measurement. At the minimum (“from profile”) the "
@@ -114,7 +114,7 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
         self.splitter.setHandleWidth(8)
         self.splitter.setChildrenCollapsible(False)
         self.process_panel = self.setup_process_panel(self.splitter)
-        self.process_panel.setMinimumWidth(290)  # the step texts and buttons are never cut
+        self.process_panel.setMinimumWidth(310)  # every step fits beside its scroll bar: no text or button is cut
         self.splitter.addWidget(self.process_panel)
         self.splitter.addWidget(self._detector_panel(self.splitter))
         self.splitter.addWidget(self._curves_panel(self.splitter))
@@ -202,7 +202,7 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
                "band (a calibrant, or a sample in transmission)")
         self.mode_combo.setItemToolTip(0, "Decide from the largest scattering angle on the detector; without an "
                                           "incidence angle, a calibrant or complete rings mean transmission")
-        self.incidence_spin = QDoubleSpinBox(bar)
+        self.incidence_spin = IncidenceField(bar)
         self.incidence_spin.setObjectName("analyzeIncidenceSpin")
         self.incidence_spin.setDecimals(3)
         self.incidence_spin.setRange(INCIDENCE_FROM_PROFILE, 10.0)
@@ -218,6 +218,10 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
         self.incidence_spin.setToolTip(INCIDENCE_TIP)
         self.incidence_reset_action = QAction("Back to Profile αi", page)
         self.incidence_reset_action.setToolTip("Use the grazing angle of the instrument profile again")
+        self.incidence_note_label = QLabel("", bar)  # αi missing (0° used), or from another folder (incidence.py)
+        self.incidence_note_label.setObjectName("analyzeIncidenceNote")
+        self.incidence_note_label.setProperty("gimapRole", "warning")
+        self.incidence_note_label.hide()
 
         self.run_pipeline_button = QPushButton("Run Automatic Analysis", bar)
         self.run_pipeline_button.setObjectName("analyzeRunButton")
@@ -260,6 +264,7 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
         row.addWidget(self.file_meta, 1)
         row.addWidget(self.mode_combo)
         row.addWidget(self.incidence_spin)
+        row.addWidget(self.incidence_note_label)
         self.roll_step_button = QToolButton(bar)
         self.roll_step_button.setText("ψ 0°")
         self.roll_step_button.setToolTip("Sample roll ψ")
@@ -275,17 +280,23 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
                     self.roll_step_button),
             texts=((self.run_pipeline_button, "Run Automatic Analysis", "Run Analysis"),
                    (self.batch_export_button, "Batch Export…", "Batch…"),
-                   (self.fit_button, "Send to Fitting", "Fitting")),
+                   (self.fit_button, "Send to Fitting", "Send Curve")),
         )
         return bar
 
     def _export_button(self, bar: QWidget, page: QWidget) -> QToolButton:
         button = QToolButton(bar)
         button.setObjectName("analyzeExportButton")
-        button.setText("Export")
+        self.export_results_action = QAction("Export Curves", page)  # also the Export step's first button
+        self.export_results_action.setToolTip("Write CSV curves and a JSON record next to the data (gimap_analysis/) — Ctrl+E")
+        button.setDefaultAction(self.export_results_action)
         button.setPopupMode(QToolButton.MenuButtonPopup)
-        button.setToolTip("Write CSV curves and a JSON record next to the data (gimap_analysis/) — Ctrl+E")
         menu = QMenu(button)
+        menu.addAction(self.export_results_action)
+        self.export_folder_action = QAction("Export Folder…", page)  # its name: the folder (``export_target.py``)
+        self.export_folder_action.setToolTip("Choose the folder Export writes to for the frames of this data folder")
+        menu.addAction(self.export_folder_action)
+        menu.addSeparator()
         self.batch_button = QAction("Batch Export…", page)
         self.batch_button.setToolTip("Every listed frame with the current settings: choose what to save and where")
         self.auto_export_check = QAction("Export New Frames While Watching", page)
@@ -369,6 +380,29 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
 
     # -- image and curves --------------------------------------------------------------
 
+    def _sum_tools(self, page, layout):
+        self.sum_progress = JobStatus(page)
+        self.sum_progress.set_actions_visible(pause=False, details=False)
+        self.sum_progress.hide()
+        layout.addWidget(self.sum_progress)
+        self.sum_summary = QLabel(page)
+        self.sum_summary.setTextFormat(Qt.PlainText)
+        self.sum_summary.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.sum_summary.setWordWrap(True)
+        self.sum_summary.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.sum_saved_label = QLabel(page)
+        self.sum_saved_label.setTextFormat(Qt.PlainText)
+        self.sum_saved_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.sum_saved_label.setWordWrap(True)
+        self.sum_saved_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.sum_last_button = QPushButton("Sum last files…", page)
+        self.sum_last_button.setToolTip("Choose how many single-frame files to add from the end of the list")
+        self.sum_group_button = QPushButton(page)
+        self.save_sum_button = QPushButton("Save raw sum as TIFF…", page)
+        for widget in (self.sum_summary, self.save_sum_button, self.sum_saved_label, self.sum_group_button, self.sum_last_button):
+            widget.hide()
+            layout.addWidget(widget)
+
     def _detector_panel(self, parent: QWidget) -> QWidget:
         center = QFrame(parent)
         center.setObjectName("analyzeCanvasPanel")
@@ -402,6 +436,10 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
         self.canvas_save_button.setPopupMode(QToolButton.InstantPopup)
         canvas_menu = QMenu(self.canvas_save_button)
         self.canvas_save_figure_action = canvas_menu.addAction("View as Figure…")
+        self.convert_frame_action = canvas_menu.addAction("Convert original frame…")
+        self.convert_frame_action.setVisible(False)
+        self.save_sum_action = canvas_menu.addAction("Save raw sum as TIFF…")
+        self.save_sum_action.setVisible(False)
         self.canvas_save_data_action = canvas_menu.addAction("View Data as CSV…")
         self.canvas_save_data_action.setToolTip("The q map (q∥–qz) or the cake (χ–q) as a table with its axes")
         self.canvas_save_button.setMenu(canvas_menu)

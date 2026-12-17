@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Mapping, Optional
 
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import QSignalBlocker, Qt, pyqtSignal
 from PyQt5.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -26,6 +26,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from src.gimap.app.presentation import install_safe_wheel_behavior
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application.fit_uncertainty import linked, prune_links, renumbered
@@ -48,6 +49,10 @@ from .parameter_row import ParameterRow, header, label_text
 from .substrate_row import SubstrateControls
 
 MANUAL_ONLY = "For Refine and Search: Predict parameters does not propose this family"
+STRUCTURE_HINT = ("Turn on S(q) when the particles are dense or the curve shows an interference peak; for a "
+                  "dilute sample leave it off.")
+"""Beside S(q) (its tooltip). A new particle starts without S(q): with it, a curve of dilute particles gets a false
+interference peak; Predict parameters decides with and without S(q) by itself."""
 DROPPED = "Links or constraints that no longer hold were removed: {items}"
 SIZES_TIP = ("Choose the size distribution for this population. The parameter labels give its location and width. "
              "Results also show the mean radius and relative spread by number and by intensity.")
@@ -73,8 +78,9 @@ class FitModelEditor(QWidget):
     message = pyqtSignal(str, str)
     """(text, level): a link or constraint that could not be made, or that was removed."""
 
-    def __init__(self, parent: Optional[QWidget] = None):
+    def __init__(self, parent: Optional[QWidget] = None, *, commit_inputs=None):
         super().__init__(parent)
+        self._commit_inputs = commit_inputs
         self.setObjectName("fitModelEditor")
         self.model = FitModel()
         self.show_ranges = False
@@ -112,9 +118,29 @@ class FitModelEditor(QWidget):
         self._rebuild()
         self._refresh_rows()
 
+    def _ready(self) -> bool:
+        """Finish numeric edits before a selector replaces their widgets."""
+        return self._commit_inputs is None or self._commit_inputs()
+
+    def _connect_choice(self, box, change):
+        previous = box.currentIndex()
+
+        def choose(index):
+            nonlocal previous
+            if not self._ready():
+                with QSignalBlocker(box):
+                    box.setCurrentIndex(previous)
+                return
+            previous = index
+            change(box.currentData())
+
+        box.currentIndexChanged.connect(choose)
+
     def add_component(self, family: str) -> None:
+        if not self._ready():
+            return
         radius = self.model.components[-1].value("R") if self.model.components else None
-        component = new_component(family, radius=radius * 2 if radius else None)
+        component = new_component(family, radius=radius * 2 if radius else None, structure=False)  # S(q): off, as at the start
         self._emit(replace(self.model, components=(*self.model.components, component)))
 
     def path_title(self, path: tuple) -> str:
@@ -239,6 +265,7 @@ class FitModelEditor(QWidget):
         self._links_card = links_card(self)
         self._links_shape = self._links_signature(self.model)
         self._layout.addWidget(self._links_card)
+        install_safe_wheel_behavior(self)
         self.set_show_ranges(self.show_ranges)
 
     def _replace_links_card(self) -> None:
@@ -250,6 +277,7 @@ class FitModelEditor(QWidget):
         else:
             self._layout.addWidget(card)
         self._links_card, self._links_shape = card, self._links_signature(self.model)
+        install_safe_wheel_behavior(card)
 
     def _card(self, name: str) -> tuple[QFrame, QVBoxLayout]:
         card = QFrame(self)
@@ -288,20 +316,27 @@ class FitModelEditor(QWidget):
             if key not in NETWORK_FAMILIES:
                 family.setItemData(family.count() - 1, tr(MANUAL_ONLY), Qt.ToolTipRole)
         family.setCurrentIndex(family.findData(component.family))
-        family.currentIndexChanged.connect(lambda _i, box=family, at=index: self.set_family(at, box.currentData()))
+        self._connect_choice(family, lambda value: self.set_family(index, value))
         structure = QCheckBox("S(q)", card)
         structure.setObjectName(f"fitStructure_{index}")
         structure.setToolTip(tr("Interference between neighbours (a structure factor): choose its kind below the "
-                                "parameters"))
+                                "parameters") + "\n" + tr(STRUCTURE_HINT))
         structure.setChecked(component.structure)
-        structure.toggled.connect(lambda on, at=index: self._replace_component(
-            at, replace(self.model.components[at], structure=bool(on))))
+
+        def toggle_structure(on):
+            if not self._ready():
+                with QSignalBlocker(structure):
+                    structure.setChecked(self.model.components[index].structure)
+                return
+            self._replace_component(index, replace(self.model.components[index], structure=bool(on)))
+
+        structure.toggled.connect(toggle_structure)
         remove = QToolButton(card)
         remove.setObjectName(f"fitRemove_{index}")
         remove.setText("×")
         remove.setAutoRaise(True)
         remove.setToolTip(tr("Remove this component"))
-        remove.clicked.connect(lambda _checked=False, at=index: self._replace_component(at, None))
+        remove.clicked.connect(lambda: self._ready() and self._replace_component(index, None))
         top.addWidget(title)
         top.addWidget(family, 1)
         top.addWidget(structure)
@@ -333,12 +368,12 @@ class FitModelEditor(QWidget):
         box.setToolTip(tr(tip))
         box.setCurrentIndex(max(0, box.findData(current)))
         if index is None:
-            box.currentIndexChanged.connect(lambda: self._emit(replace(self.model, **{field: box.currentData()})))
+            self._connect_choice(box, lambda value: self._emit(replace(self.model, **{field: value})))
         elif field == "interference":
-            box.currentIndexChanged.connect(lambda _i, at=index, combo=box: self._interference(at, str(combo.currentData())))
+            self._connect_choice(box, lambda value: self._interference(index, str(value)))
         else:
-            box.currentIndexChanged.connect(lambda _i, at=index, combo=box, key=field: self._replace_component(
-                at, replace(self.model.components[at], **{key: str(combo.currentData())})))
+            self._connect_choice(box, lambda value: self._replace_component(
+                index, replace(self.model.components[index], **{field: str(value)})))
         row.addWidget(QLabel(tr(label), card))
         row.addWidget(box, 1)
         return row

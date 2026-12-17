@@ -21,7 +21,7 @@ STAGES_LEAST_FRAMES = SHORTEST
 """Stages are looked for in a map of at least this many frames (a stage is at least that long)."""
 
 METHOD = (
-    "log10 I compared in shape (each frame's mean removed) on the x range nearly every frame covers; odd frames: "
+    "log10 I compared in shape (each frame's mean removed) on the x range nearly every frame covers; odd frames: no finite positive data or "
     "a frame matching neither the 3 frames before nor the 3 after it, by far more than the series moves per frame "
     "there — over the whole curve (> 5×), or in the 1 % of the points where it differs most from both sides in the "
     "same direction (> 8×: a spike); a difference in ~1 % of the points: the detector; odd frames do not count as "
@@ -42,7 +42,11 @@ def stage_summary(stages: SeriesStages, series: Optional[SeriesMap] = None) -> s
     number = (lambda row: row + 1) if series is None else series.number
     ranges = ", ".join(f"{number(first)}–{number(last)}" for first, last in stages.ranges())
     count = stages.count
-    text = f"{count} stage{'s' if count != 1 else ''}: frames {ranges}" if count > 1 else "One stage: no change of course"
+    text = f"{count} stages: frames {ranges}"
+    if count == 1:
+        text = "One stage by curve shape. Overall intensity may still rise and fall."
+        if 2 not in stages.boundaries:
+            text += f" Two stages need at least {2 * SHORTEST} usable frames."
     if stages.odd:
         text += f" · {len(stages.odd)} odd frame{'s' if len(stages.odd) != 1 else ''}"
     return text
@@ -59,6 +63,8 @@ def change_words(change, axis: str = "q") -> str:
 
 def odd_words(frame, axis: str = "q") -> str:
     """Why a frame is odd, on the map's own x (``OddFrame.reason`` says q)."""
+    if frame.q is None:
+        return frame.reason
     if frame.narrow:
         return f"differs only near {axis} {frame.q:.4g}: probably the detector, not the sample"
     return f"differs from the frames before and after it ({frame.z:.0f}× their step), most near {axis} {frame.q:.4g}"
@@ -75,7 +81,7 @@ def stages_record(series: SeriesMap, stages: SeriesStages) -> dict:
         "curve_title": series.title,
         "x_label": series.x_label, "halves": series.view, "halves_in_words": view_words(series),
         "series": built.get("name"), "cut_of_the_series": built.get("cut"), "cut_in_words": built.get("cut_text"),
-        "method": METHOD,
+        "method": METHOD, "summary": stage_summary(stages, series), "minimum_frames_per_stage": SHORTEST,
         "x_compared": [float(stages.q.min()), float(stages.q.max())], "points_compared": int(stages.q.size),
         "frames": stages.rows, "frame_numbers": list(series.numbers),
         "stages_shown": stages.count, "stages_suggested": stages.suggested,
@@ -105,8 +111,8 @@ def export_series_stages(writer: CurveWriter, series: SeriesMap, stages: SeriesS
     for row in range(series.rows):
         frame = odd.get(row)
         rows.append([series.number(row), series.labels[row], stages.stage_of(row), bool(frame),
-                     odd_words(frame, axis) if frame else "", float(stages.level[row])]
-                    + [float(value) for value in stages.scores[row]])
+                     odd_words(frame, axis) if frame else "", float(stages.level[row]) if np.isfinite(stages.level[row]) else ""]
+                    + [float(value) if np.isfinite(value) else "" for value in stages.scores[row]])
     comments = ["GIMaP Analyze series: stages and odd frames", *series_header(series),
                 f"compared: {series.x_label} from {float(stages.q.min()):.6g} to {float(stages.q.max()):.6g} "
                 f"({int(stages.q.size)} points)", stage_summary(stages, series)]

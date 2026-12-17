@@ -37,7 +37,10 @@ def _wait_until(app: QApplication, predicate, timeout: float) -> None:
 
 
 def main() -> int:
+    from src.gimap.app.presentation.components.numeric_inputs import prepare_number_fields
+
     app = QApplication.instance() or QApplication([])
+    prepare_number_fields()
     context = AppContext(
         settings=InMemorySettingsRepository(),
         session=InMemorySessionRepository(),

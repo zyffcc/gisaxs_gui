@@ -13,10 +13,27 @@ from scipy.sparse import csr_matrix
 from . import envelope
 
 
+def _paired_paths(radii, wave, a, b):
+    """a exp(−i Q R) + b exp(i Q R) for the paths with a common radial amplitude.
+
+    Complex products and abs can round differently depending on array alignment. Keep the real
+    operations in a fixed order here and in the intensity, so a replay takes the same fit steps.
+    """
+    phase = wave * radii
+    c, s = np.cos(phase), np.sin(phase)
+    field = np.empty_like(phase, dtype=complex)
+    field.real = (a.real * c + a.imag * s) + (b.real * c - b.imag * s)
+    field.imag = (a.imag * c - a.real * s) + (b.imag * c + b.real * s)
+    return field
+
+
+def _power(field):
+    return field.real * field.real + field.imag * field.imag
+
+
 def _coefficients(radii, terms):
     (one, plus), (incident, minus), (exit_, _), (both, _) = terms
-    positive, negative = np.exp(-1j * plus * radii), np.exp(-1j * minus * radii)
-    return one * positive + both * positive.conj(), incident * negative + exit_ * negative.conj()
+    return _paired_paths(radii, plus, one, both), _paired_paths(radii, minus, incident, exit_)
 
 
 def _paths(q, radii, terms, amplitude):
@@ -24,8 +41,11 @@ def _paths(q, radii, terms, amplitude):
     plus, minus = terms[0][1], terms[1][1]
     x, y = radii * np.hypot(q, plus), radii * np.hypot(q, minus)
     direct, reflected = _coefficients(radii, terms)
-    total = direct * amplitude(x) + reflected * amplitude(y)
-    return np.abs(total)**2, total
+    u, v = amplitude(x), amplitude(y)
+    total = np.empty_like(u, dtype=complex)
+    total.real = direct.real * u + reflected.real * v
+    total.imag = direct.imag * u + reflected.imag * v
+    return _power(total), total
 
 
 def _square_envelope(r, weights, a):
@@ -45,8 +65,8 @@ def _envelope_average(q, r, n, terms, amplitude):
     """
     a, b = np.hypot(q, terms[0][1]), np.hypot(q, terms[1][1])
     direct, reflected = _coefficients(r, terms)
-    wa, wb = n * abs(direct)**2, n * abs(reflected)**2
-    cross = 2 * n * (direct * reflected.conj()).real
+    wa, wb = n * _power(direct), n * _power(reflected)
+    cross = 2 * n * (direct.real * reflected.real + direct.imag * reflected.imag)
     ab = a*b
     phase = r[:, None] * (a-b)
     small = r[:, None] * np.minimum(a, b) < envelope.X_MIN
@@ -147,7 +167,7 @@ def average(q, radii, weights, terms, coherent, outer, amplitude):
             resolved[cols] = np.einsum("n,nq->q", v2[row], intensity) / norm[row]
             if coherent:
                 mean = np.einsum("n,nq->q", w * r**3, total)
-                coh[row, cols] = abs(mean)**2 / norm[row]
+                coh[row, cols] = _power(mean) / norm[row]
         if interpolation is not None:
             form[row] = _interpolate(resolved, *interpolation[1:])
     return form, coh

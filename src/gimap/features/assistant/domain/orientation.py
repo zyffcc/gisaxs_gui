@@ -214,6 +214,9 @@ class RingOrientation:
     """max(0.1, 3σ_f): |f − f_iso| below it names no orientation."""
     horizon_excess: Optional[float] = None
     """Legacy report field. Exit-angle sensitivity is recorded in the systematic range."""
+    herman_thick_film: Optional[float] = None
+    """f of the same ring in the thick-film limit (the absorption of a thick film divided out) when no film
+    absorption was entered; ``herman`` is then the thin-film limit."""
 
     orientation_settings: dict = field(default_factory=dict)
     pole_figure: dict = field(default_factory=dict)

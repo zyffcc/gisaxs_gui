@@ -33,6 +33,7 @@ from ..domain import GISAXS
 from .batch_export import BATCH_TITLE, FOLDERS, BatchChoices, CurveTables, output_names
 from .batch_fit import FIT_MODEL, FIT_NONE, HALVES_WORDS, FitStarts, FitTable, model_fit_record
 from .batch_folder import RECORD_FORMAT
+from .geometry_checks import check_record, conflict_lines
 
 FAILED_LISTED = 30
 """The README lists at most this many failed frames with their reasons (the record has every one)."""
@@ -53,7 +54,11 @@ class BatchRun:
     frames: list = field(default_factory=list)
     failures: list = field(default_factory=list)
     """``name (reason)`` of every frame that failed (``failed``: the two apart)."""
+    folder_sources: dict = field(default_factory=dict)
+    frame_conditions: list = field(default_factory=list)
     first_metadata: Optional[dict] = None
+    detector_clipping: list[dict] = field(default_factory=list)
+    converted_frames: list[dict] = field(default_factory=list)
     frame_normalisations: list[dict] = field(default_factory=list)
     frame_error_models: list[dict] = field(default_factory=list)
     first_frame: str = ""
@@ -89,6 +94,7 @@ class BatchRun:
     """``{"frame", …}``: where the automatic cuts of every frame done were taken (``frame_cuts``)."""
     sums: list = field(default_factory=list)
     """How many frames were summed into each frame done."""
+    header_checks: list = field(default_factory=list)
     numbers: list = field(default_factory=list)
     """The place of each frame done among the listed frames, from 1."""
     fit_keys: list = field(default_factory=list)
@@ -108,6 +114,8 @@ class BatchRun:
     seconds: float = 0.0
     replay_records: list[dict] = field(default_factory=list)
     table_frames: dict[str, list[int]] = field(default_factory=dict)
+    suffixes: dict[Path, str] = field(default_factory=dict)
+    """Sources whose output names would be the same, and the suffix after their name (``batch_names``)."""
 
     def fail(self, frame: str, why: str, file: str = "") -> None:
         """A frame that gave nothing: its name, the reason in English, and the file it was to be read from."""
@@ -115,6 +123,10 @@ class BatchRun:
         self.failures.append(f"{frame} ({why})")
 
     def record_frame_statistics(self, frame: str, metadata: dict) -> None:
+        if "converted_frame" in metadata:
+            self.converted_frames.append({"frame": frame, **metadata["converted_frame"]})
+        if "detector_colour_clipping" in metadata:
+            self.detector_clipping.append({"frame": frame, **metadata["detector_colour_clipping"]})
         corrections = metadata.get("corrections") or {}
         if metadata.get("error_model"):
             response = {key: corrections.get(key) for key in (
@@ -245,6 +257,7 @@ def result_lines(run: BatchRun, names: Mapping[str, str]) -> list[str]:
     requested = run.requested or len(run.frames) + len(run.failed)
     lines = [f"Result: {len(run.frames)} of {requested} frames exported"
              + (f" in {run.seconds:.0f} s." if run.seconds else ".")]
+    lines.extend(conflict_lines(run.header_checks))
     if run.write_error:
         lines.append(f"The batch was ended because the folder took no more files: {run.write_error}.")
     elif run.stopped:
@@ -301,7 +314,12 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
              f"Written by {RELEASE}."]
     if run is not None:
         lines += result_lines(run, names) + earlier_lines(run, names)
-    lines += ["", "Files (<frame> is the name of each frame, <curve> the curve key):", ""]
+        if run.suffixes:
+            lines.append("Sources of the same name: their files carry the folder (or a number) after the name; "
+                         "source_suffixes in " + names["record"] + " says which source each suffix stands for.")
+    lines += ["", "Files (<frame> is the name of each frame, <curve> the curve key):",
+              "For a multi-frame source, _frame0000 means frame 1 in that file. "
+              "For example, _frame0004 means frame 5. Check the frame line in each CSV.", ""]
     width = max(len(names[key]) for key in there)
     for key in there:
         lines.append(f"{names[key]:<{width}}  {export_text(meaning[key])}")
@@ -354,6 +372,8 @@ def batch_record(run: BatchRun, files: Sequence[Path]) -> dict[str, Any]:
         "choices": choices.to_dict(),
         "requested": requested,
         "frames": list(run.frames),
+        "header_checks": [{"number": number, "frame": label, **check_record(checks)}
+                          for label, (number, checks) in zip(run.frames, run.header_checks)],
         "frame_numbers": list(run.numbers) if all(number is not None for number in run.numbers) else [],
         "failed": [dict(item) for item in run.failed],
         "stopped": bool(run.stopped),
@@ -369,6 +389,10 @@ def batch_record(run: BatchRun, files: Sequence[Path]) -> dict[str, Any]:
         "series_cut_text": run.series_cut_text,
         "settings_of_first_frame": run.first_metadata or {},
     }
+    if run.converted_frames:
+        record["converted_frames"] = run.converted_frames
+    if run.suffixes:
+        record["source_suffixes"] = {str(path): suffix for path, suffix in run.suffixes.items()}
     if run.write_error:
         record["write_error"] = run.write_error
     if run.frame_normalisations:
@@ -395,6 +419,10 @@ def batch_record(run: BatchRun, files: Sequence[Path]) -> dict[str, Any]:
             "colour_limits": "the same for every frame" if choices.image_scale == "screen" else "each frame its own (1-99.7 %)",
             **run.display,
         }
+        if run.detector_clipping:
+            record["pictures"]["detector_pixels_outside_limits"] = run.detector_clipping
+    if run.frame_conditions:
+        record["frame_conditions"] = run.frame_conditions
     return record
 
 

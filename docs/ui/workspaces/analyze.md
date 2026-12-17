@@ -103,14 +103,31 @@ Run Automatic Analysis（Results 步骤可写束线时笔记：αi、能量、�
   `pipeline.default_sum`）→ 峰表 → 面内 / 面外 → 最强可靠环的取向与 Scherrer 尺寸。“与序列开头比较”用和末态同样多的帧。
   自动分析在 Data 步骤设的 Sum N 不带进 Series 热图、Batch Export 和 Send Series（对话框和 Series 标签页说明已关掉；
   要相加就自己在 Data ▸ Sum N 设）。
+- GIWAXS 的待查看项（`assistant/application/giwaxs_checks.py`，退出码 2，都是*结果核查*：状态 completed with checks，
+  结果步骤保持 ✓）：没有临界角而 αi < 2 × 0.25°·λ/Å（refraction，选项 `critical_angle_deg` 是可选答案：
+  `guided_text.OPTIONAL_OPTIONS`，字段照样给出，标题说明可选）、没输入薄膜吸收而 f 的薄膜 / 厚膜极限在相同 |χ| 分箱上相差超过
+  max(2σ_f, 0.05)（film absorption；厚膜极限的 I(χ) 是 `Reduction.thick_film_profile`，经 automation 的
+  `azimuthal_thick_film` 取得）、峰内有不孤立的饱和像素（saturation；没有满量程时 Decisions 写 not checked）、缝隙或掩膜边缘
+  穿过峰（peak edge）。环覆盖 < 25 % 和标定参考峰（配置来源里的已知 q，`application/known_peak.reference_q`，经状态的
+  `calibration_reference_q`）只在 Checks 和峰表里注明。像素检查由 `AnalyzeAutomation.peak_pixel_checks`
+  （`application/peak_pixels.py`、`domain/peak_pixels.py`）给出。测试：`tests/test_giwaxs_points_to_check.py`、
+  `tests/test_known_peak_distance.py`。
 - GISAXS：几何 → Yoneda 切线（找不到时提示检查 αi）→ 按左右对称移动中心列 → 选择两半（都可用且一致就平均，
   一半被遮挡 / 有缝隙 / 太短就用另一半，并写出理由）→ 特征长度 2π/q*（侧峰或 shoulder；写明不一定是粒子间距；它是单独的结果，
   不作拟合的起点）→ Fitting 的 Predict parameters（注入的 `create_curve_fit()`：没有给组成时网络在一种或两种球和竖直圆柱、
-  带或不带次晶的组成中选，随机取向圆柱只在给定组成时用）。已知入射角和 Yoneda 带的出射角时，在切线真空 q_z 处计算 Born 项（第二层）；
-  任一角度未知时用有效界面（第一层，q_z = 0）。报告最可能的解（`chosen`），带概率和 R、h、D 的
-  68 % 区间（*fit intervals*）；`at_bounds` 标出停在范围边界的非线性数值，报告的解有这种值时是一处需要查看；χ²ᵣ > 10 为拟合差；
-  另一个解的概率 ≥ 0.2（`ASK_PROBABILITY`）时结果里会问你选哪个模型，并指出 D 与 2π/q* 相差 15 % 以内的解
-  （`application/gisaxs_choice.py`、`gisaxs_procedure.py`）。
+  带或不带次晶的组成中选，随机取向圆柱只在给定组成时用；给出颗粒形状时——`PipelineOptions.particle_shape`、`--shape`、结果步骤的
+  “Particle shape” 栏（`guided_questions.CHOICES`，可选答案）——只拟合一群这种形状，带或不带次晶，`fit["shape"]` 记下它）。已知入射角和 Yoneda 带的出射角时，在切线真空 q_z 处计算 Born 项，
+  球另加 k(sin αi − sin αf) 处的出射反射路径、有效 r 自由（第三层，`grazing` 传给 fitter；已知基底时第四层）；任一角度未知时用有效界面
+  （第一层，q_z = 0）。拟合进行时 fitter 的 `report` 经 `ToolCatalog.fit_progress` 把阶段和目前领先的模型送到进度面板
+  （`guided_progress.fit_progress`；命令行每个阶段开始时打印一行）。报告最可能的解（`chosen`），带概率和 R、h、D 的
+  68 % 区间（*fit intervals*）；`at_bounds` 标出停在范围边界的非线性数值，报告的解中颗粒群有这种值时是一处需要查看（整条曲线的
+  背景、光束尾项、分辨率、漫散射项只进 Decisions）；`qzR_cov` 进 Decisions，给了形状时 R 行写 “within about 23 %”
+  （`gisaxs_choice.radius_error`）；“model”、“values” 和 `cyl_sphere` 在没有形状时带 `option: particle_shape`；χ²ᵣ > 10 为拟合差；
+  另一种组成的概率或 BIC 权重 ≥ 0.2（`ASK_PROBABILITY`）时结果里会问你选哪个模型，并指出 D 与 2π/q* 相差 15 % 以内的解；
+  同一组成的另一个解在自身最优处的 BIC（含模型误差下限）比报告解至多高 6，或权重至少为报告解的 e⁻³ 且 BIC 至多高 10 时，
+  逐群比较 R、h、D，区间不重叠时列为 “values”（`_compared`；没有权重的旧记录退回绝对权重 ≥ 0.2）
+  （`application/gisaxs_choice.py`、`gisaxs_procedure.py`）。结果步骤那一行按颗粒群写出每个半径、权重和
+  “not determined: other fits of this model give …”（`presentation/guided_populations.py`）。
 - Results 标签页：GISAXS 为切线与两半、间距、拟合图（数据 + 选中的解，Log q / Log I）与解的表格；Save Fitted Curve…、
   Save Fit Table…、Refine in Fitting。GIWAXS 为峰表、检查、几何、序列对比。两者都有 Save Report…（网页或 Markdown）。
 - 表格下面是折叠的 **Fit details**（默认关；打开后下一次报告也保持打开），跟随选中的行，只在打开时绘制：
@@ -226,11 +243,31 @@ Ask AI… 用同样的工具（GIWAXS 或 GISAXS 的结果选项随当前模式�
   当作 GISAXS 流程的标样帧处理（`assistant/application/pipeline.py`）。
 - **光标读数**（`application/readout.py`，`bindings/display._readout`）：两行，q 及其分量、2θ、χ、αf、d 和像素值；DetectorView
   的读数框固定两行高，一行放不下时才截断（完整内容在提示里）。
+- **随帧打开的 `.poni`**（`bindings/opened_calibration.py`、`geometry_files.load_poni(opened=True)`）：与帧一起拖入或在 Open
+  对话框中一起选中（过滤器含 `*.poni`）的 `.poni`，在这些文件夹的第一帧显示后应用并存为配置（来源 `OPENED_SOURCE`）；帧尺寸或
+  像素尺寸不符、没有波长、或一次几个 `.poni` 时不用，只在状态行说明。自动分析对它不搜索（`pipeline_geometry`）。
+- **标定由谁选定**（`shared/geometry/calibration_origin.py`：`opened_with_frames` / `chosen` / `automatic_search`）：写进
+  `_analysis.json` 的 `geometry_resolution.calibration_origin`，经 `presentation/automation_origin.py` 交给自动分析
+  （`report.json` 的 `geometry.calibration_origin`、`header_distance_kept`）；几何摘要（`geometry_summary.ORIGIN_WORDS`）和结果页
+  图像上方一栏（assistant 的 `guided_inputs.ORIGIN_LABELS`）按它写。
+- **文件头距离与标定相差 > 5 %**（`bindings/distance_review.py`，视图 `views/step_options.add_distance_review`）：几何步骤写出
+  两个距离和建议，Keep Calibration 在本次会话中按数据文件夹 + 标定（`.poni` 路径与 SHA-256，否则配置名与来源）+ 文件头距离记住；
+  导出记录 `header_distance_review`（`calibration kept` / `not reviewed`），几何步骤的 “Check distance” 状态随之清除。
 - 测试：`tests/test_poni_and_geometry_sources.py`、`tests/test_geometry_ui.py`。
+- **按已知峰定距离**（Geometry… ▸ Distance from a known peak，只对 GIWAXS / 透射帧显示）：视图
+  `views/known_peak_view.py`，对话框一侧 `known_peak_controls.py`，页面一侧 `bindings/known_peak.py`（TaskRunner 键
+  `known-peak`；保存后在下一次结果里重新找这个峰，`known-peak-check`），用例 `application/known_peak.py`，求解
+  `domain/known_peak.py`。多个候选峰时必须先选；只改距离，保存的配置来源写明间距、峰和前后距离。测试：
+  `tests/test_known_peak_distance.py`。
 
 ## αi 与模式
 
 - 命令栏的 αi：没有输入时显示 “αi from profile”；为本次会话输入的值以橙色标出，右键 ▸ Back to Profile 回到配置的值。
+- 帧测 αi 替换参考值要至少两个特征各自排除它（`shared/geometry/incidence_support.py`；决定 `uncorroborated` 时保留参考值并在
+  Needs attention 里写出 “frame estimate of αi”，`assistant/application/pipeline_roll.py`）。结果页的 Review αi 展开比较
+  （assistant 的 `guided_angle.AngleReview`）：Use frame αi 接到 `bindings/incidence.use_frame_incidence`（舍入到 0.001° 后如同输入），
+  Keep nominal αi 勾选 Keep entered αi。
+- 几何步骤的 Measure from frame（`bindings/sample_roll.py`）只在 |ψ| ≥ 3σ 时应用测得的 ψ，αi 用应用后的 ψ 测量。
 - 模式固定为 GISAXS 或 GIWAXS 而帧看起来是另一种时，状态行会提醒；Auto 每帧重新判断。
 
 ## 送到 Fitting
@@ -244,6 +281,9 @@ Send to Fitting（命令栏和 Export 步骤的按钮都走 `bindings/fit_handov
 
 ## Mask & corrections（预处理）
 
+- 顺序（`views/analyze_steps_view._mask_step`）：摘要卡片 → Leave out hot and dead pixels → Fill gaps from the mirror side →
+  User mask → Show Masked Pixels on the Image → 折叠的 Normalisation、Corrections、Intensity corrections、Detector and curve errors。
+  用户掩膜只覆盖已排除的像素或一个像素也没标时，卡片和步骤列表说它不改变结果（`presentation/mask_texts.py`）。
 - 摘要：排除的像素总数；其中探测器缝隙与标记像素、本帧找到的热 / 死像素、手绘或载入的掩膜、gap guard、强度范围、
   背景各多少，以及从镜像一侧补齐了多少像素。Show Masked Pixels on the Image：红色 = 排除，琥珀色圆圈 = 热 / 死像素，
   青色 = 由镜像补齐（已参与计算）。
@@ -375,6 +415,8 @@ Send to Fitting（命令栏和 Export 步骤的按钮都走 `bindings/fit_handov
 ## 导出（Export 步骤）
 
 - Export Curves…：每条曲线一个 CSV（`x, I, sigma, pixels`）+ `_analysis.json`（来源、几何、中心来源、校正、热 / 死像素数、切割）。
+  有本帧的自动分析结果时，“Include the automatic analysis report”（默认开，`bindings/export_report.py`）同时写
+  `<stem>_report.html`（与 Save Report… 相同，由组合根注入 assistant 的 `guided_analysis.write_report_into`）。
 - Save Image…（探测器图或 q 图，含色标）、Save q-Map Data…（规则 q 网格上的强度 CSV）、Save Plots…；PNG / TIFF / SVG / PDF。
 - Batch Export…：列表中多于一帧时，命令栏出现 Batch Export…（描边强调色），Data 步骤文件列表下出现
   “Batch Export N Frames…”，Series 标签页 Build Map 旁也有，并提示一次“设置好一帧，批量导出全部”；快捷键 Ctrl+Shift+E；

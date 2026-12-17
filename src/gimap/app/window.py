@@ -114,7 +114,10 @@ class MainWindow(QMainWindow, ApplicationWindowView):
                 # As Open Curve: no side given, so the halves chosen in Fitting stay (a side would replace them).
                 workspace = components.fitting_workspace
                 workspace.show_context("single")
-                workspace.fit_page.open_curve_file(curves[0])  # NXcanSAS of several curves: asks which
+                if len(curves) > 1:
+                    workspace.fit_page.importCurvesRequested.emit(curves)
+                else:
+                    workspace.fit_page.open_curve_file(curves[0])  # NXcanSAS of several curves: asks which
                 return
             tables = [path for path in paths if path.lower().endswith(TABLE_SUFFIXES)]
             if tables:
@@ -254,6 +257,22 @@ def _warm_up_matplotlib() -> None:
         pass
 
 
+def watch_settings_saves(window, app_context) -> None:
+    """A settings save that wrote nothing is said once per reason, in a notice that stays: closing the window
+    or the Settings dialog goes on (``UserStore.save`` does not raise)."""
+    store = getattr(app_context.settings, "store", None)
+    if store is None or not hasattr(store, "on_save_problem"):
+        return
+
+    def say(reason) -> None:
+        if reason:
+            show_toast(window, trf("Settings were not saved: {reason}", reason=tr(reason)), level="warning", timeout_ms=0)
+
+    store.on_save_problem = say
+    if store.save_problem:  # a save while the window was being built: said once it is on screen
+        QTimer.singleShot(0, lambda: say(store.save_problem))
+
+
 def run_window(app, options, *, splash=None, instance=None, data_dir=None, read_only: bool = False) -> int:
     """Build the main window of a session started by ``launcher.launch`` and run it; returns the exit code.
 
@@ -264,6 +283,7 @@ def run_window(app, options, *, splash=None, instance=None, data_dir=None, read_
     from src.gimap.app import startup_progress
     from src.gimap.app.bootstrap import create_app_context
     from src.gimap.app.document_session import DocumentSession, pending_recovery
+    from src.gimap.app import logging_setup
     from src.gimap.app.error_guard import ErrorGuard
     from src.gimap.app.layout_memory import LayoutMemory
     from src.gimap.app.presentation.app_dialogs import ask_restore_session
@@ -277,15 +297,16 @@ def run_window(app, options, *, splash=None, instance=None, data_dir=None, read_
     startup_progress.report("Reading the settings…")
     app_context = create_app_context(read_only=read_only)
     # A bug in one handler must not close the application: log it, show it, go on.
-    guard = ErrorGuard(Path(app_context.data_dir or ".") / "logs", version=__version__, parent=app).install()
+    guard = ErrorGuard(logging_setup.log_folder(app_context.data_dir or "."), version=__version__, parent=app).install()
     app.aboutToQuit.connect(guard.uninstall)
     Appearance(app_context.preferences).apply_saved()
-    recovery = None if read_only else pending_recovery(app_context.data_dir)
+    recovery = None if app_context.read_only else pending_recovery(app_context.data_dir)
 
     window = MainWindow(app_context)
+    watch_settings_saves(window, app_context)
     startup_progress.report("Opening the window…")
     window.layout_memory = LayoutMemory(window)
-    window.document = DocumentSession(window, app_context.data_dir, autosave=not read_only)
+    window.document = DocumentSession(window, app_context.data_dir, autosave=not app_context.read_only)
     window.document.holding = recovery is not None
     window.menus.attach_document(window.document)
     if instance is not None:
@@ -308,6 +329,13 @@ def run_window(app, options, *, splash=None, instance=None, data_dir=None, read_
             else:
                 document.discard_autosave()
             document.holding = False
+        if app_context.settings_unreadable:
+            show_toast(window, tr("Could not read settings.json. Defaults are in use. Check the user data folder "
+                                  "and verify geometry before analysis."), level="warning", timeout_ms=0)
+        for template, values in app_context.startup_notes:  # damaged or newer files, a folder it cannot write
+            logger.warning(template.format(**values))
+            show_toast(window, lambda template=template, values=values: trf(template, **values), level="warning",
+                       timeout_ms=0)
         if options.paths:
             window.open_paths([str(Path(path).resolve()) for path in options.paths])
 

@@ -1,6 +1,17 @@
 """Publication q maps, sample replacement and GIWAXS result summaries."""
 
 ROUND2_ANALYZE_ZH = {
+    "Peak search skipped · {points} of {minimum} required points": "未寻峰 · 仅 {points} 个有效点，至少需 {minimum} 个",
+    "Automatic analysis — incomplete": "自动分析 — 未完成",
+    "Cannot compare peaks at the start. {reason}": "无法比较峰的变化。序列开头{reason}",
+    "Cannot compare peaks at the end. {reason}": "无法比较峰的变化。序列末尾{reason}",
+    "Peak search": "寻峰",
+    "Peak search failed": "寻峰失败",
+    "Check the mask and radial sampling. Use a higher resolution frame if needed.":
+        "请检查掩膜和径向采样，必要时改用分辨率更高的图像。",
+    "Check the radial curve and the failed step, then run the analysis again.": "请检查径向曲线和失败的步骤，再重新分析。",
+    "No peaks detected in this q range at the current thresholds": "在当前 q 范围和阈值下未检出峰",
+    "This does not rule out crystallinity.": "这不能排除样品存在结晶。",
     "q-map figure": "q 图出版设置",
     "Width (cm)": "宽度（cm）",
     "Height (cm)": "高度（cm）",

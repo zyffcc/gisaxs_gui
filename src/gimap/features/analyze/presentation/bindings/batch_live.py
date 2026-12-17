@@ -9,6 +9,7 @@ from typing import Optional
 from PyQt5.QtCore import QSignalBlocker
 
 from ...application import GISAXS
+from ..series_texts import row_fact
 
 REDRAW_S = 1.0
 """The live map is redrawn at most this often."""
@@ -46,6 +47,13 @@ class BatchLiveMixin:
         self._batch_live = bool(key) and (self._batch_total > 1 or self._batch_map_only)
         if not self._batch_live:
             return
+        # Export draws its own live map. Only carry over a single frame, never the first frame of a sum.
+        previous, row = self._series_map, self._series_row
+        self._batch_return_ref = None
+        if not self._batch_map_only and previous is not None and 0 <= row < len(previous.refs):
+            fact = row_fact(previous, row)
+            if fact is not None and fact.group == 1:
+                self._batch_return_ref = previous.refs[row]
         self._series_later_forget()  # (a map of the run before, being stacked, is not shown)
         self._series_live_forget()
         self._series_rows, self._series_failures = [], []
@@ -54,6 +62,7 @@ class BatchLiveMixin:
         self.view_model.begin_series_spool(replace_existing=not self.tasks.is_busy() and not self._batch_inflight)
         self._series_keep_curve(key)  # the key and the name the map goes by (``bindings/series.py``)
         self._series_map = None
+        self.series_clock_label.hide()
         self._clear_stages()
         self._series_row = 0
         self._batch_last_draw, self._batch_rows_drawn = 0.0, 0
@@ -93,7 +102,12 @@ class BatchLiveMixin:
         else:
             self._series_redraw_live(keep_view=not follow and had_map, keep_q=had_map)
 
+    def _batch_follow_changed(self, _checked: bool) -> None:
+        self._batch_return_ref = None  # the choice made during export takes precedence
+        self._batch_live_redraw(force=True)
+
     def _batch_unfollow(self) -> None:
+        self._batch_return_ref = None
         streaming = self.view_model.watch.active and self._series_map is not None
         if (streaming or (self._batch_live and self.batch_running())) and self.batch_panel.follow_check.isChecked():
             with QSignalBlocker(self.batch_panel.follow_check):
@@ -104,6 +118,16 @@ class BatchLiveMixin:
     def _batch_live_finish(self) -> None:
         if self._batch_live:
             self._batch_live_redraw(force=True)
+            series, ref = self._series_map, self._batch_return_ref
+            self._batch_return_ref = None
+            if ref is not None and series is not None and self.batch_panel.follow_check.isChecked():
+                # Match by source and frame index. Missing or excluded frames can shift every row.
+                for row, source in enumerate(series.refs):
+                    if source == ref:
+                        fact = row_fact(series, row)
+                        if fact is not None and fact.group == 1:
+                            self._series_pick_row(row + 0.5)
+                        break
             self._find_stages()
         self._batch_live = False
         self.series_build_button.setEnabled(self.series_curve_combo.count() > 0)

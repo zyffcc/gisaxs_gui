@@ -26,21 +26,28 @@ class CompareMixin:
         chosen = self.results_picker.path()
         return [path for path in (chosen or None, self.service.results_root()) if path]
 
-    def open_compare(self) -> Optional[CompareDialog]:
+    def open_compare(self, *, selected=()) -> Optional[CompareDialog]:
         compare = getattr(self.service, "compare", None)
         if compare is None:
             return None
         shown = self.client_result.folder if self.client_result is not None else None
         dialog = self._compare_dialog
         if dialog is not None and dialog.isVisible():
-            if shown is not None:
+            if selected:
+                for folder in selected:
+                    dialog.add_folder(folder)
+            elif shown is not None:
                 dialog.add_folder(shown)
             dialog.raise_()
             dialog.activateWindow()
             return dialog
-        folders = compare.analysed(self.compare_roots())
+        if selected:
+            folders = list(dict.fromkeys(folder.resolve() for folder in selected))
+            shown = None
+        else:
+            folders = compare.analysed(self.compare_roots())
         others = [folder for folder in folders if shown is None or folder.resolve() != shown.resolve()]
-        ticked = others[:1] if shown is not None else others[:2]
+        ticked = folders if selected else (others[:1] if shown is not None else others[:2])
         dialog = CompareDialog(compare, self, folders=folders, shown=shown, ticked=ticked)
         self._compare_dialog = dialog
         dialog.refresh()

@@ -20,7 +20,7 @@ from .binning import BinnedMean, binned_mean_2d, map_grid_shape, pixel_step
 from .curve_errors import PixelErrors, pixel_errors
 from .regions import region_curves, region_key
 from .corrections import Corrections
-from .orientation_reduction import ring_profiles
+from .orientation_reduction import THICK_FILM, ring_profiles
 from .models import (
     GIWAXS,
     X_AXIS_TWO_THETA,
@@ -265,9 +265,10 @@ def reduce_giwaxs(
             # orientation channel can still have pixels in the explicitly selected ring.
             profiles, indices = ring_profiles(maps, *orientation_pixels, geometry, settings.chi_q_window,
                                              maps.q_step, corrections)
+            thick = profiles.pop(THICK_FILM, None)
             return Reduction(GIWAXS, (profiles[1.0],), {"chi_q_window": settings.chi_q_window},
                              ("No valid pixels for the corrected map or radial curve.",),
-                             orientation_profiles=profiles, orientation_indices=indices)
+                             orientation_profiles=profiles, orientation_indices=indices, thick_film_profile=thick)
         return Reduction(GIWAXS, (), {}, ("No valid pixels above the sample horizon.",))
     values = image
     radial, in_plane, out_of_plane, q_low, q_high, bins = radial_sector_curves(
@@ -284,11 +285,14 @@ def reduce_giwaxs(
         profiles, indices = ring_profiles(maps, *orientation, geometry, window,
                                          maps.q_step or (q_high - q_low) / bins, corrections)
         curves.append(profiles[1.0])
+    thick = profiles.pop(THICK_FILM, None)
     if settings.sector is not None:
         curves.extend(_sector_curves(settings.sector, maps, values, usable, low=q_low, high=q_high, bins=bins, counts=counts))
     if settings.box is not None:
         curves.extend(_box_curves(settings.box, maps, values, usable, counts=counts))
     for index, region in enumerate(settings.regions):
+        if region.transmission:
+            continue
         curves.extend(region_curves(
             region, region_key(index), maps, values, usable, q_low=q_low, q_high=q_high, bins=bins, counts=counts,
         ))
@@ -328,7 +332,7 @@ def reduce_giwaxs(
         # the bins of every I(q) before sparse ones are joined (the records' ``binning``): edges low…high in q, Å⁻¹
         "radial_bins": {"bins": bins, "q_range": (q_low, q_high), "chosen": "set" if settings.bins else "auto"},
     }
-    return Reduction(GIWAXS, tuple(curves), markers, tuple(warnings_out), rsm, profiles, indices)
+    return Reduction(GIWAXS, tuple(curves), markers, tuple(warnings_out), rsm, profiles, indices, thick)
 
 
 __all__ = [

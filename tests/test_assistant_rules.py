@@ -369,6 +369,29 @@ def test_a_shadowed_sector_is_not_compared() -> None:
     assert unshadowed[0].ratio is not None  # without the whole ring's background nothing is judged
 
 
+def test_notes_read_complete_decimal_values_and_preserve_units():
+    from src.gimap.features.assistant.domain.notes import pixel_size_from_notes
+
+    notes = "Einfallswinkel 0,463°, 12,75 keV, 75,5 µm pixels, 25°C"
+    assert incidence_from_notes(notes) == pytest.approx(.463)
+    assert incidence_from_notes("αi 1,5°") == 1.5
+    assert incidence_from_notes("αi 1.5e-2°") == .015
+    assert energy_from_notes(notes) == 12.75
+    assert pixel_size_from_notes(notes) == 75.5
+    # Two entries separated by comma and space are not a single decimal scale.
+    assert pixel_size_from_notes("pixel size 75, 75 µm") is None
+    assert pixel_size_from_notes("pixel size 75,75 µm") == 75.75
+    assert incidence_from_notes("Einfallswinkel 0,463°, αi 0.075°") is None
+    assert energy_from_notes("12,75 keV then 12.5 keV") is None
+    for s in ("αi 1.2,3°", "2θ 2°, rot 0,2°", "αi 2°C", "αi 1.2 rad", "αi 1,2 mrad",
+              "αi 1.2–1.5°", "αi -1.2°"):
+        assert incidence_from_notes(s) is None
+    for s in ("12,75 eV", "12,3,4 keV", "1.234,5 keV", "-12,75 keV"):
+        assert energy_from_notes(s) is None
+    for s in ("75,5 mm pixels", "0,172 µm pixels", "0.1,172 µm pixels"):
+        assert pixel_size_from_notes(s) is None
+
+
 def test_notes_give_alpha_i_and_the_energy_only_when_unambiguous() -> None:
     assert incidence_from_notes("GIWAXS at the beamline, alpha_i = 0.25 deg, 13.0 keV") == pytest.approx(0.25)
     assert incidence_from_notes("αi: 0.15°") == pytest.approx(0.15)

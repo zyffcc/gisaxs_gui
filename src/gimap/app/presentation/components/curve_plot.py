@@ -22,7 +22,9 @@ from .curve_plot_parts import (  # noqa: F401 - names other modules import from 
     CURVE_COLORS, LEGEND_ALPHA, SIDE_TIPS, SIDES, LineStyle, Marker, _halves, _has_both_signs, _Title, legend_text,
     readable_log_ticks, second_shade,
 )
+from .curve_plot_readout import BinReadout, PointReadout
 from .curve_plot_window import CurveWindow
+from .plot_wheel import install_plot_wheel
 from .segmented import SegmentedControl
 
 
@@ -62,6 +64,7 @@ class CurvePlot(QWidget):
         self.title_label = _Title(title, self)
         self.title_label.setObjectName("curvePlotTitle")
         self.title_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.full_log_range = False  # raw overlays may need every positive value, including narrow minima
         self.log_check = QCheckBox("Log I", self)
         self.log_check.setChecked(log_y)
         self.log_x_check = QCheckBox("Log q", self)
@@ -72,6 +75,7 @@ class CurvePlot(QWidget):
         header.addWidget(self.log_check)
         layout.addLayout(header)
         self.plot_widget = pg.PlotWidget(self)
+        install_plot_wheel(self.plot_widget)  # in a panel that scrolls, the wheel scrolls it (Ctrl or a click: zoom)
         self.plot = self.plot_widget.getPlotItem()
         # Which half of a curve with a signed x (qy of a GISAXS cut, χ of a ring) to show; shown only then.
         self.side_control = SegmentedControl(self)
@@ -139,6 +143,7 @@ class CurvePlot(QWidget):
         self.more_button = self.compact_header.more_button
         self.plot_menu = PlotMenu(self)
         """The right-click menu (``plot_menu.menu``)."""
+        self.bin_readout = None
         self.readout = CursorReadout(self)
         """The values under the cursor, in a bottom corner of the plot area (``readout.label``)."""
         self.empty_overlay = EmptyOverlay(self)
@@ -239,6 +244,7 @@ class CurvePlot(QWidget):
 
     def clear_curves(self) -> None:
         """No curves, and nothing a caller added to them."""
+        self.bin_readout = None
         for item in self._extras:
             self.plot.removeItem(item)
         self._extras.clear()
@@ -254,6 +260,8 @@ class CurvePlot(QWidget):
         self._overlays()
 
     def _overlays(self) -> None:
+        if hasattr(self, "save_button"):
+            self.save_button.setEnabled(bool(self._items))
         self.empty_overlay.refresh()
         self.readout.refresh()
 
@@ -294,6 +302,7 @@ class CurvePlot(QWidget):
         self.header_layout.insertWidget(1, button)
         button.setToolTip("Save this plot as a figure, or its curves as data")
         self.save_button = button
+        button.setEnabled(bool(self._items))
         self.compact_header.update()
 
     def copy_image(self) -> None:
@@ -326,7 +335,9 @@ class CurvePlot(QWidget):
     def set_curves(self, curves: Sequence[tuple[str, np.ndarray, np.ndarray]], colors: Optional[Sequence[str]] = None,
                    *, markers: Optional[Sequence] = None, legend: Optional[Sequence[bool]] = None,
                    line_styles: Optional[Sequence[Optional[LineStyle]]] = None,
-                   auto_range: Optional[Sequence[bool]] = None, preserve_view: bool = False) -> None:
+                   auto_range: Optional[Sequence[bool]] = None, preserve_view: bool = False,
+                   bin_pixels: Optional[np.ndarray] = None, read_points: bool = False,
+                   point_names: Optional[Sequence] = None) -> None:
         """``curves`` is a sequence of ``(name, x, y)``; non-positive y is hidden in log mode.
 
         ``colors``: one colour per curve (e.g. the colour of the region it comes from); by default
@@ -339,12 +350,22 @@ class CurvePlot(QWidget):
         curve only affects the view, never its stored or drawn values. ``preserve_view`` keeps the current
         ranges and automatic-range settings, useful for toggling supporting curves without losing a zoom.
 
+        For a single ascending profile, supply ``bin_pixels`` to read the nearest measured bin
+        instead of the cursor coordinates. Each count corresponds to the point at the same index.
+        ``read_points``: the readout gives the measured point nearest the cursor along x (one point per frame of a
+        series), with ``point_names`` (per curve, one name per point: the frame's file) under it.
+
         A name is shown in the legend whole and in the interface language (``legend_text``); a figure of the
         plot (``plot_export.export_plot``) has it as given here, as its axis titles are.
         """
         view = self._hold_view() if preserve_view else None
         self.clear_curves()  # with what a caller added to the curves of before
+        if bin_pixels is not None and len(curves) == 1:
+            self.bin_readout = BinReadout(curves[0][1], curves[0][2], bin_pixels)
+        elif read_points and curves:
+            self.bin_readout = PointReadout(curves, point_names)
         self._draw(list(curves), colors, markers, legend, line_styles, auto_range, view)
+        self.readout.refresh()
 
     def _hold_view(self) -> tuple:
         """Freeze both axes before removing items can trigger pyqtgraph's automatic range."""
@@ -453,8 +474,9 @@ class CurvePlot(QWidget):
             y = y[np.isfinite(y) & (y > 0)]
             if y.size < 3:
                 continue
-            smooth = median_filter(np.log10(y), size=min(9, y.size) | 1, mode="nearest")
-            lows.append(float(smooth.min()))
+            logs = np.log10(y)
+            lower = logs if self.full_log_range else median_filter(logs, size=min(9, y.size) | 1, mode="nearest")
+            lows.append(float(lower.min()))
             highs.append(float(np.log10(y.max())))
         if not lows:
             return
@@ -506,6 +528,7 @@ class CurvePlot(QWidget):
             pass
         self._items.clear()
         self._extras.clear()
+        self.bin_readout = None
         self._curves = []
         self._colors = []
         self._shown_halves = []

@@ -1,6 +1,6 @@
 """αi in the command bar: the instrument profile's value, unless the user sets one for this measurement.
 
-A value set by the user is kept for every frame and remembered for the next session, so it must
+A value set by the user can last for many frames and sessions, so it must
 never go unnoticed: the field is marked (``override`` QSS property), its tooltip names both values,
 its context menu and the notice at the start of a session go back to the profile's value in one step.
 
@@ -8,18 +8,26 @@ The value of the last session belongs to the instrument profile it was set with.
 profile (or of a detector without one) does not use it: the field goes back to the profile's value, a notice
 offers the old value in one step, and the automatic analysis asks for αi with it as a suggestion
 (``status()["incidence_suggestion"]``).
+
+A value set for the frames of one folder stays when frames of another folder are shown (the same sample is often
+measured into several folders), but it is marked there as carried over until the person keeps it for that folder
+(Enter in the field, or its menu) or sets another: the Geometry step and the field's tooltip say so, and an export
+records it. When the file header of the new folder gives another αi, that is said once for the folder.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Optional
 
 from PyQt5.QtCore import QSignalBlocker
-from PyQt5.QtWidgets import QMenu
+from PyQt5.QtWidgets import QAction, QMenu
 
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.theme import set_state
+from src.gimap.shared.geometry.instrument_profile import folder_key
+from src.gimap.shared.numbers import format_number
 
 from ..views.analyze_page_view import INCIDENCE_FROM_PROFILE, INCIDENCE_TIP
 from .incidence_text import measured_incidence
@@ -32,6 +40,16 @@ NOT_USED_NOTICE = (
 )
 NOT_USED_NO_PROFILE = "αi {value}° of your last session is not used: this detector has no instrument profile yet"
 USE_IT = "Use {value}°"
+CARRIED_TIP = "αi {value}° was entered for the frames in {folder}. Press Enter to keep it for this folder, or enter this folder's αi."
+CARRIED_HEADER = "αi {value}° was entered for the frames in {folder}; the file header of this frame gives {header}°."
+KEEP_FOR_FOLDER = "Keep αi for This Folder"
+CARRIED_NOTE = "From another folder"
+KEEP_LINK = "Keep"
+CARRIED_HTML = '{note} · <a href="keep">{link}</a>'
+FRAME_ENTERED = "αi {value}° entered from the frame estimate {estimate}°"
+MISSING_NOTE = "αi missing · 0° used"
+"""Beside the αi field while no header, profile or entry gives an angle: the curves are a preview at 0°."""
+MISSING_TIP = "No αi in the file header, the instrument profile or this field: the curves are a preview at 0°. Type αi and press Enter."
 
 
 def _degrees(value: Optional[float]) -> str:
@@ -48,14 +66,92 @@ class IncidenceMixin:
     _incidence_suggestion: Optional[float] = None
     """The last session's αi that was not used for this session's frames (another profile's)."""
 
+    _editing_incidence = ""
+    _incidence_folder: Optional[Path] = None
+    """The folder of the frames the αi set by hand was entered for (``None``: not known yet)."""
+    _incidence_kept: frozenset = frozenset()
+    """The folders (``folder_key``) the αi set by hand was entered or kept for."""
+    _incidence_told: frozenset = frozenset()
+    """Folders whose header αi differing from the carried value has been said."""
+
+    def incidence_carried(self) -> Optional[Path]:
+        """The folder the αi set by hand was entered for, while the frame shown is in another folder and the person
+        has not kept the value for it (``None``: not carried over)."""
+        analysis = self.view_model.state.analysis
+        entered = self._incidence_folder
+        if self.view_model.state.incidence_deg is None or entered is None or analysis is None:
+            return None
+        return None if folder_key(Path(analysis.path).parent) in self._incidence_kept else entered
+
+    def keep_incidence_for_folder(self) -> None:
+        """The αi set by hand is the right one for the folder of the frame shown too."""
+        analysis = self.view_model.state.analysis
+        if analysis is None or self.incidence_carried() is None:
+            return
+        folder = Path(analysis.path).parent
+        self._incidence_kept = self._incidence_kept | {folder_key(folder)}
+        self._show_incidence_state()
+        self._show_geometry_state(analysis)
+        self._status(trf("αi {value}° kept for the frames in {folder}.", value=_degrees(self.view_model.state.incidence_deg),
+                         folder=folder.name or str(folder)), "ok")
+
+    def export_incidence_notes(self) -> dict:
+        """For the record of an export: an αi carried over from another folder and not kept for this one."""
+        carried = self.incidence_carried()
+        return {"incidence_carried_from_folder": str(carried)} if carried is not None else {}
+
+    def _tell_carried_header(self, analysis) -> None:
+        """Once per folder: the carried αi differs from the one this frame's header gives."""
+        carried = self.incidence_carried()
+        header = (analysis.metadata or {}).get("incidence_deg")
+        value = self.view_model.state.incidence_deg
+        key = folder_key(Path(analysis.path).parent)
+        if carried is None or header is None or key in self._incidence_told or abs(float(header) - float(value)) < 1e-9:
+            return
+        self._incidence_told = self._incidence_told | {key}
+        show_toast(self.window(), trf(CARRIED_HEADER, value=_degrees(value), folder=carried.name or str(carried),
+                                      header=_degrees(header)),
+                   level="warning", timeout_ms=15000, action=(trf(USE_IT, value=_degrees(header)), self.reset_incidence))
+
+    def _set_incidence_pending(self, pending: bool) -> None:
+        state = ""
+        if pending:
+            state = "invalid" if self.incidence_spin.incomplete() else "editing"
+        if state != self._editing_incidence:
+            self._editing_incidence = state
+            self.incidencePending.emit(state)
+
+    def _wait_for_angle(self) -> bool:
+        """A command from a menu need not transfer focus or commit the angle."""
+        if self._editing_incidence:
+            self._status(tr("Enter αi from 0 to 10° with up to 3 decimal places.") if self._editing_incidence == "invalid"
+                         else tr("New αi not applied. Press Enter to update the curves."), "warning")
+            return True
+        return False
+
+    def _incidence_text_changed(self, _text: str) -> None:
+        self._set_incidence_pending(self.incidence_spin.lineEdit().isModified())
+
+    def _finish_incidence_edit(self) -> None:
+        self._set_incidence_pending(False)
+
     def _connect_incidence(self) -> None:
+        self.incidence_spin.lineEdit().textChanged.connect(self._incidence_text_changed)
+        self.incidence_spin.editingFinished.connect(self._finish_incidence_edit)
+        self.incidence_spin.lineEdit().returnPressed.connect(self.keep_incidence_for_folder)
+        self.incidence_note_label.linkActivated.connect(lambda _link: self.keep_incidence_for_folder())
         self.incidence_menu = QMenu(self.incidence_spin)  # one menu, shown again on every right-click
         self.incidence_menu.addAction(self.incidence_reset_action)
+        self.incidence_keep_action = QAction(KEEP_FOR_FOLDER, self.incidence_menu)
+        self.incidence_keep_action.triggered.connect(self.keep_incidence_for_folder)
+        self.incidence_menu.addAction(self.incidence_keep_action)
         self.incidence_spin.customContextMenuRequested.connect(self._incidence_menu)
         self.incidence_reset_action.triggered.connect(self.reset_incidence)
         self._show_incidence_state()
 
     def _incidence_menu(self, position) -> None:
+        self.incidence_keep_action.setText(tr(KEEP_FOR_FOLDER))
+        self.incidence_keep_action.setVisible(self.incidence_carried() is not None)
         self.incidence_menu.exec_(self.incidence_spin.mapToGlobal(position))
 
     def _profile_incidence(self) -> Optional[float]:
@@ -70,9 +166,13 @@ class IncidenceMixin:
         if analysis.geometry is not None:
             with QSignalBlocker(self.incidence_spin):
                 self.incidence_spin.setValue(analysis.geometry.incidence_deg)
+        self._set_incidence_pending(False)
+        if self._incidence_folder is None and self.view_model.state.incidence_deg is not None:
+            self._entered_in(Path(analysis.path).parent)  # (a value of the last session: said once, below)
         self._show_incidence_state()
         self._tell_restored_incidence(analysis)
         self._keep_incidence_profile(analysis)
+        self._tell_carried_header(analysis)
 
     def _forget_incidence(self) -> None:
         """No frame is shown (Clear, a frame that could not be read): the field no longer shows the αi of the
@@ -80,6 +180,7 @@ class IncidenceMixin:
         value = self.view_model.state.incidence_deg
         with QSignalBlocker(self.incidence_spin):
             self.incidence_spin.setValue(INCIDENCE_FROM_PROFILE if value is None else value)
+        self._set_incidence_pending(False)
         self._show_incidence_state()
 
     def _adopt_incidence(self, degrees: Optional[float]) -> None:
@@ -89,6 +190,13 @@ class IncidenceMixin:
         self._incidence_notice_pending = False
         self._incidence_suggestion = None
         self._incidence_profile = self._profile_name(self.view_model.state.analysis) if degrees is not None else None
+        analysis = self.view_model.state.analysis
+        self._entered_in(Path(analysis.path).parent if degrees is not None and analysis is not None else None)
+
+    def _entered_in(self, folder: Optional[Path]) -> None:
+        """αi set by hand for the frames of ``folder`` (``None``: no value set by hand)."""
+        self._incidence_folder = folder
+        self._incidence_kept = frozenset() if folder is None else frozenset({folder_key(folder)})
 
     @staticmethod
     def _profile_name(analysis) -> Optional[str]:
@@ -130,12 +238,43 @@ class IncidenceMixin:
         self.run_analysis()
         return True
 
+    def use_frame_incidence(self) -> None:
+        """The frame estimate of αi becomes the entered αi (to the field's 3 decimals) and is kept (Review αi ▸ Use
+        frame αi): as if typed into the field."""
+        analysis = self.view_model.state.analysis
+        record = analysis.incidence_measurement if analysis is not None else None
+        if not record or record.get("deg") is None:
+            return
+        value = round(float(record["deg"]), 3)
+        self._use_incidence(value)
+        self._status(trf(FRAME_ENTERED, value=f"{value:g}", estimate=format_number(record["deg"], record["error_deg"])),
+                     "ok")
+
     def _use_incidence(self, value: float) -> None:
         with QSignalBlocker(self.incidence_spin):
             self.incidence_spin.setValue(value)
         self._incidence_changed(value)
 
+    def repeat_analysis(self) -> None:
+        """F5 and the menu can leave focus in an uncommitted command-bar field."""
+        previous = self.incidence_spin.value()
+        if self.commit_pending_incidence() and self.incidence_spin.value() == previous:
+            self.run_analysis()  # a changed value already launched the new reduction
+
+    def commit_pending_incidence(self) -> bool:
+        """A menu or a button can run without taking keyboard focus from the spin box."""
+        spin = self.incidence_spin
+        if spin.incomplete():
+            self._set_incidence_pending(True)
+            self._wait_for_angle()
+            return False
+        if spin.lineEdit().isModified():
+            spin.interpretText()
+            self._set_incidence_pending(False)
+        return True
+
     def _incidence_changed(self, value: float) -> None:
+        self._set_incidence_pending(False)
         degrees = None if value <= INCIDENCE_FROM_PROFILE + 1e-9 else value
         request = self.view_model.request()
         record = request.incidence_measurement if request else None
@@ -157,6 +296,7 @@ class IncidenceMixin:
         profile = self._profile_incidence() if header is None else header
         with QSignalBlocker(self.incidence_spin):
             self.incidence_spin.setValue(INCIDENCE_FROM_PROFILE if profile is None else profile)
+        self._set_incidence_pending(False)
         self._show_incidence_state()
         self._remember()
         self.run_analysis()
@@ -166,6 +306,15 @@ class IncidenceMixin:
     def _show_incidence_state(self) -> None:
         value = self.view_model.state.incidence_deg
         analysis = self.view_model.state.analysis
+        self.view_model.export_notes = self.export_incidence_notes()
+        carried = self.incidence_carried() is not None  # said beside the field until kept or replaced
+        missing = bool(analysis is not None and getattr(analysis, "incidence_preview", False))  # … until αi is given
+        self.incidence_note_label.setVisible(carried or missing)
+        if carried:
+            self.incidence_note_label.setText(trf(CARRIED_HTML, note=tr(CARRIED_NOTE), link=tr(KEEP_LINK)))
+        elif missing:
+            self.incidence_note_label.setText(tr(MISSING_NOTE))
+            self.incidence_note_label.setToolTip(tr(MISSING_TIP))
         measured = analysis.incidence_measurement if analysis else None
         header = (analysis.metadata or {}).get("incidence_deg") if analysis else None
         self.incidence_reset_action.setText(tr("Use frame-header αi" if header is not None else "Back to Profile αi"))
@@ -186,6 +335,10 @@ class IncidenceMixin:
             self.incidence_spin.setToolTip(tr(INCIDENCE_TIP))
             return
         tip = tr(OVERRIDE_TIP).format(value=_degrees(value), profile=_degrees(self._profile_incidence()))
+        carried = self.incidence_carried()
+        if carried is not None:
+            tip = trf(CARRIED_TIP, value=_degrees(value), folder=carried.name or str(carried)) + "\n" + tip
+            self.incidence_note_label.setToolTip(tip)
         self.incidence_spin.setToolTip(tip + "\n" + tr("Right-click: Back to Profile αi"))
 
     def _tell_restored_incidence(self, analysis) -> None:
@@ -205,4 +358,5 @@ class IncidenceMixin:
                    timeout_ms=15000)
 
 
-__all__ = ["IncidenceMixin", "NOT_USED_NOTICE", "NOT_USED_NO_PROFILE", "OVERRIDE_TIP", "RESTORED_NOTICE", "USE_IT"]
+__all__ = ["CARRIED_HEADER", "CARRIED_TIP", "IncidenceMixin", "KEEP_FOR_FOLDER", "NOT_USED_NOTICE", "NOT_USED_NO_PROFILE",
+           "OVERRIDE_TIP", "RESTORED_NOTICE", "USE_IT"]

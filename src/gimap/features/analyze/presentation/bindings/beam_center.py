@@ -180,7 +180,9 @@ class BeamCenterMixin(RollCheckMixin):
         else:
             x, y = f"{center[0]:.4f}", f"{center[1]:.4f}"
             template = CENTER_TEXT.get(source) or ("Beam {x}, {y} px · {source}" if source else "Beam {x}, {y} px")
-            button.setText(trf(template, x=x, y=y, source=source))
+            # the source on a line of its own: on one line the button is wider than the Geometry step (it would
+            # widen the step's content, and the step's text would be cut at the right)
+            button.setText(trf(template, x=x, y=y, source=source).replace(" · ", "\n", 1))
             set_state(button, "centerSource", source)
         header = state["header_center"]
         self.header_center_action.setEnabled(header is not None and center != header)

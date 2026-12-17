@@ -21,6 +21,7 @@ class ConversionMixin:
     def _start_conversion(self, options) -> None:
         destination = self.view_model.normalize_path(options.destination)
         self._progress_dialog = ConversionProgressDialog(destination, self.parent())
+        self._progress_dialog.open_converted = getattr(self, "open_converted", None)
         self._conversion_thread = QThread(self)
         self._conversion_thread.setStackSize(WORKER_STACK_BYTES)
         self._conversion_worker = _ConversionWorker(options, self.view_model)

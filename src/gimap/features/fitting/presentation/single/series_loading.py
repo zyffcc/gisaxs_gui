@@ -12,6 +12,7 @@ from pathlib import Path
 from PyQt5.QtCore import QTimer
 
 from src.gimap.app.presentation.i18n import tr, trf
+from ..unit_texts import read_error
 from src.gimap.app.presentation.task_runner import TaskRunner
 
 from ...application import DiscoverInSituFramesRequest, LoadCurveRequest
@@ -175,7 +176,7 @@ class FitSeriesLoadingMixin:
         if self.imported_mode() and self._read_errors:
             path, reason = next(iter(self._read_errors.items()))
             self._status(lambda: trf("{count} imported curves cannot be read: {name} — {reason}",
-                         count=len(self._read_errors), name=file_name(path), reason=tr(reason)), "warning")
+                         count=len(self._read_errors), name=file_name(path), reason=read_error(reason)), "warning")
         self.refresh()
 
     def _listing_failed(self, epoch, message):

@@ -5,7 +5,7 @@ are adjusted the same way as on the image. A horizontal band picks a frame (its 
 drawn below), a vertical band a q window (its intensity against frame is drawn below);
 both can be dragged. Behaviour lives in ``bindings/series.py``.
 
-The tab stays narrow (about 380 px), so a map does not squeeze the image beside it: the controls take two
+The tab stays narrow (about 380 px), so a map does not squeeze the image beside it: the controls take three
 rows (the buttons wrap further), and the two plots under the map always stand one above the other, each
 using the full panel width. The map's picture and the plots keep a least height; in a window too short
 for them (a laptop screen) the tab scrolls instead of squeezing them to strips (``SeriesScroll``).
@@ -23,6 +23,8 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QDialogButtonBox,
+    QFormLayout,
     QHBoxLayout,
     QLabel,
     QMenu,
@@ -35,6 +37,9 @@ from PyQt5.QtWidgets import (
 
 from src.gimap.app.presentation.components import AdvancedSection, CurvePlot, DetectorView, EmptyState, FlowLayout
 
+from src.gimap.app.presentation.components.spin_input import NumberEdit
+
+from ..frames_model import MAX_SUM
 from .series_widgets import HintLabel, SeriesScroll, ShrinkingCombo, SideBySide, Snug, StackedPlots
 from .series_fit_view import SeriesFitView
 
@@ -162,14 +167,33 @@ class SeriesView(SeriesFitView):
         self.series_step_spin = QSpinBox(parent)
         self.series_step_spin.setObjectName("analyzeSeriesStep")
         self.series_step_spin.setRange(1, 1000)
-        self.series_step_spin.setPrefix("every ")
-        self.series_step_spin.setSuffix(" frame")
+        self.series_step_spin.setPrefix("Keep 1 in ")
+        self.series_step_spin.setSpecialValueText("Keep all")
+        self.series_step_spin.setKeyboardTracking(False)
         self.series_step_spin.setToolTip(
-            "Use every n-th frame (or group of summed frames): a quick first look at a long series"
+            "Sample after summing. Keep 1 in 2 takes groups 1, 3, 5… Set 1 to keep all groups."
+        )
+        self.series_sum_spin = QSpinBox(parent)
+        self.series_sum_spin.setObjectName("analyzeSeriesSum")
+        self.series_sum_spin.setRange(1, MAX_SUM)
+        self.series_sum_spin.setKeyboardTracking(False)
+        self.series_sum_spin.setSpecialValueText("Sum 1 frame")
+        self.series_sum_spin.setPrefix("Sum ")
+        self.series_sum_spin.setSuffix(" frames")
+        self.series_sum_spin.setToolTip(
+            "Add consecutive frames before sampling. This also sets Sum in Data and Batch Export."
         )
         controls.addWidget(caption)
         controls.addWidget(self.series_curve_combo, 1)
-        controls.addWidget(self.series_step_spin)
+        grouping = QHBoxLayout()
+        grouping.setSpacing(6)
+        grouping.addWidget(self.series_sum_spin, 1)
+        grouping.addWidget(self.series_step_spin, 1)
+        rows.insertLayout(1, grouping)
+        self.series_sampling_note = HintLabel(parent)
+        self.series_sampling_note.setProperty("gimapRole", "warning")
+        self.series_sampling_note.hide()
+        rows.insertWidget(2, self.series_sampling_note)
         self.series_batch_button = QPushButton("Batch Export…", parent)
         self.series_batch_button.setObjectName("analyzeSeriesBatch")
         self.series_batch_button.setToolTip(
@@ -245,7 +269,19 @@ class SeriesView(SeriesFitView):
         self._setup_stages(parent, host)
         self.series_empty = EmptyState(SERIES_EMPTY_TITLE, SERIES_EMPTY_TEXT, parent, action_text=SERIES_EMPTY_ACTION)
         host.addWidget(self.series_empty)
-        self.series_map_view = DetectorView(parent)
+        self.series_selection = QWidget(parent)
+        selection = QHBoxLayout(self.series_selection)
+        selection.setContentsMargins(0, 0, 0, 0)
+        self.series_selection_label = QLabel(self.series_selection)
+        self.series_selection_label.setWordWrap(True)
+        selection.addWidget(self.series_selection_label, 1)
+        self.series_open_button = QPushButton("Open selection", self.series_selection)
+        self.series_open_button.setObjectName("analyzeSeriesOpen")
+        self.series_open_button.setToolTip("Show this frame in Analyze (its image and all its curves)")
+        selection.addWidget(self.series_open_button)
+        self.series_selection.hide()
+        host.addWidget(self.series_selection)
+        self.series_map_view = DetectorView(parent, single_click=True)
         self.series_map_view.setObjectName("analyzeSeriesMap")
         self.series_map_view.set_aspect_locked(False)
         # The picture keeps its height whatever the toolbar above it needs (two or three lines in a narrow
@@ -257,10 +293,6 @@ class SeriesView(SeriesFitView):
         host.addWidget(Snug(view, parent, lambda width: view.layout().minimumHeightForWidth(width)), 3)
         self.series_profile_plot = CurvePlot("", parent)
         self.series_profile_plot.setObjectName("analyzeSeriesProfile")
-        self.series_open_button = QPushButton("Open", parent)
-        self.series_open_button.setObjectName("analyzeSeriesOpen")
-        self.series_open_button.setToolTip("Show this frame in Analyze (its image and all its curves)")
-        self.series_profile_plot.header_layout.addWidget(self.series_open_button)
         self.series_trace_plot = CurvePlot("", parent, log_y=False)
         self.series_trace_plot.setObjectName("analyzeSeriesTrace")
         self.series_trace_plot.set_empty_text(CHANGE_EMPTY)  # only that kind: ``bindings/series.py`` clears it else
@@ -277,9 +309,13 @@ class SeriesView(SeriesFitView):
             "In the x window of the vertical band, for every frame: the mean intensity, or the peak found there "
             "above a straight background — its centroid, its moment width (2.355 × the standard deviation inside "
             "the window: the FWHM of a Gaussian peak, larger for a wider window), its area and its height. "
-            "A fitted FWHM with its error: Batch Export ▸ Fit ▸ Peaks."
+            "These carry no uncertainty; a fitted position and FWHM with their errors: Batch Export ▸ Fit ▸ Peaks."
         )
         self.series_trace_plot.header_layout.insertWidget(0, self.series_trace_combo)
+        self.series_peak_window_button = QPushButton("Window…", parent)
+        self.series_peak_window_button.setToolTip("Set both edges of the peak window for all frames")
+        self.series_peak_window_button.hide()
+        self.series_trace_plot.header_layout.insertWidget(1, self.series_peak_window_button)
         # Both curves use the full width, including after Wide or a window resize.
         self.series_plots = StackedPlots(self.series_profile_plot, self.series_trace_plot, parent,
                                        least_height=SERIES_PLOTS_HEIGHT)
@@ -351,6 +387,12 @@ class SeriesView(SeriesFitView):
             row.addWidget(QLabel(caption, section))
             row.addWidget(combo, 1)
             section.add_layout(row)
+            if combo is self.series_axis_combo:
+                self.series_clock_label = QLabel("", section)
+                self.series_clock_label.setWordWrap(True)
+                self.series_clock_label.setProperty("gimapRole", "muted")
+                self.series_clock_label.hide()
+                section.add_widget(self.series_clock_label)
         events = QHBoxLayout()  # events of the run (spray pulses …) marked on the map (``bindings/series_events.py``)
         events.setSpacing(6)
         self.series_events_label = QLabel("", section)
@@ -376,7 +418,7 @@ class SeriesView(SeriesFitView):
         self.series_follow_check.setObjectName("analyzeSeriesFollow")
         self.series_follow_check.setToolTip(
             "Picking a row of the map also shows that frame in Analyze (its image and curves); a large frame takes "
-            "a moment to read. Off: Open shows it.")
+            "a moment to read. Otherwise use the button above the map.")
         section.add_widget(self.series_follow_check)
         self.series_watch_follow_check = QCheckBox("Show the newest frame", section)
         self.series_watch_follow_check.setObjectName("analyzeSeriesWatchFollow")
@@ -436,7 +478,31 @@ class SeriesView(SeriesFitView):
         section.hide()
 
 
+class PeakWindowView:
+    def setup_peak_window(self, bounds):
+        self.setWindowTitle("Peak window")
+        layout = QVBoxLayout(self)
+        self.axis_note = QLabel(self)
+        layout.addWidget(self.axis_note)
+        note = QLabel("Use the same window for every frame. Include one peak and background on both sides. "
+                      "The straight background joins the two edge averages. Edges on a peak can reduce its measured height.", self)
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        form = QFormLayout()
+        self.low_edit, self.high_edit = [NumberEdit(repr(float(value)), self) for value in bounds]
+        form.addRow("Lower edge", self.low_edit)
+        form.addRow("Upper edge", self.high_edit)
+        layout.addLayout(form)
+        self.feedback = QLabel(self)
+        self.feedback.setWordWrap(True)
+        layout.addWidget(self.feedback)
+        self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
+        layout.addWidget(self.buttons)
+        self.resize(400, self.sizeHint().height())
+
+
 __all__ = [
+    "PeakWindowView",
     "AXIS_ITEMS", "CHANGE_EMPTY", "CHANGE_FEW", "CHANGE_TITLE", "EACH_CUT_TEXT", "EACH_CUT_TIP", "HintLabel",
     "SERIES_CONTROLS_WIDTH", "SERIES_EMPTY_ACTION", "SERIES_EMPTY_TEXT", "SERIES_EMPTY_TITLE", "SERIES_MAP_HEIGHT",
     "SERIES_PLOTS_HEIGHT", "SERIES_WAITING_ACTION", "SERIES_WAITING_TEXT", "SERIES_WAITING_TITLE",

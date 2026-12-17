@@ -207,3 +207,9 @@ __all__ = [
     "tool_results",
     "turn",
 ]
+
+
+def besides_refraction(report) -> list:
+    """The points to check of a GIWAXS run other than the film's critical angle, which a run at a small αi without
+    one always asks for (``giwaxs_checks.refraction_check``)."""
+    return [item for item in report.get("needs_attention") or () if item.get("item") != "refraction"]

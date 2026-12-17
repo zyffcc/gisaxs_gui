@@ -89,6 +89,27 @@ CURVE_FIT_SEED = 0
 """The seed of every random draw of ``create_curve_fit``'s Predict parameters (Physics and Methods 14.8)."""
 
 
+def model_words(model) -> str:
+    """The composition of a fitted model as Predict names it (``sphere (S) + upright cylinder``)."""
+    names = {"sphere": "sphere", "vertical_cylinder": "upright cylinder", "cylinder": "random cylinder"}
+    return " + ".join(names.get(c.family, c.family) + (" (S)" if c.structure else "") for c in model.components)
+
+
+def exit_path_qz(grazing: dict) -> float:
+    """k_i − k_f = k(sin α_i − sin α_f) in nm⁻¹ of a cut at the grazing geometry (wavelength in nm, angles in
+    degrees): where the exit-reflected path of a sphere is evaluated (level 3)."""
+    import math
+
+    wavelength, incident, exit_angle = (float(grazing[key]) for key in ("wavelength", "alpha_i", "alpha_f"))
+    if not (wavelength > 0 and 0 < incident < 90 and 0 < exit_angle < 90):
+        raise ValueError("The exit-reflected path needs a wavelength and both positive grazing angles")
+    return 2.0 * math.pi / wavelength * (math.sin(math.radians(incident)) - math.sin(math.radians(exit_angle)))
+
+
+SHAPES = ("sphere", "vertical_cylinder")
+"""The particle shapes a person can give the automatic fit (``curve_fit(shape=…)``): spheres, upright cylinders."""
+
+
 def create_curve_fit(*, predict_settings=None):
     """Predict parameters as a plain function, for the analyses that fit one cut on their own (Run Automatic
     Analysis, Batch Export's particle model, Process with AI and the command line).
@@ -97,19 +118,25 @@ def create_curve_fit(*, predict_settings=None):
     The newly measured cut still supplies q_z, wavelength, grazing angles and substrate.
 
     ``curve_fit(q_inv_angstrom, intensity, sigma, *, components=(), distance_nm=None, report=None, cancelled=None,
-    evaluated=None, halves=None, cut_qz=None, substrate=None, grazing=None)`` finds the particles of one cut on |q|: the given composition
-    (1 = sphere, 2 = random cylinder, 3 = vertical cylinder, each with a paracrystal) or, with none given, the
-    network's choice among one or two populations of spheres and upright cylinders, with or without a paracrystal
-    (random cylinders cost far more time: give them as the composition). It returns the distinct solutions, most probable first, as the rows of
+    evaluated=None, halves=None, cut_qz=None, substrate=None, grazing=None, shape=None)`` finds the particles of one cut on |q|: the given composition
+    (1 = sphere, 2 = random cylinder, 3 = vertical cylinder, each with a paracrystal); with a ``shape`` (``SHAPES``)
+    instead, one population of that shape, with or without a paracrystal; with neither, the network's choice among
+    one or two populations of spheres and upright cylinders, with or without a paracrystal (random cylinders cost far
+    more time: give them as the composition). It returns the distinct solutions, most probable first, as the rows of
     the 1D Predict window (``posterior_job.curve_rows``: values, curves, ``probability``, ``at_bounds``, ``warnings``).
     Every row also names what made it: ``network`` (``{"name", "sha256"}``: the proposal network and the SHA-256 of
     its weights file, as the 1D Predict record writes them) and ``seed`` (``CURVE_FIT_SEED``).
     Units of the result: q, σ_Res in nm⁻¹; R, h, D in nm. ``distance_nm`` and ``evaluated`` are accepted for the
-    callers of the former quick fit and not used (the network needs no start); ``report`` hears the steps.
+    callers of the former quick fit and not used (the network needs no start). ``report``, if given, hears how far
+    the fit is, as dicts: ``{"stage", "done", "total"}`` (Predict's stages: ``proposals``, ``refinement``,
+    ``starts``, ``search``, ``sampling``) and ``{"best": model, "chi2": χ²ᵣ}`` (the best least-squares fit so far).
     When the angles of the Yoneda cut are known, ``cut_qz`` is its vacuum q_z = k(sin α_i + sin α_f) in nm⁻¹.
-    Predict fits the Born term there (level 2) and reports its reflected-beam cut flags. With no cut q_z it
-    fits the effective interface at q_z = 0 (level 1). With a substrate record and measured grazing geometry
-    (wavelength in nm and angles in degrees), the fit uses the four-term DWBA (level 4).
+    Predict fits the Born term there (level 2) and reports its reflected-beam cut flags. With the grazing geometry
+    too (``grazing``: wavelength in nm, α_i and α_f in degrees) and no substrate, spheres also get the exit-reflected
+    path at k_i − k_f = k(sin α_i − sin α_f) with a free effective reflection coefficient (level 3); a replayed record
+    (``predict_settings``) that was fitted without it is fitted without it again. With no cut q_z it fits the
+    effective interface at q_z = 0 (level 1). With a substrate record and measured grazing geometry, the fit uses
+    the four-term DWBA (level 4).
 
     The curve is prepared first (``shared/signed_cut``), so a cut with both halves and of any length can be given.
     ``halves`` says what to fit of a cut through the beam: ``mean`` / ``positive`` / ``negative`` (``both`` and
@@ -137,6 +164,9 @@ def create_curve_fit(*, predict_settings=None):
     from .infrastructure.reproduce_fit import predict_options, prediction_plan
     from .infrastructure.adapters.workflow_v5 import prepare_sides, side_notes
 
+    # A replayed record keeps its level: one fitted without the exit-reflected path (its k_i − k_f None) stays so;
+    # settings that do not mention it (a seed alone) leave the level to the angles.
+    two_paths = predict_settings is None or predict_settings.get("qz_minus", 0.0) is not None
     algorithm = {key: predict_settings[key] for key in (
         "seed", "compositions", "allowed", "shortlist", "samples", "local_samples", "refine_modes", "explored",
         "law", "coupling", "min_probability", "model_error_floor",
@@ -153,7 +183,9 @@ def create_curve_fit(*, predict_settings=None):
         return PreparedCut(x, y, s, note, "", 0, int(order.size), group)
 
     def curve_fit(q_inv_angstrom, intensity, sigma, *, components=(), distance_nm=None, report=None, cancelled=None,
-                  evaluated=None, halves=None, cut_qz=None, substrate=None, grazing=None):
+                  evaluated=None, halves=None, cut_qz=None, substrate=None, grazing=None, shape=None):
+        if shape is not None and shape not in SHAPES:
+            raise ValueError(f"The particle shape is one of {', '.join(SHAPES)}, not {shape!r}")
         options = {**default_options(), "q_unit": "A^-1", "side": "positive", "components": list(components)}
         cut = prepared(np.asarray(q_inv_angstrom, dtype=float).reshape(-1), np.asarray(intensity, float).reshape(-1),
                        None if sigma is None else np.asarray(sigma, float).reshape(-1), halves)
@@ -166,21 +198,27 @@ def create_curve_fit(*, predict_settings=None):
             reason = str(exc)
             raise ValueError(reason[len("positive: "):] if reason.startswith("positive: ") else reason) from None
         item = items[0]
-        (report or (lambda *_args: None))(0, 1, "Predict parameters: the network's proposals, then least squares")
         chosen = (batch_compositions(list(components)) if components else
+                  {"allowed": encoding.select((shape,), 1)} if shape else  # the person's shape: one population
                   {"allowed": encoding.select(("sphere", "vertical_cylinder"), 2)})
         proposals = network.load()
         if substrate is not None:
             chosen.update(substrate=substrate, grazing=grazing)
+        elif grazing and cut_qz and two_paths:
+            chosen["qz_minus"] = exit_path_qz(grazing)
         settings = predict_options({"seed": CURVE_FIT_SEED, "qz": cut_qz,
                                     "reflected_beam": True if cut_qz else None, **chosen, **algorithm})
+        heard = {}
+        if report is not None:
+            heard = dict(progress=lambda stage, done, total: report({"stage": stage, "done": done, "total": total}),
+                         preview=lambda _latest, best: best and report({"best": model_words(best[0]), "chi2": best[1]}))
         solutions = refine.predict(proposals, item["q"], item["observed"], item["sigma"],
-                                   cancelled=cancelled, threads=parallel.default_threads(), **settings)
+                                   cancelled=cancelled, threads=parallel.default_threads(), **settings, **heard)
         if not solutions:
             raise ValueError("Predict parameters found no solution for this curve")
         q = np.asarray(item["q"], float)
         rows = curve_rows(item, solutions[:5], np.linspace(q.min(), q.max(), options["render_points"]),
-                          chosen_by="user_composition" if components else "network_choice")
+                          chosen_by="user_composition" if components or shape else "network_choice")
         made_of = {"halves": cut.halves_used, "points": int(len(item["q"])), "averaged": cut.averaged,
                    "one_half": cut.single, "merged": cut.merged}
         # As the 1D Predict record names it: the network and the SHA-256 of its weights (checked when it is loaded).

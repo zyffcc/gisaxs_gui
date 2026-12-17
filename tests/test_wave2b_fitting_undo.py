@@ -5,13 +5,14 @@ from __future__ import annotations
 import pytest
 
 from src.gimap.features.fitting.application.single_fit import FitModel, new_component
-from tests.test_fit_page import _curve_file, _page, _wait
+from tests.test_fit_page import _curve_file, _page, _wait, with_structure
 from tests.test_wave2b_fitting_series_list import _close
 
 
 def _fitted_page(tmp_path):
     page = _page()
     page.open_curve(_curve_file(tmp_path))
+    page.set_model(with_structure(page.session.model))  # the curve has an interference peak
     page.set_method("local")
     page.run_fit()
     _wait(page)

@@ -20,9 +20,28 @@ from src.gimap.shared.resources import RESOURCE_ROOT
 from src.gimap.shared.revision import source_commit
 
 
+def check_sputter_package():
+    from src.gimap.features.sputter.infrastructure.client import LOCAL_PACKAGE, locate_package
+
+    os.environ.pop("GIMAP_SPUTTER_CLIENT", None)
+    package = locate_package()
+    assert package.source == "bundled" and package.home == LOCAL_PACKAGE, package.problem
+    assert LOCAL_PACKAGE.is_relative_to(RESOURCE_ROOT)
+    manifest = json.loads((LOCAL_PACKAGE / "MANIFEST.json").read_text(encoding="utf-8"))
+    assert manifest["release"] is True
+    listed = manifest["files"]
+    installed = {f.relative_to(LOCAL_PACKAGE).as_posix() for f in LOCAL_PACKAGE.rglob("*")
+                 if f.is_file() and "__pycache__" not in f.parts}
+    assert installed == set(listed) | {"MANIFEST.json"}
+    for name, digest in listed.items():
+        assert hashlib.sha256((LOCAL_PACKAGE / name).read_bytes()).hexdigest() == digest, name
+    print(f"Sputter: verified {len(listed)} bundled files")
+
+
 def main():
+    check_sputter_package()
     work = Path.cwd()
-    assert RESOURCE_ROOT.is_relative_to(Path(sys.prefix))
+    assert RESOURCE_ROOT.resolve().is_relative_to(Path(sys.prefix).resolve())
     assert re.fullmatch(r"[0-9a-f]{40,64}", source_commit() or "")
     assert JsonDetectorCatalogAdapter().load()["Pilatus 1M"]["nbins_x"] == 981
     assert assets.APP_ICON_PATH.is_file() and CITATION_FILE.is_file() and help_documents.THIRD_PARTY_NOTICES.is_file()

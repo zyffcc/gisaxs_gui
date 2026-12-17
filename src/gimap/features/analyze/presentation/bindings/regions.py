@@ -8,18 +8,19 @@ colour everywhere: its curves, its outline, its pixels under Sources.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Optional
 
 import numpy as np
-from PyQt5.QtCore import QSignalBlocker, Qt
+from PyQt5.QtCore import QSignalBlocker, QSize, Qt
 from PyQt5.QtGui import QColor, QIcon, QPixmap
 from PyQt5.QtWidgets import QListWidgetItem
 
-from src.gimap.app.presentation.components import show_toast
+from src.gimap.app.presentation.components import install_safe_wheel_behavior, show_toast
+from src.gimap.app.presentation.components.spin_input import replace_placeholder_on_click
 from src.gimap.app.presentation.i18n import tr, trf
 
-from ...application import GISAXS, CutRegion, default_region_near, region_key, region_outline
+from ...application import GISAXS, TRANSMISSION, CutRegion, default_region_near, region_key, region_outline
 from ..texts import message_text
 from .gisaxs_cuts import GisaxsCutsMixin
 
@@ -51,21 +52,24 @@ class RegionRow:
         return f"{'|χ| ' if self.both_sides else ''}{low:g}–{high:g}"
 
 
-def region_rows(settings, markers: dict) -> list[RegionRow]:
+def region_rows(settings, markers: dict, *, transmission: bool = False) -> list[RegionRow]:
     """The rows of the region list for these GIWAXS settings (``markers``: of the last reduction)."""
     in_plane = 90.0 - float(settings.in_plane_half_width_deg)
     out = float(settings.out_of_plane_half_width_deg)
     window = settings.chi_q_window or (markers or {}).get("chi_q_window")
+    extent = (-180.0, 180.0) if transmission else FULL_CHI
     rows = [
-        RegionRow("full", "Full ring", None, FULL_CHI, False, STANDARD_COLORS["full"], "radial", None, "note"),
+        RegionRow("full", "Full ring", None, extent, False, STANDARD_COLORS["full"], "radial", None, "note"),
         RegionRow("in_plane", "In-plane", None, (in_plane, 90.0), True, STANDARD_COLORS["in_plane"], "in_plane", None, "width"),
         RegionRow("out_of_plane", "Out-of-plane", None, (0.0, out), True, STANDARD_COLORS["out_of_plane"], "out_of_plane", None, "width"),
         RegionRow(
-            "ring", "Ring for I(χ)", None if window is None else tuple(sorted(window)), FULL_CHI, False,
+            "ring", "Ring for I(χ)", None if window is None else tuple(sorted(window)), extent, False,
             STANDARD_COLORS["ring"], None, "azimuthal", "ring",
         ),
     ]
-    sector = settings.sector
+    if transmission:
+        rows = [row for row in rows if row.key in ("full", "ring")]
+    sector = None if transmission else settings.sector
     if sector is not None:
         q_range = None if sector.q_min is None and sector.q_max is None else (sector.q_min or 0.0, sector.q_max or 100.0)
         rows.append(RegionRow(
@@ -73,6 +77,8 @@ def region_rows(settings, markers: dict) -> list[RegionRow]:
             STANDARD_COLORS["sector"], "sector", "sector_chi" if q_range is not None else None, "generic",
         ))
     for index, region in enumerate(settings.regions):
+        if region.transmission and not transmission:
+            continue
         key = region_key(index)
         rows.append(RegionRow(
             key, region.name, region.q_range, region.chi_range, region.both_sides,
@@ -81,8 +87,9 @@ def region_rows(settings, markers: dict) -> list[RegionRow]:
     return rows
 
 
-def _full_chi(both_sides: bool) -> tuple[float, float]:
-    return (0.0, 90.0) if both_sides else (-90.0, 90.0)
+def _full_chi(both_sides: bool, transmission: bool = False) -> tuple[float, float]:
+    end = 180.0 if transmission else 90.0
+    return (0.0 if both_sides else -end, end)
 
 
 def _range_text(q_range, chi_range, both_sides: bool) -> str:
@@ -100,6 +107,8 @@ def _range_text(q_range, chi_range, both_sides: bool) -> str:
 def _item_text(row: RegionRow) -> str:
     """A row of the region list: its name, then its q and χ window (“every q” for the whole q range)."""
     window = tr("every q") if row.q_range is None else f"q {row.q_text()} Å⁻¹"
+    if row.q_range is not None and row.chi_range == (-180., 180.):
+        return f"{tr(row.name)} · {row.chi_text()}°\n{window}"
     return f"{tr(row.name)}\n{window} · {row.chi_text()}°"
 
 
@@ -115,6 +124,11 @@ class RegionsMixin(GisaxsCutsMixin):
 
     def _connect_regions(self) -> None:
         self._connect_gisaxs_cuts()
+        install_safe_wheel_behavior(self.regions_panel)
+        install_safe_wheel_behavior(self.giwaxs_section)
+        self.horizontal_pair_button.clicked.connect(self._add_horizontal_pair)
+        replace_placeholder_on_click(self.region_chi_center, self.region_chi_half,
+                                     self.region_q_center, self.region_q_half, first_click=True)
         self._hidden_regions: set[str] = set()
         self._region_rows: list[RegionRow] = []
         self.region_list.itemChanged.connect(self._region_item_changed)
@@ -158,11 +172,14 @@ class RegionsMixin(GisaxsCutsMixin):
         selected = self._selected_row()
         wanted = getattr(self, "_pending_region_key", None) or (selected.key if selected is not None else None)
         self._pending_region_key = None
-        rows = region_rows(self.view_model.state.giwaxs, reduction.markers)
+        rows = region_rows(self.view_model.state.giwaxs, reduction.markers, transmission=reduction.kind == TRANSMISSION)
         if rows == self._region_rows and self.region_list.count() == len(rows) and wanted in (None, *(row.key for row in rows)):
+            if reduction.kind == TRANSMISSION and selected is not None and selected.key == "full":
+                self._region_selected()  # the grid may have changed without moving the ring
             self._refresh_shapes()  # nothing changed in the list (e.g. a tick): keep it, and the item being edited
             return
         self._region_rows = rows
+        self.region_export_hint.setVisible(self._has_hidden_regions())
         listing = self.region_list
         with QSignalBlocker(listing):
             listing.clear()
@@ -182,11 +199,19 @@ class RegionsMixin(GisaxsCutsMixin):
         """As tall as its rows, measured (two lines each, taller in a larger font), at most 300 px: every row
         shows without scrolling."""
         listing = self.region_list
+        with QSignalBlocker(listing):
+            for index in range(listing.count()):
+                item = listing.item(index)
+                minimum = 2 * listing.fontMetrics().height() + 12
+                if listing.sizeHintForRow(index) < minimum:
+                    item.setSizeHint(QSize(0, minimum))
         rows = sum(max(0, listing.sizeHintForRow(row)) for row in range(listing.count()))
         listing.setFixedHeight(min(300, 2 * listing.frameWidth() + rows + 2))
 
     def _region_texts(self) -> None:
         """The rows' names in the interface language again (after a language switch); the rows stay."""
+        analysis = self.view_model.state.analysis
+        self._cut_mode_texts(analysis is not None and analysis.kind == TRANSMISSION)
         with QSignalBlocker(self.region_list):
             for index, row in enumerate(self._region_rows):
                 item = self.region_list.item(index)
@@ -203,12 +228,16 @@ class RegionsMixin(GisaxsCutsMixin):
             return None
         return self._region_rows[row]
 
+    def _has_hidden_regions(self) -> bool:
+        return any(row.key in self._hidden_regions for row in self._region_rows)
+
     def _region_item_changed(self, item) -> None:
         key = item.data(Qt.UserRole)
         if item.checkState() == Qt.Checked:
             self._hidden_regions.discard(key)
         else:
             self._hidden_regions.add(key)
+        self.region_export_hint.setVisible(self._has_hidden_regions())
         analysis = self.view_model.state.analysis
         if analysis is not None and analysis.reduction is not None:
             self._show_curves(analysis)
@@ -227,7 +256,18 @@ class RegionsMixin(GisaxsCutsMixin):
             self.region_all_q_check, self.region_all_chi_check, self.region_both_check, self.region_name_edit,
             self.ring_q_center, self.ring_q_half,
         )]
-        if row.key == "full":
+        if row.key == "full" and row.chi_range != FULL_CHI:
+            analysis = self.view_model.state.analysis
+            grid = analysis.reduction.markers.get("radial_bins", {}) if analysis and analysis.reduction else {}
+            note = tr("All azimuths. χ is 0° to the right and 90° up.")
+            if grid:
+                radial = analysis.reduction.curve("radial")
+                note += " " + trf("Radial bins: {n} → {points} points. Adjust in More cut settings.",
+                                  n=grid["bins"], points=len(radial.x) if radial is not None else 0)
+                if radial is not None and len(radial.x) < grid["bins"]:
+                    note += " " + tr("Sparse bins can merge. Empty bins are omitted.")
+            self.region_note_label.setText(note)
+        elif row.key == "full":
             self.region_note_label.setText(tr(
                 "Every χ above the horizon; its bins and the q or 2θ axis: More cut settings."
             ))
@@ -247,12 +287,19 @@ class RegionsMixin(GisaxsCutsMixin):
             low, high = row.q_range or self._q_limits()
             self.region_q_center.setValue(0.5 * (low + high))
             self.region_q_half.setValue(max(0.5 * (high - low), self.region_q_half.minimum()))
-            full = _full_chi(row.both_sides)
+            full = _full_chi(row.both_sides, self._transmission_regions())
             every_chi = row.chi_range[0] <= full[0] + 1e-6 and row.chi_range[1] >= full[1] - 1e-6
             self.region_all_chi_check.setChecked(every_chi)
-            self.region_chi_center.setMinimum(full[0])
-            self.region_chi_center.setValue(0.5 * (row.chi_range[0] + row.chi_range[1]))
-            self.region_chi_half.setValue(0.5 * (row.chi_range[1] - row.chi_range[0]))
+            self.region_chi_center.setRange(*full)
+            self.region_chi_half.setMaximum(full[1])
+            low, high = row.chi_range
+            if row.both_sides and self._transmission_regions() and not every_chi and (low == 0 or high == 180):
+                # The two mirror intervals meet at the horizontal. Show the real half angle.
+                self.region_chi_center.setValue(0 if low == 0 else 180)
+                self.region_chi_half.setValue(high - low)
+            else:
+                self.region_chi_center.setValue(0.5 * (low + high))
+                self.region_chi_half.setValue(0.5 * (high - low))
             self.region_both_check.setChecked(row.both_sides)
             self.region_both_check.setEnabled(row.index is not None)
             self.region_snap_button.setEnabled(row.index is not None)
@@ -290,7 +337,7 @@ class RegionsMixin(GisaxsCutsMixin):
             center, half = self.region_q_center.value(), self.region_q_half.value()
             q_range = (max(0.0, center - half), center + half)
         both = self.region_both_check.isChecked() and row.index is not None
-        full = _full_chi(both)
+        full = _full_chi(both, self._transmission_regions())
         if self.region_all_chi_check.isChecked():
             chi_range = full
         else:
@@ -302,7 +349,8 @@ class RegionsMixin(GisaxsCutsMixin):
             self._set_sector(chi_range, q_range)
             return
         try:
-            region = CutRegion(self.region_name_edit.text().strip() or row.name, q_range, chi_range, both)
+            region = CutRegion(self.region_name_edit.text().strip() or row.name, q_range, chi_range, both,
+                               transmission=self._transmission_regions())
         except ValueError as exc:
             self._status(message_text(exc), "warning")
             return
@@ -332,6 +380,31 @@ class RegionsMixin(GisaxsCutsMixin):
 
     # -- adding and removing -------------------------------------------------------------------
 
+    def _transmission_regions(self) -> bool:
+        analysis = self.view_model.state.analysis
+        return analysis is not None and analysis.kind == TRANSMISSION
+
+    def _add_horizontal_pair(self) -> None:
+        if not self._transmission_regions():
+            return
+        try:
+            half = float(self.horizontal_half.text().strip().replace(",", "."))
+        except ValueError:
+            half = 0.
+        if not 0.5 <= half < 90 or round(half, 1) != half:
+            self._status(tr("Enter a half angle from 0.5° to 89.9° with at most one decimal place."), "warning")
+            self.horizontal_half.setFocus()
+            self.horizontal_half.selectAll()
+            return
+        regions = self.view_model.state.giwaxs.regions
+        n = len(regions)
+        left = CutRegion(f"Left {n + 1}", None, (180 - half, 180), True, transmission=True)
+        right = CutRegion(f"Right {n + 2}", None, (0, half), True, transmission=True)
+        self.view_model.set_regions((*regions, left, right))
+        self._hidden_regions.difference_update((region_key(n), region_key(n + 1)))
+        self._pending_region_key = region_key(n)
+        self.run_analysis()
+
     def _add_region(self, kind: str) -> None:
         count = len(self.view_model.state.giwaxs.regions) + 1
         name = f"Region {count}"
@@ -349,6 +422,8 @@ class RegionsMixin(GisaxsCutsMixin):
             region = CutRegion(name, None, (0.0, 20.0), True)
         else:
             region = CutRegion(name, None, (0.0, 90.0), True)
+        if self._transmission_regions():
+            region = replace(region, chi_range=(0., 180.), transmission=True)
         self.view_model.add_region(region)
         self._pending_region_key = region_key(count - 1)
         self.run_analysis()
@@ -385,7 +460,9 @@ class RegionsMixin(GisaxsCutsMixin):
                 sides.append((-row.chi_range[1], -row.chi_range[0]))
             if view == 1 and row.key != "full":
                 for chi in sides:
-                    x, z = region_outline(q_range, chi)
+                    wavelength = (analysis.geometry.wavelength_angstrom
+                                  if analysis is not None and analysis.kind == TRANSMISSION else None)
+                    x, z = region_outline(q_range, chi, transmission_wavelength=wavelength)
                     outlines.append((x, z, row.color))
             elif view == 2 and row.key != "full":
                 editable = row.editor in ("ring", "generic")
@@ -400,7 +477,8 @@ class RegionsMixin(GisaxsCutsMixin):
         if row is None:
             return
         q_low, q_high = sorted((max(0.0, x0), max(0.0, x1)))
-        chi_low, chi_high = sorted((max(-90.0, min(90.0, y0)), max(-90.0, min(90.0, y1))))
+        end = 180. if self._transmission_regions() else 90.
+        chi_low, chi_high = sorted(max(-end, min(end, y)) for y in (y0, y1))
         if row.key == "ring":
             self.view_model.set_chi_window(q_low, q_high)
             self.run_analysis()
@@ -413,7 +491,7 @@ class RegionsMixin(GisaxsCutsMixin):
             chi_low, chi_high = sorted((abs(chi_low), abs(chi_high))) if not mirrored else sorted((-chi_high, -chi_low))
             chi_low, chi_high = max(0.0, chi_low), max(0.0, chi_high)
         try:
-            region = CutRegion(row.name, q_range, (chi_low, chi_high), row.both_sides)
+            region = CutRegion(row.name, q_range, (chi_low, chi_high), row.both_sides, self._transmission_regions())
         except ValueError as exc:
             self._status(message_text(exc), "warning")
             self._refresh_shapes()

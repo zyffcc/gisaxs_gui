@@ -8,14 +8,10 @@ from typing import Any, Callable, Mapping, Optional, Sequence
 
 import numpy as np
 
-from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile
-from src.gimap.shared.geometry.detector_response import DetectorResponse
+from src.gimap.shared.detector_io.models import detector_values
+from src.gimap.shared.geometry import DetectorGeometry
 from src.gimap.shared.geometry.instrument_profile import OTHER_SCALE_SETUP
-from src.gimap.shared.geometry.detector_tilt import DetectorTilt
-from src.gimap.shared.geometry.conventions import (
-    canonical_from_fitting_center,
-    canonical_from_index_center,
-)
+from src.gimap.shared.geometry.conventions import canonical_from_fitting_center, canonical_from_index_center
 
 from ..domain import (
     GISAXS,
@@ -48,14 +44,17 @@ from .export_record import (  # noqa: F401 - the record of an export; these name
     fit_input_curve,
     fit_input_metadata as _fit_input_metadata,
     fit_input_observation,
+    write_fit_input,
 )
 from .flat_detector import detector_rotation_message, flat_detector_error, flat_detector_message
 from .frame_preprocessing import FramePreprocessingMixin, FrameSum, floating
+from .geometry_checks import geometry_header
 from .geometry_files import SiblingPoni, geometry_references
 from .incidence_record import selected_incidence_record
 from .detector_response import with_profile_response
 from .reduction_errors import reduction_errors
-from .geometry_resolution import ResolveGeometry, center_not_used_message, header_beam_center, refused_profile_message
+from .geometry_resolution import (ResolveGeometry, SaveInstrumentProfile, center_not_used_message, header_beam_center,
+                                  held_profile_message, refused_profile_message)
 from .nxcansas_export import nxcansas_name, sas_curves
 from .technique import TechniqueGuess
 from .symmetry_center import refine_center_by_symmetry
@@ -83,10 +82,10 @@ class AnalyzeFrame(FramePreprocessingMixin):
         self._technique = TechniqueGuess()
         self._init_preprocessing()
 
-    def _load_frames(self, request: AnalysisRequest) -> tuple[np.ndarray, np.ndarray, dict]:
+    def _load_frames(self, request: AnalysisRequest, on_frame=None) -> tuple[np.ndarray, np.ndarray, dict]:
         """Raw data and validity of the request's frame, or of the sum of its frames."""
         image = self.frames.load(request.path, request.frame_index)
-        data = np.asarray(image.data, dtype=np.float32)
+        data = detector_values(image.data)
         valid = valid_pixels(data, image.mask, negatives_valid=floating(image.metadata))
         common = dict(
             path=Path(request.path),
@@ -97,18 +96,37 @@ class AnalyzeFrame(FramePreprocessingMixin):
             summed_frames=request.summed_frames,
             frame_files=frame_references(Path(request.path), image.metadata) if request.needs_input_identities else {},
         )
+        if not request.summed_frames and common["metadata"].get("saved_detector_sum") and valid.any():
+            peak = np.max(data, where=valid, initial=-np.inf)
+            common["metadata"]["raw_sum_maximum"] = float(peak) if floating(image.metadata) else int(peak)
         headers = [header_values(image.metadata)]  # exposure and monitors: a sum is divided by their sums
         if request.summed_frames:
+            added_headers = []
+            contains_sums = bool(common["metadata"].get("saved_detector_sum"))
             total = FrameSum()  # one frame in memory at a time: Sum 40 of a 15 Mpx detector held 3 GB as a list
-            total.add(data, valid)
+            counts = not floating(image.metadata)
+            total.add(data, valid, counts=counts)
             for path, index in request.summed_frames:
+                if on_frame is not None:
+                    on_frame(len(headers))
                 extra = self.frames.load(path, index)
-                extra_data = np.asarray(extra.data, dtype=np.float32)
-                total.add(extra_data, valid_pixels(extra_data, extra.mask, negatives_valid=floating(extra.metadata)))
+                contains_sums |= bool((extra.metadata or {}).get("saved_detector_sum"))
+                extra_data = detector_values(extra.data)
+                counts = counts and not floating(extra.metadata)
+                total.add(extra_data, valid_pixels(extra_data, extra.mask, negatives_valid=floating(extra.metadata)),
+                          counts=counts)
                 headers.append(header_values(extra.metadata))
+                added_headers.append(geometry_header(extra.metadata))
                 # A scan can vary incidence from frame to frame. Only a common header angle
                 # belongs to the summed pixels. Keep the primary image's metadata untouched.
                 metadata = common["metadata"]
+                extra_meta = extra.metadata or {}
+                metadata.setdefault("additional_exposure_headers", []).append(
+                    (extra_meta.get("exposure_source"), extra_meta.get("exposure_input_unit")))
+                if (extra.metadata or {}).get("exposure_count_mismatch"):
+                    metadata.setdefault("exposure_count_mismatch", extra.metadata["exposure_count_mismatch"])
+                if (extra.metadata or {}).get("exposure_unit_assumed"):
+                    metadata["exposure_unit_assumed"] = True
                 first = metadata.get("incidence_deg")
                 angle = (extra.metadata or {}).get("incidence_deg")
                 if first is not None and (angle is None or not np.isclose(first, angle, rtol=1e-9, atol=1e-9)):
@@ -117,7 +135,21 @@ class AnalyzeFrame(FramePreprocessingMixin):
                 if request.needs_input_identities:
                     common["frame_files"].update(frame_references(path, extra.metadata, common["frame_files"]))
                 del extra, extra_data
+            if on_frame is not None:
+                on_frame(len(headers))
+            common["added_geometry_headers"] = tuple(added_headers)
             data, valid = total.result()
+            meta = common["metadata"]
+            meta.pop("saved_detector_sum", None)
+            meta.pop("sum_unconfirmed_exposures", None)
+            meta.pop("sum_first_unconfirmed", None)
+            if contains_sums:
+                meta["sum_contains_sums"] = True
+            meta["sum_exposures_s"] = [h.get("exposure_time_s") for h in headers]
+            if valid.any():
+                maximum = np.max(data, where=valid, initial=-np.inf)
+                meta["raw_sum_maximum"] = int(maximum) if counts else float(maximum)
+            meta["raw_sum_counts"] = counts
             if common["metadata"].get("incidence_deg") is not None:
                 common["metadata"]["incidence_source"] = "all summed frame headers"
         common["header_values"] = headers[0] if len(headers) == 1 else summed_header_values(headers)
@@ -204,6 +236,7 @@ class AnalyzeFrame(FramePreprocessingMixin):
 
     def __call__(
         self, request: AnalysisRequest, *, loaded: Optional[FrameAnalysis] = None, resolution=None, mask_bitmap=None,
+        detector_only: bool = False, on_frame=None,
     ) -> FrameAnalysis:
         """Reduce the requested frame(s); ``loaded`` is reused when it holds the same frames."""
         request = request.with_scoped_roll()
@@ -224,15 +257,17 @@ class AnalyzeFrame(FramePreprocessingMixin):
                 metadata=loaded.metadata,
                 summed_frames=loaded.summed_frames,
                 header_values=loaded.header_values,
+                added_geometry_headers=loaded.added_geometry_headers,
                 frame_files=loaded.frame_files,
             )
         else:
-            raw_data, raw_valid, common = self._load_frames(request)
+            raw_data, raw_valid, common = self._load_frames(request, on_frame)
         shape = (int(raw_data.shape[0]), int(raw_data.shape[1]))
         incidence = request.incidence_deg
         if incidence is None:
             incidence = common["metadata"].get("incidence_deg")
-        resolution = resolution or self.resolve(
+        resolver = ResolveGeometry(None, SiblingPoni(request.batch_poni)) if request.batch_poni else self.resolve
+        resolution = resolution or resolver(
             detector_name=common["detector_name"],
             shape=shape,
             profile_name=request.profile_name,
@@ -280,17 +315,19 @@ class AnalyzeFrame(FramePreprocessingMixin):
         if not corrections.normalisation.is_identity:  # one constant of the frame, last
             self._normalise(common, raw_data, raw_valid, corrections, counting, Path(request.path).name)
         data, valid = common["data"], common["valid"]
+        if detector_only:
+            return FrameAnalysis(**common, resolution=resolution, reduction=None, kind=kind)
         errors = reduction_errors(corrections, common)
         messages: list[str] = []
-        refused = refused_profile_message(resolution, shape)
+        refused = refused_profile_message(resolution, shape) or held_profile_message(resolution)
         if refused:
             messages.append(refused)
         if geometry is None:
             detector = common["detector_name"] or "this detector"
-            messages.append(
+            messages.extend(() if resolution.held_profile else (  # (the held calibration's line says what to do)
                 f"No instrument profile for {detector} ({shape[0]}×{shape[1]}). "
-                "Calibrate once or enter the geometry to get q curves."
-            )
+                "Calibrate once or enter the geometry to get q curves.",
+            ))
             return FrameAnalysis(
                 **common, resolution=resolution, reduction=None, kind=None, messages=tuple(messages)
             )
@@ -316,7 +353,7 @@ class AnalyzeFrame(FramePreprocessingMixin):
             reduction = reduce_gisaxs(
                 data, valid, geometry, request.gisaxs, counts=errors,
                 q_map=self._gisaxs_q_map(data, valid, geometry) if request.with_map else None,
-                maps=self._gisaxs_maps_for(shape, geometry) if request.gisaxs.regions or geometry.sample_roll_deg else None,
+                maps=self._gisaxs_maps_for(shape, geometry) if request.gisaxs.needs_maps(geometry) else None,
             )
         else:
             orientation = None
@@ -450,15 +487,10 @@ class ExportAnalysis:
                     "title": "GIMaP Analyze cake: mean intensity on a chi-q grid, blank = no pixel"}
         return self.writer.write_map(cake.image, q_axis, chi_axis, Path(path), ("q (Å⁻¹)", "χ (°)"), metadata)
 
-    def fit_input(self, analysis: FrameAnalysis, destination: Path, halves: Optional[str] = None) -> Path:
+    def fit_input(self, analysis: FrameAnalysis, destination: Path, halves: Optional[str] = None, *,
+                  horizontal_exit_deg: Optional[float] = None) -> Path:
         """Write the Fitting input as ``<stem>_fit_input.dat`` (q in Å⁻¹; ``halves``: ``fit_input_observation``)."""
-        curve = fit_input_curve(analysis)
-        if curve is None:
-            raise ValueError("Nothing to fit: this frame has no usable curve.")
-        path = Path(destination) / f"{export_stem(analysis)}_fit_input.dat"
-        metadata = _fit_input_metadata(analysis, analysis_metadata(analysis, curve_keys=["fit_input"]), halves)
-        self.writer.write_record(path.with_suffix(".json"), {**metadata, "files": [path.name]})
-        return self.writer.write_xy(curve, path, metadata)
+        return write_fit_input(self.writer, analysis, destination, halves, horizontal_exit_deg)
 
     def __call__(
         self,
@@ -495,45 +527,6 @@ class ExportAnalysis:
         if sas:
             written.append(self.writer.write_nxcansas(Path(destination) / nxcansas_name(stem), sas))
         return written
-
-
-class SaveInstrumentProfile:
-    def __init__(self, profiles: Optional[InstrumentProfileStore]):
-        self.profiles = profiles
-
-    def __call__(
-        self,
-        name: str,
-        geometry: DetectorGeometry,
-        *,
-        detector_name: Optional[str],
-        shape: Optional[tuple[int, int]],
-        source: str,
-        dropped_tilt: Optional[DetectorTilt] = None,
-        detector_response: Optional[DetectorResponse] = None,
-        sample_roll_measurement: Optional[dict] = None,
-    ) -> InstrumentProfile:
-        """``dropped_tilt``: the tilt of the ``.poni`` the geometry comes from, which the flat geometry leaves out."""
-        if self.profiles is None:
-            raise ValueError("Instrument profiles are not available in this session.")
-        existing = self.profiles.find(name)
-        if existing is not None:
-            profile = existing.updated(geometry, source=source, dropped_tilt=dropped_tilt)
-        else:
-            profile = InstrumentProfile(
-                name=name,
-                geometry=geometry,
-                detector_name=detector_name,
-                detector_shape=shape,
-                source=source,
-                dropped_tilt=dropped_tilt,
-            )
-        if sample_roll_measurement is not None:
-            profile = replace(profile, sample_roll_measurement=sample_roll_measurement)
-        if detector_response is not None:
-            profile = replace(profile, detector_response=detector_response)
-        self.profiles.save(profile)
-        return profile
 
 
 def geometry_from_fitting_settings(

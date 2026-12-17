@@ -151,6 +151,10 @@ def test_bic_record_csv_project_and_report_preserve_separate_estimates(tmp_path)
         page.set_model(model)
         page.render_results()
         assert page.parameters_table.horizontalHeaderItem(3).text() == "posterior median"
+        # which of the two numbers to report, in the headers' tooltips; and which radius, beside the size averages
+        assert "Report it with its 68 % interval" in page.parameters_table.horizontalHeaderItem(1).toolTip()
+        assert "report the interval" in page.parameters_table.horizontalHeaderItem(3).toolTip()
+        assert page._size_lines()[1].startswith("Which radius to report: R of the table, the mean by number,")
         row = page._row_paths.index((0, "R"))
         assert page.parameters_table.item(row, 3).text() == "5.00"
         assert "5.00 [4.50, 6.00]" in page.parameters_table.item(row, 3).toolTip()

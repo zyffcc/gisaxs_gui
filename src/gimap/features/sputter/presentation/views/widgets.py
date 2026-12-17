@@ -23,6 +23,21 @@ class ShownComboBox(SafeWheelComboBox):
         super().showPopup()
 
 
+class WrappedNote(QLabel):
+    """Report the full wrapped height through the splitter, which has no height-for-width."""
+
+    def minimumSizeHint(self):
+        hint = super().minimumSizeHint()
+        if self.width() > 0:
+            hint.setHeight(max(hint.height(), self.heightForWidth(self.width())))
+        return hint
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if event.oldSize().width() != self.width():
+            self.updateGeometry()
+
+
 class ElidedLabel(QLabel):
     """One line that never widens its window: text that does not fit ends in “…” and is whole in the tooltip.
     ``full_text`` is what was set."""
@@ -51,4 +66,4 @@ class ElidedLabel(QLabel):
             self.setText(shown)
 
 
-__all__ = ["ElidedLabel", "ShownComboBox"]
+__all__ = ["ElidedLabel", "ShownComboBox", "WrappedNote"]

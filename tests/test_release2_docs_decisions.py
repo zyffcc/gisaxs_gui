@@ -19,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -353,18 +354,13 @@ def test_the_calibration_window_shows_what_the_documents_say() -> None:
 
 
 def test_the_pages_of_the_changed_windows_name_tests_that_exist() -> None:
-    """The developer pages of Geometry Calibration, the XRR window and Fitting point at their regression tests."""
-    expected = {
-        CALIBRATION_PAGE: ("tests/test_release2_calibration_window.py", "tests/test_release2_calibration_edges.py",
-                           "tests/test_release2_calibration_files.py", "tests/test_release2_calibration_estimate.py"),
-        XRR_PAGE: ("tests/test_release2_xrr_window.py",),
-        FITTING_PAGE: ("tests/test_release2_defaults_template.py", "tests/test_release2_fitting_cylinder_key.py"),
-    }
-    for page, names in expected.items():
+    """The developer pages of Geometry Calibration, the XRR window and Fitting point at regression tests that exist
+    (a renamed test file is renamed on its page too)."""
+    for page in (CALIBRATION_PAGE, XRR_PAGE, FITTING_PAGE):
         text = _text(page)
-        for name in names:
-            assert name in text, (page.name, name)
-        for name in sorted(set(re.findall(r"tests/test_\w+\.py", text))):
+        named = sorted(set(re.findall(r"tests/test_\w+\.py", text)))
+        assert named, page.name
+        for name in named:
             assert (ROOT / name).is_file(), (page.name, name)
 
 
@@ -394,9 +390,9 @@ def test_the_documents_say_the_xrr_window_shows_the_pixels_of_analyze() -> None:
     page = _text(XRR_PAGE)
     assert "已知不一致" not in page and "presentation/pixel_coordinates.py" in page
     assert "与 Analyze 和 Geometry Calibration 相同" in page and "`center_convention`" in page
-    rules = _text(AGENTS)
-    assert "还没有换" not in rules and "`xrr/presentation/pixel_coordinates.py`" in rules
-    assert "Analyze、Geometry Calibration 和 XRR Series Extractor 显示和输入的光束中心都用这套坐标" in rules
+    contract_rules = _text(ROOT / "docs" / "architecture" / "scientific-data-flow.md")  # the full science contract
+    assert "还没有换" not in contract_rules and "`xrr/presentation/pixel_coordinates.py`" in contract_rules
+    assert "Analyze、Geometry Calibration 和 XRR Series Extractor 显示和输入的光束中心都用这套坐标" in contract_rules
     contract = _flat(ROOT / "docs" / "architecture" / "xrr-series-workflow.md")
     assert "are pixel-centre indices" in contract and "`center_convention`" in contract
 
@@ -746,10 +742,16 @@ def test_the_documents_say_what_predict_does_with_a_changed_network_file(tmp_pat
 
 
 def test_the_agent_rules_keep_private_cases_out_of_the_repository() -> None:
-    rules = _text(AGENTS)
-    assert "唯一的例外" not in rules, "AGENTS.md: no exception for a tracked case any more"
-    assert "没有例外" in rules and rules.count("docs/agents/eval/local/") >= 2
-    assert "`docs/agents/eval/*.json`" not in rules
+    """The rules send a case built on user data to the folder git ignores, and that folder is ignored."""
+    for path in (AGENTS, ROOT / "docs" / "agents" / "README.md"):
+        rules = _text(path)
+        assert "docs/agents/eval/local/" in rules, path.name
+        assert "`docs/agents/eval/*.json`" not in rules, path.name  # a tracked place for a case
+    if shutil.which("git"):
+        ignored = subprocess.run(["git", "check-ignore", "-q", "docs/agents/eval/local/case.json"], cwd=ROOT,
+                                 capture_output=True, timeout=60)
+        if ignored.returncode != 128:  # 128: not a git checkout (an unpacked release)
+            assert ignored.returncode == 0, "docs/agents/eval/local/ must be ignored by git"
 
     evaluation = _part(_text(PLAYBOOK), "## 评估")
     for said in ("docs/agents/eval/local/", "--case", "退出码 2", "被 git 忽略", "eval/README.md"):

@@ -60,6 +60,17 @@ class _KeepToRows(QObject):
         return False
 
 
+def fold_rows(table: QTableWidget, toggle, rows, text: str) -> None:
+    """Hide ``rows`` of ``table`` unless ``toggle`` (a checkable button reading ``text``) is checked; the button
+    shows only when there are such rows. Copy Table still copies them."""
+    table.setProperty("gimapCopyFolded", True)
+    toggle.setVisible(bool(rows))
+    toggle.setText(text)
+    for row in range(table.rowCount()):
+        table.setRowHidden(row, row in rows and not toggle.isChecked())
+    fit_to_rows(table)
+
+
 def fit_to_rows(table: QTableWidget) -> None:
     """As tall as its header and rows, with no scroll bar of its own: the step's page scrolls instead.
     Call again after the rows change."""

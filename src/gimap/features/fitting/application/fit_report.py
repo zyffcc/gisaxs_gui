@@ -23,6 +23,8 @@ from .fit_uncertainty import (
     parameter_name,
     strong_pairs,
     tail_flags,
+    TAIL_CAUTION,
+    sensitive_tail_errors,
     undetermined,
 )
 from .single_fit import FAMILIES, fit_record
@@ -54,6 +56,8 @@ def blocks(model, data, curve, *, side: str, q_range, result, excluded=(), solut
                         include_recipe=False)
     out: list = [("h1", "GIMaP fit report"),
                  ("p", f"{record['software_version']} · written {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC")]
+    if warning := (record.get("fit") or {}).get("quality_warning"):
+        out.append(("p", warning))
     source = (record.get("curve") or {}).get("source") or {}
     points = record["points"]
     items = []
@@ -164,6 +168,8 @@ def blocks(model, data, curve, *, side: str, q_range, result, excluded=(), solut
                   for path in undetermined(result)]
         notes += [f"Beam tail: {parameter_name(path)} " + ("at a bound of its range" if why == "bound" else "not determined")
                   for path, why in tail_flags(result)]
+        if sensitive_tail_errors(result):
+            notes.append(TAIL_CAUTION)
         if notes:
             out += [("h2", "Warnings"), ("ul", notes)]
     return out

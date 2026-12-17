@@ -21,9 +21,10 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+from src.gimap.shared.geometry.header_check import incidence_evidence
 from src.gimap.shared.numbers import format_number
 
-from ..domain import AT_EDGE, MAX_PEAKS, caveat, energy_from_notes, incidence_from_notes, pixel_size_from_notes
+from ..domain import AT_EDGE, MAX_PEAKS, caveat, conflicting_energies, energy_from_notes, incidence_from_notes, pixel_size_from_notes
 from ..domain import reliable as is_reliable
 from ..domain.notes import calibrants_in_notes
 from .gisaxs_procedure import GisaxsProcedureMixin
@@ -37,14 +38,20 @@ from .giwaxs_decisions import (
     uncertainty_decision,
 )
 from .models import ToolCall
+from .peak_status import FAILED as SEARCH_FAILED, RETRY, problem_text, search_record
+from .calibration_match import UnverifiedCalibration
+from .known_peak_step import known_peak_distance
 from .pipeline_geometry import GeometryStepsMixin
 from .pipeline_phases import PhaseStepsMixin
 from .pipeline_progress import FrameChanged, PipelineStopped, frame_changed, same_file
 from .pipeline_report import calibration_quality, compact_report
 from .pipeline_roll import choose_frame_angles
 from .pipeline_rows import peak_rows as _peak_rows
-from .pipeline_rows import peak_search as _peak_search
+from .pipeline_rows import header_values, peak_search as _peak_search
 from .pipeline_rows import ring_row as _ring_row
+from .giwaxs_checks import (ABSORPTION_HINT, ABSORPTION_ITEM, PEAK_EDGE_HINT, PEAK_EDGE_ITEM, REFRACTION_ITEM,
+                            REFRACTION_OPTION, SATURATION_HINT, SATURATION_ITEM, absorption_check, peak_edge_checks,
+                            refraction_check, refraction_hint, saturation_check, saturation_decision)
 from .ring_frames import (
     TRANSMISSION_ATTENTION,
     TRANSMISSION_DECISION,
@@ -128,6 +135,10 @@ class PipelineOptions:
     incidence_deg: Optional[float] = None
     critical_angle_deg: Optional[float] = None
     """The film's critical angle (°): q_z is then corrected for refraction (``None``: kinematic q_z)."""
+    known_peak_d: Optional[float] = None
+    """d-spacing (Å) of one GIWAXS reflection whose value is known: the distance is set from it (``known_peak_step``)."""
+    known_peak_max_change: Optional[float] = None
+    """Largest change of the distance (%) the known peak may make (default: 3 % of a calibrated distance, else 10 %)."""
     pixel_size_um: Optional[float] = None
     """Detector pixel size (µm): the person's statement, used even when the image header gives another
     (the decision names both)."""
@@ -174,10 +185,15 @@ class PipelineOptions:
     """Material assigned to the GISAXS band when no explicit numeric αc is given."""
     substrate: Optional[dict | str] = None
     """Substrate of this GISAXS sample, as a material key or an optical-constants record at the cut's wavelength."""
+    particle_shape: Optional[str] = None
+    """GISAXS: the particles' shape as the person knows it (``sphere``, ``vertical_cylinder``): the cut is fitted with
+    one population of that shape, with or without a paracrystal. None: the network chooses the composition."""
     notes_source: Optional[dict] = None
     """Identity of the original bytes when the notes were read from a file."""
     assume_fibre_normal: bool = False
     """Allow ring symmetry to supply roll when the user identifies the fibre axis as the surface normal."""
+    confirm_external_calibration: bool = False
+    """Interactive analysis requires a choice for multiple calibrations or a search outside the frame directory."""
 
 
 @dataclass
@@ -192,7 +208,7 @@ class _Run:
     stopped: Optional[str] = None
     """The step that was not started because a stop was requested (``None``: ran to the end)."""
     failed: Optional[str] = None
-    """Why the run ended early as a failure (the frame changed); ``None`` otherwise."""
+    """Why the run failed (the frame changed, the peak search broke); ``None`` otherwise."""
 
 
 class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin):
@@ -206,8 +222,8 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         events: Optional[Callable[[dict], None]] = None,
         recorded_calibration: bool = False,
     ):
-        """``stop``: a ``threading.Event``; set, the run ends before the next tool call and reports what
-        it found so far. ``events``: called with ``{"state": "start" | "done", "tool", …}`` around each call."""
+        """``stop``: a ``threading.Event``; set, the run ends before the next tool call, or within a step that asks
+        for it (``ToolCatalog.cancelled``: calibration, the fit), and reports what it found so far. ``events``: called with ``{"state": "start" | "done", "tool", …}`` around each call."""
         self.catalog = catalog
         self.options = options
         self.progress = progress
@@ -250,6 +266,8 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
             self.events({"state": "start", "tool": name, "arguments": dict(arguments), "index": index})
         started = time.monotonic()
         outcome = self.catalog.execute(ToolCall(f"p{index}", name, arguments))
+        if outcome.is_error and self.stop is not None and self.stop.is_set():
+            raise PipelineStopped(name)  # Stop cut the step short (a fit asks between its rounds): not a failure
         self._run.steps.append({"tool": name, "arguments": arguments, "summary": outcome.summary, "error": outcome.is_error})
         if self.events is not None:
             self.events({
@@ -331,6 +349,12 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
             self.catalog.actor = actor or "assistant"
 
     def _procedure_run(self) -> dict:
+        # A reused headless session may still have the previous run's peak and ring measurements.
+        results = self.catalog.results
+        results.peak_searches.pop("radial", None)
+        results.sector_rows = ()
+        results.rings.clear()
+        results.sizes.clear()
         status = self._call("get_status") or {}
         self._start_path, self._frame_status = status.get("path"), self.catalog.results.status
         if not status.get("path"):
@@ -342,7 +366,17 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         snapshot = getattr(getattr(self.catalog, "workbench", None), "automatic_state", None)
         initial = snapshot(True) if snapshot else None
         self._values(status)
-        if not self._geometry(status):
+        if self.options.confirm_external_calibration and not self._energy and conflicting_energies(self.options.notes):
+            self._attention("X-ray energy", "The notes give different energies.", "energy_kev",
+                            "Enter the acquisition energy in keV, then run again.")
+            return self._report()
+        try:
+            resolved = self._geometry(status)
+        except UnverifiedCalibration:
+            self._attention("calibration", "Unverified calibration. Fewer than two rings were confirmed.",
+                            "calibration", "Choose a verified calibration or repeat the standard measurement.")
+            return self._report()
+        if not resolved:
             options = self.options
             if options.technique is None and options.follow_detection and not options.stop_after_geometry:
                 self._decide("technique", "none", NO_GEOMETRY)
@@ -373,6 +407,7 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         known_incidence = self._incidence is not None or (status.get("header") or {}).get("incidence_deg") is not None
         rings = transmission_rings(self.catalog.workbench, status, known_incidence) if (
             technique == "gisaxs" and why == DETECTED) else None
+        known_peak_distance(self, "transmission" if rings else technique)
         if rings:  # a calibrant in transmission: the cuts are written, no particle model is fitted
             self._transmission_frame = rings
             self._decide(TRANSMISSION_ITEM, TRANSMISSION_DECISION.format(rings=rings), TRANSMISSION_WHY.format(rings=rings))
@@ -480,30 +515,37 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         if flat is not None:
             self._run.decisions.append(flat)
         cap = max(1, int(self.options.max_peaks))
-        self._call("find_peaks", {"curve": "radial"} if cap == MAX_PEAKS else {"curve": "radial", "max_peaks": cap})
+        args = {"curve": "radial"} if cap == MAX_PEAKS else {"curve": "radial", "max_peaks": cap}
+        if self._call("find_peaks", args) is None:
+            self.catalog.results.peak_searches.pop("radial", None)
         search = self.catalog.results.peak_searches.get("radial")
+        if problem := problem_text(search_record(search)):
+            self._decide("peaks", "failed" if search is None else "skipped", problem)
+            if search is None:  # a broken calculation fails the frame (exit 1); too few points is a result (exit 0)
+                self._run.failed = problem
+                self._attention("peak search", problem, None, RETRY)
+            return
         capped = peak_cap_decision(search, cap)
         if capped is not None:
             self._run.decisions.append(capped)
-        if search is None or not search.peaks:
-            reason = search.reason if search is not None else "the radial curve could not be searched"
-            self._decide("peaks", "none", reason)
-            if search is not None:
-                self._assign(search)
-                self._fit_crystal_orientation()
-                self._refine_cells()
+        if not search.peaks:
+            self._decide("peaks", "none", search.reason)
+            self._assign(search)
+            self._fit_crystal_orientation()
+            self._refine_cells()
             return
         self._run.decisions.append(uncertainty_decision(status.get("error_model"), corrections=status.get("corrections")))
         self._assign(search)
         self._call("compare_sectors")
         reliable = [peak for peak in search.peaks if is_reliable(peak)]  # no caveat, not cut off at the end of the data
+        self._peak_pixels(search.peaks)
         chosen = sorted(reliable, key=lambda peak: -peak.area)[: max(0, int(self.options.rings))]
         skipped = [f"{format_number(p.q, p.q_err, value_only=True)} ({(caveat(p) or AT_EDGE).split(':')[0]})"
                    for p in search.peaks if not is_reliable(p)]
         centres_shown = [format_number(p.q, p.q_err, value_only=True) for p in sorted(chosen, key=lambda p: p.q)]
         self._decide(
             "rings analysed", ", ".join(centres_shown) or "none",
-            "the strongest reliable peaks by area" + (f"; not analysed: {', '.join(skipped)}" if skipped else ""),
+            "eligible peaks ranked by fitted area (check fit warnings separately)" + (f"; not analysed: {', '.join(skipped)}" if skipped else ""),
         )
         centres = [float(peak.q) for peak in chosen]
         asked = self.options.ring_q
@@ -515,14 +557,37 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
                 if chosen and q == chosen[0].q:
                     self._run.strongest_ring_index = len(self.catalog.results.rings) - 1
                 self._pole()
+                absorption = absorption_check(self.catalog.results.rings[-1])
+                if absorption:
+                    self._attention(ABSORPTION_ITEM, absorption, None, ABSORPTION_HINT)
             if any(abs(peak.q - q) <= 0.5 * peak.fwhm for peak in reliable):
                 self._call("crystallite_size", {"q_center": q})
+        refraction = refraction_check(status.get("geometry"), min((peak.q for peak in reliable), default=None))
+        if refraction:
+            self._attention(REFRACTION_ITEM, refraction, REFRACTION_OPTION, refraction_hint(status.get("geometry")))
         rings = self.catalog.results.rings
         for decision in (texture_rule_decision(rings), horizon_decision(rings)):
             if decision is not None:
                 self._run.decisions.append(decision)
         self._fit_crystal_orientation()
         self._refine_cells()
+
+    def _peak_pixels(self, peaks) -> None:
+        """Ring coverage, gap edges and saturated pixels of every peak; saturation and edges are points to check."""
+        checks = getattr(getattr(self.catalog, "workbench", None), "peak_pixel_checks", None)
+        if checks is None:
+            return
+        rows = checks([(float(peak.q), float(peak.fwhm)) for peak in peaks]) or []
+        self.catalog.results.peak_pixels[:] = rows
+        for row in rows:
+            saturated = saturation_check(row)
+            if saturated:
+                self._attention(SATURATION_ITEM, saturated, None, SATURATION_HINT)
+        for edge in peak_edge_checks(rows):
+            self._attention(PEAK_EDGE_ITEM, edge, None, PEAK_EDGE_HINT)
+        unchecked = saturation_decision(rows)
+        if unchecked:
+            self._run.decisions.append(unchecked)
 
     # -- report ----------------------------------------------------------------------
 
@@ -533,6 +598,10 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         # The record keeps the geometry as applied (the CSV headers do too): four significant digits can erase a
         # resolved subpixel shift, and 147.6 mm is not the distance q was computed with. report.md rounds for reading.
         geometry = clean(status.get("geometry") or {}, digits=FULL_PRECISION)
+        if self.options.confirm_external_calibration and not run.geometry_source:
+            geometry = {}  # never present a rejected profile as the calibration applied by this run
+        if self.options.confirm_external_calibration and geometry and status.get("profile_source"):
+            geometry["profile_source"] = status["profile_source"]
         rings = [_ring_row(ring) for ring in results.rings]
         if run.strongest_ring_index is not None:
             rings[run.strongest_ring_index]["strongest_by_area"] = True
@@ -546,11 +615,13 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
             "measurement": status.get("measurement"),
             "frames": {"total": status.get("frames"), "first": status.get("frame"), "summed": status.get("summed_frames")},
             "geometry": {"source": run.geometry_source, **geometry},
+            **incidence_evidence(status.get("header"), geometry.get("incidence_deg")),
+            **header_values(status.get("header")),  # an unset detector server's 1.0 m and 1.0 Å state none
             "sample_roll_measurement": status.get("sample_roll_measurement"),
             "incidence_measurement": status.get("incidence_measurement"),
             "calibration_quality": calibration_quality(run.calibration),
             "peaks": _peak_rows(results),
-            "peak_search": _peak_search(results),
+            "peak_search": search_record(None) if run.failed == SEARCH_FAILED else _peak_search(results),
             "rings": rings,
             "series_hints": list(getattr(results.peak_searches.get("radial"), "series", ()) or ()),
             "error_model": status.get("error_model"),

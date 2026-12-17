@@ -13,7 +13,7 @@ from src.gimap.shared.ring_profile import HORIZON_FRACTION, fold_ring
 
 from .binning import BinnedMean
 from .curve_errors import pixel_errors
-from .intensity import polarization_factor
+from .intensity import film_absorption_on, polarization_factor
 from .models import Curve
 from .peak_fit import GAUSSIAN, fit_peak
 from .refracted_film import internal_qz
@@ -21,6 +21,10 @@ from .refracted_film import internal_qz
 DEFAULT_POLARIZATION = 0.99
 BACKGROUND_PEAK = "local linear background of a Gaussian fit to I(q)"
 BACKGROUND_FLANKS = "mean of I(q) beside the window"
+THICK_FILM = "thick_film"
+"""Key of the I(χ) a thick, strongly absorbing film would give (``measured_ring_profiles``): the absorption of the
+incident and exit paths, relative to αf = αi, divided out of the nominal ring. With no film absorption entered, the
+nominal I(χ) is the thin-film limit and this one the other end of the range f can take."""
 
 
 def minimum_exit(geometry, override):
@@ -88,6 +92,7 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
     propagated = errors.scale is not None or errors.extra_variance is not None
     error_model = {"sigma": "sigma_frame", "scatter": "pixel_scatter",
                    "poisson": "scaled_poisson" if propagated else "poisson"}[errors.model]
+    shadow = None
     for multiplier in (0.5, 1.0, 2.0):
         limit = multiplier * threshold
         selected = ring & (sin_exit >= math.sin(math.radians(min(90.0, limit)))) & (limit <= 90.0)
@@ -102,7 +107,9 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
             parallel = math.sqrt(max(0., high**2 - min_qz**2))
             min_qz = float(internal_qz(geometry, math.sin(math.radians(min(90., limit))), *film_index))
             horizon_chi = math.degrees(math.atan2(parallel, min_qz))
-        *_, horizon = fold_ring(azimuth, means, sigma, background, horizon_chi_deg=horizon_chi)
+        *_, shadowed, horizon = fold_ring(azimuth, means, sigma, background, horizon_chi_deg=horizon_chi)
+        if multiplier == 1.0:
+            shadow = shadowed
         region = {"q_window": (low, high), "min_exit_deg": limit, "exit_angle_source": source,
                   "min_qz": min_qz, "horizon_chi_deg": horizon_chi, "horizon_excluded_deg": horizon,
                   "horizon_fraction": HORIZON_FRACTION,
@@ -112,5 +119,36 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
         profiles[multiplier] = Curve("azimuthal", f"I(χ), q = {low:.3f}–{high:.3f} Å⁻¹",
                                      azimuth, means, sigma, pixels, "χ (°)", region=region)
     selected = ring & nominal
+    if film_index is None and not film_absorption_on(corrections):
+        profiles[THICK_FILM] = _thick_film(profiles[1.0], shadow, chi, signal, errors, background, sin_exit,
+                                           math.sin(geometry.incidence_rad), selected)
     indices = np.ravel_multi_index((row[selected], column[selected]), image.shape)
     return profiles, indices, sin_exit[selected], chi[selected]
+
+
+def _thick_film(nominal, shadow, chi, signal, errors, background, sin_exit, sin_in, selected):
+    """The nominal I(χ) with the thick-film absorption 2 / (1 + sin αi / sin αf) divided out of the net intensity of
+    every pixel with αf ≥ αi; |χ| bins shadowed in the nominal ring stay unmeasured. ``None`` at αi = 0."""
+    if sin_in <= 0.0:
+        return None
+    usable = selected & (sin_exit >= sin_in)
+    factor = np.ones_like(sin_exit)
+    factor[usable] = 2.0 / (1.0 + sin_in / sin_exit[usable])
+    values = background + (signal - background) / factor
+    if errors.model != "scatter":
+        variance = errors.variance
+        if variance is None and errors.model == "poisson":
+            variance = signal * (1.0 if errors.scale is None else errors.scale)
+        errors = replace(errors, scale=None if errors.scale is None else errors.scale / factor,
+                         variance=None if variance is None else variance / factor**2,
+                         extra_variance=None if errors.extra_variance is None else errors.extra_variance / factor**2)
+    acc = BinnedMean.linear(-90.0, 90.0, 180)
+    acc.add(chi[usable], values[usable], errors=errors.subset(usable))
+    azimuth, means, sigma, pixels = acc.result(counts=errors)
+    if shadow is not None and np.any(shadow):
+        folded = np.clip(np.floor(np.abs(azimuth)), 0, 89).astype(int)
+        dark = shadow[folded]
+        means, sigma, pixels = (np.where(dark, np.nan, means), np.where(dark, np.nan, sigma),
+                                np.where(dark, 0, pixels))
+    region = dict(nominal.region, film_absorption="thick-film limit, 2 / (1 + sin αi / sin αf), αf ≥ αi")
+    return Curve("azimuthal", nominal.title, azimuth, means, sigma, pixels, "χ (°)", region=region)

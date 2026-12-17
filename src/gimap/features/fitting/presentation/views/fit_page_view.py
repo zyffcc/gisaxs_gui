@@ -29,6 +29,7 @@ from PyQt5.QtWidgets import (
 from src.gimap.app.presentation.components import CurvePlot
 
 from .fit_steps_view import FitStepsView
+from .step_widgets import info_card, muted
 
 RESIDUAL_HEIGHT = 130
 STATUS_SHARE = 0.6
@@ -117,7 +118,7 @@ class FitPageView(FitStepsView):
         self.open_button.setObjectName("fitOpenButton")
         self.open_button.setText("Open Curve…")
         self.open_button.setPopupMode(QToolButton.MenuButtonPopup)
-        self.open_button.setToolTip("Open a 1D curve (q, I, σ) — Analyze ▸ Send to Fitting opens its cut here")
+        self.open_button.setToolTip("Open one curve with q and intensity (optional σ), or send a cut from Analyze")
         open_menu = QMenu(self.open_button)
         self.open_saved_fit_action = open_menu.addAction("Open Saved Fit…")
         self.load_model_action = QAction("Load Model…", page)
@@ -141,6 +142,7 @@ class FitPageView(FitStepsView):
         self.redo_button.setToolTip("Redo (Ctrl+Shift+Z)")
         self.curve_chip = QLabel("", bar)  # the curve's name; empty without one (the plot says how to open one)
         self.curve_chip.setObjectName("fitCurveChip")
+        self.curve_chip.setTextFormat(Qt.PlainText)
         self.curve_chip.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.curve_chip.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.fit_button = QPushButton("Fit", bar)
@@ -183,10 +185,34 @@ class FitPageView(FitStepsView):
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(4)
+        self.unit_panel, title = info_card(panel)
+        self.unit_panel.setMaximumWidth(490)
+        title.setText("Which unit does the file use for q?")
+        title.setProperty("gimapInspectorTitle", True)
+        box = self.unit_panel.layout()
+        box.setContentsMargins(22, 20, 22, 20)
+        box.setSpacing(12)
+        self.raw_q_label = muted("", self.unit_panel)
+        self.raw_q_label.setTextFormat(Qt.PlainText)
+        box.addWidget(self.raw_q_label)
+        box.addWidget(muted("Check the original export settings. Choosing the wrong unit changes sizes by a factor "
+                            "of ten. The choice is kept for the files of this folder that state no unit; Change q "
+                            "unit… asks again.", self.unit_panel))  # ``single/curve_unit``: remembered per folder
+        choices = QHBoxLayout()
+        self.use_angstrom = QPushButton("Use Å⁻¹ (1/Å)", self.unit_panel)
+        self.use_nm = QPushButton("Use nm⁻¹ (1/nm)", self.unit_panel)
+        for button in (self.use_angstrom, self.use_nm):
+            button.setMinimumHeight(36)
+            choices.addWidget(button)
+        box.addLayout(choices)
+        self.unit_cancel = QPushButton("Cancel", self.unit_panel)
+        box.addWidget(self.unit_cancel, 0, Qt.AlignRight)
+        layout.addWidget(self.unit_panel, 1, Qt.AlignCenter)
+        self.unit_panel.hide()
         self.plot = CurvePlot("", panel, log_y=True, log_x=False)
         self.plot.setObjectName("fitCurvePlot")
         self.plot.set_labels("|q| (nm⁻¹)", "Intensity")
-        self.plot.set_empty_text("Open a curve (q, I, σ), or send a cut from Analyze ▸ Send to Fitting.")
+        self.plot.set_empty_text("Open a curve (q, I, σ) or drop a file here. σ is optional.\nFrom Analyze, choose Send to Fitting.")
         self.terms_check = QCheckBox("Components", self.plot)
         self.terms_check.setObjectName("fitShowTerms")
         self.terms_check.setToolTip("Show additive model contributions without changing the current view.")

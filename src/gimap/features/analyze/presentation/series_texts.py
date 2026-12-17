@@ -21,11 +21,11 @@ CUT_OF_SERIES = "Cut of the series — {cut}."
 """After the sentence of the listed frames: ``{cut}`` is ``view_model.series_cut_text()``."""
 HOW_TO = (
     "{rows} frames × {points} points. Click or drag the horizontal band to pick a frame, drag the vertical "
-    "band (and its edges) to pick a {axis} window; Open shows the frame in Analyze."
+    "band (and its edges) to pick a {axis} window; use the button above the map to show its image."
 )
 HOW_TO_SUMS = (
     "{rows} rows (sums of {n} frames) × {points} points. Click or drag the horizontal band to pick a row, drag "
-    "the vertical band (and its edges) to pick a {axis} window; Open shows the row's frames in Analyze."
+    "the vertical band (and its edges) to pick a {axis} window; Open selection shows the row's frames in Analyze."
 )
 """… of a map whose rows are sums of N frames (a row is no frame)."""
 MAP_DONE_SUMS = "Series map: {n} rows (sums of {group} frames) of {curve}"
@@ -55,7 +55,7 @@ MAP_SUMS_SHORT = "each row the sum of {n} frames; the last row sums only {last} 
 MAP_TIME = {
     "timestamps": "time from the frames' time stamps", "exposure": "time = frame × exposure",
     "start_exposure": "time = start of the file + frame × exposure",
-    "file_times": "time from the files' modification times (they agree with the header time stamps)",
+    "file_times": "time estimated from file modification times",
 }
 VIEW_WORDS = {
     "positive": "{axis} > 0 half", "negative": "{axis} < 0 half", "folded": "both halves on |{axis}|",
@@ -71,8 +71,12 @@ SUM_OF = "sum of {n}"
 SUM_SHORT = "sum of {n} of {group}"
 FRAME_NAME = "frame {n}"
 READOUT = "frame {n} ({label})"
-TRACE_INTENSITY = "I at {axis} = {centre} ± {half}"
-TRACE_PEAK = "Peak in {low}–{high}"
+TRACE_INTENSITY = "Fixed window · Mean I at {axis} = {centre} ± {half}"
+TRACE_PEAK = "Peak in {low}–{high} · {n}/{total} frames"
+TRACE_PEAK_LATE = "Peak in {low}–{high}, where the last frames change most · {n}/{total} frames"
+"""The trace's title while the window is the default one (not chosen): it may hold the peak of late frames only."""
+PEAK_WINDOW_DEFAULT = ("The peak window is where the last frames change most. A peak that moves: set a window over "
+                       "its whole path (Window… or drag on the map), with one peak and background on both sides.")
 TRACE_NEAREST = "I at {axis} = {x} (the point nearest to the window)"
 """A window narrower than the merged bins around it: the trace is of the nearest point, said so."""
 TRACE_NO_POINT = "No measured point in this window (a detector gap, or beyond the data): move the band onto the data."

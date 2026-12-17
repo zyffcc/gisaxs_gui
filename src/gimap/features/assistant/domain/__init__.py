@@ -38,7 +38,7 @@ from .calibration_quality import (
     rms_px,
 )
 from .gisaxs_cut import HalvesChoice, Spacing, choose_halves, fit_curve, spacing_from_peaks
-from .notes import energy_from_notes, incidence_from_notes, pixel_size_from_notes
+from .notes import conflicting_energies, energy_from_notes, incidence_from_notes, pixel_size_from_notes
 from .orientation import RingOrientation, SectorComparison, compare_sectors, herman_decimals, ring_orientation, signed
 from .peaks import (
     AT_EDGE, BROAD_RELATIVE_WIDTH, DEFAULT_BACKGROUND_WINDOW, GAUSS_AREA, MAX_PEAKS, Peak, PeakSearch, caveat, find_peaks,
@@ -101,6 +101,7 @@ __all__ = [
     "caveat",
     "compare_sectors",
     "downsample",
+    "conflicting_energies",
     "energy_from_notes",
     "find_peaks",
     "herman_decimals",

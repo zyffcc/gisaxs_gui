@@ -16,7 +16,7 @@ from src.gimap.app.presentation.components.table_copy import enable_table_copy
 from src.gimap.app.presentation.i18n import tr
 from src.gimap.app.presentation.theme import theme_color
 
-COLUMNS = ("Quantity", "Value", "68 % interval", "Range")
+COLUMNS = ("Quantity", "Value", "Model 68 %", "Range")
 RANGE_TIP = "The value and its interval inside the range of the model"
 INTERVAL, KEY = Qt.UserRole + 1, Qt.UserRole + 2
 

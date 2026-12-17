@@ -39,7 +39,13 @@ PREDICT_REPORT_ZH = {
     "BIC weight {weight} among the solutions compared.": "在所比较的解中，BIC 权重为 {weight}。",
     "posterior median": "后验中位数",
     "least-squares\nvalue": "最小二乘值",
-    "Posterior median. Hover over a value for its central 68 % interval.": "后验中位数。将鼠标悬停在数值上可查看中央 68 % 区间。",
+    "The refined value, the one Model uses. Report it with its 68 % interval (Fit details…).":
+        "精修得到的值，也就是模型使用的值。报告时连同它的 68 % 区间（见“拟合详情…”）。",
+    "Posterior median: the middle of the values that describe the curve about as well; hover over a value for its "
+    "central 68 % interval. Far from the least-squares value, the curve pins the value down poorly: report the "
+    "interval, not the value alone.":
+        "后验中位数：同样能描述曲线的那些值的中间值；将鼠标悬停在数值上可查看中央 68 % 区间。与最小二乘值相差很大时，"
+        "说明曲线对这个值约束很弱：请报告区间，而不只是一个数。",
     "least-squares value": "最小二乘值",
     "Posterior median [central 68 % interval]": "后验中位数 [中央 68 % 区间]",
     "Posterior median [central 68 % interval] — {values}.": "后验中位数 [中央 68 % 区间]：{values}。",

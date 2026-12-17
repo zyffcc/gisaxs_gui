@@ -143,10 +143,13 @@ def test_while_watching_the_frame_on_screen_is_analysed_one_at_a_time_and_ends_a
         page.file_list.setCurrentRow(0)
         _done(page)
         monkeypatch.setattr(model, "analyze", slow)
+        shown = []
+        page.analysisShown.connect(lambda frame: shown.append(frame.path))
         for row in (1, 2, 3):  # (the watch shows the newest frame at every look that finds files)
             page.file_list.setCurrentRow(row)
         _done(page)
         assert most[0] == 1
+        assert shown == [model.state.files[3]]
         assert asked == [model.state.files[1].name, model.state.files[3].name]  # (the one between: never wanted)
         assert model.state.analysis.path.name == model.state.files[3].name
         page.stop_watch()

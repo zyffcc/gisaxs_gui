@@ -166,6 +166,7 @@ class ExportCurveFigureRequest:
     residual_label: str = ""
     band: Optional[tuple] = None
     """The fitting range (x from, to), shaded."""
+    caption: str = ""
 
 
 CurveOperationResult = OperationResult[CurveData]

@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -57,6 +58,8 @@ def build_results_step(owner, page: QWidget, layout) -> None:
     owner.curve_notes_label = _label(page, "fitCurveNotes", "warning")  # what was assumed of the curve (curve_info.py)
     layout.addWidget(owner.curve_notes_label)
     next_row = FlowLayout()
+    owner.restore_fit_button = QPushButton("Restore fit and errors", page)
+    owner.restore_fit_button.setObjectName("fitRestoreResult")
     owner.next_refine_button = QPushButton("Refine These Values", page)
     owner.next_refine_button.setObjectName("fitNextRefine")
     owner.next_refine_button.setProperty("gimapPrimaryAction", True)
@@ -67,7 +70,7 @@ def build_results_step(owner, page: QWidget, layout) -> None:
     owner.series_button = QPushButton("Fit Every Curve in This Folder…", page)
     owner.series_button.setObjectName("fitSeriesFromHere")
     owner.series_button.setToolTip("In-situ series: every curve of this folder, each fitted from this model")
-    for button in (owner.next_refine_button, owner.fit_again_button, owner.series_button):
+    for button in (owner.restore_fit_button, owner.next_refine_button, owner.fit_again_button, owner.series_button):
         button.hide()
         next_row.addWidget(button)
     layout.addLayout(next_row)
@@ -112,8 +115,10 @@ def build_results_step(owner, page: QWidget, layout) -> None:
     content_layout.addStretch(1)
     scroll.setWidget(content)
     notes_layout.addWidget(scroll)
-    owner.fit_notes_button.clicked.connect(owner.fit_notes_dialog.show)
+    owner.fit_notes_button.clicked.connect(lambda: _bring_up(owner.fit_notes_dialog))
 
+    owner.solution_hint = _label(page, "fitSolutionHint", "muted")
+    layout.addWidget(owner.solution_hint)
     owner.solution_selector = QComboBox(page)
     owner.solution_selector.setObjectName("fitEquivalentSolution")
     owner.solution_selector.setToolTip("Choose a complete solution: all parameters and curves change together.")
@@ -131,6 +136,18 @@ def build_results_step(owner, page: QWidget, layout) -> None:
                                                          QAbstractItemView.ExtendedSelection), 0)
     owner.parameters_table.setToolTip(VALUES_TIP)
     layout.addWidget(owner.parameters_table)
+    owner.globals_toggle = QToolButton(page)  # the background and resolution rows, folded (``fold_rows``)
+    owner.globals_toggle.setObjectName("fitGlobalsToggle")
+    owner.globals_toggle.setCheckable(True)
+    owner.globals_toggle.setAutoRaise(True)
+    owner.globals_toggle.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+    owner.globals_toggle.setArrowType(Qt.RightArrow)
+    owner.globals_toggle.toggled.connect(
+        lambda shown: owner.globals_toggle.setArrowType(Qt.DownArrow if shown else Qt.RightArrow))
+    owner.globals_toggle.setToolTip("Background, beam tail, diffuse scattering and resolution: the terms of the "
+                                    "curve that are not the particles")
+    owner.globals_toggle.hide()
+    layout.addWidget(owner.globals_toggle, 0, Qt.AlignLeft)
     tools = QHBoxLayout()
     tools.setSpacing(6)
     owner.fix_button = QPushButton("Fix", page)
@@ -183,6 +200,14 @@ def build_results_step(owner, page: QWidget, layout) -> None:
     owner.log_view.setMinimumHeight(140)
     log.add_widget(owner.log_view)
     layout.addWidget(log)
+
+
+def _bring_up(dialog) -> None:
+    """Show the window in front: a click on its button reopens it after Escape, and raises it when it is hidden behind
+    the main window."""
+    dialog.show()
+    dialog.raise_()
+    dialog.activateWindow()
 
 
 __all__ = ["VALUES_TIP", "build_results_step"]

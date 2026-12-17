@@ -373,11 +373,16 @@ def test_an_exported_figure_has_its_legend_in_english_whatever_the_interface_lan
         shown = _legend_words(plot)
         assert shown == [i18n.ZH["measured"], i18n.ZH["model"], "q < 1"]
         written, write = [], plot_export._write
-        monkeypatch.setattr(plot_export, "_write", lambda item, path, width: (
-            written.append(_legend_words(plot)), write(item, path, width))[1])
+        monkeypatch.setattr(plot_export, "_write", lambda item, path, width, description="": (
+            written.append(_legend_words(plot)), write(item, path, width, description))[1])
         path = plot_export.export_plot(plot, tmp_path / "figure.png")
         assert path.is_file() and written == [["measured", "model", "q < 1"]]  # as the axes: not translated
         assert _legend_words(plot) == shown  # … and on screen as before
+        from PyQt5.QtGui import QImage
+        caption = "Series · q (Å⁻¹)"
+        described = plot_export.export_plot(plot, tmp_path / "described.png", description=caption)
+        assert QImage(str(described)).text("Description") == caption
+        assert written[-1] == ["measured", "model", "q < 1"] and _legend_words(plot) == shown
         monkeypatch.setattr(plot_export, "_write", lambda *_args: (_ for _ in ()).throw(OSError("disk full")))
         with pytest.raises(OSError):
             plot_export.export_plot(plot, tmp_path / "other.png")

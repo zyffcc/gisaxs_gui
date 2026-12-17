@@ -13,6 +13,7 @@ from __future__ import annotations
 from PyQt5.QtWidgets import QWidget
 
 from . import startup_progress
+from .presentation.components import install_safe_wheel_behavior
 
 LAZY_PAGES = ("compare", "sputter", "predict")
 BUILDING = {"compare": "Opening Compare…", "sputter": "Opening Sputter…", "predict": "Opening 2D Prediction…"}
@@ -79,6 +80,7 @@ class LazyPagesMixin:
         for host in ("comparePageHost", "predictPageHost"):
             if getattr(self.ui, host, None) is placeholder:
                 delattr(self.ui, host)
+        install_safe_wheel_behavior(page)  # as on the other pages: the wheel scrolls, Alt edits an input
         self._built_pages[key] = page
         self.pages[key] = page
         for callback in list(self._page_built_callbacks):
@@ -90,9 +92,23 @@ class LazyPagesMixin:
         from src.gimap.features.compare.presentation.page import ComparePage
 
         page = ComparePage(create_compare_service(), task_runner=self.task_runner, preferences=self.preferences,
-                           analyze_map=self.analyze_page.current_series)
+                           analyze_map=self.analyze_page.current_series, compare_sputter=self._compare_sputter,
+                           route_folders=self._route_compare_folders)
         self.ui.comparePage = page
         return page
+
+    def _route_compare_folders(self, folders):
+        from src.gimap.features.sputter.bootstrap import is_result_folder
+
+        if not all(is_result_folder(folder) for folder in folders):
+            return False
+        self.show_page("sputter")
+        self.sputter_page.open_compare(selected=folders)
+        return True
+
+    def _compare_sputter(self):
+        self.show_page("sputter")
+        self.sputter_page.open_compare()
 
     def _create_sputter_page(self):
         """Sputter: the grains of an in-situ sputter series, window by window (the bundled analysis package)."""

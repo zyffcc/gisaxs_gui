@@ -279,7 +279,7 @@ weights (within 0.03) and the estimates (within 1%) agreed on every CI computer.
 
 `python -m pytest -q tests/test_reproduce_automatic.py` runs the public P08 and GALAXI examples through automatic analysis, then replays their JSON exports from copies of the original inputs. The P08 reference uses the notebook incidence as input and applies the measured incidence with zero sample roll. It assigns 11 of 12 peaks. The MAPbI₃ orientation fails the residual check and the single-ring PbI₂ fit passes. The resolved MAPbI₃ reflections (202 and 404) give only one independent constraint on the tetragonal cell. The single PbI₂ peak also leaves its cell undetermined. A second P08 run checks replay with `--assume-fibre-normal` enabled.
 
-The references in `tests/data/automatic_replay/` store the input hashes and the fields selected by `structural_results(report)` in the test. To refresh P08, use the runtime listed in `p08.json` and the test’s `tools.gimap_agent auto` command with one BLAS thread, CRLF copies of the calibration and CIFs, and the frame and phases in the spec. Take the input hashes from `report.json` under `reproduction.inputs` and the expected values from `structural_results` applied to that export. On the archive platform the regression checks the selected structural fields bit for bit. On other platforms it checks the P08 assignments and verdicts exactly and its fitted values to 1%. For GALAXI it checks the angles, the chosen solution, the method and the composition counts exactly and the best χ² to 10%: the frame has several solutions of nearly the same probability, and on the CI computers the first of them, their number and the comparison branch changed with the processor, while the best χ² stayed within 5% of the archive's. The replay command itself always reports exact agreement or differences, and the replay of the export on the same computer must agree exactly. On Apple silicon the last digits of the sphere averages change from run to run and Predict can turn them into other GALAXI solutions, so there the replayed fit is compared with the archive like the export's and everything before the fit must agree exactly.
+The references in `tests/data/automatic_replay/` store the input hashes and the fields selected by `structural_results(report)` in the test. To refresh P08, use the runtime listed in `p08.json` and the test’s `tools.gimap_agent auto` command with one BLAS thread, CRLF copies of the calibration and CIFs, and the frame and phases in the spec. Take the input hashes from `report.json` under `reproduction.inputs` and the expected values from `structural_results` applied to that export. On the archive platform the regression checks the selected structural fields bit for bit. Fields listed in a reference's `refreshed_elsewhere` were refreshed on another computer after their definition changed (P08: `reduced_chi2`, now with the 2% systematic error of *Physics and Methods* (7.48a)); the archive platform checks them to 10⁻⁸ until the reference is refreshed there, which removes the list. On other platforms it checks the P08 assignments and verdicts exactly and its fitted values to 1%. For GALAXI it checks the angles, the chosen solution, the method and the composition counts exactly and the best χ² to 10%: the frame has several solutions of nearly the same probability, and on the CI computers the first of them, their number and the comparison branch changed with the processor, while the best χ² stayed within 5% of the archive's. The replay command itself always reports exact agreement or differences, and the replay of the export on the same computer must agree exactly. On Apple silicon the last digits of the sphere averages change from run to run and Predict can turn them into other GALAXI solutions, so there the replayed fit is compared with the archive like the export's and everything before the fit must agree exactly.
 
 ## The runs the paper quotes
 
@@ -614,6 +614,20 @@ To read the archived level-4 parameter and timing results, use the four bundled 
 `si_l4=$P/posterior_dwba4_si.json.gz`, `ps100_l4=$P/posterior_dwba4_ps100.json.gz`,
 `si_auto4=$P/posterior_dwba4_si_auto.json.gz` and `ps100_auto4=$P/posterior_dwba4_ps100_auto.json.gz`.
 
+## The shape the automatic GISAXS analysis reports
+
+`python tools/benchmarks/auto_shape.py --n 200 --workers 10` (the first 200 cuts of the fresh set, four DWBA terms on
+bare Si; Predict parameters as the automatic analysis calls it, seed 0; the first solution is the reported one).
+
+| Level | Cuts | Families right | Every R within 15 % | Median largest R error | Median s/cut (1 core) |
+|---|---:|---:|---:|---:|---:|
+| 2, all | 200 | 66 | 118 | 9.7 % | 33.9 |
+| 2, reported with `cyl_sphere` | 164 | 43 | 88 | 10.8 % | |
+| 2, without | 36 | 23 | 30 | 1.7 % | |
+| 3, all | 200 | 84 | 139 | 9.3 % | 69.2 |
+| 3, reported with `cyl_sphere` | 135 | 37 | 90 | 10.1 % | |
+| 3, without | 65 | 47 | 49 | 5.0 % | |
+
 ## The scripts
 
 | Script | What it measures | Summary |
@@ -637,6 +651,7 @@ To read the archived level-4 parameter and timing results, use the four bundled 
 | `galaxi_fit.py` | Fitting on the measured GALAXI cut, sphere and paracrystal (EIA or two paths, LMA or DA, with BornAgain's D held or free) (Physics and Methods 9.10) | `galaxi_fit.json` |
 | `galaxi_fit1d.py` | fit1d (removed in 0.2.0; a copy of the kit in `utils/gisaxs1d_gui_kit`) on the measured GALAXI cut and on BornAgain's model of it: one sphere in Born or DWBA, and the composition chosen by fit1d (Physics and Methods 9.12). Needs BornAgain | `galaxi_fit1d.json` |
 | `galaxi_bornagain_model.py` | BornAgain's model of the GALAXI frame on the same cut: how well it describes the measured cut, and what Fitting recovers from it (Physics and Methods 9.10). Needs BornAgain | `galaxi_bornagain_model.json` |
+| `auto_shape.py` | the automatic GISAXS analysis on 200 cuts with the four DWBA terms on Si, at level 3 (as it runs with both angles known and the substrate unknown) and level 2 (the cut's q_z alone): reported families, every R within 15 %, split by the flag `cyl_sphere` (Physics and Methods 8.5); about 30 minutes on 10 cores | `auto_shape.json`, `per_cut/auto_shape.json.gz` |
 | `galaxi_2d.py` | the whole GALAXI frame fitted in 2D with 2D Prediction's layered model (spheres, spheroids, a resolution with a tail and an α_f offset, BornAgain's particles), and a simulated recovery on the whole map against the Yoneda rows alone (Physics and Methods 13.6). About 20 minutes | `galaxi_2d.json` |
 | `cut_model_checks.py` | `cut_model`, GIMaP's one 1D forward model, against Fitting's formulas before 0.3, 1D Predict V5's forward, the fit1d kit's tables (when a copy of the kit is in `utils/gisaxs1d_gui_kit`) and the independent `yoneda_truth.py` (Born at the cut's q_z and four-term DWBA, LMA and DA); time of 1000 curves on one core (Physics and Methods 9.2) | `cut_model_checks.json` |
 | `cut_model_bornagain.py` | `cut_model` against BornAgain: spheres and upright cylinders on Si in the four-term DWBA, one size, a size distribution and a radial paracrystal (Physics and Methods 9.2). Needs BornAgain | `cut_model_bornagain.json` |
@@ -994,7 +1009,7 @@ The detector-image controls in `tests/test_film_pole_frames.py` project a near-h
 
 Three rings with independent scales sample each simulated fibre distribution. Direct integration of the antipodal Gaussian uses 96 azimuthal and 16 within-bin Gauss nodes. Individual poles contribute their calculated |F|². Two independent Poisson draws at ±χ are folded with their counting errors after subtraction of the known background. The missing wedge below 5° and a detector gap at 42–45° are present in every draw. The two single-component sets use αf ≥ 0.30°. The mixed set includes the exit field for δ = 4.2 × 10⁻⁶, β = 3.1 × 10⁻⁷ at λ = 1 Å and αi = 0.15°, with all bin centres above the horizon accepted. Its true (110) populations have widths 8° and 36° and absolute fractions 0.186 and 0.434.
 
-Seeds 41027–41058 give the following results. The population comparison uses the reported axes after pooling near-random material. Width and population-fraction coverage counts are conditional on reporting the generating populations. Isotropic coverage includes all 32 draws.
+Seeds 41027–41058 give the following results. The population comparison uses the reported axes after pooling near-random material. Width and population-fraction coverage counts are conditional on reporting the generating populations. Isotropic coverage includes all 32 draws. The χ²red column uses the counting errors alone; with the 2% relative systematic error that the determination check adds to σ, these fits give about 0.6.
 
 | Phase and true texture | Correct populations | Correct and determined | Width within 1σ | Population fraction within 1σ | Isotropic fraction within 1σ | Mean joint χ²red |
 |---|---:|---:|---:|---:|---:|---:|
@@ -1016,13 +1031,13 @@ Run `python tools/benchmarks/sample_roll.py` for the surface-feature and ring es
 
 The P08 fibre rings lean left. The edge tilt is within one standard error of zero, so this frame leaves the surface roll unresolved. The horizon uncertainty reflects variation across detector strips. The Xeuss beam is only 7 px from the left edge, and the GALAXI frame gives no independently resolved specular-rod slope.
 
-The same command measures incidence independently of the supplied αi. The table gives degrees and 1σ errors at the calibrated direct beam. “Used” applies the automatic three-standard-error comparison with the published value.
+The same command measures incidence independently of the supplied αi. The table gives degrees and 1σ errors at the calibrated direct beam. “Used” applies the automatic three-standard-error comparison with the published value: a frame value replaces it only when two features each exclude it. On P08 only the specular-like spot resolves the angle, so the published 0.075° is kept and the run asks for it to be checked.
 
 Synthetic frames with a shadow edge and a specular spot at true αi = 0.310°, 0.520° and 0.450° gave 0.311 ± 0.021°, 0.519 ± 0.021° and 0.455 ± 0.021°, respectively, with 1.89° entered. These tests use tilted, non-square pixels and ψ = 2.2°. Both constituent estimates recover the generated angle within one reported standard error.
 
 | Frame | Published αi | Shadow intercept | Specular spot | Yoneda band | Combined αi | Used |
 |---|---:|---:|---:|---:|---:|---:|
-| P08 MAPbI₃ | 0.075 | 0.65 ± 0.57 | 0.5012 ± 0.0125 | — | 0.5012 ± 0.0125 | 0.5012 |
+| P08 MAPbI₃ | 0.075 | 0.65 ± 0.57 | 0.5012 ± 0.0125 | — | 0.5012 ± 0.0125 | 0.075 |
 | Xeuss PbTe | 0.235 | −0.067 ± 0.200 | — | — | Unresolved | 0.235 |
 | GALAXI GISAXS | 0.463 | — | 0.4615 ± 0.0042 | 0.444 ± 0.026 | 0.4611 ± 0.0042 | 0.463 |
 
@@ -1034,9 +1049,9 @@ On Xeuss the beam position prevents an independent bilateral spot measurement, a
 
 `python tools/benchmarks/crystal_orientation.py --part public --json measured.json` uses the repository's two reference CIFs and applies the measured incidence with zero surface roll. The radial windows remain on the active q map. For each pixel the phase fit bins the real internal scattering-vector direction, then averages the optical factors over the same measured rays.
 
-At αi = 0.50125° and ψ = 0°, the thick-film MAPbI₃ fit covers 732 measured bins and gives joint χ²red = 6.63. The 1.990 Å⁻¹ ring has χ²red = 18.17. The orientation verdict is **not determined**. Conditional on the preferred model, the narrow (001) population has a width of 11.43 ± 0.53° and occupies 3.4 ± 0.5% of the phase. The broad fraction correlates with the random fraction at −0.99985. Pooling them gives 96.58 ± 0.52% isotropic or near-random material. The PbI₂ joint χ²red is 1.76 at fixed thick-film depth. Freeing the thickness returns the thick limit. In that fit the broad PbI₂ fraction trades with random material and the narrow fraction falls below three standard errors, so its axis also remains conditional.
+At αi = 0.50125° and ψ = 0°, the thick-film MAPbI₃ fit covers 732 measured bins and gives joint χ²red = 5.57 with the 2% relative systematic error in σ (6.63 with counting errors alone). The 1.990 Å⁻¹ ring has χ²red = 16.2 (18.17). The orientation verdict is **not determined**. Conditional on the preferred model, the narrow (001) population has a width of 11.43 ± 0.53° and occupies 3.4 ± 0.5% of the phase. The broad fraction correlates with the random fraction at −0.99985. Pooling them gives 96.58 ± 0.52% isotropic or near-random material. The PbI₂ joint χ²red is 1.68 (1.76) at fixed thick-film depth. Freeing the thickness returns the thick limit. In that fit the broad PbI₂ fraction trades with random material and the narrow fraction falls below three standard errors, so its axis also remains conditional.
 
-At the notebook incidence of 0.075° and the same zero roll (`--public-incidence-deg 0.075 --public-roll-deg 0`), MAPbI₃ gives joint χ²red = 14.93 and the strongest ring gives 45.47. The analogous values at the measured incidence are 6.63 and 5.09. Both choices leave the preferred axis conditional.
+At the notebook incidence of 0.075° and the same zero roll (`--public-incidence-deg 0.075 --public-roll-deg 0`), MAPbI₃ gives joint χ²red = 12.53 and the strongest ring gives 41.0 (14.93 and 45.47 with counting errors alone). The analogous values at the measured incidence are 5.57 and 4.64 (6.63 and 5.09). Both choices leave the preferred axis conditional.
 
 ### Historical comparison at the ring-symmetry roll
 

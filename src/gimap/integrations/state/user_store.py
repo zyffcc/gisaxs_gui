@@ -20,6 +20,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,7 +35,59 @@ SETTINGS_FILE = "settings.json"
 PROFILES_FILE = "instrument_profiles.json"
 SESSION_FILE = "session.json"
 MODEL_PARAMETERS_FILE = "model_parameters.json"
+SETTINGS_NOT_READ = "GIMaP could not read settings.json at startup, so it was left as it is."
+SETTINGS_CHANGED = "settings.json changed on disk while GIMaP was running. Restart GIMaP to use it."
+"""Why a save wrote nothing (``UserStore.save_problem``); the shell translates them."""
 MIGRATION_MARKER = ".legacy_imported"
+
+
+REPLACE_TRIES = 5
+
+
+def replace_file(source: Path | str, target: Path | str) -> None:
+    """``os.replace``, tried again for half a second on Windows: a virus scanner, the search indexer or OneDrive
+    holds a file it has just seen for a moment, and replacing it fails with ``PermissionError`` meanwhile."""
+    for attempt in range(REPLACE_TRIES):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if os.name != "nt" or attempt == REPLACE_TRIES - 1:
+                raise
+            time.sleep(0.1)
+
+
+class NewerFileError(ValueError):
+    """A file of the user folder written by a newer GIMaP: read nothing from it and never overwrite it."""
+
+
+def set_aside(path: Path) -> Optional[Path]:
+    """Rename a file GIMaP cannot read to ``<name>.damaged-<time>`` beside it, so GIMaP can start without it and the
+    user can still repair it; the new path, or ``None`` when the file could not be renamed."""
+    path = Path(path)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    for number in range(100):
+        target = path.with_name(f"{path.name}.damaged-{stamp}" + (f"-{number}" if number else ""))
+        if target.exists():
+            continue
+        try:
+            replace_file(path, target)
+        except OSError:
+            return None
+        return target
+    return None
+
+
+def folder_writable(folder: Path) -> bool:
+    """Whether GIMaP can create files in ``folder`` (made when missing): a real file is written and removed,
+    since permission bits do not tell for network shares and Windows access lists."""
+    try:
+        Path(folder).mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=str(folder)):
+            pass
+    except OSError:
+        return False
+    return True
 """Written into the default user folder after its one look at the files of the program folder."""
 SESSION_SETTINGS = {
     "fitting": ("last_session",),
@@ -101,7 +154,7 @@ def atomic_write_json(path: Path, payload: Any) -> None:
         with os.fdopen(handle, "w", encoding="utf-8") as stream:
             json.dump(payload, stream, indent=2, ensure_ascii=False)
             stream.write("\n")
-        os.replace(temporary, path)
+        replace_file(temporary, path)
     except BaseException:
         Path(temporary).unlink(missing_ok=True)
         raise
@@ -139,19 +192,48 @@ def _set_nested(values: dict[str, Any], key: str, value: Any) -> None:
 class UserStore:
     """``{"schema_version", "settings": {section: {...}}, "preferences": {...}}``."""
 
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, *, newer_ok: bool = False):
         self.path = Path(path)
         self.settings: dict[str, dict[str, Any]] = {}
         self.preferences: dict[str, Any] = {}
         self.migrated_from: Optional[dict] = None
+        self.newer_ok = newer_ok
+        self.newer_version: Optional[int] = None
+        """The schema of a file written by a newer GIMaP (``newer_ok``): the defaults are used and it is kept."""
         self.reload()
 
     def reload(self) -> None:
-        payload = _read_json_object(self.path) if self.path.is_file() else None
-        if payload is not None and int(payload.get("schema_version", 0)) > SCHEMA_VERSION:
-            raise ValueError(
-                f"{self.path} was written by a newer GIMaP (schema {payload['schema_version']})."
-            )
+        self._damaged = None
+        self._read_failed = False
+        payload = {}
+        try:
+            raw = self.path.read_bytes()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            self._read_failed = True
+        else:
+            try:
+                payload = json.loads(raw.decode("utf-8"))
+                version = payload.get("schema_version", 0) if isinstance(payload, dict) else None
+                if isinstance(version, str) and version.isdecimal():
+                    version = int(version)
+                if type(version) is not int or version < 0:
+                    raise ValueError("Invalid settings format")
+                if version <= SCHEMA_VERSION and any(not isinstance(payload.get(k, {}), dict)
+                                                     for k in ("settings", "preferences")):
+                    raise ValueError("Invalid settings section")
+            except (ValueError, RecursionError):
+                self._damaged = raw
+                payload = {}
+        if int(payload.get("schema_version", 0)) > SCHEMA_VERSION:
+            if not self.newer_ok:
+                raise NewerFileError(
+                    f"{self.path} was written by a newer GIMaP (schema {payload['schema_version']})."
+                )
+            self.newer_version = int(payload["schema_version"])
+            self.read_only = True  # its settings are not ours to replace
+            payload = {}
         payload = payload or {}
         stored_settings = payload.get("settings") if isinstance(payload.get("settings"), dict) else {}
         stored_preferences = (
@@ -164,18 +246,59 @@ class UserStore:
     read_only = False
     """A second GIMaP started while one runs keeps its changes in memory: the first one's file stays as it is."""
 
-    def save(self) -> None:
-        if self.read_only:
+    save_problem: Optional[str] = None
+    """Why the last save wrote nothing (English, a fixed sentence or the system's error), ``None`` after a good save."""
+    on_save_problem = None
+    """Called with ``save_problem`` when a save fails for a new reason: the shell says so in a notice, once."""
+
+    @property
+    def settings_unreadable(self) -> bool:
+        return self._damaged is not None or self._read_failed
+
+    def _preserve_damaged_settings(self) -> None:
+        """Only on a real save. Never replace a file we could not read or that changed since startup."""
+        if self._read_failed:
+            raise OSError(SETTINGS_NOT_READ)
+        if self._damaged is None:
             return
-        payload = {
-            "schema_version": SCHEMA_VERSION,
-            "saved_at": datetime.now(timezone.utc).isoformat(),
-            "settings": self.settings,
-            "preferences": self.preferences,
-        }
-        if self.migrated_from:
-            payload["migrated_from"] = self.migrated_from
-        atomic_write_json(self.path, payload)
+        try:
+            current = self.path.read_bytes()
+        except FileNotFoundError:  # taken away by the user: nothing left to keep
+            self._damaged = None
+            return
+        if current != self._damaged:
+            raise OSError(SETTINGS_CHANGED)
+        prefix = self.path.name + ".damaged-" + datetime.now().strftime("%Y%m%d-%H%M%S-")
+        with tempfile.NamedTemporaryFile(dir=self.path.parent, prefix=prefix, delete=False) as copy:
+            copy.write(self._damaged)
+            copy.flush()
+            os.fsync(copy.fileno())
+        self._damaged = None
+
+    def save(self) -> bool:
+        """``False`` when nothing was written; the reason is in ``save_problem``. Never raises ``OSError``:
+        a setting that cannot be kept must not stop closing the window or the Settings dialog."""
+        if self.read_only:
+            return True
+        try:
+            self._preserve_damaged_settings()
+            payload = {
+                "schema_version": SCHEMA_VERSION,
+                "saved_at": datetime.now(timezone.utc).isoformat(),
+                "settings": self.settings,
+                "preferences": self.preferences,
+            }
+            if self.migrated_from:
+                payload["migrated_from"] = self.migrated_from
+            atomic_write_json(self.path, payload)
+        except OSError as exc:
+            reason = str(exc) or type(exc).__name__
+            if reason != self.save_problem and self.on_save_problem is not None:
+                self.on_save_problem(reason)
+            self.save_problem = reason
+            return False
+        self.save_problem = None
+        return True
 
     def reset_settings(self) -> None:
         self.settings = default_settings()
@@ -189,6 +312,10 @@ class StoreSettingsRepository:
 
     def __init__(self, store: UserStore):
         self.store = store
+
+    @property
+    def read_only(self) -> bool:
+        return self.store.read_only
 
     def get(self, section: str, key: str, default: Any = None) -> Any:
         return _get_nested(self.store.settings.get(section, {}), key, default)

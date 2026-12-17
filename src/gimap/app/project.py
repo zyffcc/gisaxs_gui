@@ -202,6 +202,8 @@ def missing(data: dict, path=None) -> list[str]:
 def _close_curve(page) -> None:
     """Single analysis with no curve: the one of before goes with its fitting range, left-out points, fit and
     solutions (the model stays: the project brings its own), and is not opened again at the next start."""
+    if hasattr(page, "cancel_unit_review"):
+        page.cancel_unit_review()
     close = getattr(page, "close_curve", None)  # the page's own way, when it has one
     if close is not None:
         close()

@@ -59,6 +59,7 @@ class RowFacts:
     """The nominal αi of the frame (grazing incidence), or ``None``."""
     file_time: str = ""
     """When the frame's file was last written (ISO, local time), or empty."""
+    header_checks: tuple = ()
 
     @property
     def incomplete(self) -> bool:
@@ -134,19 +135,44 @@ class SeriesMap:
         not win over a weak line that grows or fades, and a column that happens to scatter little does
         not win over a real change.
         """
+        change, scale = self._change_scores()
+        score = np.abs(change / scale)
+        score = np.where(np.isfinite(score), score, -np.inf)
+        return float(self.x[int(np.argmax(score))]) if np.isfinite(score).any() else float(self.x[self.x.size // 2])
+
+    def _change_scores(self) -> tuple[np.ndarray, np.ndarray]:
+        """Per x: ``(change, noise)``, the mean of the last quarter of the rows minus that of the first (positive
+        where the series grows, NaN without data) and the noise it is measured in (``most_changing_x``)."""
         image = self.image.astype(float)
         quarter = max(1, self.rows // 4)
         with np.errstate(all="ignore"), warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out below
-            change = np.abs(np.nanmean(image[-quarter:], axis=0) - np.nanmean(image[:quarter], axis=0))
+            warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out
+            change = np.nanmean(image[-quarter:], axis=0) - np.nanmean(image[:quarter], axis=0)
             if self.rows >= 4:
                 noise = 1.4826 * np.nanmedian(np.abs(np.diff(image, n=2, axis=0)), axis=0) / math.sqrt(6.0)
             else:
                 noise = np.sqrt(np.abs(np.nanmean(image, axis=0)))
             usual = noise[np.isfinite(noise) & (noise > 0)]
-            score = change / np.maximum(noise, float(np.median(usual)) if usual.size else 1.0)
-        score = np.where(np.isfinite(score), score, -np.inf)
-        return float(self.x[int(np.argmax(score))]) if np.isfinite(score).any() else float(self.x[self.x.size // 2])
+            return change, np.maximum(noise, float(np.median(usual)) if usual.size else 1.0)
+
+    def default_window(self, points: int = 11) -> tuple[float, float]:
+        """An x window of ``points`` grid points where the series changes most (``most_changing_x``), centred on the
+        highest point of the last quarter of the rows nearby: a peak that grows or moves there lies inside it with
+        background on both sides, enough for ``track_peak`` (a background line through two points at each edge)."""
+        x = np.asarray(self.x, dtype=float)
+        if x.size < 2:
+            return float(x[0]) - 0.01, float(x[0]) + 0.01
+        half = max(2, points // 2)
+        index = int(np.argmin(np.abs(x - self.most_changing_x())))
+        near = slice(max(0, index - half), min(x.size, index + half + 1))
+        quarter = max(1, self.rows // 4)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out
+            late = np.nanmean(self.image[-quarter:, near].astype(float), axis=0)
+        if np.isfinite(late).any():
+            index = near.start + int(np.nanargmax(late))
+        low, high = max(0, index - half), min(x.size - 1, index + half)
+        return float(x[low]), float(x[high])
 
     def trace_columns(self, x_value: float, half_width: Optional[float] = None) -> tuple[np.ndarray, str]:
         """``(columns, how)``: the columns a trace over ``x_value ± half_width`` (default: one grid step) averages.
@@ -193,6 +219,11 @@ class PeakTrack:
     """Intensity above the background integrated over x (trapezoids on the x the row has; intensity × x unit)."""
     height: np.ndarray
     """Largest value above the background."""
+    valid_points: np.ndarray
+    """Number of finite intensities per row in the requested window."""
+
+    MIN_POINTS = 5
+    edge_points: int
 
     def table(self) -> list[tuple[str, np.ndarray]]:
         return [("position", self.position), ("fwhm", self.fwhm), ("area", self.area), ("height", self.height)]
@@ -212,13 +243,17 @@ def track_peak(series: SeriesMap, low: float, high: float) -> PeakTrack:
     x = series.x[window]
     rows = series.rows
     position, fwhm, area, height = (np.full(rows, np.nan) for _ in range(4))
-    if x.size < 5:
-        return PeakTrack((low, high), position, fwhm, area, height)
+    counts = np.zeros(rows, dtype=int)
     edge = max(1, min(3, x.size // 5))
+    result = PeakTrack((low, high), position, fwhm, area, height, counts, edge)
+    if x.size < PeakTrack.MIN_POINTS:
+        counts[:] = np.isfinite(series.image[:, window]).sum(axis=1)
+        return result
     for row in range(rows):
         y = series.image[row, window].astype(float)
         finite = np.isfinite(y)
-        if finite.sum() < 5:
+        counts[row] = finite.sum()
+        if counts[row] < PeakTrack.MIN_POINTS:
             continue
         xs, ys = x[finite], y[finite]
         left_x, left_y = float(np.mean(xs[:edge])), float(np.mean(ys[:edge]))
@@ -234,7 +269,7 @@ def track_peak(series: SeriesMap, low: float, high: float) -> PeakTrack:
         position[row], fwhm[row] = centre, MOMENT_WIDTH * spread
         area[row] = float(np.sum(0.5 * (net[1:] + net[:-1]) * np.diff(xs)))  # the x of a map is not evenly spaced
         height[row] = float(net.max())
-    return PeakTrack((low, high), position, fwhm, area, height)
+    return result
 
 
 def _sorted(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

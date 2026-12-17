@@ -13,6 +13,8 @@ POSTERIOR_MCMC_ZH = {
     "{ensembles} ensembles of {walkers} walkers, {steps} steps each in {seconds:.1f} s, acceptance {acceptance:.2f}.":
         "{ensembles} 个系综，每个系综有 {walkers} 个行走者，各走 {steps} 步，用时 {seconds:.1f} 秒，接受率 {acceptance:.2f}。",
     "Could not find finite posterior density for every starting walker": "未能为每个行走者找到后验密度有限的起点",
-    "The data selection changed. The displayed check uses the points selected when it started.":
-        "已更改选取的数据。这里显示的检验使用运行开始时选取的点。",
+    "The data selection changed. Run a new check for the current curve.":
+        "选取的数据已变化。请为当前曲线重新运行检验。",
+    "The fit or model changed. Run a new check for the current fit.":
+        "拟合结果或模型已变化。请为当前拟合重新运行检验。",
 }

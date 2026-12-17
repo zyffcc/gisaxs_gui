@@ -159,7 +159,7 @@ def _page(context):
 
 
 @requires_data
-def test_page_shows_curves_after_opening_a_cbf_with_zero_clicks(tmp_path: Path) -> None:
+def test_page_shows_curves_after_opening_a_cbf_with_zero_clicks(tmp_path: Path, monkeypatch) -> None:
     frame = tmp_path / CBF.name
     shutil.copy2(CBF, frame)
     page = _page(_context(InMemoryInstrumentProfileRepository([_pilatus_profile()])))
@@ -180,6 +180,8 @@ def test_page_shows_curves_after_opening_a_cbf_with_zero_clicks(tmp_path: Path) 
     assert "P03 Pilatus" in page.summary_label.text()
     assert "curves" in page.status_text()
 
+    from PyQt5.QtWidgets import QFileDialog
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_args: str(tmp_path / "gimap_analysis"))
     page.export_current()
     exported = sorted(path.name for path in (tmp_path / "gimap_analysis").iterdir())
     stem = frame.stem
@@ -602,7 +604,9 @@ def test_edit_updates_the_profile_in_use_and_can_delete_it(monkeypatch) -> None:
     assert dialog.delete_button is not None
     dialog.distance_spin.setValue(3000.0)
     dialog.incidence_spin.setValue(0.25)
-    dialog.save_button.click()
+    from tests.test_analyze_geometry_adjustment import save_profile
+
+    save_profile(dialog)
     assert page.tasks.wait(60)
     assert dialog.isVisible()
     edited = profiles.find("P03 Pilatus").geometry
@@ -943,7 +947,8 @@ def test_an_incidence_set_by_hand_is_marked_and_undone_in_one_step(monkeypatch, 
     context = _context(InMemoryInstrumentProfileRepository([_galaxi_profile()]))
     page = _public_page(context)
     assert page.incidence_spin.text() == "αi from profile"  # Qt draws no prefix at the minimum: the name is in the text
-    assert page.incidence_menu.actions() == [page.incidence_reset_action]  # one context menu, reused
+    # one context menu, reused; “Keep αi for This Folder” only while the value is carried over from another folder
+    assert page.incidence_menu.actions() == [page.incidence_reset_action, page.incidence_keep_action]
     page.add_paths([str(frame)])
     _done(page)
     spin = page.incidence_spin

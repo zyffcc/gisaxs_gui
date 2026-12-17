@@ -219,7 +219,7 @@ def test_late_selected_frame_preview_does_not_replace_new_series(tmp_path, monke
         series.preview_tasks.wait()
         assert series.folder == str(new) and series._selected == 0
         assert all(path.startswith(str(new)) for path, _unit in series._preview_curves)
-        assert series.frame_plot.figure_state()["title"] == "1 · run_00001_fit_input.dat"
+        assert series.frame_plot.figure_state()["title"] == "1 · run_00001_fit_input.dat · q read in Å⁻¹, shown in nm⁻¹"
         assert series.view_model.state.current_curve is current
     finally:
         release.set()

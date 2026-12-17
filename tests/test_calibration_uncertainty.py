@@ -117,12 +117,16 @@ def test_the_line_check_reports_the_one_sigma_of_the_candidate_it_chooses(monkey
                                   tilt_refined=True, rot1_sigma_deg=0.03, rot2_sigma_deg=0.04)
     result = CalibrationResult("standard.npy", 1, 0, "", 12.0, 1.0332, None, PIXEL, PIXEL, first, [first, second], "",
                                metadata={"image_shape": [300, 300]})
+    from src.gimap.features.calibration.domain.models import INSUFFICIENT_ARCS
+    first.warnings.append(INSUFFICIENT_ARCS)
     summary = headless.describe_calibration(result)
+    assert summary["insufficient_support"]
     assert summary["alternatives"][0]["uncertainty"]["distance_mm"] == 0.2
     monkeypatch.setattr(headless, "check_lines", lambda *args, **kwargs: {"lines_checked": 3})
     monkeypatch.setattr(headless, "best_by_lines", lambda checks: 1)
     image = DetectorImage(np.ones((300, 300)), None, Path("standard.npy"))
     chosen = headless.with_line_checks(summary, image)
+    assert not chosen["insufficient_support"] and chosen["alternatives"][0]["insufficient_support"]
     assert chosen["distance_mm"] == 1010.0 and chosen["chosen_by"].startswith("line positions")
     assert chosen["uncertainty"] == {"beam_center_px": [0.05, 0.06], "distance_mm": 0.2, "method": "ring jackknife"}
     assert chosen["tilt_uncertainty_deg"] == [0.03, 0.04] and chosen["tilt_refined"] is True

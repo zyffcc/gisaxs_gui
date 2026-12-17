@@ -19,7 +19,7 @@ from PyQt5.QtWidgets import QFileDialog
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import frame_stem, track_peak
-from ..series_texts import TRACE_NO_POINT, halves_words, row_fact
+from ..series_texts import PEAK_NAMES, TRACE_NO_POINT, halves_words, row_fact
 from ..texts import message_text
 
 TABLE_FILTER = "CSV (*.csv)"
@@ -51,6 +51,16 @@ class SeriesExportsMixin:
         self.series_export_trace_action.triggered.connect(lambda: self.export_series_trace_figure())
         self.series_export_trace_data_action.triggered.connect(lambda: self.export_series_trace_table())
         self.series_export_track_action.triggered.connect(lambda: self.export_series_track())
+        self.series_trace_plot.more_button.menu().aboutToShow.connect(self._trace_export_actions)
+
+    def _trace_export_actions(self):
+        # The compact menu is rebuilt on every opening. Share the original actions and their saved destinations.
+        menu = self.series_trace_plot.more_button.menu()
+        menu.addSeparator()
+        menu.addAction(self.series_export_trace_data_action)
+        menu.addAction(self.series_export_trace_action)
+        if self.series_trace_combo.currentData() in PEAK_NAMES:
+            menu.addAction(self.series_export_track_action)
 
     def _series_halves(self) -> str:
         series = self._series_map
@@ -120,6 +130,8 @@ class SeriesExportsMixin:
                                          name=f"{name}.png" if name else None)
         state = plot.figure_state()
         curves = state.pop("curves")
+        if plot is self.series_trace_plot and self.series_trace_combo.currentData() in PEAK_NAMES:
+            state["show_points"] = [len(y) == 1 or not np.isfinite(y).all() for _, _, y in curves]
         return self._series_saved(lambda target: self.view_model.save_curves_figure(target, curves, **state), path,
                                   "Could not save the plot: {error}")
 
@@ -156,6 +168,10 @@ class SeriesExportsMixin:
         return f"trace_{self.series_trace_combo.currentData() or 'intensity'}"
 
     def export_series_trace_figure(self, path: Optional[Path] = None) -> Optional[Path]:
+        if self._series_map is not None and self.series_trace_combo.currentData() in PEAK_NAMES:
+            if not self.series_trace_plot.has_curves():
+                self._status(tr(self.series_trace_plot.empty_overlay.text), "warning")
+                return None
         return self._series_figure(self.series_trace_plot, self._series_trace_suffix(), path)
 
     def export_series_trace_table(self, path: Optional[Path] = None) -> Optional[Path]:
@@ -168,9 +184,13 @@ class SeriesExportsMixin:
             self._status(tr(TRACE_NO_POINT), "warning")
             return None
         kind, values, words = found
+        if kind in PEAK_NAMES and not np.isfinite(values).any():
+            self._status(self._peak_empty_text(self._series_track), "warning")
+            return None
+        track = self._series_track if kind in PEAK_NAMES else None
         path = path or self._series_path("Export the Trace", f"{self._series_trace_suffix()}.csv", TABLE_FILTER)
         return self._series_saved(
-            lambda target: self.view_model.write_series_trace(series, kind, values, target, what=words), path,
+            lambda target: self.view_model.write_series_trace(series, kind, values, target, what=words, track=track), path,
             "Could not export the trace: {error}")
 
     def export_series_track(self, path: Optional[Path] = None) -> Optional[Path]:
@@ -178,8 +198,12 @@ class SeriesExportsMixin:
         series = self._series_map
         if series is None or not hasattr(self, "_series_q"):
             return None
-        path = path or self._series_path("Export Peak Table", "peaks.csv", TABLE_FILTER)
         track = track_peak(series, *self._series_q)
+        empty = self._peak_empty_text(track)
+        if empty:
+            self._status(empty, "warning")
+            return None
+        path = path or self._series_path("Export Peak Table", "peaks.csv", TABLE_FILTER)
         return self._series_saved(lambda target: self.view_model.export_series_track(series, track, target), path,
                                   "Could not export the peak table: {error}")
 

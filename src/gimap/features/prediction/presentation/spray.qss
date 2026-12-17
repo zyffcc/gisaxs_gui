@@ -31,6 +31,7 @@ QLabel[sprayChip="true"][state="busy"] {
     border-color: @info_border@;
 }
 
+QPushButton[sprayChip="true"][state="warn"]:!hover,
 QLabel[sprayChip="true"][state="warn"] {
     color: @warning@;
     background: @warning_soft@;

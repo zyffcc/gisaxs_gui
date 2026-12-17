@@ -10,6 +10,18 @@ from pathlib import Path
 import pytest
 
 
+_TEST_HOME: Path | None = None
+
+
+def pytest_unconfigure(config) -> None:
+    """The run's user folder goes with the run (thousands of runs would otherwise stay in the temporary folder)."""
+    del config
+    if _TEST_HOME is not None and os.environ.get("GIMAP_HOME") == str(_TEST_HOME):
+        import shutil
+
+        shutil.rmtree(_TEST_HOME, ignore_errors=True)
+
+
 def pytest_configure(config) -> None:
     """Never touch the real user data folder: every test run gets its own.
 
@@ -17,7 +29,8 @@ def pytest_configure(config) -> None:
     of a paint deleted Qt objects of earlier tests and crashed the suite with an access violation (as main.py
     collects on a timer for the same reason)."""
     del config
-    home = Path(tempfile.mkdtemp(prefix="gimap-test-home-"))
+    global _TEST_HOME
+    home = _TEST_HOME = Path(tempfile.mkdtemp(prefix="gimap-test-home-"))
     _seed_empty_user_store(home)
     os.environ["GIMAP_HOME"] = str(home)
     gc.disable()
@@ -81,6 +94,9 @@ def qt_application():
     from PyQt5.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication([])
+    from src.gimap.app.presentation.components.numeric_inputs import prepare_number_fields
+
+    prepare_number_fields()  # as the launcher: a decimal point, typing replaces a placeholder word
     if sys.platform == "win32":
         fonts = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
         families = set(QFontDatabase().families())

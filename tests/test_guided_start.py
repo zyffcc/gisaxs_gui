@@ -35,6 +35,22 @@ def test_the_start_page_asks_what_you_want_to_know() -> None:
     assert opened == [True] and dropped == [["C:/data/frame_00001_m01.nxs"]]
 
 
+def test_start_page_separates_file_conversion_from_exporting_a_folder(qt_application) -> None:
+    page = HomePage()
+    used = []
+    page.convertRequested.connect(lambda: used.append("convert"))
+    page.batchRequested.connect(lambda: used.append("batch"))
+    page.resize(620, 630)
+    page.show()
+    qt_application.processEvents()
+    assert "Convert" in page.convert_button.text() and "Folder" in page.batch_button.text()
+    assert page.scroll_area.horizontalScrollBar().maximum() == 0
+    page.convert_button.click()
+    page.batch_button.click()
+    assert used == ["convert", "batch"]
+    page.close()
+
+
 def _attach(page, guided) -> None:
     """Wire the automatic analysis into the workspace the way the main window does."""
     from src.gimap.app.main_window import _automatic_outcome
@@ -62,16 +78,21 @@ def test_one_click_gives_results_with_their_evidence_without_any_model(analyze) 
     _wait(lambda: guided.report is not None, 120)
     report = guided.report
     assert report["ok"] and report["procedure"] == "giwaxs"
-    assert {item["item"] for item in report["needs_attention"]} == {"pole figure", "orientation factor"}
+    assert {item["item"] for item in report["needs_attention"]} == {"refraction"}
     assert page.step_rail.state("results") == "ok" and page.current_right() == "results"
     # The status during the run says what is done in words, never "find_peaks: …".
     assert progress and all("_" not in line.split(" — ")[0] for line in progress), progress
     assert any(line.startswith("Finding the peaks of I(q) — ") for line in progress), progress
     points = len(report["needs_attention"])
     assert guided.status_label.text() == f"Done — see the Results tab. {points} point(s) to check there."
+    # The film's αc is offered, not asked: the results stand without it.
+    assert set(guided.question_fields) == {"critical_angle_deg"}
+    assert guided.questions.title_label.text().startswith("Optional: the results stand without these")
     results = guided.results
     badge = results.findChildren(QLabel)[0]
-    assert badge.text().startswith("GIWAXS — ") and badge.property("gimapRole") == "success" and not badge.styleSheet()
+    flagged = sum(bool(peak.get("flags") or peak.get("caveat")) for peak in report["peaks"])
+    assert badge.text().startswith("GIWAXS — ") and f"({flagged} with a warning)" in badge.text()
+    assert badge.property("gimapRole") == ("warning" if flagged else "success") and not badge.styleSheet()
     # Nothing in the Results tab asks for more width than a narrow panel has (the q map shrinks with it).
     assert results.minimumSizeHint().width() <= 360, results.minimumSizeHint()
     peaks = results.peak_table
@@ -87,7 +108,8 @@ def test_one_click_gives_results_with_their_evidence_without_any_model(analyze) 
     labels = [item.text() for item in results.findChildren(QLabel)]
     assert "q, FWHM in Å⁻¹ · d in Å · L in nm (Scherrer, a lower bound)" in labels  # the units, one line
     assert not any(text.startswith(("Sizes are Scherrer", "The analysed rings")) for text in labels)
-    peaks_title = next(item for item in results.findChildren(QLabel) if item.text() == "Peaks")
+    peaks_title = next(item for item in results.findChildren(QLabel)  # the table's heading (the answer has a row too)
+                       if item.text() == "Peaks" and item.property("gimapInspectorTitle"))
     assert peaks_title.toolTip().startswith("To index the measured peaks, add candidate phases in Phases")
     assert "GIWAXS" in results.report_view.toPlainText()
     # Each peak can be seen on the map, and every column says how it was obtained.
@@ -191,7 +213,8 @@ def test_ring_coverage_warning_depends_on_the_range_even_for_a_determined_pole_f
     limits[1] = .151
     text, _ = ring_summary(ring)
     headline = text.splitlines()[0]
-    assert "not determined by the measured χ range" in headline and "[0.100, 0.151]" in headline
+    assert headline.endswith("f lies between 0.10 and 0.15 (systematic range): the measured χ range does not fix it "
+                             "more closely.")
     assert "f_iso = 0.0300" in text and "Pole fit not determined" not in text
 
 
@@ -228,12 +251,12 @@ def test_only_questions_with_a_field_are_called_questions() -> None:
     assert list(guided.question_fields) == ["incidence_deg"] and not guided.questions.isHidden()
     assert guided.status_label.text() == "Done — see the Results tab. 1 question(s) below."
     texts = [item.text() for item in guided.results.findChildren(QLabel)]
-    assert texts[0].startswith("GIWAXS — 0 peaks (0 reliable), 0 rings analysed. 1 question(s) in the Results step.")
+    assert texts[0].startswith("GIWAXS — 0 peaks (0 with a warning) · 0 rings analysed. 1 question(s) in the Results step.")
     assert "Result summary" in texts and "Checks" in texts
     assert "Beam centre: The axis is 25 px off." in texts
     # Advice alone (no field to fill in) is a point to check, not a question.
     advice = dict(report, needs_attention=report["needs_attention"][1:])
-    assert automatic_outcome(advice) == ("ok", "GIWAXS — 0 peaks (0 reliable), 0 rings analysed; 1 point(s) to check.")
+    assert automatic_outcome(advice) == ("ok", "GIWAXS — 0 peaks (0 with a warning) · 0 rings analysed; 1 point(s) to check.")
     guided._finished(advice)
     assert not guided.question_fields and guided.questions.isHidden()
     assert guided.status_label.text() == "Done — see the Results tab. 1 point(s) to check there."
@@ -412,6 +435,13 @@ def test_questions_only_a_person_can_answer_become_fields(tmp_path: Path) -> Non
     _wait(lambda: guided.report is not None, 120)
     first = guided.report
     assert not first["ok"]  # a TIFF has neither energy nor pixel size
+    # The standard is in another folder. Nothing is fitted until the person confirms it.
+    assert set(guided.question_fields) == {"calibration"}
+    assert not guided.question_fields["calibration"].text()
+    standard = str(root / "calib" / "AgBH_00001.tif")
+    guided.question_fields["calibration"].setText(standard)
+    guided.again_button.click()
+    _wait(lambda: not guided._busy(), 120)
     asked = set(guided.question_fields)
     assert "energy_kev" in asked and guided.questions.isVisibleTo(page)
     assert page.current_step() == "results" and page.step_rail.state("results") == "warn"
@@ -428,7 +458,7 @@ def test_questions_only_a_person_can_answer_become_fields(tmp_path: Path) -> Non
     _wait(lambda: guided.report is not None, 120)
     third = guided.report
     assert third["ok"] and third["needs_attention"] == [] and not guided.questions.isVisibleTo(page)
-    assert guided._answers == {"energy_kev": "12.3984", "pixel_size_um": "100"}  # every earlier answer was kept
+    assert guided._answers == {"calibration": standard, "energy_kev": "12.3984", "pixel_size_um": "100"}  # every earlier answer was kept
     assert second is not third and guided.options().energy_kev == 12.3984
     page.tasks.wait(60)
     window.close()
@@ -535,3 +565,39 @@ def test_series_peak_positions_keep_their_own_errors_and_long_changes_stay_besid
     assert "shifted +0.0064 Å⁻¹ (+0.79%) from 0.81234(81)" in series_markdown(start, end)
     del first["fit"]
     assert "shifted +0.0064 Å⁻¹ (+0.8%) from 0.812" in series_markdown(start, end)
+
+
+def test_empty_results_offer_the_normal_run_only_when_panels_are_hidden(analyze):
+    window, page, _ = analyze
+    guided = GuidedAnalysis(page.automation, parent=page)
+    page.add_result_panel(guided.progress_panel)
+    page.add_result_panel(guided.results)
+    calls = []
+    page.set_automatic_analysis(run=lambda: calls.append(page.incidence_spin.value()), find_geometry=lambda: None)
+    window.show()
+    page.show_right("results")
+    app = _app()
+    app.processEvents()
+    empty = page.results_panel_empty
+    assert empty.isVisible()
+    assert "peak" in empty.message_label.text().lower()
+    assert empty.action_button.isEnabled() and empty.action_button.isVisible()
+    page.incidence_spin.lineEdit().setText("0.075")
+    page.incidence_spin.lineEdit().setModified(True)
+    empty.action_button.click()
+    assert calls == [0.075]
+    page.run_pipeline_button.setEnabled(False)
+    assert not empty.action_button.isEnabled()
+    page.run_pipeline_button.setEnabled(True)
+    guided.progress_panel.start("Running")
+    assert empty.isHidden()
+    guided.progress_panel.finish(None, failed="no frame")
+    assert empty.isHidden()
+    guided.progress_panel.dismiss()
+    assert not empty.isHidden()
+    guided.results.show()
+    assert empty.isHidden()
+    guided.results.hide()
+    assert not empty.isHidden()
+    page.clear_files()
+    assert not empty.action_button.isEnabled()

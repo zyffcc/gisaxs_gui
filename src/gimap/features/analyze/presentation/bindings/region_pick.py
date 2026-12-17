@@ -144,7 +144,16 @@ class RegionPickMixin:
         if view == VIEW_CAKE:
             q, chi = x, y
         elif view == VIEW_Q_MAP:
-            q, chi = math.hypot(x, y), math.degrees(math.atan2(x, y))
+            if self._transmission_regions():
+                k = 2 * math.pi / analysis.geometry.wavelength_angstrom
+                upper = analysis.reduction.markers.get("radial_bins", {}).get("q_range", (0, 0))[1]
+                if upper > math.sqrt(2) * k or math.hypot(x, y) > k:
+                    self._status(tr("Choose the point on the detector or cake to resolve its q."), "warning")
+                    return
+                q = 2 * k * math.sin(0.5 * math.asin(math.hypot(x, y) / k))
+                chi = math.degrees(math.atan2(y, x))
+            else:
+                q, chi = math.hypot(x, y), math.degrees(math.atan2(x, y))
         else:
             try:
                 q, chi = self.view_model.region_at_pixel(analysis, x, y)
@@ -168,7 +177,7 @@ class RegionPickMixin:
             q = float(q_from_two_theta(x, analysis.geometry.wavelength_angstrom))
         self.shape_layer.cancel_drawing()
         if q > 0:
-            self._place_region(RING, q, 45.0, chi_band=(0.0, 90.0))
+            self._place_region(RING, q, 45.0, chi_band=(0.0, 180.0 if self._transmission_regions() else 90.0))
 
     def _place_region(self, kind: str, q: float, chi: float, *, chi_band=None) -> None:
         analysis = self.view_model.state.analysis
@@ -183,7 +192,9 @@ class RegionPickMixin:
         )
 
     def _region_picked(self, pick) -> None:
-        region = replace(pick.region, name=pick_name(pick))
+        # A picked direction can change in the editor. Keep the angles in the live range, not a stale file name.
+        name = f"Region {len(self.view_model.state.giwaxs.regions) + 1}" if pick.region.transmission else pick_name(pick)
+        region = replace(pick.region, name=name)
         index = self.view_model.add_region(region)
         self._pending_region_key = region_key(index)
         self.run_analysis()
@@ -219,12 +230,13 @@ class RegionPickMixin:
             return
         (q0, c0), (q1, c1) = points
         q_low, q_high = sorted((max(0.0, q0), max(0.0, q1)))
-        c_low, c_high = sorted((max(-90.0, min(90.0, c0)), max(-90.0, min(90.0, c1))))
-        both = c_low >= 0 or c_high <= 0
+        end = 180. if self._transmission_regions() else 90.
+        c_low, c_high = sorted(max(-end, min(end, c)) for c in (c0, c1))
+        both = not self._transmission_regions() and (c_low >= 0 or c_high <= 0)
         chi_range = tuple(sorted((abs(c_low), abs(c_high)))) if both else (c_low, c_high)
         name = f"Region {len(self.view_model.state.giwaxs.regions) + 1}"
         try:
-            region = CutRegion(name, (q_low, q_high), chi_range, both)
+            region = CutRegion(name, (q_low, q_high), chi_range, both, self._transmission_regions())
         except ValueError as exc:
             self._status(message_text(exc), "warning")
             return

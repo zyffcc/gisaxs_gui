@@ -1,6 +1,59 @@
 """Chinese for the Series tab of Analyze: the map, its axes and views, the cut of a series, its exports."""
 
 SERIES_MAP_ZH = {
+    "Remove frame": "移除所选帧",
+    "Remove the selected frame from this list. The file stays on disk.": "只从列表移除所选帧，保留原文件。",
+    "Sum 1 frame": "求和 1 帧",
+    "Keep all": "不抽样",
+    "Keep 1 in": "抽样 1/",
+    "Sample after summing. Keep 1 in 2 takes groups 1, 3, 5… Set 1 to keep all groups.":
+        "先求和再抽样。抽样 1/2 保留第 1、3、5…组，设为 1 保留全部。",
+    "Add consecutive frames before sampling. This also sets Sum in Data and Batch Export.":
+        "先将相邻帧相加，再抽样。与数据和批量导出的求和设置同步。",
+    "Next map keeps {count} of {total} sums. Set 1 to keep all groups.":
+        "下次生成热图只保留 {total} 组求和中的 {count} 组。抽样设为 1 可保留全部。",
+    "Next map keeps {count} of {total} frames, without summing.":
+        "下次生成热图只从 {total} 帧中抽取 {count} 帧，不求和。",
+    "A map needs at least two rows.": "热图至少需要两行。",
+    "File removed. Build Map again to regroup the remaining frames.": "已移除文件。请重新生成热图，按剩余帧重新分组。",
+    "Range of {axis}: {low} – {high}": "{axis} 范围为 {low} 至 {high}",
+    "Window…": "设置窗口…",
+    "Peak window": "峰窗口",
+    "Lower edge": "下界",
+    "Upper edge": "上界",
+    "Set both edges of the peak window for all frames": "为所有帧设置同一峰窗口的上下界",
+    "Log axes and trace exports": "对数坐标与轨迹导出",
+    "Use the same window for every frame. Include one peak and background on both sides. "
+    "The straight background joins the two edge averages. Edges on a peak can reduce its measured height.":
+        "所有帧共用一个窗口。请包含一个峰和两侧的背景。用两端均值连成的直线扣背景，边界落在峰上会低估峰高。",
+    "Straight background through the mean of {n} usable points at each end. "
+    "Edges on a peak can reduce its measured height.":
+        "两端各取 {n} 个有效点的均值，连成直线扣背景。边界落在峰上会低估峰高。",
+    "Enter two numbers with the lower edge first.": "请输入两个数，下界须小于上界。",
+    "{n} grid points. Each frame needs at least {minimum} usable points.":
+        "窗口内有 {n} 个网格点，每帧至少需要 {minimum} 个有效点。",
+    "The map changed. Check the peak window again.": "热图已变化，请重新核对峰窗口。",
+    "No peak values. At most {n} usable points per frame. Widen the window to include at least {minimum}.":
+        "每帧最多 {n} 个有效点，无法计算峰值。请点“设置窗口…”加宽到至少 {minimum} 个有效点。",
+    "No peak above background in usable frames. Move the window over one peak.":
+        "点数足够的帧中没有高于背景的峰。请将窗口移到一个峰上。",
+    "Peak in {low}–{high} · {n}/{total} frames": "{low}–{high} 内的峰 · {n}/{total} 帧",
+    "Peak in {low}–{high}, where the last frames change most · {n}/{total} frames":
+        "{low}–{high} 内的峰（最后几帧变化最大处）· {n}/{total} 帧",
+    "The peak window is where the last frames change most. A peak that moves: set a window over its whole path "
+    "(Window… or drag on the map), with one peak and background on both sides.":
+        "峰窗口默认在最后几帧变化最大的地方。峰会移动时，请把窗口设在它走过的整段上（设置窗口…，或在热图上拖动），"
+        "窗口里只含一个峰，两侧留出背景。",
+    "Fixed window · Mean I at {axis} = {centre} ± {half}": "固定窗口 · {axis} = {centre} ± {half} 内的平均强度",
+    "Frame {n} in this file uses _frame{index} in exported names.": "该文件中的第 {n} 帧在导出文件名中写作 _frame{index}。",
+    "Map frame {n}": "热图选中第 {n} 帧",
+    "Map sum from {n} × {count}": "热图从第 {n} 帧起合计 {count} 帧",
+    "No image": "无原图",
+    "Image outside map": "主图不在热图中",
+    "Image sum from {n} × {count}": "主图从第 {n} 帧起合计 {count} 帧",
+    "Image frame {n}": "主图第 {n} 帧",
+    "Show frame {n}": "显示第 {n} 帧",
+    "Open selection": "打开选中项",
     "This map uses batch series corrections. Watching cannot append uncorrected frames: "
     "Build Map again or rerun Batch Export with the same corrections.":
         "此热图使用了批量序列校正。监视时不能加入未校正的帧：请重新生成热图，或用相同校正重新运行批量导出。",
@@ -8,6 +61,10 @@ SERIES_MAP_ZH = {
     "Could not append {name} to the Series map: {error}": "无法将 {name} 加入序列热图：{error}",
     # -- one cut for a series (analyze/presentation/frames_model.py: ``series_cut_text``) ---------------------------
     "horizontal cut: rows {low}–{high} for every frame": "水平切线：每一帧都取第 {low}–{high} 行",
+    "horizontal cut: rows {low}–{high}, the Yoneda band of this frame, for every frame":
+        "水平切线：每一帧都取第 {low}–{high} 行，即这一帧的 Yoneda 带",
+    "horizontal cut: rows {low}–{high}, just above the sample horizon (no Yoneda band found), for every frame":
+        "水平切线：每一帧都取第 {low}–{high} 行，紧贴样品水平线上方（没有找到 Yoneda 带）",
     "horizontal cut: found again in each frame": "水平切线：在每一帧里重新找",
     "I(χ) ring: q {low}–{high} Å⁻¹ for every frame": "I(χ) 的环：每一帧都取 q {low}–{high} Å⁻¹",
     "I(χ) ring: the strongest ring of each frame": "I(χ) 的环：每一帧各取自己最强的环",
@@ -46,8 +103,7 @@ SERIES_MAP_ZH = {
     "each row the sum of {n} frames; the last row sums only {last} of {n} frames":
         "每行是 {n} 帧之和；最后一行只有 {n} 帧中的 {last} 帧",
     "time from the frames' time stamps": "时间取自各帧的时间戳",
-    "time from the files' modification times (they agree with the header time stamps)":
-        "时间取自各文件的修改时间（与文件头的时间戳相符）",
+    "time estimated from file modification times": "时间由文件修改时间估算",
     "time = frame × exposure": "时间 = 帧号 × 曝光时间",
     "{axis} > 0 half": "{axis} > 0 半边",
     "{axis} < 0 half": "{axis} < 0 半边",
@@ -68,6 +124,13 @@ SERIES_MAP_ZH = {
     "What the frame axis of the map and of the traces counts in: the number of the frame (in its file, "
     "or in the list), or the time since the first row when the frames carry one":
         "热图和随帧变化曲线的帧轴按什么计数：帧号（文件内的帧号，或在列表中的序号），或自第一行起的时间（帧带有时间信息时）",
+    "Frame order only · time intervals unknown": "仅按帧号排列 · 时间间隔未知",
+    "No reliable time intervals. Use frame numbers and check the acquisition log before calculating rates.":
+        "时间间隔无法核实，已采用帧号。计算速率前请核对采集日志。",
+    "Estimated from file modification times. Check the original times before calculating rates.":
+        "时间由文件修改时间估算。计算速率前请核对原始采集时间。",
+    "Some frames share a timestamp. Their individual time intervals are unknown.":
+        "多帧共用时间戳，无法确定这些帧之间的时间间隔。",
     "The frames of this map carry no time (no time stamp per frame, no exposure time of one file).":
         "这张热图的帧没有时间信息（没有逐帧的时间戳，也不是同一文件里带曝光时间的帧）。",
 
@@ -99,8 +162,8 @@ SERIES_MAP_ZH = {
         "在什么范围内寻找阶段和异常帧：热图的全部 x，或只是热图当前显示的 x 范围（缩放热图，阶段随之更新）",
     "Show the picked frame's image": "同时显示所选帧的图像",
     "Picking a row of the map also shows that frame in Analyze (its image and curves); a large frame takes "
-    "a moment to read. Off: Open shows it.":
-        "在热图上选中一行时，也在分析页显示这一帧（图像和曲线）；大的帧需要一点时间读取。不勾选：点“打开”才显示。",
+    "a moment to read. Otherwise use the button above the map.":
+        "在热图上选中一行时，也在分析页显示这一帧（图像和曲线）；大的帧需要一点时间读取。未勾选时，用热图上方的按钮显示原图。",
     "Wide": "加宽",
     "More room for this tab: the image beside it shrinks to its least width, so the map and both plots can "
     "be seen together. Click again for the image.":
@@ -114,9 +177,9 @@ SERIES_MAP_ZH = {
 
     # -- after the review: rows that are sums, a frame range, the time of a file, an empty window --------------------
     "{rows} rows (sums of {n} frames) × {points} points. Click or drag the horizontal band to pick a row, drag "
-    "the vertical band (and its edges) to pick a {axis} window; Open shows the row's frames in Analyze.":
+    "the vertical band (and its edges) to pick a {axis} window; Open selection shows the row's frames in Analyze.":
         "{rows} 行（每行 {n} 帧之和）× {points} 个点。点击或拖动水平带选择一行，拖动竖直带（及其边缘）选择 {axis} 窗口；"
-        "“打开”在分析页显示这一行的帧。",
+        "“打开选中项”在分析页显示这一行的帧。",
     "Series map: {n} rows (sums of {group} frames) of {curve}": "序列热图：{curve}，{n} 行（每行 {group} 帧之和）",
     "Series map: {n} rows (sums of {group} frames) of {curve}; {failed} failed: {names}":
         "序列热图：{curve}，{n} 行（每行 {group} 帧之和）；{failed} 行失败：{names}",
@@ -135,9 +198,9 @@ SERIES_MAP_ZH = {
     "In the x window of the vertical band, for every frame: the mean intensity, or the peak found there "
     "above a straight background — its centroid, its moment width (2.355 × the standard deviation inside "
     "the window: the FWHM of a Gaussian peak, larger for a wider window), its area and its height. "
-    "A fitted FWHM with its error: Batch Export ▸ Fit ▸ Peaks.":
+    "These carry no uncertainty; a fitted position and FWHM with their errors: Batch Export ▸ Fit ▸ Peaks.":
         "在竖直带的 x 窗口内，对每一帧：平均强度，或其中直线背景之上的峰——质心位置、矩宽度（窗口内标准差的 2.355 倍："
-        "对高斯峰就是 FWHM，窗口越宽它越大）、面积和峰高。带误差的拟合 FWHM：批量导出 ▸ 拟合 ▸ 峰。",
+        "对高斯峰就是 FWHM，窗口越宽它越大）、面积和峰高。这些值没有不确定度；带误差的拟合位置和 FWHM：批量导出 ▸ 拟合 ▸ 峰。",
     "CSV: frame, file, and the peak in the x window — centroid position, moment width (2.355 σ), area and height":
         "CSV：帧、文件，以及 x 窗口内的峰——质心位置、矩宽度（2.355 σ）、面积和峰高",
 
@@ -188,6 +251,8 @@ SERIES_MAP_ZH = {
     "the map is drawn.":
         "在热图上标出运行中的事件（喷涂脉冲、快门打开）：一个 CSV 表，含时间列（utc、time 或 timestamp；ISO 时间），"
         "可另有标签列。运行中不断增长的文件在每次重画热图时重新读取。",
+    "No measured point here": "这里没有测量点",
+    "Non-positive value hidden on log scale": "对数显示已隐藏非正值",
 }
 
 __all__ = ["SERIES_MAP_ZH"]

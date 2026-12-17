@@ -83,8 +83,8 @@ class FrameListingModel(QStringListModel):
         span, offset = self.location(index.row())
         path, indices, name, count, tip = self.spans[span]
         frame = indices[offset]
-        if role == Qt.DisplayRole:
-            return trf(FRAME_ROW, name=name, frame=frame + 1, total=count) if count > 1 else name
+        if role == Qt.DisplayRole:  # (plain str: Qt shows a str subclass such as trf's as nothing)
+            return str(trf(FRAME_ROW, name=name, frame=frame + 1, total=count)) if count > 1 else str(name)
         if role == Qt.ToolTipRole:
             return f"{tip}\n" + trf(FRAME_DETAIL, frame=frame + 1, total=count)
         if role == Qt.UserRole:

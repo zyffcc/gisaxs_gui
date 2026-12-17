@@ -18,6 +18,10 @@ from src.gimap.app.presentation.components.sections import AdvancedSection
 
 from ..pixel_coordinates import PIXEL_NOTE
 
+DIRECTION_TIP = ("Which way the reflected beam leaves the sample: up for a sample facing up (the usual set-up), down "
+                 "for one facing down. Without detector rotations, up puts the reflection above the direct beam in "
+                 "the image, row 0 at the top.")
+
 
 class XrrSeriesDialogView:
     def setupUi(self, dialog) -> None:
@@ -123,6 +127,14 @@ class XrrSeriesDialogView:
         self.angle_mode_combo.setObjectName("xrrAngleModeCombo")
         self.angle_mode_combo.setToolTip(theta_note)
         self.angle_mode_combo.addItems(["Linear start + step", "NXS motor dataset"])
+        self.motor_choices = SafeWheelComboBox(self.angle_section.content)
+        self.motor_choices.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.motor_choices.setMinimumContentsLength(12)
+        self.motor_choices.hide()
+        self.motor_hint = QtWidgets.QLabel(self.angle_section.content)
+        self.motor_hint.setWordWrap(True)
+        self.motor_hint.setProperty("gimapMeta", True)
+        self.motor_hint.hide()
         self.theta_start_spin = self._double(0.0, -10.0, 10.0, 5, 0.01)
         self.theta_start_spin.setObjectName("xrrThetaStartSpin")
         self.theta_step_spin = self._double(0.01, -10.0, 10.0, 6, 0.001)
@@ -131,6 +143,8 @@ class XrrSeriesDialogView:
         self.angle_dataset_edit.setObjectName("xrrAngleDatasetEdit")
         self.angle_dataset_edit.setPlaceholderText("/entry/sample/transformations/omega")
         form.addRow("Angle source", self.angle_mode_combo)
+        form.addRow(self.motor_choices)
+        form.addRow(self.motor_hint)
         form.addRow("Theta start (°)", self.theta_start_spin)
         form.addRow("Theta step (°)", self.theta_step_spin)
         form.addRow("NXS dataset", self.angle_dataset_edit)
@@ -179,6 +193,8 @@ class XrrSeriesDialogView:
             spin.setToolTip(PIXEL_NOTE)
             self.geometry_field_labels[key].setToolTip(PIXEL_NOTE)
         form.addRow("Reflection direction", self.direction_combo)
+        self.direction_combo.setToolTip(DIRECTION_TIP)
+        form.labelForField(self.direction_combo).setToolTip(DIRECTION_TIP)
         self.geometry_section.add_layout(form)
         self.rotation_section = AdvancedSection("Detector rotations", "pyFAI rotations in degrees. "
                                                "Check these values for a tilted or rolled detector.",
@@ -288,12 +304,17 @@ class XrrSeriesDialogView:
         self.log_y_check = QtWidgets.QCheckBox("Log intensity", self.curve_panel.content)
         self.log_y_check.setChecked(True)
         self.curve_panel.add_toolbar_widget(self.log_y_check)
+        self.log_note = QtWidgets.QLabel(self.curve_panel.content)
+        self.log_note.setWordWrap(True)
+        self.log_note.hide()
+        self.curve_panel.add_toolbar_widget(self.log_note)
         self.results_table = ResultTable(
             ("#", "Theta (°)", "qz (Å⁻¹)", "Intensity", "ROI x", "ROI y", "Pixels"),
             self.curve_splitter,
             empty_message="No extracted points",
         )
         self.results_table.setObjectName("xrrResultsTable")
+        self.results_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeToContents)
         self.curve_splitter.addWidget(self.curve_panel)
         self.curve_splitter.addWidget(self.results_table)
         self.curve_splitter.setSizes([480, 220])
@@ -332,7 +353,8 @@ class XrrSeriesDialogView:
         dialog.setTabOrder(self.source_kind_combo, self.pattern_edit)
         dialog.setTabOrder(self.pattern_edit, self.inspect_button)
         dialog.setTabOrder(self.inspect_button, self.angle_mode_combo)
-        dialog.setTabOrder(self.angle_mode_combo, self.theta_start_spin)
+        dialog.setTabOrder(self.angle_mode_combo, self.motor_choices)
+        dialog.setTabOrder(self.motor_choices, self.theta_start_spin)
         dialog.setTabOrder(self.theta_start_spin, self.theta_step_spin)
         dialog.setTabOrder(self.theta_step_spin, self.angle_dataset_edit)
         dialog.setTabOrder(self.angle_dataset_edit, self.distance_spin)

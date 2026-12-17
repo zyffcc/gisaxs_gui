@@ -16,6 +16,8 @@ from typing import Optional, List, Tuple
 import numpy as np
 from scipy.signal import savgol_filter
 
+from src.gimap.shared.peak_tables import reject_peak_table
+
 
 # ---------- Public data types ----------
 
@@ -140,6 +142,7 @@ def load_xy_any(path: str, options: LoadOptions = LoadOptions()) -> XYData:
     """
     text = _read_text(path, options.encodings_try)
     lines = text.splitlines()
+    reject_peak_table(lines)
 
     start_idx, delim = _detect_start_and_delim(lines, options.comment_prefixes)
     treat_comma_decimal = delim != ","  # allow "1,23" as 1.23 when not CSV

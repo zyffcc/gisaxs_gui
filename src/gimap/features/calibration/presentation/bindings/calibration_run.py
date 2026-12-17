@@ -34,7 +34,7 @@ class CalibrationRunMixin:
     def start_calibration(self) -> None:
         if self.image is None or (self._cal_thread is not None and self._cal_thread.isRunning()):
             return
-        if not self.energy_ready():  # never a made-up energy: the line under the field says what is missing
+        if not self.energy_ready() or not self._pixels_ready():
             return
         try:
             options = {
@@ -48,6 +48,7 @@ class CalibrationRunMixin:
                 "tilt": self.run_tilt_mode(),
                 "rot3_deg": self.rot3_spin.value(),
                 "energy_source": self.run_energy_source(),
+                "pixel_size_source": self.run_pixel_source(),
             }
         except ValueError as exc:
             QMessageBox.warning(self, tr("Calibration Input"), tr(str(exc)))
@@ -98,13 +99,28 @@ class CalibrationRunMixin:
         self._show_candidate(result.selected_candidate)
         self._set_running(False)
 
-    def _show_fit_status(self) -> None:
-        candidate = self.result.selected_candidate
+    def _show_fit_status(self, candidate=None) -> None:
+        candidate = candidate or self.result.selected_candidate
+        if candidate.manually_adjusted:
+            self._fit_status = (tr("Manual geometry · Unverified. Apply or export before leaving manual mode.")
+                                if self.manual_group.isChecked() else tr("Manual geometry · Unverified."))
+            self.job_status.STATE_TEXT["idle"] = "Unverified"
+            self.job_status.set_state("idle", self._fit_status, progress=0.0)
+            return
+        if candidate.insufficient_support:
+            self._fit_status = tr(candidate.warnings[0])
+            self.job_status.STATE_TEXT["idle"] = "Unverified"
+            self.job_status.set_state("idle", self._fit_status, progress=0.)
+            return
         summary = trf("Matched rings: {n}. Confidence: {level}.", n=candidate.matched_ring_count,
                       level=tr(candidate.confidence))
         note = "⚠ " + tr(candidate.warnings[0]) if candidate.warnings else tr("Check the ring overlay before Apply.")
         self._fit_status = f"{summary} {note}"
-        self.job_status.set_state("succeeded", self._fit_status, progress=1.0)
+        if candidate.confidence == "High":
+            self.job_status.set_state("succeeded", self._fit_status, progress=1.0)
+        else:
+            self.job_status.STATE_TEXT["idle"] = "Check rings"
+            self.job_status.set_state("idle", self._fit_status, progress=1.0)
 
     def _calibration_failed(self, exc: Exception) -> None:
         if isinstance(exc, CalibrationCancelledError):
@@ -127,23 +143,30 @@ class CalibrationRunMixin:
         if self._close_when_idle and self._load_thread is None:
             QTimer.singleShot(0, self.close)
 
-    def _populate_candidates(self) -> None:
+    def _populate_candidates(self, preview=None) -> None:
         if self.result is None:
             return
         self.candidate_table.setRowCount(len(self.result.candidates))
+        selected_row = self.result.selected_index()
         for row, candidate in enumerate(self.result.candidates):
+            if preview is not None and row == selected_row:
+                candidate = preview
             center_x, center_y, distance = geometry_text(candidate)
+            standard = tr(self.view_model.standard_display_name(candidate.standard_key))
+            label = tr("Manual") if candidate.manually_adjusted else standard
             values = (
-                tr(self.view_model.standard_display_name(candidate.standard_key)),
-                f"{distance} mm",
-                f"{center_x}, {center_y}",
-                str(candidate.matched_ring_count),
+                "⚠ " + standard if candidate.insufficient_support else label,
+                "—" if candidate.insufficient_support else f"{distance} mm",
+                "—" if candidate.insufficient_support else f"{center_x}, {center_y}",
+                "—" if candidate.manually_adjusted or candidate.insufficient_support else str(candidate.matched_ring_count),
                 rms_text(candidate),  # the residual of the geometry shown (ring points with the tilt)
                 tr(candidate.confidence),
             )
             for column, value in enumerate(values):
                 item = QTableWidgetItem(value)
-                item.setToolTip(value)
+                item.setToolTip(standard if column == 0 else value)
+                if column == 0 and candidate.insufficient_support:
+                    item.setToolTip(tr("Unverified estimate") + " · " + standard)
                 if column == 4:  # the residual of the geometry shown: which one, on hover
                     item.setToolTip(rms_title(candidate) + " " + rms_tip(candidate))
                 self.candidate_table.setItem(row, column, item)
@@ -158,5 +181,7 @@ class CalibrationRunMixin:
         # Manual values committed for the previous candidate do not stay on it.
         self._restore_fitted_geometry()
         self.view_model.select_candidate(rows[0].row())
+        if self.result.selected_candidate.insufficient_support:
+            self.manual_group.setChecked(False)
         self._refresh_manual_result()
         self._show_fit_status()

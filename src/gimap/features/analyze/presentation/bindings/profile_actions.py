@@ -5,6 +5,8 @@ the page through this mixin."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+from pathlib import Path
 from typing import Optional
 
 from PyQt5.QtCore import QSignalBlocker
@@ -17,12 +19,16 @@ import math
 from ..geometry_dialog import HC_KEV_ANGSTROM, SOURCE_PONI, SOURCE_PROFILE, GeometryDialog, geometry_defaults
 from ..preferences import AnalyzePreferences, load_preferences, save_preferences
 from ..views.analyze_page_view import AUTO_PROFILE_TEXT
+from .distance_review import DistanceReviewMixin
 from .fit_handover import FitHandoverMixin
 from .geometry_editor import GeometryEditorMixin
 from .geometry_files import GeometryFilesMixin
 
+REPLACE_MATCHED = ("“{name}” was matched to this frame by its detector, and frames from this detector use it: {change}. "
+                   "Save Profile again to replace it, or enter a new name to keep both.")
 
-class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMixin):
+
+class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMixin, DistanceReviewMixin):
     """Own the Instrument combo, the no-geometry banner actions and preferences."""
 
     def _refresh_profiles(self) -> None:
@@ -36,10 +42,23 @@ class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMi
             self.profile_combo.setCurrentIndex(max(0, index))
 
     def _profile_chosen(self, _index: int) -> None:
-        self.view_model.set_profile(self.profile_combo.currentData())
+        name = self.profile_combo.currentData()
+        self.view_model.set_profile(name)
+        analysis = self.view_model.state.analysis
+        if analysis is not None and self.view_model.poni_profile(name):  # picked for these frames: confirmed here
+            self.view_model.confirm_profile_folder(name, Path(analysis.path).parent)
         self._sync_normalisation_widgets()
         self._remember()
         self.run_analysis()
+
+    def _check_profile_folder(self, path) -> None:
+        """Before a frame of another folder is read: a calibration file picked for the frames of one folder is not
+        picked for another folder's frames. There it is matched once the person confirms it, which the Geometry step
+        offers in one click (``ResolveGeometry``: ``held_profile``)."""
+        profile = self.view_model.poni_profile(self.view_model.state.profile_name)
+        if profile is not None and not profile.confirmed_for(Path(path).parent):
+            self.view_model.set_profile(None)
+            self._refresh_profiles()
 
     def _profile_saved(self, name: str) -> None:
         self._refresh_profiles()
@@ -51,9 +70,12 @@ class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMi
         the profile picked is for frames of another size (``ResolveGeometry``)."""
         analysis = self.view_model.state.analysis
         refused = analysis.resolution.refused_profile if analysis is not None else None
-        self.banner_anyway_button.setVisible(bool(refused))
+        held = analysis.resolution.held_profile if analysis is not None else None
+        self.banner_anyway_button.setVisible(bool(refused or held))
         if refused:
             self.banner_anyway_button.setText(trf("Use “{name}” Anyway", name=refused))
+        elif held:  # a calibration confirmed for other folders: one click confirms it for this one
+            self.banner_anyway_button.setText(trf("Use “{name}” for This Folder", name=held))
         geometry = self.view_model.fitting_geometry()
         self.use_fitting_button.setVisible(geometry is not None)
         if geometry is not None:
@@ -112,18 +134,35 @@ class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMi
         dialog = GeometryDialog(
             name, defaults, self, allow_delete=saved, center_step_px=self._center_step_px(),
         )
+        if saved:
+            from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS
+
+            dialog.unverified_rings = UNVERIFIED_RINGS in (profile.source or "")
         dialog._edited_profile_name = profile.name if saved else None
+        # A profile matched by detector serves other experiments too: replacing it is said first (``REPLACE_MATCHED``).
+        dialog._matched_profile = profile.name if saved and analysis.resolution.how == "matched" else None
+        dialog._replace_armed = None
         dialog.applyCenterRequested.connect(lambda: self._apply_geometry_editor_center(dialog))
         dialog.saveRequested.connect(lambda: self._save_geometry_editor_profile(dialog))
         dialog.deleteRequested.connect(lambda: self._delete_geometry_editor_profile(dialog))
         dialog.validationFailed.connect(lambda text: self._set_geometry_editor_status(dialog, text, "warning"))
         dialog.loadPoniRequested.connect(lambda: self.load_poni(dialog=dialog))
         dialog.exportPoniRequested.connect(lambda: self.export_poni(dialog=dialog))
+        self._connect_known_peak(dialog)
         self._show_geometry_editor("_geometry_dialog", dialog, target)
 
     def _save_geometry_editor_profile(self, dialog) -> None:
         if not self._geometry_editor_is_current(dialog):
             dialog.close()
+            return
+        name = dialog.profile_name()
+        change = (self.view_model.profile_change(name, dialog.geometry())
+                  if name and name == getattr(dialog, "_matched_profile", None) else "")
+        if change and getattr(dialog, "_replace_armed", None) != (name, change):
+            dialog._replace_armed = (name, change)  # a second Save Profile replaces it; a new name saves a new one
+            self._set_geometry_editor_status(dialog, REPLACE_MATCHED, "warning", name=name, change=change)
+            dialog.name_edit.setFocus()
+            dialog.name_edit.selectAll()
             return
         try:
             self.view_model.save_profile(dialog.profile_name(), dialog.geometry(), source=dialog.source_text(),
@@ -134,7 +173,9 @@ class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMi
             return
         self._cancel_geometry_previews()
         dialog._edited_profile_name = dialog.profile_name()
+        self._known_peak_saved(dialog)
         self._profile_saved(dialog.profile_name())
+        dialog._just_saved = dialog.profile_name()  # said in the window once the curves use it (``geometry_editor``)
 
     def _delete_geometry_editor_profile(self, dialog) -> None:
         if not self._geometry_editor_is_current(dialog):
@@ -170,7 +211,11 @@ class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMi
     # -- preferences -------------------------------------------------------------------
 
     def _apply_preferences(self) -> None:
-        preferences = load_preferences(self.view_model.settings, self.view_model.profile_names())
+        preferences = load_preferences(self.view_model.settings, self.view_model.profile_names(automatic_only=True))
+        # A calibration file picked by hand last time is not picked for a new data set: it is matched in the folders
+        # it was confirmed for, and offered in others (``ResolveGeometry``). The αi stays, said with the first frame.
+        if self.view_model.poni_profile(preferences.profile_name):
+            preferences = replace(preferences, profile_name=None)
         self._last_folder = preferences.last_folder
         self.view_model.set_mode(preferences.mode)
         self.view_model.set_profile(preferences.profile_name)
@@ -195,11 +240,13 @@ class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMi
             self._last_folder = last_folder
         state = self.view_model.state
         try:
+            manual = bool(self.view_model.poni_profile(state.profile_name)
+                          or state.profile_name and state.profile_name not in self.view_model.profile_names(automatic_only=True))
             save_preferences(
                 self.view_model.settings,
                 AnalyzePreferences(
                     mode=getattr(self, "_kept_mode", None) or state.mode,  # not a switch the automatic run made
-                    profile_name=state.profile_name,
+                    profile_name=None if manual else state.profile_name,
                     incidence_deg=state.incidence_deg,
                     incidence_profile=self._incidence_profile,
                     last_folder=self._last_folder,

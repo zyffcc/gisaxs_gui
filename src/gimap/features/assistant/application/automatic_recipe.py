@@ -4,7 +4,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from src.gimap.shared.reproduction import file_reference, numerical_environment
-from src.gimap.shared.revision import source_commit
+from src.gimap.shared.revision import source_changes, source_commit
 from src.gimap.shared.version import SOFTWARE
 
 
@@ -24,11 +24,16 @@ def automatic_recipe(report, options, initial, final):
             record = report.get("calibration") or {}
             calibration = step["arguments"].get("path") or record.get("calibration_file") or record.get("source_image")
     if calibration and (not options.geometry or Path(calibration).is_file()):
-        inputs.setdefault(calibration, file_reference(calibration))
+        reference = record.get("poni_reference") or {}
+        # Follow the link as it was at inspection, not at the end of the run.
+        if reference.get("sha256") and calibration == record.get("calibration_file"):
+            inputs[calibration] = dict(reference)
+        else:
+            inputs.setdefault(calibration, file_reference(calibration))
     summed_files = list(dict.fromkeys([*initial["summed_files"], *final["summed_files"]]))
     fit = (report.get("gisaxs") or {}).get("fit") or {}
     return {
-        "schema": 1, "kind": "automatic", "software_version": SOFTWARE, "commit": source_commit(),
+        "schema": 1, "kind": "automatic", "software_version": SOFTWARE, "commit": source_commit(), **source_changes(),
         "runtime": numerical_environment(), "inputs": inputs, "frame": report["frame"], "procedure": report["procedure"],
         "frame_index": initial["frame_index"],
         "summed_files": summed_files,

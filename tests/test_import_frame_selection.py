@@ -219,3 +219,30 @@ def test_consecutive_sum_can_cross_two_compact_selection_ranges(tmp_path):
         assert model.batch_group_index(path, 8) is None
         assert model.batch_group_index(path, 9) == 0
         assert model.batch_group_index(path, 12) == 1
+
+
+def test_saved_link_and_target_selections_restore_as_one_subset(tmp_path):
+    model, source, (path,) = _model(tmp_path, **{"scan.h5": 7})
+    link = str(tmp_path / "linked.h5")
+    missing = str(tmp_path / "broken.h5")
+    selections = {str(path): FrameSelection.explicit([0, 3]).to_record(),
+                  link: FrameSelection.explicit([2, 3]).to_record()}
+    names = {link: str(path), str(path): str(path), missing: None}
+    assert model.apply_import_selections(selections, sources=names, resolved=names) == []
+    assert list(model.selected_frame_indices(path)) == [0, 2, 3]
+    assert source.loads == []
+
+
+def test_single_file_sums_stop_at_directory_boundaries_including_live_views(tmp_path):
+    source = MetadataFrames({f"image{i}.tif": 1 for i in range(6)})
+    model = _view_model(source)
+    model.add_paths([tmp_path / ("east" if i < 3 else "west") / f"image{i}.tif" for i in range(6)])
+    model.set_sum_count(4)
+    files = model.state.files
+    assert len(files) == 6 and files[0].parent != files[-1].parent
+    assert model.summed_frames_for(files[0]) == ((files[1], 0), (files[2], 0))
+    assert not model.summed_frames_for(files[2])
+    assert [group.frames for group in model.batch_groups()] == [3, 3]
+    assert [group[0] for group in model._groups(model.all_frames())[0]] == [(files[0], 0), (files[3], 0)]
+    assert [len(req.summed_frames) for req in model.batch_requests()] == [2, 2]
+    assert not source.loads

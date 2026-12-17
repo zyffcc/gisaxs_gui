@@ -8,9 +8,12 @@ from pathlib import Path
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 
+from .report_numbers import gisaxs_chi2
 from .gisaxs_choice import (
-    ASK_PROBABILITY, LENGTH_SCALE, POOR_CHI2, bounds_text, chance, chosen, component_number,
-    composition_modes, model_probability, probability, sizes, weight_text,
+    ASK_PROBABILITY, LENGTH_SCALE, POOR_CHI2, SAME_MODEL_DELTA_BIC, SAME_MODEL_POOR_BIC, SAME_MODEL_RATIO,
+    bounds_text, chance, chosen, component_estimate, component_number, composition_modes, model_probability,
+    probability, sizes,
+    undecided_values, weight_text,
 )
 from .report_table import batch_table, table_row
 from .report_language import ENGLISH, heading
@@ -104,6 +107,25 @@ def _probability(solution: dict, solutions) -> str:
     return text
 
 
+def _undecided_notes(solution: dict, solutions) -> list[str]:
+    """``R (2) not determined: other fits of this model give 6.51, 29.7 nm`` (``undecided_values``); for a radius,
+    also the D of the same particles, which is not determined while their size is not."""
+    several = len(solution.get("components") or ()) > 1
+    units = {"R": " nm", "h": " nm", "D": " nm"}
+    found = undecided_values(solutions, solution)
+    notes = []
+    for (key, number), values in found.items():
+        if not values:
+            continue
+        label = f"{{}}{f' ({number})' if several else ''}"
+        text = (f"{label.format(key)} not determined: other fits of this model give "
+                + ", ".join(format_number(value, digits=3) for value in values) + units.get(key, ""))
+        if key == "R" and not found.get(("D", number)) and component_estimate(solution, "D", number - 1) is not None:
+            text += f"; {label.format('D')} of these particles is not determined either"
+        notes.append(text)
+    return notes
+
+
 def fit_rows(fit: dict) -> list[str]:
     """The solutions as a Markdown table (units in the header); the values at a bound of their range named in the
     note, the solution the run reports (the most probable) marked "(chosen)"."""
@@ -121,8 +143,10 @@ def fit_rows(fit: dict) -> list[str]:
         notes = ([bounds_text(row)] + list(row.get("warnings") or ())
                  + ([] if row.get("converged", True) else ["not converged"])
                  + ([f"{more} more on background, beam tail and resolution (below)"] if more else []))
+        if number == index:  # the values another fit of this model places elsewhere: the curve does not decide them
+            notes += _undecided_notes(row, solutions)
         rank = f"{row['rank']} (chosen)" if number == index else row["rank"]
-        cells = [rank, row["model"], _probability(row, solutions), _all_parameters(row), format_number(row.get("chi2")),
+        cells = [rank, row["model"], _probability(row, solutions), _all_parameters(row), gisaxs_chi2(row.get("chi2")),
                  "; ".join(note for note in notes if note)]
         lines.append(table_row(cells, footnotes, move_columns=(5, 3)))
     return lines + (["", *footnotes] if footnotes else [])
@@ -168,6 +192,7 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
     halves = gisaxs.get("halves")
     if halves:
         lines.append(f"- halves: **{halves['side']}** — {halves['reason']}")
+        lines.append("- Horizontal CSV and fit input retain signed qy (Å⁻¹) without averaging the two sides.")
     spacing = gisaxs.get("spacing")
     lines += ["", heading("Length scale 2π/q*", language), ""]
     if spacing is None:
@@ -206,9 +231,11 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
             "upright cylinders with size dispersity, \"(S)\" with a paracrystal distance D — and their values; each "
             f"solution is refined by least squares. {comparison} The run reports the highest-weight solution (chosen), "
             f"with its refined sizes and their 68 % intervals in the Decisions. Another model with weight "
-            f"at least {ASK_PROBABILITY:g} prompts a model choice. For another solution of the reported model with "
-            f"weight at least {ASK_PROBABILITY:g}, the run checks whether each solution's R, h and D lie within "
-            "the other's 68 % intervals. Values that fail this check are listed under Needs attention. "
+            f"at least {ASK_PROBABILITY:g} prompts a model choice. For another solution of the reported model that "
+            f"the curve does not strongly reject (BIC at its optimum at most {SAME_MODEL_DELTA_BIC:g} above the "
+            f"reported solution's, or weight at least e^−{SAME_MODEL_DELTA_BIC / 2:g} ≈ {SAME_MODEL_RATIO:.2f} of its "
+            f"weight and BIC at most {SAME_MODEL_POOR_BIC:g} above), the run checks whether each solution's R, h and "
+            "D lie within the other's 68 % intervals. Values that fail this check are listed under Needs attention. "
             f"{fit_names.CHI2_DEFINITION}; it is the number Fitting shows for the same solution. A "
             "non-linear value at a bound of its range (the note column) is not determined by the curve. The "
             "particle amplitudes (Scale), the Background and the beam tail's amplitude Tail A cannot go below 0; one "
@@ -274,7 +301,7 @@ def gisaxs_batch_row(report: dict) -> tuple[str, str, str]:
     if best is None:
         return halves, spacing_text, "—"
     said = chance(best, gisaxs["fit"]["solutions"])
-    text = (f"{best['model']} {sizes(best, ' ')}, χ²ᵣ {format_number(best.get('chi2'))}"
+    text = (f"{best['model']} {sizes(best, ' ')}, χ²ᵣ {gisaxs_chi2(best.get('chi2'))}"
             + (f", {said}" if said else ""))
     return halves, spacing_text, text + (f" ⚠ {bounds_text(best)}" if bounds_text(best) else "")
 

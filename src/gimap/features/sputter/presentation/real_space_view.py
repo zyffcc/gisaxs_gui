@@ -44,8 +44,8 @@ from .texts import text
 METAL_COLOURS = {"Ag": ("#b8c0c8", "#5f6b76"), "Au": ("#e3b23c", "#8a6512"), "Cu": ("#d08a5c", "#7a4220")}
 """(fill, edge) of each metal."""
 POLYMER, POLYMER_EDGE, SUBSTRATE = "#f3e3c3", "#c9a86a", "#9aa0a8"
-INK = "black"
-"""Words drawn inside a view: on its white face in either theme."""
+INK = "#16202a"
+"""Contrast with the pale metal and substrate, independent of the canvas foreground."""
 
 SIDE_TITLE = "side view (cut)"
 TOP_TITLE = "top view"
@@ -67,8 +67,9 @@ ARRANGEMENTS = {"islands": "Separate islands",
                 "coalescing": "Coalescing: neighbouring grains touch",
                 "network": "Connected network across the view (percolated)"}
 ON_LAYER = "Continuous film {thickness} nm, grains on top: {grains}"
-CHANNEL_FILM = "Connected film {thickness} nm; channels down to the substrate: {share} % of the view"
-CHANNEL_NETWORK = "Connected network across the view; channels down to the substrate: {share} % of the view"
+SKETCH_NOTE = "Model sketch ({name})"
+CHANNEL_FILM = "Sketch of film {thickness} nm · drawn channels: {share} %"
+CHANNEL_NETWORK = "Network sketch · drawn channels: {share} %"
 GRAINS_ON_LAYER = {"islands": "separate", "coalescing": "touching their neighbours",
                    "network": "connected across the view"}
 LAYER_TITLE = "cross-section of the TiO₂ layer"
@@ -82,7 +83,7 @@ POROUS_NOTE = ("Of the {deposited} nm deposited, as dense-metal thickness: islan
 NO_GRAINS = ("This solution has no arrangement to draw: the package gave neither a grain radius and distance nor where "
              "the metal sits in a porous layer.")
 TEMPLATES = (SIDE_TITLE, TOP_TITLE, X_LABEL, Y_LABEL, HEIGHT_LABEL, POLYMER_NOTE, *POLYMER_METAL.values(), BASE_NOTE,
-             DRAWN_NOTE, GROWN_NOTE, CHANNEL_FILM, CHANNEL_NETWORK,
+             DRAWN_NOTE, GROWN_NOTE, SKETCH_NOTE, CHANNEL_FILM, CHANNEL_NETWORK,
              *ARRANGEMENTS.values(), ON_LAYER, *GRAINS_ON_LAYER.values(), LAYER_TITLE, ZOOM_TITLE, DEPTH_LABEL, PORE_NOTE, CAP_NOTE, NO_CAP,
              POROUS_NOTE, NO_GRAINS)
 RELIEF = 0.25
@@ -176,7 +177,10 @@ class RealSpacePicture:
                 spaces = [real_space(item) if item else None for item in series] if series else None
                 growing = grown(spaces, index) if series else None
                 ceiling = series_ceiling(spaces) if growing is not None else 0.0  # one height for the whole scan
-                self._grains(grains, metal, substrate, name, growing, ceiling)
+                if not (values.get("H_nm") or 0) > 0:
+                    self._footprint(grains, metal, name, growing)
+                else:
+                    self._grains(grains, metal, substrate, name, growing, ceiling)
             else:
                 figure.text(.5, .5, tr(NO_GRAINS), ha="center", va="center", fontsize=10, wrap=True)
         restyle_figure(figure)
@@ -196,6 +200,24 @@ class RealSpacePicture:
         axes.tick_params(labelsize=7)
 
     # -- grains on a flat substrate or a polymer film -------------------------------------------------------------
+    def _footprint(self, space, metal, name, growing):
+        """Draw only lateral positions. A model without H cannot give a side view or height map."""
+        from matplotlib.patches import Circle
+
+        if growing is not None:
+            space, grains = growing
+        else:
+            grains = visible(space, top_grains(space))
+        top = self.figure.add_axes([0.55, 0.21, 0.42, 0.68])
+        fill, edge = METAL_COLOURS.get(metal, METAL_COLOURS["Ag"])
+        _union(top, lambda: [Circle((g.x, g.y), g.radius) for g in grains],
+               [fill] * len(grains), edge, 3, line=.6)
+        top.set(xlim=(0, space.field), ylim=(0, space.field), aspect="equal")
+        self._frame(top, TOP_TITLE, X_LABEL, Y_LABEL)
+        self.figure.text(.26, .62, name, ha="center", fontsize=10)
+        self.figure.text(.26, .46, tr("Height unavailable. No side view."), ha="center", fontsize=9)
+        self.figure.text(.26, .32, tr("Simulated positions, viewed from above."), ha="center", fontsize=8)
+
     def _grains(self, space, metal: str, substrate: str, name: str, growing=None, ceiling: float = 0.0) -> None:
         from matplotlib.patches import Circle, Polygon, Rectangle
 
@@ -203,8 +225,8 @@ class RealSpacePicture:
         deep = _mix(fill, edge, 0.45)
         polymer = substrate in FILM_SUBSTRATES
         figure = self.figure
-        side = figure.add_axes([0.07, 0.2, 0.52, 0.66])
-        top = figure.add_axes([0.66, 0.2, 0.3, 0.66])
+        side = figure.add_axes([0.07, 0.245, 0.52, 0.55])
+        top = figure.add_axes([0.66, 0.245, 0.3, 0.55])
         self._axes, self.drawn = (side, top), space
 
         # top view first: which clusters cross it (they are drawn darker in both views)
@@ -306,12 +328,13 @@ class RealSpacePicture:
         self._frame(side, SIDE_TITLE, X_LABEL, HEIGHT_LABEL)
         words = (text(ON_LAYER, thickness=_number(space.base), grains=tr(GRAINS_ON_LAYER[self.arrangement]))
                  if space.continuous else tr(ARRANGEMENTS["network"]))
+        note = GROWN_NOTE if growing is not None else DRAWN_NOTE
         if getattr(space, "channels", False) and holes.any():  # a growing film: the channels between the metal
+            note = SKETCH_NOTE
             share = f"{100.0 * float(holes.mean()):.0f}"
             words = (text(CHANNEL_FILM, thickness=_number(space.base), share=share) if space.continuous
                      else text(CHANNEL_NETWORK, share=share))
         figure.text(0.96, 0.93, words, ha="right", va="bottom", fontsize=8.5, fontweight="bold")
-        note = GROWN_NOTE if growing is not None else DRAWN_NOTE
         figure.text(0.07, 0.03, text(note, name=name), ha="left", va="bottom", fontsize=7.5)
         self._polymer_metal(polymer, metal)
 
@@ -327,8 +350,8 @@ class RealSpacePicture:
 
         fill, edge = METAL_COLOURS.get(metal, METAL_COLOURS["Ag"])
         figure = self.figure
-        layer = figure.add_axes([0.07, 0.2, 0.36, 0.66])
-        zoom = figure.add_axes([0.53, 0.2, 0.43, 0.66])
+        layer = figure.add_axes([0.07, 0.245, 0.36, 0.55])
+        zoom = figure.add_axes([0.53, 0.245, 0.43, 0.55])
         self._axes, self.drawn = (layer, zoom), space
 
         # cross-section to scale: the pore metal as a tint along depth, the particles over it, the cap on some tops

@@ -83,6 +83,11 @@ class AnalysisWorkbench(Protocol):
 
     def curve(self, key: str) -> Optional[CurveData]: ...
 
+    def peak_pixel_checks(self, peaks) -> list[dict]:
+        """Per ``(q, fwhm)`` peak (Å⁻¹): ``ring_coverage``, ``gap_edge``, ``saturated_pixels``, ``saturation_level``.
+        Optional: a workbench without it gives no pixel checks."""
+        ...
+
     def show(self, view: Optional[str] = None, lower_profile: Optional[str] = None) -> None: ...
 
     def export_curves(self, extra_metadata: Optional[dict] = None) -> list[str]: ...
@@ -143,6 +148,18 @@ class AnalysisWorkbench(Protocol):
         """
         ...
 
+    def known_peak_distance(self, d_known: float) -> dict:
+        """The radial peaks within ±15 % of q = 2π/``d_known`` (Å), nearest first (``candidates``), and for exactly
+        one the distance that puts it there (``distance_mm``, ``sigma_mm``, ``previous_mm``, ``q_measured``,
+        ``change``, ``large_change``, ``mostly_out_of_plane``, ``refraction_set``, ``record``); ``error`` when
+        there is none. Nothing is applied."""
+        ...
+
+    def set_distance(self, distance_mm: float, record: str) -> dict:
+        """Keep the geometry in use but its distance, save it as this detector's profile with ``record`` in its
+        source, and re-analyse. Returns the new ``status()``."""
+        ...
+
 
 class FileExplorer(Protocol):
     """Read-only look at the files around the frame (for calibration material)."""
@@ -194,6 +211,10 @@ class GeometryCalibrator(Protocol):
         cancelled: Optional[Callable[[], bool]] = None,
     ) -> dict: ...
 
+    def read_payload(self, payload: dict) -> dict:
+        """Check the selected JSON record without opening the path again."""
+        ...
+
     def read_result(self, path: str) -> dict:
         """A calibration saved by GIMaP's Geometry Calibration (.json)."""
         ...
@@ -204,11 +225,14 @@ class CurveFitter(Protocol):
     Fitting's ``create_curve_fit`` supplies probability or BIC weight, parameter summaries, diagnostics and curves."""
 
     def __call__(self, q_inv_angstrom, intensity, sigma, *, components=(), report=None, cancelled=None,
-                 cut_qz=None, substrate=None, grazing=None) -> list[dict]:
+                 cut_qz=None, substrate=None, grazing=None, shape=None) -> list[dict]:
         """``components``: the composition to fit (1 sphere, 2 random cylinder, 3 vertical cylinder; empty: the
-        network chooses). With ``cut_qz`` (the vacuum q_z in nm⁻¹), fit the Born term at that q_z. With
-        ``None``, fit the effective interface at q_z = 0. A substrate record together with λ (nm), αi and
-        αf (degrees) in ``grazing`` selects the four-term DWBA."""
+        network chooses). ``shape`` (``sphere`` or ``vertical_cylinder``, without ``components``): one population of
+        that shape, with or without a paracrystal. With ``cut_qz`` (the vacuum q_z in nm⁻¹), fit the Born term at that q_z; with λ (nm), αi
+        and αf (degrees) in ``grazing`` too, spheres also get the exit-reflected path with a free reflection
+        coefficient. With ``None``, fit the effective interface at q_z = 0. A substrate record together with
+        ``grazing`` selects the four-term DWBA. ``report``, if given, hears how far the fit is: dicts
+        ``{"stage", "done", "total"}`` and ``{"best": model name, "chi2": χ²ᵣ}``."""
         ...
 
 

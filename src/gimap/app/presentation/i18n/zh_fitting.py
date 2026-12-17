@@ -135,6 +135,14 @@ FITTING_ZH = {
     "Phase of the effective reflection coefficient (spheres)": "有效反射系数的相位（球）",
     "q₊R of the spheres (q₊ = kᵢ + k_f): {values}": "球的 q₊R（q₊ = kᵢ + k_f）：{values}",
     "Sizes by number | by intensity: {values}": "尺寸 按数目 | 按强度：{values}",
+    "Which radius to report: R of the table, {meanings}, with its interval, the size law and its width. The two means "
+    "above describe the same sizes for comparison: by number as a microscope counts, by intensity (weighted by V²) "
+    "as the curve sees them.":
+        "该报哪个半径：表中的 R（{meanings}），连同它的区间、尺寸分布类型和宽度。上面的两个平均值描述的是同一组尺寸，"
+        "供比较：按数目即显微镜计数的方式，按强度（以 V² 加权）即曲线看到的方式。",
+    "the mean by number": "按数目的平均值",
+    "the median by number": "按数目的中位数",
+    "the centre of the distribution by intensity": "按强度分布的中心",
     "Coupling": "耦合",
     "LMA: P·S": "LMA：P·S",
     "DA: P + |⟨F⟩|²(S − 1)": "DA：P + |⟨F⟩|²(S − 1)",
@@ -173,6 +181,13 @@ FITTING_ZH = {
         "一次拟合最多可以计算模型多少次（自动：按方法和自由参数个数决定）",
     "Fit Many Curves…": "拟合多条曲线…",
     "1D Predict: a list of curve files fitted one after another, with their results": "一维预测：逐条拟合一组曲线文件，并列出结果",
+    "Check the number. Use a decimal point without grouping, or press Esc to restore it.":
+        "请核对数值。用小数点，不加千位分隔符，或按 Esc 恢复原值。",
+    "Correct the number in Single analysis before fitting.": "请先在单条分析中改正数值，再拟合。",
+    "Columns used: {mapping}": "读取的列：{mapping}",
+    "Columns left out: {columns}": "未读取的列：{columns}",
+    "Open a curve to save a plot. For parameters alone, choose Save → Model…":
+        "保存曲线图前请先打开一条曲线。只保存参数，请选“保存 → 模型…”。",
     "Open a curve first.": "请先打开一条曲线。",
     "Too few points in the fitting range: widen it in the Curve step.": "拟合范围内的点太少：请在“曲线”步骤里放宽范围。",
     "Finding the particle shape is not available here: choose another method.": "这里无法寻找颗粒形状：请选择其他方法。",
@@ -257,6 +272,10 @@ FITTING_ZH = {
     "The file is read-only": "文件是只读的",
     "the In-situ series was not restored: a series is running": "原位序列没有恢复：有序列正在运行",
     "Stop {jobs} first, then open the project.": "请先停止{jobs}，再打开项目。",
+    "Open the selected curve in Single analysis to set up a model, or inspect its fitted model":
+        "在单条分析中打开选中的曲线，用来设置模型或查看它的拟合模型",
+    "Available once the selected curve has been read, and not while the curves are listed or the series is fitted":
+        "选中的曲线读完后才能用；列出曲线或拟合序列期间不能用",
     # -- second wave (2026-10-06) ------------------------------------------------------------------
     "Undo the last change of the model, the fitting range or the left-out points, or the last fit (Ctrl+Z)":
         "撤销模型、拟合范围或被排除点的上一次修改，或上一次拟合（Ctrl+Z）",
@@ -433,6 +452,8 @@ FITTING_ZH = {
         "{count} 条曲线：q 按 {unit}，文件头未注明单位（单条分析 ▸ 曲线 ▸ 文件）",
     "{count} curves are not fitted, the unit of q cannot be read: {name} — {reason}":
         "{count} 条曲线不拟合，读不出 q 的单位：{name}——{reason}",
+    "Line {line} changes the q unit ({first} → {later}). Split the blocks or convert all q values to one unit before importing.":
+        "第 {line} 行的 q 单位发生变化（{first} → {later}）。请分段导入，或将全部 q 数值换算为同一单位后再导入。",
     "The header states q both in 1/A and in 1/nm; correct it to one unit.":
         "文件头同时注明了 q 的单位 1/A 和 1/nm；请改成只注明一种单位。",
     # -- Predict parameters (the proposal network) --------------------------------------------

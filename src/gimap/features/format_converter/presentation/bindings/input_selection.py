@@ -55,6 +55,15 @@ class InputSelectionMixin:
             return ""
         return trf(UNSUPPORTED_CURRENT, name=os.path.basename(current))
 
+    def offer_current_file(self, path: str) -> None:
+        """Track the open detector without changing any queued conversion."""
+        self.current_file = path
+        self._show_current_button()
+        if path and self.current_button.isEnabled():
+            self.current_button.setToolTip(path)
+        elif not path:
+            self.current_button.setToolTip(tr("Open a detector file in Analyze first."))
+
     def use_current_file(self, path: str) -> str:
         """Tools ▸ Convert Current File…: make ``path`` (the frame Analyze shows) an input.
 
@@ -281,6 +290,18 @@ class InputSelectionMixin:
         self.range_start.setValue(1)
         self.range_end.setValue(maximum)
         self._start_preview(source)
+
+    def select_single_frame(self, number: int) -> bool:
+        """Initial selection for an explicit handover from the detector image."""
+        if len(self.sources) != 1 or not 1 <= number <= self.sources[0].frame_count:
+            return False
+        source = self.sources[0]
+        self.frame_mode.setCurrentIndex(self.frame_mode.findData("Current frame"))
+        self.view_model.apply_frame_selection([0], "Current frame", current_file=source.path, current_frame=number)
+        self._refresh_input_tree()
+        self._refresh_selection_table()
+        self._start_preview(source)
+        return True
 
     def _frame_mode_key(self) -> str:
         """The English mode key of the frame-mode combo; its displayed text may be translated."""

@@ -137,9 +137,11 @@ Arial, Segoe UI and Microsoft YaHei fonts from the system font folder and select
 
 Tests are already themed and have fonts. A standalone screenshot script has to do
 what `main()` and `conftest.py` do: load fonts including a CJK one
-(`QFontDatabase.addApplicationFont` on `C:/Windows/Fonts/msyh.ttc`, or
-`QT_QPA_FONTDIR=C:/Windows/Fonts`; without it Chinese shows as empty boxes),
-`app.setFont(QFont("Segoe UI", 9))`, and `apply_theme(mode, 9.0)`. Check both the
+(`QT_QPA_FONTDIR` set to the system font folder — `C:/Windows/Fonts` on Windows, `/System/Library/Fonts` on
+macOS — and `QFontDatabase.addApplicationFont` on a Chinese font there, such as `msyh.ttc` or
+`Hiragino Sans GB.ttc`; without it Chinese shows as empty boxes),
+`app.setFont(QFont("Segoe UI", 9))`, and `apply_theme(mode, 9.0)`. Use public data (`tests/data/external/`) or
+synthetic images only, and save the English and Chinese picture under the same name. Check both the
 light and the dark theme, and both languages. Set `GIMAP_HOME` to a temporary
 folder: a script that calls `create_app_context()` reads and writes the real user
 data folder, and even with in-memory repositories (as in `tools/offscreen_smoke.py`)
@@ -150,10 +152,9 @@ opening Fitting writes `model_parameters.json` there when it is missing.
 GIMaP does not use Qt Designer forms or pyuic output. Static layouts are
 hand-maintained `presentation/views/*_view.py` files: widgets, layouts, object
 names, tab order and visual defaults only, importing no application, domain or
-infrastructure module. Behaviour lives in the page, its bindings or mixins.
-Update `EXPECTED_VIEWS_BY_OWNER` in `tests/test_ui_source_of_truth.py` whenever a
-View is added, removed, or renamed. See `docs/architecture/dependency-rules.md` for
-every rule the tests enforce (600 lines per module, 300 per `view_model.py`, imports).
+infrastructure module. Behaviour lives in the page, its bindings or mixins. See `docs/architecture/dependency-rules.md` for
+every rule the tests enforce (1500 lines per module, imports, test names); `tools/check.py` lists the
+modules over 800 lines after its summary.
 
 Never call `resizeSections()` on a header Qt created (a protected slot: PyQt 5.15.11 raises); use
 `QMetaObject.invokeMethod(header, "resizeSections", Qt.DirectConnection)`, as

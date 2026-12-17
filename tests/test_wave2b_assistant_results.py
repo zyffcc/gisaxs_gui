@@ -4,7 +4,6 @@ their rows, selectable result lines (assistant-15) and texts composed in the int
 
 from __future__ import annotations
 
-from pathlib import Path
 
 import pytest
 from PyQt5.QtCore import Qt
@@ -31,7 +30,6 @@ from src.gimap.features.assistant.presentation.guided_tables import (
 )
 from src.gimap.features.assistant.presentation.guided_text import badge, label
 
-PANEL = Path(__file__).resolve().parents[1] / "src" / "gimap" / "features" / "assistant"
 SPIKE = ("a spike one or two bins wide far above the background: hot pixels, a module edge or a zinger rather than "
          "diffraction (check whether the calibration image shows it too)")
 PEAKS = [  # the real P08 MAPbI3 frame: the strongest peaks and their verdicts
@@ -47,8 +45,6 @@ PEAKS = [  # the real P08 MAPbI3 frame: the strongest peaks and their verdicts
 ZH_TEST = {
     "trust": "可信度", "OOP only": "仅 OOP", "no fit": "未拟合", "neither": "均未见", "both": "两者", "spike": "尖峰", "weak": "弱", "edge": "边缘", "n/a": "无法判断",
     "Peaks": "峰", "Geometry": "几何", "Series": "序列", "Distance": "距离", "reliable": "可靠",
-    "Whether this is a crystal peak: spikes (one hot pixel, a streak or a flat-topped box from one detector row), "
-    "broad halos (amorphous order) and weak peaks are flagged.": "是否为晶体峰：尖峰、晕环和弱峰都会被标出。",
     "Ring q ≈ {q} Å⁻¹: f = {f} — {texture}": "环 q ≈ {q} Å⁻¹：f = {f} —— {texture}",
     "oriented along the surface normal (out-of-plane, χ ≈ 0°)": "沿表面法线取向（面外，χ ≈ 0°）",
     "A series of {total} frames: these results are frames {first}–{last} (the final state).":
@@ -130,6 +126,31 @@ def test_the_peak_table_fits_the_results_tab_of_a_1280_px_window(language) -> No
     apply_language(DEFAULT_LANGUAGE)
 
 
+@pytest.mark.parametrize("language", ["en", "zh"])
+@pytest.mark.parametrize("phases", [False, True])
+def test_narrow_peaks_show_each_warning_beside_q_without_scrolling(language, phases):
+    _app()
+    apply_language(language)
+    parent = QWidget()
+    try:
+        peaks = [dict(p, phase="Example", hkl="100") for p in PEAKS] if phases else PEAKS
+        view = peak_table(peaks, parent)
+        view.resize(188, 180)
+        parent.show()
+        QApplication.processEvents()
+        header = view.horizontalHeader()
+        trust = 6 if phases else 3
+        assert view.horizontalScrollBar().maximum() > 0 and view.horizontalScrollBar().value() == 0
+        assert header.logicalIndex(0) == 0 and header.logicalIndex(1) == trust
+        assert view.item(2, trust).data(ROLE) == "warning"
+        assert view.columnViewportPosition(trust) + view.columnWidth(trust) <= view.viewport().width()
+        if phases:
+            assert view.item(2, 3).text() == "Example"
+    finally:
+        parent.close()
+        apply_language(DEFAULT_LANGUAGE)
+
+
 def test_compact_words() -> None:
     assert compact_trust("") == "✓" and compact_trust("", at_edge=True) == "⚠ edge"
     assert compact_trust("its shape could not be fitted: look at the image") == "⚠ no fit"
@@ -182,7 +203,7 @@ def test_the_results_are_composed_in_chinese_and_again_after_a_switch(zh) -> Non
     assert "仪器配置“P08 Lambda”" in texts
     table = panel.peak_table
     assert table.horizontalHeaderItem(3).text() == "可信度" and table.horizontalHeaderItem(0).text() == "q"
-    assert table.horizontalHeaderItem(3).toolTip().endswith("是否为晶体峰：尖峰、晕环和弱峰都会被标出。")
+    assert "✓ 表示该峰无警告" in table.horizontalHeaderItem(3).toolTip() and "拟合细节" in table.horizontalHeaderItem(3).toolTip()
     assert [table.item(row, 3).text() for row in range(5)] == ["✓", "✓", "⚠ 尖峰", "⚠ 弱", "⚠ 边缘"]
     assert table.item(2, 5).text() == "两者" and table.item(3, 5).text() == "无法判断" and table.item(0, 0).text() == "0.993"
     assert table.currentRow() == 3  # the peak selected before the switch
@@ -204,9 +225,3 @@ def test_words_of_the_series_and_the_geometry() -> None:
     assert decision_text("kept the instrument profile 'P08' this detector already has") == (
         "kept the instrument profile “P08” this detector already has")
     assert decision_text("rejected AgBH_00001.tif") == "rejected AgBH_00001.tif"
-
-
-def test_every_module_of_the_package_stays_within_600_lines() -> None:
-    long = {str(path.relative_to(PANEL)): count for path in PANEL.rglob("*.py")
-            if (count := len(path.read_text(encoding="utf-8").splitlines())) > 600}
-    assert not long, long

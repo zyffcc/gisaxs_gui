@@ -14,6 +14,8 @@ from src.gimap.shared.geometry.instrument_profile import (
     best_profile,
 )
 
+from .user_store import NewerFileError
+
 
 class InMemoryInstrumentProfileRepository:
     """Profiles kept in memory, for tests and sessions that must not touch disk."""
@@ -51,7 +53,7 @@ class JsonInstrumentProfileRepository:
         payload = json.loads(self.path.read_text(encoding="utf-8"))
         version = int(payload.get("schema_version", 0))
         if version > SCHEMA_VERSION:
-            raise ValueError(
+            raise NewerFileError(
                 f"{self.path} was written by a newer GIMaP (schema {version}); "
                 f"this version reads schema {SCHEMA_VERSION}."
             )

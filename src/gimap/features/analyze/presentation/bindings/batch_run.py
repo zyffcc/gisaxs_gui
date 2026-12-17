@@ -36,6 +36,7 @@ from PyQt5.QtCore import QSignalBlocker, QTimer
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 
+from ...application.batch_geometry import confirmed_folders, different_calibrations, folder_calibrations, needs_folder_angles
 from ...application import (
     BALANCED,
     FAST,
@@ -78,7 +79,7 @@ class BatchRunMixin(BatchPanelMixin, BatchLiveMixin, BatchFinishMixin):
         panel.close_button.clicked.connect(panel.hide)
         panel.open_button.clicked.connect(self._batch_open_folder)
         panel.at_once_combo.currentIndexChanged.connect(self._batch_at_once_changed)
-        panel.follow_check.toggled.connect(lambda _on: self._batch_live_redraw(force=True))
+        panel.follow_check.toggled.connect(self._batch_follow_changed)
         self.series_map_view.positionClicked.connect(lambda *_args: self._batch_unfollow())
 
     # -- how fast ------------------------------------------------------------------------
@@ -125,12 +126,53 @@ class BatchRunMixin(BatchPanelMixin, BatchLiveMixin, BatchFinishMixin):
 
     def run_batch(self, target: Path, choices: BatchChoices, *, series=None, stem: str = "batch",
                   then: Optional[Callable[[Path], None]] = None, map_only: bool = False,
-                  live_key: Optional[str] = None, replace_earlier: bool = False) -> None:
+                  live_key: Optional[str] = None, replace_earlier: bool = False,
+                  folder_inputs=None) -> None:
         """Every listed frame (every n-th) with ``choices``; ``map_only``: nothing written, the Series map only.
         ``replace_earlier``: an earlier export of the same data in ``target`` is taken away first (its files as
         its record lists them, and the curves for Fitting when this batch writes some); else it stays, and the
         record of this batch says that the folder held one."""
+        pixels_only = choices.detector_only and (series is None or series.is_identity)
+        pending = getattr(self, "pending_calibration", None)
+        if not pixels_only and pending and pending():
+            text = tr("Check the calibration and acquisition energy, then run analysis before using these curves.")
+            self._status(text, "warning")
+            show_toast(self.window(), text, level="warning")
+            return
         listed = self.view_model.batch_requests()
+        folders, separate = {}, False
+        if pixels_only:
+            separate = len({p.parent for p in self.view_model.state.files}) > 1
+        elif listed:
+            model = self.view_model
+            sources = [path for path, _ in model._run_frames().spans]
+            folders = folder_calibrations(sources)
+            preview, angles, selections = folder_inputs or ({}, {}, {})
+            if not folder_inputs and any(source.choices for source in folders.values()):
+                message = "Several PONI files. Choose a calibration for each folder in Batch Export."
+                if map_only:
+                    self._series_say(message)
+                self._status(tr(message), "warning")
+                return
+            if folder_inputs:
+                folders = confirmed_folders(preview, folders, selections)
+            if folders is None or folder_inputs and set(angles) != set(folders):
+                self._status(tr("The folders or calibrations changed. Reopen Batch Export to check them."), "warning")
+                return
+            manual = listed.prototype.incidence_deg is not None or listed.prototype.incidence_measurement is not None
+            outside = manual and model.current_path and all(p.parent != model.current_path.parent for p in sources)
+            # A programmatic export without an override can use each frame’s normal sources.
+            # It still cannot build a mixed live map.
+            if (outside or (manual or map_only) and needs_folder_angles(folders, listed.prototype)) and not angles:
+                message = "Different folders. Select one experiment for a map or set each folder’s αi in Batch Export."
+                if map_only:
+                    self._series_say(message)
+                self._status(tr(message), "warning")
+                return
+            listed.folder_angles = dict(angles)
+            separate = different_calibrations(folders) or len(set(angles.values())) > 1
+            if separate and map_only:
+                return
         requests = listed[:: max(1, int(choices.every))]
         if not map_only:
             requests = self._without_odd_frames(requests)
@@ -156,8 +198,12 @@ class BatchRunMixin(BatchPanelMixin, BatchLiveMixin, BatchFinishMixin):
                 earlier = {"action": "kept", "when": earlier.when,
                            "record": earlier.record.name if earlier.record is not None else ""}
         self._batch_map_only = bool(map_only)
-        live_key = live_key or self._batch_live_key()
+        live_key = None if separate else live_key or self._batch_live_key()
+        if map_only:
+            self.series_export_button.hide()
+            self._clear_stages()
         self._batch_run = run = self.view_model.start_batch(Path(target), choices, stem, series, live_key=live_key)
+        run.folder_sources = folders
         run.display = self.batch_display(choices)
         run.requested, run.earlier = len(requests), earlier or {}
         self._series_fit_start(run)
@@ -427,6 +473,7 @@ class BatchRunMixin(BatchPanelMixin, BatchLiveMixin, BatchFinishMixin):
 
     def _batch_fold_failed(self, outcome, message: str) -> None:
         self._batch_run.fail(outcome.label, message)
+        self._batch_folder_lost()
         ref = (Path(outcome.metadata.get("source_file") or "."), outcome.metadata.get("frame_index", 0))
         self.view_model.failed_batch_preview(self._batch_run, outcome.label, outcome.number, ref, message)
         self._series_fit_changed()

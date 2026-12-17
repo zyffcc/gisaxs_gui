@@ -58,7 +58,7 @@ def test_joint_fit_recovers_crystallite_texture_with_poisson_noise_and_missing_a
     assert abs(fit["fraction_iso"] - fraction) < 3 * fit["fraction_iso_err"]
     assert fit["oriented_fraction"] == pytest.approx(1 - fit["fraction_iso"])
     assert fit["oriented_fraction_err"] == pytest.approx(fit["fraction_iso_err"])
-    assert 0.6 < fit["reduced_chi2"] < 1.5
+    assert 0.6 < fit["reduced_chi2_statistical"] < 1.5
     assert fit["determined"]
     assert len(fit["rings"]) == len(rings)
     for record, observed in zip(fit["rings"], rings):
@@ -180,8 +180,8 @@ def test_public_p08_automatic_crystal_orientation_zero_roll():
     assert "axis" not in mapi["near_random"][0]
     assert mapi["film_optics"]["electron_density_e_per_a3"] == pytest.approx(1.04228, abs=1e-5)
     assert mapi["film_optics"]["beta"] == pytest.approx(1.26942e-7, rel=1e-4)
-    assert mapi["reduced_chi2"] == pytest.approx(14.93, abs=.15)
-    assert [r["reduced_chi2"] for r in mapi["rings"]] == pytest.approx(
+    assert mapi["reduced_chi2_statistical"] == pytest.approx(14.93, abs=.15)
+    assert [r["reduced_chi2_statistical"] for r in mapi["rings"]] == pytest.approx(
         [45.47, 9.95, 15.71, 7.76, 19.50, 6.07, 12.52, 12.36, 4.89, 1.66], abs=.25)
     strong = mapi["rings"][0]
     assert {r["hkl"] for r in strong["components"]} == {"110", "002"}
@@ -198,7 +198,7 @@ def test_public_p08_automatic_crystal_orientation_zero_roll():
     assert lead["axes"] == [[0, 0, 1], [0, 0, 1]]
     assert not lead["search_settings"]["noncollinear_poles_available"]
     assert len(lead["rings"]) == 1
-    assert lead["rings"][0]["reduced_chi2"] == pytest.approx(3.12, abs=.08)
+    assert lead["rings"][0]["reduced_chi2_statistical"] == pytest.approx(3.12, abs=.08)
     widths = sorted(p["fwhm_deg"] for p in lead["populations"])
     assert widths == pytest.approx([16.83, 65.94], abs=.3)
 
@@ -214,7 +214,7 @@ def test_transmitted_sharp_and_broad_populations_recover_their_own_widths_and_fr
     for pop, width, share in zip(populations, MIXED_WIDTHS, (SHARP_SHARE, 1.-SHARP_SHARE)):
         assert abs(pop["fwhm_deg"] - width) < 3 * pop["fwhm_err_deg"]
         assert abs(pop["fraction"] - (1.-iso)*share) < 3 * pop["fraction_err"]
-    assert all(.6 < row["reduced_chi2"] < 1.5 for row in fit["rings"])
+    assert all(.6 < row["reduced_chi2_statistical"] < 1.5 for row in fit["rings"])
     assert any(np.max(r.transmission[r.profile.measured]) > 1.4 for r in rings)
 
 
@@ -227,7 +227,8 @@ def test_public_p08_without_phases_keeps_the_existing_single_ring_results():
     assert strong["herman"] == pytest.approx(0.14187, abs=2e-4)
     pole = strong["pole_figure"]
     assert pole["model"] == "gaussian"
-    assert pole["reduced_chi2"] == pytest.approx(31.1577, abs=0.06)
+    assert pole["reduced_chi2_statistical"] == pytest.approx(31.1577, abs=0.06)
+    assert pole["reduced_chi2"] > 5. and pole["relative_systematic_floor"] == .02
     assert "reduced χ² exceeds 5" in pole["quality_reasons"]
 
 
@@ -240,15 +241,16 @@ def test_measured_angles_and_absorption_reach_public_crystal_orientation():
     assert measurement["origin"] == "automatic"
     assert report["geometry"]["sample_roll_deg"] == 0.
     incidence = report["incidence_measurement"]
-    assert incidence["decision"] == "disagreement"
-    assert incidence["reference_deg"] == .075
+    assert incidence["decision"] == "measured"  # no nominal angle: the frame's measurement supplies it
+    assert incidence["reference_deg"] is None
     assert report["geometry"]["incidence_deg"] == pytest.approx(incidence["deg"])
     assert incidence["deg"] == pytest.approx(.5012, abs=.003)
     mapi, lead = report["crystal_orientation"]
     assert mapi["film_optics"]["depth_source"] == "thick limit"
-    assert mapi["reduced_chi2"] == pytest.approx(6.63, abs=.08)
+    assert mapi["reduced_chi2_statistical"] == pytest.approx(6.63, abs=.08)
+    assert mapi["reduced_chi2"] == pytest.approx(5.57, abs=.08)  # with the 2 % systematic error: still above 5
     assert not mapi["determined"] and lead["axes"] == [[0, 0, 1], [0, 0, 1]]
-    assert lead["reduced_chi2"] == pytest.approx(1.76, abs=.08)
+    assert lead["reduced_chi2_statistical"] == pytest.approx(1.76, abs=.08)
     attenuated, basal = report["benchmark_film_absorption"]
     assert attenuated["film_absorption"]["thick_limit"]
     assert not attenuated["determined"] and not basal["determined"]
@@ -270,14 +272,14 @@ def test_measured_angles_and_absorption_reach_public_crystal_orientation():
         from src.gimap.features.assistant.application.pipeline_crystal import crystal_lines
         report_text = "\n".join(crystal_lines([fit]))
         assert "near-random" in report_text and "conditional on the preferred candidate" in report_text
-    assert attenuated["reduced_chi2"] == pytest.approx(6.64, abs=.08)
-    assert [r["reduced_chi2"] for r in attenuated["rings"]] == pytest.approx(
+    assert attenuated["reduced_chi2_statistical"] == pytest.approx(6.64, abs=.08)
+    assert [r["reduced_chi2_statistical"] for r in attenuated["rings"]] == pytest.approx(
         [5.09, 4.97, 6.99, 18.21, 7.94, 4.89, 5.03, 3.50, 2.93, 2.81], abs=.12)
     horizon = attenuated["rings"][0]
     for i in (84, 85):
         assert horizon["fit_mask"][i]
         assert horizon["observed"][i] < horizon["fitted"][i] - 2.5 * horizon["sigma"][i]
-    assert basal["reduced_chi2"] == pytest.approx(1.78, abs=.08)
+    assert basal["reduced_chi2_statistical"] == pytest.approx(1.78, abs=.08)
 
 
 def test_texture_recovers_one_refracted_wave_optical_depth_across_three_rings():

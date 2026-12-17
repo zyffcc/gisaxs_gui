@@ -67,6 +67,9 @@ class FitSeriesProjectMixin:
         self._fill_trend_choices()
         self._rebuild_results()
         self._draw_trend()
+        self._mark_stages()  # every line says its fit (✓, failed …) at once, not after a click
+        if self._selected is not None:
+            self._select(self._selected)  # the frame shown is drawn with its fitted model
         self.refresh()
         missing = len(frames) - len(kept)
         if missing:

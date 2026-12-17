@@ -1,7 +1,9 @@
 """SHA-256 of the files a result was made from, so a record names its input exactly, not only by its path.
 
-A digest is kept for (path, size, modification time): the frames of one source exported one by one hash the
-file once. A file that cannot be read has no digest (``None``); the record then still names it by path."""
+A digest is kept for (resolved path, device, inode, size, modification time): the frames of one source exported
+one by one hash the file once, and a file replaced under the same name (a new inode) is hashed again. The change
+time is not part of the key, because macOS updates it for Spotlight, Time Machine and extended attributes without
+touching the bytes. A file that cannot be read has no digest (``None``); the record then still names it by path."""
 
 from __future__ import annotations
 
@@ -11,14 +13,24 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 _CHUNK = 1 << 20
-_known: dict[tuple[str, int, int], str] = {}
+_known: dict[tuple[str, int, int, int, int], str] = {}
+
+
+def _key(resolved: str, stat: os.stat_result) -> tuple[str, int, int, int, int]:
+    return resolved, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+
+
+def captured_file(path, data: bytes) -> dict:
+    """Reference the bytes actually parsed, without reopening a possibly replaced file."""
+    path = Path(path).resolve()
+    return {"file": path.name, "path": str(path), "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
 
 def sha256_of(path: str | Path) -> Optional[str]:
     try:
         resolved = os.path.realpath(os.fspath(path))
         stat = os.stat(resolved)
-        key = (resolved, stat.st_size, stat.st_mtime_ns)
+        key = _key(resolved, stat)
         if key not in _known:
             digest = hashlib.sha256()
             with open(resolved, "rb") as handle:

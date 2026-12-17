@@ -133,6 +133,22 @@ def output_may_lose_float_values(output_format: str, data_mode: str) -> bool:
     return output_format == "CBF" and data_mode in ("original", "float32")
 
 
+def values_kept(dtype, output_format: str, data_mode: str) -> str:
+    """What a written frame holds of the source's pixel values: ``unchanged`` (the stored values), ``float32`` (as
+    32-bit floats: integers above 2²⁴ and float64 values rounded), ``rescaled`` (onto 0–65534), ``clipped`` (cut to
+    0–65535) or ``truncated`` (a floating-point frame in CBF, which holds integers)."""
+    kind = np.dtype(dtype).kind
+    if data_mode == "scale_uint16":
+        return "rescaled"
+    if data_mode == "clip_uint16":
+        return "clipped"
+    if output_format == "CBF" and kind in "fc":
+        return "truncated"
+    if data_mode == "float32" and np.dtype(dtype) != np.float32:
+        return "float32"
+    return "unchanged"
+
+
 def compact_frame_summary(frames: Iterable[int], frame_count: int) -> str:
     values = sorted(set(int(value) for value in frames))
     if not values:
@@ -167,6 +183,10 @@ def validate_options(options: ConversionOptions) -> None:
     _ = options.suffix
     if not options.destination.strip():
         raise ValueError("Choose an output destination.")
+    if options.container:
+        if options.output_format != "HDF5":
+            raise ValueError("A single container requires HDF5.")
+        return
     try:
         options.naming_template.format(source="scan_001", frame=1, img="img")
     except (KeyError, ValueError, IndexError) as exc:
@@ -198,7 +218,7 @@ def build_jobs(
         for frame_index in source.selected_frames or []:
             stem = (
                 safe_filename(source.stem)
-                if source.frame_count == 1
+                if options.container or source.frame_count == 1
                 else render_output_stem(source, frame_index, options.naming_template)
             )
             candidate = container_path or destination / f"{stem}{options.suffix}"

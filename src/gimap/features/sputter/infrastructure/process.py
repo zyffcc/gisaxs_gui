@@ -6,6 +6,10 @@ while). Stopping ends the whole process tree — on Windows ``taskkill /T /F``, 
 the package reads frames in worker processes that ``terminate()`` alone would leave running. ``default_workers`` says
 how many of those workers the computer can take. ``TreeWatch`` samples the tree every few seconds: how many of its
 processes work (compute or read from disk), so the page can tell a package at work from one that waits for ever.
+
+A Python command runs under a small supervisor (``SUPERVISOR``) that ends the tree when GIMaP itself ends without
+stopping it (a crash, a forced quit): it reads a pipe only GIMaP writes to, which closes when GIMaP is gone. Without it
+a long run would go on computing on every core with nobody to read it, until its next line of output failed.
 """
 
 from __future__ import annotations
@@ -32,6 +36,55 @@ WORKER_BYTES = 0.3e9
 """Memory of one worker of the analysis package (about 0.2 GB measured in an Analyze run, with a margin)."""
 KEPT_FREE_BYTES = 1.5e9
 """Memory kept for the package's main process (about 1.1 GB measured) and the rest of the computer."""
+
+
+SUPERVISOR = """
+import os, signal, subprocess, sys, threading
+WINDOWS = sys.platform == "win32"
+# the output handles given explicitly (Windows passes none otherwise), and no console window there
+child = subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=1, stderr=2,
+                         creationflags=0x08000000 if WINDOWS else 0)
+def end_process(code):
+    if WINDOWS:  # the whole 32-bit code, and no DLL detach code that could hang
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        kernel32.TerminateProcess(kernel32.GetCurrentProcess(), code & 0xFFFFFFFF)
+    os._exit(code & 0xFF)
+def end_tree():
+    try:
+        if WINDOWS:
+            taskkill = os.path.join(os.environ.get("SystemRoot", r"C:\\Windows"), "System32", "taskkill.exe")
+            subprocess.run([taskkill, "/T", "/F", "/PID", str(child.pid)], capture_output=True, timeout=5,
+                           creationflags=0x08000000)
+        elif os.getpgrp() == os.getpid():  # its own process group (start_new_session): the child's workers too
+            os.killpg(0, signal.SIGKILL)
+    except Exception:
+        pass
+    child.kill()
+def gimap_gone():
+    try:
+        while os.read(0, 4096):  # the raw pipe: b"" (or an error on Windows) when GIMaP's end closes
+            pass
+    except OSError:
+        pass
+    if child.poll() is None:  # GIMaP closes the pipe only after the run, unless it has ended itself
+        end_tree()
+        end_process(1)
+threading.Thread(target=gimap_gone, daemon=True).start()
+if not WINDOWS:
+    signal.signal(signal.SIGTERM, lambda *_: (end_tree(), end_process(143)))
+code = child.wait()
+if code < 0 and not WINDOWS:  # ended by a signal: end the same way
+    signal.signal(-code, signal.SIG_DFL)
+    os.kill(os.getpid(), -code)
+end_process(code)
+"""
+"""Runs ``argv[1:]`` and ends with its exit code (or signal); ends it and its children when its stdin closes."""
+
+
+def supervised(command: Sequence[str]) -> list:
+    """``command`` under ``SUPERVISOR``, run by the same interpreter."""
+    return [command[0], "-c", SUPERVISOR, *command]
 
 
 def default_workers() -> int:
@@ -108,8 +161,10 @@ class TreeWatch:
     it). A process counts as busy when it computed or read from disk since the sample before — a worker waiting
     for its next task, or a pool waiting for a worker that has ended, does neither."""
 
-    def __init__(self, pid: int):
+    def __init__(self, pid: int, *, skip_root: bool = False):
         self.pid = pid
+        self.skip_root = skip_root
+        """The root is the supervisor (``SUPERVISOR``), which only waits: not counted."""
         self._before: dict = {}
         self._at: Optional[float] = None
         try:
@@ -127,7 +182,7 @@ class TreeWatch:
         now = time.monotonic()
         try:
             root = psutil.Process(self.pid)
-            members = [root] + root.children(recursive=True)
+            members = ([] if self.skip_root else [root]) + root.children(recursive=True)
         except (psutil.Error, OSError):
             return None
         counters = {}
@@ -174,15 +229,15 @@ def run_streaming(command: Sequence[str], *, on_line: Callable[[str], None], sho
     killed and ``Outcome.stopped`` is set. Every non-empty line goes to ``on_line``; the last ones are kept.
     ``on_sample``: every ``sample_s`` the process tree's work since the sample before (``TreeWatch``)."""
     kwargs = {} if sys.platform == "win32" else {"start_new_session": True}
-    process = subprocess.Popen(list(command), cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                               stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
-                               creationflags=_creation_flags(), **kwargs)
+    process = subprocess.Popen(supervised(command), cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               stdin=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+                               creationflags=_creation_flags(), **kwargs)  # stdin: never written, closed at the end
     lines: "queue.Queue[Optional[str]]" = queue.Queue()
     reader = threading.Thread(target=_read, args=(process.stdout, lines), daemon=True)
     reader.start()
     outcome = Outcome(code=None)
     ended = False
-    watch = TreeWatch(process.pid) if on_sample is not None else None
+    watch = TreeWatch(process.pid, skip_root=True) if on_sample is not None else None
     sampled = time.monotonic()
     try:
         while not ended:
@@ -209,10 +264,14 @@ def run_streaming(command: Sequence[str], *, on_line: Callable[[str], None], sho
         raise
     outcome.code = process.wait()
     reader.join(timeout=1)
-    if process.stdout is not None:
-        process.stdout.close()
+    for stream in (process.stdout, process.stdin):
+        if stream is not None:
+            try:
+                stream.close()
+            except OSError:
+                pass
     return outcome
 
 
 __all__ = ["BUSY_CPU_SHARE", "BUSY_READ_BYTES", "Outcome", "POLL_SECONDS", "SAMPLE_SECONDS", "TreeSample", "TreeWatch",
-           "child_environment", "console_python", "default_workers", "kill_tree", "run_streaming"]
+           "child_environment", "console_python", "default_workers", "kill_tree", "run_streaming", "supervised"]

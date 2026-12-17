@@ -18,6 +18,8 @@ from PyQt5.QtWidgets import QLabel, QPushButton
 
 from src.gimap.features.assistant.application import PipelineOptions, compact_report, pipeline_markdown
 from src.gimap.features.assistant.domain import choose_halves, spacing_from_peaks
+from src.gimap.features.assistant.presentation.guided_gisaxs import outcome_summary
+from src.gimap.features.assistant.presentation.guided_glance import GlanceCard
 from tests.test_assistant_gui import _app
 
 DATA = Path(__file__).parent / "data" / "external"
@@ -42,8 +44,9 @@ class FakeFitter:
     def __init__(self):
         self.calls = []
 
-    def __call__(self, q, intensity, sigma, *, components=(), report=None, cancelled=None, cut_qz=None):
-        self.calls.append({"points": len(q), "components": components, "q_min": float(np.min(q)), "cut_qz": cut_qz})
+    def __call__(self, q, intensity, sigma, *, components=(), report=None, cancelled=None, cut_qz=None, grazing=None):
+        self.calls.append({"points": len(q), "components": components, "q_min": float(np.min(q)), "cut_qz": cut_qz,
+                           "grazing": grazing})
         return [_row(q, intensity, sigma, 1, "random_cylinder", 6.1, 398.0, 1.22, probability=0.62),
                 _row(q, intensity, sigma, 2, "sphere", 9.4, 53.4, 1.31, probability=0.38)]
 
@@ -58,7 +61,7 @@ class BoundFitter(FakeFitter):
     gives): the most probable has D at its upper bound, the second (p 0.25) σh/h at its lower bound, the third (a
     sphere, D = 48.3484 nm) none."""
 
-    def __call__(self, q, intensity, sigma, *, components=(), report=None, cancelled=None, cut_qz=None):
+    def __call__(self, q, intensity, sigma, *, components=(), report=None, cancelled=None, cut_qz=None, grazing=None):
         self.calls.append({"points": len(q), "components": components, "q_min": float(np.min(q))})
         upper_d = [{"parameter": "D", "bound": "upper", "component": 0},
                    {"parameter": "sigma_h", "bound": "upper", "component": 0}]
@@ -267,12 +270,23 @@ def test_the_results_panel_shows_the_fit_and_saves_it(galaxi_run, tmp_path: Path
     GuidedResultsPanel.details_open = False
     # The model choice is advice to look at (no field to fill in): a point to check, never a "question".
     state, line = automatic_outcome(report)
-    assert state == "ok" and line.startswith("GISAXS — halves: mean of both halves, 2π/q* = ")
-    assert line.endswith("; 1 point(s) to check.") and "question" not in line and "both_abs" not in line
-    assert "most probable fit random cylinder R 6.10 nm (probability 0.62, χ²ᵣ 1.22)" in line
+    assert state == "warn" and line == "Done · Several models fit · Compare solutions"
+    assert "question" not in line
     texts = [item.text() for item in panel.findChildren(QLabel)]
-    assert texts[0].startswith("GISAXS — halves: mean of both halves") and not any("question" in text for text in texts)
-    assert "1 point(s) to check — see below" in texts and any(text.startswith("Model choice: ") for text in texts)
+    # The answer at a glance: the outcome line, then a mark and a value per row (Results tab, 2026-12 review).
+    assert texts[0] == "GISAXS — done · 1 to check." and not any("question" in text for text in texts)
+    rows = {row.name: row for row in panel.findChild(GlanceCard).rows}
+    assert rows["Model"].value == "random cylinder — Two models fit comparably well: treat R as tentative"
+    assert rows["Model"].mark == "check" and "sphere (0.38)" in rows["Model"].tip
+    assert rows["Model"].tip.endswith("another run, on another computer or with another number of threads, may put a "
+                                      "different one first.")
+    assert rows["R"].value.startswith("6.10 nm · random cylinder") and rows["Length scale 2π/q*"].mark == "ok"
+    assert rows["Fit quality χ²ᵣ"].value == "1.22 — other models or values fit as well"  # good, but not unique
+    assert rows["Fit quality χ²ᵣ"].mark == "ok"
+    assert "To check (1)" in texts and any(text.startswith("Model choice: ") for text in texts)
+    assert outcome_summary(report).startswith("halves: mean of both halves, 2π/q* = ")  # the report's line keeps it all
+    assert ("most probable fit R 6.10 nm (random cylinder) (probability 0.62, χ²ᵣ 1.22); Two models fit comparably "
+            "well: treat R as tentative") in outcome_summary(report)
     assert ("Competing models and their probabilities: random cylinder (0.62), sphere (0.38). "
             "Select a row to compare their fits.") in texts
     # The decision on the line, its reason in the tooltip (2026-11 small-text review).
@@ -280,7 +294,10 @@ def test_the_results_panel_shows_the_fit_and_saves_it(galaxi_run, tmp_path: Path
     assert halves.text() == "Halves: Mean of both halves" and halves.toolTip() and " — " not in halves.text()
     model = next(label for label in panel.findChildren(QLabel) if label.text().startswith("Model choice: "))
     hint = model.toolTip()  # the hint: its details are said in the sections below
-    assert hint.endswith("Choose the particle shape you expect and refine that model in Fitting; compare the fitted curves.")
+    assert hint.endswith("If you know the particle shape, give it (Particle shape in Results, --shape on the command line) "
+                         "and run again: the cut is then fitted with one population of that shape. Or refine a model in "
+                         "Fitting.")
+    assert report["needs_attention"][0]["option"] == "particle_shape"  # answered in a field of the Results step
     assert hint not in texts  # … not as a paragraph of its own
     assert not any(text.startswith("The cut is drawn on the image") for text in texts)  # (Sources' tooltip says it)
     panel.gisaxs.dispose()
@@ -422,6 +439,8 @@ def test_the_saved_gisaxs_report_has_its_title_and_pictures(galaxi_run) -> None:
     _app()
     session, report = galaxi_run
     page = report_page(report, None, session.page.automation)
+    assert "without averaging the two sides" in page
+    assert report["gisaxs"]["horizontal_export"]["averaged_halves"] is False
     assert "<h1>GISAXS report</h1>" in page and "GIWAXS" not in page.split("<h1>")[1].split("</p>")[0]
     assert "Automatic analysis, no AI" in page and page.count("data:image/png;base64,") >= 2
     captions = re.findall(r"<figcaption>(.*?)</figcaption>", page)
@@ -572,7 +591,7 @@ def test_the_most_probable_solution_is_reported_and_its_values_at_a_bound_are_a_
     assert f"- [1] D at its upper bound, σh/h at its upper bound; {UNCONSTRAINED}" in text
     assert all(len(line) < 100 for line in text.splitlines() if line.startswith("|"))
     # The interval sets the displayed precision for R and D. Relative dispersities here have no interval.
-    assert "| 3 | sphere | 0.15 | R 9.44 nm, σR/R 0.3, D 48.3 nm, σD/D 0.4 | 1.36 |  |" in text
+    assert "| 3 | sphere | 0.15 | R 9.44 nm, σR/R 0.3, D 48.3 nm, σD/D 0.4 | 1.358 |  |" in text
     assert "| model probability (this solution) |" in text
     assert "| 1 (chosen) | random_cylinder | 0.80 (0.55) |" in text
     assert "R 8.60 nm" in text and "D 500 nm" in text
@@ -609,13 +628,17 @@ def test_the_results_tab_selects_the_reported_solution_and_names_the_bounds(boun
     assert not any(text.startswith("Reported: rank") for text in texts), texts
     assert not any(text.startswith("Competing models") for text in texts)
     assert any(text.startswith("2π/q* = ") and text.endswith("not necessarily the particle spacing.") for text in texts)
-    fitted = next(text for text in texts if text.startswith("Fitted: "))
-    assert fitted.endswith(" · R, h and D in nm.")  # (what the fits are: the tooltip of “Fit of I(qy)”)
+    fitted = next(text for text in texts if text.startswith("Input curve: "))
+    assert fitted.splitlines()[-1] == "Number of fitted points unavailable."
+    assert fitted.splitlines()[0].endswith(" · R, h and D in nm.")  # (what the fits are: the tooltip of “Fit of I(qy)”)
     heading = next(label for label in panel.findChildren(QLabel) if label.text() == "Fit of I(qy)")
     assert heading.toolTip().startswith("Predict parameters: GIMaP's network proposes the particles")
     assert "⚠ D at its upper bound" in section.solution_details.warnings.text()
-    assert ("most probable fit random cylinder R 8.60 nm (model probability 0.80 (this solution 0.55), χ²ᵣ 1.26) "
-            "⚠ D at its upper bound, σh/h at its upper bound") in automatic_outcome(report)[1]
+    # Each value at a search bound beside its population, with its number (``guided_populations``).
+    # R differs from that of the second solution of the model (p 0.25): said beside it with the other value.
+    assert ("most probable fit R 8.60 nm (random cylinder, not determined: other fits of this model give 6.01 nm; "
+            "D 500 nm at its upper bound; σh/h at its upper bound) "
+            "(model probability 0.80 (this solution 0.55), χ²ᵣ 1.26)") in automatic_outcome(report)[1]
     panel.gisaxs.dispose()
     panel.deleteLater()
     point = next(item for item in report["needs_attention"] if item["item"] == "fit")
@@ -624,7 +647,7 @@ def test_the_results_tab_selects_the_reported_solution_and_names_the_bounds(boun
     try:  # by its form; the values at a bound as a list, the warnings of Predict parameters too
         assert words(point["why"]) == "报告的解（random_cylinder）：D 处于搜索上界、σh/h 处于搜索上界；这些数值不由曲线确定。"
         assert "同一模型的两个解给出的 D" in words(values["why"])
-        assert words(values["hint"]) == "在拟合工作区分别从各初值开始精修，比较拟合曲线和参数值。"
+        assert words(values["hint"]).startswith("如果你知道颗粒的形状，请给出它（结果中的“颗粒形状”")
         assert words(UNCONSTRAINED) == "曲线对 σh/h 约束很少（其 68 % 区间覆盖了允许范围的大部分）"
     finally:
         apply_language(DEFAULT_LANGUAGE)
@@ -684,7 +707,7 @@ class PoorFitter(FakeFitter):
     """One converged solution far from its curve: χ²ᵣ of hundreds, as a fit of the public AgBh SAXS frame gives
     (the Bragg rings of a calibrant, no particles)."""
 
-    def __call__(self, q, intensity, sigma, *, components=(), report=None, cancelled=None, cut_qz=None):
+    def __call__(self, q, intensity, sigma, *, components=(), report=None, cancelled=None, cut_qz=None, grazing=None):
         self.calls.append({"points": len(q), "components": components, "q_min": float(np.min(q))})
         return [_row(q, intensity, sigma, 1, "sphere", 7.18, 16.9, 472.0)]
 
@@ -802,8 +825,27 @@ def test_same_model_flags_only_the_unresolved_parameter(missing_interval):
     else:
         for text in ("D (1)", "50 [40, 60] nm", "90 [75, 105] nm"):
             assert text in point["why"]
-    assert "Fitting" in point["hint"] and "each start" in point["hint"] and "compare" in point["hint"]
+    # The shape settles what the curve leaves open: asked in the field of the Results step (--shape).
+    assert point["option"] == "particle_shape" and point["hint"].startswith("If you know the particle shape")
+    assert "Fitting" in point["hint"]
     assert "overlapping" not in _decision(report, "fit")["decision"]
+
+
+@pytest.mark.parametrize("shares, checked", [((0.005, 0.004), False), ((0.3, 0.3), True), ((0.005, 0.38), True)])
+def test_values_of_a_population_of_negligible_intensity_are_no_point_to_check(shares, checked):
+    """Two solutions of one model placing D (1) apart: no point to check while population 1 has less than 1 % of the
+    intensity in both (its values are not results); one when it scatters a fair share in either, the other solution
+    then describing the curve with a population the reported one leaves aside."""
+    model = "sphere (S) + upright cylinder"
+    rows = [_weighted_row(i, model, weight, 1.0, 2, "probability", composition_count=2)
+            for i, weight in enumerate((0.8, 0.2), 1)]
+    for row, share in zip(rows, shares):
+        for component, part in zip(row["components"], (share, 1 - share)):
+            component["weight"] = part
+    rows[1]["least_squares_values"] = {"D_1": 90.0}
+    rows[1]["posterior"]["D_1"] = [90, 90, 75, 105, 60, 120]
+    report = _fit_report(rows)
+    assert [item["item"] for item in report["needs_attention"]] == (["values"] if checked else [])
 
 
 @pytest.mark.parametrize("weight_key,label", [("probability", "probability"), ("bic_weight", "BIC weight")])
@@ -823,8 +865,196 @@ def test_competing_models_are_listed_by_composition_weight_once(weight_key, labe
     assert f"{first_model} (0.60)" in point["why"] and f"{second_model} (0.40)" in point["why"]
     if weight_key == "bic_weight":
         assert "BIC weights" in point["why"] and "probabilit" not in point["why"]
-    assert "Choose the particle shape" in point["hint"]
+    assert "If you know the particle shape" in point["hint"] and point["option"] == "particle_shape"
     assert _decision(report, "fit")["decision"].endswith(f"{label} 0.60")
     solutions = report["gisaxs"]["fit"]["solutions"]
     assert [row[weight_key] for row in solutions] == [0.60, 0.18, 0.14, 0.08]
     assert rivals([solutions[0], *reversed(solutions[1:])]) == [solutions[1]]
+
+
+# -- a wrong nominal αi: replaced only when two features of the frame each exclude it ------------------------
+
+
+@pytest.fixture(scope="module")
+def wrong_angle_runs():
+    """GALAXI with the novice's αi of 0.2° (published 0.463°): the specular spot alone, then with the Si Yoneda band."""
+    from src.gimap.app.headless_assistant import open_headless_session
+
+    session = open_headless_session(DATA / GALAXI["frame"], saved_profiles=False)
+    try:
+        options = dict(technique="gisaxs", geometry=_geometry(), incidence_deg=0.2, fit=False)
+        alone = session.run_pipeline(PipelineOptions(**options))
+        guided, _written = _guided(session)
+        guided.frame_shown(alone["frame"])
+        guided._finished(alone)
+        guided.edit_angle.setChecked(True)  # Review αi
+        review = (guided.angle_review.text.text(), guided.angle_review.use_frame.isVisibleTo(guided.inputs),
+                  guided.angle_review.use_frame.text())
+        guided.results.deleteLater()
+        with_band = session.run_pipeline(PipelineOptions(yoneda_material="Si", **options))
+        yield alone, with_band, review
+    finally:
+        session.close()
+
+
+def test_one_feature_against_a_nominal_angle_keeps_it_and_asks(wrong_angle_runs) -> None:
+    from src.gimap.features.assistant.application.pipeline_roll import FRAME_INCIDENCE_ITEM
+    from src.gimap.features.assistant.presentation.guided_results import automatic_outcome
+
+    report, _with_band, (text, use_frame, label) = wrong_angle_runs
+    record = report["incidence_measurement"]
+    assert record["decision"] == "uncorroborated" and tuple(record["used_estimators"]) == ("specular",)
+    assert record["applied_deg"] is None and abs(record["deg"] - GALAXI["incidence_deg"]) < 3 * record["error_deg"]
+    assert report["geometry"]["incidence_deg"] == pytest.approx(0.2)
+    (point,) = [item for item in report["needs_attention"] if item["item"] == FRAME_INCIDENCE_ITEM]
+    assert point["option"] is None
+    assert point["why"].startswith("The frame estimate αi = 0.4615 ± 0.0042° rests on the specular-like spot alone")
+    assert "--incidence-deg 0.462" in point["hint"] and "--keep-incidence" in point["hint"]
+    assert automatic_outcome(report) == ("warn", "Done · Review αi")
+    assert "Fewer than two features exclude the nominal angle" in pipeline_markdown(report)
+    # Review αi: the nominal angle, the frame estimate with its feature, the angle in use, and one click for it.
+    assert "Nominal αi 0.2° · Your answer" in text and "Frame estimate 0.4615 ± 0.0042° · specular-like spot only" in text
+    assert "In use: αi 0.2° · nominal αi: the frame estimate rests on one feature" in text
+    assert use_frame and label == "Use frame αi 0.462°"
+
+
+def test_two_features_against_a_nominal_angle_replace_it(wrong_angle_runs) -> None:
+    from src.gimap.features.assistant.application.pipeline_roll import FRAME_INCIDENCE_ITEM
+
+    _alone, report, _review = wrong_angle_runs
+    record = report["incidence_measurement"]
+    assert record["decision"] == "disagreement" and tuple(record["used_estimators"]) == ("specular", "yoneda")
+    assert record["dominant_estimator"] == "specular"  # most of the weight, yet the band excludes 0.2° on its own
+    assert abs(report["geometry"]["incidence_deg"] - GALAXI["incidence_deg"]) < 3 * record["error_deg"]
+    assert not [item for item in report["needs_attention"] if item["item"] == FRAME_INCIDENCE_ITEM]
+    assert ("Features that each exclude the nominal angle on their own: the specular-like spot, the Yoneda band."
+            in pipeline_markdown(report))
+
+
+def test_the_answer_card_leads_an_undetermined_value_with_that_and_marks_a_kept_angle(galaxi_run) -> None:
+    """A value the curve does not fix starts with "not determined", the number of the fit shown after it; a good χ²ᵣ
+    of an ambiguous answer says that other values fit as well; an αi kept against the frame is not a ✓."""
+    import copy
+
+    from src.gimap.features.assistant.application import chosen_solution
+    from src.gimap.features.assistant.presentation.guided_glance import gisaxs_rows
+
+    _session, report = galaxi_run
+    report = copy.deepcopy(report)
+    fit = report["gisaxs"]["fit"]
+    index, best = chosen_solution(fit)
+    fit["solutions"] = [best]  # one model: the ambiguity comes from the bounds alone
+    best["at_bounds"] = [{"parameter": "R", "component": 0, "bound": "upper"},
+                         {"parameter": "D", "component": 0, "bound": "upper"}]
+    best["components"][0]["D"] = 120.0
+    rows = {row.name: row for row in gisaxs_rows(report)}
+    assert rows["R"].value.startswith("not determined (this fit ") and rows["R"].mark == "check"
+    assert rows["D"].value == "not determined (this fit 120 nm) — R of its population not determined"
+    assert rows["D"].mark == "check"
+    assert rows["Fit quality χ²ᵣ"].value.endswith(" — other models or values fit as well")
+    best["at_bounds"] = []
+    rows = {row.name: row for row in gisaxs_rows(report)}
+    assert not rows["R"].value.startswith("not determined") and rows["R"].mark == "ok"
+    assert " — " not in rows["Fit quality χ²ᵣ"].value
+    assert rows["Incidence angle αi"].mark == "ok"
+    report["incidence_measurement"] = {"decision": "user_override", "override_deg": 0.075, "deg": 0.5,
+                                       "error_deg": 0.01}  # kept on request, the frame 40 σ away
+    assert {row.name: row for row in gisaxs_rows(report)}["Incidence angle αi"].mark == "check"
+
+
+def test_a_distance_follows_the_order_the_curve_shows(galaxi_run) -> None:
+    """σnn/D at its upper bound leaves no neighbour peak to place D: D is not determined; at its lower bound D is
+    still read from the peak, and only σnn/D is named."""
+    import copy
+
+    from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, apply_language
+    from src.gimap.features.assistant.application import chosen_solution
+    from src.gimap.features.assistant.presentation.guided_glance import gisaxs_rows
+
+    _session, report = galaxi_run
+    report = copy.deepcopy(report)
+    fit = report["gisaxs"]["fit"]
+    _index, best = chosen_solution(fit)
+    fit["solutions"] = [best]
+    best["flags"], best["components"][0]["D"] = [], 120.0
+    best["at_bounds"] = [{"parameter": "sigma_nn", "component": 0, "bound": "upper"}]
+    rows = {row.name: row for row in gisaxs_rows(report)}
+    assert rows["D"].value == ("not determined (this fit 120 nm) — σnn/D at its upper bound: the curve shows no "
+                               "neighbour order") and rows["D"].mark == "check"
+    assert rows["Model"].mark == "ok"  # the size is determined: the composition stands
+    apply_language("zh")
+    try:
+        assert {row.name: row for row in gisaxs_rows(report)}["D"].value.endswith("σnn/D 停在上限：曲线上看不出近邻有序")
+    finally:
+        apply_language(DEFAULT_LANGUAGE)
+    best["at_bounds"][0]["bound"] = "lower"
+    rows = {row.name: row for row in gisaxs_rows(report)}
+    assert rows["D"].value == "120 nm — σnn/D not determined" and rows["D"].mark == "check"
+
+
+def test_an_upright_cylinder_that_may_stand_for_spheres_leaves_the_shape_open(galaxi_run) -> None:
+    """On 200 cuts simulated with the reflected waves on Si (tools/benchmarks/auto_shape.py), an upright cylinder
+    reported at q_z·R above 2 (flag ``cyl_sphere``) was mostly spheres: the Model row is tentative and the R row says
+    so, its value kept."""
+    import copy
+
+    from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, apply_language
+    from src.gimap.features.assistant.application import chosen_solution
+    from src.gimap.features.assistant.presentation.guided_glance import SHAPE_OPEN, SPHERES_TOO, gisaxs_rows
+
+    _session, report = galaxi_run
+    report = copy.deepcopy(report)
+    fit = report["gisaxs"]["fit"]
+    _index, best = chosen_solution(fit)
+    fit["solutions"] = [best]
+    best["model"], best["at_bounds"], best["flags"] = "upright cylinder (S)", [], []
+    rows = {row.name: row for row in gisaxs_rows(report)}
+    assert rows["Model"].mark == "ok" and rows["R"].mark == "ok"
+    best["flags"] = ["cyl_sphere:R_1"]
+    rows = {row.name: row for row in gisaxs_rows(report)}
+    assert rows["Model"].value == f"upright cylinder (S) — {SHAPE_OPEN}" and rows["Model"].mark == "check"
+    assert rows["R"].value.startswith("6.10 nm · upright cylinder (S) — " + SPHERES_TOO) and rows["R"].mark == "check"
+    assert rows["D"].mark == "ok"  # the distance does not depend on the shape
+    apply_language("zh")
+    try:
+        assert {row.name: row for row in gisaxs_rows(report)}["模型"].value.endswith("暂定：半径相近的球也可能同样描述这条切线")
+    finally:
+        apply_language(DEFAULT_LANGUAGE)
+
+
+def test_the_distance_of_particles_of_undetermined_size_is_not_determined_and_the_model_is_tentative():
+    """As in a sweep of the GALAXI frame over αi and network seeds: the dominant population's R took several values
+    while its D stayed near one value far from the reference, and was shown as a result. A D belongs to particles of
+    a size: while R is not determined, neither is D, and the composition is a description of the curve."""
+    from src.gimap.features.assistant.application.gisaxs_report import fit_rows
+    from src.gimap.features.assistant.presentation.guided_glance import SIZE_UNSETTLED, gisaxs_rows
+
+    model = "sphere (S) + upright cylinder"
+    rows = [_weighted_row(i, model, weight, 1.0, 2, "probability", composition_count=2)
+            for i, weight in enumerate((0.6, 0.4), 1)]
+    for row in rows:
+        for component, share in zip(row["components"], (0.9, 0.1)):
+            component["weight"] = share
+    rows[1]["least_squares_values"] = {"R_1": 9.0}  # 3 [2, 4] and 9 [8, 10] nm: two modes, D (1) alike
+    rows[1]["posterior"]["R_1"] = [9, 9, 8, 10, 7, 11]
+    report = _fit_report(rows)
+    assert "R (1) not determined: other fits of this model give 9 nm; D (1) of these particles is not determined either" \
+        in "\n".join(fit_rows(report["gisaxs"]["fit"]))
+    shown = {row.name: row for row in gisaxs_rows(report)}
+    assert shown["R (1)"].value.startswith("not determined (this fit 3") and shown["R (1)"].mark == "check"
+    assert shown["D (1)"].value.startswith("not determined (this fit 50 nm) — R (1) of its population not determined")
+    assert shown["Model"].value == f"{model} — {SIZE_UNSETTLED}" and shown["Model"].mark == "check"
+    assert shown["R (2)"].mark == "ok"
+
+
+def test_a_population_of_negligible_intensity_shows_no_distance():
+    """The paracrystal of a population with a negligible share of the intensity (here 0.1 %) is not a result: its
+    R row says the population is negligible, and no D row is shown for it."""
+    from src.gimap.features.assistant.presentation.guided_glance import gisaxs_rows
+
+    row = _weighted_row(1, "sphere (S) + upright cylinder", 1.0, 1.0, 1, "probability", composition_count=1)
+    for component, share in zip(row["components"], (0.001, 0.999)):
+        component["weight"] = share
+    shown = {item.name: item for item in gisaxs_rows(_fit_report([row]))}
+    assert shown["R (1)"].mark == "none" and "negligible" in shown["R (1)"].value
+    assert "D (1)" not in shown and shown["R (2)"].mark == "ok"

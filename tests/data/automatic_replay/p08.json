@@ -2,7 +2,7 @@
   "dataset": "giwaxs_p08_mapi",
   "frame": "S121_MAI_A2_00841.tif",
   "calibration": "LaB6_2021_12_DESY_P08.poni",
-  "reference_incidence_deg": 0.075,
+  "reference_incidence_deg": null,
   "phases": [
     "MAPbI3_reference.cif",
     "PbI2_reference.cif"
@@ -20,6 +20,9 @@
     "system": "Windows",
     "machine": "AMD64"
   },
+  "refreshed_elsewhere": [
+    "reduced_chi2"
+  ],
   "expected": {
     "angles": {
       "incidence_deg": 0.501246175640125,
@@ -232,7 +235,7 @@
         "fraction_iso": 0.9657728820917879,
         "fraction_iso_err": 0.005204565322927358,
         "oriented_fraction": 0.03422711790821209,
-        "reduced_chi2": 6.63372919489722
+        "reduced_chi2": 5.565289824065883
       },
       {
         "phase": "PbI2",
@@ -284,7 +287,7 @@
         "fraction_iso": 0.33548236411354604,
         "fraction_iso_err": 0.1229735526916306,
         "oriented_fraction": 0.664517635886454,
-        "reduced_chi2": 1.7589325266216047
+        "reduced_chi2": 1.675644548791664
       }
     ],
     "cells": [

@@ -13,6 +13,7 @@ The dialog is not modal: the main screen stays usable beside it. It follows the 
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from pathlib import Path
 from typing import Optional
 
@@ -37,10 +38,11 @@ READING_MARK = "s"
 """Readings from the report are drawn as open squares, the model's values as dots joined by a line."""
 NO_PLOTTING = "Plotting is unavailable: {error}"
 LOAD_FAILED = "{name}: {error}"
-EXPORTED = "Comparison written to {folder}"
+EXPORTED = "Saved {count} files for {axis} in {folder}"
+EXPORT_ERROR = "Could not save the comparison. Check the destination and free space. {error}"
 NOTHING_TO_EXPORT = "Tick at least one result to export."
 QUANTITY_HEADER = "Quantity"
-TEMPLATES = (NO_PLOTTING, LOAD_FAILED, EXPORTED, NOTHING_TO_EXPORT, QUANTITY_HEADER)
+TEMPLATES = (NO_PLOTTING, LOAD_FAILED, EXPORTED, EXPORT_ERROR, NOTHING_TO_EXPORT, QUANTITY_HEADER)
 FOLDER_ROLE = Qt.UserRole
 NAMED_ROLE = Qt.UserRole + 1
 """True once the user changed the name: reading the result then keeps it."""
@@ -75,7 +77,8 @@ class ComparePlots:
 
         figure = self.figure
         figure.clear()
-        found = compare_curves(scans)
+        found = [item for item in compare_curves(scans)
+                 if any(compare_series(scan, item[0], axis)[0] for scan in scans)]
         if scans and found:
             columns = len(found) if len(found) <= 4 else 3 if len(found) <= 9 else 4
             rows = math.ceil(len(found) / columns)
@@ -99,11 +102,19 @@ class ComparePlots:
                 ax.tick_params(labelsize=7.5)
             for index in range(len(found), rows * columns):
                 axes[index // columns][index % columns].set_visible(False)
-            handles = [line for line in axes[0][0].get_lines()]
+            visible = {}
+            for ax in figure.axes:
+                for line in ax.get_lines():
+                    visible.setdefault(line.get_label(), line)
+            handles = [visible[scan.name] for scan in scans if scan.name in visible]
             if handles:
                 figure.legend(handles, [line.get_label() for line in handles], loc="upper center",
                               ncol=min(4, len(handles)), fontsize=8, frameon=False)
-            figure.subplots_adjust(left=0.07, right=0.98, top=0.86 if rows > 1 else 0.78, bottom=0.1, hspace=0.55,
+            if any(scan.extra_times for scan in scans):
+                figure.text(0.5, 0.012, tr("Original scan windows only. Extra times excluded."), ha="center",
+                            va="bottom", fontsize=8)
+            figure.subplots_adjust(left=0.07, right=0.98, top=0.86 if rows > 1 else 0.78, bottom=0.14 if figure.texts else 0.1,
+                                   hspace=0.55,
                                    wspace=0.32)
         restyle_figure(figure)
         cjk_fallback(figure)  # drawn on a change of the list or the axis only: every text is looked at
@@ -128,6 +139,7 @@ class CompareDialog(QDialog, CompareDialogView):
         super().__init__(parent)
         self.setup_ui(self)
         self.service = service
+        self.setAcceptDrops(True)
         self.scans: dict = {}
         """Folder (str) -> ComparedScan, for the results read so far."""
         self.plots = ComparePlots(self.curves_layout)
@@ -195,6 +207,8 @@ class CompareDialog(QDialog, CompareDialogView):
         if name:
             item.setText(name)
             item.setData(NAMED_ROLE, True)
+            if key in self.scans:
+                self.scans[key] = replace(self.scans[key], name=name)
         item.setCheckState(Qt.Checked)
         self.scan_list.blockSignals(False)
         found = self._read(item)
@@ -205,11 +219,27 @@ class CompareDialog(QDialog, CompareDialogView):
         key = item.data(FOLDER_ROLE)
         scan = self.scans.get(key)
         if scan is not None and item.text() != scan.name:  # renamed
+            self.scans[key] = replace(scan, name=item.text())
             item.setData(NAMED_ROLE, True)
-            self.scans[key] = type(scan)(item.text(), scan.result, scan.readings, scan.choices)
         if item.checkState() == Qt.Checked:
             self._read(item)
         self.refresh()
+
+    @staticmethod
+    def _dropped_folders(event):
+        return [Path(url.toLocalFile()) for url in event.mimeData().urls()
+                if url.isLocalFile() and url.toLocalFile() and Path(url.toLocalFile()).is_dir()]
+
+    def dragEnterEvent(self, event):
+        if self._dropped_folders(event):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        folders = self._dropped_folders(event)
+        if folders:
+            event.acceptProposedAction()
+            for folder in folders:
+                self.add_folder(folder)
 
     def _choose_folder(self) -> None:
         start = self.scan_list.item(0).data(FOLDER_ROLE) if self.scan_list.count() else ""
@@ -230,8 +260,7 @@ class CompareDialog(QDialog, CompareDialogView):
             item = self.scan_list.item(row)
             scan = self.scans.get(item.data(FOLDER_ROLE))
             if item.checkState() == Qt.Checked and scan is not None:
-                out.append(scan if scan.name == item.text() else type(scan)(item.text(), scan.result, scan.readings,
-                                                                             scan.choices))
+                out.append(scan if scan.name == item.text() else replace(scan, name=item.text()))
         return out
 
     def axis(self) -> str:
@@ -239,15 +268,48 @@ class CompareDialog(QDialog, CompareDialogView):
 
     # -- what is shown -------------------------------------------------------------------------------------------
     def refresh(self) -> None:
+        # Include unticked scans too, so checking a box cannot silently change the other scan's name.
+        items = [self.scan_list.item(i) for i in range(self.scan_list.count())]
+        loaded = [item for item in items if item.data(FOLDER_ROLE) in self.scans]
+        scans = self.service.distinct_names(self.scans[item.data(FOLDER_ROLE)] for item in loaded)
+        blocked = self.scan_list.blockSignals(True)
+        try:
+            for item, scan in zip(loaded, scans):
+                self.scans[item.data(FOLDER_ROLE)] = scan
+                if item.text() != scan.name:
+                    item.setText(scan.name)
+        finally:
+            self.scan_list.blockSignals(blocked)
         scans = self.ticked()
-        self.empty_label.setVisible(not scans or self.plots.figure is None)
-        self.empty_label.setText(tr(COMPARE_NO_SCAN) if self.plots.figure is not None
-                                 else text(NO_PLOTTING, error=self.plots.error))
+        axis = self.axis()
+        warnings = []
+        if any(s.extra_times for s in scans):
+            warnings.append(tr("Original scan windows only. Extra times excluded.") + " " +
+                            tr("Open each result in Sputter for extra times. Export All saves on_demand.csv."))
+        for scan in scans:
+            if times := scan.extra_times:
+                values = ", ".join(str(t) for t in times[:6]) + ("…" if len(times) > 6 else "")
+                warnings.append(trf("{name}: {n} excluded (scan time in s: {times}).",
+                                     name=scan.name, n=len(times), times=values))
+            if axis == "time" and not scan.has_deposition_time:
+                warnings.append(trf("{name}: deposition times missing or inconsistent. Time curves omitted. "
+                                     "Try Nominal deposit.", name=scan.name))
+            if scan.report_unmatched:
+                warnings.append(trf("{name}: unmatched report, direct readings omitted.", name=scan.name))
+            if scan.poor_windows:
+                warnings.append(trf("{name}: poor fits in {n} original windows. Check the patterns.",
+                                     name=scan.name, n=scan.poor_windows))
+        self.warning_label.setText("\n".join(warnings))
+        self.warning_label.setVisible(bool(warnings))
+        available = any(compare_series(scan, key, axis)[0] for key, *_ in compare_curves(scans) for scan in scans)
+        self.empty_label.setVisible(not available or self.plots.figure is None)
+        empty = tr("No curves on this axis. Check the scan records.") if scans else tr(COMPARE_NO_SCAN)
+        self.empty_label.setText(empty if self.plots.figure is not None else text(NO_PLOTTING, error=self.plots.error))
         if self.plots.canvas is not None:
-            self.plots.canvas.setVisible(bool(scans))
-        self.plots.draw(scans, self.axis())
+            self.plots.canvas.setVisible(available)
+        self.plots.draw(scans, axis)
         self._fill_growth(scans)
-        self.export_button.setEnabled(bool(scans))
+        self.export_button.setEnabled(available)
 
     def _fill_growth(self, scans) -> None:
         rows = growth_rows(scans)
@@ -282,7 +344,7 @@ class CompareDialog(QDialog, CompareDialogView):
     def export(self, folder=None) -> list:
         """Write the tables and the plots into ``folder`` (asked for when None); returns the files written."""
         scans = self.ticked()
-        if not scans:
+        if not scans or not self.export_button.isEnabled():
             show_toast(self, tr(NOTHING_TO_EXPORT), level="warning")
             return []
         if folder is None:
@@ -291,11 +353,16 @@ class CompareDialog(QDialog, CompareDialogView):
             if not folder:
                 return []
         folder = Path(folder)
-        written = self.service.write_tables(scans, self.axis(), folder)
-        if self.plots.figure is not None:
-            for name in COMPARE_FILES[2:]:
-                written.append(self.plots.save(folder / name))
-        show_toast(self, text(EXPORTED, folder=str(folder)), level="success",
+        try:
+            written = self.service.write_tables(scans, self.axis(), folder)
+            if self.plots.figure is not None:
+                for name in COMPARE_FILES[2:]:
+                    written.append(self.plots.save(folder / name))
+        except (OSError, ValueError, RuntimeError) as exc:
+            show_toast(self, text(EXPORT_ERROR, error=str(exc)), level="error")
+            return []
+        axis = tr(dict(COMPARE_AXES)[self.axis()])
+        show_toast(self, text(EXPORTED, count=len(written), axis=axis, folder=str(folder)), level="success",
                    action=(tr("Open Folder"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))))
         return written
 

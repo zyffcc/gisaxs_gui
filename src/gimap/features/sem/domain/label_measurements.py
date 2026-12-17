@@ -9,7 +9,9 @@ import numpy as np
 from scipy import ndimage
 
 from .models import SemInstanceSegmentation, SemMeasurements, SemParticle
-from .segmentation import _check_cancelled, _perimeter, _validate
+from .segmentation import (
+    _check_cancelled, _perimeter, _validate, meets_region, scale_bar_core, scale_bar_region, spare_round_particles,
+)
 
 
 def measure_labels(image, labels, settings, metadata=None, *, cancelled=None):
@@ -41,6 +43,7 @@ def measure_labels(image, labels, settings, metadata=None, *, cancelled=None):
         source_ids = np.r_[0, source_ids]
     particles = []
     nmpp = float(settings.nm_per_pixel)
+    bar, core, near_bar = scale_bar_region(settings), scale_bar_core(settings), []
     for temporary_id, bounds in enumerate(ndimage.find_objects(dense), 1):
         _check_cancelled(cancelled)
         if bounds is None:
@@ -55,6 +58,10 @@ def measure_labels(image, labels, settings, metadata=None, *, cancelled=None):
         reasons = []
         if settings.exclude_border and border:
             reasons.append("touches_roi_border")
+        if meets_region(bounds, x0, y0, bar):
+            reasons.append("at_scale_bar")
+            if not meets_region(bounds, x0, y0, core):
+                near_bar.append(len(particles))
         if area < settings.min_area_px:
             reasons.append("area_below_minimum")
         if settings.max_area_px is not None and area > settings.max_area_px:
@@ -69,6 +76,7 @@ def measure_labels(image, labels, settings, metadata=None, *, cancelled=None):
             centroid_y_px=float(rows.mean() + bounds[0].start + y0 + 0.5),
             circularity=circularity, accepted=not reasons, rejection_reason=";".join(reasons),
         ))
+    particles, spared = spare_round_particles(particles, near_bar)
     accepted = [particle.radius_nm for particle in particles if particle.accepted]
     recorded = asdict(settings)
     recorded.update({
@@ -80,6 +88,7 @@ def measure_labels(image, labels, settings, metadata=None, *, cancelled=None):
         "segmentation_method": settings.method,
         "measurement_grid": "original_image_pixels",
         "instance_segmentation": dict(instance.metadata),
+        "kept_near_scale_bar": spared,
     })
     _check_cancelled(cancelled)
     result = SemMeasurements(

@@ -110,6 +110,24 @@ def test_curves_are_against_the_nominal_deposit_and_readings_keep_only_values_re
     assert [key for key, *_rest in curves([a, b])] == ["R_nm", "D_nm", "coverage", "base_nm", "d_film_nm", "yoneda_rel"]
 
 
+def test_copy_reads_its_own_film_thickness_even_when_the_original_is_still_available(tmp_path):
+    import shutil
+    from src.gimap.features.sputter.application.client import ClientService
+    from src.gimap.features.sputter.application.compare import CompareService
+    from src.gimap.features.sputter.infrastructure import ClientFolderReader
+    from src.gimap.features.sputter.infrastructure.compare_files import CompareFolderFiles
+
+    _, first, _ = _results(tmp_path)
+    copy = shutil.copytree(first, tmp_path / "copy")
+    client = ClientService(FakeClientRunner(), ClientFolderReader())
+    compare = CompareService(client, CompareFolderFiles())
+    (copy / "report.csv").write_text(_report([(4.0, 0.4, 1.7, "reading", 0.4)]), encoding="utf-8")
+    assert series(compare.load(first), "d_film_nm") == ([0.4], [0.8])
+    assert series(compare.load(copy), "d_film_nm") == ([0.4], [1.7])
+    (copy / "report.csv").unlink()
+    assert not compare.load(copy).readings
+
+
 def test_the_growth_table_puts_the_descriptors_and_the_stage_onsets_of_each_scan_side_by_side(tmp_path):
     _root, first, second = _results(tmp_path)
     rows = growth_rows([_compared(first), _compared(second)])
@@ -208,6 +226,63 @@ def test_a_renamed_unticked_result_leaves_the_plots_and_export_writes_tables_and
     _close(page)
 
 
+def test_repeated_labels_keep_their_sources_and_mark_extra_times_on_every_output(tmp_path):
+    import shutil
+    from tests.sputter_client_fixtures import write_at_time
+    root, first, _ = _results(tmp_path)
+    a = Path(shutil.copytree(first, tmp_path / "Alpha"))
+    b = Path(shutil.copytree(first, tmp_path / "Beta"))
+    write_at_time(a, 3.0, 8)
+    write_at_time(b, 5.0, 8)
+    page = _page(tmp_path, tmp_path / "unlisted")
+    try:
+        page.show()
+        assert page.open_client_result(a)
+        dialog = page.open_compare()
+        assert dialog.add_folder(b)
+        names = [s.name for s in dialog.ticked()]
+        assert len(names) == 2 and names[0].startswith("Alpha") and names[1].startswith("Beta")
+        assert "Extra times excluded" in dialog.warning_label.text()
+        assert "3.0" in dialog.warning_label.text() and "5.0" in dialog.warning_label.text()
+        assert "overlap" not in dialog.warning_label.text()
+        assert "Extra times excluded" in dialog.plots.figure.texts[0].get_text()
+        assert dialog.add_folder(a, name="same")
+        dialog.scan_list.item(1).setText("Same")
+        names = [s.name for s in dialog.ticked()]
+        assert len(set(n.casefold() for n in names)) == 2
+        assert names == [dialog.scan_list.item(i).text() for i in range(2)]
+        assert names == [dialog.growth_table.horizontalHeaderItem(i + 2).text() for i in range(2)]
+        assert names == list(dialog.plots.drawn["R_nm"])
+        assert names == [t.get_text() for t in dialog.plots.figure.legends[0].get_texts()]
+        dialog.scan_list.item(0).setCheckState(Qt.Unchecked)
+        assert [s.name for s in dialog.ticked()] == names[1:]
+        dialog.scan_list.item(0).setCheckState(Qt.Checked)
+        for table in dialog.service.tables(dialog.ticked(), "time"):
+            assert all(f"{label}: folder" in table for label in names)
+            assert all(f"{label}: excluded 1 on-demand" in table for label in names)
+            assert "s: 3.0)" in table and "s: 5.0)" in table
+        assert all(len(xs) == 3 for xs, ys in dialog.plots.drawn["R_nm"].values())
+        dest = tmp_path / "output"
+        assert dialog.export(dest)
+        assert "s: 5.0)" in (dest / "compare_growth.csv").read_text()
+    finally:
+        _close(page)
+
+
+def test_csv_disambiguates_identical_parent_folders_and_reserved_labels(tmp_path):
+    from dataclasses import replace
+    from src.gimap.features.sputter.domain.compare import growth_csv
+    _, first, _ = _results(tmp_path)
+    scan = _compared(first, "one")
+    alias = first.parent.name + " · one"
+    scans = [scan, scan, replace(scan, name=alias)]
+    rows = (line for line in growth_csv(scans).splitlines() if not line.startswith("#"))
+    names = next(csv.reader(rows))[2:]
+    assert names == [alias + " (2)", alias + " (3)", alias]
+    curves = (line for line in compare_csv(scans).splitlines() if not line.startswith("#"))
+    assert {row["scan"] for row in csv.DictReader(curves)} == set(names)
+
+
 def test_add_result_takes_a_folder_outside_the_results_root_and_says_when_it_holds_none(tmp_path, monkeypatch):
     root, first, _second = _results(tmp_path)
     elsewhere = _scan(tmp_path / "elsewhere" / "zz_scan_c-99999999" / "iampred-33333333", rate=0.3, polymer="PS",
@@ -247,3 +322,94 @@ def test_compare_in_chinese(tmp_path):
     finally:
         apply_language(DEFAULT_LANGUAGE, roots=(page, dialog))
     _close(page)
+
+
+def test_old_result_cannot_shift_the_deposition_clock_or_duplicate_readings(tmp_path):
+    from PyQt5.QtCore import QMimeData, QPoint, QPointF, QUrl
+    from PyQt5.QtGui import QDragEnterEvent, QDropEvent
+    root, first, second = _results(tmp_path)
+    main = second / "main/main.json"
+    doc = json.loads(main.read_text())
+    for window in doc["windows"]:
+        window.pop("t_rel")
+    main.write_text(json.dumps(doc))
+    (second / "report.csv").write_text(_report([(2., .4, 1., "reading", .2), (2., .4, 2., "reading", .4)]))
+    page = _page(tmp_path, tmp_path / "empty")
+    page.show()
+    try:
+        dialog = page.open_compare()
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(d)) for d in (first, second)])
+        QApplication.sendEvent(dialog, QDragEnterEvent(QPoint(50, 90), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier))
+        QApplication.sendEvent(dialog, QDropEvent(QPointF(50, 90), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier))
+        assert dialog.scan_list.count() == 2
+        dialog.add_folder(second)
+        assert dialog.scan_list.count() == 2
+        dialog.scan_list.item(1).setText("Second")
+        a, b = dialog.ticked()
+        assert "Second" in dialog.warning_label.text() and "readings omitted" in dialog.warning_label.text()
+        assert not b.readings and not series(b, "R_nm", "time")[0]
+        assert series(b, "R_nm")[0] == [.4, .8, 1.6]
+        assert "Second" in dialog.plots.drawn["R_nm"]
+        dialog.axis_switch.setCurrentIndex(1)
+        dialog.axis_switch.activated.emit(1)
+        assert "deposition" in dialog.warning_label.text()
+        assert list(dialog.plots.drawn["R_nm"]) == [a.name]
+        assert [x.get_text() for x in dialog.plots.figure.legends[0].texts] == [a.name]
+        curves_text, growth = dialog.service.tables([a,b], "time")
+        assert "Second" in growth and "readings omitted" in growth
+        assert "time curves omitted" in curves_text
+        assert "Second," not in [line.split(",")[0] + "," for line in curves_text.splitlines() if not line.startswith("#")]
+        dialog.scan_list.item(0).setCheckState(Qt.Unchecked)
+        assert not dialog.plots.drawn and dialog.empty_label.isVisible()
+        assert not dialog.export_button.isEnabled()
+        dialog.axis_switch.setCurrentIndex(0)
+        dialog.axis_switch.activated.emit(0)
+        assert "Second" in dialog.plots.drawn["R_nm"] and dialog.export_button.isEnabled()
+        assert not dialog.plots.drawn.get("d_film_nm")
+    finally:
+        _close(page)
+
+
+def test_partial_or_inconsistent_clock_cannot_mix_time_origins(tmp_path):
+    from dataclasses import replace
+    _, folder, _ = _results(tmp_path)
+    scan = _compared(folder)
+    a, b, c = scan.result.windows
+    for bad in [None, b.since_onset_s + 2.]:
+        result = replace(scan.result, windows=(a, replace(b, since_onset_s=bad), c))
+        changed = replace(scan, result=result)
+        assert not series(changed, "R_nm", "time")[0]
+        assert not series(changed, "d_film_nm", "time")[0]
+        assert series(changed, "R_nm") == series(scan, "R_nm")
+    assert series(scan, "d_film_nm", "time") == ([3.5], [.8])
+
+
+def test_exporting_writes_into_the_chosen_folder_and_a_failure_is_said(tmp_path, monkeypatch):
+    root, first, second = _results(tmp_path)
+    page = _page(tmp_path, root)
+    page.show()
+    try:
+        dialog = page.open_compare()
+        dest = tmp_path / "both"
+        files = dialog.export(dest)
+        assert len(files) == 4 and {p.parent for p in files} == {dest}
+        assert "Nominal deposit (nm)" in files[0].read_text()
+        dialog.axis_switch.setCurrentIndex(1)
+        dialog.axis_switch.activated.emit(1)
+        again = dialog.export(dest)
+        assert [p.name for p in again] == [p.name for p in files] and {p.parent for p in again} == {dest}
+        assert "Time since the onset" in again[0].read_text()
+        assert not [p for p in dest.iterdir() if p.is_dir()]
+        said = []
+        monkeypatch.setattr("src.gimap.features.sputter.presentation.compare_dialog.show_toast",
+                            lambda _parent, words, **kw: said.append((words, kw.get("level"))))
+
+        def fail(path):
+            raise OSError("no space")
+        monkeypatch.setattr(dialog.plots, "save", fail)
+        assert dialog.export(dest) == []
+        assert said and said[-1][1] == "error" and "no space" in said[-1][0]
+    finally:
+        _close(page)
+

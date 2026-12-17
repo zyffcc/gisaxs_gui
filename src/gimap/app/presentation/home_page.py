@@ -18,6 +18,7 @@ from typing import Optional
 
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import (
+    QFileDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -30,6 +31,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from .i18n import tr, trf
 from .recent_items import recent_label
 from .theme import set_role, set_state
 
@@ -38,7 +40,7 @@ TASKS = (
      "Peaks, orientation, crystallite size — no AI needed.",
      "Peaks, in-plane / out-of-plane, ring orientation, crystallite size — a guided analysis, no AI needed."),
     ("gisaxs", "Nanostructure", "GISAXS",
-     "Yoneda cut, spacing and a model fit — no AI needed.",
+     "From a detector image to a Yoneda cut and fit. No AI needed.",
      "Yoneda cut, symmetric halves, spacing and a model fit — automatic, no AI needed."),
     ("series", "In-situ or batch series", "Series",
      "Frame × q map, stages, odd frames, Batch Export — and Compare.",
@@ -49,6 +51,9 @@ TASKS = (
 )
 """``(key, title, tag, the line on the card, the card's tooltip: the whole of what it does)``."""
 TASK_LINKS = {
+    "gisaxs": (
+        ("cuts", "Import 1D cuts…", "Preview curve files in Fitting and choose how to fit them"),
+    ),
     "series": (
         ("series_folder", "Open Folder…", "The frames of a folder: one file per frame, or the module files of one scan"),
         ("series_files", "Open Files…", "Chosen frames — or one NeXus / HDF5 file that holds the whole series"),
@@ -158,6 +163,7 @@ class HomePage(QWidget):
     openRequested = pyqtSignal()
     folderRequested = pyqtSignal()
     batchRequested = pyqtSignal()
+    convertRequested = pyqtSignal()
     projectRequested = pyqtSignal()
     recentRequested = pyqtSignal(str)
     """A recently opened file or folder, to open again."""
@@ -200,7 +206,7 @@ class HomePage(QWidget):
         drop = QVBoxLayout(self.drop_zone)
         drop.setContentsMargins(20, 18, 20, 18)
         for text, role, size, bold in (
-            ("Drag detector images or a folder here", "", 1.2, True),
+            ("Drop detector images, a folder or 1D curves (.dat, .csv)", "", 1.2, True),
             ("CBF, TIFF, EDF, NeXus / HDF5 — single frames or whole series", "muted", 0.0, False),
         ):
             label = _label(text, self.drop_zone, role=role, size=size, bold=bold)
@@ -210,10 +216,13 @@ class HomePage(QWidget):
         buttons.addStretch(1)
         self.open_button = QPushButton("Open Files…", self.drop_zone)
         self.open_button.setObjectName("homeOpenButton")
-        self.open_button.setToolTip("Detector frames (CBF, NeXus/HDF5, TIFF, EDF), opened in Analyze — Ctrl+O")
+        self.open_button.setToolTip("Open detector frames in Analyze or preview 1D curves in Fitting — Ctrl+O")
         self.folder_button = QPushButton("Open Folder…", self.drop_zone)
         self.folder_button.setToolTip("Every detector frame of a folder, opened in Analyze")
-        self.batch_button = QPushButton("Batch Export…", self.drop_zone)
+        self.convert_button = QPushButton("Convert Files…", self.drop_zone)
+        self.convert_button.setObjectName("homeConvertButton")
+        self.convert_button.setToolTip("Convert detector data from one file or a folder, including multi-frame files")
+        self.batch_button = QPushButton("Batch Export Folder…", self.drop_zone)
         self.batch_button.setObjectName("homeBatchButton")
         self.batch_button.setToolTip(
             "A folder of raw frames straight to curves in a folder of your choice, with the settings of last time"
@@ -223,10 +232,15 @@ class HomePage(QWidget):
         self.project_button.setToolTip("Reopen a sample as it was left (File ▸ Save Project)")
         buttons.addWidget(self.open_button)
         buttons.addWidget(self.folder_button)
-        buttons.addWidget(self.batch_button)
         buttons.addWidget(self.project_button)
         buttons.addStretch(1)
         drop.addLayout(buttons)
+        exports = QHBoxLayout()
+        exports.addStretch(1)
+        exports.addWidget(self.convert_button)
+        exports.addWidget(self.batch_button)
+        exports.addStretch(1)
+        drop.addLayout(exports)
         column.addWidget(self.drop_zone)
         self.recent_box = QWidget(column_host)
         self.recent_box.setObjectName("homeRecent")
@@ -273,9 +287,18 @@ class HomePage(QWidget):
         self.project_button.clicked.connect(self.projectRequested)
         self.folder_button.clicked.connect(self.folderRequested)
         self.batch_button.clicked.connect(self.batchRequested)
+        self.convert_button.clicked.connect(self.convertRequested)
         self.drop_zone.filesDropped.connect(self.filesDropped)
         self.ask_button.clicked.connect(self._ask)
         self.ask_edit.returnPressed.connect(self._ask)
+
+    def choose_data(self, folder, suffixes) -> list[str]:
+        patterns = " ".join("*" + suffix for suffix in suffixes)
+        paths, _ = QFileDialog.getOpenFileNames(
+            self, tr("Open detector frames or 1D curves"), folder,
+            trf("Detector frames or 1D curves ({patterns});;All files (*)", patterns=patterns),
+        )
+        return paths
 
     def set_recent_provider(self, provider) -> None:
         """``provider()`` → the recent paths, newest first (asked each time the page is shown)."""

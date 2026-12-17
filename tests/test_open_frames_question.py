@@ -59,7 +59,7 @@ def test_two_frames_opened_in_a_row_ask_with_a_question_that_does_not_kill_the_p
         _answer("Replace", seen)
         assert page.import_paths([str(second)])
         _done(page)
-        assert seen[-1] == ("Open Frames", "1 frames are listed. Replace them with the frames opened now, or add these "
+        assert seen[-1] == ("Open Frames", "1 frame is listed. Replace it with the frames opened now, or add these "
                             "to the list?", ["Add to List", "Cancel", "Replace"])
         assert [path.name for path in page.view_model.state.files] == ["film_0002.tif"]
 

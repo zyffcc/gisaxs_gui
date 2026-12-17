@@ -27,8 +27,10 @@ def _ring_points(
     for match in candidate.matched_rings:
         radius = match.predicted_radius_px
         half_width = max(3.0, min(10.0, 0.012 * radius))
-        x0, x1 = max(0, int(candidate.center_x_px - radius - half_width)), min(width, int(candidate.center_x_px + radius + half_width) + 1)
-        y0, y1 = max(0, int(candidate.center_y_px - radius - half_width)), min(height, int(candidate.center_y_px + radius + half_width) + 1)
+        rx = (radius + half_width) * (mean_pixel / pixel_size_x_m)
+        ry = (radius + half_width) * (mean_pixel / pixel_size_y_m)
+        x0, x1 = max(0, int(candidate.center_x_px - rx)), min(width, int(candidate.center_x_px + rx) + 1)
+        y0, y1 = max(0, int(candidate.center_y_px - ry)), min(height, int(candidate.center_y_px + ry) + 1)
         if x0 >= x1 or y0 >= y1:
             continue
         yy, xx = np.ogrid[y0:y1, x0:x1]

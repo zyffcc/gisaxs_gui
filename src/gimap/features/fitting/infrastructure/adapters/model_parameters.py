@@ -20,10 +20,13 @@ def default_model_parameters_path() -> Path:
     """The user's model-parameter file, created from the shipped template on first use."""
     path = user_data_dir() / MODEL_PARAMETERS_FILE
     if not path.exists() and TEMPLATE_PATH.is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        # The content only: a read-only program folder must not make the user's file read-only
-        # (Fitting saves into it).
-        shutil.copyfile(TEMPLATE_PATH, path)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            # The content only: a read-only program folder must not make the user's file read-only
+            # (Fitting saves into it).
+            shutil.copyfile(TEMPLATE_PATH, path)
+        except OSError:  # a folder GIMaP cannot write: Fitting starts from its defaults and cannot save them
+            pass
     return path
 
 

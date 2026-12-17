@@ -11,6 +11,7 @@ from pathlib import Path
 from PyQt5.QtCore import QSignalBlocker
 
 from src.gimap.app.presentation.i18n import tr, trf
+from src.gimap.app.presentation import theme
 
 from ...application.curve_sources import ColumnMapping, source_record, validate_columns
 from ...application.models import InSituSourceFrame
@@ -137,7 +138,7 @@ class FitSeriesImportsMixin:
             self.skip_odd_check.setChecked(skip_odd)
             del blockers
 
-    def _refresh_imported_controls(self):
+    def _refresh_imported_controls(self, listed, failed):
         imported, independent = self.imported_mode(), self.independent_samples()
         if self._folder_watch_tip is None:
             self._folder_watch_tip = self.watch_check.toolTip()
@@ -150,10 +151,24 @@ class FitSeriesImportsMixin:
         self.skip_odd_check.setEnabled(not independent)
         self.import_button.setEnabled(not self.running)
         if imported:
-            self._show_imported_sources()
+            self._show_imported_sources(len(listed), failed)
+        elif self.folder_chip.property("gimapRole") == "warning":
+            theme.set_role(self.folder_chip, None)
 
-    def _show_imported_sources(self):
-        self.folder_chip.setText(trf(IMPORTED, count=len(self._imported_sources)))
+    def _failed_imports(self, listed):
+        """Known failures only. The background preview samples a few curves, not every intensity column."""
+        if not self.imported_mode() or self._listing_busy:
+            return 0
+        errors, units = self._read_errors or {}, self._stated_units or {}
+        return sum(1 for i in listed if self.paths[i] in errors or isinstance(units.get(self.paths[i]), Exception))
+
+    def _show_imported_sources(self, count=0, failed=0):
+        message = (trf("{n} selected · {failed} unreadable", n=count, failed=failed)
+                   if failed else trf(IMPORTED, count=len(self._imported_sources)))
+        self.folder_chip.setText(message)
+        role = "warning" if failed else None
+        if self.folder_chip.property("gimapRole") != role:
+            theme.set_role(self.folder_chip, role)
         meaning = INDEPENDENT if self.independent_samples() else ORDERED
         self.folder_chip.setToolTip(tr(meaning) + "\n" + tr(FIXED_SELECTION))
 

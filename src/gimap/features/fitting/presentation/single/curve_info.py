@@ -8,12 +8,18 @@ in the Fit step — never only in a fold or a tooltip. With σ, the weighting is
 
 from __future__ import annotations
 
+import math
+from pathlib import Path
+
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application.curve_intake import IntakeNote, SIGMA_ESTIMATED, intake_notes, sigma_level
+from ...application.models import InSituSourceFrame
 from ...application.single_fit import NM_PER_A, prepare_points
 from ..intake_texts import note_text, warning_lines
+from ..unit_texts import converted_note
 from ..views.step_widgets import show_line
+from .export_context import column_details
 from .model_editor import WEIGHT_CHOICES
 
 CURVE_LINE = "{points} points, |q| {low}–{high} nm⁻¹; {fitted} in the fitting range"
@@ -34,6 +40,69 @@ WEIGHTED_TIP = "Residuals: {formula}. Each point is weighted by 1/σ from the fi
 
 class CurveInfoMixin:
     """Needs the page's ``session``, ``_data()``, ``_unit_line()`` and the widgets of the Curve and Fit steps."""
+
+    def _curve_folder(self, curve):
+        """Shortest distinguishing folder for equal file names opened on this page."""
+        if curve is None or not curve.path:
+            return ""
+        folder = InSituSourceFrame.from_token(curve.path).path.parent
+        if not hasattr(self, "_curve_folders"):
+            self._curve_folders = {}
+        known = self._curve_folders.setdefault(curve.name, set())
+        known.add(folder)
+        if len(known) < 2:
+            return ""
+        for depth in range(1, len(folder.parts) + 1):
+            tail = folder.parts[-depth:]
+            if not any(other != folder and other.parts[-depth:] == tail for other in known):
+                return Path(*tail).as_posix()
+        return folder.as_posix()
+
+    def _curve_title(self, curve):
+        if curve is None:
+            return ""
+        parent = self._curve_folder(curve)
+        return "/".join((parent, curve.name)) if parent else curve.name
+
+    def _track_starting_model(self, curve):
+        previous = self.session.curve
+        self._curve_folder(curve)
+        unchanged = (previous is getattr(self, "_carry_curve", None)
+                     and self.session.model is getattr(self, "_initial_model", None))
+        self._carry_curve = None
+        if previous is None or not (self.session.edited or self.session.result_is_current()):
+            return
+        if unchanged and not self.session.result_is_current() and hasattr(self, "_carry_source"):
+            self._carry_curve = curve
+        elif previous.path != curve.path:
+            self._carry_curve = curve
+            self._carry_source = self._curve_title(previous)
+
+    def _show_curve_identity(self, curve):
+        title = self._curve_title(curve)
+        if (curve is not None and curve is getattr(self, "_carry_curve", None)
+                and self.session.model is self._initial_model and not self.session.result_is_current()):
+            title = trf("{name} · Starting model from {previous}", name=title, previous=self._carry_source)
+        self.curve_chip.setText(title)
+        self.plot.set_title(converted_note(curve.source_unit) if curve is not None else "")  # q read ≠ q shown
+        path = str(curve.path or "") if curve else ""
+        self.curve_chip.setToolTip(title + "\n" + path if title != self._curve_title(curve) else path)
+
+    def _project_file_changed(self, curve) -> bool:
+        """The project's curve file is not the one saved with it (both SHA-256 known), and no fit on it since."""
+        saved = getattr(self, "_project_digest", None)
+        current = (curve.source or {}).get("sha256") if curve is not None else None
+        return bool(saved and current and saved != current) and not self.session.result_is_current()
+
+    def _curve_rail(self, curve, data) -> bool:
+        if curve is None:
+            self.step_rail.set_state("curve", "pending", tr("Open a curve"))
+            return False
+        if self._project_file_changed(curve):
+            self.step_rail.set_state("curve", "warn", tr("File changed"))
+            return True
+        self.step_rail.set_state("curve", "ok", self._rail_points(0 if data is None else data.q.size))
+        return False
 
     def _fill_curve_card(self) -> None:
         curve, problem = self.session.curve, ""
@@ -64,6 +133,35 @@ class CurveInfoMixin:
         file_notes = self.curve_notes(predict=True)
         missing = any(n.kind == "sigma_estimated" for n in file_notes) or curve.sigma is None
         lines = [trf(CURVE_LINE, points=full.q.size, low=f"{low:.4g}", high=f"{high:.4g}", fitted=fitted)]
+        saved = getattr(self, "_project_digest", None)
+        current = (curve.source or {}).get("sha256")
+        changed = self._project_file_changed(curve)
+        if changed:
+            lines.insert(0, trf("⚠ File changed. SHA-256 {old} → {new}. Previous range and exclusions reset.",
+                                old=saved[:12], new=current[:12]))
+        elif saved and current and saved == current:
+            lines.append(trf("File matches the project (SHA-256 {digest}).", digest=current[:12]))
+        source_curve, observation = getattr(self, "_cut_record", None) or (None, {})
+        band = observation.get("qz_band") if source_curve is curve else None
+        if isinstance(band, dict) and band.get("selection") == "pixel_centres":
+            try:
+                lo, hi = map(float, band["edges_A_inv"])
+                pixels = int(band["pixels"])
+                if math.isfinite(lo) and math.isfinite(hi) and lo < hi and pixels > 0:
+                    lines.append(trf("qz {low}–{high} Å⁻¹ · {count} pixel centres", low=f"{lo:.6g}",
+                                     high=f"{hi:.6g}", count=pixels))
+            except (KeyError, ValueError, TypeError, OverflowError):
+                pass
+        mapping, ignored = column_details(curve)
+        if mapping:
+            lines.append(trf("Columns used: {mapping}", mapping=mapping))
+            if ignored:
+                columns = ", ".join(map(str, ignored[:5])) + (" …" if len(ignored) > 5 else "")
+                lines.append(trf("Columns left out: {columns}", columns=columns))
+        elif source_curve is curve and curve.path and not observation.get("curve_source"):
+            # Plain text read by position. The optional fourth pixel count is not dQ.
+            roles = "q 1 · I 2" + (" · σ 3" if curve.sigma is not None else "")
+            lines.append(trf("Columns by position: {mapping}", mapping=roles))
         if not missing:
             lines.append(tr(SIGMA_FROM_FILE))
         if curve.dq is not None:
@@ -93,6 +191,8 @@ class CurveInfoMixin:
             step = ["⚠ " + trf(SIGMA_ESTIMATED, percent=level)] if missing else []
             step += warning_lines(n for n in file_notes if n.kind != "sigma_estimated" and
                                   (n.kind != "nonpositive" or n.values.get("left_out")))
+        if changed:
+            step.insert(0, tr("File changed. Check the q unit and range before fitting."))
         show_line(self.sigma_warning, "\n".join(card + other))
         show_line(self.weighting_note, "\n".join(step))
         # Results: next to the values, whatever was assumed of the curve they are of
@@ -124,13 +224,21 @@ class CurveInfoMixin:
                                     {"count": count, "left_out": True}))
         return notes
 
+    def _clear_open_notice(self):
+        notice = getattr(self, "_open_notice", None)
+        if notice is not None:
+            from src.gimap.app.presentation.components.toast import visible_toasts
+            if notice in visible_toasts(self.window()):
+                notice.close()
+            self._open_notice = None
+
     def _opened_status(self, name: str, note=None) -> None:
         """The status line after a curve opened: ``note`` (its unit differs from the saved one) or “Opened …”, and
         what was assumed of the curve that changes a result (the unit's range, negative and zero intensities)."""
         said = [n for n in self.curve_notes() if n.kind in ("q_unit", "nonpositive", "sigma_invalid", "unreadable_rows")]
         warn = note or any(n.kind in ("q_unit", "sigma_invalid", "unreadable_rows") or n.values.get("left_out") for n in said)
         first = note or (lambda: trf(OPENED, name=name))
-        self._status(lambda: " ".join([first(), *(note_text(n) for n in said)]), "warning" if warn else "ok")
+        self._open_notice = self._status(lambda: " ".join([first(), *(note_text(n) for n in said)]), "warning" if warn else "ok")
 
     def _residuals_tip(self, weighted: bool) -> str:
         """The residual plot's tooltip: its formula and, with σ, how the points are weighted."""

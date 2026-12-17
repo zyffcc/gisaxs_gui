@@ -69,11 +69,13 @@ class SprayPage(RunFlowMixin, OptionsMixin, PanelsMixin, CourseMixin, QWidget, S
         self._example_says.connect(self._example_progress)
         self.stop_button.clicked.connect(self.stop)
         self.again_button.clicked.connect(self.again)
+        self.mode_button.clicked.connect(self.toggle_processing_mode)
         self.banner.details_button.setText("Geometry Calibration…")
         self.banner.detailsRequested.connect(self.calibrationRequested)
         self.save_table_action.triggered.connect(lambda: self.save_table())
         self.save_course_action.triggered.connect(lambda: self.save_course())
         self.save_pattern_action.triggered.connect(lambda: self.save_pattern())
+        self.record_copy_action.triggered.connect(self.save_record_copy)
         self.open_record_action.triggered.connect(self.open_record)
         self.setAcceptDrops(True)
         theme_manager().changed.connect(self._restyle)
@@ -161,8 +163,12 @@ class SprayPage(RunFlowMixin, OptionsMixin, PanelsMixin, CourseMixin, QWidget, S
         self.stop_button.setVisible(self.analysing)
         self.again_button.setVisible(chosen and not self.analysing and not self.finding)
         results = bool(self.analysis is not None and self.analysis.run.results)
-        self.save_button.setEnabled(results)
         keeper = self.analysis.keeper if self.analysis is not None else None
+        has_record = keeper is not None and (keeper.folder is not None or bool(keeper.problem))
+        self.save_button.setEnabled(results or has_record)
+        for action in (self.save_table_action, self.save_course_action, self.save_pattern_action):
+            action.setEnabled(results)
+        self.record_copy_action.setEnabled(keeper is not None and keeper.can_copy and self.analysis.stopped)
         self.open_record_action.setEnabled(keeper is not None and keeper.folder is not None)
         if chosen:
             self._show_chips()
@@ -179,15 +185,28 @@ class SprayPage(RunFlowMixin, OptionsMixin, PanelsMixin, CourseMixin, QWidget, S
     def _show_chips(self) -> None:
         found, analysis = self.overview, self.analysis
         run = analysis.run if analysis is not None else None
+        self.mode_button.setVisible(bool(found and (self._as_finished or (found.live and found.ready))))
+        if self._as_finished:
+            self.mode_button.setText(tr("Resume Auto"))
+            self.mode_button.setToolTip(tr("Restart with automatic live detection and watch for new frames."))
+        else:
+            self.mode_button.setText(tr("Run as Finished"))
+            self.mode_button.setToolTip(tr("Restart without watching for new frames. Sample up to 300 sample frames."))
         if found is None:
+            self.chips["substrate"].setEnabled(False)
             for key in self.chips:
                 self._chip(key, "busy", tr("Looking …"))
             return
         count = len(run.files) if run is not None else len(found.frames)
         if count:
             live = run.live if run is not None else found.live
-            self._chip("frames", "ok", trf("{n} frames, more may come", n=count) if live else trf("{n} frames", n=count),
-                       found.detector)
+            skipped = run.progress.skipped if run is not None else 0
+            if skipped or self._as_finished:
+                mode = tr("Live") if live else tr("Finished run")
+                info = trf("{mode} · {n} frames · {skipped} skipped", mode=mode, n=count, skipped=skipped)
+            else:
+                info = trf("{n} frames, more may come", n=count) if live else trf("{n} frames", n=count)
+            self._chip("frames", "warn" if skipped else "ok", info, found.detector)
         else:
             self._chip("frames", "busy", tr("Waiting for frames"))
         if found.geometry is not None:
@@ -196,7 +215,12 @@ class SprayPage(RunFlowMixin, OptionsMixin, PanelsMixin, CourseMixin, QWidget, S
         else:
             self._chip("geometry", "error" if found.problem else "pending", tr("No geometry yet"))
         pulses = len(run.pulses.times if run is not None else found.pulses.times)
-        if pulses:
+        timing = found.pulse_timing(count)
+        if timing == "waiting":
+            self._chip("pulses", "busy", tr("Waiting for a frame after the pulse"), found.pulse_file)
+        elif timing:
+            self._timing_warning(found, timing)
+        elif pulses:
             self._chip("pulses", "ok", trf("{n} pulses", n=pulses), found.pulse_file)
         else:
             self._chip("pulses", "pending", tr("No spray log"), tr(
@@ -205,16 +229,43 @@ class SprayPage(RunFlowMixin, OptionsMixin, PanelsMixin, CourseMixin, QWidget, S
         self._substrate_chip(run)
         self._network_chip()
 
+    def _timing_warning(self, found, timing: str) -> None:
+        if timing == "unresolved_second":
+            reason = tr("First pulse and frame in the same second")
+        elif timing == "no_pre_pulse_frame":
+            reason = tr("No frame ended before the first pulse.")
+            if found.first_frame_end is not None:
+                seconds = found.first_frame_end - found.pulses.times[0]
+                reason = trf("First frame ended {seconds} s after the first pulse.", seconds=f"{seconds:.3f}")
+        elif timing == "no_post_pulse_frame":
+            reason = tr("No frame ended after the first pulse.")
+        else:
+            reason = tr("Cannot match frame times to pulses.")
+        check = tr("Check the frame and spray log clocks. Manually selecting bare frames does not correct times.")
+        self._chip("pulses", "warn", tr("Check timing") + " · " + reason, f"{found.pulse_file}\n{check}")
+
     def _substrate_chip(self, run) -> None:
         bare = run.bare if run is not None else None
+        self.chips["substrate"].setEnabled(bool(bare and bare.angles()))
         if bare is None:
             self._chip("substrate", "busy" if self.analysing else "pending", tr("Bare substrate: not read yet"))
         elif bare.angles():
             angles = joined(f"{angle:.3g}° ({bare.count(angle)})" for angle in bare.angles())
-            self._chip("substrate", "ok", trf("Bare substrate at {n} angles", n=len(bare.angles())),
-                       trf("Frames of the bare substrate: {angles}", angles=angles))
+            counts = trf("{bare} bare · {sample} sample frames", bare=run.bare_frame_count,
+                         sample=len(run.files) - run.bare_frame_count)
+            if run.settings.bare_frames:
+                counts = tr("Manual") + " · " + counts
+            partial = sum(bare.count(angle) for angle in bare.angles()) != run.bare_frame_count
+            warning = partial or run.overview.pulse_timing(len(run.files))
+            tip = (trf("Bare substrate at {n} angles", n=len(bare.angles()))
+                   + " · " + trf("Frames of the bare substrate: {angles}", angles=angles))
+            self._chip("substrate", "warn" if warning else "ok", counts + " · " + tr("View frames…"), tip)
+            if self.bare_dialog is not None and self.bare_dialog.isVisible():
+                self.bare_dialog.update_run(run, self.record_copy_action.isEnabled())
         else:
-            self._chip("substrate", "warn", tr("Bare substrate: modelled"), tr(
+            skipped = self.analysis is not None and self.analysis.network is not None
+            text = tr("No reference frame: network estimate skipped") if skipped else tr("Bare substrate: modelled")
+            self._chip("substrate", "warn", text, tr(
                 "There are no frames of the bare substrate, so its scattering is part of the fit. That is less "
                 "reliable, and the network cannot be asked."))
 
@@ -239,6 +290,25 @@ class SprayPage(RunFlowMixin, OptionsMixin, PanelsMixin, CourseMixin, QWidget, S
         problem = ""
         if analysis is not None and analysis.problem:
             problem = analysis.problem
+        elif analysis is not None and analysis.run.analysis_status == "stopped":
+            run = analysis.run
+            progress = run.progress
+            if run.bare is None:
+                detail = tr("Stopped before the substrate was ready.")
+            else:
+                detail = trf("Sample frames {done}/{total} · Remaining {left} · Skipped {skipped} · Unreadable {failed} · Fits {fits}",
+                             done=progress.analysed, total=progress.frames - run.bare_frame_count, left=progress.waiting,
+                             skipped=progress.skipped, failed=progress.failed,
+                             fits=sum(result.fit is not None for result in run.results))
+            if "fits" in run.interrupted_lanes:
+                detail += " · " + tr("Fit interrupted")
+            if "angles" in run.interrupted_lanes:
+                detail += " · " + tr("Angle ranking interrupted")
+            self.banner.set_level("warning")
+            self.banner.set_message(tr("Analysis stopped"), detail + "\n" + tr("Analyse Again starts from the first frame."))
+            self.banner.details_button.hide()
+            self.banner.show()
+            return
         elif overview is not None and overview.problem:
             problem = overview.problem
         self.banner.setVisible(bool(problem))
@@ -295,6 +365,9 @@ class SprayPage(RunFlowMixin, OptionsMixin, PanelsMixin, CourseMixin, QWidget, S
         if "fits" in analysis.busy:
             state = self._fitting + 1 if self._fitting is not None else "?"
             text = trf("Fitting state {n}: {what}", n=state, what=doing[-1] if doing else "…")
+            left = run.fits_left()
+            if left:  # a finished run: how many fits still come, so the wait has an end
+                text += " · " + trf("{n} more to fit", n=left)
             return (text if not run.live else f"{self._following(progress)} · {text}"), 0, 0
         if run.live:
             return self._following(progress), 0, None
@@ -332,19 +405,27 @@ class SprayPage(RunFlowMixin, OptionsMixin, PanelsMixin, CourseMixin, QWidget, S
         path, _kind = QFileDialog.getSaveFileName(self, title, str(parent / f"{Path(self.folder).name}_{name}"), kinds)
         return path
 
-    def _saved(self, path: str, write: Callable[[], object]) -> None:
+    def _saved(self, path: str, write: Callable[[], object], *, state: int | None = None) -> None:
         try:
             write()
         except OSError as error:
             self.say(lambda reason=str(error): trf("Could not save: {reason}", reason=reason), "error")
             return
-        show_toast(self.window(), lambda: trf("Saved {name}", name=Path(path).name), level="ok",
+        def message():
+            if state is not None:
+                return trf("Saved state {n} · {name}", n=state, name=Path(path).name)
+            return trf("Saved {name}", name=Path(path).name)
+
+        show_toast(self.window(), message, level="ok",
                    action=("Open Folder", lambda: self.open_path(Path(path).parent)))
 
     # -- language, theme, closing ----------------------------------------------------------------------------------------
 
     def refresh_language(self) -> None:
+        if self.frames_dialog is not None and self.frames_dialog.isVisible():
+            self._fill_frame_list()
         self.values_table.refresh_language()
+        self.draw_course()
         self.refresh_run()
         self.show_state()
         if self._status_text is not None:
@@ -368,6 +449,8 @@ class SprayPage(RunFlowMixin, OptionsMixin, PanelsMixin, CourseMixin, QWidget, S
         if self._disposed:
             return
         self._disposed = True
+        if self.bare_dialog is not None:
+            self.bare_dialog.close()
         self._end()
         self.service.shutdown()
         self.tasks.shutdown()

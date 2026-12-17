@@ -108,6 +108,30 @@ class Overview:
     problem: str = ""
     """Why the run cannot be analysed (empty: it can, or there is no frame yet)."""
 
+    first_frame_end: float | None = None
+    ambiguous_pulse: bool = False
+    """Frames after ``before_first_pulse`` end, to the whole second only, in the second of the first pulse: they may
+    or may not have been sprayed, so they are not taken for the bare substrate."""
+
+    @property
+    def waiting_for_sample(self) -> bool:
+        """All frames checked so far ended no later than the first pulse."""
+        return self.live and bool(self.pulses.times) and self.before_first_pulse == len(self.frames)
+
+    def pulse_timing(self, count: int) -> str:
+        """Check the first pulse against the available frames, independent of manual bare-frame selection."""
+        if not self.pulses.times or not count:
+            return ""
+        if self.ambiguous_pulse and not self.before_first_pulse:
+            return "unresolved_second"  # (with frames certainly before the pulse, those are the reference)
+        if self.before_first_pulse is None:
+            return "unknown"
+        if self.before_first_pulse == 0:
+            return "no_pre_pulse_frame"
+        if self.before_first_pulse >= count or self.waiting_for_sample:
+            return "waiting" if self.live else "no_post_pulse_frame"
+        return ""
+
     @property
     def ready(self) -> bool:
         return bool(self.frames) and self.geometry is not None and not self.problem
@@ -147,6 +171,8 @@ class Result:
     latency: float | None = None
     """Seconds from the end of the exposure to the network's estimate (live runs)."""
     fit: Fit | None = None
+    image_frames: tuple[tuple[FrameFacts, ...], ...] = ()
+    """Frames by angle in image order. Keep the facts even when the image arrays are released."""
 
     @property
     def shown(self) -> tuple[Estimate, ...]:

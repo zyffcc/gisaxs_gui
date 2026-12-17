@@ -29,6 +29,21 @@ CRYSTAL_ORIENTATION_ZH = {
         "没有已指认的衍射环同时具有可用剖面和提取窗口内的反射",
     "the isotropic model has the lowest BIC": "各向同性模型的 BIC 最小",
     "joint or ring reduced χ² exceeds 5": "联合拟合或单环的约化 χ² 大于 5",
+    # The next step under an undetermined crystal orientation (assistant/application/pipeline_phases.py)
+    "Open Phases ▸ Pole Figure, choose Crystal orientation (from phase) and look at the ring with the largest reduced "
+    "χ²: a reflection of another phase in its window or a background that changes with χ is not in the model.":
+        "打开“物相 ▸ 极图”，选择“晶体取向（依据物相）”，查看约化 χ² 最大的那个环：窗口里另一物相的反射，"
+        "或随 χ 变化的背景，都不在模型里。",
+    "The rings are described as well without an oriented population: within these data the phase may be randomly "
+    "oriented. Phases ▸ Pole Figure ▸ Crystal orientation (from phase) shows the fit.":
+        "不加取向群体也能同样好地描述这些环：在这些数据的精度内，该物相可能是无规取向。"
+        "“物相 ▸ 极图 ▸ 晶体取向（依据物相）”中可以看到拟合。",
+    "Two orientations describe the rings about equally well. Phases ▸ Pole Figure ▸ Crystal orientation (from phase) "
+    "shows both; a ring of this phase at another q can tell them apart.":
+        "两种取向对这些环的描述差不多好。“物相 ▸ 极图 ▸ 晶体取向（依据物相）”中两者都能看到；"
+        "该物相在另一个 q 处的环可以区分它们。",
+    "Inspect the assigned rings in Phases ▸ Pole Figure.": "请在“物相 ▸ 极图”中检查已指认的衍射环。",
+    "Inspect the phases and ring assignments.": "请检查物相和衍射环的指认。",
     "the competing orientation is within 6 BIC units or unavailable": "次优模型与最优模型的 BIC 差小于 6，或没有可比较的模型",
     "fit parameters are not identifiable": "无法由数据独立确定各拟合参数",
     "the width or isotropic limit is at a bound": "展宽达到边界或模型达到各向同性极限",

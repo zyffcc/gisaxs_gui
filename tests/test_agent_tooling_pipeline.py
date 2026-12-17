@@ -32,7 +32,7 @@ from src.gimap.features.assistant.application.pipeline import DETECTED, FALLBACK
 from src.gimap.features.assistant.application.pipeline_geometry import NAMED
 from src.gimap.features.assistant.domain.notes import calibrants_in_notes, standard_from_notes
 from src.gimap.features.assistant.infrastructure import LocalFileExplorer
-from tests.assistant_fakes import FakeWorkbench
+from tests.assistant_fakes import FakeWorkbench, besides_refraction
 from tests.test_assistant_calibration import POOR_AGBH, FakeCalibrator, agbh_image, save_tiff, touch
 from tests.test_assistant_pipeline import SeriesWorkbench
 
@@ -71,7 +71,7 @@ def test_without_a_technique_the_baseline_runs_what_auto_detected_and_says_so() 
 
     report, _workbench = _run("giwaxs", follow_detection=True)
     assert report["procedure"] == "giwaxs" and _decisions(report, "technique")[0]["why"] == DETECTED
-    assert report["needs_attention"] == []
+    assert besides_refraction(report) == []
 
 
 def test_a_technique_given_forces_the_procedure_and_the_switch_says_why() -> None:
@@ -80,21 +80,21 @@ def test_a_technique_given_forces_the_procedure_and_the_switch_says_why() -> Non
     assert _decisions(report, "technique")[0] == {"what": "technique", "decision": "GIWAXS", "why": FORCED}
     assert _decisions(report, "measurement")[0] == {
         "what": "measurement", "decision": "switched from gisaxs to GIWAXS", "why": FORCED}
-    assert report["needs_attention"] == []
+    assert besides_refraction(report) == []
 
 
 def test_when_auto_cannot_classify_the_frame_giwaxs_runs_and_the_technique_is_asked_for() -> None:
     report, workbench = _run(None, follow_detection=True)
     assert report["ok"] and report["procedure"] == "giwaxs" and ("set_mode", "giwaxs") in workbench.calls
     assert _decisions(report, "technique")[0]["why"] == FALLBACK
-    [item] = report["needs_attention"]
+    [item] = besides_refraction(report)
     assert item["item"] == "technique" and item["option"] == "technique"
     text = pipeline_markdown(report)
     assert "NEEDS INPUT" in text and "--technique giwaxs|gisaxs" in text
 
     # Process with AI (no follow_detection) keeps GIWAXS and asks nothing: it names its technique itself.
     report, _workbench = _run(None)
-    assert report["procedure"] == "giwaxs" and report["needs_attention"] == []
+    assert report["procedure"] == "giwaxs" and besides_refraction(report) == []
 
 
 def test_the_command_line_follows_auto_unless_told_and_its_exit_codes_mean_what_the_help_says(monkeypatch, tmp_path) -> None:
@@ -176,7 +176,7 @@ def test_a_calibration_named_in_the_notes_is_used_before_the_search(tmp_path: Pa
     catalog, _workbench, calibrator = _series(tmp_path, notes)
     report = StandardPipeline(catalog, PipelineOptions(notes=notes, follow_detection=True)).run()
 
-    assert report["ok"] and report["needs_attention"] == [], report["needs_attention"]
+    assert report["ok"] and besides_refraction(report) == [], report["needs_attention"]
     assert _decisions(report, "calibration candidates") == [
         {"what": "calibration candidates", "decision": "geometry.poni", "why": NAMED}]
     assert _decisions(report, "geometry")[0]["decision"] == "from geometry.poni"
@@ -226,7 +226,7 @@ def test_a_calibration_given_that_does_not_fit_is_flagged_and_the_search_goes_on
     assert _decisions(report, "calibration")[0] == {
         "what": "calibration", "decision": "skipped other_detector.poni",
         "why": "made for 172 µm pixels, the given pixel size is 100 µm"}
-    [item] = report["needs_attention"]  # exit 2: the person's calibration was not the one used
+    [item] = besides_refraction(report)  # exit 2: the person's calibration was not the one used
     assert item["item"] == "calibration" and item["option"] == "calibration"
     assert "skipped other_detector.poni" in item["why"] and "AgBH_00001.tif instead" in item["why"]
     assert calibrator.calls == [("AgBH_00001.tif", "agbh", 12.4, None, pytest.approx(100e-6))]
@@ -388,7 +388,10 @@ def test_the_public_giwaxs_frame_still_runs_giwaxs_without_a_technique(tmp_path:
     options = PipelineOptions(calibration=str(folder / "LaB6_2021_12_DESY_P08.poni"), incidence_deg=0.075)
     [report] = analyse_frames([str(folder / "S121_MAI_A2_00841.tif")], options, tmp_path, saved_profiles=False)
     assert report["ok"] and report["procedure"] == "giwaxs"
-    assert {item["item"] for item in report["needs_attention"]} == {"pole figure", "orientation factor"}
+    # The frame's 0.501° rests on the specular spot alone, so 0.075° is kept and the run asks about it.
+    # The rings' f as ranges and their pole fits are in Decisions, not points to check.
+    assert {item["item"] for item in report["needs_attention"]} == {"frame estimate of αi", "refraction"}  # no αc
+    assert report["geometry"]["incidence_deg"] == 0.075
     assert _decisions(report, "technique")[0]["why"] == DETECTED
     assert (tmp_path / "S121_MAI_A2_00841" / "report.md").is_file()
     assert _snapshot(folder) == before

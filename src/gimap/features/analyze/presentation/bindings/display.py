@@ -9,6 +9,8 @@ from src.gimap.app.presentation.components.image_extent import filled_extent
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.geometry.q_inverse import horizon_qz
 
+from .detector_range import DetectorRangeMixin
+from .detector_sum import DetectorSumMixin
 from ...application import (
     GISAXS,
     X_AXIS_TWO_THETA,
@@ -61,9 +63,13 @@ def cake_title(analysis: FrameAnalysis) -> str:
     return trf("{name} — unwrapped", name=analysis.path.name)
 
 
-def _horizontal_where(reduction, *, short: bool) -> str:
+def _horizontal_where(reduction, *, short: bool, incidence=None) -> str:
+    """Where the horizontal cut lies. Without αi (``incidence`` not above 0) the exit angle of the Yoneda band is
+    measured from the direct beam, not from the sample horizon: the band is named without it."""
     markers = reduction.markers
     yoneda, source = markers.get("yoneda"), markers.get("horizontal_source")
+    if source == "yoneda" and yoneda is not None and incidence is not None and not incidence > 0:
+        return tr("Yoneda band" if short else "at the Yoneda band (αf needs αi)")
     if source == "yoneda" and yoneda is not None:
         template = "Yoneda αf {alpha}°" if short else "at the Yoneda band (αf = {alpha}°)"
         return tr(template).format(alpha=f"{yoneda.alpha_f_deg:.3f}")
@@ -74,20 +80,26 @@ def _horizontal_where(reduction, *, short: bool) -> str:
     return tr("above the horizon" if short else "just above the horizon (no Yoneda band found)")
 
 
+def incidence_of(analysis: FrameAnalysis):
+    """The αi the frame's curves use (``None``: no geometry)."""
+    return None if analysis.geometry is None else analysis.geometry.incidence_deg
+
+
 def cut_lines(analysis: FrameAnalysis) -> list[str]:
     """Where the two GISAXS cuts are, in detector pixels taken from the curves themselves (both ends included). A
     vertical band can be automatic, set by hand or held for a series."""
     reduction = analysis.reduction
     if reduction is None or reduction.kind != GISAXS:
         return []
+    incidence = incidence_of(analysis)
     lines = []
     horizontal, vertical = reduction.curve("horizontal"), reduction.curve("vertical")
     if horizontal is not None and "gisaxs_cut" in horizontal.region:
         low, high = horizontal.region["qz_edges"]
-        lines.append(f"I(qy) · qz {low:.5g}–{high:.5g} Å⁻¹ · {_horizontal_where(reduction, short=True)}")
+        lines.append(f"I(qy) · qz {low:.5g}–{high:.5g} Å⁻¹ · {_horizontal_where(reduction, short=True, incidence=incidence)}")
     elif horizontal is not None:
         lines.append(tr("Horizontal cut I(qy) over rows {rows}, {where}.").format(
-            rows=pixel_range(*horizontal.region["rows"]), where=_horizontal_where(reduction, short=False)))
+            rows=pixel_range(*horizontal.region["rows"]), where=_horizontal_where(reduction, short=False, incidence=incidence)))
     if vertical is not None and "gisaxs_cut" in vertical.region:
         low, high = vertical.region["qy_edges"]
         lines.append(f"I(qz) · qy {low:.5g}–{high:.5g} Å⁻¹")
@@ -106,7 +118,7 @@ def cut_lines(analysis: FrameAnalysis) -> list[str]:
     return lines
 
 
-class DisplayMixin:
+class DisplayMixin(DetectorRangeMixin, DetectorSumMixin):
     """Own the image view, its overlays and both curve plots."""
 
     def _view_chosen(self, _index: int) -> None:
@@ -160,6 +172,11 @@ class DisplayMixin:
         self._plot_keys = {"top": [], "bottom": []}
         self.banner.hide()
 
+    def show_pixel_maxima(self):
+        if self.view_combo.currentIndex() != VIEW_DETECTOR:
+            self.set_view(VIEW_DETECTOR)
+        self._start_detector_range()
+
     def set_view(self, index: int) -> None:
         """Show the detector (0), the q map (1) or the cake (2), when the frame has it."""
         if index != VIEW_DETECTOR and not self.view_combo.isEnabled():
@@ -193,7 +210,7 @@ class DisplayMixin:
             view.clear_overlays()
             self._show_q_map_marks(analysis, rsm, keep_view=keep_view)
             box = self.view_model.state.giwaxs.box
-            if box is not None:
+            if box is not None and analysis.kind != TRANSMISSION:
                 view.show_box(box.q_parallel[0], box.qz[0], box.q_parallel[1], box.qz[1])
             self._refresh_shapes()
             self._sync_reflections()  # the phases' reflections in this view (``bindings/indexing.py``)
@@ -295,13 +312,15 @@ class DisplayMixin:
                 (x, y), angle = line
                 view.show_horizon(y, x=x, angle=angle)
         if reduction.kind == GISAXS and geometry is not None and not geometry.sample_roll_deg:
-            view.show_horizontal_band(*markers["horizontal_band"])
+            if "gisaxs_cut" not in reduction.curve("horizontal").region:
+                view.show_horizontal_band(*markers["horizontal_band"])
             view.show_vertical_band(*markers["vertical_band"])
             self._hide_unticked_bands()
 
     def _show_curves(self, analysis: FrameAnalysis) -> None:
         top, bottom = self.top_plot, self.bottom_plot
         top.hide_window()
+        bottom.show()
         reduction = analysis.reduction
         self.lower_choice.setVisible(reduction is not None and reduction.kind != GISAXS)
         self._plot_keys = {"top": [], "bottom": []}
@@ -368,6 +387,8 @@ class DisplayMixin:
         top.set_curves(
             [(legend(name, curve), curve.x, curve.intensity) for name, curve, _color in family],
             [color or BOX_COLOR for _name, _curve, color in family],
+            bin_pixels=(family[0][1].pixels if reduction.kind == TRANSMISSION and len(family) == 1
+                        and family[0][1].key == "radial" else None),
         )
         self._plot_keys["top"] = [curve.key for _name, curve, _color in family]
         window = reduction.markers.get("chi_q_window")

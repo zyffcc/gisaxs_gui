@@ -264,6 +264,7 @@ def test_a_wrong_custom_range_and_the_file_dialogs_are_chinese(tmp_path, chinese
     _app()
     dialog = GeometryCalibrationDialog(app_context=_context())
     try:
+        dialog.detector_combo.setCurrentIndex(dialog.detector_combo.findData("Pilatus 2M"))
         dialog.image = SimpleNamespace()  # only "an image is open" matters here
         dialog.range_combo.setCurrentIndex(3)  # Custom
         dialog.custom_min_spin.setValue(900.0)
@@ -312,7 +313,8 @@ def _engine_sentences() -> dict[str, set[str]]:
                 found["warning"].add(last.value)
             elif name in ("CalibrationError", "ValueError") and "{" not in last.value:
                 found["reason"].add(last.value)
-    found["warning"].add(MANUAL_REFINEMENT_WARNING)
+    from src.gimap.features.calibration.domain.candidate_ranker import INNER_PEAK, TILT_WARNING
+    found["warning"].update((MANUAL_REFINEMENT_WARNING, INNER_PEAK, TILT_WARNING))
     return found
 
 
@@ -412,5 +414,67 @@ def test_apply_tells_analyze_that_the_geometry_was_calibrated(tmp_path, boxes) -
         dialog._sync_main_window_geometry()
         assert calls == [("_refresh_profiles", True)]
         _settle(app)
+    finally:
+        _dispose(dialog)
+
+
+def test_unsupported_arcs_do_not_show_success_or_save_by_default(tmp_path, chinese, monkeypatch):
+    from src.gimap.features.calibration.domain.models import INSUFFICIENT_ARCS
+    from src.gimap.features.calibration.application.headless import describe_calibration
+    from src.gimap.features.assistant.domain.calibration_quality import assessment
+
+    _app()
+    dialog = GeometryCalibrationDialog(app_context=_context())
+    try:
+        result = _result(tmp_path / "short.edf", confidence="Unverified", warnings=[INSUFFICIENT_ARCS])
+        dialog._calibration_finished(result)
+        assert dialog.job_status.state_label.text() == "未验证"
+        assert "不足两个" in dialog.stage_label.text()
+        assert dialog.result_rms.text() == dialog.result_rings.text() == "—"
+        import numpy as np
+        from src.gimap.features.calibration.domain.instrument_profile import calibration_poni_text, calibration_source
+
+        assert "unverified geometry" in calibration_source(result)
+        assert "# Unverified geometry, insufficient ring support." in calibration_poni_text(result)
+        assert _legend(dialog) == "未验证 · 已隐藏束心和环"
+        assert dialog.result_group.title() == "未验证的估计值"
+        assert not dialog.verification_note.isHidden()
+        assert dialog.candidate_table.item(0, 0).text().startswith("⚠ ")
+        assert "未验证的估计值" in dialog.candidate_table.item(0, 0).toolTip()
+        dialog.image = SimpleNamespace(data=np.ones((128, 128)), mask=None)
+        dialog.redraw_preview()
+        assert not dialog.axes.lines and not dialog.axes.patches and not dialog.axes.collections
+        dialog.image = None
+        assert dialog.candidate_table.item(0, 4).text() == "—"
+        summary = describe_calibration(result)
+        assert summary["insufficient_support"]
+        summary["line_check"] = {"lines_checked": 5, "mean_relative": .0001}
+        assert assessment(summary).startswith("unreliable")
+        questions = []
+        monkeypatch.setattr(QMessageBox, "question", lambda *args: questions.append(args[-1]) or QMessageBox.No)
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: pytest.fail("unconfirmed calibration"))
+        for column in (1, 2):
+            item = dialog.candidate_table.item(0, column)
+            assert item.text() == item.toolTip() == "—"
+        # The estimate stays in view, marked; Apply and Export ask (default No) until the person agrees once.
+        assert not dialog.result_scroll.isHidden() and not dialog.apply_button.isHidden()
+        assert not dialog.export_poni_button.isHidden() and not dialog.verification_note.isHidden()
+        dialog.apply_result()
+        dialog.export_result(poni=True)
+        assert questions == [QMessageBox.No, QMessageBox.No]
+        saved = []
+        monkeypatch.setattr(QMessageBox, "question", lambda *args: questions.append("yes") or QMessageBox.Yes)
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: saved.append(True) or ("", ""))
+        dialog.export_result(poni=True)
+        dialog.export_result(poni=True)
+        assert questions.count("yes") == 1 and len(saved) == 2  # confirmed once for this estimate
+        assert not dialog.verification_note.isHidden()  # the mark stays until another result replaces it
+        _show(dialog, _result(tmp_path / "second.edf", confidence="High"))
+        assert not dialog.result_scroll.isHidden() and not dialog.manual_group.isHidden()
+        assert not dialog.export_poni_button.isHidden()
+        assert dialog.verification_note.isHidden()
+        assert "未验证" not in dialog.result_group.title()
+        dialog._show_fit_status()
+        assert dialog.job_status.state_label.property("gimapJobState") == "succeeded"
     finally:
         _dispose(dialog)

@@ -58,7 +58,8 @@ def curve_source_mask(curve: Curve, valid: np.ndarray, maps: GiwaxsMaps | None =
         low, high = region["q_window"]
         if "min_qz" in region:
             usable &= maps.qz >= region["min_qz"]
-        return usable & (q >= low) & (q <= high) & (chi >= -90.0) & (chi <= 90.0)
+        chi_low, chi_high = region.get("chi_deg", (-90.0, 90.0))
+        return usable & (q >= low) & (q <= high) & (chi >= chi_low) & (chi <= chi_high)
     if curve.key in ("sector", "sector_chi"):
         chi_low, chi_high = region["chi_deg"]
         q_low, q_high = region["q"]

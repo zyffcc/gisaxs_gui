@@ -100,7 +100,8 @@ def test_every_frame_of_a_gisaxs_series_is_cut_where_the_frame_on_screen_is(tmp_
     assert cut == {"technique": "gisaxs", "horizontal_rows": (low, high),
                    "vertical_columns": tuple(shown.reduction.markers["vertical_band"]), "frame": (shown.path, 0)}
     # The rows as the Cuts step counts them: the band 202.0 … 207.0 covers the pixel rows 202–206.
-    assert model.series_cut_text() == ("horizontal cut: rows {low}–{high} for every frame", {"low": "202", "high": "206"})
+    assert model.series_cut_text() == ("horizontal cut: rows {low}–{high}, the Yoneda band of this frame, for every "
+                                       "frame", {"low": "202", "high": "206"})
     requests = model.batch_requests()
     assert len(requests) == 5 and {request.gisaxs.horizontal_row for request in requests} == {0.5 * (low + high)}
     assert {request.gisaxs.vertical_column for request in requests} == {140.0}
@@ -338,12 +339,12 @@ def test_a_map_is_built_on_one_cut_and_says_which(tmp_path: Path) -> None:
     page = _gisaxs_page(tmp_path)
     try:
         assert page.series_curve_combo.currentData() == "horizontal"
-        assert "horizontal cut: rows 202–206 for every frame" in page.series_info_label.text()
+        assert "horizontal cut: rows 202–206, the Yoneda band of this frame, for every frame" in page.series_info_label.text()
         _build(page, 5)
         series = page._series_map
         assert np.isfinite(series.image).all() and series.x.size == 240  # every row on the same columns
         assert series.built_with["cut"]["horizontal_rows"] == (202.0, 207.0)
-        assert "horizontal cut: rows 202–206 for every frame" in page.series_title_label.text()
+        assert "horizontal cut: rows 202–206, the Yoneda band of this frame, for every frame" in page.series_title_label.text()
         # Open shows the frame of a row with the cut of the map, not with the one found in it.
         page._series_pick_row(2.5)
         assert page.open_series_row()
@@ -450,7 +451,9 @@ def test_a_sum_the_person_set_is_said_in_groups_and_its_short_last_group_is_mark
         page.add_paths([str(_ring_stack(tmp_path / "stack.h5", 12))])
         _done(page)
         page.sum_spin.setValue(5)
+        _wait(page, lambda: not page._options_timer.isActive())
         _done(page)
+        assert page.view_model.state.analysis.frame_total == 5
         _app().processEvents()
         page._refresh_series_curves(page.view_model.state.analysis)
         info = page.series_info_label.text()
@@ -477,6 +480,9 @@ def test_a_sum_the_person_set_is_said_in_groups_and_its_short_last_group_is_mark
         assert "sums" in page.series_map_view.marks.present()
         page._series_pick_row(2.5)
         assert "sum of 2 of 5" in page.series_profile_plot.title_label.text()
+        assert "Map sum from 11 × 2" in page.series_selection_label.text()
+        assert "Image sum from 1 × 5" in page.series_selection_label.text()
+        assert "Frame 11 in this file uses _frame0010" in page.series_selection_label.toolTip()
         names = [curve[0] for curve in page.series_trace_plot.figure_state()["curves"]]
         assert names[-1] == "sum of 2 of 5" and len(page.series_trace_plot.figure_state()["curves"][0][1]) == 2
         # Files of the row are named as Batch Export names the frame: 0-based, with the frames summed.

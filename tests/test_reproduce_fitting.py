@@ -129,6 +129,31 @@ def test_joint_fit_repeats_shared_parameter_and_independent_scales(tmp_path):
     assert {"curve_1_fit_curve", "curve_2_fit_curve", "covariance", "joint_fit"} <= report["tables"].keys()
 
 
+def test_sparse_horizontal_curve_gets_a_warning_and_its_record_replays(tmp_path):
+    from src.gimap.features.fitting.application.joint_fit import CurveSpec, joint_record, run_joint_fit
+    from src.gimap.features.fitting.application.single_fit import evaluate
+
+    model = _sphere(5.2)
+    for path, _ in model.parameters():
+        model = model.with_parameter(path, free=path == ("globals", "background"))
+    specs = []
+    for name, count, amplitude in [("dense", 600, 1.), ("sparse", 20, 4.)]:
+        q = np.linspace(.05, 2., count)
+        y = evaluate(model, q) + 10 + amplitude * np.tile([1., -1.], count // 2)
+        specs.append(CurveSpec(name, q, y, np.ones_like(q)))
+    result = run_joint_fit(specs, model, None, set())
+    record = joint_record(result, specs, None)
+    assert record["chi2_reduced"] < 2
+    assert len(record["needs_attention"]) == 1 and "Poor fit on sparse" in record["needs_attention"][0]
+    review = record["curves"][1]["horizontal_review"]
+    assert review["status"] == "poor" and review["chi2_reduced"] == pytest.approx(16 * 20 / 19)
+    path = tmp_path / "joint.json"
+    path.write_text(json.dumps(record, allow_nan=False))
+    report = reproduce_record(path, tmp_path / "replayed")  # the tables, as for any joint record
+    assert report["status"] == "identical" and "horizontal_reviews" not in report
+    assert json.loads(path.read_text()) == record
+
+
 def test_joint_fit_replays_file_widths_and_vertical_geometry(tmp_path):
     from src.gimap.features.fitting.application.joint_fit import (
         CurveSpec, curve_model, joint_record, run_joint_fit, substrate_of,

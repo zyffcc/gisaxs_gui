@@ -30,6 +30,7 @@ MISSING = "Predict parameters needs GIMaP's proposal network, which is missing i
 class PredictPageMixin(PredictProgressMixin):
     def setup_predict(self) -> None:
         self._predict_job_id = None
+        self._cut_record = (None, {})
         self._predict_selection = None
         self.setup_predict_progress()  # the stages, the time, and what Stop keeps (predict_progress.py)
         self.predict_substrate_button.clicked.connect(self.edit_predict_cut)
@@ -39,6 +40,12 @@ class PredictPageMixin(PredictProgressMixin):
         self.apply_predict_settings(stored if isinstance(stored, dict) else {})
         self.predict_particles.currentIndexChanged.connect(
             lambda _index: self._remember(predict_settings=self.predict_settings()))
+
+    def reset_cut_flags(self) -> None:
+        """The reflected beam and measured q_z describe only the cut that was open."""
+        self._cut_record = (None, {})
+        self.reflected_beam.setChecked(False)
+        self.measured_qz.setValue(0.0)
 
     def predict_settings(self) -> dict:
         return {"particles": self.predict_particles.currentData()}
@@ -57,7 +64,13 @@ class PredictPageMixin(PredictProgressMixin):
         model = self.session.model
         cut = dict(grazing={key: model.globals[key].value for key in ("wavelength", "alpha_i", "alpha_f")},
                    substrate=None if model.substrate is None else model.substrate.to_dict())
-        dialog = PredictSubstrateDialog(cut, self)
+        curve, record = self._cut_record
+        if curve is self.session.curve and curve is not None:
+            data = self.session.all_points()
+            record = dict(record, source_points=curve.q.size, displayed_points=data.q.size if data else None)
+        else:
+            record = {}
+        dialog = PredictSubstrateDialog(cut, self, record=record)
         if dialog.exec_():
             self.set_model(prediction_model(model, dialog.cut()), label=("an edit in Model", {}))
         dialog.deleteLater()

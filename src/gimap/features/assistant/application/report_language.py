@@ -21,6 +21,7 @@ HEADINGS_ZH = {
     "Peaks (radial I(q))": "峰（径向 I(q)）",
     "Ring orientation": "取向",
     "Orientation checks": "取向核查",
+    "Checks of the results": "结果核查",
     "Phase assignment": "物相指认",
     "Refined unit cells": "精修晶胞",
     "Crystal orientation": "晶体取向",

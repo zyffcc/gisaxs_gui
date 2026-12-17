@@ -88,6 +88,8 @@ class BatchProgressPanel(QFrame):
         self.detail_label = QLabel("", self)
         self.detail_label.setObjectName("batchPanelDetail")
         self.detail_label.setProperty("gimapRole", "muted")
+        self.detail_label.setTextFormat(Qt.PlainText)
+        self.detail_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.detail_label.setWordWrap(True)
         layout.addWidget(self.detail_label)
         self.fit_label = QLabel("", self)

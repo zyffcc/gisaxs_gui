@@ -6,6 +6,7 @@ other curve keeps the method chosen before. Also the texts of a fit's notes (``n
 from __future__ import annotations
 
 import re
+from typing import Optional
 
 from src.gimap.app.presentation.i18n import tr, trf
 
@@ -60,7 +61,27 @@ def note_text(note: dict, name=None) -> str:
     return trf(note["template"], **values)
 
 
+POOR_NEXT_PREDICT = ("Next: Predict parameters proposes particle shapes and start values from the curve; then check "
+                     "the model (shape, structure factor) and the fitting range.")
+POOR_NEXT_MODEL = "Next: check the model (particle shape, structure factor) and the fitting range, or Search the ranges."
+"""What to try after a poor fit (``poor_fit_next``): a fit from the start values of Model (Refine, Search) is best
+followed by the network's proposals; after them (also a Refine of a proposal), the model itself is what to look at."""
+
+
 class MethodHintMixin:
+    def poor_fit_next(self, result) -> tuple[str, Optional[tuple]]:
+        """``(line, action)`` after a poor fit: the next step in words and, where one click does it, the button
+        (Predict parameters on this curve)."""
+        run = self.session.predict_run or {}
+        predicted = bool(run) and not run.get("stopped") and "reproduction" not in run  # on this curve, to the end
+        if getattr(result, "method", "") != "predict" and not predicted and self.predict_available():
+            return POOR_NEXT_PREDICT, (tr("Predict Parameters"), self._predict_after_poor_fit)
+        return POOR_NEXT_MODEL, None
+
+    def _predict_after_poor_fit(self) -> None:
+        self.set_method("predict")
+        self.run_fit("predict")
+
     def recommended_method(self) -> str:
         """``predict`` for a GISAXS horizontal cut not fitted yet when the network is there; else empty."""
         session = self.session
@@ -72,7 +93,9 @@ class MethodHintMixin:
     def _curve_opened_step(self, observation) -> None:
         """After a curve is opened: the method recommended for it and the step to show."""
         curve = self.session.curve
-        self._gisaxs_cut = (observation or {}).get("source") == GISAXS_CUT or (not observation and curve.signed)
+        # (a time read from a plain file's header says nothing of where the curve comes from)
+        said = {key for key in (observation or {}) if key not in ("frame_time_s", "frame_time_from")}
+        self._gisaxs_cut = (observation or {}).get("source") == GISAXS_CUT or (not said and curve.signed)
         if self.recommended_method():
             self.set_method("predict")
             self.show_step("fit")

@@ -7,19 +7,18 @@ files say about themselves contradicts it: another detector shape and it is skip
 
 from __future__ import annotations
 
-import json
-import re
+import math
 from pathlib import Path
 from typing import Optional
 
+from src.gimap.shared.geometry.header_check import ENERGY_TOLERANCE
 from src.gimap.shared.geometry.orientation import KNOWN_DETECTORS, detector_shape
 
 from ..domain.calibration_files import folder_place
+from ..domain import suffix
 from .calibration_tools import file_key
+from .poni_input import poni_shape
 
-ENERGY_TOLERANCE = 2e-3
-"""Relative difference of the calibration's and the frame's energy beyond which they are different set-ups (the
-tolerance the pipeline uses elsewhere for "measured at another energy")."""
 OTHER_SHAPE = (
     "{name} lies in another folder and was made for a detector of {shape} pixels, the frame has {frame_shape}: "
     "another experiment's calibration"
@@ -39,7 +38,8 @@ SEARCHED_WHY = (
     "another experiment or detector, and nothing in it is checked against a standard image of this measurement."
 )
 SEARCHED_HINT = "Name the calibration file of this measurement (this path when it is the right one)."
-_MAX_SHAPE = re.compile(r'"max_shape"\s*:\s*(\[[^\]]*\])')
+class UnverifiedCalibration(Exception):
+    """Stop the search before it can silently substitute a different geometry."""
 
 
 def calibration_shape(info: dict, text: Optional[str] = None) -> Optional[tuple[int, int]]:
@@ -62,18 +62,6 @@ def shape_mismatch(path: str, info: dict, frame: dict, text: Optional[str] = Non
         return None
     named = f" ({info['detector']})" if info.get("detector") and not (info.get("shape") or poni_shape(text or "")) else ""
     return NOT_THIS_FRAME.format(name=Path(path).name, shape=list(shape), detector=named, frame_shape=list(frame_shape))
-
-
-def poni_shape(text: str) -> Optional[tuple[int, int]]:
-    """The detector shape (rows, columns) a ``.poni`` states in ``Detector_config``; ``None`` when it states none."""
-    found = _MAX_SHAPE.search(text or "")
-    if not found:
-        return None
-    try:
-        rows, columns = (int(value) for value in json.loads(found.group(1)))
-    except (TypeError, ValueError):
-        return None
-    return (rows, columns) if rows > 0 and columns > 0 else None
 
 
 def beside_frame(frame_path: str, path: str) -> bool:
@@ -115,4 +103,112 @@ def searched_other_energy(path: str, info: dict, frame: dict, frame_energy_kev: 
 
 __all__ = ["ENERGY_TOLERANCE", "KNOWN_DETECTORS", "NOT_THIS_FRAME", "OTHER_ENERGY", "OTHER_ENERGY_DECISION", "OTHER_SHAPE",
            "SEARCHED_HINT", "SEARCHED_ITEM", "SEARCHED_WHY", "beside_frame", "calibration_shape", "detector_shape",
-           "poni_shape", "searched_mismatch", "searched_other_energy", "shape_mismatch"]
+           "poni_shape", "same_geometry", "searched_mismatch", "searched_other_energy", "shape_mismatch"]
+
+
+RELATIVE_SAME = 1e-6
+"""Distance, wavelength and pixel sizes of two calibration files that describe one geometry differ by less than
+this fraction: what writing one calibration both as a GIMaP ``.json`` and as a ``.poni`` changes in the last digits."""
+CENTRE_SAME_PX = 1e-3
+ROTATION_SAME_RAD = 1e-6
+SAME_GEOMETRY_DECISION = "{used} used; {other} gives the same geometry"
+SAME_GEOMETRY_WHY = (
+    "the two files agree in distance, beam centre, wavelength, pixel size and detector rotations within rounding: "
+    "one calibration saved twice, counted once (the GIMaP calibration is preferred)"
+)
+
+
+def _close(one, other, *, relative=0.0, absolute=0.0) -> bool:
+    if one is None or other is None:
+        return one is None and other is None
+    return math.isclose(float(one), float(other), rel_tol=relative, abs_tol=absolute)
+
+
+def same_geometry(one: dict, other: dict) -> bool:
+    """Two calibration files (``inspected_geometry`` values) describe one geometry: the distance, wavelength and
+    pixel sizes within ``RELATIVE_SAME``, the beam centre within ``CENTRE_SAME_PX`` and rot1–rot3 within
+    ``ROTATION_SAME_RAD`` (no tilt counts as zero)."""
+    if not one or not other:
+        return False
+    for key in ("distance_mm", "wavelength_angstrom", "pixel_size_x_m", "pixel_size_y_m"):
+        if not _close(one.get(key), other.get(key), relative=RELATIVE_SAME):
+            return False
+    for key in ("beam_center_x_px", "beam_center_y_px"):
+        if not _close(one.get(key), other.get(key), absolute=CENTRE_SAME_PX):
+            return False
+    tilts = (one.get("detector_tilt") or {}, other.get("detector_tilt") or {})
+    return all(_close(tilts[0].get(f"rot{i}_rad", 0.0), tilts[1].get(f"rot{i}_rad", 0.0), absolute=ROTATION_SAME_RAD)
+               for i in (1, 2, 3))
+
+
+class CalibrationChoices:
+    """Pause desktop analysis when the calibrations near the frame disagree; one calibration saved twice (a
+    GIMaP ``.json`` and a ``.poni`` with the same geometry) is one choice, the ``.json`` first."""
+
+    _same_as_json: frozenset = frozenset()
+    """``file_key`` of the resolved ``.poni`` files that repeat a GIMaP ``.json`` near the frame: never tried."""
+
+    @staticmethod
+    def _candidate_values(values):
+        details = dict(distance_mm=values["distance_mm"], wavelength_angstrom=values.get("wavelength_angstrom"),
+                       beam_center_px=[values["beam_center_x_px"], values["beam_center_y_px"]])
+        tilt = values.get("detector_tilt")
+        if tilt:
+            details["rotations_deg"] = [math.degrees(tilt[f"rot{i}_rad"]) for i in (1, 2, 3)]
+        return details
+
+    def _candidate_details(self, files):
+        details, geometries = {}, {}
+        for path, original in files:
+            if suffix(original) not in (".poni", ".json"):
+                continue
+            info = self._call("inspect_file", {"path": original}) or {}
+            if info.get("distance_mm") is not None:
+                values = self.catalog.inspected_geometry(original)
+                if values:
+                    details[path] = self._candidate_values(values)
+                    geometries[path] = values
+        return details, geometries
+
+    def _distinct(self, paths: list[str], geometries: dict) -> list[str]:
+        """``paths`` without the files that repeat the geometry of another one (a ``.json`` is kept before an
+        equal ``.poni``); each repeat is a decision."""
+        ordered = sorted(paths, key=lambda path: suffix(path) != ".json")
+        kept: list[str] = []
+        for path in ordered:
+            same = next((other for other in kept if same_geometry(geometries.get(path), geometries.get(other))), None)
+            if same is None:
+                kept.append(path)
+                continue
+            self._same_as_json = self._same_as_json | {file_key(path)}
+            self._decide("calibration", SAME_GEOMETRY_DECISION.format(used=Path(same).name, other=Path(path).name),
+                         SAME_GEOMETRY_WHY)
+        return kept
+
+    def _confirm_candidates(self, files: list[dict], *, from_notes=False) -> bool:
+        """Show the recorded values without applying any one file or changing an instrument profile, when
+        calibrations near the frame (or named in the notes) give different geometries."""
+        frame = str(self._start_path or (self.catalog.results.status or {}).get("path") or "")
+        local = {}
+        for item in files:
+            path = str(Path(item["path"]).resolve())
+            if from_notes or beside_frame(frame, path):
+                local.setdefault(file_key(path), (path, item["path"]))
+        if len(local) < 2:
+            return False
+        details, geometries = self._candidate_details(local.values())
+        distinct = self._distinct([path for path, _ in local.values()], geometries)
+        if len(distinct) < 2:
+            return False
+        reason = ("The notes mention several calibrations." if from_notes
+                  else "Several calibration files near this frame need confirmation.")
+        self._attention(SEARCHED_ITEM, reason,
+                        "calibration", "Check the measurement log, choose the matching file, then run again.")
+        self._run.attention[-1].update(candidate_reason="multiple_notes" if from_notes else "multiple_local",
+                                       candidate_details={path: details[path] for path in distinct if path in details},
+                                       candidates=distinct)
+        return True
+
+    def _repeats_json(self, path: str) -> bool:
+        """``path`` is a ``.poni`` that repeats a GIMaP ``.json`` near the frame (``_distinct``)."""
+        return file_key(str(Path(path).resolve())) in self._same_as_json

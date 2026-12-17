@@ -9,6 +9,7 @@ import numpy as np
 
 from src.gimap.shared.reproduction import verified_path
 from .curve_sources import ColumnMapping
+from .fit_quality import POOR_FIT, UNFINISHED_FIT, poor_agreement
 from .models import InSituSourceFrame
 from .single_fit import SIDES, FitModel, model_from_dict
 
@@ -30,6 +31,8 @@ class SavedFit:
     method: str
     bounds: frozenset
     errors: dict
+    unit_from: str = ""
+    quality_warning: str = ""
 
 
 def read_saved_fit(path) -> SavedFit:
@@ -57,8 +60,13 @@ def read_saved_fit(path) -> SavedFit:
     fit = record.get("fit") or {}
     method = fit.get("method") or ("predict" if record.get("predict", {}).get("solutions") else "local")
     quality = float(fit["chi2_reduced"]) if fit.get("chi2_reduced") is not None else None
+    warning = ""
+    if fit.get("converged") is False:
+        warning = UNFINISHED_FIT
+    elif poor_agreement(points.get("weighting"), points.get("weighting_choice"), quality):
+        warning = POOR_FIT
     errors = {key: None if value is None else float(value) for key, value in (fit.get("errors") or {}).items()}
     return SavedFit(path.resolve(), hashlib.sha256(content).hexdigest(), frame, source["sha256"], unit,
                     model_from_dict(record["model"]),
                     side, q_range, excluded, int(points["count"]), quality, points.get("weighting", ""),
-                    method, frozenset(fit.get("at_bounds") or ()), errors)
+                    method, frozenset(fit.get("at_bounds") or ()), errors, curve.get("q_unit_from", ""), warning)

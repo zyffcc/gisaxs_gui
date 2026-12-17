@@ -49,6 +49,8 @@ class OperationToolsMixin:
 
     def _untracked(self, tool: str, arguments: dict) -> ToolOutcome:
         """Run a settings tool without recording it (previews, apply, undo)."""
+        # A temporary preview or undo must not relabel an already computed table.
+        status = self.results.status
         try:
             return getattr(self, f"_tool_{tool}")(**arguments)
         except ToolInputError as exc:
@@ -56,12 +58,18 @@ class OperationToolsMixin:
         except Exception as exc:  # reported, never raised into the GUI
             message = str(exc) or type(exc).__name__
             return ToolOutcome(message, f"failed: {message}", is_error=True)
+        finally:
+            self.results.status = status
 
     def _thumbnail(self) -> Optional[bytes]:
         try:
             return self.workbench.preview_png(THUMBNAIL_PX)
         except Exception:
             return None
+
+    def _updated(self, status: dict, summary: str) -> ToolOutcome:
+        self.results.status = status  # retain unrounded settings, not the compact tool message
+        return self._ok(status, summary)
 
     def _tracked(self, tool: str, arguments: dict) -> ToolOutcome:
         """A settings change the model makes: recorded with the arguments that undo it."""
@@ -77,6 +85,15 @@ class OperationToolsMixin:
                 operation.no_effect = True  # changed nothing that shows: undone like the rest, never a card
             elif self._previewing():
                 operation.preview_png = self._thumbnail()
+            if not operation.no_effect:
+                if tool in {"set_gisaxs_cuts", "set_halves"}:
+                    for key in ("spacing", "fit", "prediction"):
+                        self.results.gisaxs.pop(key, None)
+                    if tool == "set_gisaxs_cuts":
+                        self.results.gisaxs.pop("halves", None)
+                    self.results.pipeline = None
+                else:
+                    self.results.clear_measurements()
             add_operation(self.results.operations, operation)
         return outcome
 

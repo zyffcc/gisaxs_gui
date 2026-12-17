@@ -22,13 +22,12 @@ from PyQt5.QtWidgets import (
 )
 
 from ..application import PROVIDERS, provider
-from ..application.providers import provider_service
 from src.gimap.app.presentation.i18n import tr
 
 from . import preferences
 from .code_section import ROW_SPACING
 from .services import ProviderServices
-from .service_notice import allow_requests
+from .service_notice import allow_requests, provider_destination
 
 
 KEY_STORAGE = "GIMaP saves keys in the operating system’s credential store when available. Otherwise it saves them in plain text in the user data folder."
@@ -218,7 +217,7 @@ class ProviderSection(QGroupBox):
     def _fetch(self) -> None:
         self._remember_url()
         key, model, url = self.key(), self.model(), self.url()
-        if not allow_requests(self, self.settings, provider_service(key, url)):
+        if not allow_requests(self, self.settings, provider_destination(key, url), purpose="connection"):
             return
         self.fetch_button.setEnabled(False)
         self.test_label.setText(tr("Asking the provider for its models…"))
@@ -246,7 +245,7 @@ class ProviderSection(QGroupBox):
         self._remember_url()
         self._remember_model()
         key, model, url = self.key(), self.model(), self.url()
-        if not allow_requests(self, self.settings, provider_service(key, url)):
+        if not allow_requests(self, self.settings, provider_destination(key, url), purpose="connection"):
             return
         self.test_button.setEnabled(False)
         self.test_label.setText(tr("Connecting…"))

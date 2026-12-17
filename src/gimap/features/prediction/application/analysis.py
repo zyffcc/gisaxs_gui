@@ -21,7 +21,7 @@ from src.gimap.shared.file_digest import sha256_of
 from ..domain.run import Cells, State
 from . import record
 from .live_run import LiveRun
-from .messages import ESTIMATE_FAILED, FIT_FAILED, FRAME_FAILED, NETWORK_ANGLES, NO_FRAME, RANK_FAILED
+from .messages import AMBIGUOUS_PULSE, ESTIMATE_FAILED, FIT_FAILED, FRAME_FAILED, NETWORK_ANGLES, NO_FRAME, RANK_FAILED
 from .models import Advice, Decision, FitTask, NetworkEstimate, NetworkInfo, Overview, RankTask, RunSettings
 from .ports import Report, Workers
 from .record_keeper import RecordKeeper
@@ -88,12 +88,19 @@ class Analysis:
     @property
     def finished(self) -> bool:
         """The run is over and everything about it is done (true only after ``next_step`` found nothing in any lane)."""
-        return not self._busy and not self.run.live and self.run.idle and self._state is None
+        if self._stopped:
+            return self.run.analysis_status == "finished"
+        return not self.problem and not self._busy and not self.run.live and self.run.idle and self._state is None
 
     def _frame_step(self) -> Step | None:
         geometry, mask, workers = self.run.overview.geometry, self.run.settings.mask, self._workers
         if self._state is not None:
             return self._estimate_step()
+        settings = self.run.settings
+        if (self.run.bare is None and settings.substrate == "cnf" and not settings.bare_frames
+                and self.run.overview.ambiguous_pulse and not self.run.overview.before_first_pulse):
+            self.problem = AMBIGUOUS_PULSE
+            return None
         wanted = self.run.reference_frames()
         if wanted is not None:
             frames, show_bare = wanted
@@ -200,7 +207,9 @@ class Analysis:
 
     def take_pulses(self, newer: Overview) -> None:
         """The spray log appeared, or grew."""
-        self.run.overview = replace(self.run.overview, pulses=newer.pulses, pulse_file=newer.pulse_file)
+        self.run.overview = replace(self.run.overview, frames=newer.frames, pulses=newer.pulses,
+                                    pulse_file=newer.pulse_file,
+                                    before_first_pulse=newer.before_first_pulse, ambiguous_pulse=newer.ambiguous_pulse)
         self.run.set_pulses(newer.pulses, newer.before_first_pulse)
         if self.run.bare is not None:  # else the first line of the record will hold them
             self._write(record.pulses_entry(self.run))
@@ -209,6 +218,8 @@ class Analysis:
 
     def decide(self, alpha_deg: float) -> Decision | None:
         """Note the angle the operator chose after the last advice. GIMaP moves nothing."""
+        if self._stopped:
+            return None
         decision = self.run.decide(alpha_deg, time.time())
         if decision is not None:
             self._write(record.decision_entry(decision))
@@ -216,12 +227,14 @@ class Analysis:
 
     def want_fit(self, number: int) -> bool:
         """Fit a state before any other (``False``: its frames are not in memory any more)."""
-        return self.run.want_fit(number)
+        return not self._stopped and self.run.want_fit(number)
 
     def stop(self) -> None:
         """End the analysis: running steps are not taken in any more, and the record is finished."""
         if self._stopped:
             return
+        self.run.analysis_status = "failed" if self.problem else ("finished" if self.finished else "stopped")
+        self.run.interrupted_lanes = tuple(sorted(self._busy))
         self._stopped = True
         if self.keeper is not None:
             self.keeper.finish(self.run)

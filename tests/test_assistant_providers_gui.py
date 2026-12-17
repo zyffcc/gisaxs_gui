@@ -161,3 +161,152 @@ def test_a_run_with_another_provider_drives_analyze(analyze, tmp_path: Path, mon
     llm.turns.append(turn(report(("peaks", "done"))))
     assert controller.follow_up("What was the largest peak?")  # a third prompt would exhaust answers
     _wait(lambda: controller.outcome is not None, 60)
+
+
+def test_approvals_separate_data_images_checks_and_endpoint_paths(tmp_path, monkeypatch):
+    from src.gimap.features.assistant.presentation.service_notice import allow_requests, provider_destination
+    _app()
+    settings = InMemorySettingsRepository({"assistant": {"approved_services": ["DeepSeek"]}})
+    tasks = TaskRunner()
+    page = AssistantSettingsPage(settings, _services(tmp_path, None), tasks)
+    target = provider_destination("deepseek", "https://example.invalid/team-one?token=hidden")
+    other = provider_destination("deepseek", "https://example.invalid/team-two")
+    messages = []
+    answers = iter([QDialog.Accepted, QDialog.Accepted, QDialog.Rejected, QDialog.Rejected, QDialog.Rejected])
+
+    def answer(dialog):
+        messages.append(dialog.message.text())
+        return next(answers)
+
+    monkeypatch.setattr(ServiceNotice, "exec_", answer)
+    assert allow_requests(page, settings, target, purpose="connection")
+    assert allow_requests(page, settings, target, purpose="analysis")
+    assert allow_requests(page, settings, target, purpose="analysis")
+    assert len(messages) == 2 and "full paths" in messages[1] and "standing instructions" in messages[1]
+    assert not allow_requests(page, settings, target, purpose="images")
+    assert not allow_requests(page, settings, other, purpose="analysis")
+    assert all("example.invalid" in m and "hidden" not in m for m in messages)
+    assert "hidden" not in str(settings.get("assistant", "approved_services"))
+    page.clear_approvals.click()
+    assert settings.get("assistant", "approved_services") == []
+    assert not allow_requests(page, settings, target, purpose="analysis")
+    assert settings.get("assistant", "approved_services") == []
+    tasks.shutdown()
+
+
+def test_declined_checks_do_not_submit_any_provider_job(tmp_path, monkeypatch):
+    _app()
+    tasks = TaskRunner()
+    settings = InMemorySettingsRepository({})
+    providers = FakeProviders(keys={"deepseek": "fake"})
+    page = AssistantSettingsPage(settings, _with(_services(tmp_path, None), providers), tasks)
+    page.provider_radio.setChecked(True)
+    messages, jobs = [], []
+    def reject(dialog):
+        messages.append(dialog.message.text())
+        return QDialog.Rejected
+    monkeypatch.setattr(ServiceNotice, "exec_", reject)
+    monkeypatch.setattr(tasks, "submit", lambda *args, **kwargs: jobs.append(args))
+    page.provider_section.fetch_button.click()
+    page.provider_section.test_button.click()
+    assert len(messages) == 2 and all("connection checks" in m for m in messages)
+    assert jobs == []
+    tasks.shutdown()
+
+
+def test_revoke_survives_restart_and_warns_when_only_in_memory(tmp_path, monkeypatch):
+    from src.gimap.integrations.state.user_store import UserStore, StoreSettingsRepository
+    from src.gimap.features.assistant.presentation.service_notice import allow_requests, provider_destination
+    _app()
+    target = provider_destination("deepseek", "https://example.invalid/lab")
+    path = tmp_path / "settings.json"
+    tasks = TaskRunner()
+    prompts = []
+
+    def prompt(dialog):
+        prompts.append(dialog.message.text())
+        return QDialog.Accepted if len(prompts) == 1 else QDialog.Rejected
+
+    monkeypatch.setattr(ServiceNotice, "exec_", prompt)
+    settings = StoreSettingsRepository(UserStore(path))
+    assert allow_requests(None, settings, target, purpose="analysis")
+    original = path.read_bytes()
+    try:
+        for mode in ("read_only", "disk_full", "normal"):
+            store = UserStore(path)
+            settings = StoreSettingsRepository(store)
+            count = len(prompts)
+            assert allow_requests(None, settings, target, purpose="analysis")
+            assert len(prompts) == count
+            page = AssistantSettingsPage(settings, _services(tmp_path, None), tasks)
+            if mode == "read_only":
+                store.read_only = True
+            if mode == "disk_full":
+                def fail_save():
+                    raise OSError("no space")
+                monkeypatch.setattr(store, "save", fail_save)
+            page._forget_approvals()
+            if mode != "normal":
+                assert path.read_bytes() == original
+                assert "restart" in page.approvals_note.text()
+            else:
+                assert "Approvals cleared" in page.approvals_note.text()
+            assert not allow_requests(page, settings, target, purpose="analysis")
+            assert len(prompts) == count + 1
+            page.deleteLater()
+        restarted = StoreSettingsRepository(UserStore(path))
+        assert not allow_requests(None, restarted, target, purpose="analysis")
+        assert len(prompts) == 5
+    finally:
+        tasks.shutdown()
+
+
+def test_unwritable_grant_is_not_reused_or_saved_later(tmp_path, monkeypatch):
+    from PyQt5.QtWidgets import QMessageBox
+    from src.gimap.integrations.state.user_store import UserStore, StoreSettingsRepository
+    from src.gimap.features.assistant.presentation.service_notice import allow_requests, provider_destination
+    _app()
+    target = provider_destination("deepseek", "https://example.invalid/lab")
+    store = UserStore(tmp_path / "settings.json")
+    store.read_only = True
+    settings = StoreSettingsRepository(store)
+    answers = iter([QDialog.Accepted, QDialog.Rejected])
+    monkeypatch.setattr(ServiceNotice, "exec_", lambda dialog: next(answers))
+    messages = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda parent, title, text: messages.append(text))
+    assert allow_requests(None, settings, target, purpose="connection")
+    assert len(messages) == 1 and "only to this request" in messages[0]
+    assert not allow_requests(None, settings, target, purpose="connection")
+    store.read_only = False
+    store.save()
+    assert StoreSettingsRepository(UserStore(store.path)).get("assistant", "approved_services") == []
+
+
+def test_disclosure_fits_before_scrolling_sideways(tmp_path):
+    from PyQt5.QtCore import QPoint
+    from src.gimap.app.presentation.settings_dialog import SettingsDialog
+    from src.gimap.integrations.state import InMemoryUserPreferencesRepository
+    app = _app()
+    tasks = TaskRunner()
+    settings = InMemorySettingsRepository({})
+    dialog = SettingsDialog(
+        preferences=InMemoryUserPreferencesRepository(), settings=settings,
+        extra_pages=[("AI", "", lambda parent: AssistantSettingsPage(settings, _services(tmp_path, None), tasks, parent))],
+    )
+    try:
+        dialog.show()
+        dialog.category_list.setCurrentRow(dialog.pages.count() - 1)
+        page = dialog.findChild(AssistantSettingsPage)
+        page.clear_approvals.click()
+        for width in (740, 1120, 680):
+            dialog.resize(width, 560)
+            for _ in range(3):
+                app.processEvents()
+            view = dialog.pages.currentWidget().viewport()
+            for item in (page.data_note, page.clear_approvals, page.approvals_note):
+                edge = item.mapTo(view, QPoint(item.width(), 0)).x()
+                assert 0 < edge <= view.width()
+                assert item.height() >= item.heightForWidth(item.width())
+    finally:
+        dialog.close()
+        tasks.shutdown()

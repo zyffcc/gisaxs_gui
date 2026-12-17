@@ -1,15 +1,14 @@
-"""What the automatic analysis found, for the Results tab of the Analyze workspace.
+"""Automatic analysis results for the current frame, rebuilt when the language changes.
 
-Most useful first: a one-line outcome, the peaks (a table whose headers say how each value is
-obtained; **Fit details**, closed until opened, show how the selected peak was fitted and where it
-lies on the q map), then the checks (artefacts, shadow, missing wedge, the analysed rings on the
-q map), the geometry and its quality, the series comparison and the report. Every picture is drawn
-by Analyze from the frame on screen. Everything is composed in the interface language (numbers and units
-as they are); ``refresh_language`` composes it again after a switch, with the same rows selected.
+From the top: the outcome line with Save Report…, the answer at a glance (``guided_glance``: a few values with a mark
+each) and the points to check; then the data the answer rests on (the GISAXS fit and its solutions, or the GIWAXS
+peak table) and the series; everything else (where the inputs came from, the cut, the rings in words, the checks and
+the q map, the geometry and the full text) under **Details**, closed until opened.
 """
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -31,24 +30,44 @@ from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, apply_to, current_
 from src.gimap.shared.numbers import applied_angle, format_number
 
 from ..application.calibration_report import geometry_estimates
+from ..application.giwaxs_checks import peak_notes
 from ..application.report_numbers import peak_value
-from ..application import found_by_search, reliable_row, ring_overlays, series_changes
-from ..application.giwaxs_summary import result_lines
+from ..application import found_by_search, ring_overlays, series_changes
+from ..application.peak_status import comparison_problem, search_problem
+from ..application.giwaxs_summary import result_lines, review_count
 from .guided_details import PeakDetails, SolutionDetails, method_text
-from .guided_gisaxs import GisaxsResults, outcome_summary
+from .guided_gisaxs import GisaxsResults, report_warning
+from .guided_glance import GlanceCard, ToCheck, giwaxs_rows, gisaxs_rows, short_title
+from .guided_inputs import applied_inputs, calibration_hint, check_angle, transmission_geometry, wavelength_warning
+from .guided_outcome import (
+    GEOMETRY_DECISIONS,
+    SEARCHED_ABOVE,
+    SEARCHED_NOTE,
+    automatic_outcome,
+    change_text,
+    decision_line,
+    decision_text,
+    point_text,
+    searched_note,
+    sentence,
+    source_text,
+    technique_line,
+)
+from .guided_questions import candidate_prompt, candidate_summary
 from .guided_report import report_markdown
+from .peak_copy import peak_actions
 from .guided_tables import PEAK_LEGEND, peak_table, selected_row
 from .guided_text import (
     GOOD,
     NOTE,
     WARN,
     ScaledPixmapLabel,
-    answerable,
-    attention_title,
     badge,
     clear_layout,
     coverage_notes,
+    giwaxs_summary,
     label,
+    required,
     ring_summary,
     table,
     to_check,
@@ -57,98 +76,20 @@ from .guided_words import words
 
 PEAK_MAP_PX = 460
 Q_MAP_PX = 520
-GEOMETRY_DECISIONS = {
-    "geometry": "Geometry", "calibration": "Calibration", "calibration candidates": "Calibration candidates",
-    "calibration standard": "Calibration standard", "energy": "X-ray energy", "incidence angle": "Incidence angle αi",
-    "pixel size": "Pixel size", "detector tilt": "Detector tilt",
-}
-"""The decisions about the geometry shown under it: the report's key and its title (in the interface language)."""
-FRAME_ACTIONS = ("guidedSavePeaks", "guidedRefineFit", "guidedSaveReport", "guidedCompareButton")
+FRAME_ACTIONS = ("guidedSavePeaks", "guidedCopyPeaks", "guidedRefineFit", "guidedSaveReport", "guidedCompareButton")
 """Buttons that act on the frame shown in Analyze: off while the results are another frame's (with Show in Fitting)."""
 SERIES_HEADERS = (("q (Å⁻¹)", ""), ("at the start", "Frames 1–10 summed."), ("at the end", "The frames in the results above."),
                   ("change", "Reliable peaks only. Peaks closer than half their width are the same line; it shifted if it "
                              "moved by more than 0.3 % in q. \"weak\": a tentative peak."))
-PROFILE_SOURCE = "instrument profile '"
-"""How the pipeline names a geometry from a profile: ``instrument profile '<name>'``."""
-SHIFTED = "shifted "
-"""How ``series_changes`` starts the change of a line that moved: ``shifted +0.012 Å⁻¹ (+0.5%) from 1.23``."""
-KEPT_PROFILE = ("kept the instrument profile '", "' this detector already has")
-"""How the pipeline says it kept a detector's saved profile (the ``geometry`` decision)."""
-MOVED, MOVED_WHY = "moved? ", ": one line shifting further than its width, or one line replacing another"
-"""``moved? 2.631 → 2.619 (-0.5%): one line …``: a line gone next to a new one (``series_changes``)."""
-SEARCHED_NOTE = "Found by the automatic search, not named by you: {path} — {where}"
-"""Under the geometry, when nobody named the calibration the run used: its full path and where it lies."""
-SEARCHED_ABOVE = "The geometry is from a calibration the automatic search found ({name}): see Geometry below."
-"""Under the outcome of an analysis: the Geometry section, with the path, is the last one of a long tab."""
 PEAKS_TIP = ("To index the measured peaks, add candidate phases in Phases, then run the automatic analysis. "
              "Hover over an hkl to see other reflections within the assignment window.")
 Q_MAP_TIP = ("The analysed rings on the q map: solid white = measured, orange = in a shadow, red dashed = not measured "
              "(detector gaps, the missing wedge next to qz).")
 DETAILS_TIP = ("How the selected row was fitted: the fit on its points, every parameter with its error, the settings "
                "and warnings")
-HINT_IN_TIP = ("model",)
-"""Points to check whose hint is their tooltip: the model choice (rank, bounds, 2π/q*, what to do) is said item by
-item in the fit table, the line of values at a bound and the line of the solution reported."""
-REASON_IN_TIP = ("detector tilt",)
-"""Decisions about the geometry whose reason is the line's tooltip (the line says what was decided); a kept
-profile's too (``KEPT_PROFILE``). The others keep it on the line: where a value comes from decides how far it can be
-trusted (αi from the notes, an energy from the file header)."""
-
-
-def giwaxs_summary(report: dict) -> str:
-    peaks, rings = report.get("peaks") or [], report.get("rings") or []
-    reliable = sum(1 for peak in peaks if reliable_row(peak))  # a peak at the end of the data is not one
-    return tr("{peaks} peaks ({reliable} reliable), {rings} rings analysed").format(
-        peaks=len(peaks), reliable=reliable, rings=len(rings))
-
-
-def sentence(text: str) -> str:
-    """``text`` with the full stop of the interface language."""
-    return text + ("。" if current_language() == "zh" else ".")
-
-
-def _separator() -> str:
-    return "；" if current_language() == "zh" else "; "
-
-
-def technique_line(report: dict) -> str:
-    """“GISAXS — …” / “GIWAXS — …” / “Geometry — …”: what was found, with what the run did (no full stop).
-
-    A geometry-only run (Find Geometry) analysed no technique: its line is the calibration's assessment.
-    """
-    procedure = report.get("procedure")
-    if procedure == "gisaxs":
-        return f"GISAXS — {outcome_summary(report)}"
-    if procedure == "geometry":
-        quality = (report.get("calibration_quality") or {}).get("assessment") or "from the instrument profile"
-        line = f"{tr('Geometry')} — {words(quality)}"
-        found = found_by_search(report)
-        if found:  # nobody named it: said where the person looks first (its path and place: the Results tab)
-            line += _separator() + trf("found by the search: {name}", name=Path(str(found["decision"]).replace("\\", "/")).name)
-        return line
-    return f"GIWAXS — {giwaxs_summary(report)}"
-
-
-def automatic_outcome(report: dict) -> tuple[str, str]:
-    """(state, one line) of an automatic analysis, for the Results step of Analyze.
-
-    ``warn`` when there are questions to answer in the Results step (the workspace then shows it),
-    after Find Geometry too (αi); points that only need a look (the model, the fit …) keep ``ok``.
-    """
-    attention = report.get("needs_attention") or []
-    questions, points = answerable(attention), to_check(attention)
-    if report.get("stopped"):
-        return "warn", tr("Stopped by you; what was found so far is kept (Results tab).")
-    if not report.get("ok"):
-        if questions:
-            return "warn", tr("Needs {n} answer(s) only you can give (Results step).").format(n=len(questions))
-        return "warn", tr("No results yet: see the Results tab for why.")
-    text = technique_line(report)
-    if questions:
-        return "warn", sentence(text + _separator() + tr("{n} question(s)").format(n=len(questions)))
-    if points:
-        return "ok", sentence(text + _separator() + tr("{n} point(s) to check").format(n=len(points)))
-    return "ok", sentence(text)
+SAVE_TIP = "A web page with the pictures (opens in any browser), or the text as Markdown."
+MORE_TIP = ("Where the inputs came from, the cut, every ring in words, the checks with the q map, the geometry and "
+            "the full text of the report")
 
 
 def _heading(text: str, parent: QWidget) -> QLabel:
@@ -157,68 +98,17 @@ def _heading(text: str, parent: QWidget) -> QLabel:
     return heading
 
 
-def change_text(change: str) -> str:
-    """How a line changed along the series, in the interface language (the numbers of a shift as they are)."""
-    if change.startswith(SHIFTED):
-        move, _sep, origin = change[len(SHIFTED):].partition(" from ")
-        return trf("shifted {move} from {q}", move=move, q=origin) if origin else change
-    if change.startswith(MOVED) and change.endswith(MOVED_WHY):
-        return trf("moved? {move}: one line shifting further than its width, or one line replacing another",
-                   move=change[len(MOVED):-len(MOVED_WHY)])
-    return tr(change)
-
-
-def source_text(source) -> str:
-    """Where the geometry came from, in the interface language (a file or profile name as it is)."""
-    source = str(source or "instrument profile")
-    if source.startswith(PROFILE_SOURCE) and source.endswith("'"):
-        return trf("instrument profile “{name}”", name=source[len(PROFILE_SOURCE):-1])
-    return tr(source)
-
-
-def decision_text(decision) -> str:
-    """A decision of the run in the interface language (a profile's name as it is)."""
-    decision = str(decision or "")
-    start, end = KEPT_PROFILE
-    if decision.startswith(start) and decision.endswith(end) and len(decision) > len(start) + len(end):
-        return trf("kept the instrument profile “{name}” this detector already has", name=decision[len(start):-len(end)])
-    return words(decision)
-
-
-def decision_line(item: dict) -> tuple[str, str]:
-    """(“• what: decision”, its tooltip) of a decision about the geometry: the reason on the line, or in the
-    tooltip for the decisions of ``REASON_IN_TIP`` and a kept profile."""
-    what, decision, why = tr(GEOMETRY_DECISIONS[item["what"]]), decision_text(item["decision"]), words(item["why"])
-    start, end = KEPT_PROFILE
-    raw = str(item.get("decision") or "")
-    if item["what"] in REASON_IN_TIP or (raw.startswith(start) and raw.endswith(end)):
-        return "• " + trf("{what}: {decision}", what=what, decision=decision), why
-    return "• " + trf("{what}: {decision} — {why}", what=what, decision=decision, why=why), ""
-
-
-def _point(item: dict) -> str:
-    """“Title: why” of a point a run asks about, in the interface language."""
-    return trf("{title}: {why}", title=attention_title(item), why=words(item.get("why")))
-
-
-def searched_note(report: dict) -> str:
-    """“Found by the automatic search, not named by you: <full path> — <where>”; empty when the calibration was
-    named or a saved profile was kept. The path is written with ``/``: a wrapped line breaks after ``/`` but
-    never inside a path of backslashes, which would push the Results tab wider than its view."""
-    found = found_by_search(report)
-    if not found:
-        return ""
-    return trf(SEARCHED_NOTE, path=str(found["decision"]).replace("\\", "/"), where=words(found["why"]))
-
-
 class GuidedResultsPanel(QWidget):
     compareRequested = pyqtSignal()
     saveRequested = pyqtSignal()
     savePeaksRequested = pyqtSignal()
+    copyPeaksRequested = pyqtSignal()
     refineRequested = pyqtSignal()
     """GISAXS: open the prepared curve in Fitting."""
     details_open = False
     """Whether Fit details are open: kept for the next report (a person who opened them wants them)."""
+    more_open = False
+    """Whether Details are open: kept for the next report, as Fit details."""
     solutionRequested = pyqtSignal(dict)
     """GISAXS: … with the selected solution drawn (``guided_details.candidate_row``)."""
 
@@ -248,28 +138,59 @@ class GuidedResultsPanel(QWidget):
         clear_layout(self.layout_)
         self.peak_table = self.peak_details = self.peak_map = self.q_map = self.gisaxs = None
         self._incidence_label = None
-        self._outcome(report)
+        analysed = report.get("ok") and report.get("procedure") != "geometry"  # else the geometry is the result
+        self._outcome(report)  # first: its line is the tab's first text
+        self.more = AdvancedSection(tr("Details"), tr(MORE_TIP), self, expanded=GuidedResultsPanel.more_open)
+        self.more.setObjectName("guidedMore")
+        self.more.expandedChanged.connect(lambda on: setattr(GuidedResultsPanel, "more_open", bool(on)))
+        with self._into(self.more.content_layout):
+            self._provenance(report)
         if report.get("procedure") == "gisaxs":
             if report.get("ok"):
-                self.gisaxs = GisaxsResults(report, self, details=lambda: self._details_section("guidedFitDetailsSection"))
+                self.gisaxs = GisaxsResults(report, self, details=lambda: self._details_section("guidedFitDetailsSection"),
+                                            aside=self.more.content_layout)
                 self.gisaxs.refineRequested.connect(self.refineRequested)
                 self.gisaxs.solutionRequested.connect(self.solutionRequested)
                 self.layout_.addWidget(self.gisaxs)
         elif report.get("peaks"):
             self._peaks(report)
-        if report.get("ok") and report.get("procedure") not in ("gisaxs", "geometry"):  # Find Geometry analyses no rings
-            self._checks(report)
-        self._geometry(report)
         frames = report.get("frames") or {}
         if report.get("ok") and int(frames.get("total") or 1) > 1:
             self._series(report)
-        if not self._has_giwaxs_summary(report):
+        with self._into(self.more.content_layout):
+            if self._has_giwaxs_summary(report):
+                self._checks(report)
+            if analysed:
+                self._geometry(report)
             self._report(report)
+        if not analysed:
+            self._geometry(report)
+        self.layout_.addWidget(self.more)
         self.layout_.addStretch(1)
         if current_language() != DEFAULT_LANGUAGE:  # built after the window was translated
             apply_to(self, current_language())
         self.set_actions_enabled(self.actions_enabled)
         self.show()
+
+    @contextmanager
+    def _into(self, layout):
+        """The sections built in the block go into ``layout`` (Details) instead of the tab."""
+        main, self.layout_ = self.layout_, layout
+        try:
+            yield
+        finally:
+            self.layout_ = main
+
+    def _title(self, line: QLabel) -> None:
+        """The outcome line with Save Report… beside it."""
+        row = QHBoxLayout()
+        row.addWidget(line, 1)
+        save = QPushButton(tr("Save Report…"), self)
+        save.setObjectName("guidedSaveReport")
+        save.setToolTip(tr(SAVE_TIP))
+        save.clicked.connect(self.saveRequested)
+        row.addWidget(save, 0, Qt.AlignTop)
+        self.layout_.addLayout(row)
 
     def _dispose(self) -> None:
         """Before the sections are rebuilt (a new report, a switch of the language): the plots let go of the theme,
@@ -297,51 +218,66 @@ class GuidedResultsPanel(QWidget):
 
     def _outcome(self, report: dict) -> None:
         attention = report.get("needs_attention") or []
-        questions, points = answerable(attention), to_check(attention)
-        peaks = report.get("peaks") or []
-        rings = report.get("rings") or []
+        questions, points = required(attention), to_check(attention)
+        peaks, rings = report.get("peaks") or [], report.get("rings") or []
         if report.get("stopped"):
             done = len(report.get("steps") or [])
-            self.layout_.addWidget(badge(tr(
+            self._title(badge(tr(
                 "Stopped by you after {done} steps: what was found so far is below "
                 "({peaks} peaks, {rings} rings analysed).").format(done=done, peaks=len(peaks), rings=len(rings)),
                 NOTE, self,
             ))
         elif report.get("ok"):
-            text = sentence(technique_line(report))
+            gisaxs = report.get("procedure") == "gisaxs"
+            text = sentence(f"GISAXS — {short_title(report, len(points))}" if gisaxs else technique_line(report))
             if questions:
                 gap = "" if current_language() == "zh" else " "  # Chinese sentences follow each other without a space
                 text += gap + tr("{n} question(s) in the Results step.").format(n=len(questions))
-            self.layout_.addWidget(badge(text, GOOD, self))
-            if self._has_giwaxs_summary(report):
-                self.layout_.addWidget(_heading("Result summary", self))
-                self.layout_.addWidget(label("\n".join(result_lines(report, words)), self))
-                self._report(report)
-            found = found_by_search(report)
-            if found and report.get("procedure") != "geometry":  # Find Geometry says it in its outcome line
-                above = label(trf(SEARCHED_ABOVE, name=Path(str(found["decision"]).replace("\\", "/")).name), self, role="muted")
-                above.setObjectName("guidedSearchedAbove")
-                self.layout_.addWidget(above)
-            strongest = next((ring for ring in rings if ring.get("strongest_by_area")), None)
-            if strongest:
-                self.layout_.addWidget(_heading("Strongest reliable ring by fitted area", self))
-                self._ring(strongest)
-            if points and not self._has_giwaxs_summary(report):
-                self.layout_.addWidget(label(tr("{n} point(s) to check — see below").format(n=len(points)), self, role="muted"))
-            for item in ([] if self._has_giwaxs_summary(report) else points):
-                point = badge(_point(item), NOTE, self)
-                self.layout_.addWidget(point)
-                if item.get("hint") and item.get("item") in HINT_IN_TIP:  # its details are in the sections below
-                    point.setToolTip(words(item["hint"]))
-                elif item.get("hint"):
-                    self.layout_.addWidget(label(words(item["hint"]), self, role="muted"))
+            wave = wavelength_warning(report.get("header_wavelength_A"), (report.get("geometry") or {}).get("wavelength_A"))
+            review = wave or search_problem(report) or report_warning(report) or check_angle(report) or review_count(peaks) or questions or (gisaxs and points)
+            self._title(badge(text, WARN if review else GOOD, self))
+            if report.get("procedure") != "geometry":
+                self.layout_.addWidget(GlanceCard(gisaxs_rows(report) if gisaxs else giwaxs_rows(report), self))
+            shown = [item for item in points if not (search_problem(report) and item["item"] == "peak search")]
+            if shown:
+                self.layout_.addWidget(ToCheck(shown, self))
+        elif any(item.get("candidates") for item in attention):
+            self._title(badge(tr("Confirm calibration first · No analysis or profile saved"), WARN, self))
+            self.layout_.addWidget(label(candidate_prompt(attention), self))
+            for item in attention:
+                for path in item.get("candidates", []):
+                    summary = candidate_summary(item, path)
+                    self.layout_.addWidget(label((path + "\n" + summary).strip(), self, role="muted"))
         else:
-            self.layout_.addWidget(badge(tr(
+            self._title(badge(tr(
                 "The analysis needs your answers in the Results step before it can give results." if questions else
                 "No results: what stopped the analysis is listed below."), WARN, self,
             ))
             for item in attention:
-                self.layout_.addWidget(label("• " + _point(item), self, role="muted"))
+                self.layout_.addWidget(label("• " + point_text(item), self, role="muted"))
+
+    def _provenance(self, report: dict) -> None:
+        """Details: the calibration and αi applied, the GIWAXS summary in words, every ring analysed in words."""
+        if report.get("ok") and not report.get("stopped") and report.get("geometry"):
+            wave = wavelength_warning(report.get("header_wavelength_A"), (report.get("geometry") or {}).get("wavelength_A"))
+            summary = label(applied_inputs(report), self, role="warning" if wave or check_angle(report) else "")
+            summary.setObjectName("guidedAppliedInputs")
+            summary.setToolTip(calibration_hint(report))
+            self.layout_.addWidget(summary)
+        if self._has_giwaxs_summary(report):
+            self.layout_.addWidget(_heading("Result summary", self))
+            lines = result_lines(report, words)
+            self.layout_.addWidget(label("\n".join(lines[1:] if search_problem(report) else lines), self))
+        found = found_by_search(report)
+        if found and report.get("ok") and report.get("procedure") != "geometry":  # Find Geometry: its outcome line
+            above = label(trf(SEARCHED_ABOVE, name=Path(str(found["decision"]).replace("\\", "/")).name), self, role="muted")
+            above.setObjectName("guidedSearchedAbove")
+            self.layout_.addWidget(above)
+        rings = sorted(report.get("rings") or (), key=lambda ring: not ring.get("strongest_by_area"))
+        if rings and rings[0].get("strongest_by_area"):
+            self.layout_.addWidget(_heading("Ring with largest fitted peak area", self))
+        for ring in rings:
+            self._ring(ring)
 
     def _peaks(self, report: dict) -> None:
         peaks = report.get("peaks") or []
@@ -350,12 +286,7 @@ class GuidedResultsPanel(QWidget):
         header = QHBoxLayout()
         header.addWidget(heading)
         header.addStretch(1)
-        save = QPushButton(tr("Save Peak Table…"), self)
-        save.setObjectName("guidedSavePeaks")
-        save.setToolTip(tr("Save every fitted peak, its uncertainty and phase assignment as CSV."))
-        save.clicked.connect(self.savePeaksRequested)
-        header.addWidget(save)
-        self.layout_.addLayout(header)
+        peak_actions(self, header)
         self.peak_table = peak_table(peaks, self)  # compact: fits the narrow Results tab; tooltips say the rest
         self.peak_table.setMinimumHeight(min(360, 60 + 30 * len(peaks)))
         self.layout_.addWidget(self.peak_table)
@@ -370,9 +301,6 @@ class GuidedResultsPanel(QWidget):
         first = next((index for index, peak in enumerate(peaks) if not peak.get("caveat")), 0)
         self._details_tip(peaks[first] if peaks else {}, report)  # how the peaks were found and fitted
         self.peak_table.selectRow(first)
-        for ring in report.get("rings") or ():
-            if not ring.get("strongest_by_area") or not report.get("ok"):
-                self._ring(ring)
 
     def _ring(self, ring: dict) -> None:
         text, detail = ring_summary(ring)
@@ -415,17 +343,21 @@ class GuidedResultsPanel(QWidget):
         return False
 
     def _checks(self, report: dict) -> None:
-        self.layout_.addWidget(_heading("Checks", self))
-        found = 0
-        for item in to_check(report.get("needs_attention") or []):
-            self.layout_.addWidget(badge(_point(item), NOTE, self))
-            if item.get("hint"):
-                self.layout_.addWidget(label(words(item["hint"]), self, role="muted"))
-            found += 1
+        points = to_check(report.get("needs_attention") or [])
+        if search_problem(report):
+            points = [item for item in points if item["item"] != "peak search"]
+        if points or not search_problem(report):
+            self.layout_.addWidget(_heading("Checks", self))
+        found = len(points)  # listed under To check at the top
         for peak in report.get("peaks") or ():
             if peak.get("caveat"):
                 text = trf("q = {q} Å⁻¹: {caveat}", q=peak_value(peak, "q", value_only=True), caveat=tr(peak["caveat"]))
                 self.layout_.addWidget(badge(text, WARN, self))
+                found += 1
+        for peak in report.get("peaks") or ():
+            for template, values in peak_notes(peak):
+                q = peak_value(peak, "q", value_only=True)
+                self.layout_.addWidget(badge(trf("q = {q} Å⁻¹: {note}", q=q, note=trf(template, **values)), NOTE, self))
                 found += 1
         for text, detail in coverage_notes(report.get("rings") or ()):
             note = badge(text, NOTE, self)
@@ -438,7 +370,7 @@ class GuidedResultsPanel(QWidget):
                 "with the other sector only."), NOTE, self,
             ))
             found += 1
-        if not found:
+        if not found and not search_problem(report):
             self.layout_.addWidget(badge(tr("No artefacts, shadows or unmeasured ranges that change the results."), GOOD, self))
         self.q_map = ScaledPixmapLabel(self)  # shrinks with the panel instead of clipping the text beside it
         self.q_map.setObjectName("guidedQMap")
@@ -454,7 +386,9 @@ class GuidedResultsPanel(QWidget):
         geometry = report.get("geometry") or {}
         quality = report.get("calibration_quality") or {}
         if not geometry.get("distance_mm"):
-            self.layout_.addWidget(badge(tr("No geometry yet: nothing can be put in q."), WARN, self))
+            pending = any(item.get("previous_calibration") for item in report.get("needs_attention", []))
+            text = tr("Previous geometry · Run again") if pending else tr("No geometry yet: nothing can be put in q.")
+            self.layout_.addWidget(badge(text, WARN, self))
         else:
             assessment = str(quality.get("assessment") or "")
             color = GOOD if assessment.startswith(("good", "a saved")) or not assessment else NOTE if assessment.startswith("usable") else WARN
@@ -468,9 +402,10 @@ class GuidedResultsPanel(QWidget):
                 ("Wavelength", f"{format_number(geometry.get('wavelength_A'))} Å"),
             ):
                 form.addRow(tr(name), label(str(value), self))
-            self._incidence_label = label(self._incidence_text(report), self)
-            self._incidence_label.setObjectName("guidedIncidence")
-            form.addRow(tr("Incidence angle αi"), self._incidence_label)
+            if not transmission_geometry(report):
+                self._incidence_label = label(self._incidence_text(report), self)
+                self._incidence_label.setObjectName("guidedIncidence")
+                form.addRow(tr("Incidence angle αi"), self._incidence_label)
             self.layout_.addLayout(form)
             searched = searched_note(report)
             if searched:  # its quality says it fits its own standard, not that it belongs to this measurement
@@ -528,6 +463,9 @@ class GuidedResultsPanel(QWidget):
         self.layout_.addWidget(compare, 0, Qt.AlignLeft)
         if self.start_report is None or not self.start_report.get("ok"):
             return
+        if reason := comparison_problem(self.start_report, report, tr):
+            self.layout_.addWidget(badge(reason, WARN, self))
+            return
         changes = series_changes(self.start_report, report, display=True)
         changes.sort(key=lambda item: item["change"] == "present at both")
         rows = [[item["q_text"], tr(item["start"]), tr(item["end"]), change_text(item["change"])]
@@ -538,11 +476,6 @@ class GuidedResultsPanel(QWidget):
 
     def _report(self, report: dict) -> None:
         self.layout_.addWidget(_heading("Report", self))
-        save = QPushButton(tr("Save Report…"), self)
-        save.setObjectName("guidedSaveReport")
-        save.setToolTip(tr("A web page with the pictures (opens in any browser), or the text as Markdown."))
-        save.clicked.connect(self.saveRequested)
-        self.layout_.addWidget(save, 0, Qt.AlignLeft)
         self.report_view = QTextBrowser(self)
         self.report_view.setObjectName("guidedReport")
         self.report_view.setMarkdown(report_markdown(report, self.start_report))
@@ -559,8 +492,6 @@ class GuidedResultsPanel(QWidget):
     @staticmethod
     def _has_giwaxs_summary(report):
         return report.get("ok") and not report.get("stopped") and report.get("procedure") not in ("gisaxs", "geometry")
-
-    # -- the interface language -----------------------------------------------------------
 
     def refresh_language(self) -> None:
         """The report again in the interface language, with the same peak or solution selected and the full

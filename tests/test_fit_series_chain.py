@@ -87,7 +87,12 @@ def test_a_chained_series_asks_predict_only_where_the_chain_breaks_and_saves_its
         assert any(flag.startswith("chain broke") for flag in stored[3].flags)
 
         state = series.series_results_state()
+        lines = [series.frame_list.item(row).text() for row in range(series.frame_list.count())]
+        for row in range(series.frame_list.count()):
+            series.frame_list.item(row).setText("")
         series.restore_series_results(state)
+        # every line says its fit at once after a project opens, not after a click
+        assert [series.frame_list.item(row).text() for row in range(series.frame_list.count())] == lines
         assert series.fits[3].chain_reference_frame == 4
         assert series.fits[3].chain_reference_chi2 == jump.result.chi2_reduced
         assert "last chain start" in series.selection_summary.text()
@@ -236,7 +241,10 @@ def test_the_trend_is_drawn_against_time_when_the_curves_say_when_they_were_meas
         series._save_plot(series.trend_plot, "trend", str(figure))
         picture = figure.read_text(encoding="utf-8")
         assert "R, D (nm)" in picture and "time (s)" in picture
-        assert "R · Refined fit" in picture and "D · Refined fit" in picture
+        # Qt can split a legend label across SVG text elements when falling back to another font.
+        from xml.etree import ElementTree
+        labels = "".join("".join(node.itertext()) for node in ElementTree.fromstring(picture).findall(".//{*}text"))
+        assert "R · Refined fit" in labels and "D · Refined fit" in labels
         series.trend_axis_combo.setCurrentIndex(series.trend_axis_combo.findData("frame"))
         assert list(series.trend_plot._source[0][1]) == [1.0, 2.0, 3.0]
     finally:
