@@ -187,7 +187,7 @@ def page(frames_folder: Path, monkeypatch):
 
 
 def _rows(path: Path) -> list[list[str]]:
-    with path.open() as stream:
+    with path.open(encoding="utf-8") as stream:
         return [row for row in csv.reader(line for line in stream if not line.startswith("#"))]
 
 

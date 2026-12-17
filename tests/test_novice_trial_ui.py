@@ -513,6 +513,23 @@ def test_every_step_fits_the_step_panel_at_its_least_width(language) -> None:
         page.close()
 
 
+def test_a_mask_file_renamed_within_the_same_folder_time_is_still_found(tmp_path) -> None:
+    """Windows stamps a folder from a clock of about 15 ms: a rename back and forth can leave its time unchanged, and
+    the folder's listing must not keep the name that is gone."""
+    import os
+
+    from src.gimap.features.analyze.presentation.bindings.mask_files import masks_beside
+
+    frame = tmp_path / "frame.edf"
+    frame.write_bytes(b"")
+    (tmp_path / "mask_a.edf").write_bytes(b"")
+    assert masks_beside(frame) == [tmp_path / "mask_a.edf"]
+    stamp = tmp_path.stat().st_mtime_ns
+    (tmp_path / "mask_a.edf").rename(tmp_path / "beamstop_mask.edf")
+    os.utime(tmp_path, ns=(stamp, stamp))  # the folder's time as before the rename
+    assert masks_beside(frame) == [tmp_path / "beamstop_mask.edf"]
+
+
 def test_a_mask_file_beside_the_frame_is_offered_and_loaded_only_on_request(tmp_path) -> None:
     """A blind trial did not find Load… for the mask file next to the frame. The Mask step names such a file and loads
     it from its link; it is never loaded by itself, and the line goes once it is loaded."""

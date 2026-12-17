@@ -95,10 +95,10 @@ def test_normalised_gimap_curve_and_missing_reference_sigma_are_refused(tmp_path
     path = tmp_path / "curve.csv"
     path.write_text("# GIMaP Analyze export (q in 1/A, angles in deg)\n"
                     "# intensity: counts/s; normalised I = A*I/(t*M*T*d), factor 2\n"
-                    "q (1/A),I,sigma,pixels\n0.1,0.02,0.001,30\n")
+                    "q (1/A),I,sigma,pixels\n0.1,0.02,0.001,30\n", encoding="utf-8")
     with pytest.raises(ValueError, match="normalisation off"):
         read_standard_curve(path, "Å⁻¹")
-    path.write_text("q,I\n0.02,2.8\n")
+    path.write_text("q,I\n0.02,2.8\n", encoding="utf-8")
     with pytest.raises(ValueError, match="three columns"):
         read_standard_curve(path, "Å⁻¹", reference=True)
 
@@ -106,7 +106,7 @@ def test_normalised_gimap_curve_and_missing_reference_sigma_are_refused(tmp_path
 def test_laboratory_q_export_and_pixel_count_and_shape_validation(tmp_path):
     path = tmp_path / "radial.txt"
     path.write_text("# GIMaP Analyze export (q in 1/A, angles in deg)\n"
-                    "q (1/A)\tI (counts/pixel)\tsigma\tpixels\n0.1\t50\t2\t25\n0.2\tnan\tnan\t0\n")
+                    "q (1/A)\tI (counts/pixel)\tsigma\tpixels\n0.1\t50\t2\t25\n0.2\tnan\tnan\t0\n", encoding="utf-8")
     q, level, sigma = read_standard_curve(path, "Å⁻¹")
     assert q.tolist() == [0.1] and level.tolist() == [50] and sigma.tolist() == [2]
     with pytest.raises(ValueError, match="GIMaP radial curves"):

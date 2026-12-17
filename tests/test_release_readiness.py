@@ -74,9 +74,9 @@ def test_project_restores_sputter_and_clears_it_for_an_older_project(tmp_path):
         assert page.sample_metal.currentData() == 'Ag'
         assert page.alpha.text() == '0.23'
         assert page.energy_value.text() == '11.7'
-        saved = json.loads(project.read_text())
+        saved = json.loads(project.read_text(encoding="utf-8"))
         del saved['sputter']
-        project.write_text(json.dumps(saved))
+        project.write_text(json.dumps(saved), encoding="utf-8")
         assert window.menus.open_project(project)
         assert page.alpha.text() == page._empty_project_state['fields']['alpha']
         assert page.client_result is None
@@ -91,9 +91,9 @@ def test_model_record_fingerprint_changes_with_the_selected_network(tmp_path, mo
     from src.gimap.features.fitting.infrastructure.adapters.run_provenance import model_provenance
     monkeypatch.setenv(network.VARIABLE, str(tmp_path / 'net'))
     record = tmp_path / 'net.json'
-    record.write_text('{"sha256": "a"}')
+    record.write_text('{"sha256": "a"}', encoding="utf-8")
     first = model_provenance('posterior')
-    record.write_text('{"sha256": "b"}')
+    record.write_text('{"sha256": "b"}', encoding="utf-8")
     assert model_provenance('posterior')['manifest_sha256'] != first['manifest_sha256']
     assert first['folder'] == str(tmp_path) and first['manifest'] == 'net.json'
 

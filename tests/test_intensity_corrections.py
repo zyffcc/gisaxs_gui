@@ -205,7 +205,7 @@ _cell_length_c 4.5
 _cell_angle_alpha 90
 _cell_angle_beta 90
 _cell_angle_gamma 90
-""")
+""", encoding="utf-8")
     path = tmp_path / "film.tif"
     Image.fromarray(np.full(SHAPE, 100, dtype=np.uint16)).save(path)
     corrections = Corrections(film_cif_path=str(cif), bad_pixels=False, lorentz=True)

@@ -310,7 +310,7 @@ def test_a_folder_of_one_frames_exports_and_a_plain_folder_keep_working(tmp_path
     plain = tmp_path / "from_elsewhere"
     plain.mkdir()
     for index, row in enumerate(_run(5, seed=4)):
-        (plain / f"curve_{index + 1}.txt").write_text("\n".join(f"{a:.6g}\t{b:.6g}" for a, b in zip(np.linspace(0.2, 3.0, 300), row)))
+        (plain / f"curve_{index + 1}.txt").write_text("\n".join(f"{a:.6g}\t{b:.6g}" for a, b in zip(np.linspace(0.2, 3.0, 300), row)), encoding="utf-8")
     kinds = service.folder_kinds(plain)
     assert [(kind.key, kind.frames) for kind in kinds] == [("", 5)]
     assert service.series_from_folder(plain).name == "from_elsewhere" and service.series_from_folder(plain).rows == 5
@@ -343,7 +343,7 @@ def test_the_question_about_a_folder_says_what_the_applications_own_kinds_are_in
         writer.write(_gisaxs_curves(frame), exports, stem, {"source_file": f"{stem}.cbf"})
         writer.write_xy(_gisaxs_curves(frame)[0], exports / f"{stem}_fit_input.dat",
                         {"source_file": f"{stem}.cbf", "observation": {"source": "native_detector_columns"}})
-    (exports / "my_reference_curve.dat").write_text("# q I\n" + "\n".join(f"{0.01 * i:.3f} {100 / i:.3f}" for i in range(1, 40)))
+    (exports / "my_reference_curve.dat").write_text("# q I\n" + "\n".join(f"{0.01 * i:.3f} {100 / i:.3f}" for i in range(1, 40)), encoding="utf-8")
     kinds = service.folder_kinds(exports)
     assert [kind.key for kind in kinds] == ["horizontal", "vertical", sources.FIT_INPUT_KIND, sources.OTHER_KIND]
     assert [series_input.kind_text(kind) for kind in kinds][-2:] == [
@@ -530,12 +530,12 @@ def test_a_giwaxs_curve_or_series_in_fitting_is_said_to_be_one_and_no_particle_f
         assert note.isVisibleTo(window) and page.method() == "local"
         for kind, title in (("transmission", "Transmission I(q)"), (None, "Radial I(q) · measurement geometry unknown")):
             radial = tmp_path / f"curve_{kind}.dat"
-            data = ring.read_text().splitlines()
+            data = ring.read_text(encoding="utf-8").splitlines()
             header = next(line for line in data if line.startswith("# observation:"))
             obs = {"source": "radial_bins"}
             if kind:
                 obs["measurement"] = kind
-            radial.write_text(ring.read_text().replace(header, "# observation: " + json.dumps(obs)))
+            radial.write_text(ring.read_text(encoding="utf-8").replace(header, "# observation: " + json.dumps(obs)), encoding="utf-8")
             page.open_curve(radial)
             _settle()
             assert note.isVisibleTo(window) and note.title_label.text() == title

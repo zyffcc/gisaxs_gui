@@ -90,7 +90,7 @@ def test_horizontal_bar_endpoints_are_reviewed_and_recorded(sample, tmp_path, qt
     window._export_to(tmp_path / "out")
     assert window._runner.wait(12)
     root = tmp_path / "out"
-    record = json.loads((root / "sem_analysis.json").read_text())
+    record = json.loads((root / "sem_analysis.json").read_text(encoding="utf-8"))
     assert record["source"]["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
     settings = record["measurement_settings"]
     assert settings["calibration_source"] == "scale_bar_horizontal"
@@ -98,7 +98,7 @@ def test_horizontal_bar_endpoints_are_reviewed_and_recorded(sample, tmp_path, qt
     assert (left, right) == (110, 270) and y0 == y1 and abs(y0 - 176) <= 1
     assert settings["scale_bar_nm"] == 120 and settings["scale_bar_pixels"] == 160
     assert settings["roi_xyxy"] == [0, 0, 300, 150]
-    csv = (root / "sem_particles.csv").read_text().splitlines()
+    csv = (root / "sem_particles.csv").read_text(encoding="utf-8").splitlines()
     assert json.loads(csv[0][2:])["settings"] == settings
     window.measure_bar_button.click()
     window.bar_dialog.reject()

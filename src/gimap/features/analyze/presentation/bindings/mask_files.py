@@ -55,16 +55,18 @@ def _shapes_of(path: Path) -> list:
 
 _NAMED: dict[Path, tuple[int, list[Path]]] = {}
 """Per folder, its modification time and its files named like a mask: a series folder may hold tens of thousands of
-frames (or be on a network share), and every frame shown asks."""
+frames (or be on a network share), and every frame shown asks. The time can stay the same across a quick rename
+(Windows stamps files from a clock of about 15 ms), so a listed file that is gone lists the folder again too."""
 
 
 def _named_masks(folder: Path) -> list[Path]:
     try:
         stamp = folder.stat().st_mtime_ns
         listed = _NAMED.get(folder)
-        if listed is None or listed[0] != stamp:  # listed again only when a file was added, removed or renamed
+        if listed is None or listed[0] != stamp or not all(path.exists() for path in listed[1]):
             if len(_NAMED) > 64:
                 _NAMED.clear()
+            # listed again when a file was added, removed or renamed
             listed = _NAMED[folder] = (stamp, [path for path in folder.iterdir() if "mask" in path.name.lower()
                                                and path.suffix.lower() in MASK_SUFFIXES and path.is_file()])
     except OSError:

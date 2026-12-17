@@ -10,8 +10,8 @@ Steps, in this order; each runs even when an earlier one failed, and a summary f
 The research tests of the earlier 1D fitting code went with that code (GIMaP 0.2); ``--research`` is still
 accepted, and does nothing, so older command lines keep working.
 
-``--processes N`` (or ``auto``: one per processor) runs the main suite's test files in N pytest processes at once,
-split by file size, each with its own temporary user data folder; their outputs follow one another as they finish and
+``--processes N`` (or ``auto``: one per processor) runs the main suite's test files as 4·N pytest runs split by file
+size, N at a time, each with its own temporary user data folder; their outputs follow one another as they finish and
 the summary adds up their counts. Test paths given after ``--`` run in one process.
 
 Qt runs offscreen (``QT_QPA_PLATFORM``), and the steps use a temporary user data folder
@@ -123,7 +123,7 @@ def _groups(paths: list[Path], count: int) -> list[list[str]]:
     return [group for group in groups if group]
 
 
-def _combined(notes: list[str], seconds: float, processes: int) -> str:
+def _combined(notes: list[str], seconds: float, how: str) -> str:
     """pytest's counts of several processes added up, as one pytest would say them."""
     totals: dict[str, int] = {}
     for note in notes:
@@ -132,68 +132,76 @@ def _combined(notes: list[str], seconds: float, processes: int) -> str:
             totals[word] = totals.get(word, 0) + int(number)
     counts = ", ".join(f"{totals[word]} {word[:-1] if totals[word] == 1 and word in ('errors', 'warnings') else word}"
                        for word in _COUNT_ORDER if totals.get(word))
-    return f"{counts or 'no tests ran'} in {seconds:.2f}s ({processes} processes)"
+    return f"{counts or 'no tests ran'} in {seconds:.2f}s ({how})"
 
 
 HEARTBEAT_S = 300.0
-"""How often a run in several processes says which are still running."""
+"""How often a run in several processes says which parts are running."""
+PARTS_PER_PROCESS = 4
+"""With ``--processes N`` the test files run as ``N × PARTS_PER_PROCESS`` pytest runs, N at a time: a pytest process
+keeps what the tests leave behind (Qt objects, caches), and four processes holding a quarter of the suite each
+outgrew the 16 GB of a CI runner."""
 
 
-def _run_processes(step: Step, env: dict[str, str], groups: list[list[str]], extra: list[str]) -> None:
-    """The main suite in one pytest process per group of files, each with its own user data folder."""
-    print(f"\n=== {step.title} in {len(groups)} processes", flush=True)
+def _run_processes(step: Step, env: dict[str, str], groups: list[list[str]], extra: list[str], at_once: int) -> None:
+    """The main suite as one pytest run per group of files, ``at_once`` at a time, each with its own user data
+    folder; each output is printed when its run ends."""
+    total = len(groups)
+    print(f"\n=== {step.title} in {total} parts, {at_once} at a time", flush=True)
     started = time.monotonic()
-    processes, logs, notes, failed = [], [], [], []
+    waiting, running, notes, failed = list(range(total)), {}, [], []
     with tempfile.TemporaryDirectory(prefix="gimap-check-processes-", ignore_cleanup_errors=True) as homes:
         try:
-            for number, group in enumerate(groups, start=1):
-                home = Path(homes) / f"process-{number}"
-                home.mkdir()
-                log = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace")
-                command = [sys.executable, "-m", "pytest", *group, *extra]
-                print(f"> process {number}: {len(group)} files", flush=True)
-                processes.append(subprocess.Popen(
-                    command, cwd=PROJECT_ROOT, env=dict(env, GIMAP_HOME=str(home)), stdout=log,
-                    stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
-                ))
-                logs.append(log)
-            pending = list(range(len(processes)))
             heartbeat = started + HEARTBEAT_S
-            while pending:
-                for index in list(pending):
-                    code = processes[index].poll()
+            while waiting or running:
+                while waiting and len(running) < at_once:
+                    index = waiting.pop(0)
+                    home = Path(homes) / f"part-{index + 1}"
+                    home.mkdir()
+                    log = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace")
+                    command = [sys.executable, "-m", "pytest", *groups[index], *extra]
+                    running[index] = (subprocess.Popen(
+                        command, cwd=PROJECT_ROOT, env=dict(env, GIMAP_HOME=str(home)), stdout=log,
+                        stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                    ), log)
+                    print(f"> part {index + 1} of {total}: {len(groups[index])} files", flush=True)
+                for index, (process, log) in list(running.items()):
+                    code = process.poll()
                     if code is None:
                         continue
-                    pending.remove(index)
-                    logs[index].seek(0)
-                    lines = logs[index].read().splitlines(keepends=True)
-                    print(f"\n--- process {index + 1} of {len(processes)}: exit {code} after "
-                          f"{_duration(time.monotonic() - started)}", flush=True)
+                    del running[index]
+                    log.seek(0)
+                    lines = log.read().splitlines(keepends=True)
+                    log.close()
+                    finished = total - len(waiting) - len(running)
+                    print(f"\n--- part {index + 1} of {total}: exit {code} after "
+                          f"{_duration(time.monotonic() - started)} ({finished} of {total} done)", flush=True)
                     sys.stdout.writelines(lines)
                     sys.stdout.flush()
                     notes.append(_note([line.rstrip("\n") for line in lines[-40:]]))
                     if code != 0:
-                        failed.append(f"process {index + 1} exit {code}")
-                if pending and time.monotonic() >= heartbeat:
-                    names = ", ".join(str(index + 1) for index in pending)
-                    print(f"... {_duration(time.monotonic() - started)}: still running process(es) {names}", flush=True)
+                        failed.append(f"part {index + 1} exit {code}")
+                if running and time.monotonic() >= heartbeat:
+                    names = ", ".join(str(index + 1) for index in sorted(running))
+                    finished = total - len(waiting) - len(running)
+                    print(f"... {_duration(time.monotonic() - started)}: part(s) {names} running, {finished} of "
+                          f"{total} done", flush=True)
                     heartbeat += HEARTBEAT_S
-                if pending:
+                if running:
                     time.sleep(1.0)
-        except KeyboardInterrupt:
-            for process in processes:
+        except BaseException as error:
+            for process, _ in running.values():
                 process.kill()
-            for process in processes:
+            for process, log in running.values():
                 process.wait()
-            step.seconds = time.monotonic() - started
-            step.status, step.note = "interrupted", "stopped with Ctrl+C"
-            raise
-        finally:
-            for log in logs:
                 log.close()
+            if isinstance(error, KeyboardInterrupt):
+                step.seconds = time.monotonic() - started
+                step.status, step.note = "interrupted", "stopped with Ctrl+C"
+            raise
     step.seconds = time.monotonic() - started
     step.status = "passed" if not failed else "failed (" + "; ".join(failed) + ")"
-    step.note = _combined(notes, step.seconds, len(processes))
+    step.note = _combined(notes, step.seconds, f"{total} parts, {at_once} at a time")
 
 
 def _duration(seconds: float) -> str:
@@ -322,7 +330,7 @@ def _processes(arguments) -> list[list[str]]:
     """The groups of test files when the main suite runs in several processes, else none."""
     if arguments.processes <= 1 or _names_tests(list(arguments.pytest_args)):
         return []
-    groups = _groups(sorted((PROJECT_ROOT / "tests").glob("test_*.py")), arguments.processes)
+    groups = _groups(sorted((PROJECT_ROOT / "tests").glob("test_*.py")), arguments.processes * PARTS_PER_PROCESS)
     return groups if len(groups) > 1 else []
 
 
@@ -346,7 +354,7 @@ def main(argv=None) -> int:
                 if step.skip_reason:
                     continue
                 if step.key == "tests" and groups:
-                    _run_processes(step, env, groups, list(arguments.pytest_args))
+                    _run_processes(step, env, groups, list(arguments.pytest_args), arguments.processes)
                 else:
                     _run(step, env)
         except KeyboardInterrupt:

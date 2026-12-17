@@ -156,46 +156,56 @@ def test_the_core_install_has_none_of_the_optional_parts_and_full_has_them_all()
 
 
 def test_the_program_starts_and_opens_every_workspace_without_the_optional_packages(tmp_path):
+    """GIMaP started as ``main.py`` starts it, with TensorFlow, BornAgain and the AI clients missing: every
+    workspace opens, and closing the window ends the program cleanly (the exit path users take)."""
     import os
     import subprocess
     import textwrap
 
     script = textwrap.dedent("""
         import sys
-        import time
+        import traceback
         for name in ("tensorflow", "keras", "bornagain", "anthropic", "openai"):
             sys.modules[name] = None  # importing it raises ImportError, as when it is not installed
-        from PyQt5.QtCore import QCoreApplication, QEvent
-        from PyQt5.QtTest import QTest
-        from PyQt5.QtWidgets import QApplication
-        app = QApplication([])
-        from main import MainWindow
-        from src.gimap.app import AppContext
-        from src.gimap.integrations.jobs import LocalProcessJobRunner
-        from src.gimap.integrations.state import (
-            InMemorySessionRepository, InMemorySettingsRepository, InMemoryUserPreferencesRepository)
-        window = MainWindow(AppContext(
-            settings=InMemorySettingsRepository(), session=InMemorySessionRepository(),
-            preferences=InMemoryUserPreferencesRepository(), jobs=LocalProcessJobRunner()))
-        window.show()
-        deadline = time.monotonic() + 30
-        while not window._initialization_completed and time.monotonic() < deadline:
-            QTest.qWait(20)
-        for key in window.components.pages:
-            window.runtime.navigate(key)  # Compare and Sputter build on first navigation.
-            app.processEvents()
-            assert window.mainWindowWidget.currentWidget() is window.components.built_page(key)
-        print("opened", window.mainWindowWidget.count(), flush=True)
-        # Run the application's shutdown and destroy the native views while QApplication is still alive.
-        assert window.close()
-        window.deleteLater()
-        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+        from PyQt5.QtCore import QTimer
+        from src.gimap.app import window as window_module
+
+        start = window_module.run_window
+        opened, problems = [], []
+
+        def run_window(app, options, **arguments):
+            def visit():
+                windows = [each for each in app.topLevelWidgets()
+                           if each.isVisible() and getattr(each, "_initialization_completed", False)]
+                if not windows:
+                    QTimer.singleShot(50, visit)
+                    return
+                window = windows[0]
+                try:
+                    for key in window.components.pages:
+                        window.runtime.navigate(key)  # Compare and Sputter build on first navigation.
+                        app.processEvents()
+                        assert window.mainWindowWidget.currentWidget() is window.components.built_page(key), key
+                    opened.append(window.mainWindowWidget.count())
+                except BaseException:
+                    problems.append(traceback.format_exc())
+                QTimer.singleShot(0, window.close)  # as a user closes it: the event loop ends, then the program
+
+            QTimer.singleShot(0, visit)
+            return start(app, options, **arguments)
+
+        window_module.run_window = run_window
+        import main
+
+        code = main.main([])
+        print("problems:", problems, "opened:", opened, flush=True)
+        sys.exit(code if opened and not problems else 1)
     """)
     environment = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "GIMAP_HOME": str(tmp_path)}
     result = subprocess.run([sys.executable, "-X", "faulthandler", "-c", script], cwd=ROOT, env=environment,
                             capture_output=True, text=True, timeout=600)
-    assert result.returncode == 0, result.stderr[-3000:]
-    assert "opened" in result.stdout
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-3000:]
+    assert "problems: [] opened: [" in result.stdout
 
 
 def test_every_package_the_program_imports_is_a_requirement(code):

@@ -67,7 +67,7 @@ def test_detector_pictures_and_data_share_a_batch_without_geometry(tmp_path, mon
         page.batch_export_dialog()
         _settle(page, lambda: not page.batch_running(), timeout_s=120)
         assert "Exported 3/3" in page.status_text(), page.status_text()
-        record = json.loads((target / "sequence_batch.json").read_text())
+        record = json.loads((target / "sequence_batch.json").read_text(encoding="utf-8"))
         assert record["pictures"]["detector"] == [-8.0, 100.0]
         assert [row["written_dtype"] for row in record["converted_frames"]] == ["float32"] * 3
         assert [row["frame"] for row in record["converted_frames"]] == record["frames"]

@@ -61,7 +61,7 @@ def _frame(seed: int = 3) -> np.ndarray:
 
 
 def _galaxi():
-    info = json.loads((DATA / "manifest.json").read_text())["gisaxs_galaxi"]
+    info = json.loads((DATA / "manifest.json").read_text(encoding="utf-8"))["gisaxs_galaxi"]
     image = load_detector_image(DATA / info["frame"])
     data = np.asarray(image.data, dtype=np.float32)
     geometry = DetectorGeometry(info["pixel_size_m"], info["pixel_size_m"], info["distance_m"], *info["beam_center_px"],
@@ -581,7 +581,7 @@ def test_primary_qz_edit_selects_pixel_centres_through_save_export_and_fitting(p
     written = page.export_curves(tmp_path / "out")
     target = next(p for p in written if p.name.endswith("_fit_input.dat"))
     assert target.read_bytes() == vm.write_fit_input().read_bytes()
-    obs = next(line for line in target.read_text().splitlines() if line.startswith("# observation: "))
+    obs = next(line for line in target.read_text(encoding="utf-8").splitlines() if line.startswith("# observation: "))
     assert json.loads(obs.split(": ", 1)[1])["qz_band"]["pixels"] == int(keep.sum())
     from tests.test_fit_page import _page
     fitting = _page()

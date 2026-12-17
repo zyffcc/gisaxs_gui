@@ -192,7 +192,7 @@ def test_preparing_a_model_before_data_keeps_unconfirmed_edits(tmp_path, second_
             assert radius.text() == "7.65"
         out = tmp_path / "model.json"
         assert page.save_model_dialog(str(out))
-        record = json.loads(out.read_text())
+        record = json.loads(out.read_text(encoding="utf-8"))
         model = model_from_dict(record)
         assert model.get((0, "R")).value == 7.65
         if second_edit:

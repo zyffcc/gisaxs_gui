@@ -68,13 +68,13 @@ def test_start_confirm_single_reads_off_thread_and_preserves_choice(monkeypatch,
 @pytest.mark.parametrize("case", ["shared", "skip", "sequence", "occupied", "cancel", "late_error"])
 def test_open_from_start_preserves_other_choices(monkeypatch, tmp_path, case):
     path = tmp_path / "curve.dat"
-    path.write_text("# q[nm^-1] I sigma\n" + "0.12 5 1\n0.19 6 1\n0.2 7 1\n" * 6)
+    path.write_text("# q[nm^-1] I sigma\n" + "0.12 5 1\n0.19 6 1\n0.2 7 1\n" * 6, encoding="utf-8")
     paths = [str(path)]
     if case == "shared":
-        path.write_text(path.read_text().replace("I sigma", "I1 I2"))
+        path.write_text(path.read_text(encoding="utf-8").replace("I sigma", "I1 I2"), encoding="utf-8")
     if case == "skip":
         bad = tmp_path / "broken.dat"
-        bad.write_text("invalid")
+        bad.write_text("invalid", encoding="utf-8")
         paths.append(str(bad))
     w = _window()
     ws = w.components.fitting_workspace

@@ -65,7 +65,7 @@ def test_converged_poor_fit_keeps_caution_in_report_record_and_reopen(tmp_path):
         p.uncertainty_dialog.close()
         record = tmp_path / "fit.json"
         p.export_data_dialog(record.with_suffix(".csv"))
-        saved = json.loads(record.read_text())["fit"]
+        saved = json.loads(record.read_text(encoding="utf-8"))["fit"]
         assert saved["converged"] and saved["quality_warning"] == POOR_FIT
         p.session.clear_curve()
         assert p.open_curve_file(record)

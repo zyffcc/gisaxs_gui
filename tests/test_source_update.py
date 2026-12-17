@@ -118,9 +118,9 @@ def test_a_clone_moves_forward_to_the_newest_commit_and_says_what_is_new(tmp_pat
     result = su.apply(status, tmp_path / "backup")
     assert result.updated and result.new == lab.git(lab.origin, "rev-parse", "main")
     assert result.requirements == ["requirements.txt"] and result.changed_files == 2
-    assert (lab.copy / "main.py").read_text() == "print('new')\n"
-    assert (lab.copy / "notes.txt").read_text() == "mine\n"
-    assert (lab.copy / "utils/sputter_client/run.py").read_text().endswith("# my edit\n")
+    assert (lab.copy / "main.py").read_text(encoding="utf-8") == "print('new')\n"
+    assert (lab.copy / "notes.txt").read_text(encoding="utf-8") == "mine\n"
+    assert (lab.copy / "utils/sputter_client/run.py").read_text(encoding="utf-8").endswith("# my edit\n")
     assert su.check(lab.installation()).state == "up_to_date"
 
 
@@ -135,7 +135,7 @@ def test_a_clone_is_left_alone_when_the_update_would_overwrite_an_edit(tmp_path:
     with pytest.raises(su.UpdateError):
         su.apply(status, tmp_path / "backup")
     assert lab.git(lab.copy, "rev-parse", "HEAD") == head
-    assert (lab.copy / "main.py").read_text() == "print('my own')\n"
+    assert (lab.copy / "main.py").read_text(encoding="utf-8") == "print('my own')\n"
 
 
 @needs_git
@@ -216,7 +216,7 @@ NEW = {"main.py": b"print('new')\n", "src/gimap/__init__.py": b"", "requirements
 
 def test_a_zip_folder_gets_only_the_files_that_differ_and_keeps_what_it_replaces(tmp_path: Path) -> None:
     root = _zip_folder(tmp_path / "gisaxs_gui-main", OLD)
-    (root / "my_results.csv").write_text("1,2\n")
+    (root / "my_results.csv").write_text("1,2\n", encoding="utf-8")
     hub = FakeGitHub(NEW)
     status = su.check(su.Installation("folder", root), hub.get)
     assert status.state == "behind"
@@ -224,11 +224,11 @@ def test_a_zip_folder_gets_only_the_files_that_differ_and_keeps_what_it_replaces
     assert status.new_commits == ["ccccccc Newest"]  # no record yet: the newest commit only
     result = su.apply(status, tmp_path / "backup", hub.get)
     assert {name: (root / name).read_bytes() for name in NEW} == NEW
-    assert (root / "my_results.csv").read_text() == "1,2\n" and not (tmp_path / "outside.txt").exists()
+    assert (root / "my_results.csv").read_text(encoding="utf-8") == "1,2\n" and not (tmp_path / "outside.txt").exists()
     assert result.requirements == ["requirements.txt"] and result.changed_files == 3
     kept = Path(result.backup)
     assert (kept / "main.py").read_bytes() == b"print('old')\n" and not (kept / "src/gimap/added.py").exists()
-    assert json.loads((root / su.RECORD).read_text())["commit"] == hub.sha
+    assert json.loads((root / su.RECORD).read_text(encoding="utf-8"))["commit"] == hub.sha
     assert not (root / su.STAGING).exists()
     again = su.check(su.Installation("folder", root), hub.get)
     assert again.state == "up_to_date" and again.current == hub.sha
@@ -259,7 +259,7 @@ def test_a_zip_folder_holds_files_as_githubs_zip_does_crlf_launchers_and_the_sta
 
 def test_a_zip_folder_updated_before_lists_the_commits_since(tmp_path: Path) -> None:
     root = _zip_folder(tmp_path / "copy", OLD)
-    (root / su.RECORD).write_text(json.dumps({"commit": "b" * 40}))
+    (root / su.RECORD).write_text(json.dumps({"commit": "b" * 40}), encoding="utf-8")
     status = su.check(su.Installation("folder", root), FakeGitHub(NEW).get)
     assert status.n_new == 3 and status.new_commits == ["ccccccc Newest", "aaaaaaa Older"]
 

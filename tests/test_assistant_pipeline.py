@@ -447,7 +447,7 @@ def test_exported_calibration_json_preserves_full_tilt_on_first_frame_and_reuse(
     candidate.tilt_refined = False
     candidate.rot1_deg = candidate.rot2_deg = candidate.rot3_deg = 0.
     save_calibration(result, path)
-    assert "rot1_deg" not in json.loads(path.read_text())["selected_candidate"]
+    assert "rot1_deg" not in json.loads(path.read_text(encoding="utf-8"))["selected_candidate"]
     catalog._tool_inspect_file(str(path))
     assert not catalog.inspected_geometry(str(path)).get("detector_tilt")
 

@@ -22,10 +22,10 @@ def test_repeated_conversion_keeps_previous_records_and_pairs_new_ones(tmp_path)
     assert [row["output"] for row in metadata] == [row["output"] for row in record["succeeded"]]
     assert all(Path(row["output"]).stem.endswith("_001") for row in metadata)
     # A previous conversion may have stopped after writing just the metadata.
-    (out / "conversion_metadata_002.json").write_text("earlier")
+    (out / "conversion_metadata_002.json").write_text("earlier", encoding="utf-8")
     third = _convert([source], out, "TIFF")
     assert Path(third.report_path).name == "conversion_report_003.json"
-    assert (out / "conversion_metadata_002.json").read_text() == "earlier"
+    assert (out / "conversion_metadata_002.json").read_text(encoding="utf-8") == "earlier"
 
 
 def test_orphan_sidecar_is_protected_even_when_image_name_is_available(tmp_path):
@@ -33,11 +33,11 @@ def test_orphan_sidecar_is_protected_even_when_image_name_is_available(tmp_path)
     out = tmp_path / "out"
     out.mkdir()
     prior = out / "stack_000001.json"
-    prior.write_text("unrelated")
+    prior.write_text("unrelated", encoding="utf-8")
     with pytest.raises(FileExistsError):
         _convert([source], out, "TIFF", single_metadata_file=False, add_suffix=False)
     report = _convert([source], out, "TIFF", single_metadata_file=False)
-    assert prior.read_text() == "unrelated"
+    assert prior.read_text(encoding="utf-8") == "unrelated"
     first = Path(report.succeeded[0]["output"])
     assert first.name == "stack_000001_001.tif"
     assert json.loads(first.with_suffix(".json").read_text(encoding="utf-8"))["output"] == str(first)
@@ -71,7 +71,7 @@ def test_completion_names_the_report_and_opens_it(qt_application, tmp_path, monk
     source = LocalSourceRepository().inspect_source(_stack(tmp_path / "stack.nxs", 1))
     out = tmp_path / "out"
     out.mkdir()
-    (out / "conversion_report.json").write_text("prior")
+    (out / "conversion_report.json").write_text("prior", encoding="utf-8")
     report = _convert([source], out, "TIFF")
     dialog = progress_dialog.ConversionProgressDialog(str(out))
     try:
@@ -82,7 +82,7 @@ def test_completion_names_the_report_and_opens_it(qt_application, tmp_path, monk
         monkeypatch.setattr(progress_dialog.QDesktopServices, "openUrl",
                             lambda url: opened.append(url.toLocalFile()) or False)
         dialog.report_button.click()
-        assert opened == [str(report.report_path)]
+        assert [Path(each) for each in opened] == [Path(report.report_path)]  # a URL's path: / on Windows too
     finally:
         dialog.close()
 

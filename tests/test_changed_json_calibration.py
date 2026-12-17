@@ -59,7 +59,7 @@ def test_selected_json_on_transmission_run(tmp_path, monkeypatch, when):
         from src.gimap.features.calibration.domain.models import INSUFFICIENT_ARCS
         data = json.loads(path.read_bytes())
         data["selected_candidate"]["warnings"] = [INSUFFICIENT_ARCS]
-        path.write_text(json.dumps(data))
+        path.write_text(json.dumps(data), encoding="utf-8")
     context = _context(InMemoryInstrumentProfileRepository([]))
     page = _page(context)
     guided = create_guided_analysis(context, automation=page.automation, calibrator=create_headless_calibration(), parent=page)
@@ -107,8 +107,8 @@ def test_selected_json_on_transmission_run(tmp_path, monkeypatch, when):
         out = tmp_path / "out"
         page.export_curves(out)
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        assert digest in (out / "frame_radial.csv").read_text()
-        assert digest in (out / "frame_analysis.json").read_text()
+        assert digest in (out / "frame_radial.csv").read_text(encoding="utf-8")
+        assert digest in (out / "frame_analysis.json").read_text(encoding="utf-8")
     finally:
         page.dispose()
         page.close()

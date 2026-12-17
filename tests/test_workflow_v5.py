@@ -58,22 +58,22 @@ def test_do_not_silently_average_duplicates_or_drop_bad_sigma():
 
 def test_text_reader_header_and_invalid_rows(tmp_path):
     p = tmp_path / "input.txt"
-    p.write_text("X\tY\n.1\t-2\n.2\t3\n")
+    p.write_text("X\tY\n.1\t-2\n.2\t3\n", encoding="utf-8")
     q, y, sigma = read_curve(p)
     assert y.tolist() == [-2, 3] and sigma is None
     # One reader with the Fit page (``load_xy_any``): a row inside the data that is no numbers is left out and
     # counted (the curve's notes say it), and a title line above the column names is a header like any other.
-    p.write_text("q,I\n.1,2\nbad,row\n.2,3\n")
+    p.write_text("q,I\n.1,2\nbad,row\n.2,3\n", encoding="utf-8")
     q, y, sigma, unreadable = read_curve(p, details=True)
     assert y.tolist() == [2, 3] and unreadable == 1
-    p.write_text("Sample A, horizontal cut\nqy [1/nm], intensity, error\n0.1, 5, 1\n0.2, 4, 1\n")
+    p.write_text("Sample A, horizontal cut\nqy [1/nm], intensity, error\n0.1, 5, 1\n0.2, 4, 1\n", encoding="utf-8")
     q, y, sigma = read_curve(p)
     assert q.tolist() == [0.1, 0.2] and sigma.tolist() == [1, 1]
 
 
 def test_new_bundle_routes_to_new_worker_preserving_existing_outputs(tmp_path):
     sentinel = tmp_path / "previous.json"
-    sentinel.write_text("previous")
+    sentinel.write_text("previous", encoding="utf-8")
     request = CandidateGenerationRequest(
         tmp_path / "unused",
         tmp_path,
@@ -89,7 +89,7 @@ def test_new_bundle_routes_to_new_worker_preserving_existing_outputs(tmp_path):
     assert job.payload["intensity"][0] == -2
     assert job.payload["options"]["method"] == "posterior"  # a retired method's options: Predict parameters
     assert job.payload["options"]["components"] == [2]
-    assert sentinel.read_text() == "previous"
+    assert sentinel.read_text(encoding="utf-8") == "previous"
 
 
 def test_options_saved_with_the_retired_methods_open_as_predict_parameters():

@@ -32,8 +32,8 @@ def test_an_absent_peak_interval_does_not_count_even_if_the_other_sample_supplie
     service = create_compare_service()
     for export in (service.export_series_table, service.export_frames_table):
         p = export([a, b], r, tmp_path / "out.csv")
-        assert "17 excluded" in p.read_text()
-        record = json.loads(p.with_suffix(".json").read_text())
+        assert "17 excluded" in p.read_text(encoding="utf-8")
+        record = json.loads(p.with_suffix(".json").read_text(encoding="utf-8"))
         assert record["excluded_x"] == list(X[GAP])
         assert record["compared_points"] == 24
         assert record["x_requested"] == [.145, .165]
@@ -61,7 +61,7 @@ def test_blank_intensity_never_takes_the_uncertainty_column(tmp_path):
     paths = []
     for i in range(2):
         p = tmp_path / f"frame{i}.csv"
-        p.write_text("q (A^-1),I,sigma\n.1,10,1\n.2,,2\n.3,30,3\n.4,40,4\n")
+        p.write_text("q (A^-1),I,sigma\n.1,10,1\n.2,,2\n.3,30,3\n.4,40,4\n", encoding="utf-8")
         paths.append(p)
     s = create_compare_service().series_from_files(paths)
     assert np.isnan(s.image[:, 1]).all()
@@ -123,7 +123,7 @@ def test_mixed_legacy_delimiters_preserve_the_peak_and_report_the_original_count
                 if name == "B" and n in range(282, 299):
                     row = f";{q};\t {intensity};1"
                 lines.append(row)
-            (folder / f"curve_{i}.dat").write_text("\n".join(lines))
+            (folder / f"curve_{i}.dat").write_text("\n".join(lines), encoding="utf-8")
     series = [service.series_from_folder(tmp_path / name) for name in "AB"]
     assert [s.image.shape for s in series] == [(3, 401)] * 2
     np.testing.assert_array_equal(series[0].image, series[1].image)
@@ -140,7 +140,7 @@ def test_mixed_legacy_delimiters_preserve_the_peak_and_report_the_original_count
 @pytest.mark.parametrize("ext,other", [("dat", ".3 30 3"), ("dat", ".3,30,3"), ("csv", ".3,30,3")])
 def test_an_empty_field_is_not_an_intensity_even_when_the_legacy_reader_can_find_two_numbers(tmp_path, ext, other):
     for i in range(2):
-        (tmp_path / f"c{i}.{ext}").write_text(f"q (1/A),I,sigma\n.1,10,1\n.2,,2\n{other}\n.4,40,4\n")
+        (tmp_path / f"c{i}.{ext}").write_text(f"q (1/A),I,sigma\n.1,10,1\n.2,,2\n{other}\n.4,40,4\n", encoding="utf-8")
     s = create_compare_service().series_from_folder(tmp_path)
     assert np.isnan(s.image[:, 1]).all()
     assert s.file_points == (3, 3)
@@ -148,7 +148,7 @@ def test_an_empty_field_is_not_an_intensity_even_when_the_legacy_reader_can_find
 
 def test_semicolon_table_with_decimal_commas_preserves_columns(tmp_path):
     for i in range(2):
-        (tmp_path / f"c{i}.csv").write_text("q (1/A);I;sigma\n0,1;10,2;1\n0,2;;2\n0,3;30;3\n0,4;40;4\n")
+        (tmp_path / f"c{i}.csv").write_text("q (1/A);I;sigma\n0,1;10,2;1\n0,2;;2\n0,3;30;3\n0,4;40;4\n", encoding="utf-8")
     s = create_compare_service().series_from_folder(tmp_path)
     np.testing.assert_allclose(s.x, [.1, .2, .3, .4])
     np.testing.assert_allclose(s.image[0], [10.2, np.nan, 30, 40])
@@ -165,7 +165,7 @@ def test_compare_shows_source_count_before_resampling_and_flags_mixed_delimiters
             for j in range(1, 21):
                 row = f";{j};\t {i+j}" if j == 10 else f"{j} {i+j}"
                 lines.append(f"{j} nan" if j == 6 and i == 2 else row)
-            (tmp_path / f"curve{i}.dat").write_text("\n".join(lines))
+            (tmp_path / f"curve{i}.dat").write_text("\n".join(lines), encoding="utf-8")
         page.add_series(page.service.series_from_folder(tmp_path))
         _wait(page, lambda: _idle(page) and page.comparison_current())
         assert "19–20 input points per frame" in page.window_frames.text()
@@ -201,8 +201,8 @@ def test_end_difference_uses_no_sigma_weights_and_is_not_a_significance_test(tmp
         assert "significance" in page.summary_label.text() and "σ" in page.summary_label.text()
         for export in (page.save_frames_table, page.save_series_table):
             path = export(tmp_path / "audit.csv")
-            assert "no statistical significance test" in path.read_text()
-            record = json.loads(path.with_suffix(".json").read_text())
+            assert "no statistical significance test" in path.read_text(encoding="utf-8")
+            record = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
             assert record["uncertainty_weighted"] is False
             assert record["significance_test"] is False
         assert "no statistical significance test" in page._end_description()

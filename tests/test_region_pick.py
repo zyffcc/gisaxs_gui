@@ -89,7 +89,7 @@ def test_snap_to_peak_and_cut_sets(page, tmp_path: Path) -> None:
     snapped = page.view_model.state.giwaxs.regions[0]
     assert snapped.name == "off" and snapped.q_range[0] < 1.10 < snapped.q_range[1]
     saved = page.save_cuts(tmp_path / "cuts.json")
-    record = json.loads(saved.read_text())
+    record = json.loads(saved.read_text(encoding="utf-8"))
     assert record["format"] == "gimap-cut-regions" and record["regions"][0]["name"] == "off"
     page.view_model.set_regions([])
     assert page.load_cuts(saved)

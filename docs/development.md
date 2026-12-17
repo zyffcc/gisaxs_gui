@@ -102,11 +102,12 @@ python tools/check.py --processes auto          # the main suite in one pytest p
 An option's value (`-k tests`, `--deselect tests/test_x.py::t`) is not a test path,
 so `tests/` still runs.
 
-`--processes N` splits the test files by size into N groups, each run by its own pytest with its own temporary
-`GIMAP_HOME`; each output is printed when its process ends, a line every five minutes names those still running,
-and the summary adds up the counts. The desktop CI uses `--processes auto`: in one process the suite takes about
-four hours on GitHub's runners. Timing tests can fail when the computer is busier than its processors allow; then
-use fewer processes.
+`--processes N` splits the test files by size into 4·N parts and runs each as its own pytest, with its own
+temporary `GIMAP_HOME`, N at a time; each output is printed when its part ends, a line every five minutes names the
+parts running, and the summary adds up the counts. A pytest process keeps what the tests leave behind, which is why
+the parts are small: four processes with a quarter of the suite each outgrew a 16 GB runner. The desktop CI uses
+`--processes auto`: in one process the suite takes about four hours on GitHub's runners. Timing tests can fail when
+the computer is busier than its processors allow; then use fewer processes.
 
 Times on the development machine (2026-12-17): main suite about 26 minutes in six processes (about 5,700 tests),
 smoke about 3 s, ruff under 1 s.

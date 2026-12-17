@@ -245,14 +245,14 @@ def test_unknown_incidence_warns_on_screen_and_in_exports_without_relabeling_rea
 
         def exported(folder, preview):
             paths = page.export_curves(tmp_path / folder)
-            record = json.loads(next(p for p in paths if p.name.endswith("_analysis.json")).read_text())
+            record = json.loads(next(p for p in paths if p.name.endswith("_analysis.json")).read_text(encoding="utf-8"))
             assert record["geometry_resolution"]["incidence_preview"] is preview
             assert (page.status_level() == "warning") is preview
             assert (toasts[-1]["timeout_ms"] == 0) is preview  # the warning about 0° stays until it is closed
             tables = [path for path in paths if path.suffix in (".csv", ".dat")]
             assert tables
             for table in tables:
-                assert ("PREVIEW: incidence unknown" in table.read_text()) is preview
+                assert ("PREVIEW: incidence unknown" in table.read_text(encoding="utf-8")) is preview
             return record
 
         initial = exported("initial", True)
@@ -369,7 +369,7 @@ def test_changed_poni_text_expires_the_report_even_for_identical_geometry(tmp_pa
         guided._keep(report, None)
         page.run_analysis()
         assert page.tasks.wait(60) and guided.report is report
-        cal.write_text(POOR_AGBH + "\n# second acquisition\n")
+        cal.write_text(POOR_AGBH + "\n# second acquisition\n", encoding="utf-8")
         page.run_analysis()
         assert page.tasks.wait(60)
         assert page.view_model.state.analysis.geometry == before

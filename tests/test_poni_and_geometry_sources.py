@@ -177,13 +177,13 @@ def test_a_calibration_file_is_matched_in_the_folders_it_was_confirmed_for(tmp_p
     folder.mkdir(exist_ok=True)
     old = folder / "north.poni"
     g = DetectorGeometry(172e-6, 172e-6, 1.0, 10, 10, 1.0)
-    old.write_text(format_poni(g))
+    old.write_text(format_poni(g), encoding="utf-8")
     previous = InstrumentProfile("lab", g.with_incidence(.48), None, (100, 90), source=source.format(path=old),
                                  poni_reference=read_poni_file(old).reference)
     previous = InstrumentProfile.from_dict(previous.to_dict())
     assert previous.poni_reference["sha256"] == read_poni_file(old).reference["sha256"]
     if case == "rewritten":
-        old.write_text(format_poni(DetectorGeometry(172e-6, 172e-6, .8, 15, 15, 1.0)))
+        old.write_text(format_poni(DetectorGeometry(172e-6, 172e-6, .8, 15, 15, 1.0)), encoding="utf-8")
     if case == "legacy":  # saved before GIMaP kept the file's digest: its source names the file
         previous = InstrumentProfile("lab", previous.geometry, None, (100, 90), source=previous.source)
     store = Store([previous])
@@ -197,7 +197,7 @@ def test_a_calibration_file_is_matched_in_the_folders_it_was_confirmed_for(tmp_p
         if case == "other_only":
             old.unlink()
         local = frame.parent / ("sample.poni" if case == "specific" else "south.poni")
-        local.write_text(format_poni(DetectorGeometry(172e-6, 172e-6, .8, 15, 15, 1.0)))
+        local.write_text(format_poni(DetectorGeometry(172e-6, 172e-6, .8, 15, 15, 1.0)), encoding="utf-8")
     kwargs = dict(detector_name=None, shape=(100, 90), path=frame)
     result = resolve(**kwargs)
     if case == "external":
@@ -223,7 +223,7 @@ def test_saving_a_calibration_file_profile_confirms_the_folder_of_its_frames(tmp
 
     elsewhere = tmp_path / "standards" / "north.poni"
     elsewhere.parent.mkdir()
-    elsewhere.write_text(format_poni(DetectorGeometry(172e-6, 172e-6, 1.0, 10, 10, 1.0)))
+    elsewhere.write_text(format_poni(DetectorGeometry(172e-6, 172e-6, 1.0, 10, 10, 1.0)), encoding="utf-8")
     reference = read_poni_file(elsewhere).reference
     store = Store()
     save = SaveInstrumentProfile(store)
@@ -234,7 +234,7 @@ def test_saving_a_calibration_file_profile_confirms_the_folder_of_its_frames(tmp
     again = save("lab", first.geometry, detector_name=None, shape=(100, 90), source=first.source,
                  poni_reference=reference, confirmed_folder=tmp_path / "b")
     assert again.confirmed_for(tmp_path / "a") and again.confirmed_for(tmp_path / "b")  # the same file: both
-    elsewhere.write_text(format_poni(DetectorGeometry(172e-6, 172e-6, .9, 10, 10, 1.0)))
+    elsewhere.write_text(format_poni(DetectorGeometry(172e-6, 172e-6, .9, 10, 10, 1.0)), encoding="utf-8")
     other = save("lab", first.geometry, detector_name=None, shape=(100, 90), source=first.source,
                  poni_reference=read_poni_file(elsewhere).reference, confirmed_folder=tmp_path / "c")
     assert other.confirmed_for(tmp_path / "c") and not other.confirmed_for(tmp_path / "a")  # another file: anew

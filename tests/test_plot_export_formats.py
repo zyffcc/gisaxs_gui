@@ -153,6 +153,21 @@ def _pdf_text_and_lines(data: bytes) -> tuple[list, list]:
     return sizes, widths
 
 
+def _painting(data: bytes) -> str:
+    """What the page's content streams draw with: the painting operators and line widths counted (for a failure)."""
+    import collections
+
+    counts = collections.Counter()
+    for stream in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S):
+        try:
+            content = zlib.decompress(stream)
+        except zlib.error:
+            continue
+        counts.update(item.decode() for item in re.findall(rb"(?<![A-Za-z/])(?:S|s|f\*?|F|B\*?|b\*?|n|W\*?|re|Do)(?![A-Za-z])", content))
+        counts.update(f"{width.decode()} w" for width in re.findall(rb"([-+]?\d*\.?\d+) w\b", content))
+    return f"painting operators and line widths in the page: {dict(counts.most_common(25))}"
+
+
 def test_pdf_is_a_vector_page_one_column_wide_with_7_and_8_pt_text(plot, tmp_path: Path) -> None:
     data = export_plot(plot, tmp_path / "figure.pdf", description=CAPTION).read_bytes()
     assert data.startswith(b"%PDF")
@@ -162,7 +177,7 @@ def test_pdf_is_a_vector_page_one_column_wide_with_7_and_8_pt_text(plot, tmp_pat
     assert CAPTION.encode("utf-8") in data  # the record of what it shows, in its XMP metadata
     sizes, widths = _pdf_text_and_lines(data)
     assert set(sizes) == {TICK_PT, LABEL_PT}  # tick labels and the legend at 7 pt, axis titles at 8 pt
-    assert LINE_PT in widths and max(widths) < 2
+    assert LINE_PT in widths and max(widths) < 2, _painting(data)
 
 
 def test_tiff_is_rgb_at_600_dpi_with_its_description(plot, tmp_path: Path) -> None:

@@ -223,7 +223,7 @@ def test_zero_accepted_particles_still_export_auditable_review_table(tmp_path):
         {"kind": "synthetic"}, {"nm_per_pixel": 1}, {"accepted_count": 0})
     paths = LocalSemExporter().export(measurements, None, tmp_path)
     assert {path.suffix for path in paths} == {".csv", ".json"}
-    assert "touches_roi_border" in (tmp_path / "sem_particles.csv").read_text()
+    assert "touches_roi_border" in (tmp_path / "sem_particles.csv").read_text(encoding="utf-8")
 
 
 def test_extraction_honors_cancellation_before_work_without_mutating_input():

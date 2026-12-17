@@ -32,7 +32,7 @@ def scene(tmp_path):
         profile = InstrumentProfile("Station", geometry, None, r.shape, source=label)
         settings = AnalyzeSettings(mode="transmission", profile_name=profile.name, profile=profile)
         path = tmp_path / (label + ".json")
-        path.write_text(json.dumps(settings_record(settings)))
+        path.write_text(json.dumps(settings_record(settings)), encoding="utf-8")
         files.append(path)
     try:
         yield page, profiles, image, *files
@@ -94,7 +94,7 @@ def test_second_settings_replace_geometry_without_replacing_the_local_profile(sc
     assert "B.json" in page.step_rail.detail("geometry")
     out = tmp_path / "export"
     assert page.export_curves(out)
-    record = json.loads((out / "ring_analysis.json").read_text())
+    record = json.loads((out / "ring_analysis.json").read_text(encoding="utf-8"))
     assert record["geometry"]["distance_m"] == .96 and record["measurement"] == "transmission"
     assert record["settings_geometry_source"] == {"path": str(second.resolve()), "sha256": sha256(second.read_bytes()).hexdigest()}
     assert record["instrument_profile"]["source"] == "B"
@@ -122,7 +122,7 @@ def test_drop_setup_with_or_before_the_image(scene, together):
     assert not page.import_paths([image, first, second])
     assert not page.import_paths([image, first, image.with_suffix(".poni")])
     assert "either" in page.status_text()
-    second.write_text("{")
+    second.write_text("{", encoding="utf-8")
     assert not page.import_paths([second])
     shown(page, .96)
 
@@ -157,12 +157,15 @@ def test_explicit_transmission_stays_in_transmission_and_exports_the_manual_curv
     assert observation["source"] == "radial_bins" and observation["measurement"] == "transmission"
     calls = []
     page.set_automatic_analysis(run=lambda: calls.append("auto"), find_geometry=lambda: None)
-    page.show_right("results")
+    assert page.tasks.wait(30)  # the numbers without a model, worked out in the background
+    # Results in transmission: the numbers without a model when there are any, else the curves.
+    expected = "results" if page.model_free_panel.report is not None else "curves"
+    page.show_right("curves")
     page.right_tabs.activated.emit(page.right_tabs.findData("results"))
-    assert page.current_right() == "curves"
-    page.show_right("results")
+    assert page.current_right() == expected
+    page.show_right("curves")
     page._step_chosen("results")
-    assert page.current_right() == "curves"
+    assert page.current_right() == expected
     page.run_pipeline_button.click()
     assert not calls and not page.run_automatic()
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: pytest.fail("Export Curves asks for no folder"))
@@ -177,9 +180,9 @@ def test_existing_calibration_survives_collision_including_absolute_scale_bindin
     from src.gimap.shared.geometry.instrument_profile import scale_geometry
 
     page, profiles, _, first, second = scene
-    original = settings_from_record(json.loads(first.read_text())).profile
+    original = settings_from_record(json.loads(first.read_text(encoding="utf-8"))).profile
     profiles.save(original)
-    saved = settings_from_record(json.loads(second.read_text()))
+    saved = settings_from_record(json.loads(second.read_text(encoding="utf-8")))
     profile = saved.profile
     reference = {
         "instrument_profile": profile.name, "instrument_geometry": scale_geometry(profile.geometry),
@@ -206,7 +209,7 @@ def test_newer_setup_or_failed_profile_save_keeps_existing_result(scene, monkeyp
     assert page.import_paths([first, image])
     shown(page, .48)
     old = page.view_model.state.analysis
-    first.write_text(json.dumps({**json.loads(first.read_text()), "version": 777}))
+    first.write_text(json.dumps({**json.loads(first.read_text(encoding="utf-8")), "version": 777}), encoding="utf-8")
     assert not page.import_paths([first])
     assert "not supported" in page.status_text()
 
@@ -230,7 +233,7 @@ def test_transmission_run_applies_pending_calibration_before_export(scene, tmp_p
     page, profiles, image, _, _ = scene
     geometry = DetectorGeometry(100e-6, 100e-6, .48, 160.25, 120.625, 1.24, 0)
     adjacent = tmp_path / "geometry.poni"
-    adjacent.write_text(format_poni(geometry, shape=(240, 320)))
+    adjacent.write_text(format_poni(geometry, shape=(240, 320)), encoding="utf-8")
     guided = create_guided_analysis(_context(profiles), automation=page.automation, parent=page)
     _attach(page, guided)
     page.pending_calibration = guided.pending_calibration
@@ -241,7 +244,7 @@ def test_transmission_run_applies_pending_calibration_before_export(scene, tmp_p
     chosen = adjacent
     if distance != .48:
         chosen = tmp_path / "new.poni"
-        chosen.write_text(format_poni(replace(geometry, distance_m=distance), shape=(240, 320)))
+        chosen.write_text(format_poni(replace(geometry, distance_m=distance), shape=(240, 320)), encoding="utf-8")
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(chosen), ""))
     guided.choose_file.click()
     assert guided.pending_calibration() and page._cannot_export_curves()
@@ -257,9 +260,9 @@ def test_transmission_run_applies_pending_calibration_before_export(scene, tmp_p
     assert not page.run_automatic()
     output = tmp_path / "gimap_analysis"  # Export Curves: next to the data, no question
     page.export_current()
-    record = json.loads((output / "ring_analysis.json").read_text())
+    record = json.loads((output / "ring_analysis.json").read_text(encoding="utf-8"))
     assert record["geometry"]["distance_m"] == pytest.approx(distance)
-    rows = (line for line in (output / "ring_radial.csv").read_text().splitlines() if not line.startswith("#"))
+    rows = (line for line in (output / "ring_radial.csv").read_text(encoding="utf-8").splitlines() if not line.startswith("#"))
     assert next(rows).startswith("q (1/A)")
     data = np.loadtxt(rows, delimiter=",")
     curve = page.view_model.state.analysis.reduction.curve("radial")
@@ -268,7 +271,7 @@ def test_transmission_run_applies_pending_calibration_before_export(scene, tmp_p
     guided.choose_file.click()  # the calibration the curves already use: nothing to apply
     assert not guided.pending_calibration()
     other = tmp_path / "other.poni"
-    other.write_text(format_poni(replace(geometry, distance_m=.7), shape=(240, 320)))
+    other.write_text(format_poni(replace(geometry, distance_m=.7), shape=(240, 320)), encoding="utf-8")
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(other), ""))
     guided.choose_file.click()
     assert guided.pending_calibration() and page._cannot_export_curves()
@@ -282,7 +285,7 @@ def test_an_unverified_poni_is_used_without_a_question_and_said_until_replaced(s
     page, profiles, image, _, _ = scene
     source = tmp_path / "geometry.poni"
     geometry = DetectorGeometry(100e-6, 100e-6, .48, 160.25, 120.625, 1.24, 0)
-    source.write_text(format_poni(geometry, shape=(240, 320), comments=(UNVERIFIED_RINGS,)))
+    source.write_text(format_poni(geometry, shape=(240, 320), comments=(UNVERIFIED_RINGS,)), encoding="utf-8")
     assert UNVERIFIED_RINGS in SiblingPoni()(image, (240, 320)).source  # beside the frame: used, and said
     monkeypatch.setattr(QMessageBox, "question", lambda *_: pytest.fail("no question for an unverified .poni"))
     page.choose_mode("transmission")
@@ -295,11 +298,11 @@ def test_an_unverified_poni_is_used_without_a_question_and_said_until_replaced(s
     assert UNVERIFIED_RINGS in page.view_model.geometry_summary()  # one line in the Geometry step
     assert "Unverified calibration" in page.step_rail.detail("geometry")
     written = page.view_model.export(tmp_path / "out")
-    record = json.loads(next(path for path in written if path.name.endswith("_analysis.json")).read_text())
+    record = json.loads(next(path for path in written if path.name.endswith("_analysis.json")).read_text(encoding="utf-8"))
     assert record["geometry_status"] == "unverified"
     saved = tmp_path / "copy.poni"
     page.export_poni(str(saved))
-    assert read_poni(saved.read_text()).insufficient_support
+    assert read_poni(saved.read_text(encoding="utf-8")).insufficient_support
 
 
 def test_transmission_full_ring_has_real_limits_adjustable_bins_and_export(scene, tmp_path, monkeypatch):
@@ -337,7 +340,7 @@ def test_transmission_full_ring_has_real_limits_adjustable_bins_and_export(scene
     assert x[0] == pytest.approx(-q * np.sqrt(1 - (q * 1.24 / (4*np.pi))**2))
     assert z[0] == pytest.approx(0)
     page.export_current()
-    record = json.loads((tmp_path / "gimap_analysis" / "ring_analysis.json").read_text())
+    record = json.loads((tmp_path / "gimap_analysis" / "ring_analysis.json").read_text(encoding="utf-8"))
     assert record["markers"]["radial_bins"]["bins"] == 400
     assert record["markers"]["radial_bins"]["chosen"] == "set"
     page.choose_mode("giwaxs")
@@ -396,7 +399,7 @@ def test_transmission_horizontal_pair_has_separate_sources_and_survives_reload(s
             assert curve.pixels.sum() == expected.sum()
             assert "right" in curve.region["chi_convention"]
     page.export_current()
-    record = json.loads((tmp_path / "gimap_analysis" / "ring_analysis.json").read_text())
+    record = json.loads((tmp_path / "gimap_analysis" / "ring_analysis.json").read_text(encoding="utf-8"))
     saved = {item["key"]: item["region"] for item in record["curves"]}
     assert "radial" in saved
     assert saved["region1"]["chi_deg"] == [168., 180.]

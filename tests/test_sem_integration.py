@@ -37,7 +37,7 @@ def _synthetic_image(path: Path) -> np.ndarray:
     return values
 
 
-def _wait(app, condition, timeout=8):
+def _wait(app, condition, timeout=60):  # a bound only: a busy 3-core CI runner took more than 8 s
     deadline = time.monotonic() + timeout
     while not condition():
         assert time.monotonic() < deadline, "SEM background operation timed out"

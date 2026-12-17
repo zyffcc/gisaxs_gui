@@ -119,6 +119,7 @@ def _readout_says(view, text: str, seconds: float = 2.0) -> bool:
 def test_a_stationary_cursor_reads_the_new_frame_without_a_mouse_move():
     from PyQt5.QtCore import QPointF
     from PyQt5.QtTest import QTest
+    from PyQt5.QtWidgets import QApplication
     from src.gimap.app.presentation.components import DetectorView
 
     _app()
@@ -129,6 +130,11 @@ def test_a_stationary_cursor_reads_the_new_frame_without_a_mouse_move():
         view.set_image(np.full((120, 160), 80.0))
         QTest.qWait(100)
         point = view.graphics.mapFromScene(view.view_box.mapViewToScene(QPointF(76.5, 52.5)))
+        # Offscreen, a moved cursor goes to the first shown window under it: a window an earlier test left open at
+        # the same place would take it.
+        for other in QApplication.topLevelWidgets():
+            if other is not view.window() and other.isVisible():
+                other.hide()
         QTest.mouseMove(view.graphics.viewport(), point)
         assert _readout_says(view, "I = 80")
         view.set_image(np.full((120, 160), 320.0), keep_view=True)

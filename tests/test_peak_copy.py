@@ -1,5 +1,6 @@
 """An explicitly limited peak copy must not inherit the full local record."""
 import csv
+import json
 
 from PyQt5.QtWidgets import QPushButton
 
@@ -19,7 +20,7 @@ def sample(folder):
 def test_limited_csv_uses_closed_fields_only(tmp_path):
     report = sample(tmp_path)
     full = peak_export.peak_table_csv(report)
-    assert str(tmp_path) in full and "private_label.poni" in full
+    assert json.dumps(str(tmp_path))[1:-1] in full and "private_label.poni" in full  # the header line is JSON
     injection = "=private_label/secret"
     report.update(software_version=injection, notes=injection, inputs=[injection])
     ref = {"file": "calibration.poni", "path": str(tmp_path / "calibration.poni"), "sha256": "b7" * 32}
@@ -60,9 +61,9 @@ def test_peak_copy_preview_no_sidecars_no_overwrite_and_stale_guard(tmp_path):
         assert dialog.target.read_text(encoding="utf-8") == content
         second = PeakCopyDialog(guided, tmp_path)
         assert second.target.name == "peaks_share_2.csv"
-        second.target.write_text("someone else's file")
+        second.target.write_text("someone else's file", encoding="utf-8")
         second.accept()
-        assert not second.result() and (tmp_path / "peaks_share_2.csv").read_text() == "someone else's file"
+        assert not second.result() and (tmp_path / "peaks_share_2.csv").read_text(encoding="utf-8") == "someone else's file"
         assert second.target.name == "peaks_share_3.csv"
         guided.report = dict(report)
         second.accept()
@@ -90,9 +91,9 @@ def test_the_share_button_saves_only_the_preview(tmp_path, monkeypatch):
     monkeypatch.setattr(peak_copy, "saved_toast", lambda *_: None)
     try:
         guided.results.findChild(QPushButton, "guidedCopyPeaks").click()
-        assert (tmp_path / "peaks_share.csv").read_text() == calls[0]
+        assert (tmp_path / "peaks_share.csv").read_text(encoding="utf-8") == calls[0]
         guided.results.findChild(QPushButton, "guidedCopyPeaks").click()
-        assert (tmp_path / "peaks_share_2.csv").read_text() == calls[1] == calls[0]
+        assert (tmp_path / "peaks_share_2.csv").read_text(encoding="utf-8") == calls[1] == calls[0]
         assert len(list(tmp_path.iterdir())) == 2
         monkeypatch.setattr(guided, "_busy", lambda: True)
         guided.results.findChild(QPushButton, "guidedCopyPeaks").click()

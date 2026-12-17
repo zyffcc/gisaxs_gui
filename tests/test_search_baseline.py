@@ -37,7 +37,7 @@ def test_legacy_search_replays_archived_first_draws(monkeypatch):
     # Search was archived as a summary. The Predict per-cut file preserves the same input draws.
     archive = check_case_overlap.load_cases(search.HERE / "per_cut/posterior_recovery.json.gz")
     cases = {case["index"]: case for case in archive}
-    summary = json.loads((search.HERE / "search_baseline_summary.json").read_text())
+    summary = json.loads((search.HERE / "search_baseline_summary.json").read_text(encoding="utf-8"))
     assert len(cases) == summary["n"]
 
     def skip_fit(*args, **kwargs):
@@ -62,8 +62,8 @@ def test_legacy_search_replays_archived_first_draws(monkeypatch):
 def test_two_curve_search_writes_predict_stamp(tmp_path, monkeypatch):
     monkeypatch.setattr(search, "HERE", tmp_path)
     search.main(["--n", "2", "--budget", "200", "--workers", "1", "--out", "smoke"])
-    archive = json.loads((tmp_path / "results/smoke.json").read_text())
-    summary = json.loads((tmp_path / "smoke_summary.json").read_text())
+    archive = json.loads((tmp_path / "results/smoke.json").read_text(encoding="utf-8"))
+    summary = json.loads((tmp_path / "smoke_summary.json").read_text(encoding="utf-8"))
     assert archive["summary"] == summary
     assert summary["failed"] == 0
     assert (summary["set"], summary["seed0"], summary["stream_scheme"]) == (
@@ -81,7 +81,7 @@ def test_search_cli_uses_selected_seed(tmp_path, monkeypatch, arguments, seed):
 
     monkeypatch.setattr(search.fit_engine, "fit", skip_fit)
     search.main(["--set", "legacy-third", "--n", "1", "--workers", "1", *arguments])
-    archive = json.loads((tmp_path / "results/search_baseline_legacy-third.json").read_text())
+    archive = json.loads((tmp_path / "results/search_baseline_legacy-third.json").read_text(encoding="utf-8"))
     assert archive["summary"]["seed0"] == seed
     assert archive["summary"]["stream_scheme"] == "legacy-offset"
     assert archive["results"][0]["case"] == search.fr.draw(0, seed, set_name="legacy-third")

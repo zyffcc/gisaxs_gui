@@ -78,7 +78,7 @@ def test_named_uncertainty_before_intensity_used_everywhere(tmp_path, ext, sep):
     file = tmp_path / ("curve." + ext)
     rows = ["# columns: " + sep.join(("q (1/nm)", "sigma", "I"))]
     rows.extend(sep.join(map(str, (n, n / 10, n * 10))) for n in range(1, 21))
-    file.write_text("\n".join(rows))
+    file.write_text("\n".join(rows), encoding="utf-8")
     files = LocalCurveRepository()
     preview = files.inspect_table(file)
     assert preview.suggested_layout == "single"
@@ -93,7 +93,7 @@ def test_named_uncertainty_before_intensity_used_everywhere(tmp_path, ext, sep):
     np.testing.assert_allclose(q, np.arange(1, 21)/10)
     np.testing.assert_array_equal(intensity, np.arange(1, 21)*10)
     rows.insert(14, "# columns: " + sep.join(("q (1/nm)", "I", "sigma")))
-    file.write_text("\n".join(rows))
+    file.write_text("\n".join(rows), encoding="utf-8")
     for p in (file, source.token):
         with pytest.raises(ValueError, match="order"):
             files.load(LoadCurveRequest(p, "nm"))
@@ -104,7 +104,7 @@ def test_named_uncertainty_before_intensity_used_everywhere(tmp_path, ext, sep):
 def test_one_missing_named_intensity_cannot_be_filled_from_sigma(tmp_path):
     import numpy as np
     file = tmp_path / "synthetic.csv"
-    file.write_text("q (1/A),sigma,I\n0.1,1,11\n0.2,2,\n0.3,,33\n0.4,4,44\n")
+    file.write_text("q (1/A),sigma,I\n0.1,1,11\n0.2,2,\n0.3,,33\n0.4,4,44\n", encoding="utf-8")
     _, intensity, _ = TextCurveReader().read(file)
     np.testing.assert_allclose(intensity, [11, np.nan, 33, 44])
     curve = LocalCurveRepository().load(LoadCurveRequest(file, "angstrom"))
@@ -114,7 +114,7 @@ def test_one_missing_named_intensity_cannot_be_filled_from_sigma(tmp_path):
 
 def test_direct_open_of_two_named_intensities_does_not_invent_error_bars(tmp_path):
     file = tmp_path / "synthetic.dat"
-    file.write_text("# q (1/nm) I1 I2\n0.1 11 15\n0.2 12 16\n0.3 13 17\n")
+    file.write_text("# q (1/nm) I1 I2\n0.1 11 15\n0.2 12 16\n0.3 13 17\n", encoding="utf-8")
     curve = LocalCurveRepository().load(LoadCurveRequest(file, "nm"))
     assert curve.error is None
     assert curve.observation["curve_source"]["columns"]["intensity"] == 1

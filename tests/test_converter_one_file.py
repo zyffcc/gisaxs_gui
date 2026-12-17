@@ -83,7 +83,7 @@ def test_merged_report_gives_each_frame_a_path_and_one_action_to_reopen(tmp_path
     _app()
     report = _merge(tmp_path, single_metadata_file=False)
     target = tmp_path / "out/converted_images.h5"
-    records = json.loads((target.parent / "conversion_metadata.json").read_text())
+    records = json.loads((target.parent / "conversion_metadata.json").read_text(encoding="utf-8"))
     assert len(records) == len(report.succeeded) == 4
     with h5py.File(target) as f:
         for record, item in zip(records, report.succeeded):

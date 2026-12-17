@@ -59,11 +59,11 @@ def test_runtime_provenance_does_not_change_the_numerical_verdict(tmp_path, monk
     record = tmp_path / "record.json"
     old = {"scipy": "1.15.3", "system": "Darwin"}
     for i, recipe in enumerate(({}, {"runtime": old}, {"runtime": "unknown"})):
-        record.write_text(json.dumps({"reproduction": recipe}))
+        record.write_text(json.dumps({"reproduction": recipe}), encoding="utf-8")
         out = tmp_path / str(i)
         result = reproduce.reproduce_record(record, out)
         assert result["status"] == "identical"
-        saved = json.loads((out / "comparison.json").read_text())
+        saved = json.loads((out / "comparison.json").read_text(encoding="utf-8"))
         assert saved["runtime"] == runtime
         assert saved.get("recorded_runtime") == (old if i == 1 else None)
         assert ("SciPy" in reproduction._runtime_note(saved)) == (i == 1)

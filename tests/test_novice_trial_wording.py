@@ -74,7 +74,7 @@ def test_rings_of_an_indexed_phase_are_not_repeated() -> None:
 
 def test_a_chosen_folder_elsewhere_is_shown_by_its_last_two_names() -> None:
     assert short_folder(Path("/data/beamtime/run_3/out")) == "…/run_3/out"
-    assert short_folder(Path("/data/out")) == "/data/out"
+    assert short_folder(Path("/data/out")) == str(Path("/data/out"))  # whole, as the system spells it
 
 
 def test_a_measured_f_outside_the_physical_range_says_it_is_no_orientation() -> None:

@@ -649,7 +649,7 @@ def test_empty_peak_window_explains_the_limit_and_can_be_edited(tmp_path: Path, 
             assert menu.actions().count(page.series_export_trace_data_action) == 1
             assert menu.actions().count(page.series_export_track_action) == 1
         table = page.export_series_trace_table(tmp_path / "height.csv")
-        record = json.loads(table.with_suffix(".json").read_text())
+        record = json.loads(table.with_suffix(".json").read_text(encoding="utf-8"))
         assert record["window"] == [1, 1.2] and record["edge_points"] == 3 and record["minimum_points"] == 5
         assert plot.empty_overlay.label.isHidden()
         page.series_trace_combo.setCurrentIndex(page.series_trace_combo.findData("intensity"))
@@ -678,7 +678,7 @@ def test_one_peak_is_visible_and_a_flat_window_explains_the_missing_result(tmp_p
         assert "1/3 frames" in plot.title_label.text() and plot._source_markers == [True]
         assert np.isfinite(plot.figure_state()["curves"][0][2]).tolist() == [False, True, False]
         table = page.export_series_track(tmp_path / "peaks.csv")
-        record = json.loads(table.with_suffix(".json").read_text())
+        record = json.loads(table.with_suffix(".json").read_text(encoding="utf-8"))
         assert record["minimum_points"] == 5 and record["valid_points"][0] > 5 and record["valid_points"][2] == 0
         captured = []
         monkeypatch.setattr(figures, "save_figure", lambda fig, path: captured.append(fig) or path)

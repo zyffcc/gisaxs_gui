@@ -148,10 +148,10 @@ def test_sparse_horizontal_curve_gets_a_warning_and_its_record_replays(tmp_path)
     review = record["curves"][1]["horizontal_review"]
     assert review["status"] == "poor" and review["chi2_reduced"] == pytest.approx(16 * 20 / 19)
     path = tmp_path / "joint.json"
-    path.write_text(json.dumps(record, allow_nan=False))
+    path.write_text(json.dumps(record, allow_nan=False), encoding="utf-8")
     report = reproduce_record(path, tmp_path / "replayed")  # the tables, as for any joint record
     assert report["status"] == "identical" and "horizontal_reviews" not in report
-    assert json.loads(path.read_text()) == record
+    assert json.loads(path.read_text(encoding="utf-8")) == record
 
 
 def test_joint_fit_replays_file_widths_and_vertical_geometry(tmp_path):

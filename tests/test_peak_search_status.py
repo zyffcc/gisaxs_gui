@@ -28,7 +28,7 @@ Rot1: 0.0
 Rot2: 0.0
 Rot3: 0.0
 Wavelength: 1e-10
-""")
+""", encoding="utf-8")
     session = open_headless_session(frame, saved_profiles=False, out_dir=tmp_path / "out")
     try:
         yield session, PipelineOptions(calibration=str(poni), incidence_deg=.075, keep_incidence=True, technique="giwaxs")

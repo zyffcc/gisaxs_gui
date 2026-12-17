@@ -20,7 +20,7 @@ def test_desktop_keeps_a_saved_automatic_profile_without_rereading_its_file(tmp_
     if how in ("missing", "manual_offline"):
         path.unlink()
     elif how != "same":
-        path.write_text(POOR_AGBH.replace("Distance: 0.1", "Distance: 0.2"))
+        path.write_text(POOR_AGBH.replace("Distance: 0.1", "Distance: 0.2"), encoding="utf-8")
         os.utime(path, ns=(original.st_atime_ns, original.st_mtime_ns))
         assert path.stat().st_size == original.st_size
         assert hashlib.sha256(path.read_bytes()).hexdigest() != ref["sha256"]
@@ -92,7 +92,7 @@ def test_shape_and_record_use_the_bytes_inspected_even_during_replacement(tmp_pa
 
     def replace_after_inspection(name):
         answer = original(name)
-        path.write_text('# {"max_shape": [17, 91]}\n' + POOR_AGBH.replace("Distance: 0.1", "Distance: 0.2"))
+        path.write_text('# {"max_shape": [17, 91]}\n' + POOR_AGBH.replace("Distance: 0.1", "Distance: 0.2"), encoding="utf-8")
         return answer
 
     monkeypatch.setattr(catalog.explorer, "read_poni_source", replace_after_inspection)

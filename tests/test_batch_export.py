@@ -159,7 +159,7 @@ def test_batch_export_writes_tables_and_per_frame_files_to_the_chosen_folder(bat
     assert seen["files"]["tables"] == "→ run_07_region1_frames.csv"  # every option says the file it writes
     assert seen["files"]["per_frame"] == "→ curves/run_07_000_region1.csv"
     target = out / "run_07"
-    with (target / "run_07_region1_chi_frames.csv").open() as stream:
+    with (target / "run_07_region1_chi_frames.csv").open(encoding="utf-8") as stream:
         rows = [row for row in csv.reader(line for line in stream if not line.startswith("#"))]
     assert rows[0][0].startswith("|chi|") and len(rows[0]) == 4  # x and three frames
     assert not (target / "run_07_radial_frames.csv").exists()  # not chosen
@@ -263,12 +263,12 @@ def test_formats_folders_fits_and_converted_frames(batch_page, tmp_path: Path) -
     target = tmp_path / "out"
     page.run_batch(target, choices, stem="run_07")
     _settle(page, lambda: not page._batch and (target / "README.txt").exists())
-    table = (target / "run_07_region1_frames.txt").read_text()
+    table = (target / "run_07_region1_frames.txt").read_text(encoding="utf-8")
     assert "\t" in table.splitlines()[-1]  # tab separated
     assert len(list((target / "curves").glob("*.txt"))) == 3 and len(list((target / "images").glob("*.svg"))) == 3
     frames = sorted((target / "frames").glob("*.npy"))
     assert len(frames) == 3 and np.load(frames[0]).shape == SHAPE  # the detector data, as read
-    fits = (target / "run_07_peak_fits.txt").read_text().splitlines()
+    fits = (target / "run_07_peak_fits.txt").read_text(encoding="utf-8").splitlines()
     header = next(line for line in fits if not line.startswith("#")).split("\t")
     rows = [line.split("\t") for line in fits if not line.startswith("#")][1:]
     q = [float(row[header.index("Ring q 1.100 q (1/A)")]) for row in rows]

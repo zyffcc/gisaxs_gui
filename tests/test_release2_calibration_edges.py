@@ -418,7 +418,7 @@ def test_manual_distance_updates_preview_and_saved_evidence_without_rounding_the
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(path), ""))
     window.export_result()
     assert "1502 mm" in window.stage_label.text() and "Unverified" in window.stage_label.text()
-    payload = json.loads(path.read_text())
+    payload = json.loads(path.read_text(encoding="utf-8"))
     c = payload["selected_candidate"]
     assert c["distance_mm"] == 1502. and (c["center_x_px"], c["center_y_px"]) == original
     assert c["confidence"] == "Unverified" and c["rms_residual_px"] is None
@@ -508,7 +508,7 @@ def test_revised_import_updates_the_selected_row_and_keeps_original_evidence(win
     window.export_result()
     assert window.candidate_table.item(1, 1).text() == "1503.125 mm"
     assert "Read back" in window.stage_label.text() and "Unverified" in window.stage_label.text()
-    payload = json.loads(path.read_text())
+    payload = json.loads(path.read_text(encoding="utf-8"))
     assert payload["selected_candidate"] == payload["candidates"][1]
     assert payload["selected_candidate"]["distance_mm"] == 1503.125
     assert payload["metadata"]["manual_geometry"] == original.to_dict()["metadata"]["manual_geometry"]
@@ -541,7 +541,7 @@ def test_manual_readback_rejects_a_different_distance_and_skips_poni(tmp_path):
         export(result, tmp_path / "edited.json")
     assert not (tmp_path / "edited.json").exists()  # a record that does not say what was selected is not left
     export(result, tmp_path / "edited.poni")
-    assert "unverified" in (tmp_path / "edited.poni").read_text()
+    assert "unverified" in (tmp_path / "edited.poni").read_text(encoding="utf-8")
 
 
 def test_manual_readback_accepts_unset_statistics(tmp_path):
@@ -564,7 +564,7 @@ def test_old_record_with_detached_manual_selection_shows_both_geometries(window,
     payload = result.to_dict()
     payload["selected_candidate"]["distance_mm"] = 1503.
     path = tmp_path / "legacy.json"
-    path.write_text(json.dumps(payload))
+    path.write_text(json.dumps(payload), encoding="utf-8")
     window.import_result_from(str(path))
     assert window.candidate_table.currentRow() == 0
     assert window.result_labels["Distance"].text() == "1503 mm"

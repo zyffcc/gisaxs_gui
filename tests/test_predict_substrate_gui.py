@@ -77,9 +77,9 @@ def test_curve_record_and_model_geometry_are_separate_and_do_not_leak(tmp_path, 
     from src.gimap.features.fitting.application.single_predict import cut_geometry
 
     path = _fit_input(tmp_path / "horizontal_fit_input.dat")
-    body = path.read_text().replace('# observation: {', '# geometry: distance 800 mm, wavelength 1.25 A, alpha_i 0.32 deg\n'
+    body = path.read_text(encoding="utf-8").replace('# observation: {', '# geometry: distance 800 mm, wavelength 1.25 A, alpha_i 0.32 deg\n'
                                   '# observation: {"alpha_i_deg": 0.32, ')
-    path.write_text(body)
+    path.write_text(body, encoding="utf-8")
     window = _window()
     try:
         page = window.components.fitting_workspace.fit_page

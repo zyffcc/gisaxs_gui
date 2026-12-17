@@ -16,8 +16,8 @@ def test_runtime_entries_survive_appending_including_empty_deflated_files(tmp_pa
     root, licences = tmp_path / 'app', tmp_path / 'licences'
     root.mkdir(); licences.mkdir()
     (root / 'main.py').write_bytes(b"print('example')\r\n")
-    (root / 'manifest.json').write_text('{"private_example": "not shipped"}')
-    (licences / 'MIT.txt').write_text('MIT License\n')
+    (root / 'manifest.json').write_text('{"private_example": "not shipped"}', encoding="utf-8")
+    (licences / 'MIT.txt').write_text('MIT License\n', encoding="utf-8")
     runtime = {'GIMaP/runtime/Lib/urllib/__init__.py': b'',
                'GIMaP/runtime/Lib/reference.py': b'# reference\n' * 100}
     with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as packed:
@@ -42,7 +42,7 @@ def test_runtime_entries_survive_appending_including_empty_deflated_files(tmp_pa
         assert packed.read('GIMaP/main.py') == (root / 'main.py').read_bytes()
         assert packed.read('GIMaP/manifest.json').decode() == subset
         assert packed.read('GIMaP/licenses/MIT.txt') == (licences / 'MIT.txt').read_bytes()
-    assert 'private_example' in (root / 'manifest.json').read_text()
+    assert 'private_example' in (root / 'manifest.json').read_text(encoding="utf-8")
 
 
 def test_appending_rejects_replacing_a_runtime_entry(tmp_path):

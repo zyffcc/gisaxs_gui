@@ -30,7 +30,7 @@ def folders(tmp_path, monkeypatch):
     second = save_tiff(tmp_path / "run_b" / "ring_002.tif", ring)
     calibration = tmp_path / "standards" / "lab.poni"
     calibration.parent.mkdir()
-    calibration.write_text(format_poni(DetectorGeometry(100e-6, 100e-6, .48, 160.25, 120.625, 1.24, 0), shape=(240, 320)))
+    calibration.write_text(format_poni(DetectorGeometry(100e-6, 100e-6, .48, 160.25, 120.625, 1.24, 0), shape=(240, 320)), encoding="utf-8")
     try:
         yield page, profiles, first, second, calibration
     finally:
@@ -68,7 +68,7 @@ def test_a_calibration_file_is_confirmed_once_per_folder_and_alpha_i_is_marked_u
     assert profiles.find(shown.resolution.profile.name).confirmed_for(second.parent)
     assert "αi from another folder" in page.step_rail.detail("geometry")
     written = page.view_model.export(tmp_path / "out")
-    record = json.loads(next(path for path in written if path.name.endswith("_analysis.json")).read_text())
+    record = json.loads(next(path for path in written if path.name.endswith("_analysis.json")).read_text(encoding="utf-8"))
     assert record["incidence_carried_from_folder"] == str(first.parent)
 
     page.keep_incidence_for_folder()

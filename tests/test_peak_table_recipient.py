@@ -48,15 +48,15 @@ def test_missing_checks_stay_unknown_and_broken_rows_cannot_look_complete(tmp_pa
 
     path = _write(tmp_path / "table.csv")
     body = "\n".join(s for s in path.read_text(encoding="utf-8-sig").splitlines() if not s.startswith("#"))
-    path.write_text("# header_incidence=<unknown>\n" + body)
+    path.write_text("# header_incidence=<unknown>\n" + body, encoding="utf-8")
     table = read_peak_table(path)
     assert table.checks == ("unverified",) * 3 and table.truncated is None
     for extra in ("1,2,3", body, "=SUM()," + body.splitlines()[-1].partition(",")[2]):
-        path.write_text(body + "\n" + extra)
+        path.write_text(body + "\n" + extra, encoding="utf-8")
         with pytest.raises(ValueError, match="peak table"):
             read_peak_table(path)
     for header in ("q (A^-1),I,sigma", "q (A^-1),sigma_q (A^-1),I", "q (A^-1),I_1,I_2"):
-        path.write_text(header + "\n1,2,3\n2,3,4\n3,4,5\n")
+        path.write_text(header + "\n1,2,3\n2,3,4\n3,4,5\n", encoding="utf-8")
         assert read_peak_table(path) is None
 
 
@@ -98,7 +98,7 @@ def test_damaged_extract_is_still_refused_when_the_column_header_is_lost(tmp_pat
 
     path = _write(tmp_path / "table.csv")
     lines = path.read_text(encoding="utf-8-sig").splitlines()
-    path.write_text("\n".join(line for line in lines if not line.startswith("q (")))
+    path.write_text("\n".join(line for line in lines if not line.startswith("q (")), encoding="utf-8")
     for reader in (read_peak_table, inspect_curve_table, TextCurveReader().read, read_curve):
         with pytest.raises(ValueError, match="peak table"):
             reader(path)
@@ -112,7 +112,7 @@ def test_one_dimensional_batch_cannot_fit_uncertainties_as_intensities(tmp_path)
                   fit={"q_err": float(.0005 / (1 + q * 100)), "area": 21})
              for q in np.geomspace(.008, .34, 24)]
     path = tmp_path / "peaks.csv"
-    path.write_text(peak_copy_csv({"peaks": peaks}, review_angle=False))
+    path.write_text(peak_copy_csv({"peaks": peaks}, review_angle=False), encoding="utf-8")
     result = run_workflow_job({"output_dir": str(tmp_path / "out"), "files": [str(path)],
                                "options": {"q_unit": "A^-1"}}, lambda *a: None, lambda: False)
     assert result["summary"]["exit_code"] == 1 and not result["candidates"]

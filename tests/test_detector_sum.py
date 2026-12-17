@@ -22,7 +22,7 @@ def test_sum_from_another_frame_saves_raw_with_total_exposure_and_can_be_reopene
         data[3, 21, 18] = 2**31 - 1
         raw = data[:]
     old = tmp_path / "sequence_from1_sum4.json"
-    old.write_text("keep")
+    old.write_text("keep", encoding="utf-8")
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path))
     page = _page(_context())
     try:
@@ -47,8 +47,8 @@ def test_sum_from_another_frame_saves_raw_with_total_exposure_and_can_be_reopene
         path, = tmp_path.glob("*.tif")
         assert path.with_suffix(".json").name in page.sum_saved_label.text()
         assert page.sum_saved_label.isVisible()
-        assert old.read_text() == "keep"
-        record = json.loads(path.with_suffix(".json").read_text())
+        assert old.read_text(encoding="utf-8") == "keep"
+        record = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
         assert [row["frame"] for row in record["inputs"]] == [1, 2, 3, 4]
         assert [row["exposure_s"] for row in record["inputs"]] == [0.5, 4, 0.5, 1]
         assert record["mean_per_s"] == (2**31 + 14) / 6
@@ -57,7 +57,7 @@ def test_sum_from_another_frame_saves_raw_with_total_exposure_and_can_be_reopene
         saved = load_detector_image(path)
         assert saved.metadata["saved_detector_sum"] == 4 and saved.metadata["exposure_time_s"] == 6
         assert saved.metadata["stored_dtype"] == "uint32"  # whole counts beyond int32: unsigned 32-bit
-        expected = raw.sum(axis=0).astype(float)
+        expected = raw.sum(axis=0, dtype=np.int64).astype(float)  # NumPy 1 on Windows would add in int32
         expected[21, 17] = np.nan  # the gap: 0xFFFFFFFF, no data
         np.testing.assert_array_equal(saved.data, expected)
         assert saved.mask[21, 17]
@@ -89,7 +89,7 @@ def test_unconfirmed_timing_in_a_sum_cannot_create_a_rate(tmp_path, times, unit)
         _done(page)
         assert "2000" in page.sum_summary.text() and "Rate unavailable" in page.sum_summary.text()
         path = save_detector_sum(page.view_model.state.analysis, tmp_path)
-        assert json.loads(path.with_suffix(".json").read_text())["mean_per_s"] is None
+        assert json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))["mean_per_s"] is None
         assert "exposure_time_s" not in load_detector_image(path).metadata
     finally:
         page.dispose()

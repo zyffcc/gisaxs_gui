@@ -64,7 +64,7 @@ def test_a_description_line_is_not_taken_for_column_names(tmp_path, heading, col
 
 def test_one_conflicting_unit_must_not_silently_drop_a_frame(tmp_path):
     for i, unit in enumerate(["A", "A", "nm"]):
-        (tmp_path / f"frame_{i}.dat").write_text(f"# q in 1/A\n# q (1/{unit}) I\n1 2\n2 4\n3 8\n")
+        (tmp_path / f"frame_{i}.dat").write_text(f"# q in 1/A\n# q (1/{unit}) I\n1 2\n2 4\n3 8\n", encoding="utf-8")
     with pytest.raises(ValueError, match="frame_2.dat"):
         create_compare_service().series_from_folder(tmp_path)
 
@@ -107,7 +107,7 @@ def test_files_without_a_unit_are_asked_about_once_and_compared_as_angstrom_unti
         np.testing.assert_allclose(page.series[1].x, q, rtol=1e-14)
         assert page.comparison.distance[0, 1] == pytest.approx(0, abs=1e-8)
         path = page.save_series_table(tmp_path / "assumed.csv")
-        assert "assumed" in path.read_text() and "assumed" in path.with_suffix(".json").read_text()
+        assert "assumed" in path.read_text(encoding="utf-8") and "assumed" in path.with_suffix(".json").read_text(encoding="utf-8")
         page.hide()
         page.show()
         QApplication.processEvents()
@@ -124,7 +124,7 @@ def test_files_without_a_unit_are_asked_about_once_and_compared_as_angstrom_unti
         assert page.restore_note.isHidden()
         assert "Å⁻¹ for B" in page.summary_label.text() and "A · chosen for files without units: Å⁻¹" in page.summary_label.text()
         chosen = page.save_frames_table(tmp_path / "chosen.csv")
-        assert json.loads(chosen.with_suffix(".json").read_text())["series"][0]["missing_q_unit"] == "angstrom"
+        assert json.loads(chosen.with_suffix(".json").read_text(encoding="utf-8"))["series"][0]["missing_q_unit"] == "angstrom"
         state = page.project_state(project)
         assert state["series"][0]["missing_q_unit"] == "angstrom"
         page.apply_project_state(state, project)

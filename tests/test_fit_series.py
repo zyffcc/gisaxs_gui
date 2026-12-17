@@ -1000,7 +1000,7 @@ def test_the_hint_names_fit_input_and_a_chosen_gimap_analysis_folder_finds_it(tm
     hint = series.frame_plot.empty_overlay.label
     assert "Import Curves…" in hint.text() and "sample_*.dat" in hint.text()
     _write(empty / "sample_01.dat", 5.0, 1)
-    (empty / "peaks.csv").write_text("q,I\n1,2\n")
+    (empty / "peaks.csv").write_text("q,I\n1,2\n", encoding="utf-8")
     series.pattern_edit.setText("absent*.dat")
     series._list_curves()
     _loaded(series)

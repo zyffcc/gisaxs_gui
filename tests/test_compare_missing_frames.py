@@ -115,9 +115,9 @@ def test_first_and_last_use_actual_frame_numbers_after_exclusions(tmp_path):
     service = create_compare_service()
     for export in (service.export_frames_table, service.export_series_table):
         path = export(inputs, result, tmp_path / "short.csv")
-        with path.open() as stream:
+        with path.open(encoding="utf-8") as stream:
             rows = list(csv.DictReader(line for line in stream if not line.startswith("#")))
-        first = json.loads(path.with_suffix(".json").read_text())["series"][0]
+        first = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))["series"][0]
         assert first["start_frame_numbers"] == [2, 3, 5]
         assert first["end_frame_numbers"] == [3, 5, 6]
         assert first["overlap_frame_numbers"] == [3, 5]

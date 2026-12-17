@@ -264,7 +264,7 @@ def test_repeated_labels_keep_their_sources_and_mark_extra_times_on_every_output
         assert all(len(xs) == 3 for xs, ys in dialog.plots.drawn["R_nm"].values())
         dest = tmp_path / "output"
         assert dialog.export(dest)
-        assert "s: 5.0)" in (dest / "compare_growth.csv").read_text()
+        assert "s: 5.0)" in (dest / "compare_growth.csv").read_text(encoding="utf-8")
     finally:
         _close(page)
 
@@ -329,11 +329,11 @@ def test_old_result_cannot_shift_the_deposition_clock_or_duplicate_readings(tmp_
     from PyQt5.QtGui import QDragEnterEvent, QDropEvent
     root, first, second = _results(tmp_path)
     main = second / "main/main.json"
-    doc = json.loads(main.read_text())
+    doc = json.loads(main.read_text(encoding="utf-8"))
     for window in doc["windows"]:
         window.pop("t_rel")
-    main.write_text(json.dumps(doc))
-    (second / "report.csv").write_text(_report([(2., .4, 1., "reading", .2), (2., .4, 2., "reading", .4)]))
+    main.write_text(json.dumps(doc), encoding="utf-8")
+    (second / "report.csv").write_text(_report([(2., .4, 1., "reading", .2), (2., .4, 2., "reading", .4)]), encoding="utf-8")
     page = _page(tmp_path, tmp_path / "empty")
     page.show()
     try:
@@ -394,12 +394,12 @@ def test_exporting_writes_into_the_chosen_folder_and_a_failure_is_said(tmp_path,
         dest = tmp_path / "both"
         files = dialog.export(dest)
         assert len(files) == 4 and {p.parent for p in files} == {dest}
-        assert "Nominal deposit (nm)" in files[0].read_text()
+        assert "Nominal deposit (nm)" in files[0].read_text(encoding="utf-8")
         dialog.axis_switch.setCurrentIndex(1)
         dialog.axis_switch.activated.emit(1)
         again = dialog.export(dest)
         assert [p.name for p in again] == [p.name for p in files] and {p.parent for p in again} == {dest}
-        assert "Time since the onset" in again[0].read_text()
+        assert "Time since the onset" in again[0].read_text(encoding="utf-8")
         assert not [p for p in dest.iterdir() if p.is_dir()]
         said = []
         monkeypatch.setattr("src.gimap.features.sputter.presentation.compare_dialog.show_toast",

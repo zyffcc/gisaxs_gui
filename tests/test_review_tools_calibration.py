@@ -149,6 +149,18 @@ def _rows_outside_viewport(dialog) -> list[str]:
     return outside
 
 
+def _layout(dialog) -> str:
+    """What decides whether the rows fit: the split, the width the arrangement asked for, the form and its cells."""
+    viewport = dialog.result_scroll.viewport()
+    form = dialog.result_form_widget
+    cells = ", ".join(f"{label.objectName()} x={label.mapTo(viewport, QPoint(0, 0)).x()} w={label.width()} "
+                      f"min={label.minimumSizeHint().width()} text={label.fontMetrics().horizontalAdvance(label.text())}"
+                      for title, value in dialog.result_rows for label in (title, value))
+    return (f"splitter {dialog.results_splitter.sizes()} of {dialog.results_splitter.width()}, needed "
+            f"{dialog._two_column_solution_width()}, two columns {dialog._result_two_columns}, viewport "
+            f"{viewport.width()}, form {form.width()} (min {form.minimumSizeHint().width()}); {cells}")
+
+
 def _clipped_labels(dialog) -> list[str]:
     clipped = []
     for title, value in dialog.result_rows:
@@ -189,7 +201,7 @@ def test_every_solution_row_shows_at_the_default_size(calibration_json, tmp_path
         assert i18n.tr(warning) in dialog.result_warning.text()
         assert dialog._result_two_columns
         assert dialog.result_scroll.verticalScrollBar().maximum() == 0
-        assert _rows_outside_viewport(dialog) == []
+        assert _rows_outside_viewport(dialog) == [], _layout(dialog)
         assert _clipped_labels(dialog) == []
         assert dialog.canvas.height() >= 240
         assert dialog.candidates_group.width() >= 240
@@ -200,7 +212,7 @@ def test_every_solution_row_shows_at_the_default_size(calibration_json, tmp_path
         i18n.apply_language(other, [dialog])
         _settle(app, 0.3)
         assert _clipped_labels(dialog) == []
-        assert _rows_outside_viewport(dialog) == []
+        assert _rows_outside_viewport(dialog) == [], _layout(dialog)
         i18n.apply_language(language, [dialog])
         _settle(app, 0.3)
 

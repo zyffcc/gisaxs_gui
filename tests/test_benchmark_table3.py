@@ -30,7 +30,7 @@ def test_missing_corrupt_and_changed_row_fail(tmp_path, capsys):
     check("third.error")
     f = tmp_path / "pyfai_comparison.json"
     f.write_text(json.dumps({"frames": [{"frame": f"frame-{i}", "intensity_same_estimator": {"p95_relative": 0.003}}
-                                        for i in range(4)]}))
+                                        for i in range(4)]}), encoding="utf-8")
     assert "pinned" in check("radial")["issues"][0]
 
 
@@ -38,7 +38,7 @@ def test_explicit_reference_strict_provenance_and_rounding(tmp_path):
     f = tmp_path / "run.json"
     f.write_text(json.dumps({"coverage": {"as_shipped": {"identified": "7/9"},
                                          "cases": 9, "workers": 1, "seed0": 15},
-                             "heldout": {"commit": "45a32e74"}}))
+                             "heldout": {"commit": "45a32e74"}}), encoding="utf-8")
     external = {"heldout-calibration": f}
     key = "calibration_heldout"
     verified = table3.verify(tmp_path, external, {key: [9, 78]}, [key], strict=True, revision=14)[key]

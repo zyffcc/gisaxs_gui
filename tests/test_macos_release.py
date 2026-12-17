@@ -33,7 +33,7 @@ def test_launcher_handles_unicode_spaces_moving_packages_and_bad_downloads(tmp_p
     runtime = tmp_path / 'fake runtime'
     (runtime / 'bin').mkdir(parents=True)
     python = runtime / 'bin/python'
-    python.write_text('#!/bin/sh\nprintf "%s\\n" "$@" >> "$GIMAP_HOME/calls.txt"\n')
+    python.write_text('#!/bin/sh\nprintf "%s\\n" "$@" >> "$GIMAP_HOME/calls.txt"\n', encoding="utf-8")
     python.chmod(0o755)
     (runtime / 'bin/conda-unpack').touch()
     archive = package / 'runtime.tar.gz'
@@ -41,8 +41,8 @@ def test_launcher_handles_unicode_spaces_moving_packages_and_bad_downloads(tmp_p
         stream.add(runtime / 'bin', arcname='bin')
     checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
     launcher = package / 'Start_GIMaP.command'
-    launcher.write_text((ROOT / 'tools/macos_launcher.command').read_text()
-                        .replace('@ARCH@', platform.machine()).replace('@RUNTIME_SHA@', checksum))
+    launcher.write_text((ROOT / 'tools/macos_launcher.command').read_text(encoding="utf-8")
+                        .replace('@ARCH@', platform.machine()).replace('@RUNTIME_SHA@', checksum), encoding="utf-8")
     launcher.chmod(0o755)
     home, data = tmp_path / 'user home', tmp_path / 'data'
     home.mkdir()
@@ -58,12 +58,12 @@ def test_launcher_handles_unicode_spaces_moving_packages_and_bad_downloads(tmp_p
     subprocess.run([str(launcher), '--probe'], env=env, check=True, capture_output=True)
     cache = home / 'Library/Application Support/GIMaP/runtimes' / checksum
     assert (cache / '.ready').is_file()
-    calls = (data / 'calls.txt').read_text().splitlines()
+    calls = (data / 'calls.txt').read_text(encoding="utf-8").splitlines()
     assert calls == [str(cache / 'bin/conda-unpack'), str(package / 'app/main.py'), '--probe']
     moved = tmp_path / 'moved app'
     shutil.move(str(package), moved)
     subprocess.run([str(moved / launcher.name)], env=env, check=True, capture_output=True)
-    assert (data / 'calls.txt').read_text().splitlines() == calls + [str(moved / 'app/main.py')]
+    assert (data / 'calls.txt').read_text(encoding="utf-8").splitlines() == calls + [str(moved / 'app/main.py')]
 
 
 def test_application_starts_without_the_retired_training_package(tmp_path):

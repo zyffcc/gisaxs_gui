@@ -108,7 +108,7 @@ def test_masks_are_drawn_saved_loaded_and_filled_from_the_mirror(page, tmp_path:
     assert page.mask_list.count() == 1 and "Rectangle" in page.mask_list.item(0).text()
     assert page.shape_layer._outlines  # outlined on the detector
     saved = page.save_masks(tmp_path / "masks.json")
-    assert json.loads(saved.read_text())["masks"][0]["kind"] == "rectangle"
+    assert json.loads(saved.read_text(encoding="utf-8"))["masks"][0]["kind"] == "rectangle"
     page.mask_clear_button.click()
     _settle(page, lambda: page.view_model.state.analysis.drawn_mask is None)
     assert page.load_masks(saved) and page.mask_list.count() == 1

@@ -101,7 +101,7 @@ def test_reopen_and_batch_keep_the_acquisition_angle(tmp_path):
     with h5py.File(image, "w") as handle:
         handle.create_dataset("/entry/data/data", data=giwaxs_frame())
         handle.create_dataset(FIELD, data=.3).attrs["units"] = "deg"
-    (tmp_path / "setup.poni").write_text(POOR_AGBH)
+    (tmp_path / "setup.poni").write_text(POOR_AGBH, encoding="utf-8")
 
     def verify(record, used, state):
         assert record["header_incidence_deg"] == .3
@@ -144,5 +144,5 @@ def test_reopen_and_batch_keep_the_acquisition_angle(tmp_path):
         job = FrameJob(index=0, request=AnalysisRequest(image, mode="giwaxs", incidence_deg=value),
                        choices=BatchChoices(per_frame=True, tables=True), destination=dest, live_key="radial")
         outcome = run_frame_job(tools, job)
-        for record in (outcome.metadata, json.loads(next(dest.rglob("*analysis.json")).read_text())):
+        for record in (outcome.metadata, json.loads(next(dest.rglob("*analysis.json")).read_text(encoding="utf-8"))):
             verify(record, value or .3, "conflict" if index == 0 else "within_tolerance")

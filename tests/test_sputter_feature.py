@@ -169,7 +169,7 @@ def test_stop_ends_the_whole_process_tree_without_waiting_for_a_line(tmp_path):
     started = time.monotonic()
     outcome = run_streaming([sys.executable, str(script), str(pid_file)], on_line=lines.append, should_stop=should_stop)
     assert outcome.stopped and lines == ["started"] and time.monotonic() - started < 15
-    grandchild = int(pid_file.read_text())
+    grandchild = int(pid_file.read_text(encoding="utf-8"))
     deadline = time.monotonic() + 5
     while _alive(grandchild) and time.monotonic() < deadline:
         time.sleep(.1)
@@ -187,7 +187,7 @@ def test_a_run_ends_when_gimap_ends_without_stopping_it(tmp_path):
              "              should_stop=lambda: False)\n")
     subprocess.run([sys.executable, "-c", crash], cwd=str(root), timeout=60, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
-    grandchild = int(pid_file.read_text())
+    grandchild = int(pid_file.read_text(encoding="utf-8"))
     deadline = time.monotonic() + 10
     while _alive(grandchild) and time.monotonic() < deadline:
         time.sleep(.1)

@@ -86,7 +86,7 @@ def test_audit_fails_for_reused_cut_even_with_new_composition(tmp_path, capsys):
     with gzip.open(archive, "wt", encoding="utf-8") as out:
         json.dump({"results": [{"case": original}]}, out)
     incoming = tmp_path / "new.json"
-    incoming.write_text(json.dumps({"results": [{"case": reused}]}))
+    incoming.write_text(json.dumps({"results": [{"case": reused}]}), encoding="utf-8")
     assert audit.main(["--archive-dir", str(tmp_path), "--new-archive", str(incoming), "--indices"]) == 1
     report = capsys.readouterr().out
     assert "first_population_draw: [(0, 0)]" in report

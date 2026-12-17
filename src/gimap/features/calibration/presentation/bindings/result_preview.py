@@ -73,7 +73,8 @@ class ResultPreviewMixin:
         between the user's own split stays.
         """
         try:
-            total = self.results_splitter.width()
+            # The panes share the splitter's width less its handle (sizes that ignore it are scaled down).
+            total = self.results_splitter.width() - self.results_splitter.handleWidth()
             current = self.results_splitter.sizes()[0]
         except RuntimeError:  # the dialog is being destroyed
             return

@@ -150,13 +150,13 @@ def test_extra_times_go_into_on_demand_csv_and_a_stopped_refinement_is_marked_in
     result = ClientFolderReader().read(folder)
     dest = tmp_path / "export"
     dest.mkdir()
-    (dest / "solution.csv").write_text("written by the package")
-    (dest / "on_demand.csv").write_text("an earlier export")
+    (dest / "solution.csv").write_text("written by the package", encoding="utf-8")
+    (dest / "on_demand.csv").write_text("an earlier export", encoding="utf-8")
     target = write_on_demand(dest, result, [{"t": 2., "label": "refined"}, {"t": 3., "label": "interpolated"},
                                             {"t": 5., "label": "interpolated"}])
     assert target == dest / "on_demand.csv"
-    assert (dest / "solution.csv").read_text() == "written by the package"
-    with target.open() as stream:
+    assert (dest / "solution.csv").read_text(encoding="utf-8") == "written by the package"
+    with target.open(encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
     assert [(float(r["t_s"]), r["solution"], r["shown"]) for r in rows] == [
         (3., "interpolated", "yes"), (3., "refined", ""), (5., "interpolated", "yes")]
@@ -225,9 +225,9 @@ def test_extra_time_reports_only_the_recorded_nearer_source(tmp_path):
         folder = write_result(tmp_path / "source")
         write_at_time(folder, 3.0, 8)
         fn = folder / "main/at_time.json"
-        record = json.loads(fn.read_text())
+        record = json.loads(fn.read_text(encoding="utf-8"))
         record["windows"][0]["at_time"].update(before=2., after=4., source="best")
-        fn.write_text(json.dumps(record))
+        fn.write_text(json.dumps(record), encoding="utf-8")
         page.show()
         assert page.open_client_result(folder)
         page.select_window(1)
@@ -296,11 +296,11 @@ def test_extra_time_relief_uses_saved_heights_before_rounding(tmp_path):
     folder = write_result(tmp_path / "scan", wanted=wanted)
     write_at_time(folder, 3.0, 8)
     path = folder / "main" / "at_time.json"
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     entries = data["windows"][0]["entries"]
     entries[1].update(H_nm=2.645, base_nm=2.2337)
     entries[0].update(H_nm=1.99, base_nm=2.0)
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     page = _page(tmp_path)
     try:
         page.show()
@@ -323,12 +323,12 @@ def test_saved_deviations_show_three_significant_digits_and_one_short_note(tmp_p
     write_at_time(folder, 3.0, 8)
     write_at_time(folder, 5.0, 8)
     path = folder / "main" / "at_time.json"
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     for window in data["windows"]:
         for entry in window["entries"]:
             if entry["label"] == "refined":
                 entry["fit_deviation"] = 24.717 if window["t"] == 3 else 24.718
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     page = _page(tmp_path)
     try:
         page.show()

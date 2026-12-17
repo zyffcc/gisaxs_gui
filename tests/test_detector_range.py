@@ -223,12 +223,12 @@ def test_pixel_rate_and_detector_maximum_have_separate_destinations_and_audit_ta
         before = page.detector_view.levels.state
         monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path))
         old = tmp_path / "pixel_maxima.csv"
-        old.write_text("keep")
+        old.write_text("keep", encoding="utf-8")
         dialog.table_button.click()
         _done(page)
-        assert old.read_text() == "keep"
+        assert old.read_text(encoding="utf-8") == "keep"
         saved = tmp_path / "pixel_maxima_2.csv"
-        lines = saved.read_text().splitlines()
+        lines = saved.read_text(encoding="utf-8").splitlines()
         assert any("bad_pixels" in line and "count_time" in line for line in lines if line.startswith("#"))
         rows = list(csv.DictReader(line for line in lines if not line.startswith("#")))
         assert "Scanned images: 4" in lines[0] and '"exposure_unit":"ms"' in lines[2]
@@ -462,6 +462,6 @@ def test_growth_during_export_keeps_original_snapshot_and_does_not_restore_stale
     assert dialog.scan is None and dialog.rescan_button.isEnabled()
     assert dialog.table_button.isHidden() and not dialog.maximum_button.isEnabled()
     assert "4 images" in dialog.saved.text()
-    data = (tmp_path / "pixel_maxima.csv").read_text()
+    data = (tmp_path / "pixel_maxima.csv").read_text(encoding="utf-8")
     assert "Scanned images: 4" in data and extra.name not in data
     dialog.reject()

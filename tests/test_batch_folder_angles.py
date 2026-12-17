@@ -119,7 +119,7 @@ def test_files_of_one_calibration_in_a_folder_count_as_one(runs, tmp_path):
 
     page, first, second = runs
     shutil.copy(second / "beam.poni", second / "copy.poni")  # the same bytes
-    touch(first / "again.poni", (first / "beam.poni").read_text() + "\n# written again\n")  # the same geometry
+    touch(first / "again.poni", (first / "beam.poni").read_text(encoding="utf-8") + "\n# written again\n")  # the same geometry
     preview = folder_calibrations(page.view_model.state.files)
     assert not preview[first].choices and not preview[second].choices
     assert preview[first].selected and preview[second].selected
@@ -146,7 +146,7 @@ def test_worker_rechecks_bytes_after_batch_starts(runs, tmp_path):
     run.folder_sources = folder_calibrations(model.state.files)
     job = model.frame_job(0, requests[0], run)
     assert job.request.path.parent == first
-    (first / "beam.poni").write_text(POOR_AGBH + chr(10))
+    (first / "beam.poni").write_text(POOR_AGBH + chr(10), encoding="utf-8")
     with pytest.raises(ValueError, match="does not match the batch preview"):
         model.run_job(job)
     assert not list(run.destination.rglob("*.csv"))
@@ -175,7 +175,7 @@ def test_partial_run_shows_only_written_conditions_and_identifies_failure(runs, 
     def change_after_preview(index, request, run, number=None):
         job = original(index, request, run, number)
         if request.path.parent == second:
-            (second / "beam.poni").write_text(POOR_AGBH + chr(10))
+            (second / "beam.poni").write_text(POOR_AGBH + chr(10), encoding="utf-8")
         return job
 
     def fill(dialog):
@@ -239,7 +239,7 @@ def test_several_ponis_require_a_choice_even_with_a_filename_match(runs, monkeyp
         assert row["poni_sha256"] == sha256((folder / "beam.poni").read_bytes()).hexdigest()
     shown = page.batch_panel.detail_label.text()
     assert "130 mm" in shown and chosen.name in shown
-    record = json.loads(next(out.rglob("*two_analysis.json")).read_text())
+    record = json.loads(next(out.rglob("*two_analysis.json")).read_text(encoding="utf-8"))
     assert record["geometry"]["distance_m"] == pytest.approx(.13)
     assert record["geometry"]["incidence_deg"] == pytest.approx(.23)
 

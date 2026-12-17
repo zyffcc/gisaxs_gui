@@ -696,10 +696,10 @@ def test_related_files_ignore_unrelated_json_even_in_a_calibration_folder(tmp_pa
     frame.touch()
     setup = folder / "calibration"
     setup.mkdir()
-    (setup / "layout.json").write_text('{"colors": []}')
-    (setup / "geometry_cache.json").write_text('{"format": "example"}')
-    (setup / "angles.json").write_text('{"format":"gimap-geometry-calibration","format_version":1}')
-    (setup / "instrument.poni").write_text("Distance: 1")
+    (setup / "layout.json").write_text('{"colors": []}', encoding="utf-8")
+    (setup / "geometry_cache.json").write_text('{"format": "example"}', encoding="utf-8")
+    (setup / "angles.json").write_text('{"format":"gimap-geometry-calibration","format_version":1}', encoding="utf-8")
+    (setup / "instrument.poni").write_text("Distance: 1", encoding="utf-8")
     explorer = LocalFileExplorer()
     listing = explorer.related_files(str(frame))
     found = {Path(e["path"]).name for e in listing["entries"] if Path(e["path"]).parent == setup}

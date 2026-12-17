@@ -21,6 +21,17 @@ def _look(page, times=3):
     _done(page)
 
 
+def _look_until(page, rows: int, seconds: float = 30.0):
+    """Look at the folder until the map has ``rows`` rows: the map is drawn again at most once a second, later on
+    a busy computer, as the program's own look every two seconds would find it."""
+    import time
+
+    deadline = time.monotonic() + seconds
+    _look(page)
+    while (page._series_map is None or page._series_map.rows < rows) and time.monotonic() < deadline:
+        _look(page, times=1)
+
+
 def _watched_map(tmp_path, frames=4, *, before_map=False):
     path = _ring_stack(tmp_path / "run" / "live.h5", frames)
     page = _page(_context(_profiles()))
@@ -90,10 +101,11 @@ def test_auto_export_initializes_a_map_and_keeps_all_whole_rows_once(tmp_path):
         page._watch_timer.stop()
         page.auto_export_check.setChecked(True)
         path = _ring_stack(folder / "live.h5", 3)
-        _look(page)
+        _look_until(page, 3)
         assert page._series_map is not None and page._series_map.rows == 3
         _grow_rings(path, 6)
-        _look(page)
+        _look_until(page, 6)
+        _look(page)  # and once more: no row is added twice
         assert page._series_map.rows == 6 and len(page._series_rows) == 6
         assert page._series_map.numbers == tuple(range(1, 7))
         assert len(list((folder / "gimap_analysis").glob("*_radial.csv"))) == 6

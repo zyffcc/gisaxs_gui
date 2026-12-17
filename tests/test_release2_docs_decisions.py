@@ -225,15 +225,15 @@ def test_the_two_plain_commands_do_what_the_documents_say(tmp_path: Path) -> Non
     git(other, "fetch", "--quiet", "origin")
     git(other, "reset", "--quiet", "--hard", "origin/main")
 
-    assert (other / "src" / "app.py").read_text() == "two\n" and (other / "src" / "model.py").read_text() == "a\nb\nc\n"
+    assert (other / "src" / "app.py").read_text(encoding="utf-8") == "two\n" and (other / "src" / "model.py").read_text(encoding="utf-8") == "a\nb\nc\n"
     assert not (other / "src" / "mine.py").exists()  # the own commit is no longer on the branch
-    assert (other / "notes.txt").read_text() == "my notes\n"  # "Files Git does not track stay"
+    assert (other / "notes.txt").read_text(encoding="utf-8") == "my notes\n"  # "Files Git does not track stay"
     # "... with one exception: where the new version has a file at the same place".
-    assert (other / "models" / "w.h5").read_text() == "the weights of the repository\n"
+    assert (other / "models" / "w.h5").read_text(encoding="utf-8") == "the weights of the repository\n"
     git(other, "stash", "pop")  # "afterwards `git stash pop` puts the edits back"
-    assert (other / "src" / "model.py").read_text() == "mine\nb\nc\n"
+    assert (other / "src" / "model.py").read_text(encoding="utf-8") == "mine\nb\nc\n"
     git(other, "cherry-pick", "my-work")  # "`git cherry-pick <commit>` brings a commit over"
-    assert (other / "src" / "mine.py").read_text() == "my own\n"
+    assert (other / "src" / "mine.py").read_text(encoding="utf-8") == "my own\n"
 
     # "`git pull` works again after the two commands": a later, ordinary update of a checkout without commits.
     third = tmp_path / "third"
@@ -241,7 +241,7 @@ def test_the_two_plain_commands_do_what_the_documents_say(tmp_path: Path) -> Non
     commit(author, "newer", {"src/app.py": "three\n"})
     git(author, "push", "--quiet", "origin", "HEAD:main")
     git(third, "pull", "--quiet")
-    assert (third / "src" / "app.py").read_text() == "three\n"
+    assert (third / "src" / "app.py").read_text(encoding="utf-8") == "three\n"
 
 
 def test_the_model_file_a_checkout_of_0_0_2_edited_is_dropped_as_the_documents_say(tmp_path: Path) -> None:

@@ -27,7 +27,7 @@ def two_folders(tmp_path, monkeypatch):
     for name in ("run_a", "run_b"):
         frames.append(save_tiff(tmp_path / name / f"{name}_001.tif", ring))
         (tmp_path / name / "beam.poni").write_text(
-            format_poni(DetectorGeometry(100e-6, 100e-6, .48, 160.25, 120.625, 1.24, 0), shape=(240, 320)))
+            format_poni(DetectorGeometry(100e-6, 100e-6, .48, 160.25, 120.625, 1.24, 0), shape=(240, 320)), encoding="utf-8")
     try:
         yield page, frames
     finally:
@@ -76,7 +76,7 @@ def test_a_folder_that_takes_no_file_asks_for_another_one(two_folders, tmp_path,
     page.choose_mode("transmission")
     page.add_paths([first])
     _shown(page, first)
-    (first.parent / "gimap_analysis").write_text("a file where the folder would be")
+    (first.parent / "gimap_analysis").write_text("a file where the folder would be", encoding="utf-8")
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: str(elsewhere))

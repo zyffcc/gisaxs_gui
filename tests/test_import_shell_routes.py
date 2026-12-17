@@ -74,7 +74,7 @@ def test_start_gisaxs_link_previews_cuts_without_opening_a_detector_or_clearing_
     paths = []
     for i in (1, 2):
         f = tmp_path / f"sample_{i}.dat"
-        f.write_text("# q (1/nm) I\n" + "".join(f"{n / 20} {n * i}\n" for n in range(1, 31)))
+        f.write_text("# q (1/nm) I\n" + "".join(f"{n / 20} {n * i}\n" for n in range(1, 31)), encoding="utf-8")
         paths.append(str(f))
     asked, previews = [], []
     def select(parent, title, *args, **kwargs):
@@ -118,7 +118,7 @@ def test_start_picker_and_shortcut_preview_curves_and_reject_mixed_data(window, 
     frames = _import_only(window, monkeypatch)
     paths = [tmp_path / "cut.DAT", tmp_path / "cut.csv"]
     for path in paths:
-        path.write_text("# q (1/nm) I\n0.1 3\n0.2 4\n")
+        path.write_text("# q (1/nm) I\n0.1 3\n0.2 4\n", encoding="utf-8")
     selected = list(map(str, paths))
     prompts, previews, warnings = [], [], []
 

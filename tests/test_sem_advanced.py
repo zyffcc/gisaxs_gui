@@ -420,7 +420,7 @@ def test_worker_maps_scale_to_original_roi_and_excludes_invalid_source_pixels(tm
     assert calls[0][1]["scale"] == (2, 2)
     assert calls[0][1]["prob_thresh"] == 0.7
     assert calls[0][1]["nms_thresh"] == 0.2
-    metadata = json.loads(Path(request["record"]).read_text())
+    metadata = json.loads(Path(request["record"]).read_text(encoding="utf-8"))
     assert metadata["input_roi_shape"] == metadata["output_roi_shape"] == [8, 10]
     assert metadata["prediction_scale"] == [2, 2]
     assert metadata["normalization"]["non_finite_count"] == 1
@@ -742,7 +742,7 @@ def test_advanced_export_retains_instance_provenance_and_original_labels(tmp_pat
     comparison = service.compare(measurements)
     output = tmp_path / "advanced_export"
     service.export(measurements, comparison, output)
-    record = json.loads((output / "sem_analysis.json").read_text())
+    record = json.loads((output / "sem_analysis.json").read_text(encoding="utf-8"))
     assert record["software_version"].startswith("GIMaP v") and record["schema_version"] == 1
     recorded = record["measurement_settings"]
     assert recorded["method"] == "stardist"

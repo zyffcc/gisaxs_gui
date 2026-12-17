@@ -22,7 +22,7 @@ def test_switch_undo_redo_restores_the_fit_and_its_errors_without_refitting(tmp_
         assert session.result is None and session.model_from == 1
         assert p.correlation_table.rowCount() == 0
         assert p.export_data_dialog(tmp_path / "candidate.csv")
-        assert not json.loads((tmp_path / "candidate.json").read_text()).get("fit")
+        assert not json.loads((tmp_path / "candidate.json").read_text(encoding="utf-8")).get("fit")
         p.undo()
         assert session.result is before and session.result_is_current()
         assert session.refined_from == original and session.model_from == 0
@@ -36,7 +36,7 @@ def test_switch_undo_redo_restores_the_fit_and_its_errors_without_refitting(tmp_
         p.undo()
         assert session.result is before and session.result_is_current()
         assert p.export_data_dialog(tmp_path / "restored.csv")
-        assert json.loads((tmp_path / "restored.json").read_text())["fit"]["chi2_reduced"] == before.chi2_reduced
+        assert json.loads((tmp_path / "restored.json").read_text(encoding="utf-8"))["fit"]["chi2_reduced"] == before.chi2_reduced
         restored = _page()
         try:
             assert restored.apply_project_state(json.loads(json.dumps(p.project_state()))) == []

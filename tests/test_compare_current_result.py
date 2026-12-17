@@ -117,7 +117,7 @@ def test_small_intensity_difference_is_visible_in_both_states(tmp_path):
                     page.distance_combo.setCurrentIndex(page.distance_combo.findData(where))
                     assert page.distance_table.item(0, 2).text() == shown + " %"
             path = page.save_series_table(tmp_path / f"series_{mode}.csv")
-            record = json.loads(path.with_suffix(".json").read_text())
+            record = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
             assert "unsigned" in record["method"]
             saved = record["series"][0]
             for where in ("start", "end"):

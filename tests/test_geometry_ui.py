@@ -64,7 +64,7 @@ def test_export_suggestion_avoids_repeated_poni_and_existing_calibration(tmp_pat
 
     frame = _write_frame(tmp_path / "film.tif")
     source = tmp_path / "beam.poni"
-    source.write_text("original")
+    source.write_text("original", encoding="utf-8")
     profile = replace(_galaxi_profile(), name="beam.poni", detector_shape=(400, 400))
     page = _page(_context(InMemoryInstrumentProfileRepository([profile])))
     suggestions = []
@@ -79,7 +79,7 @@ def test_export_suggestion_avoids_repeated_poni_and_existing_calibration(tmp_pat
         _done(page)
         assert page.export_poni() is None
         assert suggestions == [tmp_path / "beam_copy.poni"]
-        assert source.read_text() == "original" and not suggestions[0].exists()
+        assert source.read_text(encoding="utf-8") == "original" and not suggestions[0].exists()
     finally:
         page.dispose()
         page.close()

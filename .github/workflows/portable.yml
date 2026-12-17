@@ -208,4 +208,4 @@ jobs:
           sha256sum -- * > ../SHA256SUMS.txt
           mv ../SHA256SUMS.txt .
           cat SHA256SUMS.txt
-          gh release upload "$TAG" -- * --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" --clobber --repo "$GITHUB_REPOSITORY" -- *

@@ -33,7 +33,7 @@ def test_trial_and_stale_graphs_identify_the_displayed_model(tmp_path, monkeypat
             assert title in req.caption and "I (column 3)" in req.caption
             assert page.export_plot_dialog(str(req.path))
             page.export_data_dialog(str(tmp_path / f"{state}.csv"))
-            r = json.loads((tmp_path / f"{state}.json").read_text())
+            r = json.loads((tmp_path / f"{state}.json").read_text(encoding="utf-8"))
             assert r["displayed_model_state"] == state
             assert r["curve"]["columns_read"]["intensity"] == 2
             assert bool(r.get("fit")) == (state == "fitted")

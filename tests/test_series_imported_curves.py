@@ -143,7 +143,7 @@ def test_restored_selection_reports_missing_or_changed_source_without_remapping(
         elif changed == "columns":
             _table(path, radii=(4.8,))
         else:
-            path.write_text(path.read_text().replace("I1\tI2", "I2\tI1"), encoding="utf-8")
+            path.write_text(path.read_text(encoding="utf-8").replace("I1\tI2", "I2\tI1"), encoding="utf-8")
         assert series.apply_project_state(state) == []
         _loaded(series)
         assert series.paths == [source.token for source in sources]
@@ -272,7 +272,7 @@ def test_failed_import_counts_and_start_follow_selected_subset(tmp_path):
         _wait(series)
         assert not series.fits[0].ok and series.fits[1].ok
         series.save_table(str(tmp_path / "out.csv"))
-        record = json.loads((tmp_path / "out.json").read_text())
+        record = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))
         assert len(record["per_frame"]) == 2 and "1722" in json.dumps(record["per_frame"][0])
     finally:
         series.dispose()
