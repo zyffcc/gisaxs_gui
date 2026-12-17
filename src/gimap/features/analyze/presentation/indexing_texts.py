@@ -5,7 +5,8 @@ from __future__ import annotations
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.orientation_notes import (
-    CRYSTALLINITY_NOTE, coverage_warning, crystallinity_text, measured_f_text, orientation_notes,
+    CRYSTALLINITY_NOTE, coverage_warning, crystallinity_text, measured_f_text, orientation_notes, polarization_text,
+    TILT_SOLID_ANGLE,
 )
 
 from .texts import message_text
@@ -123,9 +124,12 @@ def pole_result_text(result) -> str:
     lines.append(trf("Background {value} counts/pixel ({source}). 1 − φ is conditional on the background b.",
                      value=format_number(result.background, result.background_sigma), source=tr(result.background_source)))
     if result.min_exit_deg is not None:
+        used = {"polarization": result.polarization, "polarization_source": result.polarization_source,
+                "polarization_line": result.polarization_line}
         lines.append(trf("Excluded αf < {angle}°. Polarisation {factor}.",
-                         angle=f"{result.min_exit_deg:g}", factor=tr("off") if result.polarization is None
-                         else f"{result.polarization:g}"))
+                         angle=f"{result.min_exit_deg:g}", factor=polarization_text(used, trf, tr)))
+        if result.tilt_solid_angle:
+            lines.append(tr(TILT_SOLID_ANGLE))
     if result.systematics.get("incomplete"):
         lines.append(tr("Some systematic estimates are unavailable."))
     lines.extend(orientation_notes(result.systematics, result.systematics, trf))

@@ -14,7 +14,7 @@ from src.gimap.app.presentation.i18n import translate
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.orientation_notes import (
     CRYSTALLINITY_NOTE, POLE_DIAGNOSTIC, POLE_RESULT, coverage_warning, crystallinity_text, measured_f_text,
-    orientation_notes,
+    orientation_notes, polarization_text, TILT_SOLID_ANGLE,
 )
 
 from ..application.calibration_report import calibration_rms
@@ -164,9 +164,10 @@ def _ring_tables(results, language) -> str:
             parts.append("<p>" + _e(crystallinity + ". " + label(CRYSTALLINITY_NOTE)) + "</p>")
         settings = ring.orientation_settings
         if settings.get("min_exit_deg") is not None:
-            factor = settings.get("polarization")
             selection = label("Excluded αf < {angle}°. Polarisation {factor}.").format(
-                angle=f"{settings['min_exit_deg']:g}", factor=label("off") if factor is None else f"{factor:g}")
+                angle=f"{settings['min_exit_deg']:g}", factor=polarization_text(settings, format_text, label))
+            if settings.get("tilt_solid_angle"):
+                selection += " " + label(TILT_SOLID_ANGLE)
             parts.append("<p>" + _e(selection) + "</p>")
         notes = orientation_notes(settings, systematics, format_text)
         parts.extend("<p>" + _e(note) + "</p>" for note in notes)

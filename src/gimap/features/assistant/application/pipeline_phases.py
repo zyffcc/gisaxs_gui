@@ -263,7 +263,7 @@ def pole_summary(record: dict) -> dict:
     if not summary["ok"] and not summary["quality_reasons"]:
         summary["quality_reasons"].append(summary["message"] or "fit did not converge")
     for key in ("systematics", "converged", "min_exit_deg", "exit_angle_source", "polarization",
-                "relative_crystallinity"):
+                "polarization_source", "polarization_line", "tilt_solid_angle", "relative_crystallinity"):
         if key in record:
             summary[key] = record[key]
     background = record.get("background")

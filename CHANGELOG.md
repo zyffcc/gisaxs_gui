@@ -21,6 +21,15 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   a lower bound. Divided by the same reflection's rDoC in a reference frame of
   the same film thickness, αi, exposure and corrections, it compares crystallinity, for example before and after
   annealing (User Manual 5.9; *Physics and Methods* 7.13).
+- **Ring orientation no longer shows a texture that the source or a tilted detector makes.** Without a polarisation
+  factor of the frame, ring profiles were divided by a synchrotron's horizontal polarisation, which makes an
+  isotropic ring from an unpolarised tube or metal-jet source look stronger in plane (about 20 % at 2θ = 24°). A
+  wavelength within 0.2 % of a laboratory Kα line (Cr, Fe, Co, Cu, Ga, Mo, Ag, In) is now taken as an unpolarised
+  source, any other as a synchrotron; ticking the frame's **Polarisation, factor** proposes the same value. On a
+  tilted detector the ring profile also divides out how the pixel solid angle changes around the ring (±13 % for a
+  5° and a 3° rotation at 2θ ≈ 22°); an untilted detector gives the same profiles as before. The pole-figure result
+  and the report name the factor, the source they assumed and the tilt correction (User Manual 5.2; *Physics and
+  Methods* 5.3, 7.7).
 - **A GIWAXS peak's d gives its 2θ for Cu Kα.** Hover over d in the peak table to compare a peak with a laboratory
   diffractogram (User Manual 1.2).
 - **GIMaP starts whatever is in its user data folder.** An instrument profile file or a last session that cannot

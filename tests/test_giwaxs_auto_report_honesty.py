@@ -168,7 +168,8 @@ def test_the_report_says_what_its_numbers_are_and_where_the_list_was_cut(p08, tm
     decided = {item["what"]: item for item in report["decisions"] if item["decision"].startswith("q = 0.99")}
     assert decided["orientation factor"]["decision"].endswith("f between 0.07 and 0.15")
     assert decided["pole figure"]["decision"].endswith("its width and oriented share are not given")
-    assert f"Measured f = {ring['herman']:.4f} ± 0.0027 (stat) [0.0731, 0.148], f_iso = 0.046" in text
+    # [0.0732: the profile divides out the solid angle of the 0.3° detector tilt]
+    assert f"Measured f = {ring['herman']:.4f} ± 0.0027 (stat) [0.0732, 0.148], f_iso = 0.046" in text
     assert "Lower limit from attenuated bins and horizon gap continued" in text
     assert "Upper limit from attenuated bins removed, horizon gap empty" in text
     assert "1 − φ is conditional on the background b" in text and "(stat) [" in text

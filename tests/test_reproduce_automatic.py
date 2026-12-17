@@ -61,6 +61,22 @@ def structural_results(report):
     return dict(angles=angles, assignments=peaks, orientation=orientation, cells=cells)
 
 
+def _close(actual, expected, path, rel=1e-8):
+    """Equal values, numbers to ``rel``, through lists and dicts (a field refreshed on another platform)."""
+    if isinstance(expected, dict):
+        assert actual.keys() == expected.keys(), path
+        for key, value in expected.items():
+            _close(actual[key], value, (*path, key), rel)
+    elif isinstance(expected, list):
+        assert len(actual) == len(expected), path
+        for index, value in enumerate(expected):
+            _close(actual[index], value, (*path, index), rel)
+    elif isinstance(expected, float):
+        assert actual == pytest.approx(expected, rel=rel, abs=1e-12), path
+    else:
+        assert actual == expected, path
+
+
 def compare_archive(actual, expected, *, path=(), elsewhere=()):
     """Keep categorical outputs exact. Floating-point tolerances below apply only across platforms. ``elsewhere``:
     orientation fields of the archive refreshed on another platform, which the archive platform checks to 1e-8."""
@@ -68,7 +84,7 @@ def compare_archive(actual, expected, *, path=(), elsewhere=()):
         actual, expected = json.loads(json.dumps(actual)), json.loads(json.dumps(expected))
         for mine, kept in zip(actual.get("orientation", []), expected.get("orientation", [])):
             for key in elsewhere:
-                assert mine.pop(key) == pytest.approx(kept.pop(key), rel=1e-8), (*path, key)
+                _close(mine.pop(key), kept.pop(key), (*path, key))
     if ARCHIVE_PLATFORM:
         # JSON's round-trippable float representation distinguishes one ULP and the sign of zero.
         assert json.dumps(actual, sort_keys=True, allow_nan=False) == json.dumps(

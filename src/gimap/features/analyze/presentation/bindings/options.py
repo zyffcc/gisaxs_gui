@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt5.QtCore import QTimer
+from PyQt5.QtCore import QSignalBlocker, QTimer
 from PyQt5.QtWidgets import QFileDialog
 
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.detector_io import DETECTOR_SUFFIXES
 
+from ...domain.intensity import SYNCHROTRON_POLARIZATION, assumed_polarization
 from ..texts import message_text
 from ..views.analyze_page_view import FILE_FILTER
 from .normalisation import NormalisationMixin
@@ -48,6 +49,7 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin):
             spin.valueChanged.connect(self._limits_changed)
         self.refraction_check.toggled.connect(self._refraction_changed)
         self.critical_angle_spin.valueChanged.connect(self._refraction_changed)
+        self.polarization_check.toggled.connect(self._propose_polarization)  # before the factor is used
         for widget in (self.solid_angle_check, self.polarization_check):
             widget.toggled.connect(self._intensity_changed)
         self.polarization_spin.valueChanged.connect(self._intensity_changed)
@@ -169,6 +171,17 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin):
         self.critical_angle_spin.setEnabled(on)
         self.view_model.set_critical_angle(self.critical_angle_spin.value() if on else None)
         self._options_changed()
+
+    def _propose_polarization(self, on: bool) -> None:
+        """Ticked: the factor of the source the wavelength says (0 for a laboratory Kα line, else a synchrotron's
+        0.99), unless another factor was entered."""
+        if not on or self.polarization_spin.value() not in (0.0, SYNCHROTRON_POLARIZATION):
+            return
+        analysis = self.view_model.state.analysis
+        geometry = None if analysis is None else analysis.geometry
+        factor = assumed_polarization(None if geometry is None else geometry.wavelength_angstrom)[0]
+        with QSignalBlocker(self.polarization_spin):
+            self.polarization_spin.setValue(factor)
 
     def _intensity_changed(self, *_args) -> None:
         self.polarization_spin.setEnabled(self.polarization_check.isChecked())

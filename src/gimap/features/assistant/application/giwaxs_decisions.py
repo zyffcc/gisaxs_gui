@@ -23,6 +23,7 @@ from typing import Iterable, Optional
 
 from src.gimap.shared.curve_error_description import ERROR_MODELS, curve_error_description
 from src.gimap.shared.numbers import applied_angle
+from src.gimap.shared.orientation_notes import TILT_SOLID_ANGLE, polarization_text
 
 from ..domain import MAX_PEAKS
 from ..domain.orientation import NORMAL_CHI, PLANE_CHI, TEXTURE_SIGMAS, WEAK_HERMAN
@@ -150,12 +151,12 @@ def horizon_decision(rings: Iterable) -> Optional[dict]:
     threshold = settings.get("min_exit_deg")
     if threshold is None:
         return None
-    fraction = settings.get("polarization")
-    polarization = ("off" if fraction is None else f"factor {fraction:g}")
+    polarization = "off" if settings.get("polarization") is None else "factor " + polarization_text(settings)
     source = settings.get("exit_angle_source", "")
     return {
         "what": "ring orientation",
-        "decision": f"Exclude pixels with αf < {threshold:g}° ({source}). Polarisation: {polarization}.",
+        "decision": f"Exclude pixels with αf < {threshold:g}° ({source}). Polarisation: {polarization}."
+                    + (f" {TILT_SOLID_ANGLE}" if settings.get("tilt_solid_angle") else ""),
         "why": "Binned means sample the pole density. Hermans f and the pole fit use (I − b) sin χ. "
                "The range tests the exit-angle cut, horizon threshold, background, attenuated bins and gaps at both ends of the profile.",
     }

@@ -11,6 +11,34 @@ def _limits_text(limits):
     return f"[{_number(limits[0])}, {_number(limits[1])}]"
 
 
+TILT_SOLID_ANGLE = ("Tilted detector: the change of a pixel's solid angle around the ring is divided out, as for a "
+                    "detector perpendicular to the beam.")
+"""Said of a ring profile on a tilted detector (``orientation_reduction.measured_ring_profiles``)."""
+
+POLARIZATION_REASONS = {
+    "frame": "the frame's polarisation correction",
+    "synchrotron": "horizontally polarised synchrotron beam assumed",
+    "laboratory": "unpolarised laboratory source assumed: the wavelength is the {line} line",
+}
+"""Where the polarisation factor of a ring profile comes from (``orientation_reduction.measured_ring_profiles``)."""
+
+
+def polarization_reason(settings, format_text=str.format) -> str:
+    """Why the ring profile has its polarisation factor (empty when the settings do not say); ``format_text``:
+    the interface's ``trf``."""
+    template = POLARIZATION_REASONS.get(settings.get("polarization_source") or "")
+    return "" if template is None else format_text(template, line=settings.get("polarization_line") or "Kα")
+
+
+def polarization_text(settings, format_text=str.format, word=str) -> str:
+    """The factor of a ring profile and why: ``0.99 (horizontally polarised synchrotron beam assumed)``; ``off``."""
+    factor = settings.get("polarization")
+    if factor is None:
+        return word("off")
+    reason = polarization_reason(settings, format_text)
+    return format_text("{factor} ({why})", factor=f"{factor:g}", why=reason) if reason else f"{factor:g}"
+
+
 OUTSIDE_RANGE = ("outside −0.5 to 1, where an orientation factor lies: the net intensity of the ring is near zero, "
                  "so this is no orientation")
 """Said after a measured f that lies outside [−½, 1] by more than twice its error (Physics and Methods 7.7)."""

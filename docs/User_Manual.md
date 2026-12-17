@@ -1878,7 +1878,7 @@ at fixed q. Ring orientation has its own polarisation and exit-angle settings.
 | Correction | Enter |
 |---|---|
 | **Solid angle of each pixel (cos³2θ)** | — |
-| **Polarisation, factor** | f (default 0.99): 0.95–0.99 at a synchrotron (horizontal), 0 for an unpolarised laboratory source, −1 vertical |
+| **Polarisation, factor** | f (proposed 0.99, or 0 at a laboratory Kα wavelength): 0.95–0.99 at a synchrotron (horizontal), 0 for an unpolarised laboratory source, −1 vertical |
 | **Absorption in the film** | Select a **Film model**. For refracted waves use **Enter δ and β** or **Film CIF**. Clear **Thick film limit** to enter a measured **Thickness** in nm. |
 | **Lorentz factor for peak areas** | **Incidence-plane half-width** in horizontal detector pixels (default 2) |
 
@@ -1898,8 +1898,12 @@ table uses that curve. To compare fitted areas from different uniform q grids as
 pixels with |q_y|/k below twice the horizontal pixel size divided by the detector distance. [Physics and Methods 5.6](Physics_Manual.md#56-lorentz-factor-of-a-fibre-texture)
 
 The ring profile I(χ) always uses pixel means before Lorentz weighting. **Polarise ring profiles by default**
-applies the horizontal polarisation parameter 0.99 when the frame polarisation is off. Set the frame parameter
-to match your source, or clear the ring option to leave polarisation off when it is off for the frame.
+applies, when the frame polarisation is off, the parameter of the source the wavelength indicates: 0 (unpolarised)
+for a laboratory Kα line such as Cu Kα 1.54 Å, else 0.99 (a horizontally polarised synchrotron beam). The report
+names the parameter and the source it assumed. For a crystal monochromator or a synchrotron tuned to a Kα energy,
+set the frame parameter to match your source; clear the ring option to leave polarisation off when it is off for
+the frame. On a tilted detector (a `.poni` with rot1 or rot2) the ring profile also divides out how the pixel
+solid angle changes around the ring, unless **Solid angle of each pixel (cos³2θ)** is ticked; the report says so.
 **Orientation minimum αf** excludes pixels by their exit angle. **Automatic** uses twice the film critical
 angle when supplied, otherwise twice the incidence angle. Enter a threshold in degrees to override it.
 

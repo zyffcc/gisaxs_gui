@@ -45,6 +45,9 @@ class PoleFigure:
     polarization: Optional[float] = None
     background_sigma: Optional[float] = None
     systematics: dict = field(default_factory=dict)
+    polarization_source: str = ""
+    polarization_line: Optional[str] = None
+    tilt_solid_angle: bool = False
 
     @property
     def q_center(self) -> float:
@@ -62,7 +65,9 @@ class PoleFigure:
             "relative_crystallinity": self.relative_crystallinity,
             "background": {"value": self.background, "source": self.background_source, "sigma": self.background_sigma},
             "min_exit_deg": self.min_exit_deg, "exit_angle_source": self.exit_angle_source,
-            "polarization": self.polarization, "systematics": self.systematics,
+            "polarization": self.polarization, "polarization_source": self.polarization_source,
+            "polarization_line": self.polarization_line, "tilt_solid_angle": self.tilt_solid_angle,
+            "systematics": self.systematics,
             "lorentz_corrected_input": self.lorentz,
             "direction_requested_deg": self.chi0_request, "fitted_up_to_chi_deg": self.chi_max,
         }
@@ -140,7 +145,10 @@ def pole_figure(analysis: Optional[FrameAnalysis], *, model: str = GAUSSIAN, chi
                                          chi_max=chi_max, horizon_angles=horizons)
     return PoleFigure(fit, window, value, source, False, chi0_deg, float(chi_max),
                       settings.get("min_exit_deg"), settings.get("exit_angle_source", ""),
-                      settings.get("polarization"), background_sigma, systematic)
+                      settings.get("polarization"), background_sigma, systematic,
+                      polarization_source=settings.get("polarization_source", ""),
+                      polarization_line=settings.get("polarization_line"),
+                      tilt_solid_angle=bool(settings.get("tilt_solid_angle")))
 
 
 def pole_figure_csv(result: PoleFigure, header: Optional[dict] = None) -> str:

@@ -80,6 +80,41 @@ def film_absorption_factor(sin_exit, sin_in: float, optical_depth: float) -> np.
     return np.where(valid, factor, np.nan)
 
 
+SYNCHROTRON_POLARIZATION = 0.99
+"""``f`` of a horizontally polarised synchrotron beam (bending magnet or undulator, horizontal storage ring)."""
+
+LABORATORY_LINES_A = (
+    ("Cr Kα", 2.28970, 2.29361), ("Fe Kα", 1.93604, 1.93998), ("Co Kα", 1.78897, 1.79285),
+    ("Cu Kα", 1.54056, 1.54439), ("Ga Kα", 1.34013, 1.34404), ("Mo Kα", 0.70930, 0.71359),
+    ("Ag Kα", 0.55941, 0.56381), ("In Kα", 0.51212, 0.51655),
+)
+"""Kα₁ and Kα₂ wavelengths (Å) of laboratory anodes and liquid-metal jets."""
+
+LINE_TOLERANCE = 0.002
+"""Relative distance from a Kα line within which a wavelength is taken as that line (a rounded value in a header
+or a .poni file, the mean of Kα₁ and Kα₂)."""
+
+
+def laboratory_line(wavelength_angstrom: Optional[float]) -> Optional[str]:
+    """The Kα line of a laboratory source this wavelength is, or ``None``."""
+    if wavelength_angstrom is None or not math.isfinite(wavelength_angstrom) or wavelength_angstrom <= 0:
+        return None
+    for name, alpha1, alpha2 in LABORATORY_LINES_A:
+        if alpha1 * (1 - LINE_TOLERANCE) <= wavelength_angstrom <= alpha2 * (1 + LINE_TOLERANCE):
+            return name
+    return None
+
+
+def assumed_polarization(wavelength_angstrom: Optional[float]) -> tuple[float, str, Optional[str]]:
+    """``f`` to use when none is given, the source it assumes (``"laboratory"`` or ``"synchrotron"``) and the Kα
+    line: 0 at the wavelength of a laboratory Kα line (a tube, a rotating anode or a metal jet with mirror optics
+    gives an unpolarised beam), else that of a synchrotron (``orientation_notes.polarization_reason`` says it)."""
+    line = laboratory_line(wavelength_angstrom)
+    if line is not None:
+        return 0.0, "laboratory", line
+    return SYNCHROTRON_POLARIZATION, "synchrotron", None
+
+
 def polarization_factor(along, x, y, polarization: float) -> np.ndarray:
     """pyFAI convention; x is the horizontal lab coordinate of the scattered ray."""
     # Equivalent to ½[1+cos²(2θ)−f cos(2φ) sin²(2θ)], also defined on the direct beam.

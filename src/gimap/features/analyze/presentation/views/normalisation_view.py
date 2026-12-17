@@ -176,7 +176,9 @@ class NormalisationView:
         form.addRow("Orientation minimum αf", self.orientation_exit_spin)
         section.add_layout(form)
         self.orientation_polar_check = QCheckBox("Polarise ring profiles by default", section)
-        self.orientation_polar_check.setToolTip("Use f = 0.99 for orientation when the frame polarisation is off.")
+        self.orientation_polar_check.setToolTip(
+            "Use f = 0.99 (synchrotron) or 0 (a laboratory Kα wavelength) for orientation when the frame "
+            "polarisation is off.")
         section.add_widget(self.orientation_polar_check)
 
 

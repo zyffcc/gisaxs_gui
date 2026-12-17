@@ -485,7 +485,8 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
         self.workbench.show(lower_profile="azimuthal")
         curve, profile = self._profile("azimuthal")
         settings = {key: curve.region[key] for key in (
-            "min_exit_deg", "exit_angle_source", "polarization", "background", "background_sigma",
+            "min_exit_deg", "exit_angle_source", "polarization", "polarization_source", "polarization_line", "tilt_solid_angle", "background",
+            "background_sigma",
             "background_source", "error_model", "horizon_chi_deg", "horizon_fraction", "horizon_excluded_deg",
         ) if key in curve.region}
         background = settings.get("background")

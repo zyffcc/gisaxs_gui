@@ -45,6 +45,15 @@ ORIENTATION_REPORT_ZH = {
         "仅供诊断，不是结果：极图 f = {f}，取向分数 = {fraction}。",
     "Background {value} counts/pixel ({source}). 1 − φ is conditional on the background b.":
         "背景 {value} 计数/像素（{source}）。1 − φ 取决于背景 b。",
+    # Where a ring profile's polarisation factor comes from (shared/orientation_notes.py)
+    "Tilted detector: the change of a pixel's solid angle around the ring is divided out, as for a detector "
+    "perpendicular to the beam.": "探测器倾斜：像素立体角沿环的变化已除去，与垂直于光束的探测器相同。",
+    "{factor} ({why})": "{factor}（{why}）",
+    "factor {factor} ({why})": "因子 {factor}（{why}）",
+    "factor {factor}": "因子 {factor}",
+    "the frame's polarisation correction": "整帧的偏振校正",
+    "horizontally polarised synchrotron beam assumed": "假定为水平偏振的同步辐射光束",
+    "unpolarised laboratory source assumed: the wavelength is the {line} line": "假定为非偏振的实验室光源：波长是 {line} 线",
     "Excluded αf < {angle}°. Polarisation {factor}.": "排除 αf < {angle}° 的像素。偏振因子 {factor}。",
     "Measured f systematic range [{low}, {high}]": "实测 f 的系统变化范围 [{low}, {high}]",
     "Some systematic estimates are unavailable.": "部分系统变化估计无法计算。",

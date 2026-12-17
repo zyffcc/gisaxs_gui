@@ -227,7 +227,7 @@ def test_public_p08_without_phases_keeps_the_existing_single_ring_results():
     assert strong["herman"] == pytest.approx(0.14187, abs=2e-4)
     pole = strong["pole_figure"]
     assert pole["model"] == "gaussian"
-    assert pole["reduced_chi2_statistical"] == pytest.approx(31.1577, abs=0.06)
+    assert pole["reduced_chi2_statistical"] == pytest.approx(31.2265, abs=0.06)  # 31.1577 before the tilt's solid angle
     assert pole["reduced_chi2"] > 5. and pole["relative_systematic_floor"] == .02
     assert "reduced χ² exceeds 5" in pole["quality_reasons"]
 
@@ -261,10 +261,13 @@ def test_measured_angles_and_absorption_reach_public_crystal_orientation():
         assert fit["axes"] == [[0, 0, 1]]
         assert fit["populations"][0]["fwhm_deg"] == pytest.approx(11.43, abs=.2)
         broad, = fit["near_random"]
-        assert "axis" not in broad and broad["fwhm_deg"] == pytest.approx(69.26, abs=.3)
+        assert "axis" not in broad and broad["fwhm_deg"] == pytest.approx(71.10, abs=.3)  # 69.26 ± 7.8 before the tilt's solid angle
         # The small modulation is detected, but its fitted fraction trades with random.
         assert broad["delta_bic_vs_isotropic_replacement"] > 100.
-        assert 0. < broad["replacement_delta_chi2_per_bin"] < 1.
+        # Replacing it costs about one χ² per bin (0.97 before the tilt's solid angle), so it is near random because
+        # its fraction trades with the isotropic one.
+        assert broad["replacement_delta_chi2_per_bin"] == pytest.approx(1.03, abs=.05)
+        assert broad["reason"] == "fraction trades with the isotropic fraction within 3σ"
         assert broad["fraction_isotropic_correlation"] < -.95
         assert broad["fraction"] < 3. * broad["fraction_err"]
         assert fit["fraction_iso"] == pytest.approx(.966, abs=.003)

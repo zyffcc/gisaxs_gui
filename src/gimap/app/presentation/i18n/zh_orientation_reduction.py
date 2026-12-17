@@ -20,7 +20,8 @@ ORIENTATION_REDUCTION_ZH = {
     "Automatic uses twice the film critical angle, or twice the incidence angle.":
         "自动取薄膜临界角的两倍；未给临界角时取入射角的两倍。",
     "Polarise ring profiles by default": "默认对环剖面作偏振校正",
-    "Use f = 0.99 for orientation when the frame polarisation is off.": "整帧偏振校正关闭时，取向分析使用 f = 0.99。",
+    "Use f = 0.99 (synchrotron) or 0 (a laboratory Kα wavelength) for orientation when the frame polarisation is off.":
+        "整帧偏振校正关闭时，取向分析使用 f = 0.99（同步辐射）或 0（实验室 Kα 波长）。",
     "Ring orientation uses polarisation by default. Map and radial intensity corrections are optional.":
         "环取向分析默认作偏振校正。图像和径向曲线的强度校正可按需开启。",
     "Optional upper χ limit after the minimum exit angle in Mask & Corrections.":

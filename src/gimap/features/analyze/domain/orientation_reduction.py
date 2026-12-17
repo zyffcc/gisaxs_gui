@@ -13,12 +13,11 @@ from src.gimap.shared.ring_profile import HORIZON_FRACTION, fold_ring
 
 from .binning import BinnedMean
 from .curve_errors import pixel_errors
-from .intensity import film_absorption_on, polarization_factor
+from .intensity import assumed_polarization, film_absorption_on, polarization_factor
 from .models import Curve
 from .peak_fit import GAUSSIAN, fit_peak
 from .refracted_film import internal_qz
 
-DEFAULT_POLARIZATION = 0.99
 BACKGROUND_PEAK = "local linear background of a Gaussian fit to I(q)"
 BACKGROUND_FLANKS = "mean of I(q) beside the window"
 THICK_FILM = "thick_film"
@@ -72,10 +71,20 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
         chi = np.degrees(np.arctan2(maps.q_parallel[near], internal_qz(geometry, sin_exit, *film_index)))
     signal = image[near]
     errors = pixel_errors(counts).subset(near)
-    polar = corrections.polarization
+    polar, polar_source, polar_line = corrections.polarization, "frame", None
+    factor = None
     if polar is None and corrections.orientation_polarization:
-        polar = DEFAULT_POLARIZATION
+        polar, polar_source, polar_line = assumed_polarization(geometry.wavelength_angstrom)
         factor = polarization_factor(along, x, y, polar)
+    # A tilted detector sees the ring at other distances around it. A pixel's solid angle is ∝ L/|t|³ (L its
+    # perpendicular distance, L = D cos τ with D the distance to the direct beam and τ the tilt); a detector
+    # perpendicular to the beam at D gives ∝ D/|t′|³ = cos³2θ/D² at the same 2θ. The ratio, cos τ (D/along)³, is 1
+    # when the detector is not tilted.
+    tilt_solid_angle = bool(geometry.rot1_rad or geometry.rot2_rad) and not corrections.solid_angle
+    if tilt_solid_angle:
+        tilt = math.cos(geometry.rot1_rad) * math.cos(geometry.rot2_rad) * (float(geometry.distance_m) / along) ** 3
+        factor = tilt if factor is None else factor * tilt
+    if factor is not None:
         signal = signal / factor
         if errors.model != "scatter":
             scale = errors.scale
@@ -113,7 +122,9 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
         region = {"q_window": (low, high), "min_exit_deg": limit, "exit_angle_source": source,
                   "min_qz": min_qz, "horizon_chi_deg": horizon_chi, "horizon_excluded_deg": horizon,
                   "horizon_fraction": HORIZON_FRACTION,
-                  "polarization": polar, "lorentz": False, "mirror_fill": False, "background": background,
+                  "polarization": polar, "polarization_source": polar_source if polar is not None else "",
+                  "polarization_line": polar_line, "tilt_solid_angle": tilt_solid_angle,
+                  "lorentz": False, "mirror_fill": False, "background": background,
                   "background_source": method, "background_sigma": error, "error_model": error_model}
         region["pole_angle_coordinate"] = "inside film" if film_index is not None else "active q map"
         profiles[multiplier] = Curve("azimuthal", f"I(χ), q = {low:.3f}–{high:.3f} Å⁻¹",
