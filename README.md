@@ -10,9 +10,8 @@ scientists who measure GISAXS or GIWAXS at a beamline or with a laboratory sourc
 can trace. It is written in Python with PyQt5, has an English and a Chinese interface, and runs on
 Windows without installing Python.
 
-The current version is 0.2.0, a pre-release: see [CHANGELOG.md](CHANGELOG.md) for what changed in each
-version and for the known limitations. Treat it as beta scientific software and check the results that
-matter to you.
+The current version is 0.2.0: see [CHANGELOG.md](CHANGELOG.md) for what changed in each version and for
+the known limitations.
 
 ![The Analyze workspace](docs/manual_images/en/02_analyze_overview.png)
 

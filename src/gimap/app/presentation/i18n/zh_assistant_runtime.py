@@ -35,7 +35,9 @@ ASSISTANT_RUNTIME_ZH = {
         "这个峰距测量 q 范围的末端不到 1.5 个峰宽：它的形状和位置可能被截断。使用前请查看 I(q)。",
     "Where the peak is: the centre of a Gaussian fitted on a local linear background to the radial I(q) of the whole detector (all χ).":
         "峰的位置：在整个探测器（所有 χ）的径向 I(q) 上，以局部线性背景拟合的高斯峰的中心。",
-    "The lattice spacing of this reflection: d = 2π / q.": "这条衍射对应的晶面间距：d = 2π / q。",
+    "The lattice spacing of this reflection: d = 2π / q. Each value's tooltip gives 2θ for Cu Kα, to compare with a "
+    "laboratory diffractogram.": "这条衍射对应的晶面间距：d = 2π / q。每个值的提示给出 Cu Kα 下的 2θ，便于和实验室衍射谱比较。",
+    "2θ = {two_theta}° for Cu Kα (λ = 1.5406 Å)": "Cu Kα（λ = 1.5406 Å）下 2θ = {two_theta}°",
     "The width of the fitted peak (full width at half maximum). It includes the instrument's broadening.":
         "拟合峰的宽度（半高全宽），其中包含仪器展宽。",
     "Scherrer: L = 2π·0.9 / FWHM. The instrument's broadening is not removed, so it is a lower bound (≥) of the crystallite size.":

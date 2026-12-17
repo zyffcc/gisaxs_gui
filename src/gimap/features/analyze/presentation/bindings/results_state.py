@@ -160,7 +160,8 @@ class ResultsStateMixin:
         pending = getattr(self, "pending_calibration", None)
         needs_check = pending and pending()
         details = getattr(self, "transmission_details", None)
-        if not after_run and not needs_check and details and details():
+        numbers = getattr(self, "model_free_panel", None)
+        if not after_run and not needs_check and ((details and details()) or (numbers is not None and numbers.report)):
             self.show_right("results")
             return
         self.show_right("results" if needs_check else "curves")
@@ -414,6 +415,9 @@ class ResultsStateMixin:
         self._results_by_path.clear()
         self._results_shown = self._results_where = None
         self._results_elsewhere = False
+        panel = getattr(self, "model_free_panel", None)
+        if panel is not None:
+            panel.follow(None)
         self.set_step_state("results", "pending")
         self._intro("results", RESULTS_INTRO)
         if self.current_right() == "results":

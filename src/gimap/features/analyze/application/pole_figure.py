@@ -15,9 +15,9 @@ from typing import Optional
 
 import numpy as np
 
-from ....shared.orientation_notes import measured_f_text, orientation_notes
+from ....shared.orientation_notes import crystallinity_text, measured_f_text, orientation_notes
 from ..domain.crystal import GAUSSIAN, MAIER_SAUPE, MODELS, PoleFit, fit_pole_figure, fold_profile
-from ..domain.crystal.pole_figure import CHI_MAX
+from ..domain.crystal.pole_figure import CHI_MAX, over_band
 from ..domain.crystal.pole_systematics import orientation_systematics
 from ..domain.giwaxs import q_from_two_theta
 from ..domain.peak_fit import GAUSSIAN as GAUSSIAN_PEAK
@@ -50,10 +50,16 @@ class PoleFigure:
     def q_center(self) -> float:
         return 0.5 * (self.window[0] + self.window[1])
 
+    @property
+    def relative_crystallinity(self) -> Optional[dict]:
+        """rDoC integrated over the ring's q band (Physics and Methods 7.13)."""
+        return over_band(self.fit.relative_crystallinity, abs(self.window[1] - self.window[0]))
+
     def record(self) -> dict:
         return {
             **self.fit.record(),
             "ring": {"q_window": list(self.window), "q": self.q_center},
+            "relative_crystallinity": self.relative_crystallinity,
             "background": {"value": self.background, "source": self.background_source, "sigma": self.background_sigma},
             "min_exit_deg": self.min_exit_deg, "exit_angle_source": self.exit_angle_source,
             "polarization": self.polarization, "systematics": self.systematics,
@@ -149,6 +155,9 @@ def pole_figure_csv(result: PoleFigure, header: Optional[dict] = None) -> str:
         summary = measured_f_text(measured, sigma, result.systematics.get("range"), isotropic=fit.herman_isotropic)
         lines.append("# pole figure summary: measured f = " + summary)
         lines.extend("# " + note for note in orientation_notes(result.systematics, result.systematics))
+    crystallinity = crystallinity_text(result.relative_crystallinity)
+    if crystallinity:
+        lines.append("# " + crystallinity)
     lines.append("# columns: chi_deg  N  sigma  measured  model")
     if profile is None:
         return "\n".join(lines) + "\n"

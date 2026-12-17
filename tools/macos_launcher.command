@@ -11,7 +11,7 @@ runtime_root="$HOME/Library/Application Support/GIMaP/runtimes"
 runtime_dir="$runtime_root/@RUNTIME_SHA@"
 mkdir -p "$runtime_root"
 if [ ! -f "$runtime_dir/.ready" ]; then
-    echo "Preparing GIMaP for the first launch. Please keep this window open."
+    echo "Preparing GIMaP for the first launch: this takes a few minutes. Please keep this window open."
     if ! mkdir "$runtime_dir.lock" 2>/dev/null; then
         echo "Another launch is preparing GIMaP. Wait for it to finish, then try again."
         exit 1

@@ -10,7 +10,9 @@ import math
 from typing import Optional
 
 from src.gimap.shared.numbers import format_number
-from src.gimap.shared.orientation_notes import coverage_warning, measured_f_text, range_ends, wide_range
+from src.gimap.shared.orientation_notes import (
+    coverage_warning, crystallinity_text, measured_f_text, range_ends, wide_range,
+)
 from src.gimap.shared.radial_peaks import orientation_peak_rows
 
 from .pipeline_assignment import assignment_lines, assignment_text, axis_text
@@ -239,7 +241,9 @@ def ring_step_summary(q, ring):
     systematics = pole.get("systematics") or {}
     warning = coverage_warning(systematics)
     measured = measured_f_text(ring.herman, ring.herman_err, systematics.get("range"), isotropic=ring.herman_isotropic)
-    return f"q = {q:.3g}: {warning or verdict.rstrip('.') + '.'} Measured f = {measured}"
+    crystallinity = crystallinity_text(pole.get("relative_crystallinity"))
+    return (f"q = {q:.3g}: {warning or verdict.rstrip('.') + '.'} Measured f = {measured}"
+            + (f". {crystallinity}." if crystallinity else ""))
 
 
 def pole_summary(record: dict) -> dict:
@@ -258,7 +262,8 @@ def pole_summary(record: dict) -> dict:
     summary["quality_reasons"] = list(record.get("quality_reasons") or ())
     if not summary["ok"] and not summary["quality_reasons"]:
         summary["quality_reasons"].append(summary["message"] or "fit did not converge")
-    for key in ("systematics", "converged", "min_exit_deg", "exit_angle_source", "polarization"):
+    for key in ("systematics", "converged", "min_exit_deg", "exit_angle_source", "polarization",
+                "relative_crystallinity"):
         if key in record:
             summary[key] = record[key]
     background = record.get("background")

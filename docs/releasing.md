@@ -158,6 +158,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\build_portable_relea
   Apple Silicon, Intel Mac or all three. It builds a clean Conda runtime, extracts the package and starts
   the packaged application; it does not publish a release. Run **Desktop release checks** separately for
   the full test suite. These automated checks supplement the interactive acceptance in step 7.
+- The same workflow can build the release itself. Create a draft release first, without pushing a tag:
+  `gh release create v<v> --draft --target <full commit SHA> --title "GIMaP <v>" --notes-file <notes>`. Then
+  run **Portable package checks** on that commit with all three platforms and `draft_release` set to `v<v>`.
+  When every platform passes, its last job attaches the Windows ZIP (or its parts and the two `.bat`
+  files), both macOS ZIPs, the pip and conda records of each platform and one `SHA256SUMS.txt` for all of
+  them to the draft. It refuses a release that is not a draft or whose target is another commit.
 - Compare `licenses\README.txt` in the ZIP with the table in `THIRD_PARTY_NOTICES.md`. A new component
   under a copyleft licence (GPL, LGPL, MPL) belongs in the notices.
 
@@ -200,6 +206,9 @@ time of the first start. The README and the paper give them as the machine requi
   too, deposit it on Zenodo yourself, as its own upload or as files of the record.
 
 ## 9. Tag the release
+
+When the draft was made with `--target` (step 6), skip this step: publishing it (step 10) creates the tag
+`v<v>` on that commit.
 
 ```powershell
 git tag -a v<v> -m "GIMaP <v>"

@@ -463,3 +463,18 @@ def test_the_evaluation_reads_a_summary_of_either_form(tmp_path: Path) -> None:
     (old / "summary.json").write_text(json.dumps({"software_version": SOFTWARE}), encoding="utf-8")
     with pytest.raises(eval_giwaxs_agent.NothingToEvaluate, match="not a list of reports"):
         eval_giwaxs_agent._saved_reports(old)
+
+
+def test_closing_a_session_deletes_its_page_so_the_program_exits_cleanly() -> None:
+    """Without an event loop the plots a page disposes would live until exit, where PyQt's clean-up could end a
+    finished run with a segmentation fault instead of its exit code."""
+    from PyQt5 import sip
+
+    from src.gimap.app.headless_assistant import open_headless_session
+    from tests.test_guided_gisaxs import DATA, GALAXI
+
+    session = open_headless_session(DATA / GALAXI["frame"], saved_profiles=False)
+    page = session.page
+    session.close()
+    assert sip.isdeleted(page)
+    session.close()  # a second close does nothing

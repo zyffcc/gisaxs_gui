@@ -13,7 +13,8 @@ from typing import Optional
 from src.gimap.app.presentation.i18n import translate
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.orientation_notes import (
-    POLE_DIAGNOSTIC, POLE_RESULT, coverage_warning, measured_f_text, orientation_notes,
+    CRYSTALLINITY_NOTE, POLE_DIAGNOSTIC, POLE_RESULT, coverage_warning, crystallinity_text, measured_f_text,
+    orientation_notes,
 )
 
 from ..application.calibration_report import calibration_rms
@@ -158,6 +159,9 @@ def _ring_tables(results, language) -> str:
             estimate = label(POLE_DIAGNOSTIC if reasons else POLE_RESULT)
             parts.append("<p>" + _e(estimate.format(f=pole_estimate(pole, "herman"),
                                                     fraction=pole_estimate(pole, "oriented_fraction"))) + "</p>")
+        crystallinity = crystallinity_text(pole.get("relative_crystallinity"), format_text)
+        if crystallinity:
+            parts.append("<p>" + _e(crystallinity + ". " + label(CRYSTALLINITY_NOTE)) + "</p>")
         settings = ring.orientation_settings
         if settings.get("min_exit_deg") is not None:
             factor = settings.get("polarization")

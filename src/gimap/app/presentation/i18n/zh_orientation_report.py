@@ -99,4 +99,24 @@ ORIENTATION_REPORT_ZH = {
     "Critical angle αc of the film (°)": "薄膜的临界角 αc (°)",
     "e.g. 0.15; organic films about 0.1–0.15 at 10 keV": "例如 0.15；10 keV 时有机薄膜约 0.1–0.15",
     "Checks of the results": "结果核查",
+    # Relative degree of crystallinity of a ring (shared/orientation_notes.py, Physics and Methods 7.13)
+    "Relative crystallinity (rDoC) = {value} (counting statistics)": "相对结晶度（rDoC）= {value}（计数统计）",
+    "Relative crystallinity (rDoC) = {value} (counting statistics; the pole fit fills {share} of it at |χ| {missing}°, "
+    "where nothing is measured)":
+        "相对结晶度（rDoC）= {value}（计数统计；其中 {share} 由极图拟合补全，在没有测量的 |χ| {missing}°）",
+    "Relative crystallinity (rDoC) {low} from the measured χ — compare this value between frames of the same αi. The "
+    "pole fit, extrapolated into |χ| {missing}° where nothing is measured, makes it about {high}, of which {share} "
+    "depends on the model":
+        "相对结晶度（rDoC）：实测 χ 部分为 {low}——在 αi 相同的帧之间比较这个值。把极图拟合外推到没有测量的 "
+        "|χ| {missing}° 后约为 {high}，其中 {share} 取决于模型",
+    "Relative crystallinity (rDoC) at least {low} from the measured χ — compare this value between frames of the same "
+    "αi: the pole fit is not determined, so |χ| {missing}° is not included":
+        "相对结晶度（rDoC）至少为 {low}（实测 χ 部分）——在 αi 相同的帧之间比较这个值：极图拟合未确定，|χ| {missing}° 未计入",
+    "rDoC is the ring's background-subtracted intensity integrated over its q band and over χ (intensity units × Å⁻¹ × "
+    "rad). Divide it by the same reflection's rDoC in a reference frame (for example the film before annealing) of the "
+    "same film thickness, αi, exposure and corrections. Intensity that moves into the unmeasured χ near the film "
+    "normal is not in the measured value.":
+        "rDoC 是该环扣除背景后的强度在其 q 带和 χ 上的积分（强度单位 × Å⁻¹ × rad）。把它除以同一衍射在参考帧"
+        "（例如退火前的薄膜）中的 rDoC；参考帧的薄膜厚度、αi、曝光和校正须相同。移到薄膜法线附近未测量 χ 范围内的"
+        "强度不在实测值中。",
 }

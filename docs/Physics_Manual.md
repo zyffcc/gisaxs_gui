@@ -72,6 +72,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [6.9 The two halves of a signed cut](#69-the-two-halves-of-a-signed-cut)
   - [6.10 Reference-peak corrections of a series](#610-reference-peak-corrections-of-a-series)
   - [6.11 SAXS/WAXS in transmission](#611-saxswaxs-in-transmission)
+  - [6.12 Numbers of an isotropic curve without a model](#612-numbers-of-an-isotropic-curve-without-a-model)
 - [7. GIWAXS automatic analysis](#7-giwaxs-automatic-analysis)
   - [7.1 Input: technique, frames and the reduced curves](#71-input-technique-frames-and-the-reduced-curves)
   - [7.2 Background: SNIP on LLS-transformed data](#72-background-snip-on-lls-transformed-data)
@@ -84,6 +85,8 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [7.9 What the report states](#79-what-the-report-states)
   - [7.10 Reflection overlay and phase assignment](#710-reflection-overlay-and-phase-assignment)
   - [7.11 Pole figure of a ring and its orientation distribution](#711-pole-figure-of-a-ring-and-its-orientation-distribution)
+  - [7.12 Unit-cell refinement from indexed peaks](#712-unit-cell-refinement-from-indexed-peaks)
+  - [7.13 Relative degree of crystallinity of a ring](#713-relative-degree-of-crystallinity-of-a-ring)
 - [8. GISAXS automatic analysis](#8-gisaxs-automatic-analysis)
   - [8.1 Yoneda band and the cuts](#81-yoneda-band-and-the-cuts)
   - [8.2 Beam-centre column from mirror symmetry](#82-beam-centre-column-from-mirror-symmetry)
@@ -1711,6 +1714,57 @@ Auto takes this mode; I(χ) covers −180° to 180°, where the GIWAXS mode keep
 
 Implementation: `src/gimap/features/analyze/domain/transmission.py`, `src/gimap/features/analyze/application/technique.py`
 
+### 6.12 Numbers of an isotropic curve without a model
+
+In the mode **SAXS** the Results tab gives four numbers of the full-ring curve `radial` (section 6.11) that need no
+particle model. Each is given with its window and unit, or as *not determined* with the reason and what to do next.
+They are computed again whenever the frame or its reduction changes. The points are sorted by q; a point without σ
+takes the scatter of its neighbours.
+
+```text
+ln I(q) = ln I₀ − q² R_g² / 3                      (straight in q², q·R_g ≤ 1.3)            (6.20)
+I(q) = A q^−p + B                                  (high-q points)                          (6.21)
+d = 2π / q*,   L = 2π / q*_L                       (maxima of I and of I·q²)                (6.22)
+Q = ∫ I q² dq                                      (measured q only, trapezoids)            (6.23)
+```
+
+- **Radius of gyration R_g (6.20).** Weighted straight lines of ln I against q², each from one of the first 10 points
+  with at least 8 points, ending where q·R_g ≤ 1.3 and starting where q·R_g ≤ 1.0; the widest window whose quadratic
+  term is below 3σ wins. R_g is not determined when I rises with q at low q (the highest point of the low-q third is
+  3σ above the first points: interference between particles, or the edge of the beam stop), when already the first
+  points have q·R_g > 1.3 (structures larger than about 1.3/q_min), or when ln I against q² is curved there (a broad
+  size distribution or aggregates). For homogeneous spheres R = √(5/3) R_g = 1.29 R_g (Guinier & Fournet, 1955).
+- **Porod exponent p (6.21).** Fitted with a constant B from q·R_g = 4 when R_g is known, else over the upper 40 % of
+  log q; the window must span 0.3 decades. p is limited to 0.5–6. The same law is fitted over the upper half of the
+  window in log q: when the two exponents differ by more than 0.3 the slope is still changing and the range of the two
+  is given instead of one value. p is not determined when it ends within 0.05 of a bound, when I has a maximum of 3σ
+  inside the window (Bragg peaks, or the oscillations of particles of one size), when A q^−p is below 2|B| in the lower
+  half of the window (the background dominates), or when its σ exceeds 0.5. The words next to p follow Hammouda
+  (2010): 4 sharp, smooth interfaces (Porod, 1951); 3–4 rough interfaces, D_s = 6 − p; 2–3 a mass fractal, D_m = p;
+  near 2 Gaussian chains or thin sheets; near 1 thin rods; above 4 graded interfaces.
+- **Characteristic length (6.22).** The peaks of I are the local maxima of a moving average over 2·⌊N/100⌋ + 1 points
+  whose prominence (the height above the higher of the lowest points between the peak and a higher one on either
+  side) is at least 3σ of that average. q* is the most prominent; the same is done for the Lorentz-corrected I·q²
+  (Strobl & Schneider, 1980). A position is the vertex of the parabola through the highest measured point and its
+  neighbours; its ± is half the bin width. Three or more peaks at n·q₁ (n ≤ 8, each within 1.5 % or half a bin),
+  with the first order and at least two of the orders 2–4, are the orders of a stack of layers: q₁ is fitted to all
+  of them (q_n = n q₁), with the scatter about n q₁ as its ±, and R_g and p, unless determined, *do not apply*. With R_g
+  determined, a maximum of I·q² at q·R_g ≥ 1 is the particles' own (Kratky) maximum and is not given, and a peak of I
+  at q·R_g ≥ 3 is said to be a peak of the shape of particles of similar size, not a spacing.
+- **Invariant (6.23).** Over the measured q with the counting σ propagated, without extrapolation to q = 0 or q = ∞.
+  Its unit is that of I times Å⁻³; it compares frames of the same set-up, thickness and corrections only, and it
+  includes any part of the curve that is not masked (the beam-stop edge, a shadow).
+
+On synthetic curves (q = 0.004–0.35 Å⁻¹, 600 points, 10⁹ counts at the maximum) R_g of spheres of R = 3 and 10 nm is
+found within 1 %, p of a q⁻⁴ curve within 0.05 and of a q⁻²·³ curve within 0.02; spheres of R = 50 nm give *not
+determined* (structures larger than about 33 nm). On the public silver behenate frame the five orders 1:2:3:4:5 give
+d = 5.653 ± 0.002 nm on the q scale of its `.poni`, which is a test geometry 3.3 % off this image (the data README);
+R_g and p do not apply.
+**Save…** writes the rows as CSV (`<stem>_model_free.csv`, the record in a `#` line) and the analysis record beside it
+(`.json`).
+
+Implementation: `src/gimap/features/analyze/domain/model_free.py`, `src/gimap/features/analyze/application/model_free.py`
+
 ## 7. GIWAXS automatic analysis
 
 The automatic GIWAXS analysis takes the curves that Analyze has reduced from one frame (or a sum of frames) and
@@ -2411,6 +2465,40 @@ An additive q zero shift Δq₀ represents an empirical offset over the measured
 **Directional strain.** For one resolved fibre pole, each reference reciprocal vector is split into P perpendicular to the director and Z along it. The directional model fits q̂ = √[(P/(1+ε∥))² + (Z/(1+εz))²] + Δq₀ against independent measured radii with the same weighting and rank rules. A measured spot direction selects its symmetry-equivalent pole. For sector I(q) the angular limits must select a single distinct reference pole angle. The panel uses the non-overlapping in-plane and out-of-plane sectors. The fitted pole indices are held fixed. For the directional strains and any fitted offset, the reported covariance adds G C₀ Gᵀ. G is the derivative of the refitted parameters with respect to each independent CIF cell coordinate, including the change in director and reciprocal-vector projections. C₀ contains the reported reference variances.
 
 **Series.** The selected range and stride refer to individual physical frames. Each accepted ring is tracked in both directions, starting near the indexed frame. The Series centroid initializes a Gaussian on a linear background fitted to native radial intensities with their σ. The search half-width is the larger of 2.5 indexed FWHM and five radial sampling steps, limited by midpoints between neighbouring peaks in the indexed frame. Each frame uses its own fitted qⱼ, σⱼ and covariance. A provisional fit to the tracked orders sets the metric and offset for checking every visible phase against the measured peak widths. Only isolated families that retain their tracked identity enter the final fit. An unresolved or missing peak is left out; an undetermined frame leaves a gap in the plot.
+
+### 7.13 Relative degree of crystallinity of a ring
+
+The integrated pole density of a ring is proportional to the number of crystallites that diffract into it, whatever
+their orientation (Baker et al., 2010). N_k of (7.43) is the mean over the ring's q band of width Δq (Å⁻¹); times
+Δq it is the intensity integrated over the band. With 1° bins (Δχ = π/180):
+
+```text
+rDoC_meas = Δq Σ_measured N_k Δχ,   σ(rDoC_meas) = Δq √(Σ_measured σ(N_k)²) Δχ                          (7.49)
+rDoC = rDoC_meas + Δq Σ_unmeasured N_fit(χ_k) Δχ,   s = (rDoC − rDoC_meas) / rDoC                       (7.50)
+```
+
+The band of Run Automatic Analysis spans ±¾ FWHM of the radial peak (at least two bins) and holds 92 % of a Gaussian
+peak whatever its width, so a peak that sharpens on annealing does not raise rDoC; a band mean alone would rise as
+1/FWHM. With a band chosen by hand, the peak must stay inside the same band in every frame compared.
+
+The measured bins are those of the pole fit (§7.11, up to **Fit up to χ**); N_fit is the fitted distribution of §7.11 at
+the centre of every other bin, the missing wedge included. The background b is that of §7.7.
+The result is reported as rDoC ± σ(rDoC_meas) when the fit passes its quality criteria (§7.11) and fills s < 5 % of
+it, with s when s ≥ 0.5 %; as rDoC_meas ± σ(rDoC_meas) and rDoC with s when s ≥ 5 %, because the fill depends on the
+model below χ_min; and as the lower bound rDoC ≥ rDoC_meas when the fit is not determined. The error is that of the
+counting statistics; b and the model are taken as exact. Frames of the same αi share the measured χ range, so their
+rDoC_meas compare like with like whatever the fill.
+
+rDoC carries the frame's intensity units times Å⁻¹ times radians. It compares the crystallinity of the same reflection between
+frames measured with the same film thickness, incidence angle and footprint, exposure or normalisation, and
+corrections. The illuminated volume, absorption in the film and the structure factor are not divided out, so a
+ratio between different reflections or different samples of other thickness is not a ratio of crystalline
+fractions. Intensity that a changing texture moves into the unmeasured χ near the film normal leaves rDoC_meas: a film
+that turns face-on while it crystallises can show a falling rDoC_meas.
+
+Implementation: `src/gimap/features/analyze/domain/crystal/pole_figure.py` (`PoleFit.relative_crystallinity`,
+`over_band`), `src/gimap/features/analyze/application/pole_figure.py` (`PoleFigure.relative_crystallinity`),
+`src/gimap/shared/orientation_notes.py` (`crystallinity_text`)
 
 ## 8. GISAXS automatic analysis
 
@@ -6144,7 +6232,9 @@ The list follows the style of the IUCr journals: titles are given for books, pro
 - Gensch, M. et al. (2019). *ACS Appl. Mater. Interfaces*, **11**, 29416. https://doi.org/10.1021/acsami.9b08594
 - Gensch, M. et al. (2021). *ACS Appl. Nano Mater.* **4**, 4245. https://doi.org/10.1021/acsanm.1c00829
 - Golub, G. H. & Pereyra, V. (1973). *SIAM J. Numer. Anal.* **10**, 413–432. https://doi.org/10.1137/0710036
+- Guinier, A. & Fournet, G. (1955). *Small-Angle Scattering of X-rays*. New York: Wiley.
 - Hammersley, A. P. (2016). *J. Appl. Cryst.* **49**, 646–652. https://doi.org/10.1107/S1600576716000455
+- Hammouda, B. (2010). *J. Appl. Cryst.* **43**, 716–719. https://doi.org/10.1107/S0021889810015773
 - Henke, B. L., Gullikson, E. M. & Davis, J. C. (1993). *At. Data Nucl. Data Tables*, **54**, 181–342. https://doi.org/10.1006/adnd.1993.1013
 - Hermans, P. H. & Platzek, P. (1939). *Kolloid-Z.* **88**, 68–72. https://doi.org/10.1007/BF01518890
 - Hexemer, A. & Müller-Buschbaum, P. (2015). *IUCrJ*, **2**, 106–125. https://doi.org/10.1107/S2052252514024178
@@ -6175,6 +6265,7 @@ The list follows the style of the IUCr journals: titles are given for books, pro
 - Palasantzas, G. (1993). *Phys. Rev. B*, **48**, 14472–14478. https://doi.org/10.1103/PhysRevB.48.14472
 - Parratt, L. G. (1954). *Phys. Rev.* **95**, 359–369. https://doi.org/10.1103/PhysRev.95.359
 - Patterson, A. L. (1939). *Phys. Rev.* **56**, 978–982. https://doi.org/10.1103/PhysRev.56.978
+- Porod, G. (1951). *Kolloid-Z.* **124**, 83–114. https://doi.org/10.1007/BF01512792
 - Pospelov, G., Van Herck, W., Burle, J., Carmona Loaiza, J. M., Durniak, C., Fisher, J. M., Ganeva, M., Yurov, D. & Wuttke, J. (2020). *J. Appl. Cryst.* **53**, 262–276. https://doi.org/10.1107/S1600576719016789
 - Prince, E. (Ed.) (2004). *International Tables for Crystallography*, Vol. C, *Mathematical, Physical and Chemical Tables*, 3rd ed. Dordrecht: Kluwer.
 - Renaud, G., Lazzari, R. & Leroy, F. (2009). *Surf. Sci. Rep.* **64**, 255–380. https://doi.org/10.1016/j.surfrep.2009.07.002
@@ -6191,6 +6282,7 @@ The list follows the style of the IUCr journals: titles are given for books, pro
 - Sinha, S. K., Sirota, E. B., Garoff, S. & Stanley, H. B. (1988). *Phys. Rev. B*, **38**, 2297–2311. https://doi.org/10.1103/PhysRevB.38.2297
 - Smilgies, D.-M. (2009). *J. Appl. Cryst.* **42**, 1030–1034. https://doi.org/10.1107/S0021889809040126
 - Storn, R. & Price, K. (1997). *J. Glob. Optim.* **11**, 341–359. https://doi.org/10.1023/A:1008202821328
+- Strobl, G. R. & Schneider, M. (1980). *J. Polym. Sci. Polym. Phys. Ed.* **18**, 1343–1359. https://doi.org/10.1002/pol.1980.180180614
 - Teixeira, J. (1988). *J. Appl. Cryst.* **21**, 781–785. https://doi.org/10.1107/S0021889888000263
 - Teubner, M. & Strey, R. (1987). *J. Chem. Phys.* **87**, 3195–3200. https://doi.org/10.1063/1.453006
 - Theil, H. (1950). *Proc. K. Ned. Akad. Wet.* **53**, 386–392, 521–525, 1397–1412.

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 APP_NAME = "GIMaP"
 __version__ = "0.2.0"
-PRE_RELEASE = True
+PRE_RELEASE = False
 """The release stage: ``True`` while this version is a pre-release (the About box then says “(Pre-release)”)."""
 SOFTWARE = f"{APP_NAME} v{__version__}"
 """How an export record names the program that wrote it (``software_version``)."""

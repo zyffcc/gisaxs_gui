@@ -438,6 +438,7 @@ class AnalyzePage(
         )
         self.assistant_button.setEnabled(self._assistant is not None)
         self._refresh_workspace(analysis)
+        self.model_free_panel.follow(analysis)
         self._refresh_series_curves(analysis)
         elapsed = time.perf_counter() - self._started_at
         self._status(*self._analysis_status(analysis, elapsed))
@@ -488,6 +489,7 @@ class AnalyzePage(
         Nothing is reduced again; a run or a batch goes on as it was."""
         analysis = self.view_model.state.analysis
         self.results_prompt.refresh()
+        self.model_free_panel.refresh_language()
         self.command_bar.retranslate()  # the short or full button texts of the state the bar is in
         self._sync_reduction_errors()
         self._update_center_control()
@@ -565,6 +567,7 @@ class AnalyzePage(
         self._dispose_frame_import()
         self._close_geometry_editors()
         self._cancel_center_refinement()
+        self.model_free_panel.dispose()
         self.save_last_setup()
         self._watch_timer.stop()
         if getattr(self, "_folder_notices", None) is not None:

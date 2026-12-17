@@ -55,7 +55,7 @@ def test_typing_into_a_field_that_shows_its_placeholder_replaces_the_word(qt_app
     (``prepare_number_fields``) the typed digits went into it and were rejected, so the field seemed dead."""
     from PyQt5.QtCore import QPoint, Qt
     from PyQt5.QtTest import QTest
-    from PyQt5.QtWidgets import QDoubleSpinBox, QVBoxLayout, QWidget
+    from PyQt5.QtWidgets import QApplication, QDoubleSpinBox, QVBoxLayout, QWidget
 
     window = QWidget()
     layout = QVBoxLayout(window)
@@ -70,6 +70,7 @@ def test_typing_into_a_field_that_shows_its_placeholder_replaces_the_word(qt_app
     layout.addWidget(spin)
     layout.addWidget(shown)
     window.show()
+    QApplication.setActiveWindow(window)  # a click gives the focus only in the active window, as on a desktop
     try:
         edit = spin.lineEdit()
         QTest.mouseClick(edit, Qt.LeftButton, Qt.NoModifier, QPoint(edit.width() - 5, edit.height() // 2))

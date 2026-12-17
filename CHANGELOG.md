@@ -2,8 +2,27 @@
 
 What changes for someone who uses GIMaP, version by version. Developer notes are in `docs/`.
 
-## 0.2.0 — unreleased (pre-release)
+## 0.2.0 — 2026-12-17
 
+- **SAXS frames give R_g, the Porod exponent, a characteristic length and the invariant without a model.** In
+  **SAXS** transmission mode the Results tab opens with four numbers of the full-ring I(q): the radius of gyration
+  from a Guinier fit, the Porod exponent of the high-q points with what it usually means, the length 2π/q* of a
+  peak of I and the long period from I·q², and the invariant over the measured q. Peaks at 1:2:3 … are read as the
+  orders of a stack of layers, with d from all of them. Each number says its window and unit, or why it is not
+  determined or does not apply and what to do next (an unmasked beam-stop edge, particles too large for the lowest q,
+  Bragg peaks in the high-q range); a slope that still changes is given as a range. **Plots** shows the Guinier,
+  log–log and I·q² views; **Save…** writes the numbers with the analysis record (User Manual 5.4; *Physics and
+  Methods* 6.12).
+- **GIWAXS pole figures give the relative degree of crystallinity of a ring.** The pole-figure result, its CSV and
+  the report of Run Automatic Analysis give rDoC, the integral of the ring's pole density (I − b) sin χ over χ and over
+  its q band, so that a sharper peak does not read as more crystalline. Where the flat detector misses χ near the
+  film normal the pole fit fills that wedge and the result says how much it filled; a filled share of 5 % or more
+  gives the value from the measured χ alone beside the filled one, and without a determined fit the measured part is
+  a lower bound. Divided by the same reflection's rDoC in a reference frame of
+  the same film thickness, αi, exposure and corrections, it compares crystallinity, for example before and after
+  annealing (User Manual 5.9; *Physics and Methods* 7.13).
+- **A GIWAXS peak's d gives its 2θ for Cu Kα.** Hover over d in the peak table to compare a peak with a laboratory
+  diffractogram (User Manual 1.2).
 - **GIMaP starts whatever is in its user data folder.** An instrument profile file or a last session that cannot
   be read is kept as `<name>.damaged-…` beside it and GIMaP starts without it; files saved by a newer version are
   neither read nor changed; a folder GIMaP cannot write runs the session in memory. A notice at the start says

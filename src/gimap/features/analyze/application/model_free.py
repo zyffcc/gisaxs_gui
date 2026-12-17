@@ -1,0 +1,246 @@
+"""Use case: the numbers of a SAXS frame's full-ring I(q) that need no particle model (Physics and Methods 6.12).
+
+``model_free_report`` takes the radial curve of a frame reduced in transmission (2θ converted to q) and gives the
+four answers of ``domain/model_free`` as rows — a name, a mark, the value, and for a value that is missing or needs a
+look the reason and what to do next — plus a record for the export (``record``) with the source of the curve.
+Every text is an English template; the interface translates it and fills its values (``trf``).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+
+from ....shared.numbers import format_number
+from ..domain import TRANSMISSION
+from ..domain.giwaxs import q_from_two_theta
+from ..domain.model_free import (
+    AT_BOUND,
+    BACKGROUND,
+    CURVED,
+    ENDS_BEFORE_POROD,
+    MAXIMUM_IN_RANGE,
+    RISES,
+    SLOPE_UNSTABLE,
+    TOO_LARGE,
+    ModelFree,
+    model_free,
+    power_words,
+)
+
+OK, CHECK, NONE, PARTIAL = "ok", "check", "none", "partial"
+"""A row's mark: ✓ usable as it is, ! needs a look, — nothing applies, ≈ a range."""
+SPHERE_FACTOR = math.sqrt(5.0 / 3.0)
+"""R = √(5/3) R_g for a homogeneous sphere."""
+
+RG = "Radius of gyration R_g"
+POROD = "Porod exponent p"
+SPACING = "Characteristic length 2π/q*"
+INVARIANT = "Invariant Q (measured q)"
+
+RG_VALUE = "{rg} nm"
+RG_TIP = ("Guinier fit ln I = ln I₀ − q²R_g²/3 over q = {low}–{high} Å⁻¹ (q·R_g {qrg_low}–{qrg_high}, {points} points). "
+          "For homogeneous spheres R = 1.29 R_g = {radius} nm.")
+NOT_DETERMINED = "not determined: {reason}"
+POROD_VALUE = "{p} — {meaning}"
+POROD_RANGE = "{low}–{high}: the slope still changes between q = {q_low} and {q_high} Å⁻¹"
+POROD_TIP = "I = A q^−p + B fitted over q = {low}–{high} Å⁻¹ ({points} points); p over its upper half: {upper}."
+SPACING_VALUE = "{d} nm (peak of I at q* = {q} Å⁻¹)"
+LONG_PERIOD_VALUE = "{d} nm (long period: peak of the Lorentz-corrected I·q² at {q} Å⁻¹)"
+BOTH_VALUE = "{d} nm (peak of I at q* = {q} Å⁻¹); long period {long} nm from the peak of I·q²"
+ORDERS_VALUE = "d = {d} nm from {count} orders at {ratios} (a lamellar stack)"
+SPACING_TIP = ("2π/q* is a length the curve shows: a spacing when the peak comes from order between particles or "
+               "layers. The Lorentz-corrected peak of I·q² gives the long period of stacked layers. The ± of one peak is "
+               "half the bin width at q*; of several orders, their scatter about n·q₁.")
+DOES_NOT_APPLY = "does not apply: the curve is made of the Bragg orders of a lamellar stack"
+FORM_FACTOR = ("{d} nm at q* = {q} Å⁻¹, where q·R_g = {qrg}: a peak of the shape of particles of similar size, "
+               "not a spacing")
+NO_SPACING = "none: no peak in I or in I·q²"
+NO_SPACING_PARTICLES = "none: no peak in I (the peak of I·q² belongs to the particles)"
+INVARIANT_VALUE = ("{value} {unit}·Å⁻³ over the measured q = {low}–{high} Å⁻¹, not extrapolated: compare it only "
+                   "between frames of the same set-up, thickness and corrections")
+INVARIANT_TIP = ("∫ I q² dq over the measured q; the ± is from counting statistics. It changes with the volume "
+                 "fraction and contrast of the structures, and with any part of the curve left unmasked (the "
+                 "beam-stop edge, a shadow).")
+INTENSITY_UNIT = "intensity units"
+
+NEXT_RISES = ("Check the beam-stop mask at low q. If the particles interfere, read the characteristic length, or use "
+              "Send to Fitting and fit particles with a structure factor.")
+NEXT_TOO_LARGE = ("A longer sample–detector distance or a smaller beam stop reaches the low q these sizes need; the "
+                  "Porod exponent still describes their surfaces.")
+NEXT_CURVED = "Use Send to Fitting and fit a size distribution."
+NEXT_MODEL = "Use Send to Fitting and fit a model."
+NEXT_BACKGROUND = "Subtract the background (Mask & corrections ▸ Background) and look again."
+NEXT_HIGHER_Q = "A shorter sample–detector distance reaches the higher q of the Porod region."
+NEXT_FORM_FACTOR = "Use Send to Fitting and fit spheres or another shape to measure the size."
+NEXT_RANGE = "Report the range: no single power law describes the high-q points."
+NEXT_MAXIMUM = "Read the characteristic length; to compare interfaces, use Send to Fitting and fit a model."
+
+
+@dataclass(frozen=True)
+class Row:
+    key: str
+    name: str
+    mark: str
+    value: str
+    values: dict = field(default_factory=dict)
+    tip: str = ""
+    tip_values: dict = field(default_factory=dict)
+    next: str = ""
+    """What to do next (a template without values), for a value that is missing or needs a look."""
+    reason_values: dict = field(default_factory=dict)
+    """Values of the domain's reason template inside ``value`` (``{reason}``)."""
+
+
+@dataclass(frozen=True)
+class ModelFreeReport:
+    result: ModelFree
+    rows: tuple[Row, ...]
+    source: dict
+
+    def record(self) -> dict:
+        return {"kind": "model-free numbers of an isotropic SAXS curve (Physics and Methods 6.10)",
+                "source": dict(self.source), **self.result.record()}
+
+
+def _n(value, error=None) -> str:
+    return format_number(value, error)
+
+
+def _guinier_row(result: ModelFree) -> Row:
+    found = result.guinier
+    if found.ok:
+        return Row("rg", RG, OK, RG_VALUE, {"rg": _n(found.rg / 10.0, found.rg_err / 10.0)}, RG_TIP, {
+            "low": f"{found.q_low:.4g}", "high": f"{found.q_high:.4g}", "qrg_low": f"{found.q_low * found.rg:.2f}",
+            "qrg_high": f"{found.q_high * found.rg:.2f}", "points": found.points,
+            "radius": _n(SPHERE_FACTOR * found.rg / 10.0, SPHERE_FACTOR * found.rg_err / 10.0)})
+    if result.peak.orders:
+        return Row("rg", RG, NONE, DOES_NOT_APPLY)
+    step = {RISES: NEXT_RISES, TOO_LARGE: NEXT_TOO_LARGE, CURVED: NEXT_CURVED}.get(found.reason, NEXT_MODEL)
+    return Row("rg", RG, NONE, NOT_DETERMINED, {"reason": found.reason}, next=step, reason_values=found.reason_values)
+
+
+def _porod_row(result: ModelFree) -> Row:
+    law = result.power_law
+    tip_values = {"low": f"{law.q_low:.3g}", "high": f"{law.q_high:.3g}", "points": law.points,
+                  "upper": _n(law.upper_exponent)}
+    if not law.ok and result.peak.orders:
+        return Row("porod", POROD, NONE, DOES_NOT_APPLY)
+    if not law.ok:
+        step = {BACKGROUND: NEXT_BACKGROUND, ENDS_BEFORE_POROD: NEXT_HIGHER_Q, AT_BOUND: NEXT_MODEL,
+                SLOPE_UNSTABLE: NEXT_MODEL, MAXIMUM_IN_RANGE: NEXT_MAXIMUM}.get(law.reason, "")
+        return Row("porod", POROD, NONE, NOT_DETERMINED, {"reason": law.reason},
+                   POROD_TIP if math.isfinite(law.exponent) else "", tip_values, step, law.reason_values)
+    spread = law.exponent_range
+    if spread is not None:
+        return Row("porod", POROD, PARTIAL, POROD_RANGE, {
+            "low": f"{spread[0]:.1f}", "high": f"{spread[1]:.1f}", "q_low": f"{law.q_low:.3g}",
+            "q_high": f"{law.q_high:.3g}"}, POROD_TIP, tip_values, NEXT_RANGE)
+    return Row("porod", POROD, OK, POROD_VALUE, {"p": _n(law.exponent, law.exponent_err),
+                                                 "meaning": power_words(law.exponent)}, POROD_TIP, tip_values)
+
+
+def _spacing_row(result: ModelFree) -> Row:
+    found = result.peak
+    if not found.ok:
+        text = NO_SPACING_PARTICLES if result.guinier.ok else NO_SPACING
+        return Row("spacing", SPACING, NONE, text, tip=SPACING_TIP)
+    d = _n(found.spacing / 10.0, found.spacing_err / 10.0)
+    peak_q, long_q = found.q, found.q_lorentz
+    if found.orders:
+        return Row("spacing", SPACING, OK, ORDERS_VALUE, {"d": d, "count": len(found.orders),
+                   "ratios": ":".join(str(n) for n in found.orders)}, SPACING_TIP)
+    if found.form_factor:
+        return Row("spacing", SPACING, CHECK, FORM_FACTOR, {
+            "d": d, "q": f"{peak_q:.4g}", "qrg": f"{peak_q * result.guinier.rg:.2g}"}, SPACING_TIP,
+            next=NEXT_FORM_FACTOR)
+    if math.isfinite(peak_q) and math.isfinite(long_q) and abs(found.spacing - found.long_period) > 0.02 * found.spacing:
+        return Row("spacing", SPACING, OK, BOTH_VALUE, {"d": d, "q": f"{peak_q:.4g}",
+                                                        "long": _n(found.long_period / 10.0)}, SPACING_TIP)
+    if math.isfinite(peak_q):
+        return Row("spacing", SPACING, OK, SPACING_VALUE, {"d": d, "q": f"{peak_q:.4g}"}, SPACING_TIP)
+    return Row("spacing", SPACING, OK, LONG_PERIOD_VALUE, {"d": _n(found.long_period / 10.0), "q": f"{long_q:.4g}"},
+               SPACING_TIP)
+
+
+def intensity_unit(y_label: str) -> str:
+    """The unit in ``I (counts/pixel)``; ``INTENSITY_UNIT`` when the label names none."""
+    label = str(y_label or "")
+    if "(" in label and label.endswith(")"):
+        return label[label.index("(") + 1:-1]
+    return INTENSITY_UNIT
+
+
+def _invariant_row(result: ModelFree, unit: str) -> Row:
+    total = result.invariant
+    if total is None:
+        return Row("invariant", INVARIANT, NONE, NOT_DETERMINED, {"reason": "too few points"})
+    return Row("invariant", INVARIANT, OK, INVARIANT_VALUE, {"value": _n(total.value, total.error), "unit": unit,
+               "low": f"{total.q_low:.3g}", "high": f"{total.q_high:.3g}"}, INVARIANT_TIP)
+
+
+def curve_in_q(curve, wavelength_angstrom: Optional[float]) -> Optional[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """``(q in Å⁻¹, I, σ)`` of a reduced curve whose x is q or 2θ (``None`` without a wavelength for 2θ)."""
+    if curve is None or curve.is_empty:
+        return None
+    x = np.asarray(curve.x, dtype=float)
+    if str(curve.x_label).startswith("2θ"):
+        if not wavelength_angstrom:
+            return None
+        x = q_from_two_theta(x, wavelength_angstrom)
+    return x, np.asarray(curve.intensity, dtype=float), np.asarray(curve.sigma, dtype=float)
+
+
+def model_free_report(analysis) -> Optional[ModelFreeReport]:
+    """The model-free numbers of the frame's full-ring I(q) (transmission only; ``None`` otherwise)."""
+    reduction = getattr(analysis, "reduction", None)
+    if reduction is None or reduction.kind != TRANSMISSION:
+        return None
+    curve = reduction.curve("radial")
+    geometry = getattr(analysis, "geometry", None)
+    data = curve_in_q(curve, getattr(geometry, "wavelength_angstrom", None))
+    if data is None:
+        return None
+    result = model_free(*data)
+    if result.points < 10:
+        return None
+    region = dict(curve.region or {})
+    source = {"file": str(getattr(analysis, "path", "")), "frame_index": int(getattr(analysis, "frame_index", 0)),
+              "curve": curve.title, "y_label": curve.y_label,
+              "azimuth_deg": region.get("chi_range") or region.get("azimuth_deg"),
+              "q_range_inv_A": [float(np.nanmin(data[0])), float(np.nanmax(data[0]))]}
+    rows = (_guinier_row(result), _porod_row(result), _spacing_row(result),
+            _invariant_row(result, intensity_unit(curve.y_label)))
+    return ModelFreeReport(result, rows, source)
+
+
+def row_text(row: Row, translate=lambda text: text) -> str:
+    """The value of ``row`` in words (``translate``: the interface's translation of a template)."""
+    values = dict(row.values)
+    if "reason" in values:
+        values["reason"] = translate(values["reason"]).format(**row.reason_values)
+    if values.get("unit") == INTENSITY_UNIT:
+        values["unit"] = translate(INTENSITY_UNIT)
+    return translate(row.value).format(**values)
+
+
+def write_model_free(report: ModelFreeReport, path: Path, header: Optional[dict] = None) -> Path:
+    """The rows as CSV (``#`` lines: the source, the settings, the full record) at ``path`` (``.csv``)."""
+    path = Path(path)
+    lines = ["# GIMaP model-free numbers of a SAXS curve (Physics and Methods 6.10)"]
+    lines += [f"# {key}: {value}" for key, value in (header or {}).items()]
+    lines.append("# record: " + json.dumps(report.record(), ensure_ascii=False, sort_keys=True, default=str))
+    lines.append("quantity,value,status")
+    for row in report.rows:
+        lines.append(",".join((row.name, '"' + row_text(row).replace('"', "'") + '"', row.mark)))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+__all__ = ["CHECK", "ModelFreeReport", "NONE", "OK", "PARTIAL", "Row", "curve_in_q", "intensity_unit",
+           "model_free_report", "row_text", "write_model_free"]

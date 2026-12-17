@@ -63,13 +63,27 @@ class _TypingReplacesPlaceholder(QObject):
                     editor.selectAll()
         return False
 
+    def follow_focus(self, _old, new) -> None:
+        """Filter the spin box that receives the focus (once each). Typing needs the focus, so the filter is in place
+        before the first key; an application-wide filter would instead put every event of the program through
+        Python."""
+        spin = new if isinstance(new, QAbstractSpinBox) else None
+        if spin is None and isinstance(new, QLineEdit) and isinstance(new.parent(), QAbstractSpinBox):
+            spin = new.parent()
+        if spin is None or spin.property("gimapTypesOverPlaceholder"):
+            return
+        spin.setProperty("gimapTypesOverPlaceholder", True)
+        spin.installEventFilter(self)
+        if spin.lineEdit() is not None:
+            spin.lineEdit().installEventFilter(self)
+
 
 def type_over_placeholders(app=None) -> None:
-    """Install ``_TypingReplacesPlaceholder`` on the application once (the launcher, the headless session and the
-    tests call it with the decimal point)."""
+    """Let ``_TypingReplacesPlaceholder`` follow the focus of the application, once (the launcher, the headless
+    session and the tests call it with the decimal point)."""
     app = app or QApplication.instance()
     if app is None or getattr(app, "_gimap_typing_over_placeholders", None) is not None:
         return
     helper = _TypingReplacesPlaceholder(app)
-    app.installEventFilter(helper)
+    app.focusChanged.connect(helper.follow_focus)
     app._gimap_typing_over_placeholders = helper

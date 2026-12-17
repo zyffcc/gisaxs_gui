@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.numbers import format_number
-from src.gimap.shared.orientation_notes import coverage_warning, measured_f_text, orientation_notes
+from src.gimap.shared.orientation_notes import (
+    CRYSTALLINITY_NOTE, coverage_warning, crystallinity_text, measured_f_text, orientation_notes,
+)
 
 from .texts import message_text
 
@@ -113,6 +115,9 @@ def pole_result_text(result) -> str:
             text += trf(" [{low}, {high}] (systematic)", low=f"{limits[0]:#.3g}", high=f"{limits[1]:#.3g}")
         text += "   " + trf("Isotropic reference f_iso = {value}", value=f"{fit.herman_isotropic:#.3g}")
         lines.append(text)
+    crystallinity = crystallinity_text(result.relative_crystallinity, trf)
+    if crystallinity:
+        lines.append(crystallinity + ". " + tr(CRYSTALLINITY_NOTE))
     if fit.ok:
         lines.extend(_fit_lines(result))
     lines.append(trf("Background {value} counts/pixel ({source}). 1 − φ is conditional on the background b.",

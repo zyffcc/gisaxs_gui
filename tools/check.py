@@ -10,6 +10,10 @@ Steps, in this order; each runs even when an earlier one failed, and a summary f
 The research tests of the earlier 1D fitting code went with that code (GIMaP 0.2); ``--research`` is still
 accepted, and does nothing, so older command lines keep working.
 
+``--processes N`` (or ``auto``: one per processor) runs the main suite's test files in N pytest processes at once,
+split by file size, each with its own temporary user data folder; their outputs follow one another as they finish and
+the summary adds up their counts. Test paths given after ``--`` run in one process.
+
 Qt runs offscreen (``QT_QPA_PLATFORM``), and the steps use a temporary user data folder
 (``GIMAP_HOME``) unless one is set, so a check never writes into the real one. Arguments after
 ``--`` go to the main suite's pytest, e.g. ``python tools/check.py -- -x -k analyze``; when they
@@ -103,6 +107,95 @@ def _run(step: Step, env: dict[str, str]) -> None:
     step.note = _note(list(tail))
 
 
+_COUNT = re.compile(r"(\d+) (passed|failed|errors?|skipped|deselected|xfailed|xpassed|warnings?)\b")
+_COUNT_ORDER = ("passed", "failed", "errors", "skipped", "deselected", "xfailed", "xpassed", "warnings")
+
+
+def _groups(paths: list[Path], count: int) -> list[list[str]]:
+    """The test files in at most ``count`` groups of about equal size: the largest file first, each into the
+    group that is smallest so far."""
+    groups: list[list[str]] = [[] for _ in range(max(1, count))]
+    sizes = [0] * len(groups)
+    for path in sorted(paths, key=lambda item: (-item.stat().st_size, item.name)):
+        smallest = sizes.index(min(sizes))
+        groups[smallest].append(path.relative_to(PROJECT_ROOT).as_posix())
+        sizes[smallest] += path.stat().st_size
+    return [group for group in groups if group]
+
+
+def _combined(notes: list[str], seconds: float, processes: int) -> str:
+    """pytest's counts of several processes added up, as one pytest would say them."""
+    totals: dict[str, int] = {}
+    for note in notes:
+        for number, word in _COUNT.findall(note):
+            word = {"error": "errors", "warning": "warnings"}.get(word, word)
+            totals[word] = totals.get(word, 0) + int(number)
+    counts = ", ".join(f"{totals[word]} {word[:-1] if totals[word] == 1 and word in ('errors', 'warnings') else word}"
+                       for word in _COUNT_ORDER if totals.get(word))
+    return f"{counts or 'no tests ran'} in {seconds:.2f}s ({processes} processes)"
+
+
+HEARTBEAT_S = 300.0
+"""How often a run in several processes says which are still running."""
+
+
+def _run_processes(step: Step, env: dict[str, str], groups: list[list[str]], extra: list[str]) -> None:
+    """The main suite in one pytest process per group of files, each with its own user data folder."""
+    print(f"\n=== {step.title} in {len(groups)} processes", flush=True)
+    started = time.monotonic()
+    processes, logs, notes, failed = [], [], [], []
+    with tempfile.TemporaryDirectory(prefix="gimap-check-processes-", ignore_cleanup_errors=True) as homes:
+        try:
+            for number, group in enumerate(groups, start=1):
+                home = Path(homes) / f"process-{number}"
+                home.mkdir()
+                log = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace")
+                command = [sys.executable, "-m", "pytest", *group, *extra]
+                print(f"> process {number}: {len(group)} files", flush=True)
+                processes.append(subprocess.Popen(
+                    command, cwd=PROJECT_ROOT, env=dict(env, GIMAP_HOME=str(home)), stdout=log,
+                    stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                ))
+                logs.append(log)
+            pending = list(range(len(processes)))
+            heartbeat = started + HEARTBEAT_S
+            while pending:
+                for index in list(pending):
+                    code = processes[index].poll()
+                    if code is None:
+                        continue
+                    pending.remove(index)
+                    logs[index].seek(0)
+                    lines = logs[index].read().splitlines(keepends=True)
+                    print(f"\n--- process {index + 1} of {len(processes)}: exit {code} after "
+                          f"{_duration(time.monotonic() - started)}", flush=True)
+                    sys.stdout.writelines(lines)
+                    sys.stdout.flush()
+                    notes.append(_note([line.rstrip("\n") for line in lines[-40:]]))
+                    if code != 0:
+                        failed.append(f"process {index + 1} exit {code}")
+                if pending and time.monotonic() >= heartbeat:
+                    names = ", ".join(str(index + 1) for index in pending)
+                    print(f"... {_duration(time.monotonic() - started)}: still running process(es) {names}", flush=True)
+                    heartbeat += HEARTBEAT_S
+                if pending:
+                    time.sleep(1.0)
+        except KeyboardInterrupt:
+            for process in processes:
+                process.kill()
+            for process in processes:
+                process.wait()
+            step.seconds = time.monotonic() - started
+            step.status, step.note = "interrupted", "stopped with Ctrl+C"
+            raise
+        finally:
+            for log in logs:
+                log.close()
+    step.seconds = time.monotonic() - started
+    step.status = "passed" if not failed else "failed (" + "; ".join(failed) + ")"
+    step.note = _combined(notes, step.seconds, len(processes))
+
+
 def _duration(seconds: float) -> str:
     minutes, seconds = divmod(round(seconds), 60)
     return f"{minutes}m{seconds:02d}s" if minutes else f"{seconds}s"
@@ -185,7 +278,7 @@ def _steps(arguments) -> list[Step]:
     extra = list(arguments.pytest_args)
     suite = [] if _names_tests(extra) else ["tests"]
     steps = [
-        Step("tests", "Main test suite", [python, "-m", "pytest", *suite, *extra]),
+        Step("tests", "Main test suite", [python, "-m", "pytest", *suite, *extra]),  # see _processes
         Step("smoke", "Offscreen smoke", [python, "tools/offscreen_smoke.py"]),
         Step("ruff", "Ruff", [python, "-m", "ruff", "check", "."]),
     ]
@@ -204,6 +297,10 @@ def _arguments(argv=None):
         help=f"leave out a step ({', '.join(STEP_NAMES)}); repeat for more",
     )
     parser.add_argument(
+        "--processes", default="1", metavar="N",
+        help="run the main suite in N pytest processes at once, or 'auto' for one per processor",
+    )
+    parser.add_argument(
         "--research", choices=("auto", "run", "skip"), default="auto",
         help="accepted for older command lines; there are no research tests any more",
     )
@@ -211,7 +308,22 @@ def _arguments(argv=None):
         "pytest_args", nargs="*",
         help="after --: arguments for the main suite's pytest (test paths replace tests/)",
     )
-    return parser.parse_args(argv)
+    arguments = parser.parse_args(argv)
+    if arguments.processes == "auto":
+        arguments.processes = os.cpu_count() or 1
+    elif arguments.processes.isdigit() and int(arguments.processes) >= 1:
+        arguments.processes = int(arguments.processes)
+    else:
+        parser.error("--processes takes a whole number of at least 1, or 'auto'")
+    return arguments
+
+
+def _processes(arguments) -> list[list[str]]:
+    """The groups of test files when the main suite runs in several processes, else none."""
+    if arguments.processes <= 1 or _names_tests(list(arguments.pytest_args)):
+        return []
+    groups = _groups(sorted((PROJECT_ROOT / "tests").glob("test_*.py")), arguments.processes)
+    return groups if len(groups) > 1 else []
 
 
 def main(argv=None) -> int:
@@ -229,8 +341,13 @@ def main(argv=None) -> int:
     with home as home_path:
         env.setdefault("GIMAP_HOME", home_path)
         try:
+            groups = _processes(arguments)
             for step in steps:
-                if not step.skip_reason:
+                if step.skip_reason:
+                    continue
+                if step.key == "tests" and groups:
+                    _run_processes(step, env, groups, list(arguments.pytest_args))
+                else:
                     _run(step, env)
         except KeyboardInterrupt:
             _summary(steps)

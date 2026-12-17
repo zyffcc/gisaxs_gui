@@ -26,7 +26,8 @@ jobs:
         python: ['3.10', '3.11']
     runs-on: ${{ matrix.os }}
     # Linux runs from source only (no portable package), and like the other two it must pass.
-    timeout-minutes: 120
+    # The suite takes about four hours in one process on these runners; one process per core brings it near one.
+    timeout-minutes: 180
     env:
       QT_QPA_PLATFORM: offscreen
       PYTEST_ADDOPTS: -rs
@@ -59,7 +60,7 @@ jobs:
         run: python tools/check_wheel.py
       - name: Check application
         if: github.event_name != 'workflow_dispatch' || inputs.check_scope == 'full'
-        run: python tools/check.py --research skip
+        run: python tools/check.py --research skip --processes auto
       - name: Check release regressions
         if: github.event_name == 'workflow_dispatch' && inputs.check_scope == 'release-regression'
         run: python tools/check.py --research skip -- tests/test_help_code.py tests/test_release_help_menu.py tests/test_release_packaging_list.py tests/test_release_zip.py tests/test_nexus_layout.py tests/test_nexus_followups.py tests/test_nexus_reading.py tests/test_nxcansas.py tests/test_predict_regression.py tests/test_converted_frames_invalid_pixels.py tests/test_analyze_nexus_sources.py tests/test_release2_calibration_files.py tests/test_release_readiness.py

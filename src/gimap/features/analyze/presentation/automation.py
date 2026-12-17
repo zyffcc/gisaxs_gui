@@ -587,12 +587,14 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
         finite = shown[np.isfinite(shown)]
         levels = np.percentile(finite, (1.0, 99.7)) if finite.size else (None, None)
         inches = max_size / 100.0
-        figure = Figure(figsize=(inches, inches * 0.8), dpi=100, constrained_layout=True)
+        # q∥ and qz in the same unit on the same scale (a ring stays round); "compressed" places the colour bar and
+        # labels for the box drawn (shared.figures.publication_figure).
+        figure = Figure(figsize=(inches, inches * 0.8), dpi=100, layout="compressed")
         FigureCanvasAgg(figure)
         axes = figure.add_subplot()
         (q0, q1), (z0, z1) = rsm.q_parallel_range, rsm.qz_range
         artist = axes.imshow(
-            shown, extent=(q0, q1, z0, z1), origin="upper", aspect="auto",
+            shown, extent=(q0, q1, z0, z1), origin="upper", aspect="equal",
             vmin=levels[0], vmax=levels[1], cmap="viridis",
         )
         figure.colorbar(artist, ax=axes, label="log₁₀ I")

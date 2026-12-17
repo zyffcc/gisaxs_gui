@@ -10,6 +10,7 @@ sentence), no row numbers. ``peak_rows`` keeps the full words of every cell; the
 
 from __future__ import annotations
 
+import math
 from typing import Optional
 
 from PyQt5.QtCore import QEvent, QObject, Qt
@@ -30,7 +31,8 @@ from .guided_words import words
 PEAK_COLUMNS = (
     ("q (Å⁻¹)", "Where the peak is: the centre of a Gaussian fitted on a local linear background to the "
                 "radial I(q) of the whole detector (all χ)."),
-    ("d (Å)", "The lattice spacing of this reflection: d = 2π / q."),
+    ("d (Å)", "The lattice spacing of this reflection: d = 2π / q. Each value's tooltip gives 2θ for Cu Kα, to "
+              "compare with a laboratory diffractogram."),
     ("FWHM (Å⁻¹)", "The width of the fitted peak (full width at half maximum). It includes the instrument's "
                    "broadening."),
     ("trust", "✓ means no peak warnings. Hover over ⚠ or select the peak and open Fit details to see what to check."),
@@ -49,6 +51,9 @@ PEAK_HEADERS = ("q", "d", "FWHM", "trust", "L", "OOP/IP")
 ``PEAK_LEGEND`` the units under the table (with units in the headers the table is wider than the Results tab)."""
 PEAK_NUMBERS = (0, 1, 2, 4)
 """Columns of the peak table that hold numbers (right-aligned)."""
+CU_KALPHA_A = 1.5406
+"""Cu Kα₁ wavelength (Å) of most laboratory diffractometers: 2θ = 2 asin(λ / 2d)."""
+CU_TWO_THETA = "2θ = {two_theta}° for Cu Kα (λ = 1.5406 Å)"
 ASSIGNMENT_COLUMNS = (
     ("phase", "The phase of the nearest reflection within max(3 σ(q0), FWHM/2), from the phases given (Analyze ▸ "
               "Phases). ? marks an assignment to a phase without symmetry operations (positions only): tentative."),
@@ -172,12 +177,23 @@ def peak_cells(peaks: list[dict]) -> list[list]:
         size, size_note = full[4]
         words, sentence = full[5]
         cells.append([
-            full[0], full[1], full[2],
+            full[0], (full[1], cu_two_theta(peak.get("d_A"))), full[2],
             (short, _joined(verdict, why), "warning" if why else "success"),
             (size, size_note),
             (compact_orientation(str(peak.get("orientation") or "")), _joined(words, sentence)),
         ])
     return cells
+
+
+def cu_two_theta(d_angstrom) -> str:
+    """2θ of the spacing ``d_angstrom`` for Cu Kα (empty when d is missing or shorter than λ/2)."""
+    try:
+        ratio = CU_KALPHA_A / (2.0 * float(d_angstrom))
+    except (TypeError, ValueError, ZeroDivisionError):
+        return ""
+    if not 0.0 < ratio <= 1.0:
+        return ""
+    return trf(CU_TWO_THETA, two_theta=f"{2.0 * math.degrees(math.asin(ratio)):.2f}")
 
 
 def assigned(peaks: list[dict]) -> bool:

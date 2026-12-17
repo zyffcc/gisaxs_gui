@@ -7,6 +7,10 @@ on:
         type: choice
         options: [all, windows, apple-silicon, intel-mac]
         default: all
+      draft_release:
+        description: Tag name of a draft GitHub release whose target is this commit, to attach the packages to (empty to check only)
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -90,6 +94,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $python (Join-Path $package 'tools/offscreen_smoke.py')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # A user's first analysis with the packed program: a public GISAXS and GIWAXS frame, read to export.
+          Push-Location $package
+          & $python (Join-Path $package 'tools/packaged_analysis_check.py') --data (Join-Path $env:GITHUB_WORKSPACE 'tests/data/external') --out (Join-Path $env:RUNNER_TEMP 'packaged-analysis')
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code -ne 0) { exit $code }
       - name: Build macOS package
         if: runner.os == 'macOS'
         shell: bash -el {0}
@@ -117,7 +127,7 @@ jobs:
           with log_path.open('w') as log:
               process = subprocess.Popen([str(package / 'Start_GIMaP.command')], env=env, stdout=log, stderr=subprocess.STDOUT)
               try:
-                  deadline = time.monotonic() + 240
+                  deadline = time.monotonic() + 900  # the first launch unpacks the whole runtime (about 4 min here)
                   while time.monotonic() < deadline:
                       text = log_path.read_text()
                       if 'Feature runtimes started' in text:
@@ -135,5 +145,65 @@ jobs:
           runtime = home / 'Library/Application Support/GIMaP/runtimes' / build['runtime_sha256']
           env.pop('PYTHONPATH', None); env.pop('PYTHONHOME', None)
           subprocess.run([str(runtime / 'bin/python'), str(package / 'app/tools/offscreen_smoke.py')], env=env, check=True, timeout=90)
+          # A user's first analysis with the packed program: a public GISAXS and GIWAXS frame, read to export.
+          subprocess.run([str(runtime / 'bin/python'), str(package / 'app/tools/packaged_analysis_check.py'),
+                          '--data', str(Path(os.environ['GITHUB_WORKSPACE']) / 'tests/data/external'),
+                          '--out', str(base / 'packaged-analysis')], cwd=package / 'app', env=env, check=True, timeout=1800)
           print(json.dumps(build, indent=2))
           PY
+      - name: Keep the release files
+        if: inputs.draft_release != ''
+        shell: bash -el {0}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/gimap/shared/version.py)"
+          case "${{ matrix.os }}" in
+            windows-*) platform=windows-x64 ;;
+            macos-15) platform=macos-arm64 ;;
+            *) platform=macos-x86_64 ;;
+          esac
+          mkdir -p keep
+          if [ "$RUNNER_OS" = Windows ]; then
+            # The files to upload are those SHA256SUMS.txt lists: the ZIP, or its parts and the two installers.
+            awk '{print $2}' release/SHA256SUMS.txt | tr -d '\r' | while read -r name; do cp "release/$name" keep/; done
+          else
+            cp release/GIMaP-*-macos-*-portable.zip keep/
+          fi
+          conda run -n gimap-release python -m pip freeze > "keep/GIMaP-$version-$platform-pip-freeze.txt"
+          conda list -n gimap-release --explicit > "keep/GIMaP-$version-$platform-conda-explicit.txt"
+          ls -l keep
+      - uses: actions/upload-artifact@v4
+        if: inputs.draft_release != ''
+        with:
+          name: release-${{ matrix.os }}
+          path: keep/
+          retention-days: 7
+          compression-level: 0
+  attach:
+    # Only after every platform passed its checks; the release stays a draft for its owner to publish.
+    needs: package
+    if: inputs.draft_release != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: dist
+      - name: Attach the packages to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.draft_release }}
+        run: |
+          set -euo pipefail
+          state="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish --jq '"\(.isDraft) \(.targetCommitish)"')"
+          if [ "$state" != "true $GITHUB_SHA" ]; then
+            echo "$TAG must be a draft release whose target is $GITHUB_SHA (found: $state)"; exit 1
+          fi
+          cd dist
+          sha256sum -- * > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt .
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" -- * --clobber --repo "$GITHUB_REPOSITORY"

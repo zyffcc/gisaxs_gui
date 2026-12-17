@@ -116,9 +116,12 @@ class WorkspaceMixin:
     _run_pipeline: Optional[Callable[[], None]] = None
 
     def _connect_workspace(self) -> None:
+        from ..model_free_panel import ModelFreePanel
         from .results_state import ResultsPrompt
 
         self.results_prompt = ResultsPrompt(self)
+        self.model_free_panel = ModelFreePanel(self)  # SAXS in transmission: R_g, Porod, 2π/q*, invariant
+        self.add_result_panel(self.model_free_panel)
         self._overlay = None  # "mask", "sources" or None
         self._only_source: Optional[tuple[str, int]] = None
         self._plot_keys: dict[str, list[str]] = {"top": [], "bottom": []}

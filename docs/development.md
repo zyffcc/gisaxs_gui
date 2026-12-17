@@ -96,13 +96,20 @@ Options:
 python tools/check.py --skip tests              # smoke and ruff only (seconds)
 python tools/check.py -- -x -k analyze          # arguments after -- go to the main suite's pytest
 python tools/check.py -- tests/test_ui_source_of_truth.py   # test paths replace tests/
+python tools/check.py --processes auto          # the main suite in one pytest process per processor
 ```
 
 An option's value (`-k tests`, `--deselect tests/test_x.py::t`) is not a test path,
 so `tests/` still runs.
 
-Times on the development machine (2026-10-06): main suite 14–15 minutes
-(about 1,380 tests), smoke about 7 s, ruff under 1 s.
+`--processes N` splits the test files by size into N groups, each run by its own pytest with its own temporary
+`GIMAP_HOME`; each output is printed when its process ends, a line every five minutes names those still running,
+and the summary adds up the counts. The desktop CI uses `--processes auto`: in one process the suite takes about
+four hours on GitHub's runners. Timing tests can fail when the computer is busier than its processors allow; then
+use fewer processes.
+
+Times on the development machine (2026-12-17): main suite about 26 minutes in six processes (about 5,700 tests),
+smoke about 3 s, ruff under 1 s.
 
 When the output goes to a file or a pipe (a log, an agent), `check.py` writes UTF-8
 so that units such as `Å⁻¹` survive; set `PYTHONIOENCODING` to choose another encoding.
@@ -222,9 +229,9 @@ Zenodo DOI and paper submission, is [docs/releasing.md](releasing.md).
   converted line endings, and Git does not notice it: `tools/update_source.ps1` writes them again. The fit1d kit
   (`utils/gisaxs1d_gui_kit/`, about 62 MB), its release check `tools/list_fit1d_release_files.py` and the dependency
   `threadpoolctl` were removed in 0.2.0: Fitting has one network method, Predict parameters.
-- 0.2.0 is a pre-release: `PRE_RELEASE` in `src/gimap/shared/version.py` (the About box), `README.md`, the
-  manual (introduction, Known limitations, FAQ, Version and Contact) and `CHANGELOG.md` say so. Change them
-  together when a version is released as final (see [releasing.md](releasing.md)).
+- 0.2.0 is a release (`PRE_RELEASE = False` in `src/gimap/shared/version.py`, the About box). For a later
+  pre-release, `PRE_RELEASE`, `README.md`, the manual (introduction, Known limitations, FAQ, Version and Contact)
+  and `CHANGELOG.md` say so together (see [releasing.md](releasing.md)).
 
 - Research and personal folders (`research/`, `_handoff/`, `validation/`) stay forbidden in the package without
   exception; the builder does not install dependencies or modify the environment.

@@ -47,6 +47,11 @@ COVERAGE_WARNING = "f lies between {low} and {high} (systematic range): the meas
 RANDOM_INCLUDED = "The range includes 0: a random orientation is not excluded."
 """Said after a range of f that crosses zero: it does not tell along the normal from in the plane."""
 RANGE_WIDTH = 0.05
+FILLED_SHARE = 0.05
+SHOWN_SHARE = 0.005
+"""A fill below this share of rDoC is not mentioned beside the value."""
+"""A relative crystallinity whose unmeasured part, filled by the pole fit, is at least this share of it is given as a
+range (Physics and Methods 7.13)."""
 """Systematic ranges of f wider than this give f as the range instead of a value (Physics and Methods 7.7)."""
 
 
@@ -69,6 +74,52 @@ def coverage_warning(systematics, format_text=str.format):
     low, high = range_ends(limits)
     text = format_text(COVERAGE_WARNING, low=low, high=high)
     return text + (" " + format_text(RANDOM_INCLUDED) if limits[0] < 0.0 < limits[1] else "")
+
+
+CRYSTALLINITY = "Relative crystallinity (rDoC) = {value} (counting statistics)"
+"""∫ (I − b) sin χ dχ of the ring over 0–90° with the unmeasured χ filled by the pole fit (Physics and Methods 7.13)."""
+CRYSTALLINITY_FILLED = ("Relative crystallinity (rDoC) = {value} (counting statistics; the pole fit fills {share} of it at "
+                        "|χ| {missing}°, where nothing is measured)")
+CRYSTALLINITY_RANGE = ("Relative crystallinity (rDoC) {low} from the measured χ — compare this value between frames of the "
+                       "same αi. The pole fit, extrapolated into |χ| {missing}° where nothing is measured, makes it about "
+                       "{high}, of which {share} depends on the model")
+CRYSTALLINITY_LOWER = ("Relative crystallinity (rDoC) at least {low} from the measured χ — compare this value between "
+                       "frames of the same αi: the pole fit is not determined, so |χ| {missing}° is not included")
+CRYSTALLINITY_NOTE = ("rDoC is the ring's background-subtracted intensity integrated over its q band and over χ "
+                      "(intensity units × Å⁻¹ × rad). Divide it by the same reflection's rDoC in a reference frame (for "
+                      "example the film before annealing) of the same film thickness, αi, exposure and corrections. "
+                      "Intensity that moves into the unmeasured χ near the film normal is not in the measured value.")
+
+
+def _missing_text(intervals) -> str:
+    return ", ".join(f"{low:g}–{high:g}" for low, high in intervals or ()) or "—"
+
+
+def _share_text(share: float) -> str:
+    percent = 100.0 * share
+    return f"{percent:.1f} %" if percent < 10 else f"{percent:.0f} %"
+
+
+def crystallinity_text(record, format_text=str.format) -> str:
+    """The relative crystallinity of a pole-figure record (``PoleFit.relative_crystallinity``) in one sentence: the
+    value when the fit fills less than ``FILLED_SHARE`` of it (with that share), a range when more (the measured end
+    to compare between frames), the measured part as a lower bound without a fit."""
+    if not record or record.get("measured") is None:
+        return ""
+    measured, error, filled = record["measured"], record.get("measured_err"), record.get("filled")
+    missing = _missing_text(record.get("unmeasured_deg"))
+    if filled is None:
+        if not record.get("unmeasured_deg"):
+            return format_text(CRYSTALLINITY, value=format_number(measured, error))
+        return format_text(CRYSTALLINITY_LOWER, low=format_number(measured), missing=missing)
+    share = record.get("filled_share") or 0.0
+    if share < FILLED_SHARE:
+        if share < SHOWN_SHARE or not record.get("unmeasured_deg"):
+            return format_text(CRYSTALLINITY, value=format_number(filled, error))
+        return format_text(CRYSTALLINITY_FILLED, value=format_number(filled, error), share=_share_text(share),
+                           missing=missing)
+    return format_text(CRYSTALLINITY_RANGE, low=format_number(measured, error), high=format_number(filled),
+                       share=_share_text(share), missing=missing)
 
 
 def orientation_notes(settings, systematics, format_text=str.format):

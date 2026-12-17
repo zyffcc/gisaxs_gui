@@ -5,8 +5,7 @@ detector frames into calibrated curves (I(q), I(qy), I(χ)), finds peaks, orient
 fits particle models to 1D curves, follows in-situ series and compares runs. Every curve keeps a
 record of where it came from and with which settings.
 
-This manual describes version 0.2.0, a pre-release. Treat it as beta scientific software and check
-results that matter. The workspaces (Analyze, Fitting, Compare, Sputter) are for daily work; Sputter
+This manual describes version 0.2.0. The workspaces (Analyze, Fitting, Compare, Sputter) are for daily work; Sputter
 runs an analysis package that comes with GIMaP (chapter 8). The Labs pages and 1D Predict are
 experimental. **Help ▸ About GIMaP** shows the version you are running. `CHANGELOG.md` in the program
 folder lists the changes since 0.0.2 and the known limitations; chapter 13 collects the limitations.
@@ -122,7 +121,8 @@ list below it counts points to look at, not peaks.
 Below it, one row per answer: **Peaks**, **Phases**, each analysed ring (its f and its pole fit) and the
 incidence angle. A ✓ marks a determined value, a ≈ a range or an answer with a part missing, a ! a value to check,
 a — a value not available; hover over a row for the details. **To check (n)** lists each point of *Needs attention*, with what to do next under it (*Next: …*).
-The **trust** column of the peak table sits next to q. A ✓ means there are no peak warnings. Hover over ⚠ for the reasons, or select the peak and
+In the peak table, hover over a d value for its 2θ with Cu Kα (λ = 1.5406 Å), to compare with a laboratory
+diffractogram. The **trust** column follows FWHM. A ✓ means there are no peak warnings. Hover over ⚠ for the reasons, or select the peak and
 open **Fit details**. A clear peak can still have a poor Gaussian fit. Check its shape before
 using the width or the size derived from it.
 
@@ -466,8 +466,8 @@ shows a word such as *Required*, *Optional* or *auto* is empty: click it and typ
 
 Choose the package for **Apple Silicon (arm64)** or **Intel (x86_64)**; no Python installation is
 needed. Extract the ZIP, then double-click `Start_GIMaP.command`. The first launch verifies and unpacks
-its Python runtime into `~/Library/Application Support/GIMaP/runtimes/`; the Terminal window shows the
-preparation and any launch errors. Later launches reuse that runtime. Keep the launcher, `app/` and
+its Python runtime into `~/Library/Application Support/GIMaP/runtimes/`, which takes a few minutes; the Terminal
+window shows the preparation and any launch errors. Later launches reuse that runtime. Keep the launcher, `app/` and
 `runtime.tar.gz` together. The package is not signed, so macOS refuses the first double-click. For a
 download you trust, close that message, open System Settings ▸ Privacy & Security, press **Open Anyway** beside
 `Start_GIMaP.command` near the bottom, and confirm with your password; later starts open directly. Do not turn
@@ -2078,6 +2078,25 @@ azimuth range. With only the whole-ring I(q) shown in the upper plot, the readou
 the nearest bin: its q, mean intensity and pixel count. A bin position is a grid position, not a fitted
 peak centre.
 
+**Numbers without a model (SAXS).** In **SAXS** transmission mode the right-hand **Results** tab opens with
+**Without a model: full-ring I(q)**: four numbers of the full-ring curve that need no particle model, recomputed
+whenever the frame or a setting changes. The line under the title names the file, the unit of I and the q range.
+
+| Row | What it is | When it is not determined |
+|---|---|---|
+| **Radius of gyration R_g** | Guinier fit of ln I against q² at low q, in nm; the tooltip gives the window and R = 1.29 R_g for homogeneous spheres | I rises with q at low q (particles interfere, or the beam-stop edge is not masked); the particles are too large for the lowest q; ln I against q² is curved (a broad size distribution) |
+| **Porod exponent p** | The slope of the high-q points, with what it usually means (4 smooth sharp interfaces, 3–4 rough, 2–3 a mass fractal …); a range when the slope still changes | Peaks inside the high-q range, the background dominating, or a slope that does not settle |
+| **Characteristic length 2π/q*** | The length of the most prominent peak of I, ± half a bin. When the Lorentz-corrected I·q² peaks elsewhere, its peak gives the long period of layers too. Three or more peaks at 1:2:3 … are the orders of a stack of layers: d comes from all of them, and R_g and p *do not apply* | No peak; a peak that belongs to the shape of the particles is said to be one, not a spacing |
+| **Invariant Q** | ∫ I q² dq over the measured q only, not extrapolated, ± from counting statistics: compare it only between frames of the same set-up, thickness and corrections, with the beam-stop edge and shadows masked | Too few points |
+
+A number that is not determined says why, and the muted line under it says what to do next (mask the beam stop, a
+longer or shorter distance, **Send to Fitting** to fit a model). **Plots** shows the curve as a Guinier plot, on
+log–log axes or as I·q², with the fitted line of a determined R_g or p. **Save…** writes the rows as `<stem>_model_free.csv` with the
+analysis record (`.json`) beside it. The methods and thresholds are in
+[Physics and Methods 6.12](Physics_Manual.md#612-numbers-of-an-isotropic-curve-without-a-model).
+
+![The numbers without a model of the public silver behenate frame: five orders of a stack of layers](manual_images/en/06e_saxs_numbers.png)
+
 The error bar σ follows **Detector and curve errors**. Automatic mode uses counting errors for raw integer counts
 and pixel scatter for floating-point, dark-subtracted, background-subtracted or mirror-filled frames. You can also
 supply a σ frame. With observed Poisson errors a bin of zero counts receives the error of one count.
@@ -2156,7 +2175,7 @@ If you select a calibration in the bar above the image, choose **Run Analysis** 
 This checks the geometry and updates the curves in transmission mode. If an energy or
 calibration choice is still pending, check **Results** and run again. **Apply and Run Analysis**
 keeps SAXS in transmission mode. **Results** shows the calibration report for the current
-frame when available. Otherwise it opens the current curves. Use **Curves** for the radial profile.
+frame when available, and the numbers without a model of section 5.4. Use **Curves** for the radial profile.
 **Export Curves** saves them and the analysis record.
 
 Opening a frame updates the curves. To find GIWAXS peaks or estimate GISAXS particle sizes,
@@ -3034,11 +3053,24 @@ order and reduced χ². The reduced χ² counts a 2 % systematic error of each 1
 FWHM exceeds 100°. The result gives the reason and leaves that fit's wedge fill out of the measured f range.
 The report also shows any weak |χ| interval excluded next to the exit-angle cut.
 
+**Relative crystallinity (rDoC).** Under the orientation factor f the result gives ∫ (I − b) sin χ dχ of the ring
+over 0–90°, integrated over the ring's q band: how much of this reflection the film diffracts, whatever the
+orientation of its crystallites and the width of the peak. The fit
+fills the missing wedge, and the result says how much of the value it filled. When the fill is 5 % or more (a sharp
+ring along the normal), the result gives the value from the measured χ alone and the filled value; when the fit is
+not determined, the measured part as a lower bound. Between frames of the same αi the measured χ range is the same:
+compare the measured values then, since the filled part depends on the fit. The value is in the frame's intensity
+units × Å⁻¹ × rad: divide it by the same reflection's value in a reference frame of the same film thickness, αi,
+exposure and corrections, for example the film before annealing. A film that turns face-on moves intensity into the
+unmeasured χ near the normal, which the measured value does not see: look at the pole figures of both frames. [Physics and Methods, section
+7.13](Physics_Manual.md#713-relative-degree-of-crystallinity-of-a-ring)
+
 ![The pole figure of the MAPbI₃ ring at 0.997 Å⁻¹ (public P08 frame)](manual_images/en/07b_pole_figure.png)
 
 **Export…** writes the pole figure as CSV (`<frame>_pole_figure.csv`, in
 `gimap_analysis/` next to the data by default) and `<frame>_indexing.json` beside it: the phases (with the CIF and its
-SHA-256), the reflection table, the settings and the fit. The CSV header and JSON record include measured f, f_iso and the scenarios at the systematic limits.
+SHA-256), the reflection table, the settings and the fit. The CSV header and JSON record include measured f, f_iso, the scenarios at the systematic limits and the relative
+crystallinity.
 
 **Crystal orientation (from phase).** Show the phases to be tested in **Phases**. In **Pole Figure**, select
 **Crystal orientation (from phase)** under **Model**, then choose **Fit Crystal Orientation**. GIMaP searches I(q)
@@ -5750,7 +5782,7 @@ that folder, `Start_GIMaP.bat` keeps Matplotlib's font cache in `%LOCALAPPDATA%\
 
 ## 13. Known limitations
 
-Version 0.2.0 is a pre-release. For the assumptions of each method, see [Physics and Methods, chapter 15](Physics_Manual.md#15-what-gimap-does-not-model).
+These are the limitations of version 0.2.0. For the assumptions of each method, see [Physics and Methods, chapter 15](Physics_Manual.md#15-what-gimap-does-not-model).
 
 | Limitation | What to do |
 |---|---|
@@ -5913,7 +5945,7 @@ GIMaP follows the operating system’s display scaling and fits a 1280 × 720 sc
 
 ### 14.11 FAQ
 
-**Is GIMaP production-ready?** Version 0.2.0 is a pre-release. Treat it as beta scientific software and check important results.
+**Is GIMaP production-ready?** The workspaces of version 0.2.0 (Analyze, Fitting, Compare, Sputter) are for daily work; the Labs pages and 1D Predict are experimental. Every number GIMaP reports says its unit, its uncertainty or why it is not determined, and where it came from: check the ones your conclusions rest on.
 
 **Can I use my own trained model?** In 2D Prediction, install a network trained with `tools/ml2d` for this version's model (section 11.1). In SEM Particle Analysis, select a local StarDist model
 folder. Predict parameters uses the network that comes with GIMaP (`tools/ml1d` trains another one). Sputter uses
@@ -5934,7 +5966,7 @@ set with **More options ▸ Save results in** (section 8.2; chapter 12); a resul
 
 ### 14.12 Version and Contact
 
-This manual describes **GIMaP 0.2.0** (pre-release). Check your installed version in **Help ▸ About GIMaP**. The program folder contains `CHANGELOG.md` with changes since 0.0.2, unreleased changes and known limitations.
+This manual describes **GIMaP 0.2.0**. Check your installed version in **Help ▸ About GIMaP**. The program folder contains `CHANGELOG.md` with changes since 0.0.2, unreleased changes and known limitations.
 
 - **Help ▸ Check for Updates…** in a source folder (a Git clone or Download ZIP) shows what is new on GitHub and offers **Update and Restart** (section 2.4). In the portable version and in a copy installed with pip it opens GitHub Releases in your browser: compare the latest version (pre-releases included, newest first) with the version in About, and update as in section 2.4.
 - **Help ▸ How to Cite GIMaP…** displays the reference from `CITATION.cff`, including a DOI if the file supplies one. Use **Copy** or **Copy BibTeX**. Cite the version recorded in `software_version` (chapter 12). If the field is missing, as in older records, check **Help ▸ About GIMaP** (chapter 13).

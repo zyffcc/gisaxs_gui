@@ -141,3 +141,22 @@ def test_peak_review_is_separate_from_selection_for_ring_analysis():
         assert any("0.35" in line and "FWHM" in line for line in result_lines(report))
     finally:
         apply_language(previous)
+
+
+def test_a_peak_spacing_gives_its_cu_kalpha_two_theta_for_laboratory_patterns():
+    """A materials scientist compares a GIWAXS peak with a laboratory (Cu Kα) diffractogram: the d cell says 2θ."""
+    from src.gimap.app.presentation.i18n import apply_language, current_language
+    from src.gimap.features.assistant.presentation.guided_tables import cu_two_theta, peak_cells
+
+    peaks = [{"q": 2.0039, "d_A": 3.1355, "flags": []}, {"q": 1.0, "flags": []}]  # Si(111); a peak without d
+    previous = current_language()
+    try:
+        apply_language("en")
+        text, tip = peak_cells(peaks)[0][1]
+        assert "28.44°" in tip and "Cu Kα" in tip
+        assert peak_cells(peaks)[1][1][1] == ""
+        assert cu_two_theta(0.5) == "" and cu_two_theta(None) == ""  # d shorter than λ/2 has no 2θ
+        apply_language("zh")
+        assert "28.44°" in peak_cells(peaks)[0][1][1] and "下 2θ" in peak_cells(peaks)[0][1][1]
+    finally:
+        apply_language(previous)

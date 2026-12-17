@@ -166,7 +166,58 @@ class PoleFit:
             "herman_isotropic": self.herman_isotropic,
             "background": None if profile is None else profile.background,
             "lorentz_input": None if profile is None else profile.lorentz_input,
+            "relative_crystallinity": self.relative_crystallinity,
         }
+
+    @cached_property
+    def relative_crystallinity(self) -> Optional[dict]:
+        """∫ N(χ) dχ over 0–90° (χ in radians) of the band-mean profile: the relative degree of crystallinity of the
+        ring per Å⁻¹ of its q band (``over_band`` integrates it over the band; Physics and Methods 7.13).
+        ``measured``: the measured bins up to ``chi_max`` (statistical ``measured_err``); ``filled``:
+        that plus the fitted N(χ) in every other bin, when the fit passes its quality criteria (else ``None``);
+        ``filled_share``: the part of ``filled`` that the fit supplies; ``unmeasured_deg``: the bins not measured."""
+        if self.profile is None:
+            return None
+        step = math.radians(float(np.mean(np.diff(self.profile.chi)))) if self.profile.chi.size > 1 else math.radians(1.)
+        keep = self.measured_bins
+        if not keep.any():
+            return None
+        measured = float(np.sum(self.profile.value[keep]) * step)
+        error = float(math.sqrt(np.sum(np.square(self.profile.sigma[keep]))) * step)
+        filled = share = None
+        if self.ok and not self.quality_reasons and self.curve_chi.size:
+            missing = ~keep
+            fill = float(np.sum(np.interp(self.profile.chi[missing], self.curve_chi, self.curve_value)) * step)
+            filled = measured + max(fill, 0.)
+            share = (filled - measured) / filled if filled > 0 else None
+        return {"measured": measured, "measured_err": error, "filled": filled, "filled_share": share,
+                "unmeasured_deg": _intervals(self.profile.chi[~keep]), "chi_max": self.chi_max}
+
+
+def over_band(record: Optional[dict], q_width: float) -> Optional[dict]:
+    """``PoleFit.relative_crystallinity`` integrated over the ring's q band of width ``q_width`` (Å⁻¹): the band mean
+    times its width, so that a band of a fixed multiple of the peak width holds the same share of the peak however
+    sharp it is. ``q_band_inv_A`` keeps the width."""
+    if not record:
+        return record
+    scaled = dict(record)
+    for key in ("measured", "measured_err", "filled"):
+        if scaled.get(key) is not None:
+            scaled[key] = float(scaled[key]) * float(q_width)
+    scaled["q_band_inv_A"] = float(q_width)
+    return scaled
+
+
+def _intervals(chi: np.ndarray) -> list[list[float]]:
+    """Contiguous runs of 1° bin centres as [low edge, high edge] in degrees."""
+    runs: list[list[float]] = []
+    for centre in np.sort(np.asarray(chi, dtype=float)):
+        low, high = centre - 0.5, centre + 0.5
+        if runs and low <= runs[-1][1] + 1e-9:
+            runs[-1][1] = high
+        else:
+            runs.append([low, high])
+    return [[round(a, 3), round(b, 3)] for a, b in runs]
 
 
 def fold_profile(chi_deg, intensity, sigma, background: float = 0.0, *, horizon_chi_deg=None,
@@ -364,4 +415,4 @@ def fit_pole_figure(profile: PoleProfile, model: str = GAUSSIAN, *, chi0_deg: Op
 
 
 __all__ = ["BINS", "GAUSSIAN", "MAIER_SAUPE", "PoleFit", "PoleProfile", "SYSTEMATIC_FLOOR", "fit_pole_figure",
-           "fold_profile"]
+           "fold_profile", "over_band"]

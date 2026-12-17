@@ -274,8 +274,18 @@ class HeadlessSession:
         return self.page.automation().preview_png(max_size, rings=rings)
 
     def close(self) -> None:
+        """Stop the page's work and delete its widgets now. Without an event loop the views ``dispose`` hands to
+        ``deleteLater`` would otherwise live until the interpreter exits, where PyQt's and pyqtgraph's exit
+        clean-up can end the process with a segmentation fault after the results are written."""
+        from PyQt5 import sip
+        from PyQt5.QtCore import QCoreApplication, QEvent
+
+        if sip.isdeleted(self.page):
+            return
         self.page.tasks.wait(60.0)
         self.page.dispose()
+        self.page.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
 
 
 def open_headless_session(

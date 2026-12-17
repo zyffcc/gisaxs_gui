@@ -103,6 +103,19 @@ def test_the_two_images_are_separate_choices() -> None:
     assert choices.needs_map and not BatchChoices(detector_image=True).needs_map
 
 
+def _readout_says(view, text: str, seconds: float = 2.0) -> bool:
+    """Whether the readout shows ``text`` within ``seconds``: it follows the cursor on a short timer, which a busy
+    computer runs late."""
+    import time
+
+    from PyQt5.QtTest import QTest
+
+    deadline = time.monotonic() + seconds
+    while text not in view.readout_label.text() and time.monotonic() < deadline:
+        QTest.qWait(20)
+    return text in view.readout_label.text()
+
+
 def test_a_stationary_cursor_reads_the_new_frame_without_a_mouse_move():
     from PyQt5.QtCore import QPointF
     from PyQt5.QtTest import QTest
@@ -117,11 +130,9 @@ def test_a_stationary_cursor_reads_the_new_frame_without_a_mouse_move():
         QTest.qWait(100)
         point = view.graphics.mapFromScene(view.view_box.mapViewToScene(QPointF(76.5, 52.5)))
         QTest.mouseMove(view.graphics.viewport(), point)
-        QTest.qWait(100)
-        assert "I = 80" in view.readout_label.text()
+        assert _readout_says(view, "I = 80")
         view.set_image(np.full((120, 160), 320.0), keep_view=True)
-        QTest.qWait(80)
-        assert "I = 320" in view.readout_label.text()
+        assert _readout_says(view, "I = 320")
         view.clear()
         assert not view.readout_label.text().strip()
     finally:

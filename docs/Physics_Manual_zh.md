@@ -71,6 +71,7 @@
   - [6.9 带符号切线的两半](#69-带符号切线的两半)
   - [6.10 序列的参考峰校正](#610-序列的参考峰校正)
   - [6.11 透射 SAXS/WAXS](#611-透射-saxswaxs)
+  - [6.12 各向同性曲线的免模型读数](#612-各向同性曲线的免模型读数)
 - [7. GIWAXS 自动分析](#7-giwaxs-自动分析)
   - [7.1 输入：测量技术、帧和约化曲线](#71-输入测量技术帧和约化曲线)
   - [7.2 背景：对 LLS 变换数据做 SNIP](#72-背景对-lls-变换数据做-snip)
@@ -83,6 +84,8 @@
   - [7.9 报告写什么](#79-报告写什么)
   - [7.10 衍射点叠加与物相指认](#710-衍射点叠加与物相指认)
   - [7.11 环的极图及其取向分布](#711-环的极图及其取向分布)
+  - [7.12 利用已指标化峰精修晶胞](#712-利用已指标化峰精修晶胞)
+  - [7.13 环的相对结晶度](#713-环的相对结晶度)
 - [8. GISAXS 自动分析](#8-gisaxs-自动分析)
   - [8.1 Yoneda 带与切线](#81-yoneda-带与切线)
   - [8.2 由镜像对称求光束中心列](#82-由镜像对称求光束中心列)
@@ -1579,6 +1582,46 @@ g = I_target / I_peak            (I 和 σ 乘以 g; q 不变)                  
 
 实现：`src/gimap/features/analyze/domain/transmission.py`, `src/gimap/features/analyze/application/technique.py`
 
+### 6.12 各向同性曲线的免模型读数
+
+在 **SAXS** 模式下，结果（Results）标签给出整环曲线 `radial`（6.11 节）的四个不需要颗粒模型的数。每个数都给出窗口和单位，
+或者标为*未确定*，并给出原因和下一步。帧或其约化改变时会重新计算。数据点按 q 排序；没有 σ 的点用相邻点的离散代替。
+
+```text
+ln I(q) = ln I₀ − q² R_g² / 3                      (对 q² 为直线, q·R_g ≤ 1.3)              (6.20)
+I(q) = A q^−p + B                                  (高 q 段)                                (6.21)
+d = 2π / q*,   L = 2π / q*_L                       (I 和 I·q² 的极大)                       (6.22)
+Q = ∫ I q² dq                                      (只用测量的 q, 梯形积分)                 (6.23)
+```
+
+- **回转半径 R_g（6.20）。** 对 ln I–q² 做加权直线拟合，起点取前 10 个点之一，至少 8 个点，终点满足 q·R_g ≤ 1.3，
+  起点满足 q·R_g ≤ 1.0；二次项低于 3σ 的最宽窗口胜出。以下情况 R_g 未确定：低 q 处 I 随 q 上升（低 q 三分之一内的
+  最高点比最前面几个点高 3σ：颗粒之间的干涉，或束流挡块的边缘）；最前面几个点已经 q·R_g > 1.3（结构大于约
+  1.3/q_min）；或者那里 ln I 对 q² 是弯的（尺寸分布宽或有团聚）。均匀球的半径 R = √(5/3) R_g = 1.29 R_g
+  （Guinier & Fournet, 1955）。
+- **Porod 指数 p（6.21）。** 带常数 B 拟合；已知 R_g 时从 q·R_g = 4 开始，否则取 log q 的上 40 %；窗口至少跨 0.3 个
+  数量级。p 限制在 0.5–6。同一定律再在窗口的上半段（按 log q）拟合一次：两个指数相差超过 0.3 时斜率仍在变化，
+  给出两者构成的范围而不是一个值。以下情况 p 未确定：停在离边界 0.05 以内；窗口内 I 有 3σ 的极大（Bragg 峰，或
+  单一尺寸颗粒的振荡）；窗口下半段 A q^−p 低于 2|B|（背景为主）；或者它的 σ 超过 0.5。p 旁边的文字依据
+  Hammouda (2010)：4 为光滑锐利的界面（Porod, 1951）；3–4 为粗糙界面，D_s = 6 − p；2–3 为质量分形，D_m = p；
+  接近 2 为高斯链或薄片；接近 1 为细棒；大于 4 为渐变界面。
+- **特征长度（6.22）。** I 的峰是 2·⌊N/100⌋ + 1 点滑动平均的局部极大，其显著度（峰高出它与两侧更高峰之间最低点
+  中较高者的高度）至少为该平均值 σ 的 3 倍。q* 取显著度最大的峰；对 Lorentz 校正后的 I·q² 同样处理（Strobl &
+  Schneider, 1980）。位置取过最高测量点及其两个相邻点的抛物线的顶点，± 为分箱宽度的一半。三个或更多位于 n·q₁ 的峰
+  （n ≤ 8，各在 1.5 % 或半个分箱以内），包括第一级和 2–4 级中的至少两个，被认为是层状堆叠的各级峰：用所有峰拟合 q₁
+  （q_n = n q₁），± 取它们相对 n q₁ 的离散；此时 R_g 和 p 若未确定则*不适用*。R_g 已确定时，q·R_g ≥ 1 处 I·q² 的极大
+  是颗粒本身的（Kratky）极大，不给出；q·R_g ≥ 3 处 I 的峰被说明为尺寸相近颗粒形状的峰，而不是间距。
+- **不变量（6.23）。** 在测量的 q 范围内积分并传递计数统计的 σ，不外推到 q = 0 或 q = ∞。单位是 I 的单位乘 Å⁻³；
+  只在装置、厚度和校正都相同的帧之间比较，并且包含曲线上所有没有掩膜的部分（束流挡块边缘、阴影）。
+
+在合成曲线上（q = 0.004–0.35 Å⁻¹，600 个点，极大处 10⁹ 计数），R = 3 和 10 nm 的球的 R_g 误差在 1 % 以内；q⁻⁴ 曲线的
+p 误差在 0.05 以内，q⁻²·³ 曲线在 0.02 以内；R = 50 nm 的球给出*未确定*（结构大于约 33 nm）。在公开的山嵛酸银帧上，
+1:2:3:4:5 五级峰给出 d = 5.653 ± 0.002 nm（按其 `.poni` 的 q 标尺；该 `.poni` 是测试几何，与这张图差 3.3 %，见数据
+README）；R_g 和 p 不适用。**保存…**（Save…）把各行写成
+CSV（`<stem>_model_free.csv`，记录在一行 `#` 中），并在旁边写出分析记录（`.json`）。
+
+实现：`src/gimap/features/analyze/domain/model_free.py`, `src/gimap/features/analyze/application/model_free.py`
+
 ## 7. GIWAXS 自动分析
 
 GIWAXS 自动分析取分析工作区从一帧（或帧之和）约化出的曲线，求出峰位、d 间距、宽度、粗略的面内/面外比较、最强各环的取向分布和 Hermans 取向因子，以及 Scherrer 尺寸。它不需要 AI。它由分析工作区的 **运行自动分析** 启动，同样的工具也服务于命令行（`tools/gimap_agent.py`）和 **用 AI 处理**（Process with AI）。每一步都是固定的规则，所以相同的输入和相同的已保存仪器配置给出相同的数字。每条规则及其理由都写进报告的 *Decisions*（决定）。
@@ -2138,6 +2181,32 @@ q̂ⱼ = 2π √(hⱼᵀ M hⱼ) + Δq₀
 **各向异性应变。** 当一个纤维极点可以确定时，将各参考倒易矢量分解为垂直于纤维轴的 P 和沿轴的 Z，按 q̂ = √[(P/(1+ε∥))² + (Z/(1+εz))²] + Δq₀ 拟合独立实测峰位，采用相同的权重与秩判据。二维斑点的实测方向用于选择对称等价极点。对于扇区 I(q)，角度区间内须只有一种参考极角。面板使用不重叠的面内和面外扇区。固定已指认的极点指数。对方向应变及拟合零点偏移，协方差中加入 G C₀ Gᵀ。G 为重新拟合的参数对各独立 CIF 晶胞参数的导数，包括指向矢及倒易矢量投影的变化；C₀ 由参考参数的已知方差组成。
 
 **序列。** 所选范围和步长作用于独立物理帧。从最接近指标化位置的帧开始向两个方向跟踪各环。以序列工具给出的质心为初值，在原始径向分箱上按强度误差 σ 拟合高斯峰与线性背景。搜索半宽取指标化帧中 2.5 倍 FWHM 与五个采样步距的较大值，并受指标化帧中相邻实测峰之间的中点限制。每帧使用自身的峰位、标准误差和协方差。先以跟踪反射拟合该帧的临时度量和偏移，再根据实测峰宽核对所有可见物相。只有保持原有指认且不与其他反射重叠的反射族进入最终拟合。忽略缺失或未分辨的峰；该帧无法确定晶胞时，图中留空。
+
+### 7.13 环的相对结晶度
+
+一个环的极密度积分正比于向该环衍射的晶粒数，与晶粒取向无关（Baker et al., 2010）。式 7.43 的 N_k 是环的 q 带（宽 Δq，Å⁻¹）
+内的平均值，乘以 Δq 即为在该带上积分的强度。以 1° 分箱（Δχ = π/180）：
+
+```text
+rDoC_meas = Δq Σ_实测 N_k Δχ,   σ(rDoC_meas) = Δq √(Σ_实测 σ(N_k)²) Δχ                                 (7.49)
+rDoC = rDoC_meas + Δq Σ_未测 N_fit(χ_k) Δχ,   s = (rDoC − rDoC_meas) / rDoC                            (7.50)
+```
+
+自动分析（Run Automatic Analysis）的 q 带取径向峰的 ±¾ FWHM（至少两个分箱），无论峰多宽，都包含高斯峰的 92 %，因此退火时变尖的峰
+不会抬高 rDoC；只用带内平均值则会按 1/FWHM 上升。手动选的 q 带须在所比较的每一帧中都包住峰。
+
+实测分箱即极图拟合使用的分箱（第 7.11 节，到 **拟合到 χ** 为止）；N_fit 是第 7.11 节拟合的分布在其余各分箱中心的值，包括缺失楔区。
+背景 b 与第 7.7 节相同。拟合通过质量判据（第 7.11 节）且补全部分 s < 5 % 时，报告 rDoC ± σ(rDoC_meas)，s ≥ 0.5 % 时同时给出 s；
+s ≥ 5 % 时报告 rDoC_meas ± σ(rDoC_meas) 和带 s 的 rDoC，因为补全部分取决于 χ_min 以下的模型；拟合未确定时报告下限 rDoC ≥ rDoC_meas。
+误差来自计数统计，b 与模型视为精确。αi 相同的帧实测的 χ 范围相同，因此无论补全多少，它们的 rDoC_meas 都可以直接比较。
+
+rDoC 的单位是该帧的强度单位乘以 Å⁻¹ 再乘以弧度。它用于比较同一反射在不同帧之间的结晶程度，前提是薄膜厚度、入射角与照射面积、曝光或归一化、
+校正都相同。照射体积、膜内吸收和结构因子没有被除去，所以不同反射之间、或厚度不同的样品之间的比值不是结晶分数之比。织构变化使强度移入薄膜法线附近未测量的 χ 时，这部分强度
+离开 rDoC_meas：结晶时转向 face-on 的薄膜，rDoC_meas 可能下降。
+
+实现：`src/gimap/features/analyze/domain/crystal/pole_figure.py`（`PoleFit.relative_crystallinity`、`over_band`），
+`src/gimap/features/analyze/application/pole_figure.py`（`PoleFigure.relative_crystallinity`），
+`src/gimap/shared/orientation_notes.py`（`crystallinity_text`）
 
 ## 8. GISAXS 自动分析
 
@@ -4873,7 +4942,9 @@ SHA-256 摘要标识内容重要的文件：
 - Gensch, M. et al. (2019). *ACS Appl. Mater. Interfaces*, **11**, 29416. https://doi.org/10.1021/acsami.9b08594
 - Gensch, M. et al. (2021). *ACS Appl. Nano Mater.* **4**, 4245. https://doi.org/10.1021/acsanm.1c00829
 - Golub, G. H. & Pereyra, V. (1973). *SIAM J. Numer. Anal.* **10**, 413–432. https://doi.org/10.1137/0710036
+- Guinier, A. & Fournet, G. (1955). *Small-Angle Scattering of X-rays*. New York: Wiley.
 - Hammersley, A. P. (2016). *J. Appl. Cryst.* **49**, 646–652. https://doi.org/10.1107/S1600576716000455
+- Hammouda, B. (2010). *J. Appl. Cryst.* **43**, 716–719. https://doi.org/10.1107/S0021889810015773
 - Henke, B. L., Gullikson, E. M. & Davis, J. C. (1993). *At. Data Nucl. Data Tables*, **54**, 181–342. https://doi.org/10.1006/adnd.1993.1013
 - Hermans, P. H. & Platzek, P. (1939). *Kolloid-Z.* **88**, 68–72. https://doi.org/10.1007/BF01518890
 - Hexemer, A. & Müller-Buschbaum, P. (2015). *IUCrJ*, **2**, 106–125. https://doi.org/10.1107/S2052252514024178
@@ -4904,6 +4975,7 @@ SHA-256 摘要标识内容重要的文件：
 - Palasantzas, G. (1993). *Phys. Rev. B*, **48**, 14472–14478. https://doi.org/10.1103/PhysRevB.48.14472
 - Parratt, L. G. (1954). *Phys. Rev.* **95**, 359–369. https://doi.org/10.1103/PhysRev.95.359
 - Patterson, A. L. (1939). *Phys. Rev.* **56**, 978–982. https://doi.org/10.1103/PhysRev.56.978
+- Porod, G. (1951). *Kolloid-Z.* **124**, 83–114. https://doi.org/10.1007/BF01512792
 - Pospelov, G., Van Herck, W., Burle, J., Carmona Loaiza, J. M., Durniak, C., Fisher, J. M., Ganeva, M., Yurov, D. & Wuttke, J. (2020). *J. Appl. Cryst.* **53**, 262–276. https://doi.org/10.1107/S1600576719016789
 - Prince, E. (Ed.) (2004). *International Tables for Crystallography*, Vol. C, *Mathematical, Physical and Chemical Tables*, 3rd ed. Dordrecht: Kluwer.
 - Renaud, G., Lazzari, R. & Leroy, F. (2009). *Surf. Sci. Rep.* **64**, 255–380. https://doi.org/10.1016/j.surfrep.2009.07.002
@@ -4920,6 +4992,7 @@ SHA-256 摘要标识内容重要的文件：
 - Sinha, S. K., Sirota, E. B., Garoff, S. & Stanley, H. B. (1988). *Phys. Rev. B*, **38**, 2297–2311. https://doi.org/10.1103/PhysRevB.38.2297
 - Smilgies, D.-M. (2009). *J. Appl. Cryst.* **42**, 1030–1034. https://doi.org/10.1107/S0021889809040126
 - Storn, R. & Price, K. (1997). *J. Glob. Optim.* **11**, 341–359. https://doi.org/10.1023/A:1008202821328
+- Strobl, G. R. & Schneider, M. (1980). *J. Polym. Sci. Polym. Phys. Ed.* **18**, 1343–1359. https://doi.org/10.1002/pol.1980.180180614
 - Teixeira, J. (1988). *J. Appl. Cryst.* **21**, 781–785. https://doi.org/10.1107/S0021889888000263
 - Teubner, M. & Strey, R. (1987). *J. Chem. Phys.* **87**, 3195–3200. https://doi.org/10.1063/1.453006
 - Theil, H. (1950). *Proc. K. Ned. Akad. Wet.* **53**, 386–392, 521–525, 1397–1412.
