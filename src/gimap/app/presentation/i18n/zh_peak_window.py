@@ -16,6 +16,35 @@ PEAK_WINDOW_ZH = {
     "it with a shorter exposure or an attenuator":
         "其下有 {n} 个饱和像素：峰高和面积偏小，FWHM 偏宽（L 偏小）；请用更短的曝光或加衰减片重测",
     "Xc too small: the top of a peak is saturated": "Xc 偏小：有峰的峰顶饱和",
+    "Widths of orders {orders} (d = {d} nm) grow with q like strain (Williamson–Hall): L₀ = {size}, ε = {strain}":
+        "{orders} 级衍射峰（d = {d} nm）的宽度随 q 增大，符合应变展宽（Williamson–Hall）：L₀ = {size}，ε = {strain}",
+    "Widths of orders {orders} (d = {d} nm) grow with the square of the order (paracrystal): L₀ = {size}, g = {g}":
+        "{orders} 级衍射峰（d = {d} nm）的宽度随级数的平方增大，符合仲晶无序（paracrystal）：L₀ = {size}，g = {g}",
+    "Widths of orders {orders} (d = {d} nm) grow with the order; strain (Williamson–Hall: L₀ = {wh_size}, "
+    "ε = {strain}) and a spread of the spacing (paracrystal: L₀ = {pc_size}, g = {g}) fit them alike: {why}":
+        "{orders} 级衍射峰（d = {d} nm）的宽度随级数增大；应变（Williamson–Hall：L₀ = {wh_size}，ε = {strain}）"
+        "和间距的分散（仲晶：L₀ = {pc_size}，g = {g}）同样符合：{why}",
+    "Widths of orders {orders} (d = {d} nm) scatter about both lines more than their errors allow, so neither set of "
+    "values is reliable (Williamson–Hall: L₀ = {wh_size}, ε = {strain}; paracrystal: L₀ = {pc_size}, g = {g}): check "
+    "the fit of each peak":
+        "{orders} 级衍射峰（d = {d} nm）的宽度在两条直线周围的分散都超出其误差，两组数值都不可靠（Williamson–Hall："
+        "L₀ = {wh_size}，ε = {strain}；仲晶：L₀ = {pc_size}，g = {g}）：请检查每个峰的拟合",
+    "Widths of orders {orders} (d = {d} nm) do not grow with the order beyond their errors: the size alone broadens "
+    "them, L₀ = {size}":
+        "{orders} 级衍射峰（d = {d} nm）的宽度不随级数增大（在误差范围内）：只有尺寸展宽，L₀ = {size}",
+    "the instrument's width is not given: L₀ is a lower bound": "未给出仪器宽度：L₀ 是下限",
+    "the beam footprint is not removed: it widens the higher orders too, so ε and g are upper bounds (give Beam height "
+    "and Sample length to remove it)":
+        "未扣除光斑足迹：它也会展宽高级峰，因此 ε 和 g 是上限（给出光束高度和样品长度即可扣除）",
+    "the beam footprint is not removed: it widens the higher orders too, so ε and g are upper bounds":
+        "未扣除光斑足迹：它也会展宽高级峰，因此 ε 和 g 是上限",
+    "the beam footprint is not removed: it widens every order, so L₀ is a lower bound (give Beam height and Sample "
+    "length to remove it)":
+        "未扣除光斑足迹：它会展宽每一级峰，因此 L₀ 是下限（给出光束高度和样品长度即可扣除）",
+    "the beam footprint is not removed: it widens every order, so L₀ is a lower bound":
+        "未扣除光斑足迹：它会展宽每一级峰，因此 L₀ 是下限",
+    "three orders cannot tell them apart": "三级峰无法区分两者",
+    "their χ² differ by less than 4": "两者的 χ² 相差小于 4",
     "This frame has no I(q) curve to fit.": "这一帧没有可拟合的 I(q) 曲线。",
     "Peak": "峰号",
     "Area": "面积",

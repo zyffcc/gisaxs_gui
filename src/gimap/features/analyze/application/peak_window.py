@@ -18,7 +18,7 @@ import numpy as np
 from src.gimap.shared.crystallite_size import DEFAULT_SHAPE_FACTOR, Footprint
 from src.gimap.shared.version import SOFTWARE
 
-from ..domain import GISAXS, q_from_two_theta
+from ..domain import GISAXS, GIWAXS, q_from_two_theta
 from ....shared.mesophase import ATOMIC, FEW_MAXIMA, Structure, structure
 from ..domain.peak_fit import PSEUDO_VOIGT
 from ..domain.peak_window import (
@@ -34,6 +34,7 @@ from ..domain.peak_window import (
     fit_window,
 )
 from .models import FrameAnalysis
+from .peak_window_orders import orders_record
 from .peak_window_footprint import (
     FOOTPRINT_NOT_REMOVED,
     SENSITIVITY,
@@ -90,6 +91,8 @@ class WindowCurve:
     incidence_deg: float = math.nan
     lateral: bool = False
     """A GISAXS cut along qy: in-plane spacings; no halo, no footprint, L the lateral coherence length."""
+    grazing: bool = False
+    """From a frame at grazing incidence (GISAXS, GIWAXS): the beam footprint widens its peaks."""
 
 
 def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
@@ -119,7 +122,7 @@ def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
             q = q_from_two_theta(q, analysis.geometry.wavelength_angstrom)
         sigma = None if curve.sigma is None else np.asarray(curve.sigma, dtype=float)
         curves.append(WindowCurve(curve.key, str(curve.title), q, np.asarray(curve.intensity, dtype=float), sigma,
-                                  source, **known, lateral=lateral))
+                                  source, **known, lateral=lateral, grazing=reduction.kind in (GISAXS, GIWAXS)))
     return curves
 
 
@@ -274,6 +277,11 @@ class WindowResult:
     """The footprint as removed (``footprint_record``), or why it was not; empty when none is given."""
     lateral: bool = False
     """Fitted on a GISAXS cut along qy: in-plane spacings, L the lateral coherence length."""
+    grazing: bool = False
+    """Fitted on a curve of a frame at grazing incidence (``WindowCurve.grazing``)."""
+    convolved: str = ""
+    """What every peak was fitted convolved with (``footprint``, ``footprint and instrument``; empty: nothing), so
+    that its FWHM is its own."""
 
     @property
     def footprint_note(self) -> str:
@@ -317,6 +325,9 @@ class WindowResult:
             record["structure"] = {**self.structure.record(), **({"note": IN_PLANE} if self.lateral else {})}
         if self.lateral:
             record["size_is"] = "lateral coherence length 2πK/FWHM(qy) (a lower bound without the instrument's width)"
+        orders = orders_record(self)
+        if orders:
+            record["orders"] = orders
         if fit.halo is not None:
             record["halo"] = {key: value for key, value in vars(fit.halo).items()}
             record["crystallinity"] = {
@@ -395,7 +406,7 @@ def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Option
     step = float(np.median(np.diff(fit.x))) if fit.x.size > 1 else math.nan
     rows = _rows(fit, setup, step, convolved, variants) if fit.ok else ()
     return WindowResult(setup, fit, rows, f"{curve.source}, {curve.title}", footprint_record(curve, setup, why),
-                        lateral=bool(curve.lateral))
+                        lateral=bool(curve.lateral), grazing=bool(curve.grazing), convolved=convolved)
 
 
 TABLE_COLUMNS = ("peak", "q (1/A)", "q err (1/A)", "d (A)", "d err (A)", "FWHM (1/A)", "FWHM err (1/A)", "area",

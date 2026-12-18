@@ -107,6 +107,9 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   file or a SPEC file (choosing the scan in a list), with its clock column, its point numbers, or — when it has as many
   points as there are frames — the order of its points; counters such as the ion chambers and the ring current are
   offered like any logged quantity (User Manual 5.6; *Physics and Methods* 11.15).
+- **The widths of a series of orders tell size from strain or disorder.** When Fit Peaks in a Window fits three or
+  more orders of one spacing, a line under the table gives the Williamson–Hall strain or the paracrystal g with the
+  coherent thickness L₀, or says that the size alone broadens them (User Manual 5.4; *Physics and Methods* 7.14).
 - **A peak with saturated pixels under it says so.** Fit Peaks in a Window, its batch fit and the peak traces of
   Series say how many saturated pixels lie under a peak, or which frames have them in the window, since its height
   and area are then too small and its width too large (User Manual 5.4, 5.6; *Physics and Methods* 7.14).

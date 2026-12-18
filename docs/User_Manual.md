@@ -2185,6 +2185,15 @@ amorphous curve. When no peak stands above 3 × its error, Xc is close to 0 and 
 detected (Xc < … at 95 %)*. Under a Gaussian halo a peak is at most 0.6 × **At least** wide; for broader peaks
 (a π-stacking peak of a poorly ordered polymer), raise **At least**.
 
+When three or more of the fitted peaks are the orders of one spacing (1:2:3 …, such as the lamellar stacking of a
+polymer or the (00l) series of a layered perovskite), a line under the table says what their widths give: widths
+that grow with q point to strain (*Williamson–Hall*, ε), widths that grow with the square of the order to a spread
+of the spacing (*paracrystal*, g = σ_d/d), and equal widths to the size alone, each with the coherent thickness L₀.
+With only three orders, or when both lines fit about as well, both are given; when the widths scatter about both
+lines, check the fit of each peak. Give the **Instrument FWHM**: without it L₀ is a lower bound. On GIWAXS rings give
+**Beam height** and **Sample length** too: the footprint also widens the higher orders, and until it is removed ε
+and g are upper bounds (and L₀ a lower bound when the widths do not grow). Saved fits keep the orders, the breadths and both lines.
+
 When saturated pixels lie under a peak (pixels at the counter's full scale, or at the upper limit of **Valid raw
 intensity** when one is set), its note says how many: its height and area are then too small and its FWHM too wide,
 so L is too small, and with a halo Xc is too small. Measure that peak again with a shorter exposure or an attenuator:

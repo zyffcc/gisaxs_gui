@@ -2629,6 +2629,36 @@ w_k at the shorter footprint). The variance-equivalent FWHM of the kernel at eac
 around the ring. FWHM_instr, measured on a standard, holds the rest: the beam's width and divergence, the pixel
 size and the binning.
 
+**Widths against the order.** When three or more usable peaks of a fit (no note, no saturated pixel under them) are
+the orders q_h = h q₁ of one spacing d = 2π/q₁ (h = 1 the lowest, h ≤ 10; |q_h/q₁ − h| within 2 % of h or three
+errors, at most 0.12),
+their own widths tell size from strain or disorder (Williamson & Hall, 1953; Hosemann & Bagchi, 1962). The own
+width is the fitted FWHM when the footprint and the instrument were convolved in the fit, else w_k with the
+instrument's width taken off in quadrature (as for L); without the instrument's width L₀ is a lower bound. S of
+(7.51) is a unit-area Lorentzian times η plus a unit-area Gaussian times 1 − η (η = 0 for Gaussian peaks, 1 for
+Lorentzian), so the integral breadth, its area over its height, is
+
+```text
+β_h = w_h / [ 0.6366 η + 0.9394 (1 − η) ]        (integral breadth)                           (7.60)
+β_h = 2π/L₀ + 2ε q_h                              (Williamson–Hall: ε the apparent strain)       (7.61)
+β_h = 2π/L₀ + π² g² q₁ h²  = 2π/L₀ + 2π³ g² h²/d  (paracrystal: g = σ_d / d)                    (7.62)
+```
+
+Both lines are fitted with weights 1/σ²(β_h), σ(β_h) from the FWHM's error with the window's one η held fixed, and
+the errors scaled by √(χ²/ν) when χ²/ν > 1; q₁ = Σ h q_h / Σ h². When even the better line leaves χ²/ν > 9 the
+widths scatter about both lines, and both are given with that said. Otherwise a slope not above twice its error means
+the widths do not grow with the order: the size alone broadens them, and L₀ = 2π/β̄ with β̄ the weighted mean breadth
+(its error scaled likewise). Else one line is named only with four or more orders, a slope above twice its error and
+a χ² lower by more than 4 (in units of the better line's χ²/ν when that is above 1); with three orders, or χ² closer
+than that, both are given. L₀ is not determined when the intercept is not above its error. L₀ uses integral
+breadths, so it is the volume-weighted thickness of the coherent stacks (the Scherrer form with K = 1); on a cut
+along qy it is the lateral coherence length.
+ε is the apparent strain Δd/d of the Williamson–Hall form; for a Gaussian spread of the strain its root mean square
+is ε √(2/π) ≈ 0.80 ε. On a curve across the rings of a grazing-incidence frame the beam footprint (above) widens
+each peak in proportion to sin 2θ cos 2θ cos θ, nearly in proportion to q: unless the footprint was removed in the
+fit, it adds to the slope, and ε and g are upper bounds; when the widths do not grow, L₀ is a lower bound.
+Transmission frames have no footprint.
+
 **Saturated pixels.** A fitted peak gets a note when pixels that its curve averages are saturated (not isolated and
 at or above the level, as for the *saturation* point of section 7.9) and lie within FWHM/2 plus half a bin of its
 centre (its FWHM on the detector: its own and the footprint's); the note gives their number. Saturation cuts the
@@ -2642,7 +2672,9 @@ single frame); pixels outside the valid range are not averaged, so they are not 
 Implementation: `src/gimap/features/analyze/domain/peak_window.py` (`fit_window`),
 `src/gimap/features/analyze/application/peak_window.py` (`fit_peaks_in_window`, `window_row`),
 `src/gimap/features/analyze/application/peak_window_footprint.py`, `src/gimap/shared/crystallite_size.py`
-(`broadening_kernel`), `src/gimap/features/analyze/application/peak_pixels.py` (`saturated_bins`)
+(`broadening_kernel`), `src/gimap/features/analyze/application/peak_pixels.py` (`saturated_bins`),
+`src/gimap/features/analyze/domain/peak_orders.py` (`analyse_orders`),
+`src/gimap/features/analyze/application/peak_window_orders.py` (`order_series`)
 
 ## 8. GISAXS automatic analysis
 
@@ -6547,4 +6579,5 @@ The list follows the style of the IUCr journals: titles are given for books, pro
 - Virtanen, P. et al. (2020). *Nat. Methods*, **17**, 261–272. https://doi.org/10.1038/s41592-019-0686-2
 - Ward, J. H. (1963). *J. Am. Stat. Assoc.* **58**, 236–244. https://doi.org/10.1080/01621459.1963.10500845
 - Wilkinson, M. D. et al. (2016). *Sci. Data*, **3**, 160018. https://doi.org/10.1038/sdata.2016.18
+- Williamson, G. K. & Hall, W. H. (1953). *Acta Metall.* **1**, 22–31. https://doi.org/10.1016/0001-6160(53)90006-6
 - Yoneda, Y. (1963). *Phys. Rev.* **131**, 2010–2013. https://doi.org/10.1103/PhysRev.131.2010

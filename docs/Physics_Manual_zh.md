@@ -2305,6 +2305,27 @@ h 为样品处的光束高度（半高宽），L_s 为样品沿光束的长度�
 (7.57) 适用于与光束垂直的探测器；探测器倾斜几度时，沿环会有百分之几的变化。其余部分由在标样上测得的 FWHM_instr 包含：
 光束的宽度和发散度、像素尺寸和分箱。
 
+**宽度与级数。** 一次拟合中有三个或更多可用的峰（没有说明，峰下没有饱和像素）是同一间距 d = 2π/q₁ 的各级 q_h = h q₁
+（h = 1 为最低的峰，h ≤ 10；|q_h/q₁ − h| 在 h 的 2 % 或三倍误差以内，最多 0.12）时，它们自身的宽度可以区分尺寸与应变或无序（Williamson 与 Hall，
+1953；Hosemann 与 Bagchi，1962）。拟合中卷积了光斑足迹和仪器宽度时，自身宽度就是拟合的 FWHM；否则是 w_k 按平方差扣除仪器宽度
+（与 L 相同）；未给出仪器宽度时 L₀ 是下限。用拟合的混合系数 η（高斯峰为 0，洛伦兹峰为 1；(7.51) 中的 S 是 7.4 节单位面积的赝 Voigt，即单位面积的
+洛伦兹与高斯之和），积分宽度为面积除以峰高：
+
+```text
+β_h = w_h / [ 0.6366 η + 0.9394 (1 − η) ]        （积分宽度）                                  (7.60)
+β_h = 2π/L₀ + 2ε q_h                              （Williamson–Hall：ε 为表观应变）               (7.61)
+β_h = 2π/L₀ + π² g² q₁ h²  = 2π/L₀ + 2π³ g² h²/d  （仲晶：g = σ_d / d）                         (7.62)
+```
+
+两条直线都以 1/σ²(β_h) 加权拟合，σ(β_h) 来自 FWHM 的误差（窗口共用的 η 视为固定），χ²/ν > 1 时误差乘以 √(χ²/ν)；
+q₁ = Σ h q_h / Σ h²。较好的直线仍有 χ²/ν > 9 时，宽度在两条直线周围都过于分散，两者都给出并说明这一点。否则，斜率不超过其误差的
+两倍时，宽度不随级数增大：只有尺寸展宽，L₀ = 2π/β̄，β̄ 为加权平均积分宽度（误差同样缩放）。再否则，只有在四级或更多、斜率超过其误差的两倍、
+且 χ² 比另一条低 4 以上（较好直线的 χ²/ν 大于 1 时以它为单位）时才指明其一；三级峰，或 χ² 相差更小时，两者都给出。截距不大于其误差时
+L₀ 未确定。L₀ 用积分宽度，因此是相干堆叠的体积加权厚度（K = 1 的 Scherrer 形式）；沿 qy 的切线上它是横向相干长度。
+ε 是 Williamson–Hall 形式中的表观应变 Δd/d；应变呈高斯分布时，其均方根为 ε √(2/π) ≈ 0.80 ε。在掠入射帧上横跨衍射环的曲线中，
+光斑足迹（见上文）使每个峰展宽 ∝ sin 2θ cos 2θ cos θ，几乎与 q 成正比：拟合中没有扣除足迹时，它会加到斜率上，ε 和 g 是上限；
+宽度不随级数增大时，L₀ 是下限。透射帧没有足迹展宽。
+
 **饱和像素。** 曲线所平均的像素中，若有饱和像素（不孤立，且不低于饱和值，与 7.9 节 *saturation* 一项相同）落在某个拟合峰中心
 FWHM/2 再加半个分箱的范围内（FWHM 为探测器上的宽度：峰自身的宽度与光斑足迹的展宽合成），该峰会得到一条说明，给出这些像素的个数。
 饱和削掉了峰顶，所以峰高和面积偏小、FWHM 偏宽，有非晶峰时 Xc 也偏小。窗口的批量拟合逐帧
@@ -2315,7 +2336,9 @@ FWHM/2 再加半个分箱的范围内（FWHM 为探测器上的宽度：峰自�
 实现：`src/gimap/features/analyze/domain/peak_window.py`（`fit_window`）、
 `src/gimap/features/analyze/application/peak_window.py`（`fit_peaks_in_window`、`window_row`）、
 `src/gimap/features/analyze/application/peak_window_footprint.py`、`src/gimap/shared/crystallite_size.py`
-（`broadening_kernel`）、`src/gimap/features/analyze/application/peak_pixels.py`（`saturated_bins`）
+（`broadening_kernel`）、`src/gimap/features/analyze/application/peak_pixels.py`（`saturated_bins`）、
+`src/gimap/features/analyze/domain/peak_orders.py`（`analyse_orders`）、
+`src/gimap/features/analyze/application/peak_window_orders.py`（`order_series`）
 
 ## 8. GISAXS 自动分析
 
@@ -5200,4 +5223,5 @@ SHA-256 摘要标识内容重要的文件：
 - Virtanen, P. et al. (2020). *Nat. Methods*, **17**, 261–272. https://doi.org/10.1038/s41592-019-0686-2
 - Ward, J. H. (1963). *J. Am. Stat. Assoc.* **58**, 236–244. https://doi.org/10.1080/01621459.1963.10500845
 - Wilkinson, M. D. et al. (2016). *Sci. Data*, **3**, 160018. https://doi.org/10.1038/sdata.2016.18
+- Williamson, G. K. & Hall, W. H. (1953). *Acta Metall.* **1**, 22–31. https://doi.org/10.1016/0001-6160(53)90006-6
 - Yoneda, Y. (1963). *Phys. Rev.* **131**, 2010–2013. https://doi.org/10.1103/PhysRev.131.2010

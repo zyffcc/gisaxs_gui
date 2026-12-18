@@ -42,6 +42,7 @@ from ..application.peak_window import (
     XC_SATURATED,
     saturated_pixels,
 )
+from .peak_orders_text import orders_line
 from .texts import curve_title, message_text
 from .views.peak_window_view import PeakWindowView
 
@@ -481,6 +482,9 @@ class PeakWindowDialog(QDialog, PeakWindowView):
             ordered = result.structure
             said = structure_text(ordered, tr) if ordered.ok else fill(ordered.reason, ordered.reason_values, tr)
             details += "\n" + trf(PEAK_POSITIONS, text=said) + (" — " + tr(IN_PLANE) if result.lateral else "")
+        orders = orders_line(result)
+        if orders:
+            details += "\n" + orders
         self.details_label.setText(details)
         sigma = None
         curve = self._curve()
