@@ -462,6 +462,11 @@ SERIES_MAP_ZH = {
     'Ratio of two peak areas (A / B)': '两个峰面积之比 (A / B)',
     'Window B…': '窗口 B…',
     'Set both edges of window B, the pink band on the map': '设置窗口 B（热图上的粉色带）的两个边界',
+    "Orientation…": "取向…",
+    ("Hermans f and the relative crystallinity (rDoC) of the ring in every frame, with their errors: "
+     "Batch Export with Fitting ▸ Orientation of the I(χ) ring chosen. The ring: the purple band over I(q)"):
+        "每一帧中这个环的 Hermans f 和相对结晶度（rDoC）及其误差：打开批量导出，并已选好“拟合 › I(χ) 环的取向”。"
+        "环：I(q) 上的紫色带",
     'Film…': '薄膜…',
     'Film': '薄膜',
     "The film's δ and β — from a CIF, typed, or from its critical angle — for the penetration depth Λ of each incidence angle": '薄膜的 δ 和 β（来自 CIF、手动输入或由临界角得出），用于计算每个入射角的穿透深度 Λ',

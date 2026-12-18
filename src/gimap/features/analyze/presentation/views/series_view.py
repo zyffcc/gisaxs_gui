@@ -81,6 +81,8 @@ EACH_CUT_TIP = (
 CHANGE_TITLE = "Change along the series"
 """The trace plot's short title as “Change along the series”; the share of the change is in its y label."""
 TRACE_LEGEND_OFFSET = (-10, -10)
+ORIENTATION_TIP = ("Hermans f and the relative crystallinity (rDoC) of the ring in every frame, with their errors: "
+                   "Batch Export with Fitting ▸ Orientation of the I(χ) ring chosen. The ring: the purple band over I(q)")
 TRACE_COMBO_CHARACTERS = 6
 """The least width of the trace combo, in characters, so the header remains usable in a narrow panel."""
 SERIES_CONTROLS_WIDTH = 380
@@ -215,6 +217,11 @@ class SeriesView(SeriesFitView):
         self.series_compare_button.hide()  # shown once there is a map
         actions.addWidget(self.series_compare_button)
         actions.addWidget(self.series_batch_button)
+        self.series_orientation_button = QPushButton("Orientation…", parent)  # (a Batch Export with the ring's fit)
+        self.series_orientation_button.setObjectName("analyzeSeriesOrientation")
+        self.series_orientation_button.setToolTip(ORIENTATION_TIP)
+        self.series_orientation_button.hide()  # shown on an I(q) or I(χ) map of GIWAXS frames
+        actions.addWidget(self.series_orientation_button)
         self.series_wide_button = QToolButton(parent)
         self.series_wide_button.setObjectName("analyzeSeriesWide")
         self.series_wide_button.setText("Wide")

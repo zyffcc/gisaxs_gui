@@ -56,7 +56,7 @@ from ...application import (
 )
 from ...application.batch_geometry import folder_calibrations, needs_folder_angles
 from ...application.batch_names import with_suffix
-from ..batch_dialog import BatchExportDialog
+from ..batch_dialog import ORIENTATION_FIRST, BatchExportDialog
 from ..batch_texts import made_of_text, model_parameters_text, spacing_text, try_failed_text
 from ..source_texts import warning_texts
 
@@ -101,16 +101,26 @@ class BatchExportMixin(SettingsImportMixin):
         return tuple(selected)
 
     def batch_export_dialog(self, *, for_fitting: bool = False, then: Optional[Callable[[Path], None]] = None,
-                            resume=None, frames: Optional[tuple[int, int]] = None) -> None:
+                            resume=None, frames: Optional[tuple[int, int]] = None, fit: Optional[str] = None) -> None:
         """The Batch Export dialog, and the batch it starts; ``frames``: only the frames ``first``–``last`` of the
-        list (0: to the last), as a Series map takes them."""
+        list (0: to the last), as a Series map takes them; ``fit``: the fit chosen in it (Series ▸ Orientation…)."""
         if frames is None:
-            self._batch_export_dialog(for_fitting=for_fitting, then=then, resume=resume, frames=None)
+            self._batch_export_dialog(for_fitting=for_fitting, then=then, resume=resume, frames=None, fit=fit)
             return
         with self.view_model.only_frames(int(frames[0]), int(frames[1]) or None):  # (counted, said and run so)
-            self._batch_export_dialog(for_fitting=for_fitting, then=then, resume=resume, frames=frames)
+            self._batch_export_dialog(for_fitting=for_fitting, then=then, resume=resume, frames=frames, fit=fit)
 
-    def _batch_export_dialog(self, *, for_fitting: bool, then, resume, frames) -> None:
+    def orientation_batch_dialog(self, frames: Optional[tuple[int, int]] = None) -> None:
+        """Batch Export with Fitting ▸ Orientation of the I(χ) ring chosen (Series ▸ Orientation…), or, when the
+        frame on screen has no ring in the purple band, what to do first."""
+        analysis = self.view_model.state.analysis
+        if analysis is None or batch_orientation_setup(analysis, getattr(self, "_indexing_panel", None)) is None:
+            self._status(tr(ORIENTATION_FIRST), "warning")
+            show_toast(self, tr(ORIENTATION_FIRST), level="warning")
+            return
+        self.batch_export_dialog(frames=frames, fit=FIT_ORIENTATION)
+
+    def _batch_export_dialog(self, *, for_fitting: bool, then, resume, frames, fit=None) -> None:
         model = self.view_model
         notes = self._batch_own_sum()  # before the frames are counted: the automatic analysis' sum is not the person's
         requests = model.batch_requests()
@@ -128,6 +138,8 @@ class BatchExportMixin(SettingsImportMixin):
         choices, destination, subfolder, beside, carried = self._batch_folder(stem)
         if resume is not None:
             choices, destination, subfolder = resume
+        elif fit is not None:
+            choices = replace(choices, fit=fit)
         subfolder = subfolder or for_fitting  # a send: always its own folder ``<name>_fitting``, beside any export
         frames_text, sum_size, source_notes = self._batch_frames(requests)
         if frames is not None:  # a part of the list: said with the frame numbers of the list

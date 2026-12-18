@@ -2700,7 +2700,11 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    *Frames 1180–1420 in view:* **build them with every frame** sets Options ▸ Frames to them, Keep all, and builds them all;
    **Batch Export them…** opens Batch Export for those frames only, its first line saying *Frames 1180–1420 of the
    list*. A map of a part of the list says so, with **All frames** to build the whole run again. **Batch Export…** of
-   the Series tab takes the frames of Options ▸ Frames as well. The frame numbers stay those of the list. Long series use several low-priority processes;
+   the Series tab takes the frames of Options ▸ Frames as well. The frame numbers stay those of the list. On an I(q)
+   or I(χ) map of GIWAXS frames, **Orientation…** next to it opens Batch Export with **Fitting ▸ Orientation of the
+   I(χ) ring** chosen: Hermans f and rDoC of the ring in the purple band over I(q), in every frame, with their
+   errors, in a table and a plot against the frame axis (section 5.7); without a ring in that band, it says to drag
+   the band onto one first. Long series use several low-priority processes;
    progress, time left, **Pause** and **Stop** are shown, and rows already done stay. A growing map (also one a
    folder watch adds to) is drawn again at most once a second. A map of more than 1 000 rows is put together in the
    background and then shown, less often the longer that takes, so the window stays free to use. It grows from the

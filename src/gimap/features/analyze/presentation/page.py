@@ -197,6 +197,8 @@ class AnalyzePage(
         # (the Series tab's: the frames of its Options ▸ Frames when they are not every frame)
         self.series_batch_button.clicked.connect(
             lambda _checked=False: self.batch_export_dialog(frames=self._series_batch_range()))
+        self.series_orientation_button.clicked.connect(  # the same, with the orientation of the I(χ) ring chosen
+            lambda _checked=False: self.orientation_batch_dialog(frames=self._series_batch_range()))
         self.save_settings_action.triggered.connect(lambda: self.save_settings())
         self.load_settings_action.triggered.connect(lambda: self.load_settings())
         self.fit_series_action.triggered.connect(self.send_series_dialog)
@@ -323,6 +325,7 @@ class AnalyzePage(
             self.file_list.clear()
         self._failed = None
         self._mode_warnings().clear()  # (the next data set's disagreement is pointed out again)
+        self.series_orientation_button.hide()  # (shown with the next map of GIWAXS frames)
         self._empty_views(NO_FRAME_TEXT)
         show_card(self.summary_label, "")  # the Data step says what to open
         self.file_chip.setText(tr(NO_DATA_TEXT))

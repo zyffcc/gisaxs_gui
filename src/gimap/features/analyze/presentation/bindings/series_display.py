@@ -31,7 +31,7 @@ from src.gimap.app.presentation.components.detector_view import display_image
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.stage_text import axis_symbol
 
-from ...application import GISAXS, build_series_map
+from ...application import GISAXS, GIWAXS, build_series_map
 from ...application.series_map import clock_note
 from ..batch_texts import geometry_notice
 from ..frame_axis import MAJOR_TICKS, MINOR_ROWS, frame_ticks, nice_step
@@ -45,6 +45,8 @@ from .series_log import LOG_BACK_AND_FORTH
 from .series_stages import series_name
 
 RING_CURVE = "azimuthal"
+ORIENTATION_CURVES = ("radial", RING_CURVE)
+"""Maps of GIWAXS frames that offer Orientation…: I(q), where the ring is chosen, and I(χ) of the ring."""
 """The GIWAXS curve the cut of a series is about (I(χ) of the ring); every GISAXS curve is a cut."""
 HALVES_CURVE = "horizontal"
 """The curve that has halves to choose: the horizontal GISAXS cut, I(qy) on both sides of the beam."""
@@ -177,6 +179,8 @@ class SeriesDisplayMixin:
         if stretch is not None and stretch.spacerItem() is not None:
             self.series_host.setStretch(self.series_stretch_index, 0)
         self.series_export_button.show()
+        self.series_orientation_button.setVisible(  # f and rDoC of the ring in every frame (Batch Export)
+            self._series_key in ORIENTATION_CURVES and getattr(self.view_model.state.analysis, "kind", None) == GIWAXS)
         # The map is the thing now: its size and how to pick a frame or a window are its tooltip (the line above it
         # says what it holds); rows of sums are no frames.
         group = map_group(series)

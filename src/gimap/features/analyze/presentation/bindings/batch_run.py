@@ -202,6 +202,7 @@ class BatchRunMixin(BatchPanelMixin, BatchLiveMixin, BatchFinishMixin):
         live_key = None if separate else live_key or self._batch_live_key()
         if map_only:
             self.series_export_button.hide()
+            self.series_orientation_button.hide()
             self._clear_stages()
         self._batch_run = run = self.view_model.start_batch(Path(target), choices, stem, series, live_key=live_key)
         if run.fit_table is not None:  # (its column and the x of its plot: temperature, a logged quantity, the time)
