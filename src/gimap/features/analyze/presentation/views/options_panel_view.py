@@ -105,12 +105,27 @@ class OptionsPanelView(NormalisationView, ReductionErrorsView):
         section.add_layout(background)
         form = QFormLayout()
         form.setHorizontalSpacing(8)
+        background_scale = QHBoxLayout()
+        self.background_scale_auto = QCheckBox("Auto", section)
+        self.background_scale_auto.setObjectName("analyzeBackgroundScaleAuto")
+        self.background_scale_auto.setToolTip(
+            "Auto scales the background by each frame's dose over the background's: the ratio of the exposure "
+            "times, or of the monitor chosen under Normalisation (times the exposure ratio when the exposure is "
+            "also divided out). It does not include the sample's transmission: multiply by it yourself for a "
+            "background measured without the sample. Where the headers give no ratio, Scale is used.")
         self.background_scale_spin = _spin(section, -1e6, 1e6, 1.0, decimals=4, step=0.05)
         self.background_scale_spin.setToolTip("Scale applied to the background after its dark subtraction.")
+        background_scale.addWidget(self.background_scale_auto)
+        background_scale.addWidget(self.background_scale_spin, 1)
+        self.background_ratio_label = QLabel("", section)  # the dose ratio found, beside an entered scale
+        self.background_ratio_label.setObjectName("analyzeBackgroundRatio")
+        self.background_ratio_label.setWordWrap(True)
+        self.background_ratio_label.hide()
         self.background_frame_spin = QSpinBox(section)
         self.background_frame_spin.setRange(0, 100000)
         self.background_frame_spin.setToolTip("Frame of a NeXus background file")
-        form.addRow("Scale", self.background_scale_spin)
+        form.addRow("Scale", background_scale)
+        form.addRow("", self.background_ratio_label)
         form.addRow("Frame", self.background_frame_spin)
         section.add_layout(form)
         self.background_dark_check = QCheckBox("Background is already\ndark-subtracted", section)

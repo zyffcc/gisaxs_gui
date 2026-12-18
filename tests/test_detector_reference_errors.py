@@ -30,9 +30,12 @@ class References:
         return self.images[Path(path)]
 
 
-def correct(analyze, sample, options, summed=0):
+def correct(analyze, sample, options, summed=0, *, exposure=None, header=None):
     sample = np.asarray(sample)
-    common = {"metadata": {"stored_dtype": sample.dtype.str}, "summed_frames": (None,) * summed}
+    common = {"metadata": {"stored_dtype": sample.dtype.str, "exposure_time_s": exposure},
+              "summed_frames": (None,) * summed}
+    if header is not None:  # a sum: the sums of the headers of its frames
+        common["header_values"] = header
     data = sample.astype(np.float32)
     valid = np.ones(sample.shape, dtype=bool)
     counts = analyze.correct_pixels(common, data, valid, options, None, None)

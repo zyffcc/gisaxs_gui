@@ -8,6 +8,8 @@ split before is kept and the rows that arrived are added to it (``application.se
 
 Rows of different exposure times, with the intensity not divided by the exposure, differ by their exposure alone:
 a note under the sentence says so, and its link turns on the exposure from the file header and builds the map again.
+A background frame subtracted with the one entered scale 1 from frames of different exposure times is too much for
+some and too little for others: the note says so too, and its link scales it by each frame's dose (Auto).
 """
 
 from __future__ import annotations
@@ -28,6 +30,10 @@ ANGLE_WORDS = "αi {angle}° only ({n} frames at other angles: choose them in th
 EXPOSURE_NOTE = "These frames have different exposure times ({times} s) and their intensities are not divided by them."
 EXPOSURE_LINK = "Divide by the exposure time of the file header"
 EXPOSURE_HTML = '{note} <a href="exposure">{link}</a>'
+BACKGROUND_NOTE = ("The background frame is subtracted with scale 1 from each of these frames of different exposure "
+                   "times.")
+BACKGROUND_LINK = "Scale it by each frame's exposure"
+BACKGROUND_HTML = '{note} <a href="background">{link}</a>'
 
 
 class SeriesMixedMixin:
@@ -37,7 +43,8 @@ class SeriesMixedMixin:
     def _connect_series_mixed(self) -> None:
         self._series_forget_angles()
         self.series_angle_combo.activated.connect(self._series_angle_chosen)
-        self.series_exposure_label.linkActivated.connect(lambda _link: self.series_divide_by_exposure())
+        self.series_exposure_label.linkActivated.connect(
+            lambda link: self.series_scale_background() if link == "background" else self.series_divide_by_exposure())
 
     def _series_forget_angles(self) -> None:
         """A new map: no rows aside, its angle chosen afresh."""
@@ -113,13 +120,16 @@ class SeriesMixedMixin:
         them (the exposure of the normalisation is off)."""
         label = self.series_exposure_label
         times = sorted(self._series_exposures())
-        exposure = self.view_model.state.corrections.normalisation.exposure
-        if len(times) < 2 or exposure != "off":
-            label.hide()
-            return
-        listed = ", ".join(f"{value:g}" for value in times[:4]) + (" …" if len(times) > 4 else "")
-        label.setText(trf(EXPOSURE_HTML, note=trf(EXPOSURE_NOTE, times=listed), link=tr(EXPOSURE_LINK)))
-        label.show()
+        corrections = self.view_model.state.corrections
+        notes = []
+        if len(times) >= 2 and corrections.normalisation.exposure == "off":
+            listed = ", ".join(f"{value:g}" for value in times[:4]) + (" …" if len(times) > 4 else "")
+            notes.append(trf(EXPOSURE_HTML, note=trf(EXPOSURE_NOTE, times=listed), link=tr(EXPOSURE_LINK)))
+        if (len(times) >= 2 and corrections.background_path and not corrections.background_scale_auto
+                and corrections.background_scale == 1.0):
+            notes.append(trf(BACKGROUND_HTML, note=tr(BACKGROUND_NOTE), link=tr(BACKGROUND_LINK)))
+        label.setText(" ".join(str(note) for note in notes))
+        label.setVisible(bool(notes))
 
     def _series_exposures(self) -> set:
         """The exposure times of the rows; those of the rows checked before kept, while they are the same rows (a live
@@ -141,7 +151,16 @@ class SeriesMixedMixin:
             return
         self.exposure_combo.setCurrentIndex(index)
         self._normalisation_changed()
-        self.series_exposure_label.hide()
+        self._series_check_exposures()  # a note that still applies stays
+        if self._series_map is not None and not self.batch_running():
+            self.build_series_map()
+
+    def series_scale_background(self) -> None:
+        """Corrections ▸ Auto beside the background's Scale: each frame's dose ratio, and the map built again with it."""
+        with QSignalBlocker(self.background_scale_auto):
+            self.background_scale_auto.setChecked(True)
+        self._background_changed()
+        self._series_check_exposures()  # a note that still applies stays
         if self._series_map is not None and not self.batch_running():
             self.build_series_map()
 

@@ -21,6 +21,14 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   a lower bound. Divided by the same reflection's rDoC in a reference frame of
   the same film thickness, αi, exposure and corrections, it compares crystallinity, for example before and after
   annealing (User Manual 5.9; *Physics and Methods* 7.13).
+- **A background frame can be scaled by each frame's exposure or monitor.** **Auto** beside the background's
+  **Scale** subtracts it in proportion to each frame's dose: the ratio of the exposure times, or of the monitor chosen
+  under Normalisation (times the exposure ratio when the monitor is a rate); every frame of a Series or Batch Export
+  gets its own. While Scale is the untouched 1 and the headers give another ratio, the Mask step asks to look at it
+  ("measured with 10 s, this frame with 30 s: Scale 1 subtracts 33 % of the background this frame holds") with a
+  one-click **Use the exposure ratio**; a Series map over frames of different exposure times says so too. The scale
+  used and where it came from are in the frame JSON and in a header line of every curve file; the error bars use the
+  same scale. The sample's transmission is not included (User Manual 5.2; *Physics and Methods* 4.6).
 - **GIWAXS says how much the intensity corrections left off would change the curves.** Solid angle and
   polarisation stay off by default. When they would change the intensities between points of the curves shown by 10 %
   or more, the Mask step says by how much (on the public P08 frame: up to 71 %), that peak positions, widths and f are

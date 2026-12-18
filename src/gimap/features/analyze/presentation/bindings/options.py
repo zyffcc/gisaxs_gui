@@ -13,6 +13,7 @@ from src.gimap.shared.detector_io import DETECTOR_SUFFIXES
 from ...domain.intensity import SYNCHROTRON_POLARIZATION, assumed_polarization
 from ..texts import message_text
 from ..views.analyze_page_view import FILE_FILTER
+from .background_scale import BackgroundScaleMixin
 from .correction_spread import CorrectionSpreadMixin
 from .normalisation import NormalisationMixin
 from .reduction_errors import ReductionErrorsMixin
@@ -24,7 +25,7 @@ FLAT_FIELD_FILTER = (
 """A flat field is any frame the reader takes, or a NumPy array (``application/flat_field.py``)."""
 
 
-class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMixin):
+class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMixin, BackgroundScaleMixin):
     """Own the Options panel; every change re-runs the analysis once it settles."""
 
     def _connect_options(self) -> None:
@@ -44,6 +45,8 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         self.flat_field_clear_button.clicked.connect(self._clear_flat_field)
         for spin in (self.background_scale_spin, self.background_frame_spin):
             spin.valueChanged.connect(self._background_changed)
+        self.background_scale_auto.toggled.connect(self._background_changed)
+        self.background_scale_label.linkActivated.connect(self._use_background_ratio)
         for widget in (self.minimum_check, self.maximum_check):
             widget.toggled.connect(self._limits_changed)
         for spin in (self.minimum_spin, self.maximum_spin):
@@ -105,6 +108,7 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
             path,
             frame=self.background_frame_spin.value(),
             scale=self.background_scale_spin.value(),
+            auto=self.background_scale_auto.isChecked(),
         )
         self.background_label.setText(Path(path).name)
         self.background_label.setToolTip(path)

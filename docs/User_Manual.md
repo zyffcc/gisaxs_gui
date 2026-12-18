@@ -1839,7 +1839,16 @@ number of filled pixels. Curves using mirror filling use pixel scatter for their
 curve uses measured pixels and their own uncertainties (sections 5.4–5.5).
 
 Under **Corrections**, choose a beam-off **Dark frame** `K` and a background frame `B` from the same detector.
-Set **Dark scale** for the sample and **Scale** for the background. For a raw background,
+Set **Dark scale** for the sample and **Scale** for the background. **Auto** beside **Scale** scales the background
+by each frame's dose: the ratio of the exposure times, or of the monitor chosen under **Normalisation** (times the
+exposure ratio when the exposure is divided out too). Each frame of a Series or Batch Export gets its own ratio; the
+line under Scale gives the ratio used, or which header value is missing (then Scale is used). Auto does not
+include the sample's transmission: for a background measured without the sample, multiply by it yourself and
+enter the scale. While Scale is the untouched 1 and the headers give another ratio (by more than 2 %), the Mask step
+asks to look at it, for example "The background frame was measured with 10 s, this frame with 30 s: Scale 1
+subtracts 33 % of the background this frame holds"; **Use the exposure ratio** in that line ticks Auto. An entered
+scale other than 1 is kept, with the ratio shown beside it. A Series map over frames of different exposure times
+says so as well. [Physics and Methods 4.6](Physics_Manual.md#46-background-subtraction) For a raw background,
 **Dark scale for background** uses the background-to-dark exposure ratio, or the sample dark scale if either header
 lacks an exposure; clear **Auto** to enter another ratio. Select **Background is already dark-subtracted** for a processed
 background. For NeXus, choose the frame number. You can also set a valid raw intensity range (**Min** / **Max**)

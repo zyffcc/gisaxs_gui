@@ -1,6 +1,6 @@
 """Detector references, their file versions and exposure times."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +19,8 @@ class ReferenceFrame:
     valid: np.ndarray
     exposure_s: float | None
     version: tuple
+    header: dict = field(default_factory=dict, compare=False)
+    """Exposure time and monitors of the header (``header_values``): the dose of a background frame."""
 
 
 def file_version(path, index, frames) -> tuple:
@@ -45,7 +47,8 @@ def read_reference(frames, version, kind) -> ReferenceFrame:
             raise ValueError(NOT_2D.format(name=path.name, dimensions=data.ndim))
         raise ValueError("The reference frame must be a single 2D image.")
     valid = valid_pixels(data, mask, negatives_valid=floating(meta.get("stored_dtype", "")))
-    return ReferenceFrame(data, valid, header_values(meta)[EXPOSURE_KEY], version)
+    header = header_values(meta)
+    return ReferenceFrame(data, valid, header[EXPOSURE_KEY], version, header)
 
 
 def dark_scale(reference: ReferenceFrame, dark: ReferenceFrame | None, fallback: float,

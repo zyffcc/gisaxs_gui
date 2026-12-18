@@ -15,7 +15,7 @@ _CALIBRATION = ("pixel_size_x_m", "pixel_size_y_m", "distance_m", "beam_center_x
 # Corrections affecting the observed pixels used to find an angle. Exit-angle cuts,
 # film absorption, Lorentz and mirror filling do not enter the measurement.
 _PIXEL_INPUTS = ("dark_path", "dark_frame", "dark_scale", "background_path", "background_frame", "background_scale",
-                 "flat_field_path", "flat_field_floor", "minimum", "maximum", "gap_guard_px", "mask_path",
+                 "background_scale_auto", "flat_field_path", "flat_field_floor", "minimum", "maximum", "gap_guard_px", "mask_path",
                  "mask_shapes", "bad_pixels", "solid_angle", "polarization", "background_dark_scale",
                  "background_already_dark_subtracted", "flat_already_dark_subtracted", "counts_per_adu", "offset_adu")
 

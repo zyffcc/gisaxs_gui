@@ -454,6 +454,13 @@ class AnalyzeStepsView:
         self.corrections_spread_label.setTextInteractionFlags(Qt.LinksAccessibleByMouse | Qt.LinksAccessibleByKeyboard)
         self.corrections_spread_label.hide()
         layout.addWidget(self.corrections_spread_label)
+        self.background_scale_label = QLabel("", page)  # Scale 1 left while the dose ratio differs, and Use it
+        self.background_scale_label.setObjectName("analyzeBackgroundScale")
+        self.background_scale_label.setWordWrap(True)
+        self.background_scale_label.setTextFormat(Qt.RichText)
+        self.background_scale_label.setTextInteractionFlags(Qt.LinksAccessibleByMouse | Qt.LinksAccessibleByKeyboard)
+        self.background_scale_label.hide()
+        layout.addWidget(self.background_scale_label)
         self.bad_pixels_check = QCheckBox("Leave out hot and dead pixels", page)
         self.bad_pixels_check.setObjectName("analyzeBadPixelsCheck")
         self.bad_pixels_check.setToolTip(

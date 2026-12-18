@@ -389,8 +389,10 @@ def series_header(series: SeriesMap) -> list[str]:
     if built.get("settings") is not None:  # a frame subtracted from every frame before the curves were made
         corrections = (built["settings"] or {}).get("corrections") or {}
         background = corrections.get("background_path")
-        lines.append(f"background frame: {Path(background).name} subtracted, scale "
-                     f"{float(corrections.get('background_scale', 1.0)):g}" if background else
+        scale = ("each frame's dose ratio (exposure or monitor; "
+                 f"{float(corrections.get('background_scale', 1.0)):g} where the headers give none)"
+                 if corrections.get("background_scale_auto") else f"{float(corrections.get('background_scale', 1.0)):g}")
+        lines.append(f"background frame: {Path(background).name} subtracted, scale {scale}" if background else
                      "background frame: none subtracted")
         norm = corrections.get("normalisation") or {}
         if norm.get("monitor") == "log":

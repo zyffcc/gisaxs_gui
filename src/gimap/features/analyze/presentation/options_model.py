@@ -36,13 +36,16 @@ class OptionsModelMixin:
 
     # -- corrections -------------------------------------------------------------------
 
-    def set_background(self, path: Optional[str | Path], *, frame: int = 0, scale: float = 1.0) -> None:
-        """Subtract ``scale ×`` this frame from every analysed frame (``None`` stops)."""
+    def set_background(self, path: Optional[str | Path], *, frame: int = 0, scale: float = 1.0,
+                       auto: bool = False) -> None:
+        """Subtract ``scale ×`` this frame from every analysed frame (``None`` stops); with ``auto`` the scale is
+        each frame's dose ratio to the background where the headers give it."""
         self.state.corrections = replace(
             self.state.corrections,
             background_path=str(path) if path else None,
             background_frame=max(0, int(frame)),
             background_scale=float(scale),
+            background_scale_auto=bool(auto) and bool(path),
         )
 
     def set_dark(self, path: Optional[str | Path], *, frame: int = 0, scale: float = 1.0) -> None:

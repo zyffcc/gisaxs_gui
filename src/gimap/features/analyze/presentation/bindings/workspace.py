@@ -296,6 +296,8 @@ class WorkspaceMixin:
                 self._intro(key)
             show_card(self.mask_summary_label, "")  # nothing is left out of no frame
             self.corrections_spread_label.hide()
+            self.background_scale_label.hide()
+            self.background_ratio_label.hide()
             self.cuts_info_label.setText("")
             return
         self._show_step_states(analysis)
@@ -393,13 +395,15 @@ class WorkspaceMixin:
         if corrections is not None and getattr(corrections, "lorentz", False):
             said.append(tr("Lorentz factor"))
         said.append(tr("{share} % of the pixels left out").format(share=f"{share:.2g}"))
-        uncorrected = self._show_correction_spread(analysis)  # solid angle and polarisation left off (GIWAXS, SAXS)
+        uncorrected = self._show_correction_spread(analysis)  # solid angle and polarisation left off (GIWAXS)
         if uncorrected:
             said.append(uncorrected)
         if coverage is not None:
             said.append(user_mask_state(coverage))
         beside = self._mask_beside_step(coverage)  # a mask file beside the frame and no user mask (mask_files.py)
-        self.set_step_state("mask", "warn" if beside else "ok", " · ".join([beside] * bool(beside) + said))
+        background = self._show_background_scale(analysis)  # Scale 1 left while the dose ratio differs
+        first = [note for note in (beside, background) if note]
+        self.set_step_state("mask", "warn" if first else "ok", " · ".join(first + said))
         self._intro("mask")
 
     def _show_cut_state(self, analysis: FrameAnalysis) -> None:

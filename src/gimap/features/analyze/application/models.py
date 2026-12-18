@@ -12,6 +12,7 @@ from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile
 from src.gimap.shared.geometry.detector_tilt import FlatDetectorError
 
 from ..domain import GISAXS, GIWAXS, BadPixels, Corrections, GisaxsCutSettings, GiwaxsSettings, NormalisationUse, Reduction
+from ..domain.background_scale import BackgroundScale
 from ..domain.correction_spread import CorrectionSpread
 from .flat_field import FlatFieldUse
 from .incidence_record import nominal_incidence, same_measurement_frame, selected_incidence_record
@@ -190,6 +191,8 @@ class FrameAnalysis:
     """Variance from the measured reference frames, in the same units."""
     reference_dark: Optional[dict] = None
     """Dark scales used for the reference frames, with their sources."""
+    background_scale_used: Optional[BackgroundScale] = None
+    """The scale the background frame was subtracted with, where it came from and the dose ratio found."""
     request: Optional[AnalysisRequest] = None
     """Cut settings actually used, including any per-frame overrides in a series."""
     frame_files: dict = field(default_factory=dict)

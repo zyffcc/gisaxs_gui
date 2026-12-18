@@ -534,6 +534,7 @@ class BatchExportMixin(SettingsImportMixin):
             (self.bad_pixels_check, corrections.bad_pixels), (self.mirror_fill_check, corrections.mirror_fill),
             (self.minimum_check, corrections.minimum is not None), (self.maximum_check, corrections.maximum is not None),
             (self.solid_angle_check, corrections.solid_angle), (self.polarization_check, corrections.polarization is not None),
+            (self.background_scale_auto, corrections.background_scale_auto),
             (self.refraction_check, bool(corrections.critical_angle_deg)),
             (self.sector_check, giwaxs.sector is not None), (self.box_check, giwaxs.box is not None),
         ]

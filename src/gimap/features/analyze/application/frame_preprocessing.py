@@ -40,8 +40,10 @@ from ..domain import (
     rasterize,
     subtract_background,
 )
+from ..domain.background_scale import background_ratio, background_scale
 from ..domain.crystal.film_optics import film_optics
 from ..domain.normalisation import BAD_VALUE, NORMALISATION_TEMPLATES  # noqa: F401 - the page translates them
+from ..domain.normalisation import header_values
 from ..domain.beam_stop import OFF_DETECTOR, BeamStop, beam_stop, seeds_and_region, suggested_threshold
 from ..domain.mask_edits import MaskShape
 from ..domain.mask_bitmap import read_bitmap
@@ -206,8 +208,9 @@ class FramePreprocessingMixin(FlatFieldMixin):
         the mask is kept, so a mask of another detector is refused instead of failing every later analysis."""
         self._file_mask(str(path), (int(frame_shape[0]), int(frame_shape[1])))
 
-    def _corrected(self, raw, valid, corrections, record, exposures):
-        """Convert ADU, subtract references, apply validity limits and divide by the flat response."""
+    def _corrected(self, raw, valid, corrections, record, exposures, header=None):
+        """Convert ADU, subtract references, apply validity limits and divide by the flat response. ``header``: the
+        frame's ``header_values`` (of a sum, the sums), for the background's dose ratio."""
         data = detector_counts(raw, corrections, exposures=exposures)
         model = record["error_model_used"]
         if model == "poisson" and (corrections.dark_path or corrections.background_path or corrections.offset_adu
@@ -223,7 +226,7 @@ class FramePreprocessingMixin(FlatFieldMixin):
             record["pixel_variance"] = (corrections.counts_per_adu * sigma.data)**2
 
         dark = dark_counts = background_counts = None
-        dark_coefficient = 0.0
+        dark_coefficient, background_factor = 0.0, 0.0
         if corrections.dark_path:
             dark = self._reference("dark", corrections.dark_path, corrections.dark_frame)
             dark_counts = detector_counts(dark.data, corrections)
@@ -237,8 +240,12 @@ class FramePreprocessingMixin(FlatFieldMixin):
             net, usable = background_counts, background.valid
             if scale:
                 net, usable = subtract_background(net, usable, dark_counts, dark.valid, scale, what="dark")
-            data, valid = subtract_background(data, valid, net, usable, corrections.background_scale)
-            dark_coefficient += corrections.background_scale * scale
+            ratio = background_ratio(header or {}, background.header, corrections.normalisation, exposures)
+            used = background_scale(corrections, ratio, exposures)
+            record["background_scale_used"] = used
+            background_factor = used.value
+            data, valid = subtract_background(data, valid, net, usable, background_factor)
+            dark_coefficient += background_factor * scale
             record["reference_dark"] = dict(background_dark_scale=scale, source=source,
                                             background_already_dark_subtracted=prepared,
                                             background_exposure_time_s=background.exposure_s,
@@ -254,7 +261,7 @@ class FramePreprocessingMixin(FlatFieldMixin):
         valid = apply_valid_range(data, valid, corrections.minimum, corrections.maximum)
         if model != "scatter":
             record["extra_variance"] = reference_variance(
-                data, background=background_counts, background_scale=corrections.background_scale,
+                data, background=background_counts, background_scale=background_factor,
                 dark=dark_counts, dark_coefficient=dark_coefficient, flat=flat, flat_dark_scale=flat_dark_scale)
         if flat is not None:
             data, valid = apply_flat_field(data, valid, flat)
@@ -267,7 +274,7 @@ class FramePreprocessingMixin(FlatFieldMixin):
     def _preprocess(
         self, raw_data: np.ndarray, raw_valid: np.ndarray, corrections: Corrections,
         metadata: Mapping[str, Any], mirror_geometry: Optional[DetectorGeometry], geometry=None, exposures=1,
-        *, mask_bitmap=None,
+        *, mask_bitmap=None, header=None,
     ) -> dict:
         """The frame to reduce and what was done to it (fields of ``FrameAnalysis``).
 
@@ -292,7 +299,8 @@ class FramePreprocessingMixin(FlatFieldMixin):
             if usable is not raw_valid:
                 record["raw_valid"] = raw_valid  # re-analysing without them starts from the detector's mask
             return record
-        data, valid = self._corrected(raw_data, usable, corrections, record, exposures)
+        data, valid = self._corrected(raw_data, usable, corrections, record, exposures,
+                                      header if header is not None else header_values(metadata))
         filled = None
         if corrections.mirror_fill and mirror_geometry is not None:
             if not ((mirror_geometry.tilted or mirror_geometry.sample_roll_deg) and has_intensity_corrections(corrections)):
@@ -328,7 +336,8 @@ class FramePreprocessingMixin(FlatFieldMixin):
             if "correction_files" in common:
                 common["correction_files"][corrections.film_cif_path] = file_reference(corrections.film_cif_path)
         common.update(self._preprocess(raw_data, raw_valid, corrections, common["metadata"], mirror_geometry, geometry,
-                                       exposures=1 + len(common.get("summed_frames", ())), mask_bitmap=mask_bitmap))
+                                       exposures=1 + len(common.get("summed_frames", ())), mask_bitmap=mask_bitmap,
+                                       header=common.get("header_values")))
         counting = common["error_model_used"] == "poisson"
         if kind == GIWAXS and geometry is not None and has_intensity_corrections(corrections):
             self._correct_intensity(common, raw_data, raw_valid, geometry, corrections, counting)

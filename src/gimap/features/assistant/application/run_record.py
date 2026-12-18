@@ -210,8 +210,10 @@ def _corrections(record: dict) -> str:
     corrections = record.get("corrections") or {}
     parts = []
     background = corrections.get("background_path")
+    used = corrections.get("background_scale_used") or {}
+    scale = used.get("value", corrections.get("background_scale") or 1.0)
     parts.append(
-        f"background `{Path(str(background)).name}` × {float(corrections.get('background_scale') or 1.0):g} subtracted"
+        f"background `{Path(str(background)).name}` × {float(scale):.4g} ({used.get('source') or 'entered'}) subtracted"
         if background else "no background subtracted")
     low, high = corrections.get("minimum"), corrections.get("maximum")
     if low is not None or high is not None:

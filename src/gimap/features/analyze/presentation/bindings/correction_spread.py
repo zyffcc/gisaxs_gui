@@ -1,5 +1,5 @@
 """The Mask step says how much solid angle and polarisation, while they are off, would change the curves of a GIWAXS
-or transmission frame, with a link that turns them on (Physics and Methods 5.1; User Manual 5.2).
+frame (the only kind they are applied to), with a link that turns them on (Physics and Methods 5.1; User Manual 5.2).
 
 The step stays green: positions, widths and the orientation f do not need these corrections. Only comparing peak
 areas far apart in q, or in-plane with out-of-plane, does, and the line says so.

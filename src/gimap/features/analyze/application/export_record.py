@@ -38,6 +38,7 @@ from ..domain import (
     has_intensity_corrections,
     q_from_two_theta,
 )
+from ..domain.background_scale import record_line as background_line
 from ..domain.gisaxs import QY_SAMPLING, exit_angle_deg_at_row
 from ..domain.mask_edits import MaskImage, mask_edit_record
 from .batch_names import with_suffix
@@ -207,7 +208,9 @@ def analysis_metadata(analysis: FrameAnalysis, *, curve_keys=None, with_reproduc
             else None
         ),
         "corrections": {**_plain(analysis.corrections), "flat_field": flat_field_record(analysis),
-                        "reference_dark": getattr(analysis, "reference_dark", None)},
+                        "reference_dark": getattr(analysis, "reference_dark", None),
+                        **({"background_scale_used": analysis.background_scale_used.record()}
+                           if getattr(analysis, "background_scale_used", None) is not None else {})},
         "normalisation": None if getattr(analysis, "normalisation", None) is None else analysis.normalisation.to_record(),
         "header_values": _plain(getattr(analysis, "header_values", None) or {}),
         **({"exposure_count_mismatch": list(loaded["exposure_count_mismatch"])}
@@ -324,6 +327,10 @@ def intensity_lines(record: Mapping[str, Any]) -> list[str]:
     if corrections.get("dark_path"):
         lines.append(f"dark frame: {Path(str(corrections['dark_path'])).name} (index {int(corrections.get('dark_frame') or 0)}) "
                      f"x {float(corrections.get('dark_scale', 1.0)):g}, subtracted before the background")
+    used = corrections.get("background_scale_used")
+    if corrections.get("background_path") and used:
+        lines.append(background_line(used, Path(str(corrections["background_path"])).name,
+                                     int(corrections.get("background_frame") or 0)))
     reference = corrections.get("reference_dark")
     if reference:
         lines.append(f"background dark scale: {reference['background_dark_scale']:g} ({reference['source']})")

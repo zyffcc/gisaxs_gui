@@ -367,6 +367,9 @@ SERIES_MAP_ZH = {
     "These frames have different exposure times ({times} s) and their intensities are not divided by them.":
         "这些帧的曝光时间不同（{times} s），强度没有除以曝光时间。",
     "Divide by the exposure time of the file header": "除以文件头中的曝光时间",
+    "The background frame is subtracted with scale 1 from each of these frames of different exposure times.":
+        "这些帧的曝光时间不同，背景帧却都以比例 1 扣除。",
+    "Scale it by each frame's exposure": "按每帧的曝光时间缩放背景",
     # -- events of the run on the map (bindings/series_events.py)
     "Events": "事件",
     "Events File…": "事件文件…",

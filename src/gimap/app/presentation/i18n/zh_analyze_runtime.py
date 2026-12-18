@@ -384,6 +384,29 @@ ANALYZE_RUNTIME_ZH = {
     "Now corrected for the solid angle.": "已做立体角校正。",
     "Now corrected for polarisation, factor {factor}.": "已做偏振校正，偏振因子 {factor}。",
     "a factor of {value}": "{value} 倍",
+    # -- the background frame's scale (bindings/background_scale.py, domain/background_scale.py)
+    "The background frame was measured with {background}, this frame with {sample}: Scale 1 subtracts "
+    "{share} of the background this frame holds. <a href=\"auto\">Use the {what}</a>.":
+        "背景帧的测量条件是 {background}，这一帧是 {sample}：比例 1 扣除的是这一帧所含背景的 {share}。"
+        "<a href=\"auto\">改用{what}</a>。",
+    "This frame is a sum of {frames} frames and the headers give no exposure times: Scale 1 subtracts one "
+    "background frame. Enter the background's Scale under Corrections (for example {frames}).":
+        "这一帧由 {frames} 帧相加而成，文件头没有曝光时间：比例 1 只扣除一帧背景。请在“校正”中输入背景的比例"
+        "（例如 {frames}）。",
+    "background scale 1, dose ratio {ratio}": "背景比例 1，剂量比 {ratio}",
+    "background scale 1 for a sum of {frames}": "{frames} 帧之和用背景比例 1",
+    "Background × {ratio} from the {what} ({detail}).": "背景 × {ratio}，取自{what}（{detail}）。",
+    "Auto: no dose ratio, {why}: Scale {scale} is used.": "自动：没有剂量比，{why}：使用比例 {scale}。",
+    "Dose ratio from the {what}: {ratio}.": "{what}给出的剂量比：{ratio}。",
+    "The background is now scaled by each frame's dose ratio; this frame: × {ratio}.":
+        "背景现在按每帧的剂量比缩放；这一帧：× {ratio}。",
+    "exposure ratio": "曝光时间之比",
+    "monitor ratio": "监视器之比",
+    "exposure and monitor ratio": "曝光时间与监视器之比",
+    "the background frame's header gives no exposure time": "背景帧的文件头没有曝光时间",
+    "this frame's header gives no exposure time": "这一帧的文件头没有曝光时间",
+    "the background frame's header has no monitor {key}": "背景帧的文件头没有监视器 {key}",
+    "this frame's header has no monitor {key}": "这一帧的文件头没有监视器 {key}",
 }
 
 __all__ = ["ANALYZE_RUNTIME_ZH"]

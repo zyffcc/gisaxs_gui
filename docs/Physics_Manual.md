@@ -1170,6 +1170,31 @@ J = (I − s_D K) − s_B (B − s′_D K)                                      
 
 The background must have the sample's detector shape and orientation. Each input has its own validity mask. Negative differences remain valid. With no dark, `J = I − s_B B`. Section 4.11 gives the source of the background dark scale.
 
+**The background scale.** `s_B` is the entered Scale (default 1), or with **Auto** the dose ratio of the frame
+and the background, counted as the normalisation counts the dose (section 4.12):
+
+```text
+r = t_I / t_B                              no header monitor in the normalisation
+r = M_I / M_B                              a header monitor without the exposure (an integrated count)
+r = (t_I / t_B) · (M̄_I / M_B)              a header monitor with the exposure (a rate; M̄ the mean over a sum)   (4.6a)
+```
+
+`t` are the header exposure times (of a sum, their sum; a typed exposure time stands for a frame without one) and
+`M` the monitor of that name in both headers. A missing or non-positive value gives no ratio: Auto then uses the
+entered Scale and says which value is missing; with a monitor missing in one header, the exposure ratio is used.
+The ratio does not include the sample's transmission: a background measured without the sample in the beam (an
+empty cell) is scaled by `T` as well, by hand; under a film in grazing incidence the substrate's scattering is
+attenuated by the film by an amount that depends on q and α_f, and no constant scale is exact. `s_B` enters (4.6),
+the dark coefficient `c_K` and the variance (section 4.10) as used. While Scale is the untouched 1, Auto is off and
+`|r − 1| > 0.02`, the Mask step asks to look at it: a 10 s background subtracted from a 30 s frame with scale 1
+removes a third of the background the frame holds. A sum of N > 1 frames with no exposure times and scale 1 is
+said too (one background frame is subtracted from N). Exposure times are exact and monitors fluctuate by a few
+tenths of a percent, so 2 % separates a real mismatch from noise. The record keeps `corrections.background_scale_used`
+(value, source, the ratio with its exposure times and monitors, and why there is none); each curve file has a
+header line `background frame: <name> (index k) x s_B (<source>), subtracted after the dark frame`.
+
+Implementation: `src/gimap/features/analyze/domain/background_scale.py`, `src/gimap/features/analyze/application/frame_preprocessing.py`
+
 ### 4.7 Gap guard
 
 Pixels next to module gaps and bad pixels often read wrong (edge pixels, charge sharing). The gap guard removes every pixel within N pixels of an invalid pixel:
@@ -1315,7 +1340,7 @@ M_f = m_f / m̃                                                                 
   reflectivity as well and is no monitor of the incident beam. A counter with a dark offset (counts without beam)
   needs that offset taken off in the log first, and a log whose clock is not the detector's needs the clock offset
   of section 11.15 (a monitor that changes within a frame's exposure is taken at the frame's time stamp).
-- **Background.** GIMaP subtracts the background and dark frame in detector units before normalisation. Scale a background measured at a different exposure or transmission accordingly. Supply the measured transmission and thickness for each sample.
+- **Background.** GIMaP subtracts the background and dark frame in detector units before normalisation. Scale a background measured at a different exposure (Auto, section 4.6) or transmission (by hand) accordingly. Supply the measured transmission and thickness for each sample.
 
 #### Absolute scale from a secondary standard
 
