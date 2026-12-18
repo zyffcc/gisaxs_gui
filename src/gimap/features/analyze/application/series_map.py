@@ -331,6 +331,10 @@ def series_header(series: SeriesMap) -> list[str]:
             every = f", kept 1 in {built['every']} groups" if every else ""
         lines.append(f"series: {built['name']}{listed}{every}")
         lines.append(f"sampling step: {int(built.get('every') or 1)} ({'sums' if grouped else 'frames'}; 1: every one)")
+        preview = built.get("preview")
+        if isinstance(preview, dict):
+            lines.append(f"preview: 1 in {preview['every']} {'sums' if grouped else 'frames'} of a long run kept "
+                         f"({preview['rows']} of {preview['of']}), not every one")
     if built.get("settings") is not None:  # a frame subtracted from every frame before the curves were made
         corrections = (built["settings"] or {}).get("corrections") or {}
         background = corrections.get("background_path")
@@ -398,6 +402,7 @@ def series_record(series: SeriesMap) -> dict[str, Any]:
         "logged_quantity": built.get("log") or None,
         "depth_axis": built.get("depth_axis") or None,
         "name_axis": built.get("name_axis") or None,
+        "preview": built.get("preview") or None,
         "rows": [
             {"frame": fact.number, "label": str(series.labels[row]), "file": fact.source,
              "frame_index": fact.frame_index, "frame_count": fact.frame_count, "summed_frames": fact.summed,

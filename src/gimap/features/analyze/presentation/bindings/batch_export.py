@@ -71,6 +71,8 @@ SUM_SWITCHED_OFF = "Sum {n} of the automatic analysis was switched off for the s
 SOURCE_PART_MISSING = "{name}: a module file is missing or cannot be read yet — every frame lacks that part of the detector."
 SOURCE_ARRIVING = "{name} is still arriving: the batch takes the {frames} frames that are there now."
 SOURCES_SHOWN = 3
+BATCH_RANGE = "Frames {first}–{last} of the list: {what}"
+BATCH_RANGE_FRAMES = "Frames {first}–{last} of the list ({n} frames)"
 """The dialog names at most this many sources that are not whole."""
 CAKE_CELLS = 160_000
 """The cells of an unwrapped χ–q map (for the size of its table, before one is made)."""
@@ -97,7 +99,16 @@ class BatchExportMixin(SettingsImportMixin):
         return tuple(selected)
 
     def batch_export_dialog(self, *, for_fitting: bool = False, then: Optional[Callable[[Path], None]] = None,
-                            resume=None) -> None:
+                            resume=None, frames: Optional[tuple[int, int]] = None) -> None:
+        """The Batch Export dialog, and the batch it starts; ``frames``: only the frames ``first``–``last`` of the
+        list (0: to the last), as a Series map takes them."""
+        if frames is None:
+            self._batch_export_dialog(for_fitting=for_fitting, then=then, resume=resume, frames=None)
+            return
+        with self.view_model.only_frames(int(frames[0]), int(frames[1]) or None):  # (counted, said and run so)
+            self._batch_export_dialog(for_fitting=for_fitting, then=then, resume=resume, frames=frames)
+
+    def _batch_export_dialog(self, *, for_fitting: bool, then, resume, frames) -> None:
         model = self.view_model
         notes = self._batch_own_sum()  # before the frames are counted: the automatic analysis' sum is not the person's
         requests = model.batch_requests()
@@ -117,6 +128,10 @@ class BatchExportMixin(SettingsImportMixin):
             choices, destination, subfolder = resume
         subfolder = subfolder or for_fitting  # a send: always its own folder ``<name>_fitting``, beside any export
         frames_text, sum_size, source_notes = self._batch_frames(requests)
+        if frames is not None:  # a part of the list: said with the frame numbers of the list
+            last = int(frames[1]) or model.listed_frames()
+            frames_text = (trf(BATCH_RANGE, first=int(frames[0]), last=last, what=frames_text) if frames_text
+                           else trf(BATCH_RANGE_FRAMES, first=int(frames[0]), last=last, n=len(requests)))
         geometry_notes, no_geometry = self._batch_geometry(files, for_fitting=for_fitting)
         analysis, first = model.state.analysis, requests[0]
         folders = folder_calibrations(files)
@@ -124,7 +139,7 @@ class BatchExportMixin(SettingsImportMixin):
             no_geometry = False
         by_folder = folders if not no_geometry and needs_folder_angles(folders, first) else {}
         if not no_geometry and not by_folder and getattr(analysis, "incidence_preview", False):
-            self._batch_after_angle = (for_fitting, then)  # the next frame with an αi opens the dialog
+            self._batch_after_angle = (for_fitting, then, frames)  # the next frame with an αi opens the dialog
             self._status(tr(ANGLE_FIRST), "warning")
             show_toast(self, tr(ANGLE_FIRST), level="warning")
             self.incidence_spin.setFocus()
@@ -169,7 +184,8 @@ class BatchExportMixin(SettingsImportMixin):
         finally:
             self._batch_dialog = None
         if dialog.resume_options is not None:
-            QTimer.singleShot(0, lambda: self.batch_export_dialog(for_fitting=for_fitting, then=then, resume=dialog.resume_options))
+            QTimer.singleShot(0, lambda: self.batch_export_dialog(for_fitting=for_fitting, then=then,
+                                                                  resume=dialog.resume_options, frames=frames))
             return
         if not accepted:
             if set_pin is not None and pinned is not None and bool(model.pin_series_cuts) != bool(pinned):
@@ -188,7 +204,8 @@ class BatchExportMixin(SettingsImportMixin):
             model.remember_batch(chosen, dialog.destination(), dialog.subfolder(),
                                  data_folder=Path(files[0]).parent, data_name=stem)
         model.remember_series_options(series)
-        self._batch_again = lambda: self.batch_export_dialog(for_fitting=for_fitting, then=then)  # another folder
+        self._batch_again = lambda: self.batch_export_dialog(for_fitting=for_fitting, then=then,  # another folder
+                                                             frames=frames)
         self.run_batch(dialog.target(), chosen, series=series, stem=stem, then=then,
                        replace_earlier=dialog.replaces_earlier(),
                        **({"folder_inputs": (by_folder, dialog.folder_angles(), dialog.folder_choices())} if by_folder else {}))
@@ -319,8 +336,9 @@ class BatchExportMixin(SettingsImportMixin):
         if waiting is not None:  # Batch Export waited for αi: the next frame shown ends the wait, opened if αi is given
             self._batch_after_angle = None
             if not getattr(analysis, "incidence_preview", False):
-                for_fitting, then = waiting
-                QTimer.singleShot(0, lambda: self.batch_export_dialog(for_fitting=for_fitting, then=then))
+                for_fitting, then, frames = waiting
+                QTimer.singleShot(0, lambda: self.batch_export_dialog(for_fitting=for_fitting, then=then,
+                                                                      frames=frames))
         if not self._batch_pending:
             return
         self._batch_pending = False

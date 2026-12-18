@@ -190,9 +190,12 @@ class SeriesStagesMixin:
         # Over the picture of the map (its even grid begins and ends half a step beyond the first and last x).
         extent = getattr(self, "_series_extent", None) or (float(series.x[0]), float(series.x[-1]))
         self._stage_overlay.show(stages.edges, extent, odd_rows=[frame.row for frame in stages.odd], tips=tips)
-        self.series_stages_label.setText(stages_summary(stages, lambda row: str(frame_number(series, row))))
+        summary = stages_summary(stages, lambda row: str(frame_number(series, row)))
+        preview = self._series_preview_stages(short=True)  # (a preview: on 1 in n frames)
+        self.series_stages_label.setText(" · ".join((summary, preview)) if preview
+                                         else summary)
         self.series_stages_label.setToolTip("\n".join(tips))
-        self.series_changes_label.setText(self._stages_text(series, stages))
+        self.series_changes_label.setText(self._stages_text(series, stages, self._series_preview_stages()))
         self.series_skip_odd_check.setVisible(bool(stages.odd))
         self.series_stages_row.show()
         self.series_stages_details.show()
@@ -214,8 +217,9 @@ class SeriesStagesMixin:
             self.series_stages_combo.setItemText(0, trf("Auto ({count})", count=stages.suggested))
         self._show_stages()
 
-    def _stages_text(self, series, stages) -> str:
-        """The stages, what changes between them and the odd frames, on the map's own axis (q, χ …)."""
+    def _stages_text(self, series, stages, preview: str = "") -> str:
+        """The stages, what changes between them and the odd frames, on the map's own axis (q, χ …); ``preview``:
+        that they were found on a preview (``_series_preview_stages``)."""
         axis = axis_symbol(series.x_label)
         lines = []
         typical = stages.stage_representatives()
@@ -231,6 +235,8 @@ class SeriesStagesMixin:
         span = f"{stages.q.min():.4g}–{stages.q.max():.4g}"
         lines.append(tr("Compared: the shape of log I over {span} ({points} points); the overall level separately.").format(
             span=span, points=stages.q.size))
+        if preview:
+            lines.append(preview)
         for frame in stages.odd:
             lines.append(tr("Odd frame {n} ({label}): {why}").format(
                 n=frame_number(series, frame.row), label=series.labels[frame.row], why=odd_reason(frame, axis)))

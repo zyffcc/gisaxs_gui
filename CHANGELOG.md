@@ -113,6 +113,13 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   are negative, zero at most frames or match fewer than half of the frames are refused with the reason, frames without
   beam are left out, and a monitor that already counts over the exposure is pointed out (User Manual 5.6; *Physics and Methods*
   4.12, 11.15).
+- **A long run is previewed first.** Build Map on more than 300 rows (with Keep all) first builds about 200 of them,
+  evenly spread, in seconds instead of minutes; the line above the map says so and offers **Build with every
+  frame**. Stages found on a preview, the exports and a monitor of the log say that it is a preview
+  (User Manual 5.6).
+- **A part of the run from the Series map.** Zoomed in on some rows, the line above the map offers to build them
+  with every frame or to Batch Export them; Batch Export… of the Series tab takes the frames of its Options ▸ Frames,
+  and a map of a part of the list offers All frames (User Manual 5.6).
 - **Quantities of the file names as the frame axis.** A Series map whose files are named by their condition
   (`film_T120C_0003.tif`, `anneal_t30min`, `cell_-0.2V`) offers that quantity under **Frame axis** without a log:
   temperature, time, potential, pressure, position, thickness, humidity or energy, written with its unit. The note

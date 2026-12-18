@@ -1,6 +1,40 @@
 """Chinese for the Series tab of Analyze: the map, its axes and views, the cut of a series, its exports."""
 
 SERIES_MAP_ZH = {
+    # The frames of a part of the run handed on (bindings/series_range.py, bindings/batch_export.py)
+    ("Frames {first}–{last} in view: <a href=\"build\">build them with every frame</a> · "
+     "<a href=\"batch\">Batch Export them…</a>"):
+        "视野中的第 {first}–{last} 帧：<a href=\"build\">用全部帧生成它们的热图</a> · <a href=\"batch\">批量导出它们…</a>",
+    "Frames {first}–{last} of the list only. <a href=\"all\">All frames</a>":
+        "只用列表中的第 {first}–{last} 帧。<a href=\"all\">全部帧</a>",
+    "Frames {first} to the last of the list only. <a href=\"all\">All frames</a>":
+        "只用列表中第 {first} 帧到最后一帧。<a href=\"all\">全部帧</a>",
+    "Frames {first}–{last} of the list: {what}": "列表中的第 {first}–{last} 帧：{what}",
+    "The frames are built first without {column}, then divided by it: the map is built twice.":
+        "先不除以 {column} 处理这些帧，再除以它：热图会生成两次。",
+    "Stopped: the map is not divided by {column}. Choose it again under Monitor once the frames are built.":
+        "已停止：热图没有除以 {column}。这些帧处理完后，请在监视器（Monitor）中重新选择它。",
+    "Saved {name} (a preview: 1 in {n} frames)": "已保存 {name}（预览：每 {n} 帧取 1 帧）",
+    "Frames {first}–{last} of the list ({n} frames)": "列表中的第 {first}–{last} 帧（{n} 帧）",
+    # A long run previewed first (bindings/series_preview.py)
+    "Preview of a long run: 1 in {n} frames ({rows} of {total}). <a href=\"all\">Build with every frame</a>":
+        "长序列的预览：每 {n} 帧取 1 帧（{total} 帧中的 {rows} 帧）。<a href=\"all\">用全部帧生成热图</a>",
+    "Preview of a long run: 1 in {n} sums ({rows} of {total}). <a href=\"all\">Build with every sum</a>":
+        "长序列的预览：每 {n} 组取 1 组（{total} 组中的 {rows} 组）。<a href=\"all\">用全部组生成热图</a>",
+    "Build Map first previews this long run: 1 in {n} frames ({rows} of {total}); every frame then.":
+        "生成热图会先预览这个长序列：每 {n} 帧取 1 帧（{total} 帧中的 {rows} 帧），之后再用全部帧。",
+    "Build Map first previews this long run: 1 in {n} sums ({rows} of {total}); every sum then.":
+        "生成热图会先预览这个长序列：每 {n} 组取 1 组（{total} 组中的 {rows} 组），之后再用全部组。",
+    ("Found on 1 in {n} frames: a brief state may show as an odd frame and a short transition may lie between the "
+     "frames kept — build the range of interest with every frame before citing stage boundaries."):
+        "只在每 {n} 帧中的 1 帧上寻找：短暂的状态可能显示为异常帧，短的转变可能落在保留的帧之间——引用阶段边界之前，"
+        "请用全部帧生成所关心范围的热图。",
+    "on 1 in {n} frames": "每 {n} 帧取 1 帧",
+    ("Matched to the frames of the preview: it is matched again to every frame when they are built (Build with every "
+     "frame), and a Batch Export before leaves the others out"):
+        "只与预览中的帧匹配：用全部帧生成热图时会重新与每一帧匹配；在此之前的批量导出会略去其他帧",
+    "Every frame is built: {column} is matched to them and the map built again.":
+        "全部帧已处理：{column} 与它们匹配，热图重新生成。",
     # File-name quantities on the frame axis (bindings/series_names.py)
     "{column} · file names": "{column} · 文件名",
     "From the file names, as in {name} → {value} {unit}": "取自文件名，例如 {name} → {value} {unit}",

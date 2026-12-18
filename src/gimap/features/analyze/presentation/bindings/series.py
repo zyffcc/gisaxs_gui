@@ -44,6 +44,8 @@ from .series_events import SeriesEventsMixin
 from .series_log import SeriesLogMixin
 from .series_monitor import SeriesMonitorMixin
 from .series_names import SeriesNamesMixin
+from .series_preview import SeriesPreviewMixin
+from .series_range import SeriesRangeMixin
 from .series_later import SeriesLaterMixin
 from .series_mixed import SeriesMixedMixin
 from .series_timeline import SeriesTimelineMixin
@@ -56,7 +58,7 @@ REDRAW_EVERY = 5
 
 class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, SeriesFitResultsMixin, SeriesTimelineMixin,
                   SeriesMixedMixin, SeriesEventsMixin, SeriesLogMixin, SeriesMonitorMixin, SeriesNamesMixin,
-                  SeriesLaterMixin):
+                  SeriesPreviewMixin, SeriesRangeMixin, SeriesLaterMixin):
     """Needs the Series widgets (``views/series_view.py``), ``view_model``, ``tasks`` and ``_status``."""
 
     def _connect_series(self) -> None:
@@ -94,6 +96,8 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
         self._connect_series_display()
         self._connect_series_log()
         self._connect_series_monitor()
+        self._connect_series_preview()
+        self._connect_series_range()
         self._connect_series_pick()
         self._connect_series_depth()
         self._connect_series_exports()
@@ -208,7 +212,11 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
             self.series_sum_spin.setValue(size)
         every = self.series_step_spin.value()
         words = ""
-        if every > 1 and model.state.files:
+        if every == 1 and model.state.files and self._series_preview_may(model.listed_frames() // max(1, size)):
+            with model.only_frames(self.series_first_spin.value(), self.series_last_spin.value() or None):
+                total = len(model.batch_groups()) if size > 1 else model.batch_group_summary()['frames']
+            words = self._series_preview_words(total, size > 1)  # (a long run: Build Map previews it first)
+        elif every > 1 and model.state.files:
             with model.only_frames(self.series_first_spin.value(), self.series_last_spin.value() or None):
                 total = len(model.batch_groups()) if size > 1 else model.batch_group_summary()['frames']
             count = len(range(0, total, every))
@@ -281,10 +289,12 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
         # frame on screen, the list and the settings may all be others by the time the map is read or saved.
         run = getattr(self, "_batch_run", None)
         self._series_run = run
+        preview, self._series_preview_next = getattr(self, "_series_preview_next", None), None
         self._series_built = dict(
             self.view_model.series_built_with(), kind=getattr(analysis, "kind", None),
             every=int(getattr(getattr(run, "choices", None), "every", 1) or 1),
             first=int(self.series_first_spin.value()), last=int(self.series_last_spin.value()),
+            preview=preview if run is not None and getattr(self, "_batch_map_only", False) else None,
         )
         with self.view_model.only_frames(self._series_built["first"], self._series_built["last"] or None):
             tail = self.view_model.batch_tail()
@@ -347,14 +357,16 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
             self._series_note = trf(SUM_SWITCHED_OFF, n=switched)
         first, last = self.series_first_spin.value(), self.series_last_spin.value()
         with model.only_frames(first, last or None):  # (the batch runner asks for its frames as it starts)
-            requests = model.batch_requests()[:: max(1, self.series_step_spin.value())]
+            step = self._series_preview_step(len(model.batch_requests()), first, last)  # (a long run: a preview)
+            requests = model.batch_requests()[::step]
             if key is None or len(requests) < 2:
                 limited = first > 1 or last
                 self._status(trf(NO_FRAMES_IN_RANGE, first=first, last=last or model.listed_frames()) if limited
                              else tr("A series map needs at least two frames with a geometry."), "warning")
                 return
             remembered = model.batch_preferences()[0]
-            choices = BatchChoices(tables=False, every=self.series_step_spin.value(), speed=remembered.speed)
+            self._series_preview_monitor()  # (a monitor matched to a preview of other frames: held until built)
+            choices = BatchChoices(tables=False, every=step, speed=remembered.speed)
             self.run_batch(Path("."), choices, stem="series", map_only=True, live_key=key)
         if self._series_note:
             self._status(self._series_note, "warning")
@@ -374,6 +386,7 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
         self._forget_series_build()
         self._stop_watch_series()
         self._reset_series_fit()
+        self._series_monitor_pending = None  # (a monitor held for frames no longer there)
         if getattr(self, "_batch_map_only", False) and self.batch_running():
             self._series_dropped = True  # ``_series_finished`` then says nothing
             self.cancel_series_map()
@@ -401,9 +414,10 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
             self.series_wide_button.setChecked(False)  # the image gets its room back
         for widget in (self.series_map_view, self.series_plots, self.series_export_button, self.series_compare_button,
                        self.series_title_label, self.series_stale_label, self.series_wide_button,
-                       self.series_view_combo):
+                       self.series_view_combo, self.series_preview_label, self.series_range_label):
             widget.hide()
         if not self.view_model.state.files:  # Clear: a frame range set for the list before ends with it
+            self._series_preview_forget()
             for spin, value in ((self.series_first_spin, 1), (self.series_last_spin, 0)):
                 with QSignalBlocker(spin):
                     spin.setValue(value)
@@ -419,6 +433,7 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
 
     def _series_list_grew(self, *, existing: bool = False) -> None:
         """Files were added: a map built before still holds for its own frames, and says so."""
+        self._series_preview_forget()  # (a longer list: previewed again)
         if (self.view_model.watch.active and not existing and self._series_rows and self._series_built
                 and not self._watch_series_corrected()
                 and not self.view_model.series_settings_changed(self._series_built)
@@ -494,6 +509,7 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
         self._series_done_text = (self.status_text(), said) if told else None
         show_toast(self.window(), text, level=level, action=(tr("Export CSV…"), self.export_series_csv))
         self._find_stages()
+        self._series_preview_finished()  # (a monitor held for these frames matched to them)
 
     # -- opening a row -----------------------------------------------------------------
 

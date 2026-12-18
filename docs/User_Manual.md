@@ -2679,7 +2679,20 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    **Keep 1 in 2** and so on keep every n-th group, **Keep all** every group. With five exposures,
    summing pairs gives two full sums and a last row of one exposure.
 2. Press **Build Map**. Each retained frame or sum is reduced with the current
-   settings; the map grows as frames are done. Long series use several low-priority processes;
+   settings; the map grows as frames are done. A long run — more than 300 rows while **Keep all** is chosen — is
+   first built as a preview of about 200 of them, evenly spread: the note under **Keep all** says so beforehand,
+   and the line above the map reads *Preview of a long run: 1 in 10 frames (200 of 2000)* with
+   **Build with every frame** beside it. The stages and odd frames of a preview say that they were found on 1 in n
+   frames — a short transition can lie between the frames kept, so build the range of interest with every frame
+   (Options ▸ Frames) before citing its boundaries — and the exports name the preview. A Keep 1 in n you choose is
+   kept as it is, and a watched run is never previewed. A monitor of the log chosen on a preview is matched again to
+   every frame once they are built (the map is then built twice: first without the monitor, then divided by it;
+   stopped before, it stays undivided until the monitor is chosen again).
+   Zoomed in on some rows (the mouse wheel over the map), the line above it offers them:
+   *Frames 1180–1420 in view:* **build them with every frame** sets Options ▸ Frames to them, Keep all, and builds them all;
+   **Batch Export them…** opens Batch Export for those frames only, its first line saying *Frames 1180–1420 of the
+   list*. A map of a part of the list says so, with **All frames** to build the whole run again. **Batch Export…** of
+   the Series tab takes the frames of Options ▸ Frames as well. The frame numbers stay those of the list. Long series use several low-priority processes;
    progress, time left, **Pause** and **Stop** are shown, and rows already done stay. A growing map (also one a
    folder watch adds to) is drawn again at most once a second. A map of more than 1 000 rows is put together in the
    background and then shown, less often the longer that takes, so the window stays free to use. It grows from the

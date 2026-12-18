@@ -192,8 +192,11 @@ class AnalyzePage(
         self.fit_side_group.triggered.connect(self._fit_side_chosen)
         self.batch_button.triggered.connect(lambda: self.batch_export_dialog())
         self.stop_pipeline_button.clicked.connect(self._stop_clicked)
-        for button in (self.batch_export_button, self.data_batch_button, self.series_batch_button):
+        for button in (self.batch_export_button, self.data_batch_button):
             button.clicked.connect(lambda _checked=False: self.batch_export_dialog())
+        # (the Series tab's: the frames of its Options ▸ Frames when they are not every frame)
+        self.series_batch_button.clicked.connect(
+            lambda _checked=False: self.batch_export_dialog(frames=self._series_batch_range()))
         self.save_settings_action.triggered.connect(lambda: self.save_settings())
         self.load_settings_action.triggered.connect(lambda: self.load_settings())
         self.fit_series_action.triggered.connect(self.send_series_dialog)

@@ -61,6 +61,7 @@ class SeriesMonitorMixin:
         """Another log, or none: a monitor of the log before is turned off (the map built again without it)."""
         table = self._series_monitor_table()
         self._series_monitor_base = None
+        self._series_monitor_pending = None  # (a monitor held for a build: of the log before)
         self._series_fill_monitor_columns()
         if table is not None:
             self._series_set_monitor(None)
@@ -183,6 +184,8 @@ class SeriesMonitorMixin:
             parts.append(tr(MONITOR_SUMS))
         text = "; ".join(parts) + "."
         notes = list(self._series_monitor_notes)
+        if base is not None:
+            notes += self._series_preview_monitor_note(base)  # (matched to a preview's frames only)
         exposure = self.view_model.state.corrections.normalisation.exposure != "off"
         if exposure and base is not None and counts_over_exposure(table, base):
             notes.append((MONITOR_TWICE, {"column": table.column}))

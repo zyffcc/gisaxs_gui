@@ -48,7 +48,7 @@ def test_batch_export_waits_for_the_angle_and_opens_once_it_is_given(preview):
 def test_the_wait_ends_with_the_next_frame_shown_without_an_angle(preview):
     page, opened = preview
     page.batch_export_dialog(for_fitting=True)  # Send Series to Fitting waits the same way
-    assert not opened and page._batch_after_angle == (True, None)
+    assert not opened and page._batch_after_angle == (True, None, None)  # (for fitting, then, every frame)
     page.repeat_analysis()
     _done(page)
     _done(page)

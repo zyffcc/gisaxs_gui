@@ -121,6 +121,7 @@ class ProjectMixin:
                 "view": str(getattr(self, "_series_view", "both")), "row": int(getattr(self, "_series_row", 0)),
                 "first": int(built.get("first") or 1), "last": int(built.get("last") or 0),
                 "every": int(built.get("every") or 1), "kind": built.get("kind"), "rows": records,
+                "preview": built.get("preview") if isinstance(built.get("preview"), dict) else None,
                 "reduction_records_too_large": not keep_recipes or bool(built.get("reduction_records_too_large"))}
 
     def restore_series_map(self, data) -> list[str]:
@@ -147,6 +148,7 @@ class ProjectMixin:
         self._series_built = dict(self.view_model.series_built_with(), kind=data.get("kind"),
                                   every=int(data.get("every") or 1), first=int(data.get("first") or 1),
                                   last=int(data.get("last") or 0), watch_tail=(),
+                                  preview=data.get("preview") if isinstance(data.get("preview"), dict) else None,
                                   reduction_records_too_large=bool(data.get("reduction_records_too_large")))
         self._series_row = min(max(0, int(data.get("row") or 0)), len(rows) - 1)
         self._clear_stages()

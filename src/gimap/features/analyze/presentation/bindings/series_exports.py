@@ -18,6 +18,8 @@ from PyQt5.QtWidgets import QFileDialog
 
 from src.gimap.app.presentation.i18n import tr, trf
 
+from .series_preview import PREVIEW_SAVED
+
 from ...application import frame_stem, track_peak
 from ..series_texts import PEAK_NAMES, TRACE_NO_POINT, halves_words, row_fact
 from ..texts import message_text
@@ -87,7 +89,9 @@ class SeriesExportsMixin:
         except (ValueError, OSError) as exc:
             self._status(trf(failed, error=message_text(exc)), "error")
             return None
-        self.notify_written(trf("Saved {name}", name=written.name), written.parent)
+        preview = self._series_preview()  # (a preview's map, trace and figure say so)
+        self.notify_written(trf(PREVIEW_SAVED, name=written.name, n=preview["every"]) if preview
+                            else trf("Saved {name}", name=written.name), written.parent)
         return written
 
     # -- the map ---------------------------------------------------------------------------------------

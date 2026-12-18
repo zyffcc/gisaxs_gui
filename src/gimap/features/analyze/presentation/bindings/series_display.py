@@ -126,6 +126,7 @@ class SeriesDisplayMixin:
             "listed": built.get("listed"), "every": built.get("every"), "cut": built.get("cut"),
             "cut_text": built.get("cut_text"), "settings": built.get("settings"),
             "first_frame": getattr(self._series_run, "first_metadata", None), "incidence": built.get("incidence"),
+            "preview": built.get("preview"),
         }
 
         log = self.series_map_view.log_check.isChecked()
@@ -360,6 +361,8 @@ class SeriesDisplayMixin:
         if series is None:
             self.series_title_label.hide()
             self.series_stale_label.hide()
+            self.series_preview_label.hide()
+            self.series_range_label.hide()
             return
         built = self._series_built
         parts = [self._series_curve_name(), *map_words(series, self._series_name or "", int(built.get("listed") or 0))]
@@ -379,6 +382,8 @@ class SeriesDisplayMixin:
         self.series_title_label.setText(" · ".join(part for part in parts if part))
         self.series_title_label.show()
         self._series_mark_stale()
+        self._series_show_preview()
+        self._series_show_range()
 
     def _series_mark_stale(self) -> None:
         """Say when the map is no longer what Build Map would give: another curve chosen, other settings."""
