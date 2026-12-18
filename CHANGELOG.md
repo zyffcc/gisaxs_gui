@@ -21,6 +21,13 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   a lower bound. Divided by the same reflection's rDoC in a reference frame of
   the same film thickness, αi, exposure and corrections, it compares crystallinity, for example before and after
   annealing (User Manual 5.9; *Physics and Methods* 7.13).
+- **Fit Peaks in a Window says whether q_z is corrected for refraction in the film.** On a GIWAXS curve that can hold
+  peaks along the surface normal, a line under the table reads *q_z corrected for refraction in the film (αc = …)*
+  when **Refraction in the film, αc** is set; without it, at an αi below twice the critical angle of common films at
+  the wavelength, it says how far refraction can make q_z too large at the lowest peak and d too small (at αi = 0.15°
+  and λ = 1 Å up to 4.1 % at q = 0.43 Å⁻¹, the bound for αc up to 0.25°), with where to set αc. The in-plane sector says nothing. The saved table,
+  its record and Batch Export say the same; the rule is that of Run Automatic Analysis (User Manual 5.4; *Physics and
+  Methods* 2.6).
 - **A sum of frames is normalised to the level of one frame with a flux monitor too.** With **Exposure t_exp** and
   a header **Monitor M** both on, the monitor is a rate (a flux, a ring current), and a sum of N frames is now divided
   by its dose Σ t·M rather than by the sum of the exposures times the sum of the monitors, which made it N times

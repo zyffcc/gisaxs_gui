@@ -16,6 +16,7 @@ from typing import Any, Optional, Sequence
 import numpy as np
 
 from src.gimap.shared.crystallite_size import DEFAULT_SHAPE_FACTOR, Footprint
+from src.gimap.shared.refraction_notes import assumed_critical, near_sample_plane, refraction_matters, refraction_shift
 from src.gimap.shared.version import SOFTWARE
 
 from ..domain import GISAXS, GIWAXS, q_from_two_theta
@@ -93,6 +94,48 @@ class WindowCurve:
     """A GISAXS cut along qy: in-plane spacings; no halo, no footprint, L the lateral coherence length."""
     grazing: bool = False
     """From a frame at grazing incidence (GISAXS, GIWAXS): the beam footprint widens its peaks."""
+    along_normal: bool = False
+    """A GIWAXS curve that can hold peaks along the surface normal (the full ring, the out-of-plane sector, a region
+    not confined near the sample plane): refraction in the film moves their q_z."""
+    critical_angle_deg: float = 0.0
+    """The film's critical angle the q_z of the curve is corrected with (0: the q_z in vacuum)."""
+
+
+REFRACTION_NOTE = ("q is not corrected for refraction in the film: at αi = {angle}° a critical angle up to {critical}° "
+                   "(common at this wavelength) can make q_z too large by up to {shift} Å⁻¹, {percent} % of q = {q} Å⁻¹ "
+                   "if this peak lies along the surface normal, and d too small by as much. Set αc under Corrections "
+                   "▸ Refraction in the film, αc.")
+REFRACTED = "q_z corrected for refraction in the film (αc = {critical}°)."
+"""What a fit says of refraction (English: ``zh_analyze_runtime`` translates them)."""
+
+
+def refraction_record(curve: "WindowCurve", fit: Optional[WindowFit]) -> dict[str, Any]:
+    """Whether the q of a fit is the q_z inside the film, and, where not and it matters, how far refraction can move
+    it at the lowest significant peak (Physics and Methods 2.6; the rule of ``shared/refraction_notes``)."""
+    if not curve.along_normal:
+        return {}
+    if curve.critical_angle_deg > 0:
+        return {"corrected": True, "critical_angle_deg": float(curve.critical_angle_deg)}
+    if not refraction_matters(curve.wavelength, curve.incidence_deg):
+        return {"corrected": False}
+    peaks = [] if fit is None or not fit.ok else [peak.center for peak in fit.peaks
+                                                    if NOT_SIGNIFICANT not in peak.note and peak.center > 0]
+    q = min(peaks) if peaks else (fit.window[0] if fit is not None and fit.window[0] > 0 else None)
+    critical = assumed_critical(curve.wavelength)
+    shift = refraction_shift(curve.wavelength, curve.incidence_deg, critical, q)
+    return {"corrected": False, "incidence_deg": float(curve.incidence_deg), "critical_assumed_deg": critical,
+            "max_shift_A_inv": shift, "at_q_A_inv": q, "percent": None if not q else 100.0 * shift / q}
+
+
+def refraction_values(record: dict[str, Any]) -> Optional[tuple[str, dict[str, str]]]:
+    """The template and values of what a fit says of refraction, or ``None``."""
+    if record.get("corrected"):
+        return REFRACTED, {"critical": f"{record['critical_angle_deg']:.3g}"}
+    if record.get("max_shift_A_inv") is None or not record.get("at_q_A_inv"):
+        return None
+    return REFRACTION_NOTE, {"angle": f"{record['incidence_deg']:g}", "critical": f"{record['critical_assumed_deg']:.2g}",
+                             "shift": f"{record['max_shift_A_inv']:.2g}", "percent": f"{record['percent']:.2g}",
+                             "q": f"{record['at_q_A_inv']:.4g}"}
 
 
 def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
@@ -106,7 +149,7 @@ def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
     geometry = analysis.geometry
     known = {} if geometry is None else {
         "wavelength": float(geometry.wavelength_angstrom), "distance_mm": 1000.0 * float(geometry.distance_m),
-        "incidence_deg": float(geometry.incidence_deg)}
+        "incidence_deg": float(geometry.incidence_deg), "critical_angle_deg": float(geometry.critical_angle_deg)}
     curves = []
     for curve in reduction.curves:
         label = str(curve.x_label)
@@ -121,8 +164,10 @@ def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
                 continue
             q = q_from_two_theta(q, analysis.geometry.wavelength_angstrom)
         sigma = None if curve.sigma is None else np.asarray(curve.sigma, dtype=float)
+        normal = reduction.kind == GIWAXS and not near_sample_plane((curve.region or {}).get("chi_deg"))
         curves.append(WindowCurve(curve.key, str(curve.title), q, np.asarray(curve.intensity, dtype=float), sigma,
-                                  source, **known, lateral=lateral, grazing=reduction.kind in (GISAXS, GIWAXS)))
+                                  source, **known, lateral=lateral, grazing=reduction.kind in (GISAXS, GIWAXS),
+                                  along_normal=normal))
     return curves
 
 
@@ -282,6 +327,14 @@ class WindowResult:
     convolved: str = ""
     """What every peak was fitted convolved with (``footprint``, ``footprint and instrument``; empty: nothing), so
     that its FWHM is its own."""
+    refraction: dict = field(default_factory=dict)
+    """``refraction_record``: whether q_z is the one inside the film, or how far refraction can move it."""
+
+    @property
+    def refraction_note(self) -> str:
+        """What the fit says of refraction, in English (empty: nothing to say)."""
+        said = refraction_values(self.refraction)
+        return "" if said is None else said[0].format(**said[1])
 
     @property
     def footprint_note(self) -> str:
@@ -321,6 +374,8 @@ class WindowResult:
         }
         if self.footprint:
             record["footprint"] = self.footprint
+        if self.refraction:
+            record["refraction"] = self.refraction
         if self.structure_said:
             record["structure"] = {**self.structure.record(), **({"note": IN_PLANE} if self.lateral else {})}
         if self.lateral:
@@ -406,7 +461,8 @@ def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Option
     step = float(np.median(np.diff(fit.x))) if fit.x.size > 1 else math.nan
     rows = _rows(fit, setup, step, convolved, variants) if fit.ok else ()
     return WindowResult(setup, fit, rows, f"{curve.source}, {curve.title}", footprint_record(curve, setup, why),
-                        lateral=bool(curve.lateral), grazing=bool(curve.grazing), convolved=convolved)
+                        lateral=bool(curve.lateral), grazing=bool(curve.grazing), convolved=convolved,
+                        refraction=refraction_record(curve, fit))
 
 
 TABLE_COLUMNS = ("peak", "q (1/A)", "q err (1/A)", "d (A)", "d err (A)", "FWHM (1/A)", "FWHM err (1/A)", "area",
@@ -471,6 +527,10 @@ def table_comments(result: WindowResult) -> list[str]:
     ]
     if fit.chi2_red > SCATTERED_CHI2:
         lines.append(SCATTERED.format(chi2=f"{fit.chi2_red:.3g}"))
+    if result.refraction_note:
+        lines.append(result.refraction_note)
+    elif result.refraction:
+        lines.append("q_z: in vacuum (not corrected for refraction in the film)")
     if setup.halo == HALO_REFERENCE and setup.amorphous is not None:
         lines.append(f"amorphous curve: {setup.amorphous.source}")
     if fit.halo is not None:
@@ -550,6 +610,8 @@ def window_row(label: str, setup: WindowSetup, result: Optional[WindowResult], r
             notes.append(f"peak {number} L: {peak.size_note}")
     if ok and result.footprint_note:
         notes.append(result.footprint_note)
+    if ok and result.refraction_note:
+        notes.append(result.refraction_note)
     if ok and setup.halo != HALO_NONE and saturated_pixels(result):
         notes.append(XC_SATURATED)
     if ok and result.structure.ok:

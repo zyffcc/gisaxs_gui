@@ -2217,7 +2217,12 @@ below the boxes says how many millimetres are lit (a beam height typed in µm in
 moves by more than 5 % for the footprint 10 % shorter and longer, both are shown beside it, as in
 "≥ 30.0 ± 0.1 (27–34)": quote the range, not only the ±. The note says when the footprint hides the peak's width
 (then L is only a lower bound) and when the peaks are narrower than the footprint allows (it is then not removed:
-check the two values and αi). Two peaks closer than half their FWHM are
+check the two values and αi). For a curve that can hold peaks along the surface normal (the full ring, the
+out-of-plane sector, a region not confined near the sample plane) a line says what q_z is: *q_z corrected for
+refraction in the film (αc = …)* with **Refraction in the film, αc** set (section 5.2), or, at an αi below twice the
+critical angle of common films at the wavelength (0.5° at 1 Å), how far refraction can make q_z too large at the
+lowest peak, and d too small: at αi = 0.15° and λ = 1 Å up to 4.1 % at q = 0.43 Å⁻¹ (the bound for αc up to 0.25°). The saved table, its record and
+Batch Export say the same. Two peaks closer than half their FWHM are
 *not resolved*: their sum holds, their single areas do not, and they get no size. Three or more significant,
 resolved peaks at low q (below 0.3 Å⁻¹) are checked for an ordered structure as in the numbers without a model: the
 line **Peak positions** under the table says which one they are consistent with, with d₁ and the lattice length

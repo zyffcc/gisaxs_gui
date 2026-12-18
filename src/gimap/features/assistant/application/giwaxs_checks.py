@@ -17,10 +17,17 @@ translates (``guided_words.SENTENCES``).
 
 from __future__ import annotations
 
-import math
 from typing import Optional
 
 from src.gimap.shared.numbers import format_number
+from src.gimap.shared.refraction_notes import (  # noqa: F401 - the rule Fit Peaks in a Window shares
+    CRITICAL_DEG_PER_A,
+    REFRACTION_DEG_PER_A,
+    assumed_critical,
+    common_critical_range,
+    refraction_matters,
+    refraction_shift,
+)
 
 ABSORPTION_ITEM = "film absorption"
 ABSORPTION_MIN = 0.05
@@ -34,10 +41,6 @@ ABSORPTION_HINT = ("Enter the film thickness and attenuation length (or δ and �
 
 REFRACTION_ITEM = "refraction"
 REFRACTION_OPTION = "critical_angle_deg"
-CRITICAL_DEG_PER_A = (0.10, 0.25)
-"""Critical angles of common films per Å of wavelength (αc ∝ λ): organic films to lead-halide perovskites."""
-REFRACTION_DEG_PER_A = 2 * CRITICAL_DEG_PER_A[1]
-"""αi below twice the largest common critical angle is near enough it to check."""
 REFRACTION_WHY = ("q_z is not corrected for refraction: for a film critical angle up to {critical}° (common at this "
                   "wavelength) q_z can be too large by up to {shift} Å⁻¹ at αi = {angle}°, about {percent} % of q for "
                   "the lowest peak (q = {q} Å⁻¹) if it lies along the surface normal; in-plane peaks barely move.")
@@ -79,38 +82,18 @@ def refraction_hint(geometry: Optional[dict]) -> str:
         wavelength = float((geometry or {}).get("wavelength_A"))
     except (TypeError, ValueError):
         wavelength = 1.0
-    low, high = (value * wavelength for value in CRITICAL_DEG_PER_A)
+    low, high = common_critical_range(wavelength)
     return REFRACTION_HINT.format(low=f"{low:.2g}", high=f"{high:.2g}")
-
-
-def refraction_shift(wavelength: float, incidence: float, critical: float, q_z: Optional[float] = None) -> float:
-    """The kinematic overestimate of q_z (Å⁻¹) for a film of critical angle ``critical`` (degrees): the incident and
-    exit parts k(sin α − √(sin²α − sin²αc)), each k·sin α below αc. The exit part at the αf of ``q_z`` (an exit of at
-    least αc), or its largest value k·sin αc without one."""
-    k = 2.0 * math.pi / wavelength
-    sin_c = math.sin(math.radians(critical))
-
-    def part(sine: float) -> float:
-        return sine - math.sqrt(max(0.0, sine * sine - sin_c * sin_c))
-
-    sin_in = math.sin(math.radians(incidence))
-    sin_exit = sin_c if q_z is None else max(sin_c, q_z / k - sin_in)
-    return k * (part(sin_in) + part(sin_exit))
 
 
 def refraction_check(geometry: Optional[dict], lowest_q: Optional[float]) -> Optional[str]:
     """The point to check of a run without a critical angle at an αi where refraction can matter."""
     geometry = geometry or {}
-    if geometry.get("critical_angle_deg"):
-        return None
     wavelength, incidence = geometry.get("wavelength_A"), geometry.get("incidence_deg")
-    try:
-        wavelength, incidence = float(wavelength), float(incidence)
-    except (TypeError, ValueError):
+    if not refraction_matters(wavelength, incidence, geometry.get("critical_angle_deg")):
         return None
-    if not wavelength > 0 or not 0 < incidence < REFRACTION_DEG_PER_A * wavelength:
-        return None
-    critical = CRITICAL_DEG_PER_A[1] * wavelength
+    wavelength, incidence = float(wavelength), float(incidence)
+    critical = assumed_critical(wavelength)
     values = {"angle": f"{incidence:g}", "critical": f"{critical:.2g}"}
     if not lowest_q or lowest_q <= 0:
         return REFRACTION_WHY_NO_PEAK.format(**values, shift=f"{refraction_shift(wavelength, incidence, critical):.2g}")

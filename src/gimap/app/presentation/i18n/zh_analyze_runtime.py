@@ -407,6 +407,15 @@ ANALYZE_RUNTIME_ZH = {
     "this frame's header gives no exposure time": "这一帧的文件头没有曝光时间",
     "the background frame's header has no monitor {key}": "背景帧的文件头没有监视器 {key}",
     "this frame's header has no monitor {key}": "这一帧的文件头没有监视器 {key}",
+    # -- refraction in Fit Peaks in a Window (application/peak_window.py)
+    "q is not corrected for refraction in the film: at αi = {angle}° a critical angle up to {critical}° "
+    "(common at this wavelength) can make q_z too large by up to {shift} Å⁻¹, {percent} % of q = {q} Å⁻¹ "
+    "if this peak lies along the surface normal, and d too small by as much. Set αc under Corrections "
+    "▸ Refraction in the film, αc.":
+        "q 没有做薄膜内的折射校正：在 αi = {angle}° 时，临界角最大 {critical}°（这一波长下常见的薄膜）可使 q_z 偏大最多 "
+        "{shift} Å⁻¹，若此峰沿表面法线，相当于 q = {q} Å⁻¹ 的 {percent} %，d 也偏小同样多。请在 校正 › 薄膜内的折射，αc "
+        "中设置 αc。",
+    "q_z corrected for refraction in the film (αc = {critical}°).": "q_z 已做薄膜内的折射校正（αc = {critical}°）。",
 }
 
 __all__ = ["ANALYZE_RUNTIME_ZH"]

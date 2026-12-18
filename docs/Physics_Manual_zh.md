@@ -518,8 +518,17 @@ q_z = k ( Re√(sin²α_f − sin²α_c) + Re√(sin²α_i − sin²α_c) )     
   `geometry_convention` 说明 q_z 是什么，命令行 CSV 的头行写出它，自动报告的 *q* 决定为
   *q_z corrected for refraction in the film (αc = …)*（7.9、8.6 节）。
 
+- **没有 α_c 时。** 运行自动分析（Run Automatic Analysis，作为待查看的一项）和 窗口内拟合峰（Fit Peaks in a Window，分析菜单；
+  表格下方一行；只对可能包含沿表面法线方向峰的曲线：整环、面外扇区、不局限于 |χ| ≥ 70° 的区域）在
+  0 < α_i < 2 α_c,max 时说明折射最多能使 q_z 移动多少，其中 α_c,max = 0.25° × λ/Å 是常见薄膜的最大临界角（有机薄膜
+  0.10° × λ/Å，到卤化铅钙钛矿）：取最低的显著峰并假设它沿法线方向，(2.7) 与 (2.18) 之差，
+  即对入射角和出射角求和 k Σ (sin α − Re√(sin²α − sin²α_c,max))。给出 α_c 时，窗口内拟合峰写明 *q_z 已做薄膜内的折射
+  校正（α_c = …）*。例子（合成的层状薄膜，λ = 1 Å，α_i = 0.15°，α_c = 0.12°，沿法线 d = 15.0 Å）：给出 α_c 时面外峰
+  给出 d = 15.000 Å；不给时为 14.763 Å（偏小 1.6 %），提示行给出 α_c 最大 0.25° 时的上限：在 q = 0.43 Å⁻¹ 处最多 0.017 Å⁻¹，即 4.1 %。
+
 实现：`src/gimap/shared/geometry/q_mapping.py`（`refracted_qz`）、`src/gimap/features/analyze/domain/giwaxs.py`、
-`src/gimap/features/analyze/domain/gisaxs.py`
+`src/gimap/features/analyze/domain/gisaxs.py`、`src/gimap/shared/refraction_notes.py`、
+`src/gimap/features/analyze/application/peak_window.py`
 
 ## 3. 标定
 

@@ -527,8 +527,19 @@ q_y and q_∥ do not change; |q| of (2.10) and χ of (2.13) use the q_z of (2.18
   the command line name it, and the automatic report's *q* decision reads *q_z corrected for refraction in the film
   (αc = …)* (sections 7.9, 8.6).
 
+- **Without α_c.** Run Automatic Analysis (a point to check) and Fit Peaks in a Window (Analyze menu; a line under the
+  table, for a curve that can hold peaks along the surface normal: the full ring, the out-of-plane sector, a region
+  not confined to |χ| ≥ 70°) say how far refraction can move q_z when 0 < α_i < 2 α_c,max, with α_c,max = 0.25° × λ/Å
+  the largest critical angle of common films (organic films 0.10° × λ/Å to lead-halide perovskites): the
+  difference of (2.7) and (2.18) at the lowest significant peak taken along the normal,
+  k Σ (sin α − Re√(sin²α − sin²α_c,max)) over the incident and exit angle. With α_c given, Fit Peaks says *q_z
+  corrected for refraction in the film (α_c = …)*. Example (a synthetic lamellar film, λ = 1 Å, α_i = 0.15°,
+  α_c = 0.12°, d = 15.0 Å along the normal): with α_c the out-of-plane peak gives d = 15.000 Å; without, 14.763 Å
+  (1.6 % too small), and the line gives the bound for α_c up to 0.25°: up to 0.017 Å⁻¹, 4.1 % at q = 0.43 Å⁻¹.
+
 Implementation: `src/gimap/shared/geometry/q_mapping.py` (`refracted_qz`), `src/gimap/features/analyze/domain/giwaxs.py`,
-`src/gimap/features/analyze/domain/gisaxs.py`
+`src/gimap/features/analyze/domain/gisaxs.py`, `src/gimap/shared/refraction_notes.py`,
+`src/gimap/features/analyze/application/peak_window.py`
 
 ## 3. Calibration
 

@@ -37,6 +37,7 @@ from ..application.peak_window import (
     fit_peaks_in_window,
     no_peak_note,
     read_amorphous_curve,
+    refraction_values,
     window_curves,
     with_saturation,
     XC_SATURATED,
@@ -478,6 +479,9 @@ class PeakWindowDialog(QDialog, PeakWindowView):
                                    alpha=f"{footprint['incidence_deg']:.3g}")
         elif result.footprint_note:
             details += "\n" + message_text(result.footprint_note)
+        refraction = refraction_values(result.refraction)  # q_z inside the film, or how far refraction can move it
+        if refraction is not None:
+            details += "\n" + trf(refraction[0], **refraction[1])
         if result.structure_said:
             ordered = result.structure
             said = structure_text(ordered, tr) if ordered.ok else fill(ordered.reason, ordered.reason_values, tr)
