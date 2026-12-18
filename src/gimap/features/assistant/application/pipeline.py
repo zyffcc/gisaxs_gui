@@ -373,6 +373,12 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         try:
             resolved = self._geometry(status)
         except UnverifiedCalibration:
+            if self._given_rejected:  # (the search stopped after it: why the person's own file was not used)
+                self._attention(
+                    "calibration", f"The calibration given was not used ({self._given_rejected}), and no other "
+                    "calibration gave a good geometry.", "calibration",
+                    "Check that file (detector, energy, standard, pixel size), or give the one used at the beamtime.",
+                )
             self._attention("calibration", "Unverified calibration. Fewer than two rings were confirmed.",
                             "calibration", "Choose a verified calibration or repeat the standard measurement.")
             return self._report()

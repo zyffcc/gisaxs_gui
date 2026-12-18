@@ -94,7 +94,7 @@ def test_the_column_is_matched_to_the_rows_and_refused_when_it_cannot_be_a_monit
     # A job sent to a worker process carries the values of its own frames alone.
     request = AnalysisRequest(path=Path("/run/frame_002.edf"), log_monitor=table)
     slim = job_request(request).log_monitor
-    assert slim.values == (("/run/frame_002.edf", 0, pytest.approx(81.0)),) and slim.median == table.median
+    assert slim.values == ((str(Path("/run/frame_002.edf")), 0, pytest.approx(81.0)),) and slim.median == table.median
     assert len(pickle.dumps(slim)) < len(pickle.dumps(table))
     assert job_request(AnalysisRequest(path=Path("a"))).log_monitor is None
     # Zero or negative values: no monitor; fewer than half of the frames with a value: not divided.
