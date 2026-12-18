@@ -9,6 +9,7 @@ says so once.
 
 from __future__ import annotations
 
+import weakref
 from pathlib import Path
 from typing import Optional
 
@@ -25,6 +26,10 @@ from .export_report import ExportReportMixin
 EXPORT_TO = "Export writes to {folder}"
 EXPORT_TARGET_HTML = '{text} · <a href="change">{change}</a>'
 EXPORT_BACK = "Export writes next to the data again ({folder}): the folder chosen was for the frames in {data}."
+EXPORT_STEP = "Writes to {folder}"
+EXPORTED_STEP = "Saved to {folder}"
+"""The Export step of the rail: where Export Curves writes the frame on screen, and once it did (until the frame is
+analysed again), where it saved it."""
 
 
 def short_folder(path: Path) -> str:
@@ -81,8 +86,16 @@ class ExportTargetMixin(ExportReportMixin):  # with the automatic analysis's rep
         target = self.export_target()
         self.export_target_label.setVisible(target is not None)
         if target is None:
+            self.set_step_state("export", "pending")
             return
-        shown = target.name if target.parent == Path(self.view_model.current_path).parent else short_folder(target)
+        data = Path(self.view_model.current_path).parent
+        shown = target.name if target.parent == data else short_folder(target)
+        saved = self._saved_to()
+        if saved is not None:
+            self.set_step_state("export", "ok", trf(EXPORTED_STEP,
+                                                    folder=saved.name if saved.parent == data else short_folder(saved)))
+        else:
+            self.set_step_state("export", "pending", trf(EXPORT_STEP, folder=shown))
         text = trf(EXPORT_TO, folder=shown)
         self.export_target_label.setText(trf(EXPORT_TARGET_HTML, text=text, change=tr("Change…")))
         self.export_target_label.setToolTip(str(target))
@@ -113,6 +126,17 @@ class ExportTargetMixin(ExportReportMixin):  # with the automatic analysis's rep
         report, said = self._export_report(written[0].parent)  # the automatic analysis's report, when asked for
         written = [*written, *([report] if report is not None else [])]
         self._tell_exported(written, target, note="\n".join(line for line in (self.fit_cut_note, said) if line))
+        self._exported = (weakref.ref(self.view_model.state.analysis), written[0].parent)
+        self._show_export_target()
+
+    def _saved_to(self) -> Optional[Path]:
+        """The folder Export Curves saved the analysis on screen to; ``None`` before, and after it was analysed again."""
+        exported = getattr(self, "_exported", None)
+        analysis = self.view_model.state.analysis
+        if exported is None or analysis is None or exported[0]() is not analysis:
+            return None
+        return exported[1]
 
 
-__all__ = ["EXPORT_BACK", "EXPORT_TARGET_HTML", "EXPORT_TO", "ExportTargetMixin", "short_folder"]
+__all__ = ["EXPORTED_STEP", "EXPORT_BACK", "EXPORT_STEP", "EXPORT_TARGET_HTML", "EXPORT_TO", "ExportTargetMixin",
+           "short_folder"]

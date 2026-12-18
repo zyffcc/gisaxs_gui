@@ -307,6 +307,7 @@ class WorkspaceMixin:
         self._offer_mask_beside(analysis)
         self._show_mask_state(analysis)
         self._show_cut_state(analysis)
+        self._show_export_target()  # where Export writes; “saved” only for the analysis it saved
 
     def _show_geometry_state(self, analysis: FrameAnalysis) -> None:
         geometry = analysis.geometry

@@ -1469,6 +1469,8 @@ the end of this version before you update.
   Manual 4.1). The halves menu of **Send to Fitting** is headed *Curve sent: halves of the horizontal cut*; each
   choice says in its tooltip what Fitting receives, and choosing one says in the status line what is sent (User
   Manual 5.3).
+- The Export step of the step list says where **Export Curves** writes and, once it saved the frame shown, where it
+  saved it, with a tick, until the frame is analysed again (User Manual 5.8).
 - **Crystal orientation** reports the mosaic width and fraction of each of up to two fibre components, including two widths about the same plane normal. It models exit transmission from the CIF composition and reports per-ring residuals. The public MAPbI₃ frame has an asymmetric horizon loss that prevents a quantitative texture assignment.
 
 - With phases loaded, Analyze and Run Automatic Analysis fit a shared crystal fibre texture to each phase's assigned GIWAXS rings. The Pole Figure tab shows how each reflection family contributes, with mosaic width, oriented fraction, competing axes and per-ring residuals.

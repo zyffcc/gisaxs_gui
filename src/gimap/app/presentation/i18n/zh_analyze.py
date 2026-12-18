@@ -614,6 +614,9 @@ ANALYZE_ZH = {
         "薄膜在该能量下的临界角 αc，可由密度（查 CXRO 等表格）或 Yoneda 带得到",
     "refraction αc {value}°": "折射 αc {value}°",
     "refraction": "折射",
+    # The Export step of the rail (analyze/presentation/bindings/export_target.EXPORT_STEP, EXPORTED_STEP)
+    "Writes to {folder}": "写到 {folder}",
+    "Saved to {folder}": "已保存到 {folder}",
     # The halves menu of Send to Fitting (analyze/presentation/views/analyze_page_view.HALVES_SECTION, page.HALVES_SENT)
     "Curve sent: halves of the horizontal cut (GISAXS)": "发送的曲线：水平切线的哪一半（GISAXS）",
     "Send to Fitting sends the horizontal cut as: {half}. The upper plot and the Cuts step show the same halves.":

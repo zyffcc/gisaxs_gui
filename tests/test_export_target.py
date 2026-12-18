@@ -36,6 +36,26 @@ def two_folders(tmp_path, monkeypatch):
         page.close()
 
 
+def test_the_export_step_says_where_it_writes_and_that_it_saved(two_folders, monkeypatch) -> None:
+    from src.gimap.features.analyze.presentation.bindings.export_target import EXPORTED_STEP, EXPORT_STEP
+
+    page, (first, second) = two_folders
+    page.choose_mode("transmission")
+    page.add_paths([first, second])
+    _shown(page, first)
+    assert page.step_rail.state("export") == "pending"
+    assert page.step_rail.detail("export") == EXPORT_STEP.format(folder="gimap_analysis")
+    page.export_current()
+    assert page.step_rail.state("export") == "ok"
+    assert page.step_rail.detail("export") == EXPORTED_STEP.format(folder="gimap_analysis")
+    page.show_frame(1)  # another frame: not saved yet
+    _shown(page, second)
+    assert page.step_rail.state("export") == "pending"
+    page.show_frame(0)  # analysed again: its curves may differ from the files saved
+    _shown(page, first)
+    assert page.step_rail.state("export") == "pending"
+
+
 def _shown(page, path):
     state = page.view_model.state
     _settle(page, lambda: state.analysis is not None and state.analysis.path == path and state.analysis.geometry)

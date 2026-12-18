@@ -3185,7 +3185,9 @@ SHA-256, beside the geometry actually used.
 
 **Export Curves** (`Ctrl+E`; the command bar's **Export**, **Analyze ▸ Export Curves** or the first button of
 the **Export** step) writes the curves of the frame shown into `gimap_analysis/` next to the data, without
-asking. The line under the button in the Export step names the folder (*Export writes to gimap_analysis*);
+asking. The line under the button in the Export step names the folder (*Export writes to gimap_analysis*), and
+so does the Export step of the step list (*Writes to gimap_analysis*; after an export of the frame shown, *Saved to
+gimap_analysis* with a tick, until the frame is analysed again or another is shown);
 **Change…** there, or **Export Folder: …** under the command bar arrow, picks another one; a folder elsewhere is
 shown by its last two names (*…/run_3/out*), and its full path is in the tooltip. A folder you choose
 is used for frames from the same data folder; for frames from another folder the export goes back to that
