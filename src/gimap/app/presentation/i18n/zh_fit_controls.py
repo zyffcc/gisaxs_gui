@@ -10,6 +10,11 @@ FIT_CONTROLS_ZH = {
     "Next: check the model (particle shape, structure factor) and the fitting range, or Search the ranges.":
         "下一步：核对模型（粒子形状、结构因子）和拟合范围，或用“在范围内搜索”。",
     "Predict Parameters": "预测参数",
+    "Substrate changed after Predict parameters: Fit refines the values in Model on it; Predict Parameters searches "
+    "again with it.": "预测参数之后改了基底：“拟合”在新基底上精修模型中的数值；“预测参数”用新基底重新搜索。",
+    "The substrate or the angles in Model changed after the search (an edit or Undo): the solutions below were found "
+    "with the ones before. Predict parameters searches with these.":
+        "搜索之后模型中的基底或角度变了（编辑或撤销）：下面的解是用原来的基底和角度找到的。预测参数会用现在的再搜索。",
     "Poor fit. Check the residuals, model and σ before quoting any fitted value (including size and spacing) or its uncertainty.":
         "拟合差。请先核对残差、模型和 σ，暂勿引用粒径、间距等拟合值及其不确定度。",
     "The model misses the curve systematically: the residuals stay on one side along stretches of the curve. Check "

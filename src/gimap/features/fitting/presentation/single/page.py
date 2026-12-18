@@ -88,6 +88,10 @@ def _saved_source(token):
         return None  # damaged saved mappings must not prevent startup or bypass the reader's error report
 
 
+SUBSTRATE_AFTER_PREDICT = ("Substrate changed after Predict parameters: Fit refines the values in Model on it; "
+                           "Predict Parameters searches again with it.")
+
+
 class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunMixin, FitResultsMixin,
               FitExclusionMixin, PredictPageMixin, MethodHintMixin, EquivalentSolutionsMixin, ResultActionsMixin,
               CurveUnitMixin, CurveInfoMixin, FitPlotMixin, FitProjectMixin, SolutionsExportMixin, FigureExportMixin,
@@ -414,6 +418,10 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         old = self.session.model
         if self.session.set_model(model, label=("an edit in Model", {})):
             self._model_changed()
+            if (model.substrate != old.substrate and self.session.solutions_searched() and self.method() != "predict"
+                    and self.predict_available()):  # after Predict the method is Refine: said, with the way back
+                self._status(lambda: tr(SUBSTRATE_AFTER_PREDICT), "info",
+                             action=(tr("Predict Parameters"), self._predict_after_poor_fit))
             if (model.resolution_mode, model.weighting) != (old.resolution_mode, old.weighting):
                 try:
                     self.session.data()

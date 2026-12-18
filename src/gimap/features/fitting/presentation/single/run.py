@@ -208,7 +208,8 @@ class FitRunMixin:
             return {"solution": number + 1, "method": method, "edited": False}
         if session.refined_from and session.result is not None and session.result.model == model:
             return {**session.refined_from, "method": method}  # a fit of a fit of the solution
-        if session.model_from is not None and session.model_from < len(session.solutions):
+        if session.model_from is not None and session.model_from < len(session.solutions) \
+                and session.searched_for_model():  # (not a solution of a search with another substrate or angles)
             return {"solution": session.model_from + 1, "method": method, "edited": True}
         return None
 

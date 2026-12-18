@@ -43,6 +43,9 @@ from ...application.fit_nxcansas import fit_curves, write_curves
 from ..views.step_widgets import fold_rows, show_line
 from .method_hint import note_text
 from .plotting import from_q
+
+OTHER_MODEL = ("The substrate or the angles in Model changed after the search (an edit or Undo): the solutions below "
+               "were found with the ones before. Predict parameters searches with these.")
 from . import predict_texts
 from .session import path_name
 from .solution_texts import LOOSE_TIP, PLUS_HEADER_TIP, numbered_labels, predict_uncertainty, refined_text
@@ -288,7 +291,8 @@ class FitResultsMixin:
         session = self.session
         result = session.result
         old_search = session.solutions_searched() and not session.solutions_are_current()
-        search_note = ["⚠ " + tr("The halves, the fitting range or the left-out points changed after the search: "
+        search_note = ["⚠ " + tr(OTHER_MODEL if not session.searched_for_model() else
+                                 "The halves, the fitting range or the left-out points changed after the search: "
                                  "the χ² of the solutions is of the points before.")] if old_search else []
         if result is None and session.solutions:
             self.quality_label.setText(trf("{solutions} below. Refine reports fit quality and uncertainties where estimable.",

@@ -19,6 +19,15 @@ from ...application.single_fit import (
 HISTORY = 50
 COALESCE_SECONDS = 1.0
 """Range changes this close together (a drag of the band, typing, the arrows of a spin box) are one step of Undo."""
+SEARCH_ANGLES = ("alpha_i", "alpha_f", "wavelength")
+"""The values of Model that Predict parameters searches with besides the points and the substrate."""
+
+
+def search_inputs(model) -> tuple:
+    """The substrate and angles a search of Predict parameters was made with: its solutions are of the models that
+    share them (``FitSession.searched_for_model``)."""
+    angles = tuple(getattr(model.globals.get(key), "value", None) for key in SEARCH_ANGLES)
+    return (model.substrate, *angles)
 
 
 @dataclass(frozen=True)
@@ -341,9 +350,16 @@ class FitSession:
         """The solutions come from a search on this page (not from Analyze)."""
         return bool(self.solutions) and self.solutions_selection is not None
 
+    def searched_for_model(self) -> bool:
+        """The solutions were searched with the substrate and angles in Model (not before an edit or an Undo of
+        them)."""
+        return bool(self.solutions) and search_inputs(self.solutions[0].model) == search_inputs(self.model)
+
     def solutions_are_current(self) -> bool:
-        """The solutions were searched on these points (their χ² holds)."""
-        return self.solutions_searched() and self.solutions_selection == self.selection()
+        """The solutions were searched on these points, with the substrate and angles in Model (their χ² holds)."""
+        return (self.solutions_searched() and self.solutions_selection == self.selection()
+                and self.searched_for_model())
 
 
-__all__ = ["COALESCE_SECONDS", "FitSession", "Snapshot", "Solution", "model_label", "path_name", "starting_model"]
+__all__ = ["COALESCE_SECONDS", "FitSession", "SEARCH_ANGLES", "Snapshot", "Solution", "model_label", "path_name",
+           "search_inputs", "starting_model"]

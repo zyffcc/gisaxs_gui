@@ -3799,7 +3799,9 @@ on this curve); once Predict parameters has run on this curve, also after a Refi
 (particle shape, structure factor) and the fitting range.
 
 **Restore fit and errors** returns from a prediction to the preceding fit on the same curve without a new
-calculation; **Undo** and **Redo** go one step at a time.
+calculation; **Undo** and **Redo** go one step at a time. The solutions of **Predict parameters** belong to the
+substrate and angles they were searched with: when an edit or Undo changes these in Model, Results says so, and
+**Predict parameters** searches again with the new ones.
 
 ![Returning from a prediction to a refinement](manual_images/en/restore_fit.png)
 
