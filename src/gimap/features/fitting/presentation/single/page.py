@@ -356,6 +356,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         self.follow_cut_geometry(getattr(loaded, "observation", None), name)  # αi, αf, λ of a cut from Analyze
         if side is not None and curve.signed:  # a curve with one side has no halves to choose from
             self.session.side = ANALYZE_SIDES.get(side, side if side in dict(SIDES) else "mean")
+        tail_note = self.tail_for_background(getattr(loaded, "observation", None))  # (tail_ranges.py)
         data = self._data()
         if data is not None and data.q.size >= 3:
             self.follow_tail(data)  # the beam tail's ranges nobody chose follow this curve (tail_ranges.py)
@@ -370,7 +371,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         self._curve_opened_step(getattr(loaded, "observation", None))  # Predict first for a GISAXS cut (method_hint)
         self._remember_curve()
         note = self._saved_unit_note(unit)  # a header that states another unit than the one saved
-        self._opened_status(self._curve_title(curve), note)  # and what was assumed of the curve (curve_info.py)
+        self._opened_status(self._curve_title(curve), note, tail_note=tail_note)  # (curve_info.py)
         self.curveOpened.emit(str(path))
         return True
 

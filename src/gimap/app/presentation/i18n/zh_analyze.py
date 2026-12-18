@@ -446,7 +446,7 @@ ANALYZE_ZH = {
     'pixel limits': '像素阈值',
     'cut regions': '切线区域',
     'sector and q box': '扇区和 q 框',
-    'I(χ) ring': 'I(χ) 的环',
+    'q window of the I(χ) ring': 'I(χ) 环的 q 窗口',
     'GISAXS cuts': 'GISAXS 切线',
     'set-up': '设置',
     # -- intensity corrections (views/options_panel_view.py) ----------------------------------

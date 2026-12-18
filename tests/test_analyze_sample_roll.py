@@ -297,3 +297,32 @@ def test_measure_from_frame_applies_only_a_psi_beyond_three_sigma(page, monkeypa
     assert "ψ" not in page.step_rail.detail("geometry")  # not applied: the subtitle names no roll
     text = page.roll_estimate_label.text()
     assert "0.43 ± 0.30°" in text and "Within 3σ of 0°: not applied. Enter ψ to use it." in text
+
+
+def test_keep_entered_angle_leaves_the_results_current_while_the_angle_used_stays_the_same():
+    """The automatic results expire when a scientific input changes (``analysis_inputs``). Keep entered αi changes the
+    request (the lock and the measurement's decision) but not the αi used when it was already the entered one: the
+    geometry, which holds the αi used, decides."""
+    from dataclasses import replace
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from src.gimap.features.analyze.application.models import AnalysisRequest
+    from src.gimap.features.analyze.presentation.automation_sample_roll import SampleRollAutomationMixin
+
+    measured = {"deg": 0.5, "error_deg": 0.01, "reference_deg": 0.5, "applied_deg": 0.5, "decision": "agrees"}
+    request = AnalysisRequest(Path("film.tif"), mode="giwaxs", incidence_measurement=measured)
+    geometry = SimpleNamespace(incidence_deg=0.5)
+
+    def inputs(request, geometry):
+        analysis = SimpleNamespace(request=request, geometry=geometry, resolution=None)
+        automation = SampleRollAutomationMixin()
+        automation._page = SimpleNamespace(view_model=SimpleNamespace(state=SimpleNamespace(analysis=analysis)))
+        return automation.analysis_inputs()
+
+    locked = replace(request, incidence_locked=True,
+                     incidence_measurement=dict(measured, decision="user_override", applied_deg=None))
+    assert inputs(locked, geometry) == inputs(request, geometry)
+    assert inputs(locked, SimpleNamespace(incidence_deg=0.45)) != inputs(request, geometry)  # another αi used
+    remeasured = replace(request, incidence_measurement=dict(measured, deg=0.48))
+    assert inputs(remeasured, geometry) != inputs(request, geometry)  # the measurement itself changed

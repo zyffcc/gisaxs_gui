@@ -81,7 +81,9 @@ NEXT_BACKGROUND = "Subtract the background (Mask & corrections ▸ Background) a
 NEXT_HIGHER_Q = "A shorter sample–detector distance reaches the higher q of the Porod region."
 NEXT_FORM_FACTOR = "Use Send to Fitting and fit spheres or another shape to measure the size."
 NEXT_RANGE = "Report the range: no single power law describes the high-q points."
-NEXT_MAXIMUM = "Read the characteristic length; to compare interfaces, use Send to Fitting and fit a model."
+NEXT_MAXIMUM = ("A Porod exponent needs a high-q range without peaks or oscillations. For particles of one size, use "
+                "Send to Fitting and fit spheres or another shape to measure the size; for a peak of order, read the "
+                "characteristic length.")
 
 
 @dataclass(frozen=True)

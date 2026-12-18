@@ -91,10 +91,11 @@ def test_the_share_button_saves_only_the_preview(tmp_path, monkeypatch):
     monkeypatch.setattr(peak_copy, "saved_toast", lambda *_: None)
     try:
         guided.results.findChild(QPushButton, "guidedCopyPeaks").click()
-        assert (tmp_path / "peaks_share.csv").read_text(encoding="utf-8") == calls[0]
+        exports = tmp_path / "gimap_analysis"  # Analyze's export folder, never the data folder itself
+        assert (exports / "peaks_share.csv").read_text(encoding="utf-8") == calls[0]
         guided.results.findChild(QPushButton, "guidedCopyPeaks").click()
-        assert (tmp_path / "peaks_share_2.csv").read_text(encoding="utf-8") == calls[1] == calls[0]
-        assert len(list(tmp_path.iterdir())) == 2
+        assert (exports / "peaks_share_2.csv").read_text(encoding="utf-8") == calls[1] == calls[0]
+        assert len(list(exports.iterdir())) == 2 and list(tmp_path.iterdir()) == [exports]
         monkeypatch.setattr(guided, "_busy", lambda: True)
         guided.results.findChild(QPushButton, "guidedCopyPeaks").click()
         assert len(calls) == 2

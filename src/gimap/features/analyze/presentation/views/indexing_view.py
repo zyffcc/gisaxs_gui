@@ -174,7 +174,9 @@ class IndexingView:
 
     def _editor(self, parent: QWidget) -> QGroupBox:
         box = QGroupBox("Selected Phase", parent)
-        grid = QGridLayout(box)
+        outer = QVBoxLayout(box)
+        grid = QGridLayout()
+        outer.addLayout(grid)
         self.name_edit = QLineEdit(box)
         grid.addWidget(QLabel("Name", box), 0, 0)
         grid.addWidget(self.name_edit, 0, 1, 1, 5)
@@ -194,7 +196,6 @@ class IndexingView:
         self.symmetry_label.setWordWrap(True)
         grid.addWidget(QLabel("Centring", box), 3, 0)
         grid.addWidget(self.centring_combo, 3, 1)
-        grid.addWidget(self.symmetry_label, 3, 2, 1, 4)
         self.orientation_combo = QComboBox(box)
         for key, text in ORIENTATION_ITEMS:
             self.orientation_combo.addItem(text, key)
@@ -208,6 +209,7 @@ class IndexingView:
         for spin in self.index_spins:
             indices.addWidget(spin)
         grid.addLayout(indices, 4, 3, 1, 3)
+        outer.addWidget(self.symmetry_label)  # its own line: wrapped text gets the height it needs
         return box
 
     def _settings(self, parent: QWidget) -> QGroupBox:

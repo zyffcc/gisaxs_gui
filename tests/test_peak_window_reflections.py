@@ -22,9 +22,11 @@ from src.gimap.features.analyze.application.window_reflections import (
     LABEL_GAP,
     MAX_LABELS,
     assign_window,
+    assigned_reflections,
     reflection_cell,
     reflection_comments,
     reflection_lines,
+    under_peak,
 )
 from src.gimap.features.analyze.domain.peak_window import NOT_SIGNIFICANT
 from tests.test_peak_window_dialog import _app, _fit, _ring_window, page  # noqa: F401  (the fixture)
@@ -85,6 +87,34 @@ def test_several_reflections_within_delta_tentative_phases_and_sectors():
     assert "tentative (the phase gives positions only)" in reflection_comments(loose)[1]
 
 
+def test_after_a_fit_the_assigned_reflections_are_labelled_first():
+    """Two rings 0.0035 Å⁻¹ apart get one label: the one a fitted peak was assigned to, not the other."""
+    overlays = [_overlay(), _overlay("B", (6.02, 6.02, 6.02, 90.0, 90.0, 90.0))]
+    before = {(line.phase, line.label) for line in reflection_lines(overlays, (0.9, 1.9)) if line.labelled}
+    assert ("B", "100") in before and ("A", "100") not in before  # equal strength: the lower q first
+    found = assign_window([_row(1, Q100 - 0.0005)], overlays)
+    assert assigned_reflections(found) == (("A", "100"),)
+    after = {(line.phase, line.label) for line in reflection_lines(overlays, (0.9, 1.9),
+                                                                    assigned=assigned_reflections(found))
+             if line.labelled}
+    assert ("A", "100") in after and ("B", "100") not in after
+    assert assigned_reflections({}) == ()
+
+
+def test_a_reflection_under_the_peak_is_said_with_the_size():
+    from src.gimap.features.analyze.presentation.peak_window_reflections import under_peak_note
+
+    overlays = [_overlay(), _overlay("B", (6.02, 6.02, 6.02, 90.0, 90.0, 90.0))]  # B (100) 0.0035 Å⁻¹ below A's
+    found = assign_window([_row(1, Q100 - 0.001, fwhm=0.01)], overlays)  # B (100) 0.0025 from it, FWHM/2 = 0.005
+    assert under_peak(found["peaks"][0]) == 1
+    assert "1 of them within FWHM/2 (under the peak: L may be too small)" in reflection_comments(found)[1]
+    narrow = assign_window([_row(1, Q100 - 0.001, q_err=0.002, fwhm=0.004)], overlays)  # δ = 3σ = 0.006 > FWHM/2
+    assert narrow["peaks"][0]["alternatives"] and under_peak(narrow["peaks"][0]) == 0
+    assert under_peak(None) == 0 and under_peak({"assigned": False}) == 0
+    assert under_peak_note(0) == "" and "Another reflection" in under_peak_note(1)
+    assert under_peak_note(3).startswith("3 more reflections") and "L may be too small" in under_peak_note(3)
+
+
 def test_only_a_chi_sector_is_matched_by_q_only():
     from src.gimap.features.analyze.application.peak_window import window_curves
     from src.gimap.features.analyze.domain import GIWAXS, TRANSMISSION
@@ -140,6 +170,21 @@ def test_the_dialog_draws_the_lines_and_fills_the_column(page, tmp_path: Path, m
     assert text.splitlines()[[line.startswith("#") for line in text.splitlines()].index(False)].count(",") == 14
     record = json.loads(target.with_suffix(".json").read_text(encoding="utf-8"))
     assert record["reflections"]["peaks"][0]["hkl"] == "100"
+
+    # A second phase whose (100) lies under the peak (a tenth of its FWHM away): said beside L and in the note.
+    row = dialog._result.rows[0]
+    shifted = top + 0.1 * row.fwhm
+    page.indexing.add(PhaseSpec("near", (2 * math.pi / shifted,) * 3 + (90.0, 90.0, 90.0), orientation="powder"))
+    page.indexing_changed()
+    _app().processEvents()
+    assert dialog.peak_table.item(0, REFLECTION_COLUMN).text().endswith("(+1)")
+    assert row.size_nm is not None
+    assert "L may be too small" in dialog.peak_table.item(0, 5).toolTip()
+    assert "L may be too small" in dialog.peak_table.item(0, REFLECTION_COLUMN + 1).text()
+    labelled = [line for line in dialog._phase_lines() if line.labelled]
+    assert ("cubic", "100") in {(line.phase, line.label) for line in labelled}  # the assigned one keeps its label
+    page.indexing.replace(1, visible=False)
+    page.indexing_changed()
 
     page.indexing.replace(0, visible=False)
     page.indexing_changed()

@@ -73,6 +73,26 @@ def test_a_giwaxs_record_gives_its_paragraph():
     assert methods_text(copy.deepcopy(GIWAXS)) == methods_text(GIWAXS)  # the same record, the same text
 
 
+def test_a_traced_beam_stop_is_named_as_such_and_a_drawn_mask_as_the_user_s():
+    """Find beam stop (by hand or in a SAXS run) traces the shadow from the frame: its shape says so (``origin``),
+    and the paragraph names it instead of calling it a user-defined mask."""
+    from src.gimap.features.analyze.domain.mask_edits import MaskShape, mask_edit_from_record, mask_edit_record
+    from src.gimap.features.analyze.presentation.bindings.methods_copy import in_chinese
+
+    traced = MaskShape("polygon", ((0, 0), (10, 0), (10, 10)), origin="beam_stop")
+    assert mask_edit_record(traced)["origin"] == "beam_stop" and mask_edit_from_record(mask_edit_record(traced)) == traced
+    assert "origin" not in mask_edit_record(MaskShape("polygon", ((0, 0), (10, 0), (10, 10))))
+    record = copy.deepcopy(GIWAXS)
+    record["corrections"].update(mask_path=None, mask_shapes=[{"kind": "polygon", "origin": "beam_stop"}])
+    record["drawn_mask_pixels"] = 2821
+    text = methods_text(record)
+    assert "the shadow of the beam stop, traced in the frame as the pixels darker than a threshold" in text
+    assert "user-defined mask" not in text
+    record["corrections"]["mask_shapes"].append({"kind": "rectangle", "origin": ""})
+    assert "beam stop" in methods_text(record) and "user-defined mask" in methods_text(record)
+    assert "束流挡块的阴影" in methods_text(record, in_chinese)
+
+
 def test_no_file_name_folder_or_profile_name_is_written():
     text = methods_text(GIWAXS)
     for secret in ("beamtime_42", "sample_A", "film_0007", "dark_0001", "substrate_0003", "flat.edf", "beamstop",
@@ -232,13 +252,18 @@ def test_the_batch_readme_and_the_automatic_report_carry_the_paragraph(tmp_path)
 
 
 def test_copy_methods_text_puts_the_paragraph_on_the_clipboard(tmp_path, qt_application, monkeypatch):
-    from PyQt5.QtWidgets import QApplication
+    from PyQt5.QtWidgets import QApplication, QLabel
 
     from src.gimap.features.analyze.presentation.bindings import methods_copy
     from tests.test_background_scale import _page
 
-    toasts = []
-    monkeypatch.setattr(methods_copy, "show_toast", lambda parent, text, level="": toasts.append(text))
+    toasts, actions = [], []
+
+    def toast(parent, text, level="", action=None):
+        toasts.append(text)
+        actions.append(action)
+
+    monkeypatch.setattr(methods_copy, "show_toast", toast)
     page = _page(tmp_path)
     try:
         page.copy_methods_text()
@@ -254,6 +279,15 @@ def test_copy_methods_text_puts_the_paragraph_on_the_clipboard(tmp_path, qt_appl
         assert QApplication.clipboard().text().startswith("掠入射广角 X 射线散射（GIWAXS）图样")
         assert toasts[-1] == "Methods text copied in Chinese"
         assert page.export_methods_button.text() == "Copy Methods Text"
+        # The toast's Show: the paragraph copied, read-only and selectable, and the file Export Curves writes.
+        label, show = actions[-1]
+        assert label == "Show"
+        show()
+        window = page._methods_window
+        assert window.isVisible() and window.text.isReadOnly()
+        assert window.text.toPlainText() == QApplication.clipboard().text()
+        assert any("film_methods.txt" in label.text() for label in window.findChildren(QLabel))
+        window.close()
     finally:
         page.dispose()
 

@@ -83,7 +83,7 @@ _CORRECTIONS = (
 _GIWAXS = (
     (("regions",), "cut regions"),
     (("sector", "box"), "sector and q box"),
-    (("chi_q_window",), "I(χ) ring"),
+    (("chi_q_window",), "q window of the I(χ) ring"),
 )
 
 

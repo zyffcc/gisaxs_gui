@@ -27,6 +27,7 @@ from .crystal_orientation_panel import CrystalOrientationMixin
 from .indexing_export import write_crystal_export, write_pole_export
 from .indexing_texts import (
     MODEL_NAMES,
+    centring_shown,
     orientation_text,
     phase_cell_text,
     phase_notes,
@@ -176,8 +177,11 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
             self.name_edit.setText(spec.name)
             for spin, value in zip((*self.cell_spins, *self.angle_spins), spec.cell):
                 spin.setValue(float(value))
-            self.centring_combo.setCurrentText(spec.centring)
-            self.centring_combo.setEnabled(not spec.operations and not spec.symmetry)  # a typed cell only
+            letter, tip, editable = centring_shown(spec)  # a CIF phase: its space group's letter, greyed
+            index_ = self.centring_combo.findText(letter) if letter else -1
+            self.centring_combo.setCurrentIndex(index_)
+            self.centring_combo.setEnabled(editable)
+            self.centring_combo.setToolTip(tip)
             self.orientation_combo.setCurrentIndex(max(0, self.orientation_combo.findData(spec.orientation)))
             for spin, value in zip(self.index_spins, spec.indices):
                 spin.setValue(int(value))
@@ -207,8 +211,10 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         except ValueError as error:
             self.status_label.setText(tr(str(error)))
             return
-        self.model.replace(index, name=self.name_edit.text().strip() or self.model.phases[index].name, cell=cell,
-                           centring=self.centring_combo.currentText(), orientation=orientation, indices=indices)
+        spec = self.model.phases[index]
+        centring = self.centring_combo.currentText() if self.centring_combo.isEnabled() else spec.centring
+        self.model.replace(index, name=self.name_edit.text().strip() or spec.name, cell=cell,
+                           centring=centring, orientation=orientation, indices=indices)
         for spin in self.index_spins:
             spin.setEnabled(orientation != POWDER)
         self._changed(select=index)

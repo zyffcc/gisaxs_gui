@@ -81,6 +81,7 @@ RANGE = "pixels outside {low} to {high} counts"
 BELOW = "pixels below {low} counts"
 ABOVE = "pixels above {high} counts"
 USER_MASK = "the regions of a user-defined mask"
+BEAM_STOP_MASK = "the shadow of the beam stop, traced in the frame as the pixels darker than a threshold"
 MIRROR = "Masked pixels were filled from their mirror image about q_y = 0."
 CORRECTED = "The intensities were corrected for {items}."
 SOLID_ANGLE = "the pixels' solid angle"
@@ -243,7 +244,12 @@ def _excluded(record: Mapping[str, Any]) -> list:
         items.append(Phrase(BELOW, {"low": _g(low, 6)}))
     elif high is not None:
         items.append(Phrase(ABOVE, {"high": _g(high, 6)}))
-    if corrections.get("mask_path") or corrections.get("mask_shapes") or (record.get("drawn_mask_pixels") or 0) > 0:
+    shapes = [shape for shape in corrections.get("mask_shapes") or () if isinstance(shape, Mapping)]
+    traced = [shape for shape in shapes if shape.get("origin") == "beam_stop"]
+    if traced:
+        items.append(Phrase(BEAM_STOP_MASK))
+    drawn = (record.get("drawn_mask_pixels") or 0) > 0 and not (traced and len(traced) == len(shapes))
+    if corrections.get("mask_path") or len(shapes) > len(traced) or drawn:
         items.append(Phrase(USER_MASK))
     sentences = [Phrase(EXCLUDED, {"items": Listing(tuple(items))})] if items else []
     if (record.get("pixels_filled_from_mirror") or 0) > 0:

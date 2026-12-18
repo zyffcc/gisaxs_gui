@@ -69,8 +69,9 @@ def test_a_sample_in_transmission_gets_its_numbers_without_a_model_and_no_incide
     assert text.startswith("# SAXS — spheres_0001.tif") and "## Without a model: full-ring I(q)" in text
     assert "- ✓ **Radius of gyration R_g**: " in text and "Ring orientation" not in text
     assert "Transmission X-ray scattering" in text  # the Methods paragraph from the record
+    assert "the shadow of the beam stop, traced in the frame" in text and "user-defined mask" not in text
     again_decisions = {item["what"]: item["decision"] for item in again["decisions"]}
-    assert again_decisions["beam stop"] == "not traced"  # the mask the first run drew is the user's now
+    assert again_decisions["beam stop"] == "not traced"  # the first run's mask stays: a mask is there already
 
 
 def _report(name: str, rows: list[dict], **extra) -> dict:

@@ -463,6 +463,7 @@ def fit_input_observation(analysis: FrameAnalysis, halves: Optional[str] = None)
     and ``"frame_count"`` — what a series in Fitting needs to plot against the frame of the measurement. When the
     file says when the frame was measured, ``"timestamp"`` (as the file writes it) and ``"frame_time_s"`` (a time of
     each frame of a series) are recorded too: Fitting's trend can then be drawn against time.
+    ``"background_subtracted"``: a background frame was subtracted (Fitting's starting model then has no beam tail).
     """
     corrections = analysis.corrections
     record = {
@@ -482,6 +483,8 @@ def fit_input_observation(analysis: FrameAnalysis, halves: Optional[str] = None)
         "gap_guard_px": int(corrections.gap_guard_px),
         "summed_frames": analysis.frame_total,
     }
+    if corrections.background_path:
+        record["background_subtracted"] = True  # Fitting then starts without the beam tail (the frame held it)
     if analysis.kind != GISAXS:
         record["measurement"] = analysis.kind
     if analysis.kind == GIWAXS and corrections.lorentz:

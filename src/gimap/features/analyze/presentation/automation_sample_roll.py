@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from functools import partial
 
 from ..application.incidence_record import frame_incidence_record, incidence_choice, nominal_incidence
@@ -10,12 +11,17 @@ from ..application.sample_roll import measure_frame_angles, measure_frame_roll
 
 class SampleRollAutomationMixin:
     def analysis_inputs(self):
-        """Scientific inputs only. Display scale, zoom and theme do not change a result."""
+        """Scientific inputs only. Display scale, zoom and theme do not change a result; nor does Keep entered αi
+        while the αi applied stays the same (the geometry holds the αi used, so a change of it still counts)."""
         analysis = self._page.view_model.state.analysis
         if analysis is not None:
             profile = analysis.resolution.profile if analysis.resolution else None
             reference = profile.poni_reference if profile else None
-            return analysis.request, analysis.geometry, dict(reference) if reference else None
+            measured = analysis.request.incidence_measurement
+            request = replace(analysis.request, incidence_locked=False, incidence_measurement=None if measured is None
+                              else {key: value for key, value in measured.items()
+                                    if key not in ("decision", "applied_deg")})
+            return request, analysis.geometry, dict(reference) if reference else None
 
     @staticmethod
     def sample_roll_status(analysis):

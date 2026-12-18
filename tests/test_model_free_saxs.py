@@ -189,6 +189,20 @@ def test_report_rows_say_the_unit_or_why_there_is_no_number(tmp_path):
     assert text.startswith("# GIMaP model-free numbers") and "# record: " in text and "frame_0001.tif" in text
 
 
+def test_oscillations_in_the_porod_range_point_to_the_particle_fit():
+    """Spheres of R = 8 nm with a 6 % spread: their form-factor oscillations fill the high-q range, so there is no
+    Porod exponent; the next step names the particle fit (Fitting has no power law) and what a Porod exponent needs."""
+    radii = np.linspace(60.0, 100.0, 61)
+    weights = np.exp(-0.5 * ((radii - 80.0) / 4.8) ** 2) * radii ** 6
+    intensity = sum(w * _sphere(Q, r) for w, r in zip(weights, radii)) / weights.sum() + 1e-7
+    measured, sigma = _counted(intensity)
+    curve = Curve("radial", "I(q)", Q, measured, sigma, np.ones_like(Q), "q (Å⁻¹)")
+    porod = {row.key: row for row in model_free_report(_analysis(curve)).rows}["porod"]
+    assert porod.mark == "none" and porod.values["reason"] == MAXIMUM_IN_RANGE
+    assert porod.next.startswith("A Porod exponent needs a high-q range without peaks or oscillations")
+    assert "fit spheres or another shape" in porod.next
+
+
 def test_no_report_outside_transmission_or_without_q():
     intensity, sigma = _counted(_sphere(Q, 30.0) + 2e-6)
     curve = Curve("radial", "I(q)", Q, intensity, sigma, np.ones_like(Q), "q (Å⁻¹)")

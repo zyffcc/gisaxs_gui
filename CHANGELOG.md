@@ -30,6 +30,22 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
 - **Smaller fixes in the window.** After a run with a calibration you chose, the Geometry step no longer reads
   *Previous geometry · Run again*. The Geometry step of a SAXS frame gives no αi. Hints no longer show command-line
   options such as `--calibration`, and the progress and notes of the crystal-orientation fit are translated.
+- **Fitting starts without the beam tail when Analyze subtracted a background frame.** The background frame holds the
+  beam's tail, so a free tail only sat at zero and traded with the scale. The fit input records the subtraction, and
+  a curve opened with the starting model has Tail A = 0, fixed; the status line says so (User Manual 6.2; *Physics and
+  Methods* 9.6).
+- **Fit Peaks in a Window says when other reflections lie under a peak.** When another reflection of the phases shown
+  lies within FWHM/2 of a peak, its Note and the tooltip of L say that the width may hold it, so L may be too small;
+  the saved table says so too. After a fit the plot labels the reflections the peaks lie on first (User Manual 5.4;
+  *Physics and Methods* 7.10).
+- **The beam stop traced by Find beam stop is named as such.** The mask record marks the polygon (`origin`), and the
+  Methods paragraph says *the shadow of the beam stop, traced in the frame* instead of *a user-defined mask* (User
+  Manual 5.2; *Physics and Methods* 4.5, 14.12).
+- **Clearer in a few places.** The peak table without paths is saved in the export folder, not beside the data. A CIF
+  phase shows the lattice letter of its space group under Centring, greyed, and its symmetry text has a line of its
+  own. With peaks or oscillations in the Porod range, the next step names the particle fit. **Show** on the message
+  after **Copy Methods Text** opens the paragraph copied. **Keep entered αi** no longer marks the results as expired
+  when the αi used stays the same. Undo names the *q window of the I(χ) ring*.
 - **GIWAXS pole figures give the relative degree of crystallinity of a ring.** The pole-figure result, its CSV and
   the report of Run Automatic Analysis give rDoC, the integral of the ring's pole density (I − b) sin χ over χ and over
   its q band, so that a sharper peak does not read as more crystalline. Where the flat detector misses χ near the

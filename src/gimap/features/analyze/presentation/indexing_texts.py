@@ -56,6 +56,32 @@ def symmetry_text(spec) -> str:
     return text + "; " + tr("no atoms: every allowed reflection has intensity 1")
 
 
+CENTRING_TYPED = "Lattice centring of a cell typed in (the reflections it extinguishes)"
+CENTRING_FROM_GROUP = "From the space group {group}: its symmetry operations give the extinctions"
+CENTRING_FROM_CIF = "From the CIF's symmetry operations, which give the extinctions"
+CENTRING_NONE = "No symmetry operations: every hkl is listed"
+LATTICE_LETTERS = "PABCIFR"
+
+
+def lattice_letter(spec) -> str:
+    """The lattice letter of a phase's space group (``I`` of I4/mcm), ``""`` when there is none."""
+    letter = (getattr(spec, "space_group", "") or "").strip()[:1].upper()
+    return letter if letter and letter in LATTICE_LETTERS else ""
+
+
+def centring_shown(spec) -> tuple[str, str, bool]:
+    """``(letter, tooltip, editable)`` of the Centring box: a typed cell's own centring, which can be changed; for a
+    phase with symmetry operations the lattice letter of its space group (blank without one), not to be changed."""
+    if not spec.operations and not spec.symmetry:
+        return spec.centring, tr(CENTRING_TYPED), True
+    if getattr(spec, "positions_only", False):
+        return "", tr(CENTRING_NONE), False
+    letter = lattice_letter(spec)
+    if letter:
+        return letter, trf(CENTRING_FROM_GROUP, group=spec.space_group), False
+    return "", tr(CENTRING_FROM_CIF), False
+
+
 def phase_notes(spec) -> str:
     """The warnings and the notes of a phase (how its symmetry was found or why it was not), one per line."""
     return "\n".join(message_text(text) for text in (*spec.warnings, *getattr(spec, "notes", ())))
@@ -158,5 +184,5 @@ def pole_result_text(result) -> str:
     return "\n".join(lines)
 
 
-__all__ = ["MODEL_NAMES", "orientation_text", "percent_text", "phase_cell_text", "phase_notes", "pole_result_text",
-           "ring_text", "symmetry_text"]
+__all__ = ["MODEL_NAMES", "centring_shown", "lattice_letter", "orientation_text", "percent_text", "phase_cell_text",
+           "phase_notes", "pole_result_text", "ring_text", "symmetry_text"]

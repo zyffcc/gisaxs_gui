@@ -17,6 +17,10 @@ def _sources(paths) -> tuple[str, ...]:
     return tuple(str(path) for path in paths)
 
 
+BEAM_STOP_TRACED = "beam_stop"
+ORIGINS = ("", BEAM_STOP_TRACED)
+
+
 @dataclass(frozen=True)
 class MaskShape:
     kind: str
@@ -27,8 +31,13 @@ class MaskShape:
     """Brush or eraser radius in detector pixels."""
     sources: tuple[str, ...] = ()
     """JSON mask files from which this edit was imported, oldest first."""
+    origin: str = ""
+    """``"beam_stop"``: the beam stop's shadow traced from the frame (Find beam stop: pixels darker than a threshold,
+    with a margin); ``""``: drawn or imported. The Methods paragraph says which."""
 
     def __post_init__(self) -> None:
+        if self.origin not in ORIGINS:
+            raise ValueError(f"Unknown mask origin {self.origin!r}.")
         points = tuple((float(x), float(y)) for x, y in self.points)
         if self.kind not in SHAPES:
             raise ValueError(f"Unknown mask shape {self.kind!r}.")
@@ -116,6 +125,8 @@ def mask_edit_record(edit: MaskEdit) -> dict:
             record["mode"] = edit.mode
         if edit.kind in ("brush", "eraser"):
             record["radius"] = edit.radius
+        if edit.origin:
+            record["origin"] = edit.origin
     elif isinstance(edit, MaskImage):
         record["path"] = edit.path
     else:
@@ -135,4 +146,5 @@ def mask_edit_from_record(record) -> MaskEdit:
         return MaskImage(record["path"], sources)
     if kind in RULES:
         return MaskRule(kind, record.get("value"), record.get("relative", False), sources)
-    return MaskShape(kind, record["points"], record.get("mode", "exclude"), record.get("radius", 1.0), sources)
+    return MaskShape(kind, record["points"], record.get("mode", "exclude"), record.get("radius", 1.0), sources,
+                     record.get("origin", "") if record.get("origin", "") in ORIGINS else "")

@@ -207,3 +207,33 @@ def test_the_automatic_analysis_assigns_the_rings_and_fits_their_pole_figures(tm
         assert session.page.reflection_count() > 0  # the phases given are drawn in Analyze too
     finally:
         session.close()
+
+
+def test_a_cif_phase_shows_the_lattice_letter_of_its_space_group(tmp_path: Path) -> None:
+    """A CIF phase's extinctions come from its symmetry operations: Centring shows the space group's letter (I of
+    I4/mcm), greyed, instead of the P of a typed cell; the symmetry text has its own line below the controls."""
+    from src.gimap.features.analyze.application.indexing import PhaseSpec
+    from src.gimap.features.analyze.presentation.indexing_texts import centring_shown, lattice_letter
+
+    cif = tmp_path / "mapi.cif"
+    cif.write_text(MAPI_CIF, encoding="utf-8")
+    page = _page(_context(_profiles()))
+    try:
+        page.indexing.add_cif(str(cif))
+        page.indexing.add(PhaseSpec("typed", (6.0, 6.0, 6.0, 90.0, 90.0, 90.0), centring="F"))
+        panel = page.open_indexing()
+        panel.phase_table.selectRow(0)
+        combo = panel.centring_combo
+        assert combo.currentText() == "I" and not combo.isEnabled() and "space group" in combo.toolTip()
+        assert panel.symmetry_label.geometry().top() > panel.orientation_combo.geometry().bottom()
+        panel.name_edit.setText("perovskite")
+        panel.name_edit.editingFinished.emit()
+        assert page.indexing.phases[0].name == "perovskite" and page.indexing.phases[0].centring == "P"  # unchanged
+        panel.phase_table.selectRow(1)
+        assert combo.currentText() == "F" and combo.isEnabled() and "typed in" in combo.toolTip()
+        loose = PhaseSpec("loose", (6.0,) * 3 + (90.0,) * 3, space_group="Fm-3m", symmetry="none")
+        assert centring_shown(loose)[:2] == ("", "No symmetry operations: every hkl is listed")
+        assert lattice_letter(PhaseSpec("x", (6.0,) * 3 + (90.0,) * 3, space_group=" R -3 c H")) == "R"
+        assert lattice_letter(PhaseSpec("x", (6.0,) * 3 + (90.0,) * 3)) == ""
+    finally:
+        _close(page)

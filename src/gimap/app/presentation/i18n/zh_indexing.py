@@ -20,6 +20,9 @@ INDEXING_ZH = {
     "Selected Phase": "所选物相",
     "Centring": "心型",
     "Lattice centring of a cell typed in (the reflections it extinguishes)": "输入晶胞的点阵心型（决定哪些衍射消光）",
+    "From the space group {group}: its symmetry operations give the extinctions": "来自空间群 {group}：消光由它的对称操作决定",
+    "From the CIF's symmetry operations, which give the extinctions": "来自 CIF 的对称操作，消光由它们决定",
+    "No symmetry operations: every hkl is listed": "没有对称操作：列出每个 hkl",
     "How the crystallites lie: at random, or at random about the surface normal with a plane parallel to the "
     "substrate or an axis along the normal (a fibre texture)":
         "晶粒的取向：完全随机；或绕表面法线随机，某晶面平行于衬底、或某晶轴沿法线（纤维织构）",

@@ -1166,7 +1166,8 @@ Implementation: `src/gimap/shared/bad_pixels.py`
 - **Value rules.** Write `I` for the finite raw value in the frame in Analyze (section 4.1), before subtracting dark or background frames. During frame summing, `I` is the sum (section 4.3). Above and below select `I > T` and `I < T`. An absolute threshold is in the frame's units. A relative threshold is `T = k × median(I)`, computed over detector-valid pixels remaining after automatic bad-pixel removal and preceding user edits. The saturation rule uses `I ≥ S` with an explicitly supplied saturation level. The negative rule uses `I < 0`.
 - **Beam stop.** Find beam stop traces the shadow as one exclude polygon, a fixed edit replayed unchanged on every frame. On the raw frame `I` of the value rules, with the automatic bad pixels left out, each valid pixel gets the mean `Ī` of the valid pixels of its 3 × 3 neighbourhood, so that a gap does not darken its neighbours. The shadow is the 8-connected set of pixels with `Ī < T` that meets a disk of 20 px about the beam centre. At grazing incidence it is limited to the pixels above the sample horizon (α_f > 0) and seeded also where the plane of incidence meets the horizon and at the specular beam: below the horizon the sample's own shadow is as dark as the stop. The set is dilated four times with the 3 × 3 square and its outer outline, through the centres of the outermost pixels, is simplified to within 1 px: the shadow, any bright spot inside it (the direct beam through a semi-transparent stop), a margin of 2 px for the half-lit edge and 1 px that the mean can lose next to a bright edge. The suggested `T` comes from the pixels within 0.15 of the detector's smaller side of a seed, counted from their darkest level `I₀` (the 0.5th percentile of `Ī`: zero, a pedestal, or below zero after an offset). Otsu's method on `log₁₀(max(Ī − I₀, 0) + f)`, with `f` = 10⁻³ × the median of `Ī − I₀` (its 90th percentile when the median is 0; a stop and its holder can cover less than 5 % of these pixels), splits them into a dark and a lit group (the middle of the range of best splits). Then `T = I₀ + max(2d, s)`, not above the split, with `d` the 99th percentile of `Ī − I₀` over the dark pixels whose whole 3 × 3 window is dark and `s` the smaller of the 1st percentile of the positive `Ī − I₀` and `f/10` (a shadow of exactly zero counts has no spread): just above the shadow, since the holder runs out into a far field weaker than the lit pixels near the beam. No `T` is suggested when the two groups' medians differ by less than a factor of 4 on that axis, or when fewer than 20 dark pixels have a wholly dark 3 × 3 window (scattered dark pixels of the noise, no shadow). A shadow larger than 15 % of the detector is flagged.
 - **Morphology.** For an integer radius n in pixels, use the disk of integer offsets satisfying `dx² + dy² ≤ n²`. Dilation masks a centre if any pixel in that disk was masked. Erosion keeps it masked if all pixels in the disk were masked. Pixels outside the frame count as unmasked. Inversion complements the user mask within the detector array. Clearing returns it to zero everywhere.
-- **Record.** `drawn_mask_pixels` counts the final user mask. `corrections.mask_path` names an initial image if present, `corrections.mask_shapes` records each subsequent edit and its parameters, and `corrections.mask_sources` lists the source paths. Their file digests are in `input_sha256`. Exporting a mask image writes 0 or 1 for this frame's user mask.
+- **Record.** `drawn_mask_pixels` counts the final user mask. `corrections.mask_path` names an initial image if present, `corrections.mask_shapes` records each subsequent edit and its parameters (`origin` = `beam_stop` for a shadow traced by
+Find beam stop, section 4.5), and `corrections.mask_sources` lists the source paths. Their file digests are in `input_sha256`. Exporting a mask image writes 0 or 1 for this frame's user mask.
 - **Valid value range.** Optional limits `[I_min, I_max]`, both inclusive, applied to the pixel value at that step of the order (section 4.9), that is after background subtraction.
 
 Implementation: `src/gimap/features/analyze/domain/mask_raster.py`, `src/gimap/features/analyze/domain/corrections.py`, `src/gimap/features/analyze/domain/beam_stop.py`, `src/gimap/features/analyze/application/frame_preprocessing.py`
@@ -2545,7 +2546,10 @@ known only by its reflection positions is also marked tentative.
 **Fit Peaks in a Window** (7.14) applies (7.42) to each fitted peak whose area is at least 3 × its error, with
 σ(c_k) and the FWHM as observed: √(w_k² + w_b²) when the peak is fitted convolved with the footprint (w_b the
 Gaussian FWHM the footprint and the instrument add at c_k), so that removing them does not narrow δ. The match uses |q| only; on a χ sector a
-reflection of another direction at the same |q| can match. A cut along qy gets no assignment.
+reflection of another direction at the same |q| can match. A cut along qy gets no assignment. A reflection other than
+the assigned one with |c_k − q_hkl| ≤ FWHM/2 lies under the peak: a single peak may then hold both, and the size (7.8)
+from its width is too small by an unknown amount; the peak's note and the saved table say so. After a fit the labels on
+the plot go to the assigned reflections first.
 
 Validation (tested). The first nine LaB₆ rings (Pm3̄m, a = 4.1569 Å) fall on their d-spacings to 10⁻⁴ Å and on
 GIMaP's LaB₆ calibrant lines (3.1) to 10⁻⁶ Å⁻¹. In MAPbI₃ (I4/mcm, from a CIF with its 32 operations) 111, 101, 100,
@@ -3580,8 +3584,16 @@ and the report then show a warning. In a series the frame counts as **flagged**,
 without a finite error; the series record lists them under `flagged`. Predict parameters keeps its own prior's ranges
 (9.13), and its solutions are left unchanged.
 
+**A curve with a background frame subtracted.** A background frame (an empty capillary, the bare substrate) is
+measured with the same beam and holds the same tail; subtracting it removes the tail from the curve. A free A then sits
+at its zero bound and is strongly correlated with the scale (r near −1), which leaves the errors of the other values
+depending on the tail's starting shape. When the fit input records `background_subtracted` (section 14.3), a curve opened
+with the starting model therefore has the tail off: A = 0, fixed (the status line says so). The next curve opened
+without that key gets Tail A back as it was before, unless Tail A was changed in between. A model the person edited
+keeps its tail; ticking **fit** on Tail A brings it back.
+
 Implementation: `src/gimap/features/fitting/domain/fit_model.py`, `domain/beam_tail.py`,
-`application/single_fit.py` (`tail_for_curve`)
+`application/single_fit.py` (`tail_for_curve`), `presentation/single/tail_ranges.py` (`tail_off_for_background`)
 
 ### 9.7 Objective and the scales
 
@@ -6484,7 +6496,8 @@ UTF-8 without a byte-order mark; GIMaP's own symbols are written in ASCII (`1/A`
   was set), `gap_guard_px`, `summed_frames`, for GISAXS the halves a fit should take when they were chosen and
   `alpha_i_deg` (the αi the q of the cut were computed with; Fitting's In-situ series fits the frames of the
   model's αi only), `wavelength_nm`, `cut` = `horizontal` and `alpha_f_deg` (the exit angle of the band's centre row
-  on the beam-centre column; Fitting takes αi, αf and λ as Model's cut geometry), and for a frame of a multi-frame source `frame_index` (0-based) and `frame_count`. The file is written under a temporary name
+  on the beam-centre column; Fitting takes αi, αf and λ as Model's cut geometry), `background_subtracted` (a background
+  frame was subtracted; Fitting then starts without the beam tail, section 9.6), and for a frame of a multi-frame source `frame_index` (0-based) and `frame_count`. The file is written under a temporary name
   and renamed when complete.
 - q-map and cake CSV: a title line saying what the cells hold (mean intensity per cell, blank = no pixel), the
   source and frame lines and a line naming the row and column axes.
@@ -6765,7 +6778,8 @@ Implementation: `src/gimap/features/prediction/application/record.py`,
 record (14.2) alone. Each sentence states one item of the record, in this order: the measurement (technique, detector
 and pixel size, λ with E = hc/λ, hc = 12.398 keV·Å, the distance, α_i), a detector tilt or sample roll of 0.01° or
 more, the frames summed and the exposure, the dark and background frames and the flat field, the pixels left out
-(hot, dead, defective lines, module gaps, a value range, a user mask) and a mirror fill, the intensity corrections
+(hot, dead, defective lines, module gaps, a value range, the shadow of the beam stop traced by Find beam stop, a user
+mask) and a mirror fill, the intensity corrections
 (5.1–5.4), refraction (2.6), the reduction (bins and q range of I(q), the χ of the sectors; for GISAXS the q range of
 each cut), the normalisation and its unit (4.12), the error model (14.2) and the release that wrote the record.
 

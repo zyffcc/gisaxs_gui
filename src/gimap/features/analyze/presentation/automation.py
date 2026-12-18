@@ -25,7 +25,7 @@ from ..application import model_free_summary, q_from_two_theta, refine_center_by
 from ..application.export_record import analysis_metadata, binning, error_model
 from ..application.known_peak import known_peak_summary, reference_q, with_record
 from ..application.peak_pixels import peak_pixel_checks
-from ..domain.mask_edits import MaskShape
+from ..domain.mask_edits import BEAM_STOP_TRACED, MaskShape
 from .bindings.batch_watch import exported_text
 from .automation_indexing import IndexingAutomationMixin
 from .automation_origin import GeometryOriginAutomationMixin
@@ -421,6 +421,11 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
         """Complete sharp rings about the beam centre (a calibrant in transmission), without changing anything."""
         return ring_frame(self._page.view_model.state.analysis)
 
+    def export_folder(self) -> Optional[str]:
+        """The folder Analyze's Export writes to for the frame shown (``None``: no frame)."""
+        target = self._page.export_target()
+        return str(target) if target is not None else None
+
     beam_stop_found: dict = {}
     """What the last ``mask_beam_stop`` found: ``applied``, ``reason``, ``threshold``, ``pixels``, ``share``, ``large``."""
 
@@ -445,7 +450,7 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
         if stop.reason or stop.large or not stop.polygon:
             done(True, "")
             return
-        page.view_model.add_mask_shape(MaskShape("polygon", stop.polygon, mode="exclude"))
+        page.view_model.add_mask_shape(MaskShape("polygon", stop.polygon, mode="exclude", origin=BEAM_STOP_TRACED))
         page._refresh_mask_list()
         self.beam_stop_found["applied"] = True
         self.reanalyse(done)

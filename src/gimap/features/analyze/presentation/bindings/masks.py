@@ -11,6 +11,7 @@ from src.gimap.app.presentation.components import MASK_PURPOSE
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import MaskRule, MaskShape
+from ...domain.mask_edits import BEAM_STOP_TRACED
 from ..texts import mask_text, message_text
 from ..views.mask_tools_view import SHAPES
 from .display import VIEW_DETECTOR
@@ -165,7 +166,7 @@ class MaskToolsMixin(MaskFilesMixin):
                 return
             if entered is None:
                 self.mask_stop_level.setText(format(level, ".6g"))
-            self._preview_edit(MaskShape("polygon", stop.polygon, mode="exclude"))
+            self._preview_edit(MaskShape("polygon", stop.polygon, mode="exclude", origin=BEAM_STOP_TRACED))
             if stop.large:
                 self._status(trf("The dark area found covers {share} % of the detector: more than a beam stop. "
                                  "Lower the threshold, or draw the beam stop with Polygon.",

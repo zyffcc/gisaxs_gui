@@ -77,8 +77,11 @@ MODEL_FREE_ZH = {
     "Use Send to Fitting and fit spheres or another shape to measure the size.":
         "点“发送到拟合”，用球或其他形状拟合来测尺寸。",
     "Report the range: no single power law describes the high-q points.": "报告这个范围：高 q 段不能用单一幂律描述。",
-    "Read the characteristic length; to compare interfaces, use Send to Fitting and fit a model.":
-        "参看特征长度一行；如需比较界面，点“发送到拟合”并拟合模型。",
+    "A Porod exponent needs a high-q range without peaks or oscillations. For particles of one size, use Send to "
+    "Fitting and fit spheres or another shape to measure the size; for a peak of order, read the characteristic "
+    "length.":
+        "Porod 指数需要一段没有峰也没有振荡的高 q 范围。对尺寸相近的颗粒，点“发送到拟合”，用球或其他形状拟合来测尺寸；"
+        "对有序结构的峰，参看特征长度一行。",
     # reasons (domain/model_free)
     "too few points": "点太少",
     "I rises with q up to q = {q} Å⁻¹ (interference between particles, or the edge of the beam stop)":

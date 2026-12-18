@@ -16,6 +16,9 @@ from ...application.single_fit import INFO, tail_for_curve
 TAIL = ("res_amplitude", "res_width", "res_exponent")
 TIED = ("The beam tail's ranges were set from this curve: A ≤ {amplitude}, w {low}–{high} nm⁻¹, ν ≤ {exponent} "
         "(Ranges shows them in Model).")
+TAIL_OFF = ("Beam tail off (Tail A = 0, fixed): Analyze subtracted a background frame from this curve, and the frame "
+            "held the beam's tail. To fit a tail anyway, tick fit on Tail A in Model.")
+TAIL_ON = "Beam tail fitted again (Tail A free): no background frame was subtracted from this curve."
 
 
 def _ranges(model) -> tuple:
@@ -35,6 +38,35 @@ class TailRangesMixin:
 
     _tail_auto = None
     """The tail's ranges this page set for the last curve (they follow the next curve too)."""
+    _tail_before_off = None
+    """Tail A as it was before this page switched it off for a background-subtracted curve (``Parameter``)."""
+
+    def tail_for_background(self, observation):
+        """``TAIL_OFF``, ``TAIL_ON`` or ``None``: what opening this curve did to the beam tail.
+
+        A curve Analyze made with a background frame subtracted opens with the starting model's tail off (A = 0,
+        fixed): the frame was measured with the same beam and held its tail, so a free A only sits at its zero bound
+        and trades with the scales (Physics and Methods, section 9.6). A model the person edited is left alone. The
+        next curve without a subtracted background gets the tail back as it was, unless the person changed Tail A
+        since (fitting other parameters does not count)."""
+        model = self.session.model
+        tail = model.globals["res_amplitude"]
+        subtracted = bool((observation or {}).get("background_subtracted"))
+        before, self._tail_before_off = self._tail_before_off, None
+        if before is not None:
+            if tail.free or tail.value != 0.0:
+                return None  # the person changed Tail A: theirs now
+            if subtracted:
+                self._tail_before_off = before
+                return TAIL_OFF
+            self.session.model = model.with_parameter(("globals", "res_amplitude"), value=before.value,
+                                                      free=before.free)
+            return TAIL_ON
+        if self.session.edited or not subtracted or not tail.free:
+            return None
+        self._tail_before_off = tail
+        self.session.model = model.with_parameter(("globals", "res_amplitude"), value=0.0, free=False)
+        return TAIL_OFF
 
     def follow_tail(self, data) -> None:
         model = self.session.model

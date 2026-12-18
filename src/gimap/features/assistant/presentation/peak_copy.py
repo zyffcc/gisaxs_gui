@@ -8,7 +8,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from ..application.peak_export import geometry_checks, peak_copy_csv, reported_incidence
 from .guided_inputs import angle_note
-from .guided_text import label, proposed_save_path, saved_toast
+from .guided_text import EXPORT_FOLDER, label, saved_toast
 
 
 def copy_button(parent, action):
@@ -127,13 +127,25 @@ class PeakCopyDialog(QDialog):
         super().accept()
 
 
+def export_folder(guided, report) -> Path:
+    """Where Analyze's Export writes for the frame (``gimap_analysis`` beside the data, or the folder chosen for it):
+    a click on Save writes there, never into the data folder itself."""
+    automation = guided._automation()
+    chosen = getattr(automation, "export_folder", None)
+    folder = chosen() if chosen is not None else None
+    if folder:
+        return Path(folder)
+    frame = report.get("frame")
+    return Path(str(frame)).parent / EXPORT_FOLDER if frame else Path(EXPORT_FOLDER)
+
+
 def preview_copy(guided, *, parent=None, folder=None, report=None):
     if report is None:
         report = guided.report
     if not _current(guided, report):
         return False
     if folder is None:
-        folder = Path(proposed_save_path(report.get("frame"), "peaks.csv")).parent
+        folder = export_folder(guided, report)
     dialog = PeakCopyDialog(guided, folder, parent)
     saved = bool(dialog.exec_())
     if saved:

@@ -54,6 +54,8 @@ METHODS_ZH = {
     "pixels below {low} counts": "计数低于 {low} 的像素",
     "pixels above {high} counts": "计数高于 {high} 的像素",
     "the regions of a user-defined mask": "用户掩膜中的区域",
+    "the shadow of the beam stop, traced in the frame as the pixels darker than a threshold":
+        "束流挡块的阴影（在帧中按低于阈值的像素勾出）",
     "Masked pixels were filled from their mirror image about q_y = 0.": "被掩膜的像素用其关于 q_y = 0 的镜像填充。",
     # intensity corrections
     "The intensities were corrected for {items}.": "强度做了{items}校正。",
@@ -129,4 +131,7 @@ METHODS_ZH = {
     "Methods text copied in English": "已复制英文方法段落",
     "Methods text copied in Chinese": "已复制中文方法段落",
     "No methods text: this frame has no geometry yet.": "没有方法段落：这一帧还没有几何。",
+    "Methods Text": "方法段落",
+    "Copied to the clipboard. Export Curves also saves it beside the curves as {name}.":
+        "已复制到剪贴板。导出曲线（Export Curves）也会把它保存在曲线旁边，名为 {name}。",
 }

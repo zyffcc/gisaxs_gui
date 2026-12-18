@@ -232,13 +232,16 @@ class CurveInfoMixin:
                 notice.close()
             self._open_notice = None
 
-    def _opened_status(self, name: str, note=None) -> None:
+    def _opened_status(self, name: str, note=None, *, tail_note=None) -> None:
         """The status line after a curve opened: ``note`` (its unit differs from the saved one) or “Opened …”, and
-        what was assumed of the curve that changes a result (the unit's range, negative and zero intensities)."""
+        what was assumed of the curve that changes a result (the unit's range, negative and zero intensities);
+        ``tail_note``: what opening the curve did to the beam tail (``TAIL_OFF`` or ``TAIL_ON``, tail_ranges.py)."""
         said = [n for n in self.curve_notes() if n.kind in ("q_unit", "nonpositive", "sigma_invalid", "unreadable_rows")]
         warn = note or any(n.kind in ("q_unit", "sigma_invalid", "unreadable_rows") or n.values.get("left_out") for n in said)
         first = note or (lambda: trf(OPENED, name=name))
-        self._open_notice = self._status(lambda: " ".join([first(), *(note_text(n) for n in said)]), "warning" if warn else "ok")
+        tail = (lambda: [tr(tail_note)]) if tail_note else (lambda: [])
+        self._open_notice = self._status(lambda: " ".join([first(), *(note_text(n) for n in said), *tail()]),
+                                         "warning" if warn else "ok")
 
     def _residuals_tip(self, weighted: bool) -> str:
         """The residual plot's tooltip: its formula and, with σ, how the points are weighted."""

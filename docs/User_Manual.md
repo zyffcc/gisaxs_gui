@@ -1800,7 +1800,7 @@ Choose a tool under **User mask**. **Exclude pixels** adds the selected area to 
 
 | To select | What to do |
 |---|---|
-| The beam stop and its holder | Choose **Find beam stop** (the first tool) and press **Preview mask**. GIMaP traces the dark area at the beam centre with a 2 px margin and shows it in red (in GISAXS and GIWAXS only above the sample horizon); **Darker than** shows the threshold it used, in the frame's units. Check the red area and press **Apply mask edit**: the stop becomes one polygon in the list, the same pixels in every frame. If the area is too large (the status line says so above 15 % of the detector) or too small, change **Darker than** and preview again; empty the field (it then reads **Suggested**) to find the threshold anew. A holder that crosses a module gap or fades into a weak far field ends there: add the rest with **Polygon**. Run Automatic Analysis of a SAXS frame does this step by itself when the mask is empty (section 5.5). |
+| The beam stop and its holder | Choose **Find beam stop** (the first tool) and press **Preview mask**. GIMaP traces the dark area at the beam centre with a 2 px margin and shows it in red (in GISAXS and GIWAXS only above the sample horizon); **Darker than** shows the threshold it used, in the frame's units. Check the red area and press **Apply mask edit**: the stop becomes one polygon in the list, the same pixels in every frame. If the area is too large (the status line says so above 15 % of the detector) or too small, change **Darker than** and preview again; empty the field (it then reads **Suggested**) to find the threshold anew. A holder that crosses a module gap or fades into a weak far field ends there: add the rest with **Polygon**. Run Automatic Analysis of a SAXS frame does this step by itself when the mask is empty (section 5.5). The record and the Methods paragraph name the polygon as the beam stop's traced shadow, not as a mask you drew. |
 | Rectangle or ellipse | Press **Draw** and click opposite corners of its bounding box. |
 | Polygon | Press **Draw** and click the vertices. Double-click or press `Enter` to close, `Backspace` to remove a vertex, or `Esc` to cancel. |
 | Circle or annulus | Press **Draw** and click the centre. For a circle, click the rim. For an annulus, click the inner rim, then the outer rim. |
@@ -2158,7 +2158,8 @@ whenever the frame or a setting changes. The line under the title names the file
 | **Invariant Q** | ∫ I q² dq over the measured q only, not extrapolated, ± from counting statistics: compare it only between frames of the same set-up, thickness and corrections, with the beam-stop edge and shadows masked | Too few points |
 
 A number that is not determined says why, and the muted line under it says what to do next (mask the beam stop, a
-longer or shorter distance, **Send to Fitting** to fit a model). **Plots** shows the curve as a Guinier plot, on
+longer or shorter distance, **Send to Fitting** to fit the particles; oscillations or peaks in the high-q range leave
+no Porod exponent, and the particle fit gives the size instead). **Plots** shows the curve as a Guinier plot, on
 log–log axes, as I·q² or as I·q⁴ (Porod: flat where I falls as q⁻⁴, as from sharp interfaces; a flat background
 makes it rise at high q), with the fitted line of a determined R_g or p. **Save…** writes the rows as `<stem>_model_free.csv` with the
 analysis record (`.json`) beside it. The methods and thresholds are in
@@ -2240,11 +2241,13 @@ without the instrument's width along qy). A cut along qy holds the in-plane spac
 lamellae parallel to the substrate give none along qy (their peaks lie along qz).
 
 While the **Phases** window shows phases (section 5.9), their rings inside the window are dotted lines in each
-phase's colour, the strongest labelled with their (hkl) (fewer where labels would crowd; **hkl labels** off leaves
-them out); hover a line for its hkl, q and d. After **Fit** the table has a **Reflection** column: the nearest
+phase's colour, the strongest labelled with their (hkl) (fewer where labels would crowd; after **Fit** the reflections
+the peaks lie on are labelled first; **hkl labels** off leaves them out); hover a line for its hkl, q and d. After **Fit** the table has a **Reflection** column: the nearest
 reflection within δ = max(3σ(q), FWHM/2), the rule of Run Automatic Analysis, such as *PbI₂ (001)*. **?** marks a phase
 known only by its reflection positions, **(+n)** that n more reflections lie within δ (the tooltip lists them with
-q − q_hkl and the difference in d), and — that none does; a peak that is not significant gets none. It is the nearest
+q − q_hkl and the difference in d), and — that none does; a peak that is not significant gets none. When others lie
+within FWHM/2 of the peak, under it, its Note and the tooltip of L say so: the width may hold them, so L may be too
+small. It is the nearest
 reflection, not a proof: check the other peaks of the phase. The match uses |q| only, so on a χ sector check on the
 q map that the reflection lies in that direction. The saved table lists the assignments in its `#` lines and its
 record. A cut along qy (GISAXS) gets none.
@@ -2658,7 +2661,8 @@ geometry, corrections and phase information. **Renaming this file leaves the inp
 
 **Preview peak CSV without paths…** (next to the table) saves `peaks_share.csv`, a
 copy with q, d, FWHM and their uncertainties, area, S/N and the warning flags, but without paths, file
-names, notes, phase assignments, crystallite sizes or header values.
+names, notes, phase assignments, crystallite sizes or header values. It goes to the folder Export writes to
+(`gimap_analysis` beside the data unless you chose another); **Change folder…** picks another.
 
 In both peak CSVs the comment lines compare the file header (wavelength, distance, αi) with the geometry
 used for q: each reads *conflict*, *within tolerance* or *unverified* (no comparison possible). A conflict
@@ -3298,7 +3302,8 @@ critical angle; the bins and q range of I(q), the sectors, or the GISAXS cuts; t
 the uncertainties are; and the release of GIMaP with its address. An unknown incidence angle is said as such. Only
 what the record holds is written: no file names, folders or instrument-profile names. Add what it cannot know, such
 as the beamline, the calibrant and the sample. The button copies the paragraph in the program's language; its arrow
-offers **Copy in English** and **Copy in Chinese**. **Export Curves** writes it as `<stem>_methods.txt`, the
+offers **Copy in English** and **Copy in Chinese**. **Show** on the message that confirms the copy opens the paragraph
+in a window, to read before pasting it. **Export Curves** writes it as `<stem>_methods.txt`, the
 `README.txt` of **Batch Export** carries that of the first frame, and the report of **Run Automatic Analysis** has it
 under *Methods* (in English). The rules are in *Physics and Methods* 14.12.
 
@@ -3374,7 +3379,8 @@ named), the phase gives **positions only**: every hkl of the cell, without inten
 and peaks assigned to this phase are *tentative* (marked **?** in the peak table, said so in the report). The phase
 is named after `_chemical_name_common`, `_chemical_name_mineral` or the data block; the sum formula is the tooltip
 of the name. **Add Cell** adds a cell you type in, with its lattice **Centring** (P, A, B, C, I, F, R): its
-allowed reflections all get intensity 1. Under **Selected Phase** you change the name, the cell and the
+allowed reflections all get intensity 1. For a phase from a CIF, **Centring** shows the lattice letter of its space
+group, greyed: its symmetry operations set the extinctions. Under **Selected Phase** you change the name, the cell and the
 **Orientation**: **Powder (random orientation)**, **Plane (hkl) parallel to the substrate** or **Axis [uvw] along the
 surface normal**, with the three indices. Click the **Show** cell to hide or show a phase. When switching samples, check the visible phases before running the analysis. Each phase has its colour; the names are
 written in the corner of the image. **Overlay** sets **q max** (3 Å⁻¹), the **hkl labels**, and **Shift the fibre spots
@@ -3833,7 +3839,9 @@ Contributions are intensities that add up to the model, not particle fractions. 
   by default). An overall factor k, fixed at 1 by default, multiplies the particles and the tail. The tail's ranges
   follow the curve: A up to 10× its largest intensity, w from 0.3 q_min to min(30 q_min, q_max), ν from 1 to 6.
   They are set when a curve opens with the starting model and when Refine or Search starts from the generic ranges
-  (the status line says so); ranges you type are kept. A tail at an edge of its range, or with no finite error, is
+  (the status line says so); ranges you type are kept. A curve from which Analyze subtracted a background frame opens
+  with the tail off (Tail A = 0, fixed; the status line says so): the background frame held the beam's tail. Tick
+  **fit** on Tail A to fit one anyway. The next curve without a subtracted background fits the tail again. A tail at an edge of its range, or with no finite error, is
   flagged after the fit ([Physics and Methods, section 9.6](Physics_Manual.md#96-parameters-and-defaults)). The model as a formula, and how **σnn/D** relates to the σD/D of earlier versions and of 1D Predict, are in Physics and
   Methods, [section 9.2](Physics_Manual.md#92-the-intensity-model) and
   [section 9.5](Physics_Manual.md#95-structure-factor-one-dimensional-paracrystal).

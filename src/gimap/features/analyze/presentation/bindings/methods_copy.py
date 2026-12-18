@@ -2,7 +2,7 @@
 
 The button copies it in the program's language; its menu copies it in English or in Chinese. The paragraph is made
 from the frame's record, the one Export Curves writes as ``<stem>_analysis.json`` (and the paragraph beside it as
-``<stem>_methods.txt``).
+``<stem>_methods.txt``). The toast's Show opens the paragraph copied, to read before pasting it.
 """
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import current_language, tr, translate
 from src.gimap.shared.methods_text import methods_text
 
-from ...application.export_record import analysis_metadata
+from ...application.export_record import analysis_metadata, export_stem
+from ..methods_text_window import MethodsTextWindow
 
 COPIED = {"en": "Methods text copied in English", "zh": "Methods text copied in Chinese"}
 NO_METHODS = "No methods text: this frame has no geometry yet."
@@ -51,7 +52,19 @@ class MethodsCopyMixin:
             self._status(tr(NO_METHODS), "warning")
             return
         QApplication.clipboard().setText(text)
-        show_toast(self.window(), tr(COPIED["zh" if language == "zh" else "en"]), level="ok")
+        name = f"{export_stem(self.view_model.state.analysis)}_methods.txt"
+        show_toast(self.window(), tr(COPIED["zh" if language == "zh" else "en"]), level="ok",
+                   action=(tr("Show"), lambda: self.show_methods_text(text, name)))
+
+    def show_methods_text(self, text: str, file_name: str) -> MethodsTextWindow:
+        """The paragraph copied, read-only and selectable, in a window of its own."""
+        window = getattr(self, "_methods_window", None)
+        if window is not None:
+            window.close()
+            window.deleteLater()
+        window = self._methods_window = MethodsTextWindow(self.window(), text, file_name)
+        window.show()
+        return window
 
 
 __all__ = ["COPIED", "MethodsCopyMixin", "NO_METHODS", "in_chinese"]

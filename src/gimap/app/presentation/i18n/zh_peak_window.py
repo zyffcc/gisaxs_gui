@@ -217,6 +217,10 @@ PEAK_WINDOW_ZH = {
         "{phase} ({hkl}) 位于 q = {q_hkl} Å⁻¹：峰与它相差 {delta} Å⁻¹（d 相差 {relative} %），在 "
         "δ = {tolerance} Å⁻¹ = max(3σ(q), FWHM/2) 之内。",
     "Also within δ: {items}.": "δ 之内还有：{items}。",
+    "Another reflection of the phases shown lies under this peak (within FWHM/2): the width may hold both, so L may "
+    "be too small.": "所示物相的另一个衍射也在这个峰下面（FWHM/2 之内）：峰宽可能同时包含两者，L 因而可能偏小。",
+    "{count} more reflections of the phases shown lie under this peak (within FWHM/2): the width may hold them, so L "
+    "may be too small.": "所示物相另有 {count} 个衍射在这个峰下面（FWHM/2 之内）：峰宽可能包含它们，L 因而可能偏小。",
     "Tentative (?): this phase gives positions only, without extinctions or intensities.":
         "待定（?）：这个物相只给出位置，没有消光和强度。",
     "No reflection of the phases shown within δ = {tolerance} Å⁻¹ = max(3σ(q), FWHM/2).":

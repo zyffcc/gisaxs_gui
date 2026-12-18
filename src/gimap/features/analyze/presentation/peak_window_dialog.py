@@ -44,9 +44,10 @@ from ..application.peak_window import (
     XC_SATURATED,
     saturated_pixels,
 )
-from ..application.window_reflections import assign_window, reflection_cell, reflection_lines
+from ..application.window_reflections import (assign_window, assigned_reflections, reflection_cell,
+                                              reflection_lines, under_peak)
 from .peak_orders_text import orders_line
-from .peak_window_reflections import COLUMN_TIP, draw_reflection_lines, reflection_tip
+from .peak_window_reflections import COLUMN_TIP, draw_reflection_lines, reflection_tip, under_peak_note
 from .texts import curve_title, message_text
 from .views.peak_window_view import REFLECTION_COLUMN, PeakWindowView
 
@@ -441,17 +442,18 @@ class PeakWindowDialog(QDialog, PeakWindowView):
             sizes = [part for part in row.size_note.split("; ")
                      if row.size_nm is None or (part != NO_INSTRUMENT and not part.endswith(RANGE_SUFFIX))]
             parts = [*row.note.split("; "), *sizes]  # (a lower bound without the instrument: said by "≥")
-            note = "; ".join(message_text(part) for part in parts if part)
             assigned = reflected[index] if index < len(reflected) else None
+            hidden = under_peak_note(under_peak(assigned)) if row.size_nm is not None else ""
+            note = "; ".join([*(message_text(part) for part in parts if part), *([hidden] if hidden else [])])
             cells = (str(row.number), _with_error(row.q, row.q_err, compact=True),
                      _with_error(row.d, row.d_err, compact=True), _with_error(row.fwhm, row.fwhm_err, compact=True),
                      _with_error(row.area, row.area_err), size, reflection_cell(assigned), note)
             for column, text in enumerate(cells):
                 item = QTableWidgetItem(text)
-                if column == 5 and (row.size_note or row.size_lower_bound):
+                if column == 5 and (row.size_note or row.size_lower_bound or hidden):
                     said = [tr(LOWER_BOUND)] if row.size_lower_bound else []
                     item.setToolTip("\n".join(said + [message_text(part) for part in row.size_note.split("; ")
-                                                       if part and part != NO_INSTRUMENT]))
+                                                       if part and part != NO_INSTRUMENT] + ([hidden] if hidden else [])))
                 if column == REFLECTION_COLUMN:
                     item.setToolTip(reflection_tip(assigned, result.reflections.get("matched_by", "")))
                 if column == REFLECTION_COLUMN + 1:
@@ -583,7 +585,8 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         if not overlays:
             return ()
         labels = self._page.indexing.settings.label_fraction > 0
-        return reflection_lines(overlays, self._window(), labels=labels)
+        assigned = assigned_reflections(self._result.reflections) if self._result is not None else ()
+        return reflection_lines(overlays, self._window(), labels=labels, assigned=assigned)
 
     def _with_reflections(self, result):
         """``result`` with the reflection of the phases shown each peak lies on."""
