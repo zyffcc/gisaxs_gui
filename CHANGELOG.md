@@ -69,6 +69,10 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   **Import Curves…** moved into its arrow menu (it stays in the **Fitting** menu and the series command bar).
   Results no longer has **Fit Again**: the command bar's button, named after the method, runs it again (User Manual
   4.1, 6.1, 6.2).
+- **A value larger than its error is no longer shown as zero.** A nonzero value whose error exceeds it keeps two
+  significant digits (`3.0e+2 ± 1.1e+4`, not `0.0e+4`) in every result table and report. In Fitting ▸ Results, a
+  Predict value the curve says little about (its 68 % interval spans most of its allowed range) has ⚠ beside its ±,
+  and the tooltip gives the interval and what to do next (User Manual 6.2, 12).
 - **Substrate in the GISAXS results.** When the automatic GISAXS fit did not know the substrate, Results offers an
   optional **Substrate (GISAXS)** field (Si, SiO₂, plate glass, Au); run again to fit with the four-term DWBA. The
   report says where the substrate came from (User Manual 5.5).

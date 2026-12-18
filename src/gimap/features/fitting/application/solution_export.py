@@ -69,6 +69,17 @@ def intervals_by_path(solution) -> dict:
     return found
 
 
+def unconstrained_paths(solution) -> set:
+    """The paths of the values a solution flags ``unconstrained``: their 68 % interval spans most of their allowed
+    range, so the curve says little about them."""
+    found = set()
+    for flag in getattr(solution, "flags", ()) or ():
+        kind, names = fit_names.flag_names(flag)
+        if kind == "unconstrained":
+            found.update(path for path in (interval_path(name, solution.model) for name in names) if path is not None)
+    return found
+
+
 def posterior_by_path(solution) -> dict:
     """Unextended sampled quantiles, including those distinct from the BIC fallback intervals."""
     summary = getattr(solution, "posterior_summary", {})
@@ -232,4 +243,5 @@ def table_text(names: Sequence[str], rows: Sequence[Sequence]) -> str:
 
 __all__ = ["GLOBAL_NAMES", "INTERVALS_NOTE", "INTERVAL_FIELDS", "PLUS_MINUS_NOTE", "TABLE_COLUMNS", "composition_of",
            "half_width", "interval_path", "intervals_by_path", "numbered_names", "parameter_rows", "points_record",
-           "solution_record", "solutions_block", "solutions_curves", "solutions_table", "table_text"]
+           "solution_record", "solutions_block", "solutions_curves", "solutions_table", "table_text",
+           "unconstrained_paths"]

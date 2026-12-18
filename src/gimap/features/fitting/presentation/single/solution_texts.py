@@ -31,6 +31,9 @@ REFINED_FROM = ("Values from a new refinement ({method}) of solution {number}, {
 EDITED = ", edited in Model before the fit"
 PLUS_TIP = "± half the width of the 68 % posterior interval [{low}, {high}], extended to include the least-squares value."
 PLUS_TIP_BIC = "± half the width of the 68 % interval [{low}, {high}] from the least-squares errors (this solution is compared by BIC)."
+LOOSE_TIP = ("The curve says little about {name}: its 68 % interval spans most of its allowed range. Next: fix it at a "
+             "value you know (from TEM, SEM or another measurement) or narrow its range in Model, then predict or refine "
+             "again.")
 NO_INTERVAL = "No interval: Predict parameters solves the scales and the background for every sample."
 PLUS_HEADER_TIP = ("After Refine or Search, ± gives the least-squares error. For Predict parameters, "
                    "± gives half the width of the reported 68 % interval.")
@@ -124,6 +127,6 @@ def step_text(label) -> str:
     return trf(template, **{key: tr(value) if isinstance(value, str) else value for key, value in values.items()})
 
 
-__all__ = ["EDITED", "INCOMPLETE", "METHODS", "NO_INTERVAL", "PLUS_HEADER_TIP", "PLUS_TIP", "PLUS_TIP_BIC",
+__all__ = ["EDITED", "INCOMPLETE", "LOOSE_TIP", "METHODS", "NO_INTERVAL", "PLUS_HEADER_TIP", "PLUS_TIP", "PLUS_TIP_BIC",
            "REFINED_ENTRY", "REFINED_FROM", "SELECTOR", "SHORT_FLAGS", "numbered_labels", "predict_uncertainty",
            "refined_entry", "refined_text", "selector_text", "short_flags", "step_text"]

@@ -135,6 +135,10 @@ FIT_DATA_ZH = {
     "{count} fitted frames of the project are shown again; {missing} are not, their files are no longer listed.":
         "项目中 {count} 个已拟合的帧已重新显示；另有 {missing} 个没有显示，它们的文件已不在列表中。",
     "The fits of the series in the project could not be read: {reason}": "无法读取项目中序列的拟合：{reason}",
+    "The curve says little about {name}: its 68 % interval spans most of its allowed range. Next: fix it at a value "
+    "you know (from TEM, SEM or another measurement) or narrow its range in Model, then predict or refine again.":
+        "曲线对 {name} 约束很少：它的 68 % 区间覆盖了允许范围的大部分。下一步：把它固定在已知的值（来自 TEM、SEM "
+        "或其他测量），或在模型中缩小它的范围，然后再预测或精修一次。",
 }
 
 __all__ = ["FIT_DATA_ZH"]

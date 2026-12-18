@@ -12,7 +12,6 @@ from src.gimap.shared.numbers import format_number
     (0.50124, 0.0119, "0.501 ± 0.012", "0.501(12)"),
     (-1.305, 0.1, "-1.30 ± 0.10", "-1.30(10)"),
     (1.2674, 0.0999, "1.27 ± 0.10", "1.27(10)"),
-    (-0.003, 0.66, "0.00 ± 0.66", "0.00(66)"),
     (0, 0.00203, "0.0000 ± 0.0020", "0.0000(20)"),
     (12345, 2190, "1.23e+4 ± 2.2e+3", "1.23(22)e+4"),
     (-7.386e-25, 1.23e-26, "-7.39e-25 ± 1.2e-26", "-7.39(12)e-25"),
@@ -24,6 +23,17 @@ def test_round_pair(value, error, plain, compact):
     assert format_number(value, error, compact=True) == compact
     assert format_number(value, error, value_only=True) == plain.split(" ± ")[0]
     assert format_number(error, error, value_only=True) == plain.split(" ± ")[1]
+
+
+@pytest.mark.parametrize("value,error,plain", [
+    (-0.003, 0.66, "-0.0030 ± 0.66"),
+    (300, 11000, "3.0e+2 ± 1.1e+4"),  # a distance the curve does not fix: not 0.0e+4
+    (9.96, 2000, "10 ± 2.0e+3"),
+])
+def test_a_nonzero_value_below_its_error_keeps_two_digits(value, error, plain):
+    assert format_number(value, error) == plain
+    assert format_number(value, error, compact=True) == plain
+    assert format_number(value, error, value_only=True) == plain.split(" ± ")[0]
 
 
 def test_zero_uncertainty_and_unavailable_measurements():

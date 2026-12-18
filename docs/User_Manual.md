@@ -3685,7 +3685,9 @@ The results, from the top:
 - The values, each ± its 1σ error (the covariance at the solution, scaled by χ²ᵣ). With a Predict parameters
   solution in Model and no fit since, ± is half the width of the solution's 68 % posterior interval (the tooltip
   gives the interval; the column header says which ± is shown). The scales and the background then show **–**:
-  Predict solves them for every sample, so they have no interval. Select values and press **Fix**, **Let It Fit** or
+  Predict solves them for every sample, so they have no interval. A value the curve says little about (its 68 %
+  interval spans most of its allowed range) has ⚠ beside its ±; the tooltip gives the interval and the next step: fix
+  it at a value you know (TEM, SEM) or narrow its range in Model, then predict or refine again. Select values and press **Fix**, **Let It Fit** or
   **Range…** (or right-click); the next fit uses them. **Range…** shows the value's min – max in Model. A
   free value without an error from the fit shows **–**, and its tooltip says why (at a bound of its range, the Scale
   of its population or Tail A at 0, or not constrained by the curve).
@@ -5764,7 +5766,7 @@ random-seed policy: Predict parameters uses a fixed seed.
 
 ## 12. Output files
 
-**Reading a reported uncertainty.** Reports and result labels round positive uncertainties to two significant digits and estimates to the same decimal place. In a cell table, `8.9335(22) Å` means `8.9335 ± 0.0022 Å`. A measured angle keeps this precision wherever the report repeats it. In a fit interval, a nonzero estimate or endpoint that would round to zero retains two significant digits. A zero uncertainty appears as `± 0` or `(0)`. If the uncertainty is unavailable, only the estimate appears. For long table entries, read the numbered notes below the table. Calculations and JSON and CSV exports keep their full precision.
+**Reading a reported uncertainty.** Reports and result labels round positive uncertainties to two significant digits and estimates to the same decimal place. In a cell table, `8.9335(22) Å` means `8.9335 ± 0.0022 Å`. A measured angle keeps this precision wherever the report repeats it. A nonzero estimate or interval end that would round to zero keeps two significant digits: `3.0e+2 ± 1.1e+4`, not `0.0e+4 ± 1.1e+4`. A zero uncertainty appears as `± 0` or `(0)`. If the uncertainty is unavailable, only the estimate appears. For long table entries, read the numbered notes below the table. Calculations and JSON and CSV exports keep their full precision.
 
 GIMaP keeps your input files intact. Analyze's **Export** and **Send to Fitting** write to **`gimap_analysis/` next to the data** without asking; a folder is asked for only when that one cannot be written. Most other exports open a save dialog. On a read-only share, choose a writable folder for XRR CSVs, the Format Converter’s `converted/` output, calibrations and projects.
 

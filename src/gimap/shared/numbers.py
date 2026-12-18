@@ -24,6 +24,16 @@ def _text(number, exponent, suffix=""):
     return f"{mantissa}{suffix}e{exponent:+d}" if exponent else mantissa + suffix
 
 
+def _two_digits(number):
+    """A nonzero value to two significant digits, in the notation of ``_text`` (``3.0e+2``, ``0.0040``)."""
+    place = number.adjusted() - 1
+    rounded = number.quantize(Decimal(1).scaleb(place), rounding=ROUND_HALF_EVEN)
+    if rounded.adjusted() - 1 > place:  # 9.96 rounds to 10
+        place += 1
+        rounded = number.quantize(Decimal(1).scaleb(place), rounding=ROUND_HALF_EVEN)
+    return _text(rounded, _exponent(rounded, rounded, place))
+
+
 def _significant(number, digits):
     if not number:
         return "0"
@@ -42,7 +52,9 @@ def format_number(value, error=None, *, compact=False, value_only=False, digits=
 
     Decimal ties round to even. In compact notation the parenthesized digits count units of the
     last shown place. With value_only, repeated values and separate columns keep the pair's precision.
-    Missing or invalid uncertainties use the ordinary significant-digit display. Zero is explicit.
+    Missing or invalid uncertainties use the ordinary significant-digit display. Zero is explicit. A nonzero value
+    that would round to zero (an error larger than the value) keeps two significant digits: ``3.0e+2 ± 1.1e+4``, not
+    ``0.0e+4``.
     """
     number = _finite(value)
     if number is None:
@@ -70,6 +82,10 @@ def format_number(value, error=None, *, compact=False, value_only=False, digits=
         if not rounded:
             rounded = rounded.copy_abs()
         exponent = _exponent(rounded, sigma, place)
+        if number and not rounded:  # the error exceeds the value: the value's own two digits, the error's beside them
+            if value_only:
+                return _two_digits(number)
+            return f"{_two_digits(number)} ± {_text(sigma, _exponent(sigma, sigma, place))}"
         if value_only:
             return _text(rounded, exponent)
         if compact:

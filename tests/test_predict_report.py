@@ -219,3 +219,31 @@ def test_guided_solution_maps_global_and_derived_intervals_to_the_displayed_para
     assert _parameter_text(solution, "sigma_Res", "nm⁻¹") == "0.05679 nm⁻¹ (68 %: 0.05666–0.05698)"
     assert _parameter_text(solution, "nu_Res", "") == "2.1254 (68 %: 2.1231–2.1291)"
     assert _parameter_text(solution, "q_resolution", "nm⁻¹") == "0.001268 nm⁻¹ (68 %: 0.001200–0.001360)"
+
+
+def test_a_value_the_curve_says_little_about_keeps_its_digits_and_says_what_to_do(tmp_path):
+    """A Predict value whose 68 % interval spans most of its range: the value Model holds (not ``0.0e+4``), its ±
+    marked, and the tooltip naming the next step."""
+    from tests.test_fit_page import _curve_file, _page
+
+    page = _page()
+    try:
+        assert page.open_curve(_curve_file(tmp_path))
+        model = fm.FitModel((fm.new_component("sphere", radius=4),))
+        solution = Solution(model, 1.2, "Predict parameters · sphere", probability=1.,
+                            flags=("unconstrained:R_1",), intervals=(("R_1", (4, 4, 1, 22000, .5, 40000, None)),))
+        page.session.solutions = [solution]
+        page.session.solutions_selection = page.session.selection()
+        page.set_model(model)
+        page.render_results()
+        row = page._row_paths.index((0, "R"))
+        assert page.parameters_table.item(row, 1).text() == "4.0 nm"
+        assert page.parameters_table.item(row, 2).text() == "± 1.1e+4 ⚠"
+        tip = page.parameters_table.item(row, 2).toolTip()
+        assert tip.startswith("The curve says little about R") and "Next: fix it" in tip and "[1.0, 2.2e+4]" in tip
+        assert solution_export.unconstrained_paths(solution) == {(0, "R")}
+        page.session.solutions = [replace(solution, flags=())]
+        page.render_results()
+        assert page.parameters_table.item(row, 2).text() == "± 1.1e+4"
+    finally:
+        page.dispose()

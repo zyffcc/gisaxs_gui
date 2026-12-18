@@ -71,9 +71,9 @@ def test_an_interval_is_printed_with_digits_that_tell_it_from_its_value() -> Non
     assert fit_names.interval_text(6.0, 5.99, 6.01, "nm") == "6.000 [5.990, 6.010] nm"
     assert fit_names.interval_text(4.556, 4.556, 7.52, "nm") == "4.6 [4.6, 7.5] nm"
     assert fit_names.interval_text(0.2, 0.1996, 0.2004) == "0.20000 [0.19960, 0.20040]"
-    assert fit_names.interval_values(1.1526, .4982, 171.06) == ("1", "0.5", "171")
+    assert fit_names.interval_values(1.1526, .4982, 171.06) == ("1", "0.50", "171")  # two digits, not 0
     assert fit_names.interval_values(1.1526, 0, 171.06)[1] == "0"
-    assert fit_names.interval_values(-1.1526, -171.06, -.4982)[2] == "-0.5"
+    assert fit_names.interval_values(-1.1526, -171.06, -.4982)[2] == "-0.50"
     assert fit_names.at_edge(4.556, 4.556, 7.52) and not fit_names.at_edge(6.0, 5.99, 6.01)
 
 

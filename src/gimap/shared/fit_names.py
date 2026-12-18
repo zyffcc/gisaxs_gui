@@ -273,14 +273,8 @@ def interval_half_width(low, high):
 def interval_values(best, low, high) -> tuple[str, str, str]:
     """An estimate and both ends rounded to the precision of the interval's half-width."""
     width = interval_half_width(low, high)
-    def shown(value):
-        text = format_number(value, width, value_only=True)
-        if value and text != "—" and float(text) == 0:
-            # Even a very wide interval should preserve the sign and a strictly positive lower bound.
-            return format_number(value, digits=2)
-        return text
-
-    return tuple(shown(value) for value in (best, low, high))
+    # A nonzero value keeps two significant digits even in a very wide interval (its sign, a positive lower end).
+    return tuple(format_number(value, width, value_only=True) for value in (best, low, high))
 
 
 def interval_text(best: float, low: float, high: float, unit: str = "") -> str:

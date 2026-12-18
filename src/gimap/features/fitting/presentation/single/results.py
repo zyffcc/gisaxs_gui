@@ -26,7 +26,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 from ...application.fit_quality import caution, POOR_FIT
-from ...application.solution_export import intervals_by_path, posterior_by_path
+from ...application.solution_export import intervals_by_path, posterior_by_path, unconstrained_paths
 from ...application.single_fit import (
     GRAZING,
     SIDES,
@@ -44,7 +44,7 @@ from ..views.step_widgets import fold_rows, show_line
 from .method_hint import note_text
 from . import predict_texts
 from .session import path_name
-from .solution_texts import PLUS_HEADER_TIP, numbered_labels, predict_uncertainty, refined_text
+from .solution_texts import LOOSE_TIP, PLUS_HEADER_TIP, numbered_labels, predict_uncertainty, refined_text
 from ...application.models import InSituSourceFrame
 from ...application.curve_sources import source_stem
 
@@ -407,6 +407,7 @@ class FitResultsMixin:
             (s for s in self.session.solutions if s.model == self.session.model and s.intervals), None)
         posterior = posterior_by_path(predicted) if predicted else {}
         reported = intervals_by_path(predicted) if predicted else {}
+        loose = unconstrained_paths(predicted) if predicted else set()
         self.parameters_table.setColumnHidden(3, predicted is None)
         self.parameters_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeToContents)
         self.parameters_table.horizontalHeaderItem(1).setText(tr("least-squares\nvalue") if predicted else tr("value"))
@@ -428,6 +429,8 @@ class FitResultsMixin:
             if result is not None and parameter.free and not plus:  # a free value the fit gives no error for
                 plus, why = "–", predict_texts.no_error_reason(path, parameter, result, self.session.model)
             plus, why = self.flag_cell(path, result, plus, why)
+            if path in loose and parameter.free and plus:  # Predict: the curve says little about it
+                plus, why = plus + " ⚠", trf(LOOSE_TIP, name=self._path_name(path)) + ("\n" + why if why else "")
             rows.append(((self._path_name(path), full), value, (plus, why), posterior.get(path)))
         self.parameters_table.setRowCount(len(rows))
         self._row_paths = [path for path, parameter in self.session.model.parameters()
