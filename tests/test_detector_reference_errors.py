@@ -164,10 +164,11 @@ def test_gain_offset_supplied_errors_and_prepared_references(tmp_path):
     valid = result["valid"]
     assert result["error_model_used"] == "sigma"
     np.testing.assert_array_equal(valid, sigma >= 0)
-    np.testing.assert_allclose(result["data"][valid], (0.5 * j / factor)[valid])
-    np.testing.assert_allclose(result["pixel_variance"][valid], ((sigma / factor)**2)[valid], rtol=1e-6)
+    c = 1 / (2 * 2)  # a typed 2 s per frame, two frames summed: divided by 4 s
+    np.testing.assert_allclose(result["data"][valid], (c * j / factor)[valid])
+    np.testing.assert_allclose(result["pixel_variance"][valid], ((2 * c * sigma / factor)**2)[valid], rtol=1e-6)
     counts = correct(analyze, sample, replace(opts, error_model="poisson"), summed=1)
-    np.testing.assert_allclose(counts["pixel_variance"], 0.25 * 28 / factor**2, rtol=1e-6)
+    np.testing.assert_allclose(counts["pixel_variance"], c**2 * 28 / factor**2, rtol=1e-6)
     scatter = correct(analyze, sample, replace(opts, error_model="scatter"), summed=1)
     assert scatter["error_model_used"] == "scatter" and "pixel_variance" not in scatter
     with pytest.raises(ValueError, match="Choose a sigma frame"):

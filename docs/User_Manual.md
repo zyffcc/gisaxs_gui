@@ -1874,8 +1874,8 @@ each frame is multiplied by **A_abs / (t_exp · M · T · d)**:
 
 | Term | Enter |
 |---|---|
-| **Exposure t_exp** | *From the file header* (the exposure time the file states; of a sum of frames, their sum) or *Typed* (s) |
-| **Monitor M** | a monitor of the header (*Header: I0 = …*: EDF keywords, the `Flux` of a Pilatus CBF, a NeXus `NXmonitor`, the counters of a 7.3.3 side file such as `Izero`; of a sum of frames, their sum), *Typed*, or *Log: …* — a column of the run's log chosen in the Series tab (**Divide frames by**, section 5.6), which the last item *From the run's log (Series)…* opens; *Off* here turns it off |
+| **Exposure t_exp** | *From the file header* (the exposure time the file states; of a sum of frames, their sum) or *Typed* (s, per frame: a sum of N frames is divided by N times it) |
+| **Monitor M** | a monitor of the header (*Header: I0 = …*: EDF keywords, the `Flux` of a Pilatus CBF, a NeXus `NXmonitor`, the counters of a 7.3.3 side file such as `Izero`; of a sum of frames, their sum, or with **Exposure t_exp** on as well their mean weighted by the exposures, since the monitor is then a rate), *Typed*, or *Log: …* — a column of the run's log chosen in the Series tab (**Divide frames by**, section 5.6), which the last item *From the run's log (Series)…* opens; *Off* here turns it off |
 | **Transmission T** | 0 < T ≤ 1 |
 | **Thickness d** | mm |
 | **Absolute scale A_abs** | a factor from a glassy-carbon or water measurement in the same set-up |

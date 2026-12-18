@@ -1435,8 +1435,8 @@ Yoneda 带——都保留，也不会整行整列去掉。排除的数量写进�
 
 | 项 | 需要输入 |
 |---|---|
-| **曝光时间 t_exp**（Exposure t_exp） | *取自文件头*（From the file header，文件给出的曝光时间；帧之和取各帧之和）或 *手动输入*（Typed，s） |
-| **监视器 M**（Monitor M） | 文件头中的一个监视器读数（*文件头：I0 = …*：EDF 关键字、Pilatus CBF 的 `Flux`、NeXus 的 `NXmonitor`、7.3.3 旁文件中的计数器如 `Izero`；帧之和取各帧之和）、*手动输入*，或 *日志：…*——在序列选项卡里选的运行日志中的一列（**每帧除以**，5.6 节），最后一项 *来自测量日志（序列）…*（From the run's log (Series)…）直接打开它；在这里选 *关* 即停用 |
+| **曝光时间 t_exp**（Exposure t_exp） | *取自文件头*（From the file header，文件给出的曝光时间；帧之和取各帧之和）或 *手动输入*（Typed，s，指每帧：N 帧之和除以它的 N 倍） |
+| **监视器 M**（Monitor M） | 文件头中的一个监视器读数（*文件头：I0 = …*：EDF 关键字、Pilatus CBF 的 `Flux`、NeXus 的 `NXmonitor`、7.3.3 旁文件中的计数器如 `Izero`；帧之和取各帧之和，同时打开**曝光时间 t_exp** 时监视器是速率，取按曝光时间加权的平均值）、*手动输入*，或 *日志：…*——在序列选项卡里选的运行日志中的一列（**每帧除以**，5.6 节），最后一项 *来自测量日志（序列）…*（From the run's log (Series)…）直接打开它；在这里选 *关* 即停用 |
 | **透射率 T**（Transmission T） | 0 < T ≤ 1 |
 | **厚度 d**（Thickness d） | mm |
 | **绝对强度因子 A_abs**（Absolute scale A_abs） | 由同一装置下玻璃碳或水的测量得到的因子 |

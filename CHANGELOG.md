@@ -21,6 +21,12 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   a lower bound. Divided by the same reflection's rDoC in a reference frame of
   the same film thickness, αi, exposure and corrections, it compares crystallinity, for example before and after
   annealing (User Manual 5.9; *Physics and Methods* 7.13).
+- **A sum of frames is normalised to the level of one frame with a flux monitor too.** With **Exposure t_exp** and
+  a header **Monitor M** both on, the monitor is a rate (a flux, a ring current), and a sum of N frames is now divided
+  by its dose Σ t·M rather than by the sum of the exposures times the sum of the monitors, which made it N times
+  too low. A typed exposure time counts per frame (a sum of N frames is divided by N times it), as does a typed
+  monitor used without the exposure. A monitor used without the exposure (an integrated count) is summed as before
+  (User Manual 5.2; *Physics and Methods* 4.12).
 - **A background frame can be scaled by each frame's exposure or monitor.** **Auto** beside the background's
   **Scale** subtracts it in proportion to each frame's dose: the ratio of the exposure times, or of the monitor chosen
   under Normalisation (times the exposure ratio when the monitor is a rate); every frame of a Series or Batch Export

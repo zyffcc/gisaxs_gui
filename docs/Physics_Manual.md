@@ -1305,8 +1305,13 @@ I_norm,p = c · I′_p,      c = A_abs / (t_exp · M · T · d)                 
   unknown unit or nonpositive or nonfinite entry leaves the exposure unavailable. Missing units retain the
   seconds convention for header normalization.
 - A term that is off is 1. The Normalisation section lists the header values of the frame shown (exposure time
-  and monitors). A frame whose header lacks the chosen value is not analysed, and the message says why. For a sum
-  of frames (section 4.3) `t_exp` and `M` are the sums over the frames summed.
+  and monitors). A frame whose header lacks the chosen value is not analysed, and the message says why.
+- **A sum of N frames** (section 4.3) is divided by its dose, N times that of one frame, so that a sum of N
+  identical frames gives the intensity of one. `t_exp` is the sum of the exposure times (a typed time: N times it).
+  With the exposure divided out as well, `M` is a rate (a flux, a ring current) and its exposure-weighted mean
+  `Σ t_i M_i / Σ t_i` is used (a typed value as it is; a monitor of the log, its mean over the frames summed), so
+  that `t_exp M = Σ t_i M_i`. Without the exposure, `M` is the dose itself and their sum is used (a typed value: N
+  times it). The record names the frames summed and which of these was used.
 - **What it changes.** Only the intensity scale; q, the shape of every curve, the cuts and the peak positions stay.
   The standard-derived scale gives cm⁻¹. Manual normalisation gives `counts/(pixel·s·monitor·mm) × A_abs` with the terms in use; a monitor of the log is a ratio and adds no unit.
 - **Uncertainty.** Normalisation scales the sample and reference variances together. Conditional on the scale,

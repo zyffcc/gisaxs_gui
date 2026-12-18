@@ -193,7 +193,7 @@ def test_a_frame_of_pixel_scatter_keeps_that_error_model_scaled(tmp_path: Path) 
     assert curve.y_label == "I (counts/(pixel·monitor))"
 
 
-def test_exposure_and_monitor_come_from_the_header_and_a_sum_is_divided_by_their_sums(tmp_path: Path) -> None:
+def test_exposure_and_monitor_come_from_the_header_and_a_sum_is_divided_by_its_dose(tmp_path: Path) -> None:
     rng = np.random.default_rng(3)
     first = _save_edf(tmp_path / "scan_0001.edf", rng.poisson(LEVEL, GISAXS_SHAPE),
                       {"ExposureTime": "20.0", "Monitor": "5000", "Title": "film"})
@@ -202,7 +202,7 @@ def test_exposure_and_monitor_come_from_the_header_and_a_sum_is_divided_by_their
     offered = header_values(DetectorIoFrameSource().load(first).metadata)
     assert offered == {"exposure_time_s": 20.0, "monitors": {"Monitor": 5000.0}}
     assert summed_header_values([offered, {"exposure_time_s": 10.0, "monitors": {"Monitor": 2500.0}}]) == {
-        "exposure_time_s": 30.0, "monitors": {"Monitor": 7500.0}}
+        "exposure_time_s": 30.0, "monitors": {"Monitor": 7500.0}, "rates": {"Monitor": pytest.approx(125000.0 / 30)}}
     analyze = _gisaxs(tmp_path)
     norm = Normalisation(exposure="header", monitor="header", monitor_key="Monitor")
     request = AnalysisRequest(path=first, mode="gisaxs", profile_name="synthetic",
@@ -211,10 +211,37 @@ def test_exposure_and_monitor_come_from_the_header_and_a_sum_is_divided_by_their
     assert single.normalisation.factor == pytest.approx(1.0 / (20.0 * 5000.0))
     assert single.normalisation.term("monitor") == (5000.0, "header (Monitor)")
     summed = analyze(replace(request, summed_frames=((second, 0),)))
-    assert summed.normalisation.factor == pytest.approx(1.0 / (30.0 * 7500.0))
-    assert summed.header_values == {"exposure_time_s": 30.0, "monitors": {"Monitor": 7500.0}}
+    # With the exposure divided out the monitor is a rate: the dose of the sum is Σ t_i M_i, not Σt · ΣM.
+    assert summed.normalisation.factor == pytest.approx(1.0 / (20.0 * 5000.0 + 10.0 * 2500.0))
+    assert summed.header_values == {"exposure_time_s": 30.0, "monitors": {"Monitor": 7500.0},
+                                    "rates": {"Monitor": pytest.approx(125000.0 / 30.0)}}
     assert analysis_metadata(summed)["normalisation"]["exposure_time_s"] == {
-        "value": 30.0, "source": "header (exposure_time_s)"}
+        "value": 30.0, "source": "header (exposure_time_s), 2 frames summed"}
+    assert summed.normalisation.term("monitor")[1] == "header (Monitor, exposure-weighted mean of the 2 frames summed)"
+    count = analyze(replace(request, corrections=Corrections(bad_pixels=False, normalisation=Normalisation(
+        monitor="header", monitor_key="Monitor")), summed_frames=((second, 0),)))
+    assert count.normalisation.factor == pytest.approx(1.0 / 7500.0)  # an integrated count alone: their sum
+
+
+@pytest.mark.parametrize("norm", [
+    Normalisation(exposure="header", monitor="header", monitor_key="Monitor"),  # a rate times the exposure
+    Normalisation(exposure="value", exposure_s=20.0),  # a typed time, per frame
+    Normalisation(monitor="value", monitor_value=5000.0),  # a typed count, per frame
+    Normalisation(exposure="value", exposure_s=20.0, monitor="value", monitor_value=5000.0),  # a typed rate
+    Normalisation(monitor="header", monitor_key="Monitor"),  # an integrated count
+], ids=["header rate", "typed time", "typed count", "typed rate", "header count"])
+def test_a_sum_of_three_identical_frames_is_normalised_to_the_level_of_one(tmp_path: Path, norm) -> None:
+    frame = np.random.default_rng(5).poisson(LEVEL, GISAXS_SHAPE)
+    paths = [_save_edf(tmp_path / f"scan_{index:04d}.edf", frame, {"ExposureTime": "20.0", "Monitor": "5000"})
+             for index in range(3)]
+    analyze = _gisaxs(tmp_path)
+    request = AnalysisRequest(path=paths[0], mode="gisaxs", profile_name="synthetic",
+                              corrections=Corrections(bad_pixels=False, normalisation=norm))
+    single = analyze(request)
+    summed = analyze(replace(request, summed_frames=tuple((path, 0) for path in paths[1:])))
+    assert summed.normalisation.factor == pytest.approx(single.normalisation.factor / 3)
+    valid = single.valid & summed.valid
+    np.testing.assert_allclose(summed.data[valid], single.data[valid], rtol=1e-5)
 
 
 def test_a_header_without_the_value_asked_for_is_said_not_guessed(tmp_path: Path) -> None:

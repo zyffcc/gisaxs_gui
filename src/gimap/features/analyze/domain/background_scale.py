@@ -4,7 +4,8 @@ A background measured for 10 s and subtracted from a 30 s frame with scale 1 rem
 holds of it; the curves still look plausible. The dose follows the frame normalisation's own model, t_exp · M
 (section 4.12): with a monitor from the header and an exposure time, the monitor is a rate (a flux, a ring current)
 and the ratio is (t_I / t_B)(M_I / M_B); with a monitor and no exposure it is an integrated count, M_I / M_B; else
-t_I / t_B. For a sum of N frames the header gives the sums: a rate is their mean, M_I / N. The sample's transmission is not part of it: a background measured without the sample in the beam is
+t_I / t_B. For a sum of N frames the header gives the sums: a rate is their mean weighted by the exposures
+(``summed_header_values``). The sample's transmission is not part of it: a background measured without the sample in the beam is
 scaled by T as well, by hand.
 """
 
@@ -84,7 +85,8 @@ def background_ratio(sample: Mapping[str, Any], background: Mapping[str, Any], n
                 return BackgroundRatio(m_sample / m_background, MONITOR.format(key=key), monitors=monitors,
                                        monitor_key=key)
             if t_sample is not None and t_background is not None:  # a rate (of a sum, its mean) times the exposure
-                rate = m_sample / max(1, int(frames))
+                weighted = (sample.get("rates") or {}).get(key) if int(frames) > 1 else None
+                rate = weighted if weighted is not None and weighted > 0 else m_sample / max(1, int(frames))
                 return BackgroundRatio(t_sample / t_background * rate / m_background,
                                        EXPOSURES_AND_MONITOR.format(key=key), exposures=times,
                                        monitors=(rate, m_background), monitor_key=key)

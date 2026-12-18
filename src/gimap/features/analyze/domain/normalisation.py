@@ -146,14 +146,19 @@ def header_values(metadata: Optional[Mapping[str, Any]]) -> dict[str, Any]:
 
 def summed_header_values(values: list[Mapping[str, Any]]) -> dict[str, Any]:
     """The header values of a sum of frames: exposure times and monitors added; a value that one of the frames
-    lacks is not there for the sum."""
+    lacks is not there for the sum. ``rates``: a monitor read as a rate (with the exposure divided out as well), its
+    exposure-weighted mean Σ t_i M_i / Σ t_i, so that the exposure times the rate is the dose of the sum."""
     if not values:
         return {EXPOSURE_KEY: None, "monitors": {}}
     exposures = [item.get(EXPOSURE_KEY) for item in values]
     exposure = None if any(value is None for value in exposures) else float(sum(exposures))
     keys = set.intersection(*(set((item.get("monitors") or {}).keys()) for item in values))
     monitors = {key: float(sum(item["monitors"][key] for item in values)) for key in sorted(keys)}
-    return {EXPOSURE_KEY: exposure, "monitors": monitors}
+    summed: dict[str, Any] = {EXPOSURE_KEY: exposure, "monitors": monitors}
+    if exposure and len(values) > 1:
+        summed["rates"] = {key: float(sum(item[EXPOSURE_KEY] * item["monitors"][key] for item in values)) / exposure
+                           for key in sorted(keys)}
+    return summed
 
 
 @dataclass(frozen=True)
@@ -198,36 +203,58 @@ def intensity_unit(norm: Normalisation) -> str:
 
 
 def normalisation_use(norm: Normalisation, header: Mapping[str, Any], name: str = "this frame", *,
-                      log_value: Optional[tuple[Optional[float], int]] = None) -> NormalisationUse:
-    """The constant of a frame (``header``: ``header_values`` of the frame, or ``summed_header_values`` of a sum).
-    ``ValueError`` (``NO_EXPOSURE``, ``NO_MONITOR``, ``NO_LOG_VALUE``, ``LOG_NO_BEAM``) when the header or the log
-    lacks a value it is to be taken from. ``log_value``: ``(value, frames)`` of a ``log`` monitor — the value of the
-    frame, or the sum of the values of the frames summed (``None``: none; ``0``: below 5 % of the median), and how
-    many frames there are."""
+                      log_value: Optional[tuple[Optional[float], int]] = None,
+                      frames: Optional[int] = None) -> NormalisationUse:
+    """The constant of a frame (``header``: ``header_values`` of the frame, or ``summed_header_values`` of a sum of
+    ``frames`` frames). ``ValueError`` (``NO_EXPOSURE``, ``NO_MONITOR``, ``NO_LOG_VALUE``, ``LOG_NO_BEAM``) when the
+    header or the log lacks a value it is to be taken from. ``log_value``: ``(value, frames)`` of a ``log`` monitor —
+    the value of the frame, or the sum of the values of the frames summed (``None``: none; ``0``: below 5 % of the
+    median), and how many frames there are.
+
+    A sum of N frames is divided by its dose, N times that of one of them: the summed exposure time (a typed time,
+    N times it); with the exposure divided out as well the monitor is a rate (a flux, a ring current) and its mean
+    over the N frames, weighted by their exposures, is used; without it the monitor is the dose and their sum is
+    used (a typed value, N times it).
+    """
+    count = max(1, int(frames if frames is not None else (log_value[1] if log_value is not None else 1)))
+    summed = f", {count} frames summed" if count > 1 else ""
+    rate = norm.exposure != OFF
     terms: list[tuple[str, float, str]] = []
     if norm.exposure == HEADER:
         exposure = header.get(EXPOSURE_KEY)
         if not exposure:
             raise ValueError(NO_EXPOSURE.format(name=name))
-        terms.append(("exposure_time_s", float(exposure), "header (exposure_time_s)"))
+        terms.append(("exposure_time_s", float(exposure), "header (exposure_time_s)" + summed))
     elif norm.exposure == VALUE:
-        terms.append(("exposure_time_s", float(norm.exposure_s), "typed"))
+        terms.append(("exposure_time_s", float(norm.exposure_s) * count,
+                      "typed" + (f" ({float(norm.exposure_s):g} s × {count} frames summed)" if count > 1 else "")))
     if norm.monitor == HEADER:
         value = (header.get("monitors") or {}).get(norm.monitor_key)
         if value is None or not value > 0:
             raise ValueError(NO_MONITOR.format(name=name, key=norm.monitor_key))
-        terms.append(("monitor", float(value), f"header ({norm.monitor_key})"))
+        if rate and count > 1:  # a rate: of a sum, its mean weighted by the exposures (else the plain mean)
+            weighted = (header.get("rates") or {}).get(norm.monitor_key)
+            value, how = ((weighted, "exposure-weighted mean") if weighted is not None and weighted > 0
+                          else (float(value) / count, "mean"))
+            source = f"header ({norm.monitor_key}, {how} of the {count} frames summed)"
+        else:
+            source = f"header ({norm.monitor_key}" + (f", sum of the {count} frames)" if count > 1 else ")")
+        terms.append(("monitor", float(value), source))
     elif norm.monitor == VALUE:
-        terms.append(("monitor", float(norm.monitor_value), "typed"))
+        times = 1 if rate else count
+        terms.append(("monitor", float(norm.monitor_value) * times,
+                      "typed" + (f" ({float(norm.monitor_value):g} × {count} frames summed)" if times > 1 else "")))
     elif norm.monitor == LOG:
-        value, frames = log_value if log_value is not None else (None, 1)
+        value, logged = log_value if log_value is not None else (None, 1)
         if value is None or not math.isfinite(float(value)):
             raise ValueError(NO_LOG_VALUE.format(name=name, log=norm.monitor_log))
         if not float(value) > 0:
             raise ValueError(LOG_NO_BEAM.format(name=name, log=norm.monitor_log))
-        terms.append(("monitor", float(value) / float(norm.monitor_median),
+        mean = rate and int(logged) > 1
+        terms.append(("monitor", float(value) / (int(logged) if mean else 1) / float(norm.monitor_median),
                       f"log ({norm.monitor_log}: {float(value):.6g}"
-                      + (f" over the {int(frames)} frames summed" if int(frames) > 1 else "")
+                      + (f" over the {int(logged)} frames summed" if int(logged) > 1 else "")
+                      + (", their mean" if mean else "")
                       + f", over its median {float(norm.monitor_median):.6g})"))
     if norm.transmission is not None:
         terms.append(("transmission", float(norm.transmission), "typed"))
