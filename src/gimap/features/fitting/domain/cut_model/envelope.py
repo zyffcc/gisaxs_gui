@@ -26,6 +26,8 @@ from __future__ import annotations
 import numpy as np
 from scipy.special import j1, y1
 
+from .exact_complex import real_product  # not a * b, abs(a)**2: those repeat only to ±1 ulp on arm64
+
 DAMPING = 6.0
 BLEND = 2.0
 X_MIN = 6.0
@@ -71,7 +73,7 @@ def sphere_hankel(x):
 
 def sphere_pair(a, b):
     """The envelope of f(a) f(b), f(x) = 3 j₁(x)/x."""
-    return 4.5 * np.real(sphere_hankel(a) * np.conj(sphere_hankel(b))) / (a * b)
+    return 4.5 * real_product(sphere_hankel(a), np.conj(sphere_hankel(b))) / (a * b)
 
 
 def sphere_square(x):

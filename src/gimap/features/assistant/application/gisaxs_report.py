@@ -6,11 +6,12 @@ import math
 from pathlib import Path
 
 from src.gimap.shared import fit_names
+from src.gimap.shared.mesophase_text import IN_PLANE
 from src.gimap.shared.numbers import format_number
 
 from .report_numbers import gisaxs_chi2
 from .gisaxs_choice import (
-    ASK_PROBABILITY, LENGTH_SCALE, POOR_CHI2, SAME_MODEL_DELTA_BIC, SAME_MODEL_POOR_BIC, SAME_MODEL_RATIO,
+    ASK_PROBABILITY, LENGTH_SCALE, ORDERED_NO_FIT, POOR_CHI2, SAME_MODEL_DELTA_BIC, SAME_MODEL_POOR_BIC, SAME_MODEL_RATIO,
     bounds_text, chance, chosen, component_estimate, component_number, composition_modes, model_probability,
     probability, sizes,
     undecided_values, weight_text,
@@ -202,9 +203,14 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
                  else "at a shoulder of the cut (a change of slope, not a resolved peak)")
         lines.append(f"- 2π/q* = {_number(spacing['distance_nm'], 3)} nm {where}, |qy| = {_number(spacing['q'])} Å⁻¹: "
                      f"{LENGTH_SCALE}.")
+    ordered = gisaxs.get("structure")
+    if ordered:
+        lines.append(f"- The maxima are {ordered['text']} ({IN_PLANE}).")
     fit = gisaxs.get("fit")
     lines += ["", heading("Fit of I(qy)", language), ""]
-    if not fit:
+    if not fit and ordered:
+        lines.append(f"Not fitted: {ORDERED_NO_FIT}.")
+    elif not fit:
         lines.append("Not fitted here: Send to Fitting in GIMaP fits the prepared curve with a chosen model.")
     else:
         _, selected = chosen(fit)

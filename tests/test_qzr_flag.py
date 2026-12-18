@@ -231,8 +231,10 @@ def test_automatic_report_records_the_level_and_the_flags_of_the_fit(known_angle
         assert decision["why"] == (f"Born term at the cut's q_z = {cut['q_z_inv_nm']:.4g} nm⁻¹; spheres also on the "
                                    f"exit-reflected path at k_i − k_f = {cut['q_z_minus_inv_nm']:.4g} nm⁻¹ with a free r")
         notes = fit_names.sentences(flags, many=False)  # the interval of the radius, uncalibrated at its q_z·R:
-        assert len(notes) == 1 and agent.exit_code([report]) == 0  # said in its row and the decisions, nothing to ask
+        assert len(notes) == 1 and agent.exit_code([report]) == 2  # its row reads "not determined": the run asks
         assert not [item for item in report["needs_attention"] if item["item"] == "fit"]
+        point, = [item for item in report["needs_attention"] if item["item"] == "values"]
+        assert point["why"].startswith("R: not determined by this cut alone.") and point["option"] == "particle_shape"
         assert any(item["decision"] == notes[0] for item in report["decisions"] if item["what"] == "fit caveat")
     else:
         assert report["incidence_measurement"]["decision"] == "unresolved"

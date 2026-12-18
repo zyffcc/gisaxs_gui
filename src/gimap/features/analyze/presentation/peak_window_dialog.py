@@ -20,15 +20,18 @@ from src.gimap.shared.numbers import format_number
 from src.gimap.app.presentation.components.curve_plot_parts import CURVE_COLORS
 
 from ..application.peak_window_footprint import FOOTPRINT_RANGE, NO_INSTRUMENT
-from ..application.structure_text import fill, structure_text
+from src.gimap.shared.mesophase_text import IN_PLANE, fill, structure_text
 from ..application.peak_window import (
-    IN_PLANE,
     AmorphousCurve,
     HALO_MIN_FWHM,
     NO_CURVES,
     WindowSetup,
     XC_MEANING,
+    SCATTERED,
+    SCATTERED_CHI2,
+    STATISTICAL,
     curve_named,
+    default_window,
     find_seeds,
     fit_peaks_in_window,
     no_peak_note,
@@ -46,7 +49,10 @@ XC_NONE = "Xc not determined: {reason}"
 NO_HALO = "No halo: add one to get the apparent crystallinity."
 DETAILS = "χ²ᵣ = {chi2} · {points} points · {source}"
 ETA = "η = {eta}"
-FOOTPRINT_REMOVED = "Footprint removed: {length} mm lit at αi = {alpha}°; each FWHM is the peak's own"
+FOOTPRINT_REMOVED = ("Footprint removed: {length} mm lit at αi = {alpha}°; the FWHM in the table are the peaks' own, "
+                     "without the footprint's broadening")
+LOWER_BOUND = ("≥: a lower bound. The width the instrument adds is not removed: give Instrument FWHM (from a standard) "
+               "under Crystallite size.")
 PEAK_POSITIONS = "Peak positions: {text}"
 NO_HALO_ON_QY = "A cut along qy has no amorphous halo to separate: no Xc"
 LATERAL_SIZE = ("Lateral coherence length L∥ = 2πK / FWHM along qy: the in-plane extent of ordered domains (a lower "
@@ -81,12 +87,18 @@ def open_peak_window(page) -> Optional["PeakWindowDialog"]:
     if dialog is None:
         dialog = PeakWindowDialog(page.window(), page)
         page._peak_window_dialog = dialog
-        dialog.finished.connect(lambda _: setattr(page, "_peak_window_dialog", None))
+        dialog.finished.connect(lambda _: _closed(page, dialog))
     dialog.load(curves)
     dialog.show()
     dialog.raise_()
     dialog.activateWindow()
     return dialog
+
+
+def _closed(page, dialog) -> None:
+    """The dialog closes: its setup comes back when it is opened again (``PeakWindowDialog.load``)."""
+    page._peak_window_dialog = None
+    page._peak_window_last = dialog._setup_now()
 
 
 def _rounded(value: float) -> str:
@@ -109,6 +121,8 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         self._key = f"peak_window_{id(self)}"
         self._curves = []
         self._seeds: list[float] = []
+        self._added: list[float] = []
+        """Starting peaks the person put (clicked, or a line dragged): Find Peaks keeps them."""
         self._lines: list = []
         self._amorphous: Optional[AmorphousCurve] = None
         self._result = None
@@ -122,7 +136,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         self.fit_plot.positionClicked.connect(self._clicked)
         self.fit_plot.curvesRedrawn.connect(self._draw_lines)
         self.find_button.clicked.connect(self.find_peaks)
-        self.clear_peaks_button.clicked.connect(lambda: self.set_seeds([]))
+        self.clear_peaks_button.clicked.connect(self.clear_peaks)
         self.shape_combo.currentIndexChanged.connect(self._setup_changed)
         self.halo_combo.currentIndexChanged.connect(self._halo_changed)
         self.halo_width_spin.valueChanged.connect(self._setup_changed)
@@ -145,8 +159,10 @@ class PeakWindowDialog(QDialog, PeakWindowView):
     # -- the curve, the window and the peaks -------------------------------------------------------------------
 
     def load(self, curves) -> None:
-        """The curves of the frame shown; the last setup of this page comes back when its curve is there."""
-        previous = self._setup_now() if self._curves else self._page.view_model.peak_window_setup
+        """The curves of the frame shown; the last setup of this page (of the dialog closed last, else the one used in
+        Batch Export) comes back when its curve is there."""
+        previous = self._setup_now() if self._curves else (
+            getattr(self._page, "_peak_window_last", None) or self._page.view_model.peak_window_setup)
         had_fit = self._result is not None
         self._curves = list(curves)
         with QSignalBlocker(self.curve_combo):
@@ -199,11 +215,9 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         curve = self._curve()
         if curve is None:
             return
-        q, _ = self._finite(curve)
-        if curve.lateral:  # a cut along qy: the side qy > 0
-            q = q[q > 0]
-        if q.size:
-            self._set_window(float(np.min(q)), float(np.max(q)))
+        window = default_window(curve)  # a cut along qy: qy > 0 beyond the central peak
+        if window is not None:
+            self._set_window(*window)
 
     def _set_window(self, low: float, high: float) -> None:
         low, high = sorted((float(low), float(high)))
@@ -249,9 +263,21 @@ class PeakWindowDialog(QDialog, PeakWindowView):
                 item.setToolTip(tr(LATERAL_SIZE) if lateral and column == 5 else "")
 
     def find_peaks(self) -> None:
+        """Starting peaks on the maxima of the window, and those the person put in it that none of them is near."""
         curve = self._curve()
-        if curve is not None:
-            self.set_seeds(find_seeds(curve, self._window()))
+        if curve is None:
+            return
+        low, high = self._window()
+        found = list(find_seeds(curve, (low, high)))
+        q, _ = self._finite(curve)
+        step = float(np.median(np.diff(np.sort(q)))) if q.size > 1 else 0.0
+        kept = [seed for seed in self._added if low <= seed <= high
+                and all(abs(seed - other) > max(3.0 * step, 0.005 * seed) for other in found)]
+        self.set_seeds(found + kept)
+
+    def clear_peaks(self) -> None:
+        self._added = []
+        self.set_seeds([])
 
     def set_seeds(self, seeds) -> None:
         self._seeds = sorted(float(seed) for seed in seeds)
@@ -262,11 +288,14 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         if not low < x < high:
             self._say(OUTSIDE)
             return
+        self._added.append(float(x))
         self.set_seeds([*self._seeds, x])
 
     def _line_moved(self, line):
         index = self._lines.index(line) if line in self._lines else -1
         if 0 <= index < len(self._seeds):
+            before = self._seeds[index]
+            self._added = [seed for seed in self._added if seed != before] + [float(line.value())]
             self._seeds[index] = float(line.value())
             self._seeds.sort()
             self._setup_changed()
@@ -275,6 +304,8 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         if event.button() == Qt.RightButton and line in self._lines:
             index = self._lines.index(line)
             event.accept()
+            removed = self._seeds[index] if index < len(self._seeds) else None
+            self._added = [seed for seed in self._added if seed != removed]
             self.set_seeds([seed for number, seed in enumerate(self._seeds) if number != index])
 
     # -- the halo ------------------------------------------------------------------------------------------------
@@ -401,11 +432,14 @@ class PeakWindowDialog(QDialog, PeakWindowView):
                      _with_error(row.area, row.area_err), size, note)
             for column, text in enumerate(cells):
                 item = QTableWidgetItem(text)
-                if column == 5 and row.size_note:
-                    item.setToolTip(message_text(row.size_note))
+                if column == 5 and (row.size_note or row.size_lower_bound):
+                    said = [tr(LOWER_BOUND)] if row.size_lower_bound else []
+                    item.setToolTip("\n".join(said + [message_text(part) for part in row.size_note.split("; ")
+                                                       if part and part != NO_INSTRUMENT]))
                 if column == 6:
                     item.setToolTip(note)
                 self.peak_table.setItem(index, column, item)
+        self.peak_table.resizeRowsToContents()  # the notes wrap in their column
         if result.lateral:
             self.crystallinity_label.hide()
         elif fit.halo is None:
@@ -425,6 +459,9 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         details = trf(DETAILS, chi2=f"{fit.chi2_red:.3g}", points=fit.points, source=result.source)
         if result.setup.profile == "pseudo_voigt" and math.isfinite(fit.eta):
             details += " · " + trf(ETA, eta=_with_error(fit.eta, fit.eta_err))
+        details += "\n" + tr(STATISTICAL)
+        if fit.chi2_red > SCATTERED_CHI2:
+            details += "\n" + trf(SCATTERED, chi2=f"{fit.chi2_red:.3g}")
         footprint = result.footprint
         if footprint.get("removed"):
             details += "\n" + trf(FOOTPRINT_REMOVED, length=f"{footprint['lit_length_fwhm_mm']:.3g}",

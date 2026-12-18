@@ -56,7 +56,7 @@ from .guided_outcome import (
 from .guided_questions import candidate_prompt, candidate_summary
 from .guided_report import report_markdown
 from .peak_copy import peak_actions
-from .guided_tables import PEAK_LEGEND, peak_table, selected_row
+from .guided_tables import PEAK_LEGEND, SIZE_NEXT, peak_table, selected_row
 from .guided_text import (
     GOOD,
     NOTE,
@@ -291,6 +291,8 @@ class GuidedResultsPanel(QWidget):
         self.peak_table.setMinimumHeight(min(360, 60 + 30 * len(peaks)))
         self.layout_.addWidget(self.peak_table)
         self.layout_.addWidget(label(tr(PEAK_LEGEND), self, role="muted"))
+        if any(peak.get("size_nm") is not None for peak in peaks):
+            self.layout_.addWidget(label(tr(SIZE_NEXT), self, role="muted"))
         self.peak_details = self._details_section("guidedPeakDetailsSection")
         details = PeakDetails(self._picture, self.peak_details)
         self.peak_details.add_widget(details)

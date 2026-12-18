@@ -251,7 +251,7 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         values: dict = {"notes": self.notes_edit.toPlainText(), "follow_detection": True,
                         "confirm_external_calibration": True}
         for option, text in self._answers.items():
-            if option in ("calibration", "standard", "particle_shape"):
+            if option in ("calibration", "standard", "particle_shape", "substrate"):
                 values[option] = text or None
             else:
                 try:
@@ -284,7 +284,8 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         return True
 
     def run(self) -> None:
-        if self._status().get("mode") == "transmission":
+        status = self._status()
+        if "transmission" in (status.get("mode"), status.get("measurement")):  # SAXS chosen, or Auto took it so
             # The in-panel Apply action follows the same path as Run Analysis in the toolbar.
             self.find_geometry()
             return
@@ -497,10 +498,13 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
             self._after_run()
 
     def _show_questions(self, attention: list, report: Optional[dict] = None) -> None:
-        """One field per value only a person knows (``AnswerForm``); answers of earlier rounds are kept, and the shape
-        a GISAXS fit was given keeps its field."""
-        fit = ((report or {}).get("gisaxs") or {}).get("fit") or {}
-        self.questions.show_questions(attention, str(fit.get("shape") or ""))
+        """One field per value only a person knows (``AnswerForm``); answers of earlier rounds are kept, the shape
+        a GISAXS fit was given keeps its field, a GISAXS fit without a substrate offers one, and a GISAXS cut whose maxima
+        named an ordered structure (no fit) offers the particle shape."""
+        gisaxs = (report or {}).get("gisaxs") or {}
+        fit = gisaxs.get("fit") or {}
+        self.questions.show_questions(attention, str(fit.get("shape") or ""), fit.get("substrate_level"),
+                                      ordered=bool(gisaxs.get("structure")) and not fit)
         # Keep the choice and the action together, above the optional notes when a run is waiting.
         layout = self.controls.layout()
         first = any(item.get("candidates") or item.get("option") == "energy_kev" for item in attention)

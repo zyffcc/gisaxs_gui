@@ -42,6 +42,12 @@ MODEL_FREE_ZH = {
     "at q*; of several orders, their scatter about n·q₁.":
         "2π/q* 是曲线显示的一个长度：当峰来自颗粒或层之间的有序排列时，它就是间距。Lorentz 校正后 I·q² 的峰给出层状"
         "堆叠的长周期。单个峰的 ± 是 q* 处分箱宽度的一半；多级峰的 ± 是它们相对 n·q₁ 的离散。",
+    "2π/q* is a length the curve shows: a spacing when the peak comes from order between particles or layers. The "
+    "Lorentz-corrected peak of I·q² gives the long period of stacked layers. The ± of one peak is half the bin width "
+    "at q*; of several orders, their scatter about n·q₁. The maxima at {ratios}: q = {positions} Å⁻¹.":
+        "2π/q* 是曲线显示的一个长度：当峰来自颗粒或层之间的有序排列时，它就是间距。Lorentz 校正后 I·q² 的峰给出层状"
+        "堆叠的长周期。单个峰的 ± 是 q* 处分箱宽度的一半；多级峰的 ± 是它们相对 n·q₁ 的离散。位于 {ratios} 的各极大："
+        "q = {positions} Å⁻¹。",
     "{d} nm at q* = {q} Å⁻¹, where q·R_g = {qrg}: a peak of the shape of particles of similar size, not a spacing":
         "{d} nm（q* = {q} Å⁻¹，此处 q·R_g = {qrg}）：这是尺寸相近颗粒形状的峰，不是间距",
     "none: no peak in I or in I·q²": "无：I 和 I·q² 都没有峰",

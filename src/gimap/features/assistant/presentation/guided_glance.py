@@ -21,6 +21,8 @@ from PyQt5.QtWidgets import QFrame, QGridLayout, QLabel, QVBoxLayout, QWidget
 
 from src.gimap.app.presentation.i18n import current_language, tr, trf
 from src.gimap.shared import fit_names
+from src.gimap.shared.mesophase import LATTICES
+from src.gimap.shared.mesophase_text import ALSO, IN_PLANE, NEXT_STRUCTURE, NOT_SEEN, fill
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.orientation_notes import range_ends, wide_range
 
@@ -46,6 +48,13 @@ MINOR, NEGLIGIBLE = 0.05, NEGLIGIBLE_SHARE
 radius is not given: a share this small fixes it hardly at all)."""
 SPACING_TIP = ("At |qy| = {q} Å⁻¹. A length the curve shows (2π/q* of its side maximum or shoulder): not necessarily "
                "the particle spacing.")
+ORDERED_VALUE = "{structure}: maxima at {ratios}, {length} {a} nm"
+ORDERED_TIP = ("The maxima of I(qy) stand at the ratios of this lattice's reflections: the cut is consistent with it, "
+               "which does not prove it. Fit Peaks in a Window (Analyze menu) fits the reflections: the spacing with "
+               "its uncertainty and the lateral coherence length L∥.")
+ORDERED_NOT_FITTED = "Not fitted: Bragg reflections, which a particle model does not describe"
+ORDERED_NOT_FITTED_TIP = ("Fit Peaks in a Window (Analyze menu) fits the reflections. If the maxima come from particles "
+                          "after all, choose the particle shape below and run again.")
 SHARE = "{percent} % of the intensity"
 MINOR_SHARE = "minor: {percent} % of the intensity"
 NEGLIGIBLE_SHARE = "— {family}: negligible ({percent} % of the intensity)"
@@ -58,8 +67,8 @@ NOT_UNIQUE = "{chi} — other models or values fit as well"
 SIZE_UNSETTLED = "tentative: the size of a population is not determined"
 SIZE_UNSETTLED_TIP = ("A composition with a population whose size the curve does not determine is one description of "
                       "the curve, not a finding about the sample. Refine the model you expect in Fitting.")
-RANK_MAY_CHANGE = ("Several solutions fit this curve about equally well: another run, on another computer or with "
-                   "another number of threads, may put a different one first.")
+RANK_MAY_CHANGE = ("Several solutions fit this curve about equally well: another computer, or a slightly different "
+                   "angle or cut, may put a different one first.")
 """The model of a solution with a population whose R is not determined (``_unsettled``)."""
 OWN_SIZE = "{name} of its population not determined"
 DISORDERED = "σnn/D at its upper bound: the curve shows no neighbour order"
@@ -187,8 +196,13 @@ def gisaxs_rows(report: dict) -> list[Row]:
                     trf(SPACING_TIP, q=f"{spacing['q']:.4g}"))]
     else:
         rows = [Row(tr("Length scale 2π/q*"), tr("No side maximum or shoulder away from qy = 0"), NONE)]
+    ordered = gisaxs.get("structure")
+    if ordered:
+        rows.append(_ordered_row(ordered))
     fit = gisaxs.get("fit") or {}
     _index, best = chosen_solution(fit)
+    if best is None and ordered:
+        return rows + [Row(tr("Model"), tr(ORDERED_NOT_FITTED), NONE, tr(ORDERED_NOT_FITTED_TIP))] + _incidence(report)
     if best is None:
         return rows + [Row(tr("Model"), tr("Not fitted here: Refine in Fitting fits a model you choose"), NONE)] + \
             _incidence(report)
@@ -218,6 +232,20 @@ def gisaxs_rows(report: dict) -> list[Row]:
         chi2 = trf(NOT_UNIQUE, chi=chi2)
     rows.append(Row(tr("Fit quality χ²ᵣ"), chi2, CHECK if poor else OK, tr(fit_names.CHI2_DEFINITION)))
     return rows + _incidence(report)
+
+
+def _ordered_row(ordered: dict) -> Row:
+    """The ordered structure the maxima of the cut are consistent with, its notes and what it means in the tooltip."""
+    lattice = next((item for item in LATTICES if item.key == ordered.get("structure")), None)
+    name = lattice.name if lattice is not None else str(ordered.get("structure"))
+    a = format_number(float(ordered["a_A"]) / 10.0, float(ordered["a_err_A"]) / 10.0)
+    value = trf(ORDERED_VALUE, structure=tr(name), ratios=ordered.get("ratios", ""), length=tr(ordered.get("a_is", "")),
+                a=a)
+    notes = [fill(NOT_SEEN, {"ratios": ordered["not_seen"]}, tr)] if ordered.get("not_seen") else []
+    notes += [fill(ALSO, {"structure": other, "unseen": unseen}, tr) for other, unseen in ordered.get("also") or ()]
+    decide = [tr(NEXT_STRUCTURE)] if ordered.get("also") else []
+    tip = "\n".join([*notes, *decide, tr(ORDERED_TIP), tr(IN_PLANE)])
+    return Row(tr("Ordered structure"), value, CHECK if ordered.get("also") else OK, tip)
 
 
 def _phase_row(fit: dict) -> Row:

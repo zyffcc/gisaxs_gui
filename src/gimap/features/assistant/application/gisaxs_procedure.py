@@ -20,6 +20,7 @@ from __future__ import annotations
 from typing import Optional
 
 from src.gimap.shared import fit_names
+from src.gimap.shared.mesophase_text import IN_PLANE
 
 from ..domain.notes import substrate_from_notes
 from ..domain.substrate_optics import substrate_record
@@ -28,6 +29,7 @@ from .gisaxs_choice import (
     INTERVAL_KEYS,
     LENGTH_SCALE,
     LINEAR_TERMS,
+    ORDERED_NO_FIT,
     POOR_CHI2,
     QZ_R_HINT,
     bounds_text,
@@ -39,6 +41,7 @@ from .gisaxs_choice import (
     interface_caveat,
     interval,
     model_probability,
+    open_radii,
     poor_fit,
     rivals,
     sizes,
@@ -98,6 +101,10 @@ POOR_FIT_HINT = (
 PROBABLE = "The curve alone does not decide the model. Model probabilities: {models}."
 BIC_DECISION = "Predict parameters on {curve} compared the solutions by BIC weight after evidence sampling failed."
 BIC_RIVALS = "The curve alone does not decide the model. Model BIC weights: {models}."
+SUBSTRATE_GIVEN = "as given (Results: Substrate, or --substrate)"
+SUBSTRATE_IN_NOTES = "from the notes"
+SUBSTRATE_IN_FILE = "from the file's header"
+SUBSTRATE_WHY = "its Fresnel coefficients make the four-term DWBA of the fit"
 SHAPE_OPTION = "particle_shape"
 """The question a run asks when the shape would settle what the cut leaves open (``--shape``; Results: Particle shape)."""
 SHAPE_HINT = ("If you know the particle shape, give it (Particle shape in Results, --shape on the command line) and run "
@@ -114,6 +121,12 @@ SEVERAL_VALUES = "{name} is {first_value} in the reported solution; other soluti
 """One sentence per value differing in more than one other solution: the reported value, then the others."""
 VALUES_UNDECIDED = "The curve does not decide between these values."
 VALUES_HINT = "In Fitting, refine from each start and compare the fitted curves and parameter values."
+RADIUS_OPEN = ("{names}: not determined by this cut alone. At this q_z·R, fits with another particle shape or "
+               "composition often place the radius elsewhere.")
+"""A radius flagged ``qzR_cov`` without a stated error (``gisaxs_choice.open_radii``): a point to check, with the shape."""
+ORDERED = "ordered structure"
+"""The decision about the structure the maxima of the cut are consistent with (the report's key)."""
+ORDERED_WHY = f"the side maxima of I(qy) stand at the ratios of one lattice's reflections; {IN_PLANE}"
 SPACING = "length scale"
 """The decision about 2π/q* (the report's key)."""
 UNCORRELATED_D_NM = 250.0
@@ -212,9 +225,12 @@ class GisaxsProcedureMixin:
         if halves is not None:
             self._call("set_halves", {"side": halves["recommended"]})
             self._decide("halves", halves["recommended"], halves["reason"])
-        self._spacing()
-        if getattr(self, "_transmission_frame", None):
+        if getattr(self, "_transmission_frame", None):  # no Yoneda band: no length scale of particles, no fit
             self._decide("fit", "not run", NO_FIT)
+            return
+        ordered = self._spacing()
+        if ordered and not getattr(self.options, "particle_shape", None):
+            self._decide("fit", "not run", ORDERED_NO_FIT)
         elif self.options.fit and self.catalog.fitter is not None:
             self._fit()
         elif self.catalog.fitter is None:
@@ -241,10 +257,11 @@ class GisaxsProcedureMixin:
         else:
             self._decide("horizontal cut", f"set by hand ({where})", "kept as chosen")
 
-    def _spacing(self) -> None:
+    def _spacing(self) -> bool:
+        """The length scale of the cut, and the ordered structure its maxima are consistent with: True when one is."""
         found = self._call("in_plane_spacing")
         if found is None:
-            return
+            return False
         spacing = found.get("spacing")
         if spacing is None:
             self._decide(
@@ -263,15 +280,21 @@ class GisaxsProcedureMixin:
                 "Å⁻¹), no resolved peak",
                 f"{LENGTH_SCALE}; a form factor or the beam tail makes a shoulder too",
             )
+        ordered = found.get("structure")
+        if ordered:
+            self._decide(ORDERED, ordered["text"], ORDERED_WHY)
+        return bool(ordered)
 
     def _fit(self) -> None:
         # The time grows with the points and the compositions tried (``pipeline_progress.FIT_TAKES``): no one figure.
         self.progress("fit_horizontal_cut: predicting the particles of I(qy) (some seconds to a few minutes)…")
         options = getattr(self, "options", None)
         substrate = getattr(options, "substrate", None)
+        source = SUBSTRATE_GIVEN if substrate is not None else ""
         try:
             if substrate is None:
                 substrate = substrate_from_notes(getattr(options, "notes", ""))
+                source = SUBSTRATE_IN_NOTES if substrate is not None else SUBSTRATE_IN_FILE
             if substrate is not None:
                 substrate = substrate_record(substrate)
         except ValueError as exc:
@@ -307,6 +330,7 @@ class GisaxsProcedureMixin:
         if fit.get("shape"):
             self._decide("particle shape", SHAPE_GIVEN.format(shape=PARTICLE_SHAPES[fit["shape"]]), SHAPE_GIVEN_WHY)
         if fit.get("substrate_level") == 4:
+            self._decide("substrate", source, SUBSTRATE_WHY)
             self._decide("model fit", "at the fourth level", fit["sphere_model"])
         elif fit.get("substrate_level") == 3:
             self._decide("model fit", "at the third level",
@@ -379,7 +403,10 @@ class GisaxsProcedureMixin:
         many = len(best.get("components") or ()) > 1
         for kind in dict.fromkeys(flag.split(":", 1)[0] for flag in grazing):
             for note in fit_names.sentences([flag for flag in grazing if flag.startswith(kind + ":")], many):
-                if kind == "qzR_cov":  # the row of the population says it, with the error of such radii
+                if kind == "qzR_cov" and open_radii(best, fit):  # its row reads "not determined": what settles it
+                    self._attention("values", RADIUS_OPEN.format(names=" and ".join(open_radii(best, fit))), ask,
+                                    QZ_R_HINT if shape else SHAPE_HINT)  # given a shape: below level 3, which settles it
+                elif kind == "qzR_cov":  # the row of the population says it, with the error of such radii
                     self._decide("fit caveat", note, INTERVAL_CAVEAT_WHY)
                 elif kind == "cyl_sphere":
                     self._attention("fit", note, ask, "" if shape else SHAPE_HINT)
@@ -421,6 +448,7 @@ class GisaxsProcedureMixin:
                 "coverage": halves.coverage, "reach": halves.reach, "mismatch": halves.mismatch,
             },
             "spacing": results.gisaxs.get("spacing"),
+            "structure": results.gisaxs.get("structure"),
             "fit": results.gisaxs.get("fit"),
             "curves": [item for item in status.get("curves") or () if item.get("key") in ("horizontal", "vertical")],
         }

@@ -50,12 +50,16 @@ GUI 的 Run Automatic Analysis 做同样的事。基线按以下顺序进行。�
    the particle spacing; check it with a model fit”（决策 `length scale` 写出位置，理由只说一次它是什么）：形状因子的拐折或直射束拖尾也会形成 shoulder。BornAgain 模拟的
    GALAXI 模型（真实峰间距 53.6 nm）上 shoulder 给出 73.9 nm，去掉干涉的同样颗粒也有 shoulder（60.6 nm）。
    转述时**不要**把它叫作间距。记录里的键仍是 `spacing`、`distance_nm`。
+   锐峰位于有序结构的反射比值上时（嵌段共聚物、介孔薄膜），报告多一项决策 `ordered structure`（记录在
+   `gisaxs.structure`：结构、比值、晶格长度 `a_A` ± `a_err_A`），并且**不拟合颗粒**（决策 `fit`：not run）。
+   转述时说“与……一致”，并提醒沿 qy 的切线只含面内间距（竖立柱 1:√3:2；竖立层状和平躺柱都是 1:2:3）。
+   用户确认是颗粒时，用 `--shape` 重跑即照常拟合。
 6. **拟合**（`fit_horizontal_cut`，用 Fitting 的 Predict parameters，即 `create_curve_fit()`；两个角度都已知时单核中位约 70 秒，否则约 25 秒）：GIMaP 的网络给出组成
    和数值，每个解用最小二乘精修并按后验概率加权。没有给组成（`components`）时，网络在一种或两种球和竖直圆柱、带或不带次晶
    的组成中选；随机取向圆柱只在给定组成时才用。用户说出颗粒形状（SEM、TEM、制备过程）时用 `--shape sphere` 或
    `--shape upright-cylinder`（MCP 工具参数 `shape`）：只拟合一群这种形状的颗粒，带或不带次晶，Decisions 记 `particle shape`。
    用户的笔记写了形状也不要自己从笔记推断：问一句，再用 `--shape`。很宽的尺寸分布的一条切线常常能用好几种组成拟合（公开的 GALAXI 帧：
-   网络自选时主颗粒群的 R 在 5–52 nm 之间，给出球后为 5.6 nm、68 % 区间 3.0–10.4 nm，文献值 5.75 nm）。已知波长、入射角和 Yoneda 带出射角，并且会话或元数据给出基底时，使用第四层的四项 DWBA。
+   网络自选时主颗粒群的 R 在 5–52 nm 之间，给出球后为 5.0 nm，误差约在 23 % 以内，文献值 5.75 nm）。已知波长、入射角和 Yoneda 带出射角，并且会话或元数据给出基底时，使用第四层的四项 DWBA。
    可用 `--substrate Si` 或在笔记中单独写一行 `基底 = Si`。基底未知、两个角度已知时，用切线真空 q_z 处的 Born 项，球另加出射反射路径、有效反射系数自由（第三层）；任一角未知时用有效界面（第一层，q_z = 0）。第 5 步的 2π/q* 不作起点。最多给出 5 个
    互不相同的解，最可能的在前：report.md 和 fit_solutions.csv 全部列出，而在 MCP 或 call 里直接调用 `fit_horizontal_cut`
    只返回前 3 个，外加 `chosen`。报告的解（`chosen`）就是最可能的那个，附 R、h、D 的 68 % 后验区间（决策
@@ -75,8 +79,8 @@ GUI 的 Run Automatic Analysis 做同样的事。基线按以下顺序进行。�
    q_z = k(sin αi + sin αf)、k(sin αi − sin αf)（`q_z_minus_inv_nm`）及角度、波长记在 `gisaxs.fit.cut_qz`；未知时该项为 `null`。`gisaxs.fit.substrate_level` 和 Decisions 均写明拟合层级。
    NeXus 文件中的基底材料不受支持或薄膜参数不完整时，`gisaxs.fit.substrate_metadata_warning` 和 Decisions 写明原因，采用与已知角度对应的层级。
    当前条目下 `sample/substrate/top_layer` 需给出 `delta`、`beta`，以及 `thickness_nm` 或带长度单位的 `thickness`（用户手册 5.5 节）。
-   在第三层，球或随机取向圆柱的 q_z·R > 1.7 时，`qzR_cov` 提示区间可能低估不确定度（Decisions 的 `fit caveat`，不是待查看项）。
-   网络自选组成时结果页把这个 R 写成 not determined；给了形状时写出两位有效数字的 R 和 “within about 23 %”，
+   在第三层，球或随机取向圆柱的 q_z·R > 1.7 时，`qzR_cov` 提示区间可能低估不确定度（Decisions 的 `fit caveat`）。
+   网络自选组成时结果页把这个 R 写成 not determined，Needs attention 另有一项 **values** 请用户给出形状（退出码 2）；给了形状时写出两位有效数字的 R 和 “within about 23 %”，
    拟合自己的 68 % 区间更宽时改写这个区间（“68 % interval 3.0–10.4 nm”）
    （Si 上的 DWBA 模拟、给定真实组成时 10 个中有 9 个在 23 % 以内，物理与方法 8.5 节）。转述时照这样说误差，不要用 68 % 区间。
    自动分析的第三、第四层中，拟合得到的竖直圆柱在 q₊R > 2 时还会标记 `cyl_sphere`，即使没有高度，也要考虑半径相近的球：
@@ -119,12 +123,13 @@ python tools/gimap_agent.py auto tests/data/external/gisaxs_galaxi/galaxi_data.t
 - Yoneda 带在第 605–609 行；对称轴在 597.26 px；两半取平均（到 |qy| = 0.179 Å⁻¹，之后 qy < 0 一半单独到 0.278 Å⁻¹；
   有 15 个点落在另一半的缺口里，只来自一半）；
 - shoulder 在 |qy| = 0.0113 Å⁻¹，2π/q* = 55.6 nm（特征长度；接近模型的 53.6 nm 只是巧合，去掉干涉的模拟也有 shoulder）；
-- 哪些解排在前面、组成按证据还是按 BIC 加权，随电脑和线程数而变（手册第 13 章 “Predict results can differ between
-  computers”；物理与方法 8.5 节 “GALAXI 上的稳定性”：16 次运行中主要的球 R 为 5.3–52 nm，每次都是“未确定”）。
-  在 Mac 上的一次运行（按证据加权）：报告的解（`chosen`）为竖直圆柱和带次晶的球，R 分别为 3.49 和 25.0 nm
-  （68 % 区间 [3.31, 3.54] 和 [23.5, 26.7] nm），竖直圆柱只占强度的 0.0 %（结果标签页写作可忽略），球的 D ≈ 3.8 × 10² nm，
-  χ²ᵣ = 1.008，598 个点中 596 个参与拟合；该组成的概率 0.64，这个解 0.40。另一种组成（带次晶的球加球，0.36）列在 “model” 下；
-  它的一个解（χ²ᵣ 1.114）把两群球定在 R 2.7 和 5.3 nm。在 q_z = 0.5226 nm⁻¹、k_i − k_f = 0.2352 nm⁻¹，报告标记球半径的区间
-  未经校准（`qzR_cov:R_2`）。结果标签页把 R (2) 和 D (2) 写作未确定，模型一行是暂定的。
+- 哪些解排在前面、组成按证据还是按 BIC 加权，随电脑而变；同一台电脑上每次运行（任意线程数）结果相同（手册第 13 章
+  “Predict results can differ between computers”；物理与方法 8.5 节 “GALAXI 上的稳定性”：改动 αi 或切线的 16 次运行中，
+  主要的球 R 为 5.3–52 nm，每次都是“未确定”）。在 Apple 芯片的 Mac 上（按证据加权）：报告的解（`chosen`）为竖直圆柱和
+  带次晶的球，R 分别为 3.45 和 26.1 nm（68 % 区间 [3.33, 3.50] 和 [24.4, 27.0] nm），竖直圆柱只占强度的 0.0 %（结果标签页
+  写作可忽略），球的 D ≈ 7.2 × 10² nm，χ²ᵣ = 1.047，598 个点中 596 个参与拟合；该组成的概率 0.86，这个解 0.34。另一种组成
+  （带次晶的球加球，0.14）的解（χ²ᵣ 1.114）把两群球定在 R 2.7 和 5.3 nm。在 q_z = 0.5226 nm⁻¹、k_i − k_f = 0.2352 nm⁻¹，
+  报告标记球半径的区间未经校准（`qzR_cov:R_2`）。结果标签页把 R (2) 和 D (2) 写作未确定，模型一行是暂定的；
+  *Needs attention* 的 **values** 一项请用户给出形状（命令行退出码 2）。
 
 这个例子正好说明：选模型要看用户知道的形状（这里是球），并在 Fitting 里确认；不能只看概率或 χ²ᵣ，也不能把 2π/q* 当间距。

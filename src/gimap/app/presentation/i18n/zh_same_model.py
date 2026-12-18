@@ -40,6 +40,9 @@ SAME_MODEL_ZH = {
     "Two solutions of the same model give {name} values of {first_value} and {second_value}.":
         "同一模型的两个解给出的 {name} 分别为 {first_value} 和 {second_value}。",
     "{value} nm (68 % interval unavailable)": "{value} nm（无 68 % 区间）",
+    "{names}: not determined by this cut alone. At this q_z·R, fits with another particle shape or composition often "
+    "place the radius elsewhere.":
+        "{names}：仅凭这条切线无法确定。在这个 q_z·R 处，换一种颗粒形状或组成的拟合常把这个半径放在别处。",
     "The curve does not decide between these values.": "仅凭这条曲线无法确定应取哪个值。",
     "In Fitting, refine from each start and compare the fitted curves and parameter values.":
         "在拟合工作区分别从各初值开始精修，比较拟合曲线和参数值。",

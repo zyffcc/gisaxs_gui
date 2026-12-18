@@ -38,18 +38,37 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   told from the background or the peaks, and a frame without a significant peak also gives its 95 % upper bound.
   **Use in Batch Export** fits the same window in every frame, each starting from the last clean fit, and writes Xc
   and the peaks against frame; **Results: batch fitting** in Series draws them against the frame axis, also a logged
-  temperature (User Manual 5.4, 5.6, 5.7; *Physics and Methods* 7.14).
+  temperature. **Find Peaks** finds maxima down to 1 % as prominent as the strongest and keeps the peaks you added;
+  closed and opened again, the dialog keeps its window and peaks. The lines under the plot say that the ± are
+  statistical only and, above χ²ᵣ = 10, that the scatter about the fit makes them (User Manual 5.4, 5.6, 5.7;
+  *Physics and Methods* 7.14).
 - **GIWAXS Scherrer sizes without the beam footprint.** The sample lit along the beam broadens every GIWAXS ring,
   often more than the crystallites do. In **Fit Peaks in a Window**, **Beam height** and/or **Sample length** make
   each peak fitted convolved with that footprint at the frame's αi, so its FWHM and L are the crystallites' own;
   L is also given for the footprint ±10 % when it moves by more than 5 %, and only as a lower bound when the
   footprint hides the peak's width (User Manual 5.4; *Physics and Methods* 7.14).
+- **Predict parameters gives the same solutions in every run on Apple silicon.** On a Mac with Apple silicon the
+  last digits of the model could change from one run to the next, and on a cut with nearly equal solutions (the
+  GALAXI frame) the run could then lead with another model. The same cut, settings and network now give the same
+  solutions in every run, as on Windows (*Physics and Methods* 14.8).
+- **A GISAXS radius that one cut does not determine asks for the particle shape.** When the automatic GISAXS fit gives
+  a radius as *not determined* (a large radius at grazing incidence, with the composition chosen by the network), the
+  points to check name it with the next step: give the particle shape and run again. The **Particle shape (GISAXS)**
+  field appears in Results; on the command line the run exits with code 2 and names `--shape` (User Manual 1.3, 5.5).
+- **Substrate in the GISAXS results.** When the automatic GISAXS fit did not know the substrate, Results offers an
+  optional **Substrate (GISAXS)** field (Si, SiO₂, plate glass, Au); run again to fit with the four-term DWBA. The
+  report says where the substrate came from (User Manual 5.5).
 - **Ordered structures from peak ratios.** The numbers without a model (SAXS) and **Fit Peaks in a Window** say which
   ordered structure three or more Bragg peaks are consistent with — lamellae, hexagonally packed cylinders, BCC or
   FCC spheres, or the double gyroid — with d₁ and the lattice length (the centre-to-centre distance of cylinders,
   the cubic lattice parameter), the reflections not seen, and the other structure when two fit; random or mixed
   peaks name none. On a GISAXS frame the window can be on the horizontal cut I(qy), for in-plane order, with the
-  lateral coherence length L∥ (User Manual 5.4; *Physics and Methods* 6.12, 7.14).
+  lateral coherence length L∥. **Run Automatic Analysis** on a GISAXS frame names the structure too when the sharp
+  maxima of the cut fit one, and then fits no particle model to its Bragg reflections (User Manual 5.4, 5.5;
+  *Physics and Methods* 6.12, 7.14, 8.4).
+- **Run Analysis keeps a frame taken for SAXS in SAXS.** When Auto takes a frame for a transmission measurement,
+  Run Analysis shows its curves and the numbers without a model instead of the grazing-incidence procedure; a ring
+  frame run as GISAXS says to choose SAXS for a sample measured in transmission (User Manual 5.5).
 - **Analyze gives the image more room on a laptop screen.** At 1280 × 800 the command bar fits on one row
   (narrower, its long texts are shortened as far as needed, *Run Analysis* first), the line under it says in one sentence what Run Analysis does with αi, and
   the image toolbar takes two rows: the colour map is chosen in **Levels ▾**, whose button shows it as a small strip,
@@ -118,8 +137,8 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   with or without a paracrystal, and *Decisions* record it. A sphere radius whose 68 % interval is too narrow at its
   q_z·R is then given to two digits *within about 23 %*, the error of such radii on simulated cuts fitted with the
   right composition, or with its own 68 % interval when that is wider. On the public GALAXI frame the dominant
-  radius ranges from 5 to 52 nm over repeated runs with the network's choice of composition; given *Spheres*, runs
-  give 5.6 nm with the 68 % interval 3.0–10.4 nm (BornAgain's model: 5.75 nm). Values of the background, beam tail, resolution and diffuse term at a bound are
+  radius ranges from 5 to 52 nm over runs with αi or the cut changed slightly and the network's choice of
+  composition; given *Spheres*, a run gives 5.0 nm within about 23 % (BornAgain's model: 5.75 nm). Values of the background, beam tail, resolution and diffuse term at a bound are
   listed under *Decisions*, not among the points to check, and a size spread σR/R at its upper bound points
   to the log-normal size distribution in Fitting. Each point to check says what to do next on the line under it
   (User Manual 1.2, 1.3, 5.5; *Physics and Methods* 8.5).

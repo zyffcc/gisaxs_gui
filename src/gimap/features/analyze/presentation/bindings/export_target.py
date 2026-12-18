@@ -14,6 +14,7 @@ from typing import Optional
 
 from PyQt5.QtWidgets import QFileDialog
 
+from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.geometry.instrument_profile import folder_key
 
@@ -67,6 +68,7 @@ class ExportTargetMixin(ExportReportMixin):  # with the automatic analysis's rep
         folder = QFileDialog.getExistingDirectory(self, tr("Export: choose a folder"), str(start))
         if folder:
             self.keep_export_folder(folder)
+            show_toast(self, trf(EXPORT_TO, folder=str(folder)))  # the label says it too, out of sight in a small window
 
     def _check_export_folder(self, path) -> None:
         """Before a frame is read: a folder chosen for another data folder no longer holds (said once)."""

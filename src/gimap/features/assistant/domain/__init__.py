@@ -37,7 +37,7 @@ from .calibration_quality import (
     line_quality,
     rms_px,
 )
-from .gisaxs_cut import HalvesChoice, Spacing, choose_halves, fit_curve, spacing_from_peaks
+from .gisaxs_cut import HalvesChoice, Spacing, choose_halves, fit_curve, ordered_structure, spacing_from_peaks
 from .notes import conflicting_energies, energy_from_notes, incidence_from_notes, pixel_size_from_notes
 from .orientation import RingOrientation, SectorComparison, compare_sectors, herman_decimals, ring_orientation, signed
 from .peaks import (
@@ -52,6 +52,7 @@ __all__ = [
     "Spacing",
     "choose_halves",
     "fit_curve",
+    "ordered_structure",
     "spacing_from_peaks",
     "FAR_FOLDER",
     "GIMAP_CALIBRATION",

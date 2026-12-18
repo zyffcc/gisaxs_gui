@@ -8,7 +8,7 @@ import math
 import numpy as np
 import pytest
 
-from src.gimap.features.analyze.domain.mesophase import (
+from src.gimap.shared.mesophase import (
     ATOMIC,
     BCC,
     CUBIC_NEEDS_FOUR,

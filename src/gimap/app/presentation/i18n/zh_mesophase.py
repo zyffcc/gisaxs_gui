@@ -1,5 +1,5 @@
 """Chinese for the ordered structure a set of Bragg peaks is consistent with (lamellae, cylinders, BCC, FCC, gyroid),
-in the numbers without a model and in Fit Peaks in a Window."""
+in the numbers without a model, in Fit Peaks in a Window and in the results of a GISAXS run."""
 
 MESOPHASE_ZH = {
     "; ": "；",
@@ -25,6 +25,23 @@ MESOPHASE_ZH = {
     "3 maxima at {ratios} fit {structure}, but three maxima fall on the close reflections of a cubic structure by "
     "chance: a fourth decides":
         "3 个极大位于 {ratios}，符合{structure}；但立方结构的反射很密，三个极大可能碰巧落在上面：第四个极大才能判定",
+    "a cut along qy holds the in-plane spacings only: standing cylinders give 1:√3:2; standing lamellae and lying "
+    "cylinders both give 1:2:3 (lying cylinders also have peaks off the Yoneda band); lamellae parallel to the "
+    "substrate give none along qy (their peaks lie along qz)":
+        "沿 qy 的切线只含面内间距：竖立的柱给出 1:√3:2；竖立的层状结构和平躺的柱都给出 1:2:3（平躺的柱在 Yoneda 带之外"
+        "还有峰）；平行于基底的层状结构沿 qy 没有峰（它们的峰沿 qz）",
+    # the results of a GISAXS run whose cut along qy names a structure (assistant/presentation/guided_glance.py)
+    "Ordered structure": "有序结构",
+    "{structure}: maxima at {ratios}, {length} {a} nm": "{structure}：极大位于 {ratios}，{length} {a} nm",
+    "The maxima of I(qy) stand at the ratios of this lattice's reflections: the cut is consistent with it, which does "
+    "not prove it. Fit Peaks in a Window (Analyze menu) fits the reflections: the spacing with its uncertainty and the "
+    "lateral coherence length L∥.":
+        "I(qy) 的各极大位于这种晶格反射的比值上：切线与它一致，但这不是证明。“窗口内拟合峰”（分析菜单）拟合这些反射，"
+        "给出间距及其不确定度和面内相干长度 L∥。",
+    "Not fitted: Bragg reflections, which a particle model does not describe": "未拟合：这些是 Bragg 反射，颗粒模型描述不了",
+    "Fit Peaks in a Window (Analyze menu) fits the reflections. If the maxima come from particles after all, choose "
+    "the particle shape below and run again.":
+        "“窗口内拟合峰”（分析菜单）拟合这些反射。如果这些极大其实来自颗粒，请在下方选择颗粒形状后再运行一次。",
 }
 
 __all__ = ["MESOPHASE_ZH"]

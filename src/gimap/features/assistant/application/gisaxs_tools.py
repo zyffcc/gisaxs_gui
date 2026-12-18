@@ -13,7 +13,9 @@ from typing import Optional
 from src.gimap.shared import fit_names
 from src.gimap.shared.signed_cut import prepare_cut
 
-from ..domain import Profile, choose_halves, find_peaks, spacing_from_peaks
+from src.gimap.shared.mesophase_text import structure_text
+
+from ..domain import Profile, choose_halves, find_peaks, ordered_structure, spacing_from_peaks
 from ..domain.substrate_optics import substrate_record
 from .report_numbers import gisaxs_chi2
 from .gisaxs_choice import bounds_text, chance, probability, rivals, sizes
@@ -280,18 +282,26 @@ class GisaxsToolsMixin:
         x, y, note = prepared.q, prepared.intensity, prepared.note
         _, sigma = prepared.errors_or_estimate()
         search = find_peaks(Profile.of(x, y, sigma), background_window=background_window or SPACING_WINDOW)
-        spacing = spacing_from_peaks(search.peaks, q_min=max(1, int(min_points)) * float(search.step or 0.0))
+        q_min = max(1, int(min_points)) * float(search.step or 0.0)
+        spacing = spacing_from_peaks(search.peaks, q_min=q_min)
         record = None if spacing is None else {
             "q": spacing.q, "distance_nm": spacing.distance_nm, "snr": spacing.snr, "kind": spacing.kind,
         }
         self.results.gisaxs["spacing"] = record
+        ordered = ordered_structure(search.peaks, q_min=q_min, step=float(search.step or 0.0))
+        ordered = None if ordered is None else {  # the other structures with the reflections they would add
+            **ordered.record(), "also": [list(pair) for pair in ordered.also], "text": structure_text(ordered)}
+        self.results.gisaxs["structure"] = ordered
         data = {
-            "side": side, "curve": note, "spacing": record,
+            "side": side, "curve": note, "spacing": record, "structure": ordered,
             "peaks": [{"q": peak.q, "d_nm": peak.d / 10.0, "fwhm": peak.fwhm, "snr": peak.snr, "flags": peak.flags}
                       for peak in search.peaks],
         }
         if spacing is None:
             return self._ok(data, "no side maximum or shoulder away from qy = 0")
+        if ordered is not None:
+            return self._ok(data, f"{spacing.kind} of the cut at |qy| = {spacing.q:.4g} Å⁻¹ → 2π/q* = "
+                                  f"{spacing.distance_nm:.3g} nm; the maxima are {ordered['text']}")
         return self._ok(data, f"{spacing.kind} of the cut at |qy| = {spacing.q:.4g} Å⁻¹ → 2π/q* = "
                               f"{spacing.distance_nm:.3g} nm (a length scale, not necessarily the particle spacing)")
 

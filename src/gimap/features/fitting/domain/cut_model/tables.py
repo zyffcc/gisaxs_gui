@@ -35,6 +35,7 @@ import numpy as np
 from scipy.special import j1, y1
 
 from . import envelope, shapes, sizes
+from .exact_complex import multiply, real_product, square  # not a * b, abs(a)**2: those repeat only to ±1 ulp on arm64
 
 S_MIN = 0.005
 S_MAX = {"number_gauss": 1.0, "lognormal": 1.0}
@@ -71,8 +72,8 @@ def _disc(x):
     x = np.asarray(x, float)
     h = j1(x) + 1j * y1(x)
     env = 2.0 * (h.real**2 + h.imag**2) / x**2
-    g = 2.0 / x**2 * h**2 * np.exp(-2j * x)
-    a = 2.0 / x * h * np.exp(-1j * x)
+    g = multiply(2.0 / x**2 * square(h), np.exp(-2j * x))
+    a = multiply(2.0 / x * h, np.exp(-1j * x))
     return env, g, a
 
 
@@ -224,11 +225,11 @@ def _tabulated(law, kind, xbar, rel, coherent):
     u = xbar * _relative_damping(law, rel, power)[:, None]
     keep = 1.0 - _smoothstep(u)
     b = _along(_rows(tab, "b", rel), tab["u"], np.minimum(u, U_MAX))
-    p = p + keep * np.real(np.exp(1j * omega * xbar) * g_x * b)
+    p = p + keep * real_product(multiply(np.exp(1j * omega * xbar), g_x), b)
     mean = None
     if coherent:
         a = _along(_rows(tab, "a", rel), tab["u"], np.minimum(u, U_MAX))
-        mean = keep * np.real(np.exp(1j * omega_a * xbar) * a_x * a)
+        mean = keep * real_product(multiply(np.exp(1j * omega_a * xbar), a_x), a)
     return p, mean
 
 
@@ -433,7 +434,7 @@ def sphere_cross(law: str, q, q_1: float, q_2: float, radius, rel) -> np.ndarray
         m = np.einsum("bnk,bnkj->bnj", weights, moments[every, index])
         m = np.where((nu < 0)[..., None], np.conj(m), m)
         term = m[..., 0] * c_4 + 1j * (s2 * c_5a + s1 * c_5b) * m[..., 1] - (s1 * s2) * c_6 * m[..., 2]
-        term *= np.exp(1j * nu) * (inside * keep if fast else inside)
+        term = multiply(term, np.exp(1j * nu) * (inside * keep if fast else inside))
         out += term
     out *= 2.25
     if small.any():

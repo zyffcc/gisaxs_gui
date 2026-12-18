@@ -204,26 +204,25 @@ and D of each population, the fit quality and αi, with a ✓ (determined), ! (t
 The fit is **Predict parameters** (section 6.4). GIMaP's network proposes one or two populations of
 spheres and upright cylinders, with or without a paracrystal. Each solution is refined by least squares
 and weighted by its probability; the most probable one comes first. The probabilities compare only the
-compositions that were tried. In the run shown, the leading model is an upright cylinder with a negligible
-share of the intensity plus spheres with a paracrystal; a sphere with a paracrystal plus spheres has
-a probability of about 0.3. One cut of particles with a broad size distribution fits several such descriptions, so the
-R of the spheres (25.0 nm in this fit) and their D read *not determined*. The one point to check is the model
-choice, and the line under it says what to do next: give the particle shape. Which solutions the fit finds,
-which comes first and whether it weighs them by evidence or by BIC can differ between runs and computers
-(chapter 13; Physics and Methods 8.5).
+compositions that were tried. In the run shown, the leading model is upright cylinders plus spheres with a
+paracrystal, marked tentative: the cylinders carry a negligible share of the intensity, and the R and D of the spheres
+read *not determined* (this fit: R 26.1 nm, D 719 nm). One cut of particles with a broad size distribution fits
+several such descriptions. One point is left to check, with its next step under it: R (2) is not determined by this
+cut alone; give the particle shape. Which solutions the fit finds, which comes first and whether it weighs them by
+evidence or by BIC can differ between computers (chapter 13; Physics and Methods 8.5).
 
 ![GISAXS results](manual_images/en/08_gisaxs_results.png)
 *The GALAXI result: the length scale, the model, R and D of each population, the fit quality and αi, each with its mark, then the points to check, each with its next step. The table of solutions follows.*
 
 **Give the particle shape.** You know that these particles are spheres. Under **Particle shape (GISAXS)** on the
 left, choose **Spheres** and press **Run Again with These Answers**. This run fits one population of spheres,
-with and without a paracrystal, and takes about a minute. The model row reads *sphere* ✓, and R reads *5.6 nm ·
-68 % interval 3.0–10.4 nm* (the documented value is 5.75 nm). One point is left to check: σR/R ended at its upper
+with and without a paracrystal, and takes about a minute. The model row reads *sphere* ✓, and R reads *5.0 nm ·
+within about 23 % (simulated cuts at this q_z·R)* (the documented value is 5.75 nm). One point is left to check: σR/R ended at its upper
 bound, 0.50, so the sizes spread at least that widely; BornAgain's model of this frame describes the cut far
 better with log-normal sizes (σ of ln R = 0.4) than with one size (*Physics and Methods* 9.10). Its next step is to refine with *Log-normal, by number (median)* in Fitting (step 5).
 
 ![GISAXS results with the particle shape given](manual_images/en/08c_gisaxs_shape.png)
-*The same frame with Particle shape: Spheres. One model, its radius with the 68 % interval, and one point to check with its next step.*
+*The same frame with Particle shape: Spheres. One model, its radius with its error, and one point to check with its next step.*
 
 **5. Send to Fitting.** Press **Send to Fitting**. GIMaP writes
 `gimap_analysis/galaxi_data_fit_input.dat` with signed qy in Å⁻¹. Fitting uses the choice from
@@ -1496,8 +1495,8 @@ to force it; the status line warns when a forced mode does not look right for th
 no horizon, no Yoneda cut and no missing wedge. Auto chooses SAXS when no αi is known and either the file name names
 a standard (AgBh, LaB₆, CeO₂) or the frame is small-angle and shows at least three sharp rings about the beam
 centre, each through at least 80 % of the directions the detector covers; the status line says so. An αi above 0
-always means grazing incidence in Auto. When you select **SAXS**, **Run Automatic Analysis** returns
-to the updated curves. Save the curves and analysis record with **Export Curves**. If the frame
+always means grazing incidence in Auto. When you select **SAXS**, or Auto takes the frame for SAXS, **Run Automatic Analysis** returns
+to the updated curves; it does not switch to the grazing-incidence procedure. Save the curves and analysis record with **Export Curves**. If the frame
 is a grazing-incidence one after all, choose GISAXS or GIWAXS and check αi.
 
 The αi field shows the profile's αi until you type a value; a typed value is shown in orange and
@@ -2132,7 +2131,9 @@ semicrystalline polymer, a perovskite or another film with a broad amorphous hum
 
 1. Choose the **Curve** and the window (**Window from** … **to**, in Å⁻¹, or drag the shaded band on the plot).
    **Find Peaks** puts a starting peak on every maximum that stands clearly above the curve's lower envelope; click
-   the plot to add a peak, drag its line to move it, right-click the line to remove it.
+   the plot to add a peak, drag its line to move it, right-click the line to remove it. Find Peaks again (in another
+   window, say) keeps the peaks you added; **Clear** removes them too. Closed and opened again, the dialog comes back
+   with its curve, window and peaks.
 2. Choose the **Peak shape** (Pseudo-Voigt with one η for all peaks, Gaussian or Lorentzian) and the **Halo**:
    **None**; **Broad Gaussian**, at least **At least** wide (0.25 Å⁻¹ by default) and 3 × the widest peak; or
    **Measured amorphous curve**, scaled but not shifted: **From a File…** (an I(q) table of the amorphous state) or
@@ -2144,7 +2145,10 @@ semicrystalline polymer, a perovskite or another film with a broad amorphous hum
 
 The table gives every peak's q, d = 2π/q, FWHM and area with their errors, and its Scherrer size L
 (**Crystallite size (Scherrer)**: K = 0.9 by default, and the **Instrument FWHM** from a standard such as LaB₆).
-Without the instrument's FWHM every L is a lower bound, shown as "≥". In GIWAXS the lit length of the sample
+Without the instrument's FWHM every L is a lower bound, shown as "≥" (its tooltip says so). The ± are statistical
+only: the calibration (distance, λ) moves every q and d alike. When χ²ᵣ is above 10 the line under the plot says so:
+the points scatter about the fit far more than their σ, the ± are scaled by √χ²ᵣ, and how much a value moves when
+you change the window is the better guide. In GIWAXS the lit length of the sample
 broadens every peak too (a 10 mm footprint 300 mm from the detector broadens a peak about as much as 30 nm
 crystallites do): give **Beam height** (FWHM at the sample) and/or **Sample length** along the beam, and each peak is
 fitted convolved with that footprint at the frame's αi, so that its FWHM and L are the crystallites' own. The line
@@ -2159,11 +2163,12 @@ line **Peak positions** under the table says which one they are consistent with,
 (saved with the table and in the Batch Export note of every frame).
 
 On a GISAXS frame the **Curve** can also be the horizontal cut I(qy), for the in-plane order of a film (block
-copolymer domains, nanoparticle superlattices). The window starts on the side qy > 0; there is no halo and no Xc,
+copolymer domains, nanoparticle superlattices). The window opens on the side qy > 0, past the central peak (the specular reflection and the beam tail at qy = 0);
+there is no halo and no Xc,
 the footprint is not applied, and **L∥ (nm)** is the lateral coherence length 2πK/FWHM along qy (a lower bound
 without the instrument's width along qy). A cut along qy holds the in-plane spacings only: standing cylinders give
 1:√3:2; standing lamellae and lying cylinders both give 1:2:3 (lying cylinders also have peaks off the Yoneda band);
-lamellae parallel to the substrate give none along qy.
+lamellae parallel to the substrate give none along qy (their peaks lie along qz).
 
 With a halo, the window gives the **apparent crystallinity** Xc = C/(C + H), C and H the areas of the peaks and of
 the halo inside the window, with its error. It is one-dimensional, from this curve, and not corrected for
@@ -2293,7 +2298,9 @@ quantity without thousands separators.
 
 The Results tab shows **Peaks**, **Checks** (shadows, artefacts, unmeasured ranges), **Geometry**
 (where it came from: distance, beam centre, wavelength, αi), **Series** (with **Compare with the
-Start of the Series**) and **Report**. Sizes are Scherrer lower bounds. Peaks are assigned only to
+Start of the Series**) and **Report**. Sizes are Scherrer lower bounds: the instrument and the beam
+footprint widen every peak, as the line under the table says. **Fit Peaks in a Window** (section 5.4) removes both
+when you give the instrument's FWHM, the beam height and the sample length. Peaks are assigned only to
 the phases you give (**Phases**, section 5.9).
 
 The *Decisions* section of the report (**Show the Full Text**) states which q axis was used. For kinematic q
@@ -2341,7 +2348,14 @@ header records the factors and limits of the analysed ring of that curve.
 5. gives the length scale 2π/q\* of a side maximum, or else of a shoulder, of the cut: *a length
    scale, not necessarily the particle spacing; check it with a model fit*. A form factor or the tail
    of the direct beam also makes a shoulder, so 2π/q\* is never reported as the spacing. The report
-   section is **Length scale 2π/q\***; the decision **length scale** says where it is, and once what it is;
+   section is **Length scale 2π/q\***; the decision **length scale** says where it is, and once what it is.
+   When the sharp maxima of the cut stand at the ratios of an ordered structure (lamellae, hexagonally packed
+   cylinders, BCC, FCC, gyroid; section 5.4), Results shows **Ordered structure** (marked "!" when another structure
+   fits as well, with what decides between them in its tooltip) with its lattice length, for
+   example *hexagonally packed cylinders: maxima at 1:√3:√7, centre-to-centre distance 30.003 ± 0.067 nm*, and no
+   particle model is fitted (**Model**: *Not fitted: Bragg reflections*). **Fit Peaks in a Window** in the Analyze
+   menu fits the reflections, with the lateral coherence length L∥. If the maxima are from particles after all,
+   choose **Particle shape** in Results and run again;
 6. fits I(qy) with **Predict parameters**, Fitting's network method (section 6.4). GIMaP's network
    proposes one or two populations of spheres and upright cylinders, with or without a paracrystal
    distance D, and their values; with the particle shape given, one population of that shape. Each solution is
@@ -2356,8 +2370,12 @@ reason under *Decisions*:
   spheres also the path reflected by the surface on the way out, with a free reflection coefficient (level 3);
 - either angle unknown: the effective interface at q_z = 0 (level 1).
 
-**Substrate.** Enter `substrate = Si` on a separate line in the session notes, or use `--substrate Si` on the
-command line. `--substrate` sets the reflecting substrate of the fit. If you also use the Yoneda band to measure
+**Substrate.** When the fit ran at the third level (both angles known, no substrate), the Results step offers the
+optional field **Substrate (GISAXS)** (*Si*, *SiO₂*, *Glass (plate)*, *Au*): choose the substrate and press **Run
+Again with These Answers** to fit at the fourth level. The field keeps your answer for the next runs of the session;
+**Choose…** fits without a substrate again. You can also enter `substrate = Si` on a separate line in the session
+notes, or use `--substrate Si` on the command line; *Decisions* say where the substrate came from (*as given*, *from
+the notes*, *from the file's header*). `--substrate` sets the reflecting substrate of the fit. If you also use the Yoneda band to measure
 αi, give the material that makes the band with `--yoneda-material` (section 4.1); the two materials can differ for
 a coated wafer. The command-line material keys are `Si`, `SiO2`, `glass` and `Au`. File headers and notes also
 accept `SiO₂`, silicon, silicon dioxide, fused silica, plate glass and gold, in any letter case. In the current
@@ -2369,7 +2387,8 @@ invalid substrate given in the session before fitting.
 
 **Particle shape.** One cut of a broad size distribution often fits several descriptions: one population of large
 particles or two of smaller ones, spheres or upright cylinders. When the model or the values of the reported model
-are open (**model**, **values**, or an upright cylinder that may stand for spheres), the Results step offers the
+are open (**model**, **values** — also a radius that reads *not determined* — or an upright cylinder that may stand
+for spheres), the Results step offers the
 field **Particle shape** (*Spheres*, *Upright cylinders*), and the point to check says so. Choose the shape you know
 from the sample (SEM, TEM, the preparation) and press **Run Again with These Answers**: the cut is fitted with one
 population of that shape, with or without a paracrystal, and *Decisions* record *particle shape: spheres, as given*.
@@ -2406,7 +2425,8 @@ other fits of such a cut often place it elsewhere. With the particle shape given
 digits with *within about 23 % (simulated cuts at this q_z·R)*: on simulated cuts on Si fitted with the right
 composition, 9 of 10 such radii lay within 23 % of the truth, while their 68 % intervals held it about half the time
 (*Physics and Methods* 8.5). When the fit's own 68 % interval is wider than that, the row gives the interval instead
-(*5.6 nm · 68 % interval 3.0–10.4 nm*). The flag is a *fit caveat* under *Decisions*, not a point to check. At levels 3 and 4, an upright cylinder with q_z·R above 2 is flagged `cyl_sphere`, a
+(*5.6 nm · 68 % interval 3.0–10.4 nm*). The flag is a *fit caveat* under *Decisions*; a radius that reads *not
+determined* is also a point to check, whose next step is to give the particle shape and run again. At levels 3 and 4, an upright cylinder with q_z·R above 2 is flagged `cyl_sphere`, a
 possible sphere of similar radius, also when its height is unknown.
 
 The Results tab asks you to choose a model only when another composition has a probability (or BIC weight) of at
@@ -5505,22 +5525,25 @@ python -m tools.gimap_agent auto tests/data/external/gisaxs_galaxi/galaxi_data.t
 
 Open `fig4/galaxi_data/report.md`. *Decisions* gives the fit level (the third: both angles are known) with the
 cut's q_z and k_i − k_f. *Needs attention* names what one cut leaves open, the model (**model**) or values that two
-solutions of one model place differently (**values**), with the option that settles it:
-`--shape sphere|upright-cylinder`. The BornAgain reference of this frame uses spheres of radius 5.75 nm. Add
+solutions of one model place differently or that the cut does not determine (**values**), with the option that settles
+it: `--shape sphere|upright-cylinder`. Here it names R (2), *not determined by this cut alone*, and the command exits
+with code 2. The BornAgain reference of this frame uses spheres of radius 5.75 nm. Add
 `--shape sphere` and run the command again: *Decisions* record *particle shape: spheres, as given*, the fit
-reports one population of spheres, R 5.6 nm with the 68 % interval [3.0, 10.4] nm, and *Needs attention* names σR/R
+reports one population of spheres, R 5.0 nm (in the window *within about 23 %*: its 68 % interval is not calibrated
+at this q_z·R), and *Needs attention* names σR/R
 at its upper bound (**fit**). The same folder holds:
 
 - `horizontal.csv`, the signed Yoneda cut, and `vertical.csv`, the vertical cut;
 - `fit_curve.csv`, the most probable fit against |qᵧ|, the two sides averaged where they overlap; `sigma` is the
   pointwise standard error, and `fit_sigma` includes the correlation between points that share interpolated
   measurements;
-- `fit_solutions.csv`, the candidate solutions and their weights. In a run on a Mac without `--shape`, both
-  solutions are a sphere with a paracrystal plus spheres (0.86 and 0.14). The spheres without a paracrystal carry
-  most of the intensity, R = 5.7 and 5.2 nm; the D of the other population is 8.6 nm in one solution and 56 nm in
-  the other (the reference has 53.6 nm). In the window, the same frame gave an upright cylinder plus spheres with a
-  paracrystal of R = 25.0 nm (step 4 of section 1.3): which solutions the fit finds and which comes first can differ
-  between runs and computers (chapter 13, *Physics and Methods* 8.5);
+- `fit_solutions.csv`, the candidate solutions and their weights. In a run on a Mac with Apple silicon without
+  `--shape`, the three most probable solutions are upright cylinders plus spheres with a paracrystal (model
+  probability 0.86): the cylinders carry a negligible share of the intensity, the spheres have R = 25.0–26.1 nm and
+  D = 380–720 nm (the reference has R = 5.75 nm and D = 53.6 nm). The fourth, spheres with a paracrystal plus spheres
+  (0.14), puts the populations at R = 2.7 and 5.3 nm. The window gives the same solutions on the same computer (step 4
+  of section 1.3); another computer can find other solutions or put another first (chapter 13, *Physics and Methods*
+  8.5);
 - `qmap.png` and `report.json`.
 
 Read `fig4/summary.md` or `fig4/summary.json` for the status of each frame. **Exit codes:** 2 when a question
@@ -5904,7 +5927,7 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 | **Correlated radii and heights can bias cylinder heights in both fit ranges.** | The joint fit assumes a dilute layer with independent radii and heights. Compare heights from the two ranges and check the vertical cut’s reduced χ² (§6.6). |
 | **The substrate table covers Si, SiO₂, plate glass and Au from 4.9 to 30 keV.** | Enter δ and β for other substrates. At level 4 (smooth interfaces, particles in air), enter a known oxide or polymer film’s thickness, δ and β under **Top layer** (§6.4). |
 | **A posterior check can miss a distant solution.** | Compare Predict’s other solutions even when both MCMC ensembles agree (§6.2). Allow hours for a check with random cylinders. |
-| **Predict results can differ between computers.** Another processor, operating system or NumPy/SciPy build changes the last digits. On a cut with several solutions of nearly the same probability this can change which solution comes first and whether the compositions are compared by evidence or by BIC. On Apple silicon the last digits can also change from one run to the next. | Keep the cut and settings, record the operating system and the Python, NumPy and SciPy versions, and reproduce a result on the same kind of computer. |
+| **Predict results can differ between computers.** Another processor, operating system or NumPy/SciPy build changes the last digits. On a cut with several solutions of nearly the same probability this can change which solution comes first and whether the compositions are compared by evidence or by BIC. | Keep the cut and settings, record the operating system and the Python, NumPy and SciPy versions, and reproduce a result on the same kind of computer. |
 | **Surface reflection affects sphere radii above q₊R ≈ 1.7.** | Without both incidence and exit angles, Predict uses the Born term at the cut’s q_z or the effective interface. Give both angles above this threshold (R ≈ 3 nm at α_i = 0.4°, 12 keV) and use level 4 (four-term DWBA) for a known substrate. [Physics and Methods, section 9.13](Physics_Manual.md#913-predict-parameters) |
 | **Weak reflection leaves the sphere radius ambiguous.** | With both angles and an unknown substrate, a smaller sphere with a larger \|r\| can give the same two-path fit. Far above the critical angle, compare `refl_amp` in Model with the substrate value and fix it to that value before refining if they differ substantially. |
 | **XRR exports raw intensities.** | Check the ROI and valid-pixel counts because XRR skips Analyze masks and bad-pixel detection. Apply monitor, footprint, background, resolution and θ-offset corrections to the exported curve as needed (§9.2). |

@@ -34,7 +34,7 @@ from ..application.series_quantity import NO_CLOCK, NO_QUANTITY, NO_SAMPLES
 from ..domain.peak_window import TEMPLATES as PEAK_WINDOW_TEMPLATES
 from ..application.peak_window import NO_WINDOW_CURVE
 from ..application.peak_window_footprint import TEMPLATES as FOOTPRINT_TEMPLATES
-from ..domain.mesophase import TEMPLATES as MESOPHASE_TEMPLATES
+from src.gimap.shared.mesophase import TEMPLATES as MESOPHASE_TEMPLATES
 from src.gimap.shared.crystallite_size import SIZE_TEMPLATES
 
 NO_PROFILE = "No instrument profile for {detector} ({shape}). Calibrate once or enter the geometry to get q curves."

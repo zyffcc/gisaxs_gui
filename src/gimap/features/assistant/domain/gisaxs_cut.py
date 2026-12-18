@@ -12,6 +12,7 @@ import math
 from dataclasses import dataclass
 from typing import Optional
 
+from src.gimap.shared.mesophase import Structure, structure
 from src.gimap.shared.signed_cut import (
     MAX_FIT_POINTS,
     MIN_COVERAGE,
@@ -67,6 +68,20 @@ class Spacing:
 SHOULDER_MIN_SNR = 5.0
 
 
+NOT_REFLECTIONS = frozenset({"spike", "broad", "fit_failed"})
+"""Maxima that are no Bragg reflection of an ordered film: a spike, a halo (wider than ``BROAD_RELATIVE_WIDTH`` of its
+q: the correlation peak of particles, a form factor), a maximum whose fit failed."""
+
+
+def ordered_structure(peaks, *, q_min: float, step: float) -> Optional[Structure]:
+    """The ordered structure the sharp side maxima of I(qy) beyond ``q_min`` are consistent with (``shared.mesophase``:
+    the ratios of their positions, δ half a bin), or None when they name none."""
+    positions = sorted(abs(float(peak.q)) for peak in peaks
+                       if abs(peak.q) >= q_min and not NOT_REFLECTIONS.intersection(peak.flags))
+    found = structure(positions, 0.5 * float(step or 0.0))
+    return found if found.ok else None
+
+
 def spacing_from_peaks(peaks, *, q_min: float) -> Optional[Spacing]:
     """The strongest side maximum away from qy = 0 as a length 2π/q*; else the strongest shoulder."""
     side = [peak for peak in peaks if abs(peak.q) >= q_min and "spike" not in peak.flags]
@@ -83,4 +98,5 @@ def spacing_from_peaks(peaks, *, q_min: float) -> Optional[Spacing]:
 
 
 __all__ = ["HALVES_SENTENCES", "HOLES_SENTENCE", "HalvesChoice", "MAX_FIT_POINTS", "MIN_REACH", "MISMATCH_LIMIT", "MIN_COVERAGE",
-           "SPECULAR_POINTS", "Spacing", "choose_halves", "fit_curve", "spacing_from_peaks"]
+           "NOT_REFLECTIONS", "SPECULAR_POINTS", "Spacing", "choose_halves", "fit_curve", "ordered_structure",
+           "spacing_from_peaks"]

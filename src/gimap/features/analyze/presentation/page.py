@@ -493,7 +493,7 @@ class AnalyzePage(
         legends (each plot keeps its zoom), the names in the region and mask lists, the beam-centre button, the
         αi, Send to Fitting and file-position tooltips, the no-geometry banner, the Results step, the Series tab (its curves,
         sentence, titles and stages), the Cake view's title, the Batch Export entry (“Batch Export 40 Frames…”), the
-        Undo / Redo tooltips, the panel of a batch (running or ended), why a frame could not be analysed, the
+        Undo / Redo tooltips, the Instrument list's automatic entry, the panel of a batch (running or ended), why a frame could not be analysed, the
         command bar's short or full button texts, and the status line when it still says what the analysis found.
         Nothing is reduced again; a run or a batch goes on as it was."""
         analysis = self.view_model.state.analysis
@@ -510,6 +510,7 @@ class AnalyzePage(
         self._file_list_language()  # the rows (“· 12 frames”), “3 / 40” and its tooltip
         self.refresh_batch_entry()  # “Batch Export 40 Frames…” (its first-time note is said once only)
         self._refresh_undo_buttons()  # “Undo: mode (Ctrl+Z)”
+        self._refresh_profiles()  # the Instrument list's “Automatic (match detector)”
         self._batch_language()
         if analysis is None:
             if self._failed is not None:

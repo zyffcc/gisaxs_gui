@@ -25,7 +25,7 @@ import numpy as np
 from scipy.optimize import least_squares
 from scipy.signal import find_peaks
 
-from .mesophase import LAMELLAE, Structure, structure
+from ....shared.mesophase import LAMELLAE, Structure, structure
 
 GUINIER_POINTS = 8
 """Fewest points of a Guinier window."""

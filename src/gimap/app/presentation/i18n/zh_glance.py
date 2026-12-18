@@ -33,8 +33,8 @@ GLANCE_ZH = {
     "A composition with a population whose size the curve does not determine is one description of the curve, not a "
     "finding about the sample. Refine the model you expect in Fitting.":
         "含有尺寸未被曲线确定的颗粒群时，这个组成只是对曲线的一种描述，不是关于样品的结论。请在 Fitting 中精修你预期的模型。",
-    "Several solutions fit this curve about equally well: another run, on another computer or with another number of "
-    "threads, may put a different one first.": "有几个解对这条曲线拟合得差不多好：再运行一次、换一台电脑或换线程数，排在最前的解可能不同。",
+    "Several solutions fit this curve about equally well: another computer, or a slightly different angle or cut, may "
+    "put a different one first.": "有几个解对这条曲线拟合得差不多好：换一台电脑，或入射角、切线稍有不同，排在最前的解都可能不同。",
     "{name} of its population not determined": "所属颗粒群的 {name} 未确定",
     "σnn/D at its upper bound: the curve shows no neighbour order": "σnn/D 停在上限：曲线上看不出近邻有序",
     "tentative: spheres of a similar radius may describe this cut as well": "暂定：半径相近的球也可能同样描述这条切线",

@@ -16,7 +16,7 @@ from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, current_language, 
 from src.gimap.shared import fit_names
 from src.gimap.shared.orientation_notes import COVERAGE_WARNING
 
-from ..application.gisaxs_procedure import BIC_RIVALS, DIFFERENT_VALUES, OVERLAP, PROBABLE, SEVERAL_VALUES
+from ..application.gisaxs_procedure import BIC_RIVALS, DIFFERENT_VALUES, OVERLAP, PROBABLE, RADIUS_OPEN, SEVERAL_VALUES
 from ..application.pipeline_roll import COMBINED_ONLY_WHY, SINGLE_FEATURE_WHY, SUPPORTED, UNCORROBORATED_HINT, UNCORROBORATED_WHY
 from ..application.giwaxs_checks import (ABSORPTION_WHY, PEAK_EDGE_WHY, REFRACTION_HINT, REFRACTION_WHY,
                                          REFRACTION_WHY_NO_PEAK, SATURATION_WHY)
@@ -78,7 +78,7 @@ SENTENCES = (
     "two paths (direct + exit-reflected)",
     "four-term DWBA on {substrate}",
     "Unsupported substrate material {material}.",
-    PROBABLE, BIC_RIVALS, OVERLAP, DIFFERENT_VALUES, SEVERAL_VALUES,
+    PROBABLE, BIC_RIVALS, OVERLAP, DIFFERENT_VALUES, SEVERAL_VALUES, RADIUS_OPEN,
     "Model probabilities: {models}.",
     "Model BIC weights: {models}.",
     "{fit_values}. {n} solutions of this model with overlapping 68 % intervals.",

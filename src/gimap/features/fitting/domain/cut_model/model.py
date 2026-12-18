@@ -23,6 +23,7 @@ from typing import Callable, Optional, Sequence
 import numpy as np
 
 from . import envelope, manual_cylinder, manual_sizes, resolution, shapes, sizes, tables
+from .exact_complex import real_product  # not a * b, abs(a)**2: those repeat only to ±1 ulp on arm64
 from .geometry import Geometry
 from .structure import paracrystal
 
@@ -124,7 +125,7 @@ def size_averages(family: str, q, *, radius, radius_spread, law: str = "number_g
             first, _m = tables.averages(law, "sphere", a[None, :] * radius[index, None], spread[index])
             second, _m = tables.averages(law, "sphere", b[None, :] * radius[index, None], spread[index])
             cross = tables.sphere_cross(law, q, q_1, q_2, radius[index], spread[index])
-            part = abs(c_1) ** 2 * first + abs(c_2) ** 2 * second + 2.0 * np.real(c_1 * np.conj(c_2) * cross)
+            part = abs(c_1) ** 2 * first + abs(c_2) ** 2 * second + 2.0 * real_product(c_1 * np.conj(c_2), cross)
             part_c = None
         else:
             kind = "sphere" if family == "sphere" else "disc"

@@ -54,6 +54,12 @@ AT_LOWER = "{name} at its lower bound"
 LENGTH_SCALE = "a length scale, not necessarily the particle spacing; check it with a model fit"
 """What 2π/q* of a peak or shoulder of the cut is: a length the curve shows, which the form factor or the beam tail
 can make as well as the interparticle correlation (BornAgain simulations without interference show a shoulder too)."""
+ORDERED_NO_FIT = (
+    "the maxima of the cut are Bragg reflections of an ordered structure, which a particle model does not describe: "
+    "Fit Peaks in a Window (Analyze menu) gives their spacing and the lateral coherence length; if they come from "
+    "particles after all, choose the particle shape and run again"
+)
+"""Why no particle model is fitted to a cut whose maxima name an ordered structure (``shared.mesophase``)."""
 POOR_CHI2 = 10.0
 """A converged reported solution whose χ²ᵣ is above this is a poor fit: it misses the curve by far more than the σ
 of its points. The limit is Fitting's (``fitting/application/series_fit.POOR_CHI2``, for the same χ²ᵣ); features
@@ -266,6 +272,25 @@ def radius_error(fit: Optional[dict]) -> Optional[float]:
     return GIVEN_SHAPE_RADIUS_ERROR if fit.get("shape") and fit.get("substrate_level") == 3 else None
 
 
+def open_radii(solution: dict, fit: Optional[dict]) -> list[str]:
+    """The radii a run leaves undetermined in a population it uses (not ``negligible``): flagged ``qzR_cov`` while the
+    run states no ``radius_error`` for them — "R" or "R (n)", n by increasing radius as the flags number them."""
+    if radius_error(fit) is not None:
+        return []
+    components = list(solution.get("components") or ())
+    order = sorted((i for i, c in enumerate(components) if c.get("R") is not None), key=lambda i: float(components[i]["R"]))
+    names = []
+    for flag in solution.get("flags") or ():
+        kind, flagged = fit_names.flag_names(flag)
+        if kind != "qzR_cov":
+            continue
+        for name in flagged:
+            key, slot = fit_names.split_name(name)
+            if key == "R" and slot is not None and slot <= len(order) and not negligible(solution, order[slot - 1]):
+                names.append("R" if len(order) == 1 else f"R ({slot})")
+    return list(dict.fromkeys(names))
+
+
 def negligible(solution: dict, index: int) -> bool:
     """Whether population ``index`` (from 0) has less than ``NEGLIGIBLE_SHARE`` of the solution's intensity (a solution
     of one population, or without shares — none, or all 0 as the record keeps missing ones — has none)."""
@@ -413,7 +438,8 @@ def interface_caveat(solution: Optional[dict], cut: Optional[dict]) -> str:
 
 __all__ = [
     "ASK_PROBABILITY", "AT_LOWER", "AT_UPPER", "BOUND_NAMES", "INTERVAL_KEYS", "LENGTH_SCALE", "LINEAR_TERMS",
-    "GIVEN_SHAPE_RADIUS_ERROR", "NEGLIGIBLE_SHARE", "POOR_CHI2", "negligible", "radius_error",
+    "GIVEN_SHAPE_RADIUS_ERROR", "NEGLIGIBLE_SHARE", "ORDERED_NO_FIT", "POOR_CHI2", "negligible", "open_radii",
+    "radius_error",
     "SAME_MODEL_DELTA_BIC", "SAME_MODEL_POOR_BIC", "SAME_MODEL_RATIO", "undecided_values",
     "QZ_R", "QZ_R_HINT", "QZ_R_LIMIT", "bound_phrases", "bounds_text", "chance", "chosen", "compare_same_model",
     "composition_modes", "interface_caveat", "interval", "model_probability", "poor_fit", "probability", "rivals",

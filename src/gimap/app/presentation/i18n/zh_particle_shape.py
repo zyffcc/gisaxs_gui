@@ -1,11 +1,25 @@
-"""The particle shape a person gives the automatic GISAXS fit, and the radii it then reports."""
+"""The particle shape and the substrate a person gives the automatic GISAXS fit, and the radii it then reports."""
 
 PARTICLE_SHAPE_ZH = {
     "Particle shape (GISAXS)": "颗粒形状（GISAXS）",
     "Upright cylinders": "竖直圆柱",
+    "Substrate (GISAXS)": "基底（GISAXS）",
+    "as given (Results: Substrate, or --substrate)": "按给出的基底（结果中的“基底”，或 --substrate）",
+    "from the notes": "来自笔记",
+    "from the file's header": "来自文件头",
+    "its Fresnel coefficients make the four-term DWBA of the fit": "拟合的四项 DWBA 用它的 Fresnel 系数",
+    "The fit did not know the substrate: it used the Born term at the cut's q_z (third level). Choose the substrate "
+    "and run again: the four-term DWBA then also describes the reflections at the surface (fourth level).":
+        "拟合不知道基底：它用的是切线 q_z 处的 Born 项（第三层）。选择基底后再运行一次：四项 DWBA 会把表面的反射也算进去"
+        "（第四层）。",
+    "The cut was fitted on this substrate (four-term DWBA). Choose another and run again, or Choose… to fit without a "
+    "substrate.": "切线已按这种基底拟合（四项 DWBA）。选另一种后再运行一次；或选“选择…”，不带基底拟合。",
     "The cut was fitted with one population of this shape. Choose another and run again, or Choose… to let the fit "
     "choose the composition.": "切线已用一群这种形状的颗粒拟合。选另一种形状后再运行一次；或选“选择…”，让拟合自己选择组成。",
     "particle shape": "颗粒形状",
+    "The maxima of the cut were taken for Bragg reflections of an ordered structure, so no particle model was fitted. "
+    "If they come from particles after all, choose the shape and run again.":
+        "切线的各极大被判为有序结构的 Bragg 反射，因此没有拟合颗粒模型。如果它们其实来自颗粒，请选择形状后再运行一次。",
     "spheres, as given: one population, with or without a paracrystal": "按给出的形状为球：一群颗粒，带或不带次晶",
     "upright cylinders, as given: one population, with or without a paracrystal":
         "按给出的形状为竖直圆柱：一群颗粒，带或不带次晶",

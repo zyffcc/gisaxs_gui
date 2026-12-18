@@ -126,3 +126,38 @@ def test_the_use_case_adds_d_sizes_and_a_record(tmp_path) -> None:
     scaled = fit_peaks_in_window(curve, WindowSetup(WINDOW, (1.50, 1.54), halo=HALO_REFERENCE, amorphous=amorphous))
     assert scaled.fit.crystallinity == pytest.approx(truth, abs=0.02)
     assert scaled.record()["setup"]["amorphous_curve"] == str(path)
+
+
+def test_a_cut_along_qy_opens_past_its_central_peak_and_weak_reflections_get_a_starting_peak() -> None:
+    """Standing cylinders (invented): the specular and beam tail at qy = 0 are left out of the window, and the weak √3
+    and 2 reflections (1.5 % and 1 % of the first) are found as well as the first and the √7."""
+    from src.gimap.features.analyze.application.peak_window import default_window
+
+    q1 = 0.0242
+    qy = np.linspace(-0.09, 0.09, 501)
+    model = 4.0 + 3000.0 * np.exp(-np.abs(qy) / 0.003)
+    for ratio, height in ((1.0, 3000.0), (math.sqrt(3), 45.0), (2.0, 30.0), (math.sqrt(7), 400.0)):
+        model = model + height * (np.exp(-0.5 * ((qy - q1 * ratio) / 0.001) ** 2)
+                                  + np.exp(-0.5 * ((qy + q1 * ratio) / 0.001) ** 2))
+    intensity = np.random.default_rng(5).poisson(model * 20.0) / 20.0
+    curve = WindowCurve("horizontal", "Horizontal cut I(qy)", qy, intensity, np.sqrt(np.maximum(intensity, 1) / 20.0),
+                        "film.tif", lateral=True)
+    low, high = default_window(curve)
+    assert 0.008 < low < q1 - 0.003 and high == pytest.approx(0.09)
+    seeds = find_seeds(curve, (low, high))
+    assert seeds == pytest.approx(tuple(q1 * r for r in (1.0, math.sqrt(3), 2.0, math.sqrt(7))), abs=0.0005)
+    radial = WindowCurve("radial", "Full ring", np.abs(qy[250:]), intensity[250:], None, "film.tif")
+    assert default_window(radial)[0] == pytest.approx(0.0)  # a curve of q opens whole
+
+
+def test_a_shoulder_on_the_flank_of_a_strong_peak_gets_no_starting_peak_but_a_resolved_doublet_does() -> None:
+    q = np.linspace(0.5, 2.0, 1501)
+    sigma = 0.01 / 2.3548
+
+    def seeds(second: float):
+        model = 50.0 + 2000.0 * np.exp(-0.5 * ((q - 1.0) / sigma) ** 2) + 600.0 * np.exp(-0.5 * ((q - second) / sigma) ** 2)
+        intensity = np.random.default_rng(2).poisson(model * 10.0) / 10.0
+        return find_seeds(WindowCurve("radial", "I(q)", q, intensity, np.sqrt(intensity / 10.0), "film.tif"), (0.5, 2.0))
+
+    assert seeds(1.004) == pytest.approx((1.0,), abs=0.002)  # 0.4 FWHM away: a flank
+    assert seeds(1.015) == pytest.approx((1.0, 1.015), abs=0.002)  # 1.5 FWHM away: two peaks

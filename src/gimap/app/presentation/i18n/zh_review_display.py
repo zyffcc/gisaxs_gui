@@ -42,9 +42,6 @@ REVIEW_DISPLAY_ZH: dict[str, str] = {
     "fitted.":
         "这一帧看起来是标样或粉末的透射测量（围绕光束中心有 {rings} 个完整的环，没有入射角），不像 GISAXS 样品："
         "切线已写出，但没有拟合颗粒模型。",
-    "If it is a calibrant, use it in Tools ▸ Geometry Calibration. If it is a grazing-incidence frame, give αi or "
-    "the technique and run again.":
-        "如果它是标样，请在 工具 ▸ 几何标定 中使用它。如果它是掠入射帧，请给出 αi 或测量技术后再运行。",
     "the frame is a transmission frame of a calibrant or powder, not a GISAXS sample":
         "这一帧是标样或粉末的透射帧，不是 GISAXS 样品",
     "{name} lies in another folder and was made for a detector of {shape} pixels, the frame has {frame_shape}: "

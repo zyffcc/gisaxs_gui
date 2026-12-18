@@ -155,3 +155,29 @@ def test_a_cut_along_qy_has_no_halo_no_footprint_and_a_lateral_size(page) -> Non
     assert dialog.crystallinity_label.isHidden()
     assert "hexagonally packed cylinders" in dialog.details_label.text()
     assert "in-plane spacings only" in dialog.details_label.text()
+    assert "statistical only" in dialog.details_label.text()  # what the ± leave out
+    size = dialog.peak_table.item(0, 5)
+    assert size.text().startswith("≥") and size.toolTip().startswith("≥: a lower bound")
+
+
+def test_find_peaks_keeps_the_peaks_you_added_and_the_dialog_reopens_as_you_left_it(page) -> None:
+    dialog = page.peak_window_dialog()
+    low, high = _ring_window(dialog)
+    dialog._set_window(low, high)
+    dialog._window_typed()
+    dialog.find_peaks()
+    found = list(dialog._seeds)
+    added = low + 0.1 * (high - low)
+    assert all(abs(added - seed) > 0.01 for seed in found)
+    dialog._clicked(added, 0.0)
+    dialog.find_peaks()  # a new search keeps the peak you put
+    assert any(abs(seed - added) < 1e-9 for seed in dialog._seeds) and len(dialog._seeds) == len(found) + 1
+    seeds, dialog_window = list(dialog._seeds), dialog._window()
+    dialog.close()
+    _app().processEvents()
+    reopened = page.peak_window_dialog()
+    assert reopened is not dialog
+    assert reopened._window() == pytest.approx(dialog_window, abs=1e-9) and reopened._seeds == pytest.approx(seeds)
+    reopened.clear_peaks()
+    reopened.find_peaks()  # cleared: the added peak is gone too
+    assert reopened._seeds == pytest.approx(found)

@@ -1,17 +1,21 @@
-"""The words for the ordered structure a set of Bragg peaks is consistent with (``domain.mesophase``), shared by the
+"""The words for the ordered structure a set of Bragg peaks is consistent with (``shared.mesophase``), shared by the
 numbers without a model and Fit Peaks in a Window. Every text is an English template; ``structure_text`` fills them
 through the interface's translation."""
 
 from __future__ import annotations
 
-from ....shared.numbers import format_number
-from ..domain.mesophase import LAMELLAE, Structure
+from .mesophase import LAMELLAE, Structure
+from .numbers import format_number
 
 ORDERS_VALUE = "d = {d} nm from {count} orders at {ratios} (a lamellar stack)"
 STRUCTURE_VALUE = "consistent with {structure} ({ratios}): d{index} = {d} nm, {length} {a} nm"
 NOT_SEEN = "{ratios} not seen (a form factor can extinguish reflections)"
 ALSO = "also consistent with {structure} if {unseen} is too weak to see"
 NEXT_STRUCTURE = "A reflection only one of them has decides: look at the 2D pattern, or measure to higher q."
+IN_PLANE = ("a cut along qy holds the in-plane spacings only: standing cylinders give 1:√3:2; standing lamellae and "
+            "lying cylinders both give 1:2:3 (lying cylinders also have peaks off the Yoneda band); lamellae parallel "
+            "to the substrate give none along qy (their peaks lie along qz)")
+"""What a GISAXS cut along qy can show of a film's structure."""
 SUBSCRIPTS = {"10": "₁₀", "110": "₁₁₀", "111": "₁₁₁", "211": "₂₁₁", "001": "₀₀₁"}
 SEPARATOR = "; "
 """Between the structure and its notes (translated: a full-width semicolon in Chinese)."""
@@ -51,5 +55,5 @@ def structure_text(found: Structure, translate=lambda text: text) -> str:
                                                                           for note, note_values in notes)])
 
 
-__all__ = ["ALSO", "NEXT_STRUCTURE", "NOT_SEEN", "ORDERS_VALUE", "SEPARATOR", "STRUCTURE_VALUE", "WORDS", "fill",
+__all__ = ["ALSO", "IN_PLANE", "NEXT_STRUCTURE", "NOT_SEEN", "ORDERS_VALUE", "SEPARATOR", "STRUCTURE_VALUE", "WORDS", "fill",
            "structure_text", "structure_values"]

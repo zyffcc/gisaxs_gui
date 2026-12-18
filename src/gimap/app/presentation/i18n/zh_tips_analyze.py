@@ -72,6 +72,9 @@ TIPS_ANALYZE_ZH = {
     "αi, energy, pixel size and where the calibration is — whatever you know.":
         "αi、能量、像素尺寸、标定文件在哪——知道什么就写什么。",
     "q, FWHM in Å⁻¹ · d in Å · L in nm (Scherrer, a lower bound)": "q、FWHM：Å⁻¹ · d：Å · L：nm（Scherrer 下限）",
+    "L is a lower bound: the instrument and the beam footprint widen every peak. Fit Peaks in a Window (Analyze menu) "
+    "removes both when you give the instrument's FWHM, the beam height and the sample length.":
+        "L 是下限：仪器和光斑足迹会使每个峰变宽。给出仪器半高宽、光束高度和样品长度后，“窗口内拟合峰”（分析菜单）会去除这两项。",
     "Phases are not assigned automatically: ask the AI or compare q with the lines of your material. Hover a cell "
     "for the whole sentence; the saved report has the full table.":
         "物相不会自动指认：可以问 AI，或把 q 与你的材料的衍射线对比。鼠标停在单元格上可看完整说明；保存的报告中有完整的表格。",

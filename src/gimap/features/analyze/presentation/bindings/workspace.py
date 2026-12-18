@@ -595,7 +595,10 @@ class WorkspaceMixin:
         is set, one runs, or no frame is open — the status line then says so)."""
         if self._run_pipeline is None or not self.run_pipeline_button.isEnabled() or self._needs_frame():
             return False
-        if self.view_model.state.mode == TRANSMISSION:
+        analysis = self.view_model.state.analysis
+        if self.view_model.state.mode == TRANSMISSION or (analysis is not None and analysis.kind == TRANSMISSION):
+            # SAXS chosen, or Auto took the frame for one (the status line says so): its curves and numbers,
+            # never the grazing-incidence procedure, which would switch the mode and reduce it without αi
             pending = getattr(self, "pending_calibration", None)
             if pending and pending(check_file=True) and self._find_geometry is not None:
                 self._find_geometry_clicked()

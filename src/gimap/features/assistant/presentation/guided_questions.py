@@ -38,13 +38,24 @@ from .guided_words import words
 STANDARD_LABELS = {"agbh": "AgBH", "lab6": "LaB6", "ceo2": "CeO2", "lab6_ceo2": "LaB6 + CeO2"}
 SHAPE_LABELS = {"sphere": "Spheres", "vertical_cylinder": "Upright cylinders"}
 """The particle shapes a GISAXS run can be given (``PipelineOptions.particle_shape``), as the choice names them."""
-CHOICES = {"standard": STANDARD_LABELS, "particle_shape": SHAPE_LABELS}
+SUBSTRATE_LABELS = {"Si": "Si", "SiO2": "SiO₂", "glass": "Glass (plate)", "Au": "Au"}
+"""The substrates a GISAXS fit can be given (``PipelineOptions.substrate``), as Fitting's Model ▸ Substrate names them."""
+CHOICES = {"standard": STANDARD_LABELS, "particle_shape": SHAPE_LABELS, "substrate": SUBSTRATE_LABELS}
+TRANSLATED_CHOICES = ("particle_shape", "substrate")
+"""The choices whose labels are words (translated); the standards are formulas."""
 """The questions answered by a choice, not typed: their keys and how the choice shows each (labels of shapes are
 translated; formulas of standards are not)."""
 """What the choice of the standard shows (formulas, never translated); the run reads the key (``agbh`` …)."""
 CHOOSE_TEXT = "Choose…"
 SHAPE_KEPT = ("The cut was fitted with one population of this shape. Choose another and run again, or Choose… to let "
               "the fit choose the composition.")
+SHAPE_OFFER = ("The maxima of the cut were taken for Bragg reflections of an ordered structure, so no particle model "
+               "was fitted. If they come from particles after all, choose the shape and run again.")
+SUBSTRATE_OFFER = ("The fit did not know the substrate: it used the Born term at the cut's q_z (third level). Choose "
+                   "the substrate and run again: the four-term DWBA then also describes the reflections at the "
+                   "surface (fourth level).")
+SUBSTRATE_KEPT = ("The cut was fitted on this substrate (four-term DWBA). Choose another and run again, or Choose… to "
+                  "fit without a substrate.")
 CALIBRATION_TITLE = "Calibration File"
 
 
@@ -147,7 +158,7 @@ class AnswerForm(QFrame):
             text = answer_text(field)
             if text:
                 self.answers[option] = text
-            elif option in ("calibration", "energy_kev", "particle_shape"):  # Choose… withdraws a shape
+            elif option in ("calibration", "energy_kev", "particle_shape", "substrate"):  # Choose… withdraws it
                 self.answers.pop(option, None)
 
     def clear(self) -> None:
@@ -180,14 +191,22 @@ class AnswerForm(QFrame):
         path = self.suggestion[0]
         return [path] + [other for other in candidates if other != path]
 
-    def show_questions(self, attention, shape: str = "") -> None:
+    def show_questions(self, attention, shape: str = "", substrate_level=None, ordered: bool = False) -> None:
         """One field per value the run asks for (``answerable``), filled with the answer given before. ``shape``: the
-        particle shape the run's fit was given, whose field stays so that it can be changed or withdrawn."""
+        particle shape the run's fit was given, whose field stays so that it can be changed or withdrawn; ``ordered``:
+        the run named an ordered structure and fitted no particles, and the shape is offered.
+        ``substrate_level``: the level of a GISAXS fit; at the third (both angles, no substrate) the substrate is
+        offered, and a substrate given here keeps its field at the fourth."""
         self.remember()
         self.clear()
         self._attention = list(attention or ())
-        if shape and not any(item.get("option") == "particle_shape" for item in self._attention):
-            self._attention.append({"item": "particle shape", "option": "particle_shape", "why": SHAPE_KEPT, "hint": ""})
+        if (shape or ordered) and not any(item.get("option") == "particle_shape" for item in self._attention):
+            self._attention.append({"item": "particle shape", "option": "particle_shape", "hint": "",
+                                    "why": SHAPE_KEPT if shape else SHAPE_OFFER})
+        if not any(item.get("option") == "substrate" for item in self._attention) and (
+                substrate_level == 3 or (substrate_level == 4 and self.answers.get("substrate"))):
+            self._attention.append({"item": "substrate", "option": "substrate", "hint": "",
+                                    "why": SUBSTRATE_KEPT if substrate_level == 4 else SUBSTRATE_OFFER})
         if any(item.get("candidates") for item in self._attention):
             self.title_label.setText(tr("Check the log and choose a calibration"))
             self.again_button.setText(tr("Apply and Run Analysis"))
@@ -274,8 +293,8 @@ class AnswerForm(QFrame):
 
     @staticmethod
     def _shown_answer(option: str, value: str) -> str:
-        if option == "particle_shape":
-            return tr(SHAPE_LABELS.get(value, value))
+        if option in TRANSLATED_CHOICES:
+            return tr(CHOICES[option].get(value, value))
         return STANDARD_LABELS.get(value, value) if option == "standard" else value
 
     # -- the fields ---------------------------------------------------------------------------
@@ -285,9 +304,9 @@ class AnswerForm(QFrame):
         if option in CHOICES:
             choice = QComboBox(self)
             choice.addItem(tr(CHOOSE_TEXT), "")
-            for key in (SUPPORTED_STANDARDS if option == "standard" else SHAPE_LABELS):
+            for key in (SUPPORTED_STANDARDS if option == "standard" else CHOICES[option]):
                 shown = CHOICES[option].get(key, key)
-                choice.addItem(tr(shown) if option == "particle_shape" else shown, key)
+                choice.addItem(tr(shown) if option in TRANSLATED_CHOICES else shown, key)
             choice.setCurrentIndex(max(0, choice.findData(self.answers.get(option, ""))))
             choice.installEventFilter(_EnterRuns(self.runRequested.emit, choice))
             return choice, choice

@@ -67,6 +67,9 @@ ASSIGNMENT_HEADERS = ("phase", "hkl", "Δq")
 PEAK_LEGEND = "q, FWHM in Å⁻¹ · d in Å · L in nm (Scherrer, a lower bound)"
 """The units under the peak table, needed at every reading (OOP / IP / * are explained in their column's tooltip;
 that a cell's tooltip has its whole sentence and the saved report the full table: the Peaks title's tooltip)."""
+SIZE_NEXT = ("L is a lower bound: the instrument and the beam footprint widen every peak. Fit Peaks in a Window "
+             "(Analyze menu) removes both when you give the instrument's FWHM, the beam height and the sample length.")
+"""Under the peak table: what L leaves out, and where the crystallite size is measured without it."""
 EDGE_VERDICT = "at the end of the data: check"
 EDGE_NOTE = ("The peak lies within 1.5 widths of the end of the measured q range: its shape and position may be "
              "cut off. Look at I(q) before using it.")

@@ -19,8 +19,8 @@ import numpy as np
 from ....shared.numbers import format_number
 from ..domain import TRANSMISSION
 from ..domain.giwaxs import q_from_two_theta
-from .structure_text import NEXT_STRUCTURE, SEPARATOR, WORDS, fill, structure_values
-from ..domain.mesophase import CUBIC_NEEDS_FOUR
+from ....shared.mesophase_text import NEXT_STRUCTURE, SEPARATOR, WORDS, fill, structure_values
+from ....shared.mesophase import CUBIC_NEEDS_FOUR
 from ..domain.model_free import (
     AT_BOUND,
     BACKGROUND,
@@ -58,6 +58,7 @@ BOTH_VALUE = "{d} nm (peak of I at q* = {q} Å⁻¹); long period {long} nm from
 SPACING_TIP = ("2π/q* is a length the curve shows: a spacing when the peak comes from order between particles or "
                "layers. The Lorentz-corrected peak of I·q² gives the long period of stacked layers. The ± of one peak is "
                "half the bin width at q*; of several orders, their scatter about n·q₁.")
+STRUCTURE_TIP = SPACING_TIP + " The maxima at {ratios}: q = {positions} Å⁻¹."
 DOES_NOT_APPLY = "does not apply: the curve is made of the Bragg peaks of an ordered structure"
 FORM_FACTOR = ("{d} nm at q* = {q} Å⁻¹, where q·R_g = {qrg}: a peak of the shape of particles of similar size, "
                "not a spacing")
@@ -149,10 +150,14 @@ def _porod_row(result: ModelFree) -> Row:
 
 
 def _structure_row(ordered) -> Row:
-    """The spacing of the ordered structure the maxima are consistent with: ✓, or ! when another fits as well."""
+    """The spacing of the ordered structure the maxima are consistent with: ✓, or ! when another fits as well; the
+    tooltip gives the q of its maxima."""
     template, values, notes = structure_values(ordered)
     mark, step = (CHECK, NEXT_STRUCTURE) if ordered.also else (OK, "")
-    return Row("spacing", SPACING, mark, template, values, SPACING_TIP, next=step, notes=notes)
+    positions = ", ".join(f"{q:.4g}" for q in ordered.positions)
+    return Row("spacing", SPACING, mark, template, values, STRUCTURE_TIP, {"positions": positions,
+                                                                          "ratios": ordered.ratios()},
+               next=step, notes=notes)
 
 
 def _spacing_row(result: ModelFree) -> Row:

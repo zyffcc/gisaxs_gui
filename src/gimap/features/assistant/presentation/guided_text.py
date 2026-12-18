@@ -44,6 +44,7 @@ OPTION_FIELDS = {
     "calibration": ("Calibration file", "an image of a standard, or a .poni file"),
     "standard": ("Standard in that image", "agbh, lab6, ceo2 or lab6_ceo2"),
     "particle_shape": ("Particle shape (GISAXS)", ""),
+    "substrate": ("Substrate (GISAXS)", ""),
 }
 HALVES_DONE = "halves: "
 """How ``set_halves`` reports a success (``AnalyzeAutomation.set_halves``): ``halves: <side>``."""
@@ -230,7 +231,7 @@ def answerable(attention) -> list[dict]:
     return questions
 
 
-OPTIONAL_OPTIONS = frozenset({"critical_angle_deg", "particle_shape"})
+OPTIONAL_OPTIONS = frozenset({"critical_angle_deg", "particle_shape", "substrate"})
 """Values a run uses when given, without which its results still stand: their points are points to check (with
 the text shown), and their field is offered without asking."""
 

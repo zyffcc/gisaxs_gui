@@ -278,8 +278,8 @@ def test_the_results_panel_shows_the_fit_and_saves_it(galaxi_run, tmp_path: Path
     rows = {row.name: row for row in panel.findChild(GlanceCard).rows}
     assert rows["Model"].value == "random cylinder — Two models fit comparably well: treat R as tentative"
     assert rows["Model"].mark == "check" and "sphere (0.38)" in rows["Model"].tip
-    assert rows["Model"].tip.endswith("another run, on another computer or with another number of threads, may put a "
-                                      "different one first.")
+    assert rows["Model"].tip.endswith("another computer, or a slightly different angle or cut, may put a different "
+                                      "one first.")
     assert rows["R"].value.startswith("6.10 nm · random cylinder") and rows["Length scale 2π/q*"].mark == "ok"
     assert rows["Fit quality χ²ᵣ"].value == "1.22 — other models or values fit as well"  # good, but not unique
     assert rows["Fit quality χ²ᵣ"].mark == "ok"

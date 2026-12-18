@@ -118,6 +118,8 @@ class Structure:
     reason_values: dict = field(default_factory=dict)
     below: tuple[float, ...] = ()
     """Prominent maxima below the first reflection (Å⁻¹), not part of the structure (``structure``'s ``strengths``)."""
+    positions: tuple[float, ...] = ()
+    """The q (Å⁻¹) of the maxima matched, in the order of ``matched``."""
 
     @property
     def ok(self) -> bool:
@@ -153,7 +155,7 @@ class Structure:
                 "first_reflection": self.lattice.first, "a_A": self.a, "a_err_A": self.a_err,
                 "a_is": self.lattice.length, "not_seen": self.ratios(self.missing) if self.missing else "",
                 "also_consistent_with": [name for name, _unseen in self.also],
-                "maxima_below_inv_A": list(self.below)}
+                "maxima_below_inv_A": list(self.below), "positions_inv_A": list(self.positions)}
 
 
 def _match(lattice: Lattice, positions: Sequence[float], delta: float) -> Optional[tuple[dict, float, float]]:
@@ -230,7 +232,8 @@ def _named(positions: list[float], delta: float) -> Structure:
         unseen = _missing(other, seen)
         if 2 * len(unseen) <= len(seen):
             also.append((other.name, ":".join(other.label(m) for m in unseen)))
-    return Structure(lattice, q1, q1_err, tuple(sorted(matched)), _missing(lattice, matched), tuple(also))
+    return Structure(lattice, q1, q1_err, tuple(sorted(matched)), _missing(lattice, matched), tuple(also),
+                     positions=tuple(matched[m] for m in sorted(matched)))
 
 
 def _missing(lattice: Lattice, matched) -> tuple[int, ...]:

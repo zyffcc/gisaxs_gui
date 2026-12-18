@@ -26,6 +26,7 @@ from scipy.special import j1
 from . import envelope as env
 from . import sizes
 from . import dwba_sphere
+from .exact_complex import multiply, power, real_product  # not a * b, abs(a)**2: those repeat only to ±1 ulp on arm64
 
 CHUNK = 1_000_000
 """Elements of the largest temporary (B × nodes × q) evaluated at once."""
@@ -81,8 +82,8 @@ def upright_axial_amplitude(heights, coefficients, wave):
 
 
 def squared_modulus(amplitude):
-    """Squared amplitude without the layout-dependent complex absolute value and square root."""
-    return amplitude.real**2 + amplitude.imag**2
+    """Squared amplitude without the layout-dependent complex absolute value and square root (``exact_complex``)."""
+    return power(amplitude)
 
 
 def upright_height_coherence(law, height, spread, geometry):
@@ -124,7 +125,7 @@ def _sphere_envelope(q, radii, weights, terms):
                 if m == k:
                     total = total + abs(c_k) ** 2 * pair
                 else:
-                    total = total + 2.0 * np.real(c_k * np.conj(c_m) * np.exp(-1j * (qz_k - qz_m) * r)) * pair
+                    total = total + 2.0 * real_product(c_k * np.conj(c_m), np.exp(-1j * (qz_k - qz_m) * r)) * pair
         p_out[rows, cols] = np.einsum("bn,bnq->bq", v2, total) / v2.sum(axis=1)[:, None]
     return p_out
 
@@ -159,11 +160,12 @@ def sphere(q, radii, weights, terms, coherent=False, envelope=False):
             continue
         amplitude = 0j
         for c, qz in terms:
-            amplitude = amplitude + c * sphere_amplitude(np.hypot(qq, qz)[None, None, :] * r) * np.exp(-1j * qz * r)
-        p_out[rows, cols] = np.einsum("bn,bnq->bq", v2, np.abs(amplitude) ** 2) / norm[:, None]
+            amplitude = amplitude + multiply(c * sphere_amplitude(np.hypot(qq, qz)[None, None, :] * r),
+                                             np.exp(-1j * qz * r))
+        p_out[rows, cols] = np.einsum("bn,bnq->bq", v2, power(amplitude)) / norm[:, None]
         if coherent:
             mean = np.einsum("bn,bnq->bq", n * radii[rows] ** 3, amplitude)
-            c_out[rows, cols] = np.abs(mean) ** 2 / norm[:, None]
+            c_out[rows, cols] = power(mean) / norm[:, None]
     return p_out, c_out
 
 

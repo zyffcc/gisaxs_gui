@@ -115,6 +115,24 @@ def test_a_run_without_the_shape_asks_for_it_when_the_model_is_open() -> None:
     assert OPTION_FLAGS["particle_shape"] == "--shape sphere|upright-cylinder"
 
 
+def test_a_radius_the_cut_leaves_undetermined_asks_for_the_shape() -> None:
+    """A row that reads "not determined" (an interval not calibrated at this q_z·R, the network's composition) is a
+    point to check with the way forward under it: give the shape, which the answer field then offers."""
+    report, _fitter = _run([_row(1, "sphere", 1.0, flags=["qzR_cov:R_1"])])
+    point, = [item for item in report["needs_attention"] if item["item"] == "values"]
+    assert point["why"].startswith("R: not determined by this cut alone.")
+    assert point["option"] == "particle_shape" and point["hint"].startswith("If you know the particle shape")
+    apply_language("zh")
+    try:
+        from src.gimap.features.assistant.presentation.guided_words import words
+        assert words(point["why"]).startswith("R：仅凭这条切线无法确定。")
+    finally:
+        apply_language(DEFAULT_LANGUAGE)
+    from src.gimap.features.assistant.application.gisaxs_choice import open_radii
+    solution = report["gisaxs"]["fit"]["solutions"][0]
+    assert open_radii(solution, {"shape": "sphere", "substrate_level": 3}) == []  # said with its error instead
+
+
 def test_each_point_to_check_says_its_next_step_where_it_can_be_read(qt_application) -> None:
     """The way forward is under the point, not only in a tooltip that a person may never open."""
     from src.gimap.features.assistant.presentation.guided_glance import ToCheck

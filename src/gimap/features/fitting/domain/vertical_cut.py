@@ -36,6 +36,7 @@ import numpy as np
 
 from . import model_library
 from .cut_model import sizes
+from .cut_model.exact_complex import multiply  # not a * b, abs(a)**2: those repeat only to ±1 ulp on arm64
 from .cut_model.shapes import disc_amplitude, sphere_amplitude, squared_modulus, upright_axial_amplitude
 from .cut_model.structure import paracrystal
 
@@ -139,10 +140,10 @@ def sphere_averages(q_parallel: float, coefficients, wave, law: str, radius: flo
         amplitude = 0j
         for c, q_z in zip(coefficients[:, cols], wave[:, cols]):
             x = np.hypot(q_parallel, q_z)[None, :] * radii[:, None]
-            amplitude = amplitude + c[None, :] * sphere_amplitude(x) * np.exp(-1j * q_z[None, :] * radii[:, None])
-        form[cols] = v2 @ (np.abs(amplitude) ** 2) / norm
+            amplitude = amplitude + multiply(c[None, :] * sphere_amplitude(x), np.exp(-1j * q_z[None, :] * radii[:, None]))
+        form[cols] = v2 @ squared_modulus(amplitude) / norm
         if coherent:
-            coh[cols] = np.abs((weights * radii**3) @ amplitude) ** 2 / norm
+            coh[cols] = squared_modulus((weights * radii**3) @ amplitude) / norm
     return form, coh
 
 

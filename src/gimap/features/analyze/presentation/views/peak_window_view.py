@@ -93,7 +93,8 @@ class PeakWindowView:
         self.peak_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.peak_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.peak_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.peak_table.horizontalHeader().setStretchLastSection(True)
+        self.peak_table.horizontalHeader().setSectionResizeMode(len(PEAK_COLUMNS) - 1, QHeaderView.Stretch)
+        self.peak_table.setWordWrap(True)  # the Note column: its whole text, wrapped
         self.peak_table.setMinimumHeight(110)
         right.addWidget(self.peak_table, 2)
         self.details_label = QLabel(self)

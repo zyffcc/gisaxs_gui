@@ -35,7 +35,7 @@ class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMi
         current = self.view_model.state.profile_name
         with QSignalBlocker(self.profile_combo):
             self.profile_combo.clear()
-            self.profile_combo.addItem(AUTO_PROFILE_TEXT, None)
+            self.profile_combo.addItem(tr(AUTO_PROFILE_TEXT), None)  # refilled after the window was translated
             for name in self.view_model.profile_names():
                 self.profile_combo.addItem(name, name)
             index = self.profile_combo.findData(current) if current else 0

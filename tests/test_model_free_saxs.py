@@ -121,6 +121,9 @@ def test_a_curve_of_bragg_orders_says_guinier_and_porod_do_not_apply():
     for key in ("rg", "porod"):
         assert row_text(rows[key]).startswith("does not apply: ") and not rows[key].next
     assert row_text(rows["spacing"]).startswith("d = 5.8") and "3 orders at 1:2:3" in row_text(rows["spacing"])
+    tip = rows["spacing"].tip.format(**rows["spacing"].tip_values)  # where the orders are
+    positions = [float(text) for text in tip.split("q = ")[1].split(" Å⁻¹")[0].split(", ")]
+    assert positions == pytest.approx([0.1076, 0.2152, 0.3228], abs=0.001) and "The maxima at 1:2:3" in tip
     assert "counts/pixel·Å⁻³" in row_text(rows["invariant"])
 
 

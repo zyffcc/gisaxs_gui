@@ -22,8 +22,9 @@ TRANSMISSION_ATTENTION = (
     "fitted."
 )
 TRANSMISSION_HINT = (
-    "If it is a calibrant, use it in Tools ▸ Geometry Calibration. If it is a grazing-incidence frame, give αi or "
-    "the technique and run again."
+    "If it is a calibrant, use it in Tools ▸ Geometry Calibration. If it is a sample measured in transmission, "
+    "choose SAXS above the image: Results then gives its numbers without a model. If it is a grazing-incidence "
+    "frame, give αi and run again."
 )
 NO_FIT = "the frame is a transmission frame of a calibrant or powder, not a GISAXS sample"
 

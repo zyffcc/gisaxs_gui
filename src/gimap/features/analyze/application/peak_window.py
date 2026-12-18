@@ -19,7 +19,7 @@ from src.gimap.shared.crystallite_size import DEFAULT_SHAPE_FACTOR, Footprint
 from src.gimap.shared.version import SOFTWARE
 
 from ..domain import GISAXS, q_from_two_theta
-from ..domain.mesophase import ATOMIC, FEW_MAXIMA, Structure, structure
+from ....shared.mesophase import ATOMIC, FEW_MAXIMA, Structure, structure
 from ..domain.peak_fit import PSEUDO_VOIGT
 from ..domain.peak_window import (
     AS_WIDE,
@@ -44,7 +44,7 @@ from .peak_window_footprint import (
     peak_size,
 )
 from .ports import CurveWriter
-from .structure_text import structure_text
+from ....shared.mesophase_text import IN_PLANE, structure_text
 from .standard_curves import read_standard_curve
 
 HALO_MIN_FWHM = 0.25
@@ -122,17 +122,43 @@ def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
 
 SEED_SIGNIFICANCE = 5.0
 """A starting peak stands at least this many σ above the envelope of the curve."""
-SEED_SHARE = 0.03
-"""… and at least this share of the most prominent peak of the window (the rest: click to add)."""
+SEED_SHARE = 0.01
+"""… and at least this share of the most prominent peak of the window (the rest: click to add). The weak higher
+reflections of an ordered film (the √3 of cylinders, the fifth order of silver behenate) are 1–2 % of its first."""
+
+
+def default_window(curve: WindowCurve) -> Optional[tuple[float, float]]:
+    """The window a curve opens with: all of it; on a cut along qy, qy > 0 from the first minimum beyond the central
+    peak, whose specular reflection and beam tail are no peaks of the window (None: no points)."""
+    from scipy.ndimage import gaussian_filter1d
+
+    good = np.isfinite(curve.q) & np.isfinite(curve.intensity) & ((curve.q > 0) if curve.lateral else True)
+    order = np.argsort(curve.q[good])
+    q, y = curve.q[good][order], curve.intensity[good][order]
+    if not q.size:
+        return None
+    if not curve.lateral or q.size < 7:
+        return float(q[0]), float(q[-1])
+    smooth = gaussian_filter1d(y, max(2.0, q.size / 60.0))
+    rising = np.flatnonzero(np.diff(smooth) > 0)
+    start = int(rising[0]) if rising.size and rising[0] < q.size - 7 else 0
+    return float(q[start]), float(q[-1])
+
+
+SEED_SEPARATION = 0.5
+"""A maximum closer than this × the FWHM of a more prominent one (and at least ``SEED_MIN_BINS``) is its flank, not a
+peak of its own; half the FWHM, as for peaks that are not resolved, keeps real doublets."""
+SEED_MIN_BINS = 3
 
 
 def find_seeds(curve: WindowCurve, window: tuple[float, float], *, max_peaks: int = 8) -> tuple[float, ...]:
     """Starting peaks in ``window``: the local maxima of the curve above its lower envelope (a grey opening over a
     twelfth of the window's points, smoothed) by ``SEED_SIGNIFICANCE`` σ and by ``SEED_SHARE`` of the most
-    prominent, the ``max_peaks`` most prominent of them, by q. The envelope follows a broad halo, so peaks on it
-    are found as well as peaks on a flat background."""
+    prominent and not on the flank of a more prominent one (``SEED_SEPARATION``), the ``max_peaks`` most prominent
+    of them, by q. The envelope follows a broad halo, so peaks on it are found as well as peaks on a flat
+    background."""
     from scipy.ndimage import gaussian_filter1d, grey_opening
-    from scipy.signal import find_peaks as local_maxima
+    from scipy.signal import find_peaks as local_maxima, peak_widths
 
     low, high = sorted(float(value) for value in window)
     good = np.isfinite(curve.q) & np.isfinite(curve.intensity) & (curve.q >= low) & (curve.q <= high)
@@ -153,8 +179,15 @@ def find_seeds(curve: WindowCurve, window: tuple[float, float], *, max_peaks: in
     prominence = properties["prominences"]
     keep = prominence >= SEED_SHARE * prominence.max()
     found, prominence = found[keep], prominence[keep]
-    best = found[np.argsort(prominence)[::-1][:max_peaks]]
-    return tuple(sorted(float(x[index]) for index in best))
+    widths = peak_widths(net, found, rel_height=0.5)[0]  # in points
+    best: list[tuple[int, float]] = []
+    for order in np.argsort(prominence)[::-1]:  # the most prominent first; a flank of a kept one is left out
+        index, width = int(found[order]), float(widths[order])
+        if all(abs(index - other) > max(SEED_MIN_BINS, SEED_SEPARATION * other_width) for other, other_width in best):
+            best.append((index, width))
+        if len(best) == max_peaks:
+            break
+    return tuple(sorted(float(x[index]) for index, _width in best))
 
 
 @dataclass(frozen=True)
@@ -224,10 +257,6 @@ class PeakRow:
     broadening: float = 0.0
     """The FWHM the footprint and the instrument add at this peak (Å⁻¹, as a Gaussian); 0 without a footprint."""
 
-
-IN_PLANE = ("a cut along qy holds the in-plane spacings only: standing cylinders give 1:√3:2; standing lamellae and "
-            "lying cylinders both give 1:2:3 (lying cylinders also have peaks off the Yoneda band); lamellae parallel "
-            "to the substrate give none along qy")
 
 
 @dataclass(frozen=True)
@@ -380,6 +409,14 @@ def table_rows(result: WindowResult) -> list[list[Any]]:
     return rows
 
 
+STATISTICAL = "± are statistical only: the calibration (distance, λ) moves every q and d alike"
+"""What the errors of a window fit include, and what they leave out."""
+SCATTERED_CHI2 = 10.0
+"""χ²ᵣ above which the scatter about the fit, not the σ of the points, makes the errors (``SCATTERED``)."""
+SCATTERED = ("χ²ᵣ = {chi2}: the points scatter about the fit far more than their σ (another peak shape, a missing peak, "
+             "a sloping background); the ± are scaled by √χ²ᵣ, and how much the values move with the window says more")
+
+
 def table_comments(result: WindowResult) -> list[str]:
     fit, setup = result.fit, result.setup
     lines = [
@@ -388,8 +425,11 @@ def table_comments(result: WindowResult) -> list[str]:
         f"model: {SHAPE_WORDS.get(setup.profile, setup.profile)} peaks + halo: {HALO_WORDS[setup.halo]} + straight "
         "background; weighted least squares, errors scaled by sqrt(chi2_red) when it is above 1",
         f"chi2_red: {fit.chi2_red:.4g}",
+        STATISTICAL,
         _scherrer_line(setup, result),
     ]
+    if fit.chi2_red > SCATTERED_CHI2:
+        lines.append(SCATTERED.format(chi2=f"{fit.chi2_red:.3g}"))
     if setup.halo == HALO_REFERENCE and setup.amorphous is not None:
         lines.append(f"amorphous curve: {setup.amorphous.source}")
     if fit.halo is not None:
@@ -531,6 +571,6 @@ __all__ = [
     "AmorphousCurve", "HALO_MIN_FWHM", "HALO_WORDS", "NO_CURVES", "NO_WINDOW_CURVE", "PeakRow", "SHAPE_WORDS",
     "TABLE_COLUMNS", "WINDOW_KEY", "WindowCurve", "WindowResult", "WindowSetup", "XC_MEANING", "clean",
     "clean_start", "curve_named", "no_peak_note",
-    "find_seeds", "fit_peaks_in_window", "read_amorphous_curve", "table_comments", "table_rows", "window_comments",
+    "SCATTERED", "SCATTERED_CHI2", "SEED_MIN_BINS", "SEED_SEPARATION", "STATISTICAL", "default_window", "find_seeds", "fit_peaks_in_window", "read_amorphous_curve", "table_comments", "table_rows", "window_comments",
     "window_curve_of", "window_curves", "window_fit_curve", "window_row", "write_window_table",
 ]

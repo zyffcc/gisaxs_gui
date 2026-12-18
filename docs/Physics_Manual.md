@@ -2555,7 +2555,14 @@ w_h runs from max(halo_min_fwhm, 3 × the widest
 starting peak width, 4 point steps) to twice the window, with halo_min_fwhm = 0.25 Å⁻¹ by default (the amorphous halo
 of a polymer or a glass is about 0.3–0.6 Å⁻¹ wide). With a halo, b_lo and b_hi are ≥ 0: a broad halo and a background
 that falls below zero would otherwise trade off. The starting widths and areas of the peaks are measured on the curve
-above its lower envelope (a grey opening, smoothed), which follows a halo. A Gaussian halo is started at the window's
+above its lower envelope (a grey opening, smoothed), which follows a halo. The errors are statistical (σ of the points, scaled by √χ²ᵣ above 1);
+the calibration (distance, λ) moves every q and d alike and is not in them. Above χ²ᵣ = 10 the dialog and the table
+say that the scatter about the fit, not σ, makes the errors. **Find Peaks** starts a peak on every local
+maximum that stands at least 5σ above the envelope and at least 1 % as prominent as the most prominent one (the
+weak higher reflections of an ordered film are 1–2 % of its first), the 8 most prominent of them; a maximum closer
+to a more prominent one than half its FWHM (and at least 3 bins) is its flank and gets none. On a cut along q_y
+the window opens at the first minimum of the smoothed curve beyond q_y = 0, past the specular reflection and the beam
+tail. A Gaussian halo is started at the window's
 centre, quarter and three quarters, and the lowest χ² is kept. In a batch a frame can start from the last frame
 whose fit was clean: fitted, Xc determined, and no peak at a limit of its width or position or below 3 × its error.
 When the fit from that start is not clean, the frame is also fitted afresh and the clean fit, else the one of lower
@@ -2724,6 +2731,17 @@ is within 10 % of the true distance in 1 of 10 cuts with interference, and a max
 cuts without interference. D* is therefore a result of its own, and the fit of section 8.5 takes no start from it. The
 records keep its value under the key `spacing.distance_nm`.
 
+**Ordered films.** The same maxima — at least 10 bins from q_y = 0, without the flags spike, broad or fit_failed, each
+position known to half a bin — are compared with the reflection ratios of section 6.12 (lamellae, hexagonally packed
+cylinders, BCC, FCC, gyroid). When one structure explains them (the rules of 6.12, without the strength cut), the
+decision `ordered structure` names it with its lattice length, and no particle model is fitted: Bragg reflections of
+a lattice are not the form factor of particles with a short-range structure factor (section 8.5). Fit Peaks in a Window
+(section 7.14) fits the reflections. A particle shape given for the run (section 8.5) fits the cut all the same. A cut
+along q_y holds only in-plane spacings: standing cylinders give 1:√3:2, standing lamellae and lying cylinders 1:2:3,
+lamellae parallel to the substrate none (their peaks lie along q_z). The correlation peak of particles is broader than 0.15 q and is not judged.
+On a synthetic frame of standing cylinders (centre distance 30.0 nm) the structure is named from
+the 1, √3 and √7 reflections, with 30.003 ± 0.067 nm. On the public GALAXI frame of Ag particles no structure is named.
+
 Implementation: `src/gimap/features/assistant/domain/gisaxs_cut.py`, `src/gimap/features/assistant/application/gisaxs_tools.py`
 
 ### 8.5 The model fit and how the solution is chosen
@@ -2833,7 +2851,9 @@ Further rules of the report (`gisaxs_choice.py`):
   radii lay within 17 %, 21 % and 23 % of the truth at q₊R 1.7–2.3, 2.3–3.5 and above (median errors 4.0 %, 6.7 %
   and 7.0 %), while their 68 % intervals held the truth in 36 %, 48 % and 53 %. A 68 % interval wider than ±23 % of
   the radius is the larger error, and the row gives it instead (*68 % interval 3.0–10.4 nm*). The flag's sentence is a
-  *fit caveat* under *Decisions*.
+  *fit caveat* under *Decisions*; a radius that is *not determined* is also a point to check under *Needs attention*
+  (**values**), which asks for the particle shape (below level 3, with the shape given, for a fit at level 3 in
+  Fitting).
 - D ≥ 250 nm in the reported solution: there is no interparticle correlation in the q range, and the curve does not
   determine D.
 - On the Results tab, the D of a population whose R is not determined (competing values of the same model, a bound,
@@ -2858,13 +2878,13 @@ population of each solution: rank, model, χ²ᵣ (`chi2`; a `#` line gives the 
 
 **GALAXI.** On the public GALAXI frame (α_i = 0.463°, `galaxi_bornagain.poni`; the worked example of User Manual
 section 10.7) Predict parameters at level 3 finds several solutions that fit about equally well; which of them come
-first, and whether the compositions are weighed by evidence or by BIC, depends on the computer and the number of
-threads (User Manual, chapter 13; stability above). In one run the leading model (probability 0.64) is an upright
-cylinder with a negligible share of the intensity plus spheres with a paracrystal: R 25.0 nm [23.5, 26.7], D about
-380 nm, χ²ᵣ 1.008. A second model, a sphere with a paracrystal plus a sphere (0.36), is listed under **model**; one of
-its solutions (χ²ᵣ 1.114) puts the two populations at R 2.7 and 5.3 nm. The interval of the 25 nm radius is not
-calibrated at its q₊R (`qzR_cov`), and the Results tab gives this R and its D as *not determined*: the curve does not
-decide the sphere radius. Two populations can describe the cut's broad log-normal sizes and its low-q rise. The sample's particles are spheres (BornAgain's model, section 9.10); a fit with a sphere in Model and the
+first, and whether the compositions are weighed by evidence or by BIC, depends on the computer (User Manual,
+chapter 13; stability below). On a Mac with Apple silicon the leading model (probability 0.86) is an upright cylinder
+with a negligible share of the intensity plus spheres with a paracrystal; its three solutions put the spheres at
+R 25.0–26.1 nm with D 380–720 nm and χ²ᵣ 1.007–1.047. The second model, a sphere with a paracrystal plus a sphere
+(0.14), puts the two populations at R 2.7 and 5.3 nm (χ²ᵣ 1.114). The interval of the 26 nm radius is not calibrated
+at its q₊R (`qzR_cov`): the Results tab gives this R and its D as *not determined*, and *Needs attention* asks for the
+particle shape (**values**). The curve does not decide the sphere radius. Two populations can describe the cut's broad log-normal sizes and its low-q rise. The sample's particles are spheres (BornAgain's model, section 9.10); a fit with a sphere in Model and the
 particles of Model as the composition describes them (section 9.13). The choice of model is the user's: the automatic
 analysis describes the cut and gives Fitting a start.
 
@@ -2873,8 +2893,7 @@ analysis describes the cut and gives Fitting a start.
 about 100 log-spaced points, and four seeds of the network, each run on one thread. The length scale 2π/q* is 55.6 nm
 in every run. The population that scatters most is a sphere population in every run. Its R is 5.3–6.6 nm in 7 runs
 (the frame's model has spheres of R = 5.75 nm with a broad log-normal spread, section 9.10), 7.4–9.4 nm in 5 and
-17–52 nm in 4; which solution comes first changes with α_i changed by 0.3 %, with another seed and with the number of
-threads, and the Results tab gives this R as *not determined* in every run. Where that population has a paracrystal
+17–52 nm in 4; which solution comes first changes with α_i changed by 0.3 % and with another seed, and the Results tab gives this R as *not determined* in every run. Where that population has a paracrystal
 (3 runs), its D, 268–616 nm against the model's 53.6 nm, is *not determined* as well (rule above). In two runs a
 second sphere population of R 2.7 nm with D 17 nm takes 34–38 % of the intensity and is shown with its values: two
 populations can describe one broad size distribution, which is why the model row is tentative in every run. A
@@ -6105,7 +6124,10 @@ or of the saved settings. Research run records state their seed policy; not ever
 
 The 1D Predict request and summary also record the SHA-256 of the network's record, which names the SHA-256 of the
 weights, checked when they are loaded. The request keeps the normalised options and states the seed policy:
-Predict parameters uses a fixed seed (0), so a run repeats with the same curve, settings and network.
+Predict parameters uses a fixed seed (0), so a run repeats with the same curve, settings and network on the same
+computer, on any number of threads. The model's complex products and squared moduli are formed from real products in a fixed order: NumPy's
+own complex product rounds its last digit differently on arm64 depending on where the arrays lie in memory, which
+on a cut with nearly equal solutions could change the solution that comes first.
 
 ### 14.9 What the records do not yet contain
 

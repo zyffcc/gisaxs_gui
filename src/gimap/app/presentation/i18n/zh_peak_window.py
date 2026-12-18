@@ -61,8 +61,18 @@ PEAK_WINDOW_ZH = {
     "The sample's length along the beam: the footprint ends there (the sample centred on the beam). "
     "Either value alone is enough: the length alone when the beam lights the whole sample":
         "样品沿光束方向的长度：足迹到此为止（假定样品居中于光束）。只给其中一个也可以：光束照亮整个样品时只给长度",
-    "Footprint removed: {length} mm lit at αi = {alpha}°; each FWHM is the peak's own":
-        "已去除光斑足迹：αi = {alpha}° 时照亮 {length} mm；每个半高宽是峰本身的",
+    "Footprint removed: {length} mm lit at αi = {alpha}°; the FWHM in the table are the peaks' own, without the "
+    "footprint's broadening":
+        "已去除光斑足迹：αi = {alpha}° 时照亮 {length} mm；表中的半高宽是峰本身的，不含足迹造成的展宽",
+    "≥: a lower bound. The width the instrument adds is not removed: give Instrument FWHM (from a standard) under "
+    "Crystallite size.":
+        "≥：下限。仪器带来的展宽没有扣除：请在“晶粒尺寸（Scherrer）”下给出仪器半高宽（由标样得到）。",
+    "± are statistical only: the calibration (distance, λ) moves every q and d alike":
+        "± 只含统计误差：标定（距离、λ）会使所有 q 和 d 一起移动",
+    "χ²ᵣ = {chi2}: the points scatter about the fit far more than their σ (another peak shape, a missing peak, a "
+    "sloping background); the ± are scaled by √χ²ᵣ, and how much the values move with the window says more":
+        "χ²ᵣ = {chi2}：数据点围绕拟合的离散远大于它们的 σ（峰形不同、少了一个峰、背景倾斜）；± 已乘以 √χ²ᵣ，"
+        "改变窗口时数值变化多少更能说明问题",
     "the footprint is not removed: {why}": "未去除光斑足迹：{why}",
     "the footprint removed at each frame's αi": "按每一帧的 αi 去除光斑足迹",
     "Peak positions: {text}": "峰位：{text}",
@@ -70,11 +80,6 @@ PEAK_WINDOW_ZH = {
     "Lateral coherence length L∥ = 2πK / FWHM along qy: the in-plane extent of ordered domains (a lower bound "
     "without the instrument's width along qy)":
         "横向相干长度 L∥ = 2πK / 沿 qy 的半高宽：有序畴在面内的尺度（不给沿 qy 的仪器展宽时是下限）",
-    "a cut along qy holds the in-plane spacings only: standing cylinders give 1:√3:2; standing lamellae and lying "
-    "cylinders both give 1:2:3 (lying cylinders also have peaks off the Yoneda band); lamellae parallel to the "
-    "substrate give none along qy":
-        "沿 qy 的切线只含面内间距：竖立的柱给出 1:√3:2；竖立的层状结构和平躺的柱都给出 1:2:3（平躺的柱在 Yoneda 带之外"
-        "还有峰）；平行于基底的层状结构沿 qy 没有峰",
     "a cut along qy, which the footprint along the beam hardly broadens": "沿 qy 的切线，光束方向的足迹几乎不使它变宽",
     "Lit: {length} mm of the sample along the beam at αi = {alpha}° ({how})":
         "照亮：αi = {alpha}° 时沿光束照亮样品 {length} mm（{how}）",
