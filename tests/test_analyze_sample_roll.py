@@ -53,14 +53,14 @@ def test_measure_roll_on_worker_and_round_trip(page, monkeypatch, tmp_path):
     assert page.tasks.wait(10)
     page._use_incidence(.075)
     assert page.tasks.wait(10)
-    page.roll_step_button.click()
+    page.show_step("geometry")
     page.measure_roll_button.click()
     assert page.tasks.wait(10)
     model = page.view_model
     current = model.state.analysis
     assert current.geometry.sample_roll_deg == result.deg
     assert "1.24 ± 0.10°" in page.roll_estimate_label.text()
-    assert page.roll_step_button.text() == "ψ 1.24°"
+    assert "ψ 1.24°" in page.step_rail.detail("geometry")  # said where it is set: no ψ in the command bar
     assert "ψ = 1.24°" in page.summary_label.text()
     assert "αi = 0.500°" in page.summary_label.text()
     assert "0.500 ± 0.012°" in page.incidence_spin.toolTip()
@@ -290,9 +290,10 @@ def test_measure_from_frame_applies_only_a_psi_beyond_three_sigma(page, monkeypa
     """As the automatic analysis: a ψ within 3σ of 0° is shown with its error but not applied (invented values)."""
     weak = RollMeasurement(RollEstimate(.43, .3), RollEstimate(.43, .3), .43, .3, "combined", "specular rod")
     monkeypatch.setattr(sample_roll, "measure_frame_angles", lambda *args, **kwargs: (weak, _incidence()))
-    page.roll_step_button.click()
+    page.show_step("geometry")
     page.measure_roll_button.click()
     assert page.tasks.wait(10)
     assert page.view_model.state.analysis.geometry.sample_roll_deg == 0
+    assert "ψ" not in page.step_rail.detail("geometry")  # not applied: the subtitle names no roll
     text = page.roll_estimate_label.text()
     assert "0.43 ± 0.30°" in text and "Within 3σ of 0°: not applied. Enter ψ to use it." in text

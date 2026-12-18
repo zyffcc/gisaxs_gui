@@ -180,7 +180,7 @@ def test_real_workspace_import_preview_then_model_setup(monkeypatch, tmp_path):
     monkeypatch.setattr(workspace_imports.CurveImportDialog, "exec_", confirm)
     monkeypatch.setattr(workspace_imports.QFileDialog, "getOpenFileNames", lambda *_a, **_kw: ([str(path)], ""))
     try:
-        workspace.fit_page.import_curves_button.click()
+        workspace.fit_page.import_curves_action.trigger()
         series = workspace.series_page
         _loaded(series)
         assert workspace.context_stack.currentWidget() is series

@@ -118,17 +118,18 @@ class FitPageView(FitStepsView):
         self.open_button.setObjectName("fitOpenButton")
         self.open_button.setText("Open Curve…")
         self.open_button.setPopupMode(QToolButton.MenuButtonPopup)
-        self.open_button.setToolTip("Open one curve with q and intensity (optional σ), or send a cut from Analyze")
+        self.open_button.setToolTip("Open one or more curve files with q and intensity (optional σ); several open as a "
+                                    "batch. Or send a cut from Analyze")
         open_menu = QMenu(self.open_button)
+        self.import_curves_action = open_menu.addAction("Import Curves…")
+        self.import_curves_action.setToolTip(
+            "Batch fit selected TXT/DAT files or NXcanSAS .h5 files: preview q I sigma or shared-q columns q I1 I2 …")
         self.open_saved_fit_action = open_menu.addAction("Open Saved Fit…")
         self.load_model_action = QAction("Load Model…", page)
         self.load_model_action.setToolTip("A model saved from Fitting (JSON), for this curve")
         open_menu.addAction(self.load_model_action)
+        open_menu.setToolTipsVisible(True)
         self.open_button.setMenu(open_menu)
-        self.import_curves_button = QPushButton("Import Curves…", bar)
-        self.import_curves_button.setObjectName("fitImportCurvesButton")
-        self.import_curves_button.setToolTip(
-            "Batch fit selected TXT/DAT files or NXcanSAS .h5 files: preview q I sigma or shared-q columns q I1 I2 …")
         self.undo_button = QToolButton(bar)
         self.undo_button.setObjectName("fitUndoButton")
         self.undo_button.setText("Undo")
@@ -170,7 +171,7 @@ class FitPageView(FitStepsView):
         self.export_solutions_action.setEnabled(False)
         export_menu.setToolTipsVisible(True)
         self.export_button.setMenu(export_menu)
-        for widget in (self.open_button, self.import_curves_button, self.undo_button, self.redo_button):
+        for widget in (self.open_button, self.undo_button, self.redo_button):
             row.addWidget(widget)
         row.addWidget(_separator(bar))
         row.addWidget(self.curve_chip, 1)

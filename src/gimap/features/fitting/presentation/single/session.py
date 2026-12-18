@@ -63,6 +63,8 @@ class Solution:
     flags: tuple = ()
     points: tuple = ()
     """Predict parameters: (fitted, given, below the network's q window, unusable) — the points its χ²ᵣ is of."""
+    q_min: Optional[float] = None
+    """Predict parameters: the lowest q it fitted (nm⁻¹), when it left points below the network's q window."""
     tried: Optional[int] = None
     """Predict parameters: how many compositions were given to try (1: the particles in Model); None: a choice."""
     composition: str = ""

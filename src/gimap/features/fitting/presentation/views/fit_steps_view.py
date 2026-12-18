@@ -116,7 +116,7 @@ class FitStepsView:
         opening.addWidget(self.open_folder_step_button)
         opening.addStretch(1)
         layout.addLayout(opening)
-        self.open_hint = muted("Drag one curve here, or use Import Curves… for several files. "
+        self.open_hint = muted("Open or drag one curve here; several files open as a batch. "
                                "A curve needs q and intensity. Uncertainty σ is optional.", page)
         layout.addWidget(self.open_hint)
         self.change_unit_button = QPushButton("Change q unit…", page)

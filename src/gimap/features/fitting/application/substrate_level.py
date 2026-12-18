@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 import math
-from typing import Optional
+from typing import Mapping, Optional
 
 from ..domain.fit_model import FitModel, grazing
 from ..domain.substrates import CUSTOM, ENERGY_RANGE_KEV, HC_KEV_NM, MATERIALS, Substrate
@@ -96,5 +96,45 @@ def batch_geometry(cut: dict) -> dict:
     return dict(grazing=g, substrate=support.to_dict(), qz=geometry.qz_born, qz_minus=geometry.k_i - geometry.k_f)
 
 
-__all__ = ["CUSTOM", "ENERGY_RANGE_KEV", "HC_KEV_NM", "LEVELS", "Level", "MATERIALS", "SUBSTRATE_CHOICES", "Substrate",
-           "batch_geometry", "level", "prediction_model", "with_substrate"]
+CUT_KEYS = (("alpha_i_deg", "alpha_i", 90.0), ("alpha_f_deg", "alpha_f", 90.0), ("wavelength_nm", "wavelength", math.inf))
+"""A record's key, Model's field and the value it must stay below: the geometry Analyze records with a horizontal cut."""
+
+
+def recorded_cut_geometry(observation: Optional[Mapping]) -> Optional[dict]:
+    """αi and αf (°) and λ (nm) of a horizontal GISAXS cut, as Analyze recorded them with it; ``None`` unless all
+    three are there and positive (a transmission curve, a vertical cut, a cut made without αi, an older record)."""
+    if not isinstance(observation, Mapping) or observation.get("source") != "native_detector_columns":
+        return None
+    if observation.get("cut", "horizontal") != "horizontal":
+        return None
+    values = {}
+    for key, name, limit in CUT_KEYS:
+        value = observation.get(key)
+        if type(value) not in (float, int) or not (math.isfinite(value) and 0 < value < limit):
+            return None
+        values[name] = float(value)
+    return values
+
+
+def cut_geometry_of(model: FitModel) -> dict:
+    """Model's αi, αf (°) and λ (nm)."""
+    return {name: float(model.globals[name].value) for _key, name, _limit in CUT_KEYS}
+
+
+def same_geometry(first: Optional[Mapping], second: Optional[Mapping]) -> bool:
+    if not first or not second:
+        return False
+    return all(math.isclose(float(first[name]), float(second[name]), rel_tol=1e-9, abs_tol=1e-12)
+               for _key, name, _limit in CUT_KEYS)
+
+
+def with_cut_geometry(model: FitModel, geometry: Mapping) -> FitModel:
+    """Model with the cut's αi, αf and λ; its substrate and every other parameter kept (``prediction_model``)."""
+    support = None if model.substrate is None else model.substrate.to_dict()
+    return prediction_model(model, {"grazing": {name: float(geometry[name]) for _key, name, _limit in CUT_KEYS},
+                                    "substrate": support})
+
+
+__all__ = ["CUSTOM", "CUT_KEYS", "ENERGY_RANGE_KEV", "HC_KEV_NM", "LEVELS", "Level", "MATERIALS", "SUBSTRATE_CHOICES",
+           "Substrate", "batch_geometry", "cut_geometry_of", "level", "prediction_model", "recorded_cut_geometry",
+           "same_geometry", "with_cut_geometry", "with_substrate"]

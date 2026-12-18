@@ -177,7 +177,7 @@ class FitRunMixin:
         if method in ("local", "global"):
             self.tie_tail_before_fit(data)  # generic beam-tail ranges: set from this curve, in Model (tail_ranges.py)
         self._stop_event.clear()
-        self._running = self._last_method = method
+        self._running = method
         self._busy(True)
         budget = self.budget_spin.value() or None
         model = self.session.model

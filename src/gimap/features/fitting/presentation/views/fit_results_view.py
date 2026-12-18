@@ -1,7 +1,7 @@
 """The Results step of the single-curve page (static layout; behaviour in ``single/results.py``,
 ``single/predict.py`` and ``single/result_actions.py``).
 
-From the top: how good the fit is; what to do next (Refine these values, Fit again, every curve of the folder);
+From the top: how good the fit is; what to do next (Refine these values, every curve of the folder);
 what the fit did by itself (values at an edge it resolved); what is still to know; the values — select some to fix
 or free them, or to change their range in Model — then the folds: other solutions or compositions, the constraints
 and ranges used. Saving and the log at the end.
@@ -64,13 +64,10 @@ def build_results_step(owner, page: QWidget, layout) -> None:
     owner.next_refine_button.setObjectName("fitNextRefine")
     owner.next_refine_button.setProperty("gimapPrimaryAction", True)
     owner.next_refine_button.setToolTip("Refine the values now in Model with Fitting's own model (least squares)")
-    owner.fit_again_button = QPushButton("Fit Again", page)
-    owner.fit_again_button.setObjectName("fitAgain")
-    owner.fit_again_button.setToolTip("Run the same method again, with the values, fixed values and ranges now in Model")
     owner.series_button = QPushButton("Fit Every Curve in This Folder…", page)
     owner.series_button.setObjectName("fitSeriesFromHere")
     owner.series_button.setToolTip("In-situ series: every curve of this folder, each fitted from this model")
-    for button in (owner.restore_fit_button, owner.next_refine_button, owner.fit_again_button, owner.series_button):
+    for button in (owner.restore_fit_button, owner.next_refine_button, owner.series_button):
         button.hide()
         next_row.addWidget(button)
     layout.addLayout(next_row)

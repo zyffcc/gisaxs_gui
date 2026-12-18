@@ -3,7 +3,7 @@
 from PyQt5.QtCore import QSignalBlocker
 
 from src.gimap.app.presentation.i18n import tr, trf
-from src.gimap.shared.numbers import applied_angle, format_number
+from src.gimap.shared.numbers import format_number
 
 from ...application.incidence_record import frame_incidence_record, incidence_choice, nominal_incidence
 from ...application.sample_roll import MATERIALS, critical_angle_deg, measure_frame_angles
@@ -58,13 +58,7 @@ class SampleRollMixin:
         self.sample_roll_spin.editingFinished.connect(self._finish_roll_edit)
         self.roll_reset_action.triggered.connect(lambda: self._roll_typed(None))
         self.measure_roll_button.clicked.connect(self._measure_roll)
-        self.roll_step_button.clicked.connect(self._show_roll_step)
         self._sync_sample_roll_widgets()
-
-    def _show_roll_step(self):
-        self.show_steps_action.setChecked(True)
-        self.show_step("geometry")
-        self.sample_roll_spin.setFocus()
 
     def _mark_roll_edit(self, _text):
         self._roll_edited = True
@@ -145,7 +139,6 @@ class SampleRollMixin:
             self.sample_roll_spin.setValue(value)
         with QSignalBlocker(self.incidence_lock_check):
             self.incidence_lock_check.setChecked(model.state.incidence_locked)
-        self.roll_step_button.setText(f"ψ {applied_angle(value, measured)}°")
         kind = analysis.kind if analysis else None
         self._show_yoneda_source(analysis)
         self.measure_roll_button.setText(tr("Cancel measurement" if self._roll_pending else "Measure from frame"))

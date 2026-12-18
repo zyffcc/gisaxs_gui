@@ -27,7 +27,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application.single_fit import evaluate, model_from_dict
 from ...application.single_predict import predicted
-from .predict_texts import count_solutions, points_tuple
+from .predict_texts import count_solutions, points_tuple, window_start
 from .session import Solution, model_label
 
 STAGES = {
@@ -227,7 +227,8 @@ class PredictProgressMixin:
 def as_solutions(items, *, incomplete: bool = False) -> list[Solution]:
     """``Predicted`` solutions of the job as the session keeps them."""
     return [Solution(p.model, p.chi2, f"Predict parameters · {p.name}", 0.0, probability=p.probability,
-                     intervals=tuple(p.intervals.items()), flags=p.flags, points=points_tuple(p.points), tried=p.tried,
+                     intervals=tuple(p.intervals.items()), flags=p.flags, points=points_tuple(p.points),
+                     q_min=window_start(p.points), tried=p.tried,
                      composition=p.name, ess=p.ess, incomplete=incomplete, diagnostics=p.diagnostics,
                      posterior_summary=p.posterior_summary, importance_starts=p.importance_starts) for p in items]
 

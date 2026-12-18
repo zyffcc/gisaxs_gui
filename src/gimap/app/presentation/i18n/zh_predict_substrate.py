@@ -26,6 +26,19 @@ PREDICT_SUBSTRATE_ZH = {
         "未载入分析几何记录。请对照本次测量核对模型设置。",
     "Copy αi and λ to model fields": "将 αi 和 λ 填入模型",
     "Model settings · Check αf and substrate separately": "模型设置 · 请单独核对出射角 αf 和基底",
+    "Analyze record: αi {angle} · αf {exit} · λ {wave}": "分析记录：αi {angle} · αf {exit} · λ {wave}",
+    "Copy αi, αf and λ to model fields": "将 αi、αf 和 λ 填入模型",
+    "Model settings · Check the substrate separately": "模型设置 · 请单独核对基底",
+    "Cut from Analyze: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm":
+        "切线来自分析页：αi {alpha_i}°，αf {alpha_f}°，λ {wavelength} nm",
+    "Cut: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm": "切线：αi {alpha_i}°，αf {alpha_f}°，λ {wavelength} nm",
+    "two paths, reflection fitted": "两条路径，拟合反射系数",
+    "Cut geometry from {name}, as Analyze recorded it: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm.":
+        "切线几何取自 {name}（分析页的记录）：αi {alpha_i}°，αf {alpha_f}°，λ {wavelength} nm。",
+    "Substrate {substrate} kept from Model: Predict uses the four-term DWBA.":
+        "沿用模型中的基底 {substrate}：预测参数使用四项 DWBA。",
+    "{name} has no recorded cut geometry: the αi, αf and λ taken from the previous cut were removed.":
+        "{name} 没有记录切线几何：已移除从上一条切线取来的 αi、αf 和 λ。",
     "Both angles are zero. The effective interface model uses qz = 0.":
         "两个角均为零，等效界面模型使用 qz = 0。",
     "Single-angle Born term. The model uses αf = 0° even if the exit angle is unknown.":

@@ -26,7 +26,7 @@ from ..unit_texts import read_error
 from src.gimap.app.presentation.task_runner import TaskRunner
 
 from ...application.fit_quality import caution
-from ...application import COLUMNS_TO_CHOOSE, CURVE_SUFFIXES, LoadCurveRequest
+from ...application import COLUMNS_TO_CHOOSE, CURVE_SUFFIXES, LoadCurveRequest, is_curve_file
 from ...application.models import InSituSourceFrame
 from ...application.single_fit import (
     ANALYZE_SIDES,
@@ -143,7 +143,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         self.open_saved_fit_action.triggered.connect(lambda: open_saved_fit(self))
         self.compare_saved_fit_button.clicked.connect(lambda: compare_saved_fit(self))
         self.open_button.clicked.connect(self.open_curve_dialog)
-        self.import_curves_button.clicked.connect(lambda: self.importCurvesRequested.emit([]))
+        self.import_curves_action.triggered.connect(lambda: self.importCurvesRequested.emit([]))
         self.open_curve_step_button.clicked.connect(self.open_curve_dialog)
         self.open_folder_step_button.clicked.connect(lambda: self.seriesRequested.emit("", ""))
         self.load_model_action.triggered.connect(self.load_model_dialog)
@@ -244,10 +244,13 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
 
     def open_curve_dialog(self) -> None:
         start = str(self._remembered("folder") or "")
-        path, _ = QFileDialog.getOpenFileName(self, tr("Open Curve"), start,
-                                               CURVE_FILTER + ";;" + tr("Saved fit records (*.json)"))
-        if path:
-            self.open_curve_file(path)
+        paths, _ = QFileDialog.getOpenFileNames(self, tr("Open One or More Curves"), start,
+                                                CURVE_FILTER + ";;" + tr("Saved fit records (*.json)"))
+        curves = [path for path in paths if is_curve_file(Path(path))]
+        if len(curves) > 1:  # several: the import preview, as for several dropped files
+            self.importCurvesRequested.emit(curves)
+        elif paths:
+            self.open_curve_file(curves[0] if curves else paths[0])
 
     def open_curve_file(self, path) -> bool:
         """Open Curve… and a dropped file: an NXcanSAS file of several curves asks which one (by their titles)."""
@@ -344,6 +347,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         self._project_digest = None
         self.reset_cut_flags()  # even the same path can hold a new cut
         self._cut_record = (curve, dict(getattr(loaded, "observation", None) or {}))
+        self.follow_cut_geometry(getattr(loaded, "observation", None), name)  # αi, αf, λ of a cut from Analyze
         if side is not None and curve.signed:  # a curve with one side has no halves to choose from
             self.session.side = ANALYZE_SIDES.get(side, side if side in dict(SIDES) else "mean")
         data = self._data()

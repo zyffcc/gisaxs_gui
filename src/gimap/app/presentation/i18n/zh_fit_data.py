@@ -6,14 +6,18 @@ FIT_DATA_ZH = {
     "{name} · Starting model from {previous}": "{name} · 初始模型沿用 {previous}",
     "Cancelled. Still showing {name}.": "已取消。当前仍显示 {name}。",
     "starting model": "初始模型",
+    "below the network's q window": "低于网络的 q 窗口",
     "{points} points in range": "拟合范围内 {points} 个点",
     "Starting model · {model}": "初始模型 · {model}",
     "Check the particle shape, then go to Fit to choose a method.": "先核对粒子形状，再点第 3 步“拟合”选择方法。",
-    "Open one curve with q and intensity (optional σ), or send a cut from Analyze": "打开一条有 q 和强度的曲线（σ 可选），也可从分析页发送切线",
+    "Open one or more curve files with q and intensity (optional σ); several open as a batch. Or send a cut from "
+    "Analyze": "打开一个或多个有 q 和强度的曲线文件（σ 可选）；选了多个时作为一批打开。也可从分析页发送切线",
+    "Open One or More Curves": "打开一条或多条曲线",
     "Open a curve (q, I, σ) or drop a file here. σ is optional.\nFrom Analyze, choose Send to Fitting.":
         "打开曲线或将文件拖到这里。需要 q 和强度 I，σ 可选。\n在分析页也可以选择“发送到拟合”。",
-    "Drag one curve here, or use Import Curves… for several files. A curve needs q and intensity. Uncertainty σ is optional.":
-        "把单个文件拖到这里。多个文件请点“导入曲线…”。曲线需要 q 和强度，误差 σ 可选。",
+    "Open or drag one curve here; several files open as a batch. A curve needs q and intensity. Uncertainty σ is "
+    "optional.":
+        "打开或拖入一条曲线；选了多个文件时作为一批打开。曲线需要 q 和强度，误差 σ 可选。",
     "Choose a model after opening a curve": "打开曲线后选择模型",
     "Change q unit…": "更改 q 单位…",
     "Which unit does the file use for q?": "文件里的 q 用什么单位？",

@@ -38,7 +38,7 @@ from ..domain import (
     has_intensity_corrections,
     q_from_two_theta,
 )
-from ..domain.gisaxs import QY_SAMPLING
+from ..domain.gisaxs import QY_SAMPLING, exit_angle_deg_at_row
 from ..domain.mask_edits import MaskImage, mask_edit_record
 from .batch_names import with_suffix
 from .flat_detector import flat_detector_record
@@ -506,10 +506,32 @@ def fit_input_observation(analysis: FrameAnalysis, halves: Optional[str] = None)
     return record
 
 
+def horizontal_exit_angle(analysis: FrameAnalysis) -> Optional[float]:
+    """The exit angle αf (°) of a GISAXS frame's horizontal cut, at the centre row of its band; ``None`` without a
+    geometry or a horizontal cut. With αi and λ it gives the cut's q_z, which Fitting's Predict takes (level 3)."""
+    reduction, geometry = analysis.reduction, getattr(analysis, "geometry", None)
+    if analysis.kind != GISAXS or reduction is None or geometry is None:
+        return None
+    horizontal = reduction.curve("horizontal")
+    region = getattr(horizontal, "region", None) or {}
+    row = region.get("center_row")
+    if row is None and region.get("rows"):
+        row = 0.5 * (float(region["rows"][0]) + float(region["rows"][1]))
+    if row is None:
+        return None
+    angle = float(exit_angle_deg_at_row(geometry, float(row)))
+    return angle if math.isfinite(angle) else None
+
+
 def fit_input_metadata(analysis: FrameAnalysis, metadata: Mapping[str, Any], halves: Optional[str] = None) -> dict[str, Any]:
+    """The record of a fit input: ``fit_input_observation``; for GISAXS with its αi, also ``cut`` and the horizontal
+    cut's ``alpha_f_deg`` (``horizontal_exit_angle``), so that Fitting knows the cut's geometry."""
     observation = fit_input_observation(analysis, halves)
     if analysis.kind == GISAXS:
         observation["qy_sampling"] = QY_SAMPLING
+        exit_angle = horizontal_exit_angle(analysis)
+        if exit_angle is not None and "alpha_i_deg" in observation:
+            observation.update(cut="horizontal", alpha_f_deg=exit_angle)
     return {**metadata, "observation": observation}
 
 

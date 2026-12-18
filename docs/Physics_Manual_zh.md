@@ -2831,7 +2831,8 @@ r_i 和 r_f 是表面在 α_i 和 α_f 处的反射系数。它们取决于颗�
 本身），而这些通常并不知道。例子：在 Si 的临界角处，裸 Si 上 r_f = 0.82 − 0.15i；Si 上覆盖 100 nm 聚苯乙烯时
 r_f = −0.64 − 0.29i（λ = 0.1045 nm）。
 
-**GIMaP 默认的做法。** 拟合工作区（以及模型中没有角度、也没有勾选*线切的 qz* 时的预测参数）用 Müller-Buschbaum 组的有效界面近似（EIA）：
+**GIMaP 默认的做法。** 从分析页发送的水平切线带有它的 αi、αf 和 λ，打开时模型采用它们（9.13 节）；两个角度都有时，
+预测参数用第三层的两路径模型。除此之外，拟合工作区（以及模型中没有角度、也没有勾选*线切的 qz* 时的预测参数）用 Müller-Buschbaum 组的有效界面近似（EIA）：
 透射因子沿水平切线不变，归入标度；形状因子取 q_z = 0。不需要任何基底信息。
 
 **固定出射角处的竖直圆柱。** 立在表面上的圆柱，振幅可以分离：
@@ -4781,7 +4782,8 @@ NXcanSAS：`src/gimap/shared/nxcansas.py`、`src/gimap/features/analyze/applicat
 文本表格以 `#` 行开头，使 `numpy.loadtxt`、Origin 和电子表格程序跳过它们。文件为不带字节顺序标记（BOM）的 UTF-8；GIMaP 自己的符号用 ASCII 写出（`1/A`、`deg`）。
 
 - 曲线 CSV `<stem>_<curve>.csv`：标题行 `# GIMaP Analyze export (q in 1/A, angles in deg)`，然后是 `# source:`（原样的路径）、`# frame:`、帧被求和时的 `# sum of …`、从多个文件读取该帧时的 `# files:`、14.10 节的记录行（`# GIMaP v… (Analyze); settings and decisions in <stem>_analysis.json`，每个输入文件一行 `# input: <文件> sha256 <摘要>`，`# geometry:`）、`# curve:` 和 `# region:`（JSON）。拟合输入、q 图和展开图带同样的记录行。
-- 拟合输入 `<stem>_fit_input.dat`（q 以 Å⁻¹ 计，拟合工作区读取的曲线）：标题 `# GIMaP Analyze fit input (q in 1/A)`，来源、帧和曲线行，`# observation:`（JSON）和 `# columns:`。observation 说明这些点是怎样测量的：`source`（GISAXS 为 `native_detector_columns`，GIWAXS 和透射为 `radial_bins`）、径向曲线的 `measurement`（`giwaxs` 或 `transmission`）、`file_format`、`intensity_unit`（默认为 `counts_per_pixel`，绝对强度用 cm⁻¹）、`counting_model_valid`（σ 能否取自泊松统计：6.4 节意义下的光子计数、没有 GIWAXS 强度校正也没有参考峰归一化时为 true）、`threshold_enabled`（设置了数值范围）、`gap_guard_px`、`summed_frames`，对 GISAXS 还有选定时拟合应取的那一半或两半，以及 `alpha_i_deg`（计算这条切线的 q 所用的 αi；拟合的原位序列只拟合与模型 αi 相同的帧），对多帧源中的一帧还有 `frame_index`（从 0 计数）和 `frame_count`。文件先以临时名称写出，完成后再改名。
+- 拟合输入 `<stem>_fit_input.dat`（q 以 Å⁻¹ 计，拟合工作区读取的曲线）：标题 `# GIMaP Analyze fit input (q in 1/A)`，来源、帧和曲线行，`# observation:`（JSON）和 `# columns:`。observation 说明这些点是怎样测量的：`source`（GISAXS 为 `native_detector_columns`，GIWAXS 和透射为 `radial_bins`）、径向曲线的 `measurement`（`giwaxs` 或 `transmission`）、`file_format`、`intensity_unit`（默认为 `counts_per_pixel`，绝对强度用 cm⁻¹）、`counting_model_valid`（σ 能否取自泊松统计：6.4 节意义下的光子计数、没有 GIWAXS 强度校正也没有参考峰归一化时为 true）、`threshold_enabled`（设置了数值范围）、`gap_guard_px`、`summed_frames`，对 GISAXS 还有选定时拟合应取的那一半或两半，以及 `alpha_i_deg`（计算这条切线的 q 所用的 αi；拟合的原位序列只拟合与模型 αi 相同的帧）、`wavelength_nm`、
+`cut` = `horizontal` 和 `alpha_f_deg`（条带中心行在光束中心列上的出射角；拟合把 αi、αf 和 λ 作为模型的切线几何），对多帧源中的一帧还有 `frame_index`（从 0 计数）和 `frame_count`。文件先以临时名称写出，完成后再改名。
 - q 图和展开图 CSV：一行标题说明格子里是什么（每个格子的平均强度，空白 = 没有像素），来源和帧行，以及一行写明行轴和列轴。
 
 一个用编造文件名的示例：

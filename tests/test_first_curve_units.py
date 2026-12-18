@@ -39,7 +39,7 @@ def test_single_file_open_confirm_refine_save_and_reopen(page, tmp_path, monkeyp
     assert page.step_rail.state("model") == "pending"
     assert page.open_hint.isVisible() and not page.range_min_spin.isVisible()
     path = _curve_file(tmp_path, name="sphere.dat")
-    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (str(path), ""))
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames", lambda *a, **k: ([str(path)], ""))
     click(page.open_curve_step_button)
     assert page.unit_panel.isVisible() and not page.plot.isVisible()
     assert "0.008" in page.raw_q_label.text()
@@ -179,3 +179,16 @@ def test_opening_a_new_project_discards_the_incomplete_preview(page, tmp_path):
     page.apply_project_state({})
     assert page.session.curve is None and not page.reviewing_unit()
     assert page.open_curve_step_button.isVisible() and not page.fit_button.isEnabled()
+
+
+def test_open_curve_with_several_files_opens_them_as_a_batch(page, tmp_path, monkeypatch):
+    """As for several dropped files: Open Curve… with more than one curve file goes to the import preview."""
+    paths = [str(_curve_file(tmp_path, name=f"sample_{index}.dat")) for index in range(2)]
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames", lambda *a, **k: (paths, ""))
+    asked = []
+    page.importCurvesRequested.connect(asked.append)
+    click(page.open_curve_step_button)
+    assert asked == [paths] and page.session.curve is None
+    from PyQt5.QtWidgets import QWidget
+    assert page.findChild(QWidget, "fitImportCurvesButton") is None  # no button of its own: in Open Curve's menu
+    assert "Import Curves…" in [action.text() for action in page.open_button.menu().actions()]

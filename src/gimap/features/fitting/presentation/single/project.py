@@ -41,7 +41,8 @@ def solution_to_dict(solution: Solution) -> dict:
             key: number(solution.probability),
             "intervals": [[name, [number(value) if value is not None else None for value in values]]
                           for name, values in solution.intervals],
-            "flags": list(solution.flags), "points": list(solution.points), "tried": solution.tried,
+            "flags": list(solution.flags), "points": list(solution.points), "q_min": number(solution.q_min),
+            "tried": solution.tried,
             "composition": solution.composition, "ess": number(solution.ess) if solution.ess is not None else None,
             "diagnostics": solution.diagnostics, "posterior_summary": solution.posterior_summary,
             "incomplete": bool(solution.incomplete)}
@@ -55,6 +56,7 @@ def solution_from_dict(data: dict) -> Solution:
                     posterior_summary=data.get("posterior_summary") or {},
                     intervals=tuple((str(name), tuple(values)) for name, values in data.get("intervals") or ()),
                     flags=tuple(data.get("flags") or ()), points=tuple(int(v) for v in data.get("points") or ()),
+                    q_min=None if data.get("q_min") is None else float(data["q_min"]),
                     tried=data.get("tried"), composition=str(data.get("composition") or ""), ess=data.get("ess"),
                     incomplete=bool(data.get("incomplete")))
 

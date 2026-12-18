@@ -3459,7 +3459,9 @@ under the particles (polymer film, oxide, roughness, the particle layer itself),
 Example: at the Si critical angle, r_f = 0.82 − 0.15i on bare Si and −0.64 − 0.29i on Si covered with 100 nm
 polystyrene (λ = 0.1045 nm).
 
-**What GIMaP does by default.** Fitting (and Predict parameters without the angles in Model or *Cut qz*) uses the effective interface approximation
+**What GIMaP does by default.** A horizontal cut sent from Analyze carries its αi, αf and λ, and Model takes them
+when the cut opens (section 9.13); with both angles, Predict parameters uses the two-path model of level 3. Fitting
+otherwise (and Predict parameters without the angles in Model or *Cut qz*) uses the effective interface approximation
 (EIA) of the Müller-Buschbaum group: the transmission factors are constant along a horizontal cut, so they go into
 the scale, and the form factor is taken at q_z = 0. No substrate information is needed.
 
@@ -5992,7 +5994,8 @@ UTF-8 without a byte-order mark; GIMaP's own symbols are written in ASCII (`1/A`
   GIWAXS intensity corrections or a reference-peak normalisation), `threshold_enabled` (a value range
   was set), `gap_guard_px`, `summed_frames`, for GISAXS the halves a fit should take when they were chosen and
   `alpha_i_deg` (the αi the q of the cut were computed with; Fitting's In-situ series fits the frames of the
-  model's αi only), and for a frame of a multi-frame source `frame_index` (0-based) and `frame_count`. The file is written under a temporary name
+  model's αi only), `wavelength_nm`, `cut` = `horizontal` and `alpha_f_deg` (the exit angle of the band's centre row
+  on the beam-centre column; Fitting takes αi, αf and λ as Model's cut geometry), and for a frame of a multi-frame source `frame_index` (0-based) and `frame_count`. The file is written under a temporary name
   and renamed when complete.
 - q-map and cake CSV: a title line saying what the cells hold (mean intensity per cell, blank = no pixel), the
   source and frame lines and a line naming the row and column axes.

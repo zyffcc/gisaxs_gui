@@ -17,7 +17,8 @@ from PyQt5.QtCore import QSignalBlocker
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application.single_predict import PARTICLES, network_available, predict_request, predicted
-from ...application.substrate_level import prediction_model
+from ...application.substrate_level import (cut_geometry_of, prediction_model, recorded_cut_geometry, same_geometry,
+                                             with_cut_geometry)
 from ..predict_substrate import ON_SUBSTRATE, PredictSubstrateDialog
 from .predict_progress import PredictProgressMixin, as_solutions, preview_grid
 from .predict_texts import solution_lines
@@ -25,6 +26,16 @@ from .predict_texts import solution_lines
 LOG = logging.getLogger(__name__)
 
 MISSING = "Predict parameters needs GIMaP's proposal network, which is missing in this installation ({name})."
+CUT_FROM_ANALYZE = "Cut from Analyze: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm"
+CUT_IN_MODEL = "Cut: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm"
+TWO_PATHS = "two paths, reflection fitted"
+TOOK_GEOMETRY = "Cut geometry from {name}, as Analyze recorded it: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm."
+KEPT_SUBSTRATE = "Substrate {substrate} kept from Model: Predict uses the four-term DWBA."
+GEOMETRY_REMOVED = "{name} has no recorded cut geometry: the αi, αf and λ taken from the previous cut were removed."
+
+
+def _shown(geometry) -> dict:
+    return {key: f"{value:.4g}" for key, value in geometry.items()}
 
 
 class PredictPageMixin(PredictProgressMixin):
@@ -33,6 +44,8 @@ class PredictPageMixin(PredictProgressMixin):
         self._cut_record = (None, {})
         self._predict_selection = None
         self.setup_predict_progress()  # the stages, the time, and what Stop keeps (predict_progress.py)
+        taken = self._remembered("cut_geometry")
+        self._geometry_taken = taken if isinstance(taken, dict) and {"taken", "before"} <= set(taken) else None
         self.predict_substrate_button.clicked.connect(self.edit_predict_cut)
         for text, value in PARTICLES:
             self.predict_particles.addItem(tr(text), value)
@@ -72,13 +85,49 @@ class PredictPageMixin(PredictProgressMixin):
             record = {}
         dialog = PredictSubstrateDialog(cut, self, record=record)
         if dialog.exec_():
+            self._keep_geometry(None)  # the person's geometry from now on: another curve does not take it away
             self.set_model(prediction_model(model, dialog.cut()), label=("an edit in Model", {}))
         dialog.deleteLater()
 
+    def follow_cut_geometry(self, observation, name: str) -> None:
+        """Model takes the cut geometry Analyze recorded with a curve it opens (αi, αf, λ: Predict's level 3, or 4
+        with a substrate in Model). For a curve without one, a geometry taken from an earlier curve that nobody
+        changed since goes back to what Model held before it; a geometry the person entered stays."""
+        recorded = recorded_cut_geometry(observation)
+        held, current = self._geometry_taken, cut_geometry_of(self.session.model)
+        taken_still = bool(held) and same_geometry(current, held.get("taken"))
+        if recorded is not None:
+            before = held["before"] if taken_still else current
+            self.session.model = with_cut_geometry(self.session.model, recorded)
+            self._keep_geometry({"taken": recorded, "before": before})
+            self._log(trf(TOOK_GEOMETRY, name=name, **_shown(recorded)))
+            if self.session.model.substrate is not None:
+                self._log(trf(KEPT_SUBSTRATE, substrate=tr(self.session.model.substrate.label)))
+        elif held:
+            if taken_still:
+                self.session.model = with_cut_geometry(self.session.model, held["before"])
+                self._log(trf(GEOMETRY_REMOVED, name=name))
+            self._keep_geometry(None)
+
+    def _keep_geometry(self, held) -> None:
+        self._geometry_taken = held
+        self._remember(cut_geometry=held)
+
     def refresh_predict_cut(self) -> None:
+        """The cut's angles and the level they give, under the method; without both angles, the reflected-beam
+        choice of the effective interface instead."""
         model = self.session.model
-        active = model.substrate is not None and all(model.globals[key].value > 0 for key in ("alpha_i", "alpha_f"))
-        self.predict_substrate_note.setText(trf(ON_SUBSTRATE, substrate=tr(model.substrate.label)) if active else "")
+        geometry = cut_geometry_of(model)
+        active = geometry["alpha_i"] > 0 and geometry["alpha_f"] > 0
+        if active:
+            held = self._geometry_taken
+            from_record = bool(held) and same_geometry(geometry, held.get("taken"))
+            level = (trf(ON_SUBSTRATE, substrate=tr(model.substrate.label)) if model.substrate is not None
+                     else tr(TWO_PATHS))
+            self.predict_substrate_note.setText(" · ".join(
+                (trf(CUT_FROM_ANALYZE if from_record else CUT_IN_MODEL, **_shown(geometry)), level)))
+        else:
+            self.predict_substrate_note.setText("")
         self.predict_substrate_note.setVisible(active)
         self.reflected_beam.setVisible(not active)
         self.predict_qz_row.setVisible(not active and self.reflected_beam.isChecked())

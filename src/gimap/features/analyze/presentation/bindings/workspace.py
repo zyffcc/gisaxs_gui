@@ -18,6 +18,7 @@ from PyQt5.QtWidgets import QFileDialog, QMenu, QShortcut, QSizePolicy
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS
+from src.gimap.shared.numbers import applied_angle
 
 from ...application import GISAXS, TRANSMISSION, FrameAnalysis, export_stem, source_labels
 from ...application.frame_preprocessing import floating
@@ -317,6 +318,8 @@ class WorkspaceMixin:
             self.set_step_state("geometry", "warn", tr("Previous geometry · Run again"))
             return
         detail = f"{geometry.distance_m * 1e3:.1f} mm · λ {geometry.wavelength_angstrom:.4g} Å · αi {incidence_angle_text(analysis)}°"
+        if geometry.sample_roll_deg:  # a roll in use is said where it is set (the Geometry step's field)
+            detail += f" · ψ {applied_angle(geometry.sample_roll_deg, analysis.sample_roll_measurement)}°"
         source = self.view_model.settings_geometry_source(analysis)
         if source:
             detail = f"{Path(source['path']).name} · {detail}"

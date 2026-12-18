@@ -227,7 +227,8 @@ better with log-normal sizes (σ of ln R = 0.4) than with one size (*Physics and
 **5. Send to Fitting.** Press **Send to Fitting**. GIMaP writes
 `gimap_analysis/galaxi_data_fit_input.dat` with signed qy in Å⁻¹. Fitting uses the choice from
 the Cuts step (here the mean of the two halves). The curve opens in **Fitting ▸ Single analysis**: **Curve** ✓ `598 points fitted`, **Model**
-`Sphere · 9 free`, **Fit** *Ready to fit*. Fitting shows q in nm⁻¹.
+`Sphere · 9 free`, **Fit** *Ready to fit*. Fitting shows q in nm⁻¹. The cut brings its angles: under the method,
+*Cut from Analyze: αi 0.463°, αf 0.1755°, λ 0.134 nm · two paths, reflection fitted*.
 
 For this unfitted cut the Fit step recommends **Predict parameters**. Check that **Model** contains a
 sphere and that **Particles** shows **The particles in Model**, then press **Predict parameters**. With
@@ -946,9 +947,9 @@ instrument profile, so **Back to Profile αi** always returns to the profile's o
 How a profile is chosen and what each override replaces is in
 [Physics and Methods, section 1.4](Physics_Manual.md#14-where-the-geometry-of-a-frame-comes-from).
 
-**Sample roll ψ.** Click ψ beside αi in the command bar to open **Geometry**; on a narrow screen, open
-the Geometry step directly. Its field **Sample roll ψ (αi: in the bar above)** holds ψ alone (the value
-reads *ψ …°*); αi is the field of the command bar. Enter the roll in degrees, or click **Measure from
+**Sample roll ψ.** Open the **Geometry** step. Its field **Sample roll ψ (αi: in the bar above)** holds ψ
+alone; αi is the field of the command bar. A roll in use is named in the Geometry step's line (*… · ψ 1.24°*)
+and in the status line. Enter the roll in degrees, or click **Measure from
 frame** under the field. A positive angle
 tilts the sample normal toward lab right. The panel shows two estimates with their uncertainties: one
 from the horizon and one from the symmetry of the rings (from the specular rod for GISAXS). A shadow
@@ -3248,8 +3249,9 @@ The **Fitting** page fits 1D curves with particle models. Two modes are switched
 Each mode keeps its curve, model and results when you switch. With no curve open, the Curve step offers
 **Open Curve…** and **Fit a Folder of Curves…**. For a series or a batch of samples, fit one representative curve
 here (predict its parameters, then refine), then press **Fit Every Curve in This Folder…** in Results.
-For selected TXT/DAT files or a shared-q table, use **Import Curves…** in either mode's command bar or the
-**Fitting** menu. Dropping several curve files on Single analysis opens the same import preview.
+Several TXT/DAT files can be selected together in **Open Curve…**. For a shared-q table, use **Import Curves…**
+(in the arrow menu beside **Open Curve…**, in the Batch / In-situ series command bar or in the **Fitting** menu).
+Several files, selected or dropped on Single analysis, open the same import preview.
 
 Fitting works in nm⁻¹ and labels every axis and field with its unit. Analyze works in Å⁻¹; its curve files for
 Fitting are in Å⁻¹ and are converted on opening.
@@ -3412,7 +3414,7 @@ Other ways to get a single curve in:
 
 ### 6.2 Single analysis: one curve in four steps
 
-**First curve.** Drag a file onto the page or click **Open Curve…**. For several files use **Import Curves…**.
+**First curve.** Drag a file onto the page or click **Open Curve…**; several files selected there open as a batch.
 If the file omits the q unit, check the original export settings and choose **Use Å⁻¹ (1/Å)** or **Use nm⁻¹ (1/nm)**.
 The numbers shown are the file's original q range. Choosing the wrong unit changes lengths by a factor of ten. **Cancel** returns to the previous curve. The choice is remembered for
 the file's folder: the next file of that folder without a unit opens in it at once, and the Curve card says the unit
@@ -3630,9 +3632,9 @@ The results, from the top:
   fitting range for 9 free values: a fit needs at least 10 …*) and a curve with no intensity above zero.
   After Predict parameters it gives the number of solutions and says that the most probable is in Model; **Refine**
   then reports the fit quality and the uncertainties the data allow.
-- What to do next: **Refine These Values** (after a prediction), **Fit Again** (the same
-  method, with the values, fixed values and ranges now in Model) and **Fit Every Curve in This Folder…** (the
-  In-situ series on this curve's folder, each curve starting from this model).
+- What to do next: **Refine These Values** (after a prediction) and **Fit Every Curve in This Folder…** (the
+  In-situ series on this curve's folder, each curve starting from this model). To fit again with the values, fixed
+  values and ranges now in Model, press the command bar's button, which carries the method's name.
 - **Fit details…** (labelled **Review fit warnings…** when a warning is flagged) opens a separate window, which does
   not block the page, with boundary diagnostics, correlations and assumptions. After Predict parameters it gives the
   posterior of the solution in Model (section 6.4).
@@ -3684,7 +3686,7 @@ The results, from the top:
   solution in Model and no fit since, ± is half the width of the solution's 68 % posterior interval (the tooltip
   gives the interval; the column header says which ± is shown). The scales and the background then show **–**:
   Predict solves them for every sample, so they have no interval. Select values and press **Fix**, **Let It Fit** or
-  **Range…** (or right-click); the next **Fit Again** uses them. **Range…** shows the value's min – max in Model. A
+  **Range…** (or right-click); the next fit uses them. **Range…** shows the value's min – max in Model. A
   free value without an error from the fit shows **–**, and its tooltip says why (at a bound of its range, the Scale
   of its population or Tail A at 0, or not constrained by the curve).
 - **Other solutions** (folded): the solutions of *Predict parameters*, each with its χ²ᵣ and either its probability
@@ -3742,7 +3744,7 @@ and two least-squares methods that start from Model as it is:
 **Values at the edge of their range.** Model's fixed values and min–max ranges are hard limits for Refine and
 Search, including population scales and global terms. The fit never widens a range or fixes a free value by itself.
 A value that stopped at an edge of its range is named under **Fit details…** (*… stopped at a bound of its range:
-widen the range or fix it.*): change its range in Model (**Range…**) or fix it, then **Fit Again**. Predict
+widen the range or fix it.*): change its range in Model (**Range…**) or fix it, then fit again (the command bar's button, for example **Refine**). Predict
 parameters searches the network's full range for each proposed value and flags values at its bounds. Level 4 keeps
 supplied upright-cylinder heights and widths fixed (section 6.4).
 
@@ -3781,10 +3783,14 @@ simulated cuts ([README](../tools/benchmarks/README.md)).
    - **Spheres and upright cylinders (1–2)** or **Any particles (1–3)**: the network proposes the four
      compositions it finds most probable among these, and its most probable for every number of populations; their
      probabilities decide.
-2. Open **Cut geometry and substrate…** and enter the incidence and exit angles in degrees and the wavelength in nm
-   or the photon energy in keV. For a cut from Analyze, the geometry recorded with the curve is shown above the
-   form; **Copy αi and λ to model fields** copies its incidence and wavelength (the exit angle and the substrate
-   stay as they are). **OK** applies the values to the model. For a known substrate, select Si, SiO₂, plate glass or Au (4.9–30 keV), or select
+2. A cut sent from Analyze brings its incidence angle, exit angle and wavelength into Model when it opens. The line
+   under **Particles** names them and the level they give (*Cut from Analyze: αi 0.463°, αf 0.1755°, λ 0.134 nm ·
+   two paths, reflection fitted*), and the Run Log records them. A curve opened afterwards without such a record
+   returns these values to what Model held before, unless you entered them yourself. To enter or change the
+   geometry, open **Cut geometry and substrate…** and enter the incidence and exit angles in degrees and the
+   wavelength in nm or the photon energy in keV. The geometry recorded with the curve is shown above the form;
+   **Copy αi, αf and λ to model fields** copies it (for a record without the exit angle, **Copy αi and λ to model
+   fields**; enter αf yourself). **OK** applies the values to the model. For a known substrate, select Si, SiO₂, plate glass or Au (4.9–30 keV), or select
    **Typed δ, β** and enter both optical constants at the cut's wavelength. For a coated substrate, tick **Top layer**
    and enter the film thickness in nm and its δ and β. The Fit panel and Fit details name the substrate.
    The geometry sets the level of the scattering model:

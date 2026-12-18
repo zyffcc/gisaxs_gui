@@ -86,6 +86,7 @@ class PredictSubstrateDialog(QDialog):
 
         self.record_angle = positive("alpha_i_deg", 90)
         self.record_wavelength = positive("wavelength_nm", math.inf)
+        self.record_exit = positive("alpha_f_deg", 90) if record.get("cut", "horizontal") == "horizontal" else None
         self.record_note = QLabel()
         self.record_note.setWordWrap(True)
         self.record_note.setMinimumWidth(360)
@@ -96,18 +97,24 @@ class PredictSubstrateDialog(QDialog):
                              total=record["source_points"], shown=record["displayed_points"]))
         if native and record.get("intensity_unit") == "counts_per_pixel":
             lines.append(tr("Intensity: counts/pixel"))
-        if self.record_angle or self.record_wavelength:
+        if self.record_exit and self.record_angle and self.record_wavelength:
+            lines.append(trf("Analyze record: αi {angle} · αf {exit} · λ {wave}", angle=f"{self.record_angle:g}°",
+                             exit=f"{self.record_exit:.4g}°", wave=f"{self.record_wavelength:g} nm"))
+        elif self.record_angle or self.record_wavelength:
             lines.append(trf("Analyze record: αi {angle} · λ {wave}",
                              angle=f"{self.record_angle:g}°" if self.record_angle else "—",
                              wave=f"{self.record_wavelength:g} nm" if self.record_wavelength else "—"))
         else:
             lines.append(tr("No Analyze geometry loaded. Check the model settings against this measurement."))
         self.record_note.setText("\n".join(lines))
-        self.copy_record = QPushButton(tr("Copy αi and λ to model fields"))
+        self.record_exit = self.record_exit if self.record_angle and self.record_wavelength else None
+        self.copy_record = QPushButton(tr("Copy αi, αf and λ to model fields" if self.record_exit
+                                          else "Copy αi and λ to model fields"))
         self.copy_record.setVisible(bool(self.record_angle and self.record_wavelength))
         self.copy_record.clicked.connect(self._copy_record)
         layout.addWidget(self.copy_record)
-        title = QLabel(tr("Model settings · Check αf and substrate separately"))
+        title = QLabel(tr("Model settings · Check the substrate separately" if self.record_exit
+                          else "Model settings · Check αf and substrate separately"))
         title.setWordWrap(True)
         layout.addWidget(title)
 
@@ -115,6 +122,8 @@ class PredictSubstrateDialog(QDialog):
         self.beam_unit.setCurrentIndex(self.beam_unit.findData("wavelength"))
         self.incidence.setText(str(self.record_angle))
         self.beam.setText(str(self.record_wavelength))
+        if self.record_exit:
+            self.exit.setText(str(self.record_exit))
 
     def _field(self, title, value):
         field = QLineEdit("" if value is None else str(value))

@@ -6,6 +6,10 @@ as in the 1D Predict rows and the automatic analysis's report.
 
 from __future__ import annotations
 
+from typing import Optional
+
+import numpy as np
+
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
@@ -65,6 +69,14 @@ def points_tuple(points) -> tuple:
         return ()
     return (int(points["fitted"]), int(points.get("given") or points["fitted"]), int(points.get("below_window") or 0),
             int(points.get("unusable") or 0))
+
+
+def window_start(points) -> Optional[float]:
+    """The lowest q Predict fitted (nm⁻¹) when it left points below the network's q window; ``None`` otherwise."""
+    if not points or not points.get("below_window") or points.get("q_min") is None:
+        return None
+    value = float(points["q_min"])
+    return value if np.isfinite(value) and value > 0 else None
 
 
 def sizes_cells(model, solution=None) -> tuple[str, str]:

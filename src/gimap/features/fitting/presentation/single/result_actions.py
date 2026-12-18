@@ -31,9 +31,7 @@ class ResultActionsMixin:
 
     def setup_result_actions(self) -> None:
         self._row_paths = []
-        self._last_method = None
         self.next_refine_button.clicked.connect(lambda: self.run_fit("local"))
-        self.fit_again_button.clicked.connect(lambda: self.run_fit(self._last_method or self.method()))
         self.series_button.clicked.connect(self.fit_every_curve_of_folder)
         self.fix_button.clicked.connect(lambda: self.set_selected_free(False))
         self.free_button.clicked.connect(lambda: self.set_selected_free(True))
@@ -126,10 +124,9 @@ class ResultActionsMixin:
         self.series_button.setToolTip(tr("Review the columns of this file before batch fitting." if selected else
                                         "In-situ series: every curve of this folder, each fitted from this model"))
         self.next_refine_button.setVisible(bool(session.solutions and session.result is None))
-        self.fit_again_button.setVisible(fitted)
         self.series_button.setVisible(fitted and bool(session.curve is not None and session.curve.path)
                                       and bool(session.model.components))
-        for button in (self.next_refine_button, self.fit_again_button, self.series_button):
+        for button in (self.next_refine_button, self.series_button):
             button.setEnabled(not running)
         if self._fit_notes and self._fit_notes.get("result") is session.result and session.result is not None:
             notes = [note.to_dict() for note in self._fit_notes["actions"]]

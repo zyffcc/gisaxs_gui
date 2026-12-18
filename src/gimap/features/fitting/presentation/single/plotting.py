@@ -3,10 +3,14 @@
 Component visibility affects only presentation. The default limits follow the data and total;
 component tails can extend beyond them. Explicitly including components in auto range opts in
 on Reset. Switching individual curves leaves a manual zoom intact.
+
+While Model holds a solution of Predict parameters that left points below the network's q window, the model and the
+residuals are drawn from the lowest q it fitted (the points its χ²ᵣ is of), and the points below it are grey.
 """
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 import numpy as np
 from PyQt5.QtCore import Qt
@@ -33,6 +37,15 @@ def plotted_model(model, full, data):
         return data.q, *evaluate(model, data.q, dq=data.dq, parts=True)
     q = np.geomspace(max(full.q.min(), 1e-6), full.q.max(), MODEL_POINTS)
     return q, *evaluate(model, q, parts=True)
+
+
+def from_q(data, start):
+    """The points of ``data`` at q ≥ ``start`` (all of them for ``start`` None)."""
+    if data is None or start is None:
+        return data
+    keep = data.q >= start
+    return replace(data, q=data.q[keep], intensity=data.intensity[keep],
+                   sigma=None if data.sigma is None else data.sigma[keep], dq=None if data.dq is None else data.dq[keep])
 
 
 def component_label(name: str) -> str:
@@ -126,9 +139,18 @@ class FitPlotMixin:
         return (not session.result and not session.solutions and not session.saved_fit
                 and (not session.edited or session.model is getattr(self, "_initial_model", None)))
 
+    def window_start(self):
+        """The lowest q the solution of Predict parameters in Model fitted, when it left points below the network's q
+        window and was found on these points; ``None`` otherwise (and after any other fit or an edit of Model)."""
+        session = self.session
+        if not session.solutions_are_current():
+            return None
+        return next((s.q_min for s in session.solutions if s.q_min is not None and s.model == session.model), None)
+
     def _redraw(self, *, preserve_view: bool = False) -> None:
         session = self.session
         full, data = (None, None) if session.curve is None else (session.all_points(), self._data())
+        start = self.window_start() if data is not None else None
         curves, colors, markers, styles, bounds = [], [], [], [], []
         parts = {}
         if full is not None and full.q.size:
@@ -144,12 +166,22 @@ class FitPlotMixin:
                 curves.append((tr("left out"), full.q[left_out], full.intensity[left_out]))
                 colors.append(LEFT_OUT_COLOR)
                 markers.append("x")
-            for name, q, intensity, color in measured_series(session, data):  # both halves on |q|: two colours
+            below = data is not None and start is not None and bool(np.any(data.q < start))
+            if below:  # Predict's network did not see these points: its model is not drawn there
+                curves.append((tr("below the network's q window"), data.q[data.q < start],
+                               data.intensity[data.q < start]))
+                colors.append(OUTSIDE_COLOR)
+                markers.append(True)
+            for name, q, intensity, color in measured_series(session, from_q(data, start)):  # both halves: two colours
                 curves.append((tr(name), q, intensity))
                 colors.append(color)
                 markers.append(True)
             try:
-                q_model, total, parts = plotted_model(session.model, full, data)
+                q_model, total, parts = plotted_model(session.model, full, from_q(data, start))
+                if below:
+                    shown = q_model >= start
+                    q_model, total = q_model[shown], total[shown]
+                    parts = {name: values[shown] for name, values in parts.items()}
             except (ValueError, FloatingPointError):
                 total, parts = None, {}
             if total is not None:
@@ -186,7 +218,7 @@ class FitPlotMixin:
                              preserve_view=preserve_view)
         self._draw_band(full)
         if not preserve_view:  # appearance-only changes do not redraw/re-range the linked residual axes
-            self._draw_residuals(data)
+            self._draw_residuals(from_q(data, start))
 
     def _draw_band(self, full) -> None:
         if full is None or not full.q.size:

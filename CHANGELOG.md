@@ -55,6 +55,20 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   a radius as *not determined* (a large radius at grazing incidence, with the composition chosen by the network), the
   points to check name it with the next step: give the particle shape and run again. The **Particle shape (GISAXS)**
   field appears in Results; on the command line the run exits with code 2 and names `--shape` (User Manual 1.3, 5.5).
+- **A GISAXS cut sent to Fitting keeps its angles.** **Send to Fitting** records the exit angle of the horizontal cut
+  with its incidence angle and wavelength, and Fitting puts the three into Model when the cut opens: Predict
+  parameters then fits spheres with the surface reflection, as Run Automatic Analysis does, without typing the
+  angles. On the GALAXI frame one sphere population fits with χ²ᵣ 1.27 instead of 23. The line under **Particles**
+  names the angles and the model they give; a curve opened later without recorded angles returns Model to its earlier
+  values, unless you entered them (User Manual 6.4; *Physics and Methods* 9.10).
+- **A prediction is drawn over the points it fitted.** When Predict parameters leaves points below its network's q
+  window, they are grey and without the model, and the residuals start at the first point fitted: an extrapolated
+  model no longer rises at q → 0 or squeezes the residual panel.
+- **Fewer buttons in Analyze and Fitting.** The ψ button left the Analyze command bar: ψ is set in the Geometry step,
+  whose line names a roll in use. **Open Curve…** takes several files at once and opens them as a batch, and
+  **Import Curves…** moved into its arrow menu (it stays in the **Fitting** menu and the series command bar).
+  Results no longer has **Fit Again**: the command bar's button, named after the method, runs it again (User Manual
+  4.1, 6.1, 6.2).
 - **Substrate in the GISAXS results.** When the automatic GISAXS fit did not know the substrate, Results offers an
   optional **Substrate (GISAXS)** field (Si, SiO₂, plate glass, Au); run again to fit with the four-term DWBA. The
   report says where the substrate came from (User Manual 5.5).
