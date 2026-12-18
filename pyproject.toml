@@ -46,6 +46,8 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 pythonpath = ["."]
 addopts = ["-ra"]
+# A test running longer than this writes the stack of every thread (it goes on running): where a stalled run waits.
+faulthandler_timeout = 900
 
 [tool.ruff]
 target-version = "py310"

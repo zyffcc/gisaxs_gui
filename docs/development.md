@@ -104,7 +104,10 @@ so `tests/` still runs.
 
 `--processes N` splits the test files by size into 4·N parts and runs each as its own pytest, with its own
 temporary `GIMAP_HOME`, N at a time; each output is printed when its part ends, a line every five minutes names the
-parts running, and the summary adds up the counts. A pytest process keeps what the tests leave behind, which is why
+parts running, and the summary adds up the counts. A part still running after an hour (`GIMAP_CHECK_PART_LIMIT_S`
+sets another limit) has stalled: what it wrote is printed and it is stopped and counted as failed. A test running
+longer than 15 minutes writes the stack of every thread into that output (`faulthandler_timeout` in
+`pyproject.toml`), which shows where it waits. A pytest process keeps what the tests leave behind, which is why
 the parts are small: four processes with a quarter of the suite each outgrew a 16 GB runner. The desktop CI uses
 `--processes auto`: in one process the suite takes about four hours on GitHub's runners. Timing tests can fail when
 the computer is busier than its processors allow; then use fewer processes.

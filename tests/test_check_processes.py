@@ -37,6 +37,21 @@ def test_parts_wait_for_a_free_process_and_a_failure_in_one_fails_the_step(tmp_p
     assert step.note.startswith("2 passed, 1 failed in ") and step.note.endswith("(2 parts, 1 at a time)")
 
 
+def test_a_part_that_stalls_is_stopped_with_what_it_wrote(tmp_path: Path, capsys, monkeypatch) -> None:
+    stalls = tmp_path / "test_stalls.py"
+    stalls.write_text("import time\n\ndef test_waits():\n    print('waiting here', flush=True)\n    time.sleep(60)\n",
+                      encoding="utf-8")
+    monkeypatch.setattr(check, "PART_LIMIT_S", 3.0)
+    step = check.Step("tests", "Main test suite", [])
+    started = check.time.monotonic()
+    check._run_processes(step, {**check.os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, [[str(stalls)]],
+                         ["-p", "no:cacheprovider", "-q", "-s"], 1)
+    shown = capsys.readouterr().out
+    assert check.time.monotonic() - started < 30  # not the minute the test waits
+    assert "--- part 1 of 1: stalled: stopped after" in shown and "waiting here" in shown
+    assert step.status.startswith("failed (part 1 stalled, stopped after")
+
+
 def test_test_paths_after_the_dashes_run_in_one_process() -> None:
     assert check._processes(check._arguments(["--processes", "3", "--", "tests/test_check_processes.py"])) == []
     assert len(check._processes(check._arguments(["--processes", "3"]))) == 3 * check.PARTS_PER_PROCESS

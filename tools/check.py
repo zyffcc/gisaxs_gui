@@ -137,6 +137,10 @@ def _combined(notes: list[str], seconds: float, how: str) -> str:
 
 HEARTBEAT_S = 300.0
 """How often a run in several processes says which parts are running."""
+PART_LIMIT_S = float(os.environ.get("GIMAP_CHECK_PART_LIMIT_S") or 3600.0)
+"""A part still running after this long has stalled: what it wrote so far is printed — with the stack of every thread
+of a test running longer than ``faulthandler_timeout`` (``pyproject.toml``) — and it is stopped and counted as failed.
+The slowest part takes about half an hour on a CI runner; ``GIMAP_CHECK_PART_LIMIT_S`` sets another limit."""
 PARTS_PER_PROCESS = 4
 """With ``--processes N`` the test files run as ``N × PARTS_PER_PROCESS`` pytest runs, N at a time: a pytest process
 keeps what the tests leave behind (Qt objects, caches), and four processes holding a quarter of the suite each
@@ -163,23 +167,30 @@ def _run_processes(step: Step, env: dict[str, str], groups: list[list[str]], ext
                     running[index] = (subprocess.Popen(
                         command, cwd=PROJECT_ROOT, env=dict(env, GIMAP_HOME=str(home)), stdout=log,
                         stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
-                    ), log)
+                    ), log, time.monotonic())
                     print(f"> part {index + 1} of {total}: {len(groups[index])} files", flush=True)
-                for index, (process, log) in list(running.items()):
+                for index, (process, log, began) in list(running.items()):
                     code = process.poll()
-                    if code is None:
+                    stalled = code is None and time.monotonic() - began > PART_LIMIT_S
+                    if code is None and not stalled:
                         continue
+                    if stalled:  # (the stacks faulthandler wrote are in its output)
+                        process.kill()
+                        process.wait()
                     del running[index]
                     log.seek(0)
                     lines = log.read().splitlines(keepends=True)
                     log.close()
                     finished = total - len(waiting) - len(running)
-                    print(f"\n--- part {index + 1} of {total}: exit {code} after "
-                          f"{_duration(time.monotonic() - started)} ({finished} of {total} done)", flush=True)
+                    ended = (f"stalled: stopped after {_duration(time.monotonic() - began)}" if stalled
+                             else f"exit {code} after {_duration(time.monotonic() - started)}")
+                    print(f"\n--- part {index + 1} of {total}: {ended} ({finished} of {total} done)", flush=True)
                     sys.stdout.writelines(lines)
                     sys.stdout.flush()
                     notes.append(_note([line.rstrip("\n") for line in lines[-40:]]))
-                    if code != 0:
+                    if stalled:
+                        failed.append(f"part {index + 1} stalled, stopped after {_duration(time.monotonic() - began)}")
+                    elif code != 0:
                         failed.append(f"part {index + 1} exit {code}")
                 if running and time.monotonic() >= heartbeat:
                     names = ", ".join(str(index + 1) for index in sorted(running))
@@ -190,9 +201,9 @@ def _run_processes(step: Step, env: dict[str, str], groups: list[list[str]], ext
                 if running:
                     time.sleep(1.0)
         except BaseException as error:
-            for process, _ in running.values():
+            for process, _log, _began in running.values():
                 process.kill()
-            for process, log in running.values():
+            for process, log, _began in running.values():
                 process.wait()
                 log.close()
             if isinstance(error, KeyboardInterrupt):
