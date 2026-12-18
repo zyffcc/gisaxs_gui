@@ -75,3 +75,23 @@ def test_reproduce_menu(qt_application, tmp_path, monkeypatch, outcome):
     finally:
         window.close()
         window.deleteLater()
+
+
+def test_the_progress_dialog_waits_for_its_worker_threads_before_it_can_be_deleted(qt_application):
+    """Deleted with its parent while a worker still runs Python, the dialog's thread pool would wait for the worker
+    holding the interpreter lock the worker needs, and both would hang."""
+    dialog = reproduction.ReproductionProgress(None, "record.json")
+    finished = threading.Event()
+
+    def slow():
+        time.sleep(0.3)
+        finished.set()
+
+    try:
+        dialog.runner.submit("slow", slow)
+        dialog.runner.submit("reproduce", lambda: {"status": "identical"}, on_done=dialog.finished_run)
+        dialog.run()
+        assert dialog.result == {"status": "identical"}
+        assert finished.is_set() and dialog.runner._pool.activeThreadCount() == 0
+    finally:
+        dialog.deleteLater()

@@ -49,7 +49,7 @@ def open_saved_fit(page, path=None) -> bool:
             return saved, curve, loaded
 
     progress.runner.submit("open_saved_fit", read, on_done=progress.finished_run, on_error=progress.failed_run)
-    progress.exec_()
+    progress.run()
     outcome, error = progress.result, progress.error
     progress.deleteLater()
     if cancelled():

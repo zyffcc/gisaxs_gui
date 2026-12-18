@@ -79,6 +79,13 @@ class ReproductionProgress(QDialog):
         self.error = message
         super().reject()
 
+    def run(self) -> None:
+        """Show the dialog until the task ends, then wait for its worker thread to return. Qt would otherwise wait
+        for it while deleting the dialog with its parent, holding the interpreter lock the worker still needs to
+        finish: both would wait for ever."""
+        self.exec_()
+        self.runner.shutdown()
+
 
 def _runtime_note(result):
     recorded = result.get("recorded_runtime") or {}
@@ -115,7 +122,7 @@ def choose_record(parent, reproduce, record=None):
     dialog = ReproductionProgress(parent, record)
     dialog.runner.submit("reproduce", lambda: reproduce(record, folder, should_cancel=dialog.cancelled.is_set),
                          on_done=dialog.finished_run, on_error=dialog.failed_run)
-    dialog.exec_()
+    dialog.run()
     dialog.deleteLater()
     if dialog.result is None:
         if dialog.cancelled.is_set():
