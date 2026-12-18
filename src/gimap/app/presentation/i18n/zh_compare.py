@@ -21,6 +21,15 @@ COMPARE_ZH = {
     "main change 2": "主要变化 2",
     "share of the series": "在序列中的比例",
     "Save All…": "全部保存…",
+    "Seconds per Frame": "每帧秒数",
+    "{name} has no time in its frames. Seconds from one frame to the next:": "{name} 的帧里没有时间。相邻两帧相隔的秒数：",
+    "Time of {names}: from the seconds per frame you entered.": "{names} 的时间：按你输入的每帧秒数。",
+    "Back to frames: {names} has no time. Choose Time (s) to enter its seconds per frame.":
+        "已改回按帧：{names} 没有时间。选“时间 (s)”可输入它的每帧秒数。",
+    "Frame number; the share of each series (series of the same duration, recorded at different rates); or the time "
+    "since its first frame, from the frames' time stamps, or from seconds per frame you enter for a series without them":
+        "帧号；在各自序列中的比例（适用于时长相同、采集速率不同的序列）；或从第一帧起的时间——取自帧的时间戳，"
+        "没有时间戳的序列按你输入的每帧秒数",
     "Save All: Choose a Folder": "全部保存：选择文件夹",
     "Saved {n} files to {folder}.": "已保存 {n} 个文件到 {folder}。",
     "Both tables with their records, the plots (change along main changes 1 and 2, paths, end states) and a README, into "
@@ -151,7 +160,6 @@ COMPARE_ZH = {
     "Half / 90 % done: the frame by which half / 90 % of the series' change had happened": "完成一半 / 90 %：序列的变化完成一半 / 90 % 时所在的帧",
     "Odd frames and stages of every series": "每个序列的异常帧和阶段",
     "How far each series has changed": "每个序列变化了多少",
-    "Frame number, or the share of each series (series of the same duration, recorded at different rates)": "帧号，或在各自序列中的比例（适用于时长相同、采集速率不同的序列）",
     "Paths through the two main changes": "沿两个主要变化方向的路径",
     "End states": "终态",
     "Share of the series (0–1)": "在序列中的比例（0–1）",

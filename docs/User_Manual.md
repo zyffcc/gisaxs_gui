@@ -4409,8 +4409,10 @@ every sample. Two or more series are compared with each other; one alone is desc
 
 - **How far each series has changed** — along the main change chosen above the plot (**Main change 1** is the
   direction in which the frames of all series differ most, the first principal component; its share of the variation
-  is in brackets), against **Frame** or **Share of the series (0–1)** for runs recorded at different rates; × marks an
-  odd frame.
+  is in brackets), against **Frame**, **Share of the series (0–1)** for runs recorded at different rates, or
+  **Time (s)** since each series' first frame; × marks an odd frame. The time comes from the frames' time stamps (a map
+  from Analyze ▸ Series, a results database); for a series without them GIMaP asks once for its seconds per frame,
+  and the tables and the record say *entered*.
 - **Paths through the two main changes** — ○ the first kept frame, ■ the last. With only one main change there is
   a note instead of empty axes.
 - **End states** — the mean intensity curve of each series over its end frames, on the original intensity scale
@@ -4433,7 +4435,8 @@ positions.*
   times the noise step and the median step it is, and how many main components it was measured on),
   the differences at the end and at the start and `stage_details` — for every boundary between stages the x where the
   curve grew and fell most (`grows_most`, `falls_most`: `x` on the record's `x_label`, `percent` relative to the rest
-  of the curve) and the same as a sentence. The tables also give the frames used for each start and end state.
+  of the curve) and the same as a sentence. The tables also give the frames used for each start and end state; the
+  frame table gives each frame's time (`time_s`) and the record where it came from (`time_from`).
   The dialog offers the last export folder and suggests a new name when a file of that name exists.
 - **Change Plot…**, **Paths Plot…**, **End States Plot…** save the figures (PNG, TIFF, SVG or PDF, one column wide,
   section 3.4), always in the light colours; the end plot shows the compared range.

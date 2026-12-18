@@ -38,7 +38,7 @@ from src.gimap.app.presentation.components.table_copy import enable_table_copy
 from src.gimap.app.presentation.i18n import tr
 
 COMPARE_STEPS = (("series", "Series"), ("compare", "Compare"), ("results", "Results"))
-X_AXES = (("Frame", "frame"), ("Share of the series (0–1)", "share"))
+X_AXES = (("Frame", "frame"), ("Share of the series (0–1)", "share"), ("Time (s)", "time"))
 RESULT_COLUMNS = ("Series", "Group", "Frames", "Odd", "Stages", "Half done", "90 % done")
 GROUP_COLUMN = 1
 RANGE_LIMITS = (-100.0, 100.0)
@@ -504,8 +504,9 @@ class ComparePageView:
         for text, key in X_AXES:
             self.x_axis_combo.addItem(text, key)
         self.x_axis_combo.setSizeAdjustPolicy(QComboBox.AdjustToContents)
-        self.x_axis_combo.setToolTip("Frame number, or the share of each series (series of the same duration, "
-                                     "recorded at different rates)")
+        self.x_axis_combo.setToolTip("Frame number; the share of each series (series of the same duration, recorded "
+                                     "at different rates); or the time since its first frame, from the frames' time "
+                                     "stamps, or from seconds per frame you enter for a series without them")
         self.component_combo = QComboBox(panel)
         self.component_combo.setObjectName("compareComponent")
         self.component_combo.setToolTip("Which main change: main change 1 is the direction in which the frames of all "

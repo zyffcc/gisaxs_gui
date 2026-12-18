@@ -32,7 +32,7 @@ compare_end_states.png        the mean intensity of the last frames of each seri
 Method: {method}
 """
 CHANGE_LINE = "{name}{pad}how far each series changed along main change {n} ({share} % of the variation), against {x}\n"
-AGAINST = {"frame": "frame", "share": "the share of the series (0-1)"}
+AGAINST = {"frame": "frame", "share": "the share of the series (0-1)", "time": "the time since its first frame (s)"}
 
 
 def _new_folder(parent: Path) -> Path:

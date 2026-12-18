@@ -86,6 +86,9 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   The series table and its record carry it. The main changes are named as such (*Main change 1 (47 % of the
   variation)*), the start-to-end sentence says what its percentages are, and **Save All…** writes both tables, the
   plots and a README into one new folder (User Manual 7.2; Physics and Methods 11.8).
+- **Compare plots against time.** The change plot has a **Time (s)** axis: the time stamps of the frames where the
+  series carries them (a map from Analyze, a results database), else seconds per frame entered once for that series.
+  The frame table and the record carry the time and where it came from, and a project keeps it (User Manual 7.2).
 - **Batch Export waits for αi.** While the GISAXS or GIWAXS frame on screen is a 0° preview, Batch Export and Send
   Series to Fitting say that αi is missing and put the cursor in the αi field; the dialog opens once the angle is
   entered. `README.txt` of a batch gives the geometry of the first frame with αi and where it came from, and the

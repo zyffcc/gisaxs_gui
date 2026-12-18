@@ -16,6 +16,7 @@ from src.gimap.app.presentation.question_box import ACCEPT, REJECT, ask_choice
 
 from ..application import SeriesData
 from .errors import error_text
+from .time_axis import times_from_entry
 
 READING = "Reading curve files: {done} of {total} …"
 SCANNING = "Looking for curve files …"
@@ -359,11 +360,12 @@ def _restore_entry(service, entry, sidecar, progress, token):
                 digests[row] = before  # kept for the next save of the project
             elif before and digests[row] and before != digests[row]:
                 changed.append(row)
-        return replace(data, file_sha256=tuple(digests), changed_rows=tuple(changed))
+        return replace(data, file_sha256=tuple(digests), changed_rows=tuple(changed), **times_from_entry(entry))
     if sidecar is None:
         raise ValueError("The project's Compare array file is missing.")
     with np.load(sidecar) as stored:
         index = int(entry["arrays"])
         return SeriesData(entry.get("name", "series"), stored[f"x_{index}"], stored[f"image_{index}"],
                           tuple(entry.get("labels") or ()), entry.get("x_label", "q (Å⁻¹)"),
-                          entry.get("source", "Analyze"), batch_table=bool(entry.get("batch_table")))
+                          entry.get("source", "Analyze"), batch_table=bool(entry.get("batch_table")),
+                          **times_from_entry(entry))

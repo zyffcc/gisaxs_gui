@@ -76,7 +76,7 @@ class CompareRenderMixin:
         self.end_spin.valueChanged.connect(lambda _value: self._schedule())
         self.separate_button.clicked.connect(self._separate_windows)
         self.shape_check.toggled.connect(lambda _on: self._schedule())
-        self.x_axis_combo.currentIndexChanged.connect(lambda _index: self._draw_change())
+        self.x_axis_combo.currentIndexChanged.connect(lambda _index: self._x_axis_chosen())
         self.component_combo.currentIndexChanged.connect(lambda _index: self._draw_change())
         self.distance_combo.currentIndexChanged.connect(lambda _index: self._fill_distances() if self.comparison else None)
         self.save_series_action.triggered.connect(lambda: self.save_series_table())
@@ -136,6 +136,7 @@ class CompareRenderMixin:
             self.component_combo.addItem(trf(MAIN_CHANGE, n=index + 1, share=f"{share:.0f}"), index)
         self.component_combo.setCurrentIndex(min(current, self.component_combo.count() - 1))
         self.component_combo.blockSignals(with_signals_blocked)
+        self._keep_time_axis()
         self._draw_change()
         self._draw_paths()
         self._draw_end()
@@ -395,7 +396,7 @@ class CompareRenderMixin:
         if comparison is None:
             return
         component = max(0, self.component_combo.currentData() or 0)
-        share = (self.x_axis_combo.currentData() or "frame") == "share"
+        key = self.x_axis_combo.currentData() or "frame"
         lines, marks = [], []  # ``(curve, colour)``: a line per series; its odd frames as ×, over every line
         for index, result in enumerate(comparison.results):
             if component >= result.scores.shape[1]:
@@ -403,13 +404,19 @@ class CompareRenderMixin:
             odd = sorted({frame.row for frame in result.odd})
             rows = np.setdiff1d(np.arange(result.rows), odd).astype(int)
             name, color = self._shown(index), series_color(index)
+            times = self._times(index) if key == "time" else None
+            if key == "time" and times is None:
+                continue  # (a series added since, without time: the axis goes back to frames)
             for kept, chosen, label in ((lines, rows, name), (marks, np.array(odd, dtype=int), f"{name} (odd)")):
                 chosen = chosen[np.isfinite(result.scores[chosen, component])]
+                if times is not None:
+                    chosen = chosen[np.isfinite(times[chosen])]
                 if chosen.size:
-                    x = chosen / max(result.rows - 1, 1) if share else chosen + 1.0
+                    x = (times[chosen] if times is not None else chosen / max(result.rows - 1, 1) if key == "share"
+                         else chosen + 1.0)
                     kept.append(((label, x.astype(float), result.scores[chosen, component]), color))
         shown = lines + marks
-        self.change_plot.set_labels(tr("share of the series") if share else tr("frame"),
+        self.change_plot.set_labels(tr({"share": "share of the series", "time": "time (s)"}.get(key, "frame")),
                                     trf("main change {n}", n=component + 1))
         self.change_plot.set_curves([curve for curve, _color in shown], [color for _curve, color in shown],
                                     markers=[False] * len(lines) + [ODD_MARK] * len(marks),

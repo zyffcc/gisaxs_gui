@@ -85,6 +85,11 @@ class SeriesData:
     frames keep their numbers."""
     changed_rows: tuple[int, ...] = ()
     """Frames whose file differs from the checksum saved in the project (read as it is now)."""
+    times: Optional[tuple] = None
+    """Seconds since the first frame, one per frame (NaN: not known); ``None``: the series carries no time."""
+    time_from: str = ""
+    """Where ``times`` come from: ``timestamps`` or ``exposure`` (Analyze's map), ``results database``, or
+    ``entered: … s per frame`` (typed in Compare)."""
 
     @property
     def unstated_units(self) -> int:

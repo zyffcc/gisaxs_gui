@@ -238,14 +238,18 @@ class CompareService:
             raise ValueError(TOO_FEW_IN_STORE.format(name=name, curve=curve))
         x, image = stacked(curves)
         labels = tuple(item.label or Path(item.file).name for item in curves)
+        times = _times([item.time_s for item in curves])
         return SeriesData(KIND_IN_NAME.format(name=name, kind=curve), x, image, labels, x_label=curves[0].x_label,
-                          source=str(path), paths=tuple(item.file for item in curves))
+                          source=str(path), paths=tuple(item.file for item in curves), times=times,
+                          time_from="results database" if times else "")
 
     @staticmethod
     def series_from_map(series_map, name: str) -> SeriesData:
         """Analyze's Series map (``x``, ``image``, ``labels``, ``x_label``)."""
+        times = _times(getattr(series_map, "times", None))
         return SeriesData(name, np.asarray(series_map.x, dtype=float), np.array(series_map.image, copy=True),
-                          tuple(series_map.labels), x_label=str(series_map.x_label), source="Analyze")
+                          tuple(series_map.labels), x_label=str(series_map.x_label), source="Analyze", times=times,
+                          time_from=str(getattr(series_map, "time_from", "") or "") if times else "")
 
     # -- the comparison ------------------------------------------------------------------------
 
@@ -310,17 +314,20 @@ class CompareService:
         """CSV: one row per frame of every series (odd and why, stage, place along the main changes)."""
         components = comparison.results[0].scores.shape[1] if comparison.results else 0
         header = ["series", "frame", "file", "odd", "why", "stage"] + [f"component_{i + 1}" for i in range(components)]
-        header += ["in_start", "in_end"]
+        header += ["in_start", "in_end", "time_s"]
         rows = []
         for item, result in zip(series, comparison.results):
             first, last = set(result.start_frame_numbers), set(result.end_frame_numbers)
             odd = {frame.row: frame for frame in result.odd}
+            times = item.times if item.times is not None else ()
             for row in range(result.rows):
                 frame = odd.get(row)
+                time = times[row] if row < len(times) and np.isfinite(times[row]) else ""
                 stage = result.stages.stage_of(row) if result.stages else ""
                 why = FILE_MISSING if row in item.missing_rows else frame.reason if frame else ""
                 rows.append([result.name, row + 1, item.labels[row], bool(frame), why, stage]
-                            + [float(value) if np.isfinite(value) else "" for value in result.scores[row]] + [row + 1 in first, row + 1 in last])
+                            + [float(value) if np.isfinite(value) else "" for value in result.scores[row]]
+                            + [row + 1 in first, row + 1 in last, round(float(time), 3) if time != "" else ""])
         written = self.writer.write_table(Path(path), ["GIMaP Compare: every frame of every series", *self._state_notes(comparison),
                                                         *self._unit_notes(series)], header, rows)
         self.writer.write_record(Path(path).with_suffix(".json"), self.record(series, comparison))
@@ -346,6 +353,7 @@ class CompareService:
                  "end_frame_numbers": list(result.end_frame_numbers),
                  "overlap_frame_numbers": list(result.overlap_frame_numbers),
                  "missing_q_unit": item.missing_q_unit,
+                 "time_from": item.time_from or None,
                  "inputs": [{"path": path, "sha256": sha,
                              **({"finite_points": item.file_points[i]} if item.file_points else {}),
                              **({"mixed_separators": item.mixed_separators[i]} if item.mixed_separators else {}),
@@ -371,6 +379,14 @@ class CompareService:
                 for index, (item, result) in enumerate(zip(series, comparison.results))
             ],
         }
+
+
+def _times(values) -> Optional[tuple]:
+    """Seconds since the first frame (NaN where a frame has none), or ``None`` when fewer than two frames have one."""
+    if values is None:
+        return None
+    times = np.array([np.nan if value is None else value for value in values], dtype=float)
+    return tuple(float(value) for value in times) if np.isfinite(times).sum() >= 2 else None
 
 
 def step_record(step, labels, result) -> Optional[dict]:

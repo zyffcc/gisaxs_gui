@@ -31,6 +31,7 @@ from ..application import CompareService, CompareSettings, SeriesData
 from .errors import error_text
 from .render import CompareRenderMixin, difference_text
 from .save_all import CompareSaveAllMixin
+from .time_axis import CompareTimeMixin, time_entry
 from .series_input import CompareInputMixin, same_series
 from .views.compare_page_view import RANGE_DECIMALS, RANGE_LIMITS, ComparePageView
 
@@ -39,7 +40,7 @@ DELAY_MS = 300
 """Quiet time after a change before comparing again."""
 
 
-class ComparePage(CompareSaveAllMixin, CompareRenderMixin, CompareInputMixin, QWidget, ComparePageView):
+class ComparePage(CompareSaveAllMixin, CompareTimeMixin, CompareRenderMixin, CompareInputMixin, QWidget, ComparePageView):
     def __init__(self, service: CompareService, *, task_runner: Optional[TaskRunner] = None, preferences=None,
                  analyze_map: Optional[Callable[[], Optional[tuple]]] = None,
                  compare_sputter: Optional[Callable[[], None]] = None,
@@ -332,7 +333,9 @@ class ComparePage(CompareSaveAllMixin, CompareRenderMixin, CompareInputMixin, QW
         self.refresh()
         self._render()
         announce, self._announce = self._announce, False
-        self._status(lambda: self._compared_text(comparison), "ok", toast=announce)  # settings changes: status line only
+        level = "warning" if self._time_notice() else "ok"  # (the time axis went back to frames)
+        self._status(lambda: " ".join(text for text in (self._compared_text(comparison), self._time_notice()) if text),
+                     level, toast=announce)  # settings changes: status line only
         if self.step_rail.current() == "series":
             self.show_step("results")
 
@@ -499,12 +502,12 @@ class ComparePage(CompareSaveAllMixin, CompareRenderMixin, CompareInputMixin, QW
                     entry["missing_q_unit"] = item.missing_q_unit
                 if item.file_sha256:
                     entry["file_sha256"] = list(item.file_sha256)
-                state["series"].append(entry)
+                state["series"].append({**entry, **time_entry(item)})
                 continue
             arrays[f"x_{index}"], arrays[f"image_{index}"] = item.x, item.image
             state["series"].append({"name": item.name, "arrays": index, "labels": list(item.labels),
                                     "x_label": item.x_label, "source": item.source,
-                                    "batch_table": getattr(item, "batch_table", False)})
+                                    "batch_table": getattr(item, "batch_table", False), **time_entry(item)})
         if arrays and project_path is not None:
             sidecar = Path(project_path).with_suffix(".compare.npz")
             np.savez_compressed(sidecar, **arrays)
