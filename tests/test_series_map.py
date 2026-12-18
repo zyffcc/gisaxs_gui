@@ -20,7 +20,8 @@ def _wait(page, condition, timeout_s: float = 120.0) -> None:
     while not condition() and time.monotonic() < deadline:
         page.tasks.wait(0.2)
         _app().processEvents()
-    assert condition()
+    said = page.status_text() if hasattr(page, "status_text") else ""
+    assert condition(), f"not within {timeout_s:g} s; the status line: {said!r}"
 
 
 def test_curves_on_one_grid_are_stacked_as_they_are_and_others_interpolated() -> None:

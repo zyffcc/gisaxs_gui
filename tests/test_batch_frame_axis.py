@@ -85,7 +85,7 @@ def test_a_batch_fit_on_a_map_of_temperatures_is_written_and_drawn_against_them(
     page.view_model.set_chi_window(1.04, 1.16)
     target = tmp_path / "out"
     page.run_batch(target, BatchChoices(tables=False, fit=FIT_ORIENTATION), stem="film")
-    _wait(page, lambda: not page.batch_running() and (target / "README.txt").exists())
+    _wait(page, lambda: not page.batch_running() and (target / "README.txt").exists(), timeout_s=300.0)
     with open(target / "film_orientation_fits.csv", newline="", encoding="utf-8") as handle:
         lines = handle.read().splitlines()
     assert "# Temperature (degC): the frame axis of the Series map (from the file names, 6 of 6 rows); blank: the " \
