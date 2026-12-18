@@ -136,6 +136,8 @@ class FitResult:
     population_seeds: tuple = field(default=(), compare=False, repr=False)
     stopped_after: Optional[int] = None
     restart_budget: Optional[int] = None
+    systematic: float = math.nan
+    """``systematic_misfit`` of the fitted points, with σ (NaN without σ or with too few points)."""
 
 
 def stopped_result(result: FitResult) -> FitResult:
@@ -146,6 +148,24 @@ def stopped_result(result: FitResult) -> FitResult:
 def residuals(model: FitModel, data: FitData) -> np.ndarray:
     """(I − model)/σ, or ln(I/model) without σ (the residual plot)."""
     return _residual(evaluate(model, data.q, dq=data.dq), data)
+
+
+SYSTEMATIC_WINDOW = 11
+"""The neighbouring points (in order of q) over which ``systematic_misfit`` averages the residuals."""
+
+
+def systematic_misfit(values, q=None) -> float:
+    """The RMS of the residuals (I − model)/σ averaged over ``SYSTEMATIC_WINDOW`` neighbouring points: about
+    1/√11 ≈ 0.3 when the residuals are noise, about the size of the misfit (in σ) where the model stays on one side of
+    the curve along stretches of it. NaN for fewer than two windows of points."""
+    values = np.asarray(values, float)
+    if q is not None:
+        values = values[np.argsort(np.abs(np.asarray(q, float)), kind="stable")]  # (both halves: by |q|)
+    values = values[np.isfinite(values)]
+    if values.size < 2 * SYSTEMATIC_WINDOW:
+        return math.nan
+    means = np.convolve(values, np.full(SYSTEMATIC_WINDOW, 1.0 / SYSTEMATIC_WINDOW), mode="valid")
+    return float(np.sqrt(np.mean(means * means)))
 
 
 def _residual(predicted: np.ndarray, data: FitData) -> np.ndarray:
@@ -408,6 +428,7 @@ def fit(model: FitModel, data: FitData, *, method: str = "local", max_evaluation
         covariance_paths=tuple(paths),
         start_model=start_model, evaluation_budget=budget, seed=seed, population_seeds=tuple(seeds),
         stopped_after=problem.evaluations if stopped else None,
+        systematic=systematic_misfit(residuals(fitted, data), data.q) if data.sigma is not None else math.nan,
     )
 
 

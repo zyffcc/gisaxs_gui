@@ -677,11 +677,12 @@ def test_the_methods_that_take_one_curve_go_over_to_the_mean_when_both_halves_ar
     assert page.session.side == "both" and page._data().q.size == 480
     assert page.recommended_method() == "predict" == page.method()  # a GISAXS cut not fitted yet
     page.run_fit()
+    assert any(toast.text() == BOTH_USES_MEAN for toast in visible_toasts(page.window()))  # said as the run starts
     _wait(page)
     asked = [np.asarray(payload["q"], dtype=float) for payload in jobs.payloads]
     assert len(asked) == 1 and np.allclose(asked[0], Q_NM)  # one measurement per |q|: the 240 points of the mean
     assert page.session.solutions and "The fit failed" not in page.log_view.toPlainText()
-    assert said() == 1 and any(toast.text() == BOTH_USES_MEAN for toast in visible_toasts(page.window()))
+    assert said() == 1  # (and kept in the log: a warning about the fit can take the toast's place)
     assert "Predict parameters: 240 points" in page.log_view.toPlainText()
     # The page is on the mean now, and shows it: the points drawn and the points the χ² is of are the fitted ones.
     assert page.session.side == "mean" and page.side_combo.currentData() == "mean" and page._data().q.size == 240

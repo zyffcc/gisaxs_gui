@@ -204,7 +204,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
             self.step_rail.set_state("fit", "warn", stale)
         elif searched:
             best = solutions[0]
-            self.step_rail.set_state("fit", "ok", trf(
+            self.step_rail.set_state("fit", "warn" if current and self.solution_caution() else "ok", trf(
                 "{solutions} · best {model} {chi} {value}", solutions=count_solutions(len(solutions)),
                 model=numbered_labels(solutions)[0],
                 chi="χ²ᵣ" if best.points or curve is None or curve.sigma is not None else "var ln I",
@@ -222,7 +222,9 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
             self.step_rail.set_state("results", "ok" if current_result and not review else "warn",
                                      tr("Needs attention") if review else "" if current_result else stale)
         elif searched:
-            self.step_rail.set_state("results", "ok" if current else "warn",
+            misfit = current and self.solution_caution()
+            self.step_rail.set_state("results", "ok" if current and not misfit else "warn",
+                                     tr("Needs attention") if misfit else
                                      trf("{solutions} to compare", solutions=count_solutions(len(solutions)))
                                      if current else stale)
         else:

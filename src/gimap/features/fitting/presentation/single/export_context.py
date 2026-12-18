@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ...application.fit_quality import POOR_FIT, caution
+from ...application.fit_quality import MISFITS, caution
 
 
 CAPTIONS = {
@@ -21,7 +21,7 @@ def model_state(session) -> str:
     if session.result_is_current():
         warning = caution(session.result)
         if warning:
-            return "poor" if warning == POOR_FIT else "unfinished"
+            return "poor" if warning in MISFITS else "unfinished"
         return "fitted"
     if session.solutions_are_current():
         for solution in session.solutions:

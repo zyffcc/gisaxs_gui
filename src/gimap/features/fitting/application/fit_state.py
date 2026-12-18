@@ -61,7 +61,7 @@ def result_to_dict(result: Optional[FitResult]) -> Optional[dict]:
         "start_model": model_to_dict(result.start_model) if result.start_model is not None else None,
         "evaluation_budget": result.evaluation_budget, "seed": result.seed,
         "population_seeds": [model_to_dict(m) for m in result.population_seeds],
-        "stopped_after": result.stopped_after,
+        "stopped_after": result.stopped_after, "systematic": number(result.systematic),
         **({"restarts": int(result.restarts), "restart_budget": result.restart_budget} if result.restarts else {}),
     }
 
@@ -84,7 +84,7 @@ def result_from_dict(data: Optional[dict]) -> Optional[FitResult]:
         evaluation_budget=data.get("evaluation_budget"), seed=data.get("seed", 1729),
         population_seeds=tuple(model_from_dict(m) for m in data.get("population_seeds", ())),
         stopped_after=data.get("stopped_after"), restarts=int(data.get("restarts") or 0),
-        restart_budget=data.get("restart_budget"))
+        restart_budget=data.get("restart_budget"), systematic=read_number(data.get("systematic")))
 
 
 def selection_to_dict(selection) -> Optional[dict]:

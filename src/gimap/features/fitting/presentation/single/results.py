@@ -25,7 +25,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
-from ...application.fit_quality import caution, POOR_FIT
+from ...application.fit_quality import MISFITS, caution, solution_caution
 from ...application.solution_export import intervals_by_path, posterior_by_path, unconstrained_paths
 from ...application.single_fit import (
     GRAZING,
@@ -42,6 +42,7 @@ from ...application.single_fit import (
 from ...application.fit_nxcansas import fit_curves, write_curves
 from ..views.step_widgets import fold_rows, show_line
 from .method_hint import note_text
+from .plotting import from_q
 from . import predict_texts
 from .session import path_name
 from .solution_texts import LOOSE_TIP, PLUS_HEADER_TIP, numbered_labels, predict_uncertainty, refined_text
@@ -221,7 +222,7 @@ class FitResultsMixin:
     def _state_text(result) -> str:
         if getattr(result, "start_kept", False):  # nothing tried was better than the start: not a minimum found
             return tr("did not improve on the start values")
-        if caution(result) == POOR_FIT:
+        if caution(result) in MISFITS:
             return tr("Optimizer converged · poor fit")
         return tr("converged") if result.converged else tr("stopped") if result.stopped else tr("not converged")
 
@@ -239,7 +240,7 @@ class FitResultsMixin:
     @classmethod
     def _rail_quality(cls, result) -> str:
         """The Fit row of the rail: “χ²ᵣ 1.39 · converged”."""
-        if caution(result) == POOR_FIT:
+        if caution(result) in MISFITS:
             return tr("poor fit") + f" · χ²ᵣ {result.chi2_reduced:.3g}"
         return trf("{chi} {value} · {state}", chi=cls._chi_name(result), value=f"{result.chi2_reduced:.3g}",
                    state=cls._state_text(result))
@@ -255,6 +256,18 @@ class FitResultsMixin:
         if session.result is None and not session.solutions:
             return trf("{points} points in range", points=count)
         return tr("{points} points fitted").format(points=count)
+
+    def solution_caution(self) -> str:
+        """``fit_quality.caution`` of the solution of Predict parameters in Model, on the points it fitted: a poor
+        fit or residuals on one side along stretches of the curve; "" for any other state (a fit, an edit after the
+        search)."""
+        session = self.session
+        if session.result is not None or not session.solutions or not session.solutions_are_current():
+            return ""
+        current = next((s for s in session.solutions if s.model == session.model), None)
+        if current is None:
+            return ""
+        return solution_caution(session.model, from_q(self._data(), self.window_start()), current.chi2)
 
     def render_results(self) -> None:
         self.compare_saved_fit_button.setVisible(self.session.saved_fit is not None)
@@ -282,9 +295,11 @@ class FitResultsMixin:
                                            solutions=predict_texts.count_solutions(len(session.solutions)))
                                        + self._incomplete_note())
             current = next((s for s in session.solutions if s.model == session.model), None)
-            if current and any(flag.split(":")[0] in fit_names.GRAZING_FLAGS for flag in current.flags):
+            misfit = self.solution_caution()  # a fit that misses the curve is said first, as after Refine
+            if current and (misfit or any(flag.split(":")[0] in fit_names.GRAZING_FLAGS for flag in current.flags)):
                 self.quality_label.setText(tr("Needs attention") + " · " + current.label)
-            self.warnings_label.setText("\n".join(self.posterior_lines() + search_note))
+            self.warnings_label.setText("\n".join((["⚠ " + tr(misfit)] if misfit else []) + self.posterior_lines()
+                                                   + search_note))
             self.warnings_label.setToolTip("")
             # The rail and the box below give the count: the line under the heading says only a stale search.
             show_line(self.step_intro["results"], tr("Changed after the fit: Fit again") if old_search else "")
@@ -317,7 +332,7 @@ class FitResultsMixin:
                 self.quality_label.setText("⚠ " + tr("Changed after the fit: Fit again") + "\n" + self.quality_label.text())
             elif warning := caution(result):
                 self.quality_label.setText(self.quality_label.text() + "\n⚠ " + tr(warning)
-                                           + ("\n" + tr(self.poor_fit_next(result)[0]) if warning == POOR_FIT else ""))
+                                           + ("\n" + tr(self.poor_fit_next(result)[0]) if warning in MISFITS else ""))
             self._correlated_tip = ""
             self.warnings_label.setText("\n".join(self._size_lines() + self._grazing_lines() + self._warnings(result)
                                                    + search_note))

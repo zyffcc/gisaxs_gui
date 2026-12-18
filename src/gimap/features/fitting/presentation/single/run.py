@@ -24,7 +24,7 @@ from PyQt5.QtCore import QObject, Qt, pyqtSignal
 
 from src.gimap.app.presentation.i18n import tr, trf
 
-from ...application.fit_quality import POOR_FIT, caution
+from ...application.fit_quality import MISFITS, caution
 from ...application.single_fit import (
     BOTH_USES_MEAN,
     ONE_CURVE_METHODS,
@@ -309,9 +309,9 @@ class FitRunMixin:
         if result.stopped:
             self._status(lambda: tr("Stopped: the best values so far are kept ({quality}).").format(
                 quality=self._quality_text(result)), "warning")
-        elif caution(result) == POOR_FIT:
+        elif caution(result) in MISFITS:
             line, action = self.poor_fit_next(result)
-            self._status(lambda: tr(POOR_FIT) + " " + tr(line), "warning", action=action)
+            self._status(lambda: tr(caution(result)) + " " + tr(line), "warning", action=action)
         elif caution(result):
             self._status(lambda: tr(caution(result)), "warning")
         else:
@@ -346,7 +346,9 @@ class FitRunMixin:
                        "another in Results.", solutions=count_solutions(len(solutions)),
                        model=numbered_labels(solutions)[0], chi2=chi2)
 
-        self._status(message or found, "warning" if message else "ok")
+        misfit = "" if message else self.solution_caution()  # (the solution in Model, as Results says)
+        self._status(message or ((lambda: found() + " " + tr(misfit)) if misfit else found),
+                     "warning" if message or misfit else "ok")
         self._log(trf("{method}: {solutions}", method=tr(METHOD_NAMES.get(method, "")),
                       solutions=count_solutions(len(solutions))))
         self.show_step("results")

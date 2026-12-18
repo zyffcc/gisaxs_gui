@@ -1751,6 +1751,10 @@ the end of this version before you update.
 
 ### Fitting
 
+- **A fit that misses the curve along stretches of it needs attention.** With σ from the file, a fit whose residuals
+  stay about σ or more on one side along stretches of the curve is marked like a poor fit (*the model misses the
+  curve systematically*), whatever its χ²ᵣ; the solution of **Predict parameters** in Model is checked the same way
+  and its heading reads *Needs attention* (User Manual 6.2; *Physics and Methods* 9.8).
 - **One forward model.** Fitting computes its curves with one implementation of a 1D cut (Physics and Methods 9.2),
   checked against fit1d's, 1D Predict's, an independent model and BornAgain. What you see:
   - Each particle card has **Sizes**: *Gaussian, by number* (the default for a new particle: the mean and spread of

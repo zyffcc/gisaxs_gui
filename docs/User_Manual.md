@@ -3789,7 +3789,10 @@ find them.
 
 **Check the residuals before quoting a value.** The optimizer can converge even when the fitted curve misses the
 data. With σ from the file, a converged fit with χ²ᵣ above 10 is marked *Poor fit*; the warning covers every value,
-spacing included, and stays in the report and the JSON record. A fit that did not converge is marked as provisional.
+spacing included, and stays in the report and the JSON record. A fit whose residuals stay on one side along stretches
+of the curve — about σ or more, as the residual plot shows them — is marked the same way (*the model misses the curve
+systematically*) at any χ²ᵣ, and so is such a solution of **Predict parameters** in Model: its heading reads *Needs
+attention*. A fit that did not converge is marked as provisional.
 Under a poor fit a line says what to try next: after **Refine** or **Search the ranges**, **Predict parameters**,
 which proposes particle shapes and start values from the curve (the warning's **Predict Parameters** button runs it
 on this curve); once Predict parameters has run on this curve, also after a Refine of its proposal, the model

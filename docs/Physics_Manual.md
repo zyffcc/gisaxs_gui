@@ -3460,7 +3460,17 @@ Implementation: `src/gimap/features/fitting/domain/fit_engine.py`
 ### 9.8 Refine, Search, goodness of fit and the errors
 
 For a single curve, Refine and Search flag a converged fit as poor when the fit uses the supplied
-pointwise σ and χ²ᵣ > 10. For 3 < χ²ᵣ ≤ 10, review the residuals and the noise estimate. These
+pointwise σ and χ²ᵣ > 10. For 3 < χ²ᵣ ≤ 10, review the residuals and the noise estimate. With the supplied σ a fit
+is also flagged when its residuals rᵢ = (Iᵢ − Mᵢ)/σᵢ, in order of |q|, stay on one side along stretches of the curve:
+
+```text
+m_k = (1/11) Σ_{i=k}^{k+10} r_i,     s = √( mean_k m_k² ) > 1                                    (9.17a)
+```
+
+Residuals of noise give s ≈ 1/√11 ≈ 0.3. Noise whose σ is too small by a factor c gives 0.3 c, which exceeds 1 only
+where χ²ᵣ ≈ c² > 11 and the χ²ᵣ test applies already; a model that stays about σ off the curve over 11 neighbouring
+points gives s ≈ 1 whatever χ²ᵣ. The same test is applied to the solution of Predict parameters shown in Model, on
+the points it fitted (with χ²ᵣ > 10 it is a poor fit as well). Curves of fewer than 22 points are not tested. These
 are screening thresholds: χ²ᵣ ≤ 3 does not ensure that the model and the σ values are appropriate. Relative, generated Poisson and log-intensity weights do not trigger this test.
 When the optimizer has not converged, parameters and errors remain provisional. The fit record
 stores the warning separately from the numerical convergence flag (`fit.quality_warning`).
