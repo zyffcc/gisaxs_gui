@@ -1,6 +1,12 @@
 """Chinese for the Series tab of Analyze: the map, its axes and views, the cut of a series, its exports."""
 
 SERIES_MAP_ZH = {
+    "The file names also give {columns}: choose it under Frame axis.": "文件名中还给出了{columns}：可在“帧轴”中选择它。",
+    ("In frames {frames} no peak stands out inside the window (its largest value at an edge, or nothing above the "
+     "noise): there the peak may lie outside the window, or not be there yet. A peak that moves: set the window over "
+     "its whole path (Window… or drag on the map)."):
+        "第 {frames} 帧的窗口内没有突出的峰（最大值在窗口边上，或没有高出噪声的值）：这些帧的峰可能在窗口之外，或者尚未出现。"
+        "峰会移动时，请把窗口设在它走过的整段上（设置窗口… 或在热图上拖动）。",
     # The specular reflection in the horizontal cut of a map (application/series_drift.py)
     ("The specular reflection lies in the horizontal cut in {n} frames ({frames}, αi {alpha}°): there the peak at "
      "qy = 0 includes the reflected beam, not lateral structure, and a stage or odd frame may be the beam crossing "
@@ -396,12 +402,24 @@ SERIES_MAP_ZH = {
     "{column} cannot be matched to the frames": "{column} 无法和各帧对应",
     "The log's clock minus the detector's: when the log's clock runs 5 s ahead of the detector's, enter 5 s":
         "日志时钟减去探测器时钟：日志时钟比探测器快 5 s 时，填 5 s",
-    "A quantity logged during the run (a stage temperature, a potential) as the frame axis: a CSV table with a clock "
-    "column (ISO times, seconds from the map's first row as time_s, or frame numbers as frame) and columns of "
-    "numbers, the unit in brackets in the column name. Each frame takes the linear interpolation of the two samples "
-    "around its time.":
-        "把运行中记录的物理量（样品台温度、电位）作为帧轴：一个 CSV 表，含时钟列（ISO 时间；以 time_s 给出的、"
-        "从热图第一行起的秒数；或以 frame 给出的帧号）和数值列，单位写在列名的括号里。每帧取其时间前后两个记录点的线性插值。",
+    ("A quantity logged during the run — a stage temperature, a potential, an ion chamber or the ring current — as "
+     "the frame axis, or as the monitor every frame is divided by: a beamline scan file (.fio, .spec) or a CSV table "
+     "with a clock column (ISO times, seconds from the map's first row as time_s, or frame numbers as frame) and "
+     "columns of numbers, the unit in brackets in the column name. Each frame takes the linear interpolation of the "
+     "two samples around its time."):
+        "把运行中记录的物理量（样品台温度、电位、电离室或储存环电流）作为帧轴，或作为每帧要除以的监视器：线站扫描文件"
+        "（.fio、.spec），或一个 CSV 表，含时钟列（ISO 时间；以 time_s 给出的、从热图第一行起的秒数；或以 frame 给出的帧号）"
+        "和数值列，单位写在列名的括号里。每帧取其时间前后两个记录点的线性插值。",
+    'No log file. {name} lies beside the frames: <a href="use">use it as the run\'s log</a>':
+        '没有日志文件。帧旁边有 {name}：<a href="use">用作这次测量的日志</a>',
+    ("{name} is the run's log: its columns can be the Frame axis and, once the map is built, the monitor every frame "
+     "is divided by (Series ▸ Options ▸ Divide frames by)."):
+        "{name} 已作为这次测量的日志：它的列可以作为帧轴；生成热图后，也可以作为每帧要除以的监视器（序列 › 选项 › 每帧除以）。",
+    "{n} scan files were opened: they are not frames. Choose the run's one in Series ▸ Options ▸ Log File….":
+        "打开了 {n} 个扫描文件，它们不是帧。请在 序列 › 选项 › 日志文件… 中选择这次测量的那一个。",
+    ("Choose the monitor under Divide frames by, below the run's log (Series ▸ Options); the map is built first if "
+     "there is none."):
+        "请在测量日志下方的“每帧除以”中选择监视器（序列 › 选项）；还没有热图时会先生成热图。",
     "{name} has no clock column: utc, time, timestamp, datetime or date (ISO times), time_s or elapsed_s (seconds "
     "from the map's first row), or frame.":
         "{name} 没有时钟列：utc、time、timestamp、datetime 或 date（ISO 时间），time_s 或 elapsed_s（从热图第一行起的"

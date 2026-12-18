@@ -33,6 +33,7 @@ NORMALISATION_ZH = {
     "Header: {key} = {value}": "文件头：{key} = {value}",
     "Header: {key} (not in this frame)": "文件头：{key}（这一帧没有）",
     "Log: {name}": "日志：{name}",
+    "From the run's log (Series)…": "来自测量日志（序列）…",
     "{log} gives no value for {name} (outside the log, in a gap of it, or not a row of the Series map it was matched "
     "to): it is not divided by it":
         "{log} 没有给出 {name} 的读数（在日志范围之外、在日志的空档里，或不是与之对应的 Series 热图的一行）：这一帧不除以它",

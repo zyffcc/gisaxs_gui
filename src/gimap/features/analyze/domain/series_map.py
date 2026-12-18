@@ -274,10 +274,7 @@ def track_peak(series: SeriesMap, low: float, high: float) -> PeakTrack:
         if counts[row] < PeakTrack.MIN_POINTS:
             continue
         xs, ys = x[finite], y[finite]
-        left_x, left_y = float(np.mean(xs[:edge])), float(np.mean(ys[:edge]))
-        right_x, right_y = float(np.mean(xs[-edge:])), float(np.mean(ys[-edge:]))
-        slope = (right_y - left_y) / (right_x - left_x) if right_x > left_x else 0.0
-        net = ys - (left_y + slope * (xs - left_x))
+        net = _above_line(xs, ys, edge)
         positive = np.clip(net, 0.0, None)
         total = float(positive.sum())
         if total <= 0:
@@ -288,6 +285,60 @@ def track_peak(series: SeriesMap, low: float, high: float) -> PeakTrack:
         area[row] = float(np.sum(0.5 * (net[1:] + net[:-1]) * np.diff(xs)))  # the x of a map is not evenly spaced
         height[row] = float(net.max())
     return result
+
+
+def _above_line(xs: np.ndarray, ys: np.ndarray, edge: int) -> np.ndarray:
+    """``ys`` above the straight line through the mean of the first and of the last ``edge`` points."""
+    left_x, left_y = float(np.mean(xs[:edge])), float(np.mean(ys[:edge]))
+    right_x, right_y = float(np.mean(xs[-edge:])), float(np.mean(ys[-edge:]))
+    slope = (right_y - left_y) / (right_x - left_x) if right_x > left_x else 0.0
+    return ys - (left_y + slope * (xs - left_x))
+
+
+PEAK_STANDS = 5.0
+"""A peak stands out of the window when its height above the straight background is at least this many times the
+noise of the window's columns along the frames."""
+
+
+def rows_without_peak(series: SeriesMap, track: PeakTrack, skip=()) -> tuple[int, ...]:
+    """The rows whose window holds no peak, said only when the window holds one in other rows.
+
+    A row holds a peak when its largest value above the straight background (``track_peak``) lies inside the
+    window, not among the ``edge`` points at either end that the background is drawn through (a peak beyond the
+    window shows only its tail there), and is at least ``PEAK_STANDS`` times the noise. The noise is that of the
+    window's columns along the frames: 1.4826 · median |second difference| / √6 per column, the median of the
+    columns (a peak that moves slowly or jumps once leaves it as it is). Rows with fewer than ``MIN_POINTS`` values in
+    the window, and the rows of ``skip`` (frames without beam), are not counted. Said when at least max(3, 10 %) of
+    the rows counted hold a peak and at least max(2, 10 %) do not; else ``()``.
+    """
+    low, high = track.window
+    window = (series.x >= low) & (series.x <= high)
+    x = series.x[window]
+    if x.size < PeakTrack.MIN_POINTS or series.rows < 3:
+        return ()
+    image = np.asarray(series.image[:, window], dtype=float)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # (a column without values)
+        columns = 1.4826 * np.nanmedian(np.abs(np.diff(image, n=2, axis=0)), axis=0) / math.sqrt(6.0)
+    usual = columns[np.isfinite(columns) & (columns > 0)]
+    if not usual.size:
+        return ()
+    least = PEAK_STANDS * float(np.median(usual))
+    skipped = {int(row) for row in skip}
+    edge = track.edge_points
+    found, missed = 0, []
+    for row in range(series.rows):
+        if row in skipped or track.valid_points[row] < PeakTrack.MIN_POINTS:
+            continue
+        finite = np.isfinite(image[row])
+        net = _above_line(x[finite], image[row][finite], edge)
+        top = int(np.argmax(net))
+        if edge <= top < net.size - edge and net[top] >= least:
+            found += 1
+        else:
+            missed.append(row)
+    counted = found + len(missed)
+    return tuple(missed) if found >= max(3, 0.1 * counted) and len(missed) >= max(2, 0.1 * counted) else ()
 
 
 def _sorted(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -526,5 +577,5 @@ __all__ = [
     "DISPLAY_COLUMNS", "DisplayColumns", "MOMENT_WIDTH", "PeakTrack", "RowFacts", "SeriesMap", "VIEWS", "VIEW_BOTH",
     "VIEW_FOLDED", "VIEW_MEAN", "VIEW_NEGATIVE", "VIEW_POSITIVE", "display_columns", "display_grid", "display_rows",
     "fold_signed", "folded_label", "halves_of", "has_both_signs", "same_points", "series_map", "stack_curves",
-    "stack_growing", "stack_rows", "track_peak",
+    "stack_growing", "stack_rows", "rows_without_peak", "track_peak",
 ]

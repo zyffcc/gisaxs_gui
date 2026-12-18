@@ -98,6 +98,10 @@ def frame_runs(numbers) -> str:
 
 PEAK_WINDOW_DEFAULT = ("The peak window is where the last frames change most. A peak that moves: set a window over "
                        "its whole path (Window… or drag on the map), with one peak and background on both sides.")
+PEAK_MISSED = ("In frames {frames} no peak stands out inside the window (its largest value at an edge, or nothing "
+               "above the noise): there the peak may lie outside the window, or not be there yet. A peak that moves: "
+               "set the window over its whole path (Window… or drag on the map).")
+"""The frames whose peak window holds no peak while others' does (``domain.series_map.rows_without_peak``)."""
 TRACE_NEAREST = "I at {axis} = {x} (the point nearest to the window)"
 """A window narrower than the merged bins around it: the trace is of the nearest point, said so."""
 TRACE_NO_POINT = "No measured point in this window (a detector gap, or beyond the data): move the band onto the data."

@@ -13,6 +13,7 @@ from typing import Optional
 
 from PyQt5.QtCore import QSignalBlocker
 
+from src.gimap.app.presentation.components.toast import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application.series_monitor import (
@@ -29,6 +30,8 @@ MONITOR_REPLACES = "It replaces the monitor {key} of the file header."
 MONITOR_WAIT = "Wait until the map is built, then choose the monitor."
 MONITOR_OFF = "The frames are no longer divided by {name}."
 MONITOR_NEEDS_MAP = "Build the map, then choose the monitor: it is matched to the frames of the map."
+MONITOR_WHERE = ("Choose the monitor under Divide frames by, below the run's log (Series ▸ Options); the map is "
+                 "built first if there is none.")
 
 
 class SeriesMonitorMixin:
@@ -43,6 +46,21 @@ class SeriesMonitorMixin:
         """``(template, values)`` of what to look at, said under the line again in another language."""
         self.series_monitor_combo.activated.connect(lambda _index: self._series_monitor_chosen())
         self._series_fill_monitor_columns()
+
+    def _series_monitor_from_corrections(self) -> None:
+        """Normalisation ▸ Monitor M ▸ From the run's log…: the run's log — the scan file beside the frames, else one
+        chosen — and the Series options open where its monitor is chosen (nothing is divided until it is)."""
+        if getattr(self, "_series_log", None) is None:
+            beside = self._series_scan_beside()
+            if beside is not None:
+                self.load_series_log(beside)
+            else:
+                self.choose_series_log()
+        if getattr(self, "_series_log", None) is None:
+            return  # (no log chosen)
+        self.show_right("series")
+        self.series_options.set_expanded(True)
+        show_toast(self.window(), lambda: tr(MONITOR_WHERE), level="info")
 
     def _series_fill_monitor_columns(self) -> None:
         """The columns of the log that can be monitors, those named like one first; “Not divided” chosen."""

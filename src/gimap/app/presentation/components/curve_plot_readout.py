@@ -76,7 +76,8 @@ class PointReadout:
         y = self.y[index]
         if log_y and y <= 0:
             return tr("Non-positive value hidden on log scale")
-        lines = [f"{_quantity(x_symbol, self.x[index], x_unit, digits=6)} · {_quantity(y_symbol, y, y_unit)}"]
+        # The value first: a narrow plot cuts the end of the line.
+        lines = [f"{_quantity(y_symbol, y, y_unit)} · {_quantity(x_symbol, self.x[index], x_unit, digits=6)}"]
         if self.names[index]:
             lines.append(str(self.names[index]))
         return "\n".join(lines)

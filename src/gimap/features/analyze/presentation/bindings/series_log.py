@@ -19,10 +19,11 @@ import numpy as np
 from PyQt5.QtCore import QPointF, QSignalBlocker, QTimer
 from PyQt5.QtWidgets import QFileDialog, QInputDialog
 
+from src.gimap.app.presentation.components.toast import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application.series_quantity import (
-    FRAME, RowQuantity, SeveralScans, read_quantity_log, row_quantity,
+    FRAME, RowQuantity, SeveralScans, is_scan_file, read_quantity_log, row_quantity, scan_file_beside,
 )
 from ..texts import message_text
 from .series_events import _stamp
@@ -34,6 +35,11 @@ SCAN_CHOICE = "Scan of {name}"
 SCAN_ITEM = "#S {number} · {command} · {points} points"
 SCAN_QUESTION = "Which scan is this run? ({frames} frames listed)"
 LOG_NONE = "No log file"
+LOG_BESIDE = 'No log file. {name} lies beside the frames: <a href="use">use it as the run\'s log</a>'
+SCAN_TAKEN = ("{name} is the run's log: its columns can be the Frame axis and, once the map is built, the monitor "
+              "every frame is divided by (Series ▸ Options ▸ Divide frames by).")
+SCAN_SEVERAL = ("{n} scan files were opened: they are not frames. Choose the run's one in Series ▸ Options ▸ Log "
+                "File….")
 LOG_READ = "{name}: {names}. Choose one under Frame axis."
 LOG_MATCHED = "{column} from {name}: {n} of {total} frames"
 LOG_WHY = "{matched} ({reasons})"
@@ -64,6 +70,8 @@ class SeriesLogMixin:
         """``(key, RowQuantity)`` of the last map and quantity matched (asked for at every drawing)."""
         self._series_arrows: list = []
         self.series_log_button.clicked.connect(self.choose_series_log)
+        self.series_log_label.linkActivated.connect(lambda _link: self._series_use_scan_beside())
+        self._series_beside_kept: tuple = (None, None)
         self.series_log_clear_button.clicked.connect(self.clear_series_log)
         self.series_log_offset_spin.valueChanged.connect(lambda _value: self._series_log_changed())
         self.series_trace_plot.plot.getViewBox().sigRangeChanged.connect(lambda *_args: self._series_turn_arrows())
@@ -73,6 +81,33 @@ class SeriesLogMixin:
         path, _ = QFileDialog.getOpenFileName(self, tr("Logged Quantity of the Run"), self._last_folder, tr(LOG_FILTER))
         if path:
             self.load_series_log(Path(path))
+
+    def take_scan_logs(self, paths) -> list:
+        """``paths`` without the beamline scan files among them (``.fio``, ``.spec``: never a frame). One becomes the
+        run's log; several are named, none is guessed."""
+        paths = list(paths)
+        scans = [path for path in paths if is_scan_file(path)]
+        if not scans:
+            return paths
+        if len(scans) > 1:
+            show_toast(self.window(), lambda: str(trf(SCAN_SEVERAL, n=len(scans))), level="warning")
+        elif self.load_series_log(Path(str(scans[0]))):
+            name = Path(str(scans[0])).name
+            show_toast(self.window(), lambda: str(trf(SCAN_TAKEN, name=name)), level="ok")
+        return [path for path in paths if not is_scan_file(path)]
+
+    def _series_scan_beside(self) -> Optional[Path]:
+        """The scan file beside the frames listed (``scan_file_beside``), looked for once per list."""
+        files = tuple(str(path) for path in self.view_model.state.files)
+        key = (len(files), files[:1], files[-1:])
+        if self._series_beside_kept[0] != key:
+            self._series_beside_kept = (key, scan_file_beside(files) if files else None)
+        return self._series_beside_kept[1]
+
+    def _series_use_scan_beside(self) -> None:
+        path = self._series_scan_beside()
+        if path is not None:
+            self.load_series_log(path)
 
     def load_series_log(self, path: Path, scan: Optional[int] = None) -> bool:
         """The quantities of ``path`` as choices of the frame axis; the first of them chosen. A SPEC file of several
@@ -194,7 +229,8 @@ class SeriesLogMixin:
             return
         label, log, path = self.series_log_label, self._series_log, self._series_log_path
         if log is None or path is None:
-            label.setText(tr(LOG_NONE))
+            beside = self._series_scan_beside()
+            label.setText(trf(LOG_BESIDE, name=beside.name) if beside is not None else tr(LOG_NONE))
             return
         series = getattr(self, "_series_map", None)
         found = self._series_quantity(series)

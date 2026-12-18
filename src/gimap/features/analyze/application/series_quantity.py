@@ -14,8 +14,10 @@ samples gets their linear interpolation; a row outside the log, in a gap of it, 
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
-from typing import Optional
+from pathlib import Path
+from typing import Optional, Sequence
 
 import numpy as np
 
@@ -112,6 +114,34 @@ def row_quantity(series, log: QuantityLog, name: str, *, offset_s: float = 0.0) 
                        why if values else "", values)
 
 
+SCAN_SUFFIXES = (".fio", ".spec")
+"""Beamline scan files: never a detector frame; read as the run's log (``read_quantity_log``)."""
+
+
+def is_scan_file(path) -> bool:
+    return Path(str(path)).suffix.casefold() in SCAN_SUFFIXES
+
+
+def scan_file_beside(frames: Sequence) -> Optional[Path]:
+    """The scan file of the run beside ``frames`` (all in one folder): the only ``.fio`` or ``.spec`` file there, or
+    the only one whose name begins as the frames' names do (their common start, without the trailing digits and
+    separators); else ``None`` — no file is guessed among several."""
+    folders = {Path(str(path)).parent for path in frames}
+    if len(folders) != 1:
+        return None
+    folder = folders.pop()
+    try:
+        scans = sorted(entry for entry in folder.iterdir() if entry.is_file() and is_scan_file(entry))
+    except OSError:
+        return None
+    if len(scans) == 1:
+        return scans[0]
+    start = os.path.commonprefix([Path(str(path)).stem for path in frames]).rstrip("0123456789_-. ")
+    named = [scan for scan in scans if start and scan.stem.startswith(start)]
+    return named[0] if len(named) == 1 else None
+
+
 __all__ = ["ABSOLUTE", "ELAPSED", "FRAME", "NO_CLOCK", "NO_FIRST_TIME", "NO_FRAME_TIME", "NO_QUANTITY", "NO_SAMPLES",
            "ROWS_NOT_FRAMES", "SeveralScans",
-           "QuantityLog", "RowQuantity", "read_quantity_log", "row_clock", "row_quantity"]
+           "QuantityLog", "RowQuantity", "SCAN_SUFFIXES", "is_scan_file", "read_quantity_log", "row_clock",
+           "row_quantity", "scan_file_beside"]

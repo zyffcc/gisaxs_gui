@@ -235,8 +235,9 @@ class SeriesStagesMixin:
                 half=frame_number(series, stages.half_row),
                 ninety="—" if stages.ninety_row is None else frame_number(series, stages.ninety_row)))
         span = f"{stages.q.min():.4g}–{stages.q.max():.4g}"
-        lines.append(tr("Compared: the shape of log I over {span} ({points} points); the overall level separately.").format(
-            span=span, points=stages.q.size))
+        lines.append(trf("Compared: the shape of log I over {span} ({points} points). A change of the overall "
+                         "intensity alone makes no stage: the trace Mean intensity under the map shows it.",
+                         span=span, points=stages.q.size))
         if preview:
             lines.append(preview)
         # (the reflected beam lies only in a horizontal cut: a map of another curve says nothing of it)
@@ -261,7 +262,7 @@ class SeriesStagesMixin:
         frame_axis = self._series_axis_label(series) if timed else AXIS_LABELS["frame"]
         if stages is None:  # the plot's empty text says when it fills (``views/series_view.py``)
             self.series_trace_plot.set_title(CHANGE_TITLE)
-            self.series_trace_plot.set_labels(frame_axis, "component 1")
+            self.series_trace_plot.set_labels(frame_axis, "Change")
             self.series_trace_plot.set_curves([])
             return True
         values = change_curve(stages)
@@ -283,7 +284,7 @@ class SeriesStagesMixin:
         share = change_share(stages)
         self.series_trace_plot.set_title(CHANGE_TITLE)
         self.series_trace_plot.title_label.setToolTip(trf("Main component: {share:.0f} % of the change", share=share))
-        self.series_trace_plot.set_labels(frame_axis, f"component 1 ({share:.0f} %)")
+        self.series_trace_plot.set_labels(frame_axis, f"Change ({share:.0f} %)")  # (short: a plot's height)
         if timed:
             self._series_whole_frames(frames)
         self.series_trace_plot.set_curves(curves, colors, markers=markers)

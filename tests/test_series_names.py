@@ -176,12 +176,29 @@ def test_the_temperature_of_the_names_is_a_choice_of_the_frame_axis(page, tmp_pa
     assert page._series_axis_values(series) == pytest.approx(range(1, ROWS + 1))
 
 
+def test_the_names_quantity_is_offered_before_the_map_and_named_while_frames_are_the_axis(page) -> None:
+    combo = page.series_axis_combo
+    data = f"{NAME_PREFIX}Temperature (°C)"
+    assert page._series_map is None and combo.findData(data) >= 0  # (offered once the frames are listed)
+    combo.setCurrentIndex(combo.findData(data))
+    page._series_axis_chosen()
+    assert page.series_clock_label.text() == ("Temperature (°C) from the file names: 6 of 6 frames, as in "
+                                              "film_T30C_00000.edf → 30 °C")
+    _build(page)
+    assert combo.currentData() == data and page._series_axis_values(page._series_map) == pytest.approx(STEPS)
+    # Frame numbers: the names' temperature is named as a choice.
+    combo.setCurrentIndex(combo.findData("frame"))
+    page._series_axis_chosen()
+    assert page.series_clock_label.text().endswith(
+        "The file names also give Temperature (°C): choose it under Frame axis.")
+
+
 def test_the_texts_have_chinese() -> None:
     from src.gimap.app.presentation.i18n.zh_series_map import SERIES_MAP_ZH
     from src.gimap.features.analyze.application import series_names as application
     from src.gimap.features.analyze.presentation.bindings import series_names
 
-    for text in (series_names.NAME_ITEM, series_names.NAME_TIP, series_names.NAME_LINE):
+    for text in (series_names.NAME_ITEM, series_names.NAME_TIP, series_names.NAME_LINE, series_names.NAME_OFFER):
         assert text in SERIES_MAP_ZH
     for kind in application._KINDS:
         assert kind.name in SERIES_MAP_ZH, kind.name

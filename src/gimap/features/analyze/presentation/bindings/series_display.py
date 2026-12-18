@@ -190,12 +190,15 @@ class SeriesDisplayMixin:
         self._series_mark_events()
         self._series_pick_row(min(self._series_row, series.rows - 1) + 0.5)
         keep = keep_view if keep_q is None else keep_q
-        # A window the person chose stays when the map is built again on the same axis (Batch Export, a rebuild)
-        # and still lies on it; the default follows the new map.
+        # A window the person chose stays when the map is built again on the same axis (Batch Export, a rebuild —
+        # also its first live drawing, before any map is on screen; a range of frames) as far as it still lies on the
+        # map; the default follows the new map, or another axis.
         chosen = getattr(self, "_series_q_chosen", False)
-        if keep_q is None and chosen and hasattr(self, "_series_q") and getattr(self, "_series_q_axis", None) == \
-                series.x_label and series.x.min() <= self._series_q[0] < self._series_q[1] <= series.x.max():
-            keep = True
+        if not keep and chosen and hasattr(self, "_series_q") and getattr(self, "_series_q_axis", None) == series.x_label:
+            low = max(self._series_q[0], float(np.nanmin(series.x)))
+            high = min(self._series_q[1], float(np.nanmax(series.x)))
+            if low < high:
+                self._series_q, keep = (low, high), True
         self._series_q_axis = series.x_label
         if not keep or not hasattr(self, "_series_q"):  # where the series changes most
             self._series_pick_q(*series.default_window(), chosen=False)
@@ -297,6 +300,9 @@ class SeriesDisplayMixin:
         named = self._series_name_line(series)
         if named:  # (the time's source is no matter then)
             words = f"{named}\n{words}" if found is not None and self._series_back_and_forth(series) else named
+        elif found is None:  # frames or seconds: the quantities of the names are named as choices
+            offer = self._series_name_offer(series)
+            words = f"{words}\n{offer}" if words and offer else words or offer
         self.series_clock_label.setText(words)
         self.series_clock_label.setVisible(bool(words))
         values, title, whole = self._series_map_axis(series)
@@ -322,6 +328,7 @@ class SeriesDisplayMixin:
         self._series_time_requested = self._series_axis_requested == "time"
         series = self._series_map
         if series is None:
+            self._series_listed_names()  # (a quantity of the names chosen before the map: said under the axis)
             self._series_say_log()
             return
         self._series_draw_frame_axis(series)

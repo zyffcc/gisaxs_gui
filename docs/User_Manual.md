@@ -1850,7 +1850,7 @@ each frame is multiplied by **A_abs / (t_exp · M · T · d)**:
 | Term | Enter |
 |---|---|
 | **Exposure t_exp** | *From the file header* (the exposure time the file states; of a sum of frames, their sum) or *Typed* (s) |
-| **Monitor M** | a monitor of the header (*Header: I0 = …*: EDF keywords, the `Flux` of a Pilatus CBF, a NeXus `NXmonitor`, the counters of a 7.3.3 side file such as `Izero`; of a sum of frames, their sum), *Typed*, or *Log: …* — a column of the run's log chosen in the Series tab (**Divide frames by**, section 5.6); *Off* here turns it off |
+| **Monitor M** | a monitor of the header (*Header: I0 = …*: EDF keywords, the `Flux` of a Pilatus CBF, a NeXus `NXmonitor`, the counters of a 7.3.3 side file such as `Izero`; of a sum of frames, their sum), *Typed*, or *Log: …* — a column of the run's log chosen in the Series tab (**Divide frames by**, section 5.6), which the last item *From the run's log (Series)…* opens; *Off* here turns it off |
 | **Transmission T** | 0 < T ≤ 1 |
 | **Thickness d** | mm |
 | **Absolute scale A_abs** | a factor from a glassy-carbon or water measurement in the same set-up |
@@ -2720,14 +2720,16 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    and FWHM with their errors come from Batch Export ▸ Fit ▸ Peaks). A new map starts with a window of 11 points
    where the series changes most, centred on the highest point of the last frames there. A peak that moved there
    from elsewhere is not in this window in the early frames: while it is shown, a peak trace's title says *where
-   the last frames change most*, and a line under the plot says what to do for a peak that moves: set a window over
-   its whole path (**Window…**, or drag on the map), with one peak and background on both sides. A window you chose is
-   kept when the map is built again (after Batch Export, for example). A window in a detector gap, or outside the
-   data, has no value, and the plot says so.
+   the last frames change most*, and a line above the plots says what to do for a peak that moves: set a window over
+   its whole path (**Window…**, or drag on the map), with one peak and background on both sides. When the window
+   holds a peak in some frames but not in others — its largest value at an edge of the window, or nothing above the
+   noise — that line names those frames: there the peak may lie outside the window, or not be there yet. A window you
+   chose is kept when the map is built again (after Batch Export, for example). A window in a detector gap, or outside
+   the data, has no value, and the plot says so.
    **Window…** takes both edges in the units shown. Include one peak and some background on either
    side throughout the series. A row needs at least five finite points and some intensity above the
    straight background; the title counts the rows with a result. When frames have saturated pixels inside the
-   window, a line under the plot names them: their height, area and mean intensity are too small there, their width
+   window, a line above the plots names them: their height, area and mean intensity are too small there, their width
    too large (for **Ratio of two peak areas**, in either window: the ratio of those frames is not to be trusted).
 5. **Export ▾** (once a map is built): **Map as CSV Table…**, **Map as Figure…**, **Stages as
    Table…**, **Selected Frame's Curve as Figure… / as Table…**, **Trace as Figure… / Trace as
@@ -2842,8 +2844,9 @@ record them (section 5.3).
   time source, or why seconds are unavailable. With a log loaded (**Logged quantity**, below), its quantities are
   choices here too. When the file names give a quantity with its unit — `film_T120C_0003.tif`, `anneal_t30min`,
   `cell_-0.2V`, `x12.5mm` — in at least half of the rows and it changes, it is offered as well, as
-  **Temperature (°C) · file names**; its tooltip shows one name with its value, and the note under **Frame axis**
-  says how many frames have one. Rows whose name gives none have no value. It is used like a logged quantity (a ramp
+  **Temperature (°C) · file names**, as soon as the frames are listed; its tooltip shows one name with its value, and
+  the note under **Frame axis** says how many frames have one, or, while the axis is the frame number or the time,
+  that the names give it. Rows whose name gives none have no value. It is used like a logged quantity (a ramp
   is the axis of the map), and the exports record it. Which names count: [Physics and Methods, section 11.18](Physics_Manual.md#1118-quantities-of-the-file-names-as-the-frame-axis). For frames at three or more incidence angles it also offers **Incidence angle αi (°)** and
   **Penetration depth Λ (nm)**; frames measured in any order of αi keep the map in the order measured, and the plot
   under it is drawn against αi or Λ as points.
@@ -2857,7 +2860,10 @@ record them (section 5.3).
   first row (`time_s` or `elapsed_s`), or frame numbers (`frame`) — and columns of numbers, the unit in brackets in
   the column name (`temperature (°C)`) or after its last underscore (`temperature_C`). A scan file of the beamline
   is read too: a DESY `.fio` file, or a SPEC file, where a list asks which scan (`#S`) the run is, the one with as many
-  points as frames listed chosen beforehand. Its clock is a column of seconds since 1970 (`timestamp`, or SPEC's `Epoch`), else a
+  points as frames listed chosen beforehand. A scan file opened or dropped with the frames is taken as the run's log,
+  not as a frame; several at once are not taken, and a note says to choose one with **Log File…**. Without a log, the
+  line beside **Log File…** offers the scan file beside the frames when it is the only one there, or the only one
+  named like them. Its clock is a column of seconds since 1970 (`timestamp`, or SPEC's `Epoch`), else a
   column of seconds from the start of the scan, else a column of point numbers; a scan without either is matched by order, point n to frame n, only when it has as many
   points as the series lists frames, and the line beside the button says so otherwise. Its counters (ion chambers,
   the ring current) are offered like any other quantity. Each frame takes the linear

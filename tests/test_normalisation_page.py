@@ -56,7 +56,7 @@ def test_the_normalisation_section_says_the_header_values_and_by_what_the_frame_
         assert plain.normalisation is None and page.normalisation_status.isHidden()  # off by default
         assert page.header_values_label.text() == "In the file header: exposure 20 s; Monitor = 5000"
         items = [page.monitor_combo.itemText(index) for index in range(page.monitor_combo.count())]
-        assert items == ["Off", "Typed", "Header: Monitor = 5000"]
+        assert items == ["Off", "Typed", "Header: Monitor = 5000", "From the run's log (Series)…"]
         page.exposure_combo.setCurrentIndex(page.exposure_combo.findData("header"))
         page.exposure_combo.activated.emit(page.exposure_combo.currentIndex())
         page.monitor_combo.setCurrentIndex(page.monitor_combo.findData("header:Monitor"))

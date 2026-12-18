@@ -296,6 +296,11 @@ class FrameImportMixin(OpenedCalibrationMixin):  # a .poni opened with the frame
         if self._list_kept():
             self._status(tr("Wait for the current task before changing imported frames."), "warning")
             return False
+        take_logs = getattr(self, "take_scan_logs", None)  # a .fio or .spec opened: the run's log (Series), no frame
+        if take_logs is not None:
+            paths = take_logs(paths)
+            if not paths:
+                return False
         if interactive:
             handled = self._import_with_settings(paths, on_imported)
             if handled is not None:

@@ -19,9 +19,9 @@ from src.gimap.app.presentation.i18n import apply_to, current_language, language
 
 from ...application import PeakTrack, track_peak
 from ...application.series_stages import STAGES_LEAST_FRAMES
-from ...domain.series_map import saturated_rows
+from ...domain.series_map import rows_without_peak, saturated_rows
 from ..series_texts import (
-    FRAME_NAME, PEAK_LABELS, PEAK_NAMES, PEAK_WINDOW_DEFAULT, READOUT, SATURATED_TRACE, SATURATED_TRACE_ONE,
+    FRAME_NAME, PEAK_LABELS, PEAK_MISSED, PEAK_NAMES, PEAK_WINDOW_DEFAULT, READOUT, SATURATED_TRACE, SATURATED_TRACE_ONE,
     frame_runs, TRACE_INTENSITY, TRACE_NEAREST, TRACE_NO_POINT,
     TRACE_PEAK, TRACE_PEAK_LATE, TRACE_WORDS, frame_title, row_fact, sum_note,
 )
@@ -311,6 +311,7 @@ class SeriesPickMixin:
                 "Straight background through the mean of {n} usable points at each end. "
                 "Edges on a peak can reduce its measured height.", n=self._series_track.edge_points))
             legend = PEAK_NAMES[kind]
+            self._series_say_missed(series, lines)
         if how == "none":  # nothing measured in the window: no curve (nor a legend of one), the sentence says why
             self.series_trace_plot.set_curves([])
             return
@@ -336,6 +337,21 @@ class SeriesPickMixin:
         self.series_trace_plot.set_curves(curves, markers=markers, read_points=True, point_names=names)
         if self._series_back_and_forth(series):
             self._series_mark_direction(axis[whole], regular)
+
+    def _series_say_missed(self, series, lines: list) -> None:
+        """Above the plots, in place of the sentence on the default window: the frames whose window holds no peak
+        while others' does (frames without beam not counted)."""
+        stages = getattr(self, "_series_stages", None)
+        dim = ({frame.row for frame in stages.odd if getattr(frame, "dim", None) is not None}
+               if stages is not None and stages.rows == series.rows else set())
+        missed = rows_without_peak(series, self._series_track, skip=dim)
+        if not missed:
+            return
+        numbers = series.numbers
+        note = trf(PEAK_MISSED, frames=frame_runs(numbers[row] for row in missed))
+        shown = [note, *(line for line in lines if line != tr(PEAK_WINDOW_DEFAULT))]
+        self.series_trace_hint.setText("\n".join(shown))
+        self.series_trace_hint.setVisible(True)
 
     def _series_whole_frames(self, axis) -> None:
         """The trace's frame axis has ticks at whole frames only (never “frame 1.5”); seconds: as they fall."""

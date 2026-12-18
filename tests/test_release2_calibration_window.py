@@ -83,7 +83,7 @@ def _dispose(dialog) -> None:
     for name in ("_load_thread", "_cal_thread"):
         thread = getattr(dialog, name, None)
         if thread is not None:
-            thread.wait(10000)
+            assert thread.wait(120000), f"{name} still running"  # (else a modal box on close)
     dialog.close()
     dialog.deleteLater()
     QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)

@@ -113,6 +113,13 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   are negative, zero at most frames or match fewer than half of the frames are refused with the reason, frames without
   beam are left out, and a monitor that already counts over the exposure is pointed out (User Manual 5.6; *Physics and Methods*
   4.12, 11.15).
+- **A scan file is the run's log, not a frame.** A `.fio` or SPEC file opened or dropped with the frames becomes the
+  log of the Series tab; without a log, the one beside the frames is offered there. **Normalisation ▸ Monitor M** ends
+  with *From the run's log (Series)…*, which leads to **Divide frames by** (User Manual 5.2, 5.6).
+- **A peak window that misses the peak in part of the run says so.** The line above the trace names the frames whose
+  window holds no peak while others' does, and a window you chose is kept when the map is built again; the quantities
+  of the file names are offered under **Frame axis** before the map is built (User Manual 5.6; *Physics and Methods*
+  11.2).
 - **A long run is previewed first.** Build Map on more than 300 rows (with Keep all) first builds about 200 of them,
   evenly spread, in seconds instead of minutes; the line above the map says so and offers **Build with every
   frame**. Stages found on a preview, the exports and a monitor of the log say that it is a preview

@@ -90,7 +90,9 @@ COMPARE_ZH = {
     "The stages are found once a map is built.": "生成热图之后才会找阶段。",
     "Auto ({count})": "自动（{count}）",
     "Stage {n}: frames {a}–{b}; typical frame {t}": "阶段 {n}：帧 {a}–{b}；典型帧 {t}",
-    "Compared: the shape of log I over {span} ({points} points); the overall level separately.": "比较的是 {span} 上 log I 的形状（{points} 个点）；整体强度单独记录。",
+    ("Compared: the shape of log I over {span} ({points} points). A change of the overall intensity alone makes no "
+     "stage: the trace Mean intensity under the map shows it."):
+        "比较的是 {span} 上 log I 的形状（{points} 个点）。只有整体强度的变化不会构成新阶段：在热图下方的趋势图中选“平均强度”查看它。",
     "odd frames": "异常帧",
     "Saved {name} and its record": "已保存 {name} 及其记录",
     "No stages: {reason}": "没有阶段：{reason}",

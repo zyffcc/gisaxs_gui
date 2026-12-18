@@ -1175,6 +1175,6 @@ def test_the_trace_readout_reads_the_measured_point_of_a_frame_and_names_its_fil
 
     readout = PointReadout([("height", np.array([1.0, 2.0, 3.0, 4.0]), np.array([10.0, np.nan, 30.0, 40.0]))],
                            [np.array(["a_001.tif", "a_002.tif", "a_003.tif", "a_004.tif"], dtype=object)])
-    assert readout.text(3.2, "frame", "", "height", "counts", log_y=False) == "frame = 3 · height = 30 counts\na_003.tif"
+    assert readout.text(3.2, "frame", "", "height", "counts", log_y=False) == "height = 30 counts · frame = 3\na_003.tif"
     assert readout.text(2.1, "frame", "", "height", "counts", log_y=False) == "No measured point here"  # no peak
     assert readout.text(9.0, "frame", "", "height", "counts", log_y=False) == "No measured point here"

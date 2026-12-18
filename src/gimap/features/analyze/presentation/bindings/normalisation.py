@@ -22,6 +22,8 @@ HEADER_ITEM = "header:"
 """Data of a monitor-combo item that takes the header value after the colon."""
 LOG_ITEM = "Log: {name}"
 """The monitor of the run's log the frames are divided by (chosen in the Series tab)."""
+LOG_CHOOSE = "From the run's log (Series)…"
+"""Leads to the Series tab, where a column of the run's log is chosen as the monitor (``log-choose``)."""
 SYMBOLS = {"exposure_time_s": ("t_exp", " s"), "monitor": ("M", ""), "transmission": ("T", ""),
            "thickness_mm": ("d", " mm"), "thickness_cm": ("d", " cm"), "absolute_factor": ("A_abs", "")}
 
@@ -147,6 +149,12 @@ class NormalisationMixin:
         )
 
     def _normalisation_changed(self, *_args) -> None:
+        if self.monitor_combo.currentData() == "log-choose":  # (an item that leads elsewhere: the choice stays)
+            self._show_monitor_choice()
+            lead = getattr(self, "_series_monitor_from_corrections", None)
+            if lead is not None:
+                lead()
+            return
         self._enable_normalisation_fields()
         try:
             normalisation = self._read_normalisation()
@@ -199,7 +207,15 @@ class NormalisationMixin:
                 text = (trf("Header: {key} = {value}", key=key, value=f"{value:.6g}") if value is not None
                         else trf("Header: {key} (not in this frame)", key=key))
                 self.monitor_combo.addItem(text, HEADER_ITEM + str(key))
-            current = HEADER_ITEM + str(state.monitor_key) if state.monitor == "header" else state.monitor
+            if state.monitor != "log" and hasattr(self, "_series_monitor_from_corrections"):  # (last: it leads away)
+                self.monitor_combo.addItem(tr(LOG_CHOOSE), "log-choose")
+        self._show_monitor_choice()
+
+    def _show_monitor_choice(self) -> None:
+        """The monitor item of the normalisation in use."""
+        state = self.view_model.state.corrections.normalisation
+        current = HEADER_ITEM + str(state.monitor_key) if state.monitor == "header" else state.monitor
+        with QSignalBlocker(self.monitor_combo):
             self.monitor_combo.setCurrentIndex(max(0, self.monitor_combo.findData(current)))
 
     def _show_normalisation(self) -> None:

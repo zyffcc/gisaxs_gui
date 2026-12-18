@@ -197,7 +197,10 @@ ANALYZE_ZH = {
     'Ring, bands and {n} region(s)': '环、条带和 {n} 个区域',
     'Ring and bands': '环和条带',
     'Every': '每',
-    'Take every n-th listed frame (1: all) — a long run first at a glance': '每隔 n 帧取一帧（1：全部）—— 长序列可先快速看全貌',
+    ('Take every n-th listed frame (1: all) — a long run first at a glance. A part of the run: set its first and '
+     'last frame in Series ▸ Options ▸ Frames, or zoom the map to it, before Batch Export'):
+        '每隔 n 帧取一帧（1：全部）—— 长序列可先快速看全貌。只导出一段：先在 序列 › 选项 › 帧 中设起止帧，或把热图缩放到那一段，'
+        '再批量导出',
     'frame(s): {count} of {total}': '帧：共 {total} 帧中的 {count} 帧',
     # View tools, halves, automatic-analysis progress, Batch Export entries
     'Drag a rectangle to zoom; double-click to see everything again': '拖出矩形放大；双击恢复全部显示',

@@ -155,7 +155,9 @@ class BatchExportView:
         self.every_spin = QSpinBox(self)
         self.every_spin.setObjectName("batchEvery")
         self.every_spin.setRange(1, 10000)
-        self.every_spin.setToolTip("Take every n-th listed frame (1: all) — a long run first at a glance")
+        self.every_spin.setToolTip("Take every n-th listed frame (1: all) — a long run first at a glance. A part of "
+                                   "the run: set its first and last frame in Series ▸ Options ▸ Frames, or zoom the "
+                                   "map to it, before Batch Export")
         frames.addWidget(self.every_spin)
         self.every_label = QLabel("", self)
         frames.addWidget(self.every_label)

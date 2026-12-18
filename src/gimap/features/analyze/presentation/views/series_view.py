@@ -360,11 +360,12 @@ class SeriesView(SeriesFitView):
         self.series_plots = StackedPlots(self.series_profile_plot, self.series_trace_plot, parent,
                                        least_height=SERIES_PLOTS_HEIGHT)
         self.series_plots.hide()
-        host.addWidget(Snug(self.series_plots, parent), 2)
-        # Under the trace while a peak is followed in the default window, which may hold only the late frames' peak.
+        # Above the plots (in view with them): the default peak window, which may hold only the late frames' peak,
+        # and the frames whose window holds no peak.
         self.series_trace_hint = HintLabel(parent)
         self.series_trace_hint.hide()
         host.addWidget(self.series_trace_hint)
+        host.addWidget(Snug(self.series_plots, parent), 2)
         self.setup_series_fit_results(parent, host)
         self._setup_series_options(parent, host)
         host.addWidget(self.series_stages_details)
@@ -382,6 +383,8 @@ class SeriesView(SeriesFitView):
         section.setObjectName("analyzeSeriesOptions")
         section.layout().setContentsMargins(*SECTION_MARGINS)
         self.series_options = section
+        # Its title says the frames a map takes (longer with every digit): it never widens the panel under the pointer.
+        section.toggle_button.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         frames = QHBoxLayout()
         frames.setSpacing(6)
         self.series_first_spin = QSpinBox(section)
@@ -507,13 +510,15 @@ class SeriesView(SeriesFitView):
         self.series_log_label.setObjectName("analyzeSeriesLog")
         self.series_log_label.setProperty("gimapRole", "muted")
         self.series_log_label.setWordWrap(True)
+        self.series_log_label.setTextFormat(Qt.RichText)  # (a scan file beside the frames: a link that takes it)
         self.series_log_button = QPushButton("Log File…", section)
         self.series_log_button.setObjectName("analyzeSeriesLogFile")
         self.series_log_button.setToolTip(
-            "A quantity logged during the run (a stage temperature, a potential) as the frame axis: a CSV table with "
-            "a clock column (ISO times, seconds from the map's first row as time_s, or frame numbers as frame) and "
-            "columns of numbers, the unit in brackets in the column name. Each frame takes the linear interpolation "
-            "of the two samples around its time.")
+            "A quantity logged during the run — a stage temperature, a potential, an ion chamber or the ring current — "
+            "as the frame axis, or as the monitor every frame is divided by: a beamline scan file (.fio, .spec) or a "
+            "CSV table with a clock column (ISO times, seconds from the map's first row as time_s, or frame numbers "
+            "as frame) and columns of numbers, the unit in brackets in the column name. Each frame takes the linear "
+            "interpolation of the two samples around its time.")
         self.series_log_clear_button = QPushButton("Clear", section)
         self.series_log_clear_button.setObjectName("analyzeSeriesLogClear")
         self.series_log_clear_button.setToolTip("No logged quantity: the frame axis counts frames or seconds again")

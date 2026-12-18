@@ -168,6 +168,7 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
             self._series_say(LISTED_FILES, cut=cut, n=files)
         else:
             self._series_say(LISTED_FRAMES, cut=cut, n=frames)
+        self._series_listed_names()  # (a temperature of the names is a frame axis before the map is built)
 
     def _series_say(self, template: str, *, cut: bool = False, **values) -> None:
         """The sentence under the Series controls: ``template`` (English) filled with ``values`` in the interface

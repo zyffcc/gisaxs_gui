@@ -4623,6 +4623,8 @@ h_pk = max_j z_j                                                                
 
 The window is the same for every row and does not follow the peak. `FWHM_m` is a moment width; it equals the FWHM of a Gaussian that lies well inside the window. It grows with the window (tails, a sloping wing) and has no error; the batch fit (section 11.3) gives a fitted FWHM with its error. The CSV export says this in its header.
 
+**Rows whose window holds no peak.** A row holds a peak when its largest net intensity `max_j z_j` (11.9) lies inside the window, not among the `n_e` points at either end that the background line goes through, and is at least 5 ν̄. Here ν̄ is the median over the window's columns of ν(x) (11.5), the noise along the rows; a peak that moves slowly or jumps once leaves it as it is. Rows with fewer than 5 finite points in the window, and frames without beam, are not counted. When at least max(3, 10 %) of the counted rows hold a peak and at least max(2, 10 %) do not, the line above the trace names the others: their peak may lie outside the window, with only its tail inside, or not be there yet. Their values are kept.
+
 Implementation: `src/gimap/features/analyze/domain/series_map.py`, `src/gimap/features/analyze/application/series_map.py`
 
 ### 11.3 Batch fitting of the ring peaks of every frame
