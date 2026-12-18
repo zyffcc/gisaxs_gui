@@ -153,7 +153,7 @@ def test_export_curves_writes_the_automatic_analysis_report_of_this_frame_only(t
     shutil.copytree(GALAXI, folder)
     page, guided = _page()
     told = []
-    page.notify_written = lambda notice, folder, level="ok": told.append((notice, folder))
+    page.notify_written = lambda notice, folder, level="ok", **_options: told.append((notice, folder))
     try:
         assert page.import_paths([str(folder / "galaxi_data.tif"), str(folder / "galaxi_bornagain.poni")],
                                  interactive=False)

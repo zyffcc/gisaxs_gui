@@ -556,14 +556,16 @@ class WorkspaceMixin:
             return
         self.notify_written(trf("Saved the q map to {name}", name=written.name), written.parent)
 
-    def notify_written(self, text: str, folder: Optional[Path], *, level: str = "ok", keep: bool = False) -> None:
+    def notify_written(self, text: str, folder: Optional[Path], *, level: str = "ok", keep: bool = False,
+                       detail: str = "") -> None:
         """Status line and a toast with a button that opens the folder (``text`` in the interface language; ``keep``:
-        the toast stays until it is closed)."""
+        the toast stays until it is closed; ``detail``: more lines for the toast alone, such as the files' names)."""
         self._status(text, level)
         action = None
         if folder is not None:
             action = (tr("Open Folder"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))))
-        show_toast(self, text, level=level, action=action, timeout_ms=0 if keep else None)
+        shown = text + "\n" + detail if detail else text
+        show_toast(self, shown, level=level, action=action, timeout_ms=0 if keep else None)
 
     # -- extensions from the composition root -----------------------------------------------
 

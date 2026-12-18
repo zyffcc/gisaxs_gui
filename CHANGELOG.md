@@ -29,6 +29,9 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   the lowest and highest level and the f a constant background would give. On the public P08 MAPbI₃ frame f of the
   ring at 1.00 Å⁻¹ changes from 0.142 to 0.137 and the reduced χ² of the joint orientation fit from 5.6 to 2.3 (User
   Manual 5.9; *Physics and Methods* 7.7, 7.11, 7.13).
+- **Smaller things.** **Find beam stop** says that its threshold is in the frame's units; the note after an export
+  names the files written (the first four, then how many more); in Geometry Calibration a calibrant of the list
+  shows its cell and certificate when the pointer rests on it (User Manual 3.1, 4.3).
 - **Ring orientation no longer shows a texture that the source or a tilted detector makes.** Without a polarisation
   factor of the frame, ring profiles were divided by a synchrotron's horizontal polarisation, which makes an
   isotropic ring from an unpolarised tube or metal-jet source look stronger in plane (about 20 % at 2θ = 24°). A

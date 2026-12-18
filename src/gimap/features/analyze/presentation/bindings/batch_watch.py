@@ -124,9 +124,10 @@ class BatchWatchMixin(ExportTargetMixin, WatchSeriesMixin):
             notice += "\n" + note
         if analysis.incidence_preview:
             notice = tr("Preview saved at 0°. Check αi before using these curves.") + "\n" + notice
-            self.notify_written(notice, written[0].parent, level="warning", keep=True)  # curves at 0°: until closed
+            self.notify_written(notice, written[0].parent, level="warning", keep=True,  # curves at 0°: until closed
+                                detail=written_names(written))
         else:
-            self.notify_written(notice, written[0].parent)
+            self.notify_written(notice, written[0].parent, detail=written_names(written))
         return written
 
     def _auto_export_folder(self, destination: Path) -> Optional[Path]:
@@ -565,9 +566,22 @@ class BatchWatchMixin(ExportTargetMixin, WatchSeriesMixin):
         self._watch_told = told
 
 
+NAMES_SHOWN = 4
+"""File names an export notice lists before it says how many more there are."""
+
+
+def written_names(written) -> str:
+    """“Files: a.dat, b.csv, … and 3 more” in the interface language."""
+    names = ", ".join(path.name for path in written[:NAMES_SHOWN])
+    if len(written) > NAMES_SHOWN:
+        names = trf("{names} and {n} more", names=names, n=len(written) - NAMES_SHOWN)
+    return trf("Files: {names}", names=str(names))
+
+
 def exported_text(written) -> str:
     """“Exported 3 files to …” (the export of the frame shown) in the interface language."""
     return trf("Exported {n} files to {folder}", n=len(written), folder=written[0].parent)
 
 
-__all__ = ["AUTO_EXPORT_OFF", "BatchWatchMixin", "EXPORT_WAITS", "SET_ARRIVING", "SET_FEWER", "WATCH_WAITS", "exported_text"]
+__all__ = ["AUTO_EXPORT_OFF", "BatchWatchMixin", "EXPORT_WAITS", "SET_ARRIVING", "SET_FEWER", "WATCH_WAITS", "exported_text",
+           "written_names"]

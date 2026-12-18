@@ -171,8 +171,8 @@ class MaskToolsMixin(MaskFilesMixin):
                                  "Lower the threshold, or draw the beam stop with Polygon.",
                                  share=f"{100 * stop.share:.0f}"), "warning")
             else:
-                self._status(trf("Beam stop: the dark area at the beam below {level}, with a 2 px margin. Check the "
-                                 "red area, then press Apply mask edit.", level=f"{level:.4g}"))
+                self._status(trf("Beam stop: the dark area at the beam below {level} (the frame's units), with a "
+                                 "2-pixel margin. Check the red area, then press Apply mask edit.", level=f"{level:.4g}"))
 
         def failed(error, _details):
             self._cancel_mask_preview()

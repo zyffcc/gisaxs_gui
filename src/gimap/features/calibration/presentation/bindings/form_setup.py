@@ -143,6 +143,7 @@ class FormSetupMixin:
         self.standard_combo.addItem(tr("Auto Detect"), "auto")
         for standard in self.view_model.standard_options():
             self.standard_combo.addItem(standard.display_name, standard.key)
+        self._standard_tips()
         self.detector_combo.addItem(tr("Auto detected"), None)
         for detector_name in self.detector_models:
             self.detector_combo.addItem(detector_name, detector_name)
@@ -209,6 +210,7 @@ class FormSetupMixin:
         self._result_two_columns = True  # as the View places the rows
         self.results_splitter.installEventFilter(self)
         language_changed().connect(self._result_language_changed)
+        language_changed().connect(self._standard_tips)
         language_changed().connect(self._sync_close_label)  # after the walker, which knows only “Close”
         # Results grows for a longer solution only until the user sets the split by hand.
         self._results_user_sized = False
@@ -338,6 +340,14 @@ class FormSetupMixin:
 
     def _right_split_moved(self, *_args) -> None:
         self._results_user_sized = True
+
+    def _standard_tips(self) -> None:
+        """Each entry of Standard shows on hover the cell its lines come from and its source."""
+        notes = {standard.key: standard.notes for standard in self.view_model.standard_options()}
+        for index in range(self.standard_combo.count()):
+            note = notes.get(self.standard_combo.itemData(index))
+            if note:
+                self.standard_combo.setItemData(index, tr(note), Qt.ToolTipRole)
 
     def eventFilter(self, watched, event) -> bool:
         if (event.type() == QEvent.KeyPress and event.key() in (Qt.Key_Return, Qt.Key_Enter)

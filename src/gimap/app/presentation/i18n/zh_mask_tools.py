@@ -56,9 +56,9 @@ MASK_TOOLS_ZH = {
     "The dark area found covers {share} % of the detector: more than a beam stop. Lower the threshold, or draw the "
     "beam stop with Polygon.":
         "找到的暗区占探测器的 {share} %，超出了束流挡块。请调低阈值，或用多边形画出束流挡块。",
-    "Beam stop: the dark area at the beam below {level}, with a 2 px margin. Check the red area, then press Apply "
-    "mask edit.":
-        "束流挡块：束心处低于 {level} 的暗区，外扩 2 px。请检查红色区域，再按“应用掩膜编辑”。",
+    "Beam stop: the dark area at the beam below {level} (the frame's units), with a 2-pixel margin. Check the red "
+    "area, then press Apply mask edit.":
+        "束流挡块：束心处低于 {level}（帧的强度单位）的暗区，外扩 2 个像素。请检查红色区域，再按“应用掩膜编辑”。",
     "After this edit: {count} pixels masked": "应用后用户掩膜覆盖 {count} 个像素",
     "counts": "计数",
     "× median": "× 中位数",

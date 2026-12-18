@@ -241,6 +241,8 @@ ANALYZE_RUNTIME_ZH = {
     "Cannot write next to the data ({error}); export to…": "无法写到数据旁边（{error}）；导出到…",
     "Saved {files} to {folder}": "已保存 {files} 到 {folder}",
     "Exported {n} files to {folder}": "已导出 {n} 个文件到 {folder}",
+    "Files: {names}": "文件：{names}",
+    "{names} and {n} more": "{names}，另有 {n} 个",
     "Save Image": "保存图像",
     "Could not save the image: {error}": "无法保存图像：{error}",
     "Show the q map or the cake to save it as data.": "请先显示 q 图或展开图，才能把它保存为数据。",

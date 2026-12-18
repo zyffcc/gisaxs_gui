@@ -269,8 +269,16 @@ def test_export_curves_writes_next_to_the_data_and_change_picks_another_folder(t
         assert not asked and (paths[0].parent / "gimap_analysis" / f"{paths[0].stem}_horizontal.csv").is_file()
         page.export_target_label.linkActivated.emit("change")  # Change…: starts where Export Curves writes now
         assert asked == [("Export: choose a folder", str(paths[0].parent / "gimap_analysis"))]
+        from src.gimap.features.analyze.presentation.bindings import workspace
+
+        toasts = []
+        monkeypatch.setattr(workspace, "show_toast", lambda _parent, text, **_options: toasts.append(text))
         page.export_curves_button.click()
         assert (out / f"{paths[0].stem}_horizontal.csv").is_file() and page.status_text().endswith(str(out))
+        # The note names the files under the folder; the status line keeps one line.
+        assert toasts[-1].startswith(page.status_text())
+        files = toasts[-1].splitlines()[-1]
+        assert files.startswith("Files: ") and f"{paths[0].stem}_horizontal.csv" in files
         monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(lambda *_a: ""))
         page.choose_export_folder()  # cancelled: the folder stays
         assert page.export_target() == out

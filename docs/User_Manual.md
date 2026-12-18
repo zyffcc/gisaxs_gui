@@ -492,8 +492,9 @@ Frames… below it), the image in the middle, the curves on the right.*
   open from **Tools**; **Analyze** and **Fitting** hold the commands of those two pages.
 - **The page.** Analyze and Fitting share one layout: a command bar at the top, the steps of the work
   on the left, the plots on the right.
-- **Messages** appear as short notes at the bottom right. A note about a written file has an
-  **Open Folder** button. Each page also has a status line at its foot.
+- **Messages** appear as short notes at the bottom right. A note about written files names them (the
+  first four, then how many more) and has an **Open Folder** button. Each page also has a status line at
+  its foot.
 
 The window title names the frame shown, and the project when one is open. A `*` after the title marks
 unsaved changes (section 3.8).
@@ -1287,7 +1288,8 @@ Start page (*Calibrate the detector*).
    (`Si_powder_001.tif`), or as a certificate number (`SRM640d` is silicon, `SRM676a` corundum).
    Auto Detect compares AgBH, LaB₆, CeO₂ and the mixture. Choose Si, Au, Al₂O₃ or Cr₂O₃
    yourself: the first line of Si lies 0.36 % from that of CeO₂, close enough for the wrong standard to
-   fit as well and give a distance 0.36 % off.
+   fit as well and give a distance 0.36 % off. Hover over an entry of the list to see the cell its lines are
+   calculated from and, where there is one, its certificate (Physics and Methods 3.1).
 5. **Estimated distance** is optional and steers the search. Leave it on *Optional* when you do not
    know the distance; otherwise type the approximate distance. Opening an image fills the field only
    with a distance stated in the image file (a NeXus file can; the distance in a CBF or EDF header is

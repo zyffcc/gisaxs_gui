@@ -115,6 +115,16 @@ TOOLS_ZH = {
     "Gold (Au)": "金（Au）",
     "Corundum (Al2O3)": "刚玉（Al2O3）",
     "Chromium oxide (Cr2O3)": "氧化铬（Cr2O3）",
+    "Lamellar orders of d001 = 58.38 Å.": "d001 = 58.38 Å 的层状各级衍射。",
+    "Cubic LaB6, a = 4.1569 Å.": "立方 LaB6，a = 4.1569 Å。",
+    "Fluorite-type CeO2, a = 5.41165 Å.": "萤石型 CeO2，a = 5.41165 Å。",
+    "The lines of LaB6 and of CeO2, for a mixed powder.": "LaB6 和 CeO2 两组衍射线，用于混合粉末。",
+    "Diamond-type Si, a = 5.4312 Å (NIST SRM 640c–640e).": "金刚石型 Si，a = 5.4312 Å（NIST SRM 640c–640e）。",
+    "Face-centred cubic Au, a = 4.0782 Å.": "面心立方 Au，a = 4.0782 Å。",
+    "Corundum, R-3c, a = 4.7570 Å, c = 12.9877 Å; the first 20 spacings.":
+        "刚玉，R-3c，a = 4.7570 Å，c = 12.9877 Å；取前 20 个晶面间距。",
+    "Eskolaite, R-3c, a = 4.9590 Å, c = 13.5959 Å (NIST SRM 674b); the first 20 spacings.":
+        "绿铬矿，R-3c，a = 4.9590 Å，c = 13.5959 Å（NIST SRM 674b）；取前 20 个晶面间距。",
     "Estimated distance:": "估计距离：",
     "Distance range:": "距离范围：",
     "Pixel size:": "像素尺寸：",
