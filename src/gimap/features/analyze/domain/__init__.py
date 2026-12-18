@@ -59,7 +59,7 @@ from .giwaxs import (
     two_theta_deg,
 )
 from .transmission import reduce_transmission, transmission_maps
-from .ring_frame import rings_about_beam
+from .ring_frame import below_beam_ratio, rings_about_beam
 from .models import (
     GISAXS,
     GIWAXS,
@@ -93,6 +93,7 @@ __all__ = [
     "TRANSMISSION",
     "calibrant_name",
     "reduce_transmission",
+    "below_beam_ratio",
     "rings_about_beam",
     "transmission_maps",
     "PROFILES",

@@ -270,9 +270,11 @@ def test_a_file_named_after_a_standard_without_incidence_is_transmission(tmp_pat
     geometry = DetectorGeometry(172e-6, 172e-6, 1.0, 50, 50, 1.0)
     data, valid = np.ones((100, 100), np.float32), np.ones((100, 100), bool)
     guess = TechniqueGuess()
-    assert guess.detect(tmp_path / "AgBH_001.tif", (0, ()), data, valid, geometry, None) == ("transmission", BY_NAME)
+    assert guess.detect(tmp_path / "AgBH_001.tif", (0, ()), data, valid, geometry, None) == ("transmission", BY_NAME,
+                                                                                             True)
     assert guess.detect(tmp_path / "AgBH_001.tif", (0, ()), data, valid, geometry, 0.2)[0] == "gisaxs"
-    assert guess.detect(tmp_path / "film_001.tif", (0, ()), data, valid, geometry, None) == ("gisaxs", None)
+    # A flat frame shows nothing either way: GISAXS by the angles, without evidence against transmission.
+    assert guess.detect(tmp_path / "film_001.tif", (0, ()), data, valid, geometry, None) == ("gisaxs", None, False)
 
 
 # -- the readout --------------------------------------------------------------------------------------

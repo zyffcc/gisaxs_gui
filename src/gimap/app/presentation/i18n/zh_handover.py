@@ -6,6 +6,9 @@ HANDOVER_ZH = {
     "Check the measurement geometry and model before fitting. The particle models are designed "
     "for horizontal GISAXS cuts. No particle-shape search was set up automatically.":
         "拟合前请核对测量几何和模型。颗粒模型针对 GISAXS 水平切线设计，此处未自动设置颗粒形状搜索。",
+    "Measured in transmission: no substrate or angles apply, and the particle models are evaluated at q_z = 0. "
+    "No particle-shape search was set up automatically.":
+        "透射测量：没有基底和角度，颗粒模型在 q_z = 0 处计算。此处未自动设置颗粒形状搜索。",
     "{name} · {kind} · Check the model before fitting.": "{name} · {kind} · 拟合前请核对模型。",
     "Series not opened in Fitting — the exported curves are in {folder}.": "序列没有在拟合中打开——导出的曲线位于 {folder}。",
     # -- Compare: a folder Analyze wrote holds several kinds of curves ---------------------------------

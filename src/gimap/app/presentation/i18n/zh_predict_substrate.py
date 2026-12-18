@@ -18,6 +18,8 @@ PREDICT_SUBSTRATE_ZH = {
     "at the fourth level": "在第四层",
     "four-term DWBA on {substrate}": "{substrate} 上的四项 DWBA",
     "Cut geometry and substrate…": "切线几何与基底…",
+    "Measured in transmission: no substrate or angles apply. Remove those in Model with Cut geometry and substrate.":
+        "透射测量：没有基底和角度。请用“切线几何与基底”把模型中的这些设置去掉。",
     "Cut geometry and substrate": "切线几何与基底",
     "File: {total} points · With selected halves: {shown}": "文件共 {total} 点 · 按当前两半选项得到 {shown} 点",
     "Intensity: counts/pixel": "强度：counts/pixel",

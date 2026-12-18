@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 
 import numpy as np
 
@@ -17,6 +19,8 @@ MAX_EXPECTED_ORDER = 8
 """Highest order (AgBH) or reflection (crystalline standards) expected to be seen where the detector records."""
 STRONG_PEAK_SHARE = 0.3
 """A radial peak with at least this share of the strongest peak's prominence is a ring the solution must explain."""
+BAND_RATIO = 1.15
+"""Width of the distance bands in which the best match is always kept (``generate_distance_candidates``)."""
 
 
 def _completeness(matches: list[MatchedRing], predicted: np.ndarray, window_px, peaks: list[DetectedPeak]) -> float | None:
@@ -195,7 +199,15 @@ def generate_distance_candidates(
             item.rms_residual_px,
             item.distance_consistency,
         ))
-    return valid_candidates[:50]
+    kept = valid_candidates[:50]
+    # Ordered by ring count, the many chance coincidences at short distances, where dense reflections meet noise
+    # peaks, would crowd out a long-distance solution with only the few rings the detector holds. The best match in
+    # every distance band 15 % wide is kept too.
+    bands: dict[int, CalibrationCandidate] = {}
+    for candidate in valid_candidates:
+        bands.setdefault(math.floor(math.log(candidate.distance_mm) / math.log(BAND_RATIO)), candidate)
+    kept += [candidate for candidate in bands.values() if not any(candidate is old for old in kept)]
+    return kept
 
 
 def rematch_candidate(

@@ -50,6 +50,10 @@ WINDOW_COVERAGE = 0.02
 """Least share of the azimuth with usable pixels for a radius to count as observable (AgBH order completeness)."""
 
 
+ALTERNATIVE_MARGIN = 2.0
+"""An alternative solution whose image score lies this far below the best one's (about two rings' worth of evidence
+on the image) is graded Low."""
+
 def _rings(analysis, center_x: float, center_y: float, lit: Optional[LitHalf] = None, scale=(1., 1.)):
     """(radial peaks that may be powder rings, observable radius window, number of horizontal bands left out). With
     ``lit`` (a grazing-incidence image) only the half of the image the sample does not shadow is profiled."""
@@ -83,6 +87,7 @@ def _refinement_seeds(
     *,
     group_limit: int = 6,
     per_group: int = 3,
+    scale_limit: int = 8,
     estimated_distance_mm: float | None = None,
 ) -> list[CalibrationCandidate]:
     """Keep distinct center and distance hypotheses for nonlinear refinement.
@@ -137,6 +142,18 @@ def _refinement_seeds(
             distances.append(candidate.distance_mm)
             if len(distances) >= per_group:
                 break
+    # A long-distance solution with few rings on the detector scores below short-distance aliases before the
+    # rings are checked on the image; the best hypothesis of every other distance scale is refined as well.
+    extra = []
+    for candidate in sorted(candidates, key=lambda item: item.score + 40.0 * item.center_support, reverse=True):
+        if len(extra) >= scale_limit:
+            break
+        if any(old.standard_key == candidate.standard_key
+               and abs(candidate.distance_mm - old.distance_mm) / max(candidate.distance_mm, old.distance_mm) < 0.25
+               for old in selected + extra):
+            continue
+        extra.append(candidate)
+    selected += extra
     selected.sort(key=lambda item: item.score + 40.0 * item.center_support, reverse=True)
     if estimated_distance_mm and not any(
         abs(item.distance_mm - estimated_distance_mm) <= 0.25 * estimated_distance_mm for item in selected
@@ -428,6 +445,11 @@ class CalibrationEngine:
             candidates.sort(key=lambda c: c.score, reverse=True)
             candidates = candidates[:5]
             best = candidates[0]
+        for candidate in candidates[1:]:
+            # The rings on the image favour the best solution clearly: an alternative far below it is no solution to
+            # trust, however many reflections it pairs with radial peaks.
+            if candidate.score < best.score - ALTERNATIVE_MARGIN and candidate.confidence in ("High", "Medium"):
+                candidate.confidence = "Low"
         for candidate in candidates:
             if rod is not None and GRAZING_NOTE not in candidate.warnings:
                 candidate.warnings.append(GRAZING_NOTE)

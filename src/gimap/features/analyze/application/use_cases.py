@@ -318,12 +318,14 @@ class AnalyzeFrame(FramePreprocessingMixin):
             geometry = geometry.with_critical_angle(float(refraction))
             resolution = replace(resolution, geometry=geometry)
         # What Auto would choose, in every mode: a pinned mode that disagrees is pointed out.
-        detected, technique_note = None, None
+        detected, technique_note, evidence = None, None, False
         if geometry is not None:
-            detected, technique_note = self._technique.detect(
+            detected, technique_note, evidence = self._technique.detect(
                 common["path"], (int(common["frame_index"]), tuple(common["summed_frames"])), raw_data, raw_valid,
                 geometry, incidence)
         kind = None if geometry is None else (request.mode if request.mode != AUTO else detected)
+        if request.mode == TRANSMISSION and detected != TRANSMISSION and not evidence:
+            detected = None  # nothing in the frame says grazing incidence: choosing SAXS is not a mismatch
         counting = self.correct_pixels(common, raw_data, raw_valid, corrections, geometry, kind,
                                        mask_bitmap=mask_bitmap)
         if request.with_record:

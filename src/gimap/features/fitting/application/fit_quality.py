@@ -15,8 +15,8 @@ SYSTEMATIC_LIMIT = 1.0
 curve (noise alone gives about 0.3; residuals of noise whose σ is too small by a factor k give 0.3 k, above this only
 when χ²ᵣ is above about 11, where ``POOR_CHI2`` says it already)."""
 SYSTEMATIC_FIT = ("The model misses the curve systematically: the residuals stay on one side along stretches of the "
-                  "curve. Check them and the model (substrate, angles, particle shape) before quoting any fitted value "
-                  "or its uncertainty.")
+                  "curve. Check them and the model (particle shape and size distribution; for a GISAXS cut also the "
+                  "substrate and the angles) before quoting any fitted value or its uncertainty.")
 MISFITS = (POOR_FIT, SYSTEMATIC_FIT)
 """The warnings that say the model does not describe the curve (a poor fit), as against a fit not finished."""
 

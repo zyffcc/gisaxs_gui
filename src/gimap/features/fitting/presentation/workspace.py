@@ -36,6 +36,8 @@ RADIAL_TITLES = {
 }
 RADIAL_MESSAGE = ("Check the measurement geometry and model before fitting. The particle models are designed "
                   "for horizontal GISAXS cuts. No particle-shape search was set up automatically.")
+TRANSMISSION_MESSAGE = ("Measured in transmission: no substrate or angles apply, and the particle models are "
+                        "evaluated at q_z = 0. No particle-shape search was set up automatically.")
 RADIAL_OPENED = "{name} · {kind} · Check the model before fitting."
 NOTE_TITLE = {"single": "A GIWAXS I(q), not a GISAXS cut", "insitu": "GIWAXS I(q) curves, not GISAXS cuts"}
 NOTE_TEXT = {
@@ -229,7 +231,8 @@ class FittingWorkspace(CurveImportMixin, JointFitMixin):
             if noted[2] == "giwaxs":
                 self.handover_note.set_message(tr(NOTE_TITLE[noted[0]]), self._note_text(noted))
             else:
-                self.handover_note.set_message(tr(RADIAL_TITLES[noted[2]]), tr(RADIAL_MESSAGE))
+                message = TRANSMISSION_MESSAGE if noted[2] == "transmission" else RADIAL_MESSAGE
+                self.handover_note.set_message(tr(RADIAL_TITLES[noted[2]]), tr(message))
         self.handover_note.setVisible(shown)
         self.note_host.setVisible(shown)
 

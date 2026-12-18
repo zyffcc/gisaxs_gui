@@ -194,21 +194,21 @@ class GeometryCalibrationSections:
             self.result_rows.append((title, value))
         self.result_rotation.setWordWrap(True)
         self.result_warning.setWordWrap(True)
-        self.place_result_rows(two_columns=True)
-        self.result_scroll.setWidget(self.result_form_widget)
-        self.result_uncertainty = QtWidgets.QLabel(self.result_group)
+        # The ± line scrolls with the rows: a small window must not cut it off below them.
+        self.result_uncertainty = QtWidgets.QLabel(self.result_form_widget)
         self.result_uncertainty.setObjectName("result_uncertainty")
         self.result_uncertainty.setProperty("gimapMeta", True)
         self.result_uncertainty.setWordWrap(True)
         self.result_uncertainty.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         self.result_uncertainty.hide()
+        self.place_result_rows(two_columns=True)
+        self.result_scroll.setWidget(self.result_form_widget)
         self.prior_distance = QtWidgets.QLabel(self.result_group)
         self.prior_distance.setProperty("gimapMeta", True)
         self.prior_distance.setWordWrap(True)
         self.prior_distance.hide()
         self.resultGroupLayout.addWidget(self.prior_distance)
         self.resultGroupLayout.addWidget(self.result_scroll)
-        self.resultGroupLayout.addWidget(self.result_uncertainty)
         self.candidates_group = QtWidgets.QGroupBox(self.results_splitter)
         self.candidates_group.setObjectName("candidates_group")
         self.candidatesLayout = QtWidgets.QVBoxLayout(self.candidates_group)
@@ -229,9 +229,10 @@ class GeometryCalibrationSections:
         """Lay out the selected-solution rows.
 
         Two columns: Center X | Center Y, Distance | Rotation, Rings | RMS, then Confidence and
-        Warning across the full width. One column: the eight rows under each other.
+        Warning across the full width. One column: the eight rows under each other. The ± line follows.
         """
         grid = self.resultForm
+        grid.removeWidget(self.result_uncertainty)
         for title, value in self.result_rows:
             grid.removeWidget(title)
             grid.removeWidget(value)
@@ -244,9 +245,10 @@ class GeometryCalibrationSections:
             # Top-aligned only: the cells keep their full width, so the warning wraps in it.
             grid.addWidget(title, row, column, 1, 1, QtCore.Qt.AlignTop)
             grid.addWidget(value, row, column + 1, 1, span, QtCore.Qt.AlignTop)
+        grid.addWidget(self.result_uncertainty, len(self.result_rows) - paired // 2, 0, 1, 4, QtCore.Qt.AlignTop)
         grid.setColumnStretch(1, 1 if two_columns else 0)
         grid.setColumnStretch(3, 1)
-        grid.setRowStretch(8, 1)  # below every row in both arrangements: rows stay at the top
+        grid.setRowStretch(9, 1)  # below every row in both arrangements: rows stay at the top
 
     def _setup_export_footer(self, GeometryCalibrationDialog):
         """One row of file and dialog actions under both panes (no titled card)."""

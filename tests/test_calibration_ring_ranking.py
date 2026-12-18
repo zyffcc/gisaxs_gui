@@ -4,8 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
-from src.gimap.features.calibration.domain.candidate_ranker import score_candidate, score_ring_evidence
-from src.gimap.features.calibration.domain.engine import _guided_matches, _rings
+from src.gimap.features.calibration.domain.candidate_ranker import FAR_FROM_ESTIMATE, score_candidate, score_ring_evidence
+from src.gimap.features.calibration.domain.engine import CalibrationEngine, _guided_matches, _rings
 from src.gimap.features.calibration.domain.geometry_model import energy_to_wavelength, q_to_ring_radius_m, q_to_ring_radius_px
 from src.gimap.features.calibration.domain.guided_rings import search_rings
 from src.gimap.features.calibration.domain.models import CalibrationCandidate, CalibrationStandard, DetectorImage
@@ -15,6 +15,8 @@ from src.gimap.features.calibration.domain.preprocessing import preprocess_detec
 from src.gimap.features.calibration.domain.radial_profile import calculate_azimuthal_profile
 from src.gimap.features.calibration.domain.standards import STANDARDS
 from src.gimap.features.calibration.domain.tilt_fit import refine_ring_geometry
+from src.gimap.shared.geometry import DetectorGeometry
+from src.gimap.shared.geometry.q_mapping import transmission_map
 
 
 def test_broad_background_hump_cannot_shift_three_harmonics():
@@ -135,3 +137,32 @@ def test_absent_intermediate_orders_resolve_half_distance_alias():
         scores.append((without_absence, with_absence))
     assert scores[0][0] < scores[1][0]
     assert scores[0][1] > scores[1][1]
+
+
+def _corner_powder(folder, seed=3):
+    """Si powder at 140 mm, 12 keV, with the beam near a corner: three rings on the detector, arcs only."""
+    shape, pixel = (619, 487), 172e-6
+    geometry = DetectorGeometry(pixel, pixel, 0.140, 70.4, 560.6, 12.398419843320026 / 12.0)
+    q = transmission_map(shape, geometry).q
+    rings = np.zeros(shape)
+    for order, value in enumerate(STANDARDS["si"].q_values_inv_angstrom[:8]):
+        rings += 400.0 / (1 + 0.25 * order) * np.exp(-0.5 * ((q - value) / 0.004) ** 2)
+    counts = np.random.default_rng(seed).poisson(rings + 4.0).astype(np.float32)
+    path = Path(folder) / "corner_powder.npy"
+    np.save(path, counts)
+    return DetectorImage(counts, None, path, pixel_size_x_m=pixel, pixel_size_y_m=pixel)
+
+
+def test_few_rings_at_a_long_distance_beat_chance_matches_at_short_ones(tmp_path):
+    """Three Si rings in a detector corner at 140 mm: the many coincidences of noise peaks with the dense
+    reflections of short distances must not crowd the true scale out before the rings are checked on the image."""
+    image = _corner_powder(tmp_path)
+    for estimate in (None, 140.0):
+        best = CalibrationEngine().calibrate(image, energy_kev=12.0, standard_key="si",
+                                             estimated_distance_mm=estimate).selected_candidate
+        assert abs(best.distance_mm - 140.0) < 0.5, (estimate, best.distance_mm)
+        assert abs(best.center_x_px + 0.5 - 70.4) < 1.0 and abs(best.center_y_px + 0.5 - 560.6) < 1.0
+        assert FAR_FROM_ESTIMATE not in best.warnings
+    far = CalibrationEngine().calibrate(image, energy_kev=12.0, standard_key="si",
+                                        estimated_distance_mm=70.0).selected_candidate
+    assert abs(far.distance_mm - 140.0) < 0.5 and FAR_FROM_ESTIMATE in far.warnings

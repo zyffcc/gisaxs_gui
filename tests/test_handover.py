@@ -540,6 +540,10 @@ def test_a_giwaxs_curve_or_series_in_fitting_is_said_to_be_one_and_no_particle_f
             _settle()
             assert note.isVisibleTo(window) and note.title_label.text() == title
             assert page.method() == "local" and title in page.status_label.text()
+            # A transmission I(q) has no substrate, angles or reflected beam to set
+            transmission = kind == "transmission"
+            assert ("evaluated at q_z = 0" in note.message_label.text()) is transmission
+            assert page.reflected_beam.isHidden() is transmission and page.predict_substrate_button.isHidden() is transmission
         page.open_curve(ring)
         _settle()
         # In-situ series: the same for a folder of GIWAXS curves; Single keeps its own

@@ -18,8 +18,10 @@ FIT_CONTROLS_ZH = {
     "Poor fit. Check the residuals, model and σ before quoting any fitted value (including size and spacing) or its uncertainty.":
         "拟合差。请先核对残差、模型和 σ，暂勿引用粒径、间距等拟合值及其不确定度。",
     "The model misses the curve systematically: the residuals stay on one side along stretches of the curve. Check "
-    "them and the model (substrate, angles, particle shape) before quoting any fitted value or its uncertainty.":
-        "模型系统性地偏离曲线：残差在曲线的一段段上持续偏向一侧。请先核对残差和模型（基底、角度、颗粒形状），暂勿引用拟合值及其不确定度。",
+    "them and the model (particle shape and size distribution; for a GISAXS cut also the substrate and the angles) "
+    "before quoting any fitted value or its uncertainty.":
+        "模型系统性地偏离曲线：残差在曲线的一段段上持续偏向一侧。请先核对残差和模型（颗粒形状和尺寸分布；GISAXS 切线还要核对基底和角度），"
+        "暂勿引用拟合值及其不确定度。",
     "The optimizer did not converge. Treat all parameters and errors as provisional.":
         "优化未收敛。所有参数及误差仅供试算参考。",
     "did not improve on the start values": "未能比起始值更好（保留起始值）",

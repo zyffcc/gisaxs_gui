@@ -156,6 +156,9 @@ GEOMETRY_ZH = {
         "按透射 SAXS/WAXS 处理：文件名指明了标样，且没有已知的入射角。",
     "Taken as SAXS/WAXS in transmission: {n} complete rings about the direct beam and no incidence angle is known.":
         "按透射 SAXS/WAXS 处理：绕直射束有 {n} 个完整的环，且没有已知的入射角。",
+    "Taken as SAXS/WAXS in transmission: below the beam the frame scatters as strongly as above it (no sample "
+    "shadows it) and no incidence angle is known.":
+        "按透射 SAXS/WAXS 处理：光束下方的散射与上方一样强（没有样品遮挡），且没有已知的入射角。",
     "No valid pixels.": "没有有效像素。",
     "Auto: GISAXS or GIWAXS from the angles the detector covers (a calibrant: transmission)":
         "自动：按探测器覆盖的散射角判断 GISAXS 或 GIWAXS（标样按透射）",

@@ -276,3 +276,35 @@ def test_feature_dialog_accepts_loaded_image_offscreen() -> None:
     dialog.pixel_y_spin.setValue(75)
     assert dialog.calibrate_button.isEnabled()
     dialog.close()
+
+
+def test_choosing_a_custom_distance_range_opens_its_bounds() -> None:
+    """The bounds of *Custom* are under Advanced configuration: choosing it opens that section at the lower bound."""
+    _app()
+    dialog = GeometryCalibrationDialog(app_context=_context())
+    assert not dialog.calibration_advanced_section.is_expanded()
+    dialog.range_combo.setCurrentIndex(3)
+    dialog.range_combo.activated.emit(3)
+    assert dialog.calibration_advanced_section.is_expanded()
+    assert dialog.calibrationAdvancedContent.isVisibleTo(dialog)
+    dialog.close()
+
+
+def test_a_medium_solution_says_what_keeps_it_from_high() -> None:
+    from src.gimap.features.calibration.domain.models import CalibrationCandidate  # noqa: PLC0415
+
+    _app()
+    dialog = GeometryCalibrationDialog(app_context=_context())
+    three = CalibrationCandidate("si", 69.9, 560.1, 140.0, matched_ring_count=3, rms_residual_px=0.05,
+                                 azimuthal_coverage=0.19, confidence="Medium")
+    tip = dialog._confidence_tip(three)
+    assert tip.startswith("Medium: 3 rings matched (High needs at least 4)") and "ring RMS" not in tip
+    alias = CalibrationCandidate("si", 82.1, 558.2, 61.9, matched_ring_count=7, rms_residual_px=0.9,
+                                 azimuthal_coverage=0.30, confidence="Low")
+    assert dialog._confidence_tip(alias).startswith("Low: the rings on the image support the best solution")
+    partial = CalibrationCandidate("agbh", 300.0, 300.0, 2000.0, matched_ring_count=6, rms_residual_px=0.4,
+                                   azimuthal_coverage=0.6, confidence="Medium")
+    assert dialog._confidence_tip(partial) == ""  # Medium by the arc check: the Warning row says why
+    dialog._show_solution_values(three)
+    assert "0.5, 0.5" in dialog.resultCenterXTitle.toolTip()
+    dialog.close()

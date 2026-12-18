@@ -68,6 +68,10 @@ class PreviewToolbar(NavigationToolbar):
         return saved
 
 
+CUSTOM_RANGE = 3
+"""Index of *Custom* in the distance-range list (its bounds are under Advanced configuration)."""
+
+
 class FormSetupMixin:
     """Own form setup presentation behavior."""
 
@@ -264,6 +268,7 @@ class FormSetupMixin:
         self.manual_group.toggled.connect(self._manual_group_toggled)
         self.standard_combo.currentIndexChanged.connect(self._populate_theory_rings)
         self.detector_combo.currentIndexChanged.connect(self._detector_model_changed)
+        self.range_combo.activated.connect(self._range_chosen)
         fields = self.manual_x, self.manual_y, self.manual_distance
         self._geometry_edits = (*fields, self.rot3_spin)
         replace_placeholder_on_click(*self._geometry_edits)
@@ -441,6 +446,20 @@ class FormSetupMixin:
         if checked:
             QTimer.singleShot(0, self._reveal_manual_fields)
         self._overlay_timer.start()
+
+    def _range_chosen(self, index: int) -> None:
+        """Custom's bounds are under Advanced configuration: choosing Custom opens it at the lower bound."""
+        if index != CUSTOM_RANGE:
+            return
+        self.calibration_advanced_section.set_expanded(True)
+        self.custom_min_spin.setFocus()
+        self.custom_min_spin.selectAll()
+        try:
+            for _ in range(4):
+                QCoreApplication.sendPostedEvents(None, QEvent.LayoutRequest)
+            self.calibrationControlsScroll.ensureWidgetVisible(self.custom_max_spin, 0, 8)
+        except RuntimeError:  # the dialog was closed meanwhile
+            pass
 
     def _reveal_manual_fields(self) -> None:
         """The manual fields live in the inputs column: scroll them into view."""

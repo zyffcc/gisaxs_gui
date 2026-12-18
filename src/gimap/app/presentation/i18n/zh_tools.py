@@ -374,6 +374,23 @@ TOOLS_ZH = {
     "Matched rings have very limited azimuthal coverage; verify the overlay before applying.":
         "匹配的环在方位角上覆盖很少；应用之前请核对叠加图。",
     "Matched rings are partial GISAXS arcs; verify the overlay before applying.": "匹配的环只是 GISAXS 的部分弧段；应用之前请核对叠加图。",
+    "{rings} rings matched (High needs at least {need})": "匹配到 {rings} 个环（高需要至少 {need} 个）",
+    "ring RMS {rms} px (High needs at most {limit} px)": "环 RMS 为 {rms} px（高需要不超过 {limit} px）",
+    "the rings cover {coverage} % of the azimuth (High needs at least {limit} %)":
+        "环覆盖方位角的 {coverage} %（高需要至少 {limit} %）",
+    "the tilt fit misses the ring points by {rms} px RMS (High needs less than {limit} px)":
+        "倾斜拟合与环上点的 RMS 偏差为 {rms} px（高需要小于 {limit} px）",
+    "{confidence}: {reasons}. Check that the matched (yellow) rings lie on the rings of the image.":
+        "{confidence}：{reasons}。请核对匹配的（黄色）环是否落在图像的环上。",
+    "Low: the rings on the image support the best solution much more than this one.":
+        "低：图像上的环对最好的解的支持远多于这个解。",
+    "Pixels from the left edge (X) and the top edge (Y) of the image as shown. Pixel corners lie on whole numbers: the "
+    "centre of the first pixel is at 0.5, 0.5. Analyze and the saved profile use the same pixels.":
+        "从所显示图像的左边缘（X）和上边缘（Y）起算的像素。像素角点在整数上：第一个像素的中心在 0.5, 0.5。"
+        "分析工作区和保存的仪器配置使用同样的像素。",
+    "The distance found differs from the estimated distance by more than 25 %: check that the matched rings lie on "
+    "the rings of the image, or set the distance range around the estimate.":
+        "求得的距离与估计距离相差超过 25 %：请核对匹配的环是否落在图像的环上，或把距离范围设在估计值附近。",
     "Tilt fit misses ring points by at least 1 px RMS. Check the outer rings around the detector before applying.":
         "倾斜拟合的环上点 RMS 达到或超过 1 像素。应用前请沿不同方位核对外环是否对齐。",
     "A strong inner radial peak is unexplained by this harmonic assignment.": "内侧有一个较强的径向峰，这种级次指认无法解释它。",

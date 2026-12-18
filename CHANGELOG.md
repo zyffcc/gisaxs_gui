@@ -1465,6 +1465,11 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Auto takes a sample measured in transmission as SAXS** when no αi is known and the frame scatters below
+  the beam about as strongly as above it (at grazing incidence the sample shadows the lower half), also without
+  sharp rings: particles in solution, a polymer. A frame whose detector hardly covers what lies below the beam
+  does not tell; choosing **SAXS** for it is no longer called a mismatch (User Manual 5, Physics and Methods
+  2.4).
 - **Find beam stop** is the first tool of the Mask step. **Preview mask** traces the dark area at the beam centre with a 2 px margin (at grazing incidence above the sample horizon only) and shows the threshold it used; **Apply mask edit** adds it as one polygon, the same pixels in every frame. A dark area larger than 15 % of the detector is flagged (User Manual 5.2; *Physics and Methods* 4.5).
 - The geometry summary of the Geometry step gives the pixel size and the energy beside the distance and λ (User
   Manual 4.1). The halves menu of **Send to Fitting** is headed *Curve sent: halves of the horizontal cut*; each
@@ -1596,6 +1601,11 @@ the end of this version before you update.
 
 ### Geometry and calibration
 
+- **Calibration finds a long distance with few rings on the detector.** Three Si rings in a detector corner at
+  140 mm no longer lose to chance matches at a short distance: every distance scale is checked on the image. A
+  solution more than 25 % from the estimated distance says so; an alternative the image supports much less than
+  the best solution is Low; choosing *Custom* for **Distance range** opens its bounds (User Manual 4.3, Physics
+  and Methods 3.3).
 - **Si, Au, corundum (Al₂O₃) and Cr₂O₃ are calibrants of Geometry Calibration.** Choose them in **Standard**; a path
   that names one beside a word such as `powder`, `std` or `calib`, or by its certificate (`SRM640d`, `SRM676a`),
   selects it. Their lines follow from the cell and the space group (the cells of pyFAI's calibrant library). Auto

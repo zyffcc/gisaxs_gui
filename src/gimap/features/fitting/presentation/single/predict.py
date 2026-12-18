@@ -31,6 +31,8 @@ CUT_IN_MODEL = "Cut: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm"
 TWO_PATHS = "two paths, reflection fitted"
 TOOK_GEOMETRY = "Cut geometry from {name}, as Analyze recorded it: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm."
 KEPT_SUBSTRATE = "Substrate {substrate} kept from Model: Predict uses the four-term DWBA."
+TRANSMISSION_CUT = ("Measured in transmission: no substrate or angles apply. Remove those in Model with Cut geometry "
+                    "and substrate.")
 GEOMETRY_REMOVED = "{name} has no recorded cut geometry: the αi, αf and λ taken from the previous cut were removed."
 
 
@@ -113,12 +115,28 @@ class PredictPageMixin(PredictProgressMixin):
         self._geometry_taken = held
         self._remember(cut_geometry=held)
 
+    def measured_in_transmission(self) -> bool:
+        """The open curve is an I(q) Analyze recorded as measured in transmission."""
+        curve, record = self._cut_record
+        return (curve is not None and curve is self.session.curve and record.get("source") == "radial_bins"
+                and record.get("measurement") == "transmission")
+
     def refresh_predict_cut(self) -> None:
         """The cut's angles and the level they give, under the method; without both angles, the reflected-beam
-        choice of the effective interface instead."""
+        choice of the effective interface instead. A transmission I(q) has neither: the cut settings show only
+        while Model still holds angles or a substrate, to remove them."""
         model = self.session.model
         geometry = cut_geometry_of(model)
         active = geometry["alpha_i"] > 0 and geometry["alpha_f"] > 0
+        if self.measured_in_transmission():
+            held = geometry["alpha_i"] > 0 or geometry["alpha_f"] > 0 or model.substrate is not None
+            self.predict_substrate_note.setText(tr(TRANSMISSION_CUT) if held else "")
+            for widget in (self.predict_substrate_note, self.predict_substrate_button):
+                widget.setVisible(held)
+            self.reflected_beam.setVisible(False)
+            self.predict_qz_row.setVisible(False)
+            return
+        self.predict_substrate_button.setVisible(True)
         if active:
             held = self._geometry_taken
             from_record = bool(held) and same_geometry(geometry, held.get("taken"))

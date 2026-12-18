@@ -21,6 +21,7 @@ from src.gimap.shared.numbers import format_number
 from ...application import (
     CalibrationCandidate,
 )
+from ...domain.candidate_ranker import short_of_high
 
 
 from ..pixel_coordinates import image_extent, image_limits, shown_center
@@ -44,6 +45,10 @@ WARNING_TIPS = {
         "that the matched (yellow) rings lie on the rings of the image before Apply.",
 }
 """Why an engine warning matters (the tooltip of the Warning row); the warning itself is the engine's English."""
+SUPPORTED_LESS = "Low: the rings on the image support the best solution much more than this one."
+CENTRE_CONVENTION = ("Pixels from the left edge (X) and the top edge (Y) of the image as shown. Pixel corners lie on "
+                     "whole numbers: the centre of the first pixel is at 0.5, 0.5. Analyze and the saved profile use "
+                     "the same pixels.")
 
 
 class ResultPreviewMixin:
@@ -168,6 +173,8 @@ class ResultPreviewMixin:
         self.verification_note.setVisible(candidate.insufficient_support)
         self.result_labels["Beam center X"].setText(f"{x_text} px")
         self.result_labels["Beam center Y"].setText(f"{y_text} px")
+        for title in (self.resultCenterXTitle, self.resultCenterYTitle):
+            title.setToolTip(tr(CENTRE_CONVENTION))
         self.result_labels["Distance"].setText(f"{distance} mm")
         self._show_uncertainty(candidate)
         self._show_tilt(candidate)
@@ -175,6 +182,7 @@ class ResultPreviewMixin:
         self._show_rms(candidate)
         # Confidence and warnings are the engine's English (also in the exported record), shown translated.
         self.result_labels["Confidence"].setText(tr(candidate.confidence))
+        self.result_labels["Confidence"].setToolTip(self._confidence_tip(candidate))
         self._show_warnings(candidate.warnings)
         if candidate.insufficient_support:
             self.overlay_legend.setText(tr("Unverified · Center and rings hidden"))
@@ -201,6 +209,18 @@ class ResultPreviewMixin:
         self._populate_manual_rings(candidate)
         self.redraw_preview()
         self._refit_results()
+
+    def _confidence_tip(self, candidate: CalibrationCandidate) -> str:
+        """Why the solution is not High: what it lacks, by the rule of Physics and Methods 3.3."""
+        if candidate.confidence not in ("Medium", "Low") or candidate.manually_adjusted:
+            return ""
+        short = [str(trf(template, **values)) for template, values in short_of_high(candidate)]
+        if not short:
+            # Low by the comparison with the best solution, or (AgBH) Medium because too few rings are confirmed
+            # along their arcs: the Warning row then says so.
+            return tr(SUPPORTED_LESS) if candidate.confidence == "Low" else ""
+        return trf("{confidence}: {reasons}. Check that the matched (yellow) rings lie on the rings of the image.",
+                   confidence=tr(candidate.confidence), reasons="; ".join(short))
 
     def _show_uncertainty(self, candidate: CalibrationCandidate) -> None:
         line = uncertainty_text(candidate)

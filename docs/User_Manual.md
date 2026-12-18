@@ -1292,9 +1292,10 @@ Start page (*Calibrate the detector*).
    know the distance; otherwise type the approximate distance. Opening an image fills the field only
    with a distance stated in the image file (a NeXus file can; the distance in a CBF or EDF header is
    not used) or, failing that, with the distance of the calibration applied before. Check that such a
-   number is the distance of this set-up. **Distance range** limits the search (*Auto · 30–10000 mm*,
-   *SAXS · 500–10000 mm*, *WAXS · 30–1500 mm*, or *Custom* with the bounds in
-   **Advanced configuration**). No solution outside the range is shown, also after the fit of centre
+   number is the distance of this set-up. A solution more than 25 % from the estimate says so under **Warning**:
+   check the overlay, or set the range around the estimate. **Distance range** limits the search
+   (*Auto · 30–10000 mm*, *SAXS · 500–10000 mm*, *WAXS · 30–1500 mm*, or *Custom*: choosing it opens
+   **Advanced configuration** at its bounds). No solution outside the range is shown, also after the fit of centre
    and distance. When none lies in it, the calibration stops with
    *No solution lies within the distance range*: widen the range, or check the energy and the pixel
    size.
@@ -1325,7 +1326,8 @@ Start page (*Calibrate the detector*).
    it was found (*± 1σ (ring jackknife): beam centre 0.076, 0.15 px · distance 0.35 mm*); a manual geometry has
    none. **Candidate solutions** below lists the other solutions; select a row
    to draw its rings and to show its centre, ring count, residual and confidence in
-   **Selected solution**.
+   **Selected solution**. An alternative that the rings on the image support much less than the best solution has
+   Low confidence.
    **Clean image** hides all overlays for a moment, to compare the rings with the frame. **Reset view**
    shows the whole detector mosaic again after zooming or panning, and **Focus image** hides the result
    panels to give tall WAXS mosaics more room. The horizontal divider can be dragged.
@@ -1519,9 +1521,12 @@ to force it; the status line warns when a forced mode does not look right for th
 **SAXS** (SAXS/WAXS in transmission) reduces a frame taken in transmission: I(q) over the whole ring, I(χ) from
 −180° to 180° (χ 0° to the right of the beam, 90° up), the cut regions, the q map in q_y–q_z and the cake. There is
 no horizon, no Yoneda cut and no missing wedge. Auto chooses SAXS when no αi is known and either the file name names
-a standard (AgBh, LaB₆, CeO₂) or the frame is small-angle and shows at least three sharp rings about the beam
-centre, each through at least 80 % of the directions the detector covers; the status line says so. An αi above 0
-always means grazing incidence in Auto. When you select **SAXS**, or Auto takes the frame for SAXS, **Run Automatic Analysis** returns
+a standard (AgBh, LaB₆, CeO₂) or the frame is small-angle and either shows at least three sharp rings about the beam
+centre, each through at least 80 % of the directions the detector covers, or scatters below the beam about as
+strongly as above it (at grazing incidence the sample shadows the lower half); the status line says so. An αi above 0
+always means grazing incidence in Auto. When the detector hardly covers what lies below the beam, the frame does not
+tell and Auto takes GISAXS: choose **SAXS** for a transmission frame of that kind (no notice then calls the mode
+wrong). When you select **SAXS**, or Auto takes the frame for SAXS, **Run Automatic Analysis** returns
 to the updated curves; it does not switch to the grazing-incidence procedure. Save the curves and analysis record with **Export Curves**. If the frame
 is a grazing-incidence one after all, choose GISAXS or GIWAXS and check αi.
 
@@ -3602,8 +3607,10 @@ Other ways to get a single curve in:
    session. A GIWAXS I(q) opens with a note at the top of the page: Fitting's models are particle form factors for
    the horizontal cut of a GISAXS frame, so no method is recommended for it. For diffraction peaks, use
    **Analyze ▸ Batch Export ▸ Peaks of the ring regions**.
-   A transmission I(q) is identified separately; a radial curve whose file does not record the measurement opens
-   as *Radial I(q) · measurement geometry unknown*. Neither starts a particle search automatically.
+   A transmission I(q) is identified separately: no substrate or angles apply, the particle models are evaluated at
+   q_z = 0, and Fit hides **Cut geometry and substrate…** and **Reflected beam present in the data** (the button shows
+   while Model still holds angles or a substrate, to remove them). A radial curve whose file does not record the
+   measurement opens as *Radial I(q) · measurement geometry unknown*. Neither starts a particle search automatically.
 
 3. **Analyze ▸ Results ▸ Fit details ▸ Show in Fitting** (after a GISAXS automatic analysis, section 5.5) opens the
    same curve and puts the selected solution into **Model**. The automatic analysis uses Fitting's own model

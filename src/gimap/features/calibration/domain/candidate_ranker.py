@@ -10,6 +10,11 @@ from .guided_rings import N_SECTORS, RingEvidence
 from .models import INSUFFICIENT_ARCS, PARTIAL_ARCS, CalibrationCandidate, CalibrationStandard
 
 TILT_RMS_LIMIT_PX = 1.0
+HIGH_RINGS = 4
+HIGH_RMS_PX = 2.0
+HIGH_COVERAGE = 0.18
+"""High confidence: at least ``HIGH_RINGS`` matched rings, an RMS of at most ``HIGH_RMS_PX`` and an azimuthal coverage
+of at least ``HIGH_COVERAGE`` (and, with a fitted tilt, a ring-point RMS below ``TILT_RMS_LIMIT_PX``)."""
 TILT_WARNING = "Tilt fit misses ring points by at least 1 px RMS. Check the outer rings around the detector before applying."
 INNER_PEAK = "A strong inner radial peak is unexplained by this harmonic assignment."
 
@@ -29,6 +34,12 @@ def ring_weight(prominence: float) -> float:
 def _add_warning(candidate: CalibrationCandidate, message: str) -> None:
     if message not in candidate.warnings:
         candidate.warnings.append(message)
+
+
+FAR_FROM_ESTIMATE = ("The distance found differs from the estimated distance by more than 25 %: check that the "
+                     "matched rings lie on the rings of the image, or set the distance range around the estimate.")
+FAR_SHARE = 0.25
+"""A solution this far (relative) from the user's estimated distance says so (``FAR_FROM_ESTIMATE``)."""
 
 
 def score_candidate(candidate: CalibrationCandidate, estimated_distance_mm: float | None = None,
@@ -100,7 +111,7 @@ def score_candidate(candidate: CalibrationCandidate, estimated_distance_mm: floa
     # Median offsets of opposing arcs can cancel even when individual points miss the fitted cone.
     rms = max(candidate.rms_residual_px, candidate.point_rms_px or 0.0)
     poor_tilt = candidate.tilt_refined and (candidate.point_rms_px or 0.) >= TILT_RMS_LIMIT_PX
-    if rings >= 4 and rms <= 2.0 and candidate.azimuthal_coverage >= 0.18 and not poor_tilt:
+    if rings >= HIGH_RINGS and rms <= HIGH_RMS_PX and candidate.azimuthal_coverage >= HIGH_COVERAGE and not poor_tilt:
         candidate.confidence = "High"
     elif (
         rings >= 2 and rms <= 6.0
@@ -121,12 +132,15 @@ def score_candidate(candidate: CalibrationCandidate, estimated_distance_mm: floa
     assignment_warnings = {
         INNER_PEAK,
         TILT_WARNING,
+        FAR_FROM_ESTIMATE,
         "Matched rings have very limited azimuthal coverage; verify the overlay before applying.",
         "Matched rings are partial GISAXS arcs; verify the overlay before applying.",
     }
     candidate.warnings[:] = [warning for warning in candidate.warnings if warning not in assignment_warnings]
     if poor_tilt:
         _add_warning(candidate, TILT_WARNING)
+    if estimated_distance_mm and abs(candidate.distance_mm / estimated_distance_mm - 1) > FAR_SHARE:
+        _add_warning(candidate, FAR_FROM_ESTIMATE)
     if candidate.azimuthal_coverage < 0.08:
         _add_warning(candidate, "Matched rings have very limited azimuthal coverage; verify the overlay before applying.")
     elif candidate.azimuthal_coverage < 0.15:
@@ -134,6 +148,24 @@ def score_candidate(candidate: CalibrationCandidate, estimated_distance_mm: floa
     if inner_unmatched:
         _add_warning(candidate, INNER_PEAK)
     return candidate
+
+
+def short_of_high(candidate: CalibrationCandidate) -> list[tuple[str, dict]]:
+    """What keeps a solution from High confidence by ``score_candidate``'s rule: (English template, values) pairs."""
+    rms = max(candidate.rms_residual_px, candidate.point_rms_px or 0.0)
+    short = []
+    if candidate.matched_ring_count < HIGH_RINGS:
+        short.append(("{rings} rings matched (High needs at least {need})",
+                      {"rings": candidate.matched_ring_count, "need": HIGH_RINGS}))
+    if math.isfinite(rms) and rms > HIGH_RMS_PX:
+        short.append(("ring RMS {rms} px (High needs at most {limit} px)", {"rms": f"{rms:.2f}", "limit": f"{HIGH_RMS_PX:g}"}))
+    if candidate.azimuthal_coverage < HIGH_COVERAGE:
+        short.append(("the rings cover {coverage} % of the azimuth (High needs at least {limit} %)",
+                      {"coverage": f"{100 * candidate.azimuthal_coverage:.0f}", "limit": f"{100 * HIGH_COVERAGE:.0f}"}))
+    if candidate.tilt_refined and (candidate.point_rms_px or 0.0) >= TILT_RMS_LIMIT_PX:
+        short.append(("the tilt fit misses the ring points by {rms} px RMS (High needs less than {limit} px)",
+                      {"rms": f"{candidate.point_rms_px:.2f}", "limit": f"{TILT_RMS_LIMIT_PX:g}"}))
+    return short
 
 
 def check_arc_support(candidate: CalibrationCandidate, evidence: list[RingEvidence]) -> None:
