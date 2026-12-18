@@ -1838,7 +1838,7 @@ each frame is multiplied by **A_abs / (t_exp · M · T · d)**:
 | Term | Enter |
 |---|---|
 | **Exposure t_exp** | *From the file header* (the exposure time the file states; of a sum of frames, their sum) or *Typed* (s) |
-| **Monitor M** | a monitor of the header (*Header: I0 = …*: EDF keywords, the `Flux` of a Pilatus CBF, a NeXus `NXmonitor`, the counters of a 7.3.3 side file such as `Izero`; of a sum of frames, their sum) or *Typed* |
+| **Monitor M** | a monitor of the header (*Header: I0 = …*: EDF keywords, the `Flux` of a Pilatus CBF, a NeXus `NXmonitor`, the counters of a 7.3.3 side file such as `Izero`; of a sum of frames, their sum), *Typed*, or *Log: …* — a column of the run's log chosen in the Series tab (**Divide frames by**, section 5.6); *Off* here turns it off |
 | **Transmission T** | 0 < T ≤ 1 |
 | **Thickness d** | mm |
 | **Absolute scale A_abs** | a factor from a glassy-carbon or water measurement in the same set-up |
@@ -2819,6 +2819,21 @@ the series — horizontal cut: rows 202–206, the Yoneda band of this frame, fo
   click on it picks the frame of the branch clicked. A log that grows during the run is read again whenever the map
   is drawn. The trace and peak tables add the value of every frame as a column, and their records name the file,
   the column, the offset and the frames matched. How it is matched: [Physics and Methods, section 11.15](Physics_Manual.md#1115-a-logged-quantity-as-the-frame-axis-and-the-map-along-the-run).
+  **Divide frames by** (under the log, once a map is built): a monitor of the log — an ion chamber before the
+  sample (`ion1`, `i0`), the ring current — that every frame is divided by, over its median, so that a beam that
+  decays or is topped up during the run no longer shows in the map. Columns named like a monitor come first. The
+  map is built again; the frame shown and a Batch Export are divided alike, and **Mask & corrections ▸
+  Normalisation ▸ Monitor M** shows *Log: …* (choose *Off* there, or **Not divided** here, to stop). The line under it
+  says the median and how many frames have a value. A column with a negative value, zero at most frames, or with
+  values for fewer than half of the frames (check **Log clock − detector clock**), is refused with the reason. A
+  frame without a value, or below 5 % of the median (probably no beam; a counter reads 0 while the shutter is
+  closed), is left out of the map with the reason. In a map built with sums, a sum takes its row's value times the
+  number of frames. When the monitor
+  counts over each exposure (its value follows the exposure time) and **Exposure t_exp** is on as well, the line says the
+  frames are divided by the exposure twice. A diode behind the sample also measures the sample's absorption: use a
+  monitor before the sample. Frames listed after the column was chosen get no value: choose **Not divided**, then
+  the column again. Another log, or **Clear**, turns the monitor off; a settings file or project does not keep it
+  ([Physics and Methods 4.12](Physics_Manual.md#412-normalisation-exposure-monitor-transmission-thickness-absolute-scale)).
 - **Events**: **Events File…** marks the events of the run — spray pulses, shutter openings — on the map, as a
   dashed line above the first frame measured after each, named by its label. The file is a CSV table with a time
   column (`utc`, `time`, `timestamp`, `datetime` or `date`; ISO times, with or without a time zone) and optionally

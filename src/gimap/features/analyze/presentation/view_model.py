@@ -137,6 +137,7 @@ class AnalyzeViewModel(
             use_header_center=self.use_header_center,
             corrections=self.state.corrections,
             forced_shapes=self.state.forced_shapes,
+            log_monitor=self.log_monitor if self.state.corrections.normalisation.monitor == "log" else None,
         )
 
     def clear_files(self) -> None:

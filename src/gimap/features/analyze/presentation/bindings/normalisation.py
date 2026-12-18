@@ -20,6 +20,8 @@ from ..views.analyze_page_view import FILE_FILTER
 
 HEADER_ITEM = "header:"
 """Data of a monitor-combo item that takes the header value after the colon."""
+LOG_ITEM = "Log: {name}"
+"""The monitor of the run's log the frames are divided by (chosen in the Series tab)."""
 SYMBOLS = {"exposure_time_s": ("t_exp", " s"), "monitor": ("M", ""), "transmission": ("T", ""),
            "thickness_mm": ("d", " mm"), "thickness_cm": ("d", " cm"), "absolute_factor": ("A_abs", "")}
 
@@ -117,8 +119,12 @@ class NormalisationMixin:
         """The normalisation the fields say (``ValueError`` with the reason when a value is not usable)."""
         exposure = self.exposure_combo.currentData() or "off"
         monitor_data = str(self.monitor_combo.currentData() or "off")
-        monitor, key, value = monitor_data, None, None
-        if monitor_data.startswith(HEADER_ITEM):
+        monitor, key, value, log = monitor_data, None, None, {}
+        if monitor_data == "log":  # (as the Series tab matched it)
+            state = self.view_model.state.corrections.normalisation
+            log = {"monitor_log": state.monitor_log, "monitor_median": state.monitor_median,
+                   "monitor_log_record": state.monitor_log_record}
+        elif monitor_data.startswith(HEADER_ITEM):
             monitor, key = "header", monitor_data[len(HEADER_ITEM):]
         elif monitor_data == "value":
             value = _number(self.monitor_edit.text())
@@ -134,7 +140,7 @@ class NormalisationMixin:
             calibration = None
         return Normalisation(
             exposure=exposure, exposure_s=self.exposure_spin.value() if exposure == "value" else None,
-            monitor=monitor, monitor_key=key, monitor_value=value,
+            monitor=monitor, monitor_key=key, monitor_value=value, **log,
             transmission=self.transmission_spin.value() if self.transmission_check.isChecked() else None,
             thickness_mm=self.thickness_spin.value() if self.thickness_check.isChecked() else None,
             absolute_factor=absolute, standard_calibration=calibration,
@@ -155,6 +161,8 @@ class NormalisationMixin:
             self._displayed_calibration = normalisation.standard_calibration
         self.view_model.set_normalisation(normalisation)
         self._options_changed()
+        if hasattr(self, "_series_monitor_follow"):  # (the Series tab says the monitor of its log is off)
+            self._series_monitor_follow()
 
     def _enable_normalisation_fields(self) -> None:
         self.exposure_spin.setEnabled(self.exposure_combo.currentData() == "value")
@@ -182,6 +190,8 @@ class NormalisationMixin:
             self.monitor_combo.clear()
             self.monitor_combo.addItem(tr("Off"), "off")
             self.monitor_combo.addItem(tr("Typed"), "value")
+            if state.monitor == "log":
+                self.monitor_combo.addItem(trf(LOG_ITEM, name=state.monitor_log), "log")
             names = dict(monitors)
             if state.monitor == "header" and state.monitor_key not in names:
                 names[state.monitor_key] = None
@@ -257,4 +267,4 @@ class NormalisationMixin:
         self._enable_normalisation_fields()
 
 
-__all__ = ["HEADER_ITEM", "NormalisationMixin"]
+__all__ = ["HEADER_ITEM", "LOG_ITEM", "NormalisationMixin"]

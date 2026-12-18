@@ -48,6 +48,7 @@ MASK_FILE_MISSING = "Mask file not found, left out: {path}"
 BACKGROUND_MISSING = "Background frame not found, left out: {path}"
 FLAT_FIELD_MISSING = "Flat-field file not found, left out: {path}"
 DARK_MISSING = "Dark frame not found, left out: {path}"
+LOG_MONITOR_DROPPED = "The frames are not divided by {name}: choose the monitor again under Series ▸ Logged quantity."
 """Notes of a settings file applied (``batch_model.apply_settings``)."""
 REGION_Q_EMPTY = "Region {name}: the q range is empty."
 REGION_CHI_EMPTY = "Region {name}: the χ range is empty."
@@ -111,6 +112,7 @@ TEMPLATES: tuple[tuple[str, dict[str, Callable[[str], str]]], ...] = (
     (BACKGROUND_MISSING, {}),
     (FLAT_FIELD_MISSING, {}),
     (DARK_MISSING, {}),
+    (LOG_MONITOR_DROPPED, {}),
     *((template, {"what": tr} if template == BAD_VALUE else {}) for template in NORMALISATION_TEMPLATES),
     *((template, {}) for template in FLAT_FIELD_TEMPLATES),  # a flat field that cannot be used, and why
     (REGION_Q_EMPTY, {}),

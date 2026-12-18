@@ -41,6 +41,7 @@ from .series_fit_results import SeriesFitResultsMixin
 from .series_depth import SeriesDepthMixin
 from .series_events import SeriesEventsMixin
 from .series_log import SeriesLogMixin
+from .series_monitor import SeriesMonitorMixin
 from .series_later import SeriesLaterMixin
 from .series_mixed import SeriesMixedMixin
 from .series_timeline import SeriesTimelineMixin
@@ -52,7 +53,7 @@ REDRAW_EVERY = 5
 
 
 class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, SeriesFitResultsMixin, SeriesTimelineMixin,
-                  SeriesMixedMixin, SeriesEventsMixin, SeriesLogMixin, SeriesLaterMixin):
+                  SeriesMixedMixin, SeriesEventsMixin, SeriesLogMixin, SeriesMonitorMixin, SeriesLaterMixin):
     """Needs the Series widgets (``views/series_view.py``), ``view_model``, ``tasks`` and ``_status``."""
 
     def _connect_series(self) -> None:
@@ -89,6 +90,7 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
         self.right_tabs.currentIndexChanged.connect(lambda _index: self._series_show_info())  # (the cut may be another)
         self._connect_series_display()
         self._connect_series_log()
+        self._connect_series_monitor()
         self._connect_series_pick()
         self._connect_series_depth()
         self._connect_series_exports()
@@ -246,6 +248,7 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
         self._series_view_tips()
         self._series_fit_language()
         self._series_angles_language()
+        self._series_monitor_language()
         series = self._series_map
         if series is None:
             return

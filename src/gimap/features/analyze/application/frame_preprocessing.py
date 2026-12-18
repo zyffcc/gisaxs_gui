@@ -332,11 +332,15 @@ class FramePreprocessingMixin(FlatFieldMixin):
             previous = common.get("intensity_scale")  # the flat field's
             common["intensity_scale"] = scale if previous is None else (previous * scale).astype(np.float32)
 
-    def _normalise(self, common: dict, raw_data, raw_valid, corrections, counting: bool, name: str) -> None:
+    def _normalise(self, common: dict, raw_data, raw_valid, corrections, counting: bool, name: str, *,
+                   log_value=None) -> None:
         """Exposure time, monitor, transmission, thickness, absolute scale: ``c · I`` with one constant ``c`` of the
         frame (``normalisation.py``; the header values of a sum of frames are their sums). The raw frame is kept;
         photon counts get ``c`` into their scale (Poisson variance ``c × value``)."""
-        use = normalisation_use(corrections.normalisation, common.get("header_values") or {}, name)
+        if log_value is None:  # (the frame again, for its measured pixels: the value of the log it had)
+            log_value = getattr(common.get("normalisation"), "log_value", None)
+        use = normalisation_use(corrections.normalisation, common.get("header_values") or {}, name,
+                                log_value=log_value)
         factor = np.float32(use.factor)
         if common.get("raw_data") is None:
             common["raw_data"], common["raw_valid"] = raw_data, raw_valid

@@ -64,6 +64,7 @@ from ..application import (
     written_kinds,
 )
 from ..application.batch_names import source_suffixes
+from ..application.series_monitor import job_request
 from ..application.peak_window import (
     NO_WINDOW_CURVE,
     WINDOW_KEY,
@@ -198,6 +199,7 @@ class BatchModelMixin:
     def frame_job(self, index: int, request: AnalysisRequest, run: "BatchRun", number: Optional[int] = None) -> FrameJob:
         """One frame of the batch as a job (the series factor of the first frame once it is known). ``number``:
         its place among the listed frames, from 1."""
+        request = job_request(request)  # (a monitor of the log: the values of its frames alone)
         return FrameJob(
             index=int(index), request=request, choices=run.choices, destination=run.destination,
             folder_source=run.folder_sources.get(request.path.parent),
@@ -210,7 +212,7 @@ class BatchModelMixin:
     def watch_frame_job(self, request: AnalysisRequest, key: str) -> FrameJob:
         """A new frame of a folder watch as a job for a worker process (``open_workers``): only its row of the live
         map, as ``series_row`` gives it here; nothing is written."""
-        return FrameJob(index=0, request=request, choices=ROW_ONLY, destination=Path("."), live_key=key,
+        return FrameJob(index=0, request=job_request(request), choices=ROW_ONLY, destination=Path("."), live_key=key,
                         series_spool=self.series_spool)
 
     def needs_first_frame_alone(self, run: "BatchRun") -> bool:
@@ -544,6 +546,11 @@ class BatchModelMixin:
             else:
                 kept.append(edit)
         corrections = replace(corrections, mask_shapes=tuple(kept))
+        if corrections.normalisation.monitor == "log":  # (its values belong to the run it was matched to)
+            notes.append(f"The frames are not divided by {corrections.normalisation.monitor_log}: choose the monitor "
+                         "again under Series ▸ Logged quantity.")
+            corrections = replace(corrections, normalisation=replace(
+                corrections.normalisation, monitor="off", monitor_log=None, monitor_median=None, monitor_log_record=None))
         self.state.mode = settings.mode
         self.state.profile_name = name
         self.state.incidence_deg = settings.incidence_deg

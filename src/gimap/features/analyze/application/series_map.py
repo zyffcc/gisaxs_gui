@@ -307,6 +307,10 @@ def series_header(series: SeriesMap) -> list[str]:
         lines.append(f"background frame: {Path(background).name} subtracted, scale "
                      f"{float(corrections.get('background_scale', 1.0)):g}" if background else
                      "background frame: none subtracted")
+        norm = corrections.get("normalisation") or {}
+        if norm.get("monitor") == "log":
+            lines.append(f"monitor: each frame divided by {norm['monitor_log']} over its median "
+                         f"{float(norm['monitor_median']):.6g}")
     if built.get("cut_text"):
         lines.append(f"cut of the series: {built['cut_text']}")
     if built.get("incidence"):

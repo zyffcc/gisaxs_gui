@@ -62,6 +62,16 @@ from .ports import CurveWriter, FrameSource, InstrumentProfileStore
 from .reduction_inputs import correction_references, frame_references
 
 
+def log_monitor_value(request: AnalysisRequest):
+    """``(value, frames)`` of the monitor of the run's log a request carries, for ``normalisation_use`` (``None``:
+    it carries none)."""
+    table = request.log_monitor
+    if table is None:
+        return None
+    return (table.frames_value(request.path, request.frame_index, request.summed_frames),
+            1 + len(request.summed_frames))
+
+
 class AnalyzeFrame(FramePreprocessingMixin):
     """Load one frame and reduce it with no user input beyond the request.
 
@@ -194,7 +204,8 @@ class AnalyzeFrame(FramePreprocessingMixin):
         # The measured frame already carries the CIF constants evaluated at its wavelength.
         settings = replace(corrections, lorentz=False, mirror_fill=False,
                            film_cif_path=corrections.film_cif_path if corrections.film_delta is None else None)
-        measured = {key: common[key] for key in ("metadata", "header_values", "summed_frames")}
+        measured = {key: common[key] for key in ("metadata", "header_values", "summed_frames", "normalisation")
+                    if key in common}  # (the normalisation done: the value of a log monitor)
         poisson = self.correct_pixels(measured, raw_data, raw_valid, settings, geometry, GIWAXS, mask_bitmap=mask_bitmap)
         if not settings.normalisation.is_identity:
             self._normalise(measured, raw_data, raw_valid, settings, poisson, name)
@@ -313,7 +324,8 @@ class AnalyzeFrame(FramePreprocessingMixin):
             common["request"] = request
             common["geometry_files"] = geometry_references(resolution)
         if not corrections.normalisation.is_identity:  # one constant of the frame, last
-            self._normalise(common, raw_data, raw_valid, corrections, counting, Path(request.path).name)
+            self._normalise(common, raw_data, raw_valid, corrections, counting, Path(request.path).name,
+                            log_value=log_monitor_value(request))
         data, valid = common["data"], common["valid"]
         if detector_only:
             return FrameAnalysis(**common, resolution=resolution, reduction=None, kind=kind)

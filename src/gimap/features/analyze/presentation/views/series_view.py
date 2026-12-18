@@ -525,6 +525,26 @@ class SeriesView(SeriesFitView):
         offset.addStretch(1)
         self.series_log_offset_row.hide()
         section.add_widget(self.series_log_offset_row)
+        self.series_monitor_row = QWidget(section)
+        monitor = QHBoxLayout(self.series_monitor_row)
+        monitor.setContentsMargins(0, 0, 0, 0)
+        monitor.setSpacing(6)
+        self.series_monitor_combo = ShrinkingCombo(self.series_monitor_row, least_characters=10)
+        self.series_monitor_combo.setObjectName("analyzeSeriesMonitor")
+        self.series_monitor_combo.setToolTip(
+            "A monitor of the log that every frame is divided by, over its median: an ion chamber before the sample, "
+            "or the ring current. A diode behind the sample also measures the sample's absorption and reflectivity: "
+            "it is not a monitor.")
+        monitor.addWidget(QLabel("Divide frames by", self.series_monitor_row))
+        monitor.addWidget(self.series_monitor_combo, 1)
+        self.series_monitor_row.hide()
+        section.add_widget(self.series_monitor_row)
+        self.series_monitor_label = QLabel("", section)
+        self.series_monitor_label.setObjectName("analyzeSeriesMonitorText")
+        self.series_monitor_label.setProperty("gimapRole", "muted")
+        self.series_monitor_label.setWordWrap(True)
+        self.series_monitor_label.hide()
+        section.add_widget(self.series_monitor_label)
 
     def _setup_stages(self, parent: QWidget, host: QVBoxLayout) -> None:
         """Under the controls: how many stages, where they are; folded: what changes and the odd frames."""

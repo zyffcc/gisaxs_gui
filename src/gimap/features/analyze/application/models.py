@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import numpy as np
 
@@ -61,6 +61,9 @@ class AnalysisRequest:
     held for every frame of a series run); the reduction's record then says so (``held_cut``). ``None``: its own."""
     with_record: bool = True
     """A display-only Series map discards each reduced frame, so it needs no export record or file digests."""
+    log_monitor: Optional[Any] = field(default=None, compare=False, hash=False)
+    """The monitor column of the run's log the frames are divided by (``Normalisation.monitor == "log"``): each frame
+    takes its own value from it (``series_monitor.MonitorTable``; compared through the normalisation it goes with)."""
 
     sample_roll_deg: Optional[float] = None
     """Sample roll override. None takes the value in the resolved geometry."""

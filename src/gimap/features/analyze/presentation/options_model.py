@@ -56,6 +56,23 @@ class OptionsModelMixin:
         """Multiply every analysed frame by A_abs / (t_exp · M · T · d)."""
         self.state.corrections = replace(self.state.corrections, normalisation=normalisation)
 
+    @property
+    def log_monitor(self):
+        """The monitor of the run's log matched to the frames (``series_monitor.MonitorTable``; ``None``: none). It
+        divides the frames while the normalisation's monitor is ``log``."""
+        return getattr(self, "_log_monitor", None)
+
+    def set_log_monitor(self, table) -> None:
+        """Divide every frame by its value of ``table`` over the median (``None``: the monitor of the log off)."""
+        norm = self.state.corrections.normalisation
+        self._log_monitor = table
+        if table is not None:
+            norm = replace(norm, monitor="log", monitor_key=None, monitor_value=None, monitor_log=table.name,
+                           monitor_median=table.median, monitor_log_record=dict(table.record))
+        elif norm.monitor == "log":
+            norm = replace(norm, monitor="off", monitor_log=None, monitor_median=None, monitor_log_record=None)
+        self.set_normalisation(norm)
+
     def set_lorentz(self, on: bool) -> None:
         """GIWAXS: divide by the Lorentz factor of a fibre texture."""
         self.state.corrections = replace(self.state.corrections, lorentz=bool(on))

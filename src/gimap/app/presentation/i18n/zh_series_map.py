@@ -303,6 +303,34 @@ SERIES_MAP_ZH = {
     "Could not read the log: {error}": "无法读取日志：{error}",
     "No logged quantity: the frame axis counts frames or seconds again": "不用记录的物理量：帧轴重新按帧号或秒计数",
     "Log clock − detector clock": "日志时钟 − 探测器时钟",
+    "Divide frames by": "每帧除以",
+    "Not divided": "不使用",
+    "A monitor of the log that every frame is divided by, over its median: an ion chamber before the sample, or the "
+    "ring current. A diode behind the sample also measures the sample's absorption and reflectivity: it is not a "
+    "monitor.":
+        "日志里的监视器读数，每一帧除以它与中位数之比：样品前的电离室，或储存环流强。样品后的二极管同时测到样品的吸收"
+        "和反射，不能当监视器。",
+    "Every frame divided by {column} over its median {median}{unit}: {n} of {total} frames have a value":
+        "每一帧除以 {column} 与其中位数 {median}{unit} 之比：{total} 帧中有 {n} 帧有读数",
+    "{n} below 5 % of the median (probably no beam) are left out": "{n} 帧低于中位数的 5 %（可能没有光束），已略去",
+    "{column} grows with the exposure time: it counts over each exposure, so the frames are divided by the exposure "
+    "twice — turn Exposure off under Mask & corrections ▸ Normalisation":
+        "{column} 随曝光时间增大：它是每次曝光内的累计计数，帧因此被曝光时间除了两次——请在“掩膜与校正 › 归一化”里关闭"
+        "曝光时间",
+    "It replaces the monitor {key} of the file header.": "它取代了文件头里的监视器 {key}。",
+    "Wait until the map is built, then choose the monitor.": "请等热图建完后再选监视器。",
+    "The frames are no longer divided by {name}.": "帧不再除以 {name}。",
+    "Build the map, then choose the monitor: it is matched to the frames of the map.":
+        "请先建热图，再选监视器：它要和热图的各帧对应起来。",
+    "Build the Series map first: the monitor is matched to its frames": "请先建 Series 热图：监视器要和它的各帧对应起来",
+    "{column} cannot be a monitor: {n} of its values at the frames are negative":
+        "{column} 不能当监视器：它在各帧处有 {n} 个读数为负",
+    "{column} cannot be a monitor: it is zero at most frames": "{column} 不能当监视器：它在大多数帧处为零",
+    "a sum of frames takes its row's value times the number of frames": "帧之和取所在行的读数乘以帧数",
+    "Only {n} of {total} frames have a value of {column}: the frames are not divided by it (check Log clock − "
+    "detector clock)":
+        "{total} 帧中只有 {n} 帧有 {column} 的读数：帧不除以它（请检查“日志时钟 − 探测器时钟”）",
+    "{column} cannot be matched to the frames": "{column} 无法和各帧对应",
     "The log's clock minus the detector's: when the log's clock runs 5 s ahead of the detector's, enter 5 s":
         "日志时钟减去探测器时钟：日志时钟比探测器快 5 s 时，填 5 s",
     "A quantity logged during the run (a stage temperature, a potential) as the frame axis: a CSV table with a clock "

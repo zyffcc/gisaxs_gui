@@ -32,6 +32,14 @@ NORMALISATION_ZH = {
     "The file header gives no exposure time and no monitor value.": "文件头中没有曝光时间，也没有监视器读数。",
     "Header: {key} = {value}": "文件头：{key} = {value}",
     "Header: {key} (not in this frame)": "文件头：{key}（这一帧没有）",
+    "Log: {name}": "日志：{name}",
+    "{log} gives no value for {name} (outside the log, in a gap of it, or not a row of the Series map it was matched "
+    "to): it is not divided by it":
+        "{log} 没有给出 {name} 的读数（在日志范围之外、在日志的空档里，或不是与之对应的 Series 热图的一行）：这一帧不除以它",
+    "{name}: {log} is below 5 % of its median, probably no beam: it is not divided by it":
+        "{name}：{log} 低于其中位数的 5 %，可能没有光束：这一帧不除以它",
+    "The frames are not divided by {name}: choose the monitor again under Series ▸ Logged quantity.":
+        "帧不再除以 {name}：请在“序列 › 记录的物理量”下重新选择监视器。",
     "file header": "文件头",
     "typed": "手动输入",
     "Multiplied by {factor}: {terms}; intensity in {unit}": "已乘以 {factor}：{terms}；强度单位 {unit}",

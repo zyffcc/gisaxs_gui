@@ -107,6 +107,12 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   file or a SPEC file (choosing the scan in a list), with its clock column, its point numbers, or — when it has as many
   points as there are frames — the order of its points; counters such as the ion chambers and the ring current are
   offered like any logged quantity (User Manual 5.6; *Physics and Methods* 11.15).
+- **Every frame can be divided by a monitor of the run's log.** **Divide frames by** under the logged quantity of
+  Series divides each frame by an ion chamber or the ring current of the log over its median, so that a beam that
+  decays or is topped up no longer shows in the map; the frame shown and Batch Export are divided alike. Columns that
+  are negative, zero at most frames or match fewer than half of the frames are refused with the reason, frames without
+  beam are left out, and a monitor that already counts over the exposure is pointed out (User Manual 5.6; *Physics and Methods*
+  4.12, 11.15).
 - **The widths of a series of orders tell size from strain or disorder.** When Fit Peaks in a Window fits three or
   more orders of one spacing, a line under the table gives the Williamson–Hall strain or the paracrystal g with the
   coherent thickness L₀, or says that the size alone broadens them (User Manual 5.4; *Physics and Methods* 7.14).

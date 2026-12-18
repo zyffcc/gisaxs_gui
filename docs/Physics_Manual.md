@@ -1223,7 +1223,7 @@ I_norm,p = c · I′_p,      c = A_abs / (t_exp · M · T · d)                 
 | Term | Meaning | Source |
 | --- | --- | --- |
 | `t_exp` | exposure time (s) | the file header (`exposure_time_s` of the reader: CBF `Exposure_time`, EDF `ExposureTime` / `count_time`, NeXus `count_time` / `exposure_time` / `collection/count_time`) or typed |
-| `M` | monitor (ion chamber, diode, `Flux` of a Pilatus CBF, ring current) | a header value chosen by its name (EDF keywords such as `Monitor`, `I0`, `Intensity0`; NeXus `NXmonitor` `data` / `integral` or `control/integral` of the frame; the counters of a 7.3.3 side file, `Izero`, `I1`, `GiSAXS Beamstop Counter`, `Beam Current`, section 4.1) or typed |
+| `M` | monitor (ion chamber, diode, `Flux` of a Pilatus CBF, ring current) | a header value chosen by its name (EDF keywords such as `Monitor`, `I0`, `Intensity0`; NeXus `NXmonitor` `data` / `integral` or `control/integral` of the frame; the counters of a 7.3.3 side file, `Izero`, `I1`, `GiSAXS Beamstop Counter`, `Beam Current`, section 4.1), typed, or a column of the run's log over its median (below) |
 | `T` | transmission of the sample, `0 < T ≤ 1` | typed |
 | `d` | thickness entered in mm, converted to cm for a standard-derived scale | typed |
 | `A_abs` | absolute-scale factor | typed or fitted to a standard measured in the same set-up |
@@ -1237,7 +1237,7 @@ I_norm,p = c · I′_p,      c = A_abs / (t_exp · M · T · d)                 
   and monitors). A frame whose header lacks the chosen value is not analysed, and the message says why. For a sum
   of frames (section 4.3) `t_exp` and `M` are the sums over the frames summed.
 - **What it changes.** Only the intensity scale; q, the shape of every curve, the cuts and the peak positions stay.
-  The standard-derived scale gives cm⁻¹. Manual normalisation gives `counts/(pixel·s·monitor·mm) × A_abs` with the terms in use.
+  The standard-derived scale gives cm⁻¹. Manual normalisation gives `counts/(pixel·s·monitor·mm) × A_abs` with the terms in use; a monitor of the log is a ratio and adds no unit.
 - **Uncertainty.** Normalisation scales the sample and reference variances together. Conditional on the scale,
 
 ```text
@@ -1250,6 +1250,25 @@ Var(I_norm,p) = c² · Var(I′_p)                                              
   value and source (`typed`, `header (exposure_time_s)`, `header (<name>)`); `header_values` lists what the header
   offered; `corrections.normalisation` keeps the settings. Each curve file carries a header line
   `intensity: <unit>; normalised I = A_abs*I/(t_exp*M*T*d), factor c (…terms…); sigma scaled by the same factor`.
+- **A monitor of the log.** A column of the run's log (an ion chamber before the sample, the ring current)
+  is matched to the frames of the Series map as a logged quantity is (section 11.15). With m_f its value at frame
+  f and m̃ the median of the values at the frames,
+
+```text
+M_f = m_f / m̃                                                                 (4.15a)
+```
+
+  so the frames keep about the counts they had. For a sum of frames M is the sum of their values over m̃ (a row of
+  a map built with sums: its value times the number of frames). A frame without a value, or with m_f < 0.05 m̃
+  (probably no beam: the ratio would be one of noise; a counter reads 0 while the shutter is closed), is not
+  analysed, and m̃ is the median of the values above zero. The column must not be negative, must be above zero at
+  most frames, and at least half of the frames need a value. A monitor that counts over each exposure (its value follows the
+  exposure time: the exposures differ by more than 1 %, the correlation of m with t_exp is above 0.7, and the
+  relative spread of m/t_exp is below 0.75 times that of m) already holds the exposure time; dividing by both
+  divides by it twice, and GIMaP says so. A diode behind the sample measures the sample's absorption and
+  reflectivity as well and is no monitor of the incident beam. A counter with a dark offset (counts without beam)
+  needs that offset taken off in the log first, and a log whose clock is not the detector's needs the clock offset
+  of section 11.15 (a monitor that changes within a frame's exposure is taken at the frame's time stamp).
 - **Background.** GIMaP subtracts the background and dark frame in detector units before normalisation. Scale a background measured at a different exposure or transmission accordingly. Supply the measured transmission and thickness for each sample.
 
 #### Absolute scale from a secondary standard
@@ -4929,6 +4948,14 @@ clock offset taking up a scan started before the first frame), else a column of
 point numbers (`frame`, `point`, `pt` …; counted from 1, or from 0 and then shifted by 1) matched like `frame`. A scan
 with neither is matched by order — its point n to frame n of the listed frames — only when it has as many points as
 frames were listed; otherwise no row gets a value, and the record says how it was matched. The unit is the text in brackets at the end of the column's name, or a unit after its last underscore (`temperature_C` → °C). Implementation: `src/gimap/shared/quantity_log.py`, `src/gimap/features/analyze/application/series_quantity.py`.
+
+**A column as the monitor.** A column matched this way can divide every frame instead (eq. 4.15a): it is matched
+once to the rows of the map built without it, every frame (in the map, on screen, in a Batch Export) is divided by
+its value over the median, and the map is built again. Columns with no value above zero are not offered; those named
+like a monitor (`i0`, `ion…`, `mon…`, `flux`, `…curr…`, `ring`, `diode`) are listed first. Frames listed after the
+column was chosen have no value until it is chosen again. The record of every frame gives the value, the median and
+the column; the settings record how the column was matched. Implementation:
+`src/gimap/features/analyze/application/series_monitor.py`.
 
 **Axis of the map.** A quantity whose matched values never fall (or never rise) and change at all is the axis of the map and of the trace; the map's rows keep their order and height, and their ticks name the rows' values (a row without a value has no name). A quantity that goes back and forth (heating, then cooling) cannot be the axis of a map whose rows are frames in time order: the map keeps the time (or frame) axis, and the trace is drawn against the quantity with arrows along it in the order of the frames; a click on the trace picks the frame nearest on the screen in both the quantity and the trace's value, so the heating and the cooling branch are told apart.
 

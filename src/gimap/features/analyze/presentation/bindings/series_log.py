@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Optional
 
 import numpy as np
-from PyQt5.QtCore import QPointF, QSignalBlocker
+from PyQt5.QtCore import QPointF, QSignalBlocker, QTimer
 from PyQt5.QtWidgets import QFileDialog, QInputDialog
 
 from src.gimap.app.presentation.i18n import tr, trf
@@ -101,6 +101,7 @@ class SeriesLogMixin:
         self.series_log_offset_row.setVisible(log.clock != FRAME)
         self._series_axis_chosen()
         self._series_say_log()
+        self._series_log_replaced()  # (its columns offered as monitors; a monitor of the log before turned off)
         return True
 
     def _series_choose_scan(self, path: Path, scans) -> Optional[int]:
@@ -123,6 +124,7 @@ class SeriesLogMixin:
         self.series_log_offset_row.hide()
         self._series_axis_chosen()
         self._series_say_log()
+        self._series_log_replaced()
 
     def _series_forget_log_items(self) -> None:
         """The quantities of the log before leave the frame-axis combo (frame numbers chosen if one of them was)."""
@@ -141,6 +143,7 @@ class SeriesLogMixin:
         if self._series_log is not None:
             self._series_axis_chosen()
         self._series_say_log()
+        self._series_monitor_rematch()
 
     def _series_reload_log(self) -> None:
         """The log again when it changed since it was read (a log written while the run goes on)."""
@@ -154,6 +157,7 @@ class SeriesLogMixin:
             except (OSError, ValueError):
                 return  # (caught in the middle of a write: the next drawing reads it)
             self._series_log, self._series_log_stamp, self._series_log_kept = log, stamp, (None, None)
+            QTimer.singleShot(0, self._series_monitor_rematch)  # (after the drawing that read it)
 
     def _series_log_column(self) -> Optional[str]:
         data = str(self.series_axis_combo.currentData() or "")

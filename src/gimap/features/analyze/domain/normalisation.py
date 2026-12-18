@@ -4,7 +4,8 @@ After every other correction each pixel is multiplied by one constant of the fra
 
     I_norm = A_abs · I / (t_exp · M · T · d),
 
-``t_exp`` the exposure time (s), ``M`` a monitor value (counts of an ion chamber or diode, a flux or the ring current),
+``t_exp`` the exposure time (s), ``M`` a monitor value (counts of an ion chamber or diode, a flux or the ring current;
+from the header, typed, or a column of the run's log over its median — ``LOG``),
 ``T`` the transmission of the sample (0 < T ≤ 1), ``d`` its thickness and ``A_abs`` the scale factor. Thickness is entered
 in mm and converted to cm for a secondary-standard calibration. Each term is optional (1 when it is off);
 none is on by default. ``t_exp`` and ``M`` are taken from the file header or typed; ``T`` and ``d`` are typed. A
@@ -21,14 +22,18 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional
 
-OFF, HEADER, VALUE = "off", "header", "value"
+OFF, HEADER, VALUE, LOG = "off", "header", "value", "log"
 SOURCES = (OFF, HEADER, VALUE)
+MONITOR_SOURCES = (*SOURCES, LOG)
 EXPOSURE_KEY = "exposure_time_s"
 """The reader's name of the exposure time in a frame's metadata (CBF, EDF, NeXus)."""
 APPLIED_AS = ("I_norm = A_abs * I / (t_exp * M * T * d), after every other correction (one constant per frame); "
               "q unchanged; sigma multiplied by the same constant")
 NO_EXPOSURE = "The header of {name} gives no exposure time: type it or turn the exposure off."
 NO_MONITOR = "The header of {name} has no monitor value “{key}”: choose another or type it."
+NO_LOG_VALUE = ("{log} gives no value for {name} (outside the log, in a gap of it, or not a row of the Series map it "
+                "was matched to): it is not divided by it")
+LOG_NO_BEAM = "{name}: {log} is below 5 % of its median, probably no beam: it is not divided by it"
 BAD_VALUE = "{what} must be a positive number."
 BAD_TRANSMISSION = "The transmission must be above 0 and at most 1."
 NEED_THICKNESS = "Enter the sample thickness to use a standard calibration."
@@ -55,18 +60,28 @@ class Normalisation:
     """``off``, ``header`` (the exposure time the file states) or ``value`` (``exposure_s``)."""
     exposure_s: Optional[float] = None
     monitor: str = OFF
-    """``off``, ``header`` (the header value named ``monitor_key``) or ``value`` (``monitor_value``)."""
+    """``off``, ``header`` (the header value named ``monitor_key``), ``value`` (``monitor_value``) or ``log`` (a column
+    of the run's log: each frame's value, from ``AnalysisRequest.log_monitor``, over ``monitor_median``)."""
     monitor_key: Optional[str] = None
     monitor_value: Optional[float] = None
+    monitor_log: Optional[str] = None
+    """The column and file of a ``log`` monitor (“i0 of scan_00012.fio”)."""
+    monitor_median: Optional[float] = None
+    """The median of a ``log`` monitor's values at the frames: what each frame's value is divided by."""
+    monitor_log_record: Optional[dict] = field(default=None, hash=False)
+    """How a ``log`` monitor was matched to the frames (``series_monitor.MonitorTable.record``; another clock offset
+    is another normalisation)."""
     transmission: Optional[float] = None
     thickness_mm: Optional[float] = None
     absolute_factor: Optional[float] = None
     standard_calibration: Optional[dict] = field(default=None, hash=False)
 
     def __post_init__(self) -> None:
-        for name in ("exposure", "monitor"):
-            if getattr(self, name) not in SOURCES:
-                raise ValueError(f"Unknown {name} source {getattr(self, name)!r}; expected one of {SOURCES}.")
+        for name, sources in (("exposure", SOURCES), ("monitor", MONITOR_SOURCES)):
+            if getattr(self, name) not in sources:
+                raise ValueError(f"Unknown {name} source {getattr(self, name)!r}; expected one of {sources}.")
+        if self.monitor == LOG and not (self.monitor_log and self.monitor_median and self.monitor_median > 0):
+            raise ValueError("A monitor from the log needs its column and the median of its values.")
         if self.transmission is not None and not 0.0 < float(self.transmission) <= 1.0:
             raise ValueError(BAD_TRANSMISSION)
         for what, value in (("The exposure time", self.exposure_s), ("The monitor value", self.monitor_value),
@@ -151,6 +166,9 @@ class NormalisationUse:
     unit: str
     """The unit of the normalised intensity (``intensity_unit``)."""
     standard_calibration: Optional[dict] = field(default=None, hash=False)
+    log_value: Optional[tuple] = field(default=None, hash=False, compare=False)
+    """``(value, frames)`` of a monitor of the run's log (``normalisation_use``): the frame analysed again for its
+    measured pixels takes the same value."""
 
     def term(self, name: str) -> Optional[tuple[float, str]]:
         return next(((value, source) for key, value, source in self.terms if key == name), None)
@@ -171,7 +189,7 @@ def intensity_unit(norm: Normalisation) -> str:
     per = ["pixel"]
     if norm.exposure != OFF:
         per.append("s")
-    if norm.monitor != OFF:
+    if norm.monitor not in (OFF, LOG):  # (a monitor of the log divides by its value over the median: a ratio)
         per.append("monitor")
     if norm.thickness_mm is not None:
         per.append("mm")
@@ -179,9 +197,13 @@ def intensity_unit(norm: Normalisation) -> str:
     return unit if norm.absolute_factor is None else f"{unit} × {float(norm.absolute_factor):.6g}"
 
 
-def normalisation_use(norm: Normalisation, header: Mapping[str, Any], name: str = "this frame") -> NormalisationUse:
+def normalisation_use(norm: Normalisation, header: Mapping[str, Any], name: str = "this frame", *,
+                      log_value: Optional[tuple[Optional[float], int]] = None) -> NormalisationUse:
     """The constant of a frame (``header``: ``header_values`` of the frame, or ``summed_header_values`` of a sum).
-    ``ValueError`` (``NO_EXPOSURE``, ``NO_MONITOR``) when the header lacks a value it is to be taken from."""
+    ``ValueError`` (``NO_EXPOSURE``, ``NO_MONITOR``, ``NO_LOG_VALUE``, ``LOG_NO_BEAM``) when the header or the log
+    lacks a value it is to be taken from. ``log_value``: ``(value, frames)`` of a ``log`` monitor — the value of the
+    frame, or the sum of the values of the frames summed (``None``: none; ``0``: below 5 % of the median), and how
+    many frames there are."""
     terms: list[tuple[str, float, str]] = []
     if norm.exposure == HEADER:
         exposure = header.get(EXPOSURE_KEY)
@@ -197,6 +219,16 @@ def normalisation_use(norm: Normalisation, header: Mapping[str, Any], name: str 
         terms.append(("monitor", float(value), f"header ({norm.monitor_key})"))
     elif norm.monitor == VALUE:
         terms.append(("monitor", float(norm.monitor_value), "typed"))
+    elif norm.monitor == LOG:
+        value, frames = log_value if log_value is not None else (None, 1)
+        if value is None or not math.isfinite(float(value)):
+            raise ValueError(NO_LOG_VALUE.format(name=name, log=norm.monitor_log))
+        if not float(value) > 0:
+            raise ValueError(LOG_NO_BEAM.format(name=name, log=norm.monitor_log))
+        terms.append(("monitor", float(value) / float(norm.monitor_median),
+                      f"log ({norm.monitor_log}: {float(value):.6g}"
+                      + (f" over the {int(frames)} frames summed" if int(frames) > 1 else "")
+                      + f", over its median {float(norm.monitor_median):.6g})"))
     if norm.transmission is not None:
         terms.append(("transmission", float(norm.transmission), "typed"))
     if norm.thickness_mm is not None:
@@ -209,13 +241,14 @@ def normalisation_use(norm: Normalisation, header: Mapping[str, Any], name: str 
         terms.append(("absolute_factor", float(norm.absolute_factor), source))
     divisor = math.prod(value for key, value, _source in terms if key != "absolute_factor")
     factor = float(norm.absolute_factor or 1.0) / divisor
-    return NormalisationUse(factor, tuple(terms), intensity_unit(norm), norm.standard_calibration)
+    return NormalisationUse(factor, tuple(terms), intensity_unit(norm), norm.standard_calibration,
+                            log_value=log_value if norm.monitor == LOG else None)
 
 
-NORMALISATION_TEMPLATES = (NO_EXPOSURE, NO_MONITOR, BAD_VALUE, BAD_TRANSMISSION)
+NORMALISATION_TEMPLATES = (NO_EXPOSURE, NO_MONITOR, NO_LOG_VALUE, LOG_NO_BEAM, BAD_VALUE, BAD_TRANSMISSION)
 
 __all__ = [
-    "ABSOLUTE_UNIT", "APPLIED_AS", "BAD_TRANSMISSION", "BAD_VALUE", "EXPOSURE_KEY", "HEADER", "NORMALISATION_TEMPLATES", "NO_EXPOSURE",
-    "NO_MONITOR", "Normalisation", "NormalisationUse", "OFF", "SOURCES", "VALUE", "header_values", "intensity_unit",
+    "ABSOLUTE_UNIT", "APPLIED_AS", "BAD_TRANSMISSION", "BAD_VALUE", "EXPOSURE_KEY", "HEADER", "LOG", "LOG_NO_BEAM",
+    "MONITOR_SOURCES", "NORMALISATION_TEMPLATES", "NO_EXPOSURE", "NO_LOG_VALUE", "NO_MONITOR", "Normalisation", "NormalisationUse", "OFF", "SOURCES", "VALUE", "header_values", "intensity_unit",
     "mm_to_cm", "normalisation_use", "summed_header_values",
 ]

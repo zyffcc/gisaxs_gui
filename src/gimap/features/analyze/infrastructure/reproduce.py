@@ -11,6 +11,7 @@ from ..application.models import AnalysisRequest, GeometryResolution
 from ..application.peak_reproduction import replay_peak_tables
 from ..application.reduction_record import reduction_tables
 from ..application.series import scaled
+from ..application.series_monitor import MonitorTable
 from ..application.settings_file import settings_from_record
 from ..application.use_cases import AnalyzeFrame
 from ..domain.mask_bitmap import read_bitmap
@@ -40,8 +41,17 @@ def replay_reduction(record, record_dir):
         sources = tuple(str(input_path(path)) for path in edit.sources)
         updates = {"path": str(input_path(edit.path))} if isinstance(edit, MaskImage) else {}
         edits.append(replace(edit, sources=sources, **updates))
+    norm, log_monitor = corrections.normalisation, None
+    if norm.monitor == "log":  # (the frame's value of the log: the term recorded times the median)
+        term = (record.get("normalisation") or {}).get("monitor") or {}
+        if term.get("value"):
+            frames = 1 + len(record.get("summed_frames") or ())
+            entry = (str(input_path(record["source_file"])), int(record["frame_index"]),
+                     float(term["value"]) * float(norm.monitor_median) / frames)
+            log_monitor = MonitorTable(str(norm.monitor_log), "", "", float(norm.monitor_median), (entry,), 1, 1)
     request = AnalysisRequest(
         path=input_path(record["source_file"]), frame_index=record["frame_index"], mode=settings.mode,
+        log_monitor=log_monitor,
         summed_frames=tuple((input_path(item["file"]), item["frame_index"]) for item in record["summed_frames"]),
         gisaxs=settings.gisaxs, giwaxs=settings.giwaxs, corrections=replace(corrections, mask_shapes=tuple(edits), **overrides),
         with_map=False, series_cut=recipe["series_cut"],
