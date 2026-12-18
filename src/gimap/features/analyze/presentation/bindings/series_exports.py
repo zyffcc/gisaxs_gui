@@ -42,6 +42,10 @@ def figure_rows(values) -> Optional[tuple[float, float]]:
     return float(values[0] - 0.5 * steps[0]), float(values[-1] + 0.5 * steps[0])
 
 
+FRAME_FIGURE, FRAME_TABLE = "Selected Frame's Curve as Figure…", "Selected Frame's Curve as Table…"
+SHOWN_FIGURE, SHOWN_TABLE = "Shown Curves as Figure…", "Shown Curves as Table…"
+
+
 class SeriesExportsMixin:
     """Needs the Series widgets, ``_series_map`` and its state, ``view_model``, ``_status`` and ``notify_written``."""
 
@@ -55,6 +59,13 @@ class SeriesExportsMixin:
         self.series_export_map_trace_action.triggered.connect(lambda: self.export_series_map_and_trace())
         self.series_export_track_action.triggered.connect(lambda: self.export_series_track())
         self.series_trace_plot.more_button.menu().aboutToShow.connect(self._trace_export_actions)
+        self.series_export_button.menu().aboutToShow.connect(self._series_frame_export_texts)
+
+    def _series_frame_export_texts(self) -> None:
+        """The frame's curve, or the curves shown with frames pinned."""
+        several = len(self.series_shown_rows()) > 1
+        self.series_export_profile_action.setText(tr(SHOWN_FIGURE if several else FRAME_FIGURE))
+        self.series_export_profile_data_action.setText(tr(SHOWN_TABLE if several else FRAME_TABLE))
 
     def _trace_export_actions(self):
         # The compact menu is rebuilt on every opening. Share the original actions and their saved destinations.
@@ -186,13 +197,20 @@ class SeriesExportsMixin:
     def export_series_frame_figure(self, path: Optional[Path] = None) -> Optional[Path]:
         if self._series_map is None:
             return None
-        return self._series_figure(self.series_profile_plot, "", path, name=self._series_frame_name())
+        return self._series_figure(self.series_profile_plot, "", path,
+                                   name=self._series_frame_name() + (self._series_pin_names() or ""))
 
     def export_series_frame_table(self, path: Optional[Path] = None) -> Optional[Path]:
         """The curve of the frame picked, as it is in the map: x and intensity."""
         series, row = self._series_map, self._series_row
         if series is None:
             return None
+        rows = self.series_shown_rows()
+        if len(rows) > 1:  # frames pinned: one table, a column of each frame's intensity
+            path = path or self._series_path("Export the Shown Curves", "", TABLE_FILTER,
+                                             name=f"{self._series_frame_name()}_pinned.csv")
+            return self._series_saved(lambda target: self.view_model.write_series_curves(series, rows, target), path,
+                                      "Could not export the curves: {error}")
         path = path or self._series_path("Export the Frame's Curve", "", TABLE_FILTER,
                                          name=f"{self._series_frame_name()}.csv")
         return self._series_saved(lambda target: self.view_model.write_series_curve(series, row, target), path,

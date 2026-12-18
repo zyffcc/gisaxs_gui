@@ -551,6 +551,19 @@ def export_series_curve(writer: CurveWriter, series: SeriesMap, row: int, path: 
                         table="curve of one frame", frame=series.number(row), **({"reproduction": recipe} if recipe else {}))
 
 
+def export_series_curves(writer: CurveWriter, series: SeriesMap, rows, path: Path) -> Path:
+    """The curves of several rows as one table, as they are in the map (no offset): x and a column of intensity for
+    each row, in row order; the ``#`` lines name each row's frame and file."""
+    rows = sorted({int(np.clip(row, 0, series.rows - 1)) for row in rows})
+    comments = ["GIMaP Analyze series: the curves of several frames, as they are in the map (blank = no data)",
+                *series_header(series), *(row_words(series, row) for row in rows)]
+    columns = [series.profile(row) for row in rows]
+    table = [[float(x), *(float(column[index]) for column in columns)] for index, x in enumerate(series.x)]
+    header = [series.x_label, *(f"intensity frame {series.number(row)}" for row in rows)]
+    return _with_record(writer, series, Path(path), comments, header, table, table="curves of several frames",
+                        frames=[series.number(row) for row in rows])
+
+
 def export_series_trace(writer: CurveWriter, series: SeriesMap, name: str, values, path: Path, *, what: str, track=None) -> Path:
     """One value per frame (the trace under the map) as a table: frame, file, the value (``name``).
     ``what``: one English line saying how the value was made (the window, the kind)."""
@@ -568,7 +581,7 @@ def export_series_trace(writer: CurveWriter, series: SeriesMap, name: str, value
 __all__ = [
     "ALSO_SUMMED", "FRAMES_OF", "HALVES_CURVE", "RowLabel", "SERIES_TITLE", "TIME_WORDS", "VIEW_WORDS", "WIDTH_NOTE",
     "axis_name", "build_series_map",
-    "export_series_curve", "export_series_map", "export_series_trace", "export_series_track", "frame_key",
+    "export_series_curve", "export_series_curves", "export_series_map", "export_series_trace", "export_series_track", "frame_key",
     "frame_text", "row_facts", "row_label", "row_words", "series_header", "series_record", "series_row",
     "series_times", "SHARED_X", "share_x", "view_words",
 ]

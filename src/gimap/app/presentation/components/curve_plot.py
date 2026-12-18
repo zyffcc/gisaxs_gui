@@ -135,6 +135,9 @@ class CurvePlot(QWidget):
         """For each curve shown, which half it is (``_halves``): Copy Data labels a half on |x| as such."""
         self._source_line_colors: list[str] = []
         """The colour of each curve given to ``set_curves`` (``curve_colors``)."""
+        self.copy_source = None
+        """A callable giving the ``(name, x, y)`` curves Copy Data puts on the clipboard in place of those shown: a
+        plot whose curves are shifted apart for display gives the measured ones."""
         self.log_check.toggled.connect(self._log_toggled)
         self.log_x_check.toggled.connect(self._log_toggled)
         self.compact_header = CompactHeader(self)
@@ -324,6 +327,9 @@ class CurvePlot(QWidget):
         from PyQt5.QtWidgets import QApplication
 
         state = self.figure_state()
+        if self.copy_source is not None:
+            QApplication.clipboard().setText(curves_text(list(self.copy_source()), state["x_label"], state["y_label"]))
+            return
         curves, x_labels = [], []
         for index, ((name, x, y), half) in enumerate(zip(state["curves"], self._shown_halves)):
             if half in ("+", "−"):

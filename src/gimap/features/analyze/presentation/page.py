@@ -325,6 +325,7 @@ class AnalyzePage(
             self.file_list.clear()
         self._failed = None
         self._mode_warnings().clear()  # (the next data set's disagreement is pointed out again)
+        self.clear_series_pins()
         self.series_orientation_button.hide()  # (shown with the next map of GIWAXS frames)
         self._empty_views(NO_FRAME_TEXT)
         show_card(self.summary_label, "")  # the Data step says what to open

@@ -49,6 +49,7 @@ from .series_range import SeriesRangeMixin
 from .series_later import SeriesLaterMixin
 from .series_mixed import SeriesMixedMixin
 from .series_timeline import SeriesTimelineMixin
+from .series_pins import SeriesPinsMixin
 
 DEFAULT_CURVE = {GISAXS: "horizontal"}
 """The curve a series map starts with; GIWAXS and others: the radial I(q)."""
@@ -58,7 +59,7 @@ REDRAW_EVERY = 5
 
 class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, SeriesFitResultsMixin, SeriesTimelineMixin,
                   SeriesMixedMixin, SeriesEventsMixin, SeriesLogMixin, SeriesMonitorMixin, SeriesNamesMixin,
-                  SeriesPreviewMixin, SeriesRangeMixin, SeriesLaterMixin):
+                  SeriesPreviewMixin, SeriesRangeMixin, SeriesLaterMixin, SeriesPinsMixin):
     """Needs the Series widgets (``views/series_view.py``), ``view_model``, ``tasks`` and ``_status``."""
 
     def _connect_series(self) -> None:
@@ -90,6 +91,7 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
         self.series_each_cut_check.toggled.connect(self._series_each_cut_toggled)
         self._connect_series_mixed()
         self._connect_series_events()
+        self._connect_series_pins()
         for spin in (self.series_first_spin, self.series_last_spin):
             spin.valueChanged.connect(lambda _value: self._series_range_changed())
         self.right_tabs.currentIndexChanged.connect(lambda _index: self._series_show_info())  # (the cut may be another)

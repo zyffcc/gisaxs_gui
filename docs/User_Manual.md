@@ -2718,6 +2718,13 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    The two frame numbers above the map say what is shown: **Map frame 5 · Image frame 1** means
    the detector still shows frame 1. **Show frame 5** (for a sum, **Open selection**) loads its image
    with the series cut. Frame 5 of a multi-frame file has index 4 in exported names (`_frame0004`).
+   **Pin** beside the curve keeps the frame's curve on the plot while you pick others, to compare up to 8 frames —
+   the start, middle and end of a run, or a few films listed together. Each curve is named by its frame and its value
+   on the frame axis (*frame 4 · 85 °C*); the map marks a pinned row with a dotted line in its curve's colour. Its
+   arrow: **Pin Every Frame** (a map of up to 8 rows), **Unpin All** and **Offset Curves**, which shifts each curve
+   above the one before (× 10 on a log intensity axis, by the largest span of a curve on a linear one) and says so in
+   its name. With frames pinned, Export ▾ has **Shown Curves as Figure… / as Table…**: the plot as shown, and one
+   table with a column of intensity for each frame, as measured (no offset).
 4. Drag the vertical band to pick a q window: further below, against frame, the **Mean intensity** or
    the peak in the window — **Peak position**, **Peak width (2.355 σ)**, **Peak area**, **Peak height**
    (centroid, 2.355 σ, area and height after a straight background; they carry no uncertainty — a fitted position
@@ -2736,7 +2743,7 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    window, a line above the plots names them: their height, area and mean intensity are too small there, their width
    too large (for **Ratio of two peak areas**, in either window: the ratio of those frames is not to be trusted).
 5. **Export ▾** (once a map is built): **Map as CSV Table…**, **Map as Figure…**, **Stages as
-   Table…**, **Selected Frame's Curve as Figure… / as Table…**, **Trace as Figure… / Trace as
+   Table…**, **Selected Frame's Curve as Figure… / as Table…** (with frames pinned: **Shown Curves**), **Trace as Figure… / Trace as
    Table…** (the value of the lower plot for every frame), **Map and Trace as Figure…** (one figure: the run along
    x — frame, time or a logged quantity that only rises or falls —, the map's axis up and the trace below on the same
    x; events as dashed lines, a pause of the run blank), **Peak Table of Every Frame…**, **Save Results

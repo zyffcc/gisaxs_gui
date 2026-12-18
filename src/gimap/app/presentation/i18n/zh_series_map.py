@@ -299,6 +299,24 @@ SERIES_MAP_ZH = {
     "Trace as Table…": "随帧变化的曲线（表格）…",
     "CSV: the value of the trace plot for every frame": "CSV：右下图里每一帧的数值",
     "Export the Frame's Curve": "导出这一帧的曲线",
+    # Frames pinned on the frame plot (bindings/series_pins.py)
+    "Pin": "固定",
+    "Pin Every Frame": "固定所有帧",
+    "Unpin All": "全部取消固定",
+    "Offset Curves": "错开曲线",
+    "Pinned frames": "固定的帧",
+    ("Keep this frame's curve on the plot beside the frame picked, to compare up to 8 frames; click again to "
+     "unpin. The arrow: pin every frame of a short map, unpin all, offset the curves"):
+        "把这一帧的曲线留在图上、与所选帧并列，最多比较 8 帧；再点一次取消固定。箭头：固定短热图的所有帧、全部取消固定、错开曲线",
+    ("Shift each curve above the one before: × 10 on a log intensity axis, by the largest span of a curve on a "
+     "linear one; the names say by how much. Exported tables keep the measured values"):
+        "把每条曲线移到前一条之上：强度为对数轴时乘以 10，线性轴时加上单条曲线的最大跨度；曲线名写明移了多少。导出的表格保留测量值",
+    "Up to {n} frames can be pinned: unpin one first.": "最多可以固定 {n} 帧：请先取消固定一帧。",
+    "Pin Every Frame pins up to {n} frames; this map has {rows}.": "“固定所有帧”最多固定 {n} 帧；这张热图有 {rows} 帧。",
+    "Shown Curves as Figure…": "所示曲线（图）…",
+    "Shown Curves as Table…": "所示曲线（表格）…",
+    "Export the Shown Curves": "导出所示的曲线",
+    "Could not export the curves: {error}": "无法导出曲线：{error}",
     "Export the Trace": "导出随帧变化的曲线",
     "The trace has no values yet.": "随帧变化的曲线还没有数值。",
     "Could not export the curve: {error}": "无法导出曲线：{error}",

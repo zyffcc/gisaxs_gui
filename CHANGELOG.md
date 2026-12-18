@@ -155,6 +155,9 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
 - **A frame that reaches atomic spacings is GIWAXS.** Auto takes a frame as GIWAXS when the detector reaches beyond
   2θ = 20° or beyond q = 1.5 Å⁻¹, so a wide-angle set-up at a short wavelength is no longer taken for GISAXS
   (User Manual 5; *Physics and Methods* 2.4).
+- **Pin frames to compare their curves.** On the Series tab, **Pin** keeps a frame's curve on the plot beside the
+  frame picked (up to 8), named by its value on the frame axis; **Offset Curves** stacks them, and Export ▾ ▸ **Shown
+  Curves as Figure… / as Table…** writes them as one figure or one table (User Manual 5.6).
 - **Orientation from the Series tab.** On an I(q) or I(χ) map of GIWAXS frames, **Orientation…** next to **Batch
   Export…** opens it with the orientation of the I(χ) ring chosen: f and rDoC in every frame (User Manual 5.6).
 - **Run Automatic Analysis gives no f for a ring that is not there.** It applies the test of Results ▸ Orientation

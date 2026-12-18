@@ -81,6 +81,10 @@ EACH_CUT_TIP = (
 CHANGE_TITLE = "Change along the series"
 """The trace plot's short title as “Change along the series”; the share of the change is in its y label."""
 TRACE_LEGEND_OFFSET = (-10, -10)
+PIN_TIP = ("Keep this frame's curve on the plot beside the frame picked, to compare up to 8 frames; click again to "
+           "unpin. The arrow: pin every frame of a short map, unpin all, offset the curves")
+OFFSET_TIP = ("Shift each curve above the one before: × 10 on a log intensity axis, by the largest span of a curve on a "
+              "linear one; the names say by how much. Exported tables keep the measured values")
 ORIENTATION_TIP = ("Hermans f and the relative crystallinity (rDoC) of the ring in every frame, with their errors: "
                    "Batch Export with Fitting ▸ Orientation of the I(χ) ring chosen. The ring: the purple band over I(q)")
 TRACE_COMBO_CHARACTERS = 6
@@ -331,6 +335,22 @@ class SeriesView(SeriesFitView):
         host.addWidget(Snug(view, parent, lambda width: view.layout().minimumHeightForWidth(width)), 3)
         self.series_profile_plot = CurvePlot("", parent)
         self.series_profile_plot.setObjectName("analyzeSeriesProfile")
+        self.series_pin_button = QToolButton(parent)
+        self.series_pin_button.setObjectName("analyzeSeriesPin")
+        self.series_pin_button.setText("Pin")
+        self.series_pin_button.setCheckable(True)
+        self.series_pin_button.setPopupMode(QToolButton.MenuButtonPopup)
+        self.series_pin_button.setToolTip(PIN_TIP)
+        pins = QMenu(self.series_pin_button)
+        self.series_pin_all_action = pins.addAction("Pin Every Frame")
+        self.series_unpin_action = pins.addAction("Unpin All")
+        pins.addSeparator()
+        self.series_offset_action = pins.addAction("Offset Curves")
+        self.series_offset_action.setCheckable(True)
+        self.series_offset_action.setToolTip(OFFSET_TIP)
+        self.series_pin_button.setMenu(pins)
+        header = self.series_profile_plot.header_layout
+        header.insertWidget(max(0, header.indexOf(self.series_profile_plot.zoom_button)), self.series_pin_button)
         self.series_trace_plot = CurvePlot("", parent, log_y=False)
         self.series_trace_plot.setObjectName("analyzeSeriesTrace")
         self.series_trace_plot.set_empty_text(CHANGE_EMPTY)  # only that kind: ``bindings/series.py`` clears it else

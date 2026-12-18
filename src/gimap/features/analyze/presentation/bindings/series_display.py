@@ -338,6 +338,7 @@ class SeriesDisplayMixin:
         self._series_draw_frame_axis(series)
         self._series_describe()  # (where the time is from)
         self._series_redraw_trace()
+        self._series_redraw_frame()  # (pinned curves are named by the axis)
         if getattr(self, "_series_fit_entries", None):  # the batch-fit trend on the same axis
             self._series_fit_draw_trend()
 

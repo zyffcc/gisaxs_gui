@@ -111,8 +111,7 @@ class SeriesPickMixin:
         self.series_profile_plot.set_labels(series.x_label, "Intensity")
         # One curve, named by the title: no legend — unless a signed cut may be drawn as two halves (+ and −).
         signed = series.x.size > 1 and float(np.nanmin(series.x)) < 0.0 < float(np.nanmax(series.x))
-        self.series_profile_plot.set_curves([(trf(FRAME_NAME, n=series.number(row)), series.x, series.profile(row))],
-                                            legend=[signed])
+        self._series_draw_frame_curves(series, row, signed)  # (with the frames pinned: ``series_pins.py``)
         if by_hand and self.series_follow_check.isChecked():
             self._series_follow_timer.start()
 

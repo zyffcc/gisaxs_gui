@@ -12,7 +12,7 @@ from pathlib import Path
 
 from ..application import SeriesMap, export_series_timeline, settings_record
 from ..application.series_depth import export_series_ratio
-from ..application.series_map import export_series_curve, export_series_trace
+from ..application.series_map import export_series_curve, export_series_curves, export_series_trace
 
 VOLATILE = ("software", "software_version", "format", "version", "export")
 """Fields of a settings record that do not change what a map holds."""
@@ -65,6 +65,10 @@ class SeriesModelMixin:
     def write_series_curve(self, series: SeriesMap, row: int, path: Path) -> Path:
         """The curve of one row of the map as a table."""
         return export_series_curve(self._export.writer, series, int(row), Path(path))
+
+    def write_series_curves(self, series: SeriesMap, rows, path: Path) -> Path:
+        """The curves of several rows of the map (the frames pinned and the one picked) as one table."""
+        return export_series_curves(self._export.writer, series, [int(row) for row in rows], Path(path))
 
     def write_cell_series(self, path: Path, record: dict) -> Path:
         from ..application.cell_series import write_cell_series
