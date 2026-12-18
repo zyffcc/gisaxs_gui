@@ -75,6 +75,13 @@ MC_ERROR = "Mode log evidence {estimate} (bootstrap Monte Carlo error)."
 COMPOSITION_RANGE = "Composition probability {p} (68 % Monte Carlo range {low}–{high})."
 ESS_TEXT = "Effective sample size {ess}."
 TEMPERED = "Posterior quantiles use tempered importance weights."
+SAMPLING_DETAILS = frozenset((
+    ESS_TEXT, "Network-proposal effective sample size {ess}.", MC_ERROR,
+    "Network-proposal log evidence {estimate} (bootstrap Monte Carlo error).", "Composition BIC weight {weight}.",
+    "Composition log evidence {estimate} (bootstrap Monte Carlo error).", COMPOSITION_RANGE, DENSITY_NOTICE, PEAK_SPACING,
+))
+"""The templates of ``diagnostic_lines`` that say how the probable values were sampled (for a methods section), not
+what to do: Fitting's Fit details put them last, under their own heading."""
 
 
 def diagnostic_lines(diagnostics, ess=None):

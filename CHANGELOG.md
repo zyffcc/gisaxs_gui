@@ -1469,6 +1469,8 @@ the end of this version before you update.
   Manual 4.1). The halves menu of **Send to Fitting** is headed *Curve sent: halves of the horizontal cut*; each
   choice says in its tooltip what Fitting receives, and choosing one says in the status line what is sent (User
   Manual 5.3).
+- The Fit table of a GISAXS automatic analysis warns about values of the particles at a search bound; those of the
+  background, the beam tail or the resolution are named in a plain line under it (User Manual 5.5).
 - The Export step of the step list says where **Export Curves** writes and, once it saved the frame shown, where it
   saved it, with a tick, until the frame is analysed again (User Manual 5.8).
 - **Crystal orientation** reports the mosaic width and fraction of each of up to two fibre components, including two widths about the same plane normal. It models exit transmission from the CIF composition and reports per-ring residuals. The public MAPbI₃ frame has an asymmetric horizon loss that prevents a quantitative texture assignment.
@@ -1772,6 +1774,9 @@ the end of this version before you update.
   it and offers **Predict Parameters** to search again (User Manual 6.2).
 - Saves of Single analysis propose `<curve>_fit_2…` (and so on) when the folder already has the files of that name,
   so a second fit of a curve is not offered the first one's files.
+- **Fit details put the answer first.** The values with their 68 % intervals, the median of the probable values
+  and the remarks come first; the sampling statistics (effective sample size, log evidence and its bootstrap error,
+  point spacing) follow last under *Sampling details* (User Manual 6.4).
 - The ± column of Results says what it is: **± 68 %** (half the 68 % interval of Predict parameters) or **± 1σ** (the
   least-squares error of a fit); after Predict parameters the notes say which radius to report, as after a fit.
 - **One forward model.** Fitting computes its curves with one implementation of a 1D cut (Physics and Methods 9.2),

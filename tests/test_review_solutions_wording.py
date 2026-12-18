@@ -321,7 +321,7 @@ def test_predict_then_refine_on_the_page_says_the_points_of_each_chi2(tmp_path, 
         assert f"(χ²ᵣ {chi2} over 200 of 203 points; 3 below the network's q window)" in status
         assert page.solutions_table.item(0, 4).text() == chi2  # the same number in the table
         details = page.warnings_label.text()
-        assert "Values in Model with" in details and "Posterior median [central 68 % interval]" in details
+        assert "Values in Model with" in details and "Median of the probable values [central 68 % interval]" in details
         assert "χ²ᵣ is over 200 of 203 points; 3 below the network's q window." in details
         radius = page.session.model.components[0].value("R")
         _, _, low, high, *_ = dict(solutions[0].intervals)["R_1"]

@@ -147,6 +147,9 @@ ASSISTANT_RUNTIME_ZH = {
     "most probable fit {model} R {radius} nm (p {p}, χ²ᵣ {chi2})": "最可能的拟合 {model} R {radius} nm（p {p}，χ²ᵣ {chi2}）",
     "CSV: every solution with its probability, parameters (nm), intervals and χ²ᵣ.": "CSV：每个解及其概率、参数（nm）、区间和 χ²ᵣ。",
     "Values at a search bound, not determined by the curve — {rows}.": "处于搜索边界、不由曲线确定的数值——{rows}。",
+    # The values of the whole curve at a bound (assistant/presentation/guided_gisaxs.CURVE_BOUNDS)
+    "Background, beam tail or resolution at a search bound — {rows}: they describe the background and the beam, not the "
+    "particles.": "背景、光束尾项或分辨率处于搜索边界——{rows}：它们描述背景和光束，不描述颗粒。",
     "{rank}: {bounds}": "第 {rank} 名：{bounds}",
     "{name} at its upper bound": "{name} 处于搜索上界",
     "{name} at its lower bound": "{name} 处于搜索下界",

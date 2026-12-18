@@ -18,7 +18,9 @@ from ...application.solution_export import intervals_by_path
 
 SHOWN = ("R", "sigma_R", "h", "sigma_h", "D", "sigma_nn")
 """The populations' values listed in Fit details."""
-VALUES = "Values in Model with their 68 % posterior intervals extended to include the least-squares value — {values}."
+VALUES = "Values in Model with their 68 % intervals, extended to include the least-squares value — {values}."
+MEDIANS = "Median of the probable values [central 68 % interval] — {values}."
+SAMPLING_HEAD = "Sampling details — how thoroughly the probable values were sampled (for a methods section):"
 VALUES_BIC = "Values in Model with 68 % intervals from the least-squares errors (refined value [interval]): {values}."
 ONLY_ONE = "Only this composition was tried: no probability."
 AMONG_ONE = "Probability {p} among the solutions of the one composition that was tried."
@@ -134,12 +136,13 @@ def solution_lines(solution, solutions, many: bool) -> list[str]:
         interval = fit_names.interval_text(sampled["median"], sampled["low68"], sampled["high68"], fit_names.unit_of(name))
         medians.append(f"{label} {interval}")
     if medians:
-        lines.append(trf("Posterior median [central 68 % interval] — {values}.", values="; ".join(medians)))
+        lines.append(trf(MEDIANS, values="; ".join(medians)))
     chance = probability_line(solution, solutions)
     if chance:
         lines.append(chance)
-    lines.extend(trf(template, **values) for template, values in
-                 fit_names.diagnostic_lines(getattr(solution, "diagnostics", {}), getattr(solution, "ess", None)))
+    diagnostics = fit_names.diagnostic_lines(getattr(solution, "diagnostics", {}), getattr(solution, "ess", None))
+    lines.extend(trf(template, **values) for template, values in diagnostics
+                 if template not in fit_names.SAMPLING_DETAILS)  # what bears on the values: here
     if solution.points:
         lines.append(trf(POINTS, points=points_text(solution.points)))
     if not by_errors:
@@ -154,6 +157,9 @@ def solution_lines(solution, solutions, many: bool) -> list[str]:
     rest = [trf(template, **values) for template, values in fit_names.grouped(second, many, " ↔ ", tr)]
     if rest:
         lines.append(trf(fit_names.MORE, notes="; ".join(rest)))
+    sampling = [trf(template, **values) for template, values in diagnostics if template in fit_names.SAMPLING_DETAILS]
+    if sampling:  # how the probable values were sampled: last, for a methods section
+        lines += ["", tr(SAMPLING_HEAD), *sampling]
     return lines
 
 
@@ -214,6 +220,6 @@ def no_error_reason(path, parameter, result, model) -> str:
 
 
 __all__ = [
-    "ONLY_ONE", "P_TIP", "POINTS", "SIZES_TIP", "chi2_definition", "count_solutions", "differing_tip", "no_error_reason", "points_text",
+    "MEDIANS", "ONLY_ONE", "P_TIP", "POINTS", "SAMPLING_HEAD", "VALUES", "SIZES_TIP", "chi2_definition", "count_solutions", "differing_tip", "no_error_reason", "points_text",
     "points_tuple", "probability_line", "refine_points_line", "sizes_cells", "solution_lines",
 ]

@@ -19,7 +19,7 @@ PREDICT_REPORT_ZH = {
         "± 为 68 % 后验区间 [{low}, {high}] 宽度的一半，区间已扩展至包含最小二乘值。",
     "After Refine or Search, ± gives the least-squares error. For Predict parameters, "
     "± gives half the width of the reported 68 % interval.": "精修或搜索后，± 为最小二乘误差。预测参数后，± 为所报告的 68 % 区间宽度的一半。",
-    "Values in Model with their 68 % posterior intervals extended to include the least-squares value — {values}.":
+    "Values in Model with their 68 % intervals, extended to include the least-squares value — {values}.":
         "模型中的数值及其 68 % 区间（区间已扩展至包含最小二乘值）：{values}。",
     "The particles in Model uses the families in radius order, with their paracrystals. "
     "For a choice of particles, the network proposes compositions. Evidence or BIC weights rank the fits.":
@@ -54,7 +54,9 @@ PREDICT_REPORT_ZH = {
         "说明曲线对这个值约束很弱：请报告区间，而不只是一个数。",
     "least-squares value": "最小二乘值",
     "Posterior median [central 68 % interval]": "后验中位数 [中央 68 % 区间]",
-    "Posterior median [central 68 % interval] — {values}.": "后验中位数 [中央 68 % 区间]：{values}。",
+    "Median of the probable values [central 68 % interval] — {values}.": "可能数值的中位数 [中央 68 % 区间]：{values}。",
+    "Sampling details — how thoroughly the probable values were sampled (for a methods section):":
+        "抽样细节——可能数值抽样得是否充分（供论文方法部分使用）：",
     "Composition BIC weight {weight}.": "组成的 BIC 权重为 {weight}。",
     "Composition log evidence {z} ± {error} (bootstrap Monte Carlo error).": "组成的对数证据 {z} ± {error}（自助法蒙特卡罗误差）。",
     "Mode log evidence {z} ± {error} (bootstrap Monte Carlo error).": "局部模式的对数证据 {z} ± {error}（自助法估计的蒙特卡罗误差）。",

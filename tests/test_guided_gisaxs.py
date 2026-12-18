@@ -619,7 +619,10 @@ def test_the_results_tab_selects_the_reported_solution_and_names_the_bounds(boun
     assert section.fit_table.item(2, 0).text() == "sphere" and section.fit_table.item(2, 4).text() == "48.3"
     assert [section.fit_table.item(row, 1).text() for row in range(4)] == ["0.55", "0.25", "0.15", "0.05"]
     bounds = section.findChild(QLabel, "guidedFitBounds")  # values the curve does not determine: a warning
-    assert bounds.text() == "⚠ Not determined by the curve (at a search bound) — 1: D, σh/h; 2: σh/h; 4: Tail ν"
+    assert bounds.text() == "⚠ Not determined by the curve (at a search bound) — 1: D, σh/h; 2: σh/h"
+    curve = section.findChild(QLabel, "guidedFitCurveBounds")  # the beam tail's: a plain line, not a warning
+    assert curve.text().startswith("Background, beam tail or resolution at a search bound — 4: Tail ν: ")
+    assert curve.property("gimapRole") == "muted" and section.fit_table.item(3, 0).text().endswith("⚠") is False
     assert bounds.property("gimapRole") == "warning"
     assert bounds.toolTip() == ("Values at a search bound, not determined by the curve — 1: D at its upper bound, σh/h at "
                                 "its upper bound; 2: σh/h at its lower bound; 4: Tail ν at its upper bound.")

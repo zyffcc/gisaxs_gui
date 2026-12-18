@@ -2452,7 +2452,9 @@ probable solution, and the table selects it.
 
 A non-linear value that ends on a bound of its range is not determined by the curve. The table marks it ⚠, and a
 warning under the table names it by rank (*⚠ Not determined by the curve (at a search bound) — 1: D, …*); its
-tooltip gives the bound (*D at its upper bound*). **Fit details** and the report's note column say the same, and
+tooltip gives the bound (*D at its upper bound*). Such values of the background, the beam tail or the resolution
+are named in a plain line under it instead (*Background, beam tail or resolution at a search bound — 4: Tail ν*):
+they describe the background and the beam, not the particles. **Fit details** and the report's note column say the same, and
 when a population of the reported solution has such a value, a point to check (**Fit**) says so; such values of
 the background, the beam tail, the resolution or the diffuse term are a *fit caveat* under *Decisions*. The amplitudes, the background
 and the beam-tail amplitude are fitted non-negative and do not count as values at a bound; one that ends at 0 is
@@ -4056,12 +4058,12 @@ its curve. A fixed value or a narrower range in the receiving Model can change t
   points.
 - **Results** shows the **least-squares value** used in Model beside the **posterior median** and its central 68 %
   interval (hover over the median, or open **Fit details…**). The JSON record, solutions CSV and fit report keep
-  both. **BIC weight** marks a comparison that fell back to BIC. For evidence comparisons, Fit details gives the
-  effective sample size, the bootstrap error of the log evidence (200 resamples) and the resulting 68 % Monte Carlo
-  range of the composition probability. Below 50 effective samples the sampled quantiles use tempered weights. A
+  both. **BIC weight** marks a comparison that fell back to BIC. For evidence comparisons, Fit details gives, last,
+  under *Sampling details*, the effective sample size, the bootstrap error of the log evidence (200 resamples) and
+  the resulting 68 % Monte Carlo range of the composition probability. Below 50 effective samples the sampled quantiles use tempered weights. A
   dash means that no sampled estimate is available.
-- **Fit details…** gives the number of fitted points and the point spacing near the measured intensity maximum, as a
-  ratio to the validation grid (397 linearly spaced points over 0.02–2 nm⁻¹, Δq = 0.005 nm⁻¹). A ratio of 3 means
+- **Fit details…** gives, under *Sampling details*, the number of fitted points and the point spacing near the
+  measured intensity maximum, as a ratio to the validation grid (397 linearly spaced points over 0.02–2 nm⁻¹, Δq = 0.005 nm⁻¹). A ratio of 3 means
   that the points near the maximum are three times as far apart as on that grid. Below 80 points, check whether the
   cut resolves its features. Above 400 points, sampling can fall back to BIC: rebin to 150–250 log-spaced points and
   run Predict parameters again.

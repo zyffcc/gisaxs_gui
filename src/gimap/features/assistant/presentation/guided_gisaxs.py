@@ -68,6 +68,9 @@ BOUNDS_WARNING = "Not determined by the curve (at a search bound) — {rows}"
 BOUNDS_WHOLE = "Values at a search bound, not determined by the curve — {rows}."
 """The values of the solutions that ended on a bound of their range: a warning with their names by rank, which bound
 in its tooltip."""
+CURVE_BOUNDS = ("Background, beam tail or resolution at a search bound — {rows}: they describe the background and the "
+                "beam, not the particles.")
+"""The values of the whole curve at a bound: a plain line, not a warning beside R and D (the tooltip names the bound)."""
 FIT_TIP = ("Predict parameters: GIMaP's network proposes the particles (one or two populations of spheres and upright "
            "cylinders) and their values. Each solution is refined by least squares. Select a solution to see its "
            "fitted curve.")
@@ -133,9 +136,10 @@ def bound_words(row: dict) -> list[str]:
     return [words(phrase) for phrase in bound_phrases(row)]
 
 
-def bound_names(row: dict) -> list[str]:
-    """The names of a solution's values at a search bound (``D``, ``σh/h``: names, never translated)."""
-    return [phrase.rsplit(" at its ", 1)[0] for phrase in bound_phrases(row)]
+def bound_names(row: dict, particles=None) -> list[str]:
+    """The names of a solution's values at a search bound (``D``, ``σh/h``: names, never translated); ``particles`` as
+    ``bound_phrases``: True, the populations' values only; False, those of the whole curve only."""
+    return [phrase.rsplit(" at its ", 1)[0] for phrase in bound_phrases(row, particles)]
 
 
 def _joined(items) -> str:
@@ -314,19 +318,24 @@ class GisaxsResults(QWidget):
         save_plot.clicked.connect(lambda: self.save_plot())
         self.fit_plot.header_layout.insertWidget(1, save_plot)
         layout.addWidget(self.fit_plot)
-        rows, bounded, named = [], [], []
+        rows, bounded, named, curve_named = [], [], [], []
         for row in solutions:
             details = _details(row, solutions)
             bounds = bound_words(row)  # a value at a bound is not determined by the curve: ⚠ on its cell too
             ended = {item.get("parameter") for item in row.get("at_bounds") or ()}
-            flagged = bool(row.get("warnings")) or not row.get("converged", True) or bool(bounds)
+            particle = bound_names(row, particles=True)  # (the background's, the tail's: said apart, not as ⚠)
+            flagged = bool(row.get("warnings")) or not row.get("converged", True) or bool(particle)
             rows.append([(model_name(row["model"]) + (" ⚠" if flagged else ""), details), (_probability(row), details),
                          *((population_values(row, key) + (" ⚠" if key in ended else ""), details)
                            for key, _name in COLUMNS),
                          (gisaxs_chi2(row["chi2"]), details)])
             if bounds:
                 bounded.append(trf("{rank}: {bounds}", rank=row.get("rank"), bounds=_joined(bounds)))
-                named.append(trf("{rank}: {bounds}", rank=row.get("rank"), bounds=_joined(bound_names(row))))
+                if particle:
+                    named.append(trf("{rank}: {bounds}", rank=row.get("rank"), bounds=_joined(particle)))
+                curve = bound_names(row, particles=False)
+                if curve:
+                    curve_named.append(trf("{rank}: {bounds}", rank=row.get("rank"), bounds=_joined(curve)))
         headers, copy_headers = list(FIT_HEADERS), list(FIT_COPY_HEADERS)
         if by_bic:
             headers[1], copy_headers[1] = (fit_names.BIC_WEIGHT, BIC_TIP), fit_names.BIC_WEIGHT
@@ -334,12 +343,17 @@ class GisaxsResults(QWidget):
         self.fit_table.setMinimumHeight(min(260, 60 + 30 * len(rows)))
         self.fit_table.itemSelectionChanged.connect(self._show_solution)
         layout.addWidget(self.fit_table)
-        if bounded:  # the values at a bound by rank (the table is too narrow for them): a warning; which bound: its tooltip
-            separator = "；" if current_language() == "zh" else "; "
+        separator = "；" if current_language() == "zh" else "; "
+        if named:  # the particles' values at a bound by rank (the table is too narrow for them): a warning
             bounds_label = label("⚠ " + trf(BOUNDS_WARNING, rows=separator.join(named)), self, role="warning")
             bounds_label.setObjectName("guidedFitBounds")
-            bounds_label.setToolTip(trf(BOUNDS_WHOLE, rows=separator.join(bounded)))
+            bounds_label.setToolTip(trf(BOUNDS_WHOLE, rows=separator.join(bounded)))  # which bound
             layout.addWidget(bounds_label)
+        if curve_named:  # the background's, the beam tail's, the resolution's: a plain line
+            curve_label = label(trf(CURVE_BOUNDS, rows=separator.join(curve_named)), self, role="muted")
+            curve_label.setObjectName("guidedFitCurveBounds")
+            curve_label.setToolTip(trf(BOUNDS_WHOLE, rows=separator.join(bounded)))
+            layout.addWidget(curve_label)
         index, best = chosen_solution(self.fit)
         others = rivals(solutions, best)
         if others:  # the answer's Model line and To check say it too: a plain line under the table
@@ -441,5 +455,5 @@ class GisaxsResults(QWidget):
             self.fit_plot.dispose()
 
 
-__all__ = ["BOUNDS_WARNING", "BOUNDS_WHOLE", "FIT_TIP", "GisaxsResults", "bound_names", "cut_rows", "outcome_text",
+__all__ = ["BOUNDS_WARNING", "BOUNDS_WHOLE", "CURVE_BOUNDS", "FIT_TIP", "GisaxsResults", "bound_names", "cut_rows", "outcome_text",
            "pixel_span"]
