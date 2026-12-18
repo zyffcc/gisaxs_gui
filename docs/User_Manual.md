@@ -884,7 +884,8 @@ When a frame is opened, Analyze picks the profile that matches it:
 - When several profiles match equally, the newest is used.
 
 For a manually entered geometry, the same frame size can suffice even with another detector name.
-Check the distance and energy each time you change the setup.
+Check the distance and energy each time you change the setup: the Geometry step of Analyze gives the geometry in use
+in one line (distance D, pixel size, wavelength λ with its energy, αi, ψ and where the profile comes from).
 
 A profile loaded from a `.poni` is used without asking only for frames in the folder of that file and
 in folders where you have confirmed it; the profile keeps these folders. Loading the file with **Load .poni…**
@@ -1963,7 +1964,8 @@ the same structure. Choose which the curve for Fitting uses:
 | **Mean of both halves** | the average of the two |
 | **qy < 0 half** / **qy > 0 half** | one side only |
 
-The same choice is in **Send to Fitting ▾** and in **Tools ▸ Settings… ▸ Analyze**. **Make Left and Right
+The same choice is in **Send to Fitting ▾** (under *Curve sent: halves of the horizontal cut*; the status line
+then says what is sent) and in **Tools ▸ Settings… ▸ Analyze**. **Make Left and Right
 Symmetric** moves the beam-centre column onto the symmetry axis of the cut (only x changes;
 section 4.6 describes how).
 
@@ -6009,7 +6011,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Process with AI ▸ **Save Report…** | `<stem>_ai_report.html` + `<stem>_ai_report.json` | as above | the JSON |
 | Process with AI (automatic) | a record of every run; missing analyses | user data folder: `assistant_runs/`, `assistant_feature_requests.jsonl` | — |
 | Process with AI, when the AI exports | the curves as Export, and `<stem>_assistant.json` | `gimap_analysis/` next to the data | `<stem>_analysis.json`, `<stem>_assistant.json` |
-| Fitting ▸ Single analysis ▸ **Save ▸ Save Curve and Parameters…** | `<curve>_fit.csv` (or NXcanSAS `<curve>_fit.h5`) + `<curve>_fit.json` (written as a pair) | the folder saved to last, else the folder a curve was last opened from, else the curve's folder | the JSON (model, method, range, left-out points; every solution of Predict parameters) |
+| Fitting ▸ Single analysis ▸ **Save ▸ Save Curve and Parameters…** | `<curve>_fit.csv` (or NXcanSAS `<curve>_fit.h5`) + `<curve>_fit.json` (written as a pair; `<curve>_fit_2…` when the folder already has them) | the folder saved to last, else the folder a curve was last opened from, else the curve's folder | the JSON (model, method, range, left-out points; every solution of Predict parameters) |
 | Fitting ▸ Single analysis ▸ **Save ▸ Solutions…** (**Export Solutions…**) | `<curve>_solutions.csv` + `<curve>_solutions.json` (written as a pair) + `<curve>_solutions_curves.csv` | as Save Curve and Parameters | the JSON (the fit record with every solution, its values and intervals) |
 | Fitting ▸ **Save ▸ Plot…**, **Save ▸ Model…** | `<curve>_fit.png` / `.svg` / `.pdf` (suffix follows the state, e.g. `_trial`, `_stale`); `<curve>_model.json` (without a curve, `fit_model.json`) | as above | model preset and its state at save time |
 | Fitting ▸ Batch / In-situ series ▸ **Save ▸ Table of Every Frame…** | `series_fit.csv` + `series_fit.json` | the series folder | the JSON (`gimap_series_fit_v2`: start model, halves and where they came from, every frame's state and reason; for detector frames Analyze's settings) |

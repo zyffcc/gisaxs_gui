@@ -1465,6 +1465,10 @@ the end of this version before you update.
 
 ### Analyze
 
+- The geometry summary of the Geometry step gives the pixel size and the energy beside the distance and λ (User
+  Manual 4.1). The halves menu of **Send to Fitting** is headed *Curve sent: halves of the horizontal cut*; each
+  choice says in its tooltip what Fitting receives, and choosing one says in the status line what is sent (User
+  Manual 5.3).
 - **Crystal orientation** reports the mosaic width and fraction of each of up to two fibre components, including two widths about the same plane normal. It models exit transmission from the CIF composition and reports per-ring residuals. The public MAPbI₃ frame has an asymmetric horizon loss that prevents a quantitative texture assignment.
 
 - With phases loaded, Analyze and Run Automatic Analysis fit a shared crystal fibre texture to each phase's assigned GIWAXS rings. The Pole Figure tab shows how each reflection family contributes, with mosaic width, oriented fraction, competing axes and per-ring residuals.
@@ -1764,6 +1768,8 @@ the end of this version before you update.
   or the angles in Model after a search, Results says that the solutions were found with the ones before, and a
   Refine no longer names one of them as its start. Changing the substrate after Predict says that Fit now refines on
   it and offers **Predict Parameters** to search again (User Manual 6.2).
+- Saves of Single analysis propose `<curve>_fit_2…` (and so on) when the folder already has the files of that name,
+  so a second fit of a curve is not offered the first one's files.
 - The ± column of Results says what it is: **± 68 %** (half the 68 % interval of Predict parameters) or **± 1σ** (the
   least-squares error of a fit); after Predict parameters the notes say which radius to report, as after a fit.
 - **One forward model.** Fitting computes its curves with one implementation of a 1D cut (Physics and Methods 9.2),

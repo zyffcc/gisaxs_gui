@@ -252,6 +252,8 @@ GEOMETRY_ZH = {
     "No pixel of this peak rises above its background.": "这个峰没有高出背底的像素。",
     "No distance within a factor of four of the present one puts this peak at the known spacing.":
         "在当前距离的四分之一到四倍之间，没有一个距离能让这个峰落在已知间距上。",
+    # The pixel size in the geometry summary of the Geometry step (analyze/presentation/geometry_summary.pixel_text)
+    "pixel": "像素",
 }
 
 __all__ = ["GEOMETRY_ZH"]

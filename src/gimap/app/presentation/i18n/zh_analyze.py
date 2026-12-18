@@ -614,6 +614,17 @@ ANALYZE_ZH = {
         "薄膜在该能量下的临界角 αc，可由密度（查 CXRO 等表格）或 Yoneda 带得到",
     "refraction αc {value}°": "折射 αc {value}°",
     "refraction": "折射",
+    # The halves menu of Send to Fitting (analyze/presentation/views/analyze_page_view.HALVES_SECTION, page.HALVES_SENT)
+    "Curve sent: halves of the horizontal cut (GISAXS)": "发送的曲线：水平切线的哪一半（GISAXS）",
+    "Send to Fitting sends the horizontal cut as: {half}. The upper plot and the Cuts step show the same halves.":
+        "发送到拟合时，水平切线按此发送：{half}。上方的图和切线步骤显示同样的两半。",
+    "Fitting receives both halves, folded onto |qy| (two colours). Refine and Search the ranges fit both; Predict "
+    "parameters fits their mean.": "拟合收到两半，折叠到 |qy| 上（两种颜色）。精修和在范围内搜索同时拟合两半；预测参数拟合它们的平均。",
+    "Fitting receives one curve: the average of the two halves at each |qy|.": "拟合收到一条曲线：每个 |qy| 处两半的平均。",
+    "Fitting receives the qy < 0 half alone (for example when the other half is shadowed).":
+        "拟合只收到 qy < 0 的一半（例如另一半被遮挡时）。",
+    "Fitting receives the qy > 0 half alone (for example when the other half is shadowed).":
+        "拟合只收到 qy > 0 的一半（例如另一半被遮挡时）。",
 }
 
 __all__ = ["ANALYZE_ZH"]

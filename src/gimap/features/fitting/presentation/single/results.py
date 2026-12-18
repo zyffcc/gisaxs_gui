@@ -199,6 +199,25 @@ ANALYZE_CHI2 = ("χ²ᵣ of Analyze's fit (Predict parameters), over the points 
                 "the points here.")
 
 
+PAIRED = (".csv", ".h5", ".json")
+"""Save Curve and Parameters writes the table (CSV or NXcanSAS) and its JSON record as a pair."""
+
+
+def free_name(folder: Path, name: str) -> str:
+    """``name``, or ``<stem>_2<suffix>``, ``_3``… when ``folder`` already has that file (for a table: the table or
+    its record, ``PAIRED``): the second fit of a curve is offered files of its own, the plot of the first fit
+    keeps the first fit's name."""
+    stem, suffix = Path(name).stem, Path(name).suffix
+    kinds = PAIRED if suffix.lower() in PAIRED else (suffix,)
+
+    def taken(candidate: str) -> bool:
+        return any((Path(folder) / f"{candidate}{kind}").exists() for kind in kinds)
+
+    if not taken(stem):
+        return name
+    return next((f"{stem}_{k}{suffix}" for k in range(2, 1000) if not taken(f"{stem}_{k}")), name)
+
+
 class FitResultsMixin:
     """Needs the page's widgets, ``session``, ``_status``, ``_log`` and ``_data``."""
 
@@ -553,7 +572,7 @@ class FitResultsMixin:
         folder = start_folder(self._remembered("save_folder"), self._remembered("folder"),
                               InSituSourceFrame.from_token(curve.path).path.parent
                               if curve is not None and curve.path else None)
-        path, _ = QFileDialog.getSaveFileName(self, tr(title), str(folder / name), filters)
+        path, _ = QFileDialog.getSaveFileName(self, tr(title), str(folder / free_name(folder, name)), filters)
         if path:
             self._remember(save_folder=str(Path(path).parent))
         return path

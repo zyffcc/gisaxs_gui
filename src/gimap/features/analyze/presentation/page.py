@@ -44,6 +44,9 @@ from .bindings.workspace import WorkspaceMixin, show_card
 from .source_texts import FORMATS, OPEN_FILTER
 from .view_model import AnalyzeViewModel
 from .views.analyze_page_view import FIT_SIDE_ITEMS, NO_DATA_TEXT, NO_FRAME_TEXT, AnalyzePageView
+
+HALVES_SENT = ("Send to Fitting sends the horizontal cut as: {half}. The upper plot and the Cuts step show the same "
+               "halves.")
 WATCH_INTERVAL_MS = 2000
 STATUS_LEVELS = ("info", "ok", "warning", "error")
 FIT_TIP_GIWAXS = ("Send the I(q) curve (q in Å⁻¹) to Fitting for particle models. "
@@ -582,6 +585,7 @@ class AnalyzePage(
         self.view_model.set_fit_side(action.data())
         self._sync_fit_side()
         self._sync_halves()  # the Cuts step and the upper plot show the same halves
+        self._status(trf(HALVES_SENT, half=tr(dict(FIT_SIDE_ITEMS)[action.data()])), "ok")
 
     def dispose(self) -> None:
         """Stop background work and release the pyqtgraph views (call before deletion)."""

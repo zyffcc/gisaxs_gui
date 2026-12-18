@@ -112,13 +112,14 @@ def test_the_geometry_summary_says_nothing_of_a_detector_the_file_does_not_name(
     from src.gimap.app.presentation.i18n import tr
     from src.gimap.features.analyze.presentation.view_model import AnalyzeViewModel
 
-    geometry = SimpleNamespace(distance_m=1.73, wavelength_angstrom=1.34, incidence_deg=0.463)
+    geometry = SimpleNamespace(distance_m=1.73, wavelength_angstrom=1.34, incidence_deg=0.463, pixel_size_x_m=172e-6,
+                               pixel_size_y_m=172e-6)
     profile = SimpleNamespace(name="GALAXI Pilatus 1M")
     analysis = SimpleNamespace(shape=(1043, 981), detector_name=None, geometry=geometry, kind="gisaxs",
                                resolution=SimpleNamespace(profile=profile, how="matched"))
     owner = SimpleNamespace(state=SimpleNamespace(analysis=analysis))
     english = AnalyzeViewModel.geometry_summary(owner)
-    assert english.startswith("1043×981 · D = 1730.0 mm") and "Detector" not in english
+    assert english.startswith("1043×981 · D = 1730.0 mm · pixel 172 µm") and "Detector" not in english
     assert english.endswith("GISAXS · profile “GALAXI Pilatus 1M” (matched)")
     assert AnalyzeViewModel.geometry_summary(owner, tr).endswith("GISAXS · 配置 “GALAXI Pilatus 1M”（自动匹配）")
     analysis.resolution.how = "missing"

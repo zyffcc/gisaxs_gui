@@ -239,7 +239,6 @@ ZH = {
     "Everything is written next to the data in gimap_analysis/, with a JSON record of how it was made.": "所有内容都写在数据旁的 gimap_analysis/ 中，并附带生成过程的 JSON 记录。",
     "Figures and data": "图与数据",
     "Export New Frames While Watching": "监视时导出新帧",
-    "Horizontal cut (GISAXS)": "水平切线（GISAXS）",
     # -- Series tab -----------------------------------------------------------------------
     "Curve": "曲线",
     "Build Map": "生成热图",

@@ -70,6 +70,15 @@ without ticks (``CurvePlot.set_empty_text`` with a blank: the plot is bare). The
 banner and the Geometry step what a frame lacks."""
 NO_DATA_TEXT = "No data yet"
 """The command bar's file name while nothing is open (the Data step says how to open frames)."""
+HALVES_SECTION = "Curve sent: halves of the horizontal cut (GISAXS)"
+"""The section of the Send to Fitting menu: the choice below it is what Fitting receives (the upper plot shows it)."""
+HALVES_TIPS = {
+    "both_abs": "Fitting receives both halves, folded onto |qy| (two colours). Refine and Search the ranges fit both; "
+                "Predict parameters fits their mean.",
+    "mean": "Fitting receives one curve: the average of the two halves at each |qy|.",
+    "negative": "Fitting receives the qy < 0 half alone (for example when the other half is shadowed).",
+    "positive": "Fitting receives the qy > 0 half alone (for example when the other half is shadowed).",
+}
 
 
 def _separator(parent: QWidget) -> QFrame:
@@ -331,7 +340,8 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
         button.setProperty("gimapRole", "primary")
         button.setPopupMode(QToolButton.MenuButtonPopup)
         menu = QMenu(button)
-        menu.addSection("Horizontal cut (GISAXS)")
+        menu.addSection(HALVES_SECTION)
+        menu.setToolTipsVisible(True)
         self.fit_side_group = QActionGroup(page)
         self.fit_side_group.setExclusive(True)
         self.fit_side_actions: dict[str, QAction] = {}
@@ -339,6 +349,7 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
             action = QAction(title, page)
             action.setCheckable(True)
             action.setData(key)
+            action.setToolTip(HALVES_TIPS[key])
             self.fit_side_group.addAction(action)
             menu.addAction(action)
             self.fit_side_actions[key] = action

@@ -720,7 +720,8 @@ GIMaP 没有经过关闭窗口就结束时（崩溃，或从任务管理器、�
 - **探测器名**，前提是文件写了它（CBF 和 NeXus 通常有，TIFF 没有）。名字匹配比尺寸匹配更重要。
 - 几个配置匹配程度相同时，用最新的那个。
 
-手动填写的几何即使探测器名不同，也可能仅凭帧尺寸相同而匹配。每次更改装置后，请核对距离和能量。
+手动填写的几何即使探测器名不同，也可能仅凭帧尺寸相同而匹配。每次更改装置后，请核对距离和能量：分析的几何步骤用一行给出
+正在使用的几何（距离 D、像素尺寸、波长 λ 及其能量、αi、ψ 和配置的来源）。
 
 从 `.poni` 载入的仪器配置，只对这个文件所在文件夹和你确认过它的文件夹里的帧不经询问直接使用；配置记住这些文件夹。
 用**载入 .poni…**（Load .poni…）载入文件，或在**仪器配置**里选它，就为当前帧所在的文件夹确认了它。其他文件夹的帧不用它：
@@ -1512,7 +1513,7 @@ GIMaP 找到 Yoneda 带（在样品地平线与出射角 1.5° 之间、镜面�
 | **两半取平均**（Mean of both halves） | 两半的平均 |
 | **qy < 0 半边** / **qy > 0 半边**（qy < 0 half / qy > 0 half） | 只用一侧 |
 
-同一选项也在 **发送到拟合 ▾** 和 **工具 ▸ 设置… ▸ 分析**（Tools ▸ Settings… ▸ Analyze）中。**使左右对称**（Make Left and Right Symmetric）把光束中心列移到
+同一选项也在 **发送到拟合 ▾**（在*发送的曲线：水平切线的哪一半*下；选后状态栏说明发送的是什么）和 **工具 ▸ 设置… ▸ 分析**（Tools ▸ Settings… ▸ Analyze）中。**使左右对称**（Make Left and Right Symmetric）把光束中心列移到
 切线的对称轴上（只改 x；方法见 4.6 节）。
 
 #### GISAXS：自己的切线
@@ -4542,7 +4543,7 @@ GIMaP 保留原始数据文件。分析工作区的**导出**和**发送到拟�
 | 用 AI 处理 ▸ **保存报告…** | `<stem>_ai_report.html` + `<stem>_ai_report.json` | 同上 | JSON |
 | 用 AI 处理（自动） | 每次运行的记录；缺少的分析 | 用户数据文件夹：`assistant_runs/`、`assistant_feature_requests.jsonl` | — |
 | 用 AI 处理，AI 导出时 | 同导出的曲线，以及 `<stem>_assistant.json` | 数据旁边的 `gimap_analysis/` | `<stem>_analysis.json`、`<stem>_assistant.json` |
-| 拟合 ▸ 单条分析 ▸ **保存 ▸ 保存曲线和参数…**（Save Curve and Parameters…） | `<curve>_fit.csv`（或 NXcanSAS 的 `<curve>_fit.h5`）+ `<curve>_fit.json`（成对写出） | 上次保存的文件夹，否则上次打开曲线的文件夹，否则曲线所在文件夹 | JSON（模型、方法、范围、排除的点；预测参数的每个解） |
+| 拟合 ▸ 单条分析 ▸ **保存 ▸ 保存曲线和参数…**（Save Curve and Parameters…） | `<curve>_fit.csv`（或 NXcanSAS 的 `<curve>_fit.h5`）+ `<curve>_fit.json`（成对写出；文件夹里已有时为 `<curve>_fit_2…`） | 上次保存的文件夹，否则上次打开曲线的文件夹，否则曲线所在文件夹 | JSON（模型、方法、范围、排除的点；预测参数的每个解） |
 | 拟合 ▸ 单条分析 ▸ **保存 ▸ 解…**（Solutions…，即**导出解…**） | `<curve>_solutions.csv` + `<curve>_solutions.json`（成对写出）+ `<curve>_solutions_curves.csv` | 同数据与拟合 | JSON（数据与拟合的记录，含每个解及其数值和区间） |
 | 拟合 ▸ **保存 ▸ 曲线图…**、**保存 ▸ 模型…** | `<curve>_fit.png` / `.svg` / `.pdf`（后缀随状态变化，如 `_trial`、`_stale`）；`<curve>_model.json`（未打开曲线时为 `fit_model.json`） | 同上 | 参数预设及保存时的模型状态 |
 | 拟合 ▸ 批量 / 原位序列 ▸ **保存 ▸ 每一帧的结果表…** | `series_fit.csv` + `series_fit.json` | 序列所在文件夹 | JSON（`gimap_series_fit_v2`：初始模型、两半及其来源、每帧的状态和原因；探测器帧时还有分析页的设置） |
