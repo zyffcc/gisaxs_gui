@@ -26,13 +26,12 @@ PARTICLE_SHAPE_ZH = {
     "a shape the person knows settles what one cut leaves open: the network does not choose among one or two "
     "populations of spheres and upright cylinders":
         "已知的形状确定了一条切线定不下来的东西：网络不再在一到两群球和竖直圆柱之间选择",
-    "If you know the particle shape, give it (Particle shape in Results, --shape on the command line) and run again: "
-    "the cut is then fitted with one population of that shape. Or refine a model in Fitting.":
-        "如果你知道颗粒的形状，请给出它（结果中的“颗粒形状”，命令行用 --shape），再运行一次：切线将用一群这种形状的颗粒"
-        "拟合。也可以在拟合中精修一个模型。",
-    "If you know the particle shape, give it (Particle shape in Results, --shape on the command line) and run again: "
-    "the cut is then fitted with one population of that shape.":
-        "如果你知道颗粒的形状，请给出它（结果中的“颗粒形状”，命令行用 --shape），再运行一次：切线将用一群这种形状的颗粒拟合。",
+    "If you know the particle shape, give it (Particle shape in Results) and run again: the cut is then fitted with "
+    "one population of that shape. Or refine a model in Fitting.":
+        "如果你知道颗粒的形状，请给出它（结果中的“颗粒形状”），再运行一次：切线将用一群这种形状的颗粒拟合。也可以在拟合中精修一个模型。",
+    "If you know the particle shape, give it (Particle shape in Results) and run again: the cut is then fitted with "
+    "one population of that shape.":
+        "如果你知道颗粒的形状，请给出它（结果中的“颗粒形状”），再运行一次：切线将用一群这种形状的颗粒拟合。",
     "Or refine a model in Fitting.": "也可以在拟合中精修一个模型。",
     "σR/R at its upper bound: the sizes spread at least this widely. In Fitting, refine with Sizes Log-normal, by number "
     "(median), which takes a wider spread, and compare the fits.":

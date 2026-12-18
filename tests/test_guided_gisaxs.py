@@ -294,9 +294,8 @@ def test_the_results_panel_shows_the_fit_and_saves_it(galaxi_run, tmp_path: Path
     assert halves.text() == "Halves: Mean of both halves" and halves.toolTip() and " — " not in halves.text()
     model = next(label for label in panel.findChildren(QLabel) if label.text().startswith("Model choice: "))
     hint = model.toolTip()  # the hint: its details are said in the sections below
-    assert hint.endswith("If you know the particle shape, give it (Particle shape in Results, --shape on the command line) "
-                         "and run again: the cut is then fitted with one population of that shape. Or refine a model in "
-                         "Fitting.")
+    assert hint.endswith("If you know the particle shape, give it (Particle shape in Results) and run again: the cut "
+                         "is then fitted with one population of that shape. Or refine a model in Fitting.")
     assert report["needs_attention"][0]["option"] == "particle_shape"  # answered in a field of the Results step
     assert hint not in texts  # … not as a paragraph of its own
     assert not any(text.startswith("The cut is drawn on the image") for text in texts)  # (Sources' tooltip says it)
@@ -636,8 +635,8 @@ def test_the_results_tab_selects_the_reported_solution_and_names_the_bounds(boun
     assert "⚠ D at its upper bound" in section.solution_details.warnings.text()
     # Each value at a search bound beside its population, with its number (``guided_populations``).
     # R differs from that of the second solution of the model (p 0.25): said beside it with the other value.
-    assert ("most probable fit R 8.60 nm (random cylinder, not determined: other fits of this model give 6.01 nm; "
-            "D 500 nm at its upper bound; σh/h at its upper bound) "
+    assert ("most probable fit R not determined (this fit 8.60 nm; random cylinder, other fits of this model give "
+            "6.01 nm; D 500 nm at its upper bound; σh/h at its upper bound) "
             "(model probability 0.80 (this solution 0.55), χ²ᵣ 1.26)") in automatic_outcome(report)[1]
     panel.gisaxs.dispose()
     panel.deleteLater()
@@ -949,7 +948,9 @@ def test_the_answer_card_leads_an_undetermined_value_with_that_and_marks_a_kept_
     best["components"][0]["D"] = 120.0
     rows = {row.name: row for row in gisaxs_rows(report)}
     assert rows["R"].value.startswith("not determined (this fit ") and rows["R"].mark == "check"
-    assert rows["D"].value == "not determined (this fit 120 nm) — R of its population not determined"
+    assert rows["D"].value == ("not determined: it needs R, which is not determined; see the length scale "
+                               "2π/q* = 55.6 nm above: not necessarily the spacing")  # (the number fitted, for the radius it assumed: tooltip)
+    assert rows["D"].tip.startswith("This fit gives D = 120 nm")
     assert rows["D"].mark == "check"
     assert rows["Fit quality χ²ᵣ"].value.endswith(" — other models or values fit as well")
     best["at_bounds"] = []
@@ -1042,7 +1043,7 @@ def test_the_distance_of_particles_of_undetermined_size_is_not_determined_and_th
         in "\n".join(fit_rows(report["gisaxs"]["fit"]))
     shown = {row.name: row for row in gisaxs_rows(report)}
     assert shown["R (1)"].value.startswith("not determined (this fit 3") and shown["R (1)"].mark == "check"
-    assert shown["D (1)"].value.startswith("not determined (this fit 50 nm) — R (1) of its population not determined")
+    assert shown["D (1)"].value.startswith("not determined: it needs R (1), which is not determined")
     assert shown["Model"].value == f"{model} — {SIZE_UNSETTLED}" and shown["Model"].mark == "check"
     assert shown["R (2)"].mark == "ok"
 

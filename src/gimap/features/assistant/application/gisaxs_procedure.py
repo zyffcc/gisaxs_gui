@@ -107,8 +107,9 @@ SUBSTRATE_IN_FILE = "from the file's header"
 SUBSTRATE_WHY = "its Fresnel coefficients make the four-term DWBA of the fit"
 SHAPE_OPTION = "particle_shape"
 """The question a run asks when the shape would settle what the cut leaves open (``--shape``; Results: Particle shape)."""
-SHAPE_HINT = ("If you know the particle shape, give it (Particle shape in Results, --shape on the command line) and run "
-              "again: the cut is then fitted with one population of that shape. Or refine a model in Fitting.")
+SHAPE_HINT = ("If you know the particle shape, give it (Particle shape in Results) and run again: the cut is then "
+              "fitted with one population of that shape. Or refine a model in Fitting.")
+"""(A command-line report gives the flag of the answer beside it: ``pipeline_report.OPTION_FLAGS``.)"""
 SHAPE_GIVEN = "{shape}, as given: one population, with or without a paracrystal"
 SHAPE_GIVEN_WHY = ("a shape the person knows settles what one cut leaves open: the network does not choose among one "
                    "or two populations of spheres and upright cylinders")

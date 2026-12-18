@@ -23,8 +23,8 @@ def test_one_solution_warns_before_reporting_radius(qt_application):
     report = _report(count=1)
     report["needs_attention"] = []
     state, summary = automatic_outcome(report)
-    # The radius the model does not describe at this q_z·R is marked beside its number (``guided_populations``).
-    assert state == "warn" and "R 3.0 nm (sphere, not determined) / 6.0 nm (cylinder)" in summary
+    # The radius the model does not describe at this q_z·R is said first, this fit's number after (``guided_populations``).
+    assert state == "warn" and "R not determined (this fit 3.0 nm; sphere) / 6.0 nm (cylinder)" in summary
     panel = GuidedResultsPanel(lambda: None)
     panel.show_report(report)
     panel._dispose()

@@ -1,0 +1,53 @@
+"""The words of a GISAXS result of Run Automatic Analysis that a reader takes numbers from: the status line never leads
+with a population that scatters a negligible share and says a radius the curve does not determine before its number;
+a D whose R is not determined gives no number on its row but the length the curve shows; Fit details names the shapes
+as the card does; (S) is said. Invented values."""
+
+from __future__ import annotations
+
+
+def _report(**extra) -> dict:
+    solution = {
+        "model": "upright cylinder + sphere (S)", "chi2": 1.05, "rank": 1,
+        "components": [{"type": "vertical_cylinder", "weight": 0.0004, "amplitude": 2.0, "R": 3.4},
+                       {"type": "sphere", "weight": 0.9996, "amplitude": 3.0e4, "R": 26.0, "D": 720.0}],
+        "flags": ["unconstrained:R_2"], "at_bounds": [], "intervals": {},
+    }
+    solution.update(extra)
+    return {"gisaxs": {"spacing": {"distance_nm": 55.6, "kind": "shoulder", "q": 0.0113},
+                       "fit": {"solutions": [solution], "chosen": 0}}}
+
+
+def test_the_status_line_says_the_population_in_use_and_not_determined_first(qt_application) -> None:
+    from src.gimap.features.assistant.presentation.guided_gisaxs import outcome_summary
+
+    line = outcome_summary(_report())
+    assert "3.4" not in line and "upright cylinder" not in line  # 0.04 % of the intensity: left aside
+    assert "R not determined (this fit 26 nm; sphere (S)" in line
+
+
+def test_a_distance_of_particles_of_unknown_size_points_to_the_length_of_the_curve(qt_application) -> None:
+    from src.gimap.features.assistant.presentation.guided_glance import (NEEDS_RADIUS, SEE_LENGTH, WITH_SPACING,
+                                                                         gisaxs_rows)
+
+    rows = {row.name: row for row in gisaxs_rows(_report())}
+    distance = rows["D (2)"]
+    assert distance.value == NEEDS_RADIUS.format(name="R (2)") + "; " + SEE_LENGTH.format(d="55.6")
+    assert "720" not in distance.value and "D = 720 nm" in distance.tip and distance.mark == "check"
+    assert rows["Model"].tip.startswith(WITH_SPACING)
+    assert "Fit details" in rows["R (2)"].tip  # its narrow interval is of this model only
+
+
+def test_fit_details_names_an_upright_cylinder_as_the_card_does(qt_application) -> None:
+    from PyQt5.QtWidgets import QLabel
+
+    from src.gimap.features.assistant.presentation.guided_details import SolutionDetails
+
+    details = SolutionDetails()
+    try:
+        details.show_solution(_report()["gisaxs"]["fit"], 0)
+        texts = [label.text() for label in details.findChildren(QLabel)]
+        assert any(text.startswith("upright cylinder 1: R") for text in texts)
+        assert not any("vertical cylinder" in text for text in texts)
+    finally:
+        details.deleteLater()

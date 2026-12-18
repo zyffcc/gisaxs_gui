@@ -28,7 +28,8 @@ from src.gimap.app.presentation.i18n import current_language, tr, trf
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 
-from ..application.gisaxs_choice import AT_LOWER, AT_UPPER, component_estimate, component_number, interval, rivals
+from ..application.gisaxs_choice import (AT_LOWER, AT_UPPER, NEGLIGIBLE_SHARE, component_estimate, component_number,
+                                         interval, rivals)
 from .guided_words import words
 
 FAMILY_NAMES = {"sphere": "sphere", "vertical_cylinder": "upright cylinder", "cylinder": "random cylinder",
@@ -38,6 +39,10 @@ split into its populations)."""
 FIRST = "R {radius} nm ({about})"
 NEXT = "{radius} nm ({about})"
 """A population's radius and what is said of it (the first one names R)."""
+FIRST_OPEN = "R not determined (this fit {radius} nm; {about})"
+NEXT_OPEN = "not determined (this fit {radius} nm; {about})"
+"""A radius the curve does not determine: said first, the number after it (as the Results card says it)."""
+OTHER_FITS = "other fits of this model give {values} nm"
 WEIGHT = "weight {weight}"
 NOT_USED = "not used (Scale 0)"
 NOT_DETERMINED = "not determined"
@@ -190,23 +195,32 @@ def population_facts(solution: dict, undecided: dict | None = None, error: float
     return facts
 
 
+def left_aside(fact: dict, count: int) -> bool:
+    """A population the solution does not use, or one that scatters a negligible share of the intensity: no radius is
+    given for it (its share fixes it hardly at all)."""
+    return fact["absent"] or (count > 1 and fact["share"] is not None and fact["share"] < NEGLIGIBLE_SHARE)
+
+
 def population_text(solution: dict, undecided: dict | None = None, error: float | None = None) -> str:
-    """“R 5.5 nm (upright cylinder, weight 0.028; σR/R 0.3 at its upper bound) / 9.1 nm (sphere (S), weight 0.972,
-    not determined)”, in the interface language. ``undecided``:
-    ``gisaxs_choice.undecided_values`` of the run's solutions, whose radii are said with the other fits' values."""
+    """“R 5.5 nm (upright cylinder, weight 0.028; σR/R 0.3 at its upper bound) / not determined (this fit 9.1 nm;
+    sphere (S), weight 0.972)”, in the interface language: the populations in use (``left_aside`` ones only when
+    there is no other), by radius. ``undecided``: ``gisaxs_choice.undecided_values`` of the run's solutions, whose
+    radii are said with the other fits' values."""
     zh = current_language() == "zh"
     comma, semicolon = ("，", "；") if zh else (", ", "; ")
     phrases = []
-    for fact in population_facts(solution, undecided, error):
+    facts = population_facts(solution, undecided, error)
+    for fact in [fact for fact in facts if not left_aside(fact, len(facts))] or facts:
         about = [fact["name"]]
         if fact["absent"]:
             about.append(tr(NOT_USED))
         elif fact["weight"]:
             about.append(trf(WEIGHT, weight=fact["weight"]))
+        unsettled = bool(fact["competing"] or fact["undetermined"])
         if fact["competing"]:
-            about.append(trf(COMPETING, values=fact["competing"]))
+            about.append(trf(OTHER_FITS, values=fact["competing"]))
         elif fact["undetermined"]:
-            about.append(tr(NOT_DETERMINED))
+            pass  # (said first)
         elif fact["biased"]:
             about.append(tr(MAY_BE_BIASED))
         elif fact["within"]:
@@ -214,7 +228,8 @@ def population_text(solution: dict, undecided: dict | None = None, error: float 
         elif fact["span"]:
             about.append(trf(SPAN, span=fact["span"]))
         text = comma.join(about) + "".join(semicolon + phrase for phrase in fact["others"])
-        phrases.append(trf(NEXT if phrases else FIRST, radius=fact["radius"], about=text))
+        template = (NEXT_OPEN if phrases else FIRST_OPEN) if unsettled else (NEXT if phrases else FIRST)
+        phrases.append(trf(template, radius=fact["radius"], about=text))
     return " / ".join(phrases) or "—"
 
 
@@ -226,6 +241,7 @@ def tentative_text(fit: dict, solution: dict) -> str:
     return tr(TENTATIVE_TWO) if len(others) == 1 else trf(TENTATIVE_MANY, n=len(others) + 1)
 
 
-__all__ = ["COMPETING", "FAMILY_NAMES", "FIRST", "MAY_BE_BIASED", "NEXT", "NOT_DETERMINED", "NOT_USED", "TENTATIVE_MANY",
+__all__ = ["COMPETING", "FAMILY_NAMES", "FIRST", "FIRST_OPEN", "MAY_BE_BIASED", "NEXT", "NEXT_OPEN", "NOT_DETERMINED",
+           "NOT_USED", "OTHER_FITS", "TENTATIVE_MANY", "left_aside",
            "SPAN", "TENTATIVE_TWO", "UNDETERMINED_FLAGS", "WEIGHT", "WITHIN", "population_facts", "population_text",
            "tentative_text"]

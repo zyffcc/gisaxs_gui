@@ -1645,10 +1645,15 @@ the end of this version before you update.
 ### Automatic analysis and AI
 
 - **The GISAXS outcome line names each population.** The line of the Results step gives every radius of the reported
-  solution with its population and its weight (its share of the scattered intensity), in the order of the radii, and
-  marks beside a radius what limits it: *not determined*, *not determined: other fits of this model give … nm* (other
-  solutions of the same model put the radius elsewhere), *may be biased at q_z = 0*, or *not used (Scale 0)*. When
-  another model fits comparably well, it adds *Two models fit comparably well: treat R as tentative* (User Manual 5.5).
+  solution with its population and its weight (its share of the scattered intensity), in the order of the radii; a
+  population with less than 1 % of the intensity, or one the solution does not use, is left out of the line. A radius
+  the curve does not determine begins with *not determined*, the value of the fit after it, and other marks say what
+  limits a radius: *other fits of this model give … nm* (other solutions of the same model put the radius elsewhere)
+  or *may be biased at q_z = 0*. When another model fits comparably well, it adds *Two models fit comparably well:
+  treat R as tentative*. In the Results card the D of a population whose R is not determined gives no number (the
+  fitted one is in the tooltip) and points to the length scale 2π/q\*, which is not necessarily the spacing; *(S)*
+  after a shape (a fitted spacing D) is explained on the model row, and Fit details names the shapes as the card does
+  (User Manual 5.5).
 - **Export Curves can include the automatic analysis report.** After Run Automatic Analysis, the Export step offers
   **Include the automatic analysis report** (on by default): the report is written as a web page
   (`<stem>_report.html`, as **Save Report…** writes it) into the curves' folder, and the completion message names it.

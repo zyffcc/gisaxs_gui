@@ -33,7 +33,8 @@ from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SH
 from ..application.peak_status import no_detection, search_problem
 from ..application.report_numbers import gisaxs_chi2
 from .guided_inputs import angle_note, incidence_line, transmission_geometry
-from .guided_populations import MAY_BE_BIASED, SPAN, UNDETERMINED_FLAGS, WITHIN, population_facts, tentative_text
+from .guided_populations import (MAY_BE_BIASED, SPAN, UNDETERMINED_FLAGS, WITHIN, left_aside, population_facts,
+                                 tentative_text)
 from .guided_text import attention_title, label, ring_summary
 from .guided_words import words
 
@@ -72,6 +73,14 @@ RANK_MAY_CHANGE = ("Several solutions fit this curve about equally well: another
                    "angle or cut, may put a different one first.")
 """The model of a solution with a population whose R is not determined (``_unsettled``)."""
 OWN_SIZE = "{name} of its population not determined"
+NEEDS_RADIUS = "not determined: it needs {name}, which is not determined"
+SEE_LENGTH = "see the length scale 2π/q* = {d} nm above: not necessarily the spacing"
+"""A D whose population's R is not determined: no number on the row (the one fitted holds only for the radius it
+assumed; in the tooltip), and the model-free length beside it — not called the spacing."""
+THIS_FIT_D = "This fit gives D = {value} nm, for the radius it assumed."
+WITH_SPACING = "(S): with a structure factor — the distance D between neighbours is fitted with the particles."
+OPEN_RADIUS_TIP = ("A 68 % interval in Fit details is of this model only: fits with another particle shape or "
+                   "composition put this radius elsewhere.")
 DISORDERED = "σnn/D at its upper bound: the curve shows no neighbour order"
 SHAPE_OPEN = "tentative: spheres of a similar radius may describe this cut as well"
 SHAPE_OPEN_TIP = ("At this size (q_z·R above 2) the cut of upright cylinders and that of spheres of a similar radius look "
@@ -123,7 +132,7 @@ def _at_bound(solution: dict, key: str, index: int, side: str | None = None) -> 
 
 def _left_aside(fact: dict, count: int) -> bool:
     """A population the solution does not use, or one that scatters a negligible share: its row gives no radius."""
-    return fact["absent"] or (count > 1 and fact["share"] is not None and fact["share"] < NEGLIGIBLE)
+    return left_aside(fact, count)
 
 
 def _unsettled(fact: dict, count: int) -> bool:
@@ -156,28 +165,33 @@ def _radius(fact: dict, count: int) -> Row:
     value = " · ".join(part for part in (lead, within, family, portion) if part)
     unsure = reasons or fact["competing"] or fact["undetermined"]  # a stated error is an answer, not a doubt
     tip = (tr(WITHIN_TIP) if fact["within"]
-           else trf(SPAN_TIP, percent=f"{100 * GIVEN_SHAPE_RADIUS_ERROR:.0f}") if fact.get("span") else "")
+           else trf(SPAN_TIP, percent=f"{100 * GIVEN_SHAPE_RADIUS_ERROR:.0f}") if fact.get("span")
+           else tr(OPEN_RADIUS_TIP) if fact["competing"] or fact["undetermined"] else "")
     return Row(name, value + (" — " + _joined(reasons) if reasons else ""), CHECK if unsure else OK, tip)
 
 
-def _distance(solution: dict, fact: dict, count: int) -> Row | None:
+def _distance(solution: dict, fact: dict, count: int, spacing: dict | None = None) -> Row | None:
     component = (solution.get("components") or [])[fact["index"]]
     if component.get("D") is None or _left_aside(fact, count):  # its R row says the population is left aside
         return None
     number, index = fact["number"], fact["index"]
+    name = "D" if count == 1 else f"D ({number})"
+    if _unsettled(fact, count):  # particles of a size not determined have no determined distance either
+        value = trf(NEEDS_RADIUS, name="R" if count == 1 else f"R ({number})")
+        if spacing:
+            value += ("；" if current_language() == "zh" else "; ") + trf(SEE_LENGTH, d=f"{spacing['distance_nm']:.3g}")
+        tip = trf(THIS_FIT_D, value=format_number(float(component["D"]), digits=3))
+        return Row(name, value, CHECK, tip + "\n" + tr("Mean distance between neighbours (paracrystal)"))
     reasons = []
     disordered = _at_bound(solution, "sigma_nn", index, "upper")  # the largest disorder: no peak left to place D
     if disordered:
         reasons.append(tr(DISORDERED))
     elif _at_bound(solution, "sigma_nn", index) or _kinds(solution, "sigma_nn", number) & UNDETERMINED_FLAGS:
         reasons.append(trf("{name} not determined", name="σnn/D"))
-    if _unsettled(fact, count):  # particles of a size not determined have no determined distance either
-        reasons.insert(0, trf(OWN_SIZE, name="R" if count == 1 else f"R ({number})"))
     shown = format_number(float(component['D']), digits=3)
-    unsettled = (_at_bound(solution, "D", index) or _kinds(solution, "D", number) & UNDETERMINED_FLAGS
-                 or _unsettled(fact, count) or disordered)
+    unsettled = _at_bound(solution, "D", index) or _kinds(solution, "D", number) & UNDETERMINED_FLAGS or disordered
     value = trf(UNSETTLED, value=shown) if unsettled else f"{shown} nm"
-    return Row("D" if count == 1 else f"D ({number})", value + (" — " + _joined(reasons) if reasons else ""),
+    return Row(name, value + (" — " + _joined(reasons) if reasons else ""),
                CHECK if reasons or unsettled else OK, tr("Mean distance between neighbours (paracrystal)"))
 
 
@@ -222,8 +236,11 @@ def gisaxs_rows(report: dict) -> list[Row]:
         rows.append(Row(tr("Model"), f"{model} — {tr(SHAPE_OPEN)}", CHECK, tr(SHAPE_OPEN_TIP)))
     else:
         rows.append(Row(tr("Model"), model, OK))
+    if "(S)" in model:  # what the letter means, before anything else the row's tooltip says
+        rows[-1] = Row(rows[-1].name, rows[-1].value, rows[-1].mark,
+                       "\n".join(part for part in (tr(WITH_SPACING), rows[-1].tip) if part))
     rows += [_radius(fact, len(facts)) for fact in facts]
-    rows += [row for row in (_distance(best, fact, len(facts)) for fact in facts) if row is not None]
+    rows += [row for row in (_distance(best, fact, len(facts), spacing) for fact in facts) if row is not None]
     try:
         poor = float(best.get("chi2")) > POOR_CHI2
     except (TypeError, ValueError):

@@ -31,6 +31,7 @@ from ..application import bound_phrases, probability
 from ..application.gisaxs_choice import composition_modes, displayed_estimate, model_probability, weight_text
 from ..application.pipeline_report import FLAG_WORDS
 from ..application.report_numbers import gisaxs_chi2, peak_value
+from .guided_populations import FAMILY_NAMES
 from .guided_text import ScaledPixmapLabel, label
 from .guided_words import words
 
@@ -274,7 +275,9 @@ class SolutionDetails(QWidget):
         solution = (fit.get("solutions") or [{}])[self._index]
         pairs = []
         for number, component in enumerate(solution.get("components") or (), start=1):
-            prefix = str(component.get("type", "")).replace("_", " ") + (f" {number}" if len(solution["components"]) > 1 else "")
+            kind = str(component.get("type", ""))
+            prefix = FAMILY_NAMES.get(kind, kind.replace("_", " ")) + (
+                f" {number}" if len(solution["components"]) > 1 else "")  # (the names of the Results card)
             for key, name, unit in COMPONENT_VALUES:
                 if component.get(key) is not None:
                     shown = _parameter_text(solution, key, unit, number - 1)

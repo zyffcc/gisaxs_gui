@@ -205,8 +205,8 @@ The fit is **Predict parameters** (section 6.4). GIMaP's network proposes one or
 spheres and upright cylinders, with or without a paracrystal. Each solution is refined by least squares
 and weighted by its probability; the most probable one comes first. The probabilities compare only the
 compositions that were tried. In the run shown, the leading model is upright cylinders plus spheres with a
-paracrystal, marked tentative: the cylinders carry a negligible share of the intensity, and the R and D of the spheres
-read *not determined* (this fit: R 26.1 nm, D 719 nm). One cut of particles with a broad size distribution fits
+paracrystal, marked tentative: the cylinders carry a negligible share of the intensity, the R of the spheres
+reads *not determined* (this fit 26.1 nm), and their D, which needs R, points to the length scale 2π/q\*. One cut of particles with a broad size distribution fits
 several such descriptions. One point is left to check, with its next step under it: R (2) is not determined by this
 cut alone; give the particle shape. Which solutions the fit finds, which comes first and whether it weighs them by
 evidence or by BIC can differ between computers (chapter 13; Physics and Methods 8.5).
@@ -2502,16 +2502,17 @@ interval. Only the fitted points enter χ²ᵣ, and the fitted-curve CSV marks w
 
 The line of the Results step (*GISAXS — …*) names every radius of the reported solution with its population
 and, with several populations, the population's weight, in the order of the radii: *R 5.5 nm (upright
-cylinder, weight 0.028) / 9.1 nm (sphere (S), weight 0.972, not determined: other fits of this model give
-6.51, 29.7 nm)*. The weight is the population's share of the scattered intensity; a population with a small
-weight can still have a well-determined radius. Beside a radius, *not determined* marks one whose 68 %
-interval spans most of its range, whose interval is not calibrated at this q_z·R (with the shape given, the radius
+cylinder, weight 0.028) / not determined (this fit 9.1 nm; sphere (S), weight 0.972, other fits of this model give
+6.51, 29.7 nm)*. A population with less than 1 % of the intensity, or one the solution does not use, is left out
+of the line (the Results card shows it as *negligible* or *not used*). The weight is the population's share of the
+scattered intensity; a population with a small weight can still have a well-determined radius. A radius begins with
+*not determined*, the value of the fit after it, when its 68 % interval spans most of its range, whose interval is not calibrated at this q_z·R (with the shape given, the radius
 reads *within about 23 %*, or its wider 68 % interval, instead), that the model does not
-describe at this q_z·R, or that ended at a bound of its search range; *not determined: other fits of this
+describe at this q_z·R, or that ended at a bound of its search range; *other fits of this
 model give …* lists the radii that other solutions of the same model put there (each value once, see
 above); *may be biased at q_z = 0* marks a radius fitted at q_z = 0 where that treatment biases it. Other
 values of a population at a bound are named in its brackets with their numbers (values of the whole curve at a bound
-are in the table and **Fit details**), and a population whose Scale ended at 0 reads *not used (Scale 0)*. When another
+are in the table and **Fit details**). When another
 model has a probability (or BIC weight) of at least 0.2, the line adds *Two models fit comparably well: treat
 R as tentative* (with more such models, their number).
 
@@ -2567,9 +2568,12 @@ seconds; other steps are short and finish first. The panel says which. What was 
 ✓ determined, ! to check, — not available — and its value (GISAXS: the length scale 2π/q\*, the model, R and D of
 each population, the fit's χ²ᵣ and αi; GIWAXS: the peaks, the phases, f and the pole fit of each analysed ring,
 and αi), the details on hover. A value the curve does not determine begins with *not determined* and gives the
-value of the fit shown after it (*not determined (this fit 9.1 nm; others of this model 6.51, 29.7 nm)*). The D of
-a population whose R is not determined is not determined either, nor is a D whose σnn/D is at its upper bound (the
-curve shows no neighbour order); the model row is then marked ! (*tentative: the size of a population is not
+value of the fit shown after it (*not determined (this fit 9.1 nm; others of this model 6.51, 29.7 nm)*); a 68 %
+interval in **Fit details** of such a radius holds for that model only. The D of a population whose R is not
+determined is not determined either: its row gives no number (the fitted one, which holds only for the radius the fit
+assumed, is in the tooltip) and points to the length scale 2π/q\* above, which is not necessarily the spacing. A D whose σnn/D
+is at its upper bound is not determined either (the curve shows no neighbour order). *(S)* after a shape means a
+structure factor: the distance D between neighbours is fitted with the particles; the model row is then marked ! (*tentative: the size of a population is not
 determined*): the composition describes the curve, and the model to refine in Fitting is yours to choose. A
 population with less than 1 % of the intensity is shown as *negligible*, without R or D. An
 upright cylinder with q_z·R above 2 may stand for spheres of a similar radius: its R row says so and keeps the value,

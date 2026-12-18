@@ -1,6 +1,16 @@
 """Chinese interface text of the answer at a glance at the top of the Results tab, and of its Details."""
 
 GLANCE_ZH = {
+    "R not determined (this fit {radius} nm; {about})": "R 未确定（此拟合 {radius} nm；{about}）",
+    "not determined (this fit {radius} nm; {about})": "未确定（此拟合 {radius} nm；{about}）",
+    "other fits of this model give {values} nm": "此模型的其他拟合解给出 {values} nm",
+    "not determined: it needs {name}, which is not determined": "未确定：它需要 {name}，而 {name} 未确定",
+    "see the length scale 2π/q* = {d} nm above: not necessarily the spacing": "见上面的特征长度 2π/q* = {d} nm：它不一定是颗粒间距",
+    "This fit gives D = {value} nm, for the radius it assumed.": "此拟合给出 D = {value} nm，只对它假设的半径成立。",
+    "(S): with a structure factor — the distance D between neighbours is fitted with the particles.":
+        "(S)：含结构因子——相邻颗粒之间的距离 D 与颗粒一起拟合。",
+    "A 68 % interval in Fit details is of this model only: fits with another particle shape or composition put this "
+    "radius elsewhere.": "拟合详情中的 68 % 区间只对这个模型成立：换一种颗粒形状或组成的拟合会把这个半径放在别处。",
     # The bar above the image: the calibration file (its SHA-256 in the tooltip).
     "Saved geometry · {file} at load": "载入时的几何 · {file}",
     # Results tab: the sections under Details.

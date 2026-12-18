@@ -231,18 +231,18 @@ def test_each_radius_is_said_with_its_population_weight_and_what_limits_it(qt_ap
     from src.gimap.features.assistant.presentation.guided_populations import population_text
 
     assert population_text(_solution()) == (
-        "R 5.5 nm (upright cylinder, weight 0.03) / 9.1 nm (sphere (S), weight 0.97, not determined)")
+        "R 5.5 nm (upright cylinder, weight 0.03) / not determined (this fit 9.1 nm; sphere (S), weight 0.97)")
     # A small weight never makes a radius undetermined; a wide interval or a bound does, beside that number.
     wide = _solution(flags=["unconstrained:R_1"], at_bounds=[{"parameter": "D", "bound": "upper", "component": 1}])
-    assert population_text(wide) == ("R 5.5 nm (upright cylinder, weight 0.03, not determined) / 9.1 nm (sphere (S), "
-                                     "weight 0.97; D 200 nm at its upper bound)")
+    assert population_text(wide) == ("R not determined (this fit 5.5 nm; upright cylinder, weight 0.03) / 9.1 nm "
+                                     "(sphere (S), weight 0.97; D 200 nm at its upper bound)")
     # The background, beam tail and resolution at a bound stay in the table and Fit details, not in this line.
     tail = _solution(at_bounds=[{"parameter": "sigma_Res", "bound": "lower", "component": None}])
     assert population_text(tail) == population_text(_solution())
     biased = _solution(flags=["qzR:R_2"])
     assert population_text(biased).endswith("9.1 nm (sphere (S), weight 0.97, may be biased at q_z = 0)")
     unused = _solution(flags=["absent:1"])
-    assert population_text(unused).startswith("R 5.5 nm (upright cylinder, not used (Scale 0))")
+    assert population_text(unused) == "R 9.1 nm (sphere (S), weight 0.97)"  # (the other: unused, left aside)
 
 
 def test_the_outcome_line_keeps_the_population_order_and_says_when_two_models_fit_alike(qt_application) -> None:
@@ -255,7 +255,7 @@ def test_the_outcome_line_keeps_the_population_order_and_says_when_two_models_fi
                          "fit": {"solutions": [best, rival], "chosen": 0}}}
     line = outcome_summary(report)
     assert "2π/q* = 55.6 nm (shoulder)" in line  # the spacing as before
-    assert line.index("5.5 nm (upright cylinder") < line.index("9.1 nm (sphere (S)")  # order of the radii, not weight
+    assert line.index("5.5 nm (upright cylinder") < line.index("9.1 nm; sphere (S)")  # order of the radii, not weight
     assert line.endswith("Two models fit comparably well: treat R as tentative")
     apply_language("zh")
     try:
