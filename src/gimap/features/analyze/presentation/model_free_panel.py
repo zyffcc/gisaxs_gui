@@ -28,7 +28,9 @@ from ..application import (analysis_metadata, curve_in_q, export_stem, intensity
 MARKS = {"ok": ("✓", "success"), "check": ("!", "warning"), "none": ("—", "muted"), "partial": ("≈", "info")}
 TITLE = "Without a model: full-ring I(q)"
 SOURCE = "{file} · {curve} in {unit} · q = {low}–{high} Å⁻¹ · {points} points"
-PLOTS = (("guinier", "Guinier: ln I against q²"), ("loglog", "log I against log q"), ("kratky", "I·q² against q"))
+PLOTS = (("guinier", "Guinier: ln I against q²"), ("loglog", "log I against log q"), ("kratky", "I·q² against q"),
+         ("porod", "Porod: I·q⁴ against q"))
+"""The views of Plots. Porod: flat where I falls as q⁻⁴ (sharp interfaces); a flat background makes it rise as q⁴."""
 
 
 class ModelFreePanel(QFrame):
@@ -63,7 +65,7 @@ class ModelFreePanel(QFrame):
         self.grid.setVerticalSpacing(2)
         self.grid.setColumnStretch(1, 1)
         layout.addLayout(self.grid)
-        self.plots = AdvancedSection(tr("Plots"), tr("The curve as a Guinier plot, on log–log axes or as I·q²"), self)
+        self.plots = AdvancedSection(tr("Plots"), tr("The curve as a Guinier plot, on log–log axes, as I·q² or as I·q⁴ (Porod)"), self)
         self.plot_choice = QComboBox(self.plots)
         for key, text in PLOTS:
             self.plot_choice.addItem(tr(text), key)
@@ -195,9 +197,18 @@ class ModelFreePanel(QFrame):
                 curves.append((tr("Power-law fit"), q[window][good], fitted[good]))
             self.plot.set_labels("q (Å⁻¹)", f"I ({unit})")
             self.plot.set_curves(curves, markers=[True, False][: len(curves)])
-        else:
+        elif kind == "kratky":
             self.plot.set_labels("q (Å⁻¹)", f"I·q² ({unit}·Å⁻²)")
             self.plot.set_curves([(tr("I·q²"), q, intensity * q ** 2)], markers=[True])
+        else:
+            curves = [(tr("I·q⁴"), q, intensity * q ** 4)]
+            law = result.power_law
+            if law.ok:  # the fit in this view: A·q^(4−p) + B·q⁴, flat for p = 4 without a background
+                window = (q >= law.q_low) & (q <= law.q_high)
+                fitted = (law.amplitude * q[window] ** (-law.exponent) + law.background) * q[window] ** 4
+                curves.append((tr("Power-law fit"), q[window], fitted))
+            self.plot.set_labels("q (Å⁻¹)", f"I·q⁴ ({unit}·Å⁻⁴)")
+            self.plot.set_curves(curves, markers=[True, False][: len(curves)])
 
     # -- saving -----------------------------------------------------------------------------------------------------
 

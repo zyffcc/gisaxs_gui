@@ -11,7 +11,9 @@ MODEL_FREE_ZH = {
     "Guinier: ln I against q²": "Guinier 图：ln I 对 q²",
     "log I against log q": "双对数：log I 对 log q",
     "I·q² against q": "I·q² 对 q",
-    "The curve as a Guinier plot, on log–log axes or as I·q²": "以 Guinier 图、双对数坐标或 I·q² 查看曲线",
+    "Porod: I·q⁴ against q": "Porod 图：I·q⁴ 对 q",
+    "The curve as a Guinier plot, on log–log axes, as I·q² or as I·q⁴ (Porod)":
+        "以 Guinier 图、双对数坐标、I·q² 或 I·q⁴（Porod 图）查看曲线",
     "Guinier fit": "Guinier 拟合",
     "Power-law fit": "幂律拟合",
     "Save Numbers Without a Model": "保存不依赖模型的结果",

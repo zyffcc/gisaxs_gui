@@ -2131,7 +2131,8 @@ whenever the frame or a setting changes. The line under the title names the file
 
 A number that is not determined says why, and the muted line under it says what to do next (mask the beam stop, a
 longer or shorter distance, **Send to Fitting** to fit a model). **Plots** shows the curve as a Guinier plot, on
-log–log axes or as I·q², with the fitted line of a determined R_g or p. **Save…** writes the rows as `<stem>_model_free.csv` with the
+log–log axes, as I·q² or as I·q⁴ (Porod: flat where I falls as q⁻⁴, as from sharp interfaces; a flat background
+makes it rise at high q), with the fitted line of a determined R_g or p. **Save…** writes the rows as `<stem>_model_free.csv` with the
 analysis record (`.json`) beside it. The methods and thresholds are in
 [Physics and Methods 6.12](Physics_Manual.md#612-numbers-of-an-isotropic-curve-without-a-model).
 

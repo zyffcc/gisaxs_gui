@@ -11,7 +11,7 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   orders of a stack of layers, with d from all of them. Each number says its window and unit, or why it is not
   determined or does not apply and what to do next (an unmasked beam-stop edge, particles too large for the lowest q,
   Bragg peaks in the high-q range); a slope that still changes is given as a range. **Plots** shows the Guinier,
-  log–log and I·q² views; **Save…** writes the numbers with the analysis record (User Manual 5.4; *Physics and
+  log–log, I·q² and Porod (I·q⁴) views; **Save…** writes the numbers with the analysis record (User Manual 5.4; *Physics and
   Methods* 6.12).
 - **GIWAXS pole figures give the relative degree of crystallinity of a ring.** The pole-figure result, its CSV and
   the report of Run Automatic Analysis give rDoC, the integral of the ring's pole density (I − b) sin χ over χ and over

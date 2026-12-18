@@ -215,10 +215,38 @@ def test_each_plot_view_chooses_its_axes_and_draws_only_a_determined_fit():
         panel._show(report, analysis)
         panel.plots.toggle_button.setChecked(True)
         for kind, logarithmic, lines in (("loglog", True, 1), ("guinier", False, 2), ("kratky", False, 1),
-                                          ("loglog", True, 1)):
+                                          ("porod", False, 1), ("loglog", True, 1)):
             panel.plot_choice.setCurrentIndex(panel.plot_choice.findData(kind))
             assert panel.plot.log_check.isChecked() is logarithmic and panel.plot.log_x_check.isChecked() is logarithmic
             assert panel.plot.curve_count() == lines
+    finally:
+        panel.dispose()
+        host.deleteLater()
+
+
+def test_the_porod_view_is_flat_where_the_curve_falls_as_q_to_the_minus_four():
+    """I·q⁴ against q, with the power-law fit drawn in the same view: for sharp interfaces and no background the fit
+    is flat at the Porod constant."""
+    from PyQt5.QtWidgets import QWidget
+
+    from src.gimap.features.analyze.presentation.model_free_panel import ModelFreePanel
+
+    curve = Curve("radial", "I(q)", Q, *_counted(1e-3 * Q ** -4), np.ones_like(Q), "q (Å⁻¹)")
+    analysis = _analysis(curve)
+    report = model_free_report(analysis)
+    assert report.result.power_law.ok
+    host = QWidget()
+    panel = ModelFreePanel(host)
+    try:
+        panel._show(report, analysis)
+        panel.plots.toggle_button.setChecked(True)
+        panel.plot_choice.setCurrentIndex(panel.plot_choice.findData("porod"))
+        assert panel.plot.curve_count() == 2 and not panel.plot.log_check.isChecked()
+        assert panel.plot.plot.getAxis("left").labelText.startswith("I·q⁴")
+        (_name, q, data), (_fit, window, fitted) = panel.plot._source
+        inside = (q >= window.min()) & (q <= window.max())
+        assert np.ptp(fitted) < 0.05 * np.mean(fitted)  # flat: the Porod constant
+        assert np.median(data[inside]) == pytest.approx(np.mean(fitted), rel=0.05)  # (where the points lie)
     finally:
         panel.dispose()
         host.deleteLater()
