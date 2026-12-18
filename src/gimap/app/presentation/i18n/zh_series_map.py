@@ -312,6 +312,11 @@ SERIES_MAP_ZH = {
      "linear one; the names say by how much. Exported tables keep the measured values"):
         "把每条曲线移到前一条之上：强度为对数轴时乘以 10，线性轴时加上单条曲线的最大跨度；曲线名写明移了多少。导出的表格保留测量值",
     "Up to {n} frames can be pinned: unpin one first.": "最多可以固定 {n} 帧：请先取消固定一帧。",
+    "Frame {n} pinned: pick another frame (on the map, or its number after Map frame) to draw it beside.":
+        "已固定第 {n} 帧：再选一帧（在热图上点，或在“热图选中第”后输入帧号），它的曲线就画在旁边。",
+    "Frame {n} unpinned.": "已取消固定第 {n} 帧。",
+    "The frame picked on the map, by its number: type one and press Enter, or step with the arrows or Up/Down":
+        "热图上所选的帧（按帧号）：输入帧号后按回车，或用箭头、上下方向键逐帧切换",
     "Pin Every Frame pins up to {n} frames; this map has {rows}.": "“固定所有帧”最多固定 {n} 帧；这张热图有 {rows} 帧。",
     "Shown Curves as Figure…": "所示曲线（图）…",
     "Shown Curves as Table…": "所示曲线（表格）…",

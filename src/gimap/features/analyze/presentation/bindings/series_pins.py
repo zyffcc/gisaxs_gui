@@ -26,6 +26,8 @@ MAX_PINS = 8
 PIN_MARKS = ("pins", "Pinned frames")
 PIN_FULL = "Up to {n} frames can be pinned: unpin one first."
 PIN_EVERY_TOO_MANY = "Pin Every Frame pins up to {n} frames; this map has {rows}."
+PINNED = "Frame {n} pinned: pick another frame (on the map, or its number after Map frame) to draw it beside."
+UNPINNED = "Frame {n} unpinned."
 LOG_FACTOR = 10.0
 """The factor between neighbouring curves offset on a log intensity axis (decades read off the grid)."""
 _SUPERSCRIPT = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
@@ -105,12 +107,15 @@ class SeriesPinsMixin:
         key = pin_key(refs[self._series_row])
         held = {pin_key(ref) for ref in refs}
         self._series_pins = [pin for pin in self._series_pins if pin in held]  # (frames of other maps: let go)
+        number = series.number(self._series_row)
         if key in self._series_pins:
             self._series_pins.remove(key)
+            self._status(trf(UNPINNED, n=number))
         elif len(self._series_pins) >= MAX_PINS:
             self._status(trf(PIN_FULL, n=MAX_PINS), "warning")
         else:
             self._series_pins.append(key)
+            self._status(trf(PINNED, n=number))  # (its curve alone until another frame is picked)
         self._series_redraw_frame()
 
     def pin_every_series_frame(self) -> None:

@@ -2716,7 +2716,8 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    Sum chosen is put together whole.
 3. Click a row in the map or drag the horizontal band. The curve appears below.
    The two frame numbers above the map say what is shown: **Map frame 5 · Image frame 1** means
-   the detector still shows frame 1. **Show frame 5** (for a sum, **Open selection**) loads its image
+   the detector still shows frame 1. The number after **Map frame** is a box: type a frame number and press Enter,
+   or step with its arrows or Up/Down — on a long map a row is only a few pixels high. **Show frame 5** (for a sum, **Open selection**) loads its image
    with the series cut. Frame 5 of a multi-frame file has index 4 in exported names (`_frame0004`).
    **Pin** beside the curve keeps the frame's curve on the plot while you pick others, to compare up to 8 frames —
    the start, middle and end of a run, or a few films listed together. Each curve is named by its frame and its value

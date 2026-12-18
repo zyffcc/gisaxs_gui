@@ -1000,11 +1000,11 @@ def test_a_picked_row_is_shown_in_analyze_when_that_is_asked_for(tmp_path: Path)
         page.series_map_view.positionClicked.emit(1.0, 2.5)  # a click on the third row
         _app().processEvents()
         assert page._series_row == 2 and page.file_list.currentRow() == 0 and not page._series_follow_timer.isActive()
-        assert page.series_selection_label.text() == "Map frame 3 · Image frame 1"
+        assert page.series_selection_text() == "Map frame 3 · Image frame 1"
         assert page.series_open_button.text() == "Show frame 3"
         page.series_open_button.click()
         _done(page)
-        assert page.series_selection_label.text() == "Map frame 3 · Image frame 3"
+        assert page.series_selection_text() == "Map frame 3 · Image frame 3"
         page.series_follow_check.setChecked(True)
         page.series_map_view.positionClicked.emit(1.0, 3.5)
         assert page._series_follow_timer.isActive()  # not at once: dragging the band reads no frame

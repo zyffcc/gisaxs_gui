@@ -157,7 +157,8 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   (User Manual 5; *Physics and Methods* 2.4).
 - **Pin frames to compare their curves.** On the Series tab, **Pin** keeps a frame's curve on the plot beside the
   frame picked (up to 8), named by its value on the frame axis; **Offset Curves** stacks them, and Export ▾ ▸ **Shown
-  Curves as Figure… / as Table…** writes them as one figure or one table (User Manual 5.6).
+  Curves as Figure… / as Table…** writes them as one figure or one table (User Manual 5.6). A frame of the map is
+  picked by its number too: the number after **Map frame** is a box to type in or step through.
 - **q maps of several frames side by side.** Series ▸ Export ▾ ▸ **Shown Frames as q Maps…** draws the q maps of the
   frames pinned and picked in one figure, on the same q limits and one colour scale, with a record of the frames,
   the scale and the settings (User Manual 5.6).

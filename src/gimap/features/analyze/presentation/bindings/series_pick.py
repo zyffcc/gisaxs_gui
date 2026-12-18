@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Optional
 
 import numpy as np
-from PyQt5.QtCore import QTimer
+from PyQt5.QtCore import QSignalBlocker, QTimer
 from PyQt5.QtWidgets import QDialog, QDialogButtonBox
 
 from src.gimap.app.presentation.i18n import apply_to, current_language, language_changed, tr, trf
@@ -28,6 +28,9 @@ from ..series_texts import (
 from ..views.series_view import CHANGE_EMPTY, CHANGE_FEW, PeakWindowView
 from .series_display import nice_step
 from .series_timeline import TIMELINE_KINDS
+
+MAP_FRAME, MAP_SUM = "Map frame {n}", "Map sum from {n} × {count}"
+"""The frame picked on the map, its number in a box (``FrameSpin``) where ``{n}`` is."""
 
 FOLLOW_MS = 300
 """A picked row is shown in Analyze this long after the last pick (dragging the band reads no frame)."""
@@ -91,6 +94,7 @@ class SeriesPickMixin:
             lambda low, high: self._series_pick_row(0.5 * (low + high), move_band=False, by_hand=True))
         view.verticalBandChanged.connect(lambda low, high: self._series_pick_q(low, high, move_band=False))
         view.positionClicked.connect(self._series_clicked)
+        self.series_frame_spin.valueChanged.connect(lambda row: self._series_pick_row(row + 0.5, by_hand=True))
         view.set_readout(self._series_readout)
         self.series_peak_window_button.clicked.connect(self._edit_peak_window)
         self.series_trace_combo.currentIndexChanged.connect(self._series_trace_kind_changed)
@@ -104,6 +108,14 @@ class SeriesPickMixin:
         row = int(np.clip(np.floor(y), 0, series.rows - 1))
         self._series_row = row
         self._series_selection_text(self.view_model.state.analysis)
+        spin = self.series_frame_spin
+        if getattr(self, "_series_spin_map", None) is not series:  # (the numbers of this map's rows)
+            self._series_spin_map = series
+            with QSignalBlocker(spin):
+                spin.set_numbers(series.number(index) for index in range(series.rows))
+        if spin.value() != row:
+            with QSignalBlocker(spin):
+                spin.setValue(row)
         if move_band:
             self.series_map_view.show_horizontal_band(row, row + 1)
         self.series_profile_plot.set_title(frame_title(series, row))
@@ -124,8 +136,8 @@ class SeriesPickMixin:
         fact = row_fact(series, row)
         count = fact.summed if fact else 1
         number = series.number(row)
-        pick = (trf("Map frame {n}", n=number) if count == 1 else
-                trf("Map sum from {n} × {count}", n=number, count=count))
+        # “Map frame” [5] or “Map sum from” [11] “× 2”: the number is the box (``series_frame_spin``)
+        before, _n, after = str(tr(MAP_FRAME if count == 1 else MAP_SUM)).partition("{n}")
         image = tr("No image")
         if analysis is not None:
             # Dragging the band must not scan a long series for each mouse move.
@@ -141,7 +153,9 @@ class SeriesPickMixin:
                 image = trf("Image sum from {n} × {count}", n=series.number(current), count=analysis.frame_total)
             else:
                 image = trf("Image frame {n}", n=series.number(current))
-        self.series_selection_label.setText(" · ".join((pick, image)))
+        self.series_frame_caption.setText(before.strip())
+        rest = after.replace("{count}", str(count)).strip()
+        self.series_selection_label.setText(" · ".join((rest, image)) if rest else "· " + image)
         tip = frame_title(series, row)
         if fact and fact.frame_count > 1:
             tip += "\n" + trf("Frame {n} in this file uses _frame{index} in exported names.",
@@ -149,6 +163,11 @@ class SeriesPickMixin:
         self.series_selection_label.setToolTip(tip)
         self.series_open_button.setText(trf("Show frame {n}", n=number) if count == 1 else tr("Open selection"))
         self.series_selection.show()
+
+    def series_selection_text(self) -> str:
+        """The line above the map as it reads: “Map frame 5 · Image frame 1”."""
+        return " ".join(part for part in (self.series_frame_caption.text(), self.series_frame_spin.text(),
+                                          self.series_selection_label.text()) if part)
 
     def _series_clicked(self, x: float, y: float) -> None:
         if self._series_map is None or not 0 <= y < self._series_map.rows:

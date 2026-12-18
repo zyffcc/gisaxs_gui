@@ -42,7 +42,7 @@ from src.gimap.app.presentation.components import AdvancedSection, CurvePlot, De
 from src.gimap.app.presentation.components.spin_input import NumberEdit
 
 from ..frames_model import MAX_SUM
-from .series_widgets import HintLabel, SeriesScroll, ShrinkingCombo, SideBySide, Snug, StackedPlots
+from .series_widgets import FrameSpin, HintLabel, SeriesScroll, ShrinkingCombo, SideBySide, Snug, StackedPlots
 from .series_fit_view import SeriesFitView
 
 TRACE_ITEMS = (
@@ -319,6 +319,13 @@ class SeriesView(SeriesFitView):
         self.series_selection = QWidget(parent)
         selection = QHBoxLayout(self.series_selection)
         selection.setContentsMargins(0, 0, 0, 0)
+        self.series_frame_caption = QLabel(self.series_selection)  # “Map frame” [5] “· Image frame 1”
+        selection.addWidget(self.series_frame_caption)
+        self.series_frame_spin = FrameSpin(self.series_selection)
+        self.series_frame_spin.setObjectName("analyzeSeriesFrame")
+        self.series_frame_spin.setToolTip(
+            "The frame picked on the map, by its number: type one and press Enter, or step with the arrows or Up/Down")
+        selection.addWidget(self.series_frame_spin)
         self.series_selection_label = QLabel(self.series_selection)
         self.series_selection_label.setWordWrap(True)
         selection.addWidget(self.series_selection_label, 1)

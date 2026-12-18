@@ -480,8 +480,8 @@ def test_a_sum_the_person_set_is_said_in_groups_and_its_short_last_group_is_mark
         assert "sums" in page.series_map_view.marks.present()
         page._series_pick_row(2.5)
         assert "sum of 2 of 5" in page.series_profile_plot.title_label.text()
-        assert "Map sum from 11 × 2" in page.series_selection_label.text()
-        assert "Image sum from 1 × 5" in page.series_selection_label.text()
+        assert "Map sum from 11 × 2" in page.series_selection_text()
+        assert "Image sum from 1 × 5" in page.series_selection_text()
         assert "Frame 11 in this file uses _frame0010" in page.series_selection_label.toolTip()
         names = [curve[0] for curve in page.series_trace_plot.figure_state()["curves"]]
         assert names[-1] == "sum of 2 of 5" and len(page.series_trace_plot.figure_state()["curves"][0][1]) == 2

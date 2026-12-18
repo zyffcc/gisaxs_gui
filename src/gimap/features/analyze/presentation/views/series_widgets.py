@@ -3,7 +3,7 @@
 ``SeriesScroll`` scrolls the tab only when its window is too short; ``SideBySide`` puts the two plots side by
 side or one above the other; ``Snug`` keeps a picture's least height from growing with the height it last
 had; ``HintLabel`` is a sentence on one line while every line counts; ``ShrinkingCombo`` a combo that gives
-way before the plots must stack.
+way before the plots must stack; ``FrameSpin`` the frame picked on a map, by its number.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 from PyQt5.QtCore import QEvent, QSize, Qt
+from PyQt5.QtGui import QValidator
 from PyQt5.QtWidgets import (
     QAbstractSpinBox,
     QBoxLayout,
@@ -20,6 +21,7 @@ from PyQt5.QtWidgets import (
     QLayout,
     QScrollArea,
     QSizePolicy,
+    QSpinBox,
     QStyle,
     QStyleOptionComboBox,
     QStylePainter,
@@ -276,4 +278,40 @@ class Snug(QWidget):
         return False
 
 
-__all__ = ["HintLabel", "SeriesScroll", "ShrinkingCombo", "SideBySide", "Snug", "StackedPlots"]
+class FrameSpin(QSpinBox):
+    """The row picked on a Series map, shown by its frame number: the arrows (and Up/Down, Page Up/Down) step to the
+    next row, a number typed picks the row of that frame — or the nearest one, the earlier of two — on a map whose
+    rows skip frames or sum them. Its value is the row (from 0)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._numbers = [1]
+        self.setRange(0, 0)
+        self.setKeyboardTracking(False)  # (a number typed is taken on Enter or when the box is left)
+        self.setAccelerated(True)
+
+    def set_numbers(self, numbers) -> None:
+        """The frame number of each row of the map, in order."""
+        self._numbers = [int(number) for number in numbers] or [1]
+        self.setRange(0, len(self._numbers) - 1)
+        self.updateGeometry()
+
+    def row_of(self, number: int) -> int:
+        numbers = self._numbers
+        return min(range(len(numbers)), key=lambda row: (abs(numbers[row] - int(number)), row))
+
+    def textFromValue(self, value: int) -> str:  # noqa: N802 - Qt API
+        return str(self._numbers[value]) if 0 <= value < len(self._numbers) else ""
+
+    def valueFromText(self, text: str) -> int:  # noqa: N802 - Qt API
+        digits = text.strip()
+        return self.row_of(int(digits)) if digits.isdigit() else self.value()
+
+    def validate(self, text: str, position: int):
+        digits = text.strip()
+        if not digits:
+            return QValidator.Intermediate, text, position
+        return (QValidator.Acceptable if digits.isdigit() else QValidator.Invalid), text, position
+
+
+__all__ = ["FrameSpin", "HintLabel", "SeriesScroll", "ShrinkingCombo", "SideBySide", "Snug", "StackedPlots"]

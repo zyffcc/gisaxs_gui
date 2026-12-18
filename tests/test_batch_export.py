@@ -122,7 +122,7 @@ def test_batch_returns_to_the_picked_source_without_changing_the_image(batch_pag
     _settle(page, lambda: "Exported 3/3" in page.status_text())
     assert page._series_map.refs[page._series_row] == ref
     assert page.view_model.state.analysis.path == image
-    assert page.series_selection_label.text() == "Map frame 2 · Image frame 1"
+    assert page.series_selection_text() == "Map frame 2 · Image frame 1"
 
 
 def test_batch_export_writes_tables_and_per_frame_files_to_the_chosen_folder(batch_page, tmp_path: Path, monkeypatch) -> None:

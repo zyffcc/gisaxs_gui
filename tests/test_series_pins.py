@@ -89,7 +89,7 @@ def test_pins_have_a_limit_and_pin_every_frame_only_a_short_map(page, monkeypatc
     for row in range(3):
         page._series_pick_row(row + 0.5, by_hand=True)
         page.series_pin_button.click()
-    assert page.series_pinned_rows() == [0, 1] and said == [("Up to 2 frames can be pinned: unpin one first.", "warning")]
+    assert page.series_pinned_rows() == [0, 1] and said[-1] == ("Up to 2 frames can be pinned: unpin one first.", "warning")
     assert not page.series_pin_button.isChecked()
 
 
