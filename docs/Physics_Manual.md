@@ -4867,6 +4867,8 @@ err(p_k) = √C_kk · √max(1, χ²_red)                                       
 h_pk = A · P_pV(q_0; q_0, Γ, η),    d = 2π / q_0                                               (11.22)
 ```
 
+The error of d is (11.76) (section 11.20).
+
 A fit is not reported (its row keeps the reason) when there are fewer than 7 points in the window, when `A ≤ 0` ("no peak above the background"), when `A < 3 · err(A)` ("no significant peak"), or when `Γ ≥ 0.9 S` ("the peak is as wide as the window").
 
 **Starting values.** The person chooses one rule for the whole batch:
@@ -5386,6 +5388,48 @@ the median and the frames are not divided by them (Normalisation), or their inci
 
 Implementation: `src/gimap/features/analyze/application/batch_orientation.py`,
 `src/gimap/features/analyze/domain/ring_background.py`
+
+### 11.20 Spacing and its change along a series
+
+The spacing of a peak is d = 2π/q (Å for q in Å⁻¹). In situ work follows it as d or as its relative change Δd/d₀. The
+Series traces **Peak spacing d (Å)** and **Spacing change Δd/d₀ (%)** take q from the centroid of section 11.2, on a
+map along q only, and carry no error. The Parameter trend of a batch peak fit (section 11.3) gives each `<name> d (A)`
+with its error and its change:
+
+```text
+σ_d = d · σ_q0 / q_0                                                                             (11.76)
+Δd/d₀ = 100 (d / d₀ − 1)  %                                                                      (11.77)
+σ(Δd/d₀) = 100 √( (σ_d / d₀)² + (d · σ_d₀ / d₀²)² )  %                                           (11.78)
+```
+
+`σ_q0` is err(q_0) of (11.21). d₀ is d of the first frame that has one: the first fitted frame, or for the trace the
+first frame with a peak in the window. That frame has Δd/d₀ = 0 by definition and no bar; its error enters every other
+frame through the second term of (11.78), so a change smaller than its bar is not resolved. Because every other frame
+shares σ_d₀, their bars are correlated: to compare two later frames, or to fit a slope (a thermal expansion
+coefficient), use d and σ_d. The batch peak table has
+`<name> d err` beside `<name> d (A)`; the table of the trend writes `dd/d0 (%)` and `dd/d0 err (%)`, with d₀, its error
+and its frame in a `#` line.
+
+**What else moves a peak at grazing incidence.** The beam meets the sample where the sample's surface crosses it. A
+sample that rises or sinks by Δz moves that point along the beam by Δz / tan αi, and the sample–detector distance L by
+as much. A frame reduced with the calibrated L then has every q off by about that share of L, at small scattering
+angles:
+
+```text
+|Δd / d| ≈ |Δz| / (L tan αi)                                                                     (11.79)
+```
+
+(11.79) is an upper bound. On a flat detector normal to the beam the shift at a scattering angle 2θ carries the factor
+cos²θ cos 2θ (0.91 at 2θ = 20°, 0.81 at 30°). When the footprint of the beam is longer than the sample, the whole
+sample is lit and its own position, not the footprint's, sets L: the shift is then smaller.
+
+10 µm at αi = 0.2° and L = 300 mm give about 1 %, as much as many films expand over 100 K. A trace of d on a map of
+grazing-incidence frames, and the Parameter trend of d or q of such a batch, give (11.79) for Δz = 10 µm at the median
+αi of the frames and the distance of the geometry; a batch that aligned the distance of every frame to a peak that does
+not change (In-situ corrections, section 6.10) says that instead.
+
+Implementation: `src/gimap/features/analyze/domain/spacing_change.py`,
+`src/gimap/features/analyze/application/fit_trend.py`
 
 ## 12. Sputter
 

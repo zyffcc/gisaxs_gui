@@ -6,7 +6,7 @@ chosen by the person, or a particle model of the horizontal cut (GISAXS) by Pred
   straight background) in the region's window widened by its own width on each side
   (``FIT_MARGIN``), at the detector's q step — a window of only ± FWHM leaves too little background
   to tell it from the tails of a pseudo-Voigt. The table has, per frame and peak, the centre q, d = 2π/q, FWHM, area,
-  height, η, χ²ᵣ and their errors.
+  height, η, χ²ᵣ and their errors (that of d: σ_d = d σ_q / q, ``domain/spacing_change.py``).
 * **Model** — the curve that would be sent to Fitting (``fit_input_curve``: the whole horizontal cut,
   both halves with signed qy) goes to Predict parameters of Fitting (injected, since Analyze does not
   own it): GIMaP's network proposes the composition — one or two populations of spheres and upright
@@ -45,6 +45,7 @@ from src.gimap.shared.signed_cut import fit_halves
 
 from ..domain import GISAXS, PeakFit, fit_peak, q_from_two_theta
 from ..domain.regions import window_profile
+from ..domain.spacing_change import spacing_error
 from .reduction_errors import reduction_errors
 from .models import FrameAnalysis
 from .ports import CurveWriter
@@ -197,13 +198,15 @@ def fit_peaks(
 
 
 def peak_row(label: str, fits: Sequence[tuple[PeakTarget, PeakFit]]) -> dict[str, Any]:
-    """One row of the peak table: per peak ``<name> q``, ``… q err``, d, FWHM, area, height, η, χ²ᵣ, note."""
+    """One row of the peak table: per peak ``<name> q``, ``… q err``, d, ``… d err``, FWHM, area, height, η, χ²ᵣ,
+    note."""
     row: dict[str, Any] = {"frame": label}
     for target, fit in fits:
         name = target.name
         d = 2.0 * math.pi / fit.center if fit.ok and fit.center > 0 else math.nan
+        d_err = float(spacing_error(fit.center, fit.center_err)) if fit.ok and fit.center > 0 else math.nan
         values = (
-            ("q (1/A)", fit.center), ("q err", fit.center_err), ("d (A)", d), ("FWHM (1/A)", fit.fwhm),
+            ("q (1/A)", fit.center), ("q err", fit.center_err), ("d (A)", d), ("d err", d_err), ("FWHM (1/A)", fit.fwhm),
             ("FWHM err", fit.fwhm_err), ("area", fit.area), ("area err", fit.area_err), ("height", fit.height),
             ("eta", fit.eta), ("chi2 red", fit.chi2_red),
         )

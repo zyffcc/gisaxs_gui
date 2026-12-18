@@ -20,10 +20,11 @@ from src.gimap.app.presentation.i18n import apply_to, current_language, language
 from ...application import PeakTrack, track_peak
 from ...application.series_stages import STAGES_LEAST_FRAMES
 from ...domain.series_map import rows_without_peak, saturated_rows
+from ...domain.spacing_change import spacing, spacing_change
 from ..series_texts import (
-    FRAME_NAME, PEAK_LABELS, PEAK_MISSED, PEAK_NAMES, PEAK_WINDOW_DEFAULT, READOUT, SATURATED_TRACE, SATURATED_TRACE_ONE,
-    frame_runs, TRACE_INTENSITY, TRACE_NEAREST, TRACE_NO_POINT,
-    TRACE_PEAK, TRACE_PEAK_LATE, TRACE_WORDS, frame_title, row_fact, sum_note,
+    FRAME_NAME, PEAK_LABELS, PEAK_MISSED, PEAK_NAMES, PEAK_WINDOW_DEFAULT, READOUT, SATURATED_TRACE,
+    SATURATED_TRACE_ONE, SPACING_KINDS, SPACING_NEEDS_Q, STRAIN_REFERENCE, frame_runs, TRACE_INTENSITY, TRACE_NEAREST,
+    TRACE_NO_POINT, TRACE_PEAK, TRACE_PEAK_LATE, TRACE_WORDS, frame_title, grazing_note, row_fact, sum_note,
 )
 from ..views.series_view import CHANGE_EMPTY, CHANGE_FEW, PeakWindowView
 from .series_display import nice_step
@@ -38,6 +39,18 @@ FOLLOW_MS = 300
 
 def unit_of(x_label: str) -> str:
     return x_label[x_label.find("("):] if "(" in x_label else ""
+
+
+def distance_now(page) -> Optional[float]:
+    """The sample–detector distance (m) of the frame on screen, or None without a geometry."""
+    analysis = getattr(getattr(getattr(page, "view_model", None), "state", None), "analysis", None)
+    geometry = getattr(analysis, "geometry", None)
+    return getattr(geometry, "distance_m", None)
+
+
+def along_q(x_label: str) -> bool:
+    """A map along q (Å⁻¹; 2θ is converted to q), where a peak has a spacing d = 2π/q."""
+    return "Å⁻¹" in str(x_label)
 
 
 class PeakWindowDialog(QDialog, PeakWindowView):
@@ -254,6 +267,11 @@ class SeriesPickMixin:
             return kind, series.trace(0.5 * (low + high), 0.5 * (high - low)), words
         track = track_peak(series, low, high)
         self._series_track = track
+        if kind in SPACING_KINDS:
+            d = spacing(track.position) if along_q(series.x_label) else np.full(series.rows, np.nan)
+            if kind == "spacing":
+                return kind, d, words
+            return kind, spacing_change(d).percent, words
         return kind, dict(track.table())[kind], words
 
     def _peak_empty_text(self, track):
@@ -301,10 +319,20 @@ class SeriesPickMixin:
         self.series_trace_plot.set_empty_text(empty if kind != "change" else CHANGE_FEW if few else CHANGE_EMPTY)
         if kind == "change" and self._draw_change_trace():
             return
+        if kind in SPACING_KINDS and not along_q(series.x_label):
+            self.series_trace_plot.set_empty_text(trf(SPACING_NEEDS_Q, axis=series.x_label.split(" (")[0]))
+            self.series_trace_plot.set_curves([])
+            self.series_trace_hint.clear()  # (no line of an earlier trace under an empty plot)
+            self.series_trace_hint.hide()
+            return
         found = self._series_trace_values()
         if found is None:
             return
         _kind, values, _words = found
+        if kind in SPACING_KINDS:
+            lines.extend(self._series_spacing_lines(series))
+            self.series_trace_hint.setText("\n".join(lines))
+            self.series_trace_hint.setVisible(bool(lines))
         axis = self._series_axis_values(series)
         frame_axis = self._series_axis_label(series)
         name = series.x_label.split(" (")[0]
@@ -357,6 +385,16 @@ class SeriesPickMixin:
         self.series_trace_plot.set_curves(curves, markers=markers, read_points=True, point_names=names)
         if self._series_back_and_forth(series):
             self._series_mark_direction(axis[whole], regular)
+
+    def _series_spacing_lines(self, series) -> list[str]:
+        """Under a trace of d: Δd/d₀'s reference, and what else moves a peak at grazing incidence."""
+        lines = []
+        if self.series_trace_combo.currentData() == "strain":
+            change = spacing_change(spacing(self._series_track.position))
+            if change.reference >= 0:
+                lines.append(trf(STRAIN_REFERENCE, frame=series.numbers[change.reference], d0=f"{change.d0:.5g}"))
+        caveat = grazing_note(series.facts, distance_now(self))
+        return lines + [caveat] if caveat else lines
 
     def _series_say_missed(self, series, lines: list) -> None:
         """Above the plots, in place of the sentence on the default window: the frames whose window holds no peak

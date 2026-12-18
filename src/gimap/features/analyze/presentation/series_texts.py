@@ -7,8 +7,13 @@ file, or its place in the list), a row that sums frames as such, a short last su
 
 from __future__ import annotations
 
+import math
+import statistics
+
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.stage_text import axis_symbol
+
+from ..domain.spacing_change import height_shift
 
 from .source_texts import short_name
 
@@ -108,15 +113,21 @@ TRACE_NO_POINT = "No measured point in this window (a detector gap, or beyond th
 NO_STAGES = "No stages: {reason}"
 AXIS_LABELS = {"frame": "frame", "time": "time (s)"}
 """The frame axis of the map and of the traces (figure content: English, like every axis label)."""
-PEAK_LABELS = {"position": "position {unit}", "fwhm": "2.355 σ {unit}", "area": "area", "height": "height"}
+PEAK_LABELS = {"position": "position {unit}", "spacing": "d (Å)", "strain": "Δd/d₀ (%)", "fwhm": "2.355 σ {unit}",
+               "area": "area", "height": "height"}
 """The y axis of a trace of the peak in the window, short enough for a plot 100 px high (``fwhm``: the moment
 width, 2.355 × the standard deviation inside the window, see ``track_peak``)."""
-PEAK_NAMES = {"position": "position", "fwhm": "width", "area": "area", "height": "height"}
+PEAK_NAMES = {"position": "position", "spacing": "d", "strain": "Δd/d₀", "fwhm": "width", "area": "area",
+              "height": "height"}
 """… and its name in the plot's legend (not “fwhm”: it is no fitted FWHM)."""
 TRACE_WORDS = {
     "intensity": "mean intensity in the window {low} - {high} {unit}",
     "nearest": "intensity of the point nearest to the window {low} - {high} {unit} (no point inside it), at {x} {unit}",
     "position": "centroid of the intensity above a straight background in the window {low} - {high} {unit}",
+    "spacing": "d = 2 pi / q (A) of the centroid of the intensity above a straight background in the window {low} - "
+               "{high} {unit}",
+    "strain": "dd/d0 = 100 (d/d0 - 1) (%) of d = 2 pi / q of that centroid in the window {low} - {high} {unit}, d0 that "
+              "of the first frame with a peak in it",
     "fwhm": "moment width (2.355 x the standard deviation of the intensity above a straight background) in the window "
             "{low} - {high} {unit}; it grows with the window - a fitted FWHM: Batch Export > Fit > Peaks",
     "area": "intensity above a straight background integrated over the window {low} - {high} {unit}",
@@ -124,6 +135,18 @@ TRACE_WORDS = {
     "change": "place of every frame along the main change of the series (first component of the stages' comparison)",
 }
 """What a trace is, for the table written of it (English: a record)."""
+SPACING_KINDS = ("spacing", "strain")
+"""The traces of d = 2π/q of the peak in the window (a map along q only)."""
+SPACING_NEEDS_Q = "d = 2π/q needs a map along q; this one is along {axis}."
+STRAIN_REFERENCE = ("Δd/d₀ against frame {frame}, the first with a peak in the window (d₀ = {d0} Å). Centroids have no "
+                    "error bar: Batch Export ▸ Fit ▸ Peaks gives d and Δd/d₀ with their errors.")
+GRAZING_HERE = ("At grazing incidence a change of the sample's height (a heating stage, for example) moves every peak "
+                "too: here (αi = {angle}°, L = {distance} mm) 10 µm moves d by up to {percent} %. A peak that does not "
+                "change (substrate, internal standard) removes this: In-situ corrections (reference peak) in Batch "
+                "Export.")
+GRAZING_NOTE = ("At grazing incidence a change of the sample's height (a heating stage, for example) moves every peak "
+                "too, by about Δz / (L tan αi). A peak that does not change (substrate, internal standard) removes this: "
+                "In-situ corrections (reference peak) in Batch Export.")
 NO_TIME = "The frames of this map carry no time (no time stamp per frame, no exposure time of one file)."
 STAGES_NEED = "Stages need {n} frames or more (this map has {rows})."
 STAGES_NEED_EXPORT = "Stages are found in a map of {n} frames or more (this map has {rows})."
@@ -135,7 +158,7 @@ TEMPLATES = (
     *MAP_TIME.values(),
     *VIEW_WORDS.values(), STALE_SETTINGS, STALE_CURVE, FRAME_TITLE, FRAME_OF_TITLE, SUM_OF, SUM_SHORT, FRAME_NAME,
     READOUT, TRACE_INTENSITY, TRACE_PEAK, TRACE_NEAREST, TRACE_NO_POINT, NO_STAGES, NO_TIME, STAGES_NEED,
-    STAGES_NEED_EXPORT,
+    STAGES_NEED_EXPORT, SPACING_NEEDS_Q, STRAIN_REFERENCE, GRAZING_HERE, GRAZING_NOTE,
 )
 """Every sentence above (each has its Chinese in ``i18n/zh_series_map.py``)."""
 
@@ -146,6 +169,27 @@ def cut_sentence(cut_text) -> str:
     if not template:
         return ""
     return trf(template, **values) if values else tr(template)
+
+
+def grazing_note(facts, distance_m) -> str:
+    """Under a trace of d or q of grazing-incidence frames: a change of the sample's height moves every peak too, with
+    the shift for 10 µm at the frames' median αi and the distance ``distance_m`` when both are known ("" in
+    transmission)."""
+    angles = [float(fact.incidence_deg) for fact in facts if getattr(fact, "incidence_deg", None) is not None]
+    if not angles:
+        return ""
+    finite = [angle for angle in angles if math.isfinite(angle) and angle > 0]
+    return grazing_text(statistics.median(finite) if finite else None, distance_m)
+
+
+def grazing_text(angle_deg, distance_m) -> str:
+    """The grazing-incidence caveat, with the shift of d for 10 µm of height at ``angle_deg`` and ``distance_m`` (m)
+    when both are known, else in general (|Δz| / (L tan αi): an upper bound, Physics and Methods 11.20)."""
+    shift = height_shift(10e-6, math.nan if distance_m is None else distance_m, math.nan if angle_deg is None else angle_deg)
+    if not math.isfinite(shift):
+        return tr(GRAZING_NOTE)
+    return trf(GRAZING_HERE, angle=f"{float(angle_deg):.3g}", distance=f"{float(distance_m) * 1e3:.0f}",
+               percent=f"{100 * shift:.2g}")
 
 
 def sum_note(fact) -> str:
@@ -227,8 +271,8 @@ __all__ = [
     "MAP_FRAMES", "MAP_FRAMES_OF", "MAP_ROWS", "MAP_SUMS", "MAP_SUMS_SHORT", "MAP_TIME", "MAP_TITLE", "MAP_TITLE_SUMS",
     "MAP_WAITING",
     "NEEDS_GEOMETRY", "NO_FRAMES_IN_RANGE", "NO_STAGES", "NO_TIME", "OPTIONS_FROM", "OPTIONS_RANGE", "OPTIONS_TITLE",
-    "PEAK_LABELS", "PEAK_NAMES", "RANGE_FROM", "RANGE_ONLY", "READOUT", "STAGES_NEED",
+    "GRAZING_HERE", "GRAZING_NOTE", "PEAK_LABELS", "PEAK_NAMES", "SPACING_KINDS", "SPACING_NEEDS_Q", "STRAIN_REFERENCE", "RANGE_FROM", "RANGE_ONLY", "READOUT", "STAGES_NEED",
     "STAGES_NEED_EXPORT", "STALE_CURVE", "STALE_SETTINGS", "SUM_OF", "SUM_SHORT", "SUM_SWITCHED_OFF", "TEMPLATES",
     "TRACE_INTENSITY", "TRACE_NEAREST", "TRACE_NO_POINT", "TRACE_PEAK", "TRACE_WORDS", "VIEW_WORDS", "cut_sentence",
-    "frame_title", "halves_words", "map_group", "map_title", "map_words", "range_words", "row_fact", "sum_note",
+    "frame_title", "grazing_note", "grazing_text", "halves_words", "map_group", "map_title", "map_words", "range_words", "row_fact", "sum_note",
 ]

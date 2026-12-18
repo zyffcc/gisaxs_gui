@@ -4,6 +4,12 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
 
 ## 0.2.0 — 2026-12-17
 
+- **d and Δd/d₀ along a series, with their errors.** The Series traces **Peak spacing d (Å)** and **Spacing change
+  Δd/d₀ (%)** follow the peak in the window on a map along q. The Parameter trend of a batch peak fit draws 1σ error
+  bars and offers each peak's Δd/d₀ against the first fitted frame, with the errors of both; the peak table has
+  `d err`, and the trend's table writes d₀ and its frame. For frames at grazing incidence a line says how far a change
+  of the sample's height can move every peak, up to |Δz| / (L tan αi) for 10 µm at the frames' αi and distance, and that
+  In-situ corrections (reference peak) removes it (User Manual 5.6; *Physics and Methods* 11.20).
 - **SAXS frames give R_g, the Porod exponent, a characteristic length and the invariant without a model.** In
   **SAXS** transmission mode the Results tab opens with four numbers of the full-ring I(q): the radius of gyration
   from a Guinier fit, the Porod exponent of the high-q points with what it usually means, the length 2π/q* of a

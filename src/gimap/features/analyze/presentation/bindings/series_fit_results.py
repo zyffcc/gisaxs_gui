@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Optional
 
 import numpy as np
+import pyqtgraph as pg
 from PyQt5.QtCore import QSignalBlocker, QTimer, Qt
 from PyQt5.QtWidgets import QFileDialog, QTableWidgetItem
 
@@ -15,14 +16,37 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.numbers import format_number
 
 from ...application import FIT_NONE, FrameFitPreview
+from ...application.fit_trend import is_change, peak_name, trend_keys, trend_values
+from ...domain import GISAXS, GIWAXS
 from ..batch_texts import model_value_text, spacing_text
+from ..series_texts import grazing_note, grazing_text
 from ..texts import message_text
+from .series_pick import distance_now
 
 TABLE_FILTER = "CSV (*.csv)"
+
+CHANGE_NOTE = "Δd/d₀ against frame {frame}, the first fitted (d₀ = {d0} Å)."
+CHANGE_BARS = "Bars: 1σ of the fitted centres, d₀'s included; a change smaller than its bar is not resolved."
+ERROR_NOTE = "Bars: 1σ of the fit."
+ALIGNED_NOTE = ("Detector distance aligned in every frame to the reference peak at {q} Å⁻¹ (In-situ corrections "
+                "(reference peak)).")
+
+
+def bar_cap(x) -> float:
+    """The width of an error bar's cap: 15 % of the median step between the frames, at most 3 % of their span (a hold
+    of close frames neither hides the caps nor makes the others wide)."""
+    x = np.unique(np.asarray(x, dtype=float))
+    steps = np.diff(x)
+    steps = steps[steps > 0]
+    if not steps.size:
+        return 0.0
+    return min(0.15 * float(np.median(steps)), 0.03 * float(x[-1] - x[0]))
 
 
 def parameter_label(column: str) -> str:
     """Table keys are scientific data; explicitly label length parameters and reciprocal units."""
+    if is_change(column):
+        return f"{peak_name(column)} Δd/d₀ (%)"
     text = column.replace("(1/A)", "(Å⁻¹)")
     if column.split()[-1:] and column.split()[-1] in ("R", "D", "h"):
         text += " (nm)"
@@ -77,6 +101,7 @@ class SeriesFitResultsMixin:
         self.series_fit_table.setRowCount(0)
         self.series_fit_plot.set_curves([])
         self.series_fit_trend_plot.set_curves([])
+        self.series_fit_trend_note.hide()
         self.series_fit_note.setText("")
         self._series_fit_render()
 
@@ -101,6 +126,7 @@ class SeriesFitResultsMixin:
         self.series_fit_table.setRowCount(0)
         self.series_fit_plot.set_curves([])
         self.series_fit_trend_plot.set_curves([])
+        self.series_fit_trend_note.hide()
 
     def _series_fit_render(self) -> None:
         run = self._series_fit_run
@@ -234,6 +260,7 @@ class SeriesFitResultsMixin:
             if any(isinstance(entry.values.get(column), (int, float, np.number)) and
                    np.isfinite(float(entry.values[column])) for entry in self._series_fit_entries):
                 available.append(column)
+        available = trend_keys(available)  # (each spacing d also as its change Δd/d₀)
         with QSignalBlocker(combo):
             combo.clear()
             for column in available:
@@ -248,14 +275,55 @@ class SeriesFitResultsMixin:
         if key is None:
             plot.set_curves([])
             plot.set_empty_text(tr("No fitted parameter values yet."))
+            self.series_fit_trend_note.hide()
             return
         entries = self._series_fit_entries
         x, x_label = self._series_fit_trend_x(entries)
-        y = np.asarray([entry.values.get(key, math.nan) if entry.ok else math.nan for entry in entries], dtype=float)
+        found = trend_values([entry.values if entry.ok else None for entry in entries], key)
+        y = found.values
         plot.set_curves([(parameter_label(key), x, y)], markers=[True])
         plot.set_title(parameter_label(key))
         plot.plot.setLabel("bottom", x_label)
         plot.plot.setLabel("left", parameter_label(key))
+        lines = []
+        errors = found.errors
+        barred = np.isfinite(x) & np.isfinite(y)
+        barred &= (np.isfinite(errors) & (errors > 0)) if errors is not None else False  # (the reference: 0, no bar)
+        if np.any(barred):
+            bars = pg.ErrorBarItem(x=x[barred], y=y[barred], top=errors[barred], bottom=errors[barred],
+                                   beam=bar_cap(x[np.isfinite(x) & np.isfinite(y)]),  # (the frames drawn)
+                                   pen=pg.mkPen((plot.curve_colors() or ["#377ac2"])[0], width=1.2))
+            plot.plot.addItem(bars)
+            plot.add_extra(bars)
+        if is_change(key) and found.reference >= 0:
+            entry = entries[found.reference]
+            d0_error = found.d0_error if found.d0_error is not None and math.isfinite(found.d0_error) else None
+            lines.append(trf(CHANGE_NOTE, frame=entry.number if entry.number is not None else entry.label,
+                             d0=format_number(found.d0, d0_error)))
+            if np.any(barred):
+                lines.append(tr(CHANGE_BARS))
+        elif np.any(barred):
+            lines.append(tr(ERROR_NOTE))
+        if is_change(key) or str(key).endswith(" d (A)") or str(key).endswith(" q (1/A)"):
+            lines.extend(self._series_fit_spacing_caveat())
+        self.series_fit_trend_note.setText("\n".join(lines))
+        self.series_fit_trend_note.setVisible(bool(lines))
+
+    def _series_fit_spacing_caveat(self) -> list[str]:
+        """What else moves a peak in grazing incidence, unless the run aligned the distance to a reference peak."""
+        series = getattr(self._series_fit_run, "series", None)
+        if series is not None and getattr(series, "align_distance", False):
+            return [trf(ALIGNED_NOTE, q=f"{series.reference_q:.4g}")]
+        meta = getattr(self._series_fit_run, "first_metadata", None)
+        if meta:  # the batch's own geometry
+            if meta.get("measurement") not in (GISAXS, GIWAXS):
+                return []
+            geometry = meta.get("geometry") or {}
+            preview = (meta.get("geometry_resolution") or {}).get("incidence_preview")
+            return [grazing_text(None if preview else geometry.get("incidence_deg"), geometry.get("distance_m"))]
+        facts = getattr(getattr(self, "_series_map", None), "facts", ()) or ()  # (before its first frame is done)
+        caveat = grazing_note(facts, distance_now(self))
+        return [caveat] if caveat else []
 
     def _series_fit_trend_x(self, entries) -> tuple[np.ndarray, str]:
         """The x of the Parameter trend and its title: the Series axis (Xc(T), q(t) …), else frame numbers."""
@@ -284,27 +352,41 @@ class SeriesFitResultsMixin:
             path = Path(chosen)
         x, _title = self._series_fit_trend_x(entries)
         along, axis = self._series_fit_axis(entries), self._batch_frame_axis()
-        base = re.sub(r"\s*\([^)]*\)$", "", str(key))  # (FWHM (deg) → FWHM err, q (1/A) → q err)
-        beside = [name for name in (f"{key} err", f"{base} err", *(("f sys low", "f sys high") if key == "f measured"
-                                                                      else ()))
-                  if any(name in entry.values for entry in entries)]
-        beside = list(dict.fromkeys(beside))
+        found = trend_values([entry.values if entry.ok else None for entry in entries], key)
+        name = f"{peak_name(key)} dd/d0 (%)" if is_change(key) else str(key)
+        error_name = (f"{peak_name(key)} dd/d0 err (%)" if is_change(key) else f"{peak_name(key)} d err"
+                      if str(key).endswith(" d (A)") else found.error_column)  # (as in the batch's peak table)
+        extra = [column for column in (("f sys low", "f sys high") if key == "f measured" else ())
+                 if any(column in entry.values for entry in entries)]
         x_column = axis.column if along is not None and axis is not None else "x"
-        columns = ["frame", "frame number", *([x_column] if along is not None else []), str(key), *beside]
+        columns = ["frame", "frame number", *([x_column] if along is not None else []), name,
+                   *([error_name] if found.errors is not None else []), *extra]
         rows = []
         for index, entry in enumerate(entries):
             cells = [entry.label, entry.number if entry.number is not None else index + 1]
             if along is not None:
                 cells.append(float(x[index]))
-            for name in (key, *beside):
-                value = entry.values.get(name, math.nan) if entry.ok else math.nan
+            cells.append(float(found.values[index]))
+            if found.errors is not None:
+                cells.append(float(found.errors[index]))
+            for column in extra:
+                value = entry.values.get(column, math.nan) if entry.ok else math.nan
                 cells.append(value if isinstance(value, (int, float, np.number)) else math.nan)
             rows.append(cells)
         comments = ["GIMaP Analyze batch fit: one parameter of every frame (Results: batch fitting, Parameter trend)",
                     "frame number: the place of the frame among the listed frames, counted from 1"]
+        if is_change(key) and found.reference >= 0:
+            reference = entries[found.reference]
+            known = found.d0_error is not None and math.isfinite(found.d0_error)
+            comments.append(f"dd/d0 = 100 (d/d0 - 1) against frame {reference.label}, the first fitted: d0 = "
+                            f"{found.d0:.6g}" + (f" +- {found.d0_error:.2g}" if known else "") + " A" +
+                            ("; its err combines the 1-sigma errors of d and d0 (Physics and Methods 11.20)"
+                             if found.errors is not None else ""))
+        elif str(key).endswith(" d (A)") and found.errors is not None:
+            comments.append("d err = d * q err / q (1 sigma)")
         if along is not None:
             comments.append(f"{x_column}: the frame axis of the Series map" + (f" ({axis.line})" if axis else ""))
-        if "f sys low" in beside:
+        if "f sys low" in extra:
             comments.append("f measured err: statistical; f sys low/high: its systematic range (background, "
                             "exit-angle cut, missing wedge)")
         comments.append("the batch folder holds the whole table of the fit (<batch>_<kind>_fits.csv) and its record")

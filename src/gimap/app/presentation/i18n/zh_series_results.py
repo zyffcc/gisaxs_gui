@@ -32,6 +32,13 @@ SERIES_RESULTS_ZH = {
         "{halves} · 拟合了 {points} 个点 · q 单位 Å⁻¹；尺寸单位 nm",
     "Model only: the fit did not return its observed points.": "仅显示模型：拟合程序没有返回其观测点。",
     "No fitted parameter values yet.": "尚无拟合参数值。",
+    "Δd/d₀ against frame {frame}, the first fitted (d₀ = {d0} Å).": "Δd/d₀ 以第一个拟合的帧 {frame} 为参考（d₀ = {d0} Å）。",
+    "Bars: 1σ of the fitted centres, d₀'s included; a change smaller than its bar is not resolved.":
+        "误差棒：拟合峰位的 1σ，含 d₀ 的误差；小于误差棒的变化无法分辨。",
+    "Bars: 1σ of the fit.": "误差棒：拟合的 1σ。",
+    "Detector distance aligned in every frame to the reference peak at {q} Å⁻¹ (In-situ corrections (reference "
+    "peak)).":
+        "每一帧的探测器距离都已按 {q} Å⁻¹ 处的参考峰对齐（原位校正（参考峰））。",
     "Mean of both halves": "两半取平均",
     "q > 0 half": "q > 0 一半",
     "q < 0 half": "q < 0 一半",

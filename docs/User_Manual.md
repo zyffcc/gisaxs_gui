@@ -2801,9 +2801,12 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    frames have different exposure times and the intensity is not divided by them, a line says so: their colours
    differ by that too. Clicking the entry again while it draws stops it.
 4. Drag the vertical band to pick a q window: further below, against frame, the **Mean intensity** or
-   the peak in the window — **Peak position**, **Peak width (2.355 σ)**, **Peak area**, **Peak height**
-   (centroid, 2.355 σ, area and height after a straight background; they carry no uncertainty — a fitted position
-   and FWHM with their errors come from Batch Export ▸ Fit ▸ Peaks). A new map starts with a window of 11 points
+   the peak in the window — **Peak position**, **Peak spacing d (Å)**, **Spacing change Δd/d₀ (%)**, **Peak width
+   (2.355 σ)**, **Peak area**, **Peak height** (centroid, d = 2π/q of the centroid and its change from the first frame
+   with a peak in the window, 2.355 σ, area and height after a straight background; they carry no uncertainty — a
+   fitted position, d, Δd/d₀ and FWHM with their errors come from Batch Export ▸ Fit ▸ Peaks). d and Δd/d₀ need a map
+   along q; for frames at grazing incidence a line under the plot says that a change of the sample's height moves
+   every peak too (*Physics and Methods* 11.20). A new map starts with a window of 11 points
    where the series changes most, centred on the highest point of the last frames there. A peak that moved there
    from elsewhere is not in this window in the early frames: while it is shown, a peak trace's title says *where
    the last frames change most*, and a line above the plots says what to do for a peak that moves: set a window over
@@ -3006,7 +3009,11 @@ fitting* appears below the map. Each frame done adds a row with its parameters, 
 failed. Select a row to see the points actually fitted with the model over them (for the orientation of a ring,
 N(χ) with the pole model), or open **Parameter
 trend** to follow one parameter against the frame axis of the map: the frame number, or the time or the logged
-quantity when **Frame axis** shows one (Xc against temperature, for example); its **Save** menu writes it as a figure (**Plot as Figure…**) or its values as a table (**Curves as Data…**). It works also when the fitted curves are not
+quantity when **Frame axis** shows one (Xc against temperature, for example). A value with an error has a 1σ bar.
+Each peak's d is also offered as **Δd/d₀ (%)**, its change from the first fitted frame with the error of both; the
+line under the plot gives d₀ and its frame, and for frames at grazing incidence says that a change of the sample's
+height moves every peak too, with how far 10 µm can move d at the frames' αi and distance (up to about 1 % at
+αi = 0.2° and 300 mm), unless the batch aligned the distance to a reference peak (**In-situ corrections (reference peak)**). Its **Save** menu writes it as a figure (**Plot as Figure…**) or its values as a table (**Curves as Data…**). It works also when the fitted curves are not
 exported; q is in Å⁻¹ and lengths in nm. The results stay after Pause, Stop or the end, until **Clear**,
 a new batch fit or another import selection.
 

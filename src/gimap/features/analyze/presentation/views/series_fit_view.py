@@ -56,6 +56,12 @@ class SeriesFitView:
         self.series_fit_trend_plot.setMinimumHeight(210)
         self.series_fit_trend_plot.add_save_menu()  # the trend as a figure, or its values as a table
         layout.addWidget(self.series_fit_trend_plot)
+        self.series_fit_trend_note = QLabel("", trend)  # the bars, the reference of a change, what else moves a peak
+        self.series_fit_trend_note.setObjectName("analyzeSeriesFitTrendNote")
+        self.series_fit_trend_note.setWordWrap(True)
+        self.series_fit_trend_note.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.series_fit_trend_note.hide()
+        layout.addWidget(self.series_fit_trend_note)
         self.series_fit_tabs.addTab(trend, "Parameter trend")
         box.addWidget(self.series_fit_tabs)
         self.series_fit_results.hide()

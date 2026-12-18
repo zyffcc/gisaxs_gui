@@ -48,6 +48,8 @@ from .series_fit_view import SeriesFitView
 TRACE_ITEMS = (
     ("Mean intensity", "intensity"),
     ("Peak position", "position"),
+    ("Peak spacing d (Å)", "spacing"),
+    ("Spacing change Δd/d₀ (%)", "strain"),
     ("Peak width (2.355 σ)", "fwhm"),
     ("Peak area", "area"),
     ("Peak height", "height"),

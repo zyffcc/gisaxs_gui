@@ -551,6 +551,22 @@ SERIES_MAP_ZH = {
         ("Yoneda 带离开它在最初几帧的位置，最多移动了 {rows} 个探测器行（{deg}°，在第 {frames} 帧）：薄膜的临界角变了（生长、"
          "变致密、薄膜的带取代了基底的带），或者 αi 变了，那样这些帧的出射角和经折射校正的 qz 也偏了这么多——在其中一帧上用"
          "“从当前帧测量”（几何）可以分辨是哪一种"),
+    "At grazing incidence a change of the sample's height (a heating stage, for example) moves every peak too: here "
+    "(αi = {angle}°, L = {distance} mm) 10 µm moves d by up to {percent} %. A peak that does not change (substrate, "
+    "internal standard) removes this: In-situ corrections (reference peak) in Batch Export.":
+        "掠入射时，样品高度的变化（例如加热台的膨胀）也会使所有峰移动：此处（αi = {angle}°，L = {distance} mm）10 µm "
+        "使 d 最多移动约 {percent} %。用一个不变的峰（基底、内标）可以消除：批量导出中的原位校正（参考峰）。",
+    "At grazing incidence a change of the sample's height (a heating stage, for example) moves every peak too, by about "
+    "Δz / (L tan αi). A peak that does not change (substrate, internal standard) removes this: In-situ corrections "
+    "(reference peak) in Batch Export.":
+        "掠入射时，样品高度的变化（例如加热台的膨胀）也会使所有峰移动，约为 Δz / (L tan αi)。用一个不变的峰（基底、内标）"
+        "可以消除：批量导出中的原位校正（参考峰）。",
+    "d = 2π/q needs a map along q; this one is along {axis}.": "d = 2π/q 需要沿 q 的热图；这张热图沿 {axis}。",
+    "Δd/d₀ against frame {frame}, the first with a peak in the window (d₀ = {d0} Å). Centroids have no error bar: Batch "
+    "Export ▸ Fit ▸ Peaks gives d and Δd/d₀ with their errors.":
+        "Δd/d₀ 以窗口中第一个有峰的帧 {frame} 为参考（d₀ = {d0} Å）。质心没有误差棒：批量导出 ▸ 拟合 ▸ 峰 给出带误差的 d 和 Δd/d₀。",
+    "Peak spacing d (Å)": "峰的间距 d（Å）",
+    "Spacing change Δd/d₀ (%)": "间距变化 Δd/d₀（%）",
 }
 
 __all__ = ["SERIES_MAP_ZH"]
