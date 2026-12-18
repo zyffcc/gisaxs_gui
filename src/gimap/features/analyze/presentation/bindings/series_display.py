@@ -256,7 +256,7 @@ class SeriesDisplayMixin:
     def _series_axis_label(self, series) -> str:
         found = self._series_quantity(series)
         if found is not None:
-            return found.label
+            return tr(found.name) if self._series_depth_kind() else found.label
         return AXIS_LABELS["time" if self._series_in_time(series) else "frame"]
 
     def _series_map_axis(self, series) -> tuple[np.ndarray, str, bool]:
@@ -269,7 +269,9 @@ class SeriesDisplayMixin:
         return self._series_axis_values(series), self._series_axis_label(series), self._series_axis_kind(series) == "frame"
 
     def _series_draw_frame_axis(self, series) -> None:
-        """Frame numbers (or seconds) in the middle of the rows; “Time” is offered when the frames carry one."""
+        """Frame numbers (or seconds) in the middle of the rows; “Time” is offered when the frames carry one (αi and
+        Λ in a scan of αi: ``series_depth.py``)."""
+        self._series_depth_axis_before(series)
         timed = getattr(series, "times", None) is not None
         index = self.series_axis_combo.findData("time")
         item = self.series_axis_combo.model().item(index) if index >= 0 else None
@@ -299,6 +301,7 @@ class SeriesDisplayMixin:
         self._series_ticks_in_view()
         self.series_map_view.plot.setLabel("left", title)
         self._series_say_log()
+        self._series_depth_axis_after(series)
 
     def _series_ticks_in_view(self) -> None:
         """The ticks of the rows in view (``frame_ticks``): again at every zoom and pan."""

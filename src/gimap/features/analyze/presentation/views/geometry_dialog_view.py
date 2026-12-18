@@ -87,6 +87,9 @@ class GeometryDialogView:
         self.center_step_spin = make_center_step(
             self, self.center_x_spin, self.center_y_spin, center_step_px,
         )
+        self.geometry_source_label = QLabel(self)
+        self.geometry_source_label.setObjectName("analyzeGeometryCentreSource")
+        self.geometry_source_label.setWordWrap(True)
         self.incidence_spin = _spin(self, 0.0, 10.0, 3, defaults["incidence_deg"], " °", 0.01)
         self.sample_roll_spin = _spin(self, -180.0, 180.0, 4, defaults.get("sample_roll_deg", 0.0), " °", 0.05)
         form.addRow("Profile name", self.name_edit)
@@ -102,6 +105,7 @@ class GeometryDialogView:
         form.addRow("Beam centre x", self.center_x_spin)
         form.addRow("Beam centre y", self.center_y_spin)
         form.addRow("Centre step", self.center_step_spin)
+        form.addRow("", self.geometry_source_label)
         incidence = QHBoxLayout()
         incidence.addWidget(self.incidence_spin, 1)
         self.frame_incidence_label = QLabel(self)

@@ -198,6 +198,8 @@ class SeriesExportsMixin:
         return f"trace_{self.series_trace_combo.currentData() or 'intensity'}"
 
     def export_series_trace_figure(self, path: Optional[Path] = None) -> Optional[Path]:
+        if self.series_trace_combo.currentData() == "ratio":
+            return self._export_series_ratio_figure(path)
         if self._series_map is not None and self.series_trace_combo.currentData() in PEAK_NAMES:
             if not self.series_trace_plot.has_curves():
                 self._status(tr(self.series_trace_plot.empty_overlay.text), "warning")
@@ -206,6 +208,8 @@ class SeriesExportsMixin:
 
     def export_series_trace_table(self, path: Optional[Path] = None) -> Optional[Path]:
         """The value the trace plot shows for every frame."""
+        if self.series_trace_combo.currentData() == "ratio":
+            return self._export_series_ratio_table(path)
         series, found = self._series_map, self._series_trace_values()
         if series is None or found is None:
             self._status(tr("The trace has no values yet."), "warning")

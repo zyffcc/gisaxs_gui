@@ -38,6 +38,7 @@ from .series_display import SeriesDisplayMixin
 from .series_exports import SeriesExportsMixin
 from .series_pick import SeriesPickMixin
 from .series_fit_results import SeriesFitResultsMixin
+from .series_depth import SeriesDepthMixin
 from .series_events import SeriesEventsMixin
 from .series_log import SeriesLogMixin
 from .series_later import SeriesLaterMixin
@@ -50,7 +51,7 @@ REDRAW_EVERY = 5
 """Rows added between redraws of the growing map."""
 
 
-class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, SeriesFitResultsMixin, SeriesTimelineMixin,
+class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, SeriesFitResultsMixin, SeriesTimelineMixin,
                   SeriesMixedMixin, SeriesEventsMixin, SeriesLogMixin, SeriesLaterMixin):
     """Needs the Series widgets (``views/series_view.py``), ``view_model``, ``tasks`` and ``_status``."""
 
@@ -89,6 +90,7 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
         self._connect_series_display()
         self._connect_series_log()
         self._connect_series_pick()
+        self._connect_series_depth()
         self._connect_series_exports()
         self._connect_series_fit_results()
         self._connect_series_timeline()
@@ -243,6 +245,7 @@ class SeriesMixin(SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, Serie
         self._series_show_info()
         self._series_view_tips()
         self._series_fit_language()
+        self._series_angles_language()
         series = self._series_map
         if series is None:
             return

@@ -263,6 +263,10 @@ ASSISTANT_RUNTIME_ZH = {
     "Bounded soft-L1 least_squares with weighted nonnegative linear-amplitude least squares at each shape evaluation":
         "有界 soft-L1 least_squares，每次形状评估时用加权非负线性振幅最小二乘",
     "{name} and the frame give no energy.": "{name} 和这一帧都没有给出能量。",
+    "The header of {name} gives λ = {wavelength} Å ({energy} keV), but beamline headers often keep a default that "
+    "was never updated, and calibration needs the energy: give it (the notes or the logbook) to confirm.":
+        "{name} 的文件头给出 λ = {wavelength} Å（{energy} keV），但线站的文件头常保留从未更新的默认值，而标定需要能量："
+        "请给出能量（实验笔记或记录本）以确认。",
     "good: {lines} lines of the standard land within {error} of their q on average":
         "好：标样的 {lines} 条谱线平均落在其 q 的 {error} 以内",
     "usable: {lines} lines within {error} of their q; peak positions good to about that":

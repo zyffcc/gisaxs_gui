@@ -18,7 +18,7 @@ from src.gimap.app.presentation.components.spin_input import replace_placeholder
 from src.gimap.app.presentation.i18n import tr
 from src.gimap.app.presentation.theme import set_role
 
-from ..application import DetectorGeometry
+from ..application import DetectorGeometry, header_beam_center
 from .known_peak_controls import KnownPeakControls
 from .views.geometry_dialog_view import GeometryDialogView, PROFILE_NAME_WIDTH  # noqa: F401  (re-exported)
 
@@ -32,27 +32,50 @@ SOURCE_TEXTS = {
     SOURCE_NONE: "No wavelength or energy is known for this frame: enter one (q scales with it).",
 }
 WAVELENGTH_REQUIRED = "Enter the wavelength or the energy first: the file states none."
+HEADER, PLACEHOLDER, ENTERED = "header", "placeholder", "entered"
+GEOMETRY_FROM_HEADER = {
+    ("distance", "centre"): "Distance and beam centre from the file header: check them, headers are not always updated.",
+    ("distance",): "Distance from the file header: check it, headers are not always updated.",
+    ("centre",): "Beam centre from the file header: check it, headers are not always updated.",
+}
+GEOMETRY_PLACEHOLDER = {
+    ("distance", "centre"): "The file states no distance and no beam centre: 1000 mm and the middle of the frame are "
+                            "placeholders. Enter them, or calibrate on a standard.",
+    ("distance",): "The file states no distance: 1000 mm is a placeholder. Enter it, find it from a known peak below, "
+                   "or calibrate on a standard.",
+    ("centre",): "The file states no beam centre: the middle of the frame is a placeholder. Enter it, or calibrate "
+                 "on a standard.",
+}
+"""The line under the beam centre: where the distance and the centre a dialog opens with came from."""
 
 
 def geometry_defaults(metadata: dict, shape: tuple[int, int]) -> dict:
     """Starting values from file metadata; the frame centre when the beam is unknown. The wavelength is ``None``
-    when the file states neither it nor the energy (``wavelength_source`` says which)."""
+    when the file states neither it nor the energy (``wavelength_source`` says which); ``geometry_sources`` says
+    whether the distance and the centre are the file header's or placeholders."""
     rows, columns = shape
     pixel_x = metadata.get("pixel_size_x_m") or 172e-6
     pixel_y = metadata.get("pixel_size_y_m") or pixel_x
     wavelength = metadata.get("wavelength_angstrom") or metadata.get("header_wavelength_angstrom")
     if not wavelength and metadata.get("energy_kev"):
         wavelength = HC_KEV_ANGSTROM / float(metadata["energy_kev"])
-    distance = metadata.get("distance_m") or metadata.get("header_distance_m") or 1.0
+    distance = metadata.get("distance_m") or metadata.get("header_distance_m")
+    center = None
+    if metadata.get("beam_center_x_px") is not None and metadata.get("beam_center_y_px") is not None:
+        center = (float(metadata["beam_center_x_px"]), float(metadata["beam_center_y_px"]))
+    else:
+        center = header_beam_center(metadata, shape)  # (None: none, or a placeholder far outside the frame)
     return {
-        "distance_mm": float(distance) * 1e3,
+        "distance_mm": float(distance or 1.0) * 1e3,
         "pixel_x_um": float(pixel_x) * 1e6,
         "pixel_y_um": float(pixel_y) * 1e6,
         "wavelength_angstrom": float(wavelength) if wavelength else None,
         "energy_kev": HC_KEV_ANGSTROM / float(wavelength) if wavelength else None,
         "wavelength_source": SOURCE_HEADER if wavelength else SOURCE_NONE,
-        "center_x": columns / 2.0,
-        "center_y": rows / 2.0,
+        "center_x": center[0] if center is not None else columns / 2.0,
+        "center_y": center[1] if center is not None else rows / 2.0,
+        "geometry_sources": {"distance": HEADER if distance else PLACEHOLDER,
+                             "centre": HEADER if center is not None else PLACEHOLDER},
         "incidence_deg": 0.0,
         "sample_roll_deg": 0.0,
         "rot1_deg": 0.0,
@@ -114,6 +137,11 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
         self.wavelength_spin.valueChanged.connect(self._wavelength_typed)
         self.energy_spin.valueChanged.connect(self._energy_typed)
         self._show_wavelength_source()
+        self._geometry_sources = dict(defaults.get("geometry_sources") or {})
+        self.distance_spin.valueChanged.connect(lambda _value: self._geometry_entered("distance"))
+        for spin in (self.center_x_spin, self.center_y_spin):
+            spin.valueChanged.connect(lambda _value: self._geometry_entered("centre"))
+        self._show_geometry_source()
         self._setup_known_peak()
 
     # -- wavelength and energy --------------------------------------------------------------
@@ -160,8 +188,29 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
         for spin in (self.wavelength_spin, self.energy_spin):
             set_role(spin, None if known else "error")
 
+    def _geometry_entered(self, field: str) -> None:
+        if self._geometry_sources.get(field) not in (None, ENTERED):
+            self._geometry_sources[field] = ENTERED
+            self._show_geometry_source()
+
+    def geometry_sources(self) -> dict:
+        """``{"distance": …, "centre": …}``: ``header``, ``placeholder`` or ``entered``; empty for a profile's."""
+        return dict(self._geometry_sources)
+
+    def _show_geometry_source(self) -> None:
+        """Header values to check; placeholders in the warning style (they give a wrong q until replaced)."""
+        fields = ("distance", "centre")
+        header = tuple(field for field in fields if self._geometry_sources.get(field) == HEADER)
+        placeholder = tuple(field for field in fields if self._geometry_sources.get(field) == PLACEHOLDER)
+        lines = [tr(texts[found]) for texts, found in ((GEOMETRY_PLACEHOLDER, placeholder),
+                                                       (GEOMETRY_FROM_HEADER, header)) if found]
+        self.geometry_source_label.setText("\n".join(lines))
+        self.geometry_source_label.setVisible(bool(lines))
+        set_role(self.geometry_source_label, "warning" if placeholder else None)
+
     def refresh_language(self) -> None:
         self._show_wavelength_source()
+        self._show_geometry_source()
 
     # -- actions ------------------------------------------------------------------------------
 

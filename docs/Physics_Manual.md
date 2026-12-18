@@ -135,6 +135,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [11.13 Chained fits, Predict choices and the continuity prior](#1113-chained-fit-of-an-in-situ-series)
   - [11.14 The results database](#1114-the-results-database)
   - [11.15 A logged quantity as the frame axis, and the map along the run](#1115-a-logged-quantity-as-the-frame-axis-and-the-map-along-the-run)
+  - [11.16 Frames at several incidence angles: depth](#1116-frames-at-several-incidence-angles-depth)
 - [12. Sputter](#12-sputter)
   - [12.1 Analyze: what the main screen shows](#121-analyze-what-the-main-screen-shows)
   - [12.2 The deposition rate](#122-the-deposition-rate)
@@ -4864,6 +4865,48 @@ A row before the first sample or after the last gets no value (no extrapolation)
 **Axis of the map.** A quantity whose matched values never fall (or never rise) and change at all is the axis of the map and of the trace; the map's rows keep their order and height, and their ticks name the rows' values (a row without a value has no name). A quantity that goes back and forth (heating, then cooling) cannot be the axis of a map whose rows are frames in time order: the map keeps the time (or frame) axis, and the trace is drawn against the quantity with arrows along it in the order of the frames; a click on the trace picks the frame nearest on the screen in both the quantity and the trace's value, so the heating and the cooling branch are told apart.
 
 **The map along the run (figure).** *Map and Trace as Figure…* draws the map with the run along x and the trace below it on the same x. Each row is a strip from halfway to the row before to halfway to the row after. A step more than 2 Δx̃ (Δx̃ the median step of the run) is a pause: the rows on either side keep strips half a median step wide, and the pause stays blank. Along the map's own axis (q, q_y or χ, upwards) the cells are those of the map's even grid, as on screen; an event is a dashed line through both panels at its own time (time axis) or between the first row after it and the row before (other axes). Implementation: `src/gimap/features/analyze/infrastructure/adapters/series_figure.py`.
+
+### 11.16 Frames at several incidence angles: depth
+
+**When.** A map whose rows hold at least three different nominal incidence angles αi (typed, from the header or a side file, or from the profile; section 11.1) can be read for depth. The frame axis then offers αi and, once the film's index n = 1 − δ + iβ is given, the penetration depth Λ of the incident wave. Frames measured in any order of αi keep the map in the order measured; the trace is drawn against αi or Λ as points.
+
+**Penetration depth.** The intensity of the incident wave falls inside the film as exp(−z/Λ), with
+
+```text
+Λ(αi) = 1 / (2 k Im √(sin²αi − 2δ + 2iβ)),   k = 2π/λ                                      (11.68)
+αc = √(2δ)                                                                                 (11.69)
+```
+
+Below αc the wave is evanescent and Λ is a few nanometres; well above it Λ approaches sin αi / (2kβ), the absorption length along the path. δ and β come from a CIF of the film at the wavelength of the frame on screen (as for the film correction, chapter 5), are typed, or follow from a typed αc with β = δ/100 assumed. With the assumed β, Λ below αc is right (it hardly depends on β there) and Λ above αc is approximate (it scales as 1/β there). Λ describes the incident side only.
+
+**Ratio of two peak areas.** The area of a peak (eq. 11.13) at incidence αi is proportional to the beam, the footprint, |t(αi)|² and the scatterers weighted by the depth profile of the incident wave. For two peaks of the same frame, in window A and window B, the first three cancel in
+
+```text
+R(αi) = A_A(αi) / A_B(αi)                                                                  (11.70)
+```
+
+R changes with αi only when the two reflections come from different depths, provided their exit sides differ little: both peaks at similar exit angles αf, or both at αf well above αc. A ratio that falls as αi (and Λ) grows means that the peak in window A comes more from near the surface than the peak in window B; one that rises, the reverse. No layer thickness is fitted: the ratio says which peak lies nearer the surface, not how thick a surface layer is.
+
+**Errors.** An area is a linear combination of the row's values y_j in the window, A = Σ a_j y_j: the trapezoid weights of eq. 11.13 minus the share of the background line, which takes the means of the n_e edge points at each end (eq. 11.8). With the noise of the row from its second differences along x and the row's median ỹ (for a row with a background subtracted — more than 5 % of its values negative, or ỹ ≤ 0 — ỹ is raised to a tenth of the row's largest value),
+
+```text
+σ_0 = 1.4826 · median_j |Δ²y_j − median_j Δ²y_j| / √6
+σ_j = σ_0 · √max(1, y_j / ỹ)                                                              (11.71)
+σ_A = √(Σ a_j² σ_j²),    σ_R = R √((σ_A,A / A_A)² + (σ_A,B / A_B)²)
+```
+
+The median of the second differences is set by the background, where most points lie. Counting noise grows with the intensity, so a point above the row's median gets a larger σ in proportion to √y; a point below keeps σ_0. On Poisson frames σ_A is then within about 10 % of the spread of repeated frames, and never much smaller; for noise that does not grow with the intensity it is larger than the spread (at most about twice).
+
+**When the sentence names a depth.** With the shallowest angle s and the deepest d (smallest and largest αi with a ratio),
+
+```text
+|R_d − R_s| > 3 √(σ_R,d² + σ_R,s²),   |R_d − R_s| ≥ 0.15 · max(|R_s|, |R_d|),
+|ρ| ≥ ρ_min(n) with sign ρ = sign(R_d − R_s),   ρ_min = 1 (n = 3), 0.8 (n = 4), 0.7 (n ≥ 5)        (11.72)
+```
+
+ρ is Spearman's rank correlation of R with αi over the n rows with a ratio (at least three angles): the ratio has to rise or fall throughout, not only between the two ends; with five or more rows a plateau of noisy ratios, once Λ exceeds the film, still passes. A row has a ratio only where peak B exceeds twice its error, A_B > 2σ_A,B; the sentence names the angles without one. Otherwise the sentence says that the ratio does not change with αi beyond its errors, and where the angles lie against αc: across it (no depth difference is seen), all above it (the wave already reaches deep into the film, so a thin surface layer cannot be told apart), or all below it (only the top few nanometres were probed). The trace table gives αi, Λ, both areas with their σ, R and σ_R for every frame; its record holds the windows, the film, the rule and its numbers.
+
+Implementation: `src/gimap/features/analyze/domain/depth_scan.py`, `src/gimap/features/analyze/application/series_depth.py`
 
 ## 12. Sputter
 

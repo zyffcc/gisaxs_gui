@@ -214,6 +214,8 @@ class SeriesPickMixin:
         series = self._series_map
         if series is None or not hasattr(self, "_series_q"):
             return None
+        if self.series_trace_combo.currentData() == "ratio":
+            return self._series_ratio_values()
         low, high = self._series_q
         kind = self.series_trace_combo.currentData() or "intensity"
         words = TRACE_WORDS.get(kind, "").format(low=f"{low:.6g}", high=f"{high:.6g}", unit=unit_of(series.x_label))
@@ -244,7 +246,13 @@ class SeriesPickMixin:
         return tr("No peak above background in usable frames. Move the window over one peak.")
 
     def _series_redraw_trace(self) -> None:
-        """The lower-right plot: mean intensity in the x window, or a property of its peak, against frame."""
+        """The lower-right plot (the ratio of two windows, and αc against αi: ``series_depth.py``)."""
+        if not self._series_depth_redraw():
+            self._series_draw_trace()
+        self._series_critical_line()
+
+    def _series_draw_trace(self) -> None:
+        """Mean intensity in the x window, or a property of its peak, against frame."""
         series = self._series_map
         if series is None or not hasattr(self, "_series_q"):
             return
@@ -306,7 +314,8 @@ class SeriesPickMixin:
         # (one point alone draws no line: a dot)
         regular = np.asarray(values)[whole]
         # A peak visible in isolated frames has no line segment. Show the measured points without bridging gaps.
-        points = len(regular) == 1 or (kind in PEAK_NAMES and not np.isfinite(regular).all())
+        points = (len(regular) == 1 or (kind in PEAK_NAMES and not np.isfinite(regular).all())
+                  or self._series_points_only())
         curves, markers = [(legend, axis[whole], regular)], [points]
         labels = np.asarray(series.labels, dtype=object)
         names = [labels[whole]]  # the hover reads the frame's value and file, not the cursor's position

@@ -1174,6 +1174,11 @@ rot3** (pyFAI's rotations in degrees; 0 is a detector perpendicular to the beam)
   assumed, and **Save Profile** and **Export .poni…** wait until you type one. Values you leave unchanged
   keep their full precision. **Apply Centre** changes only the beam centre. **Export .poni…** writes a
   copy without applying the new values to the current frame.
+- With no geometry in use, the dialog starts from the distance and the beam centre the file header states
+  (EDF `SampleDistance`, `Center_1/2`; CBF `Detector_distance`, `Beam_xy`; NeXus), and the line under
+  **Centre step** says *Distance and beam centre from the file header: check them*. A value the file does not
+  state is a placeholder — 1000 mm, or the middle of the frame — and the line says so in orange until you type a
+  value, find the distance from a known peak, or calibrate on a standard.
 
 - **Save Profile** saves every value as an instrument profile for this detector and frame size. The
   saved geometry is used at once: a centre set earlier in this session for this detector is dropped,
@@ -2702,6 +2707,32 @@ once) and × the odd frames. **Click a point** of the plot under the map — of 
 to pick that frame and show it in Analyze. **Timeline as Table…** writes per frame both χ², whether it is a jump,
 its stage and whether it is odd. How it is computed: [Physics and Methods, section 11.12](Physics_Manual.md#1112-the-timeline-how-far-each-frame-is-from-its-neighbour-and-from-a-reference-frame).
 
+**Which peak lies nearer the surface (frames at several incidence angles).** When the rows of a map hold three or
+more incidence angles — a scan of αi, or **All angles** in the **αi** list — a line above the map says so, with the
+link **Plot against αi**; **Frame axis** also offers **Incidence angle αi (°)** and **Penetration depth Λ (nm)**, and
+the options show **Film**. Choose **Ratio of two peak areas
+(A / B)** in the drop-down of the plot under the map: the cyan band is window A, the pink band window B (drag it,
+or **Window B…**; it starts as wide as A on the highest other point of the mean curve). Each point is the peak area in
+A divided by the one in B, with its error from the noise of the frame; against αi a dashed line marks αc once the
+film is set. The beam, the footprint and the transmission at the surface cancel in the ratio, so it changes with αi
+only when the two reflections come from different depths. The sentence under the plot says, for example, *A / B
+falls from 1.3293 ± 0.0041 at αi 0.08° to 0.3531 ± 0.0026 at 0.3° (Λ 3.23 → 175 nm): the peak in window A comes
+more from near the surface than the peak in window B*, or that A / B does not change with αi beyond its errors —
+then also whether the angles cross αc, lie all above it (add angles below αc) or all below it (add angles above
+αc). It names a depth only when the shallowest and the deepest angle differ by more than three errors and by at
+least 15 %, and the ratio rises or falls throughout. A frame whose peak B is not above twice its error has no
+ratio; the sentence names its angle. Against Λ spanning more than a decade the axis is logarithmic. Choose two
+peaks that leave the film at similar exit angles, or at exit angles well above αc; otherwise their exit sides
+differ too. No layer thickness is fitted. **Trace as Table…** writes every
+frame's αi, Λ, both areas, the ratio and their errors; its record names the windows, the film and the rule. How it
+is computed: [Physics and Methods, section 11.16](Physics_Manual.md#1116-frames-at-several-incidence-angles-depth).
+
+![The ratio of two peak areas against the incidence angle](manual_images/en/series_depth.png)
+
+*Five synthetic frames at αi 0.08–0.3°, the ring at 1.1 Å⁻¹ from a surface layer. The cyan window A holds it, the
+pink window B the ring at 1.6 Å⁻¹ of the whole film. A / B falls as the wave goes deeper; the dashed line is αc of the
+film set under Film… (open below the plots).*
+
 **One cut for the series.** While the cut is automatic, every frame of the map — and of a Batch
 Export, a Send Series to Fitting and a watched folder's export — is cut where the frame on screen is:
 for GISAXS the selected horizontal rows and vertical columns, for GIWAXS the ring of I(χ). The rows
@@ -2745,7 +2776,13 @@ the series — horizontal cut: rows 202–206, the Yoneda band of this frame, fo
   EDF headers often give whole seconds; when some time stamps repeat, GIMaP can take the intervals from
   the files' modification times (Physics and Methods 11.1). The note below **Frame axis** names the
   time source, or why seconds are unavailable. With a log loaded (**Logged quantity**, below), its quantities are
-  choices here too.
+  choices here too. For frames at three or more incidence angles it also offers **Incidence angle αi (°)** and
+  **Penetration depth Λ (nm)**; frames measured in any order of αi keep the map in the order measured, and the plot
+  under it is drawn against αi or Λ as points.
+- **Film** (frames at three or more incidence angles): **Film…** takes the film's δ and β for the penetration depth
+  Λ — from a CIF at the wavelength of the frame on screen, typed (× 10⁻⁶), or from its critical angle αc, with
+  β = δ / 100 assumed (Λ above αc is then approximate). The film CIF, δ and β or the refraction αc of Mask &
+  corrections are offered first. Until a film is set, **Penetration depth Λ (nm)** under **Frame axis** stays grey.
 - **Logged quantity**: **Log File…** reads a quantity logged during the run — a stage temperature, a potential, a
   humidity — and offers each of its columns of numbers under **Frame axis**; the first is chosen. The file is a CSV
   table with a clock column — ISO times (`utc`, `time`, `timestamp`, `datetime` or `date`), seconds from the map's

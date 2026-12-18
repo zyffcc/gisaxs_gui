@@ -1,0 +1,114 @@
+"""The film the Series depth is computed in: from a CIF at the frames' wavelength, typed δ and β, or the critical
+angle with β assumed (``application/series_depth.py``). Offered first: what Mask & Corrections already holds."""
+
+from __future__ import annotations
+
+from typing import Optional
+
+from PyQt5.QtWidgets import QDialog, QDialogButtonBox, QFileDialog
+
+from src.gimap.app.presentation.i18n import apply_to, current_language, language_changed, tr, trf
+
+from ..application.series_depth import DepthFilm, film_entered, film_from_cif, film_from_critical_angle
+from .texts import message_text
+from .views.depth_film_view import DepthFilmView
+
+WAVELENGTH = "Wavelength {value} Å, from the geometry of the frame on screen."
+NO_WAVELENGTH = "No wavelength yet: open a frame of the series first (a CIF needs it, and so does Λ)."
+CHOOSE = "Choose one of the three ways to give the film."
+RESULT = "δ = {delta} × 10⁻⁶, β = {beta} × 10⁻⁶, αc = {alpha_c}°"
+ASSUMED = " (β assumed δ / 100)"
+CIF_FILTER = "CIF files (*.cif);;All files (*)"
+
+
+class DepthFilmDialog(QDialog, DepthFilmView):
+    def __init__(self, parent, *, film: Optional[DepthFilm] = None, corrections=None,
+                 wavelength_angstrom: Optional[float] = None, folder: str = ""):
+        super().__init__(parent)
+        self.film: Optional[DepthFilm] = None
+        self._wavelength = wavelength_angstrom
+        self._folder = folder
+        self._cif: Optional[str] = None
+        self.setup_depth_film()
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        self.cif_button.clicked.connect(self._choose_cif)
+        for radio in (self.cif_radio, self.entered_radio, self.critical_radio):
+            radio.toggled.connect(lambda _on: self._check())
+        for edit in (self.delta_edit, self.beta_edit, self.critical_edit):
+            edit.textChanged.connect(lambda _text: self._check())
+            edit.textEdited.connect(lambda _text, edit=edit: self._chosen_with(edit))
+        self._offer(film, corrections)
+        language_changed().connect(self.refresh_language)
+        self.refresh_language()
+
+    def _offer(self, film: Optional[DepthFilm], corrections) -> None:
+        """The film set before; else δ and β, the CIF or αc of Mask & Corrections (not chosen until looked at)."""
+        cif = getattr(corrections, "film_cif_path", None)
+        delta, beta = getattr(corrections, "film_delta", None), getattr(corrections, "film_beta", None)
+        alpha_c = getattr(corrections, "critical_angle_deg", None)
+        if film is not None:
+            if film.source == "cif":
+                cif = film.detail.split(" (")[0] if cif is None else cif
+            elif film.source == "entered":
+                delta, beta = film.delta, film.beta
+            else:
+                alpha_c = film.critical_angle_deg
+        if cif:
+            self._cif = str(cif)
+            self.cif_label.setText(str(cif).replace("\\", "/").rsplit("/", 1)[-1])
+        if delta is not None and beta is not None:
+            self.delta_edit.setText(format(delta * 1e6, ".6g"))
+            self.beta_edit.setText(format(beta * 1e6, ".6g"))
+        if alpha_c:
+            self.critical_edit.setText(format(alpha_c, ".6g"))
+        source = film.source if film is not None else ("cif" if cif else "entered" if delta is not None else
+                                                        "critical angle" if alpha_c else None)
+        radio = {"cif": self.cif_radio, "entered": self.entered_radio, "critical angle": self.critical_radio}.get(source)
+        if radio is not None:
+            radio.setChecked(True)
+
+    def refresh_language(self, *_args) -> None:
+        apply_to(self, current_language())
+        self.wavelength_label.setText(trf(WAVELENGTH, value=f"{self._wavelength:.6g}") if self._wavelength
+                                      else tr(NO_WAVELENGTH))
+        self._check()
+
+    def _chosen_with(self, edit) -> None:
+        (self.critical_radio if edit is self.critical_edit else self.entered_radio).setChecked(True)
+
+    def _choose_cif(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, tr("Film CIF"), self._folder, tr(CIF_FILTER))
+        if path:
+            self._cif = path
+            self.cif_label.setText(path.replace("\\", "/").rsplit("/", 1)[-1])
+            self.cif_radio.setChecked(True)
+            self._check()
+
+    @staticmethod
+    def _number(edit) -> float:
+        return float(edit.text().strip().replace(",", "."))
+
+    def _check(self) -> None:
+        self.film, text = None, tr(CHOOSE)
+        try:
+            if self.cif_radio.isChecked():
+                if not self._cif:
+                    raise ValueError("Choose a CIF of the film.")
+                if not self._wavelength:
+                    raise ValueError(NO_WAVELENGTH)
+                self.film = film_from_cif(self._cif, self._wavelength)
+            elif self.entered_radio.isChecked():
+                self.film = film_entered(1e-6 * self._number(self.delta_edit), 1e-6 * self._number(self.beta_edit))
+            elif self.critical_radio.isChecked():
+                self.film = film_from_critical_angle(self._number(self.critical_edit))
+        except (OSError, ValueError) as exc:
+            text = tr("Enter numbers.") if "could not convert" in str(exc) else message_text(exc)
+        if self.film is not None:
+            text = RESULT.format(delta=f"{self.film.delta * 1e6:.4g}", beta=f"{self.film.beta * 1e6:.4g}",
+                       alpha_c=f"{self.film.critical_angle_deg:.4g}") + (tr(ASSUMED) if self.film.beta_assumed else "")
+        self.feedback.setText(text)
+        self.buttons.button(QDialogButtonBox.Ok).setEnabled(self.film is not None)
+
+
+__all__ = ["DepthFilmDialog"]

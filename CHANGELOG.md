@@ -89,6 +89,15 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
 - **Compare plots against time.** The change plot has a **Time (s)** axis: the time stamps of the frames where the
   series carries them (a map from Analyze, a results database), else seconds per frame entered once for that series.
   The frame table and the record carry the time and where it came from, and a project keeps it (User Manual 7.2).
+- **Which peak lies nearer the surface.** For frames at three or more incidence angles, Series offers αi and the
+  penetration depth Λ (from the film's CIF, δ and β, or αc) on the frame axis, and the trace **Ratio of two peak
+  areas (A / B)** with errors from the noise of each frame. A sentence says whether A / B falls or rises with depth
+  beyond its errors; the trace table gives αi, Λ, both areas, the ratio and their errors (User Manual 5.6; Physics
+  and Methods 11.16).
+- **Geometry… takes the beam centre from the file header and names what it could not find.** Without a saved
+  profile, the dialog opens with the distance and the beam centre a frame's header states, and says so under the
+  fields; a distance or a centre the file does not state is called a placeholder in orange (1000 mm, the middle of
+  the frame), with what to do (User Manual 4.2).
 - **Batch Export waits for αi.** While the GISAXS or GIWAXS frame on screen is a 0° preview, Batch Export and Send
   Series to Fitting say that αi is missing and put the cursor in the αi field; the dialog opens once the angle is
   entered. `README.txt` of a batch gives the geometry of the first frame with αi and where it came from, and the

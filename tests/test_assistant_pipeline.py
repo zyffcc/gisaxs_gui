@@ -159,6 +159,20 @@ def test_frames_that_were_asked_for_are_used_and_a_whole_series_is_not_called_it
     assert not any(item["what"] == "frames" for item in report["decisions"])
 
 
+def test_a_calibrant_header_wavelength_is_named_but_not_taken_without_the_energy(tmp_path: Path) -> None:
+    import fabio
+
+    catalog, _workbench, calibrator = setup(tmp_path)
+    tiff = tmp_path / "beamtime" / "raw" / "calib" / "AgBH_00001.tif"
+    header = {"WaveLength": "1e-10", "PSize_1": "0.0001", "PSize_2": "0.0001"}
+    fabio.edfimage.EdfImage(data=agbh_image().astype("int32"), header=header).write(str(tiff.with_suffix(".edf")))
+    tiff.unlink()
+    stopped = StandardPipeline(catalog).run()
+    assert not stopped["ok"] and calibrator.calls == []
+    energy = next(item for item in stopped["needs_attention"] if item["item"] == "X-ray energy")
+    assert energy["option"] == "energy_kev" and "AgBH_00001.edf gives λ = 1 Å (12.4 keV)" in energy["why"]
+
+
 def test_the_pipeline_names_what_only_a_person_can_answer(tmp_path: Path) -> None:
     catalog, _workbench, calibrator = setup(tmp_path)
     stopped = StandardPipeline(catalog).run()

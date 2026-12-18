@@ -1,0 +1,242 @@
+"""A map of frames at different incidence angles read for depth (Physics and Methods 11.16): the film the depth is
+computed in, and the incidence angle and penetration depth of every row as quantities of the frame axis."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+
+from src.gimap.shared.quantity_log import FRAME, Matched, QuantityLog
+
+from ..domain.crystal.film_optics import film_optics
+from ..domain.depth_scan import (
+    DETECTED, LEAST_CHANGE, LEAST_RANK, LEAST_RANK_MANY, MIN_ANGLES, SIGMAS, DepthTrend, area_errors,
+    critical_angle_deg, depth_trend, penetration_depth_nm, ratio,
+)
+from ..domain.series_map import track_peak
+from .indexing import phase_from_cif
+from .ports import CurveWriter
+from .series_map import _with_record, series_header
+from .series_quantity import RowQuantity
+
+ASSUMED_RATIO = 0.01
+"""β = δ / 100 when only the critical angle is known: right below αc, a guess above it (Λ ∝ 1/β there)."""
+ANGLE, DEPTH = "alpha", "depth"
+ANGLE_NAME = "Incidence angle αi (°)"
+DEPTH_NAME = "Penetration depth Λ (nm)"
+FROM_FRAMES = "the frames' incidence angles"
+
+
+@dataclass(frozen=True)
+class DepthFilm:
+    """n = 1 − δ + iβ of the film, at the wavelength of the map."""
+    delta: float
+    beta: float
+    source: str
+    """``cif``, ``entered`` or ``critical angle``."""
+    detail: str = ""
+    """The CIF file, or how δ and β were found."""
+    beta_assumed: bool = False
+
+    @property
+    def critical_angle_deg(self) -> float:
+        return critical_angle_deg(self.delta)
+
+    def record(self) -> dict:
+        return {"delta": self.delta, "beta": self.beta, "source": self.source, "detail": self.detail,
+                "beta_assumed": self.beta_assumed, "critical_angle_deg": self.critical_angle_deg,
+                **({"assumption": f"beta = {ASSUMED_RATIO:g} delta"} if self.beta_assumed else {})}
+
+
+def film_entered(delta: float, beta: float) -> DepthFilm:
+    if not (math.isfinite(delta) and delta > 0 and math.isfinite(beta) and beta > 0):
+        raise ValueError("The film needs δ > 0 and β > 0.")
+    return DepthFilm(float(delta), float(beta), "entered")
+
+
+def film_from_critical_angle(alpha_c_deg: float) -> DepthFilm:
+    if not (math.isfinite(alpha_c_deg) and 0 < alpha_c_deg < 2):
+        raise ValueError("The film's critical angle must lie between 0 and 2°.")
+    delta = 0.5 * math.radians(alpha_c_deg) ** 2
+    return DepthFilm(delta, ASSUMED_RATIO * delta, "critical angle", f"alpha_c {alpha_c_deg:g} deg",
+                     beta_assumed=True)
+
+
+def film_from_cif(path, wavelength_angstrom: float) -> DepthFilm:
+    """δ and β of the CIF's composition (sum formula × Z, else its atom sites) at ``wavelength_angstrom``."""
+    optics = film_optics(phase_from_cif(str(path)).phase(), wavelength_angstrom)
+    if optics.get("delta") is None:
+        raise ValueError(optics.get("reason") or "The CIF gives no composition for δ.")
+    name = Path(str(path)).name
+    if optics.get("beta") is None:  # absorption factors not tabulated for an element: β guessed, and said so
+        delta = float(optics["delta"])
+        return DepthFilm(delta, ASSUMED_RATIO * delta, "cif", f"{name}: {optics.get('reason', '')}".strip(),
+                         beta_assumed=True)
+    return DepthFilm(float(optics["delta"]), float(optics["beta"]), "cif", f"{name} ({optics['composition_source']})")
+
+
+def row_angles(series) -> np.ndarray:
+    """The nominal αi of every row (NaN where a frame has none)."""
+    facts = getattr(series, "facts", ())
+    if len(facts) != series.rows:
+        return np.full(series.rows, np.nan)
+    return np.array([np.nan if fact.incidence_deg is None else float(fact.incidence_deg) for fact in facts])
+
+
+def angle_scan(series) -> bool:
+    """The rows hold at least ``MIN_ANGLES`` different incidence angles: a map that can be read for depth."""
+    angles = row_angles(series)
+    return np.unique(np.round(angles[np.isfinite(angles)], 6)).size >= MIN_ANGLES
+
+
+def depth_quantity(series, kind: str, film: Optional[DepthFilm], wavelength_nm: Optional[float]) -> RowQuantity:
+    """``ANGLE``: every row's αi; ``DEPTH``: its Λ in ``film`` at ``wavelength_nm`` — as a quantity of the frame axis
+    (the axis of the map when it only rises, as in a scan)."""
+    angles = row_angles(series)
+    if kind == DEPTH:
+        if film is None or not wavelength_nm:
+            raise ValueError("The penetration depth needs the film and the wavelength.")
+        values = np.where(np.isfinite(angles), penetration_depth_nm(np.nan_to_num(angles), film.delta, film.beta,
+                                                                     wavelength_nm), np.nan)
+        name, unit = DEPTH_NAME, "nm"
+    else:
+        values, name, unit = angles, ANGLE_NAME, "°"
+    numbers = np.asarray(series.numbers, dtype=float)
+    log = QuantityLog(FROM_FRAMES, FRAME, "frame", numbers, {name: values}, {name: unit})
+    untimed = int((~np.isfinite(values)).sum())
+    return RowQuantity(name, unit, log, 0.0, Matched(np.asarray(values, dtype=float), untimed=untimed))
+
+
+def critical_side(angles, film: Optional[DepthFilm]) -> Optional[str]:
+    """Where the angles lie against the film's αc: ``across``, ``above``, ``below``; ``None`` without a film."""
+    angles = np.asarray(angles, dtype=float)
+    angles = angles[np.isfinite(angles)]
+    if film is None or not angles.size:
+        return None
+    alpha_c = film.critical_angle_deg
+    if angles.min() < alpha_c < angles.max():
+        return "across"
+    return "above" if angles.min() >= alpha_c else "below"
+
+
+def depth_axis_record(quantity: RowQuantity, film: Optional[DepthFilm], wavelength_nm: Optional[float]) -> dict:
+    """What the exports say of an incidence angle or a depth on the frame axis (``built_with["depth_axis"]``)."""
+    record = {"column": quantity.name, "unit": quantity.unit, "from": FROM_FRAMES,
+              "values": [None if not math.isfinite(value) else float(value) for value in quantity.values]}
+    if quantity.name == DEPTH_NAME:
+        record.update(film=None if film is None else film.record(), wavelength_nm=wavelength_nm,
+                      formula="Lambda = 1 / (2 k Im sqrt(sin^2 alpha_i - 2 delta + 2 i beta)), k = 2 pi / lambda")
+    return record
+
+
+@dataclass(frozen=True)
+class RatioTable:
+    """The areas of the peaks in two windows of every row, their errors and their ratio A / B."""
+    window_a: tuple[float, float]
+    window_b: tuple[float, float]
+    area_a: np.ndarray
+    sigma_a: np.ndarray
+    area_b: np.ndarray
+    sigma_b: np.ndarray
+    value: np.ndarray
+    sigma: np.ndarray
+    angles: np.ndarray
+    trend: DepthTrend
+    edge_points: tuple[int, int]
+
+    @property
+    def b_missing(self) -> np.ndarray:
+        """Rows with an angle whose peak B is not above ``DETECTED`` errors (no ratio there)."""
+        with np.errstate(invalid="ignore"):
+            measured = np.isfinite(self.area_b) & (self.area_b > DETECTED * np.nan_to_num(self.sigma_b, nan=np.inf))
+        return np.flatnonzero(np.isfinite(self.angles) & ~measured)
+
+    @property
+    def a_alone(self) -> bool:
+        """Peak A is measured (above three errors) at every row where B is not."""
+        rows = self.b_missing
+        return bool(rows.size) and bool(np.all(np.nan_to_num(self.area_a[rows]) > 3.0 * self.sigma_a[rows]))
+
+    def record(self) -> dict:
+        trend = self.trend
+        return {
+            "window_a": list(self.window_a), "window_b": list(self.window_b),
+            "area": "intensity above a straight background through the means of the edge points, integrated over x",
+            "edge_points": list(self.edge_points),
+            "area_error": "noise of each row from its second differences (1.4826 MAD / sqrt 6), propagated through "
+                          "the area and its background",
+            "ratio_error": "A / B sqrt((sA / A)^2 + (sB / B)^2)",
+            "depth_rule": f"shallowest and deepest angle differ by more than {SIGMAS:g} errors and by at least "
+                          f"{LEAST_CHANGE:.0%} of the larger, and |Spearman rank correlation with alpha_i| >= "
+                          + ", ".join(f"{least:g} for {n}" for n, least in LEAST_RANK.items())
+                          + f", {LEAST_RANK_MANY:g} for more rows, with the same sign; at least {MIN_ANGLES} angles; "
+                          f"a ratio only where area B exceeds {DETECTED:g} of its errors",
+            "b_not_detected_rows": [int(row) for row in self.b_missing],
+            "depth_verdict": trend.verdict, "angles": trend.angles,
+            "change_shallow_to_deep": None if not math.isfinite(trend.change) else trend.change,
+            "difference_in_errors": None if not math.isfinite(trend.sigmas) else trend.sigmas,
+            "rank_correlation": None if not math.isfinite(trend.rank) else trend.rank,
+        }
+
+
+def ratio_table(series, window_a, window_b) -> RatioTable:
+    first, second = track_peak(series, *window_a), track_peak(series, *window_b)
+    sigma_a, sigma_b = area_errors(series, first), area_errors(series, second)
+    value, sigma = ratio(first.area, sigma_a, second.area, sigma_b)
+    angles = row_angles(series)
+    return RatioTable(tuple(first.window), tuple(second.window), first.area, sigma_a, second.area, sigma_b, value,
+                      sigma, angles, depth_trend(angles, value, sigma), (first.edge_points, second.edge_points))
+
+
+def default_window_b(series, window_a) -> Optional[tuple[float, float]]:
+    """A window as wide as ``window_a`` round the highest point of the mean curve outside it, or ``None``."""
+    low, high = sorted(window_a)
+    width = high - low
+    finite = np.isfinite(series.image)
+    counts = finite.sum(axis=0)
+    mean = np.where(counts > 0, np.where(finite, series.image, 0.0).sum(axis=0) / np.maximum(counts, 1), np.nan)
+    x = series.x
+    outside = np.isfinite(mean) & ((x < low - width) | (x > high + width)) & (x - 0.5 * width >= x[0]) & (
+        x + 0.5 * width <= x[-1])
+    if width <= 0 or not outside.any():
+        return None
+    centre = float(x[np.flatnonzero(outside)[np.argmax(mean[outside])]])
+    return centre - 0.5 * width, centre + 0.5 * width
+
+
+def export_series_ratio(writer: CurveWriter, series, table: RatioTable, path, *, depth: Optional[np.ndarray] = None,
+                        film: Optional[DepthFilm] = None, wavelength_nm: Optional[float] = None, what: str = "") -> Path:
+    """Every row's αi (and Λ), both areas with their errors and the ratio A / B with its error, as a table."""
+    unit = series.x_label[series.x_label.find("("):] if "(" in series.x_label else ""
+    comments = ["GIMaP Analyze series: the ratio of the peak areas in two windows of every frame",
+                *series_header(series), what,
+                f"window A: {table.window_a[0]:.6g} - {table.window_a[1]:.6g} {unit}".rstrip(),
+                f"window B: {table.window_b[0]:.6g} - {table.window_b[1]:.6g} {unit}".rstrip(),
+                "sigma: 1 standard deviation from the noise of each row; blank = no peak above the background"]
+    if film is not None and depth is not None:
+        comments.append(f"depth_nm: penetration depth of the incident wave in the film (delta {film.delta:.4g}, "
+                        f"beta {film.beta:.4g}{', beta assumed' if film.beta_assumed else ''}; wavelength "
+                        f"{wavelength_nm:.6g} nm)")
+    header = ["frame", "file", "incidence_deg"] + (["depth_nm"] if depth is not None else []) + [
+        "area_A", "sigma_area_A", "area_B", "sigma_area_B", "ratio_A_B", "sigma_ratio"]
+    rows = []
+    for row, label in enumerate(series.labels):
+        cells = [series.number(row), label, float(table.angles[row])]
+        if depth is not None:
+            cells.append(float(depth[row]))
+        cells += [float(value[row]) for value in (table.area_a, table.sigma_a, table.area_b, table.sigma_b,
+                                                  table.value, table.sigma)]
+        rows.append(cells)
+    return _with_record(writer, series, Path(path), comments, header, rows, table="peak-area ratio per frame",
+                        what=what, ratio=table.record(), film=None if film is None else film.record(),
+                        wavelength_nm=wavelength_nm)
+
+
+__all__ = ["ANGLE", "ANGLE_NAME", "ASSUMED_RATIO", "DEPTH", "DEPTH_NAME", "DepthFilm", "RatioTable", "angle_scan",
+           "critical_side",
+           "default_window_b", "depth_axis_record", "depth_quantity", "export_series_ratio", "film_entered",
+           "film_from_cif", "film_from_critical_angle", "ratio_table", "row_angles"]

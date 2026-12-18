@@ -51,6 +51,7 @@ TRACE_ITEMS = (
     ("Peak width (2.355 σ)", "fwhm"),
     ("Peak area", "area"),
     ("Peak height", "height"),
+    ("Ratio of two peak areas (A / B)", "ratio"),
     ("Change along the series", "change"),
     ("χ² to the frame before (timeline)", "neighbour"),
     ("χ² to the reference frame (timeline)", "reference"),
@@ -272,6 +273,14 @@ class SeriesView(SeriesFitView):
         self.series_exposure_label.setTextInteractionFlags(Qt.LinksAccessibleByMouse | Qt.LinksAccessibleByKeyboard)
         self.series_exposure_label.hide()
         host.addWidget(self.series_exposure_label)
+        self.series_scan_label = QLabel("", parent)  # frames at three or more αi: a link to plot against αi
+        self.series_scan_label.setObjectName("analyzeSeriesAngleScan")
+        self.series_scan_label.setProperty("gimapRole", "info")
+        self.series_scan_label.setWordWrap(True)
+        self.series_scan_label.setTextFormat(Qt.RichText)
+        self.series_scan_label.setTextInteractionFlags(Qt.LinksAccessibleByMouse | Qt.LinksAccessibleByKeyboard)
+        self.series_scan_label.hide()
+        host.addWidget(self.series_scan_label)
         self._setup_stages(parent, host)
         self.series_empty = EmptyState(SERIES_EMPTY_TITLE, SERIES_EMPTY_TEXT, parent, action_text=SERIES_EMPTY_ACTION)
         host.addWidget(self.series_empty)
@@ -315,7 +324,9 @@ class SeriesView(SeriesFitView):
             "In the x window of the vertical band, for every frame: the mean intensity, or the peak found there "
             "above a straight background — its centroid, its moment width (2.355 × the standard deviation inside "
             "the window: the FWHM of a Gaussian peak, larger for a wider window), its area and its height. "
-            "These carry no uncertainty; a fitted position and FWHM with their errors: Batch Export ▸ Fit ▸ Peaks."
+            "These carry no uncertainty; a fitted position and FWHM with their errors: Batch Export ▸ Fit ▸ Peaks. "
+            "Ratio of two peak areas: the area in the cyan window over the one in the pink window B, with its error "
+            "from the noise of each frame (frames at several incidence angles: which peak lies nearer the surface)."
         )
         self.series_trace_plot.header_layout.insertWidget(0, self.series_trace_combo)
         self.series_peak_window_button = QPushButton("Window…", parent)
@@ -323,6 +334,12 @@ class SeriesView(SeriesFitView):
         self.series_peak_window_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)  # whole, in any language
         self.series_peak_window_button.hide()
         self.series_trace_plot.header_layout.insertWidget(1, self.series_peak_window_button)
+        self.series_window_b_button = QPushButton("Window B…", parent)
+        self.series_window_b_button.setObjectName("analyzeSeriesWindowB")
+        self.series_window_b_button.setToolTip("Set both edges of window B, the pink band on the map")
+        self.series_window_b_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.series_window_b_button.hide()
+        self.series_trace_plot.header_layout.insertWidget(2, self.series_window_b_button)
         # Both curves use the full width, including after Wide or a window resize.
         self.series_plots = StackedPlots(self.series_profile_plot, self.series_trace_plot, parent,
                                        least_height=SERIES_PLOTS_HEIGHT)
@@ -374,7 +391,8 @@ class SeriesView(SeriesFitView):
             self.series_axis_combo.addItem(text, key)
         self.series_axis_combo.setToolTip(
             "What the frame axis of the map and of the traces counts in: the number of the frame (in its file, "
-            "or in the list), or the time since the first row when the frames carry one")
+            "or in the list), or the time since the first row when the frames carry one; for frames at three or "
+            "more incidence angles also αi and the penetration depth Λ")
         self.series_stages_range_combo = QComboBox(section)
         self.series_stages_range_combo.setObjectName("analyzeSeriesStagesRange")
         for text, key in STAGES_RANGE_ITEMS:
@@ -404,6 +422,7 @@ class SeriesView(SeriesFitView):
                 self.series_clock_label.setProperty("gimapRole", "muted")
                 self.series_clock_label.hide()
                 section.add_widget(self.series_clock_label)
+                self._setup_series_film(section)
         events = QHBoxLayout()  # events of the run (spray pulses …) marked on the map (``bindings/series_events.py``)
         events.setSpacing(6)
         self.series_events_label = QLabel("", section)
@@ -442,6 +461,27 @@ class SeriesView(SeriesFitView):
         section.add_widget(self.series_watch_follow_check)
         section.hide()  # shown once several frames are listed
         host.addWidget(section)
+
+    def _setup_series_film(self, section) -> None:
+        """The film the penetration depth is computed in, while the map is a scan of αi (``bindings/series_depth.py``)."""
+        self.series_film_row = QWidget(section)
+        film = QHBoxLayout(self.series_film_row)
+        film.setContentsMargins(0, 0, 0, 0)
+        film.setSpacing(6)
+        self.series_film_label = QLabel("", self.series_film_row)
+        self.series_film_label.setObjectName("analyzeSeriesFilm")
+        self.series_film_label.setProperty("gimapRole", "muted")
+        self.series_film_label.setWordWrap(True)
+        self.series_film_button = QPushButton("Film…", self.series_film_row)
+        self.series_film_button.setObjectName("analyzeSeriesFilmButton")
+        self.series_film_button.setToolTip(
+            "The film's δ and β — from a CIF, typed, or from its critical angle — for the penetration depth Λ of "
+            "each incidence angle")
+        film.addWidget(QLabel("Film", self.series_film_row))
+        film.addWidget(self.series_film_label, 1)
+        film.addWidget(self.series_film_button)
+        self.series_film_row.hide()
+        section.add_widget(self.series_film_row)
 
     def _setup_series_log(self, section) -> None:
         """A logged quantity of the run (a stage temperature …) as the frame axis (``bindings/series_log.py``)."""

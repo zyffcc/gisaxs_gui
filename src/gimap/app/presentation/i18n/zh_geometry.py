@@ -93,6 +93,20 @@ GEOMETRY_ZH = {
     "Load .poni…": "载入 .poni…",
     "Export .poni…": "导出 .poni…",
     "Wavelength from the file header.": "波长来自文件头。",
+    "Distance and beam centre from the file header: check them, headers are not always updated.":
+        "距离和光束中心来自文件头：请核对，文件头不一定随实验更新。",
+    "Distance from the file header: check it, headers are not always updated.":
+        "距离来自文件头：请核对，文件头不一定随实验更新。",
+    "Beam centre from the file header: check it, headers are not always updated.":
+        "光束中心来自文件头：请核对，文件头不一定随实验更新。",
+    "The file states no distance and no beam centre: 1000 mm and the middle of the frame are placeholders. Enter "
+    "them, or calibrate on a standard.":
+        "文件没有给出距离和光束中心：1000 mm 和图像正中只是占位值。请输入，或用标样标定。",
+    "The file states no distance: 1000 mm is a placeholder. Enter it, find it from a known peak below, or calibrate "
+    "on a standard.":
+        "文件没有给出距离：1000 mm 只是占位值。请输入，或用下方的已知峰求距离，或用标样标定。",
+    "The file states no beam centre: the middle of the frame is a placeholder. Enter it, or calibrate on a standard.":
+        "文件没有给出光束中心：图像正中只是占位值。请输入，或用标样标定。",
     "Wavelength from {name}.": "波长来自 {name}。",
     "Wavelength of profile “{name}”.": "波长来自配置“{name}”。",
     "{energy} keV not applied. Use Save Profile. Apply Centre changes only the centre. Export .poni… only writes a copy.":

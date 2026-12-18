@@ -1,6 +1,10 @@
 """Chinese for the Series tab of Analyze: the map, its axes and views, the cut of a series, its exports."""
 
 SERIES_MAP_ZH = {
+    "These frames are at {n} incidence angles ({low}–{high}°).": "这些帧分属 {n} 个入射角（{low}–{high}°）。",
+    "Against αi, Ratio of two peak areas (A / B) under the map tells which peak lies nearer the surface.":
+        "按 αi 作图后，在热图下方选“两个峰面积之比 (A / B)”，可以看出哪个峰更靠近表面。",
+    "Plot against αi": "按 αi 作图",
     "Remove frame": "移除所选帧",
     "Remove the selected frame from this list. The file stays on disk.": "只从列表移除所选帧，保留原文件。",
     "Sum 1 frame": "求和 1 帧",
@@ -122,8 +126,10 @@ SERIES_MAP_ZH = {
     "Time (s)": "时间 (s)",
     "Frame axis": "帧轴",
     "What the frame axis of the map and of the traces counts in: the number of the frame (in its file, "
-    "or in the list), or the time since the first row when the frames carry one":
-        "热图和随帧变化曲线的帧轴按什么计数：帧号（文件内的帧号，或在列表中的序号），或自第一行起的时间（帧带有时间信息时）",
+    "or in the list), or the time since the first row when the frames carry one; for frames at three or "
+    "more incidence angles also αi and the penetration depth Λ":
+        "热图和随帧变化曲线的帧轴按什么计数：帧号（文件内的帧号，或在列表中的序号），或自第一行起的时间（帧带有时间信息时）；"
+        "帧来自三个或更多入射角时，还可以按 αi 和穿透深度 Λ",
     "Frame order only · time intervals unknown": "仅按帧号排列 · 时间间隔未知",
     "No reliable time intervals. Use frame numbers and check the acquisition log before calculating rates.":
         "时间间隔无法核实，已采用帧号。计算速率前请核对采集日志。",
@@ -198,9 +204,12 @@ SERIES_MAP_ZH = {
     "In the x window of the vertical band, for every frame: the mean intensity, or the peak found there "
     "above a straight background — its centroid, its moment width (2.355 × the standard deviation inside "
     "the window: the FWHM of a Gaussian peak, larger for a wider window), its area and its height. "
-    "These carry no uncertainty; a fitted position and FWHM with their errors: Batch Export ▸ Fit ▸ Peaks.":
+    "These carry no uncertainty; a fitted position and FWHM with their errors: Batch Export ▸ Fit ▸ Peaks. "
+    "Ratio of two peak areas: the area in the cyan window over the one in the pink window B, with its error "
+    "from the noise of each frame (frames at several incidence angles: which peak lies nearer the surface).":
         "在竖直带的 x 窗口内，对每一帧：平均强度，或其中直线背景之上的峰——质心位置、矩宽度（窗口内标准差的 2.355 倍："
-        "对高斯峰就是 FWHM，窗口越宽它越大）、面积和峰高。这些值没有不确定度；带误差的拟合位置和 FWHM：批量导出 ▸ 拟合 ▸ 峰。",
+        "对高斯峰就是 FWHM，窗口越宽它越大）、面积和峰高。这些值没有不确定度；带误差的拟合位置和 FWHM：批量导出 ▸ 拟合 ▸ 峰。"
+        "两个峰面积之比：青色窗口中的峰面积除以粉色窗口 B 中的峰面积，误差来自每帧的噪声（帧来自多个入射角时：哪个峰更靠近表面）。",
     "CSV: frame, file, and the peak in the x window — centroid position, moment width (2.355 σ), area and height":
         "CSV：帧、文件，以及 x 窗口内的峰——质心位置、矩宽度（2.355 σ）、面积和峰高",
 
@@ -298,6 +307,54 @@ SERIES_MAP_ZH = {
     "{name} holds no sample with a time.": "{name} 中没有带时间的记录。",
     "No measured point here": "这里没有测量点",
     "Non-positive value hidden on log scale": "对数显示已隐藏非正值",
+    'Penetration depth Λ (nm)': '穿透深度 Λ (nm)',
+    "Not set: the penetration depth Λ needs the film's δ and β.": '未设置：穿透深度 Λ 需要薄膜的 δ 和 β。',
+    'δ {delta}, β {beta} (× 10⁻⁶), αc {alpha_c}° — {source}': 'δ {delta}，β {beta}（× 10⁻⁶），αc {alpha_c}° — {source}',
+    'δ {delta}, β {beta} (× 10⁻⁶), αc {alpha_c}° — typed': 'δ {delta}，β {beta}（× 10⁻⁶），αc {alpha_c}° — 手动输入',
+    'δ {delta} (× 10⁻⁶) from αc {alpha_c}°, β assumed δ / 100: Λ above αc is approximate.': 'δ {delta}（× 10⁻⁶）来自 αc {alpha_c}°，β 假定为 δ / 100：αc 以上的 Λ 是近似值。',
+    'δ {delta} (× 10⁻⁶), αc {alpha_c}° — {source}; β assumed δ / 100: Λ above αc is approximate.': 'δ {delta}（× 10⁻⁶），αc {alpha_c}° — {source}；β 假定为 δ / 100：αc 以上的 Λ 是近似值。',
+    'Set the film first (Options ▸ Film…): the penetration depth needs its δ and β.': '请先设置薄膜（选项 ▸ 薄膜…）：穿透深度需要它的 δ 和 β。',
+    'Open a frame of the series first: the penetration depth needs the wavelength of its geometry.': '请先打开序列中的一帧：穿透深度需要其几何中的波长。',
+    "The penetration depth Λ of the incident wave at each frame's αi, in the film set under Film…": '入射波在每帧 αi 下的穿透深度 Λ，按“薄膜…”中设置的薄膜计算',
+    "Each frame's nominal incidence angle αi: typed, from the header or side file, or from the profile": '每帧的标称入射角 αi：手动输入、来自文件头或附带文件，或来自仪器配置',
+    'The frames are not in the order of αi: the map keeps its rows in the order measured; the plot under it is drawn against {axis}.': '各帧不是按 αi 的顺序测的：热图按测量顺序保留各行；下方的曲线图按 {axis} 绘制。',
+    'Peak area in A ({a}) / in B ({b})': '峰面积：A（{a}）/ B（{b}）',
+    'area A / area B': '面积 A / 面积 B',
+    'Set window B: drag the pink band on the map, or use Window B…': '请设置窗口 B：拖动热图上的粉色带，或用“窗口 B…”',
+    'No ratio: no peak above the background in window A or in window B. Move each band over one peak.': '没有比值：窗口 A 或窗口 B 中没有高于背景的峰。请把每条带各移到一个峰上。',
+    'A / B falls from {first} at αi {a0}° to {last} at {a1}°{depths}: the peak in window A comes more from near the surface than the peak in window B.': 'A / B 从 αi {a0}° 时的 {first} 降到 {a1}° 时的 {last}{depths}：窗口 A 中的峰比窗口 B 中的峰更多来自表面附近。',
+    'A / B rises from {first} at αi {a0}° to {last} at {a1}°{depths}: the peak in window A comes more from deeper in the film than the peak in window B.': 'A / B 从 αi {a0}° 时的 {first} 升到 {a1}° 时的 {last}{depths}：窗口 A 中的峰比窗口 B 中的峰更多来自薄膜深处。',
+    'A / B does not change with αi beyond its errors: {first} at αi {a0}°, {last} at {a1}°{depths}.': 'A / B 随 αi 的变化没有超出误差：αi {a0}° 时为 {first}，{a1}° 时为 {last}{depths}。',
+    'Set the film (Options ▸ Film…) to see whether these angles reach from the surface into the film.': '设置薄膜（选项 ▸ 薄膜…）后才能看出这些角度是否从表面深入到薄膜内部。',
+    'These angles cross αc: no difference in depth between the two peaks is seen.': '这些角度跨过了 αc：看不出两个峰在深度上的差别。',
+    'All these angles lie above αc, where the wave already reaches deep into the film: a thin surface layer cannot be told apart. Add angles below αc.': '这些角度都在 αc 以上，入射波已深入薄膜：分辨不出薄的表面层。请补测 αc 以下的角度。',
+    'All these angles lie below αc: only the top few nanometres were probed. Add angles above αc to compare with the film below.': '这些角度都在 αc 以下：只探测了最表面的几纳米。请补测 αc 以上的角度，与下面的薄膜比较。',
+    'No ratio at αi {angles}°: peak B is not above twice its error there.': 'αi {angles}° 处没有比值：那里峰 B 没有超过其误差的两倍。',
+    'No ratio at αi {angles}°: peak B is not above twice its error there, while peak A is.': 'αi {angles}° 处没有比值：那里峰 B 没有超过其误差的两倍，而峰 A 超过了。',
+    ' (Λ {d0} → {d1} nm)': '（Λ {d0} → {d1} nm）',
+    'This holds when both peaks leave the film at similar exit angles, or at exit angles well above αc.': '这一判断要求两个峰以相近的出射角离开薄膜，或出射角都远大于 αc。',
+    'Window B': '窗口 B',
+    'Ratio of two peak areas (A / B)': '两个峰面积之比 (A / B)',
+    'Window B…': '窗口 B…',
+    'Set both edges of window B, the pink band on the map': '设置窗口 B（热图上的粉色带）的两个边界',
+    'Film…': '薄膜…',
+    'Film': '薄膜',
+    "The film's δ and β — from a CIF, typed, or from its critical angle — for the penetration depth Λ of each incidence angle": '薄膜的 δ 和 β（来自 CIF、手动输入或由临界角得出），用于计算每个入射角的穿透深度 Λ',
+    'Film for the Penetration Depth': '用于穿透深度的薄膜',
+    "The penetration depth Λ at each incidence angle needs the film's refractive index n = 1 − δ + iβ at the wavelength of the frames.": '每个入射角的穿透深度 Λ 需要薄膜在这些帧的波长下的折射率 n = 1 − δ + iβ。',
+    'From a CIF of the film': '来自薄膜的 CIF',
+    'δ and β (× 10⁻⁶)': 'δ 和 β（× 10⁻⁶）',
+    'Critical angle αc (°)': '临界角 αc (°)',
+    'With only αc, β is taken as δ / 100: Λ is right below αc and approximate above it, where absorption limits it.': '只给 αc 时，β 取 δ / 100：αc 以下的 Λ 是准确的，αc 以上由吸收决定，只是近似值。',
+    'Wavelength {value} Å, from the geometry of the frame on screen.': '波长 {value} Å，来自当前显示帧的几何。',
+    'No wavelength yet: open a frame of the series first (a CIF needs it, and so does Λ).': '还没有波长：请先打开序列中的一帧（CIF 和 Λ 都需要它）。',
+    'Choose one of the three ways to give the film.': '请选择以上三种方式之一给出薄膜。',
+    ' (β assumed δ / 100)': '（β 假定为 δ / 100）',
+    'Choose a CIF of the film.': '请选择薄膜的 CIF。',
+    'Enter numbers.': '请输入数字。',
+    'The film needs δ > 0 and β > 0.': '薄膜需要 δ > 0 且 β > 0。',
+    "The film's critical angle must lie between 0 and 2°.": '薄膜的临界角必须在 0 到 2° 之间。',
+    'The CIF gives no composition for δ.': '这个 CIF 没有给出可用于计算 δ 的组成。',
 }
 
 __all__ = ["SERIES_MAP_ZH"]

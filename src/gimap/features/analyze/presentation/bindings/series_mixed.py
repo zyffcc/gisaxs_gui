@@ -68,6 +68,7 @@ class SeriesMixedMixin:
 
     def _series_fill_angles(self, groups, rows: int) -> None:
         """The αi list: ``groups`` (``incidence_groups`` of every row), ``rows`` of all angles."""
+        self._series_angle_items = (groups, rows)  # (written again after a switch of the language)
         combo = self.series_angle_combo
         with QSignalBlocker(combo):
             combo.clear()
@@ -81,6 +82,12 @@ class SeriesMixedMixin:
                           and (shown == ALL or same_incidence(combo.itemData(i), shown))), combo.count() - 1)
             combo.setCurrentIndex(index)
         combo.setVisible(len(groups) > 1)
+
+    def _series_angles_language(self) -> None:
+        """The αi list in the interface language (its items are composed: the switch does not translate them)."""
+        kept = getattr(self, "_series_angle_items", None)
+        if kept is not None:
+            self._series_fill_angles(*kept)
 
     def _series_angle_chosen(self, index: int) -> None:
         """Another angle in the αi list: its map (the stages and traces of its rows)."""

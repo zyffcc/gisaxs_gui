@@ -138,7 +138,11 @@ class SeriesLogMixin:
         return name if name in self._series_log.quantities else None
 
     def _series_quantity(self, series) -> Optional[RowQuantity]:
-        """The quantity chosen on the frame axis at every row of ``series`` (``None``: none is chosen)."""
+        """The quantity chosen on the frame axis at every row of ``series`` (``None``: none is chosen); αi or Λ in
+        a scan of αi (``series_depth.py``)."""
+        depth = self._series_depth_quantity(series)
+        if depth is not None:
+            return depth
         name = self._series_log_column()
         if series is None:
             return None
@@ -156,6 +160,8 @@ class SeriesLogMixin:
         return found
 
     def _series_say_log(self) -> None:
+        if self._series_depth_say_log():
+            return
         label, log, path = self.series_log_label, self._series_log, self._series_log_path
         if log is None or path is None:
             label.setText(tr(LOG_NONE))
@@ -186,8 +192,12 @@ class SeriesLogMixin:
 
     def _series_mark_direction(self, x, y) -> None:
         """Arrows along the trace (``x`` the quantity, ``y`` the value, in row order) from the first frame to the
-        last: where heating and cooling cross, which way the run went."""
+        last: where heating and cooling cross, which way the run went. None against αi or Λ (a scan of αi has no
+        direction worth an arrow)."""
         import pyqtgraph as pg
+
+        if self._series_depth_kind() is not None:
+            return
 
         self._series_arrows = []
         x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)

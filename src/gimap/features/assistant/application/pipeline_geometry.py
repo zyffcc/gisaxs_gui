@@ -30,6 +30,11 @@ from .calibration_tools import file_geometry, file_key
 from .pipeline_rows import header_values
 from .tools import clean
 
+HEADER_WAVELENGTH_UNCONFIRMED = (
+    "The header of {name} gives λ = {wavelength} Å ({energy} keV), but beamline headers often keep a default that "
+    "was never updated, and calibration needs the energy: give it (the notes or the logbook) to confirm.")
+"""A calibrant's header wavelength is not taken on its own: a stale one would scale every q of the calibration."""
+
 MAX_FILES = 2
 MAX_IMAGES = 3
 """Calibration files and standard images the automatic search tries before giving up."""
@@ -463,8 +468,11 @@ class GeometryStepsMixin(CalibrationChoices):
             return False
         energy = info.get("energy_kev") or self._energy
         if not energy:
+            stated = info.get("wavelength_angstrom")
             self._attention(
                 "X-ray energy",
+                HEADER_WAVELENGTH_UNCONFIRMED.format(name=name, wavelength=f"{float(stated):.6g}",
+                                                     energy=f"{energy_kev(stated):.4g}") if stated else
                 "Neither the images' headers, the options nor the notes give the energy; calibration needs it.",
                 "energy_kev",
                 "Beamtime notes or the logbook; never guess it: every q scales with the energy.",

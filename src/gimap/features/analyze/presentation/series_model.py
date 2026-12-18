@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..application import SeriesMap, export_series_timeline, settings_record
+from ..application.series_depth import export_series_ratio
 from ..application.series_map import export_series_curve, export_series_trace
 
 VOLATILE = ("software", "software_version", "format", "version", "export")
@@ -77,6 +78,10 @@ class SeriesModelMixin:
     def write_series_trace(self, series: SeriesMap, name: str, values, path: Path, *, what: str, track=None) -> Path:
         """One value per frame (the trace shown under the map) as a table."""
         return export_series_trace(self._export.writer, series, name, values, Path(path), what=what, track=track)
+
+    def write_series_ratio(self, series: SeriesMap, table, path: Path, **options) -> Path:
+        """The ratio of the peak areas in two windows, with αi, Λ and the errors, as a table."""
+        return export_series_ratio(self._export.writer, series, table, Path(path), **options)
 
 
 __all__ = ["SeriesModelMixin", "settings_key"]

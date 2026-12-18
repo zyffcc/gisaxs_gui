@@ -49,6 +49,8 @@ class DetectorView(QWidget):
 
     horizontalBandChanged = pyqtSignal(float, float)
     verticalBandChanged = pyqtSignal(float, float)
+    secondBandChanged = pyqtSignal(float, float)
+    """The user moved the second vertical band (a second window of x, in another colour)."""
     positionClicked = pyqtSignal(float, float)
     beamCenterMoved = pyqtSignal(float, float)
     """The user dragged the beam-centre target or picked a position in pick mode."""
@@ -157,6 +159,9 @@ class DetectorView(QWidget):
         self.vertical_band = pg.LinearRegionItem(
             orientation="vertical", brush=(34, 211, 238, 35), pen=pg.mkPen("#22d3ee", width=1.5)
         )
+        self.second_band = pg.LinearRegionItem(
+            orientation="vertical", brush=(244, 114, 182, 35), pen=pg.mkPen("#f472b6", width=1.5)
+        )
         self.horizon_line = pg.InfiniteLine(angle=0, movable=False, pen=pg.mkPen("#e5e7eb", width=1, style=Qt.DashLine))
         self.marker_item = pg.ScatterPlotItem(
             symbol="+", size=16, pen=pg.mkPen("#22d3ee", width=2), brush=None
@@ -178,6 +183,7 @@ class DetectorView(QWidget):
         for item in (
             self.horizontal_band,
             self.vertical_band,
+            self.second_band,
             self.horizon_line,
             self.marker_item,
             self.beam_target,
@@ -208,6 +214,7 @@ class DetectorView(QWidget):
         self.fit_button.clicked.connect(self.fit_view)
         self.horizontal_band.sigRegionChangeFinished.connect(self._horizontal_finished)
         self.vertical_band.sigRegionChangeFinished.connect(self._vertical_finished)
+        self.second_band.sigRegionChangeFinished.connect(self._second_finished)
         self.beam_target.sigPositionChangeFinished.connect(self._beam_target_finished)
         self.box_roi.sigRegionChangeFinished.connect(self._box_finished)
         self._mouse_proxy = pg.SignalProxy(
@@ -465,6 +472,7 @@ class DetectorView(QWidget):
         for key, item in (
             ("bands", self.horizontal_band),
             ("bands", self.vertical_band),
+            ("bands", self.second_band),
             ("horizon", self.horizon_line),
             ("points", self.marker_item),
             ("beam", self.beam_target),
@@ -545,6 +553,17 @@ class DetectorView(QWidget):
         finally:
             self._updating_bands = False
 
+    def show_second_band(self, low: float, high: float) -> None:
+        self._updating_bands = True
+        try:
+            self.second_band.setRegion((float(low), float(high)))
+            self.marks.track("bands", self.second_band, True)
+        finally:
+            self._updating_bands = False
+
+    def hide_second_band(self) -> None:
+        self.marks.track("bands", self.second_band, False)
+
     def show_horizon(self, y: Optional[float], *, x: float = 0.0, angle: float = 0.0) -> None:
         if y is None or not np.isfinite(y):
             self.marks.track("horizon", self.horizon_line, False)
@@ -576,6 +595,11 @@ class DetectorView(QWidget):
         if not self._updating_bands:
             low, high = self.vertical_band.getRegion()
             self.verticalBandChanged.emit(float(low), float(high))
+
+    def _second_finished(self) -> None:
+        if not self._updating_bands:
+            low, high = self.second_band.getRegion()
+            self.secondBandChanged.emit(float(low), float(high))
 
     # -- cursor ----------------------------------------------------------------------
 
