@@ -2724,7 +2724,14 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    arrow: **Pin Every Frame** (a map of up to 8 rows), **Unpin All** and **Offset Curves**, which shifts each curve
    above the one before (× 10 on a log intensity axis, by the largest span of a curve on a linear one) and says so in
    its name. With frames pinned, Export ▾ has **Shown Curves as Figure… / as Table…**: the plot as shown, and one
-   table with a column of intensity for each frame, as measured (no offset).
+   table with a column of intensity for each frame, as measured (no offset). **Shown Frames as q Maps…** draws the q
+   maps of those frames side by side in one figure (up to 4 in a row, at most 3 × 3): each frame analysed again
+   with the settings of the map, every panel on the same q limits with equal q units on both axes, and one colour
+   scale — the q-map limits on screen when Levels is not on Auto, else 1–99.7 % of the intensities of all panels
+   together (above zero on a log scale). Pixels without data, such as the missing wedge, are left blank. Each panel is
+   titled like its curve; a `.json` beside the figure names the frames, the colour scale and the settings. When the
+   frames have different exposure times and the intensity is not divided by them, a line says so: their colours
+   differ by that too. Clicking the entry again while it draws stops it.
 4. Drag the vertical band to pick a q window: further below, against frame, the **Mean intensity** or
    the peak in the window — **Peak position**, **Peak width (2.355 σ)**, **Peak area**, **Peak height**
    (centroid, 2.355 σ, area and height after a straight background; they carry no uncertainty — a fitted position
@@ -2743,7 +2750,8 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    window, a line above the plots names them: their height, area and mean intensity are too small there, their width
    too large (for **Ratio of two peak areas**, in either window: the ratio of those frames is not to be trusted).
 5. **Export ▾** (once a map is built): **Map as CSV Table…**, **Map as Figure…**, **Stages as
-   Table…**, **Selected Frame's Curve as Figure… / as Table…** (with frames pinned: **Shown Curves**), **Trace as Figure… / Trace as
+   Table…**, **Selected Frame's Curve as Figure… / as Table…** (with frames pinned: **Shown Curves**, and **Shown Frames as q
+   Maps…**), **Trace as Figure… / Trace as
    Table…** (the value of the lower plot for every frame), **Map and Trace as Figure…** (one figure: the run along
    x — frame, time or a logged quantity that only rises or falls —, the map's axis up and the trace below on the same
    x; events as dashed lines, a pause of the run blank), **Peak Table of Every Frame…**, **Save Results
@@ -5975,7 +5983,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Analyze plots ▸ **Save ▸ Curves as Data…** | the CSV files of that plot and `_analysis.json` | folder dialog in `gimap_analysis/` | as Export |
 | Analyze plots and images ▸ figures (**Plot as Figure…**, **View as Figure…**, **Analyze ▸ Figures ▸ Save Image…** …) | PNG, TIFF, SVG or PDF, light colours | dialog in `gimap_analysis/` | none |
 | Analyze ▸ **Save q-Map Data…**, **View Data as CSV…** (also **Analyze ▸ Figures**) | `<stem>_qmap.csv`, `<stem>_cake.csv` | dialog in `gimap_analysis/` | `#` header lines (source, frame, axes) |
-| Analyze ▸ Series ▸ **Export** (**Map as CSV Table…**, **Map as Figure…**, **Stages as Table…**, **Selected Frame's Curve as Figure…** / **as Table…**, **Trace as Figure…** / **Trace as Table…**, **Map and Trace as Figure…**, **Peak Table of Every Frame…**) | `<series>_<curve>[_<halves>]_map.csv`, `…_map.png`, `…_stages.csv`, `…_trace_<value>.csv` and `….png`, `…_map_trace.png`, `…_peaks.csv`; the frame picked as `<frame>_<curve>[_<halves>].csv` and `.png` (figures also as TIFF, SVG or PDF) | dialog in `gimap_analysis/` | `#` header lines (curve, halves, frames, cut) and a `.json` of the settings next to each table; none for the figures |
+| Analyze ▸ Series ▸ **Export** (**Map as CSV Table…**, **Map as Figure…**, **Stages as Table…**, **Selected Frame's Curve as Figure…** / **as Table…**, **Shown Frames as q Maps…**, **Trace as Figure…** / **Trace as Table…**, **Map and Trace as Figure…**, **Peak Table of Every Frame…**) | `<series>_<curve>[_<halves>]_map.csv`, `…_map.png`, `…_stages.csv`, `…_trace_<value>.csv` and `….png`, `…_map_trace.png`, `…_peaks.csv`, `…_qmaps.png` with `…_qmaps.json`; the frame picked as `<frame>_<curve>[_<halves>].csv` and `.png` (figures also as TIFF, SVG or PDF) | dialog in `gimap_analysis/` | `#` header lines (curve, halves, frames, cut) and a `.json` of the settings next to each table and to the q maps; none for the other figures |
 | Analyze ▸ Series ▸ **Export ▸ Save Results Database…**; Watch ▾ ▸ **Record Every Frame in the Results Database** | `gimap_series.sqlite` (SQLite: every frame's curve as reduced, with its frame, file and time; the skipped files) | dialog in `gimap_analysis/`; while watching, `gimap_analysis/` next to the data | the settings of the map, in the database |
 | Analyze ▸ Series ▸ **Export ▸ Timeline as Table…** | `<series>_<curve>[_<halves>]_timeline.csv` | dialog in `gimap_analysis/` | `#` header lines and a `.json` (method, reference frame, jumps) |
 | Fitting ▸ In-situ series ▸ **Save ▸ Fits as NXcanSAS…** / **Results Database…** | `series_fits.h5` (points fitted and model of every fitted frame); `gimap_series.sqlite` (every frame's fit) | the folder of the curves; a database found there or up to two folders above | each entry holds the frame's record; the database the fit settings |

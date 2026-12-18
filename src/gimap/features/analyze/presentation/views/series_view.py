@@ -155,6 +155,11 @@ class SeriesView(SeriesFitView):
         menu.addSeparator()
         self.series_export_profile_action = menu.addAction("Selected Frame's Curve as Figure…")
         self.series_export_profile_data_action = menu.addAction("Selected Frame's Curve as Table…")
+        self.series_export_qmaps_action = menu.addAction("Shown Frames as q Maps…")
+        self.series_export_qmaps_action.setToolTip(
+            "The q maps of the frames on the plot (pinned and picked) side by side, on one colour scale: the q-map "
+            "limits on screen when Levels is not on Auto, else 1–99.7 % of every panel's intensities together")
+        self.series_export_qmaps_action.setVisible(False)  # with frames pinned and a q map
         self.series_export_trace_action = menu.addAction("Trace as Figure…")
         self.series_export_trace_data_action = menu.addAction("Trace as Table…")
         self.series_export_trace_data_action.setToolTip("CSV: the value of the trace plot for every frame")

@@ -52,6 +52,12 @@ class MatplotlibFigureWriter:
 
         return write_map_and_trace(Path(path), image, **parts)
 
+    def write_gallery(self, panels, path: Path, **parts) -> Path:
+        """Several q maps side by side on one colour scale (``gallery_figure.write_gallery``)."""
+        from .gallery_figure import write_gallery
+
+        return write_gallery(Path(path), panels, **parts)
+
     def write_panels(self, panels, path: Path, *, x_label: str = "frame", title: str = "") -> Path:
         """Stacked panels sharing x: ``panels`` = ``[(y_label, [(name, x, y[, error[, (low, high)]]), …]), …]``
         (a fit trend).

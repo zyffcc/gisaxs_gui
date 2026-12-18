@@ -158,6 +158,9 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
 - **Pin frames to compare their curves.** On the Series tab, **Pin** keeps a frame's curve on the plot beside the
   frame picked (up to 8), named by its value on the frame axis; **Offset Curves** stacks them, and Export ▾ ▸ **Shown
   Curves as Figure… / as Table…** writes them as one figure or one table (User Manual 5.6).
+- **q maps of several frames side by side.** Series ▸ Export ▾ ▸ **Shown Frames as q Maps…** draws the q maps of the
+  frames pinned and picked in one figure, on the same q limits and one colour scale, with a record of the frames,
+  the scale and the settings (User Manual 5.6).
 - **Orientation from the Series tab.** On an I(q) or I(χ) map of GIWAXS frames, **Orientation…** next to **Batch
   Export…** opens it with the orientation of the I(χ) ring chosen: f and rDoC in every frame (User Manual 5.6).
 - **Run Automatic Analysis gives no f for a ring that is not there.** It applies the test of Results ▸ Orientation

@@ -316,6 +316,25 @@ SERIES_MAP_ZH = {
     "Shown Curves as Figure…": "所示曲线（图）…",
     "Shown Curves as Table…": "所示曲线（表格）…",
     "Export the Shown Curves": "导出所示的曲线",
+    # The q maps of the frames shown, side by side (bindings/series_gallery.py, application/qmap_gallery.py)
+    "Shown Frames as q Maps…": "所示各帧的 q 图…",
+    "Stop Drawing the q Maps": "停止绘制 q 图",
+    ("The q maps of the frames on the plot (pinned and picked) side by side, on one colour scale: the q-map "
+     "limits on screen when Levels is not on Auto, else 1–99.7 % of every panel's intensities together"):
+        "把图中各帧（固定的和所选的）的 q 图并排放在一张图里，共用一个色标：色阶不是自动时用屏幕上 q 图的范围，"
+        "否则取所有图强度合在一起的 1–99.7 %",
+    "Export the q Maps of the Shown Frames": "导出所示各帧的 q 图",
+    "Drawing the q maps of {n} frames …": "正在绘制 {n} 帧的 q 图……",
+    "The q maps were not drawn (stopped).": "q 图未绘制（已停止）。",
+    "Could not draw the q maps: {error}": "无法绘制 q 图：{error}",
+    "Saved {name}: one colour scale, {scale}": "已保存 {name}：共用一个色标，{scale}",
+    "the q-map limits on screen": "屏幕上 q 图的范围",
+    "1–99.7 % of every panel's intensities": "所有图强度的 1–99.7 %",
+    "Frame {n} is no longer among the frames to analyse (Options ▸ Frames): build the map again.":
+        "第 {n} 帧已不在要分析的帧中（选项 › 帧）：请重新生成热图。",
+    "{file}: no q map (it needs a geometry and, for grazing incidence, an incident angle).":
+        "{file}：没有 q 图（需要几何参数；掠入射时还需要入射角）。",
+    "These q maps have no intensity to draw (above zero, on a log scale).": "这些 q 图没有可画的强度（对数色标下需大于零）。",
     "Could not export the curves: {error}": "无法导出曲线：{error}",
     "Export the Trace": "导出随帧变化的曲线",
     "The trace has no values yet.": "随帧变化的曲线还没有数值。",

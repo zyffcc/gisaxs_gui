@@ -8,9 +8,12 @@ its stages and of the peak followed through it are in ``export_model.py``.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from ..application import SeriesMap, export_series_timeline, settings_record
+from ..application.qmap_gallery import gallery_panels, write_qmap_gallery
+from ..application.series_monitor import job_request
 from ..application.series_depth import export_series_ratio
 from ..application.series_map import export_series_curve, export_series_curves, export_series_trace
 
@@ -65,6 +68,27 @@ class SeriesModelMixin:
     def write_series_curve(self, series: SeriesMap, row: int, path: Path) -> Path:
         """The curve of one row of the map as a table."""
         return export_series_curve(self._export.writer, series, int(row), Path(path))
+
+    def series_map_requests(self, series: SeriesMap, rows) -> list:
+        """The request of each row of ``series`` (its frame, or its group of a Sum N) with the settings in force and
+        its q map; ``None`` for a row no longer among the frames to analyse (Options ▸ Frames)."""
+        requests, found = self.batch_requests(), []
+        for row in rows:
+            path, frame_index = series.refs[int(row)]
+            index = self.batch_group_index(path, frame_index)
+            found.append(None if index is None else replace(job_request(requests[index]), with_map=True))
+        return found
+
+    def write_qmap_gallery(self, series: SeriesMap, requests, titles, frames, path: Path, *, cancelled=None,
+                           **options):
+        """Thread-safe: the q map of each request side by side, with its record (``qmap_gallery``); ``None`` when
+        stopped between two frames."""
+        if self.figures is None:
+            raise ValueError("Figure export is not available in this session.")
+        panels = gallery_panels(self.analyze, requests, titles, frames, cancelled=cancelled)
+        if panels is None:
+            return None
+        return write_qmap_gallery(self.figures, self._export.writer, series, panels, Path(path), **options)
 
     def write_series_curves(self, series: SeriesMap, rows, path: Path) -> Path:
         """The curves of several rows of the map (the frames pinned and the one picked) as one table."""

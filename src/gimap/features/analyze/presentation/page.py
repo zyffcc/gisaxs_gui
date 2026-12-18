@@ -326,6 +326,7 @@ class AnalyzePage(
         self._failed = None
         self._mode_warnings().clear()  # (the next data set's disagreement is pointed out again)
         self.clear_series_pins()
+        self._stop_series_qmaps()
         self.series_orientation_button.hide()  # (shown with the next map of GIWAXS frames)
         self._empty_views(NO_FRAME_TEXT)
         show_card(self.summary_label, "")  # the Data step says what to open
@@ -589,6 +590,7 @@ class AnalyzePage(
         self._dispose_frame_import()
         self._close_geometry_editors()
         self._cancel_center_refinement()
+        self._stop_series_qmaps()
         self.model_free_panel.dispose()
         self.save_last_setup()
         self._watch_timer.stop()

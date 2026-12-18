@@ -66,6 +66,7 @@ class SeriesExportsMixin:
         several = len(self.series_shown_rows()) > 1
         self.series_export_profile_action.setText(tr(SHOWN_FIGURE if several else FRAME_FIGURE))
         self.series_export_profile_data_action.setText(tr(SHOWN_TABLE if several else FRAME_TABLE))
+        self._series_gallery_entry()
 
     def _trace_export_actions(self):
         # The compact menu is rebuilt on every opening. Share the original actions and their saved destinations.

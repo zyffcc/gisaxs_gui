@@ -34,6 +34,7 @@ from ..application.series_events import NO_EVENTS, NO_TIME_COLUMN
 from ..application.series_quantity import NO_CLOCK, NO_QUANTITY, NO_SAMPLES
 from ..domain.peak_window import TEMPLATES as PEAK_WINDOW_TEMPLATES
 from ..application.peak_window import NO_WINDOW_CURVE
+from ..application.qmap_gallery import NO_Q_MAP
 from ..application.batch_orientation import TEMPLATES as ORIENTATION_TEMPLATES
 from ..application.peak_window_footprint import TEMPLATES as FOOTPRINT_TEMPLATES
 from src.gimap.shared.mesophase import TEMPLATES as MESOPHASE_TEMPLATES
@@ -137,6 +138,7 @@ TEMPLATES: tuple[tuple[str, dict[str, Callable[[str], str]]], ...] = (
     (NO_SAMPLES, {}),
     *((template, {}) for template in PEAK_WINDOW_TEMPLATES),  # Fit Peaks in a Window: why not, and each note
     (NO_WINDOW_CURVE, {}),  # a frame of a batch without the curve of the window
+    (NO_Q_MAP, {}),  # a frame of the q-map gallery of a Series map without its q map
     *((template, {}) for template in ORIENTATION_TEMPLATES),  # the note of a frame of an orientation batch
     *((template, {}) for template in SIZE_TEMPLATES),  # why a peak has no Scherrer size
     *((template, {}) for template in FOOTPRINT_TEMPLATES),  # the footprint: why it is not removed, how L moves
