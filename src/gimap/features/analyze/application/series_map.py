@@ -8,6 +8,7 @@ from, the cut of the series, and — for the map — a JSON record with the sett
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
@@ -23,6 +24,7 @@ from .geometry_checks import check_record, conflict_lines, geometry_checks
 from .models import FrameAnalysis
 from .peak_pixels import saturated_bins
 from .ports import FRAME_OF, CurveWriter, source_name
+from .series_drift import yoneda_drift
 from .series_reproduction import series_recipe
 from .series_times import series_times
 from .use_cases import SOFTWARE
@@ -68,7 +70,7 @@ WIDTH_NOTE = (
 )
 """Said with the peak table and at the trace (``track_peak``)."""
 _FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s",
-          "incidence_deg", "file_time", "header_checks", "saturated")
+          "incidence_deg", "file_time", "header_checks", "saturated", "yoneda", "held_rows")
 
 
 class RowLabel(str):
@@ -93,6 +95,10 @@ class RowLabel(str):
     """When the frame's file was last written (``series_times`` uses it when it agrees with the header)."""
     saturated: tuple = ()
     """Where the row's curve averages saturated pixels (``peak_pixels.saturated_bins``)."""
+    yoneda: Optional[tuple] = None
+    """``(row, exit angle in °)`` of the frame's Yoneda band, GISAXS (``series_drift``), or ``None``."""
+    held_rows: Optional[tuple] = None
+    """The edges of the horizontal cut held for every frame of the series (``markers["series_cut"]``), or ``None``."""
 
     def __new__(cls, text: str = "", **facts):
         label = super().__new__(cls, text)
@@ -144,8 +150,31 @@ def row_label(analysis: FrameAnalysis, key: str = "") -> RowLabel:
         frame_time_s=_number(metadata.get("frame_time_s")),
         incidence_deg=_number(nominal_incidence(analysis)[0]) if grazing else None,
         file_time=str(metadata.get("file_time") or "") if not summed > 1 else "",
-        saturated=saturated_bins(analysis, key) if key else (),
+        saturated=saturated_bins(analysis, key) if key else (), **_band_facts(analysis),
     )
+
+
+def _band_facts(analysis: FrameAnalysis) -> dict:
+    """Where a GISAXS frame's Yoneda band lay, and the rows of a horizontal cut held for the series."""
+    markers = getattr(getattr(analysis, "reduction", None), "markers", None) or {}
+    facts = {}
+    yoneda = markers.get("yoneda")
+    found = _pair((getattr(yoneda, "row", None), getattr(yoneda, "alpha_f_deg", None)))
+    if found is not None:
+        facts["yoneda"] = found
+    held = _pair((markers.get("series_cut") or {}).get("horizontal_rows"))
+    if held is not None:
+        facts["held_rows"] = held
+    return facts
+
+
+def _pair(value) -> Optional[tuple]:
+    """Two finite numbers (``None``: not two, or not numbers)."""
+    try:
+        first, second = (float(item) for item in value)
+    except (TypeError, ValueError):
+        return None
+    return (first, second) if math.isfinite(first) and math.isfinite(second) else None
 
 
 def _number(value) -> Optional[float]:
@@ -208,6 +237,7 @@ def row_facts(rows: Sequence[tuple], *, numbers: Optional[Mapping] = None, group
             file_time=str(getattr(label, "file_time", "") or ""),
             header_checks=tuple(tuple(check) for check in getattr(label, "header_checks", ())),
             saturated=tuple(getattr(label, "saturated", ()) or ()),
+            yoneda=_pair(getattr(label, "yoneda", None)), held_rows=_pair(getattr(label, "held_rows", None)),
         ))
     return tuple(facts)
 
@@ -313,6 +343,9 @@ def series_header(series: SeriesMap) -> list[str]:
                          f"{float(norm['monitor_median']):.6g}")
     if built.get("cut_text"):
         lines.append(f"cut of the series: {built['cut_text']}")
+    drift = yoneda_drift(series)
+    if drift is not None:
+        lines.append(f"yoneda band: {drift.line()}")
     if built.get("incidence"):
         lines.append(f"incidence: {built['incidence']}")
     events = (built.get("events") or {}).get("events") or []

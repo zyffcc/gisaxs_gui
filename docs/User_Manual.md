@@ -2757,6 +2757,15 @@ of the map then differ only by the sample. The line under the buttons names the 
 the series — horizontal cut: rows 202–206, the Yoneda band of this frame, for every frame*; without a Yoneda band,
 *just above the sample horizon*). A cut you set yourself is the same for every frame anyway.
 
+In GISAXS the Yoneda band can move during a run: the film's critical angle changes as it forms, or αi changes as a
+heated stage tilts. After **Build Map** the status line warns when the band of some frames lies outside the held
+horizontal cut (*The Yoneda band lies outside the horizontal cut held at rows 202–206 in 3 frames (6–8) …*): tick
+**Find the cut again in every frame** to follow the band, or keep the cut to compare one exit angle in every frame.
+It also tells, as information, when the band moved two detector rows and 0.01° or more from where it lay in the
+first frames, and at which frames most; **Measure from frame** (section 4.1) on one of them tells a tilt from a
+change of the film. A project opened again says the same, and the exports of the map record the move
+([Physics and Methods, section 11.17](Physics_Manual.md#1117-a-yoneda-band-that-moves-during-the-run)).
+
 **What the map shows.**
 
 - Every point is drawn at the x where it was measured: a line sits at its q, and a detector gap stays a

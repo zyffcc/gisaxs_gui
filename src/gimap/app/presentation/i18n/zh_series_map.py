@@ -395,6 +395,18 @@ SERIES_MAP_ZH = {
     'The film needs δ > 0 and β > 0.': '薄膜需要 δ > 0 且 β > 0。',
     "The film's critical angle must lie between 0 and 2°.": '薄膜的临界角必须在 0 到 2° 之间。',
     'The CIF gives no composition for δ.': '这个 CIF 没有给出可用于计算 δ 的组成。',
+    ("The Yoneda band lies outside the horizontal cut held at rows {low}–{high} in {n} frames ({frames}): tick "
+     "“Find the cut again in every frame” to follow the band, or keep the cut to compare one exit angle in every "
+     "frame"):
+        ("在 {n} 帧（{frames}）中，Yoneda 带落在固定于第 {low}–{high} 行的水平切线之外：要跟随 Yoneda 带，请勾选"
+         "“在每一帧里重新找切线”；要在每一帧比较同一个出射角，保持切线不变"),
+    ("The Yoneda band moved up to {rows} detector rows ({deg}°) from where it lay in the first frames (most at "
+     "frames {frames}): the film's critical angle changed (growth, densification, the film's band taking over "
+     "from the substrate's), or αi did, which shifts the exit angles of those frames and qz corrected for "
+     "refraction by as much — Measure from frame (Geometry) on one of them tells which"):
+        ("Yoneda 带离开它在最初几帧的位置，最多移动了 {rows} 个探测器行（{deg}°，在第 {frames} 帧）：薄膜的临界角变了（生长、"
+         "变致密、薄膜的带取代了基底的带），或者 αi 变了，那样这些帧的出射角和经折射校正的 qz 也偏了这么多——在其中一帧上用"
+         "“从当前帧测量”（几何）可以分辨是哪一种"),
 }
 
 __all__ = ["SERIES_MAP_ZH"]

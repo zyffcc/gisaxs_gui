@@ -136,6 +136,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [11.14 The results database](#1114-the-results-database)
   - [11.15 A logged quantity as the frame axis, and the map along the run](#1115-a-logged-quantity-as-the-frame-axis-and-the-map-along-the-run)
   - [11.16 Frames at several incidence angles: depth](#1116-frames-at-several-incidence-angles-depth)
+  - [11.17 A Yoneda band that moves during the run](#1117-a-yoneda-band-that-moves-during-the-run)
 - [12. Sputter](#12-sputter)
   - [12.1 Analyze: what the main screen shows](#121-analyze-what-the-main-screen-shows)
   - [12.2 The deposition rate](#122-the-deposition-rate)
@@ -5002,6 +5003,46 @@ The median of the second differences is set by the background, where most points
 ρ is Spearman's rank correlation of R with αi over the n rows with a ratio (at least three angles): the ratio has to rise or fall throughout, not only between the two ends; with five or more rows a plateau of noisy ratios, once Λ exceeds the film, still passes. A row has a ratio only where peak B exceeds twice its error, A_B > 2σ_A,B; the sentence names the angles without one. Otherwise the sentence says that the ratio does not change with αi beyond its errors, and where the angles lie against αc: across it (no depth difference is seen), all above it (the wave already reaches deep into the film, so a thin surface layer cannot be told apart), or all below it (only the top few nanometres were probed). The trace table gives αi, Λ, both areas with their σ, R and σ_R for every frame; its record holds the windows, the film, the rule and its numbers.
 
 Implementation: `src/gimap/features/analyze/domain/depth_scan.py`, `src/gimap/features/analyze/application/series_depth.py`
+
+### 11.17 A Yoneda band that moves during the run
+
+**What moves it.** The Yoneda band lies at the exit angle αf = αc of the film above the sample horizon, which lies αi
+above the direct beam. Its detector row therefore follows
+
+```text
+Δrow ≈ −(Δαi + Δαc) · L / p                                                               (11.73)
+```
+
+with L the sample–detector distance and p the pixel height (small angles; + is down the detector). Two causes give
+the same move: the film's critical angle changes (a film that forms on a substrate, grows denser or swells, or whose
+band takes over from the substrate's), or αi changes (a stage that tilts as it heats, a sample that bends as it
+dries). In the second case the exit angles of those frames, computed with the nominal αi, are off by Δαi, and so is
+q_z corrected for refraction, which takes αi and αf apart; q_z of a pixel in vacuum, about k (αi + αf), changes only
+in second order. The specular spot tells the two causes apart, since it lies 2αi above the direct beam whatever the
+film: **Measure from frame** on one of those frames (User Manual 4.1).
+
+**What is compared.** Each row of a GISAXS map keeps the row and exit angle of its frame's Yoneda band, found as in
+the automatic cut (section 8.1), and the edges of a horizontal cut held for every frame (section 11.1). With n ≥ 6
+rows that have a band, all at one nominal αi, medians over k consecutive rows are compared with that of the first k:
+
+```text
+k = min(15, max(3, ⌊n/5⌋)),   m_j = median(row_j … row_{j+k−1}),
+Δrow = m_{j*} − m_0,   j* = argmax_j |m_j − m_0|                                         (11.74)
+```
+
+and Δαf likewise from the exit angles of the same rows. A median of three or more is not moved by one frame whose
+band was found elsewhere; the first k rows are the start of the run, also in a long one; a band that moved and came
+back is found too. A map of several incidence angles is not compared, since there the band moves with αi by design.
+
+**When it is said.** The band *moved* when |Δrow| ≥ 2 detector rows and |Δαf| ≥ 0.01° (the degrees keep the
+jitter of a small-pixel detector far from the sample from being said). A held horizontal cut *misses* the band when
+the band's row lies outside the cut's edges in at least two rows and at least 10 % of the rows; those frames are
+named. A miss is said first, as a warning with both ways on: find the cut again in every frame to follow the band,
+or keep it to compare one exit angle in every frame. A move alone is said as information, since in a growing film it
+is the physics. The `#` lines of the map's exports record Δrow, Δαf, the frames of m_{j*} and of m_0, and the frames
+outside the cut.
+
+Implementation: `src/gimap/features/analyze/application/series_drift.py`
 
 ## 12. Sputter
 

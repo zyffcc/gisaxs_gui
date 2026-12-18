@@ -113,6 +113,11 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   are negative, zero at most frames or match fewer than half of the frames are refused with the reason, frames without
   beam are left out, and a monitor that already counts over the exposure is pointed out (User Manual 5.6; *Physics and Methods*
   4.12, 11.15).
+- **A GISAXS map says when the Yoneda band moved during the run.** After Build Map the status line names the frames
+  whose Yoneda band lies outside the horizontal cut held for the series, with the choice to find the cut again in
+  every frame or to keep one exit angle, and tells when the band moved two detector rows and 0.01° or more, which
+  means that the film's critical angle or αi changed; the exports record the move (User Manual 5.6; *Physics and
+  Methods* 11.17).
 - **The widths of a series of orders tell size from strain or disorder.** When Fit Peaks in a Window fits three or
   more orders of one spacing, a line under the table gives the Williamson–Hall strain or the paracrystal g with the
   coherent thickness L₀, or says that the size alone broadens them (User Manual 5.4; *Physics and Methods* 7.14).

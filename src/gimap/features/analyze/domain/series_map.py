@@ -57,6 +57,10 @@ class RowFacts:
     frame_time_s: Optional[float] = None
     incidence_deg: Optional[float] = None
     """The nominal αi of the frame (grazing incidence), or ``None``."""
+    yoneda: Optional[tuple] = None
+    """``(row, exit angle in °)`` of the frame's Yoneda band (GISAXS), or ``None``."""
+    held_rows: Optional[tuple] = None
+    """The edges of a horizontal cut held for every frame of the series, or ``None``."""
     file_time: str = ""
     """When the frame's file was last written (ISO, local time), or empty."""
     header_checks: tuple = ()

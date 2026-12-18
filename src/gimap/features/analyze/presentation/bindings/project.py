@@ -23,6 +23,7 @@ import numpy as np
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import RowLabel, settings_from_record, settings_record
+from ...application.series_drift import yoneda_drift
 from ...application.series_reproduction import spool_recipe
 from ..texts import message_text
 
@@ -34,7 +35,7 @@ MAP_UNREADABLE = "The Series map of the project could not be read: Build Map aga
 RECIPES_NOT_KEPT = ("The Series map was restored. Its reduction records exceeded the project size limit. "
                     "Build Map again to reproduce it.")
 _FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s",
-          "file_time", "incidence_deg", "header_checks")
+          "file_time", "incidence_deg", "header_checks", "yoneda", "held_rows")
 
 
 def _encoded(values) -> dict:
@@ -150,7 +151,12 @@ class ProjectMixin:
         self._clear_stages()
         self._show_series_map(keep_view=False)
         self._find_stages()
-        return [tr(RECIPES_NOT_KEPT)] if data.get("reduction_records_too_large") else []
+        notes = [tr(RECIPES_NOT_KEPT)] if data.get("reduction_records_too_large") else []
+        drift = yoneda_drift(self._series_map) if self._series_map is not None else None
+        if drift is not None:  # (as after Build Map)
+            template, values = drift.notice()
+            notes.append(trf(template, **values))
+        return notes
 
     def apply_project_state(self, data: dict) -> list[str]:
         """The frames and set-up of a project; returns notes (files or masks no longer there)."""
