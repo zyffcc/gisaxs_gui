@@ -63,7 +63,7 @@ def test_the_axis_of_a_map_names_the_quantity_on_it() -> None:
     series = SimpleNamespace(refs=((Path("/d/a.tif"), 0), (Path("/d/b.tif"), 3)), time_from="header", built_with=built)
     axis = frame_axis(series, [30.0, 50.0], source="name_axis")
     assert axis.column == "Temperature (°C)" and axis.line == "from the file names, 2 of 2 rows"
-    assert axis.values == {frame_key("/d/a.tif", 0): 30.0, frame_key("/d/b.tif", 3): 50.0}
+    assert axis.values == {frame_key(Path("/d/a.tif"), 0): 30.0, frame_key(Path("/d/b.tif"), 3): 50.0}  # (Paths: on Windows \d\a.tif)
     logged = frame_axis(series, [300.0, 320.0], source="log")  # the log's column, not the names' (both recorded)
     assert logged.column == "T_sample (K)" and logged.line == "logged in run.fio, 2 of 2 rows"
     assert frame_axis(series, [np.nan, np.nan], source="name_axis") is None
