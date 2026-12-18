@@ -1,0 +1,145 @@
+"""The reflections of the phases shown, in Fit Peaks in a Window (User Manual 5.4; Physics and Methods 7.14).
+
+Lines: the powder rings |q| of every phase shown (the Phases window) that fall inside the window, each drawn; the
+``(hkl)`` labels only where they do not crowd — strongest first (|F|²·m relative to the strongest ring of its phase),
+at least ``LABEL_GAP`` of the window apart, at most ``MAX_LABELS``.
+
+Assignment: each significant fitted peak goes to the nearest of these reflections within
+δ = max(3 σ(q₀), FWHM/2) (``domain/crystal/assignment``, eq. 7.42, the rule of Run Automatic Analysis), with the FWHM as
+observed (the peak's own and the footprint's), so that a peak fitted convolved with the footprint keeps its window.
+The others within δ are listed too: the assignment is the nearest, not a proof. The match uses |q| only; on a χ sector
+a reflection of another direction can lie at the same |q|. A cut along qy gets none: the powder rings are not its axis.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Any, Optional, Sequence
+
+from ..domain.crystal.assignment import assign
+from ..domain.peak_window import NOT_SIGNIFICANT
+from .indexing import ASSIGNMENT_RULE, PhaseOverlay, candidates
+
+LABEL_GAP = 0.06
+"""Fraction of the window width two labelled reflections are at least apart."""
+MAX_LABELS = 12
+BY_Q_ONLY = "matched by |q| only: check χ on the q map"
+"""Said on a χ sector, where a reflection of another direction can lie at the same |q|."""
+
+
+@dataclass(frozen=True)
+class ReflectionLine:
+    phase: str
+    label: str
+    q: float
+    color: str
+    relative: float
+    """|F|²·m relative to the strongest ring of its phase (1: the strongest)."""
+    labelled: bool = False
+
+    @property
+    def d(self) -> float:
+        return 2.0 * math.pi / self.q
+
+
+def _shown(overlays: Sequence[PhaseOverlay]) -> list[PhaseOverlay]:
+    return [overlay for overlay in overlays if overlay.spec.visible and overlay.rings]
+
+
+def reflection_lines(overlays: Sequence[PhaseOverlay], window: tuple[float, float], *,
+                     labels: bool = True) -> tuple[ReflectionLine, ...]:
+    """The rings of the phases shown inside ``window``, in q order; ``labels``: whether any is labelled."""
+    low, high = sorted(float(value) for value in window)
+    lines = []
+    for overlay in _shown(overlays):
+        strongest = max((ring.intensity for ring in overlay.rings), default=0.0) or 1.0
+        lines += [ReflectionLine(overlay.spec.name, ring.label, float(ring.q), overlay.spec.color,
+                                 float(ring.intensity) / strongest)
+                  for ring in overlay.rings if low <= ring.q <= high]
+    if not labels or not lines:
+        return tuple(sorted(lines, key=lambda line: line.q))
+    gap, chosen = LABEL_GAP * (high - low), []
+    for line in sorted(lines, key=lambda line: (-line.relative, line.q)):
+        if len(chosen) >= MAX_LABELS:
+            break
+        if all(abs(line.q - other.q) >= gap for other in chosen):
+            chosen.append(line)
+    named = {id(line) for line in chosen}
+    return tuple(sorted((ReflectionLine(**{**vars(line), "labelled": id(line) in named}) for line in lines),
+                        key=lambda line: line.q))
+
+
+def _observed_width(row) -> float:
+    fwhm, broadening = getattr(row, "fwhm", math.nan), getattr(row, "broadening", 0.0) or 0.0
+    if fwhm is None or not math.isfinite(fwhm) or fwhm <= 0:
+        return math.nan
+    return math.hypot(fwhm, broadening)
+
+
+def assign_window(rows: Sequence[Any], overlays: Sequence[PhaseOverlay], *, lateral: bool = False,
+                  sector: bool = False) -> dict[str, Any]:
+    """``{"phases", "rule", "matched_by", "peaks"}`` for the fitted ``rows`` (``PeakRow``): per peak its assignment
+    (``Assignment.record`` + ``peak``, ``tentative``) or ``None`` when it is not significant; ``{}`` when no phase is
+    shown or the curve is a cut along qy."""
+    shown = _shown(overlays)
+    if lateral or not shown:
+        return {}
+    found = candidates(shown)
+    loose = {overlay.spec.name for overlay in shown if overlay.spec.positions_only}
+    peaks: list[Optional[dict]] = []
+    for row in rows:
+        if NOT_SIGNIFICANT in (row.note or "") or row.q is None or not math.isfinite(row.q):
+            peaks.append(None)
+            continue
+        error = row.q_err if row.q_err is not None and math.isfinite(row.q_err) else math.nan  # none: δ = FWHM/2
+        item = assign(float(row.q), float(error), _observed_width(row), found)
+        peaks.append({"peak": int(row.number), **item.record(),
+                      "tentative": bool(item.match is not None and item.match.phase in loose)})
+    return {"phases": [overlay.spec.record() for overlay in shown], "rule": ASSIGNMENT_RULE,
+            "matched_by": BY_Q_ONLY if sector else "|q|", "peaks": peaks}
+
+
+def reflection_cell(record: Optional[dict]) -> str:
+    """The table cell: ``PbI2 (001)``, `` ?`` when tentative, `` (+n)`` for the others within δ; ``—`` none within
+    δ; empty for a peak that is not significant."""
+    if record is None:
+        return ""
+    if not record.get("assigned"):
+        return "—"
+    text = f"{record['phase']} ({record['hkl']})"
+    if record.get("tentative"):
+        text += " ?"
+    others = len(record.get("alternatives") or [])
+    return text + (f" (+{others})" if others else "")
+
+
+def _signed(value: Optional[float]) -> str:
+    return "—" if value is None or not math.isfinite(value) else f"{value:+.4f}"
+
+
+def reflection_comments(reflections: dict[str, Any]) -> list[str]:
+    """The ``#`` lines of the saved table (empty without phases)."""
+    if not reflections:
+        return []
+    names = ", ".join(phase["name"] for phase in reflections.get("phases", []))
+    lines = [f"reflections of the phases shown ({names}): {reflections['rule']}, {reflections['matched_by']}"]
+    for number, record in enumerate(reflections.get("peaks", []), start=1):
+        if record is None:
+            lines.append(f"peak {number}: not significant, not assigned")
+            continue
+        if not record["assigned"]:
+            lines.append(f"peak {number}: no reflection within delta = {record['tolerance']:.4f} 1/A")
+            continue
+        line = (f"peak {number}: {record['phase']} ({record['hkl']}), q - q_hkl = {_signed(record['delta_q'])} 1/A, "
+                f"delta = {record['tolerance']:.4f} 1/A")
+        if record.get("tentative"):
+            line += ", tentative (the phase gives positions only)"
+        others = "; ".join(f"{item['phase']} ({item['hkl']}), q - q_hkl = {_signed(item['delta_q'])} 1/A"
+                           for item in record.get("alternatives") or [])
+        lines.append(line + (f"; also within delta: {others}" if others else ""))
+    return lines
+
+
+__all__ = ["BY_Q_ONLY", "LABEL_GAP", "MAX_LABELS", "ReflectionLine", "assign_window", "reflection_cell",
+           "reflection_comments", "reflection_lines"]

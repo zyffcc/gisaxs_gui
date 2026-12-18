@@ -60,6 +60,8 @@ ORIENTATIONS = (POWDER, PLANE, AXIS)
 PHASE_COLORS = ("#f97316", "#22d3ee", "#a3e635", "#f472b6", "#facc15", "#c084fc", "#38bdf8", "#fb7185")
 """Marker colours of the phases in order (data colours, readable on the light and dark image backgrounds)."""
 DEFAULT_Q_MAX = 3.0
+ASSIGNMENT_RULE = "nearest reflection within max(3 σ(q0), FWHM/2)"
+"""The rule of ``assign_peaks`` and Fit Peaks in a Window, as records state it (Physics and Methods eq. 7.42)."""
 CIF_COMPOSITION = "Expanded sites per cell: {sites}. CIF sum formula: {formula}. Z = {z}."
 ARC_POINTS = 181
 
@@ -420,7 +422,7 @@ def assign_peaks(peaks: Sequence[dict], specs: Sequence[PhaseSpec], q_max: Optio
         assignments.append(record)
     return {
         "phases": [spec.record() for spec in visible],
-        "rule": "nearest reflection within max(3 σ(q0), FWHM/2)",
+        "rule": ASSIGNMENT_RULE,
         "q_axis": _assignment_axis(geometry, transmission),
         "assignments": assignments,
         "unassigned_q": [item["q"] for item in assignments if not item["assigned"]],
@@ -450,7 +452,8 @@ def with_color(spec: PhaseSpec, index: int) -> PhaseSpec:
 
 
 __all__ = [
-    "AXIS", "DEFAULT_Q_MAX", "IndexingSettings", "Marker", "ORIENTATIONS", "PHASE_COLORS", "PLANE", "POWDER",
+    "ASSIGNMENT_RULE", "AXIS", "DEFAULT_Q_MAX", "IndexingSettings", "Marker", "ORIENTATIONS", "PHASE_COLORS", "PLANE",
+    "POWDER",
     "SYMMETRY_TEMPLATES", "SYMMETRY_TEXTS",
     "PhaseOverlay", "PhaseSpec", "assign_peaks", "candidates", "detector_positions", "film_critical_angle",
     "indexing_record", "overlays", "phase_from_cif", "phase_overlay", "q_y_of", "table_rows", "with_color",

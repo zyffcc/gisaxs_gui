@@ -210,4 +210,22 @@ PEAK_WINDOW_ZH = {
         "它的关联长度 2π/FWHM ≈ {length} nm 不是晶粒尺寸。",
     "The peak (FWHM {fwhm} Å⁻¹) is not broader than the instrumental width {width} Å⁻¹, so its size cannot be "
     "resolved.": "这个峰（FWHM {fwhm} Å⁻¹）不比仪器展宽 {width} Å⁻¹ 更宽，无法分辨其尺寸。",
+    "Reflection": "衍射指认",
+    "{phase} ({hkl}): q = {q} Å⁻¹, d = {d} Å": "{phase} ({hkl})：q = {q} Å⁻¹，d = {d} Å",
+    "{phase} ({hkl}) at q = {q_hkl} Å⁻¹: the peak lies {delta} Å⁻¹ from it (d {relative} %), within "
+    "δ = {tolerance} Å⁻¹ = max(3σ(q), FWHM/2).":
+        "{phase} ({hkl}) 位于 q = {q_hkl} Å⁻¹：峰与它相差 {delta} Å⁻¹（d 相差 {relative} %），在 "
+        "δ = {tolerance} Å⁻¹ = max(3σ(q), FWHM/2) 之内。",
+    "Also within δ: {items}.": "δ 之内还有：{items}。",
+    "Tentative (?): this phase gives positions only, without extinctions or intensities.":
+        "待定（?）：这个物相只给出位置，没有消光和强度。",
+    "No reflection of the phases shown within δ = {tolerance} Å⁻¹ = max(3σ(q), FWHM/2).":
+        "在 δ = {tolerance} Å⁻¹ = max(3σ(q), FWHM/2) 之内没有所显示物相的衍射。",
+    "The nearest reflection, not a proof: check the other peaks of the phase.":
+        "这是最近的衍射，不是证明：请核对该物相的其他峰。",
+    "The nearest reflection of the phases shown (Phases) within δ = max(3σ(q), FWHM/2), the rule of Run "
+    "Automatic Analysis. ?: tentative; (+n): n more reflections within δ.":
+        "所显示物相（物相窗口）在 δ = max(3σ(q), FWHM/2) 之内最近的衍射，与“运行自动分析”的规则相同。"
+        "?：待定；(+n)：δ 之内另有 n 个衍射。",
+    "Matched by |q| only: check χ on the q map.": "只按 |q| 匹配：请在 q 图上核对 χ。",
 }

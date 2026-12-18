@@ -10,7 +10,9 @@ from src.gimap.app.presentation.components import AdvancedSection
 from src.gimap.app.presentation.components.curve_plot import CurvePlot
 from src.gimap.app.presentation.i18n import DATA_VALUES
 
-PEAK_COLUMNS = ("Peak", "q (Å⁻¹)", "d (Å)", "FWHM (Å⁻¹)", "Area", "L (nm)", "Note")
+PEAK_COLUMNS = ("Peak", "q (Å⁻¹)", "d (Å)", "FWHM (Å⁻¹)", "Area", "L (nm)", "Reflection", "Note")
+REFLECTION_COLUMN = PEAK_COLUMNS.index("Reflection")
+"""Shown while the Phases window shows phases (``peak_window_reflections``)."""
 PEAK_SHAPES = (("Pseudo-Voigt", "pseudo_voigt"), ("Gaussian", "gaussian"), ("Lorentzian", "lorentzian"))
 HALO_CHOICES = (("None", "none"), ("Broad Gaussian", "gaussian"), ("Measured amorphous curve", "reference"))
 
@@ -95,6 +97,7 @@ class PeakWindowView:
         self.peak_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.peak_table.horizontalHeader().setSectionResizeMode(len(PEAK_COLUMNS) - 1, QHeaderView.Stretch)
         self.peak_table.setWordWrap(True)  # the Note column: its whole text, wrapped
+        self.peak_table.setColumnHidden(REFLECTION_COLUMN, True)
         self.peak_table.setMinimumHeight(110)
         right.addWidget(self.peak_table, 2)
         self.details_label = QLabel(self)

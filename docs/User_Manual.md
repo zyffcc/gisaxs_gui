@@ -2236,6 +2236,16 @@ without the instrument's width along qy). A cut along qy holds the in-plane spac
 1:√3:2; standing lamellae and lying cylinders both give 1:2:3 (lying cylinders also have peaks off the Yoneda band);
 lamellae parallel to the substrate give none along qy (their peaks lie along qz).
 
+While the **Phases** window shows phases (section 5.9), their rings inside the window are dotted lines in each
+phase's colour, the strongest labelled with their (hkl) (fewer where labels would crowd; **hkl labels** off leaves
+them out); hover a line for its hkl, q and d. After **Fit** the table has a **Reflection** column: the nearest
+reflection within δ = max(3σ(q), FWHM/2), the rule of Run Automatic Analysis, such as *PbI₂ (001)*. **?** marks a phase
+known only by its reflection positions, **(+n)** that n more reflections lie within δ (the tooltip lists them with
+q − q_hkl and the difference in d), and — that none does; a peak that is not significant gets none. It is the nearest
+reflection, not a proof: check the other peaks of the phase. The match uses |q| only, so on a χ sector check on the
+q map that the reflection lies in that direction. The saved table lists the assignments in its `#` lines and its
+record. A cut along qy (GISAXS) gets none.
+
 With a halo, the window gives the **apparent crystallinity** Xc = C/(C + H), C and H the areas of the peaks and of
 the halo inside the window, with its error. It is one-dimensional, from this curve, and not corrected for
 orientation: compare it only between curves measured and cut alike, such as the frames of one crystallisation.
@@ -3372,7 +3382,8 @@ What is drawn:
   (q, χ) on the **Cake**; the dot grows with m·|F|², hollow dots are in the missing wedge (not seen by the detector)
   or in the reflected channel; hover a dot for its hkl, d, q∥, qz and χ;
 - a powder phase: arcs of its rings on the q map and the detector, lines on the cake;
-- every phase: a dashed line at each ring on **I(q)**, labelled for the strongest.
+- every phase: a dashed line at each ring on **I(q)**, labelled for the strongest; **Fit Peaks in a Window**
+  (section 5.4) draws them in its window and names the reflection each fitted peak lies on.
 
 ![Phases on the q map and I(q): tetragonal MAPbI₃ with (110) parallel to the substrate, and PbI₂ (public P08 frame)](manual_images/en/07a_phases_overlay.png)
 

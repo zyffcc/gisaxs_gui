@@ -48,6 +48,7 @@ from .peak_window_footprint import (
 from .ports import CurveWriter
 from ....shared.mesophase_text import IN_PLANE, structure_text
 from .standard_curves import read_standard_curve
+from .window_reflections import reflection_comments
 
 HALO_MIN_FWHM = 0.25
 """Å⁻¹: the narrowest Gaussian halo (an amorphous halo of a polymer or a glass is about 0.3–0.6 Å⁻¹ wide)."""
@@ -99,6 +100,8 @@ class WindowCurve:
     not confined near the sample plane): refraction in the film moves their q_z."""
     critical_angle_deg: float = 0.0
     """The film's critical angle the q_z of the curve is corrected with (0: the q_z in vacuum)."""
+    sector: bool = False
+    """A χ sector or region (not the full ring): a reflection matched by |q| may lie in another direction."""
 
 
 REFRACTION_NOTE = ("q is not corrected for refraction in the film: at αi = {angle}° a critical angle up to {critical}° "
@@ -164,10 +167,12 @@ def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
                 continue
             q = q_from_two_theta(q, analysis.geometry.wavelength_angstrom)
         sigma = None if curve.sigma is None else np.asarray(curve.sigma, dtype=float)
-        normal = reduction.kind == GIWAXS and not near_sample_plane((curve.region or {}).get("chi_deg"))
+        region = curve.region or {}
+        chi = region.get("chi_deg")
+        normal = reduction.kind == GIWAXS and not near_sample_plane(chi)
         curves.append(WindowCurve(curve.key, str(curve.title), q, np.asarray(curve.intensity, dtype=float), sigma,
                                   source, **known, lateral=lateral, grazing=reduction.kind in (GISAXS, GIWAXS),
-                                  along_normal=normal))
+                                  along_normal=normal, sector=bool(chi) and region.get("sector") != "full"))
     return curves
 
 
@@ -329,6 +334,9 @@ class WindowResult:
     that its FWHM is its own."""
     refraction: dict = field(default_factory=dict)
     """``refraction_record``: whether q_z is the one inside the film, or how far refraction can move it."""
+    reflections: dict = field(default_factory=dict)
+    """``window_reflections.assign_window``: the reflection of the phases shown each peak lies on (empty: no phase
+    shown, or a cut along qy)."""
 
     @property
     def refraction_note(self) -> str:
@@ -376,6 +384,8 @@ class WindowResult:
             record["footprint"] = self.footprint
         if self.refraction:
             record["refraction"] = self.refraction
+        if self.reflections:
+            record["reflections"] = self.reflections
         if self.structure_said:
             record["structure"] = {**self.structure.record(), **({"note": IN_PLANE} if self.lateral else {})}
         if self.lateral:
@@ -546,7 +556,7 @@ def table_comments(result: WindowResult) -> list[str]:
             lines.append(IN_PLANE)
     if result.lateral:
         lines.append("L (nm): the lateral coherence length 2πK/FWHM along qy")
-    return lines
+    return lines + reflection_comments(result.reflections)
 
 
 def write_window_table(writer: CurveWriter, result: WindowResult, path: Path) -> Path:

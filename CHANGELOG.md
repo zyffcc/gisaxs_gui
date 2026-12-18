@@ -36,6 +36,11 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   and λ = 1 Å up to 4.1 % at q = 0.43 Å⁻¹, the bound for αc up to 0.25°), with where to set αc. The in-plane sector says nothing. The saved table,
   its record and Batch Export say the same; the rule is that of Run Automatic Analysis (User Manual 5.4; *Physics and
   Methods* 2.6).
+- **Fit Peaks in a Window names the reflection each peak lies on.** While the Phases window shows phases, their rings
+  inside the window are drawn in each phase's colour with their (hkl), and after Fit a **Reflection** column gives the
+  nearest reflection within δ = max(3σ(q), FWHM/2), the rule of Run Automatic Analysis: **?** for a phase known only
+  by its positions, **(+n)** when n more lie within δ, — when none does. On a χ sector the match is by |q| only, as the
+  tooltip says. The saved table and its record list the assignments (User Manual 5.4; *Physics and Methods* 7.10).
 - **A sum of frames is normalised to the level of one frame with a flux monitor too.** With **Exposure t_exp** and
   a header **Monitor M** both on, the monitor is a rate (a flux, a ring current), and a sum of N frames is now divided
   by its dose Σ t·M rather than by the sum of the exposures times the sum of the monitors, which made it N times

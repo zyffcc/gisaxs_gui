@@ -4,6 +4,7 @@ with d, Scherrer sizes and the apparent crystallinity; the setup can go on to Ba
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from pathlib import Path
 from typing import Optional
 
@@ -43,9 +44,11 @@ from ..application.peak_window import (
     XC_SATURATED,
     saturated_pixels,
 )
+from ..application.window_reflections import assign_window, reflection_cell, reflection_lines
 from .peak_orders_text import orders_line
+from .peak_window_reflections import COLUMN_TIP, draw_reflection_lines, reflection_tip
 from .texts import curve_title, message_text
-from .views.peak_window_view import PeakWindowView
+from .views.peak_window_view import REFLECTION_COLUMN, PeakWindowView
 
 PEAKS_NONE = "No peaks yet: Find Peaks, or click the plot."
 PEAKS_LIST = "{count} peaks at q = {values} Å⁻¹"
@@ -130,6 +133,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         self._added: list[float] = []
         """Starting peaks the person put (clicked, or a line dragged): Find Peaks keeps them."""
         self._lines: list = []
+        self._reflection_lines: list = []
         self._amorphous: Optional[AmorphousCurve] = None
         self._result = None
         self._feedback = ("", {})
@@ -404,7 +408,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
             self._clear_result("")
             self._say(FAILED, reason=message_text(result.fit.message))
             return
-        self._result = result
+        self._result = self._with_reflections(result)
         self.save_button.setEnabled(True)
         self.batch_button.setEnabled(True)
         self._say(FITTED)
@@ -416,6 +420,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         self.save_button.setEnabled(False)
         self.batch_button.setEnabled(False)
         self.peak_table.setRowCount(0)
+        self.peak_table.setColumnHidden(REFLECTION_COLUMN, True)
         self.crystallinity_label.hide()
         self.details_label.clear()
         self.residual_plot.set_curves([])
@@ -424,6 +429,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
     def _show_result(self) -> None:
         result = self._result
         fit = result.fit
+        reflected = result.reflections.get("peaks", [])
         self.peak_table.setRowCount(len(result.rows))
         for index, row in enumerate(result.rows):
             if row.size_nm is None:
@@ -436,18 +442,26 @@ class PeakWindowDialog(QDialog, PeakWindowView):
                      if row.size_nm is None or (part != NO_INSTRUMENT and not part.endswith(RANGE_SUFFIX))]
             parts = [*row.note.split("; "), *sizes]  # (a lower bound without the instrument: said by "≥")
             note = "; ".join(message_text(part) for part in parts if part)
+            assigned = reflected[index] if index < len(reflected) else None
             cells = (str(row.number), _with_error(row.q, row.q_err, compact=True),
                      _with_error(row.d, row.d_err, compact=True), _with_error(row.fwhm, row.fwhm_err, compact=True),
-                     _with_error(row.area, row.area_err), size, note)
+                     _with_error(row.area, row.area_err), size, reflection_cell(assigned), note)
             for column, text in enumerate(cells):
                 item = QTableWidgetItem(text)
                 if column == 5 and (row.size_note or row.size_lower_bound):
                     said = [tr(LOWER_BOUND)] if row.size_lower_bound else []
                     item.setToolTip("\n".join(said + [message_text(part) for part in row.size_note.split("; ")
                                                        if part and part != NO_INSTRUMENT]))
-                if column == 6:
+                if column == REFLECTION_COLUMN:
+                    item.setToolTip(reflection_tip(assigned, result.reflections.get("matched_by", "")))
+                if column == REFLECTION_COLUMN + 1:
                     item.setToolTip(note)
                 self.peak_table.setItem(index, column, item)
+        self.peak_table.setColumnHidden(REFLECTION_COLUMN, not result.reflections)
+        header = self.peak_table.horizontalHeaderItem(REFLECTION_COLUMN)
+        if header is not None:
+            header.setText(tr("Reflection"))
+            header.setToolTip(tr(COLUMN_TIP))
         self.peak_table.resizeRowsToContents()  # the notes wrap in their column
         if result.lateral:
             self.crystallinity_label.hide()
@@ -538,9 +552,10 @@ class PeakWindowDialog(QDialog, PeakWindowView):
     def _draw_lines(self) -> None:
         import pyqtgraph as pg
 
-        for line in self._lines:
+        for line in self._lines + self._reflection_lines:
             self.fit_plot.plot.removeItem(line)
         self._lines = []
+        self._reflection_lines = draw_reflection_lines(self.fit_plot.plot, self._phase_lines())
         fitted = self._result.fit.peaks if self._result is not None else ()
         for index, seed in enumerate(self._seeds):
             colour = PEAK_COLOURS[index % len(PEAK_COLOURS)]
@@ -553,6 +568,36 @@ class PeakWindowDialog(QDialog, PeakWindowView):
             line.sigClicked.connect(self._line_clicked)
             self.fit_plot.plot.addItem(line, ignoreBounds=True)
             self._lines.append(line)
+
+    # -- the phases shown (Phases window) ------------------------------------------------------------------------
+
+    def _overlays(self):
+        """The visible phases of the frame shown, or ``()`` (none, a GISAXS frame, a cut along qy)."""
+        curve = self._curve()
+        if curve is None or curve.lateral or not hasattr(self._page, "indexing_overlays"):
+            return ()
+        return self._page.indexing_overlays()
+
+    def _phase_lines(self):
+        overlays = self._overlays()
+        if not overlays:
+            return ()
+        labels = self._page.indexing.settings.label_fraction > 0
+        return reflection_lines(overlays, self._window(), labels=labels)
+
+    def _with_reflections(self, result):
+        """``result`` with the reflection of the phases shown each peak lies on."""
+        curve = self._curve()
+        return replace(result, reflections=assign_window(
+            result.rows, self._overlays(), lateral=bool(curve is not None and curve.lateral),
+            sector=bool(curve is not None and curve.sector)))
+
+    def phases_changed(self) -> None:
+        """The Phases window changed the phases or their settings: lines and assignments again."""
+        if self._result is not None:
+            self._result = self._with_reflections(self._result)
+            self._show_result()
+        self._draw_lines()
 
     # -- texts ------------------------------------------------------------------------------------------------
 

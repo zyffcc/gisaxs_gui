@@ -96,6 +96,9 @@ class IndexingMixin:
         self._sync_reflections()
         if self._indexing_panel is not None:
             self._indexing_panel.refresh()
+        window = getattr(self, "_peak_window_dialog", None)  # Fit Peaks in a Window: its lines and Reflection column
+        if window is not None and window.isVisible():
+            window.phases_changed()
 
     def _dispose_indexing(self) -> None:
         if self._indexing_panel is not None:

@@ -2531,6 +2531,11 @@ lists the nearest and alternative reflections, marks ambiguous assignments and l
 peaks. The JSON records the q axis, match tolerance, Δq, Δq/σ(q_0), Δd/d and alternatives. A match to a phase
 known only by its reflection positions is also marked tentative.
 
+**Fit Peaks in a Window** (7.14) applies (7.42) to each fitted peak whose area is at least 3 × its error, with
+σ(c_k) and the FWHM as observed: √(w_k² + w_b²) when the peak is fitted convolved with the footprint (w_b the
+Gaussian FWHM the footprint and the instrument add at c_k), so that removing them does not narrow δ. The match uses |q| only; on a χ sector a
+reflection of another direction at the same |q| can match. A cut along qy gets no assignment.
+
 Validation (tested). The first nine LaB₆ rings (Pm3̄m, a = 4.1569 Å) fall on their d-spacings to 10⁻⁴ Å and on
 GIMaP's LaB₆ calibrant lines (3.1) to 10⁻⁶ Å⁻¹. In MAPbI₃ (I4/mcm, from a CIF with its 32 operations) 111, 101, 100,
 001, 113 and 301 are absent by (7.34). On the public P08 frame the peaks at 0.8989, 0.9972, 1.4091, 1.9902 and
