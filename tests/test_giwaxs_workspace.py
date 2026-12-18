@@ -17,14 +17,22 @@ from tests.test_assistant_calibration import CENTER, DISTANCE_M, PIXEL, SHAPE, W
 GEOMETRY = DetectorGeometry(PIXEL, PIXEL, DISTANCE_M, CENTER[0], CENTER[1], WAVELENGTH, 0.2)
 
 
+def _met(condition) -> bool:
+    """The condition, with a state that is not there yet (``None`` while a task replaces it) as not met."""
+    try:
+        return bool(condition())
+    except AttributeError:
+        return False
+
+
 def _settle(page, condition=lambda: True, timeout_s: float = 60.0) -> None:
     deadline = time.monotonic() + timeout_s
     while True:
         page.tasks.wait(0.2)
         _app().processEvents()
-        if condition() or time.monotonic() > deadline:
+        if _met(condition) or time.monotonic() > deadline:
             break
-    assert condition()
+    assert condition()  # (a state still missing at the end raises its own error)
 
 
 @pytest.fixture
