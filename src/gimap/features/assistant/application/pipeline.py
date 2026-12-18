@@ -53,14 +53,8 @@ from .pipeline_rows import ring_row as _ring_row
 from .giwaxs_checks import (ABSORPTION_HINT, ABSORPTION_ITEM, PEAK_EDGE_HINT, PEAK_EDGE_ITEM, REFRACTION_ITEM,
                             REFRACTION_OPTION, SATURATION_HINT, SATURATION_ITEM, absorption_check, peak_edge_checks,
                             refraction_check, refraction_hint, saturation_check, saturation_decision)
-from .ring_frames import (
-    TRANSMISSION_ATTENTION,
-    TRANSMISSION_DECISION,
-    TRANSMISSION_HINT,
-    TRANSMISSION_ITEM,
-    TRANSMISSION_WHY,
-    transmission_rings,
-)
+from .ring_frames import transmission_rings
+from .transmission_procedure import TRANSMISSION, TransmissionProcedureMixin
 from .run_record import exact_calibration
 from .tools import ToolCatalog, clean, results_payload
 
@@ -70,6 +64,9 @@ SERIES_FRACTION = 5
 """A default sum never covers more than the last fifth of a series: a short series is not summed whole and
 called its final state (of ten frames the last two are summed, of fewer than ten the last one alone)."""
 TECHNIQUES = ("gisaxs", "giwaxs")
+DETECTABLE = (*TECHNIQUES, TRANSMISSION)
+"""What Analyze's Auto can take a frame as, and the mode a person can choose there (SAXS: ``transmission``)."""
+TECHNIQUE_WORDS = {"gisaxs": "GISAXS", "giwaxs": "GIWAXS", TRANSMISSION: "SAXS (transmission)"}
 FORCED = "forced: the technique was given (--technique, technique=)"
 DETECTED = "detected: GIMaP's Auto detection classified the frame once the geometry was applied"
 CHOSEN = "the mode chosen in Analyze"
@@ -212,7 +209,7 @@ class _Run:
     """Why the run failed (the frame changed, the peak search broke); ``None`` otherwise."""
 
 
-class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin):
+class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin, TransmissionProcedureMixin):
     def __init__(
         self,
         catalog: ToolCatalog,
@@ -400,28 +397,28 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         kind = status.get("measurement")
         technique, why = self._technique(status)
         self._incidence_worded_for(technique)
-        self._decide("technique", technique.upper(), why)
+        named = TECHNIQUE_WORDS[technique]
+        self._decide("technique", named, why)
         if kind != technique:
             if self._call("set_measurement_mode", {"mode": technique}) is None:
                 self._attention(
-                    "measurement", f"GIMaP reduces this frame as {kind} and could not switch to {technique.upper()}.",
+                    "measurement", f"GIMaP reduces this frame as {kind} and could not switch to {named}.",
                     None, "Check the frame in the GUI.",
                 )
                 return self._report()
-            self._decide("measurement", f"switched from {kind or 'no reduction'} to {technique.upper()}",
+            self._decide("measurement", f"switched from {kind or 'no reduction'} to {named}",
                          SWITCHED if why == DEFAULT else why)
         self._procedure = technique
-        known_incidence = self._incidence is not None or (status.get("header") or {}).get("incidence_deg") is not None
-        rings = transmission_rings(self.catalog.workbench, status, known_incidence) if (
-            technique == "gisaxs" and why == DETECTED) else None
-        known_peak_distance(self, "transmission" if rings else technique)
-        if rings:  # a calibrant in transmission: the cuts are written, no particle model is fitted
-            self._transmission_frame = rings
-            self._decide(TRANSMISSION_ITEM, TRANSMISSION_DECISION.format(rings=rings), TRANSMISSION_WHY.format(rings=rings))
-            self._attention(TRANSMISSION_ITEM, TRANSMISSION_ATTENTION.format(rings=rings), "technique", TRANSMISSION_HINT)
-        elif technique == "giwaxs":
+        known_peak_distance(self, technique)
+        if technique == TRANSMISSION:
+            known_incidence = self._incidence is not None or (status.get("header") or {}).get("incidence_deg") is not None
+            rings = transmission_rings(self.catalog.workbench, status, known_incidence) if why == DETECTED else None
+            self._analyse_transmission(rings)
+        elif technique == "gisaxs":
+            self._analyse_gisaxs()
+        else:
             choose_frame_angles(self)
-        self._analyse_gisaxs() if technique == "gisaxs" else self._analyse()
+            self._analyse()
         self._run.ok = True
         report = self._report()
         if initial is not None:
@@ -434,12 +431,10 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         """The procedure to run and why: the technique given, the mode chosen in Analyze, what Auto detected
         (``follow_detection``) or GIWAXS — flagged when Auto was to be followed but could not classify the frame."""
         options, mode, kind = self.options, status.get("mode"), status.get("measurement")
-        if kind == "transmission":  # Analyze's Auto took a calibrant in transmission: its procedure is the GISAXS
-            kind = "gisaxs"         # one, which then finds the complete rings and fits no particle model
-        detected = kind if kind in TECHNIQUES and mode not in TECHNIQUES else None
+        detected = kind if kind in DETECTABLE and mode not in DETECTABLE else None
         if options.technique:
             return options.technique, DETECTED if options.follow_detection and detected == options.technique else FORCED
-        if mode in TECHNIQUES:
+        if mode in DETECTABLE:  # SAXS chosen in Analyze is "transmission"
             return mode, CHOSEN
         if not options.follow_detection:
             return "giwaxs", DEFAULT
@@ -633,6 +628,7 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
             "failed": run.failed,
             "procedure": "geometry" if self.options.stop_after_geometry else self._procedure,
             "gisaxs": self._gisaxs_report(),
+            "transmission": self._transmission_report(),
             "frame": self._start_path or status.get("path"),
             "measurement": status.get("measurement"),
             "frames": {"total": status.get("frames"), "first": status.get("frame"), "summed": status.get("summed_frames")},

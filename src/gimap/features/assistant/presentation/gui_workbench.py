@@ -163,6 +163,13 @@ class GuiWorkbench:
     def ring_frame(self) -> dict:
         return self._call(self._automation.ring_frame)
 
+    def model_free(self) -> dict:
+        return self._call(self._automation.model_free)
+
+    def mask_beam_stop(self) -> dict:
+        status = self._apply(lambda done: self._automation.mask_beam_stop(done))
+        return {**self._call(lambda: dict(self._automation.beam_stop_found)), "status": status}
+
     def set_phases(self, phases) -> dict:
         return self._call(self._automation.set_phases, list(phases))
 

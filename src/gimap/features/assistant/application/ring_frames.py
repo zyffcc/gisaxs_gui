@@ -1,9 +1,9 @@
 """A calibrant measured in transmission is not a GISAXS sample.
 
-Auto tells GISAXS from GIWAXS by the largest scattering angle, so a silver behenate frame at a SAXS distance is
-"GISAXS" and its rings would be fitted with particles for minutes. When nobody gave an incidence angle and the frame
-shows complete sharp rings about the direct beam (``analyze/domain/ring_frame.py``), the run says so and fits no
-particle model; a given αi or technique is the person's statement and is never second-guessed."""
+Analyze's Auto takes a frame without an incidence angle that shows complete sharp rings about the direct beam
+(``analyze/domain/ring_frame.py``) as transmission, and the run then gives the numbers of its I(q) without a model
+(``transmission_procedure``). It also says that the frame looks like a calibrant or powder, whose rings are not
+particles; a given αi or technique is the person's statement and is never second-guessed."""
 
 from __future__ import annotations
 
@@ -18,15 +18,14 @@ TRANSMISSION_WHY = (
 )
 TRANSMISSION_ATTENTION = (
     "This frame looks like a transmission measurement of a calibrant or powder ({rings} complete rings about the "
-    "beam centre, no incidence angle), not like a GISAXS sample: its cuts were written, but no particle model was "
-    "fitted."
+    "beam centre, no incidence angle): its I(q) was written, but numbers such as R_g describe particles, not the "
+    "rings of a calibrant."
 )
 TRANSMISSION_HINT = (
-    "If it is a calibrant, use it in Tools ▸ Geometry Calibration. If it is a sample measured in transmission, "
-    "choose SAXS above the image: Results then gives its numbers without a model. If it is a grazing-incidence "
-    "frame, give αi and run again."
+    "If it is a calibrant, use it in Tools ▸ Geometry Calibration. If it is a grazing-incidence frame, give αi and "
+    "run again."
 )
-NO_FIT = "the frame is a transmission frame of a calibrant or powder, not a GISAXS sample"
+NO_FIT = "the frame is a transmission frame of a calibrant or powder, not a sample of particles"
 
 
 def transmission_rings(workbench, status: Optional[dict], incidence_given: bool) -> Optional[int]:

@@ -34,7 +34,7 @@ from src.gimap.shared.detector_io.radiation import HC_KEV_ANGSTROM
 logger = logging.getLogger(__name__)
 SIDEBAR_COLLAPSED_KEY = "shell.sidebar_collapsed"
 START_CURVES = (".dat", ".csv")
-TASK_MODES = {"giwaxs": "GIWAXS", "gisaxs": "GISAXS"}
+TASK_MODES = {"giwaxs": "GIWAXS", "gisaxs": "GISAXS", "transmission": "SAXS"}
 
 
 def _automatic_outcome(report: dict) -> tuple[str, str]:

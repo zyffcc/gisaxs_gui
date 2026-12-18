@@ -103,6 +103,18 @@ class AnalysisWorkbench(Protocol):
         detector covers (a calibrant in transmission); nothing changes. Optional: without it the run does not look."""
         ...
 
+    def mask_beam_stop(self) -> dict:
+        """Find beam stop at its suggested threshold and exclude the shadow when the user mask is empty and the
+        shadow is not too large: ``applied``, ``reason`` (why not), ``threshold``, ``pixels``, ``share``, ``large``
+        and the ``status`` after it. Optional: without it a transmission run masks nothing."""
+        ...
+
+    def model_free(self) -> dict:
+        """Transmission (SAXS): ``rows`` of the numbers of the full-ring I(q) that need no particle model (``key``,
+        ``name``, ``mark`` ok/check/none/partial, ``text``, ``tip``, ``next``) and their ``record``; no rows and
+        ``why`` when there are none. Nothing changes. Optional: without it a transmission run gives no numbers."""
+        ...
+
     def set_phases(self, phases: list) -> dict:
         """Optional: the phases of Analyze's Phases window (CIF paths or ``{"cell", "orientation", "indices"}``)."""
         ...

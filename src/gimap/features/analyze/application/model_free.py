@@ -19,7 +19,8 @@ import numpy as np
 from ....shared.numbers import format_number
 from ..domain import TRANSMISSION
 from ..domain.giwaxs import q_from_two_theta
-from ....shared.mesophase_text import NEXT_STRUCTURE, SEPARATOR, WORDS, fill, structure_values
+from ....shared.mesophase_text import NEXT_STRUCTURE, structure_values
+from ....shared.model_free_words import INTENSITY_UNIT, row_words
 from ....shared.mesophase import CUBIC_NEEDS_FOUR
 from ..domain.model_free import (
     AT_BOUND,
@@ -69,7 +70,6 @@ INVARIANT_VALUE = ("{value} {unit}·Å⁻³ over the measured q = {low}–{high}
 INVARIANT_TIP = ("∫ I q² dq over the measured q; the ± is from counting statistics. It changes with the volume "
                  "fraction and contrast of the structures, and with any part of the curve left unmasked (the "
                  "beam-stop edge, a shadow).")
-INTENSITY_UNIT = "intensity units"
 
 NEXT_RISES = ("Check the beam-stop mask at low q. If the particles interfere, read the characteristic length, or use "
               "Send to Fitting and fit particles with a structure factor.")
@@ -238,17 +238,46 @@ def model_free_report(analysis) -> Optional[ModelFreeReport]:
 
 def row_text(row: Row, translate=lambda text: text) -> str:
     """The value of ``row`` in words (``translate``: the interface's translation of a template)."""
-    values = dict(row.values)
-    if "reason" in values:
-        values["reason"] = translate(values["reason"]).format(**row.reason_values)
-    if values.get("unit") == INTENSITY_UNIT:
-        values["unit"] = translate(INTENSITY_UNIT)
-    for key in WORDS:
+    return row_words(row.value, row.values, translate, row.reason_values, row.notes)
+
+
+def _short(row: Row) -> str:
+    """The value alone (``6.47 ± 0.03 nm``, ``3.6–4.1``), or the first words of a row without one (``not
+    determined``, ``none``, ``does not apply``): a table's cell, translated as it is."""
+    values = row.values
+    for key, unit in (("rg", " nm"), ("d", " nm"), ("p", ""), ("value", "")):
         if key in values:
-            values[key] = translate(values[key])
-    parts = [translate(row.value).format(**values)]
-    parts += [fill(template, note_values, translate) for template, note_values in row.notes]
-    return translate(SEPARATOR).join(parts)
+            return f"{values[key]}{unit}"
+    if "low" in values and "high" in values:
+        return f"{values['low']}–{values['high']}"
+    return row.value.split(":")[0]
+
+
+def _parts(row: Row) -> dict:
+    """What ``row_words`` needs to say ``row`` in another language."""
+    return {"template": row.value, "values": {key: str(value) for key, value in row.values.items()},
+            "reason_values": {key: str(value) for key, value in row.reason_values.items()},
+            "notes": [[template, {key: str(value) for key, value in values.items()}] for template, values in row.notes]}
+
+
+NOT_TRANSMISSION = "the frame is not reduced in transmission (SAXS)"
+TOO_FEW_POINTS = "the full-ring I(q) has fewer than 10 points"
+
+
+def model_free_summary(analysis) -> dict:
+    """The rows of ``model_free_report`` in words (English) for a run of the automatic analysis: ``rows`` (each
+    ``key``, ``name``, ``mark``, ``text``, ``short``, ``parts`` for ``row_words``, ``tip``, ``next``) and ``record``;
+    no rows and ``why`` when there are none."""
+    reduction = getattr(analysis, "reduction", None)
+    if reduction is None or reduction.kind != TRANSMISSION:
+        return {"rows": [], "why": NOT_TRANSMISSION}
+    report = model_free_report(analysis)
+    if report is None:
+        return {"rows": [], "why": TOO_FEW_POINTS}
+    rows = [{"key": row.key, "name": row.name, "mark": row.mark, "text": row_text(row), "short": _short(row),
+             "parts": _parts(row), "tip": row.tip.format(**row.tip_values) if row.tip else "", "next": row.next}
+            for row in report.rows]
+    return {"rows": rows, "record": report.record()}
 
 
 def write_model_free(report: ModelFreeReport, path: Path, header: Optional[dict] = None) -> Path:
@@ -264,5 +293,5 @@ def write_model_free(report: ModelFreeReport, path: Path, header: Optional[dict]
     return path
 
 
-__all__ = ["CHECK", "ModelFreeReport", "NONE", "OK", "PARTIAL", "Row", "curve_in_q", "intensity_unit",
-           "model_free_report", "row_text", "write_model_free"]
+__all__ = ["CHECK", "ModelFreeReport", "NONE", "NOT_TRANSMISSION", "OK", "PARTIAL", "Row", "TOO_FEW_POINTS",
+           "curve_in_q", "intensity_unit", "model_free_report", "model_free_summary", "row_text", "write_model_free"]

@@ -13,6 +13,23 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   Bragg peaks in the high-q range); a slope that still changes is given as a range. **Plots** shows the Guinier,
   log–log, I·q² and Porod (I·q⁴) views; **Save…** writes the numbers with the analysis record (User Manual 5.4; *Physics and
   Methods* 6.12).
+- **Run Automatic Analysis runs a SAXS frame as SAXS.** In **SAXS** mode, or when Auto takes a frame for transmission,
+  the run asks for no αi. When the mask is empty it traces the beam stop and its holder as **Find beam stop** does and
+  masks them (an unmasked stop gives a false rise or peak at the lowest q), then gives R_g, the Porod exponent, the
+  characteristic length and the invariant with a report (*SAXS — R_g = …*); the command line does the same
+  (`--technique saxs` forces it) and its `summary.md` tabulates these numbers per frame. A frame of a calibrant
+  (complete sharp rings) is a point to check: its numbers describe particles. The Start page's nanostructure card
+  links to it with **SAXS…** (User Manual 5.5 and 10.7; *Physics and Methods* 6.12).
+- **Find beam stop finds a small stop.** A stop and holder covering less than 5 % of the pixels searched around the
+  beam got no suggested threshold; the dark–lit split now uses an offset of 10⁻³ × their median intensity, and asks for
+  at least 20 dark pixels with a wholly dark 3 × 3 window, so that noise alone suggests none (User Manual 5.2;
+  *Physics and Methods* 4.5).
+- **The background's Scale shows the ratio Auto applies.** With **Auto** on, **Scale** is greyed and shows the ratio
+  used for the frame shown; its tooltip says that the sample's transmission is not included. Untick **Auto** to enter
+  a scale (User Manual 5.2).
+- **Smaller fixes in the window.** After a run with a calibration you chose, the Geometry step no longer reads
+  *Previous geometry · Run again*. The Geometry step of a SAXS frame gives no αi. Hints no longer show command-line
+  options such as `--calibration`, and the progress and notes of the crystal-orientation fit are translated.
 - **GIWAXS pole figures give the relative degree of crystallinity of a ring.** The pole-figure result, its CSV and
   the report of Run Automatic Analysis give rDoC, the integral of the ring's pole density (I − b) sin χ over χ and over
   its q band, so that a sharper peak does not read as more crystalline. Where the flat detector misses χ near the

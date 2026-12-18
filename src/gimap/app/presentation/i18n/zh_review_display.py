@@ -37,13 +37,6 @@ REVIEW_DISPLAY_ZH: dict[str, str] = {
     "shadowed below the sample horizon":
         "入射角未知，而这一帧有 {rings} 个与直射束同心的锐环，在探测器覆盖的每个方向上都有，正如粉末透射测量给出的那样；"
         "掠入射帧在样品地平线以下会被样品遮挡",
-    "This frame looks like a transmission measurement of a calibrant or powder ({rings} complete rings about the "
-    "beam centre, no incidence angle), not like a GISAXS sample: its cuts were written, but no particle model was "
-    "fitted.":
-        "这一帧看起来是标样或粉末的透射测量（围绕光束中心有 {rings} 个完整的环，没有入射角），不像 GISAXS 样品："
-        "切线已写出，但没有拟合颗粒模型。",
-    "the frame is a transmission frame of a calibrant or powder, not a GISAXS sample":
-        "这一帧是标样或粉末的透射帧，不是 GISAXS 样品",
     "{name} lies in another folder and was made for a detector of {shape} pixels, the frame has {frame_shape}: "
     "another experiment's calibration":
         "{name} 在另一个文件夹里，是为 {shape} 像素的探测器做的，而这一帧是 {frame_shape}：是别的实验的标定",

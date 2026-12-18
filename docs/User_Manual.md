@@ -538,7 +538,8 @@ that is still finishing may ask you to close the window again once it has stoppe
   *In-situ or batch series*, *Calibrate the detector*. Each opens the right place, with the mode
   chosen. The series card has two links of its own: **Open Folder…** (a folder of frames: one file per
   frame, or the module files of one scan) and **Open Files…** (chosen frames, or one NeXus/HDF5 file that
-  holds the whole series); both end on Analyze's Series tab.
+  holds the whole series); both end on Analyze's Series tab. The nanostructure card's **SAXS…** opens frames
+  measured through the sample in Analyze's SAXS mode (section 5).
 - **Or ask the AI**: describe your data and question, then **Ask the AI…** (chapter 10).
 
 ### 3.3 Steps and command bars
@@ -1528,9 +1529,10 @@ centre, each through at least 80 % of the directions the detector covers, or sca
 strongly as above it (at grazing incidence the sample shadows the lower half); the status line says so. An αi above 0
 always means grazing incidence in Auto. When the detector hardly covers what lies below the beam, the frame does not
 tell and Auto takes GISAXS: choose **SAXS** for a transmission frame of that kind (no notice then calls the mode
-wrong). When you select **SAXS**, or Auto takes the frame for SAXS, **Run Automatic Analysis** returns
-to the updated curves; it does not switch to the grazing-incidence procedure. Save the curves and analysis record with **Export Curves**. If the frame
-is a grazing-incidence one after all, choose GISAXS or GIWAXS and check αi.
+wrong). When you select **SAXS**, or Auto takes the frame for SAXS, **Run Automatic Analysis** runs the SAXS
+procedure (section 5.5): it asks for no αi and never switches to a grazing-incidence procedure. Save the curves and
+analysis record with **Export Curves**. If the frame is a grazing-incidence one after all, choose GISAXS or GIWAXS and
+check αi.
 
 The αi field shows the profile's αi until you type a value; a typed value is shown in orange and
 kept until you right-click it ▸ **Back to Profile αi** (section 4.1).
@@ -1798,7 +1800,7 @@ Choose a tool under **User mask**. **Exclude pixels** adds the selected area to 
 
 | To select | What to do |
 |---|---|
-| The beam stop and its holder | Choose **Find beam stop** (the first tool) and press **Preview mask**. GIMaP traces the dark area at the beam centre with a 2 px margin and shows it in red (in GISAXS and GIWAXS only above the sample horizon); **Darker than** shows the threshold it used, in the frame's units. Check the red area and press **Apply mask edit**: the stop becomes one polygon in the list, the same pixels in every frame. If the area is too large (the status line says so above 15 % of the detector) or too small, change **Darker than** and preview again; empty the field (it then reads **Suggested**) to find the threshold anew. A holder that crosses a module gap or fades into a weak far field ends there: add the rest with **Polygon**. |
+| The beam stop and its holder | Choose **Find beam stop** (the first tool) and press **Preview mask**. GIMaP traces the dark area at the beam centre with a 2 px margin and shows it in red (in GISAXS and GIWAXS only above the sample horizon); **Darker than** shows the threshold it used, in the frame's units. Check the red area and press **Apply mask edit**: the stop becomes one polygon in the list, the same pixels in every frame. If the area is too large (the status line says so above 15 % of the detector) or too small, change **Darker than** and preview again; empty the field (it then reads **Suggested**) to find the threshold anew. A holder that crosses a module gap or fades into a weak far field ends there: add the rest with **Polygon**. Run Automatic Analysis of a SAXS frame does this step by itself when the mask is empty (section 5.5). |
 | Rectangle or ellipse | Press **Draw** and click opposite corners of its bounding box. |
 | Polygon | Press **Draw** and click the vertices. Double-click or press `Enter` to close, `Backspace` to remove a vertex, or `Esc` to cancel. |
 | Circle or annulus | Press **Draw** and click the centre. For a circle, click the rim. For an annulus, click the inner rim, then the outer rim. |
@@ -1841,8 +1843,9 @@ curve uses measured pixels and their own uncertainties (sections 5.4–5.5).
 Under **Corrections**, choose a beam-off **Dark frame** `K` and a background frame `B` from the same detector.
 Set **Dark scale** for the sample and **Scale** for the background. **Auto** beside **Scale** scales the background
 by each frame's dose: the ratio of the exposure times, or of the monitor chosen under **Normalisation** (times the
-exposure ratio when the exposure is divided out too). Each frame of a Series or Batch Export gets its own ratio; the
-line under Scale gives the ratio used, or which header value is missing (then Scale is used). Auto does not
+exposure ratio when the exposure is divided out too). Each frame of a Series or Batch Export gets its own ratio.
+Scale then shows, greyed out, the ratio used for the frame shown, and the line under it where the ratio came from;
+or which header value is missing, and the entered Scale is used (untick Auto to change it). Auto does not
 include the sample's transmission: for a background measured without the sample, multiply by it yourself and
 enter the scale. While Scale is the untouched 1 and the headers give another ratio (by more than 2 %), the Mask step
 asks to look at it, for example "The background frame was measured with 10 s, this frame with 30 s: Scale 1
@@ -2324,15 +2327,19 @@ instrument profiles are not undone this way.
 
 ### 5.5 Run Automatic Analysis
 
-**Run Automatic Analysis** runs GIMaP's standard procedure on the frame shown, for GIWAXS and GISAXS.
-It needs no AI. In **SAXS** transmission mode, curves update as you change settings.
-The calibration summary explains that radial q in transmission does not require an incidence angle.
-If you select a calibration in the bar above the image, choose **Run Analysis** to apply it.
-This checks the geometry and updates the curves in transmission mode. If an energy or
-calibration choice is still pending, check **Results** and run again. **Apply and Run Analysis**
-keeps SAXS in transmission mode. **Results** shows the calibration report for the current
-frame when available, and the numbers without a model of section 5.4. Use **Curves** for the radial profile.
-**Export Curves** saves them and the analysis record.
+**Run Automatic Analysis** runs GIMaP's standard procedure on the frame shown, for GIWAXS, GISAXS and SAXS in
+transmission. It needs no AI.
+
+**SAXS.** In **SAXS** mode, or when Auto takes the frame for SAXS, the run asks for no αi. It checks the geometry: a
+calibration selected in the bar above the image is applied, and an energy or calibration choice still pending is asked
+in **Results** (**Apply and Run Analysis** keeps the SAXS mode). When the mask is empty, it traces the beam stop and its
+holder as **Find beam stop** does (section 5.2) and masks them; a dark area larger than 15 % of the detector is not
+masked but listed to check. It then gives the numbers without a model of section 5.4: R_g, the Porod exponent, the
+characteristic length 2π/q\* and the invariant. **Results** shows them in the panel of section 5.4, with the outcome line
+(*SAXS — R_g = 4.690 ± 0.003 nm*) and **Save Report…** under it; the report lists a row marked ! among its checks. No
+particle model is fitted: **Send to Fitting** takes the I(q) curve to fit one. A frame with complete sharp rings is
+named a calibrant or powder: its numbers describe particles, not the rings of a calibrant. **Export Curves** saves the
+curves and the analysis record.
 
 Opening a frame updates the curves. To find GIWAXS peaks or estimate GISAXS particle sizes,
 open **Results**, review the calibration and angle shown there and select **Run Analysis**.
@@ -5753,6 +5760,9 @@ choose other frames; `--max-peaks N` fits more than the 12 most prominent candid
 one detector are analysed once, however many of them are given, in a folder named by the scan (a missing part is
 an open item of its report); `--series` takes files that hold one frame each as one series.
 
+- **Technique.** Each frame is run as Auto takes it once its geometry is applied: GIWAXS, GISAXS or SAXS in
+  transmission; `--technique giwaxs|gisaxs|saxs` forces one. A SAXS frame without `--mask` gets its beam stop masked
+  as in the window (section 5.5), and `summary.md` gives R_g, the Porod exponent and 2π/q\* of each frame.
 - **Frames.** An argument may be a file, a pattern such as `*.tif` or a folder. A pattern the shell did not
   expand (PowerShell does not) is expanded by GIMaP, in natural order (`f2` before `f10`); a folder stands for
   every detector image in it (`.cbf`, `.tif`, `.tiff`, `.edf`, NeXus/HDF5; subfolders are not searched; the

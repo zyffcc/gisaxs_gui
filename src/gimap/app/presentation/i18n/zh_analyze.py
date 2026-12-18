@@ -255,7 +255,6 @@ ANALYZE_ZH = {
     'Applying the geometry': '应用几何',
     'Setting the incidence angle αi': '设置入射角 αi',
     'Choosing (and summing) the frames of the series': '选择（并求和）序列中的帧',
-    'Switching between GISAXS and GIWAXS': '在 GISAXS 与 GIWAXS 之间切换',
     'Finding the peaks of I(q)': '寻找 I(q) 的峰',
     'Comparing the in-plane and out-of-plane sectors': '比较面内与面外扇区',
     'Orientation of the ring': '环的取向',

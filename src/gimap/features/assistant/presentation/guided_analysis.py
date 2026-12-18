@@ -54,6 +54,7 @@ from .guided_progress import GuidedProgressPanel
 from .guided_questions import AnswerForm
 from .guided_report import attach_record, report_markdown, report_page
 from .guided_results import GuidedResultsPanel, automatic_outcome
+from .guided_words import words
 from .peak_copy import preview_copy
 from .guided_text import (
     GEOMETRY_MESSAGE,
@@ -285,15 +286,12 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
 
     def run(self) -> None:
         status = self._status()
-        if "transmission" in (status.get("mode"), status.get("measurement")):  # SAXS chosen, or Auto took it so
-            # The in-panel Apply action follows the same path as Run Analysis in the toolbar.
-            self.find_geometry()
-            return
         if self._busy() or self._no_frame() or self._invalid_energy():
             return
-        self.preparingRun.emit()
-        if self._angle_pending:
-            return
+        if "transmission" not in (status.get("mode"), status.get("measurement")):  # SAXS (chosen, or Auto's) has no αi
+            self.preparingRun.emit()
+            if self._angle_pending:
+                return
         self.start_report = None
         self._launch(self.options(), self._finished, RUN_MESSAGE)
 
@@ -360,7 +358,8 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         self.run_button.setEnabled(False)
         self.again_button.setEnabled(False)
         text = self._say(lambda: tr(message))
-        self.progress_panel.start(message, geometry_only=options.stop_after_geometry)  # translates it itself
+        self.progress_panel.start(message, geometry_only=options.stop_after_geometry,  # translates it itself
+                                  saxs="transmission" in (options.technique, self._status().get("mode")))
         self.started.emit(text)
         self._thread = threading.Thread(target=worker.run, args=(job,), name="gimap-guided", daemon=True)
         self._thread.start()
@@ -401,7 +400,7 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         """``"fit_horizontal_cut: …"`` (the pipeline's line, also used by the command line) in words."""
         name, sep, summary = str(text).partition(": ")
         if not sep or not _TOOL_NAME.fullmatch(name):
-            return text
+            return words(text)  # a line of its own ("Refining unit cells"), in the window's language
         arguments = self._step_arguments.get(name)
         step = step_text(name, arguments, tr)
         summary = live_summary(name, arguments, summary, failed=name in self._step_failed)

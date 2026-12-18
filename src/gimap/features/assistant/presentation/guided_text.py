@@ -81,7 +81,7 @@ CHANGE_TEXTS = {
 """How many lines changed how from the start to the end of a series (the first word of ``series_changes``)."""
 NOTES_FOUND = (("αi = {value}°", incidence_from_notes), ("energy = {value} keV", energy_from_notes),
                ("pixel = {value} µm", pixel_size_from_notes))
-TECHNIQUES = ("gisaxs", "giwaxs")
+TECHNIQUES = ("gisaxs", "giwaxs", "transmission")
 
 
 def label(text: str, parent: QWidget, *, role: str = "", bold: bool = False) -> QLabel:

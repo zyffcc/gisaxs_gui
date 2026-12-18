@@ -41,6 +41,8 @@ CRYSTAL_RANDOM_HINT = ("The rings are described as well without an oriented popu
                        "may be randomly oriented. Phases ▸ Pole Figure ▸ Crystal orientation (from phase) shows the fit.")
 CRYSTAL_RIVAL_HINT = ("Two orientations describe the rings about equally well. Phases ▸ Pole Figure ▸ Crystal "
                       "orientation (from phase) shows both; a ring of this phase at another q can tell them apart.")
+CRYSTAL_UNDETERMINED = "Crystal orientation of {phase} not determined: {reasons}"
+"""The open point of a phase whose crystal orientation is not determined (reasons joined by ", ")."""
 CRYSTAL_HINTS = (("reduced χ²", CRYSTAL_HINT), ("isotropic", CRYSTAL_RANDOM_HINT),
                  ("three standard errors", CRYSTAL_RANDOM_HINT), ("competing orientation", CRYSTAL_RIVAL_HINT))
 """The next step for an undetermined crystal orientation, by the first of its reasons that has one."""
@@ -55,7 +57,8 @@ def crystal_hint(reasons) -> str:
 
 
 RESULT_CHECKS = {"orientation factor", "pole figure", "film absorption", "saturation", "peak edge", "refraction",
-                 "distance from known peak", "crystal orientation"}
+                 "distance from known peak", "crystal orientation", "beam stop", "Radius of gyration R_g",
+                 "Porod exponent p", "Characteristic length 2π/q*", "Invariant Q (measured q)"}
 """Points that qualify results the run computed (it completed with checks); every other point asks for something."""
 OPTIONAL_ANSWERS = {"refraction"}
 """Result checks with a value the person may give (the critical angle), without which the results still stand."""
@@ -182,8 +185,8 @@ class PhaseStepsMixin:
             return
         for phase in self._crystal_orientation:
             if not phase["determined"]:
-                self._attention("crystal orientation", f"{phase['phase']}: " + ", ".join(phase["reasons"]),
-                                None, crystal_hint(phase["reasons"]))
+                self._attention("crystal orientation", CRYSTAL_UNDETERMINED.format(
+                    phase=phase["phase"], reasons=", ".join(phase["reasons"])), None, crystal_hint(phase["reasons"]))
 
     def _refine_cells(self) -> None:
         workbench = self._workbench_with("refine_cells")

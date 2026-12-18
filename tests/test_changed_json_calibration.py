@@ -93,6 +93,8 @@ def test_selected_json_on_transmission_run(tmp_path, monkeypatch, when):
             assert page._cannot_export_curves()
             return
         assert report["ok"] and not guided.pending_calibration() and not page._cannot_export_curves()
+        assert page.step_rail.state("geometry") == "ok", page.step_rail.detail("geometry")  # not “Run again”
+        assert "αi" not in page.step_rail.detail("geometry")  # SAXS has no incidence angle
         assert page.view_model.state.mode == "transmission" and not report["peaks"]
         assert not any(item.get("option") == "incidence_deg" for item in report["needs_attention"])
         if when == "choose":

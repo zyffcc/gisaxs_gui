@@ -395,7 +395,10 @@ ANALYZE_RUNTIME_ZH = {
         "（例如 {frames}）。",
     "background scale 1, dose ratio {ratio}": "背景比例 1，剂量比 {ratio}",
     "background scale 1 for a sum of {frames}": "{frames} 帧之和用背景比例 1",
-    "Background × {ratio} from the {what} ({detail}).": "背景 × {ratio}，取自{what}（{detail}）。",
+    "Background × {ratio} from the {what} ({detail}); the sample's transmission is not included.":
+        "背景 × {ratio}，取自{what}（{detail}）；未计入样品的透射率。",
+    "The scale Auto uses for this frame. Where the headers give no dose ratio, {scale} is used: untick Auto to "
+    "change it.": "自动比例用于此帧的比例。文件头没有剂量比时使用 {scale}：取消勾选“自动”即可修改。",
     "Auto: no dose ratio, {why}: Scale {scale} is used.": "自动：没有剂量比，{why}：使用比例 {scale}。",
     "Dose ratio from the {what}: {ratio}.": "{what}给出的剂量比：{ratio}。",
     "The background is now scaled by each frame's dose ratio; this frame: × {ratio}.":

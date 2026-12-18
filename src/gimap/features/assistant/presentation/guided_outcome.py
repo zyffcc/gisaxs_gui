@@ -12,7 +12,7 @@ from ..application.peak_status import search_problem
 from .guided_gisaxs import outcome_summary, report_warning
 from .guided_inputs import check_angle, wavelength_warning
 from .guided_text import attention_title, giwaxs_summary, required, to_check
-from .guided_words import words
+from .guided_words import why_words, words
 
 GEOMETRY_DECISIONS = {
     "geometry": "Geometry", "calibration": "Calibration", "calibration candidates": "Calibration candidates",
@@ -56,6 +56,8 @@ def technique_line(report: dict) -> str:
     procedure = report.get("procedure")
     if procedure == "gisaxs":
         return f"GISAXS — {outcome_summary(report)}"
+    if procedure == "transmission":
+        return f"SAXS — {transmission_summary(report)}"
     if procedure == "geometry":
         quality = (report.get("calibration_quality") or {}).get("assessment") or "from the instrument profile"
         line = f"{tr('Geometry')} — {words(quality)}"
@@ -64,6 +66,27 @@ def technique_line(report: dict) -> str:
             line += _separator() + trf("found by the search: {name}", name=Path(str(found["decision"]).replace("\\", "/")).name)
         return line
     return f"GIWAXS — {giwaxs_summary(report)}"
+
+
+SYMBOLS = {"rg": "R_g", "porod": "p", "spacing": "2π/q*"}
+"""How the headline of a SAXS run names its numbers without a model (symbols, not translated)."""
+
+
+NO_MODEL_FREE = "no number without a model"
+
+
+def transmission_summary(report: dict) -> str:
+    """``R_g = 6.47 ± 0.03 nm · 2π/q* = 8.76 ± 0.03 nm``: the values a SAXS run found (marked ``!`` when one needs a
+    look), or that it found none."""
+    rows = (report.get("transmission") or {}).get("rows") or ()
+    said = [_symbol_value(SYMBOLS[row["key"]], row.get("short") or row["text"]) + (" !" if row.get("mark") == "check" else "")
+            for row in rows if row.get("key") in SYMBOLS and row.get("mark") in ("ok", "partial", "check")]
+    return " · ".join(said) if said else tr(NO_MODEL_FREE)
+
+
+def _symbol_value(symbol: str, value: str) -> str:
+    """``R_g = 6.47 ± 0.03 nm``, or ``R_g: 未确定`` for a value in words."""
+    return f"{symbol} = {value}" if any(character.isdigit() for character in value) else f"{symbol}: {tr(value)}"
 
 
 def automatic_outcome(report: dict) -> tuple[str, str]:
@@ -137,7 +160,7 @@ def decision_line(item: dict) -> tuple[str, str]:
 
 def point_text(item: dict) -> str:
     """“Title: why” of a point a run asks about, in the interface language."""
-    return trf("{title}: {why}", title=attention_title(item), why=words(item.get("why")))
+    return trf("{title}: {why}", title=attention_title(item), why=why_words(item))
 
 
 def searched_note(report: dict) -> str:
@@ -150,5 +173,5 @@ def searched_note(report: dict) -> str:
     return trf(SEARCHED_NOTE, path=str(found["decision"]).replace("\\", "/"), where=words(found["why"]))
 
 
-__all__ = ["GEOMETRY_DECISIONS", "SEARCHED_ABOVE", "SEARCHED_NOTE", "automatic_outcome", "change_text", "decision_line",
+__all__ = ["SYMBOLS", "transmission_summary", "GEOMETRY_DECISIONS", "SEARCHED_ABOVE", "SEARCHED_NOTE", "automatic_outcome", "change_text", "decision_line",
            "decision_text", "point_text", "searched_note", "sentence", "source_text", "technique_line"]

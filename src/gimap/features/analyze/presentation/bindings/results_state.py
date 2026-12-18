@@ -285,6 +285,9 @@ class ResultsStateMixin:
         self._automatic_busy = self._automatic_dropped = False
         self._end_run_buttons()
         self._keep_frame(False)
+        analysis = self.view_model.state.analysis
+        if not dropped and analysis is not None:  # the Geometry step was last said during the run, before a
+            self._show_geometry_state(analysis)  # calibration it applied counted as applied
         return dropped
 
     def _end_run_buttons(self) -> None:

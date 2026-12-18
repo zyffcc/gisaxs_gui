@@ -32,6 +32,7 @@ HEADINGS_ZH = {
     "Length scale 2π/q*": "特征长度 2π/q*",
     "Fit of I(qy)": "I(qy) 的拟合",
     "Not analysed": "未分析",
+    "Without a model: full-ring I(q)": "不依赖模型的结果：整环 I(q)",
     "Start versus end of the series": "序列的开始与结束",
 }
 """The Chinese of every section heading (the key is the English heading)."""

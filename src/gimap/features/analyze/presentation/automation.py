@@ -21,10 +21,11 @@ from PyQt5.QtCore import QSignalBlocker
 from src.gimap.shared.geometry import DetectorGeometry
 from src.gimap.shared.geometry.detector_tilt import DetectorTilt
 
-from ..application import q_from_two_theta, refine_center_by_symmetry, regions_from_dicts, ring_frame
+from ..application import model_free_summary, q_from_two_theta, refine_center_by_symmetry, regions_from_dicts, ring_frame
 from ..application.export_record import analysis_metadata, binning, error_model
 from ..application.known_peak import known_peak_summary, reference_q, with_record
 from ..application.peak_pixels import peak_pixel_checks
+from ..domain.mask_edits import MaskShape
 from .bindings.batch_watch import exported_text
 from .automation_indexing import IndexingAutomationMixin
 from .automation_origin import GeometryOriginAutomationMixin
@@ -33,6 +34,8 @@ from .automation_sample_roll import SampleRollAutomationMixin
 from .automation_rings import RING_STATES, _draw_rings  # noqa: F401 - imported from here too
 from .geometry_dialog import geometry_defaults
 from .views.analyze_page_view import INCIDENCE_FROM_PROFILE
+
+USER_MASK = "the user mask is not empty: a mask file or drawn edits are kept as they are"
 
 THICK_FILM_CURVE = "azimuthal_thick_film"
 """Curve key of the ring's I(χ) in the thick-film limit (``Reduction.thick_film_profile``); the assistant asks for it
@@ -417,6 +420,40 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
     def ring_frame(self) -> dict:
         """Complete sharp rings about the beam centre (a calibrant in transmission), without changing anything."""
         return ring_frame(self._page.view_model.state.analysis)
+
+    beam_stop_found: dict = {}
+    """What the last ``mask_beam_stop`` found: ``applied``, ``reason``, ``threshold``, ``pixels``, ``share``, ``large``."""
+
+    def mask_beam_stop(self, done: Done) -> None:
+        """Find beam stop at its suggested threshold, and exclude the shadow as one polygon edit (the frame is then
+        analysed again) when the user mask is empty and the shadow is not flagged as too large; otherwise nothing
+        changes. ``beam_stop_found`` says what was found."""
+        page = self._page
+        state = page.view_model.state
+        analysis, corrections = state.analysis, state.corrections
+        self.beam_stop_found = {}
+        if analysis is None:
+            done(False, "No frame is open in Analyze.")
+            return
+        if corrections.mask_path or corrections.mask_shapes:
+            self.beam_stop_found = {"applied": False, "reason": USER_MASK}
+            done(True, "")
+            return
+        level, stop = page.view_model.find_beam_stop(analysis, corrections, None)
+        self.beam_stop_found = {"applied": False, "reason": stop.reason, "threshold": level, "pixels": stop.pixels,
+                                "share": stop.share, "large": stop.large}
+        if stop.reason or stop.large or not stop.polygon:
+            done(True, "")
+            return
+        page.view_model.add_mask_shape(MaskShape("polygon", stop.polygon, mode="exclude"))
+        page._refresh_mask_list()
+        self.beam_stop_found["applied"] = True
+        self.reanalyse(done)
+
+    def model_free(self) -> dict:
+        """The model-free numbers of a frame reduced in transmission (``model_free_summary``), as Results shows them;
+        nothing changes."""
+        return model_free_summary(self._page.view_model.state.analysis)
 
     def set_beam_center(self, x_px: float, y_px: float, done: Done) -> None:
         """The beam centre for this session (canonical pixels); every frame is reduced with it."""

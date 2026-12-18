@@ -14,17 +14,22 @@ from functools import lru_cache
 
 from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, current_language, tr, trf
 from src.gimap.shared import fit_names
+from src.gimap.shared.model_free_words import row_words
 from src.gimap.shared.numbers import FACTOR
 from src.gimap.shared.orientation_notes import COVERAGE_WARNING, NO_EXCESS
 
 from ..application.gisaxs_procedure import BIC_RIVALS, DIFFERENT_VALUES, OVERLAP, PROBABLE, RADIUS_OPEN, SEVERAL_VALUES
 from ..application.giwaxs_decisions import ASSUMED_POLARIZATION, UNAFFECTED
+from ..application.ring_frames import TRANSMISSION_ATTENTION, TRANSMISSION_DECISION, TRANSMISSION_WHY
+from ..application.transmission_procedure import (BEAM_STOP_FAILED, BEAM_STOP_LARGE, BEAM_STOP_MASKED,
+                                                  INCIDENCE_NOT_USED, INCIDENCE_NOT_USED_WHY)
 from ..application.pipeline_roll import COMBINED_ONLY_WHY, SINGLE_FEATURE_WHY, SUPPORTED, UNCORROBORATED_HINT, UNCORROBORATED_WHY
 from ..application.giwaxs_checks import (ABSORPTION_WHY, PEAK_EDGE_WHY, REFRACTION_HINT, REFRACTION_WHY,
                                          REFRACTION_WHY_NO_PEAK, SATURATION_WHY)
 
 SENTENCES = (
     "Peak search skipped · {points} of {minimum} required points",
+    "Crystal orientation of {phase} not determined: {reasons}",  # pipeline_phases.CRYSTAL_UNDETERMINED
     "used the calibration opened with the frames (instrument profile '{name}')",  # pipeline_geometry.OPENED_DECISION
     "The estimate draws {weight}% of its weight from {feature}.",
     "{reference} and frame αi = {value}° ({method}) differ by more than 3σ.",
@@ -194,13 +199,9 @@ SENTENCES = (
     "The file header gives λ = {header} Å. The curves use λ = {used} Å.",
     "The file header gives a detector distance of {header} mm, the calibration in use {used} mm ({percent} % apart); "
     "q is computed with the calibration's.",
-    "a transmission frame of a calibrant or powder ({rings} complete rings about the beam centre)",
-    "no incidence angle is known and the frame shows {rings} sharp rings concentric with the direct beam that run "
-    "through every direction the detector covers, as a powder in transmission gives; a grazing-incidence frame is "
-    "shadowed below the sample horizon",
-    "This frame looks like a transmission measurement of a calibrant or powder ({rings} complete rings about the "
-    "beam centre, no incidence angle), not like a GISAXS sample: its cuts were written, but no particle model was "
-    "fitted.",
+    TRANSMISSION_DECISION, TRANSMISSION_WHY, TRANSMISSION_ATTENTION,  # ring_frames: a calibrant in transmission
+    BEAM_STOP_LARGE, BEAM_STOP_FAILED, BEAM_STOP_MASKED,  # transmission_procedure: the beam stop of a SAXS frame
+    INCIDENCE_NOT_USED, INCIDENCE_NOT_USED_WHY,
 ) + tuple(fit_names.SENTENCES.values())  # the notes of a Predict-parameters solution, with the Model table's names
 """English templates of the sentences a run writes; ``{name}`` is a value written as it is (or ``NESTED``).
 The fixed sentences (no values) are plain keys of the table. The form with the most fixed text is tried first,
@@ -209,7 +210,7 @@ NESTED = frozenset({"texture", "agree", "extend", "now", "place", "feature", "me
                     "fit_values", "fit_weight", "factor", "why", "change"})
 """Values that are sentences themselves (a texture, whether the halves agree, how far one goes on, "no frame",
 where the search found a file)."""
-LISTS = frozenset({"bounds", "features"})
+LISTS = frozenset({"bounds", "features", "reasons"})
 """Values that are lists of such sentences joined by ", " (the values of a fit solution at a search bound)."""
 _FIELD = re.compile(r"\{(\w+)\}")
 _SENTENCE_BREAK = re.compile(r"(?<=[.。])\s+(?=[A-Z])")
@@ -252,10 +253,46 @@ def _pattern(template: str) -> re.Pattern:
                               for index, piece in enumerate(pieces)), re.DOTALL)
 
 
+_OPTION = r"--[a-z][\w-]*"
+_VALUE = r"(?: [\d.]+| \{\w+\}| (?:giwaxs|gisaxs|saxs)\b)?"  # a number, a placeholder or a technique
+_OPTIONS = tuple((re.compile(pattern), "") for pattern in (
+    rf"{_OPTION}, then ",  # (--calibration, then the notes)
+    rf"先 ?{_OPTION}，再是",
+    rf"\s*[(（]{_OPTION}[^()（）]*[)）]",  # (--incidence-deg), （--keep-incidence）
+    rf",? or (?:pass |use )?{_OPTION}{_VALUE}",  # …, or --incidence-deg 0.501; or pass --keep-incidence
+    rf"[，,]?\s*或(?:使用)?\s*{_OPTION}{_VALUE}",
+))
+
+
+def without_options(text: str) -> str:
+    """``text`` without the command-line options a run also names for ``tools/gimap_agent.py`` (the window has its
+    own controls for them, which the same sentence names)."""
+    if "--" not in text:
+        return text
+    for pattern, replacement in _OPTIONS:
+        text = pattern.sub(replacement, text)
+    return text
+
+
+def why_words(item: dict) -> str:
+    """Why a run raised a point, in the interface language: from its ``parts`` when it carries them (a value of the
+    numbers without a model, ``shared/model_free_words``), else ``words`` of its ``why``."""
+    parts = item.get("parts")
+    if parts:
+        notes = [(note[0], note[1]) for note in parts.get("notes") or ()]
+        return without_options(row_words(parts["template"], parts.get("values") or {}, tr, parts.get("reason_values"),
+                                         notes))
+    return words(item.get("why"))
+
+
 def words(text) -> str:
     """A sentence of a run in the interface language: its own translation, else that of its form
     (``SENTENCES``) with the values as written; else, for a text of several sentences, each sentence so;
-    else the sentence as it is."""
+    else the sentence as it is. Command-line options are left out (``without_options``)."""
+    return without_options(_words(text))
+
+
+def _words(text) -> str:
     text = str(text or "")
     if not text or current_language() == DEFAULT_LANGUAGE:
         return text
@@ -297,4 +334,4 @@ def parts(text, separator: str = "; ") -> str:
     return joiner.join(pieces)
 
 
-__all__ = ["LISTS", "NESTED", "SENTENCES", "parts", "words"]
+__all__ = ["LISTS", "NESTED", "SENTENCES", "parts", "why_words", "without_options", "words"]

@@ -68,9 +68,9 @@ def test_start_gisaxs_link_previews_cuts_without_opening_a_detector_or_clearing_
     c = window.components
     c.show_page("home")
     app = c.fitting_workspace
-    assert len(c.home_page.cards["gisaxs"].link_buttons) == 1
-    link = c.home_page.cards["gisaxs"].link_buttons[0]
-    assert "1D" in link.text()
+    links = c.home_page.cards["gisaxs"].link_buttons  # SAXS… (transmission) and Import 1D cuts…
+    assert [link.text() for link in links] == ["SAXS…", "Import 1D cuts…"]
+    link = links[1]
     paths = []
     for i in (1, 2):
         f = tmp_path / f"sample_{i}.dat"

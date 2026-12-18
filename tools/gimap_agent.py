@@ -1,4 +1,4 @@
-"""GIMaP for command-line agents (Codex, Claude Code, scripts): GIWAXS and GISAXS analysis without the window.
+"""GIMaP for command-line agents (Codex, Claude Code, scripts): GIWAXS, GISAXS and SAXS analysis without the window.
 
 Read docs/agents/giwaxs-playbook.md (GIWAXS) or docs/agents/gisaxs-playbook.md (GISAXS) first.
 The usual call is one command:
@@ -7,7 +7,8 @@ The usual call is one command:
 
 It runs the procedure of the technique GIMaP's Auto detection gives each frame once its
 geometry is applied (GIWAXS: peaks, orientation, sizes; GISAXS: Yoneda cut, halves,
-the length scale 2π/q*, fit); --technique giwaxs|gisaxs forces one.  Each FRAME file is analysed on
+the length scale 2π/q*, fit; SAXS in transmission: the beam stop masked, R_g, the Porod
+exponent and the characteristic length without a model); --technique giwaxs|gisaxs|saxs forces one.  Each FRAME file is analysed on
 its own, except that the module files of one detector (..._m01.nxs ... ..._m11.nxs) are
 one stitched series, analysed once however many of them are given (a glob is fine),
 and that --series takes the files given as one series stored as one frame per file.
@@ -93,6 +94,10 @@ sys.path.insert(0, str(PROJECT_ROOT))
 EXIT_DONE, EXIT_FAILED, EXIT_QUESTIONS = 0, 1, 2
 
 
+TECHNIQUE_OPTIONS = {"giwaxs": "giwaxs", "gisaxs": "gisaxs", "saxs": "transmission"}
+"""``--technique``: the procedure each name forces (SAXS in transmission is Analyze's "transmission" mode)."""
+
+
 def _utf8_console() -> None:
     # A Chinese Windows console is GBK: Å⁻¹, χ and αi would crash print().
     for stream in (sys.stdout, sys.stderr):
@@ -160,7 +165,7 @@ def command_auto(arguments) -> int:
         pixel_size_um=arguments.pixel_size_um, frame=arguments.frame,
         sum_frames=arguments.sum,
         rings=arguments.rings, max_peaks=arguments.max_peaks, recalibrate=arguments.recalibrate, notes=notes,
-        technique=arguments.technique, follow_detection=arguments.technique is None, fit=not arguments.no_fit,
+        technique=TECHNIQUE_OPTIONS.get(arguments.technique), follow_detection=arguments.technique is None, fit=not arguments.no_fit,
         phases=tuple(arguments.phase or ()), substrate=getattr(arguments, "substrate", None), notes_source=notes_source,
         particle_shape=SHAPE_ARGUMENTS.get(getattr(arguments, "shape", None)),
     )
@@ -416,7 +421,7 @@ def parser() -> argparse.ArgumentParser:
     )
     auto.add_argument("--recalibrate", action="store_true", help="calibrate even when a saved profile exists")
     auto.add_argument(
-        "--technique", choices=("giwaxs", "gisaxs"),
+        "--technique", choices=tuple(TECHNIQUE_OPTIONS),
         help="force a procedure (default: what GIMaP's Auto detection gives once the geometry is applied; "
              "GIWAXS, flagged, when it cannot tell)",
     )

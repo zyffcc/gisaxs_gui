@@ -47,4 +47,6 @@ CRYSTAL_ORIENTATION_ZH = {
     "the competing orientation is within 6 BIC units or unavailable": "次优模型与最优模型的 BIC 差小于 6，或没有可比较的模型",
     "fit parameters are not identifiable": "无法由数据独立确定各拟合参数",
     "the width or isotropic limit is at a bound": "展宽达到边界或模型达到各向同性极限",
+    "Fitting crystal orientation": "正在拟合晶体取向",
+    "Crystal orientation of {phase} not determined: {reasons}": "{phase} 的晶体取向未确定：{reasons}",
 }

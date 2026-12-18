@@ -154,7 +154,8 @@ from .batch_folder import (
 from .batch_report import BatchRun, batch_record, is_gisaxs, readme_text, written_kinds
 from .batch_tables import common_x
 from .export_record import frame_cuts, frame_name, frame_name_of, frame_stem, source_files
-from .model_free import ModelFreeReport, curve_in_q, intensity_unit, model_free_report, row_text, write_model_free
+from .model_free import (ModelFreeReport, curve_in_q, intensity_unit, model_free_report, model_free_summary, row_text,
+                         write_model_free)
 from .flat_field import FlatFieldUse
 from .cut_regions import (
     CUT_SET_FORMAT,
@@ -445,6 +446,7 @@ __all__ = [
     "curve_in_q",
     "intensity_unit",
     "model_free_report",
+    "model_free_summary",
     "row_text",
     "write_model_free",
     "fit_input_curve",

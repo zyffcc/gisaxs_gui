@@ -149,9 +149,17 @@ def tool_specs(*, allow_images: bool) -> tuple[ToolSpec, ...]:
         ),
         ToolSpec(
             "set_measurement_mode",
-            "Switch the reduction between automatic detection, GISAXS and GIWAXS. Use 'giwaxs' "
-            "when the status shows the frame was reduced as GISAXS but the task is a GIWAXS analysis.",
-            _object({"mode": {"type": "string", "enum": ["auto", "gisaxs", "giwaxs"]}}, ("mode",)),
+            "Switch the reduction between automatic detection, GISAXS, GIWAXS and SAXS/WAXS in transmission "
+            "('transmission': full rings about the beam, no sample horizon). Use 'giwaxs' when the status shows the "
+            "frame was reduced as GISAXS but the task is a GIWAXS analysis.",
+            _object({"mode": {"type": "string", "enum": ["auto", "gisaxs", "giwaxs", "transmission"]}}, ("mode",)),
+        ),
+        ToolSpec(
+            "model_free",
+            "SAXS in transmission: the numbers of the full-ring I(q) that need no particle model, as Analyze's "
+            "Results gives them: radius of gyration (Guinier), Porod exponent, characteristic length 2π/q*, invariant; "
+            "each with its status (ok, check, none, partial), its fit range and what to do next. Nothing changes.",
+            _object({}, ()),
         ),
         ToolSpec(
             "set_frame",

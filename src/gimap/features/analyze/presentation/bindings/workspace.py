@@ -298,6 +298,7 @@ class WorkspaceMixin:
             self.corrections_spread_label.hide()
             self.background_scale_label.hide()
             self.background_ratio_label.hide()
+            self._show_scale_used(None, None)  # no frame, no ratio: the scale entered, editable
             self.cuts_info_label.setText("")
             return
         self._show_step_states(analysis)
@@ -324,7 +325,9 @@ class WorkspaceMixin:
         if pending and pending():
             self.set_step_state("geometry", "warn", tr("Previous geometry · Run again"))
             return
-        detail = f"{geometry.distance_m * 1e3:.1f} mm · λ {geometry.wavelength_angstrom:.4g} Å · αi {incidence_angle_text(analysis)}°"
+        detail = f"{geometry.distance_m * 1e3:.1f} mm · λ {geometry.wavelength_angstrom:.4g} Å"
+        if analysis.kind != TRANSMISSION:  # SAXS has no incidence angle
+            detail += f" · αi {incidence_angle_text(analysis)}°"
         if geometry.sample_roll_deg:  # a roll in use is said where it is set (the Geometry step's field)
             detail += f" · ψ {applied_angle(geometry.sample_roll_deg, analysis.sample_roll_measurement)}°"
         source = self.view_model.settings_geometry_source(analysis)
@@ -616,16 +619,10 @@ class WorkspaceMixin:
         if self._run_pipeline is None or not self.run_pipeline_button.isEnabled() or self._needs_frame():
             return False
         analysis = self.view_model.state.analysis
-        if self.view_model.state.mode == TRANSMISSION or (analysis is not None and analysis.kind == TRANSMISSION):
-            # SAXS chosen, or Auto took the frame for one (the status line says so): its curves and numbers,
-            # never the grazing-incidence procedure, which would switch the mode and reduce it without αi
-            pending = getattr(self, "pending_calibration", None)
-            if pending and pending(check_file=True) and self._find_geometry is not None:
-                self._find_geometry_clicked()
-                return True
-            self._show_transmission_curves(after_run=True)
-            return False
-        if not self.commit_pending_incidence():
+        saxs = self.view_model.state.mode == TRANSMISSION or (analysis is not None and analysis.kind == TRANSMISSION)
+        # SAXS chosen, or Auto took the frame for one (the status line says so): the run follows it (geometry, the
+        # beam stop, the numbers without a model) and asks for no αi
+        if not saxs and not self.commit_pending_incidence():
             return False
         self._geometry_run = False
         self._run_pipeline()

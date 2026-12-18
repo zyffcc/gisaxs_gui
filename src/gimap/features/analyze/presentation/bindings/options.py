@@ -107,7 +107,7 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         self.view_model.set_background(
             path,
             frame=self.background_frame_spin.value(),
-            scale=self.background_scale_spin.value(),
+            scale=self._entered_background_scale(),
             auto=self.background_scale_auto.isChecked(),
         )
         self.background_label.setText(Path(path).name)

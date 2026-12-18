@@ -50,8 +50,11 @@ TASKS = (
      "Distance and beam centre from an image of a standard: AgBH, LaB6, CeO2, LaB6 + CeO2, Si, Au, Al2O3 or Cr2O3."),
 )
 """``(key, title, tag, the line on the card, the card's tooltip: the whole of what it does)``."""
+SAXS_TIP = ("Frames measured through the sample: Analyze in SAXS mode gives R_g, the Porod exponent and the "
+            "characteristic length without a model")
 TASK_LINKS = {
     "gisaxs": (
+        ("transmission", "SAXS…", SAXS_TIP),
         ("cuts", "Import 1D cuts…", "Preview curve files in Fitting and choose how to fit them"),
     ),
     "series": (

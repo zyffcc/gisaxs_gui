@@ -11,6 +11,9 @@ TIPS_TOOLS_ZH = {
     "Detector frames or 1D curves ({patterns});;All files (*)": "探测器帧或一维曲线 ({patterns});;所有文件 (*)",
     "Open 1D curves separately from other files.": "请将一维曲线与其他文件分开打开。",
     "Import 1D cuts…": "导入一维切线…",
+    "SAXS…": "透射 SAXS…",
+    "Frames measured through the sample: Analyze in SAXS mode gives R_g, the Porod exponent and the characteristic "
+    "length without a model": "光束穿过样品测得的帧：分析页的 SAXS 模式给出不依赖模型的 R_g、Porod 指数和特征长度",
     "Drop detector images, a folder or 1D curves (.dat, .csv)": "拖入探测器原图、文件夹或一维曲线（.dat、.csv）",
     "Preview curve files in Fitting and choose how to fit them": "预览曲线文件，选择如何在拟合页处理",
     "Frame × q map, stages, odd frames, Batch Export — and Compare.": "帧 × q 热图、阶段、异常帧、批量导出——以及比较。",

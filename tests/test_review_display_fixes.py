@@ -340,7 +340,8 @@ def test_the_run_looks_for_rings_only_without_an_incidence_angle() -> None:
 
 @public
 def test_the_public_agbh_frame_is_not_fitted_with_particles(tmp_path, monkeypatch) -> None:
-    """Auto calls it GISAXS (small angles); with no αi and five complete rings the run fits no particle model."""
+    """With no αi and five complete rings Auto takes it as transmission: the run says it looks like a calibrant and
+    fits no particle model."""
     import shutil
 
     from src.gimap.app.headless_assistant import open_headless_session
@@ -357,9 +358,12 @@ def test_the_public_agbh_frame_is_not_fitted_with_particles(tmp_path, monkeypatc
     finally:
         session.close()
     decisions = {(item["what"], item["decision"]) for item in report["decisions"]}
+    assert report["procedure"] == "transmission" and ("technique", "SAXS (transmission)") in decisions
     assert ("technique", "a transmission frame of a calibrant or powder (5 complete rings about the beam centre)") in decisions
     assert ("fit", "not run") in decisions and not fitted
-    assert any(item["item"] == "technique" and "no particle model was fitted" in item["why"] for item in report["needs_attention"])
+    assert any(item["item"] == "technique" and "not the rings of a calibrant" in item["why"]
+               for item in report["needs_attention"])
+    assert not any(item["item"] == "incidence angle αi" for item in report["needs_attention"])  # no horizon to ask for
 
 
 # -- J(iv): the legend of Geometry Calibration ---------------------------------------------------------------------

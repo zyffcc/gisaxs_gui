@@ -27,10 +27,13 @@ SUM_LINE = ("This frame is a sum of {frames} frames and the headers give no expo
             "background frame. Enter the background's Scale under Corrections (for example {frames}).")
 STEP_RATIO = "background scale 1, dose ratio {ratio}"
 STEP_SUM = "background scale 1 for a sum of {frames}"
-AUTO_USED = "Background × {ratio} from the {what} ({detail})."
+AUTO_USED = "Background × {ratio} from the {what} ({detail}); the sample's transmission is not included."
 AUTO_MISSING = "Auto: no dose ratio, {why}: Scale {scale} is used."
 ENTERED_HINT = "Dose ratio from the {what}: {ratio}."
 TURNED_ON = "The background is now scaled by each frame's dose ratio; this frame: × {ratio}."
+SCALE_TIP = "Scale applied to the background after its dark subtraction."
+SCALE_AUTO_TIP = ("The scale Auto uses for this frame. Where the headers give no dose ratio, {scale} is used: untick "
+                  "Auto to change it.")
 WHAT = {EXPOSURES: "exposure ratio", MONITOR: "monitor ratio", EXPOSURES_AND_MONITOR: "exposure and monitor ratio"}
 """Templates (English: ``zh_analyze_runtime`` translates them)."""
 
@@ -79,6 +82,7 @@ class BackgroundScaleMixin:
         used = getattr(analysis, "background_scale_used", None)
         label.hide()
         hint.hide()
+        self._show_scale_used(analysis, used)
         if used is None:
             return ""
         ratio = used.ratio
@@ -106,6 +110,33 @@ class BackgroundScaleMixin:
             return str(trf(STEP_SUM, frames=used.summed))
         return ""
 
+    _scale_tip_auto = False
+    """Scale's tooltip is Auto's (``SCALE_AUTO_TIP``)."""
+
+    def _show_scale_used(self, analysis, used) -> None:
+        """Scale shows the value subtracted: with Auto and a ratio, that ratio, greyed out (the entered value stays
+        in the corrections for a frame without one); otherwise (also with no frame) the entered value, editable."""
+        spin = self.background_scale_spin
+        corrections = analysis.corrections if analysis is not None else self.view_model.state.corrections
+        entered = float(getattr(corrections, "background_scale", 1.0))
+        auto = used is not None and used.auto
+        with QSignalBlocker(spin):
+            spin.setValue(used.value if auto else entered)
+        spin.setEnabled(not auto)
+        if auto:
+            spin.setToolTip(str(trf(SCALE_AUTO_TIP, scale=f"{entered:g}")))
+        elif self._scale_tip_auto:  # back to the view's tooltip (left alone until Auto changed it: the language
+            spin.setToolTip(tr(SCALE_TIP))  # switch translates it there)
+        self._scale_tip_auto = auto
+
+    def _entered_background_scale(self) -> float:
+        """The scale entered by the user: the spin's value, or while it shows Auto's ratio the one kept in the
+        corrections."""
+        spin = self.background_scale_spin
+        if spin.isEnabled():
+            return spin.value()
+        return float(self.view_model.state.corrections.background_scale)
+
     def _use_background_ratio(self, _link: str = "") -> None:
         """Tick Auto: the frame is analysed again once and a notice gives the scale used."""
         with QSignalBlocker(self.background_scale_auto):
@@ -118,5 +149,5 @@ class BackgroundScaleMixin:
             show_toast(self.window(), lambda: str(trf(TURNED_ON, ratio=f"{ratio:.4g}")), level="ok")
 
 
-__all__ = ["AUTO_MISSING", "AUTO_USED", "ENTERED_HINT", "RATIO_LINE", "STEP_RATIO", "STEP_SUM", "SUM_LINE", "TURNED_ON",
-           "WHAT", "BackgroundScaleMixin"]
+__all__ = ["AUTO_MISSING", "AUTO_USED", "ENTERED_HINT", "RATIO_LINE", "SCALE_AUTO_TIP", "SCALE_TIP", "STEP_RATIO",
+           "STEP_SUM", "SUM_LINE", "TURNED_ON", "WHAT", "BackgroundScaleMixin"]

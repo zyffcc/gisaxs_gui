@@ -17,7 +17,9 @@ from typing import Any, Callable, Mapping, Optional
 READ, GEOMETRY, FRAMES = "Reading the frame", "Geometry", "Frames of the series"
 PEAKS, SECTORS, RINGS = "Peaks", "In-plane and out-of-plane", "Orientation and size of the rings"
 YONEDA, SPACING, MODEL = "Yoneda cut and symmetry", "Length scale 2π/q*", "Model fit"
+BEAM_STOP, NUMBERS = "Beam stop", "Numbers without a model"
 PHASES = {
+    "transmission": (READ, GEOMETRY, FRAMES, BEAM_STOP, NUMBERS),
     "giwaxs": (READ, GEOMETRY, FRAMES, PEAKS, SECTORS, RINGS),
     "gisaxs": (READ, GEOMETRY, FRAMES, YONEDA, SPACING, MODEL),
     "geometry": (READ, GEOMETRY),
@@ -39,6 +41,8 @@ TOOL_PHASE = {
     "set_halves": YONEDA,
     "in_plane_spacing": SPACING,
     "fit_horizontal_cut": MODEL,
+    "mask_beam_stop": BEAM_STOP,
+    "model_free": NUMBERS,
 }
 TOOL_TEXT = {
     "get_status": "Reading the frame and its header",
@@ -48,7 +52,7 @@ TOOL_TEXT = {
     "use_geometry": "Applying the geometry",
     "set_incidence_angle": "Setting the incidence angle αi",
     "set_frame": "Choosing (and summing) the frames of the series",
-    "set_measurement_mode": "Switching between GISAXS and GIWAXS",
+    "set_measurement_mode": "Switching the technique (GISAXS, GIWAXS or SAXS)",
     "find_peaks": "Finding the peaks of I(q)",
     "compare_sectors": "Comparing the in-plane and out-of-plane sectors",
     "ring_orientation": "Orientation of the ring at q = {q}",
@@ -58,6 +62,8 @@ TOOL_TEXT = {
     "set_halves": "Choosing the halves of the cut",
     "in_plane_spacing": "Length scale 2π/q* of the cut",
     "fit_horizontal_cut": "Predicting the particles of the horizontal cut",
+    "mask_beam_stop": "Finding and masking the beam stop",
+    "model_free": "R_g, Porod exponent and characteristic length of the full-ring I(q)",
 }
 FIT_TAKES = "some seconds to a few minutes"
 """How long Predict parameters takes on one cut: it grows with the number of points and of compositions tried, and

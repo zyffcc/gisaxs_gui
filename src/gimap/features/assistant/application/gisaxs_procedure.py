@@ -53,7 +53,6 @@ from .gisaxs_tools import MAX_SYMMETRY_SHIFT_PX, PARTICLE_SHAPES
 from .giwaxs_decisions import flat_field_decision, refraction_decision, uncertainty_decision
 from .pipeline_progress import FIT_STAGES, fit_stage_text
 from .pipeline_roll import choose_frame_angles
-from .ring_frames import NO_FIT
 
 PREDICTED = (
     "the most probable solution of Predict parameters on {curve}: GIMaP's network proposes compositions and values, "
@@ -212,8 +211,7 @@ class GisaxsProcedureMixin:
             self._attention("beam centre", SYMMETRY_FAILED.format(reason=self._run.steps[-1]["summary"]), None,
                             SYMMETRY_FAILED_HINT)
         # The angle record belongs to the final calibrated beam centre, including any x refinement.
-        if not getattr(self, "_transmission_frame", None):
-            choose_frame_angles(self)
+        choose_frame_angles(self)
         status = results.status or {}
         self._decide(**refraction_decision(status.get("geometry"), "gisaxs", given=self._incidence is not None,
                                           incidence_measurement=status.get("incidence_measurement")))
@@ -226,9 +224,6 @@ class GisaxsProcedureMixin:
         if halves is not None:
             self._call("set_halves", {"side": halves["recommended"]})
             self._decide("halves", halves["recommended"], halves["reason"])
-        if getattr(self, "_transmission_frame", None):  # no Yoneda band: no length scale of particles, no fit
-            self._decide("fit", "not run", NO_FIT)
-            return
         ordered = self._spacing()
         if ordered and not getattr(self.options, "particle_shape", None):
             self._decide("fit", "not run", ORDERED_NO_FIT)

@@ -166,12 +166,12 @@ def test_explicit_transmission_stays_in_transmission_and_exports_the_manual_curv
     page.show_right("curves")
     page._step_chosen("results")
     assert page.current_right() == expected
-    page.run_pipeline_button.click()
-    assert not calls and not page.run_automatic()
+    page.run_pipeline_button.click()  # SAXS: the automatic analysis runs (its own procedure), without asking αi
+    assert calls == ["auto"] and page.view_model.state.mode == "transmission"
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: pytest.fail("Export Curves asks for no folder"))
     page.export_current()
     assert (tmp_path / "gimap_analysis" / "ring_analysis.json").is_file()  # next to the data
-    assert not calls
+    assert calls == ["auto"]
 
 
 def test_existing_calibration_survives_collision_including_absolute_scale_bindings(scene):
@@ -251,13 +251,12 @@ def test_transmission_run_applies_pending_calibration_before_export(scene, tmp_p
     page._step_chosen("results")
     assert page.run_automatic()
     _wait(lambda: not guided._busy())
-    assert guided.report["ok"] and guided.report["procedure"] == "geometry"
+    assert guided.report["ok"] and guided.report["procedure"] == "transmission"
     assert all(item.get("option") != "incidence_deg" for item in guided.report["needs_attention"])
     assert not guided.pending_calibration()
     assert page.tasks.wait(30)
     shown(page, distance)
     assert not page._cannot_export_curves()
-    assert not page.run_automatic()
     output = tmp_path / "gimap_analysis"  # Export Curves: next to the data, no question
     page.export_current()
     record = json.loads((output / "ring_analysis.json").read_text(encoding="utf-8"))

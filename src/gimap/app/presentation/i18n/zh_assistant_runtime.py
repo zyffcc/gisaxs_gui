@@ -388,11 +388,6 @@ ASSISTANT_RUNTIME_ZH = {
     "GISAXS fit of I(qy): particles, radius, size spread and distance D with their intervals, and the other probable solutions":
         "GISAXS I(qy) 拟合：颗粒、半径、尺寸分布和距离 D 及其区间，以及其他可能的解",
     "no side maximum or shoulder away from qy = 0": "在 qy = 0 之外没有侧峰或肩峰",
-    "If it is a calibrant, use it in Tools ▸ Geometry Calibration. If it is a sample measured in transmission, choose "
-    "SAXS above the image: Results then gives its numbers without a model. If it is a grazing-incidence frame, give "
-    "αi and run again.":
-        "如果它是标样，请在 工具 ▸ 几何标定 中使用它。如果它是透射测量的样品，请在图像上方选 SAXS：结果中会给出它不依赖模型的"
-        "数值。如果它是掠入射帧，请给出 αi 后再运行。",
 }
 
 __all__ = ["ASSISTANT_RUNTIME_ZH"]

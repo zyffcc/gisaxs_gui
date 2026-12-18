@@ -114,8 +114,8 @@ class GuidedProgressPanel(QFrame):
 
     # -- a run ---------------------------------------------------------------------------
 
-    def start(self, message: str, *, geometry_only: bool = False) -> None:
-        self._expected = PHASES["geometry"] if geometry_only else PHASES["giwaxs"]
+    def start(self, message: str, *, geometry_only: bool = False, saxs: bool = False) -> None:
+        self._expected = PHASES["geometry"] if geometry_only else PHASES["transmission"] if saxs else PHASES["giwaxs"]
         self._started = self._step_started = time.monotonic()
         self._current, self._phases, self._done_phases, self._phase_seconds = None, [], set(), {}
         self._stopping, self._steps, self._ended = False, 0, None
@@ -140,6 +140,8 @@ class GuidedProgressPanel(QFrame):
         phase = phase_of(tool)
         if tool in ("refine_beam_center_symmetry", "in_plane_spacing", "fit_horizontal_cut"):
             self._expected = PHASES["gisaxs"]
+        elif tool in ("mask_beam_stop", "model_free"):
+            self._expected = PHASES["transmission"]
         if event.get("state") == "start":
             self._current, self._step_started, self._fit = event, time.monotonic(), {}
             if phase is not None and phase not in self._phases:

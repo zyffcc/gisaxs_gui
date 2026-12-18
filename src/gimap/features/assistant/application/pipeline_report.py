@@ -28,6 +28,7 @@ from .report_numbers import peak_shift, peak_value
 from .pipeline_phases import orientation_checks_only, phase_sections, pole_line
 from .report_table import batch_table, report_link, table_row
 from .report_language import ENGLISH, heading as section
+from .transmission_procedure import TRANSMISSION
 from .run_record import mask_lines, record_lines
 
 OPTION_FLAGS = {
@@ -36,7 +37,7 @@ OPTION_FLAGS = {
     "energy_kev": "--energy-kev E",
     "incidence_deg": "--incidence-deg A",
     "pixel_size_um": "--pixel-size-um P",
-    "technique": "--technique giwaxs|gisaxs",
+    "technique": "--technique giwaxs|gisaxs|saxs",
     "phase": "--phase FILE.cif",
     "critical_angle_deg": "--critical-angle-deg A",
     "particle_shape": "--shape sphere|upright-cylinder",
@@ -258,10 +259,13 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
     if report.get("failed"):  # ended early (the frame changed, the file could not be read): its point says why
         state = "FAILED"
     gisaxs = report.get("procedure") == "gisaxs"
+    transmission = report.get("procedure") == TRANSMISSION
     undecided = _no_technique(report)
-    heading = "GISAXS" if gisaxs else ("GIMaP" if undecided else "GIWAXS")
+    heading = "GISAXS" if gisaxs else ("SAXS" if transmission else ("GIMaP" if undecided else "GIWAXS"))
     lines = [f"# {heading} — {name}", "", f"Status: **{state}**  ", f"File: `{frame}`", ""]
-    if report.get("ok") and not gisaxs and report.get("procedure") != "geometry":
+    if report.get("ok") and transmission:
+        lines += [section(MODEL_FREE_HEADING, language), "", *model_free_lines(report), ""]
+    elif report.get("ok") and not gisaxs and report.get("procedure") != "geometry":
         lines += [section("Result summary", language), "", *("- " + line for line in result_lines(report, summary_word)), ""]
     if attention:
         heading = "Needs attention (answer, then run again)"
@@ -293,7 +297,7 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
         ]
     if report.get("ok") and gisaxs:
         lines += gisaxs_sections(report, language)
-    elif report.get("ok") and report.get("procedure") != "geometry":
+    elif report.get("ok") and report.get("procedure") not in ("geometry", TRANSMISSION):
         note = search_problem(report, summary_word) or (summary_word(EMPTY) if no_detection(report) else "")
         rows = [note] if note else _peak_table(report.get("peaks") or [])
         lines += [section("Peaks (radial I(q))", language), "", *rows, ""]
@@ -317,12 +321,46 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
     if not undecided:
         lines += ["", (
             "q in Å⁻¹, sizes and distances in nm. Predict parameters reports the solution with the largest "
-            "comparison weight among the solutions tried." if gisaxs else
+            "comparison weight among the solutions tried." if gisaxs else MODEL_FREE_FOOTER if transmission else
             "Sizes are Scherrer lower bounds (no instrumental width subtracted). " + (
                 "Phases: the nearest reflection of the phases given (Phase assignment)." if report.get("phase_assignment")
                 else "Phases are not assigned: name the material to compare q with known lines.")
         )]
     return "\n".join(lines) + "\n"
+
+
+BATCH_HEADINGS = {"giwaxs": "GIWAXS", "gisaxs": "GISAXS", TRANSMISSION: "SAXS"}
+MODEL_FREE_HEADING = "Without a model: full-ring I(q)"
+MODEL_FREE_MARKS = {"ok": "✓", "check": "!", "none": "—", "partial": "≈"}
+"""The marks of Analyze ▸ Results: usable as it is, needs a look, nothing applies, a range."""
+MODEL_FREE_FOOTER = ("q in Å⁻¹, lengths in nm. These numbers need no particle model (Physics and Methods 6.12); "
+                     "Send to Fitting takes the I(q) curve to fit one.")
+
+
+SHORT_ENDS = (": ", " (", ", where", " — ", " at q*", " over ", "; ")
+"""Where the value of a row of the numbers without a model ends and its explanation begins (a batch table's cell)."""
+
+
+def short_value(text: str) -> str:
+    """``6.47 ± 0.03 nm`` of ``6.47 ± 0.03 nm (…)``; ``not determined`` of ``not determined: …``."""
+    ends = [index for index in (text.find(end) for end in SHORT_ENDS) if index > 0]
+    return text[:min(ends)] if ends else text
+
+
+def model_free_lines(report: dict) -> list[str]:
+    """The rows of a transmission run's numbers without a model: mark, name, value and how it was found."""
+    found = report.get("transmission") or {}
+    rows = found.get("rows") or []
+    if not rows:
+        return [f"none: {found.get('why') or 'the run did not reach them'}"]
+    lines = []
+    for row in rows:
+        detail = row.get("tip") or ""
+        if row.get("mark") != "ok" and row.get("next"):
+            detail = f"{detail} Next: {row['next']}".strip()
+        mark = MODEL_FREE_MARKS.get(row.get("mark"), "")
+        lines.append(f"- {mark} **{row['name']}**: {row['text']}" + (f" — {detail}" if detail else ""))
+    return lines
 
 
 def _no_technique(report: dict) -> bool:
@@ -363,11 +401,13 @@ def common_peaks(reports: list[dict]) -> list[dict]:
 
 
 def technique_run(report: dict) -> Optional[str]:
-    """``"giwaxs"`` or ``"gisaxs"``: the procedure that ran on a frame; ``None`` when none did (the frame was not
-    read, there was no geometry to tell the technique from, or only the geometry was looked for)."""
+    """``"giwaxs"``, ``"gisaxs"`` or ``"transmission"``: the procedure that ran on a frame; ``None`` when none did
+    (the frame was not read, there was no geometry to tell the technique from, or only the geometry was looked
+    for)."""
     if report.get("error") or report.get("procedure") == "geometry" or _no_technique(report):
         return None
-    return "gisaxs" if report.get("procedure") == "gisaxs" else "giwaxs"
+    procedure = report.get("procedure")
+    return procedure if procedure in ("gisaxs", TRANSMISSION) else "giwaxs"
 
 
 def _state(report: dict) -> str:
@@ -430,6 +470,20 @@ def _giwaxs_batch_table(reports: list[dict], labels: dict[int, str], link_ids) -
     return lines
 
 
+def _transmission_batch_table(reports: list[dict], labels: dict[int, str], link_ids) -> list[str]:
+    """Frames of SAXS in transmission: the numbers without a model, each with its mark."""
+    def value(report: dict, key: str) -> str:
+        row = next((row for row in (report.get("transmission") or {}).get("rows") or () if row.get("key") == key), None)
+        if row is None:
+            return "—"
+        return f"{MODEL_FREE_MARKS.get(row.get('mark'), '')} {row.get('short') or short_value(row['text'])}".strip()
+
+    rows = ([labels[id(report)], _state(report), _frames_text(report), value(report, "rg"), value(report, "porod"),
+             value(report, "spacing"), _asked(report)] for report in reports)
+    return batch_table(["frame", "status", "frames", "R_g", "Porod p", "2π/q*", "open questions"], reports, rows,
+                       move_columns=(6,), link_ids=link_ids) + [""]
+
+
 def _unanalysed_table(reports: list[dict], labels: dict[int, str], link_ids) -> list[str]:
     """Frames no procedure ran on: why (the status) and what is asked."""
     rows = ([labels[id(report)], _state(report), (report.get("geometry") or {}).get("source") or "—", _asked(report)]
@@ -458,20 +512,22 @@ def batch_markdown(reports: list[dict], *, language: str = ENGLISH) -> str:
     neither. A frame with a folder of its own (``report["folder"]``, relative to the summary) is linked."""
     labels = frame_labels(reports)
     link_ids = {id(report): number for number, report in enumerate(reports, 1)}
-    groups: dict[Optional[str], list[dict]] = {"giwaxs": [], "gisaxs": [], None: []}
+    groups: dict[Optional[str], list[dict]] = {"giwaxs": [], "gisaxs": [], TRANSMISSION: [], None: []}
     for report in reports:
         groups[technique_run(report)].append(report)
-    ran = [key for key in ("giwaxs", "gisaxs") if groups[key]]
-    mixed = len(ran) == 2
+    ran = [key for key in ("giwaxs", "gisaxs", TRANSMISSION) if groups[key]]
+    mixed = len(ran) >= 2
     if len(ran) == 1:  # one procedure: the frames it did not run on are rows of its table
         groups = {**groups, ran[0]: list(reports), None: []}
-    heading = ran[0].upper() if len(ran) == 1 else "GIMaP"
+    heading = BATCH_HEADINGS[ran[0]] if len(ran) == 1 else "GIMaP"
     lines = [f"# {heading} — batch", "", f"{len(reports)} frame(s); each has its own report.md.", ""]
     if groups["giwaxs"]:
         lines += (["## GIWAXS", ""] if mixed else []) + _giwaxs_batch_table(groups["giwaxs"], labels, link_ids)
     if groups["gisaxs"]:
         table = gisaxs_batch_table(groups["gisaxs"], _state, labels, link_ids=link_ids)
         lines += (["## GISAXS", ""] if mixed else []) + table + [""]
+    if groups[TRANSMISSION]:
+        lines += (["## SAXS", ""] if mixed else []) + _transmission_batch_table(groups[TRANSMISSION], labels, link_ids)
     if groups[None]:
         lines += ([section("Not analysed", language), ""] if mixed else []) + _unanalysed_table(groups[None], labels, link_ids)
     lines += _searched_notes(reports)
@@ -608,7 +664,7 @@ def ring_overlays(report: dict) -> list[dict]:
 
 
 __all__ = [
-    "FLAG_WORDS", "OPTION_FLAGS", "SAME_Q", "batch_markdown", "calibration_quality", "common_peaks",
+    "FLAG_WORDS", "MODEL_FREE_FOOTER", "MODEL_FREE_HEADING", "MODEL_FREE_MARKS", "model_free_lines", "short_value", "OPTION_FLAGS", "SAME_Q", "batch_markdown", "calibration_quality", "common_peaks",
     "compact_report", "found_by_search", "frame_labels", "herman_texts", "mask_lines", "peak_markers", "pipeline_markdown",
     "reliable_row", "report_link", "ring_overlays",
     "series_changes", "series_markdown", "technique_run",

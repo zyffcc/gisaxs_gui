@@ -36,7 +36,7 @@ from .guided_inputs import angle_note, incidence_line, transmission_geometry
 from .guided_populations import (MAY_BE_BIASED, SPAN, UNDETERMINED_FLAGS, WITHIN, left_aside, population_facts,
                                  tentative_text)
 from .guided_text import attention_title, label, ring_summary
-from .guided_words import words
+from .guided_words import why_words, words
 
 OK, CHECK, NONE, PARTIAL = "ok", "check", "none", "partial"
 MARKS = {OK: ("✓", "success"), CHECK: ("!", "warning"), NONE: ("—", "muted"), PARTIAL: ("≈", "info")}
@@ -417,7 +417,7 @@ class ToCheck(QWidget):
             font = mark.font()
             font.setWeight(QFont.DemiBold)
             mark.setFont(font)
-            text = label(trf("{title}: {why}", title=attention_title(item), why=words(item.get("why"))), self)
+            text = label(trf("{title}: {why}", title=attention_title(item), why=why_words(item)), self)
             tip = words(item["hint"]) if item.get("hint") else ""
             for widget in (mark, text):
                 widget.setToolTip(tip)
@@ -438,5 +438,5 @@ def short_title(report: dict, points: int) -> str:
     return trf("done · {n} to check", n=points) if points else tr("done")
 
 
-__all__ = ["CHECK", "GlanceCard", "NONE", "OK", "POOR_CHI2", "Row", "ToCheck", "giwaxs_rows", "gisaxs_rows",
-           "short_title"]
+__all__ = ["CHECK", "GlanceCard", "NONE", "OK", "POOR_CHI2", "Row", "ToCheck", "giwaxs_rows",
+           "gisaxs_rows", "short_title"]

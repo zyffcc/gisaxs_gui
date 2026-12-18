@@ -90,7 +90,7 @@ def test_when_auto_cannot_classify_the_frame_giwaxs_runs_and_the_technique_is_as
     [item] = besides_refraction(report)
     assert item["item"] == "technique" and item["option"] == "technique"
     text = pipeline_markdown(report)
-    assert "NEEDS INPUT" in text and "--technique giwaxs|gisaxs" in text
+    assert "NEEDS INPUT" in text and "--technique giwaxs|gisaxs|saxs" in text
 
     # Process with AI (no follow_detection) keeps GIWAXS and asks nothing: it names its technique itself.
     report, _workbench = _run(None)
@@ -119,6 +119,7 @@ def test_the_command_line_follows_auto_unless_told_and_its_exit_codes_mean_what_
     batch[:] = [done]
     assert auto() == 0 and seen[-1].technique is None and seen[-1].follow_detection
     assert auto("--technique", "gisaxs") == 0 and seen[-1].technique == "gisaxs" and not seen[-1].follow_detection
+    assert auto("--technique", "saxs") == 0 and seen[-1].technique == "transmission"  # Analyze's name for SAXS
     batch[:] = [done, {**done, "procedure": "gisaxs", "needs_attention": [model]}]  # a judgement, no flag
     assert auto() == 2
     batch[:] = [{**done, "ok": False, "needs_attention": [no_geometry]}]  # nothing analysed: no geometry

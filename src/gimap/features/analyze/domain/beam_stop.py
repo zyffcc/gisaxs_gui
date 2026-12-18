@@ -11,13 +11,13 @@ horizon and the specular beam instead: below the horizon the sample's own shadow
 The threshold suggested for a frame lies just above the shadow near the seeds. The smoothed values within
 ``NEAR_SHARE`` of the detector's smaller side of a seed are counted from their darkest level ``I₀`` (the 0.5th
 percentile: zero, a pedestal, or below zero after an offset), so that raw counts, pedestal, normalised and offset frames
-are treated alike. Otsu's method on log₁₀(max(I − I₀, 0) + f) (``f`` the larger of the 5th percentile and 10⁻³ × the
-median of I − I₀, or of its 90th percentile when the median is 0) splits a dark from a lit group, at the middle of the
+are treated alike. Otsu's method on log₁₀(max(I − I₀, 0) + f) (``f`` = 10⁻³ × the median of I − I₀, or of its 90th
+percentile when the median is 0) splits a dark from a lit group, at the middle of the
 range of best splits. The threshold is ``I₀ + max(2 d, s)``, ``d`` the 99th percentile of I − I₀ over the dark pixels
 whose whole window is dark and ``s`` the smaller of the 1st percentile of its positive values and f/10, and not above
 the split: just above the shadow, since the holder runs out into
 a far field weaker than the lit pixels near the beam. It is offered only when the two groups' medians differ by a
-factor of ``CONTRAST`` or more. The polygon is an ordinary user-mask edit: the same pixels in every frame of a series.
+factor of ``CONTRAST`` or more and at least ``MIN_INSIDE_PX`` dark pixels have a wholly dark window. The polygon is an ordinary user-mask edit: the same pixels in every frame of a series.
 """
 
 from __future__ import annotations
@@ -35,6 +35,9 @@ SIMPLIFY_PX = 1.0
 NEAR_SHARE = 0.15
 """The pixels the suggested threshold is taken from: within this share of the detector's smaller side of a seed."""
 CONTRAST = 4.0
+MIN_INSIDE_PX = 20
+"""Pixels of the dark group whose whole smoothing window is dark: fewer means scattered dark pixels of the noise, not
+an area a stop and its holder shadow."""
 LARGE_SHARE = 0.15
 """A shadow larger than this share of the detector is shown with a warning: it may have joined a dark region that is
 not the stop (a weak area between rings, a dark corner)."""
@@ -150,7 +153,7 @@ def suggested_threshold(data: np.ndarray, valid: np.ndarray, seeds: Sequence[See
     low = float(np.percentile(values, 0.5))  # the darkest level: a pedestal, zero, or below zero after an offset
     above = np.clip(values - low, 0.0, None)
     scale = float(np.percentile(above, 50)) or float(np.percentile(above, 90))  # (a stop covering half the disk)
-    floor = max(float(np.percentile(above, 5)), 1e-3 * scale)
+    floor = 1e-3 * scale  # not a percentile: a stop and holder can cover less than 5 % of the disk
     if not floor > 0:
         return None
     logs = np.log10(above + floor)
@@ -166,7 +169,9 @@ def suggested_threshold(data: np.ndarray, valid: np.ndarray, seeds: Sequence[See
     region = np.zeros(data.shape, dtype=bool)
     region[near] = dark
     inside = binary_erosion(region, structure=np.ones((SMOOTH_PX, SMOOTH_PX), bool))
-    shadow = (smooth[inside] - low) if np.count_nonzero(inside) >= 20 else above[dark]
+    if np.count_nonzero(inside) < MIN_INSIDE_PX:  # scattered dark pixels of the noise, no area a stop shadows
+        return None
+    shadow = smooth[inside] - low
     top = max(float(np.percentile(shadow, 99)), 0.0)
     # A shadow of exactly zero counts has no spread: then the threshold is the smallest level the frame resolves,
     # at most a tenth of the floor (the lit pixels near the beam are no measure of the far field).

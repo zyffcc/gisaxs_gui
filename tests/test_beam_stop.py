@@ -132,6 +132,20 @@ def test_a_stop_of_zero_counts_over_most_of_the_disk_still_gets_a_threshold() ->
     assert _painted(found)[stop].all() and not _painted(found)[r > 56.0].any()
 
 
+def test_a_small_stop_that_covers_under_5_percent_of_the_disk_is_found() -> None:
+    """A stop of radius 9 px with a thin holder to the left edge: under 5 % of the pixels the threshold is taken
+    from, so a percentile of them lies in the lit scattering and must not set the floor of the logarithm."""
+    x, y = _grid()
+    r = np.hypot(x - CENTRE[0], y - CENTRE[1])
+    stop = (r <= 9.0) | ((x <= CENTRE[0]) & (np.abs(y - CENTRE[1]) <= 2.0))
+    data = np.random.default_rng(6).poisson(np.where(stop, 0.5, 600.0 / (1 + (r / 40.0) ** 2) ** 2 + 15.0))
+    assert stop[r <= 0.15 * min(SHAPE)].mean() < 0.05
+    threshold, found = _found(data.astype(float), np.ones(SHAPE, bool), _geometry())
+    assert 0.0 < threshold < 15.0
+    painted = _painted(found)
+    assert painted[binary_erosion(stop)].all() and not painted[~binary_dilation(stop, iterations=6)].any()
+
+
 def test_a_dark_region_joined_to_the_stop_is_flagged_as_large() -> None:
     data, valid, _shadow = _transmission()
     data[195:, :] = np.random.default_rng(2).poisson(0.5, data[195:, :].shape)

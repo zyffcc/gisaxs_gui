@@ -307,6 +307,15 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
         status = self.workbench.set_mode(mode)
         return self._ok(status, f"mode {mode} → {self._status_summary(status)}")
 
+    def _tool_model_free(self) -> ToolOutcome:
+        look = getattr(self.workbench, "model_free", None)
+        if look is None:
+            raise ToolInputError("This workbench gives no model-free numbers.")
+        found = look() or {}
+        rows = found.get("rows") or []
+        summary = "; ".join(f"{row['name']}: {row['text']}" for row in rows) or f"none: {found.get('why', '')}"
+        return self._ok(found, summary)
+
     def _tool_set_frame(self, frame: int, sum=None) -> ToolOutcome:  # noqa: A002 - the tool's argument name
         total = max(1, int((self.results.status or self.workbench.status()).get("frames") or 1))
         count = max(1, min(int(sum or 1), total))

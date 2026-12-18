@@ -37,6 +37,7 @@ from ..application.report_numbers import gisaxs_chi2
 from ..application.gisaxs_choice import chance, population_values
 from ..application.run_record import run_record
 from ..application.report_language import CHINESE, ENGLISH, heading
+from ..application.pipeline_report import MODEL_FREE_HEADING
 from .guided_words import words
 
 STYLE = """
@@ -52,6 +53,10 @@ td, th { border: 1px solid #cccccc; padding: 3px 8px; text-align: left; }
 """
 SUBTITLE = "Automatic analysis, no AI"
 CAPTIONS = {
+    "transmission": (
+        "The q map of the analysed frames.",
+        "The full-ring I(q) (log intensity), from which the numbers without a model are taken.",
+    ),
     "giwaxs": (
         "The q map of the analysed frames with the analysed rings: white = measured, orange = in a shadow, "
         "red dashed = not measured.",
@@ -64,7 +69,8 @@ CAPTIONS = {
     ),
     "geometry": ("The q map of the frame with the geometry found.", ""),
 }
-TITLES = {"gisaxs": "GISAXS report", "giwaxs": "GIWAXS report", "geometry": "Geometry report"}
+TITLES = {"gisaxs": "GISAXS report", "giwaxs": "GIWAXS report", "transmission": "SAXS report",
+          "geometry": "Geometry report"}
 _GIWAXS_HEADING = "# GIWAXS — "
 _GIWAXS_CLOSING = "Sizes are Scherrer lower bounds"
 GISAXS_CUT_CAPTION = "The horizontal cut I(qy) at the Yoneda band (not fitted here)."
@@ -106,9 +112,10 @@ def _figure(png: Optional[bytes], caption: str) -> str:
 
 
 def procedure_of(report: dict) -> str:
-    """``gisaxs``, ``giwaxs`` or ``geometry`` (Find Geometry: no technique analysed, on any frame)."""
+    """``gisaxs``, ``giwaxs``, ``transmission`` or ``geometry`` (Find Geometry: no technique analysed, on any
+    frame)."""
     procedure = report.get("procedure")
-    return procedure if procedure in ("gisaxs", "geometry") else "giwaxs"
+    return procedure if procedure in ("gisaxs", "geometry", "transmission") else "giwaxs"
 
 
 def report_html(
@@ -137,9 +144,10 @@ def report_html(
     frame = str(report.get("frame") or "")
     made = time.strftime("%Y-%m-%d %H:%M")
     introduction = ""
-    if procedure == "giwaxs":
+    if procedure in ("giwaxs", "transmission"):
         lines = markdown.splitlines(keepends=True)
-        headings = {heading("Result summary", language) for language in (ENGLISH, CHINESE)}
+        summary = "Result summary" if procedure == "giwaxs" else MODEL_FREE_HEADING
+        headings = {heading(summary, language) for language in (ENGLISH, CHINESE)}
         start = next((i for i, line in enumerate(lines) if line.strip() in headings), None)
         if start is not None:
             end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
@@ -244,6 +252,11 @@ def report_pictures(report: dict, automation: Callable[[], object]):
         )
     elif procedure == "geometry":  # Find Geometry: the frame in q, no curve analysed
         drawers = (("q_map", lambda page: page.preview_png(1000, rings=())),)
+    elif procedure == "transmission":
+        drawers = (
+            ("q_map", lambda page: page.preview_png(1000, rings=())),
+            ("curve", lambda page: page.curve_png("radial", (), 1000)),
+        )
     else:
         drawers = (
             ("q_map", lambda page: page.preview_png(1000, rings=rings)),

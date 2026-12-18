@@ -37,7 +37,9 @@ def locked_conflict(measurement):
 
 
 def transmission_geometry(report):
-    return report.get("procedure") == "geometry" and report.get("measurement") == "transmission"
+    """A report of SAXS in transmission: the SAXS procedure, or the geometry alone of a transmission frame."""
+    procedure = report.get("procedure")
+    return procedure == "transmission" or (procedure == "geometry" and report.get("measurement") == "transmission")
 
 
 def check_angle(report):

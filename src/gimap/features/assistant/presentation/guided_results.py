@@ -229,16 +229,20 @@ class GuidedResultsPanel(QWidget):
             ))
         elif report.get("ok"):
             gisaxs = report.get("procedure") == "gisaxs"
+            saxs = report.get("procedure") == "transmission"
             text = sentence(f"GISAXS — {short_title(report, len(points))}" if gisaxs else technique_line(report))
             if questions:
                 gap = "" if current_language() == "zh" else " "  # Chinese sentences follow each other without a space
                 text += gap + tr("{n} question(s) in the Results step.").format(n=len(questions))
             wave = wavelength_warning(report.get("header_wavelength_A"), (report.get("geometry") or {}).get("wavelength_A"))
-            review = wave or search_problem(report) or report_warning(report) or check_angle(report) or review_count(peaks) or questions or (gisaxs and points)
+            review = wave or search_problem(report) or report_warning(report) or check_angle(report) or review_count(peaks) or questions or ((gisaxs or saxs) and points)
             self._title(badge(text, WARN if review else GOOD, self))
-            if report.get("procedure") != "geometry":
+            # SAXS: the panel above (Analyze's numbers without a model) has each value with its mark and range
+            if report.get("procedure") != "geometry" and not saxs:
                 self.layout_.addWidget(GlanceCard(gisaxs_rows(report) if gisaxs else giwaxs_rows(report), self))
-            shown = [item for item in points if not (search_problem(report) and item["item"] == "peak search")]
+            numbers = {row.get("name") for row in (report.get("transmission") or {}).get("rows") or ()} if saxs else ()
+            shown = [item for item in points if not (search_problem(report) and item["item"] == "peak search")
+                     and item["item"] not in numbers]
             if shown:
                 self.layout_.addWidget(ToCheck(shown, self))
         elif any(item.get("candidates") for item in attention):
@@ -493,7 +497,8 @@ class GuidedResultsPanel(QWidget):
 
     @staticmethod
     def _has_giwaxs_summary(report):
-        return report.get("ok") and not report.get("stopped") and report.get("procedure") not in ("gisaxs", "geometry")
+        return report.get("ok") and not report.get("stopped") and report.get("procedure") not in (
+            "gisaxs", "geometry", "transmission")
 
     def refresh_language(self) -> None:
         """The report again in the interface language, with the same peak or solution selected and the full

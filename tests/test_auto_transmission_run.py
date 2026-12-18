@@ -1,6 +1,6 @@
-"""A frame Analyze's Auto takes for transmission (SAXS) is run as SAXS: Run Analysis shows its curves and numbers
-(or checks a calibration still to be checked), and never starts the grazing-incidence procedure, which would switch
-the mode to GISAXS and reduce the frame at αi = 0°."""
+"""A frame Analyze's Auto takes for transmission (SAXS) is run as SAXS: Run Analysis starts the run without asking
+for or committing an αi, and the run follows the frame (the SAXS procedure: geometry, beam stop, numbers without a
+model), never the grazing-incidence one, which would switch the mode to GISAXS and reduce the frame at αi = 0°."""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -28,15 +28,16 @@ class _Page:
         self.did.append("transmission curves")
 
     def commit_pending_incidence(self):
+        self.did.append("αi")
         return True
 
 
 @pytest.mark.parametrize("mode, kind, did", [
-    ("auto", TRANSMISSION, ["transmission curves"]),  # Auto took it for SAXS: as SAXS
-    (TRANSMISSION, TRANSMISSION, ["transmission curves"]),
-    ("auto", GISAXS, ["pipeline"]),
+    ("auto", TRANSMISSION, ["pipeline"]),  # Auto took it for SAXS: no αi to commit
+    (TRANSMISSION, TRANSMISSION, ["pipeline"]),
+    ("auto", GISAXS, ["αi", "pipeline"]),
 ])
-def test_run_analysis_on_a_frame_auto_took_for_saxs_shows_its_curves(mode, kind, did) -> None:
+def test_run_analysis_on_a_frame_auto_took_for_saxs_runs_without_an_incidence_angle(mode, kind, did) -> None:
     from src.gimap.features.analyze.presentation.bindings.workspace import WorkspaceMixin
 
     page = _Page(mode, kind)
@@ -45,18 +46,19 @@ def test_run_analysis_on_a_frame_auto_took_for_saxs_shows_its_curves(mode, kind,
 
 
 @pytest.mark.parametrize("status, did", [
-    ({"mode": "auto", "measurement": "transmission"}, "geometry"),
-    ({"mode": "transmission", "measurement": "transmission"}, "geometry"),
-    ({"mode": "auto", "measurement": "gisaxs", "path": "frame.tif"}, "run"),
+    ({"mode": "auto", "measurement": "transmission"}, ["run"]),
+    ({"mode": "transmission", "measurement": "transmission"}, ["run"]),
+    ({"mode": "auto", "measurement": "gisaxs", "path": "frame.tif"}, ["αi", "run"]),
 ])
-def test_the_panels_run_on_a_frame_auto_took_for_saxs_checks_its_geometry(status, did) -> None:
+def test_the_panels_run_on_a_frame_auto_took_for_saxs_asks_for_no_incidence_angle(status, did) -> None:
     from src.gimap.features.assistant.presentation.guided_analysis import GuidedAnalysis
 
     done = []
     guided = SimpleNamespace(
         _status=lambda: status, find_geometry=lambda: done.append("geometry"), _busy=lambda: False,
-        _no_frame=lambda: False, _invalid_energy=lambda: False, preparingRun=SimpleNamespace(emit=lambda: None),
+        _no_frame=lambda: False, _invalid_energy=lambda: False,
+        preparingRun=SimpleNamespace(emit=lambda: done.append("αi")),
         _angle_pending=False, options=lambda: None, _finished=None,
         _launch=lambda *_: done.append("run"))
     GuidedAnalysis.run(guided)
-    assert done == [did]
+    assert done == did

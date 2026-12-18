@@ -166,8 +166,17 @@ class GeometryStepsMixin(CalibrationChoices):
     values ``_energy``, ``_incidence``, ``_pixel``, ``_pixel_given``, ``_noted_standard``, ``_given_rejected``,
     ``_declined`` (``StandardPipeline``)."""
 
+    def _saxs_expected(self) -> bool:
+        """The run will be SAXS in transmission (given, chosen in Analyze, or Auto's reading followed): no αi."""
+        status, technique = self.catalog.results.status or {}, self.options.technique
+        if technique is not None:
+            return technique == "transmission"
+        return status.get("mode") == "transmission" or (
+            status.get("mode") == "auto" and status.get("measurement") == "transmission"
+            and (self.options.follow_detection or self.options.stop_after_geometry))
+
     def _incidence_missing(self) -> None:
-        if self.options.stop_after_geometry and (self.catalog.results.status or {}).get("mode") == "transmission":
+        if self._saxs_expected():  # asked with the geometry, before the technique: never for a SAXS frame
             return
         hint = "Beamtime notes, the logbook or the slides usually state it (typically 0.1–0.5°); otherwise ask."
         if self._incidence_suggestion is not None:  # never used silently, never saved in this detector's profile

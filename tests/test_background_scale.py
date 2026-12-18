@@ -234,8 +234,23 @@ def test_the_mask_step_asks_to_look_at_scale_one_and_one_click_uses_the_ratio(tm
         assert page.background_scale_auto.isChecked() and analysis.corrections.background_scale_auto
         assert analysis.background_scale_used.value == pytest.approx(3.0) and label.isHidden()
         assert page.step_rail.state("mask") == "ok"
-        assert "Background × 3 from the exposure ratio (30 s / 10 s)." == page.background_ratio_label.text()
+        assert page.background_ratio_label.text() == (
+            "Background × 3 from the exposure ratio (30 s / 10 s); the sample's transmission is not included.")
         assert toasts == ["The background is now scaled by each frame's dose ratio; this frame: × 3."]
+        spin = page.background_scale_spin  # shows the scale subtracted, greyed out; the entered 1 is kept
+        assert spin.value() == pytest.approx(3.0) and not spin.isEnabled() and "1 is used" in spin.toolTip()
+        assert analysis.corrections.background_scale == 1.0
+        page.background_scale_auto.setChecked(False)
+        analysis = settled(analysis)
+        assert not analysis.corrections.background_scale_auto and analysis.corrections.background_scale == 1.0
+        assert spin.value() == 1.0 and spin.isEnabled() and analysis.background_scale_used.value == 1.0
+        assert spin.toolTip() == "Scale applied to the background after its dark subtraction."  # the entered one's
+        page.background_scale_auto.setChecked(True)
+        settled(analysis)
+        assert not spin.isEnabled()
+        page.clear_files()  # no frame, no ratio: the scale entered shows again, and can be typed
+        QApplication.processEvents()
+        assert spin.value() == 1.0 and spin.isEnabled()
     finally:
         page.dispose()
         assert page.tasks.wait(10)
