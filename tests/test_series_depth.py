@@ -116,6 +116,18 @@ def test_the_ratio_of_two_peaks_says_the_first_lies_nearer_the_surface(page, tmp
     hint = page.series_trace_hint.text()
     assert hint.startswith("A / B falls from") and "nearer" not in hint and "near the surface" in hint
     assert "similar exit angles" in hint
+    # Solid angle and polarisation left off in the run's curves change the ratio of areas at two q, not its trend;
+    # the sentence names those that were off when the map's frames were analysed, whatever the frame on screen now.
+    from src.gimap.features.analyze.domain.correction_spread import CorrectionSpread
+
+    kept = page._series_built.get("correction_spread")
+    page._series_built["correction_spread"] = CorrectionSpread(("solid_angle",), 0.3, (0.5, 2.0)).record()
+    assert page._series_ratio_sentence(table).endswith(
+        "The solid angle is not corrected in these curves (Mask & corrections): it could change the ratio itself by "
+        "up to 30 %, but not how it changes from frame to frame.")
+    page._series_built["correction_spread"] = CorrectionSpread(("solid_angle", "polarization"), 0.05, (0.01, 0.2)).record()
+    assert "not corrected" not in page._series_ratio_sentence(table)
+    page._series_built["correction_spread"] = kept
     page.set_series_film(film_entered(4.0e-6, 2.0e-7))
     assert "Λ" in page.series_trace_hint.text()
     written = page.export_series_trace_table(tmp_path / "ratio.csv")

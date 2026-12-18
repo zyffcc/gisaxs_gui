@@ -188,7 +188,11 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
             "orientation_min_exit_deg": corrections.orientation_min_exit_deg,
             "orientation_polarization": corrections.orientation_polarization,
             "normalisation": None if analysis.normalisation is None else analysis.normalisation.to_record(),
+            "solid_angle": bool(analysis.corrections.solid_angle),
+            "polarization": analysis.corrections.polarization,
         }
+        spread = analysis.correction_spread  # how much the corrections left off would change the curves
+        info["correction_spread"] = None if spread is None else spread.record()
         reduction = analysis.reduction
         if reduction is not None and analysis.kind == "giwaxs":
             giwaxs = state.giwaxs

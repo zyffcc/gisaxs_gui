@@ -361,6 +361,29 @@ ANALYZE_RUNTIME_ZH = {
         "无法按 TIFF 读取 {name}。请核对文件是否复制完整，或选择另一帧。读取详情（{error}）。",
     "{name} could not be read ({error}).": "无法读取 {name}（{error}）。",
     "No curves: this frame could not be analysed": "没有曲线：这一帧无法分析",
+    # Solid angle and polarisation left off (Mask step, bindings/correction_spread.py)
+    "Not corrected for solid angle and polarisation: they would change intensities by up to {change} between "
+    "points of the curves here. Peak positions, widths and f are unaffected. To compare peak areas far apart "
+    "in q, or in-plane with out-of-plane, <a href=\"on\">turn them on</a>.":
+        "未做立体角和偏振校正：在这里各曲线的点之间，它们会使强度最多改变 {change}。"
+        "峰位、峰宽和 f 不受影响。若要比较 q 相距较远的峰面积，或比较面内与面外，"
+        "请<a href=\"on\">打开这两项校正</a>。",
+    "Not corrected for the solid angle: it would change intensities by up to {change} between points of the "
+    "curves here. Peak positions, widths and f are unaffected. To compare peak areas far apart in q, "
+    "<a href=\"on\">turn it on</a>.":
+        "未做立体角校正：在这里各曲线的点之间，它会使强度最多改变 {change}。"
+        "峰位、峰宽和 f 不受影响。若要比较 q 相距较远的峰面积，请<a href=\"on\">打开此项校正</a>。",
+    "Not corrected for polarisation: it would change intensities by up to {change} between points of the "
+    "curves here. Peak positions, widths and f are unaffected. To compare peak areas far apart in q, or "
+    "in-plane with out-of-plane, <a href=\"on\">turn it on</a>.":
+        "未做偏振校正：在这里各曲线的点之间，它会使强度最多改变 {change}。"
+        "峰位、峰宽和 f 不受影响。若要比较 q 相距较远的峰面积，或比较面内与面外，"
+        "请<a href=\"on\">打开此项校正</a>。",
+    "not corrected (up to {change})": "未校正（最多 {change}）",
+    "Now corrected for solid angle and polarisation, factor {factor}.": "已做立体角和偏振校正，偏振因子 {factor}。",
+    "Now corrected for the solid angle.": "已做立体角校正。",
+    "Now corrected for polarisation, factor {factor}.": "已做偏振校正，偏振因子 {factor}。",
+    "a factor of {value}": "{value} 倍",
 }
 
 __all__ = ["ANALYZE_RUNTIME_ZH"]

@@ -51,6 +51,14 @@ class GiwaxsMaps:
     q_step: float = 0.0
     """q spanned by one pixel where the pixels are coarsest (99th percentile of |∇q|, Å⁻¹)."""
 
+    def every(self, step: int) -> "GiwaxsMaps":
+        """Every ``step``-th row and column, with the q step of the full maps (so the curves keep their bins)."""
+        if step <= 1:
+            return self
+        return replace(self, q=self.q[::step, ::step], q_parallel=self.q_parallel[::step, ::step],
+                       qz=self.qz[::step, ::step], chi_deg=self.chi_deg[::step, ::step],
+                       above_horizon=self.above_horizon[::step, ::step])
+
 
 def giwaxs_maps(shape: tuple[int, int], geometry: DetectorGeometry) -> GiwaxsMaps:
     """Exact q maps computed in row blocks so no full float64 temporary exists."""
@@ -235,6 +243,28 @@ def radial_sector_curves(image, usable, maps, settings, counts, corrections):
         low=q_low, high=q_high, bins=bins, region={"chi_deg": (0.0, out_limit)}, counts=counts,
     )
     return radial, in_plane, out_of_plane, q_low, q_high, bins
+
+
+def q_curves(image: np.ndarray, valid: np.ndarray, maps: GiwaxsMaps, settings: GiwaxsSettings | None = None) -> list:
+    """The I(q) curves ``reduce_giwaxs`` gives of any pixel image, as bin means: the radial curve, the in-plane and
+    out-of-plane sectors, and the sector, box and regions drawn (``correction_spread`` bins a correction so)."""
+    settings = settings or GiwaxsSettings()
+    usable = valid & maps.above_horizon
+    if not usable.any():
+        return []
+    radial, in_plane, out_of_plane, q_low, q_high, bins = radial_sector_curves(
+        image, usable, maps, settings, False, Corrections())
+    curves = [radial, in_plane, out_of_plane]
+    if settings.sector is not None:
+        curves.extend(_sector_curves(settings.sector, maps, image, usable, low=q_low, high=q_high, bins=bins,
+                                     counts=False))
+    if settings.box is not None:
+        curves.extend(_box_curves(settings.box, maps, image, usable, counts=False))
+    for index, region in enumerate(settings.regions):
+        if not region.transmission:
+            curves.extend(region_curves(region, region_key(index), maps, image, usable, q_low=q_low, q_high=q_high,
+                                        bins=bins, counts=False))
+    return [curve for curve in curves if curve.x_label == radial.x_label and not curve.is_empty]
 
 
 def reduce_giwaxs(

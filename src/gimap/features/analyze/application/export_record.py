@@ -216,6 +216,8 @@ def analysis_metadata(analysis: FrameAnalysis, *, curve_keys=None, with_reproduc
         "intensity_corrections": (
             describe_intensity_corrections(analysis.corrections) if analysis.kind == GIWAXS else None
         ),
+        **({"correction_spread": analysis.correction_spread.record()}  # what the corrections left off would change
+           if getattr(analysis, "correction_spread", None) is not None else {}),
         "bad_pixels_left_out": None if analysis.bad_pixels is None else {
             "hot": analysis.bad_pixels.hot_count, "dead": analysis.bad_pixels.dead_count,
             "defective_line_pixels": analysis.bad_pixels.line_count,

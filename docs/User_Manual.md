@@ -1910,6 +1910,14 @@ A later series normalisation to a target peak height gives relative intensities.
 **Intensity corrections (GIWAXS)**. The frame corrections are off by default. Their factors change intensities
 at fixed q. Ring orientation has its own polarisation and exit-angle settings.
 
+Peak positions, widths and the orientation f do not need these corrections; comparing peak areas far apart in q, or
+in-plane with out-of-plane, does. When solid angle or polarisation is off and would change the curves by 10 % or more,
+the Mask step says by how much (for example *not corrected (up to 71 %)* in its header), and the link
+**turn them on** ticks only the ones that are off. Polarisation takes the factor the wavelength suggests (0.99, or 0
+at a laboratory Kα line); a notice names it. Series ▸ **Ratio of two peak areas (A / B)** says the same under its sentence:
+the ratio itself would change, its change from frame to frame would not.
+[Physics and Methods 5.1](Physics_Manual.md#51-definition)
+
 | Correction | Enter |
 |---|---|
 | **Solid angle of each pixel (cos³2θ)** | — |

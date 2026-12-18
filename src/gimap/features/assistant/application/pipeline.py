@@ -30,6 +30,7 @@ from ..domain.notes import calibrants_in_notes
 from .gisaxs_procedure import GisaxsProcedureMixin
 from .automatic_recipe import automatic_recipe
 from .giwaxs_decisions import (
+    correction_spread_decision,
     flat_field_decision,
     horizon_decision,
     peak_cap_decision,
@@ -541,6 +542,9 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
             self._refine_cells()
             return
         self._run.decisions.append(uncertainty_decision(status.get("error_model"), corrections=status.get("corrections")))
+        uncorrected = correction_spread_decision(status)
+        if uncorrected is not None:
+            self._run.decisions.append(uncorrected)
         self._assign(search)
         self._call("compare_sectors")
         reliable = [peak for peak in search.peaks if is_reliable(peak)]  # no caveat, not cut off at the end of the data

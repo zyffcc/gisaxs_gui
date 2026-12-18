@@ -71,6 +71,15 @@ SERIES_MAP_ZH = {
     "Energy (keV)": "能量 (keV)",
     "Energy (eV)": "能量 (eV)",
     "These frames are at {n} incidence angles ({low}–{high}°).": "这些帧分属 {n} 个入射角（{low}–{high}°）。",
+    "Solid angle and polarisation are not corrected in these curves (Mask & corrections): they could change the "
+    "ratio itself by up to {change}, but not how it changes from frame to frame.":
+        "这些曲线未做立体角和偏振校正（掩膜与校正）：它们最多会使比值本身改变 {change}，但不改变比值随帧的变化。",
+    "The solid angle is not corrected in these curves (Mask & corrections): it could change the ratio itself by "
+    "up to {change}, but not how it changes from frame to frame.":
+        "这些曲线未做立体角校正（掩膜与校正）：它最多会使比值本身改变 {change}，但不改变比值随帧的变化。",
+    "Polarisation is not corrected in these curves (Mask & corrections): it could change the ratio itself by up "
+    "to {change}, but not how it changes from frame to frame.":
+        "这些曲线未做偏振校正（掩膜与校正）：它最多会使比值本身改变 {change}，但不改变比值随帧的变化。",
     "Against αi, Ratio of two peak areas (A / B) under the map tells which peak lies nearer the surface.":
         "按 αi 作图后，在热图下方选“两个峰面积之比 (A / B)”，可以看出哪个峰更靠近表面。",
     "Plot against αi": "按 αi 作图",

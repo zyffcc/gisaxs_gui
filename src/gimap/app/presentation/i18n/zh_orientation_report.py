@@ -28,6 +28,18 @@ ORIENTATION_REPORT_ZH = {
     "Pole figure at q = {q} Å⁻¹": "q = {q} Å⁻¹ 处的极图",
     "Exclude pixels with αf < {angle}° ({source}). Polarisation: {factor}.": "排除 αf < {angle}° 的像素（{source}）。偏振：{factor}。",
     "statistical ± and systematic range for f": "统计误差 ± 及 f 的系统变化范围",
+    # Solid angle and polarisation left off (giwaxs_decisions.correction_spread_decision)
+    "solid angle and polarisation not corrected": "未做立体角和偏振校正",
+    "solid angle not corrected": "未做立体角校正",
+    "polarisation not corrected": "未做偏振校正",
+    "Peak positions, widths and Hermans f are unaffected; relative peak areas across q, or between the in-plane and "
+    "out-of-plane curves, would change by up to {change}.":
+        "峰位、峰宽和 Hermans f 不受影响；q 相距较远的峰、或面内与面外曲线之间的相对峰面积最多会改变 {change}。",
+    "Polarisation: {factor}.": "偏振：{factor}。",
+    "To compare such areas, tick them under Analyze ▸ Mask & corrections ▸ Intensity corrections (GIWAXS).":
+        "若要比较这类面积，请在 分析 › 掩膜与校正 › 强度校正（GIWAXS）中勾选这两项。",
+    "To compare such areas, tick it under Analyze ▸ Mask & corrections ▸ Intensity corrections (GIWAXS).":
+        "若要比较这类面积，请在 分析 › 掩膜与校正 › 强度校正（GIWAXS）中勾选此项。",
     "Binned means sample the pole density. Hermans f and the pole fit use (I − b) sin χ. The systematic range varies the exit threshold, background and missing-wedge fill.":
         "分箱均值对应极密度。Hermans f 和极图拟合都使用 (I − b) sin χ。系统范围反映出射角阈值、背景和缺失楔补全方法的影响。",
 

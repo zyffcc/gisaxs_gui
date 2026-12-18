@@ -112,3 +112,15 @@ def applied_angle(value, measurement=None):
         if shown == format_number(measured, error, value_only=True):
             return shown
     return format_number(value)
+
+
+FACTOR = "a factor of {value}"
+
+
+def change_text(change, format_text=str.format) -> str:
+    """A change (largest over smallest, less 1) in words: ``72 %``, or ``a factor of 2.1`` from 100 % on;
+    ``format_text``: the interface's ``trf``."""
+    change = float(change)
+    if change < 1.0:
+        return f"{100.0 * change:.0f} %"
+    return str(format_text(FACTOR, value=f"{1.0 + change:.1f}" if change < 9.0 else f"{1.0 + change:.0f}"))

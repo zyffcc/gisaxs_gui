@@ -21,6 +21,14 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   a lower bound. Divided by the same reflection's rDoC in a reference frame of
   the same film thickness, αi, exposure and corrections, it compares crystallinity, for example before and after
   annealing (User Manual 5.9; *Physics and Methods* 7.13).
+- **GIWAXS says how much the intensity corrections left off would change the curves.** Solid angle and
+  polarisation stay off by default. When they would change the intensities between points of the curves shown by 10 %
+  or more, the Mask step says by how much (on the public P08 frame: up to 71 %), that peak positions, widths and f are
+  unaffected, and offers **turn them on**, which ticks only those that are off, with the polarisation factor the
+  wavelength suggests. Run Automatic Analysis gives the same as a decision, the frame JSON keeps it in
+  `correction_spread`, and Series ▸ **Ratio of two peak areas (A / B)** notes that the ratio itself would change but not
+  its change from frame to frame. A GISAXS frame, where the change is a few percent, says nothing (User Manual 5.2;
+  *Physics and Methods* 5.1).
 - **A background that changes around a GIWAXS ring is subtracted at each χ.** The level under the ring is also
   measured beside it, in q just below and above the ring window, in 5° sectors of χ. When it changes around the ring
   beyond its errors (fluorescence divided by the polarisation factor, the weaker background next to the sample

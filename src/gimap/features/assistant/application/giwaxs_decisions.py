@@ -22,7 +22,7 @@ import math
 from typing import Iterable, Optional
 
 from src.gimap.shared.curve_error_description import ERROR_MODELS, curve_error_description
-from src.gimap.shared.numbers import applied_angle
+from src.gimap.shared.numbers import applied_angle, change_text
 from src.gimap.shared.orientation_notes import TILT_SOLID_ANGLE, polarization_text
 
 from ..domain import MAX_PEAKS
@@ -82,6 +82,35 @@ def uncertainty_decision(errors: Optional[str], technique: str = "giwaxs", *, co
     model = curve_error_description(errors, corrections or {})
     template = UNCERTAINTIES.get(technique, UNCERTAINTIES["giwaxs"])
     return {"what": "uncertainties", "decision": "statistical ± and systematic range for f" if technique == "giwaxs" else "statistical only", "why": template.format(model=model)}
+
+
+CORRECTIONS_LEFT_OFF = {
+    ("solid_angle", "polarization"): "solid angle and polarisation not corrected",
+    ("solid_angle",): "solid angle not corrected",
+    ("polarization",): "polarisation not corrected",
+}
+UNAFFECTED = ("Peak positions, widths and Hermans f are unaffected; relative peak areas across q, or between the "
+              "in-plane and out-of-plane curves, would change by up to {change}.")
+ASSUMED_POLARIZATION = "Polarisation: {factor}."
+TICK_THEM = "To compare such areas, tick them under Analyze ▸ Mask & corrections ▸ Intensity corrections (GIWAXS)."
+TICK_IT = "To compare such areas, tick it under Analyze ▸ Mask & corrections ▸ Intensity corrections (GIWAXS)."
+
+
+def correction_spread_decision(status: Optional[dict]) -> Optional[dict]:
+    """Solid angle and polarisation left off, when they would change the curves by at least the limit
+    (``get_status``: ``correction_spread``); ``None`` otherwise."""
+    spread = (status or {}).get("correction_spread") or {}
+    missing = tuple(spread.get("missing") or ())
+    change = spread.get("change")
+    if missing not in CORRECTIONS_LEFT_OFF or change is None or float(change) < float(spread.get("limit") or 0.1):
+        return None
+    why = [UNAFFECTED.format(change=change_text(change))]
+    if "polarization" in missing and spread.get("polarization") is not None:
+        settings = {"polarization": spread["polarization"], "polarization_source": spread.get("polarization_source"),
+                    "polarization_line": spread.get("laboratory_line")}
+        why.append(ASSUMED_POLARIZATION.format(factor="factor " + polarization_text(settings)))
+    why.append(TICK_THEM if len(missing) > 1 else TICK_IT)
+    return {"what": "intensity corrections", "decision": CORRECTIONS_LEFT_OFF[missing], "why": " ".join(why)}
 
 
 def flat_field_decision(status: Optional[dict]) -> Optional[dict]:

@@ -300,6 +300,8 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
             every=int(getattr(getattr(run, "choices", None), "every", 1) or 1),
             first=int(self.series_first_spin.value()), last=int(self.series_last_spin.value()),
             preview=preview if run is not None and getattr(self, "_batch_map_only", False) else None,
+            correction_spread=None if getattr(analysis, "correction_spread", None) is None
+            else analysis.correction_spread.record(),  # the corrections left off in the run's curves
         )
         with self.view_model.only_frames(self._series_built["first"], self._series_built["last"] or None):
             tail = self.view_model.batch_tail()

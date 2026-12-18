@@ -12,6 +12,7 @@ from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile
 from src.gimap.shared.geometry.detector_tilt import FlatDetectorError
 
 from ..domain import GISAXS, GIWAXS, BadPixels, Corrections, GisaxsCutSettings, GiwaxsSettings, NormalisationUse, Reduction
+from ..domain.correction_spread import CorrectionSpread
 from .flat_field import FlatFieldUse
 from .incidence_record import nominal_incidence, same_measurement_frame, selected_incidence_record
 
@@ -173,6 +174,9 @@ class FrameAnalysis:
     flat_detector: Optional[FlatDetectorError] = None
     """A ``.poni`` tilt the flat geometry leaves out, and how far |q| is off for it on this frame's valid pixels
     (``flat_detector.py``); ``None`` when the profile names no tilt."""
+    correction_spread: Optional[CorrectionSpread] = None
+    """How much solid angle and polarisation, where they are off, would change the curves against q (GIWAXS and
+    transmission, with the frame on screen: ``correction_spread``)."""
     header_values: dict = field(default_factory=dict)
     """What the header offers for the normalisation (``normalisation.header_values``; of a sum: the sums)."""
     normalisation: Optional[NormalisationUse] = None

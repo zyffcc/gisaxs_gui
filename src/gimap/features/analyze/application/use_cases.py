@@ -34,6 +34,8 @@ from ..domain import (
     transmission_maps,
     valid_pixels,
 )
+from ..domain.correction_spread import CorrectionSpread, correction_spread
+from ..domain.giwaxs import q_curves as giwaxs_q_curves
 from ..domain.transmission import CAKE_SHAPE as TRANSMISSION_CAKE, CHI_RANGE as TRANSMISSION_CHI
 from .models import AUTO, AnalysisRequest, FrameAnalysis
 from .name_values import with_name_incidence
@@ -178,6 +180,17 @@ class AnalyzeFrame(FramePreprocessingMixin):
             maps = transmission_maps(shape, geometry) if kind == TRANSMISSION else giwaxs_maps(shape, geometry)
             self._maps, self._maps_key = maps, key
         return maps
+
+    def _correction_spread(self, kind: Optional[str], geometry: DetectorGeometry, valid: np.ndarray, settings,
+                           corrections: Corrections) -> Optional[CorrectionSpread]:
+        """How much solid angle and polarisation, where they are off, would change the curves against q of a GIWAXS
+        frame (``correction_spread``); ``None`` for other kinds, which do not apply these corrections, or with both
+        on."""
+        if kind != GIWAXS:
+            return None
+        maps = self._giwaxs_maps((int(valid.shape[0]), int(valid.shape[1])), geometry, kind)
+        return correction_spread(geometry, corrections, valid, maps,
+                                 lambda image, mask, coarse: giwaxs_q_curves(image, mask, coarse, settings))
 
     def _gisaxs_q_map(self, data: np.ndarray, valid: np.ndarray, geometry: DetectorGeometry):
         """The qy–qz map of a GISAXS frame; kept while only the cuts change (same arrays, same geometry)."""
@@ -388,6 +401,8 @@ class AnalyzeFrame(FramePreprocessingMixin):
                 corrections=corrections, orientation_pixels=orientation,
             )
         messages.extend(reduction.warnings)
+        # (shown with the frame on screen; a batch export or a replay draws no map and does not need it)
+        spread = self._correction_spread(kind, geometry, valid, request.giwaxs, corrections) if request.with_map else None
         reduction = held_cut(reduction, request.series_cut)
         if common.get("normalisation") is not None:  # the curves say the unit of the normalised intensity
             unit = common["normalisation"].unit
@@ -404,6 +419,7 @@ class AnalyzeFrame(FramePreprocessingMixin):
             messages=tuple(messages),
             detected_kind=detected,
             flat_detector=flat,
+            correction_spread=spread,
         )
 
 

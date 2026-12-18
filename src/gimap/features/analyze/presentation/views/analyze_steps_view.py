@@ -447,6 +447,13 @@ class AnalyzeStepsView:
         self.mask_summary_label.setToolTip(MASK_TIP)
         card.hide()  # shown with a frame
         layout.addWidget(card)
+        self.corrections_spread_label = QLabel("", page)  # solid angle and polarisation left off, and Turn on
+        self.corrections_spread_label.setObjectName("analyzeCorrectionsSpread")
+        self.corrections_spread_label.setWordWrap(True)
+        self.corrections_spread_label.setTextFormat(Qt.RichText)
+        self.corrections_spread_label.setTextInteractionFlags(Qt.LinksAccessibleByMouse | Qt.LinksAccessibleByKeyboard)
+        self.corrections_spread_label.hide()
+        layout.addWidget(self.corrections_spread_label)
         self.bad_pixels_check = QCheckBox("Leave out hot and dead pixels", page)
         self.bad_pixels_check.setObjectName("analyzeBadPixelsCheck")
         self.bad_pixels_check.setToolTip(

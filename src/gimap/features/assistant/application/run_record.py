@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from src.gimap.shared.file_digest import file_record
+from src.gimap.shared.numbers import change_text
 from src.gimap.shared.version import SOFTWARE
 
 MASK_IMAGE = "mask image: its non-zero pixels are left out"
@@ -227,6 +228,10 @@ def _corrections(record: dict) -> str:
     applied = [name.replace("_", " ") for name in ("solid_angle", "polarization", "film_absorption") if intensity.get(name)]
     parts.append("intensity corrections: " + (", ".join(applied) if applied else "none (solid angle, polarisation "
                                               "and film absorption off)"))
+    spread = record.get("correction_spread") or {}
+    if spread.get("change") is not None and float(spread["change"]) >= float(spread.get("limit") or 0.1):
+        parts[-1] += (f"; those left off would change intensities by up to {change_text(spread['change'])} "
+                      "between points of the curves")
     critical = (record.get("geometry") or {}).get("critical_angle_deg")
     if critical:
         parts.append(f"q_z refracted (αc = {float(critical):g}°)")

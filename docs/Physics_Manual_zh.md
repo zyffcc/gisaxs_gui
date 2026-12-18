@@ -1238,7 +1238,25 @@ I′_p = I_p / F_p,      F_p = F_Ω · F_P · F_A · F_L                        
 - 它们在其他所有准备步骤之后应用（4.9 节），并且需要几何。X、Y 和 L_p 即 (1.3)、(1.4) 和 (2.2) 中的量，`cos 2θ = L/L_p`（(2.12)）。对倾斜的探测器，像素的矢量 t 是 (3.15)，它的长度 |t| 代替 L_p，cos 2θ 是 t 沿光束的分量除以 |t|。
 - 其他掠入射软件包中也有类似的几何校正，例如 GIXSGUI（Jiang, 2015）。
 
-实现：`src/gimap/features/analyze/domain/intensity.py`, `src/gimap/features/analyze/application/frame_preprocessing.py`
+**不做这些校正会改变多少。** 对 GIWAXS 帧，若 `F_Ω` 或 `F_P` 关闭，就把除以这些关闭的校正对每个像素的作用 1/F，
+在所显示的各条 q 曲线（径向 I(q)、面内和面外扇区、画出的区域）的每个分箱 k 的像素上取平均：
+
+```text
+s = max_k G_k / min_k G_k − 1,      G_k = 分箱 k 的像素上 ⟨1 / (F_Ω F_P)⟩ 的平均               (5.1a)
+```
+
+- `F_P` 用光源对应的因子（5.3 节：实验室 Kα 波长为 0，否则为 0.99）。
+- 像素数少于所在曲线中位数 0.1 倍的分箱（边缘、缝隙）不参加比较。
+- 多于 10⁶ 个像素的帧每隔 n 行、n 列取一个像素，`n = ⌊(N_像素/10⁶)^½⌋`，分箱仍用整帧的分箱。1/F 是平滑的：
+  在 2048 × 2048 的帧上，这对 s 的影响小于其值的 0.1 %。
+- s 是这些校正在这些曲线的两点之间造成的最大相对变化。峰位和峰宽与它无关。Hermans f 也与它无关：环取向分析
+  自己除去偏振，在倾斜的探测器上还除去环上立体角的变化（7.7 节）。
+- `s ≥ 0.10` 时掩膜步骤会说明，写成百分数，100 % 起写成倍数 1 + s。自动分析把同样的内容列为一条决定，记录在
+  `correction_spread` 中保存 s。
+- 例：P08 帧（2θ 最大 30°，7.7 节）上 s = 0.71。GISAXS 帧（2θ 小于 2°）给出 s ≈ 0.02，不作提示。
+
+实现：`src/gimap/features/analyze/domain/intensity.py`, `src/gimap/features/analyze/application/frame_preprocessing.py`,
+`src/gimap/features/analyze/domain/correction_spread.py`
 
 ### 5.2 立体角
 

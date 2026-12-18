@@ -25,6 +25,7 @@ from ...application.series_depth import (
     depth_axis_record, depth_quantity, ratio_table, row_angles,
 )
 from ...domain.depth_scan import DEEPER, NO_CHANGE, SURFACE, penetration_depth_nm
+from .correction_spread import change_words
 from .series_exports import TABLE_FILTER
 from .series_log import LOG_READ
 from ..series_texts import SATURATED_RATIO, frame_runs
@@ -66,6 +67,17 @@ B_MISSING = "No ratio at αi {angles}°: peak B is not above twice its error the
 B_MISSING_A = "No ratio at αi {angles}°: peak B is not above twice its error there, while peak A is."
 DEPTHS = " (Λ {d0} → {d1} nm)"
 EXIT_NOTE = "This holds when both peaks leave the film at similar exit angles, or at exit angles well above αc."
+RATIO_UNCORRECTED = {
+    ("solid_angle", "polarization"): (
+        "Solid angle and polarisation are not corrected in these curves (Mask & corrections): they could change the "
+        "ratio itself by up to {change}, but not how it changes from frame to frame."),
+    ("solid_angle",): (
+        "The solid angle is not corrected in these curves (Mask & corrections): it could change the ratio itself by "
+        "up to {change}, but not how it changes from frame to frame."),
+    ("polarization",): (
+        "Polarisation is not corrected in these curves (Mask & corrections): it could change the ratio itself by up "
+        "to {change}, but not how it changes from frame to frame."),
+}
 RATIO_WORDS = ("area of the peak in window A ({low_a} - {high_a}) over the area in window B ({low_b} - {high_b}) "
                "{unit}, each above a straight background")
 FILM_TITLE = "Film for the Penetration Depth"
@@ -364,7 +376,7 @@ class SeriesDepthMixin:
         trend = table.trend
         missing = self._series_missing_b(table)
         if trend.verdict is None:
-            return missing
+            return _joined(missing, self._series_ratio_uncorrected())
         template = {SURFACE: SURFACE_TEXT, DEEPER: DEEPER_TEXT, NO_CHANGE: NO_CHANGE_TEXT}[trend.verdict]
         depths = ""
         film, wavelength = self._series_film, self._series_wavelength_nm()
@@ -378,7 +390,16 @@ class SeriesDepthMixin:
         if trend.verdict == NO_CHANGE:
             usable = np.isfinite(table.value) & np.isfinite(table.angles)
             text = _joined(text, tr(NO_CHANGE_SIDES[critical_side(table.angles[usable], film)]))
-        return _joined(text, missing, tr(EXIT_NOTE))
+        return _joined(text, missing, tr(EXIT_NOTE), self._series_ratio_uncorrected())
+
+    def _series_ratio_uncorrected(self) -> str:
+        """The solid angle and polarisation left off change the ratio of areas at two q, not its trend: as they were
+        when the map's frames were analysed (``correction_spread`` of the frame on screen then, ``series.py``)."""
+        spread = (getattr(self, "_series_built", None) or {}).get("correction_spread") or {}
+        missing = tuple(spread.get("missing") or ())
+        if missing not in RATIO_UNCORRECTED or float(spread.get("change") or 0.0) < float(spread.get("limit") or 0.1):
+            return ""
+        return str(trf(RATIO_UNCORRECTED[missing], change=change_words(spread["change"])))
 
     def _series_ratio_hint(self, text: str) -> None:
         series, lines = self._series_map, [text] if text else []

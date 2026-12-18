@@ -295,6 +295,7 @@ class WorkspaceMixin:
             for key in ("geometry", "mask", "cuts", "export"):  # (Results: ``results_state.py``)
                 self._intro(key)
             show_card(self.mask_summary_label, "")  # nothing is left out of no frame
+            self.corrections_spread_label.hide()
             self.cuts_info_label.setText("")
             return
         self._show_step_states(analysis)
@@ -392,6 +393,9 @@ class WorkspaceMixin:
         if corrections is not None and getattr(corrections, "lorentz", False):
             said.append(tr("Lorentz factor"))
         said.append(tr("{share} % of the pixels left out").format(share=f"{share:.2g}"))
+        uncorrected = self._show_correction_spread(analysis)  # solid angle and polarisation left off (GIWAXS, SAXS)
+        if uncorrected:
+            said.append(uncorrected)
         if coverage is not None:
             said.append(user_mask_state(coverage))
         beside = self._mask_beside_step(coverage)  # a mask file beside the frame and no user mask (mask_files.py)

@@ -1361,7 +1361,28 @@ I′_p = I_p / F_p,      F_p = F_Ω · F_P · F_A · F_L                        
 - They are applied after all other preparation steps (section 4.9) and need the geometry. X, Y and L_p are those of (1.3), (1.4) and (2.2), and `cos 2θ = L/L_p` (2.12). On a tilted detector the vector t of a pixel is (3.15), its length |t| takes the place of L_p, and cos 2θ is its component along the beam over |t|.
 - Comparable geometric corrections are part of other grazing-incidence packages, for example GIXSGUI (Jiang, 2015).
 
-Implementation: `src/gimap/features/analyze/domain/intensity.py`, `src/gimap/features/analyze/application/frame_preprocessing.py`
+**What leaving them off changes.** For a GIWAXS frame with `F_Ω` or `F_P` off, what dividing by the corrections
+that are off would do to each pixel, 1/F, is averaged over the pixels of every bin k of the curves against q shown
+(the radial I(q), the in-plane and out-of-plane sectors, the regions drawn):
+
+```text
+s = max_k G_k / min_k G_k − 1,      G_k = ⟨1 / (F_Ω F_P)⟩ over the pixels of bin k               (5.1a)
+```
+
+- `F_P` takes the factor the source suggests (section 5.3: 0 at a laboratory Kα wavelength, else 0.99).
+- Bins with fewer pixels than 0.1 of their curve's median count (edges, gaps) are left out.
+- A frame of more than 10⁶ pixels is sampled at every n-th row and column, `n = ⌊(N_pixels/10⁶)^½⌋`, in the bins of
+  the full frame. 1/F is smooth: on a 2048 × 2048 frame this changes s by less than 0.1 % of its value.
+- s is the largest relative change between two points of these curves that the corrections would make. Peak positions
+  and widths do not depend on it. Hermans f does not either: ring orientation divides out its own polarisation and,
+  on a tilted detector, the change of solid angle around the ring (section 7.7).
+- From `s ≥ 0.10` the Mask step says so, written as a percentage, or from 100 % as the factor 1 + s. The automatic
+  analysis gives the same as a decision, and the record keeps s in `correction_spread`.
+- Example: on the P08 frame (2θ up to 30°, section 7.7) s = 0.71. A GISAXS frame (2θ below 2°) gives
+  s ≈ 0.02 and nothing is said.
+
+Implementation: `src/gimap/features/analyze/domain/intensity.py`, `src/gimap/features/analyze/application/frame_preprocessing.py`,
+`src/gimap/features/analyze/domain/correction_spread.py`
 
 ### 5.2 Solid angle
 

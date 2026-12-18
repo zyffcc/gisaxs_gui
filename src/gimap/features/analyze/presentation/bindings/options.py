@@ -13,6 +13,7 @@ from src.gimap.shared.detector_io import DETECTOR_SUFFIXES
 from ...domain.intensity import SYNCHROTRON_POLARIZATION, assumed_polarization
 from ..texts import message_text
 from ..views.analyze_page_view import FILE_FILTER
+from .correction_spread import CorrectionSpreadMixin
 from .normalisation import NormalisationMixin
 from .reduction_errors import ReductionErrorsMixin
 
@@ -23,7 +24,7 @@ FLAT_FIELD_FILTER = (
 """A flat field is any frame the reader takes, or a NumPy array (``application/flat_field.py``)."""
 
 
-class OptionsMixin(NormalisationMixin, ReductionErrorsMixin):
+class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMixin):
     """Own the Options panel; every change re-runs the analysis once it settles."""
 
     def _connect_options(self) -> None:
@@ -53,6 +54,7 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin):
         for widget in (self.solid_angle_check, self.polarization_check):
             widget.toggled.connect(self._intensity_changed)
         self.polarization_spin.valueChanged.connect(self._intensity_changed)
+        self.corrections_spread_label.linkActivated.connect(self._turn_on_corrections)
         self.film_controls.changed.connect(self._intensity_changed)
         for spin in (self.in_plane_spin, self.out_of_plane_spin):
             spin.valueChanged.connect(self._sector_widths_changed)

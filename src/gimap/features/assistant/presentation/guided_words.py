@@ -14,9 +14,11 @@ from functools import lru_cache
 
 from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, current_language, tr, trf
 from src.gimap.shared import fit_names
+from src.gimap.shared.numbers import FACTOR
 from src.gimap.shared.orientation_notes import COVERAGE_WARNING, NO_EXCESS
 
 from ..application.gisaxs_procedure import BIC_RIVALS, DIFFERENT_VALUES, OVERLAP, PROBABLE, RADIUS_OPEN, SEVERAL_VALUES
+from ..application.giwaxs_decisions import ASSUMED_POLARIZATION, UNAFFECTED
 from ..application.pipeline_roll import COMBINED_ONLY_WHY, SINGLE_FEATURE_WHY, SUPPORTED, UNCORROBORATED_HINT, UNCORROBORATED_WHY
 from ..application.giwaxs_checks import (ABSORPTION_WHY, PEAK_EDGE_WHY, REFRACTION_HINT, REFRACTION_WHY,
                                          REFRACTION_WHY_NO_PEAK, SATURATION_WHY)
@@ -34,6 +36,7 @@ SENTENCES = (
     ABSORPTION_WHY, REFRACTION_WHY, REFRACTION_WHY_NO_PEAK, REFRACTION_HINT, SATURATION_WHY,  # giwaxs_checks:
     PEAK_EDGE_WHY,  # the points to check of a GIWAXS run
     "Exclude pixels with αf < {angle}° ({source}). Polarisation: {factor}.",
+    UNAFFECTED, ASSUMED_POLARIZATION, FACTOR,  # solid angle and polarisation left off (giwaxs_decisions)
     "factor {factor} ({why})", "factor {factor}",  # the polarisation of a ring profile and why
     "unpolarised laboratory source assumed: the wavelength is the {line} line",
     "no clear preferred orientation; the strongest measured bin is at |χ| ≈ {chi}°",
@@ -203,7 +206,7 @@ SENTENCES = (
 The fixed sentences (no values) are plain keys of the table. The form with the most fixed text is tried first,
 so a short form never takes a sentence of a longer one ("clear: … beats …")."""
 NESTED = frozenset({"texture", "agree", "extend", "now", "place", "feature", "method", "first_value", "second_value",
-                    "fit_values", "fit_weight", "factor", "why"})
+                    "fit_values", "fit_weight", "factor", "why", "change"})
 """Values that are sentences themselves (a texture, whether the halves agree, how far one goes on, "no frame",
 where the search found a file)."""
 LISTS = frozenset({"bounds", "features"})
