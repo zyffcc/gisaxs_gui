@@ -137,6 +137,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [11.15 A logged quantity as the frame axis, and the map along the run](#1115-a-logged-quantity-as-the-frame-axis-and-the-map-along-the-run)
   - [11.16 Frames at several incidence angles: depth](#1116-frames-at-several-incidence-angles-depth)
   - [11.17 A Yoneda band that moves during the run](#1117-a-yoneda-band-that-moves-during-the-run)
+  - [11.18 Quantities of the file names as the frame axis](#1118-quantities-of-the-file-names-as-the-frame-axis)
 - [12. Sputter](#12-sputter)
   - [12.1 Analyze: what the main screen shows](#121-analyze-what-the-main-screen-shows)
   - [12.2 The deposition rate](#122-the-deposition-rate)
@@ -5054,6 +5055,43 @@ is the physics. The `#` lines of the map's exports record Δrow, Δαf, the fram
 outside the cut.
 
 Implementation: `src/gimap/features/analyze/application/series_drift.py`
+
+### 11.18 Quantities of the file names as the frame axis
+
+Runs whose files are named by their condition (`film_T120C_0003.tif`, `cell_-0.2V_001.cbf`) carry a quantity of
+every row without a log. A number of a name counts only with its unit written right after it:
+
+| Quantity | Units as written | Tags that may stand before the number |
+| --- | --- | --- |
+| Temperature (°C) | `C`, `degC`, `deg_C`, `°C` | `T`, `temp` |
+| Temperature (K) | `K` | `T`, `temp` |
+| Time (s), (min), (h) | `s`, `sec`; `min`; `h`, `hr`, `hrs` | `t`, `time` |
+| Potential (V), (mV) | `V`; `mV` | `E`, `U` |
+| Pressure (mbar), (bar) | `mbar`; `bar` | `p`, `pressure` |
+| Position (mm), (µm) | `mm`; `um`, `µm` | `x`, `y`, `z` (the column is then *x (mm)* …), `pos` |
+| Thickness (nm) | `nm` | `d`, `thick` |
+| Relative humidity (%) | `RH`, `%RH`, `pctRH` after the number, or `RH` before it (`RH60`, `RH60pct`) | — |
+| Energy (keV), (eV) | `keV`; `eV` | `E` |
+
+Units are case-sensitive — a lower-case `c` is no Celsius, and `mM`, `uM`, `nM` are concentrations, not lengths —
+except `degC`, `sec`, `min`, `hr`, `mbar`, `bar` and `pct`. The number (or its tag) stands apart from other letters,
+digits and a decimal point before it, and nothing alphanumeric follows the unit: `P3HT`, `PC71BM`, `PEG2K`, `Si100`,
+`120Cel` and `2Kfold` give nothing. `p` between two digits is a decimal point (`0p5V`). A `-` before the number is a
+sign only for a quantity that can be negative (°C, V, mV, a position), and only where the name does not join its
+words with hyphens: `_-0.2V`, `E-0.2V` after `_`, `T_-30C` and `E=-0.2V` are negative; `sample-T-30C` is 30 °C,
+`film-25C` 25 °C and `-5nm` 5 nm. After a digit a `-` ends a range, which gives nothing (`25-80C`). A name in which
+one quantity has two values (`25C_to_80C`) gives none of it. Extensions are taken off first. Angles are not among
+these: an incidence angle in a name is read as in section 4.1. An energy in the names labels the axis only: q of
+every frame comes from the wavelength of its own geometry.
+
+A quantity is offered as the frame axis when the names of at least half of the map's rows give it and it takes at
+least two values, so a sample name or an exposure written in every name is no axis. A row that sums frames takes the
+name of its first frame. Rows whose name gives none have no value (no point, no tick), as rows outside a log. On the
+axis the quantity is treated as a logged one (section 11.15): a ramp is the axis of the map; a quantity that goes back
+and forth is the axis of the trace only. The exports record the column, the rows that have a value, one name with
+its word and value, and the rule.
+
+Implementation: `src/gimap/features/analyze/application/series_names.py`
 
 ## 12. Sputter
 

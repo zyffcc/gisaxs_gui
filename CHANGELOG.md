@@ -113,6 +113,10 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   are negative, zero at most frames or match fewer than half of the frames are refused with the reason, frames without
   beam are left out, and a monitor that already counts over the exposure is pointed out (User Manual 5.6; *Physics and Methods*
   4.12, 11.15).
+- **Quantities of the file names as the frame axis.** A Series map whose files are named by their condition
+  (`film_T120C_0003.tif`, `anneal_t30min`, `cell_-0.2V`) offers that quantity under **Frame axis** without a log:
+  temperature, time, potential, pressure, position, thickness, humidity or energy, written with its unit. The note
+  under the axis shows one name with its value; the exports record it (User Manual 5.6; *Physics and Methods* 11.18).
 - **αi from the file names.** Frames without a header angle whose names carry it (`film_ai0.12_00031.tif`) take it
   with one click on the note beside the αi field while the frame on screen is a 0° preview; every frame takes the
   angle of its own name, so runs at several angles need no typing, and the records name the source. Only tagged

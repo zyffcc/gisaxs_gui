@@ -256,7 +256,7 @@ class SeriesDisplayMixin:
     def _series_axis_label(self, series) -> str:
         found = self._series_quantity(series)
         if found is not None:
-            return tr(found.name) if self._series_depth_kind() else found.label
+            return tr(found.name) if self._series_depth_kind() or self._series_name_chosen() else found.label
         return AXIS_LABELS["time" if self._series_in_time(series) else "frame"]
 
     def _series_map_axis(self, series) -> tuple[np.ndarray, str, bool]:
@@ -272,6 +272,7 @@ class SeriesDisplayMixin:
         """Frame numbers (or seconds) in the middle of the rows; “Time” is offered when the frames carry one (αi and
         Λ in a scan of αi: ``series_depth.py``)."""
         self._series_depth_axis_before(series)
+        self._series_name_items(series)
         timed = getattr(series, "times", None) is not None
         index = self.series_axis_combo.findData("time")
         item = self.series_axis_combo.model().item(index) if index >= 0 else None
@@ -292,6 +293,9 @@ class SeriesDisplayMixin:
             words = trf(LOG_BACK_AND_FORTH, column=found.name)
         else:
             words = tr(note or source) if note or source else ""
+        named = self._series_name_line(series)
+        if named:  # (the time's source is no matter then)
+            words = f"{named}\n{words}" if found is not None and self._series_back_and_forth(series) else named
         self.series_clock_label.setText(words)
         self.series_clock_label.setVisible(bool(words))
         values, title, whole = self._series_map_axis(series)

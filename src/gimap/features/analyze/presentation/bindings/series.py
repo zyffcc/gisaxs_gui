@@ -43,6 +43,7 @@ from .series_depth import SeriesDepthMixin
 from .series_events import SeriesEventsMixin
 from .series_log import SeriesLogMixin
 from .series_monitor import SeriesMonitorMixin
+from .series_names import SeriesNamesMixin
 from .series_later import SeriesLaterMixin
 from .series_mixed import SeriesMixedMixin
 from .series_timeline import SeriesTimelineMixin
@@ -54,7 +55,8 @@ REDRAW_EVERY = 5
 
 
 class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, SeriesFitResultsMixin, SeriesTimelineMixin,
-                  SeriesMixedMixin, SeriesEventsMixin, SeriesLogMixin, SeriesMonitorMixin, SeriesLaterMixin):
+                  SeriesMixedMixin, SeriesEventsMixin, SeriesLogMixin, SeriesMonitorMixin, SeriesNamesMixin,
+                  SeriesLaterMixin):
     """Needs the Series widgets (``views/series_view.py``), ``view_model``, ``tasks`` and ``_status``."""
 
     def _connect_series(self) -> None:

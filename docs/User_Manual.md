@@ -2814,7 +2814,11 @@ change of the film. A project opened again says the same, and the exports of the
   EDF headers often give whole seconds; when some time stamps repeat, GIMaP can take the intervals from
   the files' modification times (Physics and Methods 11.1). The note below **Frame axis** names the
   time source, or why seconds are unavailable. With a log loaded (**Logged quantity**, below), its quantities are
-  choices here too. For frames at three or more incidence angles it also offers **Incidence angle αi (°)** and
+  choices here too. When the file names give a quantity with its unit — `film_T120C_0003.tif`, `anneal_t30min`,
+  `cell_-0.2V`, `x12.5mm` — in at least half of the rows and it changes, it is offered as well, as
+  **Temperature (°C) · file names**; its tooltip shows one name with its value, and the note under **Frame axis**
+  says how many frames have one. Rows whose name gives none have no value. It is used like a logged quantity (a ramp
+  is the axis of the map), and the exports record it. Which names count: [Physics and Methods, section 11.18](Physics_Manual.md#1118-quantities-of-the-file-names-as-the-frame-axis). For frames at three or more incidence angles it also offers **Incidence angle αi (°)** and
   **Penetration depth Λ (nm)**; frames measured in any order of αi keep the map in the order measured, and the plot
   under it is drawn against αi or Λ as points.
 - **Film** (frames at three or more incidence angles): **Film…** takes the film's δ and β for the penetration depth

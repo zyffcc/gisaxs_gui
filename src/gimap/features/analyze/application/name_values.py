@@ -42,7 +42,8 @@ class NameValue:
     """The word of the name (``ai0.12``)."""
 
 
-def _number(text: str) -> Optional[float]:
+def name_number(text: str) -> Optional[float]:
+    """A number of a name (``p`` between digits: the decimal point)."""
     try:
         value = float(text.replace("p", ".").replace("P", "."))
     except ValueError:
@@ -50,7 +51,7 @@ def _number(text: str) -> Optional[float]:
     return value if math.isfinite(value) else None
 
 
-def _stem(path) -> str:
+def file_stem(path) -> str:
     """The file name without its extensions (``.tif``, ``.edf.gz``), whose dots are no decimal points."""
     return _SUFFIX.sub("", Path(str(path)).name)
 
@@ -58,14 +59,14 @@ def _stem(path) -> str:
 def name_incidence(path) -> Optional[NameValue]:
     """The incidence angle a file name gives (°), or ``None``: no tag, two different angles, or outside
     (``LEAST_DEG``, ``MOST_DEG``]."""
-    stem = _stem(path)
+    stem = file_stem(path)
     found: dict[float, str] = {}
     for match in _TAGGED.finditer(stem):
-        value = _number(match.group("number"))
+        value = name_number(match.group("number"))
         if value is not None:
             found.setdefault(value, match.group(0))
     for match in _DEGREES.finditer(stem):
-        value = _number(match.group("number"))
+        value = name_number(match.group("number"))
         if value is not None and not _OTHER_ANGLE.search(stem[: match.start()]):
             found.setdefault(value, match.group(0))
     if len(found) != 1:
@@ -114,4 +115,5 @@ def named_angles(paths: Iterable) -> NamedAngles:
     return NamedAngles(len(found), len(names), angles, found[0] if found else None)
 
 
-__all__ = ["LEAST_DEG", "MOST_DEG", "NameValue", "NamedAngles", "name_incidence", "named_angles", "with_name_incidence"]
+__all__ = ["LEAST_DEG", "MOST_DEG", "NameValue", "NamedAngles", "file_stem", "name_incidence", "name_number",
+           "named_angles", "with_name_incidence"]

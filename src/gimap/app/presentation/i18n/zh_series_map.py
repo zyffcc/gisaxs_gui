@@ -1,6 +1,25 @@
 """Chinese for the Series tab of Analyze: the map, its axes and views, the cut of a series, its exports."""
 
 SERIES_MAP_ZH = {
+    # File-name quantities on the frame axis (bindings/series_names.py)
+    "{column} · file names": "{column} · 文件名",
+    "From the file names, as in {name} → {value} {unit}": "取自文件名，例如 {name} → {value} {unit}",
+    "{column} from the file names: {n} of {total} frames, as in {name} → {value} {unit}":
+        "{column} 取自文件名：{total} 帧中有 {n} 帧，例如 {name} → {value} {unit}",
+    "Temperature (°C)": "温度 (°C)",
+    "Temperature (K)": "温度 (K)",
+    "Time (min)": "时间 (min)",
+    "Time (h)": "时间 (h)",
+    "Potential (V)": "电位 (V)",
+    "Potential (mV)": "电位 (mV)",
+    "Pressure (mbar)": "压强 (mbar)",
+    "Pressure (bar)": "压强 (bar)",
+    "Position (mm)": "位置 (mm)",
+    "Position (µm)": "位置 (µm)",
+    "Thickness (nm)": "厚度 (nm)",
+    "Relative humidity (%)": "相对湿度 (%)",
+    "Energy (keV)": "能量 (keV)",
+    "Energy (eV)": "能量 (eV)",
     "These frames are at {n} incidence angles ({low}–{high}°).": "这些帧分属 {n} 个入射角（{low}–{high}°）。",
     "Against αi, Ratio of two peak areas (A / B) under the map tells which peak lies nearer the surface.":
         "按 αi 作图后，在热图下方选“两个峰面积之比 (A / B)”，可以看出哪个峰更靠近表面。",

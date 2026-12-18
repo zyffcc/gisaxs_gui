@@ -357,6 +357,10 @@ def series_header(series: SeriesMap) -> list[str]:
     if log:
         lines.append(f"logged quantity: {log['column']} from {log['file']}, {log['matched']} of {log['rows']} rows "
                      f"({log['interpolation']}; clock offset {float(log['clock_offset_s']):g} s)")
+    named = built.get("name_axis") or {}
+    if named:
+        lines.append(f"frame axis: {named['column']} from the file names, {named['named']} of {named['rows']} rows "
+                     f"(e.g. {named['example']}; {named['rule']})")
     depth = built.get("depth_axis") or {}
     if depth:
         film = depth.get("film") or {}
@@ -393,6 +397,7 @@ def series_record(series: SeriesMap) -> dict[str, Any]:
         "events": built.get("events") or None,
         "logged_quantity": built.get("log") or None,
         "depth_axis": built.get("depth_axis") or None,
+        "name_axis": built.get("name_axis") or None,
         "rows": [
             {"frame": fact.number, "label": str(series.labels[row]), "file": fact.source,
              "frame_index": fact.frame_index, "frame_count": fact.frame_count, "summed_frames": fact.summed,
@@ -430,7 +435,8 @@ def _peak_settings(track) -> dict:
 def _logged(series: SeriesMap) -> tuple[list[str], list[list[float]]]:
     """The column of the logged quantity on the frame axis, if any (``built_with["log"]``): its header and its cell
     of every row (NaN: no value at that row)."""
-    log = series.built_with.get("log") or series.built_with.get("depth_axis") or {}
+    built = series.built_with
+    log = built.get("log") or built.get("depth_axis") or built.get("name_axis") or {}
     values = log.get("values")
     if not values or len(values) != series.rows:
         return [], [[] for _ in range(series.rows)]

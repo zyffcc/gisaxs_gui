@@ -170,8 +170,9 @@ class SeriesLogMixin:
         """The quantity chosen on the frame axis at every row of ``series`` (``None``: none is chosen); αi or Λ in
         a scan of αi (``series_depth.py``)."""
         depth = self._series_depth_quantity(series)
-        if depth is not None:
-            return depth
+        named = self._series_name_quantity(series)  # (its exports' record left when it is not the axis)
+        if depth is not None or named is not None:
+            return depth if depth is not None else named
         name = self._series_log_column()
         if series is None:
             return None
@@ -197,7 +198,7 @@ class SeriesLogMixin:
             return
         series = getattr(self, "_series_map", None)
         found = self._series_quantity(series)
-        if found is None:
+        if found is None or found.log is not log:  # (none of the log's columns is the axis: the file names' is)
             label.setText(trf(LOG_READ, name=log.name, names=", ".join(log.names())))
             return
         matched = found.matched
