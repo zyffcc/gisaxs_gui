@@ -23,6 +23,7 @@ from .bindings.file_list import FileListMixin
 from .bindings.frame_import import FrameImportMixin
 from .bindings.frame_checks import FrameChecksMixin
 from .bindings.incidence import IncidenceMixin
+from .bindings.incidence_names import IncidenceNamesMixin
 from .bindings.sample_roll import SampleRollMixin
 from .bindings.indexing import IndexingMixin
 from .bindings.known_peak import KnownPeakMixin
@@ -54,6 +55,7 @@ class AnalyzePage(
     ProjectMixin,
     FrameChecksMixin,
     IncidenceMixin,
+    IncidenceNamesMixin,
     SampleRollMixin,
     ResultsStateMixin,
     WorkspaceMixin,

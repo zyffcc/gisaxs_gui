@@ -39,6 +39,8 @@ class AnalysisRequest:
     said so: Use Anyway)."""
     incidence_deg: Optional[float] = None
     """Grazing angle for this measurement; ``None`` keeps the profile's value."""
+    incidence_from_names: bool = False
+    """A frame whose header gives no αi takes the one its file name gives (``name_values``: the person chose so)."""
     gisaxs: GisaxsCutSettings = field(default_factory=GisaxsCutSettings)
     giwaxs: GiwaxsSettings = field(default_factory=GiwaxsSettings)
     beam_center: Optional[tuple[float, float]] = None

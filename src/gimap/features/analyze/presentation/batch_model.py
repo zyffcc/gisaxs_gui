@@ -556,6 +556,10 @@ class BatchModelMixin:
         self.state.incidence_deg = settings.incidence_deg
         self.set_incidence_measurement(settings.incidence_measurement)
         self.state.incidence_locked = settings.incidence_locked
+        if self.state.incidence_from_names and not project:  # (the names of another run may mean another angle)
+            notes.append("αi is no longer taken from the file names: take it again beside the αi field if these "
+                         "frames' names give it.")
+            self.state.incidence_from_names = False
         self.state.yoneda_critical_deg = settings.yoneda_critical_deg
         self.state.yoneda_material = settings.yoneda_material
         self.set_sample_roll(settings.sample_roll_deg, settings.sample_roll_measurement)

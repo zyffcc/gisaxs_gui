@@ -939,6 +939,18 @@ offers the old value in one step (**Use 0.075°**). If the frame cannot supply �
 Analysis asks for it and suggests the old value. A value from the command bar is never written into an
 instrument profile, so **Back to Profile αi** always returns to the profile's own value.
 
+**αi from the file names.** Frames without a header angle (TIFF, CBF) often carry it in their names:
+`film_ai0.12_00031.tif`, `PS_alpha0p20_0001.tif`, `S3_0.4deg_0005.cbf`. While the frame on screen is a 0° preview and
+its name gives an angle — or the names of at least half of the listed files do — the note beside the field reads
+**αi missing · 0° used · The file name says 0.12°: use the file names**. Click the link: every frame whose header
+gives no αi takes the one of its own name, so a run at several angles needs no typing. The note then reads **αi from
+the file names · Stop**; its tooltip gives the range of angles, how many files have one and an example, and the
+field's tooltip names the word of the name. An angle typed in the field still takes the place of all. Only a number
+with a tag of its own counts — `ai`, `alpha`, `alpha_i`, `aoi`, `inc` or `incidence` before it, or `deg` after it —
+from above 0 to 5°; a name with two different angles gives none ([Physics and Methods, section 4.1](Physics_Manual.md#41-stored-values-and-valid-pixels)).
+Frames whose header and name give none stay a 0° preview. **Stop** goes back. A project keeps the choice; applying a
+settings file turns it off and says so. Each record gives the source as `file name <name>: <word>`.
+
 - An αi answered in the Results step (**Run Again with These Answers**) is set the same way, in orange,
   when the run keeps the detector's profile.
 - When the run applies a calibration instead (one named in the beamtime notes, or one it found for a

@@ -52,4 +52,20 @@ FRAME_INCIDENCE_ZH = {
     "Using the entered αi.": "使用输入的 αi。",
     "Keeping αi at {value}° by request. It differs from the measurement by more than 3σ.":
         "按用户选择将 αi 保持为 {value}°。该值与实测值相差超过 3σ。",
+    "The file name says {value}°: use the file names": "文件名给出 {value}°：使用文件名中的角度",
+    "αi from the file names": "αi 取自文件名",
+    "αi from the file names: {low}–{high}° ({angles} angles) in {n} of {total} files, e.g. {name} → {value}°.":
+        "αi 取自文件名：{low}–{high}°（{angles} 个角度），{total} 个文件中有 {n} 个，例如 {name} → {value}°。",
+    "αi from the file names: {value}° in {n} of {total} files, e.g. {name}.":
+        "αi 取自文件名：{value}°，{total} 个文件中有 {n} 个，例如 {name}。",
+    "Frames whose header and name give none stay a 0° preview.": "文件头和文件名都没有 αi 的帧仍按 0° 预览。",
+    "αi from the file names is no longer used.": "不再从文件名读取 αi。",
+    "αi {value}° from the file name ({token}). An αi typed here takes its place.":
+        "αi {value}° 取自文件名（{token}）。在这里输入的 αi 会取代它。",
+    "Use file-name αi": "使用文件名中的 αi",
+    "The file names give αi (e.g. {value}°): use them": "文件名给出 αi（例如 {value}°）：使用文件名中的角度",
+    "αi missing · 0° used: none in this file name": "缺少 αi · 按 0° 计算：这个文件名中没有",
+    "The typed αi is used, not the file names": "使用输入的 αi，而不是文件名中的角度",
+    ("αi is no longer taken from the file names: take it again beside the αi field if these frames' names give "
+     "it."): "αi 不再从文件名读取：如果这些帧的文件名给出 αi，请在 αi 栏旁重新选用。",
 }

@@ -49,6 +49,8 @@ CARRIED_HTML = '{note} · <a href="keep">{link}</a>'
 FRAME_ENTERED = "αi {value}° entered from the frame estimate {estimate}°"
 MISSING_NOTE = "αi missing · 0° used"
 """Beside the αi field while no header, profile or entry gives an angle: the curves are a preview at 0°."""
+USE_NAME_ACTION = "Use file-name αi"
+"""Right-click on the αi field while the frame's αi is that of its file name: a typed αi given up for it."""
 MISSING_TIP = "No αi in the file header, the instrument profile or this field: the curves are a preview at 0°. Type αi and press Enter."
 
 
@@ -139,7 +141,7 @@ class IncidenceMixin:
         self.incidence_spin.lineEdit().textChanged.connect(self._incidence_text_changed)
         self.incidence_spin.editingFinished.connect(self._finish_incidence_edit)
         self.incidence_spin.lineEdit().returnPressed.connect(self.keep_incidence_for_folder)
-        self.incidence_note_label.linkActivated.connect(lambda _link: self.keep_incidence_for_folder())
+        self.incidence_note_label.linkActivated.connect(self._incidence_link)
         self.incidence_menu = QMenu(self.incidence_spin)  # one menu, shown again on every right-click
         self.incidence_menu.addAction(self.incidence_reset_action)
         self.incidence_keep_action = QAction(KEEP_FOR_FOLDER, self.incidence_menu)
@@ -310,21 +312,30 @@ class IncidenceMixin:
         carried = self.incidence_carried() is not None  # said beside the field until kept or replaced
         missing = bool(analysis is not None and getattr(analysis, "incidence_preview", False))  # … until αi is given
         self.incidence_note_label.setVisible(carried or missing)
-        if carried:
+        if self._show_incidence_names(missing, carried):  # (the file names: used, or offered for a frame at 0°)
+            pass
+        elif carried:
             self.incidence_note_label.setText(trf(CARRIED_HTML, note=tr(CARRIED_NOTE), link=tr(KEEP_LINK)))
         elif missing:
             self.incidence_note_label.setText(tr(MISSING_NOTE))
             self.incidence_note_label.setToolTip(tr(MISSING_TIP))
         measured = analysis.incidence_measurement if analysis else None
         header = (analysis.metadata or {}).get("incidence_deg") if analysis else None
-        self.incidence_reset_action.setText(tr("Use frame-header αi" if header is not None else "Back to Profile αi"))
-        self.incidence_reset_action.setToolTip(
-            tr("Use frame-header αi" if header is not None else "Use the grazing angle of the instrument profile again"))
+        named = self._incidence_name_tip(analysis)
+        from_name = bool(((analysis.metadata or {}) if analysis else {}).get("incidence_name_token"))
+        self.incidence_reset_action.setText(tr(USE_NAME_ACTION if from_name else "Use frame-header αi"
+                                               if header is not None else "Back to Profile αi"))
+        self.incidence_reset_action.setToolTip(tr(USE_NAME_ACTION if from_name else "Use frame-header αi"
+                                                  if header is not None else
+                                                  "Use the grazing angle of the instrument profile again"))
         active = bool(measured and measured.get("applied_deg") is not None)
         set_state(self.incidence_spin, "override", value is not None or active)
         self.incidence_reset_action.setEnabled(value is not None or bool(measured))
         if active:
             self.incidence_spin.setToolTip(measured_incidence(measured))
+            return
+        if named is not None:
+            self.incidence_spin.setToolTip(named)
             return
         if header is not None:
             self.incidence_spin.setToolTip(

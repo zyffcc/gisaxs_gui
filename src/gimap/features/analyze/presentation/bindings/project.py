@@ -85,6 +85,7 @@ class ProjectMixin:
             "frame": int(getattr(state, "frame_index", 0) or 0),
             "import_selections": self.view_model.export_import_selections(),
             "settings": settings_record(self.view_model.current_settings()),
+            "incidence_from_names": bool(state.incidence_from_names),
         }
         # A project carries a calibration for its own frames, not a match rule for future experiments.
         profile = out["settings"].get("profile")
@@ -175,6 +176,7 @@ class ProjectMixin:
                 self._sync_settings_widgets()
             except (ValueError, KeyError, TypeError) as exc:
                 notes.append(tr("the Analyze set-up could not be read: {reason}").format(reason=exc))
+        self.view_model.set_incidence_from_names(bool(data.get("incidence_from_names")))  # (the frames of the project)
         if present:
             self._import_applying = True
             try:

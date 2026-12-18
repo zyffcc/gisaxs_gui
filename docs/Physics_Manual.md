@@ -1028,7 +1028,18 @@ nominal incidence angle αi of the frame, frame by frame, unless the image heade
 monitors (section 4.12). The side file is recorded with the frame's files and their SHA-256. The motor reading is
 taken as αi as it is; the frame measurement of section 2.3 compares it with the frame.
 
-Implementation: `src/gimap/features/analyze/domain/validity.py`, `src/gimap/shared/detector_io/loading.py`, `src/gimap/shared/detector_io/nexus_reading.py`, `src/gimap/shared/detector_io/module_gaps.py`, `src/gimap/shared/detector_io/side_files.py`
+**Incidence angle from the file name.** When the person chooses it (User Manual 4.1), a frame whose header and side
+file give no αi takes the angle its file name gives. The extensions are taken off first, so the dots of a number
+stay. Only a number with a tag of its own counts, standing apart from other letters and digits: `ai`, `alpha`,
+`alpha_i` (also `alpha-i`, `alphai`), `aoi`, `inc` or `incidence` before it, with `_`, `=` or `-` between or nothing,
+or `deg` after it unless the name of another angle (φ, ψ, χ, a rotation or tilt, θ, 2θ, ω) stands before; `p` between
+two digits is a decimal point (`0p20`). So run counters (`_00031`), sample names (`P3HT`, `Si100`) and beamline names
+(`P08`) give nothing. A name with two different angles, or an angle outside (0, 5]°, gives none. A sum takes the angle
+only when the names of all its frames give the same one. The source is recorded as `file name <name>: <word>`
+(`all summed file names` for a sum). The name says what was planned when the file was named, not what the motor read;
+the frame measurement of section 2.3 compares it with the frame.
+
+Implementation: `src/gimap/features/analyze/domain/validity.py`, `src/gimap/shared/detector_io/loading.py`, `src/gimap/shared/detector_io/nexus_reading.py`, `src/gimap/shared/detector_io/module_gaps.py`, `src/gimap/shared/detector_io/side_files.py`, `src/gimap/features/analyze/application/name_values.py`
 
 ### 4.2 NeXus and HDF5 sources
 

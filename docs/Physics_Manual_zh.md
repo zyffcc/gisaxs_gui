@@ -934,7 +934,15 @@ valid(p) = finite(I_p) ∧ ¬mask_reader(p) ∧ (I_p ≥ 0, 除非存储类型�
 `side file <name>: Sample Alpha Stage`）；`Izero`、`I1`、`GiSAXS Beamstop Counter` 和 `Beam Current` 作为监视器供选择（4.12 节）。
 旁文件和它的 SHA-256 与这一帧的文件一起记录。电机读数按原样作为 αi；2.3 节的帧测量会把它与帧本身比较。
 
-实现：`src/gimap/features/analyze/domain/validity.py`, `src/gimap/shared/detector_io/loading.py`, `src/gimap/shared/detector_io/nexus_reading.py`, `src/gimap/shared/detector_io/module_gaps.py`, `src/gimap/shared/detector_io/side_files.py`
+**由文件名得到入射角。** 用户选用时（用户手册 4.1 节），文件头和旁文件都没有给出 αi 的帧采用其文件名给出的角度。先去掉扩展名，
+这样数中的小数点得以保留。只有带自己标签、且与其他字母和数字分开的数才算数：前面是 `ai`、`alpha`、`alpha_i`（也可以是
+`alpha-i`、`alphai`）、`aoi`、`inc` 或 `incidence`，中间可以有 `_`、`=` 或 `-`；或者后面是 `deg`，且前面没有其他角度的名称
+（φ、ψ、χ、旋转或倾斜、θ、2θ、ω）；两个数字之间的 `p` 是小数点（`0p20`）。因此运行计数（`_00031`）、样品名（`P3HT`、`Si100`）
+和线站名（`P08`）不给出角度。含有两个不同角度、或角度在 (0, 5]° 之外的文件名不给出角度。求和帧只有在其所有帧的文件名给出同一个
+角度时才采用它。来源记为 `file name <name>: <word>`（求和帧为 `all summed file names`）。文件名说的是命名时计划的角度，不是电机
+读数；2.3 节的帧测量会把它与帧本身比较。
+
+实现：`src/gimap/features/analyze/domain/validity.py`, `src/gimap/shared/detector_io/loading.py`, `src/gimap/shared/detector_io/nexus_reading.py`, `src/gimap/shared/detector_io/module_gaps.py`, `src/gimap/shared/detector_io/side_files.py`, `src/gimap/features/analyze/application/name_values.py`
 
 ### 4.2 NeXus 和 HDF5 源
 

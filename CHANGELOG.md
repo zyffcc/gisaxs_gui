@@ -113,6 +113,10 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   are negative, zero at most frames or match fewer than half of the frames are refused with the reason, frames without
   beam are left out, and a monitor that already counts over the exposure is pointed out (User Manual 5.6; *Physics and Methods*
   4.12, 11.15).
+- **αi from the file names.** Frames without a header angle whose names carry it (`film_ai0.12_00031.tif`) take it
+  with one click on the note beside the αi field while the frame on screen is a 0° preview; every frame takes the
+  angle of its own name, so runs at several angles need no typing, and the records name the source. Only tagged
+  numbers between 0 and 5° count (User Manual 4.1; *Physics and Methods* 4.1).
 - **A GISAXS map says when the Yoneda band moved during the run.** After Build Map the status line names the frames
   whose Yoneda band lies outside the horizontal cut held for the series, with the choice to find the cut again in
   every frame or to keep one exit angle, and tells when the band moved two detector rows and 0.01° or more, which

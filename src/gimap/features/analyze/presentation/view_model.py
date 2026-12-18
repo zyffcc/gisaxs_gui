@@ -48,6 +48,8 @@ class AnalyzeState:
     sample_roll_measurement: Optional[dict] = None
     incidence_measurement: Optional[dict] = None
     incidence_locked: bool = False
+    incidence_from_names: bool = False
+    """Frames whose header gives no αi take the one of their file name (the person chose so beside the αi field)."""
     yoneda_critical_deg: Optional[float] = None
     yoneda_material: Optional[str] = None
     gisaxs: GisaxsCutSettings = field(default_factory=GisaxsCutSettings)
@@ -127,6 +129,7 @@ class AnalyzeViewModel(
             profile_name=self.state.profile_name or (active[1] if active and active[0] == Path(path) else None),
             incidence_deg=self.state.incidence_deg,
             incidence_measurement=self.state.incidence_measurement, incidence_locked=self.state.incidence_locked,
+            incidence_from_names=self.state.incidence_from_names,
             yoneda_critical_deg=None if self.state.yoneda_material else self.state.yoneda_critical_deg,
             yoneda_material=self.state.yoneda_material,
             sample_roll_deg=self.state.sample_roll_deg, sample_roll_measurement=self.state.sample_roll_measurement,
@@ -141,7 +144,8 @@ class AnalyzeViewModel(
         )
 
     def clear_files(self) -> None:
-        self.state = replace(self.state, files=[], current_index=-1, frame_index=0, analysis=None, frame_profile=None)
+        self.state = replace(self.state, files=[], current_index=-1, frame_index=0, analysis=None, frame_profile=None,
+                             incidence_from_names=False)  # (the names of the next run: the person says so again)
         self.forget_frame_halves()
         self._init_frames()
         self._init_sources(keep_watch=self.watch.active)  # (a watched file that grows later comes back)
@@ -189,6 +193,9 @@ class AnalyzeViewModel(
     def set_incidence(self, incidence_deg: Optional[float]) -> None:
         self.state.incidence_deg = None if incidence_deg is None else float(incidence_deg)
         self.state.incidence_measurement = None
+
+    def set_incidence_from_names(self, on: bool) -> None:
+        self.state.incidence_from_names = bool(on)
 
     def set_incidence_measurement(self, record: Optional[dict]) -> None:
         self.state.incidence_measurement = dict(record) if record else None

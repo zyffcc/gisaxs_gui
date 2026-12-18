@@ -36,6 +36,7 @@ from ..domain import (
 )
 from ..domain.transmission import CAKE_SHAPE as TRANSMISSION_CAKE, CHI_RANGE as TRANSMISSION_CHI
 from .models import AUTO, AnalysisRequest, FrameAnalysis
+from .name_values import with_name_incidence
 from .export_record import (  # noqa: F401 - the record of an export; these names are imported from here
     SOFTWARE,
     _plain,
@@ -102,7 +103,7 @@ class AnalyzeFrame(FramePreprocessingMixin):
             frame_index=int(request.frame_index),
             frame_count=max(1, int(self.frames.frame_count(request.path))),
             detector_name=image.detector_name,
-            metadata=dict(image.metadata or {}),
+            metadata=with_name_incidence(dict(image.metadata or {}), request.path, request.incidence_from_names),
             summed_frames=request.summed_frames,
             frame_files=frame_references(Path(request.path), image.metadata) if request.needs_input_identities else {},
         )
@@ -138,10 +139,12 @@ class AnalyzeFrame(FramePreprocessingMixin):
                 if (extra.metadata or {}).get("exposure_unit_assumed"):
                     metadata["exposure_unit_assumed"] = True
                 first = metadata.get("incidence_deg")
-                angle = (extra.metadata or {}).get("incidence_deg")
+                angle = with_name_incidence(dict(extra.metadata or {}), path,
+                                            request.incidence_from_names).get("incidence_deg")
                 if first is not None and (angle is None or not np.isclose(first, angle, rtol=1e-9, atol=1e-9)):
                     metadata.pop("incidence_deg", None)
                     metadata.pop("incidence_source", None)
+                    metadata.pop("incidence_name_token", None)
                 if request.needs_input_identities:
                     common["frame_files"].update(frame_references(path, extra.metadata, common["frame_files"]))
                 del extra, extra_data
@@ -161,7 +164,9 @@ class AnalyzeFrame(FramePreprocessingMixin):
                 meta["raw_sum_maximum"] = int(maximum) if counts else float(maximum)
             meta["raw_sum_counts"] = counts
             if common["metadata"].get("incidence_deg") is not None:
-                common["metadata"]["incidence_source"] = "all summed frame headers"
+                common["metadata"]["incidence_source"] = ("all summed file names"
+                                                          if common["metadata"].get("incidence_name_token")
+                                                          else "all summed frame headers")
         common["header_values"] = headers[0] if len(headers) == 1 else summed_header_values(headers)
         return data, valid, common
 
@@ -257,6 +262,7 @@ class AnalyzeFrame(FramePreprocessingMixin):
             and loaded.frame_index == int(request.frame_index)
             and tuple(loaded.summed_frames) == request.summed_frames
             and (not request.needs_input_identities or loaded.frame_files)
+            and bool((loaded.metadata or {}).get("incidence_names_applied")) == bool(request.incidence_from_names)
         ):
             raw_data = loaded.raw_data if loaded.raw_data is not None else loaded.data
             raw_valid = loaded.raw_valid if loaded.raw_valid is not None else loaded.valid
