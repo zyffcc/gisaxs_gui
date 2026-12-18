@@ -18,8 +18,10 @@ from .guided_questions import answer_text, calibration_filters
 from .guided_text import label
 
 AUTOMATIC_MATCH = " · Picked from the saved profiles by detector: check it is this experiment's"
-KEEPS_ANGLE = "Run Analysis keeps this αi unless two features of the frame contradict it."
-KEEPS_ANGLE_PEAKS = "Run Analysis finds the peaks and keeps this αi unless two features of the frame contradict it."
+KEEPS_ANGLE = ("Run Analysis keeps this αi unless two features of the frame (the specular spot, the Yoneda band, the "
+               "horizon) agree on another angle; Keep entered αi keeps it in any case.")
+KEEPS_ANGLE_PEAKS = ("Run Analysis finds the peaks and keeps this αi unless two features of the frame (the specular "
+                     "spot, the Yoneda band, the horizon) agree on another angle; Keep entered αi keeps it in any case.")
 """Before a run, in one line: what the automatic analysis does with the αi shown (and, in GIWAXS, that it finds the
 peaks). Keep entered αi beside it says the whole rule in its tooltip."""
 KEEP_ANGLE_TIP = ("Use the entered αi for the automatic analysis whatever the frame shows. Without it, the analysis "

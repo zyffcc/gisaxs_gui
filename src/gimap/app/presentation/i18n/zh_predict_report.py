@@ -27,7 +27,13 @@ PREDICT_REPORT_ZH = {
     "The network proposes particles and sizes. Least squares refines the values. Evidence compares the solutions, "
     "with BIC weights if sampling fails. Refine afterwards to use the limits in Model.":
         "网络提出颗粒组成和尺寸，再用最小二乘精修数值。按证据比较各解；抽样失败时用 BIC 权重。之后可在模型的范围内精修。",
-    "{name}: intervals not calibrated at this q_z·R (DWBA data)": "{name}：在此 q_z·R 处区间未经校准（DWBA 数据）",
+    "{name}: at this q_z·R its 68 % interval is probably too narrow (DWBA data): read it as approximate, or set the "
+    "substrate in Model so that Predict uses the four-term DWBA":
+        "{name}：在此 q_z·R 处，它的 68 % 区间可能偏窄（DWBA 数据）：只当作近似值，或在模型中设定基底，"
+        "让预测参数使用四项 DWBA",
+    "the refined value lies at the edge of the posterior: the model describes this curve only within the model "
+    "error ({names}); report the interval, not the value alone":
+        "精修值位于后验的边缘：模型只在模型误差之内描述这条曲线（{names}）；请报告区间，而不只报告这个值",
     "{name}: the second level does not describe this q_z·R; use the third level or the four-term DWBA":
         "{name}：第二层模型无法描述此 q_z·R，请使用第三层或四项 DWBA",
     "{name}: may stand for a sphere of this radius at high q_z·R": "{name}：在较高 q_z·R 处可能代表具有该半径的球",

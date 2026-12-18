@@ -141,6 +141,8 @@ FITTING_ZH = {
         "该报哪个半径：表中的 R（{meanings}），连同它的区间、尺寸分布类型和宽度。上面的两个平均值描述的是同一组尺寸，"
         "供比较：按数目即显微镜计数的方式，按强度（以 V² 加权）即曲线看到的方式。",
     "the mean by number": "按数目的平均值",
+    "the centre of the Gaussian by number (at this width the Gaussian is cut at R = 0, so its mean by number above is "
+    "larger)": "按数目的高斯分布的中心（这个宽度下高斯分布在 R = 0 处被截断，所以上面按数目的平均值更大）",
     "the median by number": "按数目的中位数",
     "the centre of the distribution by intensity": "按强度分布的中心",
     "Coupling": "耦合",

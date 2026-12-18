@@ -2667,7 +2667,8 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    and FWHM with their errors come from Batch Export ▸ Fit ▸ Peaks). A new map starts with a window of 11 points
    where the series changes most, centred on the highest point of the last frames there. A peak that moved there
    from elsewhere is not in this window in the early frames: while it is shown, a peak trace's title says *where
-   the last frames change most*; for a peak that moves, set a window over its whole path. A window you chose is
+   the last frames change most*, and a line under the plot says what to do for a peak that moves: set a window over
+   its whole path (**Window…**, or drag on the map), with one peak and background on both sides. A window you chose is
    kept when the map is built again (after Batch Export, for example). A window in a detector gap, or outside the
    data, has no value, and the plot says so.
    **Window…** takes both edges in the units shown. Include one peak and some background on either
@@ -3526,7 +3527,8 @@ Contributions are intensities that add up to the model, not particle fractions. 
   The results give the number mean and relative standard deviation after normalization, and the mean by intensity
   (weighted by V², as the curve sees the sizes). The radius to report is R of the table with its 68 % interval, the
   size law and its width: the mean by number, or the median for **Log-normal, by number (median)**; a line under
-  the averages says which. The two means are for comparison with microscopy (by number) and other scattering
+  the averages says which. A Gaussian by number wider than σR/R = 0.25 is cut at R = 0, so R is its centre and the
+  mean by number above it is larger. The two means are for comparison with microscopy (by number) and other scattering
   results (by intensity). After Predict parameters, report the least-squares value with its interval; a posterior
   median far from it means the curve determines the value poorly (the column tooltips say so). Saved models keep their
   original laws. Models with these laws, weights or file resolution are saved in the `gimap_fit_model_v3` JSON
@@ -3883,7 +3885,7 @@ its curve. A fixed value or a narrower range in the receiving Model can change t
 - **Fit details…** also shows the 68 % intervals, extended to include the least-squares value: the refined value
   first, then its interval, e.g. `R 4.12 [4.08, 4.16] nm`, and the probability. When a refined value lies at an end
   of its interval, a line says so (*the refined value lies at the edge of the posterior: the model describes this
-  curve only within the model error*). Below it come the remarks, one line per kind:
+  curve only within the model error; report the interval, not the value alone*). Below it come the remarks, one line per kind:
   - a value the curve says little about (its interval spans most of its allowed range);
   - a value at a bound;
   - strongly correlated values;

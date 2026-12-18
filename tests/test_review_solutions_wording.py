@@ -251,7 +251,7 @@ def test_fit_details_give_the_value_in_model_with_its_interval_and_few_warning_l
     assert "Only this composition was tried: no probability." in lines and "probability 1.00" not in text
     assert "χ²ᵣ is over 596 of 598 points; 2 below the network's q window." in lines
     assert ("⚠ the refined value lies at the edge of the posterior: the model describes this curve only within the "
-            "model error (R)") in lines
+            "model error (R); report the interval, not the value alone") in lines
     assert sum(line.startswith("⚠") for line in lines) == 2  # the edge and the effective samples
     assert lines[-1].startswith("Background, beam tail and resolution: the curve says little about Tail ν")
     assert "tail_exponent" not in text and "res_exponent" not in text and "the prior" not in text

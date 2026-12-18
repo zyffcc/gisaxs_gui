@@ -60,6 +60,9 @@ R_MEANING = {"gaussian": "the mean by number", "lognormal_median": "the median b
              "schulz": "the mean by number", "intensity_gauss": "the centre of the distribution by intensity",
              "number_gauss": "the mean by number", "lognormal": "the mean by number"}
 """What the fitted R of each size law is (``manual_sizes.LABELS``)."""
+R_CUT = ("the centre of the Gaussian by number (at this width the Gaussian is cut at R = 0, so its mean by number above "
+         "is larger)")
+"""R of a Gaussian by number wider than R/4: the cut at R = 0 (Physics and Methods 9.2) moves its mean above R."""
 LEAST_SQUARES_TIP = "The refined value, the one Model uses. Report it with its 68 % interval (Fit details…)."
 MEDIAN_TIP = ("Posterior median: the middle of the values that describe the curve about as well; hover over a value "
               "for its central 68 % interval. Far from the least-squares value, the curve pins the value down "
@@ -378,9 +381,17 @@ class FitResultsMixin:
         if not parts:
             return []
         components = self.session.model.components
-        meanings = [tr(R_MEANING.get(component.law, "the mean by number")) for component in components]
+        meanings = [tr(self._r_meaning(component)) for component in components]
         said = meanings[0] if len(meanings) == 1 else "; ".join(f"{i}: {m}" for i, m in enumerate(meanings, start=1))
         return [trf(BY_NUMBER, values="; ".join(parts)), trf(WHICH_R, meanings=said)]
+
+    @staticmethod
+    def _r_meaning(component) -> str:
+        """What R of the table is for this component; a Gaussian by number cut at R = 0 has a larger mean."""
+        mean, radius = derived_values(component)["R_number_mean_nm"], component.value("R")
+        if component.law in ("gaussian", "number_gauss") and mean is not None and abs(mean - radius) > 0.005 * radius:
+            return R_CUT
+        return R_MEANING.get(component.law, "the mean by number")
 
     def _grazing_lines(self) -> list[str]:
         """q₊R of the spheres, as information (the range of each sphere model is in the Physics Manual)."""

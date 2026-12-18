@@ -33,6 +33,7 @@ from ...application.fit_uncertainty import (
     parameter_name,
     profile_values,
     strong_pairs,
+    DIFFUSE,
     tail_flags,
     TAIL_CAUTION,
     sensitive_tail_errors,
@@ -44,6 +45,8 @@ from .session import path_name
 
 NO_FIT = ("Fit first (Refine or Search): the errors and the correlations are those of the last fit, of the values it "
           "found. Predict parameters gives its intervals in Fit details.")
+NO_FIT_PREDICTED = ("The ± in Results is half the 68 % interval of the Predict parameters solution (Fit details…). "
+                    "Refine or Search gives least-squares errors and the correlations here.")
 SUMMARY = ("{chi} {value} over {points} points, {free} free values. Errors: 1σ from the covariance (JᵀJ)⁻¹·s², "
            "s² = Σr²/(N − p); linked values by propagation.")
 PAIRS = "Strongly correlated (|r| > {limit}): {pairs}"
@@ -55,6 +58,8 @@ FOUND_BETTER = "A point of the grid fits better than the fit itself (Δχ² belo
 BETTER = 0.1
 UNDETERMINED_TIP = "Not determined by the curve: the error is not finite or above 10× the value"
 TAIL_LINE = "⚠ Beam tail: {name} {what}. Narrow the tail's range, fix it, or switch it off (A = 0, fixed)."
+DIFFUSE_LINE = ("⚠ Diffuse term: {name} {what}. Narrow its range, fix it, or switch the term off (Diffuse A = 0, "
+                "fixed).")
 UNDETERMINED_LINE = "⚠ Not determined by the curve (error not finite or above 10× the value): {names}."
 REPORT_FILTER = "Markdown (*.md);;HTML (*.html);;Text (*.txt)"
 
@@ -159,7 +164,8 @@ class UncertaintyMixin(ProfileExportMixin):
         if self.profile_parameter.currentData() != selected:
             self._clear_profile()
         if result is None:
-            self.uncertainty_summary.setText(tr(NO_FIT))
+            predicted = any(s.model == self.session.model and s.intervals for s in self.session.solutions)
+            self.uncertainty_summary.setText(tr(NO_FIT_PREDICTED if predicted else NO_FIT))
             for table in (self.uncertainty_values, self.correlation_table):
                 table.setRowCount(0)
             self.correlation_table.setColumnCount(0)
@@ -341,7 +347,7 @@ class UncertaintyMixin(ProfileExportMixin):
         lines = ["⚠ " + tr(TAIL_CAUTION)] if sensitive_tail_errors(result) else []
         tail = tail_flags(result)
         for path, why in tail:
-            lines.append(trf(TAIL_LINE, name=self._path_name(path),
+            lines.append(trf(DIFFUSE_LINE if path[1] in DIFFUSE else TAIL_LINE, name=self._path_name(path),
                              what=tr("is at an edge of its range") if why == "bound" else tr("is not determined")))
         named = {path for path, _why in tail}
         loose = [self._path_name(path) for path in undetermined(result) if path not in named]

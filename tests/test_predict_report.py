@@ -247,3 +247,98 @@ def test_a_value_the_curve_says_little_about_keeps_its_digits_and_says_what_to_d
         assert page.parameters_table.item(row, 2).text() == "± 1.1e+4"
     finally:
         page.dispose()
+
+
+def test_the_report_of_a_prediction_says_its_points_and_keeps_its_value_inside_every_interval(tmp_path):
+    """A Predict solution fitted fewer points than the curve has (some below the network's q window): the report says
+    so beside the curve's count and gives χ²ᵣ over its own points; an interval known only from the samples (|r|, arg r)
+    is extended to the value in Model, as the reported intervals are."""
+    from src.gimap.features.fitting.application import fit_report
+    from tests.test_fit_page import _curve_file, _page
+
+    page = _page()
+    try:
+        assert page.open_curve(_curve_file(tmp_path))
+        count = int(page._data().q.size)
+        model = fm.FitModel((fm.new_component("sphere", radius=4),))
+        model = model.with_parameter(("globals", "refl_phase"), value=2.68, free=True, lower=-0.4, upper=5.9)
+        solution = Solution(model, 1.27, "Predict parameters · sphere", probability=1.,
+                            intervals=(("R_1", (4, 4, 3.6, 4.4, 3.2, 4.8, None)),),
+                            posterior_summary={"refl_phase": {"median": 2.48, "low68": 2.405, "high68": 2.555,
+                                                              "low95": 2.3, "high95": 2.6}},
+                            points=(count - 2, count, 2, 0))
+        page.session.solutions = [solution]
+        page.session.solutions_selection = page.session.selection()
+        page.set_model(model)
+        page.render_results()
+        text = page._report_text("markdown")
+        assert f"Points fitted: {count}," in text
+        assert f"Predict parameters fitted {count - 2} of them (2 below the network's q window)" in text
+        assert f"Reduced χ² = 1.27 over {count - 2} points." in text
+        row = next(line for line in text.splitlines() if "refl_phase" in line)
+        assert "– 2.68" in row and "– 2.56" not in row  # the value in Model is inside its interval
+        assert fit_report.FORMATS
+    finally:
+        page.dispose()
+
+
+def test_which_radius_to_report_names_the_centre_of_a_gaussian_cut_at_zero(tmp_path):
+    """A Gaussian by number wider than σR/R = 1/4 is cut at R = 0, so R of the table is its centre and the mean by
+    number shown above it is larger: the line says so instead of calling R the mean."""
+    from tests.test_fit_page import _curve_file, _page
+
+    page = _page()
+    try:
+        assert page.open_curve(_curve_file(tmp_path))
+        narrow = fm.FitModel((fm.new_component("sphere", radius=5),))
+        page.set_model(narrow)
+        assert page._size_lines()[1].startswith("Which radius to report: R of the table, the mean by number,")
+        wide = narrow.with_parameter((0, "sigma_R"), value=0.5)
+        page.set_model(wide)
+        lines = page._size_lines()
+        assert "R 5.14 nm" in lines[0]
+        assert lines[1].startswith("Which radius to report: R of the table, the centre of the Gaussian by number (at "
+                                   "this width the Gaussian is cut at R = 0")
+    finally:
+        page.dispose()
+
+
+def test_after_a_prediction_the_errors_tab_says_where_the_plus_minus_comes_from(tmp_path):
+    from tests.test_fit_page import _curve_file, _page
+
+    page = _page()
+    try:
+        assert page.open_curve(_curve_file(tmp_path))
+        model = fm.FitModel((fm.new_component("sphere", radius=4),))
+        solution = Solution(model, 1.2, "Predict parameters · sphere", probability=1.,
+                            intervals=(("R_1", (4, 4, 3.6, 4.4, 3.2, 4.8, None)),))
+        page.session.solutions = [solution]
+        page.session.solutions_selection = page.session.selection()
+        page.set_model(model)
+        page.render_results()
+        page.render_uncertainty()
+        assert page.uncertainty_summary.text().startswith("The ± in Results is half the 68 % interval of the Predict")
+        page.session.solutions = []
+        page.render_uncertainty()
+        assert page.uncertainty_summary.text().startswith("Fit first (Refine or Search)")
+    finally:
+        page.dispose()
+
+
+def test_a_diffuse_value_at_its_bound_is_named_as_the_diffuse_term(monkeypatch):
+    """The beam tail and the diffuse term are told apart in the Results warnings (a novice read “Beam tail: Diffuse H”
+    as a wrong label)."""
+    from src.gimap.features.fitting.presentation.single import uncertainty
+    from tests.test_fit_page import _page
+
+    page = _page()
+    try:
+        monkeypatch.setattr(uncertainty, "sensitive_tail_errors", lambda _result: False)
+        monkeypatch.setattr(uncertainty, "undetermined", lambda _result: ())
+        monkeypatch.setattr(uncertainty, "tail_flags", lambda _result: (
+            (("globals", "diffuse_hurst"), "bound"), (("globals", "res_width"), "bound")))
+        lines = page.flag_lines(SimpleNamespace())
+        assert lines[0].startswith("⚠ Diffuse term: ") and "Diffuse A = 0" in lines[0]
+        assert lines[1].startswith("⚠ Beam tail: ")
+    finally:
+        page.dispose()

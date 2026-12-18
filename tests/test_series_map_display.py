@@ -1148,7 +1148,7 @@ def test_removing_a_file_drops_a_map_of_summed_rows_and_the_header_says_step_and
 
 def test_the_default_peak_window_is_said_and_a_chosen_one_survives_a_rebuild(tmp_path: Path) -> None:
     """The default window lies where the last frames change most: a peak that moved there from elsewhere is not in it
-    in the early frames, so a peak trace says so (title and status). A window the person chose stays when the map
+    in the early frames, so a peak trace says so (title and a line under it). A window the person chose stays when the map
     is built again on the same axis (as after Batch Export)."""
     page, _paths = _giwaxs_page(tmp_path, 3)
     try:
@@ -1156,10 +1156,12 @@ def test_the_default_peak_window_is_said_and_a_chosen_one_survives_a_rebuild(tmp
         assert page._series_q_chosen is False
         page.series_trace_combo.setCurrentIndex(page.series_trace_combo.findData("position"))
         assert "where the last frames change most" in page.series_trace_plot.title_label.text()
-        assert page.status_text().startswith("The peak window is where the last frames change most.")
+        assert page.series_trace_hint.text().startswith("The peak window is where the last frames change most.")
+        assert not page.series_trace_hint.isHidden()
         x = page._series_map.x
         page._series_pick_q(x[5], x[40])  # chosen by the person (a drag on the map, Window…)
         assert "where the last frames change most" not in page.series_trace_plot.title_label.text()
+        assert page.series_trace_hint.isHidden()
         page._show_series_map(keep_view=False)  # built again, as after a Batch Export
         assert page._series_q == (x[5], x[40]) and page._series_q_chosen is True
         page._reset_series()

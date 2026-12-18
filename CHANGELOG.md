@@ -73,6 +73,15 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   significant digits (`3.0e+2 ± 1.1e+4`, not `0.0e+4`) in every result table and report. In Fitting ▸ Results, a
   Predict value the curve says little about (its 68 % interval spans most of its allowed range) has ⚠ beside its ±,
   and the tooltip gives the interval and what to do next (User Manual 6.2, 12).
+- **Clearer Fitting notes and reports.** Warnings of the diffuse term name the diffuse term (not the beam tail). For
+  a Gaussian size distribution wider than σR/R = 0.25, which is cut at R = 0, Results says that R is its centre and
+  that its mean by number is larger. The fit report of a Predict parameters solution gives the points the prediction
+  fitted beside the curve's count, and the intervals of |r| and arg r include their value in Model. The Uncertainty
+  window says where the ± of a prediction comes from. The notes on a radius at high q_z·R and on a value at the edge
+  of its posterior say what to do, and the αi line before a run names the features that can replace the angle
+  (User Manual 6.2, 6.4).
+- **A peak followed in a series says how to follow it.** While a peak trace uses the default window (where the last
+  frames change most), a line under the plot says how to set a window over a peak that moves (User Manual 5.6).
 - **Substrate in the GISAXS results.** When the automatic GISAXS fit did not know the substrate, Results offers an
   optional **Substrate (GISAXS)** field (Si, SiO₂, plate glass, Au); run again to fit with the four-term DWBA. The
   report says where the substrate came from (User Manual 5.5).

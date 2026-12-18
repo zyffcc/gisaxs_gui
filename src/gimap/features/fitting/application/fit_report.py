@@ -67,8 +67,14 @@ def blocks(model, data, curve, *, side: str, q_range, result, excluded=(), solut
             items.append(f"SHA-256: {source['sha256']}")
         items.append(f"q unit of the file: {record['curve']['q_unit_of_file']} ({record['curve'].get('q_unit_from') or '—'})")
     low, high = (float(data.q.min()), float(data.q.max())) if data.q.size else (math.nan, math.nan)
+    selected = next((s for s in solutions if s.model == model and s.intervals), None) if result is None else None
+    # (fitted, given, below the network's q window, unusable): the points of a Predict solution's χ²ᵣ
+    fitted, _given, below, _unusable = (tuple(getattr(selected, "points", None) or ()) + (None, None, 0, 0))[:4]
     items.append(f"Points fitted: {points['count']}, |q| {format_number(low)}–{format_number(high)} nm⁻¹"
-                 + (" (fitting range set)" if points["q_range_nm^-1"] else " (the whole curve)"))
+                 + (" (fitting range set)" if points["q_range_nm^-1"] else " (the whole curve)")
+                 + (f"; Predict parameters fitted {fitted} of them"
+                    + (f" ({below} below the network's q window)" if below else "")
+                    if fitted is not None and fitted != points["count"] else ""))
     items.append(f"Made of: {SIDES.get(points.get('halves_used') or side, side)}; points left out by hand: "
                  f"{len(points['left_out_q_nm^-1'])}")
     weights = {"file": ("(I − model)/σ with the σ of the file" if data.sigma is not None else
@@ -99,7 +105,6 @@ def blocks(model, data, curve, *, side: str, q_range, result, excluded=(), solut
     items.append("Links and constraints: " + ("; ".join(links) if links else "none"))
     out += [("h2", "Model"), ("ul", items)]
 
-    selected = next((s for s in solutions if s.model == model and s.intervals), None) if result is None else None
     if result is not None:
         chi = "χ²ᵣ" if result.weighting == "sigma" else "var ln I (χ²ᵣ of the relative residuals)"
         state = ("did not improve on the start values" if result.start_kept else
@@ -112,7 +117,8 @@ def blocks(model, data, curve, *, side: str, q_range, result, excluded=(), solut
             + (f"; the least squares went on from its own result {result.restarts} times" if result.restarts else ""),
             "Errors: 1σ from the covariance (JᵀJ)⁻¹·s², s² = Σr²/(N − p); linked values by propagation"])]
     elif selected is not None:
-        out += [("h2", "Fit"), ("p", f"Predict parameters. Reduced χ² = {format_number(selected.chi2)}.")]
+        over = f" over {fitted} points" if fitted is not None else ""
+        out += [("h2", "Fit"), ("p", f"Predict parameters. Reduced χ² = {format_number(selected.chi2)}{over}.")]
     else:
         out += [("h2", "Fit"), ("p", "No fit of these values yet: the values are those in Model, without errors.")]
 
@@ -128,6 +134,8 @@ def blocks(model, data, curve, *, side: str, q_range, result, excluded=(), solut
             q = sampled.get(path, {})
             bounds = reported.get(path)
             low, high = bounds[2:4] if bounds else (q.get("low68"), q.get("high68"))
+            if not bounds and low is not None and high is not None:  # sampled only (|r|, arg r): extended to the
+                low, high = min(low, parameter.value), max(high, parameter.value)  # value, as reported intervals are
             value, lo_text, hi_text = fit_names.interval_values(parameter.value, low, high)
             interval = "—" if low is None or high is None else f"{lo_text} – {hi_text}"
             estimates = [value, interval]

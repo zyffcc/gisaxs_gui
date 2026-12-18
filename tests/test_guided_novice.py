@@ -674,13 +674,13 @@ def test_reference_angle_explains_the_choice_only_before_an_unlocked_run():
         apply_language("en")
         status = {"incidence_override": .12}
         before = reference_angle(status, "", None, before_run=True)
-        assert "0.12°" in before and "keeps this αi unless two features of the frame contradict it" in before
+        assert "0.12°" in before and "keeps this αi unless two features of the frame (the specular spot" in before
         assert "two features" not in reference_angle(status, "", None)
         assert "two features" not in reference_angle(dict(status, incidence_locked=True), "", None, before_run=True)
         assert "unknown" in reference_angle({}, "", None, before_run=True)
         apply_language("zh")
         hint = reference_angle({}, "alpha_i = 0.08 deg", None, before_run=True)
-        assert "0.08°" in hint and "运行分析会保留此 αi" in hint and "两个特征各自" in hint
+        assert "0.08°" in hint and "运行分析会保留此 αi" in hint and "两个特征（镜面反射点" in hint
     finally:
         apply_language(language)
 

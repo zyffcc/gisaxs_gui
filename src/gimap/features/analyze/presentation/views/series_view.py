@@ -30,6 +30,7 @@ from PyQt5.QtWidgets import (
     QLabel,
     QMenu,
     QPushButton,
+    QSizePolicy,
     QSpinBox,
     QToolButton,
     QVBoxLayout,
@@ -319,6 +320,7 @@ class SeriesView(SeriesFitView):
         self.series_trace_plot.header_layout.insertWidget(0, self.series_trace_combo)
         self.series_peak_window_button = QPushButton("Window…", parent)
         self.series_peak_window_button.setToolTip("Set both edges of the peak window for all frames")
+        self.series_peak_window_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)  # whole, in any language
         self.series_peak_window_button.hide()
         self.series_trace_plot.header_layout.insertWidget(1, self.series_peak_window_button)
         # Both curves use the full width, including after Wide or a window resize.
@@ -326,6 +328,10 @@ class SeriesView(SeriesFitView):
                                        least_height=SERIES_PLOTS_HEIGHT)
         self.series_plots.hide()
         host.addWidget(Snug(self.series_plots, parent), 2)
+        # Under the trace while a peak is followed in the default window, which may hold only the late frames' peak.
+        self.series_trace_hint = HintLabel(parent)
+        self.series_trace_hint.hide()
+        host.addWidget(self.series_trace_hint)
         self.setup_series_fit_results(parent, host)
         self._setup_series_options(parent, host)
         host.addWidget(self.series_stages_details)

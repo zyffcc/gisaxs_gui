@@ -201,10 +201,7 @@ class SeriesPickMixin:
         self._series_redraw_trace()
 
     def _series_trace_kind_changed(self, _index=None) -> None:
-        self._series_redraw_trace()
-        kind = self.series_trace_combo.currentData()
-        if kind in PEAK_NAMES and self._series_map is not None and not getattr(self, "_series_q_chosen", False):
-            self._status(tr(PEAK_WINDOW_DEFAULT), "info")
+        self._series_redraw_trace()  # (the default peak window is said under the trace)
 
     def _series_window(self) -> tuple[np.ndarray, str]:
         """``SeriesMap.trace_columns`` of the x window: ``none`` when nothing was measured in it."""
@@ -255,6 +252,9 @@ class SeriesPickMixin:
         centre, half = 0.5 * (low + high), 0.5 * (high - low)
         kind = self.series_trace_combo.currentData() or "intensity"
         self.series_peak_window_button.setVisible(kind in PEAK_NAMES)
+        default = kind in PEAK_NAMES and not getattr(self, "_series_q_chosen", False)
+        self.series_trace_hint.setText(tr(PEAK_WINDOW_DEFAULT) if default else "")
+        self.series_trace_hint.setVisible(default)
         self.series_trace_plot.title_label.setToolTip("")  # (the change and the timeline say what they are)
         self.series_trace_plot.more_button.setToolTip(tr("Log axes and trace exports"))
         if kind in TIMELINE_KINDS and self._draw_timeline_trace(kind):

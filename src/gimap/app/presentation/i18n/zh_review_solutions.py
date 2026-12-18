@@ -25,9 +25,6 @@ REVIEW_SOLUTIONS_ZH: dict[str, str] = {
     "exit-reflected path (random cylinders stay at q_z = 0)":
         "{name}：在切线的 q_z 处 q_z·R 大于 1.7，此时在 q_z = 0 处计算形状因子（默认的有效界面近似）会使半径有偏差，"
         "通常偏小；请给出切线的两个角度（αi、αf），使球按出射反射路径拟合（随机取向圆柱仍取 q_z = 0）",
-    "the refined value lies at the edge of the posterior: the model describes this curve only within the model "
-    "error ({names})":
-        "精修值位于后验的边缘：模型只在模型误差之内描述这条曲线（{names}）",
     "χ²ᵣ = Σ((I − model)² / σ²) / (N − number of free values), over the N fitted points, with the curve's σ":
         "χ²ᵣ = Σ((I − 模型)² / σ²) / (N − 自由数值的个数)，对拟合的 N 个点求和，σ 取曲线自身的 σ",
     "{fitted} of {given} points": "{given} 个点中的 {fitted} 个",
