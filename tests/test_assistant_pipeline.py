@@ -330,6 +330,43 @@ def test_the_ring_left_on_screen_is_the_strongest_one_analysed(monkeypatch) -> N
     assert workbench.chi_window[0] < 0.40 < workbench.chi_window[1]
 
 
+def test_a_ring_that_does_not_stand_above_its_background_has_rdoc_and_no_f() -> None:
+    """As Results ▸ Orientation and Batch Export: the q asked for, where no ring stands above the background, gives
+    rDoC and the reason, not an f, a systematic range or a pole fit; the rings found keep theirs."""
+    workbench = FakeWorkbench()
+    note = "f not determined: rDoC is not above 3 times its error (no ring above the background in this frame)"
+
+    def pole_figure(background=None, model="gaussian", chi0_deg=None, chi_max=None) -> dict:
+        low, high = workbench.chi_window
+        empty = low < 1.0 < high
+        return {"ok": True, "model": model, "values": {"herman": 0.4, "oriented_fraction": 0.3},
+                "errors": {"herman": 0.1, "oriented_fraction": 0.1}, "herman_measured": 0.35, "quality_reasons": [],
+                "reduced_chi2": 1.2, "at_bound": ["fwhm_deg"] if empty else [],
+                **({"systematics": {"range": [0.2, 0.5]}} if empty else {}),
+                "relative_crystallinity": {"measured": 0.002, "measured_err": 0.004, "filled": 0.003},
+                "ring_excess": {"sigmas": 0.5 if empty else 9.0}, "ring_not_determined": note if empty else None}
+
+    workbench.pole_figure = pole_figure
+    catalog = ToolCatalog(workbench, AnalysisGoals(goals=tuple(GOALS), permission=PERMISSION_AUTO), RunResults())
+    report = StandardPipeline(catalog, PipelineOptions(ring_q=1.0)).run()
+    asked = next(ring for ring in report["rings"] if ring["q_window"][0] < 1.0 < ring["q_window"][1])
+    pole = asked["pole_figure"]
+    assert asked["herman"] is None and asked["reason"] == note and not asked.get("texture")
+    assert not pole["ok"] and "herman" not in pole and pole["herman_measured"] is None and "systematics" not in pole
+    assert pole["reduced_chi2"] is None and pole["at_bound"] == [] and asked.get("herman_thick_film") is None
+    assert pole["relative_crystallinity"]["measured"] == 0.002 and pole["relative_crystallinity"]["filled"] is None
+    assert any(ring["herman"] is not None and ring["pole_figure"]["ok"] for ring in report["rings"] if ring is not asked)
+    text = pipeline_markdown(report)
+    assert note in text and "Relative crystallinity (rDoC) = 0.002" in text
+    from src.gimap.shared.orientation_notes import NO_EXCESS, NO_RING
+    from src.gimap.features.assistant.presentation.guided_tables import ring_summary
+    from src.gimap.features.assistant.presentation.guided_words import SENTENCES
+
+    headline, _details = ring_summary(asked)
+    assert note in headline and "rDoC" in headline and "f =" not in headline
+    assert note == NO_RING and NO_EXCESS in SENTENCES  # (Analyze's words, shared: translated in the panel too)
+
+
 def test_set_frame_counts_from_the_end_and_never_sums_past_the_last_frame(tmp_path: Path) -> None:
     catalog, workbench, _calibrator = setup(tmp_path, frames=257)
     for arguments, expected in (

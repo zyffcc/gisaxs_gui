@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 from src.gimap.shared.numbers import applied_angle, format_number
-from src.gimap.shared.orientation_notes import coverage_warning, measured_f_text, orientation_notes
+from src.gimap.shared.orientation_notes import coverage_warning, crystallinity_text, measured_f_text, orientation_notes
 
 from ..domain import AT_EDGE
 from .calibration_report import calibration_quality, calibration_rms, geometry_estimates
@@ -205,6 +205,9 @@ def _ring_lines(rings: list[dict]) -> list[str]:
             head += "pole fit not determined. "
         if texts is None:
             lines.append(head + (ring.get("reason") or ring.get("texture") or "no result"))
+            crystallinity = crystallinity_text(pole.get("relative_crystallinity")) if pole.get("ring_not_determined") else ""
+            if crystallinity:
+                lines.append(f"  - {crystallinity}.")
         elif pole.get("quality_reasons") or warning:
             lines.append(head + f"Measured f = {texts['f']}")
         else:

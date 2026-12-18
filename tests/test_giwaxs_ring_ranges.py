@@ -6,7 +6,8 @@ from __future__ import annotations
 
 from src.gimap.features.assistant.application.pipeline_phases import (
     CRYSTAL_HINT, CRYSTAL_RANDOM_HINT, CRYSTAL_RIVAL_HINT, crystal_hint, orientation_checks_only)
-from src.gimap.features.assistant.presentation.guided_glance import CHECK, OK, PARTIAL, giwaxs_rows
+from src.gimap.features.assistant.application.giwaxs_summary import orientation_text
+from src.gimap.features.assistant.presentation.guided_glance import CHECK, NONE, OK, PARTIAL, giwaxs_rows
 from src.gimap.shared.orientation_notes import coverage_warning, range_ends
 
 
@@ -42,6 +43,18 @@ def test_each_ring_row_is_marked_by_how_much_of_its_answer_is_given() -> None:
     assert "f stands without the pole fit" in row.tip and "Phases ▸ Pole Figure" in row.tip
     row = _row(_ring(herman=None, coverage=0.6, reasons=["reduced χ² exceeds 5"]))
     assert row.mark == CHECK and row.value.startswith("f not determined: 60 % of the χ range measured")
+
+
+def test_a_ring_that_is_not_there_is_an_answer_and_not_a_point_to_check() -> None:
+    """No ring above the background (Analyze's test): the row gives rDoC, near 0, and no f or coverage."""
+    note = "f not determined: rDoC is not above 3 times its error (no ring above the background in this frame)"
+    ring = {"q": 1.0, "herman": None, "weighted_coverage": 0.98, "texture": "", "reason": note,
+            "pole_figure": {"ok": False, "quality_reasons": [], "ring_not_determined": note,
+                            "relative_crystallinity": {"measured": 0.002, "measured_err": 0.004, "filled": None}}}
+    row = _row(ring)
+    assert row.mark == NONE and row.value == "No ring above the background · rDoC = 0.0020 ± 0.0040"
+    assert note in row.tip and "%" not in row.value
+    assert orientation_text(ring, str) == "no ring above the background"
 
 
 def test_an_undetermined_crystal_orientation_says_what_to_do_by_its_reason() -> None:

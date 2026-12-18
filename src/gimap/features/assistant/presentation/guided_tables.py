@@ -20,7 +20,8 @@ from src.gimap.app.presentation.components.table_copy import enable_table_copy
 from src.gimap.app.presentation.i18n import current_language, tr, trf
 from src.gimap.app.presentation.theme import theme_manager
 from src.gimap.shared.numbers import format_number
-from src.gimap.shared.orientation_notes import POLE_DIAGNOSTIC, POLE_RESULT, coverage_warning, orientation_notes
+from src.gimap.shared.orientation_notes import (POLE_DIAGNOSTIC, POLE_RESULT, coverage_warning, crystallinity_text,
+                                                orientation_notes)
 
 from ..application import herman_texts
 from ..application.pipeline_phases import POLE_NEXT, pole_estimate
@@ -281,6 +282,10 @@ def ring_summary(ring: dict) -> tuple[str, str]:
             headline += "\n" + trf("Pole fit not determined ({reasons}).", reasons=reasons)
             if ring.get("herman") is not None:
                 headline += " " + tr(POLE_NEXT)
+        if pole.get("ring_not_determined"):  # no ring above the background: rDoC, near 0, is the result
+            crystallinity = crystallinity_text(pole.get("relative_crystallinity"), trf)
+            if crystallinity:
+                headline += "\n" + str(crystallinity)
         if pole.get("ok"):  # a fit that fails the quality criteria gives diagnostic estimates (Physics 7.11)
             template = POLE_DIAGNOSTIC if reasons else POLE_RESULT
             headline += "\n" + trf(template, f=pole_estimate(pole, "herman"),

@@ -60,6 +60,7 @@ MINOR_SHARE = "minor: {percent} % of the intensity"
 NEGLIGIBLE_SHARE = "— {family}: negligible ({percent} % of the intensity)"
 NOT_USED = "— {family}: not used (Scale 0)"
 CHECK_HINT = "Under each point: what to do next."
+NO_RING_ROW = "No ring above the background"
 UNDECIDED = "not determined (this fit {value} nm; others of this model {values} nm)"
 UNSETTLED = "not determined (this fit {value} nm)"
 """A value the curve does not fix leads with that, not with the number a novice would read first (Gemini, round 9)."""
@@ -270,10 +271,19 @@ def _phase_row(fit: dict) -> Row:
 def _ring_row(ring: dict) -> Row:
     """One analysed ring: the measured Hermans f (a value, or its systematic range when the measured χ range leaves it
     open) and the pole fit's width and oriented share when that fit is determined. ✓ when all are given, ≈ for a
-    range or a missing width, ! when f itself is not determined."""
+    range or a missing width, ! when f itself is not determined; — when no ring stands above the background (the
+    answer is rDoC, near 0)."""
     pole = ring.get("pole_figure") or {}
     parts, gaps, mark = [], [], OK
     limits = wide_range(pole.get("systematics") or {})
+    if pole.get("ring_not_determined"):
+        crystallinity = pole.get("relative_crystallinity") or {}
+        parts.append(tr(NO_RING_ROW))
+        if crystallinity.get("measured") is not None:
+            parts.append("rDoC = " + format_number(crystallinity["measured"], crystallinity.get("measured_err")))
+        summary, detail = ring_summary(ring)
+        return Row(trf("Ring {q} Å⁻¹", q=f"{float(ring['q']):.3f}"), " · ".join(parts), NONE,
+                   summary + ("\n" + detail if detail else ""))
     if ring.get("herman") is None:  # too little of the χ range f weighs was measured
         coverage = ring.get("weighted_coverage")
         gaps.append(trf("f not determined: {percent} % of the χ range measured",

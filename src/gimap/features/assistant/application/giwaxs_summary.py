@@ -66,6 +66,8 @@ def orientation_text(ring, word) -> str:
     range leaves it open, or undetermined when too little of the χ range was measured. The pole fit gives the width
     only; f comes from the measured bins (Physics and Methods 7.7)."""
     pole = ring.get("pole_figure") or {}
+    if pole.get("ring_not_determined"):  # Analyze's test: no ring stands above the background at this q
+        return word("no ring above the background")
     if ring.get("herman") is None:
         return word("orientation undetermined")
     limits = wide_range(pole.get("systematics") or {})

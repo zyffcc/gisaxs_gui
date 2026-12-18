@@ -155,6 +155,9 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
 - **A frame that reaches atomic spacings is GIWAXS.** Auto takes a frame as GIWAXS when the detector reaches beyond
   2θ = 20° or beyond q = 1.5 Å⁻¹, so a wide-angle set-up at a short wavelength is no longer taken for GISAXS
   (User Manual 5; *Physics and Methods* 2.4).
+- **Run Automatic Analysis gives no f for a ring that is not there.** It applies the test of Results ▸ Orientation
+  and Batch Export to each ring it analyses: the q you ask for, where no ring stands above the background, gives rDoC
+  and the reason instead of an f (User Manual 5.9; *Physics and Methods* 7.7).
 - **GIMaP closes cleanly.** Closing it no longer ends, now and then, in a crash report of the system ("quit
   unexpectedly" on macOS).
 - **Fixes.** Run Automatic Analysis leaves I(χ) on the ring its report leads with, not the last one fitted; Try on

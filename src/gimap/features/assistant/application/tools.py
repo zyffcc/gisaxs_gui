@@ -495,8 +495,14 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
         result = ring_orientation(profile, q_window=(low, high), background=background,
                                   horizon_chi_deg=settings.get("horizon_chi_deg"))
         pole = fit_ring_pole(self.workbench, result, background=None if "background" in settings else background)
-        result = replace(result, orientation_settings=settings, pole_figure=pole,
-                         herman_thick_film=self._thick_film_herman(result, background, settings))
+        missing = pole.get("ring_not_determined")
+        if missing:  # no ring above the background (Analyze's test): rDoC stays, the orientation is not determined
+            result = replace(result, orientation_settings=settings, pole_figure=pole, herman=None, herman_err=None,
+                             herman_excess=None, texture_margin=None, cos2=None, maxima=(), anisotropy=None,
+                             texture="", reason=missing)
+        else:
+            result = replace(result, orientation_settings=settings, pole_figure=pole,
+                             herman_thick_film=self._thick_film_herman(result, background, settings))
         self.results.rings.append(result)
         payload = clean(result)
         if peak is None:

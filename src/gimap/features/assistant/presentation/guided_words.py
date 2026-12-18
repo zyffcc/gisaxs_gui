@@ -14,7 +14,7 @@ from functools import lru_cache
 
 from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, current_language, tr, trf
 from src.gimap.shared import fit_names
-from src.gimap.shared.orientation_notes import COVERAGE_WARNING
+from src.gimap.shared.orientation_notes import COVERAGE_WARNING, NO_EXCESS
 
 from ..application.gisaxs_procedure import BIC_RIVALS, DIFFERENT_VALUES, OVERLAP, PROBABLE, RADIUS_OPEN, SEVERAL_VALUES
 from ..application.pipeline_roll import COMBINED_ONLY_WHY, SINGLE_FEATURE_WHY, SUPPORTED, UNCORROBORATED_HINT, UNCORROBORATED_WHY
@@ -30,7 +30,7 @@ SENTENCES = (
     "frame αi = {value}° ({method}).",
     "The frame estimate is unresolved ({method}).",
     UNCORROBORATED_WHY, COMBINED_ONLY_WHY, UNCORROBORATED_HINT, SINGLE_FEATURE_WHY, SUPPORTED,
-    "q = {q} Å⁻¹.", COVERAGE_WARNING,
+    "q = {q} Å⁻¹.", COVERAGE_WARNING, NO_EXCESS,  # (NO_RING has no value: translated as it is)
     ABSORPTION_WHY, REFRACTION_WHY, REFRACTION_WHY_NO_PEAK, REFRACTION_HINT, SATURATION_WHY,  # giwaxs_checks:
     PEAK_EDGE_WHY,  # the points to check of a GIWAXS run
     "Exclude pixels with αf < {angle}° ({source}). Polarisation: {factor}.",

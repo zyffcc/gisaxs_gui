@@ -52,6 +52,8 @@ GLANCE_ZH = {
     "None given: add candidate phases in Phases to index the peaks": "未给出：在“物相”中添加候选物相以指标化各峰",
     "Ring {q} Å⁻¹": "衍射环 {q} Å⁻¹",
     "f not determined: {percent} % of the χ range measured": "f 未确定：只测到 {percent} % 的 χ 范围",
+    "No ring above the background": "没有高出背景的环",
+    "no ring above the background": "没有高出背景的环",
     "f not determined": "f 未确定",
     "{percent} % oriented": "取向部分 {percent} %",
     "pole fit not determined": "极图拟合未确定",

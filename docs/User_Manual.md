@@ -3302,7 +3302,8 @@ Gaussian peak on a local baseline in the radial pixel means, straight or curved 
 falling back to the adjacent bins.
 You can also type b. When the band holds no ring above the background (rDoC not above three times its error, or I(q)
 in the band not above I(q) beside it in any 15° of χ), the result gives rDoC and says *f not determined* with the
-reason instead of a measured f. The minimum exit angle from **Mask & Corrections** applies to the fit.
+reason instead of a measured f; Run Automatic Analysis does the same for each ring it analyses, the q you ask for
+included. The minimum exit angle from **Mask & Corrections** applies to the fit.
 **Fit up to χ** restricts it further (default 90°).
 
 Choose a **Model** for the oriented population. **Gaussian + isotropic** is a Gaussian in polar angle about a

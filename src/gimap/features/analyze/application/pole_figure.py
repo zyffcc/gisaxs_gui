@@ -16,7 +16,7 @@ from typing import Optional
 
 import numpy as np
 
-from ....shared.orientation_notes import crystallinity_text, measured_f_text, orientation_notes
+from ....shared.orientation_notes import NO_EXCESS, NO_RING, crystallinity_text, measured_f_text, orientation_notes
 from ..domain.crystal import GAUSSIAN, MAIER_SAUPE, MODELS, PoleFit, fit_pole_figure, fold_profile
 from ..domain.crystal.pole_figure import CHI_MAX, over_band
 from ..domain.crystal.pole_systematics import orientation_systematics
@@ -34,9 +34,6 @@ RING_STANDS = 3.0
 statistical error and the mean pixel of the window stands this many standard errors above the bands beside it in q,
 over all χ or in one sector of |χ| (``ring_background.ring_excess``); otherwise the measured f and the pole fit are
 not determined and rDoC is kept (Physics and Methods 7.7, 11.19)."""
-NO_RING = "f not determined: rDoC is not above 3 times its error (no ring above the background in this frame)"
-NO_EXCESS = ("f not determined: I(q) in the window does not stand above I(q) beside it, in any {sector} deg of chi "
-             "(no ring in this frame)")
 BACKGROUND_SOURCES = (BACKGROUND_PEAK, BACKGROUND_CURVED, BACKGROUND_FLANKS, BACKGROUND_NONE, BACKGROUND_GIVEN)
 
 

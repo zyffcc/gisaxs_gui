@@ -235,9 +235,11 @@ def fit_ring_pole(workbench, ring, background=None) -> dict:
 def ring_step_summary(q, ring):
     """Orientation result used in the tool response and the report's steps."""
     pole = ring.pole_figure
-    verdict = "pole fit not determined" if pole.get("quality_reasons") else ring.reason or ring.texture
+    verdict = (pole.get("ring_not_determined") or ("pole fit not determined" if pole.get("quality_reasons")
+                                                   else ring.reason or ring.texture))
     if ring.herman is None:
-        return f"q = {q:.3g}: {verdict}"
+        crystallinity = crystallinity_text(pole.get("relative_crystallinity")) if pole.get("ring_not_determined") else ""
+        return f"q = {q:.3g}: {verdict}" + (f". {crystallinity}." if crystallinity else "")
     systematics = pole.get("systematics") or {}
     warning = coverage_warning(systematics)
     measured = measured_f_text(ring.herman, ring.herman_err, systematics.get("range"), isotropic=ring.herman_isotropic)
@@ -246,26 +248,38 @@ def ring_step_summary(q, ring):
             + (f". {crystallinity}." if crystallinity else ""))
 
 
+POLE_FIT_KEYS = ("herman_measured", "herman_measured_err", "reduced_chi2", "reduced_chi2_statistical",
+                 "relative_systematic_floor")
+"""What a pole-figure record has from the fit and the measured f: none of it for a ring that is not there."""
+
+
 def pole_summary(record: dict) -> dict:
-    """The values of a pole-figure record a report keeps (full precision)."""
-    values, errors = record.get("values") or {}, record.get("errors") or {}
+    """The values of a pole-figure record a report keeps (full precision). A ring that does not stand above the
+    background (``ring_not_determined``, Analyze's test) keeps rDoC, measured only, and the settings: no f, systematic
+    range or pole fit (Physics and Methods 7.7, 11.19)."""
+    missing = record.get("ring_not_determined")
+    values, errors = ({}, {}) if missing else (record.get("values") or {}, record.get("errors") or {})
     keys = ("oriented_fraction", "fwhm_deg", "chi0_deg", "herman", "herman_oriented", "order_2d")
-    summary = {"ok": bool(record.get("ok")), "model": record.get("model"), "message": record.get("message") or ""}
+    summary = {"ok": bool(record.get("ok")) and not missing, "model": record.get("model"),
+               "message": missing or record.get("message") or ""}
     for key in keys:
         if key in values:
             summary[key] = values[key]
             summary[f"{key}_err"] = errors.get(key)
     for key in ("herman_measured", "herman_measured_err", "herman_isotropic", "reduced_chi2", "reduced_chi2_statistical",
                 "relative_systematic_floor", "points", "weighted_coverage", "fitted_up_to_chi_deg", "lorentz_corrected_input"):
-        summary[key] = record.get(key)
-    summary["at_bound"] = list(record.get("at_bound") or ())
-    summary["quality_reasons"] = list(record.get("quality_reasons") or ())
-    if not summary["ok"] and not summary["quality_reasons"]:
+        summary[key] = None if missing and key in POLE_FIT_KEYS else record.get(key)
+    summary["at_bound"] = [] if missing else list(record.get("at_bound") or ())
+    summary["quality_reasons"] = [] if missing else list(record.get("quality_reasons") or ())
+    if not missing and not summary["ok"] and not summary["quality_reasons"]:
         summary["quality_reasons"].append(summary["message"] or "fit did not converge")
     for key in ("systematics", "converged", "min_exit_deg", "exit_angle_source", "polarization",
-                "polarization_source", "polarization_line", "tilt_solid_angle", "relative_crystallinity"):
-        if key in record:
+                "polarization_source", "polarization_line", "tilt_solid_angle", "relative_crystallinity",
+                "ring_excess", "ring_not_determined"):
+        if key in record and not (missing and key in ("systematics", "converged")):
             summary[key] = record[key]
+    if missing and summary.get("relative_crystallinity"):  # no pole fit to fill the unmeasured χ
+        summary["relative_crystallinity"] = {**summary["relative_crystallinity"], "filled": None, "filled_share": None}
     background = record.get("background")
     summary["background"] = background.get("value") if isinstance(background, dict) else background
     return summary
