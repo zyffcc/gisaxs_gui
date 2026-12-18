@@ -17,6 +17,7 @@ the line under them what it is doing, in the interface language (``progress_line
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 import threading
 from typing import Optional
 
@@ -31,6 +32,7 @@ from ...application.single_fit import (
     PROGRESS_LINE,
     RESTART_TOLERANCE,
     fit_resolving,
+    fitted_parameters,
     stopped_result,
 )
 from ..layout_primitives import ScientificDoubleSpinBox
@@ -186,7 +188,7 @@ class FitRunMixin:
         failed = lambda message, details="": self._failed(message, details, curve)  # noqa: E731
         self._log(tr("{method}: {points} points, {free} free parameters").format(
             method=tr(METHOD_NAMES[method]), points=data.q.size,
-            free=sum(1 for _path, parameter in model.parameters() if parameter.free)))
+            free=len(fitted_parameters(model))))
         if method in ("local", "global"):
             job = lambda: fit_resolving(model, data, method=method, max_evaluations=budget,  # noqa: E731
                                         progress=self._progress.changed.emit, stop=self._stop_event.is_set,
@@ -329,6 +331,9 @@ class FitRunMixin:
         if not solutions:
             self._status(tr("No solution: the curve may be too short or too noisy for these families."), "warning")
             return
+        # Model's settings for a background-subtracted curve hold in them (limits and fixed values, not values: their
+        # χ² stays theirs): the tail off, Background's lower limit (tail_ranges.py, background_sign.py)
+        solutions = [replace(s, model=self.hold_background_lower(self.hold_tail_off(s.model))) for s in solutions]
         self.session.solutions = list(solutions)
         # The points their χ² is of: those when the search started (the band may be dragged meanwhile).
         self.session.solutions_selection = self.session.selection() if selection is None else selection

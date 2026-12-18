@@ -64,6 +64,7 @@ from .run import FitRunMixin
 from .saved_fit import compare_saved_fit, open_saved_fit
 from .session import FitSession, Solution, model_label
 from .tail_ranges import TailRangesMixin
+from .background_sign import BackgroundSignMixin
 from .uncertainty import UncertaintyMixin
 
 CURVE_FILTER = "Curves ({});;All files (*)".format(" ".join(f"*{suffix}" for suffix in CURVE_SUFFIXES))
@@ -95,7 +96,7 @@ SUBSTRATE_AFTER_PREDICT = ("Substrate changed after Predict parameters: Fit refi
 class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunMixin, FitResultsMixin,
               FitExclusionMixin, PredictPageMixin, MethodHintMixin, EquivalentSolutionsMixin, ResultActionsMixin,
               CurveUnitMixin, CurveInfoMixin, FitPlotMixin, FitProjectMixin, SolutionsExportMixin, FigureExportMixin,
-              HistoryMixin, UncertaintyMixin, PosteriorCheckMixin, TailRangesMixin):
+              HistoryMixin, UncertaintyMixin, PosteriorCheckMixin, TailRangesMixin, BackgroundSignMixin):
     curveOpened = pyqtSignal(str)
     """The file of the curve now on the page (In-situ series takes its set-up from it)."""
     batchRequested = pyqtSignal()
@@ -357,9 +358,12 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         if side is not None and curve.signed:  # a curve with one side has no halves to choose from
             self.session.side = ANALYZE_SIDES.get(side, side if side in dict(SIDES) else "mean")
         tail_note = self.tail_for_background(getattr(loaded, "observation", None))  # (tail_ranges.py)
+        opening = [(tail_note, {})] if tail_note else []
         data = self._data()
         if data is not None and data.q.size >= 3:
             self.follow_tail(data)  # the beam tail's ranges nobody chose follow this curve (tail_ranges.py)
+        if sign := self.background_for_subtraction(getattr(loaded, "observation", None), data):  # (background_sign)
+            opening.append(sign)
         if not self.session.edited and data is not None and data.q.size >= 3:
             self.session.model = fit_scales(self.session.model, data)  # the starting model at the curve's level
         self._initial_model = self.session.model
@@ -371,7 +375,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         self._curve_opened_step(getattr(loaded, "observation", None))  # Predict first for a GISAXS cut (method_hint)
         self._remember_curve()
         note = self._saved_unit_note(unit)  # a header that states another unit than the one saved
-        self._opened_status(self._curve_title(curve), note, tail_note=tail_note)  # (curve_info.py)
+        self._opened_status(self._curve_title(curve), note, opening=opening)  # (curve_info.py)
         self.curveOpened.emit(str(path))
         return True
 

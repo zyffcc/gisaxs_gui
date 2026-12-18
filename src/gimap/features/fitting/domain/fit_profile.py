@@ -15,7 +15,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
-from .fit_engine import FitData, FitStopped, fit, residuals
+from .fit_engine import FitData, FitStopped, fit, fitted_parameters, residuals
 from .fit_model import FitModel
 
 POINTS = 15
@@ -90,7 +90,7 @@ def profile(model: FitModel, data: FitData, path: tuple, values, *, progress: Op
             stop: Optional[Callable[[], bool]] = None) -> Profile:
     """The profile of ``path`` over ``values`` for the fitted ``model`` (its values are the best fit)."""
     best = residuals(model, data)
-    free = sum(1 for _path, p in model.parameters() if p.free and not p.tie)
+    free = len(fitted_parameters(model))
     best_total = float(best @ best)
     scale = best_total / max(data.q.size - free, 1)
     if not (math.isfinite(scale) and scale > 0):

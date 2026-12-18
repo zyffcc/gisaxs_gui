@@ -295,6 +295,7 @@ class WorkspaceMixin:
             for key in ("geometry", "mask", "cuts", "export"):  # (Results: ``results_state.py``)
                 self._intro(key)
             show_card(self.mask_summary_label, "")  # nothing is left out of no frame
+            self._check_beam_stop(None)
             self.corrections_spread_label.hide()
             self.background_scale_label.hide()
             self.background_ratio_label.hide()
@@ -309,6 +310,7 @@ class WorkspaceMixin:
         self._show_data_info(analysis, self.file_list.count())
         self._show_geometry_state(analysis)
         self._offer_mask_beside(analysis)
+        self._check_beam_stop(analysis)  # with no user mask, a dark area at the beam (stop_check.py)
         self._show_mask_state(analysis)
         self._show_cut_state(analysis)
         self._show_export_target()  # where Export writes; “saved” only for the analysis it saved
@@ -404,8 +406,10 @@ class WorkspaceMixin:
         if coverage is not None:
             said.append(user_mask_state(coverage))
         beside = self._mask_beside_step(coverage)  # a mask file beside the frame and no user mask (mask_files.py)
+        stop = self._stop_step_note()  # a dark area at the beam and no user mask (stop_check.py)
+        self._show_stop_line()
         background = self._show_background_scale(analysis)  # Scale 1 left while the dose ratio differs
-        first = [note for note in (beside, background) if note]
+        first = [note for note in (beside, stop, background) if note]
         self.set_step_state("mask", "warn" if first else "ok", " · ".join(first + said))
         self._intro("mask")
 
@@ -554,7 +558,7 @@ class WorkspaceMixin:
         if analysis is None or analysis.reduction is None or analysis.reduction.reciprocal_space_map is None:
             self._status(tr("The q map needs a frame with a geometry."), "warning")
             return
-        folder = self.view_model.default_export_dir() or Path(self._last_folder or ".")
+        folder = self.export_target() or Path(self._last_folder or ".")
         path, _ = QFileDialog.getSaveFileName(
             self, tr("Save q-Map Data"), str(folder / f"{export_stem(analysis)}_qmap.csv"), "CSV table (*.csv)"
         )

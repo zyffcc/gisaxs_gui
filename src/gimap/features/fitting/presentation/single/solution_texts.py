@@ -15,6 +15,8 @@ from typing import Optional
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared import fit_names
 
+from ...application.fit_quality import PRECISE_DATA, precise_data
+
 SHORT_FLAGS = {
     "unconstrained": "not determined: {name}", "at_bound": "at bound: {name}", "correlated": "correlated: {name}",
     "low_ess": "few samples", "bic": "compared by BIC", "model_error": "model error", "large": "large: {name}",
@@ -127,6 +129,13 @@ def step_text(label) -> str:
     return trf(template, **{key: tr(value) if isinstance(value, str) else value for key, value in values.items()})
 
 
+def precise_data_text(result) -> str:
+    """``PRECISE_DATA`` in the program's language, or "": a fit beyond the noise but within 1 % of the intensity."""
+    percent = precise_data(result)
+    return trf(PRECISE_DATA, percent=f"{percent:.2g}") if math.isfinite(percent) else ""
+
+
 __all__ = ["EDITED", "INCOMPLETE", "LOOSE_TIP", "METHODS", "NO_INTERVAL", "PLUS_HEADER_TIP", "PLUS_TIP", "PLUS_TIP_BIC",
-           "REFINED_ENTRY", "REFINED_FROM", "SELECTOR", "SHORT_FLAGS", "numbered_labels", "predict_uncertainty",
+           "REFINED_ENTRY", "REFINED_FROM", "SELECTOR", "SHORT_FLAGS", "numbered_labels", "precise_data_text", "predict_uncertainty",
            "refined_entry", "refined_text", "selector_text", "short_flags", "step_text"]
+

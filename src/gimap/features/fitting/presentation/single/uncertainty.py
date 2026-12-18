@@ -42,6 +42,7 @@ from ...application.fit_uncertainty import (
 from ..views.fit_uncertainty_view import build_uncertainty_dialog
 from .profile_export import ProfileExportMixin
 from .session import path_name
+from .solution_texts import precise_data_text
 
 NO_FIT = ("Fit first (Refine or Search): the errors and the correlations are those of the last fit, of the values it "
           "found. Predict parameters gives its intervals in Fit details.")
@@ -79,7 +80,8 @@ def _heat(value: float) -> tuple[QColor, QColor]:
 
 
 class UncertaintyMixin(ProfileExportMixin):
-    """Needs the page's widgets, ``session``, ``tasks``, ``_data``, ``_status`` and ``_save_path``."""
+    """Needs the page's widgets, ``session``, ``tasks``, ``_data``, ``_status``, ``_save_path`` and ``zero_term_text``
+    (results.py)."""
 
     def setup_uncertainty(self) -> None:
         build_uncertainty_dialog(self, self)
@@ -177,6 +179,8 @@ class UncertaintyMixin(ProfileExportMixin):
                                                  points=result.points, free=result.free))
             if warning := caution(result):
                 self.uncertainty_summary.setText("⚠ " + tr(warning) + "\n" + self.uncertainty_summary.text())
+            elif note := precise_data_text(result):
+                self.uncertainty_summary.setText(note + "\n" + self.uncertainty_summary.text())
             if sensitive_tail_errors(result):
                 self.uncertainty_summary.setText(self.uncertainty_summary.text() + "\n⚠ " + tr(TAIL_CAUTION))
             self._fill_values(model, result)
@@ -361,7 +365,7 @@ class UncertaintyMixin(ProfileExportMixin):
             return (plus or "–") + " ⚠", tr(UNDETERMINED_TIP)
         if result is not None and path in result.at_bounds:
             label = plus + " ⚠" if plus.startswith("±") else "⚠ " + tr("at a bound")
-            return label, why or tr("At a bound of the fit range.")
+            return label, self.zero_term_text(path, result.model) or why or tr("At a bound of the fit range.")
         return plus, why
 
 

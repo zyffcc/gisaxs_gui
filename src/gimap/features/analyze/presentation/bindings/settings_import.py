@@ -79,7 +79,7 @@ class SettingsImportMixin:
 
     def save_settings(self, path: str | Path | None = None, *, choices: Optional[BatchChoices] = None) -> Optional[Path]:
         if path is None:
-            folder = self.view_model.default_export_dir() or Path(self._last_folder or ".")
+            folder = self.export_target() or Path(self._last_folder or ".")
             path, _ = QFileDialog.getSaveFileName(self, tr("Save Settings"), str(folder / "analyze_settings.json"), SETTINGS_FILTER)
             if not path:
                 return None

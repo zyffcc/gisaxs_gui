@@ -164,3 +164,19 @@ def test_no_incidence_angle_is_asked_for_a_frame_the_run_takes_for_saxs(techniqu
     run = SimpleNamespace(catalog=SimpleNamespace(results=SimpleNamespace(status={"mode": mode, "measurement": measurement})),
                           options=SimpleNamespace(technique=technique, follow_detection=follow, stop_after_geometry=False))
     assert GeometryStepsMixin._saxs_expected(run) is saxs
+
+
+def test_the_run_record_names_a_traced_beam_stop_as_such():
+    """The report's mask line said “1 drawn shape(s)” for the beam stop the run traced itself."""
+    from src.gimap.features.assistant.application.run_record import (
+        BEAM_STOP_TRACED, MASK_SHAPES, SHAPES_AND_STOP, mask_record,
+    )
+
+    def kind(*origins):
+        shapes = [{"kind": "polygon", "mode": "exclude", "points": [[0, 0], [5, 0], [5, 5]], "origin": origin}
+                  for origin in origins]
+        return mask_record({"corrections": {"mask_shapes": shapes}})["kind"]
+
+    assert kind("beam_stop") == BEAM_STOP_TRACED
+    assert kind("beam_stop", "") == SHAPES_AND_STOP.format(count=1)
+    assert kind("", "") == MASK_SHAPES.format(count=2)

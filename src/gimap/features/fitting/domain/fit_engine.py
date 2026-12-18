@@ -138,6 +138,11 @@ class FitResult:
     restart_budget: Optional[int] = None
     systematic: float = math.nan
     """``systematic_misfit`` of the fitted points, with σ (NaN without σ or with too few points)."""
+    systematic_relative: float = math.nan
+    """``relative_misfit`` of the fitted points: its windows (NaN without σ, with too few points or with no window
+    beyond the noise)."""
+    point_relative: float = math.nan
+    """``relative_misfit`` of the fitted points: its points (NaN without σ or with too few points)."""
 
 
 def stopped_result(result: FitResult) -> FitResult:
@@ -158,6 +163,43 @@ def systematic_misfit(values, q=None) -> float:
     """The RMS of the residuals (I − model)/σ averaged over ``SYSTEMATIC_WINDOW`` neighbouring points: about
     1/√11 ≈ 0.3 when the residuals are noise, about the size of the misfit (in σ) where the model stays on one side of
     the curve along stretches of it. NaN for fewer than two windows of points."""
+    return _windowed_rms(values, q)
+
+
+BEYOND_WINDOW = 1.0
+"""A running mean of (I − model)/σ above this (in size) is a deviation the noise does not explain (noise: about 0.3)."""
+BEYOND_POINT = 5.0
+"""A point with |I − model| above this many σ is one the noise does not explain."""
+
+
+def relative_misfit(model: FitModel, data: FitData) -> tuple[float, float]:
+    """How large, as a fraction of the intensity, the deviations are that the noise does not explain:
+    ``(windows, points)``. ρ = (I − model)/max(|model|, 2σ) (2σ keeps it finite where the model nears zero, as on a
+    background-subtracted tail). ``windows``: the RMS of the running mean of ρ over the ``SYSTEMATIC_WINDOW``-point
+    windows whose running mean of (I − model)/σ exceeds ``BEYOND_WINDOW`` (the typical size of a stretch beyond the
+    noise; the largest would measure the noise of the weakest points); ``points``: the largest |ρ| of the points
+    beyond ``BEYOND_POINT`` σ (0 when there is none), so that a narrow misfit is not averaged away. ``windows`` is NaN when no window is beyond the noise, both are
+    NaN without σ or for fewer than two windows of points."""
+    if data.sigma is None:
+        return math.nan, math.nan
+    predicted = evaluate(model, data.q, dq=data.dq)
+    sigma = np.asarray(data.sigma, float)
+    order = np.argsort(np.abs(np.asarray(data.q, float)), kind="stable")  # (both halves: by |q|)
+    r = ((data.intensity - predicted) / sigma)[order]
+    rho = ((data.intensity - predicted) / np.maximum(np.abs(predicted), 2.0 * sigma))[order]
+    good = np.isfinite(r) & np.isfinite(rho)
+    r, rho = r[good], rho[good]
+    if r.size < 2 * SYSTEMATIC_WINDOW:
+        return math.nan, math.nan
+    window = np.full(SYSTEMATIC_WINDOW, 1.0 / SYSTEMATIC_WINDOW)
+    beyond = np.abs(np.convolve(r, window, mode="valid")) > BEYOND_WINDOW
+    means = np.convolve(rho, window, mode="valid")
+    far = np.abs(r) > BEYOND_POINT
+    return (float(np.sqrt(np.mean(means[beyond] ** 2))) if beyond.any() else math.nan,
+            float(np.abs(rho[far]).max()) if far.any() else 0.0)
+
+
+def _windowed_rms(values, q=None) -> float:
     values = np.asarray(values, float)
     if q is not None:
         values = values[np.argsort(np.abs(np.asarray(q, float)), kind="stable")]  # (both halves: by |q|)
@@ -182,6 +224,19 @@ def log_rmse(model: FitModel, data: FitData) -> float:
     return float(np.sqrt(np.mean(np.log(data.intensity[good] / predicted[good]) ** 2)))
 
 
+TERM_SHAPES = {"res_amplitude": ("res_width", "res_exponent"), "diffuse_amplitude": ("diffuse_width", "diffuse_hurst")}
+"""The shape values of the beam tail and the diffuse term: not fitted while the term's amplitude is fixed at 0, where
+they change nothing (a fit would report them free, without errors)."""
+
+
+def fitted_parameters(model: FitModel) -> list:
+    """The parameters a fit varies: free, not tied, and not a shape value of a term held off (``TERM_SHAPES``)."""
+    held = {key for amplitude, keys in TERM_SHAPES.items()
+            if not model.globals[amplitude].free and model.globals[amplitude].value == 0.0 for key in keys}
+    return [(path, parameter) for path, parameter in model.parameters()
+            if parameter.free and not parameter.tie and not (path[0] == "globals" and path[1] in held)]
+
+
 class _Problem:
     """The free parameters of a model split into non-linear (searched) and linear (solved)."""
 
@@ -190,7 +245,7 @@ class _Problem:
         if self.links.ties:
             model = self.links.apply(model)
         self.model, self.data, self.stop, self.progress, self.total = model, data, stop, progress, max(1, total)
-        free = [(path, parameter) for path, parameter in model.parameters() if parameter.free and not parameter.tie]
+        free = fitted_parameters(model)
         for path, parameter in free:
             if not (math.isfinite(parameter.lower) and parameter.lower < parameter.upper):
                 raise ValueError(f"Give {path[1]} a valid range (min < max) to fit it")
@@ -374,7 +429,7 @@ def fit(model: FitModel, data: FitData, *, method: str = "local", max_evaluation
     tick = time.perf_counter()
     start_model = model
     model = fit_links.apply_links(model)  # the model itself when it has no link
-    count = sum(1 for _path, p in model.parameters() if p.free and not p.tie)
+    count = len(fitted_parameters(model))
     budget = int(max_evaluations or (4000 if method == "global" else 150 * (count + 1)))
     problem = _Problem(model, data, stop, progress, budget)
     # The starting curve is a valid contender. Profiling linear scales uses relative
@@ -429,6 +484,7 @@ def fit(model: FitModel, data: FitData, *, method: str = "local", max_evaluation
         start_model=start_model, evaluation_budget=budget, seed=seed, population_seeds=tuple(seeds),
         stopped_after=problem.evaluations if stopped else None,
         systematic=systematic_misfit(residuals(fitted, data), data.q) if data.sigma is not None else math.nan,
+        **dict(zip(("systematic_relative", "point_relative"), relative_misfit(fitted, data))),
     )
 
 
@@ -561,6 +617,7 @@ def errors(model: FitModel, data: FitData) -> tuple[dict, tuple]:
 
 contact_inequalities = linked_fit.contact_inequalities
 
-__all__ = ["PHASES", "PROGRESS_LINE", "START_KEPT", "FitData", "FitResult", "FitStopped", "contact_inequalities", "errors",
-           "fit", "fit_scales",
+__all__ = ["BEYOND_POINT", "BEYOND_WINDOW", "PHASES", "PROGRESS_LINE", "START_KEPT", "TERM_SHAPES", "FitData",
+           "FitResult", "FitStopped", "contact_inequalities", "errors",
+           "fit", "fit_scales", "fitted_parameters",
            "log_rmse", "residuals", "stopped_result"]

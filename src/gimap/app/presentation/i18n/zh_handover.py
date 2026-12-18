@@ -74,10 +74,11 @@ HANDOVER_ZH = {
     "Go to Peaks": "查看衍射峰",
     "Send I(q)": "发送 I(q)",
     "Go to Peaks opens Results to review peaks or run automatic analysis. "
-    "Send I(q) writes a curve and a record in gimap_analysis next to the data. "
+    "Send I(q) writes a curve and a record in the folder Export writes to "
+    "(gimap_analysis next to the data unless you chose another). "
     "It can replace files with the same names.":
         "选“查看衍射峰”进入结果页，可核对峰表或运行自动分析。"
-        "选“发送 I(q)”会在数据旁的 gimap_analysis 文件夹写入曲线和记录，可能覆盖同名文件。",
+        "选“发送 I(q)”会在导出所用的文件夹（未另选时为数据旁的 gimap_analysis）写入曲线和记录，可能覆盖同名文件。",
     "The frame changed. Check the current frame and try again.": "当前帧已变更，请核对后重试。",
     # Analyze ▸ Send to Fitting on a GIWAXS frame (analyze/presentation/page.FIT_TIP_GIWAXS)
     "Send the I(q) curve (q in Å⁻¹) to Fitting for particle models. "

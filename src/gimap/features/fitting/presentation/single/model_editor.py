@@ -261,7 +261,9 @@ class FitModelEditor(QWidget):
             empty.setProperty("gimapRole", "muted")
             self._layout.addWidget(empty)
         self._layout.addWidget(self._globals_card())
-        self._layout.addWidget(self._grazing_card())
+        self._grazing = self._grazing_card()
+        self._grazing.setVisible(self.grazing_shown)
+        self._layout.addWidget(self._grazing)
         self._links_card = links_card(self)
         self._links_shape = self._links_signature(self.model)
         self._layout.addWidget(self._links_card)
@@ -394,6 +396,16 @@ class FitModelEditor(QWidget):
                                       "weighting", "Refine and Search use these weights. Without a file σ, the default "
                                       "fits ln I with equal weights."))
         return card
+
+    grazing_shown = True
+    """Spheres in grazing incidence is shown (not for an I(q) measured in transmission whose model holds no angles
+    and no substrate: ``set_grazing_shown``)."""
+    _grazing = None
+
+    def set_grazing_shown(self, on: bool) -> None:
+        self.grazing_shown = bool(on)
+        if self._grazing is not None:
+            self._grazing.setVisible(self.grazing_shown)
 
     def _grazing_card(self) -> QFrame:
         card, layout = self._card("fitGrazing")

@@ -165,7 +165,7 @@ class BatchWatchMixin(ExportTargetMixin, WatchSeriesMixin):
 
     def _figure_path(self, title: str, suffix: str) -> Optional[Path]:
         analysis = self.view_model.state.analysis
-        folder = self.view_model.default_export_dir() or Path(self._last_folder or ".")
+        folder = self.export_target() or Path(self._last_folder or ".")
         # Named as the frame's exports are: a set of module files by its scan, a frame of several by _frameNNNN.
         stem = export_stem(analysis) if analysis is not None else "figure"
         path, _ = QFileDialog.getSaveFileName(
@@ -228,7 +228,7 @@ class BatchWatchMixin(ExportTargetMixin, WatchSeriesMixin):
         if index != 2 or cached is None or cached[0] is not analysis:
             self._status(tr("Show the q map or the cake to save it as data."), "warning")
             return
-        folder = self.view_model.default_export_dir() or Path(self._last_folder or ".")
+        folder = self.export_target() or Path(self._last_folder or ".")
         path, _ = QFileDialog.getSaveFileName(
             self, tr("Save Cake Data"), str(folder / f"{export_stem(analysis)}_cake.csv"),
             "CSV table (*.csv)")

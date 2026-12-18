@@ -38,6 +38,10 @@ MASK_TOOLS_ZH = {
     "Wait for the current frame analysis.": "请等待当前帧分析完成。",
     "Calculating mask preview…": "正在计算掩膜预览…",
     "Find beam stop": "查找束流挡块",
+    "A dark area at the beam ({share} % of the detector) is not masked: the beam stop?":
+        "光束处有一块暗区（占探测器的 {share} %）没有遮蔽：是束流挡块吗？",
+    "Beam stop not masked?": "束流挡块未遮蔽？",
+    "Preview beam stop": "预览束流挡块",
     "Darker than": "暗于",
     "Pixels near the beam darker than this (the frame's units) are the beam stop's shadow. Empty: found in the frame "
     "when you press Preview mask, just above the shadow.":

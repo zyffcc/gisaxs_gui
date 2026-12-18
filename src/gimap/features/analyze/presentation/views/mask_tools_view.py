@@ -39,6 +39,12 @@ def add_mask_editor(view, page, layout):
     view.mask_beside_label.setProperty("gimapRole", "hint")
     view.mask_beside_label.hide()
     layout.addWidget(view.mask_beside_label)
+    view.mask_stop_label = QLabel("", page)  # a dark area at the beam not masked: Preview beam stop (stop_check.py)
+    view.mask_stop_label.setObjectName("analyzeMaskStop")
+    view.mask_stop_label.setWordWrap(True)
+    view.mask_stop_label.setProperty("gimapRole", "hint")
+    view.mask_stop_label.hide()
+    layout.addWidget(view.mask_stop_label)
     row = QHBoxLayout()
     view.mask_tool = QComboBox(page)
     for key, label in FINDERS.items():

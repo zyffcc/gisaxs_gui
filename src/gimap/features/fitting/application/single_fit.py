@@ -21,7 +21,7 @@ from typing import Mapping, Optional
 import numpy as np
 
 from .models import InSituSourceFrame
-from .fit_quality import caution
+from .fit_quality import caution, precision_note
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.signed_cut import MISSING_HALF, MissingHalf, local_steps, mean_of_halves
 from src.gimap.shared.version import SOFTWARE
@@ -35,6 +35,7 @@ from ..domain.fit_engine import (
     FitStopped,
     fit,
     fit_scales,
+    fitted_parameters,
     log_rmse,
     residuals,
     stopped_result,
@@ -415,7 +416,7 @@ def fit_resolving(model: FitModel, data: FitData, *, method: str = "local", max_
     least squares that only gives a solution of Predict parameters its errors and χ² (it stays as it was).
     Refused (``ValueError``): fewer points than free values plus one, and a curve without a positive intensity.
     A fit that kept its start values (``FitResult.start_kept``) claims no errors."""
-    free = sum(1 for _path, parameter in model.parameters() if parameter.free)
+    free = len(fitted_parameters(model))
     if not np.any(data.intensity > 0):
         raise ValueError(NO_POSITIVE_POINT)
     if data.q.size <= free:
@@ -522,6 +523,7 @@ def fit_record(model: FitModel, data: FitData, curve: Optional[Curve], *, side: 
     if result is not None:
         record["fit"] = {
             "quality_warning": caution(result) or None,
+            "quality_note": precision_note(result) or None,
             "method": result.method, "chi2_reduced": number(result.chi2_reduced), "converged": result.converged,
             "evaluations": result.evaluations, "seconds": round(result.seconds, 3), "message": result.message,
             "restarts": int(getattr(result, "restarts", 0)),
@@ -540,7 +542,7 @@ __all__ = [
     "BOTH_USES_MEAN", "NO_POSITIVE_POINT", "START_KEPT", "TOO_FEW_FOR_FREE", "ONE_CURVE_METHODS", "CURVE_FIT_MIN_POINTS", "SERIES_SIDES", "TOO_FEW_FOR_CURVE_FIT",
     "Component", "Curve", "FitData", "FitModel", "FitResult", "FitStopped", "MissingHalf", "Parameter", "PreparedCurve",
     "REFINE_RESTARTS", "RESTART_TOLERANCE", "converged_again", "evaluate", "export_table", "fit", "fit_record", "fit_resolving",
-    "fit_scales", "from_manual", "left_out_points", "log_rmse",
+    "fit_scales", "fitted_parameters", "from_manual", "left_out_points", "log_rmse",
     "model_from_dict", "model_from_solution", "model_to_dict", "new_component", "parameter_text", "point_key",
     "prepare_curve", "prepare_points", "residuals", "to_manual", "explicit_limits", "solution_deviation",
 ]

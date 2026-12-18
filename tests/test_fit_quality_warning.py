@@ -44,8 +44,11 @@ def test_converged_poor_fit_keeps_caution_in_report_record_and_reopen(tmp_path):
         else:
             assert line.startswith("Next: check the model") and action is None
         assert p.poor_fit_next(replace(p.session.result, method="predict"))[0].startswith("Next: check the model")
-        p.session.predict_run = {"stopped": False, "network": "flow_v1"}  # Predict ran on this curve: a Refine of
-        assert p.poor_fit_next(p.session.result)[0].startswith("Next: check the model")  # its proposal asks no rerun
+        # Predict ran on this curve (its record as Predict writes it): a Refine of its proposal asks no rerun
+        p.session.predict_run = {"stopped": False, "network": "flow_v1", "seconds": 4.0, "reproduction": {"kind": "x"}}
+        assert p.poor_fit_next(p.session.result)[0].startswith("Next: check the model")
+        p.session.predict_run = {"reproduction": {"kind": "x"}}  # a solution of Analyze's: Predict here is worth it
+        assert p.poor_fit_next(p.session.result)[1] == (action if p.predict_available() else None)
         p.session.predict_run = {"stopped": True, "finished": 3, "total": 40}  # stopped early: still worth a full run
         assert p.poor_fit_next(p.session.result)[1] == (action if p.predict_available() else None)
         p.session.predict_run = None
@@ -130,3 +133,69 @@ def test_scrolling_the_results_cannot_replace_the_refinement_with_a_prediction(t
         assert page.session.result is None and combo.currentData() == 0
     finally:
         page.dispose()
+
+
+def _fitted_with_ripple(ripple: float, noise: float = 0.002, *, bump: float = 0.0):
+    """The truth with a slow ripple of ``ripple`` (a fraction of I), a narrow bump of ``bump`` (a fraction of I, over
+    three points) and σ = ``noise`` of I, fitted from the truth."""
+    import numpy as np
+
+    from src.gimap.features.fitting.application.single_fit import evaluate
+    from src.gimap.features.fitting.domain.fit_engine import FitData, fit
+    from tests.test_fit_page import Q_NM, _truth
+
+    exact = evaluate(_truth(), Q_NM)
+    sigma = noise * exact
+    shape = 1.0 + ripple * np.sin(2 * np.pi * Q_NM / 0.6)
+    middle = Q_NM.size // 2
+    shape[middle - 1:middle + 2] += bump
+    measured = exact * shape + np.random.default_rng(5).normal(0.0, sigma)
+    return fit(_truth(), FitData.prepare(Q_NM, measured, sigma), method="local")
+
+
+def test_very_precise_data_that_the_model_follows_within_one_percent_are_not_a_misfit():
+    """Precise data show small effects (binning, q resolution) beyond their noise: that is no reason not to quote a fit
+    that follows the curve within 1 % of the intensity, only a reason to read its ± as the noise's alone."""
+    from src.gimap.features.fitting.application.fit_quality import (
+        PRECISE_DATA, SYSTEMATIC_FIT, precise_data, precision_note,
+    )
+
+    close = _fitted_with_ripple(0.004)
+    assert close.systematic > 1.0 and close.systematic_relative < 0.01  # beyond the noise, within 1 % of I
+    assert caution(close) == "" and 0.1 < precise_data(close) < 1.0
+    assert precision_note(close) == PRECISE_DATA.format(percent=f"{precise_data(close):.2g}")
+    far = _fitted_with_ripple(0.04, noise=0.02)  # a model 4 % off the curve, 2 σ: χ²ᵣ below POOR_CHI2
+    assert caution(far) == SYSTEMATIC_FIT and precision_note(far) == ""
+    unknown = replace(close, point_relative=float("nan"))  # a result saved before the relative measure
+    assert caution(unknown) == SYSTEMATIC_FIT and precision_note(unknown) == ""
+
+
+def test_high_counts_with_a_model_within_one_percent_are_not_a_poor_fit_but_a_missed_peak_is():
+    """With σ of 0.05 % of I, a smooth 0.5 % deviation gives χ²ᵣ far above 10 though the model follows the curve;
+    a narrow bump the model misses is a poor fit, though an 11-point mean would average it below 1 %."""
+    from src.gimap.features.fitting.application.fit_quality import POOR_CHI2, POOR_FIT, precise_data
+
+    smooth = _fitted_with_ripple(0.005, noise=0.0005)
+    assert smooth.chi2_reduced > POOR_CHI2 and caution(smooth) == "" and 0.1 < precise_data(smooth) < 1.0
+    peak = _fitted_with_ripple(0.003, noise=0.0005, bump=0.05)  # 5 % over three points: 100 σ
+    assert peak.chi2_reduced > POOR_CHI2 and peak.point_relative > 0.01
+    assert caution(peak) == POOR_FIT and precise_data(peak) != precise_data(peak)  # NaN
+
+
+def test_the_precision_note_is_shown_under_the_quality_and_in_the_record(tmp_path):
+    from src.gimap.features.fitting.application.fit_quality import precision_note
+    from src.gimap.features.fitting.presentation.single.solution_texts import precise_data_text
+
+    p = _page()
+    try:
+        p.open_curve(_curve_file(tmp_path))
+        p.run_fit("local")
+        _wait(p)
+        p.session.result = replace(p.session.result, converged=True, start_kept=False, chi2_reduced=2.0,
+                                   systematic=1.2, systematic_relative=0.005, point_relative=0.0)
+        p._model_changed()
+        assert p.step_rail.state("fit") == "ok"
+        assert precise_data_text(p.session.result) in p.quality_label.text() and "⚠" not in p.quality_label.text()
+        assert precision_note(p.session.result) in p._report_text("markdown")
+    finally:
+        p.dispose()

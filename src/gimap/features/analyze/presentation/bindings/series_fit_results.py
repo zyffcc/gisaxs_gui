@@ -276,7 +276,7 @@ class SeriesFitResultsMixin:
             self._status(tr("No fitted parameter values yet."), "warning")
             return None
         if path is None:
-            folder = self.view_model.default_export_dir() or Path(self._last_folder or ".")
+            folder = self.export_target() or Path(self._last_folder or ".")
             chosen, _ = QFileDialog.getSaveFileName(self, tr("Save the Parameter Trend"),
                                                     str(folder / f"fit_{self._series_fit_trend_name()}.csv"), TABLE_FILTER)
             if not chosen:

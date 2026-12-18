@@ -78,8 +78,9 @@ class HandoverMixin:
         getattr(page, "send_to_fitting", page.fit_current)()
 
     def _send_both_cuts(self) -> None:
-        """Analyze ▸ Send Both Cuts to Fitting: the frame's two cuts written (next to the data, else where the person
-        chooses, as Send to Fitting) and listed in Fitting's fit of several curves with their geometry."""
+        """Analyze ▸ Send Both Cuts to Fitting: the frame's two cuts written (in the folder Export writes to, else
+        where the person chooses, as Send to Fitting) and listed in Fitting's fit of several curves with their
+        geometry."""
         from src.gimap.features.analyze.application.both_cuts import write_both_cuts
 
         page = self.analyze_page
@@ -90,7 +91,7 @@ class HandoverMixin:
             return write_both_cuts(model.frame_tools().export, analysis, folder, halves=model.fit_side)
 
         try:
-            folder = model.default_export_dir()
+            folder = page.export_target()
             if folder is None:
                 raise ValueError("The frame has no folder to write next to.")
             try:

@@ -120,7 +120,7 @@ class MaskFilesMixin:
         if not edits:
             return None
         if path is None:
-            folder = self.view_model.default_export_dir() or Path(self._last_folder or ".")
+            folder = self.export_target() or Path(self._last_folder or ".")
             filters = ";;".join(tr(label) for label in FORMATS.values())
             path, selected = QFileDialog.getSaveFileName(self, tr("Save Masks"), str(folder / "masks"), filters)
             if not path:

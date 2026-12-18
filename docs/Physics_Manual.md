@@ -1164,7 +1164,9 @@ Implementation: `src/gimap/shared/bad_pixels.py`
 - **Pixel shapes.** Test the centre of each pixel, `(j + 0.5, i + 0.5)`. Rectangle edges are included. Polygons use Matplotlib's point-in-path test. For a centre `(cx, cy)`, write `u = x − cx`, `v = y − cy`. A disk has `u² + v² ≤ R²` and an annulus has `r² ≤ u² + v² ≤ R²`. An axis-aligned ellipse with semiaxes `a, b` has `(u/a)² + (v/b)² ≤ 1`. A brush or eraser selects centres within the chosen radius of any segment of the stroke, including the endpoints. A single click gives a disk.
 - **Beam-centred q annulus.** Select `q_min ≤ |q| ≤ q_max`, in Å⁻¹, where `|q| = (4π/λ) sin(2θ/2)`. The laboratory scattering angle 2θ is measured from the direct beam to the ray through the pixel centre. It includes detector tilt and both pixel pitches (section 2). The limits refer to vacuum scattering angles for any film refraction setting.
 - **Value rules.** Write `I` for the finite raw value in the frame in Analyze (section 4.1), before subtracting dark or background frames. During frame summing, `I` is the sum (section 4.3). Above and below select `I > T` and `I < T`. An absolute threshold is in the frame's units. A relative threshold is `T = k × median(I)`, computed over detector-valid pixels remaining after automatic bad-pixel removal and preceding user edits. The saturation rule uses `I ≥ S` with an explicitly supplied saturation level. The negative rule uses `I < 0`.
-- **Beam stop.** Find beam stop traces the shadow as one exclude polygon, a fixed edit replayed unchanged on every frame. On the raw frame `I` of the value rules, with the automatic bad pixels left out, each valid pixel gets the mean `Ī` of the valid pixels of its 3 × 3 neighbourhood, so that a gap does not darken its neighbours. The shadow is the 8-connected set of pixels with `Ī < T` that meets a disk of 20 px about the beam centre. At grazing incidence it is limited to the pixels above the sample horizon (α_f > 0) and seeded also where the plane of incidence meets the horizon and at the specular beam: below the horizon the sample's own shadow is as dark as the stop. The set is dilated four times with the 3 × 3 square and its outer outline, through the centres of the outermost pixels, is simplified to within 1 px: the shadow, any bright spot inside it (the direct beam through a semi-transparent stop), a margin of 2 px for the half-lit edge and 1 px that the mean can lose next to a bright edge. The suggested `T` comes from the pixels within 0.15 of the detector's smaller side of a seed, counted from their darkest level `I₀` (the 0.5th percentile of `Ī`: zero, a pedestal, or below zero after an offset). Otsu's method on `log₁₀(max(Ī − I₀, 0) + f)`, with `f` = 10⁻³ × the median of `Ī − I₀` (its 90th percentile when the median is 0; a stop and its holder can cover less than 5 % of these pixels), splits them into a dark and a lit group (the middle of the range of best splits). Then `T = I₀ + max(2d, s)`, not above the split, with `d` the 99th percentile of `Ī − I₀` over the dark pixels whose whole 3 × 3 window is dark and `s` the smaller of the 1st percentile of the positive `Ī − I₀` and `f/10` (a shadow of exactly zero counts has no spread): just above the shadow, since the holder runs out into a far field weaker than the lit pixels near the beam. No `T` is suggested when the two groups' medians differ by less than a factor of 4 on that axis, or when fewer than 20 dark pixels have a wholly dark 3 × 3 window (scattered dark pixels of the noise, no shadow). A shadow larger than 15 % of the detector is flagged.
+- **Beam stop.** Find beam stop traces the shadow as one exclude polygon, a fixed edit replayed unchanged on every frame. On the raw frame `I` of the value rules, with the automatic bad pixels left out, each valid pixel gets the mean `Ī` of the valid pixels of its 3 × 3 neighbourhood, so that a gap does not darken its neighbours. The shadow is the 8-connected set of pixels with `Ī < T` that meets a disk of 20 px about the beam centre. At grazing incidence it is limited to the pixels above the sample horizon (α_f > 0) and seeded also where the plane of incidence meets the horizon and at the specular beam: below the horizon the sample's own shadow is as dark as the stop. The set is dilated four times with the 3 × 3 square and its outer outline, through the centres of the outermost pixels, is simplified to within 1 px: the shadow, any bright spot inside it (the direct beam through a semi-transparent stop), a margin of 2 px for the half-lit edge and 1 px that the mean can lose next to a bright edge. The suggested `T` comes from the pixels within 0.15 of the detector's smaller side of a seed, counted from their darkest level `I₀` (the 0.5th percentile of `Ī`: zero, a pedestal, or below zero after an offset). Otsu's method on `log₁₀(max(Ī − I₀, 0) + f)`, with `f` = 10⁻³ × the median of `Ī − I₀` (its 90th percentile when the median is 0; a stop and its holder can cover less than 5 % of these pixels), splits them into a dark and a lit group (the middle of the range of best splits). Then `T = I₀ + max(2d, s)`, not above the split, with `d` the 99th percentile of `Ī − I₀` over the dark pixels whose whole 3 × 3 window is dark and `s` the smaller of the 1st percentile of the positive `Ī − I₀` and `f/10` (a shadow of exactly zero counts has no spread): just above the shadow, since the holder runs out into a far field weaker than the lit pixels near the beam. No `T` is suggested when the two groups' medians differ by less than a factor of 4 on that axis, or when fewer than 20 dark pixels have a wholly dark 3 × 3 window (scattered dark pixels of the noise, no shadow). A shadow larger than 15 % of the detector is flagged. While the frame has no user mask, the same trace at the
+  suggested `T` runs once per folder, frame size, kind of frame, geometry and corrections; a shadow found that is not larger
+  than 15 % of the detector makes the Mask step one to check. It masks nothing by itself.
 - **Morphology.** For an integer radius n in pixels, use the disk of integer offsets satisfying `dx² + dy² ≤ n²`. Dilation masks a centre if any pixel in that disk was masked. Erosion keeps it masked if all pixels in the disk were masked. Pixels outside the frame count as unmasked. Inversion complements the user mask within the detector array. Clearing returns it to zero everywhere.
 - **Record.** `drawn_mask_pixels` counts the final user mask. `corrections.mask_path` names an initial image if present, `corrections.mask_shapes` records each subsequent edit and its parameters (`origin` = `beam_stop` for a shadow traced by
 Find beam stop, section 4.5), and `corrections.mask_sources` lists the source paths. Their file digests are in `input_sha256`. Exporting a mask image writes 0 or 1 for this frame's user mask.
@@ -3588,12 +3590,27 @@ without a finite error; the series record lists them under `flagged`. Predict pa
 measured with the same beam and holds the same tail; subtracting it removes the tail from the curve. A free A then sits
 at its zero bound and is strongly correlated with the scale (r near −1), which leaves the errors of the other values
 depending on the tail's starting shape. When the fit input records `background_subtracted` (section 14.3), a curve opened
-with the starting model therefore has the tail off: A = 0, fixed (the status line says so). The next curve opened
-without that key gets Tail A back as it was before, unless Tail A was changed in between. A model the person edited
+with the starting model therefore has the tail off: A = 0, and A, w and ν fixed, as the diffuse term is off by default
+(the status line says so). The next curve opened without that key gets Tail A, w and ν back as they were before,
+unless Tail A was changed in between. A model the person edited
 keeps its tail; ticking **fit** on Tail A brings it back.
 
+The constant left after the subtraction can lie below zero: the particles displace solvent, and the transmissions of
+sample and background differ slightly. With the starting model the Background of such a curve therefore gets the lower
+limit −10ⁿ, the power of ten above the largest |I| of the curve (as good as unlimited); the next curve without the key
+gets the limit 0 back unless it was changed in between. A Background at 0 on its lower limit 0 says that a subtracted
+curve may want a lower limit. Predict parameters fits a tail of its own and a constant of at least 0; its solutions
+take the limits and fixed values Model holds for such a curve (the tail off where they have A = 0, and Background's
+limit), never its values, so that their χ² stays their own.
+
+**A term held off.** With an amplitude fixed at 0 (Tail A, Diffuse A) the term's width and exponent change nothing:
+a fit neither varies nor counts them as free values, whether their **fit** boxes are ticked or not, and N − p in χ²ᵣ
+counts only the values varied. A free amplitude at its lower limit 0 is a term the curve does not show; the result
+says so and that unticking **fit** on it leaves the term out.
+
 Implementation: `src/gimap/features/fitting/domain/fit_model.py`, `domain/beam_tail.py`,
-`application/single_fit.py` (`tail_for_curve`), `presentation/single/tail_ranges.py` (`tail_off_for_background`)
+`domain/fit_engine.py` (`fitted_parameters`), `application/single_fit.py` (`tail_for_curve`),
+`presentation/single/tail_ranges.py` (`tail_for_background`), `presentation/single/background_sign.py`
 
 ### 9.7 Objective and the scales
 
@@ -3637,8 +3654,22 @@ m_k = (1/11) Σ_{i=k}^{k+10} r_i,     s = √( mean_k m_k² ) > 1               
 
 Residuals of noise give s ≈ 1/√11 ≈ 0.3. Noise whose σ is too small by a factor c gives 0.3 c, which exceeds 1 only
 where χ²ᵣ ≈ c² > 11 and the χ²ᵣ test applies already; a model that stays about σ off the curve over 11 neighbouring
-points gives s ≈ 1 whatever χ²ᵣ. The same test is applied to the solution of Predict parameters shown in Model, on
-the points it fitted (with χ²ᵣ > 10 it is a poor fit as well). Curves of fewer than 22 points are not tested. These
+points gives s ≈ 1 whatever χ²ᵣ. Very precise data reveal effects the model leaves out (binning, q resolution, the
+shape of the size distribution) as such stretches, and as a χ²ᵣ above 10, even where the model follows the curve
+closely. The deviations the noise does not explain are therefore also measured relative to the intensity:
+
+```text
+ρ_i = (Iᵢ − Mᵢ) / max(|Mᵢ|, 2σᵢ)
+ε = max( RMS over windows with |m_k| > 1 of (mean of ρ over window k),  max over points with |rᵢ| > 5 of |ρᵢ| )   (9.17b)
+```
+
+(2σ keeps ρ finite where the model nears zero, as on a background-subtracted tail; ε = 0 when no window and no point
+is beyond the noise). The windows give the typical size of a stretch beyond the noise; their largest would measure the
+noise of the weakest points rather than the model. Single points enter at their full size so that a narrow misfit,
+such as a missed peak, is not averaged away. With 0 < ε ≤ 1 % neither χ²ᵣ > 10 nor s > 1 flags the fit; a note says
+that where the model departs from the curve beyond the noise, it does so by about ε of the intensity, so the values are usable and their errors, which treat these deviations as noise, may
+be too small (`fit.quality_note`). A result saved without ε is tested on χ²ᵣ and s alone. The same tests are applied
+to the solution of Predict parameters shown in Model, on the points it fitted. Curves of fewer than 22 points are not tested. These
 are screening thresholds: χ²ᵣ ≤ 3 does not ensure that the model and the σ values are appropriate. Relative, generated Poisson and log-intensity weights do not trigger this test.
 When the optimizer has not converged, parameters and errors remain provisional. The fit record
 stores the warning separately from the numerical convergence flag (`fit.quality_warning`).

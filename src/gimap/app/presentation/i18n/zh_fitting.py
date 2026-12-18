@@ -222,6 +222,12 @@ FITTING_ZH = {
     "{quality}\nlog RMSE {rmse} · {evaluations} evaluations · {seconds} s · {method}":
         "{quality}\nlog RMSE {rmse} · 计算 {evaluations} 次 · {seconds} s · {method}",
     "The model was changed after this fit: the errors belong to the fitted values.": "这次拟合之后模型改过了：误差对应的是拟合出的值。",
+    "{name} is 0, its lower limit: the curve shows no such term. To leave it out, untick fit on {name}; its width and "
+    "exponent then do not count.":
+        "{name} 为 0，即其下限：曲线中没有这一项。要去掉它，取消勾选 {name} 的“拟合”；它的宽度和指数随之不再计入。",
+    "Background is 0, its lower limit. If a background frame or the solvent was subtracted from the curve, the "
+    "constant left can lie below zero: lower Background's limit in Model (Ranges).":
+        "背景为 0，即其下限。若曲线已减去背景帧或溶剂，剩下的常数可能低于零：在模型中（范围）降低背景的下限。",
     "{name} stopped at a bound of its range: widen the range or fix it.": "{name} 停在了范围的边界：请放宽范围或固定它。",
     "Strongly correlated, so the data do not separate them (fix one, or read their errors as a range): {pairs}.":
         "强相关，数据无法把它们分开（固定其中一个，或把误差当作取值范围看）：{pairs}。",

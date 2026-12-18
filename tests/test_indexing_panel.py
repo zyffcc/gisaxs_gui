@@ -225,7 +225,11 @@ def test_a_cif_phase_shows_the_lattice_letter_of_its_space_group(tmp_path: Path)
         panel.phase_table.selectRow(0)
         combo = panel.centring_combo
         assert combo.currentText() == "I" and not combo.isEnabled() and "space group" in combo.toolTip()
-        assert panel.symmetry_label.geometry().top() > panel.orientation_combo.geometry().bottom()
+        # Its own line under the grid of controls (a style may draw a combo's frame a pixel past its cell: compare
+        # with the combo's middle, not its last pixel).
+        label = panel.symmetry_label
+        assert label.parentWidget().layout().indexOf(label) > 0
+        assert label.geometry().top() > panel.orientation_combo.geometry().center().y()
         panel.name_edit.setText("perovskite")
         panel.name_edit.editingFinished.emit()
         assert page.indexing.phases[0].name == "perovskite" and page.indexing.phases[0].centring == "P"  # unchanged

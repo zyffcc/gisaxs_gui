@@ -16,6 +16,7 @@ from ..texts import mask_text, message_text
 from ..views.mask_tools_view import SHAPES
 from .display import VIEW_DETECTOR
 from .mask_files import MaskFilesMixin
+from .stop_check import StopCheckMixin
 
 
 HINTS = {
@@ -29,7 +30,7 @@ HINTS = {
 }
 
 
-class MaskToolsMixin(MaskFilesMixin):
+class MaskToolsMixin(MaskFilesMixin, StopCheckMixin):
     def _connect_masks(self) -> None:
         self._mask_candidate = None
         self._mask_count = None
@@ -53,6 +54,7 @@ class MaskToolsMixin(MaskFilesMixin):
         self.mask_save_button.clicked.connect(lambda: self.save_masks())
         self.mask_load_button.clicked.connect(lambda: self.load_masks())
         self.mask_beside_label.linkActivated.connect(self._load_mask_beside)
+        self.mask_stop_label.linkActivated.connect(self._preview_stop)
         self._mask_tool_changed()
         self._refresh_mask_list()
 

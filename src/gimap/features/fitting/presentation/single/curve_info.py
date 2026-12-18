@@ -232,14 +232,16 @@ class CurveInfoMixin:
                 notice.close()
             self._open_notice = None
 
-    def _opened_status(self, name: str, note=None, *, tail_note=None) -> None:
+    def _opened_status(self, name: str, note=None, *, opening=()) -> None:
         """The status line after a curve opened: ``note`` (its unit differs from the saved one) or “Opened …”, and
         what was assumed of the curve that changes a result (the unit's range, negative and zero intensities);
-        ``tail_note``: what opening the curve did to the beam tail (``TAIL_OFF`` or ``TAIL_ON``, tail_ranges.py)."""
+        ``opening``: what opening the curve did to the model, as ``(text, values)`` (the beam tail, tail_ranges.py;
+        Background's lower limit, background_sign.py)."""
         said = [n for n in self.curve_notes() if n.kind in ("q_unit", "nonpositive", "sigma_invalid", "unreadable_rows")]
         warn = note or any(n.kind in ("q_unit", "sigma_invalid", "unreadable_rows") or n.values.get("left_out") for n in said)
         first = note or (lambda: trf(OPENED, name=name))
-        tail = (lambda: [tr(tail_note)]) if tail_note else (lambda: [])
+        changes = tuple(opening)
+        tail = lambda: [trf(text, **values) for text, values in changes]  # noqa: E731
         self._open_notice = self._status(lambda: " ".join([first(), *(note_text(n) for n in said), *tail()]),
                                          "warning" if warn else "ok")
 

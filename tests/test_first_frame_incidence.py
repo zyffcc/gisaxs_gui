@@ -41,7 +41,7 @@ def test_the_zero_angle_message_points_to_the_editable_field(language, hint, tmp
         saves = []
         page.keep_export_folder(tmp_path)  # (not next to the public frame in the repository)
         page._send_to_fitting = lambda *_: saves.append("fit")
-        page.view_model.write_fit_input = lambda: saves.append("written")
+        page.view_model.write_fit_input = lambda *_: saves.append("written")
         page.export_current()
         page.send_to_fitting()
         assert not saves and warning in page.status_text()

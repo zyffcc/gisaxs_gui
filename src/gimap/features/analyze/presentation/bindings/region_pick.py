@@ -280,7 +280,7 @@ class RegionPickMixin:
             self._status(tr("Add a region first: the standard cuts are always there."), "warning")
             return None
         if path is None:
-            folder = self.view_model.default_export_dir() or Path(self._last_folder or ".")
+            folder = self.export_target() or Path(self._last_folder or ".")
             path, _ = QFileDialog.getSaveFileName(self, tr("Save Cuts"), str(folder / "cuts.json"), CUT_FILTER)
             if not path:
                 return None

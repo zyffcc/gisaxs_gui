@@ -606,6 +606,7 @@ class AnalyzePage(
         self._watch_pace_close()
         for task in ("analyze", "save-raw-sum", "batch", "series", "cake", "mask_preview", "sample-roll"):
             self.tasks.cancel(task)
+        self._stop_check_ended()
         self.shape_layer.cancel_drawing()
         self.shutdown_batch()
         self._reset_series_fit()

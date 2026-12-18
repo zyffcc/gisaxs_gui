@@ -16,9 +16,9 @@ from ...application.single_fit import INFO, tail_for_curve
 TAIL = ("res_amplitude", "res_width", "res_exponent")
 TIED = ("The beam tail's ranges were set from this curve: A ≤ {amplitude}, w {low}–{high} nm⁻¹, ν ≤ {exponent} "
         "(Ranges shows them in Model).")
-TAIL_OFF = ("Beam tail off (Tail A = 0, fixed): Analyze subtracted a background frame from this curve, and the frame "
-            "held the beam's tail. To fit a tail anyway, tick fit on Tail A in Model.")
-TAIL_ON = "Beam tail fitted again (Tail A free): no background frame was subtracted from this curve."
+TAIL_OFF = ("Beam tail off (Tail A = 0; A, w and ν fixed): Analyze subtracted a background frame from this curve, and "
+            "the frame held the beam's tail. To fit a tail anyway, tick fit on Tail A, w and ν in Model.")
+TAIL_ON = "Beam tail fitted again (Tail A, w and ν as before): no background frame was subtracted from this curve."
 
 
 def _ranges(model) -> tuple:
@@ -39,16 +39,18 @@ class TailRangesMixin:
     _tail_auto = None
     """The tail's ranges this page set for the last curve (they follow the next curve too)."""
     _tail_before_off = None
-    """Tail A as it was before this page switched it off for a background-subtracted curve (``Parameter``)."""
+    """Tail A, w and ν as they were before this page switched the tail off for a background-subtracted curve (a
+    ``Parameter`` for each key of ``TAIL``)."""
 
     def tail_for_background(self, observation):
         """``TAIL_OFF``, ``TAIL_ON`` or ``None``: what opening this curve did to the beam tail.
 
-        A curve Analyze made with a background frame subtracted opens with the starting model's tail off (A = 0,
-        fixed): the frame was measured with the same beam and held its tail, so a free A only sits at its zero bound
-        and trades with the scales (Physics and Methods, section 9.6). A model the person edited is left alone. The
-        next curve without a subtracted background gets the tail back as it was, unless the person changed Tail A
-        since (fitting other parameters does not count)."""
+        A curve Analyze made with a background frame subtracted opens with the starting model's tail off (A = 0, and
+        A, w and ν fixed, as the diffuse term is off): the frame was measured with the same beam and held its tail, so
+        a free A only sits at its zero bound and trades with the scales, and w and ν change nothing without it
+        (Physics and Methods, section 9.6). A model the person edited is left alone. The next curve without a
+        subtracted background gets the tail back as it was, unless the person changed Tail A since (fitting other
+        parameters does not count)."""
         model = self.session.model
         tail = model.globals["res_amplitude"]
         subtracted = bool((observation or {}).get("background_subtracted"))
@@ -59,14 +61,30 @@ class TailRangesMixin:
             if subtracted:
                 self._tail_before_off = before
                 return TAIL_OFF
-            self.session.model = model.with_parameter(("globals", "res_amplitude"), value=before.value,
-                                                      free=before.free)
+            for key in TAIL:
+                model = model.with_parameter(("globals", key), value=before[key].value, free=before[key].free)
+            self.session.model = model
             return TAIL_ON
         if self.session.edited or not subtracted or not tail.free:
             return None
-        self._tail_before_off = tail
-        self.session.model = model.with_parameter(("globals", "res_amplitude"), value=0.0, free=False)
+        self._tail_before_off = {key: model.globals[key] for key in TAIL}
+        model = model.with_parameter(("globals", "res_amplitude"), value=0.0, free=False)
+        for key in TAIL[1:]:
+            model = model.with_parameter(("globals", key), free=False)
+        self.session.model = model
         return TAIL_OFF
+
+    def hold_tail_off(self, model):
+        """``model`` (a solution of Predict parameters) with the tail held off as this page set it for the curve: Tail A,
+        w and ν fixed where A is 0 in it, unless the person has ticked fit on Tail A in Model since. Predict fits a tail
+        of its own; one it found stays, as do all values."""
+        held = self.session.model.globals["res_amplitude"]
+        if (self._tail_before_off is None or held.free or held.value != 0.0
+                or model.globals["res_amplitude"].value != 0.0):
+            return model
+        for key in TAIL:
+            model = model.with_parameter(("globals", key), free=False)
+        return model
 
     def follow_tail(self, data) -> None:
         model = self.session.model

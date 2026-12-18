@@ -201,7 +201,7 @@ class CellRefinementMixin:
 
     def _export_cell(self):
         analysis = self._page.view_model.state.analysis
-        folder = self._page.view_model.default_export_dir() or Path.home()
+        folder = self._page.export_target() or Path.home()
         name, _ = QFileDialog.getSaveFileName(self, tr("Export Refined Cells"),
                                               str(folder / (export_stem(analysis) + "_cells.json")),
                                               tr("JSON files (*.json)"))

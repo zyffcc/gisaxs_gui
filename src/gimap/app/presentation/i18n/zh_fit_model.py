@@ -123,11 +123,17 @@ FIT_MODEL_ZH = {
     # the beam tail's ranges, series flags
     "The beam tail's ranges were set from this curve: A ≤ {amplitude}, w {low}–{high} nm⁻¹, ν ≤ {exponent} (Ranges "
     "shows them in Model).": "束尾的范围已按这条曲线设置：A ≤ {amplitude}，w {low}–{high} nm⁻¹，ν ≤ {exponent}（勾选“范围”可在模型中看到）。",
-    "Beam tail off (Tail A = 0, fixed): Analyze subtracted a background frame from this curve, and the frame held the "
-    "beam's tail. To fit a tail anyway, tick fit on Tail A in Model.":
-        "束尾已关闭（尾 A = 0，固定）：分析中已从这条曲线减去背景帧，束尾随背景帧一起减掉了。仍要拟合束尾时，在模型中勾选尾 A 的“拟合”。",
-    "Beam tail fitted again (Tail A free): no background frame was subtracted from this curve.":
-        "重新拟合束尾（尾 A 自由）：这条曲线没有减去背景帧。",
+    "Beam tail off (Tail A = 0; A, w and ν fixed): Analyze subtracted a background frame from this curve, and the "
+    "frame held the beam's tail. To fit a tail anyway, tick fit on Tail A, w and ν in Model.":
+        "束尾已关闭（尾 A = 0；A、w 和 ν 固定）：分析中已从这条曲线减去背景帧，束尾随背景帧一起减掉了。"
+        "仍要拟合束尾时，在模型中勾选尾 A、w 和 ν 的“拟合”。",
+    "Beam tail fitted again (Tail A, w and ν as before): no background frame was subtracted from this curve.":
+        "重新拟合束尾（尾 A、w 和 ν 恢复原样）：这条曲线没有减去背景帧。",
+    "Background may be negative (lower limit {lower}): after a background frame is subtracted, the constant left in "
+    "the curve can lie below zero.":
+        "背景可以为负（下限 {lower}）：减去背景帧后，曲线中剩下的常数可能低于零。",
+    "Background ≥ 0 again: no background frame was subtracted from this curve.":
+        "背景重新限定为 ≥ 0：这条曲线没有减去背景帧。",
     "flagged": "已标记",
     "{count} flagged": "{count} 帧已标记",
     "Flagged (a value not determined, or the beam tail at an edge of its range): frames {frames}":

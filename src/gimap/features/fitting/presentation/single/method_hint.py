@@ -73,7 +73,9 @@ class MethodHintMixin:
         """``(line, action)`` after a poor fit: the next step in words and, where one click does it, the button
         (Predict parameters on this curve)."""
         run = self.session.predict_run or {}
-        predicted = bool(run) and not run.get("stopped") and "reproduction" not in run  # on this curve, to the end
+        # Predict ran on this curve to the end (its record names the network; a solution Analyze proposed, Results ▸
+        # Show in Fitting, carries only Analyze's recipe and asks for a run here)
+        predicted = "network" in run and not run.get("stopped")
         if getattr(result, "method", "") != "predict" and not predicted and self.predict_available():
             return POOR_NEXT_PREDICT, (tr("Predict Parameters"), self._predict_after_poor_fit)
         return POOR_NEXT_MODEL, None

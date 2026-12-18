@@ -39,7 +39,7 @@ TASKS = (
     ("giwaxs", "Crystals and orientation", "GIWAXS",
      "Peaks, orientation, crystallite size — no AI needed.",
      "Peaks, in-plane / out-of-plane, ring orientation, crystallite size — a guided analysis, no AI needed."),
-    ("gisaxs", "Nanostructure", "GISAXS",
+    ("gisaxs", "Nanostructure", "GISAXS · SAXS",
      "From a detector image to a Yoneda cut and fit. No AI needed.",
      "Yoneda cut, symmetric halves, spacing and a model fit — automatic, no AI needed."),
     ("series", "In-situ or batch series", "Series",

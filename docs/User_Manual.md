@@ -534,7 +534,7 @@ that is still finishing may ask you to close the window again once it has stoppe
   of curves open in the batch workspace. Cancelling leaves the current work in place.
 - **Recent**: the five files, folders and projects opened last, with their folder (the full list is
   in **File ▸ Open Recent**).
-- **What do you want to know?**: *Crystals and orientation* (GIWAXS), *Nanostructure* (GISAXS),
+- **What do you want to know?**: *Crystals and orientation* (GIWAXS), *Nanostructure* (GISAXS · SAXS),
   *In-situ or batch series*, *Calibrate the detector*. Each opens the right place, with the mode
   chosen. The series card has two links of its own: **Open Folder…** (a folder of frames: one file per
   frame, or the module files of one scan) and **Open Files…** (chosen frames, or one NeXus/HDF5 file that
@@ -1800,7 +1800,7 @@ Choose a tool under **User mask**. **Exclude pixels** adds the selected area to 
 
 | To select | What to do |
 |---|---|
-| The beam stop and its holder | Choose **Find beam stop** (the first tool) and press **Preview mask**. GIMaP traces the dark area at the beam centre with a 2 px margin and shows it in red (in GISAXS and GIWAXS only above the sample horizon); **Darker than** shows the threshold it used, in the frame's units. Check the red area and press **Apply mask edit**: the stop becomes one polygon in the list, the same pixels in every frame. If the area is too large (the status line says so above 15 % of the detector) or too small, change **Darker than** and preview again; empty the field (it then reads **Suggested**) to find the threshold anew. A holder that crosses a module gap or fades into a weak far field ends there: add the rest with **Polygon**. Run Automatic Analysis of a SAXS frame does this step by itself when the mask is empty (section 5.5). The record and the Methods paragraph name the polygon as the beam stop's traced shadow, not as a mask you drew. |
+| The beam stop and its holder | Choose **Find beam stop** (the first tool) and press **Preview mask**. GIMaP traces the dark area at the beam centre with a 2 px margin and shows it in red (in GISAXS and GIWAXS only above the sample horizon); **Darker than** shows the threshold it used, in the frame's units. Check the red area and press **Apply mask edit**: the stop becomes one polygon in the list, the same pixels in every frame. If the area is too large (the status line says so above 15 % of the detector) or too small, change **Darker than** and preview again; empty the field (it then reads **Suggested**) to find the threshold anew. A holder that crosses a module gap or fades into a weak far field ends there: add the rest with **Polygon**. Run Automatic Analysis of a SAXS frame does this step by itself when the mask is empty (section 5.5). While no user mask is set, GIMaP looks for this dark area by itself, once per folder and detector set-up: when it finds one, the Mask step reads *Beam stop not masked?* instead of ✓, and a line in the step offers **Preview beam stop**, which does the same as Find beam stop; nothing is masked until you press **Apply mask edit**. The record and the Methods paragraph name the polygon as the beam stop's traced shadow, not as a mask you drew. |
 | Rectangle or ellipse | Press **Draw** and click opposite corners of its bounding box. |
 | Polygon | Press **Draw** and click the vertices. Double-click or press `Enter` to close, `Backspace` to remove a vertex, or `Esc` to cancel. |
 | Circle or annulus | Press **Draw** and click the centre. For a circle, click the rim. For an annulus, click the inner rim, then the outer rim. |
@@ -3339,7 +3339,8 @@ that plot.
 On a GIWAXS frame, **Send to Fitting** asks first: **Go to Peaks** (section 5.5) or **Send I(q)**. After you
 have chosen **Send I(q)** once, it sends I(q) without asking for the rest of the session.
 
-**Send to Fitting** writes `<stem>_fit_input.dat` in `gimap_analysis/` and opens it in Fitting.
+**Send to Fitting** writes `<stem>_fit_input.dat` in the folder Export writes to (`gimap_analysis/` beside the data
+unless you chose another with **Change…**) and opens it in Fitting.
 The file has columns `q I sigma pixels`, q in Å⁻¹, and `#` header lines with the source, the gap
 guard, the frame (*frame 4 of 12*) and the frames summed. For a GISAXS cut the `# observation:`
 record includes the wavelength in nm and the positive incidence angle in degrees when available. GISAXS sends the whole horizontal cut
@@ -3681,8 +3682,9 @@ Other ways to get a single curve in:
    the horizontal cut of a GISAXS frame, so no method is recommended for it. For diffraction peaks, use
    **Analyze ▸ Batch Export ▸ Peaks of the ring regions**.
    A transmission I(q) is identified separately: no substrate or angles apply, the particle models are evaluated at
-   q_z = 0, and Fit hides **Cut geometry and substrate…** and **Reflected beam present in the data** (the button shows
-   while Model still holds angles or a substrate, to remove them). A radial curve whose file does not record the
+   q_z = 0, and Fit hides **Cut geometry and substrate…** and **Reflected beam present in the data**, Model hides
+   **Spheres in grazing incidence** (the button and the section show while Model still holds angles or a substrate,
+   to remove them). A radial curve whose file does not record the
    measurement opens as *Radial I(q) · measurement geometry unknown*. Neither starts a particle search automatically.
 
 3. **Analyze ▸ Results ▸ Fit details ▸ Show in Fitting** (after a GISAXS automatic analysis, section 5.5) opens the
@@ -3840,8 +3842,11 @@ Contributions are intensities that add up to the model, not particle fractions. 
   follow the curve: A up to 10× its largest intensity, w from 0.3 q_min to min(30 q_min, q_max), ν from 1 to 6.
   They are set when a curve opens with the starting model and when Refine or Search starts from the generic ranges
   (the status line says so); ranges you type are kept. A curve from which Analyze subtracted a background frame opens
-  with the tail off (Tail A = 0, fixed; the status line says so): the background frame held the beam's tail. Tick
-  **fit** on Tail A to fit one anyway. The next curve without a subtracted background fits the tail again. A tail at an edge of its range, or with no finite error, is
+  with the tail off (Tail A = 0; A, w and ν fixed; the status line says so): the background frame held the beam's
+  tail. Tick **fit** on Tail A, w and ν to fit one anyway. Such a curve's Background may also go below zero (lower
+  limit −10ⁿ above the curve's largest intensity): the constant left after a subtraction can be negative. The next
+  curve without a subtracted background fits the tail again and keeps Background ≥ 0. With Tail A or Diffuse A fixed
+  at 0, the term's width and exponent are not fitted and not counted as free values. A tail at an edge of its range, or with no finite error, is
   flagged after the fit ([Physics and Methods, section 9.6](Physics_Manual.md#96-parameters-and-defaults)). The model as a formula, and how **σnn/D** relates to the σD/D of earlier versions and of 1D Predict, are in Physics and
   Methods, [section 9.2](Physics_Manual.md#92-the-intensity-model) and
   [section 9.5](Physics_Manual.md#95-structure-factor-one-dimensional-paracrystal).
@@ -3893,7 +3898,10 @@ data. With σ from the file, a converged fit with χ²ᵣ above 10 is marked *Po
 spacing included, and stays in the report and the JSON record. A fit whose residuals stay on one side along stretches
 of the curve — about σ or more, as the residual plot shows them — is marked the same way (*the model misses the curve
 systematically*) at any χ²ᵣ, and so is such a solution of **Predict parameters** in Model: its heading reads *Needs
-attention*. A fit that did not converge is marked as provisional.
+attention*. When the deviations beyond the noise are about 1 % of the intensity or less, stretches on average and
+single points each, as very precise data show them, neither mark is given, whatever χ²ᵣ: a note under the quality gives
+how far the model departs from the curve there and says that the errors treat these deviations as noise and may be too
+small. A fit that did not converge is marked as provisional.
 Under a poor fit a line says what to try next: after **Refine** or **Search the ranges**, **Predict parameters**,
 which proposes particle shapes and start values from the curve (the warning's **Predict Parameters** button runs it
 on this curve); once Predict parameters has run on this curve, also after a Refine of its proposal, the model
@@ -6084,7 +6092,7 @@ random-seed policy: Predict parameters uses a fixed seed.
 
 **Reading a reported uncertainty.** Reports and result labels round positive uncertainties to two significant digits and estimates to the same decimal place. In a cell table, `8.9335(22) Å` means `8.9335 ± 0.0022 Å`. A measured angle keeps this precision wherever the report repeats it. A nonzero estimate or interval end that would round to zero keeps two significant digits: `3.0e+2 ± 1.1e+4`, not `0.0e+4 ± 1.1e+4`. A zero uncertainty appears as `± 0` or `(0)`. If the uncertainty is unavailable, only the estimate appears. For long table entries, read the numbered notes below the table. Calculations and JSON and CSV exports keep their full precision.
 
-GIMaP keeps your input files intact. Analyze's **Export** and **Send to Fitting** write to **`gimap_analysis/` next to the data** without asking; a folder is asked for only when that one cannot be written. Most other exports open a save dialog. On a read-only share, choose a writable folder for XRR CSVs, the Format Converter’s `converted/` output, calibrations and projects.
+GIMaP keeps your input files intact. Analyze's **Export** and **Send to Fitting** write to **`gimap_analysis/` next to the data** without asking, or to the folder you chose with **Change…** in the Export step; a folder is asked for only when that one cannot be written. Most other exports open a save dialog. On a read-only share, choose a writable folder for XRR CSVs, the Format Converter’s `converted/` output, calibrations and projects.
 
 Open **Help ▸ Open User Data Folder** to find settings and saved runs (section 3.11). The default is `%APPDATA%\GIMaP` on Windows and `~/.config/gimap` elsewhere. Set `GIMAP_HOME` to use another folder.
 
@@ -6100,7 +6108,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Analyze ▸ Series ▸ **Export ▸ Save Results Database…**; Watch ▾ ▸ **Record Every Frame in the Results Database** | `gimap_series.sqlite` (SQLite: every frame's curve as reduced, with its frame, file and time; the skipped files) | dialog in `gimap_analysis/`; while watching, `gimap_analysis/` next to the data | the settings of the map, in the database |
 | Analyze ▸ Series ▸ **Export ▸ Timeline as Table…** | `<series>_<curve>[_<halves>]_timeline.csv` | dialog in `gimap_analysis/` | `#` header lines and a `.json` (method, reference frame, jumps) |
 | Fitting ▸ In-situ series ▸ **Save ▸ Fits as NXcanSAS…** / **Results Database…** | `series_fits.h5` (points fitted and model of every fitted frame); `gimap_series.sqlite` (every frame's fit) | the folder of the curves; a database found there or up to two folders above | each entry holds the frame's record; the database the fit settings |
-| Analyze ▸ **Send to Fitting** | `<stem>_fit_input.dat` (q in Å⁻¹) and `<stem>_fit_input.json`. **Send Both Cuts to Fitting** also writes the vertical cut as `<stem>_fit_input_qz.dat` and `.json`. | `gimap_analysis/` beside the data, or the writable folder chosen for this session | JSON reduction record and `#` header lines (source, frame, sum, curve and observation) |
+| Analyze ▸ **Send to Fitting** | `<stem>_fit_input.dat` (q in Å⁻¹) and `<stem>_fit_input.json`. **Send Both Cuts to Fitting** also writes the vertical cut as `<stem>_fit_input_qz.dat` and `.json`. | The folder Export writes to (`gimap_analysis/` beside the data unless another was chosen), or the writable folder chosen for this session | JSON reduction record and `#` header lines (source, frame, sum, curve and observation) |
 | Analyze ▸ **Batch Export…** | Each curve has a `<batch>_<curve>_frames.csv` table (or `.txt`, `.dat`). Fitting adds `<batch>_peak_fits.csv`, `<batch>_model_fits.csv`, `<batch>_window_fits.csv` or `<batch>_orientation_fits.csv` and its trend plot of the same name (`.png`). Optional fitted curves go in `fits/<frame>_<peak, model, window or orientation>_fit.csv`. Other selected outputs use `curves/`, `nxcansas/`, `fit_input/`, `maps/`, `images/` and `frames/`. Frame names keep the zero-based index (`…_frame0003_sum3_…`). | Last batch folder, otherwise `gimap_analysis/` beside the data. The default subfolder uses the frames’ folder name, the filename for a single file, or `batch` for several folders. **Keep Both** creates a new subfolder. | `README.txt` and `<batch>_batch.json` list files written, each frame’s cut and reasons for failed frames. `curves/` also holds an `_analysis.json` per frame. |
 | Analyze ▸ **Send Series to Fitting…** | `fit_input/<frame>_fit_input.dat`, `README.txt`, `<batch>_batch.json` | a folder of its own, `<name>_fitting/`, next to any Batch Export of the same data | `README.txt`, batch JSON |
 | Analyze ▸ **Export New Frames While Watching** | for each new frame, the curve files of Export (`<stem>_<curve>.csv`, `<stem>_fit_input.dat`, `<stem>_analysis.json`) | `gimap_analysis/` beside each frame. If it is read-only, choose a writable folder once per session. Cancelling disables watched exports and the status line explains why. | `<stem>_analysis.json` and `#` header lines |

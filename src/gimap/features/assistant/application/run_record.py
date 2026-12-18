@@ -29,6 +29,10 @@ from src.gimap.shared.version import SOFTWARE
 
 MASK_IMAGE = "mask image: its non-zero pixels are left out"
 MASK_SHAPES = "GIMaP masks file: {count} drawn shape(s) left out"
+BEAM_STOP_TRACED = "the shadow of the beam stop, traced in the frame (Find beam stop), left out"
+SHAPES_AND_STOP = "GIMaP masks file: {count} drawn shape(s) and the shadow of the beam stop traced in the frame left out"
+TRACED_ORIGIN = "beam_stop"
+"""A mask edit's ``origin`` when Find beam stop traced it (Analyze's ``mask_edits.BEAM_STOP_TRACED``)."""
 FILES_LISTED = 6
 """A report lists at most this many frame files by name and SHA-256; report.json has every one."""
 
@@ -110,8 +114,12 @@ def mask_record(record: Optional[dict], mask_path: Optional[str] = None) -> dict
     if shapes and (image or any(edit.get("kind") not in ("rectangle", "polygon")
                                 or edit.get("mode") == "include" for edit in shapes)):
         kind = f"user mask with {len(shapes) + int(image)} ordered edit(s)"
+    elif image or not shapes:
+        kind = MASK_IMAGE if image else None
     else:
-        kind = MASK_IMAGE if image else (MASK_SHAPES.format(count=len(shapes)) if shapes else None)
+        drawn = sum(edit.get("origin") != TRACED_ORIGIN for edit in shapes)
+        kind = (MASK_SHAPES.format(count=drawn) if drawn == len(shapes) else
+                SHAPES_AND_STOP.format(count=drawn) if drawn else BEAM_STOP_TRACED)
     return {
         "applied": bool(image or shapes),
         "file": _existing(path) if (image or shapes) else None,
@@ -277,6 +285,6 @@ def record_lines(report: dict) -> list[str]:
 
 
 __all__ = [
-    "FILES_LISTED", "MASK_IMAGE", "MASK_SHAPES", "exact_calibration", "input_files", "mask_lines", "mask_record", "profile_source",
+    "BEAM_STOP_TRACED", "FILES_LISTED", "MASK_IMAGE", "MASK_SHAPES", "SHAPES_AND_STOP", "exact_calibration", "input_files", "mask_lines", "mask_record", "profile_source",
     "record_lines", "run_record", "utc_now",
 ]

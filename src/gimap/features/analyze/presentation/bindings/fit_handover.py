@@ -149,7 +149,8 @@ class FitHandoverMixin:
 
     def send_to_fitting(self) -> None:
         """Send to Fitting: write the curve of the frame on screen and open it in Fitting ▸ Single analysis.
-        Next to the data when that folder can be written, else in the session's folder (``write_elsewhere``)."""
+        In the folder Export writes to (``export_target``: next to the data unless the person chose another) when
+        it can be written, else in the session's folder (``write_elsewhere``)."""
         if self._wait_for_angle() or self._band_handover_pending():
             return
         if self._send_to_fitting is None or not self._confirm_fit_cut():
@@ -158,7 +159,7 @@ class FitHandoverMixin:
         elsewhere: Optional[Path] = None
         try:
             try:
-                path = model.write_fit_input()
+                path = model.write_fit_input(self.export_target())
             except OSError as exc:
                 # The view model writes next to the data only: the same export, with the folder given.
                 path, elsewhere = self.write_elsewhere(
@@ -190,7 +191,8 @@ class FitHandoverMixin:
                 [(tr("Go to Peaks"), ACTION), (tr("Send I(q)"), ACTION), (tr("Cancel"), REJECT)],
                 default=2, escape=2,
                 informative=tr("Go to Peaks opens Results to review peaks or run automatic analysis. "
-                               "Send I(q) writes a curve and a record in gimap_analysis next to the data. "
+                               "Send I(q) writes a curve and a record in the folder Export writes to "
+                               "(gimap_analysis next to the data unless you chose another). "
                                "It can replace files with the same names."),
             )
             if choice not in (0, 1):

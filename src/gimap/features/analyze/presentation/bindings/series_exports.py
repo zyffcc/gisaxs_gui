@@ -87,7 +87,7 @@ class SeriesExportsMixin:
 
     def _series_path(self, title: str, suffix: str, filters: str, *, name: Optional[str] = None) -> Optional[Path]:
         """Ask where to save; offered: ``<series stem>_<suffix>``, or ``name`` as it is."""
-        folder = self.view_model.default_export_dir() or Path(self._last_folder or ".")
+        folder = self.export_target() or Path(self._last_folder or ".")
         offered = name or f"{self._series_stem()}_{suffix}"
         path, _ = QFileDialog.getSaveFileName(self, tr(title), str(folder / offered), filters)
         return Path(path) if path else None

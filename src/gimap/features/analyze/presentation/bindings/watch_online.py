@@ -233,7 +233,7 @@ class WatchOnlineMixin:
         if self._series_map is None or not self._series_rows:
             return None
         if path is None:
-            folder = self.view_model.default_export_dir() or Path(self._last_folder or ".")
+            folder = self.export_target() or Path(self._last_folder or ".")
             chosen, _ = QFileDialog.getSaveFileName(self, tr("Save Results Database"), str(folder / STORE_NAME),
                                                     tr("Results database") + " (*.sqlite)")
             if not chosen:

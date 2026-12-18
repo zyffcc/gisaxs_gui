@@ -398,7 +398,7 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         if analysis is None or (crystal and ring is None) or (not crystal and result is None):
             self.status_label.setText(tr("Fit a pole figure first."))
             return
-        folder = self._page.view_model.default_export_dir() or Path.home()
+        folder = self._page.export_target() or Path.home()
         suffix = "_crystal_orientation" if crystal else "_pole_figure"
         suggested = str(folder / f"{export_stem(analysis)}{suffix}.csv")
         path, _filter = QFileDialog.getSaveFileName(self, tr("Export Pole Figure"), suggested, tr("CSV files (*.csv)"))

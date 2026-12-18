@@ -216,7 +216,7 @@ class ModelFreePanel(QFrame):
         report, analysis = self.report, getattr(self, "_analysis", None)
         if report is None or analysis is None:
             return
-        folder = self._page.view_model.default_export_dir() or Path.home()
+        folder = self._page.export_target() or Path.home()
         suggested = str(Path(folder) / f"{export_stem(analysis)}_model_free.csv")
         path, _filter = QFileDialog.getSaveFileName(self, tr("Save Numbers Without a Model"), suggested,
                                                     tr("CSV files (*.csv)"))

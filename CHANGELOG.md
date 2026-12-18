@@ -32,8 +32,26 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   options such as `--calibration`, and the progress and notes of the crystal-orientation fit are translated.
 - **Fitting starts without the beam tail when Analyze subtracted a background frame.** The background frame holds the
   beam's tail, so a free tail only sat at zero and traded with the scale. The fit input records the subtraction, and
-  a curve opened with the starting model has Tail A = 0, fixed; the status line says so (User Manual 6.2; *Physics and
-  Methods* 9.6).
+  a curve opened with the starting model has the tail off (Tail A = 0; A, w and ν fixed) and a Background that may
+  go below zero, as the constant left after a subtraction can; the status line says both, the next curve without a
+  subtraction gets them back, and Predict parameters' solutions keep them (User Manual 6.2; *Physics and Methods* 9.6).
+- **The Mask step asks about an unmasked beam stop.** With no user mask, GIMaP traces the dark area at the beam as
+  **Find beam stop** does, once per folder and detector set-up; when it finds one, the step reads *Beam stop not masked?* instead
+  of ✓ and offers **Preview beam stop**. Nothing is masked until you apply it (User Manual 5.2; *Physics and
+  Methods* 4.5).
+- **Very precise data are not called a misfit for deviations under 1 %.** A fit whose deviations beyond the noise are
+  about 1 % of the intensity or less, stretches on average and single points each, is no longer marked *Poor fit* or
+  *the model misses the curve systematically*, whatever χ²ᵣ; a note says how far the model departs from the curve there
+  and that the errors treat these deviations as noise. A narrow misfit such as a missed peak is still marked. After Predict
+  parameters has run on a curve, a poor fit no longer offers it again (User Manual 6.2; *Physics and Methods* 9.8).
+- **A term held off adds no free values.** With Tail A or Diffuse A fixed at 0, the term's width and exponent are not
+  fitted or counted. A free amplitude at 0, or Background at 0, says what that means and what to do instead of
+  *widen the range* (User Manual 6.2; *Physics and Methods* 9.6).
+- **Send to Fitting writes to the export folder.** Send to Fitting, Send Both Cuts and the save dialogs start in the
+  folder Export writes to: `gimap_analysis` beside the data unless you chose another (User Manual 5.8).
+- **Transmission curves in Fitting.** A transmission I(q) no longer shows Model ▸ Spheres in grazing incidence while
+  Model holds no angles or substrate. The Start page's nanostructure card reads *GISAXS · SAXS*, and the automatic
+  report names a traced beam stop as such (User Manual 3.2, 6.2).
 - **Fit Peaks in a Window says when other reflections lie under a peak.** When another reflection of the phases shown
   lies within FWHM/2 of a peak, its Note and the tooltip of L say that the width may hold it, so L may be too small;
   the saved table says so too. After a fit the plot labels the reflections the peaks lie on first (User Manual 5.4;

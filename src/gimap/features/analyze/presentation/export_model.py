@@ -145,14 +145,15 @@ class ExportModelMixin:
     def export_series_stages(self, series: SeriesMap, stages, path: Path) -> Path:
         return export_series_stages(self._export.writer, series, stages, Path(path))
 
-    def write_fit_input(self) -> Path:
-        """Write the curve for Fitting next to the data and return its path."""
+    def write_fit_input(self, folder: Optional[Path] = None) -> Path:
+        """Write the curve for Fitting in ``folder`` (the folder Export writes to; ``None``: next to the data) and
+        return its path."""
         analysis = self.state.analysis
         if analysis is None:
             raise ValueError("Open a frame first.")
         # The halves of the Cuts step go with the file (mean / q > 0 / q < 0; “both halves on |qy|” is for looking
         # and is not written): a folder of such files opens in Fitting ▸ In-situ series on them.
-        return self._export.fit_input(analysis, self.default_export_dir(), halves=self.fit_side)
+        return self._export.fit_input(analysis, folder or self.default_export_dir(), halves=self.fit_side)
 
     def analyze_and_export(
         self,

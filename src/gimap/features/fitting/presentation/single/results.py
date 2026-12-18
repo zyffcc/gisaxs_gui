@@ -48,7 +48,9 @@ OTHER_MODEL = ("The substrate or the angles in Model changed after the search (a
                "were found with the ones before. Predict parameters searches with these.")
 from . import predict_texts
 from .session import path_name
-from .solution_texts import LOOSE_TIP, PLUS_HEADER_TIP, numbered_labels, predict_uncertainty, refined_text
+from .solution_texts import (
+    LOOSE_TIP, PLUS_HEADER_TIP, numbered_labels, precise_data_text, predict_uncertainty, refined_text,
+)
 from ...application.models import InSituSourceFrame
 from ...application.curve_sources import source_stem
 
@@ -72,6 +74,11 @@ MEDIAN_TIP = ("Posterior median: the middle of the values that describe the curv
               "for its central 68 % interval. Far from the least-squares value, the curve pins the value down "
               "poorly: report the interval, not the value alone.")
 
+
+TERM_ABSENT = ("{name} is 0, its lower limit: the curve shows no such term. To leave it out, untick fit on {name}; its "
+               "width and exponent then do not count.")
+BACKGROUND_AT_ZERO = ("Background is 0, its lower limit. If a background frame or the solvent was subtracted from "
+                      "the curve, the constant left can lie below zero: lower Background's limit in Model (Ranges).")
 
 def _item(text: str, tip: str = "") -> QTableWidgetItem:
     item = QTableWidgetItem(text)
@@ -360,6 +367,8 @@ class FitResultsMixin:
             elif warning := caution(result):
                 self.quality_label.setText(self.quality_label.text() + "\n⚠ " + tr(warning)
                                            + ("\n" + tr(self.poor_fit_next(result)[0]) if warning in MISFITS else ""))
+            elif note := precise_data_text(result):
+                self.quality_label.setText(self.quality_label.text() + "\n" + note)
             self._correlated_tip = ""
             self.warnings_label.setText("\n".join(self._size_lines() + self._grazing_lines() + self._warnings(result)
                                                    + search_note))
@@ -378,12 +387,13 @@ class FitResultsMixin:
             lines.append("⚠ " + tr("The fitting range or the left-out points changed after this fit: "
                                    "Fit again for its quality and errors."))
         notes = self._fit_notes if self._fit_notes and self._fit_notes.get("result") is result else None
-        if notes is not None:  # what the fit could not resolve by itself
+        if notes is not None:  # what the fit could not resolve by itself; terms at 0 it leaves alone (fit_edges)
             lines.extend("⚠ " + note_text(note.to_dict(), self._path_name) for note in notes["remaining"])
+            lines.extend("⚠ " + text for text in (self.zero_term_text(path, result.model) for path in result.at_bounds)
+                         if text)
         else:
             for path in result.at_bounds:
-                lines.append("⚠ " + tr("{name} stopped at a bound of its range: widen the range or fix it.").format(
-                    name=self._path_name(path)))
+                lines.append("⚠ " + self._bound_line(path, result.model))
         lines.extend(self.flag_lines(result))  # values the curve does not determine, a beam tail at an edge
         if result.correlated:
             pairs = [f"{self._path_name(first)} ↔ {self._path_name(second)} ({rho:+.2f})"
@@ -396,12 +406,35 @@ class FitResultsMixin:
             self._correlated_tip = "\n".join(pairs)
         if warning := caution(result):
             lines.append("⚠ " + tr(warning))
+        elif precise_data_text(result):
+            pass  # (said under the quality, with how close the model follows the curve)
         elif result.weighting == "sigma" and result.model.weighting == "file" and result.chi2_reduced > 3:
             lines.append("⚠ " + tr("χ²ᵣ well above 1: the model misses features of the curve, or σ is underestimated."))
         other_points = predict_texts.refine_points_line(result, self.session.solutions)
         if other_points:  # Predict left out the points below the network's q window: another χ²ᵣ for the same values
             lines.append(other_points)
         return lines
+
+    def zero_term_text(self, path, model) -> str:
+        """For ``path`` of a fit's ``at_bounds`` and its fitted ``model``: what a term on its lower limit 0 means and
+        what to do (an amplitude: the curve does not show the term; Background: it may want to lie below zero); ""
+        for any other bound. The fit stops near the limit, not on it: the nearer limit is the one it is at."""
+        try:
+            parameter = model.get(path)
+        except (KeyError, IndexError, TypeError):
+            return ""
+        if not (parameter.lower == 0.0 and (not math.isfinite(parameter.upper)
+                                            or parameter.value - parameter.lower <= parameter.upper - parameter.value)):
+            return ""
+        if path in (("globals", "res_amplitude"), ("globals", "diffuse_amplitude")):
+            return trf(TERM_ABSENT, name=self._path_name(path))
+        return tr(BACKGROUND_AT_ZERO) if path == ("globals", "background") else ""
+
+    def _bound_line(self, path, model) -> str:
+        """What a value on a bound of its range means, and what to do (``zero_term_text``; otherwise a wider range or
+        to fix it)."""
+        return self.zero_term_text(path, model) or tr("{name} stopped at a bound of its range: widen the range or fix it.").format(
+            name=self._path_name(path))
 
     def _unused(self, path: tuple, parameter) -> bool:
         if path[0] != "globals" or parameter.free:

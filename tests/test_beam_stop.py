@@ -196,3 +196,115 @@ def test_find_beam_stop_is_the_first_tool_of_the_mask_step(tmp_path) -> None:
         page.tasks.wait(30)
         page.dispose()
         page.close()
+
+
+def _stop_page(tmp_path, data):
+    from src.gimap.features.analyze.bootstrap import create_analyze_view_model
+    from src.gimap.features.analyze.presentation.page import AnalyzePage
+    from src.gimap.integrations.state import InMemoryInstrumentProfileRepository
+    from src.gimap.shared.geometry import InstrumentProfile
+    from tests.test_analyze_workspace import _app, _context
+    from tests.test_assistant_calibration import save_tiff
+    from tests.test_giwaxs_workspace import _settle
+
+    _app()
+    frame = save_tiff(tmp_path / "saxs.tif", data)
+    profile = InstrumentProfile("synthetic", _geometry(), None, SHAPE)
+    page = AnalyzePage(create_analyze_view_model(_context(InMemoryInstrumentProfileRepository([profile]))))
+    page.resize(1500, 950)
+    page.show()
+    page.set_mode_choice("transmission")
+    page.add_paths([str(frame)])
+    _settle(page, lambda: page.view_model.state.analysis is not None
+            and page.view_model.state.analysis.reduction is not None)
+    return page
+
+
+def _checked(page) -> None:
+    from PyQt5.QtWidgets import QApplication
+
+    assert page._stop_runner is not None and page._stop_runner.wait(30)
+    QApplication.processEvents()
+
+
+def test_an_unmasked_beam_stop_makes_the_mask_step_one_to_check(tmp_path) -> None:
+    """With no user mask the Mask step once said ✓ while the stop and its holder were left in; now it says what was
+    found and offers Find beam stop's preview. Nothing is masked until the person applies it."""
+    from tests.test_giwaxs_workspace import _settle
+
+    data, valid, shadow = _transmission()
+    data[~valid] = np.nan
+    page = _stop_page(tmp_path, data)
+    try:
+        _checked(page)
+        assert page.step_rail.state("mask") == "warn"
+        assert page.step_rail.detail("mask").startswith("Beam stop not masked?")
+        label = page.mask_stop_label
+        assert not label.isHidden() and "is not masked: the beam stop?" in label.text()
+        assert not page.view_model.state.corrections.mask_shapes  # only said
+        label.linkActivated.emit("preview")
+        _settle(page, lambda: page.mask_apply.isVisible())
+        assert page.mask_tool.currentData() == "beam_stop" and "Check the red area" in page.status_text()
+        page.mask_apply.click()
+        _settle(page, lambda: page.view_model.state.analysis.drawn_mask is not None)
+        assert page.view_model.state.analysis.drawn_mask[shadow & valid].all()
+        _settle(page, lambda: page.step_rail.state("mask") == "ok")
+        assert label.isHidden() and "Beam stop" not in page.step_rail.detail("mask")
+    finally:
+        page.tasks.wait(30)
+        page.dispose()
+        page.close()
+
+
+def test_a_frame_without_a_dark_area_at_the_beam_keeps_the_mask_step_done(tmp_path) -> None:
+    x, y = _grid()
+    r = np.hypot(x - CENTRE[0], y - CENTRE[1])
+    data = np.random.default_rng(4).poisson(2e4 / (1 + (r / 30.0) ** 2) ** 2 + 20.0).astype(float)
+    page = _stop_page(tmp_path, data)
+    try:
+        _checked(page)
+        assert page.step_rail.state("mask") == "ok" and page.mask_stop_label.isHidden()
+    finally:
+        page.tasks.wait(30)
+        page.dispose()
+        page.close()
+
+
+def test_the_check_runs_once_per_folder_and_set_up(tmp_path) -> None:
+    """Frames of one folder and set-up are checked once (the Mask step does not change at each frame); a second
+    dataset measured with the same set-up may have its stop where the first had none, and is checked again."""
+    from tests.test_assistant_calibration import save_tiff
+    from tests.test_giwaxs_workspace import _settle
+
+    x, y = _grid()
+    r = np.hypot(x - CENTRE[0], y - CENTRE[1])
+    plain = np.random.default_rng(4).poisson(2e4 / (1 + (r / 30.0) ** 2) ** 2 + 20.0).astype(float)
+    page = _stop_page(tmp_path, plain)
+    runs = []
+    find = page.view_model.find_beam_stop
+    page.view_model.find_beam_stop = lambda *args: runs.append(args) or find(*args)
+    page.ask_replace_or_add = lambda _paths: "add"
+
+    def show(path) -> None:
+        page.add_paths([str(path)])
+        _settle(page, lambda: page.view_model.state.analysis is not None
+                and page.view_model.state.analysis.path == path
+                and page.view_model.state.analysis.reduction is not None)
+        _checked(page)
+
+    try:
+        _checked(page)
+        assert page.step_rail.state("mask") == "ok"
+        show(save_tiff(tmp_path / "saxs_2.tif", plain * 1.01))
+        assert not runs and page.step_rail.state("mask") == "ok"
+        data, valid, _shadow = _transmission()
+        data[~valid] = np.nan
+        (tmp_path / "other").mkdir()
+        show(save_tiff(tmp_path / "other" / "saxs.tif", data))
+        assert len(runs) == 1
+        assert page.step_rail.state("mask") == "warn" and not page.mask_stop_label.isHidden()
+    finally:
+        page.tasks.wait(30)
+        page.dispose()
+        page.close()
+    assert page._stop_runner is None and page._stop_key is None

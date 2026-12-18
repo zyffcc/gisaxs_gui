@@ -58,6 +58,8 @@ def blocks(model, data, curve, *, side: str, q_range, result, excluded=(), solut
                  ("p", f"{record['software_version']} · written {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC")]
     if warning := (record.get("fit") or {}).get("quality_warning"):
         out.append(("p", warning))
+    if note := (record.get("fit") or {}).get("quality_note"):
+        out.append(("p", note))
     source = (record.get("curve") or {}).get("source") or {}
     points = record["points"]
     items = []
