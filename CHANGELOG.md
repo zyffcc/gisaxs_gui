@@ -80,6 +80,12 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   window says where the ± of a prediction comes from. The notes on a radius at high q_z·R and on a value at the edge
   of its posterior say what to do, and the αi line before a run names the features that can replace the angle
   (User Manual 6.2, 6.4).
+- **Compare says whether a series changed suddenly.** Results names the two frames of a sudden step and its share of
+  the change (*A changed suddenly between frames 25 and 26: 85 % of its overall change*), or says *no sudden step*;
+  a step counts only when it stands out from the noise, from the series' other steps and from its overall change.
+  The series table and its record carry it. The main changes are named as such (*Main change 1 (47 % of the
+  variation)*), the start-to-end sentence says what its percentages are, and **Save All…** writes both tables, the
+  plots and a README into one new folder (User Manual 7.2; Physics and Methods 11.8).
 - **Batch Export waits for αi.** While the GISAXS or GIWAXS frame on screen is a 0° preview, Batch Export and Send
   Series to Fitting say that αi is missing and put the cursor in the αi field; the dialog opens once the angle is
   entered. `README.txt` of a batch gives the geometry of the first frame with αi and where it came from, and the

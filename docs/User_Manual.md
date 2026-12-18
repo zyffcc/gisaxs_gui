@@ -4384,9 +4384,17 @@ every sample. Two or more series are compared with each other; one alone is desc
   ([Physics and Methods, section 11.10](Physics_Manual.md#1110-compare)). **No clear groups** can therefore occur
   even for large differences: read the table of pairwise differences and the frames used for each end state.
 - The series that differs most at the end and at the start.
-- How much each series changed itself: *From start to end state: A 45 %, B 12 %* — the same measure as *x % apart*
-  between a series' own start and end states (CSV column `change_start_to_end_percent`).
-- Per series: frames, odd frames, stages, the frame by which half and 90 % of its change had happened.
+- How much each series changed itself: *How much each series changed from its start to its end state (curves about
+  x % apart): A 45 %, B 12 %* — the same measure as *x % apart* between a series' own start and end states (CSV
+  column `change_start_to_end_percent`).
+- Whether each series changed suddenly: *A changed suddenly between frames 25 and 26: 85 % of its overall change*, or
+  *B: no sudden step*. A step between two kept frames counts as sudden only when it is more than five times what noise
+  alone makes, at least four times the series' usual step and at least 30 % of its overall change
+  ([Physics and Methods, section 11.8](Physics_Manual.md#118-how-fast-the-half-and-90--frames)); a steady drift, fast or
+  slow, has no sudden step.
+- Per series: frames, odd frames, stages, the frame by which half and 90 % of its change had happened. Stages are
+  straight pieces of the change, not necessarily separate phases: a steady drift can be cut into several, so more
+  stages do not mean more change.
 - A table of how different the series are, **At the end** or **At the start**, in percent of intensity. The
   difference is unsigned, weighs every compared position equally, does not use σ and is not a significance test.
   *x % apart* is 100 × (10^RMS − 1), RMS being the root mean square of the difference of two states in log₁₀ I: 10 %
@@ -4399,9 +4407,10 @@ every sample. Two or more series are compared with each other; one alone is desc
 
 **The plots on the right**
 
-- **How far each series has changed** — along the main change chosen above the plot (**Component 1** explains the
-  most), against **Frame** or **Share of the series (0–1)** for runs recorded at different rates; × marks an odd
-  frame.
+- **How far each series has changed** — along the main change chosen above the plot (**Main change 1** is the
+  direction in which the frames of all series differ most, the first principal component; its share of the variation
+  is in brackets), against **Frame** or **Share of the series (0–1)** for runs recorded at different rates; × marks an
+  odd frame.
 - **Paths through the two main changes** — ○ the first kept frame, ■ the last. With only one main change there is
   a note instead of empty axes.
 - **End states** — the mean intensity curve of each series over its end frames, on the original intensity scale
@@ -4420,12 +4429,17 @@ positions.*
 - **Export Results** appears once there is a comparison and is disabled during recalculation.
   **Export Results ▸ Table of Every Series…** or **Table of Every Frame…** writes a CSV with a JSON record: the method and
   settings, and per series its source, odd frames with their reasons, stages, half / 90 % of the change, the
-  differences at the end and at the start and `stage_details` — for every boundary between stages the x where the
+  largest step (`largest_step`: its two frames, its share of the overall change, whether it was sudden, how many
+  times the noise step and the median step it is, and how many main components it was measured on),
+  the differences at the end and at the start and `stage_details` — for every boundary between stages the x where the
   curve grew and fell most (`grows_most`, `falls_most`: `x` on the record's `x_label`, `percent` relative to the rest
   of the curve) and the same as a sentence. The tables also give the frames used for each start and end state.
   The dialog offers the last export folder and suggests a new name when a file of that name exists.
 - **Change Plot…**, **Paths Plot…**, **End States Plot…** save the figures (PNG, TIFF, SVG or PDF, one column wide,
   section 3.4), always in the light colours; the end plot shows the compared range.
+- **Save All…** writes everything into a new folder `compare/` (`compare_2/` … when one exists) inside the folder you
+  choose: both tables with their records, the change plot along main changes 1 and 2, the paths and end-state plots
+  (PNG) and `README.txt`, which says what each file is and gives the method.
 - The tables on the page can be copied (`Ctrl+C`, or right-click), with their column names.
 - A project keeps the settings and the series: curve files by path, embedded arrays in
   `<project>.<generation>.compare.npz` (section 3.8). Finish or cancel pending imports before saving the project.

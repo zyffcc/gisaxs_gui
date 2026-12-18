@@ -54,8 +54,11 @@ TIPS_FITTING_ZH = {
         "每个序列是一次测量或一个样品：按顺序的各帧。两个或更多时相互比较；只有一个时给出它的描述（异常帧、阶段）。"
         "双击名称可以重命名序列。",
     "Every series: its odd frames, its stages, and the frame by which half / 90 % of its change had happened (Half "
-    "done / 90 % done). How far the end states are apart: the table below.":
-        "每个序列：异常帧、阶段，以及变化完成一半 / 90 % 时所在的帧（完成一半 / 完成 90 %）。终态相差多远：见下面的表。",
+    "done / 90 % done). Stages are straight pieces of the change, not necessarily separate phases: a steady drift can "
+    "be cut into several. Whether a series changed suddenly: the summary above. How far the end states are apart: the "
+    "table below.":
+        "每个序列：异常帧、阶段，以及变化完成一半 / 90 % 时所在的帧（完成一半 / 完成 90 %）。阶段是变化中近似直线的各段，"
+        "不一定是不同的相：平稳的漂移也可能被分成几段。是否突变：见上面的摘要。终态相差多远：见下面的表。",
     "End states {end} % apart": "终态相差 {end} %",
     "Method: log I on the shared q range, odd frames left out": "方法：在共同的 q 范围上比较 log I，排除异常帧",
     "1 odd frame left out (below).": "排除了 1 个异常帧（见下方）。",

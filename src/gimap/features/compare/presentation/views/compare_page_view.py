@@ -57,8 +57,10 @@ ADD_TIP = ("Add a series: Analyze's Series map (Analyze ▸ Series ▸ Send to C
            "files can also be dropped on the page.")
 SERIES_TIP = ("Each series is one run or one sample: its frames in order. Two or more are compared with each other; "
               "one alone is described (odd frames, stages). Double-click a name to rename the series.")
-RESULTS_TIP = ("Every series: its odd frames, its stages, and the frame by which half / 90 % of its change had happened "
-               "(Half done / 90 % done). How far the end states are apart: the table below.")
+RESULTS_TIP = ("Every series: its odd frames, its stages, and the frame by which half / 90 % of its change had "
+               "happened (Half done / 90 % done). Stages are straight pieces of the change, not necessarily separate "
+               "phases: a steady drift can be cut into several. Whether a series changed suddenly: the summary above. "
+               "How far the end states are apart: the table below.")
 CHANGE_TIP = ("How far each series has changed, frame by frame, along the chosen main change; × marks an odd frame "
               "(left out of the comparison) in the colour of its series")
 PATHS_TIP = ("Each series through the first two main changes: ○ its first kept frame, ■ its last; odd frames are "
@@ -273,6 +275,10 @@ class ComparePageView:
         self.save_change_action = menu.addAction("Change Plot…")
         self.save_paths_action = menu.addAction("Paths Plot…")
         self.save_end_action = menu.addAction("End States Plot…")
+        menu.addSeparator()
+        self.save_all_action = menu.addAction("Save All…")
+        self.save_all_action.setToolTip("Both tables with their records, the plots (change along main changes 1 and 2, "
+                                        "paths, end states) and a README, into one folder")
         self.save_button.setMenu(menu)
         self.save_button.hide()  # shown once there is a comparison
         row.addWidget(self.add_button)
@@ -490,7 +496,7 @@ class ComparePageView:
         self.change_plot = CurvePlot("How far each series has changed", panel, log_y=False, sides=False)
         self.change_plot.setObjectName("compareChangePlot")
         self.change_plot.log_check.hide()  # a component can be negative
-        self.change_plot.set_labels("frame", "component 1")
+        self.change_plot.set_labels("frame", "main change 1")
         self.change_plot.legend.setOffset((-10, -10))  # bottom right: every curve rises to the top right
         self.change_plot.setToolTip(CHANGE_TIP)
         self.x_axis_combo = QComboBox(panel)
@@ -502,7 +508,9 @@ class ComparePageView:
                                      "recorded at different rates)")
         self.component_combo = QComboBox(panel)
         self.component_combo.setObjectName("compareComponent")
-        self.component_combo.setToolTip("Which main change: component 1 explains the most")
+        self.component_combo.setToolTip("Which main change: main change 1 is the direction in which the frames of all "
+                                         "series differ most (first principal component, PCA), with its share of "
+                                         "their variation")
         self.component_combo.setSizeAdjustPolicy(QComboBox.AdjustToContents)
         self.component_combo.setMinimumContentsLength(18)
         self.change_plot.header_layout.insertWidget(1, self.component_combo)
@@ -512,7 +520,7 @@ class ComparePageView:
         self.paths_plot = CurvePlot("Paths through the two main changes", panel, log_y=False, sides=False)
         self.paths_plot.setObjectName("comparePathsPlot")
         self.paths_plot.log_check.hide()
-        self.paths_plot.set_labels("component 1", "component 2")
+        self.paths_plot.set_labels("main change 1", "main change 2")
         self.paths_plot.setToolTip(PATHS_TIP)
         self.paths_plot.set_empty_text(PATHS_EMPTY)  # shown when every series has one main change only
         self.end_plot = CurvePlot("End states", panel, log_y=True)

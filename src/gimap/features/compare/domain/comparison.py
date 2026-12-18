@@ -4,6 +4,7 @@ odd frames, its own stages, how fast it changed and where it ended.
 * The curves are compared in shape (log10 I, each frame's mean level removed) on the q range every
   series covers; the grid is the first series' points there, the others interpolated (never extrapolated).
 * Odd frames are found per series (``shared/series_stages``) and left out of the components.
+* The largest step of each series between two kept frames says whether it changed suddenly or gradually.
 * End state: the mean shape of the last frames, start state of the first ones; two series differ by the
   RMS of the difference of their end (or start) states, as a percentage of intensity. Three or more series are grouped (Ward) where the merge
   distances jump, so “alike” and “different” are read from the data, not from a fixed threshold.
@@ -21,8 +22,10 @@ from src.gimap.shared.series_stages import (
     Comparable,
     OddFrame,
     SeriesStages,
+    Step,
     comparable,
     find_stages,
+    largest_step,
     odd_frames,
     principal,
     progress,
@@ -124,6 +127,8 @@ class SeriesResult:
     start_frame_numbers: tuple[int, ...]
     end_frame_numbers: tuple[int, ...]
     """One-based positions within this series, before odd frames were excluded."""
+    step: Optional[Step] = None
+    """Its largest step between two kept frames, and whether it was sudden (``shared/series_stages/steps.py``)."""
 
     @property
     def overlap_frame_numbers(self) -> tuple[int, ...]:
@@ -267,6 +272,7 @@ def compare(series: Sequence[SeriesData], *, q_range: Optional[Sequence[float]] 
         if count < 1:
             raise ValueError("Choose at least one frame per state.")
         first, last = own[:count], own[-count:]
+        step = largest_step(scores[own], own, start=scores[first].mean(axis=0), end=scores[last].mean(axis=0))
         block = _block(data, rows, item)
         end, start = block.x[last].mean(axis=0), block.x[first].mean(axis=0)
         ends.append(end)
@@ -282,7 +288,7 @@ def compare(series: Sequence[SeriesData], *, q_range: Optional[Sequence[float]] 
         results.append(SeriesResult(name=item.name, rows=item.rows, odd=odd_by_series[index], scores=scores, stages=stages,
                                     half_row=half, ninety_row=ninety, end=end, start=start, end_curve=end_curve,
                                     start_frame_numbers=tuple(int(i) + 1 for i in first),
-                                    end_frame_numbers=tuple(int(i) + 1 for i in last)))
+                                    end_frame_numbers=tuple(int(i) + 1 for i in last), step=step))
     results = _oriented(results)
     ends, starts = np.array(ends), np.array(starts)
     distance, start_distance = _apart(ends), _apart(starts)

@@ -4696,7 +4696,17 @@ share_i = (m_i − start) / (end − start)                                     
 
 The half frame is the first kept row with `share ≥ 0.5`, the 90 % frame the first with `share ≥ 0.9`. Nothing is given when `|end − start| < 10⁻¹²`. In Analyze and Fitting they are given only when more than one stage is suggested; Compare always gives them.
 
-Implementation: `src/gimap/shared/series_stages/stages.py`
+**The largest step (Compare).** On the scores `u_i` of the main components of Compare — (11.40)–(11.42) over the kept frames of all series together, at most 10, their number in the record — of one series' kept rows in row order (at least 6), with `a` and `e` the mean scores of its start and end frames as in (11.56)–(11.57) and `m_i` the five-row median of `u_i` as in (11.51), per component:
+
+```text
+s_i = ‖u_{i+1} − u_i‖,   σ_s = median_i ‖u_{i+1} − 2u_i + u_{i−1}‖ / √3                      (11.53a)
+D   = max( ‖e − a‖,  max_i ‖m_i − a‖,  max_i ‖m_i − e‖ )                                         (11.53b)
+sudden  ⇔  s_max > 5 σ_s   and   s_max ≥ 4 median_i s_i   and   s_max ≥ 0.30 D                   (11.53c)
+```
+
+`σ_s` is the step that noise alone makes (for independent noise a second difference is √3 times a step; a steady drift cancels in it). The second condition keeps a fast but even drift from counting as a step; `D`, the larger of the net change and the widest excursion, keeps a series that returns to its start from being divided by almost nothing. The factor 5 keeps pure noise below the threshold over 40–200 frames. Compare reports the two frames of `s_max` and `s_max / D`, shown as at most 100 % (the record keeps the ratio); the steps are taken between consecutive kept rows, so an odd frame between them is skipped and said. Every main component is used, so a jump along the second main change is found too. Components beyond the main ones are left out: they hold mostly noise, which would hide a jump of a few times the noise of one point.
+
+Implementation: `src/gimap/shared/series_stages/stages.py`, `src/gimap/shared/series_stages/steps.py`
 
 ### 11.9 Where the stages are used
 

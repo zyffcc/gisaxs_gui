@@ -9,7 +9,25 @@ COMPARE_ZH = {
         "“相差 x %”：两条曲线的强度在 q 上平均相差约 x %（相差 10 % 即约 10 %）。终态是最后 {frames} 帧的平均，开始状态是最前面几帧的平均，"
         "都不含异常帧。比较的是所有序列共同覆盖的 q 范围内的 log₁₀ I（按形状比较时去掉每帧的平均水平）；x = 100 × (10^RMS − 1)，"
         "RMS 是两个状态之差的均方根。“从开始到终态”：同一个 x，比较的是一个序列自己的开始状态和终态。",
-    "From start to end state: {changes}.": "从开始到终态：{changes}。",
+    "How much each series changed from its start to its end state (curves about x % apart): {changes}.":
+        "每个序列从开始到终态变化了多少（曲线相差约 x %）：{changes}。",
+    "{name} changed suddenly between frames {before} and {after}: {share} % of its overall change.":
+        "{name} 在第 {before} 帧和第 {after} 帧之间突变：占它全部变化的 {share} %。",
+    "{name}: no sudden step.": "{name}：没有突变。",
+    "{text} (Odd frames between them are left out.)": "{text}（两帧之间的异常帧已排除。）",
+    "Main change {n} ({share} % of the variation)": "主要变化 {n}（占变化的 {share} %）",
+    "main change {n}": "主要变化 {n}",
+    "main change 1": "主要变化 1",
+    "main change 2": "主要变化 2",
+    "share of the series": "在序列中的比例",
+    "Save All…": "全部保存…",
+    "Save All: Choose a Folder": "全部保存：选择文件夹",
+    "Saved {n} files to {folder}.": "已保存 {n} 个文件到 {folder}。",
+    "Both tables with their records, the plots (change along main changes 1 and 2, paths, end states) and a README, into "
+    "one folder": "两张表及其记录、各图（沿主要变化 1 和 2 的变化图、路径图、终态图）和一个 README，存进同一个文件夹",
+    "Which main change: main change 1 is the direction in which the frames of all series differ most (first principal "
+    "component, PCA), with its share of their variation":
+        "哪个主要变化：主要变化 1 是所有序列的各帧差别最大的方向（第一主成分，PCA），括号里是它占变化的比例",
     "Compared points have equal weight. No weighting by σ and no statistical significance test.":
         "各比较点等权，未按标准差 σ 加权，也未做显著性检验。",
     "{n} input points per frame": "每帧读入 {n} 个有效点",
@@ -134,7 +152,6 @@ COMPARE_ZH = {
     "Odd frames and stages of every series": "每个序列的异常帧和阶段",
     "How far each series has changed": "每个序列变化了多少",
     "Frame number, or the share of each series (series of the same duration, recorded at different rates)": "帧号，或在各自序列中的比例（适用于时长相同、采集速率不同的序列）",
-    "Which main change: component 1 explains the most": "哪个主要变化：成分 1 解释得最多",
     "Paths through the two main changes": "沿两个主要变化方向的路径",
     "End states": "终态",
     "Share of the series (0–1)": "在序列中的比例（0–1）",
@@ -180,7 +197,6 @@ COMPARE_ZH = {
     "One main change only: no second direction": "只有一个主要变化：没有第二个方向",
     "The first main change carries {share:.0f} % of all the change between frames.": "第一个主要变化占帧间全部变化的 {share:.0f} %。",
     "End states (mean of the last {n} frames)": "终态（最后 {n} 帧的平均）",
-    "Component {n} ({share:.0f} %)": "成分 {n}（{share:.0f} %）",
     "Groups by the end state: {groups}": "按终态分组：{groups}",
     "{name} differs most from the others (end states {low}–{high} % apart).": "{name} 与其他序列差别最大（终态相差 {low}–{high} %）。",
     "{n} odd frames left out (Odd frames and stages, below).": "排除了 {n} 个异常帧（见下方“异常帧和阶段”）。",

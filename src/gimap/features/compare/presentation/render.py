@@ -50,13 +50,18 @@ def series_color(index: int) -> str:
     return CURVE_COLORS[index % len(CURVE_COLORS)]
 
 
-CHANGED = "From start to end state: {changes}."
+CHANGED = "How much each series changed from its start to its end state (curves about x % apart): {changes}."
 """How much each series changed itself (``SeriesResult.change_percent``), the same measure as “% apart”."""
+SUDDEN = "{name} changed suddenly between frames {before} and {after}: {share} % of its overall change."
+GRADUAL = "{name}: no sudden step."
+SKIPPED = "{text} (Odd frames between them are left out.)"
 APART_TIP = ("“x % apart”: the two curves differ by about x % in intensity, on average over q (10 % apart: about "
              "10 %). The end state is the mean of the last {frames} frames, the start state of the first ones, odd "
              "frames left out. The curves are compared as log₁₀ I on the q range every series covers (in shape: each "
              "frame's mean level removed); x = 100 × (10^RMS − 1), with RMS the root mean square of the difference of "
              "two states. “From start to end state”: the same x between a series' own start and end states.")
+MAIN_CHANGE = "Main change {n} ({share} % of the variation)"
+"""A principal component of the frames of every series (PCA), with its share of their variation."""
 PLOT_TITLES = {"change": "Save Change Plot", "paths": "Save Paths Plot", "end_states": "Save End States Plot"}
 
 
@@ -128,7 +133,7 @@ class CompareRenderMixin:
         self.component_combo.clear()
         for index in range(comparison.results[0].scores.shape[1]):
             share = 100.0 * float(comparison.explained[index])
-            self.component_combo.addItem(tr("Component {n} ({share:.0f} %)").format(n=index + 1, share=share), index)
+            self.component_combo.addItem(trf(MAIN_CHANGE, n=index + 1, share=f"{share:.0f}"), index)
         self.component_combo.setCurrentIndex(min(current, self.component_combo.count() - 1))
         self.component_combo.blockSignals(with_signals_blocked)
         self._draw_change()
@@ -258,6 +263,7 @@ class CompareRenderMixin:
             lines.append(self._apart_line(comparison.start_distance, names, start=True))
         lines.append(trf(CHANGED, changes=", ".join(  # each series against itself, after the series against each other
             f"{names[index]} {difference_text(result.change_percent)} %" for index, result in enumerate(comparison.results))))
+        lines += [text for text in (self._step_text(index, names[index]) for index in range(count)) if text]
         if count >= 2 and not comparison.shape_only:
             lines.append(tr("The percentage shows how much the curves differ. Check the intensities to see which is stronger."))
         # (The share of the first main change: the change plot's “Component 1 (… %)”.)
@@ -265,6 +271,15 @@ class CompareRenderMixin:
         if odd:
             lines.append(trf(ODD_LEFT_OUT[0] if odd == 1 else ODD_LEFT_OUT[1], n=odd))
         return "\n".join(lines)
+
+    def _step_text(self, index: int, name: str) -> str:
+        """Whether series ``index`` changed suddenly (between which frames) or gradually: one sentence, or ``""``."""
+        step = getattr(self.comparison.results[index], "step", None)
+        if step is None:
+            return ""
+        text = trf(SUDDEN if step.sudden else GRADUAL, name=name, before=step.before + 1, after=step.after + 1,
+                   share=f"{step.percent:.0f}")
+        return trf(SKIPPED, text=text) if step.sudden and step.after - step.before > 1 else text
 
     def _group_lines(self, names: list[str]) -> list[str]:
         members: dict[int, list[str]] = {}
@@ -394,7 +409,8 @@ class CompareRenderMixin:
                     x = chosen / max(result.rows - 1, 1) if share else chosen + 1.0
                     kept.append(((label, x.astype(float), result.scores[chosen, component]), color))
         shown = lines + marks
-        self.change_plot.set_labels("share of the series" if share else "frame", f"component {component + 1}")
+        self.change_plot.set_labels(tr("share of the series") if share else tr("frame"),
+                                    trf("main change {n}", n=component + 1))
         self.change_plot.set_curves([curve for curve, _color in shown], [color for _curve, color in shown],
                                     markers=[False] * len(lines) + [ODD_MARK] * len(marks),
                                     legend=[True] * len(lines) + [False] * len(marks))
@@ -498,6 +514,9 @@ class CompareRenderMixin:
         """A file was written: say so (``text``: the line, or a function that makes it), with Open Folder."""
         folder = Path(path).resolve().parent
         self._export_folder = folder
+        if getattr(self, "_saving_all", None) is not None:  # Save All: one message when it is done
+            self._saving_all.append(Path(path))
+            return
         self._status(text, "ok", toast=True,
                      action=(tr("Open Folder"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))))
 

@@ -271,7 +271,8 @@ class CompareService:
     def export_series_table(self, series: Sequence[SeriesData], comparison: Comparison, path: Path) -> Path:
         """CSV: one row per series (frames, odd frames, stages, half / 90 % of the change, group, distances)."""
         names = comparison.names
-        header = ["series", "frames", "odd_frames", "stages", "half_of_change_frame", "ninety_percent_frame", "group",
+        header = ["series", "frames", "odd_frames", "stages", "half_of_change_frame", "ninety_percent_frame",
+                  "largest_step_from", "largest_step_to", "largest_step_percent", "sudden", "group",
                   "change_start_to_end_percent"]
         header += [f"differs_from_{name}_percent" for name in names]
         header += [f"start_differs_from_{name}_percent" for name in names]
@@ -279,8 +280,12 @@ class CompareService:
         rows = []
         for index, (item, result) in enumerate(zip(series, comparison.results)):
             label = lambda row: item.labels[row] if row is not None and row < len(item.labels) else ""  # noqa: E731
+            step = getattr(result, "step", None)
             rows.append([result.name, result.rows, len(result.odd), result.stages.count if result.stages else "",
-                         label(result.half_row), label(result.ninety_row), comparison.groups[index],
+                         label(result.half_row), label(result.ninety_row),
+                         *(("", "", "", "") if step is None else (label(step.before), label(step.after),
+                                                                  round(step.percent, 1), "yes" if step.sudden else "no")),
+                         comparison.groups[index],
                          round(result.change_percent, 3)]
                         + [round(float(value), 3) for value in comparison.distance[index]]
                         + [round(float(value), 3) for value in comparison.start_distance[index]]
@@ -357,6 +362,7 @@ class CompareService:
                  "stage_details": None if result.stages is None else stage_details(result.stages, comparison.x_label),
                  "half_of_change": None if result.half_row is None else item.labels[result.half_row],
                  "ninety_percent": None if result.ninety_row is None else item.labels[result.ninety_row],
+                 "largest_step": step_record(getattr(result, "step", None), item.labels, result),
                  "change_start_to_end_percent": round(result.change_percent, 3),
                  "differs_at_the_end_percent": {other: round(float(value), 3) for other, value in
                                                 zip(comparison.names, comparison.distance[index])},
@@ -365,6 +371,18 @@ class CompareService:
                 for index, (item, result) in enumerate(zip(series, comparison.results))
             ],
         }
+
+
+def step_record(step, labels, result) -> Optional[dict]:
+    """The largest step of a series for its record (Physics and Methods (11.53a)–(11.53c))."""
+    if step is None:
+        return None
+    finite = lambda value: None if value == float("inf") else round(float(value), 2)  # noqa: E731
+    return {"from": labels[step.before], "to": labels[step.after], "from_frame": step.before + 1,
+            "to_frame": step.after + 1, "percent_of_overall_change": round(step.percent, 1),
+            "ratio_to_overall_change": round(float(step.share), 4), "sudden": bool(step.sudden),
+            "main_components": int(result.scores.shape[1]),
+            "times_noise_step": finite(step.noise_ratio), "times_median_step": finite(step.usual_ratio)}
 
 
 def stage_details(stages, x_label: str) -> dict:

@@ -179,7 +179,7 @@ def test_the_page_compares_on_every_change_and_reopens_from_a_project(tmp_path: 
         # the summary's tooltip says what “x % apart” means, plain words first
         assert page.summary_label.toolTip().startswith("“x % apart”: the two curves differ by about x % in intensity")
         assert f"the last {page.comparison.end_frames} frames" in page.summary_label.toolTip()
-        assert "From start to end state: run " in page.summary_label.text()  # how much each series changed itself
+        assert "start to its end state (curves about x % apart): run " in page.summary_label.text()  # each itself
         assert not page.save_button.isHidden() and page.step_rail.current() == "results"
         assert page.change_plot.curve_count() == 3 and page.end_plot.curve_count() == 3
         page.x_axis_combo.setCurrentIndex(1)
@@ -251,7 +251,8 @@ def test_the_summary_says_what_the_distances_support() -> None:
         page.comparison = _fake(["A", "B"], [[0, 88.2], [88.2, 0]], [[0, 58], [58, 0]], (1, 1))
         summary = page._summary()
         assert summary.splitlines()[:2] == ["A and B: end states 88 % apart (58 % at the start).",
-                                            "From start to end state: A 10 %, B 20 %."]
+                                            "How much each series changed from its start to its end state (curves "
+                                            "about x % apart): A 10 %, B 20 %."]
         assert "differs most" not in summary and "–" not in summary
         equal = [[0, 5.1, 4.9], [5.1, 0, 5.0], [4.9, 5.0, 0]]
         page.comparison = _fake(["A", "B", "C"], equal, equal, (1, 1, 1))
@@ -290,7 +291,7 @@ def test_each_step_says_its_thing_once() -> None:
         end = f"{float(page.comparison.distance[0, 1]):.0f}"
         assert page.step_rail.detail("results") == f"End states {end} % apart"
         assert not page.summary_card.isHidden() and "main change carries" not in page.summary_label.text()
-        assert page.component_combo.itemText(0).startswith("Component 1 (")  # the share: on the change plot
+        assert page.component_combo.itemText(0).startswith("Main change 1 (")  # the share: on the change plot
         assert "grows most" not in page.details_label.text() and "a: 2 stages" in page.details_label.text()
         assert page.details_label.toolTip().splitlines()[0].startswith("a — Stage 1 → 2: grows most at q ")
         odd = (SimpleNamespace(name="A", odd=(object(),), change_percent=5.0), SimpleNamespace(name="B", odd=(), change_percent=3.0))
@@ -298,8 +299,9 @@ def test_each_step_says_its_thing_once() -> None:
                                      distance=np.array([[0, 8.2], [8.2, 0]]), start_distance=np.array([[0, 5], [5, 0]]),
                                      groups=(1, 1), end_frames=10, shape_only=True)
         page._shown_names = []
-        assert page._summary() == ("A and B: end states 8 % apart (5 % at the start).\nFrom start to end state: A 5 %, "
-                                   "B 3 %.\n1 odd frame left out (below).")
+        assert page._summary() == ("A and B: end states 8 % apart (5 % at the start).\nHow much each series changed "
+                                   "from its start to its end state (curves about x % apart): A 5 %, B 3 %.\n"
+                                   "1 odd frame left out (below).")
     finally:
         page.comparison = None
         _close(page)

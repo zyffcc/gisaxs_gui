@@ -3,8 +3,9 @@ and Compare: pure NumPy, no Qt. See ``comparable.py`` and ``stages.py``."""
 
 from .comparable import COVERAGE, Comparable, Components, OddFrame, comparable, odd_frames, principal
 from .stages import GAIN, MOST, SHORTEST, SeriesStages, StageChange, choose, find_stages, oriented, progress, segment
+from .steps import Step, largest_step
 
 __all__ = [
-    "COVERAGE", "GAIN", "MOST", "SHORTEST", "Comparable", "Components", "OddFrame", "SeriesStages", "StageChange",
-    "choose", "comparable", "find_stages", "odd_frames", "oriented", "principal", "progress", "segment",
+    "COVERAGE", "GAIN", "MOST", "SHORTEST", "Comparable", "Components", "OddFrame", "SeriesStages", "StageChange", "Step",
+    "choose", "comparable", "find_stages", "largest_step", "odd_frames", "oriented", "principal", "progress", "segment",
 ]

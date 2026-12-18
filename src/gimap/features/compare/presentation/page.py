@@ -30,6 +30,7 @@ from src.gimap.app.presentation.theme import theme_manager
 from ..application import CompareService, CompareSettings, SeriesData
 from .errors import error_text
 from .render import CompareRenderMixin, difference_text
+from .save_all import CompareSaveAllMixin
 from .series_input import CompareInputMixin, same_series
 from .views.compare_page_view import RANGE_DECIMALS, RANGE_LIMITS, ComparePageView
 
@@ -38,7 +39,7 @@ DELAY_MS = 300
 """Quiet time after a change before comparing again."""
 
 
-class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageView):
+class ComparePage(CompareSaveAllMixin, CompareRenderMixin, CompareInputMixin, QWidget, ComparePageView):
     def __init__(self, service: CompareService, *, task_runner: Optional[TaskRunner] = None, preferences=None,
                  analyze_map: Optional[Callable[[], Optional[tuple]]] = None,
                  compare_sputter: Optional[Callable[[], None]] = None,
@@ -95,6 +96,7 @@ class ComparePage(CompareRenderMixin, CompareInputMixin, QWidget, ComparePageVie
         self.clear_button.clicked.connect(self.clear_all)
         self.series_table.itemChanged.connect(self._renamed)
         self._connect_result_controls()
+        self.save_all_action.triggered.connect(lambda: self.save_all())
         theme_manager().changed.connect(self._restyle)
 
     def set_analyze_source(self, provider: Optional[Callable[[], Optional[tuple]]]) -> None:

@@ -222,7 +222,7 @@ def test_the_compare_page_composes_its_texts_again_after_a_language_switch(tmp_p
         assert page.chip.text() == "3 个序列 · 180 帧"
         assert page.status_label.text() == "已比较 3 个序列：分成 2 组。"
         assert page.step_rail.detail("results") == "2 组" and "第 1 组：" in page.summary_label.text()
-        assert page.component_combo.itemText(0).startswith("成分 1")
+        assert page.component_combo.itemText(0).startswith("主要变化 1")
         assert page.end_plot.title_label.text().startswith("终态")
         assert page.results_table.horizontalHeaderItem(1).text() == "组"
         assert page.results_table.horizontalHeaderItem(6).text().replace("\n", " ") == "完成 90 %"
@@ -233,7 +233,7 @@ def test_the_compare_page_composes_its_texts_again_after_a_language_switch(tmp_p
         page.refresh_language()
         assert page.chip.text() == "3 series · 180 frames" and page.status_label.text() == "Saved change.png."
         assert page.results_table.horizontalHeaderItem(1).text() == "Group"
-        assert page.component_combo.itemText(0).startswith("Component 1")
+        assert page.component_combo.itemText(0).startswith("Main change 1")
     finally:
         apply_language(DEFAULT_LANGUAGE)
         _close(page)
