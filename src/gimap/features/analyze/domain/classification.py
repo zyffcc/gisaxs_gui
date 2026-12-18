@@ -20,6 +20,13 @@ user can always choose the mode; this only sets the automatic guess.
 """
 
 
+WIDE_Q_LIMIT = 1.5
+"""A detector reaching beyond this q (Å⁻¹: spacings below 4.2 Å, the distances of atoms and chains) is treated as
+GIWAXS whatever its 2θ: at a short wavelength a wide-angle set-up stays below ``WIDE_ANGLE_LIMIT_DEG`` (17.8° at
+the far corner of 40 mm at 0.1 m still reaches q = 1.9 Å⁻¹ at λ = 1 Å). The GISAXS set-up above reaches about
+1.1 Å⁻¹."""
+
+
 def max_scattering_angle_deg(shape: tuple[int, int], geometry: DetectorGeometry) -> float:
     """Largest 2θ over the frame's corners (where it lies for a detector perpendicular to the beam)."""
     rows, columns = int(shape[0]), int(shape[1])
@@ -33,8 +40,18 @@ def max_scattering_angle_deg(shape: tuple[int, int], geometry: DetectorGeometry)
     return largest
 
 
+def max_q(shape: tuple[int, int], geometry: DetectorGeometry) -> float:
+    """q (Å⁻¹) at the largest 2θ of the frame, 4π sin(θ_max)/λ (0: no wavelength)."""
+    wavelength = float(geometry.wavelength_angstrom or 0.0)
+    if not wavelength > 0:
+        return 0.0
+    return 4.0 * math.pi * math.sin(math.radians(0.5 * max_scattering_angle_deg(shape, geometry))) / wavelength
+
+
 def classify_measurement(shape: tuple[int, int], geometry: DetectorGeometry) -> str:
-    return GIWAXS if max_scattering_angle_deg(shape, geometry) > WIDE_ANGLE_LIMIT_DEG else GISAXS
+    """GIWAXS when the detector reaches beyond 2θ = ``WIDE_ANGLE_LIMIT_DEG`` or q = ``WIDE_Q_LIMIT``, else GISAXS."""
+    wide = max_scattering_angle_deg(shape, geometry) > WIDE_ANGLE_LIMIT_DEG or max_q(shape, geometry) > WIDE_Q_LIMIT
+    return GIWAXS if wide else GISAXS
 
 
 CALIBRANT_TOKENS = frozenset({"agbh", "agbe", "behenate", "lab6", "ceo2"})
@@ -47,4 +64,4 @@ def calibrant_name(path) -> bool:
     return any(token in CALIBRANT_TOKENS for token in tokens)
 
 
-__all__ = ["CALIBRANT_TOKENS", "WIDE_ANGLE_LIMIT_DEG", "calibrant_name", "classify_measurement", "max_scattering_angle_deg"]
+__all__ = ["CALIBRANT_TOKENS", "WIDE_ANGLE_LIMIT_DEG", "WIDE_Q_LIMIT", "calibrant_name", "classify_measurement", "max_q", "max_scattering_angle_deg"]

@@ -85,7 +85,7 @@ class FrameChecksMixin:
             return False
         mode = self.view_model.state.mode
         self._status(" · ".join([text, *self._frame_messages(analysis)]), "warning")
-        key = (str(analysis.path), mode)
+        key = (analysis.detected_kind, mode)  # once for each disagreement, not for every file of a folder
         if key not in self._mode_warnings() and not self._automatic_busy:
             self._mode_warnings().add(key)
             self._mode_notice = show_toast(

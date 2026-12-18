@@ -72,7 +72,7 @@ def file_kind(name: str, batch: str) -> str:
     if last == f"{batch}{RECORD_SUFFIX}":
         return "record"
     stem = last.rsplit(".", 1)[0]
-    if stem.endswith(("_peak_fits", "_model_fits", "_window_fits")):
+    if stem.endswith(("_peak_fits", "_model_fits", "_window_fits", "_orientation_fits")):
         return "fit_plot" if last.endswith(".png") else "fit"
     return "tables" if stem.endswith("_frames") else "other"
 

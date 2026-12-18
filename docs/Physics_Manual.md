@@ -463,7 +463,7 @@ When a frame has a geometry, Analyze proposes the technique from the largest sca
 2θ_max = max over (x, y) ∈ {0, W} × {0, H} of atan2( √( ((x − x_c) p_x)² + ((y − y_c) p_y)² ), L )      (2.17)
 ```
 
-where `W` and `H` are the numbers of columns and rows. The frame is GIWAXS when `2θ_max > 20°` and GISAXS otherwise. The user can force either mode; Analyze then points out when the forced mode disagrees with this rule. Without a geometry nothing is reduced. `tools/gimap_agent.py` uses the same rule (`--technique` forces it).
+where `W` and `H` are the numbers of columns and rows. The frame is GIWAXS when `2θ_max > 20°` or when the detector reaches `q_max = 4π sin(θ_max)/λ > 1.5 Å⁻¹` (spacings below 4.2 Å, as at a short wavelength), and GISAXS otherwise. A GISAXS set-up with a Pilatus 2M at 1.46 m and λ = 1.03 Å reaches about 10° and 1.1 Å⁻¹. A high-energy frame (60–100 keV) taken a few metres from the sample reaches q of 2–3 Å⁻¹ and is taken as GIWAXS; choose **GISAXS** in the top bar when its small-angle part is the one to analyse. The user can force either mode; Analyze then points out when the forced mode disagrees with this rule. Without a geometry nothing is reduced. `tools/gimap_agent.py` uses the same rule (`--technique` forces it).
 
 **SAXS/WAXS in transmission.** A powder calibrant measured in transmission at a SAXS distance would be GISAXS by this rule. Analyze's Auto therefore takes a frame as transmission (mode **SAXS**, SAXS/WAXS in transmission, section 6.11) when no incidence angle is known (none set, and 0° in the geometry) and either the file name names a standard (the words `agbh`, `agbe`, `behenate`, `lab6`, `ceo2`) or the rule gives GISAXS and the frame shows three or more complete rings by the test below. An incidence angle above 0 always means grazing incidence. The mode can also be chosen by hand. The ring test runs once per frame and beam centre (`analyze/application/technique.py`).
 
@@ -1851,7 +1851,7 @@ Implementation: `src/gimap/features/assistant/application/pipeline.py`
 
 ### 7.1 Input: technique, frames and the reduced curves
 
-**Technique.** The frame is classified by the rule of section 2.4 (GIWAXS when `2θ_max > 20°`). Without a geometry nothing is classified and nothing is analysed. A technique that the user gives, or the mode chosen in Analyze, takes precedence over the classification.
+**Technique.** The frame is classified by the rule of section 2.4 (GIWAXS when `2θ_max > 20°` or `q_max > 1.5 Å⁻¹`). Without a geometry nothing is classified and nothing is analysed. A technique that the user gives, or the mode chosen in Analyze, takes precedence over the classification.
 
 **Frames of a series.** By default the analysis sums the last frames of a series, counted back from the last frame:
 
@@ -2062,7 +2062,9 @@ h_χ = max( 0.75 FWHM, 2 Δq ),   limited to 0.04 q_0 for a broad peak          
 
 Without a fitted peak the window is ±1.5 % of the requested q. The pixels with q in this window give I(χ) in 1° bins.
 
-**Pixel selection and background.** The orientation profile uses measured pixels, with polarisation correction on by default (when no frame value is selected: factor 0 for a laboratory Kα wavelength, else 0.99; §5.3) and the selected solid-angle, absorption and flat-field corrections. On a tilted detector (pyFAI's rot1, rot2) a ring lies at different distances from the sample around its circumference, and so does the solid angle of a pixel: ∝ L/|t|³, L = D cos τ the perpendicular distance, D the distance to the direct beam, τ the tilt and t the vector from the sample to the pixel. Unless the frame is divided by its solid angle, the profile divides each pixel by its solid angle relative to a detector perpendicular to the beam at the same 2θ, cos τ (D/t_∥)³ with t_∥ the component of t along the beam; this is 1 on an untilted detector, where the solid angle is the same all around a ring. With rot1 = 5° and rot2 = 3°, at 2θ ≈ 22°, the ratio spans 0.88–1.14 around the ring. Pixels with α_f below the selected minimum are removed before binning. The automatic minimum is twice the film critical angle when supplied, otherwise twice the incidence angle. A Gaussian on a linear baseline is fitted to the radial pixel means, in the same intensity units, over three ring-window widths. The baseline at the window centre is the background b, constant in χ. Without a peak fit, the adjacent radial bins give b.
+**Pixel selection and background.** The orientation profile uses measured pixels, with polarisation correction on by default (when no frame value is selected: factor 0 for a laboratory Kα wavelength, else 0.99; §5.3) and the selected solid-angle, absorption and flat-field corrections. On a tilted detector (pyFAI's rot1, rot2) a ring lies at different distances from the sample around its circumference, and so does the solid angle of a pixel: ∝ L/|t|³, L = D cos τ the perpendicular distance, D the distance to the direct beam, τ the tilt and t the vector from the sample to the pixel. Unless the frame is divided by its solid angle, the profile divides each pixel by its solid angle relative to a detector perpendicular to the beam at the same 2θ, cos τ (D/t_∥)³ with t_∥ the component of t along the beam; this is 1 on an untilted detector, where the solid angle is the same all around a ring. With rot1 = 5° and rot2 = 3°, at 2θ ≈ 22°, the ratio spans 0.88–1.14 around the ring. Pixels with α_f below the selected minimum are removed before binning. The automatic minimum is twice the film critical angle when supplied, otherwise twice the incidence angle. A Gaussian on a straight baseline is fitted to the radial pixel means, in the same intensity units, over three ring-window widths. Where I(q) bends there (the steep small-angle tail under a low-q ring, an amorphous halo under a sharp ring), a straight baseline passes above or below it at the ring: by about 2 % of the background on the tail 30 + 300 exp(−q / 0.25 Å⁻¹) under a ring at 0.40 Å⁻¹ with a window 0.06 Å⁻¹ wide, which a weak ring feels most. The Gaussian is therefore also fitted on a quadratic baseline, its FWHM held between two q steps and twice the window width; the quadratic baseline is kept when its corrected Akaike criterion, AICc = χ² + 2p + 2p(p + 1)/(N − p − 1) with p the number of parameters and N of points, is the lower and its quadratic term and the peak area each exceed three standard errors. The baseline at the window centre is the background b, constant in χ, and the centre of the Gaussian is the ring's centre in q. Without a peak fit whose centre lies in the window, the adjacent radial bins give b. A background that changes around the ring is not removed by a b constant in χ: counts flat on the detector (fluorescence, an unpolarised source) become uneven around the ring once divided by the polarisation factor; the test of section 11.19, (11.75), keeps such a background from being read as a ring. Results ▸ Orientation
+applies that test to the frame on screen too: without a ring above the background it gives rDoC and says why the
+measured f and the pole fit are not determined.
 
 Each measured I(χ) bin has the σ of the detector error model of §6.4. Mirror filling of the radial curve leaves the
 ring pixels and their errors unchanged. The saved ring records the model in `orientation_settings.error_model`.
@@ -5136,6 +5138,45 @@ and forth is the axis of the trace only. The exports record the column, the rows
 its word and value, and the rule.
 
 Implementation: `src/gimap/features/analyze/application/series_names.py`
+
+### 11.19 The orientation of one ring in every frame
+
+Batch Export ▸ Fitting ▸ **Orientation of the I(χ) ring** fits, in every GIWAXS frame, the ring of the I(χ) window of
+the frame on screen, as Results ▸ Orientation does for one frame (sections 7.7, 7.11, 7.13), with the model and
+direction of the Pole Figure. The q window is the same in every frame: a ring that moves is not followed. The
+background b under the ring, the pixels above the exit-angle minimum and the measured χ bins are found in each
+frame. A frame gives the measured f (7.25–7.26) with its statistical error and systematic range, f_iso over the same χ
+bins, rDoC_meas and rDoC (7.49–7.50) and, when the pole fit passes its criteria (section 7.11), the pole model's f,
+oriented fraction, FWHM and direction.
+
+**A ring above the background.** The moment of a window that holds no ring is not an orientation. f is determined
+only when
+
+```text
+rDoC_meas > 3 σ(rDoC_meas)   and   max_S E_S / σ(E_S) > 3,   E_S = Ī_S(window) − ½ [Ī_S(below) + Ī_S(above)]      (11.75)
+```
+
+Ī_S are mean pixel intensities, with the orientation corrections and above the exit-angle minimum, of the window
+[q_lo, q_hi] and of the bands [q_lo − w/2, q_lo) below and (q_hi, q_hi + w/2] above it (w = q_hi − q_lo), over all |χ|
+and in each sector of 15° of |χ|; σ(E_S) follows from the detector error model (section 6.4). The bands beside the
+window take a background's slope in q out, so counts flat on the detector that the polarisation correction makes
+uneven around the ring, or a steep tail, make no ring; the sectors let a ring that is narrow in χ count. A frame that
+fails either test keeps rDoC_meas and its error, since a crystallinity near zero is a result, and f_iso; f, its
+range and the pole fit are not determined, and the note says which test failed. An f outside [−½, 1] by more than
+twice its error (section 7.7) is not determined either.
+
+**Notes.** When the ring's centre in q (section 7.7) lies more than w/4 from the middle of the window, or outside it,
+part of the ring lies outside the window and rDoC is too low: the note says so (a ring that moved during the run;
+move or widen the window). Saturated pixels in the window clip the brightest part of the ring: rDoC is too low and f
+lies closer to that of an isotropic ring.
+
+**Comparing rDoC between frames.** rDoC carries the frames' intensity units (section 7.13). A line under the table's
+header says when it is not directly comparable between the frames: their exposure times differ by more than 1 % of
+the median and the frames are not divided by them (Normalisation), or their incidence angles differ by more than 1 %
+(another depth and Fresnel enhancement). f does not depend on either.
+
+Implementation: `src/gimap/features/analyze/application/batch_orientation.py`,
+`src/gimap/features/analyze/domain/ring_background.py`
 
 ## 12. Sputter
 

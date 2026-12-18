@@ -43,7 +43,8 @@ def _array(values) -> np.ndarray:
     return np.asarray(() if values is None else values, dtype=float).reshape(-1).copy()
 
 
-def _ref(outcome) -> tuple[Path, int]:
+def outcome_ref(outcome) -> tuple[Path, int]:
+    """The frame of a batch outcome: its source file and frame index."""
     return Path(outcome.metadata.get("source_file") or outcome.label), int(outcome.metadata.get("frame_index") or 0)
 
 
@@ -78,7 +79,7 @@ def model_preview(outcome, rows, values: dict, *, error: str = "") -> FrameFitPr
             if q.size and q.size == fitted.size:
                 curves.append(FitCurvePreview(model_name(best), np.abs(q) * 0.1,
                                               np.array([], dtype=float), fitted))
-    return FrameFitPreview(outcome.label, outcome.number, _ref(outcome), bool(rows), dict(values), tuple(curves),
+    return FrameFitPreview(outcome.label, outcome.number, outcome_ref(outcome), bool(rows), dict(values), tuple(curves),
                            error or str(values.get("note") or ""), preparation,
                            intervals=component_intervals(rows[0]) if rows else {})
 
@@ -87,7 +88,7 @@ def peak_preview(outcome, fits, values: dict) -> FrameFitPreview:
     curves = tuple(FitCurvePreview(target.name, _array(fit.x), _array(fit.y), _array(fit.fitted))
                    for target, fit in fits if fit.ok and fit.x.size)
     failed = [f"{target.name}: {fit.message}" for target, fit in fits if not fit.ok]
-    return FrameFitPreview(outcome.label, outcome.number, _ref(outcome), bool(curves), dict(values), curves,
+    return FrameFitPreview(outcome.label, outcome.number, outcome_ref(outcome), bool(curves), dict(values), curves,
                            "; ".join(failed))
 
 
@@ -98,7 +99,22 @@ def window_preview(outcome, result, values: dict) -> FrameFitPreview:
     if fit is not None and fit.ok and fit.x.size:
         name = result.setup.curve_title or result.setup.curve or "window"
         curves = (FitCurvePreview(name, _array(fit.x), _array(fit.y), _array(fit.fitted)),)
-    return FrameFitPreview(outcome.label, outcome.number, _ref(outcome), bool(curves), dict(values), curves,
+    return FrameFitPreview(outcome.label, outcome.number, outcome_ref(outcome), bool(curves), dict(values), curves,
+                           str(values.get("note") or ""))
+
+
+def orientation_preview(outcome, values: dict) -> FrameFitPreview:
+    """A frame's pole figure (``batch_orientation.frame_orientation``) for Series ▸ Results: batch fitting: x is χ
+    in degrees, the observed points the measured N(χ), the fitted ones the pole model at the same χ."""
+    points = (getattr(outcome, "orientation", None) or {}).get("points") or {}
+    chi, value = _array(points.get("chi")), _array(points.get("value"))
+    model_chi = _array(points.get("model_chi"))
+    curves = ()
+    if chi.size and chi.size == value.size:
+        fitted = (np.interp(chi, model_chi, _array(points.get("model_value"))) if model_chi.size
+                  else np.full(chi.shape, np.nan))
+        curves = (FitCurvePreview("N(χ)", chi, value, fitted),)
+    return FrameFitPreview(outcome.label, outcome.number, outcome_ref(outcome), bool(curves), dict(values), curves,
                            str(values.get("note") or ""))
 
 
@@ -107,5 +123,6 @@ def failed_preview(label: str, number: Optional[int], ref, reason: str) -> Frame
                            {"frame": label, "points": 0, "note": reason}, note=reason)
 
 
-__all__ = ["FitCurvePreview", "FrameFitPreview", "component_intervals", "failed_preview", "model_preview", "peak_preview",
+__all__ = ["FitCurvePreview", "FrameFitPreview", "component_intervals", "failed_preview", "model_preview",
+           "orientation_preview", "peak_preview",
            "window_preview"]

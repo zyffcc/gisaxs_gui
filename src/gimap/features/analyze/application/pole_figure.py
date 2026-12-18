@@ -1,8 +1,9 @@
 """Use case: the pole figure of the ring in Analyze's I(χ) window and the fit of its orientation distribution.
 
 The ring is the I(χ) window of the frame (the purple band over I(q); ``set_chi_window``). The background under it is
-the one given or the local linear background fitted to radial pixel means with the orientation corrections
-and exit-angle threshold. The flank mean is the fallback. Profiles and fit errors are defined in
+the one given or the baseline of a Gaussian fitted to radial pixel means with the orientation corrections and
+exit-angle threshold: straight, or quadratic where that fits better (``domain/ring_background.py``). The flank mean
+is the fallback. Profiles and fit errors are defined in
 ``domain/crystal/pole_figure.py``; the sensitivity to the threshold, baseline and wedge is in ``pole_systematics.py``.
 """
 
@@ -20,15 +21,23 @@ from ..domain.crystal import GAUSSIAN, MAIER_SAUPE, MODELS, PoleFit, fit_pole_fi
 from ..domain.crystal.pole_figure import CHI_MAX, over_band
 from ..domain.crystal.pole_systematics import orientation_systematics
 from ..domain.giwaxs import q_from_two_theta
-from ..domain.peak_fit import GAUSSIAN as GAUSSIAN_PEAK
-from ..domain.peak_fit import fit_peak
+from ..domain.ring_background import BACKGROUND_CURVED, BACKGROUND_FLANKS, BACKGROUND_NONE, BACKGROUND_PEAK
+from ..domain.ring_background import SECTOR_DEG, local_background
 from .models import FrameAnalysis
 
 FOLD_EDGE_DEG = 1.0
 """A free direction that ends this close to 0° or 90° is fixed there and fitted again (the fold makes its error
 undefined: the profile does not change to first order when the direction moves off a fold)."""
-BACKGROUND_GIVEN, BACKGROUND_PEAK, BACKGROUND_FLANKS, BACKGROUND_NONE = (
-    "given", "local linear background of a Gaussian fit to I(q)", "mean of I(q) beside the window", "none")
+BACKGROUND_GIVEN = "given"
+RING_STANDS = 3.0
+"""A ring stands above the background of its frame when its measured rDoC is more than this many times its
+statistical error and the mean pixel of the window stands this many standard errors above the bands beside it in q,
+over all χ or in one sector of |χ| (``ring_background.ring_excess``); otherwise the measured f and the pole fit are
+not determined and rDoC is kept (Physics and Methods 7.7, 11.19)."""
+NO_RING = "f not determined: rDoC is not above 3 times its error (no ring above the background in this frame)"
+NO_EXCESS = ("f not determined: I(q) in the window does not stand above I(q) beside it, in any {sector} deg of chi "
+             "(no ring in this frame)")
+BACKGROUND_SOURCES = (BACKGROUND_PEAK, BACKGROUND_CURVED, BACKGROUND_FLANKS, BACKGROUND_NONE, BACKGROUND_GIVEN)
 
 
 @dataclass(frozen=True)
@@ -48,6 +57,20 @@ class PoleFigure:
     polarization_source: str = ""
     polarization_line: Optional[str] = None
     tilt_solid_angle: bool = False
+    ring_excess: Optional[dict] = None
+    """How far the window stands above I(q) beside it (``ring_background.ring_excess``; ``None`` when not measured)."""
+    ring_centre_q: Optional[float] = None
+    """The q (Å⁻¹) of the Gaussian fitted to I(q) for the background, when there is one."""
+
+    @property
+    def ring_note(self) -> Optional[str]:
+        """Why the measured f is not determined (no ring above the background: ``ring_stands``), or ``None``."""
+        crystallinity = self.relative_crystallinity or {}
+        if crystallinity.get("measured") is None:  # no rDoC (no pole fit): the I(q) beside the ring alone can say
+            excess = self.ring_excess
+            return NO_EXCESS.format(sector=f"{SECTOR_DEG:g}") if excess and not _finite(
+                excess.get("sigmas")) > RING_STANDS else None
+        return ring_stands(crystallinity.get("measured"), crystallinity.get("measured_err"), self.ring_excess)
 
     @property
     def q_center(self) -> float:
@@ -68,6 +91,7 @@ class PoleFigure:
             "polarization": self.polarization, "polarization_source": self.polarization_source,
             "polarization_line": self.polarization_line, "tilt_solid_angle": self.tilt_solid_angle,
             "systematics": self.systematics,
+            "ring_excess": self.ring_excess, "ring_centre_q": self.ring_centre_q, "ring_not_determined": self.ring_note,
             "lorentz_corrected_input": self.lorentz,
             "direction_requested_deg": self.chi0_request, "fitted_up_to_chi_deg": self.chi_max,
         }
@@ -95,15 +119,28 @@ def ring_background(analysis: FrameAnalysis, window: tuple[float, float]) -> tup
     if radial is None:
         return 0.0, BACKGROUND_NONE
     x, y, sigma = radial
-    low, high = sorted(float(value) for value in window)
-    centre, half = 0.5 * (low + high), 0.5 * (high - low)
-    fit = fit_peak(x, y, sigma, (centre - 3.0 * half, centre + 3.0 * half), profile=GAUSSIAN_PEAK)
-    if fit.ok and np.isfinite(fit.background_center) and low <= fit.center <= high:
-        return float(fit.background_center), BACKGROUND_PEAK
-    beside = np.isfinite(y) & (((x >= low - half) & (x < low)) | ((x > high) & (x <= high + half)))
-    if beside.any():
-        return float(np.nanmean(y[beside])), BACKGROUND_FLANKS
-    return 0.0, BACKGROUND_NONE
+    found = local_background(x, y, sigma, *sorted(float(value) for value in window))
+    return found.value, found.source
+
+
+def _finite(value) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return math.nan
+    return number if math.isfinite(number) else math.nan
+
+
+def ring_stands(rdoc, rdoc_err, excess: Optional[dict]) -> Optional[str]:
+    """``None`` when the ring stands above the background of its frame (``RING_STANDS``), else the note that says
+    why f is not determined. Without a measured excess (an older reduction) rDoC alone decides."""
+    rdoc, rdoc_err = _finite(rdoc), _finite(rdoc_err)
+    if not (math.isfinite(rdoc) and math.isfinite(rdoc_err) and rdoc_err >= 0.0 and rdoc > RING_STANDS * rdoc_err
+            and rdoc > 0.0):
+        return NO_RING
+    if excess and not _finite(excess.get("sigmas")) > RING_STANDS:
+        return NO_EXCESS.format(sector=f"{SECTOR_DEG:g}")
+    return None
 
 
 def pole_figure(analysis: Optional[FrameAnalysis], *, model: str = GAUSSIAN, chi0_deg: Optional[float] = 0.0,
@@ -148,7 +185,8 @@ def pole_figure(analysis: Optional[FrameAnalysis], *, model: str = GAUSSIAN, chi
                       settings.get("polarization"), background_sigma, systematic,
                       polarization_source=settings.get("polarization_source", ""),
                       polarization_line=settings.get("polarization_line"),
-                      tilt_solid_angle=bool(settings.get("tilt_solid_angle")))
+                      tilt_solid_angle=bool(settings.get("tilt_solid_angle")),
+                      ring_excess=settings.get("ring_excess"), ring_centre_q=settings.get("ring_centre_q"))
 
 
 def pole_figure_csv(result: PoleFigure, header: Optional[dict] = None) -> str:
@@ -159,7 +197,9 @@ def pole_figure_csv(result: PoleFigure, header: Optional[dict] = None) -> str:
         lines.append(f"# {key}: {value}")
     lines.append("# pole figure: " + json.dumps(_plain(result.record()), ensure_ascii=False, sort_keys=True))
     measured, sigma, _ = fit.measured_moment
-    if measured is not None:
+    if result.ring_note:
+        lines.append("# pole figure summary: " + result.ring_note)
+    elif measured is not None:
         summary = measured_f_text(measured, sigma, result.systematics.get("range"), isotropic=fit.herman_isotropic)
         lines.append("# pole figure summary: measured f = " + summary)
         lines.extend("# " + note for note in orientation_notes(result.systematics, result.systematics))

@@ -33,7 +33,8 @@ from ..domain import GISAXS, Curve, SeriesCorrection
 from .export_record import detector_title
 from .batch_export import BALANCED, FAST, FOLDERS, GENTLE, SPEEDS, BatchChoices, chosen_curves, export_frame
 from .batch_geometry import FolderCalibration
-from .batch_fit import FIT_MODEL, FIT_PEAKS, FIT_WINDOW, peak_inputs
+from .batch_fit import FIT_MODEL, FIT_ORIENTATION, FIT_PEAKS, FIT_WINDOW, peak_inputs
+from .batch_orientation import OrientationSetup, frame_orientation
 from .geometry_checks import geometry_checks
 from .models import AnalysisRequest, FrameAnalysis
 from .peak_pixels import saturated_bins
@@ -148,6 +149,8 @@ class FrameJob:
     folder_source: Optional[FolderCalibration] = None
     window_curve: str = ""
     """The key of the curve whose window is fitted (``FIT_WINDOW``)."""
+    orientation: Optional[OrientationSetup] = None
+    """The ring and pole model fitted in every frame (``FIT_ORIENTATION``)."""
 
 
 @dataclass
@@ -166,9 +169,12 @@ class FrameOutcome:
     peak_inputs: list = field(default_factory=list)
     model_curve: Optional[Curve] = None
     window_curve: Any = None
+    """The curve of the window fit (``peak_window.WindowCurve``; ``None``: the frame has none)."""
     window_saturated: tuple = ()
     """Where the window's curve averages saturated pixels (``peak_pixels.saturated_bins``)."""
-    """The curve of the window fit (``peak_window.WindowCurve``; ``None``: the frame has none)."""
+    orientation: Optional[dict] = None
+    """The orientation of the frame's ring: its row, the points of its pole figure and whether the frame was
+    divided by its exposure or a monitor (``batch_orientation.frame_orientation``)."""
     metadata: dict = field(default_factory=dict)
     series_info: dict = field(default_factory=dict)
     seconds: float = 0.0
@@ -295,6 +301,8 @@ def run_frame_job(tools: FrameTools, job: FrameJob) -> FrameOutcome:
     elif choices.fit == FIT_WINDOW and job.window_curve:
         outcome.window_curve = window_curve_of(analysis, job.window_curve)
         outcome.window_saturated = saturated_bins(analysis, job.window_curve)
+    elif choices.fit == FIT_ORIENTATION and job.orientation is not None:
+        outcome.orientation = frame_orientation(analysis, job.orientation, outcome.label)
     if job.live_key:
         try:
             x, intensity, x_label = series_row(analysis, job.live_key)

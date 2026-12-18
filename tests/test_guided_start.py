@@ -457,7 +457,11 @@ def test_questions_only_a_person_can_answer_become_fields(tmp_path: Path) -> Non
     guided.again_button.click()
     _wait(lambda: guided.report is not None, 120)
     third = guided.report
-    assert third["ok"] and third["needs_attention"] == [] and not guided.questions.isVisibleTo(page)
+    assert third["ok"] and third["procedure"] == "giwaxs"  # (q up to 1.9 Å⁻¹ on the detector)
+    # Nothing more is asked: at αi = 0.2° the film's αc is offered, and the results stand without it.
+    assert {item["item"] for item in third["needs_attention"]} == {"refraction"}
+    assert set(guided.question_fields) == {"critical_angle_deg"}
+    assert guided.questions.title_label.text().startswith("Optional: the results stand without these")
     assert guided._answers == {"calibration": standard, "energy_kev": "12.3984", "pixel_size_um": "100"}  # every earlier answer was kept
     assert second is not third and guided.options().energy_kev == 12.3984
     page.tasks.wait(60)

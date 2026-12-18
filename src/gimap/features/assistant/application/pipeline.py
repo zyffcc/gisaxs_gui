@@ -568,6 +568,7 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
                     self._attention(ABSORPTION_ITEM, absorption, None, ABSORPTION_HINT)
             if any(abs(peak.q - q) <= 0.5 * peak.fwhm for peak in reliable):
                 self._call("crystallite_size", {"q_center": q})
+        self._ring_on_screen(asked)
         refraction = refraction_check(status.get("geometry"), min((peak.q for peak in reliable), default=None))
         if refraction:
             self._attention(REFRACTION_ITEM, refraction, REFRACTION_OPTION, refraction_hint(status.get("geometry")))
@@ -577,6 +578,17 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
                 self._run.decisions.append(decision)
         self._fit_crystal_orientation()
         self._refine_cells()
+
+    def _ring_on_screen(self, asked) -> None:
+        """Leave I(χ) on the ring the person asked for, else on the strongest ring analysed (the one the report leads
+        with), not on the last one fitted: Results ▸ Orientation and Batch Export start from the ring on screen."""
+        rings = self.catalog.results.rings
+        index = next((number for number, ring in enumerate(rings)
+                      if asked and min(ring.q_window) <= asked <= max(ring.q_window)), self._run.strongest_ring_index)
+        if index is None or not 0 <= index < len(rings) - 1:
+            return  # (the last ring fitted is already on screen)
+        low, high = sorted(float(value) for value in rings[index].q_window)
+        self.catalog.results.status = self.catalog.workbench.set_chi_window(low, high)
 
     def _peak_pixels(self, peaks) -> None:
         """Ring coverage, gap edges and saturated pixels of every peak; saturation and edges are points to check."""

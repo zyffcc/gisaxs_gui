@@ -653,7 +653,23 @@ def test_empty_peak_window_explains_the_limit_and_can_be_edited(tmp_path: Path, 
         assert record["window"] == [1, 1.2] and record["edge_points"] == 3 and record["minimum_points"] == 5
         assert plot.empty_overlay.label.isHidden()
         page.series_trace_combo.setCurrentIndex(page.series_trace_combo.findData("intensity"))
-        assert page.series_peak_window_button.isHidden()
+        assert not page.series_peak_window_button.isHidden()  # the mean intensity is taken in the window too
+
+        def mean(dialog):
+            assert dialog.windowTitle() == "Window of the mean intensity"
+            dialog.low_edit.setText(repr(float(x[11])))
+            dialog.high_edit.setText(repr(float(x[11])))  # (no peak: a window of one point holds a mean)
+            assert not dialog.buttons.button(QDialogButtonBox.Ok).isEnabled()  # (the lower edge first)
+            dialog.high_edit.setText(repr(float(x[12])))
+            assert dialog.buttons.button(QDialogButtonBox.Ok).isEnabled()
+            assert dialog.feedback.text().endswith("needs at least one usable point.")
+            return dialog.Accepted
+
+        monkeypatch.setattr(PeakWindowDialog, "exec_", mean)
+        page.series_peak_window_button.click()
+        assert page._series_q == (float(x[11]), float(x[12]))
+        page.series_trace_combo.setCurrentIndex(page.series_trace_combo.findData("neighbour"))
+        assert page.series_peak_window_button.isHidden()  # (the timeline uses no window)
     finally:
         _close(page)
 

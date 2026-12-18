@@ -9,6 +9,7 @@ from, the cut of the series, and — for the map — a JSON record with the sett
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
@@ -307,6 +308,49 @@ def row_words(series: SeriesMap, row: int) -> str:
     if series.times is not None:
         parts.append(f"t = {float(series.times[row]):.6g} s")
     return f"frame {fact.number}: " + " | ".join(parts)
+
+
+@dataclass(frozen=True)
+class FrameAxis:
+    """The frame axis of a Series map at its frames (a quantity of the file names or of a log, αi or Λ of a scan,
+    or the time): a batch fit table gets it as a column, and its trend plot is drawn against it."""
+
+    column: str
+    """The column's header (its unit in brackets)."""
+    line: str
+    """Where its values come from, for the table's header."""
+    values: dict
+    """``{(path as text, frame index): value}`` of every row of the map."""
+
+
+AXIS_SOURCES = ("time", "depth_axis", "name_axis", "log")
+"""What a map's frame axis counts besides frames: the time, or the quantity of one record of ``built_with``."""
+
+
+def frame_axis(series: SeriesMap, values, *, source: str) -> Optional[FrameAxis]:
+    """``values``, the map's frame axis at each of its rows, by the frame of each row; ``source`` says what the axis
+    counts (``AXIS_SOURCES``: the time, or the record of the quantity on it). ``None``: no row has a value."""
+    values = np.asarray(values, dtype=float).reshape(-1)
+    if source not in AXIS_SOURCES or not series.refs or values.size != len(series.refs) or not np.isfinite(values).any():
+        return None
+    if source == "time":
+        column, said = "time (s)", str(TIME_WORDS.get(series.time_from, series.time_from))
+    else:
+        record = series.built_with.get(source) or {}
+        if not record.get("column"):
+            return None
+        column, unit = str(record["column"]), str(record.get("unit") or "")
+        if unit and f"({unit})" not in column:
+            column = f"{column} ({unit})"
+        if source == "name_axis":
+            said = f"from the file names, {record.get('named', '?')} of {record.get('rows', '?')} rows"
+        elif source == "depth_axis":
+            said = f"from {record.get('from', 'the incidence angle of each frame')}"
+        else:
+            said = (f"logged in {record.get('file', 'the log')}, {record.get('matched', '?')} of "
+                    f"{record.get('rows', '?')} rows")
+    by_frame = {frame_key(path, index): float(value) for (path, index), value in zip(series.refs, values)}
+    return FrameAxis(column, said, by_frame)
 
 
 def series_header(series: SeriesMap) -> list[str]:

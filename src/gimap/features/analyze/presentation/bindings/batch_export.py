@@ -37,6 +37,7 @@ from ...application import (
     TECHNIQUE_NAMES,
     batch_geometry_lines,
     FIT_PEAKS,
+    FIT_ORIENTATION,
     FIT_WINDOW,
     GISAXS,
     SCALE_SCREEN,
@@ -65,6 +66,7 @@ ANGLE_FIRST = ("αi is not known: Batch Export would compute every frame at 0°,
 from ..texts import curve_title, message_text
 from ..peak_window_dialog import XC_NONE
 from ...application.peak_window import no_peak_note
+from ..batch_orientation_texts import batch_orientation_setup, orientation_setup_text, orientation_summary
 from .settings_import import SETTINGS_FILTER, SettingsImportMixin
 
 SUM_SWITCHED_OFF = "Sum {n} of the automatic analysis was switched off for the series (Data ▸ Sum N to sum again)."
@@ -152,6 +154,9 @@ class BatchExportMixin(SettingsImportMixin):
         targets = peak_targets(analysis) if analysis is not None else []
         said, set_pin = getattr(model, "series_cut_text", None), getattr(model, "set_pin_series_cuts", None)
         pinned = getattr(model, "pin_series_cuts", None)  # (one cut for every frame: the series map's choice)
+        orientation = None if analysis is None or model.is_gisaxs(analysis) else batch_orientation_setup(
+            analysis, getattr(self, "_indexing_panel", None))
+        model.orientation_setup = orientation  # this frame's ring (Try on This Frame fits it before OK), or none
         dialog = BatchExportDialog(
             frames=len(requests), files=len(files), stem=stem, settings_text=self.settings_summary(by_folder=bool(by_folder)),
             choices=choices, destination=destination, subfolder=subfolder,
@@ -172,6 +177,7 @@ class BatchExportMixin(SettingsImportMixin):
             cut_text=self._batch_cut_text if said is not None and self._batch_cut_text() else None,
             pin_cuts=None if pinned is None else bool(pinned), set_pin_cuts=set_pin,
             window_text=window_setup_text(model.peak_window_setup),
+            orientation_text=orientation_setup_text(orientation),
             cost=self._batch_cost, beside=beside, carried=carried,
             reading=self._batch_rereading(analysis),  # the sum switched off: the frame on screen is read again
             parent=self,
@@ -204,6 +210,10 @@ class BatchExportMixin(SettingsImportMixin):
             model.remember_batch(chosen, dialog.destination(), dialog.subfolder(),
                                  data_folder=Path(files[0]).parent, data_name=stem)
         model.remember_series_options(series)
+        if chosen.fit == FIT_ORIENTATION and orientation is not None:
+            model.orientation_setup = orientation
+            if model.state.giwaxs.chi_q_window != orientation.window:  # the ring of the frame on screen, for every frame
+                model.set_chi_window(*orientation.window)
         self._batch_again = lambda: self.batch_export_dialog(for_fitting=for_fitting, then=then,  # another folder
                                                              frames=frames)
         self.run_batch(dialog.target(), chosen, series=series, stem=stem, then=then,
@@ -628,6 +638,8 @@ def fit_summary(result, choices: BatchChoices) -> tuple[str, str]:
     """The outcome of a trial fit in a few lines (``(text, level)``)."""
     if choices.fit == FIT_WINDOW:
         return _window_summary(result)
+    if choices.fit == FIT_ORIENTATION:
+        return orientation_summary(result)
     if choices.fit == FIT_PEAKS:
         lines, ok = [], True
         for target, fit in result:

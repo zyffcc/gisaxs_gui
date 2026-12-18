@@ -12,7 +12,7 @@ it, ``shared.version.SOFTWARE``; the README says it too), ``started``, ``finishe
 ``not_started``, ``summary`` (``{requested, exported, failed, fits_failed, stopped, seconds, files}``), ``files``,
 ``cuts`` (one entry per frame), ``series_cut`` and ``series_cut_text`` (what was held for every frame),
 ``sums`` (frames summed into each frame, when any), ``sources``, ``earlier_export``,
-``settings_of_first_frame`` — and, as before, ``model_fit`` / ``fit_failed``, ``series_correction``, ``pictures``.
+``settings_of_first_frame`` — and, as before, ``model_fit`` / ``window_fit`` / ``orientation_fit`` / ``fit_failed``, ``series_correction``, ``pictures``.
 """
 
 from __future__ import annotations
@@ -31,7 +31,16 @@ from src.gimap.shared.version import SOFTWARE as RELEASE
 
 from ..domain import GISAXS
 from .batch_export import BATCH_TITLE, FOLDERS, BatchChoices, CurveTables, output_names
-from .batch_fit import FIT_MODEL, FIT_NONE, FIT_WINDOW, HALVES_WORDS, FitStarts, FitTable, model_fit_record
+from .batch_fit import (
+    FIT_MODEL,
+    FIT_NONE,
+    FIT_ORIENTATION,
+    FIT_WINDOW,
+    HALVES_WORDS,
+    FitStarts,
+    FitTable,
+    model_fit_record,
+)
 from .batch_folder import RECORD_FORMAT
 from .geometry_checks import check_record, conflict_lines
 
@@ -101,6 +110,8 @@ class BatchRun:
     """The curve keys of the peaks fitted (for the names of their files)."""
     window_setup: Any = None
     """What a window fit fits in every frame (``peak_window.WindowSetup``; ``FIT_WINDOW``)."""
+    orientation_setup: Any = None
+    """The ring and pole model of an orientation fit (``batch_orientation.OrientationSetup``; ``FIT_ORIENTATION``)."""
     series_cut: Optional[dict] = None
     """What was held the same for every frame (the view model's ``series_cut()``); ``None``: nothing."""
     series_cut_text: str = ""
@@ -174,6 +185,13 @@ _MEANING = {
                   "not determined (the note says why); its header gives the window, the model and how to read Xc and L",
     "window_curves": "per frame: q (1/A), the data, the fit and each part of it (each peak and the halo without the "
                      "background, then the background) inside the window",
+    "orientation_fit": "the orientation of the I(chi) ring in every frame, one row per frame: f measured (the "
+                       "Hermans moment of the measured chi bins) with its statistical error and its systematic range, "
+                       "f_iso (an isotropic ring over the same chi), rDoC (the relative degree of crystallinity of the "
+                       "ring) with its error and with the fitted missing wedge, then the pole model's f, oriented "
+                       "fraction, FWHM and direction; NaN: not determined (the note says why); its header says when rDoC "
+                       "of these frames cannot be compared",
+    "orientation_curves": "per frame: chi (deg), the measured pole density N(chi) of the ring and the pole model",
     "model_curves": "per frame: |q| in 1/nm (q in 1/A = q in 1/nm / 10), the points fitted, their sigma and the model",
     "model_fit": "the model fit of every frame (Predict parameters), one row per frame: the halves and points it was "
                  "fitted on, the most probable model ((S): with a paracrystal distance D), chi2 = the reduced chi2 "
@@ -342,6 +360,9 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
     elif choices.fit == FIT_WINDOW:
         meaning["fit_curves"] = meaning["window_curves"]
         meaning["fit"] = meaning["window_fit"]
+    elif choices.fit == FIT_ORIENTATION:
+        meaning["fit_curves"] = meaning["orientation_curves"]
+        meaning["fit"] = meaning["orientation_fit"]
     lines = [f"{BATCH_TITLE} - {batch}" + (f" - {started}" if started else ""), f"{frames} frames.",
              f"Written by {RELEASE}."]
     if run is not None:
@@ -439,6 +460,8 @@ def batch_record(run: BatchRun, files: Sequence[Path]) -> dict[str, Any]:
         record["earlier_export"] = dict(run.earlier)
     if run.window_setup is not None and choices.fit == FIT_WINDOW:
         record["window_fit"] = run.window_setup.record()
+    if run.orientation_setup is not None and choices.fit == FIT_ORIENTATION:
+        record["orientation_fit"] = run.orientation_setup.record()
     if run.fit_frames:  # what every frame's model fit was made of, and the frames it failed on with the reason
         if choices.fit == FIT_MODEL:
             record["model_fit"] = model_fit_record(choices.fit_halves, run.fit_frames)

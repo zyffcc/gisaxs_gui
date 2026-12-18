@@ -8,7 +8,7 @@
 python tools/gimap_agent.py auto <图像> [<图像> ...] --notes "<用户笔记原文>" --out <文件夹>
 ```
 
-GIMaP 应用几何后会自动识别 GISAXS（探测器没有超过 2θ = 20°）；要强制时加 `--technique gisaxs`。
+GIMaP 应用几何后会自动识别 GISAXS（探测器没有超过 2θ = 20° 和 q = 1.5 Å⁻¹）；要强制时加 `--technique gisaxs`。
 GUI 的 Run Automatic Analysis 做同样的事。基线按以下顺序进行。除了第 2 步，每一步都是一个可以单独调用的工具；
 第 2 步的切线由 GISAXS 还原自动放在 Yoneda 带，要换位置用 `set_gisaxs_cuts`。
 

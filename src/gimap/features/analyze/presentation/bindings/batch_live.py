@@ -97,8 +97,9 @@ class BatchLiveMixin:
         if follow:
             self._series_row = len(self._series_rows) - 1
         had_map = self._series_map is not None
-        if force:
-            self._show_series_map(keep_view=not follow and had_map, keep_q=had_map, live=True)
+        if force:  # (a window not chosen by hand is found again on the map so far: else the guess of its first rows)
+            keep_q = had_map and bool(getattr(self, "_series_q_chosen", False))
+            self._show_series_map(keep_view=not follow and had_map, keep_q=keep_q, live=True)
         else:
             self._series_redraw_live(keep_view=not follow and had_map, keep_q=had_map)
 

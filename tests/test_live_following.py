@@ -488,7 +488,8 @@ def test_the_page_follows_a_growing_file_and_exports_every_frame_once(tmp_path: 
         assert len(set(live_rows)) >= 2 and live_rows[-1].startswith("live_00001.h5 · ")
         assert shown and all(frame <= handed for frame, handed in shown) and max(frame for frame, _h in shown) >= 1
         new = [text for text, level in said if text.startswith("live_00001.h5: ") and level == "ok"]
-        assert new and all(text.endswith(("new frames", "new frame")) for text in new)
+        arrived = [text for text in new if text.endswith(("new frames", "new frame"))]
+        assert arrived and all(text in arrived or " curves in " in text for text in new)  # (and each frame's curves)
         # Whenever the Data step said which frame was the newest complete one, more were counted already.
         assert all(text.startswith("Still growing: frame ") and text.endswith(" is the newest complete one")
                    for text, _handed, _frames in notes)

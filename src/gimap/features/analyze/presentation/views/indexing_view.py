@@ -283,7 +283,8 @@ class IndexingView:
         self.chi_max_spin.setToolTip("Optional upper χ limit after the minimum exit angle in Mask & Corrections.")
         self.background_check = QCheckBox("Automatic", tab)
         self.background_check.setChecked(True)
-        self.background_check.setToolTip("The local linear background of a Gaussian fitted to I(q) at the ring")
+        self.background_check.setToolTip(
+            "The baseline of a Gaussian fitted to I(q) at the ring: straight, or curved where that fits better")
         self.background_spin = _spin(tab, -1e9, 1e9, 0.0, 4)
         self.background_spin.setEnabled(False)
         form.addWidget(QLabel("Model", tab), 0, 0)

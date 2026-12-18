@@ -106,4 +106,24 @@ def saturated_bins(analysis: Optional[FrameAnalysis], key: str) -> tuple[tuple[f
     return tuple((float(centres[index]), int(counts[index])) for index in np.flatnonzero(counts))
 
 
-__all__ = ["peak_pixel_checks", "saturated_bins", "saturation_level"]
+def saturated_in_ring(analysis: Optional[FrameAnalysis], window) -> int:
+    """The valid pixels at the saturation level whose q lies in the ring band ``window`` (Å⁻¹, every χ): the pixels
+    that make the I(χ) ring too low there. 0 when no level is known or the frame has no q map."""
+    if analysis is None or analysis.geometry is None or analysis.reduction is None:
+        return 0
+    level = saturation_level(analysis)
+    raw = np.asarray(analysis.raw_data if analysis.raw_data is not None else analysis.data)
+    if level is None or raw.ndim != 2 or not np.any(raw >= level):
+        return 0
+    _maps, q = _pixel_x(analysis, "q (Å⁻¹)", raw.shape)
+    if q is None:
+        return 0
+    valid = np.asarray(analysis.valid, dtype=bool)
+    if analysis.filled_pixels is not None:  # (mirror-filled pixels are copies, not measured ones)
+        valid = valid & ~analysis.filled_pixels
+    low, high = sorted(float(value) for value in window)
+    q = np.asarray(q, dtype=float)
+    return int(np.count_nonzero(saturated_mask(raw, level) & valid & (q >= low) & (q <= high)))
+
+
+__all__ = ["peak_pixel_checks", "saturated_bins", "saturated_in_ring", "saturation_level"]

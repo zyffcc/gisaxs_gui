@@ -118,6 +118,11 @@ def _swatch(color: str) -> QIcon:
     return QIcon(pixmap)
 
 
+RING_HALF_START = 0.02
+"""The half width (Å⁻¹) of the ring's q window while the frame has none: a typed centre then gives a window wide
+enough for an I(χ) (a powder ring of a thin film is some 0.01–0.1 Å⁻¹ wide)."""
+
+
 class RegionsMixin(GisaxsCutsMixin):
     """Needs the regions widgets (``views/regions_view.py``), ``shape_layer``, ``view_model``, ``run_analysis``; the
     GISAXS cuts of the same step come with it (``GisaxsCutsMixin``)."""
@@ -276,10 +281,14 @@ class RegionsMixin(GisaxsCutsMixin):
             self.in_plane_spin.setVisible(in_plane)
             self.out_of_plane_spin.setVisible(not in_plane)
             self.region_width_caption.setText(tr("Half width around χ = ±90°" if in_plane else "Half width around χ = 0°"))
+        elif row.editor == "ring" and any(spin.hasFocus() or spin.lineEdit().hasFocus()
+                                          for spin in (self.ring_q_center, self.ring_q_half)):
+            pass  # being typed in: as typed (the window follows it), not refilled after each analysis
         elif row.editor == "ring":
             low, high = row.q_range or (0.0, 0.0)
             self.ring_q_center.setValue(0.5 * (low + high))
-            self.ring_q_half.setValue(max(0.5 * (high - low), self.ring_q_half.minimum()))
+            self.ring_q_half.setValue(max(0.5 * (high - low), self.ring_q_half.minimum()) if row.q_range
+                                      else RING_HALF_START)  # (no ring yet: a typed centre gives a usable window)
         else:
             self.region_name_edit.setText(row.name)
             self.region_name_edit.setEnabled(row.index is not None)

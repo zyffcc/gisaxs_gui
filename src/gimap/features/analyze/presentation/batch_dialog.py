@@ -33,6 +33,7 @@ from ..application import (
     FIT_MODEL,
     FIT_NONE,
     FIT_PEAKS,
+    FIT_ORIENTATION,
     FIT_WINDOW,
     FRAME_FORMATS,
     IMAGE_FORMATS,
@@ -61,6 +62,9 @@ FIT_PASSES = 3
 LoadSettings = Callable[[], Optional[tuple[str, list, Optional[BatchChoices]]]]
 WINDOW_FIRST = "Set it up first: Curves ▸ Fit Peaks in a Window…, then Use in Batch Export"
 WINDOW_LINE = "Window: {setup} (change it in Fit Peaks in a Window…)"
+ORIENTATION_FIRST = "Drag the purple band over I(q) onto a ring first: its I(χ) is fitted in every frame"
+ORIENTATION_LINE = ("Ring: {setup} — the same q window in every frame; the model and direction of Phases and "
+                    "Indexing ▸ Pole Figure")
 TryFit = Callable[[BatchChoices, Callable[[str, str], None]], None]
 
 
@@ -103,6 +107,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         no_geometry: bool = False,
         folder_sources=None,
         window_text: str = "",
+        orientation_text: str = "",
         parent=None,
     ):
         """``frames``: what the batch has to do, one for each request (a sum of N frames is one);
@@ -131,6 +136,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         self._fit_targets = list(fit_targets)
         self._fit_keys = list(fit_keys)
         self._window_text = window_text
+        self._orientation_text = orientation_text
         self._curve_titles: dict[str, str] = {}
         self.setWindowTitle(tr("Send Series to Fitting" if for_fitting else "Batch Export"))
         if frames_text:
@@ -190,7 +196,12 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         self.fit_window_radio.setEnabled(bool(window_text))
         if not window_text:
             self.fit_window_radio.setToolTip(tr(WINDOW_FIRST))
-        for button in (self.fit_none_radio, self.fit_peaks_radio, self.fit_model_radio, self.fit_window_radio):
+        self.fit_orientation_radio.setVisible(not gisaxs)  # (a GISAXS cut has no ring)
+        self.fit_orientation_radio.setEnabled(bool(orientation_text))
+        if not orientation_text:
+            self.fit_orientation_radio.setToolTip(tr(ORIENTATION_FIRST))
+        for button in (self.fit_none_radio, self.fit_peaks_radio, self.fit_model_radio, self.fit_window_radio,
+                       self.fit_orientation_radio):
             button.toggled.connect(self._sync)
         for combo in (self.fit_profile_combo, self.fit_model_combo):
             combo.currentIndexChanged.connect(self._sync)
@@ -257,10 +268,11 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
                 combo.setCurrentIndex(index)
         kind = FIT_NONE if self._no_geometry else choices.fit
         if ((kind == FIT_PEAKS and (self._gisaxs or not self._fit_targets)) or (kind == FIT_MODEL and not self._gisaxs)
-                or (kind == FIT_WINDOW and not self._window_text)):
+                or (kind == FIT_WINDOW and not self._window_text)
+                or (kind == FIT_ORIENTATION and (self._gisaxs or not self._orientation_text))):
             kind = FIT_NONE
         {FIT_NONE: self.fit_none_radio, FIT_PEAKS: self.fit_peaks_radio, FIT_MODEL: self.fit_model_radio,
-         FIT_WINDOW: self.fit_window_radio}[kind].setChecked(True)
+         FIT_WINDOW: self.fit_window_radio, FIT_ORIENTATION: self.fit_orientation_radio}[kind].setChecked(True)
         self.fit_start_radios.get(choices.fit_start, self.fit_start_radios["previous"]).setChecked(True)
         self.fit_curves_check.setChecked(choices.fit_curves)
 
@@ -271,6 +283,8 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
             return FIT_MODEL
         if self.fit_window_radio.isChecked() and self.fit_window_radio.isEnabled():
             return FIT_WINDOW
+        if self.fit_orientation_radio.isChecked() and self.fit_orientation_radio.isEnabled() and not self._gisaxs:
+            return FIT_ORIENTATION
         return FIT_NONE
 
     def halves(self) -> str:
@@ -457,6 +471,8 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
             widget.setVisible(kind in (FIT_PEAKS, FIT_WINDOW))
         if kind == FIT_WINDOW:
             self.fit_targets_label.setText(trf(WINDOW_LINE, setup=self._window_text))
+        elif kind == FIT_ORIENTATION:
+            self.fit_targets_label.setText(trf(ORIENTATION_LINE, setup=self._orientation_text))
         elif kind == FIT_PEAKS:
             self.fit_targets_label.setText(tr("Peaks: {names} (the regions with a q window; add more with Cuts ▸ Ring)").format(
                 names=", ".join(self._fit_targets)))

@@ -322,6 +322,7 @@ class AnalyzePage(
         with QSignalBlocker(self.file_list):
             self.file_list.clear()
         self._failed = None
+        self._mode_warnings().clear()  # (the next data set's disagreement is pointed out again)
         self._empty_views(NO_FRAME_TEXT)
         show_card(self.summary_label, "")  # the Data step says what to open
         self.file_chip.setText(tr(NO_DATA_TEXT))

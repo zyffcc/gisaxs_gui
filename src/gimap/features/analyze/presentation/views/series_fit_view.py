@@ -54,6 +54,7 @@ class SeriesFitView:
         self.series_fit_trend_plot = CurvePlot("", trend, log_y=False, sides=False)
         self.series_fit_trend_plot.setObjectName("analyzeSeriesFitTrend")
         self.series_fit_trend_plot.setMinimumHeight(210)
+        self.series_fit_trend_plot.add_save_menu()  # the trend as a figure, or its values as a table
         layout.addWidget(self.series_fit_trend_plot)
         self.series_fit_tabs.addTab(trend, "Parameter trend")
         box.addWidget(self.series_fit_tabs)

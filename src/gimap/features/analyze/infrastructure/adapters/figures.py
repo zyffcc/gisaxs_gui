@@ -53,9 +53,11 @@ class MatplotlibFigureWriter:
         return write_map_and_trace(Path(path), image, **parts)
 
     def write_panels(self, panels, path: Path, *, x_label: str = "frame", title: str = "") -> Path:
-        """Stacked panels sharing x: ``panels`` = ``[(y_label, [(name, x, y[, error]), …]), …]`` (a fit trend).
+        """Stacked panels sharing x: ``panels`` = ``[(y_label, [(name, x, y[, error[, (low, high)]]), …]), …]``
+        (a fit trend).
 
-        A curve without any value is left out (no empty entry in the legend), ``error`` is drawn as bars, the
+        A curve without any value is left out (no empty entry in the legend), ``error`` is drawn as bars and
+        ``(low, high)`` as a shaded band behind them (a systematic range), the
         values are written in full on the axis (no offset in a corner that hides which q a peak is at), and x —
         frame numbers — has whole-number ticks. Panels that all hold the one same series (a single peak) have no
         legend: its name is the title."""
@@ -75,6 +77,12 @@ class MatplotlibFigureWriter:
                 x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
                 error = np.asarray(rest[0], dtype=float) if rest and rest[0] is not None else None
                 color = CURVE_COLORS[index % len(CURVE_COLORS)]
+                if len(rest) > 1 and rest[1] is not None:
+                    low, high = (np.asarray(part, dtype=float) for part in rest[1])
+                    shown = np.isfinite(low) & np.isfinite(high)
+                    if shown.any():
+                        axes.fill_between(x, np.where(shown, low, np.nan), np.where(shown, high, np.nan), where=shown,
+                                          color=color, alpha=0.18, lw=0, label=f"{name}: systematic range")
                 if error is not None and np.isfinite(error).any():
                     axes.errorbar(x, y, yerr=np.where(np.isfinite(error), error, 0.0), marker="o", markersize=2.5, lw=0.8,
                                   elinewidth=0.6, capsize=1.2, color=color, label=name)

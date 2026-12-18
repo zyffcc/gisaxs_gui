@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 from PyQt5.QtCore import QSignalBlocker, QTimer, Qt
-from PyQt5.QtWidgets import QTableWidgetItem
+from PyQt5.QtWidgets import QFileDialog, QTableWidgetItem
 
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.numbers import format_number
 
 from ...application import FIT_NONE, FrameFitPreview
 from ..batch_texts import model_value_text, spacing_text
+from ..texts import message_text
+
+TABLE_FILTER = "CSV (*.csv)"
 
 
 def parameter_label(column: str) -> str:
@@ -54,6 +59,9 @@ class SeriesFitResultsMixin:
         self._series_fit_timer.timeout.connect(self._series_fit_render)
         self.series_fit_table.currentCellChanged.connect(self._series_fit_selected)
         self.series_fit_parameter.currentIndexChanged.connect(lambda _index: self._series_fit_draw_trend())
+        self.series_fit_trend_plot.saveFigureRequested.connect(
+            lambda: self.save_plot(self.series_fit_trend_plot, f"fit_{self._series_fit_trend_name()}"))
+        self.series_fit_trend_plot.saveDataRequested.connect(lambda: self.save_series_fit_trend())
 
     def _series_fit_start(self, run) -> None:
         if run.choices.fit == FIT_NONE:
@@ -200,8 +208,9 @@ class SeriesFitResultsMixin:
             curves.append((tr("Fit") + f" · {curve.name}", curve.x, curve.fitted))
             markers.append(False)
         plot.set_curves(curves, markers=markers)
-        plot.plot.setLabel("bottom", "|q| (Å⁻¹)")
-        plot.plot.setLabel("left", tr("Intensity"))
+        pole = "f measured" in entry.values  # (an orientation fit: the pole figure of the frame's ring)
+        plot.plot.setLabel("bottom", "χ (°)" if pole else "|q| (Å⁻¹)")
+        plot.plot.setLabel("left", tr("N(χ) ∝ crystallites per degree") if pole else tr("Intensity"))
         note = tr(entry.note) if entry.note else ""
         if not entry.ok:
             plot.set_empty_text(note or tr("No fitted curve for this frame."))
@@ -241,16 +250,71 @@ class SeriesFitResultsMixin:
             plot.set_empty_text(tr("No fitted parameter values yet."))
             return
         entries = self._series_fit_entries
-        x = np.asarray([entry.number if entry.number is not None else index + 1 for index, entry in enumerate(entries)], dtype=float)
-        x_label = tr("Frame number")
-        along = self._series_fit_axis(entries)
-        if along is not None:  # the Series axis: Xc(T), q(t) …
-            x, x_label = along
+        x, x_label = self._series_fit_trend_x(entries)
         y = np.asarray([entry.values.get(key, math.nan) if entry.ok else math.nan for entry in entries], dtype=float)
         plot.set_curves([(parameter_label(key), x, y)], markers=[True])
         plot.set_title(parameter_label(key))
         plot.plot.setLabel("bottom", x_label)
         plot.plot.setLabel("left", parameter_label(key))
+
+    def _series_fit_trend_x(self, entries) -> tuple[np.ndarray, str]:
+        """The x of the Parameter trend and its title: the Series axis (Xc(T), q(t) …), else frame numbers."""
+        along = self._series_fit_axis(entries)
+        if along is not None:
+            return along
+        numbers = [entry.number if entry.number is not None else index + 1 for index, entry in enumerate(entries)]
+        return np.asarray(numbers, dtype=float), tr("Frame number")
+
+    def _series_fit_trend_name(self) -> str:
+        key = str(self.series_fit_parameter.currentData() or "trend")
+        return re.sub(r"[^A-Za-z0-9]+", "_", key).strip("_") or "trend"
+
+    def save_series_fit_trend(self, path: Optional[Path] = None) -> Optional[Path]:
+        """The parameter of the Parameter trend at every frame (with its error when the fit gives one) as a table."""
+        key, entries = self.series_fit_parameter.currentData(), self._series_fit_entries
+        if key is None or not entries:
+            self._status(tr("No fitted parameter values yet."), "warning")
+            return None
+        if path is None:
+            folder = self.view_model.default_export_dir() or Path(self._last_folder or ".")
+            chosen, _ = QFileDialog.getSaveFileName(self, tr("Save the Parameter Trend"),
+                                                    str(folder / f"fit_{self._series_fit_trend_name()}.csv"), TABLE_FILTER)
+            if not chosen:
+                return None
+            path = Path(chosen)
+        x, _title = self._series_fit_trend_x(entries)
+        along, axis = self._series_fit_axis(entries), self._batch_frame_axis()
+        base = re.sub(r"\s*\([^)]*\)$", "", str(key))  # (FWHM (deg) → FWHM err, q (1/A) → q err)
+        beside = [name for name in (f"{key} err", f"{base} err", *(("f sys low", "f sys high") if key == "f measured"
+                                                                      else ()))
+                  if any(name in entry.values for entry in entries)]
+        beside = list(dict.fromkeys(beside))
+        x_column = axis.column if along is not None and axis is not None else "x"
+        columns = ["frame", "frame number", *([x_column] if along is not None else []), str(key), *beside]
+        rows = []
+        for index, entry in enumerate(entries):
+            cells = [entry.label, entry.number if entry.number is not None else index + 1]
+            if along is not None:
+                cells.append(float(x[index]))
+            for name in (key, *beside):
+                value = entry.values.get(name, math.nan) if entry.ok else math.nan
+                cells.append(value if isinstance(value, (int, float, np.number)) else math.nan)
+            rows.append(cells)
+        comments = ["GIMaP Analyze batch fit: one parameter of every frame (Results: batch fitting, Parameter trend)",
+                    "frame number: the place of the frame among the listed frames, counted from 1"]
+        if along is not None:
+            comments.append(f"{x_column}: the frame axis of the Series map" + (f" ({axis.line})" if axis else ""))
+        if "f sys low" in beside:
+            comments.append("f measured err: statistical; f sys low/high: its systematic range (background, "
+                            "exit-angle cut, missing wedge)")
+        comments.append("the batch folder holds the whole table of the fit (<batch>_<kind>_fits.csv) and its record")
+        try:
+            written = self.view_model.write_fit_trend(path, comments, columns, rows)
+        except (ValueError, OSError) as exc:
+            self._status(trf("Could not save the table: {error}", error=message_text(exc)), "error")
+            return None
+        self.notify_written(trf("Saved {name}", name=written.name), written.parent)
+        return written
 
     def _series_fit_axis(self, entries):
         """``(values, label)`` of the Series axis at every fitted frame when it is the time or a logged quantity,

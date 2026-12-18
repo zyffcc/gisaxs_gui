@@ -10,6 +10,8 @@ SERIES_RESULTS_ZH = {
     "Could not load this fit preview: {error}": "无法加载这一帧的拟合预览：{error}",
     "Fit curve": "拟合曲线",
     "Parameter trend": "参数趋势",
+    "Save the Parameter Trend": "保存参数趋势",
+    "Could not save the table: {error}": "无法保存表格：{error}",
     "Parameter": "参数",
     "Frame": "帧",
     "{file}\nFrame {n}": "{file}\n第 {n} 帧",

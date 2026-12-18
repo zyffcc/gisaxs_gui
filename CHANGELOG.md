@@ -144,6 +144,26 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   the reflected beam lies in the Yoneda band: the Cuts step and the status line say that the peak at qy = 0 includes
   it, with **Mask it**; a Series map names the frames whose cut holds it, and odd frames among them say so (User
   Manual 5.3, 5.6; *Physics and Methods* 8.7).
+- **Batch Export gives the orientation of a ring in every GIWAXS frame.** **Orientation of the I(χ) ring** fits the
+  ring of the I(χ) window in every frame with the model of the Pole Figure: the measured Hermans f with its error and
+  systematic range, f_iso, rDoC and the pole model, against frame or against the logged quantity of the Series map. A
+  frame whose ring does not stand above its background keeps rDoC near 0 and gives no f, and the table says when
+  rDoC cannot be compared between frames of other exposure or αi (User Manual 5.7; *Physics and Methods* 11.19).
+- **A batch fit follows the frame axis of the Series map.** While **Frame axis** shows a temperature in the file
+  names, a logged quantity or the time, the table of a batch fit has it as a column and its plot is drawn against
+  it; the **Parameter trend** of *Results: batch fitting* saves as a figure or a table (User Manual 5.6, 5.7).
+- **A frame that reaches atomic spacings is GIWAXS.** Auto takes a frame as GIWAXS when the detector reaches beyond
+  2θ = 20° or beyond q = 1.5 Å⁻¹, so a wide-angle set-up at a short wavelength is no longer taken for GISAXS
+  (User Manual 5; *Physics and Methods* 2.4).
+- **Fixes.** Run Automatic Analysis leaves I(χ) on the ring its report leads with, not the last one fitted; Try on
+  This Frame in Batch Export fits the ring on screen; the Series trace window nobody chose is found on the whole map
+  when a batch ends; a q typed for the ring in Cuts takes effect without Enter; a calibration given for another
+  detector is named in the report also when the search then stops on an unverified one; **Window…** of the Series
+  trace is offered for the mean intensity too; the notice that a chosen mode does not suit the frames comes once,
+  not for every file of a folder.
+- **The background under a ring follows I(q) where it bends.** On the steep small-angle tail under a low-q ring or
+  an amorphous halo under a sharp ring, the ring's background is taken from a curved baseline when that fits I(q)
+  better, so a weak ring's rDoC and f are no longer pushed by the slope of the tail (*Physics and Methods* 7.7).
 - **The widths of a series of orders tell size from strain or disorder.** When Fit Peaks in a Window fits three or
   more orders of one spacing, a line under the table gives the Williamson–Hall strain or the paracrystal g with the
   coherent thickness L₀, or says that the size alone broadens them (User Manual 5.4; *Physics and Methods* 7.14).

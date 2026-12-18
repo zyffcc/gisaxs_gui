@@ -1505,8 +1505,8 @@ On a narrow window the command bar shortens its long buttons (section 3.3) and, 
 actions to a second row.
 
 The mode: **Auto** reduces a frame as GIWAXS when the detector reaches beyond a scattering angle
-2θ = 20°, otherwise as GISAXS. Auto decides again for every frame. Choose **GISAXS** or **GIWAXS**
-to force it; the status line warns when a forced mode does not look right for the frame.
+2θ = 20° or beyond q = 1.5 Å⁻¹ (spacings below 4.2 Å), otherwise as GISAXS. Auto decides again for every frame. Choose **GISAXS** or **GIWAXS**
+to force it; the status line warns when a forced mode does not look right for the frame, and the first such frame also brings a notice with **Use Auto**.
 
 **SAXS** (SAXS/WAXS in transmission) reduces a frame taken in transmission: I(q) over the whole ring, I(χ) from
 −180° to 180° (χ 0° to the right of the beam, 90° up), the cut regions, the q map in q_y–q_z and the cake. There is
@@ -2087,7 +2087,7 @@ Regions can also be moved and resized on the Cake view.
 **In-plane Band (|χ| 70–90°)**, **Out-of-plane Band (|χ| 0–20°)**, **Whole Pattern**, and
 **Save Cuts…** / **Load Cuts…** (a set of regions as JSON for the next data set; loading replaces
 your regions, the standard cuts stay). **Strongest Ring** puts the I(χ) window back on the most
-prominent ring.
+prominent ring. A q typed for the ring takes effect as it is typed; a ring not found yet starts at ± 0.02 Å⁻¹.
 
 **More cut settings** (folded): **Radial bins** (auto by default), the **I(q) axis** (q or 2θ),
 and a **q box** (a q∥ × qz rectangle, values in Å⁻¹, draggable on the q map), which gives I(qz)
@@ -2726,8 +2726,8 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    noise — that line names those frames: there the peak may lie outside the window, or not be there yet. A window you
    chose is kept when the map is built again (after Batch Export, for example). A window in a detector gap, or outside
    the data, has no value, and the plot says so.
-   **Window…** takes both edges in the units shown. Include one peak and some background on either
-   side throughout the series. A row needs at least five finite points and some intensity above the
+   **Window…** takes both edges in the units shown, for the mean intensity too. For a peak, include one peak and
+   some background on either side throughout the series. A row needs at least five finite points and some intensity above the
    straight background; the title counts the rows with a result. When frames have saturated pixels inside the
    window, a line above the plots names them: their height, area and mean intensity are too small there, their width
    too large (for **Ratio of two peak areas**, in either window: the ratio of those frames is not to be trusted).
@@ -2916,9 +2916,10 @@ step: N`, every N-th frame or sum; 1 for every one) and the background frame sub
 
 **Results: batch fitting.** When a Batch Export fits every frame (section 5.7), a panel *Results: batch
 fitting* appears below the map. Each frame done adds a row with its parameters, state and any reason it
-failed. Select a row to see the points actually fitted with the model over them, or open **Parameter
+failed. Select a row to see the points actually fitted with the model over them (for the orientation of a ring,
+N(χ) with the pole model), or open **Parameter
 trend** to follow one parameter against the frame axis of the map: the frame number, or the time or the logged
-quantity when **Frame axis** shows one (Xc against temperature, for example). It works also when the fitted curves are not
+quantity when **Frame axis** shows one (Xc against temperature, for example); its **Save** menu writes it as a figure (**Plot as Figure…**) or its values as a table (**Curves as Data…**). It works also when the fitted curves are not
 exported; q is in Å⁻¹ and lengths in nm. The results stay after Pause, Stop or the end, until **Clear**,
 a new batch fit or another import selection.
 
@@ -3012,7 +3013,7 @@ a frame fails. Stopping keeps the frames completed.
 | **Pictures** — PNG, TIFF, SVG or PDF | **Each frame: picture of the detector image**; **Each frame: picture of the q map**; **Colour scale**: each frame its own limits (1–99.7 %), or the limits on screen for every frame (comparable pictures) | `images/<frame>_detector.png`, `images/<frame>_qmap.png` |
 | **Converted detector frames** — TIFF, EDF, NumPy or HDF5 | **Each frame: the detector data in another format** (values as read: modules stitched, frames summed; in the type the file stores, with the gap codes and the pixels without data marked as the Format Converter writes them, section 9.1; pixels left out only by the hot-pixel test or a drawn mask keep their values) | `frames/<frame>.tif` |
 | **Curve for Fitting** (GISAXS) | **Halves of the cut**: **Mean of both halves**, **q > 0 half** or **q < 0 half** — what the model fit takes in every frame | (named in the curves for Fitting) |
-| **Fitting (optional)** | see below | `<name>_peak_fits.csv`, `<name>_model_fits.csv` or `<name>_window_fits.csv`, with a `.png` |
+| **Fitting (optional)** | see below | `<name>_peak_fits.csv`, `<name>_model_fits.csv`, `<name>_window_fits.csv` or `<name>_orientation_fits.csv`, with a `.png` |
 
 - Bottom: **Save to** (**Browse…**; the first time `gimap_analysis/` next to the data, then the last
   folder used; **Next to the Data** goes back to the folder beside the files, and a folder used last for
@@ -3070,14 +3071,31 @@ scan, without `_m01`.
   A frame starts from the last frame whose fit was clean (Xc determined, no peak at a limit or below 3 × its error),
   so the amorphous frames before a crystallisation do not lead the next ones astray; when the fit from there is not
   clean, the frame is also fitted afresh and the better fit kept.
+- **Orientation of the I(χ) ring** (GIWAXS): the ring of the I(χ) window on screen (the purple band over I(q)),
+  fitted in every frame with the **Model** and **Direction** of **Phases and Indexing ▸ Pole Figure**; the line under
+  the choice names them, and without a ring in I(χ) the choice is greyed out. The q window is the same in every frame.
+  One row per frame: the measured Hermans `f measured` with its error and systematic range (`f sys low`, `f sys high`),
+  `f_iso` of an isotropic ring over the same χ, `rDoC` with its error (and `rDoC filled` with the fitted wedge), the
+  pole model's f, oriented fraction, FWHM and direction, the background and its source, αi, the exposure and the
+  saturated pixels in the ring. A frame whose ring does not stand above the background (an amorphous or molten film)
+  keeps its rDoC, near 0, and has no f; neither has an f outside [−0.5, 1]. The note says why, and also when the
+  ring's centre lies near the edge of the window (move or widen the band) or pixels are saturated. The trend plot
+  shows f in its systematic range with f_iso, and rDoC. A line under the table's header says when rDoC is not
+  directly comparable between the frames: exposure times that differ while the frames are not divided by them
+  (**Normalisation**, section 5.2), or different incidence angles. **Try on This Frame** shows f, rDoC and the pole
+  model of the frame on screen (*Physics and Methods* 11.19).
 - **Start values** (peaks and peaks in a window): **The previous frame's result** (a slowly changing series), **The first frame's
   result, for every frame** (frames independent), or **Found anew in each frame**.
 - **Try on This Frame** fits the frame on screen with these choices before the batch.
   **Also save the fitted curve of each frame** writes `fits/<frame>_<curve>_fit.csv` (peaks) or
-  `fits/<frame>_model_fit.csv` (the particle model: the points fitted, in nm⁻¹, with the fit).
+  `fits/<frame>_model_fit.csv` (the particle model: the points fitted, in nm⁻¹, with the fit) or
+  `fits/<frame>_orientation_fit.csv` (the orientation: χ, the measured N(χ) and the pole model).
 - A Gaussian or Lorentzian peak keeps η at exactly 0 or 1; only the Pseudo-Voigt fits it.
 - The fits of every frame are shown as they come in the Series tab, under *Results: batch fitting*
   (section 5.6).
+- While **Frame axis** of the Series map shows the time or a quantity (a temperature in the file names, a logged
+  quantity), the fit table has that column after `frame number` and its plot is drawn against it; otherwise
+  against the frame's place in the list.
 
 **In-situ corrections (reference peak)** (folded, GIWAXS): a peak that does not change during the
 run (substrate, internal standard) corrects drifts. Give **Reference peak q** and **Search ±**
@@ -3280,8 +3298,11 @@ reflection.
 
 **Pole Figure.** Move the purple band over I(q) onto the ring, then choose **Fit Pole Figure**. The fit folds
 the background-subtracted pixel means to |χ| and uses N(χ) ∝ [I(χ) − b] sin χ. **Automatic** obtains b from a
-Gaussian peak on a local linear background in the radial pixel means, falling back to the adjacent bins.
-You can also type b. The minimum exit angle from **Mask & Corrections** applies to the fit.
+Gaussian peak on a local baseline in the radial pixel means, straight or curved where I(q) bends under the ring,
+falling back to the adjacent bins.
+You can also type b. When the band holds no ring above the background (rDoC not above three times its error, or I(q)
+in the band not above I(q) beside it in any 15° of χ), the result gives rDoC and says *f not determined* with the
+reason instead of a measured f. The minimum exit angle from **Mask & Corrections** applies to the fit.
 **Fit up to χ** restricts it further (default 90°).
 
 Choose a **Model** for the oriented population. **Gaussian + isotropic** is a Gaussian in polar angle about a
@@ -5947,7 +5968,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Analyze ▸ Series ▸ **Export ▸ Timeline as Table…** | `<series>_<curve>[_<halves>]_timeline.csv` | dialog in `gimap_analysis/` | `#` header lines and a `.json` (method, reference frame, jumps) |
 | Fitting ▸ In-situ series ▸ **Save ▸ Fits as NXcanSAS…** / **Results Database…** | `series_fits.h5` (points fitted and model of every fitted frame); `gimap_series.sqlite` (every frame's fit) | the folder of the curves; a database found there or up to two folders above | each entry holds the frame's record; the database the fit settings |
 | Analyze ▸ **Send to Fitting** | `<stem>_fit_input.dat` (q in Å⁻¹) and `<stem>_fit_input.json`. **Send Both Cuts to Fitting** also writes the vertical cut as `<stem>_fit_input_qz.dat` and `.json`. | `gimap_analysis/` beside the data, or the writable folder chosen for this session | JSON reduction record and `#` header lines (source, frame, sum, curve and observation) |
-| Analyze ▸ **Batch Export…** | Each curve has a `<batch>_<curve>_frames.csv` table (or `.txt`, `.dat`). Fitting adds `<batch>_peak_fits.csv`, `<batch>_model_fits.csv` or `<batch>_window_fits.csv` and its trend plot of the same name (`.png`). Optional fitted curves go in `fits/<frame>_<peak, model or window>_fit.csv`. Other selected outputs use `curves/`, `nxcansas/`, `fit_input/`, `maps/`, `images/` and `frames/`. Frame names keep the zero-based index (`…_frame0003_sum3_…`). | Last batch folder, otherwise `gimap_analysis/` beside the data. The default subfolder uses the frames’ folder name, the filename for a single file, or `batch` for several folders. **Keep Both** creates a new subfolder. | `README.txt` and `<batch>_batch.json` list files written, each frame’s cut and reasons for failed frames. `curves/` also holds an `_analysis.json` per frame. |
+| Analyze ▸ **Batch Export…** | Each curve has a `<batch>_<curve>_frames.csv` table (or `.txt`, `.dat`). Fitting adds `<batch>_peak_fits.csv`, `<batch>_model_fits.csv`, `<batch>_window_fits.csv` or `<batch>_orientation_fits.csv` and its trend plot of the same name (`.png`). Optional fitted curves go in `fits/<frame>_<peak, model, window or orientation>_fit.csv`. Other selected outputs use `curves/`, `nxcansas/`, `fit_input/`, `maps/`, `images/` and `frames/`. Frame names keep the zero-based index (`…_frame0003_sum3_…`). | Last batch folder, otherwise `gimap_analysis/` beside the data. The default subfolder uses the frames’ folder name, the filename for a single file, or `batch` for several folders. **Keep Both** creates a new subfolder. | `README.txt` and `<batch>_batch.json` list files written, each frame’s cut and reasons for failed frames. `curves/` also holds an `_analysis.json` per frame. |
 | Analyze ▸ **Send Series to Fitting…** | `fit_input/<frame>_fit_input.dat`, `README.txt`, `<batch>_batch.json` | a folder of its own, `<name>_fitting/`, next to any Batch Export of the same data | `README.txt`, batch JSON |
 | Analyze ▸ **Export New Frames While Watching** | for each new frame, the curve files of Export (`<stem>_<curve>.csv`, `<stem>_fit_input.dat`, `<stem>_analysis.json`) | `gimap_analysis/` beside each frame. If it is read-only, choose a writable folder once per session. Cancelling disables watched exports and the status line explains why. | `<stem>_analysis.json` and `#` header lines |
 | Analyze ▸ **Save Settings…**; Mask step ▸ **Save…**; Regions ▸ **Add ▸ Save Cuts…** | `analyze_settings.json`; `masks.json` or a mask image (section 5.2); `cuts.json` | dialog in `gimap_analysis/` | JSON recipes are self-describing. Mask images have a companion `<filename>.json`. |

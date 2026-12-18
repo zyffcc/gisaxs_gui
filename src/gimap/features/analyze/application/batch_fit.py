@@ -48,9 +48,13 @@ from ..domain.regions import window_profile
 from .reduction_errors import reduction_errors
 from .models import FrameAnalysis
 from .ports import CurveWriter
+from .series_map import frame_key
 from .use_cases import SOFTWARE, fit_input_curve
 
 FIT_NONE, FIT_PEAKS, FIT_MODEL, FIT_WINDOW = "none", "peaks", "model", "window"
+FIT_ORIENTATION = "orientation"
+"""The ring of Analyze's I(χ) window in every GIWAXS frame: Hermans f, rDoC and the pole model
+(``batch_orientation``)."""
 """No fit; a peak per ring region; the particle model; the peaks (and halo) of Curves ▸ Fit Peaks in a Window."""
 FIT_MARGIN = 1.0
 """The fit window is the region's q window widened by this many times its width on each side."""
@@ -360,10 +364,33 @@ class FitTable:
         self.rows: list[dict[str, Any]] = []
         self.numbers: list[Optional[int]] = []
         """The place of each row's frame among the listed frames, from 1 (``None``: not known)."""
+        self.refs: list[Optional[tuple[str, int]]] = []
+        """The frame of each row: ``(path as text, frame index)`` (``None``: not known)."""
+        self.axis: Any = None
+        """The Series map's frame axis (``series_map.FrameAxis``): a column of the table and the x of its trend."""
 
-    def add(self, row: dict[str, Any], number: Optional[int] = None) -> None:
+    def add(self, row: dict[str, Any], number: Optional[int] = None, ref=None) -> None:
         self.rows.append(row)
         self.numbers.append(None if number is None else int(number))
+        self.refs.append(None if ref is None else frame_key(*ref))
+
+    def axis_values(self) -> Optional[np.ndarray]:
+        """The frame axis at every row (NaN: the frame is not a row of the map), ``None`` without one."""
+        if self.axis is None:
+            return None
+        values = np.array([math.nan if ref is None else self.axis.values.get(ref, math.nan) for ref in self.refs],
+                          dtype=float)
+        return values if np.isfinite(values).any() else None
+
+    def x_label(self) -> str:
+        """The frame axis's column when the trend is drawn against it (every row has a value on it), else empty."""
+        values = self.axis_values()
+        return self.axis.column if values is not None and np.isfinite(values).all() else ""
+
+    def trend_x(self) -> np.ndarray:
+        """The x of a trend: the frame axis when every row has a value on it, else ``frame_numbers``."""
+        values = self.axis_values()
+        return values if values is not None and np.isfinite(values).all() else self.frame_numbers()
 
     def columns(self) -> list[str]:
         """Every column of the rows, in the order they first appear; the model's ``note`` last — also when the
@@ -387,14 +414,26 @@ class FitTable:
     def write(self, writer: CurveWriter, path: Path, comments: Sequence[str] = ()) -> Path:
         columns = self.columns()
         title = {FIT_PEAKS: "peaks of the ring regions fitted in every frame",
-                 FIT_WINDOW: "the peaks (and the amorphous halo) of one q window fitted in every frame"}.get(
+                 FIT_WINDOW: "the peaks (and the amorphous halo) of one q window fitted in every frame",
+                 FIT_ORIENTATION: "the orientation of the I(chi) ring in every frame (Hermans f, rDoC, pole model)",
+                 }.get(
             self.kind, "a particle model fitted to the horizontal cut of every frame")
         lines = [f"GIMaP Analyze batch fit ({SOFTWARE}): {title}", *comments]
         body = [[row.get(column, "") for column in columns] for row in self.rows]
-        if self.numbers and all(number is not None for number in self.numbers) and columns[:1] == ["frame"]:
-            columns = ["frame", NUMBER_COLUMN, *columns[1:]]
-            body = [[cells[0], number, *cells[1:]] for cells, number in zip(body, self.numbers)]
-            lines.append(f"{NUMBER_COLUMN}: the place of the frame among the listed frames, counted from 1")
+        lead = []  # (column, its cell in each row, its line in the header): after the frame's name
+        if self.numbers and all(number is not None for number in self.numbers):
+            lead.append((NUMBER_COLUMN, list(self.numbers),
+                         f"{NUMBER_COLUMN}: the place of the frame among the listed frames, counted from 1"))
+        axis = self.axis_values()
+        if axis is not None:
+            lead.append((self.axis.column, [float(value) if math.isfinite(value) else "" for value in axis],
+                         f"{self.axis.column}: the frame axis of the Series map ({self.axis.line or 'as set there'})"
+                         "; blank: the frame is not a row of the map"))
+        if lead and columns[:1] == ["frame"]:
+            columns = ["frame", *(name for name, _, _ in lead), *columns[1:]]
+            body = [[cells[0], *(values[index] for _, values, _ in lead), *cells[1:]]
+                    for index, cells in enumerate(body)]
+            lines.extend(line for _, _, line in lead)
         return writer.write_table(Path(path), lines, columns, body)
 
     def _values(self, column: str) -> np.ndarray:
@@ -402,8 +441,8 @@ class FitTable:
                          for row in self.rows], dtype=float)
 
     def trend(self, column_suffix: str, error_suffix: str = "") -> list[tuple]:
-        """``(name, frame number, value, error or None)`` of every column ending in ``column_suffix`` that holds
-        a value (for a trend plot); the error is the column ``<name><error_suffix>`` when there is one."""
+        """``(name, x, value, error or None)`` of every column ending in ``column_suffix`` that holds a value (for
+        a trend plot; x: ``trend_x``); the error is the column ``<name><error_suffix>`` when there is one."""
         curves = []
         columns = self.columns()
         for column in columns:
@@ -414,12 +453,12 @@ class FitTable:
                 continue  # a peak that was fitted in no frame: no empty entry in the legend
             name = column[: -len(column_suffix)].strip()
             error = f"{name}{error_suffix}" if error_suffix else ""
-            curves.append((name or column, self.frame_numbers(), values, self._values(error) if error in columns else None))
+            curves.append((name or column, self.trend_x(), values, self._values(error) if error in columns else None))
         return curves
 
 
 __all__ = [
-    "FIT_MARGIN", "FIT_MODEL", "FIT_NONE", "FIT_PEAKS", "FIT_WINDOW", "FitStarts", "FitTable", "HALVES_WORDS",
+    "FIT_MARGIN", "FIT_MODEL", "FIT_NONE", "FIT_ORIENTATION", "FIT_PEAKS", "FIT_WINDOW", "FitStarts", "FitTable", "HALVES_WORDS",
     "MODEL_COMPONENTS", "NO_CURVE", "NO_FITTER", "NO_INTENSITY", "NO_SOLUTION", "NUMBER_COLUMN", "PeakInput", "PeakTarget",
     "START_FIRST",
     "START_FRESH",

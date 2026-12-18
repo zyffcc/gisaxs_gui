@@ -20,6 +20,7 @@ from src.gimap.app.presentation.theme import theme_color, theme_manager
 from ..application.export_record import export_stem
 from ..application.indexing import POWDER, PhaseSpec, table_rows
 from ..application.pole_figure import pole_figure
+from ..domain.crystal.pole_models import MODELS
 from .cell_refinement_panel import CellRefinementMixin
 from .texts import message_text
 from .crystal_orientation_panel import CrystalOrientationMixin
@@ -309,6 +310,14 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
     def _direction(self) -> Optional[float]:
         key = self.direction_combo.currentData()
         return {"normal": 0.0, "plane": 90.0, "fitted": None}.get(key, self.direction_spin.value())
+
+    def pole_options(self) -> dict:
+        """The pole model, direction and χ limit of this tab for a batch (``OrientationSetup``); the defaults when
+        the tab fits the crystal orientation of a phase."""
+        model = self.model_combo.currentData()
+        if model not in MODELS:
+            return {}
+        return {"model": model, "direction": self._direction(), "chi_max": float(self.chi_max_spin.value())}
 
     def _use_reflection(self) -> None:
         rows = self.reflection_table.selectionModel().selectedRows() if self.reflection_table.selectionModel() else []

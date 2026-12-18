@@ -20,7 +20,7 @@ from src.gimap.shared.fit_names import interval_text
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.signed_cut import MISSING_HALF
 
-from ..application import FIT_WINDOW, NO_INTENSITY
+from ..application import FIT_ORIENTATION, FIT_WINDOW, NO_INTENSITY
 from ..application.batch_preview import component_intervals
 from .texts import message_text
 
@@ -188,6 +188,22 @@ def _window_end_text(frames) -> str:
                why=_joined(said))
 
 
+def _orientation_end_text(frames) -> str:
+    """The orientation of a batch in one sentence: in how many frames the ring was measured, why not in the others,
+    and in how many of those f was not determined (no ring above the background)."""
+    reasons = Counter(str(frame.get("reason") or "") for frame in frames if frame.get("state") != "ok")
+    measured = len(frames) - sum(reasons.values())
+    said = [trf("{n} frame(s): {reason}", n=count, reason=fit_reason_text(reason))
+            for reason, count in reasons.most_common(REASONS_SHOWN)]
+    no_f = sum(1 for frame in frames if frame.get("state") == "ok" and frame.get("f_determined") is False)
+    if no_f:
+        said.append(trf("f not determined in {n} frame(s): the note column says why", n=no_f))
+    if not said:
+        return trf("orientation of the ring: {measured} of {frames} frames", measured=measured, frames=len(frames))
+    return trf("orientation of the ring: {measured} of {frames} frames — {why}", measured=measured,
+               frames=len(frames), why=_joined(said))
+
+
 def fit_end_text(run) -> str:
     """The model fits of a batch in one sentence — “model fit: 2 of 3 frames fitted — No points on the q > 0
     half” — or ``""`` for a batch without a model fit. Several reasons: each with its number of frames. Under
@@ -198,6 +214,8 @@ def fit_end_text(run) -> str:
         return ""
     if getattr(getattr(run, "choices", None), "fit", "") == FIT_WINDOW:
         return _window_end_text(frames)
+    if getattr(getattr(run, "choices", None), "fit", "") == FIT_ORIENTATION:
+        return _orientation_end_text(frames)
     reasons = Counter(str(frame.get("reason") or "") for frame in frames if frame.get("state") != "ok")
     values = dict(fitted=len(frames) - sum(reasons.values()), frames=len(frames))
     said = []

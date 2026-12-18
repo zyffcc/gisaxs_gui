@@ -49,7 +49,8 @@ INDEXING_ZH = {
         "把 I(χ) 的环移到所选衍射上，并以该衍射的 χ0 拟合极图",
     "Direction": "方向",
     "Fit up to χ": "拟合到 χ",
-    "The local linear background of a Gaussian fitted to I(q) at the ring": "在环处对 I(q) 拟合高斯峰得到的局部线性背景",
+    "The baseline of a Gaussian fitted to I(q) at the ring: straight, or curved where that fits better":
+        "在环处对 I(q) 拟合高斯峰得到的基线：直线；曲线拟合得更好时用二次曲线",
     "Fit Pole Figure": "拟合极图",
     "The pole figure as CSV and the indexing record (.json) beside it": "极图写为 CSV，旁边写指标化记录（.json）",
     "Gaussian + isotropic": "高斯 + 各向同性",
@@ -98,6 +99,7 @@ INDEXING_ZH = {
     "{coverage}": "二维取向参数 2<cos²χ> − 1 = {order}；χ²_red = {chi2}，共 {points} 个分档，到 χ = {chi_max}°；加权覆盖 {coverage}",
     "local linear background of a Gaussian fit to I(q)": "I(q) 高斯拟合的局部线性背景",
     "mean of I(q) beside the window": "窗口两侧 I(q) 的平均值",
+    "local quadratic background of a Gaussian fit to I(q)": "I(q) 高斯拟合的局部二次背景",
 }
 
 __all__ = ["INDEXING_ZH"]

@@ -37,6 +37,7 @@ from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application.batch_geometry import confirmed_folders, different_calibrations, folder_calibrations, needs_folder_angles
+from ...application.series_map import frame_axis
 from ...application import (
     BALANCED,
     FAST,
@@ -203,6 +204,8 @@ class BatchRunMixin(BatchPanelMixin, BatchLiveMixin, BatchFinishMixin):
             self.series_export_button.hide()
             self._clear_stages()
         self._batch_run = run = self.view_model.start_batch(Path(target), choices, stem, series, live_key=live_key)
+        if run.fit_table is not None:  # (its column and the x of its plot: temperature, a logged quantity, the time)
+            run.fit_table.axis = self._batch_frame_axis()
         run.folder_sources = folders
         run.display = self.batch_display(choices)
         run.requested, run.earlier = len(requests), earlier or {}
@@ -247,6 +250,19 @@ class BatchRunMixin(BatchPanelMixin, BatchLiveMixin, BatchFinishMixin):
         self._batch_timer.start()
         self._batch_fill()
         self._batch_panel_update(force=True)
+
+    def _batch_frame_axis(self):
+        """The Series map's frame axis at its frames while it shows the time or a quantity (``None``: frames)."""
+        series = getattr(self, "_series_map", None)
+        kind = None if series is None or not series.refs else self._series_axis_kind(series)
+        if kind in (None, "frame"):
+            return None
+        if kind == "time":
+            source = "time"
+        else:  # (as ``_series_quantity`` chooses: αi or Λ, else the file names, else the log)
+            source = ("depth_axis" if self._series_depth_quantity(series) is not None
+                      else "name_axis" if self._series_name_quantity(series) is not None else "log")
+        return frame_axis(series, self._series_axis_values(series), source=source)
 
     def _batch_cannot_write(self, target: Path, error: str) -> None:
         """The folder of a batch takes no file: one sentence (the folder by its last names: the line is one line),

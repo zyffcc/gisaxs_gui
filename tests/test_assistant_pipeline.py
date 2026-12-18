@@ -316,6 +316,20 @@ def test_a_saved_instrument_profile_is_kept(tmp_path: Path) -> None:
     assert besides_refraction(report) == []  # the profile has αi
 
 
+def test_the_ring_left_on_screen_is_the_strongest_one_analysed(monkeypatch) -> None:
+    """Several rings are fitted in turn; I(χ) on screen ends on the ring the report leads with, not the last one."""
+    import tests.assistant_fakes as fakes
+
+    strong_first = ((0.40, 0.030, 900.0, 20.0, 900.0), *fakes.PEAKS[1:])
+    monkeypatch.setattr(fakes, "PEAKS", strong_first)
+    workbench = FakeWorkbench()
+    catalog = ToolCatalog(workbench, AnalysisGoals(goals=tuple(GOALS), permission=PERMISSION_AUTO), RunResults())
+    report = StandardPipeline(catalog).run()
+    strongest = next(ring for ring in report["rings"] if ring.get("strongest_by_area"))
+    assert len(report["rings"]) > 1 and strongest is not report["rings"][-1]
+    assert workbench.chi_window[0] < 0.40 < workbench.chi_window[1]
+
+
 def test_set_frame_counts_from_the_end_and_never_sums_past_the_last_frame(tmp_path: Path) -> None:
     catalog, workbench, _calibrator = setup(tmp_path, frames=257)
     for arguments, expected in (

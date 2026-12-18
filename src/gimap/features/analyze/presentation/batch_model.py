@@ -27,6 +27,7 @@ from ..application import (
     FIT_MODEL,
     FIT_NONE,
     FIT_PEAKS,
+    FIT_ORIENTATION,
     FIT_WINDOW,
     FOLDERS,
     HALVES_WORDS,
@@ -55,13 +56,22 @@ from ..application import (
     model_preview,
     failed_preview,
     other_records,
+    outcome_ref,
     output_names,
     peak_row,
     peak_preview,
     readme_text,
+    orientation_preview,
     run_frame_job,
     window_preview,
     written_kinds,
+)
+from ..application.batch_orientation import (
+    NO_RING,
+    frame_orientation,
+    orientation_comments,
+    orientation_fit_curve,
+    orientation_row,
 )
 from ..application.batch_names import source_suffixes
 from ..application.series_monitor import job_request
@@ -86,6 +96,14 @@ MISSING_NAMED = 6
 def _trend_panels(table: FitTable, kind: str) -> list:
     """The fitted values against frame: position, width and area of the peaks (and Xc of a window fit with a
     halo), or the model's sizes."""
+    if kind == FIT_ORIENTATION:  # the measured f in its systematic range, an isotropic ring's f, and rDoC
+        measured, low, high = table.trend("f measured", "f measured err"), table.trend("f sys low"), table.trend(
+            "f sys high")
+        if measured and low and high:
+            name, frames, values, errors = measured[0]
+            measured = [(name, frames, values, errors, (low[0][2], high[0][2]))]
+        panels = [("Hermans f", measured + table.trend("f_iso")), ("rDoC", table.trend("rDoC", "rDoC err"))]
+        return [panel for panel in panels if panel[1]]
     if kind in (FIT_PEAKS, FIT_WINDOW):  # with the errors of the fit as bars
         panels = [("Xc", table.trend("Xc", "Xc err"))] if kind == FIT_WINDOW else []
         panels += [(label, table.trend(suffix, error)) for label, suffix, error in (
@@ -126,6 +144,9 @@ class BatchModelMixin:
     peak_window_setup = None
     """The setup of Curves ▸ Fit Peaks in a Window that a batch fits in every frame (``peak_window.WindowSetup``;
     ``None``: none given yet)."""
+    orientation_setup = None
+    """The ring and pole model a batch fits in every frame (``batch_orientation.OrientationSetup``; set when the
+    Batch Export dialog starts an orientation fit)."""
 
     # -- remembered choices ------------------------------------------------------------
 
@@ -188,6 +209,10 @@ class BatchModelMixin:
             if self.peak_window_setup is None:
                 raise ValueError("Set up the window first: Curves ▸ Fit Peaks in a Window…, then Use in Batch Export.")
             run.window_setup = self.peak_window_setup
+        if choices.fit == FIT_ORIENTATION:
+            if self.orientation_setup is None:
+                raise ValueError("Drag the purple band over I(q) onto a ring first: its I(χ) is fitted in every frame.")
+            run.orientation_setup = self.orientation_setup
         if choices.fit != FIT_NONE:
             run.fit_table = FitTable(choices.fit)
             if choices.fit in (FIT_PEAKS, FIT_WINDOW):  # Predict parameters needs no start: each frame from its data
@@ -207,6 +232,7 @@ class BatchModelMixin:
             series=run.series, series_factor=run.series_state.get("factor"), live_key=run.live_key,
             display=run.display, number=number, series_spool=self.series_spool if run.live_key else None,
             window_curve=run.window_setup.curve if run.window_setup is not None and run.choices.fit == FIT_WINDOW else "",
+            orientation=run.orientation_setup if run.choices.fit == FIT_ORIENTATION else None,
         )
 
     def watch_frame_job(self, request: AnalysisRequest, key: str) -> FrameJob:
@@ -295,10 +321,12 @@ class BatchModelMixin:
         stem, text = outcome.stem, choices.text_format
         if choices.fit == FIT_WINDOW:
             return self._window_outcome(outcome, run)
+        if choices.fit == FIT_ORIENTATION:
+            return self._orientation_outcome(outcome, run)
         if choices.fit == FIT_PEAKS:
             fits = fit_recorded_peaks(outcome, choices.fit_profile, run.starts)
             values = peak_row(label, fits)
-            run.fit_table.add(values, outcome.number)
+            run.fit_table.add(values, outcome.number, outcome_ref(outcome))
             self._remember_batch_preview(run, peak_preview(outcome, fits, values))
             run.fit_keys = run.fit_keys or [target.key for target, _fit in fits]
             run.last_fit = "; ".join(
@@ -323,7 +351,7 @@ class BatchModelMixin:
             except (ValueError, RuntimeError) as exc:
                 error = str(exc)
         values = model_row(label, rows, error=error, halves=halves)
-        run.fit_table.add(values, outcome.number)
+        run.fit_table.add(values, outcome.number, outcome_ref(outcome))
         self._remember_batch_preview(run, model_preview(outcome, rows, values, error=error))
         run.fit_frames.append(model_fit_frame(label, rows, error=error, halves=halves))  # a failed fit is counted
         if rows and rows[0].get("reproduction"):
@@ -350,7 +378,7 @@ class BatchModelMixin:
             if not result.ok:
                 reason = result.fit.message
         values = window_row(label, setup, result, reason)
-        run.fit_table.add(values, outcome.number)
+        run.fit_table.add(values, outcome.number, outcome_ref(outcome))
         self._remember_batch_preview(run, window_preview(outcome, result, values))
         fitted = result is not None and result.ok
         run.fit_frames.append({"frame": label, "state": "ok" if fitted else "failed", "reason": reason,
@@ -368,6 +396,31 @@ class BatchModelMixin:
             if run.choices.fit_curves:
                 path = run.destination / FOLDERS["fit_curves"] / f"{outcome.stem}_{WINDOW_KEY}_fit.{run.choices.text_format}"
                 written.append(self._export.writer.write_table(path, *window_fit_curve(label, result)))
+        return written
+
+    def _orientation_outcome(self, outcome: FrameOutcome, run: "BatchRun") -> list[Path]:
+        """The orientation of one frame's ring (found where the frame was reduced): its row, preview and pole figure."""
+        label, written = outcome.label, []
+        found = outcome.orientation or {}
+        values = found.get("row") or orientation_row(label, None)
+        run.fit_table.add(values, outcome.number, outcome_ref(outcome))
+        self._remember_batch_preview(run, orientation_preview(outcome, values))
+        measured = math.isfinite(values["rDoC"])
+        determined = math.isfinite(values["f measured"])
+        run.fit_frames.append({"frame": label, "state": "ok" if measured else "failed",
+                               "reason": "" if measured else str(values.get("note") or ""), "f_determined": determined,
+                               "exposure_divided": bool(found.get("exposure_divided")),
+                               "corrections": dict(found.get("corrections") or {})})
+        run.fit_keys = run.fit_keys or ["orientation"]
+        if not measured:
+            run.last_fit = str(values.get("note") or "")
+            return written
+        rdoc = "rDoC " + format_number(values["rDoC"], values["rDoC err"])
+        run.last_fit = (f"f {format_number(values['f measured'], values['f measured err'])}; {rdoc}" if determined
+                        else f"{str(values.get('note') or NO_RING).split('; ')[0]}; {rdoc}")
+        if run.choices.fit_curves and found.get("points"):
+            path = run.destination / FOLDERS["fit_curves"] / f"{outcome.stem}_orientation_fit.{run.choices.text_format}"
+            written.append(self._export.writer.write_table(path, *orientation_fit_curve(label, found["points"])))
         return written
 
     def _remember_batch_preview(self, run, preview) -> None:
@@ -391,6 +444,10 @@ class BatchModelMixin:
             return run.preview_cache.read(preview.cache_key)
         return preview.curves
 
+    def write_fit_trend(self, path: Path, comments, columns, rows) -> Path:
+        """One parameter of a batch fit against the frame axis (Results: batch fitting ▸ Parameter trend) as a table."""
+        return self._export.writer.write_table(Path(path), list(comments), list(columns), rows)
+
     def release_batch_previews(self, run) -> None:
         if run is not None:
             with run.preview_lock:
@@ -403,6 +460,10 @@ class BatchModelMixin:
         model: the solutions), so the settings can be checked before the batch."""
         if analysis is None or analysis.reduction is None:
             raise ValueError("Open a frame with a geometry first.")
+        if choices.fit == FIT_ORIENTATION:
+            if self.orientation_setup is None:
+                raise ValueError("Drag the purple band over I(q) onto a ring first: its I(χ) is fitted in every frame.")
+            return frame_orientation(analysis, self.orientation_setup, "frame on screen")
         if choices.fit == FIT_WINDOW:
             setup = self.peak_window_setup
             if setup is None:
@@ -453,7 +514,12 @@ class BatchModelMixin:
         # The halves a fit takes of the cut: of a batch of GISAXS frames only (an I(q) has none).
         halves = choices.fit_halves if is_gisaxs(run) else None
         if run.fit_table is not None and run.fit_table.rows:
-            comments = window_comments(run.window_setup, choices.fit_start) if choices.fit == FIT_WINDOW else [
+            comments = window_comments(run.window_setup, choices.fit_start) if choices.fit == FIT_WINDOW else (
+                orientation_comments(run.orientation_setup, run.fit_table.rows,
+                                     exposure_divided=all(frame.get("exposure_divided") for frame in run.fit_frames),
+                                     corrections=next((frame["corrections"] for frame in run.fit_frames
+                                                       if frame.get("corrections")), None))
+                if choices.fit == FIT_ORIENTATION else None) or [
                 f"start values: {choices.fit_start}; peak shape: {choices.fit_profile} on a straight background"
                 if choices.fit == FIT_PEAKS else
                 f"model: {choices.fit_model} (Predict parameters, the most probable solution of each frame; q of the "
@@ -473,7 +539,8 @@ class BatchModelMixin:
             if panels and self.figures is not None:
                 try:
                     written.append(self.figures.write_panels(
-                        panels, destination / names["fit_plot"], x_label="frame (its place among the listed frames)"))
+                        panels, destination / names["fit_plot"],
+                        x_label=run.fit_table.x_label() or "frame (its place among the listed frames)"))
                 except (ValueError, OSError):
                     pass  # no frame gave a value: the README says that the plot is missing
         record_path, readme_path = destination / names["record"], destination / names["readme"]

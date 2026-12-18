@@ -38,10 +38,10 @@ def unit_of(x_label: str) -> str:
 
 
 class PeakWindowDialog(QDialog, PeakWindowView):
-    def __init__(self, series, bounds, parent):
+    def __init__(self, series, bounds, parent, *, peak: bool = True):
         super().__init__(parent)
-        self.series = series
-        self.setup_peak_window(bounds)
+        self.series, self.peak = series, peak  # (``peak``: a peak in the window; else its mean intensity)
+        self.setup_peak_window(bounds, peak)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
         self.low_edit.textChanged.connect(self._validate)
@@ -68,9 +68,10 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         else:
             x = self.series.x
             count = int(np.count_nonzero((x >= low) & (x <= high)))
-            text = trf("{n} grid points. Each frame needs at least {minimum} usable points.",
-                       n=count, minimum=PeakTrack.MIN_POINTS)
-            if count >= PeakTrack.MIN_POINTS:
+            minimum = PeakTrack.MIN_POINTS if self.peak else 1
+            text = (trf("{n} grid points. Each frame needs at least {minimum} usable points.", n=count, minimum=minimum)
+                    if self.peak else trf("{n} grid points. Each frame needs at least one usable point.", n=count))
+            if count >= minimum:
                 self.bounds = (low, high)
         self.feedback.setText(text)
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(self.bounds is not None)
@@ -179,7 +180,8 @@ class SeriesPickMixin:
         series = self._series_map
         if series is None:
             return
-        dialog = PeakWindowDialog(series, self._series_q, self)
+        kind = self.series_trace_combo.currentData() or "intensity"
+        dialog = PeakWindowDialog(series, self._series_q, self, peak=kind != "intensity")
         try:
             if dialog.exec_() == QDialog.Accepted and dialog.bounds is not None:
                 if series is self._series_map:
@@ -261,7 +263,7 @@ class SeriesPickMixin:
         low, high = self._series_q
         centre, half = 0.5 * (low + high), 0.5 * (high - low)
         kind = self.series_trace_combo.currentData() or "intensity"
-        self.series_peak_window_button.setVisible(kind in PEAK_NAMES)
+        self.series_peak_window_button.setVisible(kind in PEAK_NAMES or kind == "intensity")  # (the x window's traces)
         default = kind in PEAK_NAMES and not getattr(self, "_series_q_chosen", False)
         lines = [tr(PEAK_WINDOW_DEFAULT)] if default else []
         saturated = saturated_rows(series, low, high) if kind in PEAK_NAMES or kind == "intensity" else []

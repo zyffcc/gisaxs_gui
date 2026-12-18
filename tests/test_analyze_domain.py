@@ -131,6 +131,18 @@ def test_classification_uses_the_largest_scattering_angle() -> None:
     assert classify_measurement((1679, 1475), close_gisaxs) == GISAXS
 
 
+def test_a_detector_reaching_atomic_spacings_is_giwaxs_below_twenty_degrees() -> None:
+    from src.gimap.features.analyze.domain.classification import max_q, max_scattering_angle_deg
+
+    short = DetectorGeometry(100e-6, 100e-6, 0.15, 200.0, 380.0, 1.0, 0.15)  # 40 mm at 0.15 m, beam near the bottom
+    assert max_scattering_angle_deg((400, 400), short) < 20.0 and max_q((400, 400), short) > 1.5
+    assert classify_measurement((400, 400), short) == GIWAXS
+    copper = DetectorGeometry(100e-6, 100e-6, 0.15, 200.0, 380.0, 1.5406, 0.15)  # the same at Cu Kα: q < 1.5 1/A
+    assert max_q((400, 400), copper) < 1.5 and classify_measurement((400, 400), copper) == GISAXS
+    close_gisaxs = DetectorGeometry(172e-6, 172e-6, 1.4567, 797.98, 1307.75, 1.033, 0.4)
+    assert 1.0 < max_q((1679, 1475), close_gisaxs) < 1.2
+
+
 def _synthetic_gisaxs(geometry: DetectorGeometry, shape=(500, 480), *, yoneda_deg=0.25, rod_qy=0.02):
     q = grazing_q_map(shape, geometry)
     k = geometry.wavevector_inv_angstrom

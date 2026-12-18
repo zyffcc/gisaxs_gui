@@ -103,23 +103,29 @@ def pole_result_text(result) -> str:
     warning = coverage_warning(result.systematics, trf)
     if warning:
         lines.append(warning)
-    if not fit.ok:
+    missing = getattr(result, "ring_note", None)  # no ring above the background: no pole fit to speak of
+    if missing:
+        pass
+    elif not fit.ok:
         lines.append(trf("Pole fit not determined ({reasons}).", reasons=tr(fit.message)))
     elif fit.quality_reasons:
         lines.append("⚠ " + trf("Pole fit not determined ({reasons}).",
                                 reasons=", ".join(tr(reason) for reason in fit.quality_reasons)))
     measured, error, _ = fit.measured_moment
-    if measured is not None:
+    if missing:  # the test of a ring above the background that Batch Export applies to every frame
+        lines.append("⚠ " + message_text(missing))
+    elif measured is not None:
         text = trf("Measured f = {value}", value=measured_f_text(measured, error, stat_label=tr("stat"), word=tr))
         limits = result.systematics.get("range")
         if limits:
             text += trf(" [{low}, {high}] (systematic)", low=f"{limits[0]:#.3g}", high=f"{limits[1]:#.3g}")
         text += "   " + trf("Isotropic reference f_iso = {value}", value=f"{fit.herman_isotropic:#.3g}")
         lines.append(text)
-    crystallinity = crystallinity_text(result.relative_crystallinity, trf)
+    record = result.relative_crystallinity
+    crystallinity = crystallinity_text({**record, "filled": None} if missing and record else record, trf)
     if crystallinity:
         lines.append(crystallinity + ". " + tr(CRYSTALLINITY_NOTE))
-    if fit.ok:
+    if fit.ok and not missing:
         lines.extend(_fit_lines(result))
     lines.append(trf("Background {value} counts/pixel ({source}). 1 − φ is conditional on the background b.",
                      value=format_number(result.background, result.background_sigma), source=tr(result.background_source)))

@@ -6,7 +6,7 @@
 2. 按探测器名 + 帧尺寸匹配仪器配置（`InstrumentProfile`，标定结果会自动写入）；
    没有匹配时显示提示条：Find Calibration Automatically / Enter Geometry / Calibrate…
    （旧版 Cut & Fitting 保存过几何时另有 Use Previous Geometry）；
-3. 由探测器上最大散射角判断 GISAXS（≤ 20°）或 GIWAXS；可在顶栏强制模式；
+3. 由探测器上最大散射角和最大 q 判断 GISAXS（≤ 20° 且 ≤ 1.5 Å⁻¹）或 GIWAXS；可在顶栏强制模式；
 4. GISAXS：在镜面反射杆两侧的列带里找 Yoneda 行，给出该行的水平 I(qy) 和束流中心列的
    竖直 I(qz)（只取样品水平线以上）；GIWAXS：I(q)、面内 / 面外扇区 I(q)、最强环的 I(χ)
    和规则网格上的 q∥–qz 图；

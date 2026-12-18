@@ -184,6 +184,8 @@ class RegionsView(GisaxsCutsView):
         ring_layout = QFormLayout(ring)
         ring_layout.setContentsMargins(0, 0, 0, 0)
         self.ring_q_center, self.ring_q_half = _q_center(ring), _q_half(ring)
+        for spin in (self.ring_q_center, self.ring_q_half):  # applied as typed (the analysis waits for a pause)
+            spin.setKeyboardTracking(True)
         ring_layout.addRow("q", _plus_minus(self.ring_q_center, self.ring_q_half, ring, "Å⁻¹"))
         self.ring_auto_button = QPushButton("Strongest Ring", ring)
         self.ring_auto_button.setToolTip("Put the window back on the most prominent ring of I(q)")

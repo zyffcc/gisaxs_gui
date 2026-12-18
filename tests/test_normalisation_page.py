@@ -49,6 +49,7 @@ def test_the_normalisation_section_says_the_header_values_and_by_what_the_frame_
     apply_language("en")
     path = _edf(tmp_path / "film_0001.edf", _ring_frame(200.0, seed=1), {"ExposureTime": "20", "Monitor": "5000"})
     page = _page(_context(_profiles()))
+    page.choose_mode("gisaxs")  # (the cuts read here are GISAXS ones; these ring frames reach q = 1.9 Å⁻¹)
     try:
         page.add_paths([str(path)])
         _done(page)
@@ -98,6 +99,7 @@ def test_the_dark_frame_and_the_lorentz_factor_are_set_from_their_controls(tmp_p
 
     save_tiff(dark, np.full(SHAPE, 3.0))
     page = _page(_context(_profiles()))
+    page.choose_mode("gisaxs")  # (the cuts read here are GISAXS ones; these ring frames reach q = 1.9 Å⁻¹)
     try:
         page.add_paths([str(paths[0])])
         _done(page)
@@ -254,6 +256,7 @@ def test_export_curves_writes_next_to_the_data_and_change_picks_another_folder(t
     out = tmp_path / "results"
     out.mkdir()
     page = _page(_context(_profiles()))
+    page.choose_mode("gisaxs")  # (the cuts read here are GISAXS ones; these ring frames reach q = 1.9 Å⁻¹)
     try:
         page.add_paths([str(paths[0])])
         _done(page)

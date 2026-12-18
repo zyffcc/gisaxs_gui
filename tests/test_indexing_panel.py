@@ -116,7 +116,7 @@ def test_phases_are_drawn_listed_fitted_and_exported(tmp_path: Path, monkeypatch
 def test_every_text_of_the_phases_window_has_its_chinese() -> None:
     sources = [ANALYZE / name for name in (
         "presentation/views/indexing_view.py", "presentation/indexing_panel.py", "presentation/indexing_texts.py",
-        "presentation/bindings/indexing.py", "application/pole_figure.py")]
+        "presentation/bindings/indexing.py", "application/pole_figure.py", "domain/ring_background.py")]
     text = "\n".join(path.read_text(encoding="utf-8") for path in sources)
     for english, chinese in INDEXING_ZH.items():
         assert ZH[english] == chinese, english

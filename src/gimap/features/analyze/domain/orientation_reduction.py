@@ -15,11 +15,9 @@ from .binning import BinnedMean
 from .curve_errors import pixel_errors
 from .intensity import assumed_polarization, film_absorption_on, polarization_factor
 from .models import Curve
-from .peak_fit import GAUSSIAN, fit_peak
 from .refracted_film import internal_qz
+from .ring_background import BACKGROUND_FLANKS, BACKGROUND_PEAK, RingBackground, local_background, ring_excess
 
-BACKGROUND_PEAK = "local linear background of a Gaussian fit to I(q)"
-BACKGROUND_FLANKS = "mean of I(q) beside the window"
 THICK_FILM = "thick_film"
 """Key of the I(χ) a thick, strongly absorbing film would give (``measured_ring_profiles``): the absorption of the
 incident and exit paths, relative to αf = αi, divided out of the nominal ring. With no film absorption entered, the
@@ -34,21 +32,15 @@ def minimum_exit(geometry, override):
     return 2 * geometry.incidence_deg, "2 × αi"
 
 
-def _background(q, intensity, errors, low, high, step):
+def _background(q, intensity, errors, low, high, step) -> RingBackground:
+    """The background at the ring from the radial means of these pixels over three window widths (``ring_background``)."""
     half = 0.5 * (high - low)
     left, right = low - 2*half, high + 2*half
     bins = min(3000, max(1, round((right-left) / max(step, 1e-10))))
     radial = BinnedMean.linear(left, right, bins)
     radial.add(q, intensity, errors=errors)
     x, y, sigma, _ = radial.result(counts=errors)
-    fit = fit_peak(x, y, sigma, (left, right), profile=GAUSSIAN)
-    if fit.ok and low <= fit.center <= high and np.isfinite(fit.background_center):
-        error = fit.background_center_err
-        return fit.background_center, BACKGROUND_PEAK, error if np.isfinite(error) else None
-    beside = ((x >= low-half) & (x < low)) | ((x > high) & (x <= high+half))
-    if beside.any():
-        return float(y[beside].mean()), BACKGROUND_FLANKS, None
-    return 0.0, "none", None
+    return local_background(x, y, sigma, low, high)
 
 
 def ring_profiles(maps, image, valid, counts, geometry, window, step, corrections):
@@ -95,7 +87,10 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
                              extra_variance=None if errors.extra_variance is None else errors.extra_variance / factor**2)
     threshold, source = minimum_exit(geometry, corrections.orientation_min_exit_deg)
     nominal = sin_exit >= math.sin(math.radians(min(90.0, threshold)))
-    background, method, error = _background(q[nominal], signal[nominal], errors.subset(nominal), low, high, step)
+    found = _background(q[nominal], signal[nominal], errors.subset(nominal), low, high, step)
+    background, method, error = found.value, found.source, found.sigma
+    excess = ring_excess(q[nominal], np.abs(chi[nominal]), signal[nominal], errors.subset(nominal), low, high)
+    centre = float(found.centre) if np.isfinite(found.centre) else None
     profiles = {}
     ring = (q >= low) & (q <= high) & (np.abs(chi) <= 90)
     propagated = errors.scale is not None or errors.extra_variance is not None
@@ -125,7 +120,8 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
                   "polarization": polar, "polarization_source": polar_source if polar is not None else "",
                   "polarization_line": polar_line, "tilt_solid_angle": tilt_solid_angle,
                   "lorentz": False, "mirror_fill": False, "background": background,
-                  "background_source": method, "background_sigma": error, "error_model": error_model}
+                  "background_source": method, "background_sigma": error, "error_model": error_model,
+                  "ring_excess": excess, "ring_centre_q": centre}
         region["pole_angle_coordinate"] = "inside film" if film_index is not None else "active q map"
         profiles[multiplier] = Curve("azimuthal", f"I(χ), q = {low:.3f}–{high:.3f} Å⁻¹",
                                      azimuth, means, sigma, pixels, "χ (°)", region=region)

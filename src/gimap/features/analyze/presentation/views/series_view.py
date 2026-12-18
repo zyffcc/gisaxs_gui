@@ -346,7 +346,7 @@ class SeriesView(SeriesFitView):
         )
         self.series_trace_plot.header_layout.insertWidget(0, self.series_trace_combo)
         self.series_peak_window_button = QPushButton("Window…", parent)
-        self.series_peak_window_button.setToolTip("Set both edges of the peak window for all frames")
+        self.series_peak_window_button.setToolTip("Set both edges of the window for all frames (the cyan band on the map)")
         self.series_peak_window_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)  # whole, in any language
         self.series_peak_window_button.hide()
         self.series_trace_plot.header_layout.insertWidget(1, self.series_peak_window_button)
@@ -615,13 +615,14 @@ class SeriesView(SeriesFitView):
 
 
 class PeakWindowView:
-    def setup_peak_window(self, bounds):
-        self.setWindowTitle("Peak window")
+    def setup_peak_window(self, bounds, peak: bool = True):
+        self.setWindowTitle("Peak window" if peak else "Window of the mean intensity")
         layout = QVBoxLayout(self)
         self.axis_note = QLabel(self)
         layout.addWidget(self.axis_note)
         note = QLabel("Use the same window for every frame. Include one peak and background on both sides. "
-                      "The straight background joins the two edge averages. Edges on a peak can reduce its measured height.", self)
+                      "The straight background joins the two edge averages. Edges on a peak can reduce its measured height."
+                      if peak else "Use the same window for every frame: the trace is the mean intensity inside it.", self)
         note.setWordWrap(True)
         layout.addWidget(note)
         form = QFormLayout()

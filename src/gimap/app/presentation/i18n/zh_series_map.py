@@ -94,7 +94,10 @@ SERIES_MAP_ZH = {
     "Peak window": "峰窗口",
     "Lower edge": "下界",
     "Upper edge": "上界",
-    "Set both edges of the peak window for all frames": "为所有帧设置同一峰窗口的上下界",
+    "Set both edges of the window for all frames (the cyan band on the map)": "为所有帧设置同一窗口的上下界（热图上的青色带）",
+    "Window of the mean intensity": "平均强度的窗口",
+    "Use the same window for every frame: the trace is the mean intensity inside it.":
+        "所有帧共用一个窗口：曲线是窗口内的平均强度。",
     "Log axes and trace exports": "对数坐标与轨迹导出",
     "Use the same window for every frame. Include one peak and background on both sides. "
     "The straight background joins the two edge averages. Edges on a peak can reduce its measured height.":
@@ -103,6 +106,7 @@ SERIES_MAP_ZH = {
     "Edges on a peak can reduce its measured height.":
         "两端各取 {n} 个有效点的均值，连成直线扣背景。边界落在峰上会低估峰高。",
     "Enter two numbers with the lower edge first.": "请输入两个数，下界须小于上界。",
+    "{n} grid points. Each frame needs at least one usable point.": "窗口内有 {n} 个网格点，每帧至少需要 1 个有效点。",
     "{n} grid points. Each frame needs at least {minimum} usable points.":
         "窗口内有 {n} 个网格点，每帧至少需要 {minimum} 个有效点。",
     "The map changed. Check the peak window again.": "热图已变化，请重新核对峰窗口。",

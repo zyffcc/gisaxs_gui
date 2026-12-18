@@ -309,8 +309,14 @@ class BatchExportView:
             "The peaks (and the amorphous halo) set in Curves ▸ Fit Peaks in a Window, fitted in every frame: "
             "Xc and the peaks against frame"
         )
+        self.fit_orientation_radio = QRadioButton("Orientation of the I(χ) ring", self.fit_group)
+        self.fit_orientation_radio.setToolTip(
+            "GIWAXS: the ring of the I(χ) window in every frame — Hermans f with its systematic range, f_iso, the "
+            "relative crystallinity rDoC and the pole model, against frame"
+        )
         self.fit_kind_group = QButtonGroup(self.fit_group)
-        for button in (self.fit_none_radio, self.fit_peaks_radio, self.fit_model_radio, self.fit_window_radio):
+        for button in (self.fit_none_radio, self.fit_peaks_radio, self.fit_model_radio, self.fit_window_radio,
+                       self.fit_orientation_radio):
             self.fit_kind_group.addButton(button)
             choice.addWidget(button)
         choice.addStretch(1)
