@@ -19,6 +19,7 @@ from src.gimap.shared.crystallite_size import Footprint
 from src.gimap.shared.numbers import format_number
 from src.gimap.app.presentation.components.curve_plot_parts import CURVE_COLORS
 
+from ..application.peak_pixels import saturated_bins
 from ..application.peak_window_footprint import FOOTPRINT_RANGE, NO_INSTRUMENT
 from src.gimap.shared.mesophase_text import IN_PLANE, fill, structure_text
 from ..application.peak_window import (
@@ -37,6 +38,9 @@ from ..application.peak_window import (
     no_peak_note,
     read_amorphous_curve,
     window_curves,
+    with_saturation,
+    XC_SATURATED,
+    saturated_pixels,
 )
 from .texts import curve_title, message_text
 from .views.peak_window_view import PeakWindowView
@@ -380,8 +384,11 @@ class PeakWindowDialog(QDialog, PeakWindowView):
             return
         self.fit_button.setEnabled(False)
         self._say("Fitting…")
-        self._page.tasks.submit(self._key, lambda: fit_peaks_in_window(curve, setup),
-                                on_done=self._fitted, on_error=self._fit_failed)
+        analysis = self._page.view_model.state.analysis
+        self._page.tasks.submit(
+            self._key, lambda: with_saturation(fit_peaks_in_window(curve, setup), saturated_bins(analysis, curve.key),
+                                               curve.q),
+            on_done=self._fitted, on_error=self._fit_failed)
 
     def _fit_failed(self, reason, _details):
         self.fit_button.setEnabled(True)
@@ -448,6 +455,8 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         elif math.isfinite(fit.crystallinity):
             text = trf(XC_VALUE, value=_with_error(fit.crystallinity, fit.crystallinity_err), meaning=tr(XC_MEANING))
             amorphous = no_peak_note(fit)  # every peak below its significance: an upper bound says more
+            if saturated_pixels(result):
+                amorphous = "; ".join(part for part in (amorphous, XC_SATURATED) if part)
             self.crystallinity_label.setText(text + (" — " + message_text(amorphous) if amorphous else ""))
             self.crystallinity_label.setProperty("gimapRole", "")
         else:

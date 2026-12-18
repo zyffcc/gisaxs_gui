@@ -8,6 +8,12 @@ A quantity log is a CSV table with a header line and one sample per line. Its cl
   first frame it takes);
 - ``frame``: frame numbers (1 for the first frame).
 
+A scan file of the beamline is read too (``scan_files``): a DESY FIO file or one scan of a SPEC file. Its clock is a
+column of seconds since 1970 (FIO ``timestamp``, ``time`` or ``epoch`` above 10⁸; SPEC ``Epoch`` plus ``#E``), else
+such a column of seconds from the start of the scan that never falls (elapsed), else a column of point numbers
+(``frame``, ``point``, ``pt``, ``point_nb``; from 0 or 1), else the order of its rows: row n is frame n, and only when
+the log has as many rows as the series has frames (``by_order``).
+
 Every other column that holds numbers is a quantity. Its unit is the text in brackets at the end of its name
 (``temperature (°C)``, ``T [K]``), or the part after the last underscore when that is a unit (``temperature_C``,
 ``potential_mV``).
@@ -29,6 +35,7 @@ from typing import Optional
 import numpy as np
 
 from .events import TIME_COLUMNS, stamp_seconds
+from .scan_files import ScanTable, looks_like_spec, read_fio, read_spec
 
 ABSOLUTE, ELAPSED, FRAME = "absolute", "elapsed", "frame"
 ELAPSED_COLUMNS = ("time_s", "elapsed_s", "seconds", "t_s", "t (s)", "time (s)", "elapsed (s)")
@@ -46,6 +53,20 @@ NO_CLOCK = ("{name} has no clock column: utc, time, timestamp, datetime or date 
             "(seconds from the map's first row), or frame.")
 NO_QUANTITY = "{name} has no column of numbers besides its clock."
 NO_SAMPLES = "{name} holds no sample with a time."
+SCAN_EPOCH_COLUMNS = ("timestamp", "time", "epoch", "unix_time")
+"""Columns of a scan file that count seconds since 1970 (values above ``EPOCH_LEAST``)."""
+EPOCH_LEAST = 1e8
+SCAN_POINT_COLUMNS = ("frame", "point", "pt", "pt_no", "point_nb", "point_no", "#")
+BY_ORDER = "row order"
+"""``clock_column`` of a scan file matched to frames by the order of its rows."""
+
+
+class SeveralScans(ValueError):
+    """A SPEC file of several scans: which one is the run's (``scans``: its ``ScanTable``s)."""
+
+    def __init__(self, name: str, scans: tuple):
+        super().__init__(f"{name} holds {len(scans)} scans: choose one.")
+        self.scans = scans
 
 
 @dataclass(frozen=True)
@@ -61,6 +82,10 @@ class QuantityLog:
     """Column name → values at ``times`` (NaN where a cell holds no number)."""
     units: dict = field(default_factory=dict)
     """Column name → unit (``""`` when its name gives none)."""
+    by_order: bool = False
+    """A scan file without a clock: its row n is frame n (``clock`` is ``FRAME``), when the counts agree."""
+    scan: Optional[int] = None
+    """The scan of a SPEC file it is: its place in the file, from 0 (``ScanTable.index``)."""
 
     def names(self) -> tuple[str, ...]:
         return tuple(self.quantities)
@@ -84,10 +109,48 @@ def _number(text: str) -> float:
         return float("nan")
 
 
-def read_quantity_log(path) -> QuantityLog:
+def scan_log(table: ScanTable) -> QuantityLog:
+    """The log of a scan file's table: its clock as the module says, every other column a quantity."""
+    folded = {name.casefold(): name for name in table.columns}
+    clock, column, times = FRAME, BY_ORDER, np.arange(1, table.points + 1, dtype=float)
+    named = [folded[name] for name in SCAN_EPOCH_COLUMNS if name in folded]
+    found = next((name for name in named if np.nanmin(table.columns[name]) > EPOCH_LEAST), None)
+    elapsed = next((name for name in named if np.nanmin(table.columns[name]) >= 0
+                    and np.all(np.diff(table.columns[name][np.isfinite(table.columns[name])]) >= 0)), None)
+    if found is not None:
+        clock, column, times = ABSOLUTE, found, table.columns[found]
+    elif table.epoch is not None and "epoch" in folded:  # (SPEC: seconds since the #E epoch)
+        clock, column, times = ABSOLUTE, folded["epoch"], table.epoch + table.columns[folded["epoch"]]
+    elif elapsed is not None:
+        clock, column, times = ELAPSED, elapsed, table.columns[elapsed]
+    else:
+        point = next((folded[name] for name in SCAN_POINT_COLUMNS if name in folded), None)
+        if point is not None:
+            values = table.columns[point]
+            clock, column, times = FRAME, point, values + (1.0 if np.nanmin(values) == 0 else 0.0)
+    keep = np.isfinite(times)
+    order = np.argsort(times[keep], kind="stable")
+    quantities = {name: values[keep][order] for name, values in table.columns.items()
+                  if name != column and np.isfinite(values).any()}
+    if not quantities:
+        raise ValueError(NO_QUANTITY.format(name=table.name))
+    return QuantityLog(table.name, clock, column, np.asarray(times[keep], dtype=float)[order], quantities,
+                       {name: unit_of(name) for name in quantities}, by_order=column == BY_ORDER, scan=table.index)
+
+
+def read_quantity_log(path, scan: Optional[int] = None) -> QuantityLog:
     """The log of a CSV file, its samples in clock order (``ValueError`` with the reason when it has no clock, no
-    quantity or no sample)."""
+    quantity or no sample); of a FIO file; of the scan of a SPEC file at place ``scan`` from 0 (``SeveralScans`` when
+    it has several and none is named)."""
     path = Path(path)
+    if path.suffix.casefold() == ".fio":
+        return scan_log(read_fio(path))
+    if path.suffix.casefold() == ".spec" or (path.suffix.casefold() != ".csv" and looks_like_spec(path)):
+        scans = read_spec(path)
+        chosen = [table for table in scans if table.index == scan] if scan is not None else list(scans)
+        if len(chosen) != 1:
+            raise SeveralScans(path.name, scans)
+        return scan_log(chosen[0])
     with open(path, newline="", encoding="utf-8-sig") as handle:
         sample = handle.read(4096)
         handle.seek(0)
@@ -215,5 +278,6 @@ def monotonic(values) -> Optional[int]:
     return None
 
 
-__all__ = ["ABSOLUTE", "ELAPSED", "FRAME", "GAP_SECONDS", "GAP_STEPS", "NO_CLOCK", "NO_QUANTITY", "NO_SAMPLES",
-           "Matched", "QuantityLog", "gap_limit", "match_quantity", "monotonic", "read_quantity_log", "unit_of"]
+__all__ = ["ABSOLUTE", "BY_ORDER", "ELAPSED", "FRAME", "GAP_SECONDS", "GAP_STEPS", "NO_CLOCK", "NO_QUANTITY",
+           "NO_SAMPLES", "Matched", "QuantityLog", "SeveralScans", "gap_limit", "match_quantity", "monotonic",
+           "read_quantity_log", "scan_log", "unit_of"]

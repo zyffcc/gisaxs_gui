@@ -12,6 +12,10 @@ PEAK_WINDOW_ZH = {
     # the window
     "Fit Peaks in a Window": "窗口内拟合峰",
     "Residual (data − fit) / σ": "残差（数据 − 拟合）/ σ",
+    "{n} saturated pixels lie under it: its height and area are too small and its FWHM too wide (L too small); measure "
+    "it with a shorter exposure or an attenuator":
+        "其下有 {n} 个饱和像素：峰高和面积偏小，FWHM 偏宽（L 偏小）；请用更短的曝光或加衰减片重测",
+    "Xc too small: the top of a peak is saturated": "Xc 偏小：有峰的峰顶饱和",
     "This frame has no I(q) curve to fit.": "这一帧没有可拟合的 I(q) 曲线。",
     "Peak": "峰号",
     "Area": "面积",

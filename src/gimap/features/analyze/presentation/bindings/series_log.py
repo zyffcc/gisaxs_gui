@@ -17,17 +17,22 @@ from typing import Optional
 
 import numpy as np
 from PyQt5.QtCore import QPointF, QSignalBlocker
-from PyQt5.QtWidgets import QFileDialog
+from PyQt5.QtWidgets import QFileDialog, QInputDialog
 
 from src.gimap.app.presentation.i18n import tr, trf
 
-from ...application.series_quantity import FRAME, RowQuantity, read_quantity_log, row_quantity
+from ...application.series_quantity import (
+    FRAME, RowQuantity, SeveralScans, read_quantity_log, row_quantity,
+)
 from ..texts import message_text
 from .series_events import _stamp
 
 LOG_PREFIX = "log:"
 """The data of a quantity's item of the frame-axis combo: ``log:<column>``."""
-LOG_FILTER = "Logs (*.csv *.txt *.dat)"
+LOG_FILTER = "Logs (*.csv *.txt *.dat *.fio *.spec)"
+SCAN_CHOICE = "Scan of {name}"
+SCAN_ITEM = "#S {number} · {command} · {points} points"
+SCAN_QUESTION = "Which scan is this run? ({frames} frames listed)"
 LOG_NONE = "No log file"
 LOG_READ = "{name}: {names}. Choose one under Frame axis."
 LOG_MATCHED = "{column} from {name}: {n} of {total} frames"
@@ -69,16 +74,24 @@ class SeriesLogMixin:
         if path:
             self.load_series_log(Path(path))
 
-    def load_series_log(self, path: Path) -> bool:
-        """The quantities of ``path`` as choices of the frame axis; the first of them chosen."""
+    def load_series_log(self, path: Path, scan: Optional[int] = None) -> bool:
+        """The quantities of ``path`` as choices of the frame axis; the first of them chosen. A SPEC file of several
+        scans asks which one (``scan``: that one)."""
         try:
-            log = read_quantity_log(Path(path))
+            try:
+                log = read_quantity_log(Path(path), scan)
+            except SeveralScans as several:
+                scan = self._series_choose_scan(Path(path), several.scans)
+                if scan is None:
+                    return False
+                log = read_quantity_log(Path(path), scan)
         except (OSError, ValueError) as exc:
             self._status(trf(LOG_FAILED, error=message_text(exc)), "error")
             return False
         self._series_forget_log_items()
         self._series_log, self._series_log_path, self._series_log_stamp = log, Path(path), _stamp(Path(path))
         self._series_log_kept = (None, None)
+        self._series_log_scan = log.scan
         combo = self.series_axis_combo
         with QSignalBlocker(combo):
             for name in log.names():
@@ -90,7 +103,19 @@ class SeriesLogMixin:
         self._series_say_log()
         return True
 
+    def _series_choose_scan(self, path: Path, scans) -> Optional[int]:
+        """The scan of a SPEC file the run is, chosen in a list (the one of as many points as frames listed first)."""
+        series = getattr(self, "_series_map", None)
+        listed = int(((series.built_with if series is not None else {}) or {}).get("listed") or 0)
+        items = [trf(SCAN_ITEM, number=table.name.split(" #S ", 1)[-1], command=table.command or "–",
+                     points=table.points) for table in scans]
+        start = next((index for index, table in enumerate(scans) if table.points == listed), len(scans) - 1)
+        chosen, accepted = QInputDialog.getItem(self, trf(SCAN_CHOICE, name=path.name),
+                                                trf(SCAN_QUESTION, frames=listed or "?"), items, start, False)
+        return scans[items.index(chosen)].index if accepted and chosen in items else None
+
     def clear_series_log(self) -> None:
+        self._series_log_scan = None
         self._series_forget_log_items()
         self._series_log, self._series_log_path, self._series_log_stamp = None, None, None
         self._series_log_kept = (None, None)
@@ -125,7 +150,7 @@ class SeriesLogMixin:
         stamp = _stamp(path)
         if stamp is not None and stamp != self._series_log_stamp:
             try:
-                log = read_quantity_log(path)
+                log = read_quantity_log(path, getattr(self, "_series_log_scan", None))
             except (OSError, ValueError):
                 return  # (caught in the middle of a write: the next drawing reads it)
             self._series_log, self._series_log_stamp, self._series_log_kept = log, stamp, (None, None)
@@ -169,11 +194,11 @@ class SeriesLogMixin:
         series = getattr(self, "_series_map", None)
         found = self._series_quantity(series)
         if found is None:
-            label.setText(trf(LOG_READ, name=path.name, names=", ".join(log.names())))
+            label.setText(trf(LOG_READ, name=log.name, names=", ".join(log.names())))
             return
         matched = found.matched
         if found.why_none:
-            label.setText(trf(LOG_NO_TIME, column=found.name, name=path.name, why=tr(found.why_none)))
+            label.setText(trf(LOG_NO_TIME, column=found.name, name=log.name, why=self._series_log_why(found)))
             return
         if not matched.matched and matched.untimed < matched.values.size:
             label.setText(trf(LOG_OUTSIDE, name=path.name))
@@ -183,6 +208,12 @@ class SeriesLogMixin:
             (LOG_BEFORE, matched.before), (LOG_AFTER, matched.after), (LOG_GAP, matched.gap),
             (LOG_UNTIMED, matched.untimed)) if count]
         label.setText(trf(LOG_WHY, matched=text, reasons="; ".join(reasons)) if reasons else text)
+
+    def _series_log_why(self, found: RowQuantity) -> str:
+        """Why no row has a value, in the interface language."""
+        if found.why_values:
+            return trf(found.why_template, **dict(found.why_values))
+        return tr(found.why_none)
 
     # -- the direction of a trace against a quantity that goes back and forth -----------------------------
 

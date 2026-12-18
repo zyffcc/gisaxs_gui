@@ -20,18 +20,24 @@ from typing import Optional
 import numpy as np
 
 from src.gimap.shared.quantity_log import (
-    ABSOLUTE, ELAPSED, FRAME, NO_CLOCK, NO_QUANTITY, NO_SAMPLES, Matched, QuantityLog, gap_limit, match_quantity,
-    monotonic, read_quantity_log,
+    ABSOLUTE, ELAPSED, FRAME, NO_CLOCK, NO_QUANTITY, NO_SAMPLES, Matched, QuantityLog, SeveralScans, gap_limit,
+    match_quantity, monotonic, read_quantity_log,
 )
 
 from .series_events import first_row_time
 
 NO_FRAME_TIME = "the frames carry no time"
 NO_FIRST_TIME = "the map's first row has no absolute time (time stamp or file time)"
+ROWS_NOT_FRAMES = ("it has no clock and {rows} rows for {frames} frames: its rows are taken as frames in their order "
+                   "only when the counts agree")
 
 
 def row_clock(series, log: QuantityLog) -> tuple[Optional[np.ndarray], str]:
     """Each row's time on the log's clock, or ``(None, why not)``."""
+    if getattr(log, "by_order", False):
+        listed = (getattr(series, "built_with", None) or {}).get("listed") or series.rows
+        if len(log.times) != int(listed):
+            return None, ROWS_NOT_FRAMES
     if log.clock == FRAME:
         return np.asarray(series.numbers, dtype=float), ""
     times = getattr(series, "times", None)
@@ -57,6 +63,9 @@ class RowQuantity:
     matched: Matched
     why_none: str = ""
     """Why no row has a value at all (no time on the log's clock), else empty."""
+    why_template: str = ""
+    """``why_none`` before its values were put in (``why_values``), for the interface language."""
+    why_values: tuple = ()
 
     @property
     def values(self) -> np.ndarray:
@@ -76,6 +85,9 @@ class RowQuantity:
         """What an export says of it: the file, the column and its unit, the clock and offset, what was matched."""
         matched = self.matched
         return {"file": self.log.name, "column": self.name, "unit": self.unit, "clock": self.log.clock,
+                **({"scan_in_file": self.log.scan + 1} if getattr(self.log, "scan", None) is not None else {}),
+                **({"matched_by": "row n of the log is frame n (no clock; as many rows as frames)"}
+                   if getattr(self.log, "by_order", False) else {}),
                 "clock_column": self.log.clock_column, "clock_offset_s": float(self.offset_s),
                 "interpolation": "linear between the two samples around each row; none outside the log or across a "
                                  f"gap longer than {gap_limit(self.log.times, self.log.clock):.6g}"
@@ -88,12 +100,18 @@ class RowQuantity:
 def row_quantity(series, log: QuantityLog, name: str, *, offset_s: float = 0.0) -> RowQuantity:
     """Quantity ``name`` of ``log`` at every row of ``series``."""
     clock, why = row_clock(series, log)
+    values: tuple = ()
+    if why == ROWS_NOT_FRAMES:
+        listed = (getattr(series, "built_with", None) or {}).get("listed") or series.rows
+        values = (("rows", len(log.times)), ("frames", int(listed)))
     if clock is None:
         matched = Matched(np.full(series.rows, np.nan), untimed=int(series.rows))
     else:
         matched = match_quantity(log, name, clock, offset_s=offset_s)
-    return RowQuantity(name, log.units.get(name, ""), log, float(offset_s), matched, why)
+    return RowQuantity(name, log.units.get(name, ""), log, float(offset_s), matched, why.format(**dict(values)),
+                       why if values else "", values)
 
 
 __all__ = ["ABSOLUTE", "ELAPSED", "FRAME", "NO_CLOCK", "NO_FIRST_TIME", "NO_FRAME_TIME", "NO_QUANTITY", "NO_SAMPLES",
+           "ROWS_NOT_FRAMES", "SeveralScans",
            "QuantityLog", "RowQuantity", "read_quantity_log", "row_clock", "row_quantity"]

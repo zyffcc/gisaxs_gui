@@ -2629,10 +2629,20 @@ w_k at the shorter footprint). The variance-equivalent FWHM of the kernel at eac
 around the ring. FWHM_instr, measured on a standard, holds the rest: the beam's width and divergence, the pixel
 size and the binning.
 
+**Saturated pixels.** A fitted peak gets a note when pixels that its curve averages are saturated (not isolated and
+at or above the level, as for the *saturation* point of section 7.9) and lie within FWHM/2 plus half a bin of its
+centre (its FWHM on the detector: its own and the footprint's); the note gives their number. Saturation cuts the
+top of the peak, so its height and area are too small and its FWHM too wide, and with a halo Xc is too small. The
+batch fit of the window notes it per frame. When a Series map is built, the saturated pixels of every frame's curve
+are counted per bin of the curve, and a peak trace names the frames that have any inside its window (the ratio of
+two windows, those with any in either window). Mirror-filled pixels are not counted. Pixels are
+counted only when a level is known (the upper limit of the valid raw range, or the counter's full scale reached in a
+single frame); pixels outside the valid range are not averaged, so they are not counted.
+
 Implementation: `src/gimap/features/analyze/domain/peak_window.py` (`fit_window`),
 `src/gimap/features/analyze/application/peak_window.py` (`fit_peaks_in_window`, `window_row`),
 `src/gimap/features/analyze/application/peak_window_footprint.py`, `src/gimap/shared/crystallite_size.py`
-(`broadening_kernel`)
+(`broadening_kernel`), `src/gimap/features/analyze/application/peak_pixels.py` (`saturated_bins`)
 
 ## 8. GISAXS automatic analysis
 
@@ -4616,6 +4626,25 @@ odd  ⇔  RMS_{b∈T_f} c_{f,b} / μ_f > 8,        z = that ratio               
 
 **Repeated search.** An odd frame does not vote for its neighbours. After a pass, the odd frames are removed and the search is repeated, at most 3 passes. In a later pass only frames that were within 3 positions of a frame newly removed in the previous pass can be added. The search stops when nothing new is found or fewer than 4 frames remain. In the stage search, if fewer than 3 frames would be left, no frame is called odd. So two or three glitched frames in a row are all found; four or more alike frames are a state of their own (at the ends, three). A change in the first or last one or two frames cannot be told from an artefact, because only one side exists; it is reported as odd with its reason.
 
+**Frames without beam.** In Series and In-situ series a frame of nearly no intensity is odd whatever its shape. With the mean ȳ_f of the
+intensity of frame f over the compared bins (NaN bins left out), divided by its exposure time when the frames' exposures
+differ and the map is not divided by them, and M the median of ȳ over the frames:
+
+```text
+dim  ⇔  ȳ_f < 0.05 M   for every frame of a run of consecutive frames,
+        and ȳ ≥ 5 · median_run ȳ  for the frame before and the frame after the run (those that exist)      (11.39a)
+```
+
+A beam that was lost or a shutter that stayed closed gives such a run with a step at its edges (the median, so that
+a frame half lit as the shutter closes does not hide the dark frames after it); a sample that grows from nothing
+brightens by small steps and is not caught. A thicker attenuator put in during the run dims frames the same way
+while the map is not normalised. In Analyze ▸ Series ȳ_f is divided by the exposure time when the frames'
+exposures differ (by more than 1 %) and the map is not divided by them; a frame whose exposure is not known is then
+not tested. In-situ series test the curves as they are. Compare, which knows no exposure times, gives this reason
+only to a frame that is odd for its shape as well: a dimmer copy of the same curve may be a shorter exposure or an
+attenuator rather than a lost beam. The reason gives ȳ_f / M (*0.4 % of the series' median
+intensity: probably no beam*). A map with a background taken off (M ≤ 0) is not tested.
+
 Odd frames keep their row: they are assigned to the stage they lie in, but they are left out of the components, the cut, the stage means, the end states of Compare and (on request) the next Batch Export.
 
 Implementation: `src/gimap/shared/series_stages/comparable.py`
@@ -4860,7 +4889,14 @@ Analyze records the curve of every row of a map (as reduced: both halves of a cu
 q(t) = q_k + (t − t_k) (q_k+1 − q_k) / (t_k+1 − t_k)
 ```
 
-A row before the first sample or after the last gets no value (no extrapolation), nor does a row inside a step t_k+1 − t_k longer than max(3 Δt̃, 60 s), Δt̃ the median step of the log (for a `frame` clock: longer than 3 Δt̃): a logger that stopped is not bridged. Samples whose cell holds no number are left out of that column. The rows without a value are counted by reason (before the log, after it, in a gap, without a time). The unit is the text in brackets at the end of the column's name, or a unit after its last underscore (`temperature_C` → °C). Implementation: `src/gimap/shared/quantity_log.py`, `src/gimap/features/analyze/application/series_quantity.py`.
+A row before the first sample or after the last gets no value (no extrapolation), nor does a row inside a step t_k+1 − t_k longer than max(3 Δt̃, 60 s), Δt̃ the median step of the log (for a `frame` clock: longer than 3 Δt̃): a logger that stopped is not bridged. Samples whose cell holds no number are left out of that column. The rows without a value are counted by reason (before the log, after it, in a gap, without a time). A scan file
+of the beamline (a DESY FIO file, or one scan `#S` of a SPEC file) has as its clock the first column of seconds since
+1970 (`timestamp`, `time`, `epoch` with values above 10⁸ s, or SPEC's `Epoch` plus the `#E` epoch), else such a
+column that never falls and starts at or above 0, as seconds from the start of the scan (matched like `time_s`, the
+clock offset taking up a scan started before the first frame), else a column of
+point numbers (`frame`, `point`, `pt` …; counted from 1, or from 0 and then shifted by 1) matched like `frame`. A scan
+with neither is matched by order — its point n to frame n of the listed frames — only when it has as many points as
+frames were listed; otherwise no row gets a value, and the record says how it was matched. The unit is the text in brackets at the end of the column's name, or a unit after its last underscore (`temperature_C` → °C). Implementation: `src/gimap/shared/quantity_log.py`, `src/gimap/features/analyze/application/series_quantity.py`.
 
 **Axis of the map.** A quantity whose matched values never fall (or never rise) and change at all is the axis of the map and of the trace; the map's rows keep their order and height, and their ticks name the rows' values (a row without a value has no name). A quantity that goes back and forth (heating, then cooling) cannot be the axis of a map whose rows are frames in time order: the map keeps the time (or frame) axis, and the trace is drawn against the quantity with arrows along it in the order of the frames; a click on the trace picks the frame nearest on the screen in both the quantity and the trace's value, so the heating and the cooling branch are told apart.
 

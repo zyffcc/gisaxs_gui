@@ -36,6 +36,7 @@ from .batch_geometry import FolderCalibration
 from .batch_fit import FIT_MODEL, FIT_PEAKS, FIT_WINDOW, peak_inputs
 from .geometry_checks import geometry_checks
 from .models import AnalysisRequest, FrameAnalysis
+from .peak_pixels import saturated_bins
 from .peak_window import window_curve_of
 from .ports import FigureWriter
 from .series import CorrectSeriesFrame
@@ -165,6 +166,8 @@ class FrameOutcome:
     peak_inputs: list = field(default_factory=list)
     model_curve: Optional[Curve] = None
     window_curve: Any = None
+    window_saturated: tuple = ()
+    """Where the window's curve averages saturated pixels (``peak_pixels.saturated_bins``)."""
     """The curve of the window fit (``peak_window.WindowCurve``; ``None``: the frame has none)."""
     metadata: dict = field(default_factory=dict)
     series_info: dict = field(default_factory=dict)
@@ -291,6 +294,7 @@ def run_frame_job(tools: FrameTools, job: FrameJob) -> FrameOutcome:
         outcome.model_curve = fit_input_curve(analysis)
     elif choices.fit == FIT_WINDOW and job.window_curve:
         outcome.window_curve = window_curve_of(analysis, job.window_curve)
+        outcome.window_saturated = saturated_bins(analysis, job.window_curve)
     if job.live_key:
         try:
             x, intensity, x_label = series_row(analysis, job.live_key)
@@ -298,7 +302,8 @@ def run_frame_job(tools: FrameTools, job: FrameJob) -> FrameOutcome:
             pass  # this frame lacks the live curve: the map skips it, the files are written
         else:
             # the row's name as the Series map names its rows (``series_map.row_label``)
-            label = spool_row(job.series_spool, analysis, job.live_key, row_label(analysis), metadata or None)
+            label = spool_row(job.series_spool, analysis, job.live_key, row_label(analysis, job.live_key),
+                              metadata or None)
             outcome.live_row = (x, intensity, x_label, label, (Path(analysis.path), int(analysis.frame_index)))
     outcome.seconds = time.perf_counter() - started
     return outcome

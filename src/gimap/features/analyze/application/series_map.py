@@ -21,6 +21,7 @@ from .batch_names import with_suffix
 from .incidence_record import nominal_incidence
 from .geometry_checks import check_record, conflict_lines, geometry_checks
 from .models import FrameAnalysis
+from .peak_pixels import saturated_bins
 from .ports import FRAME_OF, CurveWriter, source_name
 from .series_reproduction import series_recipe
 from .series_times import series_times
@@ -67,7 +68,7 @@ WIDTH_NOTE = (
 )
 """Said with the peak table and at the trace (``track_peak``)."""
 _FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s",
-          "incidence_deg", "file_time", "header_checks")
+          "incidence_deg", "file_time", "header_checks", "saturated")
 
 
 class RowLabel(str):
@@ -90,6 +91,8 @@ class RowLabel(str):
     header_checks: tuple = ()
     file_time: str = ""
     """When the frame's file was last written (``series_times`` uses it when it agrees with the header)."""
+    saturated: tuple = ()
+    """Where the row's curve averages saturated pixels (``peak_pixels.saturated_bins``)."""
 
     def __new__(cls, text: str = "", **facts):
         label = super().__new__(cls, text)
@@ -122,10 +125,11 @@ def series_row(analysis: FrameAnalysis, key: str) -> tuple[np.ndarray, np.ndarra
     return x, np.asarray(curve.intensity, dtype=float), label
 
 
-def row_label(analysis: FrameAnalysis) -> RowLabel:
+def row_label(analysis: FrameAnalysis, key: str = "") -> RowLabel:
     """What a frame is called as a row of the map: its file — a set of module files by its scan, without
     “_m01” —, the frame of a multi-frame source counted from 1 (“frame 4 of 12”), and how many further
-    frames were summed with it. The same words as the columns of a Batch Export's tables."""
+    frames were summed with it. The same words as the columns of a Batch Export's tables. ``key``: the map's
+    curve, whose saturated pixels the row keeps."""
     metadata = analysis.metadata or {}
     name = with_suffix(source_name(analysis.path, metadata), analysis.path, metadata,
                        getattr(analysis, "batch_suffix", ""), stem=False)
@@ -140,6 +144,7 @@ def row_label(analysis: FrameAnalysis) -> RowLabel:
         frame_time_s=_number(metadata.get("frame_time_s")),
         incidence_deg=_number(nominal_incidence(analysis)[0]) if grazing else None,
         file_time=str(metadata.get("file_time") or "") if not summed > 1 else "",
+        saturated=saturated_bins(analysis, key) if key else (),
     )
 
 
@@ -202,6 +207,7 @@ def row_facts(rows: Sequence[tuple], *, numbers: Optional[Mapping] = None, group
             frame_time_s=getattr(label, "frame_time_s", None), incidence_deg=getattr(label, "incidence_deg", None),
             file_time=str(getattr(label, "file_time", "") or ""),
             header_checks=tuple(tuple(check) for check in getattr(label, "header_checks", ())),
+            saturated=tuple(getattr(label, "saturated", ()) or ()),
         ))
     return tuple(facts)
 
@@ -356,6 +362,7 @@ def series_record(series: SeriesMap) -> dict[str, Any]:
              "sum_of": fact.group, "incomplete_sum": fact.incomplete,
              "time_s": None if times is None else times[row], "timestamp": fact.timestamp or None,
              "header_checks": check_record(fact.header_checks),
+             **({"saturated_pixels_in_curve": sum(count for _x, count in fact.saturated)} if fact.saturated else {}),
              "incidence_deg": fact.incidence_deg, "file_time": fact.file_time or None}
             for row, fact in enumerate(series.facts)
         ],

@@ -27,6 +27,8 @@ from ...application.series_depth import (
 from ...domain.depth_scan import DEEPER, NO_CHANGE, SURFACE, penetration_depth_nm
 from .series_exports import TABLE_FILTER
 from .series_log import LOG_READ
+from ..series_texts import SATURATED_RATIO, frame_runs
+from ...domain.series_map import saturated_rows
 from .series_pick import PeakWindowDialog, unit_of
 
 DEPTH_PREFIX = "depth:"
@@ -379,6 +381,12 @@ class SeriesDepthMixin:
         return _joined(text, missing, tr(EXIT_NOTE))
 
     def _series_ratio_hint(self, text: str) -> None:
+        series, lines = self._series_map, [text] if text else []
+        for name, window in (("A", getattr(self, "_series_q", None)), ("B", self._series_q_b)):
+            rows = saturated_rows(series, *window) if series is not None and window is not None else []
+            if rows:
+                lines.append(trf(SATURATED_RATIO, window=name, frames=frame_runs(series.numbers[row] for row in rows)))
+        text = "\n".join(lines)
         self.series_trace_hint.setText(text)
         self.series_trace_hint.setVisible(bool(text))
 

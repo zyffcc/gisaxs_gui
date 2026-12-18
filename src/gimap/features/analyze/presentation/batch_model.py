@@ -70,6 +70,7 @@ from ..application.peak_window import (
     clean_start,
     fit_peaks_in_window,
     window_comments,
+    with_saturation,
     window_curve_of,
     window_fit_curve,
     window_row,
@@ -338,7 +339,9 @@ class BatchModelMixin:
         if outcome.window_curve is None:
             reason = NO_WINDOW_CURVE.format(curve=setup.curve_title or setup.curve)
         else:
-            result = fit_peaks_in_window(outcome.window_curve, setup, start=run.starts.for_key(WINDOW_KEY))
+            result = with_saturation(fit_peaks_in_window(outcome.window_curve, setup,
+                                                         start=run.starts.for_key(WINDOW_KEY)),
+                                     getattr(outcome, "window_saturated", ()), outcome.window_curve.q)
             begin = clean_start(result)
             if begin is not None:  # the next frame starts from the last clean fit (``clean``)
                 run.starts.remember(WINDOW_KEY, begin)

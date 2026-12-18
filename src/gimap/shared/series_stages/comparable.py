@@ -59,6 +59,12 @@ PASSES = 3
 """The search for odd frames is repeated at most this often, each time without the odd frames found."""
 ROBUST = 1.4826
 """Median of |x| → standard deviation for normally distributed x."""
+DIM_SHARE = 0.05
+"""A frame, or a run of frames, darker than this share of the series' median intensity …"""
+DIM_STEP = 5.0
+"""… and this many times darker (its median frame) than the frames on either side of it had no beam (a shutter
+closed, a beam partly or wholly lost): a sample that grows from nothing brightens by small steps and is not caught."""
+DIM_REASON = "{percent} % of the series' median intensity: probably no beam (shutter closed or beam lost)"
 
 
 @dataclass(frozen=True)
@@ -85,9 +91,13 @@ class OddFrame:
     """Where it differs most (the median q of its largest differences)."""
     narrow: bool
     """The difference sits in a few bins: probably the detector, not the sample."""
+    dim: Optional[float] = None
+    """Its intensity as a share of the series' median, when it is odd for having nearly none (``dim_frames``)."""
 
     @property
     def reason(self) -> str:
+        if self.dim is not None:
+            return DIM_REASON.format(percent=dim_percent(self.dim))
         if self.q is None:
             return "no finite positive intensity in the compared range"
         if self.narrow:
@@ -210,6 +220,63 @@ def odd_frames(data: Comparable, *, ratio: float = ODD_RATIO, floor: float = ODD
             run = _odd_run(data.x[start:end], data.q, ratio, floor, neighbours, spike, roundoff)
             found.extend(replace(frame, row=int(start + frame.row)) for frame in run)
     return tuple(sorted(found, key=lambda frame: frame.row))
+
+
+def dim_percent(share: float) -> str:
+    """``0.004`` → ``0.4``: the share of a dim frame in per cent, two digits."""
+    return f"{100.0 * share:.2g}"
+
+
+def dim_frames(image, scale=None, *, share: float = DIM_SHARE, step: float = DIM_STEP) -> tuple[OddFrame, ...]:
+    """Frames with nearly no intensity: the mean of a row (``image``: rows × bins, NaN where none), times ``scale``
+    of the row (1 / exposure when the rows' exposures differ and are not divided out; NaN: not known, the row not
+    tested), below ``share`` of the median of the rows, in a run of such rows each frame beside which is at least
+    ``step`` times brighter than the run's median frame (a frame half lit as the shutter closes does not hide the
+    dark ones after it). Rows without a positive value (a blank frame: a missing or empty file) are left to
+    ``odd_frames``."""
+    image = np.asarray(image, dtype=float)
+    finite = np.isfinite(image)
+    counted = finite.sum(axis=1)
+    total = np.where(finite, image, 0.0).sum(axis=1)
+    bright = np.full(image.shape[0], np.nan)
+    np.divide(total, counted, out=bright, where=counted > 0)
+    if scale is not None:
+        bright = bright * np.asarray(scale, dtype=float)
+    known = np.isfinite(bright) & (finite & (image > 0)).any(axis=1)
+    if known.sum() < 3:
+        return ()
+    middle = float(np.median(bright[known]))
+    if not middle > 0:  # (a map with a background taken off: no level to compare with)
+        return ()
+    low = known & (bright < share * middle)
+    found = []
+    rows = np.flatnonzero(known)
+    index = 0
+    while index < rows.size:
+        if not low[rows[index]]:
+            index += 1
+            continue
+        end = index
+        while end + 1 < rows.size and low[rows[end + 1]]:
+            end += 1
+        run = rows[index:end + 1]
+        top = max(float(np.median(bright[run])), 0.0)
+        sides = [bright[rows[side]] for side in (index - 1, end + 1) if 0 <= side < rows.size]
+        if sides and all(value > 0 and value >= step * top for value in sides):
+            found.extend(OddFrame(int(row), None, None, False, dim=float(max(bright[row], 0.0) / middle))
+                         for row in run)
+        index = end + 1
+    return tuple(found)
+
+
+def with_dim(odd, image, scale=None, *, shape_too: bool = False) -> tuple[OddFrame, ...]:
+    """``odd`` (``odd_frames``) and the frames with nearly no intensity of ``image`` (its compared bins), one per
+    row, in row order; a dim frame keeps that reason (the clearer one). ``shape_too``: only frames already odd for
+    their shape are named dim (without exposure times a dimmer copy of the same curve may be a shorter exposure or an
+    attenuator, not a lost beam)."""
+    found = {frame.row: frame for frame in odd}
+    found.update((frame.row, frame) for frame in dim_frames(image, scale) if not shape_too or frame.row in found)
+    return tuple(found[row] for row in sorted(found))
 
 
 def _odd_run(x, q, ratio, floor, neighbours, spike, roundoff):

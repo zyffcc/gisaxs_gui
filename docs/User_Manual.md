@@ -2185,6 +2185,12 @@ amorphous curve. When no peak stands above 3 × its error, Xc is close to 0 and 
 detected (Xc < … at 95 %)*. Under a Gaussian halo a peak is at most 0.6 × **At least** wide; for broader peaks
 (a π-stacking peak of a poorly ordered polymer), raise **At least**.
 
+When saturated pixels lie under a peak (pixels at the counter's full scale, or at the upper limit of **Valid raw
+intensity** when one is set), its note says how many: its height and area are then too small and its FWHM too wide,
+so L is too small, and with a halo Xc is too small. Measure that peak again with a shorter exposure or an attenuator:
+excluding the pixels removes the clipped points but does not restore the peak. A frame without a known full scale
+(a sum, a floating-point frame) is not checked.
+
 **Save Table…** writes the peaks as CSV with a JSON record beside it (the window, the model, the source).
 **Use in Batch Export** keeps the set-up for **Batch Export ▸ Fitting ▸ Peaks in a window** (section 5.7), which
 fits it in every frame. The model and the formulas are in
@@ -2678,7 +2684,9 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    data, has no value, and the plot says so.
    **Window…** takes both edges in the units shown. Include one peak and some background on either
    side throughout the series. A row needs at least five finite points and some intensity above the
-   straight background; the title counts the rows with a result.
+   straight background; the title counts the rows with a result. When frames have saturated pixels inside the
+   window, a line under the plot names them: their height, area and mean intensity are too small there, their width
+   too large (for **Ratio of two peak areas**, in either window: the ratio of those frames is not to be trusted).
 5. **Export ▾** (once a map is built): **Map as CSV Table…**, **Map as Figure…**, **Stages as
    Table…**, **Selected Frame's Curve as Figure… / as Table…**, **Trace as Figure… / Trace as
    Table…** (the value of the lower plot for every frame), **Map and Trace as Figure…** (one figure: the run along
@@ -2787,7 +2795,12 @@ the series — horizontal cut: rows 202–206, the Yoneda band of this frame, fo
   humidity — and offers each of its columns of numbers under **Frame axis**; the first is chosen. The file is a CSV
   table with a clock column — ISO times (`utc`, `time`, `timestamp`, `datetime` or `date`), seconds from the map's
   first row (`time_s` or `elapsed_s`), or frame numbers (`frame`) — and columns of numbers, the unit in brackets in
-  the column name (`temperature (°C)`) or after its last underscore (`temperature_C`). Each frame takes the linear
+  the column name (`temperature (°C)`) or after its last underscore (`temperature_C`). A scan file of the beamline
+  is read too: a DESY `.fio` file, or a SPEC file, where a list asks which scan (`#S`) the run is, the one with as many
+  points as frames listed chosen beforehand. Its clock is a column of seconds since 1970 (`timestamp`, or SPEC's `Epoch`), else a
+  column of seconds from the start of the scan, else a column of point numbers; a scan without either is matched by order, point n to frame n, only when it has as many
+  points as the series lists frames, and the line beside the button says so otherwise. Its counters (ion chambers,
+  the ring current) are offered like any other quantity. Each frame takes the linear
   interpolation of the two samples around its time; a frame before or after the log, or in a pause of the logger
   longer than three usual steps and 60 s, gets no value and no point. The line beside the button says how many
   frames got a value and why the others did not; when none did, check **Log clock − detector clock** (the log's
@@ -4291,6 +4304,13 @@ series (islands, coalescence, film) are a different thing, described in chapter 
    A frame with no finite positive intensity at any compared point is marked odd, even in a run of empty frames.
    Neighbour checks stop at such gaps. The frame keeps its place in the table with no component scores. Check the selected range and the original curve.
    Compare uses the last available non-odd frames for the end state. If none remain, it stops.
+   So is a frame, or a run of frames, with nearly no intensity — below 5 % of the series' median and five times darker
+   than the frames on either side — whose reason says *probably no beam (shutter closed or beam lost)*. A thicker
+   attenuator put in during the run dims frames the same way while the map is not normalised. In Series,
+   frames of different exposure times are compared per second when the map is not divided by them; In-situ series
+   takes the curves as they are, so divide curves of different exposures by their exposure first. Compare names this
+   reason only for a frame whose shape differs as well: a dimmer copy of the same curve may be a shorter exposure or
+   an attenuator.
 2. Odd frames first: a frame that differs from both the 3 frames before and the 3 after it by far more than the
    change from frame to frame. The difference can span the whole curve, or only a few points (about 1 %) where the
    frame differs from both sides in the same direction, such as a few hot detector columns in one frame. A real

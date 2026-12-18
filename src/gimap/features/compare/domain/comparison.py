@@ -29,6 +29,7 @@ from src.gimap.shared.series_stages import (
     odd_frames,
     principal,
     progress,
+    with_dim,
 )
 
 from src.gimap.shared.series_stages.comparable import BATCH_LOG_ROUNDOFF, SINGLE_LOG_ROUNDOFF
@@ -259,7 +260,8 @@ def compare(series: Sequence[SeriesData], *, q_range: Optional[Sequence[float]] 
     odd_by_series, kept = [], []
     for index in range(len(series)):
         rows = slice(int(cuts[index]), int(cuts[index + 1]))
-        found: tuple[OddFrame, ...] = odd_frames(_block(data, rows, series[index]))
+        found: tuple[OddFrame, ...] = with_dim(odd_frames(_block(data, rows, series[index])),
+                                               np.asarray(images[index], dtype=float)[:, data.columns], shape_too=True)
         odd_by_series.append(found)
         bad = {frame.row for frame in found}
         if len(bad) == series[index].rows:

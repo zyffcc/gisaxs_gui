@@ -34,7 +34,22 @@ METHOD = (
 def stages_of(series: SeriesMap, x_range: Optional[Sequence[float]] = None) -> SeriesStages:
     """Raises ``ValueError`` for fewer than ``STAGES_LEAST_FRAMES`` frames or too little common x range.
     ``x_range``: compare only this part of the map's x (``None``: all of it)."""
-    return find_stages(series.x, series.image, q_range=x_range)
+    return find_stages(series.x, series.image, q_range=x_range, scale=exposure_scale(series))
+
+
+def exposure_scale(series: SeriesMap) -> Optional[np.ndarray]:
+    """1 / exposure of every row when the rows' exposures differ and the map's intensities are not divided by them
+    (a frame of 0.1 s beside frames of 1 s is not dark for lack of beam); ``None`` otherwise."""
+    settings = series.built_with.get("settings") or {}
+    normalisation = (settings.get("corrections") or {}).get("normalisation") or {}
+    if normalisation.get("exposure", "off") != "off" or len(series.facts) != series.rows:
+        return None
+    exposures = np.array([fact.exposure_s if fact.exposure_s else np.nan for fact in series.facts], dtype=float)
+    exposures[~(exposures > 0)] = np.nan
+    known = exposures[np.isfinite(exposures)]
+    if known.size == 0 or np.ptp(known) <= 0.01 * known.max():
+        return None
+    return 1.0 / exposures  # (NaN: a frame of unknown exposure among different ones, not tested)
 
 
 def stage_summary(stages: SeriesStages, series: Optional[SeriesMap] = None) -> str:
@@ -63,7 +78,7 @@ def change_words(change, axis: str = "q") -> str:
 
 def odd_words(frame, axis: str = "q") -> str:
     """Why a frame is odd, on the map's own x (``OddFrame.reason`` says q)."""
-    if frame.q is None:
+    if frame.q is None or getattr(frame, "dim", None) is not None:
         return frame.reason
     if frame.narrow:
         return f"differs only near {axis} {frame.q:.4g}: probably the detector, not the sample"
@@ -93,7 +108,9 @@ def stages_record(series: SeriesMap, stages: SeriesStages) -> dict:
         ],
         "changes": [change_words(change, axis) for change in stages.stage_changes()],
         "odd_frames": [{"frame": number(frame.row), "file": series.labels[frame.row], "why": odd_words(frame, axis),
-                        "detector": frame.narrow} for frame in stages.odd],
+                        "detector": frame.narrow,
+                        **({"share_of_median_intensity": round(frame.dim, 6)} if frame.dim is not None else {})}
+                       for frame in stages.odd],
         "components_explained": [round(float(value), 5) for value in stages.explained[: stages.scores.shape[1]]],
         "half_of_the_change_by_frame": None if stages.half_row is None else number(stages.half_row),
         "ninety_percent_by_frame": None if stages.ninety_row is None else number(stages.ninety_row),

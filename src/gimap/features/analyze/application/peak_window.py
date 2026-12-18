@@ -9,7 +9,7 @@ that can be fitted, the starting peaks found in a window, and the table and reco
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
@@ -52,6 +52,9 @@ HALO_MIN_FWHM = 0.25
 HALO_WORDS = {HALO_NONE: "none", HALO_GAUSSIAN: "broad Gaussian", HALO_REFERENCE: "measured amorphous curve, scaled"}
 SHAPE_WORDS = {"gaussian": "Gaussian", "lorentzian": "Lorentzian", "pseudo_voigt": "pseudo-Voigt"}
 NO_CURVES = "This frame has no I(q) curve to fit."
+SATURATED_PEAK = ("{n} saturated pixels lie under it: its height and area are too small and its FWHM too wide (L too "
+                  "small); measure it with a shorter exposure or an attenuator")
+XC_SATURATED = "Xc too small: the top of a peak is saturated"
 XC_MEANING = "1D, from this curve's window, not corrected for orientation: compare only curves measured and cut alike"
 
 
@@ -256,6 +259,8 @@ class PeakRow:
     """With a footprint: the sizes for the footprint 10 % shorter and longer (and this one), lowest and highest."""
     broadening: float = 0.0
     """The FWHM the footprint and the instrument add at this peak (Å⁻¹, as a Gaussian); 0 without a footprint."""
+    saturated: int = 0
+    """Saturated pixels within its FWHM (``with_saturation``)."""
 
 
 
@@ -397,6 +402,31 @@ TABLE_COLUMNS = ("peak", "q (1/A)", "q err (1/A)", "d (A)", "d err (A)", "FWHM (
                  "area err", "area in window", "height", "L (nm)", "L err (nm)", "L is", "note")
 
 
+def with_saturation(result: Optional["WindowResult"], bins, q) -> Optional["WindowResult"]:
+    """``result`` with a note on every peak that has saturated pixels within half its FWHM on the detector (its own
+    width and the footprint's, as fitted) and half a step of the curve ``q`` — ``bins``: ``peak_pixels.saturated_bins``
+    of the curve fitted."""
+    if result is None or not bins or not result.rows:
+        return result
+    where = np.array([position for position, _count in bins], dtype=float)
+    pixels = np.array([count for _position, count in bins], dtype=int)
+    steps = np.diff(np.sort(np.asarray(q, dtype=float)))
+    half_step = 0.5 * float(np.median(steps[steps > 0])) if np.any(steps > 0) else 0.0
+    rows = []
+    for row in result.rows:
+        width = math.hypot(row.fwhm, row.broadening) if math.isfinite(row.fwhm) and row.fwhm > 0 else 0.0
+        half = 0.5 * width
+        count = int(pixels[np.abs(where - row.q) <= half + half_step].sum()) if math.isfinite(row.q) else 0
+        note = SATURATED_PEAK.format(n=count) if count else ""
+        rows.append(replace(row, note="; ".join(part for part in (row.note, note) if part), saturated=count))
+    return replace(result, rows=tuple(rows))
+
+
+def saturated_pixels(result: Optional["WindowResult"]) -> int:
+    """Saturated pixels under the peaks of a fit (``with_saturation``)."""
+    return sum(row.saturated for row in result.rows) if result is not None else 0
+
+
 def table_rows(result: WindowResult) -> list[list[Any]]:
     """One row per peak (``TABLE_COLUMNS``); NaN or None: no value."""
     rows = []
@@ -509,6 +539,8 @@ def window_row(label: str, setup: WindowSetup, result: Optional[WindowResult], r
             notes.append(f"peak {number} L: {peak.size_note}")
     if ok and result.footprint_note:
         notes.append(result.footprint_note)
+    if ok and setup.halo != HALO_NONE and saturated_pixels(result):
+        notes.append(XC_SATURATED)
     if ok and result.structure.ok:
         notes.append(structure_text(result.structure) + (f" ({IN_PLANE})" if result.lateral else ""))
     row["eta"] = fit.eta if ok and setup.profile == PSEUDO_VOIGT else nan

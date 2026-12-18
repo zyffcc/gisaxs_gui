@@ -75,6 +75,27 @@ TRACE_INTENSITY = "Fixed window · Mean I at {axis} = {centre} ± {half}"
 TRACE_PEAK = "Peak in {low}–{high} · {n}/{total} frames"
 TRACE_PEAK_LATE = "Peak in {low}–{high}, where the last frames change most · {n}/{total} frames"
 """The trace's title while the window is the default one (not chosen): it may hold the peak of late frames only."""
+SATURATED_TRACE = ("{n} frames ({frames}) have saturated pixels in this window: their peak height, area and mean "
+                   "intensity are too small, their width too large.")
+SATURATED_TRACE_ONE = ("Frame {frames} has saturated pixels in this window: its peak height, area and mean intensity "
+                       "are too small, its width too large.")
+SATURATED_RATIO = "Frames {frames} have saturated pixels in window {window}: the ratio there is not to be trusted."
+"""The ratio of two windows (``series_depth``): a clipped peak A makes A / B too small and can fake a trend."""
+"""Said under the trace of a window whose frames average saturated pixels (``RowFacts.saturated``)."""
+
+
+def frame_runs(numbers) -> str:
+    """12, 13, 14, 20 → “12–14, 20”."""
+    numbers = sorted({int(number) for number in numbers})
+    runs, start = [], None
+    for index, number in enumerate(numbers):
+        start = number if start is None else start
+        if index + 1 == len(numbers) or numbers[index + 1] != number + 1:
+            runs.append(str(number) if start == number else f"{start}–{number}")
+            start = None
+    return ", ".join(runs)
+
+
 PEAK_WINDOW_DEFAULT = ("The peak window is where the last frames change most. A peak that moves: set a window over "
                        "its whole path (Window… or drag on the map), with one peak and background on both sides.")
 TRACE_NEAREST = "I at {axis} = {x} (the point nearest to the window)"

@@ -270,7 +270,19 @@ SERIES_MAP_ZH = {
     "Logged quantity": "记录的物理量",
     "Log File…": "日志文件…",
     "Logged Quantity of the Run": "运行中记录的物理量",
-    "Logs (*.csv *.txt *.dat)": "日志 (*.csv *.txt *.dat)",
+    "Logs (*.csv *.txt *.dat *.fio *.spec)": "日志 (*.csv *.txt *.dat *.fio *.spec)",
+    "{n} frames ({frames}) have saturated pixels in this window: their peak height, area and mean intensity are too "
+    "small, their width too large.": "有 {n} 帧（{frames}）在此窗口内有饱和像素：这些帧的峰高、面积和平均强度偏小，宽度偏大。",
+    "Frame {frames} has saturated pixels in this window: its peak height, area and mean intensity are too small, its "
+    "width too large.": "第 {frames} 帧在此窗口内有饱和像素：它的峰高、面积和平均强度偏小，宽度偏大。",
+    "Frames {frames} have saturated pixels in window {window}: the ratio there is not to be trusted.":
+        "第 {frames} 帧在窗口 {window} 内有饱和像素：这些帧的比值不可信。",
+    "Scan of {name}": "{name} 中的扫描",
+    "#S {number} · {command} · {points} points": "#S {number} · {command} · {points} 个点",
+    "Which scan is this run? ({frames} frames listed)": "这次测量是哪一个扫描？（列出了 {frames} 帧）",
+    "it has no clock and {rows} rows for {frames} frames: its rows are taken as frames in their order only when the "
+    "counts agree":
+        "它没有时间列，有 {rows} 行，而帧有 {frames} 帧：只有行数与帧数相同时，才按顺序把第 n 行当作第 n 帧",
     "No log file": "没有日志文件",
     "{name}: {names}. Choose one under Frame axis.": "{name}：{names}。在“帧轴”中选择其一。",
     "{column} from {name}: {n} of {total} frames": "{name} 中的 {column}：{total} 帧中的 {n} 帧",

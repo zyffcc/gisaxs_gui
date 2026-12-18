@@ -19,8 +19,10 @@ from src.gimap.app.presentation.i18n import apply_to, current_language, language
 
 from ...application import PeakTrack, track_peak
 from ...application.series_stages import STAGES_LEAST_FRAMES
+from ...domain.series_map import saturated_rows
 from ..series_texts import (
-    FRAME_NAME, PEAK_LABELS, PEAK_NAMES, PEAK_WINDOW_DEFAULT, READOUT, TRACE_INTENSITY, TRACE_NEAREST, TRACE_NO_POINT,
+    FRAME_NAME, PEAK_LABELS, PEAK_NAMES, PEAK_WINDOW_DEFAULT, READOUT, SATURATED_TRACE, SATURATED_TRACE_ONE,
+    frame_runs, TRACE_INTENSITY, TRACE_NEAREST, TRACE_NO_POINT,
     TRACE_PEAK, TRACE_PEAK_LATE, TRACE_WORDS, frame_title, row_fact, sum_note,
 )
 from ..views.series_view import CHANGE_EMPTY, CHANGE_FEW, PeakWindowView
@@ -261,8 +263,14 @@ class SeriesPickMixin:
         kind = self.series_trace_combo.currentData() or "intensity"
         self.series_peak_window_button.setVisible(kind in PEAK_NAMES)
         default = kind in PEAK_NAMES and not getattr(self, "_series_q_chosen", False)
-        self.series_trace_hint.setText(tr(PEAK_WINDOW_DEFAULT) if default else "")
-        self.series_trace_hint.setVisible(default)
+        lines = [tr(PEAK_WINDOW_DEFAULT)] if default else []
+        saturated = saturated_rows(series, low, high) if kind in PEAK_NAMES or kind == "intensity" else []
+        if saturated:
+            numbers = series.numbers
+            lines.append(trf(SATURATED_TRACE if len(saturated) > 1 else SATURATED_TRACE_ONE, n=len(saturated),
+                             frames=frame_runs(numbers[row] for row in saturated)))
+        self.series_trace_hint.setText("\n".join(lines))
+        self.series_trace_hint.setVisible(bool(lines))
         self.series_trace_plot.title_label.setToolTip("")  # (the change and the timeline say what they are)
         self.series_trace_plot.more_button.setToolTip(tr("Log axes and trace exports"))
         if kind in TIMELINE_KINDS and self._draw_timeline_trace(kind):

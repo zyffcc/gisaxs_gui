@@ -20,7 +20,7 @@ from typing import Optional, Sequence
 
 import numpy as np
 
-from .comparable import Comparable, OddFrame, comparable, odd_frames, principal
+from .comparable import Comparable, OddFrame, comparable, odd_frames, principal, with_dim
 
 MOST = 8
 """Most stages offered."""
@@ -253,14 +253,15 @@ def progress(values, rows) -> tuple[Optional[int], Optional[int]]:
 
 def find_stages(q, image, *, q_range: Optional[Sequence[float]] = None, shape_only: bool = True,
                 most: int = MOST, shortest: int = SHORTEST, gain: float = GAIN,
-                data: Optional[Comparable] = None) -> SeriesStages:
-    """Odd frames, main components, stages (1 … ``most``) and what changes, for a series of curves."""
+                data: Optional[Comparable] = None, scale=None) -> SeriesStages:
+    """Odd frames, main components, stages (1 … ``most``) and what changes, for a series of curves. ``scale``: a
+    factor per row for the intensity frames with nearly none are found by (``dim_frames``; 1 / exposure)."""
     image = np.asarray(image)
     if image.shape[0] < 3:
         raise ValueError("At least three frames are needed to find stages.")
     data = data or comparable(q, image, q_range=q_range, shape_only=shape_only)
     image = np.asarray(image, dtype=float)
-    odd: tuple[OddFrame, ...] = odd_frames(data)
+    odd: tuple[OddFrame, ...] = with_dim(odd_frames(data), image[:, data.columns], scale)
     odd_rows = {frame.row for frame in odd}
     kept = np.array([row for row in range(image.shape[0]) if row not in odd_rows], dtype=int)
     if kept.size < 3:

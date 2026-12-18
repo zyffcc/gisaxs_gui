@@ -283,6 +283,8 @@ COMPARE_ZH = {
     "Fewer than two curve files ({suffixes}) in {folder}.": "{folder} 中的曲线文件（{suffixes}）不足两个。",
     "Add a series first.": "请先添加一个序列。",
     "no finite positive intensity in the compared range": "比较范围内没有有限的正强度值",
+    "{percent} % of the series' median intensity: probably no beam (shutter closed or beam lost)":
+        "只有整个序列强度中位数的 {percent} %：很可能没有光束（快门关闭或束流中断）",
     "{name} has no data with positive intensity in this range. Widen it or check the missing channels.":
         "{name} 在此范围内没有有效的正强度数据。请扩大范围或检查缺失通道。",
     "{n} points excluded for insufficient shared data. Check gaps before comparing peaks.":

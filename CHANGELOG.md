@@ -98,6 +98,18 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   profile, the dialog opens with the distance and the beam centre a frame's header states, and says so under the
   fields; a distance or a centre the file does not state is called a placeholder in orange (1000 mm, the middle of
   the frame), with what to do (User Manual 4.2).
+- **A frame without beam is an odd frame.** A frame, or a run of frames, below 5 % of the series' median intensity
+  and five times darker than the frames on either side — a closed shutter, a lost beam — is marked odd in Series
+  and In-situ series whatever its shape (in Compare, when its shape differs too), and left out of stages and end
+  states; its reason gives its share of the median. Series compares frames of different exposure times per second (User Manual 7.1; *Physics and Methods*
+  11.5).
+- **A beamline scan file can be the log of a run.** **Log File…** in the Series options also reads a DESY `.fio`
+  file or a SPEC file (choosing the scan in a list), with its clock column, its point numbers, or — when it has as many
+  points as there are frames — the order of its points; counters such as the ion chambers and the ring current are
+  offered like any logged quantity (User Manual 5.6; *Physics and Methods* 11.15).
+- **A peak with saturated pixels under it says so.** Fit Peaks in a Window, its batch fit and the peak traces of
+  Series say how many saturated pixels lie under a peak, or which frames have them in the window, since its height
+  and area are then too small and its width too large (User Manual 5.4, 5.6; *Physics and Methods* 7.14).
 - **Batch Export waits for αi.** While the GISAXS or GIWAXS frame on screen is a 0° preview, Batch Export and Send
   Series to Fitting say that αi is missing and put the cursor in the αi field; the dialog opens once the angle is
   entered. `README.txt` of a batch gives the geometry of the first frame with αi and where it came from, and the

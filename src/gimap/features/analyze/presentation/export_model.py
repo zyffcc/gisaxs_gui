@@ -115,7 +115,7 @@ class ExportModelMixin:
     def series_row_of(self, analysis: FrameAnalysis, key: str) -> tuple:
         """The same row of a frame already analysed (the one on screen): nothing is read again."""
         x, intensity, x_label = series_row(analysis, key)
-        label = spool_row(self.series_spool, analysis, key, row_label(analysis))
+        label = spool_row(self.series_spool, analysis, key, row_label(analysis, key))
         return x, intensity, x_label, label, (Path(analysis.path), int(analysis.frame_index))
 
     def cake(self, analysis: FrameAnalysis):

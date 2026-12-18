@@ -60,6 +60,8 @@ class RowFacts:
     file_time: str = ""
     """When the frame's file was last written (ISO, local time), or empty."""
     header_checks: tuple = ()
+    saturated: tuple = ()
+    """``(x, pixels)`` of the bins of the row's curve that average saturated pixels (x on the map's axis)."""
 
     @property
     def incomplete(self) -> bool:
@@ -227,6 +229,15 @@ class PeakTrack:
 
     def table(self) -> list[tuple[str, np.ndarray]]:
         return [("position", self.position), ("fwhm", self.fwhm), ("area", self.area), ("height", self.height)]
+
+
+def saturated_rows(series: SeriesMap, low: float, high: float) -> list[int]:
+    """The rows whose curve averages saturated pixels inside ``[low, high]`` (``RowFacts.saturated``)."""
+    low, high = sorted((float(low), float(high)))
+    folded = not np.any(np.asarray(series.x, dtype=float) < 0)  # (a half drawn on |x|: either side's pixels)
+    return [row for row, fact in enumerate(series.facts)
+            if any(low <= (abs(x) if folded else x) <= high and count > 0
+                   for x, count in getattr(fact, "saturated", ()) or ())]
 
 
 def track_peak(series: SeriesMap, low: float, high: float) -> PeakTrack:
