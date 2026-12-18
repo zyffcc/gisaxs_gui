@@ -155,6 +155,8 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
 - **A frame that reaches atomic spacings is GIWAXS.** Auto takes a frame as GIWAXS when the detector reaches beyond
   2θ = 20° or beyond q = 1.5 Å⁻¹, so a wide-angle set-up at a short wavelength is no longer taken for GISAXS
   (User Manual 5; *Physics and Methods* 2.4).
+- **GIMaP closes cleanly.** Closing it no longer ends, now and then, in a crash report of the system ("quit
+  unexpectedly" on macOS).
 - **Fixes.** Run Automatic Analysis leaves I(χ) on the ring its report leads with, not the last one fitted; Try on
   This Frame in Batch Export fits the ring on screen; the Series trace window nobody chose is found on the whole map
   when a batch ends; a q typed for the ring in Cuts takes effect without Enter; a calibration given for another

@@ -55,6 +55,8 @@
 - `settings_dialog.py` + `views/settings_dialog_view.py`：Appearance / Analyze / Data 三页，外加 feature 提供的页（如 Assistant），改动立即生效。
 - `app_dialogs.py`：shell 用的文件选择与提示框（`QFileDialog` / `QMessageBox` 只允许出现在 presentation）。
 - `task_runner.py`：`TaskRunner`，线程池上的后台任务，同一 key 只保留最新结果。
+- `qt_exit.py`：`release_qt_objects()`，事件循环结束后把 Python 拥有、没有父对象的 QObject 交给 Qt：PyQt 自己的退出钩子
+  逐个删除它们时会改动正在遍历的包装表，约十次退出崩溃一次。
 - `stage_text.py`：阶段与奇异帧的界面文字（Analyze ▸ Series、Fitting ▸ In-situ series、Compare 共用）；`recent_items.py`：最近文件的显示名。
 - `layout_metrics.py`：一套逻辑像素尺寸 `LAYOUT` 与窗口放置函数。
 - `views/main_window_view.py`：页面栈（各 feature 的 host）与菜单栏（每个页面有自己的状态行）；`app/window_view.py` 装配 Fitting

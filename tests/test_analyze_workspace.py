@@ -513,6 +513,9 @@ def main():
     app.processEvents()
     del window
     gc.collect()
+    from src.gimap.app.presentation.qt_exit import release_qt_objects
+
+    release_qt_objects()  # as GIMaP does after its event loop: PyQt's exit hook then deletes nothing
 
 
 if __name__ == "__main__":

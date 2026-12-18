@@ -33,6 +33,7 @@ from src.gimap.app.presentation.assets import app_icon
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.layout_metrics import LAYOUT, fit_to_screen, move_window_to_cursor_screen
+from src.gimap.app.presentation.qt_exit import release_qt_objects
 from src.gimap.app.presentation.theme.appearance import Appearance
 from src.gimap.app.runtime import ApplicationRuntime
 from src.gimap.app.window_view import ApplicationWindowView
@@ -341,4 +342,7 @@ def run_window(app, options, *, splash=None, instance=None, data_dir=None, read_
 
     QTimer.singleShot(0, after_start)
     logger.info("Window shown")
-    return app.exec_()
+    try:
+        return app.exec_()
+    finally:
+        release_qt_objects()  # (PyQt's exit hook would delete them one by one: a crash at exit now and then)

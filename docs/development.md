@@ -138,6 +138,11 @@ Arial, Segoe UI and Microsoft YaHei fonts from the system font folder and select
   `WORKER_STACK_BYTES` (`src/gimap/app/presentation/task_runner.py`: 16 MB on macOS, the system's own size
   elsewhere). Any other `QThread` or `QThreadPool` that computes calls `setStackSize(WORKER_STACK_BYTES)`
   before it starts; `tests/test_task_runner_stack.py` and `tests/test_tool_threads_stack.py` check this.
+- PyQt5's exit hook deletes every QObject that Python owns and that has no parent while it walks its table of
+  wrappers; one whose deletion takes wrapped children with it crashed the exit (`sip_api_get_address` in
+  `cleanup_qobject`, about one run in ten). `run_window` (`src/gimap/app/window.py`) calls `release_qt_objects()`
+  (`src/gimap/app/presentation/qt_exit.py`) after the event loop; a script that builds the window and exits
+  without `app.exec_()` calls it too.
 - Do not set `OPENBLAS_NUM_THREADS` or `OMP_NUM_THREADS` to make a run pass: single-threaded BLAS hides
   that crash. Under heavy parallel load the timing tests can fail; run fewer test processes at once.
 
