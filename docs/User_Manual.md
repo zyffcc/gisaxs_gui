@@ -1791,6 +1791,7 @@ Choose a tool under **User mask**. **Exclude pixels** adds the selected area to 
 
 | To select | What to do |
 |---|---|
+| The beam stop and its holder | Choose **Find beam stop** (the first tool) and press **Preview mask**. GIMaP traces the dark area at the beam centre with a 2 px margin and shows it in red (in GISAXS and GIWAXS only above the sample horizon); **Darker than** shows the threshold it used, in the frame's units. Check the red area and press **Apply mask edit**: the stop becomes one polygon in the list, the same pixels in every frame. If the area is too large (the status line says so above 15 % of the detector) or too small, change **Darker than** and preview again; empty the field (it then reads **Suggested**) to find the threshold anew. A holder that crosses a module gap or fades into a weak far field ends there: add the rest with **Polygon**. |
 | Rectangle or ellipse | Press **Draw** and click opposite corners of its bounding box. |
 | Polygon | Press **Draw** and click the vertices. Double-click or press `Enter` to close, `Backspace` to remove a vertex, or `Esc` to cancel. |
 | Circle or annulus | Press **Draw** and click the centre. For a circle, click the rim. For an annulus, click the inner rim, then the outer rim. |

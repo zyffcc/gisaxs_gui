@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 from PyQt5.QtCore import QSignalBlocker
+from PyQt5.QtWidgets import QLineEdit
 
 from src.gimap.app.presentation.components import MASK_PURPOSE
 from src.gimap.app.presentation.i18n import tr, trf
@@ -41,8 +42,9 @@ class MaskToolsMixin(MaskFilesMixin):
         self.mask_apply.clicked.connect(self._apply_mask_edit)
         self.mask_cancel.clicked.connect(self._cancel_mask_preview)
         self.view_combo.activated.connect(self._mask_inputs_changed)
-        for _name, spin, _kinds in self.mask_fields:
-            spin.valueChanged.connect(self._mask_inputs_changed)
+        for _name, field, _kinds in self.mask_fields:
+            changed = field.textEdited if isinstance(field, QLineEdit) else field.valueChanged
+            changed.connect(self._mask_inputs_changed)
         self.mask_relative.toggled.connect(self._mask_inputs_changed)
         self.mask_mode.currentIndexChanged.connect(self._mask_inputs_changed)
         self.mask_remove_button.clicked.connect(self._remove_mask)
@@ -109,6 +111,9 @@ class MaskToolsMixin(MaskFilesMixin):
 
     def _preview_rule(self) -> None:
         kind = self.mask_tool.currentData()
+        if kind == "beam_stop":
+            self._find_beam_stop()
+            return
         try:
             if kind == "q_annulus":
                 limits = (self.mask_q_min.value(), self.mask_q_max.value())
@@ -124,6 +129,57 @@ class MaskToolsMixin(MaskFilesMixin):
             self._preview_edit(edit)
         except ValueError as exc:
             self._status(message_text(exc), "warning")
+
+    def _find_beam_stop(self) -> None:
+        """Trace the beam stop's shadow in a background task and preview it as a polygon edit."""
+        self._cancel_mask_preview()
+        state = self.view_model.state
+        analysis, corrections = state.analysis, state.corrections
+        if analysis is None:
+            self._status(tr("Open a frame first."), "warning")
+            return
+        if self._center_analysis_pending:
+            self._status(tr("Wait for the current frame analysis."), "warning")
+            return
+        text = self.mask_stop_level.text().strip()
+        try:
+            entered = float(text) if text else None  # empty reads "Suggested"
+            if entered is not None and not np.isfinite(entered):
+                raise ValueError(text)
+        except ValueError:
+            self._status(tr("Enter a number for Darker than, or leave it empty for the suggested threshold."),
+                         "warning")
+            return
+        self.mask_preview_label.setText(tr("Looking for the beam stop…"))
+        self.mask_preview_label.show()
+        self.mask_cancel.show()
+
+        def found(result):
+            level, stop = result
+            if state.analysis is not analysis or state.corrections != corrections:
+                self._cancel_mask_preview()
+                return
+            if stop.reason:
+                self._cancel_mask_preview()
+                self._status(tr(stop.reason), "warning")
+                return
+            if entered is None:
+                self.mask_stop_level.setText(format(level, ".6g"))
+            self._preview_edit(MaskShape("polygon", stop.polygon, mode="exclude"))
+            if stop.large:
+                self._status(trf("The dark area found covers {share} % of the detector: more than a beam stop. "
+                                 "Lower the threshold, or draw the beam stop with Polygon.",
+                                 share=f"{100 * stop.share:.0f}"), "warning")
+            else:
+                self._status(trf("Beam stop: the dark area at the beam below {level}, with a 2 px margin. Check the "
+                                 "red area, then press Apply mask edit.", level=f"{level:.4g}"))
+
+        def failed(error, _details):
+            self._cancel_mask_preview()
+            self._status(message_text(error), "warning")
+
+        self.tasks.submit("mask_preview", lambda: self.view_model.find_beam_stop(analysis, corrections, entered),
+                          on_done=found, on_error=failed)
 
     def _preview_edit(self, edit) -> None:
         self._cancel_mask_preview()
@@ -185,7 +241,13 @@ class MaskToolsMixin(MaskFilesMixin):
             state = self.view_model.state
             self._cancel_mask_preview()
             if analysis is state.analysis and corrections == state.corrections:
+                if self.mask_tool.currentData() == "beam_stop":
+                    self.reset_beam_stop_level()
                 self._append_edit(edit)
+
+    def reset_beam_stop_level(self) -> None:
+        """Back to "Suggested": the next frame or data set gets its own threshold."""
+        self.mask_stop_level.clear()
 
     def _append_edit(self, edit) -> None:
         self.view_model.add_mask_shape(edit)

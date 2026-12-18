@@ -26,6 +26,7 @@ from src.gimap.shared.geometry import DetectorGeometry
 from src.gimap.shared.reproduction import file_reference
 
 from ..domain import (
+    GISAXS,
     GIWAXS,
     Corrections,
     apply_flat_field,
@@ -41,6 +42,7 @@ from ..domain import (
 )
 from ..domain.crystal.film_optics import film_optics
 from ..domain.normalisation import BAD_VALUE, NORMALISATION_TEMPLATES  # noqa: F401 - the page translates them
+from ..domain.beam_stop import OFF_DETECTOR, BeamStop, beam_stop, seeds_and_region, suggested_threshold
 from ..domain.mask_edits import MaskShape
 from ..domain.mask_bitmap import read_bitmap
 from ..domain.mask_raster import evaluate_mask
@@ -72,6 +74,10 @@ def effective_error_model(metadata, corrections, *, mirror_filled: bool) -> str:
         return "scatter"
     return "poisson"
 
+
+NO_GEOMETRY = "Set the beam centre first (Geometry step), or draw the beam stop with Polygon."
+NO_CONTRAST = ("Near the beam centre no area is much darker than the rest: enter a threshold, or draw the beam stop "
+               "with Polygon.")
 
 class FrameSum:
     """Frames summed one after the other, as ``domain.sum_frames`` sums a list of them: a pixel is valid only
@@ -149,14 +155,36 @@ class FramePreprocessingMixin(FlatFieldMixin):
         return evaluate_mask(edits, raw_data, detector_valid, geometry=geometry, initial=base,
                              read_image=self._file_mask)
 
-    def preview_mask(self, analysis, corrections: Corrections) -> np.ndarray:
-        """User mask for the displayed raw frame and candidate edits, using the reduction's evaluator."""
+    def _mask_frame(self, analysis, corrections: Corrections) -> tuple[np.ndarray, np.ndarray]:
+        """The displayed raw frame and its valid pixels as the mask rules see them (bad pixels left out)."""
         raw = analysis.raw_data if analysis.raw_data is not None else analysis.data
         valid = analysis.raw_valid if analysis.raw_valid is not None else analysis.valid
         if corrections.bad_pixels:
             valid = valid & ~self._bad_pixels(raw, valid, analysis.metadata).mask
+        return raw, valid
+
+    def preview_mask(self, analysis, corrections: Corrections) -> np.ndarray:
+        """User mask for the displayed raw frame and candidate edits, using the reduction's evaluator."""
+        raw, valid = self._mask_frame(analysis, corrections)
         drawn = self._user_mask(raw, valid, corrections, analysis.geometry)
         return np.zeros(raw.shape, dtype=bool) if drawn is None else drawn
+
+    def find_beam_stop(self, analysis, corrections: Corrections,
+                       threshold: Optional[float] = None) -> tuple[Optional[float], BeamStop]:
+        """The beam stop's shadow in the displayed raw frame at ``threshold`` (the frame's units; ``None``: the
+        suggested one), and the threshold used. At grazing incidence only above the sample horizon."""
+        if analysis.geometry is None:
+            return None, BeamStop(reason=NO_GEOMETRY)
+        raw, valid = self._mask_frame(analysis, corrections)
+        grazing = analysis.kind in (GISAXS, GIWAXS)
+        seeds, region = seeds_and_region(analysis.geometry, grazing, raw.shape)
+        if not seeds:
+            return None, BeamStop(reason=OFF_DETECTOR)
+        if threshold is None:
+            threshold = suggested_threshold(raw, valid, seeds, allowed=region)
+            if threshold is None:
+                return None, BeamStop(reason=NO_CONTRAST)
+        return float(threshold), beam_stop(raw, valid, seeds, threshold, allowed=region)
 
     def _file_mask(self, path: str, frame_shape: tuple[int, int]) -> np.ndarray:
         """Non-zero pixels of a mask image, read once per file version."""

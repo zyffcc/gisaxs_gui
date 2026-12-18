@@ -328,6 +328,7 @@ class AnalyzePage(
             self.file_list.clear()
         self._failed = None
         self._mode_warnings().clear()  # (the next data set's disagreement is pointed out again)
+        self.reset_beam_stop_level()
         self.clear_series_pins()
         self._stop_series_qmaps()
         self.series_orientation_button.hide()  # (shown with the next map of GIWAXS frames)

@@ -6,8 +6,10 @@ from PyQt5.QtWidgets import (
 )
 
 from src.gimap.app.presentation.components import FlowLayout
+from src.gimap.app.presentation.components.spin_input import NumberEdit
 
 
+FINDERS = {"beam_stop": "Find beam stop"}
 SHAPES = {
     "rectangle": "Rectangle", "polygon": "Polygon", "circle": "Circle", "annulus": "Annulus",
     "q_annulus": "Beam-centred q annulus", "ellipse": "Ellipse", "brush": "Brush", "eraser": "Eraser",
@@ -39,6 +41,9 @@ def add_mask_editor(view, page, layout):
     layout.addWidget(view.mask_beside_label)
     row = QHBoxLayout()
     view.mask_tool = QComboBox(page)
+    for key, label in FINDERS.items():
+        view.mask_tool.addItem(label, key)
+    view.mask_tool.insertSeparator(view.mask_tool.count())
     for key, label in SHAPES.items():
         view.mask_tool.addItem(label, key)
     view.mask_tool.insertSeparator(view.mask_tool.count())
@@ -62,9 +67,15 @@ def add_mask_editor(view, page, layout):
     view.mask_amount.setRange(1, 10000)
     view.mask_amount.setSuffix(" px")
     view.mask_threshold = _number(page, -1e15, 1e15, 1)
+    view.mask_stop_level = NumberEdit("", page)
+    view.mask_stop_level.setPlaceholderText("Suggested")
+    view.mask_stop_level.setToolTip(
+        "Pixels near the beam darker than this (the frame's units) are the beam stop's shadow. Empty: found in the "
+        "frame when you press Preview mask, just above the shadow.")
     view.mask_q_min = _number(page, 0, 1000, 0.05, " Å⁻¹")
     view.mask_q_max = _number(page, 0, 1000, 0.1, " Å⁻¹")
     view.mask_fields = [
+        ("Darker than", view.mask_stop_level, ("beam_stop",)),
         ("Radius", view.mask_radius, ("brush", "eraser")),
         ("Distance", view.mask_amount, ("grow", "shrink")),
         ("Threshold", view.mask_threshold, ("above", "below", "saturated")),

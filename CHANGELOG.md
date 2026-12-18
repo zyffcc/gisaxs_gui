@@ -1465,6 +1465,7 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Find beam stop** is the first tool of the Mask step. **Preview mask** traces the dark area at the beam centre with a 2 px margin (at grazing incidence above the sample horizon only) and shows the threshold it used; **Apply mask edit** adds it as one polygon, the same pixels in every frame. A dark area larger than 15 % of the detector is flagged (User Manual 5.2; *Physics and Methods* 4.5).
 - The geometry summary of the Geometry step gives the pixel size and the energy beside the distance and λ (User
   Manual 4.1). The halves menu of **Send to Fitting** is headed *Curve sent: halves of the horizontal cut*; each
   choice says in its tooltip what Fitting receives, and choosing one says in the status line what is sent (User

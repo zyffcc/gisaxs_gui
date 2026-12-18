@@ -147,6 +147,11 @@ class OptionsModelMixin:
     def preview_user_mask(self, analysis, corrections):
         return self._analyze_frame.preview_mask(analysis, corrections)
 
+    def find_beam_stop(self, analysis, corrections, threshold=None):
+        """``(threshold used, BeamStop)``: the beam stop's shadow in the displayed frame (``threshold`` ``None``: the
+        suggested one)."""
+        return self._analyze_frame.find_beam_stop(analysis, corrections, threshold)
+
     def set_mask_path(self, path: Optional[str | Path]) -> None:
         self.state.corrections = replace(self.state.corrections, mask_path=str(path) if path else None)
 

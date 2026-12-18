@@ -37,6 +37,28 @@ MASK_TOOLS_ZH = {
     "Drag across the pixels to restore. Release to preview.": "拖动以恢复像素，松开即可预览。",
     "Wait for the current frame analysis.": "请等待当前帧分析完成。",
     "Calculating mask preview…": "正在计算掩膜预览…",
+    "Find beam stop": "查找束流挡块",
+    "Darker than": "暗于",
+    "Pixels near the beam darker than this (the frame's units) are the beam stop's shadow. Empty: found in the frame "
+    "when you press Preview mask, just above the shadow.":
+        "束心附近比这个值暗的像素（帧本身的单位）算作束流挡块的阴影。留空：按“预览掩膜”时从帧中求出，略高于阴影。",
+    "Looking for the beam stop…": "正在查找束流挡块…",
+    "Enter a number for Darker than, or leave it empty for the suggested threshold.":
+        "请在“暗于”中输入数字，或留空以使用建议的阈值。",
+    "Set the beam centre first (Geometry step), or draw the beam stop with Polygon.":
+        "请先设定束心（几何步骤），或用多边形画出束流挡块。",
+    "Near the beam centre no area is much darker than the rest: enter a threshold, or draw the beam stop with Polygon.":
+        "束心附近没有明显更暗的区域：请输入阈值，或用多边形画出束流挡块。",
+    "The beam centre is not on the detector: draw the beam stop with Polygon.":
+        "束心不在探测器上：请用多边形画出束流挡块。",
+    "No dark area at the beam at this threshold: raise it, or draw the beam stop with Polygon.":
+        "在这个阈值下束心处没有暗区：请调高阈值，或用多边形画出束流挡块。",
+    "The dark area found covers {share} % of the detector: more than a beam stop. Lower the threshold, or draw the "
+    "beam stop with Polygon.":
+        "找到的暗区占探测器的 {share} %，超出了束流挡块。请调低阈值，或用多边形画出束流挡块。",
+    "Beam stop: the dark area at the beam below {level}, with a 2 px margin. Check the red area, then press Apply "
+    "mask edit.":
+        "束流挡块：束心处低于 {level} 的暗区，外扩 2 px。请检查红色区域，再按“应用掩膜编辑”。",
     "After this edit: {count} pixels masked": "应用后用户掩膜覆盖 {count} 个像素",
     "counts": "计数",
     "× median": "× 中位数",
