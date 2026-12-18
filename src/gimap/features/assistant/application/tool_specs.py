@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..domain import SUPPORTED_STANDARDS
 from .models import GOALS
 
 READ = "read"
@@ -96,7 +97,7 @@ def tool_specs(*, allow_images: bool) -> tuple[ToolSpec, ...]:
             _object(
                 {
                     "calibration": {"type": ["string", "null"]},
-                    "standard": {"type": ["string", "null"], "enum": ["agbh", "lab6", "ceo2", "lab6_ceo2", None]},
+                    "standard": {"type": ["string", "null"], "enum": [*SUPPORTED_STANDARDS, None]},
                     "energy_kev": NUMBER_OR_NULL,
                     "incidence_deg": NUMBER_OR_NULL,
                     "substrate": substrate,
@@ -422,9 +423,9 @@ def tool_specs(*, allow_images: bool) -> tuple[ToolSpec, ...]:
         ToolSpec(
             "calibrate_geometry",
             "Fit the geometry (beam centre, distance) to an image of a calibration standard with "
-            "GIMaP's calibration: agbh, lab6, ceo2 or lab6_ceo2 (a mixed calibrant) when the name or "
-            "the user says which; 'compare' "
-            "when it is not known — fits every standard and ranks them by where each standard's "
+            "GIMaP's calibration: agbh, lab6, ceo2, lab6_ceo2 (a mixed calibrant), si, au, al2o3 or cr2o3 when "
+            "the name or the user says which; 'compare' "
+            "when it is not known — fits agbh, lab6, ceo2 and lab6_ceo2 and ranks them by where each standard's "
             "lines land in q (line_q_error_percent; within 0.2 % is good), with a verdict; "
             "'auto' is a quick guess that can pick the wrong standard. energy_kev must come from the "
             "frame header, a log or the user; an approximate distance_mm (header or log) and "
@@ -435,7 +436,7 @@ def tool_specs(*, allow_images: bool) -> tuple[ToolSpec, ...]:
             _object(
                 {
                     "path": {"type": "string"},
-                    "standard": {"type": "string", "enum": ["agbh", "lab6", "ceo2", "lab6_ceo2", "compare", "auto"]},
+                    "standard": {"type": "string", "enum": [*SUPPORTED_STANDARDS, "compare", "auto"]},
                     "energy_kev": NUMBER,
                     "distance_mm": NUMBER_OR_NULL,
                     "pixel_size_um": NUMBER_OR_NULL,

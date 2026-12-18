@@ -129,7 +129,7 @@ class PipelineOptions:
     """A calibration file (.poni, GIMaP calibration) or an image of a standard, tried first; then the
     calibration files the notes name, the instrument profile and the automatic search."""
     standard: Optional[str] = None
-    """The standard an image shows (agbh, lab6, ceo2, lab6_ceo2); None: the one calibrant the notes name,
+    """The standard an image shows (``SUPPORTED_STANDARDS``); None: the one calibrant the notes name,
     else from the image's name, else compared (also when the notes and the name disagree)."""
     energy_kev: Optional[float] = None
     incidence_deg: Optional[float] = None

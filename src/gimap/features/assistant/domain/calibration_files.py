@@ -22,17 +22,22 @@ STANDARD_NAMES = {
     "ceo2": "cerium dioxide (CeO2)",
     "lab6_ceo2": "LaB6 + CeO2 mixture",
     "si": "silicon powder (Si)",
+    "au": "gold powder (Au)",
     "al2o3": "corundum (Al2O3)",
     "cr2o3": "chromium oxide (Cr2O3)",
 }
-SUPPORTED_STANDARDS = ("agbh", "lab6", "ceo2", "lab6_ceo2")
-"""Standards GIMaP's calibration can fit; the others are recognised but need another tool."""
+SUPPORTED_STANDARDS = ("agbh", "lab6", "ceo2", "lab6_ceo2", "si", "au", "al2o3", "cr2o3")
+"""Standards GIMaP's calibration can fit."""
+COMPARED_STANDARDS = ("agbh", "lab6", "ceo2", "lab6_ceo2")
+"""The standards compared when neither the notes nor the file name say which, as Auto Detect of Geometry Calibration
+compares them: the lines of Si lie within 0.4 % of those of CeO2."""
 
 _TOKEN_ALIASES = {
     "agbh": ("agbh", "agbe", "agbeh", "agb", "behenate", "silverbehenate", "agbehenate"),
     "lab6": ("lab6", "hexaboride", "lanthanumhexaboride"),
     "ceo2": ("ceo2", "ceo", "ceria", "ceriumoxide", "ceriumdioxide"),
     "si": ("si", "silicon", "sipowder"),
+    "au": ("au", "gold", "aupowder"),
     "al2o3": ("al2o3", "corundum", "alumina"),
     "cr2o3": ("cr2o3",),
 }
@@ -73,7 +78,7 @@ def tokens(name: str) -> list[str]:
     return [token for token in re.split(r"[^a-z0-9]+", name.lower()) if token]
 
 
-WEAK_STANDARDS = ("si", "al2o3", "cr2o3")
+WEAK_STANDARDS = ("si", "au", "al2o3", "cr2o3")
 """Also common as substrates or samples: named as a standard only next to a calibration word."""
 _CONTEXT_TOKENS = ("powder", "std", "standard", "calib", "calibration", "cal", "nist", "srm640", "srm676", "srm674")
 
@@ -131,7 +136,14 @@ def folder_place(frame_folder: str, path: str) -> tuple[int, int]:
     return len(here) - common, int(len(there) > common)
 
 
+_CERTIFICATES = {"si": re.compile(r"srm[\s_-]*640"), "al2o3": re.compile(r"srm[\s_-]*676")}
+"""NIST SRM 640 is a silicon powder, SRM 676 a corundum powder: the number alone names the standard."""
+
+
 def _single_standard(name: str) -> Optional[str]:
+    for key, number in _CERTIFICATES.items():
+        if number.search(name.lower()):
+            return key
     words = tokens(name)
     context = any(word in _CONTEXT_TOKENS or word.startswith("calib") for word in words)
     for key, aliases in _TOKEN_ALIASES.items():
@@ -367,6 +379,7 @@ __all__ = [
     "STANDARD_IMAGE",
     "STANDARD_NAMES",
     "SUPPORTED_STANDARDS",
+    "COMPARED_STANDARDS",
     "TEXT_SUFFIXES",
     "WEAK_STANDARDS",
     "FAR_FOLDER",

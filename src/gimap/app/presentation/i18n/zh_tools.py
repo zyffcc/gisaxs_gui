@@ -12,10 +12,11 @@ TOOLS_ZH = {
     "Paste a path or use Open…": "粘贴路径，或点击“打开…”",
     "Experiment": "实验参数",
     "Auto · 30–10000 mm": "自动 · 30–10000 mm",
-    "Calibration standard. Auto Detect compares the ring patterns of all known standards. No standard measured: "
-    "Analyze ▸ Geometry… ▸ Distance from a known peak sets the distance from one peak of known spacing in the sample.":
-        "标定标样。“自动识别”会比较所有已知标样的衍射环图样。没有测标样时：分析 ▸ 几何… ▸ “按已知峰定距离”"
-        "用样品中一个间距已知的峰定出距离。",
+    "Calibration standard. Auto Detect compares AgBH, LaB6, CeO2 and their mixture; choose Si, Au, Al2O3 or Cr2O3 by "
+    "name. No standard measured: Analyze ▸ Geometry… ▸ Distance from a known peak sets the distance from one peak of "
+    "known spacing in the sample.":
+        "标定标样。“自动识别”比较 AgBH、LaB6、CeO2 和它们的混合物；Si、Au、Al2O3 或 Cr2O3 请按名称选择。"
+        "没有测标样时：分析 ▸ 几何… ▸ “按已知峰定距离”用样品中一个间距已知的峰定出距离。",
     "Sample-to-detector distances the search tries. Custom uses the bounds in Advanced configuration.":
         "搜索时尝试的样品到探测器距离。“自定义”使用“高级配置”中的上下限。",
     "Detector model; sets the pixel size. Auto detected keeps the pixel size from the file metadata.":
@@ -110,6 +111,10 @@ TOOLS_ZH = {
     "Lanthanum hexaboride (LaB6)": "六硼化镧（LaB6）",
     "Cerium dioxide (CeO2)": "二氧化铈（CeO2）",
     "LaB6 + CeO2 mixture": "LaB6 + CeO2 混合物",
+    "Silicon (Si)": "硅（Si）",
+    "Gold (Au)": "金（Au）",
+    "Corundum (Al2O3)": "刚玉（Al2O3）",
+    "Chromium oxide (Cr2O3)": "氧化铬（Cr2O3）",
     "Estimated distance:": "估计距离：",
     "Distance range:": "距离范围：",
     "Pixel size:": "像素尺寸：",

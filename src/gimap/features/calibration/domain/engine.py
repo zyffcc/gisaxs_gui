@@ -26,7 +26,7 @@ from .peak_detector import detect_radial_peaks
 from .peak_matcher import STRONG_PEAK_SHARE, generate_distance_candidates, rematch_candidate
 from .preprocessing import preprocess_detector_image
 from .radial_profile import calculate_azimuthal_profile
-from .standards import STANDARDS
+from .standards import AUTO_STANDARDS, STANDARDS
 from .tilt_fit import NOT_REFINED_FEW_RINGS, TILT_LIMIT_DEG, point_rms_px, refine_ring_geometry
 
 
@@ -272,7 +272,7 @@ class CalibrationEngine:
         # A coarse voting cell can spread a narrow ring over several radii, even in transmission.
         centers += polished_centers(ring_image, centers, scale)
 
-        standard_keys = list(STANDARDS) if standard_key == "auto" else [standard_key]
+        standard_keys = list(AUTO_STANDARDS) if standard_key == "auto" else [standard_key]
         raw_candidates: list[CalibrationCandidate] = []
         total_profiles = max(1, len(centers))
         for index, center in enumerate(centers):

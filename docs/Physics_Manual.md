@@ -544,18 +544,28 @@ the displayed energy in keV (five decimal places). For example, 1.0 Å gives 12.
 | `lab6` | lanthanum hexaboride | cubic, `a` = 4.1569 Å | 20 lines, `N = h² + k² + l²` ∈ {1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22} |
 | `ceo2` | cerium dioxide | fluorite, `a` = 5.41165 Å | 17 lines with h, k, l all odd or all even, `N` ∈ {3, 4, 8, 11, 12, 16, 19, 20, 24, 27, 32, 35, 36, 40, 43, 44, 48} |
 | `lab6_ceo2` | mixture | both sets | the union of both line lists |
+| `si` | silicon | diamond structure, `a` = 5.4312 Å | 12 lines with h, k, l all odd, or all even with h + k + l = 4n: `N` ∈ {3, 8, 11, 16, 19, 24, 27, 32, 35, 40, 43, 48} |
+| `au` | gold | face-centred cubic, `a` = 4.0782 Å | 14 lines with h, k, l all odd or all even, `N` ∈ {3, 4, 8, 11, 12, 16, 19, 20, 24, 27, 32, 35, 36, 40} |
+| `al2o3` | corundum | R-3c, `a` = 4.7570 Å, `c` = 12.9877 Å | the first 20 spacings allowed by R-3c (3.4)–(3.5), from 3.4787 Å (012) |
+| `cr2o3` | chromium oxide (eskolaite) | R-3c, `a` = 4.9590 Å, `c` = 13.5959 Å | the first 20 spacings allowed by R-3c, from 3.6308 Å (012) |
 
 ```text
 q_n = 2π n / d_001                     (AgBH, n = 1 … 20)              (3.1)
 q_hkl = 2π √(h² + k² + l²) / a          (cubic standards)               (3.2)
 d_hkl = a / √(h² + k² + l²)                                            (3.3)
+1 / d_hkl² = 4 (h² + hk + k²) / (3 a²) + l² / c²   (hexagonal axes)      (3.4)
+−h + k + l = 3n;  l = 2n when h, k or i = −(h + k) is 0   (R-3c, obverse) (3.5)
 ```
 
 - For LaB6, N = 7 and 15 are absent because they are not sums of three squares. The first spacings are 4.1569 Å (100), 2.9394 Å (110), 2.4000 Å (111) and 2.0785 Å (200); q runs from 1.5115 to 7.0896 Å⁻¹.
 - For CeO2 the first spacings are 3.1244 Å (111), 2.7058 Å (200), 1.9133 Å (220) and 1.6317 Å (311); q runs from 2.0110 to 8.0440 Å⁻¹.
 - For AgBH, q runs from 0.10763 Å⁻¹ (n = 1) to 2.1525 Å⁻¹ (n = 20). The relative intensities 1/n provide a weak ordering prior in the final comparison of candidate geometries (section 3.3).
-- With the standard set to Auto, all four line sets are tried.
+- For Si the diamond structure removes 200 and 222; the first spacings are 3.1357 Å (111), 1.9202 Å (220), 1.6376 Å (311) and 1.3578 Å (400). For Au they are 2.3545 Å (111), 2.0391 Å (200), 1.4419 Å (220) and 1.2296 Å (311).
+- For corundum and Cr2O3, (3.5) is the R centring and the c glide of R-3c in hexagonal axes; it removes 003, 101 and 107, among others, and keeps 300. The first corundum spacings are 3.4787 Å (012), 2.5501 Å (104), 2.3785 Å (110) and 2.1646 Å (006); q runs from 1.8062 to 5.4185 Å⁻¹ (Cr2O3: 1.7305 to 5.1916 Å⁻¹). A line too weak to be seen (006 and 202 of corundum) is missed by the match, which needs only the lines it finds.
+- With the standard set to Auto, the line sets of AgBH, LaB6, CeO2 and the mixture are tried. Si, Au, corundum and Cr2O3 are fitted only when chosen or named: the 111 spacing of Si (3.1357 Å) lies 0.36 % from that of CeO2 (3.1244 Å), so either line set can match the other's rings with a distance 0.36 % off.
 - The values are fixed and do not depend on temperature. The AgBH spacing equals the 58.380(3) Å of Huang et al. (1993). The LaB6 value differs from the certified lattice parameter of NIST SRM 660c (4.156826 Å at 22.5 °C; Black et al., 2020) by 1.8 × 10⁻⁵ relative, the CeO₂ value from that of NIST SRM 674b (5.41153 Å at 22.5 °C; NIST, 2017) by 2.2 × 10⁻⁵ relative.
+
+- The cells of Si, Au, corundum and Cr2O3 are those of pyFAI's calibrant library (Ashiotis et al., 2015), which gives their sources (for Si, NIST SRM 640c–640e; for Cr2O3, NIST SRM 674b), so that a distance fitted here and one fitted in pyFAI on the same image agree. If the certificate of your powder gives another cell, the fitted distance differs by about the same relative amount.
 
 Implementation: `src/gimap/features/calibration/domain/standards.py`
 

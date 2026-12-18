@@ -180,8 +180,9 @@ ASSISTANT_RUNTIME_ZH = {
         "请指明实验时使用的标定图像或文件；笔记中通常会写明。",
     "The folders around the frame could not be searched.": "无法搜索这一帧周围的文件夹。",
     "Name the calibration file.": "请指明标定文件。",
-    "An image of AgBh, LaB6, CeO2 or a LaB6+CeO2 mixture taken with this detector, or a .poni / GIMaP calibration file; a log or the beamtime notes usually name it.":
-        "用这台探测器拍摄的 AgBh、LaB6、CeO2 或 LaB6+CeO2 混合物的图像，或 .poni / GIMaP 标定文件；日志或实验笔记中通常会写明。",
+    "An image of a standard taken with this detector (AgBH, LaB6, CeO2, a LaB6+CeO2 mixture, or Si, Au, Al2O3 or "
+    "Cr2O3 named in its file name), or a .poni / GIMaP calibration file; a log or the beamtime notes usually name it.":
+        "用这台探测器拍摄的标样图像（AgBH、LaB6、CeO2、LaB6+CeO2 混合物，或文件名中写明的 Si、Au、Al2O3、Cr2O3），或 .poni / GIMaP 标定文件；日志或实验笔记中通常会写明。",
     "Neither the images' headers, the options nor the notes give the energy; calibration needs it.":
         "图像头信息、选项和笔记都没有给出能量；标定需要它。",
     "Beamtime notes or the logbook; never guess it: every q scales with the energy.":

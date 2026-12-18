@@ -350,7 +350,7 @@ def parser() -> argparse.ArgumentParser:
              "the instrument profile and the search (a calibration given but not used is flagged)",
     )
     auto.add_argument(
-        "--standard", choices=("agbh", "lab6", "ceo2", "lab6_ceo2"),
+        "--standard", choices=("agbh", "lab6", "ceo2", "lab6_ceo2", "si", "au", "al2o3", "cr2o3"),
         help="the standard in calibration images (default: the one calibrant the notes name, else the file name, "
              "else compared)",
     )

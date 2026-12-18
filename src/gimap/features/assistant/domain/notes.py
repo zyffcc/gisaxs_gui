@@ -34,6 +34,8 @@ _BEFORE, _AFTER = r"(?<![A-Za-z0-9])", r"(?![A-Za-z0-9])"
 _LAB6, _CEO2 = r"lab[6₆]", r"ceo[2₂]"
 _JOINED = r"[\s_]*(?:\+|/|&|-|and|und|with|与|和|加)?[\s_]*"
 """How a mixture is written; a comma lists separate calibrants ("AgBH, LaB6, CeO2")."""
+_POWDER = r"[\s_-]*(?:powder|standard|std|calibrant)"
+"""What makes Si, Au, Al₂O₃ or Cr₂O₃ in the notes a calibrant, not a substrate or a sample."""
 _MIXTURE = re.compile(_BEFORE + f"(?:{_LAB6}{_JOINED}{_CEO2}|{_CEO2}{_JOINED}{_LAB6})" + _AFTER, re.IGNORECASE)
 _CALIBRANTS = {
     "agbh": re.compile(
@@ -42,8 +44,16 @@ _CALIBRANTS = {
     ),
     "lab6": re.compile(_BEFORE + rf"(?:{_LAB6}|lanthanum[\s_-]+hexaboride|hexaboride)" + _AFTER + r"|六硼化镧", re.IGNORECASE),
     "ceo2": re.compile(_BEFORE + rf"(?:{_CEO2}|cerium[\s_-]+(?:di)?oxide|ceria)" + _AFTER + r"|氧化铈", re.IGNORECASE),
+    "si": re.compile(_BEFORE + r"(?:(?:si|silicon)" + _POWDER + r"|(?:nist[\s_-]*)?srm[\s_-]*640[a-f]?)" + _AFTER + r"|硅粉",
+                     re.IGNORECASE),
+    "au": re.compile(_BEFORE + r"(?:au|gold)" + _POWDER + _AFTER + r"|金粉", re.IGNORECASE),
+    "al2o3": re.compile(_BEFORE + r"(?:(?:al[2₂]o[3₃]|alumina|corundum)" + _POWDER + r"|(?:nist[\s_-]*)?srm[\s_-]*676a?)"
+                        + _AFTER + r"|刚玉粉", re.IGNORECASE),
+    "cr2o3": re.compile(_BEFORE + r"(?:cr[2₂]o[3₃]|eskolaite)" + _POWDER + _AFTER, re.IGNORECASE),
 }
-"""The calibrants GIMaP's calibration can fit, as people write them (AgBH, AgBe, silver behenate, LaB₆, ceria …)."""
+"""The calibrants GIMaP's calibration can fit, as people write them (AgBH, AgBe, silver behenate, LaB₆, ceria …;
+Si, Au, Al₂O₃ and Cr₂O₃ named as a powder or a standard, or by their certificate, SRM 640 or SRM 676: a film on Si
+names no calibrant)."""
 
 
 def _read_number(text: str) -> float:
@@ -94,7 +104,7 @@ def pixel_size_from_notes(text: str) -> Optional[float]:
 
 
 def calibrants_in_notes(text: str) -> list[str]:
-    """Every calibrant the notes name (``agbh``, ``lab6``, ``ceo2``, ``lab6_ceo2``), in the order first named.
+    """Every calibrant the notes name (``agbh``, ``lab6``, ``ceo2``, ``lab6_ceo2``, ``si`` …), in the order first named.
 
     LaB6 and CeO2 written together ("LaB6+CeO2", "CeO2/LaB6", "LaB6 and CeO2") are the mixed calibrant;
     named apart they are two calibrants. A name inside a path counts like one in a sentence.

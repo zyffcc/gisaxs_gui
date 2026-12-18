@@ -31,7 +31,7 @@ from .run_record import mask_lines, record_lines
 
 OPTION_FLAGS = {
     "calibration": "--calibration PATH",
-    "standard": "--standard agbh|lab6|ceo2|lab6_ceo2",
+    "standard": "--standard agbh|lab6|ceo2|lab6_ceo2|si|au|al2o3|cr2o3",
     "energy_kev": "--energy-kev E",
     "incidence_deg": "--incidence-deg A",
     "pixel_size_um": "--pixel-size-um P",

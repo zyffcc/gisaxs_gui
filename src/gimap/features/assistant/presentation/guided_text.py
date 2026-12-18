@@ -42,7 +42,7 @@ OPTION_FIELDS = {
     "pixel_size_um": ("Pixel size (µm)", "Pilatus 172, Eiger 75, Lambda 55"),
     "critical_angle_deg": ("Critical angle αc of the film (°)", "e.g. 0.15; organic films about 0.1–0.15 at 10 keV"),
     "calibration": ("Calibration file", "an image of a standard, or a .poni file"),
-    "standard": ("Standard in that image", "agbh, lab6, ceo2 or lab6_ceo2"),
+    "standard": ("Standard in that image", "agbh, lab6, ceo2, lab6_ceo2, si, au, al2o3 or cr2o3"),
     "particle_shape": ("Particle shape (GISAXS)", ""),
     "substrate": ("Substrate (GISAXS)", ""),
 }

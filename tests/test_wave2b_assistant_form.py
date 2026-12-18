@@ -70,13 +70,14 @@ def zh(monkeypatch):
     apply_language(DEFAULT_LANGUAGE)
 
 
-def test_the_standard_is_a_choice_of_the_four_and_the_run_reads_its_key() -> None:
+def test_the_standard_is_a_choice_of_the_standards_and_the_run_reads_its_key() -> None:
     _app()
     guided = GuidedAnalysis(lambda: None)
     guided._show_questions(QUESTIONS)
     choice = guided.question_fields["standard"]
     assert isinstance(choice, QComboBox) and choice.objectName() == "guidedAnswer_standard"
-    assert [choice.itemData(index) for index in range(choice.count())] == ["", "agbh", "lab6", "ceo2", "lab6_ceo2"]
+    assert [choice.itemData(index) for index in range(choice.count())] == ["", "agbh", "lab6", "ceo2", "lab6_ceo2", "si", "au",
+                                                                        "al2o3", "cr2o3"]
     assert choice.itemText(1) == STANDARD_LABELS["agbh"] == "AgBH"
     assert choice.currentIndex() == 0 and guided.options().standard is None  # nothing chosen: nothing made up
     choice.setCurrentIndex(choice.findData("lab6_ceo2"))

@@ -1,6 +1,7 @@
 """Framework-neutral GIWAXS metrics the assistant reports, and calibration-file recognition."""
 
 from .calibration_files import (
+    COMPARED_STANDARDS,
     FAR_FOLDER,
     GIMAP_CALIBRATION,
     LOG,
@@ -64,6 +65,7 @@ __all__ = [
     "STANDARD_IMAGE",
     "STANDARD_NAMES",
     "SUPPORTED_STANDARDS",
+    "COMPARED_STANDARDS",
     "classify",
     "energy_kev",
     "file_name_mentions",

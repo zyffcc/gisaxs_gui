@@ -29,6 +29,7 @@ from ..domain import (
     READABLE_IMAGE_SUFFIXES,
     READABLE_SUFFIXES,
     STANDARD_IMAGE,
+    COMPARED_STANDARDS,
     STANDARD_NAMES,
     SUPPORTED_STANDARDS,
     assessment,
@@ -455,7 +456,7 @@ class CalibrationToolsMixin:
             summary = f"{result.get('standard')}: {fitted_rings(result)}, {distance} mm"
             return self._ok(payload, summary)
         fits, failures = [], []
-        for key in SUPPORTED_STANDARDS:
+        for key in COMPARED_STANDARDS:
             if self.cancelled():
                 break
             try:

@@ -14,7 +14,7 @@ TIPS_TOOLS_ZH = {
     "Drop detector images, a folder or 1D curves (.dat, .csv)": "拖入探测器原图、文件夹或一维曲线（.dat、.csv）",
     "Preview curve files in Fitting and choose how to fit them": "预览曲线文件，选择如何在拟合页处理",
     "Frame × q map, stages, odd frames, Batch Export — and Compare.": "帧 × q 热图、阶段、异常帧、批量导出——以及比较。",
-    "Distance and beam centre from a standard (AgBh, LaB6, CeO2).": "由标样（AgBh、LaB6、CeO2）得到距离和光束中心。",
+    "Distance and beam centre from a standard (AgBH, LaB6, CeO2, Si …).": "由标样（AgBH、LaB6、CeO2、Si 等）得到距离和光束中心。",
     "CBF, TIFF, EDF, NeXus / HDF5 — single frames or whole series": "CBF、TIFF、EDF、NeXus / HDF5 —— 单帧或整个序列",
     "The AI (Claude, DeepSeek, Qwen, OpenAI, a local model … — chosen in Settings) works with the same tools as you, "
     "with what you wrote as its task; its changes come back as cards to preview, apply or undo.":

@@ -1595,6 +1595,11 @@ the end of this version before you update.
 
 ### Geometry and calibration
 
+- **Si, Au, corundum (Al₂O₃) and Cr₂O₃ are calibrants of Geometry Calibration.** Choose them in **Standard**; a path
+  that names one beside a word such as `powder`, `std` or `calib`, or by its certificate (`SRM640d`, `SRM676a`),
+  selects it. Their lines follow from the cell and the space group (the cells of pyFAI's calibrant library). Auto
+  Detect still compares AgBH, LaB₆, CeO₂ and their mixture only: the first line of Si lies 0.36 % from that of CeO₂.
+  Run Automatic Analysis fits images of these standards too (User Manual 4.2, 4.3, 10.5; *Physics and Methods* 3.1).
 - **Which calibration a frame gets.** A saved PONI no longer passes its geometry or incidence angle to other frames by
   detector size alone: a calibration file is used without asking for the frames of its own folder and of the folders
   where you confirmed it, which the instrument profile keeps. In another folder Analyze holds it back and offers

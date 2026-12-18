@@ -405,8 +405,9 @@ class GeometryStepsMixin(CalibrationChoices):
                 "calibration",
                 f"No calibration file and no image of a standard GIMaP can fit was found ({searched} folders searched).",
                 "calibration",
-                "An image of AgBh, LaB6, CeO2 or a LaB6+CeO2 mixture taken with this detector, or a .poni / "
-                "GIMaP calibration file; a log or the beamtime notes usually name it.",
+                "An image of a standard taken with this detector (AgBH, LaB6, CeO2, a LaB6+CeO2 mixture, or Si, Au, "
+                "Al2O3 or Cr2O3 named in its file name), or a .poni / GIMaP calibration file; a log or the beamtime "
+                "notes usually name it.",
             )
         ranked = ", ".join(_placed(item) for item in files + images)  # the folder of each one not beside the frame
         if ranked:

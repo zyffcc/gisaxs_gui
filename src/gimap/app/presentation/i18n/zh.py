@@ -113,8 +113,8 @@ ZH = {
     "In-situ or batch series": "原位或批量序列",
     "A frame × q map of the run with its stages and odd frames, peaks followed through it, Batch Export of every frame — and Compare for several runs.": "整个测量的帧 × q 热图及其阶段和异常帧、峰随时间的变化、每一帧的批量导出——以及比较多次测量。",
     "Calibrate the detector": "标定探测器",
-    "Distance and beam centre from an image of a standard (AgBh, LaB6, CeO2, LaB6 + CeO2).":
-        "由标样图像（AgBh、LaB6、CeO2、LaB6 + CeO2）得到距离和光束中心。",
+    "Distance and beam centre from an image of a standard: AgBH, LaB6, CeO2, LaB6 + CeO2, Si, Au, Al2O3 or Cr2O3.":
+        "由标样图像得到距离和光束中心：AgBH、LaB6、CeO2、LaB6 + CeO2、Si、Au、Al2O3 或 Cr2O3。",
     "Or ask the AI": "或者问 AI",
     "Ask the AI…": "问 AI…",
     "e.g. GIWAXS of a spin-coated polymer film, αi 0.2° — how are the crystallites oriented?":

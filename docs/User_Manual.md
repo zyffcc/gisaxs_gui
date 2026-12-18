@@ -1060,8 +1060,9 @@ An existing file is not overwritten: the suggested name then ends in `_copy`.
    Within one of these, the file written closest in time to the frame comes first, and a file written
    before the frame is preferred. Files outside the frame's folder and its subfolders are only
    candidates (below);
-4. images of a standard there (AgBh, LaB₆, CeO₂), fitted and accepted when the standard's lines land
-   within 0.5 % of their q.
+4. images of a standard there (AgBh, LaB₆, CeO₂; Si, Au, Al₂O₃ or Cr₂O₃ named beside a word such as
+   `powder`, `std` or `calib`), fitted and accepted when the standard's lines land within 0.5 % of
+   their q.
 
 The search ignores JSON files that are not calibrations.
 
@@ -1277,10 +1278,16 @@ Start page (*Calibrate the detector*).
    **Not calibrated** means no fit is available yet. **Auto Calibration** needs both pixel sizes and a
    valid energy or wavelength. Changing either pixel size, the detector model, energy or wavelength clears
    a previous fit. Run again before applying or exporting.
-4. Choose the standard. When the path of the image — its file name or a folder above it — names one
-   standard (for example `AgBh`, `LaB6` or `CeO2`), it is selected for you; when it names more than
-   one, the field is set to **Auto Detect**; when it names none, the field is left as it was
-   (**Auto Detect** when the window opens). Auto Detect tries every known standard.
+4. Choose the standard: silver behenate (AgBH), LaB₆, CeO₂, a LaB₆ + CeO₂ mixture, silicon (Si), gold
+   (Au), corundum (Al₂O₃) or chromium oxide (Cr₂O₃). When the path of the image — its file name or a
+   folder above it — names one standard (for example `AgBh`, `LaB6` or `CeO2`), it is selected for you;
+   when it names more than one, the field is set to **Auto Detect**; when it names none, the field is left
+   as it was (**Auto Detect** when the window opens). Si, Au, Al₂O₃ and Cr₂O₃ are also samples and
+   substrates, so their names count only beside a word such as `powder`, `std`, `standard` or `calib`
+   (`Si_powder_001.tif`), or as a certificate number (`SRM640d` is silicon, `SRM676a` corundum).
+   Auto Detect compares AgBH, LaB₆, CeO₂ and the mixture. Choose Si, Au, Al₂O₃ or Cr₂O₃
+   yourself: the first line of Si lies 0.36 % from that of CeO₂, close enough for the wrong standard to
+   fit as well and give a distance 0.36 % off.
 5. **Estimated distance** is optional and steers the search. Leave it on *Optional* when you do not
    know the distance; otherwise type the approximate distance. Opening an image fills the field only
    with a distance stated in the image file (a NeXus file can; the distance in a CBF or EDF header is
@@ -5603,8 +5610,9 @@ When no instrument profile matches the frame, the AI does not stop; it looks for
    - calibration results — pyFAI `.poni` files and calibrations exported by Geometry Calibration
      (`.json`);
    - images of a calibration standard, the standard taken from the file or folder name (AgBH / silver
-     behenate, LaB6, CeO2, a LaB6 + CeO2 mixture; Si, Al2O3 and Cr2O3 are recognised but cannot be
-     fitted); a multi-module NeXus series (`*_m01.nxs` … `*_m11.nxs`) counts as one image;
+     behenate, LaB6, CeO2, a LaB6 + CeO2 mixture; Si, Au, Al2O3 and Cr2O3 when a word such as powder,
+     std or calib stands beside the name); a multi-module NeXus series (`*_m01.nxs` … `*_m11.nxs`)
+     counts as one image;
    - logs and parameter files (`.log`, `.fio`, `.txt` …) that state the energy, distance, beam centre or
      incidence angle.
 3. **The choice.** Ready calibration files are listed by folder first (the frame's own folder, then
@@ -5612,8 +5620,9 @@ When no instrument profile matches the frame, the AI does not stop; it looks for
    standard images it prefers one of the same kind of detector file taken before the frame, with
    *giwaxs*/*waxs* and *final*/*redone* in its name. Standard images are fitted with GIMaP's
    calibration and judged by where the standard's lines land in q: within 0.2 % on average is good,
-   within 0.5 % usable ([Physics and Methods, section 3.4](Physics_Manual.md#34-quality-measures)). When the name does not say which standard an image shows, every standard is
-   fitted and compared the same way.
+   within 0.5 % usable ([Physics and Methods, section 3.4](Physics_Manual.md#34-quality-measures)). When the name does not say which standard an image shows, AgBH, LaB₆, CeO₂ and
+   the mixture are fitted and compared the same way (as Auto Detect of Geometry Calibration does); a note
+   such as "Si powder" or "SRM 640d" names the standard.
 4. **Asking you.** Only when the numbers cannot decide, or the energy is nowhere to be found, a dialog
    **The AI asks** lists the options with their file times and folders, or asks you to type the value.
 
@@ -6127,7 +6136,6 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 |---|---|
 | **Signed directions differ between pyFAI versions.** | For reversed detector axes (PONI orientations 1, 2 and 4), check the coordinate convention before comparing signed maps. GIMaP agrees with pyFAI 2026.9.0. The sign of a transverse component can differ from 2025.3.0 even when radial q agrees. See *Physics and Methods* §3.6. |
 | **An automatic calibration match can come from another experiment.** An instrument profile matches by detector and frame size only. | Check the reported file and the distance in **Geometry**; a calibration from another experiment's folder is used only after you confirm it (§4.1). Supply the right calibration directly or in the notes and remove a wrong profile with **Geometry…** ▸ **Delete profile** (§4.2). |
-| **Geometry Calibration fits silver behenate, LaB₆, CeO₂ and a LaB₆ + CeO₂ mixture only.** | For Si, Al₂O₃ or Cr₂O₃, the AI recognises the filename (§10.5). Calibrate the image in pyFAI, then name the `.poni` in your notes or place it beside the frames (§4.2). |
 | **Calibration 1σ depends on the parameter and the matched rings.** | Check the ring overlays for a shared shift. Even with several rings, 1σ can be too small for beam x and rot1 (Physics and Methods §3.3). |
 | **Powder rings leave rot3 undetermined and constrain tilt weakly at SAXS distances.** | Use a wide-angle standard for rot1 and rot2. Check rot3 against a GISAXS ridge and the horizon in **Geometry ▸ Check rot3**. |
 | **GIMaP reads flat-detector `.poni` orientations 1–4.** | Load the frame in the same row and column order as the calibration (§4.2). |

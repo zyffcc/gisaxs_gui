@@ -35,7 +35,8 @@ from ..application import READABLE_IMAGE_SUFFIXES, SUPPORTED_STANDARDS
 from .guided_text import OPTION_FIELDS, answerable, label, listed, required
 from .guided_words import words
 
-STANDARD_LABELS = {"agbh": "AgBH", "lab6": "LaB6", "ceo2": "CeO2", "lab6_ceo2": "LaB6 + CeO2"}
+STANDARD_LABELS = {"agbh": "AgBH", "lab6": "LaB6", "ceo2": "CeO2", "lab6_ceo2": "LaB6 + CeO2", "si": "Si", "au": "Au",
+                   "al2o3": "Al2O3", "cr2o3": "Cr2O3"}
 SHAPE_LABELS = {"sphere": "Spheres", "vertical_cylinder": "Upright cylinders"}
 """The particle shapes a GISAXS run can be given (``PipelineOptions.particle_shape``), as the choice names them."""
 SUBSTRATE_LABELS = {"Si": "Si", "SiO2": "SiO₂", "glass": "Glass (plate)", "Au": "Au"}

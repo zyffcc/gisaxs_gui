@@ -46,8 +46,8 @@ TASKS = (
      "Frame × q map, stages, odd frames, Batch Export — and Compare.",
      "A frame × q map of the run with its stages and odd frames, peaks followed through it, Batch Export of every frame — and Compare for several runs."),
     ("calibrate", "Calibrate the detector", "Calibration",
-     "Distance and beam centre from a standard (AgBh, LaB6, CeO2).",
-     "Distance and beam centre from an image of a standard (AgBh, LaB6, CeO2, LaB6 + CeO2)."),
+     "Distance and beam centre from a standard (AgBH, LaB6, CeO2, Si …).",
+     "Distance and beam centre from an image of a standard: AgBH, LaB6, CeO2, LaB6 + CeO2, Si, Au, Al2O3 or Cr2O3."),
 )
 """``(key, title, tag, the line on the card, the card's tooltip: the whole of what it does)``."""
 TASK_LINKS = {

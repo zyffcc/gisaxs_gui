@@ -36,9 +36,9 @@ class GeometryCalibrationTranslations:
         self.standard_combo.setToolTip(
             _translate(
                 "GeometryCalibrationDialog",
-                "Calibration standard. Auto Detect compares the ring patterns of all known standards. No standard "
-                "measured: Analyze ▸ Geometry… ▸ Distance from a known peak sets the distance from one peak of known "
-                "spacing in the sample.",
+                "Calibration standard. Auto Detect compares AgBH, LaB6, CeO2 and their mixture; choose Si, Au, Al2O3 "
+                "or Cr2O3 by name. No standard measured: Analyze ▸ Geometry… ▸ Distance from a known peak sets the "
+                "distance from one peak of known spacing in the sample.",
             )
         )
         self.estimatedDistanceLabel.setText(

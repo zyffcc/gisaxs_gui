@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from .models import CalibrationStandard
@@ -13,6 +14,17 @@ STANDARD_SOURCE_ALIASES = {
     "lab6": ("lab6", "lanthanum_hexaboride"),
     "ceo2": ("ceo2", "cerium_dioxide"),
 }
+NAMED_WITH_A_CALIBRATION_WORD = {
+    "si": ("si", "silicon"),
+    "au": ("au", "gold"),
+    "al2o3": ("al2o3", "alumina", "corundum"),
+    "cr2o3": ("cr2o3", "eskolaite"),
+}
+"""Names that are also samples or substrates (a film on Si, Au particles, an Al2O3 layer): a standard only beside
+a word of CALIBRATION_WORDS in the path, or by its certificate (CERTIFICATES)."""
+CALIBRATION_WORDS = ("powder", "std", "standard", "calibrant", "cal", "nist")
+CERTIFICATES = {"si": re.compile(r"srm[\s_-]*640"), "al2o3": re.compile(r"srm[\s_-]*676")}
+"""NIST SRM 640 is a silicon powder, SRM 676 a corundum powder."""
 
 
 def standard_options() -> tuple[CalibrationStandard, ...]:
@@ -28,7 +40,14 @@ def detect_standard_keys(source_path: str | Path) -> tuple[str, ...]:
     )
     if "lab6" in keys and "ceo2" in keys:  # a mixed calibrant: fit both line sets at once
         return ("lab6_ceo2", *keys)
-    return keys
+    words = [word for word in re.split(r"[^a-z0-9]+", source_name) if word]
+    context = any(word in CALIBRATION_WORDS or word.startswith("calib") for word in words)
+    joined = {alias + word for alias in sum(NAMED_WITH_A_CALIBRATION_WORD.values(), ()) for word in CALIBRATION_WORDS}
+    named = tuple(key for key, aliases in NAMED_WITH_A_CALIBRATION_WORD.items()
+                  if (context and any(word in aliases for word in words))
+                  or any(word in joined and word.startswith(aliases) for word in words)  # SiPowder_001.tif
+                  or (key in CERTIFICATES and CERTIFICATES[key].search(source_name)))
+    return keys + named
 
 
 def standard_display_name(key: str) -> str:
