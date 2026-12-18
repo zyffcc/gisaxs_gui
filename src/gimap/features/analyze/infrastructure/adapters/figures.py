@@ -230,37 +230,50 @@ class MatplotlibFigureWriter:
         """One line per curve (in ``colors`` when given, as on screen); a curve with ``sides`` draws each half in its own colour."""
         figure = publication_figure(COLUMN_WIDTH_CM, COLUMN_WIDTH_CM * 0.75)
         axes = figure.add_subplot()
-        for index, (name, x, y) in enumerate(curves):
-            x = np.asarray(x, dtype=float)
-            y = np.asarray(y, dtype=float)
-            if log_y:
-                y = np.where(y > 0, y, np.nan)
-            if log_x:
-                y = np.where(x > 0, y, np.nan)
-            side = sides[index] if sides is not None and index < len(sides) else None
-            if side is None:
-                color = colors[index] if colors is not None and index < len(colors) else CURVE_COLORS[index % len(CURVE_COLORS)]
-                if show_points is not None and index < len(show_points) and show_points[index]:
-                    axes.plot(x, y, marker="o", markersize=3, linestyle="none", color=color, label=name)
-                else:
-                    axes.plot(*break_at_gaps(x, y), lw=0.9, color=color, label=name)
-                continue
-            for sign, label in ((1, "qy > 0"), (-1, "qy < 0"), (0, "mean")):
-                keep = np.asarray(side) == sign
-                if keep.any():
-                    axes.plot(*break_at_gaps(x[keep], y[keep]), lw=0.9, color=SIDE_COLORS[sign], label=f"{name}, {label}")
-        if log_y:
-            axes.set_yscale("log")
-        if log_x:
-            axes.set_xscale("log")
+        draw_curves(axes, curves, log_y=log_y, log_x=log_x, sides=sides, colors=colors, show_points=show_points)
         axes.set_xlabel(x_label)
         axes.set_ylabel(y_label)
         if title:
             axes.set_title(title, fontsize=8)
-        if len(axes.get_lines()) > 1:
-            axes.legend(fontsize=7, frameon=False)
         style_publication_axes(axes)
         return save_figure(figure, path)
 
+    def write_image_and_plots(self, image, path: Path, **parts) -> Path:
+        """The image and the plots as one figure two columns wide (``combined_figure.write_image_and_plots``)."""
+        from .combined_figure import write_image_and_plots
 
-__all__ = ["MatplotlibFigureWriter"]
+        return write_image_and_plots(Path(path), image, **parts)
+
+
+def draw_curves(axes, curves, *, log_y: bool = True, log_x: bool = False, sides=None, colors=None, show_points=None,
+                legend_pt: float = 7) -> None:
+    """One line per curve on ``axes`` (in ``colors`` when given, as on screen; a curve with ``sides`` each half in its
+    own colour), log axes as asked, and a legend when there is more than one line."""
+    for index, (name, x, y) in enumerate(curves):
+        x = np.asarray(x, dtype=float)
+        y = np.asarray(y, dtype=float)
+        if log_y:
+            y = np.where(y > 0, y, np.nan)
+        if log_x:
+            y = np.where(x > 0, y, np.nan)
+        side = sides[index] if sides is not None and index < len(sides) else None
+        if side is None:
+            color = colors[index] if colors is not None and index < len(colors) else CURVE_COLORS[index % len(CURVE_COLORS)]
+            if show_points is not None and index < len(show_points) and show_points[index]:
+                axes.plot(x, y, marker="o", markersize=3, linestyle="none", color=color, label=name)
+            else:
+                axes.plot(*break_at_gaps(x, y), lw=0.9, color=color, label=name)
+            continue
+        for sign, label in ((1, "qy > 0"), (-1, "qy < 0"), (0, "mean")):
+            keep = np.asarray(side) == sign
+            if keep.any():
+                axes.plot(*break_at_gaps(x[keep], y[keep]), lw=0.9, color=SIDE_COLORS[sign], label=f"{name}, {label}")
+    if log_y:
+        axes.set_yscale("log")
+    if log_x:
+        axes.set_xscale("log")
+    if len(axes.get_lines()) > 1:
+        axes.legend(fontsize=legend_pt, frameon=False)
+
+
+__all__ = ["MatplotlibFigureWriter", "draw_curves"]

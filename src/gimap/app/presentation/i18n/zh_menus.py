@@ -52,6 +52,8 @@ MENUS_ZH = {
     "Save &Image…": "保存图像(&I)…",
     "Save &q-Map Data…": "保存 q 图数据(&Q)…",
     "Save &View Data…": "保存当前视图数据(&V)…",
+    "Save Image and &Plots…": "保存图像和曲线图(&P)…",
+    "The image as shown and both plots as one figure, two columns wide": "当前显示的图像和两个曲线图合成一张双栏宽的图",
     "C&lear Frame List": "清空帧列表(&L)",
     # -- Fitting ----------------------------------------------------------------------------------
     "Fit a Fol&der of Curves…": "拟合一个文件夹的曲线(&D)…",

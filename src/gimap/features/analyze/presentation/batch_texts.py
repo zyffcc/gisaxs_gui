@@ -327,19 +327,26 @@ def batch_conditions(run):
     return "\n".join(lines)
 
 
+WITH_RECORDS = "{folder} {n} ({records} of them the settings records of the frames)"
+
+
 def written_text(run) -> str:
     """What a batch that has ended wrote, in one line: how many files, and in which folders."""
     files, destination = list(getattr(run, "files", ()) or ()), Path(run.destination)
     if not files:
         return ""
     folders: Counter = Counter()
+    records: Counter = Counter()  # the settings record beside each frame's curves (<frame>_analysis.json)
     for path in files:
         try:
             parts = Path(path).relative_to(destination).parts
         except ValueError:
             continue
-        folders[parts[0] + "/" if len(parts) > 1 else ""] += 1
-    where = [f"{folder} {count}" for folder, count in sorted(folders.items()) if folder]
+        folder = parts[0] + "/" if len(parts) > 1 else ""
+        folders[folder] += 1
+        records[folder] += bool(folder) and parts[-1].endswith("_analysis.json")
+    where = [trf(WITH_RECORDS, folder=folder, n=count, records=records[folder]) if 0 < records[folder] < count
+             else f"{folder} {count}" for folder, count in sorted(folders.items()) if folder]
     if folders.get(""):
         where.append(trf("tables and records {n}", n=folders[""]))
     types = sorted({item["written_dtype"] for item in getattr(run, "converted_frames", ())})

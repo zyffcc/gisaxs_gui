@@ -73,7 +73,8 @@ EXPORT_TIPS = (
                             "you choose."),
     ("export_map_button", "The intensity on a regular q grid (qy–qz or q∥–qz) as a CSV table with its axes, to a file "
                           "you choose."),
-    ("export_plots_button", "The upper and lower plots as figures, one column wide, to a file you choose."),
+    ("export_plots_button", "The upper and lower plots as figures one column wide, or with the image as one figure "
+                            "two columns wide, to a file you choose."),
     ("export_fit_button", "The horizontal cut (GISAXS) or I(q) (GIWAXS) opened in Fitting."),
     ("export_series_button", "Every listed frame exported and opened in Fitting ▸ In-situ series."),
 )

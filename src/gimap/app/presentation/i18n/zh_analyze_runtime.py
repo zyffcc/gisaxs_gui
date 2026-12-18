@@ -238,6 +238,10 @@ ANALYZE_RUNTIME_ZH = {
     "Could not save the curves: {error}": "无法保存曲线：{error}",
     "Saved {n} files": "已保存 {n} 个文件",
     "Could not save the plot: {error}": "无法保存曲线图：{error}",
+    "Save Image and Plots": "保存图像和曲线图",
+    "Save Image and Plots as One Figure…": "图像和曲线图合成一张图…",
+    "The image as shown and both plots in one figure two columns wide, panels (a) to (c)":
+        "当前显示的图像和两个曲线图合成一张双栏宽的图，分图 (a) 到 (c)",
     "Could not open the curve in Fitting: {error}": "无法在拟合中打开曲线：{error}",
     "Opened {name} in Fitting.": "已在拟合中打开 {name}。",
     "Watch a folder for new frames": "监视文件夹中的新帧",

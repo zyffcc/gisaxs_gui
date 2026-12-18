@@ -58,6 +58,10 @@ from ...application.batch_names import with_suffix
 from ..batch_dialog import BatchExportDialog
 from ..batch_texts import made_of_text, model_parameters_text, spacing_text, try_failed_text
 from ..source_texts import warning_texts
+
+ANGLE_FIRST = ("αi is not known: Batch Export would compute every frame at 0°, so q_z and the Yoneda band would be "
+               "wrong. Enter αi from your notes in the field above the image and press Enter: Batch Export opens then.")
+"""Said, and the αi field given the focus, instead of opening Batch Export while the frame on screen is a 0° preview."""
 from ..texts import curve_title, message_text
 from ..peak_window_dialog import XC_NONE
 from ...application.peak_window import no_peak_note
@@ -119,6 +123,13 @@ class BatchExportMixin(SettingsImportMixin):
         if any(source.choices for source in folders.values()):
             no_geometry = False
         by_folder = folders if not no_geometry and needs_folder_angles(folders, first) else {}
+        if not no_geometry and not by_folder and getattr(analysis, "incidence_preview", False):
+            self._batch_after_angle = (for_fitting, then)  # the next frame with an αi opens the dialog
+            self._status(tr(ANGLE_FIRST), "warning")
+            show_toast(self, tr(ANGLE_FIRST), level="warning")
+            self.incidence_spin.setFocus()
+            self.incidence_spin.selectAll()
+            return
         if by_folder:
             geometry_notes = []
             if choices.tables and not for_fitting:
@@ -304,6 +315,12 @@ class BatchExportMixin(SettingsImportMixin):
         dialog = getattr(self, "_batch_dialog", None)
         if dialog is not None:
             dialog.frame_shown(reading=self._batch_rereading(analysis))
+        waiting = getattr(self, "_batch_after_angle", None)
+        if waiting is not None:  # Batch Export waited for αi: the next frame shown ends the wait, opened if αi is given
+            self._batch_after_angle = None
+            if not getattr(analysis, "incidence_preview", False):
+                for_fitting, then = waiting
+                QTimer.singleShot(0, lambda: self.batch_export_dialog(for_fitting=for_fitting, then=then))
         if not self._batch_pending:
             return
         self._batch_pending = False

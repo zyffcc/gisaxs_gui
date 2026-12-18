@@ -130,6 +130,10 @@ ANALYZE_ZH = {
     'about {n} min left': '约剩 {n} 分钟',
     'Open files or a folder first.': '请先打开文件或文件夹。',
     'A batch is already running.': '已有批处理在运行。',
+    "αi is not known: Batch Export would compute every frame at 0°, so q_z and the Yoneda band would be wrong. Enter "
+    "αi from your notes in the field above the image and press Enter: Batch Export opens then.":
+        "αi 未知：批量导出会把每一帧都按 0° 计算，q_z 和 Yoneda 带都会错。请在图像上方的输入框里填入实验记录中的 αi "
+        "并按回车，批量导出随后会打开。",
     'Batch Export: a folder of raw frames': '批量导出：选择原始帧文件夹',
     'Opening the first frame; Batch Export follows …': '正在打开第一帧，随后打开批量导出 …',
     'Set the geometry first (Geometry step); Batch Export opens after.': '请先设置几何（几何步骤），之后会打开批量导出。',

@@ -219,6 +219,12 @@ class ExportModelMixin:
             raise ValueError("Figure export is not available in this session.")
         return self.figures.write_map_and_trace(image, Path(path), **parts)
 
+    def save_image_and_plots_figure(self, path: Path, image, **parts) -> Path:
+        """The image as shown and the plots (each plot's ``figure_state()``) as one figure, two columns wide."""
+        if self.figures is None:
+            raise ValueError("Figure export is not available in this session.")
+        return self.figures.write_image_and_plots(image, Path(path), **parts)
+
     def save_curves_figure(self, path: Path, curves, **labels) -> Path:
         if self.figures is None:
             raise ValueError("Figure export is not available in this session.")

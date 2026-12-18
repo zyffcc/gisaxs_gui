@@ -620,7 +620,7 @@ spreadsheet.
 | File | Open Data… (`Ctrl+O`), Open Folder… (`Ctrl+Shift+O`), Open Recent, Reproduce from Record…, Open Project… (`Ctrl+Shift+P`), Save Project (`Ctrl+S`), Save Project As… (`Ctrl+Shift+S`), Close Project, Fitting Parameters ▸ Load… / Save As…, Exit |
 | Edit | Undo (`Ctrl+Z`), Redo (`Ctrl+Y`; `Ctrl+Shift+Z` also works): the set-up in Analyze, the model in Fitting's Single analysis |
 | View | *Workspaces* and *Labs*: the pages (`Ctrl+1`…`Ctrl+6`), Collapse Sidebar (`Ctrl+B`), Full Screen (`F11`), Theme ▸ Light / Dark, Font Size ▸ Larger (`Ctrl++`) / Smaller (`Ctrl+-`) / Reset (`Ctrl+0`), Language ▸ English / 中文 |
-| Analyze | Run Automatic Analysis, Stop Automatic Analysis, Repeat Analysis (`F5`), Absolute Scale from a Standard…, Fit Peaks in a Window…, Export Curves (`Ctrl+E`), Batch Export… (`Ctrl+Shift+E`), Batch Export a Folder…, Send to Fitting, Send Both Cuts to Fitting, Send Series to Fitting…, Send Series to Compare, Set-up Files ▸ Save Settings… / Load Settings… / Save Cuts… / Load Cuts… / Save Masks… / Load Masks…, Figures ▸ Save Image… / Save q-Map Data… / Save View Data…, Tools ▸ Reproduce from Record…, Clear Frame List |
+| Analyze | Run Automatic Analysis, Stop Automatic Analysis, Repeat Analysis (`F5`), Absolute Scale from a Standard…, Fit Peaks in a Window…, Export Curves (`Ctrl+E`), Batch Export… (`Ctrl+Shift+E`), Batch Export a Folder…, Send to Fitting, Send Both Cuts to Fitting, Send Series to Fitting…, Send Series to Compare, Set-up Files ▸ Save Settings… / Load Settings… / Save Cuts… / Load Cuts… / Save Masks… / Load Masks…, Figures ▸ Save Image… / Save q-Map Data… / Save View Data… / Save Image and Plots…, Tools ▸ Reproduce from Record…, Clear Frame List |
 | Fitting | Open Curve…, Import Curves…, Fit a Folder of Curves…, Fit (`Ctrl+Return`), Stop Fit, Fit Several Curves Together…, Rank Incidence Angles…, Load Model…, Save Model…, Save Curve and Parameters…, Save Plot…, Batch / In-situ Series ▸ Start / Stop, 1D Predict — Fit Many Curves… |
 | Tools | Geometry Calibration… (`Ctrl+Shift+G`), Format Converter… (`Ctrl+Shift+C`), Convert Current File…, XRR Series Extractor… (`Ctrl+Shift+R`), SEM Particle Analysis…, 1D Predict — Fit Many Curves…, Process with AI… (`Ctrl+Shift+L`), Settings… (`Ctrl+,`) |
 | Help | User Manual (`F1`), Physics and Methods, Keyboard Shortcuts…, Example Data ▸ GISAXS — Ag Nanoparticles (GALAXI)… / SAXS — AgBh Calibrant (pyFAI)… / GIWAXS — MAPbI₃ Film (DESY P08)… / GIWAXS — PbTe, Tilted Detector (Xeuss)…, Report a Problem…, Open Log Folder, Open User Data Folder, GitHub Repository, Check for Updates…, How to Cite GIMaP…, Third-party Notices, About GIMaP |
@@ -2810,6 +2810,10 @@ stop.
 Batch Export reduces every imported frame with the current settings and writes what you choose.
 Set up one frame (geometry, mask, cuts), then export all of them the same way.
 
+A GISAXS or GIWAXS frame needs αi: while the frame on screen is a 0° preview (no αi in the file header, the
+instrument profile or the field), Batch Export and Send Series to Fitting do not open. They say so and put the
+cursor in the αi field above the image; enter the angle from your notes and press Enter, and the dialog opens.
+
 **Two experiments in one export.** When an αi you entered would be used for the frames of several
 folders, the dialog shows **Incidence αi (°) for each folder**, with that angle filled in for every folder.
 Match the folder and the first ten characters of the calibration’s SHA-256 to your records, and correct each
@@ -2897,8 +2901,8 @@ For tables, per-frame curves and NXcanSAS files, tick the curves you want (**All
 frames, frames with the same points are put side by side. Frames whose points differ only slightly
 (rounding, a few missing columns) are matched row by row. Frames on grids that really differ are interpolated
 onto the first frame's x, without crossing a gap or extrapolating. The table header says which. The
-folder always gets `README.txt` (what each file is, the curve names, the units, the cut, the sum, the
-frames that failed) and `<name>_batch.json` (the choices, the frames, every failed frame with its reason,
+folder always gets `README.txt` (what each file is, the curve names, the units, the geometry of the first frame
+with αi and where it came from, the cut, the sum, the frames that failed) and `<name>_batch.json` (the choices, the frames, every failed frame with its reason,
 every file written, the cut of every frame, and the first frame's full settings).
 For converted frames the batch record gives each file's stored and written data type (a floating-point TIFF
 keeps negative and fractional values, an integer TIFF the negative gap codes) and, for a sum, its inputs and
@@ -3055,8 +3059,9 @@ Figures, map data and settings files:
 |---|---|---|
 | **Save Image…** | Export step, **Export ▾**, **Analyze ▸ Figures** | the detector image or q map as shown, with a colour bar (PNG, TIFF, SVG, PDF) |
 | **Save q-Map Data…** | Export step, **Export ▾**, **Analyze ▸ Figures** | the intensity on a regular q grid (qy–qz or q∥–qz) as a CSV table with its axes |
-| **Save Plots…** | Export step | the upper and lower plots as figures, one column wide |
+| **Save Plots…** | Export step | the upper and lower plots as figures, one column wide, or with the image as one figure |
 | **Save Upper Plot…** / **Save Lower Plot…** | **Export ▾** | one of the two plots; the menu names each by its title (*Save Upper Plot: I(q)…*) |
+| **Save Image and Plots as One Figure…** | **Save Plots…**, **Export ▾**, **Analyze ▸ Figures ▸ Save Image and Plots…** | one figure two columns wide (17.4 cm): (a) the image as shown, with the cut regions and marks of the q map, (b) and (c) the upper and lower plots; a plot without a curve is left out |
 | **Save Settings…** / **Load Settings…** | **Export ▾**, **Analyze ▸ Set-up Files**, the Batch Export dialog | the set-up as a file (section 5.7) |
 
 Detector pictures use the same length for one pixel on both axes; the edges of the top left pixel

@@ -47,8 +47,9 @@ TIPS_ANALYZE_ZH = {
         "按当前显示保存探测器图像或 q 图，带色标（PNG、TIFF、SVG、PDF），保存到你选的文件。",
     "The intensity on a regular q grid (qy–qz or q∥–qz) as a CSV table with its axes, to a file you choose.":
         "规则 q 网格（qy–qz 或 q∥–qz）上的强度，带坐标轴的 CSV 表，保存到你选的文件。",
-    "The upper and lower plots as figures, one column wide, to a file you choose.":
-        "上下两个曲线图保存为单栏宽度的图，保存到你选的文件。",
+    "The upper and lower plots as figures one column wide, or with the image as one figure two columns wide, to a "
+    "file you choose.":
+        "上下两个曲线图各存为单栏宽的图，或与图像合成一张双栏宽的图，保存到你选的文件。",
     # -- the Series tab --------------------------------------------------------------------------------------------
     "Several frames needed: list more files, open a folder or a multi-frame NeXus file.":
         "需要多帧：列出更多文件、打开文件夹或多帧 NeXus 文件。",

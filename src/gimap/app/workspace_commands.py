@@ -258,6 +258,7 @@ class WorkspaceCommands:
             "analyze_save_image": MenuEntry(analyze(lambda: page().save_image()), self._shown),
             "analyze_save_map": MenuEntry(analyze(lambda: page().save_map_data()), self._analysis),
             "analyze_save_view": MenuEntry(analyze(lambda: page().save_view_data()), self._analysis),
+            "analyze_save_figure": MenuEntry(analyze(lambda: page().save_image_and_plots()), self._shown),
             "analyze_clear": MenuEntry(analyze(lambda: page().clear_files()), self._clear),
             # Fitting
             "fitting_open_curve": MenuEntry(fitting(lambda: fit().open_curve_dialog())),

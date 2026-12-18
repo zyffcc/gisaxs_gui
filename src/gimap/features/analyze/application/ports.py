@@ -199,6 +199,10 @@ class FigureWriter(Protocol):
         """A Series map with the run along x and the trace under it on the same x."""
         ...
 
+    def write_image_and_plots(self, image: Any, path: Path, **parts: Any) -> Path:
+        """The image and the plots of Analyze as one figure, two columns wide."""
+        ...
+
 
 __all__ = ["CurveWriter", "FRAME_OF", "FigureWriter", "FitPreviewCache", "FrameSource", "InstrumentProfileStore", "frame_label",
            "module_files", "parts_missing", "source_name", "source_stem"]

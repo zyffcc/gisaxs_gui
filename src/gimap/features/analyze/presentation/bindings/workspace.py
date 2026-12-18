@@ -148,6 +148,8 @@ class WorkspaceMixin:
         plots = QMenu(self.export_plots_button)
         plots.addAction(self.save_upper_plot_action)
         plots.addAction(self.save_lower_plot_action)
+        plots.addSeparator()
+        plots.addAction(self.save_figure_action)
         plots.aboutToShow.connect(self._name_plot_actions)
         self.export_plots_button.setMenu(plots)
         self.export_all_button.clicked.connect(lambda: self.batch_export_dialog())

@@ -112,6 +112,8 @@ ANALYZE_MENU = (
         Entry("analyze_save_image", "Save &Image…", "The detector or q map as shown, with a colour bar"),
         Entry("analyze_save_map", "Save &q-Map Data…", "The intensity on a regular q grid, as a CSV table with its axes"),
         Entry("analyze_save_view", "Save &View Data…", "The q map (q∥–qz) or the cake (χ–q) as a table with its axes"),
+        Entry("analyze_save_figure", "Save Image and &Plots…",
+              "The image as shown and both plots as one figure, two columns wide"),
     )),
     Submenu("analyze_tools", "Tools", "Tools for working with analysis records", (
         Entry("analyze_reproduce", "&Reproduce from Record…",

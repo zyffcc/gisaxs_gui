@@ -128,6 +128,7 @@ class AnalyzePage(
         self._batch_series_state: dict = {}
         self._batch_dialog = None
         self._batch_pending = False
+        self._batch_after_angle = None
         self._scale_sources = {}
         self._lower_profile = "azimuthal"
         """What Fit Peaks in a Window… was given last (``WindowSetup``): its next opening and Batch Export use it."""
@@ -197,6 +198,7 @@ class AnalyzePage(
         self.save_image_action.triggered.connect(self.save_image)
         self.save_upper_plot_action.triggered.connect(lambda: self.save_plot(self.top_plot, "upper"))
         self.save_lower_plot_action.triggered.connect(lambda: self.save_plot(self.bottom_plot, "lower"))
+        self.save_figure_action.triggered.connect(self.save_image_and_plots)
         self.watch_button.clicked.connect(self._watch_clicked)
         self.auto_export_check.toggled.connect(lambda _checked: self._remember())
         self.calibrate_button.clicked.connect(self._open_calibration)

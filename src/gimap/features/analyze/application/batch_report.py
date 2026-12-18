@@ -223,6 +223,27 @@ def _span(pairs: Sequence[Sequence[float]], digits: Optional[int] = None) -> str
     return text(unique[0]) if len(unique) == 1 else f"{text(unique[0])} to {text(unique[-1])}"
 
 
+def geometry_lines(run: BatchRun) -> list[str]:
+    """The geometry of the first frame in one line: distance, wavelength and the incidence angle with where it came
+    from (a 0° preview said as such). Every frame's own is in its ``_analysis.json``."""
+    meta = run.first_metadata or {}
+    geometry, resolution = meta.get("geometry") or {}, meta.get("geometry_resolution") or {}
+    if not geometry.get("wavelength_angstrom") or not geometry.get("distance_m"):
+        return []
+    parts = [f"distance {1000 * float(geometry['distance_m']):.1f} mm", f"wavelength {float(geometry['wavelength_angstrom']):g} A"]
+    if resolution.get("incidence_preview"):
+        parts.append("incidence angle NOT KNOWN: 0 deg used, a preview; qz and the Yoneda band are not to be used")
+    elif meta.get("measurement") in ("gisaxs", "giwaxs") and geometry.get("incidence_deg") is not None:
+        used, nominal = float(geometry["incidence_deg"]), resolution.get("nominal_incidence_deg")
+        source = resolution.get("nominal_incidence_source")
+        source = {"profile": "instrument profile"}.get(source, source)
+        if source and nominal is not None and abs(float(nominal) - used) > 1e-6:  # Run Analysis took the frame's
+            source = f"from the frame; {source} value {float(nominal):g} deg"
+        parts.append(f"incidence angle {used:g} deg" + (f" ({source})" if source else ""))
+    return [f"Geometry of the first frame: {', '.join(parts)}. Every frame's settings are in its _analysis.json "
+            "(curves/) and the first frame's in the batch record."]
+
+
 def cut_lines(run: BatchRun, record_name: str) -> list[str]:
     """Where the cuts were taken, for the README: what was held for every frame (the sentence of the dialog);
     and, where the frames were not all cut at the same place, between which rows or q — every frame's own cut
@@ -348,7 +369,7 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
         quantity = f"absolute intensity in {export_text(unit)}"
     lines += ["", f"Units: q in 1/A (Angstrom^-1), angles in degrees, {quantity}.", NAMES]
     if run is not None:
-        lines += cut_lines(run, names["record"]) + sum_lines(run)
+        lines += geometry_lines(run) + cut_lines(run, names["record"]) + sum_lines(run)
         for source in run.sources:
             # Reader warnings can quote source filenames; retain their exact spelling.
             lines.append(f"Source {source.get('name', '')}: {export_text(source.get('summary', ''))}"

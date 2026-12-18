@@ -1272,3 +1272,35 @@ def test_every_sentence_of_the_flow_has_its_chinese() -> None:
     summed = SimpleNamespace(path=Path("/data/run/f_003.tif"), summed_frames=((Path("/data/other/g_001.tif"), 0),))
     assert batch_texts.failure_reason(summed, "Cannot read /data/other/g_001.tif") == ("Cannot read g_001.tif", "f_003.tif")
     assert time.monotonic() > 0  # (keeps the import: used by the page tests' helpers)
+
+
+def test_the_readme_says_the_geometry_and_an_unknown_angle_loudly(tmp_path: Path) -> None:
+    meta = {"measurement": "gisaxs", "geometry": {"distance_m": 1.73, "wavelength_angstrom": 1.34, "incidence_deg": 0.463},
+            "geometry_resolution": {"nominal_incidence_deg": 0.463, "nominal_incidence_source": "entered",
+                                    "incidence_preview": False}}
+    run = _run(tmp_path, requested=1, frames=["a"], first_metadata=meta)
+    text = readme_text(run.choices, batch="run", frame="a", frames=1, curves=[], run=run)
+    assert "Geometry of the first frame: distance 1730.0 mm, wavelength 1.34 A, incidence angle 0.463 deg (entered)." in text
+    measured = dict(meta, geometry=dict(meta["geometry"], incidence_deg=0.471))
+    run = _run(tmp_path, requested=1, frames=["a"], first_metadata=measured)
+    assert "incidence angle 0.471 deg (from the frame; entered value 0.463 deg)" in readme_text(
+        run.choices, batch="run", frame="a", frames=1, curves=[], run=run)
+    zero = dict(meta, geometry=dict(meta["geometry"], incidence_deg=0.0), geometry_resolution={"incidence_preview": True})
+    run = _run(tmp_path, requested=1, frames=["a"], first_metadata=zero)
+    assert "incidence angle NOT KNOWN: 0 deg used, a preview" in readme_text(
+        run.choices, batch="run", frame="a", frames=1, curves=[], run=run)
+
+
+def test_the_end_of_a_batch_says_which_of_its_files_are_settings_records(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from src.gimap.features.analyze.presentation.batch_texts import written_text
+
+    curves = [tmp_path / "curves" / f"f{index}_horizontal.csv" for index in range(3)]
+    records = [tmp_path / "curves" / f"f{index}_analysis.json" for index in range(3)]
+    run = SimpleNamespace(destination=tmp_path, files=[*curves, *records, tmp_path / "run_batch.json", tmp_path / "README.txt"],
+                          converted_frames=())
+    assert written_text(run) == ("8 files written: curves/ 6 (3 of them the settings records of the frames), "
+                                 "tables and records 2")
+    run.files = [*curves, tmp_path / "README.txt"]
+    assert written_text(run) == "4 files written: curves/ 3, tables and records 1"

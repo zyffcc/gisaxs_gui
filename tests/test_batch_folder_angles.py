@@ -104,6 +104,8 @@ def test_folders_with_their_own_calibration_and_header_angles_need_no_panel(runs
         assert dialog.export_button.isEnabled()
 
     _through_the_dialog(monkeypatch, fill)
+    # the frames' headers give αi (these synthetic frames have none: without it Batch Export would wait for αi)
+    monkeypatch.setattr(type(page.view_model.state.analysis), "incidence_preview", property(lambda _analysis: False))
     page.batch_export_dialog()
     _wait(page)
     batch = json.loads(next(out.rglob("*_batch.json")).read_bytes())

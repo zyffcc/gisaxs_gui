@@ -163,6 +163,7 @@ SERIES_ZH = {
     "{frame}: {reason}": "{frame}：{reason}",
     "… and {n} more: README.txt in the folder has every one": "… 另有 {n} 帧：文件夹里的 README.txt 列出了全部",
     "tables and records {n}": "表格和记录 {n}",
+    "{folder} {n} ({records} of them the settings records of the frames)": "{folder} {n}（其中 {records} 个是各帧的设置记录）",
     "{n} files written: {where}": "已写入 {n} 个文件：{where}",
     "{n} of {total} frames failed": "{total} 帧中有 {n} 帧失败",
     "Batch Export stopped: the folder takes no more files": "批量导出已停止：文件夹无法再写入文件",

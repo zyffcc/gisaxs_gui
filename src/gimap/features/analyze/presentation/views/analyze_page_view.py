@@ -315,7 +315,11 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
         self.save_map_action.setToolTip("The intensity on a regular q grid, as a CSV table with its axes")
         self.save_upper_plot_action = QAction("Save Upper Plot…", page)
         self.save_lower_plot_action = QAction("Save Lower Plot…", page)
-        for action in (self.save_image_action, self.save_map_action, self.save_upper_plot_action, self.save_lower_plot_action):
+        self.save_figure_action = QAction("Save Image and Plots as One Figure…", page)
+        self.save_figure_action.setToolTip(
+            "The image as shown and both plots in one figure two columns wide, panels (a) to (c)")
+        for action in (self.save_image_action, self.save_map_action, self.save_upper_plot_action, self.save_lower_plot_action,
+                       self.save_figure_action):
             menu.addAction(action)
         button.setMenu(menu)
         return button

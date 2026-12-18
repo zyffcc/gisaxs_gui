@@ -80,6 +80,10 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   window says where the ± of a prediction comes from. The notes on a radius at high q_z·R and on a value at the edge
   of its posterior say what to do, and the αi line before a run names the features that can replace the angle
   (User Manual 6.2, 6.4).
+- **Batch Export waits for αi.** While the GISAXS or GIWAXS frame on screen is a 0° preview, Batch Export and Send
+  Series to Fitting say that αi is missing and put the cursor in the αi field; the dialog opens once the angle is
+  entered. `README.txt` of a batch gives the geometry of the first frame with αi and where it came from, and the
+  end of a batch says how many of the files in `curves/` are the frames' settings records (User Manual 5.7).
 - **A peak followed in a series says how to follow it.** While a peak trace uses the default window (where the last
   frames change most), a line under the plot says how to set a window over a peak that moves (User Manual 5.6).
 - **Substrate in the GISAXS results.** When the automatic GISAXS fit did not know the substrate, Results offers an

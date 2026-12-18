@@ -172,11 +172,12 @@ class BatchWatchMixin(ExportTargetMixin, WatchSeriesMixin):
         )
         return Path(path) if path else None
 
-    def save_image(self) -> None:
+    def _shown_image(self) -> Optional[dict]:
+        """The image as shown, for a figure: the detector with square pixels and the frame's name, the q map with the
+        regions and marks drawn on it (``None`` before a frame is open)."""
         state = self.detector_view.display_state()
         if state is None:
-            self._status(tr("Open a frame first."), "warning")
-            return
+            return None
         view = self.view_combo.currentIndex()
         if view == 0:
             # Detector axes use square pixel units, even for a non-square array.
@@ -185,13 +186,23 @@ class BatchWatchMixin(ExportTargetMixin, WatchSeriesMixin):
             if analysis is not None:
                 state["title"] = detector_title(analysis)
         elif view == 1:
-            from ..qmap_figure import displayed_layers, figure_options
+            from ..qmap_figure import displayed_layers
 
             state["layers"] = displayed_layers(self)
+        return state
+
+    def save_image(self) -> None:
+        state = self._shown_image()
+        if state is None:
+            self._status(tr("Open a frame first."), "warning")
+            return
+        view = self.view_combo.currentIndex()
         path = self._figure_path("Save Image", ("detector", "qmap", "cake")[view])
         if path is None:
             return
         if view == 1:
+            from ..qmap_figure import figure_options
+
             options = figure_options(self, getattr(self, "_qmap_figure_options", {}))
             if options is None:
                 return
@@ -256,6 +267,27 @@ class BatchWatchMixin(ExportTargetMixin, WatchSeriesMixin):
         message = (trf("Saved {files} to {folder}", files=names, folder=written[0].parent)
                    if len(names) <= 135 else exported_text(written))
         self.notify_written(message, written[0].parent)
+
+    def save_image_and_plots(self) -> None:
+        """The image as shown and both plots as one figure two columns wide: (a) the image, (b) and (c) the plots."""
+        state = self._shown_image()
+        if state is None:
+            self._status(tr("Open a frame first."), "warning")
+            return
+        plots = [plot.figure_state() for plot in (self.top_plot, self.bottom_plot)]
+        if not any(plot["curves"] for plot in plots):
+            self._status(tr("The plot shows no curve."), "warning")
+            return
+        path = self._figure_path("Save Image and Plots", "figure")
+        if path is None:
+            return
+        image = state.pop("image")
+        try:
+            written = self.view_model.save_image_and_plots_figure(path, image, plots=plots, **state)
+        except (ValueError, OSError) as exc:
+            self._status(trf("Could not save the figure: {error}", error=message_text(exc)), "error")
+            return
+        self.notify_written(trf("Saved {name}", name=written.name), written.parent)
 
     def save_plot(self, plot, suffix: str) -> None:
         state = plot.figure_state()
