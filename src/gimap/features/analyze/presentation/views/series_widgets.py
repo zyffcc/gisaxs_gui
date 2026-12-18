@@ -294,6 +294,7 @@ class FrameSpin(QSpinBox):
         """The frame number of each row of the map, in order."""
         self._numbers = [int(number) for number in numbers] or [1]
         self.setRange(0, len(self._numbers) - 1)
+        self.lineEdit().setText(self.textFromValue(self.value()))  # (the same range and row: Qt would keep the text)
         self.updateGeometry()
 
     def row_of(self, number: int) -> int:

@@ -26,6 +26,7 @@ def test_undo_past_a_change_of_substrate_leaves_the_solutions_of_the_other_subst
         page.model_editor.set_substrate("Si")  # an edit of what the search was made with
         assert page.session.model.substrate is not None
         assert not page.session.solutions_are_current() and OTHER_MODEL in page.warnings_label.text()
+        assert page.step_rail.state("fit") == "warn" and page.step_rail.state("results") == "warn"
         assert page.status_label.text() == SUBSTRATE_AFTER_PREDICT  # (with the button that predicts again)
         assert page._start_of_fit(page.session.model, "local") is None  # not “edited from solution 1”
 

@@ -3873,7 +3873,8 @@ The results, from the top:
   background and the low-q term. This changes only the display.
 - The values, each ± its 1σ error (the covariance at the solution, scaled by χ²ᵣ). With a Predict parameters
   solution in Model and no fit since, ± is half the width of the solution's 68 % posterior interval (the tooltip
-  gives the interval; the column header says which ± is shown). The scales and the background then show **–**:
+  gives the interval; the column header reads **± 68 %**, after a fit **± 1σ**). After Predict parameters the notes
+  also say which radius to report, as after a fit. The scales and the background then show **–**:
   Predict solves them for every sample, so they have no interval. A value the curve says little about (its 68 %
   interval spans most of its allowed range) has ⚠ beside its ±; the tooltip gives the interval and the next step: fix
   it at a value you know (TEM, SEM) or narrow its range in Model, then predict or refine again. Select values and press **Fix**, **Let It Fit** or

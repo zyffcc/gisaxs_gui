@@ -23,6 +23,8 @@ def test_the_box_shows_frame_numbers_and_takes_the_nearest_row_of_a_number_typed
     spin.setValue(1)
     spin.stepBy(1)  # the arrows step to the next row, whatever the frames between
     assert spin.text() == "11"
+    spin.set_numbers([231, 232, 233, 234])  # a map built again with as many rows, the same row picked
+    assert spin.value() == 2 and spin.text() == "233"
     spin.deleteLater()
 
 

@@ -156,7 +156,7 @@ SERIES_MAP_ZH = {
         "勾选：每一帧各自重新找切线。",
     # A frame cut at the cut of the series (application/use_cases.held_cut): the Cuts step and the plot titles
     # (bindings/workspace.CUT_SOURCES, bindings/display.cut_lines).
-    "Cut of the series (the cut of one frame, held for every frame)": "序列的切线（某一帧的切线，用于每一帧）",
+    "Series cut (held for every frame)": "序列的切线（每一帧都用它）",
     "the cut of the series": "序列的切线",
     "cut of the series": "序列的切线",
     "Vertical cut I(qz) over columns {columns} (the cut of the series).": "竖直切线 I(qz)：第 {columns} 列（序列的切线）。",

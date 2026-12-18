@@ -286,10 +286,13 @@ class FitResultsMixin:
         header = self.parameters_table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.Stretch)  # a long name is cut short (its tooltip has it whole)
         header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
-        self.parameters_table.setHorizontalHeaderLabels(["", tr("value"), "±", tr("posterior median")])
-        self.parameters_table.horizontalHeaderItem(2).setToolTip(tr(PLUS_HEADER_TIP))
         session = self.session
         result = session.result
+        # What ± is, on the column itself: half the 68 % interval of Predict, or the least-squares 1σ of a fit
+        shown = result is None and any(s.model == session.model for s in session.solutions)  # a solution in Model
+        plus = "± 68 %" if shown else "± 1σ" if result is not None else "±"
+        self.parameters_table.setHorizontalHeaderLabels(["", tr("value"), plus, tr("posterior median")])
+        self.parameters_table.horizontalHeaderItem(2).setToolTip(tr(PLUS_HEADER_TIP))
         old_search = session.solutions_searched() and not session.solutions_are_current()
         search_note = ["⚠ " + tr(OTHER_MODEL if not session.searched_for_model() else
                                  "The halves, the fitting range or the left-out points changed after the search: "
@@ -302,8 +305,9 @@ class FitResultsMixin:
             misfit = self.solution_caution()  # a fit that misses the curve is said first, as after Refine
             if current and (misfit or any(flag.split(":")[0] in fit_names.GRAZING_FLAGS for flag in current.flags)):
                 self.quality_label.setText(tr("Needs attention") + " · " + current.label)
+            sizes = self._size_lines() if current else []  # which radius to report, as after Refine
             self.warnings_label.setText("\n".join((["⚠ " + tr(misfit)] if misfit else []) + self.posterior_lines()
-                                                   + search_note))
+                                                   + sizes + search_note))
             self.warnings_label.setToolTip("")
             # The rail and the box below give the count: the line under the heading says only a stale search.
             show_line(self.step_intro["results"], tr("Changed after the fit: Fit again") if old_search else "")

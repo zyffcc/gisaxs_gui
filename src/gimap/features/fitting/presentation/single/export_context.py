@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from ...application.fit_quality import MISFITS, caution
+from ...application.fit_quality import MISFITS, caution, solution_caution
+from .plotting import from_q
 
 
 CAPTIONS = {
@@ -26,6 +27,8 @@ def model_state(session) -> str:
     if session.solutions_are_current():
         for solution in session.solutions:
             if solution.model == session.model:
+                if _misses_the_curve(session, solution):  # as Results says it (``FitResultsMixin.solution_caution``)
+                    return "poor"
                 return "incomplete" if solution.incomplete else "candidate"
     if session.result is not None or session.solutions_searched():
         return "stale"
@@ -34,6 +37,14 @@ def model_state(session) -> str:
     if any(item.model == session.model for item in session.solutions):
         return "candidate"
     return "unfitted"
+
+
+def _misses_the_curve(session, solution) -> bool:
+    try:
+        data = session.data()
+    except ValueError:
+        return False
+    return bool(solution_caution(session.model, from_q(data, solution.q_min), solution.chi2))
 
 
 def column_details(curve):

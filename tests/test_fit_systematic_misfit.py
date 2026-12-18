@@ -68,6 +68,10 @@ def test_a_solution_of_predict_that_misses_the_curve_needs_attention(tmp_path) -
         assert page.quality_label.text().startswith("Needs attention")
         assert page.warnings_label.text().startswith("⚠ " + SYSTEMATIC_FIT)
         assert page.step_rail.state("results") == "warn" and SYSTEMATIC_FIT in page.status_label.text()
+        assert page.parameters_table.horizontalHeaderItem(2).text() == "± 68 %"  # half the interval of Predict
+        assert "Which radius to report" in page.warnings_label.text()
+        from src.gimap.features.fitting.presentation.single.export_context import model_state
+        assert model_state(page.session) == "poor"  # an exported figure or report says it too
         page.set_model(far.with_parameter(("globals", "background"), value=5.0))  # an edit: no longer the solution
         assert page.solution_caution() == ""
     finally:

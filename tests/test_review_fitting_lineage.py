@@ -43,7 +43,7 @@ def test_solutions_hold_only_on_the_points_they_were_searched_on(tmp_path) -> No
     page.set_range(None)  # the points of the search again
     assert page.step_rail.state("fit") == "ok" and page.step_rail.detail("fit").startswith("3 solutions · best")
     assert page.step_rail.state("results") == "ok" and page.step_rail.detail("results") == "3 solutions to compare"
-    assert page.warnings_label.text() == ""
+    assert "changed after the search" not in page.warnings_label.text()  # (which radius to report: said)
     full = page.session.all_points()
     page.exclude_button.setChecked(True)
     page._clicked(float(full.q[100]), float(full.intensity[100]))  # a point left out

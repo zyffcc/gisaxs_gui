@@ -39,7 +39,7 @@ FILLED_COLOR = "#22d3ee"
 
 SPECULAR_STEP = "Cut crosses the specular reflection"
 CUT_SOURCES = {"yoneda": "Yoneda cut", "manual": "Cut set by hand", "horizon": "Cut above the horizon",
-               "series": "Cut of the series (the cut of one frame, held for every frame)"}
+               "series": "Series cut (held for every frame)"}
 """The Cuts step's detail: where the horizontal GISAXS cut is (``markers["horizontal_source"]``; ``series``: a frame
 of a series run or opened from a map row, cut where the series is — ``use_cases.held_cut``)."""
 

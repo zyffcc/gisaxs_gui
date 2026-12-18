@@ -47,7 +47,7 @@ from tests.test_series_cut import (
 )
 
 ZH = i18n.ZH
-SERIES_SOURCE = "Cut of the series (the cut of one frame, held for every frame)"
+SERIES_SOURCE = "Series cut (held for every frame)"
 
 
 @pytest.fixture(autouse=True)

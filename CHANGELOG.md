@@ -1764,6 +1764,8 @@ the end of this version before you update.
   or the angles in Model after a search, Results says that the solutions were found with the ones before, and a
   Refine no longer names one of them as its start. Changing the substrate after Predict says that Fit now refines on
   it and offers **Predict Parameters** to search again (User Manual 6.2).
+- The ± column of Results says what it is: **± 68 %** (half the 68 % interval of Predict parameters) or **± 1σ** (the
+  least-squares error of a fit); after Predict parameters the notes say which radius to report, as after a fit.
 - **One forward model.** Fitting computes its curves with one implementation of a 1D cut (Physics and Methods 9.2),
   checked against fit1d's, 1D Predict's, an independent model and BornAgain. What you see:
   - Each particle card has **Sizes**: *Gaussian, by number* (the default for a new particle: the mean and spread of
