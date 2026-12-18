@@ -36,6 +36,8 @@ class RingBackground:
     """The standard error of ``value`` from the fit (``None`` without a fit)."""
     centre: float = math.nan
     """The q of the Gaussian fitted to I(q) (NaN without a fit); it may lie outside the window."""
+    fwhm: float = math.nan
+    """The FWHM of that Gaussian (NaN without a fit)."""
 
 
 def _aicc(chi2: float, parameters: int, points: int) -> float:
@@ -79,7 +81,8 @@ def _curved(x, y, s, fit, centre: float, low: float, high: float) -> Optional[Ri
     if popt[2] <= 0.0 or not area_err < popt[2] / CURVED_STANDS or not curve_err < abs(popt[5]) / CURVED_STANDS:
         return None
     error = math.sqrt(max(0.0, float(pcov[3, 3])) * inflate)
-    return RingBackground(float(popt[3]), BACKGROUND_CURVED, error if np.isfinite(error) else None, float(popt[0]))
+    return RingBackground(float(popt[3]), BACKGROUND_CURVED, error if np.isfinite(error) else None, float(popt[0]),
+                          float(popt[1]))
 
 
 def local_background(x, y, sigma, low: float, high: float) -> RingBackground:
@@ -97,7 +100,7 @@ def local_background(x, y, sigma, low: float, high: float) -> RingBackground:
             return curved
         error = fit.background_center_err
         return RingBackground(float(fit.background_center), BACKGROUND_PEAK, error if np.isfinite(error) else None,
-                              found)
+                              found, float(fit.fwhm) if np.isfinite(fit.fwhm) else math.nan)
     beside = np.isfinite(y) & (((x >= low - half) & (x < low)) | ((x > high) & (x <= high + half)))
     if beside.any():
         return RingBackground(float(np.mean(y[beside])), BACKGROUND_FLANKS, None, found)

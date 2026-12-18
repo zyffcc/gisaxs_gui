@@ -86,8 +86,11 @@ def _wedge_estimate(profile, nominal_fit, reuse_nominal, chi_max):
 
 
 def orientation_systematics(profiles, background, *, background_sigma=None, nominal_fit: PoleFit, chi_max=90.,
-                            horizon_angles=None):
-    """Cross each measured selection with the edge-density assumptions and any determined model fill."""
+                            horizon_angles=None, varying=None):
+    """Cross each measured selection with the edge-density assumptions and any determined model fill.
+
+    ``varying``: the sector levels of a background that changes around the ring (``ring_side_bands``); the shifts
+    of b then move them all together."""
     fitted = background_sigma is not None and math.isfinite(background_sigma) and background_sigma >= 0
     step = float(background_sigma) if fitted else 0.2 * abs(float(background))
     scenarios, limits = [], []
@@ -97,11 +100,15 @@ def orientation_systematics(profiles, background, *, background_sigma=None, nomi
     for multiplier, curve in profiles.items():
         horizon = (horizon_angles or {}).get(multiplier)
         fractions = (HORIZON_FRACTION, 0., 2 * HORIZON_FRACTION) if horizon is not None else (0.,)
-        for b in dict.fromkeys((background - step, background, background + step)):
+        levels = None if varying is None else varying.at(curve[0])
+        for offset in dict.fromkeys((-step, 0., step)):
+            b = background + offset
+            given = b if levels is None else levels + offset
             # Distinct threshold fractions often retain exactly the same bins.
             estimates = {}
             for fraction in fractions:
-                profile = fold_profile(*curve, b, horizon_chi_deg=horizon, horizon_fraction=fraction)
+                profile = fold_profile(*curve, given, horizon_chi_deg=horizon, horizon_fraction=fraction,
+                                       level=None if levels is None else b)
                 profile = replace(profile, measured=profile.measured & (profile.chi <= chi_max))
                 measured = profile.herman_measured()
                 scenario = {"threshold_multiplier": float(multiplier), "background": float(b),

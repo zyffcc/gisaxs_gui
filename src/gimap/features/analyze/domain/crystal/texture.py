@@ -109,9 +109,9 @@ def _ring_record(data, trial, coeff, red, dof):
                   for f, kinematic, weight, curve in zip(data.families, library.fractions, relative, contributions)]
     profile, use = ring.profile, data.mask
     fitted = contributions.sum(axis=0)
-    residual = (profile.value[use] - fitted[use]) / profile.sigma[use]
+    residual = (profile.value[use] - fitted[use]) / profile.fit_sigma[use]
     worst = int(np.argmax(np.abs(residual)))
-    f_ring, f_error, _ = measured_hermans(profile.chi[use], profile.value[use], profile.sigma[use])
+    f_ring, f_error, _ = measured_hermans(profile.chi[use], profile.value[use], profile.sigma[use], modes=profile.modes(use))
     return {
         "film_intensity_factor": None if optical_factor is None else optical_factor.tolist(),
         "ring_id": int(ring.ring_id), "q": float(ring.q), "q_window": [float(ring.q_min), float(ring.q_max)],

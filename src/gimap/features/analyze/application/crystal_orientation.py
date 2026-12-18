@@ -16,6 +16,7 @@ from ..domain.giwaxs import giwaxs_maps
 from ..domain.intensity import film_absorption_on
 from ..domain.mask_bitmap import bitmap_record
 from ..domain.orientation_reduction import measured_ring_profiles
+from ....shared.ring_sectors import ChiBackground
 from ..domain.peak_fit import GAUSSIAN, fit_peak
 from ..domain.refracted_film import REFRACTED_FILM_FORMULA
 from .indexing import assign_peaks
@@ -67,13 +68,17 @@ def _profile(maps, pixels, analysis, window, q, optics, *, fit_absorption=False)
         maps, *pixels, analysis.geometry, window, maps.q_step, corrections, film_index=film_index)
     curve = profiles[1.0]
     region = curve.region
+    varying = ChiBackground.from_record(region.get("background_chi"))
+    background = dict(level=None) if varying is None else dict(level=region["background"],
+                                                                 modes=varying.modes(curve.x))
+    levels = region["background"] if varying is None else varying.at(curve.x)
     if optics["available"]:
         # Weak net bins next to the horizon carry information on transmission. Background, shadow
         # detection, explicit exit-angle limit and the active q-map geometry still apply.
         if auto_exit:
             region["exit_angle_source"] = "refracted film waves"
         region.update(horizon_fraction=0., horizon_excluded_deg=None)
-        profile = fold_profile(curve.x, curve.intensity, curve.sigma, region["background"])
+        profile = fold_profile(curve.x, curve.intensity, curve.sigma, levels, **background)
         if optics.get("model") == "frame corrected with refracted waves":
             return profile, region, None, None
         rays = (optics, analysis.geometry, q, chi, maps.qz.flat[indices], curve)
@@ -83,8 +88,8 @@ def _profile(maps, pixels, analysis, window, q, optics, *, fit_absorption=False)
             *rays, sin_exit=sines, internal_bins=True, fit_absorption=fit_absorption,
             thickness_nm=optics.get("thickness_nm", np.inf), geometric_depth=optics.get("geometric_optical_depth"))
         return profile, region, factor, absorption
-    profile = fold_profile(curve.x, curve.intensity, curve.sigma, region["background"],
-                           horizon_chi_deg=region.get("horizon_chi_deg"))
+    profile = fold_profile(curve.x, curve.intensity, curve.sigma, levels,
+                           horizon_chi_deg=region.get("horizon_chi_deg"), **background)
     return profile, region, None, None
 
 

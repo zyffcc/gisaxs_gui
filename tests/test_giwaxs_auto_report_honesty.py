@@ -144,10 +144,10 @@ def test_the_report_says_what_its_numbers_are_and_where_the_list_was_cut(p08, tm
     assert ring["orientation_settings"]["error_model"] == "pixel_scatter"
     pole = ring["pole_figure"]
     low, high = ring["herman_systematic_range"]
-    assert ring["herman"] == pytest.approx(.133, abs=.001)
-    assert ring["herman_err"] == pytest.approx(.00267, abs=.0001)
+    assert ring["herman"] == pytest.approx(.1284, abs=.001)  # .133 with b constant in χ
+    assert ring["herman_err"] == pytest.approx(.00269, abs=.0001)
     assert ring["herman_isotropic"] == pytest.approx(.0460, abs=.0005)
-    assert [low, high] == pytest.approx([.073, .148], abs=.002)
+    assert [low, high] == pytest.approx([.069, .144], abs=.002)
     assert ring["herman"] == pytest.approx(pole["herman_measured"])
     assert ring["herman_isotropic"] == pytest.approx(pole["herman_isotropic"])
     assert ring["orientation_settings"]["horizon_excluded_deg"] == [85, 88]
@@ -163,13 +163,13 @@ def test_the_report_says_what_its_numbers_are_and_where_the_list_was_cut(p08, tm
     assert "reduced χ² exceeds 5" in pole["quality_reasons"]
     # f is given as its range (two decimals) and the failed pole fit is a decision: neither is a point to check.
     assert not any(item["item"] in ("orientation factor", "pole figure") for item in report["needs_attention"])
-    warning = "f lies between 0.07 and 0.15 (systematic range): the measured χ range does not fix it more closely."
+    warning = "f lies between 0.07 and 0.14 (systematic range): the measured χ range does not fix it more closely."
     assert any(warning in line for line in text.splitlines() if "q ≈ 0.997" in line)
     decided = {item["what"]: item for item in report["decisions"] if item["decision"].startswith("q = 0.99")}
-    assert decided["orientation factor"]["decision"].endswith("f between 0.07 and 0.15")
+    assert decided["orientation factor"]["decision"].endswith("f between 0.07 and 0.14")
     assert decided["pole figure"]["decision"].endswith("its width and oriented share are not given")
-    # [0.0732: the profile divides out the solid angle of the 0.3° detector tilt]
-    assert f"Measured f = {ring['herman']:.4f} ± 0.0027 (stat) [0.0732, 0.148], f_iso = 0.046" in text
+    # [0.0688, 0.144]: the background is measured in sectors of χ ([0.0732, 0.148] with b constant in χ)
+    assert f"Measured f = {ring['herman']:.4f} ± 0.0027 (stat) [0.0688, 0.144], f_iso = 0.046" in text
     assert "Lower limit from attenuated bins and horizon gap continued" in text
     assert "Upper limit from attenuated bins removed, horizon gap empty" in text
     assert "1 − φ is conditional on the background b" in text and "(stat) [" in text

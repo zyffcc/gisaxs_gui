@@ -176,13 +176,16 @@ def test_public_p08_automatic_crystal_orientation_zero_roll():
     assert mapi["phase"] == "MAPbI3 (tetragonal)" and lead["phase"] == "PbI2"
     assert not mapi["determined"] and "joint or ring reduced χ² exceeds 5" in mapi["reasons"]
     assert mapi["parameter_status"] == "conditional on the preferred candidate"
-    assert len(mapi["populations"]) == 1 and len(mapi["near_random"]) == 1
-    assert "axis" not in mapi["near_random"][0]
+    # With the background measured beside each ring in sectors of χ, the broad share (FWHM 57°) stands 3.3 of its
+    # standard errors above random; the sharp share lies along [001].
+    shares = sorted((p["fwhm_deg"], p["axis"]) for p in mapi["populations"])
+    assert not mapi["near_random"] and [width for width, _ in shares] == pytest.approx([20.53, 57.48], abs=.5)
+    assert shares[0][1] == [0, 0, 1]
     assert mapi["film_optics"]["electron_density_e_per_a3"] == pytest.approx(1.04228, abs=1e-5)
     assert mapi["film_optics"]["beta"] == pytest.approx(1.26942e-7, rel=1e-4)
-    assert mapi["reduced_chi2_statistical"] == pytest.approx(14.93, abs=.15)
+    assert mapi["reduced_chi2_statistical"] == pytest.approx(8.77, abs=.15)
     assert [r["reduced_chi2_statistical"] for r in mapi["rings"]] == pytest.approx(
-        [45.47, 9.95, 15.71, 7.76, 19.50, 6.07, 12.52, 12.36, 4.89, 1.66], abs=.25)
+        [32.79, 4.74, 2.62, 10.13, 12.82, 1.28, 7.20, 4.29, 2.82, 1.61], abs=.25)
     strong = mapi["rings"][0]
     assert {r["hkl"] for r in strong["components"]} == {"110", "002"}
     assert strong["profile_settings"]["min_exit_deg"] == 0.
@@ -191,16 +194,16 @@ def test_public_p08_automatic_crystal_orientation_zero_roll():
     assert strong["observed"][84] < strong["fitted"][84] - 3*strong["sigma"][84]
     assert strong["profile_settings"]["pole_angle_coordinate"] == "inside film"
     assert strong["largest_residual"]["chi_deg"] == pytest.approx(86.5)
-    assert strong["largest_residual"]["observed_minus_fit_sigma"] < -20.
+    assert strong["largest_residual"]["observed_minus_fit_sigma"] < -15.
     for ring in mapi["rings"] + lead["rings"]:
         np.testing.assert_allclose(ring["fitted"], np.sum([r["values"] for r in ring["components"]], axis=0))
         assert len(ring["observed"]) == len(ring["measured"]) == len(ring["chi_deg"])
     assert lead["axes"] == [[0, 0, 1], [0, 0, 1]]
     assert not lead["search_settings"]["noncollinear_poles_available"]
     assert len(lead["rings"]) == 1
-    assert lead["rings"][0]["reduced_chi2_statistical"] == pytest.approx(3.12, abs=.08)
+    assert lead["rings"][0]["reduced_chi2_statistical"] == pytest.approx(1.36, abs=.08)
     widths = sorted(p["fwhm_deg"] for p in lead["populations"])
-    assert widths == pytest.approx([16.83, 65.94], abs=.3)
+    assert widths == pytest.approx([15.13, 53.37], abs=.3)
 
 
 def test_transmitted_sharp_and_broad_populations_recover_their_own_widths_and_fractions():
@@ -224,10 +227,10 @@ def test_public_p08_without_phases_keeps_the_existing_single_ring_results():
     report = public_frame(with_phases=False, incidence_deg=.075, sample_roll_deg=0.0)
     assert "crystal_orientation" not in report
     strong = report["rings"][0]
-    assert strong["herman"] == pytest.approx(0.14187, abs=2e-4)
+    assert strong["herman"] == pytest.approx(0.13724, abs=2e-4)  # 0.14187 with b constant in χ
     pole = strong["pole_figure"]
     assert pole["model"] == "gaussian"
-    assert pole["reduced_chi2_statistical"] == pytest.approx(31.2265, abs=0.06)  # 31.1577 before the tilt's solid angle
+    assert pole["reduced_chi2_statistical"] == pytest.approx(27.380, abs=0.06)  # 31.2265 with b constant in χ
     assert pole["reduced_chi2"] > 5. and pole["relative_systematic_floor"] == .02
     assert "reduced χ² exceeds 5" in pole["quality_reasons"]
 
@@ -247,42 +250,39 @@ def test_measured_angles_and_absorption_reach_public_crystal_orientation():
     assert incidence["deg"] == pytest.approx(.5012, abs=.003)
     mapi, lead = report["crystal_orientation"]
     assert mapi["film_optics"]["depth_source"] == "thick limit"
-    assert mapi["reduced_chi2_statistical"] == pytest.approx(6.63, abs=.08)
-    assert mapi["reduced_chi2"] == pytest.approx(5.57, abs=.08)  # with the 2 % systematic error: still above 5
+    # The background measured in sectors of χ (Physics and Methods 7.7): 6.63 and 5.57 with b constant in χ.
+    assert mapi["reduced_chi2_statistical"] == pytest.approx(2.95, abs=.08)
+    assert mapi["reduced_chi2"] == pytest.approx(2.27, abs=.08)  # with the 2 % systematic error
     assert not mapi["determined"] and lead["axes"] == [[0, 0, 1], [0, 0, 1]]
-    assert lead["reduced_chi2_statistical"] == pytest.approx(1.76, abs=.08)
+    assert mapi["rings"][3]["reduced_chi2"] > 5.  # the 1.99 Å⁻¹ ring alone fails the residual check
+    assert lead["reduced_chi2_statistical"] == pytest.approx(1.13, abs=.08)
     attenuated, basal = report["benchmark_film_absorption"]
-    assert attenuated["film_absorption"]["thick_limit"]
+    for fit in (attenuated, basal):  # the frame does not fix a film thickness: within two errors of the thick limit
+        absorption = fit["film_absorption"]
+        assert absorption["thickness_error_nm"] > .5 * absorption["thickness_nm"]
     assert not attenuated["determined"] and not basal["determined"]
-    assert basal["axes"] == [[0, 0, 1]]
-    assert basal["near_random"][0]["replacement_delta_chi2_per_bin"] > 1.
+    assert basal["axes"] == [[0, 0, 1], [0, 0, 1]] and not basal["near_random"]
+    assert basal["reasons"] == ["an oriented fraction is below three standard errors"]
     assert attenuated["points"] == mapi["points"]
     for fit in (mapi, attenuated):
-        assert fit["axes"] == [[0, 0, 1]]
-        assert fit["populations"][0]["fwhm_deg"] == pytest.approx(11.43, abs=.2)
-        broad, = fit["near_random"]
-        assert "axis" not in broad and broad["fwhm_deg"] == pytest.approx(71.10, abs=.3)  # 69.26 ± 7.8 before the tilt's solid angle
-        # The small modulation is detected, but its fitted fraction trades with random.
-        assert broad["delta_bic_vs_isotropic_replacement"] > 100.
-        # Replacing it costs about one χ² per bin (0.97 before the tilt's solid angle), so it is near random because
-        # its fraction trades with the isotropic one.
-        assert broad["replacement_delta_chi2_per_bin"] == pytest.approx(1.03, abs=.05)
-        assert broad["reason"] == "fraction trades with the isotropic fraction within 3σ"
-        assert broad["fraction_isotropic_correlation"] < -.95
-        assert broad["fraction"] < 3. * broad["fraction_err"]
-        assert fit["fraction_iso"] == pytest.approx(.966, abs=.003)
-        assert fit["fraction_iso_err"] == pytest.approx(fit["populations"][0]["fraction_err"])
+        assert fit["axes"] == [[0, 0, 1], [0, 0, 1]] and not fit["near_random"]
+        broad, narrow = fit["populations"]
+        assert [broad["fwhm_deg"], narrow["fwhm_deg"]] == pytest.approx([27.1, 8.73], abs=.3)
+        assert [broad["fraction"], narrow["fraction"]] == pytest.approx([.0488, .0205], abs=.002)
+        # Both populations stand above three standard errors, and each beats an isotropic replacement.
+        assert all(p["fraction"] > 3. * p["fraction_err"] for p in fit["populations"])
+        assert all(p["delta_bic_vs_isotropic_replacement"] > 100. for p in fit["populations"])
+        assert fit["fraction_iso"] == pytest.approx(.931, abs=.003)
         from src.gimap.features.assistant.application.pipeline_crystal import crystal_lines
         report_text = "\n".join(crystal_lines([fit]))
-        assert "near-random" in report_text and "conditional on the preferred candidate" in report_text
-    assert attenuated["reduced_chi2_statistical"] == pytest.approx(6.64, abs=.08)
+        assert "near-random" not in report_text and "conditional on the preferred candidate" in report_text
+    assert attenuated["reduced_chi2_statistical"] == pytest.approx(2.95, abs=.08)
     assert [r["reduced_chi2_statistical"] for r in attenuated["rings"]] == pytest.approx(
-        [5.09, 4.97, 6.99, 18.21, 7.94, 4.89, 5.03, 3.50, 2.93, 2.81], abs=.12)
+        [3.25, 1.87, 1.46, 7.93, 3.95, 0.95, 3.49, 1.42, 1.90, 2.81], abs=.12)
     horizon = attenuated["rings"][0]
-    for i in (84, 85):
-        assert horizon["fit_mask"][i]
-        assert horizon["observed"][i] < horizon["fitted"][i] - 2.5 * horizon["sigma"][i]
-    assert basal["reduced_chi2_statistical"] == pytest.approx(1.78, abs=.08)
+    assert horizon["fit_mask"][84]
+    assert horizon["observed"][84] < horizon["fitted"][84] - 2.5 * horizon["sigma"][84]
+    assert basal["reduced_chi2_statistical"] == pytest.approx(1.14, abs=.08)
 
 
 def test_texture_recovers_one_refracted_wave_optical_depth_across_three_rings():

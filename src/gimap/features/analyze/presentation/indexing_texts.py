@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.orientation_notes import (
@@ -96,6 +98,12 @@ def _fit_lines(result):
     ]
 
 
+AROUND_RING = ("The background changes around the ring: {low}–{high} counts/pixel, measured beside the ring in q in "
+               "sectors of χ and subtracted at each χ.")
+AROUND_RING_F = ("The background changes around the ring: {low}–{high} counts/pixel, measured beside the ring in q in "
+                 "sectors of χ and subtracted at each χ. With a background constant in χ, f would be {value}.")
+
+
 def pole_result_text(result) -> str:
     """Show fit quality and the independently measured moment on the requested angular range."""
     fit = result.fit
@@ -129,6 +137,14 @@ def pole_result_text(result) -> str:
         lines.extend(_fit_lines(result))
     lines.append(trf("Background {value} counts/pixel ({source}). 1 − φ is conditional on the background b.",
                      value=format_number(result.background, result.background_sigma), source=tr(result.background_source)))
+    spread = getattr(result, "background_range", None)
+    if spread:  # measured beside the ring in sectors of χ (Physics and Methods 7.7)
+        low, high = f"{spread[0]:#.3g}", f"{spread[1]:#.3g}"
+        constant = getattr(result, "herman_constant_background", None)
+        if not missing and constant is not None and math.isfinite(constant):  # no f to compare without a ring
+            lines.append(trf(AROUND_RING_F, low=low, high=high, value=f"{constant:#.3g}"))
+        else:
+            lines.append(trf(AROUND_RING, low=low, high=high))
     if result.min_exit_deg is not None:
         used = {"polarization": result.polarization, "polarization_source": result.polarization_source,
                 "polarization_line": result.polarization_line}

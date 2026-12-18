@@ -22,7 +22,8 @@ from typing import Callable, Optional, Sequence
 import numpy as np
 
 from ....shared.numbers import format_number
-from ....shared.ring_profile import SHADOW_FRACTION, fold_ring, measured_hermans
+from ....shared.ring_profile import SHADOW_FRACTION, fold_levels, fold_ring, measured_hermans
+from ....shared.ring_sectors import ChiBackground
 from .profiles import Profile, estimate_background
 
 DOMINANCE_RATIO = 2.0
@@ -242,15 +243,19 @@ def ring_orientation(
     min_snr: float = 3.0,
     seed: int = 0,
     horizon_chi_deg: Optional[float] = None,
+    around: Optional[ChiBackground] = None,
 ) -> RingOrientation:
-    """Orientation from binned mean pixel intensities before the detector Lorentz correction."""
+    """Orientation from binned mean pixel intensities before the detector Lorentz correction. ``around``: the sector
+    levels of a background that changes around the ring, subtracted at each χ in place of ``background``."""
     from scipy.ndimage import gaussian_filter1d
     from scipy.signal import find_peaks
 
     data = profile.measured((-90.0, 90.0))
     notes = [
         "Hermans f is sin χ weighted: it assumes the film is isotropic in its plane (fibre texture).",
-        f"The radial background under the ring ({background:.4g} counts/pixel) was subtracted.",
+        f"The radial background under the ring ({background:.4g} counts/pixel) was subtracted." if around is None
+        else (f"The background under the ring changes with χ ({min(around.values):.4g}–{max(around.values):.4g} "
+              f"counts/pixel, measured beside the ring in q); it was subtracted at each χ."),
     ]
     if data.size < 10:
         # The coverage and the unmeasured |χ| of the few bins there are, not those of a ring with none.
@@ -260,8 +265,9 @@ def ring_orientation(
             tuple(q_window), background, float(seen.mean()), _runs(~seen), None, None, None, (), None, "",
             f"Only {data.size} measured χ bins in this ring.", tuple(notes),
         )
-    chi, folded, error, measured, shadow, _ = fold_ring(data.x, data.y, data.sigma, background,
-                                                        horizon_chi_deg=horizon_chi_deg)
+    level = background if around is None else around.at(data.x)
+    chi, folded, error, measured, shadow, _ = fold_ring(data.x, data.y, data.sigma, level,
+                                                        horizon_chi_deg=horizon_chi_deg, level=background)
     shadowed = _runs(shadow, minimum=1)
     if shadowed:
         where = ", ".join(f"{a:.0f}–{b:.0f}°" for a, b in shadowed)
@@ -300,7 +306,11 @@ def ring_orientation(
         )
     measure = sine[measured]
     herman_isotropic = measured_hermans(angles, measure)[0]
-    herman, herman_err, cos2 = measured_hermans(angles, values * measure, error[measured] * measure, seed=seed)
+    shared = None
+    if around is not None:  # each sector level's error moves all the bins it reaches together
+        shared = fold_levels(data.x, data.y, data.sigma, around.modes(data.x))[:, measured] * measure
+    herman, herman_err, cos2 = measured_hermans(angles, values * measure, error[measured] * measure, seed=seed,
+                                                modes=shared)
     if herman is None:
         return RingOrientation(
             tuple(q_window), background, coverage, missing, None, None, None, (), None, "",

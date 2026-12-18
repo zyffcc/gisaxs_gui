@@ -3365,6 +3365,14 @@ order and reduced χ². The reduced χ² counts a 2 % systematic error of each 1
 FWHM exceeds 100°. The result gives the reason and leaves that fit's wedge fill out of the measured f range.
 The report also shows any weak |χ| interval excluded next to the exit-angle cut.
 
+**Background around the ring.** The background b is measured once more beside the ring, in q just below and above
+the window, in sectors of χ. When it changes around the ring beyond its errors (fluorescence divided by the
+polarisation factor, the weaker background next to the sample horizon), it is subtracted at each χ, and the result
+says so with its lowest and highest level and the f a background constant in χ would give. A sector whose side bands
+hold a spot or the arc of another reflection is left out, and when a third of them do, or the two side bands change
+differently around the ring, b stays constant in χ. The pole-figure CSV then has the background of each |χ| bin as its
+last column (Physics and Methods 7.7).
+
 **Relative crystallinity (rDoC).** Under the orientation factor f the result gives ∫ (I − b) sin χ dχ of the ring
 over 0–90°, integrated over the ring's q band: how much of this reflection the film diffracts, whatever the
 orientation of its crystallites and the width of the peak. The fit

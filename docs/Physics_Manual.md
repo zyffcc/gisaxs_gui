@@ -2094,9 +2094,45 @@ h_χ = max( 0.75 FWHM, 2 Δq ),   limited to 0.04 q_0 for a broad peak          
 
 Without a fitted peak the window is ±1.5 % of the requested q. The pixels with q in this window give I(χ) in 1° bins.
 
-**Pixel selection and background.** The orientation profile uses measured pixels, with polarisation correction on by default (when no frame value is selected: factor 0 for a laboratory Kα wavelength, else 0.99; §5.3) and the selected solid-angle, absorption and flat-field corrections. On a tilted detector (pyFAI's rot1, rot2) a ring lies at different distances from the sample around its circumference, and so does the solid angle of a pixel: ∝ L/|t|³, L = D cos τ the perpendicular distance, D the distance to the direct beam, τ the tilt and t the vector from the sample to the pixel. Unless the frame is divided by its solid angle, the profile divides each pixel by its solid angle relative to a detector perpendicular to the beam at the same 2θ, cos τ (D/t_∥)³ with t_∥ the component of t along the beam; this is 1 on an untilted detector, where the solid angle is the same all around a ring. With rot1 = 5° and rot2 = 3°, at 2θ ≈ 22°, the ratio spans 0.88–1.14 around the ring. Pixels with α_f below the selected minimum are removed before binning. The automatic minimum is twice the film critical angle when supplied, otherwise twice the incidence angle. A Gaussian on a straight baseline is fitted to the radial pixel means, in the same intensity units, over three ring-window widths. Where I(q) bends there (the steep small-angle tail under a low-q ring, an amorphous halo under a sharp ring), a straight baseline passes above or below it at the ring: by about 2 % of the background on the tail 30 + 300 exp(−q / 0.25 Å⁻¹) under a ring at 0.40 Å⁻¹ with a window 0.06 Å⁻¹ wide, which a weak ring feels most. The Gaussian is therefore also fitted on a quadratic baseline, its FWHM held between two q steps and twice the window width; the quadratic baseline is kept when its corrected Akaike criterion, AICc = χ² + 2p + 2p(p + 1)/(N − p − 1) with p the number of parameters and N of points, is the lower and its quadratic term and the peak area each exceed three standard errors. The baseline at the window centre is the background b, constant in χ, and the centre of the Gaussian is the ring's centre in q. Without a peak fit whose centre lies in the window, the adjacent radial bins give b. A background that changes around the ring is not removed by a b constant in χ: counts flat on the detector (fluorescence, an unpolarised source) become uneven around the ring once divided by the polarisation factor; the test of section 11.19, (11.75), keeps such a background from being read as a ring. Results ▸ Orientation
+**Pixel selection and background.** The orientation profile uses measured pixels, with polarisation correction on by default (when no frame value is selected: factor 0 for a laboratory Kα wavelength, else 0.99; §5.3) and the selected solid-angle, absorption and flat-field corrections. On a tilted detector (pyFAI's rot1, rot2) a ring lies at different distances from the sample around its circumference, and so does the solid angle of a pixel: ∝ L/|t|³, L = D cos τ the perpendicular distance, D the distance to the direct beam, τ the tilt and t the vector from the sample to the pixel. Unless the frame is divided by its solid angle, the profile divides each pixel by its solid angle relative to a detector perpendicular to the beam at the same 2θ, cos τ (D/t_∥)³ with t_∥ the component of t along the beam; this is 1 on an untilted detector, where the solid angle is the same all around a ring. With rot1 = 5° and rot2 = 3°, at 2θ ≈ 22°, the ratio spans 0.88–1.14 around the ring. Pixels with α_f below the selected minimum are removed before binning. The automatic minimum is twice the film critical angle when supplied, otherwise twice the incidence angle. A Gaussian on a straight baseline is fitted to the radial pixel means, in the same intensity units, over three ring-window widths. Where I(q) bends there (the steep small-angle tail under a low-q ring, an amorphous halo under a sharp ring), a straight baseline passes above or below it at the ring: by about 2 % of the background on the tail 30 + 300 exp(−q / 0.25 Å⁻¹) under a ring at 0.40 Å⁻¹ with a window 0.06 Å⁻¹ wide, which a weak ring feels most. The Gaussian is therefore also fitted on a quadratic baseline, its FWHM held between two q steps and twice the window width; the quadratic baseline is kept when its corrected Akaike criterion, AICc = χ² + 2p + 2p(p + 1)/(N − p − 1) with p the number of parameters and N of points, is the lower and its quadratic term and the peak area each exceed three standard errors. The baseline at the window centre is the background b, and the centre of the Gaussian is the ring's centre in q. Without a peak fit whose centre lies in the window, the adjacent radial bins give b. The test of section 11.19, (11.75), keeps a background from being read as a ring. Results ▸ Orientation
 applies that test to the frame on screen too, and Run Automatic Analysis to each ring it analyses: without a ring
 above the background it gives rDoC and says why the measured f and the pole fit are not determined.
+
+**Background around the ring.** b is the level averaged over χ. Counts flat on the detector (fluorescence, an
+unpolarised source) become uneven around the ring once divided by the polarisation factor, and next to the sample
+horizon the long exit path through the film lowers the background together with the ring; a b constant in χ then
+moves intensity between χ. The level is therefore also measured beside the ring, in sectors of signed χ 5° wide (the
+two sides of the detector separately). Two side bands in q, one below and one above the window, start max(3σ, h_χ)
+from the ring centre (σ the Gaussian width of the fitted ring, h_χ the window half width of (7.21)); each is half a
+window wide (at least four radial steps) and split into four slices. In each sector a slice has the unweighted mean
+of its pixels, with the larger of the detector-model error and the standard error of the pixel values; a sector with
+fewer than 20 pixels in a slice or in the window is joined with the next, up to 30°. A ring with Lorentzian tails adds
+to the bands in proportion to its own intensity: a pseudo-Voigt on a straight baseline is fitted to the radial means
+over the bands, and each slice loses that line shape times the sector's net window mean (window mean minus the level,
+solved in four rounds; a sector without net ring intensity loses nothing, and the level's error is divided by
+1 − t̄, t̄ the mean share of the line shape in the bands). A weighted straight line through the eight slice means gives the sector's level at the ring
+centre, B_s, and its error σ_s. A sector whose slices leave the shape all sectors share (the whole ring's residuals,
+scaled to its level) with a χ² probability below 10⁻³ and by more than 5 % of its level holds a spot or an arc of its
+own and is left out. A background changes both bands together, another reflection beside the ring only one: the
+means of the lower and the upper band, sector by sector, must lie on one straight line U = a + c L with
+1/3 ≤ c ≤ 3 (χ² with the errors of both, σ_U² + c² σ_L²), and the sector farthest from it is left out until χ² has a
+probability of at least 10⁻³ or the largest residual is within 2 % of U. The levels are used when they differ: χ² about their weighted mean with probability below 10⁻³
+and the largest deviation above max(5 % of the mean, 3 × the median σ_s). They are then shifted together so that
+their mean over the ring's pixels is b, which keeps the curvature correction above, and b(χ) is the straight line
+between neighbouring sector centres, constant beyond the outermost. Each band alone must then also change around
+the ring (χ² of its sector means about their mean with probability below 0.01). Otherwise, and when more than a third of the
+sectors are left out or the tails add more than 30 % of the ring to the bands, b is constant in χ. An arc of another
+reflection whose edge stays within the 2 % still lifts the sector next to those left out: by up to 3 % for an arc
+30 % above a background that changes by 40 %. An arc of another reflection some 40° wide or more that peaks where
+the background does changes both bands alike and is not told from it.
+
+On the public P08 MAPbI₃ frame (α_i = 0.075°) the level beside the ring at 2.00 Å⁻¹ is 27–34 counts/pixel up to
+|χ| = 70° and falls to 21 at 75–80°, 15 at 80–85° and 4 at 85–90°, next to the horizon at 89°, while b = 28.4. A b
+constant in χ removes up to 24 counts/pixel too much from the ring there.
+
+The ring profile records the sector levels, their errors and both tests in `orientation_settings.background_chi`;
+the pole-figure record gives the measured f with b constant in χ as `background.herman_measured_constant`, and the
+pole-figure CSV the background subtracted in each |χ| bin as its last column.
 
 Each measured I(χ) bin has the σ of the detector error model of §6.4. Mirror filling of the radial curve leaves the
 ring pixels and their errors unchanged. The saved ring records the model in `orientation_settings.error_model`.
@@ -2105,16 +2141,21 @@ ring pixels and their errors unchanged. The saved ring records the model in `ori
 χ_k = k + 0.5°, by inverse-variance weighting:
 
 ```text
-Ī_k = Σ_j w_j (I_j − b) / Σ_j w_j,   w_j = 1/σ_j²                                            (7.22)
+Ī_k = Σ_j w_j (I_j − b_j) / Σ_j w_j,   w_j = 1/σ_j²                                          (7.22)
 σ_k = 1 / √( Σ_j w_j )                                                                       (7.23)
 ```
 
-Bins without pixels are unmeasured. When `b > 0`, bins whose intensity is below 0.2 b (a shadow), and their
-neighbours, count as unmeasured too.
+b_j is b, or b(χ_j) when the background was measured in sectors. Bins without pixels are unmeasured. When `b > 0`,
+bins whose intensity is below 0.2 b (a shadow), and their neighbours, count as unmeasured too; b is the ring average
+here also when the background was measured in sectors, since next to the sample horizon the background falls together
+with the ring. Where the background changes around the ring by more than a factor of five, the darkest bins can count
+as a shadow although nothing covers them.
 
 At the high-|χ| edge set by the exit-angle cut, GIMaP also excludes a contiguous run of weak bins.
 Starting in the last measured bin at that edge, it moves inward while Ī_k ≤ 0.05 M, where M is the
-median net intensity of measured, unshadowed folded bins. A gap or a bin above the threshold ends the
+median net intensity of measured, unshadowed folded bins. When the background was measured in sectors, a bin
+with Ī_k ≤ 0.25 M is judged against the ring average of b, Ī_k + b̄_k − b̄ with b̄_k the folded b(χ_j), for the same
+reason as the shadow test; a brighter bin is not dimmed by the horizon. A gap or a bin above the threshold ends the
 run. The test requires M > 0. An isolated weak bin inside the ring stays in the sum. The report gives
 the edges of the excluded 1° bins. The pole fit uses the same selection.
 
@@ -2159,8 +2200,10 @@ f^(m) = f( Ī_k + ε_k^(m) ),   ε_k^(m) ~ N(0, σ_k²),   m = 1 … 200        
 ```
 
 σ_f is a statistical uncertainty: it propagates the bin errors σ_k of section 6.4 (on the public P08 frame, a
-floating-point frame, these are the pixel scatter). The uncertainty of b, of the window and of the geometry is not in
-it; the systematic range below covers b and the bins next to the sample horizon.
+floating-point frame, these are the pixel scatter). With a background measured in sectors, each draw also moves every
+sector level by ε_s ~ N(0, σ_s²) with the mean over the ring kept at b, so the bins a sector reaches move together.
+The uncertainty of the level b, of the window and of the geometry is not in it; the systematic range below covers b
+and the bins next to the sample horizon.
 
 **Maxima and texture text.** The folded profile is interpolated across unmeasured bins and smoothed with a Gaussian
 of σ = 1.5 bins. Maxima need a prominence of at least 3 times the median σ_k, and are reported only in measured bins
@@ -2182,16 +2225,16 @@ A maximum next to an unmeasured range is flagged, since the true maximum may lie
 its systematic range. f − f_iso is a coverage diagnostic for the texture rule; it does not restore the intensity
 missing from f.
 
-**Systematic range.** f (7.25–7.26) is recomputed for each combination of exit-angle minimum × {0.5, 1, 2}, horizon intensity threshold {off, 0.05 M, 0.10 M} and background shift {−σ_b, 0, +σ_b}. Without a fitted standard error of the background, σ_b is 20% of |b|. Each resulting folded profile is used in these ways:
+**Systematic range.** f (7.25–7.26) is recomputed for each combination of exit-angle minimum × {0.5, 1, 2}, horizon intensity threshold {off, 0.05 M, 0.10 M} and background shift {−σ_b, 0, +σ_b} (of the whole b(χ) when it was measured in sectors). Without a fitted standard error of the background, σ_b is 20% of |b|. Each resulting folded profile is used in these ways:
 
 - The measured bins, with the gaps left empty. The nominal selection gives the reported central f and f_iso.
 - The unmeasured high-angle edge continued to 90° at the mean net pole density of a 10° band. The band lies before an attenuated tail: among contiguous tails in the last 10° of measured coverage, from the longest down, the first whose bins are all measured and below 75% of the mean net density of the 10° before it. Without such a tail the band is the final 10° of coverage.
 - With an attenuated tail, also the tail dropped with the horizon gap left empty, and tail and gap both filled at the band density.
 - Separately, the wedge from 0° to the first measured bin filled at the mean net density of the first 10° of coverage. When the nominal pole fit and the fit for that selection are both determined, their model fill of this wedge also enters, with one propagated standard error on either side (§7.11).
 
-Band means are arithmetic means of the measured folded Ī_k. A continued density is bounded below by zero and multiplied by sin χ_k **at the target bin** in both sums. Elsewhere the signed measured densities are kept. Internal gaps stay empty. The bracket gives the smallest and largest f across these alternatives and names the settings and scenario of each endpoint. When its width exceeds 0.05, the report gives f as this range, rounded to two decimals, in place of the central value; a range that includes 0 adds that a random orientation is not excluded. An unmeasured peak stronger than the neighbouring band can put f outside this range; errors of the geometry and a background that varies with χ also shift f.
+Band means are arithmetic means of the measured folded Ī_k. A continued density is bounded below by zero and multiplied by sin χ_k **at the target bin** in both sums. Elsewhere the signed measured densities are kept. Internal gaps stay empty. The bracket gives the smallest and largest f across these alternatives and names the settings and scenario of each endpoint. When its width exceeds 0.05, the report gives f as this range, rounded to two decimals, in place of the central value; a range that includes 0 adds that a random orientation is not excluded. An unmeasured peak stronger than the neighbouring band can put f outside this range; errors of the geometry, and a background that varies with χ on a finer scale than the 5° sectors, also shift f.
 
-For the public P08 MAPbI₃ ring at 0.997 Å⁻¹ and α_i = 0.075°, the central estimate is f = 0.142 ± 0.00275 (stat), with f_iso = 0.0563. The unmeasured 84–90° interval accounts for 10.5% of the full sin χ weight (7.24). Continuing the 71–81° band through both 81–84° and the gap gives the lower limit of 0.0711 at b − σ_b. Omitting 81–84° and leaving the gap empty gives the upper limit of 0.157 at b + σ_b.
+For the public P08 MAPbI₃ ring at 0.997 Å⁻¹ and α_i = 0.075°, with the background measured in sectors, the central estimate is f = 0.137 ± 0.0028 (stat), with f_iso = 0.0563; with b constant in χ it would be 0.142. The unmeasured 84–90° interval accounts for 10.5 % of the full sin χ weight (7.24). Continuing the band before the attenuated bins through them and the gap gives the lower limit of 0.0708 at b − σ_b. Removing the attenuated bins and leaving the gap empty gives the upper limit of 0.145 at b + σ_b.
 
 Implementation: `src/gimap/features/assistant/domain/orientation.py` and `src/gimap/features/analyze/domain/crystal/pole_systematics.py`, with the window in
 `src/gimap/features/assistant/application/tools.py`
@@ -2468,8 +2511,9 @@ the measured bins after the exit-angle selection. An optional additional upper �
 table (*Pole Figure of This Ring*), or fitted; a fitted direction that ends within 1° of 0° or 90° is fixed there,
 where its error is not defined. Starting values come from the data (the scale from the sum, φ from the lowest pole
 densities, χ₀ from the highest), and the fit also starts from FWHM = 4°, 15° and 45° and, for a free direction, χ₀ = 20°, 45° and 70°. The polar-angle Gaussian also starts at φ = 0.5 and Maier–Saupe at m = −20 for a girdle. The converged solution with the lowest χ² is kept. Errors are `√diag((JᵀJ)⁻¹) · max(1, √χ²_red)` as (7.12);
-those of derived quantities by linear propagation through the numerical Jacobian. They are statistical: b, the
-window and the model are taken as exact.
+those of derived quantities by linear propagation through the numerical Jacobian. They are statistical; with a
+background measured in sectors (§7.7) each bin's σ_k has the change one σ_s of every sector level makes there added in
+quadrature. The level b, the window and the model are taken as exact.
 
 **Systematic error in χ²_red.** The flat-field, polarisation, absorption and solid-angle corrections are taken as
 uncertain by 2% in each corrected 1° bin, an error that counting statistics do not contain. The χ²_red reported and
@@ -2500,7 +2544,7 @@ SciAnalysis reports). Statistical errors of the fit and of its derived moments u
 and SHA-256, the reflection table, the settings and the pole-figure fit at full precision.
 
 Assumptions: a fibre texture (isotropic about the surface normal), one oriented population plus an isotropic
-fraction, a background constant in χ and the sin χ measure on the hemisphere. The low-angle wedge is extrapolated from the chosen model.
+fraction, the background of §7.7 (constant in χ unless measured in sectors) and the sin χ measure on the hemisphere. The low-angle wedge is extrapolated from the chosen model.
 
 Implementation: `src/gimap/features/analyze/domain/crystal/pole_figure.py`, `pole_models.py`,
 `src/gimap/features/analyze/application/pole_figure.py`
@@ -2542,7 +2586,7 @@ Each population is tested against an isotropic replacement on the measured bins,
 
 The reported crystal Hermans factor is Σₐ pₐ ∫ Kₐ(γ) P₂(cos γ) sin γ dγ over the hemisphere, with P₂(x) = (3x²−1)/2. The sum includes the resolved populations, and each population’s own axis defines γ. Each ring also reports its model-free f over the measured bins (§7.7). When the fit fails the quality criteria, its axes, widths and fractions are diagnostic estimates.
 
-For the public P08 frame (λ = 0.688801 Å), the MAPbI₃ formula with four units per cell gives ρₑ = 1.0423 e Å⁻³, δ = 2.183 × 10⁻⁶, β = 1.269 × 10⁻⁷ and αc = 0.1197°. The benchmark CIF has refined positions for Pb and I only, and with automatic frame angles the roll stays at 0°. The fit to the film pole angles has joint reduced χ² = 5.58 (6.64 with counting errors alone); the 1.990 Å⁻¹ ring has 16.2. The preferred candidate has a narrow population of 3.48 ± 0.53% with FWHM 11.45 ± 0.53°; the broader population is pooled with the isotropic material (fraction correlation −0.99989). The orientation is undetermined. [Public-frame benchmark](../tools/benchmarks/README.md#p08-crystal-orientation-at-the-measured-incidence-and-roll)
+For the public P08 frame (λ = 0.688801 Å), the MAPbI₃ formula with four units per cell gives ρₑ = 1.0423 e Å⁻³, δ = 2.183 × 10⁻⁶, β = 1.269 × 10⁻⁷ and αc = 0.1197°. The benchmark CIF has refined positions for Pb and I only, and with automatic frame angles the roll stays at 0°. The fit to the film pole angles has joint reduced χ² = 2.27 (2.95 with counting errors alone); the 1.990 Å⁻¹ ring has 6.42. The preferred candidate has two (001) populations, 4.9 ± 0.5% with FWHM 27.1 ± 1.8° and 2.05 ± 0.24% with FWHM 8.73 ± 0.48°; 93.1 ± 0.7% of the phase is isotropic. The orientation is undetermined. [Public-frame benchmark](../tools/benchmarks/README.md#p08-crystal-orientation-with-internal-film-angles)
 
 ### 7.12 Unit-cell refinement from indexed peaks
 
@@ -2587,7 +2631,9 @@ the centre of every other bin, the missing wedge included. The background b is t
 The result is reported as rDoC ± σ(rDoC_meas) when the fit passes its quality criteria (§7.11) and fills s < 5 % of
 it, with s when s ≥ 0.5 %; as rDoC_meas ± σ(rDoC_meas) and rDoC with s when s ≥ 5 %, because the fill depends on the
 model below χ_min; and as the lower bound rDoC ≥ rDoC_meas when the fit is not determined. The error is that of the
-counting statistics; b and the model are taken as exact. Frames of the same αi share the measured χ range, so their
+counting statistics; with a background measured in sectors (§7.7) σ(rDoC_meas)² also gains Σ_s (Δq Σ_k m_sk Δχ)²,
+m_sk the change one σ_s of sector level s makes in N_k with the mean kept at b, so each sector moves all its bins
+together. The level b and the model are taken as exact. Frames of the same αi share the measured χ range, so their
 rDoC_meas compare like with like whatever the fill.
 
 rDoC carries the frame's intensity units times Å⁻¹ times radians. It compares the crystallinity of the same reflection between

@@ -17,6 +17,7 @@ from .intensity import assumed_polarization, film_absorption_on, polarization_fa
 from .models import Curve
 from .refracted_film import internal_qz
 from .ring_background import BACKGROUND_FLANKS, BACKGROUND_PEAK, RingBackground, local_background, ring_excess
+from .ring_side_bands import band_range, chi_background
 
 THICK_FILM = "thick_film"
 """Key of the I(χ) a thick, strongly absorbing film would give (``measured_ring_profiles``): the absorption of the
@@ -52,7 +53,9 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
     """Reduce actual pixels inside the ring at each exit-angle threshold. Image excludes L and mirror fill."""
     low, high = sorted(window)
     width = high - low
-    near = valid & maps.above_horizon & (maps.q >= low-width) & (maps.q <= high+width)
+    # The side bands of a background that changes around the ring, for the widest ring the background fit allows
+    start, stop = band_range(low, high, step=step)
+    near = valid & maps.above_horizon & (maps.q >= min(low - width, start)) & (maps.q <= max(high + width, stop))
     row, column = np.nonzero(near)
     q, chi = maps.q[near], maps.chi_deg[near]
     cx, cy = index_center_from_canonical(geometry.beam_center_x_px, geometry.beam_center_y_px)
@@ -93,6 +96,10 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
     centre = float(found.centre) if np.isfinite(found.centre) else None
     profiles = {}
     ring = (q >= low) & (q <= high) & (np.abs(chi) <= 90)
+    around = chi_background(q[nominal], chi[nominal], signal[nominal], errors.subset(nominal), low, high,
+                            background=background, centre=centre, fwhm=found.fwhm, ring_chi=chi[ring & nominal],
+                            step=step)
+    varying = around if around.active else None
     propagated = errors.scale is not None or errors.extra_variance is not None
     error_model = {"sigma": "sigma_frame", "scatter": "pixel_scatter",
                    "poisson": "scaled_poisson" if propagated else "poisson"}[errors.model]
@@ -111,7 +118,9 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
             parallel = math.sqrt(max(0., high**2 - min_qz**2))
             min_qz = float(internal_qz(geometry, math.sin(math.radians(min(90., limit))), *film_index))
             horizon_chi = math.degrees(math.atan2(parallel, min_qz))
-        *_, shadowed, horizon = fold_ring(azimuth, means, sigma, background, horizon_chi_deg=horizon_chi)
+        levels = background if varying is None else varying.at(azimuth)
+        *_, shadowed, horizon = fold_ring(azimuth, means, sigma, levels, horizon_chi_deg=horizon_chi,
+                                          level=background)
         if multiplier == 1.0:
             shadow = shadowed
         region = {"q_window": (low, high), "min_exit_deg": limit, "exit_angle_source": source,
@@ -121,13 +130,15 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
                   "polarization_line": polar_line, "tilt_solid_angle": tilt_solid_angle,
                   "lorentz": False, "mirror_fill": False, "background": background,
                   "background_source": method, "background_sigma": error, "error_model": error_model,
-                  "ring_excess": excess, "ring_centre_q": centre}
+                  "background_chi": around.record(), "ring_excess": excess, "ring_centre_q": centre}
         region["pole_angle_coordinate"] = "inside film" if film_index is not None else "active q map"
         profiles[multiplier] = Curve("azimuthal", f"I(χ), q = {low:.3f}–{high:.3f} Å⁻¹",
                                      azimuth, means, sigma, pixels, "χ (°)", region=region)
     selected = ring & nominal
     if film_index is None and not film_absorption_on(corrections):
-        profiles[THICK_FILM] = _thick_film(profiles[1.0], shadow, chi, signal, errors, background, sin_exit,
+        # A changing background is taken at the centre of each pixel's 1° bin, so a bin's mean of it is its level.
+        pixel_background = background if varying is None else varying.at(np.floor(np.clip(chi, -90, 89.999)) + 0.5)
+        profiles[THICK_FILM] = _thick_film(profiles[1.0], shadow, chi, signal, errors, pixel_background, sin_exit,
                                            math.sin(geometry.incidence_rad), selected)
     indices = np.ravel_multi_index((row[selected], column[selected]), image.shape)
     return profiles, indices, sin_exit[selected], chi[selected]
@@ -135,7 +146,8 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
 
 def _thick_film(nominal, shadow, chi, signal, errors, background, sin_exit, sin_in, selected):
     """The nominal I(χ) with the thick-film absorption 2 / (1 + sin αi / sin αf) divided out of the net intensity of
-    every pixel with αf ≥ αi; |χ| bins shadowed in the nominal ring stay unmeasured. ``None`` at αi = 0."""
+    every pixel with αf ≥ αi; |χ| bins shadowed in the nominal ring stay unmeasured. ``None`` at αi = 0.
+    ``background``: b, or b at each pixel."""
     if sin_in <= 0.0:
         return None
     usable = selected & (sin_exit >= sin_in)

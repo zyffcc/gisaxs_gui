@@ -21,6 +21,14 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   a lower bound. Divided by the same reflection's rDoC in a reference frame of
   the same film thickness, αi, exposure and corrections, it compares crystallinity, for example before and after
   annealing (User Manual 5.9; *Physics and Methods* 7.13).
+- **A background that changes around a GIWAXS ring is subtracted at each χ.** The level under the ring is also
+  measured beside it, in q just below and above the ring window, in 5° sectors of χ. When it changes around the ring
+  beyond its errors (fluorescence divided by the polarisation factor, the weaker background next to the sample
+  horizon), the ring profile, f, the pole figure and rDoC subtract it at each χ, and their errors include those of the
+  sector levels; sectors with a spot or the arc of another reflection beside the ring are left out. The result gives
+  the lowest and highest level and the f a constant background would give. On the public P08 MAPbI₃ frame f of the
+  ring at 1.00 Å⁻¹ changes from 0.142 to 0.137 and the reduced χ² of the joint orientation fit from 5.6 to 2.3 (User
+  Manual 5.9; *Physics and Methods* 7.7, 7.11, 7.13).
 - **Ring orientation no longer shows a texture that the source or a tilted detector makes.** Without a polarisation
   factor of the frame, ring profiles were divided by a synchrotron's horizontal polarisation, which makes an
   isotropic ring from an unpolarised tube or metal-jet source look stronger in plane (about 20 % at 2θ = 24°). A

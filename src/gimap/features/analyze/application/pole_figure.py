@@ -23,6 +23,7 @@ from ..domain.crystal.pole_systematics import orientation_systematics
 from ..domain.giwaxs import q_from_two_theta
 from ..domain.ring_background import BACKGROUND_CURVED, BACKGROUND_FLANKS, BACKGROUND_NONE, BACKGROUND_PEAK
 from ..domain.ring_background import SECTOR_DEG, local_background
+from ....shared.ring_sectors import ChiBackground
 from .models import FrameAnalysis
 
 FOLD_EDGE_DEG = 1.0
@@ -58,6 +59,16 @@ class PoleFigure:
     """How far the window stands above I(q) beside it (``ring_background.ring_excess``; ``None`` when not measured)."""
     ring_centre_q: Optional[float] = None
     """The q (Å⁻¹) of the Gaussian fitted to I(q) for the background, when there is one."""
+    background_chi: Optional[dict] = None
+    """The sector levels of a background that changes around the ring (``ring_side_bands``), when subtracted."""
+    herman_constant_background: Optional[float] = None
+    """The measured f with b constant in χ instead, when the background changes around the ring."""
+
+    @property
+    def background_range(self) -> Optional[tuple[float, float]]:
+        """The lowest and highest sector level of a background that changes around the ring."""
+        values = (self.background_chi or {}).get("values")
+        return (min(values), max(values)) if values else None
 
     @property
     def ring_note(self) -> Optional[str]:
@@ -83,7 +94,9 @@ class PoleFigure:
             **self.fit.record(),
             "ring": {"q_window": list(self.window), "q": self.q_center},
             "relative_crystallinity": self.relative_crystallinity,
-            "background": {"value": self.background, "source": self.background_source, "sigma": self.background_sigma},
+            "background": {"value": self.background, "source": self.background_source, "sigma": self.background_sigma,
+                           "around_ring": self.background_chi,
+                           "herman_measured_constant": self.herman_constant_background},
             "min_exit_deg": self.min_exit_deg, "exit_angle_source": self.exit_angle_source,
             "polarization": self.polarization, "polarization_source": self.polarization_source,
             "polarization_line": self.polarization_line, "tilt_solid_angle": self.tilt_solid_angle,
@@ -152,17 +165,27 @@ def pole_figure(analysis: Optional[FrameAnalysis], *, model: str = GAUSSIAN, chi
         raise ValueError("No ring is selected for I(χ): drag the purple band over I(q) onto a ring.")
     window = tuple(sorted(float(value) for value in window))
     settings = curve.region
-    background_sigma = None
+    background_sigma = varying = None
     if background is None:
         if "background" in settings:
             value, source = settings["background"], settings["background_source"]
             background_sigma = settings["background_sigma"]
+            varying = ChiBackground.from_record(settings.get("background_chi"))
         else:
             value, source = ring_background(analysis, window)
     else:
         value, source = float(background), BACKGROUND_GIVEN
-    profile = fold_profile(curve.x, curve.intensity, curve.sigma, value,
-                           horizon_chi_deg=settings.get("horizon_chi_deg"))
+    if varying is None:
+        profile = fold_profile(curve.x, curve.intensity, curve.sigma, value,
+                               horizon_chi_deg=settings.get("horizon_chi_deg"))
+        constant = None
+    else:
+        profile = fold_profile(curve.x, curve.intensity, curve.sigma, varying.at(curve.x),
+                               horizon_chi_deg=settings.get("horizon_chi_deg"), modes=varying.modes(curve.x),
+                               level=value)
+        constant = fold_profile(curve.x, curve.intensity, curve.sigma, value,
+                                horizon_chi_deg=settings.get("horizon_chi_deg"))
+        constant = replace(constant, measured=constant.measured & (constant.chi <= chi_max)).herman_measured()
     fit = fit_pole_figure(profile, model, chi0_deg=chi0_deg, fraction_iso=fraction_iso, chi_max=chi_max)
     if fit.ok and chi0_deg is None:
         direction = fit.values.get("chi0_deg", 45.0)
@@ -176,14 +199,16 @@ def pole_figure(analysis: Optional[FrameAnalysis], *, model: str = GAUSSIAN, chi
     profiles = {multiplier: (item.x, item.intensity, item.sigma) for multiplier, item in variants.items()}
     horizons = {multiplier: item.region.get("horizon_chi_deg") for multiplier, item in variants.items()}
     systematic = orientation_systematics(profiles, value, background_sigma=background_sigma, nominal_fit=fit,
-                                         chi_max=chi_max, horizon_angles=horizons)
+                                         chi_max=chi_max, horizon_angles=horizons, varying=varying)
     return PoleFigure(fit, window, value, source, False, chi0_deg, float(chi_max),
                       settings.get("min_exit_deg"), settings.get("exit_angle_source", ""),
                       settings.get("polarization"), background_sigma, systematic,
                       polarization_source=settings.get("polarization_source", ""),
                       polarization_line=settings.get("polarization_line"),
                       tilt_solid_angle=bool(settings.get("tilt_solid_angle")),
-                      ring_excess=settings.get("ring_excess"), ring_centre_q=settings.get("ring_centre_q"))
+                      ring_excess=settings.get("ring_excess"), ring_centre_q=settings.get("ring_centre_q"),
+                      background_chi=None if varying is None else varying.record(),
+                      herman_constant_background=constant)
 
 
 def pole_figure_csv(result: PoleFigure, header: Optional[dict] = None) -> str:
@@ -203,13 +228,18 @@ def pole_figure_csv(result: PoleFigure, header: Optional[dict] = None) -> str:
     crystallinity = crystallinity_text(result.relative_crystallinity)
     if crystallinity:
         lines.append("# " + crystallinity)
-    lines.append("# columns: chi_deg  N  sigma  measured  model")
+    varies = profile is not None and profile.background_bins is not None
+    # With a background that changes around the ring, the b subtracted in each |χ| bin is the last column.
+    lines.append("# columns: chi_deg  N  sigma  measured  model" + ("  background" if varies else ""))
     if profile is None:
         return "\n".join(lines) + "\n"
     model = np.interp(profile.chi, fit.curve_chi, fit.curve_value) if fit.ok and fit.curve_chi.size else \
         np.full(profile.chi.shape, np.nan)
-    for chi, value, sigma, measured, fitted in zip(profile.chi, profile.value, profile.sigma, profile.measured, model):
-        lines.append(f"{chi:.2f}  {_number(value)}  {_number(sigma)}  {int(bool(measured))}  {_number(fitted)}")
+    levels = profile.background_bins if varies else np.full(profile.chi.shape, np.nan)
+    for chi, value, sigma, measured, fitted, level in zip(profile.chi, profile.value, profile.sigma, profile.measured,
+                                                          model, levels):
+        line = f"{chi:.2f}  {_number(value)}  {_number(sigma)}  {int(bool(measured))}  {_number(fitted)}"
+        lines.append(line + (f"  {_number(level)}" if varies else ""))
     return "\n".join(lines) + "\n"
 
 

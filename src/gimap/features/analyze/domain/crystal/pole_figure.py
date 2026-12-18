@@ -27,7 +27,7 @@ from typing import Optional
 
 import numpy as np
 
-from .....shared.ring_profile import HORIZON_FRACTION, fold_ring, measured_hermans
+from .....shared.ring_profile import HORIZON_FRACTION, fold_levels, fold_ring, measured_hermans
 from .pole_models import GAUSSIAN, MAIER_SAUPE, MODELS, binned, crystallites_per_radian, fwhm_deg, hermans, order_2d
 
 BINS = 90
@@ -59,6 +59,21 @@ class PoleProfile:
     lorentz_input: bool
     """Legacy record field, always false for a binned orientation profile."""
     horizon_excluded_deg: tuple[int, int] | None = None
+    background_bins: Optional[np.ndarray] = None
+    """The folded background of each |χ| bin when it changes around the ring (``background`` is then its mean)."""
+    background_modes: Optional[np.ndarray] = None
+    """(sectors × bins) what one standard error of each sector level of that background moves N(χ) by."""
+
+    def modes(self, keep) -> Optional[np.ndarray]:
+        return None if self.background_modes is None else self.background_modes[:, keep]
+
+    @property
+    def fit_sigma(self) -> np.ndarray:
+        """σ of each bin for a fit: the counting error with the sector levels' errors in quadrature (``sigma`` alone
+        without a background that changes around the ring)."""
+        if self.background_modes is None:
+            return self.sigma
+        return np.sqrt(self.sigma ** 2 + np.sum(self.background_modes ** 2, axis=0))
 
     @property
     def weighted_coverage(self) -> float:
@@ -72,8 +87,9 @@ class PoleProfile:
 
     def gate_sigma(self, floor: float = SYSTEMATIC_FLOOR) -> np.ndarray:
         """σ of the χ²_red judged: σ with ``floor`` times the bin's total density (background included) in quadrature."""
-        total = np.maximum(self.value + self.background * np.sin(np.radians(self.chi)), 0.0)
-        return np.sqrt(self.sigma ** 2 + (floor * total) ** 2)
+        level = self.background if self.background_bins is None else self.background_bins
+        total = np.maximum(self.value + level * np.sin(np.radians(self.chi)), 0.0)
+        return np.sqrt(self.fit_sigma ** 2 + (floor * total) ** 2)
 
     def herman_measured(self) -> Optional[float]:
         """f from the measured bins. Negative net counts are retained after background subtraction."""
@@ -125,7 +141,7 @@ class PoleFit:
             return None, None, None
         p = self.profile
         keep = self.measured_bins
-        return measured_hermans(p.chi[keep], p.value[keep], p.sigma[keep])
+        return measured_hermans(p.chi[keep], p.value[keep], p.sigma[keep], modes=p.modes(keep))
 
     @property
     def herman_isotropic(self):
@@ -165,6 +181,7 @@ class PoleFit:
             "herman_measured": self.measured_moment[0], "herman_measured_err": self.measured_moment[1],
             "herman_isotropic": self.herman_isotropic,
             "background": None if profile is None else profile.background,
+            "background_varies": profile is not None and profile.background_bins is not None,
             "lorentz_input": None if profile is None else profile.lorentz_input,
             "relative_crystallinity": self.relative_crystallinity,
         }
@@ -183,7 +200,11 @@ class PoleFit:
         if not keep.any():
             return None
         measured = float(np.sum(self.profile.value[keep]) * step)
-        error = float(math.sqrt(np.sum(np.square(self.profile.sigma[keep]))) * step)
+        variance = float(np.sum(np.square(self.profile.sigma[keep])))
+        shared = self.profile.modes(keep)
+        if shared is not None:  # each sector level of a changing background moves all its bins together
+            variance += float(np.sum(np.square(np.nansum(shared, axis=1))))
+        error = float(math.sqrt(variance) * step)
         filled = share = None
         if self.ok and not self.quality_reasons and self.curve_chi.size:
             missing = ~keep
@@ -220,16 +241,28 @@ def _intervals(chi: np.ndarray) -> list[list[float]]:
     return [[round(a, 3), round(b, 3)] for a, b in runs]
 
 
-def fold_profile(chi_deg, intensity, sigma, background: float = 0.0, *, horizon_chi_deg=None,
-                 horizon_fraction=HORIZON_FRACTION) -> PoleProfile:
-    """Crystallites per bin from mean pixel intensity before the detector Lorentz correction."""
-    b = float(background)
+def fold_profile(chi_deg, intensity, sigma, background=0.0, *, horizon_chi_deg=None,
+                 horizon_fraction=HORIZON_FRACTION, modes=None, level=None) -> PoleProfile:
+    """Crystallites per bin from mean pixel intensity before the detector Lorentz correction.
+
+    ``background``: b, or b at each χ of the profile when it changes around the ring, with ``modes`` (sectors × χ)
+    the change one standard error of each sector level makes and ``level`` the b it averages to (recorded)."""
+    varying = np.ndim(background) > 0
+    b = np.asarray(background, dtype=float) if varying else float(background)
     centres, mean, spread, measured, _shadow, horizon = fold_ring(
-        chi_deg, intensity, sigma, b, horizon_chi_deg=horizon_chi_deg, horizon_fraction=horizon_fraction)
+        chi_deg, intensity, sigma, b, horizon_chi_deg=horizon_chi_deg, horizon_fraction=horizon_fraction, level=level)
     factor = np.sin(np.radians(centres))
     value = np.where(measured, mean * factor, np.nan)
     error = np.where(measured, spread * factor, np.nan)
-    return PoleProfile(centres, value, error, measured, b, False, horizon)
+    if not varying:
+        return PoleProfile(centres, value, error, measured, b, False, horizon)
+    bins = fold_levels(chi_deg, intensity, sigma, b)
+    folded = None
+    if modes is not None and np.size(modes):
+        folded = np.where(measured, fold_levels(chi_deg, intensity, sigma, np.atleast_2d(modes)) * factor, 0.0)
+    if level is None:
+        level = float(np.nanmean(bins[measured])) if measured.any() else float(np.nanmean(b))
+    return PoleProfile(centres, value, error, measured, level, False, horizon, bins, folded)
 
 
 def _parameters(model: str, values: dict) -> tuple[float, float, float, float]:
@@ -287,7 +320,7 @@ def fit_pole_figure(profile: PoleProfile, model: str = GAUSSIAN, *, chi0_deg: Op
         return PoleFit(False, model, "no χ bin of the ring is 3 σ above the background", profile, chi_max=chi_max)
     centres = profile.chi[measured]
     low, high = centres - 0.5, centres + 0.5
-    data, error = profile.value[measured], profile.sigma[measured]
+    data, error = profile.value[measured], profile.fit_sigma[measured]
     start = _start(profile, model, chi0_deg, width)
     if fraction_iso is not None:
         start["fraction_iso"] = float(fraction_iso)

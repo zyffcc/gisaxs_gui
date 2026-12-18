@@ -19,6 +19,7 @@ import numpy as np
 
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.radial_peaks import orientation_half_width
+from src.gimap.shared.ring_sectors import ChiBackground
 
 from ..domain import (
     DEFAULT_BACKGROUND_WINDOW,
@@ -487,13 +488,15 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
         settings = {key: curve.region[key] for key in (
             "min_exit_deg", "exit_angle_source", "polarization", "polarization_source", "polarization_line", "tilt_solid_angle", "background",
             "background_sigma",
-            "background_source", "error_model", "horizon_chi_deg", "horizon_fraction", "horizon_excluded_deg",
+            "background_source", "background_chi", "error_model", "horizon_chi_deg", "horizon_fraction",
+            "horizon_excluded_deg",
         ) if key in curve.region}
         background = settings.get("background")
         if background is None:
             background = search.background_at(center) or 0.0
         result = ring_orientation(profile, q_window=(low, high), background=background,
-                                  horizon_chi_deg=settings.get("horizon_chi_deg"))
+                                  horizon_chi_deg=settings.get("horizon_chi_deg"),
+                                  around=ChiBackground.from_record(settings.get("background_chi")))
         pole = fit_ring_pole(self.workbench, result, background=None if "background" in settings else background)
         missing = pole.get("ring_not_determined")
         if missing:  # no ring above the background (Analyze's test): rDoC stays, the orientation is not determined
@@ -542,7 +545,8 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
 
         def herman(x, y, sigma, pixels):
             return ring_orientation(Profile.of(x, y, sigma, pixels), q_window=result.q_window, background=background,
-                                    horizon_chi_deg=settings.get("horizon_chi_deg")).herman
+                                    horizon_chi_deg=settings.get("horizon_chi_deg"),
+                                    around=ChiBackground.from_record(settings.get("background_chi"))).herman
 
         thin, thick = (herman(nominal_curve.x, nominal_y, nominal_sigma, nominal_pixels),
                        herman(thick_curve.x, thick_y, thick_curve.sigma, thick_curve.pixels))
