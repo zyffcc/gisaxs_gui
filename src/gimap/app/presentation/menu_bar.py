@@ -32,10 +32,10 @@ from .navigation import NavigationItem
 from .recent_items import recent_label
 from .tool_windows import SCREEN_SHARE, TOOL_GEOMETRY_KEY, ToolWindows, clamp_to_screen
 from .workspace_menus import ANALYZE_MENU, EDIT_MENU, FITTING_MENU, WorkspaceMenus
-from src.gimap.shared.version import APP_NAME, PRE_RELEASE, __version__
+from src.gimap.shared.version import APP_NAME, PRE_RELEASE, REPOSITORY_URL, __version__
 
 APP_VERSION = __version__  # written once, in shared/version.py
-GITHUB_URL = "https://github.com/zyffcc/gisaxs_gui"
+GITHUB_URL = REPOSITORY_URL
 ISSUES_URL = GITHUB_URL + "/issues/new"
 RELEASES_URL = GITHUB_URL + "/releases"  # newest first, pre-releases too: GitHub's /releases/latest never shows one
 """Check for Updates opens this page for an installed copy; a source folder is updated from GitHub instead

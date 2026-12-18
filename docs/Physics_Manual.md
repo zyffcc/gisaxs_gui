@@ -6742,6 +6742,31 @@ Implementation: `src/gimap/features/prediction/application/record.py`,
 `src/gimap/features/prediction/application/record_keeper.py`,
 `src/gimap/features/prediction/infrastructure/run_files.py`.
 
+### 14.12 The Methods paragraph
+
+**Copy Methods Text** (Analyze, Export step), `<stem>_methods.txt` of Export Curves, the `README.txt` of Batch Export
+(first frame) and the *Methods* section of the automatic analysis's report give one paragraph made from the frame's
+record (14.2) alone. Each sentence states one item of the record, in this order: the measurement (technique, detector
+and pixel size, λ with E = hc/λ, hc = 12.398 keV·Å, the distance, α_i), a detector tilt or sample roll of 0.01° or
+more, the frames summed and the exposure, the dark and background frames and the flat field, the pixels left out
+(hot, dead, defective lines, module gaps, a value range, a user mask) and a mirror fill, the intensity corrections
+(5.1–5.4), refraction (2.6), the reduction (bins and q range of I(q), the χ of the sectors; for GISAXS the q range of
+each cut), the normalisation and its unit (4.12), the error model (14.2) and the release that wrote the record.
+
+- An item the record does not hold gives no sentence; nothing is estimated or assumed in its place. A record with an
+  incidence preview says that α_i was not known and q_z is not to be used.
+- For GIWAXS the solid-angle and polarisation corrections left off are said, with their spread over the curves'
+  q range when the record has it (5.1a). Without α_c and with 0 < α_i < 2 α_c,max (2.6) the paragraph says that q_z is
+  the one in vacuum.
+- File names, folders and instrument-profile names are never written; they remain in the record and in the `#` lines
+  (14.3). The calibrant, the beamline and the sample are not in the record and are not said.
+- Numbers have fixed digits: λ to 6 significant digits, E to 0.01 keV, the distance to 0.1 mm, angles and q to 3–4
+  significant digits. The same record gives the same paragraph.
+- The sentences are English templates; the Chinese paragraph uses the same templates translated, with the same
+  numbers.
+
+Implementation: `src/gimap/shared/methods_text.py`, `src/gimap/features/analyze/presentation/bindings/methods_copy.py`.
+
 ## 15. What GIMaP does not model
 
 This chapter lists the limits of chapters 1 to 14 in one place. Each item appears once, under the first heading it

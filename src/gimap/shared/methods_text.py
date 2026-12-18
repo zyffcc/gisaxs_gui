@@ -1,0 +1,420 @@
+"""A Methods paragraph from a frame's record (``<stem>_analysis.json``; Physics and Methods 14.12).
+
+Only what the record holds is said, in a fixed order with fixed digits: the same record gives the same text. An item
+the record does not hold gives no sentence; a state that limits the numbers (an incidence angle not known, GIWAXS
+intensity corrections left off, q_z in vacuum at a grazing angle near the film's critical angle) gives a plain one.
+File names, folders and instrument-profile names are never written: they are in the record and the ``#`` lines.
+
+The sentences are English templates (``Phrase``) with their values; ``methods_text`` joins them, and a translator
+(the window's ``tr``) turns each template into another language (``zh_methods.py``). The command line and the
+automatic analysis's report write English.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Any, Callable, Mapping, Optional, Sequence
+
+from src.gimap.shared.refraction_notes import refraction_matters
+from src.gimap.shared.version import REPOSITORY_URL, SOFTWARE
+
+HC_KEV_A = 12.398419843320026
+"""h·c in keV·Å: E = hc/λ."""
+TILT_SAID_DEG = 0.01
+"""A detector tilt or sample roll below this is not said."""
+SPREAD_SAID = 0.10
+"""The spread of the corrections left off from which it is said (``correction_spread.SPREAD_LIMIT``, which the record
+names as ``limit``)."""
+
+
+@dataclass(frozen=True)
+class Phrase:
+    """An English template and its values (strings, numbers already formatted, or other phrases)."""
+
+    template: str
+    values: Mapping[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Listing:
+    """Phrases joined as a list: ``a, b and c``."""
+
+    items: tuple
+
+
+PAIR, SEPARATOR, SENTENCES = "{a} and {b}", "{a}, {b}", "{a} {b}"
+"""How a list and the sentences are joined (translated like the templates)."""
+
+GIWAXS_WORDS = "Grazing-incidence wide-angle X-ray scattering (GIWAXS)"
+GISAXS_WORDS = "Grazing-incidence small-angle X-ray scattering (GISAXS)"
+TRANSMISSION_WORDS = "Transmission X-ray scattering"
+RECORDED_GRAZING = ("{technique} patterns were recorded on {detector} at a wavelength of {wavelength} Å ({energy} keV), "
+                    "{distance} mm from the sample, at an incidence angle of {incidence}°.")
+RECORDED = ("{technique} patterns were recorded on {detector} at a wavelength of {wavelength} Å ({energy} keV), "
+            "{distance} mm from the sample.")
+DETECTOR_NAMED = "a {name} detector ({width} × {height} pixels of {pixel} µm)"
+DETECTOR_NAMED_AN = "an {name} detector ({width} × {height} pixels of {pixel} µm)"
+DETECTOR = "an area detector ({width} × {height} pixels of {pixel} µm)"
+DETECTOR_NAME_ONLY, DETECTOR_NAME_ONLY_AN = "a {name} detector", "an {name} detector"
+DETECTOR_PLAIN = "an area detector"
+"""Without the frame's size or its pixel size in the record."""
+INCIDENCE_UNKNOWN = ("The incidence angle was not known: 0° was assumed, so q_z, the exit angles and the Yoneda band "
+                     "are not to be used.")
+TILT = "The detector tilt of {tilt}° was included in the conversion to q."
+ROLL = "A sample roll of {roll}° about the beam was included in the conversion to q."
+SUMMED_EXPOSURE = "{frames} frames were summed (total exposure {seconds} s)."
+SUMMED = "{frames} frames were summed."
+EXPOSURE = "The exposure time was {seconds} s."
+DARK = "A dark frame was subtracted."
+DARK_SCALED = "A dark frame scaled by {scale} was subtracted."
+BACKGROUND = "A background frame scaled by {scale} was subtracted."
+BACKGROUND_DOSE = "A background frame scaled by the ratio of the two frames' {dose} ({scale}) was subtracted."
+DOSE_EXPOSURE, DOSE_MONITOR, DOSE_BOTH = "exposure times", "monitor counts", "exposure times and monitor rates"
+FLAT = "The intensities were divided by a flat field."
+EXCLUDED = "The reduction left out {items}."
+HOT, HOT_ONE = "{n} hot pixels", "{n} hot pixel"
+DEAD, DEAD_ONE = "{n} dead pixels", "{n} dead pixel"
+LINES = "{n} pixels of defective detector lines"
+GAPS = "the gaps between the detector modules"
+RANGE = "pixels outside {low} to {high} counts"
+BELOW = "pixels below {low} counts"
+ABOVE = "pixels above {high} counts"
+USER_MASK = "the regions of a user-defined mask"
+MIRROR = "Masked pixels were filled from their mirror image about q_y = 0."
+CORRECTED = "The intensities were corrected for {items}."
+SOLID_ANGLE = "the pixels' solid angle"
+POLARISATION = "the polarisation of the beam (horizontal fraction {fraction})"
+FILM_ABSORPTION = "absorption in a {thickness} nm film (attenuation length {length} µm)"
+FILM_REFRACTED = "absorption and refraction in the film (δ = {delta}, β = {beta})"
+LORENTZ = "the Lorentz factor"
+NOT_CORRECTED = "{items} corrections were not applied to the curves."
+NOT_CORRECTED_SPREAD = ("{items} corrections were not applied to the curves; they would change the relative intensities "
+                        "over q = {low}–{high} Å⁻¹ by up to {percent} %.")
+SOLID_ANGLE_WORD, POLARISATION_WORD = "Solid-angle", "polarisation"
+SOLID_ANGLE_FIRST, POLARISATION_FIRST = "Solid-angle", "Polarisation"
+REFRACTED = ("q_z was calculated inside the film, with a critical angle of {critical}°, for the refracted incident and "
+             "exit beams.")
+VACUUM = "q_z was calculated in the vacuum approximation, without refraction in the film."
+GIWAXS_REDUCTION = ("The patterns were converted to q = (4π/λ) sin θ (2θ the scattering angle) and azimuthally averaged "
+                    "above the sample horizon into {bins} bins between {low} and {high} Å⁻¹.")
+TRANSMISSION_REDUCTION = ("The patterns were converted to q = (4π/λ) sin θ (2θ the scattering angle) and azimuthally "
+                          "averaged over the full ring into {bins} bins between {low} and {high} Å⁻¹.")
+SECTORS = "Sectors were averaged in the same way: {items}."
+OUT_OF_PLANE = "an out-of-plane sector (|χ| = {low}–{high}°)"
+IN_PLANE = "an in-plane sector (|χ| = {low}–{high}°)"
+OTHER_SECTORS, OTHER_SECTOR = "{n} further χ sectors", "{n} further χ sector"
+HORIZONTAL_CUT = "A horizontal cut I(q_y) was taken at q_z = {low}–{high} Å⁻¹"
+HORIZONTAL_YONEDA = "A horizontal cut I(q_y) was taken through the Yoneda band at q_z = {low}–{high} Å⁻¹"
+VERTICAL_CUT = "a vertical cut I(q_z) at q_y = {low}–{high} Å⁻¹"
+CUTS = "{horizontal} and {vertical}, each point the mean of the valid pixels across the band."
+ONE_CUT = "{cut}, each point the mean of the valid pixels across the band."
+VERTICAL_ALONE = "A vertical cut I(q_z) was taken at q_y = {low}–{high} Å⁻¹"
+NORMALISED = "The intensities were divided by {items}."
+NORM_EXPOSURE = "the exposure time"
+NORM_MONITOR = "the incident-flux monitor ({key})"
+NORM_MONITOR_TYPED, NORM_MONITOR_LOG = "the incident-flux monitor", "the incident-flux monitor of the run log"
+NORM_TRANSMISSION = "the sample transmission ({value})"
+NORM_THICKNESS = "the sample thickness ({value} mm)"
+ABSOLUTE_STANDARD = "The intensities were put on an absolute scale with a calibrated standard and are given in {unit}."
+ABSOLUTE_FACTOR = "The intensities were multiplied by an absolute-scale factor of {factor} and are given in {unit}."
+UNIT = "The intensities are given in {unit}."
+ERRORS = {
+    "poisson": "The uncertainties are Poisson counting errors propagated to each point.",
+    "scaled_poisson": ("The uncertainties are Poisson counting errors propagated to each point, including those of the "
+                       "subtracted frames and the scale factors."),
+    "pixel_scatter": ("The uncertainties are the standard errors of the mean from the scatter of the pixels in each "
+                      "point."),
+    "sigma_frame": "The uncertainties were propagated from the detector's σ frame.",
+}
+SOFTWARE_LINE = "The data were reduced with {software} ({url})."
+
+
+def _number(value: Any) -> Optional[float]:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _g(value: float, digits: int = 4) -> str:
+    return f"{value:.{digits}g}"
+
+
+def _counted(n: int, many: str, one: str) -> Phrase:
+    return Phrase(one if n == 1 else many, {"n": str(n)})
+
+
+def _detector(record: Mapping[str, Any], geometry: Mapping[str, Any]) -> Phrase:
+    height, width = (list(record.get("frame_shape") or []) + [None, None])[:2]
+    px = [_number(geometry.get(key)) for key in ("pixel_size_x_m", "pixel_size_y_m")]
+    name = str(record.get("detector_name") or "").strip()
+    vowel = name[:1].lower() in "aeiou" if name else False  # an Eiger, a Pilatus
+    if None in px or not height or not width:
+        if not name:
+            return Phrase(DETECTOR_PLAIN)
+        return Phrase(DETECTOR_NAME_ONLY_AN if vowel else DETECTOR_NAME_ONLY, {"name": name})
+    pixel = _g(px[0] * 1e6, 4) if abs(px[0] - px[1]) < 1e-12 else f"{_g(px[0] * 1e6, 4)} × {_g(px[1] * 1e6, 4)}"
+    values = {"width": str(width), "height": str(height), "pixel": pixel}
+    if not name:
+        return Phrase(DETECTOR, values)
+    return Phrase(DETECTOR_NAMED_AN if vowel else DETECTOR_NAMED, {"name": name, **values})
+
+
+def _recorded(record: Mapping[str, Any]) -> list:
+    geometry = record.get("geometry") or {}
+    wavelength, distance = _number(geometry.get("wavelength_angstrom")), _number(geometry.get("distance_m"))
+    if not wavelength or not distance:
+        return []
+    kind = record.get("measurement")
+    technique = {"giwaxs": GIWAXS_WORDS, "gisaxs": GISAXS_WORDS}.get(kind, TRANSMISSION_WORDS)
+    values = {"technique": Phrase(technique), "detector": _detector(record, geometry), "wavelength": f"{wavelength:.6g}",
+              "energy": f"{HC_KEV_A / wavelength:.2f}", "distance": f"{distance * 1e3:.1f}"}
+    preview = (record.get("geometry_resolution") or {}).get("incidence_preview")
+    incidence = _number(geometry.get("incidence_deg"))
+    if kind in ("giwaxs", "gisaxs") and not preview and incidence is not None:
+        sentences = [Phrase(RECORDED_GRAZING, {**values, "incidence": _g(incidence)})]
+    else:
+        sentences = [Phrase(RECORDED, values)]
+        if kind in ("giwaxs", "gisaxs"):
+            sentences.append(Phrase(INCIDENCE_UNKNOWN))
+    rot = [_number(geometry.get(f"rot{i}_rad")) or 0.0 for i in (1, 2)]
+    tilt = math.degrees(math.acos(max(-1.0, min(1.0, math.cos(rot[0]) * math.cos(rot[1])))))
+    if tilt >= TILT_SAID_DEG:
+        sentences.append(Phrase(TILT, {"tilt": _g(tilt, 3)}))
+    roll = _number(geometry.get("sample_roll_deg")) or 0.0
+    if kind in ("giwaxs", "gisaxs") and abs(roll) >= TILT_SAID_DEG:
+        sentences.append(Phrase(ROLL, {"roll": _g(roll, 3)}))
+    return sentences
+
+
+def _exposure(record: Mapping[str, Any]) -> list:
+    frames = 1 + len(record.get("summed_frames") or ())
+    term = (record.get("normalisation") or {}).get("exposure_time_s")
+    seconds = _number(term.get("value")) if isinstance(term, Mapping) else None
+    if seconds is None:  # the header's, of a sum the summed exposure (``summed_header_values``)
+        seconds = _number((record.get("header_values") or {}).get("exposure_time_s"))
+    if frames > 1:
+        return [Phrase(SUMMED_EXPOSURE, {"frames": str(frames), "seconds": _g(seconds)}) if seconds
+                else Phrase(SUMMED, {"frames": str(frames)})]
+    return [Phrase(EXPOSURE, {"seconds": _g(seconds)})] if seconds else []
+
+
+def _subtracted(record: Mapping[str, Any]) -> list:
+    corrections, sentences = record.get("corrections") or {}, []
+    if corrections.get("dark_path"):
+        scale = _number(corrections.get("dark_scale"))
+        sentences.append(Phrase(DARK) if scale in (None, 1.0) else Phrase(DARK_SCALED, {"scale": _g(scale)}))
+    used = corrections.get("background_scale_used") or {}
+    if corrections.get("background_path"):
+        scale = _number(used.get("value"))
+        if scale is None:
+            scale = _number(corrections.get("background_scale")) or 1.0
+        source = str((used.get("ratio") or {}).get("source") or "")
+        if used.get("auto") and source:
+            dose = DOSE_BOTH if "exposure" in source and "monitor" in source else (
+                DOSE_EXPOSURE if "exposure" in source else DOSE_MONITOR)
+            sentences.append(Phrase(BACKGROUND_DOSE, {"dose": Phrase(dose), "scale": _g(scale)}))
+        else:
+            sentences.append(Phrase(BACKGROUND, {"scale": _g(scale)}))
+    if corrections.get("flat_field") or corrections.get("flat_field_path"):
+        sentences.append(Phrase(FLAT))
+    return sentences
+
+
+def _excluded(record: Mapping[str, Any]) -> list:
+    corrections, items = record.get("corrections") or {}, []
+    bad = record.get("bad_pixels_left_out") or {}
+    hot, dead, lines = (int(bad.get(key) or 0) for key in ("hot", "dead", "defective_line_pixels"))
+    if hot:
+        items.append(_counted(hot, HOT, HOT_ONE))
+    if dead:
+        items.append(_counted(dead, DEAD, DEAD_ONE))
+    if lines:
+        items.append(Phrase(LINES, {"n": str(lines)}))
+    gaps = record.get("module_gaps_left_out")
+    if (bool(gaps.get("pixels") or gaps.get("count")) if isinstance(gaps, Mapping) else bool(gaps)):
+        items.append(Phrase(GAPS))
+    low, high = _number(corrections.get("minimum")), _number(corrections.get("maximum"))
+    if low is not None and high is not None:
+        items.append(Phrase(RANGE, {"low": _g(low, 6), "high": _g(high, 6)}))
+    elif low is not None:
+        items.append(Phrase(BELOW, {"low": _g(low, 6)}))
+    elif high is not None:
+        items.append(Phrase(ABOVE, {"high": _g(high, 6)}))
+    if corrections.get("mask_path") or corrections.get("mask_shapes") or (record.get("drawn_mask_pixels") or 0) > 0:
+        items.append(Phrase(USER_MASK))
+    sentences = [Phrase(EXCLUDED, {"items": Listing(tuple(items))})] if items else []
+    if (record.get("pixels_filled_from_mirror") or 0) > 0:
+        sentences.append(Phrase(MIRROR))
+    return sentences
+
+
+def _intensity(record: Mapping[str, Any]) -> list:
+    applied, sentences = record.get("intensity_corrections") or {}, []
+    items = []
+    if applied.get("solid_angle"):
+        items.append(Phrase(SOLID_ANGLE))
+    polarisation = applied.get("polarization")
+    if isinstance(polarisation, Mapping) and _number(polarisation.get("factor")) is not None:
+        items.append(Phrase(POLARISATION, {"fraction": _g(float(polarisation["factor"]), 3)}))
+    film = applied.get("film_absorption") or {}
+    if film.get("delta") is not None and film.get("beta") is not None:
+        items.append(Phrase(FILM_REFRACTED, {"delta": _g(float(film["delta"]), 3), "beta": _g(float(film["beta"]), 3)}))
+    elif _number(film.get("thickness_nm")) and _number(film.get("attenuation_length_um")):
+        items.append(Phrase(FILM_ABSORPTION, {"thickness": _g(float(film["thickness_nm"])),
+                                              "length": _g(float(film["attenuation_length_um"]))}))
+    if applied.get("lorentz"):
+        items.append(Phrase(LORENTZ))
+    if items:
+        sentences.append(Phrase(CORRECTED, {"items": Listing(tuple(items))}))
+    if record.get("measurement") == "giwaxs" and record.get("curves"):
+        missing = [] if applied.get("solid_angle") else ["solid_angle"]
+        missing += [] if isinstance(polarisation, Mapping) else ["polarization"]
+        if missing:
+            names = (Phrase(SOLID_ANGLE_FIRST if missing[0] == "solid_angle" else POLARISATION_FIRST),
+                     *([Phrase(POLARISATION_WORD)] if len(missing) > 1 else []))
+            spread = record.get("correction_spread") or {}
+            change, span = _number(spread.get("change")), spread.get("q_range") or []
+            limit = _number(spread.get("limit")) or SPREAD_SAID
+            if change is not None and change >= limit and len(span) == 2:
+                sentences.append(Phrase(NOT_CORRECTED_SPREAD, {
+                    "items": Listing(names), "low": _g(float(span[0]), 3), "high": _g(float(span[1]), 3),
+                    "percent": f"{100.0 * change:.0f}"}))
+            else:
+                sentences.append(Phrase(NOT_CORRECTED, {"items": Listing(names)}))
+    return sentences
+
+
+def _refraction(record: Mapping[str, Any]) -> list:
+    if record.get("measurement") not in ("giwaxs", "gisaxs") or not record.get("curves"):
+        return []
+    geometry = record.get("geometry") or {}
+    critical = _number(geometry.get("critical_angle_deg")) or 0.0
+    if critical > 0:
+        return [Phrase(REFRACTED, {"critical": _g(critical, 3)})]
+    preview = (record.get("geometry_resolution") or {}).get("incidence_preview")
+    if not preview and refraction_matters(geometry.get("wavelength_angstrom"), geometry.get("incidence_deg")):
+        return [Phrase(VACUUM)]
+    return []
+
+
+def _regions(record: Mapping[str, Any]) -> dict:
+    return {str(curve.get("key")): curve.get("region") or {} for curve in record.get("curves") or ()}
+
+
+def _span(values: Sequence[Any], digits: int = 3) -> dict:
+    low, high = sorted(float(value) for value in values)
+    return {"low": _g(low, digits), "high": _g(high, digits)}
+
+
+def _reduction(record: Mapping[str, Any]) -> list:
+    kind, regions, sentences = record.get("measurement"), _regions(record), []
+    binning = record.get("binning") or {}
+    if kind == "gisaxs":
+        horizontal, vertical = regions.get("horizontal", {}).get("qz_edges"), regions.get("vertical", {}).get("qy_edges")
+        yoneda = (record.get("markers") or {}).get("horizontal_source") == "yoneda"
+        first = Phrase(HORIZONTAL_YONEDA if yoneda else HORIZONTAL_CUT, _span(horizontal, 3)) if horizontal else None
+        if first is not None and vertical:
+            sentences.append(Phrase(CUTS, {"horizontal": first, "vertical": Phrase(VERTICAL_CUT, _span(vertical, 3))}))
+        elif first is not None:
+            sentences.append(Phrase(ONE_CUT, {"cut": first}))
+        elif vertical:
+            sentences.append(Phrase(ONE_CUT, {"cut": Phrase(VERTICAL_ALONE, _span(vertical, 3))}))
+        return sentences
+    bins, low, high = binning.get("radial_bins"), _number(binning.get("q_min")), _number(binning.get("q_max"))
+    if not bins or low is None or high is None or "radial" not in regions:
+        return sentences
+    template = GIWAXS_REDUCTION if kind == "giwaxs" else TRANSMISSION_REDUCTION
+    sentences.append(Phrase(template, {"bins": str(int(bins)), "low": _g(low, 3), "high": _g(high, 3)}))
+    sectors = []
+    for key, template in (("out_of_plane", OUT_OF_PLANE), ("in_plane", IN_PLANE)):
+        chi = regions.get(key, {}).get("chi_deg")
+        if chi:
+            sectors.append(Phrase(template, _span(chi, 3)))
+    others = sum(1 for key in regions if key.startswith("region"))
+    if others:
+        sectors.append(_counted(others, OTHER_SECTORS, OTHER_SECTOR))
+    if sectors:
+        sentences.append(Phrase(SECTORS, {"items": Listing(tuple(sectors))}))
+    return sentences
+
+
+def _normalisation(record: Mapping[str, Any]) -> list:
+    norm = record.get("normalisation") or {}
+    if not norm:
+        return []
+    items = []
+    if isinstance(norm.get("exposure_time_s"), Mapping):
+        items.append(Phrase(NORM_EXPOSURE))
+    if isinstance(norm.get("monitor"), Mapping):
+        chosen = (record.get("corrections") or {}).get("normalisation") or {}
+        key, mode = chosen.get("monitor_key"), chosen.get("monitor")
+        items.append(Phrase(NORM_MONITOR, {"key": str(key)}) if mode == "header" and key else
+                     Phrase(NORM_MONITOR_LOG if mode == "log" else NORM_MONITOR_TYPED))
+    if isinstance(norm.get("transmission"), Mapping):
+        items.append(Phrase(NORM_TRANSMISSION, {"value": _g(float(norm["transmission"]["value"]))}))
+    if isinstance(norm.get("thickness_mm"), Mapping):
+        items.append(Phrase(NORM_THICKNESS, {"value": _g(float(norm["thickness_mm"]["value"]))}))
+    sentences = [Phrase(NORMALISED, {"items": Listing(tuple(items))})] if items else []
+    unit = str(norm.get("intensity_unit") or "")
+    if norm.get("standard_calibration"):
+        sentences.append(Phrase(ABSOLUTE_STANDARD, {"unit": unit}))
+    elif isinstance(norm.get("absolute_factor"), Mapping):
+        sentences.append(Phrase(ABSOLUTE_FACTOR, {"factor": _g(float(norm["absolute_factor"]["value"]), 6), "unit": unit}))
+    elif unit and items:
+        sentences.append(Phrase(UNIT, {"unit": unit}))
+    return sentences
+
+
+def methods_sentences(record: Mapping[str, Any]) -> list[Phrase]:
+    """The sentences of the Methods paragraph of a frame's record, in order (empty: no geometry in the record)."""
+    record = record or {}
+    sentences = _recorded(record)
+    if not sentences:
+        return []
+    sentences += _exposure(record) + _subtracted(record) + _excluded(record) + _intensity(record)
+    sentences += _refraction(record) + _reduction(record) + _normalisation(record)
+    error = ERRORS.get(str(record.get("error_model") or ""))
+    if error and record.get("curves"):
+        sentences.append(Phrase(error))
+    software = str(record.get("software_version") or SOFTWARE)
+    sentences.append(Phrase(SOFTWARE_LINE, {"software": software, "url": REPOSITORY_URL}))
+    return sentences
+
+
+def render(item: Any, translate: Callable[[str], str] = str) -> str:
+    """``item`` (a ``Phrase``, a ``Listing`` or a plain value) as text, every template through ``translate``."""
+    if isinstance(item, Phrase):
+        values = {key: render(value, translate) for key, value in item.values.items()}
+        return str(translate(item.template)).format(**values)
+    if isinstance(item, Listing):
+        parts = [render(part, translate) for part in item.items]
+        if not parts:
+            return ""
+        text = parts[-1]
+        if len(parts) > 1:
+            head = parts[0]
+            for part in parts[1:-1]:
+                head = str(translate(SEPARATOR)).format(a=head, b=part)
+            text = str(translate(PAIR)).format(a=head, b=parts[-1])
+        return text
+    return str(item)
+
+
+def methods_text(record: Mapping[str, Any], translate: Callable[[str], str] = str) -> str:
+    """The Methods paragraph of ``record`` (``""`` without a geometry), every template through ``translate``."""
+    text = ""
+    for sentence in methods_sentences(record):
+        said = render(sentence, translate)
+        text = str(translate(SENTENCES)).format(a=text, b=said) if text else said
+    return text
+
+
+TEMPLATES = tuple(dict.fromkeys(
+    [value for name, value in globals().items() if name.isupper() and isinstance(value, str)
+     and name not in ("REPOSITORY_URL", "SOFTWARE")] + list(ERRORS.values())))
+"""Every template a paragraph can use (each needs its translation)."""
+
+__all__ = ["Listing", "Phrase", "TEMPLATES", "methods_sentences", "methods_text", "render"]

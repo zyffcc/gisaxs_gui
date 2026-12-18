@@ -79,6 +79,9 @@ EXPORT_TIPS = (
     ("export_series_button", "Every listed frame exported and opened in Fitting ▸ In-situ series."),
 )
 """The Export step: one button per product, what it writes and where in its tooltip."""
+METHODS_TIP = ("A paragraph for the Methods section of a paper, from this frame's record: the measurement, what was "
+               "corrected and left out, how the curves were made, the uncertainties and the software. Only what the "
+               "record holds is said; no file names. Export Curves writes it as <name>_methods.txt beside the curves.")
 NXCANSAS_TIP = ("Export Curves, Save the Curves of the Plot and Export New Frames While Watching also write "
                 "<frame>_nxcansas.h5: the curves against q (Q in 1/Å, I, σ, the wavelength, distance and αi, and the "
                 "record) as NXcanSAS (HDF5), for SasView and other NeXus programs. I(χ) and 2θ curves stay CSV only.")
@@ -581,10 +584,24 @@ class AnalyzeStepsView:
                 layout.addWidget(self.export_target_label)
                 layout.addWidget(self.export_nxcansas_check, 0, Qt.AlignLeft)
                 add_report_option(self, page, layout)  # the automatic analysis's report, with the curves
+                self._methods_button(layout)
         self.export_extra_host = QVBoxLayout()
         layout.addLayout(self.export_extra_host)
         layout.addStretch(1)
 
+
+    def _methods_button(self, layout: QVBoxLayout) -> None:
+        """Copy Methods Text, in the program's language; its arrow: in English or in Chinese (``methods_copy.py``)."""
+        self.export_methods_button = QToolButton(self.export_curves_button.parentWidget())
+        self.export_methods_button.setText("Copy Methods Text")
+        self.export_methods_button.setObjectName("analyzeCopyMethodsButton")
+        self.export_methods_button.setToolTip(METHODS_TIP)
+        self.export_methods_button.setPopupMode(QToolButton.MenuButtonPopup)
+        menu = QMenu(self.export_methods_button)
+        self.export_methods_english = menu.addAction("Copy in English")
+        self.export_methods_chinese = menu.addAction("Copy in Chinese")
+        self.export_methods_button.setMenu(menu)
+        layout.addWidget(self.export_methods_button, 0, Qt.AlignLeft)
 
     def _setup_watch_menu(self, page: QWidget) -> None:
         """The Watch button's arrow: the online mode of a watched folder (``bindings/watch_online.py``)."""

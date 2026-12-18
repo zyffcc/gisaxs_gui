@@ -25,6 +25,7 @@ from threading import RLock
 from typing import Any, Collection, Mapping, Optional, Sequence
 
 from src.gimap.shared.export_text import export_text
+from src.gimap.shared.methods_text import methods_text
 from src.gimap.shared.signed_cut import fit_halves
 from src.gimap.shared.reproduction import replay_header
 from src.gimap.shared.version import SOFTWARE as RELEASE
@@ -391,6 +392,10 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
     lines += ["", f"Units: q in 1/A (Angstrom^-1), angles in degrees, {quantity}.", NAMES]
     if run is not None:
         lines += geometry_lines(run) + cut_lines(run, names["record"]) + sum_lines(run)
+        methods = methods_text(run.first_metadata or {})
+        if methods:  # one paragraph for the batch: the frames share the settings, not their exposures
+            lines += ["", f"Methods (from the record of the first of the {frames} frames; each frame's own is in its "
+                          f"record):", methods, ""]
         for source in run.sources:
             # Reader warnings can quote source filenames; retain their exact spelling.
             lines.append(f"Source {source.get('name', '')}: {export_text(source.get('summary', ''))}"

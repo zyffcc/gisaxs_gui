@@ -12,6 +12,7 @@ from src.gimap.shared.detector_io.models import detector_values
 from src.gimap.shared.geometry import DetectorGeometry
 from src.gimap.shared.geometry.instrument_profile import OTHER_SCALE_SETUP
 from src.gimap.shared.geometry.conventions import canonical_from_fitting_center, canonical_from_index_center
+from src.gimap.shared.methods_text import methods_text
 
 from ..domain import (
     GISAXS,
@@ -536,10 +537,12 @@ class ExportAnalysis:
         *,
         halves: Optional[str] = None,
         nxcansas: bool = False,
+        methods_translate: Optional[Callable[[str], str]] = None,
     ) -> list[Path]:
         """Every curve as CSV plus the JSON record, and the Fitting input when there is one (``halves``: what a
         fit is to take of a GISAXS cut, written with it — ``fit_input_observation``); ``nxcansas``: also the
-        curves against q in one NXcanSAS file (``nxcansas_export``)."""
+        curves against q in one NXcanSAS file (``nxcansas_export``). ``<stem>_methods.txt``: the Methods paragraph
+        of the record (``shared/methods_text``), in English, then through ``methods_translate`` when given."""
         if analysis.reduction is None:
             raise ValueError("Nothing to export: this frame has no geometry yet.")
         curves = [curve for curve in analysis.reduction.curves if not curve.is_empty]
@@ -553,8 +556,13 @@ class ExportAnalysis:
         stem = export_stem(analysis)
         path = Path(destination) / f"{stem}_fit_input.dat"
         sas = sas_curves(curves, metadata, run=stem) if nxcansas else []
+        methods = methods_text(metadata)
+        if methods and methods_translate is not None:
+            methods += "\n\n" + methods_text(metadata, methods_translate)
+        methods_path = Path(destination) / f"{stem}_methods.txt"
         # The record's "files" lists every file of the export: the curves and the files written after it.
-        also = (() if fit_curve is None else (path.name,)) + ((nxcansas_name(stem),) if sas else ())
+        also = ((() if fit_curve is None else (path.name,)) + ((nxcansas_name(stem),) if sas else ())
+                + ((methods_path.name,) if methods else ()))
         written = self.writer.write(curves, Path(destination), stem, metadata, also=also, region_names=True)
         if fit_curve is not None:
             written.append(
@@ -562,6 +570,8 @@ class ExportAnalysis:
             )
         if sas:
             written.append(self.writer.write_nxcansas(Path(destination) / nxcansas_name(stem), sas))
+        if methods:
+            written.append(self.writer.write_text(methods_path, methods + "\n"))
         return written
 
 

@@ -158,6 +158,10 @@ class CurveWriter(Protocol):
         """A JSON record (settings, frames, files written)."""
         ...
 
+    def write_text(self, path: Path, text: str) -> Path:
+        """A UTF-8 text file (the Methods paragraph of an export)."""
+        ...
+
     def write_nxcansas(self, path: Path, curves: Sequence[Any]) -> Path:
         """One NXcanSAS (HDF5) file of ``shared.nxcansas.SasCurve`` curves, one SASentry each
         (``nxcansas_export.sas_curves``)."""

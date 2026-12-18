@@ -11,6 +11,7 @@ import math
 from pathlib import Path
 from typing import Optional
 
+from src.gimap.shared.methods_text import methods_text
 from src.gimap.shared.numbers import applied_angle, format_number
 from src.gimap.shared.orientation_notes import coverage_warning, crystallinity_text, measured_f_text, orientation_notes
 
@@ -281,6 +282,9 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
         lines += [section("Mask", language), "", *mask_lines(report["mask"]), ""]
     if record_lines(report):  # the release, the input by SHA-256, the calibration's file and profile, the corrections
         lines += [section("Record", language), "", *record_lines(report), ""]
+    methods = methods_text(report.get("analysis_record") or {}) if report.get("ok") else ""
+    if methods:  # a paragraph for a paper's Methods, from the frame's record (``shared/methods_text``)
+        lines += [section("Methods", language), "", methods, ""]
     if frames.get("total") and frames["total"] > 1:
         lines += [
             section("Frames", language), "",

@@ -1,0 +1,264 @@
+"""The Methods paragraph of a frame's record (``shared/methods_text.py``): what it says, and what it never says.
+
+The records are invented, in the shape of ``analysis_metadata``; one test exports a synthetic frame.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from src.gimap.shared.methods_text import TEMPLATES, methods_text
+from src.gimap.shared.version import REPOSITORY_URL
+
+GIWAXS = {
+    "software_version": "GIMaP v0.2.0", "measurement": "giwaxs", "detector_name": "Pilatus 1M",
+    "frame_shape": [1043, 981], "source_file": "/data/beamtime_42/sample_A/film_0007.cbf",
+    "summed_frames": [{"file": "/data/beamtime_42/sample_A/film_0008.cbf", "frame_index": 0}],
+    "geometry": {"pixel_size_x_m": 172e-6, "pixel_size_y_m": 172e-6, "distance_m": 0.2845, "wavelength_angstrom": 1.0,
+                 "incidence_deg": 0.15, "rot1_rad": 0.0, "rot2_rad": 0.0, "critical_angle_deg": 0.12,
+                 "sample_roll_deg": 0.0},
+    "geometry_resolution": {"incidence_preview": False},
+    "instrument_profile": {"name": "beamline-x-hutch-2", "source": ".poni loaded: /calib/LaB6_0001.poni"},
+    "corrections": {"dark_path": "/data/beamtime_42/dark_0001.cbf", "dark_scale": 1.0,
+                    "background_path": "/data/beamtime_42/substrate_0003.cbf",
+                    "background_scale_used": {"value": 3.0, "auto": True, "ratio": {"source": "exposure times"}},
+                    "flat_field": {"path": "/calib/flat.edf"}, "mask_path": "/masks/beamstop_mask.tif",
+                    "mask_shapes": [], "minimum": None, "maximum": None,
+                    "normalisation": {"monitor": "header", "monitor_key": "I0"}},
+    "intensity_corrections": {"solid_angle": "(D/r)^3", "polarization": {"factor": 0.95},
+                              "film_absorption": {"thickness_nm": 300.0, "attenuation_length_um": 12.0}},
+    "bad_pixels_left_out": {"hot": 3, "dead": 1, "defective_line_pixels": 0},
+    "module_gaps_left_out": {"pixels": 33000},
+    "drawn_mask_pixels": None, "pixels_filled_from_mirror": None,
+    "normalisation": {"factor": 1e-6, "intensity_unit": "cm⁻¹",
+                      "exposure_time_s": {"value": 20.0, "source": "header (exposure_time_s), 2 frames summed"},
+                      "monitor": {"value": 5e4, "source": "header (I0, exposure-weighted mean of the 2 frames summed)"},
+                      "transmission": {"value": 0.82, "source": "typed"},
+                      "standard_calibration": {"standard": "glassy carbon"}},
+    "error_model": "scaled_poisson",
+    "binning": {"radial_bins": 1500, "q_min": 0.05, "q_max": 3.2},
+    "curves": [{"key": "radial", "region": {"sector": "full"}}, {"key": "out_of_plane", "region": {"chi_deg": [0, 10]}},
+               {"key": "in_plane", "region": {"chi_deg": [80, 90]}}, {"key": "region1", "region": {"chi_deg": [40, 50]}},
+               {"key": "azimuthal", "region": {"q_window": [1.0, 1.05]}}],
+    "markers": {},
+}
+
+GIWAXS_TEXT = (
+    "Grazing-incidence wide-angle X-ray scattering (GIWAXS) patterns were recorded on a Pilatus 1M detector "
+    "(981 × 1043 pixels of 172 µm) at a wavelength of 1 Å (12.40 keV), 284.5 mm from the sample, at an incidence angle "
+    "of 0.15°. 2 frames were summed (total exposure 20 s). A dark frame was subtracted. A background frame scaled by "
+    "the ratio of the two frames' exposure times (3) was subtracted. The intensities were divided by a flat field. "
+    "The reduction left out 3 hot pixels, 1 dead pixel, the gaps between the detector modules and the regions of a "
+    "user-defined mask. The intensities were corrected for the pixels' solid angle, the polarisation of the beam "
+    "(horizontal fraction 0.95) and absorption in a 300 nm film (attenuation length 12 µm). q_z was calculated inside "
+    "the film, with a critical angle of 0.12°, for the refracted incident and exit beams. The patterns were converted "
+    "to q = (4π/λ) sin θ (2θ the scattering angle) and azimuthally averaged above the sample horizon into 1500 bins "
+    "between 0.05 and 3.2 Å⁻¹. Sectors were averaged in the same way: an out-of-plane sector (|χ| = 0–10°), an "
+    "in-plane sector (|χ| = 80–90°) and 1 further χ sector. The intensities were divided by the exposure time, the "
+    "incident-flux monitor (I0) and the sample transmission (0.82). The intensities were put on an absolute scale with "
+    "a calibrated standard and are given in cm⁻¹. The uncertainties are Poisson counting errors propagated to each "
+    "point, including those of the subtracted frames and the scale factors. The data were reduced with GIMaP v0.2.0 "
+    f"({REPOSITORY_URL})."
+)
+
+
+def test_a_giwaxs_record_gives_its_paragraph():
+    assert methods_text(GIWAXS) == GIWAXS_TEXT
+    assert methods_text(copy.deepcopy(GIWAXS)) == methods_text(GIWAXS)  # the same record, the same text
+
+
+def test_no_file_name_folder_or_profile_name_is_written():
+    text = methods_text(GIWAXS)
+    for secret in ("beamtime_42", "sample_A", "film_0007", "dark_0001", "substrate_0003", "flat.edf", "beamstop",
+                   "LaB6", "/calib", "beamline-x", "/data", "/masks", ".cbf", ".poni", ".tif"):
+        assert secret not in text
+
+
+def test_corrections_left_off_and_q_z_in_vacuum_are_said():
+    record = copy.deepcopy(GIWAXS)
+    record["intensity_corrections"] = None
+    record["correction_spread"] = {"missing": ["solid_angle", "polarization"], "change": 0.711, "q_range": [0.05, 3.2]}
+    record["geometry"]["critical_angle_deg"] = 0.0
+    text = methods_text(record)
+    assert ("Solid-angle and polarisation corrections were not applied to the curves; they would change the relative "
+            "intensities over q = 0.05–3.2 Å⁻¹ by up to 71 %.") in text
+    assert "q_z was calculated in the vacuum approximation, without refraction in the film." in text
+    record["intensity_corrections"] = {"solid_angle": "(D/r)^3"}
+    del record["correction_spread"]
+    assert "Polarisation corrections were not applied to the curves." in methods_text(record)
+    record["geometry"]["incidence_deg"] = 1.0  # well above twice the critical angle of common films at 1 Å
+    assert "vacuum approximation" not in methods_text(record)
+    record["correction_spread"] = {"change": 0.004, "q_range": [0.01, 0.2], "limit": 0.1}  # below the limit: no %
+    assert "Polarisation corrections were not applied to the curves." in methods_text(record)
+    assert " %" not in methods_text(record)
+
+
+def test_the_small_words_follow_the_record():
+    record = copy.deepcopy(GIWAXS)
+    record["detector_name"], record["module_gaps_left_out"] = "Eiger2 4M", {"detector": "Eiger2 4M", "pixels": 0}
+    text = methods_text(record)
+    assert "recorded on an Eiger2 4M detector (981 × 1043" in text and "gaps between the detector modules" not in text
+    for mode, said in (("value", "the incident-flux monitor and"), ("log", "the incident-flux monitor of the run log")):
+        record["corrections"]["normalisation"] = {"monitor": mode, "monitor_key": None}
+        assert said in methods_text(record) and "(log)" not in methods_text(record)
+
+
+GISAXS = {
+    "software_version": "GIMaP v0.2.0", "measurement": "gisaxs", "detector_name": None, "frame_shape": [1679, 1475],
+    "geometry": {"pixel_size_x_m": 172e-6, "pixel_size_y_m": 172e-6, "distance_m": 4.5, "wavelength_angstrom": 0.954,
+                 "incidence_deg": 0.0, "rot1_rad": 0.01, "rot2_rad": 0.0, "critical_angle_deg": 0.0,
+                 "sample_roll_deg": 0.2},
+    "geometry_resolution": {"incidence_preview": True},
+    "corrections": {}, "bad_pixels_left_out": {"hot": 0, "dead": 0, "defective_line_pixels": 0},
+    "module_gaps_left_out": [[0, 0]], "pixels_filled_from_mirror": 1200, "error_model": "poisson",
+    "binning": {"cuts": "one point per detector column"},
+    "curves": [{"key": "horizontal", "region": {"rows": [600, 606], "qz_edges": [0.0302, 0.0331]}},
+               {"key": "vertical", "region": {"columns": [700, 710], "qy_edges": [-0.0021, 0.0021]}}],
+    "markers": {"horizontal_source": "yoneda"},
+}
+
+
+def test_a_gisaxs_preview_says_the_incidence_is_not_known_and_names_its_cuts():
+    text = methods_text(GISAXS)
+    assert text.startswith(
+        "Grazing-incidence small-angle X-ray scattering (GISAXS) patterns were recorded on an area detector "
+        "(1475 × 1679 pixels of 172 µm) at a wavelength of 0.954 Å (13.00 keV), 4500.0 mm from the sample. The "
+        "incidence angle was not known: 0° was assumed, so q_z, the exit angles and the Yoneda band are not to be "
+        "used. The detector tilt of 0.573° was included in the conversion to q. A sample roll of 0.2° about the beam "
+        "was included in the conversion to q. The reduction left out the gaps between the detector modules. Masked "
+        "pixels were filled from their mirror image about q_y = 0. A horizontal cut I(q_y) was taken through the "
+        "Yoneda band at q_z = 0.0302–0.0331 Å⁻¹ and a vertical cut I(q_z) at q_y = -0.0021–0.0021 Å⁻¹, each point "
+        "the mean of the valid pixels across the band. The uncertainties are Poisson counting errors propagated to "
+        "each point.")
+    assert "vacuum approximation" not in text  # no incidence angle: the sentence before says what to make of q_z
+
+
+def test_a_transmission_record_averages_the_full_ring_and_says_nothing_of_grazing_incidence():
+    record = {"software_version": "GIMaP v0.2.0", "measurement": "transmission", "frame_shape": [1043, 981],
+              "geometry": {"pixel_size_x_m": 75e-6, "pixel_size_y_m": 172e-6, "distance_m": 1.5833,
+                           "wavelength_angstrom": 1.0, "incidence_deg": 0.0, "sample_roll_deg": 1.0},
+              "header_values": {"exposure_time_s": 20.0}, "error_model": "pixel_scatter",
+              "binning": {"radial_bins": 1111, "q_min": 0.000409, "q_max": 0.758},
+              "curves": [{"key": "radial", "region": {"sector": "full", "chi_deg": [-180, 180]}}]}
+    assert methods_text(record) == (
+        "Transmission X-ray scattering patterns were recorded on an area detector (981 × 1043 pixels of 75 × 172 µm) "
+        "at a wavelength of 1 Å (12.40 keV), 1583.3 mm from the sample. The exposure time was 20 s. The patterns were "
+        "converted to q = (4π/λ) sin θ (2θ the scattering angle) and azimuthally averaged over the full ring into "
+        "1111 bins between 0.000409 and 0.758 Å⁻¹. The uncertainties are the standard errors of the mean from the "
+        f"scatter of the pixels in each point. The data were reduced with GIMaP v0.2.0 ({REPOSITORY_URL}).")
+
+
+def test_an_incomplete_record_leaves_out_what_it_lacks():
+    assert methods_text({}) == "" and methods_text({"measurement": "giwaxs", "geometry": {}}) == ""
+    record = {"measurement": "giwaxs", "geometry": {"distance_m": 0.3, "wavelength_angstrom": 1.5406}}
+    text = methods_text(record)
+    assert "None" not in text and "?" not in text and "on an area detector at a wavelength of 1.541 Å" not in text
+    assert "recorded on an area detector at a wavelength of 1.5406 Å (8.05 keV)" in text  # no size: none invented
+    assert text.endswith(f"({REPOSITORY_URL}).")
+    assert "bins" not in text and "uncertainties" not in text and "intensities were divided" not in text
+
+
+def test_every_template_has_its_chinese_and_the_chinese_paragraph_has_no_english_sentence():
+    from src.gimap.app.presentation.i18n.zh import ZH
+    from src.gimap.features.analyze.presentation.bindings.methods_copy import in_chinese
+
+    missing = [template for template in TEMPLATES if template not in ZH]
+    assert not missing
+    for record in (GIWAXS, GISAXS):
+        text = methods_text(record, in_chinese)
+        assert "。" in text and not re.search(r"\b(were|was|the|and)\b", text.replace(REPOSITORY_URL, ""))
+    chinese = methods_text(GIWAXS, in_chinese)
+    assert chinese.startswith("掠入射广角 X 射线散射（GIWAXS）图样用型号为 Pilatus 1M 的探测器（981 × 1043 像素")
+    assert "。 " not in chinese and "入射角 0.15°。2 帧求和（总曝光 20 s）。扣除了暗场帧。" in chinese
+    assert methods_text(GIWAXS).count(". ") > 10  # English: a space after every sentence
+
+
+def test_export_curves_writes_the_paragraph_beside_the_record(tmp_path):
+    from src.gimap.features.analyze.application import AnalysisRequest, AnalyzeFrame, ExportAnalysis
+    from src.gimap.features.analyze.domain.corrections import Corrections
+    from src.gimap.features.analyze.infrastructure.adapters import CsvCurveWriter
+    from src.gimap.features.analyze.presentation.bindings.methods_copy import in_chinese
+    from src.gimap.integrations.state.instrument_profiles import InMemoryInstrumentProfileRepository
+    from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile
+
+    shape = (160, 120)
+    data = np.random.default_rng(1).poisson(50, shape).astype(np.int32)
+    frames = SimpleNamespace(load=lambda path, frame_index=0: SimpleNamespace(
+        data=data, mask=None, detector_name="Test", metadata={"stored_dtype": "<i4"}), frame_count=lambda path: 1)
+    path = tmp_path / "film.tif"
+    path.write_bytes(b"x")
+    geometry = DetectorGeometry(100e-6, 100e-6, 0.2, 60.0, 150.0, 1.0, 0.2)
+    use = AnalyzeFrame(frames, InMemoryInstrumentProfileRepository([InstrumentProfile("t", geometry, None, shape)]))
+    analysis = use(AnalysisRequest(path=path, mode="giwaxs", profile_name="t", with_map=False,
+                                   corrections=Corrections(bad_pixels=False)))
+    out = tmp_path / "out"
+    written = ExportAnalysis(CsvCurveWriter())(analysis, out, methods_translate=in_chinese)
+    methods = out / "film_methods.txt"
+    assert methods in written
+    record = json.loads((out / "film_analysis.json").read_text(encoding="utf-8"))
+    assert "film_methods.txt" in record["files"]
+    english, chinese = methods.read_text(encoding="utf-8").strip().split("\n\n")
+    assert english == methods_text(record) and chinese == methods_text(record, in_chinese)
+    assert english.startswith("Grazing-incidence wide-angle X-ray scattering (GIWAXS) patterns were recorded on a Test "
+                              "detector (120 × 160 pixels of 100 µm)")
+    assert "film.tif" not in english and str(tmp_path) not in english
+    plain = ExportAnalysis(CsvCurveWriter())(analysis, tmp_path / "plain")  # the command line, the English window
+    assert (tmp_path / "plain" / "film_methods.txt").read_text(encoding="utf-8").strip() == english
+    assert len(plain) == len(written)
+
+
+def test_the_batch_readme_and_the_automatic_report_carry_the_paragraph(tmp_path):
+    from src.gimap.features.analyze.application.batch_export import BatchChoices
+    from src.gimap.features.analyze.application.batch_report import BatchRun, readme_text
+    from src.gimap.features.assistant.application.pipeline_report import pipeline_markdown
+
+    run = BatchRun(BatchChoices(), tmp_path, "run")
+    run.first_metadata = GIWAXS
+    readme = readme_text(BatchChoices(), batch="run", frame="f", frames=12, curves=[], run=run)
+    assert ("Methods (from the record of the first of the 12 frames; each frame's own is in its record):\n"
+            + GIWAXS_TEXT) in readme
+    report = {"frame": "film_0007.cbf", "ok": True, "procedure": "geometry", "analysis_record": GIWAXS,
+              "decisions": [], "steps": []}
+    markdown = pipeline_markdown(report)
+    assert "## Methods\n\n" + GIWAXS_TEXT in markdown
+    assert "## 方法\n\n" + GIWAXS_TEXT in pipeline_markdown(report, language="zh")  # the report's sentences stay English
+    assert "## Methods" not in pipeline_markdown({**report, "ok": False})
+
+
+def test_copy_methods_text_puts_the_paragraph_on_the_clipboard(tmp_path, qt_application, monkeypatch):
+    from PyQt5.QtWidgets import QApplication
+
+    from src.gimap.features.analyze.presentation.bindings import methods_copy
+    from tests.test_background_scale import _page
+
+    toasts = []
+    monkeypatch.setattr(methods_copy, "show_toast", lambda parent, text, level="": toasts.append(text))
+    page = _page(tmp_path)
+    try:
+        page.copy_methods_text()
+        assert toasts == [] and QApplication.clipboard().text() != "x"  # no frame: said in the status line
+        page.add_paths([tmp_path / "film.cbf"])
+        assert page.tasks.wait(20)
+        QApplication.processEvents()
+        page.export_methods_english.trigger()
+        text = QApplication.clipboard().text()
+        assert text.startswith("Grazing-incidence wide-angle X-ray scattering (GIWAXS) patterns were recorded on")
+        assert "film.cbf" not in text and toasts == ["Methods text copied in English"]
+        page.export_methods_chinese.trigger()
+        assert QApplication.clipboard().text().startswith("掠入射广角 X 射线散射（GIWAXS）图样")
+        assert toasts[-1] == "Methods text copied in Chinese"
+        assert page.export_methods_button.text() == "Copy Methods Text"
+    finally:
+        page.dispose()
+
+
+@pytest.mark.parametrize("key", ["poisson", "scaled_poisson", "pixel_scatter", "sigma_frame"])
+def test_every_error_model_has_its_sentence(key):
+    record = {**GIWAXS, "error_model": key}
+    assert "ncertainties" in methods_text(record)

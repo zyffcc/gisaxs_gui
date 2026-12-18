@@ -21,6 +21,14 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   a lower bound. Divided by the same reflection's rDoC in a reference frame of
   the same film thickness, αi, exposure and corrections, it compares crystallinity, for example before and after
   annealing (User Manual 5.9; *Physics and Methods* 7.13).
+- **A Methods paragraph from the record.** **Copy Methods Text** in the Export step copies a paragraph for the
+  Methods section of a paper, made from the frame's record: the measurement, the frames and exposure, what was
+  subtracted, divided and left out, the intensity corrections (for GIWAXS also those left off, with how much they
+  would change the curves), whether q_z is corrected for refraction, how the curves were made, the normalisation,
+  the uncertainties and the release. It says only what the record holds and writes no file names. Its arrow copies
+  it in English or in Chinese. Export Curves writes it as `<stem>_methods.txt`, Batch Export's `README.txt` carries
+  that of the first frame, and the automatic analysis's report has a *Methods* section (User Manual 5.8; *Physics and
+  Methods* 14.12).
 - **Fit Peaks in a Window says whether q_z is corrected for refraction in the film.** On a GIWAXS curve that can hold
   peaks along the surface normal, a line under the table reads *q_z corrected for refraction in the film (αc = …)*
   when **Refraction in the film, αc** is set; without it, at an αi below twice the critical angle of common films at

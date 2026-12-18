@@ -3100,7 +3100,8 @@ frames, frames with the same points are put side by side. Frames whose points di
 (rounding, a few missing columns) are matched row by row. Frames on grids that really differ are interpolated
 onto the first frame's x, without crossing a gap or extrapolating. The table header says which. The
 folder always gets `README.txt` (what each file is, the curve names, the units, the geometry of the first frame
-with αi and where it came from, the cut, the sum, the frames that failed) and `<name>_batch.json` (the choices, the frames, every failed frame with its reason,
+with αi and where it came from, the cut, the sum, the frames that failed, and the Methods paragraph of the first
+frame, section 5.8) and `<name>_batch.json` (the choices, the frames, every failed frame with its reason,
 every file written, the cut of every frame, and the first frame's full settings).
 For converted frames the batch record gives each file's stored and written data type (a floating-point TIFF
 keeps negative and fractional values, an integer TIFF the negative gap codes) and, for a sum, its inputs and
@@ -3254,6 +3255,8 @@ line under it says why; without results it is hidden. A full export includes the
   number of bad pixels left out, the cuts;
 - `<stem>_fit_input.dat`, the curve for Fitting (**Analyze ▸ Send Both Cuts to Fitting** also writes the vertical
   cut beside it as `<stem>_fit_input_qz.dat`, section 6.6);
+- `<stem>_methods.txt`, the Methods paragraph of the record (below): in English, and in the Chinese window followed
+  by the Chinese;
 - with **Also as NXcanSAS (.h5)** ticked (below **Export Curves** in the Export step; remembered between sessions),
   also `<stem>_nxcansas.h5`: the curves against q as **NXcanSAS** (HDF5, NeXus definition NXcanSAS 1.1), which
   SasView, SASfit, other NeXus programs and Fitting (section 6.1) open. Each curve is a SASentry of its own,
@@ -3267,6 +3270,20 @@ line under it says why; without results it is hidden. A full export includes the
 
 `<stem>` is the file name; a frame of a multi-frame file adds `_frame` and its number, a sum adds
 `_sum` and the number of frames summed.
+
+**Methods paragraph.** **Copy Methods Text** in the Export step copies a paragraph for the Methods section of a
+paper, made from the record of the frame shown. It gives the technique, the detector with its size and pixel size,
+the wavelength and energy, the distance and αi; the frames summed and the exposure; the dark and background frames
+subtracted (with the background's scale and, under **Auto**, the dose it came from) and the flat field; the pixels
+left out; the intensity corrections applied and, for GIWAXS, those left off with how much they would change the
+relative intensities; whether q_z is the one inside the film (with αc) or the one in vacuum at an αi near the film's
+critical angle; the bins and q range of I(q), the sectors, or the GISAXS cuts; the normalisation and the unit; what
+the uncertainties are; and the release of GIMaP with its address. An unknown incidence angle is said as such. Only
+what the record holds is written: no file names, folders or instrument-profile names. Add what it cannot know, such
+as the beamline, the calibrant and the sample. The button copies the paragraph in the program's language; its arrow
+offers **Copy in English** and **Copy in Chinese**. **Export Curves** writes it as `<stem>_methods.txt`, the
+`README.txt` of **Batch Export** carries that of the first frame, and the report of **Run Automatic Analysis** has it
+under *Methods* (in English). The rules are in *Physics and Methods* 14.12.
 
 A note at the bottom right names what was written, with **Open Folder**.
 
@@ -6046,7 +6063,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 |---|---|---|---|
 | Analyze ▸ Data ▸ **Save raw sum as TIFF…** | `<source>_from<first>_sum<count>.tif` | chosen folder | matching JSON, numbered together on a name clash |
 | Analyze ▸ Data ▸ **Pixel maxima and rates…** ▸ **Save pixel table…** | `pixel_maxima.csv` | chosen folder | source and settings in the CSV |
-| Analyze ▸ **Export Curves** (`Ctrl+E`, §5.8) | `<stem>_<curve>.csv` per curve, plus `<stem>_fit_input.dat` and `<stem>_analysis.json`. Names include `_frameNNNN` for a multi-frame source and `_sumN` for a sum. **Also as NXcanSAS (.h5)** adds `<stem>_nxcansas.h5`. | `gimap_analysis/` beside the data, shown under the button in the Export step; **Change…** picks another, which applies while you stay with data of the same folder. A repeated export goes into a new numbered subfolder (`curves_2`, …). | `<stem>_analysis.json` (settings, geometry with the tilt of a `.poni`, corrections, pixels left out, error model, binning, UTC time of writing) and `#` header lines |
+| Analyze ▸ **Export Curves** (`Ctrl+E`, §5.8) | `<stem>_<curve>.csv` per curve, plus `<stem>_fit_input.dat`, `<stem>_analysis.json` and `<stem>_methods.txt` (the Methods paragraph). Names include `_frameNNNN` for a multi-frame source and `_sumN` for a sum. **Also as NXcanSAS (.h5)** adds `<stem>_nxcansas.h5`. | `gimap_analysis/` beside the data, shown under the button in the Export step; **Change…** picks another, which applies while you stay with data of the same folder. A repeated export goes into a new numbered subfolder (`curves_2`, …). | `<stem>_analysis.json` (settings, geometry with the tilt of a `.poni`, corrections, pixels left out, error model, binning, UTC time of writing) and `#` header lines |
 | Analyze plots ▸ **Save ▸ Curves as Data…** | the CSV files of that plot and `_analysis.json` | folder dialog in `gimap_analysis/` | as Export |
 | Analyze plots and images ▸ figures (**Plot as Figure…**, **View as Figure…**, **Analyze ▸ Figures ▸ Save Image…** …) | PNG, TIFF, SVG or PDF, light colours | dialog in `gimap_analysis/` | none |
 | Analyze ▸ **Save q-Map Data…**, **View Data as CSV…** (also **Analyze ▸ Figures**) | `<stem>_qmap.csv`, `<stem>_cake.csv` | dialog in `gimap_analysis/` | `#` header lines (source, frame, axes) |

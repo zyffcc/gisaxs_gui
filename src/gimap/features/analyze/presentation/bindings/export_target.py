@@ -22,6 +22,7 @@ from src.gimap.shared.geometry.instrument_profile import folder_key
 from ...application.manual_export import save_curve_set
 from ..texts import message_text
 from .export_report import ExportReportMixin
+from .methods_copy import MethodsCopyMixin
 
 EXPORT_TO = "Export writes to {folder}"
 EXPORT_TARGET_HTML = '{text} · <a href="change">{change}</a>'
@@ -39,7 +40,7 @@ def short_folder(path: Path) -> str:
     return str(path) if len(parts) <= 3 else "…/" + "/".join(parts[-2:])
 
 
-class ExportTargetMixin(ExportReportMixin):  # with the automatic analysis's report (``export_report``)
+class ExportTargetMixin(ExportReportMixin, MethodsCopyMixin):  # with the automatic analysis's report and the Methods
     """Needs ``view_model``, ``export_target_label``, ``export_folder_action``, ``write_elsewhere``,
     ``notify_written``, ``_cannot_export_curves``, ``_confirm_fit_cut``, ``_status`` and ``_tell_exported``."""
 
@@ -49,6 +50,7 @@ class ExportTargetMixin(ExportReportMixin):  # with the automatic analysis's rep
     def _connect_export_target(self) -> None:
         self.export_target_label.linkActivated.connect(lambda _link: self.choose_export_folder())
         self.export_folder_action.triggered.connect(self.choose_export_folder)
+        self._connect_methods_copy()  # Copy Methods Text (``methods_copy.py``)
         self._show_export_target()
 
     def export_target(self) -> Optional[Path]:

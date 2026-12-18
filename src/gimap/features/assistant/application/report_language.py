@@ -17,6 +17,7 @@ HEADINGS_ZH = {
     "Geometry": "几何",
     "Mask": "掩膜",
     "Record": "记录",
+    "Methods": "方法",
     "Frames": "帧",
     "Peaks (radial I(q))": "峰（径向 I(q)）",
     "Ring orientation": "取向",

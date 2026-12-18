@@ -230,6 +230,12 @@ class CsvCurveWriter:
     def write_record(self, path: Path, record: Mapping[str, Any]) -> Path:
         return write_record(path, record)
 
+    def write_text(self, path: Path, text: str) -> Path:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
     def write_nxcansas(self, path: Path, curves: Sequence[Any]) -> Path:
         """The curves as one NXcanSAS file (``shared.nxcansas``; complete or not there at all)."""
         return write_nxcansas(path, curves)

@@ -7,6 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Optional
 
+from src.gimap.app.presentation.i18n import current_language, tr
+
 from ..application import (
     AnalysisRequest,
     CorrectSeriesFrame,
@@ -99,7 +101,8 @@ class ExportModelMixin:
             extra_metadata = {**(extra_metadata or {}), "settings_geometry_source": dict(source)}
         extra_metadata = {**(extra_metadata or {}), **self.export_notes, **self.review_notes} or None
         # its curve for Fitting says the Cuts step's halves
-        return self._export(analysis, target, extra_metadata, halves=self.fit_side, nxcansas=self.export_nxcansas)
+        return self._export(analysis, target, extra_metadata, halves=self.fit_side, nxcansas=self.export_nxcansas,
+                            methods_translate=tr if current_language() == "zh" else None)  # the Methods in both
 
     def export_q_map(self, path: Path) -> Path:
         analysis = self.state.analysis

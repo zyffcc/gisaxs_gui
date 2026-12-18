@@ -189,6 +189,7 @@ def test_page_shows_curves_after_opening_a_cbf_with_zero_clicks(tmp_path: Path, 
         f"{stem}_analysis.json",
         f"{stem}_fit_input.dat",
         f"{stem}_horizontal.csv",
+        f"{stem}_methods.txt",  # the Methods paragraph of the record
         f"{stem}_vertical.csv",
     ]
     record = json.loads((tmp_path / "gimap_analysis" / f"{stem}_analysis.json").read_text("utf-8"))
