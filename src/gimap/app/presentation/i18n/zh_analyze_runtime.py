@@ -1,6 +1,19 @@
 """Chinese for the texts Analyze composes at run time (steps, status line, beam centre, Series, file list)."""
 
 ANALYZE_RUNTIME_ZH = {
+    # The specular reflection inside the horizontal GISAXS cut (domain/specular_cut.py, bindings/specular_cut.py)
+    ("The horizontal cut crosses the specular reflection (αf = αi = {alpha}°): the peak at qy = 0 includes the "
+     "reflected beam, not lateral structure."):
+        "水平切线穿过镜面反射（αf = αi = {alpha}°）：qy = 0 处的峰包含反射光束，不是横向结构。",
+    '{note} <a href="mask">Mask it</a>': '{note} <a href="mask">遮住它</a>',
+    ("Adds an ellipse over the reflected beam to the user mask (Mask step, where it can be removed). A mask holds for "
+     "every frame: in a run at several αi it covers the spot of this angle only."):
+        "在用户掩膜中加一个盖住反射光束的椭圆（可在掩膜步骤中移除）。掩膜对每一帧都有效：在多个 αi 的测量中，"
+        "它只盖住这个角度的反射斑。",
+    "The specular reflection is masked: an ellipse of {width} × {height} pixels in the user mask (Mask step).":
+        "镜面反射已被遮住：用户掩膜中一个 {width} × {height} 像素的椭圆（掩膜步骤）。",
+    "Cut crosses the specular reflection": "切线穿过镜面反射",
+    "{why}; the specular reflection lies in this frame's cut (αi = {alpha}°)": "{why}；这一帧的切线中有镜面反射（αi = {alpha}°）",
     "Input type": "输入类型",
     "Input min": "输入最小值",
     "Input max": "输入最大值",

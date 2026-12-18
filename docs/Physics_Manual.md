@@ -95,6 +95,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [8.4 Length scale 2π/q* of the cut](#84-length-scale-2πq-of-the-cut)
   - [8.5 The model fit and how the solution is chosen](#85-the-model-fit-and-how-the-solution-is-chosen)
   - [8.6 What the GISAXS analysis does not model](#86-what-the-gisaxs-analysis-does-not-model)
+  - [8.7 The specular reflection in the horizontal cut](#87-the-specular-reflection-in-the-horizontal-cut)
 - [9. Model fitting of 1D curves (Fitting)](#9-model-fitting-of-1d-curves-fitting)
   - [9.1 Points that are fitted](#91-points-that-are-fitted)
   - [9.2 The intensity model](#92-the-intensity-model)
@@ -2999,6 +3000,47 @@ Like the GIWAXS report (section 7.9), the GISAXS report's *Decisions* always say
   frame (Poisson counting statistics, or the pixel scatter of each bin). The geometry and refraction are not included.
   The 68 % intervals of R, h and D (*fit intervals*, section 8.5) are those of the posterior within the model given
   these σ; the choice of model is not in them.
+
+### 8.7 The specular reflection in the horizontal cut
+
+On the vacuum side the reflected beam leaves the sample at α_f = α_i in the plane of incidence (q_y = 0), whatever
+the film's critical angle; on the detector it lies at `row_specular` of (2.16) (with a sample roll ψ, at the rolled
+point of section 2.3). With α_i close to α_c — a common choice, for the strongest Yoneda band — it lies inside the
+Yoneda band, and the horizontal cut holds it at q_y = 0 unless a beam stop covers it. That peak is the reflected beam,
+not lateral structure.
+
+Analyze says so when all of the following hold:
+
+- the calculated point (q_y = 0, α_f = α_i, in vacuum) lies on the detector and within the rows of the horizontal
+  cut, widened by 2 rows on each side (a bright spot spills over the band's edges);
+- at least 20 % of the pixels within 3 px of it are not masked (a beam stop over half of the spot still lets most of
+  it into the cut);
+- the peak of the cut stands out of the diffuse scattering. In pixels' worth of q_y (k p / D per pixel), with both
+  sides together: the peak P is the second-largest value within 3 of q_y = 0 (one hot bin is no spot); m₁ and m₂
+  are the medians between 12 and 20 and between 20 and 36 (each with at least 3 points, both above zero). The local
+  power-law slope s = ln(m₁/m₂) / ln(28/16), kept between 0 and 4, carries m₁ in to 4: I_base = m₁ · (16/4)^s. The
+  note needs P ≥ 5 · I_base.
+
+  Smooth diffuse scattering (Guinier, Lorentzian, Porod) is concave in log I against log |q_y|, so I_base bounds it
+  from above: a cut that falls as (1 + (q_y/q₀)²)⁻² with q₀ eight pixels' worth — some fifty-fold from q_y = 0 to the
+  side bands — gives no note. The reflected beam, a spot a few pixels wide, leaves m₁ ≈ m₂ and stands far above m₁.
+
+**Mask it** adds an ellipse about the calculated point to the user mask. It starts from the brightest unmasked pixel
+within 4 px of the point and follows that pixel's row and column while the pixels stay above max(2 · m₁, 5 % of that
+pixel), crossing at most 2 masked pixels (a dead pixel or a narrow gap, not a beam stop). The half-axes are the
+farthest such pixel on either side of the point, plus one pixel, kept between 3 and 20 px. A mask holds for every
+frame: in a run at several α_i it covers the spot of one angle only.
+
+In a Series map of the horizontal cut every row records whether its cut held the reflection (α_i and the detector
+row). The finished map names those frames and their α_i, its exports record them, and an odd frame among them says
+so. In an α_i scan the reflection passes through a held cut where α_i equals the cut's exit angle: a stage boundary
+there may be the beam crossing the cut.
+
+Limits. An ordered film with a Bragg rod at q_y = 0 (lamellae parallel to the substrate) also scatters at q_y = 0 at
+that exit angle; the note says that the peak includes the reflected beam, not that it is only the beam. A wrong α_i
+moves the calculated point; α_i measured from the specular spot itself (section 2.3) agrees with it.
+
+Implementation: `src/gimap/features/analyze/domain/specular_cut.py`
 
 ## 9. Model fitting of 1D curves (Fitting)
 

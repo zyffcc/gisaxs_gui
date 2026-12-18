@@ -133,6 +133,10 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
   every frame or to keep one exit angle, and tells when the band moved two detector rows and 0.01° or more, which
   means that the film's critical angle or αi changed; the exports record the move (User Manual 5.6; *Physics and
   Methods* 11.17).
+- **The horizontal GISAXS cut says when it holds the specular reflection.** With αi near the film's critical angle
+  the reflected beam lies in the Yoneda band: the Cuts step and the status line say that the peak at qy = 0 includes
+  it, with **Mask it**; a Series map names the frames whose cut holds it, and odd frames among them say so (User
+  Manual 5.3, 5.6; *Physics and Methods* 8.7).
 - **The widths of a series of orders tell size from strain or disorder.** When Fit Peaks in a Window fits three or
   more orders of one spacing, a line under the table gives the Williamson–Hall strain or the paracrystal g with the
   coherent thickness L₀, or says that the size alone broadens them (User Manual 5.4; *Physics and Methods* 7.14).

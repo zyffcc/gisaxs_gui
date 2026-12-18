@@ -23,7 +23,7 @@ import numpy as np
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import RowLabel, settings_from_record, settings_record
-from ...application.series_drift import yoneda_drift
+from ...application.series_drift import specular_rows, yoneda_drift
 from ...application.series_reproduction import spool_recipe
 from ..texts import message_text
 
@@ -35,7 +35,7 @@ MAP_UNREADABLE = "The Series map of the project could not be read: Build Map aga
 RECIPES_NOT_KEPT = ("The Series map was restored. Its reduction records exceeded the project size limit. "
                     "Build Map again to reproduce it.")
 _FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s",
-          "file_time", "incidence_deg", "header_checks", "yoneda", "held_rows")
+          "file_time", "incidence_deg", "header_checks", "yoneda", "held_rows", "specular")
 
 
 def _encoded(values) -> dict:
@@ -158,6 +158,10 @@ class ProjectMixin:
         drift = yoneda_drift(self._series_map) if self._series_map is not None else None
         if drift is not None:  # (as after Build Map)
             template, values = drift.notice()
+            notes.append(trf(template, **values))
+        crossed = specular_rows(self._series_map) if self._series_map is not None else None
+        if crossed is not None:
+            template, values = crossed.notice()
             notes.append(trf(template, **values))
         return notes
 

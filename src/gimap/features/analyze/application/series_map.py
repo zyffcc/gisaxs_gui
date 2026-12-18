@@ -24,7 +24,7 @@ from .geometry_checks import check_record, conflict_lines, geometry_checks
 from .models import FrameAnalysis
 from .peak_pixels import saturated_bins
 from .ports import FRAME_OF, CurveWriter, source_name
-from .series_drift import yoneda_drift
+from .series_drift import specular_rows, yoneda_drift
 from .series_reproduction import series_recipe
 from .series_times import series_times
 from .use_cases import SOFTWARE
@@ -70,7 +70,7 @@ WIDTH_NOTE = (
 )
 """Said with the peak table and at the trace (``track_peak``)."""
 _FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s",
-          "incidence_deg", "file_time", "header_checks", "saturated", "yoneda", "held_rows")
+          "incidence_deg", "file_time", "header_checks", "saturated", "yoneda", "held_rows", "specular")
 
 
 class RowLabel(str):
@@ -99,6 +99,8 @@ class RowLabel(str):
     """``(row, exit angle in °)`` of the frame's Yoneda band, GISAXS (``series_drift``), or ``None``."""
     held_rows: Optional[tuple] = None
     """The edges of the horizontal cut held for every frame of the series (``markers["series_cut"]``), or ``None``."""
+    specular: Optional[tuple] = None
+    """``(αi in °, detector row)`` of the specular reflection in the frame's horizontal cut, or ``None``."""
 
     def __new__(cls, text: str = "", **facts):
         label = super().__new__(cls, text)
@@ -165,6 +167,10 @@ def _band_facts(analysis: FrameAnalysis) -> dict:
     held = _pair((markers.get("series_cut") or {}).get("horizontal_rows"))
     if held is not None:
         facts["held_rows"] = held
+    specular = markers.get("specular_in_cut") or {}
+    crossed = _pair((specular.get("alpha_i_deg"), specular.get("y_px")))
+    if crossed is not None:
+        facts["specular"] = crossed
     return facts
 
 
@@ -238,6 +244,7 @@ def row_facts(rows: Sequence[tuple], *, numbers: Optional[Mapping] = None, group
             header_checks=tuple(tuple(check) for check in getattr(label, "header_checks", ())),
             saturated=tuple(getattr(label, "saturated", ()) or ()),
             yoneda=_pair(getattr(label, "yoneda", None)), held_rows=_pair(getattr(label, "held_rows", None)),
+            specular=_pair(getattr(label, "specular", None)),
         ))
     return tuple(facts)
 
@@ -350,6 +357,9 @@ def series_header(series: SeriesMap) -> list[str]:
     drift = yoneda_drift(series)
     if drift is not None:
         lines.append(f"yoneda band: {drift.line()}")
+    crossed = specular_rows(series)
+    if crossed is not None:
+        lines.append(f"specular reflection: {crossed.line()}")
     if built.get("incidence"):
         lines.append(f"incidence: {built['incidence']}")
     events = (built.get("events") or {}).get("events") or []
@@ -403,6 +413,7 @@ def series_record(series: SeriesMap) -> dict[str, Any]:
         "depth_axis": built.get("depth_axis") or None,
         "name_axis": built.get("name_axis") or None,
         "preview": built.get("preview") or None,
+        "specular_reflection": crossed.record() if (crossed := specular_rows(series)) is not None else None,
         "rows": [
             {"frame": fact.number, "label": str(series.labels[row]), "file": fact.source,
              "frame_index": fact.frame_index, "frame_count": fact.frame_count, "summed_frames": fact.summed,

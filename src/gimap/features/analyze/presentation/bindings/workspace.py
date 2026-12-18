@@ -37,6 +37,7 @@ FILLED_COLOR = "#22d3ee"
 """Hot and dead pixels found in the frame (amber, circled so single pixels stay visible)."""
 
 
+SPECULAR_STEP = "Cut crosses the specular reflection"
 CUT_SOURCES = {"yoneda": "Yoneda cut", "manual": "Cut set by hand", "horizon": "Cut above the horizon",
                "series": "Cut of the series (the cut of one frame, held for every frame)"}
 """The Cuts step's detail: where the horizontal GISAXS cut is (``markers["horizontal_source"]``; ``series``: a frame
@@ -410,7 +411,10 @@ class WorkspaceMixin:
         if gisaxs:
             source = markers.get("horizontal_source")
             self.cuts_info_label.setText("\n".join(cut_lines(analysis)))
-            self.set_step_state("cuts", "ok", tr(CUT_SOURCES.get(source, "Cut {source}")).format(source=source))
+            if self._show_specular_cut(analysis):  # the reflected beam lies in the horizontal cut
+                self.set_step_state("cuts", "warn", tr(SPECULAR_STEP))
+            else:
+                self.set_step_state("cuts", "ok", tr(CUT_SOURCES.get(source, "Cut {source}")).format(source=source))
         elif analysis.kind == TRANSMISSION:
             self.set_step_state("cuts", "ok" if reduction.curves else "pending", tr("Full ring") if reduction.curves else "")
         else:

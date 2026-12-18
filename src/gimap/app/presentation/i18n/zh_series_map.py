@@ -1,6 +1,16 @@
 """Chinese for the Series tab of Analyze: the map, its axes and views, the cut of a series, its exports."""
 
 SERIES_MAP_ZH = {
+    # The specular reflection in the horizontal cut of a map (application/series_drift.py)
+    ("The specular reflection lies in the horizontal cut in {n} frames ({frames}, αi {alpha}°): there the peak at "
+     "qy = 0 includes the reflected beam, not lateral structure, and a stage or odd frame may be the beam crossing "
+     "the cut"):
+        "镜面反射落在 {n} 帧的水平切线中（{frames}，αi {alpha}°）：这些帧中 qy = 0 处的峰包含反射光束，不是横向结构；"
+        "那里的阶段或异常帧可能只是光束穿过切线",
+    ("The specular reflection lies in the horizontal cut in frame {frames} (αi {alpha}°): there the peak at qy = 0 "
+     "includes the reflected beam, not lateral structure, and an odd frame may be the beam crossing the cut"):
+        "镜面反射落在第 {frames} 帧的水平切线中（αi {alpha}°）：这一帧中 qy = 0 处的峰包含反射光束，不是横向结构；"
+        "它若是异常帧，可能只是光束穿过切线",
     # The frames of a part of the run handed on (bindings/series_range.py, bindings/batch_export.py)
     ("Frames {first}–{last} in view: <a href=\"build\">build them with every frame</a> · "
      "<a href=\"batch\">Batch Export them…</a>"):

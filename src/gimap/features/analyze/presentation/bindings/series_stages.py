@@ -27,6 +27,8 @@ from src.gimap.app.presentation.stage_text import axis_symbol, change_text, odd_
 from ...application import change_curve, odd_frame_refs, stages_of
 from ...application.series_stages import STAGES_LEAST_FRAMES
 from ..series_texts import AXIS_LABELS, NO_STAGES, STAGES_NEED, STAGES_NEED_EXPORT
+
+ODD_SPECULAR = "{why}; the specular reflection lies in this frame's cut (αi = {alpha}°)"
 from ..excluded_frames import ExcludedFrames
 from ..views.series_view import CHANGE_TITLE
 
@@ -237,9 +239,15 @@ class SeriesStagesMixin:
             span=span, points=stages.q.size))
         if preview:
             lines.append(preview)
+        # (the reflected beam lies only in a horizontal cut: a map of another curve says nothing of it)
+        facts = getattr(series, "facts", ()) if getattr(series, "curve", "") == "horizontal" else ()
         for frame in stages.odd:
+            why = odd_reason(frame, axis)
+            crossed = getattr(facts[frame.row], "specular", None) if frame.row < len(facts) else None
+            if crossed is not None:  # (the reflected beam in this frame's cut: Physics and Methods 8.7)
+                why = trf(ODD_SPECULAR, why=why, alpha=f"{float(crossed[0]):.3g}")
             lines.append(tr("Odd frame {n} ({label}): {why}").format(
-                n=frame_number(series, frame.row), label=series.labels[frame.row], why=odd_reason(frame, axis)))
+                n=frame_number(series, frame.row), label=series.labels[frame.row], why=why))
         if any(frame.narrow for frame in stages.odd):
             lines.append(trf("A difference near one {axis} in a few points is the detector: mask it in the Mask step.",
                              axis=axis))

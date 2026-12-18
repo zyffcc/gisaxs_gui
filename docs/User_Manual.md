@@ -1946,6 +1946,14 @@ double-click a column to move the vertical cut. The step says whether the cut is
 band, set by hand, or above the horizon. Without αi (0° used) the band is named without its exit angle
 (*at the Yoneda band (αf needs αi)*): the angle measured from the direct beam is then αi + αc, not αf.
 
+**The specular reflection in the cut.** With αi close to the film's critical angle the reflected beam (αf = αi,
+qy = 0) lies in the Yoneda band, and the horizontal cut holds it at qy = 0 unless a beam stop covers it. The Cuts step
+and the status line then say *The horizontal cut crosses the specular reflection (αf = αi = 0.2°): the peak at qy = 0
+includes the reflected beam, not lateral structure.* **Mask it** adds an ellipse of the spot's size to the user mask
+(listed in the Mask step, where you can remove it) and analyses the frame again. A mask holds for every frame: for a
+run at several αi, mask the beam-stop region or move the cut away from the spot instead. The criteria are in
+[Physics and Methods, section 8.7](Physics_Manual.md#87-the-specular-reflection-in-the-horizontal-cut).
+
 **Halves of the horizontal cut.** qy is signed: the two sides of the beam are two measurements of
 the same structure. Choose which the curve for Fitting uses:
 
@@ -2790,6 +2798,11 @@ It also tells, as information, when the band moved two detector rows and 0.01° 
 first frames, and at which frames most; **Measure from frame** (section 4.1) on one of them tells a tilt from a
 change of the film. A project opened again says the same, and the exports of the map record the move
 ([Physics and Methods, section 11.17](Physics_Manual.md#1117-a-yoneda-band-that-moves-during-the-run)).
+In a map of the horizontal cut the status line also names the frames whose cut holds the specular reflection
+(*The specular reflection lies in the horizontal cut in 3 frames (12–14, αi 0.18–0.2°) …*): in an αi scan the
+reflected beam passes through a held cut where αi equals the cut's exit angle, so a stage or odd frame there may be
+the beam, not the sample. Odd frames among them say so, a project opened again names them, and the exports
+record them (section 5.3).
 
 **What the map shows.**
 

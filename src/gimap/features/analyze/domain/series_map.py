@@ -61,6 +61,9 @@ class RowFacts:
     """``(row, exit angle in °)`` of the frame's Yoneda band (GISAXS), or ``None``."""
     held_rows: Optional[tuple] = None
     """The edges of a horizontal cut held for every frame of the series, or ``None``."""
+    specular: Optional[tuple] = None
+    """``(αi in °, detector row)`` of the specular reflection when it lies in the frame's horizontal cut, or
+    ``None``."""
     file_time: str = ""
     """When the frame's file was last written (ISO, local time), or empty."""
     header_checks: tuple = ()

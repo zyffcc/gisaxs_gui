@@ -27,6 +27,7 @@ from ..application.geometry_resolution import CENTER_NOT_USED, CENTER_NOT_USED_H
 from ..application.geometry_files import PIXEL_MISMATCH, SHAPE_MISMATCH
 from ..application.frame_import import OTHER_DETECTOR
 from ..application.technique import BY_RINGS
+from ..domain.specular_cut import SPECULAR_IN_CUT
 from .views.mask_tools_view import RULES, SHAPES
 from ..application.indexing import CIF_COMPOSITION, SYMMETRY_TEMPLATES
 from ..application.series_events import NO_EVENTS, NO_TIME_COLUMN
@@ -118,6 +119,7 @@ TEMPLATES: tuple[tuple[str, dict[str, Callable[[str], str]]], ...] = (
     (REGION_Q_EMPTY, {}),
     (REGION_CHI_EMPTY, {}),
     (MASK_SHAPE, {}),
+    (SPECULAR_IN_CUT, {}),  # the reflected beam in the horizontal GISAXS cut
     *((template, {}) for template in CUT_TEMPLATES),  # a GISAXS cut that cannot be made or holds nothing
     (PROFILE_REFUSED, {}),
     (PROFILE_HELD, {}),

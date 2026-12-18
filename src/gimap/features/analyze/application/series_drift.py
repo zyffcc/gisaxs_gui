@@ -40,6 +40,55 @@ CHANGED = ("The Yoneda band moved up to {rows} detector rows ({deg}°) from wher
            "refraction by as much — Measure from frame (Geometry) on one of them tells which")
 
 
+SPECULAR = ("The specular reflection lies in the horizontal cut in {n} frames ({frames}, αi {alpha}°): there the "
+            "peak at qy = 0 includes the reflected beam, not lateral structure, and a stage or odd frame may be the "
+            "beam crossing the cut")
+SPECULAR_ONE = ("The specular reflection lies in the horizontal cut in frame {frames} (αi {alpha}°): there the peak "
+                "at qy = 0 includes the reflected beam, not lateral structure, and an odd frame may be the beam "
+                "crossing the cut")
+
+
+@dataclass(frozen=True)
+class SpecularRows:
+    """The frames of a map of the horizontal cut whose cut holds the specular reflection (Physics and Methods 8.7)."""
+
+    frames: tuple[int, ...]
+    alphas: tuple[float, float]
+    """The lowest and highest αi of those frames (°)."""
+
+    def alpha_text(self) -> str:
+        low, high = self.alphas
+        return f"{low:.3g}" if round(low, 4) == round(high, 4) else f"{low:.3g}–{high:.3g}"
+
+    def notice(self) -> tuple[str, dict]:
+        if len(self.frames) == 1:
+            return SPECULAR_ONE, {"frames": runs(self.frames), "alpha": self.alpha_text()}
+        return SPECULAR, {"n": len(self.frames), "frames": runs(self.frames), "alpha": self.alpha_text()}
+
+    def line(self) -> str:
+        """The ``#`` line of the exports (English)."""
+        alpha = self.alpha_text().replace("–", "-")
+        where = "frame" if len(self.frames) == 1 else "frames"
+        return (f"in the horizontal cut in {where} {runs(self.frames, 40)} (alpha_i {alpha} deg): the peak at qy = 0 "
+                f"there includes the reflected beam")
+
+    def record(self) -> dict:
+        """For the JSON record of the map."""
+        return {"frames": list(self.frames), "alpha_i_deg_range": [round(value, 6) for value in self.alphas]}
+
+
+def specular_rows(series) -> Optional[SpecularRows]:
+    """The frames of a map of the horizontal GISAXS cut whose cut holds the specular reflection (``None``: none,
+    or another curve)."""
+    if getattr(series, "curve", "") != "horizontal":
+        return None
+    found = [fact for fact in getattr(series, "facts", ()) if getattr(fact, "specular", None) is not None]
+    if not found:
+        return None
+    alphas = sorted(float(fact.specular[0]) for fact in found)
+    return SpecularRows(tuple(fact.number for fact in found), (alphas[0], alphas[-1]))
+
+
 @dataclass(frozen=True)
 class YonedaDrift:
     """How far the Yoneda band moved, and the frames whose held cut misses it."""
@@ -139,4 +188,4 @@ def _held_rows(series, found) -> Optional[tuple[float, float]]:
 
 
 __all__ = ["CHANGED", "ENDS", "LEAST_ROWS", "MISSES", "MOST_ENDS", "MOVED_DEG", "MOVED_ROWS", "OUTSIDE_SHARE",
-           "YonedaDrift", "runs", "yoneda_drift"]
+           "SPECULAR", "SPECULAR_ONE", "SpecularRows", "YonedaDrift", "runs", "specular_rows", "yoneda_drift"]

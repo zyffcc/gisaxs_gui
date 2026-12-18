@@ -139,6 +139,8 @@ def frame_cuts(metadata: Optional[Mapping[str, Any]]) -> dict[str, Any]:
     elif metadata.get("measurement") in (GIWAXS, "transmission"):
         window = markers.get("chi_q_window")
         cuts["chi_q_window"] = [float(value) for value in window] if window else None
+    if markers.get("specular_in_cut"):  # the reflected beam lies in the horizontal cut (Physics and Methods 8.7)
+        cuts["specular_in_cut"] = _plain(markers["specular_in_cut"])
     if markers.get("series_cut"):
         cuts["series_cut"] = _plain(markers["series_cut"])
     return cuts

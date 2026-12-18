@@ -23,7 +23,7 @@ from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import GISAXS, BatchChoices, SeriesMap
-from ...application.series_drift import yoneda_drift
+from ...application.series_drift import specular_rows, yoneda_drift
 from ..batch_texts import geometry_notice
 from ..series_texts import (
     CUT_OF_SERIES, HOW_TO, HOW_TO_SUMS, LISTED_FILES, LISTED_FRAMES, LISTED_SUMS, LISTED_SUMS_SHORT, MAP_DONE_SUMS,
@@ -485,6 +485,7 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
         note = self._series_note
         checks = [(fact.number, fact.header_checks) for fact in self._series_map.facts] if self._series_map else []
         drift = yoneda_drift(self._series_map) if self._series_map is not None else None
+        crossed = specular_rows(self._series_map) if self._series_map is not None else None
         # (a held cut that misses the band wants a choice; a band that moved is told, as the physics it may be)
 
         def said() -> str:  # (said again in the interface language after a switch, see ``_series_language``)
@@ -498,10 +499,12 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
                 text = (trf("Series map: {n} frames of {curve}; {failed} failed: {names}", **failed, **values)
                         if failures else trf("Series map: {n} frames of {curve}", **values))
             moved = trf(drift.notice()[0], **drift.notice()[1]) if drift is not None else ""
-            return " · ".join(filter(None, (text, geometry_notice(checks), moved, note)))
+            reflected = trf(crossed.notice()[0], **crossed.notice()[1]) if crossed is not None else ""
+            return " · ".join(filter(None, (text, geometry_notice(checks), moved, reflected, note)))
 
         text = said()
-        level = "warning" if failures or note or geometry_notice(checks) or (drift and drift.misses) else "ok"
+        level = ("warning" if failures or note or geometry_notice(checks) or (drift and drift.misses) or crossed
+                 else "ok")
         # The line above the map says what it holds: the status line says the map only when something went wrong,
         # or the Yoneda band moved.
         told = level == "warning" or drift is not None

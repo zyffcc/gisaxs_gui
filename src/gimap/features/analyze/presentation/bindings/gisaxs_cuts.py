@@ -22,6 +22,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from ...application import GISAXS, gisaxs_cut_tools as tools
 from ..texts import message_text
 from ..views.gisaxs_cuts_view import FittingRowsDialog
+from .specular_cut import SpecularCutMixin
 from .gisaxs_cut_display import AUTO_COLORS, GisaxsCutDisplayMixin
 
 CUT_COLORS = ("#db2777", "#16a34a", "#7c3aed", "#2563eb", "#dc2626", "#65a30d", "#4f46e5", "#a21caf")
@@ -100,7 +101,7 @@ FITTING_GETS = "Fitting gets the first cut, {source} ({pixels} pixels); selectin
 BAND_NOT_SENT = "To fit {name} instead, press Use band for Fitting in Cuts."
 
 
-class GisaxsCutsMixin(GisaxsCutDisplayMixin):
+class GisaxsCutsMixin(GisaxsCutDisplayMixin, SpecularCutMixin):
     """Needs the cuts widgets (``views/gisaxs_cuts_view.py``), ``view_model``, ``run_analysis``, ``_status``."""
 
     fit_cut_note = ""
@@ -108,6 +109,7 @@ class GisaxsCutsMixin(GisaxsCutDisplayMixin):
 
     def _connect_gisaxs_cuts(self) -> None:
         self.fit_rows_button.clicked.connect(self._choose_fit_rows)
+        self.cuts_specular_label.linkActivated.connect(self._mask_specular)
         self.use_band_button.clicked.connect(lambda: self._use_fit_band(self._selected_cut()))
         self._hidden_cuts: set[str] = set()
         self._cut_rows: list[CutRow] = []

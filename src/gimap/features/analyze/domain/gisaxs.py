@@ -21,6 +21,7 @@ from .binning import binned_mean_2d, map_grid_shape, native_profile
 from .curve_errors import PixelErrors, pixel_errors
 from .gisaxs_cuts import NO_PIXELS, GisaxsCut, column_band_q, cut_curve, cut_key, row_band_q
 from .models import GISAXS, Curve, GisaxsCutSettings, ReciprocalSpaceMap, Reduction, YonedaEstimate
+from .specular_cut import specular_in_cut
 from .vertical_band import LIMITED_CLEARANCE, SPECULAR_EXCLUSION_PX, default_vertical_column
 
 QY_SAMPLING = "signed qy, halves not averaged"
@@ -431,6 +432,11 @@ def reduce_gisaxs(
         ),
     )
     curves = _with_q_edges(curves, geometry)
+    # The reflected beam in I(qy): its peak at qy = 0 is no lateral structure (Physics and Methods 8.7).
+    specular = specular_in_cut(image, valid, geometry, curves[0].region.get("rows"), curves[0])
+    if specular is not None:
+        template, values = specular.message()
+        warnings_out.append(template.format(**values))
     for curve in curves:
         if curve.is_empty:
             warnings_out.append(f"{curve.title}: no valid pixels in the cut band.")
@@ -453,6 +459,7 @@ def reduce_gisaxs(
             vertical_column + settings.vertical_half_width_px,
         ),
         "yoneda": yoneda,
+        "specular_in_cut": specular.record() if specular is not None else None,
     }
     return Reduction(GISAXS, curves, markers, tuple(warnings_out), reciprocal_space_map=q_map)
 
