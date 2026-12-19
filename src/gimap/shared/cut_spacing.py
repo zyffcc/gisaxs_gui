@@ -2,10 +2,12 @@
 
 Run Automatic Analysis and Analyze's numbers without a model read the cut the same way: the half (or the mean of both
 halves) a fit would take (``signed_cut``), the peak search of ``radial_peaks`` with a background window of 0.02 Å⁻¹,
-maxima at least ten bins from qy = 0. The strongest resolved side maximum gives 2π/q*; without one, the most
+maxima at least ten bins from qy = 0. The strongest resolved side maximum (SNR ≥ 5) gives 2π/q*; without one, the most
 significant maximum of the cut itself (``broad_maximum``): the correlation peak of particles is broad, and the search,
 which looks at the cut minus a background, can take it for background or for a change of slope; without one, the
-strongest shoulder (SNR ≥ 5): a change of slope, a hint rather than a measurement.
+strongest shoulder (SNR ≥ 5) where the log-log slope of the cut flattens between two steeper stretches
+(``slope_flattening``): a change of slope, a hint rather than a measurement. The search finds a "shoulder" on the
+bend of any central peak too (a third of its width out, wherever the cut starts); there the slope only steepens.
 """
 
 from __future__ import annotations
@@ -32,6 +34,13 @@ dips are the lowest points either side, chosen on the same noisy cut, and a cut 
 shoulder, keeps cuts of noise alone from giving one."""
 MAXIMUM_DEPTH = 0.03
 """… and this fraction of the peak's intensity: a dip of a few per mille in strong counts is no maximum to read."""
+SLOPE_WINDOW = 1.15
+"""The local log-log slope at q is that of a weighted line through ln I against ln q over q/1.15 to 1.15 q."""
+FLATTENING_Z = 5.0
+"""A shoulder: the slope there is this many standard errors less steep than the steepest slope inside it and than
+the steepest slope outside it …"""
+FLATTENING_MIN = 0.25
+"""… and by at least this much: in strong counts a ripple of a few hundredths in the slope is no change of slope."""
 NOT_REFLECTIONS = frozenset({"spike", "broad", "fit_failed"})
 """Maxima that are no Bragg reflection of an ordered film: a spike, a halo (wider than ``BROAD_RELATIVE_WIDTH`` of its
 q: the correlation peak of particles, a form factor), a maximum whose fit failed."""
@@ -151,12 +160,71 @@ def broad_maximum(q, intensity, error, q_min: float) -> Optional[tuple[float, fl
     return best
 
 
+def _local_slopes(q, intensity, error):
+    """d ln I / d ln q and its standard error at every point of the cut (``SLOPE_WINDOW``, at least five points), and
+    the first and last point of each window (wider than the window near the start or beside a gap)."""
+    lq, ly, weight = np.log(q), np.log(intensity), (intensity / error) ** 2
+    half = math.log(SLOPE_WINDOW)
+    slopes, errors = np.full(q.size, np.nan), np.full(q.size, np.nan)
+    first, last = np.arange(q.size), np.arange(q.size)
+    for index in range(q.size):
+        near = np.flatnonzero(np.abs(lq - lq[index]) <= half)
+        if near.size < 5:
+            near = np.sort(np.argsort(np.abs(lq - lq[index]))[:5])
+        first[index], last[index] = near[0], near[-1]
+        w, x = weight[near], lq[near]
+        x = x - np.average(x, weights=w)
+        sxx = float(np.sum(w * x * x))
+        if sxx > 0:
+            slopes[index], errors[index] = float(np.sum(w * x * ly[near])) / sxx, 1.0 / math.sqrt(sxx)
+    return slopes, errors, first, last
+
+
+def slope_flattening(q, intensity, error, q_shoulder: float, q_min: float) -> Optional[float]:
+    """The significance of a change of slope at ``q_shoulder``: None unless the log-log slope somewhere within 0.65–1.35
+    of it is ``FLATTENING_Z`` standard errors and ``FLATTENING_MIN`` less steep than the steepest slope between
+    ``q_min`` and 1/1.15² of that point, and than the steepest between 1.15² and 2.5 times it (the slope windows of
+    the three share no point). A side peak or a shoulder of particles flattens the slope of the falling cut; the bend
+    of a central peak or a Guinier knee only steepens it, and a power law falling into a flat background flattens it
+    for good."""
+    q = np.abs(np.asarray(q, dtype=float))
+    intensity, error = np.asarray(intensity, dtype=float), np.asarray(error, dtype=float)
+    keep = (q > 0) & np.isfinite(q) & np.isfinite(intensity) & (intensity > 0) & np.isfinite(error) & (error > 0)
+    if keep.sum() < 2 * SPACING_MIN_POINTS:
+        return None
+    order = np.argsort(q[keep])
+    q, intensity, error = q[keep][order], intensity[keep][order], error[keep][order]
+    slopes, errors, first, last = _local_slopes(q, intensity, error)
+    apart = SLOPE_WINDOW ** 2
+    best = None
+    for index in np.flatnonzero((q >= 0.65 * q_shoulder) & (q <= 1.35 * q_shoulder)):
+        at, at_err = slopes[index], errors[index]
+        if not np.isfinite(at):
+            continue
+        zs = []
+        inside, outside = last < first[index], first > last[index]  # windows that share no point with this one
+        for lo, hi, apart_from in ((q_min, q[index] / apart, inside), (q[index] * apart, 2.5 * q[index], outside)):
+            near = np.flatnonzero((q >= lo) & (q <= hi) & np.isfinite(slopes) & apart_from)
+            if near.size == 0:
+                break
+            steepest = near[np.argmin(slopes[near])]
+            drop = at - slopes[steepest]
+            if drop < FLATTENING_MIN:
+                break
+            zs.append(drop / math.hypot(at_err, errors[steepest]))
+        if len(zs) == 2 and min(zs) >= FLATTENING_Z and (best is None or min(zs) > best):
+            best = float(min(zs))
+    return best
+
+
 def spacing_from_peaks(peaks, *, q_min: float, cut=None) -> Optional[Spacing]:
-    """The strongest resolved side maximum away from qy = 0 as a length 2π/q*; else the most significant maximum of
-    the cut itself (``cut``: its q, intensity and standard errors; without it none is looked for); else the strongest
-    shoulder. A broad maximum's ``snr`` is its significance (``broad_maximum``)."""
+    """The strongest resolved side maximum (SNR ≥ 5) away from qy = 0 as a length 2π/q*; else the most significant maximum of
+    the cut itself; else the strongest shoulder where the slope of the cut flattens (``cut``: its q, intensity and
+    standard errors; without it no broad maximum is looked for and shoulders are not checked). A broad maximum's
+    ``snr`` is its significance (``broad_maximum``)."""
     side = [peak for peak in peaks if abs(peak.q) >= q_min and "spike" not in peak.flags]
-    resolved = [peak for peak in side if "broad" not in peak.flags and "fit_failed" not in peak.flags]
+    resolved = [peak for peak in side if "broad" not in peak.flags and "fit_failed" not in peak.flags
+                and peak.snr >= SHOULDER_MIN_SNR]  # the search keeps maxima from 3 σ ("weak"): one in many is noise
     found = None if resolved or cut is None else broad_maximum(*cut, q_min)
     if resolved:
         best, kind = _strongest(resolved), "maximum"
@@ -164,6 +232,8 @@ def spacing_from_peaks(peaks, *, q_min: float, cut=None) -> Optional[Spacing]:
         return Spacing(found[0], 2.0 * math.pi / found[0] / 10.0, found[1], "broad_maximum")
     else:
         shoulders = [peak for peak in side if peak.snr >= SHOULDER_MIN_SNR]
+        if cut is not None:
+            shoulders = [peak for peak in shoulders if slope_flattening(*cut, abs(float(peak.q)), q_min) is not None]
         if not shoulders:
             return None
         best, kind = _strongest(shoulders), "shoulder"
@@ -199,5 +269,6 @@ def cut_spacing(q, intensity, sigma, pixels, side: Optional[str] = None, *, min_
                       prepared.note, q_min)
 
 
-__all__ = ["CutSpacing", "MAXIMUM_DEPTH", "MAXIMUM_Z", "NOT_REFLECTIONS", "SHOULDER_MIN_SNR", "SPACING_MIN_POINTS",
-           "SPACING_WINDOW", "Spacing", "broad_maximum", "cut_spacing", "ordered_structure", "spacing_from_peaks"]
+__all__ = ["CutSpacing", "FLATTENING_MIN", "FLATTENING_Z", "MAXIMUM_DEPTH", "MAXIMUM_Z", "NOT_REFLECTIONS",
+           "SHOULDER_MIN_SNR", "SLOPE_WINDOW", "SPACING_MIN_POINTS", "SPACING_WINDOW", "Spacing", "broad_maximum",
+           "cut_spacing", "ordered_structure", "slope_flattening", "spacing_from_peaks"]

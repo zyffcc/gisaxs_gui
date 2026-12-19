@@ -47,9 +47,10 @@ GUI 的 Run Automatic Analysis 做同样的事。基线按以下顺序进行。�
 
    理由都写进报告。
 5. **特征长度 2π/q\***（`in_plane_spacing`；报告里的一节是 “Length scale 2π/q\*”，决策项是 `length scale`）：
-   I(qy) 在 qy = 0 之外的极大（没有时用斜率变化，即 shoulder）给出 2π/q*。报告写成 “a length scale, not necessarily
-   the particle spacing; check it with a model fit”（决策 `length scale` 写出位置，理由只说一次它是什么）：形状因子的拐折或直射束拖尾也会形成 shoulder。BornAgain 模拟的
-   GALAXI 模型（真实峰间距 53.6 nm）上 shoulder 给出 73.9 nm，去掉干涉的同样颗粒也有 shoulder（60.6 nm）。
+   I(qy) 在 qy = 0 之外的极大（没有时用斜率变化，即 shoulder：双对数斜率在两段更陡的部分之间变平）给出 2π/q*。报告写成
+   “a length scale, not necessarily the particle spacing; check it with a model fit”（决策 `length scale` 写出位置，理由只说一次它是什么）：
+   形状因子的拐折或直射束拖尾也会形成 shoulder。中心峰的拐弯处斜率只会变陡，不算 shoulder；没有极大也没有斜率变化时报告
+   “no side maximum or change of slope”，间距只能靠模型拟合（物理与方法 8.4）。
    转述时**不要**把它叫作间距。记录里的键仍是 `spacing`、`distance_nm`。
    锐峰位于有序结构的反射比值上时（嵌段共聚物、介孔薄膜），报告多一项决策 `ordered structure`（记录在
    `gisaxs.structure`：结构、比值、晶格长度 `a_A` ± `a_err_A`），并且**不拟合颗粒**（决策 `fit`：not run）。
@@ -123,7 +124,8 @@ python tools/gimap_agent.py auto tests/data/external/gisaxs_galaxi/galaxi_data.t
 
 - Yoneda 带在第 605–609 行；对称轴在 597.26 px；两半取平均（到 |qy| = 0.179 Å⁻¹，之后 qy < 0 一半单独到 0.278 Å⁻¹；
   有 15 个点落在另一半的缺口里，只来自一半）；
-- shoulder 在 |qy| = 0.0113 Å⁻¹，2π/q* = 55.6 nm（特征长度；接近模型的 53.6 nm 只是巧合，去掉干涉的模拟也有 shoulder）；
+- 没有特征长度：切线在 qy = 0 之外没有侧峰，斜率穿过 |qy| = 0.0113 Å⁻¹ 处的拐弯一直变陡（BornAgain 对这一帧的模型带不带干涉
+  都一样；文献的 53.6 nm 单凭这条切线看不出来）；
 - 哪些解排在前面、组成按证据还是按 BIC 加权，随电脑而变；同一台电脑上每次运行（任意线程数）结果相同（手册第 13 章
   “Predict results can differ between computers”；物理与方法 8.5 节 “GALAXI 上的稳定性”：改动 αi 或切线的 16 次运行中，
   主要的球 R 为 5.3–52 nm，每次都是“未确定”）。在 Apple 芯片的 Mac 上（按证据加权）：报告的解（`chosen`）为竖直圆柱和

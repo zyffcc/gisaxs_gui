@@ -198,7 +198,7 @@ and D of each population, the fit quality and αi, with a ✓ (determined), ! (t
 | **Horizontal cut** (in **Details**) | At the Yoneda band, rows 605–609 | The orange band on the image lies on the Yoneda band |
 | Beam centre | x moved to the symmetry axis, x = 597.26 px | The documented direct beam is x = 597.1 px |
 | Halves | *Halves: Mean of both halves*, the reason in its tooltip | Both halves agree; otherwise the usable one is taken |
-| **Length scale 2π/q\*** | *55.6 nm (shoulder)* at the top; under **Details**, *2π/q\* = 55.6 nm at a shoulder of the cut (\|qy\| = 0.0113 Å⁻¹, no resolved peak): not necessarily the particle spacing.* | It is not the particle spacing. It is close to the documented 53.6 nm by chance: a BornAgain simulation of the same particles without interference shows the shoulder too |
+| **Length scale 2π/q\*** | *No side maximum or change of slope away from qy = 0* (—) at the top; under **Details**, *No side maximum or change of slope away from qy = 0 in the measured range: the model fit gives the distance between particles.* | The cut falls from qy = 0 without a side peak, and its slope only steepens. The documented 53.6 nm does not show in this cut by itself: BornAgain's model of the frame gives a cut of the same shape with and without interference. The distance comes from a model fit |
 | **Fit of I(qy)** | A table of solutions, most probable first: model, p (the solution's probability), R, h, D (nm) of each population in order of radius (a dash for D: no paracrystal) and χ²ᵣ. A ⚠ marks a value at a bound; the warning under the table names these values, and the tooltip names the bound | Which models compete, which values differ between solutions, and which values are at a bound |
 
 The fit is **Predict parameters** (section 6.4). GIMaP's network proposes one or two populations of
@@ -206,13 +206,13 @@ spheres and upright cylinders, with or without a paracrystal. Each solution is r
 and weighted by its probability; the most probable one comes first. The probabilities compare only the
 compositions that were tried. In the run shown, the leading model is upright cylinders plus spheres with a
 paracrystal, marked tentative: the cylinders carry a negligible share of the intensity, the R of the spheres
-reads *not determined* (this fit 26.1 nm), and their D, which needs R, points to the length scale 2π/q\*. One cut of particles with a broad size distribution fits
+reads *not determined* (this fit 26.1 nm), and their D, which needs R, is not determined either. One cut of particles with a broad size distribution fits
 several such descriptions. One point is left to check, with its next step under it: R (2) is not determined by this
 cut alone; give the particle shape. Which solutions the fit finds, which comes first and whether it weighs them by
 evidence or by BIC can differ between computers (chapter 13; Physics and Methods 8.5).
 
 ![GISAXS results](manual_images/en/08_gisaxs_results.png)
-*The GALAXI result. At the top the numbers without a model: no fringes along the vertical cut, the in-plane length 2π/q\* at a shoulder, and the Yoneda band read as αc and the electron density (αi agrees with the frame). Below, the automatic analysis: the length scale, the model, R and D of each population, the fit quality and αi, each with its mark, then the points to check, each with its next step. The table of solutions follows.*
+*The GALAXI result. At the top the numbers without a model: no fringes along the vertical cut, no in-plane length 2π/q\* (no side maximum or change of slope), and the Yoneda band read as αc and the electron density (αi agrees with the frame). Below, the automatic analysis: the length scale, the model, R and D of each population, the fit quality and αi, each with its mark, then the points to check, each with its next step. The table of solutions follows.*
 
 **Give the particle shape.** You know that these particles are spheres. Under **Particle shape (GISAXS)** on the
 left, choose **Spheres** and press **Run Again with These Answers**. This run fits one population of spheres,
@@ -2178,7 +2178,7 @@ the file, αi and the columns and rows of the two cuts.
 | Row | What it is | When it is not determined |
 |---|---|---|
 | **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with the αc it was read at and how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength), whose **Next:** line opens the αc setting | No fringes (*none*: no number is missing); fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
-| **In-plane length 2π/q*** | The strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (a change of slope, no peak) are marked ≈, without ±; an ordered film names its structure | No maximum or shoulder away from qy = 0 |
+| **In-plane length 2π/q*** | The strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (the slope of the falling cut flattens, no peak) are marked ≈, without ±; an ordered film names its structure | No side maximum or change of slope away from qy = 0 (the bend of a central peak is none). **Next:** Send to Fitting fits particles and the distance between them |
 | **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), the critical angle αc (apparent) and the electron density of the layer that makes the band | No band between the horizon and αf = 1.5°, or the brightest row at or below the horizon (check αi and the beam centre); no αi |
 
 **Plots** shows the vertical cut against αf with its maxima and minima, the fringes' k′z against their order with the

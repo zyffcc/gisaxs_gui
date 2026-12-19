@@ -262,8 +262,8 @@ class GisaxsProcedureMixin:
         if spacing is None:
             self._decide(
                 SPACING, "no side maximum",
-                "I(qy) has no maximum or shoulder away from qy = 0 above the noise: the cut gives no length scale "
-                "2π/q* in the q range",
+                "I(qy) has no side maximum or change of slope away from qy = 0 above the noise: the cut gives no "
+                "model-free length scale 2π/q* in the q range (see the model fit)",
             )
         elif spacing["kind"] in ("maximum", "broad_maximum"):  # the decision says where; the reason what it is, once
             where = "the peak" if spacing["kind"] == "maximum" else "a broad peak"

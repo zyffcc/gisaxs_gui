@@ -1,9 +1,11 @@
 """GISAXS in the automatic analysis: Yoneda cut, symmetry, halves, length scale 2π/q*, fit, report and results panel.
 
 The real frame is BornAgain's GALAXI example (tests/data/external): silver spheres in a film, a
-radial paracrystal with a peak distance of 53.6 nm in BornAgain's model of it. The shoulder of its cut
-lies near 2π/53.6 nm only by coincidence: BornAgain simulations of the same model without interference
-show a shoulder too, so 2π/q* is reported as a length scale of the cut, never as the particle spacing.
+radial paracrystal with a peak distance of 53.6 nm in BornAgain's model of it. Its cut has no side maximum,
+and its log-log slope only steepens through the bend the peak search calls a shoulder (near 2π/53.6 nm by
+chance: BornAgain's model of it shows no change of slope with or without interference), so the run reports no
+length scale; ``shoulder_run`` opens the change-of-slope test to see what the run says with one, which is a length
+scale of the cut, never the particle spacing.
 """
 
 from __future__ import annotations
@@ -27,7 +29,8 @@ DATA = Path(__file__).parent / "data" / "external"
 MANIFEST = json.loads((DATA / "manifest.json").read_text(encoding="utf-8"))
 GALAXI = MANIFEST["gisaxs_galaxi"]
 SHOULDER_Q = 0.0113
-"""|qy| (Å⁻¹) of the shoulder of the GALAXI cut (a regression value of the public frame, not a spacing)."""
+"""|qy| (Å⁻¹) of the bend of the GALAXI cut that the peak search calls a shoulder (a regression value of the public
+frame, not a spacing): its slope does not flatten there, so the run reports no length scale."""
 
 
 def _geometry() -> dict:
@@ -116,6 +119,23 @@ def galaxi_run():
     session.close()
 
 
+@pytest.fixture(scope="module")
+def shoulder_run():
+    """``galaxi_run`` on a cut whose shoulder passes the change-of-slope test (the test opened for GALAXI's cut, whose
+    log-log slope only steepens, PM 8.4): what the run says and asks when the cut gives a length scale 2π/q*."""
+    import src.gimap.shared.cut_spacing as cut_spacing_module
+    from src.gimap.app.headless_assistant import open_headless_session
+
+    session = open_headless_session(DATA / GALAXI["frame"], saved_profiles=False)
+    session.catalog.fitter = FakeFitter()
+    with pytest.MonkeyPatch.context() as patch:  # only while the run reads the cut
+        patch.setattr(cut_spacing_module, "slope_flattening", lambda *args, **kwargs: 10.0)
+        report = session.run_pipeline(PipelineOptions(technique="gisaxs", geometry=_geometry(),
+                                                      incidence_deg=GALAXI["incidence_deg"]))
+    yield session, report
+    session.close()
+
+
 def _decision(report: dict, what: str) -> dict:
     return next(item for item in report["decisions"] if item["what"] == what)
 
@@ -144,8 +164,22 @@ def test_the_beam_centre_decision_states_the_centre_applied(galaxi_run) -> None:
     assert f"symmetry axis x = {applied:.2f} px (calibrated {calibrated:.2f} px;" in pipeline_markdown(report)
 
 
-def test_the_shoulder_gives_a_length_scale_that_is_never_called_the_spacing(galaxi_run) -> None:
+def test_the_galaxi_cut_gives_no_length_scale_where_its_slope_only_steepens(galaxi_run) -> None:
+    """The peak search finds a "shoulder" on the bend of GALAXI's central peak (0.0113 Å⁻¹); the log-log slope of the
+    cut steepens through it without flattening, so the cut gives no model-free length scale (PM 8.4)."""
     _session, report = galaxi_run
+    assert report["gisaxs"]["spacing"] is None
+    step = next(step for step in report["steps"] if step["tool"] == "in_plane_spacing")
+    assert step["summary"].startswith("no side maximum or change of slope away from qy = 0")
+    decision = _decision(report, "length scale")
+    assert decision["decision"] == "no side maximum" and "change of slope" in decision["why"]
+    assert decision["why"].endswith("the cut gives no model-free length scale 2π/q* in the q range (see the model fit)")
+    section = pipeline_markdown(report).split("## Length scale 2π/q*")[1].split("##")[0]
+    assert "No side maximum or change of slope away from qy = 0: the cut gives no model-free length scale" in section
+
+
+def test_the_shoulder_gives_a_length_scale_that_is_never_called_the_spacing(shoulder_run) -> None:
+    _session, report = shoulder_run
     spacing = report["gisaxs"]["spacing"]  # the record keeps its keys
     assert spacing["kind"] == "shoulder"  # a change of slope, not a resolved peak
     assert spacing["q"] == pytest.approx(SHOULDER_Q, rel=0.02)
@@ -161,10 +195,10 @@ def test_the_shoulder_gives_a_length_scale_that_is_never_called_the_spacing(gala
     assert steps and "2π/q* = " in steps[0] and "not necessarily the particle spacing" in steps[0]
 
 
-def test_the_fit_reports_the_most_probable_and_asks_for_the_model_when_another_is_probable(galaxi_run) -> None:
+def test_the_fit_reports_the_most_probable_and_asks_for_the_model_when_another_is_probable(shoulder_run) -> None:
     """Predict parameters needs no start (no D from 2π/q*); the run reports the most probable solution with its
     intervals, and asks for the model when another composition has a probability of at least 0.2."""
-    session, report = galaxi_run
+    session, report = shoulder_run
     call = session.catalog.fitter.calls[-1]
     assert call["components"] == () and 500 <= call["points"] <= 1000 and call["q_min"] >= 0  # the network chooses
     fit = report["gisaxs"]["fit"]
@@ -281,11 +315,12 @@ def test_the_results_panel_shows_the_fit_and_saves_it(galaxi_run, tmp_path: Path
     assert rows["Model"].mark == "check" and "sphere (0.38)" in rows["Model"].tip
     assert rows["Model"].tip.endswith("another computer, or a slightly different angle or cut, may put a different "
                                       "one first.")
-    assert rows["R"].value.startswith("6.10 nm · random cylinder") and rows["Length scale 2π/q*"].mark == "ok"
+    assert rows["R"].value.startswith("6.10 nm · random cylinder") and rows["Length scale 2π/q*"].mark == "none"
+    assert rows["Length scale 2π/q*"].value == "No side maximum or change of slope away from qy = 0"
     assert rows["Fit quality χ²ᵣ"].value == "1.22 — other models or values fit as well"  # good, but not unique
     assert rows["Fit quality χ²ᵣ"].mark == "ok"
     assert "To check (1)" in texts and any(text.startswith("Model choice: ") for text in texts)
-    assert outcome_summary(report).startswith("halves: mean of both halves, 2π/q* = ")  # the report's line keeps it all
+    assert outcome_summary(report).startswith("halves: mean of both halves, most probable fit")  # no length scale
     assert ("most probable fit R 6.10 nm (random cylinder) (probability 0.62, χ²ᵣ 1.22); Two models fit comparably "
             "well: treat R as tentative") in outcome_summary(report)
     assert ("Competing models and their probabilities: random cylinder (0.62), sphere (0.38). "
@@ -635,7 +670,8 @@ def test_the_results_tab_selects_the_reported_solution_and_names_the_bounds(boun
     texts = [item.text() for item in panel.findChildren(QLabel)]
     assert not any(text.startswith("Reported: rank") for text in texts), texts
     assert not any(text.startswith("Competing models") for text in texts)
-    assert any(text.startswith("2π/q* = ") and text.endswith("not necessarily the particle spacing.") for text in texts)
+    assert ("No side maximum or change of slope away from qy = 0 in the measured range: the model fit gives the "
+            "distance between particles.") in texts
     fitted = next(text for text in texts if text.startswith("Input curve: "))
     assert fitted.splitlines()[-1] == "Number of fitted points unavailable."
     assert fitted.splitlines()[0].endswith(" · R, h and D in nm.")  # (what the fits are: the tooltip of “Fit of I(qy)”)
@@ -679,8 +715,8 @@ def test_the_gisaxs_report_says_what_its_numbers_are(galaxi_run) -> None:
     assert whats.index("q") < whats.index("uncertainties") < whats.index("horizontal cut")
 
 
-def test_the_length_scale_decision_says_what_it_is_once(galaxi_run) -> None:
-    _session, report = galaxi_run
+def test_the_length_scale_decision_says_what_it_is_once(shoulder_run) -> None:
+    _session, report = shoulder_run
     decision = _decision(report, "length scale")
     assert decision["why"] == ("a length scale, not necessarily the particle spacing; check it with a model fit; a form "
                                "factor or the beam tail makes a shoulder too")
@@ -939,7 +975,7 @@ def test_two_features_against_a_nominal_angle_replace_it(wrong_angle_runs) -> No
             in pipeline_markdown(report))
 
 
-def test_the_answer_card_leads_an_undetermined_value_with_that_and_marks_a_kept_angle(galaxi_run) -> None:
+def test_the_answer_card_leads_an_undetermined_value_with_that_and_marks_a_kept_angle(shoulder_run) -> None:
     """A value the curve does not fix starts with "not determined", the number of the fit shown after it; a good χ²ᵣ
     of an ambiguous answer says that other values fit as well; an αi kept against the frame is not a ✓."""
     import copy
@@ -947,7 +983,7 @@ def test_the_answer_card_leads_an_undetermined_value_with_that_and_marks_a_kept_
     from src.gimap.features.assistant.application import chosen_solution
     from src.gimap.features.assistant.presentation.guided_glance import gisaxs_rows
 
-    _session, report = galaxi_run
+    _session, report = shoulder_run
     report = copy.deepcopy(report)
     fit = report["gisaxs"]["fit"]
     index, best = chosen_solution(fit)
@@ -1070,7 +1106,7 @@ def test_a_population_of_negligible_intensity_shows_no_distance():
     assert "D (1)" not in shown and shown["R (2)"].mark == "ok"
 
 
-def test_a_broad_peak_is_named_so_wherever_the_length_scale_is_shown(galaxi_run) -> None:
+def test_a_broad_peak_is_named_so_wherever_the_length_scale_is_shown(shoulder_run) -> None:
     """A maximum of the cut that the peak search does not resolve (``broad_maximum``, PM 8.4) is a broad peak in the
     decision, the report, the batch table, the outcome line and the answer card — not a shoulder."""
     import copy
@@ -1080,7 +1116,7 @@ def test_a_broad_peak_is_named_so_wherever_the_length_scale_is_shown(galaxi_run)
     from src.gimap.features.assistant.application.gisaxs_report import gisaxs_batch_row, gisaxs_sections
     from src.gimap.features.assistant.presentation.guided_glance import gisaxs_rows
 
-    _session, report = galaxi_run
+    _session, report = shoulder_run
     report = copy.deepcopy(report)
     spacing = report["gisaxs"]["spacing"] = {**report["gisaxs"]["spacing"], "kind": "broad_maximum"}
     d = f"{spacing['distance_nm']:.3g}"

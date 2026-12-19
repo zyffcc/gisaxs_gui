@@ -296,7 +296,7 @@ class GisaxsToolsMixin:
                       for peak in found.peaks],
         }
         if spacing is None:
-            return self._ok(data, "no side maximum or shoulder away from qy = 0")
+            return self._ok(data, "no side maximum or change of slope away from qy = 0")
         kind = spacing.kind.replace("_", " ")  # maximum, broad maximum, shoulder
         if ordered is not None:
             return self._ok(data, f"{kind} of the cut at |qy| = {spacing.q:.4g} Å⁻¹ → 2π/q* = "

@@ -197,7 +197,8 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
     spacing = gisaxs.get("spacing")
     lines += ["", heading("Length scale 2π/q*", language), ""]
     if spacing is None:
-        lines.append("No side maximum or shoulder away from qy = 0: the cut gives no length scale 2π/q* in the q range.")
+        lines.append("No side maximum or change of slope away from qy = 0: the cut gives no model-free length scale 2π/q* "
+                     "in the q range (see the model fit).")
     else:
         where = {"maximum": "at the peak of the cut", "broad_maximum": "at a broad peak of the cut"}.get(
             spacing.get("kind"), "at a shoulder of the cut (a change of slope, not a resolved peak)")

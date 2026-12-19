@@ -70,7 +70,7 @@ BROAD_TIP = ("2π/q* of a broad maximum of the horizontal cut: the correlation p
              "their mean distance, or a maximum of their form factor. The form factor and the background under a "
              "broad peak move its maximum by more than its statistical error, so it has no ±; a model fit gives the "
              "distance with its interval.")
-NO_SPACING = "none: no maximum or shoulder of the horizontal cut away from qy = 0"
+NO_SPACING = "none: no side maximum or change of slope of the horizontal cut away from qy = 0"
 
 CRITICAL_VALUE = ("αc = {critical}° (apparent), electron density {rho} e⁻/Å³: the brightest Yoneda band, of the film "
                   "or the substrate")
@@ -176,8 +176,8 @@ def _thickness_row(fringes: Optional[Fringes], why: str, from_band: bool = False
 
 
 def _in_plane_row(found: Optional[CutSpacing]) -> Row:
-    if found is None or found.spacing is None:
-        return Row("in_plane", IN_PLANE, NONE, NO_SPACING)
+    if found is None or (found.spacing is None and found.structure is None):  # weak reflections can name one
+        return Row("in_plane", IN_PLANE, NONE, NO_SPACING, next=NEXT_SHOULDER)
     spacing = found.spacing
     tip_values: dict = {}
     if found.structure is not None:

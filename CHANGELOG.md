@@ -991,6 +991,14 @@ the end of this version before you update.
   tab a resolved peak gives the ± of its position, the thickness names the αc it was read at, and the **Next:** line of
   a thickness range opens **Refraction in the film, αc**. Run Automatic Analysis and its report read the cut the same
   way. *Physics and Methods* 8.4.
+- **A shoulder of a GISAXS cut counts only where the slope of the cut flattens.** The peak search also finds a
+  "shoulder" on the bend of any falling cut, about a third of a central peak's width out (194 nm on a central peak
+  0.01 Å⁻¹ wide), which is no length of the sample. A shoulder is now reported only where the log-log slope flattens
+  between two steeper stretches; otherwise the in-plane length reads *none: no side maximum or change of slope of the
+  horizontal cut away from qy = 0*, with Send to Fitting as the next step. A resolved maximum needs an SNR of 5, as a
+  shoulder does. On the public GALAXI frame the cut now gives no length scale: its feature at 55.6 nm lies on the bend
+  of the central peak, and BornAgain's model of the frame shows no change of slope there, with or without
+  interference. *Physics and Methods* 8.4.
 - **The composition check of a CIF phase leaves out hydrogen that the sites do not list** (as in most X-ray
   structures) and says so instead of flagging a mismatch, and allows for occupancies printed with two decimals (0.17
   for 1/6). Atoms really missing from the sites are still flagged.

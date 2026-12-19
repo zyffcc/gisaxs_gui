@@ -113,7 +113,7 @@ Run Automatic Analysis（Results 步骤可写束线时笔记：αi、能量、�
   （`application/peak_pixels.py`、`domain/peak_pixels.py`）给出。测试：`tests/test_giwaxs_points_to_check.py`、
   `tests/test_known_peak_distance.py`。
 - GISAXS：几何 → Yoneda 切线（找不到时提示检查 αi）→ 按左右对称移动中心列 → 选择两半（都可用且一致就平均，
-  一半被遮挡 / 有缝隙 / 太短就用另一半，并写出理由）→ 特征长度 2π/q*（侧峰、宽峰或 shoulder；写明不一定是粒子间距；它是单独的结果，
+  一半被遮挡 / 有缝隙 / 太短就用另一半，并写出理由）→ 特征长度 2π/q*（侧峰、宽峰或 shoulder，shoulder 要求双对数斜率变平，中心峰的拐弯不算；写明不一定是粒子间距；它是单独的结果，
   不作拟合的起点）→ Fitting 的 Predict parameters（注入的 `create_curve_fit()`：没有给组成时网络在一种或两种球和竖直圆柱、
   带或不带次晶的组成中选，随机取向圆柱只在给定组成时用；给出颗粒形状时——`PipelineOptions.particle_shape`、`--shape`、结果步骤的
   “Particle shape” 栏（`guided_questions.CHOICES`，可选答案）——只拟合一群这种形状，带或不带次晶，`fit["shape"]` 记下它）。已知入射角和 Yoneda 带的出射角时，在切线真空 q_z 处计算 Born 项，
@@ -531,7 +531,7 @@ Send to Fitting（命令栏和 Export 步骤的按钮都走 `bindings/fit_handov
 
 1. 开始页 ▸ Open Files…：选完文件立即跳到 Analyze，Data 步骤显示文件名、探测器、帧数，图像随后出现。
 2. GISAXS 帧（例如 `tests/data/external/gisaxs_galaxi/`，配 `galaxi_bornagain.poni` 的几何）▸ Run Automatic Analysis：
-   Results 显示 Yoneda 切线、两半的理由、特征长度 2π/q*（约 55.6 nm，shoulder）、拟合表（第 1 名 D 在上界标 ⚠，选中报告的
+   Results 显示 Yoneda 切线、两半的理由、特征长度 2π/q*（“没有侧峰或斜率变化”）、拟合表（第 1 名 D 在上界标 ⚠，选中报告的
    第 3 名球解），并提示选择模型；Save Fitted Curve… 有 toast。
 3. Sources 打开后点击某条曲线：图上只显示它的来源区域。
 4. Mask 步骤：P03 Pilatus 帧显示找到的热像素数；取消 Leave out hot and dead pixels 后这些像素回到曲线里。

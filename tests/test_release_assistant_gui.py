@@ -67,7 +67,7 @@ ZH_NEW = {
     INCIDENCE_MISSING["gisaxs"]: "选项、笔记和仪器配置都没有给出 αi，因此使用 0°。qy 和面内间距几乎不变，但样品地平线会被放在直射束处："
                                  "每一行的出射角 αf（包括 Yoneda 带标出的 αf）都偏大 αi，直射束和真实地平线之间的那些行也被算作样品上方。",
     "predicting the particles of I(qy) (some seconds to a few minutes)…": "正在预测 I(qy) 的颗粒（几秒到几分钟）…",
-    "no side maximum or shoulder away from qy = 0": "在 qy = 0 之外没有侧峰或肩峰",
+    "no side maximum or change of slope away from qy = 0": "在 qy = 0 之外既没有侧峰，也没有斜率变化",
 }
 
 
@@ -109,7 +109,7 @@ def test_the_entries_of_this_release_are_in_the_table_whole_or_not_at_all() -> N
              *(preset.name for preset in PROVIDERS)}
     literals = {"found by the search: {name}", "same folder", "parent folder", "two levels up", "three levels up",
                 "near the frame", "predicting the particles of I(qy) (some seconds to a few minutes)…",
-                "no side maximum or shoulder away from qy = 0"}
+                "no side maximum or change of slope away from qy = 0"}
     package = Path(__file__).parents[1] / "src" / "gimap" / "features" / "assistant"
     source = "\n".join(path.read_text(encoding="utf-8") for path in sorted(package.rglob("*.py")))
     assert all(text in source for text in literals), [text for text in literals if text not in source]

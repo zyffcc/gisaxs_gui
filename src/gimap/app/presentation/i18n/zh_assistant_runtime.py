@@ -387,7 +387,7 @@ ASSISTANT_RUNTIME_ZH = {
     "predicting the particles of I(qy) (some seconds to a few minutes)…": "正在预测 I(qy) 的颗粒（几秒到几分钟）…",
     "GISAXS fit of I(qy): particles, radius, size spread and distance D with their intervals, and the other probable solutions":
         "GISAXS I(qy) 拟合：颗粒、半径、尺寸分布和距离 D 及其区间，以及其他可能的解",
-    "no side maximum or shoulder away from qy = 0": "在 qy = 0 之外没有侧峰或肩峰",
+    "no side maximum or change of slope away from qy = 0": "在 qy = 0 之外既没有侧峰，也没有斜率变化",
 }
 
 __all__ = ["ASSISTANT_RUNTIME_ZH"]

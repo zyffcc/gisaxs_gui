@@ -167,7 +167,8 @@ MODEL_FREE_ZH = {
     "maximum by more than its statistical error, so it has no ±; a model fit gives the distance with its interval.":
         "水平切线上一个宽极大的 2π/q*：颗粒或畴的关联峰（约为它们的平均间距），或它们形状因子的极大。形状因子和"
         "宽峰下方的背景使极大位置的移动超过其统计误差，所以不给 ±；间距及其区间要由模型拟合给出。",
-    "none: no maximum or shoulder of the horizontal cut away from qy = 0": "无：水平切线在 qy = 0 以外没有极大或肩部",
+    "none: no side maximum or change of slope of the horizontal cut away from qy = 0":
+        "无：水平切线在 qy = 0 以外既没有侧峰，也没有斜率变化",
     "αc = {critical}° (apparent), electron density {rho} e⁻/Å³: the brightest Yoneda band, of the film or the "
     "substrate":
         "αc = {critical}°（表观值），电子密度 {rho} e⁻/Å³：最亮的 Yoneda 带，来自薄膜或衬底",

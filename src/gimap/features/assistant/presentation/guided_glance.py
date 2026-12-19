@@ -211,7 +211,7 @@ def gisaxs_rows(report: dict) -> list[Row]:
         rows = [Row(tr("Length scale 2π/q*"), trf(template, d=f"{spacing['distance_nm']:.3g}"), OK,
                     trf(SPACING_TIP, q=f"{spacing['q']:.4g}"))]
     else:
-        rows = [Row(tr("Length scale 2π/q*"), tr("No side maximum or shoulder away from qy = 0"), NONE)]
+        rows = [Row(tr("Length scale 2π/q*"), tr("No side maximum or change of slope away from qy = 0"), NONE)]
     ordered = gisaxs.get("structure")
     if ordered:
         rows.append(_ordered_row(ordered))

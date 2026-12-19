@@ -384,10 +384,46 @@ def test_a_broad_correlation_peak_is_a_broad_peak_and_a_change_of_slope_stays_a_
             assert spacing.kind == "broad_maximum" and math.isnan(spacing.distance_err_nm)
             # The maximum of the cut, pulled a little towards the falling central peak: ≈, no ±.
             assert spacing.distance_nm == pytest.approx(2 * math.pi / 0.025 / 10, rel=0.04)
-    for amplitude in (0.02, 0.0):  # a change of slope only, and no structure at all
-        for seed in (3, 4):
-            spacing = cut_spacing(*_broad_cut(amplitude, seed)).spacing
-            assert spacing is None or spacing.kind == "shoulder"
+    for seed in (3, 4):  # a change of slope only: a shoulder, where the slope flattens
+        spacing = cut_spacing(*_broad_cut(0.02, seed)).spacing
+        assert spacing.kind == "shoulder" and spacing.distance_nm == pytest.approx(2 * math.pi / 0.025 / 10, rel=0.1)
+        assert cut_spacing(*_broad_cut(0.0, seed)).spacing is None  # no structure at all: nothing
+
+
+def _counts(mean, seed):
+    q = np.arange(-240, 241) * 2.5e-4
+    counts = np.random.default_rng(seed).poisson(mean(np.abs(q))).astype(float)
+    return q, counts, np.sqrt(np.maximum(counts, 1.0)), np.full(q.size, 10.0)
+
+
+def test_a_cut_without_side_structure_gives_no_length_scale():
+    """The peak search finds a "shoulder" on the bend of any falling cut, a third of a central peak's width out
+    (194 nm on a central peak 0.01 Å⁻¹ wide) — PM 8.4: a shoulder counts only where the log-log slope flattens between
+    two steeper stretches. Central peaks, power laws into a flat background, a sphere's form factor and the noise of
+    few counts give no length scale; a shoulder of particles keeps its place."""
+    from src.gimap.shared.cut_spacing import cut_spacing
+
+    def sphere(q, radius=60.0):  # Å
+        x = np.maximum(q * radius, 1e-9)
+        return (3 * (np.sin(x) - x * np.cos(x)) / x ** 3) ** 2
+
+    plain = {
+        "central peak 0.01": lambda q: 6e3 * (1 / (1 + (q / 0.01) ** 2) ** 2 + 0.05),
+        "central peak 0.02": lambda q: 6e3 * (1 / (1 + (q / 0.02) ** 2) ** 2 + 0.05),
+        "q⁻² into a flat background": lambda q: 1e3 * (1e-4 / (q ** 2 + 1e-6)) + 200.0,
+        "q⁻⁴ into a flat background": lambda q: 1e4 * (1e-8 / (q ** 4 + 1e-10)) + 200.0,
+        "sphere R 6 nm": lambda q: 5e3 * sphere(q) + 20.0,
+    }
+    for name, mean in plain.items():
+        for seed in (3, 4, 5):
+            found = cut_spacing(*_counts(mean, seed))
+            assert found.spacing is None, (name, seed, found.spacing)
+    for seed in range(20):  # few counts: no shoulder and no peak from noise
+        assert cut_spacing(*_counts(lambda q: 60 * (1 / (1 + (q / 0.01) ** 2) ** 2 + 0.05), seed)).spacing is None
+    tail = lambda q: 2e4 * (1 / (1 + (q / 0.01) ** 2) ** 2 + 0.05 + 0.1 * np.exp(-0.5 * ((q - 0.015) / 0.004) ** 2))
+    for seed in (3, 4, 5):  # a shoulder on the steep tail, without a maximum (at 6000 counts: 14 of 20 draws)
+        spacing = cut_spacing(*_counts(tail, seed)).spacing
+        assert spacing.kind == "shoulder" and spacing.distance_nm == pytest.approx(2 * math.pi / 0.015 / 10, rel=0.1)
 
 
 def test_cuts_of_noise_alone_give_no_broad_peak():

@@ -270,7 +270,8 @@ ASSISTANT_ZH = {
     "the horizontal cut is ready": "水平切线已就绪",
     "The cut is drawn on the image in Analyze: Sources ▸ on the canvas shows where each curve comes from.":
         "切线画在分析的图像上：画布上的“来源”显示每条曲线来自哪里。",
-    "No side maximum or shoulder away from qy = 0 in the measured range.": "测量范围内在 qy = 0 之外没有侧峰或肩峰。",
+    "No side maximum or change of slope away from qy = 0 in the measured range: the model fit gives the distance "
+    "between particles.": "测量范围内在 qy = 0 之外既没有侧峰，也没有斜率变化：颗粒间距由模型拟合给出。",
     "Not fitted here. Open the prepared curve in Fitting to fit it with a model.": "这里没有拟合。在拟合中打开准备好的曲线，用模型拟合。",
     "No Yoneda band found: the cut sits just above the horizon. Check αi.": "未找到 Yoneda 带：切线位于样品地平线上方。请检查 αi。",
     "Sizes are Scherrer lower bounds. Phases are not assigned automatically: ask the AI or compare q with the lines of your material.":

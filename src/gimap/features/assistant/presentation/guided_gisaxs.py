@@ -284,7 +284,8 @@ class GisaxsResults(QWidget):
         spacing = (self.report.get("gisaxs") or {}).get("spacing")
         self._heading("Length scale 2π/q*", layout)
         if spacing is None:
-            layout.addWidget(label(tr("No side maximum or shoulder away from qy = 0 in the measured range."), self))
+            layout.addWidget(label(tr("No side maximum or change of slope away from qy = 0 in the measured range: the model "
+                                       "fit gives the distance between particles."), self))
             return
         values = {"d": f"{spacing['distance_nm']:.3g}", "q": f"{spacing['q']:.4g}"}
         # A note either way: a length the curve shows, which a form factor or the beam tail makes as well.

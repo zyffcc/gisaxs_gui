@@ -2975,7 +2975,9 @@ Implementation: `src/gimap/shared/signed_cut.py`
 
 The peak search of sections 7.3–7.4 runs on the prepared `abs(q_y)` curve with W = 0.02 Å⁻¹. Maxima closer to q_y = 0 than
 10 bins belong to the central peak and are ignored. The strongest (highest SNR) remaining peak without the flags
-spike, broad or fit_failed is a **maximum** (a weak peak, SNR 3–5, qualifies), and
+spike, broad or fit_failed and with SNR ≥ 5 is a **maximum** (the search keeps peaks from SNR 3, flagged weak; among the
+many local maxima of a cut such a peak is often noise — on the public GALAXI frame a bump of three bins one standard
+error high), and
 
 ```text
 D* = 2π / q*                                                                                  (8.5)
@@ -2997,21 +2999,41 @@ none of 600. Its position is the vertex of a parabola through the smoothed cut a
 maximum's bin when a gap is beside it); its significance (the smaller of the two drops, in standard errors) is
 recorded as its SNR. The form factor and the background under a broad peak move its maximum by more than its statistical error, so it
 has no ±. If there is no maximum either, the strongest broad or fit_failed feature with SNR ≥ 5 is reported as a
-**shoulder** (a change of slope, not a resolved peak): *… at a shoulder of the cut (…), no resolved peak*, with the
-same reason and *a form factor or the beam tail makes a shoulder too*.
+**shoulder** (a change of slope, not a resolved peak) where the log-log slope of the cut flattens between two steeper
+stretches: *… at a shoulder of the cut (…), no resolved peak*, with the same reason and *a form factor or the beam
+tail makes a shoulder too*. The local slope s = d ln I / d ln q is that of a straight line through ln I against ln q,
+weighted by (I/σ)², over q/1.15 to 1.15 q (at least 5 points). The feature counts when, at some q_s within 0.65–1.35
+times its position, s is at least 5 standard errors and 0.25 less steep than the steepest s between the 10-bin limit
+and q_s/1.15², and than the steepest s between 1.15² q_s and 2.5 q_s (the three slope windows share no point); its
+position stays that of the feature. The peak search finds a feature on the bend of any falling cut, about a third of
+the width of a central peak out (194 nm on a Lorentzian-squared central peak 0.01 Å⁻¹ wide, 90 nm at 0.02 Å⁻¹),
+where the slope only steepens, as it does through a Guinier knee; a power law falling into a flat background flattens
+it for good.
+None of these is a length of the sample, and a cut without a maximum or such a flattening reports none: *none: no
+side maximum or change of slope of the horizontal cut away from q_y = 0*, with the model fit (section 8.5) as the
+next step.
 Among maxima, and among shoulders, a feature flagged at_edge (within 1.5 widths of the end of the searched range) is
 taken only when no other qualifies: where the search starts, the tail of the central peak is strong in counts but has
 no position of its own. On invented film frames with a Lorentzian-squared central peak (0.01 Å⁻¹) and a correlation
-peak (σ 0.004 Å⁻¹) at |q_y| = 0.030 Å⁻¹ of 0.6 times its height, the broad peak gives 21.0 nm (2π/q = 20.9 nm), not
-the 180 nm of the tail; at 0.025 Å⁻¹ and 0.1 times its height, which the peak search misses, 25.6 nm (25.1 nm); at
-0.02 times its height the cut has no maximum and the feature stays a shoulder.
+peak (σ 0.004 Å⁻¹) at |q_y| = 0.030 Å⁻¹ of 0.6 times its height, the broad peak gives 21.0 nm (2π/q = 20.9 nm); at
+0.025 Å⁻¹ and 0.1 times its height, which the peak search misses, 25.6 nm (25.1 nm); at 0.02 times its height the cut
+has no maximum and gives a shoulder, 24.0–25.0 nm in three noise draws; without the correlation peak it gives none.
+On invented cuts with a central peak of 6000 counts, a shoulder of 0.02 times its height at 0.025 Å⁻¹ is found in 20
+of 20 noise draws (median 24.2 nm); one of 0.1 times its height on the steep tail at 0.015 Å⁻¹ (41.9 nm) in 14 of 20
+(20 of 20 at 20 000 counts; median 40 nm); one of 0.05 times on the tail or of 0.01 at 0.025 Å⁻¹ mostly not. Central
+peaks 0.01 and 0.02 Å⁻¹ wide, q⁻² and q⁻⁴ into a flat background, the form factor of spheres of R = 6 nm and a central
+peak of 60 counts give no length scale.
 Example (invented): q* = 0.020 Å⁻¹ gives D* = 314 Å = 31.4 nm.
 
 **Why D\* is not called a spacing.** A side maximum of I(q_y) can come from the interparticle correlation, but the
 knee of a form factor and the tail of the direct beam make a shoulder too, and with the paracrystal model of chapter 9
-the fitted D differs from 2π/q* when the disorder is large. On 14 BornAgain simulations with known parameters, 2π/q*
-is within 10 % of the true distance in 1 of 10 cuts with interference, and a maximum or shoulder appears on all 4
-cuts without interference. D* is therefore a result of its own, and the fit of section 8.5 takes no start from it. The
+the fitted D differs from 2π/q* when the disorder is large. On the public GALAXI frame the search finds a feature at
+|q_y| = 0.0113 Å⁻¹ (55.6 nm) on the bend of the central peak, through which the slope steepens (−0.45, −0.50, −0.64,
+−0.94 from 0.010 to 0.016 Å⁻¹); no length scale is reported. BornAgain's model of the frame (section 9.10, log-normal
+radii), simulated on the measured cut with its radial paracrystal of D = 53.6 nm and without any interference, scaled
+to the measured counts with Poisson noise, shows no flattening either way: such a feature moves with the noise, over
+43–53 nm with the paracrystal and over 38–74 nm without it (three draws each). The nearness of 55.6 nm to 53.6 nm is
+chance. D* is therefore a result of its own, and the fit of section 8.5 takes no start from it. The
 records keep its value under the key `spacing.distance_nm` and what it was read from under `spacing.kind` (`maximum`,
 `broad_maximum` or `shoulder`).
 
@@ -3175,8 +3197,8 @@ analysis describes the cut and gives Fitting a start.
 
 **Stability on GALAXI.** The automatic analysis of the same frame was repeated 16 times at level 3: α_i from 0.455 to
 0.471° (the frame's own estimate is 0.4615 ± 0.0042°), the cut limited to |q| ≤ 0.20 or 0.15 Å⁻¹, the cut rebinned to
-about 100 log-spaced points, and four seeds of the network, each run on one thread. The length scale 2π/q* is 55.6 nm
-in every run. The population that scatters most is a sphere population in every run. Its R is 5.3–6.6 nm in 7 runs
+about 100 log-spaced points, and four seeds of the network, each run on one thread. The cut gives no length scale
+2π/q* in any run (section 8.4). The population that scatters most is a sphere population in every run. Its R is 5.3–6.6 nm in 7 runs
 (the frame's model has spheres of R = 5.75 nm with a broad log-normal spread, section 9.10), 7.4–9.4 nm in 5 and
 17–52 nm in 4; which solution comes first changes with α_i changed by 0.3 % and with another seed, and the Results tab gives this R as *not determined* in every run. Where that population has a paracrystal
 (3 runs), its D, 268–616 nm against the model's 53.6 nm, is *not determined* as well (rule above). In two runs a
@@ -3310,7 +3332,7 @@ a film give two periods; the one of the strongest peak in the power spectrum is 
 **In-plane length 2π/q\*.** The rule of section 8.4 on the horizontal cut, with the halves of section 8.3; an ordered
 film names its structure. Run Automatic Analysis and the Results tab share it. A resolved maximum is given with the ±
 of its fitted position (σ(q_0) of (7.12), as a length by (7.15)); a broad peak and a shoulder are marked ≈, without
-±.
+±. Without a maximum or a flattening of the slope the row reads *none* and names the model fit as the next step.
 
 **Yoneda band.** Its exit angle α_Y (section 8.1), ± half a row as an angle (or the band's own error when it was found
 as an isolated peak). It is the critical angle of the film or substrate that makes the band only when α_i is right.

@@ -29,7 +29,7 @@ GLANCE_ZH = {
     "{d} nm (broad peak)": "{d} nm（宽峰）",
     "At |qy| = {q} Å⁻¹. A length the curve shows (2π/q* of its side maximum or shoulder): not necessarily the "
     "particle spacing.": "位于 |qy| = {q} Å⁻¹。这是曲线显示的长度（侧峰或肩峰的 2π/q*），不一定是颗粒间距。",
-    "No side maximum or shoulder away from qy = 0": "qy = 0 之外没有侧峰或肩峰",
+    "No side maximum or change of slope away from qy = 0": "qy = 0 之外既没有侧峰，也没有斜率变化",
     "Not fitted here: Refine in Fitting fits a model you choose": "这里没有拟合：用“在拟合中精修”按你选的模型拟合",
     "Fit quality χ²ᵣ": "拟合质量 χ²ᵣ",
     "{percent} % of the intensity": "占强度 {percent} %",
