@@ -280,6 +280,7 @@ def test_the_check_runs_once_per_folder_and_set_up(tmp_path) -> None:
     r = np.hypot(x - CENTRE[0], y - CENTRE[1])
     plain = np.random.default_rng(4).poisson(2e4 / (1 + (r / 30.0) ** 2) ** 2 + 20.0).astype(float)
     page = _stop_page(tmp_path, plain)
+    _checked(page)  # the first frame's check ends before its calls are counted (a slow runner starts it late)
     runs = []
     find = page.view_model.find_beam_stop
     page.view_model.find_beam_stop = lambda *args: runs.append(args) or find(*args)

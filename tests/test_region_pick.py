@@ -69,7 +69,11 @@ def test_click_on_the_plot_and_draw_on_the_cake(page) -> None:
     _settle(page, lambda: len(page.view_model.state.giwaxs.regions) == 1)
     assert page.view_model.state.giwaxs.regions[0].q_range[0] < 0.40 < page.view_model.state.giwaxs.regions[0].q_range[1]
     page.draw_region()
-    _settle(page, lambda: getattr(page, "_cake", None) is not None and page.detector_view.has_image())
+    # the cake of the analysis shown: the ring's own reanalysis may still replace it (a drawing on an older cake
+    # is refused)
+    _settle(page, lambda: not page.tasks.is_busy() and getattr(page, "_cake", None) is not None
+            and page._cake[0] is page.view_model.state.analysis and page.detector_view.has_image())
+    page.draw_region()  # (drawing again on that cake)
     page.shape_layer._finish([(0.30, -12.0), (0.50, -30.0)])  # below χ = 0: folded onto |χ|
     _settle(page, lambda: len(page.view_model.state.giwaxs.regions) == 2)
     drawn = page.view_model.state.giwaxs.regions[1]
