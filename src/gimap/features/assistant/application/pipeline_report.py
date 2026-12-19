@@ -29,6 +29,7 @@ from .pipeline_phases import orientation_checks_only, phase_sections, pole_line
 from .report_table import batch_table, report_link, table_row
 from .report_language import ENGLISH, heading as section
 from .transmission_procedure import TRANSMISSION
+from .powder_procedure import POWDER, POWDER_FOOTER, is_powder, powder_lines
 from .run_record import mask_lines, record_lines
 
 OPTION_FLAGS = {
@@ -168,12 +169,16 @@ def _geometry_lines(report: dict) -> list[str]:
     return lines
 
 
-def _peak_table(peaks: list[dict]) -> list[str]:
+def _peak_table(peaks: list[dict], orientation: bool = True) -> list[str]:
+    """``orientation``: with the in-/out-of-plane column (not for powder rings in transmission: no surface normal)."""
     if not peaks:
         return ["No peak found."]
     lines = [
         "| q (Å⁻¹) | d (Å) | FWHM (Å⁻¹) | SNR | in-/out-of-plane | size (nm) | caveat |",
         "|---|---|---|---|---|---|---|",
+    ] if orientation else [
+        "| q (Å⁻¹) | d (Å) | FWHM (Å⁻¹) | SNR | size (nm) | caveat |",
+        "|---|---|---|---|---|---|",
     ]
     notes = []
     for peak in peaks:
@@ -186,8 +191,9 @@ def _peak_table(peaks: list[dict]) -> list[str]:
         cells = [peak_value(peak, key, compact=True) for key in ("q", "d_A", "fwhm")]
         caveat = "; ".join(filter(None, (peak.get("caveat"), flags,
                                          *(text.format(**values) for text, values in peak_notes(peak)))))
-        cells += [format_number(peak.get("snr")), peak.get("orientation") or "—", size_text, caveat]
-        lines.append(table_row(cells, notes, move_columns=(6, 4)))
+        cells += [format_number(peak.get("snr")), *([peak.get("orientation") or "—"] if orientation else []),
+                  size_text, caveat]
+        lines.append(table_row(cells, notes, move_columns=(6, 4) if orientation else (5,)))
     notes += [
         f"- q = {peak_value(peak, 'q', value_only=True)}: {peak['size_note']}" for peak in peaks if peak.get("size_note")
     ]
@@ -266,12 +272,16 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
     if report.get("failed"):  # ended early (the frame changed, the file could not be read): its point says why
         state = "FAILED"
     gisaxs = report.get("procedure") == "gisaxs"
-    transmission = report.get("procedure") == TRANSMISSION
+    powder = is_powder(report)
+    transmission = report.get("procedure") == TRANSMISSION and not powder
     undecided = _no_technique(report)
-    heading = "GISAXS" if gisaxs else ("SAXS" if transmission else ("GIMaP" if undecided else "GIWAXS"))
+    heading = "GISAXS" if gisaxs else (BATCH_HEADINGS[POWDER] if powder else "SAXS" if transmission else (
+        "GIMaP" if undecided else "GIWAXS"))
     lines = [f"# {heading} — {name}", "", f"Status: **{state}**  ", f"File: `{frame}`", ""]
     if report.get("ok") and transmission:
         lines += [section(MODEL_FREE_HEADING, language), "", *model_free_lines(report), ""]
+    elif report.get("ok") and powder:
+        lines += [section("Result summary", language), "", *("- " + line for line in powder_lines(report, summary_word)), ""]
     elif report.get("ok") and not gisaxs and report.get("procedure") != "geometry":
         lines += [section("Result summary", language), "", *("- " + line for line in result_lines(report, summary_word)), ""]
     if attention:
@@ -304,9 +314,9 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
         ]
     if report.get("ok") and gisaxs:
         lines += gisaxs_sections(report, language)
-    elif report.get("ok") and report.get("procedure") not in ("geometry", TRANSMISSION):
+    elif report.get("ok") and (powder or report.get("procedure") not in ("geometry", TRANSMISSION)):
         note = search_problem(report, summary_word) or (summary_word(EMPTY) if no_detection(report) else "")
-        rows = [note] if note else _peak_table(report.get("peaks") or [])
+        rows = [note] if note else _peak_table(report.get("peaks") or [], orientation=not powder)
         lines += [section("Peaks (radial I(q))", language), "", *rows, ""]
         search = report.get("peak_search") or {}
         if search.get("truncated"):
@@ -317,7 +327,8 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
         if hints:
             lines += [_hints_title(report) + ": " + "; ".join(hints), ""]
         lines += phase_sections(report, language, summary_word)
-        lines += [section("Ring orientation", language), "", *_ring_lines(report.get("rings") or []), ""]
+        if not powder:  # a powder in transmission has no surface normal to orient to
+            lines += [section("Ring orientation", language), "", *_ring_lines(report.get("rings") or []), ""]
     lines += [section("Decisions", language), ""]
     lines += [f"- **{item['what']}**: {item['decision']} — {item['why']}" for item in report.get("decisions") or []]
     lines += ["", section("Steps", language), ""]
@@ -329,14 +340,14 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
         lines += ["", (
             "q in Å⁻¹, sizes and distances in nm. Predict parameters reports the solution with the largest "
             "comparison weight among the solutions tried." if gisaxs else MODEL_FREE_FOOTER if transmission else
-            "Sizes are Scherrer lower bounds (no instrumental width subtracted). " + (
+            summary_word(POWDER_FOOTER) if powder else "Sizes are Scherrer lower bounds (no instrumental width subtracted). " + (
                 "Phases: the nearest reflection of the phases given (Phase assignment)." if report.get("phase_assignment")
                 else "Phases are not assigned: name the material to compare q with known lines.")
         )]
     return "\n".join(lines) + "\n"
 
 
-BATCH_HEADINGS = {"giwaxs": "GIWAXS", "gisaxs": "GISAXS", TRANSMISSION: "SAXS"}
+BATCH_HEADINGS = {"giwaxs": "GIWAXS", "gisaxs": "GISAXS", TRANSMISSION: "SAXS", POWDER: "Powder rings (transmission)"}
 MODEL_FREE_HEADING = "Without a model: full-ring I(q)"
 MODEL_FREE_MARKS = {"ok": "✓", "check": "!", "none": "—", "partial": "≈"}
 """The marks of Analyze ▸ Results: usable as it is, needs a look, nothing applies, a range."""
@@ -408,11 +419,14 @@ def common_peaks(reports: list[dict]) -> list[dict]:
 
 
 def technique_run(report: dict) -> Optional[str]:
-    """``"giwaxs"``, ``"gisaxs"`` or ``"transmission"``: the procedure that ran on a frame; ``None`` when none did
+    """``"giwaxs"``, ``"gisaxs"``, ``"transmission"`` or ``"powder"`` (powder rings in transmission): the procedure that
+    ran on a frame; ``None`` when none did
     (the frame was not read, there was no geometry to tell the technique from, or only the geometry was looked
     for)."""
     if report.get("error") or report.get("procedure") == "geometry" or _no_technique(report):
         return None
+    if is_powder(report):
+        return POWDER
     procedure = report.get("procedure")
     return procedure if procedure in ("gisaxs", TRANSMISSION) else "giwaxs"
 
@@ -442,7 +456,8 @@ def frame_labels(reports: list[dict]) -> dict[int, str]:
     }
 
 
-def _giwaxs_batch_table(reports: list[dict], labels: dict[int, str], link_ids) -> list[str]:
+def _giwaxs_batch_table(reports: list[dict], labels: dict[int, str], link_ids, orientation: bool = True) -> list[str]:
+    """``orientation``: with the Hermans f of the rings analysed (not for powder rings in transmission)."""
     headers = ["frame", "status", "frames", "geometry", "peaks q (Å⁻¹)", "ring f", "open questions"]
     rows = []
     for report in reports:
@@ -454,7 +469,10 @@ def _giwaxs_batch_table(reports: list[dict], labels: dict[int, str], link_ids) -
         ) or "—"
         rows.append([labels[id(report)], _state(report), _frames_text(report),
                      (report.get("geometry") or {}).get("source") or "—", peaks, rings, _asked(report)])
-    lines = batch_table(headers, reports, rows, move_columns=(3, 4, 5, 6), link_ids=link_ids)
+    if not orientation:
+        headers, rows = headers[:5] + headers[6:], [row[:5] + row[6:] for row in rows]
+    lines = batch_table(headers, reports, rows, move_columns=(3, 4, 5, 6) if orientation else (3, 4, 5),
+                        link_ids=link_ids)
     lines += ["", "Peaks marked * have a caveat (spike, halo, failed fit or weak) or lie at the end of the data: see that "
               "frame's report.md.", ""]
     cut = [report for report in reports if (report.get("peak_search") or {}).get("truncated")]
@@ -519,10 +537,10 @@ def batch_markdown(reports: list[dict], *, language: str = ENGLISH) -> str:
     neither. A frame with a folder of its own (``report["folder"]``, relative to the summary) is linked."""
     labels = frame_labels(reports)
     link_ids = {id(report): number for number, report in enumerate(reports, 1)}
-    groups: dict[Optional[str], list[dict]] = {"giwaxs": [], "gisaxs": [], TRANSMISSION: [], None: []}
+    groups: dict[Optional[str], list[dict]] = {"giwaxs": [], "gisaxs": [], TRANSMISSION: [], POWDER: [], None: []}
     for report in reports:
         groups[technique_run(report)].append(report)
-    ran = [key for key in ("giwaxs", "gisaxs", TRANSMISSION) if groups[key]]
+    ran = [key for key in ("giwaxs", "gisaxs", TRANSMISSION, POWDER) if groups[key]]
     mixed = len(ran) >= 2
     if len(ran) == 1:  # one procedure: the frames it did not run on are rows of its table
         groups = {**groups, ran[0]: list(reports), None: []}
@@ -535,6 +553,9 @@ def batch_markdown(reports: list[dict], *, language: str = ENGLISH) -> str:
         lines += (["## GISAXS", ""] if mixed else []) + table + [""]
     if groups[TRANSMISSION]:
         lines += (["## SAXS", ""] if mixed else []) + _transmission_batch_table(groups[TRANSMISSION], labels, link_ids)
+    if groups[POWDER]:
+        lines += ([f"## {BATCH_HEADINGS[POWDER]}", ""] if mixed else []) + _giwaxs_batch_table(
+            groups[POWDER], labels, link_ids, orientation=False)
     if groups[None]:
         lines += ([section("Not analysed", language), ""] if mixed else []) + _unanalysed_table(groups[None], labels, link_ids)
     lines += _searched_notes(reports)

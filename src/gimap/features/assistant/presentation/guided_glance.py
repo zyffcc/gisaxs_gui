@@ -28,6 +28,7 @@ from src.gimap.shared.orientation_notes import range_ends, wide_range
 
 from ..application import chosen_solution, rivals
 from ..application.giwaxs_summary import review_count
+from ..application.powder_procedure import STRUCTURE_WHY, structure_said
 from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, model_probability, radius_error,
                                          undecided_values, weight_text)
 from ..application.peak_status import no_detection, search_problem
@@ -326,6 +327,28 @@ def _ring_row(ring: dict) -> Row:
     summary, detail = ring_summary(ring)
     value = " · ".join(parts) + (" — " if parts and gaps else "") + _joined(gaps)
     return Row(trf("Ring {q} Å⁻¹", q=f"{float(ring['q']):.3f}"), value, mark, summary + ("\n" + detail if detail else ""))
+
+
+WIDTHS_TIP = ("The widths include the instrument's broadening. On a calibrant they are the instrument's resolution: "
+              "give it in Analyze ▸ Fit Peaks in a Window to remove it from the widths and sizes of a sample's peaks.")
+"""The tooltip of a powder run's widths row."""
+
+
+def powder_rows(report: dict) -> list[Row]:
+    """Powder rings in transmission: the peaks, their widths and the phases they were indexed to (no orientation)."""
+    rows = giwaxs_rows(report)
+    powder = report.get("powder") or {}
+    if said := structure_said(powder, tr):  # a mesophase: its spacing from all orders, not a crystal phase to give
+        rows = [row for row in rows if not (row.name == tr("Phases") and row.mark == NONE)]
+        rows.insert(1, Row(tr("Ordered structure"), said, OK, tr(STRUCTURE_WHY)))
+    widths = powder.get("fwhm_range")
+    if widths:
+        count = powder.get("fitted") or 0
+        value = trf("FWHM {low}–{high} Å⁻¹ ({count} rings)" if count > 1 else "FWHM {low} Å⁻¹ (1 ring)",
+                    low=format_number(widths[0], value_only=True), high=format_number(widths[1], value_only=True),
+                    count=count)
+        rows.insert(1, Row(tr("Peak widths"), value, OK, tr(WIDTHS_TIP)))
+    return rows
 
 
 def giwaxs_rows(report: dict) -> list[Row]:

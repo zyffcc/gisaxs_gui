@@ -27,6 +27,14 @@ MIN_COVERED_DEG = 90.0
 """Azimuth the detector must cover at a ring's radius: a short arc is no ring."""
 MAX_WIDTH_PX = 25.0
 """Widest ring (FWHM, pixels) that still counts as sharp."""
+POWDER_WIDTH = 0.08
+"""Widest ring relative to its radius (FWHM / radius, ≈ Δq/q at small angles) that counts as a powder or calibrant
+ring."""
+POWDER_SEPARATION = 0.25
+"""Widest ring relative to the gap to the nearest other complete ring that counts as a powder or calibrant ring. The
+maxima of the form factor of particles of one size are also complete rings, but each is 0.32–0.40 as wide as the period
+of the oscillation; Bragg rings of crystals and ordered phases are narrower than the gaps between them (the orders √3
+and 2 of hexagonally packed cylinders are 0.27 r₁ apart)."""
 _BACKGROUND_WINDOW = 61
 _MIN_PIXELS = 8
 SHADOW_SECTOR_DEG = 45.0
@@ -47,8 +55,8 @@ SHADOWED = 0.35
 @dataclass(frozen=True)
 class RingFrame:
     rings: tuple[dict, ...]
-    """Every sharp maximum of the azimuthal mean: ``radius_px``, ``covered_deg``, ``present`` (share of the covered
-    sectors that show it), ``complete``."""
+    """Every sharp maximum of the azimuthal mean: ``radius_px``, ``fwhm_px``, ``covered_deg``, ``present`` (share of
+    the covered sectors that show it), ``complete``."""
 
     @property
     def complete_rings(self) -> int:
@@ -58,9 +66,21 @@ class RingFrame:
     def is_ring_frame(self) -> bool:
         return self.complete_rings >= MIN_RINGS
 
+    @property
+    def powder_rings(self) -> int:
+        """Complete rings narrow for their radius and for the gap to the next ring (``POWDER_WIDTH``,
+        ``POWDER_SEPARATION``): the Bragg rings of a powder or calibrant, not the maxima of a form factor."""
+        radii = [ring["radius_px"] for ring in self.rings if ring["complete"]]  # (not an arc of noise beside one)
+        count = 0
+        for ring in self.rings:
+            gap = min((abs(other - ring["radius_px"]) for other in radii if other != ring["radius_px"]), default=math.inf)
+            count += bool(ring["complete"] and ring["fwhm_px"] <= POWDER_WIDTH * ring["radius_px"]
+                          and ring["fwhm_px"] <= POWDER_SEPARATION * gap)
+        return count
+
     def to_dict(self) -> dict:
         return {"complete_rings": self.complete_rings, "is_ring_frame": self.is_ring_frame,
-                "rings": [dict(ring) for ring in self.rings]}
+                "powder_rings": self.powder_rings, "rings": [dict(ring) for ring in self.rings]}
 
 
 def _rolling_median(values: np.ndarray, window: int) -> np.ndarray:
@@ -109,7 +129,7 @@ def rings_about_beam(image: np.ndarray, valid: np.ndarray, center_x: float, cent
             right += 1
         if right - left + 1 > MAX_WIDTH_PX:
             continue
-        found.append(_ring(index, float(height), by_sector, size))
+        found.append({**_ring(index, float(height), by_sector, size), "fwhm_px": float(right - left + 1)})
     return RingFrame(tuple(found))
 
 

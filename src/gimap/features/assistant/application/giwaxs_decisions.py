@@ -39,6 +39,15 @@ REFRACTION = {
                "amount of the order of k·sin αi", "; q_y and the length scale 2π/q* of the horizontal cut barely change"),
 }
 """What refraction does to the kinematic q of each technique: (the shift, what barely changes)."""
+RING_PRESENT = 0.8
+"""Share of the directions measured in which a resolution-limited peak must stand out to be a ring, not a spike."""
+RINGS_ITEM = "spikes"
+RINGS_KEPT = "{count} resolution-limited peaks far above the background kept as rings"
+RINGS_KEPT_ONE = "1 resolution-limited peak far above the background kept as a ring"
+RINGS_KEPT_WHY = ("each stands out in at least 80 % of the directions measured, as a powder ring does; hot pixels and "
+                  "zingers lie in one place")
+
+
 UNCERTAINTIES = {
     "giwaxs": ("the ± of q, d, FWHM and sizes (the peak fits) come from {model}; "
                "the ± of a peak fit whose reduced χ² is above 1 are multiplied by √χ²_r (a fit above χ²_r = 10 is "
@@ -51,6 +60,9 @@ UNCERTAINTIES = {
                "and the model; the geometry (beam centre, distance, αi) and refraction are not included"),
     "transmission": ("the ± of R_g, p, the characteristic length and the invariant come from fits to the full-ring "
                      "I(q), whose σ come from {model}; the geometry (beam centre, distance) is not included"),
+    "powder": ("the ± of q, d, FWHM and sizes (the peak fits to the full-ring I(q)) come from {model}; the ± of a "
+               "peak fit whose reduced χ² is above 1 are multiplied by √χ²_r; the geometry (beam centre, distance) is "
+               "not included"),
 }
 """Which ± a report gives and what they leave out, by technique (``{model}``: the frame's error model)."""
 
@@ -194,6 +206,6 @@ def horizon_decision(rings: Iterable) -> Optional[dict]:
 
 
 __all__ = [
-    "ERROR_MODELS", "MORE_PEAKS", "flat_field_decision", "horizon_decision", "peak_cap_decision", "refraction_decision",
+    "ERROR_MODELS", "MORE_PEAKS", "RINGS_ITEM", "RINGS_KEPT", "RINGS_KEPT_ONE", "RINGS_KEPT_WHY", "RING_PRESENT", "flat_field_decision", "horizon_decision", "peak_cap_decision", "refraction_decision",
     "texture_rule_decision", "uncertainty_decision",
 ]

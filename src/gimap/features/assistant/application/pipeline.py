@@ -23,6 +23,7 @@ from typing import Callable, Optional
 
 from src.gimap.shared.geometry.header_check import incidence_evidence
 from src.gimap.shared.numbers import format_number
+from src.gimap.shared.radial_peaks import rings_not_spikes
 
 from ..domain import AT_EDGE, MAX_PEAKS, caveat, conflicting_energies, energy_from_notes, incidence_from_notes, pixel_size_from_notes
 from ..domain import reliable as is_reliable
@@ -30,6 +31,11 @@ from ..domain.notes import calibrants_in_notes
 from .gisaxs_procedure import GisaxsProcedureMixin
 from .automatic_recipe import automatic_recipe
 from .giwaxs_decisions import (
+    RING_PRESENT,
+    RINGS_ITEM,
+    RINGS_KEPT,
+    RINGS_KEPT_ONE,
+    RINGS_KEPT_WHY,
     correction_spread_decision,
     flat_field_decision,
     horizon_decision,
@@ -47,6 +53,7 @@ from .pipeline_phases import PhaseStepsMixin
 from .pipeline_progress import FrameChanged, PipelineStopped, frame_changed, same_file
 from .pipeline_report import calibration_quality, compact_report
 from .pipeline_roll import choose_frame_angles
+from .powder_procedure import PowderProcedureMixin
 from .pipeline_rows import peak_rows as _peak_rows
 from .pipeline_rows import header_values, peak_search as _peak_search
 from .pipeline_rows import ring_row as _ring_row
@@ -209,7 +216,8 @@ class _Run:
     """Why the run failed (the frame changed, the peak search broke); ``None`` otherwise."""
 
 
-class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin, TransmissionProcedureMixin):
+class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin, TransmissionProcedureMixin,
+                       PowderProcedureMixin):
     def __init__(
         self,
         catalog: ToolCatalog,
@@ -412,8 +420,11 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         known_peak_distance(self, technique)
         if technique == TRANSMISSION:
             known_incidence = self._incidence is not None or (status.get("header") or {}).get("incidence_deg") is not None
-            rings = transmission_rings(self.catalog.workbench, status, known_incidence) if why == DETECTED else None
-            self._analyse_transmission(rings)
+            rings = transmission_rings(self.catalog.workbench, status, known_incidence)
+            if rings:  # sharp complete rings are a powder or calibrant: their peaks are what it gives
+                self._analyse_powder(rings)
+            else:
+                self._analyse_transmission()
         elif technique == "gisaxs":
             self._analyse_gisaxs()
         else:
@@ -516,20 +527,9 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         flat = flat_field_decision(status)
         if flat is not None:
             self._run.decisions.append(flat)
-        cap = max(1, int(self.options.max_peaks))
-        args = {"curve": "radial"} if cap == MAX_PEAKS else {"curve": "radial", "max_peaks": cap}
-        if self._call("find_peaks", args) is None:
-            self.catalog.results.peak_searches.pop("radial", None)
-        search = self.catalog.results.peak_searches.get("radial")
-        if problem := problem_text(search_record(search)):
-            self._decide("peaks", "failed" if search is None else "skipped", problem)
-            if search is None:  # a broken calculation fails the frame (exit 1); too few points is a result (exit 0)
-                self._run.failed = problem
-                self._attention("peak search", problem, None, RETRY)
+        search = self._radial_peaks()
+        if search is None:
             return
-        capped = peak_cap_decision(search, cap)
-        if capped is not None:
-            self._run.decisions.append(capped)
         if not search.peaks:
             self._decide("peaks", "none", search.reason)
             self._assign(search)
@@ -540,10 +540,10 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         uncorrected = correction_spread_decision(status)
         if uncorrected is not None:
             self._run.decisions.append(uncorrected)
+        search = self._rings_not_spikes(search)
         self._assign(search)
         self._call("compare_sectors")
         reliable = [peak for peak in search.peaks if is_reliable(peak)]  # no caveat, not cut off at the end of the data
-        self._peak_pixels(search.peaks)
         chosen = sorted(reliable, key=lambda peak: -peak.area)[: max(0, int(self.options.rings))]
         skipped = [f"{format_number(p.q, p.q_err, value_only=True)} ({(caveat(p) or AT_EDGE).split(':')[0]})"
                    for p in search.peaks if not is_reliable(p)]
@@ -578,6 +578,25 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         self._fit_crystal_orientation()
         self._refine_cells()
 
+    def _radial_peaks(self):
+        """The peaks of the radial I(q) (``find_peaks``), at most ``max_peaks``; ``None``, said in the decisions, when
+        the search failed or had too few points."""
+        cap = max(1, int(self.options.max_peaks))
+        args = {"curve": "radial"} if cap == MAX_PEAKS else {"curve": "radial", "max_peaks": cap}
+        if self._call("find_peaks", args) is None:
+            self.catalog.results.peak_searches.pop("radial", None)
+        search = self.catalog.results.peak_searches.get("radial")
+        if problem := problem_text(search_record(search)):
+            self._decide("peaks", "failed" if search is None else "skipped", problem)
+            if search is None:  # a broken calculation fails the frame (exit 1); too few points is a result (exit 0)
+                self._run.failed = problem
+                self._attention("peak search", problem, None, RETRY)
+            return None
+        capped = peak_cap_decision(search, cap)
+        if capped is not None:
+            self._run.decisions.append(capped)
+        return search
+
     def _ring_on_screen(self, asked) -> None:
         """Leave I(χ) on the ring the person asked for, else on the strongest ring analysed (the one the report leads
         with), not on the last one fitted: Results ▸ Orientation and Batch Export start from the ring on screen."""
@@ -588,6 +607,25 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
             return  # (the last ring fitted is already on screen)
         low, high = sorted(float(value) for value in rings[index].q_window)
         self.catalog.results.status = self.catalog.workbench.set_chi_window(low, high)
+
+    def _rings_not_spikes(self, search):
+        """The pixel checks of the search's peaks (``_peak_pixels``), then the search with the spikes that run round
+        their ring taken as rings (``rings_not_spikes``), said in the decisions."""
+        self._peak_pixels(search.peaks)
+        rows = self.catalog.results.peak_pixels
+
+        def runs_round(peak) -> bool:
+            row = min(rows, key=lambda item: abs(item["q"] - peak.q), default=None)
+            return (row is not None and abs(row["q"] - peak.q) <= 0.5 * peak.fwhm
+                    and float(row.get("ring_presence") or 0.0) >= RING_PRESENT)
+
+        cleared = rings_not_spikes(search, runs_round)
+        if cleared is not search:
+            self.catalog.results.peak_searches["radial"] = cleared
+            kept = sum("spike" in before.flags and "spike" not in after.flags
+                       for before, after in zip(search.peaks, cleared.peaks))
+            self._decide(RINGS_ITEM, (RINGS_KEPT if kept > 1 else RINGS_KEPT_ONE).format(count=kept), RINGS_KEPT_WHY)
+        return cleared
 
     def _peak_pixels(self, peaks) -> None:
         """Ring coverage, gap edges and saturated pixels of every peak; saturation and edges are points to check."""
@@ -629,6 +667,7 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
             "procedure": "geometry" if self.options.stop_after_geometry else self._procedure,
             "gisaxs": self._gisaxs_report(),
             "transmission": self._transmission_report(),
+            "powder": self._powder_report(),
             "frame": self._start_path or status.get("path"),
             "measurement": status.get("measurement"),
             "frames": {"total": status.get("frames"), "first": status.get("frame"), "summed": status.get("summed_frames")},

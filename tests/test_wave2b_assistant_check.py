@@ -42,6 +42,7 @@ SOURCES = [*(ROOT / "assistant" / "domain").glob("*.py"), *(ROOT / "assistant" /
            ROOT.parent / "shared" / "fit_names.py",  # … whose sentences and names are written there
            ROOT.parent / "shared" / "orientation_notes.py",  # the measured χ coverage warning
            ROOT.parent / "shared" / "geometry" / "header_check.py",  # the header's distance against the calibration
+           ROOT.parent / "shared" / "mesophase_text.py",  # the ordered structure of a powder run's rings
            ROOT / "assistant" / "presentation" / "guided_folders.py"]  # an αi carried over from another folder
 ZH_TEST = {
     "tilted: maximum at χ ≈ ±{chi}°": "倾斜取向：极大值位于 χ ≈ ±{chi}°",

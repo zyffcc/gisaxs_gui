@@ -32,7 +32,7 @@ the end of this version before you update.
 - **Geometry and mask**: detector tilt calibration, `.poni` in and out, the distance from a known peak, αi measured
   from the frame, the beam centre from the file header, and the beam stop found in the frame.
 - **SAXS in transmission**: R_g, the Porod exponent, a characteristic length and the invariant without a model; an
-  absolute scale from a standard.
+  absolute scale from a standard; the peak table of powder rings.
 - **Records**: every export carries its source, settings and software version; a Methods paragraph for a paper comes
   from the record, and **Reproduce from Record…** repeats an analysis.
 - **Compare**: stages, odd frames and which samples or runs resemble each other, against frame or time; samples
@@ -1041,7 +1041,8 @@ the end of this version before you update.
   `<image>_calibration_rings.png`, starts in the folder of the last file saved from the window and says where the
   file went; the next export starts there too. A profile is named after the detector chosen in **Detector model**
   when the file names none, and the frame size reads rows × columns as in Analyze. Hints under the energy and the
-  pixel size keep all their lines in a narrow window.
+  pixel size keep all their lines in a narrow window. An energy, wavelength or pixel size that nothing states yet
+  reads *Required* in red, here and in Analyze's geometry dialog.
 - **Help ▸ User Manual, Physics and Methods and Third-party Notices** say that the page opened in the web browser,
   or, when no browser opened it, where the page is.
 - **The radius of a sphere with its shape given** reads *within about 23 % (9 in 10 fits of simulated cuts like
@@ -1463,9 +1464,18 @@ the end of this version before you update.
   the run asks for no αi. When the mask is empty it traces the beam stop and its holder as **Find beam stop** does and
   masks them (an unmasked stop gives a false rise or peak at the lowest q), then gives R_g, the Porod exponent, the
   characteristic length and the invariant with a report (*SAXS — R_g = …*); the command line does the same
-  (`--technique saxs` forces it) and its `summary.md` tabulates these numbers per frame. A frame of a calibrant
-  (complete sharp rings) is a point to check: its numbers describe particles. The Start page's nanostructure card
-  links to it with **SAXS…** (User Manual 5.5 and 10.7; *Physics and Methods* 6.12).
+  (`--technique saxs` forces it) and its `summary.md` tabulates these numbers per frame. The Start page's
+  nanostructure card links to it with **SAXS…** (User Manual 5.5 and 10.7; *Physics and Methods* 6.12).
+- **Powder rings in transmission give a peak table.** A transmission frame with three or more complete rings that are
+  narrow for their radius and for the gap to the next (a powder, a calibrant, an ordered mesophase) has its peaks
+  fitted on the full-ring I(q): q, d, FWHM, the range of the widths, Scherrer lower bounds, the phases given indexed,
+  and the ordered structure the rings fit with its spacing from all orders (*d = … nm from 3 orders at 1:2:3*). No
+  R_g or Porod exponent is given for such a frame, and Analyze ▸ Results says that its numbers without a model
+  describe particles, not Bragg rings. The rings of a particle form factor are too wide to count. At wide angles
+  choose **SAXS**; Auto keeps GIWAXS there (User Manual 5.4, 5.5; *Physics and Methods* 2.4, 6.13).
+- **A sharp ring is no longer taken for hot pixels.** A peak narrower than three bins and far above the background
+  is kept as a peak when it stands out in at least 80 % of the directions measured, in GIWAXS and in transmission;
+  the report says how many were kept (*Physics and Methods* 6.13, 7.4).
 - **A GISAXS radius that one cut does not determine asks for the particle shape.** When the automatic GISAXS fit gives
   a radius as *not determined* (a large radius at grazing incidence, with the composition chosen by the network), the
   points to check name it with the next step: give the particle shape and run again. The **Particle shape (GISAXS)**

@@ -1,5 +1,5 @@
-"""Run Automatic Analysis on SAXS in transmission: its steps, the beam stop it masks, its results at a glance, and the
-calibrant frame it recognises."""
+"""Run Automatic Analysis in transmission: its steps, the beam stop it masks, its results at a glance, and the powder
+rings whose peaks it fits."""
 
 SAXS_RUN_ZH = {
     # steps (pipeline_progress)
@@ -24,14 +24,71 @@ SAXS_RUN_ZH = {
         "请在 分析 ▸ 掩膜与校正 中用“多边形”画出束流挡块，然后重新运行。",
     "Find beam stop failed ({error}); I(q) at low q may hold the shadow of the beam stop.":
         "查找束流挡块失败（{error}）；低 q 处的 I(q) 可能含有束流挡块的阴影。",
-    "This frame looks like a transmission measurement of a calibrant or powder ({rings} complete rings about the beam "
-    "centre, no incidence angle): its I(q) was written, but numbers such as R_g describe particles, not the rings of a "
-    "calibrant.":
-        "这一帧看起来是标样或粉末的透射测量（围绕光束中心有 {rings} 个完整的环，没有入射角）：已写出它的 I(q)，"
-        "但 R_g 等数值描述的是颗粒，而不是标样的衍射环。",
-    "If it is a calibrant, use it in Tools ▸ Geometry Calibration. If it is a grazing-incidence frame, give αi and run "
-    "again.":
-        "如果它是标样，请在 工具 ▸ 几何标定 中使用它。如果它是掠入射帧，请给出 αi 后再运行。",
-    "the frame is a transmission frame of a calibrant or powder, not a sample of particles":
-        "这一帧是标样或粉末的透射帧，不是颗粒样品",
+    # powder rings in transmission (powder_procedure; the run's line, glance rows and table in Results)
+    "powder rings in transmission ({rings} complete sharp rings about the beam centre)":
+        "透射中的粉末环（围绕光束中心有 {rings} 个完整的锐环）",
+    "{rings} rings, each narrow for its radius and for the gap to the next, run through every direction the detector "
+    "covers, as a powder, calibrant or ordered mesophase in transmission gives: their peaks are fitted. R_g and the "
+    "other numbers without a model describe particles, not Bragg rings (Analyze ▸ Results still shows them); a "
+    "calibrant frame calibrates in Tools ▸ Geometry Calibration":
+        "有 {rings} 个环相对其半径和到相邻环的间距都很窄，在探测器覆盖的每个方向上都有，正如粉末、标样或有序介观相的透射"
+        "测量给出的那样：因此拟合了它们的峰。R_g 等不依赖模型的数值描述的是颗粒，而不是布拉格环（分析 ▸ 结果 中仍显示"
+        "它们）；标样帧请在 工具 ▸ 几何标定 中用于标定",
+    "peak widths": "峰宽",
+    "ordered structure": "有序结构",
+    "the rings without a caveat stand at the ratios of this lattice's reflections (Physics and Methods 6.12): "
+    "consistent with it, which does not prove it":
+        "无警告的环位于这种晶格反射的比值上（《物理与方法》6.12）：与它一致，但这不是证明",
+    "spikes": "尖峰",
+    "1 resolution-limited peak far above the background kept as a ring": "1 个受分辨率限制、远高于背景的峰按衍射环保留",
+    "FWHM = {low} Å⁻¹ (one fitted ring)": "FWHM = {low} Å⁻¹（拟合了一个环）",
+    "1 peak fitted on the full-ring I(q) ({flagged} with a warning).": "在整环 I(q) 上拟合了 1 个峰（{flagged} 个有警告）。",
+    "FWHM = {low} Å⁻¹ (one fitted ring), with the instrument's broadening: on a calibrant this is the instrument's "
+    "resolution.":
+        "FWHM = {low} Å⁻¹（拟合了一个环），包含仪器展宽：在标样上它就是仪器的分辨率。",
+    "FWHM {low} Å⁻¹ (1 ring)": "FWHM 为 {low} Å⁻¹（1 个环）",
+    "1 peak ({flagged} with a warning)": "1 个峰（{flagged} 个有警告）",
+    "FWHM {low} Å⁻¹": "FWHM 为 {low} Å⁻¹",
+    "{count} resolution-limited peaks far above the background kept as rings":
+        "{count} 个受分辨率限制、远高于背景的峰按衍射环保留",
+    "each stands out in at least 80 % of the directions measured, as a powder ring does; hot pixels and zingers lie in "
+    "one place":
+        "每个峰在至少 80 % 的已测方向上都高出两侧，正如粉末环那样；热像素和宇宙射线只出现在一处",
+    "FWHM = {low}–{high} Å⁻¹ across {count} fitted rings": "拟合的 {count} 个环的 FWHM = {low}–{high} Å⁻¹",
+    "the instrument's broadening is not removed: on a calibrant these widths are the instrument's resolution, and the "
+    "Scherrer lengths of a sample are lower bounds (Analyze ▸ Fit Peaks in a Window removes a given instrumental FWHM)":
+        "未扣除仪器展宽：对标样而言这些宽度就是仪器分辨率，样品的 Scherrer 长度则是下限（分析 ▸ 窗口内拟合峰 可以扣除"
+        "给定的仪器 FWHM）",
+    "{total} peaks fitted on the full-ring I(q) ({flagged} with a warning).":
+        "在整环 I(q) 上拟合了 {total} 个峰（{flagged} 个有警告）。",
+    "FWHM = {low}–{high} Å⁻¹ across {count} fitted rings, with the instrument's broadening: on a calibrant these are "
+    "the instrument's resolution.":
+        "拟合的 {count} 个环的 FWHM = {low}–{high} Å⁻¹，含仪器展宽：对标样而言这就是仪器分辨率。",
+    "{matched} of {total} peaks indexed to the phases given ({ambiguous} ambiguous).":
+        "{total} 个峰中有 {matched} 个标定到给出的物相（{ambiguous} 个有歧义）。",
+    "No phases given: name the material in Analyze ▸ Phases to index the rings.":
+        "没有给出物相：在 分析 ▸ 物相 中给出材料即可标定这些环。",
+    "No peak was found on the full-ring I(q).": "整环 I(q) 上没有找到峰。",
+    "q, FWHM in Å⁻¹, d in Å. Sizes are Scherrer lower bounds (no instrumental width subtracted). A powder in "
+    "transmission has no surface normal: no orientation is measured. Heights and areas are not corrected for solid "
+    "angle or polarisation: compare them only between peaks close in q.":
+        "q、FWHM 的单位为 Å⁻¹，d 的单位为 Å。尺寸是 Scherrer 下限（未扣除仪器宽度）。透射中的粉末没有表面法线：不测取向。"
+        "峰高和面积未做立体角和偏振校正：只在 q 相近的峰之间比较。",
+    "Powder rings": "粉末环",
+    # Analyze ▸ Results, above the numbers without a model of a frame with powder rings (model_free_panel)
+    "This frame shows {rings} complete sharp rings (a powder, calibrant or ordered mesophase): R_g and the Porod "
+    "exponent describe particles, not Bragg rings. Run Automatic Analysis fits every ring's peak; Fit Peaks in a "
+    "Window (Analyze menu) fits one.":
+        "这一帧有 {rings} 个完整的锐环（粉末、标样或有序介观相）：R_g 和 Porod 指数描述的是颗粒，而不是布拉格环。"
+        "运行自动分析会拟合每个环的峰；窗口内拟合峰（分析菜单）可拟合其中一个。",
+    "{peaks} peaks ({flagged} with a warning)": "{peaks} 个峰（{flagged} 个有警告）",
+    "FWHM {low}–{high} Å⁻¹": "FWHM 为 {low}–{high} Å⁻¹",
+    "Peak widths": "峰宽",
+    "FWHM {low}–{high} Å⁻¹ ({count} rings)": "FWHM {low}–{high} Å⁻¹（{count} 个环）",
+    "The widths include the instrument's broadening. On a calibrant they are the instrument's resolution: give it in "
+    "Analyze ▸ Fit Peaks in a Window to remove it from the widths and sizes of a sample's peaks.":
+        "宽度含仪器展宽。对标样而言它就是仪器分辨率：在 分析 ▸ 窗口内拟合峰 中给出它，即可从样品峰的宽度和尺寸中扣除。",
+    "L is a lower bound: the instrument widens every peak. Fit Peaks in a Window (Analyze menu) removes it when you "
+    "give the instrument's FWHM, which a calibrant's peaks show.":
+        "L 是下限：仪器会展宽每个峰。给出仪器的 FWHM（标样的峰就是它）后，窗口内拟合峰（分析菜单）会扣除它。",
 }

@@ -73,6 +73,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [6.10 Reference-peak corrections of a series](#610-reference-peak-corrections-of-a-series)
   - [6.11 SAXS/WAXS in transmission](#611-saxswaxs-in-transmission)
   - [6.12 Numbers of an isotropic curve without a model](#612-numbers-of-an-isotropic-curve-without-a-model)
+  - [6.13 Powder rings in transmission](#613-powder-rings-in-transmission)
 - [7. GIWAXS automatic analysis](#7-giwaxs-automatic-analysis)
   - [7.1 Input: technique, frames and the reduced curves](#71-input-technique-frames-and-the-reduced-curves)
   - [7.2 Background: SNIP on LLS-transformed data](#72-background-snip-on-lls-transformed-data)
@@ -468,7 +469,7 @@ where `W` and `H` are the numbers of columns and rows. The frame is GIWAXS when 
 
 **SAXS/WAXS in transmission.** A powder calibrant measured in transmission at a SAXS distance would be GISAXS by this rule. Analyze's Auto therefore takes a frame as transmission (mode **SAXS**, SAXS/WAXS in transmission, section 6.11) when no incidence angle is known (none set, and 0° in the geometry) and either the file name names a standard (the words `agbh`, `agbe`, `behenate`, `lab6`, `ceo2`) or the rule gives GISAXS and the frame shows three or more complete rings by the test below, or it scatters below the beam about as strongly as above it (the symmetry test below). An incidence angle above 0 always means grazing incidence. The mode can also be chosen by hand. The tests run once per frame and beam centre (`analyze/application/technique.py`).
 
-The ring test averages the valid pixels in 1-pixel rings about the beam centre and in 24 sectors of 15°. A ring is a maximum of the ring average that exceeds its 61-pixel running median by 6 robust σ and by 30 % of that median, and is at most 25 pixels wide at half height. It is complete when the detector covers at least 90° of azimuth at its radius and at least 80 % of the covered sectors show 30 % of its height above their own background. With three or more complete rings Analyze reduces the frame in transmission. The automatic analysis runs its SAXS procedure on it (§6.12), names it a transmission frame of a calibrant or powder and makes that a point to check, since R_g and the other numbers describe particles (`analyze/domain/ring_frame.py`, `assistant/application/ring_frames.py`). The public silver behenate frame has five such rings, the public GALAXI GISAXS frame none.
+The ring test averages the valid pixels in 1-pixel rings about the beam centre and in 24 sectors of 15°. A ring is a maximum of the ring average that exceeds its 61-pixel running median by 6 robust σ and by 30 % of that median, and is at most 25 pixels wide at half height. It is complete when the detector covers at least 90° of azimuth at its radius and at least 80 % of the covered sectors show 30 % of its height above their own background. With three or more complete rings Analyze reduces the frame in transmission. A complete ring is also *sharp* when its FWHM is at most 0.08 of its radius and at most 0.25 of the distance to the nearest other complete ring, as the Bragg rings of a powder, a calibrant or an ordered mesophase are (the orders √3 and 2 of hexagonally packed cylinders are 0.27 of the first ring's radius apart). The maxima of a particle form factor are not: each is 0.32–0.40 of their spacing wide, and spheres with a 0.3–3 % spread of radii give complete rings but no sharp ones. With three or more sharp complete rings and no incidence angle, the automatic analysis fits their peaks (§6.13) and gives no R_g or Porod exponent, which describe particles (`analyze/domain/ring_frame.py`, `assistant/application/ring_frames.py`). The public silver behenate frame has five complete rings, all sharp; the public GALAXI GISAXS frame none. At wide angles the rule above gives GIWAXS and Auto keeps it: a polycrystalline film at grazing incidence shows complete sharp rings too (seven on the public P08 MAPbI₃ frame). A transmission frame at wide angles is analysed in transmission when **SAXS** is chosen.
 
 The symmetry test is for a sample in transmission without sharp rings (particles in solution, a polymer), which
 scatters as strongly below the beam as above it; at grazing incidence the sample shadows everything below its
@@ -1943,6 +1944,43 @@ R_g = 4.69 nm against √(3/5) R = 4.65 nm.
 Implementation: `src/gimap/features/analyze/domain/model_free.py`, `src/gimap/features/analyze/application/model_free.py`,
 `src/gimap/features/assistant/application/transmission_procedure.py`
 
+### 6.13 Powder rings in transmission
+
+**Run Automatic Analysis** of a transmission frame without an incidence angle that shows three or more sharp complete
+rings (§2.4) fits the peaks of the full-ring curve `radial` (§6.11) as the GIWAXS analysis fits those of its I(q)
+(§7.2–7.4), after the geometry, flat-field and beam-stop steps of §6.12. A frame in transmission has no horizon, no
+surface normal and no αi: there is no refraction correction, no in-plane/out-of-plane ratio and no orientation, and
+R_g and the Porod exponent are not given (Analyze ▸ Results still shows them, with a line saying that the frame shows
+powder rings). The report gives:
+
+- q, d = 2π/q, FWHM and area of every peak, with the warnings of §7.4, and the phases given assigned (§7.10);
+- the range of the FWHM over the peaks without a caveat. No instrumental width is removed: on a calibrant these widths
+  are the instrument's resolution, which Fit Peaks in a Window removes from a sample's peaks (7.31, §7.14);
+- the Scherrer length L of each peak without a caveat (§7.8), a lower bound;
+- the ordered structure the positions of the peaks without a caveat are consistent with, by the ratio test of §6.12
+  (lamellae, hexagonally packed cylinders, BCC and FCC spheres, the double gyroid; a first reflection below
+  0.3 Å⁻¹), with d₁ from all its reflections. A position counts as known to half a bin or to twice the median fitted
+  error of the peaks, whichever is larger, so that one uncertain peak does not widen the match for all. Heights and
+  areas are not corrected for solid angle or polarisation (§6.11): compare them only between peaks close in q.
+
+A peak narrower than three bins and higher than five times its background is a *spike* (§7.4), as hot pixels and
+zingers are on I(q); a sharp ring at a short distance is one too. The valid pixels within ±FWHM/2 of each peak's
+centre (the band) and 1–2 FWHM from it (the sides) are therefore compared in 24 sectors of 15° of χ. A sector shows
+the ring when the mean of its band exceeds that of its sides by three standard errors, taken from the (unbiased)
+scatter of the side pixels; a sector with fewer than 3 band or 6 side pixels is not counted, and fewer than 4 counted sectors give
+no value. A spike (not a flat-topped box) that shows in at least 80 % of the counted sectors is kept as a peak, and
+the report says how many were kept. A hot pixel or a zinger shows in one sector. The GIWAXS analysis makes the same
+check over the sectors above the horizon.
+
+On a synthetic frame of an invented cubic powder (a = 10 Å, six rings of FWHM 0.012 Å⁻¹ between q = 0.63 and
+1.54 Å⁻¹, λ = 1 Å, 0.2 m, 172 µm pixels, Poisson noise) the six rings are 2.3 bins wide and kept as peaks; their centres
+lie within 0.003 % of the drawn ones and their FWHM is 0.0125–0.0126 Å⁻¹, the drawn width widened by the bins. On a
+synthetic lamellar frame (d = 100 Å, three orders, 2 m) the run gives d = 100.0 Å from the three orders.
+
+Implementation: `src/gimap/features/assistant/application/powder_procedure.py`,
+`src/gimap/features/assistant/application/ring_frames.py`, `src/gimap/features/analyze/domain/peak_pixels.py`,
+`src/gimap/shared/radial_peaks.py` (`rings_not_spikes`)
+
 ## 7. GIWAXS automatic analysis
 
 The automatic GIWAXS analysis takes the curves that Analyze has reduced from one frame (or a sum of frames) and
@@ -2120,7 +2158,7 @@ h_pk is in counts per pixel above the local linear background; A is in counts pe
 | weak | SNR below 5 | caveat |
 | at_edge | q_0 ± 1.5 FWHM outside the searched range | not reliable: "at the end of the data: check" |
 | resolution_limited | FWHM below 3 Δq | reported; a size is a lower bound |
-| spike | resolution-limited and h_pk above 5 × abs(b_0), the local background | caveat |
+| spike | resolution-limited and h_pk above 5 × abs(b_0), the local background; not when its ring shows in ≥ 80 % of the directions measured (§6.13) | caveat |
 | step_edges (with spike) | a flat-topped box: its 20 %→80 % rise or fall within 3 bins of the 3-bin average, half-maximum width ≥ 15 bins and ≥ 3 × its edges, top ≥ 10 σ | caveat |
 | broad | FWHM above 0.15 q_0 (a halo) | caveat; no size |
 | overlap | another peak closer than 0.75 (FWHM_1 + FWHM_2) | reported only |

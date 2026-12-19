@@ -18,6 +18,7 @@ import numpy as np
 
 from ....shared.numbers import format_number
 from ..domain import TRANSMISSION
+from ..domain.ring_frame import rings_about_beam
 from ..domain.giwaxs import q_from_two_theta
 from ....shared.mesophase_text import NEXT_STRUCTURE, structure_values
 from ....shared.model_free_words import INTENSITY_UNIT, row_words
@@ -111,10 +112,14 @@ class ModelFreeReport:
     result: ModelFree
     rows: tuple[Row, ...]
     source: dict
+    powder_rings: int = 0
+    """Complete powder rings of the frame (``domain/ring_frame``; 0 below ``POWDER_MIN_RINGS``): Bragg rings of a
+    powder, calibrant or ordered mesophase, which these numbers do not describe."""
 
     def record(self) -> dict:
         return {"kind": "model-free numbers of an isotropic SAXS curve (Physics and Methods 6.10)",
-                "source": dict(self.source), **self.result.record()}
+                "source": dict(self.source), **self.result.record(),
+                **({"powder_rings": self.powder_rings} if self.powder_rings else {})}
 
 
 def _n(value, error=None) -> str:
@@ -238,7 +243,20 @@ def model_free_report(analysis) -> Optional[ModelFreeReport]:
               "q_range_inv_A": [float(np.nanmin(data[0])), float(np.nanmax(data[0]))]}
     rows = (_guinier_row(result), _porod_row(result), _spacing_row(result),
             _invariant_row(result, intensity_unit(curve.y_label)))
-    return ModelFreeReport(result, rows, source)
+    return ModelFreeReport(result, rows, source, _powder_rings(analysis))
+
+
+POWDER_MIN_RINGS = 3
+"""Complete powder rings that make the numbers of a frame those of Bragg rings, not of particles."""
+
+
+def _powder_rings(analysis) -> int:
+    """The frame's complete powder rings about its beam centre, when there are at least ``POWDER_MIN_RINGS``."""
+    geometry, data, valid = getattr(analysis, "geometry", None), getattr(analysis, "data", None), getattr(analysis, "valid", None)
+    if geometry is None or data is None or valid is None:
+        return 0
+    found = rings_about_beam(data, valid, geometry.beam_center_x_px, geometry.beam_center_y_px)
+    return found.powder_rings if found.is_ring_frame and found.powder_rings >= POWDER_MIN_RINGS else 0
 
 
 def row_text(row: Row, translate=lambda text: text) -> str:

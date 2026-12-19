@@ -1192,7 +1192,7 @@ rot3** (pyFAI's rotations in degrees; 0 is a detector perpendicular to the beam)
   profile field alone does not recalculate the current frame.
 - The line under **Energy** says where the wavelength comes from: *Wavelength from the file header.*,
   *Wavelength from LaB6.poni.*, *Wavelength of profile “…”.* or *Wavelength entered by you.* When the file
-  states no wavelength or energy, both fields read *Required* and the line says so in orange: no value is
+  states no wavelength or energy, both fields read *Required* in red and the line says so in orange: no value is
   assumed, and **Save Profile** and **Export .poni…** wait until you type one. Values you leave unchanged
   keep their full precision. **Apply Centre** changes only the beam centre. **Export .poni…** writes a
   copy without applying the new values to the current frame.
@@ -2170,6 +2170,10 @@ whenever the frame or a setting changes. The line under the title names the file
 | **Characteristic length 2π/q*** | The length of the most prominent peak of I, ± half a bin. When the Lorentz-corrected I·q² peaks elsewhere, its peak gives the long period of layers too. Three or more peaks at the ratios of an ordered structure are its reflections: 1:2:3 … the orders of lamellae (d from all of them), 1:√3:2:√7 hexagonally packed cylinders (d₁₀ and the centre-to-centre distance), 1:√2:√3:2 BCC spheres, √3:√4:√8:√11 FCC and √6:√8:√14:√16 the double gyroid (d₁ and the cubic lattice parameter; four peaks at least). The value says *consistent with*, lists the reflections not seen, and is marked ! with the other structure when another fits as well. R_g and p *do not apply* | No peak; a peak that belongs to the shape of the particles is said to be one, not a spacing |
 | **Invariant Q** | ∫ I q² dq over the measured q only, not extrapolated, ± from counting statistics: compare it only between frames of the same set-up, thickness and corrections, with the beam-stop edge and shadows masked | Too few points |
 
+On a frame with three or more complete sharp rings (a powder, calibrant or ordered mesophase) a line above the rows
+says that R_g and the Porod exponent describe particles, not Bragg rings, and that **Run Automatic Analysis** fits
+every ring's peak (section 5.5).
+
 A number that is not determined says why, and the muted line under it says what to do next (mask the beam stop, a
 longer or shorter distance, **Send to Fitting** to fit the particles; oscillations or peaks in the high-q range leave
 no Porod exponent, and the particle fit gives the size instead). **Plots** shows the curve as a Guinier plot, on
@@ -2370,9 +2374,27 @@ holder as **Find beam stop** does (section 5.2) and masks them; a dark area larg
 masked but listed to check. It then gives the numbers without a model of section 5.4: R_g, the Porod exponent, the
 characteristic length 2π/q\* and the invariant. **Results** shows them in the panel of section 5.4, with the outcome line
 (*SAXS — R_g = 4.690 ± 0.003 nm*) and **Save Report…** under it; the report lists a row marked ! among its checks. No
-particle model is fitted: **Send to Fitting** takes the I(q) curve to fit one. A frame with complete sharp rings is
-named a calibrant or powder: its numbers describe particles, not the rings of a calibrant. **Export Curves** saves the
+particle model is fitted: **Send to Fitting** takes the I(q) curve to fit one. **Export Curves** saves the
 curves and the analysis record.
+
+**Powder rings.** A transmission frame with three or more complete rings that are sharp (narrow for their radius
+and for the gap to the next ring) is a powder, a calibrant or an ordered mesophase. The run then fits its peaks
+instead of giving R_g and the Porod exponent. The outcome line reads *Powder rings — 6 peaks (0 with a warning) ·
+FWHM 0.011–0.013 Å⁻¹*. **Results** shows these rows and the peak table, with no in-/out-of-plane column, since a
+powder in transmission has no surface normal:
+
+- **Peaks**: how many were fitted, and how many carry a warning;
+- **Peak widths**: the range of the FWHM. The widths include the instrument's broadening: on a calibrant they are
+  the instrument's resolution, which Fit Peaks in a Window (Analyze menu) removes from a sample's widths and sizes;
+- **Ordered structure**: when the rings stand at the ratios of lamellae, hexagonally packed cylinders or cubic
+  spheres, the spacing from all of them, as in section 5.4 (*d = 5.661 ± 0.004 nm from 3 orders at 1:2:3 (a lamellar stack)*);
+- **Phases**: the rings indexed to the phases given in **Phases** (section 5.9).
+
+The size L of each peak is a Scherrer lower bound. A ring narrower than three bins and far above the background,
+which looks like hot pixels to the peak search, is kept as a ring when it stands out in at least 80 % of the
+directions measured; the report says how many were kept. At small angles Auto takes such a frame for transmission by
+itself. At wide angles, choose **SAXS** in the top bar: a polycrystalline film at grazing incidence also shows complete
+rings, so Auto keeps GIWAXS there.
 
 Opening a frame updates the curves. To find GIWAXS peaks or estimate GISAXS particle sizes,
 open **Results**, review the calibration and angle shown there and select **Run Analysis**.
@@ -5888,7 +5910,8 @@ an open item of its report); `--series` takes files that hold one frame each as 
 
 - **Technique.** Each frame is run as Auto takes it once its geometry is applied: GIWAXS, GISAXS or SAXS in
   transmission; `--technique giwaxs|gisaxs|saxs` forces one. A SAXS frame without `--mask` gets its beam stop masked
-  as in the window (section 5.5), and `summary.md` gives R_g, the Porod exponent and 2π/q\* of each frame.
+  as in the window (section 5.5), and `summary.md` gives R_g, the Porod exponent and 2π/q\* of each frame; frames of
+  powder rings get the table of their peaks (section 5.5).
 - **Frames.** An argument may be a file, a pattern such as `*.tif` or a folder. A pattern the shell did not
   expand (PowerShell does not) is expanded by GIMaP, in natural order (`f2` before `f10`); a folder stands for
   every detector image in it (`.cbf`, `.tif`, `.tiff`, `.edf`, NeXus/HDF5; subfolders are not searched; the

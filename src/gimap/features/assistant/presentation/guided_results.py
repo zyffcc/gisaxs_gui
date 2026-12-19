@@ -37,7 +37,7 @@ from ..application.peak_status import comparison_problem, search_problem
 from ..application.giwaxs_summary import result_lines, review_count
 from .guided_details import PeakDetails, SolutionDetails, method_text
 from .guided_gisaxs import GisaxsResults, report_warning
-from .guided_glance import GlanceCard, ToCheck, giwaxs_rows, gisaxs_rows, short_title
+from .guided_glance import GlanceCard, ToCheck, giwaxs_rows, gisaxs_rows, powder_rows, short_title
 from .guided_inputs import applied_inputs, calibration_hint, check_angle, transmission_geometry, wavelength_warning
 from .guided_outcome import (
     GEOMETRY_DECISIONS,
@@ -56,7 +56,7 @@ from .guided_outcome import (
 from .guided_questions import candidate_prompt, candidate_summary
 from .guided_report import report_markdown
 from .peak_copy import peak_actions
-from .guided_tables import PEAK_LEGEND, SIZE_NEXT, peak_table, selected_row
+from .guided_tables import PEAK_LEGEND, SIZE_NEXT, SIZE_NEXT_TRANSMISSION, peak_table, selected_row
 from .guided_text import (
     GOOD,
     NOTE,
@@ -230,7 +230,8 @@ class GuidedResultsPanel(QWidget):
             ))
         elif report.get("ok"):
             gisaxs = report.get("procedure") == "gisaxs"
-            saxs = report.get("procedure") == "transmission"
+            powder = bool(report.get("powder"))
+            saxs = report.get("procedure") == "transmission" and not powder
             text = sentence(f"GISAXS — {short_title(report, len(points))}" if gisaxs else technique_line(report))
             if questions:
                 gap = "" if current_language() == "zh" else " "  # Chinese sentences follow each other without a space
@@ -240,7 +241,8 @@ class GuidedResultsPanel(QWidget):
             self._title(badge(text, WARN if review else GOOD, self))
             # SAXS: the panel above (Analyze's numbers without a model) has each value with its mark and range
             if report.get("procedure") != "geometry" and not saxs:
-                self.layout_.addWidget(GlanceCard(gisaxs_rows(report) if gisaxs else giwaxs_rows(report), self))
+                rows = gisaxs_rows(report) if gisaxs else powder_rows(report) if powder else giwaxs_rows(report)
+                self.layout_.addWidget(GlanceCard(rows, self))
             numbers = {row.get("name") for row in (report.get("transmission") or {}).get("rows") or ()} if saxs else ()
             shown = [item for item in points if not (search_problem(report) and item["item"] == "peak search")
                      and item["item"] not in numbers]
@@ -292,12 +294,14 @@ class GuidedResultsPanel(QWidget):
         header.addWidget(heading)
         header.addStretch(1)
         peak_actions(self, header)
-        self.peak_table = peak_table(peaks, self)  # compact: fits the narrow Results tab; tooltips say the rest
+        powder = bool(report.get("powder"))
+        # compact: fits the narrow Results tab; tooltips say the rest
+        self.peak_table = peak_table(peaks, self, orientation=not powder)
         self.peak_table.setMinimumHeight(min(360, 60 + 30 * len(peaks)))
         self.layout_.addWidget(self.peak_table)
         self.layout_.addWidget(label(tr(PEAK_LEGEND), self, role="muted"))
         if any(peak.get("size_nm") is not None for peak in peaks):
-            self.layout_.addWidget(label(tr(SIZE_NEXT), self, role="muted"))
+            self.layout_.addWidget(label(tr(SIZE_NEXT_TRANSMISSION if powder else SIZE_NEXT), self, role="muted"))
         self.peak_details = self._details_section("guidedPeakDetailsSection")
         details = PeakDetails(self._picture, self.peak_details)
         self.peak_details.add_widget(details)

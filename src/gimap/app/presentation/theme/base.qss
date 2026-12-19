@@ -542,6 +542,14 @@ QDateTimeEdit:disabled {
     border-color: @border@;
 }
 
+/* A value nothing states yet (an energy, a wavelength, a pixel size): "Required" and its frame in the danger colour. */
+QLineEdit[gimapRole="error"],
+QSpinBox[gimapRole="error"],
+QDoubleSpinBox[gimapRole="error"] {
+    color: @danger@;
+    border-color: @danger@;
+}
+
 QLineEdit[readOnly="true"] {
     background: @surface_alt@;
 }

@@ -473,10 +473,10 @@ def test_complete_rings_about_the_beam_mark_a_calibrant_frame_and_a_gisaxs_frame
         return rings_about_beam(frame.data, valid_pixels(frame.data, frame.mask), *manifest[key]["beam_center_px"])
 
     agbh, galaxi = judged("saxs_agbh_pyfai"), judged("gisaxs_galaxi")
-    assert agbh.is_ring_frame and agbh.complete_rings == 5 >= MIN_RINGS
+    assert agbh.is_ring_frame and agbh.complete_rings == 5 >= MIN_RINGS and agbh.powder_rings == 5
     radii = [ring["radius_px"] for ring in agbh.rings if ring["complete"]]
     assert np.allclose(np.diff(radii), radii[0], rtol=0.02)  # the orders of d = 58.38 Å: equally spaced
-    assert not galaxi.is_ring_frame and galaxi.complete_rings == 0
+    assert not galaxi.is_ring_frame and galaxi.complete_rings == 0 == galaxi.powder_rings
     # Rings about a wrong centre are not concentric: no calibrant frame is claimed from them.
     frame = load_detector_image(external / manifest["saxs_agbh_pyfai"]["frame"])
     off = rings_about_beam(frame.data, valid_pixels(frame.data, frame.mask), 600.0, 700.0)

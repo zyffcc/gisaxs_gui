@@ -307,12 +307,8 @@ def test_the_public_xeuss_frame_says_its_header_distance_in_the_report_and_in_th
 
 
 def test_the_run_looks_for_rings_only_without_an_incidence_angle() -> None:
-    from src.gimap.features.assistant.application.ring_frames import (
-        TRANSMISSION_ATTENTION,
-        TRANSMISSION_DECISION,
-        TRANSMISSION_WHY,
-        transmission_rings,
-    )
+    from src.gimap.features.assistant.application.powder_procedure import POWDER_DECISION, POWDER_WHY
+    from src.gimap.features.assistant.application.ring_frames import transmission_rings
     from src.gimap.features.assistant.presentation.guided_words import SENTENCES
 
     class Bench:
@@ -320,7 +316,7 @@ def test_the_run_looks_for_rings_only_without_an_incidence_angle() -> None:
 
         def ring_frame(self):
             self.asked += 1
-            return {"complete_rings": 5, "is_ring_frame": True}
+            return {"complete_rings": 5, "is_ring_frame": True, "powder_rings": 5}
 
     bench, no_angle = Bench(), {"geometry": {"incidence_deg": 0.0}}
     assert transmission_rings(bench, no_angle, False) == 5
@@ -331,17 +327,17 @@ def test_the_run_looks_for_rings_only_without_an_incidence_angle() -> None:
 
     class Few(Bench):
         def ring_frame(self):
-            return {"complete_rings": 2, "is_ring_frame": False}
+            return {"complete_rings": 2, "is_ring_frame": False, "powder_rings": 2}
 
     assert transmission_rings(Few(), no_angle, False) is None
-    for sentence in (TRANSMISSION_ATTENTION, TRANSMISSION_DECISION, TRANSMISSION_WHY):
+    for sentence in (POWDER_DECISION, POWDER_WHY):
         assert sentence in SENTENCES and _fields(ZH[sentence]) == _fields(sentence) == {"{rings}"}
 
 
 @public
 def test_the_public_agbh_frame_is_not_fitted_with_particles(tmp_path, monkeypatch) -> None:
-    """With no αi and five complete rings Auto takes it as transmission: the run says it looks like a calibrant and
-    fits no particle model."""
+    """With no αi and five complete sharp rings Auto takes it as transmission: the run fits the peaks of its powder
+    rings and no particle model."""
     import shutil
 
     from src.gimap.app.headless_assistant import open_headless_session
@@ -359,10 +355,11 @@ def test_the_public_agbh_frame_is_not_fitted_with_particles(tmp_path, monkeypatc
         session.close()
     decisions = {(item["what"], item["decision"]) for item in report["decisions"]}
     assert report["procedure"] == "transmission" and ("technique", "SAXS (transmission)") in decisions
-    assert ("technique", "a transmission frame of a calibrant or powder (5 complete rings about the beam centre)") in decisions
-    assert ("fit", "not run") in decisions and not fitted
-    assert any(item["item"] == "technique" and "not the rings of a calibrant" in item["why"]
-               for item in report["needs_attention"])
+    assert ("technique", "powder rings in transmission (5 complete sharp rings about the beam centre)") in decisions
+    assert report["powder"]["rings"] == 5 and report["transmission"] is None and not fitted
+    orders = sorted(peak["q"] for peak in report["peaks"] if not peak.get("caveat"))
+    assert sum(abs(q / orders[0] - round(q / orders[0])) < 0.01 for q in orders) >= 4  # the orders of one spacing
+    assert not any(item["item"] == "technique" for item in report["needs_attention"])
     assert not any(item["item"] == "incidence angle αi" for item in report["needs_attention"])  # no horizon to ask for
 
 

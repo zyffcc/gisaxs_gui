@@ -9,6 +9,9 @@ the beamstop edge crosses it, and whether saturated pixels lie in it.
   half the saturation level): such pixels make the height and area too small and the orientation look more
   isotropic than it is. The level is the valid range's maximum when one is set, else the full scale 2ⁿ − 1 of the
   detector's counter when the frame's highest value is one (n ≥ 12; a single frame, not a sum).
+* ``presence`` — the share of the 15° sectors of χ (those with pixels in the band and beside it) in which the band
+  q ± FWHM/2 stands ``PRESENCE_SIGMA`` standard errors above the pixels 1–2 FWHM beside it: a ring that runs round
+  (a powder) is present in nearly all of them, hot pixels or a zinger in one place in one or two.
 """
 
 from __future__ import annotations
@@ -21,6 +24,10 @@ import numpy as np
 from scipy import ndimage
 
 LOW_COVERAGE = 0.25
+PRESENCE_SECTORS = 24
+PRESENCE_SIGMA = 3.0
+PRESENCE_MIN_SECTORS = 4
+"""Sectors with pixels in the band and beside it that ``presence`` needs (fewer: ``None``)."""
 GAP_STEP = 0.20
 FULL_SCALE_BITS = range(12, 33)
 
@@ -33,6 +40,8 @@ class PeakPixels:
     saturated: int
     level: Optional[float]
     """The saturation level used (raw value); ``None`` when none is known."""
+    presence: Optional[float] = None
+    """Share of the χ sectors measured in which the peak stands out (``None``: no image or too few sectors)."""
 
     @property
     def low_coverage(self) -> bool:
@@ -41,7 +50,8 @@ class PeakPixels:
     def record(self) -> dict:
         return {"q": self.q, "ring_coverage": self.coverage, "low_ring_coverage": self.low_coverage,
                 "gap_edge": self.gap_edge,
-                "saturated_pixels": self.saturated, "saturation_level": self.level}
+                "saturated_pixels": self.saturated, "saturation_level": self.level,
+                **({} if self.presence is None else {"ring_presence": self.presence})}
 
 
 def full_scale(raw: np.ndarray) -> Optional[float]:
@@ -69,10 +79,11 @@ def saturated_mask(raw: np.ndarray, level: float) -> np.ndarray:
 
 
 def peak_pixels(q_map: np.ndarray, chi_deg: np.ndarray, inside: np.ndarray, valid: np.ndarray, centre: float,
-                fwhm: float, saturated: Optional[np.ndarray] = None, level: Optional[float] = None) -> PeakPixels:
+                fwhm: float, saturated: Optional[np.ndarray] = None, level: Optional[float] = None,
+                image: Optional[np.ndarray] = None) -> PeakPixels:
     """The pixel checks of the peak at ``centre`` (Å⁻¹) of width ``fwhm``. ``inside``: pixels that could see the ring
     (above the sample horizon, on the detector); ``valid``: those of them that count; ``saturated``: see
-    ``saturated_mask``."""
+    ``saturated_mask``; ``image``: the corrected intensities, for ``presence``."""
     half = 0.5 * max(float(fwhm), 1e-6)
     band = inside & (np.abs(q_map - centre) <= half)
     seen = np.zeros(90, dtype=bool)
@@ -90,7 +101,42 @@ def peak_pixels(q_map: np.ndarray, chi_deg: np.ndarray, inside: np.ndarray, vali
     if saturated is not None:
         count = int(np.count_nonzero(saturated & inside & (np.abs(q_map - centre) <= 2 * half)))
     return PeakPixels(float(centre), float(seen.mean()), bool(gap), count,
-                      None if level is None or not math.isfinite(level) else float(level))
+                      None if level is None or not math.isfinite(level) else float(level),
+                      None if image is None else _presence(image, q_map, chi_deg, inside & valid, centre, half))
 
 
-__all__ = ["GAP_STEP", "LOW_COVERAGE", "PeakPixels", "full_scale", "peak_pixels", "saturated_mask"]
+def _presence(image, q_map, chi_deg, usable, centre: float, half: float) -> Optional[float]:
+    """``PeakPixels.presence``: in how many χ sectors the band stands out of the pixels beside it."""
+    delta = np.abs(q_map - centre)
+    near = usable & (delta <= 4 * half)  # the band and the pixels beside it: a small part of the frame
+    delta = delta[near]
+    values = np.asarray(image, dtype=np.float64)[near]
+    finite = np.isfinite(values)
+    delta, values = delta[finite], values[finite]
+    sector = (np.floor((np.asarray(chi_deg, dtype=np.float64)[near][finite] + 180.0) / (360.0 / PRESENCE_SECTORS))
+              .astype(np.int64) % PRESENCE_SECTORS)
+
+    def means(selected):
+        index = sector[selected]
+        count = np.bincount(index, minlength=PRESENCE_SECTORS).astype(np.float64)
+        total = np.bincount(index, weights=values[selected], minlength=PRESENCE_SECTORS)
+        return count, total / np.maximum(count, 1.0), index
+
+    band = delta <= half
+    side = delta > 2 * half
+    band_n, band_mean, _ = means(band)
+    side_n, side_mean, side_index = means(side)
+    deviations = values[side] - side_mean[side_index]
+    spread = (np.bincount(side_index, weights=deviations * deviations, minlength=PRESENCE_SECTORS)
+              / np.maximum(side_n - 1.0, 1.0))  # unbiased, in two passes
+    counted = (band_n >= 3) & (side_n >= 6)
+    if np.count_nonzero(counted) < PRESENCE_MIN_SECTORS:
+        return None
+    band_n, band_mean, side_n, side_mean, spread = (array[counted] for array in (
+        band_n, band_mean, side_n, side_mean, spread))
+    error = np.sqrt(spread / band_n + spread / side_n)
+    excess = band_mean - side_mean
+    return float(np.mean(excess > PRESENCE_SIGMA * np.maximum(error, 1e-12)))
+
+
+__all__ = ["GAP_STEP", "LOW_COVERAGE", "PRESENCE_SIGMA", "PeakPixels", "full_scale", "peak_pixels", "saturated_mask"]

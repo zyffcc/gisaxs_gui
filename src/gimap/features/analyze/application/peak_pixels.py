@@ -1,5 +1,5 @@
-"""The pixel checks of the peaks of a GIWAXS frame's I(q) (``domain/peak_pixels.py``): ring coverage, a gap or
-beamstop edge across the peak, saturated pixels in it. The automatic analysis asks for them through
+"""The pixel checks of the peaks of a GIWAXS or transmission frame's I(q) (``domain/peak_pixels.py``): ring coverage,
+a gap or beamstop edge across the peak, saturated pixels in it, and in how many directions the ring stands out. The automatic analysis asks for them through
 ``AnalyzeAutomation.peak_pixel_checks``.
 
 ``saturated_bins`` says where any curve of a frame averages saturated pixels, for Fit Peaks in a Window, its batch
@@ -30,11 +30,12 @@ def saturation_level(analysis: FrameAnalysis) -> Optional[float]:
 
 
 def peak_pixel_checks(analysis: Optional[FrameAnalysis], peaks: Iterable[tuple[float, float]]) -> list[dict]:
-    """One record per ``(q, fwhm)`` in Å⁻¹ (``PeakPixels.record``); empty without a GIWAXS frame and geometry."""
+    """One record per ``(q, fwhm)`` in Å⁻¹ (``PeakPixels.record``, with ``ring_presence``); empty without a GIWAXS or
+    transmission frame and geometry."""
     peaks = [(float(q), float(fwhm)) for q, fwhm in peaks if q and fwhm and fwhm > 0]
-    if analysis is None or analysis.geometry is None or analysis.kind != GIWAXS or not peaks:
+    if analysis is None or analysis.geometry is None or analysis.kind not in (GIWAXS, TRANSMISSION) or not peaks:
         return []
-    maps = giwaxs_maps(analysis.shape, analysis.geometry)
+    maps = (transmission_maps if analysis.kind == TRANSMISSION else giwaxs_maps)(analysis.shape, analysis.geometry)
     valid = np.asarray(analysis.valid, dtype=bool)
     if analysis.filled_pixels is not None:
         valid = valid & ~analysis.filled_pixels
@@ -42,7 +43,8 @@ def peak_pixel_checks(analysis: Optional[FrameAnalysis], peaks: Iterable[tuple[f
     level = saturation_level(analysis)
     saturated = None if level is None else saturated_mask(raw, level)
     q = maps.q.astype(np.float64)
-    return [peak_pixels(q, maps.chi_deg, maps.above_horizon, valid, centre, fwhm, saturated, level).record()
+    image = np.asarray(analysis.data, dtype=np.float64)
+    return [peak_pixels(q, maps.chi_deg, maps.above_horizon, valid, centre, fwhm, saturated, level, image).record()
             for centre, fwhm in peaks]
 
 

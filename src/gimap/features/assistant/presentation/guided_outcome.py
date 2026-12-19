@@ -11,7 +11,7 @@ from ..application import found_by_search
 from ..application.peak_status import search_problem
 from .guided_gisaxs import outcome_summary, report_warning
 from .guided_inputs import check_angle, wavelength_warning
-from .guided_text import attention_title, giwaxs_summary, required, to_check
+from .guided_text import attention_title, giwaxs_summary, powder_summary, required, to_check
 from .guided_words import why_words, words
 
 GEOMETRY_DECISIONS = {
@@ -56,6 +56,8 @@ def technique_line(report: dict) -> str:
     procedure = report.get("procedure")
     if procedure == "gisaxs":
         return f"GISAXS — {outcome_summary(report)}"
+    if procedure == "transmission" and report.get("powder"):
+        return f"{tr('Powder rings')} — {powder_summary(report)}"
     if procedure == "transmission":
         return f"SAXS — {transmission_summary(report)}"
     if procedure == "geometry":

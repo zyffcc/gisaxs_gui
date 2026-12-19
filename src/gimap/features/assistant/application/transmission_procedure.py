@@ -5,7 +5,8 @@ beam as above it, or shows complete rings, or names a calibrant) has no sample h
 horizontal cut and no Yoneda band. The run reports what Analyze's Results gives for it — radius of gyration, Porod
 exponent, characteristic length, invariant — each with its status; a value to look at becomes a point to check with
 its next step. No particle model is fitted here: Predict parameters is trained on GISAXS cuts, and Send to Fitting
-takes the I(q) curve for a model fit. A frame of complete sharp rings is said to look like a calibrant."""
+takes the I(q) curve for a model fit. A frame of powder rings found by Auto is fitted peak by peak instead
+(``powder_procedure``)."""
 
 from __future__ import annotations
 
@@ -15,8 +16,6 @@ from typing import Optional
 from .giwaxs_decisions import correction_spread_decision, flat_field_decision, uncertainty_decision
 from .pipeline_geometry import INCIDENCE_ITEM
 from .pipeline_progress import FrameChanged, PipelineStopped
-from .ring_frames import (NO_FIT, TRANSMISSION_ATTENTION, TRANSMISSION_DECISION, TRANSMISSION_HINT, TRANSMISSION_ITEM,
-                          TRANSMISSION_WHY)
 
 TRANSMISSION = "transmission"
 INCIDENCE_NOT_USED = "not used in transmission"
@@ -46,7 +45,7 @@ class TransmissionProcedureMixin:
 
     _model_free: Optional[dict] = None
 
-    def _analyse_transmission(self, rings: Optional[int]) -> None:
+    def _analyse_transmission(self) -> None:
         self._run.attention = [item for item in self._run.attention if item.get("item") != INCIDENCE_ITEM]
         self._decide("incidence angle", INCIDENCE_NOT_USED, INCIDENCE_NOT_USED_WHY)
         status = self.catalog.results.status or {}
@@ -56,21 +55,14 @@ class TransmissionProcedureMixin:
         uncorrected = correction_spread_decision(status)
         if uncorrected is not None:
             self._run.decisions.append(uncorrected)
-        if rings:
-            self._decide(TRANSMISSION_ITEM, TRANSMISSION_DECISION.format(rings=rings), TRANSMISSION_WHY.format(rings=rings))
-            self._attention(TRANSMISSION_ITEM, TRANSMISSION_ATTENTION.format(rings=rings), "technique", TRANSMISSION_HINT)
         self._mask_beam_stop()
         found = self._call("model_free")
         if found is None:
-            if rings:
-                self._decide("fit", "not run", NO_FIT)
             return
         self._model_free = found
         rows = found.get("rows") or []
         if not rows:
             self._decide(NUMBERS_ITEM, NO_NUMBERS.format(why=found.get("why", "")), "Analyze ▸ Results gives none")
-            if rings:
-                self._decide("fit", "not run", NO_FIT)
             return
         self._run.decisions.append(uncertainty_decision(status.get("error_model"), TRANSMISSION,
                                                         corrections=status.get("corrections")))
@@ -81,7 +73,7 @@ class TransmissionProcedureMixin:
                     self._run.attention[-1]["parts"] = row["parts"]
             else:
                 self._decide(row["name"], row["text"], row.get("tip") or row.get("next") or MARKS.get(row.get("mark"), ""))
-        self._decide("fit", "not run", NO_FIT if rings else FIT_NOT_RUN)
+        self._decide("fit", "not run", FIT_NOT_RUN)
 
     def _mask_beam_stop(self) -> None:
         """Exclude the beam stop's shadow when the user mask is empty (``AnalysisWorkbench.mask_beam_stop``): a step of

@@ -38,6 +38,10 @@ PLOTS = (("guinier", "Guinier: ln I against q²"), ("loglog", "log I against log
          ("porod", "Porod: I·q⁴ against q"))
 """The views of Plots. Porod: flat where I falls as q⁻⁴ (sharp interfaces); a flat background makes it rise as q⁴."""
 GISAXS = "gisaxs"
+POWDER_NOTE = ("This frame shows {rings} complete sharp rings (a powder, calibrant or ordered mesophase): R_g and the "
+               "Porod exponent describe particles, not Bragg rings. Run Automatic Analysis fits every ring's peak; Fit "
+               "Peaks in a Window (Analyze menu) fits one.")
+"""Above the rows of a transmission frame with powder rings (``ModelFreeReport.powder_rings``)."""
 LINKS = {"critical_angle": "show_film_critical_angle"}
 """A row's ``action`` and the Analyze page's method that opens its control."""
 GISAXS_TITLE = "Without a model: the cuts of the GISAXS frame"
@@ -76,6 +80,12 @@ class ModelFreePanel(QFrame):
         self.source_label.setProperty("gimapRole", "muted")
         self.source_label.setWordWrap(True)
         layout.addWidget(self.source_label)
+        self.powder_label = QLabel("", self)  # Bragg rings: what these numbers do not describe, and the next step
+        self.powder_label.setObjectName("analyzeModelFreePowder")
+        self.powder_label.setProperty("gimapRole", "info")
+        self.powder_label.setWordWrap(True)
+        self.powder_label.hide()
+        layout.addWidget(self.powder_label)
         self.grid = QGridLayout()  # per row: mark | name, then under the name the value and what to do next
         self.grid.setHorizontalSpacing(8)
         self.grid.setVerticalSpacing(2)
@@ -158,6 +168,9 @@ class ModelFreePanel(QFrame):
         report = self.report
         if report is None:
             return
+        rings = 0 if gisaxs else int(getattr(report, "powder_rings", 0) or 0)
+        self.powder_label.setText(trf(POWDER_NOTE, rings=rings) if rings else "")
+        self.powder_label.setVisible(bool(rings))
         source = report.source
         if gisaxs:
             columns, rows = source.get("vertical_columns") or (), source.get("horizontal_rows") or ()

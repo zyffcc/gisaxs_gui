@@ -18,6 +18,7 @@ from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, current_language, 
 
 from ..application import conflicting_energies, energy_from_notes, incidence_from_notes, pixel_size_from_notes
 from ..application.giwaxs_summary import review_count
+from src.gimap.shared.numbers import format_number
 from ..application.peak_status import EMPTY, no_detection, search_problem
 from ..application.operations import HALVES_NAMES, halves_label
 from .guided_tables import (  # named here as before (``__all__``)
@@ -255,6 +256,23 @@ def giwaxs_summary(report: dict) -> str:
     peaks, rings = report.get("peaks") or [], report.get("rings") or []
     return trf("{peaks} peaks ({flagged} with a warning) · {rings} rings analysed",
                peaks=len(peaks), flagged=review_count(peaks), rings=len(rings))
+
+
+def powder_summary(report: dict) -> str:
+    """``9 peaks (0 with a warning) · FWHM 0.011–0.014 Å⁻¹``: the headline of a powder run."""
+    if problem := search_problem(report, tr):
+        return problem
+    peaks = report.get("peaks") or []
+    if no_detection(report) or not peaks:
+        return tr(EMPTY)
+    text = trf("{peaks} peaks ({flagged} with a warning)" if len(peaks) > 1 else "1 peak ({flagged} with a warning)",
+               peaks=len(peaks), flagged=review_count(peaks))
+    powder = report.get("powder") or {}
+    widths = powder.get("fwhm_range")
+    if widths:
+        text += " · " + trf("FWHM {low}–{high} Å⁻¹" if (powder.get("fitted") or 0) > 1 else "FWHM {low} Å⁻¹",
+                            low=format_number(widths[0], value_only=True), high=format_number(widths[1], value_only=True))
+    return text
 
 
 def run_status(report: dict, questions: int) -> str:

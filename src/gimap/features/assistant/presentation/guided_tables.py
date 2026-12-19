@@ -70,6 +70,8 @@ PEAK_LEGEND = "q, FWHM in Å⁻¹ · d in Å · L in nm (Scherrer, a lower bound
 that a cell's tooltip has its whole sentence and the saved report the full table: the Peaks title's tooltip)."""
 SIZE_NEXT = ("L is a lower bound: the instrument and the beam footprint widen every peak. Fit Peaks in a Window "
              "(Analyze menu) removes both when you give the instrument's FWHM, the beam height and the sample length.")
+SIZE_NEXT_TRANSMISSION = ("L is a lower bound: the instrument widens every peak. Fit Peaks in a Window (Analyze menu) "
+                          "removes it when you give the instrument's FWHM, which a calibrant's peaks show.")
 """Under the peak table: what L leaves out, and where the crystallite size is measured without it."""
 EDGE_VERDICT = "at the end of the data: check"
 EDGE_NOTE = ("The peak lies within 1.5 widths of the end of the measured q range: its shape and position may be "
@@ -425,11 +427,15 @@ def table(headers, rows, parent: QWidget, name: str, *, numbers=(), row_numbers:
     return widget
 
 
-def peak_table(peaks: list[dict], parent: QWidget, name: str = "guidedPeakTable") -> QTableWidget:
+def peak_table(peaks: list[dict], parent: QWidget, name: str = "guidedPeakTable", *,
+               orientation: bool = True) -> QTableWidget:
     """The compact peak table (``peak_cells``): one row at a time, since Fit details follow the selected peak. With
-    phases given, the phase, hkl and Δq of each peak follow FWHM (``ASSIGNMENT_COLUMNS``)."""
+    phases given, the phase, hkl and Δq of each peak follow FWHM (``ASSIGNMENT_COLUMNS``). ``orientation``: with the
+    in-/out-of-plane column (not for a powder in transmission, which has no surface normal)."""
     headers, cells = peak_headers(), peak_cells(peaks)
     copy_headers, numbers = [full for full, _tip in PEAK_COLUMNS], PEAK_NUMBERS
+    if not orientation:  # the last column
+        headers, cells, copy_headers = headers[:-1], [row[:-1] for row in cells], copy_headers[:-1]
     if assigned(peaks):
         extra = [(short, f"{tr(full)}\n{tr(tip)}") for short, (full, tip) in zip(ASSIGNMENT_HEADERS, ASSIGNMENT_COLUMNS)]
         headers = headers[:3] + extra + headers[3:]
@@ -456,7 +462,7 @@ def selected_row(view: Optional[QTableWidget]) -> int:
 
 __all__ = [
     "ASSIGNMENT_COLUMNS", "ASSIGNMENT_HEADERS", "assigned", "assignment_cells", "EDGE_NOTE", "EDGE_VERDICT", "LastColumnFill", "ORIENTATION_WORDS", "PEAK_COLUMNS", "PEAK_HEADERS", "PEAK_LEGEND",
-    "PEAK_NUMBERS", "ROLE", "TRUST_WORDS", "compact_orientation", "compact_trust", "coverage_notes", "listed",
+    "PEAK_NUMBERS", "ROLE", "SIZE_NEXT", "SIZE_NEXT_TRANSMISSION", "TRUST_WORDS", "compact_orientation", "compact_trust", "coverage_notes", "listed",
     "peak_cells", "peak_headers", "peak_rows", "peak_table", "ring_summary", "selected_row", "short_orientation",
     "table", "trust",
 ]

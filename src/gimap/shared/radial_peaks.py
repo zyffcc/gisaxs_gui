@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field, replace
-from typing import Optional
+from typing import Callable, Optional
 
 import numpy as np
 
@@ -572,5 +572,20 @@ def find_peaks(
     )
 
 
+def rings_not_spikes(search: PeakSearch, runs_round: Callable[[Peak], bool]) -> PeakSearch:
+    """``search`` without the ``spike`` flag on the resolution-limited peaks that ``runs_round`` finds present all
+    round their ring (a powder or calibrant at a short distance gives rings narrower than three bins, far above the
+    background; hot pixels and zingers lie in one place), with its series hints from the peaks it then relies on. A
+    box (``step_edges``) stays a spike."""
+    peaks = tuple(
+        replace(peak, flags=tuple(flag for flag in peak.flags if flag != "spike"))
+        if "spike" in peak.flags and "step_edges" not in peak.flags and runs_round(peak) else peak
+        for peak in search.peaks
+    )
+    if peaks == search.peaks:
+        return search
+    return replace(search, peaks=peaks, series=_series_hints([peak.q for peak in peaks if reliable(peak)]))
+
+
 __all__ = ["AT_EDGE", "BROAD_RELATIVE_WIDTH", "DEFAULT_BACKGROUND_WINDOW", "GAUSS_AREA", "GROUP_MAX", "GROUP_SPACING", "GROUP_WIDTH_CHANGE",
-           "MAX_PEAKS", "POOR_FIT_CHI2", "Peak", "PeakSearch", "caveat", "find_peaks", "reliable"]
+           "MAX_PEAKS", "POOR_FIT_CHI2", "Peak", "PeakSearch", "caveat", "find_peaks", "reliable", "rings_not_spikes"]

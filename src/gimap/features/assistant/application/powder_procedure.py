@@ -1,0 +1,175 @@
+"""Powder rings in transmission: the peak table of a frame of sharp complete rings (Physics and Methods 6.13).
+
+A frame analysed in transmission (SAXS chosen in Analyze, or Auto) without an incidence angle that shows at least three
+complete rings, each narrow for its radius and for the gap to the next ring (``analyze/domain/ring_frame.py``), is a
+diffraction pattern of a powder, calibrant or ordered mesophase:
+its peaks are fitted on the full-ring I(q) as GIWAXS fits them and given as q, d, FWHM and a Scherrer lower bound,
+with the phases given assigned. There is no sample horizon and no surface normal, so there is no αi, refraction,
+sector ratio or orientation. The numbers that need no particle model (R_g, Porod exponent) describe particles, not
+Bragg rings, and are not given (Analyze ▸ Results still shows them)."""
+
+from __future__ import annotations
+
+import math
+import statistics
+from typing import Optional
+
+from src.gimap.shared.mesophase import structure
+from src.gimap.shared.mesophase_text import SEPARATOR, fill, structure_values
+from src.gimap.shared.numbers import format_number
+
+from ..domain import reliable as is_reliable
+from .giwaxs_decisions import correction_spread_decision, flat_field_decision, uncertainty_decision
+from .giwaxs_summary import review_count
+from .peak_status import MORE_DATA, RETRY, no_detection, search_problem
+from .pipeline_geometry import INCIDENCE_ITEM
+from .ring_frames import TRANSMISSION_ITEM
+from .transmission_procedure import INCIDENCE_NOT_USED, INCIDENCE_NOT_USED_WHY
+
+POWDER = "powder"
+"""The uncertainty wording of a powder run (``giwaxs_decisions.UNCERTAINTIES``)."""
+POWDER_DECISION = "powder rings in transmission ({rings} complete sharp rings about the beam centre)"
+POWDER_WHY = (
+    "{rings} rings, each narrow for its radius and for the gap to the next, run through every direction the detector "
+    "covers, as a powder, calibrant or ordered mesophase in transmission gives: their peaks are fitted. R_g and the "
+    "other numbers without a model describe particles, not Bragg rings (Analyze ▸ Results still shows them); a "
+    "calibrant frame calibrates in Tools ▸ Geometry Calibration"
+)
+STRUCTURE_ITEM = "ordered structure"
+STRUCTURE_WHY = ("the rings without a caveat stand at the ratios of this lattice's reflections (Physics and Methods "
+                 "6.12): consistent with it, which does not prove it")
+WIDTHS_ITEM = "peak widths"
+WIDTHS_DECISION = "FWHM = {low}–{high} Å⁻¹ across {count} fitted rings"
+WIDTHS_DECISION_ONE = "FWHM = {low} Å⁻¹ (one fitted ring)"
+WIDTHS_WHY = (
+    "the instrument's broadening is not removed: on a calibrant these widths are the instrument's resolution, and "
+    "the Scherrer lengths of a sample are lower bounds (Analyze ▸ Fit Peaks in a Window removes a given "
+    "instrumental FWHM)"
+)
+
+
+class PowderProcedureMixin:
+    """Needs ``catalog``, ``options``, ``_call``, ``_decide``, ``_attention``, ``_run``, ``_radial_peaks``,
+    ``_assign``, ``_phases_given``, ``_rings_not_spikes`` and ``_mask_beam_stop`` (``StandardPipeline``)."""
+
+    _powder: Optional[dict] = None
+
+    def _analyse_powder(self, rings: int) -> None:
+        self._run.attention = [item for item in self._run.attention if item.get("item") != INCIDENCE_ITEM]
+        self._decide("incidence angle", INCIDENCE_NOT_USED, INCIDENCE_NOT_USED_WHY)
+        self._decide(TRANSMISSION_ITEM, POWDER_DECISION.format(rings=rings), POWDER_WHY.format(rings=rings))
+        self._powder = {"rings": int(rings)}
+        status = self.catalog.results.status or {}
+        for decision in (flat_field_decision(status), correction_spread_decision(status)):
+            if decision is not None:
+                self._run.decisions.append(decision)
+        self._phases_given()
+        self._mask_beam_stop()
+        search = self._radial_peaks()
+        if search is None:
+            return
+        if not search.peaks:
+            self._decide("peaks", "none", search.reason)
+            return
+        status = self.catalog.results.status or {}
+        self._run.decisions.append(uncertainty_decision(status.get("error_model"), POWDER,
+                                                        corrections=status.get("corrections")))
+        search = self._rings_not_spikes(search)
+        self._assign(search)
+        reliable = sorted((peak for peak in search.peaks if is_reliable(peak)), key=lambda peak: peak.q)
+        for peak in reliable:
+            self._call("crystallite_size", {"q_center": float(peak.q)})
+        self._structure(reliable, search.step)
+        if reliable:
+            low, high = min(peak.fwhm for peak in reliable), max(peak.fwhm for peak in reliable)
+            self._powder.update({"fwhm_range": [float(low), float(high)], "fitted": len(reliable)})
+            template = WIDTHS_DECISION if len(reliable) > 1 else WIDTHS_DECISION_ONE
+            self._decide(WIDTHS_ITEM, template.format(
+                low=format_number(low, value_only=True), high=format_number(high, value_only=True), count=len(reliable)),
+                WIDTHS_WHY)
+
+    def _structure(self, reliable, step: float) -> None:
+        """The ordered structure (lamellae, cylinders, cubic spheres) the rings are consistent with, at mesoscale q
+        (``shared/mesophase``): its spacing from all its orders, as the numbers without a model give it. A position
+        is known to half a bin or twice the median fitted error, whichever is larger: one uncertain peak does not
+        widen the match for all."""
+        errors = [peak.q_err for peak in reliable if math.isfinite(peak.q_err)]
+        delta = max(0.5 * float(step or 0.0), 2.0 * float(statistics.median(errors)) if errors else 0.0)
+        found = structure([peak.q for peak in reliable], delta, [peak.height for peak in reliable])
+        if not found.ok:
+            return
+        template, values, notes = structure_values(found)
+        self._powder["structure"] = {"record": found.record(), "template": template, "values": values,
+                                     "notes": [[note, note_values] for note, note_values in notes]}
+        self._decide(STRUCTURE_ITEM, structure_said(self._powder), STRUCTURE_WHY)
+
+    def _powder_report(self) -> Optional[dict]:
+        """``rings`` (complete sharp rings), ``fwhm_range`` and ``fitted`` (reliable peaks) of a powder run."""
+        return self._powder
+
+
+PEAKS_LINE = "{total} peaks fitted on the full-ring I(q) ({flagged} with a warning)."
+PEAKS_LINE_ONE = "1 peak fitted on the full-ring I(q) ({flagged} with a warning)."
+WIDTHS_LINE = ("FWHM = {low}–{high} Å⁻¹ across {count} fitted rings, with the instrument's broadening: on a "
+               "calibrant these are the instrument's resolution.")
+WIDTHS_LINE_ONE = ("FWHM = {low} Å⁻¹ (one fitted ring), with the instrument's broadening: on a calibrant this is the "
+                   "instrument's resolution.")
+INDEXED_LINE = "{matched} of {total} peaks indexed to the phases given ({ambiguous} ambiguous)."
+NOT_INDEXED = "No phase matched the measured peaks."
+NO_PHASES = "No phases given: name the material in Analyze ▸ Phases to index the rings."
+NO_PEAKS = "No peak was found on the full-ring I(q)."
+POWDER_FOOTER = ("q, FWHM in Å⁻¹, d in Å. Sizes are Scherrer lower bounds (no instrumental width subtracted). A powder "
+                 "in transmission has no surface normal: no orientation is measured. Heights and areas are not "
+                 "corrected for solid angle or polarisation: compare them only between peaks close in q.")
+
+
+def structure_said(powder: dict, word=str) -> str:
+    """The ordered structure of a powder run in words (``""`` when none was named)."""
+    found = (powder or {}).get("structure") or {}
+    if not found:
+        return ""
+    return word(SEPARATOR).join([fill(found["template"], found["values"], word),
+                                 *(fill(note, values, word) for note, values in found.get("notes") or ())])
+
+
+def is_powder(report: dict) -> bool:
+    """A transmission run that fitted the peaks of powder rings (``_analyse_powder``)."""
+    return report.get("procedure") == "transmission" and bool(report.get("powder"))
+
+
+def powder_lines(report: dict, word=str) -> list[str]:
+    """The result summary of a powder run: its peaks, their widths and the phases they were indexed to."""
+    peaks = report.get("peaks") or []
+    if problem := search_problem(report, word):
+        return [problem, word(RETRY if report["peak_search"]["status"] == "failed" else MORE_DATA)]
+    if no_detection(report) or not peaks:
+        return [word(NO_PEAKS)]
+    lines = [word(PEAKS_LINE if len(peaks) > 1 else PEAKS_LINE_ONE).format(total=len(peaks), flagged=review_count(peaks))]
+    powder = report.get("powder") or {}
+    if powder.get("fwhm_range"):
+        low, high = powder["fwhm_range"]
+        widths = WIDTHS_LINE if (powder.get("fitted") or 0) > 1 else WIDTHS_LINE_ONE
+        lines.append(word(widths).format(low=format_number(low, value_only=True),
+                                              high=format_number(high, value_only=True), count=powder.get("fitted")))
+    if said := structure_said(powder, word):
+        lines.append(said)
+    matched = [peak for peak in peaks if peak.get("phase")]
+    if matched:
+        ambiguous = sum(bool(peak.get("ambiguous") or peak.get("alternatives")) for peak in matched)
+        lines.append(word(INDEXED_LINE).format(matched=len(matched), total=len(peaks), ambiguous=ambiguous))
+        for name in dict.fromkeys(peak["phase"] for peak in matched):
+            lines.append(f"{name} — " + "; ".join(
+                f"{peak.get('hkl') or '?'} {format_number(peak['q'], value_only=True)} Å⁻¹"
+                for peak in matched if peak["phase"] == name))
+    elif report.get("phase_assignment"):
+        lines.append(word(NOT_INDEXED))
+    elif not said:  # a mesophase named by its ratios needs no crystal phase
+        lines.append(word(NO_PHASES))
+    return lines
+
+
+__all__ = ["INDEXED_LINE", "NOT_INDEXED", "NO_PEAKS", "NO_PHASES", "PEAKS_LINE", "PEAKS_LINE_ONE", "POWDER",
+           "POWDER_FOOTER", "WIDTHS_DECISION_ONE", "WIDTHS_LINE", "WIDTHS_LINE_ONE",
+           "STRUCTURE_ITEM", "STRUCTURE_WHY", "is_powder", "powder_lines",
+           "structure_said", "POWDER_DECISION", "POWDER_WHY", "PowderProcedureMixin", "WIDTHS_DECISION", "WIDTHS_ITEM",
+           "WIDTHS_WHY"]
