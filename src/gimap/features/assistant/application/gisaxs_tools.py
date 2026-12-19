@@ -11,11 +11,12 @@ import math
 from typing import Optional
 
 from src.gimap.shared import fit_names
+from src.gimap.shared.cut_spacing import SPACING_MIN_POINTS, cut_spacing
 from src.gimap.shared.signed_cut import prepare_cut
 
 from src.gimap.shared.mesophase_text import structure_text
 
-from ..domain import Profile, choose_halves, find_peaks, ordered_structure, spacing_from_peaks
+from ..domain import choose_halves
 from ..domain.substrate_optics import substrate_record
 from .report_numbers import gisaxs_chi2
 from .gisaxs_choice import bounds_text, chance, probability, rivals, sizes
@@ -29,10 +30,6 @@ a few pixels, so such a distance is the mark of a calibration that is not this f
 symmetric about the beam). The run says so and keeps the calibrated centre. The tool called without a bound moves
 the centre whatever the distance, as before."""
 TOP_SOLUTIONS = 3
-SPACING_MIN_POINTS = 10
-"""A side maximum closer to qy = 0 than this many bins belongs to the central (Yoneda / beam-stop) peak."""
-SPACING_WINDOW = 0.02
-"""Background window of the GISAXS peak search (Å⁻¹): a small-angle curve spans only a few 0.1 Å⁻¹."""
 AT_BOUND_FLAG = " stopped at a bound of its range"
 """The end of the fit's warning for a value at a bound: ``at_bounds`` names a non-linear one more exactly (which
 bound), the report names a linear term at 0 itself (``gisaxs_choice.zero_terms``)."""
@@ -278,24 +275,25 @@ class GisaxsToolsMixin:
 
     def _tool_in_plane_spacing(self, side: Optional[str] = None, min_points: int = SPACING_MIN_POINTS,
                                background_window: Optional[float] = None) -> ToolOutcome:
-        side, prepared = self._fit_input(side)
-        x, y, note = prepared.q, prepared.intensity, prepared.note
-        _, sigma = prepared.errors_or_estimate()
-        search = find_peaks(Profile.of(x, y, sigma), background_window=background_window or SPACING_WINDOW)
-        q_min = max(1, int(min_points)) * float(search.step or 0.0)
-        spacing = spacing_from_peaks(search.peaks, q_min=q_min)
+        curve = self._horizontal()
+        if side is None:
+            choice = self.results.gisaxs.get("halves") or choose_halves(curve.x, curve.y, curve.pixels)
+            side = choice.fit_side
+        found = cut_spacing(curve.x, curve.y, curve.sigma, curve.pixels, side, min_points=min_points,
+                            background_window=background_window)  # as Analyze's numbers without a model read it
+        spacing, note = found.spacing, found.note
         record = None if spacing is None else {
             "q": spacing.q, "distance_nm": spacing.distance_nm, "snr": spacing.snr, "kind": spacing.kind,
         }
         self.results.gisaxs["spacing"] = record
-        ordered = ordered_structure(search.peaks, q_min=q_min, step=float(search.step or 0.0))
+        ordered = found.structure
         ordered = None if ordered is None else {  # the other structures with the reflections they would add
             **ordered.record(), "also": [list(pair) for pair in ordered.also], "text": structure_text(ordered)}
         self.results.gisaxs["structure"] = ordered
         data = {
             "side": side, "curve": note, "spacing": record, "structure": ordered,
             "peaks": [{"q": peak.q, "d_nm": peak.d / 10.0, "fwhm": peak.fwhm, "snr": peak.snr, "flags": peak.flags}
-                      for peak in search.peaks],
+                      for peak in found.peaks],
         }
         if spacing is None:
             return self._ok(data, "no side maximum or shoulder away from qy = 0")

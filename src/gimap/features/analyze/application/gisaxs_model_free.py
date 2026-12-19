@@ -1,0 +1,292 @@
+"""Use case: the numbers of a GISAXS frame's cuts that need no particle model (Physics and Methods 8.8).
+
+Three rows, each a name, a mark, the value, and for a value that is missing or needs a look the reason and what to do
+next (the ``Row`` of ``model_free``):
+
+- **Thickness or height d⊥** from evenly spaced fringes along the vertical cut (``domain/film_fringes``): one value
+  with the film's critical angle (Corrections ▸ Refraction in the film, αc), a range without it;
+- **In-plane length 2π/q*** of the horizontal cut, read as Run Automatic Analysis reads it (``shared/cut_spacing``);
+- **Yoneda band**: its exit angle, read as the critical angle αc and the electron density only when αi was measured on
+  the frame from the specular reflection or the sample horizon (an αi taken from the band itself would make αc
+  circular).
+
+Every text is an English template; the interface translates it and fills its values (``trf``).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+
+from ....shared.cut_spacing import CutSpacing, cut_spacing
+from ....shared.mesophase_text import NEXT_STRUCTURE, structure_values
+from ....shared.numbers import format_number
+from ....shared.refraction_notes import assumed_critical
+from ..domain import GISAXS
+from ..domain.film_fringes import FEW_FRINGES, IRREGULAR, NO_FRINGES, TOO_FEW_POINTS, Fringes, film_fringes
+from ..domain.gisaxs import exit_angle_deg_at_row
+from .model_free import CHECK, NONE, OK, PARTIAL, Row, row_text
+
+ELECTRON_RADIUS_A = 2.8179403262e-5
+"""Classical electron radius r_e in Å."""
+INDEPENDENT = ("specular", "horizon")
+"""Features of the frame that give αi without the critical angle."""
+
+THICKNESS = "Thickness or height d⊥"
+IN_PLANE = "In-plane length 2π/q*"
+YONEDA = "Yoneda band"
+
+THICKNESS_VALUE = "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°)"
+THICKNESS_RANGE = ("{lower}–{upper} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°): between "
+                   "αc = {critical}° and 0 for the film")
+THICKNESS_TIP = ("Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥ (αi fixed, so the period "
+                 "holds d⊥ once). A film whose interfaces are correlated and a layer of objects of one height both give "
+                 "such fringes. αc = {critical}°; the Fourier transform of the fringes gives {fourier} nm.")
+RANGE_TIP = ("Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥. Without the film's αc, d⊥ "
+             "is fitted at αc = 0 (the upper end) and at {critical}° (the lower end: {why}).")
+WHY_YONEDA = "the exit angle of the Yoneda band"
+WHY_COMMON = "the largest critical angle of common films at this wavelength"
+NOT_DETERMINED = "not determined: {reason}"
+NO_FRINGES_VALUE = "none: {reason}"
+NEEDS_INCIDENCE = "the exit angles need αi"
+NO_VERTICAL = "the vertical cut has no points"
+
+IN_PLANE_VALUE = "{d} nm at the maximum of the horizontal cut (|qy| = {q} Å⁻¹)"
+SHOULDER_VALUE = "{d} nm at a shoulder of the horizontal cut (|qy| = {q} Å⁻¹), no resolved peak"
+IN_PLANE_TIP = ("2π/q* of the strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a "
+                "length scale, not necessarily the distance between particles. A form factor or the tail of the beam "
+                "makes maxima and shoulders too; a model fit gives the distance.")
+NO_SPACING = "none: no maximum or shoulder of the horizontal cut away from qy = 0"
+
+CRITICAL_VALUE = ("αc = {critical}° (apparent), electron density {rho} e⁻/Å³: the brightest Yoneda band, of the film "
+                  "or the substrate")
+CRITICAL_TIP = ("The Yoneda band lies where the exit angle equals the critical angle of the layer that makes it: "
+                "αc = √(2δ), ρe = π sin²αc / (r_e λ²). Absorption moves the maximum slightly below αc, the angular "
+                "resolution slightly above. "
+                "αi = {incidence}° was measured on the frame from the specular reflection or the sample horizon.")
+EXIT_VALUE = "at αf = {angle}° (exit angle)"
+EXIT_TIP = ("The exit angle of the brightest diffuse row between the horizon and αf = 1.5°, at the critical angle of the "
+            "film or the substrate. αi = {incidence}° as set, not measured on the frame.")
+EXIT_TIP_BAND = ("The exit angle of the brightest diffuse row between the horizon and αf = 1.5°, at the critical angle "
+                 "of the film or the substrate. αi = {incidence}° was measured from this band, with a critical angle "
+                 "assumed, so the band cannot give the critical angle back.")
+NO_BAND = "none: no Yoneda band between the horizon and αf = 1.5°"
+BELOW_HORIZON_TIP = ("The brightest diffuse row lies at or below the sample horizon, where no Yoneda band can be: "
+                     "αi = {incidence}° or the beam centre is likely off.")
+
+NEXT_CRITICAL = ("For one value, give the film's critical angle: Mask & corrections ▸ Corrections ▸ Refraction in the "
+                 "film, αc.")
+NEXT_WINDOW = "Move or widen the vertical cut (Cuts) so that it reaches higher exit angles."
+NEXT_FIT_VERTICAL = "Fit the vertical cut in Fitting: Analyze ▸ Send Both Cuts to Fitting."
+NEXT_INCIDENCE = "Enter αi in the command bar."
+NEXT_SHOULDER = "Send to Fitting fits particles and the distance between them."
+NEXT_MEASURE = ("To read it as the critical angle and the electron density, measure αi on the frame: Geometry ▸ Measure "
+                "from frame.")
+NEXT_BAND = "Check αi and the beam centre (Geometry)."
+
+
+@dataclass(frozen=True)
+class GisaxsModelFreeReport:
+    rows: tuple[Row, ...]
+    source: dict
+    fringes: Optional[Fringes]
+    spacing: Optional[CutSpacing]
+    yoneda: dict
+    vertical: tuple = ()
+    """``(αf in degrees, I, σ)`` of the vertical cut, for the plots."""
+    horizontal: tuple = ()
+    """``(|qy| in Å⁻¹, I)`` of the curve the length was read from."""
+    inputs: dict = field(default_factory=dict)
+
+    def record(self) -> dict:
+        spacing = self.spacing.spacing if self.spacing is not None else None
+        return {
+            "kind": "model-free numbers of the GISAXS cuts (Physics and Methods 8.8)", "source": dict(self.source),
+            "inputs": dict(self.inputs), "fringes": None if self.fringes is None else self.fringes.record(),
+            "in_plane_length": None if spacing is None else {
+                "q_inv_A": spacing.q, "length_nm": spacing.distance_nm, "kind": spacing.kind, "snr": spacing.snr,
+                "side": self.spacing.side},
+            "yoneda": dict(self.yoneda),
+        }
+
+
+def _n(value, error=None) -> str:
+    return format_number(value, error)
+
+
+def exit_angles(qz, wavelength: float, incidence_deg: float, critical_deg: float = 0.0) -> np.ndarray:
+    """αf (degrees) of a vertical cut's q_z (Å⁻¹): in vacuum k(sin αi + sin αf), or inside a film of critical angle
+    ``critical_deg`` (``q_mapping.refracted_qz``)."""
+    k = 2.0 * math.pi / float(wavelength)
+    incidence = math.sin(math.radians(float(incidence_deg)))
+    qz = np.asarray(qz, dtype=float)
+    if critical_deg and critical_deg > 0:
+        critical = math.sin(math.radians(float(critical_deg)))
+        exit_term = qz / k - math.sqrt(max(incidence * incidence - critical * critical, 0.0))
+        sine = np.sqrt(np.clip(exit_term, 0.0, None) ** 2 + critical * critical)
+    else:
+        sine = qz / k - incidence
+    return np.degrees(np.arcsin(np.clip(sine, -1.0, 1.0)))
+
+
+def _thickness_row(fringes: Optional[Fringes], why: str, from_band: bool = False) -> Row:
+    if fringes is None:
+        return Row("thickness", THICKNESS, NONE, NOT_DETERMINED, {"reason": why},
+                   next=NEXT_INCIDENCE if why == NEEDS_INCIDENCE else "")
+    if not fringes.ok:
+        if fringes.reason == NO_FRINGES:
+            return Row("thickness", THICKNESS, NONE, NO_FRINGES_VALUE, {"reason": fringes.reason},
+                       reason_values=fringes.reason_values)
+        step = {TOO_FEW_POINTS: NEXT_WINDOW, FEW_FRINGES: NEXT_FIT_VERTICAL, IRREGULAR: NEXT_FIT_VERTICAL}.get(
+            fringes.reason, "")
+        return Row("thickness", THICKNESS, NONE, NOT_DETERMINED, {"reason": fringes.reason}, next=step,
+                   reason_values=fringes.reason_values)
+    low, high = fringes.window_deg
+    maxima = sum(1 for extremum in fringes.extrema if extremum.kind == "max")
+    common = {"fringes": maxima, "low": f"{low:.2f}", "high": f"{high:.2f}"}
+    if fringes.is_range:
+        lower, lower_err = fringes.lower
+        upper, upper_err = fringes.thickness
+        reason = WHY_YONEDA if from_band else WHY_COMMON
+        return Row("thickness", THICKNESS, PARTIAL, THICKNESS_RANGE, {
+            **common, "lower": _n(lower, lower_err), "upper": _n(upper, upper_err),
+            "critical": f"{fringes.critical_high_deg:.3g}"}, RANGE_TIP,
+            {"critical": f"{fringes.critical_high_deg:.3g}", "why": reason}, NEXT_CRITICAL)
+    d, error = fringes.thickness
+    return Row("thickness", THICKNESS, OK, THICKNESS_VALUE, {**common, "d": _n(d, error)}, THICKNESS_TIP,
+               {"critical": f"{fringes.critical_deg:.3g}", "fourier": _n(fringes.fft_thickness_nm)})
+
+
+def _in_plane_row(found: Optional[CutSpacing]) -> Row:
+    if found is None or found.spacing is None:
+        return Row("in_plane", IN_PLANE, NONE, NO_SPACING)
+    spacing = found.spacing
+    tip_values: dict = {}
+    if found.structure is not None:
+        template, values, notes = structure_values(found.structure)
+        mark, step = (CHECK, NEXT_STRUCTURE) if found.structure.also else (OK, "")
+        return Row("in_plane", IN_PLANE, mark, template, values, IN_PLANE_TIP, tip_values, step, notes=notes)
+    values = {"d": _n(spacing.distance_nm), "q": f"{spacing.q:.4g}"}
+    if spacing.kind == "shoulder":
+        return Row("in_plane", IN_PLANE, PARTIAL, SHOULDER_VALUE, values, IN_PLANE_TIP, tip_values, NEXT_SHOULDER)
+    return Row("in_plane", IN_PLANE, OK, IN_PLANE_VALUE, values, IN_PLANE_TIP, tip_values)
+
+
+def measured_incidence(analysis) -> Optional[dict]:
+    """The measurement of αi on the frame when it holds without the critical angle (specular reflection, sample
+    horizon) and the reduction uses it: ``deg``, ``error_deg``, ``features``; else ``None``."""
+    record = getattr(analysis, "incidence_measurement", None) or {}
+    used = tuple(record.get("used_estimators") or ())
+    if not used or "yoneda" in used or not set(used) <= set(INDEPENDENT):
+        return None
+    if record.get("decision") not in ("measured", "disagreement", "agreement"):
+        return None
+    geometry = analysis.geometry
+    measured, error = record.get("deg"), record.get("error_deg")
+    if measured is None or error is None:
+        return None
+    applied = record.get("applied_deg")
+    incidence = float(geometry.incidence_deg)
+    if applied is not None and abs(float(applied) - incidence) > 1e-6:
+        return None
+    if applied is None and abs(float(measured) - incidence) > 3.0 * float(error):
+        return None
+    return {"deg": incidence, "error_deg": float(error), "features": list(used)}
+
+
+def _yoneda(analysis, estimate) -> tuple[Row, dict]:
+    geometry = analysis.geometry
+    if analysis.incidence_preview:
+        return Row("yoneda", YONEDA, NONE, NOT_DETERMINED, {"reason": NEEDS_INCIDENCE}, next=NEXT_INCIDENCE), {}
+    if estimate is None:
+        return Row("yoneda", YONEDA, NONE, NO_BAND, next=NEXT_BAND), {"found": False}
+    rows = max(0.5, float(estimate.error_rows or 0.0))
+    angle = float(estimate.alpha_f_deg)
+    pixel = 0.5 * abs(exit_angle_deg_at_row(geometry, estimate.row + rows)
+                      - exit_angle_deg_at_row(geometry, estimate.row - rows))
+    record = {"found": True, "row": float(estimate.row), "alpha_f_deg": angle, "alpha_f_error_deg": pixel}
+    incidence = f"{geometry.incidence_deg:.4g}"
+    if angle <= 0:  # no band below the horizon: the geometry is off, and the row is no critical angle
+        return Row("yoneda", YONEDA, CHECK, EXIT_VALUE, {"angle": _n(angle, pixel)}, BELOW_HORIZON_TIP,
+                   {"incidence": incidence}, NEXT_BAND), record
+    measured = measured_incidence(analysis)
+    if measured is None:
+        used = tuple(((analysis.incidence_measurement or {}).get("used_estimators")) or ())
+        return Row("yoneda", YONEDA, OK, EXIT_VALUE, {"angle": _n(angle, pixel)},
+                   EXIT_TIP_BAND if "yoneda" in used else EXIT_TIP, {"incidence": incidence}, NEXT_MEASURE), record
+    error = math.hypot(pixel, measured["error_deg"])
+    sine = math.sin(math.radians(angle))
+    wavelength = float(geometry.wavelength_angstrom)
+    density = math.pi * sine * sine / (ELECTRON_RADIUS_A * wavelength * wavelength)
+    density_error = density * 2.0 * error / angle
+    record.update(critical_angle_deg=angle, critical_angle_error_deg=error, electron_density_e_per_A3=density,
+                  electron_density_error=density_error, incidence=measured)
+    return Row("yoneda", YONEDA, OK, CRITICAL_VALUE, {"critical": _n(angle, error), "rho": _n(density, density_error)},
+               CRITICAL_TIP, {"incidence": incidence}), record
+
+
+def gisaxs_model_free_report(analysis) -> Optional[GisaxsModelFreeReport]:
+    """The numbers of the frame's GISAXS cuts without a model (GISAXS only; ``None`` otherwise)."""
+    reduction = getattr(analysis, "reduction", None)
+    geometry = getattr(analysis, "geometry", None)
+    if reduction is None or reduction.kind != GISAXS or geometry is None:
+        return None
+    vertical, horizontal = reduction.curve("vertical"), reduction.curve("horizontal")
+    estimate = (reduction.markers or {}).get("yoneda")
+    wavelength = float(geometry.wavelength_angstrom)
+    critical = float(geometry.critical_angle_deg or 0.0)
+    yoneda_row, yoneda = _yoneda(analysis, estimate)
+    fringes, why, plot_vertical, from_band = None, "", (), False
+    if analysis.incidence_preview:
+        why = NEEDS_INCIDENCE
+    elif vertical is None or vertical.is_empty:
+        why = NO_VERTICAL
+    else:
+        angles = exit_angles(vertical.x, wavelength, geometry.incidence_deg, critical)
+        band = float(estimate.alpha_f_deg) if estimate is not None else None
+        common = assumed_critical(wavelength)
+        high = band if band is not None and 0.0 < band < common else common
+        from_band = band is not None and high == band
+        fringes = film_fringes(angles, vertical.intensity, vertical.sigma, wavelength,
+                               critical_deg=critical or None, critical_high_deg=high, yoneda_deg=band)
+        plot_vertical = (angles, np.asarray(vertical.intensity, dtype=float), np.asarray(vertical.sigma, dtype=float))
+    found, plot_horizontal = None, ()
+    if horizontal is not None and not horizontal.is_empty:
+        try:
+            found = cut_spacing(horizontal.x, horizontal.intensity, horizontal.sigma, horizontal.pixels)
+        except ValueError:  # a half without measured points
+            found = None
+        x = np.abs(np.asarray(horizontal.x, dtype=float))
+        plot_horizontal = (x, np.asarray(horizontal.intensity, dtype=float))
+    bands = dict(reduction.markers or {})
+    source = {"file": str(getattr(analysis, "path", "")), "frame_index": int(getattr(analysis, "frame_index", 0)),
+              "vertical_columns": list(bands.get("vertical_band") or ()),
+              "horizontal_rows": list(bands.get("horizontal_band") or ()), "y_label": getattr(vertical, "y_label", "")}
+    inputs = {"wavelength_A": wavelength, "incidence_deg": float(geometry.incidence_deg),
+              "incidence_missing": bool(analysis.incidence_preview),
+              "film_critical_angle_deg": critical or None,
+              "incidence_measured_on_frame": measured_incidence(analysis) is not None}
+    rows = (_thickness_row(fringes, why, from_band), _in_plane_row(found), yoneda_row)
+    return GisaxsModelFreeReport(rows, source, fringes, found, yoneda, plot_vertical, plot_horizontal, inputs)
+
+
+def write_gisaxs_model_free(report: GisaxsModelFreeReport, path: Path, header: Optional[dict] = None) -> Path:
+    """The rows as CSV (``#`` lines: the source, the settings, the full record) at ``path`` (``.csv``)."""
+    path = Path(path)
+    lines = ["# GIMaP numbers without a model of the GISAXS cuts (Physics and Methods 8.8)"]
+    lines += [f"# {key}: {value}" for key, value in (header or {}).items()]
+    lines.append("# record: " + json.dumps(report.record(), ensure_ascii=False, sort_keys=True, default=str))
+    lines.append("quantity,value,status")
+    for row in report.rows:
+        lines.append(",".join((row.name, '"' + row_text(row).replace('"', "'") + '"', row.mark)))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+__all__ = ["GisaxsModelFreeReport", "exit_angles", "gisaxs_model_free_report", "measured_incidence",
+           "write_gisaxs_model_free"]

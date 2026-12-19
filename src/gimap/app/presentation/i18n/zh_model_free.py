@@ -1,4 +1,5 @@
-"""Analyze ▸ Results in SAXS (transmission) mode: the numbers of the full-ring I(q) that need no model."""
+"""Analyze ▸ Results: the numbers that need no model, of the full-ring I(q) in SAXS (transmission) mode and of the cuts
+of a GISAXS frame."""
 
 MODEL_FREE_ZH = {
     "Without a model: full-ring I(q)": "不依赖模型的结果：整环 I(q)",
@@ -113,6 +114,90 @@ MODEL_FREE_ZH = {
     "near 2: Gaussian chains or thin sheets": "接近 2：高斯链或薄片",
     "between 1 and 2: open networks or chains": "1 到 2 之间：疏松网络或链",
     "near 1: thin rods": "接近 1：细棒",
+
+    # GISAXS: the cuts of the frame (application/gisaxs_model_free.py, domain/film_fringes.py)
+    "Without a model: the cuts of the GISAXS frame": "不依赖模型的结果：GISAXS 帧的切线",
+    "{file} · αi = {incidence}° · vertical cut over columns {columns} · horizontal cut over rows {rows}":
+        "{file} · αi = {incidence}° · 竖直切线取第 {columns} 列 · 水平切线取第 {rows} 行",
+    "Vertical cut: I against αf, with its fringes": "竖直切线：I 对 αf，标出条纹",
+    "Fringes: k′z against their order": "条纹：k′z 对级次",
+    "Horizontal cut: I against |qy|": "水平切线：I 对 |qy|",
+    "The vertical cut with its fringes, the straight line through them, the horizontal cut with q*":
+        "竖直切线及其条纹、穿过条纹的直线、标出 q* 的水平切线",
+    "Maxima": "极大",
+    "Minima": "极小",
+    "Thickness or height d⊥": "厚度或高度 d⊥",
+    "In-plane length 2π/q*": "面内长度 2π/q*",
+    "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°)":
+        "{d} nm，来自竖直切线上的 {fringes} 个条纹（αf = {low}–{high}°）",
+    "{lower}–{upper} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°): between αc = {critical}° "
+    "and 0 for the film":
+        "{lower}–{upper} nm，来自竖直切线上的 {fringes} 个条纹（αf = {low}–{high}°）：薄膜的 αc 在 {critical}° 与 0 之间",
+    "Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥ (αi fixed, so the period holds d⊥ "
+    "once). A film whose interfaces are correlated and a layer of objects of one height both give such fringes. "
+    "αc = {critical}°; the Fourier transform of the fringes gives {fourier} nm.":
+        "极大和极小在 k′z = k√(sin²αf − sin²αc) 上等间距：Δk′z = 2π/d⊥（αi 固定，所以一个周期只含一次 d⊥）。"
+        "界面相关的薄膜和高度一致的物体层都会给出这样的条纹。αc = {critical}°；条纹的傅里叶变换给出 {fourier} nm。",
+    "Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥. Without the film's αc, d⊥ is fitted "
+    "at αc = 0 (the upper end) and at {critical}° (the lower end: {why}).":
+        "极大和极小在 k′z = k√(sin²αf − sin²αc) 上等间距：Δk′z = 2π/d⊥。没有薄膜的 αc 时，分别在 αc = 0"
+        "（上限）和 {critical}°（下限：{why}）下拟合 d⊥。",
+    "the exit angle of the Yoneda band": "Yoneda 带的出射角",
+    "the largest critical angle of common films at this wavelength": "此波长下常见薄膜的最大临界角",
+    "none: {reason}": "无：{reason}",
+    "the exit angles need αi": "出射角需要 αi",
+    "the vertical cut has no points": "竖直切线没有数据点",
+    "{d} nm at the maximum of the horizontal cut (|qy| = {q} Å⁻¹)": "{d} nm，在水平切线的极大处（|qy| = {q} Å⁻¹）",
+    "{d} nm at a shoulder of the horizontal cut (|qy| = {q} Å⁻¹), no resolved peak":
+        "{d} nm，在水平切线的肩部（|qy| = {q} Å⁻¹），没有分辨出的峰",
+    "2π/q* of the strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length "
+    "scale, not necessarily the distance between particles. A form factor or the tail of the beam makes maxima and "
+    "shoulders too; a model fit gives the distance.":
+        "水平切线最强侧峰的 2π/q*，与自动分析的读法相同：这是一个长度尺度，不一定是颗粒间距。形状因子或光束拖尾"
+        "也会产生极大和肩部；间距要由模型拟合给出。",
+    "none: no maximum or shoulder of the horizontal cut away from qy = 0": "无：水平切线在 qy = 0 以外没有极大或肩部",
+    "αc = {critical}° (apparent), electron density {rho} e⁻/Å³: the brightest Yoneda band, of the film or the "
+    "substrate":
+        "αc = {critical}°（表观值），电子密度 {rho} e⁻/Å³：最亮的 Yoneda 带，来自薄膜或衬底",
+    "The Yoneda band lies where the exit angle equals the critical angle of the layer that makes it: αc = √(2δ), "
+    "ρe = π sin²αc / (r_e λ²). Absorption moves the maximum slightly below αc, the angular resolution slightly "
+    "above. αi = {incidence}° was measured on the frame from the specular reflection or the sample horizon.":
+        "Yoneda 带位于出射角等于产生它的那一层的临界角处：αc = √(2δ)，ρe = π sin²αc / (r_e λ²)。吸收使极大略低于"
+        " αc，角分辨率使它略高于 αc。αi = {incidence}° 由当前帧的镜面反射或样品地平线测得。",
+    "at αf = {angle}° (exit angle)": "在 αf = {angle}°（出射角）",
+    "The exit angle of the brightest diffuse row between the horizon and αf = 1.5°, at the critical angle of the film "
+    "or the substrate. αi = {incidence}° as set, not measured on the frame.":
+        "地平线与 αf = 1.5° 之间最亮的漫散射行的出射角，位于薄膜或衬底的临界角处。αi = {incidence}° 为设定值，"
+        "不是在当前帧上测得的。",
+    "The exit angle of the brightest diffuse row between the horizon and αf = 1.5°, at the critical angle of the film "
+    "or the substrate. αi = {incidence}° was measured from this band, with a critical angle assumed, so the band "
+    "cannot give the critical angle back.":
+        "地平线与 αf = 1.5° 之间最亮的漫散射行的出射角，位于薄膜或衬底的临界角处。αi = {incidence}° 是假定临界角"
+        "后由这条带测得的，所以这条带不能再反推出临界角。",
+    "The brightest diffuse row lies at or below the sample horizon, where no Yoneda band can be: αi = {incidence}° or "
+    "the beam centre is likely off.":
+        "最亮的漫散射行位于样品地平线上或地平线以下，那里不可能有 Yoneda 带：αi = {incidence}° 或光束中心很可能有偏差。",
+    "none: no Yoneda band between the horizon and αf = 1.5°": "无：地平线与 αf = 1.5° 之间没有 Yoneda 带",
+    "For one value, give the film's critical angle: Mask & corrections ▸ Corrections ▸ Refraction in the film, αc.":
+        "要得到单一数值，请给出薄膜的临界角：掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc。",
+    "Move or widen the vertical cut (Cuts) so that it reaches higher exit angles.":
+        "移动或加宽竖直切线（切线），使它达到更高的出射角。",
+    "Fit the vertical cut in Fitting: Analyze ▸ Send Both Cuts to Fitting.":
+        "在拟合中拟合竖直切线：分析 ▸ 把两条切线都发送到拟合。",
+    "Enter αi in the command bar.": "请在命令栏中填写 αi。",
+    "Send to Fitting fits particles and the distance between them.": "发送到拟合后可拟合颗粒及其间距。",
+    "To read it as the critical angle and the electron density, measure αi on the frame: Geometry ▸ Measure from "
+    "frame.":
+        "要把它读作临界角和电子密度，请在当前帧上测量 αi：几何 ▸ 从当前帧测量。",
+    "Check αi and the beam centre (Geometry).": "请检查 αi 和光束中心（几何）。",
+    "{points} points of the vertical cut above αf = {low}°, at least 20 needed":
+        "竖直切线在 αf = {low}° 以上只有 {points} 个点，至少需要 20 个",
+    "no evenly spaced fringes along the vertical cut above αf = {low}°": "竖直切线在 αf = {low}° 以上没有等间距的条纹",
+    "fewer than three fringes along the vertical cut above αf = {low}° ({extrema} maxima and minima, at least 3 of "
+    "each needed)":
+        "竖直切线在 αf = {low}° 以上的条纹少于三个（共 {extrema} 个极大和极小，各需至少 3 个）",
+    "the oscillations of the vertical cut above αf = {low}° are not evenly spaced in k′z":
+        "竖直切线在 αf = {low}° 以上的振荡在 k′z 上不等间距",
 }
 
 __all__ = ["MODEL_FREE_ZH"]

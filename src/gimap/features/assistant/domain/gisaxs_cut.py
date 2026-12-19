@@ -2,17 +2,19 @@
 
 Which halves and the curve of a fit are decided in ``shared/signed_cut.py`` — Fitting and Analyze prepare
 their cuts with the same functions — and are named here as before (``choose_halves``, ``fit_curve``,
-``HalvesChoice``). The length 2π/q* of the side maximum (``Spacing``, a name kept for the records) is the
-automatic analysis' own.
+``HalvesChoice``). The length 2π/q* of the side maximum (``Spacing``, a name kept for the records) is in
+``shared/cut_spacing.py``, which Analyze's numbers without a model read too.
 """
 
 from __future__ import annotations
 
-import math
-from dataclasses import dataclass
-from typing import Optional
-
-from src.gimap.shared.mesophase import Structure, structure
+from src.gimap.shared.cut_spacing import (
+    NOT_REFLECTIONS,
+    SHOULDER_MIN_SNR,
+    Spacing,
+    ordered_structure,
+    spacing_from_peaks,
+)
 from src.gimap.shared.signed_cut import (
     MAX_FIT_POINTS,
     MIN_COVERAGE,
@@ -52,51 +54,6 @@ than the other. Its translation is in the table and its form is listed in
 ``presentation/guided_words.SENTENCES``, so the Results tab says it in the interface language."""
 
 
-@dataclass(frozen=True)
-class Spacing:
-    q: float
-    """|qy| of the side maximum (Å⁻¹)."""
-    distance_nm: float
-    """2π / q* in nm: a length scale of the cut, not necessarily the particle spacing (a form factor or the beam
-    tail makes a shoulder too; BornAgain simulations without interference show one). The name is kept for the
-    records that store it."""
-    snr: float
-    kind: str = "maximum"
-    """``maximum`` (a resolved side peak) or ``shoulder`` (a change of slope only: a hint, not a measurement)."""
-
-
-SHOULDER_MIN_SNR = 5.0
-
-
-NOT_REFLECTIONS = frozenset({"spike", "broad", "fit_failed"})
-"""Maxima that are no Bragg reflection of an ordered film: a spike, a halo (wider than ``BROAD_RELATIVE_WIDTH`` of its
-q: the correlation peak of particles, a form factor), a maximum whose fit failed."""
-
-
-def ordered_structure(peaks, *, q_min: float, step: float) -> Optional[Structure]:
-    """The ordered structure the sharp side maxima of I(qy) beyond ``q_min`` are consistent with (``shared.mesophase``:
-    the ratios of their positions, δ half a bin), or None when they name none."""
-    positions = sorted(abs(float(peak.q)) for peak in peaks
-                       if abs(peak.q) >= q_min and not NOT_REFLECTIONS.intersection(peak.flags))
-    found = structure(positions, 0.5 * float(step or 0.0))
-    return found if found.ok else None
-
-
-def spacing_from_peaks(peaks, *, q_min: float) -> Optional[Spacing]:
-    """The strongest side maximum away from qy = 0 as a length 2π/q*; else the strongest shoulder."""
-    side = [peak for peak in peaks if abs(peak.q) >= q_min and "spike" not in peak.flags]
-    resolved = [peak for peak in side if "broad" not in peak.flags and "fit_failed" not in peak.flags]
-    if resolved:
-        best, kind = max(resolved, key=lambda peak: peak.snr), "maximum"
-    else:
-        shoulders = [peak for peak in side if peak.snr >= SHOULDER_MIN_SNR]
-        if not shoulders:
-            return None
-        best, kind = max(shoulders, key=lambda peak: peak.snr), "shoulder"
-    q = abs(float(best.q))
-    return Spacing(q, 2.0 * math.pi / q / 10.0, float(best.snr), kind)
-
-
 __all__ = ["HALVES_SENTENCES", "HOLES_SENTENCE", "HalvesChoice", "MAX_FIT_POINTS", "MIN_REACH", "MISMATCH_LIMIT", "MIN_COVERAGE",
-           "NOT_REFLECTIONS", "SPECULAR_POINTS", "Spacing", "choose_halves", "fit_curve", "ordered_structure",
+           "NOT_REFLECTIONS", "SHOULDER_MIN_SNR", "SPECULAR_POINTS", "Spacing", "choose_halves", "fit_curve", "ordered_structure",
            "spacing_from_peaks"]

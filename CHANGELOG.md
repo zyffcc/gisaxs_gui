@@ -19,6 +19,8 @@ the end of this version before you update.
   ring orientation (f, with a range when the measured χ leaves it open) and the relative degree of crystallinity;
   overlapping peaks and an amorphous halo in one q window; Scherrer sizes with the broadening of the beam footprint
   removed; size and strain or disorder from a series of orders (Williamson–Hall, paracrystal).
+- **GISAXS without a model**: film thickness or object height from the fringes of the vertical cut, the in-plane length
+  of the horizontal cut, and the critical angle and electron density from the Yoneda band.
 - **Fitting of GISAXS and SAXS curves**: Predict parameters gives a starting fit (about five times faster than in
   0.1.0, and the same answer on every run), then Refine and Search; uncertainties with a report, links and
   constraints, several curves fitted together, the four-term DWBA with a known substrate and an MCMC check; notes say
@@ -965,6 +967,13 @@ the end of this version before you update.
   published room-temperature structure from the Crystallography Open Database, read like a CIF; the menu's tooltip,
   **Selected Phase**, the record and the report give the publication and the entry. On the command line:
   `--phase library:mapbi3`. *Physics and Methods* 7.10 lists the twelve.
+- **GISAXS frames give a thickness or height, an in-plane length and the Yoneda band without a model.** The Results
+  tab of a GISAXS frame opens with three rows: the thickness or height d⊥ from evenly spaced fringes along the vertical
+  cut (a film with correlated interfaces, a layer of objects of one height), one value with the film's critical angle
+  and a range without it; the in-plane length 2π/q* of the horizontal cut, read as Run Automatic Analysis reads it; and
+  the exit angle of the Yoneda band, read as the critical angle and the electron density when αi was measured on the
+  frame from the specular reflection or the sample horizon. **Plots** shows the fringes and the line through them;
+  **Save…** writes `<stem>_model_free.csv` with its record. *Physics and Methods* 8.8.
 - **The composition check of a CIF phase leaves out hydrogen that the sites do not list** (as in most X-ray
   structures) and says so instead of flagging a mismatch, and allows for occupancies printed with two decimals (0.17
   for 1/6). Atoms really missing from the sites are still flagged.

@@ -1,8 +1,11 @@
-"""The numbers of a SAXS frame's full-ring I(q) that need no model, at the top of the Results tab (transmission).
+"""The numbers that need no model, at the top of the Results tab: of a SAXS frame's full-ring I(q) (transmission) and
+of a GISAXS frame's cuts.
 
-A card of four rows — R_g (Guinier), the Porod exponent, the characteristic length 2π/q* and the invariant over the
-measured q — each a name, a mark (✓ usable, ≈ a range, ! needs a look, — nothing applies) and the value; under a row
-that is missing or needs a look, muted, what to do next. **Plots** (closed) shows the curve as a Guinier plot, on
+SAXS: a card of four rows — R_g (Guinier), the Porod exponent, the characteristic length 2π/q* and the invariant over
+the measured q. GISAXS: three rows — the thickness or height d⊥ from fringes along the vertical cut, the in-plane
+length 2π/q* of the horizontal cut and the Yoneda band (``application/gisaxs_model_free``). Each row is a name, a mark
+(✓ usable, ≈ a range, ! needs a look, — nothing applies) and the value; under a row that is missing or needs a look,
+muted, what to do next. **Plots** (closed) shows the curve as a Guinier plot, on
 log–log axes or as I·q², with the fitted line or window; **Save…** writes the rows as CSV with the full record and
 the analysis's source beside it. The numbers follow the curve: they are computed again in the background whenever
 the frame or its reduction changes (``domain/model_free``, Physics and Methods 6.10).
@@ -24,6 +27,8 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from ..application import (analysis_metadata, curve_in_q, export_stem, intensity_unit, model_free_report, row_text,
                            write_model_free)
+from ..application.gisaxs_model_free import gisaxs_model_free_report, write_gisaxs_model_free
+from ..domain.film_fringes import exit_kz
 
 MARKS = {"ok": ("✓", "success"), "check": ("!", "warning"), "none": ("—", "muted"), "partial": ("≈", "info")}
 TITLE = "Without a model: full-ring I(q)"
@@ -31,6 +36,13 @@ SOURCE = "{file} · {curve} in {unit} · q = {low}–{high} Å⁻¹ · {points} 
 PLOTS = (("guinier", "Guinier: ln I against q²"), ("loglog", "log I against log q"), ("kratky", "I·q² against q"),
          ("porod", "Porod: I·q⁴ against q"))
 """The views of Plots. Porod: flat where I falls as q⁻⁴ (sharp interfaces); a flat background makes it rise as q⁴."""
+GISAXS = "gisaxs"
+GISAXS_TITLE = "Without a model: the cuts of the GISAXS frame"
+GISAXS_SOURCE = "{file} · αi = {incidence}° · vertical cut over columns {columns} · horizontal cut over rows {rows}"
+GISAXS_PLOTS = (("fringes", "Vertical cut: I against αf, with its fringes"),
+                ("orders", "Fringes: k′z against their order"), ("horizontal", "Horizontal cut: I against |qy|"))
+GISAXS_PLOTS_TIP = "The vertical cut with its fringes, the straight line through them, the horizontal cut with q*"
+SAXS_PLOTS_TIP = "The curve as a Guinier plot, on log–log axes, as I·q² or as I·q⁴ (Porod)"
 
 
 class ModelFreePanel(QFrame):
@@ -49,6 +61,7 @@ class ModelFreePanel(QFrame):
         head = QHBoxLayout()
         self.title_label = QLabel(tr(TITLE), self)
         self.title_label.setProperty("gimapInspectorTitle", True)
+        self.title_label.setWordWrap(True)  # a long title must not widen the Results column
         self.save_button = QPushButton(tr("Save…"), self)
         self.save_button.setObjectName("analyzeModelFreeSave")
         self.save_button.setToolTip(tr("Write these numbers as CSV, with the full record and the curve's source"))
@@ -65,8 +78,11 @@ class ModelFreePanel(QFrame):
         self.grid.setVerticalSpacing(2)
         self.grid.setColumnStretch(1, 1)
         layout.addLayout(self.grid)
-        self.plots = AdvancedSection(tr("Plots"), tr("The curve as a Guinier plot, on log–log axes, as I·q² or as I·q⁴ (Porod)"), self)
+        self._kind = "transmission"
+        self.plots = AdvancedSection(tr("Plots"), tr(SAXS_PLOTS_TIP), self)
         self.plot_choice = QComboBox(self.plots)
+        self.plot_choice.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.plot_choice.setMinimumContentsLength(24)  # the longest view's name is cut, not the column widened
         for key, text in PLOTS:
             self.plot_choice.addItem(tr(text), key)
         self.plot_choice.currentIndexChanged.connect(self._draw)
@@ -83,14 +99,16 @@ class ModelFreePanel(QFrame):
     # -- following the frame ---------------------------------------------------------------------------------------
 
     def follow(self, analysis) -> None:
-        """Compute the numbers for ``analysis`` in the background (transmission frames only; else hide)."""
+        """Compute the numbers for ``analysis`` in the background (transmission and GISAXS frames; else hide)."""
         reduction = getattr(analysis, "reduction", None)
-        if reduction is None or reduction.kind != "transmission":
+        kind = getattr(reduction, "kind", None)
+        if kind not in ("transmission", GISAXS):
             self._page.tasks.cancel("model-free")
             self.report = None
             self.hide()
             return
-        self._page.tasks.submit("model-free", lambda: model_free_report(analysis),
+        build = model_free_report if kind == "transmission" else gisaxs_model_free_report
+        self._page.tasks.submit("model-free", lambda: build(analysis),
                                 on_done=lambda report: self._show(report, analysis), on_error=self._failed)
 
     def _failed(self, _kind: str, _message: str) -> None:
@@ -103,7 +121,12 @@ class ModelFreePanel(QFrame):
             self.hide()
             return
         geometry = getattr(analysis, "geometry", None)
-        self._data = curve_in_q(analysis.reduction.curve("radial"), getattr(geometry, "wavelength_angstrom", None))
+        kind = analysis.reduction.kind
+        if kind != self._kind:
+            self._kind = kind
+            self._fill_plot_choice()
+        self._data = (None if kind == GISAXS else
+                      curve_in_q(analysis.reduction.curve("radial"), getattr(geometry, "wavelength_angstrom", None)))
         self._analysis = analysis
         self.refresh_language()
         self._draw()
@@ -111,20 +134,41 @@ class ModelFreePanel(QFrame):
 
     # -- texts ------------------------------------------------------------------------------------------------------
 
+    def _plot_views(self):
+        return GISAXS_PLOTS if self._kind == GISAXS else PLOTS
+
+    def _fill_plot_choice(self) -> None:
+        self.plot_choice.blockSignals(True)
+        self.plot_choice.clear()
+        for key, text in self._plot_views():
+            self.plot_choice.addItem(tr(text), key)
+        self.plot_choice.blockSignals(False)
+
     def refresh_language(self) -> None:
-        self.title_label.setText(tr(TITLE))
+        gisaxs = self._kind == GISAXS
+        self.title_label.setText(tr(GISAXS_TITLE if gisaxs else TITLE))
         self.save_button.setText(tr("Save…"))
         self.save_button.setToolTip(tr("Write these numbers as CSV, with the full record and the curve's source"))
-        for index, (_key, text) in enumerate(PLOTS):
+        self.plots.toggle_button.setToolTip(tr(GISAXS_PLOTS_TIP if gisaxs else SAXS_PLOTS_TIP))
+        for index, (_key, text) in enumerate(self._plot_views()):
             self.plot_choice.setItemText(index, tr(text))
         report = self.report
         if report is None:
             return
         source = report.source
-        low, high = source["q_range_inv_A"]
-        unit = intensity_unit(source.get("y_label"))
-        self.source_label.setText(trf(SOURCE, file=Path(source["file"]).name, curve=tr(source["curve"]), unit=tr(unit),
-                                      low=f"{low:.3g}", high=f"{high:.3g}", points=report.result.points))
+        if gisaxs:
+            columns, rows = source.get("vertical_columns") or (), source.get("horizontal_rows") or ()
+            self.source_label.setText(trf(
+                GISAXS_SOURCE, file=Path(source["file"]).name,
+                incidence="—" if report.inputs.get("incidence_missing") else f"{report.inputs['incidence_deg']:.4g}",
+                columns="–".join(f"{value:.0f}" for value in columns) or "—",
+                rows="–".join(f"{value:.0f}" for value in rows) or "—"))
+        else:
+            low, high = source["q_range_inv_A"]
+            unit = intensity_unit(source.get("y_label"))
+            self.source_label.setText(trf(SOURCE, file=Path(source["file"]).name, curve=tr(source["curve"]),
+                                          unit=tr(unit), low=f"{low:.3g}", high=f"{high:.3g}",
+                                          points=report.result.points))
         for widget in self._row_widgets:
             self.grid.removeWidget(widget)
             widget.deleteLater()
@@ -165,7 +209,12 @@ class ModelFreePanel(QFrame):
     # -- plots ------------------------------------------------------------------------------------------------------
 
     def _draw(self, *_args) -> None:
-        if self.report is None or self._data is None or not self.plots.toggle_button.isChecked():
+        if self.report is None or not self.plots.toggle_button.isChecked():
+            return
+        if self._kind == GISAXS:
+            self._draw_gisaxs(self.plot_choice.currentData())
+            return
+        if self._data is None:
             return
         q, intensity, _sigma = self._data
         keep = np.isfinite(q) & np.isfinite(intensity) & (q > 0)
@@ -210,6 +259,65 @@ class ModelFreePanel(QFrame):
             self.plot.set_labels("q (Å⁻¹)", f"I·q⁴ ({unit}·Å⁻⁴)")
             self.plot.set_curves(curves, markers=[True, False][: len(curves)])
 
+    def _axes(self, logarithmic_y: bool, logarithmic_x: bool) -> None:
+        for check, wanted in ((self.plot.log_check, logarithmic_y), (self.plot.log_x_check, logarithmic_x)):
+            if check.isChecked() != wanted:
+                check.setChecked(wanted)
+
+    def _draw_gisaxs(self, kind) -> None:
+        report = self.report
+        unit = tr(intensity_unit(report.source.get("y_label")))
+        fringes = report.fringes
+        if kind == "fringes":
+            self._axes(True, False)
+            curves, marks = [], []
+            if report.vertical:
+                angles, intensity, _sigma = report.vertical
+                keep = np.isfinite(angles) & (intensity > 0)
+                order = np.argsort(angles[keep])  # the cut runs from the top row down: αf falls
+                angles, intensity = angles[keep][order], intensity[keep][order]
+                curves.append((tr("Vertical cut"), angles, intensity))
+                marks.append(True)
+                for label, which, symbol in ((tr("Maxima"), "max", "t1"), (tr("Minima"), "min", "t")):
+                    chosen = [e.alpha_f_deg for e in (fringes.extrema if fringes else ()) if e.kind == which]
+                    if chosen and angles.size:
+                        curves.append((label, np.asarray(chosen), np.interp(chosen, angles, intensity)))
+                        marks.append(symbol)
+            self.plot.set_labels("αf (°)", f"I ({unit})")
+            self.plot.set_curves(curves, markers=marks)
+        elif kind == "orders":
+            self._axes(False, False)
+            curves, marks = [], []
+            if fringes is not None and fringes.fits:
+                wavelength = report.inputs["wavelength_A"]
+                orders = np.asarray([e.order for e in fringes.extrema])
+                angles = np.asarray([e.alpha_f_deg for e in fringes.extrema])
+                for fit in fringes.fits:
+                    label = f"αc = {fit.critical_deg:.3g}°"
+                    curves.append((label, orders, exit_kz(angles, wavelength, fit.critical_deg)))
+                    marks.append(True)
+                    curves.append((f"d⊥ = {fit.thickness_nm:.4g} nm", orders,
+                                   fit.intercept + fit.slope * orders))
+                    marks.append(False)
+            self.plot.set_labels("order m", "k′z (Å⁻¹)")
+            self.plot.set_curves(curves, markers=marks)
+        else:
+            self._axes(True, True)
+            curves, marks = [], []
+            if report.horizontal:
+                q, intensity = report.horizontal
+                keep = (q > 0) & (intensity > 0)
+                curves.append((tr("Horizontal cut"), q[keep], intensity[keep]))
+                marks.append(True)
+                spacing = report.spacing.spacing if report.spacing is not None else None
+                if spacing is not None and keep.any():
+                    order = np.argsort(q[keep])
+                    level = float(np.interp(spacing.q, q[keep][order], intensity[keep][order]))
+                    curves.append(("q*", np.asarray([spacing.q]), np.asarray([level])))
+                    marks.append("o")
+            self.plot.set_labels("|qy| (Å⁻¹)", f"I ({unit})")
+            self.plot.set_curves(curves, markers=marks)
+
     # -- saving -----------------------------------------------------------------------------------------------------
 
     def _save(self) -> None:
@@ -227,7 +335,7 @@ class ModelFreePanel(QFrame):
         record = analysis_metadata(analysis)
         header = {"source": record.get("source") or str(analysis.path), "frame": record.get("frame"),
                   "software": record.get("software_version") or record.get("software")}
-        write_model_free(report, path, header)
+        (write_gisaxs_model_free if self._kind == GISAXS else write_model_free)(report, path, header)
         payload = {"kind": "GIMaP model-free numbers", "analysis": record, "model_free": report.record()}
         path.with_suffix(".json").write_text(json.dumps(payload, ensure_ascii=False, indent=1, default=str),
                                              encoding="utf-8")

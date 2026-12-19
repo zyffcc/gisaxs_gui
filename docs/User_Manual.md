@@ -212,7 +212,7 @@ cut alone; give the particle shape. Which solutions the fit finds, which comes f
 evidence or by BIC can differ between computers (chapter 13; Physics and Methods 8.5).
 
 ![GISAXS results](manual_images/en/08_gisaxs_results.png)
-*The GALAXI result: the length scale, the model, R and D of each population, the fit quality and αi, each with its mark, then the points to check, each with its next step. The table of solutions follows.*
+*The GALAXI result. At the top the numbers without a model: no fringes along the vertical cut, the in-plane length 2π/q\* at a shoulder, and the Yoneda band read as αc and the electron density (αi agrees with the frame). Below, the automatic analysis: the length scale, the model, R and D of each population, the fit quality and αi, each with its mark, then the points to check, each with its next step. The table of solutions follows.*
 
 **Give the particle shape.** You know that these particles are spheres. Under **Particle shape (GISAXS)** on the
 left, choose **Spheres** and press **Run Again with These Answers**. This run fits one population of spheres,
@@ -2167,6 +2167,21 @@ analysis record (`.json`) beside it. The methods and thresholds are in
 
 ![The numbers without a model of the public silver behenate frame: five orders of a stack of layers](manual_images/en/06e_saxs_numbers.png)
 
+**Numbers without a model (GISAXS).** On a GISAXS frame the **Results** tab opens with **Without a model: the cuts
+of the GISAXS frame**: three rows recomputed whenever the frame or a setting changes. The line under the title names
+the file, αi and the columns and rows of the two cuts.
+
+| Row | What it is | When it is not determined |
+|---|---|---|
+| **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength) | No fringes (*none*: no number is missing); fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
+| **In-plane length 2π/q*** | The strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles; a shoulder is marked ≈, and an ordered film names its structure | No maximum or shoulder away from qy = 0 |
+| **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), the critical angle αc (apparent) and the electron density of the layer that makes the band | No band between the horizon and αf = 1.5°, or the brightest row at or below the horizon (check αi and the beam centre); no αi |
+
+**Plots** shows the vertical cut against αf with its maxima and minima, the fringes' k′z against their order with the
+straight line through them, and the horizontal cut with q*. **Save…** writes the rows as `<stem>_model_free.csv` with
+the analysis record (`.json`) beside it. The rules and their tests are in
+[Physics and Methods 8.8](Physics_Manual.md#88-numbers-of-the-cuts-without-a-model).
+
 The error bar σ follows **Detector and curve errors**. Automatic mode uses counting errors for raw integer counts
 and pixel scatter for floating-point, dark-subtracted, background-subtracted or mirror-filled frames. You can also
 supply a σ frame. With observed Poisson errors a bin of zero counts receives the error of one count.
@@ -2591,7 +2606,7 @@ come from the posterior given those σ, so they include neither the geometry nor
 
 ![Results of the automatic analysis of a GISAXS frame](manual_images/en/08_gisaxs_results.png)
 
-*One row per answer, each with its mark, and the points to check; the fits and the table of solutions follow. The calibration, the cut and the full report are under Details.*
+*The numbers without a model come first (section 5.4). Then one row per answer, each with its mark, and the points to check; the fits and the table of solutions follow. The calibration, the cut and the full report are under Details.*
 
 **Fit details** (closed under the peak table or the fit table until you open it; it then stays
 open for later reports) follows the selected row.

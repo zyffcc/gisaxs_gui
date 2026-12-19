@@ -1,0 +1,316 @@
+"""The numbers of a GISAXS frame's cuts without a model (Physics and Methods 8.8): d⊥ from fringes along the vertical
+cut, the in-plane length 2π/q* of the horizontal cut and the Yoneda band (critical angle only with αi measured on the
+frame). Synthetic cuts with known thickness, critical angle and noise; the public GALAXI frame as a frame without
+fringes."""
+
+from __future__ import annotations
+
+import math
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from src.gimap.features.analyze.application.gisaxs_model_free import (
+    CRITICAL_VALUE,
+    EXIT_VALUE,
+    NEXT_CRITICAL,
+    NEXT_MEASURE,
+    exit_angles,
+    gisaxs_model_free_report,
+    write_gisaxs_model_free,
+)
+from src.gimap.features.analyze.application.model_free import row_text
+from src.gimap.features.analyze.domain.film_fringes import (
+    FEW_FRINGES,
+    NO_FRINGES,
+    REASONS,
+    exit_kz,
+    film_fringes,
+)
+from src.gimap.features.analyze.domain.models import GISAXS, Curve, Reduction, YonedaEstimate
+from src.gimap.shared.geometry import DetectorGeometry
+
+WAVELENGTH, INCIDENCE, CRITICAL = 1.0, 0.30, 0.15
+
+
+def _film(thickness_nm, *, visibility=0.6, counts=2e4, seed=0, rows=700, pixel_deg=0.0035, critical=CRITICAL,
+          blur_deg=0.0):
+    """Exit angles and Poisson counts of a film with correlated interfaces: fringes cos(k′z d) under the transmission
+    function and a q⁻³ decay."""
+    rng = np.random.default_rng(seed)
+    alpha = 0.02 + pixel_deg * np.arange(rows)
+    sine, sine_c = np.sin(np.radians(alpha)), math.sin(math.radians(critical))
+    transmission = np.abs(2 * sine / (sine + np.sqrt((sine * sine - sine_c * sine_c).astype(complex)))) ** 2
+    fringe = 1 + visibility * np.cos(exit_kz(alpha, WAVELENGTH, critical) * thickness_nm * 10.0 + 0.7)
+    if blur_deg:
+        from scipy.ndimage import gaussian_filter1d
+        fringe = gaussian_filter1d(fringe, blur_deg / pixel_deg)
+    qz = 2 * math.pi / WAVELENGTH * (math.sin(math.radians(INCIDENCE)) + sine)
+    measured = rng.poisson(counts * transmission * fringe * (qz / qz[0]) ** -3.0 + 2.0).astype(float)
+    return alpha, measured, np.sqrt(np.maximum(measured, 1.0))
+
+
+def _spheres(radius_nm, spread, seed=1, rows=700, pixel_deg=0.0035):
+    rng = np.random.default_rng(seed)
+    alpha = 0.02 + pixel_deg * np.arange(rows)
+    qz = 2 * math.pi / WAVELENGTH * (math.sin(math.radians(INCIDENCE)) + np.sin(np.radians(alpha)))
+    radii = rng.normal(radius_nm * 10, spread * radius_nm * 10, 400)
+    x = np.outer(qz, radii[radii > 1])
+    shape = ((3 * (np.sin(x) - x * np.cos(x)) / x ** 3) ** 2 * radii[radii > 1] ** 6).mean(axis=1)
+    measured = rng.poisson(2e4 * shape / shape[50] + 2.0).astype(float)
+    return alpha, measured, np.sqrt(np.maximum(measured, 1.0))
+
+
+@pytest.mark.parametrize("thickness", [20.0, 50.0, 120.0])
+def test_the_thickness_of_a_film_from_its_fringes_with_the_critical_angle(thickness):
+    found = film_fringes(*_film(thickness), WAVELENGTH, critical_deg=CRITICAL, critical_high_deg=0.25,
+                         yoneda_deg=CRITICAL)
+    d, error = found.thickness
+    assert found.ok and not found.is_range
+    assert d == pytest.approx(thickness, rel=0.02) and abs(d - thickness) < 3 * error
+    assert found.window_deg[0] >= 2 * CRITICAL  # the extrema near αc are moved by the transmission function
+    assert {e.kind for e in found.extrema} == {"max", "min"} and len(found.extrema) >= 6
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_without_the_critical_angle_the_thickness_is_a_range_that_holds_it(seed):
+    found = film_fringes(*_film(50.0, seed=seed), WAVELENGTH, critical_high_deg=0.2, yoneda_deg=CRITICAL)
+    lower, upper = found.lower[0], found.thickness[0]
+    assert found.is_range and lower < upper
+    assert lower - 2 * found.lower[1] <= 50.0 <= upper + 2 * found.thickness[1]
+    assert upper / lower - 1 < 0.15  # above 2 αc ignoring αc moves d⊥ by at most ~15 %
+
+
+@pytest.mark.parametrize("counts,visibility", [(2e3, 0.3), (5e2, 0.5)])
+def test_noisy_fringes_give_a_thickness_whose_error_holds_the_truth(counts, visibility):
+    found = film_fringes(*_film(50.0, counts=counts, visibility=visibility, seed=1), WAVELENGTH,
+                         critical_deg=CRITICAL, critical_high_deg=0.25, yoneda_deg=CRITICAL)
+    d, error = found.thickness
+    assert found.ok and abs(d - 50.0) < 3 * error
+
+
+def test_no_fringes_too_few_and_too_fine_ones_are_said_so():
+    for seed in range(4):  # a smooth decay with counting noise only
+        found = film_fringes(*_film(50.0, visibility=0.0, seed=seed), WAVELENGTH, critical_deg=CRITICAL,
+                             critical_high_deg=0.25, yoneda_deg=CRITICAL)
+        assert not found.ok and found.reason == NO_FRINGES
+    thin = film_fringes(*_film(4.0), WAVELENGTH, critical_deg=CRITICAL, critical_high_deg=0.25, yoneda_deg=CRITICAL)
+    assert not thin.ok and thin.reason in (FEW_FRINGES, NO_FRINGES)  # under two periods on the detector
+    fine = film_fringes(*_film(500.0), WAVELENGTH, critical_deg=CRITICAL, critical_high_deg=0.25,
+                        yoneda_deg=CRITICAL)
+    assert not fine.ok  # under four pixels a period
+    blurred = film_fringes(*_film(120.0, blur_deg=0.02), WAVELENGTH, critical_deg=CRITICAL, critical_high_deg=0.25,
+                           yoneda_deg=CRITICAL)
+    assert not blurred.ok  # the resolution washes them out
+    for found in (thin, fine, blurred):
+        assert found.reason in REASONS and "{" not in found.reason.format(**found.reason_values)
+
+
+def test_objects_of_one_height_give_their_height_and_spread_ones_a_wide_error():
+    """Spheres of one size along qz: minima nearly evenly spaced by π/R, so d⊥ is the height 2R. A 20 % spread of
+    sizes moves the minima; the halves of the extrema then disagree and the error says so."""
+    uniform = film_fringes(*_spheres(10.0, 0.05), WAVELENGTH, critical_deg=CRITICAL, critical_high_deg=0.25,
+                           yoneda_deg=CRITICAL)
+    assert uniform.ok and uniform.thickness[0] == pytest.approx(20.0, rel=0.03)
+    for seed in (1, 2):
+        spread = film_fringes(*_spheres(10.0, 0.2, seed=seed), WAVELENGTH, critical_deg=CRITICAL,
+                              critical_high_deg=0.25, yoneda_deg=CRITICAL)
+        if spread.ok:
+            d, error = spread.thickness
+            assert abs(d - 20.0) < 3 * error
+
+
+def test_exit_angles_of_a_vertical_cut_in_vacuum_and_inside_the_film():
+    alpha = np.array([0.2, 0.5, 1.0, 2.0])
+    k = 2 * math.pi / WAVELENGTH
+    vacuum = k * (math.sin(math.radians(INCIDENCE)) + np.sin(np.radians(alpha)))
+    assert exit_angles(vacuum, WAVELENGTH, INCIDENCE) == pytest.approx(alpha, abs=1e-9)
+    sine_c = math.sin(math.radians(CRITICAL))
+    inside = exit_kz(alpha, WAVELENGTH, CRITICAL) + k * math.sqrt(math.sin(math.radians(INCIDENCE)) ** 2 - sine_c ** 2)
+    assert exit_angles(inside, WAVELENGTH, INCIDENCE, CRITICAL) == pytest.approx(alpha, abs=1e-9)
+
+
+# -- the report of a frame -----------------------------------------------------------------------------------------
+
+GEOMETRY = DetectorGeometry(172e-6, 172e-6, 2.0, 500.0, 900.0, WAVELENGTH, INCIDENCE)
+
+
+def _peak_cut():
+    """A horizontal cut with a correlation peak at |qy| = 0.02 Å⁻¹ on a decay, both halves."""
+    q = np.linspace(-0.12, 0.12, 481)
+    q = q[np.abs(q) > 0.002]
+    mean = 1e4 * (np.abs(q) / 0.01) ** -2.0 + 3e3 * np.exp(-0.5 * ((np.abs(q) - 0.02) / 0.001) ** 2) + 5.0
+    measured = np.random.default_rng(3).poisson(mean).astype(float)
+    return Curve("horizontal", "Yoneda cut I(qy)", q, measured, np.sqrt(measured), np.full(q.size, 5), "qy (Å⁻¹)")
+
+
+def _frame(thickness=50.0, *, critical=0.0, measurement=None, preview=False, band=CRITICAL):
+    alpha, intensity, sigma = _film(thickness)
+    k = 2 * math.pi / WAVELENGTH
+    qz = k * (math.sin(math.radians(INCIDENCE)) + np.sin(np.radians(alpha)))
+    vertical = Curve("vertical", "Vertical cut I(qz)", qz, intensity, sigma, np.full(qz.size, 10), "qz (Å⁻¹)")
+    geometry = GEOMETRY if not critical else DetectorGeometry(172e-6, 172e-6, 2.0, 500.0, 900.0, WAVELENGTH,
+                                                              INCIDENCE, critical_angle_deg=critical)
+    if critical:  # the cut in the film's q_z, as Analyze gives it with Refraction in the film
+        sine_c = math.sin(math.radians(critical))
+        exit_part = exit_kz(alpha, WAVELENGTH, critical)
+        incident = k * math.sqrt(math.sin(math.radians(INCIDENCE)) ** 2 - sine_c ** 2)
+        above = np.sin(np.radians(alpha)) > sine_c
+        vertical = Curve("vertical", vertical.title, (exit_part + incident)[above], intensity[above], sigma[above],
+                         np.full(int(above.sum()), 10), "qz (Å⁻¹)")
+    yoneda = None if band is None else YonedaEstimate(800.0, band, (700, 890), ((380, 480), (520, 620)))
+    reduction = Reduction(GISAXS, (_peak_cut(), vertical), {"yoneda": yoneda, "vertical_band": (515.0, 525.0),
+                                                            "horizontal_band": (797.5, 802.5)})
+    return SimpleNamespace(reduction=reduction, path="film_0001.tif", frame_index=0, geometry=geometry,
+                           incidence_preview=preview, incidence_measurement=measurement)
+
+
+def test_report_rows_of_a_film_frame_answer_first_and_save_with_their_record(tmp_path):
+    report = gisaxs_model_free_report(_frame())
+    rows = {row.key: row for row in report.rows}
+    assert rows["thickness"].mark == "partial" and rows["thickness"].next == NEXT_CRITICAL
+    assert "nm from" in row_text(rows["thickness"]) and "–" in row_text(rows["thickness"])
+    assert rows["in_plane"].mark == "ok" and row_text(rows["in_plane"]).startswith("31.")  # 2π/0.02 Å⁻¹ = 31.4 nm
+    assert rows["yoneda"].value == EXIT_VALUE and rows["yoneda"].next == NEXT_MEASURE
+    for row in report.rows:
+        assert "{" not in row_text(row)
+    written = write_gisaxs_model_free(report, tmp_path / "film_model_free.csv", {"source": "film_0001.tif"})
+    text = written.read_text(encoding="utf-8")
+    assert text.startswith("# GIMaP numbers without a model of the GISAXS cuts") and '"fringes"' in text
+
+
+def test_with_the_films_critical_angle_the_thickness_is_one_value():
+    report = gisaxs_model_free_report(_frame(critical=CRITICAL))
+    thickness = next(row for row in report.rows if row.key == "thickness")
+    assert thickness.mark == "ok" and report.fringes.thickness[0] == pytest.approx(50.0, rel=0.02)
+
+
+def test_the_critical_angle_of_the_band_needs_an_incidence_measured_without_it():
+    from_specular = {"used_estimators": ["specular"], "decision": "measured", "deg": INCIDENCE, "error_deg": 0.002,
+                     "applied_deg": INCIDENCE}
+    report = gisaxs_model_free_report(_frame(measurement=from_specular, band=0.18))
+    yoneda = next(row for row in report.rows if row.key == "yoneda")
+    assert yoneda.value == CRITICAL_VALUE and report.yoneda["critical_angle_deg"] == pytest.approx(0.18)
+    density = math.pi * math.sin(math.radians(0.18)) ** 2 / (2.8179403262e-5 * WAVELENGTH ** 2)
+    assert report.yoneda["electron_density_e_per_A3"] == pytest.approx(density)
+    below = next(row for row in gisaxs_model_free_report(_frame(measurement=from_specular, band=-0.05)).rows
+                 if row.key == "yoneda")  # a band at or below the horizon: the geometry is off, no αc
+    assert below.mark == "check" and below.value == EXIT_VALUE
+    assert below.next == "Check αi and the beam centre (Geometry)."
+    from_band = dict(from_specular, used_estimators=["yoneda", "specular"])
+    report = gisaxs_model_free_report(_frame(measurement=from_band, band=0.18))
+    assert next(row for row in report.rows if row.key == "yoneda").value == EXIT_VALUE  # circular: not αc
+
+
+def test_without_incidence_angle_or_yoneda_band_the_rows_say_what_to_do():
+    report = gisaxs_model_free_report(_frame(preview=True))
+    rows = {row.key: row for row in report.rows}
+    assert rows["thickness"].mark == "none" and rows["thickness"].next == "Enter αi in the command bar."
+    assert rows["yoneda"].next == "Enter αi in the command bar."
+    report = gisaxs_model_free_report(_frame(band=None))
+    assert next(row for row in report.rows if row.key == "yoneda").mark == "none"
+
+
+def test_no_report_outside_gisaxs():
+    analysis = _frame()
+    analysis.reduction = Reduction("transmission", analysis.reduction.curves)
+    assert gisaxs_model_free_report(analysis) is None
+
+
+def test_the_panel_shows_the_rows_draws_each_view_and_speaks_chinese(tmp_path, monkeypatch):
+    from PyQt5.QtWidgets import QFileDialog, QWidget
+
+    from src.gimap.app.presentation.i18n import apply_language
+    from src.gimap.features.analyze.presentation import model_free_panel
+    from src.gimap.features.analyze.presentation.model_free_panel import GISAXS_TITLE, ModelFreePanel
+
+    analysis = _frame()
+    report = gisaxs_model_free_report(analysis)
+    host = QWidget()
+    host.export_target = lambda: tmp_path
+    panel = ModelFreePanel(host)
+    panel._page = host
+    try:
+        panel._show(report, analysis)
+        assert panel.title_label.text() == GISAXS_TITLE and "film_0001.tif" in panel.source_label.text()
+        assert [panel.plot_choice.itemData(i) for i in range(panel.plot_choice.count())] == [
+            "fringes", "orders", "horizontal"]
+        panel.plots.toggle_button.setChecked(True)
+        for kind, curves in (("fringes", 3), ("orders", 4), ("horizontal", 2)):
+            panel.plot_choice.setCurrentIndex(panel.plot_choice.findData(kind))
+            assert panel.plot.curve_count() == curves
+        apply_language("zh", [panel])
+        assert panel.title_label.text() != GISAXS_TITLE and "GISAXS" in panel.title_label.text()
+        monkeypatch.setattr(model_free_panel, "export_stem", lambda _analysis: "film_0001")
+        monkeypatch.setattr(model_free_panel, "analysis_metadata", lambda _analysis: {"source": "film_0001.tif"})
+        monkeypatch.setattr(model_free_panel, "show_toast", lambda *args, **kwargs: None)
+        target = tmp_path / "film_0001_model_free.csv"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(target), ""))
+        panel._save()
+        assert target.is_file() and target.with_suffix(".json").is_file()
+    finally:
+        apply_language("en", [panel])
+        panel.dispose()
+        host.deleteLater()
+
+
+def test_the_fringe_marks_sit_on_a_cut_that_runs_down_from_the_top_row_and_a_saxs_frame_swaps_the_panel():
+    from PyQt5.QtWidgets import QWidget
+
+    from src.gimap.features.analyze.application.model_free import model_free_report
+    from src.gimap.features.analyze.presentation.model_free_panel import (GISAXS_PLOTS, GISAXS_TITLE, PLOTS, TITLE,
+                                                                          ModelFreePanel)
+
+    analysis = _frame()
+    cut = analysis.reduction.curve("vertical")  # as Analyze gives it: from the top row down, αf falling
+    falling = Curve(cut.key, cut.title, cut.x[::-1], cut.intensity[::-1], cut.sigma[::-1], cut.pixels[::-1],
+                    cut.x_label)
+    analysis.reduction = Reduction(GISAXS, (analysis.reduction.curve("horizontal"), falling),
+                                   analysis.reduction.markers)
+    report = gisaxs_model_free_report(analysis)
+    host = QWidget()
+    panel = ModelFreePanel(host)
+    panel._page = host
+    drawn = []
+    original = panel.plot.set_curves
+    panel.plot.set_curves = lambda curves, *args, **kwargs: (drawn.append(curves), original(curves, *args, **kwargs))
+    try:
+        preview = _frame(preview=True)
+        panel._show(gisaxs_model_free_report(preview), preview)
+        assert "αi = —" in panel.source_label.text()  # no αi yet: not "αi = 0°"
+        panel._show(report, analysis)
+        assert "αi = —" not in panel.source_label.text()
+        panel.plots.toggle_button.setChecked(True)
+        panel.plot_choice.setCurrentIndex(panel.plot_choice.findData("fringes"))
+        (_name, angles, intensity), *marks = drawn[-1]
+        assert np.all(np.diff(angles) > 0)
+        for _label, at, height in marks:
+            assert np.allclose(height, np.interp(at, angles, intensity))
+            near = np.abs(angles[:, None] - at[None, :]).argmin(axis=0)
+            assert np.all(height <= intensity.max()) and np.all(height >= 0.5 * intensity[near])
+        saxs_q = np.linspace(0.01, 0.3, 200)
+        saxs = SimpleNamespace(reduction=Reduction("transmission", (Curve(
+            "radial", "I(q)", saxs_q, 1e3 * np.exp(-(saxs_q * 30) ** 2 / 3) + 1.0, np.full(saxs_q.size, 1.0),
+            np.full(saxs_q.size, 50), "q (Å⁻¹)"),)), path="saxs_0001.tif", frame_index=0,
+            geometry=SimpleNamespace(wavelength_angstrom=1.0))
+        panel._show(model_free_report(saxs), saxs)
+        assert panel.title_label.text() == TITLE
+        assert [panel.plot_choice.itemData(i) for i in range(panel.plot_choice.count())] == [k for k, _ in PLOTS]
+        panel._show(report, analysis)
+        assert panel.title_label.text() == GISAXS_TITLE
+        assert [panel.plot_choice.itemData(i) for i in range(panel.plot_choice.count())] == [
+            k for k, _ in GISAXS_PLOTS]
+    finally:
+        panel.dispose()
+        host.deleteLater()
+
+
+def test_analyze_and_the_automatic_run_read_the_same_in_plane_length():
+    """One rule (``shared/cut_spacing``) for Run Automatic Analysis and for the numbers without a model."""
+    from src.gimap.shared.cut_spacing import cut_spacing
+
+    cut = _peak_cut()
+    found = cut_spacing(cut.x, cut.intensity, cut.sigma, cut.pixels)
+    report = gisaxs_model_free_report(_frame())
+    assert report.spacing.spacing == found.spacing and found.spacing.kind == "maximum"

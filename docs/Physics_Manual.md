@@ -96,6 +96,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [8.5 The model fit and how the solution is chosen](#85-the-model-fit-and-how-the-solution-is-chosen)
   - [8.6 What the GISAXS analysis does not model](#86-what-the-gisaxs-analysis-does-not-model)
   - [8.7 The specular reflection in the horizontal cut](#87-the-specular-reflection-in-the-horizontal-cut)
+  - [8.8 Numbers of the cuts without a model](#88-numbers-of-the-cuts-without-a-model)
 - [9. Model fitting of 1D curves (Fitting)](#9-model-fitting-of-1d-curves-fitting)
   - [9.1 Points that are fitted](#91-points-that-are-fitted)
   - [9.2 The intensity model](#92-the-intensity-model)
@@ -3228,6 +3229,81 @@ that exit angle; the note says that the peak includes the reflected beam, not th
 moves the calculated point; α_i measured from the specular spot itself (section 2.3) agrees with it.
 
 Implementation: `src/gimap/features/analyze/domain/specular_cut.py`
+
+### 8.8 Numbers of the cuts without a model
+
+On a GISAXS frame Analyze's Results tab opens with three numbers of the cuts that need no particle model, computed
+again with every reduction.
+
+**Thickness or height d⊥ from fringes of the vertical cut.** At a fixed α_i, a film whose interfaces are correlated
+(conformal roughness) and a layer of upright objects of one height both modulate the vertical cut with extrema evenly
+spaced in the exit part of the wavevector inside the film:
+
+```text
+k′_z = k √(sin²α_f − sin²α_c),        Δk′_z = 2π / d⊥   (from a maximum to the next)            (8.8)
+```
+
+The incident part is the same for every point of the cut, so one period holds d⊥ once, not twice as the fringes of a
+reflectivity curve. Each point's α_f follows from its q_z: sin α_f = q_z/k − sin α_i in vacuum, or (2.18) inverted
+when q_z is the one inside the film.
+
+- *Window.* α_f ≥ max(2 α_c, α_Y + 0.1°), with α_Y the exit angle of the Yoneda band (section 8.1): closer to α_c the
+  transmission function moves the extrema. The window ends where the median of I/σ over 15 points falls to 3, and at a
+  gap of more than three median steps (the longest stretch is used). It needs 20 points.
+- *Period.* ln I is resampled on a uniform k′_z grid (the median step δk) and a cubic in ln k′_z is subtracted. The power
+  spectrum of the rest (Hann window, zero padding), over d from 6π/ΔK (three periods in a window ΔK wide) to π/(2δk)
+  (four points a period), must peak above log₂(N/0.01) times its median power away from the peak, N the number of
+  independent frequencies: counting noise alone passes in about 1 % of cuts.
+- *Extrema.* The cubic is fitted again together with a sinusoid of that period, so that it takes none of the fringes.
+  The rest, smoothed by a quadratic Savitzky–Golay filter over a quarter period, gives alternating maxima and minima,
+  each refined by the parabola through three points; each must differ from its neighbours by three combined standard
+  errors (those of ln I through the filter). The longest run of such extrema is kept: at least three maxima and three
+  minima.
+- *Line.* With orders m = 0, ½, 1, … a straight line k′_z = a + b·m gives d⊥ = 2π/b. Its standard error combines that of
+  the slope (from the scatter about the line, at least δk/√12 per extremum) with half the difference between d⊥ of the
+  lower and of the upper half of the extrema, fitted alone: a spacing that changes along the cut (objects of several
+  heights) is not seen in the scatter about one line. The extrema must lie within 0.15 periods (RMS) of the line, and
+  d⊥ within 25 % of the power spectrum's.
+
+Without the film's α_c, d⊥ is fitted at α_c = 0, the upper end, and at α_c,hi = min(α_Y, 0.25° × λ/Å), the lower end
+(the largest critical angle of common films, section 2.6): d⊥ falls as the α_c assumed rises, by some 15 % at most
+when the window starts at 2 α_c. The row gives the range and asks for the film's α_c (**Refraction in the film, αc**).
+
+On synthetic cuts — fringes of visibility 0.3–0.6 under the Fresnel transmission function and a q⁻³ decay, Poisson
+counts, λ = 1 Å, α_i = 0.30°, α_c = 0.15°, 0.0035° a row — films of 20, 50 and 120 nm come out within 2 % and three
+standard errors with 2 × 10⁴ counts at the first row, and within three standard errors with 500–2000 counts; without α_c the
+range holds the thickness. Without fringes, with fewer than three periods (4 nm), fewer than four rows a period
+(500 nm) or fringes washed out by a resolution of 0.02° (120 nm) the row gives no value. Spheres of one radius give
+the height 2R (20.0 nm for R = 10 nm with a 5 % spread); a 20 % spread of radii moves the minima, and the error widens
+with the halves' difference.
+
+Limits. A film without correlated roughness shows no fringes, and the row says *none*. The Bragg sheets of a
+multilayer or of lamellae parallel to the substrate hold several periods, not one thickness. Particles of one height on
+a film give two periods; the one of the strongest peak in the power spectrum is taken.
+
+**In-plane length 2π/q\*.** The rule of section 8.4 on the horizontal cut, with the halves of section 8.3; an ordered
+film names its structure. Run Automatic Analysis and the Results tab share it.
+
+**Yoneda band.** Its exit angle α_Y (section 8.1), ± half a row as an angle (or the band's own error when it was found
+as an isolated peak). It is the critical angle of the film or substrate that makes the band only when α_i is right.
+Measured on the frame from the specular reflection or the sample horizon (section 2.3), α_i holds without α_c, and the
+row gives
+
+```text
+α_c = α_Y,        ρ_e = π sin²α_c / (r_e λ²),        σ_ρ / ρ_e = 2 σ_α / α_c                     (8.9)
+```
+
+with r_e = 2.818 × 10⁻⁵ Å and σ_α the half row combined with the error of α_i. An α_i measured from the band itself
+assumed an α_c and cannot give it back, and a typed α_i is not checked on the frame: the row then gives the exit angle
+and asks for the measurement. A band found at or below the sample horizon (α_Y ≤ 0) cannot be one: the row is
+marked for checking αi and the beam centre. Absorption moves the maximum of the band slightly below α_c and the angular resolution
+slightly above, so α_c is called apparent. Example (invented): α_Y = 0.180° at λ = 1 Å gives ρ_e = 1.10 e⁻/Å³.
+
+**Save…** writes the rows as `<stem>_model_free.csv` with the record of each (window, extrema, both ends of a range,
+the line) and the analysis record beside it.
+
+Implementation: `src/gimap/features/analyze/domain/film_fringes.py`,
+`src/gimap/features/analyze/application/gisaxs_model_free.py`, `src/gimap/shared/cut_spacing.py`
 
 ## 9. Model fitting of 1D curves (Fitting)
 

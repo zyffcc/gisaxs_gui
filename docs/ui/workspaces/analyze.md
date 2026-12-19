@@ -343,6 +343,15 @@ Send to Fitting（命令栏和 Export 步骤的按钮都走 `bindings/fit_handov
   帧来时显示提示卡和 toast：Keep Cuts / Remove Cuts。
 - 测试：`tests/test_gisaxs_cuts.py`（含 Yoneda 切线与 218cbe2 相同的数值）。
 
+## 结果标签：不依赖模型的读数
+
+- `model_free_panel.ModelFreePanel` 在结果标签顶部，跟随每次约化（后台任务 `model-free`）：透射帧用
+  `application/model_free.model_free_report`（R_g、Porod 指数、2π/q*、不变量；PM 6.12），GISAXS 帧用
+  `application/gisaxs_model_free.gisaxs_model_free_report`（竖直切线条纹给出的厚度或高度 `domain/film_fringes.py`；
+  水平切线的面内长度 `shared/cut_spacing.py`，自动分析的 `in_plane_spacing` 用同一个函数；Yoneda 带，αi 在帧上由镜面
+  反射或地平线测得时读作 αc 和电子密度；PM 8.8）。**Plots** 和 **Save…**（`<stem>_model_free.csv` 加 `.json`）按帧的类型换内容。
+- 测试：`tests/test_model_free_saxs.py`、`tests/test_gisaxs_model_free.py`（合成薄膜与球层、αi 的来源、窗口、中文）。
+
 ## GIWAXS：区域与切线（Cuts 步骤）
 
 - 三种视图（图像区上方）：Detector、q map（q∥ 即 qr / qxy 对 qz）、Cake（展开图：χ 对 q，环是竖线、区域是矩形）。
