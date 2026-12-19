@@ -3387,7 +3387,13 @@ named), the phase gives **positions only**: every hkl of the cell, without inten
 and peaks assigned to this phase are *tentative* (marked **?** in the peak table, said so in the report). The phase
 is named after `_chemical_name_common`, `_chemical_name_mineral` or the data block; the sum formula is the tooltip
 of the name. **Add Cell** adds a cell you type in, with its lattice **Centring** (P, A, B, C, I, F, R): its
-allowed reflections all get intensity 1. For a phase from a CIF, **Centring** shows the lattice letter of its space
+allowed reflections all get intensity 1. **Add Common Phase** lists twelve phases often met in thin films — under
+*Substrates and electrodes* Si, Au, Ag, In₂O₃ (ITO), SnO₂ (FTO), TiO₂ (anatase) and ZnO (wurtzite), under
+*Perovskites and precursors* PbI₂, MAPbI₃ (tetragonal), α-FAPbI₃ (cubic), δ-FAPbI₃ (hexagonal) and CsPbBr₃
+(orthorhombic). Each is a published bulk structure at room temperature from the Crystallography Open Database, read
+like a CIF; the tooltip in the menu and **Selected Phase** give the publication and the entry (*Physics and Methods*
+7.10 lists them). A film can differ from the bulk cell by strain, composition or temperature: fit its cell in
+**Unit Cell** and read the change. For a phase from a CIF, **Centring** shows the lattice letter of its space
 group, greyed: its symmetry operations set the extinctions. Under **Selected Phase** you change the name, the cell and the
 **Orientation**: **Powder (random orientation)**, **Plane (hkl) parallel to the substrate** or **Axis [uvw] along the
 surface normal**, with the three indices. Click the **Show** cell to hide or show a phase. When switching samples, check the visible phases before running the analysis. Each phase has its colour; the names are
@@ -3395,7 +3401,7 @@ written in the corner of the image. **Overlay** sets **q max** (3 Å⁻¹), the 
 for refraction in the film**, with **αc of the film** (0: the αc of the refraction correction, section 5.2) and
 **Also the reflected channel (DWBA)**.
 
-**Selected Phase** and the assignment report list the occupied atoms per unit cell after symmetry expansion, the CIF sum formula and Z. A difference is flagged, also when the diffraction model lists only part of the bulk composition. The optical calculation uses the complete sum formula and Z when both are usable.
+**Selected Phase** and the assignment report list the occupied atoms per unit cell after symmetry expansion, the CIF sum formula and Z. A difference is flagged, also when the diffraction model lists only part of the bulk composition; hydrogen missing from the sites, as in most X-ray structures, is noted instead. The optical calculation uses the complete sum formula and Z when both are usable.
 
 What is drawn:
 
@@ -3499,7 +3505,7 @@ includes a **Crystal orientation** section and a `crystal_orientation` record in
 
 ![Phase-aware joint fit and reflection contributions to a MAPbI₃ ring in the public P08 frame](manual_images/en/07c_crystal_orientation.png)
 
-**In the automatic analysis.** With phases shown (or `--phase FILE.cif` on the command line, repeated for several),
+**In the automatic analysis.** With phases shown (or `--phase FILE.cif` on the command line, `--phase library:mapbi3` for a common phase, repeated for several),
 **Run Automatic Analysis** assigns each peak to the nearest reflection within max(3σ, FWHM/2): the **Peaks** table of
 Results gets the columns **phase**, **hkl** and **Δq**. An hkl marked **ambiguous** has two or more candidate
 reflections within the window. Hover over hkl for alternatives and over Δq for the window and the fractional

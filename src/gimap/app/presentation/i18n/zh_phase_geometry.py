@@ -7,6 +7,8 @@ PHASE_GEOMETRY_ZH = {
         "展开后的原子数与 CIF 总化学式乘以 Z 不符。使用计算反射强度前，请核查原子占位模型。",
     "Expanded site ratios differ from the CIF sum formula. Z was not given.":
         "展开后的原子数之比与 CIF 总化学式不符。文件未给出 Z。",
+    "No hydrogen sites, as usual in an X-ray structure: hydrogen is left out of the comparison and of the intensities.":
+        "没有氢原子位置（X 射线结构通常如此）：比较和强度计算都不含氢。",
     "The CIF formula-unit count Z must be positive. Check Z before using the bulk formula.":
         "CIF 每晶胞的化学式单元数 Z 必须为正。使用总化学式前请核对 Z。",
     "Roll assuming a surface-normal fibre axis": "假定纤维轴沿表面法线得到的滚转角",

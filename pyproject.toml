@@ -34,7 +34,7 @@ include = ["src", "src.*"]
 namespaces = true
 
 [tool.setuptools.package-data]
-"*" = ["*.qss", "*.svg", "*.css", "*.js", "*.json", "*.npz"]
+"*" = ["*.qss", "*.svg", "*.css", "*.js", "*.json", "*.npz", "*.cif"]
 
 [tool.setuptools.dynamic]
 version = {attr = "src.gimap.shared.version.__version__"}

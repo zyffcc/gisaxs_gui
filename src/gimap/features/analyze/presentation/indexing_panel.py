@@ -6,6 +6,7 @@ Analyze's I(χ) window (points, unmeasured bins left out) and the fitted distrib
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 from typing import Optional
 
@@ -20,6 +21,7 @@ from src.gimap.app.presentation.theme import theme_color, theme_manager
 from ..application.export_record import export_stem
 from ..application.indexing import POWDER, PhaseSpec, table_rows
 from ..application.pole_figure import pole_figure
+from ..domain.crystal.phase_library import GROUPS, LIBRARY, library_phase
 from ..domain.crystal.pole_models import MODELS
 from .cell_refinement_panel import CellRefinementMixin
 from .texts import message_text
@@ -58,6 +60,11 @@ class _VisibilityCheck(QCheckBox):
         return self.rect().contains(position)
 
 
+LIBRARY_ADDED = "Added {name}: {reference}."
+STRUCTURE_FROM = "Structure: {reference}"
+"""A phase of GIMaP's library: where its cell and atoms come from."""
+
+
 class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefinementMixin):
     def __init__(self, page: QWidget):
         super().__init__(page)
@@ -70,6 +77,7 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         self.buttons.rejected.connect(self.close)
         self.add_cif_button.clicked.connect(self._add_cif)
         self.add_cell_button.clicked.connect(self._add_cell)
+        self._fill_library_menu()
         self.remove_button.clicked.connect(self._remove)
         self.phase_table.itemSelectionChanged.connect(self._fill_editor)
         self.name_edit.editingFinished.connect(self._edited)
@@ -134,10 +142,33 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
             self._read_messages = messages
             self._show_read_messages()
 
+    def _fill_library_menu(self) -> None:
+        """Add Common Phase: the library's phases by group, each with its reference as tooltip."""
+        for group in GROUPS:
+            self.library_menu.addSection(group)
+            for entry in LIBRARY:
+                if entry.group == group:
+                    action = self.library_menu.addAction(entry.name)
+                    action.setToolTip(entry.citation())
+                    action.setData(entry.key)
+                    action.triggered.connect(partial(self._add_library, entry.key))
+
+    def _add_library(self, key: str, _checked: bool = False) -> None:
+        entry = library_phase(key)
+        index = self.model.add_cif(entry.source)
+        if tr(entry.name) != entry.name:
+            self.model.replace(index, name=tr(entry.name))
+        self._changed(select=index)
+        self._read_messages = [(None, key, None, False)]
+        self._show_read_messages()
+
     def _show_read_messages(self):
         lines = []
         for file, name, error, warning in self._read_messages:
-            if error is not None:
+            if file is None:  # a phase of the library (``name``: its key)
+                entry = library_phase(name)
+                lines.append(trf(LIBRARY_ADDED, name=tr(entry.name), reference=entry.citation()))
+            elif error is not None:
                 lines.append(f"{file} — " + trf("Could not read the CIF: {error}", error=tr(error)))
             else:
                 read = trf("Read {name} from {file}.", name=name, file=file)
@@ -188,8 +219,12 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
                 spin.setEnabled(spec.orientation != POWDER)
             notes = phase_notes(spec)
             summary = symmetry_text(spec)
+            if spec.reference:
+                summary += "\n" + trf(STRUCTURE_FROM, reference=spec.reference)
             if spec.composition_text():
                 summary += "\n" + message_text(spec.composition_text())
+                if spec.composition.get("composition_note"):
+                    summary += " " + tr(spec.composition["composition_note"])
             detail = summary + ("\n" + notes if notes else "")
             self.symmetry_label.setText(detail if spec.warnings else summary)
             self.symmetry_label.setToolTip(detail)

@@ -64,6 +64,18 @@ redistribute them. `tests/data/external/README.md` gives their sources and geome
   Hinderhofer, A., Lapkin, D. & Schreiber, F. (2025). *pygid: Fast Preprocessing of Grazing Incidence
   Diffraction Data (GID). Usage examples.* Zenodo. https://doi.org/10.5281/zenodo.17466183
 
+### Common phases (Crystallography Open Database, public domain)
+
+- **Files**: the twelve CIFs of `src/gimap/features/analyze/domain/crystal/library/` (Analyze ▸ Phases ▸ **Add Common
+  Phase**).
+- **Source**: entries 9011998, 9008463, 9008459, 2310009, 2101853, 9008213, 2300450, 9009114, 4335638, 7236563,
+  4335640 and 4510745 of the Crystallography Open Database,
+  [www.crystallography.net/cod](https://www.crystallography.net/cod/).
+- **Licence**: each file states that all data of the database have been placed in the public domain by the
+  contributors.
+- **Changes**: a header of comment lines naming the entry and the publication of the structure is put above each
+  entry; the entry itself is unchanged. The publications are listed in *Physics and Methods* 7.10.
+
 ### The authors' own example data
 
 - `TestSAXSdata/`: Pilatus CBF frames, Lambda NeXus module files and 1D curves measured by the GIMaP authors.

@@ -22,6 +22,14 @@ from .version import SOFTWARE
 
 _verification = ContextVar("gimap_reproduction_verification", default=None)
 
+LIBRARY_PREFIX = "library:"
+"""The source of a file shipped with GIMaP (a common phase of Analyze): recorded by its name and SHA-256, not as an
+input file of the person's, and found in any installation."""
+
+
+def is_library_source(source) -> bool:
+    return str(source or "").startswith(LIBRARY_PREFIX)
+
 
 @contextmanager
 def verify_run(should_cancel=None):

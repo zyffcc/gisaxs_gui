@@ -2438,6 +2438,29 @@ no space group named — the phase gives **positions only**: every (h, k, l) ≠
 extinctions. Its warnings stay with the phase (the Symmetry column, the record and the report), and a ring assigned
 to it is `tentative` (7.42).
 
+**Common phases.** **Add Common Phase** reads one of twelve entries of the Crystallography Open Database (COD, public
+domain) shipped with GIMaP, unchanged below a header that names the entry, as a CIF; the record's `source` is
+`library:<key>` and its `reference` the publication. Each is a bulk structure at room temperature (the temperature
+where the entry gives it); a film can differ from it by strain, composition or temperature.
+
+| Phase | Key | Space group | COD | Structure |
+| --- | --- | --- | --- | --- |
+| Si | `si` | F d 3̄ m (origin 1) | 9011998 | Hom, Kiszenick & Post, *J. Appl. Cryst.* 8 (1975) 457, 298 K |
+| Au | `au` | F m 3̄ m | 9008463 | Wyckoff, *Crystal Structures* 1 (1963) |
+| Ag | `ag` | F m 3̄ m | 9008459 | Wyckoff, *Crystal Structures* 1 (1963) |
+| In₂O₃ (for ITO) | `in2o3` | I a 3̄ | 2310009 | Marezio, *Acta Cryst.* 20 (1966) 723 |
+| SnO₂ (for FTO) | `sno2` | P 4₂/m n m | 2101853 | Bolzan *et al.*, *Acta Cryst. B* 53 (1997) 373 (operations from the symbol) |
+| TiO₂ anatase | `tio2_anatase` | I 4₁/a m d (origin 1) | 9008213 | Horn *et al.*, *Z. Kristallogr.* 136 (1972) 273, 298 K |
+| ZnO wurtzite | `zno` | P 6₃ m c | 2300450 | Schreyer *et al.*, *J. Appl. Cryst.* 47 (2014) 659, 298 K |
+| PbI₂ | `pbi2` | P 3̄ m 1 | 9009114 | Wyckoff, *Crystal Structures* 1 (1963) |
+| MAPbI₃ tetragonal | `mapbi3` | I 4 c m | 4335638 | Stoumpos *et al.*, *Inorg. Chem.* 52 (2013) 9019, 293 K |
+| α-FAPbI₃ cubic | `fapbi3_alpha` | P 4̄ 3 m | 7236563 | Huang *et al.*, *J. Mater. Chem. A* 5 (2017) 8537, 300 K |
+| δ-FAPbI₃ hexagonal | `fapbi3_delta` | P 6₃ m c | 4335640 | Stoumpos *et al.*, *Inorg. Chem.* 52 (2013) 9019, 293 K |
+| CsPbBr₃ orthorhombic | `cspbbr3` | P n m a | 4510745 | Stoumpos *et al.*, *Cryst. Growth Des.* 13 (2013) 2722, 293 K |
+
+I 4 c m and P 4̄ 3 m, in which the two entries were refined, allow the same reflections as I 4/m c m and P m 3̄ m. The
+three hybrid perovskites have no hydrogen sites; their organic cations enter |F|² as C and N.
+
 **Reciprocal lattice.** With the columns of A the vectors **a**, **b**, **c** in the Cartesian frame of the cell
 (**a** along x, **b** in the x–y plane):
 
@@ -2648,7 +2671,7 @@ Nᵣₖ = Aᵣ ⟨F_film⟩ᵣₖ ∫bin k sin χ [φ + Σₐ pₐ Σg Wᵣg G�
 
 Each ring has its own scale Aᵣ. Every equivalent reflection in its window contributes |F|² (§7.10). An alternative fit estimates nonnegative family weights per ring while preserving calculated ratios within each family. The family curves include their shares of the isotropic signal and sum to the plotted prediction. Even Legendre moments evaluate the spherical average over the 1° bin.
 
-**Film transmission.** Let nⱼ be the occupied number of atoms of element j in the unit cell of volume V. The CIF formula sum multiplied by the number of formula units Z supplies these populations when available. Otherwise the fit expands the occupied sites by symmetry. The phase record lists both occupied sites and formula × Z. A mismatch is flagged when elemental counts differ by more than the larger of 0.001 of the count and 0.0001 atom per cell. With a formula but no Z, only the relative elemental populations can be compared. At the frame wavelength λ, the neutral electron density, film index and reciprocal exit-wave field are
+**Film transmission.** Let nⱼ be the occupied number of atoms of element j in the unit cell of volume V. The CIF formula sum multiplied by the number of formula units Z supplies these populations when available. Otherwise the fit expands the occupied sites by symmetry. The phase record lists both occupied sites and formula × Z. A mismatch is flagged when elemental counts differ by more than the larger of 0.001 of the count and 0.0001 atom per cell; for an element on partly occupied sites the absolute tolerance is 0.005 per position of those sites (occupancies printed with two decimals, 0.17 for 1/6). Hydrogen absent from the sites, as in most X-ray structures, is left out of the comparison and noted. With a formula but no Z, only the relative elemental populations can be compared. At the frame wavelength λ, the neutral electron density, film index and reciprocal exit-wave field are
 
 ```text
 ρₑ = Σⱼ nⱼ Zⱼ / V,    n = 1 − δ + iβ

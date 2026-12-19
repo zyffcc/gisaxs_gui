@@ -103,6 +103,22 @@ INDEXING_ZH = {
     "local linear background of a Gaussian fit to I(q)": "I(q) 高斯拟合的局部线性背景",
     "mean of I(q) beside the window": "窗口两侧 I(q) 的平均值",
     "local quadratic background of a Gaussian fit to I(q)": "I(q) 高斯拟合的局部二次背景",
+    # -- Add Common Phase: the phase library ------------------------------------------------------------------------
+    "Add Common Phase": "添加常见物相",
+    "Substrates, electrodes and perovskites often seen in thin films: a published room-temperature structure each "
+    "(Crystallography Open Database), its reference in the tooltip of the phase":
+        "薄膜中常见的衬底、电极和钙钛矿：每个都是已发表的室温结构（晶体学开放数据库，COD），文献见各物相的提示",
+    "Substrates and electrodes": "衬底和电极",
+    "Perovskites and precursors": "钙钛矿及其前驱体",
+    "TiO₂ (anatase)": "TiO₂（锐钛矿）",
+    "ZnO (wurtzite)": "ZnO（纤锌矿）",
+    "MAPbI₃ (tetragonal)": "MAPbI₃（四方相）",
+    "α-FAPbI₃ (cubic)": "α-FAPbI₃（立方相）",
+    "δ-FAPbI₃ (hexagonal)": "δ-FAPbI₃（六方相）",
+    "CsPbBr₃ (orthorhombic)": "CsPbBr₃（正交相）",
+    "Added {name}: {reference}.": "已添加 {name}：{reference}。",
+    "Structure: {reference}": "结构：{reference}",
+    "GIMaP's library has no phase {key}.": "GIMaP 的物相库中没有 {key}。",
 }
 
 __all__ = ["INDEXING_ZH"]

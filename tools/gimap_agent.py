@@ -396,8 +396,9 @@ def parser() -> argparse.ArgumentParser:
     )
     auto.add_argument(
         "--phase", action="append", metavar="CIF",
-        help="a CIF of a phase the GIWAXS rings are assigned to (nearest reflection within max(3 σ, FWHM/2)); "
-             "repeat for several phases",
+        help="a CIF of a phase the GIWAXS rings are assigned to (nearest reflection within max(3 σ, FWHM/2)), or "
+             "library:<key> for a common phase (si, au, ag, in2o3, sno2, tio2_anatase, zno, pbi2, mapbi3, "
+             "fapbi3_alpha, fapbi3_delta, cspbbr3); repeat for several phases",
     )
     auto.add_argument(
         "--pixel-size-um", type=float,

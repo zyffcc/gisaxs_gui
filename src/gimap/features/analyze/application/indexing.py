@@ -49,6 +49,7 @@ from ..domain.crystal import (
 )
 from ..domain.crystal.cif import FROM_SYMBOL, NO_SPACE_GROUP, POSITIONS_ONLY
 from ..domain.crystal.composition import phase_composition
+from ..domain.crystal.phase_library import is_library_source, library_phase
 from ..domain.crystal.space_groups import CELL_MISFIT, DISAGREE, NO_NUMBER, ORIGIN_TAKEN, UNKNOWN, UNREADABLE
 
 SYMMETRY_TEMPLATES = (FROM_SYMBOL, ORIGIN_TAKEN, UNREADABLE, UNKNOWN, CELL_MISFIT, DISAGREE, NO_NUMBER)
@@ -97,6 +98,8 @@ class PhaseSpec:
     space_group_number: int = 0
     cif_cell: Optional[tuple[float, ...]] = None
     cell_errors: tuple[float | None, ...] = ()
+    reference: str = ""
+    """The published structure of a phase from GIMaP's library (``phase_library``), with its database entry."""
 
     @property
     def reference_cell(self) -> UnitCell:
@@ -156,6 +159,7 @@ class PhaseSpec:
             "space_group_number": self.space_group_number,
             "reference_cell": list(self.reference_cell.as_tuple()),
             "reference_cell_errors": list(self.cell_errors),
+            **({"reference": self.reference} if self.reference else {}),
         }
 
 
@@ -224,8 +228,10 @@ def _sha256(path: Path) -> str:
 
 def phase_from_cif(path, *, color: str = PHASE_COLORS[0], orientation: str = POWDER,
                    indices: tuple[int, int, int] = (0, 0, 1)) -> PhaseSpec:
-    """A phase read from a CIF (cell, symmetry operations, atom sites)."""
-    path = Path(path)
+    """A phase read from a CIF (cell, symmetry operations, atom sites); ``library:<key>`` reads that phase of GIMaP's
+    library (``phase_library``), named and recorded as the library gives it."""
+    entry = library_phase(path) if is_library_source(path) else None
+    path = entry.path if entry is not None else Path(path)
     structure = read_cif(path)
     spec = PhaseSpec(
         structure.name or path.stem, structure.cell.as_tuple(), "P", structure.operations, structure.atoms,
@@ -233,6 +239,8 @@ def phase_from_cif(path, *, color: str = PHASE_COLORS[0], orientation: str = POW
         structure.symmetry, structure.notes, structure.formula, structure.formula_sum, structure.formula_units_z,
         structure.space_group_number, structure.cell.as_tuple(), cell_errors=structure.cell_errors,
     )
+    if entry is not None:
+        spec = replace(spec, name=entry.name, source=entry.source, reference=entry.citation())
     warning = spec.composition["composition_warning"]
     return replace(spec, warnings=(*spec.warnings, warning)) if warning else spec
 

@@ -3,7 +3,7 @@
 from dataclasses import asdict
 from pathlib import Path
 
-from src.gimap.shared.reproduction import file_reference, numerical_environment
+from src.gimap.shared.reproduction import file_reference, is_library_source, numerical_environment
 from src.gimap.shared.revision import source_changes, source_commit
 from src.gimap.shared.version import SOFTWARE
 
@@ -14,7 +14,7 @@ def automatic_recipe(report, options, initial, final):
         inputs[options.notes_source["path"]] = options.notes_source
     phases = final["phases"] if report.get("phase_assignment") else []
     for phase in phases:
-        if phase["cif"]:
+        if phase["cif"] and not is_library_source(phase["cif"]):  # (a common phase: its name and SHA-256 suffice)
             # Use the hash computed when the phase was parsed, even if the file was edited later.
             inputs[phase["cif"]] = {**file_reference(phase["cif"]), "sha256": phase["sha256"]}
 

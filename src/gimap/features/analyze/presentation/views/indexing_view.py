@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QSpinBox,
     QTableWidget,
@@ -145,10 +146,17 @@ class IndexingView:
         buttons = QHBoxLayout()
         self.add_cif_button = QPushButton("Add from CIF…", tab)
         self.add_cif_button.setToolTip("Read the cell, the symmetry operations and the atom sites of a CIF")
+        self.add_library_button = QPushButton("Add Common Phase", tab)
+        self.add_library_button.setToolTip(
+            "Substrates, electrodes and perovskites often seen in thin films: a published room-temperature structure "
+            "each (Crystallography Open Database), its reference in the tooltip of the phase")
+        self.library_menu = QMenu(self.add_library_button)  # its phases: IndexingPanel
+        self.library_menu.setToolTipsVisible(True)
+        self.add_library_button.setMenu(self.library_menu)
         self.add_cell_button = QPushButton("Add Cell", tab)
         self.add_cell_button.setToolTip("A phase from a unit cell typed in, with its lattice centring")
         self.remove_button = QPushButton("Remove", tab)
-        for button in (self.add_cif_button, self.add_cell_button, self.remove_button):
+        for button in (self.add_cif_button, self.add_library_button, self.add_cell_button, self.remove_button):
             buttons.addWidget(button)
         buttons.addStretch(1)
         layout.addLayout(buttons)

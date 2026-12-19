@@ -15,10 +15,10 @@ the end of this version before you update.
 - **Run Automatic Analysis** for GIWAXS, GISAXS and SAXS frames: geometry, mask, cuts, peaks, ring orientation and
   sizes in one run. Every number comes with its unit and uncertainty, or says why it is not determined; defaults that
   could make a number wrong (an energy, αi or calibration from another experiment) become points to check.
-- **GIWAXS**: phases from a CIF or a typed cell with indexing and pole figures; ring orientation (f, with a range when
-  the measured χ leaves it open) and the relative degree of crystallinity; overlapping peaks and an amorphous halo in
-  one q window; Scherrer sizes with the broadening of the beam footprint removed; size and strain or disorder from a
-  series of orders (Williamson–Hall, paracrystal).
+- **GIWAXS**: phases from a CIF, a typed cell or twelve built-in common phases, with indexing and pole figures;
+  ring orientation (f, with a range when the measured χ leaves it open) and the relative degree of crystallinity;
+  overlapping peaks and an amorphous halo in one q window; Scherrer sizes with the broadening of the beam footprint
+  removed; size and strain or disorder from a series of orders (Williamson–Hall, paracrystal).
 - **Fitting of GISAXS and SAXS curves**: Predict parameters gives a starting fit (about five times faster than in
   0.1.0, and the same answer on every run), then Refine and Search; uncertainties with a report, links and
   constraints, several curves fitted together, the four-term DWBA with a known substrate and an MCMC check; notes say
@@ -959,6 +959,15 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Phases ▸ Add Common Phase: twelve phases often met in thin films, each with its reference.** Under *Substrates
+  and electrodes*: Si, Au, Ag, In₂O₃ (ITO), SnO₂ (FTO), TiO₂ (anatase) and ZnO (wurtzite); under *Perovskites and
+  precursors*: PbI₂, MAPbI₃ (tetragonal), α-FAPbI₃ (cubic), δ-FAPbI₃ (hexagonal) and CsPbBr₃ (orthorhombic). Each is a
+  published room-temperature structure from the Crystallography Open Database, read like a CIF; the menu's tooltip,
+  **Selected Phase**, the record and the report give the publication and the entry. On the command line:
+  `--phase library:mapbi3`. *Physics and Methods* 7.10 lists the twelve.
+- **The composition check of a CIF phase leaves out hydrogen that the sites do not list** (as in most X-ray
+  structures) and says so instead of flagging a mismatch, and allows for occupancies printed with two decimals (0.17
+  for 1/6). Atoms really missing from the sites are still flagged.
 - **SAXS frames give R_g, the Porod exponent, a characteristic length and the invariant without a model.** In
   **SAXS** transmission mode the Results tab opens with four numbers of the full-ring I(q): the radius of gyration
   from a Guinier fit, the Porod exponent of the high-q points with what it usually means, the length 2π/q* of a

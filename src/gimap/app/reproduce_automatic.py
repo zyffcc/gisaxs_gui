@@ -11,7 +11,8 @@ import subprocess
 import sys
 import tempfile
 
-from src.gimap.shared.reproduction import unpack_column, verified_path
+from src.gimap.features.analyze.domain.crystal.phase_library import library_phase
+from src.gimap.shared.reproduction import file_reference, is_library_source, unpack_column, verified_path
 
 
 def _map_paths(value, paths):
@@ -45,7 +46,12 @@ def _prepare(recipe, record_dir):
     for path in recipe["summed_files"]:
         require(path)
     for phase in recipe["phases"]:
-        if phase["cif"]:
+        if is_library_source(phase["cif"]):  # shipped with GIMaP: the entry must be the one the record names
+            actual = file_reference(library_phase(phase["cif"]).path)["sha256"]
+            if phase["sha256"] != actual:
+                raise ValueError(f"The common phase {phase['cif']} of this GIMaP differs from the one recorded: "
+                                 f"SHA-256 {actual}, recorded {phase['sha256']}.")
+        elif phase["cif"]:
             require(phase["cif"])
             expected = recipe["inputs"][phase["cif"]]["sha256"]
             if phase["sha256"] != expected:

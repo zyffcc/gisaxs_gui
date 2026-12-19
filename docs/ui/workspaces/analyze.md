@@ -385,14 +385,16 @@ Send to Fitting（命令栏和 Export 步骤的按钮都走 `bindings/fit_handov
   I(q) 上画每个环的虚线。
 - 科学部分：`domain/crystal/`（晶胞、CIF、对称操作与消光、Cromer–Mann f0、衍射与分组、纤维织构与折射两通道、环的指认、极图模型与拟合；
   CIF 不列对称操作时由空间群生成：`space_group_table.py` 的 Hall 符号表、`hall.py` 的生成、`space_groups.py` 的符号读法与设置选择，
-  生成不了时物相仅给出位置、指认为暂定），
+  生成不了时物相仅给出位置、指认为暂定；**Add Common Phase** 的十二个物相是 `library/` 中的 COD 条目，表在 `phase_library.py`，
+  来源记为 `library:<key>`），
   用例 `application/indexing.py`（物相、叠加、表、指认、记录）和 `application/pole_figure.py`（I(χ) 窗口所在环的极图、背景、CSV）。
 - 给其他组件：`automation_indexing.IndexingAutomationMixin`（`set_phases`、`assign_peaks`、`pole_figure`），经 assistant 的
   `GuiWorkbench` 到 `pipeline_phases.PhaseStepsMixin`：决策 *phase assignment*、峰行的 `phase`/`hkl`/`delta_q`、环行的 `pole_figure`、
   `report.md` 的 *Phase assignment* 一节。
 - 测试：`tests/test_crystal_indexing.py`（LaB₆、MAPbI₃ 消光、纤维点、折射、指认、P08 公开帧、极图拟合恢复）、
   `tests/test_space_groups.py`（Hall 表每一项的一般位置数和符号的滑移面、螺旋轴，薄膜材料的消光，符号读法，只写空间群的 CIF）、
-  `tests/test_indexing_panel.py`（窗口、叠加、导出、中文、自动分析的指认与极图）。
+  `tests/test_indexing_panel.py`（窗口、叠加、导出、中文、自动分析的指认与极图）、
+  `tests/test_phase_library.py`（物相库的每个条目、氢与舍入的占有率、`library:` 来源、菜单）。
 - 公式：*Physics and Methods* 7.10、7.11；手册 5.9。
 
 ## 曲线上的点从哪里来
