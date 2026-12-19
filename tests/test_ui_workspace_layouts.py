@@ -165,11 +165,13 @@ def test_compare_layout_is_steps_and_plots_with_every_command_explained():
     _app()
     page = ComparePage(create_compare_service())
     assert page.step_rail.keys() == ["series", "compare", "results"] and page.step_rail.current() == "series"
-    actions = [action.text() for action in page.add_button.menu().actions()]
-    assert actions == ["The Series Map of Analyze", "Folder of Curves…", "Curve Files…", "Results Database…"]
-    assert all(action.toolTip() for action in page.add_button.menu().actions())
+    entries = [action for action in page.add_button.menu().actions() if not action.isSeparator()]
+    assert [action.text() for action in entries] == [
+        "Samples (One Curve per File)…", "Series from Analyze", "Series from a Folder…", "Series from Curve Files…",
+        "Series from a Results Database…"]
+    assert all(action.toolTip() for action in entries)
     assert page.save_button.isHidden() and page.remove_button.isHidden()  # nothing to save or remove yet
-    assert page.add_button.toolTip().startswith("Add a series: Analyze's Series map")  # how to add: the tooltip
+    assert page.add_button.toolTip().startswith("Add samples (a curve file each) or a series")  # how to add: the tooltip
     assert page.chip.text() == "" and not page.empty_state.action_button.isHidden()
     for plot in (page.change_plot, page.paths_plot, page.end_plot):
         assert plot.parent() is not None

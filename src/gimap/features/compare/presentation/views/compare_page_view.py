@@ -2,7 +2,7 @@
 
 A command bar — Add ▾, what is loaded, Export Results ▾ — then the steps Series → Compare → Results on the left
 and three plots on the right: how far every series has changed frame by frame, their paths through
-the two main changes, and the end state of each (an empty state with Add Series until there is a
+the two main changes, and the end state of each (an empty state with Add until there is a
 comparison). A status line closes the page.
 """
 
@@ -50,11 +50,12 @@ LEAST_NAME_WIDTH = 48
 COLUMNS_PROPERTY = "compareColumns"
 """The English titles of a result table's columns (its headers are made from them, on one line or two)."""
 EMPTY_TITLE = "Nothing to compare yet"
-EMPTY_TEXT = ("Send a Series map from Analyze, or add or drop curve files. One series is described; two or more are "
-              "compared.")
-ADD_TIP = ("Add a series: Analyze's Series map (Analyze ▸ Series ▸ Send to Compare, once per sample), a folder of curve "
-           "files (x and I columns; a folder Analyze wrote asks which kind of curve) or chosen curve files. Folders and "
-           "files can also be dropped on the page.")
+EMPTY_TEXT = ("Add curves (one per sample) or in-situ series to compare. One series alone is described; samples and "
+              "series are compared with each other.")
+ADD_TIP = ("Add samples (a curve file each) or a series: Analyze's Series map (Analyze ▸ Series ▸ Send to Compare, once "
+           "per sample), a folder of curve files (x and I columns; a folder Analyze wrote asks which kind of curve) or "
+           "chosen curve files. Folders and files can also be dropped on the page: one curve file is a sample.")
+SAMPLES_ADD_TIP = "Curve files of different samples or conditions, one curve each: each file is a sample"
 SERIES_TIP = ("Each series is one run or one sample: its frames in order. Two or more are compared with each other; "
               "one alone is described (odd frames, stages). Double-click a name to rename the series.")
 RESULTS_TIP = ("Every series: its odd frames, its stages, and the frame by which half / 90 % of its change had "
@@ -62,10 +63,12 @@ RESULTS_TIP = ("Every series: its odd frames, its stages, and the frame by which
                "phases: a steady drift can be cut into several. Whether a series changed suddenly: the summary above. "
                "How far the end states are apart: the table below.")
 CHANGE_TIP = ("How far each series has changed, frame by frame, along the chosen main change; × marks an odd frame "
-              "(left out of the comparison) in the colour of its series")
+              "(left out of the comparison) in the colour of its series; a dashed level is a sample (one curve)")
 PATHS_TIP = ("Each series through the first two main changes: ○ its first kept frame, ■ its last; odd frames are "
-             "left out")
+             "left out; ◆ a sample (one curve)")
 PATHS_EMPTY = "A second main change is needed to draw the paths."
+OFFSET_TIP = ("Each curve 10 times above the one before (on a linear axis: a step), so that they do not overlap; the "
+              "legend gives each factor or shift. Copied and saved data keep the measured values.")
 FOLDER_TIP = ("The curve files of a folder (x and I columns), in counting order: one series. A folder Analyze wrote "
               "(a Batch Export, its curves, gimap_analysis) holds several kinds of curves: you choose one")
 """The paths plot without paths: every series has one main change only."""
@@ -240,18 +243,21 @@ class ComparePageView:
         row.setSpacing(6)
         self.add_button = QToolButton(bar)
         self.add_button.setObjectName("compareAdd")
-        self.add_button.setText("Add Series")
+        self.add_button.setText("Add")
         self.add_button.setToolTip(ADD_TIP)  # how to add one: here, not as a paragraph on the page
         self.add_button.setPopupMode(QToolButton.InstantPopup)
         self.add_button.setProperty("gimapPrimaryAction", True)
         menu = QMenu(self.add_button)
-        self.add_map_action = menu.addAction("The Series Map of Analyze")
+        self.add_samples_action = menu.addAction("Samples (One Curve per File)…")
+        self.add_samples_action.setToolTip(SAMPLES_ADD_TIP)
+        menu.addSeparator()
+        self.add_map_action = menu.addAction("Series from Analyze")
         self.add_map_action.setToolTip("The map built in Analyze ▸ Series (or use Send to Compare there)")
-        self.add_folder_action = menu.addAction("Folder of Curves…")
+        self.add_folder_action = menu.addAction("Series from a Folder…")
         self.add_folder_action.setToolTip(FOLDER_TIP)
-        self.add_files_action = menu.addAction("Curve Files…")
+        self.add_files_action = menu.addAction("Series from Curve Files…")
         self.add_files_action.setToolTip("Chosen curve files (q, I columns), in counting order: one series")
-        self.add_store_action = menu.addAction("Results Database…")
+        self.add_store_action = menu.addAction("Series from a Results Database…")
         self.add_store_action.setToolTip("A series Analyze recorded in a results database (gimap_series.sqlite): every "
                                          "frame's curve, without its frames")
         self.sputter_action = menu.addAction("Compare Sputter Results…")
@@ -356,7 +362,7 @@ class ComparePageView:
         row.addWidget(self.remove_button)
         row.addWidget(self.clear_button)
         row.addStretch(1)
-        layout.addLayout(row)  # (how to add a series: Add Series' tooltip, ``ADD_TIP``)
+        layout.addLayout(row)  # (how to add a series: Add's tooltip, ``ADD_TIP``)
 
     def _compare_step(self, parent: QWidget, layout: QVBoxLayout) -> None:
         form = QFormLayout()
@@ -399,6 +405,7 @@ class ComparePageView:
         self.end_spin.setMaximumWidth(160)
         self.end_spin.setToolTip("Average up to this many frames at each end, excluding odd frames.")
         form.addRow("Start and end", self.end_spin)
+        self.end_label = form.labelForField(self.end_spin)  # hidden with the spin when every row is a sample
         layout.addLayout(form)
         self.shape_check = QCheckBox("Compare the shape only", parent)
         self.shape_check.setObjectName("compareShapeOnly")
@@ -469,9 +476,10 @@ class ComparePageView:
         outer.setContentsMargins(8, 8, 8, 8)
         self.plot_stack = QStackedWidget(frame)
         self.plot_stack.setObjectName("comparePlotStack")
-        self.empty_state = EmptyState(EMPTY_TITLE, EMPTY_TEXT, self.plot_stack, action_text="Add Series")
+        self.empty_state = EmptyState(EMPTY_TITLE, EMPTY_TEXT, self.plot_stack, action_text="Add")
         self.empty_state.setObjectName("compareEmpty")
-        self.empty_state.action_button.setToolTip("Add a series: Analyze's Series map, a folder of curve files, or curve files")
+        self.empty_state.action_button.setToolTip("Add samples (a curve file each) or a series: Analyze's Series map, a "
+                                                  "folder of curve files, or curve files")
         empty_page = QWidget(self.plot_stack)  # the card centred, not stretched over the whole panel
         empty_layout = QVBoxLayout(empty_page)
         empty_layout.setContentsMargins(24, 24, 24, 24)
@@ -528,6 +536,10 @@ class ComparePageView:
         self.end_plot.setObjectName("compareEndPlot")
         self.end_plot.set_labels("q (Å⁻¹)", "Original intensity")
         self.end_plot.set_empty_text("No intensity to show. Check the range or switch off the log scale.")
+        self.offset_check = QCheckBox("Offset Curves", self.end_plot)
+        self.offset_check.setObjectName("compareOffset")
+        self.offset_check.setToolTip(OFFSET_TIP)
+        self.end_plot.header_layout.insertWidget(1, self.offset_check)
         lower.addWidget(self.paths_plot, 1)
         lower.addWidget(self.end_plot, 1)
         layout.addLayout(lower, 2)
@@ -536,6 +548,6 @@ class ComparePageView:
         return frame
 
 
-__all__ = ["ADD_TIP", "CHANGE_TIP", "COMPARE_STEPS", "ComparePageView", "FOLDER_TIP", "GROUP_COLUMN", "PATHS_EMPTY",
+__all__ = ["ADD_TIP", "CHANGE_TIP", "OFFSET_TIP", "SAMPLES_ADD_TIP", "COMPARE_STEPS", "ComparePageView", "FOLDER_TIP", "GROUP_COLUMN", "PATHS_EMPTY",
            "PATHS_TIP", "RANGE_DECIMALS", "RESULTS_TIP", "SERIES_TIP",
            "RANGE_LIMITS", "RESULT_COLUMNS", "X_AXES", "fit_columns", "fit_to_rows", "two_lines"]

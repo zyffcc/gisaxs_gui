@@ -1,6 +1,8 @@
-"""Series read from curve files or dropped on the Compare page, and Remove All with an Undo.
+"""Samples and series read from curve files or dropped on the Compare page, and Remove All with an Undo.
 
-Add ▸ Folder of Curves… takes a folder that is one series: one kind of curve, a file per frame. A folder
+Add ▸ Samples (One Curve per File)… takes curve files of different samples or conditions: each file is a sample,
+named after the file (with its folder when two files have the same name), compared with the others as a series of
+one frame. Add ▸ Series from a Folder… takes a folder that is one series: one kind of curve, a file per frame. A folder
 Analyze wrote — a Batch Export, its ``curves`` folder, the exports of single frames — holds several kinds
 (I(q), I(χ), every cut region). They are never read together: the page asks which one is the series
 (``choose_kind``, the last choice first), reads that kind alone and names the series after it; folders dropped
@@ -9,8 +11,8 @@ together are asked about once.
 Folder discovery and curve reading run in a cancellable background queue (``reading``). The interface stays
 responsive, progress counts the files, and comparison waits until the queued series are in.
 
-Drop a folder of curve files (each folder: one series), or curve files (together: one series) anywhere on the
-page — the same as Add ▸ Folder of Curves… / Curve Files…. Anything else dropped (a project, an image, a file
+Drop a folder of curve files (each folder: one series), curve files (together: one series) or a single curve file
+(a sample) anywhere on the page. Anything else dropped (a project, an image, a file
 of another kind) is left out with a warning that says what Compare takes. Remove All empties the page at once
 (no question first); its toast offers Undo, which puts the removed series back.
 """
@@ -53,6 +55,15 @@ STORE_QUESTION = "{name} holds {n} curves of series. One is one series — which
 STORE_ITEM = "{series} · {curve} · {n} frames"
 
 """The curve offered first when none was chosen before: I(q) of a GIWAXS frame, the horizontal cut of a GISAXS one."""
+
+
+def sample_names(paths: Sequence[Path], taken: Sequence[str] = ()) -> list[str]:
+    """What each sample is called: its file name without the extension; with its folder (“run2 / radial”) where
+    two of these files, or a file and a series already there (``taken``), have the same name."""
+    stems = [Path(path).stem for path in paths]
+    seen = {stem: stems.count(stem) for stem in stems}
+    return [f"{Path(path).parent.name} / {stem}" if (seen[stem] > 1 or stem in taken) and Path(path).parent.name else stem
+            for path, stem in zip(paths, stems)]
 
 
 def same_series(a: SeriesData, b: SeriesData) -> bool:
@@ -166,8 +177,26 @@ class CompareInputMixin(CompareReadingMixin):
         self._remember(folder=str(Path(paths[0]).parent))
         self._enqueue_import(paths=tuple(Path(path) for path in paths))
 
+    def add_samples(self, paths=None) -> None:
+        """Add ▸ Samples (One Curve per File)…: each curve file a sample, read in the background like a series."""
+        if sip.isdeleted(self) or self._disposed:
+            return
+        if paths is None:
+            filters = tr("Curve files") + " (" + " ".join(f"*{suffix}" for suffix in CURVE_SUFFIXES) + ")"
+            paths, _ = QFileDialog.getOpenFileNames(self, tr("Curve Files, One per Sample"), self._remembered("folder") or "",
+                                                    filters)
+        if not paths:
+            return
+        if show_peak_table(self, paths):
+            return
+        paths = [Path(path) for path in paths]
+        self._remember(folder=str(paths[0].parent))
+        taken = [item.name for item in self.series]
+        for path, name in zip(paths, sample_names(paths, taken)):
+            self._enqueue_import(paths=(path,), sample=True, name=name)
+
     def add_store(self, path=None, series: Optional[str] = None, curve: Optional[str] = None) -> Optional[SeriesData]:
-        """Add Series ▸ Results Database…: one curve of one series that Analyze recorded (``gimap_series.sqlite``); with
+        """Add ▸ Series from a Results Database…: one curve of one series that Analyze recorded (``gimap_series.sqlite``); with
         several, the person chooses (``series`` and ``curve``: without asking)."""
         from .errors import error_text
 
@@ -224,8 +253,9 @@ class CompareInputMixin(CompareReadingMixin):
         QTimer.singleShot(0, lambda: None if sip.isdeleted(self) else self.add_dropped(paths))
 
     def add_dropped(self, paths: Sequence) -> list[SeriesData]:
-        """Each folder as one series (``add_folder``), the curve files together as one (``add_files``); other
-        paths are left out with a warning. Completion is asynchronous."""
+        """Each folder as one series (``add_folder``), the curve files together as one (``add_files``), a single
+        curve file as a sample (``add_samples``); other paths are left out with a warning. Completion is
+        asynchronous."""
         if sip.isdeleted(self) or self._disposed:
             return []
         paths = [Path(path) for path in paths]
@@ -237,7 +267,12 @@ class CompareInputMixin(CompareReadingMixin):
         group = {}  # one kind choice is shared by the sequential requests of this drop
         for folder in folders:
             self._enqueue_import(folder=folder, group=group)
-        if curves and not show_peak_table(self, paths):
+        if curves and show_peak_table(self, paths):  # (a table of fitted peaks is shown, not read as a curve)
+            curves = []
+        if len(curves) == 1:
+            self._enqueue_import(paths=tuple(curves), sample=True,
+                                 name=sample_names(curves, [item.name for item in self.series])[0])
+        elif curves:
             self._enqueue_import(paths=tuple(curves), group=group)
         if others and not sip.isdeleted(self):  # the page may have gone with its window while the files were read
             names = ", ".join(path.name or str(path) for path in others[:SHOWN_NAMES])
@@ -317,4 +352,4 @@ class CompareInputMixin(CompareReadingMixin):
 
 
 __all__ = ["CompareInputMixin", "READING", "UNDO_MS", "dropped_paths", "is_curve_file", "kind_text", "kind_title",
-           "same_series"]
+           "same_series", "sample_names"]

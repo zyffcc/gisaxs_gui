@@ -4605,7 +4605,7 @@ The criteria and the stopping rule are in [Physics and Methods, chapter 11](Phys
 ### 7.2 The Compare page
 
 For a Sputter result folder, choose **Compare Sputter Results…** on the empty page or in
-**Add Series**. This opens **Compare Scans** (section 8.1). Drop your result folders into that dialog. You can also drop complete
+**Add**. This opens **Compare Scans** (section 8.1). Drop your result folders into that dialog. You can also drop complete
 Sputter result folders together directly on Compare.
 
 ![The Compare page](manual_images/en/14_compare.png)
@@ -4616,13 +4616,16 @@ plot), left out of its end state, so A's end-state curve has no spike from its h
 end states 8 % apart (4 % at the start).*
 
 Typical use: open one sample in Analyze, build its map in the Series tab, press **Send to Compare**; repeat for
-every sample. Two or more series are compared with each other; one alone is described.
+every sample. Two or more series are compared with each other; one alone is described. Samples measured once each
+(one curve per sample) are compared the same way: **Add ▸ Samples (One Curve per File)…** (see *Samples* below).
 
 **1. Series**
 
-- **Add Series** adds **The Series Map of Analyze**, a **Folder of Curves…** (one series), **Curve Files…**
-  (together one series) or a **Results Database…** (`gimap_series.sqlite`, written by Analyze's Series tab or a
-  watched folder: one curve of one series, without its frames; a question asks which when it holds several). Files with one curve each need q and I columns (`.dat`, `.txt`, `.csv`, `.xy`, `.chi`; at least two
+- **Add** adds **Samples (One Curve per File)…** (each file a sample, named after the file, with its folder when two
+  files have the same name), **Series from Analyze** (the map of Analyze ▸ Series), a **Series from a Folder…**,
+  **Series from Curve Files…** (together one series) or a **Series from a Results Database…** (`gimap_series.sqlite`,
+  written by Analyze's Series tab or a watched folder: one curve of one series, without its frames; a question asks
+  which when it holds several). Files with one curve each need q and I columns (`.dat`, `.txt`, `.csv`, `.xy`, `.chi`; at least two
   per series, in counting order of their names: `frame_2` before `frame_10`). q in nm⁻¹ is converted to Å⁻¹
   when the header says so. For individual curve files the first column can be named in a header row,
   a `# columns:` line or a comment such as `# q (nm^-1) I`. In a curve file q comes first; with names such as
@@ -4637,7 +4640,8 @@ every sample. Two or more series are compared with each other; one alone is desc
   named *the curve for Fitting*, files that are not Analyze's *other files*), and the series is named
   *`<sample or batch>` · `<curve>`*. A Batch Export table of all frames (`<name>_<curve>_frames.csv`) can be added as
   a series too.
-- A folder or curve files can also be dropped on the page. The same map or folder is not added twice.
+- A folder or curve files can also be dropped on the page; a single curve file is a sample. The same map or folder
+  is not added twice.
 - Folder discovery and curve reading run in a background queue; folders are added in the order requested.
   The job panel shows progress and **Cancel**. Cancel removes unfinished series and queued imports; series
   already read in full stay. A directory scan or single-table read in progress finishes before its result is
@@ -4707,6 +4711,30 @@ every sample. Two or more series are compared with each other; one alone is desc
   where each stage changed most from the one before (the q that grew and fell most, in %) is its tooltip and is in
   the JSON record.
 
+**Samples (one curve each)**
+
+![Three samples compared](manual_images/en/14b_compare_samples.png)
+
+*Three synthetic samples, one curve each (spheres of radius 8.0, 8.4 and 11.5 nm, 8 % spread), with **Offset
+Curves** on. 200C and 250C are 25 % apart, mostly where their minima lie; 300C differs most and forms a group of its
+own.*
+
+- A sample is compared as a series of one frame: its curve is its state. It has no odd frames, stages, start or end,
+  so its row of the results says — there, and *how much each series changed* leaves it out. Samples and series can be
+  compared together: a sample is then a dashed level on the change plot (where it lies along the main change) and a ◆
+  on the paths plot, which shows whether and when a run reaches it — for example a film measured after growth beside
+  the in-situ series of its growth.
+- When every row is a sample, the page shows what samples have: the **Curves** over the whole side, how far every two
+  are apart and, from three on, the groups. **Start and end**, the change and paths plots and the stages are hidden.
+  One sample alone waits for another sample or a series.
+- The summary gives the q range compared (where every curve has data). It also says when less than half of a curve's
+  points lie in that range (the percentage then describes only that part), when Analyze's curves say that a
+  background was subtracted from some samples only, and when they give different intensity units (with **Compare the
+  shape only** off, their levels cannot be compared).
+- A noisy tail or the edge of the beam stop raises *x % apart*: narrow the q range to the part that matters.
+- **Offset Curves** (above the curves) draws each curve 10 times above the one before (on a linear axis: one step);
+  the legend gives the factor or the shift. Copied and saved data keep the measured values.
+
 **The plots on the right**
 
 - **How far each series has changed** — along the main change chosen above the plot (**Main change 1** is the
@@ -4715,7 +4743,7 @@ every sample. Two or more series are compared with each other; one alone is desc
   **Time (s)** since each series' first frame; × marks an odd frame. The time comes from the frames' time stamps (a map
   from Analyze ▸ Series, a results database); for a series without them GIMaP asks once for its seconds per frame,
   and the tables and the record say *entered*.
-- **Paths through the two main changes** — ○ the first kept frame, ■ the last. With only one main change there is
+- **Paths through the two main changes** — ○ the first kept frame, ■ the last, ◆ a sample. With only one main change there is
   a note instead of empty axes.
 - **End states** — the mean intensity curve of each series over its end frames, on the original intensity scale
   even when the table compares only the shape, and over the compared q range (**Whole Range** shows the whole
@@ -4740,11 +4768,12 @@ positions.*
   of the curve) and the same as a sentence. The tables also give the frames used for each start and end state; the
   frame table gives each frame's time (`time_s`) and the record where it came from (`time_from`).
   The dialog offers the last export folder and suggests a new name when a file of that name exists.
-- **Change Plot…**, **Paths Plot…**, **End States Plot…** save the figures (PNG, TIFF, SVG or PDF, one column wide,
-  section 3.4), always in the light colours; the end plot shows the compared range.
+- **Change Plot…**, **Paths Plot…**, **End States Plot…** (**Curves Plot…** for samples) save the figures (PNG,
+  TIFF, SVG or PDF, one column wide, section 3.4), always in the light colours; the end plot shows the compared range.
 - **Save All…** writes everything into a new folder `compare/` (`compare_2/` … when one exists) inside the folder you
   choose: both tables with their records, the change plot along main changes 1 and 2, the paths and end-state plots
-  (PNG) and `README.txt`, which says what each file is and gives the method.
+  (PNG) and `README.txt`, which says what each file is and gives the method. For samples only: the table of every
+  sample with its record, the curves plot and `README.txt`.
 - The tables on the page can be copied (`Ctrl+C`, or right-click), with their column names.
 - A project keeps the settings and the series: curve files by path, embedded arrays in
   `<project>.<generation>.compare.npz` (section 3.8). Finish or cancel pending imports before saving the project.
@@ -6243,7 +6272,7 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 | **GIMaP reads flat-detector `.poni` orientations 1–4.** | Load the frame in the same row and column order as the calibration (§4.2). |
 | **NeXus/HDF5 files written outside the Lambda server are read in their stored orientation.** A mask or geometry made for another orientation does not line up. | Check the beam centre and mask alignment and recalibrate if needed (§5.1). |
 | **Flat-field errors treat the measured flat mean as fixed.** | Supply a uniform exposure in counts or ADU to estimate Poisson noise. Account for shared uncertainty when comparing curves that use the same flat (§5.2). |
-| **GIMaP subtracts dark and background in frame units before normalisation.** | Set **Scale** and **Dark scale** from the exposure or monitor ratio of the sample to each reference. Enter the sample transmission and thickness (§5.2). |
+| **GIMaP subtracts dark and background in frame units before normalisation.** | Set **Scale** and **Dark scale** from the exposure or monitor ratio of the sample to each reference (**Auto** beside **Scale** does it for the background in every frame). Enter the sample transmission and thickness (§5.2). |
 | **A frame may give an ambiguous incidence angle.** A single feature (a compact diffraction spot on the specular axis, a spot at the edge of a beamstop shadow) can carry almost all the weight of the frame estimate. | Check the direct-beam calibration and the estimates from the shadow edge, specular spot and Yoneda band (**Review αi**). One feature alone does not replace a reference angle; compare its value with the logbook before **Use frame αi**. If a feature is missing or ambiguous, use a known reference and **Keep entered αi**. |
 | **At ψ = 0 the automatic Yoneda search and horizontal cut average detector rows.** | Analyze warns if the horizon varies by more than half a row across the frame. Add a horizontal band in q for a constant exit angle. |
 | **Kinematic q omits film refraction.** | Near the critical angle, q_z can shift by order k·sin αi, and a reflected-beam ring can remain after a transmitted-channel correction. Check the reported q axis, apply the film critical angle if known, and quote geometry uncertainty separately from peak-fit errors. |

@@ -187,16 +187,17 @@ def test_folders_and_curve_files_can_be_dropped_and_other_files_are_refused(tmp_
         assert [item.name for item in page.series] == ["run_A", "run_B"] and page.series[1].rows == 12
         assert any(text == ("Not added: notes.pdf. Compare takes a folder or curve files "
                             "(.dat, .txt, .csv, .xy, .chi).") for text, _options in toasts)
-        # A single curve file: the error says a series needs two.
+        # A single curve file: a sample (one curve), named after its file.
         assert page.add_dropped([files[0]]) == []
         assert page.tasks.wait(10)
-        assert any(text == "A series needs at least two curve files." for text, _options in toasts)
+        _wait(page, lambda: len(page.series) == 3)
+        assert page.series[2].name == files[0].stem and page.series[2].rows == 1
         # The same folder again: refused as a duplicate.
         original = page.series[0]
         assert page.add_dropped([tmp_path / "run_A"]) == []
         assert page.tasks.wait(10)
-        assert page.series[0] is original and len(page.series) == 2
-        _wait(page, lambda: _idle(page) and page.comparison is not None and len(page.comparison.results) == 2)
+        assert page.series[0] is original and len(page.series) == 3
+        _wait(page, lambda: _idle(page) and page.comparison is not None and len(page.comparison.results) == 3)
     finally:
         _close(page)
 

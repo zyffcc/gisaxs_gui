@@ -235,7 +235,7 @@ def test_display_names_drop_the_parts_every_name_shares() -> None:
 def _fake(names, distance, start, groups):
     from src.gimap.features.compare.domain import Comparison
 
-    results = tuple(SimpleNamespace(name=name, odd=(), change_percent=10.0 * (index + 1)) for index, name in enumerate(names))
+    results = tuple(SimpleNamespace(name=name, rows=12, odd=(), change_percent=10.0 * (index + 1)) for index, name in enumerate(names))
     return Comparison(q=Q, compared=Q, x_label="q (Å⁻¹)", explained=np.array([0.9, 0.1]), results=results,
                       distance=np.asarray(distance, float), start_distance=np.asarray(start, float), groups=tuple(groups),
                       end_frames=10, shape_only=True)
@@ -294,7 +294,8 @@ def test_each_step_says_its_thing_once() -> None:
         assert page.component_combo.itemText(0).startswith("Main change 1 (")  # the share: on the change plot
         assert "grows most" not in page.details_label.text() and "a: 2 stages" in page.details_label.text()
         assert page.details_label.toolTip().splitlines()[0].startswith("a — Stage 1 → 2: grows most at q ")
-        odd = (SimpleNamespace(name="A", odd=(object(),), change_percent=5.0), SimpleNamespace(name="B", odd=(), change_percent=3.0))
+        odd = (SimpleNamespace(name="A", rows=12, odd=(object(),), change_percent=5.0),
+               SimpleNamespace(name="B", rows=12, odd=(), change_percent=3.0))
         page.comparison = Comparison(q=Q, compared=Q, x_label="q (Å⁻¹)", explained=np.array([0.9, 0.1]), results=odd,
                                      distance=np.array([[0, 8.2], [8.2, 0]]), start_distance=np.array([[0, 5], [5, 0]]),
                                      groups=(1, 1), end_frames=10, shape_only=True)

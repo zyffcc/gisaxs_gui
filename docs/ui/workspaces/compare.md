@@ -9,8 +9,8 @@
   `fitting/application/series_fit.py`（`stages_of_curves`、`next_start`）+ `fitting/presentation/single/series_stages.py`、
   `app/presentation/stage_text.py`（界面文字）、`app/presentation/components/row_groups.py`（热图上的阶段条）
 - **Related tests**: `tests/test_series_stages.py`、`tests/test_release3_odd_frames.py`、`tests/test_series_stages_page.py`、
-  `tests/test_compare.py`、`tests/test_fit_series.py::test_stages_and_odd_frames_steer_the_run`
-- **Last verified**: 2026-10-22（合成 GISAXS 原位序列中一帧的热列：异常帧的尖峰量，对照代码）；2026-10-14（读 Analyze 文件夹的几种曲线、阶段导出的横轴：对照代码）；2026-10-01（合成序列，以及本地的
+  `tests/test_compare.py`、`tests/test_compare_samples.py`、`tests/test_fit_series.py::test_stages_and_odd_frames_steer_the_run`
+- **Last verified**: 2026-12-19（合成的三个样品与一个序列加一个样品：样品的布局、摘要的依据、错开、保存与项目，对照代码）；2026-10-22（合成 GISAXS 原位序列中一帧的热列：异常帧的尖峰量，对照代码）；2026-10-14（读 Analyze 文件夹的几种曲线、阶段导出的横轴：对照代码）；2026-10-01（合成序列，以及本地的
   原位 GIWAXS 序列；本地数据和从中得到的数值不进仓库）
 
 ## 为什么不是“分类”
@@ -63,7 +63,8 @@ Build Map（或填满热图的 Batch Export）结束后在后台计算（几百�
 
 ## Compare 页
 
-- **Series**：Analyze 的 Series 热图（Send to Compare，或 Add Series ▸ The Series Map of Analyze）、一个曲线文件夹、或若干曲线文件
+- **Series**：样品（Add ▸ Samples (One Curve per File)…，或拖入单个曲线文件：每个文件一个只有一帧的序列，以文件名命名，同名时加文件夹，
+  `presentation/samples.py`）、Analyze 的 Series 热图（Send to Compare，或 Add ▸ Series from Analyze）、一个曲线文件夹、或若干曲线文件
   （两列以上 q、I；`# columns:` 或表头写 nm⁻¹ 时换算成 Å⁻¹；按文件名中的编号排序）。可重命名（换行与多余空格合成一个空格，
   清空则恢复原名）、移除（Remove Selected 或 Delete 键）。名字很长时图、结果表和摘要只显示各序列不同的部分
   （`abc_xy_runA_10s_5hz_012_00001` 与 `abc_xy_runB_10s_5hz_020_00001` 显示为 `runA_012`、`runB_020`），
@@ -72,7 +73,7 @@ Build Map（或填满热图的 Batch Export）结束后在后台计算（几百�
   曲线（`compare/infrastructure/folders.py`），一种曲线是一个序列，有几种时问选哪一种（拟合用曲线叫 “the curve for Fitting
   (…)”，不属于 Analyze 导出的文件叫 “other files”）；序列名为 “<样品或批次> · <曲线键>”（如 `radial`、`other`）。批次的帧表格
   `<名称>_<曲线>_frames.*` 也能读（至少三行 x，每帧一列）。
-  也可以把文件夹（每个文件夹一个序列）或曲线文件（合成一个序列）拖到页面上；其他文件（项目、探测器图像）交给主窗口按平常方式打开，
+  也可以把文件夹（每个文件夹一个序列）、曲线文件（合成一个序列）或单个曲线文件（一个样品）拖到页面上；其他文件（项目、探测器图像）交给主窗口按平常方式打开，
   混在一起拖入时说明哪些没有加入。同一个热图或文件夹不会重复加入。Remove All 立即清空，toast 上的 Undo 可把它们放回。
   所有表格都可以 Ctrl+C / 右键复制行（带列名）。
 - **Compare**：所有序列都覆盖的 q 范围（可收窄，*Whole Range* 复原）、只比形状（默认）、终态取最后 N 帧（默认 10）。
@@ -86,6 +87,11 @@ Build Map（或填满热图的 Batch Export）结束后在后台计算（几百�
 - Save：每个序列的表 / 每一帧的表（CSV + JSON 记录；记录里每个序列另有 `stage_details`：每两个阶段之间增长最多 / 减少最多的
   x 与百分比，以及同样内容的英文句子——页面上它们是折叠的 Odd frames and stages 的提示，`application/use_cases.stage_details`）、三张图；项目（.gimap）保存设置与序列（曲线文件按路径，
   Analyze 热图存到 `<项目>.compare.npz`）。
+- 样品（`presentation/samples.py`）：一行只有一帧时没有异常帧、阶段、始末，结果表那几格写 “—”，“每个序列变化了多少”不列它。
+  全部是样品时 `_arrange` 隐藏变化图、路径图、Start and end、Frames used、阶段和 At the start，曲线图（标题 Curves）占满右侧，
+  Save All 只写每个样品的表、曲线图和 README；只有一个样品时不比较，空状态请再加一个。摘要另有几条依据：比较的 q 范围（有样品时）、
+  某条曲线有数据的点不到一半在范围内、`# observation:` 行表明只有部分曲线扣了背景、强度单位不同。Offset Curves
+  （`components/curve_offset.py`，与 Analyze 的固定帧共用）把曲线错开 ×10，Copy Data 与保存的数据仍是测量值。
 
 ## 读结果时要注意的两件事
 

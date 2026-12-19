@@ -16,12 +16,13 @@ from pathlib import Path
 from typing import Optional
 
 import numpy as np
-from PyQt5.QtCore import QUrl
+from PyQt5.QtCore import QUrl, Qt
 from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import QFileDialog, QTableWidgetItem
 
 from src.gimap.app.presentation.components import text_color
 from src.gimap.app.presentation.components.curve_plot import CURVE_COLORS, Marker
+from src.gimap.app.presentation.components.curve_plot_parts import LineStyle
 from src.gimap.app.presentation.components.plot_export import PLOT_FILE_FILTER, export_plot
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.stage_text import axis_symbol, change_text, odd_reason
@@ -29,12 +30,15 @@ from src.gimap.app.presentation.stage_text import axis_symbol, change_text, odd_
 from ..application import DIFFERENCE_NOTE, METHOD
 from .errors import error_text
 from .labels import _frame_ranges, _same_text, difference_text, display_names
+from .samples import SAMPLES_APART_TIP, is_sample, sample_title, samples_only
 from .views.compare_page_view import EMPTY_TEXT, EMPTY_TITLE, GROUP_COLUMN, fit_columns, fit_to_rows
 
 FAILED_TITLE = "Could not compare these series"
 FAILED_HINT = ("Remove the series that does not fit (Series step) or widen the range (Whole Range, Compare step): "
                "the series are compared again by themselves.")
 WAITING_TEXT = "The comparison appears here when it is ready."
+LONE_TITLE = "One curve"
+LONE_TEXT = "Add another sample or a series to compare this curve with."
 METHOD_LINE = "Method: log I on the shared q range, odd frames left out"
 """The Compare step's one line on the method; the whole of it (``METHOD``, also in every record) is its tooltip."""
 ODD_LEFT_OUT = ("1 odd frame left out (below).", "{n} odd frames left out (below).")
@@ -42,6 +46,10 @@ START_MARK = Marker("o", 9.0, hollow=True)
 """Where a path starts: the series' first kept frame."""
 END_MARK = Marker("s", 9.0)
 """Where a path ends: the series' last kept frame."""
+SAMPLE_LEVEL = LineStyle(width=1.4, style=Qt.DashLine)
+"""A sample (one curve) on the change plot: a level across the series, where it lies along the main change."""
+SAMPLE_MARK = Marker("d", 11.0)
+"""A sample (one curve) on the paths plot: one point, where it lies among the paths of the series."""
 ODD_MARK = Marker("x", 10.0)
 """An odd frame on the change plot (left out of the comparison), in the colour of its series (big enough to
 read as a ×, not a dot, on a line of the same colour)."""
@@ -116,14 +124,16 @@ class CompareRenderMixin:
                 plot.set_curves([])
                 plot.reset_view()
             self.component_combo.clear()
+            self._arrange(None)
             return
         self._shown_names = display_names(comparison.names)
         self._show_windows(comparison)
+        only = self._arrange(comparison)
         self.summary_card.show()
         note = tr(DIFFERENCE_NOTE) if len(comparison.results) >= 2 else ""
         self.summary_label.setText("\n".join(filter(None, (self.window_warning.text(), self._summary(), note))))
-        self.summary_label.setToolTip(trf(APART_TIP, frames=comparison.end_frames) if len(comparison.results) >= 2
-                                      else "")
+        self.summary_label.setToolTip(tr(SAMPLES_APART_TIP) if only else trf(APART_TIP, frames=comparison.end_frames)
+                                      if len(comparison.results) >= 2 else "")
         self._fill_results()
         self._fill_distances()
         self.details_label.setText(self._details())
@@ -153,11 +163,14 @@ class CompareRenderMixin:
         elif failure:
             self.empty_state.set_content(tr(FAILED_TITLE), failure + "\n" + tr(FAILED_HINT), "")
             self.summary_label.setText(tr("Could not compare: {reason}").format(reason=failure))
+        elif self.lone_curve():
+            self.empty_state.set_content(tr(LONE_TITLE), tr(LONE_TEXT), tr("Add"))
+            self.summary_label.setText(tr(LONE_TEXT))
         elif self.series:
             self.empty_state.set_content(tr("Comparing …"), tr(WAITING_TEXT), "")
             self.summary_label.setText(tr(WAITING_TEXT))
         else:  # no series: the empty state on the right and the rail's “Add a series” say it, not a third line
-            self.empty_state.set_content(tr(EMPTY_TITLE), tr(EMPTY_TEXT), tr("Add Series"))
+            self.empty_state.set_content(tr(EMPTY_TITLE), tr(EMPTY_TEXT), tr("Add"))
             self.summary_label.setText("")
         self.summary_card.setVisible(bool(failure) or bool(self.series))
 
@@ -187,7 +200,9 @@ class CompareRenderMixin:
 
     @staticmethod
     def _separate_limit(comparison):
-        return min(result.rows - len(result.odd) for result in comparison.results) // 2
+        """Frames per state that keep start and end apart in every series (samples, of one curve, aside)."""
+        counts = [result.rows - len(result.odd) for result in comparison.results if not is_sample(result)]
+        return min(counts) // 2 if counts else 0
 
     def _separate_windows(self):
         if self.comparison is not None and self.comparison_current():
@@ -202,6 +217,8 @@ class CompareRenderMixin:
         lines = [tr("Frames used · Start → End")]
         same, partial = [], []
         for i, result in enumerate(comparison.results):
+            if is_sample(result):  # one curve: no start and end of its own
+                continue
             first, last = result.start_frame_numbers, result.end_frame_numbers
             name = self._shown(i)
             line = f"{name} · {_frame_ranges(first)} → {_frame_ranges(last)}"
@@ -225,7 +242,7 @@ class CompareRenderMixin:
         if partial:
             warnings.append(trf("Start and end overlap for {names}.", names=", ".join(partial)))
         limit = self._separate_limit(comparison)
-        if not limit:
+        if not limit and not samples_only(comparison):
             warnings.append(tr("Each series needs two usable frames to compare separate states."))
         elif warnings:
             warnings.append(trf("For separate states, set Start and end to {n} or less.", n=limit))
@@ -253,7 +270,9 @@ class CompareRenderMixin:
                 lines.append(trf("{name} · chosen for files without units: {unit}", name=names[index], unit=unit))
         if converted:
             lines.append(trf("Converted q from nm⁻¹ to Å⁻¹ for {names}.", names=", ".join(converted)))
-        if count == 2:
+        if samples_only(comparison):
+            lines += self._sample_summary(names)
+        elif count == 2:
             lines.append(tr("{a} and {b}: end states {end} % apart ({start} % at the start).").format(
                 a=names[0], b=names[1], end=difference_text(comparison.distance[0, 1]),
                 start=difference_text(comparison.start_distance[0, 1])))
@@ -262,15 +281,18 @@ class CompareRenderMixin:
             if len(set(comparison.groups)) > 1:
                 lines.append(self._apart_line(comparison.distance, names, start=False))
             lines.append(self._apart_line(comparison.start_distance, names, start=True))
-        lines.append(trf(CHANGED, changes=", ".join(  # each series against itself, after the series against each other
-            f"{names[index]} {difference_text(result.change_percent)} %" for index, result in enumerate(comparison.results))))
-        lines += [text for text in (self._step_text(index, names[index]) for index in range(count)) if text]
+        series = [index for index, result in enumerate(comparison.results) if not is_sample(result)]
+        if series:  # each series against itself, after the series against each other (a sample has one curve)
+            lines.append(trf(CHANGED, changes=", ".join(
+                f"{names[index]} {difference_text(comparison.results[index].change_percent)} %" for index in series)))
+        lines += [text for text in (self._step_text(index, names[index]) for index in series) if text]
         if count >= 2 and not comparison.shape_only:
             lines.append(tr("The percentage shows how much the curves differ. Check the intensities to see which is stronger."))
         # (The share of the first main change: the change plot's “Component 1 (… %)”.)
         odd = sum(len(result.odd) for result in comparison.results)
         if odd:
             lines.append(trf(ODD_LEFT_OUT[0] if odd == 1 else ODD_LEFT_OUT[1], n=odd))
+        lines += self._sample_notes(names)
         return "\n".join(lines)
 
     def _step_text(self, index: int, name: str) -> str:
@@ -314,9 +336,9 @@ class CompareRenderMixin:
         table = self.results_table
         table.setRowCount(len(comparison.results))
         for row, result in enumerate(comparison.results):
-            cells = [self._shown(row), str(comparison.groups[row]), str(result.rows), str(len(result.odd)),
-                     str(result.stages.count) if result.stages else "—",
-                     self._label(row, result.half_row), self._label(row, result.ninety_row)]
+            cells = self._sample_cells(row, [self._shown(row), str(comparison.groups[row]), str(result.rows),
+                                             str(len(result.odd)), str(result.stages.count) if result.stages else "—",
+                                             self._label(row, result.half_row), self._label(row, result.ninety_row)])
             for column, text in enumerate(cells):
                 item = QTableWidgetItem(text)
                 if column == 0:
@@ -348,7 +370,8 @@ class CompareRenderMixin:
         for column, result in enumerate(comparison.results, start=1):
             table.horizontalHeaderItem(column).setToolTip(result.name)
         table.setRowCount(count)
-        values = comparison.start_distance if self.distance_combo.currentData() == "start" else comparison.distance
+        start = self.distance_combo.currentData() == "start" and not samples_only(comparison)
+        values = comparison.start_distance if start else comparison.distance
         for row, name in enumerate(names):
             item = QTableWidgetItem(name)
             item.setToolTip(comparison.results[row].name)
@@ -398,8 +421,13 @@ class CompareRenderMixin:
         component = max(0, self.component_combo.currentData() or 0)
         key = self.x_axis_combo.currentData() or "frame"
         lines, marks = [], []  # ``(curve, colour)``: a line per series; its odd frames as ×, over every line
+        levels = []  # ``(name, score, colour)``: each sample, drawn across the series once their x range is known
         for index, result in enumerate(comparison.results):
             if component >= result.scores.shape[1]:
+                continue
+            if is_sample(result):
+                if np.isfinite(result.scores[0, component]):
+                    levels.append((self._shown(index), float(result.scores[0, component]), series_color(index)))
                 continue
             odd = sorted({frame.row for frame in result.odd})
             rows = np.setdiff1d(np.arange(result.rows), odd).astype(int)
@@ -415,12 +443,16 @@ class CompareRenderMixin:
                     x = (times[chosen] if times is not None else chosen / max(result.rows - 1, 1) if key == "share"
                          else chosen + 1.0)
                     kept.append(((label, x.astype(float), result.scores[chosen, component]), color))
-        shown = lines + marks
+        xs = [x for (_name, x, _y), _color in lines]
+        span = (min(float(x.min()) for x in xs), max(float(x.max()) for x in xs)) if xs else (0.0, 1.0)
+        flat = [((name, np.array(span), np.array([score, score])), color) for name, score, color in levels]
+        shown = lines + flat + marks
         self.change_plot.set_labels(tr({"share": "share of the series", "time": "time (s)"}.get(key, "frame")),
                                     trf("main change {n}", n=component + 1))
         self.change_plot.set_curves([curve for curve, _color in shown], [color for _curve, color in shown],
-                                    markers=[False] * len(lines) + [ODD_MARK] * len(marks),
-                                    legend=[True] * len(lines) + [False] * len(marks))
+                                    markers=[False] * (len(lines) + len(flat)) + [ODD_MARK] * len(marks),
+                                    legend=[True] * (len(lines) + len(flat)) + [False] * len(marks),
+                                    line_styles=[None] * len(lines) + [SAMPLE_LEVEL] * len(flat) + [None] * len(marks))
 
     def _draw_paths(self) -> None:
         comparison = self.comparison
@@ -433,6 +465,9 @@ class CompareRenderMixin:
             odd = {frame.row for frame in result.odd}
             rows = [row for row in range(result.rows) if row not in odd]
             name, color = self._shown(index), series_color(index)
+            if is_sample(result):  # one point, no path
+                clouds.append(((name, result.scores[:1, 0], result.scores[:1, 1]), color, SAMPLE_MARK))
+                continue
             clouds.append(((name, result.scores[rows, 0], result.scores[rows, 1]), color, True))
             for row, mark, which in ((rows[:1], START_MARK, "first"), (rows[-1:], END_MARK, "last")):
                 if row:
@@ -454,23 +489,28 @@ class CompareRenderMixin:
         curves = [(self._shown(index), x, result.end_curve[span]) for index, result in enumerate(comparison.results)]
         counts = [len(result.end_frame_numbers) for result in comparison.results]
         used = str(min(counts)) if min(counts) == max(counts) else f"{min(counts)}–{max(counts)}"
-        title = (tr("End states · Last usable frame") if max(counts) == 1
-                 else trf("End states · Mean intensity ({n} frames)", n=used))
+        title = sample_title(comparison) or (tr("End states · Last usable frame") if max(counts) == 1
+                                             else trf("End states · Mean intensity ({n} frames)", n=used))
         self.end_plot.set_title(title)
         self.end_plot.set_labels(comparison.x_label, "Original intensity")
-        self.end_plot.set_curves(curves, [series_color(index) for index in range(len(curves))])
+        self.end_plot.set_curves(self._offset(curves), [series_color(index) for index in range(len(curves))])
 
     def _end_description(self) -> str:
         """Record the comparison window and contributing frames, without adding paths to the plot."""
         result = self.comparison
         low, high = result.compared[[0, -1]]
         mode = "shape only" if result.shape_only else "shape and overall intensity"
-        lines = ["GIMaP Compare. End states on the original intensity scale.",
+        what = "Curves of the samples" if samples_only(result) else "End states"
+        lines = [f"GIMaP Compare. {what} on the original intensity scale.",
                  f"Comparison: {mode}. {result.x_label} {low:.12g}–{high:.12g}.", DIFFERENCE_NOTE]
+        if self.offset_check.isChecked() and len(result.results) > 1:
+            lines.append("Drawn offset: each curve 10 times (log axis) or one step (linear axis) above the one before; "
+                         "the legend gives the factor.")
         if result.excluded_x:
             lines.append(f"{len(result.excluded_x)} points excluded for insufficient shared data.")
         for i, series in enumerate(result.results, 1):
-            lines.append(f"Series {i} end frames: {_frame_ranges(series.end_frame_numbers)}")
+            if not is_sample(series):
+                lines.append(f"Series {i} end frames: {_frame_ranges(series.end_frame_numbers)}")
         return "\n".join(lines)
 
     # -- saving -------------------------------------------------------------------------------------

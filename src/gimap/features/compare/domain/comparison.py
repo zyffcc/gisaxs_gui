@@ -91,6 +91,9 @@ class SeriesData:
     time_from: str = ""
     """Where ``times`` come from: ``timestamps`` or ``exposure`` (Analyze's map), ``results database``, or
     ``entered: … s per frame`` (typed in Compare)."""
+    observation: Optional[dict] = None
+    """What a curve file Analyze wrote says of itself (its ``# observation:`` line: ``intensity_unit``,
+    ``background_subtracted`` …), from the first file of the series; ``None`` when the file says nothing."""
 
     @property
     def unstated_units(self) -> int:

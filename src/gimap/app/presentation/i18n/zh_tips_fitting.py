@@ -42,13 +42,6 @@ TIPS_FITTING_ZH = {
     "q in {unit}, as their header states": "q 按文件头注明的 {unit}",
     "q in {unit}, no unit in their header (Parameters…)": "q 按 {unit}，文件头未注明单位（参数…）",
     # -- Compare ---------------------------------------------------------------------------------------------
-    "Send a Series map from Analyze, or add or drop curve files. One series is described; two or more are compared.":
-        "从分析页发送序列热图，或添加、拖放曲线文件。一个序列给出描述；两个或更多相互比较。",
-    "Add a series: Analyze's Series map (Analyze ▸ Series ▸ Send to Compare, once per sample), a folder of curve "
-    "files (x and I columns; a folder Analyze wrote asks which kind of curve) or chosen curve files. Folders and "
-    "files can also be dropped on the page.":
-        "添加一个序列：分析页的序列热图（分析 ▸ 序列 ▸ 发送到比较，每个样品一次）、一个曲线文件夹（x、I 两列；"
-        "分析写出的文件夹会询问用哪一种曲线）或若干选中的曲线文件。文件夹和文件也可以直接拖放到本页。",
     "Each series is one run or one sample: its frames in order. Two or more are compared with each other; one "
     "alone is described (odd frames, stages). Double-click a name to rename the series.":
         "每个序列是一次测量或一个样品：按顺序的各帧。两个或更多时相互比较；只有一个时给出它的描述（异常帧、阶段）。"

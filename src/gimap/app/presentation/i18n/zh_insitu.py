@@ -96,7 +96,7 @@ INSITU_ZH = {
     "Saved the fits of {count} frames to {name}.": "已把 {count} 帧的拟合保存到 {name}。",
     "Saved {count} frames' fits to {name}.": "已把 {count} 帧的拟合保存到 {name}。",
     "Save Fits as NXcanSAS": "把拟合保存为 NXcanSAS",
-    # -- Compare ▸ Add Series ▸ Results Database… (compare/presentation/series_input.py, application/use_cases.py) --
+    # -- Compare ▸ Add ▸ Series from a Results Database… (compare/presentation/series_input.py, application/use_cases.py) --
     "A series Analyze recorded in a results database (gimap_series.sqlite): every frame's curve, without its frames":
         "分析页记录在结果数据库（gimap_series.sqlite）中的序列：每一帧的曲线，不需要原始帧",
     "Results Database": "结果数据库",

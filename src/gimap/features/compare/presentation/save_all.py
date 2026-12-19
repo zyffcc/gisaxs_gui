@@ -1,5 +1,7 @@
 """Save All of Compare: both tables with their records, the plots and a README, in a new folder ``compare/``
-(``compare_2/`` … when one is there) inside the folder chosen — nothing written before is replaced."""
+(``compare_2/`` … when one is there) inside the folder chosen — nothing written before is replaced. When every row
+is a sample (one curve each), the table of every series and the curves plot: samples have no frames, changes or
+paths to save."""
 
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.version import SOFTWARE
 
 from ..application import METHOD
+from .samples import samples_only
 
 FOLDER = "compare"
 README = """GIMaP Compare - {when}
@@ -28,6 +31,17 @@ compare_series.csv (+ .json)  one row per series: frames, odd frames, stages, th
 compare_frames.csv (+ .json)  one row per frame of every series: odd and why, stage, place along the main changes
 {changes}compare_paths.png             each series through main changes 1 and 2: o its first kept frame, filled square its last
 compare_end_states.png        the mean intensity of the last frames of each series, over the compared range
+
+Method: {method}
+"""
+SAMPLES_README = """GIMaP Compare - {when}
+Written by {software}.
+Samples: {series}.
+
+Files:
+compare_series.csv (+ .json)  one row per sample: group and how far it is from every other; the JSON record holds the
+                              method, the settings and every source file
+compare_end_states.png        the curve of each sample over the compared range
 
 Method: {method}
 """
@@ -62,11 +76,12 @@ class CompareSaveAllMixin:
         shown = combo.currentIndex()
         self._saving_all = []  # ``_written`` collects instead of telling each file
         changes = ""
+        only = samples_only(comparison)
         try:
             target.mkdir(parents=True)
             done = (self.save_series_table(target / "compare_series.csv") is not None
-                    and self.save_frames_table(target / "compare_frames.csv") is not None)
-            for index in range(min(2, combo.count())):
+                    and (only or self.save_frames_table(target / "compare_frames.csv") is not None))
+            for index in range(0 if only else min(2, combo.count())):
                 if not done:
                     break
                 combo.setCurrentIndex(index)  # the change plot along this main change
@@ -75,13 +90,14 @@ class CompareSaveAllMixin:
                 changes += CHANGE_LINE.format(name=name, pad=" " * max(1, 30 - len(name)), n=index + 1,
                                               share=f"{100.0 * float(comparison.explained[index]):.0f}",
                                               x=AGAINST.get(self.x_axis_combo.currentData(), "frame"))
-            if done and comparison.results[0].scores.shape[1] >= 2:
+            if done and not only and comparison.results[0].scores.shape[1] >= 2:
                 done = self._save_plot(self.paths_plot, "paths", target / "compare_paths.png") is not None
             if done:
                 done = self._save_plot(self.end_plot, "end_states", target / "compare_end_states.png") is not None
             if done:
-                series = ", ".join(f"{result.name} ({result.rows} frames)" for result in comparison.results)
-                (target / "README.txt").write_text(README.format(
+                series = ", ".join(result.name if result.rows < 2 else f"{result.name} ({result.rows} frames)"
+                                   for result in comparison.results)
+                (target / "README.txt").write_text((SAMPLES_README if only else README).format(
                     when=datetime.now().strftime("%Y-%m-%d %H:%M"), software=SOFTWARE, series=series,
                     changes=changes, method=" ".join(METHOD.split())), encoding="utf-8")
         except OSError as exc:

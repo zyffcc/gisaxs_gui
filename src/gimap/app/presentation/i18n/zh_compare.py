@@ -119,12 +119,16 @@ COMPARE_ZH = {
     "from the previous frame, afresh at each stage": "从上一帧开始，每个阶段重新开始",
     "From the previous frame's result, and from the model in Single analysis at every new stage": "从上一帧的结果开始，每个新阶段从单条分析的模型开始",
     # -- the Compare page ------------------------------------------------------------------------------
-    "Add Series": "添加序列",
-    "Add a series: Analyze's Series map, a folder of curve files, or curve files": "添加一个序列：分析页的序列热图、一个曲线文件夹，或若干曲线文件",
-    "The Series Map of Analyze": "分析页的序列热图",
+    "Add samples (a curve file each) or a series: Analyze's Series map, a folder of curve files, or curve files":
+        "添加样品（每个一个曲线文件）或一个序列：分析页的序列热图、一个曲线文件夹，或若干曲线文件",
+    "Samples (One Curve per File)…": "样品（每个文件一条曲线）…",
+    "Curve files of different samples or conditions, one curve each: each file is a sample":
+        "不同样品或条件的曲线文件，每个文件一条曲线：每个文件是一个样品",
+    "Series from Analyze": "来自分析页的序列",
+    "Series from a Results Database…": "来自结果数据库的序列…",
     "The map built in Analyze ▸ Series (or use Send to Compare there)": "在 分析 ▸ 序列 中生成的热图（也可以在那里点“发送到比较”）",
-    "Folder of Curves…": "曲线文件夹…",
-    "Curve Files…": "曲线文件…",
+    "Series from a Folder…": "来自文件夹的序列…",
+    "Series from Curve Files…": "来自曲线文件的序列…",
     "Chosen curve files (q, I columns), in counting order: one series": "选中的曲线文件（q、I 两列），按编号顺序：作为一个序列",
     "Export tables (CSV and JSON) or plots. To keep the project, use File → Save Project As…": "导出表格（CSV 和 JSON）或图。要保留项目，请用文件 → 项目另存为…",
     "Table of Every Series…": "每个序列的表…",
@@ -271,10 +275,12 @@ COMPARE_ZH = {
     "The series share no common q range.": "这些序列没有共同的 q 范围。",
     # -- second wave (2026-10-06) ------------------------------------------------------------------
     "A second main change is needed to draw the paths.": "需要第二个主要变化才能画出路径。",
-    "How far each series has changed, frame by frame, along the chosen main change; × marks an odd frame (left out of the comparison) in the colour of its series":
-        "每个序列沿所选主要变化逐帧变化了多少；× 标出异常帧（不参与比较），颜色与其序列相同",
-    "Each series through the first two main changes: ○ its first kept frame, ■ its last; odd frames are left out":
-        "每个序列在前两个主要变化上的路径：○ 为第一个保留的帧，■ 为最后一个；异常帧不计入",
+    "How far each series has changed, frame by frame, along the chosen main change; × marks an odd frame (left out of "
+    "the comparison) in the colour of its series; a dashed level is a sample (one curve)":
+        "每个序列沿所选主要变化逐帧变化了多少；× 标出异常帧（不参与比较），颜色与其序列相同；虚线水平线是一个样品（一条曲线）",
+    "Each series through the first two main changes: ○ its first kept frame, ■ its last; odd frames are left out; "
+    "◆ a sample (one curve)":
+        "每个序列在前两个主要变化上的路径：○ 为第一个保留的帧，■ 为最后一个；异常帧不计入；◆ 为一个样品（一条曲线）",
     "Removed {n} series.": "已移除 {n} 个序列。",
     "{n} series put back.": "已恢复 {n} 个序列。",
     "Not added: {names}. Compare takes a folder or curve files ({suffixes}).":
@@ -321,4 +327,52 @@ COMPARE_ZH.update({
 
 COMPARE_ZH.update({
     "The comparison continues after the queued imports finish.": "排队的导入完成后继续比较。",
+})
+
+COMPARE_ZH.update({  # -- samples: one curve per file (compare/presentation/samples.py, series_input.py, page.py) --
+    "Add curves (one per sample) or in-situ series to compare. One series alone is described; samples and series are "
+    "compared with each other.":
+        "添加曲线（每个样品一条）或原位序列进行比较。只有一个序列时给出它的描述；样品和序列相互比较。",
+    "Add samples (a curve file each) or a series: Analyze's Series map (Analyze ▸ Series ▸ Send to Compare, once per "
+    "sample), a folder of curve files (x and I columns; a folder Analyze wrote asks which kind of curve) or chosen "
+    "curve files. Folders and files can also be dropped on the page: one curve file is a sample.":
+        "添加样品（每个一个曲线文件）或一个序列：分析页的序列热图（分析 ▸ 序列 ▸ 发送到比较，每个样品一次）、一个曲线文件夹"
+        "（x、I 两列；分析写出的文件夹会询问用哪一种曲线）或若干选中的曲线文件。文件夹和文件也可以直接拖放到本页：单个曲线文件作为一个样品。",
+    "Each curve 10 times above the one before (on a linear axis: a step), so that they do not overlap; the legend "
+    "gives each factor or shift. Copied and saved data keep the measured values.":
+        "每条曲线比前一条高 10 倍（线性坐标下高一个台阶），使曲线互不重叠；图例标出每条的倍数或偏移量。复制和保存的数据仍是测量值。",
+    "Curves Plot…": "曲线图…",
+    "Compared on {axis} {low}–{high}{unit}, where every curve has data.": "比较范围：{axis} {low}–{high}{unit}，即每条曲线都有数据的范围。",
+    "Only part of these curves lies in this range ({names}); the % apart describes that part only.":
+        "这些曲线只有一部分落在这个范围内（{names}）；相差的百分比只描述这一部分。",
+    "{name}: {share} % of its points": "{name}：{share} % 的点",
+    "1 sample": "1 个样品",
+    "Background subtracted for {yes} but not for {no}: the % apart includes the background.":
+        "{yes} 扣除了背景，{no} 没有扣除：相差的百分比包含了背景的差别。",
+    "Intensity in different units ({units}): only the shapes are compared.": "强度单位不同（{units}）：只比较形状。",
+    "Intensity in different units ({units}): their levels cannot be compared. Compare the shape only.":
+        "强度单位不同（{units}）：强度水平无法比较。请勾选“只比较形状”。",
+    "{a} and {b}: {value} % apart.": "{a} 与 {b}：相差 {value} %。",
+    "Every two samples are {value} % apart.": "任意两个样品都相差 {value} %。",
+    "{name} differs most from the others ({value} % apart).": "{name} 与其他样品差别最大（相差 {value} %）。",
+    "{name} differs most from the others ({low}–{high} % apart).": "{name} 与其他样品差别最大（相差 {low}–{high} %）。",
+    "No clear groups. The table below gives how far every two samples are apart.": "没有明显分组。下表给出任意两个样品相差多少。",
+    "“x % apart”: the two curves differ by about x % in intensity, on average over q (10 % apart: about 10 %). They "
+    "are compared as log₁₀ I on the q range every curve covers (in shape: each curve's mean level removed); x = 100 × "
+    "(10^RMS − 1), with RMS the root mean square of their difference. A noisy tail or the edge of the beam stop "
+    "raises it: narrow the range (Compare step) to the part that matters.":
+        "“相差 x %”：两条曲线的强度在 q 上平均相差约 x %（相差 10 % 即约 10 %）。比较的是所有曲线共同覆盖的 q 范围内的 log₁₀ I"
+        "（按形状比较时去掉每条曲线的平均水平）；x = 100 × (10^RMS − 1)，RMS 是两条曲线之差的均方根。噪声大的尾部或束流挡块的边缘"
+        "会使它变大：把范围（比较步骤）缩小到关心的部分。",
+    "One curve": "一条曲线",
+    "Add another sample or a series to compare this curve with.": "再添加一个样品或一个序列，与这条曲线比较。",
+    "Added {name}: one curve.": "已添加 {name}：一条曲线。",
+    "{n} samples compared: {k} groups.": "已比较 {n} 个样品：分成 {k} 组。",
+    "{n} samples compared.": "已比较 {n} 个样品。",
+    "{n} samples compared. No clear groups.": "已比较 {n} 个样品，没有明显分组。",
+    "{value} % apart": "相差 {value} %",
+    "{n} samples": "{n} 个样品",
+    "Add another sample": "再添加一个样品",
+    "Curve Files, One per Sample": "曲线文件（每个样品一个）",
+    "Could not read the curve of {files}": "无法读取曲线：{files}",
 })

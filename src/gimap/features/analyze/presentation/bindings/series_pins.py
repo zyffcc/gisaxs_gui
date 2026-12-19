@@ -15,6 +15,7 @@ from typing import Optional
 import numpy as np
 from PyQt5.QtCore import Qt
 
+from src.gimap.app.presentation.components.curve_offset import LOG_FACTOR, offset_curves
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.numbers import format_number
 
@@ -28,9 +29,6 @@ PIN_FULL = "Up to {n} frames can be pinned: unpin one first."
 PIN_EVERY_TOO_MANY = "Pin Every Frame pins up to {n} frames; this map has {rows}."
 PINNED = "Frame {n} pinned: pick another frame (on the map, or its number after Map frame) to draw it beside."
 UNPINNED = "Frame {n} unpinned."
-LOG_FACTOR = 10.0
-"""The factor between neighbouring curves offset on a log intensity axis (decades read off the grid)."""
-_SUPERSCRIPT = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 _UNIT = re.compile(r"\(([^()]*)\)\s*$")
 
 
@@ -40,23 +38,6 @@ def pin_key(ref):
         return frame_key(*ref)
     except (TypeError, ValueError):
         return ref
-
-
-def offset_curves(curves: list, *, log: bool) -> list[tuple[np.ndarray, str]]:
-    """``curves`` (intensities, from the bottom up) shifted apart, each with the words its name gets: × 10ᵏ on a log
-    axis; on a linear one + k × the largest span of a curve, so that none overlaps the next."""
-    if log:
-        return [(np.asarray(y, dtype=float) * LOG_FACTOR ** k, f" (× {_power(k)})" if k else "")
-                for k, y in enumerate(curves)]
-    spans = [float(np.nanmax(y) - np.nanmin(y)) for y in curves if np.isfinite(y).any()]
-    step = max(spans, default=0.0)
-    return [(np.asarray(y, dtype=float) + k * step, f" (+ {format_number(k * step)})" if k and step else "")
-            for k, y in enumerate(curves)]
-
-
-def _power(k: int) -> str:
-    """10ᵏ as a legend says it: 10 and 100 in full, 10³ and above as a power."""
-    return f"{LOG_FACTOR ** k:g}" if k < 3 else "10" + str(k).translate(_SUPERSCRIPT)
 
 
 class SeriesPinsMixin:

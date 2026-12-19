@@ -4,687 +4,40 @@ What changes for someone who uses GIMaP, version by version. Developer notes are
 
 ## 0.2.0 — 2026-12-17
 
-- **d and Δd/d₀ along a series, with their errors.** The Series traces **Peak spacing d (Å)** and **Spacing change
-  Δd/d₀ (%)** follow the peak in the window on a map along q. The Parameter trend of a batch peak fit draws 1σ error
-  bars and offers each peak's Δd/d₀ against the first fitted frame, with the errors of both; the peak table has
-  `d err`, and the trend's table writes d₀ and its frame. For frames at grazing incidence a line says how far a change
-  of the sample's height can move every peak, up to |Δz| / (L tan αi) for 10 µm at the frames' αi and distance, and that
-  In-situ corrections (reference peak) removes it (User Manual 5.6; *Physics and Methods* 11.20).
-- **SAXS frames give R_g, the Porod exponent, a characteristic length and the invariant without a model.** In
-  **SAXS** transmission mode the Results tab opens with four numbers of the full-ring I(q): the radius of gyration
-  from a Guinier fit, the Porod exponent of the high-q points with what it usually means, the length 2π/q* of a
-  peak of I and the long period from I·q², and the invariant over the measured q. Peaks at 1:2:3 … are read as the
-  orders of a stack of layers, with d from all of them. Each number says its window and unit, or why it is not
-  determined or does not apply and what to do next (an unmasked beam-stop edge, particles too large for the lowest q,
-  Bragg peaks in the high-q range); a slope that still changes is given as a range. **Plots** shows the Guinier,
-  log–log, I·q² and Porod (I·q⁴) views; **Save…** writes the numbers with the analysis record (User Manual 5.4; *Physics and
-  Methods* 6.12).
-- **Run Automatic Analysis runs a SAXS frame as SAXS.** In **SAXS** mode, or when Auto takes a frame for transmission,
-  the run asks for no αi. When the mask is empty it traces the beam stop and its holder as **Find beam stop** does and
-  masks them (an unmasked stop gives a false rise or peak at the lowest q), then gives R_g, the Porod exponent, the
-  characteristic length and the invariant with a report (*SAXS — R_g = …*); the command line does the same
-  (`--technique saxs` forces it) and its `summary.md` tabulates these numbers per frame. A frame of a calibrant
-  (complete sharp rings) is a point to check: its numbers describe particles. The Start page's nanostructure card
-  links to it with **SAXS…** (User Manual 5.5 and 10.7; *Physics and Methods* 6.12).
-- **Find beam stop finds a small stop.** A stop and holder covering less than 5 % of the pixels searched around the
-  beam got no suggested threshold; the dark–lit split now uses an offset of 10⁻³ × their median intensity, and asks for
-  at least 20 dark pixels with a wholly dark 3 × 3 window, so that noise alone suggests none (User Manual 5.2;
-  *Physics and Methods* 4.5).
-- **The background's Scale shows the ratio Auto applies.** With **Auto** on, **Scale** is greyed and shows the ratio
-  used for the frame shown; its tooltip says that the sample's transmission is not included. Untick **Auto** to enter
-  a scale (User Manual 5.2).
-- **Smaller fixes in the window.** After a run with a calibration you chose, the Geometry step no longer reads
-  *Previous geometry · Run again*. The Geometry step of a SAXS frame gives no αi. Hints no longer show command-line
-  options such as `--calibration`, and the progress and notes of the crystal-orientation fit are translated.
-- **Fitting starts without the beam tail when Analyze subtracted a background frame.** The background frame holds the
-  beam's tail, so a free tail only sat at zero and traded with the scale. The fit input records the subtraction, and
-  a curve opened with the starting model has the tail off (Tail A = 0; A, w and ν fixed) and a Background that may
-  go below zero, as the constant left after a subtraction can; the status line says both, the next curve without a
-  subtraction gets them back, and Predict parameters' solutions keep them (User Manual 6.2; *Physics and Methods* 9.6).
-- **The Mask step asks about an unmasked beam stop.** With no user mask, GIMaP traces the dark area at the beam as
-  **Find beam stop** does, once per folder and detector set-up; when it finds one, the step reads *Beam stop not masked?* instead
-  of ✓ and offers **Preview beam stop**. Nothing is masked until you apply it (User Manual 5.2; *Physics and
-  Methods* 4.5).
-- **Very precise data are not called a misfit for deviations under 1 %.** A fit whose deviations beyond the noise are
-  about 1 % of the intensity or less, stretches on average and single points each, is no longer marked *Poor fit* or
-  *the model misses the curve systematically*, whatever χ²ᵣ; a note says how far the model departs from the curve there
-  and that the errors treat these deviations as noise. A narrow misfit such as a missed peak is still marked. After Predict
-  parameters has run on a curve, a poor fit no longer offers it again (User Manual 6.2; *Physics and Methods* 9.8).
-- **A term held off adds no free values.** With Tail A or Diffuse A fixed at 0, the term's width and exponent are not
-  fitted or counted. A free amplitude at 0, or Background at 0, says what that means and what to do instead of
-  *widen the range* (User Manual 6.2; *Physics and Methods* 9.6).
-- **Send to Fitting writes to the export folder.** Send to Fitting, Send Both Cuts and the save dialogs start in the
-  folder Export writes to: `gimap_analysis` beside the data unless you chose another (User Manual 5.8).
-- **Transmission curves in Fitting.** A transmission I(q) no longer shows Model ▸ Spheres in grazing incidence while
-  Model holds no angles or substrate. The Start page's nanostructure card reads *GISAXS · SAXS*, and the automatic
-  report names a traced beam stop as such (User Manual 3.2, 6.2).
-- **Fit Peaks in a Window says when other reflections lie under a peak.** When another reflection of the phases shown
-  lies within FWHM/2 of a peak, its Note and the tooltip of L say that the width may hold it, so L may be too small;
-  the saved table says so too. After a fit the plot labels the reflections the peaks lie on first (User Manual 5.4;
-  *Physics and Methods* 7.10).
-- **The beam stop traced by Find beam stop is named as such.** The mask record marks the polygon (`origin`), and the
-  Methods paragraph says *the shadow of the beam stop, traced in the frame* instead of *a user-defined mask* (User
-  Manual 5.2; *Physics and Methods* 4.5, 14.12).
-- **Clearer in a few places.** The peak table without paths is saved in the export folder, not beside the data. A CIF
-  phase shows the lattice letter of its space group under Centring, greyed, and its symmetry text has a line of its
-  own. With peaks or oscillations in the Porod range, the next step names the particle fit. **Show** on the message
-  after **Copy Methods Text** opens the paragraph copied. **Keep entered αi** no longer marks the results as expired
-  when the αi used stays the same. Undo names the *q window of the I(χ) ring*.
-- **GIWAXS pole figures give the relative degree of crystallinity of a ring.** The pole-figure result, its CSV and
-  the report of Run Automatic Analysis give rDoC, the integral of the ring's pole density (I − b) sin χ over χ and over
-  its q band, so that a sharper peak does not read as more crystalline. Where the flat detector misses χ near the
-  film normal the pole fit fills that wedge and the result says how much it filled; a filled share of 5 % or more
-  gives the value from the measured χ alone beside the filled one, and without a determined fit the measured part is
-  a lower bound. Divided by the same reflection's rDoC in a reference frame of
-  the same film thickness, αi, exposure and corrections, it compares crystallinity, for example before and after
-  annealing (User Manual 5.9; *Physics and Methods* 7.13).
-- **A Methods paragraph from the record.** **Copy Methods Text** in the Export step copies a paragraph for the
-  Methods section of a paper, made from the frame's record: the measurement, the frames and exposure, what was
-  subtracted, divided and left out, the intensity corrections (for GIWAXS also those left off, with how much they
-  would change the curves), whether q_z is corrected for refraction, how the curves were made, the normalisation,
-  the uncertainties and the release. It says only what the record holds and writes no file names. Its arrow copies
-  it in English or in Chinese. Export Curves writes it as `<stem>_methods.txt`, Batch Export's `README.txt` carries
-  that of the first frame, and the automatic analysis's report has a *Methods* section (User Manual 5.8; *Physics and
-  Methods* 14.12).
-- **Fit Peaks in a Window says whether q_z is corrected for refraction in the film.** On a GIWAXS curve that can hold
-  peaks along the surface normal, a line under the table reads *q_z corrected for refraction in the film (αc = …)*
-  when **Refraction in the film, αc** is set; without it, at an αi below twice the critical angle of common films at
-  the wavelength, it says how far refraction can make q_z too large at the lowest peak and d too small (at αi = 0.15°
-  and λ = 1 Å up to 4.1 % at q = 0.43 Å⁻¹, the bound for αc up to 0.25°), with where to set αc. The in-plane sector says nothing. The saved table,
-  its record and Batch Export say the same; the rule is that of Run Automatic Analysis (User Manual 5.4; *Physics and
-  Methods* 2.6).
-- **Fit Peaks in a Window names the reflection each peak lies on.** While the Phases window shows phases, their rings
-  inside the window are drawn in each phase's colour with their (hkl), and after Fit a **Reflection** column gives the
-  nearest reflection within δ = max(3σ(q), FWHM/2), the rule of Run Automatic Analysis: **?** for a phase known only
-  by its positions, **(+n)** when n more lie within δ, — when none does. On a χ sector the match is by |q| only, as the
-  tooltip says. The saved table and its record list the assignments (User Manual 5.4; *Physics and Methods* 7.10).
-- **A sum of frames is normalised to the level of one frame with a flux monitor too.** With **Exposure t_exp** and
-  a header **Monitor M** both on, the monitor is a rate (a flux, a ring current), and a sum of N frames is now divided
-  by its dose Σ t·M rather than by the sum of the exposures times the sum of the monitors, which made it N times
-  too low. A typed exposure time counts per frame (a sum of N frames is divided by N times it), as does a typed
-  monitor used without the exposure. A monitor used without the exposure (an integrated count) is summed as before
-  (User Manual 5.2; *Physics and Methods* 4.12).
-- **A background frame can be scaled by each frame's exposure or monitor.** **Auto** beside the background's
-  **Scale** subtracts it in proportion to each frame's dose: the ratio of the exposure times, or of the monitor chosen
-  under Normalisation (times the exposure ratio when the monitor is a rate); every frame of a Series or Batch Export
-  gets its own. While Scale is the untouched 1 and the headers give another ratio, the Mask step asks to look at it
-  ("measured with 10 s, this frame with 30 s: Scale 1 subtracts 33 % of the background this frame holds") with a
-  one-click **Use the exposure ratio**; a Series map over frames of different exposure times says so too. The scale
-  used and where it came from are in the frame JSON and in a header line of every curve file; the error bars use the
-  same scale. The sample's transmission is not included (User Manual 5.2; *Physics and Methods* 4.6).
-- **GIWAXS says how much the intensity corrections left off would change the curves.** Solid angle and
-  polarisation stay off by default. When they would change the intensities between points of the curves shown by 10 %
-  or more, the Mask step says by how much (on the public P08 frame: up to 71 %), that peak positions, widths and f are
-  unaffected, and offers **turn them on**, which ticks only those that are off, with the polarisation factor the
-  wavelength suggests. Run Automatic Analysis gives the same as a decision, the frame JSON keeps it in
-  `correction_spread`, and Series ▸ **Ratio of two peak areas (A / B)** notes that the ratio itself would change but not
-  its change from frame to frame. A GISAXS frame, where the change is a few percent, says nothing (User Manual 5.2;
-  *Physics and Methods* 5.1).
-- **A background that changes around a GIWAXS ring is subtracted at each χ.** The level under the ring is also
-  measured beside it, in q just below and above the ring window, in 5° sectors of χ. When it changes around the ring
-  beyond its errors (fluorescence divided by the polarisation factor, the weaker background next to the sample
-  horizon), the ring profile, f, the pole figure and rDoC subtract it at each χ, and their errors include those of the
-  sector levels; sectors with a spot or the arc of another reflection beside the ring are left out. The result gives
-  the lowest and highest level and the f a constant background would give. On the public P08 MAPbI₃ frame f of the
-  ring at 1.00 Å⁻¹ changes from 0.142 to 0.137 and the reduced χ² of the joint orientation fit from 5.6 to 2.3 (User
-  Manual 5.9; *Physics and Methods* 7.7, 7.11, 7.13).
-- **Smaller things.** **Find beam stop** says that its threshold is in the frame's units; the note after an export
-  names the files written (the first four, then how many more); in Geometry Calibration a calibrant of the list
-  shows its cell and certificate when the pointer rests on it (User Manual 3.1, 4.3).
-- **Ring orientation no longer shows a texture that the source or a tilted detector makes.** Without a polarisation
-  factor of the frame, ring profiles were divided by a synchrotron's horizontal polarisation, which makes an
-  isotropic ring from an unpolarised tube or metal-jet source look stronger in plane (about 20 % at 2θ = 24°). A
-  wavelength within 0.2 % of a laboratory Kα line (Cr, Fe, Co, Cu, Ga, Mo, Ag, In) is now taken as an unpolarised
-  source, any other as a synchrotron; ticking the frame's **Polarisation, factor** proposes the same value. On a
-  tilted detector the ring profile also divides out how the pixel solid angle changes around the ring (±13 % for a
-  5° and a 3° rotation at 2θ ≈ 22°); an untilted detector gives the same profiles as before. The pole-figure result
-  and the report name the factor, the source they assumed and the tilt correction (User Manual 5.2; *Physics and
-  Methods* 5.3, 7.7).
-- **Overlapping peaks and an amorphous halo can be fitted in one q window, with the apparent crystallinity.**
-  **Fit Peaks…** above the curve plot (or **Analyze ▸ Fit Peaks in a Window…**) fits several pseudo-Voigt, Gaussian
-  or Lorentzian peaks with a broad Gaussian halo, or a measured amorphous curve, on a straight background. It gives
-  every peak's q, d, FWHM and area with errors, the Scherrer size (a lower bound without the instrument's width) and
-  Xc = C/(C + H) inside the window with its error; Xc is not determined, with the reason, when the halo cannot be
-  told from the background or the peaks, and a frame without a significant peak also gives its 95 % upper bound.
-  **Use in Batch Export** fits the same window in every frame, each starting from the last clean fit, and writes Xc
-  and the peaks against frame; **Results: batch fitting** in Series draws them against the frame axis, also a logged
-  temperature. **Find Peaks** finds maxima down to 1 % as prominent as the strongest and keeps the peaks you added;
-  closed and opened again, the dialog keeps its window and peaks. The lines under the plot say that the ± are
-  statistical only and, above χ²ᵣ = 10, that the scatter about the fit makes them (User Manual 5.4, 5.6, 5.7;
-  *Physics and Methods* 7.14).
-- **GIWAXS Scherrer sizes without the beam footprint.** The sample lit along the beam broadens every GIWAXS ring,
-  often more than the crystallites do. In **Fit Peaks in a Window**, **Beam height** and/or **Sample length** make
-  each peak fitted convolved with that footprint at the frame's αi, so its FWHM and L are the crystallites' own;
-  L is also given for the footprint ±10 % when it moves by more than 5 %, and only as a lower bound when the
-  footprint hides the peak's width (User Manual 5.4; *Physics and Methods* 7.14).
-- **Predict parameters gives the same solutions in every run on Apple silicon.** On a Mac with Apple silicon the
-  last digits of the model could change from one run to the next, and on a cut with nearly equal solutions (the
-  GALAXI frame) the run could then lead with another model. The same cut, settings and network now give the same
-  solutions in every run, as on Windows (*Physics and Methods* 14.8).
-- **A GISAXS radius that one cut does not determine asks for the particle shape.** When the automatic GISAXS fit gives
-  a radius as *not determined* (a large radius at grazing incidence, with the composition chosen by the network), the
-  points to check name it with the next step: give the particle shape and run again. The **Particle shape (GISAXS)**
-  field appears in Results; on the command line the run exits with code 2 and names `--shape` (User Manual 1.3, 5.5).
-- **A GISAXS cut sent to Fitting keeps its angles.** **Send to Fitting** records the exit angle of the horizontal cut
-  with its incidence angle and wavelength, and Fitting puts the three into Model when the cut opens: Predict
-  parameters then fits spheres with the surface reflection, as Run Automatic Analysis does, without typing the
-  angles. On the GALAXI frame one sphere population fits with χ²ᵣ 1.27 instead of 23. The line under **Particles**
-  names the angles and the model they give; a curve opened later without recorded angles returns Model to its earlier
-  values, unless you entered them (User Manual 6.4; *Physics and Methods* 9.10).
-- **A prediction is drawn over the points it fitted.** When Predict parameters leaves points below its network's q
-  window, they are grey and without the model, and the residuals start at the first point fitted: an extrapolated
-  model no longer rises at q → 0 or squeezes the residual panel.
-- **Fewer buttons in Analyze and Fitting.** The ψ button left the Analyze command bar: ψ is set in the Geometry step,
-  whose line names a roll in use. **Open Curve…** takes several files at once and opens them as a batch, and
-  **Import Curves…** moved into its arrow menu (it stays in the **Fitting** menu and the series command bar).
-  Results no longer has **Fit Again**: the command bar's button, named after the method, runs it again (User Manual
-  4.1, 6.1, 6.2).
-- **A value larger than its error is no longer shown as zero.** A nonzero value whose error exceeds it keeps two
-  significant digits (`3.0e+2 ± 1.1e+4`, not `0.0e+4`) in every result table and report. In Fitting ▸ Results, a
-  Predict value the curve says little about (its 68 % interval spans most of its allowed range) has ⚠ beside its ±,
-  and the tooltip gives the interval and what to do next (User Manual 6.2, 12).
-- **Clearer Fitting notes and reports.** Warnings of the diffuse term name the diffuse term (not the beam tail). For
-  a Gaussian size distribution wider than σR/R = 0.25, which is cut at R = 0, Results says that R is its centre and
-  that its mean by number is larger. The fit report of a Predict parameters solution gives the points the prediction
-  fitted beside the curve's count, and the intervals of |r| and arg r include their value in Model. The Uncertainty
-  window says where the ± of a prediction comes from. The notes on a radius at high q_z·R and on a value at the edge
-  of its posterior say what to do, and the αi line before a run names the features that can replace the angle
-  (User Manual 6.2, 6.4).
-- **Compare says whether a series changed suddenly.** Results names the two frames of a sudden step and its share of
-  the change (*A changed suddenly between frames 25 and 26: 85 % of its overall change*), or says *no sudden step*;
-  a step counts only when it stands out from the noise, from the series' other steps and from its overall change.
-  The series table and its record carry it. The main changes are named as such (*Main change 1 (47 % of the
-  variation)*), the start-to-end sentence says what its percentages are, and **Save All…** writes both tables, the
-  plots and a README into one new folder (User Manual 7.2; Physics and Methods 11.8).
-- **Compare plots against time.** The change plot has a **Time (s)** axis: the time stamps of the frames where the
-  series carries them (a map from Analyze, a results database), else seconds per frame entered once for that series.
-  The frame table and the record carry the time and where it came from, and a project keeps it (User Manual 7.2).
-- **Which peak lies nearer the surface.** For frames at three or more incidence angles, Series offers αi and the
-  penetration depth Λ (from the film's CIF, δ and β, or αc) on the frame axis, and the trace **Ratio of two peak
-  areas (A / B)** with errors from the noise of each frame. A sentence says whether A / B falls or rises with depth
-  beyond its errors; the trace table gives αi, Λ, both areas, the ratio and their errors (User Manual 5.6; Physics
-  and Methods 11.16).
-- **Geometry… takes the beam centre from the file header and names what it could not find.** Without a saved
-  profile, the dialog opens with the distance and the beam centre a frame's header states, and says so under the
-  fields; a distance or a centre the file does not state is called a placeholder in orange (1000 mm, the middle of
-  the frame), with what to do (User Manual 4.2).
-- **A frame without beam is an odd frame.** A frame, or a run of frames, below 5 % of the series' median intensity
-  and five times darker than the frames on either side — a closed shutter, a lost beam — is marked odd in Series
-  and In-situ series whatever its shape (in Compare, when its shape differs too), and left out of stages and end
-  states; its reason gives its share of the median. Series compares frames of different exposure times per second (User Manual 7.1; *Physics and Methods*
-  11.5).
-- **A beamline scan file can be the log of a run.** **Log File…** in the Series options also reads a DESY `.fio`
-  file or a SPEC file (choosing the scan in a list), with its clock column, its point numbers, or — when it has as many
-  points as there are frames — the order of its points; counters such as the ion chambers and the ring current are
-  offered like any logged quantity (User Manual 5.6; *Physics and Methods* 11.15).
-- **Every frame can be divided by a monitor of the run's log.** **Divide frames by** under the logged quantity of
-  Series divides each frame by an ion chamber or the ring current of the log over its median, so that a beam that
-  decays or is topped up no longer shows in the map; the frame shown and Batch Export are divided alike. Columns that
-  are negative, zero at most frames or match fewer than half of the frames are refused with the reason, frames without
-  beam are left out, and a monitor that already counts over the exposure is pointed out (User Manual 5.6; *Physics and Methods*
-  4.12, 11.15).
-- **A scan file is the run's log, not a frame.** A `.fio` or SPEC file opened or dropped with the frames becomes the
-  log of the Series tab; without a log, the one beside the frames is offered there. **Normalisation ▸ Monitor M** ends
-  with *From the run's log (Series)…*, which leads to **Divide frames by** (User Manual 5.2, 5.6).
-- **A peak window that misses the peak in part of the run says so.** The line above the trace names the frames whose
-  window holds no peak while others' does, and a window you chose is kept when the map is built again; the quantities
-  of the file names are offered under **Frame axis** before the map is built (User Manual 5.6; *Physics and Methods*
-  11.2).
-- **A long run is previewed first.** Build Map on more than 300 rows (with Keep all) first builds about 200 of them,
-  evenly spread, in seconds instead of minutes; the line above the map says so and offers **Build with every
-  frame**. Stages found on a preview, the exports and a monitor of the log say that it is a preview
-  (User Manual 5.6).
-- **A part of the run from the Series map.** Zoomed in on some rows, the line above the map offers to build them
-  with every frame or to Batch Export them; Batch Export… of the Series tab takes the frames of its Options ▸ Frames,
-  and a map of a part of the list offers All frames (User Manual 5.6).
-- **Quantities of the file names as the frame axis.** A Series map whose files are named by their condition
-  (`film_T120C_0003.tif`, `anneal_t30min`, `cell_-0.2V`) offers that quantity under **Frame axis** without a log:
-  temperature, time, potential, pressure, position, thickness, humidity or energy, written with its unit. The note
-  under the axis shows one name with its value; the exports record it (User Manual 5.6; *Physics and Methods* 11.18).
-- **αi from the file names.** Frames without a header angle whose names carry it (`film_ai0.12_00031.tif`) take it
-  with one click on the note beside the αi field while the frame on screen is a 0° preview; every frame takes the
-  angle of its own name, so runs at several angles need no typing, and the records name the source. Only tagged
-  numbers between 0 and 5° count (User Manual 4.1; *Physics and Methods* 4.1).
-- **A GISAXS map says when the Yoneda band moved during the run.** After Build Map the status line names the frames
-  whose Yoneda band lies outside the horizontal cut held for the series, with the choice to find the cut again in
-  every frame or to keep one exit angle, and tells when the band moved two detector rows and 0.01° or more, which
-  means that the film's critical angle or αi changed; the exports record the move (User Manual 5.6; *Physics and
-  Methods* 11.17).
-- **The horizontal GISAXS cut says when it holds the specular reflection.** With αi near the film's critical angle
-  the reflected beam lies in the Yoneda band: the Cuts step and the status line say that the peak at qy = 0 includes
-  it, with **Mask it**; a Series map names the frames whose cut holds it, and odd frames among them say so (User
-  Manual 5.3, 5.6; *Physics and Methods* 8.7).
-- **Batch Export gives the orientation of a ring in every GIWAXS frame.** **Orientation of the I(χ) ring** fits the
-  ring of the I(χ) window in every frame with the model of the Pole Figure: the measured Hermans f with its error and
-  systematic range, f_iso, rDoC and the pole model, against frame or against the logged quantity of the Series map. A
-  frame whose ring does not stand above its background keeps rDoC near 0 and gives no f, and the table says when
-  rDoC cannot be compared between frames of other exposure or αi (User Manual 5.7; *Physics and Methods* 11.19).
-- **A batch fit follows the frame axis of the Series map.** While **Frame axis** shows a temperature in the file
-  names, a logged quantity or the time, the table of a batch fit has it as a column and its plot is drawn against
-  it; the **Parameter trend** of *Results: batch fitting* saves as a figure or a table (User Manual 5.6, 5.7).
-- **A frame that reaches atomic spacings is GIWAXS.** Auto takes a frame as GIWAXS when the detector reaches beyond
-  2θ = 20° or beyond q = 1.5 Å⁻¹, so a wide-angle set-up at a short wavelength is no longer taken for GISAXS
-  (User Manual 5; *Physics and Methods* 2.4).
-- **Pin frames to compare their curves.** On the Series tab, **Pin** keeps a frame's curve on the plot beside the
-  frame picked (up to 8), named by its value on the frame axis; **Offset Curves** stacks them, and Export ▾ ▸ **Shown
-  Curves as Figure… / as Table…** writes them as one figure or one table (User Manual 5.6). A frame of the map is
-  picked by its number too: the number after **Map frame** is a box to type in or step through.
-- **q maps of several frames side by side.** Series ▸ Export ▾ ▸ **Shown Frames as q Maps…** draws the q maps of the
-  frames pinned and picked in one figure, on the same q limits and one colour scale, with a record of the frames,
-  the scale and the settings (User Manual 5.6).
-- **Orientation from the Series tab.** On an I(q) or I(χ) map of GIWAXS frames, **Orientation…** next to **Batch
-  Export…** opens it with the orientation of the I(χ) ring chosen: f and rDoC in every frame (User Manual 5.6).
-- **Run Automatic Analysis gives no f for a ring that is not there.** It applies the test of Results ▸ Orientation
-  and Batch Export to each ring it analyses: the q you ask for, where no ring stands above the background, gives rDoC
-  and the reason instead of an f (User Manual 5.9; *Physics and Methods* 7.7).
-- **GIMaP closes cleanly.** Closing it no longer ends, now and then, in a crash report of the system ("quit
-  unexpectedly" on macOS).
-- **Fixes.** Run Automatic Analysis leaves I(χ) on the ring its report leads with, not the last one fitted; Try on
-  This Frame in Batch Export fits the ring on screen; the Series trace window nobody chose is found on the whole map
-  when a batch ends; a q typed for the ring in Cuts takes effect without Enter; a calibration given for another
-  detector is named in the report also when the search then stops on an unverified one; **Window…** of the Series
-  trace is offered for the mean intensity too; the notice that a chosen mode does not suit the frames comes once,
-  not for every file of a folder.
-- **The background under a ring follows I(q) where it bends.** On the steep small-angle tail under a low-q ring or
-  an amorphous halo under a sharp ring, the ring's background is taken from a curved baseline when that fits I(q)
-  better, so a weak ring's rDoC and f are no longer pushed by the slope of the tail (*Physics and Methods* 7.7).
-- **The widths of a series of orders tell size from strain or disorder.** When Fit Peaks in a Window fits three or
-  more orders of one spacing, a line under the table gives the Williamson–Hall strain or the paracrystal g with the
-  coherent thickness L₀, or says that the size alone broadens them (User Manual 5.4; *Physics and Methods* 7.14).
-- **A peak with saturated pixels under it says so.** Fit Peaks in a Window, its batch fit and the peak traces of
-  Series say how many saturated pixels lie under a peak, or which frames have them in the window, since its height
-  and area are then too small and its width too large (User Manual 5.4, 5.6; *Physics and Methods* 7.14).
-- **Batch Export waits for αi.** While the GISAXS or GIWAXS frame on screen is a 0° preview, Batch Export and Send
-  Series to Fitting say that αi is missing and put the cursor in the αi field; the dialog opens once the angle is
-  entered. `README.txt` of a batch gives the geometry of the first frame with αi and where it came from, and the
-  end of a batch says how many of the files in `curves/` are the frames' settings records (User Manual 5.7).
-- **A peak followed in a series says how to follow it.** While a peak trace uses the default window (where the last
-  frames change most), a line under the plot says how to set a window over a peak that moves (User Manual 5.6).
-- **Substrate in the GISAXS results.** When the automatic GISAXS fit did not know the substrate, Results offers an
-  optional **Substrate (GISAXS)** field (Si, SiO₂, plate glass, Au); run again to fit with the four-term DWBA. The
-  report says where the substrate came from (User Manual 5.5).
-- **Ordered structures from peak ratios.** The numbers without a model (SAXS) and **Fit Peaks in a Window** say which
-  ordered structure three or more Bragg peaks are consistent with — lamellae, hexagonally packed cylinders, BCC or
-  FCC spheres, or the double gyroid — with d₁ and the lattice length (the centre-to-centre distance of cylinders,
-  the cubic lattice parameter), the reflections not seen, and the other structure when two fit; random or mixed
-  peaks name none. On a GISAXS frame the window can be on the horizontal cut I(qy), for in-plane order, with the
-  lateral coherence length L∥. **Run Automatic Analysis** on a GISAXS frame names the structure too when the sharp
-  maxima of the cut fit one, and then fits no particle model to its Bragg reflections (User Manual 5.4, 5.5;
-  *Physics and Methods* 6.12, 7.14, 8.4).
-- **Run Analysis keeps a frame taken for SAXS in SAXS.** When Auto takes a frame for a transmission measurement,
-  Run Analysis shows its curves and the numbers without a model instead of the grazing-incidence procedure; a ring
-  frame run as GISAXS says to choose SAXS for a sample measured in transmission (User Manual 5.5).
-- **Analyze gives the image more room on a laptop screen.** At 1280 × 800 the command bar fits on one row
-  (narrower, its long texts are shortened as far as needed, *Run Analysis* first), the line under it says in one sentence what Run Analysis does with αi, and
-  the image toolbar takes two rows: the colour map is chosen in **Levels ▾**, whose button shows it as a small strip,
-  and in a narrow image panel **Save ▾** and **Panels ▾** move into **⋯**. **Phases** is not shown on a GISAXS frame
-  unless phases are given. The sidebar is as wide as its longest label (User Manual 3.3, 3.4, 5, 5.4, 5.9).
-- **A logged temperature, potential or humidity can be the frame axis of a series.** In the Series options,
-  **Log File…** reads a CSV log of the run (ISO times, seconds or frame numbers, and columns of numbers) and offers
-  its quantities under **Frame axis**. Each frame takes the value interpolated at its time, never extrapolated nor
-  bridged over a pause of the logger; the line beside the button says how many frames got a value, and a clock offset
-  corrects a log written by another computer. A ramp becomes the axis of the map and of the trace; a heating and
-  cooling cycle keeps the map in time order and draws the trace against the temperature with arrows in the direction
-  of the run. The trace and peak tables add the value as a column. **Export ▸ Map and Trace as Figure…** writes one
-  figure with the run along x, the map above and the trace below on the same x, events as dashed lines and pauses
-  left blank (User Manual 5.6, 12; *Physics and Methods* 11.15).
-- **A GIWAXS peak's d gives its 2θ for Cu Kα.** Hover over d in the peak table to compare a peak with a laboratory
-  diffractogram (User Manual 1.2).
-- **GIMaP starts whatever is in its user data folder.** An instrument profile file or a last session that cannot
-  be read is kept as `<name>.damaged-…` beside it and GIMaP starts without it; files saved by a newer version are
-  neither read nor changed; a folder GIMaP cannot write runs the session in memory. A notice at the start says
-  which, and what to check (User Manual 3.11). The session and the Fitting model values are saved so that a crash
-  while saving leaves the previous file.
-- **No calculation outlives GIMaP.** When GIMaP ends without closing its window (a crash, or ended from the Task
-  Manager), the fits, series, exports and Sputter analyses it started end too instead of computing on (User Manual
-  3.10). Records of a source copy whose code differs from its commit say `local_changes: true` beside the commit.
-- **Sputter fits a 1280-pixel-wide window.** The scan folder's **Choose…** button and **QCM reading** were cut in
-  a 1280 × 800 window (or 1920 × 1080 at 150 %); the input line now keeps its width and the Analyze button its own.
-- **Results say what they mean.** The GIWAXS result summary of Run Automatic Analysis says in one sentence
-  whether the in-plane and out-of-plane sectors show a preferred orientation: how many peaks are mainly out of plane
-  (at least twice the intensity of the other sector), mainly in plane or in both, and a sign, a weak sign or no sign
-  of texture from that; it is qualitative, and the orientation factor f of a ring gives the degree (User Manual 5.5). SEM Particle Analysis gives the
-  mean radius ± the standard deviation of the particles, which is their spread, and the median (User Manual 9.3).
-  Sputter ▸ Analyze shows a value the selected solution lacks as *not determined* in its tile, and a
-  value without a range says so in its tooltip (User Manual 8.1). Geometry Calibration gives the 1σ of beam centre
-  and distance under the result (User Manual 4.3). Compare's tooltip on the summary defines *x % apart*, and the summary says how much each series
-  changed from its start to its end state (User Manual 7, Results; *Physics and Methods* 11.10). Format Converter says whether the written frames hold the source's pixel values unchanged, rounded,
-  rescaled, cut or truncated; the report gives this per frame (`values`; User Manual 9.1). A measured orientation
-  factor f outside −0.5…1 (net ring intensity near zero) is marked as no orientation (*Physics and Methods* 7.7),
-  and the numbers of a pole fit that fails its quality criteria as *Diagnostic only, not a result* (User Manual 1.2).
-
-- **GISAXS results of Run Automatic Analysis say what the cut does not determine: the distance of particles of
-  unknown size, and the shape of large upright cylinders.**
-  The D of a population whose R is not determined, and a D whose σnn/D is at its upper bound, read *not determined
-  (this fit … nm)* with the reason; the model row is marked ! as tentative while a population's size is not
-  determined. An upright cylinder with q_z·R above 2, which may stand for spheres of a similar radius, says so on
-  its R row, and the model row is tentative. On the public GALAXI frame, repeated over α_i 0.455–0.471°, two q ranges, rebinning and four network
-  seeds, the length scale 2π/q* is the same in every run; the dominant population's R and D are not determined
-  (User Manual 5.5; *Physics and Methods* 8.5).
-
-- **Run Automatic Analysis fits a GISAXS cut with the surface reflection of spheres when both angles are known.**
-  With the substrate unknown, the fit adds the path that spheres scatter into after reflection at the surface, with
-  a free reflection coefficient (level 3). On 200 cuts simulated with the four-term DWBA on Si, the particle shapes
-  were right for 84 and every R within 15 % of the truth for 139, against 66 and 118 with the Born term alone; the fit
-  takes about twice as long (a median of 69 s per cut on one core). While it runs, the progress line says what the
-  fit is doing — the composition or solution under way — and shows the leading model so far; the command line
-  prints a line as each stage begins (User Manual 5.5; *Physics and Methods* 8.5).
-- **GIWAXS: each ring's orientation factor as a range when the measured χ range leaves it open.** When the systematic
-  range of a ring's Hermans f is wider than 0.05, Results and the report give f as that range to two decimals
-  (*f between 0.07 and 0.16*, marked ≈) and say when it includes 0. A pole fit that is not determined leaves f as
-  measured and reads *width not determined*; both are recorded under *Decisions* with where to fit the width. A
-  crystal orientation that is not determined is a check of the results with a next step for its reason. On the
-  public P08 frame with two phases, 8 points to check become 2 (refraction, crystal orientation). User Manual 1.2,
-  5.5, 5.9; Physics and Methods 7.7, 7.11.
-- **GISAXS: give the particle shape, and the automatic analysis settles what one cut leaves open.** When the model
-  or the values of a GISAXS fit are open, the Results step offers **Particle shape** (*Spheres*, *Upright
-  cylinders*; `--shape` on the command line). With a shape given, the cut is fitted with one population of that shape,
-  with or without a paracrystal, and *Decisions* record it. A sphere radius whose 68 % interval is too narrow at its
-  q_z·R is then given to two digits *within about 23 %*, the error of such radii on simulated cuts fitted with the
-  right composition, or with its own 68 % interval when that is wider. On the public GALAXI frame the dominant
-  radius ranges from 5 to 52 nm over runs with αi or the cut changed slightly and the network's choice of
-  composition; given *Spheres*, a run gives 5.0 nm within about 23 % (BornAgain's model: 5.75 nm). Values of the background, beam tail, resolution and diffuse term at a bound are
-  listed under *Decisions*, not among the points to check, and a size spread σR/R at its upper bound points
-  to the log-normal size distribution in Fitting. Each point to check says what to do next on the line under it
-  (User Manual 1.2, 1.3, 5.5; *Physics and Methods* 8.5).
-- **A GISAXS population with less than 1 % of the intensity is shown as negligible, without R or D.** Two solutions
-  that differ only in the values of such a population (in both) are not listed under *Needs attention*; the tooltip
-  of a tentative Model row says that another run may put another solution first.
-
-- **SEM Particle Analysis leaves out the measured scale bar and its label** (User Manual 9.3; *Physics and Methods*
-  13.2). Objects that touch a box around the scale bar measured on the image are not counted (reason
-  `at_scale_bar`); **Exclude objects at the measured scale bar and its label** turns it off. A round object the size
-  of the particles elsewhere that does not touch the bar itself is kept (`kept_near_scale_bar` in the record). A label
-  away from the bar still needs a region of interest.
-
-- **Analyze ▸ Series: the peak window** (User Manual 5.6). The first 11-point window is centred on the strongest q
-  of the last frames near the q that changes most, with background on both sides; while it is shown, a peak trace's
-  title says so, and the status line says to set a window over the whole path of a peak that moves. A window you
-  chose is kept when the map is built again, as after Batch Export. The trace's tooltip says that these values carry no uncertainty and points to Batch
-  Export ▸ Fit ▸ Peaks for fitted positions with errors. The cut line names where its rows came from: the Yoneda band
-  of the frame, or just above the sample horizon when no band was found.
-
-- **Clearer next steps.** After a poor fit, Fitting names the next step and offers **Predict Parameters** when the
-  fit used another method (User Manual 6.2, Results). When a frame's header distance differs from the calibration,
-  the point to check says that q uses the calibration's distance, that a header often holds only the nominal motor
-  distance and that **Keep Calibration** settles it (User Manual 4.2). The tooltip of **Calibrate…** points to
-  **Distance from a known peak** when no standard was measured. XRR Series Extractor warns when the file records
-  angles but θ still comes from Theta start and step (User Manual 9.2). **Save Profile** in the Geometry window says
-  in the window that the profile was saved and is in use. In Geometry Calibration, Close reads **Close Without
-  Applying** while the result shown has not been applied (User Manual 4.3). The Export menu names each plot by its
-  title. A poor fit suggests Predict Parameters only while it has not run on the curve. **Keep Calibration** updates the
-  line under the command bar at once, and saves from the Results step are said in the status line. A geometry
-  window stays in front after **Export .poni…**. A saved project counts as saved for an In-situ series' fits. Geometry
-  Calibration opened with **Calibrate…** starts from Analyze's wavelength when the frame states no energy, in the
-  warning colour and recorded as its source; its **Standard** tooltip points to **Distance from a known peak**.
-
-- **Save Profile** on a profile matched by detector first says what would change (distance, beam centre,
-  wavelength); a second click replaces it, a new name keeps both (User Manual 4.2).
-  The geometry line of Run Automatic Analysis says where a matched profile came from and what to check.
-- **2D Prediction** counts, in a finished run, the fits still to come in its status line, and at the end says
-  which states were fitted (the last state before each pulse) and that the others keep the network's estimate
-  (User Manual 11.1).
-- **Stop** of Run Automatic Analysis ends the geometry fit and the model fit of a GISAXS cut at their next round,
-  within seconds (User Manual 5.5).
-- Fitting says which radius to report: R of the table with its interval (the mean by number, or the median of a
-  log-normal), beside the means by number and by intensity; after Predict parameters the column tooltips say to
-  report the least-squares value with its interval (User Manual 6.2).
-- A frame written by **Format Converter** (TIFF, CBF, EDF or HDF5) opens in GIMaP with the detector name, pixel
-  size, energy, distance and exposure time of its source where its own header gives none (User Manual 9.1).
-- **File ▸ Close Project** empties every page and shows the Start page; unsaved work is asked about first
-  (User Manual 3.8).
-
-- **Fitting ▸ In-situ series: time from plain curve headers** (User Manual 6.5). A text curve whose header states
-  when its frame was measured, with a unit (`# time 80 s`, `# t = 1.5 min`), can be plotted against **Time (s)**.
-
-- **Analyze ▸ Geometry: the sample–detector distance from a known peak** (User Manual 4.2; *Physics and Methods*
-  3.9). Under **Distance from a known peak**, enter the spacing d of a reflection you know (of the film, the substrate
-  or a calibrant on the sample) and press **Find Distance**: the distance that puts that peak at q = 2π/d fills the
-  distance field, with the change and a ± from the fitted peak position alone. Beam centre, tilt and wavelength are
-  kept. With several peaks within ±15 % you choose which one is meant: each is listed with the distance it would give,
-  a change above 10 % is marked unlikely, and when only one is within 10 % it is chosen for you to confirm; a change
-  above 10 % and a peak mostly out of the sample plane without a critical angle are pointed out. **Save Profile** records where the distance came from,
-  and the automatic analysis marks that peak as the *calibration reference* in its peak table: its q and d are not
-  measurements. Without the window, `tools/gimap_agent.py auto … --known-peak D` does the same for GIWAXS frames when
-  exactly one peak within ±15 % changes the distance by at most 3 % of a calibrated distance (10 % of another;
-  `--known-peak-max-change` raises the limit after a check of the peak); peaks set aside are named as a point to check.
-  Otherwise the distance is kept and the report asks, listing the distance each peak would give (User Manual 10.7).
-
-- **Number fields use a decimal point under every system region** (User Manual 2.5). Under a German or French
-  region some fields took `0.5` as unfinished and spin boxes showed `1,5`; every field now takes and shows `0.5`, as
-  the exported files write it. A field that shows *Required*, *Optional* or *auto* now takes a number typed after a
-  single click (the number replaces the word); before, the typed digits were dropped.
-
-- **Run Automatic Analysis (GIWAXS): defaults that can make a number wrong become points to check** (User Manual
-  5.5; *Physics and Methods* 5.4, 7.9). **Refraction**: without a critical angle at αi below twice the largest
-  critical angle common at the wavelength (0.25° per Å), the run gives how much too large q_z can be at the lowest
-  peak and asks for the film's critical angle (field in the Results tab, `--critical-angle-deg`); the results stand
-  without it. **Film absorption**: without the film's absorption, f is also computed in the thick-film limit over the
-  same |χ| bins; when the two limits differ by more than 2σ_f and 0.05, both are given. **Saturation**: saturated
-  pixels in a peak make its height and area too small and its orientation look more isotropic; a frame without a
-  known full-scale value is recorded as not checked. **Peak edge**: a detector gap, the beamstop or a mask edge across
-  a peak. **Checks** and the peak table note a peak on less than 25 % of its ring. These points end the run with
-  exit code 2 and the status *completed with checks*.
-
-- **Saved plots are one-column figures in PNG, TIFF, SVG or PDF** (User Manual 3.4). Plots saved from Compare,
-  2D Prediction, a Fitting series and the GISAXS results of the automatic analysis are 8.5 cm × 6.4 cm with 7 pt tick
-  labels and 8 pt axis titles, whatever the window size; PNG and TIFF at 600 dpi, SVG and PDF as vectors with text
-  kept as text.
-
-- **Analyze ▸ Results: the answer first** (User Manual 5.5). Under the outcome line and **Save Report…**, one row per answer with a mark — ✓ determined, ! to check, — not available — and its value: for GISAXS the length scale 2π/q\*, the model, R and D of each population, the fit's χ²ᵣ and αi; for GIWAXS the peaks, the phases, f and the pole fit of each analysed ring, and αi. A value the curve does not determine begins with *not determined*, the value of the fit shown after it. **To check (n)** follows, one line per point (hover for what to do), then the peak table or the fit of I(qy). Where the inputs came from, every ring in words, the cut, the checks with the q map, the geometry and the full text of the report are under **Details**, closed. **Beamtime notes (optional)** fold away until opened, and the bar above the image no longer shows the calibration file's SHA-256 (its tooltip has the path and checksum).
-
-- **Fitting ▸ Results: the particles' values first** (User Manual 6.2). Background, beam tail, diffuse scattering and resolution fold under **Background and resolution (n)**; **Copy Table** still copies every row.
-
-- **GIWAXS orientation: the reduced χ² that decides whether a pole-figure fit is determined counts a 2 % systematic error of each 1° bin** (*Physics and Methods* 7.11, (7.48a)). Flat-field, polarisation, absorption and solid-angle corrections are uncertain by about this much, which counting statistics do not contain, so bright rings were judged too strictly. On the public P08 frame at its measured incidence two of the three rings analysed automatically are now determined; the joint phase-orientation fit gives 5.57 instead of 6.63 and stays not determined. Values, ± and the choice between candidate orientations are unchanged. The JSON records both χ² values (`reduced_chi2`, `reduced_chi2_statistical`) and the factor (`relative_systematic_floor`).
-
-- **Fitting: a new particle starts without S(q)** (User Manual 6.2). Turn S(q) on where the curve shows an interference peak; **Predict parameters** decides by itself. A solution sent from Analyze or chosen in Results keeps its own S(q) (before, the S(q) switch of the model in the window replaced it, and the curve could differ from the solution's).
-
-- **2D Prediction: wide size distributions are averaged correctly, and every sphere lies inside its layer** (*Physics and Methods* 13.4, The deposit). The log-normal radii are cut at ±3 widths and averaged over 25 radii instead of 7; with 7, the mean intensity of a size width of 0.4–0.5 was off by a quarter to a third. A sphere larger than the water film lies on top of it, and a sphere in the cellulose film lies inside the film. A fit takes about twice as long. The model is now version 4: networks trained for version 3 are not accepted; train them again with `tools/ml2d/`.
-
-- **2D fits of a layered sample, from scripts** (*Physics and Methods* 13.6). Spheres or spheroids in any layer of a stack you describe (films with δ, β and thickness), fitted on the whole pattern of one frame with intervals; the resolution along the exit angle can have a tail, and the exit angles an offset. On the public GALAXI frame the whole pattern fixes the particles' aspect ratio and distance, which the Yoneda cut leaves open (`tools/benchmarks/galaxi_2d.py`). The window does not offer it.
-
-- **Sputter ▸ Analyze: Refine takes about a third less time again for Cu and Ag on polymer films** (analysis package ba1eb443; *Physics and Methods* 12.1, Partial Jacobian of the start variants). The start variants of the joint fit recompute, in most steps, only the derivatives that matter and take 20 instead of 15 evaluations. On simulated scans with a known time path the errors against the truth are those of the full Jacobian; like the fast sums, it can end single windows at another solution. `analysis.json` and the export's `METHODS.md` record the setting (`variant_jacobian`); the package's `analyze --full-jacobian` keeps the full Jacobian. Full is unchanged.
-
-- **Sputter ▸ Analyze: Refine is several times faster for Cu and Ag on polymer films** (analysis package 5981b93a; *Physics and Methods* 12.1, Fast sums). The refinement evaluates the model's grain sums with fast sums: the Bessel functions come from a spline in the radius, and the sum over the depths is taken on a small basis of depth functions, so the sum over the sizes is done once per q instead of once per exit angle. The model is the same to rounding. Because the refinement stops after a fixed number of steps, single windows can end at another solution than with the exact sums; on 2000 simulated windows the median errors against the truth are the same, and the 90th percentile of the errors of grain radius and spacing is up to 5 % larger. `analysis.json` and the export's `METHODS.md` record the sums (`sums`); the package's `analyze --exact-sums` uses the exact sums. Si, TiO₂, Quick and Full use the exact sums.
-
-- **Sputter ▸ Analyze: a refined value of a single time window depends on the last bits of the calculation** (User Manual, Known limitations; *Physics and Methods* 12.1). A relative change of 10⁻⁸ in one sum, another operating system or Apple silicon can end a single window at another local solution, with a change of its values about as large as the refinement's change of the network's result. Read a single window's refined value against its neighbours, the preliminary result and the model image.
-
-- **2D Prediction is a new page: it analyses a spray run while it is measured, or afterwards.** Choose the folder of
-  a run (gold spheres sprayed onto silicon or a cellulose film) and the analysis starts by itself. GIMaP finds the
-  geometry (the `.poni` in the folder or a saved profile), every frame's incidence angle (header or ALS 7.3.3 side
-  file), the pulses (spray log) and the frames of the bare substrate, and says what is missing.
-  - Every state (the newest frame, with the frames at the same and other angles close in time) is fitted with one
-    model of the pattern on both sides and at all angles. Each value has its 68 % interval; a value the data say
-    little about, another solution and a model that misses the frames by more than 10 % are marked. The measured
-    pattern, the model and the residual are shown, and the course of any value over the run.
-  - On a cellulose film, enter the dry film's thickness and cellulose share as measured: the change of the film's own
-    scattering is computed from them. Without them 200 nm and 70 % are assumed, and the page says so.
-  - The incidence angles are ranked by how many bits a further frame there would add. Your choice is recorded; GIMaP
-    moves nothing.
-  - A trained network, when one is installed, gives an estimate of each new frame before the fit. None comes with
-    GIMaP at present; the fits work without one.
-  - Each analysis writes a record (`run.jsonl`, with versions, checksums, settings, every fit, ranking and choice) and a
-    table (`states.csv`). **Try the Example Run** makes and analyses a simulated run; **SEM Comparison…** takes a
-    state's sphere sizes.
-  - The earlier page is removed, with its modules (`modules/`), **Import model…**, the folder batch and the trend and
-    heatmap windows. GIMaP no longer uses TensorFlow on any page. Model folders of your own are not touched.
-    **File ▸ Labs Parameters** is now **File ▸ Fitting Parameters** (it keeps Fitting's options and model), and the
-    status bar of the Labs pages is gone.
-  - User Manual 11.1, *Physics and Methods* 13.4 and 14.11; `tools/benchmarks/spray_recovery.py` and `spray_run.py`
-    repeat the checks.
-
-- **Sputter ▸ Analyze: a retrained Cu network, and one network fewer for Ag on polymer films.** The Cu network of one wavelength (`cu_p5`) is trained again with a fixed number of fine-tuning passes on measured data, and the last pass is kept. Its GPU training runs in a deterministic mode, so the network retrains bit for bit from its seed on the same GPU type. On the measured Cu scans it fits about as well as the network it replaces, and the network comparison still shows the best of `cu_p5`, `cu_v4` and `cu_u1` for each scan. `polyag_v5` is no longer shipped: it fitted best on none of the polymer scans it was compared on, so Ag on a polymer film now compares `polyag_p3` and `polyag_u1` (one network step less).
-
-- **Predict parameters on another computer** (User Manual, Known limitations): on a cut with several solutions of nearly the same probability, another processor, operating system or NumPy/SciPy build can change which solution comes first and whether the compositions are compared by evidence or by BIC; on Apple silicon the last digits can also change from one run to the next. The benchmark audit of drawn cuts (`tools/benchmarks/check_case_overlap.py`) compares the drawn numbers to 9 significant digits, so a draw repeated on Linux, whose exp differs in the last bits, counts as the same draw.
-
-- **Predict parameters is about five times faster and shows what it does.** Its least-squares fits, its searches of the ranges and the likelihoods of the network's samples now run in worker processes, as many as it has threads (fewer when the computer's memory is short). On threads they had mostly waited for each other: an evaluation of the model is many small steps that only one thread at a time can take. The model also keeps each population's smeared term while only other values change. The numbers are the same as before: on a 794-point GISAXS cut Predict took 48 s instead of 262 s and gave the same solution to the last digit. While it runs, the plot shows the network's first guess, then the fit just refined (grey, dashed) and the best so far (green), each with its χ²ᵣ (User Manual 6.4).
-
-- **Folder watches keep up with long runs.** Analyze's folder watch measures the frames already in its folder from
-  one listing of the folder (with their 7.3.3 side files) instead of asking the file system three times for each
-  frame, and names them in the folder resolved once: on a test computer a look at a folder of 20 000 EDF frames went
-  from 23 s to under 1 s, and starting the watch from 51 s to about 3 s. A growing Series map of more than 1 000 rows is put together in the background and then shown (at most once
-  a second, as before, and less often the longer putting it together takes): with 20 000 rows the window is busy for
-  about 0.15 s per redraw instead of 2.7 s. The frame axis ticks the rows in view: a tick for every one of 20 000 rows
-  cost 0.6 s at every redraw, zoom and pan. Rows reduced alike now hold their x once: a map of 50 000 rows of
-  1 000 points takes about 1.3 GB instead of 1.8 GB. What is found, read and drawn is unchanged.
-
-- **A watch keeps up with ten frames a second for a whole run.** Tested with Analyze's watch and its live Series map
-  on synthetic ALS 7.3.3 frames (Pilatus 2M, EDF) written at 10 Hz for 30 minutes:
-  - A watch reduces a few new frames at a time (2 to 4 by the processor cores, fewer when free memory is short); the
-    others wait in line, in order. Starting every frame at once used all the memory left within half a minute (frames
-    failed: "Unable to allocate …"), after which the map stopped growing until the detector paused, and the window
-    stopped answering for seconds.
-  - Frames of a million pixels and more are reduced in worker processes at below-normal priority, as Batch Export's
-    are. Reduced in GIMaP's own threads, they took turns at the interpreter with the window, the looks at the folder
-    and the map, and a run slowed down as these grew: from about 5 frames a second at the start to under 2 after
-    15 minutes on a busy computer.
-  - Hot and dead pixels of a sparse counting frame (a short exposure) are searched from its bright pixels: a 0.1 s
-    Pilatus 2M frame in about 30 ms instead of 230 ms, the same pixels found. A frame now takes about 0.13 s instead
-    of 0.42 s.
-  - With thousands of frames listed, the .poni beside a frame is no longer looked for by listing the whole folder for
-    every frame (0.22 s of each frame at 18 000 frames), and what a look at the folder works out is kept, or worked
-    out for the new frames alone: a look at 18 000 frames takes the window about 0.3 s instead of several seconds.
-    A folder that keeps changing is looked at again only after as long as the look before took.
-  - While a watch is on, the frame on screen is analysed one at a time: a new analysis waits for the one under way,
-    and the newest frame that arrived meanwhile is analysed next. Each look that found new frames had started an
-    analysis of the newest (1.5–3 s for a 2-megapixel frame on a busy computer) while the ones before went on unseen;
-    with a look every second, several ran at once and the frame shown was put off again and again.
-  - A live Series map grows from the map drawn before: only the rows that arrived are stacked and made into the
-    picture, the same map value for value as one stacked whole. A redraw at 20 000 rows takes about 0.1 s instead of
-    1 s. The mean of the halves of a cut is worked out about 14 times faster for rows of one geometry (0.08 ms
-    instead of 1.1 ms a row), the same values. The time stamps of a row are read once, when it arrives: they had
-    been read again for all the rows at every redraw, and past about 60 000 frames with a file time each (1.7 hours
-    at 10 frames a second) no longer fitted in the cache of the stamps read before, so that a redraw spent
-    0.25 s at 100 000 rows on the times alone, and longer with every row more; now 3 ms. The times are the same.
-  - Before every redraw the window also put the rows in the order of the frame list, split them by incidence
-    angle, copied the frame numbers and picked the ticks of the frame axis, each from all the rows: about 0.8 s of
-    the window at 50 000 rows. It now adds the rows that arrived to the order and the split made before (while they
-    are new frames numbered after the others), and the ticks are picked from all the rows at once and named only
-    where they are drawn (with all 50 000 rows in view, 0.6 ms instead of 56 ms, at every zoom and pan too): the
-    window's own work came to about 0.15 s, most of it drawing. The rows, their order, angle and ticks are the
-    same.
-  - A picture of more than 4 million cells (a long Series map; a detector frame of more than 4 megapixels) is given
-    to the image a part at a time: the part in view and as much again around it. pyqtgraph coloured the whole
-    picture at every new picture and every zoom step, however little was in view: zoomed in on 1 000 rows of a map
-    of 50 000 rows of 1 000 points, 0.45 s each time (a live map: every redraw), now about 15 ms. What is drawn is
-    the same, pixel for pixel; the limits, the colour bar's histogram and Fit view still take the whole picture.
-  - A look of Analyze's folder watch adds to what it made before instead of making it again for every frame listed:
-    the Data rows of the new sources are added (not every row listed again), the frame numbers of a list that grew
-    at its end are those before and the new ones, the frames listed are counted for the new sources alone, and the
-    rows of the listed sources are kept. With 50 000 frames in the folder a look took the window about 1.2 s, now
-    about 0.02 s (`tools/benchmarks/live_scale.py`); the rows, numbers and frames found are the same. Starting the watch on such a folder took 4.5 s, now 2.9 s, and its first look no longer groups every
-    listed frame to find an unfinished sum when there is no Sum (3.2 s → 0.25 s). The Data list counts its rows in
-    Qt: the list lays out all its rows whenever rows are added and asks for the row count twice per row, which
-    from Python took 49 ms at 50 000 rows at every look (now about 2 ms; what a row shows, and that no row can be
-    edited, are as before). The look itself, on the watch's own thread, marks the files not as they were reported;
-    the window passes by the others (one loop over all of them: 18 ms at 50 000 files, 0.23 s at 500 000; now
-    under 0.1 ms), and finds, reports and remembers what looking at each one gives (also for looks applied out of
-    order or begun before another was applied).
-  - A `.poni` put beside the frames is used from the next frame read. The `.poni` files of a folder were listed
-    again only when the folder's modification time changed, which Windows does not always do at once when a file
-    is added (in a test, half the time): a `.poni` dropped into a quiet folder could go unseen. A folder of few
-    entries is now listed at every frame (well under a millisecond), one of thousands at most every ten times its
-    listing took.
-  - The stages of a growing map are looked for one map at a time; the map shown when a search ends is searched next.
-    Every redraw had started one more search (10–30 s for a few thousand frames on a busy computer): while a watch
-    caught up after the detector stopped, a dozen ran at once, the window waited for them, and the memory grew by
-    gigabytes.
-
-- **ALS 7.3.3 frames.** The module gaps of a Pilatus that a file stores as 0 (7.3.3 EDF frames) are left out like
-  gap codes; before, they counted as measured zeros (about 8 % of a Pilatus 2M). The record gives their number
-  (`module_gaps_left_out`). The `.txt` side file beside each 7.3.3 image is read: `Sample Alpha Stage` gives αi frame
-  by frame, and `Izero`, `I1`, `GiSAXS Beamstop Counter` and `Beam Current` are offered as monitors; the side file is
-  recorded with the frame's files. *Physics and Methods* 4.1.
-
-- **Fitting ▸ Rank Incidence Angles…** scores candidate incidence angles with the fit in Single analysis: the
-  information an exposure at each angle adds (Fisher information with a model-error floor, the footprint and, optionally,
-  particles buried in a film), the relative error each parameter could reach, and a record of the angle chosen in
-  `angle_decisions.jsonl`. *Physics and Methods* 9.20.
-
-- **An In-situ series fits the frames of one incidence angle.** Analyze names the αi of a GISAXS cut in its fit
-  input (`alpha_i_deg` in the `# observation:` line). Fitting's In-situ series fits the frames at the αi of Single
-  analysis' model; a frame at another angle is listed as *at another αi* with the reason, not fitted, and neither
-  breaks nor feeds the chain (before, a run that switched angles was fitted with one αi and chained across them).
-  Curves without an αi and models with αi 0 are fitted as before. User Manual 6.5.
-
-- **Watching a folder reacts at once.** The folder is looked at as soon as the system reports a change (and still
-  every 2 s), and an EDF frame as long as its header announces, with its side file, is read at the first look
-  instead of after two looks of the same size.
-
-- **Time of fast frames, and events of the run.** The `Date` of an EDF header is read as the frame's time stamp. For
-  frames faster than its whole seconds, the Series map takes the files' modification times when they agree with the
-  stamps. **Events File…** in the Series options marks spray pulses or other events from a CSV log on the map, also
-  while the log grows; the exports list them. *Physics and Methods* 11.1.
-
-- **Series map of a run at several incidence angles.** A map holds one αi, by default that of most frames; the
-  **αi** list shows another angle's map or all frames, and the exports say which angle the map holds. A map whose
-  frames have different exposure times without the exposure in the normalisation says so and offers to divide by
-  the exposure time of the file header. *Physics and Methods* 11.1.
-
-- **Less memory per GIMaP process.** NumPy's and SciPy's OpenBLAS reserved buffers for one thread per processor core when they loaded: on a computer with 24 cores, about 1.5 GB of committed memory in the program and in each Predict or batch worker before any computation. Together with other programs this filled the commit limit of Windows, and Predict stopped with *Unable to allocate 7.19 MiB for an array*. GIMaP now starts OpenBLAS with four threads (about 0.23 GB); a value of `OPENBLAS_NUM_THREADS` that you set is kept, and the programs that GIMaP starts keep their own settings. When the memory still runs out, the fit says so in a plain sentence, and a failed Predict is written to the log with its traceback (User Manual 6.4).
-
-- **Sputter ▸ Analyze gives the same numbers on different computers.** The refinement turned last-bit differences of NumPy's and OpenBLAS's processor-specific code into other solutions: the same scan analysed on two processors differed by 13 % in one window's fit deviation. The analysis package now runs in one numerical mode on 64-bit x86 processors (NumPy's AVX-512 paths off, one OpenBLAS kernel), so the same request gives the same numbers on x86-64 computers with AVX2 that run the same operating system and libraries, with any number of processes. Results on processors with AVX-512 change once; they now equal those of other processors. `analysis.json` records the mode. Known limitation: on another operating system or on Apple silicon single windows can still differ (User Manual 13; *Physics and Methods* 12.1).
-
-- **Help ▸ Check for Updates…** updates a source folder from GitHub and starts GIMaP again. A Git clone moves forward to its branch (it stops before changing anything when you edited a file the update changes, or when the branch has commits of its own); a folder from Code ▸ Download ZIP gets only the files that differ, each checked against GitHub's hash, and keeps the files it replaces in `updates/` of the user data folder. The dialog lists what is new first, and waits when the list of Python packages changed. The portable version and a copy installed with pip still open the releases page. GIMaP goes online only when you choose this entry (User Manual 2.4).
-
-- **Predict parameters** describes the rise at low q with two physical terms: the beam tail, with the exponent 2 of the Lorentzian wings of the resolution function, and a new **diffuse term** A_d (1 + (|q|/w)²)^−(1+H), the diffuse scattering of a rough interface (w = 1/ξ with ξ the correlation length, H the Hurst exponent). The low-q rise of a rough film is no longer taken up by a very large particle population. Model has the term too (Diffuse A, w, H), off in a new model. The proposal network was retrained for it (encoding 6). *Physics and Methods* 9.2 and 9.13.
-
-- **Predict parameters** runs on several threads: half the logical processors, at most 12 (`GIMAP_PREDICT_THREADS` sets another number). The results are the same as on one thread. Sizes *Gaussian, by intensity*, which have no tables, gain most: on a 776-point cut the network's step went from about 6 to about 1 minute per composition.
-
-- The joint-fit height benchmark records which vertical χ² and height-range warnings appear for each BornAgain case and Poisson draw. The vertical χ² warning points to *Physics and Methods* §9.18 for the measured height biases.
-
-- The Search baseline can use the same first-set or fresh curves as Predict and replay their archived predecessors. `tools/benchmarks/table3_sources.py` checks the rows of the paper's validation table against the benchmark records and a copy of the table you supply; `--revision` selects an earlier edition of the table.
-
-- Chained in-situ fits also retry a frame with **Predict parameters** when χ²ᵣ rises gradually above 2 and exceeds three times its value at the start of the current chain. The fit kept at that frame sets the new reference.
-
-- Automatic GISAXS analysis asks you to choose a particle model only when another composition has a probability or BIC weight of at least 0.2. Another solution of the same model is compared with the reported one when the curve does not strongly reject it: its BIC at its own optimum is at most 6 above, or its weight is at least e⁻³ ≈ 0.05 of the reported solution's and its BIC at most 10 above. With few effective posterior samples a solution that fits as well can get only a small share, so a share below 0.2 no longer hides it. The run reports agreement within their 68 % intervals or names the values under *Needs attention* (**values**); on the public GALAXI frame one run names a sphere radius of 33.2 nm beside the reported 25.0 nm (*Physics and Methods* 8.5; User Manual 5.5).
-
-- **Predict parameters** pools all starts when estimating a composition's evidence. The BIC fallback compares the best fit of each composition with the model-error floor included. Refinement and sampling use the same resolution, shape bounds and substrate model, including the level-3 reflection disk and the finite Born transfer for random cylinders at levels 2 and 4.
-
-- The public P08 replay example now reproduces the zero-roll analysis with the revised PbI₂ CIF. Its resolved MAPbI₃ reflections (202 and 404) constrain only one combination of lattice parameters, so the report withholds the tetragonal cell.
-- The recovery benchmarks can generate an independent 300-cut set, audit reused draws, and report composition reliability separately for evidence and BIC. They also provide whole-cut coverage intervals, a grid-independent simulated beam tail, and a row-by-row check of the archived validation table.
-- Automatic-analysis reports can be replayed from the original frames through GIWAXS phase assignment, orientation and cell refinement, or GISAXS Predict fitting. Averaging signed cuts now accounts for the variance of interpolated bins. Wheel installations include the illustrated manuals and the calibration detector catalogue.
-- GIWAXS cell fits recheck reflection positions, exclude unresolved multiplets and report sensitivity to peak selection and film refraction. Phase reports compare the expanded CIF sites with the formula and Z. Orientation fits use film pole angles and pool unresolved broad fractions. Automatic roll requires surface evidence or an explicit fibre-normal assumption, and incidence reports identify the dominant feature. Calibration benchmarks score all five returned parameters.
-
-- A CBF frame still opens when a neighbouring scan folder disappears during the search for beam energy.
-
-- Reports and result labels round estimates to the decimal place of their two-significant-digit uncertainty. Unit-cell and population tables use compact notation such as `8.9335(22) Å`.
-
-- **GIWAXS unit cells.** Analyze refines lattice parameters and strain from indexed peaks on one frame or across a series, with uncertainties, peak residuals and exports. A resolved fibre axis also permits a directional strain fit. The crystal-orientation report pools unresolved near-random populations with the isotropic fraction.
-
-- **GIWAXS film absorption and crystal orientation** use refracted incident and exit waves near the sample horizon, including evanescent attenuation below the critical angle. For a frame correction, enter the optical constants at the measurement wavelength or select a film CIF. The attenuation-length option retains the large-angle geometrical correction.
-
-- **Measure from frame** now measures incidence αi alongside roll ψ. Analyze records the shadow, specular and available GISAXS Yoneda estimates with their uncertainties. Automatic analysis uses a resolved measurement when the nominal angle is missing; it replaces a nominal angle that differs by more than 3σ only when two features of the frame each exclude it (below). **Keep entered αi** retains the nominal value.
-
-- **αi from the frame: one feature no longer replaces the angle you gave** (*Physics and Methods* 2.3; User Manual 4.1). The frame angle replaces an entered, noted or header αi only when two features of the frame (specular spot, shadow edge, Yoneda band) each exclude it; with one, your angle is kept, and *Needs attention* names the feature, its value and how to adopt it (exit code 2 on the command line). On the public P08 frame with 0.075° entered, the run keeps 0.075° and reports the spot's 0.501 ± 0.012°. A frame estimate that supplies a missing angle from one feature alone is listed as a point to check. A maximum confined to one pixel row (a hot pixel, a one-row streak) is no longer taken as the specular reflection.
-
-- **Review αi** opens a comparison under the bar above the image: the reference αi and its source, the frame estimate with each feature, the angle in use and why, and **Use frame αi** (enters the frame value, rounded to 0.001°), **Keep nominal αi** and **Edit αi…**. With **Keep entered αi**, the bar says *Entered αi … kept · frame suggests …* instead of asking to review αi again. An αi typed into a question of Results is labelled *Your answer*.
-
-- **Results say what is done and what to check.** After a complete run that asks for a check, the
-  Results step reads *Done · Review αi* or *Done · Several models fit · Compare solutions*. The GIWAXS summary gives
-  the orientation of the analysed rings that no phase explains (*Rings without a phase*, with the reason when it is
-  not determined) and why the αi used was kept or replaced. Without αi, the horizontal GISAXS cut names the Yoneda
-  band without an exit angle. The saved GISAXS report marks a value that other fits of the same model place
-  elsewhere (*R (2) not determined: other fits of this model give …*). Importing a `q I sigma` file confirms the
-  columns instead of warning, and a chosen export folder is shown by its last two names. The Mask step names a mask
-  file in the frame's folder that is not loaded, with a **Load** link; while no user mask is loaded, the
-  step list marks the Mask step with **!** and the file's name. The Analyze step panel is wide enough for every
-  step's text at its narrowest, also in the Cuts step of a GISAXS frame with your own bands.
-- **The mouse wheel no longer changes a value on its way.** In Analyze (αi, the frame number, units, cut
-  limits), Compare, Sputter and 2D Prediction, scrolling over a number or a list scrolls the panel, as in
-  Fitting; hold Alt (Option on macOS) with the field focused to change it with the wheel.
-- **Curves exported while αi is unknown (a preview at 0°)**: the warning stays on screen until you close it.
-- **The frame list of a multi-frame file shows its frames.** For a NeXus series or a multi-frame EDF, Analyze's frame
-  list was empty (one blank row); it now lists *1 · run.nxs*, *2 · run.nxs*, …. The table of cuts in Chinese no longer
-  cuts off the position line of a row.
-
-- Analyze can measure sample roll ψ from the shadow or Yoneda band and the two sides of a GIWAXS ring or a GISAXS specular rod. The applied angle sets the sample axes for cuts, pole figures and reflection overlays. Automatic analysis reports the estimates and applies a resolved roll at three standard errors. **Measure from frame** applies a measured ψ under the same condition: a smaller one is shown with *Within 3σ of 0°: not applied. Enter ψ to use it.*, the current ψ stays, and the αi measured with it uses the ψ applied. The Geometry step's field reads **Sample roll ψ (αi: in the bar above)** and holds ψ alone; **Measure from frame** sits under it.
-
 What changed since 0.1.0 (2026-10-13). New are the **Sputter** workspace, **SEM Particle Analysis**, the
 **Edit**, **Analyze** and **Fitting** menus with a fuller **Help** menu, NeXus/HDF5 files read by what they
 hold, a source folder that starts with one double-click, and a reference of the methods, *Physics and
 Methods*; **2D Prediction** is a new page. Some results differ from those of 0.1.0: read *Updating from 0.1.0* at
 the end of this version before you update.
+
+### Highlights
+
+- **Run Automatic Analysis** for GIWAXS, GISAXS and SAXS frames: geometry, mask, cuts, peaks, ring orientation and
+  sizes in one run. Every number comes with its unit and uncertainty, or says why it is not determined; defaults that
+  could make a number wrong (an energy, αi or calibration from another experiment) become points to check.
+- **GIWAXS**: phases from a CIF or a typed cell with indexing and pole figures; ring orientation (f, with a range when
+  the measured χ leaves it open) and the relative degree of crystallinity; overlapping peaks and an amorphous halo in
+  one q window; Scherrer sizes with the broadening of the beam footprint removed; size and strain or disorder from a
+  series of orders (Williamson–Hall, paracrystal).
+- **Fitting of GISAXS and SAXS curves**: Predict parameters gives a starting fit (about five times faster than in
+  0.1.0, and the same answer on every run), then Refine and Search; uncertainties with a report, links and
+  constraints, several curves fitted together, the four-term DWBA with a known substrate and an MCMC check; notes say
+  when a fit is poor and what to try next.
+- **In-situ series**: the Series map with stages, odd frames and peak traces (position, d, Δd/d₀, width, area);
+  temperature, potential or other logged quantities, or the penetration depth of an αi scan, as the frame axis;
+  folder watching while a run is measured; Batch Export with a fit of every frame (peaks, or the orientation f of a
+  ring), error bars and a report.
+- **Geometry and mask**: detector tilt calibration, `.poni` in and out, the distance from a known peak, αi measured
+  from the frame, the beam centre from the file header, and the beam stop found in the frame.
+- **SAXS in transmission**: R_g, the Porod exponent, a characteristic length and the invariant without a model; an
+  absolute scale from a standard.
+- **Records**: every export carries its source, settings and software version; a Methods paragraph for a paper comes
+  from the record, and **Reproduce from Record…** repeats an analysis.
+- **Compare**: stages, odd frames and which samples or runs resemble each other, against frame or time; samples
+  measured once (one curve each) overlaid and compared too.
+- **New workspaces and tools**: Sputter (grain size, height and spacing of in-situ sputter series), Labs ▸ 2D
+  Prediction, SEM Particle Analysis, the XRR Series Extractor, and curves as NXcanSAS for SasView.
+- **Installation**: packages for Windows and macOS; **Help ▸ Check for Updates…**.
 
 ### Release preparation — Windows and macOS
 
@@ -882,7 +235,7 @@ the end of this version before you update.
   Fitting ▸ In-situ series can start every frame from the previous result and ask Predict parameters only where that
   chain breaks (a failed or unconverged fit, a jump of χ²ᵣ, a new stage; Predict's method is unchanged), add a backward
   pass, show a Flags column, draw the trend against time, and save the fits as NXcanSAS or into the results database.
-  Compare ▸ Add Series ▸ **Results Database…** reads a recorded series without its frames. Manual sections 5.1, 5.6,
+  Compare ▸ Add ▸ **Series from a Results Database…** reads a recorded series without its frames. Manual sections 5.1, 5.6,
   6.5, 7.2, 12 and 13; *Physics and Methods* 11.12–11.14.
 - **Fitting: several curves fitted together, the four-term DWBA with a known substrate, and an MCMC check.** **Fitting ▸ Fit Several Curves Together…** fits a list of curves with one χ², values shared or each curve's own, every curve with its own scale and background; **Analyze ▸ Send Both Cuts to Fitting** writes a frame's horizontal cut and its vertical cut (`<stem>_fit_input_qz.dat`, with its geometry) and lists both there. The vertical cut is computed in the four-term DWBA of spheres or upright cylinders on the substrate, point by point along αf, and holds the cylinders' height that a horizontal cut cannot see. Model's card *Spheres in grazing incidence* has a **Substrate** (Si, SiO₂, plate glass, Au from Henke's tables at 4.9–30 keV, or δ and β typed): with αi and αf the spheres of a manual fit are then in the four-term DWBA, and the line below names the level in use. Results ▸ Uncertainty and Report… has a **Posterior check (MCMC)** tab: a short ensemble MCMC run on the posterior of the solution in Model (Predict's own, or the last Refine or Search) beside the intervals it checks, with τ, R̂ and a verdict; a check only, it changes no value. The original three levels of Predict parameters retain their benchmark results. Checked against BornAgain 24.1 to 4 · 10⁻⁴ (horizontal cut) and 2 · 10⁻⁴ (vertical cut) with size distributions. Manual 6.2, 6.4, 6.6, chapter 13; *Physics and Methods* 9.17–9.19.
 - **Sputter ▸ Analyze: Au and Ag on TiO₂ at any energy from 8 to 15 keV.** The TiO₂ network was retrained on images
@@ -1459,6 +812,13 @@ the end of this version before you update.
 
 ### Sputter (new workspace)
 
+- **Sputter fits a 1280-pixel-wide window.** The scan folder's **Choose…** button and **QCM reading** were cut in
+  a 1280 × 800 window (or 1920 × 1080 at 150 %); the input line now keeps its width and the Analyze button its own.
+- **Sputter ▸ Analyze: Refine takes about a third less time again for Cu and Ag on polymer films** (analysis package ba1eb443; *Physics and Methods* 12.1, Partial Jacobian of the start variants). The start variants of the joint fit recompute, in most steps, only the derivatives that matter and take 20 instead of 15 evaluations. On simulated scans with a known time path the errors against the truth are those of the full Jacobian; like the fast sums, it can end single windows at another solution. `analysis.json` and the export's `METHODS.md` record the setting (`variant_jacobian`); the package's `analyze --full-jacobian` keeps the full Jacobian. Full is unchanged.
+- **Sputter ▸ Analyze: Refine is several times faster for Cu and Ag on polymer films** (analysis package 5981b93a; *Physics and Methods* 12.1, Fast sums). The refinement evaluates the model's grain sums with fast sums: the Bessel functions come from a spline in the radius, and the sum over the depths is taken on a small basis of depth functions, so the sum over the sizes is done once per q instead of once per exit angle. The model is the same to rounding. Because the refinement stops after a fixed number of steps, single windows can end at another solution than with the exact sums; on 2000 simulated windows the median errors against the truth are the same, and the 90th percentile of the errors of grain radius and spacing is up to 5 % larger. `analysis.json` and the export's `METHODS.md` record the sums (`sums`); the package's `analyze --exact-sums` uses the exact sums. Si, TiO₂, Quick and Full use the exact sums.
+- **Sputter ▸ Analyze: a refined value of a single time window depends on the last bits of the calculation** (User Manual, Known limitations; *Physics and Methods* 12.1). A relative change of 10⁻⁸ in one sum, another operating system or Apple silicon can end a single window at another local solution, with a change of its values about as large as the refinement's change of the network's result. Read a single window's refined value against its neighbours, the preliminary result and the model image.
+- **Sputter ▸ Analyze: a retrained Cu network, and one network fewer for Ag on polymer films.** The Cu network of one wavelength (`cu_p5`) is trained again with a fixed number of fine-tuning passes on measured data, and the last pass is kept. Its GPU training runs in a deterministic mode, so the network retrains bit for bit from its seed on the same GPU type. On the measured Cu scans it fits about as well as the network it replaces, and the network comparison still shows the best of `cu_p5`, `cu_v4` and `cu_u1` for each scan. `polyag_v5` is no longer shipped: it fitted best on none of the polymer scans it was compared on, so Ag on a polymer film now compares `polyag_p3` and `polyag_u1` (one network step less).
+- **Sputter ▸ Analyze gives the same numbers on different computers.** The refinement turned last-bit differences of NumPy's and OpenBLAS's processor-specific code into other solutions: the same scan analysed on two processors differed by 13 % in one window's fit deviation. The analysis package now runs in one numerical mode on 64-bit x86 processors (NumPy's AVX-512 paths off, one OpenBLAS kernel), so the same request gives the same numbers on x86-64 computers with AVX2 that run the same operating system and libraries, with any number of processes. Results on processors with AVX-512 change once; they now equal those of other processors. `analysis.json` records the mode. Known limitation: on another operating system or on Apple silicon single windows can still differ (User Manual 13; *Physics and Methods* 12.1).
 - **Sputter** (sidebar, `Ctrl+5`) follows an in-situ sputter deposition from the PILATUS CBF frames of one scan,
   or a series of samples measured after their deposition. **Analyze** runs the analysis package that comes with
   GIMaP and shows, window by window, the measured image beside the model image of each solution and the grain
@@ -1489,6 +849,11 @@ the end of this version before you update.
 
 ### SEM Particle Analysis (new tool window)
 
+- **SEM Particle Analysis leaves out the measured scale bar and its label** (User Manual 9.3; *Physics and Methods*
+  13.2). Objects that touch a box around the scale bar measured on the image are not counted (reason
+  `at_scale_bar`); **Exclude objects at the measured scale bar and its label** turns it off. A round object the size
+  of the particles elsewhere that does not touch the bar itself is kept (`kept_near_scale_bar` in the record). A label
+  away from the bar still needs a region of interest.
 - **Tools ▸ SEM Particle Analysis…** measures particle sizes in calibrated SEM images, or imports particle-size
   CSVs, independently of scattering prediction. The nm per pixel comes only from a value you enter or a known
   scale-bar length, never from text in the image. A local StarDist model can separate touching particles;
@@ -1510,6 +875,7 @@ the end of this version before you update.
 
 ### Menus and Help
 
+- **Help ▸ Check for Updates…** updates a source folder from GitHub and starts GIMaP again. A Git clone moves forward to its branch (it stops before changing anything when you edited a file the update changes, or when the branch has commits of its own); a folder from Code ▸ Download ZIP gets only the files that differ, each checked against GitHub's hash, and keeps the files it replaces in `updates/` of the user data folder. The dialog lists what is new first, and waits when the list of Python packages changed. The portable version and a copy installed with pip still open the releases page. GIMaP goes online only when you choose this entry (User Manual 2.4).
 - The menu bar is **File, Edit, View, Analyze, Fitting, Tools, Help** (manual section 3.6):
   - **Edit ▸ Undo / Redo** (`Ctrl+Z`, `Ctrl+Y`) act on the set-up in Analyze or the model in Fitting's Single
     analysis; in Analyze the entry names what it would change (*Undo: cut regions*).
@@ -1541,6 +907,24 @@ the end of this version before you update.
 
 ### Start page, projects and number fields
 
+- **GIMaP starts whatever is in its user data folder.** An instrument profile file or a last session that cannot
+  be read is kept as `<name>.damaged-…` beside it and GIMaP starts without it; files saved by a newer version are
+  neither read nor changed; a folder GIMaP cannot write runs the session in memory. A notice at the start says
+  which, and what to check (User Manual 3.11). The session and the Fitting model values are saved so that a crash
+  while saving leaves the previous file.
+- **No calculation outlives GIMaP.** When GIMaP ends without closing its window (a crash, or ended from the Task
+  Manager), the fits, series, exports and Sputter analyses it started end too instead of computing on (User Manual
+  3.10). Records of a source copy whose code differs from its commit say `local_changes: true` beside the commit.
+- **File ▸ Close Project** empties every page and shows the Start page; unsaved work is asked about first
+  (User Manual 3.8).
+- **Number fields use a decimal point under every system region** (User Manual 2.5). Under a German or French
+  region some fields took `0.5` as unfinished and spin boxes showed `1,5`; every field now takes and shows `0.5`, as
+  the exported files write it. A field that shows *Required*, *Optional* or *auto* now takes a number typed after a
+  single click (the number replaces the word); before, the typed digits were dropped.
+- **Less memory per GIMaP process.** NumPy's and SciPy's OpenBLAS reserved buffers for one thread per processor core when they loaded: on a computer with 24 cores, about 1.5 GB of committed memory in the program and in each Predict or batch worker before any computation. Together with other programs this filled the commit limit of Windows, and Predict stopped with *Unable to allocate 7.19 MiB for an array*. GIMaP now starts OpenBLAS with four threads (about 0.23 GB); a value of `OPENBLAS_NUM_THREADS` that you set is kept, and the programs that GIMaP starts keep their own settings. When the memory still runs out, the fit says so in a plain sentence, and a failed Predict is written to the log with its traceback (User Manual 6.4).
+- **The mouse wheel no longer changes a value on its way.** In Analyze (αi, the frame number, units, cut
+  limits), Compare, Sputter and 2D Prediction, scrolling over a number or a list scrolls the panel, as in
+  Fitting; hold Alt (Option on macOS) with the field focused to change it with the wheel.
 - **Curves from Start.** **Import 1D cuts…** on the GISAXS card, Open Files, the File menu and dropping `.dat` or `.csv`
   curves open the import preview, where you check columns and units before the curves go to Fitting. One independent
   curve opens directly in an empty Single analysis page; several files and time series open in Batch / In-situ
@@ -1574,6 +958,179 @@ the end of this version before you update.
   (User Manual 3.4).
 
 ### Analyze
+
+- **SAXS frames give R_g, the Porod exponent, a characteristic length and the invariant without a model.** In
+  **SAXS** transmission mode the Results tab opens with four numbers of the full-ring I(q): the radius of gyration
+  from a Guinier fit, the Porod exponent of the high-q points with what it usually means, the length 2π/q* of a
+  peak of I and the long period from I·q², and the invariant over the measured q. Peaks at 1:2:3 … are read as the
+  orders of a stack of layers, with d from all of them. Each number says its window and unit, or why it is not
+  determined or does not apply and what to do next (an unmasked beam-stop edge, particles too large for the lowest q,
+  Bragg peaks in the high-q range); a slope that still changes is given as a range. **Plots** shows the Guinier,
+  log–log, I·q² and Porod (I·q⁴) views; **Save…** writes the numbers with the analysis record (User Manual 5.4; *Physics and
+  Methods* 6.12).
+- **Find beam stop finds a small stop.** A stop and holder covering less than 5 % of the pixels searched around the
+  beam got no suggested threshold; the dark–lit split now uses an offset of 10⁻³ × their median intensity, and asks for
+  at least 20 dark pixels with a wholly dark 3 × 3 window, so that noise alone suggests none (User Manual 5.2;
+  *Physics and Methods* 4.5).
+- **The background's Scale shows the ratio Auto applies.** With **Auto** on, **Scale** is greyed and shows the ratio
+  used for the frame shown; its tooltip says that the sample's transmission is not included. Untick **Auto** to enter
+  a scale (User Manual 5.2).
+- **The Mask step asks about an unmasked beam stop.** With no user mask, GIMaP traces the dark area at the beam as
+  **Find beam stop** does, once per folder and detector set-up; when it finds one, the step reads *Beam stop not masked?* instead
+  of ✓ and offers **Preview beam stop**. Nothing is masked until you apply it (User Manual 5.2; *Physics and
+  Methods* 4.5).
+- **Send to Fitting writes to the export folder.** Send to Fitting, Send Both Cuts and the save dialogs start in the
+  folder Export writes to: `gimap_analysis` beside the data unless you chose another (User Manual 5.8).
+- **Fit Peaks in a Window says when other reflections lie under a peak.** When another reflection of the phases shown
+  lies within FWHM/2 of a peak, its Note and the tooltip of L say that the width may hold it, so L may be too small;
+  the saved table says so too. After a fit the plot labels the reflections the peaks lie on first (User Manual 5.4;
+  *Physics and Methods* 7.10).
+- **The beam stop traced by Find beam stop is named as such.** The mask record marks the polygon (`origin`), and the
+  Methods paragraph says *the shadow of the beam stop, traced in the frame* instead of *a user-defined mask* (User
+  Manual 5.2; *Physics and Methods* 4.5, 14.12).
+- **GIWAXS pole figures give the relative degree of crystallinity of a ring.** The pole-figure result, its CSV and
+  the report of Run Automatic Analysis give rDoC, the integral of the ring's pole density (I − b) sin χ over χ and over
+  its q band, so that a sharper peak does not read as more crystalline. Where the flat detector misses χ near the
+  film normal the pole fit fills that wedge and the result says how much it filled; a filled share of 5 % or more
+  gives the value from the measured χ alone beside the filled one, and without a determined fit the measured part is
+  a lower bound. Divided by the same reflection's rDoC in a reference frame of
+  the same film thickness, αi, exposure and corrections, it compares crystallinity, for example before and after
+  annealing (User Manual 5.9; *Physics and Methods* 7.13).
+- **A Methods paragraph from the record.** **Copy Methods Text** in the Export step copies a paragraph for the
+  Methods section of a paper, made from the frame's record: the measurement, the frames and exposure, what was
+  subtracted, divided and left out, the intensity corrections (for GIWAXS also those left off, with how much they
+  would change the curves), whether q_z is corrected for refraction, how the curves were made, the normalisation,
+  the uncertainties and the release. It says only what the record holds and writes no file names. Its arrow copies
+  it in English or in Chinese. Export Curves writes it as `<stem>_methods.txt`, Batch Export's `README.txt` carries
+  that of the first frame, and the automatic analysis's report has a *Methods* section (User Manual 5.8; *Physics and
+  Methods* 14.12).
+- **Fit Peaks in a Window says whether q_z is corrected for refraction in the film.** On a GIWAXS curve that can hold
+  peaks along the surface normal, a line under the table reads *q_z corrected for refraction in the film (αc = …)*
+  when **Refraction in the film, αc** is set; without it, at an αi below twice the critical angle of common films at
+  the wavelength, it says how far refraction can make q_z too large at the lowest peak and d too small (at αi = 0.15°
+  and λ = 1 Å up to 4.1 % at q = 0.43 Å⁻¹, the bound for αc up to 0.25°), with where to set αc. The in-plane sector says nothing. The saved table,
+  its record and Batch Export say the same; the rule is that of Run Automatic Analysis (User Manual 5.4; *Physics and
+  Methods* 2.6).
+- **Fit Peaks in a Window names the reflection each peak lies on.** While the Phases window shows phases, their rings
+  inside the window are drawn in each phase's colour with their (hkl), and after Fit a **Reflection** column gives the
+  nearest reflection within δ = max(3σ(q), FWHM/2), the rule of Run Automatic Analysis: **?** for a phase known only
+  by its positions, **(+n)** when n more lie within δ, — when none does. On a χ sector the match is by |q| only, as the
+  tooltip says. The saved table and its record list the assignments (User Manual 5.4; *Physics and Methods* 7.10).
+- **A sum of frames is normalised to the level of one frame with a flux monitor too.** With **Exposure t_exp** and
+  a header **Monitor M** both on, the monitor is a rate (a flux, a ring current), and a sum of N frames is now divided
+  by its dose Σ t·M rather than by the sum of the exposures times the sum of the monitors, which made it N times
+  too low. A typed exposure time counts per frame (a sum of N frames is divided by N times it), as does a typed
+  monitor used without the exposure. A monitor used without the exposure (an integrated count) is summed as before
+  (User Manual 5.2; *Physics and Methods* 4.12).
+- **A background frame can be scaled by each frame's exposure or monitor.** **Auto** beside the background's
+  **Scale** subtracts it in proportion to each frame's dose: the ratio of the exposure times, or of the monitor chosen
+  under Normalisation (times the exposure ratio when the monitor is a rate); every frame of a Series or Batch Export
+  gets its own. While Scale is the untouched 1 and the headers give another ratio, the Mask step asks to look at it
+  ("measured with 10 s, this frame with 30 s: Scale 1 subtracts 33 % of the background this frame holds") with a
+  one-click **Use the exposure ratio**; a Series map over frames of different exposure times says so too. The scale
+  used and where it came from are in the frame JSON and in a header line of every curve file; the error bars use the
+  same scale. The sample's transmission is not included (User Manual 5.2; *Physics and Methods* 4.6).
+- **GIWAXS says how much the intensity corrections left off would change the curves.** Solid angle and
+  polarisation stay off by default. When they would change the intensities between points of the curves shown by 10 %
+  or more, the Mask step says by how much (on the public P08 frame: up to 71 %), that peak positions, widths and f are
+  unaffected, and offers **turn them on**, which ticks only those that are off, with the polarisation factor the
+  wavelength suggests. Run Automatic Analysis gives the same as a decision, the frame JSON keeps it in
+  `correction_spread`, and Series ▸ **Ratio of two peak areas (A / B)** notes that the ratio itself would change but not
+  its change from frame to frame. A GISAXS frame, where the change is a few percent, says nothing (User Manual 5.2;
+  *Physics and Methods* 5.1).
+- **A background that changes around a GIWAXS ring is subtracted at each χ.** The level under the ring is also
+  measured beside it, in q just below and above the ring window, in 5° sectors of χ. When it changes around the ring
+  beyond its errors (fluorescence divided by the polarisation factor, the weaker background next to the sample
+  horizon), the ring profile, f, the pole figure and rDoC subtract it at each χ, and their errors include those of the
+  sector levels; sectors with a spot or the arc of another reflection beside the ring are left out. The result gives
+  the lowest and highest level and the f a constant background would give. On the public P08 MAPbI₃ frame f of the
+  ring at 1.00 Å⁻¹ changes from 0.142 to 0.137 and the reduced χ² of the joint orientation fit from 5.6 to 2.3 (User
+  Manual 5.9; *Physics and Methods* 7.7, 7.11, 7.13).
+- **Smaller things.** **Find beam stop** says that its threshold is in the frame's units; the note after an export
+  names the files written (the first four, then how many more); in Geometry Calibration a calibrant of the list
+  shows its cell and certificate when the pointer rests on it (User Manual 3.1, 4.3).
+- **Ring orientation no longer shows a texture that the source or a tilted detector makes.** Without a polarisation
+  factor of the frame, ring profiles were divided by a synchrotron's horizontal polarisation, which makes an
+  isotropic ring from an unpolarised tube or metal-jet source look stronger in plane (about 20 % at 2θ = 24°). A
+  wavelength within 0.2 % of a laboratory Kα line (Cr, Fe, Co, Cu, Ga, Mo, Ag, In) is now taken as an unpolarised
+  source, any other as a synchrotron; ticking the frame's **Polarisation, factor** proposes the same value. On a
+  tilted detector the ring profile also divides out how the pixel solid angle changes around the ring (±13 % for a
+  5° and a 3° rotation at 2θ ≈ 22°); an untilted detector gives the same profiles as before. The pole-figure result
+  and the report name the factor, the source they assumed and the tilt correction (User Manual 5.2; *Physics and
+  Methods* 5.3, 7.7).
+- **Overlapping peaks and an amorphous halo can be fitted in one q window, with the apparent crystallinity.**
+  **Fit Peaks…** above the curve plot (or **Analyze ▸ Fit Peaks in a Window…**) fits several pseudo-Voigt, Gaussian
+  or Lorentzian peaks with a broad Gaussian halo, or a measured amorphous curve, on a straight background. It gives
+  every peak's q, d, FWHM and area with errors, the Scherrer size (a lower bound without the instrument's width) and
+  Xc = C/(C + H) inside the window with its error; Xc is not determined, with the reason, when the halo cannot be
+  told from the background or the peaks, and a frame without a significant peak also gives its 95 % upper bound.
+  **Use in Batch Export** fits the same window in every frame, each starting from the last clean fit, and writes Xc
+  and the peaks against frame; **Results: batch fitting** in Series draws them against the frame axis, also a logged
+  temperature. **Find Peaks** finds maxima down to 1 % as prominent as the strongest and keeps the peaks you added;
+  closed and opened again, the dialog keeps its window and peaks. The lines under the plot say that the ± are
+  statistical only and, above χ²ᵣ = 10, that the scatter about the fit makes them (User Manual 5.4, 5.6, 5.7;
+  *Physics and Methods* 7.14).
+- **GIWAXS Scherrer sizes without the beam footprint.** The sample lit along the beam broadens every GIWAXS ring,
+  often more than the crystallites do. In **Fit Peaks in a Window**, **Beam height** and/or **Sample length** make
+  each peak fitted convolved with that footprint at the frame's αi, so its FWHM and L are the crystallites' own;
+  L is also given for the footprint ±10 % when it moves by more than 5 %, and only as a lower bound when the
+  footprint hides the peak's width (User Manual 5.4; *Physics and Methods* 7.14).
+- **The horizontal GISAXS cut says when it holds the specular reflection.** With αi near the film's critical angle
+  the reflected beam lies in the Yoneda band: the Cuts step and the status line say that the peak at qy = 0 includes
+  it, with **Mask it**; a Series map names the frames whose cut holds it, and odd frames among them say so (User
+  Manual 5.3, 5.6; *Physics and Methods* 8.7).
+- **A frame that reaches atomic spacings is GIWAXS.** Auto takes a frame as GIWAXS when the detector reaches beyond
+  2θ = 20° or beyond q = 1.5 Å⁻¹, so a wide-angle set-up at a short wavelength is no longer taken for GISAXS
+  (User Manual 5; *Physics and Methods* 2.4).
+- **The background under a ring follows I(q) where it bends.** On the steep small-angle tail under a low-q ring or
+  an amorphous halo under a sharp ring, the ring's background is taken from a curved baseline when that fits I(q)
+  better, so a weak ring's rDoC and f are no longer pushed by the slope of the tail (*Physics and Methods* 7.7).
+- **The widths of a series of orders tell size from strain or disorder.** When Fit Peaks in a Window fits three or
+  more orders of one spacing, a line under the table gives the Williamson–Hall strain or the paracrystal g with the
+  coherent thickness L₀, or says that the size alone broadens them (User Manual 5.4; *Physics and Methods* 7.14).
+- **A peak with saturated pixels under it says so.** Fit Peaks in a Window, its batch fit and the peak traces of
+  Series say how many saturated pixels lie under a peak, or which frames have them in the window, since its height
+  and area are then too small and its width too large (User Manual 5.4, 5.6; *Physics and Methods* 7.14).
+- **Substrate in the GISAXS results.** When the automatic GISAXS fit did not know the substrate, Results offers an
+  optional **Substrate (GISAXS)** field (Si, SiO₂, plate glass, Au); run again to fit with the four-term DWBA. The
+  report says where the substrate came from (User Manual 5.5).
+- **Ordered structures from peak ratios.** The numbers without a model (SAXS) and **Fit Peaks in a Window** say which
+  ordered structure three or more Bragg peaks are consistent with — lamellae, hexagonally packed cylinders, BCC or
+  FCC spheres, or the double gyroid — with d₁ and the lattice length (the centre-to-centre distance of cylinders,
+  the cubic lattice parameter), the reflections not seen, and the other structure when two fit; random or mixed
+  peaks name none. On a GISAXS frame the window can be on the horizontal cut I(qy), for in-plane order, with the
+  lateral coherence length L∥. **Run Automatic Analysis** on a GISAXS frame names the structure too when the sharp
+  maxima of the cut fit one, and then fits no particle model to its Bragg reflections (User Manual 5.4, 5.5;
+  *Physics and Methods* 6.12, 7.14, 8.4).
+- **Run Analysis keeps a frame taken for SAXS in SAXS.** When Auto takes a frame for a transmission measurement,
+  Run Analysis shows its curves and the numbers without a model instead of the grazing-incidence procedure; a ring
+  frame run as GISAXS says to choose SAXS for a sample measured in transmission (User Manual 5.5).
+- **Analyze gives the image more room on a laptop screen.** At 1280 × 800 the command bar fits on one row
+  (narrower, its long texts are shortened as far as needed, *Run Analysis* first), the line under it says in one sentence what Run Analysis does with αi, and
+  the image toolbar takes two rows: the colour map is chosen in **Levels ▾**, whose button shows it as a small strip,
+  and in a narrow image panel **Save ▾** and **Panels ▾** move into **⋯**. **Phases** is not shown on a GISAXS frame
+  unless phases are given. The sidebar is as wide as its longest label (User Manual 3.3, 3.4, 5, 5.4, 5.9).
+- **A GIWAXS peak's d gives its 2θ for Cu Kα.** Hover over d in the peak table to compare a peak with a laboratory
+  diffractogram (User Manual 1.2).
+- **Saved plots are one-column figures in PNG, TIFF, SVG or PDF** (User Manual 3.4). Plots saved from Compare,
+  2D Prediction, a Fitting series and the GISAXS results of the automatic analysis are 8.5 cm × 6.4 cm with 7 pt tick
+  labels and 8 pt axis titles, whatever the window size; PNG and TIFF at 600 dpi, SVG and PDF as vectors with text
+  kept as text.
+- **Analyze ▸ Results: the answer first** (User Manual 5.5). Under the outcome line and **Save Report…**, one row per answer with a mark — ✓ determined, ! to check, — not available — and its value: for GISAXS the length scale 2π/q\*, the model, R and D of each population, the fit's χ²ᵣ and αi; for GIWAXS the peaks, the phases, f and the pole fit of each analysed ring, and αi. A value the curve does not determine begins with *not determined*, the value of the fit shown after it. **To check (n)** follows, one line per point (hover for what to do), then the peak table or the fit of I(qy). Where the inputs came from, every ring in words, the cut, the checks with the q map, the geometry and the full text of the report are under **Details**, closed. **Beamtime notes (optional)** fold away until opened, and the bar above the image no longer shows the calibration file's SHA-256 (its tooltip has the path and checksum).
+- **GIWAXS orientation: the reduced χ² that decides whether a pole-figure fit is determined counts a 2 % systematic error of each 1° bin** (*Physics and Methods* 7.11, (7.48a)). Flat-field, polarisation, absorption and solid-angle corrections are uncertain by about this much, which counting statistics do not contain, so bright rings were judged too strictly. On the public P08 frame at its measured incidence two of the three rings analysed automatically are now determined; the joint phase-orientation fit gives 5.57 instead of 6.63 and stays not determined. Values, ± and the choice between candidate orientations are unchanged. The JSON records both χ² values (`reduced_chi2`, `reduced_chi2_statistical`) and the factor (`relative_systematic_floor`).
+- **ALS 7.3.3 frames.** The module gaps of a Pilatus that a file stores as 0 (7.3.3 EDF frames) are left out like
+  gap codes; before, they counted as measured zeros (about 8 % of a Pilatus 2M). The record gives their number
+  (`module_gaps_left_out`). The `.txt` side file beside each 7.3.3 image is read: `Sample Alpha Stage` gives αi frame
+  by frame, and `Izero`, `I1`, `GiSAXS Beamstop Counter` and `Beam Current` are offered as monitors; the side file is
+  recorded with the frame's files. *Physics and Methods* 4.1.
+- **GIWAXS unit cells.** Analyze refines lattice parameters and strain from indexed peaks on one frame or across a series, with uncertainties, peak residuals and exports. A resolved fibre axis also permits a directional strain fit. The crystal-orientation report pools unresolved near-random populations with the isotropic fraction.
+- **GIWAXS film absorption and crystal orientation** use refracted incident and exit waves near the sample horizon, including evanescent attenuation below the critical angle. For a frame correction, enter the optical constants at the measurement wavelength or select a film CIF. The attenuation-length option retains the large-angle geometrical correction.
+- **Curves exported while αi is unknown (a preview at 0°)**: the warning stays on screen until you close it.
+- **The frame list of a multi-frame file shows its frames.** For a NeXus series or a multi-frame EDF, Analyze's frame
+  list was empty (one blank row); it now lists *1 · run.nxs*, *2 · run.nxs*, …. The table of cuts in Chinese no longer
+  cuts off the position line of a row.
+
+- Analyze can measure sample roll ψ from the shadow or Yoneda band and the two sides of a GIWAXS ring or a GISAXS specular rod. The applied angle sets the sample axes for cuts, pole figures and reflection overlays. Automatic analysis reports the estimates and applies a resolved roll at three standard errors. **Measure from frame** applies a measured ψ under the same condition: a smaller one is shown with *Within 3σ of 0°: not applied. Enter ψ to use it.*, the current ψ stays, and the αi measured with it uses the ψ applied. The Geometry step's field reads **Sample roll ψ (αi: in the bar above)** and holds ψ alone; **Measure from frame** sits under it.
 
 - **Auto takes a sample measured in transmission as SAXS** when no αi is known and the frame scatters below
   the beam about as strongly as above it (at grazing incidence the sample shadows the lower half), also without
@@ -1711,6 +1268,28 @@ the end of this version before you update.
 
 ### Geometry and calibration
 
+- **Geometry… takes the beam centre from the file header and names what it could not find.** Without a saved
+  profile, the dialog opens with the distance and the beam centre a frame's header states, and says so under the
+  fields; a distance or a centre the file does not state is called a placeholder in orange (1000 mm, the middle of
+  the frame), with what to do (User Manual 4.2).
+- **Save Profile** on a profile matched by detector first says what would change (distance, beam centre,
+  wavelength); a second click replaces it, a new name keeps both (User Manual 4.2).
+  The geometry line of Run Automatic Analysis says where a matched profile came from and what to check.
+- **Analyze ▸ Geometry: the sample–detector distance from a known peak** (User Manual 4.2; *Physics and Methods*
+  3.9). Under **Distance from a known peak**, enter the spacing d of a reflection you know (of the film, the substrate
+  or a calibrant on the sample) and press **Find Distance**: the distance that puts that peak at q = 2π/d fills the
+  distance field, with the change and a ± from the fitted peak position alone. Beam centre, tilt and wavelength are
+  kept. With several peaks within ±15 % you choose which one is meant: each is listed with the distance it would give,
+  a change above 10 % is marked unlikely, and when only one is within 10 % it is chosen for you to confirm; a change
+  above 10 % and a peak mostly out of the sample plane without a critical angle are pointed out. **Save Profile** records where the distance came from,
+  and the automatic analysis marks that peak as the *calibration reference* in its peak table: its q and d are not
+  measurements. Without the window, `tools/gimap_agent.py auto … --known-peak D` does the same for GIWAXS frames when
+  exactly one peak within ±15 % changes the distance by at most 3 % of a calibrated distance (10 % of another;
+  `--known-peak-max-change` raises the limit after a check of the peak); peaks set aside are named as a point to check.
+  Otherwise the distance is kept and the report asks, listing the distance each peak would give (User Manual 10.7).
+- **Measure from frame** now measures incidence αi alongside roll ψ. Analyze records the shadow, specular and available GISAXS Yoneda estimates with their uncertainties. Automatic analysis uses a resolved measurement when the nominal angle is missing; it replaces a nominal angle that differs by more than 3σ only when two features of the frame each exclude it (below). **Keep entered αi** retains the nominal value.
+- **αi from the frame: one feature no longer replaces the angle you gave** (*Physics and Methods* 2.3; User Manual 4.1). The frame angle replaces an entered, noted or header αi only when two features of the frame (specular spot, shadow edge, Yoneda band) each exclude it; with one, your angle is kept, and *Needs attention* names the feature, its value and how to adopt it (exit code 2 on the command line). On the public P08 frame with 0.075° entered, the run keeps 0.075° and reports the spot's 0.501 ± 0.012°. A frame estimate that supplies a missing angle from one feature alone is listed as a point to check. A maximum confined to one pixel row (a hot pixel, a one-row streak) is no longer taken as the specular reflection.
+- **Review αi** opens a comparison under the bar above the image: the reference αi and its source, the frame estimate with each feature, the angle in use and why, and **Use frame αi** (enters the frame value, rounded to 0.001°), **Keep nominal αi** and **Edit αi…**. With **Keep entered αi**, the bar says *Entered αi … kept · frame suggests …* instead of asking to review αi again. An αi typed into a question of Results is labelled *Your answer*.
 - **Calibration finds a long distance with few rings on the detector.** Three Si rings in a detector corner at
   140 mm no longer lose to chance matches at a short distance: every distance scale is checked on the image. A
   solution more than 25 % from the estimated distance says so; an alternative the image supports much less than
@@ -1778,6 +1357,95 @@ the end of this version before you update.
 
 ### Automatic analysis and AI
 
+- **Run Automatic Analysis runs a SAXS frame as SAXS.** In **SAXS** mode, or when Auto takes a frame for transmission,
+  the run asks for no αi. When the mask is empty it traces the beam stop and its holder as **Find beam stop** does and
+  masks them (an unmasked stop gives a false rise or peak at the lowest q), then gives R_g, the Porod exponent, the
+  characteristic length and the invariant with a report (*SAXS — R_g = …*); the command line does the same
+  (`--technique saxs` forces it) and its `summary.md` tabulates these numbers per frame. A frame of a calibrant
+  (complete sharp rings) is a point to check: its numbers describe particles. The Start page's nanostructure card
+  links to it with **SAXS…** (User Manual 5.5 and 10.7; *Physics and Methods* 6.12).
+- **A GISAXS radius that one cut does not determine asks for the particle shape.** When the automatic GISAXS fit gives
+  a radius as *not determined* (a large radius at grazing incidence, with the composition chosen by the network), the
+  points to check name it with the next step: give the particle shape and run again. The **Particle shape (GISAXS)**
+  field appears in Results; on the command line the run exits with code 2 and names `--shape` (User Manual 1.3, 5.5).
+- **Run Automatic Analysis gives no f for a ring that is not there.** It applies the test of Results ▸ Orientation
+  and Batch Export to each ring it analyses: the q you ask for, where no ring stands above the background, gives rDoC
+  and the reason instead of an f (User Manual 5.9; *Physics and Methods* 7.7).
+- **Results say what they mean.** The GIWAXS result summary of Run Automatic Analysis says in one sentence
+  whether the in-plane and out-of-plane sectors show a preferred orientation: how many peaks are mainly out of plane
+  (at least twice the intensity of the other sector), mainly in plane or in both, and a sign, a weak sign or no sign
+  of texture from that; it is qualitative, and the orientation factor f of a ring gives the degree (User Manual 5.5). SEM Particle Analysis gives the
+  mean radius ± the standard deviation of the particles, which is their spread, and the median (User Manual 9.3).
+  Sputter ▸ Analyze shows a value the selected solution lacks as *not determined* in its tile, and a
+  value without a range says so in its tooltip (User Manual 8.1). Geometry Calibration gives the 1σ of beam centre
+  and distance under the result (User Manual 4.3). Compare's tooltip on the summary defines *x % apart*, and the summary says how much each series
+  changed from its start to its end state (User Manual 7, Results; *Physics and Methods* 11.10). Format Converter says whether the written frames hold the source's pixel values unchanged, rounded,
+  rescaled, cut or truncated; the report gives this per frame (`values`; User Manual 9.1). A measured orientation
+  factor f outside −0.5…1 (net ring intensity near zero) is marked as no orientation (*Physics and Methods* 7.7),
+  and the numbers of a pole fit that fails its quality criteria as *Diagnostic only, not a result* (User Manual 1.2).
+- **GISAXS results of Run Automatic Analysis say what the cut does not determine: the distance of particles of
+  unknown size, and the shape of large upright cylinders.**
+  The D of a population whose R is not determined, and a D whose σnn/D is at its upper bound, read *not determined
+  (this fit … nm)* with the reason; the model row is marked ! as tentative while a population's size is not
+  determined. An upright cylinder with q_z·R above 2, which may stand for spheres of a similar radius, says so on
+  its R row, and the model row is tentative. On the public GALAXI frame, repeated over α_i 0.455–0.471°, two q ranges, rebinning and four network
+  seeds, the length scale 2π/q* is the same in every run; the dominant population's R and D are not determined
+  (User Manual 5.5; *Physics and Methods* 8.5).
+- **Run Automatic Analysis fits a GISAXS cut with the surface reflection of spheres when both angles are known.**
+  With the substrate unknown, the fit adds the path that spheres scatter into after reflection at the surface, with
+  a free reflection coefficient (level 3). On 200 cuts simulated with the four-term DWBA on Si, the particle shapes
+  were right for 84 and every R within 15 % of the truth for 139, against 66 and 118 with the Born term alone; the fit
+  takes about twice as long (a median of 69 s per cut on one core). While it runs, the progress line says what the
+  fit is doing — the composition or solution under way — and shows the leading model so far; the command line
+  prints a line as each stage begins (User Manual 5.5; *Physics and Methods* 8.5).
+- **GIWAXS: each ring's orientation factor as a range when the measured χ range leaves it open.** When the systematic
+  range of a ring's Hermans f is wider than 0.05, Results and the report give f as that range to two decimals
+  (*f between 0.07 and 0.16*, marked ≈) and say when it includes 0. A pole fit that is not determined leaves f as
+  measured and reads *width not determined*; both are recorded under *Decisions* with where to fit the width. A
+  crystal orientation that is not determined is a check of the results with a next step for its reason. On the
+  public P08 frame with two phases, 8 points to check become 2 (refraction, crystal orientation). User Manual 1.2,
+  5.5, 5.9; Physics and Methods 7.7, 7.11.
+- **GISAXS: give the particle shape, and the automatic analysis settles what one cut leaves open.** When the model
+  or the values of a GISAXS fit are open, the Results step offers **Particle shape** (*Spheres*, *Upright
+  cylinders*; `--shape` on the command line). With a shape given, the cut is fitted with one population of that shape,
+  with or without a paracrystal, and *Decisions* record it. A sphere radius whose 68 % interval is too narrow at its
+  q_z·R is then given to two digits *within about 23 %*, the error of such radii on simulated cuts fitted with the
+  right composition, or with its own 68 % interval when that is wider. On the public GALAXI frame the dominant
+  radius ranges from 5 to 52 nm over runs with αi or the cut changed slightly and the network's choice of
+  composition; given *Spheres*, a run gives 5.0 nm within about 23 % (BornAgain's model: 5.75 nm). Values of the background, beam tail, resolution and diffuse term at a bound are
+  listed under *Decisions*, not among the points to check, and a size spread σR/R at its upper bound points
+  to the log-normal size distribution in Fitting. Each point to check says what to do next on the line under it
+  (User Manual 1.2, 1.3, 5.5; *Physics and Methods* 8.5).
+- **A GISAXS population with less than 1 % of the intensity is shown as negligible, without R or D.** Two solutions
+  that differ only in the values of such a population (in both) are not listed under *Needs attention*; the tooltip
+  of a tentative Model row says that another run may put another solution first.
+- **Stop** of Run Automatic Analysis ends the geometry fit and the model fit of a GISAXS cut at their next round,
+  within seconds (User Manual 5.5).
+- Fitting says which radius to report: R of the table with its interval (the mean by number, or the median of a
+  log-normal), beside the means by number and by intensity; after Predict parameters the column tooltips say to
+  report the least-squares value with its interval (User Manual 6.2).
+- A frame written by **Format Converter** (TIFF, CBF, EDF or HDF5) opens in GIMaP with the detector name, pixel
+  size, energy, distance and exposure time of its source where its own header gives none (User Manual 9.1).
+- **Run Automatic Analysis (GIWAXS): defaults that can make a number wrong become points to check** (User Manual
+  5.5; *Physics and Methods* 5.4, 7.9). **Refraction**: without a critical angle at αi below twice the largest
+  critical angle common at the wavelength (0.25° per Å), the run gives how much too large q_z can be at the lowest
+  peak and asks for the film's critical angle (field in the Results tab, `--critical-angle-deg`); the results stand
+  without it. **Film absorption**: without the film's absorption, f is also computed in the thick-film limit over the
+  same |χ| bins; when the two limits differ by more than 2σ_f and 0.05, both are given. **Saturation**: saturated
+  pixels in a peak make its height and area too small and its orientation look more isotropic; a frame without a
+  known full-scale value is recorded as not checked. **Peak edge**: a detector gap, the beamstop or a mask edge across
+  a peak. **Checks** and the peak table note a peak on less than 25 % of its ring. These points end the run with
+  exit code 2 and the status *completed with checks*.
+- **Results say what is done and what to check.** After a complete run that asks for a check, the
+  Results step reads *Done · Review αi* or *Done · Several models fit · Compare solutions*. The GIWAXS summary gives
+  the orientation of the analysed rings that no phase explains (*Rings without a phase*, with the reason when it is
+  not determined) and why the αi used was kept or replaced. Without αi, the horizontal GISAXS cut names the Yoneda
+  band without an exit angle. The saved GISAXS report marks a value that other fits of the same model place
+  elsewhere (*R (2) not determined: other fits of this model give …*). Importing a `q I sigma` file confirms the
+  columns instead of warning, and a chosen export folder is shown by its last two names. The Mask step names a mask
+  file in the frame's folder that is not loaded, with a **Load** link; while no user mask is loaded, the
+  step list marks the Mask step with **!** and the file's name. The Analyze step panel is wide enough for every
+  step's text at its narrowest, also in the Cuts step of a GISAXS frame with your own bands.
 - **The GISAXS outcome line names each population.** The line of the Results step gives every radius of the reported
   solution with its population and its weight (its share of the scattered intensity), in the order of the radii; a
   population with less than 1 % of the intensity, or one the solution does not use, is left out of the line. A radius
@@ -1827,6 +1495,165 @@ the end of this version before you update.
 
 ### Analyze: series
 
+- **d and Δd/d₀ along a series, with their errors.** The Series traces **Peak spacing d (Å)** and **Spacing change
+  Δd/d₀ (%)** follow the peak in the window on a map along q. The Parameter trend of a batch peak fit draws 1σ error
+  bars and offers each peak's Δd/d₀ against the first fitted frame, with the errors of both; the peak table has
+  `d err`, and the trend's table writes d₀ and its frame. For frames at grazing incidence a line says how far a change
+  of the sample's height can move every peak, up to |Δz| / (L tan αi) for 10 µm at the frames' αi and distance, and that
+  In-situ corrections (reference peak) removes it (User Manual 5.6; *Physics and Methods* 11.20).
+- **Which peak lies nearer the surface.** For frames at three or more incidence angles, Series offers αi and the
+  penetration depth Λ (from the film's CIF, δ and β, or αc) on the frame axis, and the trace **Ratio of two peak
+  areas (A / B)** with errors from the noise of each frame. A sentence says whether A / B falls or rises with depth
+  beyond its errors; the trace table gives αi, Λ, both areas, the ratio and their errors (User Manual 5.6; Physics
+  and Methods 11.16).
+- **A frame without beam is an odd frame.** A frame, or a run of frames, below 5 % of the series' median intensity
+  and five times darker than the frames on either side — a closed shutter, a lost beam — is marked odd in Series
+  and In-situ series whatever its shape (in Compare, when its shape differs too), and left out of stages and end
+  states; its reason gives its share of the median. Series compares frames of different exposure times per second (User Manual 7.1; *Physics and Methods*
+  11.5).
+- **A beamline scan file can be the log of a run.** **Log File…** in the Series options also reads a DESY `.fio`
+  file or a SPEC file (choosing the scan in a list), with its clock column, its point numbers, or — when it has as many
+  points as there are frames — the order of its points; counters such as the ion chambers and the ring current are
+  offered like any logged quantity (User Manual 5.6; *Physics and Methods* 11.15).
+- **Every frame can be divided by a monitor of the run's log.** **Divide frames by** under the logged quantity of
+  Series divides each frame by an ion chamber or the ring current of the log over its median, so that a beam that
+  decays or is topped up no longer shows in the map; the frame shown and Batch Export are divided alike. Columns that
+  are negative, zero at most frames or match fewer than half of the frames are refused with the reason, frames without
+  beam are left out, and a monitor that already counts over the exposure is pointed out (User Manual 5.6; *Physics and Methods*
+  4.12, 11.15).
+- **A scan file is the run's log, not a frame.** A `.fio` or SPEC file opened or dropped with the frames becomes the
+  log of the Series tab; without a log, the one beside the frames is offered there. **Normalisation ▸ Monitor M** ends
+  with *From the run's log (Series)…*, which leads to **Divide frames by** (User Manual 5.2, 5.6).
+- **A peak window that misses the peak in part of the run says so.** The line above the trace names the frames whose
+  window holds no peak while others' does, and a window you chose is kept when the map is built again; the quantities
+  of the file names are offered under **Frame axis** before the map is built (User Manual 5.6; *Physics and Methods*
+  11.2).
+- **A long run is previewed first.** Build Map on more than 300 rows (with Keep all) first builds about 200 of them,
+  evenly spread, in seconds instead of minutes; the line above the map says so and offers **Build with every
+  frame**. Stages found on a preview, the exports and a monitor of the log say that it is a preview
+  (User Manual 5.6).
+- **A part of the run from the Series map.** Zoomed in on some rows, the line above the map offers to build them
+  with every frame or to Batch Export them; Batch Export… of the Series tab takes the frames of its Options ▸ Frames,
+  and a map of a part of the list offers All frames (User Manual 5.6).
+- **Quantities of the file names as the frame axis.** A Series map whose files are named by their condition
+  (`film_T120C_0003.tif`, `anneal_t30min`, `cell_-0.2V`) offers that quantity under **Frame axis** without a log:
+  temperature, time, potential, pressure, position, thickness, humidity or energy, written with its unit. The note
+  under the axis shows one name with its value; the exports record it (User Manual 5.6; *Physics and Methods* 11.18).
+- **αi from the file names.** Frames without a header angle whose names carry it (`film_ai0.12_00031.tif`) take it
+  with one click on the note beside the αi field while the frame on screen is a 0° preview; every frame takes the
+  angle of its own name, so runs at several angles need no typing, and the records name the source. Only tagged
+  numbers between 0 and 5° count (User Manual 4.1; *Physics and Methods* 4.1).
+- **A GISAXS map says when the Yoneda band moved during the run.** After Build Map the status line names the frames
+  whose Yoneda band lies outside the horizontal cut held for the series, with the choice to find the cut again in
+  every frame or to keep one exit angle, and tells when the band moved two detector rows and 0.01° or more, which
+  means that the film's critical angle or αi changed; the exports record the move (User Manual 5.6; *Physics and
+  Methods* 11.17).
+- **Pin frames to compare their curves.** On the Series tab, **Pin** keeps a frame's curve on the plot beside the
+  frame picked (up to 8), named by its value on the frame axis; **Offset Curves** stacks them, and Export ▾ ▸ **Shown
+  Curves as Figure… / as Table…** writes them as one figure or one table (User Manual 5.6). A frame of the map is
+  picked by its number too: the number after **Map frame** is a box to type in or step through.
+- **q maps of several frames side by side.** Series ▸ Export ▾ ▸ **Shown Frames as q Maps…** draws the q maps of the
+  frames pinned and picked in one figure, on the same q limits and one colour scale, with a record of the frames,
+  the scale and the settings (User Manual 5.6).
+- **Orientation from the Series tab.** On an I(q) or I(χ) map of GIWAXS frames, **Orientation…** next to **Batch
+  Export…** opens it with the orientation of the I(χ) ring chosen: f and rDoC in every frame (User Manual 5.6).
+- **A peak followed in a series says how to follow it.** While a peak trace uses the default window (where the last
+  frames change most), a line under the plot says how to set a window over a peak that moves (User Manual 5.6).
+- **A logged temperature, potential or humidity can be the frame axis of a series.** In the Series options,
+  **Log File…** reads a CSV log of the run (ISO times, seconds or frame numbers, and columns of numbers) and offers
+  its quantities under **Frame axis**. Each frame takes the value interpolated at its time, never extrapolated nor
+  bridged over a pause of the logger; the line beside the button says how many frames got a value, and a clock offset
+  corrects a log written by another computer. A ramp becomes the axis of the map and of the trace; a heating and
+  cooling cycle keeps the map in time order and draws the trace against the temperature with arrows in the direction
+  of the run. The trace and peak tables add the value as a column. **Export ▸ Map and Trace as Figure…** writes one
+  figure with the run along x, the map above and the trace below on the same x, events as dashed lines and pauses
+  left blank (User Manual 5.6, 12; *Physics and Methods* 11.15).
+- **Analyze ▸ Series: the peak window** (User Manual 5.6). The first 11-point window is centred on the strongest q
+  of the last frames near the q that changes most, with background on both sides; while it is shown, a peak trace's
+  title says so, and the status line says to set a window over the whole path of a peak that moves. A window you
+  chose is kept when the map is built again, as after Batch Export. The trace's tooltip says that these values carry no uncertainty and points to Batch
+  Export ▸ Fit ▸ Peaks for fitted positions with errors. The cut line names where its rows came from: the Yoneda band
+  of the frame, or just above the sample horizon when no band was found.
+- **Folder watches keep up with long runs.** Analyze's folder watch measures the frames already in its folder from
+  one listing of the folder (with their 7.3.3 side files) instead of asking the file system three times for each
+  frame, and names them in the folder resolved once: on a test computer a look at a folder of 20 000 EDF frames went
+  from 23 s to under 1 s, and starting the watch from 51 s to about 3 s. A growing Series map of more than 1 000 rows is put together in the background and then shown (at most once
+  a second, as before, and less often the longer putting it together takes): with 20 000 rows the window is busy for
+  about 0.15 s per redraw instead of 2.7 s. The frame axis ticks the rows in view: a tick for every one of 20 000 rows
+  cost 0.6 s at every redraw, zoom and pan. Rows reduced alike now hold their x once: a map of 50 000 rows of
+  1 000 points takes about 1.3 GB instead of 1.8 GB. What is found, read and drawn is unchanged.
+- **A watch keeps up with ten frames a second for a whole run.** Tested with Analyze's watch and its live Series map
+  on synthetic ALS 7.3.3 frames (Pilatus 2M, EDF) written at 10 Hz for 30 minutes:
+  - A watch reduces a few new frames at a time (2 to 4 by the processor cores, fewer when free memory is short); the
+    others wait in line, in order. Starting every frame at once used all the memory left within half a minute (frames
+    failed: "Unable to allocate …"), after which the map stopped growing until the detector paused, and the window
+    stopped answering for seconds.
+  - Frames of a million pixels and more are reduced in worker processes at below-normal priority, as Batch Export's
+    are. Reduced in GIMaP's own threads, they took turns at the interpreter with the window, the looks at the folder
+    and the map, and a run slowed down as these grew: from about 5 frames a second at the start to under 2 after
+    15 minutes on a busy computer.
+  - Hot and dead pixels of a sparse counting frame (a short exposure) are searched from its bright pixels: a 0.1 s
+    Pilatus 2M frame in about 30 ms instead of 230 ms, the same pixels found. A frame now takes about 0.13 s instead
+    of 0.42 s.
+  - With thousands of frames listed, the .poni beside a frame is no longer looked for by listing the whole folder for
+    every frame (0.22 s of each frame at 18 000 frames), and what a look at the folder works out is kept, or worked
+    out for the new frames alone: a look at 18 000 frames takes the window about 0.3 s instead of several seconds.
+    A folder that keeps changing is looked at again only after as long as the look before took.
+  - While a watch is on, the frame on screen is analysed one at a time: a new analysis waits for the one under way,
+    and the newest frame that arrived meanwhile is analysed next. Each look that found new frames had started an
+    analysis of the newest (1.5–3 s for a 2-megapixel frame on a busy computer) while the ones before went on unseen;
+    with a look every second, several ran at once and the frame shown was put off again and again.
+  - A live Series map grows from the map drawn before: only the rows that arrived are stacked and made into the
+    picture, the same map value for value as one stacked whole. A redraw at 20 000 rows takes about 0.1 s instead of
+    1 s. The mean of the halves of a cut is worked out about 14 times faster for rows of one geometry (0.08 ms
+    instead of 1.1 ms a row), the same values. The time stamps of a row are read once, when it arrives: they had
+    been read again for all the rows at every redraw, and past about 60 000 frames with a file time each (1.7 hours
+    at 10 frames a second) no longer fitted in the cache of the stamps read before, so that a redraw spent
+    0.25 s at 100 000 rows on the times alone, and longer with every row more; now 3 ms. The times are the same.
+  - Before every redraw the window also put the rows in the order of the frame list, split them by incidence
+    angle, copied the frame numbers and picked the ticks of the frame axis, each from all the rows: about 0.8 s of
+    the window at 50 000 rows. It now adds the rows that arrived to the order and the split made before (while they
+    are new frames numbered after the others), and the ticks are picked from all the rows at once and named only
+    where they are drawn (with all 50 000 rows in view, 0.6 ms instead of 56 ms, at every zoom and pan too): the
+    window's own work came to about 0.15 s, most of it drawing. The rows, their order, angle and ticks are the
+    same.
+  - A picture of more than 4 million cells (a long Series map; a detector frame of more than 4 megapixels) is given
+    to the image a part at a time: the part in view and as much again around it. pyqtgraph coloured the whole
+    picture at every new picture and every zoom step, however little was in view: zoomed in on 1 000 rows of a map
+    of 50 000 rows of 1 000 points, 0.45 s each time (a live map: every redraw), now about 15 ms. What is drawn is
+    the same, pixel for pixel; the limits, the colour bar's histogram and Fit view still take the whole picture.
+  - A look of Analyze's folder watch adds to what it made before instead of making it again for every frame listed:
+    the Data rows of the new sources are added (not every row listed again), the frame numbers of a list that grew
+    at its end are those before and the new ones, the frames listed are counted for the new sources alone, and the
+    rows of the listed sources are kept. With 50 000 frames in the folder a look took the window about 1.2 s, now
+    about 0.02 s (`tools/benchmarks/live_scale.py`); the rows, numbers and frames found are the same. Starting the watch on such a folder took 4.5 s, now 2.9 s, and its first look no longer groups every
+    listed frame to find an unfinished sum when there is no Sum (3.2 s → 0.25 s). The Data list counts its rows in
+    Qt: the list lays out all its rows whenever rows are added and asks for the row count twice per row, which
+    from Python took 49 ms at 50 000 rows at every look (now about 2 ms; what a row shows, and that no row can be
+    edited, are as before). The look itself, on the watch's own thread, marks the files not as they were reported;
+    the window passes by the others (one loop over all of them: 18 ms at 50 000 files, 0.23 s at 500 000; now
+    under 0.1 ms), and finds, reports and remembers what looking at each one gives (also for looks applied out of
+    order or begun before another was applied).
+  - A `.poni` put beside the frames is used from the next frame read. The `.poni` files of a folder were listed
+    again only when the folder's modification time changed, which Windows does not always do at once when a file
+    is added (in a test, half the time): a `.poni` dropped into a quiet folder could go unseen. A folder of few
+    entries is now listed at every frame (well under a millisecond), one of thousands at most every ten times its
+    listing took.
+  - The stages of a growing map are looked for one map at a time; the map shown when a search ends is searched next.
+    Every redraw had started one more search (10–30 s for a few thousand frames on a busy computer): while a watch
+    caught up after the detector stopped, a dozen ran at once, the window waited for them, and the memory grew by
+    gigabytes.
+- **Watching a folder reacts at once.** The folder is looked at as soon as the system reports a change (and still
+  every 2 s), and an EDF frame as long as its header announces, with its side file, is read at the first look
+  instead of after two looks of the same size.
+- **Time of fast frames, and events of the run.** The `Date` of an EDF header is read as the frame's time stamp. For
+  frames faster than its whole seconds, the Series map takes the files' modification times when they agree with the
+  stamps. **Events File…** in the Series options marks spray pulses or other events from a CSV log on the map, also
+  while the log grows; the exports list them. *Physics and Methods* 11.1.
+- **Series map of a run at several incidence angles.** A map holds one αi, by default that of most frames; the
+  **αi** list shows another angle's map or all frames, and the exports say which angle the map holds. A map whose
+  frames have different exposure times without the exposure in the normalisation says so and offers to divide by
+  the exposure time of the file header. *Physics and Methods* 11.1.
 - A frame bar (“Frame [4] of 12”) above the steps for a source of several frames.
 - **One cut for the whole series.** While the cut is automatic, every frame of a Series map, a Batch Export, a
   Send Series to Fitting and a watched folder's export is cut where the frame on screen is (GISAXS: the Yoneda
@@ -1859,6 +1686,18 @@ the end of this version before you update.
 
 ### Batch Export and Send Series to Fitting
 
+- **Batch Export gives the orientation of a ring in every GIWAXS frame.** **Orientation of the I(χ) ring** fits the
+  ring of the I(χ) window in every frame with the model of the Pole Figure: the measured Hermans f with its error and
+  systematic range, f_iso, rDoC and the pole model, against frame or against the logged quantity of the Series map. A
+  frame whose ring does not stand above its background keeps rDoC near 0 and gives no f, and the table says when
+  rDoC cannot be compared between frames of other exposure or αi (User Manual 5.7; *Physics and Methods* 11.19).
+- **A batch fit follows the frame axis of the Series map.** While **Frame axis** shows a temperature in the file
+  names, a logged quantity or the time, the table of a batch fit has it as a column and its plot is drawn against
+  it; the **Parameter trend** of *Results: batch fitting* saves as a figure or a table (User Manual 5.6, 5.7).
+- **Batch Export waits for αi.** While the GISAXS or GIWAXS frame on screen is a 0° preview, Batch Export and Send
+  Series to Fitting say that αi is missing and put the cursor in the αi field; the dialog opens once the angle is
+  entered. `README.txt` of a batch gives the geometry of the first frame with αi and where it came from, and the
+  end of a batch says how many of the files in `curves/` are the frames' settings records (User Manual 5.7).
 - File names keep the 0-based frame index (`_frame0003`); headers, labels and titles say the frame from 1
   (“frame 4 of 12”). A set of module files is named by its scan, without `_m01`. Every curve file says in `#`
   lines which frame, which sum and which files it comes from.
@@ -1890,6 +1729,90 @@ the end of this version before you update.
 
 ### Fitting
 
+- **Fitting starts without the beam tail when Analyze subtracted a background frame.** The background frame holds the
+  beam's tail, so a free tail only sat at zero and traded with the scale. The fit input records the subtraction, and
+  a curve opened with the starting model has the tail off (Tail A = 0; A, w and ν fixed) and a Background that may
+  go below zero, as the constant left after a subtraction can; the status line says both, the next curve without a
+  subtraction gets them back, and Predict parameters' solutions keep them (User Manual 6.2; *Physics and Methods* 9.6).
+- **Very precise data are not called a misfit for deviations under 1 %.** A fit whose deviations beyond the noise are
+  about 1 % of the intensity or less, stretches on average and single points each, is no longer marked *Poor fit* or
+  *the model misses the curve systematically*, whatever χ²ᵣ; a note says how far the model departs from the curve there
+  and that the errors treat these deviations as noise. A narrow misfit such as a missed peak is still marked. After Predict
+  parameters has run on a curve, a poor fit no longer offers it again (User Manual 6.2; *Physics and Methods* 9.8).
+- **A term held off adds no free values.** With Tail A or Diffuse A fixed at 0, the term's width and exponent are not
+  fitted or counted. A free amplitude at 0, or Background at 0, says what that means and what to do instead of
+  *widen the range* (User Manual 6.2; *Physics and Methods* 9.6).
+- **Transmission curves in Fitting.** A transmission I(q) no longer shows Model ▸ Spheres in grazing incidence while
+  Model holds no angles or substrate. The Start page's nanostructure card reads *GISAXS · SAXS*, and the automatic
+  report names a traced beam stop as such (User Manual 3.2, 6.2).
+- **Predict parameters gives the same solutions in every run on Apple silicon.** On a Mac with Apple silicon the
+  last digits of the model could change from one run to the next, and on a cut with nearly equal solutions (the
+  GALAXI frame) the run could then lead with another model. The same cut, settings and network now give the same
+  solutions in every run, as on Windows (*Physics and Methods* 14.8).
+- **A GISAXS cut sent to Fitting keeps its angles.** **Send to Fitting** records the exit angle of the horizontal cut
+  with its incidence angle and wavelength, and Fitting puts the three into Model when the cut opens: Predict
+  parameters then fits spheres with the surface reflection, as Run Automatic Analysis does, without typing the
+  angles. On the GALAXI frame one sphere population fits with χ²ᵣ 1.27 instead of 23. The line under **Particles**
+  names the angles and the model they give; a curve opened later without recorded angles returns Model to its earlier
+  values, unless you entered them (User Manual 6.4; *Physics and Methods* 9.10).
+- **A prediction is drawn over the points it fitted.** When Predict parameters leaves points below its network's q
+  window, they are grey and without the model, and the residuals start at the first point fitted: an extrapolated
+  model no longer rises at q → 0 or squeezes the residual panel.
+- **Clearer Fitting notes and reports.** Warnings of the diffuse term name the diffuse term (not the beam tail). For
+  a Gaussian size distribution wider than σR/R = 0.25, which is cut at R = 0, Results says that R is its centre and
+  that its mean by number is larger. The fit report of a Predict parameters solution gives the points the prediction
+  fitted beside the curve's count, and the intervals of |r| and arg r include their value in Model. The Uncertainty
+  window says where the ± of a prediction comes from. The notes on a radius at high q_z·R and on a value at the edge
+  of its posterior say what to do, and the αi line before a run names the features that can replace the angle
+  (User Manual 6.2, 6.4).
+- **Clearer next steps.** After a poor fit, Fitting names the next step and offers **Predict Parameters** when the
+  fit used another method (User Manual 6.2, Results). When a frame's header distance differs from the calibration,
+  the point to check says that q uses the calibration's distance, that a header often holds only the nominal motor
+  distance and that **Keep Calibration** settles it (User Manual 4.2). The tooltip of **Calibrate…** points to
+  **Distance from a known peak** when no standard was measured. XRR Series Extractor warns when the file records
+  angles but θ still comes from Theta start and step (User Manual 9.2). **Save Profile** in the Geometry window says
+  in the window that the profile was saved and is in use. In Geometry Calibration, Close reads **Close Without
+  Applying** while the result shown has not been applied (User Manual 4.3). The Export menu names each plot by its
+  title. A poor fit suggests Predict Parameters only while it has not run on the curve. **Keep Calibration** updates the
+  line under the command bar at once, and saves from the Results step are said in the status line. A geometry
+  window stays in front after **Export .poni…**. A saved project counts as saved for an In-situ series' fits. Geometry
+  Calibration opened with **Calibrate…** starts from Analyze's wavelength when the frame states no energy, in the
+  warning colour and recorded as its source; its **Standard** tooltip points to **Distance from a known peak**.
+- **Fitting ▸ In-situ series: time from plain curve headers** (User Manual 6.5). A text curve whose header states
+  when its frame was measured, with a unit (`# time 80 s`, `# t = 1.5 min`), can be plotted against **Time (s)**.
+- **Fitting ▸ Results: the particles' values first** (User Manual 6.2). Background, beam tail, diffuse scattering and resolution fold under **Background and resolution (n)**; **Copy Table** still copies every row.
+- **Fitting: a new particle starts without S(q)** (User Manual 6.2). Turn S(q) on where the curve shows an interference peak; **Predict parameters** decides by itself. A solution sent from Analyze or chosen in Results keeps its own S(q) (before, the S(q) switch of the model in the window replaced it, and the curve could differ from the solution's).
+- **Predict parameters on another computer** (User Manual, Known limitations): on a cut with several solutions of nearly the same probability, another processor, operating system or NumPy/SciPy build can change which solution comes first and whether the compositions are compared by evidence or by BIC; on Apple silicon the last digits can also change from one run to the next. The benchmark audit of drawn cuts (`tools/benchmarks/check_case_overlap.py`) compares the drawn numbers to 9 significant digits, so a draw repeated on Linux, whose exp differs in the last bits, counts as the same draw.
+- **Predict parameters is about five times faster and shows what it does.** Its least-squares fits, its searches of the ranges and the likelihoods of the network's samples now run in worker processes, as many as it has threads (fewer when the computer's memory is short). On threads they had mostly waited for each other: an evaluation of the model is many small steps that only one thread at a time can take. The model also keeps each population's smeared term while only other values change. The numbers are the same as before: on a 794-point GISAXS cut Predict took 48 s instead of 262 s and gave the same solution to the last digit. While it runs, the plot shows the network's first guess, then the fit just refined (grey, dashed) and the best so far (green), each with its χ²ᵣ (User Manual 6.4).
+- **Fitting ▸ Rank Incidence Angles…** scores candidate incidence angles with the fit in Single analysis: the
+  information an exposure at each angle adds (Fisher information with a model-error floor, the footprint and, optionally,
+  particles buried in a film), the relative error each parameter could reach, and a record of the angle chosen in
+  `angle_decisions.jsonl`. *Physics and Methods* 9.20.
+- **An In-situ series fits the frames of one incidence angle.** Analyze names the αi of a GISAXS cut in its fit
+  input (`alpha_i_deg` in the `# observation:` line). Fitting's In-situ series fits the frames at the αi of Single
+  analysis' model; a frame at another angle is listed as *at another αi* with the reason, not fitted, and neither
+  breaks nor feeds the chain (before, a run that switched angles was fitted with one αi and chained across them).
+  Curves without an αi and models with αi 0 are fitted as before. User Manual 6.5.
+- **Predict parameters** describes the rise at low q with two physical terms: the beam tail, with the exponent 2 of the Lorentzian wings of the resolution function, and a new **diffuse term** A_d (1 + (|q|/w)²)^−(1+H), the diffuse scattering of a rough interface (w = 1/ξ with ξ the correlation length, H the Hurst exponent). The low-q rise of a rough film is no longer taken up by a very large particle population. Model has the term too (Diffuse A, w, H), off in a new model. The proposal network was retrained for it (encoding 6). *Physics and Methods* 9.2 and 9.13.
+- **Predict parameters** runs on several threads: half the logical processors, at most 12 (`GIMAP_PREDICT_THREADS` sets another number). The results are the same as on one thread. Sizes *Gaussian, by intensity*, which have no tables, gain most: on a cut of several hundred points the network's step went from about 6 to about 1 minute per composition.
+
+- The joint-fit height benchmark records which vertical χ² and height-range warnings appear for each BornAgain case and Poisson draw. The vertical χ² warning points to *Physics and Methods* §9.18 for the measured height biases.
+
+- The Search baseline can use the same first-set or fresh curves as Predict and replay their archived predecessors. `tools/benchmarks/table3_sources.py` checks the rows of the paper's validation table against the benchmark records and a copy of the table you supply; `--revision` selects an earlier edition of the table.
+
+- Chained in-situ fits also retry a frame with **Predict parameters** when χ²ᵣ rises gradually above 2 and exceeds three times its value at the start of the current chain. The fit kept at that frame sets the new reference.
+
+- Automatic GISAXS analysis asks you to choose a particle model only when another composition has a probability or BIC weight of at least 0.2. Another solution of the same model is compared with the reported one when the curve does not strongly reject it: its BIC at its own optimum is at most 6 above, or its weight is at least e⁻³ ≈ 0.05 of the reported solution's and its BIC at most 10 above. With few effective posterior samples a solution that fits as well can get only a small share, so a share below 0.2 no longer hides it. The run reports agreement within their 68 % intervals or names the values under *Needs attention* (**values**); on the public GALAXI frame one run names a sphere radius of 33.2 nm beside the reported 25.0 nm (*Physics and Methods* 8.5; User Manual 5.5).
+- **Predict parameters** pools all starts when estimating a composition's evidence. The BIC fallback compares the best fit of each composition with the model-error floor included. Refinement and sampling use the same resolution, shape bounds and substrate model, including the level-3 reflection disk and the finite Born transfer for random cylinders at levels 2 and 4.
+
+- The public P08 replay example now reproduces the zero-roll analysis with the revised PbI₂ CIF. Its resolved MAPbI₃ reflections (202 and 404) constrain only one combination of lattice parameters, so the report withholds the tetragonal cell.
+- The recovery benchmarks can generate an independent 300-cut set, audit reused draws, and report composition reliability separately for evidence and BIC. They also provide whole-cut coverage intervals, a grid-independent simulated beam tail, and a row-by-row check of the archived validation table.
+- Automatic-analysis reports can be replayed from the original frames through GIWAXS phase assignment, orientation and cell refinement, or GISAXS Predict fitting. Averaging signed cuts now accounts for the variance of interpolated bins. Wheel installations include the illustrated manuals and the calibration detector catalogue.
+- GIWAXS cell fits recheck reflection positions, exclude unresolved multiplets and report sensitivity to peak selection and film refraction. Phase reports compare the expanded CIF sites with the formula and Z. Orientation fits use film pole angles and pool unresolved broad fractions. Automatic roll requires surface evidence or an explicit fibre-normal assumption, and incidence reports identify the dominant feature. Calibration benchmarks score all five returned parameters.
+
+- A CBF frame still opens when a neighbouring scan folder disappears during the search for beam energy.
+
+- Reports and result labels round estimates to the decimal place of their two-significant-digit uncertainty. Unit-cell and population tables use compact notation such as `8.9335(22) Å`.
 - **A fit that misses the curve along stretches of it needs attention.** With σ from the file, a fit whose residuals
   stay about σ or more on one side along stretches of the curve is marked like a poor fit (*the model misses the
   curve systematically*), whatever its χ²ᵣ; the solution of **Predict parameters** in Model is checked the same way
@@ -1998,6 +1921,24 @@ the end of this version before you update.
 
 ### Compare and stages
 
+- **Compare takes samples of one curve each.** **Add ▸ Samples (One Curve per File)…** (or a single curve file dropped
+  on the page) adds each file as a sample, named after the file. Samples are compared with each other and with series:
+  how far every two are apart and, from three on, the groups. With samples only, the page shows their curves over the
+  whole side and hides what samples do not have (Start and end, the change and paths plots, the stages); Save All
+  writes the table of every sample, the curves plot and a README. The summary gives the q range compared and says when
+  little of a curve lies in it, when a background was subtracted from some curves only and when the intensity units
+  differ. **Offset Curves** draws the curves apart (× 10 each), keeping the measured values in copied and saved data.
+  The series entries of **Add** are named *Series from Analyze*, *Series from a Folder…*, *Series from Curve Files…*
+  and *Series from a Results Database…* (User Manual 7.2; Physics and Methods 11.10).
+- **Compare says whether a series changed suddenly.** Results names the two frames of a sudden step and its share of
+  the change (*A changed suddenly between frames 25 and 26: 85 % of its overall change*), or says *no sudden step*;
+  a step counts only when it stands out from the noise, from the series' other steps and from its overall change.
+  The series table and its record carry it. The main changes are named as such (*Main change 1 (47 % of the
+  variation)*), the start-to-end sentence says what its percentages are, and **Save All…** writes both tables, the
+  plots and a README into one new folder (User Manual 7.2; Physics and Methods 11.8).
+- **Compare plots against time.** The change plot has a **Time (s)** axis: the time stamps of the frames where the
+  series carries them (a map from Analyze, a results database), else seconds per frame entered once for that series.
+  The frame table and the record carry the time and where it came from, and a project keeps it (User Manual 7.2).
 - **Gaps.** Compare no longer interpolates across missing intensities or large gaps: it lists the positions left out
   and stops when a sample has no usable data in the selected range. Comparisons made before across detector gaps can
   differ: import the source curves again (*Physics and Methods* 11.10).
@@ -2030,6 +1971,34 @@ the end of this version before you update.
 
 ### 2D Prediction
 
+- **2D Prediction** counts, in a finished run, the fits still to come in its status line, and at the end says
+  which states were fitted (the last state before each pulse) and that the others keep the network's estimate
+  (User Manual 11.1).
+- **2D Prediction: wide size distributions are averaged correctly, and every sphere lies inside its layer** (*Physics and Methods* 13.4, The deposit). The log-normal radii are cut at ±3 widths and averaged over 25 radii instead of 7; with 7, the mean intensity of a size width of 0.4–0.5 was off by a quarter to a third. A sphere larger than the water film lies on top of it, and a sphere in the cellulose film lies inside the film. A fit takes about twice as long. The model is now version 4: networks trained for version 3 are not accepted; train them again with `tools/ml2d/`.
+- **2D fits of a layered sample, from scripts** (*Physics and Methods* 13.6). Spheres or spheroids in any layer of a stack you describe (films with δ, β and thickness), fitted on the whole pattern of one frame with intervals; the resolution along the exit angle can have a tail, and the exit angles an offset. On the public GALAXI frame the whole pattern fixes the particles' aspect ratio and distance, which the Yoneda cut leaves open (`tools/benchmarks/galaxi_2d.py`). The window does not offer it.
+- **2D Prediction is a new page: it analyses a spray run while it is measured, or afterwards.** Choose the folder of
+  a run (gold spheres sprayed onto silicon or a cellulose film) and the analysis starts by itself. GIMaP finds the
+  geometry (the `.poni` in the folder or a saved profile), every frame's incidence angle (header or ALS 7.3.3 side
+  file), the pulses (spray log) and the frames of the bare substrate, and says what is missing.
+  - Every state (the newest frame, with the frames at the same and other angles close in time) is fitted with one
+    model of the pattern on both sides and at all angles. Each value has its 68 % interval; a value the data say
+    little about, another solution and a model that misses the frames by more than 10 % are marked. The measured
+    pattern, the model and the residual are shown, and the course of any value over the run.
+  - On a cellulose film, enter the dry film's thickness and cellulose share as measured: the change of the film's own
+    scattering is computed from them. Without them 200 nm and 70 % are assumed, and the page says so.
+  - The incidence angles are ranked by how many bits a further frame there would add. Your choice is recorded; GIMaP
+    moves nothing.
+  - A trained network, when one is installed, gives an estimate of each new frame before the fit. None comes with
+    GIMaP at present; the fits work without one.
+  - Each analysis writes a record (`run.jsonl`, with versions, checksums, settings, every fit, ranking and choice) and a
+    table (`states.csv`). **Try the Example Run** makes and analyses a simulated run; **SEM Comparison…** takes a
+    state's sphere sizes.
+  - The earlier page is removed, with its modules (`modules/`), **Import model…**, the folder batch and the trend and
+    heatmap windows. GIMaP no longer uses TensorFlow on any page. Model folders of your own are not touched.
+    **File ▸ Labs Parameters** is now **File ▸ Fitting Parameters** (it keeps Fitting's options and model), and the
+    status bar of the Labs pages is gone.
+  - User Manual 11.1, *Physics and Methods* 13.4 and 14.11; `tools/benchmarks/spray_recovery.py` and `spray_run.py`
+    repeat the checks.
 - Click the bare-substrate count to list the exposures used at each angle and when each ended relative to the first
   spray pulse. Frames are ordered by the numbers in their file names. The frames that ended before the first pulse are
   the reference; a frame whose end is known only to the whole second of the first pulse counts as a sample frame. When
@@ -2140,6 +2109,11 @@ the end of this version before you update.
 
 ### Fewer small texts on screen
 
+- **Fewer buttons in Analyze and Fitting.** The ψ button left the Analyze command bar: ψ is set in the Geometry step,
+  whose line names a roll in use. **Open Curve…** takes several files at once and opens them as a batch, and
+  **Import Curves…** moved into its arrow menu (it stays in the **Fitting** menu and the series command bar).
+  Results no longer has **Fit Again**: the command bar's button, named after the method, runs it again (User Manual
+  4.1, 6.1, 6.2).
 - What is needed every time stays on screen: the state
   of each step, results, failures, missing or guessed values, where a value comes from, and what an AI run sends.
   How to use a control, why a default is what it is, and the description of a section are now the tooltip of
@@ -2175,6 +2149,26 @@ the end of this version before you update.
 
 ### Fixed
 
+- **Smaller fixes in the window.** After a run with a calibration you chose, the Geometry step no longer reads
+  *Previous geometry · Run again*. The Geometry step of a SAXS frame gives no αi. Hints no longer show command-line
+  options such as `--calibration`, and the progress and notes of the crystal-orientation fit are translated.
+- **Clearer in a few places.** The peak table without paths is saved in the export folder, not beside the data. A CIF
+  phase shows the lattice letter of its space group under Centring, greyed, and its symmetry text has a line of its
+  own. With peaks or oscillations in the Porod range, the next step names the particle fit. **Show** on the message
+  after **Copy Methods Text** opens the paragraph copied. **Keep entered αi** no longer marks the results as expired
+  when the αi used stays the same. Undo names the *q window of the I(χ) ring*.
+- **A value larger than its error is no longer shown as zero.** A nonzero value whose error exceeds it keeps two
+  significant digits (`3.0e+2 ± 1.1e+4`, not `0.0e+4`) in every result table and report. In Fitting ▸ Results, a
+  Predict value the curve says little about (its 68 % interval spans most of its allowed range) has ⚠ beside its ±,
+  and the tooltip gives the interval and what to do next (User Manual 6.2, 12).
+- **GIMaP closes cleanly.** Closing it no longer ends, now and then, in a crash report of the system ("quit
+  unexpectedly" on macOS).
+- **Fixes.** Run Automatic Analysis leaves I(χ) on the ring its report leads with, not the last one fitted; Try on
+  This Frame in Batch Export fits the ring on screen; the Series trace window nobody chose is found on the whole map
+  when a batch ends; a q typed for the ring in Cuts takes effect without Enter; a calibration given for another
+  detector is named in the report also when the search then stops on an unverified one; **Window…** of the Series
+  trace is offered for the mean intensity too; the notice that a chosen mode does not suit the frames comes once,
+  not for every file of a folder.
 - **Linux (from source):** the interface uses Ubuntu's font, Ubuntu Sans (else Liberation Sans or Arimo), where it
   is installed, instead of DejaVu Sans, which is about 13 % wider: the panels fit as on Windows and macOS. A
   calibration file named in the notes in other letter cases (`GEOMETRY.PONI` for `geometry.poni`) is found there
@@ -2417,12 +2411,12 @@ hold.
 - **An instrument profile is matched by detector name and frame size only**, and a `.poni` or `.json`
   calibration is applied without checking its pixel size or frame size; this adds to 0.1.0's limitation of the
   automatic search, which can find the calibration of another experiment. Check the distance in **Geometry**.
-- **Geometry Calibration fits silver behenate, LaB₆, CeO₂ and a LaB₆ + CeO₂ mixture only.** The AI's geometry
-  search recognises images of Si, Al₂O₃ and Cr₂O₃ by their names but cannot fit them: calibrate such an image
-  with pyFAI and give GIMaP the `.poni`.
+- **Auto Detect of Geometry Calibration compares silver behenate, LaB₆, CeO₂ and a LaB₆ + CeO₂ mixture only.** Si,
+  Au, corundum (Al₂O₃) and Cr₂O₃ are fitted when you choose them: the 111 line of Si lies 0.4 % from a line of CeO₂,
+  close enough for the wrong standard to match equally well.
 - **Analyze's normalisation divides the frame after the background and dark frame are subtracted** in the frame's
-  own units, with the scales you type: the background's own exposure or monitor is not used. Set its **Scale** to
-  the ratio. Transmission and thickness are typed, not measured.
+  own units. **Auto** beside the background's **Scale** takes the ratio of the exposure times or monitors of each
+  frame; the sample's **Dark scale** is typed. Transmission and thickness are typed, not measured.
 - **XRR intensities are raw**: no monitor normalisation, footprint, background or resolution correction, and no
   θ offset. Angle units and signed-integer gap codes are checked before extraction.
 - **Format Converter does not read EDF** (use Batch Export ▸ Converted detector frames), and its uint16 modes
@@ -2458,17 +2452,18 @@ hold.
 - **API keys saved without an OS credential store** are kept in plain text in the user data folder
   (`claude_api_key.txt`, `assistant_provider_keys.json`). On a shared computer, use the provider's
   environment variable or **Remove** the saved key after use.
-- **GIMaP's detector is flat and perpendicular to the beam**: a `.poni` tilt (and `Rot3`, and its `orientation`
-  entry) is left out, and Geometry Calibration fits no tilt. On a tilted detector |q| is off away from the beam (up
-  to 6.3 % on the Xeuss example); the error is now computed and reported, not corrected. For exact q reduce such
-  frames with the full `.poni` geometry (pyFAI). Rot3 is separately reported for direction: a small |q| error does not guarantee accurate χ, qy/qz or directional cuts.
+- **Powder rings leave rot3 undetermined and constrain the detector tilt weakly at SAXS distances.** Use a
+  wide-angle standard for rot1 and rot2, and check rot3 against a GISAXS ridge and the horizon in **Geometry ▸
+  Check rot3**: a small |q| error does not guarantee accurate χ, qy/qz or directional cuts.
 - **Run Automatic Analysis (GIWAXS) fits at most 12 candidate peaks**; the window has no setting for more. Use
   `tools/gimap_agent.py auto --max-peaks N`, or `find_peaks` with `max_peaks`, for the full list.
-- **The GIWAXS and GISAXS q are kinematic** (no refraction correction): near or below the film's critical angle a
-  peak's q_z can be off by up to about k·sin αi (in GISAXS the Yoneda band's most, by an amount of that order), which
-  the report states but does not correct, and no ± or σ of the report contains it or the uncertainty of the geometry.
-- **Hermans f and the texture sentence are not corrected for the exit angle**: f weighs the bins next to the sample
-  horizon most, where absorption or a shadow can lower the intensity; the report says when f depends on them.
+- **The GIWAXS and GISAXS q are kinematic unless the film's critical angle is given** (**Corrections ▸ Refraction
+  in the film, αc**, off by default): near or below it a peak's q_z can be off by up to about k·sin αi (in GISAXS
+  the Yoneda band's most, by an amount of that order). No ± or σ of the report contains it or the uncertainty of the
+  geometry.
+- **Hermans f leaves out the pixels below a minimum exit angle** (twice the film's critical angle, else twice αi)
+  and corrects the film's absorption near the horizon only when its optical constants or CIF are given; f weighs
+  the bins next to the horizon most, and the report says when f depends on them.
 
 ### Updating from 0.1.0
 

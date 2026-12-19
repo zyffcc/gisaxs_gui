@@ -14,7 +14,7 @@ new frame.
   frame without the curve of the map); also written to the results database while it records.
 * **Record Every Frame in the Results Database**: the curve of every frame appended to the map goes into
   ``gimap_analysis/gimap_series.sqlite`` next to the data (``application.store_rows``), once a second; Compare reads
-  it (Add Series ▸ Results Database…). Export ▾ ▸ Save Results Database… writes the whole map at any time.
+  it (Add ▸ Series from a Results Database…). Export ▾ ▸ Save Results Database… writes the whole map at any time.
 * **Fit New Frames in Fitting…**: exports the frame on screen, switches Export New Frames While Watching on and
   opens the folder of the exports in Fitting ▸ In-situ series with Watch for new curves ticked, and starts there
   once the curves are listed: every new frame is fitted from the result of the one before.

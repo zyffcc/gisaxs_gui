@@ -29,7 +29,8 @@ from src.gimap.app.presentation.theme import theme_manager
 
 from ..application import CompareService, CompareSettings, SeriesData
 from .errors import error_text
-from .render import CompareRenderMixin, difference_text
+from .render import LONE_TEXT, CompareRenderMixin, difference_text
+from .samples import CompareSamplesMixin, samples_only
 from .save_all import CompareSaveAllMixin
 from .time_axis import CompareTimeMixin, time_entry
 from .series_input import CompareInputMixin, same_series
@@ -40,7 +41,8 @@ DELAY_MS = 300
 """Quiet time after a change before comparing again."""
 
 
-class ComparePage(CompareSaveAllMixin, CompareTimeMixin, CompareRenderMixin, CompareInputMixin, QWidget, ComparePageView):
+class ComparePage(CompareSaveAllMixin, CompareTimeMixin, CompareSamplesMixin, CompareRenderMixin, CompareInputMixin, QWidget,
+                  ComparePageView):
     def __init__(self, service: CompareService, *, task_runner: Optional[TaskRunner] = None, preferences=None,
                  analyze_map: Optional[Callable[[], Optional[tuple]]] = None,
                  compare_sputter: Optional[Callable[[], None]] = None,
@@ -84,6 +86,7 @@ class ComparePage(CompareSaveAllMixin, CompareTimeMixin, CompareRenderMixin, Com
 
     def _connect(self) -> None:
         self.step_rail.stepChosen.connect(self.show_step)
+        self.add_samples_action.triggered.connect(lambda: self.add_samples())
         self.add_map_action.triggered.connect(self.add_from_analyze)
         self.add_folder_action.triggered.connect(lambda: self.add_folder())
         self.add_files_action.triggered.connect(lambda: self.add_files())
@@ -97,6 +100,7 @@ class ComparePage(CompareSaveAllMixin, CompareTimeMixin, CompareRenderMixin, Com
         self.clear_button.clicked.connect(self.clear_all)
         self.series_table.itemChanged.connect(self._renamed)
         self._connect_result_controls()
+        self._connect_samples()
         self.save_all_action.triggered.connect(lambda: self.save_all())
         theme_manager().changed.connect(self._restyle)
 
@@ -169,7 +173,7 @@ class ComparePage(CompareSaveAllMixin, CompareTimeMixin, CompareRenderMixin, Com
         self.series.append(data)
         self._announce = True  # one toast when its comparison is ready
         self._status(lambda name=data.name, rows=data.rows: tr("Added {name}: {frames} frames.").format(
-            name=name, frames=rows))
+            name=name, frames=rows) if rows > 1 else trf("Added {name}: one curve.", name=name))
         self.refresh()
         self._schedule()
         QTimer.singleShot(0, self._ask_units)  # files without a q unit: asked once (``reading``)
@@ -188,7 +192,7 @@ class ComparePage(CompareSaveAllMixin, CompareTimeMixin, CompareRenderMixin, Com
         self.add_map_action.setEnabled(self._analyze_map is not None and self._analyze_map() is not None)
 
     def _add_menu_at_empty_state(self) -> None:
-        """The empty state's Add Series: the same menu as the command bar's, under its button."""
+        """The empty state's Add: the same menu as the command bar's, under its button."""
         button = self.empty_state.action_button
         self.add_button.menu().popup(button.mapToGlobal(QPoint(0, button.height())))
 
@@ -284,6 +288,12 @@ class ComparePage(CompareSaveAllMixin, CompareTimeMixin, CompareRenderMixin, Com
         if not self.series:
             self._emptied()
             return
+        if self.lone_curve():  # nothing to compare it with yet: the empty state says so (``_show_waiting``)
+            self.comparison, self._compared, self._failure = None, [], None
+            self.refresh()
+            self._render()
+            self._status(lambda: tr(LONE_TEXT))
+            return
         if self._running:
             self._again = True
             return
@@ -294,6 +304,10 @@ class ComparePage(CompareSaveAllMixin, CompareTimeMixin, CompareRenderMixin, Com
         self.tasks.submit("compare", lambda: self.service.compare(series, settings),
                           on_done=lambda comparison: self._computed(series, settings, comparison),
                           on_error=lambda message, _trace: self._failed(series, settings, message))
+
+    def lone_curve(self) -> bool:
+        """One sample and nothing else: a curve, with nothing to compare it with."""
+        return len(self.series) == 1 and self.series[0].rows < 2
 
     def _finished(self) -> bool:
         self._running = False
@@ -342,6 +356,9 @@ class ComparePage(CompareSaveAllMixin, CompareTimeMixin, CompareRenderMixin, Com
     @staticmethod
     def _compared_text(comparison) -> str:
         count, groups = len(comparison.results), len(set(comparison.groups))
+        if samples_only(comparison):
+            return (trf("{n} samples compared: {k} groups.", n=count, k=groups) if groups > 1 else
+                    trf("{n} samples compared.", n=count) if count < 3 else trf("{n} samples compared. No clear groups.", n=count))
         if count < 3:
             return tr("{n} series compared.").format(n=count)
         if groups > 1:
@@ -383,10 +400,14 @@ class ComparePage(CompareSaveAllMixin, CompareTimeMixin, CompareRenderMixin, Com
         self.sputter_button.setVisible(not has and self.sputter_action.isVisible())
         self.remove_button.setVisible(has)
         self.clear_button.setVisible(has or bool(self._unloaded))
-        # No series: the chip is empty and the empty state on the right says what to do (Add Series' tooltip: how).
-        self.chip.setText(tr("{n} series · {frames} frames").format(n=len(self.series), frames=frames) if has else "")
+        # No series: the chip is empty and the empty state on the right says what to do (Add's tooltip: how).
+        only = has and all(item.rows < 2 for item in self.series)  # every row a sample (one curve)
+        samples = tr("1 sample") if len(self.series) == 1 else trf("{n} samples", n=len(self.series))
+        self.chip.setText(samples if only else
+                          tr("{n} series · {frames} frames").format(n=len(self.series), frames=frames) if has else "")
         self.step_rail.set_state("series", "busy" if self._reading else "ok" if has else "pending",
                                 tr("Reading curve files …") if self._reading else
+                                samples if only else
                                 tr("{n} series").format(n=len(self.series)) if has else tr("Add a series"))
         comparison = self.comparison if self.comparison_current() else None
         x_label = comparison.x_label if comparison is not None else (self.series[0].x_label if self.series else "q (Å⁻¹)")
@@ -398,6 +419,9 @@ class ComparePage(CompareSaveAllMixin, CompareTimeMixin, CompareRenderMixin, Com
             elif self.failure_reason():  # the series listed cannot be compared: say so, not “add a series”
                 for key in ("compare", "results"):
                     self.step_rail.set_state(key, "error", tr("Could not compare"))
+            elif self.lone_curve():
+                self.step_rail.set_state("compare", "pending", tr("Add another sample"))
+                self.step_rail.set_state("results", "pending", "")
             elif has:  # a comparison is on its way (one is always scheduled after a change)
                 self.step_rail.set_state("compare", "pending", tr("Comparing …"))
                 self.step_rail.set_state("results", "busy", tr("Comparing …"))
@@ -432,6 +456,8 @@ class ComparePage(CompareSaveAllMixin, CompareTimeMixin, CompareRenderMixin, Com
         """The Results step's one line: what came out — how far two end states are apart, the groups from three
         series on (one series: that it was described)."""
         count, groups = len(comparison.results), len(set(comparison.groups))
+        if count == 2 and samples_only(comparison):
+            return trf("{value} % apart", value=difference_text(comparison.distance[0, 1]))
         if count == 2:
             return trf("End states {end} % apart", end=difference_text(comparison.distance[0, 1]))
         if count < 3:

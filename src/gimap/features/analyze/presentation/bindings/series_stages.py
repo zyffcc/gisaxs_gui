@@ -352,7 +352,7 @@ class SeriesStagesMixin:
         return kept
 
     def current_series(self):
-        """``(series_map, name)`` of the map shown, or ``None`` (Compare ▸ Add ▸ The Series Map of Analyze)."""
+        """``(series_map, name)`` of the map shown, or ``None`` (Compare ▸ Add ▸ Series from Analyze)."""
         series = self._series_map
         if series is None or series.rows < 2:
             return None

@@ -36,7 +36,9 @@ class CompareTimeMixin:
         return np.asarray(self._compared[index].times, dtype=float)
 
     def _untimed(self) -> list[int]:
-        return [index for index in range(len(self._compared)) if self._times(index) is None]
+        """Compared series without a time (a sample, one curve, needs none: it is a level on the change plot)."""
+        return [index for index in range(len(self._compared))
+                if self._times(index) is None and self._compared[index].rows > 1]
 
     def _x_axis_chosen(self) -> None:
         key = self.x_axis_combo.currentData() or "frame"

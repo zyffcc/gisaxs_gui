@@ -5119,6 +5119,14 @@ a_i = mean of x over the first N_e kept frames of series i                      
 
 `δ_ij` is the typical ratio of the two end-state curves expressed as a percentage of intensity (of shape, when *shape only* is on). The same formula with `a` gives the table at the start. For example, an RMS log10 difference of 0.01 is 2.3 %. The change of one series, from its start to its end state, is the same formula between `a_i` and `e_i`: `Δ_i = 100 · ( 10^{ RMS_b( e_i,b − a_i,b ) } − 1 )`.
 
+**Samples.** A sample (one curve file, Add ▸ Samples) is a series of one frame: `M = N_e = 1`, so `a_i = e_i` is its
+curve, and it has no odd frames, stages, half and 90 % frames or change `Δ_i`; `δ_ij` (11.58) is then the difference
+of two curves. Beside series it enters the same main components as one more frame: its score is drawn as a level on
+the change plot and as one point on the paths plot. The page notes a curve of which fewer than half of the points with data lie in the compared range,
+because `δ_ij` then describes only that part. From the `# observation:` line of curves Analyze wrote it also notes a
+background subtracted from some curves only (the background then enters `δ_ij`) and different intensity units (only
+the shape can then be compared).
+
 **Groups** (three or more series). Ward linkage (Ward, 1963; SciPy, Euclidean distance) is run on the end-state vectors `e_i` themselves, not on the percentage matrix. With the sorted merge heights `g_1 ≤ … ≤ g_{n−1}`:
 
 ```text

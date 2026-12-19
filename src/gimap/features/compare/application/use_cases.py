@@ -51,6 +51,8 @@ METHOD = (
 # the page can say it in the interface language (``ERRORS``: these and the comparison's own).
 TOO_FEW_FILES = "A series needs at least two curve files."
 TOO_FEW_READ = "Fewer than two curves could be read: {files}"
+SAMPLE_UNREAD = "Could not read the curve of {files}"
+"""A sample (one curve file) whose file could not be read (``{files}``: as in ``TOO_FEW_READ``)."""
 UNREAD_FILE = "{name} ({error})"
 """One file of ``TOO_FEW_READ`` (``{files}``: these joined with “; ”)."""
 DIFFERENT_FILE_AXES = "The files have different x axes: {axes}"
@@ -63,7 +65,7 @@ STAGE_PERCENT = ("change of I from the stage before, relative to the rest of the
 UNIT_FAILED = "Could not read the files of {name} again. Restore them and choose the q unit again, or remove this series."
 FILE_MISSING = "file missing or unreadable"
 """Why a frame of a project's series is empty: its file could not be read when the project was opened."""
-ERRORS = (UNIT_FAILED, CONFLICTING_Q, TOO_FEW_FILES, TOO_FEW_READ, DIFFERENT_FILE_AXES, TOO_FEW_IN_FOLDER, TOO_FEW_IN_TABLE,
+ERRORS = (UNIT_FAILED, CONFLICTING_Q, TOO_FEW_FILES, TOO_FEW_READ, SAMPLE_UNREAD, DIFFERENT_FILE_AXES, TOO_FEW_IN_FOLDER, TOO_FEW_IN_TABLE,
           SEVERAL_KINDS, CURVE_COLUMNS, NO_SUCH_KIND, NO_TABLE, NOT_NUMBERS, TOO_FEW_IN_STORE, NOT_A_STORE, NEWER_STORE, NO_SERIES, NO_CURVES,
           *COMPARE_ERRORS)
 """Every error template of Compare's files and comparison (a template without values is an exact text)."""
@@ -78,6 +80,9 @@ class CurveReader(Protocol):
 
     def read_table(self, path: Path) -> tuple[np.ndarray, np.ndarray, tuple, str]:
         """``(x, intensities (frames × points), frame labels, x_label)`` of a table with one column per frame."""
+
+    # Optional: ``observation(path)`` — what a curve file says of itself (Analyze's ``# observation:`` line), a
+    # dict, or ``None``; a reader without it gives series without it.
 
 
 class TableWriter(Protocol):
@@ -114,18 +119,22 @@ class CompareService:
     def series_from_files(self, paths: Sequence[Path], name: Optional[str] = None, *,
                           progress: Optional[Progress] = None, source: Optional[Path] = None,
                           cancelled: Optional[Callable[[], bool]] = None,
-                          missing_q_unit: Optional[str] = None, keep_places: bool = False) -> SeriesData:
+                          missing_q_unit: Optional[str] = None, keep_places: bool = False,
+                          one_curve: bool = False) -> SeriesData:
         """One series from curve files (in counting order); frames on the first file's grid. ``progress(done,
         total)`` is called before the first file and then every ``PROGRESS_EVERY`` files: an in-situ folder of
         a thousand curves takes seconds (longer the first time), and the caller can say how far it is.
         ``source``: where the series is from when that is not the folder of its files (the batch folder).
         ``missing_q_unit``: the unit (``nm`` or ``angstrom``) of the files that state none. ``keep_places``: a file
         that cannot be read (a project's file moved away) stays as an empty frame in its place (``missing_rows``),
-        so the frames keep their numbers; otherwise it is left out."""
+        so the frames keep their numbers; otherwise it is left out. ``one_curve``: a sample — one file, one curve,
+        named after the file — compared with the others as a series of one frame."""
         paths = sorted((Path(path) for path in paths), key=natural_key)
         if missing_q_unit not in (None, "nm", "angstrom"):
             raise ValueError("Invalid q unit.")
-        if len(paths) < 2:
+        if one_curve and len(paths) != 1:
+            raise ValueError("A sample is one curve file.")
+        if len(paths) < 2 and not one_curve:
             raise ValueError(TOO_FEW_FILES)
         curves, failed = [], []
         """``(path, x, y, x_label, sha256, q unit, mixed separators)`` of every file read, ``None`` for one kept in
@@ -151,7 +160,9 @@ class CompareService:
                 if keep_places:
                     curves.append(None)
         read = [curve for curve in curves if curve is not None]
-        if len(read) < 2:
+        if one_curve and not read:
+            raise ValueError(SAMPLE_UNREAD.format(files="; ".join(failed)))
+        if len(read) < 2 and not one_curve:
             raise ValueError(TOO_FEW_READ.format(files="; ".join(failed[:3])))
         x_labels = {curve[3] for curve in read}
         if len(x_labels) > 1:
@@ -171,12 +182,15 @@ class CompareService:
         def each(column, empty):
             return tuple(empty if curve is None else curve[column] for curve in curves)
 
-        return SeriesData(name or paths[0].parent.name, grid, image, tuple(path.name for path in kept),
+        facts = getattr(self.reader, "observation", None)
+        observation = facts(read[0][0]) if callable(facts) else None  # the first file read speaks for the series
+        return SeriesData(name or (paths[0].stem if one_curve else paths[0].parent.name), grid, image, tuple(path.name for path in kept),
                           x_label=read[0][3], source=str(source or paths[0].parent), paths=tuple(str(path) for path in kept),
                           file_points=tuple(0 if curve is None else int(np.sum(np.isfinite(curve[1]) & np.isfinite(curve[2])))
                                             for curve in curves),
                           mixed_separators=each(6, False), file_sha256=each(4, ""), missing_q_unit=missing_q_unit,
-                          file_q_units=each(5, None) if stated else (), missing_rows=missing)
+                          file_q_units=each(5, None) if stated else (), missing_rows=missing,
+                          observation=observation if isinstance(observation, dict) else None)
 
     def series_from_table(self, table: Path, name: Optional[str] = None, *, source: Optional[Path] = None) -> SeriesData:
         """One series from a table with x in its first column and one column per frame (a Batch Export's
@@ -354,6 +368,10 @@ class CompareService:
                  "overlap_frame_numbers": list(result.overlap_frame_numbers),
                  "missing_q_unit": item.missing_q_unit,
                  "time_from": item.time_from or None,
+                 **({"sample": True} if result.rows < 2 else {}),
+                 **({"intensity_unit": item.observation.get("intensity_unit"),
+                     "background_subtracted": bool(item.observation.get("background_subtracted"))}
+                    if isinstance(item.observation, dict) else {}),
                  "inputs": [{"path": path, "sha256": sha,
                              **({"finite_points": item.file_points[i]} if item.file_points else {}),
                              **({"mixed_separators": item.mixed_separators[i]} if item.mixed_separators else {}),

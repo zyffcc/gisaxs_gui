@@ -23,6 +23,10 @@ TABLE_TITLE = "): "
 """What a table of a batch says before its curve (``# GIMaP Analyze batch export (GIMaP Analyze 1): I(q)``)."""
 HEAD_LINES = 12
 """Comment lines at the top of a file that are looked at for its title."""
+OBSERVATION = "observation:"
+"""The comment line in which a curve Analyze wrote says what it is (JSON: intensity unit, background subtracted …)."""
+OBSERVATION_LINES = 40
+"""Comment lines looked at for it (a summed frame or a long record comes first)."""
 
 
 def axis_label(name: str) -> str:
@@ -231,6 +235,23 @@ class TextCurveReader:
                     cells = next(csv.reader([line])) if "," in line else line.split("\t") if "\t" in line else line.split()
                     return max(0, len(cells) - 1)
         return 0
+
+    @staticmethod
+    def observation(path: Path):
+        """The ``# observation:`` record of a curve Analyze wrote (a dict), ``None`` for any other file."""
+        try:
+            with Path(path).open(encoding="utf-8", errors="replace") as stream:
+                for _ in range(OBSERVATION_LINES):
+                    line = stream.readline()
+                    if not line.startswith("#"):
+                        return None
+                    text = line.lstrip("#").strip()
+                    if text.startswith(OBSERVATION):
+                        record = json.loads(text[len(OBSERVATION):])
+                        return record if isinstance(record, dict) else None
+        except (OSError, ValueError):
+            pass
+        return None
 
     def title(self, path: Path) -> str:
         """Which curve a file holds, as its first comment lines say it (``# curve: …``; a table of a batch

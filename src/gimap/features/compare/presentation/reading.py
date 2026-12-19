@@ -55,6 +55,9 @@ class _Request:
     entry: Optional[dict] = None
     sidecar: Optional[Path] = None
     prior: Optional[SeriesData] = None
+    sample: bool = False
+    """``paths`` is one curve file: a sample, compared as a series of one frame."""
+    name: Optional[str] = None
 
 
 UNITS = {"angstrom": "Å⁻¹", "nm": "nm⁻¹"}
@@ -257,7 +260,8 @@ class CompareReadingMixin:
             if request.folder is not None:
                 return service.series_from_folder(request.folder, kind=request.kind or None,
                                                   progress=progress, cancelled=token.is_set)
-            return service.series_from_files(request.paths, progress=progress, cancelled=token.is_set)
+            return service.series_from_files(request.paths, request.name, progress=progress, cancelled=token.is_set,
+                                             one_curve=request.sample)
 
         self.tasks.submit("compare-read", read,
                           on_done=lambda data: self._import_ready(token, data, request),
@@ -349,7 +353,7 @@ def _restore_entry(service, entry, sidecar, progress, token):
         paths = tuple(Path(path) for path in entry["files"])
         options = {"missing_q_unit": entry["missing_q_unit"]} if entry.get("missing_q_unit") else {}
         data = service.series_from_files(paths, entry.get("name"), progress=progress, cancelled=token.is_set,
-                                         keep_places=True, **options)
+                                         keep_places=True, one_curve=len(paths) == 1, **options)
         saved = entry.get("file_sha256")
         saved = dict(zip(map(str, paths), saved)) if isinstance(saved, list) and len(saved) == len(paths) else {}
         digests = list(data.file_sha256)
