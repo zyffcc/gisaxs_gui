@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt5.QtCore import QSignalBlocker, QTimer
+from PyQt5.QtCore import QSignalBlocker, Qt, QTimer
 from PyQt5.QtWidgets import QFileDialog
 
 from src.gimap.app.presentation.i18n import tr, trf
@@ -203,6 +203,17 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
     def _sector_widths_changed(self, *_args) -> None:
         self.view_model.set_sector_widths(self.in_plane_spin.value(), self.out_of_plane_spin.value())
         self._options_changed()
+
+    def show_film_critical_angle(self) -> None:
+        """Open Mask & corrections at the film's critical angle (Corrections ▸ Refraction in the film, αc): the
+        Results numbers link here when the film thickness needs it."""
+        self.show_step("mask")
+        self.corrections_section.set_expanded(True)
+        QTimer.singleShot(0, self._scroll_to_critical_angle)
+
+    def _scroll_to_critical_angle(self) -> None:
+        self.step_pages["mask"].ensureWidgetVisible(self.critical_angle_spin, 0, 24)
+        self.refraction_check.setFocus(Qt.OtherFocusReason)
 
     def _reveal_cut_grid(self, open_: bool) -> None:
         if open_ and self.giwaxs_section.isVisible():

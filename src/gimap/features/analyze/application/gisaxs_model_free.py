@@ -41,9 +41,9 @@ THICKNESS = "Thickness or height d⊥"
 IN_PLANE = "In-plane length 2π/q*"
 YONEDA = "Yoneda band"
 
-THICKNESS_VALUE = ("{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°); {shift} nm less for "
-                   "an αc 0.01° higher")
-THICKNESS_PLAIN = "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°)"
+THICKNESS_VALUE = ("{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°) at αc = {critical}°; "
+                   "{shift} nm less for an αc 0.01° higher")
+THICKNESS_PLAIN = "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°) at αc = {critical}°"
 THICKNESS_RANGE = ("{lower}–{upper} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°): between "
                    "αc = {critical}° and 0 for the film")
 THICKNESS_TIP = ("Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥ (αi fixed, so the period "
@@ -60,10 +60,16 @@ NEEDS_INCIDENCE = "the exit angles need αi"
 NO_VERTICAL = "the vertical cut has no points"
 
 IN_PLANE_VALUE = "{d} nm at the maximum of the horizontal cut (|qy| = {q} Å⁻¹)"
+BROAD_VALUE = "{d} nm at a broad peak of the horizontal cut (|qy| = {q} Å⁻¹)"
 SHOULDER_VALUE = "{d} nm at a shoulder of the horizontal cut (|qy| = {q} Å⁻¹), no resolved peak"
 IN_PLANE_TIP = ("2π/q* of the strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a "
                 "length scale, not necessarily the distance between particles. A form factor or the tail of the beam "
-                "makes maxima and shoulders too; a model fit gives the distance.")
+                "makes maxima and shoulders too; a model fit gives the distance. The ± comes from the position of "
+                "the fitted peak.")
+BROAD_TIP = ("2π/q* of a broad maximum of the horizontal cut: the correlation peak of particles or domains, about "
+             "their mean distance, or a maximum of their form factor. The form factor and the background under a "
+             "broad peak move its maximum by more than its statistical error, so it has no ±; a model fit gives the "
+             "distance with its interval.")
 NO_SPACING = "none: no maximum or shoulder of the horizontal cut away from qy = 0"
 
 CRITICAL_VALUE = ("αc = {critical}° (apparent), electron density {rho} e⁻/Å³: the brightest Yoneda band, of the film "
@@ -159,11 +165,12 @@ def _thickness_row(fringes: Optional[Fringes], why: str, from_band: bool = False
         return Row("thickness", THICKNESS, PARTIAL, THICKNESS_RANGE, {
             **common, "lower": _n(lower, lower_err), "upper": _n(upper, upper_err),
             "critical": f"{fringes.critical_high_deg:.3g}"}, RANGE_TIP,
-            {"critical": f"{fringes.critical_high_deg:.3g}", "why": reason}, NEXT_CRITICAL)
+            {"critical": f"{fringes.critical_high_deg:.3g}", "why": reason}, NEXT_CRITICAL, action="critical_angle")
     d, error = fringes.thickness
     shift = fringes.critical_shift_nm
     text, values = ((THICKNESS_VALUE, {"shift": f"{shift:.2g}"}) if math.isfinite(shift) and shift > 0
                     else (THICKNESS_PLAIN, {}))
+    values["critical"] = f"{fringes.critical_deg:.3g}"
     return Row("thickness", THICKNESS, OK, text, {**common, "d": _n(d, error), **values}, THICKNESS_TIP,
                {"critical": f"{fringes.critical_deg:.3g}", "fourier": _n(fringes.fft_thickness_nm)})
 
@@ -180,6 +187,9 @@ def _in_plane_row(found: Optional[CutSpacing]) -> Row:
     values = {"d": _n(spacing.distance_nm), "q": f"{spacing.q:.4g}"}
     if spacing.kind == "shoulder":
         return Row("in_plane", IN_PLANE, PARTIAL, SHOULDER_VALUE, values, IN_PLANE_TIP, tip_values, NEXT_SHOULDER)
+    if spacing.kind == "broad_maximum":
+        return Row("in_plane", IN_PLANE, PARTIAL, BROAD_VALUE, values, BROAD_TIP, tip_values, NEXT_SHOULDER)
+    values["d"] = _n(spacing.distance_nm, spacing.distance_err_nm)
     return Row("in_plane", IN_PLANE, OK, IN_PLANE_VALUE, values, IN_PLANE_TIP, tip_values)
 
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -1067,3 +1068,35 @@ def test_a_population_of_negligible_intensity_shows_no_distance():
     shown = {item.name: item for item in gisaxs_rows(_fit_report([row]))}
     assert shown["R (1)"].mark == "none" and "negligible" in shown["R (1)"].value
     assert "D (1)" not in shown and shown["R (2)"].mark == "ok"
+
+
+def test_a_broad_peak_is_named_so_wherever_the_length_scale_is_shown(galaxi_run) -> None:
+    """A maximum of the cut that the peak search does not resolve (``broad_maximum``, PM 8.4) is a broad peak in the
+    decision, the report, the batch table, the outcome line and the answer card — not a shoulder."""
+    import copy
+
+    from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, apply_language
+    from src.gimap.features.assistant.application.gisaxs_procedure import GisaxsProcedureMixin
+    from src.gimap.features.assistant.application.gisaxs_report import gisaxs_batch_row, gisaxs_sections
+    from src.gimap.features.assistant.presentation.guided_glance import gisaxs_rows
+
+    _session, report = galaxi_run
+    report = copy.deepcopy(report)
+    spacing = report["gisaxs"]["spacing"] = {**report["gisaxs"]["spacing"], "kind": "broad_maximum"}
+    d = f"{spacing['distance_nm']:.3g}"
+    decided = []
+    run = SimpleNamespace(_call=lambda _tool: {"spacing": spacing, "structure": None},
+                          _decide=lambda what, decision, why: decided.append((what, decision, why)))
+    GisaxsProcedureMixin._spacing(run)
+    assert decided[0][1] == f"2π/q* = {d} nm at a broad peak of the cut (|qy| = {spacing['q']:.4g} Å⁻¹)"
+    section = "\n".join(gisaxs_sections(report))
+    assert "at a broad peak of the cut" in section and "a change of slope" not in section
+    assert gisaxs_batch_row(report)[1] == f"{d} (broad peak)"
+    assert f"2π/q* = {d} nm (broad peak)" in outcome_summary(report)
+    assert gisaxs_rows(report)[0].value == f"{d} nm (broad peak)"
+    apply_language("zh")
+    try:
+        assert gisaxs_rows(report)[0].value == f"{d} nm（宽峰）"
+        assert f"2π/q* = {d} nm（宽峰）" in outcome_summary(report)
+    finally:
+        apply_language(DEFAULT_LANGUAGE)

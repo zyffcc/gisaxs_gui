@@ -113,7 +113,7 @@ Run Automatic Analysis（Results 步骤可写束线时笔记：αi、能量、�
   （`application/peak_pixels.py`、`domain/peak_pixels.py`）给出。测试：`tests/test_giwaxs_points_to_check.py`、
   `tests/test_known_peak_distance.py`。
 - GISAXS：几何 → Yoneda 切线（找不到时提示检查 αi）→ 按左右对称移动中心列 → 选择两半（都可用且一致就平均，
-  一半被遮挡 / 有缝隙 / 太短就用另一半，并写出理由）→ 特征长度 2π/q*（侧峰或 shoulder；写明不一定是粒子间距；它是单独的结果，
+  一半被遮挡 / 有缝隙 / 太短就用另一半，并写出理由）→ 特征长度 2π/q*（侧峰、宽峰或 shoulder；写明不一定是粒子间距；它是单独的结果，
   不作拟合的起点）→ Fitting 的 Predict parameters（注入的 `create_curve_fit()`：没有给组成时网络在一种或两种球和竖直圆柱、
   带或不带次晶的组成中选，随机取向圆柱只在给定组成时用；给出颗粒形状时——`PipelineOptions.particle_shape`、`--shape`、结果步骤的
   “Particle shape” 栏（`guided_questions.CHOICES`，可选答案）——只拟合一群这种形状，带或不带次晶，`fit["shape"]` 记下它）。已知入射角和 Yoneda 带的出射角时，在切线真空 q_z 处计算 Born 项，
@@ -350,7 +350,10 @@ Send to Fitting（命令栏和 Export 步骤的按钮都走 `bindings/fit_handov
   `application/gisaxs_model_free.gisaxs_model_free_report`（竖直切线条纹给出的厚度或高度 `domain/film_fringes.py`；
   水平切线的面内长度 `shared/cut_spacing.py`，自动分析的 `in_plane_spacing` 用同一个函数；Yoneda 带，αi 在帧上由镜面
   反射或地平线测得时读作 αc 和电子密度；PM 8.8）。**Plots** 和 **Save…**（`<stem>_model_free.csv` 加 `.json`）按帧的类型换内容。
-- 测试：`tests/test_model_free_saxs.py`、`tests/test_gisaxs_model_free.py`（合成薄膜与球层、αi 的来源、窗口、中文）。
+  一行的 `Row.action` 指向它的 **Next:** 所说的控件（`critical_angle`：厚度范围的下一步），面板把它画成链接，点击调用
+  页面的 `show_film_critical_angle()`（`bindings/options.py`：打开 Mask & corrections、展开 Corrections、滚到 αc）。
+- 测试：`tests/test_model_free_saxs.py`、`tests/test_gisaxs_model_free.py`（合成薄膜与球层、αi 的来源、窗口、宽峰与肩、
+  αc 的链接、中文）。
 
 ## GIWAXS：区域与切线（Cuts 步骤）
 

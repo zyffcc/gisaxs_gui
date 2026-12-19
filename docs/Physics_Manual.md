@@ -2983,13 +2983,28 @@ D* = 2π / q*                                                                   
 
 is reported as a **length scale of the cut** (in nm: 2π/q*/10): the decision *2π/q\* = … nm at the peak of the cut
 (|qy| = … Å⁻¹)*, with the reason *a length scale, not necessarily the particle spacing; check it with a model fit*.
-If there is none, the strongest broad or fit_failed feature with
-SNR ≥ 5 is reported as a **shoulder** (a change of slope, not a resolved peak): *… at a shoulder of the cut (…), no
-resolved peak*, with the same reason and *a form factor or the beam tail makes a shoulder too*. The 0.15 q_0 "broad" limit of GIWAXS is reused, so a wide correlation peak is often classed a shoulder.
+If there is none, the most significant maximum of the cut itself is reported as a **broad peak** (`broad_maximum`):
+*… at a broad peak of the cut (…)*, with the same reason. The peak search looks at the cut minus a background, in
+which a change of slope looks like a peak too, and a broad peak — the correlation peak of particles is wider than the
+0.15 q_0 "broad" limit of GIWAXS — is partly taken for background or missed; this rule asks the measured cut. A local
+maximum of the cut (found on the cut smoothed with a Gaussian of 2 bins) counts when the mean over ±h around it lies
+at least 5 standard errors and 3 % above the mean at the lowest point between the 10-bin limit and the maximum, and
+above that at the lowest point within twice that distance beyond it (or up to the end of the cut); both dips lie at
+least 4 bins away, and h is a quarter of the distance to the nearer one, at least 2 bins and at most 0.45 of it, so
+that the means never share a bin. The dips are chosen on the same noisy cut, among many local maxima: at 3 standard
+errors some 7 % of cuts of noise alone (flat, falling or a central peak, 5–5000 counts a bin) gave a maximum, at 5
+none of 600. Its position is the vertex of a parabola through the smoothed cut at the maximum and its neighbours (the
+maximum's bin when a gap is beside it); its significance (the smaller of the two drops, in standard errors) is
+recorded as its SNR. The form factor and the background under a broad peak move its maximum by more than its statistical error, so it
+has no ±. If there is no maximum either, the strongest broad or fit_failed feature with SNR ≥ 5 is reported as a
+**shoulder** (a change of slope, not a resolved peak): *… at a shoulder of the cut (…), no resolved peak*, with the
+same reason and *a form factor or the beam tail makes a shoulder too*.
 Among maxima, and among shoulders, a feature flagged at_edge (within 1.5 widths of the end of the searched range) is
 taken only when no other qualifies: where the search starts, the tail of the central peak is strong in counts but has
-no position of its own. On an invented film frame with a correlation peak at |q_y| = 0.030 Å⁻¹ on a Lorentzian-squared
-decay, the shoulder is 20.8 nm, not the 180 nm of the tail.
+no position of its own. On invented film frames with a Lorentzian-squared central peak (0.01 Å⁻¹) and a correlation
+peak (σ 0.004 Å⁻¹) at |q_y| = 0.030 Å⁻¹ of 0.6 times its height, the broad peak gives 21.0 nm (2π/q = 20.9 nm), not
+the 180 nm of the tail; at 0.025 Å⁻¹ and 0.1 times its height, which the peak search misses, 25.6 nm (25.1 nm); at
+0.02 times its height the cut has no maximum and the feature stays a shoulder.
 Example (invented): q* = 0.020 Å⁻¹ gives D* = 314 Å = 31.4 nm.
 
 **Why D\* is not called a spacing.** A side maximum of I(q_y) can come from the interparticle correlation, but the
@@ -2997,7 +3012,8 @@ knee of a form factor and the tail of the direct beam make a shoulder too, and w
 the fitted D differs from 2π/q* when the disorder is large. On 14 BornAgain simulations with known parameters, 2π/q*
 is within 10 % of the true distance in 1 of 10 cuts with interference, and a maximum or shoulder appears on all 4
 cuts without interference. D* is therefore a result of its own, and the fit of section 8.5 takes no start from it. The
-records keep its value under the key `spacing.distance_nm`.
+records keep its value under the key `spacing.distance_nm` and what it was read from under `spacing.kind` (`maximum`,
+`broad_maximum` or `shoulder`).
 
 **Ordered films.** The same maxima — at least 10 bins from q_y = 0, without the flags spike, broad or fit_failed, each
 position known to half a bin — are compared with the reflection ratios of section 6.12 (lamellae, hexagonally packed
@@ -3270,8 +3286,8 @@ when q_z is the one inside the film.
   heights) is not seen in the scatter about one line. The extrema must lie within 0.15 periods (RMS) of the line, and
   d⊥ within 25 % of the power spectrum's.
 
-The ± comes from the fringe positions alone, not from the α_c given. The row therefore also says how much d⊥ falls for
-an α_c 0.01° higher (the line fitted again with it); on the synthetic cuts below that is about 0.25 % of d⊥, several
+The ± comes from the fringe positions alone, not from the α_c given. The row therefore names the α_c it was read
+with and says how much d⊥ falls for an α_c 0.01° higher (the line fitted again with it); on the synthetic cuts below that is about 0.25 % of d⊥, several
 times the ± at good counts.
 
 Without the film's α_c, d⊥ is fitted at α_c = 0, the upper end, and at α_c,hi = min(α_Y, 0.25° × λ/Å), the lower end
@@ -3292,7 +3308,9 @@ multilayer or of lamellae parallel to the substrate hold several periods, not on
 a film give two periods; the one of the strongest peak in the power spectrum is taken.
 
 **In-plane length 2π/q\*.** The rule of section 8.4 on the horizontal cut, with the halves of section 8.3; an ordered
-film names its structure. Run Automatic Analysis and the Results tab share it.
+film names its structure. Run Automatic Analysis and the Results tab share it. A resolved maximum is given with the ±
+of its fitted position (σ(q_0) of (7.12), as a length by (7.15)); a broad peak and a shoulder are marked ≈, without
+±.
 
 **Yoneda band.** Its exit angle α_Y (section 8.1), ± half a row as an angle (or the band's own error when it was found
 as an isolated peak). It is the critical angle of the film or substrate that makes the band only when α_i is right.

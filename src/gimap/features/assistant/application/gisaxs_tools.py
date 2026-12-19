@@ -297,10 +297,11 @@ class GisaxsToolsMixin:
         }
         if spacing is None:
             return self._ok(data, "no side maximum or shoulder away from qy = 0")
+        kind = spacing.kind.replace("_", " ")  # maximum, broad maximum, shoulder
         if ordered is not None:
-            return self._ok(data, f"{spacing.kind} of the cut at |qy| = {spacing.q:.4g} Å⁻¹ → 2π/q* = "
+            return self._ok(data, f"{kind} of the cut at |qy| = {spacing.q:.4g} Å⁻¹ → 2π/q* = "
                                   f"{spacing.distance_nm:.3g} nm; the maxima are {ordered['text']}")
-        return self._ok(data, f"{spacing.kind} of the cut at |qy| = {spacing.q:.4g} Å⁻¹ → 2π/q* = "
+        return self._ok(data, f"{kind} of the cut at |qy| = {spacing.q:.4g} Å⁻¹ → 2π/q* = "
                               f"{spacing.distance_nm:.3g} nm (a length scale, not necessarily the particle spacing)")
 
     def _tool_fit_horizontal_cut(self, side: Optional[str] = None, components=None, substrate=None,

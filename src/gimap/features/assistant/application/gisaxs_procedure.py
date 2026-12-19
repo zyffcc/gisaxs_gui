@@ -265,9 +265,10 @@ class GisaxsProcedureMixin:
                 "I(qy) has no maximum or shoulder away from qy = 0 above the noise: the cut gives no length scale "
                 "2π/q* in the q range",
             )
-        elif spacing["kind"] == "maximum":  # the decision says where; the reason says what it is, once
+        elif spacing["kind"] in ("maximum", "broad_maximum"):  # the decision says where; the reason what it is, once
+            where = "the peak" if spacing["kind"] == "maximum" else "a broad peak"
             self._decide(
-                SPACING, f"2π/q* = {spacing['distance_nm']:.3g} nm at the peak of the cut (|qy| = {spacing['q']:.4g} Å⁻¹)",
+                SPACING, f"2π/q* = {spacing['distance_nm']:.3g} nm at {where} of the cut (|qy| = {spacing['q']:.4g} Å⁻¹)",
                 LENGTH_SCALE,
             )
         else:

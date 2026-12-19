@@ -172,6 +172,8 @@ def test_report_rows_of_a_film_frame_answer_first_and_save_with_their_record(tmp
     assert rows["thickness"].mark == "partial" and rows["thickness"].next == NEXT_CRITICAL
     assert "nm from" in row_text(rows["thickness"]) and "–" in row_text(rows["thickness"])
     assert rows["in_plane"].mark == "ok" and row_text(rows["in_plane"]).startswith("31.")  # 2π/0.02 Å⁻¹ = 31.4 nm
+    assert " ± " in row_text(rows["in_plane"])  # a resolved maximum: the ± of its fitted position
+    assert rows["thickness"].action == "critical_angle"  # the Results panel links Next to Refraction in the film
     assert rows["yoneda"].value == EXIT_VALUE and rows["yoneda"].next == NEXT_MEASURE
     for row in report.rows:
         assert "{" not in row_text(row)
@@ -342,8 +344,12 @@ def test_a_film_frame_through_the_analyze_reduction_gives_its_thickness_and_in_p
         report = gisaxs_model_free_report(analysis)
         fringes = report.fringes
         assert fringes.ok and fringes.is_range is not given
-        # The broad correlation peak, not the tail of the central peak where the search starts (PM 8.4).
+        # The broad correlation peak, not the tail of the central peak where the search starts (PM 8.4): a maximum
+        # of the cut itself, so a broad peak, not a shoulder.
         assert report.spacing.spacing.distance_nm == pytest.approx(2 * math.pi / 0.030 / 10, rel=0.03)
+        assert report.spacing.spacing.kind == "broad_maximum"
+        in_plane = next(row for row in report.rows if row.key == "in_plane")
+        assert in_plane.mark == "partial" and "at a broad peak of the horizontal cut" in row_text(in_plane, str)
         if given:  # the q_z inside the film (Refraction in the film) inverted back to αf
             d, error = fringes.thickness
             assert d == pytest.approx(thickness, rel=0.005) and abs(d - thickness) < 4 * error + 0.002 * thickness
@@ -351,8 +357,97 @@ def test_a_film_frame_through_the_analyze_reduction_gives_its_thickness_and_in_p
             assert 0.1 < 100 * fringes.critical_shift_nm / thickness < 0.5
             row = next(row for row in report.rows if row.key == "thickness")
             assert "nm less for an αc 0.01° higher" in row_text(row, str)
+            assert "at αc = 0.15°" in row_text(row, str) and not row.action  # the αc it was read with
         else:
             assert fringes.lower[0] - 2 * fringes.lower[1] <= thickness <= fringes.thickness[0] + 2 * fringes.thickness[1]
+
+
+def _broad_cut(amplitude: float, seed: int = 3):
+    """A horizontal cut I(qy) in counts (invented): the central peak (Lorentzian squared, 0.01 Å⁻¹), a flat
+    background and a broad correlation peak at |qy| = 0.025 Å⁻¹ (σ 0.004 Å⁻¹) of ``amplitude`` times the central
+    peak's height, with Poisson noise."""
+    q = np.arange(-240, 241) * 2.5e-4
+    mean = 6e3 * (1 / (1 + (q / 0.01) ** 2) ** 2 + 0.05
+                  + amplitude * np.exp(-0.5 * ((np.abs(q) - 0.025) / 0.004) ** 2))
+    counts = np.random.default_rng(seed).poisson(mean).astype(float)
+    return q, counts, np.sqrt(np.maximum(counts, 1.0)), np.full(q.size, 10.0)
+
+
+def test_a_broad_correlation_peak_is_a_broad_peak_and_a_change_of_slope_stays_a_shoulder():
+    """A maximum of the cut itself is a broad peak (PM 8.4), whether or not the peak search, which looks at the cut
+    minus a background, finds it (at 0.1 it does not); a cut without one never gives a broad peak."""
+    from src.gimap.shared.cut_spacing import cut_spacing
+
+    for amplitude in (0.6, 0.1):
+        for seed in (3, 4):
+            spacing = cut_spacing(*_broad_cut(amplitude, seed)).spacing
+            assert spacing.kind == "broad_maximum" and math.isnan(spacing.distance_err_nm)
+            # The maximum of the cut, pulled a little towards the falling central peak: ≈, no ±.
+            assert spacing.distance_nm == pytest.approx(2 * math.pi / 0.025 / 10, rel=0.04)
+    for amplitude in (0.02, 0.0):  # a change of slope only, and no structure at all
+        for seed in (3, 4):
+            spacing = cut_spacing(*_broad_cut(amplitude, seed)).spacing
+            assert spacing is None or spacing.kind == "shoulder"
+
+
+def test_cuts_of_noise_alone_give_no_broad_peak():
+    """Flat, falling and central-peak cuts of few counts, 20 noise draws each: the dips either side are chosen on the
+    same noisy cut among many local maxima, so the significance asked (5 σ) must leave noise alone without a maximum
+    (at 3 σ some 7 % of such cuts gave one)."""
+    from src.gimap.shared.cut_spacing import SPACING_MIN_POINTS, broad_maximum
+
+    q = np.arange(240) * 2.5e-4
+    for seed in range(20):
+        rng = np.random.default_rng(seed)
+        for mean in (np.full(q.size, 20.0), 40.0 * np.exp(-q / 0.03) + 2, 5e3 / (1 + (q / 0.01) ** 2) ** 2 + 30):
+            counts = rng.poisson(mean).astype(float)
+            assert broad_maximum(q, counts, np.sqrt(np.maximum(counts, 1.0)), SPACING_MIN_POINTS * 2.5e-4) is None
+
+
+def test_next_for_the_film_critical_angle_opens_it_in_mask_and_corrections(qt_application, tmp_path):
+    """The thickness range says where the film's αc goes; the link takes the user there (the corrections section
+    opened at Refraction in the film, αc)."""
+    del qt_application
+    from PyQt5.QtWidgets import QApplication, QLabel
+
+    from src.gimap.features.analyze.application import AnalyzeFrame, ExportAnalysis, SaveInstrumentProfile
+    from src.gimap.features.analyze.infrastructure.adapters import CsvCurveWriter
+    from src.gimap.features.analyze.presentation import AnalyzePage, AnalyzeViewModel
+    from src.gimap.integrations.state import InMemoryInstrumentProfileRepository, InMemorySettingsRepository
+    from src.gimap.shared.geometry import InstrumentProfile
+    from tests.test_analyze_frames_and_center import FakeFrames
+
+    image, geometry = _film_frame(60.0, given=False)
+    frames = FakeFrames({"film.tif": [image]})
+    profiles = InMemoryInstrumentProfileRepository([InstrumentProfile("Film", geometry, "Test", image.shape)])
+    settings = InMemorySettingsRepository({})
+    model = AnalyzeViewModel(analyze_frame=AnalyzeFrame(frames, profiles), export_analysis=ExportAnalysis(
+        CsvCurveWriter()), save_profile=SaveInstrumentProfile(profiles), frames=frames, profiles=profiles,
+        read_setting=settings.get, settings=settings)
+    model.set_mode("gisaxs")
+    page = AnalyzePage(model)
+    panel = page.model_free_panel
+    try:
+        page.add_paths([tmp_path / "film.tif"])
+        assert page.tasks.wait(30)
+        page.show_right("results")
+        for _ in range(300):
+            QApplication.processEvents()
+            if panel.report is not None and panel.report.fringes is not None and not page.tasks.is_busy():
+                break
+            page.tasks.wait(0.05)
+        links = [label for label in panel._row_widgets
+                 if isinstance(label, QLabel) and 'href="critical_angle"' in label.text()]
+        assert len(links) == 1
+        page.show_step("results")
+        page.corrections_section.set_expanded(False)
+        links[0].linkActivated.emit("critical_angle")
+        QApplication.processEvents()
+        assert page.step_stack.currentWidget() is page.step_pages["mask"] and page.corrections_section.is_expanded()
+    finally:
+        page.dispose()
+        assert page.tasks.wait(10)
+        page.close()
 
 
 def test_analyze_and_the_automatic_run_read_the_same_in_plane_length():

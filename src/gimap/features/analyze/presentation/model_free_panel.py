@@ -13,6 +13,7 @@ the frame or its reduction changes (``domain/model_free``, Physics and Methods 6
 
 from __future__ import annotations
 
+import html
 import json
 from pathlib import Path
 from typing import Optional
@@ -37,6 +38,8 @@ PLOTS = (("guinier", "Guinier: ln I against q²"), ("loglog", "log I against log
          ("porod", "Porod: I·q⁴ against q"))
 """The views of Plots. Porod: flat where I falls as q⁻⁴ (sharp interfaces); a flat background makes it rise as q⁴."""
 GISAXS = "gisaxs"
+LINKS = {"critical_angle": "show_film_critical_angle"}
+"""A row's ``action`` and the Analyze page's method that opens its control."""
 GISAXS_TITLE = "Without a model: the cuts of the GISAXS frame"
 GISAXS_SOURCE = "{file} · αi = {incidence}° · vertical cut over columns {columns} · horizontal cut over rows {rows}"
 GISAXS_PLOTS = (("fringes", "Vertical cut and its fringes"),
@@ -199,12 +202,24 @@ class ModelFreePanel(QFrame):
             self._row_widgets += [name, mark, value]
             line += 2
             if row.next:
-                hint = QLabel(trf("Next: {hint}", hint=tr(row.next)), self)
+                hint = QLabel(self)
+                if row.action in LINKS:  # the control the step names, one click away
+                    hint.setTextFormat(Qt.RichText)
+                    hint.setTextInteractionFlags(Qt.LinksAccessibleByMouse | Qt.LinksAccessibleByKeyboard)
+                    hint.setText(trf("Next: {hint}", hint=f'<a href="{row.action}">{html.escape(tr(row.next))}</a>'))
+                    hint.linkActivated.connect(self._follow)
+                else:
+                    hint.setText(trf("Next: {hint}", hint=tr(row.next)))
                 hint.setProperty("gimapRole", "muted")
                 hint.setWordWrap(True)
                 self.grid.addWidget(hint, line, 1)
                 self._row_widgets.append(hint)
                 line += 1
+
+    def _follow(self, action: str) -> None:
+        method = getattr(self._page, LINKS.get(action, ""), None)
+        if callable(method):
+            method()
 
     # -- plots ------------------------------------------------------------------------------------------------------
 

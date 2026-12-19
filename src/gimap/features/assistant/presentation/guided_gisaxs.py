@@ -187,7 +187,9 @@ def outcome_summary(report: dict) -> str:
     spacing = gisaxs.get("spacing")
     if spacing:
         gap = "" if current_language() == "zh" else " "  # a Chinese full-width bracket needs no space before it
-        parts.append(f"2π/q* = {spacing['distance_nm']:.3g} nm" + ("" if spacing.get("kind") == "maximum" else gap + tr("(shoulder)")))
+        kind = spacing.get("kind")
+        parts.append(f"2π/q* = {spacing['distance_nm']:.3g} nm" + (
+            "" if kind == "maximum" else gap + tr("(broad peak)" if kind == "broad_maximum" else "(shoulder)")))
     fit = gisaxs.get("fit") or {}
     _index, best = chosen_solution(fit)
     if best is not None:
@@ -289,6 +291,10 @@ class GisaxsResults(QWidget):
         if spacing.get("kind") == "maximum":
             layout.addWidget(badge(trf(
                 "2π/q* = {d} nm at the peak of the cut (|qy| = {q} Å⁻¹): not necessarily the particle spacing.",
+                **values), NOTE, self))
+        elif spacing.get("kind") == "broad_maximum":
+            layout.addWidget(badge(trf(
+                "2π/q* = {d} nm at a broad peak of the cut (|qy| = {q} Å⁻¹): not necessarily the particle spacing.",
                 **values), NOTE, self))
         else:
             layout.addWidget(badge(trf(

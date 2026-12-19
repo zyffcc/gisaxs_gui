@@ -199,8 +199,8 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
     if spacing is None:
         lines.append("No side maximum or shoulder away from qy = 0: the cut gives no length scale 2π/q* in the q range.")
     else:
-        where = ("at the peak of the cut" if spacing.get("kind") == "maximum"
-                 else "at a shoulder of the cut (a change of slope, not a resolved peak)")
+        where = {"maximum": "at the peak of the cut", "broad_maximum": "at a broad peak of the cut"}.get(
+            spacing.get("kind"), "at a shoulder of the cut (a change of slope, not a resolved peak)")
         lines.append(f"- 2π/q* = {_number(spacing['distance_nm'], 3)} nm {where}, |qy| = {_number(spacing['q'])} Å⁻¹: "
                      f"{LENGTH_SCALE}.")
     ordered = gisaxs.get("structure")
@@ -301,8 +301,8 @@ def gisaxs_batch_row(report: dict) -> tuple[str, str, str]:
     gisaxs = report.get("gisaxs") or {}
     halves = (gisaxs.get("halves") or {}).get("side") or "—"
     spacing = gisaxs.get("spacing")
-    spacing_text = "—" if not spacing else _number(spacing["distance_nm"], 3) + (
-        "" if spacing.get("kind") == "maximum" else " (shoulder)")
+    spacing_text = "—" if not spacing else _number(spacing["distance_nm"], 3) + {
+        "maximum": "", "broad_maximum": " (broad peak)"}.get(spacing.get("kind"), " (shoulder)")
     _index, best = chosen(gisaxs.get("fit"))
     if best is None:
         return halves, spacing_text, "—"

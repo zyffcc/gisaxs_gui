@@ -206,7 +206,8 @@ def gisaxs_rows(report: dict) -> list[Row]:
     gisaxs = report.get("gisaxs") or {}
     spacing = gisaxs.get("spacing")
     if spacing:
-        template = "{d} nm (peak)" if spacing.get("kind") == "maximum" else "{d} nm (shoulder)"
+        template = {"maximum": "{d} nm (peak)", "broad_maximum": "{d} nm (broad peak)"}.get(
+            spacing.get("kind"), "{d} nm (shoulder)")
         rows = [Row(tr("Length scale 2π/q*"), trf(template, d=f"{spacing['distance_nm']:.3g}"), OK,
                     trf(SPACING_TIP, q=f"{spacing['q']:.4g}"))]
     else:

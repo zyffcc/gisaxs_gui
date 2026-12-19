@@ -87,6 +87,8 @@ TIPS_ANALYZE_ZH = {
     "Halves: {halves}": "两半：{halves}",
     "2π/q* = {d} nm at the peak of the cut (|qy| = {q} Å⁻¹): not necessarily the particle spacing.":
         "2π/q* = {d} nm，位于切线的峰处（|qy| = {q} Å⁻¹）：不一定是粒子间距。",
+    "2π/q* = {d} nm at a broad peak of the cut (|qy| = {q} Å⁻¹): not necessarily the particle spacing.":
+        "2π/q* = {d} nm，位于切线的宽峰处（|qy| = {q} Å⁻¹）：不一定是粒子间距。",
     "2π/q* = {d} nm at a shoulder of the cut (|qy| = {q} Å⁻¹, no resolved peak): not necessarily the particle spacing.":
         "2π/q* = {d} nm，位于切线的肩峰处（|qy| = {q} Å⁻¹，没有分辨出的峰）：不一定是粒子间距。",
     "Not determined by the curve (at a search bound) — {rows}": "不由曲线确定（处于搜索边界）——{rows}",

@@ -262,6 +262,7 @@ ASSISTANT_ZH = {
     "halves: {halves}": "两半：{halves}",
     "Halves: {halves} — {reason}": "两半：{halves} —— {reason}",
     "(shoulder)": "（肩峰）",
+    "(broad peak)": "（宽峰）",
     "best fit {model} R {radius} nm (χ²ᵣ {chi2})": "最佳拟合 {model} R {radius} nm（χ²ᵣ {chi2}）",
     "chosen fit {model} R {radius} nm (rank {rank}, χ²ᵣ {chi2})": "选定的拟合 {model} R {radius} nm（第 {rank} 名，χ²ᵣ {chi2}）",
     "Length scale 2π/q*": "特征长度 2π/q*",

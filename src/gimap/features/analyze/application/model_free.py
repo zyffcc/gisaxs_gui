@@ -101,6 +101,9 @@ class Row:
     """Values of the domain's reason template inside ``value`` (``{reason}``)."""
     notes: tuple = ()
     """More to say after the value: (template, values) pairs, each translated on its own."""
+    action: str = ""
+    """The control ``next`` names, which the Results panel opens from a link (``critical_angle``: Refraction in the
+    film, αc); empty: ``next`` is only said."""
 
 
 @dataclass(frozen=True)

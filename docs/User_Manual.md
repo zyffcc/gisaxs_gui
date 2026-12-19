@@ -2177,8 +2177,8 @@ the file, αi and the columns and rows of the two cuts.
 
 | Row | What it is | When it is not determined |
 |---|---|---|
-| **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength) | No fringes (*none*: no number is missing); fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
-| **In-plane length 2π/q*** | The strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles; a shoulder is marked ≈, and an ordered film names its structure | No maximum or shoulder away from qy = 0 |
+| **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with the αc it was read at and how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength), whose **Next:** line opens the αc setting | No fringes (*none*: no number is missing); fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
+| **In-plane length 2π/q*** | The strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (a change of slope, no peak) are marked ≈, without ±; an ordered film names its structure | No maximum or shoulder away from qy = 0 |
 | **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), the critical angle αc (apparent) and the electron density of the layer that makes the band | No band between the horizon and αf = 1.5°, or the brightest row at or below the horizon (check αi and the beam centre); no αi |
 
 **Plots** shows the vertical cut against αf with its maxima and minima, the fringes' k′z against their order with the
@@ -2186,7 +2186,7 @@ straight line through them, and the horizontal cut with q*. **Save…** writes t
 the analysis record (`.json`) beside it. The rules and their tests are in
 [Physics and Methods 8.8](Physics_Manual.md#88-numbers-of-the-cuts-without-a-model).
 
-![The numbers without a model of an invented film frame: 60 nm from 14 fringes, the in-plane length at a shoulder and the Yoneda band, with the fringes of the vertical cut](manual_images/en/06f_gisaxs_numbers.png)
+![The numbers without a model of an invented film frame: 60 nm from 14 fringes, the in-plane length at a broad peak and the Yoneda band, with the fringes of the vertical cut](manual_images/en/06f_gisaxs_numbers.png)
 
 The error bar σ follows **Detector and curve errors**. Automatic mode uses counting errors for raw integer counts
 and pixel scatter for floating-point, dark-subtracted, background-subtracted or mirror-filled frames. You can also
@@ -2467,7 +2467,7 @@ header records the factors and limits of the analysed ring of that curve.
 3. moves the beam-centre column to the symmetry axis;
 4. chooses the halves: their average when both are usable and agree, otherwise the usable one,
    with the reason (a half shadowed, cut by a gap, too short);
-5. gives the length scale 2π/q\* of a side maximum, or else of a shoulder, of the cut: *a length
+5. gives the length scale 2π/q\* of a side maximum (a resolved or a broad peak), or else of a shoulder, of the cut: *a length
    scale, not necessarily the particle spacing; check it with a model fit*. A form factor or the tail
    of the direct beam also makes a shoulder, so 2π/q\* is never reported as the spacing. The report
    section is **Length scale 2π/q\***; the decision **length scale** says where it is, and once what it is.

@@ -985,6 +985,12 @@ the end of this version before you update.
   batch fitting** adds the rows of new frames without drawing the table again.
 - **The length scale 2π/q\* of a GISAXS cut passes over the tail of the central peak** when a peak or shoulder further
   out qualifies: a feature cut off by the start of the searched range is taken only when nothing else does.
+- **A broad correlation peak of a GISAXS cut is read as a broad peak, not as a shoulder.** When the cut itself has a
+  maximum that the peak search does not resolve — the correlation peak of particles usually is that broad — 2π/q* is
+  read at it, *at a broad peak of the cut*, marked ≈; a shoulder is a change of slope without a maximum. In the Results
+  tab a resolved peak gives the ± of its position, the thickness names the αc it was read at, and the **Next:** line of
+  a thickness range opens **Refraction in the film, αc**. Run Automatic Analysis and its report read the cut the same
+  way. *Physics and Methods* 8.4.
 - **The composition check of a CIF phase leaves out hydrogen that the sites do not list** (as in most X-ray
   structures) and says so instead of flagging a mismatch, and allows for occupancies printed with two decimals (0.17
   for 1/6). Atoms really missing from the sites are still flagged.

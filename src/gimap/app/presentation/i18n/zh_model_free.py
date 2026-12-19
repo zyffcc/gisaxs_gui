@@ -128,11 +128,12 @@ MODEL_FREE_ZH = {
     "Minima": "极小",
     "Thickness or height d⊥": "厚度或高度 d⊥",
     "In-plane length 2π/q*": "面内长度 2π/q*",
-    "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°)":
-        "{d} nm，来自竖直切线上的 {fringes} 个条纹（αf = {low}–{high}°）",
-    "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°); {shift} nm less for an αc 0.01° "
-    "higher":
-        "{d} nm，来自竖直切线上的 {fringes} 个条纹（αf = {low}–{high}°）；αc 每高 0.01°，减小 {shift} nm",
+    "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°) at αc = {critical}°":
+        "{d} nm，来自竖直切线上的 {fringes} 个条纹（αf = {low}–{high}°），按 αc = {critical}° 计算",
+    "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°) at αc = {critical}°; {shift} nm less "
+    "for an αc 0.01° higher":
+        "{d} nm，来自竖直切线上的 {fringes} 个条纹（αf = {low}–{high}°），按 αc = {critical}° 计算；αc 每高 0.01°，"
+        "减小 {shift} nm",
     "{lower}–{upper} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°): between αc = {critical}° "
     "and 0 for the film":
         "{lower}–{upper} nm，来自竖直切线上的 {fringes} 个条纹（αf = {low}–{high}°）：薄膜的 αc 在 {critical}° 与 0 之间",
@@ -153,13 +154,19 @@ MODEL_FREE_ZH = {
     "the exit angles need αi": "出射角需要 αi",
     "the vertical cut has no points": "竖直切线没有数据点",
     "{d} nm at the maximum of the horizontal cut (|qy| = {q} Å⁻¹)": "{d} nm，在水平切线的极大处（|qy| = {q} Å⁻¹）",
+    "{d} nm at a broad peak of the horizontal cut (|qy| = {q} Å⁻¹)": "{d} nm，在水平切线的宽峰处（|qy| = {q} Å⁻¹）",
     "{d} nm at a shoulder of the horizontal cut (|qy| = {q} Å⁻¹), no resolved peak":
         "{d} nm，在水平切线的肩部（|qy| = {q} Å⁻¹），没有分辨出的峰",
     "2π/q* of the strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length "
     "scale, not necessarily the distance between particles. A form factor or the tail of the beam makes maxima and "
-    "shoulders too; a model fit gives the distance.":
+    "shoulders too; a model fit gives the distance. The ± comes from the position of the fitted peak.":
         "水平切线最强侧峰的 2π/q*，与自动分析的读法相同：这是一个长度尺度，不一定是颗粒间距。形状因子或光束拖尾"
-        "也会产生极大和肩部；间距要由模型拟合给出。",
+        "也会产生极大和肩部；间距要由模型拟合给出。± 来自拟合峰的位置。",
+    "2π/q* of a broad maximum of the horizontal cut: the correlation peak of particles or domains, about their mean "
+    "distance, or a maximum of their form factor. The form factor and the background under a broad peak move its "
+    "maximum by more than its statistical error, so it has no ±; a model fit gives the distance with its interval.":
+        "水平切线上一个宽极大的 2π/q*：颗粒或畴的关联峰（约为它们的平均间距），或它们形状因子的极大。形状因子和"
+        "宽峰下方的背景使极大位置的移动超过其统计误差，所以不给 ±；间距及其区间要由模型拟合给出。",
     "none: no maximum or shoulder of the horizontal cut away from qy = 0": "无：水平切线在 qy = 0 以外没有极大或肩部",
     "αc = {critical}° (apparent), electron density {rho} e⁻/Å³: the brightest Yoneda band, of the film or the "
     "substrate":
