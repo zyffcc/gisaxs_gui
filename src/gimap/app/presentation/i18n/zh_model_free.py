@@ -119,8 +119,8 @@ MODEL_FREE_ZH = {
     "Without a model: the cuts of the GISAXS frame": "不依赖模型的结果：GISAXS 帧的切线",
     "{file} · αi = {incidence}° · vertical cut over columns {columns} · horizontal cut over rows {rows}":
         "{file} · αi = {incidence}° · 竖直切线取第 {columns} 列 · 水平切线取第 {rows} 行",
-    "Vertical cut: I against αf, with its fringes": "竖直切线：I 对 αf，标出条纹",
-    "Fringes: k′z against their order": "条纹：k′z 对级次",
+    "Vertical cut and its fringes": "竖直切线及其条纹",
+    "Fringes: k′z against order": "条纹：k′z 对级次",
     "Horizontal cut: I against |qy|": "水平切线：I 对 |qy|",
     "The vertical cut with its fringes, the straight line through them, the horizontal cut with q*":
         "竖直切线及其条纹、穿过条纹的直线、标出 q* 的水平切线",
@@ -130,14 +130,19 @@ MODEL_FREE_ZH = {
     "In-plane length 2π/q*": "面内长度 2π/q*",
     "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°)":
         "{d} nm，来自竖直切线上的 {fringes} 个条纹（αf = {low}–{high}°）",
+    "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°); {shift} nm less for an αc 0.01° "
+    "higher":
+        "{d} nm，来自竖直切线上的 {fringes} 个条纹（αf = {low}–{high}°）；αc 每高 0.01°，减小 {shift} nm",
     "{lower}–{upper} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°): between αc = {critical}° "
     "and 0 for the film":
         "{lower}–{upper} nm，来自竖直切线上的 {fringes} 个条纹（αf = {low}–{high}°）：薄膜的 αc 在 {critical}° 与 0 之间",
     "Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥ (αi fixed, so the period holds d⊥ "
     "once). A film whose interfaces are correlated and a layer of objects of one height both give such fringes. "
-    "αc = {critical}°; the Fourier transform of the fringes gives {fourier} nm.":
+    "αc = {critical}°; the Fourier transform of the fringes gives {fourier} nm. The ± comes from the fringe positions "
+    "only, not from αc.":
         "极大和极小在 k′z = k√(sin²αf − sin²αc) 上等间距：Δk′z = 2π/d⊥（αi 固定，所以一个周期只含一次 d⊥）。"
-        "界面相关的薄膜和高度一致的物体层都会给出这样的条纹。αc = {critical}°；条纹的傅里叶变换给出 {fourier} nm。",
+        "界面相关的薄膜和高度一致的物体层都会给出这样的条纹。αc = {critical}°；条纹的傅里叶变换给出 {fourier} nm。"
+        "± 只来自条纹的位置，不含 αc 的误差。",
     "Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥. Without the film's αc, d⊥ is fitted "
     "at αc = 0 (the upper end) and at {critical}° (the lower end: {why}).":
         "极大和极小在 k′z = k√(sin²αf − sin²αc) 上等间距：Δk′z = 2π/d⊥。没有薄膜的 αc 时，分别在 αc = 0"

@@ -231,10 +231,7 @@ class CsvCurveWriter:
         return write_record(path, record)
 
     def write_text(self, path: Path, text: str) -> Path:
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-        return path
+        return _replace_text(Path(path), text)
 
     def write_nxcansas(self, path: Path, curves: Sequence[Any]) -> Path:
         """The curves as one NXcanSAS file (``shared.nxcansas``; complete or not there at all)."""
@@ -284,12 +281,23 @@ class CsvCurveWriter:
         return written
 
 
-def write_record(path: Path, record: Mapping[str, Any]) -> Path:
-    """A JSON record (settings, frames, files) next to the exported files."""
-    path = Path(path)
+def _replace_text(path: Path, text: str) -> Path:
+    """``text`` as the file ``path``, complete or not there at all: a program that reads the file as soon as it
+    appears (a script watching the folder, the next step of a batch) never reads half of it."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(_jsonable(dict(record)), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    unfinished = path.with_name(f".{path.name}.part")
+    try:
+        unfinished.write_text(text, encoding="utf-8")
+        os.replace(unfinished, path)
+    finally:
+        if unfinished.exists():
+            unfinished.unlink()
     return path
+
+
+def write_record(path: Path, record: Mapping[str, Any]) -> Path:
+    """A JSON record (settings, frames, files) next to the exported files (complete or not there at all)."""
+    return _replace_text(Path(path), json.dumps(_jsonable(dict(record)), indent=2, ensure_ascii=False) + "\n")
 
 
 def _jsonable(value: Any) -> Any:

@@ -119,6 +119,11 @@ INDEXING_ZH = {
     "Added {name}: {reference}.": "已添加 {name}：{reference}。",
     "Structure: {reference}": "结构：{reference}",
     "GIMaP's library has no phase {key}.": "GIMaP 的物相库中没有 {key}。",
+    # A project keeps the phases (bindings/project.py)
+    "The CIF of the phase {name} is no longer there: {path}": "物相 {name} 的 CIF 已不在原处：{path}",
+    "The CIF of the phase {name} ({file}) changed since the project was saved: its cell is read again":
+        "物相 {name} 的 CIF（{file}）在保存项目后有改动：已重新读取其晶胞",
+    "The phase {name} of the project could not be read: {reason}": "无法读取项目中的物相 {name}：{reason}",
 }
 
 __all__ = ["INDEXING_ZH"]

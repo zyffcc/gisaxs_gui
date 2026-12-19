@@ -2986,6 +2986,10 @@ is reported as a **length scale of the cut** (in nm: 2π/q*/10): the decision *2
 If there is none, the strongest broad or fit_failed feature with
 SNR ≥ 5 is reported as a **shoulder** (a change of slope, not a resolved peak): *… at a shoulder of the cut (…), no
 resolved peak*, with the same reason and *a form factor or the beam tail makes a shoulder too*. The 0.15 q_0 "broad" limit of GIWAXS is reused, so a wide correlation peak is often classed a shoulder.
+Among maxima, and among shoulders, a feature flagged at_edge (within 1.5 widths of the end of the searched range) is
+taken only when no other qualifies: where the search starts, the tail of the central peak is strong in counts but has
+no position of its own. On an invented film frame with a correlation peak at |q_y| = 0.030 Å⁻¹ on a Lorentzian-squared
+decay, the shoulder is 20.8 nm, not the 180 nm of the tail.
 Example (invented): q* = 0.020 Å⁻¹ gives D* = 314 Å = 31.4 nm.
 
 **Why D\* is not called a spacing.** A side maximum of I(q_y) can come from the interparticle correlation, but the
@@ -3006,7 +3010,8 @@ lamellae parallel to the substrate none (their peaks lie along q_z). The correla
 On a synthetic frame of standing cylinders (centre distance 30.0 nm) the structure is named from
 the 1, √3 and √7 reflections, with 30.003 ± 0.067 nm. On the public GALAXI frame of Ag particles no structure is named.
 
-Implementation: `src/gimap/features/assistant/domain/gisaxs_cut.py`, `src/gimap/features/assistant/application/gisaxs_tools.py`
+Implementation: `src/gimap/shared/cut_spacing.py` (also for the Results tab, section 8.8),
+`src/gimap/features/assistant/domain/gisaxs_cut.py`, `src/gimap/features/assistant/application/gisaxs_tools.py`
 
 ### 8.5 The model fit and how the solution is chosen
 
@@ -3265,6 +3270,10 @@ when q_z is the one inside the film.
   heights) is not seen in the scatter about one line. The extrema must lie within 0.15 periods (RMS) of the line, and
   d⊥ within 25 % of the power spectrum's.
 
+The ± comes from the fringe positions alone, not from the α_c given. The row therefore also says how much d⊥ falls for
+an α_c 0.01° higher (the line fitted again with it); on the synthetic cuts below that is about 0.25 % of d⊥, several
+times the ± at good counts.
+
 Without the film's α_c, d⊥ is fitted at α_c = 0, the upper end, and at α_c,hi = min(α_Y, 0.25° × λ/Å), the lower end
 (the largest critical angle of common films, section 2.6): d⊥ falls as the α_c assumed rises, by some 15 % at most
 when the window starts at 2 α_c. The row gives the range and asks for the film's α_c (**Refraction in the film, αc**).
@@ -3272,7 +3281,8 @@ when the window starts at 2 α_c. The row gives the range and asks for the film'
 On synthetic cuts — fringes of visibility 0.3–0.6 under the Fresnel transmission function and a q⁻³ decay, Poisson
 counts, λ = 1 Å, α_i = 0.30°, α_c = 0.15°, 0.0035° a row — films of 20, 50 and 120 nm come out within 2 % and three
 standard errors with 2 × 10⁴ counts at the first row, and within three standard errors with 500–2000 counts; without α_c the
-range holds the thickness. Without fringes, with fewer than three periods (4 nm), fewer than four rows a period
+range holds the thickness. A detector frame of the same model (0.4° incidence, 4.2 m), reduced as Analyze reduces it
+and with α_c set under **Refraction in the film**, gives 40.0 and 200.0 nm within 0.5 %. Without fringes, with fewer than three periods (4 nm), fewer than four rows a period
 (500 nm) or fringes washed out by a resolution of 0.02° (120 nm) the row gives no value. Spheres of one radius give
 the height 2R (20.0 nm for R = 10 nm with a 5 % spread); a 20 % spread of radii moves the minima, and the error widens
 with the halves' difference.

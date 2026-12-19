@@ -49,6 +49,8 @@ SNR_POINTS = 15
 """The window ends where the median I/σ over this many points falls to 3."""
 GAP_STEPS = 3.0
 """A gap of more than this many median steps (a detector gap) ends a stretch: the longest stretch is used."""
+CRITICAL_STEP_DEG = 0.01
+"""The change of αc for which the change of d⊥ is given (``Fringes.critical_shift_nm``)."""
 
 TOO_FEW_POINTS = "{points} points of the vertical cut above αf = {low}°, at least 20 needed"
 NO_FRINGES = "no evenly spaced fringes along the vertical cut above αf = {low}°"
@@ -108,6 +110,8 @@ class Fringes:
     fft_thickness_nm: float = math.nan
     halves_nm: tuple = ()
     """d⊥ of the lower and of the upper half of the extrema (at the αc of the detection)."""
+    critical_shift_nm: float = math.nan
+    """How much d⊥ falls when the αc given is 0.01° higher (``CRITICAL_STEP_DEG``): the ± leaves out αc's own error."""
 
     @property
     def is_range(self) -> bool:
@@ -136,6 +140,7 @@ class Fringes:
                       "thickness_error_nm": fit.error_nm, "rms_periods": fit.rms_periods} for fit in self.fits],
             "extrema": [{"alpha_f_deg": e.alpha_f_deg, "kind": e.kind, "order": e.order} for e in self.extrema],
             "fourier_thickness_nm": self.fft_thickness_nm, "halves_thickness_nm": list(self.halves_nm),
+            "thickness_change_per_0.01deg_critical_nm": self.critical_shift_nm,
         }
 
 
@@ -312,8 +317,13 @@ def film_fringes(alpha_f_deg, intensity, sigma, wavelength: float, *, critical_d
     if central.rms_periods > IRREGULAR_PERIODS or abs(central.thickness_nm / fourier - 1.0) > FFT_AGREEMENT:
         return Fringes(False, IRREGULAR, values, span_deg, int(alpha.size), **common, extrema=extrema,
                        fft_thickness_nm=fourier)
+    shift = math.nan
+    if given is not None and given > 0:  # toward a lower αc, where k′z stays real over the whole window
+        lower = max(0.0, given - CRITICAL_STEP_DEG)
+        shift = ((_line(angles, orders, wavelength, lower, step).thickness_nm - fits[0].thickness_nm)
+                 * CRITICAL_STEP_DEG / (given - lower))
     return Fringes(True, "", {}, span_deg, int(alpha.size), **common, fits=fits, extrema=extrema,
-                   fft_thickness_nm=fourier, halves_nm=halves)
+                   fft_thickness_nm=fourier, halves_nm=halves, critical_shift_nm=shift)
 
 
 __all__ = ["Extremum", "FEW_FRINGES", "Fringes", "IRREGULAR", "LineFit", "NO_FRINGES", "REASONS", "TOO_FEW_POINTS",

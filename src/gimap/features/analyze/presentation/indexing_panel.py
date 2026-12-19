@@ -274,6 +274,8 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
             self.refraction_check.setChecked(settings.refraction)
             self.reflected_check.setChecked(settings.reflected)
             self.labels_check.setChecked(settings.label_fraction > 0)
+            self.reflected_check.setEnabled(settings.refraction)
+            self.critical_spin.setEnabled(settings.refraction)
         finally:
             self._filling = False
 
@@ -292,7 +294,9 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
     # -- tables ---------------------------------------------------------------------------
 
     def refresh(self) -> None:
-        """The phase list, the reflections and the ring of I(χ) as they are now."""
+        """The phase list, the overlay settings, the reflections and the ring of I(χ) as they are now (also after a
+        project replaced them)."""
+        self._fill_settings()
         selected = self._selected()
         with QSignalBlocker(self.phase_table):
             self.phase_table.setRowCount(len(self.model.phases))

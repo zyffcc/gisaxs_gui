@@ -39,8 +39,8 @@ PLOTS = (("guinier", "Guinier: ln I against q²"), ("loglog", "log I against log
 GISAXS = "gisaxs"
 GISAXS_TITLE = "Without a model: the cuts of the GISAXS frame"
 GISAXS_SOURCE = "{file} · αi = {incidence}° · vertical cut over columns {columns} · horizontal cut over rows {rows}"
-GISAXS_PLOTS = (("fringes", "Vertical cut: I against αf, with its fringes"),
-                ("orders", "Fringes: k′z against their order"), ("horizontal", "Horizontal cut: I against |qy|"))
+GISAXS_PLOTS = (("fringes", "Vertical cut and its fringes"),
+                ("orders", "Fringes: k′z against order"), ("horizontal", "Horizontal cut: I against |qy|"))
 GISAXS_PLOTS_TIP = "The vertical cut with its fringes, the straight line through them, the horizontal cut with q*"
 SAXS_PLOTS_TIP = "The curve as a Guinier plot, on log–log axes, as I·q² or as I·q⁴ (Porod)"
 

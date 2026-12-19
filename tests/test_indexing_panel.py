@@ -117,7 +117,7 @@ def test_every_text_of_the_phases_window_has_its_chinese() -> None:
     sources = [ANALYZE / name for name in (
         "presentation/views/indexing_view.py", "presentation/indexing_panel.py", "presentation/indexing_texts.py",
         "presentation/bindings/indexing.py", "application/pole_figure.py", "domain/ring_background.py",
-        "domain/crystal/phase_library.py")]
+        "domain/crystal/phase_library.py", "presentation/bindings/project.py")]
     text = "\n".join(path.read_text(encoding="utf-8") for path in sources)
     for english, chinese in INDEXING_ZH.items():
         assert ZH[english] == chinese, english
@@ -240,5 +240,26 @@ def test_a_cif_phase_shows_the_lattice_letter_of_its_space_group(tmp_path: Path)
         assert centring_shown(loose)[:2] == ("", "No symmetry operations: every hkl is listed")
         assert lattice_letter(PhaseSpec("x", (6.0,) * 3 + (90.0,) * 3, space_group=" R -3 c H")) == "R"
         assert lattice_letter(PhaseSpec("x", (6.0,) * 3 + (90.0,) * 3)) == ""
+    finally:
+        _close(page)
+
+
+def test_an_open_phases_window_follows_the_phases_and_settings_a_project_brings(tmp_path: Path) -> None:
+    from src.gimap.features.analyze.application.indexing import PhaseSpec, saved_phase
+
+    page = _page(_context(_profiles()))
+    try:
+        page.indexing.add(PhaseSpec("before", (6.0,) * 3 + (90.0,) * 3))
+        panel = page.open_indexing()
+        typed = saved_phase(PhaseSpec("from the project", (4.0, 4.0, 6.0, 90.0, 90.0, 120.0)))
+        broken = {**typed, "name": "broken", "cell": [4.0, 4.0, -6.0, 90.0, 90.0, 120.0]}
+        notes = page.restore_phases([typed, broken], {"q_max": 2.0, "refraction": True, "critical_angle_deg": 0.2})
+        assert [panel.phase_table.item(row, 1).text() for row in range(panel.phase_table.rowCount())] == [
+            "from the project"]
+        assert len(notes) == 1 and "broken" in notes[0]  # refused when read, not when drawn
+        assert panel.q_max_spin.value() == 2.0 and panel.refraction_check.isChecked()
+        assert panel.critical_spin.isEnabled() and panel.critical_spin.value() == pytest.approx(0.2)
+        page.restore_phases((), None)  # Close Project
+        assert panel.phase_table.rowCount() == 0 and not panel.refraction_check.isChecked()
     finally:
         _close(page)

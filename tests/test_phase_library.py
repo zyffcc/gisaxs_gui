@@ -142,3 +142,31 @@ def test_a_run_records_a_common_phase_by_name_and_digest_and_reproduce_checks_it
     edited = {**recipe, "phases": [{**phase, "sha256": "0" * 64}]}
     with pytest.raises(ValueError, match="common phase library:pbi2 of this GIMaP differs"):
         reproduce_automatic._prepare(edited, tmp_path)
+
+
+def test_a_project_keeps_a_phase_by_its_cif_or_its_cell_and_says_when_the_cif_changed_or_is_gone(tmp_path):
+    import shutil
+    from dataclasses import replace
+
+    from src.gimap.features.analyze.application.indexing import PLANE, PhaseSpec, phase_from_saved, saved_phase
+
+    common = replace(phase_from_cif("library:si", orientation=PLANE, indices=(1, 1, 1)), cell=(5.44, 5.44, 5.44, 90,
+                                                                                                90, 90))
+    typed = PhaseSpec("my cell", (4.0, 5.0, 6.0, 90.0, 95.0, 90.0), "C", orientation=PLANE, indices=(0, 1, 0),
+                      visible=False)
+    for spec in (common, typed):
+        back, changed = phase_from_saved(saved_phase(spec))
+        assert not changed and saved_phase(back) == saved_phase(spec)
+    assert back.centring == "C" and back.visible is False
+    assert phase_from_saved(saved_phase(common))[0].reference_cell.as_tuple() == pytest.approx(
+        phase_from_cif("library:si").cell)  # the edited cell, the library's kept as the reference
+    own = tmp_path / "si.cif"
+    shutil.copy(library_phase("si").path, own)
+    record = saved_phase(replace(phase_from_cif(own), cell=(5.5, 5.5, 5.5, 90, 90, 90)))
+    own.write_text(own.read_text(encoding="utf-8").replace("_cell_length_a", "_cell_length_a 5.45 #", 1),
+                   encoding="utf-8")
+    back, changed = phase_from_saved(record)
+    assert changed and back.cell != (5.5, 5.5, 5.5, 90, 90, 90)  # changed since: the file's cell, not the one saved
+    own.unlink()
+    with pytest.raises(OSError):
+        phase_from_saved(record)

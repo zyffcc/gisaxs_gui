@@ -245,6 +245,44 @@ def phase_from_cif(path, *, color: str = PHASE_COLORS[0], orientation: str = POW
     return replace(spec, warnings=(*spec.warnings, warning)) if warning else spec
 
 
+def saved_phase(spec: PhaseSpec) -> dict:
+    """A phase as a project keeps it: its CIF (a path or ``library:<key>``) with the SHA-256 read, or the cell typed
+    in, and what was set on it (the cell, also a cell edited from the CIF's, the orientation, colour, shown)."""
+    return {"name": spec.name, "cif": spec.source, "sha256": spec.source_sha256, "cell": [float(v) for v in spec.cell],
+            "centring": spec.centring, "orientation": spec.orientation, "indices": [int(v) for v in spec.indices],
+            "color": spec.color, "visible": bool(spec.visible)}
+
+
+def phase_from_saved(record: dict) -> tuple[PhaseSpec, bool]:
+    """The phase of ``saved_phase`` and whether its CIF changed since (another SHA-256: the file's cell is kept, not
+    the one saved). OSError or ValueError when the CIF cannot be read; KeyError, TypeError or ValueError for a
+    record that is not one."""
+    orientation = str(record.get("orientation") or POWDER)
+    if orientation not in ORIENTATIONS:
+        raise ValueError(f"unknown orientation {orientation!r}")
+    indices = tuple(int(value) for value in record.get("indices") or (0, 0, 1))
+    if len(indices) != 3:
+        raise ValueError("indices have three values")
+    cell = tuple(float(value) for value in record["cell"]) if record.get("cell") else None
+    if cell is not None and (len(cell) != 6 or not all(math.isfinite(value) and value > 0 for value in cell)):
+        raise ValueError("a cell has six positive values")
+    changed = False
+    if record.get("cif"):
+        spec = phase_from_cif(record["cif"], orientation=orientation, indices=indices)
+        changed = bool(record.get("sha256")) and spec.source_sha256 != record["sha256"]
+        if cell is not None and not changed:
+            spec = replace(spec, cell=cell)  # (a cell edited from the CIF's, the CIF's own kept as the reference)
+        spec = replace(spec, name=str(record.get("name") or spec.name))
+    else:
+        if cell is None:
+            raise KeyError("cell")
+        spec = PhaseSpec(str(record.get("name") or "phase"), cell, str(record.get("centring") or "P"),
+                         orientation=orientation, indices=indices)
+    spec = replace(spec, color=str(record.get("color") or spec.color), visible=bool(record.get("visible", True)))
+    spec.phase()  # a cell or centring that gives no lattice (ValueError) is refused here, not when drawn
+    return spec, changed
+
+
 def _normal(spec: PhaseSpec, cell: UnitCell) -> np.ndarray:
     if spec.orientation == AXIS:
         return cell.axis_direction(spec.indices)
@@ -464,5 +502,6 @@ __all__ = [
     "POWDER",
     "SYMMETRY_TEMPLATES", "SYMMETRY_TEXTS",
     "PhaseOverlay", "PhaseSpec", "assign_peaks", "candidates", "detector_positions", "film_critical_angle",
-    "indexing_record", "overlays", "phase_from_cif", "phase_overlay", "q_y_of", "table_rows", "with_color",
+    "indexing_record", "overlays", "phase_from_cif", "phase_from_saved", "phase_overlay", "q_y_of", "saved_phase",
+    "table_rows", "with_color",
 ]

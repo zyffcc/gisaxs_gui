@@ -49,17 +49,24 @@ def ordered_structure(peaks, *, q_min: float, step: float) -> Optional[Structure
     return found if found.ok else None
 
 
+def _strongest(peaks):
+    """The highest SNR, among the peaks not cut off by the end of the searched range when there are any: the tail of
+    the central peak where the search starts is strong in counts but has no position of its own (``at_edge``)."""
+    inside = [peak for peak in peaks if "at_edge" not in peak.flags]
+    return max(inside or peaks, key=lambda peak: peak.snr)
+
+
 def spacing_from_peaks(peaks, *, q_min: float) -> Optional[Spacing]:
     """The strongest side maximum away from qy = 0 as a length 2π/q*; else the strongest shoulder."""
     side = [peak for peak in peaks if abs(peak.q) >= q_min and "spike" not in peak.flags]
     resolved = [peak for peak in side if "broad" not in peak.flags and "fit_failed" not in peak.flags]
     if resolved:
-        best, kind = max(resolved, key=lambda peak: peak.snr), "maximum"
+        best, kind = _strongest(resolved), "maximum"
     else:
         shoulders = [peak for peak in side if peak.snr >= SHOULDER_MIN_SNR]
         if not shoulders:
             return None
-        best, kind = max(shoulders, key=lambda peak: peak.snr), "shoulder"
+        best, kind = _strongest(shoulders), "shoulder"
     q = abs(float(best.q))
     return Spacing(q, 2.0 * math.pi / q / 10.0, float(best.snr), kind)
 

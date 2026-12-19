@@ -552,9 +552,9 @@ class BatchModelMixin:
         others = other_records(destination, stem)
         if others:  # exports of other data in the same folder: this README is about one of them
             readme += f"This folder also holds other exports: {', '.join(others)} (each lists its own files).\n"
-        readme_path.write_text(readme, encoding="utf-8")
-        written.append(readme_path)
+        # The record first, the README last: a folder with its README holds the whole batch.
         written.append(writer.write_record(record_path, batch_record(run, files)))
+        written.append(writer.write_text(readme_path, readme))
         run.files = files
         return written
 

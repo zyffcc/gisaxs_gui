@@ -1,6 +1,7 @@
 """The Analyze part of a GIMaP project: the frames listed, the one on screen, the whole set-up
-(``settings_record``: mode, geometry, αi, masks, corrections, cuts) and the Series map, to reopen a sample as it
-was left — also after a crash, from the autosave.
+(``settings_record``: mode, geometry, αi, masks, corrections, cuts), the phases of the Phases window with its overlay
+settings (``saved_phase``: a CIF by path or ``library:<key>`` and its SHA-256, or a cell typed in) and the Series
+map, to reopen a sample as it was left — also after a crash, from the autosave.
 
 **The Series map** (``series_map_state``): every row as the map stacks it (x and intensity, its x label, the row's
 name with the facts of its frame, the frame it is of) and what it was built from (the curve, the frame range, every
@@ -16,6 +17,7 @@ from __future__ import annotations
 import base64
 import binascii
 import zlib
+from dataclasses import asdict, fields
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +25,7 @@ import numpy as np
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import RowLabel, settings_from_record, settings_record
+from ...application.indexing import IndexingSettings, phase_from_saved, saved_phase
 from ...application.series_drift import specular_rows, yoneda_drift
 from ...application.series_reproduction import spool_recipe
 from ..texts import message_text
@@ -32,6 +35,9 @@ MOST_KEPT = 4_000_000
 """Values (the x and intensity of every row) a project keeps of a Series map; a larger one is built again."""
 MAP_NOT_KEPT = "The Series map ({rows} frames) was too large to keep in the project: Build Map again."
 MAP_UNREADABLE = "The Series map of the project could not be read: Build Map again."
+PHASE_MISSING = "The CIF of the phase {name} is no longer there: {path}"
+PHASE_CHANGED = "The CIF of the phase {name} ({file}) changed since the project was saved: its cell is read again"
+PHASE_UNREADABLE = "The phase {name} of the project could not be read: {reason}"
 RECIPES_NOT_KEPT = ("The Series map was restored. Its reduction records exceeded the project size limit. "
                     "Build Map again to reproduce it.")
 _FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s",
@@ -86,6 +92,8 @@ class ProjectMixin:
             "import_selections": self.view_model.export_import_selections(),
             "settings": settings_record(self.view_model.current_settings()),
             "incidence_from_names": bool(state.incidence_from_names),
+            "phases": [saved_phase(spec) for spec in self.indexing.phases],
+            "indexing": asdict(self.indexing.settings),
         }
         # A project carries a calibration for its own frames, not a match rule for future experiments.
         profile = out["settings"].get("profile")
@@ -183,6 +191,7 @@ class ProjectMixin:
             except (ValueError, KeyError, TypeError) as exc:
                 notes.append(tr("the Analyze set-up could not be read: {reason}").format(reason=exc))
         self.view_model.set_incidence_from_names(bool(data.get("incidence_from_names")))  # (the frames of the project)
+        notes += self.restore_phases(data.get("phases") or (), data.get("indexing"))
         if present:
             self._import_applying = True
             try:
@@ -212,4 +221,34 @@ class ProjectMixin:
         return notes
 
 
-__all__ = ["MAP_NOT_KEPT", "MAP_UNREADABLE", "MOST_KEPT", "ProjectMixin"]
+    def restore_phases(self, records, indexing) -> list[str]:
+        """The phases and overlay settings of a project in place of those shown (none: an older project, or Close
+        Project); returns notes (a CIF gone, changed or unreadable)."""
+        notes: list[str] = []
+        self.indexing.clear()
+        known = {item.name for item in fields(IndexingSettings)}
+        values = {key: value for key, value in (indexing or {}).items() if key in known} if isinstance(
+            indexing, dict) else {}
+        try:
+            self.indexing.settings = IndexingSettings(**values)
+        except (TypeError, ValueError):
+            self.indexing.settings = IndexingSettings()
+        for record in records:
+            name = str(record.get("name") or "") if isinstance(record, dict) else ""
+            try:
+                spec, changed = phase_from_saved(record)
+            except OSError:
+                notes.append(trf(PHASE_MISSING, name=name, path=str(record.get("cif") or "")))
+                continue
+            except (KeyError, TypeError, ValueError, AttributeError) as exc:
+                notes.append(trf(PHASE_UNREADABLE, name=name, reason=str(exc)))
+                continue
+            if changed:
+                notes.append(trf(PHASE_CHANGED, name=spec.name, file=Path(spec.source).name))
+            self.indexing.replace(self.indexing.add(spec), color=spec.color)  # (the colour it had, not by place)
+        self.indexing_changed()
+        return notes
+
+
+__all__ = ["MAP_NOT_KEPT", "MAP_UNREADABLE", "MOST_KEPT", "PHASE_CHANGED", "PHASE_MISSING", "PHASE_UNREADABLE",
+           "ProjectMixin"]

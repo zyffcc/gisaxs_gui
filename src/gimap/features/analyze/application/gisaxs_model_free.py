@@ -41,12 +41,15 @@ THICKNESS = "Thickness or height d⊥"
 IN_PLANE = "In-plane length 2π/q*"
 YONEDA = "Yoneda band"
 
-THICKNESS_VALUE = "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°)"
+THICKNESS_VALUE = ("{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°); {shift} nm less for "
+                   "an αc 0.01° higher")
+THICKNESS_PLAIN = "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°)"
 THICKNESS_RANGE = ("{lower}–{upper} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°): between "
                    "αc = {critical}° and 0 for the film")
 THICKNESS_TIP = ("Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥ (αi fixed, so the period "
                  "holds d⊥ once). A film whose interfaces are correlated and a layer of objects of one height both give "
-                 "such fringes. αc = {critical}°; the Fourier transform of the fringes gives {fourier} nm.")
+                 "such fringes. αc = {critical}°; the Fourier transform of the fringes gives {fourier} nm. The ± comes "
+                 "from the fringe positions only, not from αc.")
 RANGE_TIP = ("Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥. Without the film's αc, d⊥ "
              "is fitted at αc = 0 (the upper end) and at {critical}° (the lower end: {why}).")
 WHY_YONEDA = "the exit angle of the Yoneda band"
@@ -158,7 +161,10 @@ def _thickness_row(fringes: Optional[Fringes], why: str, from_band: bool = False
             "critical": f"{fringes.critical_high_deg:.3g}"}, RANGE_TIP,
             {"critical": f"{fringes.critical_high_deg:.3g}", "why": reason}, NEXT_CRITICAL)
     d, error = fringes.thickness
-    return Row("thickness", THICKNESS, OK, THICKNESS_VALUE, {**common, "d": _n(d, error)}, THICKNESS_TIP,
+    shift = fringes.critical_shift_nm
+    text, values = ((THICKNESS_VALUE, {"shift": f"{shift:.2g}"}) if math.isfinite(shift) and shift > 0
+                    else (THICKNESS_PLAIN, {}))
+    return Row("thickness", THICKNESS, OK, text, {**common, "d": _n(d, error), **values}, THICKNESS_TIP,
                {"critical": f"{fringes.critical_deg:.3g}", "fourier": _n(fringes.fft_thickness_nm)})
 
 

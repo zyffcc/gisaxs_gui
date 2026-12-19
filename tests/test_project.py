@@ -57,6 +57,13 @@ def test_a_project_reopens_analyze_and_fitting_as_they_were(tmp_path) -> None:
     analyze.add_paths([str(GALAXI)])
     analyze.tasks.wait(120)
     analyze.view_model.add_mask_shape(MaskShape("rectangle", ((100, 100), (200, 180))))
+    from src.gimap.features.analyze.application.indexing import PLANE, PhaseSpec, phase_from_cif, saved_phase
+
+    analyze.indexing.add(phase_from_cif("library:ag", orientation=PLANE, indices=(1, 1, 1)))  # a common phase
+    analyze.indexing.add(PhaseSpec("typed", (4.0, 4.0, 6.0, 90.0, 90.0, 120.0), visible=False))  # a cell typed in
+    analyze.indexing.set_settings(q_max=2.0, label_fraction=0.2)
+    analyze.indexing_changed()
+    phases = [saved_phase(spec) for spec in analyze.indexing.phases]
     analyze.run_analysis()
     analyze.tasks.wait(120)
     folder = _series(tmp_path)
@@ -97,6 +104,8 @@ def test_a_project_reopens_analyze_and_fitting_as_they_were(tmp_path) -> None:
         record["profile"].pop("updated_at", None)  # the profile is written to this computer's store again
     assert after == before, [(key, before[key], after.get(key)) for key in before if before[key] != after.get(key)]
     assert len(reopened.analyze_page.view_model.state.corrections.mask_shapes) == 1
+    assert [saved_phase(spec) for spec in reopened.analyze_page.indexing.phases] == phases  # the Phases window too
+    assert reopened.analyze_page.indexing.settings.q_max == 2.0
     single = reopened.fitting_workspace.fit_page
     assert single.session.curve is not None and single.session.curve.name == "run_00001_fit_input.dat"
     assert single.session.model.components[0].family == "cylinder"

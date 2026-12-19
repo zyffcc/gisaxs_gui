@@ -488,6 +488,11 @@ def test_halves_and_spacing_rules_on_synthetic_curves() -> None:
     shoulder = spacing_from_peaks([Peak(0.0117, 120, ("broad", "fit_failed")), Peak(0.001, 50)], q_min=0.005)
     assert shoulder.kind == "shoulder" and shoulder.distance_nm == pytest.approx(2 * math.pi / 0.0117 / 10)
     assert spacing_from_peaks([Peak(0.02, 3, ("broad",))], q_min=0.005) is None
+    # The tail of the central peak where the search starts (at_edge) is strong in counts; a broad correlation peak
+    # inside the range is the shoulder, not that tail.
+    tail = Peak(0.0035, 198, ("broad", "fit_failed", "at_edge"))
+    assert spacing_from_peaks([tail, Peak(0.0303, 14, ("broad",))], q_min=0.0025).q == pytest.approx(0.0303)
+    assert spacing_from_peaks([tail], q_min=0.0025).q == pytest.approx(0.0035)  # nothing else: still said
 
 
 def test_ask_ai_offers_the_gisaxs_results_for_a_gisaxs_frame() -> None:

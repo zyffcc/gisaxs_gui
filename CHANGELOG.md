@@ -974,6 +974,11 @@ the end of this version before you update.
   the exit angle of the Yoneda band, read as the critical angle and the electron density when αi was measured on the
   frame from the specular reflection or the sample horizon. **Plots** shows the fringes and the line through them;
   **Save…** writes `<stem>_model_free.csv` with its record. *Physics and Methods* 8.8.
+- **A project keeps the phases of Phases**: each CIF by its path and SHA-256, a common phase by its name, a typed
+  cell by its values, with orientation, edited cell, shown or hidden, and the overlay settings. A CIF moved since is
+  left out and a changed one read again, each with a note. Close Project and opening another project clear them.
+- **The length scale 2π/q\* of a GISAXS cut passes over the tail of the central peak** when a peak or shoulder further
+  out qualifies: a feature cut off by the start of the searched range is taken only when nothing else does.
 - **The composition check of a CIF phase leaves out hydrogen that the sites do not list** (as in most X-ray
   structures) and says so instead of flagging a mismatch, and allows for occupancies printed with two decimals (0.17
   for 1/6). Atoms really missing from the sites are still flagged.

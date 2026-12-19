@@ -397,6 +397,9 @@ Send to Fitting（命令栏和 Export 步骤的按钮都走 `bindings/fit_handov
   生成不了时物相仅给出位置、指认为暂定；**Add Common Phase** 的十二个物相是 `library/` 中的 COD 条目，表在 `phase_library.py`，
   来源记为 `library:<key>`），
   用例 `application/indexing.py`（物相、叠加、表、指认、记录）和 `application/pole_figure.py`（I(χ) 窗口所在环的极图、背景、CSV）。
+- 项目保存物相：`saved_phase` / `phase_from_saved`（CIF 路径或 `library:<key>` 加 SHA-256，或手动输入的晶胞；编辑过的晶胞、取向、
+  是否显示），连同叠加设置写进项目的 `analyze.phases` 和 `analyze.indexing`，由 `bindings/project.py` 的 `restore_phases` 恢复
+  （CIF 不在或有改动时给出说明）；测试在 `tests/test_phase_library.py` 和 `tests/test_project.py`。
 - 给其他组件：`automation_indexing.IndexingAutomationMixin`（`set_phases`、`assign_peaks`、`pole_figure`），经 assistant 的
   `GuiWorkbench` 到 `pipeline_phases.PhaseStepsMixin`：决策 *phase assignment*、峰行的 `phase`/`hkl`/`delta_q`、环行的 `pole_figure`、
   `report.md` 的 *Phase assignment* 一节。

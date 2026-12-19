@@ -306,6 +306,55 @@ def test_the_fringe_marks_sit_on_a_cut_that_runs_down_from_the_top_row_and_a_sax
         host.deleteLater()
 
 
+def _film_frame(thickness_nm: float, critical: float = 0.15, *, given: bool = True):
+    """A detector frame of a film with correlated interfaces (invented): fringes in k′z under the Fresnel transmission
+    function, a lateral Lorentzian squared with a broad correlation peak at |qy| = 0.030 Å⁻¹, a q_z⁻³ decay and
+    Poisson counts; αi = 0.4°, λ = 1.0332 Å, 4.2 m."""
+    from src.gimap.shared.geometry import grazing_q_map
+
+    shape = (900, 480)
+    plain = DetectorGeometry(172e-6, 172e-6, 4.2, 240.5, 860.5, 1.0332, 0.4)
+    q = grazing_q_map(shape, plain)
+    k = plain.wavevector_inv_angstrom
+    alpha_f = np.degrees(np.arcsin(np.clip(q.qz / k - math.sin(plain.incidence_rad), -1, 1)))
+    sine = np.sin(np.radians(np.maximum(alpha_f, 1e-6)))
+    sine_c = math.sin(math.radians(critical))
+    inside = np.sqrt((sine ** 2 - sine_c ** 2).astype(complex) + 2e-3j * sine_c ** 2)
+    transmission = np.abs(2 * sine / (sine + inside)) ** 2
+    fringes = 1 + 0.4 * np.cos(k * np.sqrt(np.maximum(sine ** 2 - sine_c ** 2, 0)) * thickness_nm * 10)
+    lateral = 1 / (1 + (q.qy / 0.01) ** 2) ** 2 + 0.05 + 0.6 * np.exp(-0.5 * ((np.abs(q.qy) - 0.03) / 0.004) ** 2)
+    mean = 2e3 * transmission * fringes * lateral * (np.maximum(q.qz, 0.02) / 0.05) ** -3 * (alpha_f > 0) + 2
+    image = np.random.default_rng(1).poisson(mean).astype(np.float32)
+    geometry = DetectorGeometry(172e-6, 172e-6, 4.2, 240.5, 860.5, 1.0332, 0.4,
+                                critical_angle_deg=critical if given else 0.0)
+    return image, geometry
+
+
+@pytest.mark.parametrize("thickness", [40.0, 200.0])
+def test_a_film_frame_through_the_analyze_reduction_gives_its_thickness_and_in_plane_length(thickness):
+    from src.gimap.features.analyze.domain import reduce_gisaxs, valid_pixels
+
+    for given in (True, False):
+        image, geometry = _film_frame(thickness, given=given)
+        analysis = SimpleNamespace(reduction=reduce_gisaxs(image, valid_pixels(image), geometry), path="film.tif",
+                                   frame_index=0, geometry=geometry, incidence_preview=False,
+                                   incidence_measurement=None)
+        report = gisaxs_model_free_report(analysis)
+        fringes = report.fringes
+        assert fringes.ok and fringes.is_range is not given
+        # The broad correlation peak, not the tail of the central peak where the search starts (PM 8.4).
+        assert report.spacing.spacing.distance_nm == pytest.approx(2 * math.pi / 0.030 / 10, rel=0.03)
+        if given:  # the q_z inside the film (Refraction in the film) inverted back to αf
+            d, error = fringes.thickness
+            assert d == pytest.approx(thickness, rel=0.005) and abs(d - thickness) < 4 * error + 0.002 * thickness
+            # The ± leaves out αc: 0.01° more αc gives some 0.25 % less d⊥, said beside the value.
+            assert 0.1 < 100 * fringes.critical_shift_nm / thickness < 0.5
+            row = next(row for row in report.rows if row.key == "thickness")
+            assert "nm less for an αc 0.01° higher" in row_text(row, str)
+        else:
+            assert fringes.lower[0] - 2 * fringes.lower[1] <= thickness <= fringes.thickness[0] + 2 * fringes.thickness[1]
+
+
 def test_analyze_and_the_automatic_run_read_the_same_in_plane_length():
     """One rule (``shared/cut_spacing``) for Run Automatic Analysis and for the numbers without a model."""
     from src.gimap.shared.cut_spacing import cut_spacing
@@ -314,3 +363,12 @@ def test_analyze_and_the_automatic_run_read_the_same_in_plane_length():
     found = cut_spacing(cut.x, cut.intensity, cut.sigma, cut.pixels)
     report = gisaxs_model_free_report(_frame())
     assert report.spacing.spacing == found.spacing and found.spacing.kind == "maximum"
+
+
+def test_a_very_small_critical_angle_still_gives_the_change_of_thickness_or_leaves_it_out():
+    alpha, intensity, sigma = _film(50.0, critical=0.005)
+    for critical in (0.005, 0.15):
+        found = film_fringes(alpha, intensity, sigma, WAVELENGTH, critical_deg=critical, critical_high_deg=0.2)
+        assert found.ok and math.isfinite(found.critical_shift_nm) and found.critical_shift_nm > 0
+    plain = film_fringes(alpha, intensity, sigma, WAVELENGTH, critical_deg=None, critical_high_deg=0.2)
+    assert math.isnan(plain.critical_shift_nm)  # a range: the clause is left out

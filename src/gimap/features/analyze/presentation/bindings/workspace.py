@@ -122,7 +122,7 @@ class WorkspaceMixin:
         from .results_state import ResultsPrompt
 
         self.results_prompt = ResultsPrompt(self)
-        self.model_free_panel = ModelFreePanel(self)  # SAXS in transmission: R_g, Porod, 2π/q*, invariant
+        self.model_free_panel = ModelFreePanel(self)  # numbers without a model: SAXS in transmission, GISAXS cuts
         self.add_result_panel(self.model_free_panel)
         self._overlay = None  # "mask", "sources" or None
         self._only_source: Optional[tuple[str, int]] = None
