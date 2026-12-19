@@ -1,7 +1,8 @@
 """Whether a computation repeated on this computer gives the same bits.
 
-On 64-bit x86 it does, in one process and on any number of threads. NumPy's arm64 build (Apple silicon, macOS CI)
-rounds the last place of a complex product differently depending on where the arrays lie in memory; the cut model
+On 64-bit x86 it nearly always does, in one process and on any number of threads (a vectorised NumPy sum can still
+round with where the arrays lie in memory: a CI replay of the GALAXI fit once differed). NumPy's arm64 build (Apple
+silicon, macOS CI) rounds the last place of a complex product differently depending on where the arrays lie in memory; the cut model
 forms its complex products from real ones (``cut_model.exact_complex``), so Predict repeats there too, but other
 library calls are not checked one by one. There "the same" allows ``LAST_DIGITS``. Predict on a cut with several
 solutions of nearly the same probability (GALAXI) turns such differences into another set of solutions."""

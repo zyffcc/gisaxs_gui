@@ -32,6 +32,7 @@ from .detector_display import _colormap, _image_item_class, colormap_swatch, dis
 from .image_clip import ImageClip
 from .levels import LevelControl, level_bar
 from .marks import DETECTOR_MARKS, MarkLayers
+from .plot_wheel import install_plot_wheel
 from .box_zoom import zoom_button
 from .curve_plot_extras import IconTools, roomy_ticks
 from .flow_layout import FlowLayout
@@ -100,6 +101,7 @@ class DetectorView(QWidget):
         self.title_label.setProperty("gimapRole", "muted")
         self.title_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.graphics = pg.GraphicsLayoutWidget(self)
+        install_plot_wheel(self.graphics)  # in a panel that scrolls (a Series map), the wheel scrolls it
         self.plot = self.graphics.addPlot(row=0, col=0)
         self.view_box = self.plot.getViewBox()
         self.zoom_button = zoom_button(self.view_box, self)

@@ -385,7 +385,7 @@ def test_f1_opens_the_manual_at_the_chapter_of_the_workspace_shown(window, monke
     from src.gimap.app.presentation import help_documents
 
     opened = []
-    monkeypatch.setattr(help_documents.QDesktopServices, "openUrl", lambda url: opened.append(QUrl(url)))
+    monkeypatch.setattr(help_documents.QDesktopServices, "openUrl", lambda url: opened.append(QUrl(url)) or True)
     window.runtime.navigate("analyze")
     window.menus.menu_bar.actions["user_manual"].trigger()
     forward = Path(opened[-1].toLocalFile())

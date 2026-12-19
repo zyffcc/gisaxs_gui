@@ -389,6 +389,10 @@ def series_name(files: list, stems: Optional[list] = None) -> str:
     stems = (list(stems) if stems is not None else [path.stem for path in files]) or ["series"]
     common = os.path.commonprefix(stems) if len(stems) > 1 else stems[0]
     name = re.sub(r"(_m\d{2})$", "", common)
+    cut = len(stems) > 1 and name == common and name[-1:] in "0123456789." and any(
+        stem[len(common):][:1].isdigit() for stem in stems)
+    if cut:  # what they share ends inside a number that differs (ai0.06, ai0.08 → “ai0.”): none of it
+        name = re.sub(r"[\d.]*$", "", name)
     name = re.sub(r"[_\-.]*\d*$", "", name) if len(stems) > 1 else re.sub(r"_\d{5}$", "", name)
     return name.strip("_-. ") or (files[0].parent.name if files else "series")
 

@@ -666,3 +666,30 @@ def test_the_page_keys_of_keyboard_shortcuts_are_every_shortcut_of_the_window() 
     finally:
         window.close()
         _settle(0.05)
+
+
+def test_a_help_page_says_it_opened_in_the_browser_or_where_it_is(tmp_path, monkeypatch) -> None:
+    from PyQt5.QtGui import QDesktopServices
+    from PyQt5.QtWidgets import QWidget
+
+    from src.gimap.app.presentation import help_documents
+    from src.gimap.app.presentation.components import toast
+
+    _app()
+    said, toasts = [], []
+    monkeypatch.setattr(help_documents, "warn", lambda _parent, title, text: said.append((title, text)))
+    monkeypatch.setattr(toast, "show_toast", lambda _parent, text, **_kw: toasts.append(text))
+    monkeypatch.setattr("src.gimap.app.presentation.components.show_toast",
+                        lambda _parent, text, **_kw: toasts.append(text))
+    monkeypatch.setattr(help_documents, "PHYSICS_MANUAL", tmp_path / "Physics_Manual.md")
+    (tmp_path / "Physics_Manual.md").write_text("# Physics\n", encoding="utf-8")
+    window = QWidget()
+    try:
+        monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: True)
+        page = help_documents.open_physics_manual(window)
+        assert toasts == ["Physics and Methods opened in your web browser."] and not said
+        monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: False)
+        help_documents.open_physics_manual(window)
+        assert said == [("Physics and Methods", f"No web browser opened the page. Open it from:\n{page}")]
+    finally:
+        window.deleteLater()

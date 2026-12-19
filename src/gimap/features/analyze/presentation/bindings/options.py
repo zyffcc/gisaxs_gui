@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PyQt5.QtCore import QSignalBlocker, Qt, QTimer
-from PyQt5.QtWidgets import QFileDialog
+from PyQt5.QtWidgets import QDialog, QFileDialog
 
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.detector_io import DETECTOR_SUFFIXES
@@ -53,6 +53,8 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
             spin.valueChanged.connect(self._limits_changed)
         self.refraction_check.toggled.connect(self._refraction_changed)
         self.critical_angle_spin.valueChanged.connect(self._refraction_changed)
+        self.critical_angle_composition_button.clicked.connect(self.critical_angle_from_composition)
+        self.film_controls.compositionRequested.connect(self.film_constants_from_composition)
         self.polarization_check.toggled.connect(self._propose_polarization)  # before the factor is used
         for widget in (self.solid_angle_check, self.polarization_check):
             widget.toggled.connect(self._intensity_changed)
@@ -177,6 +179,38 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         self.critical_angle_spin.setEnabled(on)
         self.view_model.set_critical_angle(self.critical_angle_spin.value() if on else None)
         self._options_changed()
+
+    def _film_from_composition(self):
+        """The film of From composition… (``None``: cancelled), at the wavelength of the frame on screen."""
+        from ..film_composition_dialog import FilmCompositionDialog
+
+        analysis = self.view_model.state.analysis
+        wavelength = getattr(getattr(analysis, "geometry", None), "wavelength_angstrom", None)
+        formula, density = getattr(self, "_film_composition", ("", ""))
+        dialog = FilmCompositionDialog(self, wavelength_angstrom=wavelength, formula=formula, density=density)
+        try:
+            if dialog.exec_() != QDialog.Accepted or dialog.film is None:
+                return None
+            self._film_composition = (dialog.formula_edit.text(), dialog.density_edit.text())
+            return dialog.film
+        finally:
+            dialog.deleteLater()
+
+    def critical_angle_from_composition(self) -> None:
+        """Corrections ▸ Refraction in the film: αc from the film's formula and density, and ticked."""
+        film = self._film_from_composition()
+        if film is None:
+            return
+        with QSignalBlocker(self.critical_angle_spin), QSignalBlocker(self.refraction_check):
+            self.critical_angle_spin.setValue(round(film.critical_angle_deg, 3))
+            self.refraction_check.setChecked(True)
+        self._refraction_changed()
+
+    def film_constants_from_composition(self) -> None:
+        """Intensity corrections ▸ Absorption in the film: δ and β from the film's formula and density."""
+        film = self._film_from_composition()
+        if film is not None:
+            self.film_controls.set_constants(film.delta, film.beta)
 
     def _propose_polarization(self, on: bool) -> None:
         """Ticked: the factor of the source the wavelength says (0 for a laboratory Kα line, else a synchrotron's

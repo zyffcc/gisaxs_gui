@@ -526,6 +526,8 @@ SERIES_MAP_ZH = {
     'Window B': '窗口 B',
     'Ratio of two peak areas (A / B)': '两个峰面积之比 (A / B)',
     'Window B…': '窗口 B…',
+    'Window A…': '窗口 A…',
+    'Log y': '对数 y',
     'Set both edges of window B, the pink band on the map': '设置窗口 B（热图上的粉色带）的两个边界',
     "Orientation…": "取向…",
     ("Hermans f and the relative crystallinity (rDoC) of the ring in every frame, with their errors: "
@@ -534,16 +536,47 @@ SERIES_MAP_ZH = {
         "环：I(q) 上的紫色带",
     'Film…': '薄膜…',
     'Film': '薄膜',
-    "The film's δ and β — from a CIF, typed, or from its critical angle — for the penetration depth Λ of each incidence angle": '薄膜的 δ 和 β（来自 CIF、手动输入或由临界角得出），用于计算每个入射角的穿透深度 Λ',
+    "The film's δ and β — from a CIF, its composition and density, typed, or from its critical angle — for the penetration depth Λ of each incidence angle": '薄膜的 δ 和 β（来自 CIF、由组成和密度算出、手动输入或由临界角得出），用于计算每个入射角的穿透深度 Λ',
+    'Composition and density': '组成和密度',
+    "Film from Its Composition": "由组成得出薄膜",
+    ("δ, β and the critical angle αc of a film from its chemical formula and mass density, at the wavelength of "
+     "the frame (Henke's scattering factors)."): "由薄膜的化学式和质量密度，按当前帧的波长算出 δ、β 和临界角 αc（Henke 散射因子）。",
+    "Formula": "化学式",
+    "Density (g/cm³)": "密度（g/cm³）",
+    " at {value} Å": "，波长 {value} Å",
+    ("The chemical formula: element symbols with counts, parentheses, MA and FA for the perovskite cations "
+     "(FA0.85MA0.15PbI3). δ and β follow from Henke's scattering factors of H, C, N, O, Na, Si, Ca, I, Au and "
+     "Pb at the wavelength of the frames."):
+        "化学式：元素符号加个数，可用括号，钙钛矿的阳离子可写作 MA 和 FA（FA0.85MA0.15PbI3）。δ 和 β 由 H、C、N、O、"
+        "Na、Si、Ca、I、Au、Pb 在这些帧波长下的 Henke 散射因子算出。",
+    "The mass density of the film in g/cm³ (MAPbI₃ about 4.1; a porous film less).":
+        "薄膜的质量密度，单位 g/cm³（MAPbI₃ 约 4.1；多孔薄膜更低）。",
+    'Enter the density in g/cm³.': '请输入密度（g/cm³）。',
+    "Enter a formula, for example CH3NH3PbI3.": "请输入化学式，例如 CH3NH3PbI3。",
+    ("Cannot read the formula at “{rest}”: use element symbols, counts and parentheses, for example "
+     "CH3NH3PbI3."): "化学式在“{rest}”处无法识别：请用元素符号、个数和括号，例如 CH3NH3PbI3。",
+    "The count {count} follows no element or group.": "个数 {count} 前面没有元素或括号。",
+    "A closing parenthesis has no opening one.": "有右括号没有对应的左括号。",
+    "An opening parenthesis is not closed.": "有左括号没有闭合。",
+    "The formula holds no element.": "化学式中没有元素。",
+    "{elements}: not in GIMaP's table of scattering factors ({held}). Type δ and β, or give a CIF.":
+        "{elements}：不在 GIMaP 的散射因子表中（{held}）。请手动输入 δ 和 β，或给出 CIF。",
+    "The density must lie between 0 and 30 g/cm³.": "密度必须在 0 到 30 g/cm³ 之间。",
+    "The index needs a wavelength > 0.": "折射率需要大于 0 的波长。",
+    "The table covers {low}–{high} keV (here {energy} keV): type δ and β.":
+        "散射因子表覆盖 {low}–{high} keV（这里是 {energy} keV）：请手动输入 δ 和 β。",
     'Film for the Penetration Depth': '用于穿透深度的薄膜',
     "The penetration depth Λ at each incidence angle needs the film's refractive index n = 1 − δ + iβ at the wavelength of the frames.": '每个入射角的穿透深度 Λ 需要薄膜在这些帧的波长下的折射率 n = 1 − δ + iβ。',
     'From a CIF of the film': '来自薄膜的 CIF',
     'δ and β (× 10⁻⁶)': 'δ 和 β（× 10⁻⁶）',
     'Critical angle αc (°)': '临界角 αc (°)',
-    'With only αc, β is taken as δ / 100: Λ is right below αc and approximate above it, where absorption limits it.': '只给 αc 时，β 取 δ / 100：αc 以下的 Λ 是准确的，αc 以上由吸收决定，只是近似值。',
+    ("With only αc, β is taken as δ / 100: Λ is right below αc, and above it, where absorption limits it, several "
+     "times too large for a film of heavy elements (Pb, I). Give the composition for Λ above αc."):
+        "只给 αc 时，β 取 δ / 100：αc 以下的 Λ 是准确的；αc 以上 Λ 由吸收决定，对含重元素（Pb、I）的薄膜会大好几倍。"
+        "要得到 αc 以上的 Λ，请给出组成。",
     'Wavelength {value} Å, from the geometry of the frame on screen.': '波长 {value} Å，来自当前显示帧的几何。',
     'No wavelength yet: open a frame of the series first (a CIF needs it, and so does Λ).': '还没有波长：请先打开序列中的一帧（CIF 和 Λ 都需要它）。',
-    'Choose one of the three ways to give the film.': '请选择以上三种方式之一给出薄膜。',
+    'Choose one of the four ways to give the film.': '请选择以上四种方式之一给出薄膜。',
     ' (β assumed δ / 100)': '（β 假定为 δ / 100）',
     'Choose a CIF of the film.': '请选择薄膜的 CIF。',
     'Enter numbers.': '请输入数字。',

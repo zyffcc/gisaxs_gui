@@ -44,6 +44,22 @@ class CorrectionSpread:
     polarization: Optional[float] = None
     source: str = ""
     line: Optional[str] = None
+    radial: tuple[tuple[float, ...], tuple[float, ...]] = ((), ())
+    """q (Å⁻¹) and the binned factor of the radial I(q), for the change between two q (``between``)."""
+
+    def between(self, q_a: float, q_b: float) -> Optional[float]:
+        """How much the missing corrections would change a ratio of the radial I(q) at ``q_a`` and ``q_b``: the
+        larger of the two binned factors over the smaller, less 1 (``None`` without the radial curve or outside
+        it)."""
+        q, factor = (np.asarray(values, dtype=float) for values in self.radial)
+        if q.size < 2 or not all(q[0] <= value <= q[-1] for value in (q_a, q_b)):
+            return None
+        a, b = (float(np.interp(value, q, factor)) for value in (q_a, q_b))
+        return max(a, b) / min(a, b) - 1.0 if min(a, b) > 0 else None
+
+    def profile(self) -> dict:
+        """The radial factor as plain lists (``between`` of a record: ``spread_between``)."""
+        return {"q": list(self.radial[0]), "factor": list(self.radial[1])}
 
     @property
     def shown(self) -> bool:
@@ -97,12 +113,24 @@ def correction_spread(geometry: DetectorGeometry, corrections, valid: np.ndarray
     with np.errstate(divide="ignore", invalid="ignore"):
         applied = np.where(factor > 0, 1.0 / factor, np.nan)[::step, ::step]  # what I / F does to each pixel
     coarse = np.asarray(valid, dtype=bool)[::step, ::step] & np.isfinite(applied)
-    values, q = _kept_bins(q_curves(applied, coarse, maps.every(step)))
+    curves = list(q_curves(applied, coarse, maps.every(step)))
+    values, q = _kept_bins(curves)
     if not values.size:
         return None
+    radial_factor, radial_q = _kept_bins(curves[:1])
+    order = np.argsort(radial_q)
     return CorrectionSpread(missing, float(values.max() / values.min() - 1.0), (float(q.min()), float(q.max())),
-                            polarization, source, line)
+                            polarization, source, line,
+                            (tuple(float(v) for v in radial_q[order]), tuple(float(v) for v in radial_factor[order])))
+
+
+def spread_between(profile: Optional[dict], q_a: float, q_b: float) -> Optional[float]:
+    """``CorrectionSpread.between`` of a ``profile()`` (``None`` without one)."""
+    if not profile:
+        return None
+    return CorrectionSpread((), 0.0, (0.0, 0.0), radial=(tuple(profile.get("q") or ()),
+                                                         tuple(profile.get("factor") or ()))).between(q_a, q_b)
 
 
 __all__ = ["PIXELS_BINNED", "SPREAD_LIMIT", "THIN_BIN", "CorrectionSpread", "correction_spread", "missing_corrections",
-           "pixel_step"]
+           "pixel_step", "spread_between"]

@@ -113,6 +113,15 @@ def test_the_ratio_of_two_peaks_says_the_first_lies_nearer_the_surface(page, tmp
     table = page._series_ratio
     assert np.all(np.isfinite(table.value)) and np.all(table.sigma > 0)
     assert table.trend.verdict == "surface"
+    # A ratio within a factor of 10 on a linear axis; on a log one the bars are drawn in its coordinates.
+    assert not plot.log_check.isChecked() and page.series_peak_window_button.text() == "Window A…"
+    plot.log_check.setChecked(True)
+    _app().processEvents()
+    import pyqtgraph as pg
+    bars = [item for item in plot._extras if isinstance(item, pg.ErrorBarItem)]
+    assert len(bars) == 1 and np.nanmax(bars[0].opts["y"]) == pytest.approx(np.log10(np.nanmax(table.value)))
+    plot.log_check.setChecked(False)
+    _app().processEvents()
     hint = page.series_trace_hint.text()
     assert hint.startswith("A / B falls from") and "nearer" not in hint and "near the surface" in hint
     assert "similar exit angles" in hint
@@ -127,6 +136,12 @@ def test_the_ratio_of_two_peaks_says_the_first_lies_nearer_the_surface(page, tmp
         "up to 30 %, but not how it changes from frame to frame.")
     page._series_built["correction_spread"] = CorrectionSpread(("solid_angle", "polarization"), 0.05, (0.01, 0.2)).record()
     assert "not corrected" not in page._series_ratio_sentence(table)
+    # With the radial factor known, the change between the windows' centres (1.1 and 1.6 Å⁻¹), not over the curves.
+    whole = CorrectionSpread(("solid_angle",), 0.3, (0.5, 2.0)).record()
+    page._series_built["correction_spread"] = {**whole, "radial": {"q": [0.5, 2.0], "factor": [1.0, 1.01]}}
+    assert "not corrected" not in page._series_ratio_sentence(table)  # 0.3 % between the windows
+    page._series_built["correction_spread"] = {**whole, "radial": {"q": [0.5, 2.0], "factor": [1.0, 1.75]}}
+    assert "could change the ratio itself by up to 19 %" in page._series_ratio_sentence(table)
     page._series_built["correction_spread"] = kept
     page.set_series_film(film_entered(4.0e-6, 2.0e-7))
     assert "Λ" in page.series_trace_hint.text()
@@ -204,3 +219,26 @@ def test_a_scan_of_the_incidence_angle_says_so_above_the_map_with_a_link_to_plot
     assert '<a href="alpha">Plot against αi</a>' in label.text()
     page.series_plot_against_angle()
     assert page.series_axis_combo.currentData() == "depth:alpha" and label.isHidden()
+
+
+def test_the_spread_of_the_corrections_between_two_q_comes_from_the_radial_factor() -> None:
+    import numpy as np
+
+    from src.gimap.features.analyze.domain.correction_spread import CorrectionSpread, spread_between
+
+    spread = CorrectionSpread(("solid_angle",), 0.6, (0.2, 3.0), radial=((0.2, 1.0, 3.0), (1.0, 1.1, 1.6)))
+    assert spread.between(1.0, 3.0) == np.float64(1.6 / 1.1 - 1.0)
+    assert spread.between(0.1, 1.0) is None  # outside the curve
+    assert spread_between(spread.profile(), 0.6, 1.0) == spread.between(0.6, 1.0)
+    assert spread_between(None, 0.6, 1.0) is None
+
+
+def test_a_ratio_over_decades_is_drawn_on_a_log_axis_with_its_bars_there() -> None:
+    from src.gimap.features.analyze.presentation.bindings.series_depth import ratio_bars
+
+    y, top, bottom = ratio_bars(np.array([100.0, 1.0, 0.5]), np.array([10.0, 0.1, 0.6]), log=True)
+    assert y == pytest.approx([2.0, 0.0, math.log10(0.5)])
+    assert top == pytest.approx([math.log10(1.1), math.log10(1.1), math.log10(1.1 / 0.5)])
+    assert bottom == pytest.approx([-math.log10(0.9), -math.log10(0.9), 0.0])  # (a bar reaching zero stops)
+    y, top, bottom = ratio_bars(np.array([2.0]), np.array([0.5]), log=False)
+    assert (y[0], top[0], bottom[0]) == (2.0, 0.5, 0.5)

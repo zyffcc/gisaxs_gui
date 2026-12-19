@@ -51,7 +51,7 @@ COMPETING = "not determined: other fits of this model give {values} nm"
 value is one of several the curve allows, said with the others (not as a range, which would read as a measured
 spread)."""
 MAY_BE_BIASED = "may be biased at q_z = 0"
-WITHIN = "within about {percent} % (simulated cuts at this q_z·R)"
+WITHIN = "within about {percent} % (9 in 10 fits of simulated cuts like this)"
 """A radius whose 68 % interval is too narrow at its q_z·R, of a fit with the shape given: the error such radii have."""
 SPAN = "68 % interval {span} nm"
 """Such a radius whose 68 % interval is wider than that error: the interval is the larger error, and it is said."""

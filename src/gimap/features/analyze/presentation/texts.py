@@ -37,6 +37,7 @@ from ..application.peak_window import NO_WINDOW_CURVE
 from ..application.qmap_gallery import NO_Q_MAP
 from ..application.batch_orientation import TEMPLATES as ORIENTATION_TEMPLATES
 from ..application.peak_window_footprint import TEMPLATES as FOOTPRINT_TEMPLATES
+from src.gimap.shared.material_formula import TEMPLATES as FORMULA_TEMPLATES
 from src.gimap.shared.mesophase import TEMPLATES as MESOPHASE_TEMPLATES
 from src.gimap.shared.crystallite_size import SIZE_TEMPLATES
 
@@ -144,6 +145,7 @@ TEMPLATES: tuple[tuple[str, dict[str, Callable[[str], str]]], ...] = (
     *((template, {}) for template in FOOTPRINT_TEMPLATES),  # the footprint: why it is not removed, how L moves
     *((template, {}) for template in MESOPHASE_TEMPLATES),  # why the peaks name no ordered structure
     *((template, {"error": _frame_beyond} if template == FEWER_FRAMES else {}) for template in READ_ERRORS),
+    *((template, {}) for template in FORMULA_TEMPLATES),  # a film's formula that cannot be used
 )
 """English templates of the messages made elsewhere, with what to do with each value (default: keep it)."""
 

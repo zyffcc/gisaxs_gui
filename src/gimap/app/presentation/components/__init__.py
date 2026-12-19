@@ -5,6 +5,7 @@ from .detector_view import DetectorView
 from .feedback import EmptyState, ErrorBanner, JobStatus
 from .box_zoom import MplBoxZoom, install_box_zoom, tool_icon, zoom_button
 from .flow_layout import FlowLayout
+from .form_hint import FormHint
 from .inputs import FilePicker
 from .numeric_inputs import (
     SafeWheelComboBox,
@@ -25,6 +26,7 @@ from .sections import AdvancedSection, ParameterSection
 
 __all__ = [
     "FlowLayout",
+    "FormHint",
     "MplBoxZoom",
     "install_box_zoom",
     "tool_icon",

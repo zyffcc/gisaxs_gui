@@ -8,6 +8,7 @@ canvas keeps a usable minimum height.  A one-row footer holds Import, Export, Ap
 
 from PyQt5 import QtCore, QtWidgets
 
+from src.gimap.app.presentation.components.form_hint import FormHint
 from src.gimap.app.presentation.components.pixel_scale_input import PixelScaleInput
 
 
@@ -158,15 +159,13 @@ class GeometryCalibrationDialogView(GeometryCalibrationSections, GeometryCalibra
         self.pixelSizeLabel = QtWidgets.QLabel(self.calibration_input_group)
         self.pixelSizeLabel.setObjectName("pixelSizeLabel")
         self.calibrationInputForm.setWidget(4, QtWidgets.QFormLayout.LabelRole, self.pixelSizeLabel)
-        self.pixel_label = QtWidgets.QLabel(self.calibration_input_group)
-        self.pixel_label.setWordWrap(True)
+        self.pixel_label = FormHint(self.calibration_input_group)
         self.pixel_label.setObjectName("pixel_label")
         self.calibrationInputForm.setWidget(4, QtWidgets.QFormLayout.FieldRole, self.pixel_label)
         self.detectorLabel = QtWidgets.QLabel(self.calibration_input_group)
         self.detectorLabel.setObjectName("detectorLabel")
         self.calibrationInputForm.setWidget(5, QtWidgets.QFormLayout.LabelRole, self.detectorLabel)
-        self.detector_label = QtWidgets.QLabel(self.calibration_input_group)
-        self.detector_label.setWordWrap(True)
+        self.detector_label = FormHint(self.calibration_input_group)
         self.detector_label.setObjectName("detector_label")
         self.calibrationInputForm.setWidget(5, QtWidgets.QFormLayout.FieldRole, self.detector_label)
         self.detectorModelLabel = QtWidgets.QLabel(self.calibration_input_group)
@@ -202,7 +201,7 @@ class GeometryCalibrationDialogView(GeometryCalibrationSections, GeometryCalibra
         self.range_combo.addItem("")
         self.range_combo.addItem("")
         self.calibrationInputForm.setWidget(8, QtWidgets.QFormLayout.FieldRole, self.range_combo)
-        self.energy_source_label = QtWidgets.QLabel(self.calibration_input_group)
+        self.energy_source_label = FormHint(self.calibration_input_group)  # the whole width of the form
         self.energy_source_label.setObjectName("energy_source_label")
         self.energy_source_label.setWordWrap(True)
         self.wavelength_spin = QtWidgets.QDoubleSpinBox(self.calibration_input_group)
@@ -213,7 +212,7 @@ class GeometryCalibrationDialogView(GeometryCalibrationSections, GeometryCalibra
         self.wavelength_spin.setSpecialValueText("Required")
         self.wavelength_spin.setKeyboardTracking(False)
         self.calibrationInputForm.insertRow(1, "Wavelength", self.wavelength_spin)
-        self.calibrationInputForm.insertRow(2, "", self.energy_source_label)
+        self.calibrationInputForm.insertRow(2, self.energy_source_label)
         self.calibrationInputContentLayout.addWidget(self.calibration_input_group)
         self.calibrationInputSectionLayout.addWidget(self.calibrationInputContent)
         self.controlsLayout.addWidget(self.calibration_input_section)

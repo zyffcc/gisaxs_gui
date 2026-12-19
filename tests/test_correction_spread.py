@@ -44,6 +44,10 @@ def test_the_solid_angle_alone_changes_the_curves_by_cos3_2theta_between_their_e
     low, high = (_two_theta(q, 1.0) for q in spread.q_range)
     assert spread.change == pytest.approx(math.cos(low) ** 3 / math.cos(high) ** 3 - 1.0, rel=0.02)
     assert spread.shown and 0.15 < spread.change < 0.4
+    # Between two q of the radial curve: cos³ 2θ at each (a ratio of two peaks 0.1 Å⁻¹ apart barely changes).
+    q_a, q_b = 1.0, 1.1
+    expected = math.cos(_two_theta(q_a, 1.0)) ** 3 / math.cos(_two_theta(q_b, 1.0)) ** 3 - 1.0
+    assert spread.between(q_a, q_b) == pytest.approx(expected, rel=0.05, abs=2e-4) and spread.between(q_a, q_b) < 0.01
 
 
 def test_on_a_tilted_detector_the_spread_is_what_turning_the_correction_on_does_to_a_uniform_frame():

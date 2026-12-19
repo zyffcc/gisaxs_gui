@@ -110,6 +110,8 @@ MENUS_ZH = {
         "GIMaP 及其 Windows 便携包中不属于 GIMaP 自己的内容，以及它们的许可证",
     # the documents
     "Physics and Methods": "物理与方法",
+    "{title} opened in your web browser.": "{title}已在网页浏览器中打开。",
+    "No web browser opened the page. Open it from:\n{path}": "没有网页浏览器打开这个页面。请从这里打开：\n{path}",
     "The physics and methods manual was not found:\n{path}": "找不到物理与方法手册：\n{path}",
     "Third-party Notices": "第三方声明",
     "The third-party notices were not found:\n{path}": "找不到第三方声明：\n{path}",

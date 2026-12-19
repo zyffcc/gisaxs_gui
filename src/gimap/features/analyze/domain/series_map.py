@@ -166,20 +166,29 @@ class SeriesMap:
 
     def default_window(self, points: int = 11) -> tuple[float, float]:
         """An x window of ``points`` grid points where the series changes most (``most_changing_x``), centred on the
-        highest point of the last quarter of the rows nearby: a peak that grows or moves there lies inside it with
-        background on both sides, enough for ``track_peak`` (a background line through two points at each edge)."""
+        peak there: the highest local maximum within two half-widths of the last quarter of the rows where the series
+        grows, of the first quarter where it fades (a phase that appears, or one seen only at the first, shallow
+        incidence angles of a scan). The largest change in units of the noise often lies on a flank, where the change
+        is smooth (at the centre of a peak that grows or fades unevenly the frames scatter more). A peak that grows,
+        fades or moves there lies inside the window with background on both sides, enough for ``track_peak`` (a
+        background line through two points at each edge); the flank of a stronger neighbour is no maximum, and without
+        one nearby the window stays on the largest change."""
         x = np.asarray(self.x, dtype=float)
         if x.size < 2:
             return float(x[0]) - 0.01, float(x[0]) + 0.01
         half = max(2, points // 2)
         index = int(np.argmin(np.abs(x - self.most_changing_x())))
-        near = slice(max(0, index - half), min(x.size, index + half + 1))
+        near = slice(max(0, index - 2 * half), min(x.size, index + 2 * half + 1))
         quarter = max(1, self.rows // 4)
+        change = self._change_scores()[0][index]
+        rows = self.image[:quarter] if np.isfinite(change) and change < 0 else self.image[-quarter:]
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out
-            late = np.nanmean(self.image[-quarter:, near].astype(float), axis=0)
-        if np.isfinite(late).any():
-            index = near.start + int(np.nanargmax(late))
+            profile = np.nanmean(rows[:, near].astype(float), axis=0)
+        inner = [i for i in range(1, profile.size - 1) if np.isfinite(profile[i - 1:i + 2]).all()
+                 and profile[i] >= profile[i - 1] and profile[i] >= profile[i + 1]]
+        if inner:
+            index = near.start + max(inner, key=lambda i: profile[i])
         low, high = max(0, index - half), min(x.size - 1, index + half)
         return float(x[low]), float(x[high])
 

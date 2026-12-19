@@ -444,6 +444,30 @@ def test_overwriting_a_saved_profile_asks_only_for_a_significant_change(tmp_path
     assert view_model.significantly_changed_profile() is not None
 
 
+def test_the_detector_chosen_for_the_pixel_size_names_the_profile_when_the_file_names_none(tmp_path: Path) -> None:
+    """A frame whose file names no detector: the model chosen in Calibration's detector list goes with the request,
+    becomes the result's detector and names the instrument profile; a detector the file names comes first."""
+    from tests.test_binned_calibration import cropped_agbh
+
+    from src.gimap.features.calibration.domain import CalibrationRequest, profile_name_for
+    from src.gimap.features.calibration.domain.engine import CalibrationEngine
+    from src.gimap.features.calibration.domain.models import DetectorImage
+
+    data = cropped_agbh()
+    path = tmp_path / "rings.npy"
+    np.save(path, data)
+    image = DetectorImage(data, np.zeros(data.shape, dtype=bool), path, pixel_size_x_m=75e-6, pixel_size_y_m=75e-6)
+    request = CalibrationRequest(image, 12.398419843320026 / .9184, standard_key="agbh", detector_name="Eiger2 4M")
+    assert request.algorithm_options()["detector_name"] == "Eiger2 4M"
+    assert "detector_name" not in CalibrationRequest(image, 12.0).algorithm_options()
+    result = CalibrationEngine().calibrate(image, **request.algorithm_options())
+    rows, columns = data.shape
+    assert result.detector_name == "Eiger2 4M" and profile_name_for(result) == f"Eiger2 4M {rows}×{columns}"
+    named = DetectorImage(data, np.zeros(data.shape, dtype=bool), path, pixel_size_x_m=75e-6, pixel_size_y_m=75e-6,
+                          detector_name="PILATUS3 1M")
+    assert CalibrationEngine().calibrate(named, **request.algorithm_options()).detector_name == "PILATUS3 1M"
+
+
 def test_contexts_without_a_profile_store_do_not_record_profiles(tmp_path: Path) -> None:
     view_model = create_calibration_view_model(_in_memory_context())
     view_model.result = _result(tmp_path / "source.cbf")

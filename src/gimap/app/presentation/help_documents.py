@@ -299,6 +299,10 @@ def write_page(source: Path, title: str) -> Path:
     return page_path(source)
 
 
+OPENED = "{title} opened in your web browser."
+NOT_OPENED = "No web browser opened the page. Open it from:\n{path}"
+
+
 def open_document(parent: Optional[QWidget], source: Path, title: str, missing: str,
                   section: str = "") -> Optional[Path]:
     """Render ``source`` and open it in the default browser; the page written, or ``None`` when ``source``
@@ -313,7 +317,12 @@ def open_document(parent: Optional[QWidget], source: Path, title: str, missing: 
     except (OSError, UnicodeDecodeError) as exc:
         warn(parent, title, trf("{name} could not be opened: {error}", name=source.name, error=exc))
         return None
-    QDesktopServices.openUrl(QUrl.fromLocalFile(str(shown)))
+    if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(shown))):
+        warn(parent, title, trf(NOT_OPENED, path=shown))
+    elif parent is not None:  # (the browser may open behind the window: say where the page went)
+        from .components import show_toast
+
+        show_toast(parent.window(), trf(OPENED, title=title), level="info")
     return page
 
 

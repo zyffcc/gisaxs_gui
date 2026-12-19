@@ -76,7 +76,8 @@ from .guided_words import words
 
 PEAK_MAP_PX = 460
 Q_MAP_PX = 520
-FRAME_ACTIONS = ("guidedSavePeaks", "guidedCopyPeaks", "guidedRefineFit", "guidedSaveReport", "guidedCompareButton")
+FRAME_ACTIONS = ("guidedSavePeaks", "guidedCopyPeaks", "guidedRefineFit", "guidedRefineLognormal", "guidedSaveReport",
+                 "guidedCompareButton")
 """Buttons that act on the frame shown in Analyze: off while the results are another frame's (with Show in Fitting)."""
 SERIES_HEADERS = (("q (Å⁻¹)", ""), ("at the start", "Frames 1–10 summed."), ("at the end", "The frames in the results above."),
                   ("change", "Reliable peaks only. Peaks closer than half their width are the same line; it shifted if it "

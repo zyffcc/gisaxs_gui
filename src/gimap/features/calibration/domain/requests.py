@@ -24,6 +24,8 @@ class CalibrationRequest:
     """Where the energy came from (``file header``, ``entered by user`` …), written into the result's metadata."""
 
     pixel_size_source: str = ""
+    detector_name: str = ""
+    """The detector model chosen for the pixel size, when the file names none: the instrument profile is named after it."""
 
     def algorithm_options(self) -> dict:
         return {
@@ -38,4 +40,5 @@ class CalibrationRequest:
             "rot3_deg": self.rot3_deg,
             "energy_source": self.energy_source,
             **({"pixel_size_source": self.pixel_size_source} if self.pixel_size_source else {}),
+            **({"detector_name": self.detector_name} if self.detector_name else {}),
         }

@@ -98,6 +98,8 @@ def test_axis_parts_takes_the_quantity_and_unit_of_a_label() -> None:
     assert axis_parts("I (counts/pixel)") == ("I", "counts/pixel")
     assert axis_parts("FWHM (Å⁻¹)") == ("FWHM", "Å⁻¹")
     assert axis_parts("Δ/σ") == ("Δ/σ", "")
+    assert axis_parts("Penetration depth Λ (nm)") == ("Λ", "nm") and axis_parts("Incidence angle αi (°)") == ("αi", "°")
+    assert axis_parts("Area A / Area B") == ("Area A / Area B", "")
     assert axis_parts("", fallback="y") == ("y", "") and axis_parts(None) == ("x", "")
 
 
@@ -501,5 +503,24 @@ def test_narrow_end_plot_keeps_both_coordinates_in_view():
         _settle()
         _hover(plot, .155, 37.72)
         assert label.text() == plot.readout.text and "\n" not in label.text()
+    finally:
+        _close(host, plot)
+
+
+def test_a_narrow_point_readout_puts_each_value_on_its_own_line_before_cutting_one():
+    from src.gimap.app.presentation.components.curve_plot_extras import view_rect
+
+    host, plot = _plot(230, 260)
+    try:
+        plot.set_labels("Penetration depth Λ (nm)", "Area A / Area B")
+        plot.set_curves([("A / B", [4.73, 37.4, 368.0], [31.8, 1.971, 0.4161])], markers=[True],
+                        read_points=True, point_names=[["film_ai0.15_00005.tif", "film_ai0.18_00006.tif",
+                                                        "film_ai0.22_00007.tif"]])
+        plot.log_check.setChecked(False)
+        _settle()
+        _hover(plot, 37.4, 1.971)
+        label = plot.readout.label
+        assert label.text().splitlines()[:2] == ["Area A / Area B = 1.971", "Λ = 37.4 nm"]
+        assert view_rect(plot).contains(label.geometry())
     finally:
         _close(host, plot)

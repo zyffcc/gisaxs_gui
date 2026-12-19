@@ -202,3 +202,15 @@ def test_the_texts_have_chinese() -> None:
         assert text in SERIES_MAP_ZH
     for kind in application._KINDS:
         assert kind.name in SERIES_MAP_ZH, kind.name
+
+
+def test_a_series_whose_names_share_part_of_a_number_is_named_without_it() -> None:
+    """film_ai0.06_00001 … film_ai0.50_00010 share “film_ai0.”: the series is film_ai, not film_ai0."""
+    from pathlib import Path
+
+    from src.gimap.features.analyze.presentation.bindings.series_stages import series_name
+
+    stems = [f"film_ai{angle:.2f}_{index:05d}" for index, angle in enumerate((0.06, 0.08, 0.1, 0.5), start=1)]
+    assert series_name([Path(f"{stem}.tif") for stem in stems], stems) == "film_ai"
+    stems = ["sample_T25_00001", "sample_T25_00002"]
+    assert series_name([Path(f"{stem}.tif") for stem in stems], stems) == "sample_T25"

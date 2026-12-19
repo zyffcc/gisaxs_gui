@@ -200,19 +200,24 @@ def test_export_replays_structural_results_on_public_frame(exported, tmp_path, m
     assert comparison["kind"] == "automatic"
     assert {ref["sha256"] for ref in comparison["relocated_inputs"].values()} == set(archive["input_sha256"].values())
     different = {key: item for key, item in comparison["sections"].items() if item["status"] != "identical"}
-    if SAME_BITS or case == "p08":
+    if case == "p08":
         assert comparison["status"] == "identical", different
     else:
-        # Apple silicon: the replayed Predict can give other GALAXI solutions (tests/repeatability.py; macOS CI, the
-        # positive arm). Everything before the fit repeats, and the replayed fit is compared with the archive below.
+        # The replayed Predict can give other GALAXI solutions: on Apple silicon, and rarely on x86-64 too
+        # (tests/repeatability.py). Everything before the fit repeats, and the replayed fit is compared with the
+        # archive below.
         assert set(different) <= {"fit"}, different
-        assert_columns_replayed(comparison.get("tables", {}))
+        if SAME_BITS and not different:
+            assert comparison["status"] == "identical"
+        else:
+            assert_columns_replayed(comparison.get("tables", {}))
+    fit_repeated = "fit" not in different
     if case != "p08":
         assert comparison["sections"]["predict_options"]["status"] == "identical"
     replay = json.loads((tmp_path / "reproduced_report.json").read_text(encoding="utf-8"))
     # Check both ends. The numerical archive is independent of this test run and of the replay comparator.
-    for report in (record, replay):
-        if ARCHIVE_PLATFORM or case == "p08":
+    for report, repeated in ((record, True), (replay, fit_repeated)):
+        if (ARCHIVE_PLATFORM and repeated) or case == "p08":
             compare_archive(structural_results(report), archive["expected"],
                             elsewhere=archive.get("refreshed_elsewhere", ()))
         else:

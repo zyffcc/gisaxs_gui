@@ -614,10 +614,15 @@ ANALYZE_ZH = {
     "q box: I(q∥)": "q 框：I(q∥)",
     "Analyze was cleared.": "分析页已清空。",
     "Refraction in the film, αc": "薄膜内的折射，αc",
+    "From composition…": "由组成计算…",
+    ("αc of the film from its chemical formula and density at the wavelength of the frame; ticks Refraction in "
+     "the film"): "由化学式和密度按当前帧的波长算出薄膜的 αc，并勾选“薄膜内的折射，αc”",
+    "δ and β of the film from its chemical formula and density at the wavelength of the frame":
+        "由化学式和密度按当前帧的波长算出薄膜的 δ 和 β",
     "q_z inside the film: k(√(sin²αf − sin²αc) + √(sin²αi − sin²αc)); q∥ does not change. Pixels below αc are left out of the maps and the cuts in q_z. Off: the kinematic q_z in vacuum.":
         "薄膜内的 q_z：k(√(sin²αf − sin²αc) + √(sin²αi − sin²αc))；q∥ 不变。低于 αc 的像素不进入 q 图和 q_z 切线。关闭时为真空中的运动学 q_z。",
-    "Critical angle αc of the film at this energy, e.g. from its density (tables such as CXRO) or from the Yoneda band":
-        "薄膜在该能量下的临界角 αc，可由密度（查 CXRO 等表格）或 Yoneda 带得到",
+    ("Critical angle αc of the film at this energy: from its composition and density (From composition…), or "
+     "from the Yoneda band"): "薄膜在该能量下的临界角 αc：由组成和密度算出（由组成计算…），或由 Yoneda 带得到",
     "refraction αc {value}°": "折射 αc {value}°",
     "refraction": "折射",
     # The Export step of the rail (analyze/presentation/bindings/export_target.EXPORT_STEP, EXPORTED_STEP)

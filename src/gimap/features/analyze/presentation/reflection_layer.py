@@ -63,9 +63,11 @@ class ReflectionLayer:
         self.spots = ()
         self.labels = []
         self.legend = ()
+        self.lines = ()
+        self._line_labels = True
 
     def clear(self) -> None:
-        self.arcs = self.spots = self.legend = ()
+        self.arcs = self.spots = self.legend = self.lines = ()
         self.labels = []
         if self._corner is not None:
             scene = self._corner.scene()
@@ -93,6 +95,7 @@ class ReflectionLayer:
 
         self.clear()
         self.arcs, self.spots, self.legend = arcs, spots, legend
+        self.lines, self._line_labels = tuple(lines), labels
         for color, xs, ys in arcs:
             self._add(pg.PlotDataItem(xs, ys, pen=pg.mkPen(color, width=1.2, style=Qt.DashLine), connect="finite"))
         for color, x, text in lines:
@@ -132,6 +135,10 @@ class ReflectionLayer:
         item.setPos(6, 6)
         item.setZValue(Z_VALUE + 1)
         self._corner = item
+
+    def figure_lines(self) -> list[tuple[str, float, str]]:
+        """The vertical lines drawn, ``(colour, x, label)``, the label only where the plot shows one."""
+        return [(color, float(x), text if self._line_labels else "") for color, x, text in self.lines]
 
     @property
     def shown(self) -> int:

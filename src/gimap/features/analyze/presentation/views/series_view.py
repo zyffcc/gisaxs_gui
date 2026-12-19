@@ -367,6 +367,7 @@ class SeriesView(SeriesFitView):
         header.insertWidget(max(0, header.indexOf(self.series_profile_plot.zoom_button)), self.series_pin_button)
         self.series_trace_plot = CurvePlot("", parent, log_y=False)
         self.series_trace_plot.setObjectName("analyzeSeriesTrace")
+        self.series_trace_plot.log_check.setText("Log y")  # (a position, a width or a ratio: not always an intensity)
         self.series_trace_plot.set_empty_text(CHANGE_EMPTY)  # only that kind: ``bindings/series.py`` clears it else
         # Bottom right: the traces (the change of every stage) rise to the top right, under a legend there.
         self.series_trace_plot.legend.setOffset(TRACE_LEGEND_OFFSET)
@@ -386,11 +387,18 @@ class SeriesView(SeriesFitView):
             "from the noise of each frame (frames at several incidence angles: which peak lies nearer the surface)."
         )
         self.series_trace_plot.header_layout.insertWidget(0, self.series_trace_combo)
+        # The window buttons under the header, on a row that wraps: whole in a narrow panel and in any language.
+        self.series_trace_buttons = QWidget(self.series_trace_plot)
+        buttons = FlowLayout(self.series_trace_buttons, spacing=6)
+        column = self.series_trace_plot.layout()
+        below_header = next(index for index in range(column.count())
+                            if column.itemAt(index).layout() is self.series_trace_plot.header_layout) + 1
+        column.insertWidget(below_header, self.series_trace_buttons)
         self.series_peak_window_button = QPushButton("Window…", parent)
         self.series_peak_window_button.setToolTip("Set both edges of the window for all frames (the cyan band on the map)")
         self.series_peak_window_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)  # whole, in any language
         self.series_peak_window_button.hide()
-        self.series_trace_plot.header_layout.insertWidget(1, self.series_peak_window_button)
+        buttons.addWidget(self.series_peak_window_button)
         self.series_fit_peak_button = QPushButton("Fit Peak…", parent)
         self.series_fit_peak_button.setObjectName("analyzeSeriesFitPeak")
         self.series_fit_peak_button.setToolTip(
@@ -398,13 +406,13 @@ class SeriesView(SeriesFitView):
             "position, d, Δd/d₀ and FWHM with their errors")
         self.series_fit_peak_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.series_fit_peak_button.hide()
-        self.series_trace_plot.header_layout.insertWidget(2, self.series_fit_peak_button)
+        buttons.addWidget(self.series_fit_peak_button)
         self.series_window_b_button = QPushButton("Window B…", parent)
         self.series_window_b_button.setObjectName("analyzeSeriesWindowB")
         self.series_window_b_button.setToolTip("Set both edges of window B, the pink band on the map")
         self.series_window_b_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.series_window_b_button.hide()
-        self.series_trace_plot.header_layout.insertWidget(3, self.series_window_b_button)
+        buttons.addWidget(self.series_window_b_button)
         # Both curves use the full width, including after Wide or a window resize.
         self.series_plots = StackedPlots(self.series_profile_plot, self.series_trace_plot, parent,
                                        least_height=SERIES_PLOTS_HEIGHT)
@@ -543,8 +551,8 @@ class SeriesView(SeriesFitView):
         self.series_film_button = QPushButton("Film…", self.series_film_row)
         self.series_film_button.setObjectName("analyzeSeriesFilmButton")
         self.series_film_button.setToolTip(
-            "The film's δ and β — from a CIF, typed, or from its critical angle — for the penetration depth Λ of "
-            "each incidence angle")
+            "The film's δ and β — from a CIF, its composition and density, typed, or from its critical angle — for "
+            "the penetration depth Λ of each incidence angle")
         film.addWidget(QLabel("Film", self.series_film_row))
         film.addWidget(self.series_film_label, 1)
         film.addWidget(self.series_film_button)

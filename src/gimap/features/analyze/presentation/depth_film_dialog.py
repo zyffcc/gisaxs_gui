@@ -9,13 +9,16 @@ from PyQt5.QtWidgets import QDialog, QDialogButtonBox, QFileDialog
 
 from src.gimap.app.presentation.i18n import apply_to, current_language, language_changed, tr, trf
 
-from ..application.series_depth import DepthFilm, film_entered, film_from_cif, film_from_critical_angle
+from ..application.series_depth import (
+    DepthFilm, film_entered, film_from_cif, film_from_critical_angle, film_from_formula,
+)
 from .texts import message_text
 from .views.depth_film_view import DepthFilmView
 
 WAVELENGTH = "Wavelength {value} Å, from the geometry of the frame on screen."
 NO_WAVELENGTH = "No wavelength yet: open a frame of the series first (a CIF needs it, and so does Λ)."
-CHOOSE = "Choose one of the three ways to give the film."
+CHOOSE = "Choose one of the four ways to give the film."
+NEEDS_DENSITY = "Enter the density in g/cm³."
 RESULT = "δ = {delta} × 10⁻⁶, β = {beta} × 10⁻⁶, αc = {alpha_c}°"
 ASSUMED = " (β assumed δ / 100)"
 CIF_FILTER = "CIF files (*.cif);;All files (*)"
@@ -33,9 +36,9 @@ class DepthFilmDialog(QDialog, DepthFilmView):
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
         self.cif_button.clicked.connect(self._choose_cif)
-        for radio in (self.cif_radio, self.entered_radio, self.critical_radio):
+        for radio in (self.cif_radio, self.formula_radio, self.entered_radio, self.critical_radio):
             radio.toggled.connect(lambda _on: self._check())
-        for edit in (self.delta_edit, self.beta_edit, self.critical_edit):
+        for edit in (self.formula_edit, self.density_edit, self.delta_edit, self.beta_edit, self.critical_edit):
             edit.textChanged.connect(lambda _text: self._check())
             edit.textEdited.connect(lambda _text, edit=edit: self._chosen_with(edit))
         self._offer(film, corrections)
@@ -52,6 +55,9 @@ class DepthFilmDialog(QDialog, DepthFilmView):
                 cif = film.detail.split(" (")[0] if cif is None else cif
             elif film.source == "entered":
                 delta, beta = film.delta, film.beta
+            elif film.source == "composition":
+                self.formula_edit.setText(film.formula)
+                self.density_edit.setText(format(film.density_g_cm3, ".6g"))
             else:
                 alpha_c = film.critical_angle_deg
         if cif:
@@ -64,7 +70,8 @@ class DepthFilmDialog(QDialog, DepthFilmView):
             self.critical_edit.setText(format(alpha_c, ".6g"))
         source = film.source if film is not None else ("cif" if cif else "entered" if delta is not None else
                                                         "critical angle" if alpha_c else None)
-        radio = {"cif": self.cif_radio, "entered": self.entered_radio, "critical angle": self.critical_radio}.get(source)
+        radio = {"cif": self.cif_radio, "composition": self.formula_radio, "entered": self.entered_radio,
+                 "critical angle": self.critical_radio}.get(source)
         if radio is not None:
             radio.setChecked(True)
 
@@ -75,7 +82,9 @@ class DepthFilmDialog(QDialog, DepthFilmView):
         self._check()
 
     def _chosen_with(self, edit) -> None:
-        (self.critical_radio if edit is self.critical_edit else self.entered_radio).setChecked(True)
+        radio = (self.critical_radio if edit is self.critical_edit else
+                 self.formula_radio if edit in (self.formula_edit, self.density_edit) else self.entered_radio)
+        radio.setChecked(True)
 
     def _choose_cif(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, tr("Film CIF"), self._folder, tr(CIF_FILTER))
@@ -98,6 +107,13 @@ class DepthFilmDialog(QDialog, DepthFilmView):
                 if not self._wavelength:
                     raise ValueError(NO_WAVELENGTH)
                 self.film = film_from_cif(self._cif, self._wavelength)
+            elif self.formula_radio.isChecked():
+                if not self._wavelength:
+                    raise ValueError(NO_WAVELENGTH)
+                if not self.density_edit.text().strip():
+                    raise ValueError(NEEDS_DENSITY)
+                self.film = film_from_formula(self.formula_edit.text(), self._number(self.density_edit),
+                                              self._wavelength)
             elif self.entered_radio.isChecked():
                 self.film = film_entered(1e-6 * self._number(self.delta_edit), 1e-6 * self._number(self.beta_edit))
             elif self.critical_radio.isChecked():

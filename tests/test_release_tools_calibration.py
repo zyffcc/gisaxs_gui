@@ -177,7 +177,7 @@ def test_the_line_of_a_loaded_image_follows_the_language(language, chinese) -> N
             "en": "Image loaded. Enter the energy or wavelength to calibrate.",
             "zh": "已载入图像。请输入能量或波长再标定。",
         }[language]
-        assert dialog.preview_info_label.text() == "Pilatus1M.edf  ·  981 × 1043 px"  # the file and its size
+        assert dialog.preview_info_label.text() == "Pilatus1M.edf  ·  1043×981 px"  # the file and its size
         assert dialog.pixel_label.text() == {
             "en": "172.000 × 172.000 µm (from frame size; check)",
             "zh": "172.000 × 172.000 µm（根据图像尺寸推定，请核对）",
@@ -390,6 +390,39 @@ class _OlderAnalyzePage:
 
     def _refresh_profiles(self) -> None:
         self._calls.append(("_refresh_profiles", True))
+
+
+def test_the_preview_is_saved_named_after_the_frame_where_the_last_file_went(tmp_path, boxes, monkeypatch) -> None:
+    """The preview's Save: a dialog of GIMaP's in the interface language, the frame's name beside it, then the folder
+    the last file went to; light colours; a toast."""
+    app = _app()
+    dialog = GeometryCalibrationDialog(app_context=_context())
+    dialog.show()
+    try:
+        source = tmp_path / "data" / "LaB6_00001.tif"
+        _show(dialog, _result(source))
+        out = tmp_path / "out"
+        out.mkdir()
+        asked = []
+
+        def ask(_parent, title, suggested, _filter, *_args, **_kwargs):
+            asked.append((title, suggested))
+            return str(out / Path(suggested).name), ""
+
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", ask)
+        saved = dialog.toolbar.save_figure()
+        assert asked == [("Save Calibration Plot", str(source.parent / "LaB6_00001_calibration_rings.png"))]
+        assert saved == out / "LaB6_00001_calibration_rings.png" and saved.stat().st_size > 1000 and not boxes
+        dialog.toolbar.save_figure()
+        assert asked[1][1] == str(out / "LaB6_00001_calibration_rings.png")  # where the last file went
+        dialog.detector_combo.setCurrentIndex(dialog.detector_combo.findData("custom"))
+        assert dialog.run_detector_name() == ""
+        model = next(iter(dialog.detector_models))
+        dialog.detector_combo.setCurrentIndex(dialog.detector_combo.findData(model))
+        assert dialog.run_detector_name() == model
+        _settle(app)
+    finally:
+        _dispose(dialog)
 
 
 def test_apply_tells_analyze_that_the_geometry_was_calibrated(tmp_path, boxes) -> None:

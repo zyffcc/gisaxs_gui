@@ -15,12 +15,16 @@ from PyQt5.QtWidgets import (
 
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
+from src.gimap.app.presentation.theme.figures import exported_colors
+from src.gimap.shared.figures import FIGURE_FILE_FILTER, save_figure
 
 from ..result_numbers import geometry_text
 from .energy_source import FROM_IMPORT
 
 LOGGER = logging.getLogger(__name__)
 
+SAVE_PLOT = "Save Calibration Plot"
+"""The title of the preview's Save dialog."""
 CLOSE_UNAPPLIED = "Close Without Applying"
 """The Close button while the result shown has not been applied: Analyze does not use it then."""
 
@@ -32,6 +36,34 @@ class PersistenceMixin:
     """The unverified candidate the person agreed to use: Apply and Export do not ask again for it."""
     _applied_key = None
     """The solution and values last applied (``_shown_key``); the Close button says when the one shown differs."""
+    _export_folder = None
+    """The folder of the last file saved from this window: the next export and the preview's Save start there."""
+
+    def _saved_in(self, source, name: str) -> str:
+        """``name`` in the folder of the last file saved here, else beside ``source`` (the calibration frame)."""
+        return str(Path(self._export_folder or Path(source).parent) / name)
+
+    def save_preview(self, path=None):
+        """The preview's Save: the rings over the frame as shown, in matplotlib's own colours (not the screen theme's),
+        named after the frame; a toast says where it went. The path saved, or None."""
+        source = self.result.source_image if self.result is not None else self.path_edit.text().strip().strip('"')
+        if not path:
+            suggested = self._saved_in(source, f"{Path(source).stem or 'calibration'}_calibration_rings.png")
+            path, _ = QFileDialog.getSaveFileName(self, tr(SAVE_PLOT), suggested, FIGURE_FILE_FILTER)
+        if not path:
+            return None
+        try:
+            with exported_colors(self.figure):
+                saved = save_figure(self.figure, path)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr(SAVE_PLOT), trf("Could not save {name}: {reason}", name=Path(path).name,
+                                                         reason=exc))
+            return None
+        finally:
+            self.canvas.draw_idle()
+        self._export_folder = saved.parent
+        self._show_saved_toast(trf("Saved {name}.", name=saved.name), saved)
+        return saved
 
     def _shown_key(self):
         if self.result is None:
@@ -112,6 +144,8 @@ class PersistenceMixin:
         if not self._confirm_unverified():
             return
         default = self.view_model.default_export_path(self.result.source_image)
+        if self._export_folder is not None:
+            default = self._saved_in(default, Path(default).name)
         poni_filter = tr("pyFAI geometry (*.poni)")
         filters = poni_filter if poni else f"{tr('JSON Files (*.json)')};;{poni_filter}"
         if poni:
@@ -128,6 +162,7 @@ class PersistenceMixin:
                 LOGGER.exception("Failed to export calibration")
                 QMessageBox.warning(self, tr("Export Calibration"), tr(str(exc)))
                 return
+            self._export_folder = Path(path).parent
             # The name only: the full path is one click away (Open Folder in the toast).
             text = trf("Calibration exported: {name}", name=self.view_model.source_name(path))
             candidate = self.result.selected_candidate

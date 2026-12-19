@@ -85,12 +85,16 @@ class PointReadout:
 
 def axis_parts(label: str, *, folded: bool = False, fallback: str = "x") -> tuple[str, str]:
     """Quantity and unit of an axis label: “q (Å⁻¹)” → (q, Å⁻¹), “χ or |χ| (°)” → (χ, °) or, while the halves
-    are drawn on |x| (``folded``), (|χ|, °); “Intensity” → (I, “”)."""
+    are drawn on |x| (``folded``), (|χ|, °); “Intensity” → (I, “”); a name with its symbol last, its symbol
+    (“Penetration depth Λ (nm)” → (Λ, nm))."""
     text, unit = str(label or "").strip(), ""
     start = text.rfind(" (")
     if start >= 0 and text.endswith(")"):
         text, unit = text[:start], text[start + 2:-1].strip()
     symbol = text.split(" or ")[0].strip() or fallback
+    words = symbol.split()
+    if len(words) > 1 and "/" not in symbol and not words[-1].isascii():  # “Penetration depth Λ” → Λ, “… αi” → αi
+        symbol = words[-1]
     if folded:
         return f"|{symbol.strip('|')}|", unit
     return ("I" if symbol.lower() == "intensity" else symbol), unit

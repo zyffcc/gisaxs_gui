@@ -240,11 +240,15 @@ class MatplotlibFigureWriter:
         sides: Optional[Sequence[Optional[np.ndarray]]] = None,
         colors: Optional[Sequence[str]] = None,
         show_points: Optional[Sequence[bool]] = None,
+        marks: Sequence = (),
+        mark_names: Sequence = (),
     ) -> Path:
-        """One line per curve (in ``colors`` when given, as on screen); a curve with ``sides`` draws each half in its own colour."""
+        """One line per curve (in ``colors`` when given, as on screen); a curve with ``sides`` draws each half in its own
+        colour; ``marks`` and ``mark_names``: the reflections drawn over the curves (``draw_curves``)."""
         figure = publication_figure(COLUMN_WIDTH_CM, COLUMN_WIDTH_CM * 0.75)
         axes = figure.add_subplot()
-        draw_curves(axes, curves, log_y=log_y, log_x=log_x, sides=sides, colors=colors, show_points=show_points)
+        draw_curves(axes, curves, log_y=log_y, log_x=log_x, sides=sides, colors=colors, show_points=show_points,
+                    marks=marks, mark_names=mark_names)
         axes.set_xlabel(x_label)
         axes.set_ylabel(y_label)
         if title:
@@ -260,9 +264,13 @@ class MatplotlibFigureWriter:
 
 
 def draw_curves(axes, curves, *, log_y: bool = True, log_x: bool = False, sides=None, colors=None, show_points=None,
-                legend_pt: float = 7) -> None:
+                legend_pt: float = 7, marks=(), mark_names=()) -> None:
     """One line per curve on ``axes`` (in ``colors`` when given, as on screen; a curve with ``sides`` each half in its
-    own colour), log axes as asked, and a legend when there is more than one line."""
+    own colour), log axes as asked, and a legend when there is more than one line.
+
+    ``marks``: ``(colour, x, label)`` dashed vertical lines over the curves (the reflections of known phases, as on the
+    plot; a label written along its line) within the curves' x range, and ``mark_names`` the ``(name, colour)`` of the
+    phases, added to the legend."""
     for index, (name, x, y) in enumerate(curves):
         x = np.asarray(x, dtype=float)
         y = np.asarray(y, dtype=float)
@@ -286,8 +294,31 @@ def draw_curves(axes, curves, *, log_y: bool = True, log_x: bool = False, sides=
         axes.set_yscale("log")
     if log_x:
         axes.set_xscale("log")
-    if len(axes.get_lines()) > 1:
-        axes.legend(fontsize=legend_pt, frameon=False)
+    lines = [line for line in axes.get_lines() if line.get_label() and not line.get_label().startswith("_")]
+    handles = lines if len(axes.get_lines()) > 1 else []
+    if marks:
+        from matplotlib.lines import Line2D
+
+        _draw_marks(axes, marks, legend_pt)
+        handles = handles + [Line2D([], [], color=color, lw=0.8, linestyle="--", label=name)
+                             for name, color in mark_names]
+    if handles:
+        axes.legend(handles=handles, fontsize=legend_pt, frameon=False)
+
+
+def _draw_marks(axes, marks, font_pt: float) -> None:
+    """The dashed lines of ``draw_curves``'s ``marks``; the x range stays the curves' (as on the plot)."""
+    limits = axes.get_xlim()
+    low, high = min(limits), max(limits)
+    for color, x, text in marks:
+        if not low <= float(x) <= high:
+            continue
+        axes.axvline(float(x), color=color, lw=0.6, linestyle="--", zorder=0.5)
+        if text:
+            axes.annotate(text, xy=(float(x), 1.0), xycoords=("data", "axes fraction"), xytext=(-1.5, -2),
+                          textcoords="offset points", rotation=90, ha="right", va="top", color=color,
+                          fontsize=max(4, font_pt - 1))
+    axes.set_xlim(limits)
 
 
 __all__ = ["MatplotlibFigureWriter", "draw_curves"]

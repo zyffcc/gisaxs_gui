@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Optional, Sequence
+from typing import Callable, Optional, Sequence
 
 import numpy as np
 from PyQt5 import sip
@@ -119,6 +119,9 @@ class CurvePlot(QWidget):
         self._items = []
         self._extras: list = []
         """Items a caller added to the curves shown (``add_extra``)."""
+        self.figure_marks: Optional[Callable[[], tuple[Sequence, Sequence]]] = None
+        """Vertical lines a caller drew over the curves, saved with the figure as on screen: ``(marks, names)``,
+        ``(colour, x, label)`` each and the ``(name, colour)`` they belong to (the reflections of known phases)."""
         self._source: list[tuple[str, np.ndarray, np.ndarray]] = []
         self._source_colors: Optional[list] = None
         self._source_markers: Optional[list] = None
@@ -516,6 +519,7 @@ class CurvePlot(QWidget):
 
     def figure_state(self) -> dict:
         """The curves and labels shown, for exporting the plot as a figure."""
+        marks, names = self.figure_marks() if self.figure_marks is not None else ((), ())
         return {
             "curves": list(self._curves),
             "colors": list(self._colors),
@@ -524,6 +528,7 @@ class CurvePlot(QWidget):
             "log_y": self.log_check.isChecked(),
             "log_x": self.log_x_check.isChecked(),
             "title": self.title_label.text(),
+            "marks": list(marks), "mark_names": list(names),
         }
 
     def dispose(self) -> None:

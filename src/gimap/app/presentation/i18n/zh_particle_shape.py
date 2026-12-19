@@ -33,16 +33,25 @@ PARTICLE_SHAPE_ZH = {
     "one population of that shape.":
         "如果你知道颗粒的形状，请给出它（结果中的“颗粒形状”），再运行一次：切线将用一群这种形状的颗粒拟合。",
     "Or refine a model in Fitting.": "也可以在拟合中精修一个模型。",
-    "σR/R at its upper bound: the sizes spread at least this widely. In Fitting, refine with Sizes Log-normal, by number "
-    "(median), which takes a wider spread, and compare the fits.":
-        "σR/R 处于上界：尺寸的分布至少有这么宽。请在拟合中把尺寸分布（Sizes）设为“对数正态，按数量（中位数）”后精修，"
-        "它能描述更宽的分布，再比较两个拟合。",
+    "σR/R at its upper bound: the sizes spread at least this widely. Refine with Log-normal Sizes (under the fit) refits "
+    "them as a log-normal by number, which takes a wider spread; compare the fits.":
+        "σR/R 处于上界：尺寸的分布至少有这么宽。“用对数正态尺寸精修”（在拟合图下方）按数量的对数正态分布重新拟合，"
+        "它能描述更宽的分布；再比较两个拟合。",
+    "Refine with Log-normal Sizes": "用对数正态尺寸精修",
+    "σR/R of this solution ended at its upper bound. Open it in Fitting with its sizes as a log-normal by number of the "
+    "same mean and spread by number, and refine it there; Fitting reports R as the median by number, with the means "
+    "beside it.":
+        "这个解的 σR/R 停在上界。在拟合中打开它，把尺寸换成按数量的均值和分布宽度都相同的对数正态分布，并在那里精修；"
+        "拟合给出的 R 是按数量的中位数，旁边列出均值。",
+    "Sizes now a log-normal by number with the solution's mean and spread by number (Median R, σ(ln R)): Refine runs "
+    "from there. Undo brings the solution back.":
+        "尺寸已换成按数量的对数正态分布，均值和分布宽度与该解相同（中位数 R、σ(ln R)）：从这里开始精修。撤销可恢复原来的解。",
     "Both are one population of the shape you gave, with and without a paracrystal: compare their fitted curves, or "
     "refine the one you expect in Fitting.":
         "两者都是你给出的形状的一群颗粒，一个带次晶，一个不带：比较它们的拟合曲线，或在拟合中精修你预期的那一个。",
     "said in the population's row; the intervals are statistical and narrower than the error here":
         "写在该颗粒群的一行中；区间只含统计误差，在这里比实际误差窄",
-    "within about {percent} % (simulated cuts at this q_z·R)": "误差约在 {percent} % 以内（此 q_z·R 下的模拟切线）",
+    "within about {percent} % (9 in 10 fits of simulated cuts like this)": "误差约在 {percent} % 以内（同类模拟切线的拟合 10 次中有 9 次在此范围内）",
     "68 % interval {span} nm": "68 % 区间 {span} nm",
     "At this q_z·R, on simulated cuts on Si fitted with the right shape, 9 of 10 radii lay within about {percent} % of "
     "the truth. This fit's 68 % interval is wider than that, so it is the error given.":

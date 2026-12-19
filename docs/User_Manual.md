@@ -217,9 +217,9 @@ evidence or by BIC can differ between computers (chapter 13; Physics and Methods
 **Give the particle shape.** You know that these particles are spheres. Under **Particle shape (GISAXS)** on the
 left, choose **Spheres** and press **Run Again with These Answers**. This run fits one population of spheres,
 with and without a paracrystal, and takes about a minute. The model row reads *sphere* ✓, and R reads *5.0 nm ·
-within about 23 % (simulated cuts at this q_z·R)* (the documented value is 5.75 nm). One point is left to check: σR/R ended at its upper
+within about 23 % (9 in 10 fits of simulated cuts like this)* (the documented value is 5.75 nm). One point is left to check: σR/R ended at its upper
 bound, 0.50, so the sizes spread at least that widely; BornAgain's model of this frame describes the cut far
-better with log-normal sizes (σ of ln R = 0.4) than with one size (*Physics and Methods* 9.10). Its next step is to refine with *Log-normal, by number (median)* in Fitting (step 5).
+better with log-normal sizes (σ of ln R = 0.4) than with one size (*Physics and Methods* 9.10). Its next step is **Refine with Log-normal Sizes** under the fit, which refines it in Fitting with log-normal sizes (step 5).
 
 ![GISAXS results with the particle shape given](manual_images/en/08c_gisaxs_shape.png)
 *The same frame with Particle shape: Spheres. One model, its radius with its error, and one point to check with its next step.*
@@ -583,9 +583,9 @@ controls wrap onto further lines; rest the pointer on a control for its full tex
 
 - The right mouse button opens a menu: **Reset View**, the log axes, **Copy Image**, **Copy Data**,
   and on plots with a **Save** button also **Plot as Figure…** and **Curves as Data…**.
-- Dragging with the right button zooms; the mouse wheel zooms too. Over a plot in a panel that scrolls
-  (the Results tab, a long step), the wheel scrolls the panel; hold Ctrl (⌘ on macOS), or click the plot
-  first, to zoom with the wheel.
+- Dragging with the right button zooms; the mouse wheel zooms too. Over a plot or a map in a panel that
+  scrolls (the Results tab, a long step, the Series tab), the wheel scrolls the panel; hold Ctrl (⌘ on macOS),
+  or click the plot first, to zoom with the wheel.
 - **Zoom** (the magnifier): drag a rectangle. Shift + drag works on every plot and image without the
   button. **Reset** shows everything again.
 - **Log I** and **Log q** switch the axes. The eye button shows or hides each kind of mark.
@@ -703,7 +703,9 @@ the keys of the menus and this table in the program.
 A project (`.gimap`, a JSON file) reopens a sample as it was left:
 
 - the frames and the whole set-up of Analyze (mode, profile, masks and drawn regions, corrections,
-  cuts), the frames chosen for import (section 5.1) and whether one cut is held for a series;
+  cuts), the frames chosen for import (section 5.1) and whether one cut is held for a series. The profile is
+  saved with its geometry, so the project opens the same on a computer without that profile. The results of
+  **Run Analysis** are not saved: run it again after opening, and the same settings give the same numbers;
 - the phases of **Phases** (section 5.9) with their orientation, cell and whether each is shown, and the overlay
   settings. A CIF is kept by its path, a common phase by its name, a typed cell by its values. If a CIF has moved,
   the phase is left out; if it has changed (another SHA-256), its cell is read from the file again. The project's
@@ -1337,7 +1339,9 @@ Start page (*Calibrate the detector*).
    Low confidence.
    **Clean image** hides all overlays for a moment, to compare the rings with the frame. **Reset view**
    shows the whole detector mosaic again after zooming or panning, and **Focus image** hides the result
-   panels to give tall WAXS mosaics more room. The horizontal divider can be dragged.
+   panels to give tall WAXS mosaics more room. The horizontal divider can be dragged. The save button of the
+   preview's toolbar writes the preview as shown, in light colours (PNG, TIFF, SVG or PDF), named
+   `<image>_calibration_rings.png`, in the folder of the last file saved from this window; a note says so.
    Check several parts of each outer ring against the image. With a tilted detector, even a plausible
    distance and six matched rings can hide a reversed tilt. When **Ring-point RMS** reaches 1 px with tilt
    fitted, GIMaP refits from the reversed tilt; if the RMS stays at 1 px or more, the confidence is at most
@@ -1373,7 +1377,9 @@ Start page (*Calibrate the detector*).
    geometry, the file is removed and a message asks you to export again.
 
    ![Checking a manual geometry before export](manual_images/en/calibration_manual.png)
-9. Click **Apply** to save the geometry as the instrument profile of the detector. One note says what
+9. Click **Apply** to save the geometry as the instrument profile of the detector, named after the detector the
+   file names (or else the one chosen in **Detector model**) and the frame size in rows × columns, as Analyze
+   shows it (*Pilatus 1M 1043×981*). One note says what
    was applied and which profile Analyze will use. When the result moves the beam centre of a saved
    profile by more than 10 px or its distance by more than 5 %, the window asks before it overwrites
    that profile. Until the result shown is applied, the Close button reads **Close Without Applying**: Analyze
@@ -1862,6 +1868,8 @@ background. For NeXus, choose the frame number. You can also set a valid raw int
 and the **Gap guard** (default 3 px; 0–20 px, remembered), which also leaves out pixels this close to gaps and bad
 pixels. **Refraction in the film, αc** computes q_z inside a film of that critical angle (q∥ does not change;
 pixels below αc are left out of the q maps and of the cuts in q_z). It is off by default; Physics and Methods 2.6.
+**From composition…** beside it computes αc from the film's chemical formula and mass density at the wavelength of the
+frame and ticks the option (Physics and Methods 9.17).
 
 For a **Flat field**, choose a uniform exposure `D_ff` of the sample detector's shape (the first image of a detector file, or a NumPy `.npy` array). The flat field is off by default. With a dark loaded, the flat uses the flat-to-dark exposure ratio, or the sample dark scale if an exposure is missing. Select **Flat is already dark-subtracted** for a processed flat. The response `F_ff` has mean one over kept pixels. **Flat-field threshold** excludes pixels at or below the chosen response (default 0.05). The status line gives the mean and the number excluded. For propagated uncertainties, supply the flat in raw counts or ADU. Batch Export, series and the folder watch use these settings. The JSON record includes dark scales, threshold, file digests and the error model used. A combined batch record gives the model of each frame in `frame_error_models`. [Physics and Methods 4.10](Physics_Manual.md#410-flat-field-detector-response)
 
@@ -1938,7 +1946,7 @@ the ratio itself would change, its change from frame to frame would not.
 |---|---|
 | **Solid angle of each pixel (cos³2θ)** | — |
 | **Polarisation, factor** | f (proposed 0.99, or 0 at a laboratory Kα wavelength): 0.95–0.99 at a synchrotron (horizontal), 0 for an unpolarised laboratory source, −1 vertical |
-| **Absorption in the film** | Select a **Film model**. For refracted waves use **Enter δ and β** or **Film CIF**. Clear **Thick film limit** to enter a measured **Thickness** in nm. |
+| **Absorption in the film** | Select a **Film model**. For refracted waves use **Enter δ and β** or **Film CIF**; with **Enter δ and β**, **From composition…** fills δ and β from the film's formula and density. Clear **Thick film limit** to enter a measured **Thickness** in nm. |
 | **Lorentz factor for peak areas** | **Incidence-plane half-width** in horizontal detector pixels (default 2) |
 
 Near the horizon, use **Choose CIF…** to supply the film composition, or enter δ and β at the frame wavelength in units of 10⁻⁶. Both choices account for the shallow
@@ -1984,7 +1992,8 @@ If no Yoneda band is found, the horizontal cut sits just above the horizon and t
 check αi. To move a cut, drag the orange band on the image (its edges change its height), or
 double-click a column to move the vertical cut. The step says whether the cut is at the Yoneda
 band, set by hand, or above the horizon. Without αi (0° used) the band is named without its exit angle
-(*at the Yoneda band (αf needs αi)*): the angle measured from the direct beam is then αi + αc, not αf.
+(*at the Yoneda band (αf needs αi)*): the band lies αi + αc above the direct beam, and its exit angle
+αf (= αc, from the sample horizon) needs αi to place the horizon.
 
 **The specular reflection in the cut.** With αi close to the film's critical angle the reflected beam (αf = αi,
 qy = 0) lies in the Yoneda band, and the horizontal cut holds it at qy = 0 unless a beam stop covers it. The Cuts step
@@ -2177,7 +2186,7 @@ the file, αi and the columns and rows of the two cuts.
 
 | Row | What it is | When it is not determined |
 |---|---|---|
-| **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with the αc it was read at and how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength), whose **Next:** line opens the αc setting | No fringes (*none*: no number is missing); fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
+| **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with the αc it was read at and how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength), whose **Next:** line opens the αc setting | No fringes: the row reads *none*, a result (the cut shows no layer of one thickness), not a missing value; fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
 | **In-plane length 2π/q*** | The strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (the slope of the falling cut flattens, no peak) are marked ≈, without ±; an ordered film names its structure | No side maximum or change of slope away from qy = 0 (the bend of a central peak is none). **Next:** Send to Fitting fits particles and the distance between them |
 | **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), the critical angle αc (apparent) and the electron density of the layer that makes the band | No band between the horizon and αf = 1.5°, or the brightest row at or below the horizon (check αi and the beam centre); no αi |
 
@@ -2541,6 +2550,12 @@ the background, the beam tail, the resolution or the diffuse term are a *fit cav
 and the beam-tail amplitude are fitted non-negative and do not count as values at a bound; one that ends at 0 is
 named among the report's *Decisions* (*fit caveat: Background at 0, the non-negativity limit*).
 
+When σR/R of the reported solution ended at its upper bound, the sizes spread at least that widely, wider than the
+Gaussian by number of the search describes well. **Refine with Log-normal Sizes** under the fit opens that solution in
+Fitting with its sizes as a log-normal by number of the same mean and spread by number (**Sizes** *Log-normal, by
+number (median)*) and runs Refine at once. Fitting then gives R as the median by number, with the means by number and
+by intensity beside it; compare its χ²ᵣ with the solution's in **Results**, and **Undo** brings the solution back.
+
 A reported solution with χ²ᵣ above 10, the limit of Fitting's poor fits (section 6.5), misses the curve by far
 more than its noise. A point to check (**Fit**) then says that none of the compositions tried describes the cut
 and that its R and D are not measurements. The Bragg rings of a powder or a calibrant give such a misfit.
@@ -2548,7 +2563,7 @@ and that its R and D are not measurements. The Bragg rings of a powder or a cali
 At level 3, Predict parameters flags a sphere or random cylinder with q_z·R > 1.7 as `qzR_cov` (its interval may
 underestimate the uncertainty). When the network chose the composition, the radius then reads *not determined*:
 other fits of such a cut often place it elsewhere. With the particle shape given, its row gives the radius to two
-digits with *within about 23 % (simulated cuts at this q_z·R)*: on simulated cuts on Si fitted with the right
+digits with *within about 23 % (9 in 10 fits of simulated cuts like this)*: on simulated cuts on Si fitted with the right
 composition, 9 of 10 such radii lay within 23 % of the truth, while their 68 % intervals held it about half the time
 (*Physics and Methods* 8.5). When the fit's own 68 % interval is wider than that, the row gives the interval instead
 (*5.6 nm · 68 % interval 3.0–10.4 nm*). The flag is a *fit caveat* under *Decisions*; a radius that reads *not
@@ -2786,7 +2801,7 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    kept as it is, and a watched run is never previewed. A monitor of the log chosen on a preview is matched again to
    every frame once they are built (the map is then built twice: first without the monitor, then divided by it;
    stopped before, it stays undivided until the monitor is chosen again).
-   Zoomed in on some rows (the mouse wheel over the map), the line above it offers them:
+   Zoomed in on some rows (the mouse wheel over the map, with Ctrl or after a click on it), the line above it offers them:
    *Frames 1180–1420 in view:* **build them with every frame** sets Options ▸ Frames to them, Keep all, and builds them all;
    **Batch Export them…** opens Batch Export for those frames only, its first line saying *Frames 1180–1420 of the
    list*. A map of a part of the list says so, with **All frames** to build the whole run again. **Batch Export…** of
@@ -2883,8 +2898,8 @@ its stage and whether it is odd. How it is computed: [Physics and Methods, secti
 more incidence angles — a scan of αi, or **All angles** in the **αi** list — a line above the map says so, with the
 link **Plot against αi**; **Frame axis** also offers **Incidence angle αi (°)** and **Penetration depth Λ (nm)**, and
 the options show **Film**. Choose **Ratio of two peak areas
-(A / B)** in the drop-down of the plot under the map: the cyan band is window A, the pink band window B (drag it,
-or **Window B…**; it starts as wide as A on the highest other point of the mean curve). Each point is the peak area in
+(A / B)** in the drop-down of the plot under the map: the cyan band is window A (**Window A…**), the pink band window B
+(drag it, or **Window B…**; it starts as wide as A on the highest other point of the mean curve). Each point is the peak area in
 A divided by the one in B, with its error from the noise of the frame; against αi a dashed line marks αc once the
 film is set. The beam, the footprint and the transmission at the surface cancel in the ratio, so it changes with αi
 only when the two reflections come from different depths. The sentence under the plot says, for example, *A / B
@@ -2893,9 +2908,13 @@ more from near the surface than the peak in window B*, or that A / B does not ch
 then also whether the angles cross αc, lie all above it (add angles below αc) or all below it (add angles above
 αc). It names a depth only when the shallowest and the deepest angle differ by more than three errors and by at
 least 15 %, and the ratio rises or falls throughout. A frame whose peak B is not above twice its error has no
-ratio; the sentence names its angle. Against Λ spanning more than a decade the axis is logarithmic. Choose two
+ratio; the sentence names its angle. Against Λ spanning more than a decade the axis is logarithmic; a ratio
+spanning a factor of 10 or more is drawn on a logarithmic y axis (**Log y**), its error bars too. Choose two
 peaks that leave the film at similar exit angles, or at exit angles well above αc; otherwise their exit sides
-differ too. No layer thickness is fitted. **Trace as Table…** writes every
+differ too. No layer thickness is fitted: a surface layer of another density than the film carries a field of its
+own (standing waves between the interfaces), which the film's Λ does not describe, and above αc the ratio fixes
+only the product of thickness and scattering power; a thickness needs a model of both layers' optics. **Trace as
+Table…** writes every
 frame's αi, Λ, both areas, the ratio and their errors; its record names the windows, the film and the rule. How it
 is computed: [Physics and Methods, section 11.16](Physics_Manual.md#1116-frames-at-several-incidence-angles-depth).
 
@@ -2971,9 +2990,12 @@ record them (section 5.3).
   **Penetration depth Λ (nm)**; frames measured in any order of αi keep the map in the order measured, and the plot
   under it is drawn against αi or Λ as points.
 - **Film** (frames at three or more incidence angles): **Film…** takes the film's δ and β for the penetration depth
-  Λ — from a CIF at the wavelength of the frame on screen, typed (× 10⁻⁶), or from its critical angle αc, with
-  β = δ / 100 assumed (Λ above αc is then approximate). The film CIF, δ and β or the refraction αc of Mask &
-  corrections are offered first. Until a film is set, **Penetration depth Λ (nm)** under **Frame axis** stays grey.
+  Λ, at the wavelength of the frame on screen: from a CIF; from its **Composition and density** (a formula such as
+  `CH3NH3PbI3` or `FA0.85MA0.15PbI3`, and g/cm³); typed (× 10⁻⁶); or from its critical angle αc, with β = δ / 100
+  assumed. With αc alone, Λ is right below αc; above it absorption sets Λ, and a film of heavy elements (Pb, I)
+  absorbs far more than β = δ / 100 says, so Λ there comes out several times too large: give the composition when
+  the angles reach above αc. The film CIF, δ and β or the refraction αc of Mask & corrections are offered first.
+  Until a film is set, **Penetration depth Λ (nm)** under **Frame axis** stays grey.
 - **Logged quantity**: **Log File…** reads a quantity logged during the run — a stage temperature, a potential, a
   humidity — and offers each of its columns of numbers under **Frame axis**. The first column that changes along the
   run (by at least 5 % of its typical size) is chosen, passing over columns named like a monitor (ring or beam
@@ -3367,6 +3389,9 @@ Figures, map data and settings files:
 | **Save Upper Plot…** / **Save Lower Plot…** | **Export ▾** | one of the two plots; the menu names each by its title (*Save Upper Plot: I(q)…*) |
 | **Save Image and Plots as One Figure…** | **Save Plots…**, **Export ▾**, **Analyze ▸ Figures ▸ Save Image and Plots…** | one figure two columns wide (17.4 cm): (a) the image as shown, with the cut regions and marks of the q map, (b) and (c) the upper and lower plots; a plot without a curve is left out |
 | **Save Settings…** / **Load Settings…** | **Export ▾**, **Analyze ▸ Set-up Files**, the Batch Export dialog | the set-up as a file (section 5.7) |
+
+A plot that shows the reflections of known phases (**Phases**) keeps them in the saved figure: the dashed
+lines inside the curve's q range, the labels the plot shows, and the phase names in the legend.
 
 Detector pictures use the same length for one pixel on both axes; the edges of the top left pixel
 run from 0 to 1 along each axis.
@@ -4158,7 +4183,9 @@ simulated cuts ([README](../tools/benchmarks/README.md)).
 
    ![Analyze record and current model settings](manual_images/en/predict_substrate.png)
 
-   With αi alone (level 2), the Born term uses αf = 0°.
+   With αi alone (level 2), the Born term takes q_z = k sin αi, as if the cut lay on the sample horizon. A cut along
+   the Yoneda band lies higher, at q_z = k (sin αi + sin αc), so this q_z is too small there by k sin αc (a third of
+   the right value when αi = 2 αc): enter αf of the cut as well when you know it.
 
    Predict uses its own Gaussian size model, whichever of the three number distributions Model has, except for
    level-4 upright cylinders with supplied heights. It uses its own q resolution and the curve's measured σ.
@@ -6341,7 +6368,7 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 | **Correlated radii and heights can bias cylinder heights in both fit ranges.** | The joint fit assumes a dilute layer with independent radii and heights. Compare heights from the two ranges and check the vertical cut’s reduced χ² (§6.6). |
 | **The substrate table covers Si, SiO₂, plate glass and Au from 4.9 to 30 keV.** | Enter δ and β for other substrates. At level 4 (smooth interfaces, particles in air), enter a known oxide or polymer film’s thickness, δ and β under **Top layer** (§6.4). |
 | **A posterior check can miss a distant solution.** | Compare Predict’s other solutions even when both MCMC ensembles agree (§6.2). Allow hours for a check with random cylinders. |
-| **Predict results can differ between computers.** Another processor, operating system or NumPy/SciPy build changes the last digits. On a cut with several solutions of nearly the same probability this can change which solution comes first and whether the compositions are compared by evidence or by BIC. | Keep the cut and settings, record the operating system and the Python, NumPy and SciPy versions, and reproduce a result on the same kind of computer. |
+| **Predict results can differ between computers.** Another processor, operating system or NumPy/SciPy build changes the last digits. On a cut with several solutions of nearly the same probability this can change which solution comes first and whether the compositions are compared by evidence or by BIC; rarely, two runs on the same computer differ in that way. | Keep the cut and settings, record the operating system and the Python, NumPy and SciPy versions, and reproduce a result on the same kind of computer. |
 | **Surface reflection affects sphere radii above q₊R ≈ 1.7.** | Without both incidence and exit angles, Predict uses the Born term at the cut’s q_z or the effective interface. Give both angles above this threshold (R ≈ 3 nm at α_i = 0.4°, 12 keV) and use level 4 (four-term DWBA) for a known substrate. [Physics and Methods, section 9.13](Physics_Manual.md#913-predict-parameters) |
 | **Weak reflection leaves the sphere radius ambiguous.** | With both angles and an unknown substrate, a smaller sphere with a larger \|r\| can give the same two-path fit. Far above the critical angle, compare `refl_amp` in Model with the substrate value and fix it to that value before refining if they differ substantially. |
 | **XRR exports raw intensities.** | Check the ROI and valid-pixel counts because XRR skips Analyze masks and bad-pixel detection. Apply monitor, footprint, background, resolution and θ-offset corrections to the exported curve as needed (§9.2). |

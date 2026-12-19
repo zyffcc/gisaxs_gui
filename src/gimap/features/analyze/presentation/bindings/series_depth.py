@@ -24,13 +24,15 @@ from ...application.series_depth import (
     ANGLE, ANGLE_NAME, DEPTH, DEPTH_NAME, DepthFilm, RatioTable, angle_scan, critical_side, default_window_b,
     depth_axis_record, depth_quantity, ratio_table, row_angles,
 )
+from ...domain.correction_spread import spread_between
 from ...domain.depth_scan import DEEPER, NO_CHANGE, SURFACE, penetration_depth_nm
 from .correction_spread import change_words
 from .series_exports import TABLE_FILTER
 from .series_log import LOG_READ
+from ..frame_axis import significant
 from ..series_texts import SATURATED_RATIO, frame_runs
 from ...domain.series_map import saturated_rows
-from .series_pick import PeakWindowDialog, unit_of
+from .series_pick import PeakWindowDialog, along_q, unit_of
 
 DEPTH_PREFIX = "depth:"
 AXIS_KEYS = {ANGLE: f"{DEPTH_PREFIX}{ANGLE}", DEPTH: f"{DEPTH_PREFIX}{DEPTH}"}
@@ -94,6 +96,22 @@ SCAN_THEN = "Against αi, Ratio of two peak areas (A / B) under the map tells wh
 SCAN_LINK = "Plot against αi"
 
 
+RATIO_LOG_SPAN = 10.0
+"""A ratio whose largest value is this many times its smallest is drawn on a log axis."""
+
+
+def ratio_bars(value: np.ndarray, sigma: np.ndarray, *, log: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Centre and the lengths above and below of the ±σ bars of a ratio, in the coordinates of the plot (log₁₀ of
+    the value on a log axis, where a bar that would reach zero stops at the point)."""
+    value, sigma = np.asarray(value, dtype=float), np.nan_to_num(np.asarray(sigma, dtype=float))
+    if not log:
+        return value, sigma, sigma
+    with np.errstate(divide="ignore", invalid="ignore"):
+        centre = np.log10(value)
+        top = np.log10(value + sigma) - centre
+        bottom = np.where(value - sigma > 0, centre - np.log10(np.clip(value - sigma, 1e-300, None)), 0.0)
+    return centre, np.nan_to_num(top), np.nan_to_num(bottom)
+
 class SeriesDepthMixin:
     """Comes before the other Series mixins (``SeriesMixin``): it adds to their frame axis, trace and exports. Needs
     ``series_film_row``, ``series_film_label``, ``series_film_button``, ``series_window_b_button`` and the Series
@@ -108,6 +126,8 @@ class SeriesDepthMixin:
         self.series_window_b_button.clicked.connect(self._edit_window_b)
         self.series_map_view.secondBandChanged.connect(lambda low, high: self._series_pick_q_b(low, high, move=False))
         self.series_scan_label.linkActivated.connect(lambda _link: self.series_plot_against_angle())
+        # (after the plot's own redraw: the error bars of the ratio again, in the coordinates of the new axis)
+        self.series_trace_plot.log_check.toggled.connect(lambda _on: self._series_depth_redraw())
         self._series_say_film()
 
     def series_plot_against_angle(self) -> None:
@@ -321,8 +341,15 @@ class SeriesDepthMixin:
         self._series_trace_log_x()
         ratio = self.series_trace_combo.currentData() == "ratio" and self._series_map is not None
         self.series_window_b_button.setVisible(ratio)
+        self.series_peak_window_button.setText(tr("Window A…" if ratio else "Window…"))  # (beside Window B…)
         if not ratio:
             self.series_map_view.hide_second_band()
+            if getattr(self, "_series_ratio_log_key", None) is not None:  # (the other traces start linear)
+                self._series_ratio_log_key = None
+                plot = self.series_trace_plot
+                with QSignalBlocker(plot.log_check):
+                    plot.log_check.setChecked(False)
+                plot.plot.setLogMode(x=plot.log_x_check.isChecked(), y=False)
             return False
         if hasattr(self, "_series_q"):
             self._series_draw_ratio()
@@ -354,16 +381,30 @@ class SeriesDepthMixin:
             return
         order = np.flatnonzero(shown)[np.argsort(axis[shown], kind="stable")]
         labels = np.asarray(series.labels, dtype=object)
+        self._series_ratio_log(table)
         plot.set_empty_text("")
         plot.set_curves([("A / B", axis[order], table.value[order])], markers=[True], legend=[False],
                         read_points=True, point_names=[labels[order]])  # (named by the title: no legend over a point)
-        errors = np.nan_to_num(table.sigma[order])
         x = np.log10(axis[order]) if plot.log_x_check.isChecked() else axis[order]  # (the view's own coordinates)
-        bars = pg.ErrorBarItem(x=x, y=table.value[order], height=2.0 * errors, beam=0.0,
+        y, top, bottom = ratio_bars(table.value[order], table.sigma[order], log=plot.log_check.isChecked())
+        bars = pg.ErrorBarItem(x=x, y=y, top=top, bottom=bottom, beam=0.0,
                                pen=pg.mkPen(plot.curve_colors()[0] if plot.curve_count() else "#2563eb", width=1))
         plot.plot.addItem(bars)
         plot.add_extra(bars)
         self._series_ratio_hint(self._series_ratio_sentence(table))
+
+    def _series_ratio_log(self, table: RatioTable) -> None:
+        """A ratio that spans a factor of 10 or more on a log axis, one that spans less on a linear one: decided
+        when the windows change, then as the person sets it."""
+        plot, key = self.series_trace_plot, (tuple(table.window_a), tuple(table.window_b), id(self._series_map))
+        if key == getattr(self, "_series_ratio_log_key", None):
+            return
+        self._series_ratio_log_key = key
+        positive = table.value[np.isfinite(table.value) & (table.value > 0)]
+        wide = positive.size >= 2 and float(positive.max()) >= RATIO_LOG_SPAN * float(positive.min())
+        with QSignalBlocker(plot.log_check):
+            plot.log_check.setChecked(wide)
+        plot.plot.setLogMode(x=plot.log_x_check.isChecked(), y=wide)
 
     def _series_missing_b(self, table: RatioTable) -> str:
         rows = table.b_missing
@@ -376,30 +417,37 @@ class SeriesDepthMixin:
         trend = table.trend
         missing = self._series_missing_b(table)
         if trend.verdict is None:
-            return _joined(missing, self._series_ratio_uncorrected())
+            return _joined(missing, self._series_ratio_uncorrected(table))
         template = {SURFACE: SURFACE_TEXT, DEEPER: DEEPER_TEXT, NO_CHANGE: NO_CHANGE_TEXT}[trend.verdict]
         depths = ""
         film, wavelength = self._series_film, self._series_wavelength_nm()
         if film is not None and wavelength is not None:
             d0, d1 = penetration_depth_nm([table.angles[trend.shallow], table.angles[trend.deep]], film.delta,
                                           film.beta, wavelength)
-            depths = trf(DEPTHS, d0=f"{d0:.3g}", d1=f"{d1:.3g}" if np.isfinite(d1) else "∞")
+            depths = trf(DEPTHS, d0=significant(d0, 3), d1=significant(d1, 3) if np.isfinite(d1) else "∞")
         text = trf(template, first=format_number(table.value[trend.shallow], table.sigma[trend.shallow]),
                    last=format_number(table.value[trend.deep], table.sigma[trend.deep]),
                    a0=f"{table.angles[trend.shallow]:.3g}", a1=f"{table.angles[trend.deep]:.3g}", depths=depths)
         if trend.verdict == NO_CHANGE:
             usable = np.isfinite(table.value) & np.isfinite(table.angles)
             text = _joined(text, tr(NO_CHANGE_SIDES[critical_side(table.angles[usable], film)]))
-        return _joined(text, missing, tr(EXIT_NOTE), self._series_ratio_uncorrected())
+        return _joined(text, missing, tr(EXIT_NOTE), self._series_ratio_uncorrected(table))
 
-    def _series_ratio_uncorrected(self) -> str:
+    def _series_ratio_uncorrected(self, table: Optional[RatioTable] = None) -> str:
         """The solid angle and polarisation left off change the ratio of areas at two q, not its trend: as they were
-        when the map's frames were analysed (``correction_spread`` of the frame on screen then, ``series.py``)."""
+        when the map's frames were analysed (``correction_spread`` of the frame on screen then, ``series.py``). Their
+        change between the centres of the two windows, where the radial factor is known (a map against q); else the
+        largest over the curves, an upper bound."""
         spread = (getattr(self, "_series_built", None) or {}).get("correction_spread") or {}
         missing = tuple(spread.get("missing") or ())
-        if missing not in RATIO_UNCORRECTED or float(spread.get("change") or 0.0) < float(spread.get("limit") or 0.1):
+        change = float(spread.get("change") or 0.0)
+        series = self._series_map
+        if table is not None and series is not None and along_q(series.x_label):
+            between = spread_between(spread.get("radial"), 0.5 * sum(table.window_a), 0.5 * sum(table.window_b))
+            change = change if between is None else between
+        if missing not in RATIO_UNCORRECTED or change < float(spread.get("limit") or 0.1):
             return ""
-        return str(trf(RATIO_UNCORRECTED[missing], change=change_words(spread["change"])))
+        return str(trf(RATIO_UNCORRECTED[missing], change=change_words(change)))
 
     def _series_ratio_hint(self, text: str) -> None:
         series, lines = self._series_map, [text] if text else []

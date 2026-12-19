@@ -49,6 +49,7 @@ class CalibrationRunMixin:
                 "rot3_deg": self.rot3_spin.value(),
                 "energy_source": self.run_energy_source(),
                 "pixel_size_source": self.run_pixel_source(),
+                "detector_name": self.run_detector_name(),
             }
         except ValueError as exc:
             QMessageBox.warning(self, tr("Calibration Input"), tr(str(exc)))

@@ -122,6 +122,10 @@ def test_the_note_offers_the_names_and_stops_them(tmp_path: Path) -> None:
         assert page.view_model.state.analysis.incidence_preview and not label.isHidden()
         assert label.text() == ('αi missing · 0° used · <a href="names">The file name says 0.2°: use the file '
                                 'names</a>')
+        page.view_model.set_incidence_from_names(True)  # before the frame is analysed again: its name gives one
+        page._show_incidence_state()
+        assert label.text() == 'αi from the file names · <a href="stop">Stop</a>'
+        page.view_model.set_incidence_from_names(False)
         page._incidence_link("names")
         _done(page)
         assert label.toolTip() == ("αi from the file names: 0.2–0.4° (2 angles) in 2 of 3 files, e.g. "

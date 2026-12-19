@@ -178,7 +178,7 @@ class ImageLoadingMixin:
         frames = frames_text(image)
         self.preview_info_label.setText(
             f"{self.view_model.source_name(image.source_path)}  ·  "
-            f"{image.data.shape[1]} × {image.data.shape[0]} px" + (f"  ·  {frames}" if frames else "")
+            f"{image.data.shape[0]}×{image.data.shape[1]} px" + (f"  ·  {frames}" if frames else "")  # rows × columns
         )
 
     def _prefill_estimated_distance(self, image: DetectorImage) -> None:

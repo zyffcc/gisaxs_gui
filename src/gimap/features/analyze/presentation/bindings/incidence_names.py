@@ -90,7 +90,11 @@ class IncidenceNamesMixin:
         on screen is a 0° preview); ``False``: neither, or an αi typed for another folder says its own note."""
         label, state = self.incidence_note_label, self.view_model.state
         if state.incidence_from_names and not carried:
-            note = NAMES_TYPED if state.incidence_deg is not None else NAMES_NONE_HERE if missing else FROM_NAMES_NOTE
+            analysis = state.analysis
+            # (a 0° preview whose name gives an angle was analysed before the names were chosen: the run that
+            # follows takes it)
+            none_here = missing and (analysis is None or name_incidence(analysis.path) is None)
+            note = NAMES_TYPED if state.incidence_deg is not None else NAMES_NONE_HERE if none_here else FROM_NAMES_NOTE
             label.setText(trf(STOP_HTML, note=tr(note), link=tr(STOP_LINK)))
             label.setToolTip(self._incidence_names_said())
             label.setVisible(True)

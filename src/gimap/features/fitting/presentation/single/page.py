@@ -78,6 +78,9 @@ CHOOSE_CURVE = "{name} holds {count} curves. Which one is to be fitted?"
 CHOOSE_MEASURED = "{name} holds {count} measured curves (and the models fitted to them). Which one is to be fitted?"
 """A file of fits (the points fitted and the model of each): only its measured curves are offered, the first chosen."""
 PREFERENCES_KEY = "fitting_single_page"
+LOGNORMAL_START = ("Sizes now a log-normal by number with the solution's mean and spread by number (Median R, σ(ln R)): "
+                   "Refine runs from there. Undo brings the solution back.")
+"""Results ▸ Refine with Log-normal Sizes (``show_solution`` with ``row["sizes"]``)."""
 STARTING_MODEL = "Starting model, not set up yet"
 """The Model step while its model is the starting guess (nobody set it up, nor was it fitted)."""
 
@@ -469,6 +472,10 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         self._refresh_steps()  # also when the model was already this one
         self.render_results()
         self.show_step("model")
+        if row.get("sizes") == "lognormal_median":  # Results ▸ Refine with Log-normal Sizes: a start, refined at once
+            self._status(lambda: tr(LOGNORMAL_START), "ok")
+            self.run_fit("local")
+            return True
         if model.predict_level is not None and np.isfinite(deviation) and deviation > 1e-6:
             self._status(lambda: trf("This model differs from the solution by up to {percent} %.",
                                      percent=f"{100 * deviation:.3g}"), "warning")

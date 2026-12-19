@@ -476,12 +476,15 @@ class CursorReadout(_Overlay):
         label.setText(self.text)
         if label.sizeHint().width() > room:
             lines = self.text.splitlines()
-            if len(lines) == 1 and " · " in self.text:
-                label.setText(self.text.replace(" · ", "\n", 1))
-                if label.sizeHint().height() <= area.height() - 2 * OVERLAY_MARGIN:
-                    lines = label.text().splitlines()
-                else:
-                    label.setText(self.text)
+            if " · " in self.text:  # a value under the other, before any is cut (a frame's file stays below)
+                for text in (self.text.replace(" · ", "\n", 1), self.text.replace(" · ", "\n")):
+                    label.setText(text)
+                    if label.sizeHint().height() > area.height() - 2 * OVERLAY_MARGIN:
+                        break
+                    lines = text.splitlines()
+                    if label.sizeHint().width() <= room:
+                        break
+                label.setText("\n".join(lines))
             metrics = label.fontMetrics()
             chrome = label.sizeHint().width() - max(map(metrics.horizontalAdvance, lines), default=0)
             label.setText("\n".join(metrics.elidedText(line, Qt.ElideRight, max(0, room - chrome))

@@ -71,7 +71,7 @@ from ..domain.fit_model import (
 )
 from ..domain import beam_tail, fit_edges
 from ..domain.fit_resolution import MISSING_DQ
-from ..domain.fit_limits import constrain_proposal, explicit_limits
+from ..domain.fit_limits import LOGNORMAL, constrain_proposal, explicit_limits, lognormal_sizes
 from ..domain.native_solution import native_solution_mapping
 
 NM_PER_A = 10.0
@@ -355,16 +355,20 @@ def _within(parameter: Parameter, value: float) -> Parameter:
 
 def model_from_solution(row: Mapping, base: Optional[FitModel] = None) -> tuple[FitModel, float]:
     """A quick-fit or 1D Predict solution as a model (free/fixed and ranges from ``base``), and the
-    largest relative difference between the model's curve and the solution's own curve."""
+    largest relative difference between the model's curve and the solution's own curve. ``row["sizes"]`` =
+    ``"lognormal_median"``: the sizes as a log-normal by number of the solution's mean and spread by number
+    (``lognormal_sizes``), a start for a fit when the spread ended on its bound."""
     if row.get("physics_backend") == "cut_model":
         proposed = cut_model_solution(row)
         model = constrain_proposal(proposed, base) if base is not None else proposed
         if proposed.substrate is not None or proposed.predict_level is not None:
             model = replace(model, globals={**model.globals, **{key: proposed.globals[key] for key in GRAZING}})
-        return model, solution_deviation(model, row)
-    converted = native_solution_mapping(row)
-    proposed = from_manual(converted.mapping)
-    model = constrain_proposal(proposed, base) if base is not None else proposed
+    else:
+        converted = native_solution_mapping(row)
+        proposed = from_manual(converted.mapping)
+        model = constrain_proposal(proposed, base) if base is not None else proposed
+    if row.get("sizes") == LOGNORMAL:
+        model = lognormal_sizes(model)
     return model, solution_deviation(model, row)
 
 

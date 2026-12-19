@@ -21,6 +21,11 @@ class PixelSourceMixin:
         self.calibrate_button.setEnabled(not self._running and self.image is not None
                                          and self.energy_spin.value() > 0 and self._pixels_ready())
 
+    def run_detector_name(self) -> str:
+        """The detector model chosen in the list (not Auto detected or Custom pixel size), or ""."""
+        model = self.detector_combo.currentData()
+        return model if isinstance(model, str) and model in self.detector_models else ""
+
     def run_pixel_source(self):
         x, y = self._pixel_sources
         return x if x == y else f"x: {x}, y: {y}"

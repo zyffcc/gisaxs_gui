@@ -426,6 +426,26 @@ def test_the_wheel_over_a_plot_scrolls_its_panel_and_zooms_with_ctrl_or_once_cli
 
     assert scrolling_ancestor(alone.plot_widget) is None
     alone.close()
+    # A map in a panel that scrolls (the Series heatmap) scrolls it too.
+    from src.gimap.app.presentation.components import DetectorView
+
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    content = QWidget()
+    content.setMinimumHeight(2000)
+    layout = QVBoxLayout(content)
+    image = DetectorView(content)
+    image.setMinimumHeight(300)
+    layout.addWidget(image)
+    layout.addStretch(1)
+    area.setWidget(content)
+    area.resize(400, 400)
+    area.show()
+    qt_application.processEvents()
+    before = image.view_box.viewRange()
+    _wheel(image.graphics.viewport())
+    assert area.verticalScrollBar().value() > 0 and image.view_box.viewRange() == before
+    area.close()
 
 
 def test_an_opened_calibration_finds_its_frames_through_a_linked_folder(tmp_path) -> None:

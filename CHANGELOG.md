@@ -1012,6 +1012,40 @@ the end of this version before you update.
   a note under the peak table names the peaks fitted together, and the Results draw the joint model. A joint fit
   that would spoil a good single fit, change a width by more than a factor of 2 or turn a peak into a halo is not
   kept. *Physics and Methods* 7.4.
+- **A saved plot keeps the reflections of known phases** drawn on it: the dashed lines, the labels the plot shows and
+  the phase names in the legend (Save Plots…, Save Upper Plot…, Save Image and Plots as One Figure…).
+- **A film from its composition and density.** A formula such as `CH3NH3PbI3` or `FA0.85MA0.15PbI3` and a density
+  in g/cm³ give the film's δ, β and αc at the wavelength of the frame: in Series ▸ **Film…** (penetration depth Λ of an
+  αi scan), and with **From composition…** beside **Refraction in the film, αc** and under **Absorption in the film**.
+  With αc alone, β = δ / 100 is assumed, which makes Λ above αc several times too large for a film of heavy elements
+  (β/δ = 0.06 for MAPbI₃ at 12 keV); the dialog says so (*Physics and Methods* 9.17, 11.16).
+- **The window a Series trace starts on sits on the peak, not on its flank.** Where a line grows unevenly, the
+  greatest change can lie on the side of a peak; the window is now centred on the peak nearby, so a peak area or a
+  ratio A / B no longer depends on how far the window cuts into the flank (*Physics and Methods* 11.2). The note on
+  corrections left off under **Ratio of two peak areas (A / B)** gives how much they could change the ratio between
+  the two windows, instead of the largest change over the whole curve.
+- **Ratio of two peak areas (A / B)**: a ratio spanning a factor of 10 or more is drawn on a log axis (**Log y**),
+  with its error bars; the first window button reads **Window A…** beside **Window B…**, and both sit on their own
+  row under the plot's header, whole in a narrow panel. The point under the cursor gives each value on its own line
+  with the axis symbol (*Λ = 37.4 nm*), and the sentence writes depths as *1360 nm*, not *1.36e+03*. The rows of a
+  map against Λ are labelled to tell them apart (2.9, 3.0, 4.9 … 1039, not 3, 3, 5).
+- **αi from the file names says so everywhere**: right after **use the file names**, the note no longer says that
+  the frame's name gives none while it is analysed again, and Run Automatic Analysis names the source *File name*,
+  not *Image header*.
+- **The mouse wheel over the Series map scrolls the panel**, as over a plot; hold Ctrl (⌘) or click the map first to
+  zoom. A series named by what its file names share no longer ends in part of a number (*film_ai*, not *film_ai0*).
+- **Refine with Log-normal Sizes**: when σR/R of a GISAXS solution of Run Automatic Analysis ends at its upper bound,
+  this button under the fit opens the solution in Fitting with its sizes as a log-normal by number of the same mean
+  and spread by number, and refines it there. Fitting reports R as the median by number, with the means beside it.
+- **Geometry Calibration**: the preview's save button asks in the interface language, names the file
+  `<image>_calibration_rings.png`, starts in the folder of the last file saved from the window and says where the
+  file went; the next export starts there too. A profile is named after the detector chosen in **Detector model**
+  when the file names none, and the frame size reads rows × columns as in Analyze. Hints under the energy and the
+  pixel size keep all their lines in a narrow window.
+- **Help ▸ User Manual, Physics and Methods and Third-party Notices** say that the page opened in the web browser,
+  or, when no browser opened it, where the page is.
+- **The radius of a sphere with its shape given** reads *within about 23 % (9 in 10 fits of simulated cuts like
+  this)*.
 - **The ring-profile polarisation option sits under Polarisation, factor** in Mask & corrections ▸ Intensity
   corrections (GIWAXS): *When off, still correct ring profiles I(χ)* (before: *Polarise ring profiles by default*,
   below the Lorentz settings). It is greyed while the frame polarisation is ticked, since the ring profiles then use

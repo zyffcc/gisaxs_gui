@@ -111,10 +111,18 @@ def wavelength_warning(header, used):
     return ""
 
 
+def _from_file_name(source) -> bool:
+    """The αi of the frame's metadata came from its file name (``with_name_incidence``), not from its header."""
+    return str(source or "").startswith("file name")
+
+
 def _angle_mismatch(original):
     if original["header_incidence_status"] != "conflict":
         return ""
-    return trf(" · Acquisition record {angle}° differs. Check the log.", angle=f"{original['header_incidence_deg']:.9g}")
+    angle = f"{original['header_incidence_deg']:.9g}"
+    if _from_file_name(original.get("header_incidence_source")):
+        return trf(" · The file name says {angle}°. Check the log.", angle=angle)
+    return trf(" · Acquisition record {angle}° differs. Check the log.", angle=angle)
 
 
 def _applied_angle(report, geometry):
@@ -170,9 +178,11 @@ def applied_inputs(report):
 def _angle_source(status, notes, answer):
     geometry = status.get("geometry") or {}
     measured = status.get("incidence_measurement") or {}
+    header = status.get("header") or {}
     values = [(answer, tr("Your answer")), (incidence_from_notes(notes), tr("Notes")),
               (status.get("incidence_override"), tr("Entered")),
-              ((status.get("header") or {}).get("incidence_deg"), tr("Image header"))]
+              (header.get("incidence_deg"),
+               tr("File name") if _from_file_name(header.get("incidence_source")) else tr("Image header"))]
     if measured:
         values.append((measured.get("reference_deg"), tr("Reference")))
     else:

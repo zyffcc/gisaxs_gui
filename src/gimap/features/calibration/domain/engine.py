@@ -252,10 +252,12 @@ class CalibrationEngine:
         rot3_deg: float = 0.0,
         energy_source: str = "",
         pixel_size_source: str = "",
+        detector_name: str = "",
     ) -> CalibrationResult:
         """``tilt``: refine pyFAI's rot1 and rot2 with the centre and the distance (``TILT_MODES``); ``rot3_deg`` is
         kept as given (a turn about the beam does not change the rings). ``energy_source`` (where the energy came
-        from) is written into the result's metadata."""
+        from) is written into the result's metadata. ``detector_name``: the detector model chosen for the pixel size, the
+        result's detector when the file names none."""
         if tilt not in TILT_MODES:
             raise CalibrationError(f"Unknown tilt mode {tilt!r}.")
         self._stage(5, "Preparing mask")
@@ -470,7 +472,7 @@ class CalibrationEngine:
             image_sha256=_file_sha256(path),
             energy_kev=float(energy_kev),
             wavelength_angstrom=float(wavelength),
-            detector_name=image.detector_name,
+            detector_name=image.detector_name or detector_name or None,
             pixel_size_x_m=px,
             pixel_size_y_m=py,
             selected_candidate=best,

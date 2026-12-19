@@ -60,6 +60,8 @@ GUIDED_INPUTS_ZH = {
     "Notes": "笔记",
     "Entered": "手动输入",
     "Image header": "图像头",
+    "File name": "文件名",
+    " · The file name says {angle}°. Check the log.": " · 文件名给出的是 {angle}°，与采用值不同。请核对实验日志。",
     "Reference": "参考值",
     "αi reference {value}° · {source}": "αi 参考值 {value}° · {source}",
     "Transmission · Radial q does not require αi": "透射模式 · 计算径向 q 无需入射角",

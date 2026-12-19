@@ -256,6 +256,36 @@ def test_the_command_line_writes_the_cuts_and_the_fit(galaxi_run, tmp_path: Path
     assert any(line.startswith("# input: ") and " sha256 " in line for line in comments)
 
 
+def test_sizes_at_their_widest_offer_a_log_normal_refined_in_fitting(galaxi_run) -> None:
+    """σR/R of the solution the run reports ended on its upper bound: Refine with Log-normal Sizes sends that solution to
+    Fitting marked to start from a log-normal by number; without the bound there is no such button."""
+    import copy
+
+    from src.gimap.features.assistant.application import chosen_solution
+    from src.gimap.features.assistant.presentation import GuidedResultsPanel
+
+    _app()
+    _session, report = galaxi_run
+    panel = GuidedResultsPanel(_session.page.automation)
+    panel.show_report(report)
+    index, best = chosen_solution(report["gisaxs"]["fit"])
+    bounded = any(item.get("parameter") == "sigma_R" and item.get("bound") == "upper"
+                  for item in best.get("at_bounds") or ())
+    assert (panel.gisaxs.findChild(QPushButton, "guidedRefineLognormal") is not None) == bounded
+    broad = copy.deepcopy(report)
+    solution = broad["gisaxs"]["fit"]["solutions"][index]
+    solution["at_bounds"] = [*(solution.get("at_bounds") or ()), {"parameter": "sigma_R", "bound": "upper"}]
+    panel.show_report(broad)
+    button = panel.gisaxs.findChild(QPushButton, "guidedRefineLognormal")
+    assert button is not None and "log-normal by number" in button.toolTip()
+    shown = []
+    panel.solutionRequested.connect(shown.append)
+    button.click()
+    assert len(shown) == 1 and shown[0]["sizes"] == "lognormal_median" and shown[0]["workflow"] == "native_v5"
+    panel.set_actions_enabled(False)  # results of another frame: no hand-over
+    assert not button.isEnabled()
+
+
 def test_the_results_panel_shows_the_fit_and_saves_it(galaxi_run, tmp_path: Path) -> None:
     from src.gimap.features.assistant.presentation import GuidedResultsPanel, automatic_outcome
 

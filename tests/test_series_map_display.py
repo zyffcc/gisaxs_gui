@@ -1265,3 +1265,38 @@ def test_the_trace_readout_reads_the_measured_point_of_a_frame_and_names_its_fil
     assert readout.text(3.2, "frame", "", "height", "counts", log_y=False) == "height = 30 counts · frame = 3\na_003.tif"
     assert readout.text(2.1, "frame", "", "height", "counts", log_y=False) == "No measured point here"  # no peak
     assert readout.text(9.0, "frame", "", "height", "counts", log_y=False) == "No measured point here"
+
+
+
+def test_the_default_window_is_centred_on_the_peak_and_not_on_its_flank() -> None:
+    """A scan of the incidence angle: a surface phase at 0.90 strongest near αc, the film's line at 1.00 growing
+    unevenly as the wave reaches it. The largest change in units of the noise lies on a flank of the line, a few
+    points from its centre; the window is centred on the line, with background on both sides (off-centre, it held
+    half the peak and the area moved with the window's edge)."""
+    x = np.arange(0.5, 2.5, 0.0035)
+    line = lambda q0: np.exp(-0.5 * ((x - q0) / 0.010) ** 2)  # noqa: E731
+    surface = [0.0199, 0.0369, 0.0614, 0.0971, 0.193, 0.444, 0.338, 0.277, 0.256, 0.248]
+    film = [3e-05, 8e-05, 0.00019, 0.0005, 0.00317, 0.119, 0.427, 0.661, 0.855, 1.0]
+    background = 6.0 + 50.0 * np.exp(-0.5 * ((x - 1.55) / 0.45) ** 2) + 20.0 * np.exp(-x / 0.6)
+    for seed in range(1, 7):
+        rng = np.random.default_rng(seed)
+        curves = [(x, rng.poisson(200.0 * (background + 1500.0 * a * line(0.90) + 700.0 * b * line(1.00))) / 200.0)
+                  for a, b in zip(surface, film)]
+        series = series_map(curves, [f"f{row}" for row in range(10)], x_label="q (Å⁻¹)", curve="radial")
+        low, high = series.default_window()
+        assert abs(0.5 * (low + high) - 1.00) < 0.002, (seed, series.most_changing_x(), low, high)
+
+
+def test_rows_of_a_frame_axis_over_decades_read_apart() -> None:
+    """A penetration depth from 3 nm to 1 µm: significant figures that tell every row apart, not “3, 3, 5”; seconds
+    of a run keep the decimals of their step, one more where two rows would read alike."""
+    from src.gimap.features.analyze.presentation.frame_axis import frame_ticks
+
+    depths = np.array([2.9, 3.05, 4.9, 18.5, 64.0, 231.0, 368.0, 640.0, 860.0, 1039.0])
+    names = [name for level in frame_ticks(depths, whole=False) for _, name in level]
+    assert len(set(names)) == depths.size and {"2.9", "3.0", "368", "1039"} <= set(names)
+    seconds = np.array([0.0, 1.5, 3.0, 4.5, 6.0])
+    assert [name for _, name in frame_ticks(seconds, whole=False)[0]] == ["0.0", "1.5", "3.0", "4.5", "6.0"]
+    close = np.array([10.0, 10.04, 20.0, 30.0, 40.0])
+    names = [name for level in frame_ticks(close, whole=False) for _, name in level]
+    assert len(set(names)) == close.size

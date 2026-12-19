@@ -146,3 +146,16 @@ def test_reopen_and_batch_keep_the_acquisition_angle(tmp_path):
         outcome = run_frame_job(tools, job)
         for record in (outcome.metadata, json.loads(next(dest.rglob("*analysis.json")).read_text(encoding="utf-8"))):
             verify(record, value or .3, "conflict" if index == 0 else "within_tolerance")
+
+
+def test_an_angle_of_the_file_name_is_named_as_such_and_not_as_the_header():
+    from src.gimap.app.presentation.i18n import apply_language
+    from src.gimap.features.assistant.presentation.guided_inputs import reference_angle
+
+    apply_language("en")
+    named = {"incidence_deg": 0.06, "incidence_source": "file name film_ai0.06_00001.tif: ai0.06"}
+    assert reference_angle({"header": named}, "", None) == "αi reference 0.06° · File name"
+    assert reference_angle({"header": {"incidence_deg": 0.06, "incidence_source": "EDF header"}}, "", None) == (
+        "αi reference 0.06° · Image header")
+    assert reference_angle({"header": named, "incidence_override": 0.2}, "", None) == (
+        "αi reference 0.2° · Entered · The file name says 0.06°. Check the log.")

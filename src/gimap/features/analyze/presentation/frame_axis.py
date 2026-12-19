@@ -17,8 +17,8 @@ MAJOR_TICKS = 8
 MINOR_ROWS = 300
 """Every row in view has a tick while at most this many are in view; more rows get the ticks of a finer round step
 instead. (A tick for each of 20 000 rows is 20 000 lines the axis draws again at every zoom, pan and redraw: 0.6 s.)"""
-_DECIMALS_KEPT: list = [None, 0]
-"""The values whose decimals were worked out last, and those decimals (the axis asks again at every zoom and pan)."""
+_DECIMALS_KEPT: list = [None, None]
+"""The values whose names were worked out last, and how they are named (the axis asks again at every zoom and pan)."""
 
 
 def nice_step(span: float, most: int = MAJOR_TICKS) -> int:
@@ -32,9 +32,29 @@ def nice_step(span: float, most: int = MAJOR_TICKS) -> int:
     return step
 
 
-def _decimals(values, array: np.ndarray) -> int:
-    """The decimals of seconds: those of their usual step, as few as say the same of every row (“0.0, 1.5, 3.0”;
-    “0.50, 1.00” says no more than “0.5, 1.0”)."""
+def significant(value: float, digits: int) -> str:
+    """``value`` to ``digits`` significant figures, the whole part always whole and without an exponent (2.9, 18,
+    368, 1039)."""
+    if value == 0 or not math.isfinite(value):
+        return f"{value:g}"
+    places = max(0, digits - 1 - int(math.floor(math.log10(abs(value)))))
+    return f"{value:.{places}f}"
+
+
+def _apart(listed: list, name) -> bool:
+    """Every two different values get different names."""
+    named: dict[str, float] = {}
+    for value in listed:
+        if math.isfinite(value) and named.setdefault(name(value), value) != value:
+            return False
+    return True
+
+
+def _decimals(values, array: np.ndarray):
+    """How the rows are named: the decimals of their usual step, as few as say the same of every row (“0.0, 1.5,
+    3.0”; “0.50, 1.00” says no more than “0.5, 1.0”), more where two rows would read alike; values over two decades
+    or more (a penetration depth, 3 nm to 1 µm) to as many significant figures as tell them apart (2.9, 3.1, 231).
+    Returns a function of the value."""
     if _DECIMALS_KEPT[0] is values:
         return _DECIMALS_KEPT[1]
     listed = array.tolist()
@@ -47,18 +67,29 @@ def _decimals(values, array: np.ndarray) -> int:
     named = [value for value in listed if math.isfinite(value)]  # (a row without a value has no name)
     while decimals > 0 and all(f"{value:.{decimals}f}".endswith("0") for value in named):
         decimals -= 1
+    name = (lambda value, decimals=decimals: f"{value:.{decimals}f}")
+    sizes = [abs(value) for value in named if value != 0]
+    if len(named) <= MINOR_ROWS and sizes and max(sizes) >= 100 * min(sizes):  # (decades: a few rows, an αi scan)
+        for digits in (2, 3, 4):
+            name = (lambda value, digits=digits: significant(value, digits))
+            if _apart(named, name):
+                break
+    elif len(named) <= MINOR_ROWS:  # (a long series is evenly spaced: its step tells the rows apart)
+        while decimals < 4 and not _apart(named, name):
+            decimals += 1
+            name = (lambda value, decimals=decimals: f"{value:.{decimals}f}")
     if isinstance(values, np.ndarray) and not values.flags.writeable:  # (values that cannot change: the axis's)
-        _DECIMALS_KEPT[:] = [values, decimals]
-    return decimals
+        _DECIMALS_KEPT[:] = [values, name]
+    return name
 
 
 def _tick_names(values, array: np.ndarray, whole: bool):
-    """The name of a row on the frame axis: its frame number, or its seconds (or logged value) with the decimals of
-    their usual step — the same for every row; none for a row without a value."""
+    """The name of a row on the frame axis: its frame number, or its seconds (or logged value) named alike for
+    every row (``_decimals``); none for a row without a value."""
     if whole:
         return lambda row: f"{int(round(float(array[row])))}"
-    decimals = _decimals(values, array)
-    return lambda row: f"{float(array[row]):.{decimals}f}" if math.isfinite(float(array[row])) else ""
+    name = _decimals(values, array)
+    return lambda row: name(float(array[row])) if math.isfinite(float(array[row])) else ""
 
 
 def _on_step(rows: np.ndarray, rounded: np.ndarray, step: int, by_row: bool) -> np.ndarray:
@@ -106,4 +137,4 @@ def frame_ticks(values, *, whole: bool = True, shown=None) -> list[list[tuple[fl
             [(row + 0.5, name(row)) for row in in_view[minor].tolist()]]
 
 
-__all__ = ["MAJOR_TICKS", "MINOR_ROWS", "frame_ticks", "nice_step"]
+__all__ = ["MAJOR_TICKS", "MINOR_ROWS", "frame_ticks", "nice_step", "significant"]

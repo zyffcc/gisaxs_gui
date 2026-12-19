@@ -38,12 +38,15 @@ from ..application.gisaxs_choice import (
     chance, component_number, model_probability, population_values, radius_error, undecided_values, weight_text,
 )
 from ..application.operations import halves_label
-from .guided_details import SolutionDetails
+from .guided_details import SolutionDetails, candidate_row
 from .guided_populations import population_text, tentative_text
 from .guided_text import GOOD, NOTE, WARN, ask_save_path, badge, label, listed, save_failed_toast, saved_toast, table
 from .guided_words import parts, words
 
 NM_PER_A = 10.0
+LOGNORMAL_TIP = ("σR/R of this solution ended at its upper bound. Open it in Fitting with its sizes as a log-normal by "
+                 "number of the same mean and spread by number, and refine it there; Fitting reports R as the median by "
+                 "number, with the means beside it.")
 FIT_PLOT_HEIGHT = 300
 COLUMNS = (("R", "R (nm)"), ("h", "h (nm)"), ("D", "D (nm)"))
 FIT_HEADERS = (("model", "The particles of the solution: one or two populations; (S): with a paracrystal distance D. "
@@ -381,8 +384,9 @@ class GisaxsResults(QWidget):
         save_table.setToolTip(tr("CSV: every solution with its BIC weight, parameters (nm), intervals and χ²ᵣ."
                                  if by_bic else "CSV: every solution with its probability, parameters (nm), intervals and χ²ᵣ."))
         save_table.clicked.connect(self.save_table)
-        for button in (save_curve, save_table, refine):
-            buttons.addWidget(button)
+        for button in (save_curve, save_table, refine, self._lognormal_button(index, best)):
+            if button is not None:
+                buttons.addWidget(button)
         layout.addLayout(buttons)
         if self._make_details is not None:
             self.fit_details = self._make_details()
@@ -392,6 +396,19 @@ class GisaxsResults(QWidget):
             self.fit_details.add_widget(self.solution_details)
             layout.addWidget(self.fit_details)
         self.fit_table.selectRow(index)  # the solution the run reports
+
+    def _lognormal_button(self, index: int, best: dict) -> Optional[QPushButton]:
+        """Refine with Log-normal Sizes: when σR/R of the solution the run reports ended on its upper bound."""
+        broad = any(item.get("parameter") == "sigma_R" and item.get("bound") == "upper"
+                    for item in best.get("at_bounds") or ())
+        row = candidate_row(self.fit, index) if broad else None
+        if row is None:
+            return None
+        button = QPushButton(tr("Refine with Log-normal Sizes"), self)
+        button.setObjectName("guidedRefineLognormal")
+        button.setToolTip(tr(LOGNORMAL_TIP))
+        button.clicked.connect(lambda: self.solutionRequested.emit({**row, "sizes": "lognormal_median"}))
+        return button
 
     # -- interaction -------------------------------------------------------------------
 

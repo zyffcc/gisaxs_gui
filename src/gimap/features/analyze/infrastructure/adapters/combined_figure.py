@@ -69,7 +69,8 @@ def write_image_and_plots(
     for row, plot in enumerate(plots):
         axes = figure.add_subplot(grid[row, 1])
         draw_curves(axes, plot["curves"], log_y=plot.get("log_y", True), log_x=plot.get("log_x", False),
-                    colors=plot.get("colors"), legend_pt=FONT_PT - 1)
+                    colors=plot.get("colors"), legend_pt=FONT_PT - 1, marks=plot.get("marks", ()),
+                    mark_names=plot.get("mark_names", ()))
         axes.set_xlabel(plot.get("x_label", ""))
         axes.set_ylabel(plot.get("y_label", ""))
         if plot.get("title"):

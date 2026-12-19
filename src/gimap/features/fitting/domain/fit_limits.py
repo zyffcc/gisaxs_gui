@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 from .cut_model.shapes import RADIUS_POWER
 from .cut_model.sizes import size_report
@@ -83,3 +84,31 @@ def manual_chain_start(proposal: FitModel, base: FitModel) -> FitModel:
     values.update({("globals", key): p.value for key, p in proposal.globals.items()})
     return base.with_values({path: min(p.upper, max(p.lower, values[path])) for path, p in base.parameters()
                              if p.free and p.tie is None and path in values})
+
+
+LOGNORMAL = "lognormal_median"
+NUMBER_LAWS = frozenset({"gaussian", "number_gauss", "schulz", "lognormal"})
+"""Size laws whose number distribution has a mean and spread for any width: ``lognormal_sizes`` converts them."""
+
+
+def lognormal_sizes(model: FitModel) -> FitModel:
+    """The model with each population's sizes as a log-normal by number (``lognormal_median``) of the same mean and
+    relative spread by number: median = mean/√(1 + c²), σ(ln R) = √ln(1 + c²), for R and, with heights, h. A
+    population already log-normal, or whose sizes are a Gaussian by intensity, keeps its law. Values are held in their
+    ranges."""
+    components = []
+    for component in model.components:
+        if component.law not in NUMBER_LAWS:
+            components.append(component)
+            continue
+        params = dict(component.params)
+        for size, spread, power in (("R", "sigma_R", RADIUS_POWER.get(component.family, 6)), ("h", "sigma_h", 2)):
+            if size not in params or spread not in params:
+                continue
+            mean, width = size_report(component.law, params[size].value, params[spread].value, power)["number"]
+            median, sigma = mean / math.sqrt(1.0 + width**2), math.sqrt(math.log1p(width**2))
+            for key, value in ((size, median), (spread, sigma)):
+                parameter = params[key]
+                params[key] = replace(parameter, value=min(parameter.upper, max(parameter.lower, value)))
+        components.append(replace(component, params=params, law=LOGNORMAL))
+    return replace(model, components=tuple(components))

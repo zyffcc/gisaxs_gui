@@ -331,6 +331,33 @@ def test_a_solution_from_analyze_becomes_the_model(tmp_path) -> None:
     page.dispose()
 
 
+def test_a_solution_sent_with_log_normal_sizes_starts_from_the_same_sizes_and_is_refined(tmp_path) -> None:
+    """Results ▸ Refine with Log-normal Sizes: the solution's sizes become a log-normal by number of the same mean and
+    spread by number, and Refine runs at once; Undo brings the solution back."""
+    from src.gimap.features.fitting.domain.fit_model import number_size
+    from src.gimap.features.fitting.presentation.single.page import LOGNORMAL_START
+
+    page = _page()
+    try:
+        page.open_curve(_curve_file(tmp_path))
+        row = _analyze_solution(6.0)
+        row["components"][0]["params"]["sigma_R"] = 0.5
+        assert page.show_solution(dict(row, best_chi2_weighted=1.1))
+        plain = page.session.model
+        assert plain.components[0].law != "lognormal_median"
+        mean, spread = number_size(plain.components[0])
+        assert page.show_solution(dict(row, best_chi2_weighted=1.1, sizes="lognormal_median"))
+        start = page.session.solutions[0].model.components[0]
+        assert start.law == "lognormal_median"
+        assert number_size(start) == pytest.approx((mean, spread), rel=1e-6)
+        assert start.value("R") == pytest.approx(mean / (1 + spread**2) ** 0.5)
+        assert page.fit_running() and page.status_label.text() == LOGNORMAL_START
+        _wait(page)
+        assert page.session.result is not None and page.session.model.components[0].law == "lognormal_median"
+    finally:
+        page.dispose()
+
+
 def test_save_the_fit_the_plot_and_the_model_and_load_a_model(tmp_path, monkeypatch) -> None:
     from PyQt5.QtWidgets import QFileDialog
 

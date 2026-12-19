@@ -26,6 +26,8 @@ def _length(parent, name, minimum, step, unit, decimals):
 
 class FilmControls(QWidget):
     changed = pyqtSignal()
+    compositionRequested = pyqtSignal()
+    """From composition… was pressed: δ and β of the film from its formula and density (``set_constants``)."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -65,6 +67,13 @@ class FilmControls(QWidget):
             edit.setPlaceholderText("Enter value")
             form.addRow(label, edit)
             edit.textChanged.connect(self._changed)
+        self.composition_button = QToolButton(self)
+        self.composition_button.setObjectName("analyzeFilmComposition")
+        self.composition_button.setText("From composition…")
+        self.composition_button.setToolTip("δ and β of the film from its chemical formula and density at the "
+                                           "wavelength of the frame")
+        self.composition_button.clicked.connect(self.compositionRequested)
+        form.addRow(self.composition_button)
         self.cif = QWidget(self)
         row = QHBoxLayout(self.cif)
         row.setContentsMargins(0, 0, 0, 0)
@@ -106,6 +115,7 @@ class FilmControls(QWidget):
             widget.setVisible(visible)
             form.labelForField(widget).setVisible(visible)
         self.cif.setVisible(mode == "cif")
+        self.composition_button.setVisible(mode == "typed")
         self.file_name.setText(Path(self.cif_path).name if self.cif_path else "")
         self.file_name.setToolTip(self.cif_path or "")
         self.hint.setVisible(mode == "typed" and not self._constants())
@@ -118,6 +128,15 @@ class FilmControls(QWidget):
         if self.delta.hasAcceptableInput() and self.beta.hasAcceptableInput():
             return tuple(float(edit.text()) * 1e-6 for edit in (self.delta, self.beta))
         return None
+
+    def set_constants(self, delta: float, beta: float) -> None:
+        """Enter δ and β (as From composition… gives them) and use them."""
+        with QSignalBlocker(self):
+            self.model.setCurrentIndex(self.model.findData("typed"))
+            self.check.setChecked(True)
+            self.delta.setText(format(delta * 1e6, ".6g"))
+            self.beta.setText(format(beta * 1e6, ".6g"))
+        self._changed()
 
     def values(self):
         mode = self.model.currentData()

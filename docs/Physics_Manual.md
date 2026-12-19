@@ -3530,6 +3530,9 @@ number mean and relative width are ⟨x⟩ and √(⟨x²⟩ − ⟨x⟩²)/⟨x
 For (9.3), M is the median and s = SD(ln x). The number mean is M exp(s²/2) and the relative width is
 √(exp(s²) − 1). For Schulz they are R and w. Zero spread gives a single size. The contact condition in
 section 9.6 uses the fitted radius parameter (M for the median log-normal).
+**Refine with Log-normal Sizes** (Analyze's GISAXS results, when σR/R of a solution ends at its upper bound) starts
+(9.3) from the solution's number mean ⟨x⟩ and relative width c of its own law: M = ⟨x⟩/√(1 + c²) and
+s = √ln(1 + c²), which keep both; heights are converted the same way.
 The median and log-width convention follows [SasView's distribution definitions](https://www.sasview.org/docs/user/qtgui/Perspectives/Fitting/pd/polydispersity.html#lognormal-distribution).
 
 Manual integration resolves the size oscillations for these three distributions. For a log-normal, the
@@ -4580,6 +4583,14 @@ and every point between the L edges of gold; f₁ is interpolated linearly in ln
 
 The values of Si, SiO₂ and Au agree with CXRO's to 1 % (δ) and 2 % (β) (`tests/test_joint_dwba.py`).
 
+**A film from its formula.** The same equation 9.42 gives δ and β of a film from its chemical formula and density
+(Analyze: **From composition…** beside the film's αc and among the film models; the film of a scan of αi, section
+11.16). The formula counts atoms per formula unit, with parentheses and decimal counts; MA stands for CH₃NH₃ and FA for
+CH(NH₂)₂. The mass fractions follow from the standard atomic weights; the elements are those of the table (H, C, N, O,
+Na, Si, Ca, I, Au, Pb), and a formula with another element is refused with its name. The critical angle is
+αc = √(2δ). MAPbI₃ at 4.09 g/cm³ gives δ = 4.82 · 10⁻⁶, β = 2.90 · 10⁻⁷ at 12 keV (β/δ = 0.06) and
+δ = 1.08 · 10⁻⁵, β = 1.26 · 10⁻⁶ at 8.048 keV (β/δ = 0.12). A porous film has a lower density than its crystal.
+
 **A film on the substrate.** Each finite layer has a thickness d in nm and its own δ and β at the cut's energy.
 Index the media from air (0) through the layers (1 … m) to the semi-infinite substrate (m+1). With
 p_j = k√(sin²α − 2δ_j + 2iβ_j) on the decaying branch and f_j = (p_j − p_{j+1})/(p_j + p_{j+1}), the
@@ -4983,6 +4994,7 @@ score(x) = | mean_last(I) − mean_first(I) | / max( ν(x), median_x ν )       
 ```
 
 `Δ²_r` is the second difference along the rows. A steady rise or fall cancels in it, so a trend is not counted as noise.
+The window of 11 points is then centred on the peak there: the highest local maximum within 10 points of that x, in the mean of the last quarter of the rows where they grow and of the first quarter where they fade. Where a line grows or fades unevenly, (11.4) is largest on its flank, a few points from its centre, and a window placed there would hold part of the peak. Without a local maximum nearby, the window stays at that x.
 
 For a trace of the peak's position, d, Δd/d₀ or width, the first window is instead centred on the strongest peak of the first quarter of the rows: the largest value of their mean above its running median over 4 windows (the 11 points of the window clear of both ends of the map). Δd/d₀ refers to the first frame with a peak in the window, and a phase that appears late is where (11.4) is largest. When no row of the first quarter holds a peak in that window (an amorphous film or an empty start; the criterion is that of rows whose window holds no peak, below), the window of (11.4) is used.
 
@@ -5426,7 +5438,7 @@ asks for a choice. Implementation: `axis_column` in `src/gimap/features/analyze/
 αc = √(2δ)                                                                                 (11.69)
 ```
 
-Below αc the wave is evanescent and Λ is a few nanometres; well above it Λ approaches sin αi / (2kβ), the absorption length along the path. δ and β come from a CIF of the film at the wavelength of the frame on screen (as for the film correction, chapter 5), are typed, or follow from a typed αc with β = δ/100 assumed. With the assumed β, Λ below αc is right (it hardly depends on β there) and Λ above αc is approximate (it scales as 1/β there). Λ describes the incident side only.
+Below αc the wave is evanescent and Λ is a few nanometres; well above it Λ approaches sin αi / (2kβ), the absorption length along the path. δ and β come from a CIF of the film at the wavelength of the frame on screen (as for the film correction, chapter 5), follow from its formula and density (eq. 9.42, section 9.17), are typed, or follow from a typed αc with β = δ/100 assumed. With the assumed β, Λ below αc is right (it hardly depends on β there); above αc it scales as 1/β, and a film of heavy elements absorbs more than β = δ/100 says (β/δ = 0.06 for MAPbI₃ at 12 keV), so Λ there is several times too large. Λ describes the incident side only.
 
 **Ratio of two peak areas.** The area of a peak (eq. 11.13) at incidence αi is proportional to the beam, the footprint, |t(αi)|² and the scatterers weighted by the depth profile of the incident wave. For two peaks of the same frame, in window A and window B, the first three cancel in
 
@@ -5434,7 +5446,7 @@ Below αc the wave is evanescent and Λ is a few nanometres; well above it Λ ap
 R(αi) = A_A(αi) / A_B(αi)                                                                  (11.70)
 ```
 
-R changes with αi only when the two reflections come from different depths, provided their exit sides differ little: both peaks at similar exit angles αf, or both at αf well above αc. A ratio that falls as αi (and Λ) grows means that the peak in window A comes more from near the surface than the peak in window B; one that rises, the reverse. No layer thickness is fitted: the ratio says which peak lies nearer the surface, not how thick a surface layer is.
+R changes with αi only when the two reflections come from different depths, provided their exit sides differ little: both peaks at similar exit angles αf, or both at αf well above αc. A ratio that falls as αi (and Λ) grows means that the peak in window A comes more from near the surface than the peak in window B; one that rises, the reverse. No layer thickness is fitted: the ratio says which peak lies nearer the surface, not how thick a surface layer is. For Λ ≫ t, R ≈ c t / Λ, so a thickness t and the ratio c of the two phases' scattering powers trade off; t is fixed only by angles below αc, where the field in a surface layer of another density follows that layer's own δ, β and the standing waves between the interfaces (Parratt), not the single film's Λ.
 
 **Errors.** An area is a linear combination of the row's values y_j in the window, A = Σ a_j y_j: the trapezoid weights of eq. 11.13 minus the share of the background line, which takes the means of the n_e edge points at each end (eq. 11.8). With the noise of the row from its second differences along x and the row's median ỹ (for a row with a background subtracted — more than 5 % of its values negative, or ỹ ≤ 0 — ỹ is raised to a tenth of the row's largest value),
 
@@ -6891,10 +6903,13 @@ or of the saved settings. Research run records state their seed policy; not ever
 
 The 1D Predict request and summary also record the SHA-256 of the network's record, which names the SHA-256 of the
 weights, checked when they are loaded. The request keeps the normalised options and states the seed policy:
-Predict parameters uses a fixed seed (0), so a run repeats with the same curve, settings and network on the same
-computer, on any number of threads. The model's complex products and squared moduli are formed from real products in a fixed order: NumPy's
-own complex product rounds its last digit differently on arm64 depending on where the arrays lie in memory, which
-on a cut with nearly equal solutions could change the solution that comes first.
+Predict parameters uses a fixed seed (0), so a run with the same curve, settings and network on the same computer
+repeats to the last digits, on any number of threads. Those digits can depend on where the arrays lie in memory:
+NumPy's own complex product rounds its last digit so on arm64, and its vectorised sums can on x86-64 too. The
+model's complex products and squared moduli are therefore formed from real products in a fixed order. On a cut with
+nearly equal solutions (the public GALAXI cut) a remaining difference in the last digit can still change which
+solution comes first; **Reproduce from Record…** then reports the fit section as different, and the solutions are
+compared by their values and errors rather than bit for bit.
 
 ### 14.9 What the records do not yet contain
 

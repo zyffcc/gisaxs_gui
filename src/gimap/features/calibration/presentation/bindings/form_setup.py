@@ -61,7 +61,11 @@ class PreviewToolbar(NavigationToolbar):
             readout.setText(" ".join(str(s).split()))
 
     def save_figure(self, *args):
-        """Saved files get matplotlib's own colours, not the screen theme's."""
+        """The window's Save Plot (``PersistenceMixin.save_preview``): a dialog in the interface language, the frame's
+        name, matplotlib's own colours and a toast; matplotlib's own dialog only without such a window."""
+        save = getattr(self.window(), "save_preview", None)
+        if callable(save):
+            return save()
         with exported_colors(self.canvas.figure):
             saved = super().save_figure(*args)
         self.canvas.draw_idle()

@@ -157,7 +157,7 @@ def test_values_of_the_curve_at_a_bound_are_decisions_and_those_of_particles_poi
     report, _fitter = _run([_row(1, "sphere", 1.0, at_bounds=[tail, spread])])
     point, = [item for item in report["needs_attention"] if item["item"] == "fit"]
     assert "σR/R at its upper bound" in point["why"] and "Tail w" not in point["why"]
-    assert "Log-normal, by number (median)" in point["hint"]  # a broad distribution: the size law that reaches it
+    assert "Refine with Log-normal Sizes" in point["hint"]  # a broad distribution: the size law that reaches it
     apply_language("zh")
     try:
         from src.gimap.features.assistant.presentation.guided_words import words
@@ -180,7 +180,7 @@ def test_a_radius_of_a_given_shape_is_given_with_its_error_at_high_q_z_r(shape) 
     report = {"gisaxs": {"fit": fit}}
     rows = {row.name: row for row in gisaxs_rows(report)}
     if shape:
-        assert rows["R"].value == "5.3 nm · within about 23 % (simulated cuts at this q_z·R) · sphere"
+        assert rows["R"].value == "5.3 nm · within about 23 % (9 in 10 fits of simulated cuts like this) · sphere"
         assert rows["R"].mark == "ok" and "9 of 10" in rows["R"].tip
         assert rows["Model"].mark == "ok"
         assert "within about 23 %" in outcome_summary(report)

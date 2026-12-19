@@ -43,6 +43,7 @@ class IndexingMixin:
         self.phases_button.toggled.connect(self._phases_toggled)
         self._image_reflections = ReflectionLayer(self.detector_view.plot)
         self._curve_reflections = ReflectionLayer(self.top_plot.plot)
+        self.top_plot.figure_marks = self._curve_figure_marks  # (a saved plot keeps the reflections)
         self._after_indexing_analysis = None
         """Called once when the next analysis is shown (a pole figure after the ring was moved)."""
         self.analysisShown.connect(self._indexing_analysis_shown)
@@ -196,6 +197,12 @@ class IndexingMixin:
                 if np.isfinite(x):
                     lines.append((overlay.spec.color, x, ring.label if id(ring) in labelled else ""))
         return lines
+
+    def _curve_figure_marks(self) -> tuple[list, list]:
+        """The reflections drawn on the upper plot and the phases they belong to, for a saved figure."""
+        lines = self._curve_reflections.figure_lines()
+        colors = {color for color, _x, _text in lines}
+        return lines, [(name, color) for name, color in self._image_reflections.legend if color in colors]
 
     def reflection_count(self) -> Optional[int]:
         """Items of the overlay on the image (tests)."""
