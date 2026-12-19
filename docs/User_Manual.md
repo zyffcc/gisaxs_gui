@@ -1956,8 +1956,8 @@ uses the GIXSGUI weight cos αi |q_y|/k. The radial curve sums these weighted pi
 table uses that curve. To compare fitted areas from different uniform q grids as total weighted counts, divide each area by its q-bin width. The exclusion band follows the whole plane of incidence. A half-width of two excludes
 pixels with |q_y|/k below twice the horizontal pixel size divided by the detector distance. [Physics and Methods 5.6](Physics_Manual.md#56-lorentz-factor-of-a-fibre-texture)
 
-The ring profile I(χ) always uses pixel means before Lorentz weighting. **Polarise ring profiles by default**
-applies, when the frame polarisation is off, the parameter of the source the wavelength indicates: 0 (unpolarised)
+The ring profile I(χ) always uses pixel means before Lorentz weighting. **When off, still correct ring profiles I(χ)**,
+under **Polarisation, factor**, applies, when the frame polarisation is off, the parameter of the source the wavelength indicates: 0 (unpolarised)
 for a laboratory Kα line such as Cu Kα 1.54 Å, else 0.99 (a horizontally polarised synchrotron beam). The report
 names the parameter and the source it assumed. For a crystal monochromator or a synchrotron tuned to a Kα energy,
 set the frame parameter to match your source; clear the ring option to leave polarisation off when it is off for

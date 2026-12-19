@@ -252,6 +252,17 @@ class OptionsPanelView(NormalisationView, ReductionErrorsView):
         polarization.addStretch(1)
         section.add_layout(polarization)
         self.polarization_spin.setMaximumWidth(130)
+        # Ring orientation divides out polarisation also when the frame is not corrected: said under the frame's own.
+        ring = QHBoxLayout()
+        ring.setContentsMargins(22, 0, 0, 0)
+        self.orientation_polar_check = QCheckBox("When off, still correct ring profiles I(χ)", section)
+        self.orientation_polar_check.setObjectName("analyzeOrientationPolarCheck")
+        self.orientation_polar_check.setToolTip(
+            "Ring orientation (Hermans f, pole model) with the factor the wavelength indicates: 0.99 (synchrotron), "
+            "0 at a laboratory Kα wavelength. With Polarisation ticked, the ring profiles use its factor.")
+        ring.addWidget(self.orientation_polar_check)
+        ring.addStretch(1)
+        section.add_layout(ring)
         self.film_controls = FilmControls(section)
         section.add_widget(self.film_controls)
         self._lorentz_row(section)

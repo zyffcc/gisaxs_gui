@@ -191,6 +191,7 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
 
     def _intensity_changed(self, *_args) -> None:
         self.polarization_spin.setEnabled(self.polarization_check.isChecked())
+        self.orientation_polar_check.setEnabled(not self.polarization_check.isChecked())
         self.view_model.set_intensity_corrections(
             solid_angle=self.solid_angle_check.isChecked(),
             polarization=self.polarization_spin.value() if self.polarization_check.isChecked() else None,

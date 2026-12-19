@@ -991,6 +991,10 @@ the end of this version before you update.
   tab a resolved peak gives the ± of its position, the thickness names the αc it was read at, and the **Next:** line of
   a thickness range opens **Refraction in the film, αc**. Run Automatic Analysis and its report read the cut the same
   way. *Physics and Methods* 8.4.
+- **The ring-profile polarisation option sits under Polarisation, factor** in Mask & corrections ▸ Intensity
+  corrections (GIWAXS): *When off, still correct ring profiles I(χ)* (before: *Polarise ring profiles by default*,
+  below the Lorentz settings). It is greyed while the frame polarisation is ticked, since the ring profiles then use
+  that factor. **Orientation minimum αf** shows *Automatic* in full.
 - **A shoulder of a GISAXS cut counts only where the slope of the cut flattens.** The peak search also finds a
   "shoulder" on the bend of any falling cut, about a third of a central peak's width out (194 nm on a central peak
   0.01 Å⁻¹ wide), which is no length of the sample. A shoulder is now reported only where the log-log slope flattens

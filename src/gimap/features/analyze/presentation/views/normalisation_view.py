@@ -170,16 +170,14 @@ class NormalisationView:
         self.lorentz_band_spin.setToolTip("Exclude |qy|/k below this many horizontal pixel widths divided by distance.")
         self.orientation_exit_spin = _spin(section, -0.001, 90.0, -0.001, 3, " °")
         self.orientation_exit_spin.setSpecialValueText("Automatic")
+        # The special text is wider than the numbers: room for it and the arrows (else it is cut at the left).
+        automatic = self.orientation_exit_spin.fontMetrics().horizontalAdvance("Automatic")
+        self.orientation_exit_spin.setMinimumWidth(automatic + 56)
         self.orientation_exit_spin.setSingleStep(0.05)
         self.orientation_exit_spin.setToolTip("Automatic uses twice the film critical angle, or twice the incidence angle.")
         form.addRow("Incidence-plane half-width", self.lorentz_band_spin)
         form.addRow("Orientation minimum αf", self.orientation_exit_spin)
         section.add_layout(form)
-        self.orientation_polar_check = QCheckBox("Polarise ring profiles by default", section)
-        self.orientation_polar_check.setToolTip(
-            "Use f = 0.99 (synchrotron) or 0 (a laboratory Kα wavelength) for orientation when the frame "
-            "polarisation is off.")
-        section.add_widget(self.orientation_polar_check)
 
 
 __all__ = ["EXPOSURE_ITEMS", "MONITOR_ITEMS", "NORMALISATION_TIP", "NormalisationView"]
