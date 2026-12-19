@@ -977,6 +977,12 @@ the end of this version before you update.
 - **A project keeps the phases of Phases**: each CIF by its path and SHA-256, a common phase by its name, a typed
   cell by its values, with orientation, edited cell, shown or hidden, and the overlay settings. A CIF moved since is
   left out and a changed one read again, each with a note. Close Project and opening another project clear them.
+- **Batch Export of long series needs less memory and time.** The record `<batch>_batch.json` keeps, for each frame,
+  the reference columns of what the batch wrote frame by frame (curve files, NXcanSAS, curves for Fitting, fits); a
+  tables-only batch compares its frames through the tables. With tables only, a 2000-frame series writes a record
+  about half as large and runs about a quarter faster. The record is written as it is encoded and appears complete
+  or not at all; `README.txt` is written last, so a folder that has it holds the whole batch. **Series ▸ Results:
+  batch fitting** adds the rows of new frames without drawing the table again.
 - **The length scale 2π/q\* of a GISAXS cut passes over the tail of the central peak** when a peak or shoulder further
   out qualifies: a feature cut off by the start of the searched range is taken only when nothing else does.
 - **The composition check of a CIF phase leaves out hydrogen that the sites do not list** (as in most X-ray

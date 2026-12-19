@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -24,12 +25,25 @@ from ..texts import message_text
 from .series_pick import distance_now
 
 TABLE_FILTER = "CSV (*.csv)"
+RENDER_EVERY_MS = 250
+"""While a batch runs the table is redrawn at most this often, and never more than a fifth of the time (``_render_wait``)."""
 
 CHANGE_NOTE = "Δd/d₀ against frame {frame}, the first fitted (d₀ = {d0} Å)."
 CHANGE_BARS = "Bars: 1σ of the fitted centres, d₀'s included; a change smaller than its bar is not resolved."
 ERROR_NOTE = "Bars: 1σ of the fit."
 ALIGNED_NOTE = ("Detector distance aligned in every frame to the reference peak at {q} Å⁻¹ (In-situ corrections "
                 "(reference peak)).")
+
+
+def _render_wait(last_s: float) -> int:
+    """Milliseconds until the next redraw while a batch runs: ``RENDER_EVERY_MS``, or four times the last redraw when
+    that took longer (the interface keeps at least four fifths of its time for the user)."""
+    return max(RENDER_EVERY_MS, int(4000 * last_s))
+
+
+def _row_key(entry) -> tuple:
+    """What a row shows: a row whose key has not changed is not drawn again."""
+    return (entry.label, entry.number, entry.ok, str(entry.note), entry.ref, repr(entry.values), repr(entry.intervals))
 
 
 def bar_cap(x) -> float:
@@ -79,7 +93,10 @@ class SeriesFitResultsMixin:
         self._series_fit_pick_epoch = 0
         self._series_fit_timer = QTimer(self)
         self._series_fit_timer.setSingleShot(True)
-        self._series_fit_timer.setInterval(250)
+        self._series_fit_timer.setInterval(RENDER_EVERY_MS)
+        self._series_fit_painted = None  # (columns, the key of every row drawn): rows that did not change are kept
+        self._series_fit_sized = 0  # rows when the columns were last fitted to their contents
+        self._series_fit_render_s = 0.0
         self._series_fit_timer.timeout.connect(self._series_fit_render)
         self.series_fit_table.currentCellChanged.connect(self._series_fit_selected)
         self.series_fit_parameter.currentIndexChanged.connect(lambda _index: self._series_fit_draw_trend())
@@ -99,6 +116,7 @@ class SeriesFitResultsMixin:
         self.series_fit_results.show()
         self.series_fit_table.clearContents()
         self.series_fit_table.setRowCount(0)
+        self._series_fit_painted, self._series_fit_sized, self._series_fit_render_s = None, 0, 0.0
         self.series_fit_plot.set_curves([])
         self.series_fit_trend_plot.set_curves([])
         self.series_fit_trend_note.hide()
@@ -113,7 +131,7 @@ class SeriesFitResultsMixin:
             self._series_fit_timer.stop()
             self._series_fit_render()
         elif not self._series_fit_timer.isActive():
-            self._series_fit_timer.start()
+            self._series_fit_timer.start(_render_wait(self._series_fit_render_s))
 
     def _reset_series_fit(self) -> None:
         self._series_fit_timer.stop()
@@ -124,6 +142,7 @@ class SeriesFitResultsMixin:
         self._series_fit_entries = []
         self.series_fit_results.hide()
         self.series_fit_table.setRowCount(0)
+        self._series_fit_painted, self._series_fit_sized, self._series_fit_render_s = None, 0, 0.0
         self.series_fit_plot.set_curves([])
         self.series_fit_trend_plot.set_curves([])
         self.series_fit_trend_note.hide()
@@ -131,7 +150,9 @@ class SeriesFitResultsMixin:
     def _series_fit_render(self) -> None:
         run = self._series_fit_run
         if run is None:
+            self._series_fit_painted = None
             return
+        started = time.perf_counter()
         table = self.series_fit_table
         current = table.currentRow()
         picked = ((self._series_fit_entries[current].ref, self._series_fit_entries[current].number)
@@ -148,33 +169,46 @@ class SeriesFitResultsMixin:
         columns = ["frame", "state", *[column for column in columns if column != "frame"]]
         labels = {"frame": tr("Frame"), "state": tr("State"), "halves": tr("Halves"), "points": tr("Points"),
                   "model": tr("Model"), "probability": tr("Probability"), "note": tr("Note")}
+        painted = self._series_fit_painted
+        kept = painted[1] if painted is not None and painted[0] == columns else []
+        keys = [_row_key(entry) for entry in entries]
         with QSignalBlocker(table):
-            table.setColumnCount(len(columns))
-            table.setHorizontalHeaderLabels([labels.get(column, parameter_label(column)) for column in columns])
-            table.setRowCount(len(entries))
-            for row, entry in enumerate(entries):
-                for index, column in enumerate(columns):
-                    value = tr("Fitted" if entry.ok else "Failed") if column == "state" else entry.values.get(column, "")
-                    if column == "halves":
-                        value = tr({"mean": "Mean of both halves", "positive": "q > 0 half", "negative": "q < 0 half"}.get(value, value))
-                    elif column == "note":
-                        value = tr(str(value))
-                    text = _cell_text(column, value, entry.values, entry.intervals.get(column))
-                    item = QTableWidgetItem(text)
-                    item.setToolTip(trf("{file}\nFrame {n}", file=entry.ref[0], n=entry.ref[1] + 1) if column == "frame"
-                                    else text)
-                    if column == "state" and not entry.ok:
-                        item.setData(Qt.UserRole, "failed")
-                    table.setItem(row, index, item)
-            table.resizeColumnsToContents()
-            # Long source names and reasons can be copied whole without widening the panel.
-            for index in range(len(columns)):
-                table.setColumnWidth(index, min(260, table.columnWidth(index)))
+            table.setUpdatesEnabled(False)
+            try:
+                if not kept:
+                    table.setColumnCount(len(columns))
+                    table.setHorizontalHeaderLabels([labels.get(column, parameter_label(column)) for column in columns])
+                table.setRowCount(len(entries))
+                for row, entry in enumerate(entries):
+                    if row < len(kept) and kept[row] == keys[row]:
+                        continue  # drawn already, unchanged (a long batch adds rows; it does not redraw them all)
+                    for index, column in enumerate(columns):
+                        value = tr("Fitted" if entry.ok else "Failed") if column == "state" else entry.values.get(column, "")
+                        if column == "halves":
+                            value = tr({"mean": "Mean of both halves", "positive": "q > 0 half", "negative": "q < 0 half"}.get(value, value))
+                        elif column == "note":
+                            value = tr(str(value))
+                        text = _cell_text(column, value, entry.values, entry.intervals.get(column))
+                        item = QTableWidgetItem(text)
+                        item.setToolTip(trf("{file}\nFrame {n}", file=entry.ref[0], n=entry.ref[1] + 1) if column == "frame"
+                                        else text)
+                        if column == "state" and not entry.ok:
+                            item.setData(Qt.UserRole, "failed")
+                        table.setItem(row, index, item)
+                if not kept or self._series_fit_finished or len(entries) >= 2 * max(1, self._series_fit_sized):
+                    table.resizeColumnsToContents()
+                    # Long source names and reasons can be copied whole without widening the panel.
+                    for index in range(len(columns)):
+                        table.setColumnWidth(index, min(260, table.columnWidth(index)))
+                    self._series_fit_sized = len(entries)
+            finally:
+                table.setUpdatesEnabled(True)
             wanted = next((index for index, entry in enumerate(entries) if (entry.ref, entry.number) == picked), -1)
             if self._series_fit_follow or wanted < 0:
                 wanted = len(entries) - 1
             if wanted >= 0:
                 table.setCurrentCell(wanted, 0)
+        self._series_fit_painted = (columns, keys)
         fitted = sum(entry.ok for entry in entries)
         state = tr("Stopped" if run.stopped else "Complete" if self._series_fit_finished else "Running")
         self.series_fit_summary.setText(trf("{state}: {done}/{total} frames · {fitted} fitted · {failed} failed",
@@ -184,6 +218,7 @@ class SeriesFitResultsMixin:
             table.scrollToItem(table.item(wanted, 0))
         self._series_fit_parameters(columns)
         self._series_fit_draw_selected()
+        self._series_fit_render_s = time.perf_counter() - started
 
     def _series_fit_selected(self, row: int, *_previous) -> None:
         if row < 0:
@@ -416,6 +451,7 @@ class SeriesFitResultsMixin:
         self.series_fit_results.setTitle(tr("Results: batch fitting"))
         self.series_fit_tabs.setTabText(0, tr("Fit curve"))
         self.series_fit_tabs.setTabText(1, tr("Parameter trend"))
+        self._series_fit_painted = None  # every cell in the new language
         self._series_fit_render()
 
 

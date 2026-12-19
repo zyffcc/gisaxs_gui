@@ -4719,7 +4719,7 @@ gimap reproduce example_analysis.json --out check
 
 有物相 CIF 时，程序比较 GIWAXS 物相归属、取向判定及参数和晶胞精修结果。未给出晶胞时也会比较原因。对于 GISAXS 拟合，程序比较各个解及其概率或 BIC 权重。重算值见 `reproduced_report.json`，各项比较结果见 `comparison.json`。
 
-每次比较都选新的输出位置。省略 `--out` 时，程序在 JSON 旁创建 `<记录主文件名>_reproduced/`。其中有重新计算的各列数据（CSV）和 `comparison.json`。批量结果放在带序号的子文件夹里。
+每次比较都选新的输出位置。省略 `--out` 时，程序在 JSON 旁创建 `<记录主文件名>_reproduced/`。其中有重新计算的各列数据（CSV）和 `comparison.json`。批量结果放在带序号的子文件夹里。批量复现比较这批导出写出的内容：逐列比较各张表，写出了逐帧曲线文件、拟合用曲线或拟合时也比较每帧的这些结果。只出现在表中的帧，其子文件夹的结果为 `in_tables`。
 
 **identical** 表示每一列数值都逐位相同，也包括记录中的不确定度和像素数。出现 **different** 时，可查看各列的最大相对差。逐位相同时退出码为 0，有差异为 2，出错为 1。
 

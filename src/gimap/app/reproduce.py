@@ -56,19 +56,26 @@ def _replay_batch(record, record_path, folder, should_cancel):
         if "record_file" in item:
             child_record = verified_path(item["record_file"], record_path.parent)
             item = json.loads(child_record.read_text(encoding="utf-8-sig"))
-        result = _replay(item, child_record, folder / child_dir, should_cancel, retain=retained[i])
+        result = _replay(item, child_record, folder / child_dir, should_cancel, retain=retained[i], recorded_only=True)
         results.append({**result, "folder": child_dir})
     comparison = {"kind": "batch", "results": results, "status": "identical"}
     if recipe.get("reference"):
         from src.gimap.features.analyze.application.batch_tables import reproduced_batch_tables
         tables = reproduced_batch_tables(record, retained)
         comparison.update(_compare_tables(record, tables, record_path, folder))
-    if any(r["status"] != "identical" for r in results):
+    elif all(r["status"] == IN_TABLES for r in results):
+        raise ValueError("The batch record holds no exported numbers to compare (no tables, curves or fits).")
+    if any(r["status"] not in ("identical", IN_TABLES) for r in results):
         comparison["status"] = "different"
     return comparison
 
 
-def _replay(record, record_path, folder, should_cancel, *, retain=None):
+IN_TABLES = "in_tables"
+"""A frame of a batch whose record keeps no reference columns of its own (only tabled curves): it is recomputed and
+compared through the batch tables."""
+
+
+def _replay(record, record_path, folder, should_cancel, *, retain=None, recorded_only=False):
     _check_cancel(should_cancel)
     recipe = record.get("reproduction") if isinstance(record, dict) else None
     if not isinstance(recipe, dict):
@@ -96,17 +103,23 @@ def _replay(record, record_path, folder, should_cancel, *, retain=None):
     _check_cancel(should_cancel)
     for name in retain or ():
         retain[name] = {key: tables[name][key] for key in ("x", "intensity")}
-    return {"kind": kind, **_compare_tables(record, tables, record_path, folder)}
+    return {"kind": kind, **_compare_tables(record, tables, record_path, folder, recorded_only=recorded_only)}
 
 
-def _compare_tables(record, tables, record_path, folder):
+def _compare_tables(record, tables, record_path, folder, *, recorded_only=False):
+    """Every column of the record's reference against the recomputed one; ``recorded_only`` (a frame of a batch):
+    only the tables the record keeps a reference of, the others being compared in the batch tables."""
     recipe = record["reproduction"]
     reference = recipe["reference"]
     if not reference:
+        if recorded_only:
+            return {"status": IN_TABLES, "tables": {}, "recorded_version": recipe.get("software_version"),
+                    "recorded_commit": recipe.get("commit")}
         raise ValueError("The record has no reference columns for comparison.")
     report = {}
     identical = True
-    for i, name in enumerate(dict.fromkeys([*reference, *tables]), 1):
+    names = list(reference) if recorded_only else list(dict.fromkeys([*reference, *tables]))
+    for i, name in enumerate(names, 1):
         columns = tables.get(name, {})
         expected = reference.get(name, {})
         if not columns or not expected:

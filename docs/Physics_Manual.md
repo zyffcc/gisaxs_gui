@@ -6590,7 +6590,10 @@ The numbers are those of the reduction; `geometry` is the geometry that was appl
 
 `reproduction` names the source revision, input files and numerical settings for replay. Its reference columns keep
 the original array type and bytes in little-endian order (zlib, then Base64). Replay reads the detector files,
-checks their SHA-256 digests and runs the reduction with the recorded geometry and corrections.
+checks their SHA-256 digests and runs the reduction with the recorded geometry and corrections. A frame of a
+Batch Export keeps the recipe of every curve but reference columns only of what was written frame by frame (curve
+files, NXcanSAS, curves for Fitting, fits); its tabled curves are compared through the batch's own table reference
+(x and I of every frame). σ and the pixel counts of a curve that is only tabled are not written and not compared.
 
 A manual fit record keeps the starting model, the points in fit order, their units and uncertainties, the per-point
 q resolution when supplied, and the weighting used. It records how many local restarts were accepted and their

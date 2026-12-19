@@ -6240,7 +6240,7 @@ For a completed automatic analysis, select its exported JSON or run `gimap repro
 
 With phase CIFs, replay compares GIWAXS phase assignments, orientation verdicts and parameters, and cell refinement results. It includes the reason for withholding a cell. For GISAXS fits, it compares each solution and its probability or BIC weight. Read `reproduced_report.json` for the new values and `comparison.json` for the differences by section.
 
-Use a fresh destination for each comparison. Without `--out`, the command creates `<record stem>_reproduced/` beside the JSON. This folder holds the recalculated CSV columns and `comparison.json`. Batch results use numbered subfolders.
+Use a fresh destination for each comparison. Without `--out`, the command creates `<record stem>_reproduced/` beside the JSON. This folder holds the recalculated CSV columns and `comparison.json`. Batch results use numbered subfolders. A batch replay compares what the batch wrote: the tables column by column, and the curve files, curves for Fitting and fits of each frame where they were written. A frame that appears only in the tables shows `in_tables` in its subfolder's result.
 
 **identical** means every numerical column matches bit for bit, including recorded uncertainties and pixel counts. For **different** results, check the largest relative difference in each column. The exit code is 0 for identical values, 2 for a difference and 1 for an error.
 

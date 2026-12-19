@@ -111,3 +111,42 @@ def test_watched_map_replays_after_project_restore(tmp_path, auto_export, monkey
     finally:
         page.stop_watch()
         _close(page)
+
+
+def test_a_tables_only_batch_keeps_no_curve_columns_per_frame_and_its_replay_still_checks_every_table(batch_page, tmp_path):
+    """The frame records of a batch keep the reference columns of what the batch wrote frame by frame: with tables
+    only, none (the tables have their own reference); the replay recomputes every frame and compares the tables, so
+    a changed setting is still found; a batch that wrote no numbers is not called reproduced."""
+    page = batch_page
+    original = tmp_path / "tables"
+    page.run_batch(original, BatchChoices(tables=True, speed="gentle"), stem="run")
+    record_path = original / "run_batch.json"
+    _settle(page, lambda: not page.batch_running() and (original / "README.txt").exists())
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    items = record["reproduction"]["records"]
+    assert items and all(item["reproduction"]["reference"] == {} and item["reproduction"]["curve_keys"] for item in items)
+    assert record["reproduction"]["reference"]  # the tables' own reference
+    comparison = reproduce_record(record_path, tmp_path / "replayed")
+    assert comparison["status"] == "identical" and comparison["tables"]
+    assert {result["status"] for result in comparison["results"]} == {"in_tables"}
+
+    changed = json.loads(record_path.read_text(encoding="utf-8"))
+    changed["reproduction"]["records"][0]["reproduction"]["geometry"]["distance_m"] *= 1.001
+    changed_path = tmp_path / "changed_batch.json"
+    changed_path.write_text(json.dumps(changed), encoding="utf-8")
+    assert reproduce_record(changed_path, tmp_path / "replayed_changed")["status"] == "different"
+
+    # Curve files frame by frame: each frame record keeps all their columns and is compared on its own.
+    per_frame = tmp_path / "per_frame"
+    page.run_batch(per_frame, BatchChoices(tables=True, per_frame=True, speed="gentle"), stem="run")
+    _settle(page, lambda: not page.batch_running() and (per_frame / "README.txt").exists())
+    items = json.loads((per_frame / "run_batch.json").read_text(encoding="utf-8"))["reproduction"]["records"]
+    assert all(set(item["reproduction"]["reference"]) == set(item["reproduction"]["curve_keys"]) for item in items)
+    assert {result["status"] for result in reproduce_record(per_frame / "run_batch.json", tmp_path / "r2")[
+        "results"]} == {"identical"}
+
+    nothing = tmp_path / "maps"
+    page.run_batch(nothing, BatchChoices(tables=False, q_map=True, speed="gentle"), stem="run")
+    _settle(page, lambda: not page.batch_running() and (nothing / "README.txt").exists())
+    with pytest.raises(ValueError, match="no exported numbers"):
+        reproduce_record(nothing / "run_batch.json", tmp_path / "r3")

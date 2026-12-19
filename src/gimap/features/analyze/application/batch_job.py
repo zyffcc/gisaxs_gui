@@ -223,6 +223,20 @@ def write_frame_images(
     return images
 
 
+def keep_written_references(metadata: dict, choices: BatchChoices) -> None:
+    """The frame's record in ``<batch>_batch.json`` keeps the reference columns of the curves the batch writes frame
+    by frame (curve files, NXcanSAS, curves for Fitting), not of the others: the batch tables are compared through
+    their own reference (x and I of every frame), and σ and the pixel counts of a curve that is only tabled are not
+    written. The recipe (inputs with SHA-256, settings, geometry, mask) and ``curve_keys`` stay whole, so a replay
+    recomputes every tabled curve. Without this a frame of a 2000-point detector carried about 160 kB, a long series
+    hundreds of MB held in memory until the end."""
+    recipe = metadata.get("reproduction")
+    if not recipe or choices.per_frame or choices.nxcansas:
+        return
+    recipe["reference"] = {name: columns for name, columns in (recipe.get("reference") or {}).items()
+                           if choices.fit_input and name.startswith("fit_input")}
+
+
 def run_frame_job(tools: FrameTools, job: FrameJob) -> FrameOutcome:
     """Reduce the frame, write what the choices ask for, and return the outcome (thread- and process-safe)."""
     started = time.perf_counter()
@@ -275,6 +289,7 @@ def run_frame_job(tools: FrameTools, job: FrameJob) -> FrameOutcome:
     if choices.fit_input and fit_input_curve(analysis) is not None:
         keys.append("fit_input")
     metadata = analysis_metadata(analysis, curve_keys=keys) if choices.writes_anything else {}
+    keep_written_references(metadata, choices)
     if frame_record:
         metadata["converted_frame"] = frame_record
     if choices.detector_image and choices.image_scale == "screen":
@@ -319,5 +334,6 @@ def run_frame_job(tools: FrameTools, job: FrameJob) -> FrameOutcome:
 
 __all__ = [
     "BALANCED", "BYTES_PER_PIXEL", "FAST", "GENTLE", "SPEEDS", "FrameJob", "FrameOutcome", "FrameTools",
-    "batch_cost", "frames_at_once", "run_frame_job", "watch_frames_at_once", "write_frame_images",
+    "batch_cost", "frames_at_once", "keep_written_references", "run_frame_job", "watch_frames_at_once",
+    "write_frame_images",
 ]

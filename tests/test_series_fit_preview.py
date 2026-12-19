@@ -299,3 +299,40 @@ def test_the_batch_fit_trend_follows_the_series_axis_frame_by_frame():
     assert page._series_fit_axis(entries) is None  # frame numbers, as before
     page.kind = "time"
     assert page._series_fit_axis([SimpleNamespace(ref=(Path("/d/c.edf"), 0))]) is None  # not on the map
+
+
+def test_a_long_batch_adds_rows_without_drawing_the_others_again_and_waits_longer_when_a_redraw_is_slow(tmp_path):
+    from src.gimap.features.analyze.presentation.bindings.series_fit_results import RENDER_EVERY_MS, _render_wait
+
+    page = _gisaxs_page(tmp_path / "data", bands=(204, 204))
+    try:
+        run = page.view_model.start_batch(tmp_path / "out", BatchChoices(fit="model"), "series")
+        run.requested = 3
+        page._batch_run = run
+        page._series_fit_start(run)
+
+        def add(index):
+            outcome = SimpleNamespace(label=f"frame {index + 1}", number=index + 1,
+                                      metadata={"source_file": f"/synthetic/frame_{index}.tif", "frame_index": 0})
+            values = {"frame": outcome.label, "chi2": 1.2, "c1 sphere R": 4.0 + index}
+            run.fit_table.add(values, index + 1)
+            run.fit_previews.append(model_preview(outcome, [_solution(4 + index)], values))
+            page._series_fit_render()
+
+        table = page.series_fit_table
+        add(0)
+        add(1)
+        first = table.item(0, 0)
+        add(2)
+        assert table.rowCount() == 3 and table.item(0, 0) is first  # kept, not drawn again
+        assert table.item(2, 0).text() == "frame 3"
+        apply_language("zh")
+        try:
+            page._series_fit_language()
+            assert table.item(0, 0) is not first and table.item(0, 1).text() != "Fitted"  # every cell in Chinese
+        finally:
+            apply_language("en")
+            page._series_fit_language()
+        assert _render_wait(0.01) == RENDER_EVERY_MS and _render_wait(0.3) == 1200
+    finally:
+        _close(page)

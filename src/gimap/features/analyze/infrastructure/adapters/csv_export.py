@@ -281,13 +281,18 @@ class CsvCurveWriter:
         return written
 
 
-def _replace_text(path: Path, text: str) -> Path:
-    """``text`` as the file ``path``, complete or not there at all: a program that reads the file as soon as it
-    appears (a script watching the folder, the next step of a batch) never reads half of it."""
+def _replace_text(path: Path, text: Any) -> Path:
+    """``text`` (a string, or a function that writes to an open text file) as the file ``path``, complete or not
+    there at all: a program that reads the file as soon as it appears (a script watching the folder, the next step
+    of a batch) never reads half of it."""
     path.parent.mkdir(parents=True, exist_ok=True)
     unfinished = path.with_name(f".{path.name}.part")
     try:
-        unfinished.write_text(text, encoding="utf-8")
+        with unfinished.open("w", encoding="utf-8") as stream:
+            if callable(text):
+                text(stream)
+            else:
+                stream.write(text)
         os.replace(unfinished, path)
     finally:
         if unfinished.exists():
@@ -296,8 +301,13 @@ def _replace_text(path: Path, text: str) -> Path:
 
 
 def write_record(path: Path, record: Mapping[str, Any]) -> Path:
-    """A JSON record (settings, frames, files) next to the exported files (complete or not there at all)."""
-    return _replace_text(Path(path), json.dumps(_jsonable(dict(record)), indent=2, ensure_ascii=False) + "\n")
+    """A JSON record (settings, frames, files) next to the exported files (complete or not there at all). Written
+    as it is encoded: the record of a long batch is never one string in memory."""
+    def write(stream) -> None:
+        json.dump(_jsonable(dict(record)), stream, indent=2, ensure_ascii=False)
+        stream.write("\n")
+
+    return _replace_text(Path(path), write)
 
 
 def _jsonable(value: Any) -> Any:
