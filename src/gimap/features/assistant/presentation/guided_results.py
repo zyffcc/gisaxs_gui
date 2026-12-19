@@ -99,6 +99,14 @@ def _heading(text: str, parent: QWidget) -> QLabel:
     return heading
 
 
+USE_RESOLUTION = "Use as Instrument Resolution"
+USE_RESOLUTION_TIP = (
+    "Fit Peaks in a Window (Analyze menu) then removes these widths, interpolated in q, from the peaks of frames "
+    "measured with the same distance, wavelength and pixel size, until GIMaP closes. Use it on a calibrant of large "
+    "crystallites (LaB₆, Si, CeO₂): the rings of silver behenate are wider than the instrument's."
+)
+
+
 class GuidedResultsPanel(QWidget):
     compareRequested = pyqtSignal()
     saveRequested = pyqtSignal()
@@ -112,6 +120,8 @@ class GuidedResultsPanel(QWidget):
     """Whether Details are open: kept for the next report, as Fit details."""
     solutionRequested = pyqtSignal(dict)
     """GISAXS: … with the selected solution drawn (``guided_details.candidate_row``)."""
+    resolutionRequested = pyqtSignal()
+    """Powder rings: take their widths as the instrument's resolution (Use as Instrument Resolution)."""
 
     def __init__(self, automation: Callable[[], object], parent: Optional[QWidget] = None):
         super().__init__(parent)
@@ -302,6 +312,12 @@ class GuidedResultsPanel(QWidget):
         self.layout_.addWidget(label(tr(PEAK_LEGEND), self, role="muted"))
         if any(peak.get("size_nm") is not None for peak in peaks):
             self.layout_.addWidget(label(tr(SIZE_NEXT_TRANSMISSION if powder else SIZE_NEXT), self, role="muted"))
+        if (report.get("powder") or {}).get("widths"):
+            use = QPushButton(tr(USE_RESOLUTION), self)
+            use.setObjectName("guidedUseResolution")
+            use.setToolTip(tr(USE_RESOLUTION_TIP))
+            use.clicked.connect(self.resolutionRequested.emit)
+            self.layout_.addWidget(use, 0, Qt.AlignLeft)
         self.peak_details = self._details_section("guidedPeakDetailsSection")
         details = PeakDetails(self._picture, self.peak_details)
         self.peak_details.add_widget(details)

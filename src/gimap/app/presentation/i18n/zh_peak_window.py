@@ -131,6 +131,19 @@ PEAK_WINDOW_ZH = {
     "as narrow as the fit allows: the broadening hides the peak's own width": "已窄到拟合允许的下限：展宽掩盖了峰本身的宽度",
     "The Scherrer constant K (0.9 for crystallites of about equal sides)": "Scherrer 常数 K（各边长度相近的晶粒取 0.9）",
     "Instrument FWHM": "仪器半高宽",
+    # Instrument FWHM from a calibrant's rings (peak_window_resolution.py)
+    "Instrument FWHM from the rings of {name}: interpolated at q = {q} Å⁻¹ between its rings at {low} and {high} Å⁻¹.":
+        "仪器半高宽取自 {name} 的环：在它位于 {low} 和 {high} Å⁻¹ 的两个环之间插值到 q = {q} Å⁻¹。",
+    "Instrument FWHM from the ring of {name} at q = {ring} Å⁻¹, its ring nearest to this window.":
+        "仪器半高宽取自 {name} 位于 q = {ring} Å⁻¹ 的环，即离这个窗口最近的环。",
+    "The ring widths of {name} are not used: this frame was measured with another {differences}.":
+        "未使用 {name} 的环宽：这一帧测量时的{differences}不同。",
+    "Stop taking Instrument FWHM from the calibrant's rings": "不再从标样的环取仪器半高宽",
+    "The ring widths of {name} are not used on a cut along qy: they are radial widths at the rings' q, not the "
+    "resolution along qy.": "沿 qy 的切线不使用 {name} 的环宽：它们是环所在 q 处的径向宽度，不是沿 qy 的分辨率。",
+    "Fit Peaks in a Window removes the ring widths of {name} from the peaks of frames with the same distance, "
+    "wavelength and pixel size, until GIMaP closes.":
+        "在关闭 GIMaP 之前，窗口内拟合峰会从距离、波长和像素尺寸相同的帧的峰中扣除 {name} 的环宽。",
     "not known": "未知",
     "The FWHM a perfect crystal gives in this set-up (from a standard such as LaB₆), removed in quadrature":
         "理想晶体在本装置中给出的半高宽（由 LaB₆ 等标准样测得），按平方差扣除",

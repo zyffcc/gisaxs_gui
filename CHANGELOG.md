@@ -1473,6 +1473,11 @@ the end of this version before you update.
   R_g or Porod exponent is given for such a frame, and Analyze ▸ Results says that its numbers without a model
   describe particles, not Bragg rings. The rings of a particle form factor are too wide to count. At wide angles
   choose **SAXS**; Auto keeps GIWAXS there (User Manual 5.4, 5.5; *Physics and Methods* 2.4, 6.13).
+- **A calibrant's rings as the instrument's resolution.** **Use as Instrument Resolution** in the results of a powder
+  run keeps the widths of its rings until GIMaP closes. Fit Peaks in a Window then fills **Instrument FWHM** from them,
+  interpolated at its window, on frames with the same distance, wavelength and pixel size only (on others it says
+  which differs), so the Scherrer sizes of a sample are no longer lower bounds; the record and CSV header name the
+  calibrant (User Manual 5.4, 5.5; *Physics and Methods* 7.8).
 - **A sharp ring is no longer taken for hot pixels.** A peak narrower than three bins and far above the background
   is kept as a peak when it stands out in at least 80 % of the directions measured, in GIWAXS and in transmission;
   the report says how many were kept (*Physics and Methods* 6.13, 7.4).

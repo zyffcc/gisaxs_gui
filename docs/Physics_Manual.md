@@ -2391,6 +2391,17 @@ mixing of directions over all χ (Smilgies, 2009), strain and paracrystalline di
 none of them is subtracted. **Fit Peaks in a Window** removes the footprint by convolution (§7.14). A size is also a lower bound when FWHM is below 3 bins (binning-limited). A script or
 Process with AI can pass K and FWHM_instr to the tool.
 
+**FWHM_instr from a calibrant.** **Use as Instrument Resolution** in the results of a powder run (§6.13) keeps the
+FWHM of its rings without a caveat, (q_k, FWHM_k, σ_k), with the run's distance, wavelength and pixel size. Fit Peaks
+in a Window then takes FWHM_instr at the centre q_c of its window, linearly between the two rings about q_c (σ from
+those of the two rings), or the FWHM of the nearest ring when q_c lies beyond them; a law fitted to a few rings
+(Caglioti) can swing far beyond the last one. It does so only for a frame whose distance is within 1 %, and whose
+wavelength and pixel size are within 0.1 %, of the calibrant's; on another frame the dialog says which differ and
+does not use it. Nor is it used on a GISAXS cut along q_y: the rings' widths are radial widths at their q, not the
+resolution along q_y. The record and the CSV header name the calibrant (with its SHA-256), its rings and set-up, q_c
+and how FWHM_instr was taken. The calibrant's own crystallites must be large: LaB₆, Si or CeO₂ give the instrument's width, while the
+rings of silver behenate are wider.
+
 No size is given when FWHM ≤ FWHM_instr or FWHM > 0.15 q_0. For such a halo the report gives 2π/FWHM as a correlation
 length.
 

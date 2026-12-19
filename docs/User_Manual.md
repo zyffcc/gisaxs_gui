@@ -2244,7 +2244,10 @@ semicrystalline polymer, a perovskite or another film with a broad amorphous hum
 
 The table gives every peak's q, d = 2π/q, FWHM and area with their errors, and its Scherrer size L
 (**Crystallite size (Scherrer)**: K = 0.9 by default, and the **Instrument FWHM** from a standard such as LaB₆).
-Without the instrument's FWHM every L is a lower bound, shown as "≥" (its tooltip says so). The ± are statistical
+Without the instrument's FWHM every L is a lower bound, shown as "≥" (its tooltip says so). After **Use as
+Instrument Resolution** on a calibrant (section 5.5), **Instrument FWHM** fills itself from the calibrant's rings at
+the window's centre and follows the window; the line under it names the calibrant and the rings used, or says why it
+is not used (another distance, wavelength or pixel size). A value you type is kept; **Clear** forgets the calibrant. The ± are statistical
 only: the calibration (distance, λ) moves every q and d alike. When χ²ᵣ is above 10 the line under the plot says so:
 the points scatter about the fit far more than their σ, the ± are scaled by √χ²ᵣ, and how much a value moves when
 you change the window is the better guide. In GIWAXS the lit length of the sample
@@ -2385,7 +2388,10 @@ powder in transmission has no surface normal:
 
 - **Peaks**: how many were fitted, and how many carry a warning;
 - **Peak widths**: the range of the FWHM. The widths include the instrument's broadening: on a calibrant they are
-  the instrument's resolution, which Fit Peaks in a Window (Analyze menu) removes from a sample's widths and sizes;
+  the instrument's resolution. **Use as Instrument Resolution** under the peak table keeps them until GIMaP closes:
+  Fit Peaks in a Window (Analyze menu) then fills **Instrument FWHM** from them, interpolated at its window, on frames
+  with the same distance, wavelength and pixel size, and removes it from the sample's widths and sizes. Use a
+  calibrant of large crystallites (LaB₆, Si, CeO₂): the rings of silver behenate are wider than the instrument's;
 - **Ordered structure**: when the rings stand at the ratios of lamellae, hexagonally packed cylinders or cubic
   spheres, the spacing from all of them, as in section 5.4 (*d = 5.661 ± 0.004 nm from 3 orders at 1:2:3 (a lamellar stack)*);
 - **Phases**: the rings indexed to the phases given in **Phases** (section 5.9).

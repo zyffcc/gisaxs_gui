@@ -47,6 +47,7 @@ from ..application.peak_window import (
 from ..application.window_reflections import (assign_window, assigned_reflections, reflection_cell,
                                               reflection_lines, under_peak)
 from .peak_orders_text import orders_line
+from .peak_window_resolution import ResolutionMixin
 from .peak_window_reflections import COLUMN_TIP, draw_reflection_lines, reflection_tip, under_peak_note
 from .texts import curve_title, message_text
 from .views.peak_window_view import REFLECTION_COLUMN, PeakWindowView
@@ -123,7 +124,7 @@ def _with_error(value: float, error: float, *, compact: bool = False) -> str:
     return format_number(value, error, compact=compact)
 
 
-class PeakWindowDialog(QDialog, PeakWindowView):
+class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
     def __init__(self, parent, page):
         super().__init__(parent)
         self.setAttribute(Qt.WA_DeleteOnClose)
@@ -139,6 +140,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         self._result = None
         self._feedback = ("", {})
         self.setup_window_view()
+        self._setup_resolution()
         enable_table_copy(self.peak_table)
         self.curve_combo.currentIndexChanged.connect(self._curve_changed)
         self.low_spin.valueChanged.connect(self._window_typed)
@@ -192,6 +194,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
             self.find_peaks()
         if had_fit:
             self._clear_result(STALE)
+        self._apply_resolution()
         self._draw()
 
     def _frame_shown(self, analysis) -> None:
@@ -209,6 +212,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
                             (self.sample_length_spin, setup.sample_length_mm)):
             with QSignalBlocker(spin):
                 spin.setValue(value)
+        self._restore_resolution(setup)
         self._amorphous = setup.amorphous
         self._set_window(*setup.window)
         self._seeds = [seed for seed in setup.seeds]
@@ -371,11 +375,13 @@ class PeakWindowDialog(QDialog, PeakWindowView):
             halo=self.halo_combo.currentData(), amorphous=self._amorphous if self.halo_combo.currentData() == "reference"
             else None, halo_min_fwhm=self.halo_width_spin.value() or HALO_MIN_FWHM,
             shape_factor=self.shape_factor_spin.value(), instrument_fwhm=self.instrument_spin.value(),
+            instrument_from=self._resolution_record(),
             beam_height_mm=self.beam_height_spin.value(), sample_length_mm=self.sample_length_spin.value(),
             curve=curve.key, curve_title=curve.title,
         )
 
     def _setup_changed(self, *_):
+        self._apply_resolution()  # Instrument FWHM from a calibrant follows the window (``peak_window_resolution``)
         self._say_footprint()
         self._say_peaks()
         if self._result is not None:
@@ -636,6 +642,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
 
     def _language(self, *_):
         self._lateral_or_not()
+        self._apply_resolution()
         self._say_footprint()
         self._say_peaks()
         self._say_amorphous()

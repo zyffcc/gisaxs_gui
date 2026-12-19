@@ -138,6 +138,10 @@ class AnalyzePage(
         self._lower_profile = "azimuthal"
         """What Fit Peaks in a Window… was given last (``WindowSetup``): its next opening and Batch Export use it."""
         self._peak_window_dialog = None
+        self.instrument_resolution = None
+        """A calibrant's ring widths (``InstrumentResolution``) that Fit Peaks in a Window removes, until GIMaP closes."""
+        self.instrument_resolution_new = False
+        """Given while Fit Peaks in a Window was closed: it replaces a value typed there before."""
         self._watch_timer = QTimer(self)
         self._watch_timer.setInterval(WATCH_INTERVAL_MS)
         self._watch_timer.timeout.connect(self._watch_tick)  # looks on its own thread (``bindings/batch_watch.py``)
@@ -476,6 +480,23 @@ class AnalyzePage(
         from .peak_window_dialog import open_peak_window
 
         return open_peak_window(self)
+
+    def use_instrument_resolution(self, resolution) -> None:
+        """Fit Peaks in a Window takes Instrument FWHM from ``resolution`` (a calibrant's ring widths; ``None``: no
+        longer) for frames of its set-up; an open dialog follows at once."""
+        from src.gimap.app.presentation.components import show_toast
+
+        from .peak_window_resolution import RESOLUTION_TAKEN
+
+        self.instrument_resolution = resolution
+        self.instrument_resolution_new = False
+        if self._peak_window_dialog is not None:
+            self._peak_window_dialog.resolution_changed()
+        elif resolution is not None:  # the dialog opened later replaces a value typed before with it
+            self.instrument_resolution_new = True
+        if resolution is not None:
+            show_toast(self.window(), trf(RESOLUTION_TAKEN, name=resolution.source),
+                       action=(tr("Fit Peaks in a Window"), self.peak_window_dialog))
 
     def _analysis_failed(self, message: str, details: str) -> None:
         """The frame asked for could not be analysed (``FrameChecksMixin._analysis_failed`` says why). An open

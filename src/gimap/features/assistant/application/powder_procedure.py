@@ -12,10 +12,12 @@ from __future__ import annotations
 
 import math
 import statistics
+from pathlib import Path
 from typing import Optional
 
 from src.gimap.shared.mesophase import structure
 from src.gimap.shared.mesophase_text import SEPARATOR, fill, structure_values
+from src.gimap.shared.instrument_resolution import InstrumentResolution
 from src.gimap.shared.numbers import format_number
 
 from ..domain import reliable as is_reliable
@@ -82,7 +84,9 @@ class PowderProcedureMixin:
         self._structure(reliable, search.step)
         if reliable:
             low, high = min(peak.fwhm for peak in reliable), max(peak.fwhm for peak in reliable)
-            self._powder.update({"fwhm_range": [float(low), float(high)], "fitted": len(reliable)})
+            self._powder.update({"fwhm_range": [float(low), float(high)], "fitted": len(reliable),
+                                 "widths": [[float(peak.q), float(peak.fwhm), float(peak.fwhm_err)]
+                                            for peak in sorted(reliable, key=lambda peak: peak.q)]})
             template = WIDTHS_DECISION if len(reliable) > 1 else WIDTHS_DECISION_ONE
             self._decide(WIDTHS_ITEM, template.format(
                 low=format_number(low, value_only=True), high=format_number(high, value_only=True), count=len(reliable)),
@@ -132,6 +136,21 @@ def structure_said(powder: dict, word=str) -> str:
                                  *(fill(note, values, word) for note, values in found.get("notes") or ())])
 
 
+def powder_resolution(report: dict) -> Optional[InstrumentResolution]:
+    """The widths of a powder run's rings without a caveat as the instrument's resolution in its set-up (a calibrant's:
+    ``shared/instrument_resolution``); ``None`` without them or without a geometry."""
+    widths = (report.get("powder") or {}).get("widths") or []
+    geometry = report.get("geometry") or {}
+    pixel = [float(value) * 1e-6 for value in geometry.get("pixel_size_um") or ()]
+    frame = str(report.get("frame") or "")
+    files = ((report.get("inputs") or {}).get("frame")) or []
+    sha256 = next((file.get("sha256") or "" for file in files if isinstance(file, dict)
+                   and Path(str(file.get("path") or file.get("file") or "")).name == Path(frame).name), "")
+    return InstrumentResolution.from_peaks(
+        Path(frame).name, float(geometry.get("distance_mm") or 0.0) / 1000.0, float(geometry.get("wavelength_A") or 0.0),
+        pixel, [tuple(row) for row in widths], path=frame, sha256=sha256)
+
+
 def is_powder(report: dict) -> bool:
     """A transmission run that fitted the peaks of powder rings (``_analyse_powder``)."""
     return report.get("procedure") == "transmission" and bool(report.get("powder"))
@@ -171,5 +190,5 @@ def powder_lines(report: dict, word=str) -> list[str]:
 __all__ = ["INDEXED_LINE", "NOT_INDEXED", "NO_PEAKS", "NO_PHASES", "PEAKS_LINE", "PEAKS_LINE_ONE", "POWDER",
            "POWDER_FOOTER", "WIDTHS_DECISION_ONE", "WIDTHS_LINE", "WIDTHS_LINE_ONE",
            "STRUCTURE_ITEM", "STRUCTURE_WHY", "is_powder", "powder_lines",
-           "structure_said", "POWDER_DECISION", "POWDER_WHY", "PowderProcedureMixin", "WIDTHS_DECISION", "WIDTHS_ITEM",
+           "powder_resolution", "structure_said", "POWDER_DECISION", "POWDER_WHY", "PowderProcedureMixin", "WIDTHS_DECISION", "WIDTHS_ITEM",
            "WIDTHS_WHY"]

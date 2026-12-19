@@ -45,6 +45,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from ..application.peak_status import comparison_problem
 from ..application.peak_export import peak_table_csv
+from ..application.powder_procedure import powder_resolution
 from .gui_bridge import GuiBridge
 from .gui_workbench import GuiWorkbench
 from .guided_folders import GuidedFoldersMixin
@@ -110,6 +111,8 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
     """GISAXS: open the prepared curve in Fitting (the page's Send to Fitting)."""
     solutionRequested = pyqtSignal(dict)
     """GISAXS: open the prepared curve in Fitting with this solution (a ``native_v5`` candidate) drawn."""
+    resolutionOffered = pyqtSignal(object)
+    """Powder rings: their widths as the instrument's resolution (``shared/instrument_resolution``) for Analyze."""
     stopping = pyqtSignal()
     """Stop was asked for: the run ends before its next step."""
     reportScopeChanged = pyqtSignal()
@@ -171,6 +174,12 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         self.results.copyPeaksRequested.connect(lambda: preview_copy(self))
         self.results.refineRequested.connect(lambda: self._for_this_frame() and self.refineRequested.emit())
         self.results.solutionRequested.connect(lambda row: self._for_this_frame() and self.solutionRequested.emit(row))
+        self.results.resolutionRequested.connect(self._offer_resolution)
+
+    def _offer_resolution(self) -> None:
+        resolution = powder_resolution(self.report or {})
+        if resolution is not None:
+            self.resolutionOffered.emit(resolution)
 
     # -- the controls in the Results step --------------------------------------------------
 

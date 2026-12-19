@@ -259,6 +259,9 @@ class WindowSetup:
     shape_factor: float = DEFAULT_SHAPE_FACTOR
     instrument_fwhm: float = 0.0
     """Å⁻¹; 0: not given (the sizes are lower bounds)."""
+    instrument_from: Optional[dict] = None
+    """The calibrant ``instrument_fwhm`` was taken from (``InstrumentResolution.record`` at the window's centre);
+    ``None`` when it was typed or is not given."""
     beam_height_mm: float = 0.0
     """FWHM of the beam at the sample; with ``sample_length_mm`` the footprint (0: not given)."""
     sample_length_mm: float = 0.0
@@ -279,6 +282,8 @@ class WindowSetup:
             "halo": HALO_WORDS[self.halo], "background": "straight line" + (", >= 0" if self.halo != HALO_NONE else ""),
             "scherrer_K": self.shape_factor, "instrument_fwhm_A^-1": self.instrument_fwhm or None,
         }
+        if self.instrument_from and self.instrument_fwhm:
+            record["instrument_fwhm_from"] = self.instrument_from
         if self.footprint.given:
             record["footprint"] = self.footprint.record()
         if self.halo == HALO_GAUSSIAN:
@@ -640,7 +645,8 @@ def _scherrer_line(setup: WindowSetup, result: Optional[WindowResult]) -> str:
         parts = [f"beam height {footprint.beam_height_mm:g} mm" if footprint.beam_height_mm else "",
                  f"sample length {footprint.sample_length_mm:g} mm" if footprint.sample_length_mm else ""]
         line += ("; footprint (" + ", ".join(part for part in parts if part) + ", at the frame's incidence angle)"
-                 + (f" and instrument FWHM {setup.instrument_fwhm:g} 1/A" if setup.instrument_fwhm > 0 else "")
+                 + (f" and instrument FWHM {setup.instrument_fwhm:g} 1/A{_instrument_source(setup)}"
+                    if setup.instrument_fwhm > 0 else "")
                  + " removed by fitting each peak convolved with them: FWHM is the peak's own; L is also given for "
                  f"the footprint {SENSITIVITY:.0%} shorter and longer when it moves by more than 5 %")
         if setup.instrument_fwhm <= 0:
@@ -648,8 +654,20 @@ def _scherrer_line(setup: WindowSetup, result: Optional[WindowResult]) -> str:
         return line
     if result is not None and result.footprint_note:
         line += f"; {result.footprint_note}"
-    return line + (f", instrument FWHM {setup.instrument_fwhm:g} 1/A removed in quadrature" if setup.instrument_fwhm > 0
-                   else "; the instrument's width is not given: every L is a lower bound")
+    return line + (f", instrument FWHM {setup.instrument_fwhm:g} 1/A{_instrument_source(setup)} removed in quadrature"
+                   if setup.instrument_fwhm > 0 else "; the instrument's width is not given: every L is a lower bound")
+
+
+def _instrument_source(setup: WindowSetup) -> str:
+    """`` (from the rings of LaB6_0001.tif, interpolated at q = 1.2 1/A)`` when it came from a calibrant."""
+    source = setup.instrument_from or {}
+    if not source or not setup.instrument_fwhm:
+        return ""
+    rings = ", ".join(f"{q:.4g}" for q in source.get("calibrant_rings_used_q_A^-1") or ())
+    how = (f"interpolated at q = {source.get('at_q_A^-1', 0.0):.4g} 1/A between its rings at {rings} 1/A"
+           if source.get("how") == "interpolated" and "," in rings
+           else f"its ring at q = {rings} 1/A, the nearest to q = {source.get('at_q_A^-1', 0.0):.4g} 1/A")
+    return f" (from the rings of the calibrant {source.get('calibrant_file')}: {how})"
 
 
 def window_comments(setup: WindowSetup, start: str) -> list[str]:

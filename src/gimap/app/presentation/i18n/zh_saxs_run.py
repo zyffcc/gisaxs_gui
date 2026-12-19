@@ -40,6 +40,12 @@ SAXS_RUN_ZH = {
     "consistent with it, which does not prove it":
         "无警告的环位于这种晶格反射的比值上（《物理与方法》6.12）：与它一致，但这不是证明",
     "spikes": "尖峰",
+    "Use as Instrument Resolution": "用作仪器分辨率",
+    "Fit Peaks in a Window (Analyze menu) then removes these widths, interpolated in q, from the peaks of frames "
+    "measured with the same distance, wavelength and pixel size, until GIMaP closes. Use it on a calibrant of large "
+    "crystallites (LaB₆, Si, CeO₂): the rings of silver behenate are wider than the instrument's.":
+        "之后在关闭 GIMaP 之前，窗口内拟合峰（分析菜单）会把这些宽度按 q 插值，从距离、波长和像素尺寸相同的帧的峰中扣除。"
+        "请在晶粒较大的标样（LaB₆、Si、CeO₂）上使用：山嵛酸银的环比仪器宽度更宽。",
     "1 resolution-limited peak far above the background kept as a ring": "1 个受分辨率限制、远高于背景的峰按衍射环保留",
     "FWHM = {low} Å⁻¹ (one fitted ring)": "FWHM = {low} Å⁻¹（拟合了一个环）",
     "1 peak fitted on the full-ring I(q) ({flagged} with a warning).": "在整环 I(q) 上拟合了 1 个峰（{flagged} 个有警告）。",

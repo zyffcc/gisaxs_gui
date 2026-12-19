@@ -205,6 +205,8 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
         guided.failed.connect(page.automatic_failed)
         guided.refineRequested.connect(self._send_to_fitting)
         guided.solutionRequested.connect(self._show_fit_solution)
+        if hasattr(guided, "resolutionOffered"):  # a calibrant's ring widths for Fit Peaks in a Window
+            guided.resolutionOffered.connect(page.use_instrument_resolution)
         guided.finished.connect(self._automatic_finished)
         forget = getattr(page, "forget_results", None)
         if forget is not None:  # Discard in the progress card: the Results step forgets them too
