@@ -2003,6 +2003,14 @@ includes the reflected beam, not lateral structure.* **Mask it** adds an ellipse
 run at several αi, mask the beam-stop region or move the cut away from the spot instead. The criteria are in
 [Physics and Methods, section 8.7](Physics_Manual.md#87-the-specular-reflection-in-the-horizontal-cut).
 
+**Two Yoneda bands.** A film on a substrate can show two bands, one at the critical angle of each. The automatic
+cut takes the brighter; when a second band stands out clearly, a line under the cut positions names both exit angles
+and which one is cut, with a link such as **Cut at 0.121°** that moves the horizontal cut onto the other band (its
+height unchanged). Structures inside a film scatter most at the film's band. The lower band belongs to the layer of
+lower electron density: a polymer or hybrid film on silicon, or the substrate under a dense film (a perovskite, a
+metal) on glass. **Auto Cuts** goes back to the brighter band. Thickness fringes give no such line (*Physics and
+Methods* 6.7).
+
 **Halves of the horizontal cut.** qy is signed: the two sides of the beam are two measurements of
 the same structure. Choose which the curve for Fitting uses:
 

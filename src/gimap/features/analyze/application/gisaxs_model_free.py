@@ -79,6 +79,9 @@ CRITICAL_TIP = ("The Yoneda band lies where the exit angle equals the critical a
                 "resolution slightly above. "
                 "αi = {incidence}° was measured on the frame from the specular reflection or the sample horizon.")
 EXIT_VALUE = "at αf = {angle}° (exit angle)"
+EXIT_TWO = "at αf = {angle}° (exit angle), the brighter of two bands; the other at αf = {other}°"
+CRITICAL_TWO = ("αc = {critical}° (apparent), electron density {rho} e⁻/Å³ at the brighter of two Yoneda bands; "
+                "αc = {other}°, {rho_other} e⁻/Å³ at the other: a film and its substrate")
 EXIT_TIP = ("The exit angle of the brightest diffuse row between the horizon and αf = 1.5°, at the critical angle of the "
             "film or the substrate. αi = {incidence}° as set, not measured on the frame.")
 EXIT_TIP_BAND = ("The exit angle of the brightest diffuse row between the horizon and αf = 1.5°, at the critical angle "
@@ -226,6 +229,9 @@ def _yoneda(analysis, estimate) -> tuple[Row, dict]:
     pixel = 0.5 * abs(exit_angle_deg_at_row(geometry, estimate.row + rows)
                       - exit_angle_deg_at_row(geometry, estimate.row - rows))
     record = {"found": True, "row": float(estimate.row), "alpha_f_deg": angle, "alpha_f_error_deg": pixel}
+    other = getattr(estimate, "other_alpha_f_deg", None)
+    if other is not None:  # a film and its substrate (domain/yoneda_bands.second_band)
+        record.update(second_band_row=float(estimate.other_row), second_band_alpha_f_deg=float(other))
     incidence = f"{geometry.incidence_deg:.4g}"
     if angle <= 0:  # no band below the horizon: the geometry is off, and the row is no critical angle
         return Row("yoneda", YONEDA, CHECK, EXIT_VALUE, {"angle": _n(angle, pixel)}, BELOW_HORIZON_TIP,
@@ -233,7 +239,9 @@ def _yoneda(analysis, estimate) -> tuple[Row, dict]:
     measured = measured_incidence(analysis)
     if measured is None:
         used = tuple(((analysis.incidence_measurement or {}).get("used_estimators")) or ())
-        return Row("yoneda", YONEDA, OK, EXIT_VALUE, {"angle": _n(angle, pixel)},
+        value, values = (EXIT_VALUE, {"angle": _n(angle, pixel)}) if other is None else (
+            EXIT_TWO, {"angle": _n(angle, pixel), "other": _n(float(other), pixel)})
+        return Row("yoneda", YONEDA, OK, value, values,
                    EXIT_TIP_BAND if "yoneda" in used else EXIT_TIP, {"incidence": incidence}, NEXT_MEASURE), record
     error = math.hypot(pixel, measured["error_deg"])
     sine = math.sin(math.radians(angle))
@@ -242,8 +250,15 @@ def _yoneda(analysis, estimate) -> tuple[Row, dict]:
     density_error = density * 2.0 * error / angle
     record.update(critical_angle_deg=angle, critical_angle_error_deg=error, electron_density_e_per_A3=density,
                   electron_density_error=density_error, incidence=measured)
-    return Row("yoneda", YONEDA, OK, CRITICAL_VALUE, {"critical": _n(angle, error), "rho": _n(density, density_error)},
-               CRITICAL_TIP, {"incidence": incidence}), record
+    values = {"critical": _n(angle, error), "rho": _n(density, density_error)}
+    if other is None or other <= 0:
+        return Row("yoneda", YONEDA, OK, CRITICAL_VALUE, values, CRITICAL_TIP, {"incidence": incidence}), record
+    other = float(other)
+    other_density = math.pi * math.sin(math.radians(other)) ** 2 / (ELECTRON_RADIUS_A * wavelength * wavelength)
+    other_error = other_density * 2.0 * error / other
+    record.update(second_band_electron_density_e_per_A3=other_density, second_band_electron_density_error=other_error)
+    values.update(other=_n(other, error), rho_other=_n(other_density, other_error))
+    return Row("yoneda", YONEDA, OK, CRITICAL_TWO, values, CRITICAL_TIP, {"incidence": incidence}), record
 
 
 def gisaxs_model_free_report(analysis) -> Optional[GisaxsModelFreeReport]:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 
-from PyQt5.QtCore import QSignalBlocker, QThread, QTimer
+from PyQt5.QtCore import QSignalBlocker, Qt, QThread, QTimer
 
 from PyQt5.QtWidgets import (
     QMessageBox,
@@ -68,8 +68,8 @@ class CalibrationRunMixin:
         self._cal_worker.progress.connect(self._calibration_progress)
         self._cal_worker.finished.connect(self._calibration_finished)
         self._cal_worker.failed.connect(self._calibration_failed)
-        self._cal_worker.finished.connect(self._cal_thread.quit)
-        self._cal_worker.failed.connect(self._cal_thread.quit)
+        self._cal_worker.finished.connect(self._cal_thread.quit, Qt.DirectConnection)
+        self._cal_worker.failed.connect(self._cal_thread.quit, Qt.DirectConnection)
         self._cal_thread.finished.connect(self._cleanup_calibration)
         self._cal_thread.start()
 

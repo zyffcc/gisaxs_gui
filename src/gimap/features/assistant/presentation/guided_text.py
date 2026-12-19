@@ -18,8 +18,8 @@ from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, current_language, 
 
 from ..application import conflicting_energies, energy_from_notes, incidence_from_notes, pixel_size_from_notes
 from ..application.giwaxs_summary import review_count
-from src.gimap.shared.numbers import format_number
 from ..application.peak_status import EMPTY, no_detection, search_problem
+from ..application.powder_procedure import width_range
 from ..application.operations import HALVES_NAMES, halves_label
 from .guided_tables import (  # named here as before (``__all__``)
     PEAK_COLUMNS,
@@ -270,8 +270,9 @@ def powder_summary(report: dict) -> str:
     powder = report.get("powder") or {}
     widths = powder.get("fwhm_range")
     if widths:
+        low, high = width_range(*widths)
         text += " · " + trf("FWHM {low}–{high} Å⁻¹" if (powder.get("fitted") or 0) > 1 else "FWHM {low} Å⁻¹",
-                            low=format_number(widths[0], value_only=True), high=format_number(widths[1], value_only=True))
+                            low=low, high=high)
     return text
 
 

@@ -125,6 +125,11 @@ VALUES_HINT = "In Fitting, refine from each start and compare the fitted curves 
 RADIUS_OPEN = ("{names}: not determined by this cut alone. At this q_z·R, fits with another particle shape or "
                "composition often place the radius elsewhere.")
 """A radius flagged ``qzR_cov`` without a stated error (``gisaxs_choice.open_radii``): a point to check, with the shape."""
+YONEDA_CUT = "at the Yoneda band, αf = {alpha}° ({where})"
+YONEDA_WHY = "the diffuse maximum just above the sample horizon, where the in-plane structure is strongest"
+TWO_BANDS_CUT = "at the brighter of two Yoneda bands, αf = {alpha}° ({where}); the other at αf = {other}°"
+TWO_BANDS_WHY = ("two layers of different electron density, such as a film and its substrate: structures inside a film "
+                 "scatter most at the film's band (Analyze ▸ Cuts: Cut at the other band)")
 ORDERED = "ordered structure"
 """The decision about the structure the maxima of the cut are consistent with (the report's key)."""
 ORDERED_WHY = f"the side maxima of I(qy) stand at the ratios of one lattice's reflections; {IN_PLANE}"
@@ -237,11 +242,16 @@ class GisaxsProcedureMixin:
         source = cuts.get("horizontal_source")
         # The rows the cut uses, both ends included (as Analyze's Cuts card says them).
         where = cut_locations(cuts, self.catalog.results.status)[0]
-        if source == "yoneda":
+        other = cuts.get("yoneda_second_band_alpha_f_deg")
+        if source == "yoneda" and other is not None:  # a film and its substrate: the brighter band is cut
             self._decide(
-                "horizontal cut", f"at the Yoneda band, αf = {cuts.get('yoneda_alpha_f_deg'):.3f}° ({where})",
-                "the diffuse maximum just above the sample horizon, where the in-plane structure is strongest",
+                "horizontal cut", TWO_BANDS_CUT.format(alpha=f"{cuts.get('yoneda_alpha_f_deg'):.3f}", where=where,
+                                                       other=f"{other:.3f}"),
+                TWO_BANDS_WHY,
             )
+        elif source == "yoneda":
+            self._decide("horizontal cut", YONEDA_CUT.format(alpha=f"{cuts.get('yoneda_alpha_f_deg'):.3f}", where=where),
+                         YONEDA_WHY)
         elif source == "horizon":
             self._attention(
                 "Yoneda band",
@@ -452,4 +462,5 @@ class GisaxsProcedureMixin:
         }
 
 
-__all__ = ["AT_BOUND", "AT_ZERO", "GisaxsProcedureMixin", "POOR_FIT", "POOR_FIT_HINT", "PROBABLE"]
+__all__ = ["AT_BOUND", "AT_ZERO", "GisaxsProcedureMixin", "POOR_FIT", "POOR_FIT_HINT", "PROBABLE", "TWO_BANDS_CUT",
+           "TWO_BANDS_WHY", "YONEDA_CUT", "YONEDA_WHY"]

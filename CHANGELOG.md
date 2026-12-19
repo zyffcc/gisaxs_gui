@@ -1473,6 +1473,11 @@ the end of this version before you update.
   R_g or Porod exponent is given for such a frame, and Analyze ▸ Results says that its numbers without a model
   describe particles, not Bragg rings. The rings of a particle form factor are too wide to count. At wide angles
   choose **SAXS**; Auto keeps GIWAXS there (User Manual 5.4, 5.5; *Physics and Methods* 2.4, 6.13).
+- **Two Yoneda bands.** When a film on a substrate shows a band at the critical angle of each, the Cuts step names
+  both exit angles and moves the horizontal cut to the other band with one click (**Cut at …°**); structures inside a
+  film scatter most at the film's band. The automatic report, the numbers without a model (both critical angles and
+  electron densities when αi is measured on the frame) and the record name the second band. Thickness fringes and
+  detector gaps do not count as a band (User Manual 5.3; *Physics and Methods* 6.7).
 - **A calibrant's rings as the instrument's resolution.** **Use as Instrument Resolution** in the results of a powder
   run keeps the widths of its rings until GIMaP closes. Fit Peaks in a Window then fills **Instrument FWHM** from them,
   interpolated at its window, on frames with the same distance, wavelength and pixel size only (on others it says

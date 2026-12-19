@@ -704,7 +704,10 @@ of the n estimates.
 - If any two-ring refit fails those checks, all three pairs are refitted with both tilts fixed at their three-ring values. The full five-parameter fit gives C = s² (JᵀJ)⁻¹, where J is the Jacobian of the pixel residuals (3.17) and s² = Σ ρ_p²/(N − 5) for N centroids. Each tilt has σ = √C_ii. For x_c, y_c and L, the reported σ is max(σ_J, √C_ii). If JᵀJ is singular, only the conditional jackknife uncertainties for x_c, y_c and L are available.
 - With two rings, uncertainties come from the covariance alone, with denominator N − p for p free parameters. The default fit keeps the tilts fixed, so p = 3. This is a lower bound, because the point residuals within a ring can be correlated.
 
-The estimates assume the ring assignments are correct and omit systematic errors shared by all rings. The calibration
+The estimates assume the ring assignments are correct and omit systematic errors shared by all rings. At small
+angles the rings fix `L λ / d` for a calibrant spacing d, so a relative error of λ or of the calibrant's lattice
+constant changes L by the same relative amount. q computed with the same λ and that L stays right for an error of λ
+but scales by `1/(1 + ε)` for a relative error ε of the lattice constant. The calibration
 record gives `center_x_sigma_px`, `center_y_sigma_px`, `distance_sigma_mm` and `uncertainty_method`. The result tooltips
 show these uncertainties and the instrument profile carries them into each `<stem>_analysis.json`.
 
@@ -1674,6 +1677,25 @@ Implementation: `src/gimap/features/analyze/domain/giwaxs.py`, `src/gimap/featur
 ### 6.7 GISAXS cuts
 
 **Yoneda band.** The search window runs from the row of `α_f = 1.5°` down to the row of `α_f = −0.2°` (equation (2.14)). The 0.2° below the computed horizon absorbs small errors of α_i or of the beam centre. The columns are two bands of 100 px on both sides of a 31-column strip around the beam column `c_0 = ⌊x_c⌋`, namely `[c_0 − 115, c_0 − 15)` and `[c_0 + 16, c_0 + 116)`. This keeps the direct beam, the specular rod and a rod-shaped beam stop out. The profile is the median of the valid pixels in each row, smoothed with a 3-row moving average that ignores missing rows. The brightest row gives `r_Y = row + 0.5`, and `α_f` follows from (2.14). The window needs at least 3 rows. The band is the one described by Yoneda (1963).
+
+**Two Yoneda bands.** A film on a substrate can show a band at the critical angle of each. Since
+`α_c = λ √(r_e ρ_e / π)`, the lower band belongs to the layer of lower electron density: the film for a polymer or
+hybrid film on silicon, the substrate under a dense film (a perovskite, a metal) on glass. Structures inside a film
+scatter most at the film's band. The cut stays on the brightest row. A local maximum of the smoothed profile counts as
+a band when it
+- lies at least 4 rows (and two smoothing widths) from `r_Y`, above the horizon (`α_f > 0.02°`) and more than
+  max(0.03°, 3 rows) from the specular reflection `α_f = α_i`;
+- has a prominence of at least 6 standard errors of the profile (from the median absolute difference of neighbouring
+  rows) and 15 % of its height above the profile's minimum, so that the profile dips between the bands;
+- has measured rows on both sides, with detector gaps bridged linearly (a gap's edge is no maximum), and is a local
+  maximum in each half of the side columns on its own.
+
+Maxima closer than that separation are one flat top (a median of counts steps by whole counts). A second band is
+reported when exactly one maximum counts anywhere in the search and it lies at an exit angle a critical angle can have
+at this wavelength, `α_f ≤ 0.42° · λ/Å + 0.05°` (the densest metals, about 0.37–0.40° · λ/Å, and an α_i a little
+off). Thickness fringes and the oscillations of a vertical form factor give several maxima, and then none is
+reported. Nothing is reported without α_i, or when `r_Y` itself lies above that limit. The Cuts step names both bands
+and moves the cut to the other on request; the record gives `yoneda_second_band_alpha_f_deg`.
 
 With nonzero sample roll the Yoneda search follows constant exit angle across the side bands. The horizontal and vertical cut widths define q_z limits on the beam column and q_y limits at the horizon, respectively. The mean and error use the original measured pixels inside these limits. The detector displays the projected bands. The row and column rules below describe ψ = 0, where a horizon-height change of more than half a row across the detector triggers a warning.
 
@@ -2979,7 +3001,7 @@ Implementation: `src/gimap/features/assistant/application/gisaxs_procedure.py`
 
 Section 6.7 defines the horizontal Yoneda-row band and the off-rod vertical band. Each gives one point per occupied detector line with the standard errors of section 6.4. Gaps between measured lines remain gaps.
 
-The Yoneda search of section 6.7 is empirical: it takes the brightest diffuse row between `α_f = −0.2°` and `α_f = 1.5°`, whatever its origin. The report gives r_Y and its exit angle α_f(r_Y) from (2.14). When the window holds no valid pixels, the cut is placed 10 px above the horizon, with a warning and a *Needs attention* item (check α_i).
+The Yoneda search of section 6.7 is empirical: it takes the brightest diffuse row between `α_f = −0.2°` and `α_f = 1.5°`, whatever its origin. When a second band stands out (a film and its substrate, section 6.7), the decision names it and the cut stays on the brighter. The report gives r_Y and its exit angle α_f(r_Y) from (2.14). When the window holds no valid pixels, the cut is placed 10 px above the horizon, with a warning and a *Needs attention* item (check α_i).
 
 Implementation: `src/gimap/features/analyze/domain/gisaxs.py`
 
@@ -3415,6 +3437,8 @@ assumed an α_c and cannot give it back, and a typed α_i is not checked on the 
 and asks for the measurement. A band found at or below the sample horizon (α_Y ≤ 0) cannot be one: the row is
 marked for checking αi and the beam centre. Absorption moves the maximum of the band slightly below α_c and the angular resolution
 slightly above, so α_c is called apparent. Example (invented): α_Y = 0.180° at λ = 1 Å gives ρ_e = 1.10 e⁻/Å³.
+With a second band (section 6.7) the row gives its exit angle too, and with α_i measured on the frame its α_c and ρ_e
+by (8.9), with the same σ_α: a film and its substrate.
 
 **Save…** writes the rows as `<stem>_model_free.csv` with the record of each (window, extrema, both ends of a range,
 the line) and the analysis record beside it.

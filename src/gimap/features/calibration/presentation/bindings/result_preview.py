@@ -39,6 +39,10 @@ LOGGER = logging.getLogger(__name__)
 CANDIDATES_MIN_WIDTH = 260
 UNCERTAINTY_LINE = "± 1σ ({method}): beam centre {x}, {y} px · distance {distance} mm"
 """The line under the solution: the uncertainties of the three numbers Apply carries over, in view."""
+UNCERTAINTY_TIP = ("Statistical: how closely the ring points fix these numbers. Not included are errors all rings "
+                   "share: an error of the wavelength or of the calibrant's lattice constant changes the distance in about "
+                   "the same proportion (0.1 % of either: about 0.1 % of the distance), and a wrong ring assignment moves every "
+                   "number (Physics and Methods 3.3).")
 WARNING_TIPS = {
     "Matched rings have very limited azimuthal coverage; verify the overlay before applying.":
         "Few azimuths carry matched ring points, so the centre and the distance are poorly constrained. Check "
@@ -226,6 +230,7 @@ class ResultPreviewMixin:
         line = uncertainty_text(candidate)
         self.result_uncertainty.setText(
             trf(UNCERTAINTY_LINE, method=tr(candidate.uncertainty_method or "fit"), **line) if line else "")
+        self.result_uncertainty.setToolTip(tr(UNCERTAINTY_TIP) if line else "")
         self.result_uncertainty.setVisible(bool(line))
         self._sync_close_label()
         for key, value, unit in (("Beam center X", candidate.center_x_sigma_px, "px"),

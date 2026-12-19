@@ -8,7 +8,7 @@ statistics are the stored values.
 from __future__ import annotations
 
 
-from PyQt5.QtCore import QThread
+from PyQt5.QtCore import Qt, QThread
 
 from PyQt5.QtGui import QPixmap
 
@@ -77,8 +77,8 @@ class PreviewMixin:
         self._preview_thread.started.connect(self._preview_worker.run)
         self._preview_worker.finished.connect(self._preview_ready)
         self._preview_worker.failed.connect(self._preview_failed)
-        self._preview_worker.finished.connect(self._preview_thread.quit)
-        self._preview_worker.failed.connect(self._preview_thread.quit)
+        self._preview_worker.finished.connect(self._preview_thread.quit, Qt.DirectConnection)
+        self._preview_worker.failed.connect(self._preview_thread.quit, Qt.DirectConnection)
         self._preview_thread.finished.connect(self._preview_cleanup)
         self._preview_thread.start()
 

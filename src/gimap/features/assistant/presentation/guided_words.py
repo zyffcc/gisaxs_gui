@@ -18,7 +18,8 @@ from src.gimap.shared.model_free_words import row_words
 from src.gimap.shared.numbers import FACTOR
 from src.gimap.shared.orientation_notes import COVERAGE_WARNING, NO_EXCESS
 
-from ..application.gisaxs_procedure import BIC_RIVALS, DIFFERENT_VALUES, OVERLAP, PROBABLE, RADIUS_OPEN, SEVERAL_VALUES
+from ..application.gisaxs_procedure import (BIC_RIVALS, DIFFERENT_VALUES, OVERLAP, PROBABLE, RADIUS_OPEN, SEVERAL_VALUES,
+                                            TWO_BANDS_CUT, TWO_BANDS_WHY, YONEDA_CUT, YONEDA_WHY)
 from ..application.giwaxs_decisions import ASSUMED_POLARIZATION, RINGS_KEPT, RINGS_KEPT_ONE, UNAFFECTED
 from ..application.powder_procedure import (INDEXED_LINE, PEAKS_LINE, PEAKS_LINE_ONE, POWDER_DECISION, POWDER_WHY,
                                             WIDTHS_DECISION, WIDTHS_DECISION_ONE, WIDTHS_LINE, WIDTHS_LINE_ONE)
@@ -82,6 +83,7 @@ SENTENCES = (
     "half has no points)",  # gisaxs_cut.HOLES_SENTENCE, character for character
     # The points a GISAXS run asks a person to look at (application/gisaxs_procedure.py).
     "cut of the series (rows {rows})",
+    YONEDA_CUT, TWO_BANDS_CUT, "rows {rows}", "set by hand ({where})",  # the horizontal cut (its rows: ``where``)
     "Born term at the cut's q_z = {qz} nm⁻¹",
     "Born term at the cut's q_z = {qz} nm⁻¹; spheres also on the exit-reflected path at k_i − k_f = {qm} nm⁻¹ with a "
     "free r",
@@ -211,7 +213,7 @@ SENTENCES = (
 The fixed sentences (no values) are plain keys of the table. The form with the most fixed text is tried first,
 so a short form never takes a sentence of a longer one ("clear: … beats …")."""
 NESTED = frozenset({"texture", "agree", "extend", "now", "place", "feature", "method", "first_value", "second_value",
-                    "fit_values", "fit_weight", "factor", "why", "change"})
+                    "fit_values", "fit_weight", "factor", "why", "change", "where"})
 """Values that are sentences themselves (a texture, whether the halves agree, how far one goes on, "no frame",
 where the search found a file)."""
 LISTS = frozenset({"bounds", "features", "reasons"})

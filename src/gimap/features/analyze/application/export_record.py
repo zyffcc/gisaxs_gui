@@ -135,6 +135,10 @@ def frame_cuts(metadata: Optional[Mapping[str, Any]]) -> dict[str, Any]:
         cuts["vertical_source"] = markers.get("vertical_source")
         if "gisaxs_cut" in regions.get("horizontal", {}):
             cuts["horizontal_qz_edges_A_inv"] = regions["horizontal"]["qz_edges"]
+        band = markers.get("yoneda")
+        other = band.get("other_alpha_f_deg") if isinstance(band, Mapping) else getattr(band, "other_alpha_f_deg", None)
+        if other is not None:  # two Yoneda bands (a film and its substrate): the one not cut
+            cuts["yoneda_second_band_alpha_f_deg"] = float(other)
         if "gisaxs_cut" in regions.get("vertical", {}):
             cuts["vertical_qy_edges_A_inv"] = regions["vertical"]["qy_edges"]
     elif metadata.get("measurement") in (GIWAXS, "transmission"):

@@ -23,6 +23,8 @@ from .gisaxs_cuts import NO_PIXELS, GisaxsCut, column_band_q, cut_curve, cut_key
 from .models import GISAXS, Curve, GisaxsCutSettings, ReciprocalSpaceMap, Reduction, YonedaEstimate
 from .specular_cut import specular_in_cut
 from .vertical_band import LIMITED_CLEARANCE, SPECULAR_EXCLUSION_PX, default_vertical_column
+from .yoneda_bands import nan_smooth as _nan_smooth
+from .yoneda_bands import second_band
 
 QY_SAMPLING = "signed qy, halves not averaged"
 YONEDA_SEARCH_MAX_DEG = 1.5
@@ -97,17 +99,6 @@ def exit_angle_deg_at_row(geometry: DetectorGeometry, row: float) -> float:
     return math.degrees(math.atan2(height_m, geometry.distance_m)) - geometry.incidence_deg
 
 
-def _nan_smooth(values: np.ndarray, width: int) -> np.ndarray:
-    if width <= 1:
-        return values
-    finite = np.isfinite(values)
-    kernel = np.ones(int(width))
-    sums = np.convolve(np.where(finite, values, 0.0), kernel, mode="same")
-    counts = np.convolve(finite.astype(float), kernel, mode="same")
-    with np.errstate(invalid="ignore", divide="ignore"):
-        return np.where(counts > 0, sums / counts, np.nan)
-
-
 def locate_yoneda(
     image: np.ndarray,
     valid: np.ndarray,
@@ -126,7 +117,8 @@ def locate_yoneda(
     and isolated hot pixels (module edges) do not compete with the diffuse
     Yoneda band.  The window reaches ``HORIZON_TOLERANCE_DEG`` below the
     computed horizon.  Returns ``None`` when the window lies outside the frame
-    or holds no valid pixels.
+    or holds no valid pixels.  Without ``require_peak`` a second band, clear and
+    the only one, is given as ``other_row`` (``yoneda_bands.second_band``).
     """
     rows, columns = image.shape
     center_column = int(math.floor(geometry.beam_center_x_px))
@@ -211,12 +203,24 @@ def locate_yoneda(
             if abs(int(np.nanargmax(half))-peak) > max(2., 2*error_rows):
                 return None
     row = start + peak + 0.5
+    other_row = other_alpha = None
+    if not require_peak and geometry.incidence_deg > 0:  # exit angles need αi
+        other = second_band(window, window_valid, profile, smoothed, peak,
+                            lambda index: exit_angle_deg_at_row(geometry, start + index + 0.5),
+                            incidence_deg=float(geometry.incidence_deg), wavelength_A=float(geometry.wavelength_angstrom),
+                            deg_per_row=math.degrees(geometry.pixel_size_y_m / geometry.distance_m),
+                            smooth_rows=smooth_rows)
+        if other is not None:
+            other_row = start + other + 0.5
+            other_alpha = exit_angle_deg_at_row(geometry, other_row)
     return YonedaEstimate(
         row=row,
         alpha_f_deg=exit_angle_deg_at_row(geometry, row),
         search_rows=(start, stop),
         side_columns=(left, right),
         error_rows=error_rows,
+        other_row=other_row,
+        other_alpha_f_deg=other_alpha,
     )
 
 

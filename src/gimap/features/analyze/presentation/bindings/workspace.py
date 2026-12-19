@@ -301,6 +301,7 @@ class WorkspaceMixin:
             self.background_ratio_label.hide()
             self._show_scale_used(None, None)  # no frame, no ratio: the scale entered, editable
             self.cuts_info_label.setText("")
+            self.cuts_yoneda_label.hide()  # no frame: no bands
             return
         self._show_step_states(analysis)
         self._refresh_overlay()
@@ -427,6 +428,7 @@ class WorkspaceMixin:
         if gisaxs:
             source = markers.get("horizontal_source")
             self.cuts_info_label.setText("\n".join(cut_lines(analysis)))
+            self._show_yoneda_bands(analysis)  # a film and its substrate: two bands, and Cut at the other
             if self._show_specular_cut(analysis):  # the reflected beam lies in the horizontal cut
                 self.set_step_state("cuts", "warn", tr(SPECULAR_STEP))
             else:

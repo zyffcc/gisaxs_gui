@@ -178,6 +178,12 @@ MODEL_FREE_ZH = {
         "Yoneda 带位于出射角等于产生它的那一层的临界角处：αc = √(2δ)，ρe = π sin²αc / (r_e λ²)。吸收使极大略低于"
         " αc，角分辨率使它略高于 αc。αi = {incidence}° 由当前帧的镜面反射或样品地平线测得。",
     "at αf = {angle}° (exit angle)": "在 αf = {angle}°（出射角）",
+    "at αf = {angle}° (exit angle), the brighter of two bands; the other at αf = {other}°":
+        "在 αf = {angle}°（出射角），两条带中较亮的一条；另一条在 αf = {other}°",
+    "αc = {critical}° (apparent), electron density {rho} e⁻/Å³ at the brighter of two Yoneda bands; αc = {other}°, "
+    "{rho_other} e⁻/Å³ at the other: a film and its substrate":
+        "两条 Yoneda 带中较亮的一条：αc = {critical}°（表观值），电子密度 {rho} e⁻/Å³；另一条：αc = {other}°，"
+        "{rho_other} e⁻/Å³：分别来自薄膜和衬底",
     "The exit angle of the brightest diffuse row between the horizon and αf = 1.5°, at the critical angle of the film "
     "or the substrate. αi = {incidence}° as set, not measured on the frame.":
         "地平线与 αf = 1.5° 之间最亮的漫散射行的出射角，位于薄膜或衬底的临界角处。αi = {incidence}° 为设定值，"

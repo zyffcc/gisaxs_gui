@@ -220,8 +220,8 @@ class XrrSeriesDialog(XrrFilesMixin, GeometrySourcesMixin, QDialog, XrrSeriesDia
         self._inspect_thread.started.connect(self._inspect_worker.run)
         self._inspect_worker.finished.connect(self._on_inspected)
         self._inspect_worker.failed.connect(self._on_inspect_failed)
-        self._inspect_worker.finished.connect(self._inspect_thread.quit)
-        self._inspect_worker.failed.connect(self._inspect_thread.quit)
+        self._inspect_worker.finished.connect(self._inspect_thread.quit, Qt.DirectConnection)
+        self._inspect_worker.failed.connect(self._inspect_thread.quit, Qt.DirectConnection)
         self._inspect_thread.finished.connect(self._cleanup_inspection)
         self._inspect_thread.start()
 
@@ -282,8 +282,8 @@ class XrrSeriesDialog(XrrFilesMixin, GeometrySourcesMixin, QDialog, XrrSeriesDia
         self._extract_worker.progress.connect(self._on_extraction_progress)
         self._extract_worker.finished.connect(self._on_extraction_finished)
         self._extract_worker.failed.connect(self._on_extraction_failed)
-        self._extract_worker.finished.connect(self._extract_thread.quit)
-        self._extract_worker.failed.connect(self._extract_thread.quit)
+        self._extract_worker.finished.connect(self._extract_thread.quit, Qt.DirectConnection)
+        self._extract_worker.failed.connect(self._extract_thread.quit, Qt.DirectConnection)
         self._extract_thread.finished.connect(self._cleanup_extraction)
         self._extract_thread.start()
 

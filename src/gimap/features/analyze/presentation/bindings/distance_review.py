@@ -59,7 +59,10 @@ class DistanceReviewMixin:
         self.load_poni_button.clicked.connect(lambda _checked=False: self.load_poni())
         self.keep_calibration_button.clicked.connect(lambda _checked=False: self.keep_calibration())
         self.analysisShown.connect(self._show_distance_review)
-        language_changed().connect(lambda _language=None: self._show_distance_review(self.view_model.state.analysis))
+        language_changed().connect(self._distance_review_language)  # a method: Qt drops it with the page
+
+    def _distance_review_language(self, *_) -> None:
+        self._show_distance_review(self.view_model.state.analysis)
 
     def _distance_key(self, analysis) -> tuple:
         """Data folder, calibration file and header distance: the scope of Keep Calibration."""

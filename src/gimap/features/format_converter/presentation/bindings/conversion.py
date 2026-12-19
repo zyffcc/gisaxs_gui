@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 
 
-from PyQt5.QtCore import QThread
+from PyQt5.QtCore import Qt, QThread
 
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.task_runner import WORKER_STACK_BYTES
@@ -30,8 +30,8 @@ class ConversionMixin:
         self._conversion_worker.progress.connect(self._conversion_progress)
         self._conversion_worker.finished.connect(self._conversion_finished)
         self._conversion_worker.failed.connect(self._conversion_failed)
-        self._conversion_worker.finished.connect(self._conversion_thread.quit)
-        self._conversion_worker.failed.connect(self._conversion_thread.quit)
+        self._conversion_worker.finished.connect(self._conversion_thread.quit, Qt.DirectConnection)
+        self._conversion_worker.failed.connect(self._conversion_thread.quit, Qt.DirectConnection)
         self._conversion_thread.finished.connect(self._conversion_cleanup)
         self._progress_dialog.pause_button.clicked.connect(self._toggle_pause)
         self._progress_dialog.cancel_button.clicked.connect(self._cancel_conversion)

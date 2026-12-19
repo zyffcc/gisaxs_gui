@@ -28,7 +28,7 @@ from src.gimap.shared.orientation_notes import range_ends, wide_range
 
 from ..application import chosen_solution, rivals
 from ..application.giwaxs_summary import review_count
-from ..application.powder_procedure import STRUCTURE_WHY, structure_said
+from ..application.powder_procedure import STRUCTURE_WHY, structure_said, width_range
 from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, model_probability, radius_error,
                                          undecided_values, weight_text)
 from ..application.peak_status import no_detection, search_problem
@@ -344,9 +344,9 @@ def powder_rows(report: dict) -> list[Row]:
     widths = powder.get("fwhm_range")
     if widths:
         count = powder.get("fitted") or 0
+        low, high = width_range(*widths)
         value = trf("FWHM {low}–{high} Å⁻¹ ({count} rings)" if count > 1 else "FWHM {low} Å⁻¹ (1 ring)",
-                    low=format_number(widths[0], value_only=True), high=format_number(widths[1], value_only=True),
-                    count=count)
+                    low=low, high=high, count=count)
         rows.insert(1, Row(tr("Peak widths"), value, OK, tr(WIDTHS_TIP)))
     return rows
 

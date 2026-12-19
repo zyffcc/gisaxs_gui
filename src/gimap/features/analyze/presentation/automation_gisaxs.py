@@ -21,6 +21,8 @@ def gisaxs_cut_status(reduction, halves, symmetry):
         "horizontal_source": markers.get("horizontal_source"),
         "yoneda_alpha_f_deg": None if yoneda is None else float(yoneda.alpha_f_deg),
         "yoneda_row": None if yoneda is None else float(yoneda.row),
+        "yoneda_second_band_alpha_f_deg": None if yoneda is None or yoneda.other_alpha_f_deg is None
+        else float(yoneda.other_alpha_f_deg),
         "horizon_row": markers.get("horizon_row"),
         "vertical_columns": list(map(float, markers["vertical_band"])),
         "vertical_source": markers.get("vertical_source"),

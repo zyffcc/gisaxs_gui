@@ -61,6 +61,9 @@ class YonedaEstimate:
     side_columns: tuple[tuple[int, int], tuple[int, int]]
     error_rows: float | None = None
     """Location uncertainty when an isolated peak was required for metrology."""
+    other_row: float | None = None
+    """A second Yoneda band, clear and the only one (a film and its substrate: ``yoneda_bands.second_band``)."""
+    other_alpha_f_deg: float | None = None
 
 
 @dataclass(frozen=True)

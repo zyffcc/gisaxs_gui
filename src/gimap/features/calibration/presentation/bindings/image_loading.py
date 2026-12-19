@@ -8,7 +8,7 @@ import struct
 from typing import Optional
 
 
-from PyQt5.QtCore import QThread, QTimer
+from PyQt5.QtCore import Qt, QThread, QTimer
 
 from PyQt5.QtWidgets import (
     QFileDialog,
@@ -105,8 +105,8 @@ class ImageLoadingMixin:
         self._load_worker.progress.connect(self._frames_read)
         self._load_worker.finished.connect(finished)
         self._load_worker.failed.connect(failed)
-        self._load_worker.finished.connect(self._load_thread.quit)
-        self._load_worker.failed.connect(self._load_thread.quit)
+        self._load_worker.finished.connect(self._load_thread.quit, Qt.DirectConnection)
+        self._load_worker.failed.connect(self._load_thread.quit, Qt.DirectConnection)
         self._load_thread.finished.connect(self._cleanup_loader)
         self._load_thread.start()
 

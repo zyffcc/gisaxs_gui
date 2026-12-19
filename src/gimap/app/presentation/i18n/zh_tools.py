@@ -97,6 +97,12 @@ TOOLS_ZH = {
     "1σ: {value} {unit} ({method})": "1σ：{value} {unit}（{method}）",
     "ring jackknife": "环的刀切法",
     "± 1σ ({method}): beam centre {x}, {y} px · distance {distance} mm": "± 1σ（{method}）：光束中心 {x}、{y} px · 距离 {distance} mm",
+    "Statistical: how closely the ring points fix these numbers. Not included are errors all rings share: an error of "
+    "the wavelength or of the calibrant's lattice constant changes the distance in about the same proportion (0.1 % "
+    "of either: about 0.1 % of the distance), and a wrong ring assignment moves every number (Physics and Methods "
+    "3.3).":
+        "统计误差：环上的点把这些数值确定到什么程度。不包括所有环共有的误差：波长或标样晶格常数的误差会使距离按大致相同的"
+        "比例改变（任一项 0.1 %：距离约 0.1 %），环的指认出错则会改变所有数值（《物理与方法》3.3 节）。",
     "least squares": "最小二乘",
     "Confidence:": "置信度：",
     "Warning:": "警告：",
