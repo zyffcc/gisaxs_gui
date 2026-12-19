@@ -1812,14 +1812,16 @@ Implementation: `src/gimap/shared/signed_cut.py`, `src/gimap/features/analyze/ap
 
 ### 6.10 Reference-peak corrections of a series
 
-The Series map, its traces and the peak followed in a window are described in sections 11.1 and 11.2. This section gives the two corrections that Batch Export can apply to each frame of a GIWAXS series (In-situ corrections; both off by default). A peak that does not change during the run, such as a substrate reflection or an internal standard, is located as the highest I(q) point within `q_ref ± Δ` (defaults 2.132 and 0.035 Å⁻¹). Its position is therefore limited by the bin width.
+The Series map, its traces and the peak followed in a window are described in sections 11.1 and 11.2. This section gives the two corrections that Batch Export can apply to each frame of a GIWAXS series (In-situ corrections; both off by default). A peak that does not change during the run, such as a substrate reflection or an internal standard, is fitted in each frame within `q_ref ± Δ` (defaults 2.132 and 0.035 Å⁻¹; Batch Export says whether the frame on screen has a peak there): a Gaussian on a straight background, weighted by the points' σ as in section 11.3, gives its centre q_obs and its height I_peak above the background. A window without a significant peak (an area below 3 times its error) stops the frame with that reason.
 
 ```text
-L′ = L · q_obs / q_ref           (repeated up to 3 times, until |ΔL|/L < 10⁻⁶)        (6.18)
-g = I_target / I_peak            (I and σ multiplied by g; q unchanged)             (6.19)
+L′ = L · tan 2θ_obs / tan 2θ_ref,   sin θ = q λ / 4π   (repeated up to 3 times, until |ΔL|/L < 10⁻⁶)   (6.18)
+g = I_target / I_peak                (I and σ multiplied by g; q unchanged)                        (6.19)
 ```
 
-Equation (6.18) is a small-angle scaling. Re-reducing the frame with L′ and repeating makes it converge at wide angles too. The target `I_target` is 1 by default. The factor g is taken from the first frame for the whole series, or from each frame.
+Equation (6.18) keeps the peak's radius R = L tan 2θ on a flat detector at right angles to the beam (beyond 2θ = 90° the small-angle L q_obs / q_ref is used); re-reducing the frame with L′ and repeating makes it exact for a tilted detector too. Because the centre is fitted, L′ follows the peak to a small part of a bin. At grazing incidence a change Δz of the sample's height moves the illuminated spot along the beam by Δz / tan αi, a change of L that (6.18) corrects. The reference is taken not to move: its own thermal expansion α_ref ΔT enters every Δd/d₀ with the opposite sign (Si: α = 2.6 × 10⁻⁶ K⁻¹, 0.026 % per 100 K). The target `I_target` is 1 by default; the height above the background, not the highest point, keeps a background that changes during the run out of g. The factor g is taken from the first frame for the whole series, or from each frame. The record of each frame gives the aligned distance and the reference peak's q before and after the alignment, with its error, FWHM and height.
+
+On an invented heating series (60 frames, αi = 0.2°, L = 300 mm, the stage rising 15 µm so that L grows by 1.43 %; a film ring at 1.000 Å⁻¹ whose d grows by 0.400 %, a Si standard at 2.004 Å⁻¹ whose d grows by 0.033 %), Δd/d₀ of the ring at the last frame is −1.01 % uncorrected and +0.353 ± 0.001 % with the distance aligned to Si, within 0.015 % of the 0.367 % the two expansions give, and it changes smoothly from frame to frame.
 
 Implementation: `src/gimap/features/analyze/domain/series.py`, `src/gimap/features/analyze/application/series.py`
 
@@ -2068,6 +2070,22 @@ bin (section 6.4). The report's *Decisions* line *uncertainties* names which. Th
 or when h_pk ≤ 0. If the fitted centre leaves the candidate's half-maximum span (a shoulder or neighbour widened the
 candidate), the peak is fitted again with twice the width of its cleaner flank; the refit is kept when it stays
 inside the span and is significant.
+
+**Neighbouring peaks.** Alone, the window of one peak can take in the flank of a resolved neighbour, which its linear
+background cannot follow. Fitted peaks whose windows overlap and whose centres lie within 3 (FWHM_1 + FWHM_2) of each
+other are therefore fitted together, two to four at a time: the Gaussians of (7.9) on one line b_0 + b_1 (q − q_1)
+over the union of their windows (q_1 the first centre), started from the single fits, at most 20 000 evaluations.
+Each centre stays inside its own window and between the midpoints to its neighbours' single-fit centres, so two peaks
+cannot swap or merge; halos (*broad*), spikes, flat-topped boxes and failed fits stay out. The joint fit replaces the
+single ones when its χ²_red is below the largest single χ²_red and it turns no peak that fitted well alone
+(χ²_red ≤ 10) into a poor fit, and when it changes no peak's FWHM by more than a factor of 2 and makes none a halo
+(a broad Gaussian taking up a curved background describes the curve differently, not the same peaks better). Every peak of the group then carries the joint χ²_red, with n − (3K + 2) in place of
+n − 5 in (7.11) for K peaks, and the background and slope of the joint line at its centre. A peak that the joint fit
+no longer finds significant by (7.13) was part of its neighbour's flank: it is left out and the others are fitted
+again. Each peak keeps its own window, and the report says which peaks were fitted together. On an invented curve
+with rings at 0.913 and 1.010 Å⁻¹ (FWHM 0.024 and 0.026 Å⁻¹, 3.9 FWHM apart, about 2 × 10⁵ counts at the top), the
+single fits give χ²_red = 780 and 1480 (poor fits, SNR 29 and 24 after (7.12)); fitted together, χ²_red = 1.07, SNR
+798 and 912, and both centres lie within their errors of the truth.
 
 **Goodness of fit and errors.** With n points in the window and C the covariance matrix returned for absolute σ:
 
@@ -4966,6 +4984,8 @@ score(x) = | mean_last(I) − mean_first(I) | / max( ν(x), median_x ν )       
 
 `Δ²_r` is the second difference along the rows. A steady rise or fall cancels in it, so a trend is not counted as noise.
 
+For a trace of the peak's position, d, Δd/d₀ or width, the first window is instead centred on the strongest peak of the first quarter of the rows: the largest value of their mean above its running median over 4 windows (the 11 points of the window clear of both ends of the map). Δd/d₀ refers to the first frame with a peak in the window, and a phase that appears late is where (11.4) is largest. When no row of the first quarter holds a peak in that window (an amorphous film or an empty start; the criterion is that of rows whose window holds no peak, below), the window of (11.4) is used.
+
 **Peak in the window.** For every row, with the points `x_1 < … < x_N` of the window (`N ≥ 5`) and their finite values (at least 5):
 
 ```text
@@ -4983,7 +5003,7 @@ h_pk = max_j z_j                                                                
 
 The window is the same for every row and does not follow the peak. `FWHM_m` is a moment width; it equals the FWHM of a Gaussian that lies well inside the window. It grows with the window (tails, a sloping wing) and has no error; the batch fit (section 11.3) gives a fitted FWHM with its error. The CSV export says this in its header.
 
-**Rows whose window holds no peak.** A row holds a peak when its largest net intensity `max_j z_j` (11.9) lies inside the window, not among the `n_e` points at either end that the background line goes through, and is at least 5 ν̄. Here ν̄ is the median over the window's columns of ν(x) (11.5), the noise along the rows; a peak that moves slowly or jumps once leaves it as it is. Rows with fewer than 5 finite points in the window, and frames without beam, are not counted. When at least max(3, 10 %) of the counted rows hold a peak and at least max(2, 10 %) do not, the line above the trace names the others: their peak may lie outside the window, with only its tail inside, or not be there yet. Their values are kept.
+**Rows whose window holds no peak.** A row holds a peak when its largest net intensity `max_j z_j` (11.9) lies inside the window, not among the `n_e` points at either end that the background line goes through, and is at least 5 ν̄. Here ν̄ is the smallest of three medians of ν(x) (11.5), the noise along the rows: over the window's columns, over its `n_e` edge columns at each end, and over the columns beside the window (within 3 window widths of it). A peak that moves slowly or jumps once leaves ν unchanged; one that grows or falls faster than a straight line along the rows (a fast crystallisation, an αi scan through the Yoneda band) raises ν in its own columns, and the smallest median keeps its first rows from being taken for noise. Rows with fewer than 5 finite points in the window, and frames without beam, are not counted. When at least max(3, 10 %) of the counted rows hold a peak and at least max(2, 10 %) do not, the line above the trace names the others: their peak may lie outside the window, with only its tail inside, or not be there yet. Traces of the position, d, Δd/d₀ and width leave these rows out, since the centroid of noise is no position; the area, height and mean intensity keep them.
 
 Implementation: `src/gimap/features/analyze/domain/series_map.py`, `src/gimap/features/analyze/application/series_map.py`
 
@@ -5383,6 +5403,13 @@ like a monitor (`i0`, `ion…`, `mon…`, `flux`, `…curr…`, `ring`, `diode`)
 column was chosen have no value until it is chosen again. The record of every frame gives the value, the median and
 the column; the settings record how the column was matched. Implementation:
 `src/gimap/features/analyze/application/series_monitor.py`.
+
+**The column chosen first.** Every column of numbers is offered under the frame axis. The one chosen when the log
+is read is the first, in the file's order, not named like a monitor (as above) or a clock (`time`, `elapsed`, `epoch`,
+`sec`) whose span max − min is at least 5 % of the median of its magnitudes (or nonzero, when that median is 0): a
+temperature ramp or a potential sweep passes, a ring current drifting by a few per mille does not. With none, a clock
+column that never falls and changes is chosen; with neither, the axis stays the frame number (or time) and the note
+asks for a choice. Implementation: `axis_column` in `src/gimap/features/analyze/application/series_monitor.py`.
 
 **Axis of the map.** A quantity whose matched values never fall (or never rise) and change at all is the axis of the map and of the trace; the map's rows keep their order and height, and their ticks name the rows' values (a row without a value has no name). A quantity that goes back and forth (heating, then cooling) cannot be the axis of a map whose rows are frames in time order: the map keeps the time (or frame) axis, and the trace is drawn against the quantity with arrows along it in the order of the frames; a click on the trace picks the frame nearest on the screen in both the quantity and the trace's value, so the heating and the cooling branch are told apart.
 
@@ -7110,7 +7137,7 @@ standard is in the calibration record. Data on the same scale share its error σ
   Hermans factor propagates only the bin errors (Poisson counting errors or the pixel scatter), not the background,
   the window, the geometry or the bins next to the sample horizon (section 7.7).
 - **Geometry in the uncertainties.** No reported ± of a peak position, a d-spacing, a size or f contains the uncertainty of the beam centre, the distance or α_i, or the q_z shift of refraction; the GIWAXS report says so in *Decisions* (section 7.9).
-- **Quantities without an uncertainty.** The symmetry centre (section 8.2), the reference-peak position (section 6.10), the moment width of a peak in a window (section 11.2), stage boundaries, odd-frame flags and Compare groups (section 11.11), XRR points (section 13.1).
+- **Quantities without an uncertainty.** The symmetry centre (section 8.2), the moment width of a peak in a window (section 11.2), stage boundaries, odd-frame flags and Compare groups (section 11.11), XRR points (section 13.1).
 - **Scores.** The scores of the automatic analysis and the 1D Predict window (χ²ᵣ, RMS/σ, logRMSE) are not
   probabilities, and mixture weights are not volume or mass fractions. The probabilities and intervals of Predict
   parameters hold within Fitting's model and its prior (section 9.13); its benchmarks are simulated curves of an
@@ -7122,7 +7149,7 @@ standard is in the calibration record. Data on the same scale share its error σ
 - **Bad pixels.** Only single hot and dead pixels and scattered pixels of defective lines are found; clusters and the bad pixels of a background frame are not searched for (section 4.4).
 - **Mirror filling** assumes a pattern symmetric in ±q_∥ (section 4.8).
 - **Gaps.** Analyze never interpolates across gaps (sections 6.1, 11.1); Compare preserves explicit missing intensities and large gaps. Short runs of omitted rows may still be interpolated (section 11.10).
-- **Reference-peak corrections.** The peak position is limited by the bin width, and the distance scaling is a small-angle relation made exact by iteration (section 6.10).
+- **Reference-peak corrections.** The reference peak is taken not to move (its own expansion enters Δd/d₀), and only the distance and the flux are corrected: a change of the sample's tilt or of αi during the run is not (section 6.10).
 
 ### 15.5 Series and Sputter
 

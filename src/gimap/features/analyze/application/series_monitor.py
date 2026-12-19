@@ -111,6 +111,55 @@ def job_request(request):
     return request if table is None else replace(request, log_monitor=table.for_request(request))
 
 
+AXIS_LEAST_CHANGE = 0.05
+"""A log column changes along the run when its span is at least this share of its typical size (the median of its
+magnitudes): a ramp of temperature, potential or pressure does; a monitor drifts by a few per mille."""
+_TIME_LIKE = re.compile(r"(?:^|[^a-z])(?:time|elapsed|epoch|sec|seconds)(?:$|[^a-z])|^t_?s$", re.IGNORECASE)
+"""Log columns named like a clock: ``time_s``, ``elapsed``, ``epoch``."""
+_INDEX_LIKE = re.compile(r"^(?:pt_?no|point(?:_?n[bo]|s)?|index|idx|nr|no|step|frame(?:_?n(?:o|um|umber))?|scan_?point)$",
+                         re.IGNORECASE)
+"""Log columns named like the number of a point: ``Pt_No``, ``point``, ``index``."""
+
+
+def _counts_points(name, values) -> bool:
+    """A column that numbers the points: named so, or whole numbers from 0 or 1 rising by one (a setpoint ramp of one
+    degree a frame starts elsewhere)."""
+    if _INDEX_LIKE.match(str(name).strip()):
+        return True
+    values = np.asarray(values, dtype=float)
+    values = values[np.isfinite(values)]
+    return (values.size >= 3 and values[0] in (0.0, 1.0) and bool(np.all(values == np.round(values)))
+            and bool(np.all(np.diff(values) == 1)))
+
+
+def _changes(values) -> bool:
+    values = np.asarray(values, dtype=float)
+    values = values[np.isfinite(values)]
+    if values.size < 2:
+        return False
+    span = float(values.max() - values.min())
+    size = float(np.median(np.abs(values)))
+    return span > 0 and (size == 0 or span >= AXIS_LEAST_CHANGE * size)
+
+
+def axis_column(log) -> Optional[str]:
+    """The column of ``log`` the frame axis starts with: the first, in the file's order, not named like a monitor or a
+    clock, and not numbering the points, that changes along the run (a stage temperature, a potential); else a clock
+    column that grows; else none — the frames keep their numbers and the person chooses. A monitor first in the file
+    (the ring current of a beamline scan file) or a point number is thus not the axis of the map."""
+    names = [name for name in log.names()
+             if not _MONITOR_LIKE.search(str(name)) and not _counts_points(name, log.quantities[name])]
+    for name in names:
+        if not _TIME_LIKE.search(str(name)) and _changes(log.quantities[name]):
+            return name
+    for name in names:
+        values = np.asarray(log.quantities[name], dtype=float)
+        values = values[np.isfinite(values)]
+        if _TIME_LIKE.search(str(name)) and _changes(values) and np.all(np.diff(values) >= 0):
+            return name
+    return None
+
+
 def monitor_columns(log) -> list[str]:
     """The columns of ``log`` that can be monitors (some value above zero), those named like one first."""
     names = [name for name in log.names()
@@ -173,4 +222,5 @@ def counts_over_exposure(table: MonitorTable, series) -> bool:
 
 
 __all__ = ["DARK_SHARE", "LEAST_MATCHED", "MonitorRefused", "MonitorTable", "NOT_POSITIVE", "NO_BEAM_AT_ALL", "NO_MATCH", "NO_ROWS",
-           "TOO_FEW", "counts_over_exposure", "job_request", "monitor_columns", "monitor_table"]
+           "TOO_FEW", "AXIS_LEAST_CHANGE", "axis_column", "counts_over_exposure", "job_request", "monitor_columns",
+           "monitor_table"]

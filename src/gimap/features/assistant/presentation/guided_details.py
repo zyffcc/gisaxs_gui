@@ -170,8 +170,12 @@ class PeakDetails(QWidget):
             width = float(peak["fwhm"]) / (2.0 * math.sqrt(2.0 * math.log(2.0)))
             background = float(fit.get("background") or 0.0) + float(fit.get("slope") or 0.0) * (dense - float(peak["q"]))
             model = float(fit.get("height") or 0.0) * np.exp(-0.5 * ((dense - float(peak["q"])) / width) ** 2) + background
+            for other in fit.get("neighbours") or ():  # fitted together: their flanks are part of the model here
+                spread = float(other["fwhm"]) / (2.0 * math.sqrt(2.0 * math.log(2.0)))
+                model = model + float(other["height"]) * np.exp(-0.5 * ((dense - float(other["q"])) / spread) ** 2)
+            name = "Gaussians + background" if fit.get("neighbours") else "Gaussian + background"
             self.plot.set_curves(
-                [(tr("Gaussian + background"), dense, model), (tr("local background"), dense, background),
+                [(tr(name), dense, model), (tr("local background"), dense, background),
                  (tr("measured"), x, np.asarray(fit["y"], dtype=float))],  # the points on top of the fit
                 ["#2563eb", "#f97316", theme_manager().color("plot_fg")],
             )
@@ -194,6 +198,8 @@ class PeakDetails(QWidget):
             ("fit window", "—" if not fit.get("window") else
              f"{format_number(fit['window'][0])}–{format_number(fit['window'][1])} Å⁻¹"),
             ("crystallite size", size_text),
+            *((("fitted together with", ", ".join(f"q = {format_number(q)} Å⁻¹" for q in peak["fitted_with"])),)
+              if peak.get("fitted_with") else ()),
             ("Net sector means (OOP/IP)", format_number(peak.get("ratio_out_in"), peak.get("ratio_out_in_err"))),
         ]
         self.values.set_values(pairs)

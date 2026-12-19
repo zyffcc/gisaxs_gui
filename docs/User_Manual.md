@@ -2435,7 +2435,9 @@ qualify, *Decisions* and the line under the peak table say how many candidates t
 gave a peak (a fit can merge two candidates or reject one); the peak table, the rings and the series hints come
 from these 12. The saved report gives q, d and the FWHM of each peak with their ±. When a fit's reduced χ² is
 above 1, its ± are multiplied by √χ²_r. A peak whose fit has χ²_r above 10 is marked *poor fit* in the caveat
-column: its shape is not one Gaussian on a line, so read its width and size with care. A *lamellar* hint
+column: its shape is not one Gaussian on a line, so read its width and size with care. Neighbouring peaks whose fit
+windows overlap are fitted together, their Gaussians on one line background; a note under the table names them
+([Physics and Methods 7.4](Physics_Manual.md#74-peak-profile-fit-and-its-uncertainties)). A *lamellar* hint
 requires consecutive orders and lists only those matched. For example, *lamellar (1:2:3)* means that three
 orders matched. A peak near five times the first q without the third and fourth order is not listed.
 Peak ratios alone cannot establish the phase. A peak within 1.5 widths of the end of the data (*at the end of the data: check*) is not used for the
@@ -2825,15 +2827,22 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    the peak in the window — **Peak position**, **Peak spacing d (Å)**, **Spacing change Δd/d₀ (%)**, **Peak width
    (2.355 σ)**, **Peak area**, **Peak height** (centroid, d = 2π/q of the centroid and its change from the first frame
    with a peak in the window, 2.355 σ, area and height after a straight background; they carry no uncertainty — a
-   fitted position, d, Δd/d₀ and FWHM with their errors come from Batch Export ▸ Fit ▸ Peaks). d and Δd/d₀ need a map
-   along q; for frames at grazing incidence a line under the plot says that a change of the sample's height moves
-   every peak too (*Physics and Methods* 11.20). A new map starts with a window of 11 points
-   where the series changes most, centred on the highest point of the last frames there. A peak that moved there
-   from elsewhere is not in this window in the early frames: while it is shown, a peak trace's title says *where
+   fitted position, d, Δd/d₀ and FWHM with their errors come from **Fit Peak…** beside the trace, which opens Batch
+   Export with **Peaks in a window** set to this window). d and Δd/d₀ need a map along q; for frames at grazing
+   incidence a line under the plot says that a change of the sample's height moves every peak too (*Physics and
+   Methods* 11.20), or, for a map whose batch aligned the distance to a reference peak, that this is corrected and
+   that the reference's own thermal expansion enters Δd/d₀ with the opposite sign. A new map starts with a window of 11 points
+   where the series changes most, centred on the highest point of the last frames there; a **Peak position**, **Peak
+   spacing d (Å)**, **Spacing change Δd/d₀ (%)** or **Peak width (2.355 σ)** trace starts instead on the strongest peak of the first
+   frames (its title says *the strongest of the first frames*), the peak Δd/d₀ refers to, since a phase that appears
+   later is where the series changes most; when the first frames have no peak (an amorphous start), it starts where
+   the series changes most too. A peak that moved
+   from elsewhere is not in the window of the largest change in the early frames: while it is shown, a peak trace's title says *where
    the last frames change most*, and a line above the plots says what to do for a peak that moves: set a window over
    its whole path (**Window…**, or drag on the map), with one peak and background on both sides. When the window
    holds a peak in some frames but not in others — its largest value at an edge of the window, or nothing above the
-   noise — that line names those frames: there the peak may lie outside the window, or not be there yet. A window you
+   noise — that line names those frames: there the peak may lie outside the window, or not be there yet. A position,
+   d, Δd/d₀ or width trace leaves those frames out (the centroid of noise is no position). A window you
    chose is kept when the map is built again (after Batch Export, for example). A window in a detector gap, or outside
    the data, has no value, and the plot says so.
    **Window…** takes both edges in the units shown, for the mean intensity too. For a peak, include one peak and
@@ -2966,7 +2975,10 @@ record them (section 5.3).
   β = δ / 100 assumed (Λ above αc is then approximate). The film CIF, δ and β or the refraction αc of Mask &
   corrections are offered first. Until a film is set, **Penetration depth Λ (nm)** under **Frame axis** stays grey.
 - **Logged quantity**: **Log File…** reads a quantity logged during the run — a stage temperature, a potential, a
-  humidity — and offers each of its columns of numbers under **Frame axis**; the first is chosen. The file is a CSV
+  humidity — and offers each of its columns of numbers under **Frame axis**. The first column that changes along the
+  run (by at least 5 % of its typical size) is chosen, passing over columns named like a monitor (ring or beam
+  current, ion chamber, `i0`, diode, flux) and clocks; with only a clock left, the clock; with none, the axis stays
+  and the note under it asks to choose. Check the choice under **Frame axis**. The file is a CSV
   table with a clock column — ISO times (`utc`, `time`, `timestamp`, `datetime` or `date`), seconds from the map's
   first row (`time_s` or `elapsed_s`), or frame numbers (`frame`) — and columns of numbers, the unit in brackets in
   the column name (`temperature (°C)`) or after its last underscore (`temperature_C`). A scan file of the beamline
@@ -3215,12 +3227,20 @@ scan, without `_m01`.
 
 **In-situ corrections (reference peak)** (folded, GIWAXS): a peak that does not change during the
 run (substrate, internal standard) corrects drifts. Give **Reference peak q** and **Search ±**
-(Å⁻¹); the strongest point in that window is the peak. **Align the detector distance so the peak
-sits at this q** scales each frame's distance; **Normalise the intensity to the peak height**
+(Å⁻¹); a Gaussian fitted in that window gives the peak's centre and its height above the background. A line
+under the fields says whether the frame on screen has the peak there; when it has none, the frame's own peaks are
+listed, and clicking one puts it in **Reference peak q** (a frame without the peak stops the batch with that
+reason). **Align the detector distance so the peak sits at this q** sets each frame's distance so that the fitted
+centre lies at **Reference peak q**; **Normalise the intensity to the peak height**
 scales the intensities so that the reference peak has the height in **Peak height after** (1 by
 default), with **One factor for the whole series (from the first frame)** (the default) or **Every
 frame to its own peak**. Both are off by default; `<name>_batch.json` keeps these settings
-(`series_correction`). The formulas are in
+(`series_correction`), and the `series` entry of each frame's `<stem>_analysis.json` gives the aligned distance
+and the reference peak's q before and after the alignment, with its error, FWHM and height. The reference is taken
+not to move: its own thermal expansion enters Δd/d₀ with the opposite sign (silicon: about 0.026 % per 100 K).
+A Series map built from these frames says so under its title (*detector distance aligned in every frame to the
+reference peak at … Å⁻¹*); a single frame opened in Analyze has the calibration's distance.
+The formulas are in
 [Physics and Methods, section 6.10](Physics_Manual.md#610-reference-peak-corrections-of-a-series).
 
 **Speed:**

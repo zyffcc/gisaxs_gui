@@ -51,6 +51,10 @@ NO_FRAMES_IN_RANGE = "Frames {first} to {last} hold fewer than two frames: a ser
 MAP_FRAMES = "{n} frames of {name}"
 MAP_FRAMES_OF = "{n} of {listed} frames of {name}"
 MAP_ROWS = "{n} rows of {name}"
+MAP_ALIGNED = ("detector distance aligned in every frame to the reference peak at {q} Å⁻¹ (a frame opened in "
+               "Analyze has the calibration's distance)")
+MAP_NORMALISED = "intensity normalised to the reference peak's height"
+"""… of a map a Batch Export built with In-situ corrections (reference peak)."""
 MAP_WAITING = "{n} new frames still to be added"
 """… of a watched folder: frames written that are being reduced or wait in line (``watch_pace.py``); the map
 falls behind when frames arrive faster than they are reduced."""
@@ -80,6 +84,8 @@ TRACE_INTENSITY = "Fixed window · Mean I at {axis} = {centre} ± {half}"
 TRACE_PEAK = "Peak in {low}–{high} · {n}/{total} frames"
 TRACE_PEAK_LATE = "Peak in {low}–{high}, where the last frames change most · {n}/{total} frames"
 """The trace's title while the window is the default one (not chosen): it may hold the peak of late frames only."""
+TRACE_PEAK_FIRST = "Peak in {low}–{high}, the strongest of the first frames · {n}/{total} frames"
+"""… while the default window of a position, d, Δd/d₀ or width trace is the first frames' strongest peak."""
 SATURATED_TRACE = ("{n} frames ({frames}) have saturated pixels in this window: their peak height, area and mean "
                    "intensity are too small, their width too large.")
 SATURATED_TRACE_ONE = ("Frame {frames} has saturated pixels in this window: its peak height, area and mean intensity "
@@ -103,6 +109,10 @@ def frame_runs(numbers) -> str:
 
 PEAK_WINDOW_DEFAULT = ("The peak window is where the last frames change most. A peak that moves: set a window over "
                        "its whole path (Window… or drag on the map), with one peak and background on both sides.")
+PEAK_WINDOW_FIRST = ("The peak window is on the strongest peak of the first frames, the one Δd/d₀ refers to. Another "
+                     "peak: set its window (Window… or drag on the map), with one peak and background on both sides.")
+FIRST_PEAK_KINDS = ("position", "spacing", "strain", "fwhm")
+"""Traces whose default window is the strongest peak of the first frames (``SeriesMap.first_peak_window``)."""
 PEAK_MISSED = ("In frames {frames} no peak stands out inside the window (its largest value at an edge, or nothing "
                "above the noise): there the peak may lie outside the window, or not be there yet. A peak that moves: "
                "set the window over its whole path (Window… or drag on the map).")
@@ -129,7 +139,8 @@ TRACE_WORDS = {
     "strain": "dd/d0 = 100 (d/d0 - 1) (%) of d = 2 pi / q of that centroid in the window {low} - {high} {unit}, d0 that "
               "of the first frame with a peak in it",
     "fwhm": "moment width (2.355 x the standard deviation of the intensity above a straight background) in the window "
-            "{low} - {high} {unit}; it grows with the window - a fitted FWHM: Batch Export > Fit > Peaks",
+            "{low} - {high} {unit}; it grows with the window - a fitted FWHM: Fit Peak... (Batch Export > Fitting > "
+            "Peaks in a window)",
     "area": "intensity above a straight background integrated over the window {low} - {high} {unit}",
     "height": "largest intensity above a straight background in the window {low} - {high} {unit}",
     "change": "place of every frame along the main change of the series (first component of the stages' comparison)",
@@ -139,7 +150,10 @@ SPACING_KINDS = ("spacing", "strain")
 """The traces of d = 2π/q of the peak in the window (a map along q only)."""
 SPACING_NEEDS_Q = "d = 2π/q needs a map along q; this one is along {axis}."
 STRAIN_REFERENCE = ("Δd/d₀ against frame {frame}, the first with a peak in the window (d₀ = {d0} Å). Centroids have no "
-                    "error bar: Batch Export ▸ Fit ▸ Peaks gives d and Δd/d₀ with their errors.")
+                    "error bar: Fit Peak… fits the peak in every frame, with the errors of d and Δd/d₀.")
+SPACING_ALIGNED = ("The detector distance of every frame was aligned to the reference peak at {q} Å⁻¹: a change of the "
+                   "sample's height is corrected. The reference's own thermal expansion enters Δd/d₀ with the "
+                   "opposite sign (Si 111: +0.026 % per 100 K to add).")
 GRAZING_HERE = ("At grazing incidence a change of the sample's height (a heating stage, for example) moves every peak "
                 "too: here (αi = {angle}°, L = {distance} mm) 10 µm moves d by up to {percent} %. A peak that does not "
                 "change (substrate, internal standard) removes this: In-situ corrections (reference peak) in Batch "
@@ -152,13 +166,14 @@ STAGES_NEED = "Stages need {n} frames or more (this map has {rows})."
 STAGES_NEED_EXPORT = "Stages are found in a map of {n} frames or more (this map has {rows})."
 TEMPLATES = (
     LISTED_FILES, LISTED_FRAMES, LISTED_SUMS, LISTED_SUMS_SHORT, NEEDS_GEOMETRY, CUT_OF_SERIES, HOW_TO,
-    HOW_TO_SUMS, MAP_DONE_SUMS, MAP_DONE_SUMS_FAILED, MAP_TITLE, MAP_TITLE_SUMS, RANGE_ONLY, RANGE_FROM,
+    HOW_TO_SUMS, MAP_DONE_SUMS, MAP_DONE_SUMS_FAILED, MAP_TITLE, MAP_TITLE_SUMS, RANGE_ONLY, RANGE_FROM, MAP_ALIGNED,
+    TRACE_PEAK_FIRST,
     OPTIONS_TITLE, OPTIONS_RANGE, OPTIONS_FROM,
     SUM_SWITCHED_OFF, NO_FRAMES_IN_RANGE, MAP_FRAMES, MAP_FRAMES_OF, MAP_ROWS, MAP_SUMS, MAP_SUMS_SHORT,
     *MAP_TIME.values(),
     *VIEW_WORDS.values(), STALE_SETTINGS, STALE_CURVE, FRAME_TITLE, FRAME_OF_TITLE, SUM_OF, SUM_SHORT, FRAME_NAME,
     READOUT, TRACE_INTENSITY, TRACE_PEAK, TRACE_NEAREST, TRACE_NO_POINT, NO_STAGES, NO_TIME, STAGES_NEED,
-    STAGES_NEED_EXPORT, SPACING_NEEDS_Q, STRAIN_REFERENCE, GRAZING_HERE, GRAZING_NOTE,
+    STAGES_NEED_EXPORT, SPACING_NEEDS_Q, STRAIN_REFERENCE, SPACING_ALIGNED, PEAK_WINDOW_FIRST, GRAZING_HERE, GRAZING_NOTE,
 )
 """Every sentence above (each has its Chinese in ``i18n/zh_series_map.py``)."""
 
@@ -269,9 +284,9 @@ __all__ = [
     "AXIS_LABELS", "CUT_OF_SERIES", "FRAME_NAME", "FRAME_OF_TITLE", "FRAME_TITLE", "HOW_TO", "HOW_TO_SUMS",
     "LISTED_FILES", "LISTED_FRAMES", "LISTED_SUMS", "LISTED_SUMS_SHORT", "MAP_DONE_SUMS", "MAP_DONE_SUMS_FAILED",
     "MAP_FRAMES", "MAP_FRAMES_OF", "MAP_ROWS", "MAP_SUMS", "MAP_SUMS_SHORT", "MAP_TIME", "MAP_TITLE", "MAP_TITLE_SUMS",
-    "MAP_WAITING",
+    "MAP_WAITING", "MAP_ALIGNED", "MAP_NORMALISED",
     "NEEDS_GEOMETRY", "NO_FRAMES_IN_RANGE", "NO_STAGES", "NO_TIME", "OPTIONS_FROM", "OPTIONS_RANGE", "OPTIONS_TITLE",
-    "GRAZING_HERE", "GRAZING_NOTE", "PEAK_LABELS", "PEAK_NAMES", "SPACING_KINDS", "SPACING_NEEDS_Q", "STRAIN_REFERENCE", "RANGE_FROM", "RANGE_ONLY", "READOUT", "STAGES_NEED",
+    "FIRST_PEAK_KINDS", "GRAZING_HERE", "GRAZING_NOTE", "SPACING_ALIGNED", "PEAK_LABELS", "PEAK_WINDOW_FIRST", "TRACE_PEAK_FIRST", "PEAK_NAMES", "SPACING_KINDS", "SPACING_NEEDS_Q", "STRAIN_REFERENCE", "RANGE_FROM", "RANGE_ONLY", "READOUT", "STAGES_NEED",
     "STAGES_NEED_EXPORT", "STALE_CURVE", "STALE_SETTINGS", "SUM_OF", "SUM_SHORT", "SUM_SWITCHED_OFF", "TEMPLATES",
     "TRACE_INTENSITY", "TRACE_NEAREST", "TRACE_NO_POINT", "TRACE_PEAK", "TRACE_WORDS", "VIEW_WORDS", "cut_sentence",
     "frame_title", "grazing_note", "grazing_text", "halves_words", "map_group", "map_title", "map_words", "range_words", "row_fact", "sum_note",

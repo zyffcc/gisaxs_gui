@@ -141,3 +141,43 @@ def test_heating_then_cooling_keeps_the_map_in_time_order_and_draws_the_trace_wi
     assert page._series_row == 5
     _choose(page, "T_C")
     assert page._series_map is series
+
+
+def _scan_log(columns: dict):
+    from src.gimap.shared.quantity_log import FRAME, QuantityLog
+    rows = len(next(iter(columns.values())))
+    return QuantityLog("scan.fio", FRAME, "frame", np.arange(1.0, rows + 1),
+                       {name: np.asarray(values, dtype=float) for name, values in columns.items()})
+
+
+def test_the_frame_axis_starts_with_the_quantity_that_changes_not_with_a_monitor_first_in_the_file():
+    """A beamline scan file often begins with the ring current and an ion chamber: a map against them would look like
+    a result. The axis starts with the first column, not named like a monitor or a clock, that changes along the run."""
+    from src.gimap.features.analyze.application.series_monitor import axis_column
+    ramp = np.linspace(25.0, 150.0, 20)
+    current = 100.0 + 0.4 * np.sin(np.arange(20) / 3.0)
+    log = _scan_log({"petra_beamcurrent": current, "ion1": 12 * current, "energy": np.full(20, 12.0),
+                     "temperature": ramp, "time_s": np.arange(20) * 63.0})
+    assert axis_column(log) == "temperature"
+    # Nothing but monitors and a clock: the clock; only monitors (or nothing that changes): none, the person chooses.
+    assert axis_column(_scan_log({"ring_current": current, "time_s": np.arange(20) * 63.0})) == "time_s"
+    assert axis_column(_scan_log({"ring_current": current, "i0": 3 * current, "energy": np.full(20, 12.0)})) is None
+    # A potential swept around zero changes; a drift of 0.4 % does not.
+    assert axis_column(_scan_log({"bpm_x": current, "potential_V": np.linspace(-0.5, 0.5, 20)})) == "potential_V"
+    # A point number before the temperature is no quantity of the run; a setpoint rising a degree a frame is.
+    assert axis_column(_scan_log({"Pt_No": np.arange(20.0), "temperature": ramp})) == "temperature"
+    assert axis_column(_scan_log({"n": np.arange(1.0, 21.0), "temperature": ramp})) == "temperature"
+    assert axis_column(_scan_log({"setpoint": np.arange(25.0, 45.0)})) == "setpoint"
+
+
+def test_the_log_file_dialog_opens_in_the_frames_folder(page, tmp_path: Path, monkeypatch) -> None:
+    """A beamline writes the run's log beside its frames: the dialog opens there, not in the folder last used for
+    something else (a calibration file one level up)."""
+    from src.gimap.features.analyze.presentation.bindings import series_log
+
+    asked = []
+    monkeypatch.setattr(series_log.QFileDialog, "getOpenFileName",
+                        staticmethod(lambda _parent, _title, start, _filter: (asked.append(start), ("", ""))[1]))
+    page._last_folder = str(tmp_path.parent)
+    page.choose_series_log()
+    assert Path(asked[-1]) == tmp_path

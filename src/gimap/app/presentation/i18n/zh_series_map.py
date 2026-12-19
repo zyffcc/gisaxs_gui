@@ -126,6 +126,8 @@ SERIES_MAP_ZH = {
     "Peak in {low}–{high} · {n}/{total} frames": "{low}–{high} 内的峰 · {n}/{total} 帧",
     "Peak in {low}–{high}, where the last frames change most · {n}/{total} frames":
         "{low}–{high} 内的峰（最后几帧变化最大处）· {n}/{total} 帧",
+    "Peak in {low}–{high}, the strongest of the first frames · {n}/{total} frames":
+        "{low}–{high} 内的峰（最初几帧中最强的峰）· {n}/{total} 帧",
     "The peak window is where the last frames change most. A peak that moves: set a window over its whole path "
     "(Window… or drag on the map), with one peak and background on both sides.":
         "峰窗口默认在最后几帧变化最大的地方。峰会移动时，请把窗口设在它走过的整段上（设置窗口…，或在热图上拖动），"
@@ -184,6 +186,15 @@ SERIES_MAP_ZH = {
     "{n} frames of {name}": "{name} 的 {n} 帧",
     "{n} of {listed} frames of {name}": "{name} 的 {listed} 帧中的 {n} 帧",
     "{n} new frames still to be added": "还有 {n} 帧新帧待加入",
+    "detector distance aligned in every frame to the reference peak at {q} Å⁻¹ (a frame opened in Analyze has the "
+    "calibration's distance)": "探测器距离已在每一帧按 {q} Å⁻¹ 处的参考峰对齐（在“分析”中打开的单帧使用标定的距离）",
+    "intensity normalised to the reference peak's height": "强度已按参考峰的峰高归一化",
+    "Fit Peak…": "拟合峰…",
+    "The peak window is on the strongest peak of the first frames, the one Δd/d₀ refers to. Another peak: set its "
+    "window (Window… or drag on the map), with one peak and background on both sides.":
+        "峰窗口位于最初几帧中最强的峰上，Δd/d₀ 以它为参考。要看另一个峰：设定它的窗口（窗口…或在热图上拖动），窗口内只含一个峰、两侧都有背景。",
+    "The peak in the cyan window fitted in every frame (Batch Export ▸ Fitting ▸ Peaks in a window): its position, "
+    "d, Δd/d₀ and FWHM with their errors": "在每一帧拟合青色窗口中的峰（批量导出 ▸ 拟合 ▸ 窗口内的峰）：给出峰位、d、Δd/d₀ 和 FWHM 及其误差",
     "{n} rows of {name}": "{name} 的 {n} 行",
     "each row the sum of {n} frames": "每行是 {n} 帧之和",
     "each row the sum of {n} frames; the last row sums only {last} of {n} frames":
@@ -286,11 +297,11 @@ SERIES_MAP_ZH = {
     "In the x window of the vertical band, for every frame: the mean intensity, or the peak found there "
     "above a straight background — its centroid, its moment width (2.355 × the standard deviation inside "
     "the window: the FWHM of a Gaussian peak, larger for a wider window), its area and its height. "
-    "These carry no uncertainty; a fitted position and FWHM with their errors: Batch Export ▸ Fit ▸ Peaks. "
+    "These carry no uncertainty; a fitted position and FWHM with their errors: Fit Peak…. "
     "Ratio of two peak areas: the area in the cyan window over the one in the pink window B, with its error "
     "from the noise of each frame (frames at several incidence angles: which peak lies nearer the surface).":
         "在竖直带的 x 窗口内，对每一帧：平均强度，或其中直线背景之上的峰——质心位置、矩宽度（窗口内标准差的 2.355 倍："
-        "对高斯峰就是 FWHM，窗口越宽它越大）、面积和峰高。这些值没有不确定度；带误差的拟合位置和 FWHM：批量导出 ▸ 拟合 ▸ 峰。"
+        "对高斯峰就是 FWHM，窗口越宽它越大）、面积和峰高。这些值没有不确定度；带误差的拟合位置和 FWHM：拟合峰…。"
         "两个峰面积之比：青色窗口中的峰面积除以粉色窗口 B 中的峰面积，误差来自每帧的噪声（帧来自多个入射角时：哪个峰更靠近表面）。",
     "CSV: frame, file, and the peak in the x window — centroid position, moment width (2.355 σ), area and height":
         "CSV：帧、文件，以及 x 窗口内的峰——质心位置、矩宽度（2.355 σ）、面积和峰高",
@@ -562,9 +573,14 @@ SERIES_MAP_ZH = {
         "掠入射时，样品高度的变化（例如加热台的膨胀）也会使所有峰移动，约为 Δz / (L tan αi)。用一个不变的峰（基底、内标）"
         "可以消除：批量导出中的原位校正（参考峰）。",
     "d = 2π/q needs a map along q; this one is along {axis}.": "d = 2π/q 需要沿 q 的热图；这张热图沿 {axis}。",
-    "Δd/d₀ against frame {frame}, the first with a peak in the window (d₀ = {d0} Å). Centroids have no error bar: Batch "
-    "Export ▸ Fit ▸ Peaks gives d and Δd/d₀ with their errors.":
-        "Δd/d₀ 以窗口中第一个有峰的帧 {frame} 为参考（d₀ = {d0} Å）。质心没有误差棒：批量导出 ▸ 拟合 ▸ 峰 给出带误差的 d 和 Δd/d₀。",
+    "Δd/d₀ against frame {frame}, the first with a peak in the window (d₀ = {d0} Å). Centroids have no error bar: Fit "
+    "Peak… fits the peak in every frame, with the errors of d and Δd/d₀.":
+        "Δd/d₀ 以窗口中第一个有峰的帧 {frame} 为参考（d₀ = {d0} Å）。质心没有误差棒：拟合峰…会在每一帧拟合这个峰，给出 d 和 Δd/d₀ 的误差。",
+    "The detector distance of every frame was aligned to the reference peak at {q} Å⁻¹: a change of the sample's height "
+    "is corrected. The reference's own thermal expansion enters Δd/d₀ with the opposite sign (Si 111: +0.026 % per "
+    "100 K to add).":
+        "每一帧的探测器距离已按 {q} Å⁻¹ 处的参考峰对齐：样品高度的变化已得到校正。参考峰自身的热膨胀以相反的符号进入 Δd/d₀"
+        "（Si 111：每 100 K 需加上 +0.026 %）。",
     "Peak spacing d (Å)": "峰的间距 d（Å）",
     "Spacing change Δd/d₀ (%)": "间距变化 Δd/d₀（%）",
 }

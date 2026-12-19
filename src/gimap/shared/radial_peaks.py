@@ -18,7 +18,7 @@ bin (a detector row or column segment, a module edge, a gap), wider than a pair 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 import numpy as np
@@ -88,6 +88,18 @@ class Peak:
     """``(q_low, q_high)`` of the points the Gaussian was fitted to (empty when the fit failed)."""
     slope: float = 0.0
     """Slope of the local linear background (per Å⁻¹, about the centre)."""
+    joint_with: tuple[float, ...] = ()
+    """Centres (Å⁻¹) of the neighbours this peak was fitted together with (``_fit_neighbours_together``); ``window``
+    stays the peak's own."""
+
+
+GROUP_MAX = 4
+"""At most this many neighbouring peaks are fitted together; the next one starts a new group."""
+GROUP_SPACING = 3.0
+"""Neighbours are fitted together only when their centres lie within this many times the sum of their FWHM."""
+GROUP_WIDTH_CHANGE = 2.0
+"""A joint fit that changes a peak's FWHM by more than this factor (or makes it a halo) is not kept: it describes the
+curve differently (a curved background taken up by a broad Gaussian), not the same peaks better."""
 
 
 @dataclass(frozen=True)
@@ -185,6 +197,144 @@ def _fit_peak(data: Profile, index: int, width_points: float, baseline: np.ndarr
     chi2 = float((((y - _gaussian_line(x, *params)) / sigma) ** 2).sum() / dof)
     errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None)) * max(1.0, math.sqrt(chi2))
     return height, center, fwhm, b0, errors, chi2, b1, (float(x[0]), float(x[-1]))
+
+
+def _apart_from_groups(peak: "Peak", data: Profile, residual: np.ndarray, step: float) -> bool:
+    """Whether a fitted peak stays out of a joint fit: its fit failed, or it is a halo, a spike or a box (flags of
+    ``find_peaks``) — not a Gaussian that a neighbour's fit could share."""
+    if peak.reduced_chi2 is None or not peak.window or peak.fwhm > BROAD_RELATIVE_WIDTH * peak.q:
+        return True
+    if peak.fwhm < 3.0 * step:
+        return peak.height > SPIKE_HEIGHT_OVER_BACKGROUND * max(abs(peak.background), 1e-12)
+    return _step_edges(data, residual, peak.q, peak.fwhm, step)
+
+
+def _neighbour_groups(peaks: list["Peak"]) -> list[list["Peak"]]:
+    """Chains (sorted by q) of peaks whose fit windows overlap and whose centres lie within ``GROUP_SPACING`` × the sum
+    of their FWHM, at most ``GROUP_MAX`` long; only chains of two or more."""
+    groups, current = [], []
+    for peak in sorted(peaks, key=lambda item: item.q):
+        last = current[-1] if current else None
+        if (last is not None and len(current) < GROUP_MAX and peak.window[0] <= max(p.window[1] for p in current)
+                and peak.q - last.q <= GROUP_SPACING * (peak.fwhm + last.fwhm)):
+            current.append(peak)
+            continue
+        if len(current) > 1:
+            groups.append(current)
+        current = [peak]
+    if len(current) > 1:
+        groups.append(current)
+    return groups
+
+
+def _fit_group(data: Profile, group: list["Peak"], step: float):
+    """Σ_k Gaussians + one line over the union of the group's windows; ``(params, errors, chi2, reference)`` or ``None``.
+
+    Each centre stays between the midpoints to its neighbours' single-fit centres (two peaks cannot swap or merge)
+    and inside its own window; each FWHM between half a bin and its own window's width. The line is b0 + b1 (q − q_1)
+    with q_1 the first single-fit centre."""
+    from scipy.optimize import curve_fit
+
+    low, high = min(p.window[0] for p in group), max(p.window[1] for p in group)
+    inside = (data.x >= low) & (data.x <= high)
+    x, y, sigma = data.x[inside], data.y[inside], data.sigma[inside]
+    count, reference = len(group), group[0].q
+    if x.size - (3 * count + 2) < 1:
+        return None
+
+    def model(q, *values):
+        total = values[-2] + values[-1] * (q - reference)
+        for index in range(count):
+            height, center, fwhm = values[3 * index:3 * index + 3]
+            total = total + height * np.exp(-0.5 * ((q - center) * FWHM_PER_SIGMA / fwhm) ** 2)
+        return total
+
+    start, lower, upper = [], [], []
+    for index, peak in enumerate(group):
+        low_q = max(peak.window[0], 0.5 * (group[index - 1].q + peak.q)) if index else peak.window[0]
+        high_q = min(peak.window[1], 0.5 * (peak.q + group[index + 1].q)) if index < count - 1 else peak.window[1]
+        widest = peak.window[1] - peak.window[0]
+        start += [peak.height, peak.q, peak.fwhm]
+        lower += [0.0, low_q, 0.5 * step]
+        upper += [np.inf, high_q, widest]
+    slope = (group[-1].background - group[0].background) / max(group[-1].q - reference, 1e-12)
+    start += [group[0].background, slope]
+    lower += [-np.inf, -np.inf]
+    upper += [np.inf, np.inf]
+    lower, upper = np.asarray(lower, float), np.asarray(upper, float)
+    room = 1e-9 * np.where(np.isfinite(upper - lower), upper - lower, 1.0)
+    start = np.clip(np.asarray(start, float), lower + room, upper - room)
+    try:
+        params, covariance = curve_fit(model, x, y, p0=start, sigma=sigma, absolute_sigma=True,
+                                       bounds=(lower, upper), maxfev=20000)
+    except (RuntimeError, ValueError):
+        return None
+    if not np.all(np.isfinite(params)) or not np.all(np.isfinite(covariance)):
+        return None
+    for index in range(count):
+        height, center, fwhm = params[3 * index:3 * index + 3]
+        low_q, high_q, widest = lower[3 * index + 1], upper[3 * index + 1], upper[3 * index + 2]
+        edge = 1e-6 * (high_q - low_q)
+        if height <= 0 or not low_q + edge < center < high_q - edge or fwhm >= 0.999 * widest:
+            return None
+    chi2 = float((((y - model(x, *params)) / sigma) ** 2).sum() / (x.size - params.size))
+    errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None)) * max(1.0, math.sqrt(chi2))
+    return params, errors, chi2, reference
+
+
+def _fit_neighbours_together(
+    data: Profile, peaks: list["Peak"], residual: np.ndarray, step: float, min_snr: float, min_relative_height: float,
+) -> list["Peak"]:
+    """Peaks whose fit windows overlap, fitted together (``_fit_group``) instead of one by one.
+
+    Alone, a peak's window can take in the flank of a resolved neighbour, which its linear background cannot follow:
+    χ²_red grows and the errors with it. The joint fit is kept when its χ²_red is below the worst single one and it
+    does not make a peak that fitted well alone a poor fit (χ²_red above ``POOR_FIT_CHI2``). A peak that is then no
+    longer significant (the keep rule of the search) was a part of its neighbour's flank: it is left out and the
+    others are fitted again. Nor is it kept when it changes a peak's FWHM by more than ``GROUP_WIDTH_CHANGE`` or turns
+    a peak into a halo."""
+    keep = [peak for peak in peaks if not _apart_from_groups(peak, data, residual, step)]
+    result = {id(peak): peak for peak in peaks}
+    order = list(peaks)
+    groups = _neighbour_groups(keep)
+    while groups:
+        group = groups.pop(0)
+        fitted = _fit_group(data, group, step)
+        if fitted is None:
+            continue
+        params, errors, chi2, reference = fitted
+        singles = [peak.reduced_chi2 for peak in group]
+        if not (chi2 < max(singles) and (chi2 <= POOR_FIT_CHI2 or all(c > POOR_FIT_CHI2 for c in singles))):
+            continue
+        widths = [(float(params[3 * index + 2]), float(params[3 * index + 1]), peak) for index, peak in enumerate(group)]
+        if any(not 1.0 / GROUP_WIDTH_CHANGE <= fwhm / peak.fwhm <= GROUP_WIDTH_CHANGE
+               or fwhm > BROAD_RELATIVE_WIDTH * center for fwhm, center, peak in widths):
+            continue
+        joint, gone = [], []
+        for index, peak in enumerate(group):
+            height, center, fwhm = (float(value) for value in params[3 * index:3 * index + 3])
+            height_err, center_err, fwhm_err = (float(value) for value in errors[3 * index:3 * index + 3])
+            background = float(params[-2] + params[-1] * (center - reference))
+            snr = height / height_err if height_err > 0 else peak.snr
+            if snr < min_snr or height < min_relative_height * max(abs(background), 1e-12):
+                gone.append(peak)
+                continue
+            joint.append(replace(
+                peak, q=center, q_err=center_err, d=2.0 * math.pi / center,
+                d_err=2.0 * math.pi * center_err / center ** 2, fwhm=fwhm, fwhm_err=fwhm_err, height=height,
+                area=height * fwhm * GAUSS_AREA, background=background, snr=float(snr), reduced_chi2=chi2,
+                slope=float(params[-1]),
+            ))
+        if gone:
+            for peak in gone:
+                order.remove(peak)
+                result.pop(id(peak))
+            rest = [peak for peak in group if peak not in gone]
+            groups[0:0] = _neighbour_groups(rest)  # (two peaks chained only through the one dropped stay apart)
+            continue
+        for peak, new in zip(group, joint):
+            result[id(peak)] = replace(new, joint_with=tuple(other.q for other in joint if other is not new))
+    return sorted((result[id(peak)] for peak in order), key=lambda peak: peak.q)
 
 
 def _fit_candidate(
@@ -383,6 +533,7 @@ def find_peaks(
             background=background, snr=float(snr), reduced_chi2=chi2, flags=tuple(flags), window=window, slope=slope,
         ))
     peaks.sort(key=lambda peak: peak.q)
+    peaks = _fit_neighbours_together(data, peaks, residual, step, min_snr, min_relative_height)
     finished: list[Peak] = []
     for peak in peaks:
         flags = list(peak.flags)
@@ -421,5 +572,5 @@ def find_peaks(
     )
 
 
-__all__ = ["AT_EDGE", "BROAD_RELATIVE_WIDTH", "DEFAULT_BACKGROUND_WINDOW", "GAUSS_AREA", "MAX_PEAKS", "POOR_FIT_CHI2",
-           "Peak", "PeakSearch", "caveat", "find_peaks", "reliable"]
+__all__ = ["AT_EDGE", "BROAD_RELATIVE_WIDTH", "DEFAULT_BACKGROUND_WINDOW", "GAUSS_AREA", "GROUP_MAX", "GROUP_SPACING", "GROUP_WIDTH_CHANGE",
+           "MAX_PEAKS", "POOR_FIT_CHI2", "Peak", "PeakSearch", "caveat", "find_peaks", "reliable"]

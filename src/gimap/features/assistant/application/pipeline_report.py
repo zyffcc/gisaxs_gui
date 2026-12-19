@@ -69,6 +69,9 @@ FLAG_WORDS = {
     "poor_fit": "poor fit (χ²_r above 10): not one Gaussian on a line; its ± are scaled by √χ²_r",
 }
 """A flag without a caveat in the words of the peak table (report.json keeps the flags themselves)."""
+FITTED_WITH = ("fitted together with its neighbour at q = {q} Å⁻¹: their fit windows overlap, so the Gaussians share "
+               "one line background")
+"""The note under the peak table for a peak fitted together with its neighbours (Physics and Methods 7.4)."""
 
 
 def reliable_row(peak: dict) -> bool:
@@ -187,6 +190,10 @@ def _peak_table(peaks: list[dict]) -> list[str]:
         lines.append(table_row(cells, notes, move_columns=(6, 4)))
     notes += [
         f"- q = {peak_value(peak, 'q', value_only=True)}: {peak['size_note']}" for peak in peaks if peak.get("size_note")
+    ]
+    notes += [
+        f"- q = {peak_value(peak, 'q', value_only=True)}: {FITTED_WITH.format(q=', '.join(f'{q:.4g}' for q in peak['fitted_with']))}"
+        for peak in peaks if peak.get("fitted_with")
     ]
     return lines + ([""] + notes if notes else [])
 
@@ -664,7 +671,7 @@ def ring_overlays(report: dict) -> list[dict]:
 
 
 __all__ = [
-    "FLAG_WORDS", "MODEL_FREE_FOOTER", "MODEL_FREE_HEADING", "MODEL_FREE_MARKS", "model_free_lines", "short_value", "OPTION_FLAGS", "SAME_Q", "batch_markdown", "calibration_quality", "common_peaks",
+    "FITTED_WITH", "FLAG_WORDS", "MODEL_FREE_FOOTER", "MODEL_FREE_HEADING", "MODEL_FREE_MARKS", "model_free_lines", "short_value", "OPTION_FLAGS", "SAME_Q", "batch_markdown", "calibration_quality", "common_peaks",
     "compact_report", "found_by_search", "frame_labels", "herman_texts", "mask_lines", "peak_markers", "pipeline_markdown",
     "reliable_row", "report_link", "ring_overlays",
     "series_changes", "series_markdown", "technique_run",

@@ -131,6 +131,70 @@ def test_the_first_peak_window_holds_the_growing_line_with_background_on_both_si
     assert track.position[-1] == pytest.approx(1.7, abs=0.005)
 
 
+@pytest.mark.parametrize("rows", [4, 20])
+def test_a_position_trace_starts_on_the_strongest_peak_of_the_first_frames(rows: int) -> None:
+    """The line that grows (a phase that appears) is where the series changes most; Δd/d₀ is about the line that is
+    there from the start, so a position, d or Δd/d₀ trace starts on it, with background on both sides."""
+    series = _growing(rows, noise=0.2)
+    low, high = series.first_peak_window()
+    inside = (series.x >= low) & (series.x <= high)
+    assert inside.sum() == 11 and low < 1.0 < high
+    assert track_peak(series, low, high).position[0] == pytest.approx(1.0, abs=0.003)
+
+
+def test_the_rows_whose_window_holds_no_peak_are_the_early_ones_of_a_line_that_grows() -> None:
+    """A line growing from nothing (12 counts a frame, noise 1): in the first row it is not there, and the centroid
+    is that of noise; from the second on (12 counts, 10 times the noise) it is a peak. The rows without one are those
+    the line under the plot names (a position, d or Δd/d₀ trace leaves them out)."""
+    from src.gimap.features.analyze.domain.series_map import peak_rows, rows_without_peak
+
+    series = _growing(20, noise=1.0)
+    low, high = series.default_window()
+    track = track_peak(series, low, high)
+    holds = peak_rows(series, track)
+    assert not holds[0] and holds[1:].all()
+    first = int(np.argmax(holds))
+    assert rows_without_peak(series, track) == () and first == 1  # (one row without: too few to be said)
+    # A phase that appears at the ninth frame: the eight before are named, and are the rows without a peak.
+    x = series.x
+    rng = np.random.default_rng(2)
+    late = series_map([(x, 20.0 + (50.0 if row >= 8 else 0.0) * np.exp(-0.5 * ((x - 1.7) / 0.02) ** 2)
+                        + rng.normal(0.0, 1.0, x.size)) for row in range(20)],
+                      [f"f{row}" for row in range(20)], x_label="q (Å⁻¹)", curve="radial")
+    track = track_peak(late, *late.default_window())
+    assert rows_without_peak(late, track) == tuple(range(8))
+    assert list(np.flatnonzero(~peak_rows(late, track))) == list(range(8))
+    assert track.position[holds] == pytest.approx(1.7, abs=0.015)  # (12 counts at the second row: ± 0.011)
+
+
+def _steep(rows: int = 20, start: float = 100.0, factor: float = 1.3, seed: int = 1) -> SeriesMap:
+    """One line at 1.7 growing by ``factor`` a frame from ``start`` counts (noise 1): a fast crystallisation."""
+    x = np.linspace(0.5, 2.5, 401)
+    rng = np.random.default_rng(seed)
+    curves = [(x, 20.0 + start * factor ** row * np.exp(-0.5 * ((x - 1.7) / 0.02) ** 2) + rng.normal(0.0, 1.0, x.size))
+              for row in range(rows)]
+    return series_map(curves, [f"f{row}" for row in range(rows)], x_label="q (Å⁻¹)", curve="radial")
+
+
+def test_a_peak_that_grows_steeply_is_not_taken_for_noise_in_its_first_frames() -> None:
+    """Its own growth, faster than a straight line along the frames, raises the noise of the window's columns
+    (100 counts against a noise of 1 in the first frame); the columns beside the window keep it at its size."""
+    from src.gimap.features.analyze.domain.series_map import peak_rows, rows_without_peak
+
+    series = _steep()
+    track = track_peak(series, *series.default_window())
+    assert peak_rows(series, track).all() and rows_without_peak(series, track) == ()
+
+
+def test_the_first_peak_window_falls_back_when_the_first_frames_have_no_peak() -> None:
+    """An amorphous or empty start, the crystalline line later: the strongest point of the first frames is noise,
+    so the window is the one of the largest change, on the line."""
+    series = _steep(start=0.02, factor=1.6)
+    assert series.early_peak_window() is None and series.first_peak_window() == series.default_window()
+    low, high = series.first_peak_window()
+    assert low < 1.7 < high
+
+
 # -- the halves of a signed cut ---------------------------------------------------------------------------------------
 
 
@@ -1163,17 +1227,24 @@ def test_removing_a_file_drops_a_map_of_summed_rows_and_the_header_says_step_and
 
 
 def test_the_default_peak_window_is_said_and_a_chosen_one_survives_a_rebuild(tmp_path: Path) -> None:
-    """The default window lies where the last frames change most: a peak that moved there from elsewhere is not in it
-    in the early frames, so a peak trace says so (title and a line under it). A window the person chose stays when the map
-    is built again on the same axis (as after Batch Export)."""
+    """The default window of an area or height trace lies where the last frames change most: a peak that moved there
+    from elsewhere is not in it in the early frames, so the trace says so (title and a line under it). A position, d or
+    Δd/d₀ trace starts instead on the strongest peak of the first frames, the one Δd/d₀ refers to (a phase appearing late
+    is where the series changes most). A window the person chose stays when the map is built again on the same axis (as
+    after Batch Export)."""
     page, _paths = _giwaxs_page(tmp_path, 3)
     try:
         _build(page, 3)
         assert page._series_q_chosen is False
-        page.series_trace_combo.setCurrentIndex(page.series_trace_combo.findData("position"))
+        page.series_trace_combo.setCurrentIndex(page.series_trace_combo.findData("area"))
         assert "where the last frames change most" in page.series_trace_plot.title_label.text()
         assert page.series_trace_hint.text().startswith("The peak window is where the last frames change most.")
         assert not page.series_trace_hint.isHidden()
+        assert page._series_q == page._series_map.default_window()
+        page.series_trace_combo.setCurrentIndex(page.series_trace_combo.findData("position"))
+        assert "the strongest of the first frames" in page.series_trace_plot.title_label.text()
+        assert page.series_trace_hint.text().startswith("The peak window is on the strongest peak of the first frames")
+        assert page._series_q == page._series_map.first_peak_window() and page._series_q_chosen is False
         x = page._series_map.x
         page._series_pick_q(x[5], x[40])  # chosen by the person (a drag on the map, Window…)
         assert "where the last frames change most" not in page.series_trace_plot.title_label.text()

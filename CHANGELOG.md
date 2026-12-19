@@ -991,6 +991,27 @@ the end of this version before you update.
   tab a resolved peak gives the ± of its position, the thickness names the αc it was read at, and the **Next:** line of
   a thickness range opens **Refraction in the film, αc**. Run Automatic Analysis and its report read the cut the same
   way. *Physics and Methods* 8.4.
+- **The reference peak of In-situ corrections is fitted, not read at its highest point.** A Gaussian on a line in
+  `q_ref ± Δ` gives the centre and the height above the background; the aligned distance uses the exact
+  L′ = L tan 2θ_obs / tan 2θ_ref. Δd/d₀ corrected this way no longer steps with the q bins: on a synthetic heating
+  series it follows the expected 0.367 % to within 0.015 %, with errors of about 0.001 %. Batch Export says whether
+  the frame on screen has the reference peak and offers that frame's own peaks to click; each frame's record gives
+  the reference peak's q before and after the alignment, its error, FWHM and height; a Series map of corrected frames
+  says so under its title. *Physics and Methods* 6.10.
+- **The frame axis of a Series map starts with the logged quantity that changes during the run** (a temperature,
+  not a beam current listed first in the file); a column that only counts the clock is the axis when nothing else
+  changes. *Physics and Methods* 11.15.
+- **Series ▸ Fit Peak… fits the peak of a peak trace in every frame** (Batch Export ▸ Fitting ▸ Peaks in a window,
+  the window and the frames of the map filled in), with the errors of its position, d and Δd/d₀. A position, d,
+  Δd/d₀ or width trace starts on the strongest peak of the first frames, the one Δd/d₀ refers to, rather than where
+  the last frames change most (a phase that appears late), and leaves out the frames the line under the plot names as
+  having no peak in the window. Batch Export lists its greyed fit choices with what each needs first.
+- **Neighbouring GIWAXS peaks whose fit windows overlap are fitted together.** Alone, the window of one ring can take
+  in the flank of a resolved neighbour (perovskite and PbI₂ 0.1 Å⁻¹ apart): at high counts that gave χ²_r in the
+  hundreds or thousands, a *poor fit* and errors grown by √χ²_r. Their Gaussians now share one line background;
+  a note under the peak table names the peaks fitted together, and the Results draw the joint model. A joint fit
+  that would spoil a good single fit, change a width by more than a factor of 2 or turn a peak into a halo is not
+  kept. *Physics and Methods* 7.4.
 - **The ring-profile polarisation option sits under Polarisation, factor** in Mask & corrections ▸ Intensity
   corrections (GIWAXS): *When off, still correct ring profiles I(χ)* (before: *Polarise ring profiles by default*,
   below the Lorentz settings). It is greyed while the frame polarisation is ticked, since the ring profiles then use

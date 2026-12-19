@@ -27,6 +27,7 @@ from typing import Callable, Optional, Sequence
 from PyQt5.QtCore import QSignalBlocker, Qt
 from PyQt5.QtWidgets import QApplication, QDialog, QListWidgetItem
 
+from src.gimap.app.presentation import theme
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ..application import (
@@ -57,10 +58,19 @@ from .views.batch_export_view import (
     BatchExportView,
 )
 
+UNAVAILABLE = "{option}: {needs}"
+"""A greyed fit choice and what it needs first, under the choices (a disabled button shows no tooltip)."""
+REFERENCE_FOUND = "The frame on screen has a peak there: {q} Å⁻¹."
+REFERENCE_NONE = ("No peak within {q} ± {half} Å⁻¹ in the I(q) of the frame on screen: with Align or Normalise, the "
+                  "batch stops at a frame without it.")
+REFERENCE_OFFER = "Its peaks (click one to use it): {peaks} Å⁻¹."
+ReferenceCheck = Callable[[float, float], tuple[Optional[float], tuple[float, ...]]]
+"""``(q, ±)`` → the fitted centre of the reference peak on the frame on screen (``None``: none) and the frame's peaks."""
 FIT_PASSES = 3
 """How often ``fit_to_screen`` measures the dialog again (once more is enough when wrapped lines were squeezed)."""
 LoadSettings = Callable[[], Optional[tuple[str, list, Optional[BatchChoices]]]]
-WINDOW_FIRST = "Set it up first: Curves ▸ Fit Peaks in a Window…, then Use in Batch Export"
+WINDOW_FIRST = ("Set it up first: Fit Peak… beside a peak trace of the Series tab, or Curves ▸ Fit Peaks in a "
+                "Window…, then Use in Batch Export")
 WINDOW_LINE = "Window: {setup} (change it in Fit Peaks in a Window…)"
 ORIENTATION_FIRST = "Drag the purple band over I(q) onto a ring first: its I(χ) is fitted in every frame"
 ORIENTATION_LINE = ("Ring: {setup} — the same q window in every frame; the model and direction of Phases and "
@@ -108,6 +118,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         folder_sources=None,
         window_text: str = "",
         orientation_text: str = "",
+        reference_check: Optional[ReferenceCheck] = None,
         parent=None,
     ):
         """``frames``: what the batch has to do, one for each request (a sum of N frames is one);
@@ -118,7 +129,8 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         all, seconds. ``fit_keys``: the curve keys of ``fit_targets``. ``beside``: the folder next to the data;
         ``carried``: ``destination`` is the folder of a batch of other data. ``reading``: the frame on screen is
         being read again (Export waits until ``frame_shown`` says it is there). ``window_text``: the window fit of
-        Fit Peaks in a Window in a few words (``""``: none set up)."""
+        Fit Peaks in a Window in a few words (``""``: none set up). ``reference_check``: whether the frame on screen
+        has the reference peak (In-situ corrections), and its peaks to choose from."""
         super().__init__(parent)
         self._no_geometry = no_geometry
         self.angle_fields = {}
@@ -200,6 +212,12 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         self.fit_orientation_radio.setEnabled(bool(orientation_text))
         if not orientation_text:
             self.fit_orientation_radio.setToolTip(tr(ORIENTATION_FIRST))
+        greyed = [trf(UNAVAILABLE, option=tr(button.text()), needs=button.toolTip())
+                  for button in (self.fit_peaks_radio, self.fit_model_radio, self.fit_window_radio,
+                                 self.fit_orientation_radio)
+                  if not button.isEnabled() and not button.isHidden() and button.toolTip()]
+        self.fit_unavailable_label.setText("\n".join(greyed))
+        self.fit_unavailable_label.setVisible(bool(greyed))
         for button in (self.fit_none_radio, self.fit_peaks_radio, self.fit_model_radio, self.fit_window_radio,
                        self.fit_orientation_radio):
             button.toggled.connect(self._sync)
@@ -221,7 +239,12 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         self.save_settings_button.setVisible(save_settings is not None)
         self.load_settings_button.clicked.connect(self._load)
         self.save_settings_button.clicked.connect(lambda: self._save_settings(self.choices()) if self._save_settings else None)
+        self._reference_check = reference_check
         self._set_series(series)
+        self.reference_note.linkActivated.connect(lambda q: self.reference_q_spin.setValue(float(q)))
+        for spin in (self.reference_q_spin, self.half_width_spin):
+            spin.valueChanged.connect(self._sync_reference)
+        self._sync_reference()
         self.series_toggle.toggled.connect(self._toggle_series)
         self.normalize_check.toggled.connect(self._sync_series)
         self.align_check.toggled.connect(self._sync)
@@ -562,6 +585,27 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         else:
             self.set_curve_options(options)
         self._sync()
+
+    def _sync_reference(self, *_args) -> None:
+        """Under Reference peak q: whether the frame on screen has a peak in the window (a stored or default q may
+        belong to other samples), and, when it has none, its peaks to click instead."""
+        label, check = self.reference_note, getattr(self, "_reference_check", None)
+        if check is None:
+            label.hide()
+            return
+        target, half = self.reference_q_spin.value(), self.half_width_spin.value()
+        found, peaks = check(target, half)
+        if found is not None:
+            label.setText(trf(REFERENCE_FOUND, q=f"{found:.4f}"))
+            theme.set_role(label, "muted")
+        else:
+            text = trf(REFERENCE_NONE, q=f"{target:.4f}", half=f"{half:.4f}")
+            if peaks:
+                links = ", ".join(f'<a href="{q:.4f}">{q:.4f}</a>' for q in peaks)
+                text += " " + trf(REFERENCE_OFFER, peaks=links)
+            label.setText(text)
+            theme.set_role(label, "warning")
+        label.show()
 
     def _set_series(self, series: SeriesCorrection) -> None:
         self.reference_q_spin.setValue(series.reference_q)

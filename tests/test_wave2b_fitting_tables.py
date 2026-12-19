@@ -3,6 +3,8 @@ for a model of one particle and the Fit step's intro (fitting-13)."""
 
 from __future__ import annotations
 
+import time
+
 from tests.test_fit_series import _loaded, _open_series
 from PyQt5.QtCore import QEvent, Qt
 from PyQt5.QtGui import QKeyEvent
@@ -95,6 +97,11 @@ def test_the_series_table_copies_and_its_headers_are_short_with_the_full_name_on
     header = [table.horizontalHeaderItem(column).text() for column in range(table.columnCount())]
     assert header[:4] == ["#", "χ²ᵣ", "Scale", "R (nm)"]
     assert table.horizontalHeaderItem(3).toolTip() == "1·Sphere R (nm)"
+    end = time.monotonic() + 30.0  # (the last rows arrive by queued signals after the run ends)
+    while table.rowCount() < 5 and time.monotonic() < end:
+        QApplication.processEvents()
+        time.sleep(0.01)
+    table.selectAll()  # (a row the fit left selected would be copied alone)
     text = _ctrl_c(table)
     assert text.splitlines()[0].split("\t")[:4] == header[:4] and len(text.splitlines()) == 6
     path = series.save_table(str(tmp_path / "series.csv"))

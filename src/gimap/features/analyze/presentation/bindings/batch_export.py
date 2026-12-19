@@ -40,6 +40,7 @@ from ...application import (
     FIT_ORIENTATION,
     FIT_WINDOW,
     GISAXS,
+    GIWAXS,
     SCALE_SCREEN,
     BatchChoices,
     batch_cost,
@@ -52,6 +53,7 @@ from ...application import (
     module_files,
     parts_missing,
     peak_targets,
+    reference_on_frame,
     source_name,
 )
 from ...application.batch_geometry import folder_calibrations, needs_folder_angles
@@ -119,6 +121,29 @@ class BatchExportMixin(SettingsImportMixin):
             show_toast(self, tr(ORIENTATION_FIRST), level="warning")
             return
         self.batch_export_dialog(frames=frames, fit=FIT_ORIENTATION)
+
+    def window_batch_dialog(self, setup, frames: Optional[tuple[int, int]] = None) -> None:
+        """Batch Export with Fitting ▸ Peaks in a window chosen and ``setup`` (a ``WindowSetup``: Series ▸ Fit Peak…)
+        as its window."""
+        earlier, started = self.view_model.peak_window_setup, getattr(self, "_batch_run", None)
+        self.view_model.peak_window_setup = setup
+        self.batch_export_dialog(frames=frames, fit=FIT_WINDOW)
+        if getattr(self, "_batch_run", None) is started:  # (cancelled: a window set up before stays)
+            self.view_model.peak_window_setup = earlier
+
+    @staticmethod
+    def _batch_reference_check(analysis):
+        """In-situ corrections: whether the GIWAXS frame on screen has the reference peak, and its peaks (found
+        once: they do not depend on the q typed)."""
+        if getattr(analysis, "kind", None) != GIWAXS:
+            return None
+        frame_peaks: list = []
+
+        def check(target: float, half: float):
+            found, peaks = reference_on_frame(analysis, target, half, peaks=frame_peaks[0] if frame_peaks else None)
+            frame_peaks[:] = [peaks]
+            return found, peaks
+        return check
 
     def _batch_export_dialog(self, *, for_fitting: bool, then, resume, frames, fit=None) -> None:
         model = self.view_model
@@ -189,6 +214,7 @@ class BatchExportMixin(SettingsImportMixin):
             cut_text=self._batch_cut_text if said is not None and self._batch_cut_text() else None,
             pin_cuts=None if pinned is None else bool(pinned), set_pin_cuts=set_pin,
             window_text=window_setup_text(model.peak_window_setup),
+            reference_check=self._batch_reference_check(analysis),
             orientation_text=orientation_setup_text(orientation),
             cost=self._batch_cost, beside=beside, carried=carried,
             reading=self._batch_rereading(analysis),  # the sum switched off: the frame on screen is read again

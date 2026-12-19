@@ -152,12 +152,16 @@ def test_series_corrections_align_the_distance_and_normalise_to_the_peak(tmp_pat
 
     analysis, info = CorrectSeriesFrame(analyze)(request, series)
 
-    assert info["aligned_distance_m"] == pytest.approx(0.06, rel=5e-3)
+    # The reference peak is fitted (a Gaussian on a line), not taken from the highest bin: the distance is found to a
+    # small part of a bin, and the height above the background is set to the target.
+    assert info["aligned_distance_m"] == pytest.approx(0.06, rel=1e-4)
+    assert info["reference_peak_q"] == pytest.approx(q_ref, abs=1e-4)
+    assert info["reference_peak_q_found"] == pytest.approx(q_ref * 0.06 / 0.0618, rel=0.02)
+    from src.gimap.features.analyze.domain import fit_reference_peak
     radial = analysis.reduction.curve("radial")
-    peak = int(np.argmax(radial.intensity))
-    assert radial.x[peak] == pytest.approx(q_ref, abs=0.02)
-    assert radial.intensity[peak] == pytest.approx(1.0, rel=1e-6)
-    assert info["normalization_factor"] == pytest.approx(1.0 / 401.0, rel=0.05)
+    after = fit_reference_peak(radial.x, radial.intensity, q_ref, 0.25, radial.sigma)
+    assert after.height == pytest.approx(1.0, rel=1e-3)
+    assert info["normalization_factor"] == pytest.approx(1.0 / 400.0, rel=0.02)
     # A later frame reuses the first frame's factor unless per_frame is chosen.
     again, info_again = CorrectSeriesFrame(analyze)(request, series, factor=0.5)
     assert info_again["normalization_factor"] == 0.5

@@ -18,13 +18,15 @@ from PyQt5.QtWidgets import QDialog, QDialogButtonBox
 from src.gimap.app.presentation.i18n import apply_to, current_language, language_changed, tr, trf
 
 from ...application import PeakTrack, track_peak
+from ...application.peak_window import WindowSetup
 from ...application.series_stages import STAGES_LEAST_FRAMES
 from ...domain.series_map import rows_without_peak, saturated_rows
 from ...domain.spacing_change import spacing, spacing_change
 from ..series_texts import (
-    FRAME_NAME, PEAK_LABELS, PEAK_MISSED, PEAK_NAMES, PEAK_WINDOW_DEFAULT, READOUT, SATURATED_TRACE,
-    SATURATED_TRACE_ONE, SPACING_KINDS, SPACING_NEEDS_Q, STRAIN_REFERENCE, frame_runs, TRACE_INTENSITY, TRACE_NEAREST,
-    TRACE_NO_POINT, TRACE_PEAK, TRACE_PEAK_LATE, TRACE_WORDS, frame_title, grazing_note, row_fact, sum_note,
+    FIRST_PEAK_KINDS, FRAME_NAME, PEAK_LABELS, PEAK_MISSED, PEAK_NAMES, PEAK_WINDOW_DEFAULT, PEAK_WINDOW_FIRST, READOUT,
+    SATURATED_TRACE, SATURATED_TRACE_ONE, SPACING_ALIGNED, SPACING_KINDS, SPACING_NEEDS_Q, STRAIN_REFERENCE, frame_runs,
+    TRACE_INTENSITY, TRACE_NEAREST, TRACE_NO_POINT, TRACE_PEAK, TRACE_PEAK_FIRST, TRACE_PEAK_LATE, TRACE_WORDS,
+    frame_title, grazing_note, row_fact, sum_note,
 )
 from ..views.series_view import CHANGE_EMPTY, CHANGE_FEW, PeakWindowView
 from .series_display import nice_step
@@ -110,7 +112,22 @@ class SeriesPickMixin:
         self.series_frame_spin.valueChanged.connect(lambda row: self._series_pick_row(row + 0.5, by_hand=True))
         view.set_readout(self._series_readout)
         self.series_peak_window_button.clicked.connect(self._edit_peak_window)
+        self.series_fit_peak_button.clicked.connect(self._series_fit_peak)
         self.series_trace_combo.currentIndexChanged.connect(self._series_trace_kind_changed)
+
+    def _series_fit_peak(self) -> None:
+        """Batch Export with Fitting ▸ Peaks in a window: the cyan window of the map, its peak started where the first
+        frame with a peak has it — the fitted position, d and Δd/d₀ with errors the centroids cannot give."""
+        series, track = self._series_map, getattr(self, "_series_track", None)
+        if series is None or not hasattr(self, "_series_q"):
+            return
+        low, high = (float(value) for value in self._series_q)
+        found = self._series_peak_position(series, track) if track is not None else np.zeros(0)
+        found = found[np.isfinite(found)]
+        seed = float(found[0]) if found.size else 0.5 * (low + high)
+        setup = WindowSetup(window=(low, high), seeds=(seed,), curve=self._series_key or "radial",
+                            curve_title=getattr(self, "_series_curve_title", "") or "")
+        self.window_batch_dialog(setup, frames=self._series_batch_range())
 
     # -- a frame ---------------------------------------------------------------------------------------
 
@@ -236,7 +253,22 @@ class SeriesPickMixin:
         self._series_redraw_trace()
 
     def _series_trace_kind_changed(self, _index=None) -> None:
+        """Another trace: a window the person set stays; the default one moves to where this trace looks
+        (``_series_default_q``)."""
+        if self._series_map is not None and not getattr(self, "_series_q_chosen", False):
+            window = self._series_default_q(self._series_map)
+            if window != getattr(self, "_series_q", None):
+                self._series_pick_q(*window, chosen=False)
+                return
         self._series_redraw_trace()  # (the default peak window is said under the trace)
+
+    def _series_default_q(self, series) -> tuple[float, float]:
+        """The default x window: on the strongest peak of the first frames for a trace of its position, d, Δd/d₀ or
+        width (``_series_q_early``: it was there); else, and when the first frames have none, where the last frames
+        change most."""
+        early = series.early_peak_window() if (self.series_trace_combo.currentData() or "") in FIRST_PEAK_KINDS else None
+        self._series_q_early = early is not None
+        return early or series.default_window()
 
     def _series_window(self) -> tuple[np.ndarray, str]:
         """``SeriesMap.trace_columns`` of the x window: ``none`` when nothing was measured in it."""
@@ -267,12 +299,30 @@ class SeriesPickMixin:
             return kind, series.trace(0.5 * (low + high), 0.5 * (high - low)), words
         track = track_peak(series, low, high)
         self._series_track = track
+        if kind not in FIRST_PEAK_KINDS:  # (area, height: every row, near zero where there is no peak)
+            return kind, dict(track.table())[kind], words
+        position = self._series_peak_position(series, track)
         if kind in SPACING_KINDS:
-            d = spacing(track.position) if along_q(series.x_label) else np.full(series.rows, np.nan)
+            d = spacing(position) if along_q(series.x_label) else np.full(series.rows, np.nan)
             if kind == "spacing":
                 return kind, d, words
             return kind, spacing_change(d).percent, words
-        return kind, dict(track.table())[kind], words
+        if kind == "fwhm":
+            return kind, np.where(np.isfinite(position), track.fwhm, np.nan), words
+        return kind, position, words
+
+    def _series_peak_position(self, series, track) -> np.ndarray:
+        """The centroid of every row, but NaN in the rows the line under the plot names as holding no peak
+        (``rows_without_peak``: said only when other rows clearly hold one) and in frames without beam — a centroid of
+        noise is no position, and Δd/d₀ is taken against the first row that has one. (Area and height keep every row:
+        near zero where there is no peak, which shows when it appears.)"""
+        position = np.array(track.position, dtype=float, copy=True)
+        stages = getattr(self, "_series_stages", None)
+        dim = ({frame.row for frame in stages.odd if getattr(frame, "dim", None) is not None}
+               if stages is not None and stages.rows == series.rows else set())
+        position[list(rows_without_peak(series, track, skip=dim))] = np.nan
+        position[sorted(row for row in dim if 0 <= row < position.size)] = np.nan  # (no beam: no position)
+        return position
 
     def _peak_empty_text(self, track):
         if self._series_window()[1] == "none":
@@ -300,8 +350,10 @@ class SeriesPickMixin:
         centre, half = 0.5 * (low + high), 0.5 * (high - low)
         kind = self.series_trace_combo.currentData() or "intensity"
         self.series_peak_window_button.setVisible(kind in PEAK_NAMES or kind == "intensity")  # (the x window's traces)
+        self.series_fit_peak_button.setVisible(kind in PEAK_NAMES and along_q(series.x_label))  # (a window in Å⁻¹)
         default = kind in PEAK_NAMES and not getattr(self, "_series_q_chosen", False)
-        lines = [tr(PEAK_WINDOW_DEFAULT)] if default else []
+        early = kind in FIRST_PEAK_KINDS and getattr(self, "_series_q_early", False)
+        lines = [tr(PEAK_WINDOW_FIRST if early else PEAK_WINDOW_DEFAULT)] if default else []
         saturated = saturated_rows(series, low, high) if kind in PEAK_NAMES or kind == "intensity" else []
         if saturated:
             numbers = series.numbers
@@ -345,7 +397,9 @@ class SeriesPickMixin:
             self.series_trace_plot.set_labels(frame_axis, "Intensity")
             legend = f"{centre:.4g}"
         else:
-            template = TRACE_PEAK if getattr(self, "_series_q_chosen", False) else TRACE_PEAK_LATE
+            template = (TRACE_PEAK if getattr(self, "_series_q_chosen", False)
+                        else TRACE_PEAK_FIRST if kind in FIRST_PEAK_KINDS and getattr(self, "_series_q_early", False)
+                        else TRACE_PEAK_LATE)
             title = trf(template, low=f"{low:.4g}", high=f"{high:.4g}", n=int(np.isfinite(values).sum()),
                         total=series.rows)
             self.series_trace_plot.set_title(title)
@@ -390,9 +444,12 @@ class SeriesPickMixin:
         """Under a trace of d: Δd/d₀'s reference, and what else moves a peak at grazing incidence."""
         lines = []
         if self.series_trace_combo.currentData() == "strain":
-            change = spacing_change(spacing(self._series_track.position))
+            change = spacing_change(spacing(self._series_peak_position(series, self._series_track)))
             if change.reference >= 0:
                 lines.append(trf(STRAIN_REFERENCE, frame=series.numbers[change.reference], d0=f"{change.d0:.5g}"))
+        correction = getattr(getattr(self, "_series_run", None), "series", None)
+        if correction is not None and getattr(correction, "align_distance", False):  # (the height: corrected)
+            return lines + [trf(SPACING_ALIGNED, q=f"{correction.reference_q:.4f}")]
         caveat = grazing_note(series.facts, distance_now(self))
         return lines + [caveat] if caveat else lines
 
@@ -407,7 +464,7 @@ class SeriesPickMixin:
             return
         numbers = series.numbers
         note = trf(PEAK_MISSED, frames=frame_runs(numbers[row] for row in missed))
-        shown = [note, *(line for line in lines if line != tr(PEAK_WINDOW_DEFAULT))]
+        shown = [note, *(line for line in lines if line not in (tr(PEAK_WINDOW_DEFAULT), tr(PEAK_WINDOW_FIRST)))]
         self.series_trace_hint.setText("\n".join(shown))
         self.series_trace_hint.setVisible(True)
 

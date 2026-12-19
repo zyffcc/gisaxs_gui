@@ -183,6 +183,35 @@ class SeriesMap:
         low, high = max(0, index - half), min(x.size - 1, index + half)
         return float(x[low]), float(x[high])
 
+    def first_peak_window(self, points: int = 11) -> tuple[float, float]:
+        """``early_peak_window``, or ``default_window`` when there is none."""
+        return self.early_peak_window(points) or self.default_window(points)
+
+    def early_peak_window(self, points: int = 11) -> Optional[tuple[float, float]]:
+        """An x window of ``points`` grid points on the strongest peak of the first quarter of the rows (its height
+        above a running median over four windows): the peak a position, d or Δd/d₀ trace is about — Δd/d₀ is taken
+        against the first frame with a peak — where the window of the largest change may hold a peak that appears
+        later. ``None`` when the first rows have no data, or when no row of the first quarter holds a peak in that
+        window (``peak_rows``: an amorphous film or noise first, the crystalline peak later)."""
+        x = np.asarray(self.x, dtype=float)
+        half = max(2, points // 2)
+        if x.size < 2 * half + 1:
+            return None
+        quarter = max(1, self.rows // 4)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out
+            early = np.nanmean(self.image[:quarter].astype(float), axis=0)
+            reach = 4 * half
+            background = np.array([np.nanmedian(early[max(0, i - reach):i + reach + 1]) for i in range(x.size)])
+        above = early - background
+        inside = np.isfinite(above)
+        inside[:half] = inside[-half:] = False  # a peak with background on both sides, as in ``default_window``
+        if not inside.any():
+            return None
+        index = int(np.flatnonzero(inside)[np.argmax(above[inside])])
+        window = float(x[index - half]), float(x[index + half])
+        return window if peak_rows(self, track_peak(self, *window))[:quarter].any() else None
+
     def trace_columns(self, x_value: float, half_width: Optional[float] = None) -> tuple[np.ndarray, str]:
         """``(columns, how)``: the columns a trace over ``x_value ± half_width`` (default: one grid step) averages.
         ``how`` is ``window`` (the points inside it), ``nearest`` (a window narrower than the points around it,
@@ -300,45 +329,78 @@ PEAK_STANDS = 5.0
 noise of the window's columns along the frames."""
 
 
-def rows_without_peak(series: SeriesMap, track: PeakTrack, skip=()) -> tuple[int, ...]:
-    """The rows whose window holds no peak, said only when the window holds one in other rows.
+def _column_noise(image: np.ndarray) -> np.ndarray:
+    """Per column, the noise along the rows: 1.4826 · median |second difference| / √6 (a steady trend cancels)."""
+    image = np.asarray(image, dtype=float)
+    if image.shape[0] < 3 or image.shape[1] == 0:
+        return np.zeros(image.shape[1])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # (a column without values)
+        return 1.4826 * np.nanmedian(np.abs(np.diff(image, n=2, axis=0)), axis=0) / math.sqrt(6.0)
 
-    A row holds a peak when its largest value above the straight background (``track_peak``) lies inside the
-    window, not among the ``edge`` points at either end that the background is drawn through (a peak beyond the
-    window shows only its tail there), and is at least ``PEAK_STANDS`` times the noise. The noise is that of the
-    window's columns along the frames: 1.4826 · median |second difference| / √6 per column, the median of the
-    columns (a peak that moves slowly or jumps once leaves it as it is). Rows with fewer than ``MIN_POINTS`` values in
-    the window, and the rows of ``skip`` (frames without beam), are not counted. Said when at least max(3, 10 %) of
-    the rows counted hold a peak and at least max(2, 10 %) do not; else ``()``.
-    """
+
+def _median_noise(columns: np.ndarray) -> float:
+    columns = np.asarray(columns, dtype=float)
+    columns = columns[np.isfinite(columns) & (columns > 0)]
+    return float(np.median(columns)) if columns.size else math.inf
+
+
+def peak_rows(series: SeriesMap, track: PeakTrack) -> np.ndarray:
+    """Per row, whether its window holds a peak: its largest value above the straight background (``track_peak``)
+    lies inside the window, not among the ``edge`` points at either end that the background is drawn through (a peak
+    beyond the window shows only its tail there), and is at least ``PEAK_STANDS`` times the noise.
+
+    The noise of a column is 1.4826 · median |second difference along the frames| / √6 (a steady trend cancels; a
+    peak that moves slowly or jumps once leaves it as it is). The noise used is the smallest of three medians of it:
+    over the window's columns, over its ``edge`` columns at each end, and over the columns beside the window (within
+    3 window widths). A peak that grows or falls steeply (an αi scan through the Yoneda band, a fast crystallisation)
+    changes faster than a straight line along the frames and raises the noise of its own columns; the smallest
+    leaves a row without a peak shown rather than a real one hidden.
+
+    Rows with fewer than ``MIN_POINTS`` values in the window hold none; with fewer than 3 rows, or no noise to
+    measure, every row that has the points holds one (nothing to compare with). The centroid of a row without a peak
+    is the centroid of noise: a position, d or Δd/d₀ trace leaves it out."""
     low, high = track.window
     window = (series.x >= low) & (series.x <= high)
     x = series.x[window]
-    if x.size < PeakTrack.MIN_POINTS or series.rows < 3:
-        return ()
+    enough = np.asarray(track.valid_points) >= PeakTrack.MIN_POINTS
+    if x.size < PeakTrack.MIN_POINTS:
+        return np.zeros(series.rows, dtype=bool)
     image = np.asarray(series.image[:, window], dtype=float)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)  # (a column without values)
-        columns = 1.4826 * np.nanmedian(np.abs(np.diff(image, n=2, axis=0)), axis=0) / math.sqrt(6.0)
+    if series.rows < 3:
+        return enough
+    columns = _column_noise(image)
+    edge = track.edge_points
     usual = columns[np.isfinite(columns) & (columns > 0)]
     if not usual.size:
-        return ()
-    least = PEAK_STANDS * float(np.median(usual))
-    skipped = {int(row) for row in skip}
-    edge = track.edge_points
-    found, missed = 0, []
-    for row in range(series.rows):
-        if row in skipped or track.valid_points[row] < PeakTrack.MIN_POINTS:
-            continue
+        return enough
+    sides = np.concatenate([columns[:edge], columns[-edge:]])
+    around = _column_noise(series.image[:, (np.abs(series.x - 0.5 * (low + high)) <= 3.5 * (high - low)) & ~window])
+    least = PEAK_STANDS * min(_median_noise(usual), _median_noise(sides), _median_noise(around))
+    holds = np.zeros(series.rows, dtype=bool)
+    for row in np.flatnonzero(enough):
         finite = np.isfinite(image[row])
         net = _above_line(x[finite], image[row][finite], edge)
         top = int(np.argmax(net))
-        if edge <= top < net.size - edge and net[top] >= least:
-            found += 1
-        else:
-            missed.append(row)
-    counted = found + len(missed)
-    return tuple(missed) if found >= max(3, 0.1 * counted) and len(missed) >= max(2, 0.1 * counted) else ()
+        holds[row] = bool(edge <= top < net.size - edge and net[top] >= least)
+    return holds
+
+
+def rows_without_peak(series: SeriesMap, track: PeakTrack, skip=()) -> tuple[int, ...]:
+    """The rows whose window holds no peak (``peak_rows``), said only when the window holds one in other rows: when
+    at least max(3, 10 %) of the rows counted hold a peak and at least max(2, 10 %) do not; else ``()``. Rows with
+    fewer than ``MIN_POINTS`` values in the window, and the rows of ``skip`` (frames without beam), are not counted.
+    """
+    if series.rows < 3:
+        return ()
+    holds = peak_rows(series, track)
+    skipped = {int(row) for row in skip}
+    counted = [row for row in range(series.rows)
+               if row not in skipped and track.valid_points[row] >= PeakTrack.MIN_POINTS]
+    found = sum(1 for row in counted if holds[row])
+    missed = [row for row in counted if not holds[row]]
+    total = len(counted)
+    return tuple(missed) if found >= max(3, 0.1 * total) and len(missed) >= max(2, 0.1 * total) else ()
 
 
 def _sorted(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -577,5 +639,5 @@ __all__ = [
     "DISPLAY_COLUMNS", "DisplayColumns", "MOMENT_WIDTH", "PeakTrack", "RowFacts", "SeriesMap", "VIEWS", "VIEW_BOTH",
     "VIEW_FOLDED", "VIEW_MEAN", "VIEW_NEGATIVE", "VIEW_POSITIVE", "display_columns", "display_grid", "display_rows",
     "fold_signed", "folded_label", "halves_of", "has_both_signs", "same_points", "series_map", "stack_curves",
-    "stack_growing", "stack_rows", "rows_without_peak", "track_peak",
+    "stack_growing", "stack_rows", "peak_rows", "rows_without_peak", "track_peak",
 ]

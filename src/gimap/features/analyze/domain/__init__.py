@@ -47,6 +47,7 @@ from .corrections import (
 from .series import (
     SeriesCorrection,
     aligned_distance,
+    fit_reference_peak,
     locate_reference_peak,
     normalization_factor,
 )
@@ -153,6 +154,7 @@ __all__ = [
     "Sector",
     "SeriesCorrection",
     "aligned_distance",
+    "fit_reference_peak",
     "locate_reference_peak",
     "normalization_factor",
     "X_AXIS_Q",

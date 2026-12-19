@@ -163,8 +163,9 @@ PEAK_WINDOW_ZH = {
     "Peaks in a window": "窗口内的峰",
     "The peaks (and the amorphous halo) set in Curves ▸ Fit Peaks in a Window, fitted in every frame: Xc and the "
     "peaks against frame": "在“曲线 ▸ 窗口内拟合峰”中设定的峰（及非晶峰），逐帧拟合：得到 Xc 和各峰随帧的变化",
-    "Set it up first: Curves ▸ Fit Peaks in a Window…, then Use in Batch Export":
-        "请先设定：曲线 ▸ 窗口内拟合峰…，然后点“用于批量导出”",
+    "Set it up first: Fit Peak… beside a peak trace of the Series tab, or Curves ▸ Fit Peaks in a Window…, then Use in "
+    "Batch Export":
+        "请先设定：序列页峰曲线旁的“拟合峰…”，或 曲线 ▸ 窗口内拟合峰…，然后点“用于批量导出”",
     "Set up the window first: Curves ▸ Fit Peaks in a Window…, then Use in Batch Export.":
         "请先设定窗口：曲线 ▸ 窗口内拟合峰…，然后点“用于批量导出”。",
     "Window: {setup} (change it in Fit Peaks in a Window…)": "窗口：{setup}（在“窗口内拟合峰…”中修改）",

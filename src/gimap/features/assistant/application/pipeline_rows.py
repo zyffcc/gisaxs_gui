@@ -41,6 +41,8 @@ def peak_rows(results) -> list[dict]:
             "size_is_lower_bound": None if size is None else size.lower_bound,
             "size_note": None if size is None else size.reason,
         }
+        if getattr(peak, "joint_with", ()):  # fitted together with these neighbours (radial_peaks._fit_neighbours_together)
+            row["fitted_with"] = [float(q) for q in peak.joint_with]
         pixels = min(results.peak_pixels, key=lambda item: abs(item["q"] - peak.q), default=None)
         if pixels is not None and abs(pixels["q"] - peak.q) <= 0.5 * peak.fwhm:
             row.update({key: pixels.get(key) for key in ("ring_coverage", "low_ring_coverage", "gap_edge",
@@ -55,17 +57,26 @@ def peak_rows(results) -> list[dict]:
     return rows
 
 
+JOINT_MODEL = "Gaussians of neighbouring peaks fitted together on one local linear background"
+
+
 def peak_fit(search, peak) -> Optional[dict]:
     """How one peak was fitted and the points it was fitted to (the Results' fit details; not for the AI)."""
     if not peak.window or search.data_y.size == 0:
         return None
     low, high = peak.window
     inside = (search.baseline_x >= low) & (search.baseline_x <= high)
+    # A peak fitted with its neighbours: their Gaussians are part of the model drawn over its window.
+    neighbours = [{"q": other.q, "height": other.height, "fwhm": other.fwhm}
+                  for other in search.peaks if other is not peak and other.q in getattr(peak, "joint_with", ())]
     record = clean({
-        "model": "Gaussian on a local linear background", "window": [low, high], "points": int(inside.sum()),
+        "model": JOINT_MODEL if neighbours else "Gaussian on a local linear background",
+        "window": [low, high], "points": int(inside.sum()),
         "height": peak.height, "background": peak.background, "slope": peak.slope, "area": peak.area,
         "q_err": peak.q_err, "d_err_A": peak.d_err, "fwhm_err": peak.fwhm_err, "reduced_chi2": peak.reduced_chi2,
     }, digits=FULL)
+    if neighbours:
+        record["neighbours"] = clean(neighbours, digits=FULL)
     record.update(x=search.baseline_x[inside].tolist(), y=search.data_y[inside].tolist(),
                   sigma=search.data_sigma[inside].tolist())
     return record

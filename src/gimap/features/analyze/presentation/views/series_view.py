@@ -381,7 +381,7 @@ class SeriesView(SeriesFitView):
             "In the x window of the vertical band, for every frame: the mean intensity, or the peak found there "
             "above a straight background — its centroid, its moment width (2.355 × the standard deviation inside "
             "the window: the FWHM of a Gaussian peak, larger for a wider window), its area and its height. "
-            "These carry no uncertainty; a fitted position and FWHM with their errors: Batch Export ▸ Fit ▸ Peaks. "
+            "These carry no uncertainty; a fitted position and FWHM with their errors: Fit Peak…. "
             "Ratio of two peak areas: the area in the cyan window over the one in the pink window B, with its error "
             "from the noise of each frame (frames at several incidence angles: which peak lies nearer the surface)."
         )
@@ -391,12 +391,20 @@ class SeriesView(SeriesFitView):
         self.series_peak_window_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)  # whole, in any language
         self.series_peak_window_button.hide()
         self.series_trace_plot.header_layout.insertWidget(1, self.series_peak_window_button)
+        self.series_fit_peak_button = QPushButton("Fit Peak…", parent)
+        self.series_fit_peak_button.setObjectName("analyzeSeriesFitPeak")
+        self.series_fit_peak_button.setToolTip(
+            "The peak in the cyan window fitted in every frame (Batch Export ▸ Fitting ▸ Peaks in a window): its "
+            "position, d, Δd/d₀ and FWHM with their errors")
+        self.series_fit_peak_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.series_fit_peak_button.hide()
+        self.series_trace_plot.header_layout.insertWidget(2, self.series_fit_peak_button)
         self.series_window_b_button = QPushButton("Window B…", parent)
         self.series_window_b_button.setObjectName("analyzeSeriesWindowB")
         self.series_window_b_button.setToolTip("Set both edges of window B, the pink band on the map")
         self.series_window_b_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.series_window_b_button.hide()
-        self.series_trace_plot.header_layout.insertWidget(2, self.series_window_b_button)
+        self.series_trace_plot.header_layout.insertWidget(3, self.series_window_b_button)
         # Both curves use the full width, including after Wide or a window resize.
         self.series_plots = StackedPlots(self.series_profile_plot, self.series_trace_plot, parent,
                                        least_height=SERIES_PLOTS_HEIGHT)

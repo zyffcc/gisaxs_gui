@@ -409,7 +409,12 @@ def test_the_dragged_marker_and_the_fields_agree_with_the_axes(window) -> None:
         under_mouse = dialog.axes.transData.inverted().transform(target)
         assert (dialog.manual_x.value(), dialog.manual_y.value()) == pytest.approx(tuple(under_mouse), abs=1e-3)
         assert dialog.manual_x.value() == pytest.approx(shown[0] + 40.0, abs=1e-3)
-        _settle(app, 0.2)
+
+        def redrawn() -> bool:  # (the overlay is redrawn by a timer: a slow computer needs longer than its 80 ms)
+            lines = dialog.axes.lines
+            return len(lines) == 2 and lines[0].get_xdata()[0] == pytest.approx(dialog.manual_x.value())
+
+        _wait(app, redrawn, 5.0)
         vertical, horizontal = dialog.axes.lines
         assert vertical.get_xdata()[0] == pytest.approx(dialog.manual_x.value())
         assert horizontal.get_ydata()[0] == pytest.approx(dialog.manual_y.value())

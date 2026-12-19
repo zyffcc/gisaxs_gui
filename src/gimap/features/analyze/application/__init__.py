@@ -176,7 +176,7 @@ from .ports import (
     source_name,
     source_stem,
 )
-from .series import CorrectSeriesFrame
+from .series import CorrectSeriesFrame, reference_on_frame
 from . import gisaxs_cuts as gisaxs_cut_tools  # the person's GISAXS cuts: units, outlines, the set-up they were made on
 from .settings_file import SETTINGS_FORMAT, AnalyzeSettings, settings_from_record, settings_record
 from .series_map import SERIES_TITLE, RowLabel, build_series_map, export_series_map, export_series_track, row_label, series_row
@@ -388,6 +388,7 @@ __all__ = [
     "CENTER_PROFILE",
     "CENTER_SESSION",
     "CorrectSeriesFrame",
+    "reference_on_frame",
     "Corrections",
     "Normalisation",
     "FrameRef",

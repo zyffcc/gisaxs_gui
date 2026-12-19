@@ -22,6 +22,7 @@ from PyQt5.QtWidgets import QFileDialog, QInputDialog
 from src.gimap.app.presentation.components.toast import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 
+from ...application.series_monitor import axis_column
 from ...application.series_quantity import (
     FRAME, RowQuantity, SeveralScans, is_scan_file, read_quantity_log, row_quantity, scan_file_beside,
 )
@@ -78,7 +79,11 @@ class SeriesLogMixin:
         self._series_say_log()
 
     def choose_series_log(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, tr("Logged Quantity of the Run"), self._last_folder, tr(LOG_FILTER))
+        """Opens in the frames' folder (a scan file beside them chosen), where a beamline writes the run's log."""
+        files = self.view_model.state.files
+        beside = self._series_scan_beside()
+        start = str(beside) if beside is not None else str(Path(str(files[0])).parent) if files else self._last_folder
+        path, _ = QFileDialog.getOpenFileName(self, tr("Logged Quantity of the Run"), start, tr(LOG_FILTER))
         if path:
             self.load_series_log(Path(path))
 
@@ -110,8 +115,9 @@ class SeriesLogMixin:
             self.load_series_log(path)
 
     def load_series_log(self, path: Path, scan: Optional[int] = None) -> bool:
-        """The quantities of ``path`` as choices of the frame axis; the first of them chosen. A SPEC file of several
-        scans asks which one (``scan``: that one)."""
+        """The quantities of ``path`` as choices of the frame axis, the one ``axis_column`` names chosen (none: the
+        axis stays as it was, and the note says to choose). A SPEC file of several scans asks which one (``scan``:
+        that one)."""
         try:
             try:
                 log = read_quantity_log(Path(path), scan)
@@ -131,7 +137,9 @@ class SeriesLogMixin:
         with QSignalBlocker(combo):
             for name in log.names():
                 combo.addItem(name, f"{LOG_PREFIX}{name}")
-            combo.setCurrentIndex(combo.findData(f"{LOG_PREFIX}{log.names()[0]}"))
+            chosen = axis_column(log)
+            if chosen is not None:
+                combo.setCurrentIndex(combo.findData(f"{LOG_PREFIX}{chosen}"))
         self.series_log_clear_button.show()
         self.series_log_offset_row.setVisible(log.clock != FRAME)
         self._series_axis_chosen()

@@ -375,6 +375,10 @@ class BatchExportView:
         details.addWidget(self.fit_file_label, 7, 0, 1, 2)
         details.setColumnStretch(1, 1)
         fitting.addWidget(self.fit_details, 1, 0, 1, 2)
+        self.fit_unavailable_label = _muted("", self.fit_group)  # what a greyed choice needs first (no tooltip shows)
+        self.fit_unavailable_label.setObjectName("batchFitUnavailable")
+        self.fit_unavailable_label.hide()
+        fitting.addWidget(self.fit_unavailable_label, 2, 0, 1, 2)
         body_layout.addWidget(self.fit_group)
         # in-situ corrections, folded away
         self.series_toggle = QToolButton(body)
@@ -403,6 +407,11 @@ class BatchExportView:
         grid.addWidget(QLabel("Search ±", self.series_box), 0, 2)
         grid.addWidget(self.half_width_spin, 0, 3)
         box.addLayout(grid)
+        self.reference_note = _muted("", self.series_box)  # whether the frame on screen has the peak there
+        self.reference_note.setObjectName("batchReferenceNote")
+        self.reference_note.setTextFormat(Qt.RichText)
+        self.reference_note.hide()
+        box.addWidget(self.reference_note)
         self.align_check = QCheckBox("Align the detector distance so the peak sits at this q", self.series_box)
         self.normalize_check = QCheckBox("Normalise the intensity to the peak height", self.series_box)
         box.addWidget(self.align_check)

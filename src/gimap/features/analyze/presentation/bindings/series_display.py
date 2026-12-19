@@ -36,8 +36,8 @@ from ...application.series_map import clock_note
 from ..batch_texts import geometry_notice
 from ..frame_axis import MAJOR_TICKS, MINOR_ROWS, frame_ticks, nice_step
 from ..series_texts import (
-    AXIS_LABELS, HOW_TO, HOW_TO_SUMS, MAP_TIME, MAP_WAITING, NO_TIME, STALE_CURVE, STALE_SETTINGS, cut_sentence,
-    map_group, map_words, sum_note,
+    AXIS_LABELS, HOW_TO, HOW_TO_SUMS, MAP_ALIGNED, MAP_NORMALISED, MAP_TIME, MAP_WAITING, NO_TIME, STALE_CURVE,
+    STALE_SETTINGS, cut_sentence, map_group, map_words, sum_note,
 )
 from ..views.series_view import VIEW_TIPS
 from .series_later import made_here
@@ -204,8 +204,8 @@ class SeriesDisplayMixin:
             if low < high:
                 self._series_q, keep = (low, high), True
         self._series_q_axis = series.x_label
-        if not keep or not hasattr(self, "_series_q"):  # where the series changes most
-            self._series_pick_q(*series.default_window(), chosen=False)
+        if not keep or not hasattr(self, "_series_q"):  # where the series changes most, or its first peak
+            self._series_pick_q(*self._series_default_q(series), chosen=False)
         else:
             self._series_pick_q(*self._series_q, chosen=chosen)
 
@@ -299,6 +299,8 @@ class SeriesDisplayMixin:
         found = self._series_quantity(series)
         if found is not None and self._series_back_and_forth(series):
             words = trf(LOG_BACK_AND_FORTH, column=found.name)
+        elif found is not None:  # the axis is a quantity, not time: what the frames' clock allows is no matter here
+            words = ""
         else:
             words = tr(note or source) if note or source else ""
         named = self._series_name_line(series)
@@ -384,6 +386,11 @@ class SeriesDisplayMixin:
         cut = cut_sentence(built.get("cut_shown"))
         if cut and self._series_cut_matters(built.get("kind"), self._series_key):
             parts.append(cut)
+        correction = getattr(getattr(self, "_series_run", None), "series", None)  # In-situ corrections of the batch
+        if correction is not None and getattr(correction, "align_distance", False):
+            parts.append(trf(MAP_ALIGNED, q=f"{correction.reference_q:.4f}"))
+        if correction is not None and getattr(correction, "normalize", False):
+            parts.append(tr(MAP_NORMALISED))
         if (series.rows > 1 and series.times is None and not getattr(self, "_batch_live", False)
                 and (self._series_time_requested or series.facts[0].timestamp)):
             # An attempted time axis or a clock in the header merits an explanation even with Options closed.
