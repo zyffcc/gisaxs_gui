@@ -89,6 +89,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [7.12 Unit-cell refinement from indexed peaks](#712-unit-cell-refinement-from-indexed-peaks)
   - [7.13 Relative degree of crystallinity of a ring](#713-relative-degree-of-crystallinity-of-a-ring)
   - [7.14 Peaks and an amorphous halo in one window; apparent crystallinity](#714-peaks-and-an-amorphous-halo-in-one-window-apparent-crystallinity)
+  - [7.15 d of one peak along its ring (sin²ψ)](#715-d-of-one-peak-along-its-ring-sin²ψ)
 - [8. GISAXS automatic analysis](#8-gisaxs-automatic-analysis)
   - [8.1 Yoneda band and the cuts](#81-yoneda-band-and-the-cuts)
   - [8.2 Beam-centre column from mirror symmetry](#82-beam-centre-column-from-mirror-symmetry)
@@ -3075,6 +3076,82 @@ Implementation: `src/gimap/features/analyze/domain/peak_window.py` (`fit_window`
 (`broadening_kernel`), `src/gimap/features/analyze/application/peak_pixels.py` (`saturated_bins`),
 `src/gimap/features/analyze/domain/peak_orders.py` (`analyse_orders`),
 `src/gimap/features/analyze/application/peak_window_orders.py` (`order_series`)
+
+### 7.15 d of one peak along its ring (sin²ψ)
+
+**d Along the Ring…** in Fit Peaks in a Window (§7.14), on the full ring I(q) of a GIWAXS frame after Fit, fits one
+peak again in sectors of 10° of signed χ from −90° to 90°. On a GIWAXS frame χ = atan2(q∥, q_z) (§7.6) is the polar
+angle ψ of q from the surface normal: ψ = 0 along the normal, 90° in the plane.
+
+**Sectors.** The pixels inside the window that the full ring uses (valid, above the sample horizon, not filled from the
+mirror side; the same image and error model) are binned on the window's bins, as the full ring is (with the Lorentz
+correction, the sum of the weighted pixels). In each sector the window's peaks and halo are fitted again with (7.51):
+η, the halo's form (the Gaussian's centre and FWHM, or the measured curve) and the footprint's kernel are those of the
+full ring; each peak's centre (within max(2 FWHM, 3 % of q) of the ring's, between the midpoints to its neighbours
+and inside the window), FWHM (0.5 to 2 × the ring's) and area (≥ 0), the halo's amplitude (≥ 0) and the straight
+background are free. Each centre starts where a linear fit of the ring's shapes (amplitudes ≥ 0) fits the sector best
+among 41 positions across its range, so that a centre a FWHM or more from the ring's is still found. A sector is left
+out with fewer than 5 points more than the free values, points over less than 80 % of the window or a gap wider than
+20 % of it, a fit that does not converge, χ²/ν above max(10, 5 × that of the full ring) (a peak that the window's fit
+does not have, or an artefact), the peak's area below 5 × its error (the peak absent there: texture), or its centre
+on a bound. sin²ψ of a sector is the mean of sin²χ over its pixels within FWHM/2 of the ring's peak centre.
+
+**The line.** For a film whose in-plane stress σ is the same in every in-plane direction (σ₁₁ = σ₂₂ = σ, σ₃₃ = 0) and
+an elastically isotropic crystal of Young's modulus E and Poisson's ratio ν, the strain of one reflection is
+
+```text
+(d(ψ) − d₀) / d₀ = (1 + ν)/E · σ sin²ψ − 2ν/E · σ                                            (7.63)
+d(ψ) = d⊥ + (d∥ − d⊥) sin²ψ                                                                    (7.64)
+σ = E/(1 + ν) · (d∥ − d⊥)/d⊥                                    (first order, d₀ ≈ d⊥)          (7.65)
+```
+
+so d is linear in sin²ψ, with d⊥ = d(0) along the surface normal (planes parallel to the substrate) and d∥ = d(90°)
+in the plane; σ > 0 is tensile. (d∥ − d⊥)/d⊥ is not the in-plane strain ε∥ = (d∥ − d₀)/d₀, which needs the unstrained
+d₀.
+GIMaP gives d⊥, d∥ and (d∥ − d⊥)/d⊥ with their errors; σ needs E and ν of the film, which it does not ask for. Sectors
+at +χ and −χ of one |χ| are averaged with equal weights (the error of the mean √(σ₊² + σ₋²)/2), and a straight line
+(7.64) is fitted to the means with weights 1/σ²; the covariance of the intercept a and slope b is scaled by χ²/ν
+when that is above 1, and d⊥ = a, d∥ = a + b, (d∥ − d⊥)/d⊥ = b/a with its error from the covariance.
+
+**The two sides.** A horizontal beam-centre error or a sample roll moves q in opposite directions at +χ and −χ, which
+the mean of the two sides cancels to first order; a stress does not. The weighted mean Δ± of d(+χ)/d(−χ) − 1 over the
+pairs is given; when |Δ±| exceeds 3 errors and max(0.3 |(d∥ − d⊥)/d⊥|, 0.05 %), a note says so and only the |χ|
+measured on both sides enter the line; above 2 % the result is refused (the first-order cancellation no longer
+holds). The note gives the change of Beam centre x that would bring the sides together, −Δ± / (∂Δ±/∂x), with ∂Δ±/∂x
+computed as for the shifts below with the beam centre 1 pixel to the right (a sample roll moves the sides apart too,
+and is not told apart from it). The same error widens the peak of the full ring.
+
+**Not determined** when fewer than 4 directions of |χ| hold the peak, when the sectors used span less than 0.4 in
+sin²ψ (d⊥ and d∥ would be extrapolated), when the line leaves χ²/ν > 4 (d is not linear in sin²ψ: refraction near
+the horizon, a neighbouring peak in some sectors, a stress that differs between in-plane directions, or a ring of
+several reflections), when the two sides differ and fewer than 4 directions are measured on both, or when the
+frame's incidence angle was not entered (the sample horizon and χ then use αi = 0).
+
+**Geometry.** The distance and the wavelength scale every q of one ring alike to first order and cancel in
+(d∥ − d⊥)/d⊥ (they move d⊥ and d∥ by the same fraction). The vertical beam centre does not: 1 pixel moves q by about
+cos χ (most along the normal), as a stress does. For the beam centre 1 pixel lower, and, when q_z is corrected for
+refraction in the film, for αc and for αi each 0.01° higher, the mean change of q over the peak's pixels (within
+FWHM/2 of its centre) of every sector is computed from the geometry, the line is fitted again with the centres
+moved, and the change of (d∥ − d⊥)/d⊥ is given in percentage points. A pixel that falls below the sample horizon in
+the moved geometry is left out of the mean, and a sector without any pixel of the peak there is left out of that
+line. Without the refraction correction (|q| then does not depend on αi), the change for αc at the largest of common
+films at the wavelength (0.25° per Å of λ) is given instead, as the bias of leaving refraction out: refraction
+raises q_z, most near the surface normal, so it makes d⊥ too small and leaves d∥ nearly unchanged. When that change
+exceeds max(0.1 percentage points, half the difference), the answer is the range between the two values, for αc = 0
+and for that αc, until the film's αc is set. The window also warns when 1 pixel of beam centre moves the difference
+by half of it or more, or by twice its error.
+
+A difference between d∥ and d⊥ is a strain when the peak is one family of planes. In a textured film of a crystal
+of low symmetry, reflections of different (hkl) with nearly the same d lie at different ψ, and d then changes with ψ
+without any strain.
+
+Tested on synthetic GIWAXS frames with d = d⊥ (1 + 0.005 sin²ψ): d⊥ and the relative difference within their
+errors, also with the beam centre drawn 1.5 pixels off in x (the note given, the difference unchanged and the
+correction of Beam centre x within 0.3 pixel); on synthetic sector curves for the refusals, a peak absent where a
+neighbouring reflection lies (not taken for it) and a sector with an unfitted peak (left out).
+
+Implementation: `src/gimap/features/analyze/domain/ring_spacing.py` (`fit_sector`, `along_ring`),
+`src/gimap/features/analyze/application/ring_spacing.py` (`ring_spacing`, `beam_x_correction`, `write_ring_spacing`)
 
 ## 8. GISAXS automatic analysis
 

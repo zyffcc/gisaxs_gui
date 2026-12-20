@@ -49,8 +49,8 @@ REFRACTION_WHY_NO_PEAK = ("q_z is not corrected for refraction: for a film criti
                           "barely move.")
 REFRACTION_HINT = ("Give the film's critical angle αc in degrees to correct q_z (typically {low}–{high}° at this "
                    "wavelength, from organic films to lead-halide perovskites; from the film's density in tables such "
-                   "as CXRO, or from the Yoneda band); in Analyze it is under Corrections ▸ Refraction in the film, "
-                   "αc.")
+                   "as CXRO, or from the Yoneda band); in Analyze it is under Mask & corrections ▸ Corrections ▸ "
+                   "Refraction in the film, αc.")
 
 
 SATURATION_ITEM = "saturation"

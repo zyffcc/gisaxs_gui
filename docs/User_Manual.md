@@ -2342,6 +2342,37 @@ so L is too small, and with a halo Xc is too small. Measure that peak again with
 excluding the pixels removes the clipped points but does not restore the peak. A frame without a known full scale
 (a sum, a floating-point frame) is not checked.
 
+**d along the ring (strain of a film).** On the full ring I(q) of a GIWAXS frame, with the incidence angle entered,
+after **Fit**, select a peak in the table (else the strongest is taken) and click **d Along the Ring…**; the **Peak**
+list in the window switches to another peak of the fit. The peak is fitted again in sectors of 10° of χ, and a
+straight line of d against sin²ψ gives the answer on top: d⊥ at ψ = 0 (q along the surface normal: planes parallel to
+the substrate) and d∥ at ψ = 90° (q in the plane) in Å, and how many % larger or smaller d∥ is, with statistical
+errors. Here ψ = |χ| is the angle of q from the surface normal, not the **Sample roll ψ** of Geometry. Without
+**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc** (section 5.2), refraction makes d⊥ too small; when
+that could move the difference by more than half of it, the answer is a range, between the values for αc = 0 and
+for the largest αc of common films at the wavelength, until αc is set (from XRR, or from the film's composition and
+density; then **Fit** again). The plot shows d of every sector against sin²ψ (filled +χ, open −χ, grey when measured
+on one side only) and the line; the line under the plot says what the marks are. When something must be set or
+checked first, an orange line **Before quoting:** under the answer says what (set αc; make sure of Beam centre y to a
+fraction of a pixel; correct Beam centre x). Under it, in percentage points: how far the difference moves for the
+beam centre 1 pixel lower (Beam centre y + 1; the line above names the beam centre in use), and, with αc set, for αc
+and αi 0.01° higher. The distance and the wavelength cancel in the difference. When the two sides of the beam
+disagree (Beam centre x or Sample roll ψ off in Geometry), a note says so (with the sign d(+χ)/d(−χ) − 1), the
+**Before quoting:** line gives the change of Beam centre x that would bring them together, and only directions measured on both sides are used: their mean cancels that error, and
+the plot adds the means as diamonds. The same error widens the full ring's peak: correct the geometry before quoting
+its FWHM or L. **How it was determined** lists the directions used, the sectors left out (texture, the missing
+wedge, the mask, a poor fit) or that none was, the errors and how to read the difference. Not determined, with the
+reason, when the peak shows in fewer than 4 directions, when the directions span less than 0.4 in sin²ψ, when d is
+not linear in sin²ψ, or when the two sides differ by more than 2 %. **Save Table…** writes every sector (χ, sin²ψ,
+q, d, why one was left out) with the line, the geometry and the effects above in `#` lines, and a JSON record.
+
+*What to report:* (d∥ − d⊥)/d⊥ of the reflection (hkl) from a sin²ψ fit over the directions used, with its
+statistical error, the beam-centre uncertainty times its effect per pixel, and the αc used for refraction. It is not
+the in-plane strain ε∥ = (d∥ − d₀)/d₀, which needs the unstrained d₀ (from a bulk reference); with the film's E and
+ν the in-plane stress is σ ≈ E/(1+ν) × (d∥ − d⊥)/d⊥ (positive: tensile). It is a strain when the peak is one family
+of planes. The absolute d⊥ and d∥ carry the error of the distance and the wavelength; the difference does not. The
+method is in [Physics and Methods 7.15](Physics_Manual.md#715-d-of-one-peak-along-its-ring-sin²ψ).
+
 **Save Table…** writes the peaks as CSV with a JSON record beside it (the window, the model, the source).
 **Use in Batch Export** keeps the set-up for **Batch Export ▸ Fitting ▸ Peaks in a window** (section 5.7), which
 fits it in every frame. The model and the formulas are in
@@ -6401,6 +6432,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Analyze ▸ **Save q-Map Data…**, **View Data as CSV…** (also **Analyze ▸ Figures**) | `<stem>_qmap.csv`, `<stem>_cake.csv` | dialog in `gimap_analysis/` | `#` header lines (source, frame, axes) |
 | Analyze ▸ Series ▸ **Export** (**Map as CSV Table…**, **Map as Figure…**, **Stages as Table…**, **Selected Frame's Curve as Figure…** / **as Table…**, **Shown Frames as q Maps…**, **Trace as Figure…** / **Trace as Table…**, **Map and Trace as Figure…**, **Peak Table of Every Frame…**) | `<series>_<curve>[_<halves>]_map.csv`, `…_map.png`, `…_stages.csv`, `…_trace_<value>.csv` and `….png`, `…_map_trace.png`, `…_peaks.csv`, `…_qmaps.png` with `…_qmaps.json`; the frame picked as `<frame>_<curve>[_<halves>].csv` and `.png` (figures also as TIFF, SVG or PDF) | dialog in `gimap_analysis/` | `#` header lines (curve, halves, frames, cut) and a `.json` of the settings next to each table and to the q maps; none for the other figures |
 | Analyze ▸ Series ▸ **Export ▸ Save Results Database…**; Watch ▾ ▸ **Record Every Frame in the Results Database** | `gimap_series.sqlite` (SQLite: every frame's curve as reduced, with its frame, file and time; the skipped files) | dialog in `gimap_analysis/`; while watching, `gimap_analysis/` next to the data | the settings of the map, in the database |
+| Analyze ▸ **Fit Peaks in a Window…** ▸ **Save Table…**; ▸ **d Along the Ring…** ▸ **Save Table…** | `<stem>_peaks.csv`; `<stem>_peak<k>_d_along_ring.csv`; each with a `.json` beside it | dialog in the last export folder, else beside the data | `#` header lines (source, window, model; for d along the ring also the line, the geometry and how far it moves the difference) and the `.json` |
 | Analyze ▸ Series ▸ **Export ▸ Timeline as Table…** | `<series>_<curve>[_<halves>]_timeline.csv` | dialog in `gimap_analysis/` | `#` header lines and a `.json` (method, reference frame, jumps) |
 | Fitting ▸ In-situ series ▸ **Save ▸ Fits as NXcanSAS…** / **Results Database…** | `series_fits.h5` (points fitted and model of every fitted frame); `gimap_series.sqlite` (every frame's fit) | the folder of the curves; a database found there or up to two folders above | each entry holds the frame's record; the database the fit settings |
 | Analyze ▸ **Send to Fitting** | `<stem>_fit_input.dat` (q in Å⁻¹) and `<stem>_fit_input.json`. **Send Both Cuts to Fitting** also writes the vertical cut as `<stem>_fit_input_qz.dat` and `.json`. | The folder Export writes to (`gimap_analysis/` beside the data unless another was chosen), or the writable folder chosen for this session | JSON reduction record and `#` header lines (source, frame, sum, curve and observation) |

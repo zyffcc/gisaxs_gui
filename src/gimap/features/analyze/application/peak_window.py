@@ -109,8 +109,8 @@ class WindowCurve:
 
 REFRACTION_NOTE = ("q is not corrected for refraction in the film: at αi = {angle}° a critical angle up to {critical}° "
                    "(common at this wavelength) can make q_z too large by up to {shift} Å⁻¹, {percent} % of q = {q} Å⁻¹ "
-                   "if this peak lies along the surface normal, and d too small by as much. Set αc under Corrections "
-                   "▸ Refraction in the film, αc.")
+                   "if this peak lies along the surface normal, and d too small by as much. Set the film's αc under "
+                   "Mask & corrections ▸ Corrections ▸ Refraction in the film, αc, then Fit again.")
 REFRACTED = "q_z corrected for refraction in the film (αc = {critical}°)."
 """What a fit says of refraction (English: ``zh_analyze_runtime`` translates them)."""
 

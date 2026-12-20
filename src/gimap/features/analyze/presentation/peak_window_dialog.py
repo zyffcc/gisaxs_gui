@@ -16,11 +16,13 @@ from PyQt5.QtWidgets import QDialog, QFileDialog, QShortcut, QTableWidgetItem
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.components.table_copy import enable_table_copy
 from src.gimap.app.presentation.i18n import language_changed, tr, trf
+from src.gimap.app.presentation.theme import set_role
 from src.gimap.shared.crystallite_size import Footprint
 from src.gimap.shared.numbers import format_number
 from src.gimap.app.presentation.components.curve_plot_parts import CURVE_COLORS
 
 from ..application.peak_pixels import saturated_bins
+from ..domain import GIWAXS
 from ..application.peak_window_footprint import FOOTPRINT_RANGE, NO_INSTRUMENT
 from src.gimap.shared.mesophase_text import IN_PLANE, fill, structure_text
 from ..application.peak_window import (
@@ -56,8 +58,8 @@ from .texts import curve_title, message_text
 from .views.peak_window_view import AREA_COLUMN, REFLECTION_COLUMN, PeakWindowView
 
 PEAKS_NONE = "No peaks yet: Find Peaks, or click the plot."
-PEAKS_LIST = "{count} peaks at q = {values} Å⁻¹"
-ONE_PEAK = "1 peak at q = {values} Å⁻¹"
+PEAKS_LIST = "{count} starting peaks at q = {values} Å⁻¹"
+ONE_PEAK = "1 starting peak at q = {values} Å⁻¹"
 XC_VALUE = "Apparent crystallinity Xc = {value} ({meaning})"
 XC_NONE = "Xc not determined: {reason}"
 NO_HALO = "No halo: add one to get the apparent crystallinity."
@@ -65,7 +67,7 @@ AREA_TIP = ("The integrated intensity of each peak; in brackets, in % of the lar
             "reduced: the corrections of Mask & corrections change them.")
 STRONGEST = "The strongest peak in the window: the largest area."
 DETAILS = "χ²ᵣ = {chi2} · {points} points · {source}"
-ETA = "η = {eta}"
+ETA = "η = {eta} (0: Gaussian, 1: Lorentzian)"
 FOOTPRINT_REMOVED = ("Footprint removed: {length} mm lit at αi = {alpha}°; the FWHM in the table are the peaks' own, "
                      "without the footprint's broadening")
 LOWER_BOUND = ("≥: a lower bound. The width the instrument adds is not removed: give Instrument FWHM (from a standard) "
@@ -175,6 +177,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self.fit_button.clicked.connect(self.fit)
         self.save_button.clicked.connect(self.save_table)
         self.batch_button.clicked.connect(self.use_in_batch)
+        self.ring_button.clicked.connect(self.along_ring)
         self.close_button.clicked.connect(self.close)
         QShortcut(QKeySequence("Ctrl+Return"), self, activated=self.fit)
         self.finished.connect(lambda _: self._page.tasks.cancel(self._key))
@@ -432,6 +435,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self._result = self._with_reflections(result)
         self.save_button.setEnabled(True)
         self.batch_button.setEnabled(True)
+        self.ring_button.setEnabled(self._along_ring_possible())
         self._say(FITTED)
         self._show_result()
         self._draw()
@@ -440,6 +444,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self._result = None
         self.save_button.setEnabled(False)
         self.batch_button.setEnabled(False)
+        self.ring_button.setEnabled(False)
         self.peak_table.setRowCount(0)
         self.peak_table.setColumnHidden(REFLECTION_COLUMN, True)
         self.crystallinity_label.hide()
@@ -502,7 +507,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             self.crystallinity_label.hide()
         elif fit.halo is None:
             self.crystallinity_label.setText(tr(NO_HALO))
-            self.crystallinity_label.setProperty("gimapRole", "muted")
+            set_role(self.crystallinity_label, "muted")
         elif math.isfinite(fit.crystallinity):
             text = trf(XC_VALUE, value=_with_error(fit.crystallinity, fit.crystallinity_err), meaning=tr(XC_MEANING))
             amorphous = no_peak_note(fit)  # every peak below its significance: an upper bound says more
@@ -511,16 +516,16 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             sectors = sector_line(result.texture)  # textured (this Xc follows the texture too), alike, or why not
             self.crystallinity_label.setText(text + (" — " + message_text(amorphous) if amorphous else "")
                                              + ("\n" + message_text(sectors) if sectors else ""))
-            self.crystallinity_label.setProperty("gimapRole", "")
+            set_role(self.crystallinity_label, None)
         else:
             reasons = "; ".join(message_text(part) for part in fit.crystallinity_note.split("; "))
             self.crystallinity_label.setText(trf(XC_NONE, reason=reasons))
-            self.crystallinity_label.setProperty("gimapRole", "warning")
-        self.crystallinity_label.style().polish(self.crystallinity_label)
+            set_role(self.crystallinity_label, "warning")
         self.crystallinity_label.setVisible(not result.lateral)
         details = trf(DETAILS, chi2=f"{fit.chi2_red:.3g}", points=fit.points, source=result.source)
         if result.setup.profile == "pseudo_voigt" and math.isfinite(fit.eta):
-            details += " · " + trf(ETA, eta=_with_error(fit.eta, fit.eta_err))
+            eta = 0.0 if abs(fit.eta) < 1e-6 else fit.eta  # on its bound: 0, not 3.8e-19
+            details += " · " + trf(ETA, eta=_with_error(eta, fit.eta_err))
         details += "\n" + tr(STATISTICAL)
         if fit.chi2_red > SCATTERED_CHI2:
             details += "\n" + trf(SCATTERED, chi2=f"{fit.chi2_red:.3g}")
@@ -705,6 +710,25 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             return
         show_toast(self, trf(SAVED, name=saved.name),
                    action=(tr("Open Folder"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(saved.parent)))))
+
+    def _along_ring_possible(self) -> bool:
+        """A fit of the full ring I(q) of a GIWAXS frame (``ring_spacing``)."""
+        analysis = self._page.view_model.state.analysis
+        result = self._result
+        return bool(result is not None and result.fit.peaks and result.setup.curve == "radial"
+                    and analysis is not None and analysis.kind == GIWAXS)
+
+    def along_ring(self) -> None:
+        """d Along the Ring for the peak selected in the table (else the strongest, else the first)."""
+        if not self._along_ring_possible():
+            return
+        from .ring_spacing_dialog import open_ring_spacing
+
+        row = self.peak_table.currentRow()
+        if not 0 <= row < len(self._result.fit.peaks):
+            shares = relative_areas(self._result.rows)
+            row = max(range(len(shares)), key=lambda i: -1.0 if shares[i] is None else shares[i], default=0)
+        open_ring_spacing(self, self._page, self._result, row)
 
     def use_in_batch(self) -> None:
         setup = self._setup_now()

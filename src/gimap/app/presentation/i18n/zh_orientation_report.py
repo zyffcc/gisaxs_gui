@@ -123,9 +123,9 @@ ORIENTATION_REPORT_ZH = {
         "{shift} Å⁻¹；面内的峰几乎不动。",
     "Give the film's critical angle αc in degrees to correct q_z (typically {low}–{high}° at this wavelength, from "
     "organic films to lead-halide perovskites; from the film's density in tables such as CXRO, or from the Yoneda "
-    "band); in Analyze it is under Corrections ▸ Refraction in the film, αc.":
+    "band); in Analyze it is under Mask & corrections ▸ Corrections ▸ Refraction in the film, αc.":
         "给出薄膜的临界角 αc（单位：度）即可校正 q_z（这个波长下一般为 {low}–{high}°，从有机薄膜到铅卤钙钛矿；可由薄膜"
-        "密度查 CXRO 等表格，或由 Yoneda 带得到）；在“分析”中位于：校正 ▸ 薄膜内的折射，αc。",
+        "密度查 CXRO 等表格，或由 Yoneda 带得到）；在“分析”中位于：掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc。",
     "Saturation": "饱和",
     "{n} saturated pixels (raw value {level} or more) lie in the peak at q = {q} Å⁻¹: its height and area are too "
     "small, and its orientation looks more isotropic than it is.":

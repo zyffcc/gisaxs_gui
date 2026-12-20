@@ -965,6 +965,16 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Fit Peaks in a Window ▸ d Along the Ring: d along the surface normal and in the plane, for the strain of a film.**
+  On the full ring of a GIWAXS frame, the selected peak is fitted again in sectors of 10° of χ, and a straight line
+  of d against sin²ψ gives d⊥, d∥ and how many % larger or smaller d∥ is, with errors, plotted with the sectors.
+  It says in percentage points how far 1 pixel of beam centre and 0.01° of αc and αi move the difference; when αc
+  is not set and refraction could move it by more than half, the answer is a range until αc is set. The two sides
+  of the beam are averaged; when they disagree a note gives the change of Beam centre x that would bring them
+  together, and above 2 % the result is refused. Not determined, with the reason, when the peak shows in fewer than
+  4 directions, spans too little of sin²ψ, is not linear in it, or when the incidence angle is not entered. A
+  "What to report" paragraph in the manual separates (d∥ − d⊥)/d⊥ from the in-plane strain. **Save Table…** writes
+  the sectors with the line and the geometry. User Manual "Peaks in a window", Physics and Methods 7.15.
 - **Lattice ▸ Refine from the Frame: d₁, s and αc of an ordered film with their errors.** With the drawn spots near
   the bright ones, the Lattice window fits the first spacing d₁, the shrinkage normal to the substrate s and, if
   ticked, the film's αc to the positions of the spots on the frame (lying cylinders, BCC, FCC). It gives each value

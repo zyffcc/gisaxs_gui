@@ -221,6 +221,14 @@ class ExportModelMixin:
         self.remember_export_folder(Path(path).parent)
         return written
 
+    def write_ring_spacing(self, path: Path, result, window, geometry) -> Path:
+        """d of one peak along its ring (sectors of χ, d⊥ and d∥) as a table, with its record beside it."""
+        from ..application.ring_spacing import write_ring_spacing
+
+        written = write_ring_spacing(self._export.writer, result, window, geometry, Path(path))
+        self.remember_export_folder(Path(path).parent)
+        return written
+
     def save_map_and_trace_figure(self, path: Path, image, **parts) -> Path:
         """The Series map with the run along x and its trace under it (one figure, one x)."""
         if self.figures is None:

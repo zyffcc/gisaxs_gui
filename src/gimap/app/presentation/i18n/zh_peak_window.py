@@ -149,8 +149,9 @@ PEAK_WINDOW_ZH = {
         "理想晶体在本装置中给出的半高宽（由 LaB₆ 等标准样测得），按平方差扣除",
     # what it says
     "No peaks yet: Find Peaks, or click the plot.": "还没有峰：点击“找峰”，或在图上点击。",
-    "{count} peaks at q = {values} Å⁻¹": "{count} 个峰，q = {values} Å⁻¹",
-    "1 peak at q = {values} Å⁻¹": "1 个峰，q = {values} Å⁻¹",
+    "{count} starting peaks at q = {values} Å⁻¹": "{count} 个起始峰，q = {values} Å⁻¹",
+    "1 starting peak at q = {values} Å⁻¹": "1 个起始峰，q = {values} Å⁻¹",
+    "η = {eta} (0: Gaussian, 1: Lorentzian)": "η = {eta}（0：高斯，1：洛伦兹）",
     "Apparent crystallinity Xc = {value} ({meaning})": "表观结晶度 Xc = {value}（{meaning}）",
     ("Xc is {out} out of plane and {inside} in plane: the peaks are textured, so the Xc of the full ring changes with "
      "the texture as well as with the crystalline fraction. Compare it only between frames of like texture, or compare "

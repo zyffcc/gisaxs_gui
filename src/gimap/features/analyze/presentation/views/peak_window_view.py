@@ -16,6 +16,8 @@ AREA_COLUMN = PEAK_COLUMNS.index("Area")
 """Shown while the Phases window shows phases (``peak_window_reflections``)."""
 PEAK_SHAPES = (("Pseudo-Voigt", "pseudo_voigt"), ("Gaussian", "gaussian"), ("Lorentzian", "lorentzian"))
 HALO_CHOICES = (("None", "none"), ("Broad Gaussian", "gaussian"), ("Measured amorphous curve", "reference"))
+RING_TIP = ("The selected peak fitted in sectors of χ: its spacing along the surface normal and in the plane (a strained "
+            "film). For the full ring I(q) of a GIWAXS frame, after Fit")
 
 
 def _form(parent):
@@ -97,6 +99,9 @@ class PeakWindowView:
         self.peak_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.peak_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.peak_table.horizontalHeader().setSectionResizeMode(len(PEAK_COLUMNS) - 1, QHeaderView.Stretch)
+        header = self.peak_table.horizontalHeader()  # the stretched Note column no narrower than its heading
+        width = header.fontMetrics().horizontalAdvance("Note") + 24
+        header.setMinimumSectionSize(max(header.minimumSectionSize(), width))
         self.peak_table.setWordWrap(True)  # the Note column: its whole text, wrapped
         self.peak_table.setColumnHidden(REFLECTION_COLUMN, True)
         self.peak_table.setMinimumHeight(110)
@@ -124,6 +129,9 @@ class PeakWindowView:
         self.batch_button.setToolTip(
             "Batch Export ▸ Fitting fits these peaks in every frame, each frame starting from the one before")
         self.batch_button.setEnabled(False)
+        self.ring_button = self.buttons.addButton("d Along the Ring…", QDialogButtonBox.ActionRole)
+        self.ring_button.setToolTip(RING_TIP)
+        self.ring_button.setEnabled(False)
         self.close_button = self.buttons.addButton(QDialogButtonBox.Close)
         for button in self.buttons.buttons():
             button.setAutoDefault(False)
