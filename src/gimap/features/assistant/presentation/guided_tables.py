@@ -21,7 +21,8 @@ from src.gimap.app.presentation.i18n import current_language, tr, trf
 from src.gimap.app.presentation.theme import theme_manager
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.orientation_notes import (POLE_DIAGNOSTIC, POLE_RESULT, coverage_warning, crystallinity_text,
-                                                orientation_notes)
+                                                one_direction_text, orientation_notes, two_directions_found,
+                                                two_fit_line)
 
 from ..application import herman_texts
 from ..application.pipeline_phases import POLE_NEXT, pole_estimate
@@ -279,7 +280,10 @@ def ring_summary(ring: dict) -> tuple[str, str]:
     headline = _measured_summary(ring, reasons)
     details = [words(text) for text in (ring.get("reason"), ring.get("texture"), *(ring.get("notes") or ())) if text]
     details.extend(orientation_notes(ring.get("orientation_settings") or {}, pole.get("systematics") or {}, trf))
-    if pole:
+    two = pole.get("ok") and two_directions_found(pole.get("systematics"))
+    if pole and two:  # the shares lead the row; the model with two directions is the one that describes the ring
+        headline += "\n" + one_direction_text(reasons, trf) + "\n" + two_fit_line(pole.get("systematics"), trf)
+    elif pole:
         if reasons:
             headline += "\n" + trf("Pole fit not determined ({reasons}).", reasons=reasons)
             if ring.get("herman") is not None:

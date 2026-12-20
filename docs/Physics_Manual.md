@@ -2386,7 +2386,7 @@ missing from f.
 - The measured bins, with the gaps left empty. The nominal selection gives the reported central f and f_iso.
 - The unmeasured high-angle edge continued to 90° at the mean net pole density of a 10° band. The band lies before an attenuated tail: among contiguous tails in the last 10° of measured coverage, from the longest down, the first whose bins are all measured and below 75% of the mean net density of the 10° before it. Without such a tail the band is the final 10° of coverage.
 - With an attenuated tail, also the tail dropped with the horizon gap left empty, and tail and gap both filled at the band density.
-- Separately, the wedge from 0° to the first measured bin filled at the mean net density of the first 10° of coverage. When the nominal pole fit and the fit for that selection are both determined, their model fill of this wedge also enters, with one propagated standard error on either side (§7.11).
+- Separately, the wedge from 0° to the first measured bin filled at the mean net density of the first 10° of coverage. When the nominal pole fit and the fit for that selection are both determined, their model fill of this wedge also enters, with one propagated standard error on either side (§7.11); when the ring has two directions (§7.11), their model fills it instead.
 
 Band means are arithmetic means of the measured folded Ī_k. A continued density is bounded below by zero and multiplied by sin χ_k **at the target bin** in both sums. Elsewhere the signed measured densities are kept. Internal gaps stay empty. The bracket gives the smallest and largest f across these alternatives and names the settings and scenario of each endpoint. When its width exceeds 0.05, the report gives f as this range, rounded to two decimals, in place of the central value; a range that includes 0 adds that a random orientation is not excluded. An unmeasured peak stronger than the neighbouring band can put f outside this range; errors of the geometry, and a background that varies with χ on a finer scale than the 5° sectors, also shift f.
 
@@ -2742,10 +2742,49 @@ SciAnalysis reports). Statistical errors of the fit and of its derived moments u
 and SHA-256, the reflection table, the settings and the pole-figure fit at full precision.
 
 Assumptions: a fibre texture (isotropic about the surface normal), one oriented population plus an isotropic
-fraction, the background of §7.7 (constant in χ unless measured in sectors) and the sin χ measure on the hemisphere. The low-angle wedge is extrapolated from the chosen model.
+fraction (two along the normal and in the plane below), the background of §7.7 (constant in χ unless measured in sectors) and the sin χ measure on the hemisphere. The low-angle wedge is extrapolated from the chosen model.
 
 Implementation: `src/gimap/features/analyze/domain/crystal/pole_figure.py`, `pole_models.py`,
 `src/gimap/features/analyze/application/pole_figure.py`
+
+#### Two directions in one ring
+
+A film can hold crystallites with a set of planes parallel to the substrate and others with the same planes
+perpendicular to it: edge-on and face-on crystallites of a conjugated polymer, or layered perovskites. One direction
+with an isotropic fraction (7.45) cannot describe such a ring, and the Hermans factor of the mixture,
+f = φ_n f_n + φ_p f_p, can be near 0 though no crystallite is random: a third along the normal and two thirds in the
+plane, both well aligned, give f ≈ 0. Every ring fitted by (7.45) is therefore also fitted with
+
+```text
+ρ(χ) = φ_n g(χ; 0°, w_n) + φ_p g(χ; 90°, w_p) + (1 − φ_n − φ_p) / 2π,     φ_n = o (1 − s),  φ_p = o s      (7.48b)
+```
+
+g the Gaussian of (7.46) with FWHM w, o the oriented fraction and s its share in the plane (0 ≤ o, s ≤ 1;
+3° ≤ w ≤ 90°: a streak narrower than three 1° bins, such as the specular rod beside the missing wedge, is not
+resolved and is no population of crystallites), by the fit above (16 starts: o = 0.5 and 0.9, s = 0.3 and 0.7,
+w = 8° and 25° for each part). An attenuated run of bins at the horizon edge (the pole density below 0.75 of the 10°
+before it, the rule of the systematic range in §7.7) is left out of this fit and of the one-direction fits it is
+compared with: a part in the plane rises toward the horizon, where absorption and the exit-angle cut lower the last
+bins. The ring has **two directions** when this fit converges with χ²_red ≤ 5 (7.48a) and no width at a bound, φ_n
+and φ_p are each at least 10 % and three standard errors, and BIC = χ² + k ln N (k = 5, χ² with the systematic floor
+of (7.48a), so that a difference within the 2 % the corrections leave open does not decide) is at least 10 lower than
+that of the one-direction fit of the ring and of one with its direction free (strong evidence on the scale of Kass and
+Raftery, 1995). The reports then give φ_n, φ_p and the random part 1 − o with their 1σ instead of "a random
+orientation is not excluded", say that one direction does not describe the ring (in place of "pole fit not
+determined") or describes it less well (in place of its estimates, when it passes its own criteria), and give the two
+widths, χ²_red and the BIC gain; f stays as measured (§7.7). The model with two directions then also fills the
+unmeasured χ in place of the one-direction fit: the low-angle wedge in the systematic range of f (§7.7; refitted from
+its own values on each selection of bins) and rDoC filled (§7.13). Two directions
+can also be two reflections of one texture in one ring whose planes are perpendicular, such as (002) and (110) of a
+[001] fibre; *Crystal orientation from assigned rings* (below) tells them apart when the phase is known.
+
+On synthetic rings (FWHM 12° and 15°, no pixels at |χ| < 6°) the shares come back within three standard errors for
+mixtures from 70/15 to 15/70 % with up to 15 % random, and neither one direction nor an isotropic ring is read as
+two; on the public P08 frame no ring is. The record gives the reading in `systematics.two_directions` (whether found,
+the three shares, f of the model and the two widths with their errors, the BIC gain, and why not when not found) and
+the full fit in `two_directions`.
+
+Implementation: `src/gimap/features/analyze/domain/crystal/pole_two_directions.py`
 
 #### Crystal orientation from assigned rings
 
@@ -2828,7 +2867,8 @@ The measured bins are those of the pole fit (§7.11, up to **Fit up to χ**); N_
 the centre of every other bin, the missing wedge included. The background b is that of §7.7.
 The result is reported as rDoC ± σ(rDoC_meas) when the fit passes its quality criteria (§7.11) and fills s < 5 % of
 it, with s when s ≥ 0.5 %; as rDoC_meas ± σ(rDoC_meas) and rDoC with s when s ≥ 5 %, because the fill depends on the
-model below χ_min; and as the lower bound rDoC ≥ rDoC_meas when the fit is not determined. The error is that of the
+model below χ_min; and as the lower bound rDoC ≥ rDoC_meas when the fit is not determined. When the ring has two
+directions (§7.11), N_fit is their model. The error is that of the
 counting statistics; with a background measured in sectors (§7.7) σ(rDoC_meas)² also gains Σ_s (Δq Σ_k m_sk Δχ)²,
 m_sk the change one σ_s of sector level s makes in N_k with the mean kept at b, so each sector moves all its bins
 together. The level b and the model are taken as exact. Frames of the same αi share the measured χ range, so their

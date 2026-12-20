@@ -33,6 +33,10 @@ BATCH_ORIENTATION_ZH = {
     "its orientation)":
         "f 未确定：测得 χ 分档的矩 {f} 超出 [−0.5, 1]（环太弱，定不出取向）",
     "pole fit not determined: {reasons}": "极图拟合未确定：{reasons}",
+    "two directions: these planes parallel and perpendicular to the substrate (the fraction columns); f averages them":
+        "两个取向：这组晶面平行于和垂直于基底（见 fraction 各列）；f 是两者的平均",
+    "Two directions: {parallel} of the crystallites with these planes parallel to the substrate, {perpendicular} "
+    "perpendicular, {random} random": "两个取向：{parallel} 的晶粒这组晶面平行于基底，{perpendicular} 垂直于基底，{random} 无规",
     "the systematic range of f is incomplete": "f 的系统误差范围不完整",
     # the end of the batch
     "orientation of the ring: {measured} of {frames} frames": "环的取向：{frames} 帧中测得 {measured} 帧",

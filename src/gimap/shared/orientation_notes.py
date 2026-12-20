@@ -1,5 +1,7 @@
 """Per-ring selection notes for the pole window and the text and HTML reports."""
 
+import math
+
 from .numbers import format_number
 
 
@@ -100,13 +102,86 @@ def range_ends(limits):
     return tuple(f"{round(float(value), 2) + 0.0:.2f}".replace("-", "−") for value in limits)
 
 
+TWO_DIRECTIONS = ("Two directions: {normal} of the crystallites lie with these planes parallel to the substrate "
+                  "(χ ≈ 0°), {plane} with them perpendicular to it (χ ≈ 90°), {random} at random. f averages the two "
+                  "and does not tell this mixture from a random or a weak orientation.")
+"""Said of a ring that two directions and a random part describe (``pole_two_directions``; Physics and Methods 7.12)."""
+TWO_DIRECTIONS_WHICH = ("Either the film holds crystallites of both orientations, or two reflections of one texture lie "
+                        "in this ring (Phases tells which). For the lamellar (h00) ring of a conjugated polymer, parallel "
+                        "is edge-on and perpendicular face-on.")
+
+
+def share_text(value, error) -> str:
+    """A share in % with its 1σ: whole percent when σ is 1 % or more, one decimal below."""
+    value = 100.0 * float(value)
+    error = 100.0 * float(error) if error is not None and math.isfinite(float(error)) else None
+    if error is None:
+        return f"{value:.0f} %"
+    if error >= 1.0:
+        return f"{value:.0f} ± {round(error):.0f} %"
+    return f"{value:.1f} ± {max(error, 0.1):.1f} %"
+
+
+ONE_DIRECTION_FAILS = "One direction does not describe this ring ({reasons}); the two directions above do."
+"""In place of "pole fit not determined" when the ring has two directions (reasons of the one-direction fit)."""
+ONE_DIRECTION_WORSE = "One direction describes this ring less well than the two directions above."
+"""In place of the one-direction estimates when the ring has two directions and the one-direction fit passes."""
+TWO_FIT_LINE = ("Two directions and random: FWHM {normal}° along the normal, {plane}° in the plane; reduced χ² {chi2}; "
+                "BIC {gain} lower than with one direction")
+"""The fit of a ring with two directions, beside the shares (Physics and Methods 7.11)."""
+
+
+def one_direction_text(reasons: str, format_text=str.format) -> str:
+    """What the one-direction fit says beside a ring with two directions (``reasons``: why it fails, "" when not)."""
+    return format_text(ONE_DIRECTION_FAILS, reasons=reasons) if reasons else format_text(ONE_DIRECTION_WORSE)
+
+
+def two_directions_found(systematics) -> bool:
+    """Whether the ring has two directions (``systematics["two_directions"]``, Physics and Methods 7.11)."""
+    return bool(((systematics or {}).get("two_directions") or {}).get("found"))
+
+
+def two_fit_line(systematics, format_text=str.format) -> str:
+    """``TWO_FIT_LINE`` of a ring with two directions, or ""."""
+    two = (systematics or {}).get("two_directions") or {}
+    if not two.get("found"):
+        return ""
+
+    def number(name):
+        value, error = two.get(name), two.get(f"{name}_err")
+        if value is None or not math.isfinite(value):
+            return "—"
+        return f"{value:.0f} ± {error:.0f}" if error is not None and math.isfinite(error) and error >= 1 else (
+            f"{value:.1f} ± {error:.1f}" if error is not None and math.isfinite(error) else f"{value:.1f}")
+
+    chi2, gain = two.get("reduced_chi2"), two.get("bic_gain")
+    return format_text(TWO_FIT_LINE, normal=number("fwhm_normal"), plane=number("fwhm_plane"),
+                       chi2="—" if chi2 is None or not math.isfinite(chi2) else f"{chi2:.2f}",
+                       gain="—" if gain is None or not math.isfinite(gain) else f"{gain:.0f}")
+
+
+def two_directions_text(systematics, format_text=str.format) -> str:
+    """The shares of a ring with two directions (``systematics["two_directions"]``), or "" when it has not."""
+    two = (systematics or {}).get("two_directions") or {}
+    if not two.get("found"):
+        return ""
+    shares = {name: share_text(two[name], two.get(f"{name}_err")) for name in ("along_normal", "in_plane", "random")}
+    return (format_text(TWO_DIRECTIONS, normal=shares["along_normal"], plane=shares["in_plane"],
+                        random=shares["random"]) + " " + format_text(TWO_DIRECTIONS_WHICH))
+
+
 def coverage_warning(systematics, format_text=str.format):
+    """What f does not say by itself: the systematic range when the measured χ leaves it wide (with "random not
+    excluded" when it crosses 0), and the two directions of a ring that has them."""
+    two = two_directions_text(systematics, format_text)
     limits = wide_range(systematics)
     if not limits:
-        return ""
+        return two
     low, high = range_ends(limits)
     text = format_text(COVERAGE_WARNING, low=low, high=high)
-    return text + (" " + format_text(RANDOM_INCLUDED) if limits[0] < 0.0 < limits[1] else "")
+    if limits[0] < 0.0 < limits[1] and not two:
+        text += " " + format_text(RANDOM_INCLUDED)
+    return text + (" " + two if two else "")
 
 
 CRYSTALLINITY = "Relative crystallinity (rDoC) = {value} (counting statistics)"

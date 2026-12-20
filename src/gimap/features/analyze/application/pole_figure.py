@@ -18,8 +18,9 @@ import numpy as np
 
 from ....shared.orientation_notes import NO_EXCESS, NO_RING, crystallinity_text, measured_f_text, orientation_notes
 from ..domain.crystal import GAUSSIAN, MAIER_SAUPE, MODELS, PoleFit, fit_pole_figure, fold_profile
-from ..domain.crystal.pole_figure import CHI_MAX, over_band
+from ..domain.crystal.pole_figure import CHI_MAX, crystallinity, over_band
 from ..domain.crystal.pole_systematics import orientation_systematics
+from ..domain.crystal.pole_two_directions import TwoDirections, fit_two_directions
 from ..domain.giwaxs import q_from_two_theta
 from ..domain.ring_background import BACKGROUND_CURVED, BACKGROUND_FLANKS, BACKGROUND_NONE, BACKGROUND_PEAK
 from ..domain.ring_background import SECTOR_DEG, local_background
@@ -63,6 +64,8 @@ class PoleFigure:
     """The sector levels of a background that changes around the ring (``ring_side_bands``), when subtracted."""
     herman_constant_background: Optional[float] = None
     """The measured f with b constant in χ instead, when the background changes around the ring."""
+    two_directions: Optional[TwoDirections] = None
+    """The ring read as crystallites along the film normal, in the plane and random (``pole_two_directions``)."""
 
     @property
     def background_range(self) -> Optional[tuple[float, float]]:
@@ -86,8 +89,13 @@ class PoleFigure:
 
     @property
     def relative_crystallinity(self) -> Optional[dict]:
-        """rDoC integrated over the ring's q band (Physics and Methods 7.13)."""
-        return over_band(self.fit.relative_crystallinity, abs(self.window[1] - self.window[0]))
+        """rDoC integrated over the ring's q band (Physics and Methods 7.13), the unmeasured χ filled by the model that
+        describes the ring: two directions when they are found, else one."""
+        fit, two = self.fit, self.two_directions
+        record = fit.relative_crystallinity
+        if two is not None and two.found and fit.profile is not None:
+            record = crystallinity(fit.profile, fit.measured_bins, fit.chi_max, (two.curve_chi, two.curve_value))
+        return over_band(record, abs(self.window[1] - self.window[0]))
 
     def record(self) -> dict:
         return {
@@ -104,6 +112,7 @@ class PoleFigure:
             "ring_excess": self.ring_excess, "ring_centre_q": self.ring_centre_q, "ring_not_determined": self.ring_note,
             "lorentz_corrected_input": self.lorentz,
             "direction_requested_deg": self.chi0_request, "fitted_up_to_chi_deg": self.chi_max,
+            "two_directions": None if self.two_directions is None else self.two_directions.record(),
         }
 
 
@@ -195,11 +204,15 @@ def pole_figure(analysis: Optional[FrameAnalysis], *, model: str = GAUSSIAN, chi
                 if refit.ok:
                     note = f"the direction fitted at the fold ({edge:g}°) was fixed there"
                     fit = replace(refit, message="; ".join(m for m in (refit.message, note) if m))
+    two = fit_two_directions(profile, fit, chi_max=chi_max) if fit.ok else None
     variants = getattr(analysis.reduction, "orientation_profiles", {}) or {1.0: curve}
     profiles = {multiplier: (item.x, item.intensity, item.sigma) for multiplier, item in variants.items()}
     horizons = {multiplier: item.region.get("horizon_chi_deg") for multiplier, item in variants.items()}
+    fill = two if two is not None and two.found else None
     systematic = orientation_systematics(profiles, value, background_sigma=background_sigma, nominal_fit=fit,
-                                         chi_max=chi_max, horizon_angles=horizons, varying=varying)
+                                         chi_max=chi_max, horizon_angles=horizons, varying=varying, fill_fit=fill)
+    if two is not None:  # (every report reads f with its systematics: the mixture of two directions goes with them)
+        systematic["two_directions"] = two_directions_summary(two)
     return PoleFigure(fit, window, value, source, False, chi0_deg, float(chi_max),
                       settings.get("min_exit_deg"), settings.get("exit_angle_source", ""),
                       settings.get("polarization"), background_sigma, systematic,
@@ -208,7 +221,15 @@ def pole_figure(analysis: Optional[FrameAnalysis], *, model: str = GAUSSIAN, chi
                       tilt_solid_angle=bool(settings.get("tilt_solid_angle")),
                       ring_excess=settings.get("ring_excess"), ring_centre_q=settings.get("ring_centre_q"),
                       background_chi=None if varying is None else varying.record(),
-                      herman_constant_background=constant)
+                      herman_constant_background=constant, two_directions=two)
+
+
+def two_directions_summary(two: TwoDirections) -> dict:
+    """What a report says of a ring with two directions: the three shares and f with their 1σ, and whether found."""
+    names = ("along_normal", "in_plane", "random", "herman", "fwhm_normal", "fwhm_plane")
+    return {"found": two.found, **{name: two.values.get(name) for name in names},
+            **{f"{name}_err": two.errors.get(name) for name in names}, "bic_gain": two.bic_gain,
+            "reduced_chi2": two.chi2_red, "reasons": list(two.reasons)}
 
 
 def pole_figure_csv(result: PoleFigure, header: Optional[dict] = None) -> str:
@@ -261,4 +282,5 @@ def _plain(value):
     return value
 
 
-__all__ = ["CHI_MAX", "GAUSSIAN", "MAIER_SAUPE", "MODELS", "PoleFigure", "pole_figure", "pole_figure_csv", "ring_background"]
+__all__ = ["CHI_MAX", "GAUSSIAN", "MAIER_SAUPE", "MODELS", "PoleFigure", "pole_figure", "pole_figure_csv", "ring_background",
+           "two_directions_summary"]

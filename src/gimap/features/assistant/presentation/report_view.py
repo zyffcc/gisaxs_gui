@@ -14,7 +14,7 @@ from src.gimap.app.presentation.i18n import translate
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.orientation_notes import (
     CRYSTALLINITY_NOTE, POLE_DIAGNOSTIC, POLE_RESULT, coverage_warning, crystallinity_text, measured_f_text,
-    orientation_notes, polarization_text, TILT_SOLID_ANGLE,
+    one_direction_text, orientation_notes, polarization_text, TILT_SOLID_ANGLE, two_directions_found, two_fit_line,
 )
 
 from ..application.calibration_report import calibration_rms
@@ -153,9 +153,13 @@ def _ring_tables(results, language) -> str:
         if ring.herman is not None and warning:
             parts.append("<p><strong>" + _e(warning) + "</strong></p>")
         reasons = ", ".join(label(reason) for reason in pole.get("quality_reasons") or ())
-        if reasons:
+        two = pole.get("ok") and two_directions_found(systematics)
+        if two:
+            parts.append("<p>" + _e(one_direction_text(reasons, format_text)) + "</p>")
+            parts.append("<p>" + _e(two_fit_line(systematics, format_text)) + "</p>")
+        elif reasons:
             parts.append("<p>" + _e(label("Pole fit not determined ({reasons}).").format(reasons=reasons)) + "</p>")
-        if pole.get("ok"):
+        if pole.get("ok") and not two:
             estimate = label(POLE_DIAGNOSTIC if reasons else POLE_RESULT)
             parts.append("<p>" + _e(estimate.format(f=pole_estimate(pole, "herman"),
                                                     fraction=pole_estimate(pole, "oriented_fraction"))) + "</p>")

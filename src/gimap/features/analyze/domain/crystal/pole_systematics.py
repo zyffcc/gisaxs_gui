@@ -19,24 +19,32 @@ def _band_mean(density, measured, start, stop):
     return max(0., float(values.mean())) if values.size else None
 
 
-def _edge_scenarios(profile, measured_f):
-    """Fill only contiguous edge gaps. Every continuation is a density per solid angle."""
+def attenuated_edge(profile) -> tuple[int, int]:
+    """``(edge, stop)``: the measured bins end before ``stop``, and those from ``edge`` on are an attenuated run at the
+    horizon edge (``edge == stop`` without one): contiguous measured bins within ``BAND_DEG`` of the end whose pole
+    density is below ``ATTENUATION_FRACTION`` of the mean of the ``BAND_DEG`` bins before the run."""
     measured, chi = profile.measured, profile.chi
-    sine = np.sin(np.radians(chi))
-    density = profile.value / sine
+    density = profile.value / np.sin(np.radians(chi))
     first, last = np.flatnonzero(measured)[[0, -1]]
     first, stop = int(first), int(last) + 1
-
     # A weak interior bin or an interior detector gap cannot start an attenuated run.
     # Each candidate run is compared with one fixed band immediately before its start.
-    edge = stop
     for start in range(max(first + 1, stop - BAND_DEG), stop):
         if not measured[start:stop].all():
             continue
         level = _band_mean(density, measured, max(0, start - BAND_DEG), start)
         if level and np.all(density[start:stop] < ATTENUATION_FRACTION * level):
-            edge = start
-            break
+            return start, stop
+    return stop, stop
+
+
+def _edge_scenarios(profile, measured_f):
+    """Fill only contiguous edge gaps. Every continuation is a density per solid angle."""
+    measured, chi = profile.measured, profile.chi
+    sine = np.sin(np.radians(chi))
+    density = profile.value / sine
+    first = int(np.flatnonzero(measured)[0])
+    edge, stop = attenuated_edge(profile)
     high_band = (max(0, edge - BAND_DEG), edge)
     low_band = (first, min(len(chi), first + BAND_DEG))
     high_level = _band_mean(density, measured, *high_band)
@@ -63,12 +71,19 @@ def _edge_scenarios(profile, measured_f):
             "low_angle_band_deg": low_band, "low_angle_band_density": low_level}
 
 
-def _wedge_estimate(profile, nominal_fit, reuse_nominal, chi_max):
-    """Only a determined nominal fit and a determined scenario fit can supply a wedge extrapolation."""
-    if nominal_fit.quality_reasons:
+def _wedge_estimate(profile, nominal_fit, reuse_nominal, chi_max, fill_fit=None):
+    """Only a determined nominal fit and a determined scenario fit can supply a wedge extrapolation; ``fill_fit`` (the
+    model with two directions, when the ring has them) takes the place of the nominal fit and refits its own."""
+    if nominal_fit.quality_reasons and fill_fit is None:
         return None, None, list(nominal_fit.quality_reasons)
     if profile.measured[0]:
         return profile.herman_measured(), 0., []
+    if fill_fit is not None:
+        if reuse_nominal:
+            filled, sigma = fill_fit.values.get("herman_wedge_fill"), fill_fit.errors.get("herman_wedge_fill")
+            if filled is not None and sigma is not None and math.isfinite(filled) and math.isfinite(sigma):
+                return filled, sigma, []
+        return fill_fit.wedge_estimate(profile, chi_max)
     if reuse_nominal:
         fit = nominal_fit
     else:
@@ -86,16 +101,18 @@ def _wedge_estimate(profile, nominal_fit, reuse_nominal, chi_max):
 
 
 def orientation_systematics(profiles, background, *, background_sigma=None, nominal_fit: PoleFit, chi_max=90.,
-                            horizon_angles=None, varying=None):
+                            horizon_angles=None, varying=None, fill_fit=None):
     """Cross each measured selection with the edge-density assumptions and any determined model fill.
 
     ``varying``: the sector levels of a background that changes around the ring (``ring_side_bands``); the shifts
-    of b then move them all together."""
+    of b then move them all together. ``fill_fit``: the model with two directions when the ring has them
+    (``pole_two_directions.TwoDirections``, with ``wedge_estimate(profile, chi_max)``), which then fills the wedge in
+    place of the nominal fit."""
     fitted = background_sigma is not None and math.isfinite(background_sigma) and background_sigma >= 0
     step = float(background_sigma) if fitted else 0.2 * abs(float(background))
     scenarios, limits = [], []
     incomplete = not {0.5, 1.0, 2.0}.issubset(profiles)
-    allow_model = not nominal_fit.quality_reasons
+    allow_model = not nominal_fit.quality_reasons or fill_fit is not None
     nominal_range = None
     for multiplier, curve in profiles.items():
         horizon = (horizon_angles or {}).get(multiplier)
@@ -126,7 +143,7 @@ def orientation_systematics(profiles, background, *, background_sigma=None, nomi
                 key = profile.measured.tobytes()
                 if key not in estimates:
                     reuse = nominal and np.array_equal(profile.measured, nominal_fit.measured_bins)
-                    estimates[key] = _wedge_estimate(profile, nominal_fit, reuse, chi_max)
+                    estimates[key] = _wedge_estimate(profile, nominal_fit, reuse, chi_max, fill_fit)
                 filled, sigma, reasons = estimates[key]
                 scenario.update(model_fill=filled, wedge_sigma=sigma, quality_reasons=reasons)
                 factors = dict(scenario["coverage_factors"])
@@ -155,5 +172,7 @@ def orientation_systematics(profiles, background, *, background_sigma=None, nomi
         "horizon_fraction": nominal_fraction, "continuation_band_deg": BAND_DEG,
         "attenuation_fraction": ATTENUATION_FRACTION,
         "horizon_excluded_deg": nominal_range, "model_fill_allowed": allow_model,
+        "wedge_fill_model": "two directions" if fill_fit is not None else (
+            "one direction" if not nominal_fit.quality_reasons else None),
         "scenarios": scenarios, "incomplete": incomplete,
     }

@@ -1359,6 +1359,13 @@ the end of this version before you update.
   the header, the README and the end of the batch say in how many frames. User Manual 5.7, Physics and Methods 8.8.
 - **Batch Export ▸ Settings gives αi and its source.** An αi nobody typed is shown with where it came from: the
   instrument profile, the file, or measured on the frame. User Manual 5.7.
+- **A ring with two directions is read as such (GIWAXS).** Crystallites with a set of planes parallel to the
+  substrate and others with them perpendicular to it — edge-on and face-on crystallites of a conjugated polymer —
+  give a Hermans f that averages the two and can be near 0 though no crystallite is random. Every ring is also
+  fitted with two directions and a random part; when that fit describes the ring clearly better than one direction,
+  Results, the reports and Phases ▸ Pole Figure give the three shares with their 1σ, and Batch Export ▸
+  Orientation has `fraction parallel`, `fraction perpendicular` and `fraction random` columns. User Manual 5.5,
+  5.7, 5.9; Physics and Methods 7.11.
 - **Fit Peaks in a Window names the strongest peak.** Each area is also given in % of the largest in the window,
   the strongest peak is in bold, and the saved table has an `area (% of largest)` column. User Manual 5.4.
 - **After Clear, a typed αi waits to be kept.** Clear starts another data set, often another sample, and the αi

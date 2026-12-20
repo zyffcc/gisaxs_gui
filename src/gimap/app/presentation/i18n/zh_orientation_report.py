@@ -7,6 +7,16 @@ ORIENTATION_REPORT_ZH = {
     "f lies between {low} and {high} (systematic range): the measured χ range does not fix it more closely.":
         "f 在 {low} 到 {high} 之间（系统范围）：实测的 χ 范围不能把它定得更准。",
     "The range includes 0: a random orientation is not excluded.": "范围包含 0：不能排除无规取向。",
+    "Two directions: {normal} of the crystallites lie with these planes parallel to the substrate (χ ≈ 0°), {plane} "
+    "with them perpendicular to it (χ ≈ 90°), {random} at random. f averages the two and does not tell this mixture "
+    "from a random or a weak orientation.":
+        "两个取向：{normal} 的晶粒这组晶面平行于基底（χ ≈ 0°），{plane} 垂直于基底（χ ≈ 90°），{random} 无规取向。"
+        "f 是两者的平均，分不出这种混合与无规取向或弱取向。",
+    "Either the film holds crystallites of both orientations, or two reflections of one texture lie in this ring "
+    "(Phases tells which). For the lamellar (h00) ring of a conjugated polymer, parallel is edge-on and perpendicular "
+    "face-on.":
+        "可能是薄膜里两种取向的晶粒都有，也可能是同一织构的两个衍射落在这个环里（物相可以分辨）。对共轭聚合物的层状 (h00) 环，"
+        "平行即 edge-on（侧立），垂直即 face-on（面朝上）。",
     "f stands without the pole fit. For the width, fit the ring in Phases ▸ Pole Figure with another model "
     "(Gaussian mosaic, Maier–Saupe), or Crystal orientation (from phase), which allows two populations.":
         "f 不依赖极图拟合。要得到宽度，请在“物相 ▸ 极图”中换一个模型（高斯镶嵌、Maier–Saupe）拟合这个环，"
@@ -22,6 +32,21 @@ ORIENTATION_REPORT_ZH = {
         "拟合 Hermans f = {f}（补全缺失楔，取向部分为 {f_oriented}）",
     "stat": "统计",
     "Measured N(χ)": "实测 N(χ)",
+    "Two directions and random": "两个取向加无规",
+    "One direction does not describe this ring ({reasons}); the two directions above do.":
+        "单一取向描述不了这个环（{reasons}）；上面的两个取向可以。",
+    "Two directions and random: FWHM {normal}° along the normal, {plane}° in the plane; reduced χ² {chi2}; "
+    "BIC {gain} lower than with one direction":
+        "两个取向加无规：沿法线的半高宽 {normal}°，在面内的 {plane}°；约化 χ² {chi2}；BIC 比单一取向低 {gain}",
+    "q = {q} Å⁻¹: two directions — {parallel} parallel to the substrate, {perpendicular} perpendicular, {random} "
+    "random; BIC {gain} lower than with one direction":
+        "q = {q} Å⁻¹：两个取向——{parallel} 平行于基底，{perpendicular} 垂直于基底，{random} 无规；BIC 比单一取向低 {gain}",
+    "Two directions are read when their model describes the ring (reduced χ² ≤ 5), each share is at least 10 % and "
+    "3σ, and the BIC is lower by at least 10 than with one direction (Physics and Methods 7.11). The same pattern can "
+    "be two reflections of one texture in this ring: Crystal orientation (from phase) tells them apart.":
+        "两个取向的模型能描述这个环（约化 χ² ≤ 5）、每个份额至少 10 % 且大于 3σ、BIC 比单一取向至少低 10 时，读作两个取向"
+        "（物理与方法 7.11 节）。同样的图样也可能是同一织构的两个衍射落在这个环里：晶体取向（依据物相）可以分辨。",
+    "One direction describes this ring less well than the two directions above.": "单一取向对这个环的描述不如上面的两个取向。",
     "The total sin χ weighted intensity after background subtraction is nonpositive.": "扣除背景后，按 sin χ 加权的总强度不大于零。",
     "The missing wedge covers |χ| < {angle}°. The measured f excludes these orientations.": "缺失楔覆盖 |χ| < {angle}°。实测 f 不含这些取向。",
     "The measured f excludes the missing wedge (red dashed near qz), |χ| {where} Å⁻¹.": "实测 f 不含缺失楔（qz 附近的红色虚线），|χ| {where} Å⁻¹。",

@@ -13,7 +13,10 @@ from typing import Optional
 
 from src.gimap.shared.methods_text import methods_text
 from src.gimap.shared.numbers import applied_angle, format_number
-from src.gimap.shared.orientation_notes import coverage_warning, crystallinity_text, measured_f_text, orientation_notes
+from src.gimap.shared.orientation_notes import (
+    coverage_warning, crystallinity_text, measured_f_text, one_direction_text, orientation_notes, two_directions_found,
+    two_fit_line,
+)
 
 from ..domain import AT_EDGE
 from .calibration_report import calibration_quality, calibration_rms, geometry_estimates
@@ -227,7 +230,11 @@ def _ring_lines(rings: list[dict]) -> list[str]:
             lines.append(head + f"Measured f = {texts['f']}")
         else:
             lines.append(head + f"f = {texts['f']} — {ring.get('texture')}")
-        if pole:
+        if pole and pole.get("ok") and two_directions_found(pole.get("systematics")):
+            systematics = pole.get("systematics")
+            lines.append("  - " + one_direction_text(", ".join(pole.get("quality_reasons") or ())))
+            lines.append(f"  - {two_fit_line(systematics)}")
+        elif pole:
             lines.append(f"  - {pole_line(pole)}")
             systematics = pole.get("systematics") or {}
             if systematics:

@@ -195,24 +195,31 @@ class PoleFit:
         ``filled_share``: the part of ``filled`` that the fit supplies; ``unmeasured_deg``: the bins not measured."""
         if self.profile is None:
             return None
-        step = math.radians(float(np.mean(np.diff(self.profile.chi)))) if self.profile.chi.size > 1 else math.radians(1.)
-        keep = self.measured_bins
-        if not keep.any():
-            return None
-        measured = float(np.sum(self.profile.value[keep]) * step)
-        variance = float(np.sum(np.square(self.profile.sigma[keep])))
-        shared = self.profile.modes(keep)
-        if shared is not None:  # each sector level of a changing background moves all its bins together
-            variance += float(np.sum(np.square(np.nansum(shared, axis=1))))
-        error = float(math.sqrt(variance) * step)
-        filled = share = None
-        if self.ok and not self.quality_reasons and self.curve_chi.size:
-            missing = ~keep
-            fill = float(np.sum(np.interp(self.profile.chi[missing], self.curve_chi, self.curve_value)) * step)
-            filled = measured + max(fill, 0.)
-            share = (filled - measured) / filled if filled > 0 else None
-        return {"measured": measured, "measured_err": error, "filled": filled, "filled_share": share,
-                "unmeasured_deg": _intervals(self.profile.chi[~keep]), "chi_max": self.chi_max}
+        determined = self.ok and not self.quality_reasons and self.curve_chi.size
+        return crystallinity(self.profile, self.measured_bins, self.chi_max,
+                             (self.curve_chi, self.curve_value) if determined else None)
+
+
+def crystallinity(profile: PoleProfile, keep: np.ndarray, chi_max: float, curve=None) -> Optional[dict]:
+    """``PoleFit.relative_crystallinity`` of ``profile``'s bins ``keep``, the other bins filled from ``curve``
+    (``(chi, N)`` of a model that describes the ring; ``None``: no fill)."""
+    step = math.radians(float(np.mean(np.diff(profile.chi)))) if profile.chi.size > 1 else math.radians(1.)
+    if not keep.any():
+        return None
+    measured = float(np.sum(profile.value[keep]) * step)
+    variance = float(np.sum(np.square(profile.sigma[keep])))
+    shared = profile.modes(keep)
+    if shared is not None:  # each sector level of a changing background moves all its bins together
+        variance += float(np.sum(np.square(np.nansum(shared, axis=1))))
+    error = float(math.sqrt(variance) * step)
+    filled = share = None
+    if curve is not None:
+        missing = ~keep
+        fill = float(np.sum(np.interp(profile.chi[missing], curve[0], curve[1])) * step)
+        filled = measured + max(fill, 0.)
+        share = (filled - measured) / filled if filled > 0 else None
+    return {"measured": measured, "measured_err": error, "filled": filled, "filled_share": share,
+            "unmeasured_deg": _intervals(profile.chi[~keep]), "chi_max": chi_max}
 
 
 def over_band(record: Optional[dict], q_width: float) -> Optional[dict]:
@@ -447,5 +454,5 @@ def fit_pole_figure(profile: PoleProfile, model: str = GAUSSIAN, *, chi0_deg: Op
                    chi2_red_statistical=chi2_red)
 
 
-__all__ = ["BINS", "GAUSSIAN", "MAIER_SAUPE", "PoleFit", "PoleProfile", "SYSTEMATIC_FLOOR", "fit_pole_figure",
-           "fold_profile", "over_band"]
+__all__ = ["BINS", "GAUSSIAN", "MAIER_SAUPE", "PoleFit", "PoleProfile", "SYSTEMATIC_FLOOR", "crystallinity",
+           "fit_pole_figure", "fold_profile", "over_band"]

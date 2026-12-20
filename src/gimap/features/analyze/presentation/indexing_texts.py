@@ -7,8 +7,8 @@ import math
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.orientation_notes import (
-    CRYSTALLINITY_NOTE, coverage_warning, crystallinity_text, measured_f_text, orientation_notes, polarization_text,
-    TILT_SOLID_ANGLE,
+    CRYSTALLINITY_NOTE, coverage_warning, crystallinity_text, measured_f_text, one_direction_text, orientation_notes,
+    polarization_text, TILT_SOLID_ANGLE, two_directions_found, two_fit_line,
 )
 
 from .texts import message_text
@@ -142,6 +142,8 @@ def pole_result_text(result) -> str:
         pass
     elif not fit.ok:
         lines.append(trf("Pole fit not determined ({reasons}).", reasons=tr(fit.message)))
+    elif two_directions_found(result.systematics):
+        lines.append(one_direction_text(", ".join(tr(reason) for reason in fit.quality_reasons), trf))
     elif fit.quality_reasons:
         lines.append("⚠ " + trf("Pole fit not determined ({reasons}).",
                                 reasons=", ".join(tr(reason) for reason in fit.quality_reasons)))
@@ -159,7 +161,9 @@ def pole_result_text(result) -> str:
     crystallinity = crystallinity_text({**record, "filled": None} if missing and record else record, trf)
     if crystallinity:
         lines.append(crystallinity + ". " + tr(CRYSTALLINITY_NOTE))
-    if fit.ok and not missing:
+    if fit.ok and not missing and two_directions_found(result.systematics):
+        lines.append(two_fit_line(result.systematics, trf))  # (the model drawn; the one-direction values would mislead)
+    elif fit.ok and not missing:
         lines.extend(_fit_lines(result))
     lines.append(trf("Background {value} counts/pixel ({source}). 1 − φ is conditional on the background b.",
                      value=format_number(result.background, result.background_sigma), source=tr(result.background_source)))

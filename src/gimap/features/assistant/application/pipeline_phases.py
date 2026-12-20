@@ -11,7 +11,7 @@ from typing import Optional
 
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.orientation_notes import (
-    coverage_warning, crystallinity_text, measured_f_text, range_ends, wide_range,
+    coverage_warning, crystallinity_text, measured_f_text, range_ends, share_text, two_directions_found, wide_range,
 )
 from src.gimap.shared.radial_peaks import orientation_peak_rows
 
@@ -34,6 +34,12 @@ POLE_NEXT = ("f stands without the pole fit. For the width, fit the ring in Phas
              "(Gaussian mosaic, Maier–Saupe), or Crystal orientation (from phase), which allows two populations.")
 """Decisions when a ring's pole fit fails its quality criteria: its estimates are diagnostic, f comes from the
 measured bins (Physics and Methods 7.11)."""
+TWO_DECIDED = ("q = {q} Å⁻¹: two directions — {parallel} parallel to the substrate, {perpendicular} perpendicular, "
+               "{random} random; BIC {gain} lower than with one direction")
+TWO_RULE = ("Two directions are read when their model describes the ring (reduced χ² ≤ 5), each share is at least "
+            "10 % and 3σ, and the BIC is lower by at least 10 than with one direction (Physics and Methods 7.11). The "
+            "same pattern can be two reflections of one texture in this ring: Crystal orientation (from phase) tells "
+            "them apart.")
 CRYSTAL_HINT = ("Open Phases ▸ Pole Figure, choose Crystal orientation (from phase) and look at the ring with the "
                 "largest reduced χ²: a reflection of another phase in its window or a background that changes with χ "
                 "is not in the model.")
@@ -164,7 +170,16 @@ class PhaseStepsMixin:
         if ring.herman is not None and limits:  # the range is the answer: said in the ring's row, no point to check
             low, high = range_ends(limits)
             self._decide("orientation factor", f"q = {q:.4g} Å⁻¹: f between {low} and {high}", RANGE_RULE)
-        if reasons:  # its estimates are diagnostic and not reported, so nothing can be misread
+        two = (pole.get("systematics") or {}).get("two_directions") or {}
+        if pole.get("ok") and two_directions_found(pole.get("systematics")):
+            shares = {name: share_text(two.get(name), two.get(f"{name}_err")) for name in ("along_normal", "in_plane",
+                                                                                            "random")}
+            gain = two.get("bic_gain")
+            self._decide("pole figure", TWO_DECIDED.format(
+                q=f"{q:.4g}", parallel=shares["along_normal"], perpendicular=shares["in_plane"],
+                random=shares["random"], gain="—" if gain is None or not math.isfinite(gain) else f"{gain:.0f}"),
+                TWO_RULE)
+        elif reasons:  # its estimates are diagnostic and not reported, so nothing can be misread
             self._decide("pole figure", POLE_NOT_DETERMINED.format(q=f"{q:.4g}", reasons=", ".join(reasons)), POLE_NEXT)
 
     def _fit_crystal_orientation(self) -> None:

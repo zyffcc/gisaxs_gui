@@ -2504,7 +2504,11 @@ wedge near 0° left empty or filled from neighbouring bands or a determined pole
 ([Physics and Methods 7.7](Physics_Manual.md#77-ring-orientation-and-the-hermans-orientation-factor)). The report
 names the scenario at each limit. When the limits differ by more than 0.05, the ring gives f as this range, to two
 decimals (*f lies between 0.07 and 0.16*), with a ≈ in its row; a range that includes 0 adds that a random orientation
-is not excluded. **Decisions** records each such range and each pole fit that is not determined, with where to fit
+is not excluded. A ring that two directions describe — crystallites with these planes parallel to the substrate and
+others with them perpendicular to it, as edge-on and face-on crystallites of a conjugated polymer — gives instead the
+three shares, parallel, perpendicular and random, each with its ±: f averages the two directions and can be near 0
+though no crystallite is random. The same pattern can be two reflections of one texture in one ring, such as (002) and
+(110) of perovskite; **Crystal orientation (from phase)** tells them apart. **Decisions** records each such range and each pole fit that is not determined, with where to fit
 the width (**Phases ▸ Pole Figure** with another model, or **Crystal orientation (from phase)**). The command-line `azimuthal_last_ring.csv`
 header records the factors and limits of the analysed ring of that curve.
 
@@ -3289,8 +3293,9 @@ scan, without `_m01`.
   the choice names them, and without a ring in I(χ) the choice is greyed out. The q window is the same in every frame.
   One row per frame: the measured Hermans `f measured` with its error and systematic range (`f sys low`, `f sys high`),
   `f_iso` of an isotropic ring over the same χ, `rDoC` with its error (and `rDoC filled` with the fitted wedge), the
-  pole model's f, oriented fraction, FWHM and direction, the background and its source, αi, the exposure and the
-  saturated pixels in the ring. A frame whose ring does not stand above the background (an amorphous or molten film)
+  pole model's f, oriented fraction, FWHM and direction, the shares of a ring with two directions (`fraction parallel`,
+  `fraction perpendicular`, `fraction random`, each with its error; empty unless the ring has two directions), the
+  background and its source, αi, the exposure and the saturated pixels in the ring. A frame whose ring does not stand above the background (an amorphous or molten film)
   keeps its rDoC, near 0, and has no f; neither has an f outside [−0.5, 1]. The note says why, and also when the
   ring's centre lies near the edge of the window (move or widen the band) or pixels are saturated. The trend plot
   shows f in its systematic range with f_iso, and rDoC. A line under the table's header says when rDoC is not
@@ -3571,6 +3576,11 @@ order and reduced χ². The reduced χ² counts a 2 % systematic error of each 1
 (Physics and Methods 7.11); the ± values use counting statistics. The oriented fraction depends on the background b. A fit is marked
 *not determined* if it fails to converge, reduced χ² exceeds 5, a fitted parameter reaches a bound, or
 FWHM exceeds 100°. The result gives the reason and leaves that fit's wedge fill out of the measured f range.
+Every ring is also fitted with two directions, along the normal and in the plane, plus a random part. When that fit
+describes the ring clearly better than one direction, the plot draws it (*Two directions and random*), the result
+opens with the three shares, says that one direction does not describe the ring (or describes it less well) and gives
+the two widths, and this model fills the unmeasured χ of rDoC filled and of the systematic range of f; Physics and
+Methods 7.11 gives the criteria.
 The report also shows any weak |χ| interval excluded next to the exit-angle cut.
 
 **Background around the ring.** The background b is measured once more beside the ring, in q just below and above

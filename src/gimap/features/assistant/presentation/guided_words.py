@@ -21,6 +21,7 @@ from src.gimap.shared.orientation_notes import COVERAGE_WARNING, NO_EXCESS
 from ..application.gisaxs_procedure import (BIC_RIVALS, DIFFERENT_VALUES, OVERLAP, PROBABLE, RADIUS_OPEN, SEVERAL_VALUES,
                                             TWO_BANDS_CUT, TWO_BANDS_WHY, YONEDA_CUT, YONEDA_WHY)
 from ..application.giwaxs_decisions import ASSUMED_POLARIZATION, RINGS_KEPT, RINGS_KEPT_ONE, UNAFFECTED
+from ..application.pipeline_phases import TWO_DECIDED
 from ..application.powder_procedure import (INDEXED_LINE, PEAKS_LINE, PEAKS_LINE_ONE, POWDER_DECISION, POWDER_WHY,
                                             WIDTHS_DECISION, WIDTHS_DECISION_ONE, WIDTHS_LINE, WIDTHS_LINE_ONE)
 from src.gimap.shared.mesophase_text import ALSO, NOT_SEEN, ORDERS_VALUE, STRUCTURE_VALUE
@@ -33,6 +34,7 @@ from ..application.giwaxs_checks import (ABSORPTION_WHY, PEAK_EDGE_WHY, REFRACTI
 SENTENCES = (
     "Peak search skipped · {points} of {minimum} required points",
     "Crystal orientation of {phase} not determined: {reasons}",  # pipeline_phases.CRYSTAL_UNDETERMINED
+    TWO_DECIDED,  # a ring with two directions (pipeline_phases)
     "used the calibration opened with the frames (instrument profile '{name}')",  # pipeline_geometry.OPENED_DECISION
     "The estimate draws {weight}% of its weight from {feature}.",
     "{reference} and frame αi = {value}° ({method}) differ by more than 3σ.",

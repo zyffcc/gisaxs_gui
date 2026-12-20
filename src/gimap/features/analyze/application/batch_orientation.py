@@ -3,7 +3,8 @@ Results ▸ Orientation gives it for the frame on screen (``pole_figure``; Physi
 
 One row per frame: the measured Hermans f with its statistical error and its systematic range, f_iso of an isotropic
 ring over the same χ, the relative crystallinity rDoC of the ring (measured part, and with the fitted wedge), and the
-pole model's f, oriented fraction, width and direction. The q window is the same in every frame; the background under
+pole model's f, oriented fraction, width and direction, or the shares of a ring with two directions (planes
+parallel and perpendicular to the substrate, and random; Physics and Methods 7.11). The q window is the same in every frame; the background under
 the ring is found in each frame. A frame whose ring does not stand above that background (an amorphous or a molten
 film) gives rDoC near 0 and no f: the moment of a ring that is not there is not an orientation. Neither is an f
 outside [−0.5, 1]: it is NaN, and the note says why."""
@@ -33,8 +34,9 @@ SPREAD = 0.01
 COLUMNS = (
     "f measured", "f measured err", "f sys low", "f sys high", "f_iso", "rDoC", "rDoC err", "rDoC filled",
     "filled share", "unmeasured chi (deg)", "f pole model", "oriented fraction", "oriented fraction err",
-    "FWHM (deg)", "FWHM err", "direction (deg)", "direction err", "chi2_red", "background", "alpha_i (deg)",
-    "exposure (s)", "saturated pixels",
+    "FWHM (deg)", "FWHM err", "direction (deg)", "direction err", "chi2_red", "fraction parallel",
+    "fraction parallel err", "fraction perpendicular", "fraction perpendicular err", "fraction random",
+    "fraction random err", "background", "alpha_i (deg)", "exposure (s)", "saturated pixels",
 )
 """The columns of a row after ``frame`` and before ``background source`` and ``note`` (the CSV writes them in this
 order; a value that was not determined is NaN, and the note says why)."""
@@ -49,6 +51,10 @@ OUTSIDE = ("f not determined: the moment of the measured chi bins, {f}, is outsi
 TEMPLATES = (NO_EXCESS, POLE_NOT_DETERMINED, AT_EDGE, SATURATED, OUTSIDE)
 """The notes of a row that carry values, for the interface language (``presentation/texts.py``)."""
 INCOMPLETE = "the systematic range of f is incomplete"
+TWO_DIRECTIONS = ("two directions: these planes parallel and perpendicular to the substrate (the fraction columns); f "
+                  "averages them")
+"""The note of a frame whose ring two directions describe (``pole_two_directions``)."""
+TWO_COLUMNS = {"fraction parallel": "along_normal", "fraction perpendicular": "in_plane", "fraction random": "random"}
 
 
 @dataclass(frozen=True)
@@ -129,10 +135,12 @@ def frame_orientation(analysis: Optional[FrameAnalysis], setup: OrientationSetup
     points = None
     if profile is not None:
         shown = profile.measured & np.isfinite(profile.value) & (profile.chi <= result.chi_max)
-        model = math.isfinite(row["f pole model"]) and fit.curve_chi.size  # (no model where the row has none)
+        two = result.two_directions
+        drawn = two if two is not None and two.found else fit  # (the model the row gives)
+        model = math.isfinite(row["f pole model"]) and drawn.curve_chi.size  # (no model where the row has none)
         points = {"chi": profile.chi[shown].tolist(), "value": profile.value[shown].tolist(),
-                  "model_chi": fit.curve_chi.tolist() if model else [],
-                  "model_value": fit.curve_value.tolist() if model else []}
+                  "model_chi": drawn.curve_chi.tolist() if model else [],
+                  "model_value": drawn.curve_value.tolist() if model else []}
     return {"row": row, "points": points, "exposure_divided": divided, "corrections": corrections}
 
 
@@ -173,7 +181,15 @@ def orientation_row(label: str, result: Optional[PoleFigure] = None, *, error: s
         row["f sys low"], row["f sys high"] = _number(span[0]), _number(span[1])
     if systematics.get("incomplete"):
         notes.append(INCOMPLETE)
-    if fit.ok and not fit.quality_reasons:
+    two = result.two_directions if result.two_directions is not None and result.two_directions.found else None
+    if two is not None:  # the shares, f and χ²_red of the model with two directions, which describes the ring
+        for column, name in TWO_COLUMNS.items():
+            row[column], row[column + " err"] = _number(two.values.get(name)), _number(two.errors.get(name))
+        row["f pole model"], row["chi2_red"] = _number(two.values.get("herman")), _number(two.chi2_red)
+        row["rDoC filled"], row["filled share"] = (_number(crystallinity.get("filled")),
+                                                   _number(crystallinity.get("filled_share")))
+        notes.append(TWO_DIRECTIONS)
+    elif fit.ok and not fit.quality_reasons:
         values, errors = fit.values, fit.errors
         row.update({
             "f pole model": _number(values.get("herman")),
@@ -226,6 +242,10 @@ def orientation_comments(setup: OrientationSetup, rows: Sequence[dict], *, expos
         f"{SECTOR_DEG:g} deg of chi; and where the moment is outside [-0.5, 1]. The note says which",
         "background: in each frame, the baseline of a Gaussian fitted to I(q) at the ring (straight, or quadratic "
         "where that fits better), else the mean of I(q) beside the window; background source says which",
+        "fraction parallel / perpendicular / random: where two directions describe the ring (Physics and Methods "
+        "7.11), the shares of the crystallites with these planes parallel to the substrate (chi near 0), "
+        "perpendicular to it (chi near 90 deg) and random, each with its 1 sigma; f pole model, chi2_red and rDoC filled "
+        "are then those of that model. Empty unless the ring has two directions",
     ]
     corrections = corrections or {}
     polarization = _number(corrections.get("polarization"))
@@ -239,6 +259,10 @@ def orientation_comments(setup: OrientationSetup, rows: Sequence[dict], *, expos
     if edge:
         lines.append(f"{edge} of {len(rows)} frames: the ring's centre in I(q) is near or past the edge of the q "
                      "window (note); its rDoC is too low")
+    two = sum(1 for row in rows if math.isfinite(_number(row.get("fraction parallel"))))
+    if two:
+        lines.append(f"{two} of {len(rows)} frames: two directions (fraction columns); their f averages the two and "
+                     "does not tell this mixture from a random or a weak orientation")
     saturated = sum(1 for row in rows if _number(row.get("saturated pixels")) > 0)
     if saturated:
         lines.append(f"{saturated} of {len(rows)} frames have saturated pixels in the ring (saturated pixels): their "
@@ -271,6 +295,6 @@ def rdoc_cautions(rows: Sequence[dict], *, exposure_divided: bool) -> list[str]:
 
 __all__ = [
     "AT_EDGE", "COLUMNS", "EDGE_SHARE", "NO_EXCESS", "NO_RING", "NO_RING_CURVE", "OUTSIDE", "OrientationSetup",
-    "RING_STANDS", "SATURATED", "SPREAD", "TEMPLATES", "edge_centre", "frame_orientation", "orientation_comments",
+    "RING_STANDS", "SATURATED", "SPREAD", "TEMPLATES", "TWO_DIRECTIONS", "edge_centre", "frame_orientation", "orientation_comments",
     "orientation_fit_curve", "orientation_row", "rdoc_cautions", "ring_stands",
 ]

@@ -39,7 +39,7 @@ from .indexing_texts import (
 )
 from .views.indexing_view import IndexingView
 
-POLE_POINTS, POLE_LEFT_OUT, POLE_MODEL = "#2563eb", "#9ca3af", "#f97316"
+POLE_POINTS, POLE_LEFT_OUT, POLE_MODEL, POLE_TWO = "#2563eb", "#9ca3af", "#f97316", "#059669"
 
 
 def _item(text: str, data=None) -> QTableWidgetItem:
@@ -417,7 +417,12 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
                 curves.append((tr("not fitted"), profile.chi[shown & ~fitted], profile.value[shown & ~fitted]))
                 colors.append(POLE_LEFT_OUT)
                 markers.append(True)
-        if fit.ok and fit.curve_chi.size:
+        two = result.two_directions
+        if two is not None and two.found and two.curve_chi.size:  # (the model that describes the ring)
+            curves.append((tr("Two directions and random"), two.curve_chi, two.curve_value))
+            colors.append(POLE_TWO)
+            markers.append(False)
+        elif fit.ok and fit.curve_chi.size:
             curves.append((tr(MODEL_NAMES.get(fit.model, fit.model)), fit.curve_chi, fit.curve_value))
             colors.append(POLE_MODEL)
             markers.append(False)

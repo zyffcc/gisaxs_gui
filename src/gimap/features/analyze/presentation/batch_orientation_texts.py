@@ -8,7 +8,7 @@ from typing import Optional
 
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.numbers import format_number
-from src.gimap.shared.orientation_notes import measured_f_text
+from src.gimap.shared.orientation_notes import measured_f_text, share_text
 
 from ..application.batch_orientation import OrientationSetup
 from .texts import message_text
@@ -17,6 +17,8 @@ from .views.indexing_view import DIRECTION_ITEMS, MODEL_ITEMS
 ORIENTATION_SETUP = "q = {low} to {high} Å⁻¹, {model}, {direction}"
 ORIENTATION_NOT_MEASURED = "Not measured — {why}"
 ORIENTATION_POLE = "Pole model: oriented fraction {fraction}, FWHM {fwhm}°, direction {direction}°"
+ORIENTATION_TWO = ("Two directions: {parallel} of the crystallites with these planes parallel to the substrate, "
+                   "{perpendicular} perpendicular, {random} random")
 
 
 def batch_orientation_setup(analysis, panel=None) -> Optional[OrientationSetup]:
@@ -68,6 +70,10 @@ def orientation_summary(found: dict) -> tuple[str, str]:
         lines.append("Hermans f = " + measured_f_text(row["f measured"], row.get("f measured err"), limits,
                                                        isotropic=row.get("f_iso"), word=tr))
     lines.append("rDoC = " + format_number(row["rDoC"], row.get("rDoC err")))
+    if math.isfinite(_number(row.get("fraction parallel"))):
+        shares = {key: share_text(row[f"fraction {key}"], row.get(f"fraction {key} err"))
+                  for key in ("parallel", "perpendicular", "random")}
+        lines.append(trf(ORIENTATION_TWO, **shares))
     if math.isfinite(_number(row.get("oriented fraction"))):
         lines.append(trf(ORIENTATION_POLE, fraction=format_number(row["oriented fraction"], row.get("oriented fraction err")),
                          fwhm=format_number(row["FWHM (deg)"], row.get("FWHM err")),
