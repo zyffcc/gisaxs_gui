@@ -40,8 +40,8 @@ HALO_SIGMAS = 3.0
 SHAPE_CHI2 = 3.0
 """A sector whose χ²ᵣ exceeds this × max(1, χ²ᵣ of the ring) does not keep the ring's shapes."""
 TEXTURE_SIGMAS = 3.0
-TEXTURE_DIFFERENCE = 0.10
-TEXTURE_RATIO = 3.0
+TEXTURE_DIFFERENCE = 0.05
+TEXTURE_RATIO = 2.0
 """Textured: Xc,op and Xc,ip differ by ≥ ``TEXTURE_SIGMAS`` σ, and by ≥ ``TEXTURE_DIFFERENCE`` or by a factor
 ``TEXTURE_RATIO`` in C/H (a film of low Xc whose peaks lie in one direction)."""
 SERIES_DIFFERENCE = 0.10

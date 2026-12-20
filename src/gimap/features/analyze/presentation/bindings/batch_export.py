@@ -72,7 +72,7 @@ ANGLE_FIRST = ("αi is not known: Batch Export would compute every frame at 0°,
 from ..texts import curve_title, message_text
 from ..peak_window_dialog import XC_NONE
 from ...application.peak_window import no_peak_note
-from ...application.peak_window_texture import TEXTURED, textured_values
+from ...application.peak_window_texture import sector_line
 from ..batch_orientation_texts import batch_orientation_setup, orientation_setup_text, orientation_summary
 from .settings_import import SETTINGS_FILTER, SettingsImportMixin
 
@@ -674,9 +674,9 @@ def _window_summary(result) -> tuple[str, str]:
         if math.isfinite(fit.crystallinity):
             lines.append("Xc = " + format_number(fit.crystallinity, fit.crystallinity_err)
                          + (" — " + message_text(no_peak_note(fit)) if no_peak_note(fit) else ""))
-            textured = textured_values(result.texture)
-            if textured:
-                lines.append(trf(TEXTURED, **textured))
+            sectors = sector_line(result.texture)
+            if sectors:
+                lines.append(message_text(sectors))
         else:
             level = "warning"
             lines.append(trf(XC_NONE, reason="; ".join(message_text(part) for part in fit.crystallinity_note.split("; "))))

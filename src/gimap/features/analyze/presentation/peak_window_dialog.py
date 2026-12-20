@@ -46,7 +46,7 @@ from ..application.peak_window import (
     XC_SATURATED,
     saturated_pixels,
 )
-from ..application.peak_window_texture import TEXTURED, textured_values
+from ..application.peak_window_texture import sector_line
 from ..application.window_reflections import (assign_window, assigned_reflections, reflection_cell,
                                               reflection_lines, under_peak)
 from .peak_orders_text import orders_line
@@ -508,9 +508,9 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             amorphous = no_peak_note(fit)  # every peak below its significance: an upper bound says more
             if saturated_pixels(result):
                 amorphous = "; ".join(part for part in (amorphous, XC_SATURATED) if part)
-            textured = textured_values(result.texture)  # the sectors' Xc differ: this Xc follows the texture too
+            sectors = sector_line(result.texture)  # textured (this Xc follows the texture too), alike, or why not
             self.crystallinity_label.setText(text + (" — " + message_text(amorphous) if amorphous else "")
-                                             + ("\n" + trf(TEXTURED, **textured) if textured else ""))
+                                             + ("\n" + message_text(sectors) if sectors else ""))
             self.crystallinity_label.setProperty("gimapRole", "")
         else:
             reasons = "; ".join(message_text(part) for part in fit.crystallinity_note.split("; "))

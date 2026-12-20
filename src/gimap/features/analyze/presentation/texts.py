@@ -37,7 +37,7 @@ from ..application.peak_window import NO_WINDOW_CURVE
 from ..application.qmap_gallery import NO_Q_MAP
 from ..application.batch_orientation import TEMPLATES as ORIENTATION_TEMPLATES
 from ..application.peak_window_footprint import TEMPLATES as FOOTPRINT_TEMPLATES
-from ..application.peak_window_texture import SECTORS_NOT_DETERMINED, TEXTURED_NOTE
+from ..application.peak_window_texture import SECTORS_NOT_DETERMINED, SECTORS_SHOWN, TEXTURED, TEXTURED_NOTE
 from ..domain.peak_window_sectors import TEMPLATES as SECTOR_TEMPLATES
 from src.gimap.shared.material_formula import TEMPLATES as FORMULA_TEMPLATES
 from src.gimap.shared.mesophase import TEMPLATES as MESOPHASE_TEMPLATES
@@ -155,7 +155,7 @@ TEMPLATES: tuple[tuple[str, dict[str, Callable[[str], str]]], ...] = (
     *((template, {}) for template in ORIENTATION_TEMPLATES),  # the note of a frame of an orientation batch
     *((template, {}) for template in SIZE_TEMPLATES),  # why a peak has no Scherrer size
     *((template, {}) for template in FOOTPRINT_TEMPLATES),  # the footprint: why it is not removed, how L moves
-    *((template, {}) for template in (*SECTOR_TEMPLATES, TEXTURED_NOTE)),  # Xc out of plane and in plane
+    *((template, {}) for template in (*SECTOR_TEMPLATES, TEXTURED_NOTE, TEXTURED, SECTORS_SHOWN)),  # the sectors' Xc
     (SECTORS_NOT_DETERMINED, {"reasons": lambda text: _sector_reasons(text)}),
     *((template, {}) for template in MESOPHASE_TEMPLATES),  # why the peaks name no ordered structure
     *((template, {"error": _frame_beyond} if template == FEWER_FRAMES else {}) for template in READ_ERRORS),

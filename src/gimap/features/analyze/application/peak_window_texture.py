@@ -12,7 +12,11 @@ from ..domain.peak_window_sectors import SECTORS, SectorTexture, texture_changes
 
 TEXTURED = ("Xc is {out} out of plane and {inside} in plane: the peaks are textured, so the Xc of the full ring "
             "changes with the texture as well as with the crystalline fraction. Compare it only between frames of "
-            "like texture, or compare the rDoC of a ring (Batch Export ▸ Orientation).")
+            "like texture, or compare a ring's rDoC, its relative crystallinity from the intensity over every "
+            "orientation (Batch Export ▸ Orientation).")
+SECTORS_SHOWN = "Xc is {out} out of plane and {inside} in plane."
+"""The sectors' Xc when they do not differ beyond the limits of ``SectorTexture.textured``: said, so that no line is
+not read as a film without texture."""
 TEXTURED_NOTE = "textured: Xc out of plane {out}, in plane {inside}"
 SECTORS_NOT_DETERMINED = "Xc of the sectors not determined: {reasons}"
 TEXTURE_COLUMNS = ("Xc out of plane", "Xc out of plane err", "Xc in plane", "Xc in plane err")
@@ -24,13 +28,14 @@ TEXTURE_COMMENT = (
 CHANGES_DIFFERENCE = (
     "CHECK: the texture changes across the frames: Xc out of plane minus Xc in plane runs from {low} to {high}, so the "
     "Xc of the full ring follows the texture as well as the crystalline fraction. To follow the crystalline amount "
-    "without the texture's bias, compare the rDoC of a ring (Batch Export > Orientation).")
+    "without the texture's bias, compare a ring's rDoC, its relative crystallinity from the intensity over every "
+    "orientation (Batch Export > Orientation).")
 CHANGES_RATIO = (
     "CHECK: the texture changes across the frames: the peaks against the halo are {low} to {high} times as strong out "
     "of plane as in plane, so the Xc of the full ring follows the texture as well as the crystalline fraction. To "
-    "follow the crystalline amount without the texture's bias, compare the rDoC of a ring (Batch Export > "
-    "Orientation).")
-TEMPLATES = (TEXTURED, TEXTURED_NOTE, SECTORS_NOT_DETERMINED, CHANGES_DIFFERENCE, CHANGES_RATIO)
+    "follow the crystalline amount without the texture's bias, compare a ring's rDoC, its relative crystallinity from "
+    "the intensity over every orientation (Batch Export > Orientation).")
+TEMPLATES = (TEXTURED, SECTORS_SHOWN, TEXTURED_NOTE, SECTORS_NOT_DETERMINED, CHANGES_DIFFERENCE, CHANGES_RATIO)
 """English; ``zh_peak_window`` translates them."""
 
 
@@ -55,6 +60,18 @@ def textured_values(texture: Optional[SectorTexture]) -> Optional[dict]:
     if texture is None or not texture.textured:
         return None
     return {"out": _xc(texture.out_of_plane), "inside": _xc(texture.in_plane)}
+
+
+def sector_line(texture: Optional[SectorTexture]) -> str:
+    """What Fit Peaks in a Window and Try on This Frame say of the sectors (English; ``texts.message_text``
+    translates it): textured, the two values, or why a sector gave none; empty without sectors."""
+    if texture is None:
+        return ""
+    note = texture_note(texture)
+    if note.startswith(SECTORS_NOT_DETERMINED.split("{")[0]):
+        return note
+    values = {"out": _xc(texture.out_of_plane), "inside": _xc(texture.in_plane)}
+    return (TEXTURED if texture.textured else SECTORS_SHOWN).format(**values)
 
 
 def texture_columns(texture: Optional[SectorTexture]) -> dict:

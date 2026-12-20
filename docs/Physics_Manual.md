@@ -2971,8 +2971,8 @@ Xc,s = Σ_k a_k,s C_k / (Σ_k a_k,s C_k + a_h,s H)                              
 C_k and H are the areas of (7.54) and σ(Xc,s) comes from the covariance of (7.56a), scaled by max(1, χ²ᵣ). The
 amorphous halo is the internal standard: absorption, polarisation, the footprint and the solid angle scale the peaks
 and the halo of one sector alike and cancel in Xc,s to first order, so crystallites without a preferred direction
-give Xc,op ≈ Xc,ip. The peaks are *textured* when |Xc,op − Xc,ip| ≥ 3σ and either |Xc,op − Xc,ip| ≥ 0.10, or
-(C/H)op and (C/H)ip differ by a factor 3 (also beyond 3σ), or one sector holds no peak. The Xc of the full ring
+give Xc,op ≈ Xc,ip. The peaks are *textured* when |Xc,op − Xc,ip| ≥ 3σ and either |Xc,op − Xc,ip| ≥ 0.05, or
+(C/H)op and (C/H)ip differ by a factor 2 (also beyond 3σ), or one sector holds no peak. The Xc of the full ring
 weighs the crystallites by detector pixels, so it then changes with the texture as well as with the crystalline
 fraction; the rDoC of a ring (§7.13) weighs them by sin χ. A sector's Xc is not determined when its points span less
 than 80 % of the window or leave a gap wider than 20 % of it (the missing wedge, which widens with q, or the mask),

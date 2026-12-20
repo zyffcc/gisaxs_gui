@@ -2247,7 +2247,7 @@ semicrystalline polymer, a perovskite or another film with a broad amorphous hum
    window, say) keeps the peaks you added; **Clear** removes them too. Closed and opened again, the dialog comes back
    with its curve, window and peaks.
 2. Choose the **Peak shape** (Pseudo-Voigt with one η for all peaks, Gaussian or Lorentzian) and the **Halo**:
-   **None**; **Broad Gaussian**, at least **At least** wide (0.25 Å⁻¹ by default) and 3 × the widest peak; or
+   **None**; **Broad Gaussian**, no narrower than **At least** (0.25 Å⁻¹ by default) and 3 × the widest peak; or
    **Measured amorphous curve**, scaled but not shifted: **From a File…** (an I(q) table of the amorphous state) or
    **The Curve of This Frame** (open the melt, or the first frame of a crystallisation, first).
 3. **Fit**. The plot shows the data, the fit, each peak, the halo and the straight background, and below it the
@@ -2314,11 +2314,16 @@ detected (Xc < … at 95 %)*. Under a Gaussian halo a peak is at most 0.6 × **A
 (a π-stacking peak of a poorly ordered polymer), raise **At least**.
 
 On the full ring I(q) of a GIWAXS frame, the out-of-plane and in-plane sectors are also fitted with the shapes of this
-fit, the halo serving as the internal standard (Physics and Methods 7.14). When their Xc differ — the peaks lie
-mostly out of plane or mostly in plane — a second line gives both, for example *Xc is 0.31 ± 0.01 out of plane and
-0.05 ± 0.01 in plane*: the Xc of the full ring then changes with the texture as well as with the crystalline
-fraction, so compare it only between frames of like texture, or compare the rDoC of a ring (**Batch Export ▸
-Orientation**). Try on This Frame in Batch Export says the same.
+fit, the halo serving as the internal standard (Physics and Methods 7.14). A second line gives both, for example
+*Xc is 0.31 ± 0.01 out of plane and 0.05 ± 0.01 in plane*, or says why a sector gave none. When they differ by 0.05
+or more, or the peaks against the halo by a factor 2, beyond their errors, the line says the peaks are textured: the
+Xc of the full ring then changes with the texture as well as with the crystalline fraction, so compare it only
+between frames of like texture, or compare a ring's rDoC, its relative crystallinity from the intensity over every
+orientation (**Batch Export ▸ Orientation**). Try on This Frame in Batch Export says the same.
+
+**What to report.** Xc of the full ring is an apparent crystallinity: give it with the window, the halo's shape and
+the two sector values. Its ± is statistical; the window and the halo's shape move Xc too, so fit every frame of a
+comparison alike (**Use in Batch Export**). To compare samples or frames of different texture, compare a ring's rDoC.
 
 When three or more of the fitted peaks are the orders of one spacing (1:2:3 …, such as the lamellar stacking of a
 polymer or the (00l) series of a layered perovskite), a line under the table says what their widths give: widths

@@ -60,7 +60,8 @@ NO_CURVES = "This frame has no I(q) curve to fit."
 SATURATED_PEAK = ("{n} saturated pixels lie under it: its height and area are too small and its FWHM too wide (L too "
                   "small); measure it with a shorter exposure or an attenuator")
 XC_SATURATED = "Xc too small: the top of a peak is saturated"
-XC_MEANING = "1D, from this curve's window, not corrected for orientation: compare only curves measured and cut alike"
+XC_MEANING = ("1D and not corrected for orientation; the ± is statistical, and the window, the halo's shape and the "
+              "texture move Xc too: compare only curves measured, cut and fitted alike")
 
 
 @dataclass(frozen=True)
@@ -710,6 +711,10 @@ def _instrument_source(setup: WindowSetup) -> str:
     return f" (from the rings of the calibrant {source.get('calibrant_file')}: {how})"
 
 
+AREA_COMMENT = ("area: the integral of a peak over q (halo area in window: of the halo inside the window), in the "
+                "curve's intensity times 1/A (the intensity as the README's Units say)")
+
+
 def window_comments(setup: WindowSetup, start: str, frames: Sequence[dict] = ()) -> list[str]:
     """The ``#`` lines of a batch table of window fits: what was fitted, how to read Xc and L, and whether the
     texture changes across ``frames`` (the batch's, each with its ``texture`` summary)."""
@@ -719,6 +724,7 @@ def window_comments(setup: WindowSetup, start: str, frames: Sequence[dict] = ())
         f"model: {SHAPE_WORDS.get(setup.profile, setup.profile)} peaks + halo: {HALO_WORDS[setup.halo]} + straight "
         f"background; start values: {start}",
         "L (nm): " + _scherrer_line(setup, None),
+        AREA_COMMENT,
     ]
     if setup.halo != HALO_NONE:
         lines.append(f"Xc = C / (C + H), C and H the peaks' and the halo's areas inside the window: {XC_MEANING}; "

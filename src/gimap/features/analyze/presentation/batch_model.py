@@ -103,6 +103,14 @@ MISSING_NAMED = 6
 """A table names at most this many frames that are missing from it (the README has every one)."""
 
 
+def _xc_trend(table: FitTable) -> list:
+    """Xc against frame; on the full ring of GIWAXS frames with Xc out of plane and in plane beside it, so the figure
+    shows a texture that the full ring's Xc follows (``domain/peak_window_sectors``)."""
+    sectors = table.trend("Xc out of plane", "Xc out of plane err") + table.trend("Xc in plane", "Xc in plane err")
+    ring = table.trend("Xc", "Xc err")
+    return ([("Xc (full ring)",) + tuple(curve[1:]) for curve in ring] + sectors) if sectors else ring
+
+
 def _trend_panels(table: FitTable, kind: str) -> list:
     """The fitted values against frame: position, width and area of the peaks (and Xc of a window fit with a
     halo), or the model's sizes."""
@@ -117,7 +125,7 @@ def _trend_panels(table: FitTable, kind: str) -> list:
     if kind == FIT_NUMBERS:  # d⊥ (or its range), 2π/q* and the Yoneda band, with their 1σ
         return numbers_panels(table)
     if kind in (FIT_PEAKS, FIT_WINDOW):  # with the errors of the fit as bars
-        panels = [("Xc", table.trend("Xc", "Xc err"))] if kind == FIT_WINDOW else []
+        panels = [("Xc", _xc_trend(table))] if kind == FIT_WINDOW else []
         panels += [(label, table.trend(suffix, error)) for label, suffix, error in (
             ("q (1/A)", " q (1/A)", " q err"), ("FWHM (1/A)", " FWHM (1/A)", " FWHM err"), ("area", " area", " area err"),
         )]

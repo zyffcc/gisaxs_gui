@@ -23,6 +23,7 @@ from src.gimap.features.analyze.application.peak_window_texture import (
     TEXTURE_COLUMNS,
     texture_change_line,
     texture_note,
+    sector_line,
     textured_values,
 )
 from src.gimap.features.analyze.presentation.texts import message_text
@@ -74,15 +75,32 @@ def test_crystallites_without_a_direction_give_one_xc_in_both_sectors_whatever_s
         assert abs(texture.out_of_plane.value - fit.crystallinity) < 0.01
 
 
-@pytest.mark.parametrize("out_of_plane, in_plane", [(1.8, 0.2), (2.0, 0.0), (0.17, 0.03)])
+@pytest.mark.parametrize("out_of_plane, in_plane", [(1.8, 0.2), (2.0, 0.0), (1.3, 0.7), (0.17, 0.03)])
 def test_peaks_stronger_in_one_direction_are_named_textured(out_of_plane, in_plane) -> None:
-    """Edge-on lamellae, a ring seen only out of plane, and a film of low Xc whose peaks are 6 times as strong out
-    of plane (Xc 4 % against 0.7 %: a difference below 0.10, a factor above 3)."""
+    """Edge-on lamellae, a ring seen only out of plane, peaks twice as strong out of plane (Xc 0.25 against 0.15),
+    and a film of low Xc whose peaks are 6 times as strong out of plane (Xc 4 % against 0.7 %: a difference below
+    0.05, a factor above 2)."""
     texture = _texture(_ring(), _curve(peaks=out_of_plane, seed=5), _curve(peaks=in_plane, seed=6))
     assert texture.determined and texture.textured and texture.stronger == OUT_OF_PLANE
     assert texture.out_of_plane.error > 0 and texture.in_plane.error > 0  # also where no peak shows: σ(C_s) > 0
     values = textured_values(texture)
     assert values is not None and "±" in values["out"]
+    assert sector_line(texture).startswith(f"Xc is {values['out']} out of plane") and "textured" in sector_line(texture)
+
+
+def test_the_dialog_says_the_sectors_also_when_they_are_alike_or_not_determined() -> None:
+    fit = _ring()
+    alike = _texture(fit, _curve(peaks=1.1, seed=12), _curve(peaks=0.9, seed=13))  # Xc 0.22 against 0.18
+    assert alike.determined and not alike.textured
+    line = sector_line(alike)
+    assert line.startswith("Xc is ") and line.endswith(" in plane.") and "textured" not in line  # said, not silent
+    moved = _texture(fit, _curve(shift=0.03, seed=7), _curve(seed=8))
+    assert sector_line(moved) == texture_note(moved) and sector_line(None) == ""
+    apply_language("zh", [])
+    try:
+        assert message_text(line).startswith("面外 Xc 为 ") and message_text(sector_line(moved)).startswith("扇区的 Xc 未确定")
+    finally:
+        apply_language("en", [])
 
 
 def test_a_sector_that_does_not_keep_the_ring_s_shapes_or_holds_no_halo_is_not_determined() -> None:
@@ -118,6 +136,22 @@ def test_a_batch_whose_texture_changes_beyond_the_errors_is_flagged() -> None:
              {"difference": 0.03, "difference_err": 0.002, "log_ratio": 1.2, "log_ratio_err": 0.05}]  # low Xc
     assert texture_changes(faint)["by"] == "ratio" and "1 to 3.3 times as strong" in texture_change_line(faint)
     assert texture_changes([{}, None, steady[0]]) is None  # one frame with a texture: nothing to compare
+
+
+def test_the_trend_figure_draws_the_sectors_beside_the_ring_s_xc() -> None:
+    from src.gimap.features.analyze.application import FitTable
+    from src.gimap.features.analyze.presentation.batch_model import _trend_panels
+
+    table = FitTable(FIT_WINDOW)
+    for number, (ring, out_of_plane, in_plane) in enumerate(((0.11, 0.02, 0.38), (0.16, 0.14, 0.23)), start=1):
+        table.add({"frame": f"f{number}", "Xc": ring, "Xc err": 0.001, "Xc out of plane": out_of_plane,
+                   "Xc out of plane err": 0.001, "Xc in plane": in_plane, "Xc in plane err": 0.001}, number)
+    (label, curves), = [panel for panel in _trend_panels(table, FIT_WINDOW) if panel[0] == "Xc"]
+    assert [curve[0] for curve in curves] == ["Xc (full ring)", "Xc out of plane", "Xc in plane"]
+    assert curves[1][2].tolist() == [0.02, 0.14] and curves[2][3].tolist() == [0.001, 0.001]
+    plain = FitTable(FIT_WINDOW)
+    plain.add({"frame": "f1", "Xc": 0.2, "Xc err": 0.01}, 1)  # no sectors: Xc alone, as before
+    assert [curve[0] for curve in _trend_panels(plain, FIT_WINDOW)[0][1]] == ["Xc"]
 
 
 def test_the_batch_row_carries_both_sectors_and_names_a_textured_ring() -> None:
@@ -157,3 +191,4 @@ def test_a_giwaxs_batch_on_the_full_ring_writes_the_sector_columns(batch_page, t
     header = next(line for line in lines if not line.startswith("#")).split(",")
     assert all(column in header for column in TEXTURE_COLUMNS)
     assert any(line.startswith("# Xc out of plane, Xc in plane: ") for line in lines)
+    assert any(line.startswith("# area: the integral of a peak over q") for line in lines)  # its unit

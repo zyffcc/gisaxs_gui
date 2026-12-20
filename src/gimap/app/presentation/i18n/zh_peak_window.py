@@ -154,9 +154,11 @@ PEAK_WINDOW_ZH = {
     "Apparent crystallinity Xc = {value} ({meaning})": "表观结晶度 Xc = {value}（{meaning}）",
     ("Xc is {out} out of plane and {inside} in plane: the peaks are textured, so the Xc of the full ring changes with "
      "the texture as well as with the crystalline fraction. Compare it only between frames of like texture, or compare "
-     "the rDoC of a ring (Batch Export ▸ Orientation)."):
+     "a ring's rDoC, its relative crystallinity from the intensity over every orientation (Batch Export ▸ "
+     "Orientation)."):
         "面外 Xc 为 {out}，面内为 {inside}：这些峰有织构，所以整个环的 Xc 不仅随结晶分数变化，也随织构变化。"
-        "只在织构相同的帧之间比较它，或者比较某个环的 rDoC（批量导出 ▸ 取向）。",
+        "只在织构相同的帧之间比较它，或者比较某个环的 rDoC，即由所有取向上的强度得到的相对结晶度（批量导出 ▸ 取向）。",
+    "Xc is {out} out of plane and {inside} in plane.": "面外 Xc 为 {out}，面内为 {inside}。",
     "textured: Xc out of plane {out}, in plane {inside}": "有织构：面外 Xc {out}，面内 {inside}",
     "Xc of the sectors not determined: {reasons}": "扇区的 Xc 未确定：{reasons}",
     "out of plane": "面外",
@@ -191,8 +193,9 @@ PEAK_WINDOW_ZH = {
     "Save the peaks": "保存峰表",
     "Peak {number}": "峰 {number}",
     "Peak {number}: drag to move, right-click to remove": "峰 {number}：拖动可移动，右键单击可删除",
-    "1D, from this curve's window, not corrected for orientation: compare only curves measured and cut alike":
-        "一维，取自这条曲线的窗口，未做取向校正：只在测量和切线方式相同的曲线之间比较",
+    ("1D and not corrected for orientation; the ± is statistical, and the window, the halo's shape and the texture "
+     "move Xc too: compare only curves measured, cut and fitted alike"):
+        "一维，未做取向校正；± 只含统计误差，窗口、非晶峰的形状和织构也会改变 Xc：只在测量、切线和拟合方式都相同的曲线之间比较",
     "no crystalline peak detected (Xc < {bound} at 95 %)": "未检测到晶体峰（Xc < {bound}，95 % 置信）",
     # Batch Export ▸ Fitting ▸ Peaks in a window
     "Peaks in a window": "窗口内的峰",

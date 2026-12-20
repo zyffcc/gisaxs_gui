@@ -1369,10 +1369,11 @@ the end of this version before you update.
 - **Save Image and View as Figure keep the zoom.** The figure of the detector image, the q map or the cake shows the
   area on screen; Fit view first gives the whole frame. Save Image and Plots does the same. User Manual 5.8.
 - **Xc out of plane and in plane (GIWAXS).** On the full ring, Fit Peaks in a Window also fits the out-of-plane and
-  in-plane sectors with the ring's shapes, the amorphous halo as the internal standard. Where their Xc differ, the
-  result says that the peaks are textured and that the Xc of the full ring then follows the texture as well as the
-  crystalline fraction. Batch Export ▸ Peaks in a window writes `Xc out of plane` and `Xc in plane` and says when
-  the texture changes across the frames. Physics and Methods 7.14; User Manual 5.4, 5.7.
+  in-plane sectors with the ring's shapes, the amorphous halo as the internal standard, and gives both values. Where
+  they differ, the result says that the peaks are textured and that the Xc of the full ring then follows the texture
+  as well as the crystalline fraction. Batch Export ▸ Peaks in a window writes `Xc out of plane` and `Xc in plane`,
+  draws them beside Xc in the trend plot and says when the texture changes across the frames. The manual says what
+  to report. Physics and Methods 7.14; User Manual 5.4, 5.7.
 - **The second ring of the reflected beam is named only where it can be seen (GIWAXS).** The Phase assignment
   report gives the share of the beam in the film that a silicon or glass substrate reflects at the frame's αi and
   names a second ring for each hkl, with its offset in q_z, from 1 %; below that it says none is expected.
