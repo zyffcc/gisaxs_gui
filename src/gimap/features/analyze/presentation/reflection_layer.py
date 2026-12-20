@@ -87,9 +87,10 @@ class ReflectionLayer:
         self._items.append(item)
         return item
 
-    def draw(self, spots: list[Spots], *, arcs=(), lines=(), labels: bool = True, legend=()) -> None:
+    def draw(self, spots: list[Spots], *, arcs=(), lines=(), labels: bool = True, legend=(), texts=()) -> None:
         """``arcs``: ``(color, xs, ys)`` curves; ``lines``: ``(color, x, text)`` vertical lines; ``legend``:
-        ``(name, color)`` of the phases, written in the corner."""
+        ``(name, color)`` of the phases, written in the corner; ``texts``: ``(x, y, text, color)`` labels (of an arc,
+        where it ends)."""
         import pyqtgraph as pg
         from PyQt5.QtCore import Qt
 
@@ -120,6 +121,12 @@ class ReflectionLayer:
             for x, y, text in _spread_labels(group.labels, spots):
                 self.labels.append((x, y, text, group.color))
                 label = pg.TextItem(text, color=group.color, anchor=(-0.15, 1.1))
+                label.setPos(x, y)
+                self._add(label)
+        if labels:
+            for x, y, text, color in texts:
+                self.labels.append((x, y, text, color))
+                label = pg.TextItem(text, color=color, anchor=(-0.15, 1.1))
                 label.setPos(x, y)
                 self._add(label)
         if legend:

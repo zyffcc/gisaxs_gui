@@ -98,6 +98,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [8.6 What the GISAXS analysis does not model](#86-what-the-gisaxs-analysis-does-not-model)
   - [8.7 The specular reflection in the horizontal cut](#87-the-specular-reflection-in-the-horizontal-cut)
   - [8.8 Numbers of the cuts without a model](#88-numbers-of-the-cuts-without-a-model)
+  - [8.9 Lattice of an ordered film](#89-lattice-of-an-ordered-film)
 - [9. Model fitting of 1D curves (Fitting)](#9-model-fitting-of-1d-curves-fitting)
   - [9.1 Points that are fitted](#91-points-that-are-fitted)
   - [9.2 The intensity model](#92-the-intensity-model)
@@ -3445,6 +3446,79 @@ the line) and the analysis record beside it.
 
 Implementation: `src/gimap/features/analyze/domain/film_fringes.py`,
 `src/gimap/features/analyze/application/gisaxs_model_free.py`, `src/gimap/shared/cut_spacing.py`
+
+### 8.9 Lattice of an ordered film
+
+**Analyze ▸ Lattice** (the **Lattice** button of the image toolbar on a GISAXS frame) draws where the reflections of an
+ordered structure in the film appear: block-copolymer and surfactant-templated films, nanoparticle superlattices. It
+gives positions only. The intensities depend on the form factor of the domains and are not computed, so a reflection
+can be missing where the form factor has a minimum. The method is that of GIXSGUI (Jiang, 2015; see also Hexemer &
+Müller-Buschbaum, 2015).
+
+**Structures.** Six orientations, each with fibre texture: the plane named lies parallel to the substrate and the
+domains take every rotation about the surface normal, so each reflection is a ring about the normal and appears at
++q_∥ and −q_∥. With q₁ = 2π/d₁ and d₁ the first spacing typed:
+
+| Structure | Reflections | d₁ is | Lattice length |
+|---|---|---|---|
+| Lamellae parallel to the substrate | Bragg sheets at q_z = n q₁ | the period | d₁ |
+| Lamellae standing on the substrate | Bragg rods at q_∥ = n q₁ | the period | d₁ |
+| Cylinders standing on the substrate | rods at q_∥ = q₁ √(h² + hk + k²) | d₁₀ | a = 2 d₁ / √3 |
+| Cylinders lying in the plane, (10) parallel | spots at q_∥ = \|k\| (√3/2) q₁, q_z = (h + k/2) q₁ | d₁₀ | a = 2 d₁ / √3 |
+| Spheres, BCC, (110) parallel | spots, h + k + l even | d₁₁₀ | a = √2 d₁ |
+| Spheres, FCC, (111) parallel | spots, h, k, l all even or all odd | d₁₁₁ | a = √3 d₁ |
+
+For the cubic lattices a reflection **G** = (2π/a)(h, k, l) lies at
+
+```text
+q_z = G · n / s,     q_∥ = | G − (G · n) n |,     n = (1, 1, 0)/√2 (BCC)  or  (1, 1, 1)/√3 (FCC)           (8.10)
+```
+
+and the lying cylinders likewise have q_z divided by s. s is **Spacing normal ÷ in plane** (default 1): a film that
+shrank normal to the substrate on drying or calcination has s < 1, and its spots move up in q_z while q_∥ stays. d₁
+is then the spacing before the film shrank; the spacing normal to the substrate, s d₁, is shown next to s.
+Reflections at the same (q_∥, q_z) are one spot, labelled by the index with the most non-negative entries. Spots and
+Bragg sheets with −k_z,i < q_z < 0 in the film are listed too and seen in R only: this is the +q_z reflection
+scattered downwards and then reflected by the substrate. Up to 80 reflections are listed, the lowest |q| first, out
+to 1.5 times the largest |q| of the frame.
+
+**Refraction and the two channels.** Each spot and each Bragg sheet leaves the film in the two channels of section
+7.10, with (7.38)–(7.40): T, scattered from the incident wave, and R, scattered from the wave the substrate reflected,
+about 2 k_z,i higher in q_z. α_c is the film's: the one typed in the window, else that of **Mask & corrections ▸
+Refraction in the film**, else 0, which the window then names (no refraction). When α_i ≤ α_c the incident wave does
+not enter the film (k_z,i = 0) and T and R coincide; the window says so. An in-plane reflection (q_z = 0) then
+leaves at α_f = α_c; above α_c it appears in R only, at α_f = α_i (in T, k_z,f = −k_z,i < 0). In a thin film the
+spots are stretched along q_z, and an in-plane one often shows most on the Yoneda band. A Bragg rod is a line along
+q_z at its q_∥ and has no channels. The positions are drawn on the detector image and on the q_y–q_z map, where the
+map's own refraction correction applies as in 7.10 (on a corrected map with the same α_c, T falls on the film's q_z);
+the table lists every reflection that leaves the film in a channel drawn, and the reflections drawn are in the
+image's exported figure. Filled markers are T, hollow ones R.
+
+The detector does not reach in-plane q below k |cos α_f − cos α_i| near q_y = 0 (the missing wedge): 8.6 × 10⁻⁵
+Å⁻¹ at α_f = 0.5°, 8.0 × 10⁻⁴ Å⁻¹ at 1° and 3.7 × 10⁻³ Å⁻¹ at 2° (λ = 1 Å, α_i = 0.4°). A spot inside it, such as
+110 of BCC or 111 of FCC on the specular rod, is drawn at q_y = 0, the nearest point the detector reaches, and listed;
+its tooltip gives how far inside the wedge it lies, to compare with the width of the spots on the frame.
+
+On I(q_y) a mark stands at each rod and at each column of spots (one q_∥), labelled by its spot nearest the
+horizontal cut, since a thin film stretches its spots along q_z. On I(q_z) a mark stands at each sheet and at the spots
+of the columns the vertical cut takes in: those whose q_∥ lies within 0.05 q₁ of the q_y range of the cut (about the
+half-width of a spot of a film of ten or more periods), so that a cut placed on or grazing a column takes in its
+spots while the neighbouring columns stay apart.
+Reflections at the same place share a mark. On the image a reflection is labelled once (its T spot when T is drawn,
+else its R spot), labels at the same spot are joined, and a label that would overlap another on its row is left out;
+the tooltip and the table still name the spot.
+
+Hand check (tested): λ = 1 Å, α_i = 0.4°, α_c = 0.16°, lamellae parallel to the substrate with a period of 15 nm:
+k_z,i = 0.040202 Å⁻¹, and the first order at q_z = 0.041888 Å⁻¹ appears on the kinematic map at 0.061491 Å⁻¹
+(α_f = 0.1607°) in T and at 0.127809 Å⁻¹ (α_f = 0.7655°) in R. Without refraction (α_c = 0) its T lies below the
+horizon, since q_z < k sin α_i.
+
+While the lattice is drawn, an export records it in `<stem>_analysis.json` under `lattice_overlay`: the structure,
+d₁, the lattice length, s, the channels, α_c and where it came from, α_i, and `positions_only: true`. Not done:
+intensities, automatic indexing, other structures (gyroid, HCP), a refinement of d₁ against the peaks.
+
+Implementation: `src/gimap/features/analyze/domain/mesophase_lattice.py`,
+`src/gimap/features/analyze/application/lattice_overlay.py`
 
 ## 9. Model fitting of 1D curves (Fitting)
 

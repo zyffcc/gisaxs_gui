@@ -129,6 +129,9 @@ class IndexingMixin:
             return ()
 
     def _sync_reflections(self) -> None:
+        sync_lattice = getattr(self, "_sync_lattice", None)  # GISAXS: the Lattice window's (``bindings/lattice.py``)
+        if sync_lattice is not None:
+            sync_lattice()
         if not hasattr(self, "_image_reflections"):
             return
         overlays = self.indexing_overlays()

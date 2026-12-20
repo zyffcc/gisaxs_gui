@@ -70,6 +70,9 @@ class ExportModelMixin:
     review_notes: dict = {}
     """What the person settled for the frame on screen (a header distance the calibration was kept against:
     ``bindings/distance_review.py``), recorded with the export too."""
+    lattice_notes: dict = {}
+    """The lattice drawn over the frame (``lattice_overlay``: the Lattice window, ``bindings/lattice.py``), recorded
+    with the export so that a figure made from it says which structure and spacing were drawn."""
 
     def default_export_dir(self) -> Optional[Path]:
         path = self.current_path
@@ -99,7 +102,8 @@ class ExportModelMixin:
         source = self.settings_geometry_source(analysis)
         if source:
             extra_metadata = {**(extra_metadata or {}), "settings_geometry_source": dict(source)}
-        extra_metadata = {**(extra_metadata or {}), **self.export_notes, **self.review_notes} or None
+        extra_metadata = {**(extra_metadata or {}), **self.export_notes, **self.review_notes,
+                          **self.lattice_notes} or None
         # its curve for Fitting says the Cuts step's halves
         return self._export(analysis, target, extra_metadata, halves=self.fit_side, nxcansas=self.export_nxcansas,
                             methods_translate=tr if current_language() == "zh" else None)  # the Methods in both

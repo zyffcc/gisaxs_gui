@@ -272,6 +272,12 @@ class DetectorView(QWidget):
         if viewport.underMouse() and self.isVisible():
             self._mouse_moved(self.graphics.mapToScene(viewport.mapFromGlobal(QCursor.pos())))
 
+    @property
+    def image_context(self) -> str:
+        """What the picture shown is: the ``context`` of ``set_image`` (detector, qmap, cake …), so marks drawn on it
+        use its coordinates even while another view is being computed."""
+        return self.levels.context
+
     def clear(self) -> None:
         self._data = None
         self._valid = None

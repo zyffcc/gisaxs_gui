@@ -20,7 +20,8 @@ the end of this version before you update.
   overlapping peaks and an amorphous halo in one q window; Scherrer sizes with the broadening of the beam footprint
   removed; size and strain or disorder from a series of orders (Williamson–Hall, paracrystal).
 - **GISAXS without a model**: film thickness or object height from the fringes of the vertical cut, the in-plane length
-  of the horizontal cut, and the critical angle and electron density from the Yoneda band.
+  of the horizontal cut, and the critical angle and electron density from the Yoneda band; the reflections of an
+  ordered film (lamellae, cylinders, BCC or FCC spheres) drawn where refraction and the reflected wave put them.
 - **Fitting of GISAXS and SAXS curves**: Predict parameters gives a starting fit (about five times faster than in
   0.1.0, and the same answer on every run), then Refine and Search; uncertainties with a report, links and
   constraints, several curves fitted together, the four-term DWBA with a known substrate and an MCMC check; notes say
@@ -974,6 +975,13 @@ the end of this version before you update.
   the exit angle of the Yoneda band, read as the critical angle and the electron density when αi was measured on the
   frame from the specular reflection or the sample horizon. **Plots** shows the fringes and the line through them;
   **Save…** writes `<stem>_model_free.csv` with its record. *Physics and Methods* 8.8.
+- **Lattice of an ordered film (GISAXS).** **Lattice** in the image toolbar draws where the reflections of an ordered
+  film appear: lamellae parallel to or standing on the substrate, cylinders lying or standing, spheres in BCC (110) or
+  FCC (111) orientation. From the first spacing d₁ (and a contraction normal to the substrate) it places each spot and
+  Bragg sheet twice, scattered from the incident wave (T) and from the wave the substrate reflected (R), refracted
+  with the film's αc, on the detector image, the q map and the cuts, with a table of q∥, qz and αf to copy. Positions
+  only: intensities are not computed. An export records the structure drawn (User Manual 5.10; *Physics and Methods*
+  8.9).
 - **A project keeps the phases of Phases**: each CIF by its path and SHA-256, a common phase by its name, a typed
   cell by its values, with orientation, edited cell, shown or hidden, and the overlay settings. A CIF moved since is
   left out and a changed one read again, each with a note. Close Project and opening another project clear them.

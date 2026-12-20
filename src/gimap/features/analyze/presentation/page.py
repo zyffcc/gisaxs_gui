@@ -26,6 +26,7 @@ from .bindings.incidence import IncidenceMixin
 from .bindings.incidence_names import IncidenceNamesMixin
 from .bindings.sample_roll import SampleRollMixin
 from .bindings.indexing import IndexingMixin
+from .bindings.lattice import LatticeMixin
 from .bindings.known_peak import KnownPeakMixin
 from .bindings.options import OptionsMixin
 from .bindings.marks import MarksMixin
@@ -81,6 +82,7 @@ class AnalyzePage(
     BeamCenterMixin,
     OptionsMixin,
     IndexingMixin,
+    LatticeMixin,
     DisplayMixin,
     QWidget,
     AnalyzePageView,
@@ -147,6 +149,7 @@ class AnalyzePage(
         self._watch_timer.timeout.connect(self._watch_tick)  # looks on its own thread (``bindings/batch_watch.py``)
         self.setup_ui(self)
         self._setup_indexing()  # the Phases window and the reflection overlay (``bindings/indexing.py``)
+        self._setup_lattice()  # GISAXS: the Lattice window and its reflections (``bindings/lattice.py``)
         self.setAcceptDrops(True)
         self.calibrate_button.setEnabled(calibrate is not None)
         self.banner_calibrate_button.setEnabled(calibrate is not None)
@@ -568,6 +571,7 @@ class AnalyzePage(
         cached = getattr(self, "_cake", None)
         if self.view_combo.currentIndex() == VIEW_CAKE and cached is not None and cached[0] is analysis:
             self.detector_view.title_label.setText(cake_title(analysis))
+        self._sync_lattice()  # the Lattice legend and tips
         shown = self._shown_status
         if shown is not None and shown[0] is analysis and self.status_text() == shown[2]:
             self._status(*self._analysis_status(analysis, shown[1]))
@@ -634,6 +638,7 @@ class AnalyzePage(
         self._dispose_undo()
         self._dispose_file_list()
         self._dispose_indexing()
+        self._dispose_lattice()
         for view in (self.detector_view, self.top_plot, self.bottom_plot, self.series_map_view,
                      self.series_profile_plot, self.series_trace_plot, self.series_fit_plot, self.series_fit_trend_plot):
             view.dispose()

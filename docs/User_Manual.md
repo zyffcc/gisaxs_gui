@@ -3630,6 +3630,47 @@ For a fibre-textured sample, fit **Crystal orientation (from phase)** in **Pole 
 
 ![Lattice parameter and volume across a synthetic detector series](manual_images/en/07e_cell_series.png)
 
+### 5.10 Lattice of an ordered film (GISAXS)
+
+**Lattice** in the image toolbar of a GISAXS frame opens the **Lattice of an Ordered Film** window. It draws where
+the reflections of an ordered film appear (block-copolymer or surfactant-templated films, nanoparticle
+superlattices), so you can see which structure and spacing your spots fit.
+
+1. Choose the **Structure**: lamellae parallel to or standing on the substrate, cylinders lying in the plane with
+   (10) parallel to the substrate or standing on it, or spheres in a BCC lattice with (110) or an FCC lattice with
+   (111) parallel to the substrate.
+2. Type the **First spacing d₁** in nm: the lamellar period, d₁₀ of the cylinders, d₁₁₀ (BCC) or d₁₁₁ (FCC), that is
+   2π/q of the first reflection. The lattice length that follows is shown next to it. For standing lamellae and
+   standing cylinders, the in-plane length 2π/q* of Results (section 5.4) is d₁.
+3. **Spacing normal ÷ in plane** (lying cylinders, BCC, FCC): below 1 for a film that shrank normal to the substrate
+   on drying or calcination; the spots move up. d₁ is then the spacing before it shrank; the spacing normal to the
+   substrate, s·d₁, is shown next to the field.
+4. **αc of the film**: the film's critical angle, which refracts the scattered waves. At 0 the window uses the one of
+   **Mask & corrections ▸ Refraction in the film** when it is ticked, and otherwise says that refraction is left out.
+5. **T** and **R**: each spot and Bragg sheet appears twice, T (filled) scattered from the incident wave and R
+   (hollow) scattered from the wave the substrate reflected, higher in qz. Untick one to see the other alone. Rods
+   (standing lamellae and cylinders) have no T and R.
+
+The reflections are drawn on the detector image and on the q map with their indices: spots, Bragg rods (lines along
+qz) and Bragg sheets (lines across). Each reflection is labelled once; where labels would overlap on a row, one is left
+out, and hovering a spot still gives its index, q∥, qz and channel. Spots on the specular rod (such as 110 of BCC) are
+drawn at qy = 0; their tooltip says how far they lie inside the missing wedge, the narrow region near qy = 0 that the
+detector does not reach. Dashed marks on I(qy) show the rods and the columns of spots; on I(qz) they show the sheets
+and the spots of the column the vertical cut lies on, so move the vertical cut onto a column of spots to compare its
+T and R. The table lists each reflection with q∥ and qz in the film and the qz and αf of T and R on the map; select
+rows and press `Ctrl+C` to copy them. The line above the table gives αi and the αc used and where it came from.
+Without αi the window asks for it, since T and R depend on it. **Save** of the image writes the figure with the
+reflections drawn.
+
+The marks stay while **Show on the image and the cuts** is ticked, also after the window is closed; the legend on the
+image names the structure and d₁. While they are shown, an export records the structure, d₁, the lattice length, the
+channels and αc in `<stem>_analysis.json` (`lattice_overlay`). The window gives positions only: the intensities
+depend on the shape of the domains and are not computed, so a reflection can be missing where the form factor has a
+minimum. The window does not index the spots for you and does not refine d₁. The formulas are in
+[Physics and Methods 8.9](Physics_Manual.md#89-lattice-of-an-ordered-film).
+
+![A synthetic BCC film, (110) parallel to the substrate, d₁ = 15 nm, αc = 0.16°: T spots filled, R hollow, and their marks on the cuts](manual_images/en/07g_lattice.png)
+
 ## 6. Fitting
 
 The **Fitting** page fits 1D curves with particle models. Two modes are switched at the top of the page:
