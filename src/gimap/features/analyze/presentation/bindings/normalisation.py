@@ -18,6 +18,8 @@ from ..texts import message_text
 from .exposure import exposure_warning
 from ..views.analyze_page_view import FILE_FILTER
 
+THICKNESS_KEPT = "the thickness {value} mm, which the absolute scale needs"
+
 HEADER_ITEM = "header:"
 """Data of a monitor-combo item that takes the header value after the colon."""
 LOG_ITEM = "Log: {name}"
@@ -171,6 +173,19 @@ class NormalisationMixin:
         self._options_changed()
         if hasattr(self, "_series_monitor_follow"):  # (the Series tab says the monitor of its log is off)
             self._series_monitor_follow()
+
+    def forget_sample_normalisation(self) -> list[str]:
+        """Clear: the transmission T and the thickness belong to the sample cleared, and are off again; the exposure,
+        the monitor and the absolute-scale factor belong to the instrument and stay. A standard calibration needs a
+        thickness: it stays then, and is returned in words for the notice of what stays."""
+        calibrated = self.view_model.state.corrections.normalisation.standard_calibration is not None
+        for check in (self.transmission_check, *(() if calibrated else (self.thickness_check,))):
+            with QSignalBlocker(check):
+                check.setChecked(False)
+        self._normalisation_changed()
+        if calibrated and self.thickness_check.isChecked():
+            return [trf(THICKNESS_KEPT, value=f"{self.thickness_spin.value():g}")]
+        return []
 
     def _enable_normalisation_fields(self) -> None:
         self.exposure_spin.setEnabled(self.exposure_combo.currentData() == "value")

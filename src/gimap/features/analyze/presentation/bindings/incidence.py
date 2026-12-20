@@ -14,8 +14,8 @@ measured into several folders), but it is marked there as carried over until the
 (Enter in the field, or its menu) or sets another: the Geometry step and the field's tooltip say so, and an export
 records it. When the file header of the new folder gives another αi, that is said once for the folder.
 
-Clear starts a new data set, often another sample: a value set by hand stays, but it is marked the same way, as
-entered before Clear, for every frame until the person keeps it or sets another.
+Clear starts a new data set, often another sample: a value set by hand, and Keep entered αi, are forgotten. The next
+frames take αi from their header or the instrument profile, or show the preview at 0° until the person enters it.
 """
 
 from __future__ import annotations
@@ -49,9 +49,6 @@ KEEP_FOR_FOLDER = "Keep αi for This Folder"
 CARRIED_NOTE = "From another folder"
 KEEP_LINK = "Keep"
 CARRIED_HTML = '{note} · <a href="keep">{link}</a>'
-CLEARED_NOTE = "Entered before Clear"
-CLEARED_TIP = "αi {value}° was entered before Clear. Press Enter to keep it for these frames, or enter their αi."
-CLEARED_STEP = "αi entered before Clear: press Enter in αi to keep it"
 FRAME_ENTERED = "αi {value}° entered from the frame estimate {estimate}°"
 MISSING_NOTE = "αi missing · 0° used"
 """Beside the αi field while no header, profile or entry gives an angle: the curves are a preview at 0°."""
@@ -79,8 +76,6 @@ class IncidenceMixin:
     """The folder of the frames the αi set by hand was entered for (``None``: not known yet)."""
     _incidence_kept: frozenset = frozenset()
     """The folders (``folder_key``) the αi set by hand was entered or kept for."""
-    _incidence_before_clear = False
-    """The αi set by hand was entered before Clear and is not kept yet for the frames shown since."""
     _incidence_told: frozenset = frozenset()
     """Folders whose header αi differing from the carried value has been said."""
 
@@ -100,7 +95,6 @@ class IncidenceMixin:
             return
         folder = Path(analysis.path).parent
         self._incidence_kept = self._incidence_kept | {folder_key(folder)}
-        self._incidence_before_clear = False
         self._show_incidence_state()
         self._show_geometry_state(analysis)
         self._status(trf("αi {value}° kept for the frames in {folder}.", value=_degrees(self.view_model.state.incidence_deg),
@@ -111,21 +105,22 @@ class IncidenceMixin:
         carried = self.incidence_carried()
         if carried is None:
             return {}
-        return {"incidence_carried_from_folder": str(carried),
-                **({"incidence_entered_before_clear": True} if self._incidence_before_clear else {})}
+        return {"incidence_carried_from_folder": str(carried)}
 
-    def forget_kept_incidence(self) -> None:
-        """Clear: a value set by hand is marked as entered before Clear until it is kept for the next frames."""
-        if self.view_model.state.incidence_deg is not None and self._incidence_folder is not None:
-            self._incidence_kept = frozenset()
-            self._incidence_before_clear = True
-            self._incidence_told = frozenset()  # (a header that gives another αi is said again)
+    def forget_typed_incidence(self) -> None:
+        """Clear: the αi set by hand and Keep entered αi belonged to the data set cleared."""
+        self._adopt_incidence(None)
+        self._incidence_told = frozenset()  # (a header that gives another αi is said again)
+        if self.view_model.state.incidence_locked:
+            with QSignalBlocker(self.incidence_lock_check):
+                self.incidence_lock_check.setChecked(False)
+            self.view_model.state.incidence_locked = False
 
     def incidence_step_note(self) -> str:
         """What the Geometry step says of a value set by hand and not kept for the frame shown (English)."""
         if self.incidence_carried() is None:
             return ""
-        return CLEARED_STEP if self._incidence_before_clear else "αi from another folder: press Enter in αi to keep it"
+        return "αi from another folder: press Enter in αi to keep it"
 
     def _tell_carried_header(self, analysis) -> None:
         """Once per folder: the carried αi differs from the one this frame's header gives."""
@@ -224,7 +219,6 @@ class IncidenceMixin:
         """αi set by hand for the frames of ``folder`` (``None``: no value set by hand)."""
         self._incidence_folder = folder
         self._incidence_kept = frozenset() if folder is None else frozenset({folder_key(folder)})
-        self._incidence_before_clear = False
 
     @staticmethod
     def _profile_name(analysis) -> Optional[str]:
@@ -341,8 +335,7 @@ class IncidenceMixin:
         if self._show_incidence_names(missing, carried):  # (the file names: used, or offered for a frame at 0°)
             pass
         elif carried:
-            note = CLEARED_NOTE if self._incidence_before_clear else CARRIED_NOTE
-            self.incidence_note_label.setText(trf(CARRIED_HTML, note=tr(note), link=tr(KEEP_LINK)))
+            self.incidence_note_label.setText(trf(CARRIED_HTML, note=tr(CARRIED_NOTE), link=tr(KEEP_LINK)))
         elif missing:
             self.incidence_note_label.setText(tr(MISSING_NOTE))
             self.incidence_note_label.setToolTip(tr(MISSING_TIP))
@@ -375,8 +368,7 @@ class IncidenceMixin:
         tip = tr(OVERRIDE_TIP).format(value=_degrees(value), profile=_degrees(self._profile_incidence()))
         carried = self.incidence_carried()
         if carried is not None:
-            tip = (trf(CLEARED_TIP, value=_degrees(value)) if self._incidence_before_clear else
-                   trf(CARRIED_TIP, value=_degrees(value), folder=carried.name or str(carried))) + "\n" + tip
+            tip = trf(CARRIED_TIP, value=_degrees(value), folder=carried.name or str(carried)) + "\n" + tip
             self.incidence_note_label.setToolTip(tip)
         self.incidence_spin.setToolTip(tip + "\n" + tr("Right-click: Back to Profile αi"))
 

@@ -548,6 +548,17 @@ FITTING_ZH = {
         '水平线切的面外 q：球在该 q_z 处取 Born 项。不勾选：q_z = 0（有效界面）。',
     "Predict parameters gives each candidate's probability and the posterior intervals of its values. logRMSE and RMS/σ include the measurement noise.":
         '预测参数给出每个候选的概率及其数值的后验区间。logRMSE 和 RMS/σ 包含测量噪声。',
+    # Results ▸ Copy Methods Text (methods_copy.py)
+    "No methods text yet: refine the fit first (Refine or Search).": "还没有方法段落：请先拟合（精修或在范围内搜索）。",
+    "Copied to the clipboard. Save Curve and Parameters… also writes it beside the table as <name>_methods.txt.":
+        "已复制到剪贴板。保存曲线和参数（Save Curve and Parameters…）也会把它写在表格旁边，名为 <name>_methods.txt。",
+    "Saved {name}, its record {record} and the methods text {methods}.": "已保存 {name}、它的记录 {record} 和方法段落 {methods}。",
+    "Two paragraphs for a paper, from the last Refine or Search: how the curve was fitted (model, geometry, weighting, "
+    "method, the values held) and what the fit gave, with 1σ errors, the values the curve does not determine and χ²ᵣ. "
+    "No file names. Save Curve and Parameters… writes it beside the curve too.":
+        "写论文用的两段文字，来自最近一次精修或搜索：曲线怎样拟合（模型、几何、权重、方法、固定的值），以及拟合得到什么"
+        "（带 1σ 误差的值、曲线确定不了的值和 χ²ᵣ）。不含文件名。保存曲线和参数（Save Curve and Parameters…）也会把"
+        "它写在曲线旁边。",
 }
 
 __all__ = ["FITTING_ZH"]

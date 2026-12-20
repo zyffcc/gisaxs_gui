@@ -79,3 +79,81 @@ def test_the_window_texts_have_chinese() -> None:
     from src.gimap.features.analyze.presentation.series_texts import PEAK_MISSED
 
     assert PEAK_MISSED in SERIES_MAP_ZH
+
+
+def test_return_in_the_lower_edge_goes_on_to_the_upper_edge_and_swapped_edges_are_said(tmp_path: Path) -> None:
+    """Typing the lower edge and pressing Return does not close the dialog with the upper edge of the window before
+    (a trace of the wrong peak); edges in the wrong order are named, and OK waits for them."""
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtTest import QTest
+    from PyQt5.QtWidgets import QDialogButtonBox
+
+    from src.gimap.features.analyze.presentation.bindings.series_pick import PeakWindowDialog
+    from tests.test_series_monitor import _build, _page
+
+    page = _page(tmp_path)
+    try:
+        _build(page)
+        x = page._series_map.x
+        dialog = PeakWindowDialog(page._series_map, (float(x[30]), float(x[50])), page)
+        dialog.show()
+        accepted = []
+        dialog.accepted.connect(lambda: accepted.append(True))
+        dialog.low_edit.setFocus()
+        dialog.low_edit.selectAll()
+        QTest.keyClicks(dialog.low_edit, repr(float(x[5])))
+        QTest.keyClick(dialog.low_edit, Qt.Key_Return)
+        assert not accepted and dialog.isVisible() and dialog.focusWidget() is dialog.high_edit
+        QTest.keyClicks(dialog.high_edit, repr(float(x[2])))  # (selected: replaced) below the lower edge
+        ok = dialog.buttons.button(QDialogButtonBox.Ok)
+        assert not ok.isEnabled() and "must be above the lower edge" in dialog.feedback.text()
+        assert dialog.feedback.property("gimapRole") == "warning"
+        QTest.keyClick(dialog.high_edit, Qt.Key_Return)
+        assert not accepted
+        dialog.high_edit.setText(repr(float(x[20])))
+        assert ok.isEnabled() and dialog.feedback.property("gimapRole") is None
+        QTest.keyClick(dialog.high_edit, Qt.Key_Return)
+        assert accepted and dialog.bounds == (float(x[5]), float(x[20]))
+        dialog.deleteLater()
+        from PyQt5.QtCore import QCoreApplication, QEvent
+
+        from src.gimap.app.presentation.i18n import apply_language
+
+        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+        try:  # a language switch after the dialog is gone reaches no deleted field
+            apply_language("zh")
+        finally:
+            apply_language("en")
+    finally:
+        page.dispose()
+        time.sleep(0.05)
+
+
+def test_return_in_a_field_of_the_fit_and_phases_windows_presses_no_button() -> None:
+    """A dialog makes its first push button the default when it opens: Return in an edge of Fit Peaks in a Window
+    would press Find Peaks (and replace the peaks), Return in a cell length of Phases would press Add from CIF…."""
+    from PyQt5.QtWidgets import QDialog, QLineEdit, QPushButton, QVBoxLayout
+
+    from src.gimap.app.presentation.components import return_enters_fields
+    from tests.test_analyze_workspace import _app
+
+    _app()
+    dialog = QDialog()
+    layout = QVBoxLayout(dialog)
+    field = QLineEdit(dialog)
+    pressed = []
+    for name in ("Find Peaks", "Clear"):
+        button = QPushButton(name, dialog)
+        button.clicked.connect(lambda _=False, name=name: pressed.append(name))
+        layout.addWidget(button)
+    layout.addWidget(field)
+    return_enters_fields(dialog)
+    dialog.show()
+    field.setFocus()
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtTest import QTest
+
+    QTest.keyClick(field, Qt.Key_Return)
+    assert pressed == [] and not any(button.isDefault() for button in dialog.findChildren(QPushButton))
+    dialog.close()
+    dialog.deleteLater()

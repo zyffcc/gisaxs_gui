@@ -274,7 +274,9 @@ PEAK_WINDOW_ZH = {
     "Matched by |q| only: check χ on the q map.": "只按 |q| 匹配：请在 q 图上核对 χ。",
     # the strongest peak (peak_window_dialog.py)
     ("The integrated intensity of each peak; in brackets, in % of the largest in the window. Intensities are as "
-     "reduced: the corrections of Mask & corrections change them."):
-        "每个峰的积分强度；括号内为占窗口中最大峰的百分比。强度按约化结果给出：掩膜与校正中的校正会改变它们。",
+     "reduced: the corrections of Mask & corrections change them. The areas of two phases' peaks are not their "
+     "amounts: each also carries its structure factor, multiplicity, texture and absorption."):
+        "每个峰的积分强度；括号内为占窗口中最大峰的百分比。强度按约化结果给出：掩膜与校正中的校正会改变它们。"
+        "两个物相的峰面积不代表它们的含量：每个面积还包含各自的结构因子、多重度、织构和吸收。",
     "The strongest peak in the window: the largest area.": "窗口中最强的峰：面积最大。",
 }

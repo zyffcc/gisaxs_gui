@@ -498,7 +498,9 @@ def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Option
 TABLE_COLUMNS = ("peak", "q (1/A)", "q err (1/A)", "d (A)", "d err (A)", "FWHM (1/A)", "FWHM err (1/A)", "area",
                  "area err", "area (% of largest)", "area in window", "height", "L (nm)", "L err (nm)", "L is", "note")
 RELATIVE_AREA = ("area (% of largest): each peak's area relative to the largest in the window, the strongest peak "
-                 "(100); intensities as reduced, so the corrections of Mask & corrections change them")
+                 "(100); intensities as reduced, so the corrections of Mask & corrections change them; the areas of "
+                 "two phases' peaks are not their amounts (structure factor, multiplicity, texture and absorption "
+                 "differ)")
 
 
 def with_saturation(result: Optional["WindowResult"], bins, q) -> Optional["WindowResult"]:

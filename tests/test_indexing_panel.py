@@ -117,7 +117,7 @@ def test_every_text_of_the_phases_window_has_its_chinese() -> None:
     sources = [ANALYZE / name for name in (
         "presentation/views/indexing_view.py", "presentation/indexing_panel.py", "presentation/indexing_texts.py",
         "presentation/bindings/indexing.py", "application/pole_figure.py", "domain/ring_background.py",
-        "domain/crystal/phase_library.py", "presentation/bindings/project.py")]
+        "domain/crystal/phase_library.py", "presentation/bindings/project.py", "presentation/cell_system.py")]
     text = "\n".join(path.read_text(encoding="utf-8") for path in sources)
     for english, chinese in INDEXING_ZH.items():
         assert ZH[english] == chinese, english
@@ -261,5 +261,65 @@ def test_an_open_phases_window_follows_the_phases_and_settings_a_project_brings(
         assert panel.critical_spin.isEnabled() and panel.critical_spin.value() == pytest.approx(0.2)
         page.restore_phases((), None)  # Close Project
         assert panel.phase_table.rowCount() == 0 and not panel.refraction_check.isChecked()
+    finally:
+        _close(page)
+
+
+def test_a_cubic_cell_keeps_b_and_c_with_a_and_return_adds_no_phase(tmp_path: Path, monkeypatch) -> None:
+    """Phases ▸ Selected Phase: the crystal system read from the cell ties b and c to a (greyed) for a cubic cell,
+    another system frees them; Return in a cell length enters it and presses no button (not Add from CIF…)."""
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtTest import QTest
+    from PyQt5.QtWidgets import QPushButton
+
+    from src.gimap.features.analyze.presentation.cell_system import system_of, tied
+
+    assert system_of((5.0, 5.0, 5.0, 90.0, 90.0, 90.0)) == "cubic"
+    assert system_of((4.5, 4.5, 6.9, 90.0, 90.0, 120.0)) == "hexagonal"
+    assert system_of((5.0, 5.0, 5.0, 60.0, 60.0, 60.0)) == "rhombohedral"
+    assert system_of((5.0, 6.0, 7.0, 90.0, 101.0, 90.0)) == "monoclinic"
+    assert tied((6.3, 1.0, 2.0, 80.0, 70.0, 60.0), "tetragonal") == (6.3, 6.3, 2.0, 90.0, 90.0, 90.0)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_a, **_k: pytest.fail("Add from CIF… pressed"))
+    page = _page(_context(_profiles()))
+    try:
+        panel = page.open_indexing()
+        assert not any(button.isDefault() or button.autoDefault() for button in panel.findChildren(QPushButton))
+        panel.add_cell_button.click()
+        assert panel.system_combo.currentData() == "cubic"
+        a, b, c = panel.cell_spins
+        assert a.isEnabled() and not b.isEnabled() and not c.isEnabled()
+        a.setValue(6.46)
+        assert page.indexing.phases[-1].cell[:3] == pytest.approx((6.46, 6.46, 6.46))
+        QTest.keyClick(a, Qt.Key_Return)  # (Add from CIF… would open its file dialog)
+        assert len(page.indexing.phases) == 1
+        panel.system_combo.setCurrentIndex(panel.system_combo.findData("tetragonal"))
+        assert c.isEnabled() and not b.isEnabled()
+        c.setValue(9.1)
+        assert page.indexing.phases[-1].cell[:3] == pytest.approx((6.46, 6.46, 9.1))
+        panel.phase_table.selectRow(0)  # selected again: the system read from the cell
+        assert panel.system_combo.currentData() == "tetragonal"
+    finally:
+        _close(page)
+
+
+def test_the_unit_cell_tab_points_to_the_calibration_when_every_length_is_off_the_same_way() -> None:
+    page = _page(_context(_profiles()))
+    try:
+        panel = page.open_indexing()
+        fit = {"ok": True, "reason": "", "system": "cubic", "zero_shift": None, "zero_shift_error": None,
+               "chi2_red": 1.2, "residuals": [{"hkl": (2, 0, 0), "q": 1.84, "sigma": 0.001, "residual": 0.0}],
+               "values": {"a": 6.83}, "errors": {"a": 0.002}, "reference": {"a": 6.462}, "reference_errors": {},
+               "strain": {"a": 0.057}, "strain_errors": {"a": 0.0003}, "q_axis": {}, "metric_rank": 1,
+               "metric_parameters": 1, "excluded": [], "seeds": [], "uniform_change": (0.057, 0.057)}
+        panel._cells = [fit]
+        panel.cell_phase_combo.clear()
+        panel.cell_phase_combo.addItem("PbTe")
+        panel._show_cell()
+        text = panel.cell_calibration_label.text()
+        assert not panel.cell_calibration_label.isHidden() and "larger than the reference (+5.7 %)" in text
+        assert "Distance from a known peak" in text
+        panel._cells = [{**fit, "strain": {"a": 0.004}, "uniform_change": None}]
+        panel._show_cell()
+        assert panel.cell_calibration_label.isHidden()
     finally:
         _close(page)

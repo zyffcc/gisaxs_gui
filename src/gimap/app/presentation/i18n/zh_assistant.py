@@ -238,6 +238,32 @@ ASSISTANT_ZH = {
     " — a sign of preferred orientation (texture). Qualitative: refraction and absorption also change the intensity "
     "between the sectors; the orientation factor of a ring gives the degree.":
         "——有择优取向（织构）的迹象。这是定性判断：折射和吸收也会改变两个扇区的强度；取向程度看各个环的取向因子。",
+    " — peak heights in two directions only: a narrow oriented part of a mostly random film also makes one sector "
+    "stronger. How much of each phase is oriented is in its line below, from the pole figures (the oriented part in "
+    "percent, or the orientation factor f of its rings: 0 random, +1 along the surface normal, −0.5 in the plane of the "
+    "film).":
+        "——这只比较两个方向的峰高：大部分随机取向的薄膜中若有一小部分取向集中，也会使某个扇区更强。"
+        "各物相有多少取向，见下面它那一行的极图结果（取向部分的百分比，或它各个环的取向因子 f：0 为随机，"
+        "+1 沿表面法向，−0.5 在薄膜平面内）。",
+    "The out-of-plane sector does not reach the rings at q = {qs} Å⁻¹ on this detector (outside it or in the missing "
+    "wedge): their orientation and their size along the surface normal (a platelet's thickness, for example) are not "
+    "measured in this frame; any size given for them comes from directions tilted away from the normal and is not a "
+    "thickness. A frame that reaches a higher q_z (the detector higher or closer) or a specular scan measures them.":
+        "面外扇区在这台探测器上够不到 q = {qs} Å⁻¹ 处的环（在探测器之外或在缺失楔形区内）：这一帧没有测到它们的取向和"
+        "沿表面法向的尺寸（例如片状晶的厚度）；表中若给出它们的尺寸，那来自偏离法向的方向，不是厚度。能到达更高 q_z 的帧"
+        "（探测器更高或更近）或镜面扫描可以测到。",
+    "The out-of-plane sector does not reach the ring at q = {qs} Å⁻¹ on this detector (outside it or in the missing "
+    "wedge): its orientation and its size along the surface normal (a platelet's thickness, for example) are not "
+    "measured in this frame; any size given for it comes from directions tilted away from the normal and is not a "
+    "thickness. A frame that reaches a higher q_z (the detector higher or closer) or a specular scan measures it.":
+        "面外扇区在这台探测器上够不到 q = {qs} Å⁻¹ 处的环（在探测器之外或在缺失楔形区内）：这一帧没有测到它的取向和"
+        "沿表面法向的尺寸（例如片状晶的厚度）；表中若给出它的尺寸，那来自偏离法向的方向，不是厚度。能到达更高 q_z 的帧"
+        "（探测器更高或更近）或镜面扫描可以测到。",
+    "{planes} planes parallel to the substrate: {oriented} of the phase oriented, {random} random (pole figures)":
+        "{planes} 晶面平行于衬底：该物相 {oriented} 取向，{random} 随机（极图）",
+    "random: no oriented part found (pole figures)": "随机：未发现取向部分（极图）",
+    "crystal orientation not determined ({reasons})": "晶体取向未确定（{reasons}）",
+    "no reason recorded": "未记录原因",
     " — a weak sign of preferred orientation: most peaks are alike in both sectors. Qualitative: refraction and "
     "absorption also change the intensity between the sectors; the orientation factor of a ring gives the degree.":
         "——择优取向的迹象很弱：多数峰在两个扇区里差不多。这是定性判断：折射和吸收也会改变两个扇区的强度；取向程度看各个环的取向因子。",

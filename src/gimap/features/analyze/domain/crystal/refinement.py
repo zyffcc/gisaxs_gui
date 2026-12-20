@@ -24,6 +24,19 @@ SINGULAR = "The indexed peak positions do not independently determine the free p
 UNPHYSICAL = "The fitted parameters do not describe a physical unit cell."
 NO_FIT = "The weighted position fit did not converge."
 COINCIDENT = "The coincident indices separate when the free cell parameters change."
+CALIBRATION_LIKE = 0.02
+"""Every cell length changed by more than this fraction in the same direction: what an error of the sample–detector
+distance or the wavelength gives (it moves every q the same way), and rarer as strain (Physics and Methods 7.12)."""
+
+
+def uniform_change(strain: dict):
+    """The smallest and largest fractional change of the cell lengths when all of them changed by more than
+    ``CALIBRATION_LIKE`` in the same direction, else ``None``."""
+    changes = [strain[name] for name in ("a", "b", "c") if strain.get(name) is not None]
+    if not changes or not (all(change > CALIBRATION_LIKE for change in changes)
+                           or all(change < -CALIBRATION_LIKE for change in changes)):
+        return None
+    return min(changes), max(changes)
 
 
 def _rank(jacobian):
@@ -204,6 +217,7 @@ def _refine(reference, peaks, optics, *, metric=None, axis_hkl=None, system="", 
                     values[name] * ref_errors.get(name, 0.) / ref[name]**2)
     result.update(info, ok=True, values=values, errors=errors, reference=ref, residuals=rows,
                   parameter_order=order, covariance=propagated.tolist())
+    result["uniform_change"] = uniform_change(result["strain"])
     return result
 
 
@@ -262,4 +276,5 @@ def refine_fibre_strain(reference, axis_hkl, peaks, *, refraction=None, cell_err
     return result
 
 
-__all__ = ["CellPeak", "Refraction", "refine_cell", "refine_fibre_strain", "select_peaks", "system_for_cell"]
+__all__ = ["CALIBRATION_LIKE", "CellPeak", "Refraction", "refine_cell", "refine_fibre_strain", "select_peaks",
+           "system_for_cell", "uniform_change"]

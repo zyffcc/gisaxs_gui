@@ -141,7 +141,10 @@ TRACE_WORDS = {
     "fwhm": "moment width (2.355 x the standard deviation of the intensity above a straight background) in the window "
             "{low} - {high} {unit}; it grows with the window - a fitted FWHM: Fit Peak... (Batch Export > Fitting > "
             "Peaks in a window)",
-    "area": "intensity above a straight background integrated over the window {low} - {high} {unit}",
+    "area": "intensity above a straight background integrated over the window {low} - {high} {unit}; smaller than a "
+            "fitted area (the window cuts the tails, the background goes through them: about 80 % of a Gaussian's "
+            "area for a window 2 FWHM wide, 97 % for 3) - a fitted area: Fit Peak... (Batch Export > Fitting > Peaks "
+            "in a window)",
     "height": "largest intensity above a straight background in the window {low} - {high} {unit}",
     "change": "place of every frame along the main change of the series (first component of the stages' comparison)",
 }

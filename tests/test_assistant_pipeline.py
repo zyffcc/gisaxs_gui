@@ -357,7 +357,7 @@ def test_a_ring_that_does_not_stand_above_its_background_has_rdoc_and_no_f() -> 
     assert pole["relative_crystallinity"]["measured"] == 0.002 and pole["relative_crystallinity"]["filled"] is None
     assert any(ring["herman"] is not None and ring["pole_figure"]["ok"] for ring in report["rings"] if ring is not asked)
     text = pipeline_markdown(report)
-    assert note in text and "Relative crystallinity (rDoC) = 0.002" in text
+    assert note in text and "Relative crystallinity (rDoC) not determined: 0.0020 ± 0.0040 is not above 3 times" in text
     from src.gimap.shared.orientation_notes import NO_EXCESS, NO_RING
     from src.gimap.features.assistant.presentation.guided_tables import ring_summary
     from src.gimap.features.assistant.presentation.guided_words import SENTENCES

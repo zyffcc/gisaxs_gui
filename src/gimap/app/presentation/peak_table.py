@@ -15,8 +15,8 @@ from .theme import set_role
 
 class _PeakRows(QAbstractTableModel):
     # Put position, spacing and the quality flag together even on a small screen.
-    columns = (0, 2, 8, 1, 3, 4, 5, 6, 7)
-    titles = ("q (Å⁻¹)", "d (Å)", "flags", "σq (Å⁻¹)", "σd (Å)", "FWHM (Å⁻¹)", "σFWHM (Å⁻¹)", "area", "SNR")
+    columns = (0, 2, 9, 1, 3, 4, 5, 6, 7, 8)
+    titles = ("q (Å⁻¹)", "d (Å)", "flags", "σq (Å⁻¹)", "σd (Å)", "FWHM (Å⁻¹)", "σFWHM (Å⁻¹)", "area", "σarea", "SNR")
 
     def __init__(self, rows, parent):
         super().__init__(parent)

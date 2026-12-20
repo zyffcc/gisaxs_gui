@@ -10,6 +10,7 @@ from PyQt5.QtCore import QSignalBlocker, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import QFileDialog, QShortcut, QWidget
 
+from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.task_runner import TaskRunner
 
@@ -49,6 +50,8 @@ from .views.analyze_page_view import FIT_SIDE_ITEMS, NO_DATA_TEXT, NO_FRAME_TEXT
 HALVES_SENT = ("Send to Fitting sends the horizontal cut as: {half}. The upper plot and the Cuts step show the same "
                "halves.")
 WATCH_INTERVAL_MS = 2000
+SAMPLE_KEPT = ("Cleared. Kept for the next frames: {kept}. Change it under Mask & corrections if the next sample "
+               "differs.")
 STATUS_LEVELS = ("info", "ok", "warning", "error")
 FIT_TIP_GIWAXS = ("Send the I(q) curve (q in Å⁻¹) to Fitting for particle models. "
                   "For GIWAXS peaks use Run Automatic Analysis, or Batch Export for ring regions.")
@@ -348,9 +351,16 @@ class AnalyzePage(
         self._update_frame_controls(None)
         self._update_center_control()  # no frame: "Beam centre", disabled
         self._cancel_roll_measurement()
+        self.forget_sample_angles()  # (the roll and the film's αc of the sample cleared)
         self._sync_sample_roll_widgets()
-        self.forget_kept_incidence()  # a typed αi waits to be kept for the next data set
+        self.forget_typed_incidence()  # the next data set, often another sample, gets its own αi
         self._forget_incidence()  # nor the αi of the frame before
+        self.reset_intensity_corrections()  # (sample and source settings: off, as before the first file)
+        if self.view_model.state.corrections.background_path:
+            self._clear_background()  # (a bare substrate or an empty cell at one αi and distance: the sample's)
+        kept = self.forget_sample_normalisation()
+        if kept:
+            show_toast(self.window(), trf(SAMPLE_KEPT, kept="; ".join(kept)), level="info", timeout_ms=15000)
         self.fit_button.setEnabled(False)  # nothing to send to Fitting
         self._sync_fit_side()  # (nor a GIWAXS I(q) to say anything about)
         self._reset_series()
@@ -425,7 +435,7 @@ class AnalyzePage(
         self._submit_screen_analysis(request, shown)
 
     def show_analysis(self, analysis: FrameAnalysis) -> None:
-        if self._drop_carried_incidence(analysis):
+        if self._drop_carried_incidence(analysis) or self.follow_source_polarization(analysis):
             return
         self._cancel_center_refinement()
         self._center_analysis_pending = False

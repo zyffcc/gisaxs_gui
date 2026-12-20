@@ -30,6 +30,8 @@ from src.gimap.app.presentation.components.curve_plot import CurvePlot
 from src.gimap.app.presentation.components.table_copy import enable_table_copy
 from src.gimap.app.presentation.i18n import DATA_HEADERS, DATA_VALUES
 
+from ..cell_system import SYSTEMS
+
 PHASE_COLUMNS = ("Show", "Name", "Cell (Å, °)", "Symmetry", "Orientation")
 REFLECTION_COLUMNS = ("Phase", "hkl", "d (Å)", "q (Å⁻¹)", "q∥ (Å⁻¹)", "qz (Å⁻¹)", "χ (°)", "m", "|F|²", "I (%)")
 ORIENTATION_ITEMS = (
@@ -119,6 +121,13 @@ class IndexingView:
         self.cell_summary.setWordWrap(True)
         self.cell_summary.setTextInteractionFlags(Qt.TextSelectableByMouse)
         layout.addWidget(self.cell_summary)
+        self.cell_calibration_label = QLabel(tab)  # every length off the same way: the calibration first
+        self.cell_calibration_label.setObjectName("analyzeCellCalibration")
+        self.cell_calibration_label.setWordWrap(True)
+        self.cell_calibration_label.setProperty("gimapRole", "warning")
+        self.cell_calibration_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.cell_calibration_label.hide()
+        layout.addWidget(self.cell_calibration_label)
         for name, columns, stretch in (
             ("cell_values", ("Parameter", "Refined ± 1σ", "Reference", "Change ± 1σ (%)"), 2),
             ("cell_peaks", ("h k l", "Measured q ± σ (Å⁻¹)", "Residual (Å⁻¹)", "Used in fit"), 3),
@@ -196,6 +205,12 @@ class IndexingView:
         for column, (label, spin) in enumerate(zip(("α (°)", "β (°)", "γ (°)"), self.angle_spins)):
             grid.addWidget(QLabel(label, box), 2, 2 * column)
             grid.addWidget(spin, 2, 2 * column + 1)
+        self.system_combo = QComboBox(box)
+        for key, text in SYSTEMS:
+            self.system_combo.addItem(text, key)
+        self.system_combo.setToolTip("The values this crystal system ties or fixes follow the ones typed (greyed)")
+        grid.addWidget(QLabel("System", box), 3, 2)
+        grid.addWidget(self.system_combo, 3, 3, 1, 3)
         self.centring_combo = QComboBox(box)
         self.centring_combo.addItems(CENTRING_ITEMS)
         self.centring_combo.setToolTip("Lattice centring of a cell typed in (the reflections it extinguishes)")

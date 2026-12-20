@@ -76,6 +76,7 @@ class CorrectionSpreadMixin:
             if "polarization" in spread.missing:
                 self.polarization_check.setChecked(True)
                 self.polarization_spin.setValue(float(spread.polarization))
+                self._polarization_proposed = True  # (the source's factor, as when ticked)
         self._intensity_changed()
         self.corrections_spread_label.hide()
         polarised = "polarization" in spread.missing

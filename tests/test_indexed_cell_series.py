@@ -82,3 +82,14 @@ def test_indexed_detector_series_recovers_cell_and_keeps_missing_frame(tmp_path,
         dialog.close()
     finally:
         _close(page)
+
+
+def test_every_cell_length_off_the_same_way_by_more_than_two_percent_points_to_the_calibration() -> None:
+    """A distance or wavelength error moves every q alike: a cell larger (or smaller) by more than 2 % in every length
+    is flagged as calibration-like, a mixed or small change is not."""
+    from src.gimap.features.analyze.domain.crystal.refinement import uniform_change
+
+    assert uniform_change({"a": 0.057, "V": 0.18}) == (0.057, 0.057)
+    assert uniform_change({"a": -0.031, "b": -0.025, "c": -0.04}) == (-0.04, -0.025)
+    assert uniform_change({"a": 0.03, "b": 0.01, "c": 0.03}) is None
+    assert uniform_change({"a": 0.03, "c": -0.03}) is None and uniform_change({}) is None

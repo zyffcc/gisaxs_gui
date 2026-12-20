@@ -128,8 +128,14 @@ def test_the_report_says_what_its_numbers_are_and_where_the_list_was_cut(p08, tm
     assert re.fullmatch(r"\d+ candidate peaks found; the 12 most prominent were fitted, \d+ of them gave a peak",
                         cap["decision"])
     assert str(search["candidates"]) in cap["decision"] and "--max-peaks N" in cap["why"]
+    from src.gimap.features.assistant.application.pipeline_report import _hints_title
+
+    # This film's orders (h00 from 1 Å⁻¹) are lattice reflections, not a series (hints start below 0.5 Å⁻¹); the
+    # title any series hint would carry says the list was cut.
     text = pipeline_markdown(report)
-    assert f"Series hints (reliable peaks among the 12 most prominent of {search['candidates']} candidates only)" in text
+    assert "Series hints" not in text
+    assert _hints_title(report) == (f"Series hints (reliable peaks among the 12 most prominent of "
+                                    f"{search['candidates']} candidates only)")
     summary = batch_markdown([report])  # summary.md of the command line
     assert "Peak lists cut at the cap" in summary and f"{FRAME} (12 of {search['candidates']})" in summary
 

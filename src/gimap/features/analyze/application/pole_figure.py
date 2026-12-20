@@ -16,7 +16,8 @@ from typing import Optional
 
 import numpy as np
 
-from ....shared.orientation_notes import NO_EXCESS, NO_RING, crystallinity_text, measured_f_text, orientation_notes
+from ....shared.orientation_notes import (NO_EXCESS, NO_RING, RING_STANDS, crystallinity_text, measured_f_text,
+                                          orientation_notes)
 from ..domain.crystal import GAUSSIAN, MAIER_SAUPE, MODELS, PoleFit, fit_pole_figure, fold_profile
 from ..domain.crystal.pole_figure import CHI_MAX, crystallinity, over_band
 from ..domain.crystal.pole_systematics import orientation_systematics
@@ -31,7 +32,6 @@ FOLD_EDGE_DEG = 1.0
 """A free direction that ends this close to 0° or 90° is fixed there and fitted again (the fold makes its error
 undefined: the profile does not change to first order when the direction moves off a fold)."""
 BACKGROUND_GIVEN = "given"
-RING_STANDS = 3.0
 """A ring stands above the background of its frame when its measured rDoC is more than this many times its
 statistical error and the mean pixel of the window stands this many standard errors above the bands beside it in q,
 over all χ or in one sector of |χ| (``ring_background.ring_excess``); otherwise the measured f and the pole fit are

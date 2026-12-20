@@ -22,7 +22,8 @@ from PyQt5.QtCore import Qt, QTimer
 
 from src.gimap.app.presentation.components import RowGroups, stage_color
 from src.gimap.app.presentation.i18n import tr, trf
-from src.gimap.app.presentation.stage_text import axis_symbol, change_text, odd_reason, stages_summary
+from src.gimap.app.presentation.stage_text import (axis_symbol, change_text, odd_reason, pace_text, stages_summary,
+                                                  steady_detail)
 
 from ...application import change_curve, odd_frame_refs, stages_of
 from ...application.series_stages import STAGES_LEAST_FRAMES
@@ -230,10 +231,11 @@ class SeriesStagesMixin:
                 n=index + 1, a=frame_number(series, first), b=frame_number(series, last),
                 t=frame_number(series, typical[index])))
         lines += [change_text(change, axis) for change in stages.stage_changes()]
-        if stages.half_row is not None and stages.count > 1:
-            lines.append(tr("Half of the change by frame {half}, 90 % by frame {ninety}.").format(
-                half=frame_number(series, stages.half_row),
-                ninety="—" if stages.ninety_row is None else frame_number(series, stages.ninety_row)))
+        if stages.count > 1 and stages.half_row is not None:
+            lines.append(pace_text(stages, lambda row: str(frame_number(series, row))))
+        steady = steady_detail(stages, lambda row: str(frame_number(series, row)))
+        if steady:
+            lines.append(steady)
         span = f"{stages.q.min():.4g}–{stages.q.max():.4g}"
         lines.append(trf("Compared: the shape of log I over {span} ({points} points). A change of the overall "
                          "intensity alone makes no stage: the trace Mean intensity under the map shows it.",

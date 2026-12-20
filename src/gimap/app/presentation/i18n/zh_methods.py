@@ -137,4 +137,127 @@ METHODS_ZH = {
     "Methods Text": "方法段落",
     "Copied to the clipboard. Export Curves also saves it beside the curves as {name}.":
         "已复制到剪贴板。导出曲线（Export Curves）也会把它保存在曲线旁边，名为 {name}。",
+    # Fitting ▸ Results ▸ Copy Methods Text (``features/fitting/application/fit_methods.py``)
+    "The curve ({points} points, |q| = {low}–{high} nm⁻¹) was fitted with {software} ({url}).":
+        "曲线（{points} 个点，|q| = {low}–{high} nm⁻¹）用 {software}（{url}）拟合。",
+    "The curve ({points} points, |q| = {low}–{high} nm⁻¹; {halves}) was fitted with {software} ({url}).":
+        "曲线（{points} 个点，|q| = {low}–{high} nm⁻¹；{halves}）用 {software}（{url}）拟合。",
+    "The vertical cut at q_y = {q_parallel} nm⁻¹ ({points} points, q_z = {low}–{high} nm⁻¹) was fitted with "
+    "{software} ({url}).":
+        "q_y = {q_parallel} nm⁻¹ 处的竖直切线（{points} 个点，q_z = {low}–{high} nm⁻¹）用 {software}（{url}）拟合。",
+    "the mean of the cut's two halves": "切线两半的平均",
+    "both halves of the cut on |q|": "切线的两半按 |q| 合在一起",
+    "the q > 0 half of the cut": "切线 q > 0 的一半",
+    "the q < 0 half of the cut": "切线 q < 0 的一半",
+    "{n} points were left out by hand.": "手动去掉了 {n} 个点。",
+    "One point was left out by hand.": "手动去掉了 1 个点。",
+    "The intensity was modelled as {components}, plus {terms}.": "强度模型为{components}，另加{terms}。",
+    "The intensity was modelled as {components}.": "强度模型为{components}。",
+    "{family} with {sizes} (independent particles)": "{family}（{sizes}，粒子之间无干涉）",
+    "{family} with {sizes} and {interference} in the {coupling}": "{family}（{sizes}），结构因子为{interference}，采用{coupling}",
+    "spheres": "球形粒子",
+    "randomly oriented cylinders": "随机取向的圆柱",
+    "cylinders standing upright on the substrate": "竖立在基底上的圆柱",
+    "core–shell spheres": "核壳球",
+    "hemispheroidal islands on the substrate": "基底上的半椭球岛",
+    "cylinders lying flat on the substrate in random in-plane directions": "平躺在基底上、面内方向随机的圆柱",
+    "a Gaussian number distribution of radii": "按数目的高斯半径分布",
+    "a log-normal number distribution of radii (R its median)": "按数目的对数正态半径分布（R 为中位数）",
+    "a log-normal number distribution of radii (R its mean)": "按数目的对数正态半径分布（R 为平均值）",
+    "a Schulz (Gamma) number distribution of radii": "按数目的 Schulz（Gamma）半径分布",
+    "a Gaussian intensity-weighted distribution of radii": "按强度加权的高斯半径分布",
+    "a tabulated Gaussian number distribution of radii": "按数目的高斯半径分布（查表）",
+    "a one-dimensional paracrystal structure factor": "一维次晶",
+    "a two-dimensional hexagonal paracrystal structure factor": "二维六方次晶",
+    "a hard-sphere (Percus–Yevick) structure factor": "硬球（Percus–Yevick）",
+    "local monodisperse approximation": "局域单分散近似（LMA）",
+    "decoupling approximation": "解耦近似（DA）",
+    "a constant background": "常数背景",
+    "an empirical beam tail A/(1 + (|q|/w)^ν)": "经验性的光束尾 A/(1 + (|q|/w)^ν)",
+    "the diffuse scattering of a rough interface": "粗糙界面的漫散射",
+    "The particle terms were evaluated at q_z = 0 (effective-interface approximation).":
+        "粒子项在 q_z = 0 处计算（有效界面近似）。",
+    "The particle terms were evaluated at the q_z of the cut in the Born approximation (αi = {alpha_i}°, "
+    "αf = {alpha_f}°, λ = {wavelength} nm).":
+        "粒子项在切线的 q_z 处按玻恩近似计算（αi = {alpha_i}°，αf = {alpha_f}°，λ = {wavelength} nm）。",
+    "The particle terms include the direct and the substrate-reflected exit beam (αi = {alpha_i}°, "
+    "αf = {alpha_f}°, λ = {wavelength} nm, reflection coefficient |r| = {reflection}, arg r = {phase} rad).":
+        "粒子项包含直接出射的光束和经基底反射的出射光束（αi = {alpha_i}°，αf = {alpha_f}°，λ = {wavelength} nm，"
+        "反射系数 |r| = {reflection}，arg r = {phase} rad）。",
+    "The particle terms were calculated in the four-term distorted-wave Born approximation (DWBA) on {substrate} "
+    "(αi = {alpha_i}°, αf = {alpha_f}°, λ = {wavelength} nm).":
+        "粒子项按{substrate}基底上的四项扭曲波玻恩近似（DWBA）计算（αi = {alpha_i}°，αf = {alpha_f}°，"
+        "λ = {wavelength} nm）。",
+    "The particle terms were calculated in the four-term distorted-wave Born approximation (DWBA) on {substrate} "
+    "(αi = {alpha_i}°, αf at the substrate's critical angle, λ = {wavelength} nm).":
+        "粒子项按{substrate}基底上的四项扭曲波玻恩近似（DWBA）计算（αi = {alpha_i}°，αf 取基底的临界角，"
+        "λ = {wavelength} nm）。",
+    "The vertical cut was calculated in the distorted-wave Born approximation on {substrate} (αi = {alpha_i}°, "
+    "λ = {wavelength} nm).":
+        "竖直切线按{substrate}上的扭曲波玻恩近似计算（αi = {alpha_i}°，λ = {wavelength} nm）。",
+    "the substrate": "基底",
+    "The particle terms were smeared with a Gaussian q resolution of σ_q = {sigma} nm⁻¹.":
+        "粒子项用 σ_q = {sigma} nm⁻¹ 的高斯 q 分辨率展宽。",
+    "The particle terms were smeared with the q resolution of each point given in the file.":
+        "粒子项用文件中每个点给出的 q 分辨率展宽。",
+    "χ² = Σ((I − M)/σ)², M the model and σ the point errors of the curve":
+        "χ² = Σ((I − M)/σ)²（M 为模型，σ 为曲线各点的误差）",
+    "χ² = Σ((I − M)/σ)², M the model and σ = √I (Poisson errors)": "χ² = Σ((I − M)/σ)²（M 为模型，σ = √I，泊松误差）",
+    "χ² = Σ((I − M)/I)², M the model (relative errors)": "χ² = Σ((I − M)/I)²（M 为模型，相对误差）",
+    "Σ(ln I − ln M)², M the model (the curve has no point errors)": "Σ(ln I − ln M)²（M 为模型；曲线没有逐点误差）",
+    "The parameters were fitted by bounded least squares (trust-region reflective), minimising {objective}.":
+        "参数用有界最小二乘（信赖域反射法）拟合，使{objective}最小。",
+    "The parameters were fitted by a search of their ranges (differential evolution) followed by bounded least "
+    "squares, minimising {objective}.":
+        "参数先在取值范围内搜索（差分进化），再用有界最小二乘拟合，使{objective}最小。",
+    "The uncertainties are 1σ errors from the covariance matrix of the fit, scaled by χ²ᵣ.":
+        "不确定度是拟合的协方差矩阵（按 χ²ᵣ 缩放）给出的 1σ 误差。",
+    "The uncertainties are 1σ errors from the covariance matrix of the fit, scaled by χ²ᵣ; for {name}, a χ² profile "
+    "(the other parameters fitted again at each value) gives the limit.":
+        "不确定度是拟合的协方差矩阵（按 χ²ᵣ 缩放）给出的 1σ 误差；{name} 的界限由 χ² 剖面给出（在每个取值处重新拟合"
+        "其余参数）。",
+    "The uncertainties are 1σ errors from the covariance matrix of the fit, scaled by the variance of the residuals "
+    "ln I − ln M.":
+        "不确定度是拟合的协方差矩阵（按残差 ln I − ln M 的方差缩放）给出的 1σ 误差。",
+    "The uncertainties are 1σ errors from the covariance matrix of the fit, scaled by the variance of the residuals "
+    "ln I − ln M; for {name}, a profile of that sum (the other parameters fitted again at each value) gives the limit.":
+        "不确定度是拟合的协方差矩阵（按残差 ln I − ln M 的方差缩放）给出的 1σ 误差；{name} 的界限由这一残差平方和的剖面"
+        "给出（在每个取值处重新拟合其余参数）。",
+    "Held fixed: {items}.": "固定不拟合：{items}。",
+    "Linked: {items}.": "关联：{items}。",
+    "The fit gave {values} (χ²ᵣ = {chi2}, {points} points, {free} free parameters).":
+        "拟合得到 {values}（χ²ᵣ = {chi2}，{points} 个点，{free} 个自由参数）。",
+    "Population {n} ({family}): {values}.": "第 {n} 组粒子（{family}）：{values}。",
+    "χ²ᵣ = {chi2} ({points} points, {free} free parameters).": "χ²ᵣ = {chi2}（{points} 个点，{free} 个自由参数）。",
+    "The fit gave {values} (log RMSE = {rmse}, {points} points, {free} free parameters).":
+        "拟合得到 {values}（log RMSE = {rmse}，{points} 个点，{free} 个自由参数）。",
+    "log RMSE = {rmse} ({points} points, {free} free parameters).": "log RMSE = {rmse}（{points} 个点，{free} 个自由参数）。",
+    "Every value of the particles was held fixed or linked ({quality}).": "粒子的所有值都固定或关联（{quality}）。",
+    "χ²ᵣ = {chi2}, {points} points, {free} free parameters": "χ²ᵣ = {chi2}，{points} 个点，{free} 个自由参数",
+    "log RMSE = {rmse}, {points} points, {free} free parameters": "log RMSE = {rmse}，{points} 个点，{free} 个自由参数",
+    "Population {n} ({family}): every value held fixed or linked.": "第 {n} 组粒子（{family}）：所有值都固定或关联。",
+    "{first} and {second}": "{first}，{second}",
+    "{first}, {second}": "{first}，{second}",
+    "{sizes} and a Gaussian number distribution of lengths": "{sizes}和按数目的高斯长度分布",
+    "{name} = {value}{unit} (χ² profile: {low}–{high}{unit})": "{name} = {value}{unit}（χ² 剖面：{low}–{high}{unit}）",
+    "{name} not determined by the curve": "{name} 未由曲线确定",
+    "H not determined (R or H/R at an end of its range)": "H 未确定（R 或 H/R 停在取值范围的一端）",
+    "L = {value} nm, beyond 2π/q_min = {limit} nm, where the curve shows the length only through its lowest points":
+        "L = {value} nm，超出 2π/q_min = {limit} nm，曲线只靠最低 q 的几个点反映这个长度",
+    "{name} not determined (at the {end} of its range, {value}{unit})": "{name} 未确定（停在取值范围的{end}，{value}{unit}）",
+    "lower end": "下限",
+    "upper end": "上限",
+    "L not determined (the rods are longer than about 2π/q_min = {limit} nm)": "L 未确定（棒长于约 2π/q_min = {limit} nm）",
+    "{name} not determined by the covariance; its χ² profile gives {name} > {low}{unit} (1σ, 84 % one-sided)":
+        "{name} 未由协方差确定；其 χ² 剖面给出 {name} > {low}{unit}（1σ，单侧 84 %）",
+    "{name} not determined by the covariance; its χ² profile gives {name} > {low}{unit} (1σ, 84 % one-sided) and "
+    "> {strict}{unit} at 95 %":
+        "{name} 未由协方差确定；其 χ² 剖面给出 {name} > {low}{unit}（1σ，单侧 84 %），单侧 95 % 时 > {strict}{unit}",
+    "{name} not determined by the covariance; its χ² profile gives {name} < {high}{unit} (1σ, 84 % one-sided)":
+        "{name} 未由协方差确定；其 χ² 剖面给出 {name} < {high}{unit}（1σ，单侧 84 %）",
+    "{name} not determined by the covariance; its χ² profile gives {name} < {high}{unit} (1σ, 84 % one-sided) and "
+    "< {strict}{unit} at 95 %":
+        "{name} 未由协方差确定；其 χ² 剖面给出 {name} < {high}{unit}（1σ，单侧 84 %），单侧 95 % 时 < {strict}{unit}",
+    "{name} not determined (its χ² profile stays within Δχ² = 1 over {low}–{high}{unit})":
+        "{name} 未确定（其 χ² 剖面在 {low}–{high}{unit} 内都不超过 Δχ² = 1）",
 }

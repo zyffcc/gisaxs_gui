@@ -318,9 +318,7 @@ def provenance_lines(record: Mapping[str, Any], written_by: str, settings: Optio
             lines[-1] += ", PREVIEW: incidence unknown, 0 deg assumed"
         if record.get("geometry_status") == "unverified":
             lines[-1] += ", geometry: unverified"
-        if record.get("incidence_entered_before_clear"):
-            lines[-1] += ", alpha_i entered before Clear (not confirmed)"
-        elif record.get("incidence_carried_from_folder"):
+        if record.get("incidence_carried_from_folder"):
             lines[-1] += f", alpha_i carried over from {record['incidence_carried_from_folder']} (not confirmed)"
     return lines + intensity_lines(record)
 

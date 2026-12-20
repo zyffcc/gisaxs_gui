@@ -6,8 +6,9 @@ from .feedback import EmptyState, ErrorBanner, JobStatus
 from .box_zoom import MplBoxZoom, install_box_zoom, tool_icon, zoom_button
 from .flow_layout import FlowLayout
 from .form_hint import FormHint
-from .inputs import FilePicker
+from .inputs import FilePicker, return_enters_fields
 from .numeric_inputs import (
+    OptionalDoubleSpinBox,
     SafeWheelComboBox,
     SafeWheelDoubleSpinBox,
     SafeWheelInputFilter,
@@ -48,6 +49,7 @@ __all__ = [
     "RowGroups",
     "STAGE_COLORS",
     "SafeWheelComboBox",
+    "OptionalDoubleSpinBox",
     "SafeWheelDoubleSpinBox",
     "SafeWheelInputFilter",
     "SafeWheelSpinBox",
@@ -57,6 +59,7 @@ __all__ = [
     "dismiss_toasts",
     "install_safe_wheel_behavior",
     "show_toast",
+    "return_enters_fields",
     "stage_color",
     "stage_text_color",
     "text_color",

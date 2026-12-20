@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from PyQt5.QtCore import QSignalBlocker, Qt, QTimer
 from PyQt5.QtWidgets import QDialog, QFileDialog
 
+from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.detector_io import DETECTOR_SUFFIXES
 
@@ -24,6 +26,12 @@ FLAT_FIELD_FILTER = (
 )
 """A flat field is any frame the reader takes, or a NumPy array (``application/flat_field.py``)."""
 
+
+POLARIZATION_FOLLOWS = ("Polarisation factor {factor}: this frame's wavelength is not a laboratory Kα line, so a "
+                        "synchrotron beam is assumed. Enter another factor in Mask & corrections if it differs.")
+POLARIZATION_FOLLOWS_LAB = ("Polarisation factor {factor}: this frame's wavelength is the {line} line of a laboratory "
+                            "source, whose beam is unpolarised. Enter another factor in Mask & corrections if a "
+                            "monochromator crystal polarises it.")
 
 class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMixin, BackgroundScaleMixin):
     """Own the Options panel; every change re-runs the analysis once it settles."""
@@ -60,6 +68,7 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         self.polarization_check.toggled.connect(self._propose_polarization)  # before the factor is used
         for widget in (self.solid_angle_check, self.polarization_check):
             widget.toggled.connect(self._intensity_changed)
+        self.polarization_spin.valueChanged.connect(self._polarization_typed)
         self.polarization_spin.valueChanged.connect(self._intensity_changed)
         self.corrections_spread_label.linkActivated.connect(self._turn_on_corrections)
         self.film_controls.changed.connect(self._intensity_changed)
@@ -230,6 +239,49 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         factor = assumed_polarization(None if geometry is None else geometry.wavelength_angstrom)[0]
         with QSignalBlocker(self.polarization_spin):
             self.polarization_spin.setValue(factor)
+        self._polarization_proposed = True
+
+    def _polarization_typed(self, *_args) -> None:
+        """The factor was entered (by hand or from saved settings): it no longer follows the source."""
+        self._polarization_proposed = False
+
+    def follow_source_polarization(self, analysis) -> bool:
+        """A frame of another source than the one the ticked factor was proposed for (a laboratory Kα line or a
+        synchrotron): the proposed factor follows the source and the frame is analysed again (True). A factor
+        typed by hand stays."""
+        factor = self.view_model.state.corrections.polarization
+        geometry = getattr(analysis, "geometry", None)
+        if factor is None or geometry is None or not getattr(self, "_polarization_proposed", False):
+            return False
+        proposed, source, line = assumed_polarization(geometry.wavelength_angstrom)
+        if proposed == factor:
+            return False
+        with QSignalBlocker(self.polarization_spin):
+            self.polarization_spin.setValue(proposed)
+        show_toast(self.window(), trf(POLARIZATION_FOLLOWS_LAB if source == "laboratory" else POLARIZATION_FOLLOWS,
+                                      factor=f"{proposed:g}", line=line or ""), level="warning", timeout_ms=20000)
+        self._intensity_changed()
+        return True
+
+    def reset_intensity_corrections(self) -> None:
+        """Clear: the intensity corrections, the film's refraction and the Lorentz factor belong to the sample and
+        the source of the data set cleared; they are off again, as before the first file."""
+        for check in (self.solid_angle_check, self.polarization_check, self.film_controls.check,
+                      self.refraction_check, self.lorentz_check):
+            with QSignalBlocker(check):
+                check.setChecked(False)
+        self.film_controls.restore(replace(self.view_model.state.corrections, film_thickness_nm=None,
+                                           attenuation_length_um=None, film_cif_path=None, film_delta=None,
+                                           film_beta=None))
+        self.polarization_spin.setEnabled(False)
+        self._polarization_proposed = False
+        self.orientation_polar_check.setEnabled(True)
+        self.critical_angle_spin.setEnabled(False)
+        self.lorentz_band_spin.setEnabled(False)
+        self.view_model.set_intensity_corrections(solid_angle=False, polarization=None, film_thickness_nm=None,
+                                                  attenuation_length_um=None)
+        self.view_model.set_critical_angle(None)
+        self.view_model.set_lorentz(False)
 
     def _intensity_changed(self, *_args) -> None:
         self.polarization_spin.setEnabled(self.polarization_check.isChecked())

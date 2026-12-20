@@ -73,6 +73,7 @@ def peak_fit(search, peak) -> Optional[dict]:
         "model": JOINT_MODEL if neighbours else "Gaussian on a local linear background",
         "window": [low, high], "points": int(inside.sum()),
         "height": peak.height, "background": peak.background, "slope": peak.slope, "area": peak.area,
+        "area_err": peak.area_err,
         "q_err": peak.q_err, "d_err_A": peak.d_err, "fwhm_err": peak.fwhm_err, "reduced_chi2": peak.reduced_chi2,
     }, digits=FULL)
     if neighbours:

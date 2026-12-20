@@ -226,3 +226,13 @@ def test_fit_trend_draws_the_model_says_the_answer_first_and_saves_it(tmp_path, 
         assert "fit trend" not in saved
     finally:
         _close(page)
+
+
+def test_a_trace_names_its_peak_by_where_it_is_and_an_area_has_its_unit():
+    """A batch fit's trend of “peak 2 area” says which peak (the median of its fitted centres) and the area's unit."""
+    from src.gimap.features.analyze.presentation.bindings.series_fit_results import located, parameter_label
+
+    rows = [{"peak 2 q (1/A)": 0.9}, {"peak 2 q (1/A)": 0.902}, None, {"peak 2 q (1/A)": float("nan")}]
+    assert parameter_label("peak 2 area") == "peak 2 area (intensity × Å⁻¹)"
+    assert located(parameter_label("peak 2 area"), rows) == "peak 2 (q ≈ 0.901 Å⁻¹) area (intensity × Å⁻¹)"
+    assert located("chi2", rows) == "chi2" and located("peak 3 area", rows) == "peak 3 area"  # (no centre: as it is)

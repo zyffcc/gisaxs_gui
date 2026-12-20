@@ -379,4 +379,13 @@ COMPARE_ZH.update({  # -- samples: one curve per file (compare/presentation/samp
     "Add another sample": "再添加一个样品",
     "Curve Files, One per Sample": "曲线文件（每个样品一个）",
     "Could not read the curve of {files}": "无法读取曲线：{files}",
+    "One stage: a steady change, without a jump, a delayed start or a change of pace by 1.5 times or more.":
+        "一个阶段：稳定的变化，没有突变、延迟开始，速率也没有改变 1.5 倍或更多。",
+    "Near frame {frames} the curves bend in log I, but the intensity at the q that vary most keeps one steady rate "
+    "there: no new stage.":
+        "第 {frames} 帧附近曲线在 log I 中有弯折，但变化最大的那些 q 处的强度在那里保持同一个稳定的速率：不算新的阶段。",
+    "Half of the change by frame {half}; still changing at the last frame (not levelled off).":
+        "到第 {half} 帧完成一半的变化；到最后一帧仍在变化（尚未趋于平稳）。",
+    "not yet": "尚未",
+    "Still changing at the last frame: the change has not levelled off.": "到最后一帧仍在变化：变化尚未趋于平稳。",
 })

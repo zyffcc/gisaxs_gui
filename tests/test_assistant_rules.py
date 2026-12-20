@@ -51,15 +51,22 @@ def _profile(peaks, *, spike_at=None, pixels=400.0, seed=1) -> Profile:
 
 
 def test_a_spike_is_flagged_and_completes_no_series() -> None:
-    # A two-bin spike at 2.16 sits exactly where the third lamellar order of 0.72 would be.
-    lamellar = ((0.72, 0.024, 20.0), (1.44, 0.03, 8.0))
-    search = find_peaks(_profile(lamellar, spike_at=2.16))
-    spike = min(search.peaks, key=lambda peak: abs(peak.q - 2.16))
-    assert abs(spike.q - 2.16) < 0.01 and "spike" in spike.flags
+    # A two-bin spike at 1.08 sits exactly where the third lamellar order of 0.36 would be.
+    lamellar = ((0.36, 0.02, 30.0), (0.72, 0.024, 12.0))
+    search = find_peaks(_profile(lamellar, spike_at=1.08))
+    spike = min(search.peaks, key=lambda peak: abs(peak.q - 1.08))
+    assert abs(spike.q - 1.08) < 0.01 and "spike" in spike.flags
     assert caveat(spike).startswith("a spike")
     assert not search.series, search.series
-    real = find_peaks(_profile((*lamellar, (2.16, 0.035, 5.0))))
-    assert any(hint.startswith("q = 0.72") and "lamellar" in hint for hint in real.series), real.series
+    real = find_peaks(_profile((*lamellar, (1.08, 0.03, 6.0))))
+    assert any(hint.startswith("q = 0.36") and "lamellar" in hint for hint in real.series), real.series
+
+
+def test_the_orders_of_an_atomic_lattice_are_no_series_hint() -> None:
+    """002, 004 and 006 of a perovskite (1 : 2 : 3 from 1.0 Å⁻¹) are reflections the phases index, not a lamellar
+    stack: hints start only from a peak below 0.5 Å⁻¹ (d above 12.6 Å)."""
+    orders = ((1.0, 0.012, 30.0), (2.0, 0.018, 12.0), (2.5, 0.02, 6.0), (1.41, 0.015, 8.0))
+    assert not find_peaks(_profile(orders)).series
 
 
 Q0, Q_PER_PIXEL = 0.8, 0.0020

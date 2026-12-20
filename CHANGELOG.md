@@ -1430,6 +1430,25 @@ the end of this version before you update.
   typed for the last one was used for the next frames without a word. It now stands as **Entered before Clear ·
   Keep** beside the field and in the Geometry step until you press Enter in αi or click Keep (or type another), and
   an export meanwhile records `incidence_entered_before_clear`. User Manual 4.1.
+- **Unit Cell: a change like a calibration error.** When every refined cell length differs from the reference by more
+  than 2 % in the same direction, the Unit Cell tab says that a distance or wavelength error gives this and points to
+  **Geometry… ▸ Distance from a known peak** before the change is read as strain.
+- **Return in a field enters its value.** In **Fit Peaks in a Window** and in **Phases**, Return in a field no longer
+  presses a button (it pressed **Find Peaks**, replacing the peaks, or **Add from CIF…**). In the series **Window…**,
+  Return in the lower edge moves on to the upper edge, and edges in the wrong order are named. **Phases ▸ Selected
+  Phase** has a **System** (cubic to triclinic): for a cubic cell, typing a sets b and c.
+- **Analyze, Clear starts a new data set.** **Clear** forgets the αi typed for the frames and **Keep entered αi**, the
+  sample roll, the critical angle entered for the Yoneda band, the background frame and the sample's transmission and
+  thickness, and turns the intensity corrections (solid angle, polarisation, film absorption and refraction, Lorentz
+  factor) off again: the next sample takes αi from its header or the instrument profile, or shows the preview at 0°
+  until you enter it. A proposed polarisation factor follows the source of a new frame (0.99 at a synchrotron, 0 at a
+  laboratory Kα line), with a notice; a factor you typed stays.
+- **Peak areas are not amounts.** The sentence under **Ratio of two peak areas (A / B)**, the **Area** column of **Fit
+  Peaks in a Window** and its CSV say that the areas of two phases' peaks are not their amounts.
+- **Pole figures: reflections in one ring.** When a ring holds reflections at nearly the same q (002 and 110 of
+  tetragonal MAPbI₃), the pole figure says so and where their shares in the legend come from.
+- **Fit Peaks in a Window: a value can be deleted.** Deleting **Beam height**, **Sample length** or **Instrument
+  FWHM** leaves it out (*not given*, *not known*) instead of putting the number back.
 
 ### NeXus / HDF5 files
 
@@ -1724,6 +1743,23 @@ the end of this version before you update.
   with image previews are approved separately for each configured destination, and Settings can clear the saved
   approvals. After the update GIMaP asks once more for each service. If settings cannot be saved, a new approval
   applies to one request.
+- **Series hints from low q only.** The lamellar and hexagonal hints of the automatic analysis start from a peak below
+  0.5 Å⁻¹ (d above 12.6 Å); the orders of an atomic lattice, such as 002, 004 and 006 of a perovskite, no longer read
+  as a lamellar stack.
+- **Peak table: the area has its error.** The peak CSV of the automatic analysis has a `sigma_area` column, from the
+  fit's covariance of height and width; tables saved earlier are still read.
+- **rDoC of a ring without a ring.** A relative crystallinity below zero or within three errors (no ring above the
+  background, or a background set too high) is reported as not determined, with the value and the reason, instead of
+  as a lower bound.
+- **GIWAXS result summary: one orientation answer per phase.** When pole figures were measured, the sentence counting
+  peaks by sector no longer calls stronger out-of-plane peaks texture on its own: it points to the phases' lines. A
+  phase with a determined crystal orientation gives its planes parallel to the substrate and its oriented and random
+  parts in percent; one not determined says why, then gives its rings' orientation factors.
+- **Rings the out-of-plane sector does not reach.** The GIWAXS result summary names the rings seen only in the
+  in-plane sector because the out-of-plane sector does not reach their q on the detector: their orientation and their
+  size along the surface normal (a platelet's thickness) are not in that frame, and their size is not a thickness.
+- **A size of — says why.** When only some peaks of the report's peak table have a size, a note under the table says
+  that the size is computed for the rings analysed and that **Fit Peaks in a Window** gives L for any peak.
 
 ### Analyze: series
 
@@ -1923,6 +1959,10 @@ the end of this version before you update.
 - Double-click to replace a peak window edge, and see how many frames have a value and why a window is empty. Peak
   tables and traces record the usable point counts and the background calculation; the compact trace menu also
   offers export.
+- **Batch-fit trends name their peak.** The **Parameter trend** of a window fit names each peak by its fitted centre
+  (*peak 2 (q ≈ 1.000 Å⁻¹) area*) and gives the area's unit. The **Peak area** trace of the Series map and its CSV say
+  that a window's area is smaller than a fitted one: the window cuts the tails (about 80 % of a Gaussian's area for a
+  window twice its FWHM wide, 97 % for three times).
 
 ### Batch Export and Send Series to Fitting
 
@@ -2190,6 +2230,13 @@ the end of this version before you update.
   the series preview (User Manual 6.2).
 - The tooltip of **S(q)** in a particle card says when to use it: on when the particles are dense or the curve shows
   an interference peak, off for a dilute sample (it is on in a new card).
+- **Fitting, Copy Methods Text.** The Results step copies two paragraphs for a paper from the last Refine or Search:
+  how the curve was fitted (points and q range, model, size distribution and structure factor, scattering geometry, q
+  resolution, weighting and method, the values held and the links) and what the fit gave (each population's values
+  with 1σ errors, 2R of cylinders, H of islands, χ²ᵣ and the fit's caution). A value the curve does not determine
+  reads *not determined*, with the χ² profile's limit when one was run; no file name is written. In English or
+  Chinese; Save Curve and Parameters… writes the same text beside the table as `<name>_methods.txt`. User Manual 6.2;
+  *Physics and Methods* 14.12.
 
 ### Fitting: the halves of the cut
 
@@ -2259,6 +2306,13 @@ the end of this version before you update.
 - Compare reads curve files that mix separators; write a missing intensity as `nan`.
 - A series with a single stage is described by its curve shape; Analyze and Fitting explain when there are too few
   frames for two stages and why the intensity can still vary.
+- **Series stages: steady changes and the 90 % frame.** A stage boundary is kept only where the intensity itself
+  changes course: an intensity that grows or falls at one steady rate bends in log I, and that bend no longer makes a
+  stage (*One stage: a steady change, without a jump, a delayed start or a change of pace by 1.5 times or more*). A
+  change of pace, a delayed start, a step or a second process that starts while the first runs on keeps its boundary,
+  also on a weak peak beside strong ones. The 90 % frame is given only once the change has levelled off; before, the
+  text says the change still goes on at the last frame. In short series the end state is now taken from the last fifth
+  of the frames, not from the last ten.
 
 ### 2D Prediction
 

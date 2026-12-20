@@ -71,6 +71,9 @@ SERIES_MAP_ZH = {
     "Energy (keV)": "能量 (keV)",
     "Energy (eV)": "能量 (eV)",
     "These frames are at {n} incidence angles ({low}–{high}°).": "这些帧分属 {n} 个入射角（{low}–{high}°）。",
+    "A / B is not the ratio of the amounts of two phases: each peak's area also carries its structure factor, "
+    "multiplicity, texture and absorption. Follow how the ratio changes from frame to frame.":
+        "A / B 不是两个物相含量之比：每个峰面积还包含各自的结构因子、多重度、织构和吸收。请看这个比值逐帧如何变化。",
     "Solid angle and polarisation are not corrected in these curves (Mask & corrections): they could change the "
     "ratio itself by up to {change}, but not how it changes from frame to frame.":
         "这些曲线未做立体角和偏振校正（掩膜与校正）：它们最多会使比值本身改变 {change}，但不改变比值随帧的变化。",
@@ -115,6 +118,8 @@ SERIES_MAP_ZH = {
     "Edges on a peak can reduce its measured height.":
         "两端各取 {n} 个有效点的均值，连成直线扣背景。边界落在峰上会低估峰高。",
     "Enter two numbers with the lower edge first.": "请输入两个数，下界须小于上界。",
+    "The upper edge ({high}) must be above the lower edge ({low}). OK takes the window once it is.":
+        "上界（{high}）须大于下界（{low}）。改好后按确定即采用该窗口。",
     "{n} grid points. Each frame needs at least one usable point.": "窗口内有 {n} 个网格点，每帧至少需要 1 个有效点。",
     "{n} grid points. Each frame needs at least {minimum} usable points.":
         "窗口内有 {n} 个网格点，每帧至少需要 {minimum} 个有效点。",
@@ -296,12 +301,14 @@ SERIES_MAP_ZH = {
     "Peak width (2.355 σ)": "峰宽（2.355 σ）",
     "In the x window of the vertical band, for every frame: the mean intensity, or the peak found there "
     "above a straight background — its centroid, its moment width (2.355 × the standard deviation inside "
-    "the window: the FWHM of a Gaussian peak, larger for a wider window), its area and its height. "
-    "These carry no uncertainty; a fitted position and FWHM with their errors: Fit Peak…. "
+    "the window: the FWHM of a Gaussian peak, larger for a wider window), its area (smaller than a fitted "
+    "one: the window cuts the tails) and its height. "
+    "These carry no uncertainty; a fitted position, FWHM and area with their errors: Fit Peak…. "
     "Ratio of two peak areas: the area in the cyan window over the one in the pink window B, with its error "
     "from the noise of each frame (frames at several incidence angles: which peak lies nearer the surface).":
         "在竖直带的 x 窗口内，对每一帧：平均强度，或其中直线背景之上的峰——质心位置、矩宽度（窗口内标准差的 2.355 倍："
-        "对高斯峰就是 FWHM，窗口越宽它越大）、面积和峰高。这些值没有不确定度；带误差的拟合位置和 FWHM：拟合峰…。"
+        "对高斯峰就是 FWHM，窗口越宽它越大）、面积（比拟合面积小：窗口切掉了尾部）和峰高。这些值没有不确定度；"
+        "带误差的拟合位置、FWHM 和面积：拟合峰…。"
         "两个峰面积之比：青色窗口中的峰面积除以粉色窗口 B 中的峰面积，误差来自每帧的噪声（帧来自多个入射角时：哪个峰更靠近表面）。",
     "CSV: frame, file, and the peak in the x window — centroid position, moment width (2.355 σ), area and height":
         "CSV：帧、文件，以及 x 窗口内的峰——质心位置、矩宽度（2.355 σ）、面积和峰高",

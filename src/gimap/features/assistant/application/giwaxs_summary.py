@@ -37,10 +37,33 @@ ORIENTATION_WEAK = (" — a weak sign of preferred orientation: most peaks are a
                     "of a ring gives the degree.")
 ORIENTATION_NONE = (" — no sign of preferred orientation from this comparison (an orientation between the two sectors "
                     "is not seen by it).")
+ORIENTATION_DEFERS = (" — peak heights in two directions only: a narrow oriented part of a mostly random film also "
+                      "makes one sector stronger. How much of each phase is oriented is in its line below, from the "
+                      "pole figures (the oriented part in percent, or the orientation factor f of its rings: 0 random, "
+                      "+1 along the surface normal, −0.5 in the plane of the film).")
+"""The sector sentence when pole figures measured the orientation: their degree is the answer, not the count."""
+OUT_OF_REACH = ("The out-of-plane sector does not reach the rings at q = {qs} Å⁻¹ on this detector (outside it or in "
+                "the missing wedge): their orientation and their size along the surface normal (a platelet's "
+                "thickness, for example) are not measured in this frame; any size given for them comes from "
+                "directions tilted away from the normal and is not a thickness. A frame that reaches a higher q_z "
+                "(the detector higher or closer) or a specular scan measures them.")
+"""Peaks seen only in the in-plane sector because the out-of-plane one has no pixels there: the count above leaves
+them out, and a size from them is not a thickness …"""
+OUT_OF_REACH_ONE = ("The out-of-plane sector does not reach the ring at q = {qs} Å⁻¹ on this detector (outside it or in "
+                    "the missing wedge): its orientation and its size along the surface normal (a platelet's "
+                    "thickness, for example) are not measured in this frame; any size given for it comes from "
+                    "directions tilted away from the normal and is not a thickness. A frame that reaches a higher q_z "
+                    "(the detector higher or closer) or a specular scan measures it.")
+"""… and for one such ring."""
+CRYSTAL_ORIENTED = ("{planes} planes parallel to the substrate: {oriented} of the phase oriented, {random} random "
+                    "(pole figures)")
+CRYSTAL_RANDOM = "random: no oriented part found (pole figures)"
+CRYSTAL_OPEN = "crystal orientation not determined ({reasons})"
 
 
-def orientation_line(peaks, word) -> str:
-    """One sentence answering "is the film textured?" from the per-peak sector comparison, or "" without one."""
+def orientation_line(peaks, word, measured: bool = False) -> str:
+    """One sentence answering "is the film textured?" from the per-peak sector comparison, or "" without one;
+    ``measured``: pole figures gave the degree (the phases' lines), so a preferring count defers to them."""
     counts = {"out": 0, "in": 0, "both": 0}
     for peak in peaks:
         kind = SECTORS.get(peak.get("orientation"))
@@ -53,7 +76,47 @@ def orientation_line(peaks, word) -> str:
     preferring = counts["out"] + counts["in"]
     # A sign when at least as many peaks prefer a sector as not; one peak of many is a weak sign.
     ending = ORIENTATION_NONE if not preferring else ORIENTATION_SIGN if preferring >= counts["both"] else ORIENTATION_WEAK
+    if preferring and measured:
+        ending = ORIENTATION_DEFERS
     return text + word(ending)
+
+
+def out_of_reach_line(peaks, word) -> str:
+    """The rings seen in the in-plane sector that the out-of-plane one does not reach, or "" (``OUT_OF_REACH``)."""
+    beyond = [peak["q"] for peak in peaks if peak.get("q") is not None
+              and peak.get("orientation") == "only the in-plane sector is measured here (peak seen)"]
+    if not beyond:
+        return ""
+    text = OUT_OF_REACH_ONE if len(beyond) == 1 else OUT_OF_REACH
+    return word(text).format(qs=", ".join(f"{float(q):.4g}" for q in sorted(beyond)))
+
+
+def _percent(value, error) -> str:
+    return format_number(100.0 * value, None if error is None else 100.0 * error) + " %"
+
+
+def crystal_text(phase: dict, word) -> str:
+    """A phase's orientation from the joint fit of its rings' pole figures: the planes parallel to the substrate and
+    the oriented and random parts when determined, else why not ("" without a fit)."""
+    if not phase.get("ok"):
+        return ""
+    if not phase.get("determined"):
+        reasons = ", ".join(word(reason) for reason in phase.get("reasons") or ()) or word("no reason recorded")
+        return word(CRYSTAL_OPEN).format(reasons=reasons)
+    axes = list(dict.fromkeys(tuple(axis) for axis in phase.get("axes") or ()))
+    if not axes or phase.get("oriented_fraction") is None:
+        return word(CRYSTAL_RANDOM)
+    planes = " + ".join("(" + " ".join(map(str, axis)) + ")" for axis in axes)
+    oriented, error = phase["oriented_fraction"], phase.get("oriented_fraction_err")
+    random = phase.get("fraction_iso")  # the rest of the phase when the record lacks it
+    random_error = phase.get("fraction_iso_err") if random is not None else error
+    return word(CRYSTAL_ORIENTED).format(planes=planes, oriented=_percent(oriented, error),
+                                         random=_percent(1.0 - oriented if random is None else random, random_error))
+
+
+def _pole_figures_measured(report) -> bool:
+    return (any(phase.get("ok") and phase.get("determined") for phase in report.get("crystal_orientation") or ())
+            or any(ring.get("herman") is not None for ring in report.get("rings") or ()))
 
 
 def review_count(peaks):
@@ -90,8 +153,10 @@ def result_lines(report, word=str):
     else:
         lines = [word("{matched} of {total} peaks indexed to candidate phases ({ambiguous} ambiguous).").format(
             matched=len(matched), total=len(peaks), ambiguous=ambiguous)]
-        if orientation := orientation_line(peaks, word):
+        if orientation := orientation_line(peaks, word, _pole_figures_measured(report)):
             lines.append(orientation)
+        if beyond := out_of_reach_line(peaks, word):
+            lines.append(beyond)
     incidence = report.get("incidence_measurement") or {}
     nominal = incidence.get("override_deg", incidence.get("reference_deg"))
     measured, error = incidence.get("deg"), incidence.get("error_deg")
@@ -105,8 +170,13 @@ def result_lines(report, word=str):
         lines.append(word("No phase matched the measured peaks.") if report.get("phase_assignment") else
                      word("No phase assignments recorded."))
     rings = report.get("rings") or []
+    crystals = {phase.get("phase"): phase for phase in report.get("crystal_orientation") or ()}
     for name in dict.fromkeys(p["phase"] for p in matched):
-        results = []
+        crystal = crystal_text(crystals.get(name) or {}, word)
+        if crystal and crystals[name].get("determined"):  # the answer for the phase; its rings are in the details
+            lines.append(f"{name} — {crystal}")
+            continue
+        results = [crystal] if crystal else []
         phase_peaks = [p for p in matched if p["phase"] == name]
         for peak in phase_peaks:
             ring = next((r for r in rings if r.get("q") is not None and peak.get("q") is not None
@@ -118,7 +188,7 @@ def result_lines(report, word=str):
             else:
                 orientation = orientation_text(ring, word)
             results.append(f"{peak.get('hkl') or ''} · {peak_value(peak, 'q', value_only=True)} Å⁻¹ · {orientation}")
-        if not results:
+        if len(results) == bool(crystal):
             results.append(word("no ring orientation measured"))
             for peak in phase_peaks:
                 if (peak.get("orientation") and not any(peak.get(k) for k in ("ambiguous", "alternatives", "tentative", "caveat"))

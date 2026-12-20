@@ -13,7 +13,7 @@ from PyQt5.QtCore import QSignalBlocker, Qt, QUrl
 from PyQt5.QtGui import QDesktopServices, QKeySequence
 from PyQt5.QtWidgets import QDialog, QFileDialog, QShortcut, QTableWidgetItem
 
-from src.gimap.app.presentation.components import show_toast
+from src.gimap.app.presentation.components import return_enters_fields, show_toast
 from src.gimap.app.presentation.components.table_copy import enable_table_copy
 from src.gimap.app.presentation.i18n import language_changed, tr, trf
 from src.gimap.app.presentation.theme import set_role
@@ -64,7 +64,8 @@ XC_VALUE = "Apparent crystallinity Xc = {value} ({meaning})"
 XC_NONE = "Xc not determined: {reason}"
 NO_HALO = "No halo: add one to get the apparent crystallinity."
 AREA_TIP = ("The integrated intensity of each peak; in brackets, in % of the largest in the window. Intensities are as "
-            "reduced: the corrections of Mask & corrections change them.")
+            "reduced: the corrections of Mask & corrections change them. The areas of two phases' peaks are not their "
+            "amounts: each also carries its structure factor, multiplicity, texture and absorption.")
 STRONGEST = "The strongest peak in the window: the largest area."
 DETAILS = "χ²ᵣ = {chi2} · {points} points · {source}"
 ETA = "η = {eta} (0: Gaussian, 1: Lorentzian)"
@@ -156,6 +157,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self._feedback = ("", {})
         self.setup_window_view()
         self._setup_resolution()
+        return_enters_fields(self)  # (Return in an edge or a width: not Find Peaks, which replaces the peaks)
         enable_table_copy(self.peak_table)
         self.curve_combo.currentIndexChanged.connect(self._curve_changed)
         self.low_spin.valueChanged.connect(self._window_typed)

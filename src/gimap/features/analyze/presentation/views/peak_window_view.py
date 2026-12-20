@@ -6,7 +6,7 @@ from PyQt5.QtWidgets import (
     QLabel, QMenu, QPushButton, QScrollArea, QTableWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
-from src.gimap.app.presentation.components import AdvancedSection
+from src.gimap.app.presentation.components import AdvancedSection, OptionalDoubleSpinBox
 from src.gimap.app.presentation.components.curve_plot import CurvePlot
 from src.gimap.app.presentation.i18n import DATA_VALUES
 
@@ -27,8 +27,8 @@ def _form(parent):
     return form
 
 
-def _q_spin(parent, value=0.0, *, decimals=4, maximum=100.0):
-    spin = QDoubleSpinBox(parent)
+def _q_spin(parent, value=0.0, *, decimals=4, maximum=100.0, optional=False):
+    spin = (OptionalDoubleSpinBox if optional else QDoubleSpinBox)(parent)
     spin.setDecimals(decimals)
     spin.setRange(0.0, maximum)
     spin.setSingleStep(0.01)
@@ -39,7 +39,7 @@ def _q_spin(parent, value=0.0, *, decimals=4, maximum=100.0):
 
 
 def _mm_spin(parent, decimals: int, maximum: float, step: float):
-    spin = QDoubleSpinBox(parent)
+    spin = OptionalDoubleSpinBox(parent)  # (emptied: “not given”)
     spin.setDecimals(decimals)
     spin.setRange(0.0, maximum)
     spin.setSingleStep(step)
@@ -230,7 +230,7 @@ class PeakWindowView:
         self.shape_factor_spin.setValue(0.9)
         self.shape_factor_spin.setToolTip("The Scherrer constant K (0.9 for crystallites of about equal sides)")
         form.addRow("K", self.shape_factor_spin)
-        self.instrument_spin = _q_spin(section, 0.0, decimals=5, maximum=1.0)
+        self.instrument_spin = _q_spin(section, 0.0, decimals=5, maximum=1.0, optional=True)
         self.instrument_spin.setSingleStep(0.001)
         self.instrument_spin.setSpecialValueText("not known")
         self.instrument_spin.setToolTip(

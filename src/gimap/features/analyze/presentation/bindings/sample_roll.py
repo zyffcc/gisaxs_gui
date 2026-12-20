@@ -67,6 +67,12 @@ class SampleRollMixin:
         if self._roll_edited:
             self._roll_typed(self.sample_roll_spin.value())
 
+    def forget_sample_angles(self) -> None:
+        """Clear: the sample roll and the film's critical angle for the Yoneda band belong to the sample cleared."""
+        self.view_model.set_sample_roll(None)
+        self.view_model.state.yoneda_critical_deg = None
+        self.view_model.state.yoneda_material = None
+
     def _roll_typed(self, value):
         self._roll_edited = False
         self.view_model.set_sample_roll(value)

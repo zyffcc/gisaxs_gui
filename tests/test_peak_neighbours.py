@@ -94,8 +94,8 @@ def test_a_joint_fit_that_would_spoil_a_good_single_fit_is_not_kept(monkeypatch)
     real = radial_peaks._fit_group
 
     def worse(data, group, step):
-        params, errors, _chi2, reference = real(data, group, step)
-        return params, errors, 5.0 * POOR_FIT_CHI2, reference
+        params, errors, _chi2, reference, areas = real(data, group, step)
+        return params, errors, 5.0 * POOR_FIT_CHI2, reference, areas
 
     monkeypatch.setattr(radial_peaks, "_fit_group", worse)
     search = find_peaks(_curve(PAIR, scale=0.5, seed=3))  # few counts: the single fits are good
@@ -114,7 +114,7 @@ def test_a_neighbour_that_is_only_the_flank_of_a_strong_peak_is_left_out(monkeyp
         params = np.asarray(params + [group[0].background, 0.0])
         errors = np.ones_like(params)
         errors[0] = 10.0 * params[0]  # the first peak: no longer significant
-        return params, errors, 1.0, group[0].q
+        return params, errors, 1.0, group[0].q, [1.0] * len(group)
 
     profile = _curve(PAIR, scale=200.0)
     together = radial_peaks._fit_neighbours_together
@@ -133,10 +133,10 @@ def test_a_joint_fit_that_turns_a_peak_into_a_halo_is_not_kept(monkeypatch):
     real = radial_peaks._fit_group
 
     def broadened(data, group, step):
-        params, errors, chi2, reference = real(data, group, step)
+        params, errors, chi2, reference, areas = real(data, group, step)
         params = params.copy()
         params[2] *= radial_peaks.GROUP_WIDTH_CHANGE * 1.2
-        return params, errors, chi2, reference
+        return params, errors, chi2, reference, areas
 
     monkeypatch.setattr(radial_peaks, "_fit_group", broadened)
     search = find_peaks(_curve(PAIR, scale=200.0))
@@ -165,10 +165,23 @@ def test_two_peaks_chained_only_through_a_dropped_middle_one_are_not_fitted_toge
         errors = np.ones_like(params)
         if middle in group:
             errors[3 * group.index(middle)] = 10.0 * params[3 * group.index(middle)]
-        return params, errors, 1.0, group[0].q
+        return params, errors, 1.0, group[0].q, [1.0] * len(group)
 
     monkeypatch.setattr(radial_peaks, "_fit_group", middle_insignificant)
     kept = together(profile, list(single), np.zeros(profile.x.size), STEP, 3.0, 0.02)
     assert asked[0] == [0.85, 0.95, 1.05] and [0.85, 1.05] not in asked
     assert [round(peak.q, 2) for peak in kept] == [0.85, 1.05]
     assert all(peak.joint_with == () for peak in kept)
+
+
+def test_every_peak_has_the_error_of_its_area_from_the_fit_covariance():
+    """σ(area) of a Gaussian, A ∝ h·w: from the covariance of height and width, their (negative) correlation
+    included, so it is no larger than the uncorrelated sum and finite for single and joint fits alike."""
+    for curve in (_curve(PAIR, scale=200.0), _curve(((0.95, 0.03, 600.0),), scale=50.0, seed=2)):
+        for peak in find_peaks(curve).peaks:
+            if "fit_failed" in peak.flags:
+                continue
+            assert np.isfinite(peak.area_err) and 0.0 < peak.area_err < peak.area
+            height_err = peak.height / peak.snr
+            uncorrelated = peak.area * np.hypot(height_err / peak.height, peak.fwhm_err / peak.fwhm)
+            assert peak.area_err <= 1.000001 * uncorrelated

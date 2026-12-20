@@ -51,7 +51,7 @@ def peak_table_csv(report: dict) -> str:
     for peak in report.get("peaks") or ():
         fit = peak.get("fit") or {}
         writer.writerow((peak.get("q"), fit.get("q_err"), peak.get("d_A"), fit.get("d_err_A"),
-                         peak.get("fwhm"), fit.get("fwhm_err"), fit.get("area"), peak.get("snr"),
+                         peak.get("fwhm"), fit.get("fwhm_err"), fit.get("area"), fit.get("area_err"), peak.get("snr"),
                          peak.get("orientation"), peak.get("size_nm"), peak.get("size_is_lower_bound"),
                          peak.get("size_note"), ", ".join(peak.get("flags") or ()), peak.get("caveat"),
                          peak.get("phase"), peak.get("hkl"), peak.get("delta_q"), peak.get("ambiguous"),
@@ -105,7 +105,7 @@ def peak_copy_csv(report: dict, *, review_angle: bool) -> str:
     for peak in report.get("peaks") or ():
         fit = peak.get("fit") or {}
         values = (peak.get("q"), fit.get("q_err"), peak.get("d_A"), fit.get("d_err_A"),
-                  peak.get("fwhm"), fit.get("fwhm_err"), fit.get("area"), peak.get("snr"))
+                  peak.get("fwhm"), fit.get("fwhm_err"), fit.get("area"), fit.get("area_err"), peak.get("snr"))
         numbers = [_number(value) for value in values]
         flags = peak.get("flags") or ()
         codes = [key for key in ("at_edge", "resolution_limited", "overlap", "poor_fit") if key in flags]

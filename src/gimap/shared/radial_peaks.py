@@ -33,11 +33,23 @@ MAX_PEAKS = 12
 FWHM_PER_SIGMA = 2.0 * math.sqrt(2.0 * math.log(2.0))
 GAUSS_AREA = math.sqrt(math.pi / (4.0 * math.log(2.0)))
 """Gaussian area = height × FWHM × GAUSS_AREA."""
+
+
+def _area_error(height: float, fwhm: float, covariance, first: int, scale: float) -> float:
+    """σ of the Gaussian area A = GAUSS_AREA·h·w from the covariance of h (index ``first``) and w (``first`` + 2),
+    their correlation included, times ``scale`` (√χ²ᵣ when above 1)."""
+    c_hh, c_ww, c_hw = covariance[first, first], covariance[first + 2, first + 2], covariance[first, first + 2]
+    variance = fwhm * fwhm * c_hh + height * height * c_ww + 2.0 * height * fwhm * c_hw
+    return float(GAUSS_AREA * math.sqrt(max(variance, 0.0)) * scale)
+
 SERIES = {
     "lamellar": (("1", 1.0), ("2", 2.0), ("3", 3.0), ("4", 4.0)),
     "hexagonal": (("1", 1.0), ("√3", math.sqrt(3.0)), ("2", 2.0), ("√7", math.sqrt(7.0)), ("3", 3.0)),
 }
 SERIES_TOLERANCE = 0.02
+SERIES_BELOW = 0.5
+"""Series hints start only from a peak below this q (Å⁻¹; d above 12.6 Å): a lamellar stack or a mesophase. The orders
+of an atomic lattice (h00 of a perovskite at 1:2:3) are its reflections, which the phases index."""
 CONSECUTIVE_SERIES = frozenset({"lamellar"})
 """Series whose orders must be found one after the other: a peak at five times the first with the third and
 fourth order missing (ratios 1 : 1.99 : 4.92) is no lamellar series."""
@@ -91,6 +103,8 @@ class Peak:
     joint_with: tuple[float, ...] = ()
     """Centres (Å⁻¹) of the neighbours this peak was fitted together with (``_fit_neighbours_together``); ``window``
     stays the peak's own."""
+    area_err: float = math.nan
+    """σ of ``area``, from the fit's covariance of height and FWHM (scaled like the other errors)."""
 
 
 GROUP_MAX = 4
@@ -195,7 +209,9 @@ def _fit_peak(data: Profile, index: int, width_points: float, baseline: np.ndarr
         return None
     dof = max(1, x.size - 5)
     chi2 = float((((y - _gaussian_line(x, *params)) / sigma) ** 2).sum() / dof)
-    errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None)) * max(1.0, math.sqrt(chi2))
+    scale = max(1.0, math.sqrt(chi2))
+    errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None)) * scale
+    errors = np.append(errors, _area_error(height, fwhm, covariance, 0, scale))  # [5]: σ of the area
     return height, center, fwhm, b0, errors, chi2, b1, (float(x[0]), float(x[-1]))
 
 
@@ -278,8 +294,11 @@ def _fit_group(data: Profile, group: list["Peak"], step: float):
         if height <= 0 or not low_q + edge < center < high_q - edge or fwhm >= 0.999 * widest:
             return None
     chi2 = float((((y - model(x, *params)) / sigma) ** 2).sum() / (x.size - params.size))
-    errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None)) * max(1.0, math.sqrt(chi2))
-    return params, errors, chi2, reference
+    scale = max(1.0, math.sqrt(chi2))
+    errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None)) * scale
+    areas = [_area_error(float(params[3 * k]), float(params[3 * k + 2]), covariance, 3 * k, scale)
+             for k in range(count)]
+    return params, errors, chi2, reference, areas
 
 
 def _fit_neighbours_together(
@@ -302,7 +321,7 @@ def _fit_neighbours_together(
         fitted = _fit_group(data, group, step)
         if fitted is None:
             continue
-        params, errors, chi2, reference = fitted
+        params, errors, chi2, reference, area_errors = fitted
         singles = [peak.reduced_chi2 for peak in group]
         if not (chi2 < max(singles) and (chi2 <= POOR_FIT_CHI2 or all(c > POOR_FIT_CHI2 for c in singles))):
             continue
@@ -322,8 +341,8 @@ def _fit_neighbours_together(
             joint.append(replace(
                 peak, q=center, q_err=center_err, d=2.0 * math.pi / center,
                 d_err=2.0 * math.pi * center_err / center ** 2, fwhm=fwhm, fwhm_err=fwhm_err, height=height,
-                area=height * fwhm * GAUSS_AREA, background=background, snr=float(snr), reduced_chi2=chi2,
-                slope=float(params[-1]),
+                area=height * fwhm * GAUSS_AREA, area_err=area_errors[index], background=background,
+                snr=float(snr), reduced_chi2=chi2, slope=float(params[-1]),
             ))
         if gone:
             for peak in gone:
@@ -435,7 +454,7 @@ def reliable(peak: "Peak") -> bool:
 
 def _series_hints(qs: list[float]) -> tuple[str, ...]:
     hints: list[str] = []
-    for base in qs[:3]:
+    for base in [q for q in qs[:3] if q < SERIES_BELOW]:
         for name, ratios in SERIES.items():
             orders, own = [base], name in CONSECUTIVE_SERIES
             matched = [ratios[0][0]]
@@ -515,7 +534,7 @@ def find_peaks(
                 continue  # an unfittable, marginal bump is not reported as a peak
             height, center, fwhm = float(residual[index]), float(data.x[index]), width_points * step
             background, chi2 = float(baseline[index]), None
-            errors = np.full(5, np.nan)
+            errors = np.full(6, np.nan)
             slope, window = 0.0, ()
             snr = candidate_snr
             flags.append("fit_failed")
@@ -530,7 +549,8 @@ def find_peaks(
         peaks.append(Peak(
             q=center, q_err=float(errors[1]), d=d, d_err=float(2.0 * math.pi * errors[1] / center ** 2),
             fwhm=fwhm, fwhm_err=float(errors[2]), height=height, area=height * fwhm * GAUSS_AREA,
-            background=background, snr=float(snr), reduced_chi2=chi2, flags=tuple(flags), window=window, slope=slope,
+            area_err=float(errors[5]), background=background, snr=float(snr), reduced_chi2=chi2, flags=tuple(flags),
+            window=window, slope=slope,
         ))
     peaks.sort(key=lambda peak: peak.q)
     peaks = _fit_neighbours_together(data, peaks, residual, step, min_snr, min_relative_height)

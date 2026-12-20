@@ -381,8 +381,9 @@ class SeriesView(SeriesFitView):
         self.series_trace_combo.setToolTip(
             "In the x window of the vertical band, for every frame: the mean intensity, or the peak found there "
             "above a straight background — its centroid, its moment width (2.355 × the standard deviation inside "
-            "the window: the FWHM of a Gaussian peak, larger for a wider window), its area and its height. "
-            "These carry no uncertainty; a fitted position and FWHM with their errors: Fit Peak…. "
+            "the window: the FWHM of a Gaussian peak, larger for a wider window), its area (smaller than a fitted "
+            "one: the window cuts the tails) and its height. "
+            "These carry no uncertainty; a fitted position, FWHM and area with their errors: Fit Peak…. "
             "Ratio of two peak areas: the area in the cyan window over the one in the pink window B, with its error "
             "from the noise of each frame (frames at several incidence angles: which peak lies nearer the surface)."
         )

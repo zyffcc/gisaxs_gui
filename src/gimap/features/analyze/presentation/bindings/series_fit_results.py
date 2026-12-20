@@ -66,6 +66,11 @@ def bar_cap(x) -> float:
     return min(0.15 * float(np.median(steps)), 0.03 * float(x[-1] - x[0]))
 
 
+PEAK_NUMBER = re.compile(r"^peak \d+")
+AREA_UNIT = " (intensity × Å⁻¹)"
+"""A peak's area: its height in the units of I(q) times its width in Å⁻¹."""
+
+
 def parameter_label(column: str) -> str:
     """Table keys are scientific data; explicitly label length parameters and reciprocal units."""
     if is_change(column):
@@ -73,7 +78,22 @@ def parameter_label(column: str) -> str:
     text = column.replace("(1/A)", "(Å⁻¹)")
     if column.split()[-1:] and column.split()[-1] in ("R", "D", "h"):
         text += " (nm)"
+    if PEAK_NUMBER.match(column) and (column.endswith(" area") or column.endswith(" area in window")):
+        text += AREA_UNIT
     return {"chi2": "χ²ᵣ", "log rmse": "log RMSE"}.get(text, text)  # the reduced χ² of Predict parameters
+
+
+def located(label: str, rows) -> str:
+    """``peak 2 area`` → ``peak 2 (q ≈ 1.000 Å⁻¹) area``: where the peak is, the median of its fitted centres in
+    ``rows`` (the values of the frames fitted), so that a trace names its peak."""
+    match = PEAK_NUMBER.match(label)
+    if not match:
+        return label
+    centres = [row.get(f"{match.group(0)} q (1/A)") for row in rows if row]
+    centres = [float(value) for value in centres if isinstance(value, (int, float, np.number)) and math.isfinite(value)]
+    if not centres:
+        return label
+    return f"{match.group(0)} (q ≈ {float(np.median(centres)):.4g} Å⁻¹){label[match.end():]}"
 
 
 def _cell_text(column, value, row, interval=None) -> str:
@@ -350,8 +370,9 @@ class SeriesFitResultsMixin:
         available = trend_keys(available)  # (each spacing d also as its change Δd/d₀)
         with QSignalBlocker(combo):
             combo.clear()
+            rows = [entry.values for entry in self._series_fit_entries if entry.ok]
             for column in available:
-                combo.addItem(parameter_label(column), column)
+                combo.addItem(located(parameter_label(column), rows), column)
             if picked in available:
                 combo.setCurrentIndex(available.index(picked))
         self._series_fit_draw_trend()
@@ -368,15 +389,16 @@ class SeriesFitResultsMixin:
         x, x_label = self._series_fit_trend_x(entries)
         found = trend_values([entry.values if entry.ok else None for entry in entries], key)
         y = found.values
-        fitted = self._series_trend_fit(entries, key, x, y, parameter_label(key))  # Fit trend, when it is open
-        curves, styles = [(parameter_label(key), x, y)], [None]
+        label = located(parameter_label(key), [entry.values for entry in entries if entry.ok])
+        fitted = self._series_trend_fit(entries, key, x, y, label)  # Fit trend, when it is open
+        curves, styles = [(label, x, y)], [None]
         if fitted is not None:
             curves.append((fitted[2], fitted[0], fitted[1]))
             styles.append(LineStyle(width=1.8, style=Qt.DashLine, z=1.0))
         plot.set_curves(curves, markers=[True] + [False] * (len(curves) - 1), line_styles=styles)
-        plot.set_title(parameter_label(key))
+        plot.set_title(label)
         plot.plot.setLabel("bottom", x_label)
-        plot.plot.setLabel("left", parameter_label(key))
+        plot.plot.setLabel("left", label)
         lines = []
         errors = found.errors
         barred = np.isfinite(x) & np.isfinite(y)

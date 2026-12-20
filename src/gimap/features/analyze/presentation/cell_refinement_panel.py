@@ -62,6 +62,13 @@ def _sensitivity(fit):
     return lines
 
 
+CALIBRATION_LIKE_TEXT = (
+    "Every cell length is {direction} than the reference ({change} %). An error of the sample–detector distance "
+    "or the wavelength moves every q the same way and gives this; strain or a change of composition of this size is "
+    "rarer. Check the geometry first: Geometry… ▸ Distance from a known peak, with a reflection of the substrate or "
+    "a calibrant.")
+
+
 class CellRefinementMixin:
     def _setup_cell(self):
         self._cell_key = self._cell_cancel = None
@@ -154,6 +161,7 @@ class CellRefinementMixin:
         self.cell_cancel_button.setText(tr("Cancel") if self._cell_cancel is not None else tr("Refine Cell"))
         self.cell_summary.setText(tr(self._cell_message))
         self.cell_fibre_label.clear()
+        self.cell_calibration_label.hide()
         parameters, peaks = [], []
         if fit:
             self.cell_summary.setText(tr(fit["reason"]))
@@ -184,6 +192,12 @@ class CellRefinementMixin:
                 peaks.append((str(row.get("candidate_hkl") or "—"), format_number(row["q"], row.get("sigma")),
                               "—", tr(row["reason"])))
             self.cell_fibre_label.setText("\n".join([*_sensitivity(fit), _fibre_text(fit.get("fibre_strain"))]))
+            if fit.get("uniform_change"):
+                low, high = (f"{100.0 * change:+.1f}" for change in fit["uniform_change"])
+                self.cell_calibration_label.setText(trf(
+                    CALIBRATION_LIKE_TEXT, change=low if low == high else f"{low} … {high}",
+                    direction=tr("larger") if fit["uniform_change"][0] > 0 else tr("smaller")))
+                self.cell_calibration_label.show()
         _table(self.cell_values, parameters)
         self.cell_values.setVisible(bool(parameters))
         height = self.cell_values.horizontalHeader().sizeHint().height()

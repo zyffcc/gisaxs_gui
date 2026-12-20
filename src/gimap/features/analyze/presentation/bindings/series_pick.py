@@ -12,10 +12,11 @@ from __future__ import annotations
 from typing import Optional
 
 import numpy as np
-from PyQt5.QtCore import QSignalBlocker, QTimer
+from PyQt5.QtCore import QEvent, QSignalBlocker, Qt, QTimer
 from PyQt5.QtWidgets import QDialog, QDialogButtonBox
 
 from src.gimap.app.presentation.i18n import apply_to, current_language, language_changed, tr, trf
+from src.gimap.app.presentation.theme import set_role
 
 from ...application import PeakTrack, track_peak
 from ...application.peak_window import WindowSetup
@@ -55,6 +56,8 @@ def along_q(x_label: str) -> bool:
     return "Å⁻¹" in str(x_label)
 
 
+EDGES_SWAPPED = "The upper edge ({high}) must be above the lower edge ({low}). OK takes the window once it is."
+
 class PeakWindowDialog(QDialog, PeakWindowView):
     def __init__(self, series, bounds, parent, *, peak: bool = True):
         super().__init__(parent)
@@ -64,9 +67,20 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         self.buttons.rejected.connect(self.reject)
         self.low_edit.textChanged.connect(self._validate)
         self.high_edit.textChanged.connect(self._validate)
+        self.low_edit.installEventFilter(self)
         language_changed().connect(self.refresh_language)
         self.refresh_language()
         self.low_edit.selectAll()
+
+    def eventFilter(self, watched, event):
+        """Return in the lower edge goes on to the upper edge: OK there, once both edges are typed (Return in the
+        lower edge would otherwise close the dialog with the upper edge of the window before)."""
+        if (watched is self.low_edit and event.type() == QEvent.KeyPress
+                and event.key() in (Qt.Key_Return, Qt.Key_Enter)):
+            self.high_edit.setFocus()
+            self.high_edit.selectAll()
+            return True
+        return super().eventFilter(watched, event)
 
     def refresh_language(self, *_args):
         apply_to(self, current_language())
@@ -81,8 +95,10 @@ class PeakWindowDialog(QDialog, PeakWindowView):
             low, high = (float(field.text().strip().replace(",", ".")) for field in (self.low_edit, self.high_edit))
         except ValueError:
             low = high = np.nan
-        if not (np.isfinite(low) and np.isfinite(high) and low < high):
+        if not (np.isfinite(low) and np.isfinite(high)):
             text = tr("Enter two numbers with the lower edge first.")
+        elif low >= high:
+            text = trf(EDGES_SWAPPED, low=f"{low:.6g}", high=f"{high:.6g}")
         else:
             x = self.series.x
             count = int(np.count_nonzero((x >= low) & (x <= high)))
@@ -92,6 +108,7 @@ class PeakWindowDialog(QDialog, PeakWindowView):
             if count >= minimum:
                 self.bounds = (low, high)
         self.feedback.setText(text)
+        set_role(self.feedback, None if self.bounds is not None else "warning")
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(self.bounds is not None)
 
 

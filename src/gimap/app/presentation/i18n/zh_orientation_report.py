@@ -160,6 +160,12 @@ ORIENTATION_REPORT_ZH = {
     "depends on the model":
         "相对结晶度（rDoC）：实测 χ 部分为 {low}——在 αi 相同的帧之间比较这个值。把极图拟合外推到没有测量的 "
         "|χ| {missing}° 后约为 {high}，其中 {share} 取决于模型",
+    "Relative crystallinity (rDoC) not determined: {value} is not above 3 times its error ({why})":
+        "相对结晶度（rDoC）未确定：{value} 不大于其误差的 3 倍（{why}）",
+    "Relative crystallinity (rDoC) not determined: {value} ({why})": "相对结晶度（rDoC）未确定：{value}（{why}）",
+    "below zero: the background lies above the intensity of the ring's q band, because no ring is at this q or the "
+    "background is set too high": "小于零：背景高于该环 q 带内的强度，说明此 q 处没有环，或背景设得过高",
+    "no ring stands above the background in this frame": "这一帧中没有环高出背景",
     "Relative crystallinity (rDoC) at least {low} from the measured χ — compare this value between frames of the same "
     "αi: the pole fit is not determined, so |χ| {missing}° is not included":
         "相对结晶度（rDoC）至少为 {low}（实测 χ 部分）——在 αi 相同的帧之间比较这个值：极图拟合未确定，|χ| {missing}° 未计入",

@@ -88,3 +88,71 @@ def test_a_measured_f_outside_the_physical_range_says_it_is_no_orientation() -> 
     assert outside_physical_range(-0.6, 0.01) and not outside_physical_range(-0.52, 0.02)
     assert herman_texts({"herman": 6.71, "herman_err": 0.27, "herman_systematic_range": [2.41, 22.3]})["f"] == (
         "6.71 ± 0.27 (stat) [2.41, 22.3] — " + OUTSIDE_RANGE)
+
+
+def test_pole_figures_answer_the_texture_question_and_the_sector_count_defers_to_them() -> None:
+    """Stronger out-of-plane peaks of a mostly random film are no texture verdict: with pole figures measured, the
+    sector sentence points at them, a determined crystal orientation gives the phase's oriented and random parts
+    (not "no ring orientation measured"), and an undetermined one says why before its rings."""
+    peaks = [{"q": 0.9, "phase": "Layered", "hkl": "001", "flags": [], "orientation": "out-of-plane only"},
+             {"q": 1.0, "phase": "Film", "hkl": "100", "flags": [], "orientation": "mainly out-of-plane"},
+             {"q": 1.4, "flags": [], "orientation": "both sectors (no strong preference)"}]
+    crystals = [{"phase": "Layered", "ok": True, "determined": True, "reasons": [], "axes": [[0, 0, 1], [0, 0, 1]],
+                 "oriented_fraction": 0.30, "oriented_fraction_err": 0.04, "fraction_iso": 0.70,
+                 "fraction_iso_err": 0.04},
+                {"phase": "Film", "ok": True, "determined": False, "reasons": ["joint or ring reduced χ² exceeds 5"],
+                 "axes": [[1, 0, 0]], "oriented_fraction": 0.03, "fraction_iso": 0.97}]
+    report = {"peaks": peaks, "peak_search": {"status": "ok"}, "crystal_orientation": crystals,
+              "rings": [{"q": 1.0, "herman": 0.05, "herman_err": 0.01, "pole_figure": {}}]}
+    lines = result_lines(report)
+    sector = next(line for line in lines if line.startswith("Orientation, from"))
+    assert "a sign of preferred orientation" not in sector and "from the pole figures" in sector
+    assert ("Layered — (0 0 1) planes parallel to the substrate: 30.0 ± 4.0 % of the phase oriented, 70.0 ± 4.0 % "
+            "random (pole figures)") in lines
+    film = next(line for line in lines if line.startswith("Film — "))
+    assert film.startswith("Film — crystal orientation not determined (joint or ring reduced χ² exceeds 5) / 100 · ")
+    assert "0.03" not in film  # (an undetermined fit gives no fraction)
+    # without pole figures the sector count keeps its own verdict
+    alone = result_lines({"peaks": peaks, "peak_search": {"status": "ok"}})
+    assert "a sign of preferred orientation (texture)" in next(line for line in alone if line.startswith("Orientation"))
+
+
+def test_a_size_dash_in_the_report_says_why() -> None:
+    """Only the rings analysed have a Scherrer size: a note under the peak table says why the others show —."""
+    from src.gimap.features.assistant.application.pipeline_report import SIZE_ONLY_RINGS, _peak_table
+
+    peaks = [{"q": 1.0, "d_A": 6.28, "fwhm": 0.01, "snr": 30.0, "flags": [], "size_nm": 50.0, "size_err_nm": 0.7,
+              "size_is_lower_bound": True},
+             {"q": 1.4, "d_A": 4.49, "fwhm": 0.012, "snr": 20.0, "flags": [], "size_nm": None}]
+    lines = _peak_table(peaks)
+    assert f"- {SIZE_ONLY_RINGS}" in lines
+    assert f"- {SIZE_ONLY_RINGS}" not in _peak_table(peaks[:1])
+
+
+def test_a_crystal_orientation_without_its_random_part_gives_the_rest_of_the_phase() -> None:
+    from src.gimap.features.assistant.application.giwaxs_summary import crystal_text
+
+    phase = {"ok": True, "determined": True, "axes": [[0, 0, 1]], "oriented_fraction": 0.3,
+             "oriented_fraction_err": 0.05}
+    text = crystal_text(phase, str)
+    assert text.startswith("(0 0 1) planes parallel to the substrate: 30") and "70" in text and "random" in text
+
+
+def test_rings_the_out_of_plane_sector_does_not_reach_say_their_thickness_is_not_measured() -> None:
+    """Nanoplatelets on a laboratory detector: the out-of-plane sector reaches only the low-q superlattice peaks, so
+    the summary says that the platelets' size along the normal is not in this frame (their size is along the rings)."""
+    from src.gimap.features.assistant.application.giwaxs_summary import result_lines
+
+    seen = "only the in-plane sector is measured here (peak seen)"
+    peaks = [{"q": 0.22, "orientation": "mainly out-of-plane"}, {"q": 1.82, "orientation": seen},
+             {"q": 1.57, "orientation": seen}, {"q": 2.0, "orientation": "only the in-plane sector is measured here "
+                                                                         "(no peak)"}]
+    lines = result_lines({"peaks": peaks, "peak_search": {"status": "ok"}, "geometry": {"incidence_deg": 0.2}})
+    beyond = [line for line in lines if line.startswith("The out-of-plane sector does not reach")]
+    assert len(beyond) == 1 and "q = 1.57, 1.82 Å⁻¹" in beyond[0] and "thickness" in beyond[0]
+    one = [line for line in result_lines({"peaks": peaks[:2], "peak_search": {"status": "ok"},
+                                          "geometry": {"incidence_deg": 0.2}}) if "does not reach" in line]
+    assert len(one) == 1 and one[0].startswith("The out-of-plane sector does not reach the ring at q = 1.82 Å⁻¹")
+    peaks = [peak for peak in peaks if peak["orientation"] != seen]
+    lines = result_lines({"peaks": peaks, "peak_search": {"status": "ok"}, "geometry": {"incidence_deg": 0.2}})
+    assert not any(line.startswith("The out-of-plane sector does not reach") for line in lines)

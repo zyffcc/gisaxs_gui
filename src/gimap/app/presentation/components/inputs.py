@@ -6,7 +6,6 @@ from PyQt5.QtCore import pyqtSignal
 from PyQt5.QtWidgets import QHBoxLayout, QLineEdit, QPushButton, QWidget
 
 
-
 class FilePicker(QWidget):
     """Path editor that emits intent signals without opening file dialogs。"""
 
@@ -51,3 +50,12 @@ class FilePicker(QWidget):
     def _clear(self) -> None:
         self.path_edit.clear()
         self.clearRequested.emit()
+
+
+def return_enters_fields(window: QWidget) -> None:
+    """Return in a field of a tool window enters the field's value and presses no button. (A dialog makes its
+    first push button the default when it opens: Return in a field would then run that button's action, such as
+    Find Peaks or Add from CIF…, unasked.) Call it once the window's buttons exist."""
+    for button in window.findChildren(QPushButton):
+        button.setAutoDefault(False)
+        button.setDefault(False)

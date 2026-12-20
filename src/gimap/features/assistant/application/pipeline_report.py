@@ -76,6 +76,10 @@ FLAG_WORDS = {
 FITTED_WITH = ("fitted together with its neighbour at q = {q} Å⁻¹: their fit windows overlap, so the Gaussians share "
                "one line background")
 """The note under the peak table for a peak fitted together with its neighbours (Physics and Methods 7.4)."""
+SIZE_ONLY_RINGS = ("size: the Scherrer size of the rings analysed (the reliable peaks with the largest areas); — for "
+                   "the other peaks, whose size is not computed here. Analyze ▸ Fit Peaks in a Window gives L for any "
+                   "peak.")
+"""The note under the peak table when only some peaks have a size (the rings analysed, Physics and Methods 7.8)."""
 
 
 def reliable_row(peak: dict) -> bool:
@@ -200,6 +204,8 @@ def _peak_table(peaks: list[dict], orientation: bool = True) -> list[str]:
     notes += [
         f"- q = {peak_value(peak, 'q', value_only=True)}: {peak['size_note']}" for peak in peaks if peak.get("size_note")
     ]
+    if any(peak.get("size_nm") is None and not peak.get("size_note") for peak in peaks):
+        notes.append(f"- {SIZE_ONLY_RINGS}")
     notes += [
         f"- q = {peak_value(peak, 'q', value_only=True)}: {FITTED_WITH.format(q=', '.join(f'{q:.4g}' for q in peak['fitted_with']))}"
         for peak in peaks if peak.get("fitted_with")

@@ -38,6 +38,8 @@ FAILED_HINT = ("Remove the series that does not fit (Series step) or widen the r
                "the series are compared again by themselves.")
 WAITING_TEXT = "The comparison appears here when it is ready."
 LONE_TITLE = "One curve"
+NOT_LEVELLED_CELL = "not yet"
+NOT_LEVELLED_TIP = "Still changing at the last frame: the change has not levelled off."
 LONE_TEXT = "Add another sample or a series to compare this curve with."
 METHOD_LINE = "Method: log I on the shared q range, odd frames left out"
 """The Compare step's one line on the method; the whole of it (``METHOD``, also in every record) is its tooltip."""
@@ -339,10 +341,15 @@ class CompareRenderMixin:
             cells = self._sample_cells(row, [self._shown(row), str(comparison.groups[row]), str(result.rows),
                                              str(len(result.odd)), str(result.stages.count) if result.stages else "—",
                                              self._label(row, result.half_row), self._label(row, result.ninety_row)])
+            going_on = result.half_row is not None and result.ninety_row is None and cells[-1] == "—"
+            if going_on:  # (the change has not levelled off by the last frame)
+                cells[-1] = tr(NOT_LEVELLED_CELL)
             for column, text in enumerate(cells):
                 item = QTableWidgetItem(text)
                 if column == 0:
                     item.setToolTip(result.name)
+                elif going_on and column == len(cells) - 1:
+                    item.setToolTip(tr(NOT_LEVELLED_TIP))
                 table.setItem(row, column, item)
         table.setColumnHidden(GROUP_COLUMN, len(comparison.results) < 3)
         self._color_names(table)

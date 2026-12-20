@@ -157,6 +157,11 @@ Save Model…、Save Data and Fit…、Save Plot…、In-situ Series ▸ Start /
 - `domain/beam_tail.py`：尾项范围按曲线设定（`single_fit.tail_for_curve`，在打开曲线、开始精修或搜索、序列每帧时调用，
   `fit_resolving` 本身不改范围）和标记；`series_fit.flagged_fit`。
 - `domain/fit_profile.py`、`application/fit_uncertainty.py`（相关矩阵、强相关对、记录）、`application/fit_report.py`（报告）。
+- 复制方法段落：`application/fit_methods.py`（`fit_methods_text`：方法段落和结果段落，英文模板 + `translate`，模板的中文在
+  `zh_methods.py`；`TEMPLATES` 列出要翻译的模板，`NEUTRAL` 是只含符号和数字的）和 `single/methods_copy.py`
+  （`FitMethodsCopyMixin`：结果步骤的按钮及其英文 / 中文菜单、提示的“显示”窗口；`write_methods_beside` 在保存曲线和参数时
+  写 `<name>_methods.txt`）。χ² 剖面只在属于当前拟合（`_profile_context` 的结果）且没有中途停止时使用。
+  测试：`tests/test_fit_methods_text.py`。
 - 界面：`single/parameter_row.py`（每个参数一行）、`single/model_links.py`（链接与约束卡片）、`single/tail_ranges.py`、
   `single/uncertainty.py` 与 `views/fit_uncertainty_view.py`（不确定度与报告窗口）。χ² 剖面的结论先写答案
   （`_profile_text`：双侧区间、单侧下限或上限及报告写法、未确定；L 在 σL/L 固定时注明）；`_draw_profile` 把未收敛的点画成

@@ -72,6 +72,8 @@ def test_phase_model_shows_joint_fit_and_reflection_curves(tmp_path, monkeypatch
             assert f"(1 1 0) ∥ substrate · mosaic FWHM {width}° · {fraction}% of phase" in text
         assert "Total oriented 70.0 ± 4.0%" in text
         assert "Refracted film waves · δ 3.1e-06 · β 4.3e-07" in text
+        assert "This ring holds 110, 002: reflections at nearly the same q" in text  # (kinematic weights)
+        assert "structure factors and multiplicities" in text
         from src.gimap.features.assistant.application.pipeline_crystal import crystal_lines
 
         report = "\n".join(crystal_lines([phase]))
@@ -82,6 +84,10 @@ def test_phase_model_shows_joint_fit_and_reflection_curves(tmp_path, monkeypatch
 
         conditional = dict(phase, determined=False, reasons=["joint or ring reduced χ² exceeds 5"])
         assert "conditional on the preferred candidate" in _summary(conditional, ring)
+        free = _summary(dict(phase, family_weights="free"), ring)
+        assert "0 % means N(χ) does not need that reflection" in free
+        alone = _summary(phase, dict(ring, components=ring["components"][:1]))
+        assert "This ring holds" not in alone  # one reflection: nothing shared
         assert "conditional on the preferred candidate" in "\n".join(crystal_lines([conditional]))
         panel.crystal_ring_combo.setCurrentIndex(1)
         assert "1.980" in panel.pole_plot.figure_state()["title"]

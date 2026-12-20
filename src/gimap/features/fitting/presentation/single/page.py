@@ -55,6 +55,7 @@ from .project import FitProjectMixin
 from .solution_texts import numbered_labels
 from .solutions_export import SolutionsExportMixin
 from .method_hint import MethodHintMixin
+from .methods_copy import FitMethodsCopyMixin
 from .equivalent_solutions import EquivalentSolutionsMixin
 from .result_actions import ResultActionsMixin
 from .model_editor import FitModelEditor
@@ -100,7 +101,8 @@ SUBSTRATE_AFTER_PREDICT = ("Substrate changed after Predict parameters: Fit refi
 class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunMixin, FitResultsMixin,
               FitExclusionMixin, PredictPageMixin, MethodHintMixin, EquivalentSolutionsMixin, ResultActionsMixin,
               CurveUnitMixin, CurveInfoMixin, FitPlotMixin, FitProjectMixin, SolutionsExportMixin, FigureExportMixin,
-              HistoryMixin, UncertaintyMixin, PosteriorCheckMixin, TailRangesMixin, BackgroundSignMixin):
+              HistoryMixin, UncertaintyMixin, PosteriorCheckMixin, TailRangesMixin, BackgroundSignMixin,
+              FitMethodsCopyMixin):
     curveOpened = pyqtSignal(str)
     """The file of the curve now on the page (In-situ series takes its set-up from it)."""
     importCurvesRequested = pyqtSignal(object)
@@ -140,6 +142,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         self.setup_results()
         self.setup_solutions_export()
         self.setup_uncertainty()  # correlations, χ² profile and the fit report (uncertainty.py)
+        self.setup_methods_copy()  # Copy Methods Text (methods_copy.py)
         self.setup_posterior_check()  # the MCMC check of a solution or a fit (posterior_check.py)
         self.setup_result_actions()
         self.setup_exclusion()

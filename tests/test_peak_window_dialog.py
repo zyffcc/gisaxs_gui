@@ -190,3 +190,32 @@ def test_the_share_of_a_peak_is_said_and_a_weak_one_is_not_rounded_to_nothing() 
 
     assert _share_text(100.0) == " (100 %)" and _share_text(34.4) == " (34 %)"
     assert _share_text(0.3) == " (<1 %)" and _share_text(None) == ""
+
+
+def test_return_in_a_window_edge_does_not_find_peaks_again(page) -> None:
+    from PyQt5.QtWidgets import QPushButton
+
+    page.fit_peaks_button.click()
+    dialog = page._peak_window_dialog
+    assert not any(button.isDefault() or button.autoDefault() for button in dialog.findChildren(QPushButton))
+
+
+def test_a_length_or_width_typed_by_mistake_is_cleared_by_deleting_it(page) -> None:
+    """Sample length, Beam height and Instrument FWHM may be left out: deleting the number gives “not given” again
+    (a plain spin box would put the number back)."""
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtTest import QTest
+
+    page.fit_peaks_button.click()
+    dialog = page._peak_window_dialog
+    for spin, text in ((dialog.sample_length_spin, "not given"), (dialog.beam_height_spin, "not given"),
+                       (dialog.instrument_spin, "not known")):
+        spin.setValue(spin.singleStep() * 5)
+        spin.setFocus()
+        spin.selectAll()
+        QTest.keyClick(spin.lineEdit(), Qt.Key_Delete)
+        QTest.keyClick(spin.lineEdit(), Qt.Key_Return)
+        assert spin.value() == spin.minimum() and spin.text() == text
+        QTest.keyClicks(spin.lineEdit(), "0.5")  # (a number typed into “not given” is taken)
+        QTest.keyClick(spin.lineEdit(), Qt.Key_Return)
+        assert spin.value() == 0.5

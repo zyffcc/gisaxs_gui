@@ -133,7 +133,9 @@ def test_the_ratio_of_two_peaks_says_the_first_lies_nearer_the_surface(page, tmp
     page._series_built["correction_spread"] = CorrectionSpread(("solid_angle",), 0.3, (0.5, 2.0)).record()
     assert page._series_ratio_sentence(table).endswith(
         "The solid angle is not corrected in these curves (Mask & corrections): it could change the ratio itself by "
-        "up to 30 %, but not how it changes from frame to frame.")
+        "up to 30 %, but not how it changes from frame to frame. A / B is not the ratio of the amounts of two phases: "
+        "each peak's area also carries its structure factor, multiplicity, texture and absorption. Follow how the "
+        "ratio changes from frame to frame.")
     page._series_built["correction_spread"] = CorrectionSpread(("solid_angle", "polarization"), 0.05, (0.01, 0.2)).record()
     assert "not corrected" not in page._series_ratio_sentence(table)
     # With the radial factor known, the change between the windows' centres (1.1 and 1.6 Å⁻¹), not over the curves.

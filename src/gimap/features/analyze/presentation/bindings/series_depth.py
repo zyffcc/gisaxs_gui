@@ -80,6 +80,8 @@ RATIO_UNCORRECTED = {
         "Polarisation is not corrected in these curves (Mask & corrections): it could change the ratio itself by up "
         "to {change}, but not how it changes from frame to frame."),
 }
+NOT_AMOUNTS = ("A / B is not the ratio of the amounts of two phases: each peak's area also carries its structure "
+               "factor, multiplicity, texture and absorption. Follow how the ratio changes from frame to frame.")
 RATIO_WORDS = ("area of the peak in window A ({low_a} - {high_a}) over the area in window B ({low_b} - {high_b}) "
                "{unit}, each above a straight background")
 FILM_TITLE = "Film for the Penetration Depth"
@@ -417,7 +419,7 @@ class SeriesDepthMixin:
         trend = table.trend
         missing = self._series_missing_b(table)
         if trend.verdict is None:
-            return _joined(missing, self._series_ratio_uncorrected(table))
+            return _joined(missing, self._series_ratio_uncorrected(table), tr(NOT_AMOUNTS))
         template = {SURFACE: SURFACE_TEXT, DEEPER: DEEPER_TEXT, NO_CHANGE: NO_CHANGE_TEXT}[trend.verdict]
         depths = ""
         film, wavelength = self._series_film, self._series_wavelength_nm()
@@ -431,7 +433,7 @@ class SeriesDepthMixin:
         if trend.verdict == NO_CHANGE:
             usable = np.isfinite(table.value) & np.isfinite(table.angles)
             text = _joined(text, tr(NO_CHANGE_SIDES[critical_side(table.angles[usable], film)]))
-        return _joined(text, missing, tr(EXIT_NOTE), self._series_ratio_uncorrected(table))
+        return _joined(text, missing, tr(EXIT_NOTE), self._series_ratio_uncorrected(table), tr(NOT_AMOUNTS))
 
     def _series_ratio_uncorrected(self, table: Optional[RatioTable] = None) -> str:
         """The solid angle and polarisation left off change the ratio of areas at two q, not its trend: as they were

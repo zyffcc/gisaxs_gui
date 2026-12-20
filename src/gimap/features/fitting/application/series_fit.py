@@ -293,7 +293,7 @@ def _on_every_row(found: SeriesStages, rows: Sequence[int], total: int, skipped)
         rows=total, scores=scores, level=level, odd=tuple(replace(frame, row=at(frame.row)) for frame in found.odd),
         boundaries={count: tuple(at(row) for row in starts) for count, starts in found.boundaries.items()},
         representatives={count: tuple(at(row) for row in chosen) for count, chosen in found.representatives.items()},
-        half_row=at(found.half_row), ninety_row=at(found.ninety_row),
+        half_row=at(found.half_row), ninety_row=at(found.ninety_row), steady=tuple(at(row) for row in found.steady),
     )
     return FrameStages(**values, skipped=tuple(skipped))
 

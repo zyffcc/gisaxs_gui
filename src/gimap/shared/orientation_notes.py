@@ -83,6 +83,8 @@ NO_EXCESS = ("f not determined: I(q) in the window does not stand above I(q) bes
 Analyze writes them (Results ▸ Orientation, Batch Export); Run Automatic Analysis reports them as it receives them."""
 RANGE_WIDTH = 0.05
 FILLED_SHARE = 0.05
+RING_STANDS = 3.0
+"""A ring stands above the background of its frame when its rDoC is above this many times its error (and positive)."""
 SHOWN_SHARE = 0.005
 """A fill below this share of rDoC is not mentioned beside the value."""
 """A relative crystallinity whose unmeasured part, filled by the pole fit, is at least this share of it is given as a
@@ -193,6 +195,14 @@ CRYSTALLINITY_RANGE = ("Relative crystallinity (rDoC) {low} from the measured χ
                        "{high}, of which {share} depends on the model")
 CRYSTALLINITY_LOWER = ("Relative crystallinity (rDoC) at least {low} from the measured χ — compare this value between "
                        "frames of the same αi: the pole fit is not determined, so |χ| {missing}° is not included")
+CRYSTALLINITY_NONE = "Relative crystallinity (rDoC) not determined: {value} is not above 3 times its error ({why})"
+"""A ring that does not stand above the background has no relative crystallinity to compare (Physics and Methods
+7.13)."""
+CRYSTALLINITY_NEGATIVE = "Relative crystallinity (rDoC) not determined: {value} ({why})"
+"""The same without an error: the value is below zero."""
+RDOC_NEGATIVE = ("below zero: the background lies above the intensity of the ring's q band, because no ring is at this "
+                 "q or the background is set too high")
+RDOC_SMALL = "no ring stands above the background in this frame"
 CRYSTALLINITY_NOTE = ("rDoC is the ring's background-subtracted intensity integrated over its q band and over χ "
                       "(intensity units × Å⁻¹ × rad). Divide it by the same reflection's rDoC in a reference frame (for "
                       "example the film before annealing) of the same film thickness, αi, exposure and corrections. "
@@ -215,6 +225,12 @@ def crystallinity_text(record, format_text=str.format) -> str:
     if not record or record.get("measured") is None:
         return ""
     measured, error, filled = record["measured"], record.get("measured_err"), record.get("filled")
+    if error is not None and not math.isfinite(error):
+        error = None  # no uncertainty: the value is given without ±
+    if not (measured > 0.0 and (error is None or measured > RING_STANDS * error)):
+        why = format_text(RDOC_NEGATIVE) if measured < 0.0 else format_text(RDOC_SMALL)
+        template = CRYSTALLINITY_NONE if error is not None else CRYSTALLINITY_NEGATIVE
+        return format_text(template, value=format_number(measured, error), why=why)
     missing = _missing_text(record.get("unmeasured_deg"))
     if filled is None:
         if not record.get("unmeasured_deg"):

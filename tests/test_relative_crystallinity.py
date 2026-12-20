@@ -94,3 +94,22 @@ def test_rdoc_is_integrated_over_the_q_band_so_a_sharper_peak_in_a_narrower_band
         assert rdoc["q_band_inv_A"] == pytest.approx(width)
         assert rdoc["measured"] == pytest.approx(result.fit.relative_crystallinity["measured"] * width)
     assert sharp.relative_crystallinity["filled"] == pytest.approx(wide.relative_crystallinity["filled"], rel=0.01)
+
+
+def test_an_rdoc_below_zero_or_within_three_errors_is_not_determined_and_says_why() -> None:
+    """A ring that does not stand above the background has no relative crystallinity to compare: a negative value
+    (background above the ring's band) or one within 3σ is "not determined", not "at least −2.9"."""
+    from src.gimap.shared.orientation_notes import crystallinity_text
+
+    negative = crystallinity_text({"measured": -2.94, "measured_err": 0.8, "filled": None, "unmeasured_deg": [[0, 1]]})
+    assert negative.startswith("Relative crystallinity (rDoC) not determined: -2.94 ± 0.80 is not above 3 times")
+    assert "background lies above" in negative and "at least" not in negative
+    small = crystallinity_text({"measured": 1.0, "measured_err": 0.5, "filled": 1.1, "filled_share": 0.1})
+    assert small.startswith("Relative crystallinity (rDoC) not determined") and "no ring stands above" in small
+    assert crystallinity_text({"measured": 5.0, "measured_err": 0.1, "filled": None,
+                               "unmeasured_deg": [[0, 2]]}).startswith("Relative crystallinity (rDoC) at least 5")
+    for error in (None, float("nan")):  # no uncertainty: no "3 times its error", and a positive value is given
+        below = crystallinity_text({"measured": -2.94, "measured_err": error, "filled": None})
+        assert below.startswith("Relative crystallinity (rDoC) not determined: -2.94 (below zero")
+        assert "3 times" not in below and "nan" not in below
+        assert "not determined" not in crystallinity_text({"measured": 5.0, "measured_err": error, "filled": None})

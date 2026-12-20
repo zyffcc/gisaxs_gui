@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from PyQt5.QtCore import QEvent, QLocale, QObject, Qt
+from PyQt5.QtGui import QValidator
 from PyQt5.QtWidgets import (
     QAbstractScrollArea,
     QAbstractSpinBox,
@@ -120,11 +121,33 @@ class SafeWheelSpinBox(_SafeWheelMixin, QSpinBox):
     """Integer spin box whose wheel editing requires Alt/Option and focus."""
 
 
+class OptionalDoubleSpinBox(QDoubleSpinBox):
+    """A number that may be left out: its minimum shows the special-value text (“not given”), and a field emptied
+    by the person is taken as that minimum, so deleting the number clears it (a plain spin box puts it back)."""
+
+    def _left_out(self, text: str) -> bool:
+        core = text.strip()
+        if self.suffix().strip():
+            core = core.removesuffix(self.suffix().strip()).strip()
+        if self.prefix().strip():
+            core = core.removeprefix(self.prefix().strip()).strip()
+        return not core or text.strip() == self.specialValueText().strip()
+
+    def validate(self, text, pos):
+        if self._left_out(text):
+            return QValidator.Acceptable, text, pos
+        return super().validate(text, pos)
+
+    def valueFromText(self, text):
+        return self.minimum() if self._left_out(text) else super().valueFromText(text)
+
+
 class SafeWheelComboBox(_SafeWheelMixin, QComboBox):
     """Combo box whose wheel selection requires Alt/Option and focus."""
 
 
 __all__ = [
+    "OptionalDoubleSpinBox",
     "prepare_number_fields",
     "use_decimal_point",
     "SafeWheelComboBox",

@@ -41,9 +41,12 @@ ASSISTANT_RUNTIME_ZH = {
     "The width of the fitted peak (full width at half maximum). It includes the instrument's broadening.":
         "拟合峰的宽度（半高全宽），其中包含仪器展宽。",
     "Scherrer: L = 2π·0.9 / FWHM. The instrument's broadening and the beam footprint are not removed, so it is a "
-    "lower bound (≥) of the crystallite size. Analyze ▸ Fit Peaks in a Window removes both when you give them.":
+    "lower bound (≥) of the crystallite size. Analyze ▸ Fit Peaks in a Window removes both when you give them. — : the "
+    "size is computed only for the rings analysed (the reliable peaks with the largest areas); Fit Peaks in a Window "
+    "gives L for any peak.":
         "Scherrer：L = 2π·0.9 / FWHM。没有扣除仪器展宽和光斑足迹，因此它是晶粒尺寸的下限（≥）。"
-        "给出这两项后，Analyze ▸ 窗口内拟合峰会去除它们。",
+        "给出这两项后，Analyze ▸ 窗口内拟合峰会去除它们。—：只为分析的环（面积最大的可靠峰）计算尺寸；"
+        "窗口内拟合峰可给出任一峰的 L。",
     "The net intensity per pixel at this q in the out-of-plane sector (χ ≈ 0°, along the surface normal) compared "
     "with the in-plane sector (χ ≈ ±90°). OOP: mainly out-of-plane; IP: mainly in-plane; both: alike in the two; "
     "OOP* or IP*: only that sector could be measured (the other is shadowed or off the detector), so nothing is "

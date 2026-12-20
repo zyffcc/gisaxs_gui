@@ -17,6 +17,7 @@ from PyQt5.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QMenu,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -28,6 +29,10 @@ from PyQt5.QtWidgets import (
 from src.gimap.app.presentation.components import AdvancedSection, FlowLayout
 
 from .step_widgets import fit_to_rows, info_card, muted, read_only_table
+
+METHODS_TIP = ("Two paragraphs for a paper, from the last Refine or Search: how the curve was fitted (model, geometry, "
+               "weighting, method, the values held) and what the fit gave, with 1σ errors, the values the curve does "
+               "not determine and χ²ᵣ. No file names. Save Curve and Parameters… writes it beside the curve too.")
 
 VALUES_TIP = "Select values, then Fix, Let It Fit or Range… (or right-click); Fit Again uses them."
 
@@ -95,6 +100,16 @@ def build_results_step(owner, page: QWidget, layout) -> None:
         "The plot as shown with the residuals under it: PNG (image), SVG or PDF (vector), with error bars")
     exports.addWidget(owner.export_data_step_button)
     exports.addWidget(owner.export_plot_step_button)
+    owner.methods_button = QToolButton(page)  # in the program's language; its arrow: English or Chinese
+    owner.methods_button.setText("Copy Methods Text")
+    owner.methods_button.setObjectName("fitCopyMethods")
+    owner.methods_button.setToolTip(METHODS_TIP)
+    owner.methods_button.setPopupMode(QToolButton.MenuButtonPopup)
+    menu = QMenu(owner.methods_button)
+    owner.methods_english = menu.addAction("Copy in English")
+    owner.methods_chinese = menu.addAction("Copy in Chinese")
+    owner.methods_button.setMenu(menu)
+    exports.addWidget(owner.methods_button)
     layout.addLayout(exports)
     owner.fit_notes_dialog = QDialog(page)
     owner.fit_notes_dialog.setWindowTitle("Fit details")

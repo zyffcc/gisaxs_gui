@@ -20,6 +20,13 @@ CRYSTAL_ORIENTATION_ZH = {
     "Isotropic": "各向同性",
     "Shares of the oriented population {shares}": "取向晶粒中各纤维轴所占比例 {shares}",
     "Free reflection weights": "自由拟合的反射权重",
+    "This ring holds {hkls}: reflections at nearly the same q, one peak in I(q). Their shares (the % in the legend) "
+    "come from where their poles lie in χ; 0 % means N(χ) does not need that reflection.":
+        "这个环包含 {hkls}：q 几乎相同的几个反射，在 I(q) 中是一个峰。它们的份额（图例中的 %）来自它们的极点在 χ 上的位置；"
+        "0 % 表示描述 N(χ) 不需要这个反射。",
+    "This ring holds {hkls}: reflections at nearly the same q, one peak in I(q). Their shares (the % in the legend) "
+    "follow from their structure factors and multiplicities.":
+        "这个环包含 {hkls}：q 几乎相同的几个反射，在 I(q) 中是一个峰。它们的份额（图例中的 %）由结构因子和多重度决定。",
     "Kinematic reflection weights": "运动学反射权重",
     "No usable ring assigned to this phase.": "该物相没有可用的已指认衍射环。",
     "Use a distinct name for each visible phase.": "请为每个显示的物相使用不同的名称。",

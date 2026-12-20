@@ -40,7 +40,8 @@ PEAK_COLUMNS = (
     ("trust", "✓ means no peak warnings. Hover over ⚠ or select the peak and open Fit details to see what to check."),
     ("size (nm)", "Scherrer: L = 2π·0.9 / FWHM. The instrument's broadening and the beam footprint are not removed, "
                   "so it is a lower bound (≥) of the crystallite size. Analyze ▸ Fit Peaks in a Window removes both "
-                  "when you give them."),
+                  "when you give them. — : the size is computed only for the rings analysed (the reliable peaks with "
+                  "the largest areas); Fit Peaks in a Window gives L for any peak."),
     ("in-/out-of-plane", "The net intensity per pixel at this q in the out-of-plane sector (χ ≈ 0°, along the "
                          "surface normal) compared with the in-plane sector (χ ≈ ±90°). OOP: mainly out-of-plane; "
                          "IP: mainly in-plane; both: alike in the two; OOP* or IP*: only that sector could be "

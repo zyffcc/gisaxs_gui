@@ -792,8 +792,14 @@ class FitResultsMixin:
                 target, table, delimiter=",", header=",".join(names), comments="", fmt="%.17g")
         try:
             record_path = write_pair(path, write, record)
+            methods_path = self.write_methods_beside(path)  # the paragraphs of Copy Methods Text (methods_copy.py)
         except OSError as exc:
             return self._save_failed(exc)
+        if methods_path is not None:
+            self._status(lambda: trf("Saved {name}, its record {record} and the methods text {methods}.",
+                                     name=Path(path).name, record=record_path.name, methods=methods_path.name),
+                         "ok", action=folder_action(path))
+            return path
         self._status(lambda: tr("Saved {name} and its record {record}.").format(name=Path(path).name, record=record_path.name),
                      "ok", action=folder_action(path))
         return path

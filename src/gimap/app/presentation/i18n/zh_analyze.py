@@ -639,6 +639,17 @@ ANALYZE_ZH = {
         "拟合只收到 qy < 0 的一半（例如另一半被遮挡时）。",
     "Fitting receives the qy > 0 half alone (for example when the other half is shadowed).":
         "拟合只收到 qy > 0 的一半（例如另一半被遮挡时）。",
+    # Intensity corrections ▸ Polarisation: the proposed factor follows the source of a new frame (bindings/options.py)
+    "Polarisation factor {factor}: this frame's wavelength is not a laboratory Kα line, so a synchrotron beam is "
+    "assumed. Enter another factor in Mask & corrections if it differs.":
+        "偏振因子 {factor}：这一帧的波长不是实验室 Kα 线，因此假定为同步辐射光束。若不同，请在掩膜与校正中输入另一个因子。",
+    "Polarisation factor {factor}: this frame's wavelength is the {line} line of a laboratory source, whose beam is "
+    "unpolarised. Enter another factor in Mask & corrections if a monochromator crystal polarises it.":
+        "偏振因子 {factor}：这一帧的波长是实验室光源的 {line} 线，其光束不偏振。若单色器晶体使其偏振，请在掩膜与校正中输入另一个因子。",
+    # Clear: what stays for the next frames (page.py, bindings/normalisation.py)
+    "Cleared. Kept for the next frames: {kept}. Change it under Mask & corrections if the next sample differs.":
+        "已清空。为接下来的帧保留：{kept}。若下一个样品不同，请在掩膜与校正中更改。",
+    "the thickness {value} mm, which the absolute scale needs": "厚度 {value} mm（绝对强度需要它）",
 }
 
 __all__ = ["ANALYZE_ZH"]

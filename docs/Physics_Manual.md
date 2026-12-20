@@ -2198,9 +2198,12 @@ step 1 of section 7.3.
 d = 2π / q_0                                                                                 (7.14)
 σ_d = 2π σ(q_0) / q_0²                                                                         (7.15)
 A = h_pk · FWHM · √( π / (4 ln 2) ) ≈ 1.0645 h_pk · FWHM                                          (7.16)
+σ_A = 1.0645 √( FWHM² C_hh + h_pk² C_ww + 2 h_pk FWHM C_hw ) · max(1, √χ²_red)              (7.16a)
 ```
 
-h_pk is in counts per pixel above the local linear background; A is in counts per pixel × Å⁻¹.
+h_pk is in counts per pixel above the local linear background; A is in counts per pixel × Å⁻¹. σ_A (7.16a) takes the
+covariance of h_pk and FWHM from C (indices h and w), so their correlation is included; the peak CSV writes it as
+`sigma_area`.
 
 **Flags.** Δq is the median bin spacing.
 
@@ -2221,8 +2224,9 @@ report with the reason but is not used for ring selection, sizes or series hints
 at_edge, since the end of the searched range may cut off its shape, position and width; the report lists it as "at the
 end of the data: check". The peaks left, without a caveat and not at the edge, are the *reliable* peaks.
 
-**Series hints.** From each of the three lowest-q reliable peaks, GIMaP looks for the orders of a lamellar
-series (1 : 2 : 3 : 4) and of a hexagonal series (1 : √3 : 2 : √7 : 3), each order matched within 2 % of its
+**Series hints.** From each of the three lowest-q reliable peaks below 0.5 Å⁻¹ (d above 12.6 Å: a lamellar stack or a
+mesophase; the orders of an atomic lattice, such as h00 of a perovskite, are reflections the phases index), GIMaP looks
+for the orders of a lamellar series (1 : 2 : 3 : 4) and of a hexagonal series (1 : √3 : 2 : √7 : 3), each order matched within 2 % of its
 expected q. A series is reported when at least three orders (the first included) match. The orders of a lamellar
 series must follow one another: the search ends at the first missing order. A hexagonal series must include √3 or √7, the orders a
 lamellar series does not have. Only the matched ratios are listed beside the series name. No phase is assigned.
@@ -2892,6 +2896,8 @@ An additive q zero shift Δq₀ represents an empirical offset over the measured
 
 **Errors.** For the weighted Jacobian J and ν = N − number of fitted parameters, C = (JᵀJ)⁻¹ max(1, χ²/ν). At ν = 0 the supplied absolute peak errors determine C and χ²red is undefined. The full covariance propagates to the direct cell and V = |det A|. For a length u, εᵤ = u/u₀ − 1 and σ²(εᵤ) = (σᵤ/u₀)² + (u σ₀/u₀²)² for independent measured and reference cells. The volume change follows the same formula, with reference-cell errors propagated through V. Dimensions tied by symmetry share their CIF uncertainty. Other reference parameters are treated as independent. A missing CIF uncertainty contributes no known variance. Leave-one-centre-out fits give the range of parameters over the subsets that determine the cell and the number of subsets that do not (for example, of insufficient rank). Separate fits remeasure radial positions with refraction off and on at the supplied film critical angle or the angle from CIF optics. Residuals are observed minus fitted q in Å⁻¹.
 
+**A change like a calibration error.** When every refined length a, b, c (one for a cubic cell) differs from the reference by more than 2 % in the same direction, the Unit Cell tab says that an error of the sample–detector distance or the wavelength gives this pattern and asks for the geometry to be checked against a known reflection first. A wavelength error scales every q alike; a distance error moves every q the same way, by a fraction that falls with the scattering angle; strain or a change of composition of several percent in every direction is rarer.
+
 **Directional strain.** For one resolved fibre pole, each reference reciprocal vector is split into P perpendicular to the director and Z along it. The directional model fits q̂ = √[(P/(1+ε∥))² + (Z/(1+εz))²] + Δq₀ against independent measured radii with the same weighting and rank rules. A measured spot direction selects its symmetry-equivalent pole. For sector I(q) the angular limits must select a single distinct reference pole angle. The panel uses the non-overlapping in-plane and out-of-plane sectors. The fitted pole indices are held fixed. For the directional strains and any fitted offset, the reported covariance adds G C₀ Gᵀ. G is the derivative of the refitted parameters with respect to each independent CIF cell coordinate, including the change in director and reciprocal-vector projections. C₀ contains the reported reference variances.
 
 **Series.** The selected range and stride refer to individual physical frames. Each accepted ring is tracked in both directions, starting near the indexed frame. The Series centroid initializes a Gaussian on a linear background fitted to native radial intensities with their σ. The search half-width is the larger of 2.5 indexed FWHM and five radial sampling steps, limited by midpoints between neighbouring peaks in the indexed frame. Each frame uses its own fitted qⱼ, σⱼ and covariance. A provisional fit to the tracked orders sets the metric and offset for checking every visible phase against the measured peak widths. Only isolated families that retain their tracked identity enter the final fit. An unresolved or missing peak is left out; an undetermined frame leaves a gap in the plot.
@@ -2915,7 +2921,9 @@ The measured bins are those of the pole fit (§7.11, up to **Fit up to χ**); N_
 the centre of every other bin, the missing wedge included. The background b is that of §7.7.
 The result is reported as rDoC ± σ(rDoC_meas) when the fit passes its quality criteria (§7.11) and fills s < 5 % of
 it, with s when s ≥ 0.5 %; as rDoC_meas ± σ(rDoC_meas) and rDoC with s when s ≥ 5 %, because the fill depends on the
-model below χ_min; and as the lower bound rDoC ≥ rDoC_meas when the fit is not determined. When the ring has two
+model below χ_min; and as the lower bound rDoC ≥ rDoC_meas when the fit is not determined. A ring with rDoC_meas ≤ 3
+σ(rDoC_meas), or below zero (the background above the intensity of the band), does not stand above its background:
+its rDoC is *not determined*, with the value and the reason, and is not compared. When the ring has two
 directions (§7.11), N_fit is their model. The error is that of the
 counting statistics; with a background measured in sectors (§7.7) σ(rDoC_meas)² also gains Σ_s (Δq Σ_k m_sk Δχ)²,
 m_sk the change one σ_s of sector level s makes in N_k with the mean kept at b, so each sector moves all its bins
@@ -5618,7 +5626,7 @@ h_pk = max_j z_j                                                                
 
 `(x̄_L, ȳ_L)` and `(x̄_R, ȳ_R)` are the means of the first and of the last `n_e` finite points. So the background line uses 1 point at each end for windows of 5–9 points, 2 for 10–14 points and 3 from 15 points. `z_j` is the net intensity and `w_j` its positive part. A row without anything above the background gives no value. The area uses the unclipped net intensity on the row's own, unevenly spaced x. Position and width are in the unit of the map's x; the area is intensity × that unit.
 
-The window is the same for every row and does not follow the peak. `FWHM_m` is a moment width; it equals the FWHM of a Gaussian that lies well inside the window. It grows with the window (tails, a sloping wing) and has no error; the batch fit (section 11.3) gives a fitted FWHM with its error. The CSV export says this in its header.
+The window is the same for every row and does not follow the peak. `FWHM_m` is a moment width; it equals the FWHM of a Gaussian that lies well inside the window. It grows with the window (tails, a sloping wing) and has no error; the batch fit (section 11.3) gives a fitted FWHM with its error. The area `A` is smaller than a fitted peak area, since the window cuts the tails and the line (11.8) goes through them: for a Gaussian on a sloping background, a window 1.5, 2, 2.5, 3 and 4 FWHM wide gives 0.50–0.56, 0.75–0.81, 0.90–0.94, 0.96–0.98 and 1.00 of its area (10–30 points in the window; fewer points, the lower value). A ratio of two windows and the change of `A` along the rows hold while the peaks keep their widths. The CSV export says this in its header.
 
 **Rows whose window holds no peak.** A row holds a peak when its largest net intensity `max_j z_j` (11.9) lies inside the window, not among the `n_e` points at either end that the background line goes through, and is at least 5 ν̄. Here ν̄ is the smallest of three medians of ν(x) (11.5), the noise along the rows: over the window's columns, over its `n_e` edge columns at each end, and over the columns beside the window (within 3 window widths of it). A peak that moves slowly or jumps once leaves ν unchanged; one that grows or falls faster than a straight line along the rows (a fast crystallisation, an αi scan through the Yoneda band) raises ν in its own columns, and the smallest median keeps its first rows from being taken for noise. Rows with fewer than 5 finite points in the window, and frames without beam, are not counted. When at least max(3, 10 %) of the counted rows hold a peak and at least max(2, 10 %) do not, the line above the trace names the others: their peak may lie outside the window, with only its tail inside, or not be there yet. Traces of the position, d, Δd/d₀ and width leave these rows out, since the centroid of noise is no position; the area, height and mean intensity keep them.
 
@@ -5808,6 +5816,15 @@ C_{M−1} − C_M ≥ max( 0.05 · C_1,  P )                                    
 
 and stop at the first `M` that fails, without look-ahead. The 5 % is of the *one-stage* residual `C_1`, not of the residual still left: real curves are not exactly piecewise straight, so a noise criterion alone would keep splitting. Invented example: with `C_1 = 100`, `C_2 = 17`, `C_3 = 1.0`, `C_4 = 0.45` and `P = 0.3`, the gains are 83, 16 and 0.55 against the bar 5, so 3 stages are suggested. The share `C_M / C_1` is recorded for every `M` (`unexplained_by_stages`), and the person may choose another number of stages.
 
+**Steady change.** An intensity that changes at one steady rate bends in log I, so a bend found by (11.45) is checked on the intensity itself. For each boundary of the suggested cut, over the kept rows `f` of the two stages it separates, the 6 bins of largest standard deviation of `x_{f,b}` (11.27), each more than 2 % of the compared q span from the others, give traces `z_f`: the mean of `10^{x_{f,b}}` over the bin and its 2 neighbours on each side, the intensity relative to the frame's geometric mean (linear in a peak's intensity while the peaks fill a small part of the compared q range, so that the geometric mean follows the background). Their common course `c_f` is the score of the first principal component of the six traces, each minus its mean and not scaled: relative to the frame's geometric mean, a weak peak that grows several times changes as much as a strong one that fades by a fifth (traces scaled to equal spread let slow, small changes outweigh a weak phase that starts late; traces scaled by their noise let the flanks of drifting peaks split a steady drift). One process that changes the curve moves every trace along it, and a steady drift of the peaks keeps it straight to first order. For a course `y_f` (a trace or `c_f`, `n` rows), `ŷ_f` is its least-squares line in the frame index and `h_f` the least-squares fit, among a line with a bend `a + b f + c max(0, f − k)` and a line with a step `a + b f + c [f ≥ k]` at a row `k` with at least three rows on each side, of the smallest residual sum of squares `S_h`. The step catches a change at mid-series, which a bend fits poorly. The noise comes from second differences of evenly spaced neighbours; rows left out as odd leave gaps, which are skipped, and with fewer than three such triples `σ_y = √(S_h / (n − 3))`:
+
+```text
+σ_y = median_f |y_{f+1} − 2 y_f + y_{f−1}| / (0.6745 √6)                                         (11.48a)
+D   = max_f |h_f − ŷ_f|,     D ≥ G · (max_f h_f − min_f h_f)   and   D ≥ 3 σ_y                    (11.48b)
+```
+
+A course for which (11.48b) holds changes course there: the common course with `G = 0.04`, a single trace with `G = 0.15`; a flat course (`D` or the range zero) does not. A boundary where neither changes course is left out (`steady` in the record) and one stage fewer is suggested, until every boundary of the suggested cut has one or one stage is left. A pace that changes 1.5 times halfway departs by 0.05 of the range, 2 times by 0.09, 2.5 times by 0.11, and an induction period of a sixth of the series by about 0.1; a straight trend in noise reaches 3 σ_y in about 2 % of the courses of 12 rows and in under 1 % from 20 rows. The single traces catch a second process that starts, steps or stops while a larger one runs on and leaves the common course nearly straight. Their larger `G` is for a moving peak: the intensity at a fixed q bends as the peak passes, by up to 0.07 of the range for a drift of one to two peak widths. The common course departs by up to 0.03 for a drift of every peak by up to half its width and by 0.02–0.05 for up to one width: on invented series of 12 and 30 frames (noise 5 % of √I) a steady drift by up to half a width stays one stage, one by about one width is cut into two stages in about half of them, and one by two widths always. The position of a peak follows such a drift (section 11.2). The noise comes from the traces, not from error bars, which may be under-estimated. One stage with a boundary left out reads "a steady change, without a jump, a delayed start or a change of pace by 1.5 times or more", with the frame of the bend in log I. On invented series of 12 and 30 frames (one peak growing by up to 2×, four fading by up to 60 %, noise 5 % of √I), a change linear in intensity is one stage (2–3 without this check), while a step, an onset at mid-series, a rise-and-fall, a pace that changes 1.5, 2 or 2.5 times halfway, an induction period of 15 % or 25 %, a 20 % fading of two peaks that starts halfway while the others change linearly, and a weak peak growing 5× with a late start, a step, a doubled pace or a sigmoid while strong peaks fade linearly stay 2 stages or more.
+
 **What changes between stages.** For each stage, the mean of `log10 I` over its kept rows on the compared bins (unfilled values). Between stage `s−1` and `s`:
 
 ```text
@@ -5827,11 +5844,13 @@ On the first-component scores `v` of the kept rows, in row order (at least 6 val
 
 ```text
 m_i   = median( v_{i−2} … v_{i+2} )          (window cut at the ends)                           (11.51)
-start = median( m_1 … m_5 ),   end = median of the last 10 m_i                                 (11.52)
+start = median( m_1 … m_a ),   end = median( m_{n−e+1} … m_n )                                  (11.52)
+a = max(1, min(5, ⌊n/5⌋)),   e = max(1, min(10, ⌊n/5⌋))
+g_last < 0.15 · max_j g_j                                                                         (11.52a)
 share_i = (m_i − start) / (end − start)                                                         (11.53)
 ```
 
-The half frame is the first kept row with `share ≥ 0.5`, the 90 % frame the first with `share ≥ 0.9`. Nothing is given when `|end − start| < 10⁻¹²`. In Analyze and Fitting they are given only when more than one stage is suggested; Compare always gives them.
+The half frame is the first kept row with `share ≥ 0.5`, the 90 % frame the first with `share ≥ 0.9`. Nothing is given when `|end − start| < 10⁻¹²`. The 90 % frame is given only when the change has levelled off, (11.52a): `g_j` is the absolute slope of the least-squares line through `w = max(3, ⌊n/5⌋)` consecutive `m_i` from row `j` (in the frame index), `g_last` that of the last `w`. Otherwise the change still goes on at the last frame, and the text says so ("not yet" in Compare). In Analyze and Fitting they are given only when more than one stage is suggested; Compare always gives them.
 
 **The largest step (Compare).** On the scores `u_i` of the main components of Compare — (11.40)–(11.42) over the kept frames of all series together, at most 10, their number in the record — of one series' kept rows in row order (at least 6), with `a` and `e` the mean scores of its start and end frames as in (11.56)–(11.57) and `m_i` the five-row median of `u_i` as in (11.51), per component:
 
@@ -7784,6 +7803,34 @@ each cut), the normalisation and its unit (4.12), the error model (14.2) and the
   numbers.
 
 Implementation: `src/gimap/shared/methods_text.py`, `src/gimap/features/analyze/presentation/bindings/methods_copy.py`.
+
+**Fitting.** **Copy Methods Text** in Fitting's Results step, and `<name>_methods.txt` of Save Curve and Parameters…,
+give a Methods and a Results paragraph from the last Refine or Search of the curve on screen, built in the same way
+(English templates, a fixed order, fixed digits). The Methods paragraph states the points and |q| range fitted (which
+halves of a cut, and the points left out by hand), the model (each population's shape, size distribution and structure
+factor with LMA or DA, 9.2–9.5; the background, beam-tail and diffuse terms that are in the model), the scattering
+geometry (q_z = 0, 9.10; the Born or two-path terms; the four-term DWBA on the substrate with α_i, α_f and λ, 9.17; a
+vertical cut, 9.18), the q resolution, the objective and the method (9.7, 9.8), that the errors are the 1σ errors of
+(9.25), scaled by χ²_red (by the variance of ln I − ln M for a curve without point errors), the values held with their
+values, and the links (9.15). The Results paragraph gives each
+population's free values with the error rounded to two significant digits and the value to the same place, 2R of
+cylinders and H = (H/R)·R of islands with its error (9.14), χ²_red (log RMSE for a curve without point errors) with
+the points and the free parameters, and the caution of 9.8 when the fit has one. A value the fit did not take (H/R at
+q_z = 0) is not said; a population whose values are all held or linked says so. Scales, background and beam-tail values are not said.
+
+- A value the curve does not determine begins with *not determined* and gives no fitted value first: a non-finite
+  error, or an error above 10 times the value (`undetermined`, 9.8); a value at an end of its range (with that end);
+  the length of lying cylinders longer than 2π/q_min (9.14); H when R or H/R is at an end of its range. A determined
+  length beyond 2π/q_min is given with that limit and the note that the curve shows it only through its lowest
+  points.
+- After a complete χ² profile of a value of the same fit (9.16), the value gives the profile instead: the value with
+  the interval where Δχ² crosses 1 on both sides; a one-sided limit with its confidence (1σ, 84 % one-sided, and the
+  95 % one-sided limit at Δχ² = 2.71 when it crosses that too); or *not determined* with the range of the grid when
+  Δχ² stays below 1. The Methods paragraph then names the profiled value. A stopped profile is not used.
+- The same fit gives the same paragraphs; no file name or folder is written.
+
+Implementation: `src/gimap/features/fitting/application/fit_methods.py`,
+`src/gimap/features/fitting/presentation/single/methods_copy.py`.
 
 ### 14.13 Checks against independent references
 

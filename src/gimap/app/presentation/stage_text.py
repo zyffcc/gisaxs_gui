@@ -41,8 +41,17 @@ def change_text(change, axis: str = "q") -> str:
                                                what="; ".join(part for part in parts if part))
 
 
+STEADY_STAGE = "One stage: a steady change, without a jump, a delayed start or a change of pace by 1.5 times or more."
+STEADY_DETAIL = ("Near frame {frames} the curves bend in log I, but the intensity at the q that vary most keeps one "
+                 "steady rate there: no new stage.")
+NOT_LEVELLED = "Half of the change by frame {half}; still changing at the last frame (not levelled off)."
+
+
 def one_shape_stage(stages) -> str:
-    """One segment is not evidence that the measured intensity is constant."""
+    """One segment is not evidence that the measured intensity is constant; a boundary left out because the
+    intensity keeps one steady rate across it makes it a steady change."""
+    if getattr(stages, "steady", ()) and stages.count == 1:
+        return tr(STEADY_STAGE)
     text = tr("One stage by curve shape. Overall intensity may still rise and fall.")
     if 2 not in stages.boundaries:
         text += " " + trf("Two stages need at least {n} usable frames.", n=2 * SHORTEST)
@@ -61,4 +70,24 @@ def stages_summary(stages, frame: Callable[[int], str] = lambda row: str(row + 1
     return text
 
 
-__all__ = ["axis_symbol", "change_text", "odd_reason", "one_shape_stage", "stages_summary"]
+def steady_detail(stages, frame: Callable[[int], str] = lambda row: str(row + 1)) -> str:
+    """Where a boundary was left out because the intensity keeps one steady rate ("" when none was, or when another
+    number of stages is shown)."""
+    rows = getattr(stages, "steady", ())
+    if not rows or stages.count != 1:
+        return ""
+    return trf(STEADY_DETAIL, frames=", ".join(frame(row) for row in rows))
+
+
+def pace_text(stages, frame: Callable[[int], str] = lambda row: str(row + 1)) -> str:
+    """By which frames half and 90 % of the change happened; without a 90 % frame, that the change goes on."""
+    if stages.half_row is None:
+        return ""
+    if stages.ninety_row is None:
+        return trf(NOT_LEVELLED, half=frame(stages.half_row))
+    return tr("Half of the change by frame {half}, 90 % by frame {ninety}.").format(
+        half=frame(stages.half_row), ninety=frame(stages.ninety_row))
+
+
+__all__ = ["axis_symbol", "change_text", "odd_reason", "one_shape_stage", "pace_text", "stages_summary",
+           "steady_detail"]

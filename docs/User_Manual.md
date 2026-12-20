@@ -171,8 +171,7 @@ The source of these data describes the sample as Ag spheres with a radial paracr
 distance 53.6 nm (BornAgain's example *experiment_at_galaxi*).
 
 **1. Open the frame.** First clear what section 1.2 left in Analyze. Press **Clear** in the step Data
-(this also forgets the answers given there). An αi typed for the previous sample then stands as **Entered before
-Clear · Keep** beside the field; right-click the αi field in the command bar ▸ **Back to Profile αi** to drop it.
+(this also forgets the answers given there, the αi typed for the previous sample and the intensity corrections).
 Open the GISAXS example
 (**Help ▸ Example Data ▸ GISAXS — Ag Nanoparticles (GALAXI)…**, section 1.1), or choose
 `galaxi_data.tif` with **File ▸ Open Data…** (`Ctrl+O`). Analyze shows `1043×981 px` (rows × columns).
@@ -935,9 +934,9 @@ or sending them to Fitting. Starting automatic analysis also accepts a valid ang
 An entered angle appears in orange and stays in use for the next files. When the next file lies in
 another folder, the angle is kept, but **From another folder · Keep** stands beside the field and the
 Geometry step says so until you press Enter in the field or click **Keep** (or enter this folder's angle);
-an export meanwhile records the folder the angle was entered for. After **Clear** in the step Data the
-angle is kept the same way for the next frames, marked **Entered before Clear · Keep** (an export records
-`incidence_entered_before_clear`), since the next data set is often another sample. When the header of a frame in
+an export meanwhile records the folder the angle was entered for. **Clear** in the step Data forgets the typed
+angle and **Keep entered αi**, since the next data set is often another sample: its frames take αi from their
+header or the instrument profile, or show the preview at 0° until you enter it. When the header of a frame in
 the new folder gives another αi, a note says so once for that folder. If the grazing angle is unknown, the curves
 are a **preview at 0°**: **αi missing · 0° used** stands beside the field and in the Geometry step until you
 enter the logged angle and press Enter. An export records `incidence_preview`, each curve file's header
@@ -1620,7 +1619,12 @@ or from a NeXus stack:
 - To take a source off the list, right-click one of its rows — **Remove Source from List**, **Show in
   Folder**, **Copy Path** — or select it and press `Delete` or `Backspace`. All its frames go; the files
   themselves are not touched. The remaining list is used for subsequent analyses and batch exports.
-- **Clear** (or **Analyze ▸ Clear Frame List**) empties the list, and the Series map with it.
+- **Clear** (or **Analyze ▸ Clear Frame List**) empties the list, and the Series map with it. It starts a new data
+  set, often another sample: it forgets the αi typed for the frames and **Keep entered αi**, the sample roll, the
+  critical angle entered for the Yoneda band, the background frame (a bare substrate or an empty cell belongs to one
+  sample, αi and distance) and the sample's transmission T and thickness (**Normalisation**; a thickness that a
+  standard calibration needs stays, and a notice says so), and turns the intensity corrections off. The geometry, the
+  mask, the dark frame, the flat field, the exposure and monitor settings and the absolute-scale factor stay.
 - **Data ▸ Sum 12 frames into one** (the number is the size of your selection of consecutive frames
   from one multi-frame source, up to 10,000) sums the selection from its first frame. **Data ▸ Sum last
   files…** sums the last few single-frame files of the list (consecutive, in one folder, with the same
@@ -1949,8 +1953,10 @@ Peak positions, widths and the orientation f do not need these corrections; comp
 in-plane with out-of-plane, does. When solid angle or polarisation is off and would change the curves by 10 % or more,
 the Mask step says by how much (for example *not corrected (up to 71 %)* in its header), and the link
 **turn them on** ticks only the ones that are off. Polarisation takes the factor the wavelength suggests (0.99, or 0
-at a laboratory Kα line); a notice names it. Series ▸ **Ratio of two peak areas (A / B)** says the same under its sentence:
-the ratio itself would change, its change from frame to frame would not.
+at a laboratory Kα line); a notice names it. Series ▸ **Ratio of two peak areas (A / B)** says the same under its
+sentence: the ratio itself would change, its change from frame to frame would not. A frame of another source follows:
+a proposed 0.99 becomes 0 for a frame at a laboratory Kα line and back, with a notice; a factor you typed stays.
+**Clear** in the step Data turns all of these corrections off again, with the film's refraction.
 [Physics and Methods 5.1](Physics_Manual.md#51-definition)
 
 | Correction | Enter |
@@ -2278,7 +2284,8 @@ you change the window is the better guide. In GIWAXS the lit length of the sampl
 broadens every peak too (a 10 mm footprint 300 mm from the detector broadens a peak about as much as 30 nm
 crystallites do): give **Beam height** (FWHM at the sample) and/or **Sample length** along the beam, and each peak is
 fitted convolved with that footprint at the frame's αi, so that its FWHM and L are the crystallites' own. The line
-below the boxes says how many millimetres are lit (a beam height typed in µm instead of mm shows there). When L
+below the boxes says how many millimetres are lit (a beam height typed in µm instead of mm shows there); delete a
+value to leave it out (*not given*, as **Instrument FWHM** shows *not known*). When L
 moves by more than 5 % for the footprint 10 % shorter and longer, both are shown beside it, as in
 "≥ 30.0 ± 0.1 (27–34)": quote the range, not only the ±. The note says when the footprint hides the peak's width
 (then L is only a lower bound) and when the peaks are narrower than the footprint allows (it is then not removed:
@@ -2537,12 +2544,14 @@ or a supplied σ frame) and exclude geometry uncertainty.
 GIMaP fits up to 12 of the most prominent candidate peaks (the command line's `--max-peaks` fits more). When more
 qualify, *Decisions* and the line under the peak table say how many candidates there were and how many of the 12
 gave a peak (a fit can merge two candidates or reject one); the peak table, the rings and the series hints come
-from these 12. The saved report gives q, d and the FWHM of each peak with their ±. When a fit's reduced χ² is
+from these 12. The saved report gives q, d and the FWHM of each peak with their ±; its size column has the Scherrer
+size only for the rings analysed (the reliable peaks with the largest areas) and *—* for the others, as a note under
+the table says (**Fit Peaks in a Window** gives L for any peak). When a fit's reduced χ² is
 above 1, its ± are multiplied by √χ²_r. A peak whose fit has χ²_r above 10 is marked *poor fit* in the caveat
 column: its shape is not one Gaussian on a line, so read its width and size with care. Neighbouring peaks whose fit
 windows overlap are fitted together, their Gaussians on one line background; a note under the table names them
 ([Physics and Methods 7.4](Physics_Manual.md#74-peak-profile-fit-and-its-uncertainties)). A *lamellar* hint
-requires consecutive orders and lists only those matched. For example, *lamellar (1:2:3)* means that three
+starts from a peak below 0.5 Å⁻¹, requires consecutive orders and lists only those matched. For example, *lamellar (1:2:3)* means that three
 orders matched. A peak near five times the first q without the third and fourth order is not listed.
 Peak ratios alone cannot establish the phase. A peak within 1.5 widths of the end of the data (*at the end of the data: check*) is not used for the
 rings, the sizes or the series hints, because its shape may be cut off.
@@ -2794,14 +2803,22 @@ mainly in plane or in both sectors (a sector at least twice as strong as the oth
 sectors could not be compared is left out). It says *a sign of preferred orientation (texture)* when at least as
 many peaks prefer a sector as not, *a weak sign* when fewer do, and *no sign* when none does; an orientation between
 the two sectors (around 45°) is not seen by this comparison. The comparison is qualitative: refraction and absorption
-also change the intensity between the sectors. The orientation factor f of each ring gives the degree.
+also change the intensity between the sectors, and a narrow oriented part of a mostly random film also makes one
+sector stronger. When pole figures were measured, the sentence points to them instead of giving its own verdict, and
+each phase's line gives the degree: with a determined crystal orientation, the planes parallel to the substrate and
+the oriented and random parts of the phase in percent; otherwise why it is not determined, then the orientation factor
+f of each of its rings (0 random, +1 along the surface normal, −0.5 in the plane of the film). Rings seen only in the
+in-plane sector because the out-of-plane sector does not reach their q on the detector are named in a sentence of
+their own: their orientation and their size along the surface normal (a platelet's thickness) are not in this frame,
+and any size the peak table gives for them comes from directions tilted away from the normal and is not a thickness. A frame that reaches a higher q_z (the detector higher or
+closer to the sample) or a specular scan measures them.
 
-**Save Peak Table…** beside **Peaks** writes one CSV row per fitted peak, with uncertainties,
+**Save Peak Table…** beside **Peaks** writes one CSV row per fitted peak, with uncertainties (q, d, FWHM and the area),
 indexing alternatives and flags. An empty phase and hkl identify an unassigned peak. The comment lines record the source,
 geometry, corrections and phase information. **Renaming this file leaves the input paths inside it.**
 
 **Preview peak CSV without paths…** (next to the table) saves `peaks_share.csv`, a
-copy with q, d, FWHM and their uncertainties, area, S/N and the warning flags, but without paths, file
+copy with q, d, FWHM, the area and their uncertainties, S/N and the warning flags, but without paths, file
 names, notes, phase assignments, crystallite sizes or header values. It goes to the folder Export writes to
 (`gimap_analysis` beside the data unless you chose another); **Change folder…** picks another.
 
@@ -2946,7 +2963,10 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    (2.355 σ)**, **Peak area**, **Peak height** (centroid, d = 2π/q of the centroid and its change from the first frame
    with a peak in the window, 2.355 σ, area and height after a straight background; they carry no uncertainty — a
    fitted position, d, Δd/d₀ and FWHM with their errors come from **Fit Peak…** beside the trace, which opens Batch
-   Export with **Peaks in a window** set to this window). d and Δd/d₀ need a map along q; for frames at grazing
+   Export with **Peaks in a window** set to this window). The window's area is smaller than a fitted one: the window
+   cuts the peak's tails and the background line goes through them (for a Gaussian peak, a window twice its FWHM wide
+   keeps about 80 % of its area, three times about 97 %); its changes from frame to frame and a ratio of two windows
+   hold while the peak keeps its width. d and Δd/d₀ need a map along q; for frames at grazing
    incidence a line under the plot says that a change of the sample's height moves every peak too (*Physics and
    Methods* 11.20), or, for a map whose batch aligned the distance to a reference peak, that this is corrected and
    that the reference's own thermal expansion enters Δd/d₀ with the opposite sign. A new map starts with a window of 11 points
@@ -2963,7 +2983,8 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    d, Δd/d₀ or width trace leaves those frames out (the centroid of noise is no position). A window you
    chose is kept when the map is built again (after Batch Export, for example). A window in a detector gap, or outside
    the data, has no value, and the plot says so.
-   **Window…** takes both edges in the units shown, for the mean intensity too. For a peak, include one peak and
+   **Window…** takes both edges in the units shown, for the mean intensity too (Return in the lower edge moves on to
+   the upper edge; **OK** waits until the upper edge is above the lower one). For a peak, include one peak and
    some background on either side throughout the series. A row needs at least five finite points and some intensity above the
    straight background; the title counts the rows with a result. When frames have saturated pixels inside the
    window, a line above the plots names them: their height, area and mean intensity are too small there, their width
@@ -3011,7 +3032,8 @@ more from near the surface than the peak in window B*, or that A / B does not ch
 then also whether the angles cross αc, lie all above it (add angles below αc) or all below it (add angles above
 αc). It names a depth only when the shallowest and the deepest angle differ by more than three errors and by at
 least 15 %, and the ratio rises or falls throughout. A frame whose peak B is not above twice its error has no
-ratio; the sentence names its angle. Against Λ spanning more than a decade the axis is logarithmic; a ratio
+ratio; the sentence names its angle. The sentence also says that A / B is not the ratio of the amounts of two
+phases: each area carries its reflection's structure factor, multiplicity, texture and absorption. Against Λ spanning more than a decade the axis is logarithmic; a ratio
 spanning a factor of 10 or more is drawn on a logarithmic y axis (**Log y**), its error bars too. Choose two
 peaks that leave the film at similar exit angles, or at exit angles well above αc; otherwise their exit sides
 differ too. No layer thickness is fitted: a surface layer of another density than the film carries a field of its
@@ -3179,6 +3201,8 @@ failed. Select a row to see the points actually fitted with the model over them 
 N(χ) with the pole model), or open **Parameter
 trend** to follow one parameter against the frame axis of the map: the frame number, or the time or the logged
 quantity when **Frame axis** shows one (Xc against temperature, for example). A value with an error has a 1σ bar.
+A peak of a window fit is named by where it is, the median of its fitted centres (*peak 2 (q ≈ 1.000 Å⁻¹) area*), and
+its area is in the units of I(q) times Å⁻¹.
 Each peak's d is also offered as **Δd/d₀ (%)**, its change from the first fitted frame with the error of both; the
 line under the plot gives d₀ and its frame, and for frames at grazing incidence says that a change of the sample's
 height moves every peak too, with how far 10 µm can move d at the frames' αi and distance (up to about 1 % at
@@ -3613,7 +3637,9 @@ named), the phase gives **positions only**: every hkl of the cell, without inten
 and peaks assigned to this phase are *tentative* (marked **?** in the peak table, said so in the report). The phase
 is named after `_chemical_name_common`, `_chemical_name_mineral` or the data block; the sum formula is the tooltip
 of the name. **Add Cell** adds a cell you type in, with its lattice **Centring** (P, A, B, C, I, F, R): its
-allowed reflections all get intensity 1. **Add Common Phase** lists twelve phases often met in thin films — under
+allowed reflections all get intensity 1. Its **System** (cubic to triclinic, read from the cell of a selected phase)
+ties the lengths and angles: for a cubic cell, typing a sets b and c, and the values the system ties or fixes are
+greyed. **Add Common Phase** lists twelve phases often met in thin films — under
 *Substrates and electrodes* Si, Au, Ag, In₂O₃ (ITO), SnO₂ (FTO), TiO₂ (anatase) and ZnO (wurtzite), under
 *Perovskites and precursors* PbI₂, MAPbI₃ (tetragonal), α-FAPbI₃ (cubic), δ-FAPbI₃ (hexagonal) and CsPbBr₃
 (orthorhombic). Each is a published bulk structure at room temperature from the Crystallography Open Database, read
@@ -3721,7 +3747,9 @@ contribute to the same curve.
 
 Select a phase and q value under **Show ring**. Points are the measured N(χ), the solid line is the joint fit
 and the dashed lines show the individual reflection families, including their shares of the isotropic population.
-The legend gives each family's share of the ring intensity.
+The legend gives each family's share of the ring intensity. When families lie at nearly the same q (002 and 110 of
+tetragonal MAPbI₃), one ring holds them and a line under the fit names them; with free reflection weights a share of
+0 % means N(χ) does not need that family.
 Read **Orientation determined** or **Orientation not determined** first. For each oriented population the panel
 gives the fitted substrate-parallel plane (h k l), mosaic FWHM in degrees, and percentage of all crystallites of
 that phase. The ± values are statistical standard errors. The component percentages sum to **Total oriented**.
@@ -3751,7 +3779,7 @@ the largest χ² in **Crystal orientation (from phase)**; when random material d
 may be randomly oriented; when two orientations fit about equally, a ring of the phase at another q can tell them
 apart. The formulas are in [Physics and Methods 7.10 and 7.11](Physics_Manual.md#710-reflection-overlay-and-phase-assignment).
 
-**Unit Cell.** After loading the reference phases, open **Unit Cell**. Select a phase to see its free lattice parameters in Å or degrees, volume in Å³, one-standard-error uncertainties, and relative changes against the CIF. The reference keeps the original CIF values if you edit the trial cell for indexing. For a hand-entered phase, the typed cell supplies the reference. After fitting, the program updates the expected reflection positions and checks the assignments again. It excludes overlapping families because texture can change their relative intensities. The table lists measured q, the residual for each accepted reflection and reasons for exclusions. The results give the fitted q zero shift and its standard error, the range from omitting each accepted centre, and the effect of repeating the reduction with and without film refraction. Strain errors include the reference uncertainties supplied in the CIF. A rank-deficient phase shows the reason the cell could not be determined. With film αc set in the reduction or enabled in the overlay, the refinement uses transmitted-channel q.
+**Unit Cell.** After loading the reference phases, open **Unit Cell**. Select a phase to see its free lattice parameters in Å or degrees, volume in Å³, one-standard-error uncertainties, and relative changes against the CIF. The reference keeps the original CIF values if you edit the trial cell for indexing. For a hand-entered phase, the typed cell supplies the reference. After fitting, the program updates the expected reflection positions and checks the assignments again. It excludes overlapping families because texture can change their relative intensities. The table lists measured q, the residual for each accepted reflection and reasons for exclusions. The results give the fitted q zero shift and its standard error, the range from omitting each accepted centre, and the effect of repeating the reduction with and without film refraction. Strain errors include the reference uncertainties supplied in the CIF. A rank-deficient phase shows the reason the cell could not be determined. With film αc set in the reduction or enabled in the overlay, the refinement uses transmitted-channel q. When every cell length differs from the reference by more than 2 % in the same direction, a warning under the summary says that a distance or wavelength error gives this; check the geometry with **Geometry… ▸ Distance from a known peak** (section 4.2) on a reflection of the substrate or a calibrant before reading the change as strain ([Physics and Methods 7.12](Physics_Manual.md#712-unit-cell-refinement-from-indexed-peaks)).
 
 For a fibre-textured sample, fit **Crystal orientation (from phase)** in **Pole Figure**, then return to **Unit Cell**. If one fibre axis is determined and the measured sectors constrain both projections, the tab also shows in-plane and out-of-plane strain, with the CIF uncertainties propagated through both projections. **Export Cell…** writes the results for all visible phases, full covariance, residuals, settings, frame source and CIF references to `<frame>_cells.json`. Automatic analysis with phases includes the same estimates under **Refined unit cells** and `cell_refinement` in the report JSON.
 
@@ -4361,6 +4389,20 @@ The results, from the top:
   fitting range and, with file-σ weighting, the measured error bars. **Save Model…** writes the model as JSON, to
   load for another curve with **Load Model…**; it carries no fit statistics and can be saved before any curve is
   open (a plot needs a curve).
+- **Copy Methods Text** (beside **Save Plot…**) copies two paragraphs for a paper from the last Refine or Search. The
+  first says how the curve was fitted: the points and q range (and which halves of a cut, the points left out by
+  hand), the model of each population (shape, size distribution, structure factor with LMA or DA) with the
+  background and beam-tail terms, the scattering geometry (q_z = 0, the two paths, or the DWBA on the substrate with
+  αi, αf and λ), the q resolution, the weighting and method, that the errors are 1σ from the covariance scaled by χ²ᵣ,
+  the values held with their values and the links. The second gives what the fit found: each population's values
+  with their 1σ errors, 2R of cylinders, H = (H/R)·R of islands, χ²ᵣ (log RMSE for a curve without point errors)
+  with the points and free parameters, and the
+  fit's caution when it has one. A value the curve does not determine reads *not determined*, without a number in
+  front: for rods longer than the curve shows, with 2π/q_min; after a χ² profile of that value, with the profile's
+  limit and its confidence. Scales, background and tail values are not said, and no file name or folder is written.
+  The arrow copies the text in English or Chinese; **Show** in the notice opens what was copied. **Save Curve and
+  Parameters…** writes the same text beside the table as `<name>_methods.txt`.
+  [Physics and Methods 14.12](Physics_Manual.md#1412-the-methods-paragraph)
 - For a curve read from mapped columns, **Curve** lists the columns used and those left out. An exported plot names
   the intensity column and the state of the model: a model not fitted yet, or changed since the fit, is drawn
   dashed, and the file name ends in `_trial` or `_stale`.
@@ -4933,7 +4975,16 @@ series (islands, coalescence, film) are a different thing, described in chapter 
    stages). A stage is added only while it explains at least 5 % of the remaining change and more than noise
    would. A series of more than 1,500 frames (odd frames left out) is first averaged in blocks of consecutive
    frames, so a stage boundary is then known to within one block.
-5. Progress: the frame by which half and 90 % of the change along the main component had happened.
+   A boundary is kept only where the intensity itself changes course. An intensity that grows or falls at one
+   steady rate bends in log I; at such a bend the most-changing intensities still follow one straight line, so it
+   makes no stage, and the series reads *One stage: a steady change, without a jump, a delayed start or a change of
+   pace by 1.5 times or more*. A jump, a delayed start, a change of pace by 1.5 times or more and a second process
+   that starts while the first runs on keep their boundary. Peaks that drift steadily by up to half their width stay
+   one stage; a drift by about one width or more may be cut into stages, because the intensity at a fixed q bends as
+   a peak passes: follow its position with a trace (**Window…**).
+5. Progress: the frame by which half and 90 % of the change along the main component had happened. The 90 % frame
+   is given only once the change has levelled off; before, the text says the change still goes on at the last
+   frame (*not yet* in Compare's *90 % done*).
 
 The criteria and the stopping rule are in [Physics and Methods, chapter 11](Physics_Manual.md#11-series).
 
@@ -4941,6 +4992,8 @@ The criteria and the stopping rule are in [Physics and Methods, chapter 11](Phys
 
 - A stage describes the series; it is not by itself a phase. A smooth change is also cut where its pace bends.
   What grows or falls between stages (relative to the rest of the curve) tells whether the structure changed.
+  For the time course of one peak, fit it in every frame (**Batch Export ▸ Fit ▸ Peaks in a window**, section 5.7)
+  and read its area and position against time.
 - Each odd frame comes with its reason. A difference near one q in a few points is most likely the detector:
   mask it in Analyze's **Mask & corrections** step and build the map again. A real event of the sample that lasts
   only one to three frames (a crystallite that flashes in one frame) is also marked odd; its reason gives the q and
@@ -6520,7 +6573,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Process with AI ▸ **Save Report…** | `<stem>_ai_report.html` + `<stem>_ai_report.json` | as above | the JSON |
 | Process with AI (automatic) | a record of every run; missing analyses | user data folder: `assistant_runs/`, `assistant_feature_requests.jsonl` | — |
 | Process with AI, when the AI exports | the curves as Export, and `<stem>_assistant.json` | `gimap_analysis/` next to the data | `<stem>_analysis.json`, `<stem>_assistant.json` |
-| Fitting ▸ Single analysis ▸ **Save ▸ Save Curve and Parameters…** | `<curve>_fit.csv` (or NXcanSAS `<curve>_fit.h5`) + `<curve>_fit.json` (written as a pair; `<curve>_fit_2…` when the folder already has them) | the folder saved to last, else the folder a curve was last opened from, else the curve's folder | the JSON (model, method, range, left-out points; every solution of Predict parameters) |
+| Fitting ▸ Single analysis ▸ **Save ▸ Save Curve and Parameters…** | `<curve>_fit.csv` (or NXcanSAS `<curve>_fit.h5`) + `<curve>_fit.json` (written as a pair; `<curve>_fit_2…` when the folder already has them); after a Refine or Search also `<curve>_fit_methods.txt` (the paragraphs of Copy Methods Text) | the folder saved to last, else the folder a curve was last opened from, else the curve's folder | the JSON (model, method, range, left-out points; every solution of Predict parameters) |
 | Fitting ▸ Single analysis ▸ **Save ▸ Solutions…** (**Export Solutions…**) | `<curve>_solutions.csv` + `<curve>_solutions.json` (written as a pair) + `<curve>_solutions_curves.csv` | as Save Curve and Parameters | the JSON (the fit record with every solution, its values and intervals) |
 | Fitting ▸ **Save ▸ Plot…**, **Save ▸ Model…** | `<curve>_fit.png` / `.svg` / `.pdf` (suffix follows the state, e.g. `_trial`, `_stale`); `<curve>_model.json` (without a curve, `fit_model.json`) | as above | model preset and its state at save time |
 | Fitting ▸ Batch / In-situ series ▸ **Save ▸ Table of Every Frame…** | `series_fit.csv` + `series_fit.json` | the series folder | the JSON (`gimap_series_fit_v2`: start model, halves and where they came from, every frame's state and reason; for detector frames Analyze's settings) |

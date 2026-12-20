@@ -14,6 +14,7 @@ import numpy as np
 from PyQt5.QtCore import QSignalBlocker, Qt
 from PyQt5.QtWidgets import QCheckBox, QDialog, QFileDialog, QTableWidgetItem, QWidget
 
+from src.gimap.app.presentation.components.inputs import return_enters_fields
 from src.gimap.app.presentation.components.toast import show_toast
 from src.gimap.app.presentation.i18n import language_changed, tr, trf
 from src.gimap.app.presentation.theme import theme_color, theme_manager
@@ -24,6 +25,7 @@ from ..application.pole_figure import pole_figure
 from ..domain.crystal.phase_library import GROUPS, LIBRARY, library_phase
 from ..domain.crystal.pole_models import MODELS
 from .cell_refinement_panel import CellRefinementMixin
+from .cell_system import free, system_of, tied
 from .texts import message_text
 from .crystal_orientation_panel import CrystalOrientationMixin
 from .indexing_export import write_crystal_export, write_pole_export
@@ -74,6 +76,7 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         self._rows: list[dict] = []
         self._read_messages = []
         self.setup_ui(self)
+        return_enters_fields(self)  # (Return in a cell length: not Add from CIF…)
         self.buttons.rejected.connect(self.close)
         self.add_cif_button.clicked.connect(self._add_cif)
         self.add_cell_button.clicked.connect(self._add_cell)
@@ -84,6 +87,7 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         for spin in (*self.cell_spins, *self.angle_spins, *self.index_spins):
             spin.valueChanged.connect(lambda _value: self._edited())
         self.centring_combo.currentIndexChanged.connect(lambda _index: self._edited())
+        self.system_combo.currentIndexChanged.connect(self._system_chosen)
         self.orientation_combo.currentIndexChanged.connect(lambda _index: self._edited())
         for widget in (self.q_max_spin, self.critical_spin):
             widget.valueChanged.connect(lambda _value: self._settings_edited())
@@ -185,6 +189,7 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         index = self._selected()
         if index is None:
             return
+        self._chosen_system = None  # (kept by row: the rows below move up)
         self.model.remove(index)
         self._changed(select=min(index, len(self.model.phases) - 1))
 
@@ -195,7 +200,7 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
     def _fill_editor(self) -> None:
         index = self._selected()
         enabled = index is not None
-        for widget in (self.name_edit, *self.cell_spins, *self.angle_spins, self.centring_combo,
+        for widget in (self.name_edit, *self.cell_spins, *self.angle_spins, self.system_combo, self.centring_combo,
                        self.orientation_combo, *self.index_spins, self.remove_button):
             widget.setEnabled(enabled)
         if index is None:
@@ -208,6 +213,11 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
             self.name_edit.setText(spec.name)
             for spin, value in zip((*self.cell_spins, *self.angle_spins), spec.cell):
                 spin.setValue(float(value))
+            chosen = getattr(self, "_chosen_system", None)  # (a cubic cell also satisfies tetragonal…)
+            system = (chosen[2] if chosen and chosen[:2] == (index, spec.name)
+                      and tied(spec.cell, chosen[2]) == tuple(spec.cell) else system_of(spec.cell))
+            self.system_combo.setCurrentIndex(self.system_combo.findData(system))
+            self._grey_tied()
             letter, tip, editable = centring_shown(spec)  # a CIF phase: its space group's letter, greyed
             index_ = self.centring_combo.findText(letter) if letter else -1
             self.centring_combo.setCurrentIndex(index_)
@@ -240,7 +250,7 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         if orientation != POWDER and not any(indices):
             self.status_label.setText(tr("The orientation needs indices other than 0 0 0."))
             return
-        cell = tuple(spin.value() for spin in (*self.cell_spins, *self.angle_spins))
+        cell = self._tie_cell()
         try:
             PhaseSpec("check", cell).phase()
         except ValueError as error:
@@ -253,6 +263,32 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         for spin in self.index_spins:
             spin.setEnabled(orientation != POWDER)
         self._changed(select=index)
+
+    def _system_chosen(self, _index) -> None:
+        if not self._filling:
+            index = self._selected()
+            name = self.model.phases[index].name if index is not None else None
+            self._chosen_system = (index, name, self.system_combo.currentData())
+        self._edited()
+
+    def _tie_cell(self) -> tuple:
+        """The cell typed, with the values its crystal system ties or fixes set (and shown) from the free ones."""
+        spins = (*self.cell_spins, *self.angle_spins)
+        cell = tied([spin.value() for spin in spins], self.system_combo.currentData() or "triclinic")
+        filling, self._filling = self._filling, True
+        try:
+            for spin, value in zip(spins, cell):
+                if spin.value() != value:
+                    spin.setValue(value)
+        finally:
+            self._filling = filling
+        self._grey_tied()
+        return cell
+
+    def _grey_tied(self) -> None:
+        typed = free(self.system_combo.currentData() or "triclinic")
+        for spin, can_type in zip((*self.cell_spins, *self.angle_spins), typed):
+            spin.setEnabled(can_type and self.system_combo.isEnabled())
 
     def _visibility(self, index: int, visible: bool) -> None:
         self.model.replace(index, visible=bool(visible))

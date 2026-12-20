@@ -48,4 +48,10 @@ CELL_REFINEMENT_ZH = {
     "orthorhombic": "正交晶系",
     "monoclinic": "单斜晶系",
     "triclinic": "三斜晶系",
+    "Every cell length is {direction} than the reference ({change} %). An error of the sample–detector distance "
+    "or the wavelength moves every q the same way and gives this; strain or a change of composition of this size is "
+    "rarer. Check the geometry first: Geometry… ▸ Distance from a known peak, with a reflection of the substrate or "
+    "a calibrant.":
+        "每个晶胞边长都比参考值{direction}（{change} %）。样品到探测器距离或波长的误差会使所有 q 同向移动，"
+        "正好给出这种结果；这么大的应变或成分变化较少见。请先检查几何：几何… ▸ 按已知峰定距离，用衬底的衍射或标样。",
 }

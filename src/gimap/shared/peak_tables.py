@@ -9,10 +9,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MEASUREMENTS = ("q (A^-1)", "sigma_q (A^-1)", "d (A)", "sigma_d (A)", "FWHM (A^-1)", "sigma_FWHM (A^-1)",
-                "area", "SNR")
+                "area", "sigma_area", "SNR")
+_DETAILS = ("orientation", "size (nm)", "size_is_lower_bound", "size_note", "flags", "caveat", "phase", "hkl",
+            "delta_q (A^-1)", "ambiguous", "tentative", "alternatives")
 EXTRACT = MEASUREMENTS + ("flags",)
-REGULAR = MEASUREMENTS + ("orientation", "size (nm)", "size_is_lower_bound", "size_note", "flags", "caveat",
-                          "phase", "hkl", "delta_q (A^-1)", "ambiguous", "tentative", "alternatives")
+REGULAR = MEASUREMENTS + _DETAILS
+_WITHOUT_AREA_ERROR = tuple(name for name in MEASUREMENTS if name != "sigma_area")
+EARLIER = (_WITHOUT_AREA_ERROR + ("flags",), _WITHOUT_AREA_ERROR + _DETAILS)
+"""Tables exported before the area had its error: read, with an empty sigma_area."""
 PEAK_TABLE = "This peak table has no intensity curve. Open it separately from Start to review the peaks."
 INVALID = "Incomplete or inconsistent peak table. Check the original CSV and export it again."
 CHECKS = ("header_wavelength", "header_distance", "header_incidence")
@@ -23,7 +27,7 @@ def peak_header(line: str) -> bool:
     text = line.lstrip("\ufeff \t")
     if not text.startswith(('q (A^-1)', '"q (A^-1)"')):
         return False
-    return tuple(c.strip() for c in next(csv.reader([text]))) in (EXTRACT, REGULAR)
+    return tuple(c.strip() for c in next(csv.reader([text]))) in (EXTRACT, REGULAR, *EARLIER)
 
 
 def extract_marker(line: str) -> bool:
@@ -70,7 +74,8 @@ def _comment(text, info):
 def _row(cells, header):
     if len(cells) != len(header):
         raise ValueError(INVALID)
-    numbers = tuple(value.strip() for value in cells[:len(MEASUREMENTS)])
+    earlier = header in EARLIER
+    numbers = tuple(value.strip() for value in cells[:len(_WITHOUT_AREA_ERROR) if earlier else len(MEASUREMENTS)])
     try:
         if not numbers[0] or any(value and not math.isfinite(float(value)) for value in numbers):
             raise ValueError(INVALID)
@@ -79,9 +84,11 @@ def _row(cells, header):
     # Free text and assignments in a regular export do not belong in this numeric preview.
     flags = cells[header.index("flags")].replace(",", " ").split()
     codes = [code for code in CODES if code in flags]
-    if len(flags) != len(codes) or (header == REGULAR and cells[header.index("caveat")]):
+    if len(flags) != len(codes) or ("caveat" in header and cells[header.index("caveat")]):
         if "review" not in codes:
             codes.append("review")
+    if earlier:
+        numbers = (*numbers[:7], "", *numbers[7:])
     return (*numbers, " ".join(codes))
 
 
@@ -118,4 +125,4 @@ def read_peak_table(path) -> PeakTable | None:
     states = ("conflict", "within_tolerance", "unverified")
     checks = tuple(info[key] if info.get(key) in states else "unverified" for key in CHECKS)
     truncated = {"true": True, "false": False}.get(info.get("truncated"))
-    return PeakTable(rows, checks, info.get("review_angle") == "true", truncated, header == EXTRACT)
+    return PeakTable(rows, checks, info.get("review_angle") == "true", truncated, header in (EXTRACT, EARLIER[0]))

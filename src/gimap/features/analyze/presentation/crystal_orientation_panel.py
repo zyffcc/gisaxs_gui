@@ -16,6 +16,11 @@ from .indexing_texts import percent_text, ring_text
 CRYSTAL_MODE = "crystal_orientation"
 CRYSTAL_LABEL = "Crystal orientation (from phase)"
 FAMILY_COLORS = ("#148776", "#9764bd", "#bb7524", "#cc4772", "#578b31", "#5b80b9")
+SHARED_RING_FREE = ("This ring holds {hkls}: reflections at nearly the same q, one peak in I(q). Their shares "
+                    "(the % in the legend) come from where their poles lie in χ; 0 % means N(χ) does not need that "
+                    "reflection.")
+SHARED_RING_KINEMATIC = ("This ring holds {hkls}: reflections at nearly the same q, one peak in I(q). Their "
+                         "shares (the % in the legend) follow from their structure factors and multiplicities.")
 
 
 def _axes(directions):
@@ -71,6 +76,10 @@ def _summary(phase, ring):
         + f" · {weights}",
         _film_summary(phase.get("film_optics", {})),
     ]
+    families = [str(family["hkl"]) for family in ring.get("components") or ()]
+    if len(families) > 1:
+        shared = SHARED_RING_FREE if phase.get("family_weights") == "free" else SHARED_RING_KINEMATIC
+        lines.append(trf(shared, hkls=", ".join(families)))
     if phase.get("search_settings", {}).get("noncollinear_poles_available") is False:
         lines.append(tr("Only one pole direction constrains this phase. Two distinct fibre axes cannot be established."))
     return "\n".join(lines)

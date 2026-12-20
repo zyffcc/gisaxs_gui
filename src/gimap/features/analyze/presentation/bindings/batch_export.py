@@ -599,6 +599,7 @@ class BatchExportMixin(SettingsImportMixin):
                 with QSignalBlocker(spin):
                     spin.setValue(value)
         self.polarization_spin.setEnabled(corrections.polarization is not None)
+        self._polarization_proposed = False  # (a saved factor was entered: it does not follow the source)
         self.orientation_polar_check.setEnabled(corrections.polarization is None)
         self.film_controls.restore(corrections)
         self.critical_angle_spin.setEnabled(bool(corrections.critical_angle_deg))

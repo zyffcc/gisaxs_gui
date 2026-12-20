@@ -118,3 +118,26 @@ def test_one_dimensional_batch_cannot_fit_uncertainties_as_intensities(tmp_path)
     assert result["summary"]["exit_code"] == 1 and not result["candidates"]
     assert "peak table" in result["records"][0]["error"]
     assert not list(tmp_path.rglob("solutions.json"))
+
+
+def test_the_area_has_its_error_and_a_table_exported_before_it_is_still_read(tmp_path):
+    """sigma_area follows area in both exports; a table without that column (exported earlier) is still recognised as
+    a peak table and read with an empty sigma_area, never as a curve."""
+    from src.gimap.shared.peak_tables import read_peak_table
+
+    for full in (True, False):
+        path = _write(tmp_path / "table.csv", full=full)
+        header = next(line for line in path.read_text(encoding="utf-8-sig").splitlines() if line.startswith("q ("))
+        assert ",area,sigma_area,SNR," in header + ","
+        assert len(read_peak_table(path).rows[0]) == 10
+        earlier = path.read_text(encoding="utf-8-sig").splitlines()
+        start = earlier.index(header)
+        rows = [line.split(",") for line in earlier[start:]]
+        index = rows[0].index("sigma_area")
+        old = earlier[:start] + [",".join(row[:index] + row[index + 1:]) for row in rows]
+        old_path = tmp_path / "earlier.csv"
+        old_path.write_text("\n".join(old) + "\n", encoding="utf-8-sig")
+        table = read_peak_table(old_path)
+        assert len(table.rows) == 12 and table.rows[0][7] == "" and table.limited != full
+        with pytest.raises(ValueError, match="peak table"):
+            read_curve(old_path)

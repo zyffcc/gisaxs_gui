@@ -23,7 +23,7 @@ from PyQt5.QtGui import QBrush, QColor, QIcon, QPainter, QPen, QPixmap
 from src.gimap.app.presentation.components import stage_color
 from src.gimap.app.presentation.i18n import tr, trf
 from ..unit_texts import read_error
-from src.gimap.app.presentation.stage_text import change_text, one_shape_stage
+from src.gimap.app.presentation.stage_text import change_text, one_shape_stage, steady_detail
 from src.gimap.app.presentation.task_runner import TaskRunner
 from src.gimap.app.presentation.theme import theme_manager
 
@@ -251,7 +251,9 @@ class FitSeriesStagesMixin:
                     else one_shape_stage(stages))
             if stages.odd:
                 text += " · " + tr("odd frames: {frames}").format(frames=", ".join(str(listed[f.row] + 1) for f in stages.odd))
-            self.stages_label.setToolTip("\n".join(change_text(change) for change in stages.stage_changes()))
+            steady = steady_detail(stages, lambda row: str(listed[row] + 1))
+            self.stages_label.setToolTip("\n".join([change_text(change) for change in stages.stage_changes()]
+                                                   + ([steady] if steady else [])))
             self.skip_odd_check.setText(tr("Leave out the odd frames ({count})").format(count=len(stages.odd)))
         if self._skipped:
             text += " · " + trf("cannot be used: frames {frames}", frames=", ".join(str(index + 1) for index in sorted(self._skipped)))
