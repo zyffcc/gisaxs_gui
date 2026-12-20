@@ -34,7 +34,7 @@ NIGHT_ZH = {
     "The parameters could not be saved.": "参数无法保存。",
     "The parameters could not be loaded.": "参数无法载入。",
     # -- Analyze ------------------------------------------------------------------------------
-    "Small angles: Yoneda cut, vertical cut, the symmetric halves": "小角：Yoneda 切线、竖直切线、对称的两半",
+    "Small angles: Yoneda cut, vertical cut, the symmetric halves": "小角：Yoneda 切线、垂直切线、对称的两半",
     "Wide angles: rings, sectors, the q map and the cake": "广角：环、扇区、q 图和 cake 图",
     "The detector frame as measured, in pixels": "测到的探测器帧，以像素为单位",
     "Save the view as shown (a figure) or its data (a table)": "按显示的样子保存视图（图片）或其数据（表格）",
@@ -247,8 +247,8 @@ NIGHT_ZH = {
     "above the horizon": "样品地平线以上",
     "just above the horizon (no Yoneda band found)": "紧贴样品地平线以上（未找到 Yoneda 带）",
     "Horizontal cut I(qy) over rows {rows}, {where}.": "水平切线 I(qy)：第 {rows} 行，{where}。",
-    "Vertical cut I(qz) over columns {columns} (the beam centre).": "竖直切线 I(qz)：第 {columns} 列（光束中心）。",
-    "Vertical cut I(qz) over columns {columns} (set by hand).": "竖直切线 I(qz)：第 {columns} 列（手动设置）。",
+    "Vertical cut I(qz) over columns {columns} (the beam centre).": "垂直切线 I(qz)：第 {columns} 列（光束中心）。",
+    "Vertical cut I(qz) over columns {columns} (set by hand).": "垂直切线 I(qz)：第 {columns} 列（手动设置）。",
     "I(qy) · rows {rows} · {where}": "I(qy) · 第 {rows} 行 · {where}",
     "I(qz) · columns {columns}": "I(qz) · 第 {columns} 列",
     "That frame is no longer listed": "这一帧已不在列表中",
@@ -257,7 +257,7 @@ NIGHT_ZH = {
     "Drag the cyan cross on the image to move the centre; the change holds for every file of this detector until you go back to the profile centre.":
         "拖动图上的青色十字来移动中心；在回到配置中心之前，这一改动对这个探测器的所有文件有效。",
     "Drag the orange band on the image to move the horizontal cut, or double-click a column to move the vertical cut.":
-        "拖动图上的橙色带移动水平切线，或双击某一列移动竖直切线。",
+        "拖动图上的橙色带移动水平切线，或双击某一列移动垂直切线。",
     "Both halves, as measured (display only)": "两侧，按测量显示（仅显示）",
     "Only the positive half (display only)": "只显示正半边（仅显示）",
     "Only the negative half (display only)": "只显示负半边（仅显示）",

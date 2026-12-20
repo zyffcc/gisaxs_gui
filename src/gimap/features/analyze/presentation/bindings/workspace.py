@@ -342,10 +342,10 @@ class WorkspaceMixin:
         # What can make the numbers wrong stays said here until it is settled (no question box).
         profile = analysis.resolution.profile if analysis.resolution is not None else None
         unverified = profile is not None and UNVERIFIED_RINGS in (profile.source or "")
-        carried = self.incidence_carried() is not None
+        carried = self.incidence_step_note()
         notes = [tr("Check wavelength" if wave else "Check distance")] if wave or distance else []
         notes += [tr("Unverified calibration")] if unverified else []
-        notes += [tr("αi from another folder: press Enter in αi to keep it")] if carried else []
+        notes += [tr(carried)] if carried else []
         notes += [tr("αi missing · 0° used")] if getattr(analysis, "incidence_preview", False) else []
         detail = " · ".join((*notes, detail))
         review = bool(notes) or (flat is not None and flat.needs_attention)

@@ -197,7 +197,8 @@ class FigureWriter(Protocol):
 
     def write_panels(self, panels: Sequence[tuple[str, Sequence[tuple[str, Any, Any]]]], path: Path, **labels: Any) -> Path:
         """Stacked panels sharing x (a fit trend against frame): ``(name, x, y[, error[, (low, high)]])`` per
-        curve, ``(low, high)`` a band such as a systematic range."""
+        curve, ``(low, high)`` a band such as a systematic range; a panel's optional third item holds its drawing
+        options (``{"min_span": f}``: the y axis at least ``f`` times its values wide)."""
         ...
 
     def write_map_and_trace(self, image: Any, path: Path, **parts: Any) -> Path:

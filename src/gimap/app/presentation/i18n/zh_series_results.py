@@ -25,6 +25,12 @@ SERIES_RESULTS_ZH = {
     "Running": "运行中",
     "{state}: {done}/{total} frames · {fitted} fitted · {failed} failed":
         "{state}：{done}/{total} 帧 · {fitted} 帧已拟合 · {failed} 帧失败",
+    "{state}: {done}/{total} frames · {found} with numbers · {empty} without · {failed} failed":
+        "{state}：{done}/{total} 帧 · {found} 帧有数值 · {empty} 帧没有 · {failed} 帧失败",
+    ("{count} to check: the brightest diffuse row lies below the sample horizon, so αi or the beam centre is likely "
+     "off (Geometry)"):
+        "{count} 帧需检查：最亮的漫散射行在样品地平线以下，αi 或光束中心很可能有偏差（几何）",
+    "Check geometry": "检查几何",
     "Fits appear here as each frame finishes.": "每帧完成后，其拟合结果显示在这里。",
     "Points fitted": "实际拟合点",
     "No fitted curve for this frame.": "这一帧没有拟合曲线。",

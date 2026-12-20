@@ -59,26 +59,28 @@ class MatplotlibFigureWriter:
         return write_gallery(Path(path), panels, **parts)
 
     def write_panels(self, panels, path: Path, *, x_label: str = "frame", title: str = "") -> Path:
-        """Stacked panels sharing x: ``panels`` = ``[(y_label, [(name, x, y[, error[, (low, high)]]), …]), …]``
-        (a fit trend).
+        """Stacked panels sharing x: ``panels`` = ``[(y_label, [(name, x, y[, error[, (low, high)]]), …][,
+        options]), …]`` (a fit trend); ``options`` ``{"min_span": f}`` keeps the y axis at least ``f`` times the values
+        wide (values without bars whose scatter is not a trend).
 
         A curve without any value is left out (no empty entry in the legend), ``error`` is drawn as bars and
         ``(low, high)`` as a shaded band behind them (a systematic range), the
         values are written in full on the axis (no offset in a corner that hides which q a peak is at), and x —
         frame numbers — has whole-number ticks. Panels that all hold the one same series (a single peak) have no
         legend: its name is the title."""
-        drawn = []
-        for y_label, curves in panels:
+        drawn, options = [], []
+        for y_label, curves, *rest in panels:
             curves = [curve for curve in curves if np.isfinite(np.asarray(curve[2], dtype=float)).any()]
             if curves:
                 drawn.append((y_label, curves))
+                options.append(dict(rest[0]) if rest and rest[0] else {})
         if not drawn:
             raise ValueError("Nothing to plot.")
         from matplotlib.ticker import MaxNLocator, ScalarFormatter
 
         figure = publication_figure(COLUMN_WIDTH_CM, COLUMN_WIDTH_CM * (0.3 + 0.32 * len(drawn)))
         axes_list = figure.subplots(len(drawn), 1, sharex=True, squeeze=False)[:, 0]
-        for axes, (y_label, curves) in zip(axes_list, drawn):
+        for axes, (y_label, curves), option in zip(axes_list, drawn, options):
             for index, (name, x, y, *rest) in enumerate(curves):
                 x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
                 error = np.asarray(rest[0], dtype=float) if rest and rest[0] is not None else None
@@ -96,6 +98,14 @@ class MatplotlibFigureWriter:
                     axes.plot(x, y, marker="o", markersize=2.5, lw=0.8, color=color, label=name)
             axes.set_ylabel(y_label)
             style_publication_axes(axes)
+            if option.get("min_span"):
+                values = np.concatenate([np.asarray(curve[2], dtype=float) for curve in curves])
+                values = values[np.isfinite(values)]
+                if values.size:
+                    low, high = axes.get_ylim()
+                    middle, wanted = 0.5 * (low + high), float(option["min_span"]) * float(np.mean(np.abs(values)))
+                    if high - low < wanted:
+                        axes.set_ylim(middle - wanted / 2, middle + wanted / 2)
             formatter = ScalarFormatter(useOffset=False)
             formatter.set_scientific(False)
             low, high = axes.get_ylim()

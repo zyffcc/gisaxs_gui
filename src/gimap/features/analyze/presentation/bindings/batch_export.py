@@ -36,6 +36,7 @@ from ...application import (
     AUTO,
     TECHNIQUE_NAMES,
     batch_geometry_lines,
+    FIT_NUMBERS,
     FIT_PEAKS,
     FIT_ORIENTATION,
     FIT_WINDOW,
@@ -57,6 +58,9 @@ from ...application import (
     source_name,
 )
 from ...application.batch_geometry import folder_calibrations, needs_folder_angles
+from ...application.batch_gisaxs_numbers import row_lines
+from ...application.gisaxs_model_free import incidence_source
+from ...application.model_free import OK
 from ...application.batch_names import with_suffix
 from ..batch_dialog import ORIENTATION_FIRST, BatchExportDialog
 from ..batch_texts import made_of_text, model_parameters_text, spacing_text, try_failed_text
@@ -511,6 +515,12 @@ class BatchExportMixin(SettingsImportMixin):
             parts.append(f"ψ {applied_angle(state.sample_roll_deg, state.sample_roll_measurement)}°")
         if not by_folder and state.incidence_deg is not None:
             parts.append(f"αi {state.incidence_deg:g}°")
+        elif not by_folder and analysis is not None and analysis.geometry is not None and analysis.kind in (GISAXS, GIWAXS):
+            # an αi nobody typed is said with where it came from (a profile's may be another experiment's)
+            source = incidence_source(analysis)
+            parts.append(tr("αi not known (0° previewed)") if analysis.incidence_preview else
+                         trf("αi {value}° ({source})", value=f"{analysis.geometry.incidence_deg:g}", source=tr(source))
+                         if source else f"αi {analysis.geometry.incidence_deg:g}°")
         regions = len(state.giwaxs.regions)
         if regions and state.mode != GISAXS:
             parts.append(tr("{n} cut regions").format(n=regions))
@@ -680,6 +690,8 @@ def fit_summary(result, choices: BatchChoices) -> tuple[str, str]:
         return _window_summary(result)
     if choices.fit == FIT_ORIENTATION:
         return orientation_summary(result)
+    if choices.fit == FIT_NUMBERS:  # the three rows of Results ▸ Without a model, in the interface language
+        return "\n".join(row_lines(result.rows, tr)), "ok" if all(row.mark == OK for row in result.rows) else "warning"
     if choices.fit == FIT_PEAKS:
         lines, ok = [], True
         for target, fit in result:

@@ -33,6 +33,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from ..application import (
     FIT_MODEL,
     FIT_NONE,
+    FIT_NUMBERS,
     FIT_PEAKS,
     FIT_ORIENTATION,
     FIT_WINDOW,
@@ -75,6 +76,9 @@ WINDOW_LINE = "Window: {setup} (change it in Fit Peaks in a Window…)"
 ORIENTATION_FIRST = "Drag the purple band over I(q) onto a ring first: its I(χ) is fitted in every frame"
 ORIENTATION_LINE = ("Ring: {setup} — the same q window in every frame; the model and direction of Phases and "
                     "Indexing ▸ Pole Figure")
+NUMBERS_LINE = ("Each frame on its own cuts: the thickness or height d⊥ from the fringes of the vertical cut (a range "
+                "without the film's αc), the in-plane length 2π/q* of the horizontal cut and the exit angle of the "
+                "Yoneda band; no model")
 TryFit = Callable[[BatchChoices, Callable[[str, str], None]], None]
 
 
@@ -199,6 +203,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         # fitting: what this frame can be fitted with
         self.fit_peaks_radio.setVisible(not gisaxs)
         self.fit_model_radio.setVisible(gisaxs)
+        self.fit_numbers_radio.setVisible(gisaxs)  # (the cuts of a GISAXS frame)
         self.fit_peaks_radio.setEnabled(bool(self._fit_targets))
         if not self._fit_targets:
             self.fit_peaks_radio.setToolTip(tr("Pick rings first (Cuts ▸ Ring): every region with a q window is one peak"))
@@ -218,8 +223,8 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
                   if not button.isEnabled() and not button.isHidden() and button.toolTip()]
         self.fit_unavailable_label.setText("\n".join(greyed))
         self.fit_unavailable_label.setVisible(bool(greyed))
-        for button in (self.fit_none_radio, self.fit_peaks_radio, self.fit_model_radio, self.fit_window_radio,
-                       self.fit_orientation_radio):
+        for button in (self.fit_none_radio, self.fit_peaks_radio, self.fit_numbers_radio, self.fit_model_radio,
+                       self.fit_window_radio, self.fit_orientation_radio):
             button.toggled.connect(self._sync)
         for combo in (self.fit_profile_combo, self.fit_model_combo):
             combo.currentIndexChanged.connect(self._sync)
@@ -290,12 +295,14 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
             if index >= 0:
                 combo.setCurrentIndex(index)
         kind = FIT_NONE if self._no_geometry else choices.fit
-        if ((kind == FIT_PEAKS and (self._gisaxs or not self._fit_targets)) or (kind == FIT_MODEL and not self._gisaxs)
+        if ((kind == FIT_PEAKS and (self._gisaxs or not self._fit_targets))
+                or (kind in (FIT_MODEL, FIT_NUMBERS) and not self._gisaxs)
                 or (kind == FIT_WINDOW and not self._window_text)
                 or (kind == FIT_ORIENTATION and (self._gisaxs or not self._orientation_text))):
             kind = FIT_NONE
         {FIT_NONE: self.fit_none_radio, FIT_PEAKS: self.fit_peaks_radio, FIT_MODEL: self.fit_model_radio,
-         FIT_WINDOW: self.fit_window_radio, FIT_ORIENTATION: self.fit_orientation_radio}[kind].setChecked(True)
+         FIT_WINDOW: self.fit_window_radio, FIT_ORIENTATION: self.fit_orientation_radio,
+         FIT_NUMBERS: self.fit_numbers_radio}[kind].setChecked(True)
         self.fit_start_radios.get(choices.fit_start, self.fit_start_radios["previous"]).setChecked(True)
         self.fit_curves_check.setChecked(choices.fit_curves)
 
@@ -304,6 +311,8 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
             return FIT_PEAKS
         if self.fit_model_radio.isChecked() and self.fit_model_radio.isEnabled():
             return FIT_MODEL
+        if self.fit_numbers_radio.isChecked() and self._gisaxs:
+            return FIT_NUMBERS
         if self.fit_window_radio.isChecked() and self.fit_window_radio.isEnabled():
             return FIT_WINDOW
         if self.fit_orientation_radio.isChecked() and self.fit_orientation_radio.isEnabled() and not self._gisaxs:
@@ -492,7 +501,11 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
             widget.setVisible(kind == FIT_MODEL)
         for widget in (self.fit_start_caption, *self.fit_start_radios.values()):  # Predict parameters needs no start
             widget.setVisible(kind in (FIT_PEAKS, FIT_WINDOW))
-        if kind == FIT_WINDOW:
+        for widget in (self.fit_curves_check, self.fit_curves_file):  # (the numbers fit no curve)
+            widget.setVisible(kind != FIT_NUMBERS)
+        if kind == FIT_NUMBERS:
+            self.fit_targets_label.setText(tr(NUMBERS_LINE))
+        elif kind == FIT_WINDOW:
             self.fit_targets_label.setText(trf(WINDOW_LINE, setup=self._window_text))
         elif kind == FIT_ORIENTATION:
             self.fit_targets_label.setText(trf(ORIENTATION_LINE, setup=self._orientation_text))
@@ -559,6 +572,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
 
     def _show_try(self, text: str, level: str) -> None:
         self.fit_try_label.setText(text)
+        self.fit_try_label.setVisible(bool(text))
         self.fit_try_label.setProperty("gimapRole", {"ok": "success", "warning": "warning"}.get(level, "muted"))
         self.fit_try_label.style().unpolish(self.fit_try_label)
         self.fit_try_label.style().polish(self.fit_try_label)

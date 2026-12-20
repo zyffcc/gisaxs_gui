@@ -27,6 +27,7 @@ class SeriesFitView:
         self.series_fit_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.series_fit_table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.series_fit_table.verticalHeader().hide()
+        self.series_fit_table.setTextElideMode(Qt.ElideMiddle)  # frame names differ at their end
         self.series_fit_table.setMinimumHeight(140)
         self.series_fit_table.setMaximumHeight(220)
         enable_table_copy(self.series_fit_table)

@@ -20,7 +20,8 @@ the end of this version before you update.
   overlapping peaks and an amorphous halo in one q window; Scherrer sizes with the broadening of the beam footprint
   removed; size and strain or disorder from a series of orders (Williamson–Hall, paracrystal).
 - **GISAXS without a model**: film thickness or object height from the fringes of the vertical cut, the in-plane length
-  of the horizontal cut, and the critical angle and electron density from the Yoneda band; the reflections of an
+  of the horizontal cut, and the critical angle and electron density from the Yoneda band, for one frame or every frame
+  of a series (Batch Export); the reflections of an
   ordered film (lamellae, cylinders, BCC or FCC spheres) drawn where refraction and the reflected wave put them.
 - **Fitting of GISAXS and SAXS curves**: Predict parameters gives a starting fit (about five times faster than in
   0.1.0, and the same answer on every run), then Refine and Search; uncertainties with a report, links and
@@ -807,6 +808,8 @@ the end of this version before you update.
   rejects unknown angle units and uses transformed NeXus header beam centres.
 - Save Project restores the Sputter form and references its result folder; older projects clear that workspace.
 - Fitting keeps physical **Fit a Folder of Curves…** separate from the experimental **1D Predict — Fit Many Curves…** entry; the manual explains which workflow to use.
+- The Fit step's *Options* no longer repeats the 1D Predict window as a button: **Tools ▸ 1D Predict — Fit Many Curves…** opens it.
+- A **Vertical cylinder** card in Model says that a horizontal cut does not show the cylinders' height and where to fit it: the vertical cut, with **Analyze ▸ Send Both Cuts to Fitting** or **Fitting ▸ Fit Several Curves Together…**.
 - 1D Predict writes `AI_Fitting_Output/v5_<date>_<time>_<µs>/` in the user data folder, independent of the launch folder.
   Sputter, 1D Predict, AI assistant and command-line reports identify the GIMaP release.
 - Added a macOS portable builder and checks for Windows x64, macOS Apple Silicon and Intel; release assets state the tested systems.
@@ -973,8 +976,9 @@ the end of this version before you update.
   cut (a film with correlated interfaces, a layer of objects of one height), one value with the film's critical angle
   and a range without it; the in-plane length 2π/q* of the horizontal cut, read as Run Automatic Analysis reads it; and
   the exit angle of the Yoneda band, read as the critical angle and the electron density when αi was measured on the
-  frame from the specular reflection or the sample horizon. **Plots** shows the fringes and the line through them;
-  **Save…** writes `<stem>_model_free.csv` with its record. *Physics and Methods* 8.8.
+  frame from the specular reflection or the sample horizon; a brightest diffuse row at or below the sample horizon is
+  said to be there, with the step to check αi and the beam centre. **Plots** shows the fringes and the line through
+  them; **Save…** writes `<stem>_model_free.csv` with its record. *Physics and Methods* 8.8.
 - **Lattice of an ordered film (GISAXS).** **Lattice** in the image toolbar draws where the reflections of an ordered
   film appear: lamellae parallel to or standing on the substrate, cylinders lying or standing, spheres in BCC (110) or
   FCC (111) orientation. From the first spacing d₁ (and a contraction normal to the substrate) it places each spot and
@@ -1346,6 +1350,21 @@ the end of this version before you update.
   an unreadable frame apart from a cut still running or a failed settings change. While a new file is read, the old
   plots are hidden.
 - Save an original detector frame directly from the image with **Save ▾ ▸ Convert original frame…**.
+- **Batch Export ▸ Numbers without a model (GISAXS).** The thickness or height d⊥ from the fringes of the vertical
+  cut (a range without the film's αc), the in-plane length 2π/q* and the Yoneda band's exit angle of every frame,
+  each on its own cuts, in `<batch>_gisaxs_numbers.csv` with a trend plot, the frames in Series ▸ Results: batch
+  fitting, and a summary per frame in the batch record. No model and no network: a growing film's d⊥(t) in seconds.
+  The table has the same columns in every batch, and its header gives αi with where it came from. A frame whose
+  brightest diffuse row lies below the sample horizon is marked *Check geometry*: αi or the beam centre is likely off, and
+  the header, the README and the end of the batch say in how many frames. User Manual 5.7, Physics and Methods 8.8.
+- **Batch Export ▸ Settings gives αi and its source.** An αi nobody typed is shown with where it came from: the
+  instrument profile, the file, or measured on the frame. User Manual 5.7.
+- **Fit Peaks in a Window names the strongest peak.** Each area is also given in % of the largest in the window,
+  the strongest peak is in bold, and the saved table has an `area (% of largest)` column. User Manual 5.4.
+- **After Clear, a typed αi waits to be kept.** Clear starts another data set, often another sample, and the αi
+  typed for the last one was used for the next frames without a word. It now stands as **Entered before Clear ·
+  Keep** beside the field and in the Geometry step until you press Enter in αi or click Keep (or type another), and
+  an export meanwhile records `incidence_entered_before_clear`. User Manual 4.1.
 
 ### NeXus / HDF5 files
 

@@ -64,7 +64,7 @@ GISAXS_CUTS_ZH = {
     "Use rows": "应用行范围",
     "Last row must be at least the first row.": "结束行不能小于起始行。",
     "Horizontal cut, rows {first}–{last}": "水平切线，第 {first}–{last} 行",
-    "Vertical cut": "竖直切线",
+    "Vertical cut": "垂直切线",
     "Manual I(qy)": "手动 I(qy)",
     "Manual I(qz)": "手动 I(qz)",
     "Series I(qy)": "序列 I(qy)",

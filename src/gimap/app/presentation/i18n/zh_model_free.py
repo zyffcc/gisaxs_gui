@@ -118,25 +118,25 @@ MODEL_FREE_ZH = {
     # GISAXS: the cuts of the frame (application/gisaxs_model_free.py, domain/film_fringes.py)
     "Without a model: the cuts of the GISAXS frame": "不依赖模型的结果：GISAXS 帧的切线",
     "{file} · αi = {incidence}° · vertical cut over columns {columns} · horizontal cut over rows {rows}":
-        "{file} · αi = {incidence}° · 竖直切线取第 {columns} 列 · 水平切线取第 {rows} 行",
-    "Vertical cut and its fringes": "竖直切线及其条纹",
+        "{file} · αi = {incidence}° · 垂直切线取第 {columns} 列 · 水平切线取第 {rows} 行",
+    "Vertical cut and its fringes": "垂直切线及其条纹",
     "Fringes: k′z against order": "条纹：k′z 对级次",
     "Horizontal cut: I against |qy|": "水平切线：I 对 |qy|",
     "The vertical cut with its fringes, the straight line through them, the horizontal cut with q*":
-        "竖直切线及其条纹、穿过条纹的直线、标出 q* 的水平切线",
+        "垂直切线及其条纹、穿过条纹的直线、标出 q* 的水平切线",
     "Maxima": "极大",
     "Minima": "极小",
     "Thickness or height d⊥": "厚度或高度 d⊥",
     "In-plane length 2π/q*": "面内长度 2π/q*",
     "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°) at αc = {critical}°":
-        "{d} nm，来自竖直切线上的 {fringes} 个条纹（αf = {low}–{high}°），按 αc = {critical}° 计算",
+        "{d} nm，来自垂直切线上的 {fringes} 个条纹（αf = {low}–{high}°），按 αc = {critical}° 计算",
     "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°) at αc = {critical}°; {shift} nm less "
     "for an αc 0.01° higher":
-        "{d} nm，来自竖直切线上的 {fringes} 个条纹（αf = {low}–{high}°），按 αc = {critical}° 计算；αc 每高 0.01°，"
+        "{d} nm，来自垂直切线上的 {fringes} 个条纹（αf = {low}–{high}°），按 αc = {critical}° 计算；αc 每高 0.01°，"
         "减小 {shift} nm",
-    "{lower}–{upper} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°): between αc = {critical}° "
-    "and 0 for the film":
-        "{lower}–{upper} nm，来自竖直切线上的 {fringes} 个条纹（αf = {low}–{high}°）：薄膜的 αc 在 {critical}° 与 0 之间",
+    "{lower} to {upper} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°), for the film's αc from "
+    "{critical}° to 0":
+        "{lower} 至 {upper} nm，来自垂直切线上的 {fringes} 个条纹（αf = {low}–{high}°），对应薄膜的 αc 从 {critical}° 到 0",
     "Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥ (αi fixed, so the period holds d⊥ "
     "once). A film whose interfaces are correlated and a layer of objects of one height both give such fringes. "
     "αc = {critical}°; the Fourier transform of the fringes gives {fourier} nm. The ± comes from the fringe positions "
@@ -152,7 +152,7 @@ MODEL_FREE_ZH = {
     "the largest critical angle of common films at this wavelength": "此波长下常见薄膜的最大临界角",
     "none: {reason}": "无：{reason}",
     "the exit angles need αi": "出射角需要 αi",
-    "the vertical cut has no points": "竖直切线没有数据点",
+    "the vertical cut has no points": "垂直切线没有数据点",
     "{d} nm at the maximum of the horizontal cut (|qy| = {q} Å⁻¹)": "{d} nm，在水平切线的极大处（|qy| = {q} Å⁻¹）",
     "{d} nm at a broad peak of the horizontal cut (|qy| = {q} Å⁻¹)": "{d} nm，在水平切线的宽峰处（|qy| = {q} Å⁻¹）",
     "{d} nm at a shoulder of the horizontal cut (|qy| = {q} Å⁻¹), no resolved peak":
@@ -200,9 +200,9 @@ MODEL_FREE_ZH = {
     "For one value, give the film's critical angle: Mask & corrections ▸ Corrections ▸ Refraction in the film, αc.":
         "要得到单一数值，请给出薄膜的临界角：掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc。",
     "Move or widen the vertical cut (Cuts) so that it reaches higher exit angles.":
-        "移动或加宽竖直切线（切线），使它达到更高的出射角。",
+        "移动或加宽垂直切线（切线），使它达到更高的出射角。",
     "Fit the vertical cut in Fitting: Analyze ▸ Send Both Cuts to Fitting.":
-        "在拟合中拟合竖直切线：分析 ▸ 把两条切线都发送到拟合。",
+        "在拟合中拟合垂直切线：分析 ▸ 把两条切线都发送到拟合。",
     "Enter αi in the command bar.": "请在命令栏中填写 αi。",
     "Send to Fitting fits particles and the distance between them.": "发送到拟合后可拟合颗粒及其间距。",
     "To read it as the critical angle and the electron density, measure αi on the frame: Geometry ▸ Measure from "
@@ -210,13 +210,37 @@ MODEL_FREE_ZH = {
         "要把它读作临界角和电子密度，请在当前帧上测量 αi：几何 ▸ 从当前帧测量。",
     "Check αi and the beam centre (Geometry).": "请检查 αi 和光束中心（几何）。",
     "{points} points of the vertical cut above αf = {low}°, at least 20 needed":
-        "竖直切线在 αf = {low}° 以上只有 {points} 个点，至少需要 20 个",
-    "no evenly spaced fringes along the vertical cut above αf = {low}°": "竖直切线在 αf = {low}° 以上没有等间距的条纹",
+        "垂直切线在 αf = {low}° 以上只有 {points} 个点，至少需要 20 个",
+    "no evenly spaced fringes along the vertical cut above αf = {low}°": "垂直切线在 αf = {low}° 以上没有等间距的条纹",
     "fewer than three fringes along the vertical cut above αf = {low}° ({extrema} maxima and minima, at least 3 of "
     "each needed)":
-        "竖直切线在 αf = {low}° 以上的条纹少于三个（共 {extrema} 个极大和极小，各需至少 3 个）",
+        "垂直切线在 αf = {low}° 以上的条纹少于三个（共 {extrema} 个极大和极小，各需至少 3 个）",
     "the oscillations of the vertical cut above αf = {low}° are not evenly spaced in k′z":
-        "竖直切线在 αf = {low}° 以上的振荡在 k′z 上不等间距",
+        "垂直切线在 αf = {low}° 以上的振荡在 k′z 上不等间距",
+    # Batch Export ▸ Numbers without a model (every frame of a GISAXS series)
+    ("GISAXS: in every frame the thickness or height d⊥ from the fringes of the vertical cut, the in-plane length "
+     "2π/q* of the horizontal cut and the Yoneda band, as Results gives them for the frame on screen"):
+        "GISAXS：对每一帧给出由垂直切线的条纹得到的厚度或高度 d⊥、水平切线的面内长度 2π/q* 和 Yoneda 带，与结果页对当前帧给出的相同",
+    ("Each frame on its own cuts: the thickness or height d⊥ from the fringes of the vertical cut (a range without "
+     "the film's αc), the in-plane length 2π/q* of the horizontal cut and the exit angle of the Yoneda band; no model"):
+        "每帧用它自己的切线：由垂直切线的条纹得到厚度或高度 d⊥（未设定薄膜的 αc 时为一个范围）、水平切线的面内长度 2π/q* 和"
+        " Yoneda 带的出射角；不用模型",
+    "no fringes along the vertical cut in {count} (a result: no layer of one thickness)":
+        "{count} 帧的垂直切线上没有条纹（这是结果：没有单一厚度的层）",
+    ("the brightest diffuse row below the sample horizon in {count}: check αi and the beam centre (Geometry), then "
+     "export again"):
+        "{count} 帧最亮的漫散射行在样品地平线以下：请检查 αi 和光束中心（几何），再重新导出",
+    ("numbers without a model: d⊥ in {d_perp} of {frames} frames, 2π/q* in {in_plane}, the Yoneda band in "
+     "{yoneda} — the note column says why a number is missing"):
+        "不依赖模型的数值：{frames} 帧中 {d_perp} 帧有 d⊥，{in_plane} 帧有 2π/q*，{yoneda} 帧有 Yoneda 带——缺少的原因见 note 列",
+    "numbers without a model: d⊥, 2π/q* and the Yoneda band in all {frames} frames":
+        "不依赖模型的数值：全部 {frames} 帧都有 d⊥、2π/q* 和 Yoneda 带",
+    "No vertical cut for this frame.": "这一帧没有垂直切线。",
+    "No numbers": "没有数值",
+    "not a GISAXS frame: the numbers without a model are of the GISAXS cuts":
+        "不是 GISAXS 帧：不依赖模型的数值来自 GISAXS 的切线",
+    "at αf = {angle}°, at or below the sample horizon: αi or the beam centre is likely off":
+        "在 αf = {angle}°，位于样品地平线上或地平线以下：αi 或光束中心很可能有偏差",
 }
 
 __all__ = ["MODEL_FREE_ZH"]

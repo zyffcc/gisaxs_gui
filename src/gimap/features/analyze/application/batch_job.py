@@ -33,7 +33,8 @@ from ..domain import GISAXS, Curve, SeriesCorrection
 from .export_record import detector_title
 from .batch_export import BALANCED, FAST, FOLDERS, GENTLE, SPEEDS, BatchChoices, chosen_curves, export_frame
 from .batch_geometry import FolderCalibration
-from .batch_fit import FIT_MODEL, FIT_ORIENTATION, FIT_PEAKS, FIT_WINDOW, peak_inputs
+from .batch_fit import FIT_MODEL, FIT_NUMBERS, FIT_ORIENTATION, FIT_PEAKS, FIT_WINDOW, peak_inputs
+from .batch_gisaxs_numbers import numbers_row
 from .batch_orientation import OrientationSetup, frame_orientation
 from .geometry_checks import geometry_checks
 from .models import AnalysisRequest, FrameAnalysis
@@ -175,6 +176,9 @@ class FrameOutcome:
     orientation: Optional[dict] = None
     """The orientation of the frame's ring: its row, the points of its pole figure and whether the frame was
     divided by its exposure or a monitor (``batch_orientation.frame_orientation``)."""
+    gisaxs_numbers: Optional[dict] = None
+    """The numbers without a model of the frame's cuts: its row, its summary and its vertical cut
+    (``batch_gisaxs_numbers.numbers_row``)."""
     metadata: dict = field(default_factory=dict)
     series_info: dict = field(default_factory=dict)
     seconds: float = 0.0
@@ -318,6 +322,8 @@ def run_frame_job(tools: FrameTools, job: FrameJob) -> FrameOutcome:
         outcome.window_saturated = saturated_bins(analysis, job.window_curve)
     elif choices.fit == FIT_ORIENTATION and job.orientation is not None:
         outcome.orientation = frame_orientation(analysis, job.orientation, outcome.label)
+    elif choices.fit == FIT_NUMBERS:
+        outcome.gisaxs_numbers = numbers_row(analysis, outcome.label)
     if job.live_key:
         try:
             x, intensity, x_label = series_row(analysis, job.live_key)

@@ -170,7 +170,7 @@ SERIES_MAP_ZH = {
     "Series cut (held for every frame)": "序列的切线（每一帧都用它）",
     "the cut of the series": "序列的切线",
     "cut of the series": "序列的切线",
-    "Vertical cut I(qz) over columns {columns} (the cut of the series).": "竖直切线 I(qz)：第 {columns} 列（序列的切线）。",
+    "Vertical cut I(qz) over columns {columns} (the cut of the series).": "垂直切线 I(qz)：第 {columns} 列（序列的切线）。",
 
     # -- what Build Map would stack (analyze/presentation/series_texts.py, bindings/series.py) ----------------------
     "{frames} frames in {groups} sums of {n}: Build Map stacks one curve per sum.":

@@ -167,7 +167,7 @@ def test_the_dialog_draws_the_lines_and_fills_the_column(page, tmp_path: Path, m
     dialog.save_table()
     text = target.read_text(encoding="utf-8")
     assert "# peak 1: cubic (100), q - q_hkl = " in text
-    assert text.splitlines()[[line.startswith("#") for line in text.splitlines()].index(False)].count(",") == 14
+    assert text.splitlines()[[line.startswith("#") for line in text.splitlines()].index(False)].count(",") == 15
     record = json.loads(target.with_suffix(".json").read_text(encoding="utf-8"))
     assert record["reflections"]["peaks"][0]["hkl"] == "100"
 

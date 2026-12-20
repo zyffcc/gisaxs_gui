@@ -141,4 +141,7 @@ FIT_MODEL_ZH = {
     "Flagged: {values}": "已标记：{values}",
     "{flagged} of the fitted frames are flagged: a value the curve does not determine, or the beam tail at an edge of "
     "its range.": "拟合的帧中有 {flagged} 帧被标记：有曲线无法确定的值，或束尾停在范围边界。",
+    "Height: a horizontal cut does not show it. To fit it, fit the vertical cut as well: Analyze ▸ Send Both Cuts to "
+    "Fitting, or Fitting ▸ Fit Several Curves Together….":
+        "高度：水平切线看不到它。要拟合高度，请把垂直切线一起拟合：分析 ▸ 把两条切线都发送到拟合，或 拟合 ▸ 多条曲线联合拟合…。",
 }

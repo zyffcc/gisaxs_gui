@@ -117,11 +117,6 @@ def build_fit_step(owner, page: QWidget, layout) -> None:
     owner.budget_spin.setToolTip("How many model evaluations a fit may use (automatic: by the method and free parameters)")
     budget.addWidget(owner.budget_spin, 1)
     options.add_layout(budget)
-    owner.batch_button = QPushButton("1D Predict Batch Window…", options)
-    owner.batch_button.setObjectName("fitManyCurves")
-    owner.batch_button.setToolTip("1D Predict: a list of curve files fitted one after another, with their results. "
-                                  "To fit every curve of a folder with this model, use Fit Every Curve in This Folder…")
-    options.add_widget(owner.batch_button)
     layout.addWidget(options)
 
 

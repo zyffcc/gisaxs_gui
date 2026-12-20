@@ -96,12 +96,7 @@ class FittingViewBinding(QObject):
         self._initialized = False
 
     def initialize(self) -> None:
-        """Connect the 1D Predict button of Single analysis (once the workspace is built)."""
-        if self._initialized:
-            return
-        page = self._fit_page()
-        if page is not None:
-            page.batchRequested.connect(self.open_ai_fitting_workspace)
+        """The feature has started (once the workspace is built); 1D Predict opens from the Tools menu."""
         self._initialized = True
 
     def _fit_page(self):

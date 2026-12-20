@@ -161,7 +161,7 @@ ANALYZE_RUNTIME_ZH = {
     "No curves yet: the frame needs a geometry (step 2)": "还没有曲线：这一帧需要几何（第 2 步）",
     "I(χ): no ring selected": "I(χ)：没有选中环",
     "Horizontal cut I(qy)": "水平切线 I(qy)",
-    "Vertical cut I(qz)": "竖直切线 I(qz)",
+    "Vertical cut I(qz)": "垂直切线 I(qz)",
     "q box I(q)": "q 框 I(q)",
     "q box I(2θ)": "q 框 I(2θ)",
     "In-plane sector I(q)": "面内扇区 I(q)",

@@ -114,7 +114,7 @@ Save Model…、Save Data and Fit…、Save Plot…、In-situ Series ▸ Start /
   预测之后自动换成 Refine。Predict 下面只多一行 Particles（`single_predict.PARTICLES`：The particles in Model /
   Spheres and upright cylinders (1–2) / Any particles (1–3)；Model 里没有颗粒时按第二项）。Predict 只有一条路径，
   没有“解的得出方式”选项。进度条与 Stop：精修 / 范围搜索保留目前最好的值，停止 Predict 不产生新结果。
-  折叠的 *Options* 只有 Evaluations at most (Refine, Search) 和 1D Predict Batch Window…。
+  折叠的 *Options* 只有 Evaluations at most (Refine, Search)。
 - **Results**（`views/fit_results_view.py`，`single/result_actions.py`）：自上而下——质量（预测之后：几个解、最可能的已在
   Model，Refine 给出质量和误差）；下一步按钮 Refine These Values（预测之后）、Fit Again（同一方法、用 Model 现在的值）、
   Fit Every Curve in This Folder…；Fit details… 浮窗里是边界与强相关（只列前两对，其余悬停），预测之后是 Model 中那个解的
@@ -236,7 +236,7 @@ Save Model…、Save Data and Fit…、Save Plot…、In-situ Series ▸ Start /
   fit1d 的 `fit1d_qz` 保留为 `cut_qz`。
 - 单条曲线的网络建议在 Fit 步骤里（Predict parameters），它的解进 Results 的 Other solutions 表（p 列为概率），Model 中
   解的精修值及区间、χ²ᵣ 所依据的点数与提示写在 Fit details…（`single/predict.posterior_lines`、`single/predict_texts.py`）。
-- `Fit ▸ Options ▸ 1D Predict Batch Window…`（菜单 Tools ▸ 1D Predict — Fit Many Curves…，Fitting 菜单里同名的一项也是它）打开 1D Predict 窗口：
+- 菜单 Tools ▸ 1D Predict — Fit Many Curves…（Fitting 菜单里同名的一项也是它）打开 1D Predict 窗口：
   Add curves…（若干曲线文件）、Use current cut、Parameters…（组成、q 单位与两半、q_z、σ）、Fit curve、Cancel、
   Open results。每次运行写到 GIMaP 用户数据文件夹下的 `AI_Fitting_Output/v5_<日期>_<时间>_<微秒>/`。
   - **q 的单位**：文件头写明单位的文件按写明的单位读（Analyze 的 `_fit_input.dat` 首行 `(q in 1/A)`、
@@ -352,7 +352,7 @@ Save Model…、Save Data and Fit…、Save Plot…、In-situ Series ▸ Start /
       边界说明在拟合详情中；固定值不变；
 - [ ] Results 选中一个值 → Fix → Fit Again：该值固定参与下一次拟合；Fit Every Curve in This Folder… 打开 In-situ series
       并列出同一文件夹的同类文件；
-      Options ▸ 1D Predict Batch Window… 打开 1D Predict 窗口，概率与提示在 Stage 列的提示里；
+      Tools ▸ 1D Predict — Fit Many Curves… 打开 1D Predict 窗口，概率与提示在 Stage 列的提示里；
 - [ ] Predict parameters 的三种 Particles 都能运行；解进 Other solutions 并带 p，Fit details… 写出后验区间与标记；
       Model 里的角度为 0 时按有效界面，填了 αi、αf、λ 时按切线的 q_z；
 - [ ] Halves of the cut 的四个选项（Mean of both halves / Both halves on |q| / q > 0 half / q < 0 half）切换后，

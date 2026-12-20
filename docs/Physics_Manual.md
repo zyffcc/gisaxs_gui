@@ -3409,7 +3409,10 @@ when the window starts at 2 α_c. The row gives the range and asks for the film'
 On synthetic cuts — fringes of visibility 0.3–0.6 under the Fresnel transmission function and a q⁻³ decay, Poisson
 counts, λ = 1 Å, α_i = 0.30°, α_c = 0.15°, 0.0035° a row — films of 20, 50 and 120 nm come out within 2 % and three
 standard errors with 2 × 10⁴ counts at the first row, and within three standard errors with 500–2000 counts; without α_c the
-range holds the thickness. A detector frame of the same model (0.4° incidence, 4.2 m), reduced as Analyze reduces it
+range, with the errors of its ends, holds the thickness. The band that sets α_c,hi lies slightly below α_c
+(absorption), so d⊥ can lie just under the lower end (by up to 0.2 % in these cuts, within its error), and further when the brightest band is that of a substrate with a smaller α_c than the film's: then give the film's α_c; and without
+the refraction correction the extrema are not evenly spaced in k′_z, so the errors of the two ends are several times
+the error of one value. A detector frame of the same model (0.4° incidence, 4.2 m), reduced as Analyze reduces it
 and with α_c set under **Refraction in the film**, gives 40.0 and 200.0 nm within 0.5 %. Without fringes, with fewer than three periods (4 nm), fewer than four rows a period
 (500 nm) or fringes washed out by a resolution of 0.02° (120 nm) the row gives no value. Spheres of one radius give
 the height 2R (20.0 nm for R = 10 nm with a 5 % spread); a 20 % spread of radii moves the minima, and the error widens
@@ -3435,17 +3438,20 @@ row gives
 
 with r_e = 2.818 × 10⁻⁵ Å and σ_α the half row combined with the error of α_i. An α_i measured from the band itself
 assumed an α_c and cannot give it back, and a typed α_i is not checked on the frame: the row then gives the exit angle
-and asks for the measurement. A band found at or below the sample horizon (α_Y ≤ 0) cannot be one: the row is
-marked for checking αi and the beam centre. Absorption moves the maximum of the band slightly below α_c and the angular resolution
+and asks for the measurement. A brightest row at or below the sample horizon (α_Y ≤ 0) cannot be a Yoneda band where α_i and
+the beam centre place the horizon: one of them is likely off, and the row says so and asks to check them. Absorption moves the maximum of the band slightly below α_c and the angular resolution
 slightly above, so α_c is called apparent. Example (invented): α_Y = 0.180° at λ = 1 Å gives ρ_e = 1.10 e⁻/Å³.
 With a second band (section 6.7) the row gives its exit angle too, and with α_i measured on the frame its α_c and ρ_e
 by (8.9), with the same σ_α: a film and its substrate.
 
 **Save…** writes the rows as `<stem>_model_free.csv` with the record of each (window, extrema, both ends of a range,
-the line) and the analysis record beside it.
+the line) and the analysis record beside it. Batch Export ▸ **Numbers without a model** applies the same rules to
+every frame of a series, each on its own cuts, one row per frame; a band at or below the horizon gives no exit angle
+there, and the note says why.
 
 Implementation: `src/gimap/features/analyze/domain/film_fringes.py`,
-`src/gimap/features/analyze/application/gisaxs_model_free.py`, `src/gimap/shared/cut_spacing.py`
+`src/gimap/features/analyze/application/gisaxs_model_free.py`, `src/gimap/shared/cut_spacing.py`,
+`src/gimap/features/analyze/application/batch_gisaxs_numbers.py`
 
 ### 8.9 Lattice of an ordered film
 

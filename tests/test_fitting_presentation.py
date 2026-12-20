@@ -217,7 +217,7 @@ def test_1d_predict_fits_the_points_single_analysis_shows(tmp_path):
     assert q.size and np.all(q > 0) and np.all((q >= 0.2) & (q <= 0.8))
     assert not np.any(np.isclose(q, left_out))
 
-    page.batch_button.click()  # the 1D Predict button of the page opens the dialog on this curve
+    window.menus.open_ai_fitting_workspace()  # Tools ▸ 1D Predict — Fit Many Curves… opens it on this curve
     dialog = binding._workflow_v5_dialog
     assert dialog is not None and dialog.isVisible() and dialog.current_curve == binding._current_ai_curve_arrays
     dialog.close()

@@ -16,7 +16,8 @@ from PyQt5.QtWidgets import QFileDialog, QTableWidgetItem
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.numbers import format_number
 
-from ...application import FIT_NONE, FrameFitPreview
+from ...application import FIT_NONE, FIT_NUMBERS, FrameFitPreview
+from ...application.batch_gisaxs_numbers import found_numbers, numbers_state
 from ...application.fit_trend import is_change, peak_name, trend_keys, trend_values
 from ...domain import GISAXS, GIWAXS
 from ..batch_texts import model_value_text, spacing_text
@@ -28,6 +29,10 @@ TABLE_FILTER = "CSV (*.csv)"
 RENDER_EVERY_MS = 250
 """While a batch runs the table is redrawn at most this often, and never more than a fifth of the time (``_render_wait``)."""
 
+NUMBERS_SUMMARY = "{state}: {done}/{total} frames · {found} with numbers · {empty} without · {failed} failed"
+NUMBERS_CHECK = ("{count} to check: the brightest diffuse row lies below the sample horizon, so αi or the beam centre "
+                 "is likely off (Geometry)")
+"""Batch Export ▸ Numbers without a model: nothing is fitted; a frame has numbers or has none (``found_numbers``)."""
 CHANGE_NOTE = "Δd/d₀ against frame {frame}, the first fitted (d₀ = {d0} Å)."
 CHANGE_BARS = "Bars: 1σ of the fitted centres, d₀'s included; a change smaller than its bar is not resolved."
 ERROR_NOTE = "Bars: 1σ of the fit."
@@ -169,6 +174,7 @@ class SeriesFitResultsMixin:
         columns = ["frame", "state", *[column for column in columns if column != "frame"]]
         labels = {"frame": tr("Frame"), "state": tr("State"), "halves": tr("Halves"), "points": tr("Points"),
                   "model": tr("Model"), "probability": tr("Probability"), "note": tr("Note")}
+        numbers = run.choices.fit == FIT_NUMBERS  # (the numbers without a model fit nothing)
         painted = self._series_fit_painted
         kept = painted[1] if painted is not None and painted[0] == columns else []
         keys = [_row_key(entry) for entry in entries]
@@ -183,7 +189,8 @@ class SeriesFitResultsMixin:
                     if row < len(kept) and kept[row] == keys[row]:
                         continue  # drawn already, unchanged (a long batch adds rows; it does not redraw them all)
                     for index, column in enumerate(columns):
-                        value = tr("Fitted" if entry.ok else "Failed") if column == "state" else entry.values.get(column, "")
+                        done = numbers_state(entry.values) if numbers else "Fitted"
+                        value = tr(done if entry.ok else "Failed") if column == "state" else entry.values.get(column, "")
                         if column == "halves":
                             value = tr({"mean": "Mean of both halves", "positive": "q > 0 half", "negative": "q < 0 half"}.get(value, value))
                         elif column == "note":
@@ -211,9 +218,16 @@ class SeriesFitResultsMixin:
         self._series_fit_painted = (columns, keys)
         fitted = sum(entry.ok for entry in entries)
         state = tr("Stopped" if run.stopped else "Complete" if self._series_fit_finished else "Running")
-        self.series_fit_summary.setText(trf("{state}: {done}/{total} frames · {fitted} fitted · {failed} failed",
-                                           state=state, done=len(entries), total=run.requested, fitted=fitted,
-                                           failed=len(entries) - fitted))
+        if numbers:
+            found = sum(entry.ok and found_numbers(entry.values) for entry in entries)
+            check = sum(bool(entry.values.get("below_horizon")) for entry in entries)
+            self.series_fit_summary.setText(trf(NUMBERS_SUMMARY, state=state, done=len(entries), total=run.requested,
+                                               found=found, empty=fitted - found, failed=len(entries) - fitted)
+                                           + ("\n" + trf(NUMBERS_CHECK, count=check) if check else ""))
+        else:
+            self.series_fit_summary.setText(trf("{state}: {done}/{total} frames · {fitted} fitted · {failed} failed",
+                                               state=state, done=len(entries), total=run.requested, fitted=fitted,
+                                               failed=len(entries) - fitted))
         if self._series_fit_follow and wanted >= 0:
             table.scrollToItem(table.item(wanted, 0))
         self._series_fit_parameters(columns)
@@ -261,6 +275,19 @@ class SeriesFitResultsMixin:
     def _series_fit_draw_curves(self, entry, previews) -> None:
         plot = self.series_fit_plot
         plot.set_title(entry.label)
+        run = self._series_fit_run
+        numbers = run is not None and run.choices.fit == FIT_NUMBERS
+        self.series_fit_tabs.setTabText(0, tr("Vertical cut" if numbers else "Fit curve"))
+        if numbers:  # the vertical cut d⊥ was read from
+            plot.set_curves([(tr("Vertical cut"), curve.x, curve.observed) for curve in previews],
+                            markers=[True] * len(previews))
+            plot.plot.setLabel("bottom", "αf (°)")
+            plot.plot.setLabel("left", tr("Intensity"))
+            note = tr(entry.note) if entry.note else ""
+            if not previews:
+                plot.set_empty_text(note or tr("No vertical cut for this frame."))
+            self.series_fit_note.setText(note)
+            return
         curves, markers = [], []
         for curve in previews:
             if curve.observed.size == curve.x.size:
@@ -449,7 +476,9 @@ class SeriesFitResultsMixin:
 
     def _series_fit_language(self) -> None:
         self.series_fit_results.setTitle(tr("Results: batch fitting"))
-        self.series_fit_tabs.setTabText(0, tr("Fit curve"))
+        run = self._series_fit_run
+        self.series_fit_tabs.setTabText(0, tr("Vertical cut" if run is not None and run.choices.fit == FIT_NUMBERS
+                                              else "Fit curve"))
         self.series_fit_tabs.setTabText(1, tr("Parameter trend"))
         self._series_fit_painted = None  # every cell in the new language
         self._series_fit_render()

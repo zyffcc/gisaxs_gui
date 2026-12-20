@@ -53,6 +53,10 @@ STRUCTURE_HINT = ("Turn on S(q) when the particles are dense or the curve shows 
                   "dilute sample leave it off.")
 """Beside S(q) (its tooltip). A new particle starts without S(q): with it, a curve of dilute particles gets a false
 interference peak; Predict parameters decides with and without S(q) by itself."""
+UPRIGHT_HEIGHT = ("Height: a horizontal cut does not show it. To fit it, fit the vertical cut as well: "
+                  "Analyze ▸ Send Both Cuts to Fitting, or Fitting ▸ Fit Several Curves Together….")
+"""Under a Vertical cylinder card without a given height, where the parameters are only R and σR/R (grazing
+incidence: a curve measured in transmission has no vertical cut)."""
 DROPPED = "Links or constraints that no longer hold were removed: {items}"
 SIZES_TIP = ("Choose the size distribution for this population. The parameter labels give its location and width. "
              "Results also show the mean radius and relative spread by number and by intensity.")
@@ -252,6 +256,7 @@ class FitModelEditor(QWidget):
                 widget.setParent(None)
                 widget.deleteLater()
         self._rows = {}
+        self._height_notes = ()
         self._shape = self._structure(self.model)
         for index, component in enumerate(self.model.components):
             self._layout.addWidget(self._component_card(index, component))
@@ -345,6 +350,14 @@ class FitModelEditor(QWidget):
         top.addWidget(remove)
         layout.addLayout(top)
         layout.addLayout(self._grid(card, component.keys(), index))
+        if component.family == "vertical_cylinder" and not component.heights:
+            note = QLabel(tr(UPRIGHT_HEIGHT), card)
+            note.setObjectName(f"fitUprightHeight_{index}")
+            note.setWordWrap(True)
+            note.setProperty("gimapRole", "muted")
+            note.setVisible(self.grazing_shown)
+            layout.addWidget(note)
+            self._height_notes = (*self._height_notes, note)
         laws = {key: label for key, label in SIZE_LAWS.items()
                 if key not in ("lognormal", "number_gauss") or key == component.law}
         layout.addLayout(self._choice(card, "Sizes", f"fitSizes_{index}", laws, component.law, index, "law",
@@ -401,11 +414,15 @@ class FitModelEditor(QWidget):
     """Spheres in grazing incidence is shown (not for an I(q) measured in transmission whose model holds no angles
     and no substrate: ``set_grazing_shown``)."""
     _grazing = None
+    _height_notes: tuple = ()
+    """The lines under Vertical cylinder cards on where their height comes from (``UPRIGHT_HEIGHT``)."""
 
     def set_grazing_shown(self, on: bool) -> None:
         self.grazing_shown = bool(on)
         if self._grazing is not None:
             self._grazing.setVisible(self.grazing_shown)
+        for note in self._height_notes:
+            note.setVisible(self.grazing_shown)
 
     def _grazing_card(self) -> QFrame:
         card, layout = self._card("fitGrazing")

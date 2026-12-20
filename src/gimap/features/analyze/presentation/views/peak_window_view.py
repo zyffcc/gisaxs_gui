@@ -12,6 +12,7 @@ from src.gimap.app.presentation.i18n import DATA_VALUES
 
 PEAK_COLUMNS = ("Peak", "q (Å⁻¹)", "d (Å)", "FWHM (Å⁻¹)", "Area", "L (nm)", "Reflection", "Note")
 REFLECTION_COLUMN = PEAK_COLUMNS.index("Reflection")
+AREA_COLUMN = PEAK_COLUMNS.index("Area")
 """Shown while the Phases window shows phases (``peak_window_reflections``)."""
 PEAK_SHAPES = (("Pseudo-Voigt", "pseudo_voigt"), ("Gaussian", "gaussian"), ("Lorentzian", "lorentzian"))
 HALO_CHOICES = (("None", "none"), ("Broad Gaussian", "gaussian"), ("Measured amorphous curve", "reference"))

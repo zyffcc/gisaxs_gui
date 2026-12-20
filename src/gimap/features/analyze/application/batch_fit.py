@@ -56,6 +56,8 @@ FIT_NONE, FIT_PEAKS, FIT_MODEL, FIT_WINDOW = "none", "peaks", "model", "window"
 FIT_ORIENTATION = "orientation"
 """The ring of Analyze's I(χ) window in every GIWAXS frame: Hermans f, rDoC and the pole model
 (``batch_orientation``)."""
+FIT_NUMBERS = "gisaxs_numbers"
+"""The numbers without a model of every GISAXS frame's cuts: d⊥, 2π/q*, the Yoneda band (``batch_gisaxs_numbers``)."""
 """No fit; a peak per ring region; the particle model; the peaks (and halo) of Curves ▸ Fit Peaks in a Window."""
 FIT_MARGIN = 1.0
 """The fit window is the region's q window widened by this many times its width on each side."""
@@ -419,9 +421,12 @@ class FitTable:
         title = {FIT_PEAKS: "peaks of the ring regions fitted in every frame",
                  FIT_WINDOW: "the peaks (and the amorphous halo) of one q window fitted in every frame",
                  FIT_ORIENTATION: "the orientation of the I(chi) ring in every frame (Hermans f, rDoC, pole model)",
+                 FIT_NUMBERS: "the numbers without a model of the GISAXS cuts of every frame (d_perp, 2pi/q*, "
+                              "Yoneda band)",
                  }.get(
             self.kind, "a particle model fitted to the horizontal cut of every frame")
-        lines = [f"GIMaP Analyze batch fit ({SOFTWARE}): {title}", *comments]
+        what = "batch" if self.kind == FIT_NUMBERS else "batch fit"  # (the numbers without a model fit nothing)
+        lines = [f"GIMaP Analyze {what} ({SOFTWARE}): {title}", *comments]
         body = [[row.get(column, "") for column in columns] for row in self.rows]
         lead = []  # (column, its cell in each row, its line in the header): after the frame's name
         if self.numbers and all(number is not None for number in self.numbers):
@@ -461,7 +466,7 @@ class FitTable:
 
 
 __all__ = [
-    "FIT_MARGIN", "FIT_MODEL", "FIT_NONE", "FIT_ORIENTATION", "FIT_PEAKS", "FIT_WINDOW", "FitStarts", "FitTable", "HALVES_WORDS",
+    "FIT_MARGIN", "FIT_MODEL", "FIT_NONE", "FIT_NUMBERS", "FIT_ORIENTATION", "FIT_PEAKS", "FIT_WINDOW", "FitStarts", "FitTable", "HALVES_WORDS",
     "MODEL_COMPONENTS", "NO_CURVE", "NO_FITTER", "NO_INTENSITY", "NO_SOLUTION", "NUMBER_COLUMN", "PeakInput", "PeakTarget",
     "START_FIRST",
     "START_FRESH",

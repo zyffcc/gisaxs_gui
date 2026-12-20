@@ -20,7 +20,8 @@ from src.gimap.shared.fit_names import interval_text
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.signed_cut import MISSING_HALF
 
-from ..application import FIT_ORIENTATION, FIT_WINDOW, NO_INTENSITY
+from ..application import FIT_NUMBERS, FIT_ORIENTATION, FIT_WINDOW, NO_INTENSITY
+from ..application.batch_gisaxs_numbers import numbers_end_text_values
 from ..application.batch_preview import component_intervals
 from .texts import message_text
 
@@ -204,6 +205,28 @@ def _orientation_end_text(frames) -> str:
                frames=len(frames), why=_joined(said))
 
 
+NUMBERS_END = ("numbers without a model: d⊥ in {d_perp} of {frames} frames, 2π/q* in {in_plane}, the Yoneda band in "
+               "{yoneda} — the note column says why a number is missing")
+NUMBERS_ALL = "numbers without a model: d⊥, 2π/q* and the Yoneda band in all {frames} frames"
+NUMBERS_NO_FRINGES = "no fringes along the vertical cut in {count} (a result: no layer of one thickness)"
+NUMBERS_BELOW = ("the brightest diffuse row below the sample horizon in {count}: check αi and the beam centre "
+                 "(Geometry), then export again")
+
+
+def _numbers_end_text(frames) -> str:
+    """The numbers without a model of a batch in one sentence: in how many frames each was determined."""
+    values = numbers_end_text_values(frames)
+    whole = values["frames"]
+    if values["d_perp"] == values["in_plane"] == values["yoneda"] == whole:
+        return trf(NUMBERS_ALL, frames=whole)
+    parts = [trf(NUMBERS_END, **values)]
+    if values["no_fringes"]:
+        parts.append(trf(NUMBERS_NO_FRINGES, count=values["no_fringes"]))
+    if values["below"]:
+        parts.append(trf(NUMBERS_BELOW, count=values["below"]))
+    return "; ".join(parts)
+
+
 def fit_end_text(run) -> str:
     """The model fits of a batch in one sentence — “model fit: 2 of 3 frames fitted — No points on the q > 0
     half” — or ``""`` for a batch without a model fit. Several reasons: each with its number of frames. Under
@@ -216,6 +239,8 @@ def fit_end_text(run) -> str:
         return _window_end_text(frames)
     if getattr(getattr(run, "choices", None), "fit", "") == FIT_ORIENTATION:
         return _orientation_end_text(frames)
+    if getattr(getattr(run, "choices", None), "fit", "") == FIT_NUMBERS:
+        return _numbers_end_text(frames)
     reasons = Counter(str(frame.get("reason") or "") for frame in frames if frame.get("state") != "ok")
     values = dict(fitted=len(frames) - sum(reasons.values()), frames=len(frames))
     said = []

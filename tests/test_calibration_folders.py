@@ -1,5 +1,5 @@
 """A calibration file is used for the folders it was confirmed for; elsewhere it is offered in one click. An αi set
-by hand stays on a new folder and is marked there until it is kept or replaced."""
+by hand stays on a new folder, and after Clear, and is marked there until it is kept or replaced."""
 
 import json
 
@@ -76,3 +76,37 @@ def test_a_calibration_file_is_confirmed_once_per_folder_and_alpha_i_is_marked_u
     assert "αi from another folder" not in page.step_rail.detail("geometry")
     page.show_frame(0)  # both folders now: no question, no mark
     assert _analysis(page).resolution.profile is not None and page.incidence_note_label.isHidden()
+
+
+def test_after_clear_a_typed_alpha_i_is_marked_until_kept(folders, tmp_path):
+    """Clear starts another data set, often another sample: the αi typed for the last one is not used silently."""
+    page, _profiles, first, _second, calibration = folders
+    page.choose_mode("transmission")
+    page.add_paths([first])
+    _analysis(page, geometry=False)
+    assert page.load_poni(str(calibration))
+    _analysis(page)
+    page.incidence_spin.setValue(0.3)
+    _settle(page, lambda: page.view_model.state.analysis.geometry.incidence_deg == pytest.approx(.3))
+    assert page.incidence_note_label.isHidden()
+
+    page.clear_files()
+    page.add_paths([first])  # the next data set (here the same folder)
+    shown = _analysis(page)
+    assert shown.geometry.incidence_deg == pytest.approx(.3)  # kept, but marked
+    assert not page.incidence_note_label.isHidden() and "Entered before Clear" in page.incidence_note_label.text()
+    assert "entered before Clear" in page.incidence_spin.toolTip()
+    assert "αi entered before Clear" in page.step_rail.detail("geometry")
+    written = page.view_model.export(tmp_path / "out")
+    record = json.loads(next(path for path in written if path.name.endswith("_analysis.json")).read_text(encoding="utf-8"))
+    assert record["incidence_entered_before_clear"] is True
+
+    page.keep_incidence_for_folder()
+    assert page.incidence_note_label.isHidden() and not page.view_model.export_notes
+    assert "before Clear" not in page.step_rail.detail("geometry")
+    page.clear_files()
+    page.add_paths([first])
+    _analysis(page)
+    page.incidence_spin.setValue(0.25)  # a new value for the new data set: nothing to keep
+    _settle(page, lambda: page.view_model.state.analysis.geometry.incidence_deg == pytest.approx(.25))
+    assert page.incidence_note_label.isHidden()

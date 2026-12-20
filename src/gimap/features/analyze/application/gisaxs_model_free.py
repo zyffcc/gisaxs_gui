@@ -30,6 +30,7 @@ from ....shared.refraction_notes import assumed_critical
 from ..domain import GISAXS
 from ..domain.film_fringes import FEW_FRINGES, IRREGULAR, NO_FRINGES, TOO_FEW_POINTS, Fringes, film_fringes
 from ..domain.gisaxs import exit_angle_deg_at_row
+from .incidence_record import nominal_incidence
 from .model_free import CHECK, NONE, OK, PARTIAL, Row, row_text
 
 ELECTRON_RADIUS_A = 2.8179403262e-5
@@ -44,8 +45,8 @@ YONEDA = "Yoneda band"
 THICKNESS_VALUE = ("{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°) at αc = {critical}°; "
                    "{shift} nm less for an αc 0.01° higher")
 THICKNESS_PLAIN = "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°) at αc = {critical}°"
-THICKNESS_RANGE = ("{lower}–{upper} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°): between "
-                   "αc = {critical}° and 0 for the film")
+THICKNESS_RANGE = ("{lower} to {upper} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°), for "
+                   "the film's αc from {critical}° to 0")
 THICKNESS_TIP = ("Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥ (αi fixed, so the period "
                  "holds d⊥ once). A film whose interfaces are correlated and a layer of objects of one height both give "
                  "such fringes. αc = {critical}°; the Fourier transform of the fringes gives {fourier} nm. The ± comes "
@@ -79,6 +80,7 @@ CRITICAL_TIP = ("The Yoneda band lies where the exit angle equals the critical a
                 "resolution slightly above. "
                 "αi = {incidence}° was measured on the frame from the specular reflection or the sample horizon.")
 EXIT_VALUE = "at αf = {angle}° (exit angle)"
+BELOW_VALUE = "at αf = {angle}°, at or below the sample horizon: αi or the beam centre is likely off"
 EXIT_TWO = "at αf = {angle}° (exit angle), the brighter of two bands; the other at αf = {other}°"
 CRITICAL_TWO = ("αc = {critical}° (apparent), electron density {rho} e⁻/Å³ at the brighter of two Yoneda bands; "
                 "αc = {other}°, {rho_other} e⁻/Å³ at the other: a film and its substrate")
@@ -218,6 +220,20 @@ def measured_incidence(analysis) -> Optional[dict]:
     return {"deg": incidence, "error_deg": float(error), "features": list(used)}
 
 
+def incidence_source(analysis) -> str:
+    """Where the αi in use came from, in a few words (English: the record and the table are data)."""
+    if analysis.incidence_preview:
+        return "not known (0° previewed)"
+    if measured_incidence(analysis) is not None:
+        return "measured on the frame"
+    if getattr(analysis, "resolution", None) is None:
+        return ""
+    nominal, source = nominal_incidence(analysis)
+    if nominal is not None and abs(float(nominal) - float(analysis.geometry.incidence_deg)) > 1e-6:
+        return "from the frame"  # (Run Analysis applied what it measured, e.g. from the Yoneda band)
+    return {"entered": "entered by hand", "profile": "instrument profile", "missing": "not known"}.get(source, source)
+
+
 def _yoneda(analysis, estimate) -> tuple[Row, dict]:
     geometry = analysis.geometry
     if analysis.incidence_preview:
@@ -234,7 +250,7 @@ def _yoneda(analysis, estimate) -> tuple[Row, dict]:
         record.update(second_band_row=float(estimate.other_row), second_band_alpha_f_deg=float(other))
     incidence = f"{geometry.incidence_deg:.4g}"
     if angle <= 0:  # no band below the horizon: the geometry is off, and the row is no critical angle
-        return Row("yoneda", YONEDA, CHECK, EXIT_VALUE, {"angle": _n(angle, pixel)}, BELOW_HORIZON_TIP,
+        return Row("yoneda", YONEDA, CHECK, BELOW_VALUE, {"angle": _n(angle, pixel)}, BELOW_HORIZON_TIP,
                    {"incidence": incidence}, NEXT_BAND), record
     measured = measured_incidence(analysis)
     if measured is None:
@@ -301,7 +317,8 @@ def gisaxs_model_free_report(analysis) -> Optional[GisaxsModelFreeReport]:
     inputs = {"wavelength_A": wavelength, "incidence_deg": float(geometry.incidence_deg),
               "incidence_missing": bool(analysis.incidence_preview),
               "film_critical_angle_deg": critical or None,
-              "incidence_measured_on_frame": measured_incidence(analysis) is not None}
+              "incidence_measured_on_frame": measured_incidence(analysis) is not None,
+              "incidence_source": incidence_source(analysis)}
     rows = (_thickness_row(fringes, why, from_band), _in_plane_row(found), yoneda_row)
     return GisaxsModelFreeReport(rows, source, fringes, found, yoneda, plot_vertical, plot_horizontal, inputs)
 
@@ -319,5 +336,5 @@ def write_gisaxs_model_free(report: GisaxsModelFreeReport, path: Path, header: O
     return path
 
 
-__all__ = ["GisaxsModelFreeReport", "exit_angles", "gisaxs_model_free_report", "measured_incidence",
+__all__ = ["GisaxsModelFreeReport", "exit_angles", "gisaxs_model_free_report", "incidence_source", "measured_incidence",
            "write_gisaxs_model_free"]

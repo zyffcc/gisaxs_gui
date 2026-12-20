@@ -102,7 +102,6 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
               HistoryMixin, UncertaintyMixin, PosteriorCheckMixin, TailRangesMixin, BackgroundSignMixin):
     curveOpened = pyqtSignal(str)
     """The file of the curve now on the page (In-situ series takes its set-up from it)."""
-    batchRequested = pyqtSignal()
     importCurvesRequested = pyqtSignal(object)
     """Preview selected files and explicitly choose their column layout for batch fitting."""
     seriesRequested = pyqtSignal(str, str)
@@ -168,7 +167,6 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         self.show_ranges_check.toggled.connect(self.model_editor.set_show_ranges)
         self.model_editor.edited.connect(self._model_edited)
         self.model_editor.message.connect(lambda text, level: self._status(text, level))
-        self.batch_button.clicked.connect(self.batchRequested)
         for keys, slot in (("Ctrl+Z", self.undo), ("Ctrl+Shift+Z", self.redo), ("Ctrl+Y", self.redo),
                            ("Ctrl+Return", self.run_fit)):  # File ▸ Open Data opens a curve while Fitting is shown
             shortcut = QShortcut(QKeySequence(keys), self)

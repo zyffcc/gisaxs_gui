@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 
 from src.gimap.features.analyze.application.peak_window import (
-    AmorphousCurve, WindowCurve, WindowSetup, find_seeds, fit_peaks_in_window, read_amorphous_curve, table_rows,
+    TABLE_COLUMNS, AmorphousCurve, WindowCurve, WindowSetup, find_seeds, fit_peaks_in_window, read_amorphous_curve,
+    relative_areas, table_rows,
 )
 from src.gimap.features.analyze.domain.peak_fit import shape
 from src.gimap.features.analyze.domain.peak_window import (
@@ -116,7 +117,10 @@ def test_the_use_case_adds_d_sizes_and_a_record(tmp_path) -> None:
     assert "lower bound" in first.size_note
     record = result.record()
     assert record["crystallinity"]["Xc"] == pytest.approx(truth, abs=0.02) and record["setup"]["halo"] == "broad Gaussian"
-    assert len(table_rows(result)[0]) == 15
+    assert len(table_rows(result)[0]) == len(TABLE_COLUMNS) == 16
+    shares = relative_areas(result.rows)
+    assert max(shares) == pytest.approx(100.0) and all(0 < share <= 100 for share in shares)
+    assert [row[TABLE_COLUMNS.index("area (% of largest)")] for row in table_rows(result)] == pytest.approx(shares)
     with_width = fit_peaks_in_window(curve, WindowSetup(WINDOW, (1.50, 1.54), instrument_fwhm=0.005))
     assert not with_width.rows[0].size_lower_bound and with_width.rows[0].size_nm > first.size_nm
     path = tmp_path / "amorphous.csv"

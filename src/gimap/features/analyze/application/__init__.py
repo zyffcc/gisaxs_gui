@@ -76,6 +76,7 @@ from .models import (
 from .batch_fit import (
     FIT_MODEL,
     FIT_NONE,
+    FIT_NUMBERS,
     FIT_ORIENTATION,
     FIT_PEAKS,
     FIT_WINDOW,
@@ -283,6 +284,7 @@ __all__ = [
     "readme_text",
     "FIT_MODEL",
     "FIT_NONE",
+    "FIT_NUMBERS",
     "FIT_PEAKS",
     "FIT_ORIENTATION",
     "FIT_WINDOW",

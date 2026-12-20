@@ -12,7 +12,8 @@ it, ``shared.version.SOFTWARE``; the README says it too), ``started``, ``finishe
 ``not_started``, ``summary`` (``{requested, exported, failed, fits_failed, stopped, seconds, files}``), ``files``,
 ``cuts`` (one entry per frame), ``series_cut`` and ``series_cut_text`` (what was held for every frame),
 ``sums`` (frames summed into each frame, when any), ``sources``, ``earlier_export``,
-``settings_of_first_frame`` — and, as before, ``model_fit`` / ``window_fit`` / ``orientation_fit`` / ``fit_failed``, ``series_correction``, ``pictures``.
+``settings_of_first_frame`` — and, as before, ``model_fit`` / ``window_fit`` / ``orientation_fit`` / ``gisaxs_numbers`` /
+``fit_failed``, ``series_correction``, ``pictures``.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from .batch_export import BATCH_TITLE, FOLDERS, BatchChoices, CurveTables, outpu
 from .batch_fit import (
     FIT_MODEL,
     FIT_NONE,
+    FIT_NUMBERS,
     FIT_ORIENTATION,
     FIT_WINDOW,
     HALVES_WORDS,
@@ -43,6 +45,7 @@ from .batch_fit import (
     model_fit_record,
 )
 from .batch_folder import RECORD_FORMAT
+from .batch_gisaxs_numbers import numbers_record
 from .geometry_checks import check_record, conflict_lines
 
 FAILED_LISTED = 30
@@ -193,6 +196,14 @@ _MEANING = {
                        "fraction, FWHM and direction; NaN: not determined (the note says why); its header says when rDoC "
                        "of these frames cannot be compared",
     "orientation_curves": "per frame: chi (deg), the measured pole density N(chi) of the ring and the pole model",
+    "gisaxs_numbers": "the numbers without a model of the GISAXS cuts of every frame, one row per frame: alpha_i, the "
+                      "thickness or height d_perp from the fringes of the vertical cut (one value with the film's "
+                      "critical angle, a range d_perp low to d_perp high without it), the in-plane length 2pi/q* of the "
+                      "horizontal cut with its kind, and the exit angle of the Yoneda band (with alpha_i measured on "
+                      "the frame also the critical angle and the electron density); NaN: not determined, the note "
+                      "says why; its header says how to read each number",
+    "gisaxs_numbers_plot": "d_perp, 2pi/q* and the Yoneda band's exit angle against frame, with 1 sigma bars where "
+                           "they have them (a range of d_perp as a band)",
     "model_curves": "per frame: |q| in 1/nm (q in 1/A = q in 1/nm / 10), the points fitted, their sigma and the model",
     "model_fit": "the model fit of every frame (Predict parameters), one row per frame: the halves and points it was "
                  "fitted on, the most probable model ((S): with a paracrystal distance D), chi2 = the reduced chi2 "
@@ -319,6 +330,11 @@ def result_lines(run: BatchRun, names: Mapping[str, str]) -> list[str]:
     if unfitted:
         lines.append(f"{len(unfitted)} of {len(run.fit_frames)} frames were not fitted: their reasons are in the note "
                      f"column of {names['fit']}.")
+    below = sum(bool(frame.get("below_horizon")) for frame in run.fit_frames)
+    if below:  # (the numbers without a model: a Yoneda row below the horizon puts the geometry in doubt)
+        lines.append(f"CHECK: in {below} of {len(run.fit_frames)} frames the brightest diffuse row lies at or below the "
+                     f"sample horizon: alpha_i or the beam centre is likely off, so the exit angles and d_perp of those "
+                     f"frames are in doubt. Check them (Geometry > Measure from frame) and export again.")
     return lines
 
 
@@ -350,7 +366,7 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
     names = output_names(choices, batch=batch, frame="<frame>", curve="<curve>", fit_key=fit_key)
     chosen = [key for key in _KINDS if getattr(choices, key)]
     if choices.fit != FIT_NONE:
-        chosen += ["fit", "fit_plot"] + (["fit_curves"] if choices.fit_curves else [])
+        chosen += ["fit", "fit_plot"] + (["fit_curves"] if choices.writes_fit_curves else [])
     there = [key for key in chosen if written is None or key in written]
     missing = [key for key in chosen if key not in there]
     there.append("record")
@@ -364,6 +380,8 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
     elif choices.fit == FIT_ORIENTATION:
         meaning["fit_curves"] = meaning["orientation_curves"]
         meaning["fit"] = meaning["orientation_fit"]
+    elif choices.fit == FIT_NUMBERS:
+        meaning["fit"], meaning["fit_plot"] = meaning["gisaxs_numbers"], meaning["gisaxs_numbers_plot"]
     lines = [f"{BATCH_TITLE} - {batch}" + (f" - {started}" if started else ""), f"{frames} frames.",
              f"Written by {RELEASE}."]
     if run is not None:
@@ -470,6 +488,8 @@ def batch_record(run: BatchRun, files: Sequence[Path]) -> dict[str, Any]:
     if run.fit_frames:  # what every frame's model fit was made of, and the frames it failed on with the reason
         if choices.fit == FIT_MODEL:
             record["model_fit"] = model_fit_record(choices.fit_halves, run.fit_frames)
+        if choices.fit == FIT_NUMBERS:
+            record["gisaxs_numbers"] = numbers_record(run.fit_frames)
         record["fit_failed"] = [{"frame": frame["frame"], "why": frame["reason"]} for frame in unfitted]
     if run.replay_records:
         tables = {key: run.tables.reference_columns(key) for key in run.table_frames}

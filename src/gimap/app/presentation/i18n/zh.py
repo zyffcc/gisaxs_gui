@@ -205,7 +205,7 @@ ZH = {
     "qy > 0 half": "qy > 0 半边",
     "qy < 0 half": "qy < 0 半边",
     "Drag the yellow band on the image to move the horizontal cut, or click a column to move the vertical cut.":
-        "拖动图上的黄色带移动水平切线，或点击某一列移动竖直切线。",
+        "拖动图上的黄色带移动水平切线，或点击某一列移动垂直切线。",
     "GIWAXS cuts": "GIWAXS 切线",
     "In-plane ±": "面内 ±",
     "Out-of-plane ±": "面外 ±",
@@ -470,7 +470,7 @@ ZH = {
         "没有数据的像素在任何切线之前就被排除；下面的校正作用于整帧。",
     "The cuts need a geometry (step 2).": "切线需要几何（第 2 步）。",
     "GISAXS: the horizontal cut at the Yoneda band gives the in-plane structure, the vertical cut the out-of-plane one. Make left and right symmetric before averaging the halves.":
-        "GISAXS：Yoneda 带处的水平切线给出面内结构，竖直切线给出面外结构。先使左右对称，再对两半取平均。",
+        "GISAXS：Yoneda 带处的水平切线给出面内结构，垂直切线给出面外结构。先使左右对称，再对两半取平均。",
     # -- GIWAXS regions, cake, masks ---------------------------------------------------------
     "Cake": "展开图",
     "View as Figure…": "当前视图存为图片…",

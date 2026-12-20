@@ -26,6 +26,7 @@ from ..application.geometry_checks import conflict_lines
 from ..application import (
     FIT_MODEL,
     FIT_NONE,
+    FIT_NUMBERS,
     FIT_PEAKS,
     FIT_ORIENTATION,
     FIT_WINDOW,
@@ -73,6 +74,14 @@ from ..application.batch_orientation import (
     orientation_fit_curve,
     orientation_row,
 )
+from ..application.batch_gisaxs_numbers import (
+    NOT_GISAXS,
+    numbers_comments,
+    numbers_panels,
+    numbers_preview,
+    row_lines,
+)
+from ..application.gisaxs_model_free import gisaxs_model_free_report
 from ..application.batch_names import source_suffixes
 from ..application.series_monitor import job_request
 from ..application.peak_window import (
@@ -104,6 +113,8 @@ def _trend_panels(table: FitTable, kind: str) -> list:
             measured = [(name, frames, values, errors, (low[0][2], high[0][2]))]
         panels = [("Hermans f", measured + table.trend("f_iso")), ("rDoC", table.trend("rDoC", "rDoC err"))]
         return [panel for panel in panels if panel[1]]
+    if kind == FIT_NUMBERS:  # d⊥ (or its range), 2π/q* and the Yoneda band, with their 1σ
+        return numbers_panels(table)
     if kind in (FIT_PEAKS, FIT_WINDOW):  # with the errors of the fit as bars
         panels = [("Xc", table.trend("Xc", "Xc err"))] if kind == FIT_WINDOW else []
         panels += [(label, table.trend(suffix, error)) for label, suffix, error in (
@@ -323,6 +334,8 @@ class BatchModelMixin:
             return self._window_outcome(outcome, run)
         if choices.fit == FIT_ORIENTATION:
             return self._orientation_outcome(outcome, run)
+        if choices.fit == FIT_NUMBERS:
+            return self._numbers_outcome(outcome, run)
         if choices.fit == FIT_PEAKS:
             fits = fit_recorded_peaks(outcome, choices.fit_profile, run.starts)
             values = peak_row(label, fits)
@@ -423,6 +436,32 @@ class BatchModelMixin:
             written.append(self._export.writer.write_table(path, *orientation_fit_curve(label, found["points"])))
         return written
 
+    def _numbers_outcome(self, outcome: FrameOutcome, run: "BatchRun") -> list[Path]:
+        """The numbers without a model of one frame's cuts (found where the frame was reduced): its row and preview."""
+        found = outcome.gisaxs_numbers or {}
+        values = found.get("row") or {"frame": outcome.label, "note": NOT_GISAXS}
+        run.fit_table.add(values, outcome.number, outcome_ref(outcome))
+        preview = numbers_preview(outcome, values)
+        if found.get("rows"):  # Series ▸ Results says the frame's three rows in the language of the interface
+            preview = replace(preview, note="\n".join(row_lines(found["rows"], tr)))
+        self._remember_batch_preview(run, preview)
+        run.fit_frames.append(dict(found.get("summary") or {"frame": outcome.label, "state": "failed",
+                                                             "reason": NOT_GISAXS}))
+        run.fit_keys = run.fit_keys or ["gisaxs_numbers"]
+        said = []
+        for name, column, error in (("d⊥", "d_perp (nm)", "d_perp err"), ("2π/q*", "2pi/q* (nm)", "2pi/q* err")):
+            value = values.get(column)
+            if isinstance(value, float) and math.isfinite(value):
+                said.append(f"{name} {format_number(value, values.get(error))} nm")
+        low, high = values.get("d_perp low (nm)"), values.get("d_perp high (nm)")
+        if isinstance(low, float) and isinstance(high, float) and math.isfinite(low) and math.isfinite(high):
+            said.insert(0, f"d⊥ {format_number(low)}–{format_number(high)} nm")
+        angle = values.get("Yoneda alpha_f (deg)")
+        if isinstance(angle, float) and math.isfinite(angle):
+            said.append(f"Yoneda αf {format_number(angle, values.get('Yoneda alpha_f err'))}°")
+        run.last_fit = "; ".join(said) or str(values.get("note") or "")
+        return []
+
     def _remember_batch_preview(self, run, preview) -> None:
         with run.preview_lock:
             cache = run.preview_cache
@@ -464,6 +503,11 @@ class BatchModelMixin:
             if self.orientation_setup is None:
                 raise ValueError("Drag the purple band over I(q) onto a ring first: its I(χ) is fitted in every frame.")
             return frame_orientation(analysis, self.orientation_setup, "frame on screen")
+        if choices.fit == FIT_NUMBERS:
+            report = gisaxs_model_free_report(analysis)
+            if report is None:
+                raise ValueError(NOT_GISAXS)
+            return report
         if choices.fit == FIT_WINDOW:
             setup = self.peak_window_setup
             if setup is None:
@@ -515,6 +559,7 @@ class BatchModelMixin:
         halves = choices.fit_halves if is_gisaxs(run) else None
         if run.fit_table is not None and run.fit_table.rows:
             comments = window_comments(run.window_setup, choices.fit_start) if choices.fit == FIT_WINDOW else (
+                numbers_comments(run.fit_table.rows, run.fit_frames) if choices.fit == FIT_NUMBERS else None) or (
                 orientation_comments(run.orientation_setup, run.fit_table.rows,
                                      exposure_divided=all(frame.get("exposure_divided") for frame in run.fit_frames),
                                      corrections=next((frame["corrections"] for frame in run.fit_frames

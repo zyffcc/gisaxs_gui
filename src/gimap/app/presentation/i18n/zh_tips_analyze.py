@@ -38,8 +38,8 @@ TIPS_ANALYZE_ZH = {
     "The horizontal cut at the Yoneda band gives the in-plane structure, the vertical cut the out-of-plane one. "
     "Make left and right symmetric before averaging the halves. Drag the orange band on the image to move the "
     "horizontal cut (its edges change its height), or double-click a column to move the vertical cut.":
-        "Yoneda 带处的水平切线给出面内结构，竖直切线给出面外结构。先使左右对称，再对两半取平均。"
-        "拖动图上的橙色带移动水平切线（拖动边缘可改变高度），或双击某一列移动竖直切线。",
+        "Yoneda 带处的水平切线给出面内结构，垂直切线给出面外结构。先使左右对称，再对两半取平均。"
+        "拖动图上的橙色带移动水平切线（拖动边缘可改变高度），或双击某一列移动垂直切线。",
     "Every χ above the horizon; its bins and the q or 2θ axis: More cut settings.":
         "地平线以上所有 χ；分箱和 q 或 2θ 坐标在“更多切线设置”里。",
     # -- Export --------------------------------------------------------------------------------------------------------

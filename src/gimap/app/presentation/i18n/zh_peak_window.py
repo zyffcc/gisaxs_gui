@@ -246,4 +246,9 @@ PEAK_WINDOW_ZH = {
         "所显示物相（物相窗口）在 δ = max(3σ(q), FWHM/2) 之内最近的衍射，与“运行自动分析”的规则相同。"
         "?：待定；(+n)：δ 之内另有 n 个衍射。",
     "Matched by |q| only: check χ on the q map.": "只按 |q| 匹配：请在 q 图上核对 χ。",
+    # the strongest peak (peak_window_dialog.py)
+    ("The integrated intensity of each peak; in brackets, in % of the largest in the window. Intensities are as "
+     "reduced: the corrections of Mask & corrections change them."):
+        "每个峰的积分强度；括号内为占窗口中最大峰的百分比。强度按约化结果给出：掩膜与校正中的校正会改变它们。",
+    "The strongest peak in the window: the largest area.": "窗口中最强的峰：面积最大。",
 }

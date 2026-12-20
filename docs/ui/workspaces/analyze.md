@@ -166,7 +166,7 @@ Ask AI… 用同样的工具（GIWAXS 或 GISAXS 的结果选项随当前模式�
   短批次不开进程）；结果按帧顺序折叠（表格、从上一帧开始的拟合），工作进程意外退出时其余帧回到程序内逐帧处理。
   “every n frame”只取每 n 帧，长序列先快速看全貌（Lambda 9M 每帧约 1.7 s；序列行不计算 q 图）。
 - **整个序列一条切线**（`frames_model.series_cut`，默认开）：切线是自动的时候，热图、Batch Export、Send Series 和监视文件夹
-  自动导出的每一帧都用屏幕上这一帧的切线——GISAXS 为水平带的行和竖直切线的列，GIWAXS 为 I(χ) 的环窗口；相邻两行的
+  自动导出的每一帧都用屏幕上这一帧的切线——GISAXS 为水平带的行和垂直切线的列，GIWAXS 为 I(χ) 的环窗口；相邻两行的
   差别于是来自样品，而不是切在哪里。按钮下一句写明（“Cut of the series — horizontal cut: rows 202–206 for every frame”，
   行号是带覆盖的像素行，两端都含）；Open 用同一条切线打开该行的帧。Series ▸ Options ▸ Find the cut again in every frame
   （Batch Export 对话框里也有同一个勾选框）改为每帧重新找；自己设的切线本来就每帧相同（“cuts as set by you, the same for
@@ -347,7 +347,7 @@ Send to Fitting（命令栏和 Export 步骤的按钮都走 `bindings/fit_handov
 
 - `model_free_panel.ModelFreePanel` 在结果标签顶部，跟随每次约化（后台任务 `model-free`）：透射帧用
   `application/model_free.model_free_report`（R_g、Porod 指数、2π/q*、不变量；PM 6.12），GISAXS 帧用
-  `application/gisaxs_model_free.gisaxs_model_free_report`（竖直切线条纹给出的厚度或高度 `domain/film_fringes.py`；
+  `application/gisaxs_model_free.gisaxs_model_free_report`（垂直切线条纹给出的厚度或高度 `domain/film_fringes.py`；
   水平切线的面内长度 `shared/cut_spacing.py`，自动分析的 `in_plane_spacing` 用同一个函数；Yoneda 带，αi 在帧上由镜面
   反射或地平线测得时读作 αc 和电子密度；PM 8.8）。**Plots** 和 **Save…**（`<stem>_model_free.csv` 加 `.json`）按帧的类型换内容。
   一行的 `Row.action` 指向它的 **Next:** 所说的控件（`critical_angle`：厚度范围的下一步），面板把它画成链接，点击调用

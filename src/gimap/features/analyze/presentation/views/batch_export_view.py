@@ -292,8 +292,6 @@ class BatchExportView:
         body_layout.addWidget(self.halves_group)
         # fitting
         self.fit_group, fitting = self._group("Fitting (optional)", body)
-        choice = QHBoxLayout()
-        choice.setSpacing(18)
         self.fit_none_radio = QRadioButton("No fitting", self.fit_group)
         self.fit_peaks_radio = QRadioButton("Peaks of the ring regions", self.fit_group)
         self.fit_peaks_radio.setToolTip(
@@ -303,6 +301,11 @@ class BatchExportView:
         self.fit_model_radio.setToolTip(
             "GISAXS: Predict parameters on the curve for Fitting — the most probable particles (spheres and "
             "cylinders with size dispersity and a spacing D) and their probability"
+        )
+        self.fit_numbers_radio = QRadioButton("Numbers without a model", self.fit_group)
+        self.fit_numbers_radio.setToolTip(
+            "GISAXS: in every frame the thickness or height d⊥ from the fringes of the vertical cut, the in-plane "
+            "length 2π/q* of the horizontal cut and the Yoneda band, as Results gives them for the frame on screen"
         )
         self.fit_window_radio = QRadioButton("Peaks in a window", self.fit_group)
         self.fit_window_radio.setToolTip(
@@ -315,11 +318,16 @@ class BatchExportView:
             "relative crystallinity rDoC and the pole model, against frame"
         )
         self.fit_kind_group = QButtonGroup(self.fit_group)
-        for button in (self.fit_none_radio, self.fit_peaks_radio, self.fit_model_radio, self.fit_window_radio,
-                       self.fit_orientation_radio):
+        # Two rows: a GISAXS frame shows Numbers and the particle model, a GIWAXS frame the ring peaks and the
+        # orientation, in the same cells (the dialog hides the others).
+        choice = QGridLayout()
+        choice.setHorizontalSpacing(18)
+        for button, row, column in ((self.fit_none_radio, 0, 0), (self.fit_peaks_radio, 0, 1),
+                                    (self.fit_numbers_radio, 0, 1), (self.fit_window_radio, 1, 0),
+                                    (self.fit_model_radio, 1, 1), (self.fit_orientation_radio, 1, 1)):
             self.fit_kind_group.addButton(button)
-            choice.addWidget(button)
-        choice.addStretch(1)
+            choice.addWidget(button, row, column)
+        choice.setColumnStretch(2, 1)
         fitting.addLayout(choice, 0, 0, 1, 2)
         self.fit_details = QWidget(self.fit_group)
         details = QGridLayout(self.fit_details)
@@ -369,6 +377,7 @@ class BatchExportView:
         self.fit_try_label.setWordWrap(True)
         self.fit_try_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         details.addWidget(self.fit_try_label, 6, 1)
+        self.fit_try_label.hide()  # (until a try says something)
         self.fit_file_label = _file_label(self.fit_details)
         self.fit_file_label.setObjectName("batchFitFile")
         self.fit_file_label.setWordWrap(True)  # a sentence with two file names: on two lines when they are long

@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from src.gimap.features.analyze.application.gisaxs_model_free import (
+    BELOW_VALUE,
     CRITICAL_VALUE,
     EXIT_VALUE,
     NEXT_CRITICAL,
@@ -198,7 +199,7 @@ def test_the_critical_angle_of_the_band_needs_an_incidence_measured_without_it()
     assert report.yoneda["electron_density_e_per_A3"] == pytest.approx(density)
     below = next(row for row in gisaxs_model_free_report(_frame(measurement=from_specular, band=-0.05)).rows
                  if row.key == "yoneda")  # a band at or below the horizon: the geometry is off, no αc
-    assert below.mark == "check" and below.value == EXIT_VALUE
+    assert below.mark == "check" and below.value == BELOW_VALUE  # the text, not only its tooltip, says it is none
     assert below.next == "Check αi and the beam centre (Geometry)."
     from_band = dict(from_specular, used_estimators=["yoneda", "specular"])
     report = gisaxs_model_free_report(_frame(measurement=from_band, band=0.18))

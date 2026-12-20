@@ -39,6 +39,7 @@ from ..application.peak_window import (
     no_peak_note,
     read_amorphous_curve,
     refraction_values,
+    relative_areas,
     window_curves,
     with_saturation,
     XC_SATURATED,
@@ -50,7 +51,7 @@ from .peak_orders_text import orders_line
 from .peak_window_resolution import ResolutionMixin
 from .peak_window_reflections import COLUMN_TIP, draw_reflection_lines, reflection_tip, under_peak_note
 from .texts import curve_title, message_text
-from .views.peak_window_view import REFLECTION_COLUMN, PeakWindowView
+from .views.peak_window_view import AREA_COLUMN, REFLECTION_COLUMN, PeakWindowView
 
 PEAKS_NONE = "No peaks yet: Find Peaks, or click the plot."
 PEAKS_LIST = "{count} peaks at q = {values} Å⁻¹"
@@ -58,6 +59,9 @@ ONE_PEAK = "1 peak at q = {values} Å⁻¹"
 XC_VALUE = "Apparent crystallinity Xc = {value} ({meaning})"
 XC_NONE = "Xc not determined: {reason}"
 NO_HALO = "No halo: add one to get the apparent crystallinity."
+AREA_TIP = ("The integrated intensity of each peak; in brackets, in % of the largest in the window. Intensities are as "
+            "reduced: the corrections of Mask & corrections change them.")
+STRONGEST = "The strongest peak in the window: the largest area."
 DETAILS = "χ²ᵣ = {chi2} · {points} points · {source}"
 ETA = "η = {eta}"
 FOOTPRINT_REMOVED = ("Footprint removed: {length} mm lit at αi = {alpha}°; the FWHM in the table are the peaks' own, "
@@ -115,6 +119,13 @@ def _closed(page, dialog) -> None:
 def _rounded(value: float) -> str:
     """A size of a range, to the nanometre (two significant digits below 10 nm)."""
     return f"{value:.0f}" if value >= 10.0 else f"{value:.2g}"
+
+
+def _share_text(share) -> str:
+    """`` (34 %)`` of the largest area in the window; `` (<1 %)`` for a weak peak; nothing without a share."""
+    if share is None:
+        return ""
+    return " (<1 %)" if share < 1 else f" ({share:.0f} %)"
 
 
 def _with_error(value: float, error: float, *, compact: bool = False) -> str:
@@ -437,6 +448,10 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         result = self._result
         fit = result.fit
         reflected = result.reflections.get("peaks", [])
+        shares = relative_areas(result.rows)
+        strongest = max(range(len(shares)), key=lambda i: -1.0 if shares[i] is None else shares[i], default=None)
+        several = sum(share is not None for share in shares) >= 2  # (a lone peak is no "strongest")
+        strongest = strongest if several and strongest is not None and shares[strongest] is not None else None
         self.peak_table.setRowCount(len(result.rows))
         for index, row in enumerate(result.rows):
             if row.size_nm is None:
@@ -453,9 +468,15 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             note = "; ".join([*(message_text(part) for part in parts if part), *([hidden] if hidden else [])])
             cells = (str(row.number), _with_error(row.q, row.q_err, compact=True),
                      _with_error(row.d, row.d_err, compact=True), _with_error(row.fwhm, row.fwhm_err, compact=True),
-                     _with_error(row.area, row.area_err), size, reflection_cell(assigned), note)
+                     _with_error(row.area, row.area_err) + _share_text(shares[index] if several else None),
+                     size, reflection_cell(assigned), note)
             for column, text in enumerate(cells):
                 item = QTableWidgetItem(text)
+                if index == strongest and column in (0, AREA_COLUMN):
+                    font = item.font()
+                    font.setBold(True)
+                    item.setFont(font)
+                    item.setToolTip(tr(STRONGEST))
                 if column == 5 and (row.size_note or row.size_lower_bound or hidden):
                     said = [tr(LOWER_BOUND)] if row.size_lower_bound else []
                     item.setToolTip("\n".join(said + [message_text(part) for part in row.size_note.split("; ")
@@ -466,6 +487,9 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
                     item.setToolTip(note)
                 self.peak_table.setItem(index, column, item)
         self.peak_table.setColumnHidden(REFLECTION_COLUMN, not result.reflections)
+        area_header = self.peak_table.horizontalHeaderItem(AREA_COLUMN)
+        if area_header is not None:
+            area_header.setToolTip(tr(AREA_TIP))
         header = self.peak_table.horizontalHeaderItem(REFLECTION_COLUMN)
         if header is not None:
             header.setText(tr("Reflection"))

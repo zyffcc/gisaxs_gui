@@ -349,6 +349,7 @@ class AnalyzePage(
         self._update_center_control()  # no frame: "Beam centre", disabled
         self._cancel_roll_measurement()
         self._sync_sample_roll_widgets()
+        self.forget_kept_incidence()  # a typed αi waits to be kept for the next data set
         self._forget_incidence()  # nor the αi of the frame before
         self.fit_button.setEnabled(False)  # nothing to send to Fitting
         self._sync_fit_side()  # (nor a GIWAXS I(q) to say anything about)

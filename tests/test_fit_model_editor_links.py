@@ -232,3 +232,20 @@ def test_scrolling_through_rebuilt_model_controls_preserves_the_distribution():
     finally:
         page.dispose()
         page.close()
+
+
+def test_a_vertical_cylinder_card_says_where_its_height_comes_from():
+    from PyQt5.QtWidgets import QLabel
+
+    page = _page()
+    try:
+        page.set_model(FitModel((new_component("vertical_cylinder", radius=4.0),)))
+        note = page.model_editor.findChild(QLabel, "fitUprightHeight_0")
+        assert note is not None and "Send Both Cuts to Fitting" in note.text() and not note.isHidden()
+        page.model_editor.set_grazing_shown(False)  # a curve measured in transmission has no vertical cut
+        assert note.isHidden()
+        page.model_editor.set_grazing_shown(True)
+        page.set_model(FitModel((new_component("sphere", radius=4.0),)))
+        assert page.model_editor.findChild(QLabel, "fitUprightHeight_0") is None
+    finally:
+        page.dispose()

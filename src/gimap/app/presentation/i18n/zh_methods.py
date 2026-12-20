@@ -93,11 +93,11 @@ METHODS_ZH = {
     "A horizontal cut I(q_y) was taken at q_z = {low}–{high} Å⁻¹": "水平切线 I(q_y) 取在 q_z = {low}–{high} Å⁻¹",
     "A horizontal cut I(q_y) was taken through the Yoneda band at q_z = {low}–{high} Å⁻¹":
         "水平切线 I(q_y) 穿过 Yoneda 带，取在 q_z = {low}–{high} Å⁻¹",
-    "a vertical cut I(q_z) at q_y = {low}–{high} Å⁻¹": "竖直切线 I(q_z) 取在 q_y = {low}–{high} Å⁻¹",
+    "a vertical cut I(q_z) at q_y = {low}–{high} Å⁻¹": "垂直切线 I(q_z) 取在 q_y = {low}–{high} Å⁻¹",
     "{horizontal} and {vertical}, each point the mean of the valid pixels across the band.":
         "{horizontal}，{vertical}；每个点是条带内有效像素的平均。",
     "{cut}, each point the mean of the valid pixels across the band.": "{cut}；每个点是条带内有效像素的平均。",
-    "A vertical cut I(q_z) was taken at q_y = {low}–{high} Å⁻¹": "竖直切线 I(q_z) 取在 q_y = {low}–{high} Å⁻¹",
+    "A vertical cut I(q_z) was taken at q_y = {low}–{high} Å⁻¹": "垂直切线 I(q_z) 取在 q_y = {low}–{high} Å⁻¹",
     # normalisation
     "The intensities were divided by {items}.": "强度除以了{items}。",
     "the exposure time": "曝光时间",

@@ -68,4 +68,16 @@ FRAME_INCIDENCE_ZH = {
     "The typed αi is used, not the file names": "使用输入的 αi，而不是文件名中的角度",
     ("αi is no longer taken from the file names: take it again beside the αi field if these frames' names give "
      "it."): "αi 不再从文件名读取：如果这些帧的文件名给出 αi，请在 αi 栏旁重新选用。",
+    # Clear starts another data set: a typed αi waits to be kept (bindings/incidence.py).
+    "Entered before Clear": "清除前输入",
+    "αi {value}° was entered before Clear. Press Enter to keep it for these frames, or enter their αi.":
+        "αi {value}° 是在清除前输入的。按 Enter 为这些帧保留它，或输入它们的 αi。",
+    "αi entered before Clear: press Enter in αi to keep it": "αi 为清除前输入：在 αi 栏按 Enter 保留",
+    # Batch Export: the settings line says where an αi nobody typed came from
+    "αi {value}° ({source})": "αi {value}°（{source}）",
+    "αi not known (0° previewed)": "αi 未知（以 0° 预览）",
+    "measured on the frame": "在当前帧上测得",
+    "from the frame": "取自帧",
+    "the image header": "图像文件头",
+    "entered by hand": "手动输入",
 }

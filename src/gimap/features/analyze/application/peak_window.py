@@ -481,7 +481,9 @@ def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Option
 
 
 TABLE_COLUMNS = ("peak", "q (1/A)", "q err (1/A)", "d (A)", "d err (A)", "FWHM (1/A)", "FWHM err (1/A)", "area",
-                 "area err", "area in window", "height", "L (nm)", "L err (nm)", "L is", "note")
+                 "area err", "area (% of largest)", "area in window", "height", "L (nm)", "L err (nm)", "L is", "note")
+RELATIVE_AREA = ("area (% of largest): each peak's area relative to the largest in the window, the strongest peak "
+                 "(100); intensities as reduced, so the corrections of Mask & corrections change them")
 
 
 def with_saturation(result: Optional["WindowResult"], bins, q) -> Optional["WindowResult"]:
@@ -509,13 +511,22 @@ def saturated_pixels(result: Optional["WindowResult"]) -> int:
     return sum(row.saturated for row in result.rows) if result is not None else 0
 
 
+def relative_areas(rows) -> list[Optional[float]]:
+    """Each peak's area in % of the largest (the strongest peak: 100); ``None`` for an area that is not a positive
+    number, and for all when none is."""
+    areas = [row.area if row.area is not None and math.isfinite(row.area) and row.area > 0 else None for row in rows]
+    largest = max((area for area in areas if area is not None), default=None)
+    return [None if area is None or largest is None else 100.0 * area / largest for area in areas]
+
+
 def table_rows(result: WindowResult) -> list[list[Any]]:
     """One row per peak (``TABLE_COLUMNS``); NaN or None: no value."""
     rows = []
-    for row in result.rows:
+    shares = relative_areas(result.rows)
+    for row, share in zip(result.rows, shares):
         kind = "" if row.size_nm is None else ("lower bound" if row.size_lower_bound else "value")
         rows.append([row.number, row.q, row.q_err, row.d, row.d_err, row.fwhm, row.fwhm_err, row.area, row.area_err,
-                     row.area_window, row.height, row.size_nm if row.size_nm is not None else math.nan,
+                     math.nan if share is None else share, row.area_window, row.height, row.size_nm if row.size_nm is not None else math.nan,
                      row.size_err_nm if row.size_err_nm is not None else math.nan, kind,
                      "; ".join(part for part in (row.note, row.size_note if row.size_nm is None else "") if part)])
     return rows
@@ -538,6 +549,7 @@ def table_comments(result: WindowResult) -> list[str]:
         "background; weighted least squares, errors scaled by sqrt(chi2_red) when it is above 1",
         f"chi2_red: {fit.chi2_red:.4g}",
         STATISTICAL,
+        RELATIVE_AREA,
         _scherrer_line(setup, result),
     ]
     if fit.chi2_red > SCATTERED_CHI2:
@@ -701,7 +713,8 @@ def window_fit_curve(label: str, result: WindowResult) -> tuple[list[str], list[
 
 
 __all__ = [
-    "AmorphousCurve", "HALO_MIN_FWHM", "HALO_WORDS", "NO_CURVES", "NO_WINDOW_CURVE", "PeakRow", "SHAPE_WORDS",
+    "AmorphousCurve", "HALO_MIN_FWHM", "HALO_WORDS", "NO_CURVES", "NO_WINDOW_CURVE", "PeakRow", "RELATIVE_AREA",
+    "SHAPE_WORDS", "relative_areas",
     "TABLE_COLUMNS", "WINDOW_KEY", "WindowCurve", "WindowResult", "WindowSetup", "XC_MEANING", "clean",
     "clean_start", "curve_named", "no_peak_note",
     "SCATTERED", "SCATTERED_CHI2", "SEED_MIN_BINS", "SEED_SEPARATION", "STATISTICAL", "default_window", "find_seeds", "fit_peaks_in_window", "read_amorphous_curve", "table_comments", "table_rows", "window_comments",

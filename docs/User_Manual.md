@@ -170,8 +170,9 @@ The source of these data describes the sample as Ag spheres with a radial paracr
 distance 53.6 nm (BornAgain's example *experiment_at_galaxi*).
 
 **1. Open the frame.** First clear what section 1.2 left in Analyze. Press **Clear** in the step Data
-(this also forgets the answers given there). Then right-click the αi field in the command bar ▸
-**Back to Profile αi** to drop the αi typed for the previous sample. Open the GISAXS example
+(this also forgets the answers given there). An αi typed for the previous sample then stands as **Entered before
+Clear · Keep** beside the field; right-click the αi field in the command bar ▸ **Back to Profile αi** to drop it.
+Open the GISAXS example
 (**Help ▸ Example Data ▸ GISAXS — Ag Nanoparticles (GALAXI)…**, section 1.1), or choose
 `galaxi_data.tif` with **File ▸ Open Data…** (`Ctrl+O`). Analyze shows `1043×981 px` (rows × columns).
 **Mask & corrections** leaves out `1.4 %` of the pixels: the gaps between the Pilatus modules and bad
@@ -933,15 +934,17 @@ or sending them to Fitting. Starting automatic analysis also accepts a valid ang
 An entered angle appears in orange and stays in use for the next files. When the next file lies in
 another folder, the angle is kept, but **From another folder · Keep** stands beside the field and the
 Geometry step says so until you press Enter in the field or click **Keep** (or enter this folder's angle);
-an export meanwhile records the folder the angle was entered for. When the header of a frame in the new
-folder gives another αi, a note says so once for that folder. If the grazing angle is unknown, the curves
+an export meanwhile records the folder the angle was entered for. After **Clear** in the step Data the
+angle is kept the same way for the next frames, marked **Entered before Clear · Keep** (an export records
+`incidence_entered_before_clear`), since the next data set is often another sample. When the header of a frame in
+the new folder gives another αi, a note says so once for that folder. If the grazing angle is unknown, the curves
 are a **preview at 0°**: **αi missing · 0° used** stands beside the field and in the Geometry step until you
 enter the logged angle and press Enter. An export records `incidence_preview`, each curve file's header
 says *PREVIEW: incidence unknown, 0 deg assumed*, and a warning stays on screen until you close it. Read
 q_z only after that. A zero entered explicitly or read from the image header has a known
 source and is shown as such. A project or settings file can supply its own angle. For other remembered profiles, a note on the first frame of the
 next session tells you when an entered angle has been restored. Right-click the field ▸
-**Back to Profile αi** to drop it; **Clear** in the step Data keeps it. The remembered value belongs to
+**Back to Profile αi** to drop it. The remembered value belongs to
 the instrument profile it was set with. If the first frame of the next session has another profile,
 or its detector has none yet, the value is not used. The field then shows the profile's αi, and a note
 offers the old value in one step (**Use 0.075°**). If the frame cannot supply αi, Run Automatic
@@ -2250,7 +2253,9 @@ semicrystalline polymer, a perovskite or another film with a broad amorphous hum
 
 ![Two overlapping peaks on a broad amorphous halo of a synthetic film, fitted in one window](manual_images/en/07f_peak_window.png)
 
-The table gives every peak's q, d = 2π/q, FWHM and area with their errors, and its Scherrer size L
+The table gives every peak's q, d = 2π/q, FWHM and area with their errors (the area also in % of the largest in
+the window; the strongest peak is in bold, and the saved table has the column `area (% of largest)`; intensities
+are as reduced, so the corrections of Mask & corrections change them), and its Scherrer size L
 (**Crystallite size (Scherrer)**: K = 0.9 by default, and the **Instrument FWHM** from a standard such as LaB₆).
 Without the instrument's FWHM every L is a lower bound, shown as "≥" (its tooltip says so). After **Use as
 Instrument Resolution** on a calibrant (section 5.5), **Instrument FWHM** fills itself from the calibrant's rings at
@@ -3189,7 +3194,8 @@ a frame fails. Stopping keeps the frames completed.
 **The dialog:**
 
 - Top: **Frames** (**Every** n-th listed frame), **Settings** (a summary, with **Load Settings…** /
-  **Save Settings…**), **Cuts** (the cut every frame gets, with the box **Find the cut again in every
+  **Save Settings…**; for GISAXS and GIWAXS it gives αi and, when nobody typed it, where it came from: the
+  instrument profile, the file, or measured on the frame), **Cuts** (the cut every frame gets, with the box **Find the cut again in every
   frame**, section 5.6), **Speed**.
 - Middle, four groups:
 
@@ -3199,7 +3205,7 @@ a frame fails. Stopping keeps the frames completed.
 | **Pictures** — PNG, TIFF, SVG or PDF | **Each frame: picture of the detector image**; **Each frame: picture of the q map**; **Colour scale**: each frame its own limits (1–99.7 %), or the limits on screen for every frame (comparable pictures) | `images/<frame>_detector.png`, `images/<frame>_qmap.png` |
 | **Converted detector frames** — TIFF, EDF, NumPy or HDF5 | **Each frame: the detector data in another format** (values as read: modules stitched, frames summed; in the type the file stores, with the gap codes and the pixels without data marked as the Format Converter writes them, section 9.1; pixels left out only by the hot-pixel test or a drawn mask keep their values) | `frames/<frame>.tif` |
 | **Curve for Fitting** (GISAXS) | **Halves of the cut**: **Mean of both halves**, **q > 0 half** or **q < 0 half** — what the model fit takes in every frame | (named in the curves for Fitting) |
-| **Fitting (optional)** | see below | `<name>_peak_fits.csv`, `<name>_model_fits.csv`, `<name>_window_fits.csv` or `<name>_orientation_fits.csv`, with a `.png` |
+| **Fitting (optional)** | see below | `<name>_peak_fits.csv`, `<name>_gisaxs_numbers.csv`, `<name>_model_fits.csv`, `<name>_window_fits.csv` or `<name>_orientation_fits.csv`, with a `.png` |
 
 - Bottom: **Save to** (**Browse…**; the first time `gimap_analysis/` next to the data, then the last
   folder used; **Next to the Data** goes back to the folder beside the files, and a folder used last for
@@ -3239,6 +3245,26 @@ scan, without `_m01`.
   **Peak shape** (Pseudo-Voigt, Gaussian, Lorentzian) on a straight background. One row per frame
   and peak: q, d, FWHM and area with errors, height, η, χ²ᵣ, and a note when a fit is not
   significant, too wide or has too few points.
+- **Numbers without a model** (GISAXS): the three numbers that the **Results** tab gives for the frame on screen
+  (section 5.4), for every frame on its own cuts, with no model and in well under a second per frame. One row per
+  frame, the same columns in every batch: `alpha_i (deg)`; with the film's critical angle set (**Mask & corrections ▸
+  Corrections ▸ Refraction in the film, αc**) `film ac (deg)` and the thickness or height `d_perp (nm)` with
+  `d_perp err` and `d_perp drop per +0.01 deg ac (nm)`; without it the range `d_perp low (nm)` to `d_perp high (nm)`,
+  each with its `err`, and `ac for d_perp low (deg)`; `fringes` (0: the cut shows none, a result); the in-plane length
+  `2pi/q* (nm)` with `2pi/q* err`, `q* (1/A)` and `2pi/q* kind` (a `maximum` has an error, a `broad_maximum` or
+  `shoulder` has none, an ordered film names its structure); the Yoneda band's `Yoneda alpha_f (deg)` with its error,
+  and with αi measured on the frame `Yoneda ac (deg)` and `electron density (e/A^3)` with theirs; and a note. A number
+  that was not determined is left empty (`nan` in a space-separated table) and the note says why; an `err` column is
+  1σ in the unit of the column before it. The header says how to read each number and gives αi with where it came
+  from and the film's αc. A brightest diffuse row at or below the sample horizon gives no Yoneda values: αi or the
+  beam centre is likely off, so the exit angles and d⊥ of that frame are in doubt; the header, the README and the end
+  of the batch say in how many frames (**CHECK**), and the Series tab marks them *Check geometry*. The trend plot shows d⊥
+  (without αc the two ends of the range, each with its bars), 2π/q* (without an error marked ≈ and drawn on an axis at
+  least ±5 % wide, so that the scatter of a broad peak does not look like a trend) and the Yoneda band against frame;
+  *Results: batch fitting* in the Series tab lists the frames (*Done*, *Check geometry*, or *No numbers* when none of the
+  three was found), gives the three rows of the frame picked and draws its vertical cut, and the end of the batch says
+  in how many frames each number was found and in how many the cut shows no fringes. **Try on This Frame** shows the
+  three rows.
 - **Particle model of the horizontal cut** (GISAXS): the half or the mean chosen in **Halves of the
   cut** fitted with **Predict parameters**, as in section 5.5 (**Model**: **Automatic (the network chooses the
   composition)** — one or two populations of spheres and upright cylinders, with or without a paracrystal — or
@@ -3953,7 +3979,10 @@ Contributions are intensities that add up to the model, not particle fractions. 
   everywhere (as in Analyze's results and in 1D Predict). The scale is the intensity of the particles at q = 0,
   where every form factor is 1.
   For upright cylinders with a height distribution, DA averages the scattering amplitude over heights as well as
-  radii. This changes the contrast of the structure peak in the horizontal cut.
+  radii. This changes the contrast of the structure peak in the horizontal cut. A horizontal cut does not show the
+  height of upright cylinders, so a **Vertical cylinder** card has R and σR/R only and says where the height comes
+  from: the vertical cut, fitted together with the horizontal one (**Analyze ▸ Send Both Cuts to Fitting** or
+  **Fitting ▸ Fit Several Curves Together…**, section 6.6).
 - Each value is one line: its name (the tooltip gives its name in links, such as `R_1`), the value, ± its error after a
   fit, **min** and **max** (with **Ranges**), **fit** and **=** (link). Two populations fit on one screen.
 - For **Refine** and **Search**, choose **Sizes** for each population. **Gaussian, by number** uses centre R and
@@ -4045,8 +4074,7 @@ find them.
   example **Refine**). A progress bar and **Stop** appear while it runs. **Refine** and **Search** continue from
   their own result while χ²ᵣ falls by more than 0.1 % (at most 5 more runs; the Run Log and the report give the
   number).
-- **Options** (folded): **Evaluations at most (Refine, Search)** (automatic by default) and **1D Predict Batch
-  Window…** (section 6.4).
+- **Options** (folded): **Evaluations at most (Refine, Search)** (automatic by default).
 
 **4. Results**
 
@@ -4218,8 +4246,8 @@ benchmarks. The scripts in `tools/benchmarks/` of a source checkout compare **Pr
 simulated cuts ([README](../tools/benchmarks/README.md)).
 
 - **For the curve open in Fitting**: the method **Predict parameters** of the Fit step (below).
-- **For a list of curve files**: **Tools ▸ 1D Predict — Fit Many Curves…** (or **1D Predict Batch Window…**
-  under *Options* in the Fit step) opens the 1D Predict window (further below). To fit every curve of a folder with
+- **For a list of curve files**: **Tools ▸ 1D Predict — Fit Many Curves…** opens the 1D Predict window (further
+  below). To fit every curve of a folder with
   your model, use the In-situ series instead (section 6.5); its **Predict each frame** runs Predict parameters on
   every frame.
 - Analyze's **Run Automatic Analysis** (section 5.5), Batch Export's **Particle model of the horizontal cut**
@@ -6307,7 +6335,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Analyze ▸ Series ▸ **Export ▸ Timeline as Table…** | `<series>_<curve>[_<halves>]_timeline.csv` | dialog in `gimap_analysis/` | `#` header lines and a `.json` (method, reference frame, jumps) |
 | Fitting ▸ In-situ series ▸ **Save ▸ Fits as NXcanSAS…** / **Results Database…** | `series_fits.h5` (points fitted and model of every fitted frame); `gimap_series.sqlite` (every frame's fit) | the folder of the curves; a database found there or up to two folders above | each entry holds the frame's record; the database the fit settings |
 | Analyze ▸ **Send to Fitting** | `<stem>_fit_input.dat` (q in Å⁻¹) and `<stem>_fit_input.json`. **Send Both Cuts to Fitting** also writes the vertical cut as `<stem>_fit_input_qz.dat` and `.json`. | The folder Export writes to (`gimap_analysis/` beside the data unless another was chosen), or the writable folder chosen for this session | JSON reduction record and `#` header lines (source, frame, sum, curve and observation) |
-| Analyze ▸ **Batch Export…** | Each curve has a `<batch>_<curve>_frames.csv` table (or `.txt`, `.dat`). Fitting adds `<batch>_peak_fits.csv`, `<batch>_model_fits.csv`, `<batch>_window_fits.csv` or `<batch>_orientation_fits.csv` and its trend plot of the same name (`.png`). Optional fitted curves go in `fits/<frame>_<peak, model, window or orientation>_fit.csv`. Other selected outputs use `curves/`, `nxcansas/`, `fit_input/`, `maps/`, `images/` and `frames/`. Frame names keep the zero-based index (`…_frame0003_sum3_…`). | Last batch folder, otherwise `gimap_analysis/` beside the data. The default subfolder uses the frames’ folder name, the filename for a single file, or `batch` for several folders. **Keep Both** creates a new subfolder. | `README.txt` and `<batch>_batch.json` list files written, each frame’s cut and reasons for failed frames. `README.txt` is written last: a folder that has it holds the whole batch. `curves/` also holds an `_analysis.json` per frame. |
+| Analyze ▸ **Batch Export…** | Each curve has a `<batch>_<curve>_frames.csv` table (or `.txt`, `.dat`). Fitting adds `<batch>_peak_fits.csv`, `<batch>_gisaxs_numbers.csv`, `<batch>_model_fits.csv`, `<batch>_window_fits.csv` or `<batch>_orientation_fits.csv` and its trend plot of the same name (`.png`). Optional fitted curves go in `fits/<frame>_<peak, model, window or orientation>_fit.csv`. Other selected outputs use `curves/`, `nxcansas/`, `fit_input/`, `maps/`, `images/` and `frames/`. Frame names keep the zero-based index (`…_frame0003_sum3_…`). | Last batch folder, otherwise `gimap_analysis/` beside the data. The default subfolder uses the frames’ folder name, the filename for a single file, or `batch` for several folders. **Keep Both** creates a new subfolder. | `README.txt` and `<batch>_batch.json` list files written, each frame’s cut and reasons for failed frames. `README.txt` is written last: a folder that has it holds the whole batch. `curves/` also holds an `_analysis.json` per frame. |
 | Analyze ▸ **Send Series to Fitting…** | `fit_input/<frame>_fit_input.dat`, `README.txt`, `<batch>_batch.json` | a folder of its own, `<name>_fitting/`, next to any Batch Export of the same data | `README.txt`, batch JSON |
 | Analyze ▸ **Export New Frames While Watching** | for each new frame, the curve files of Export (`<stem>_<curve>.csv`, `<stem>_fit_input.dat`, `<stem>_analysis.json`) | `gimap_analysis/` beside each frame. If it is read-only, choose a writable folder once per session. Cancelling disables watched exports and the status line explains why. | `<stem>_analysis.json` and `#` header lines |
 | Analyze ▸ **Save Settings…**; Mask step ▸ **Save…**; Regions ▸ **Add ▸ Save Cuts…** | `analyze_settings.json`; `masks.json` or a mask image (section 5.2); `cuts.json` | dialog in `gimap_analysis/` | JSON recipes are self-describing. Mask images have a companion `<filename>.json`. |

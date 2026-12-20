@@ -78,6 +78,7 @@ def test_peaks_in_a_window_from_the_curves_tab(page, tmp_path: Path, monkeypatch
     assert dialog._result is not None and dialog._result.ok, dialog.feedback.text()
     assert dialog.peak_table.rowCount() == 1 and dialog.peak_table.item(0, 1).text() != "—"
     assert dialog.peak_table.item(0, 5).text().startswith("≥")  # no instrument width: a lower bound
+    assert "%" not in dialog.peak_table.item(0, 4).text() and not dialog.peak_table.item(0, 4).font().bold()  # one peak
     assert "No halo" in dialog.crystallinity_label.text()
     assert dialog.save_button.isEnabled() and dialog.batch_button.isEnabled()
 
@@ -87,6 +88,7 @@ def test_peaks_in_a_window_from_the_curves_tab(page, tmp_path: Path, monkeypatch
     dialog.save_table()
     text = target.read_text(encoding="utf-8")
     assert "# source: film_00000.edf" in text and "q (1/A)" in text and "every L is a lower bound" in text
+    assert "area (% of largest)" in text
     record = json.loads(target.with_suffix(".json").read_text(encoding="utf-8"))
     assert record["setup"]["window_q_A^-1"] == pytest.approx([low, high], abs=1e-4) and record["peaks"]
 
@@ -181,3 +183,10 @@ def test_find_peaks_keeps_the_peaks_you_added_and_the_dialog_reopens_as_you_left
     reopened.clear_peaks()
     reopened.find_peaks()  # cleared: the added peak is gone too
     assert reopened._seeds == pytest.approx(found)
+
+
+def test_the_share_of_a_peak_is_said_and_a_weak_one_is_not_rounded_to_nothing() -> None:
+    from src.gimap.features.analyze.presentation.peak_window_dialog import _share_text
+
+    assert _share_text(100.0) == " (100 %)" and _share_text(34.4) == " (34 %)"
+    assert _share_text(0.3) == " (<1 %)" and _share_text(None) == ""

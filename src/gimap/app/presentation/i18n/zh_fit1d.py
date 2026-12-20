@@ -150,10 +150,6 @@ FIT1D_ZH = {
         '预测（fit1d）',
     'Evaluations at most (Refine, Search)':
         '最多计算次数（精修、搜索）',
-    '1D Predict Batch Window…':
-        '一维预测批量窗口…',
-    '1D Predict: a list of curve files fitted one after another, with their results. To fit every curve of a folder with this model, use Fit Every Curve in This Folder…':
-        '一维预测：逐个拟合一组曲线文件并列出结果。要用这个模型拟合一个文件夹里的每条曲线，请用“拟合此文件夹的每条曲线…”',
     'Fit a Folder of Curves…':
         '拟合一个文件夹的曲线…',
     'In-situ series: every curve of a folder (a series, or many samples), each fitted with the model of this page — fit one curve here first, or let each curve be predicted':
