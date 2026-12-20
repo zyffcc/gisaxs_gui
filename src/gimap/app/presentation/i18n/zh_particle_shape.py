@@ -17,6 +17,23 @@ PARTICLE_SHAPE_ZH = {
     "The cut was fitted with one population of this shape. Choose another and run again, or Choose… to let the fit "
     "choose the composition.": "切线已用一群这种形状的颗粒拟合。选另一种形状后再运行一次；或选“选择…”，让拟合自己选择组成。",
     "particle shape": "颗粒形状",
+    "height": "高度",
+    "upright cylinders: the horizontal cut does not measure their height. To measure it, fit the vertical cut as well: "
+    "Analyze ▸ Send Both Cuts to Fitting (Fit Several Curves Together gives the height with its interval)":
+        "竖直圆柱：水平切线测不出它们的高度。要测高度，请把垂直切线也一起拟合：分析 ▸ 把两条切线都发送到拟合"
+        "（多条曲线联合拟合给出高度及其区间）",
+    "the horizontal cut lies at the Yoneda band, where q_z·h is small: its intensity barely changes with the height":
+        "水平切线位于 Yoneda 带，那里 q_z·h 很小：它的强度几乎不随高度变化",
+    "2π/q* = {d} nm: a maximum of the particles' own form factor, not a spacing":
+        "2π/q* = {d} nm：颗粒自身形状因子的一个极大，不是间距",
+    "the model fit describes the cut there without interference between the particles ({model}, χ²ᵣ = {chi2}), and "
+    "no model with a paracrystal competes":
+        "模型拟合在那里不需要颗粒之间的干涉就能描述切线（{model}，χ²ᵣ = {chi2}），而且没有带次晶的模型与之竞争",
+    "The model fit describes this peak without interference between the particles: it is a maximum of the particles' "
+    "own form factor, not a spacing.":
+        "模型拟合不需要颗粒之间的干涉就能描述这个峰：它是颗粒自身形状因子的一个极大，不是间距。",
+    "the shape you gave settles it: the cut is fitted with upright cylinders only":
+        "你给出的形状已经确定了这一点：切线只用竖直圆柱拟合",
     "The maxima of the cut were taken for Bragg reflections of an ordered structure, so no particle model was fitted. "
     "If they come from particles after all, choose the shape and run again.":
         "切线的各极大被判为有序结构的 Bragg 反射，因此没有拟合颗粒模型。如果它们其实来自颗粒，请选择形状后再运行一次。",

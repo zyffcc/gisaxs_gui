@@ -189,3 +189,28 @@ def test_a_sample_among_series_is_a_level_on_the_change_plot_and_a_point_on_the_
         assert level.xData.tolist() == [0.0, 22.0]  # across the series, now in seconds
     finally:
         _close(page)
+
+
+def test_curve_files_of_one_name_dropped_from_their_own_folders_are_samples(tmp_path: Path, monkeypatch) -> None:
+    """The same export of four annealing temperatures (``RT/radial.dat``, ``80C/radial.dat``, …) dropped together is
+    four samples, said with the menu item that reads them as one series; numbered frames of one folder stay a series."""
+    from src.gimap.features.compare.presentation import page as page_module
+    from src.gimap.features.compare.presentation.series_input import DROPPED_AS_SAMPLES, dropped_samples
+
+    toasts = []
+    monkeypatch.setattr(page_module, "show_toast", lambda *args, **kw: toasts.append(args))
+    folders = ("RT", "80C", "120C", "160C")
+    paths = [_sample(tmp_path / folder / "radial.dat", _sphere(3.0 + 0.2 * index)) for index, folder in enumerate(folders)]
+    frames = [_sample(tmp_path / "series" / f"frame_{index:03d}.dat", _sphere(3.0)) for index in range(3)]
+    assert dropped_samples(paths) and not dropped_samples(frames) and not dropped_samples(paths[:1])
+    assert not dropped_samples([paths[0], tmp_path / "RT" / "other.dat"])
+    page = _shown_page()
+    try:
+        page.add_dropped(paths)
+        _wait(page, lambda: _idle(page) and not page._reading and len(page.series) == 4)
+        assert [item.name for item in page.series] == [f"{folder} / radial" for folder in folders]
+        assert all(item.rows == 1 for item in page.series)
+        said = DROPPED_AS_SAMPLES.format(n=4, name="radial.dat")
+        assert any(said in map(str, args) for args in toasts)  # (the comparison's own line follows on the status line)
+    finally:
+        _close(page)

@@ -198,9 +198,11 @@ ASSISTANT_RUNTIME_ZH = {
         "样品地平线上方紧邻的漫散射极大，面内结构在这里最强",
     "at the brighter of two Yoneda bands, αf = {alpha}° ({where}); the other at αf = {other}°":
         "在两条 Yoneda 带中较亮的一条上，αf = {alpha}°（{where}）；另一条在 αf = {other}°",
-    "two layers of different electron density, such as a film and its substrate: structures inside a film scatter most "
-    "at the film's band (Analyze ▸ Cuts: Cut at the other band)":
-        "电子密度不同的两层，例如薄膜和它的衬底：薄膜内部的结构在薄膜的带上散射最强（分析 ▸ 切线：切在另一条带）",
+    "two layers of different electron density, such as a film and its substrate, or, below the brighter band, an "
+    "interference maximum of particles on the substrate (tall ones, as the four paths of the DWBA give): structures "
+    "inside a film scatter most at the film's band (Analyze ▸ Cuts: Cut at the other band)":
+        "电子密度不同的两层，例如薄膜和它的衬底；或者是较亮的带下方、衬底上颗粒的干涉极大（较高的颗粒，DWBA 的四条路径会给出）："
+        "薄膜内部的结构在薄膜的带上散射最强（分析 ▸ 切线：切在另一条带）",
     "rows {rows}": "第 {rows} 行",
     "set by hand ({where})": "手动设置（{where}）",
     "kept as chosen": "保持所选",

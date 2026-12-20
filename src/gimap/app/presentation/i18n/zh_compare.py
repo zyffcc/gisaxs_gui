@@ -129,6 +129,10 @@ COMPARE_ZH = {
     "The map built in Analyze ▸ Series (or use Send to Compare there)": "在 分析 ▸ 序列 中生成的热图（也可以在那里点“发送到比较”）",
     "Series from a Folder…": "来自文件夹的序列…",
     "Series from Curve Files…": "来自曲线文件的序列…",
+    "{n} files named {name}, each from its own folder: added as {n} samples. To read them as one series of frames, "
+    "use Add ▸ Series from Curve Files….":
+        "{n} 个名为 {name} 的文件，各在自己的文件夹中：已作为 {n} 个样品加入。要把它们读成一个序列的各帧，请用 添加 ▸ "
+        "来自曲线文件的序列…。",
     "Chosen curve files (q, I columns), in counting order: one series": "选中的曲线文件（q、I 两列），按编号顺序：作为一个序列",
     "Export tables (CSV and JSON) or plots. To keep the project, use File → Save Project As…": "导出表格（CSV 和 JSON）或图。要保留项目，请用文件 → 项目另存为…",
     "Table of Every Series…": "每个序列的表…",

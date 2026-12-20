@@ -34,6 +34,7 @@ from ..application import (
     rivals,
 )
 from ..application.report_numbers import gisaxs_chi2
+from ..application.gisaxs_report import FORM_FACTOR_LINE
 from ..application.gisaxs_choice import (
     chance, component_number, model_probability, population_values, radius_error, undecided_values, weight_text,
 )
@@ -291,6 +292,8 @@ class GisaxsResults(QWidget):
                                        "fit gives the distance between particles."), self))
             return
         values = {"d": f"{spacing['distance_nm']:.3g}", "q": f"{spacing['q']:.4g}"}
+        if spacing.get("reading") == "form factor":  # the fit answered what the note below asks to check
+            layout.addWidget(badge(tr(FORM_FACTOR_LINE), NOTE, self))
         # A note either way: a length the curve shows, which a form factor or the beam tail makes as well.
         if spacing.get("kind") == "maximum":
             layout.addWidget(badge(trf(

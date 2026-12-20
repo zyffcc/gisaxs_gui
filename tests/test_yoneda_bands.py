@@ -198,3 +198,25 @@ def test_the_automatic_report_says_it_cut_the_brighter_of_two_bands(tmp_path: Pa
         apply_language("en")
     assert decision.startswith("在两条 Yoneda 带中较亮的一条上，αf = 0.21") and "第 " in decision and "行" in decision
     assert "薄膜" in why and "film" not in why
+
+
+@pytest.mark.parametrize("height, below", [(8.0, 0), (14.0, 1), (20.0, 1)])
+def test_particles_some_15_nm_tall_give_one_maximum_below_the_substrate_band(height, below) -> None:
+    """The interference of the four DWBA paths of particles on a substrate puts one maximum below the substrate's band
+    from a height of about 14 nm (upright cylinders of R = 6 nm on Si, αi = 0.4°, λ = 1 Å): the rule above counts it
+    as a second band, so the report names that reading beside a film's (Physics and Methods 6.7)."""
+    from scipy.signal import argrelmax
+
+    from src.gimap.features.fitting.domain.substrates import optical_constants
+    from src.gimap.features.fitting.domain.vertical_cut import VerticalCut, cylinder_averages
+
+    wavelength, incidence = 0.1, 0.4
+    delta, beta = optical_constants("Si", wavelength)
+    critical = math.degrees(math.sqrt(2 * delta))
+    exit_angle = np.linspace(0.01, 0.6, 600)
+    qz = 2 * math.pi / wavelength * (math.sin(math.radians(incidence)) + np.sin(np.radians(exit_angle)))
+    coefficients, wave = VerticalCut(0.3, wavelength, incidence, delta, beta).paths(qz)
+    intensity = cylinder_averages(0.3, coefficients, wave, "number_gauss", 6.0, 0.1, height, 0.1, False)[0]
+    maxima = exit_angle[argrelmax(intensity, order=5)[0]]
+    assert int(np.sum(maxima < critical - 0.03)) == below
+    assert all(0.04 <= angle <= 0.07 for angle in maxima[maxima < critical - 0.03])

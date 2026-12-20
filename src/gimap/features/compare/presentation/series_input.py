@@ -12,7 +12,8 @@ Folder discovery and curve reading run in a cancellable background queue (``read
 responsive, progress counts the files, and comparison waits until the queued series are in.
 
 Drop a folder of curve files (each folder: one series), curve files (together: one series) or a single curve file
-(a sample) anywhere on the page. Anything else dropped (a project, an image, a file
+(a sample) anywhere on the page. Curve files of one name, each from its own folder, are samples (``dropped_samples``):
+frames of one series have names of their own, and the same export of several samples does not. Anything else dropped (a project, an image, a file
 of another kind) is left out with a warning that says what Compare takes. Remove All empties the page at once
 (no question first); its toast offers Undo, which puts the removed series back.
 """
@@ -64,6 +65,19 @@ def sample_names(paths: Sequence[Path], taken: Sequence[str] = ()) -> list[str]:
     seen = {stem: stems.count(stem) for stem in stems}
     return [f"{Path(path).parent.name} / {stem}" if (seen[stem] > 1 or stem in taken) and Path(path).parent.name else stem
             for path, stem in zip(paths, stems)]
+
+
+DROPPED_AS_SAMPLES = ("{n} files named {name}, each from its own folder: added as {n} samples. To read them as one "
+                      "series of frames, use Add ▸ Series from Curve Files….")
+
+
+def dropped_samples(paths: Sequence[Path]) -> bool:
+    """Whether curve files dropped together are samples rather than the frames of one series: two or more, of one file
+    name, each from its own folder (the same export of several samples, such as ``film_A/radial.dat`` and
+    ``film_B/radial.dat``)."""
+    paths = [Path(path) for path in paths]
+    return (len(paths) > 1 and len({path.name.lower() for path in paths}) == 1
+            and len({path.parent.resolve() for path in paths}) == len(paths))
 
 
 def same_series(a: SeriesData, b: SeriesData) -> bool:
@@ -269,9 +283,12 @@ class CompareInputMixin(CompareReadingMixin):
             self._enqueue_import(folder=folder, group=group)
         if curves and show_peak_table(self, paths):  # (a table of fitted peaks is shown, not read as a curve)
             curves = []
-        if len(curves) == 1:
-            self._enqueue_import(paths=tuple(curves), sample=True,
-                                 name=sample_names(curves, [item.name for item in self.series])[0])
+        if len(curves) == 1 or dropped_samples(curves):
+            for path, name in zip(curves, sample_names(curves, [item.name for item in self.series])):
+                self._enqueue_import(paths=(path,), sample=True, name=name)
+            if len(curves) > 1 and not sip.isdeleted(self):
+                self._status(lambda n=len(curves), name=curves[0].name: trf(DROPPED_AS_SAMPLES, n=n, name=name),
+                             toast=True)
         elif curves:
             self._enqueue_import(paths=tuple(curves), group=group)
         if others and not sip.isdeleted(self):  # the page may have gone with its window while the files were read

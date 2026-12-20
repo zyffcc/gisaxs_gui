@@ -18,8 +18,9 @@ from src.gimap.shared.model_free_words import row_words
 from src.gimap.shared.numbers import FACTOR
 from src.gimap.shared.orientation_notes import COVERAGE_WARNING, NO_EXCESS
 
-from ..application.gisaxs_procedure import (BIC_RIVALS, DIFFERENT_VALUES, OVERLAP, PROBABLE, RADIUS_OPEN, SEVERAL_VALUES,
-                                            TWO_BANDS_CUT, TWO_BANDS_WHY, YONEDA_CUT, YONEDA_WHY)
+from ..application.gisaxs_procedure import (BIC_RIVALS, DIFFERENT_VALUES, FORM_FACTOR_PEAK, FORM_FACTOR_PEAK_WHY, OVERLAP,
+                                            PROBABLE, RADIUS_OPEN, SEVERAL_VALUES, TWO_BANDS_CUT, TWO_BANDS_WHY,
+                                            YONEDA_CUT, YONEDA_WHY)
 from ..application.giwaxs_decisions import ASSUMED_POLARIZATION, RINGS_KEPT, RINGS_KEPT_ONE, UNAFFECTED
 from ..application.pipeline_phases import TWO_DECIDED
 from ..application.powder_procedure import (INDEXED_LINE, PEAKS_LINE, PEAKS_LINE_ONE, POWDER_DECISION, POWDER_WHY,
@@ -86,6 +87,7 @@ SENTENCES = (
     # The points a GISAXS run asks a person to look at (application/gisaxs_procedure.py).
     "cut of the series (rows {rows})",
     YONEDA_CUT, TWO_BANDS_CUT, "rows {rows}", "set by hand ({where})",  # the horizontal cut (its rows: ``where``)
+    FORM_FACTOR_PEAK, FORM_FACTOR_PEAK_WHY,  # the length scale read again after the fit
     "Born term at the cut's q_z = {qz} nm⁻¹",
     "Born term at the cut's q_z = {qz} nm⁻¹; spheres also on the exit-reflected path at k_i − k_f = {qm} nm⁻¹ with a "
     "free r",

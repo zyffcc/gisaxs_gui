@@ -67,6 +67,7 @@ from ..application import (
     window_preview,
     written_kinds,
 )
+from ..application.batch_report import SHARES_PANEL
 from ..application.batch_orientation import (
     NO_RING,
     frame_orientation,
@@ -111,16 +112,29 @@ def _xc_trend(table: FitTable) -> list:
     return ([("Xc (full ring)",) + tuple(curve[1:]) for curve in ring] + sectors) if sectors else ring
 
 
+SHARE_LABELS = (("parallel", "parallel (χ ≈ 0°)"), ("perpendicular", "perpendicular (χ ≈ 90°)"), ("random", "random"))
+"""The CSV's ``fraction <part>`` columns and their names in the trend figure (a PNG read without the table)."""
+
+
+def _share_trend(table: FitTable) -> list:
+    """The shares of a ring with two directions against frame (empty when no frame has them): f averages the two and
+    can fall toward an isotropic ring's f while the crystallites turn from one direction to the other."""
+    return [(label,) + tuple(curve[1:]) for part, label in SHARE_LABELS
+            for curve in table.trend(f"fraction {part}", f"fraction {part} err")]
+
+
 def _trend_panels(table: FitTable, kind: str) -> list:
     """The fitted values against frame: position, width and area of the peaks (and Xc of a window fit with a
     halo), or the model's sizes."""
-    if kind == FIT_ORIENTATION:  # the measured f in its systematic range, an isotropic ring's f, and rDoC
+    if kind == FIT_ORIENTATION:  # the measured f in its systematic range, an isotropic ring's f, the shares of two
+        # directions, and rDoC
         measured, low, high = table.trend("f measured", "f measured err"), table.trend("f sys low"), table.trend(
             "f sys high")
         if measured and low and high:
             name, frames, values, errors = measured[0]
             measured = [(name, frames, values, errors, (low[0][2], high[0][2]))]
-        panels = [("Hermans f", measured + table.trend("f_iso")), ("rDoC", table.trend("rDoC", "rDoC err"))]
+        panels = [("Hermans f", measured + table.trend("f_iso")), (SHARES_PANEL, _share_trend(table)),
+                  ("rDoC", table.trend("rDoC", "rDoC err"))]
         return [panel for panel in panels if panel[1]]
     if kind == FIT_NUMBERS:  # d⊥ (or its range), 2π/q* and the Yoneda band, with their 1σ
         return numbers_panels(table)

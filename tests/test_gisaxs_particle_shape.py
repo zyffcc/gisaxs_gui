@@ -41,7 +41,7 @@ class ShapeFitter:
         return [dict(row) for row in self.rows]
 
 
-def _run(rows, shape=None):
+def _run(rows, shape=None, spacing=None):
     from src.gimap.features.assistant.application import (
         GOALS, PERMISSION_AUTO, AnalysisGoals, PipelineOptions, RunResults, StandardPipeline, ToolCatalog,
     )
@@ -55,6 +55,8 @@ def _run(rows, shape=None):
     fitter = ShapeFitter(rows)
     catalog = ToolCatalog(workbench, AnalysisGoals(tuple(GOALS), permission=PERMISSION_AUTO),
                           RunResults(status=workbench.status()), fitter=fitter)
+    if spacing is not None:  # (the length scale 2π/q* the run found before the fit)
+        catalog.results.gisaxs["spacing"] = dict(spacing)
     pipeline = StandardPipeline(catalog, PipelineOptions(particle_shape=shape))
     pipeline._fit()
     return pipeline._report(), fitter
@@ -241,3 +243,57 @@ def test_the_command_line_takes_the_shape() -> None:
     arguments = agent.parser().parse_args(["auto", "frame.tif", "--shape", "upright-cylinder"])
     assert agent.SHAPE_ARGUMENTS[arguments.shape] == "vertical_cylinder"
     assert agent.SHAPE_ARGUMENTS["sphere"] == "sphere"
+
+
+def test_given_upright_cylinders_settle_the_sphere_doubt_and_the_report_says_how_to_measure_the_height() -> None:
+    """At high q_z·R an upright cylinder may stand for a sphere of its radius: a question without the shape, a decision
+    with it (no Needs attention item left with nothing to do). Either way the horizontal cut does not measure the
+    height, and the report says where it is measured."""
+    from src.gimap.features.assistant.application.gisaxs_procedure import (
+        HEIGHT_NOT_SEEN, SHAPE_HINT, SPHERE_SETTLED_WHY,
+    )
+
+    row = _row(1, "vertical_cylinder", 1.0, radius=6.0, flags=("cyl_sphere:R_1",))
+    row["components"] = [{"type": "vertical_cylinder", "weight": 1.0, "params": {"R": 6.0, "sigma_R": 0.1}}]
+    asked, _fitter = _run([row])
+    doubt, = [item for item in asked["needs_attention"] if "may stand for a sphere" in item["why"]]
+    assert doubt["option"] == "particle_shape" and doubt["hint"] == SHAPE_HINT
+    given, _fitter = _run([row], shape="vertical_cylinder")
+    assert not [item for item in given["needs_attention"] if "may stand for a sphere" in item["why"]]
+    caveats = [item for item in given["decisions"] if "may stand for a sphere" in item["decision"]]
+    assert len(caveats) == 1 and caveats[0]["why"] == SPHERE_SETTLED_WHY  # said once, with what settled it
+    for report in (asked, given):
+        height, = [item for item in report["decisions"] if item["what"] == "height"]
+        assert height["decision"] == HEIGHT_NOT_SEEN and "Send Both Cuts to Fitting" in height["decision"]
+    with_height = _row(1, "vertical_cylinder", 1.0, radius=6.0)
+    with_height["components"] = [{"type": "vertical_cylinder", "weight": 1.0, "params": {"R": 6.0, "h": 14.0}}]
+    report, _fitter = _run([with_height], shape="vertical_cylinder")
+    assert not [item for item in report["decisions"] if item["what"] == "height"]  # a fitted height needs no pointer
+    apply_language("zh")
+    try:
+        from src.gimap.features.assistant.presentation.guided_words import words
+        assert words(HEIGHT_NOT_SEEN).startswith("竖直圆柱：水平切线测不出它们的高度") and words(SPHERE_SETTLED_WHY) != SPHERE_SETTLED_WHY
+    finally:
+        apply_language(DEFAULT_LANGUAGE)
+
+
+def test_a_peak_the_fit_describes_without_interference_is_a_maximum_of_the_form_factor() -> None:
+    """2π/q* of a broad peak is "a length scale, not necessarily the particle spacing; check it with a model fit": when
+    the fit describes it without a paracrystal and no paracrystal model competes, the report says what it is."""
+    from src.gimap.features.assistant.application.gisaxs_procedure import FORM_FACTOR_PEAK, FORM_FACTOR
+    from src.gimap.features.assistant.application.gisaxs_report import FORM_FACTOR_LINE
+
+    peak = {"kind": "broad_maximum", "distance_nm": 7.62, "q": 0.0824}
+    report, _fitter = _run([_row(1, "sphere", 1.0)], spacing=peak)
+    reading, = [item for item in report["decisions"] if item["decision"].startswith("2π/q* = 7.62 nm: a maximum")]
+    assert reading["decision"] == FORM_FACTOR_PEAK.format(d="7.62") and "χ²ᵣ = 1.1" in reading["why"]
+    assert report["gisaxs"]["spacing"]["reading"] == FORM_FACTOR
+    from src.gimap.features.assistant.application.gisaxs_report import gisaxs_sections
+    assert f"- {FORM_FACTOR_LINE}" in gisaxs_sections(report)  # under "Length scale 2π/q*" of report.md
+    for rows in ([_row(1, "sphere (S)", 1.0, structure=True)],  # a paracrystal: the peak can be the spacing
+                 [_row(1, "sphere", 0.6), _row(2, "sphere (S)", 0.4, radius=5.6, structure=True)]):  # one competes
+        report, _fitter = _run(rows, spacing=peak)
+        assert "reading" not in report["gisaxs"]["spacing"]
+        assert not [item for item in report["decisions"] if "form factor" in item["decision"]]
+    shoulder, _fitter = _run([_row(1, "sphere", 1.0)], spacing={**peak, "kind": "shoulder"})
+    assert "reading" not in shoulder["gisaxs"]["spacing"]  # a change of slope is no peak to read

@@ -8,16 +8,21 @@ ANALYZE_RUNTIME_ZH = {
     '{note} <a href="mask">Mask it</a>': '{note} <a href="mask">遮住它</a>',
     # Two Yoneda bands in the Cuts step (bindings/yoneda_bands.py)
     "Two Yoneda bands, at αf = {low}° and {high}°: layers of lower and higher electron density, such as a film and "
-    "its substrate.": "两条 Yoneda 带，位于 αf = {low}° 和 {high}°：分别来自电子密度较低和较高的层，例如薄膜和它的衬底。",
+    "its substrate. Without a film, the lower can be an interference maximum of particles some 15 nm tall or more.":
+        "两条 Yoneda 带，位于 αf = {low}° 和 {high}°：分别来自电子密度较低和较高的层，例如薄膜和它的衬底。没有薄膜时，"
+        "较低的一条可能是高约 15 nm 以上的颗粒的干涉极大。",
     "The horizontal cut is on the band at {angle}°.": "水平切线位于 {angle}° 处的带上。",
     "The horizontal cut is set by hand, on neither band.": "水平切线是手动设置的，不在任何一条带上。",
     "Cut at {angle}°": "切在 {angle}°",
     "The horizontal cut covers both bands.": "水平切线同时覆盖两条带。",
     "Structures inside a film scatter most at the film's band. The lower band belongs to the layer of lower electron "
     "density (αc grows with it): a polymer or hybrid film on silicon, or the substrate under a dense film (a "
-    "perovskite, a metal) on glass. Auto Cuts goes back to the brighter band.":
+    "perovskite, a metal) on glass. Particles some 15 nm tall or more on a substrate can give a maximum below its band "
+    "(an interference of the scattering paths): without a film, keep the cut on the brighter band. Auto Cuts goes "
+    "back to the brighter band.":
         "薄膜内部的结构在薄膜的带上散射最强。较低的带属于电子密度较低的层（αc 随电子密度增大）：硅上的聚合物或杂化薄膜，"
-        "或玻璃上致密薄膜（钙钛矿、金属）下方的衬底。“自动切线”会回到较亮的带。",
+        "或玻璃上致密薄膜（钙钛矿、金属）下方的衬底。衬底上高约 15 nm 以上的颗粒可能在衬底的带下方给出一个极大（散射路径之间"
+        "的干涉）：没有薄膜时，切线留在较亮的带上。“自动切线”会回到较亮的带。",
     ("Adds an ellipse over the reflected beam to the user mask (Mask step, where it can be removed). A mask holds for "
      "every frame: in a run at several αi it covers the spot of this angle only."):
         "在用户掩膜中加一个盖住反射光束的椭圆（可在掩膜步骤中移除）。掩膜对每一帧都有效：在多个 αi 的测量中，"

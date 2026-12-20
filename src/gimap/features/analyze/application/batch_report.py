@@ -53,6 +53,11 @@ FAILED_LISTED = 30
 """The README lists at most this many failed frames with their reasons (the record has every one)."""
 
 
+SHARES_PANEL = "share of crystallites"
+"""The trend panel of the shares of a ring with two directions (``presentation/batch_model._share_trend``)."""
+ORIENTATION_PLOT_SHARES = ("the fitted values against the frame number; the shares of crystallites (parallel, "
+                           "perpendicular, random) have points only in the frames that two directions describe")
+
 @dataclass
 class BatchRun:
     """One batch: what to write, where, and what the frames done so far gave."""
@@ -184,7 +189,7 @@ _MEANING = {
     "q_map_image": "per frame: a picture of the q map with a colour bar",
     "frames": "per frame: the detector data in another format, values as read (modules stitched, frames summed)",
     "fit": "the fit of every frame, one row per frame (values, errors, reduced chi2, and a note when a fit failed)",
-    "fit_plot": "the fitted values against the frame number",
+    "fit_plot": "the fitted values against the frame number",  # (FIT_ORIENTATION with shares: ORIENTATION_PLOT_SHARES)
     "fit_curves": "per frame and fitted peak: q (1/A), the data and the fit",
     "window_fit": "the peaks of one q window fitted in every frame, one row per frame: with an amorphous halo Xc "
                   "(the apparent crystallinity, the peaks' share of the area inside the window) and its error, then "
@@ -386,6 +391,8 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
     elif choices.fit == FIT_ORIENTATION:
         meaning["fit_curves"] = meaning["orientation_curves"]
         meaning["fit"] = meaning["orientation_fit"]
+        if run is not None and SHARES_PANEL in run.fit_panels:
+            meaning["fit_plot"] = ORIENTATION_PLOT_SHARES
     elif choices.fit == FIT_NUMBERS:
         meaning["fit"], meaning["fit_plot"] = meaning["gisaxs_numbers"], meaning["gisaxs_numbers_plot"]
         if run is not None and run.fit_panels:  # the panels drawn, and the quantities no frame gave

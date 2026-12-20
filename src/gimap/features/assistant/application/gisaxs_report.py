@@ -19,6 +19,9 @@ from .gisaxs_choice import (
 from .report_table import batch_table, table_row
 from .report_language import ENGLISH, heading
 
+FORM_FACTOR_LINE = ("The model fit describes this peak without interference between the particles: it is a maximum of "
+                    "the particles' own form factor, not a spacing.")
+
 
 ASYMMETRY_DEFINITION = (
     "asymmetry: the mean difference between the two halves of the cut mirrored about the axis — of asinh(I / scale) "
@@ -204,6 +207,8 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
             spacing.get("kind"), "at a shoulder of the cut (a change of slope, not a resolved peak)")
         lines.append(f"- 2π/q* = {_number(spacing['distance_nm'], 3)} nm {where}, |qy| = {_number(spacing['q'])} Å⁻¹: "
                      f"{LENGTH_SCALE}.")
+        if spacing.get("reading") == "form factor":  # (gisaxs_procedure.FORM_FACTOR)
+            lines.append(f"- {FORM_FACTOR_LINE}")
     ordered = gisaxs.get("structure")
     if ordered:
         lines.append(f"- The maxima are {ordered['text']} ({IN_PLANE}).")

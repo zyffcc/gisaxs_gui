@@ -116,6 +116,18 @@ SHAPE_GIVEN_WHY = ("a shape the person knows settles what one cut leaves open: t
 PARACRYSTAL_HINT = ("Both are one population of the shape you gave, with and without a paracrystal: compare their fitted "
                     "curves, or refine the one you expect in Fitting.")
 INTERVAL_CAVEAT_WHY = "said in the population's row; the intervals are statistical and narrower than the error here"
+SPHERE_SETTLED_WHY = "the shape you gave settles it: the cut is fitted with upright cylinders only"
+FORM_FACTOR_PEAK = "2π/q* = {d} nm: a maximum of the particles' own form factor, not a spacing"
+FORM_FACTOR_PEAK_WHY = ("the model fit describes the cut there without interference between the particles ({model}, "
+                        "χ²ᵣ = {chi2}), and no model with a paracrystal competes")
+"""The length scale of the cut, read again after the fit (``spacing["reading"]``: ``FORM_FACTOR``)."""
+FORM_FACTOR = "form factor"
+"""Why the flag ``cyl_sphere`` is a decision, not a question, once the person gave the shape."""
+HEIGHT_NOT_SEEN = ("upright cylinders: the horizontal cut does not measure their height. To measure it, fit the "
+                   "vertical cut as well: Analyze ▸ Send Both Cuts to Fitting (Fit Several Curves Together gives the "
+                   "height with its interval)")
+HEIGHT_NOT_SEEN_WHY = ("the horizontal cut lies at the Yoneda band, where q_z·h is small: its intensity barely "
+                       "changes with the height")
 OVERLAP = "{n} solutions of this model with overlapping 68 % intervals."
 DIFFERENT_VALUES = "Two solutions of the same model give {name} values of {first_value} and {second_value}."
 SEVERAL_VALUES = "{name} is {first_value} in the reported solution; other solutions of the same model give {other_values}."
@@ -128,8 +140,10 @@ RADIUS_OPEN = ("{names}: not determined by this cut alone. At this q_z·R, fits 
 YONEDA_CUT = "at the Yoneda band, αf = {alpha}° ({where})"
 YONEDA_WHY = "the diffuse maximum just above the sample horizon, where the in-plane structure is strongest"
 TWO_BANDS_CUT = "at the brighter of two Yoneda bands, αf = {alpha}° ({where}); the other at αf = {other}°"
-TWO_BANDS_WHY = ("two layers of different electron density, such as a film and its substrate: structures inside a film "
-                 "scatter most at the film's band (Analyze ▸ Cuts: Cut at the other band)")
+TWO_BANDS_WHY = ("two layers of different electron density, such as a film and its substrate, or, below the brighter "
+                 "band, an interference maximum of particles on the substrate (tall ones, as the four paths of the DWBA "
+                 "give): structures inside a film scatter most at the film's band (Analyze ▸ Cuts: Cut at the other "
+                 "band)")
 ORDERED = "ordered structure"
 """The decision about the structure the maxima of the cut are consistent with (the report's key)."""
 ORDERED_WHY = f"the side maxima of I(qy) stand at the ratios of one lattice's reflections; {IN_PLANE}"
@@ -358,14 +372,19 @@ class GisaxsProcedureMixin:
         if overlap > 1:
             decision += ". " + OVERLAP.format(n=overlap)
         self._decide("fit", decision, reason.format(curve=fit.get("curve"), points=f" ({over})" if over else ""))
+        if any(component.get("type") == "vertical_cylinder" and "h" not in component
+               for component in best.get("components") or ()):  # what the person most likely asks next
+            self._decide("height", HEIGHT_NOT_SEEN, HEIGHT_NOT_SEEN_WHY)
         ranges = _interval_text(best)
         if ranges:  # the refined values with their intervals; from the errors when the sampling did not converge
             self._decide("fit intervals", (INTERVALS_BIC if by_errors else INTERVALS).format(values=ranges),
                          "reported by the fit" if by_errors else INTERVALS_WHY)
         for template, values in fit_names.diagnostic_lines(best.get("diagnostics") or {}, best.get("ess")):
             self._decide("fit", template.format(**values), "reported by the fit")
-        for warning in best.get("warnings") or ():
-            self._decide("fit caveat", warning, "reported by the fit")
+        settled = set(fit_names.sentences([flag for flag in best.get("flags") or () if flag.startswith("cyl_sphere:")],
+                                          len(best.get("components") or ()) > 1)) if fit.get("shape") else set()
+        for warning in best.get("warnings") or ():  # (a doubt the shape given settles says so)
+            self._decide("fit caveat", warning, SPHERE_SETTLED_WHY if warning in settled else "reported by the fit")
         if best.get("more_warnings"):  # one line for the values that are not the particles'
             self._decide("fit caveat", MORE_CAVEATS.format(notes="; ".join(best["more_warnings"])), MORE_CAVEATS_WHY)
         if bounds_text(best):
@@ -385,6 +404,12 @@ class GisaxsProcedureMixin:
         others = rivals(solutions, best)
         if others:
             self._model_question([best, *others], solutions, shape)
+        spacing = self.catalog.results.gisaxs.get("spacing")
+        if (spacing and spacing.get("kind") in ("maximum", "broad_maximum") and not others and _distance(best) is None
+                and best.get("converged", True) and not poor_fit(best)):  # the fit answers "check it with a model fit"
+            spacing["reading"] = FORM_FACTOR
+            self._decide(SPACING, FORM_FACTOR_PEAK.format(d=f"{spacing['distance_nm']:.3g}"),
+                         FORM_FACTOR_PEAK_WHY.format(model=best["model"], chi2=gisaxs_chi2(best["chi2"])))
         if differences:
             grouped: dict[str, tuple[str, list[str]]] = {}
             for name, first, second in differences:  # one sentence per value, however many solutions differ
@@ -416,8 +441,11 @@ class GisaxsProcedureMixin:
                                     QZ_R_HINT if shape else SHAPE_HINT)  # given a shape: below level 3, which settles it
                 elif kind == "qzR_cov":  # the row of the population says it, with the error of such radii
                     self._decide("fit caveat", note, INTERVAL_CAVEAT_WHY)
+                elif kind == "cyl_sphere" and shape:  # the person's answer: a decision (the warnings above), not a question
+                    if note not in settled:
+                        self._decide("fit caveat", note, SPHERE_SETTLED_WHY)
                 elif kind == "cyl_sphere":
-                    self._attention("fit", note, ask, "" if shape else SHAPE_HINT)
+                    self._attention("fit", note, ask, SHAPE_HINT)
                 else:
                     self._attention("fit", note, None, "")
         if poor_fit(best):  # converged, but far from the curve: Fitting's poor-fit limit

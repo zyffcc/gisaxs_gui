@@ -20,8 +20,8 @@ of the 10° before it) is left out of this fit and of the one-direction fits it 
 plane rises toward the horizon, where absorption and the exit-angle cut lower the last bins.
 
 The ring has two directions (``found``) when this fit describes it (converged, χ²_red ≤ ``CHI2_LIMIT`` with the
-systematic floor, no width at its bound), each oriented share is at least ``MIN_SHARE`` and ``MIN_SIGMAS`` times its
-error, and the Bayesian information criterion BIC = χ² + k ln n prefers it over one direction by at least
+systematic floor, no width at its bound), each oriented part holds at least ``MIN_SHARE`` of the crystallites or of the
+intensity in the measured bins and its share is at least ``MIN_SIGMAS`` times its error, and the Bayesian information criterion BIC = χ² + k ln n prefers it over one direction by at least
 ``BIC_MARGIN``: against the one-direction fit given and, when that is passed, one with the direction free. χ² is that
 with the systematic floor, so that a difference inside the 2 % the corrections leave open does not decide.
 
@@ -47,7 +47,10 @@ from .pole_systematics import attenuated_edge
 CHI2_LIMIT = 5.0
 """The χ²_red (with the systematic floor) above which a fit does not describe its profile, as for one direction."""
 MIN_SHARE = 0.10
-"""Each oriented share of a ring with two directions is at least this fraction of its crystallites."""
+"""Each oriented part of a ring with two directions holds at least this fraction of its crystallites or of the intensity
+in the measured bins. Both are needed: the pole density is weighted by sin χ, so a lobe at χ ≈ 0 holds few crystallites
+for the intensity the detector records (two lobes of FWHM 19° and equal height on the detector give 9 % along the
+normal), and a part in the plane holds many crystallites for little intensity."""
 MIN_SIGMAS = 3.0
 BIC_MARGIN = 10.0
 """A BIC lower by this much is strong evidence for the model with two directions (Kass and Raftery 1995)."""
@@ -80,7 +83,8 @@ class TwoDirections:
     message: str = ""
     values: dict = field(default_factory=dict)
     """name → value: the parameters (``NAMES``) and ``along_normal``, ``in_plane`` and ``random`` (fractions of the
-    crystallites), ``herman`` (f of the whole distribution, the unmeasured χ as the model fills it) and
+    crystallites), ``normal_intensity`` and ``plane_intensity`` (fractions of the model's intensity in the measured
+    bins), ``herman`` (f of the whole distribution, the unmeasured χ as the model fills it) and
     ``herman_wedge_fill`` (the measured bins with the model in the low-angle wedge)."""
     errors: dict = field(default_factory=dict)
     chi2_red: float = math.nan
@@ -119,10 +123,10 @@ class TwoDirections:
         reasons = list(self.fit_reasons)
         if not self.ok:
             return tuple(reasons)
-        for name in ("along_normal", "in_plane"):
+        for name, seen in (("along_normal", "normal_intensity"), ("in_plane", "plane_intensity")):
             value, error = self.values.get(name, math.nan), self.errors.get(name, math.nan)
-            if not value >= MIN_SHARE:
-                reasons.append(f"{name} below {MIN_SHARE:.0%}")
+            if not (value >= MIN_SHARE or self.values.get(seen, math.nan) >= MIN_SHARE):
+                reasons.append(f"{name} below {MIN_SHARE:.0%} of the crystallites and of the measured intensity")
             elif not (math.isfinite(error) and value >= MIN_SIGMAS * error):
                 reasons.append(f"{name} not {MIN_SIGMAS:g} σ above 0")
         if not math.isfinite(self.bic_gain):
@@ -222,6 +226,7 @@ def fit_two_directions(profile: PoleProfile, single: Optional[PoleFit] = None, *
     def residuals(vector) -> np.ndarray:
         return (model_of(vector) - data) / error
 
+    inverse_sine = 1.0 / np.sin(np.radians(profile.chi[measured]))  # (intensity per bin ∝ N(χ) / sin χ)
     p2 = (3.0 * np.cos(np.radians(profile.chi)) ** 2 - 1.0) / 2.0
     counts = profile.value[kept]
     counts_sum, counts_moment = float(counts.sum()), float(np.dot(counts, p2[kept]))
@@ -232,7 +237,12 @@ def fit_two_directions(profile: PoleProfile, single: Optional[PoleFit] = None, *
         normal, plane = oriented * (1.0 - share), oriented * share
         extra = model_of(vector, "wedge") if first else np.zeros(0)
         total = counts_sum + float(extra.sum())
+        seen_normal = normal * float(np.dot(lobe(values["fwhm_normal"], 0.0, "bins"), inverse_sine))
+        seen_plane = plane * float(np.dot(lobe(values["fwhm_plane"], 90.0, "bins"), inverse_sine))
+        seen = seen_normal + seen_plane + (1.0 - oriented) * float(np.dot(isotropic["bins"], inverse_sine))
         return {"along_normal": normal, "in_plane": plane, "random": 1.0 - oriented,
+                "normal_intensity": seen_normal / seen if seen > 0 else math.nan,
+                "plane_intensity": seen_plane / seen if seen > 0 else math.nan,
                 "herman": normal * hermans(GAUSSIAN, 0.0, values["fwhm_normal"], 0.0)
                 + plane * hermans(GAUSSIAN, 0.0, values["fwhm_plane"], 90.0),
                 "herman_wedge_fill": (counts_moment + float(np.dot(extra, p2[:first]))) / total if total > 0

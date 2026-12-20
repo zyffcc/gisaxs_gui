@@ -6,6 +6,7 @@ excluded". Synthetic pole profiles and a synthetic GIWAXS frame."""
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -65,7 +66,8 @@ def test_a_third_along_the_normal_and_two_thirds_in_the_plane_has_an_f_near_0_wi
     (0.8, 0.0, 0.0, "in_plane"),  # one direction along the normal
     (0.0, 0.9, 0.0, "along_normal"),  # one direction in the plane
     (0.0, 0.0, 0.0, "along_normal"),  # random
-    (0.05, 0.85, 0.0, "along_normal below 10%"),  # a trace along the normal is not a second direction
+    (0.02, 0.85, 0.0, "along_normal below 10%"),  # a trace along the normal (6 % of the intensity) is no direction
+    (0.7, 0.03, 0.0, "in_plane below 10%"),  # nor a trace in the plane (1 % of the intensity)
     (0.7, 0.0, 45.0, None),  # one direction tilted by 45°: no mixture of 0° and 90°
 ])
 def test_one_direction_a_trace_or_a_random_ring_is_not_read_as_two(normal, plane, tilted, why) -> None:
@@ -74,6 +76,24 @@ def test_one_direction_a_trace_or_a_random_ring_is_not_read_as_two(normal, plane
     assert not two.found
     if why:
         assert any(reason.startswith(why) for reason in two.reasons)
+
+
+@pytest.mark.parametrize("normal, plane, widths", [
+    (0.05, 0.85, (12.0, 15.0)),  # 5 % of the crystallites along the normal, 14 % of the measured intensity
+    (0.065, 0.935, (18.7, 18.5)),  # 7 % along the normal, 22 % of the intensity (FWHM 19°)
+    (0.7, 0.15, (12.0, 15.0)),  # 15 % in the plane, 6 % of the intensity
+])
+def test_a_part_counts_by_its_crystallites_or_by_the_intensity_the_detector_records(normal, plane, widths) -> None:
+    """The pole density is weighted by sin χ: a lobe at χ ≈ 0 holds few crystallites for its intensity, a part in the
+    plane many for little intensity. Each part holds 10 % of one or the other."""
+    profile = _profile(normal, plane, widths=widths)
+    two = fit_two_directions(profile, fit_pole_figure(profile, GAUSSIAN, chi0_deg=0.0))
+    assert two.found, two.reasons
+    small = "along_normal" if normal < plane else "in_plane"
+    seen = "normal_intensity" if small == "along_normal" else "plane_intensity"
+    assert (two.values[small] < 0.10) != (two.values[seen] < 0.10)  # below the floor on exactly one scale
+    assert abs(two.values[small] - (normal if small == "along_normal" else plane)) <= max(3 * two.errors[small], 0.01)
+    assert 0 < two.errors[seen] < 0.05
 
 
 def test_the_comparison_uses_the_systematic_floor_and_needs_a_one_direction_fit() -> None:
@@ -216,3 +236,37 @@ def test_a_frame_whose_ring_has_two_directions_says_so_in_results_and_in_batch_e
                orientation_comments(OrientationSetup((0.37, 0.43)), [row], exposure_divided=False))
     one = frame_orientation(_frame(4.0, 0.0), OrientationSetup((0.37, 0.43)), "f2")["row"]
     assert math.isnan(one["fraction parallel"]) and TWO_DIRECTIONS not in one["note"]
+
+
+def test_the_orientation_trend_draws_the_shares_where_a_frame_has_two_directions() -> None:
+    """f averages the two directions and can fall toward f_iso while the crystallites turn into the plane: the trend
+    figure shows the shares beside f, and no shares panel when no frame has them."""
+    from src.gimap.features.analyze.application import FIT_ORIENTATION, FitTable
+    from src.gimap.features.analyze.presentation.batch_model import _trend_panels
+
+    def table(with_shares: bool) -> FitTable:
+        found = FitTable(FIT_ORIENTATION)
+        for number, (f, plane) in enumerate(((0.25, 0.45), (0.09, 0.63), (-0.04, 0.74)), start=1):
+            row = {"frame": f"f{number}", "f measured": f, "f measured err": 0.002, "f_iso": 0.08, "rDoC": 7.0 + number,
+                   "rDoC err": 0.02}
+            for part, value in (("parallel", 0.75 - plane - 0.2), ("perpendicular", plane), ("random", 0.2)):
+                row[f"fraction {part}"] = value if with_shares else math.nan
+                row[f"fraction {part} err"] = 0.01 if with_shares else math.nan
+            found.add(row, number)
+        return found
+
+    panels = dict(_trend_panels(table(True), FIT_ORIENTATION))
+    assert list(panels) == ["Hermans f", "share of crystallites", "rDoC"]
+    names = [curve[0] for curve in panels["share of crystallites"]]
+    assert names == ["parallel (χ ≈ 0°)", "perpendicular (χ ≈ 90°)", "random"]
+    assert panels["share of crystallites"][1][2].tolist() == [0.45, 0.63, 0.74]
+    assert panels["share of crystallites"][1][3].tolist() == [0.01] * 3  # with its error bars
+    assert [label for label, _curves in _trend_panels(table(False), FIT_ORIENTATION)] == ["Hermans f", "rDoC"]
+    from src.gimap.features.analyze.application import BatchChoices
+    from src.gimap.features.analyze.application.batch_report import ORIENTATION_PLOT_SHARES, BatchRun, readme_text
+
+    run = BatchRun(choices=BatchChoices(tables=False, fit=FIT_ORIENTATION), destination=Path("."), stem="film")
+    run.fit_panels = list(panels)
+    assert ORIENTATION_PLOT_SHARES in readme_text(run.choices, batch="film", frame="f1", frames=3, curves=[], run=run)
+    run.fit_panels = ["Hermans f", "rDoC"]
+    assert ORIENTATION_PLOT_SHARES not in readme_text(run.choices, batch="film", frame="f1", frames=3, curves=[], run=run)

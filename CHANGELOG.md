@@ -1383,8 +1383,11 @@ the end of this version before you update.
   give a Hermans f that averages the two and can be near 0 though no crystallite is random. Every ring is also
   fitted with two directions and a random part; when that fit describes the ring clearly better than one direction,
   Results, the reports and Phases ▸ Pole Figure give the three shares with their 1σ, and Batch Export ▸
-  Orientation has `fraction parallel`, `fraction perpendicular` and `fraction random` columns. User Manual 5.5,
-  5.7, 5.9; Physics and Methods 7.11.
+  Orientation has `fraction parallel`, `fraction perpendicular` and `fraction random` columns and draws them in the
+  trend plot. Each part holds at
+  least 10 % of the crystallites or of the measured intensity: a lobe along the normal holds few crystallites for its
+  intensity, so one as bright as the lobe in the plane is read too. User Manual 5.5, 5.7, 5.9; Physics and Methods
+  7.11.
 - **Fit Peaks in a Window names the strongest peak.** Each area is also given in % of the largest in the window,
   the strongest peak is in bold, and the saved table has an `area (% of largest)` column. User Manual 5.4.
 - **After Clear, a typed αi waits to be kept.** Clear starts another data set, often another sample, and the αi
@@ -1513,6 +1516,13 @@ the end of this version before you update.
 
 ### Automatic analysis and AI
 
+- **Upright cylinders in the automatic GISAXS analysis.** With **Particle shape: Upright cylinders** given, the doubt
+  that the cylinders may stand for spheres is recorded as settled instead of asked again. The decision **height** says
+  that the horizontal cut does not measure the height of upright cylinders and that **Analyze ▸ Send Both Cuts to
+  Fitting** does. A 2π/q* peak that the fit describes without interference between the particles and without a
+  competing model is named *a maximum of the particles' own form factor, not a spacing*. A second maximum below the
+  substrate's Yoneda band is also read as an interference maximum of particles some 15 nm tall or more, in the report
+  and in the Cuts step. User Manual 5.3, 5.5; Physics and Methods 6.7, 8.4, 8.5.
 - **Run Automatic Analysis runs a SAXS frame as SAXS.** In **SAXS** mode, or when Auto takes a frame for transmission,
   the run asks for no αi. When the mask is empty it traces the beam stop and its holder as **Find beam stop** does and
   masks them (an unmasked stop gives a false rise or peak at the lowest q), then gives R_g, the Porod exponent, the
@@ -2103,7 +2113,8 @@ the end of this version before you update.
 ### Compare and stages
 
 - **Compare takes samples of one curve each.** **Add ▸ Samples (One Curve per File)…** (or a single curve file dropped
-  on the page) adds each file as a sample, named after the file. Samples are compared with each other and with series:
+  on the page, or several files of one name dropped from folders of their own) adds each file as a sample, named after
+  the file (with its folder where names repeat). Samples are compared with each other and with series:
   how far every two are apart and, from three on, the groups. With samples only, the page shows their curves over the
   whole side and hides what samples do not have (Start and end, the change and paths plots, the stages); Save All
   writes the table of every sample, the curves plot and a README. The summary gives the q range compared and says when

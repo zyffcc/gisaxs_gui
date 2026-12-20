@@ -2012,7 +2012,9 @@ cut takes the brighter; when a second band stands out clearly, a line under the 
 and which one is cut, with a link such as **Cut at 0.121°** that moves the horizontal cut onto the other band (its
 height unchanged). Structures inside a film scatter most at the film's band. The lower band belongs to the layer of
 lower electron density: a polymer or hybrid film on silicon, or the substrate under a dense film (a perovskite, a
-metal) on glass. **Auto Cuts** goes back to the brighter band. Thickness fringes give no such line (*Physics and
+metal) on glass. Particles some 15 nm tall or more on a substrate can also give a maximum below the substrate's
+band (an interference of the scattering paths), and the line names that reading too: without a film, keep the cut on
+the brighter band. **Auto Cuts** goes back to the brighter band. Thickness fringes give no such line (*Physics and
 Methods* 6.7).
 
 **Halves of the horizontal cut.** qy is signed: the two sides of the beam are two measurements of
@@ -2552,7 +2554,11 @@ header records the factors and limits of the analysed ring of that curve.
    proposes one or two populations of spheres and upright cylinders, with or without a paracrystal
    distance D, and their values; with the particle shape given, one population of that shape. Each solution is
    refined by least squares and weighted by its posterior probability. The length scale 2π/q\* is independent
-   of the fit. Confirm the model in Fitting.
+   of the fit; when the fit describes its peak without a paracrystal and no paracrystal model competes, **length
+   scale** and the report section add that the peak is *a maximum of the particles' own form factor, not a spacing*.
+   For upright cylinders, the decision **height** says that the horizontal cut does not measure their height and
+   that **Analyze ▸ Send Both Cuts to Fitting** does (Fit Several Curves Together, section 6.6). Confirm the model in
+   Fitting.
 
 **Fit level.** The fit uses what is known about the sample and the cut; the report states the level and the
 reason under *Decisions*:
@@ -2588,7 +2594,7 @@ The field keeps your answer for the next runs of the session; **Choose…** lets
 On the command line use `--shape sphere` or `--shape upright-cylinder`. With the shape given, the run still asks when
 the fits with and without a paracrystal fit comparably well, or when two solutions of the shape place a value
 differently: a broad distribution of small particles and a narrower one of larger particles can describe the same
-cut.
+cut. Given upright cylinders, the doubt that they may stand for spheres is settled: it moves to *Decisions*.
 
 **The table of solutions.** The solutions are ranked by probability **p**, or by **BIC weight** if evidence
 sampling failed. Probabilities are relative to the compositions that were tried; the single solution of a
@@ -3317,7 +3323,8 @@ scan, without `_m01`.
   background and its source, αi, the exposure and the saturated pixels in the ring. A frame whose ring does not stand above the background (an amorphous or molten film)
   keeps its rDoC, near 0, and has no f; neither has an f outside [−0.5, 1]. The note says why, and also when the
   ring's centre lies near the edge of the window (move or widen the band) or pixels are saturated. The trend plot
-  shows f in its systematic range with f_iso, and rDoC. A line under the table's header says when rDoC is not
+  shows f in its systematic range with f_iso, the three shares where a frame has two directions (f averages them and
+  can fall toward f_iso while the crystallites turn from one direction to the other), and rDoC. A line under the table's header says when rDoC is not
   directly comparable between the frames: exposure times that differ while the frames are not divided by them
   (**Normalisation**, section 5.2), or different incidence angles. **Try on This Frame** shows f, rDoC and the pole
   model of the frame on screen (*Physics and Methods* 11.19).
@@ -4860,8 +4867,9 @@ every sample. Two or more series are compared with each other; one alone is desc
   named *the curve for Fitting*, files that are not Analyze's *other files*), and the series is named
   *`<sample or batch>` · `<curve>`*. A Batch Export table of all frames (`<name>_<curve>_frames.csv`) can be added as
   a series too.
-- A folder or curve files can also be dropped on the page; a single curve file is a sample. The same map or folder
-  is not added twice.
+- A folder or curve files can also be dropped on the page; a single curve file is a sample, and so is each of several
+  files of one name from folders of their own (such as `RT/radial.dat` and `80C/radial.dat`; a message names
+  **Add ▸ Series from Curve Files…** for reading them as one series). The same map or folder is not added twice.
 - Folder discovery and curve reading run in a background queue; folders are added in the order requested.
   The job panel shows progress and **Cancel**. Cancel removes unfinished series and queued imports; series
   already read in full stay. A directory scan or single-table read in progress finishes before its result is

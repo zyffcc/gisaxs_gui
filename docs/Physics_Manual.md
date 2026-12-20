@@ -1697,7 +1697,10 @@ Maxima closer than that separation are one flat top (a median of counts steps by
 reported when exactly one maximum counts anywhere in the search and it lies at an exit angle a critical angle can have
 at this wavelength, `α_f ≤ 0.42° · λ/Å + 0.05°` (the densest metals, about 0.37–0.40° · λ/Å, and an α_i a little
 off). Thickness fringes and the oscillations of a vertical form factor give several maxima, and then none is
-reported. Nothing is reported without α_i, or when `r_Y` itself lies above that limit. The Cuts step names both bands
+reported. Particles on a substrate can give one maximum below the substrate's band from the interference of the four
+DWBA paths: upright cylinders of R = 6 nm and spheres on Si at α_i = 0.4° and λ = 1 Å show it at α_f ≈ 0.04–0.07° from
+a height of about 14 nm, and several maxima from about 30 nm. It passes the rule; the report names this reading
+beside that of a film. Nothing is reported without α_i, or when `r_Y` itself lies above that limit. The Cuts step names both bands
 and moves the cut to the other on request; the record gives `yoneda_second_band_alpha_f_deg`.
 
 With nonzero sample roll the Yoneda search follows constant exit angle across the side bands. The horizontal and vertical cut widths define q_z limits on the beam column and q_y limits at the horizon, respectively. The mean and error use the original measured pixels inside these limits. The detector displays the projected bands. The row and column rules below describe ψ = 0, where a horizon-height change of more than half a row across the detector triggers a warning.
@@ -2778,11 +2781,18 @@ resolved and is no population of crystallites), by the fit above (16 starts: o =
 w = 8° and 25° for each part). An attenuated run of bins at the horizon edge (the pole density below 0.75 of the 10°
 before it, the rule of the systematic range in §7.7) is left out of this fit and of the one-direction fits it is
 compared with: a part in the plane rises toward the horizon, where absorption and the exit-angle cut lower the last
-bins. The ring has **two directions** when this fit converges with χ²_red ≤ 5 (7.48a) and no width at a bound, φ_n
-and φ_p are each at least 10 % and three standard errors, and BIC = χ² + k ln N (k = 5, χ² with the systematic floor
+bins. The ring has **two directions** when this fit converges with χ²_red ≤ 5 (7.48a) and no width at a bound, each
+oriented part holds at least 10 % of the crystallites or of the intensity in the measured bins and φ_n and φ_p are each
+at least three standard errors, and BIC = χ² + k ln N (k = 5, χ² with the systematic floor
 of (7.48a), so that a difference within the 2 % the corrections leave open does not decide) is at least 10 lower than
 that of the one-direction fit of the ring and of one with its direction free (strong evidence on the scale of Kass and
-Raftery, 1995). The reports then give φ_n, φ_p and the random part 1 − o with their 1σ instead of "a random
+Raftery, 1995). The floor is on either scale because the pole density is weighted by sin χ: a lobe at χ ≈ 0 holds
+few crystallites for the intensity the detector records (two lobes of FWHM 19° and equal height on the detector give
+9 % along the normal),
+and a part in the plane holds many crystallites for little intensity (15 % in the plane can be 6 % of the intensity).
+A diffuse streak along q_z near χ ≈ 0 changes the background beside the ring too and leaves with b(χ) (§7.7,
+*Background around the ring*); where the result does not say that the background changes around the ring, check the q
+map for such a streak before reading a small share along the normal. The reports then give φ_n, φ_p and the random part 1 − o with their 1σ instead of "a random
 orientation is not excluded", say that one direction does not describe the ring (in place of "pole fit not
 determined") or describes it less well (in place of its estimates, when it passes its own criteria), and give the two
 widths, χ²_red and the BIC gain; f stays as measured (§7.7). The model with two directions then also fills the
@@ -2792,8 +2802,10 @@ can also be two reflections of one texture in one ring whose planes are perpendi
 [001] fibre; *Crystal orientation from assigned rings* (below) tells them apart when the phase is known.
 
 On synthetic rings (FWHM 12° and 15°, no pixels at |χ| < 6°) the shares come back within three standard errors for
-mixtures from 70/15 to 15/70 % with up to 15 % random, and neither one direction nor an isotropic ring is read as
-two; on the public P08 frame no ring is. The record gives the reading in `systematics.two_directions` (whether found,
+mixtures from 70/15 to 15/70 % with up to 15 % random, and from 5/85 % (14 % of the intensity along the normal) and
+7/93 % (FWHM 19°, 22 % of the intensity); neither one direction, an isotropic ring nor a trace (2 % of the
+crystallites along the normal, 6 % of the intensity; 3 % in the plane, 1 %) is read as two; on the public P08 frame no
+ring is. The record gives the reading in `systematics.two_directions` (whether found,
 the three shares, f of the model and the two widths with their errors, the BIC gain, and why not when not found) and
 the full fit in `two_directions`.
 
@@ -3202,7 +3214,10 @@ to the measured counts with Poisson noise, shows no flattening either way: such 
 43–53 nm with the paracrystal and over 38–74 nm without it (three draws each). The nearness of 55.6 nm to 53.6 nm is
 chance. D* is therefore a result of its own, and the fit of section 8.5 takes no start from it. The
 records keep its value under the key `spacing.distance_nm` and what it was read from under `spacing.kind` (`maximum`,
-`broad_maximum` or `shoulder`).
+`broad_maximum` or `shoulder`). After the fit of section 8.5, a peak (`maximum` or `broad_maximum`) that the reported
+solution describes without a paracrystal, converged, with χ²ᵣ ≤ 10 and no competing model, is read again as *a
+maximum of the particles' own form factor, not a spacing* (`spacing.reading`: `form factor`): dilute upright cylinders
+of R = 6 nm give one at 2π/q* ≈ 7.6 nm, their second lobe.
 
 **Ordered films.** The same maxima — at least 10 bins from q_y = 0, without the flags spike, broad or fit_failed, each
 position known to half a bin — are compared with the reflection ratios of section 6.12 (lamellae, hexagonally packed
@@ -3245,7 +3260,11 @@ most probable of one and of two populations). With the particle shape given (**P
 given composition (1 sphere, 2 random cylinder, 3 vertical cylinder,
 each population with a paracrystal: Batch Export's **Model**, the `components` of the tool) is fitted whole. Random
 cylinders and three populations are fitted only then; random cylinders take far longer. The network needs no start.
-The fit needs at least 8 points; a cut of more than 1000 points is merged first (section 6.9).
+The fit needs at least 8 points; a cut of more than 1000 points is merged first (section 6.9). The horizontal cut lies
+at the Yoneda band, where q_z·h is small, so the height of upright cylinders is not a parameter of its fit; for such a
+solution the decision *height* says so and points to the fit of both cuts (section 9.18). With the shape given as
+upright cylinders, the flag that a cylinder may stand for a sphere of its radius (section 9.13) is a decision, not a
+point to check.
 
 **Scores.** For each solution, with r_i = (I_model(q_i) − I_i)/σ_i:
 
@@ -3316,7 +3335,7 @@ Further rules of the report (`gisaxs_choice.py`):
   *fit caveat* under *Decisions*.
 - When another composition has p ≥ 0.2, when another solution of the reported model places a value elsewhere, or
   with `cyl_sphere`, the point to check asks for the particle shape (option `particle_shape`, `--shape`), unless it
-  was given. One cut of a broad size distribution often fits several compositions, and a shape known from the sample
+  was given (`cyl_sphere` is then a *fit caveat*: the shape given settles it). One cut of a broad size distribution often fits several compositions, and a shape known from the sample
   removes that choice.
 - A sphere or random-cylinder radius flagged `qzR_cov` (level 3, q₊R above 1.7, section 9.13) is *not determined*
   when the network chose the composition: other fits of such a cut often place it elsewhere. With the shape given,

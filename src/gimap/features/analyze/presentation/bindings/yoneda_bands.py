@@ -17,7 +17,8 @@ from src.gimap.app.presentation.i18n import tr, trf
 from ...application import GISAXS
 
 TWO_BANDS = ("Two Yoneda bands, at αf = {low}° and {high}°: layers of lower and higher electron density, such as a film "
-             "and its substrate.")
+             "and its substrate. Without a film, the lower can be an interference maximum of particles some 15 nm tall "
+             "or more.")
 CUT_ON = "The horizontal cut is on the band at {angle}°."
 CUT_ELSEWHERE = "The horizontal cut is set by hand, on neither band."
 CUT_BOTH = "The horizontal cut covers both bands."
@@ -25,7 +26,9 @@ CUT_AT = "Cut at {angle}°"
 """A link (the markup is added around the translated words)."""
 BANDS_TIP = ("Structures inside a film scatter most at the film's band. The lower band belongs to the layer of lower "
              "electron density (αc grows with it): a polymer or hybrid film on silicon, or the substrate under a dense "
-             "film (a perovskite, a metal) on glass. Auto Cuts goes back to the brighter band.")
+             "film (a perovskite, a metal) on glass. Particles some 15 nm tall or more on a substrate can give a "
+             "maximum below its band (an interference of the scattering paths): without a film, keep the cut on the "
+             "brighter band. Auto Cuts goes back to the brighter band.")
 
 
 def _angle(value: float) -> str:
