@@ -24,11 +24,12 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import GISAXS, BatchChoices, SeriesMap
 from ...application.series_drift import specular_rows, yoneda_drift
+from ...application.series_frame_incidence import incidence_offsets
 from ..batch_texts import geometry_notice
 from ..series_texts import (
     CUT_OF_SERIES, HOW_TO, HOW_TO_SUMS, LISTED_FILES, LISTED_FRAMES, LISTED_SUMS, LISTED_SUMS_SHORT, MAP_DONE_SUMS,
     MAP_DONE_SUMS_FAILED, NEEDS_GEOMETRY, NO_FRAMES_IN_RANGE, SUM_SWITCHED_OFF, cut_sentence, map_group, map_title,
-    range_words,
+    offsets_text, range_words,
 )
 from ..texts import curve_title
 from ..views.series_view import (
@@ -494,7 +495,9 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
         checks = [(fact.number, fact.header_checks) for fact in self._series_map.facts] if self._series_map else []
         drift = yoneda_drift(self._series_map) if self._series_map is not None else None
         crossed = specular_rows(self._series_map) if self._series_map is not None else None
-        # (a held cut that misses the band wants a choice; a band that moved is told, as the physics it may be)
+        offsets = incidence_offsets(self._series_map) if self._series_map is not None else None
+        # (a held cut that misses the band wants a choice; a band that moved is told, as the physics it may be;
+        # frames measured at another αi come first, since they explain a band that lies elsewhere)
 
         def said() -> str:  # (said again in the interface language after a switch, see ``_series_language``)
             values = dict(n=len(self._series_rows), curve=self._series_curve_name())
@@ -508,11 +511,12 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
                         if failures else trf("Series map: {n} frames of {curve}", **values))
             moved = trf(drift.notice()[0], **drift.notice()[1]) if drift is not None else ""
             reflected = trf(crossed.notice()[0], **crossed.notice()[1]) if crossed is not None else ""
-            return " · ".join(filter(None, (text, geometry_notice(checks), moved, reflected, note)))
+            tilted = offsets_text(offsets)
+            return " · ".join(filter(None, (text, geometry_notice(checks), tilted, moved, reflected, note)))
 
         text = said()
         level = ("warning" if failures or note or geometry_notice(checks) or (drift and drift.misses) or crossed
-                 else "ok")
+                 or offsets else "ok")
         # The line above the map says what it holds: the status line says the map only when something went wrong,
         # or the Yoneda band moved.
         told = level == "warning" or drift is not None

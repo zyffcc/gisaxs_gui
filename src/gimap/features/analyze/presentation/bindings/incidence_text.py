@@ -4,6 +4,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.geometry.incidence_support import corroborated, leading_feature, supporting_features
 from src.gimap.shared.numbers import format_number
 
+COARSE = "Too coarse to give αi: the estimates below lie within three of their errors of 0°."
 FEATURE_WORDS = {"specular": "the specular-like spot", "horizon": "the shadow edge", "yoneda": "the Yoneda band"}
 
 
@@ -34,8 +35,9 @@ def incidence_text(record, kind):
             observed.append(trf("{feature} supplies {weight}% of the incidence weight.", feature=tr(label),
                                 weight=f"{100 * record['estimator_weights'][dominant]:.2f}"))
     else:
-        observed.insert(0, tr("Incidence estimates disagree." if record.get("method") == "disagreement"
-                              else "No incidence angle could be measured."))
+        coarse = any((record.get(name) or {}).get("deg", 0) > 0 for name in ("horizon", "specular", "yoneda"))
+        observed.insert(0, tr("Incidence estimates disagree." if record.get("method") == "disagreement" else
+                              COARSE if coarse else "No incidence angle could be measured."))
     reference = record.get("override_deg", record.get("reference_deg"))
     decision = record.get("decision")
     if decision == "disagreement":

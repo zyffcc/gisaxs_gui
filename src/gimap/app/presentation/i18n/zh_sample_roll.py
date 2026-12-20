@@ -28,4 +28,6 @@ SAMPLE_ROLL_ZH = {
     "Could not measure sample roll: {error}": "无法测量样品滚转角：{error}",
     "The sample roll must be finite.": "样品滚转角必须为有限数。",
     "Invalid sample roll measurement.": "样品滚转角测量记录无效。",
+    "The frame estimate from {feature}, αi = {value}°, lies within three of its errors of 0°: too coarse to supply αi.":
+        "帧上{feature}给出的估计 αi = {value}°，离 0° 不到其误差的三倍：太粗，不能用来给出 αi。",
 }

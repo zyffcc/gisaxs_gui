@@ -565,3 +565,26 @@ def test_an_open_question_without_an_option_carries_its_next_step_into_the_summa
     assert lines[at + 2] == "  - asked for: growth_0004.tif"
     asked = lines.index("- **incidence angle αi** — " + ALPHA_GISAXS["why"] + " → `--incidence-deg A`")
     assert lines[asked + 1].startswith("  - asked for:")  # an option is the next step already
+
+
+def test_a_frame_estimate_too_close_to_zero_says_what_the_frame_gave() -> None:
+    """A short distance makes a pixel span 0.1° of exit angle: the shadow edge of a frame at αi = 0.32° then gives
+    0.30 ± 0.10°, within three errors of 0°. The decision and the αi question say so instead of "unresolved"."""
+    from src.gimap.app.presentation.i18n import apply_language
+    from src.gimap.features.assistant.application.pipeline_roll import coarse_estimate, incidence_reason
+    from src.gimap.features.assistant.presentation.guided_words import words
+
+    record = {"deg": None, "error_deg": None, "method": "unavailable", "reference_deg": None,
+              "reference_source": "missing", "decision": "unresolved", "specular": None, "yoneda": None,
+              "horizon": {"deg": 0.2985, "error_deg": 0.0996, "position_px": [333.0, 392.0], "details": {}}}
+    said = incidence_reason(record)
+    assert said == ("no nominal αi. The frame estimate from the shadow edge, αi = 0.30 ± 0.10°, lies within three of "
+                    "its errors of 0°: too coarse to supply αi.")
+    assert coarse_estimate(dict(record, method="disagreement")) is None  # (estimates that disagree are said so)
+    assert coarse_estimate(dict(record, horizon=None)) is None
+    assert incidence_reason(dict(record, horizon=None)).endswith("The frame estimate is unresolved (unavailable).")
+    apply_language("zh")
+    try:
+        assert "帧上阴影边缘给出的估计 αi = 0.30 ± 0.10°，离 0° 不到其误差的三倍" in words(coarse_estimate(record))
+    finally:
+        apply_language("en")

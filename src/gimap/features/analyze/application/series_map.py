@@ -26,6 +26,7 @@ from .models import FrameAnalysis
 from .peak_pixels import saturated_bins
 from .ports import FRAME_OF, CurveWriter, source_name
 from .series_drift import specular_rows, yoneda_drift
+from .series_frame_incidence import estimate_of, frame_estimate, incidence_offsets
 from .series_reproduction import series_recipe
 from .series_times import series_times
 from .use_cases import SOFTWARE
@@ -71,7 +72,8 @@ WIDTH_NOTE = (
 )
 """Said with the peak table and at the trace (``track_peak``)."""
 _FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s",
-          "incidence_deg", "file_time", "header_checks", "saturated", "yoneda", "held_rows", "specular")
+          "incidence_deg", "file_time", "header_checks", "saturated", "yoneda", "held_rows", "specular",
+          "incidence_estimate")
 
 
 class RowLabel(str):
@@ -102,6 +104,8 @@ class RowLabel(str):
     """The edges of the horizontal cut held for every frame of the series (``markers["series_cut"]``), or ``None``."""
     specular: Optional[tuple] = None
     """``(αi in °, detector row)`` of the specular reflection in the frame's horizontal cut, or ``None``."""
+    incidence_estimate: Optional[tuple] = None
+    """``(αi in °, error, feature)`` measured in the frame, not applied (``series_frame_incidence``), or ``None``."""
 
     def __new__(cls, text: str = "", **facts):
         label = super().__new__(cls, text)
@@ -138,7 +142,8 @@ def row_label(analysis: FrameAnalysis, key: str = "") -> RowLabel:
     """What a frame is called as a row of the map: its file — a set of module files by its scan, without
     “_m01” —, the frame of a multi-frame source counted from 1 (“frame 4 of 12”), and how many further
     frames were summed with it. The same words as the columns of a Batch Export's tables. ``key``: the map's
-    curve, whose saturated pixels the row keeps."""
+    curve, whose saturated pixels the row keeps; with it a grazing-incidence row also keeps αi measured in its frame
+    when αi was entered or comes from the profile (``series_frame_incidence``)."""
     metadata = analysis.metadata or {}
     name = with_suffix(source_name(analysis.path, metadata), analysis.path, metadata,
                        getattr(analysis, "batch_suffix", ""), stem=False)
@@ -154,6 +159,7 @@ def row_label(analysis: FrameAnalysis, key: str = "") -> RowLabel:
         incidence_deg=_number(nominal_incidence(analysis)[0]) if grazing else None,
         file_time=str(metadata.get("file_time") or "") if not summed > 1 else "",
         saturated=saturated_bins(analysis, key) if key else (), **_band_facts(analysis),
+        incidence_estimate=frame_estimate(analysis) if key and grazing else None,
     )
 
 
@@ -246,6 +252,7 @@ def row_facts(rows: Sequence[tuple], *, numbers: Optional[Mapping] = None, group
             saturated=tuple(getattr(label, "saturated", ()) or ()),
             yoneda=_pair(getattr(label, "yoneda", None)), held_rows=_pair(getattr(label, "held_rows", None)),
             specular=_pair(getattr(label, "specular", None)),
+            incidence_estimate=estimate_of(getattr(label, "incidence_estimate", None)),
         ))
     return tuple(facts)
 
@@ -406,6 +413,9 @@ def series_header(series: SeriesMap) -> list[str]:
     crossed = specular_rows(series)
     if crossed is not None:
         lines.append(f"specular reflection: {crossed.line()}")
+    offsets = incidence_offsets(series)
+    if offsets is not None:
+        lines.append(f"incidence measured in the frames: {offsets.line()}")
     if built.get("incidence"):
         lines.append(f"incidence: {built['incidence']}")
     events = (built.get("events") or {}).get("events") or []
@@ -460,6 +470,7 @@ def series_record(series: SeriesMap) -> dict[str, Any]:
         "name_axis": built.get("name_axis") or None,
         "preview": built.get("preview") or None,
         "specular_reflection": crossed.record() if (crossed := specular_rows(series)) is not None else None,
+        "incidence_measured_in_frames": offsets.record() if (offsets := incidence_offsets(series)) is not None else None,
         "rows": [
             {"frame": fact.number, "label": str(series.labels[row]), "file": fact.source,
              "frame_index": fact.frame_index, "frame_count": fact.frame_count, "summed_frames": fact.summed,
@@ -467,7 +478,9 @@ def series_record(series: SeriesMap) -> dict[str, Any]:
              "time_s": None if times is None else times[row], "timestamp": fact.timestamp or None,
              "header_checks": check_record(fact.header_checks),
              **({"saturated_pixels_in_curve": sum(count for _x, count in fact.saturated)} if fact.saturated else {}),
-             "incidence_deg": fact.incidence_deg, "file_time": fact.file_time or None}
+             "incidence_deg": fact.incidence_deg, "file_time": fact.file_time or None,
+             "incidence_measured": None if fact.incidence_estimate is None else dict(zip(
+                 ("deg", "error_deg", "from"), fact.incidence_estimate))}
             for row, fact in enumerate(series.facts)
         ],
         "settings": built.get("settings"),

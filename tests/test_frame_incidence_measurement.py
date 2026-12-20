@@ -240,3 +240,18 @@ def test_a_fluctuation_on_a_bright_band_above_a_quiet_shadow_is_not_a_spot():
     data, valid, g = _bright_above_quiet(bump=.3525, spot=.47)
     found = measure_incidence(data, g, valid=valid, roll_deg=0.).specular
     assert found is not None and abs(found.deg - .47) < .01
+
+
+def test_an_edge_too_close_to_the_beam_for_its_error_is_said_too_coarse():
+    """115 mm from the sample a 0.2 mm pixel spans 0.1° of exit angle: the shadow edge of a sample at αi = 0.32° then
+    lies within three of its errors of 0°. Measure from frame says the estimate is too coarse, with its value."""
+    from src.gimap.features.analyze.presentation.bindings.incidence_text import COARSE, incidence_text
+    from tests.test_sample_roll_measurement import _frame as rolled_frame
+
+    data, valid, g = rolled_frame(2.3)
+    result = measure_incidence(data, g, valid=valid, technique="giwaxs", roll_deg=2.3)
+    assert result.deg is None and result.method == "unavailable"
+    assert 0 < result.horizon.deg <= 3 * result.horizon.error_deg and abs(result.horizon.deg - .32) <= result.horizon.error_deg
+    lines = incidence_text(result.as_dict(), "giwaxs").splitlines()
+    assert lines[0] == COARSE and lines[1].startswith("Shadow edge  0.30 ± 0.10°")
+    assert incidence_text(dict(result.as_dict(), horizon=None), "giwaxs").startswith("No incidence angle could be measured.")

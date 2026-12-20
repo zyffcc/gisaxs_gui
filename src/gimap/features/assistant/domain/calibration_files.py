@@ -339,10 +339,12 @@ def path_candidates(text: str) -> list[list[str]]:
 
 
 _NAME = r"A-Za-z0-9_.+()\-"
+_ENDINGS = r"\.(?:poni|json|cbf|tiff?|nxs|h5|hdf5|edf)"
 _NAMED_FILE = re.compile(
-    rf"(?<![{_NAME}])([A-Za-z0-9_][{_NAME}]*\.(?:poni|json|cbf|tiff?|nxs|h5|hdf5|edf))(?![A-Za-z0-9_+()\-]|\.[A-Za-z0-9_])",
-    re.IGNORECASE,
-)
+    rf"(?<![{_NAME}])([A-Za-z0-9_][{_NAME}]*{_ENDINGS})(?![A-Za-z0-9_+()\-]|\.[A-Za-z0-9_])", re.IGNORECASE)
+_IN_BRACKETS = re.compile(
+    rf"(?<![A-Za-z0-9_.+\-])([A-Za-z0-9_][A-Za-z0-9_.+\-]*{_ENDINGS})(?![A-Za-z0-9_+\-]|\.[A-Za-z0-9_])", re.IGNORECASE)
+"""A name without brackets of its own, also where the text puts it in brackets: “(day1_calibration.poni)”."""
 
 
 def file_name_mentions(text: str) -> list[str]:
@@ -353,9 +355,11 @@ def file_name_mentions(text: str) -> list[str]:
     so that ``0.2 deg`` or ``12.4 keV`` is never a name; a name with spaces needs its path in quotes.
     """
     names: list[str] = []
-    for match in _NAMED_FILE.finditer(text or ""):
-        if match.group(1).lower() not in (name.lower() for name in names):
-            names.append(match.group(1))
+    found = sorted([(match.start(1), match.group(1)) for pattern in (_NAMED_FILE, _IN_BRACKETS)
+                    for match in pattern.finditer(text or "")])
+    for _start, name in found:
+        if name.lower() not in (known.lower() for known in names):
+            names.append(name)
     return names
 
 

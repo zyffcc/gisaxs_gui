@@ -45,6 +45,8 @@ FRAME_INCIDENCE_ZH = {
     "Needs a material αc": "需要材料临界角 αc",
     "Incidence estimates disagree.": "各方法测得的入射角不一致。",
     "No incidence angle could be measured.": "未能测得入射角。",
+    "Too coarse to give αi: the estimates below lie within three of their errors of 0°.":
+        "太粗，不能给出 αi：下面的估计值离 0° 都不到其误差的三倍。",
     "Using measured αi. The reference ({value}°) differs by more than 3σ.":
         "使用实测 αi。参考值（{value}°）与实测值相差超过 3σ。",
     "Using reference αi ({value}°), within 3σ of the measurement.":

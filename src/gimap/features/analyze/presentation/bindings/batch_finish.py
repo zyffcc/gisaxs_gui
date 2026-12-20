@@ -8,7 +8,10 @@ from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import FOLDERS
+from ...application.series_drift import yoneda_drift
+from ...application.series_frame_incidence import incidence_offsets
 from ..batch_texts import batch_end_text, end_toast_text
+from ..series_texts import offsets_text
 
 
 class BatchFinishMixin:
@@ -61,6 +64,9 @@ class BatchFinishMixin:
             show_toast(self, end_toast_text(run, stopped=self._batch_stopping, tables_error=tables_error), level=level,
                        action=(tr("Open Folder"), self._batch_open_folder))
         self._batch_live_finish()
+        notes = self._batch_map_notes() if live else ""
+        if notes:  # (as after Build Map: frames at another αi, a band outside the held cut)
+            self._status(" · ".join(filter(None, (text, notes))), "warning")
         self._series_fit_changed(finished=True)
         self._batch_panel_finish(done, seconds, live=live)
         then, self._batch_then = self._batch_then, None
@@ -69,6 +75,17 @@ class BatchFinishMixin:
                 then(destination / FOLDERS["fit_input"] if run.choices.fit_input else destination)
             except (RuntimeError, ValueError, OSError) as exc:
                 self._status(trf("Could not open the series in Fitting: {error}", error=exc), "error")
+
+    def _batch_map_notes(self) -> str:
+        """What the live map of a Batch Export says needs a look, as after Build Map ("" when nothing)."""
+        series = self._series_map
+        if series is None:
+            return ""
+        drift, missed = yoneda_drift(series), ""
+        if drift is not None and drift.misses:
+            template, values = drift.notice()
+            missed = trf(template, **values)
+        return " · ".join(filter(None, (offsets_text(incidence_offsets(series)), missed)))
 
 
 __all__ = ["BatchFinishMixin"]

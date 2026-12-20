@@ -144,6 +144,7 @@ def _specular(frame, valid, g):
             continue
         profile = excess[start:stop]
         smoothed = gaussian_filter1d(profile, 1.)
+        beside = gaussian_filter1d(flank[start:stop], 1.)
         differences = np.diff(profile)
         noise = 1.4826*np.median(abs(differences-np.median(differences)))/math.sqrt(2)
         peaks, props = find_peaks(smoothed, prominence=max(6*noise, 1e-12))
@@ -155,6 +156,8 @@ def _specular(frame, valid, g):
                 continue
             if prominence < 6*_local_noise(differences, peak, width):
                 continue  # the stretch's noise can come from a quiet shadow or beam stop below a bright band
+            if _crest(beside, peak, width) >= prominence:
+                continue  # the crest of a band across the axis, brightest at qy = 0 (a Yoneda band), not a spot
             # The brightest transverse column must lie on the predicted specular axis.
             line = np.where(usable[index], samples[index], -np.inf)
             if np.max(line[abs(offsets) <= 3]) < np.max(line[abs(offsets) >= 5]):
@@ -185,6 +188,16 @@ def _specular(frame, valid, g):
                              {"scattering_angle_deg": math.degrees(theta[index]), "prominence": prominence,
                               "fwhm_scattering_deg": width*step_deg*2, "arc_to_axis_ratio": arc_ratio,
                               "axial_profile": trace, "direct_beam_px": (g.beam_center_x_px, g.beam_center_y_px)})
+
+
+def _crest(beside, peak: int, width: float) -> float:
+    """How far the side strips rise at a candidate above their lowest level within two of its widths and three
+    samples on either side (as a prominence): a band that crosses the axis rises there too, a reflected beam does not."""
+    reach = int(math.ceil(2*max(width, 2.)))+3
+    left, right = beside[max(0, peak-reach):peak+1], beside[peak:peak+reach+1]
+    if not (np.isfinite(left).any() and np.isfinite(right).any()):
+        return 0.
+    return float(beside[peak]-max(np.nanmin(left), np.nanmin(right)))
 
 
 def _local_noise(differences, peak: int, width: float, reach: int = 15) -> float:

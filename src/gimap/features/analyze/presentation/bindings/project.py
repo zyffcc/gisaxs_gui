@@ -27,7 +27,9 @@ from src.gimap.app.presentation.i18n import tr, trf
 from ...application import RowLabel, settings_from_record, settings_record
 from ...application.indexing import IndexingSettings, phase_from_saved, saved_phase
 from ...application.series_drift import specular_rows, yoneda_drift
+from ...application.series_frame_incidence import incidence_offsets
 from ...application.series_reproduction import spool_recipe
+from ..series_texts import offsets_text
 from ..texts import message_text
 
 
@@ -41,7 +43,7 @@ PHASE_UNREADABLE = "The phase {name} of the project could not be read: {reason}"
 RECIPES_NOT_KEPT = ("The Series map was restored. Its reduction records exceeded the project size limit. "
                     "Build Map again to reproduce it.")
 _FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s",
-          "file_time", "incidence_deg", "header_checks", "yoneda", "held_rows", "specular")
+          "file_time", "incidence_deg", "header_checks", "yoneda", "held_rows", "specular", "incidence_estimate")
 
 
 def _encoded(values) -> dict:
@@ -163,6 +165,9 @@ class ProjectMixin:
         self._show_series_map(keep_view=False)
         self._find_stages()
         notes = [tr(RECIPES_NOT_KEPT)] if data.get("reduction_records_too_large") else []
+        offsets = incidence_offsets(self._series_map) if self._series_map is not None else None
+        if offsets is not None:  # (as after Build Map)
+            notes.append(offsets_text(offsets))
         drift = yoneda_drift(self._series_map) if self._series_map is not None else None
         if drift is not None:  # (as after Build Map)
             template, values = drift.notice()

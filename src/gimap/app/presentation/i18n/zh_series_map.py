@@ -616,6 +616,27 @@ SERIES_MAP_ZH = {
         "（Si 111：每 100 K 需加上 +0.026 %）。",
     "Peak spacing d (Å)": "峰的间距 d（Å）",
     "Spacing change Δd/d₀ (%)": "间距变化 Δd/d₀（%）",
+    ("The Yoneda band lies outside the horizontal cut held at rows {low}–{high} in frame {frames}: tick "
+     "“Find the cut again in every frame” to follow the band, or keep the cut to compare one exit angle in "
+     "every frame"):
+        ("在第 {frames} 帧中，Yoneda 带落在固定于第 {low}–{high} 行的水平切线之外：要跟随 Yoneda 带，请勾选"
+         "“在每一帧里重新找切线”；要在每一帧比较同一个出射角，保持切线不变"),
+    ("The frames give αi = {median}° (median of {n} frames, from {feature}), not the {nominal}° set in "
+     "Geometry: if the logbook agrees, enter {median}° there and build the map again"):
+        ("这些帧测得 αi = {median}°（{n} 帧的中位数，来自{feature}），不是“几何”中设的 {nominal}°：如果实验记录也是这样，"
+         "请在那里输入 {median}°，再重新生成热图"),
+    ("Frame {frames} gives αi = {estimate}° (from {feature}), not the {nominal}° set in Geometry: if the "
+     "logbook agrees, leave it out of the map (Remove frame; Choose Frames… for a file of several frames) and "
+     "analyse it on its own at that αi"):
+        ("第 {frames} 帧测得 αi = {estimate}°（来自{feature}），不是“几何”中设的 {nominal}°：如果实验记录也是这样，"
+         "请把它从热图中去掉（“移除所选帧”；多帧文件用“选择帧…”），再用这个 αi 单独分析它"),
+    ("Frames {frames} give αi = {low}–{high}° (from {feature}), not the {nominal}° set in Geometry: if the "
+     "logbook agrees, leave them out of the map (Remove frame; Choose Frames… for a file of several frames) "
+     "and analyse them on their own at their αi"):
+        ("第 {frames} 帧测得 αi = {low}–{high}°（来自{feature}），不是“几何”中设的 {nominal}°：如果实验记录也是这样，"
+         "请把它们从热图中去掉（“移除所选帧”；多帧文件用“选择帧…”），再用各自的 αi 单独分析"),
+    "the specular spot": "镜面反射斑",
+    "the specular spot and the shadow edge": "镜面反射斑和阴影边缘",
 }
 
 __all__ = ["SERIES_MAP_ZH"]

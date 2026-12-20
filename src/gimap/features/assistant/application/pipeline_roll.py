@@ -27,6 +27,9 @@ UNCORROBORATED_HINT = (
     "If the logbook gives {rounded}°, use it: Review αi ▸ Use frame αi, or --incidence-deg {option}. If "
     "{reference}° holds, select Keep entered αi or pass --keep-incidence."
 )
+COARSE_WHY = ("The frame estimate from {feature}, αi = {value}°, lies within three of its errors of 0°: too coarse "
+              "to supply αi.")
+"""Said when the frame's features gave αi, but too close to 0° for their error (a short distance, large pixels)."""
 SINGLE_FEATURE_WHY = (
     "The frame estimate αi = {value}° that supplies the missing angle rests on {feature} alone: no second feature of "
     "the frame confirms it."
@@ -86,6 +89,10 @@ def choose_frame_angles(pipeline):
         point = single_feature_point(incidence)
         if point is not None:
             pipeline._attention(FRAME_INCIDENCE_ITEM, *point)
+        coarse = coarse_estimate(incidence)
+        for entry in pipeline._run.attention if coarse else ():  # (the αi question says what the frame gave)
+            if entry["item"] == INCIDENCE_ITEM and coarse not in (entry.get("hint") or ""):
+                entry["hint"] = f"{entry.get('hint') or ''} {coarse}".strip()
 
 
 def single_feature_point(record):
@@ -108,6 +115,18 @@ def single_feature_point(record):
     return None
 
 
+def coarse_estimate(record):
+    """The sentence for a frame whose best feature gave αi within three of its errors of 0° (``None``: none such)."""
+    if not record or record.get("deg") is not None or record.get("method") != "unavailable":
+        return None
+    found = [(name, record.get(name)) for name in FEATURE_WORDS if isinstance(record.get(name), dict)]
+    found = [(name, item) for name, item in found if (item.get("deg") or 0) > 0 and (item.get("error_deg") or 0) > 0]
+    if not found:
+        return None
+    name, best = min(found, key=lambda pair: pair[1]["error_deg"])
+    return COARSE_WHY.format(feature=FEATURE_WORDS[name], value=format_number(best["deg"], best["error_deg"]))
+
+
 def incidence_reason(record):
     reference = record.get("override_deg", record["reference_deg"])
     source = record.get("override_source", record["reference_source"])
@@ -115,7 +134,7 @@ def incidence_reason(record):
     nominal = (f"{source} αi = {reference:g}°" if reference is not None
                else "no nominal αi")
     if value is None:
-        return f"{nominal}. The frame estimate is unresolved ({record['method']})."
+        return f"{nominal}. " + (coarse_estimate(record) or f"The frame estimate is unresolved ({record['method']}).")
     measured = f"frame αi = {format_number(value, error)}° ({record['method']})"
     if reference is not None and reference > 0:
         apart = "differ by more than 3σ" if abs(value - reference) > 3 * error else "agree within 3σ"

@@ -1516,6 +1516,17 @@ the end of this version before you update.
 
 ### Automatic analysis and AI
 
+- **An αi the frame cannot resolve; a calibration named in brackets.** When the shadow edge or the specular spot
+  gives αi within three of its errors of 0° (at a short distance one pixel spans 0.1° of exit angle), the report and
+  the αi question give that value and say it is too coarse, instead of "unresolved". A calibration file named in the
+  notes in brackets (*"… (day1_calibration.poni)"*) counts as named, as it does without them.
+- **Growth series without a header αi.** A bump of a few per cent on a bright diffuse band was taken as the specular
+  spot of a frame, and the frame was asked about an αi it was measured at all along; a candidate spot now has to
+  stand six times above the noise beside it as well. The batch summary gives the next step of an open question that
+  has no command-line option, for its frames only (the αi one frame measures: *Review αi ▸ Use frame αi* or
+  `--incidence-deg` for that frame). The note on files of one frame each says that analysing them one by one gives
+  the trend of a series in time and that `--series` takes the series in its final state. User Manual 10.7; Physics
+  and Methods 2.3.
 - **Upright cylinders in the automatic GISAXS analysis.** With **Particle shape: Upright cylinders** given, the doubt
   that the cylinders may stand for spheres is recorded as settled instead of asked again. The decision **height** says
   that the horizontal cut does not measure the height of upright cylinders and that **Analyze ▸ Send Both Cuts to
@@ -1680,6 +1691,14 @@ the end of this version before you update.
 
 ### Analyze: series
 
+- **αi measured in each frame of a series.** When αi was entered or comes from the profile, Build Map and the live map
+  of a Batch Export measure αi in every grazing-incidence frame from its specular spot and shadow edge, never applying
+  it, and name a frame taken at another angle with what to do (leave it out of the map and analyse it on its own), or
+  say the median once when the whole series was taken at another angle. Differences below 0.03° or five errors are not
+  said; the exports record each frame's estimate. A single frame whose Yoneda band lies far from the held horizontal
+  cut is named too, also in a series of three to five frames. A diffuse band brightest at qy = 0 that crosses the
+  specular axis is no longer taken for the specular spot (also in **Measure from frame** and the automatic analysis).
+  User Manual 5.6; Physics and Methods 2.3, 11.17.
 - **d and Δd/d₀ along a series, with their errors.** The Series traces **Peak spacing d (Å)** and **Spacing change
   Δd/d₀ (%)** follow the peak in the window on a map along q. The Parameter trend of a batch peak fit draws 1σ error
   bars and offers each peak's Δd/d₀ against the first fitted frame, with the errors of both; the peak table has

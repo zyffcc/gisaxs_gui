@@ -102,12 +102,24 @@ def _ring_stack(path: Path, frames: int) -> Path:
 
 
 def _grow_rings(path: Path, frames: int) -> None:
-    with h5py.File(path, "a") as handle:
-        data = handle["/entry/data/data"]
-        before = data.shape[0]
-        data.resize(frames, axis=0)
-        for index in range(before, frames):
-            data[index] = _ring_frame(200.0 + 10 * index, seed=index)
+    """Append frames as a detector does. A detector writes from another process; here the page's reader thread may
+    hold the file open in this process, which HDF5 refuses to open again for writing: wait for that read to end."""
+    deadline = time.monotonic() + 10.0
+    while True:
+        try:
+            handle = h5py.File(path, "a")
+        except OSError as error:
+            if "already open" not in str(error) or time.monotonic() > deadline:
+                raise
+            time.sleep(0.05)
+            continue
+        with handle:
+            data = handle["/entry/data/data"]
+            before = data.shape[0]
+            data.resize(frames, axis=0)
+            for index in range(before, frames):
+                data[index] = _ring_frame(200.0 + 10 * index, seed=index)
+        return
 
 
 def _master(folder: Path, name: str, chunks=(3, 3, 2)) -> Path:

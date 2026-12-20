@@ -2999,12 +2999,22 @@ angle of its own cut (section 6.5).
 
 In GISAXS the Yoneda band can move during a run: the film's critical angle changes as it forms, or αi changes as a
 heated stage tilts. After **Build Map** the status line warns when the band of some frames lies outside the held
-horizontal cut (*The Yoneda band lies outside the horizontal cut held at rows 202–206 in 3 frames (6–8) …*): tick
+horizontal cut, or the band of one frame lies far from it (*The Yoneda band lies outside the horizontal cut held at
+rows 202–206 in 3 frames (6–8) …*): tick
 **Find the cut again in every frame** to follow the band, or keep the cut to compare one exit angle in every frame.
 It also tells, as information, when the band moved two detector rows and 0.01° or more from where it lay in the
 first frames, and at which frames most; **Measure from frame** (section 4.1) on one of them tells a tilt from a
 change of the film. A project opened again says the same, and the exports of the map record the move
 ([Physics and Methods, section 11.17](Physics_Manual.md#1117-a-yoneda-band-that-moves-during-the-run)).
+
+When αi was entered or comes from the instrument profile (not from each file's header or name), the map also measures
+αi in every frame of a GISAXS or GIWAXS series, from the specular spot and the shadow edge, and never applies it. A
+frame taken at another angle — an alignment frame left in the folder, a stage that slipped — is named in the status
+line (*Frame 4 gives αi = 0.5004 ± 0.0065° (from the specular spot), not the 0.4° set in Geometry …*). If the logbook agrees,
+leave it out of the map (**Remove frame**, or **Choose Frames…** for a file of several frames) and analyse it on its
+own at that αi. When all frames give another angle, the line says their median once: enter it under Geometry and
+build the map again. Differences below 0.03° or within five of their errors are not said. A Batch Export with its live
+map says the same at the end, and the exports of the map record each frame's estimate.
 In a map of the horizontal cut the status line also names the frames whose cut holds the specular reflection
 (*The specular reflection lies in the horizontal cut in 3 frames (12–14, αi 0.18–0.2°) …*): in an αi scan the
 reflected beam passes through a held cut where αi equals the cut's exit angle, so a stage or odd frame there may be

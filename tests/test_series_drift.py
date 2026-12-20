@@ -18,7 +18,9 @@ import numpy as np
 import pytest
 
 from src.gimap.app.presentation.i18n import ZH, apply_language
-from src.gimap.features.analyze.application.series_drift import CHANGED, MISSES, YonedaDrift, yoneda_drift
+from src.gimap.features.analyze.application.series_drift import (
+    CHANGED, MISSES, MISSES_ONE, YonedaDrift, yoneda_drift,
+)
 from src.gimap.features.analyze.application.series_map import RowLabel, row_facts, series_header
 from src.gimap.features.analyze.domain.series_map import RowFacts
 from src.gimap.shared.detector_io import forget_layout
@@ -80,6 +82,24 @@ def test_a_held_cut_that_misses_the_band_names_the_frames() -> None:
     assert yoneda_drift(_map(rows, held=(202.0, 207.0), curve="vertical")).held is None
 
 
+def test_one_band_far_from_the_held_cut_is_named_also_in_a_short_series() -> None:
+    # A frame taken at another αi, or whose film differs: its band lies nine rows from a cut five rows wide.
+    drift = yoneda_drift(_map([204.5, 205.5, 203.5, 195.5, 204.0], held=(202.0, 207.0)))
+    assert drift.outside == (4,) and drift.first == () and not drift.moved
+    template, values = drift.notice()
+    assert template == MISSES_ONE and template.format(**values).startswith(
+        "The Yoneda band lies outside the horizontal cut held at rows 202–206 in frame 4: tick")
+    assert drift.line() == "outside the held cut (rows 202-206) in frames 4"
+    # In a long series too, though one frame is no share of its rows and moves no median.
+    long = yoneda_drift(_map([204.5] * 9 + [195.5] + [204.5] * 5, held=(202.0, 207.0)))
+    assert long.outside == (10,) and not long.moved
+    assert long.line().startswith("moved up to +0.0 detector rows") and long.line().endswith("in frames 10")
+    # Within 1.5 widths of the cut's centre a band is the row it was found in; two rows say nothing.
+    assert yoneda_drift(_map([204.5, 205.5, 203.5, 211.5, 204.0], held=(202.0, 207.0))) is None
+    assert yoneda_drift(_map([204.5, 195.5], held=(202.0, 207.0))) is None
+    assert yoneda_drift(_map([204.5, 205.5, 203.5, 195.5, 204.0])) is None  # (each frame cut at its own band)
+
+
 def test_the_rows_keep_their_band_through_a_worker_and_a_project(tmp_path: Path) -> None:
     from src.gimap.features.analyze.presentation.bindings.project import _row_from, _row_record
 
@@ -120,6 +140,6 @@ def test_the_map_says_the_band_left_the_cut_and_the_exports_record_it(tmp_path: 
 
 
 def test_the_drift_texts_have_their_chinese() -> None:
-    for text in (MISSES, CHANGED):
+    for text in (MISSES, MISSES_ONE, CHANGED):
         assert ZH.get(text) and ZH[text] != text
     assert isinstance(yoneda_drift(_map([204.5] * 4 + [209.5] * 4)), YonedaDrift)

@@ -35,6 +35,8 @@ EXTERNAL = ROOT / "tests" / "data" / "external"
     (r"Geometry: D:\beamtime\calib\final.poni and calib/agbh_0001.tif", ["final.poni", "agbh_0001.tif"]),
     ("E = 11.5 keV, 0.15 deg, pixel 55.0 um, v1.2.3, see notes.txt, old.json.bak", []),
     ("AgBH.TIF, AgBH.tif and agbh_(2).cbf", ["AgBH.TIF", "agbh_(2).cbf"]),
+    ("Geometry from the day-1 calibration (day1_calibration.poni). The sample", ["day1_calibration.poni"]),
+    ("(see calib/agbh_0001.tif, LaB6 at 12 keV)", ["agbh_0001.tif"]),
     ("", []),
 ])
 def test_file_names_written_in_notes(text: str, names: list[str]) -> None:

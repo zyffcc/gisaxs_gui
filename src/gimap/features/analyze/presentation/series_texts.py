@@ -280,6 +280,15 @@ def map_words(series, name: str, listed: int = 0) -> list[str]:
     return parts
 
 
+def offsets_text(offsets) -> str:
+    """The sentence on frames measured at another αi (``series_frame_incidence.IncidenceOffsets``), in the interface
+    language ("" without one)."""
+    if offsets is None:
+        return ""
+    template, values = offsets.notice()
+    return trf(template, **dict(values, feature=tr(values["feature"])))
+
+
 __all__ = [
     "AXIS_LABELS", "CUT_OF_SERIES", "FRAME_NAME", "FRAME_OF_TITLE", "FRAME_TITLE", "HOW_TO", "HOW_TO_SUMS",
     "LISTED_FILES", "LISTED_FRAMES", "LISTED_SUMS", "LISTED_SUMS_SHORT", "MAP_DONE_SUMS", "MAP_DONE_SUMS_FAILED",
@@ -290,4 +299,5 @@ __all__ = [
     "STAGES_NEED_EXPORT", "STALE_CURVE", "STALE_SETTINGS", "SUM_OF", "SUM_SHORT", "SUM_SWITCHED_OFF", "TEMPLATES",
     "TRACE_INTENSITY", "TRACE_NEAREST", "TRACE_NO_POINT", "TRACE_PEAK", "TRACE_WORDS", "VIEW_WORDS", "cut_sentence",
     "frame_title", "grazing_note", "grazing_text", "halves_words", "map_group", "map_title", "map_words", "range_words", "row_fact", "sum_note",
+    "offsets_text",
 ]

@@ -30,10 +30,17 @@ MOVED_DEG = 0.01
 that of the first rows (the degrees keep the jitter of a small-pixel detector far away from being said)."""
 OUTSIDE_SHARE = 0.1
 """A held cut misses the band when the band lies outside it in this share of the rows or more (and at least two)."""
+FAR_WIDTHS, FAR_ROWS, LEAST_FAR_ROWS = 1.5, 5.0, 3
+"""It also misses the band of a frame whose band lies farther from the cut's centre than ``FAR_WIDTHS`` widths of the
+cut and ``FAR_ROWS`` detector rows, also of one such frame and in a series of ``LEAST_FAR_ROWS`` frames with a band or
+more (a frame taken at another αi, or whose film differs)."""
 
 MISSES = ("The Yoneda band lies outside the horizontal cut held at rows {low}–{high} in {n} frames ({frames}): tick "
           "“Find the cut again in every frame” to follow the band, or keep the cut to compare one exit angle in every "
           "frame")
+MISSES_ONE = ("The Yoneda band lies outside the horizontal cut held at rows {low}–{high} in frame {frames}: tick "
+              "“Find the cut again in every frame” to follow the band, or keep the cut to compare one exit angle in "
+              "every frame")
 CHANGED = ("The Yoneda band moved up to {rows} detector rows ({deg}°) from where it lay in the first frames (most at "
            "frames {frames}): the film's critical angle changed (growth, densification, the film's band taking over "
            "from the substrate's), or αi did, which shifts the exit angles of those frames and qz corrected for "
@@ -125,17 +132,19 @@ class YonedaDrift:
         """The sentence for the person: a template and its values."""
         if self.misses:
             low, high = self.held_pixel_rows()
+            if len(self.outside) == 1:
+                return MISSES_ONE, {"low": low, "high": high, "frames": self.outside[0]}
             return MISSES, {"low": low, "high": high, "n": len(self.outside), "frames": runs(self.outside)}
         return CHANGED, {"rows": f"{abs(self.rows):.1f}", "deg": f"{abs(self.deg):.3f}", "frames": runs(self.most)}
 
     def line(self) -> str:
         """The ``#`` line of the exports (English)."""
-        text = (f"moved up to {self.rows:+.1f} detector rows ({self.deg:+.3f} deg in exit angle) at frames "
-                f"{runs(self.most)} from frames {runs(self.first)}")
+        parts = [f"moved up to {self.rows:+.1f} detector rows ({self.deg:+.3f} deg in exit angle) at frames "
+                 f"{runs(self.most)} from frames {runs(self.first)}"] if self.first else []
         if self.misses:
             low, high = self.held_pixel_rows()
-            text += f"; outside the held cut (rows {low}-{high}) in frames {runs(self.outside, 40)}"
-        return text
+            parts.append(f"outside the held cut (rows {low}-{high}) in frames {runs(self.outside, 40)}")
+        return "; ".join(parts)
 
 
 def runs(numbers, most: int = 6) -> str:
@@ -154,11 +163,15 @@ def yoneda_drift(series) -> Optional[YonedaDrift]:
     """The drift of the Yoneda band along a GISAXS map (``None``: too few rows with a band, rows at several
     incidence angles, or a band that stayed put and in the cut)."""
     found = [fact for fact in getattr(series, "facts", ()) if getattr(fact, "yoneda", None) is not None]
-    if len(found) < LEAST_ROWS:
+    if len(found) < LEAST_FAR_ROWS:
         return None
     angles = {round(float(fact.incidence_deg), 4) for fact in found if fact.incidence_deg is not None}
     if len(angles) > 1:  # (the band moves with αi: a map of all angles says nothing about drift)
         return None
+    held = _held_rows(series, found)
+    far = _far(found, held)
+    if len(found) < LEAST_ROWS:  # (too few rows for medians: only a band far from the cut is said)
+        return YonedaDrift(0., 0., (), (), held, far) if far else None
     k = min(MOST_ENDS, max(ENDS, len(found) // 5))
     rows = np.array([float(fact.yoneda[0]) for fact in found])
     degs = np.array([float(fact.yoneda[1]) for fact in found])
@@ -166,16 +179,23 @@ def yoneda_drift(series) -> Optional[YonedaDrift]:
     row_medians = np.median(rows[windows], axis=1)
     deg_medians = np.median(degs[windows], axis=1)
     farthest = int(np.argmax(np.abs(row_medians - row_medians[0])))
-    held = _held_rows(series, found)
     outside: tuple[int, ...] = ()
     if held is not None:
         outside = tuple(fact.number for fact, row in zip(found, rows) if not held[0] <= row <= held[1])
         if len(outside) < max(2.0, OUTSIDE_SHARE * len(found)):
-            outside = ()
+            outside = far
     drift = YonedaDrift(float(row_medians[farthest] - row_medians[0]), float(deg_medians[farthest] - deg_medians[0]),
                         tuple(fact.number for fact in found[:k]),
                         tuple(found[index].number for index in windows[farthest]), held, outside)
     return drift if drift.moved or drift.misses else None
+
+
+def _far(found, held) -> tuple[int, ...]:
+    """The frames whose band lies far from the centre of the held cut (``FAR_WIDTHS``, ``FAR_ROWS``)."""
+    if held is None:
+        return ()
+    centre, reach = (held[0] + held[1]) / 2, max(FAR_WIDTHS * (held[1] - held[0]), FAR_ROWS)
+    return tuple(fact.number for fact in found if abs(float(fact.yoneda[0]) - centre) > reach)
 
 
 def _held_rows(series, found) -> Optional[tuple[float, float]]:
@@ -187,5 +207,6 @@ def _held_rows(series, found) -> Optional[tuple[float, float]]:
     return next(iter(bands)) if len(bands) == 1 else None
 
 
-__all__ = ["CHANGED", "ENDS", "LEAST_ROWS", "MISSES", "MOST_ENDS", "MOVED_DEG", "MOVED_ROWS", "OUTSIDE_SHARE",
+__all__ = ["CHANGED", "ENDS", "FAR_ROWS", "FAR_WIDTHS", "LEAST_FAR_ROWS", "LEAST_ROWS", "MISSES", "MISSES_ONE",
+           "MOST_ENDS", "MOVED_DEG", "MOVED_ROWS", "OUTSIDE_SHARE",
            "SPECULAR", "SPECULAR_ONE", "SpecularRows", "YonedaDrift", "runs", "specular_rows", "yoneda_drift"]

@@ -28,7 +28,9 @@ from ..application.powder_procedure import (INDEXED_LINE, PEAKS_LINE, PEAKS_LINE
 from src.gimap.shared.mesophase_text import ALSO, NOT_SEEN, ORDERS_VALUE, STRUCTURE_VALUE
 from ..application.transmission_procedure import (BEAM_STOP_FAILED, BEAM_STOP_LARGE, BEAM_STOP_MASKED,
                                                   INCIDENCE_NOT_USED, INCIDENCE_NOT_USED_WHY)
-from ..application.pipeline_roll import COMBINED_ONLY_WHY, SINGLE_FEATURE_WHY, SUPPORTED, UNCORROBORATED_HINT, UNCORROBORATED_WHY
+from ..application.pipeline_roll import (
+    COARSE_WHY, COMBINED_ONLY_WHY, SINGLE_FEATURE_WHY, SUPPORTED, UNCORROBORATED_HINT, UNCORROBORATED_WHY,
+)
 from ..application.giwaxs_checks import (ABSORPTION_WHY, PEAK_EDGE_WHY, REFRACTION_HINT, REFRACTION_WHY,
                                          REFRACTION_WHY_NO_PEAK, SATURATION_WHY)
 
@@ -42,6 +44,7 @@ SENTENCES = (
     "{reference} and frame αi = {value}° ({method}) agree within 3σ.",
     "frame αi = {value}° ({method}).",
     "The frame estimate is unresolved ({method}).",
+    COARSE_WHY,
     UNCORROBORATED_WHY, COMBINED_ONLY_WHY, UNCORROBORATED_HINT, SINGLE_FEATURE_WHY, SUPPORTED,
     "q = {q} Å⁻¹.", COVERAGE_WARNING, NO_EXCESS,  # (NO_RING has no value: translated as it is)
     ABSORPTION_WHY, REFRACTION_WHY, REFRACTION_WHY_NO_PEAK, REFRACTION_HINT, SATURATION_WHY,  # giwaxs_checks:
