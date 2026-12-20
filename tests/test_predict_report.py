@@ -342,3 +342,24 @@ def test_a_diffuse_value_at_its_bound_is_named_as_the_diffuse_term(monkeypatch):
         assert lines[1].startswith("⚠ Beam tail: ")
     finally:
         page.dispose()
+
+
+def test_the_tail_caution_is_left_to_the_tail_a_line_when_the_tail_sits_at_zero(monkeypatch):
+    """One tail warning, with its action, rather than two (a novice read them as two problems)."""
+    from src.gimap.features.fitting.domain import fit_model as fm
+    from src.gimap.features.fitting.presentation.single import uncertainty
+    from tests.test_fit_page import _page
+
+    page = _page()
+    try:
+        monkeypatch.setattr(uncertainty, "sensitive_tail_errors", lambda _result: True)
+        monkeypatch.setattr(uncertainty, "undetermined", lambda _result: ())
+        monkeypatch.setattr(uncertainty, "tail_flags", lambda _result: ())
+        model = fm.FitModel((fm.new_component("sphere", radius=3.0, structure=False),))
+        model = model.with_values({("globals", "res_amplitude"): 0.0})
+        off = SimpleNamespace(at_bounds=(("globals", "res_amplitude"),), model=model)
+        assert page.flag_lines(off) == []
+        on = SimpleNamespace(at_bounds=(), model=model)
+        assert page.flag_lines(on) == ["⚠ " + uncertainty.TAIL_CAUTION]
+    finally:
+        page.dispose()

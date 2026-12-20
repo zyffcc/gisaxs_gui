@@ -1981,10 +1981,32 @@ the end of this version before you update.
   with their correlation. Low, narrow islands leave H/R open on one cut, which its error shows. A broad log-normal
   size distribution takes about a second per evaluation. Checked against BornAgain 24.1 (median deviation 2 × 10⁻⁴ to
   1.7 × 10⁻³). User Manual 6.2; *Physics and Methods* 9.4, 9.10, 9.14.
+- **Lying cylinders: rods and wires flat on the substrate.** A new particle family in the Model step for Refine and
+  Search, for nanorods, nanowires or block-copolymer cylinders lying in the film plane at a random azimuth: radius R,
+  its size distribution, and the number-mean length **L** with a spread σL/L held at 0.2 (rods of one length give sharp
+  features real samples do not show), on every level of *Grazing incidence and substrate* and in the vertical cut.
+  Refine compares eight starting lengths from 1.5 R to 200 R, before and again after a first refinement, so the length
+  is found from the default; on simulated curves L comes back within 1 % for rods up to 50 nm long when the curve starts
+  at q = 0.1 nm⁻¹. A curve shows L only from about q = 2π/L up: in the results table longer rods read *not determined
+  (longer than ~2π/q_min)*, an L beyond 2π/q_min gets a caution, and a short L the curve leaves loose says to enter a
+  length known from microscopy. A determined L says that it assumes the σL/L held (another spread can change L twofold)
+  and, when the curve reaches low enough q, suggests fitting the spread. Switching a cylinder card with a height to a
+  lying cylinder starts L at that height; the tooltips of the three cylinders say how each is oriented. One evaluation
+  takes 5–45 ms for most size distributions and about 1 s for a broad log-normal one. Checked against BornAgain 24.1
+  (median deviation 2 × 10⁻⁴ to 1.3 × 10⁻³). Hemispheroids compare their starting H/R twice in the same way. User
+  Manual 6.2; *Physics and Methods* 9.4, 9.10, 9.14, 9.18.
+- **χ² profile: the limit to report.** When Δχ² crosses 1 on one side only, the profile gives a lower or upper limit
+  with units and what to report (for example “> 340 nm”, 1σ, 84 % one-sided) and the 95 % one-sided limit, instead
+  of an open interval next to the best value, and *not determined* when it crosses on neither side; a lying
+  cylinder's *not determined* length in the results table then gives that limit. Grid fits that did not converge are
+  drawn hollow and listed, the values at a bound near the crossings are named, and the view leaves out points above
+  Δχ² = 10 so the crossing stays visible. The quality line's tooltip defines log RMSE, and cylinders get a line with
+  their thickness 2R. User Manual 6.2; *Physics and Methods* 9.16.
 - **Fitting, a peak the model misses.** After a poor fit in which no particle has S(q) on, when the curve has an
   interference peak the model misses, the line under the quality names its position and **Turn On S(q) and Refine**
   turns S(q) on, starts the distance from the peak and refines. For particles that Predict parameters does not propose
-  (core–shell spheres, hemispheroids) the advice does not offer it. User Manual 6.2; *Physics and Methods* 9.8.
+  (core–shell spheres, hemispheroids, lying cylinders) the advice does not offer it. User Manual 6.2; *Physics and
+  Methods* 9.8.
 - **The height of upright cylinders in Fit Several Curves Together.** When Model has no height, *Refine* scans
   starting heights from 2 to 100 nm, refines from the three best and keeps the fit with the lowest χ²ᵣ. A single
   start could end at a neighbouring fringe of the vertical cut, a few nanometres off, with a poor vertical fit; the

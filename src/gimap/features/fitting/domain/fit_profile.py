@@ -47,27 +47,33 @@ class Profile:
     def delta(self) -> np.ndarray:
         return (np.asarray(self.totals, float) - self.best_total) / self.scale
 
-    def interval(self) -> tuple[Optional[float], Optional[float]]:
-        """(low, high) where Δχ² crosses 1 on each side of the best value; None on a side where it does not."""
+    def interval(self, level: float = 1.0) -> tuple[Optional[float], Optional[float]]:
+        """(low, high) where Δχ² crosses ``level`` (1: the 68 % interval, a 1σ limit on one side; 2.71: a 95 %
+        limit on one side) on each side of the best value; None on a side where it does not."""
         values, delta = np.asarray(self.values, float), self.delta
         order = np.argsort(values)
         values, delta = values[order], delta[order]
         below = values <= self.best_value
-        low = _crossing(values[below][::-1], delta[below][::-1], self.best_value)
-        high = _crossing(values[~below], delta[~below], self.best_value)
+        low = _crossing(values[below][::-1], delta[below][::-1], self.best_value, level)
+        high = _crossing(values[~below], delta[~below], self.best_value, level)
         return low, high
 
 
-def _crossing(values: np.ndarray, delta: np.ndarray, start: float) -> Optional[float]:
-    """The first value, walking away from the best one, where Δχ² reaches 1."""
+ONE_SIDED_95 = 2.71
+"""Δχ² of a 95 % limit on one side (the 90 % two-sided quantile of χ² with one degree of freedom)."""
+
+
+def _crossing(values: np.ndarray, delta: np.ndarray, start: float, level: float = 1.0) -> Optional[float]:
+    """The first value, walking away from the best one, where Δχ² reaches ``level``."""
     previous_value, previous_delta = start, 0.0
     for value, rise in zip(values, delta):
         if not math.isfinite(rise):
             continue
-        if rise >= 1.0:
+        if rise >= level:
             if rise == previous_delta:
                 return float(value)
-            return float(previous_value + (1.0 - previous_delta) * (value - previous_value) / (rise - previous_delta))
+            return float(previous_value + (level - previous_delta) * (value - previous_value)
+                         / (rise - previous_delta))
         previous_value, previous_delta = value, rise
     return None
 
@@ -111,7 +117,7 @@ def profile(model: FitModel, data: FitData, path: tuple, values, *, progress: Op
                 break
             trial = start.with_parameter(path, value=float(values[index]), free=False)
             try:
-                result = fit(trial, data, method="local", stop=stop, aspect_start=False)
+                result = fit(trial, data, method="local", stop=stop, shape_start=False)
             except FitStopped:
                 stopped = True
                 break

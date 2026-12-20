@@ -112,3 +112,43 @@ def test_profile_figure_failure_leaves_no_partial_set(profiled, tmp_path, monkey
     assert not profiled.save_profile_dialog(target)
     assert not list(target.iterdir())
     assert "no space" in profiled.profile_saved.text() and not profiled.profile_open_folder.isEnabled()
+
+
+def test_a_one_sided_profile_gives_its_limit_to_report_and_names_what_reached_a_bound(profiled):
+    from src.gimap.features.fitting.domain.fit_profile import Profile, Trial
+    from src.gimap.features.fitting.presentation.single.uncertainty import NOT_CONVERGED
+
+    page = profiled
+    path = page._profile_result.path
+    values = (2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)  # Δχ² 9000, 40, 4, 0.5, 0, 0.1, 0.2: no upper crossing
+    totals = tuple(10.0 + 2.0 * d for d in (9000.0, 40.0, 4.0, 0.5, 0.0, 0.1, 0.2))
+    far = (("globals", "background"),)  # at a bound only where Δχ² = 9000: it sets no crossing
+    trials = tuple(Trial("converged" if i != 1 else "not_converged", ((0, "D"),) if i == 6 else far if i == 0 else (),
+                         ()) for i in range(len(values)))
+    one_sided = Profile(path, values, totals, 6.0, 10.0, 2.0, trials=trials)
+    page._profile_done(one_sided, page._profile_context)
+    text = page.profile_result.text()
+    assert text.startswith("Lower limit ") and " nm (1σ, 84 % one-sided" in text and "up to 8 nm" in text
+    assert "Report “> " in text and "not the best fit (6 nm)" in text and "At 95 % one-sided (Δχ² = 2.71): > " in text
+    assert "D reached a bound" in text and "ackground" not in text
+    assert "The grid fits at R = 3 nm did not converge (hollow points)" in text and "not next to a limit" in text
+    assert "2 of 7 points lie above Δχ² = 10, outside the view" in text and "nearest grid points" not in text
+    names = [name for name, _x, _y in page.profile_plot._source]
+    legend = dict(zip(names, page.profile_plot._source_legend))
+    assert names[-1] == "Δχ² = 1" and legend["Δχ²"] and "Δχ², Δχ² > 10, outside the view" in names
+    assert not legend[f"{NOT_CONVERGED}, Δχ² > 10, outside the view"]  # out of view: the note under the graph says so
+    assert page.profile_lower_limit(path, page._profile_context[1]) == pytest.approx(one_sided.interval()[0])
+    assert page.profile_lower_limit((0, "D"), page._profile_context[1]) is None  # another value's profile
+    sparse = Profile(path, (2.0, 4.0, 8.0, 16.0), tuple(10.0 + 2.0 * d for d in (30.0, 3.0, 0.0, 0.2)), 8.0, 10.0, 2.0,
+                     trials=(Trial("converged", (), ()), Trial("not_converged", (), ()), Trial("converged", (), ()),
+                             Trial("converged", (), ())))
+    page._profile_done(sparse, page._profile_context)
+    text = page.profile_result.text()
+    assert "The nearest grid points lie at 4 and 8 nm" in text and "one is next to a limit" in text
+    shown = {name: (list(x), list(y)) for name, x, y in page.profile_plot._source}
+    assert 9000.0 not in shown["Δχ²"][1] and 2.0 not in shown["Δχ²"][0]  # the steep side does not set the view
+    flat = Profile(path, values, tuple(10.0 for _ in values), 5.0, 10.0, 2.0,
+                   trials=tuple(Trial("converged", (), ()) for _ in values))
+    page._profile_done(flat, page._profile_context)
+    assert page.profile_result.text().startswith("Not determined: Δχ² stays below 1 over the whole grid (2 – 8 nm)")
+    assert page.profile_lower_limit(path, page._profile_context[1]) is None

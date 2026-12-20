@@ -30,6 +30,7 @@ from typing import Optional
 import numpy as np
 from scipy.special import j1
 
+from . import smooth_tail
 from .cut_model import sizes
 from .cut_model.shapes import sphere_amplitude
 
@@ -229,75 +230,21 @@ BLOCK = 48
 """Points that share one rule in R (sorted by q or |Q|, so that the rule follows the local q)."""
 
 
-SMOOTH = 6.0
-"""q σ from which a size average has no oscillation left (damped by e^(−2(qσ)²)), σ = R_I rel/(1 + rel) the
-absolute width of the radii weighted by intensity, taken towards their lower end."""
-ANCHORS_PER_DECADE = 32
-CHECK_EVERY = 4
-SMOOTH_TOLERANCE = 1e-5
-SMOOTH_LAWS = ("lognormal_median", "schulz", "lognormal")
-"""Laws whose tails are smooth; a Gaussian cut at R ± 4σ rings at large q, and is cheap anyway."""
-
-
 def smooth_from(law: str, radius: float, spread: float) -> float:
     """The q from which P̂ and C are interpolated between exact points (``horizontal_averages``); inf: nowhere."""
-    if law not in SMOOTH_LAWS or not spread > 0:
-        return math.inf
-    mean, rel = sizes.size_report(law, radius, spread, POWER)["intensity"]
-    sigma = mean * rel / (1.0 + rel)
-    return SMOOTH / sigma if sigma > 0 else math.inf
+    return smooth_tail.smooth_from(law, radius, spread, POWER)
 
 
 def horizontal_averages(q, terms, law: str, radius: float, spread: float, aspect: float,
                         coherent: bool) -> tuple[np.ndarray, Optional[np.ndarray]]:
     """(P̂, C or None) of a horizontal cut, each (1, len(q)); ``terms``: the (coefficient, Q) of each path
-    (``Geometry.sphere_terms``), the same at every point.
-
-    Beyond ``smooth_from`` the curve has no oscillation left: there P̂ is taken at ``ANCHORS_PER_DECADE`` points
-    per decade and interpolated (cubic splines against ln q, of ln P̂ and of C), checked at the middle of the first
-    two intervals, where the curve still changes most, and of every ``CHECK_EVERY``-th; if any check misses by more
-    than ``SMOOTH_TOLERANCE`` of P̂, every point is computed."""
+    (``Geometry.sphere_terms``), the same at every point. Beyond ``smooth_from`` the curve has no oscillation left
+    and is interpolated between exact points (``smooth_tail.averages``)."""
     _check(radius, aspect)
     q = np.abs(np.asarray(q, float))
     terms = tuple((complex(c), float(z)) for c, z in terms)
-    start = smooth_from(law, radius, spread)
-    far = q >= start
-    top = float(q.max()) if q.size else 0.0
-    if not far.any() or not top > 1.05 * start:
-        return _horizontal_exact(q, terms, law, radius, spread, aspect, coherent)
-    count = max(8, math.ceil(ANCHORS_PER_DECADE * math.log10(top / start)) + 1)
-    if far.sum() < 2 * count:
-        return _horizontal_exact(q, terms, law, radius, spread, aspect, coherent)
-    anchors = np.geomspace(start, top, count)
-    middles = np.sqrt(anchors[:-1] * anchors[1:])
-    checks = middles[sorted({0, 1, *range(CHECK_EVERY // 2, middles.size, CHECK_EVERY)})]
-    near = ~far
-    points = np.concatenate([q[near], anchors, checks])
-    form, coh = _horizontal_exact(points, terms, law, radius, spread, aspect, coherent)
-    form, coh = form[0], (None if coh is None else coh[0])
-    n_near, n_anchor = int(near.sum()), anchors.size
-    at_anchor = slice(n_near, n_near + n_anchor)
-    at_check = slice(n_near + n_anchor, None)
-    if np.all(form[at_anchor] > 0) and np.all(form[at_check] > 0):
-        from scipy.interpolate import CubicSpline
-
-        spline = CubicSpline(np.log(anchors), np.log(form[at_anchor]))
-        guess = np.exp(spline(np.log(checks)))
-        miss = np.abs(guess - form[at_check]) / form[at_check]
-        coherent_spline = CubicSpline(np.log(anchors), coh[at_anchor]) if coherent else None
-        if coherent:
-            miss = np.maximum(miss, np.abs(coherent_spline(np.log(checks)) - coh[at_check]) / form[at_check])
-        if np.all(miss <= SMOOTH_TOLERANCE):
-            out = np.empty(q.size)
-            out[near] = form[:n_near]
-            out[far] = np.exp(spline(np.log(q[far])))
-            out_c = None
-            if coherent:
-                out_c = np.empty(q.size)
-                out_c[near] = coh[:n_near]
-                out_c[far] = coherent_spline(np.log(q[far]))
-            return out[None, :], (None if out_c is None else out_c[None, :])
-    return _horizontal_exact(q, terms, law, radius, spread, aspect, coherent)
+    return smooth_tail.averages(q, smooth_from(law, radius, spread), lambda points: _horizontal_exact(
+        points, terms, law, radius, spread, aspect, coherent))
 
 
 def _horizontal_exact(q, terms, law: str, radius: float, spread: float, aspect: float,

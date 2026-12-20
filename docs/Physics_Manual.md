@@ -4089,8 +4089,59 @@ Checked against BornAgain 24.1 (`SpheroidalSegment`, the four-term DWBA on Si, �
 1.7 × 10⁻³; the largest relative deviations, 1–5 %, lie in the deepest form-factor minima (10⁻⁵ of the peak), as for
 spheres; vertical cuts at q_y ≈ 0.3 nm⁻¹ by at most 6 × 10⁻⁴.
 
+**Lying cylinder** (rods or wires lying on the substrate at a random azimuth: radius R, length L, the axis at height R,
+V = π R² L; manual fits, 9.14):
+
+```text
+A(q, Q; θ) = sinc(a L) · Λ(R √(q² cos² θ + Q²)) · e^{−iQR},   a = q sin θ / 2,   Λ(t) = 2 J₁(t)/t           (9.10d)
+S₂(a) = [2 sin²(aL) − cos(2aL) (e^{−2a²s²} − 1)] / (2a² (L² + s²)),   S₁(a) = e^{−a²s²/2} sin(aL) / (a √(L² + s²))  (9.10e)
+P̂ = Σ_j n_j R_j⁴ ⟨S₂ |a_j|²⟩_θ / Σ_j n_j R_j⁴,   C = |Σ_j n_j R_j² ⟨S₁ a_j⟩_θ|² / Σ_j n_j R_j⁴               (9.10f)
+a_j(q, θ) = Σ_m c_m Λ(R_j √(q² cos² θ + Q_m²)) e^{−iQ_m R_j}
+```
+
+q is the in-plane momentum transfer and θ the angle between q and the normal to the axis in the plane, uniform on
+[0, π/2]. The paths of one cylinder interfere first; then the cylinders are averaged over θ, over the radii as chosen in
+**Sizes** (V² ∝ R⁴ at a fixed length) and, independently, over the lengths: a Gaussian by number of mean L and
+standard deviation s = (σL/L)·L, folded at 0. S₂ is ⟨L² sinc²(aL)⟩/⟨L²⟩ of the folded Gaussian (L² sinc²(aL) is even
+in L); S₁ is ⟨L sinc(aL)⟩/√⟨L²⟩ of the Gaussian before folding, which differs by less than twice the share below 0
+(below 0.3 % for σL/L ≤ 0.36, 2.3 % at 0.5) and enters only C. For s = 0 they are sinc² and sinc; below a √(L² + s²) =
+10⁻³ S₂ is taken as its series. In the effective interface (Q = 0) rods of random azimuth in the plane scatter as
+2/(qL) between q ≈ 2π/L and q ≈ 1/R (π/(qL) for random orientation in space): a curve whose lowest q lies above about
+2π/L shows that the rods are at least that long, not their length. With every rod of one length (σL/L = 0) the side
+lobes of the sinc fill the minima of Λ, and χ² has a minimum in L wherever they meet; the default σL/L = 0.2, held,
+smooths them as in samples of real rods.
+
+The rule in θ is made of 16-node Gauss–Legendre panels: one on [0, θ_c], θ_c = min(π/2, 6/(qL)), where the main lobe
+of the sinc lies, then one per two side lobes of the sinc or four oscillations of the cross-section in u = q cos θ
+(those of the radius above which 1 % of Σ n R⁴ lies), whichever needs more, up to θ_d, where a s = q sin θ (σL/L) L/2
+reaches 8. Beyond θ_d the average over the lengths no longer oscillates (e^{−2a²s²} < 10⁻⁵⁵ in S₂, e^{−a²s²/2} <
+10⁻¹³ in S₁) and panels that double in width follow 1/a². The points are taken in blocks of 48 of increasing q, each
+with the rule of its lowest and highest q; rods up to L = 5000 nm need a few hundred nodes at q = 2 nm⁻¹ (σL/L = 0.2).
+Against the same rule four times as fine without θ_d, P̂ and C differ by less than 10⁻¹⁰ of P̂. In a horizontal cut the paths' Q are the same at every point, so
+the size averages depend on q and θ only through u = q cos θ: H(u) = Σ_j n_j R_j⁴ |a_j(u)|² and M(u) = Σ_j n_j R_j²
+a_j(u) are taken once on a grid in u and interpolated by cubic splines. The grid is built in blocks, [0, 4/R_max] and
+then each block twice as wide, with a spacing of 0.02/R in each, R the largest radius it keeps. From the start u_a of
+a block on |a_j| ≤ Σ_m |c_m| min(1, 1.66 (R_j u_a)^−3/2) (√t |J₁(t)| ≤ 0.825), and the largest radii are left out
+while what they could add stays below 5 × 10⁻⁸ of H at every point of the block and, for M, below 3.3 × 10⁻⁸ of
+√(H/Σ n); as |M|² ≤ H Σ n and S₁² ≤ S₂, P̂ and C then change by less than 10⁻⁷ of P̂. A vertical cut sums over the
+radii, the points and θ directly. For log-normal and Schulz sizes the large-q interpolation of hemispheroids applies.
+Against direct sums (every radius, a rule in R three times as fine, 4000 midpoints in θ) P̂ and C differ by less than
+2 × 10⁻⁵ of P̂. One evaluation of a horizontal cut of 600 points in the four-term DWBA takes 5–15 ms for Gaussian sizes
+(L = 25–1000 nm), 15–45 ms for log-normal or Schulz sizes up to σR/R = 0.3, 0.05–0.2 s for broad ones (0.4–0.5) and
+about 0.9 s for log-normal sizes of 0.5; a vertical cut of 300 points takes 10–20 ms for Gaussian sizes, 0.06–0.14 s
+up to σR/R = 0.3 (Schulz 0.5), 0.3 s for log-normal sizes of 0.4 and about 0.8 s for 0.5.
+
+Checked against BornAgain 24.1 (`Cylinder` turned by `RotationY(90°)` and centred in a `Compound`, which gives the
+intensities of its `HorizontalCylinder` to 10⁻¹⁴, at 720 or more azimuths over 180°; the four-term DWBA on Si, λ
+0.1045 nm, α_i 0.40°; `tools/benchmarks/lying_cylinder_bornagain.py`): horizontal cuts at the Yoneda angle and at
+α_f = 0.60° of (R, L) = (4, 25), (5, 80), (3, 200) nm, sizes σR/R = 0.10, lengths σL/L = 0.2 and a radial paracrystal
+in the DA deviate by a median 2 × 10⁻⁴ to 1.3 × 10⁻³; the largest relative deviations, 1–5 %, lie in the deepest
+minima near q = 2.1–2.5 nm⁻¹, as for hemispheroids; vertical cuts at q_y ≈ 0.3 nm⁻¹ by a median 3 × 10⁻⁴, the
+largest 6 × 10⁻³ near the second zero of Λ at the top of the cut.
+
 Implementation: `src/gimap/features/fitting/domain/cut_model/shapes.py`,
-`src/gimap/features/fitting/domain/hemispheroid.py`
+`src/gimap/features/fitting/domain/hemispheroid.py`, `src/gimap/features/fitting/domain/lying_cylinder.py`,
+`src/gimap/features/fitting/domain/smooth_tail.py`
 
 ### 9.5 Structure factor: one-dimensional paracrystal
 
@@ -4169,11 +4220,13 @@ Implementation: `src/gimap/features/fitting/domain/cut_model/structure.py`, `src
 | t_shell | t (core–shell sphere, 9.14) | nm | 2 | 0–200 | yes |
 | core_contrast | ρc/ρs (core–shell sphere) | – | 2 | 0–100 | yes |
 | aspect | H/R (hemispheroid, 9.14) | – | 1 | 0.1–3 | yes |
+| L | L (lying cylinder, 9.14) | nm | 50 | 1–5000 | yes |
+| sigma_L | σL/L (lying cylinder) | – | 0.2 | 0–0.5 | no |
 | R_hs | R_HS (hard spheres, 9.14) | nm | 1.1 × the outer radius | 0.3–1000 | yes |
 | phi | φ (hard spheres) | – | 0.2 | 0–0.55 | yes |
 
 Each component has Int, R, σR/R (h and σh/h for random cylinders; t and ρc/ρs for core–shell spheres; H/R for
-hemispheroids) and, with its
+hemispheroids; L and σL/L for lying cylinders) and, with its
 structure factor (**S(q)**), the values of its **Interference** function — D and σnn/D of the 1D paracrystal (the
 default) or the 2D hexagonal paracrystal, R_HS and φ of hard spheres (9.14), its **Sizes** (9.3) and,
 with S(q), its **Coupling**.
@@ -4478,8 +4531,9 @@ nm, 0.2, 0.4), and R within 0.1 % (one fit 2–5 s); with a held at 1 the fit is
 Local steps from a far value reach a poorly, so Refine compares the curve at a = 0.1, 0.17, 0.28, 0.45, 0.75, 1.25, 2
 and 3 (the other values as they are, the scales solved) and refines from the value given and from up to three values of
 that comparison more than a factor 1.25 away from it: its lowest local minimum, the lower of that minimum's two
-neighbours, and the next minima. It shares its evaluations among them and keeps the lowest χ². The comparison alone is
-not used as the start: at values that are themselves off (R and D of a fit without S(q)) it pointed to a = 3 for islands
+neighbours, and the next minima. After these refinements it compares the same values again, at the values found so far,
+and refines from up to three more that lie more than a factor 1.25 from every value already tried, with the
+evaluations left; it keeps the lowest χ². The comparison alone is not used as the start: at values that are themselves off (R and D of a fit without S(q)) it pointed to a = 3 for islands
 of a = 0.6, and near its bottom it is flat, so a second minimum can lie between two of its values. From a = 1 alone, a
 local fit ended at a = 1.70 (χ²ᵣ 545) for R = 10 nm and a = 0.2, and used up its evaluations near a = 0.21 for R = 8 nm
 and a = 0.15; with the further starts it gives 0.197 ± 0.004 and 0.139 ± 0.008 (about 4 and 5 s). Fit Several Curves
@@ -4491,6 +4545,16 @@ narrow islands leave it open: for R = 3 nm and H = 0.9 nm a stopped at its lower
 2.5 nm and H = 1.25 nm it came out as 0.47 ± 0.24, whereas R = 5 nm with H = 1.0 nm gave 0.225 ± 0.017 (true value 0.2).
 With r free (two paths, an unknown substrate), R stays within 1 % but a trades off against r (its 1σ from ±0.1 to not
 determined). In these cases choose the substrate, or fit the vertical cut as well (9.18).
+
+**Lying cylinders.** Curves of rods with R = 4 nm, σR/R = 0.1 and σL/L = 0.2 (held) in the effective interface, from
+q = 0.1 to 2 nm⁻¹ (2π/q_min = 63 nm) with Poisson noise, refined from R = 5 nm, σR/R = 0.2 and L = 50 nm with the
+background and resolution free: at 10⁵ counts at the top L comes back within 1 % for L = 10–50 nm and R within 0.3 %
+(one fit 1–3 s); at 10³ counts within 5 % for L = 10–30 nm, while L = 50 nm gives 53 ± 4 and 68 ± 18 nm. Longer rods
+show only through the lowest points: at 10⁵ counts L = 100 and 200 nm give 106–108 ± 10–11 and 165–225 ± 32–49 nm, which
+the results mark as beyond 2π/q_min, and L = 400 nm is *not determined*; at 10³ counts every L from 100 nm on runs to the
+upper bound, *not determined*. The lengths are compared twice (as H/R above) because at a radius 25 % off the shortest
+rods compared best whatever their length: at 10³ counts with L = 50 nm, the first comparison alone gave L = 14 ± 1 nm
+(χ²ᵣ 1.15), the second gives 68 ± 18 nm (χ²ᵣ 0.95). Fit Several Curves Together does the same.
 
 **Two paths with a free reflection coefficient.** In *Grazing incidence and substrate* (Model step), α_i, α_f and λ
 of the cut switch spheres to the two terms that dominate:
@@ -4856,7 +4920,7 @@ Implementation: `src/gimap/features/fitting/domain/posterior/`, `application/sin
 
 Refine and Search also fit the models below. Predict parameters does not propose them: it knows only the families it
 was trained on (sphere, random cylinder, vertical cylinder, each with or without the 1D paracrystal, 9.13). In the
-Model step they are the families **Core–shell sphere** and **Hemispheroid** and, with **S(q)** on, the
+Model step they are the families **Core–shell sphere**, **Hemispheroid** and **Lying cylinder** and, with **S(q)** on, the
 **Interference** choices **2D hexagonal paracrystal** and **Hard spheres (Percus–Yevick)**. The LMA and the DA (9.5)
 apply to every interference function. Each is unit-scale like the others: a form factor is 1 at q = 0, a structure factor → 1 at
 large q.
@@ -4885,6 +4949,28 @@ and from a vertical cut (9.18). Refine also starts from the H/R that compare bes
 give the height H = a R with σ_H² = a² C_RR + R² C_aa + 2 a R C_Ra from the covariance of R and a (`island_heights` in
 the exported record), for a fit that took a. Switching a vertical cylinder with a height to a hemispheroid starts H/R at
 h/R. The contact limit of the paracrystal uses the base radius (D ≥ 2R).
+
+**Lying cylinder.** Rods or wires lying flat on the substrate at a random azimuth (nanorods, nanowires, cylindrical
+domains lying in the plane): radius R (its size distribution as chosen in **Sizes**) and length **L**, the same for
+every radius (default 50 nm, range 1–5000 nm), with **σL/L**, the relative spread of the lengths (a Gaussian by
+number), held at 0.2 unless it is freed; on the paths of the cut (9.10d–f). The curve shows L between q ≈ 2π/L and
+1/R: a curve whose lowest q, q_min, lies above about 2π/L shows only that the rods are at least that long, while R is
+not affected. Refine also starts from the L that compare best among R × (1.5, 3, 6, 12, 25, 50, 100, 200) within its
+range, compared at the values given and again after a first refinement, as for H/R (9.10). The results say *not
+determined* first, in the table and in a line, for an L whose 1σ exceeds a third of L or that stopped at a bound: from
+L ≥ π/q_min on they give 2π/q_min and point to the χ² profile of L (Uncertainty and Report), whose one-sided Δχ² = 1
+crossing is the lower limit to report for the σL/L held; below it they suggest entering a length known from
+microscopy and holding it. An L that is settled but beyond 2π/q_min gets a caution (`rod_lengths` in the exported
+record: L, its 1σ, whether it is determined, 2π/q_min). A settled L rests on σL/L when it is held: on synthetic cuts
+(R 4 nm, L 20–40 nm, q_min 0.1 nm⁻¹, 2·10⁴ counts) holding 0.2 moved L by 2–21 % from the value with the true
+spread of 0.1 or 0.3, and holding 0.1 for 0.3 or the reverse by a factor of 2–3, with χ²ᵣ rising only to 1.5–2.3.
+Up to q_min·L = 3 the curve gives σL/L itself (0.10 ± 0.01 and 0.30 ± 0.01 recovered at L = 20 nm), so the results
+suggest freeing it there, and otherwise entering the spread from microscopy or reporting the range of L from fits
+with σL/L 0.1 and 0.3; the table shows the spread held beside the ±. Once a χ² profile of L has given a one-sided
+lower limit, the table's *not determined* gives that limit in place of 2π/q_min. Switching a cylinder with a height h to a lying cylinder starts L at h, any other particle at
+50 nm or 4R, whichever is longer. With S(q) on, D is the
+distance between rod centres and the contact limit uses the radius (D ≥ 2R), which does not keep rods longer than D
+apart; the DA (9.5) takes the azimuths as independent of the positions.
 
 **Hard spheres (Percus–Yevick).** The structure factor of hard spheres of radius R_HS at volume fraction φ in the
 Percus–Yevick closure (Percus & Yevick, 1958; solved by Wertheim, 1963, and Thiele, 1963), in the closed form of
@@ -5006,8 +5092,15 @@ other free values fitted again by Refine, from the neighbouring grid point outwa
 The 68 % interval is where Δχ² ≤ 1 (linear interpolation between grid points; *open* on a side where the grid ends
 first). With χ²_red = 1 this is the usual Δχ² = 1 rule. In units of s², the covariance errors scaled by χ²_red (9.8)
 are the linear approximation of this interval: the two agree for a well-determined value, and the profile shows where
-they do not (an asymmetric or open interval). A grid point with Δχ² < 0 means the fit had not reached its minimum:
-Refine again. The profile runs in the background. **Stop** keeps the points calculated so far for preview.
+they do not (an asymmetric or open interval). With a crossing on one side only, the result is a one-sided limit,
+reported as “> low” or “< high”: 1σ, which covers 84 % on its side (the 68 % of the two-sided interval leaves 16 % in
+each tail), and the best-fit value is not a result of its own; the 95 % one-sided limit is where Δχ² reaches 2.71,
+and when the grid points either side of a limit differ by more than a factor 1.25 the window suggests more points;
+with no crossing, the value is not determined over the grid. A grid fit that did not converge can have too high a
+Δχ²; the window says whether one is a grid point next to a crossing, where it can move the limit. The window draws grid fits that did not converge hollow and leaves points above Δχ² = 10
+out of its automatic view, so that the crossing stays visible; it names the values at a bound in the fit or in a grid
+fit with Δχ² ≤ 4, since farther points set no crossing (a term's amplitude at 0 only switches the term off). A grid point with Δχ² < 0 means the fit had not
+reached its minimum: Refine again. The profile runs in the background. **Stop** keeps the points calculated so far for preview.
 
 For a complete grid, `profile.csv` gives x, Σr², scaled Δχ² (9.39), the solver status, parameters
 at a bound and all parameter values after each local fit. The selected parameter is held at x.
@@ -5051,8 +5144,8 @@ The four terms in (9.40) use the reflection amplitudes at αi and αf. Equation 
 amplitude and (9.41a) below gives it for a layered substrate. Both coefficients are fixed by the optical inputs.
 Random cylinders are averaged at |q| = √(q² + (k_i + k_f)²) using only the direct Born path.
 The likelihood and refinement both omit their reflected-wave interference. Upright cylinders with a height
-distribution use these four paths for the horizontal DA (sections 9.5, 9.10). Hemispheroids use them too (9.10a–c);
-core–shell spheres stay at q_z = 0.
+distribution use these four paths for the horizontal DA (sections 9.5, 9.10). Hemispheroids and lying cylinders use
+them too (9.10a–f); core–shell spheres stay at q_z = 0.
 The size average uses the quadrature of section 9.3. For batches of resolved sphere intensities, six-point
 interpolation in radius lets the size distributions share one table. On a densely sampled cut, a single
 distribution can be evaluated on a grid in q and interpolated with eight points. The largest lateral separation
@@ -5195,6 +5288,7 @@ For particles standing on the substrate (base at z = 0):
 sphere            F(q_∥, Q) = V f(√(q_∥² + Q²) R) e^{−iQR}                                                       (9.45)
 upright cylinder  F(q_∥, Q) = V [2 J₁(q_∥ R)/(q_∥ R)] sinc(QH/2) e^{−iQH/2}
 hemispheroid      F(q_∥, Q) = V A(q_∥ R, Q a R),  H = a R  (9.10a)
+lying cylinder    F(q_∥, Q; θ) = V A(q_∥, Q; θ), averaged over θ  (9.10d–f)
 P̂(α_f) = ⟨V²|A|²⟩ / ⟨V²⟩,   C(α_f) = |⟨V A⟩|² / ⟨V²⟩,   T = P̂ S(q_∥) (LMA) or P̂ + C (S(q_∥) − 1) (DA)
 ```
 
@@ -5207,7 +5301,9 @@ coherence factor of section 9.5. Use in Model keeps h fixed at the joint value. 
 has no beam tail and no diffuse term (Tail A and Diffuse A fixed at 0) and no q resolution; a term held at 0 has its
 shape fixed. A hemispheroid's H/R is a parameter like R: shared, the vertical cut and the horizontal cut fit it
 together; a horizontal cut without its angles does not depend on it and takes the value the vertical cut fits (also
-in Use in Model). Random cylinders and core–shell spheres are not available in a vertical cut.
+in Use in Model). A lying cylinder's L is shared in the same way; at the cut's single q_∥ the rule in θ and the
+length averages of (9.10e) are the same at every point. Random cylinders and core–shell spheres are not available in a
+vertical cut.
 
 **Analyze ▸ Send Both Cuts to Fitting** writes the horizontal cut as Send to Fitting does (`<stem>_fit_input.dat`)
 and the vertical cut beside it as `<stem>_fit_input_qz.dat` (q_z in Å⁻¹; a series folder's `*_fit_input.dat` does not
@@ -7707,6 +7803,7 @@ GIWAXS, pyFAI silver behenate).
 | Sphere radius from a measured cut | BornAgain's model of the GALAXI frame | public GALAXI frame | R = 9.4–11.5 nm from the measured cut, 8.5–10.0 nm from BornAgain's model simulated with the same counts | 9.10 |
 | δ and β of a material | CXRO (Henke, Gullikson & Davis, 1993) | Si, SiO₂, Au | 1 % (δ), 2 % (β) | 9.17; `tests/test_joint_dwba.py` |
 | Hemispheroids on a substrate, horizontal and vertical cuts | BornAgain 24.1 (`SpheroidalSegment`) | Si, three aspects, sizes σR/R = 0.10, a paracrystal | median deviation 2 × 10⁻⁴ to 1.7 × 10⁻³ (horizontal), largest 6 × 10⁻⁴ (vertical) | 9.4; `tools/benchmarks/hemispheroid_bornagain.py`, `tests/test_hemispheroid.py` |
+| Lying cylinders on a substrate, horizontal and vertical cuts | BornAgain 24.1 (`Cylinder` turned and centred, 720 or more azimuths) | Si, three sizes, σR/R = 0.10, σL/L = 0.2, a paracrystal (DA) | median deviation 2 × 10⁻⁴ to 1.3 × 10⁻³ (horizontal), 3 × 10⁻⁴ (vertical) | 9.4; `tools/benchmarks/lying_cylinder_bornagain.py`, `tests/test_lying_cylinder.py` |
 | 2D spray model | BornAgain 24 | eight cases | median deviation 1–3 × 10⁻³ | 13.4; `tests/test_spray_model.py` |
 
 Numbers fitted to a sample (sizes, spacings, Xc, f) have no independent reference value; their methods are tested on

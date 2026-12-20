@@ -1,0 +1,110 @@
+{
+ "wavelength_nm": 0.1045,
+ "alpha_i_deg": 0.4,
+ "substrate": "Si (GIMaP's table)",
+ "delta": 3.4628850486392357e-06,
+ "beta": 3.736670125155363e-08,
+ "horizontal_alpha_f_deg": [
+  0.15078448877144895,
+  0.6
+ ],
+ "vertical_q_y": 0.3,
+ "vertical_alpha_f_deg": [
+  0.02,
+  1.2
+ ],
+ "average_materials": false,
+ "checks": [
+  {
+   "name": "horizontal at Yoneda: R 4.0 L 25.0",
+   "max_rel": 0.04428076134475689,
+   "median_rel": 0.0004338230416326416,
+   "x_at_max": 2.4998259781707066,
+   "points": 377
+  },
+  {
+   "name": "horizontal at Yoneda: R 5.0 L 80.0",
+   "max_rel": 0.03032088637556929,
+   "median_rel": 0.0005893539106851531,
+   "x_at_max": 2.4998259781707066,
+   "points": 377
+  },
+  {
+   "name": "horizontal at Yoneda: R 3.0 L 200.0",
+   "max_rel": 0.05339008053316263,
+   "median_rel": 0.000904351106763901,
+   "x_at_max": 2.304810678559787,
+   "points": 377
+  },
+  {
+   "name": "horizontal at Yoneda: R 4 σ_R/R 0.10 L 25 (24 radii)",
+   "max_rel": 0.01268763799515693,
+   "median_rel": 0.000370038131514816,
+   "x_at_max": 2.4803247355313265,
+   "points": 377
+  },
+  {
+   "name": "horizontal at Yoneda: R 4 L 40 σL/L 0.2 (96 lengths)",
+   "max_rel": 0.01020470487067937,
+   "median_rel": 0.0005838469631539445,
+   "x_at_max": 2.408819625101215,
+   "points": 377
+  },
+  {
+   "name": "horizontal at α_f 0.6°: R 4.0 L 25.0",
+   "max_rel": 0.019685360008824704,
+   "median_rel": 0.0008143429180957895,
+   "x_at_max": 2.369877779987289,
+   "points": 377
+  },
+  {
+   "name": "horizontal at α_f 0.6°: R 5.0 L 80.0",
+   "max_rel": 0.050999221379829374,
+   "median_rel": 0.0013011858435432178,
+   "x_at_max": 2.4283839016974866,
+   "points": 377
+  },
+  {
+   "name": "horizontal at α_f 0.6°: R 3.0 L 200.0",
+   "max_rel": 0.03557087553124405,
+   "median_rel": 0.000879884409622278,
+   "x_at_max": 2.1163449559306176,
+   "points": 377
+  },
+  {
+   "name": "horizontal at α_f 0.6°: R 4 σ_R/R 0.10 L 25 (24 radii)",
+   "max_rel": 0.001397587025649294,
+   "median_rel": 0.00022673789058214044,
+   "x_at_max": 2.0123287091587096,
+   "points": 377
+  },
+  {
+   "name": "horizontal at α_f 0.6°: R 4 L 40 σL/L 0.2 (96 lengths)",
+   "max_rel": 0.02183707230527343,
+   "median_rel": 0.0009195614911099437,
+   "x_at_max": 2.369877779987289,
+   "points": 377
+  },
+  {
+   "name": "horizontal at Yoneda: R 4 L 25, radial paracrystal (DA)",
+   "max_rel": 0.044273977366801165,
+   "median_rel": 0.00044000633207952333,
+   "x_at_max": 2.4998259781707066,
+   "points": 377
+  },
+  {
+   "name": "vertical: R 4 L 25",
+   "max_rel": 0.006091792540331875,
+   "median_rel": 0.0002881020650480348,
+   "x_at_max": 1.1980333333333333,
+   "points": 300
+  },
+  {
+   "name": "vertical: R 4 L 40 σL/L 0.2 (96 lengths)",
+   "max_rel": 0.006131904622996842,
+   "median_rel": 0.00028783034802704055,
+   "x_at_max": 1.1980333333333333,
+   "points": 300
+  }
+ ]
+}

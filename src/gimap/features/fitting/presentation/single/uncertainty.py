@@ -20,11 +20,13 @@ from PyQt5.QtCore import QObject, QSignalBlocker, pyqtSignal
 from PyQt5.QtGui import QBrush, QColor
 from PyQt5.QtWidgets import QApplication, QTableWidgetItem
 
+from src.gimap.app.presentation.components.curve_plot import CURVE_COLORS, Marker
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 
 from ...application.fit_quality import caution
+from ...domain.fit_profile import ONE_SIDED_95
 from ...application.fit_report import FORMATS, format_of, report, suffix
 from ...application.fit_uncertainty import (
     SHOWN_CORRELATION,
@@ -52,9 +54,36 @@ SUMMARY = ("{chi} {value} over {points} points, {free} free values. Errors: 1σ 
            "s² = Σr²/(N − p); linked values by propagation.")
 PAIRS = "Strongly correlated (|r| > {limit}): {pairs}"
 NO_PAIRS = "No pair of free values is correlated beyond |r| = {limit}."
-PROFILE_RESULT = ("68 % interval from Δχ² = 1 (Δχ² in units of the best fit's χ²ᵣ): {low} – {high} "
+PROFILE_RESULT = ("68 % interval from Δχ² = 1 (Δχ² in units of the best fit's χ²ᵣ): {low} – {high}{unit} "
                   "(best {best}; ± from the covariance {error}).")
-OPEN_SIDE = "open (Δχ² stays below 1 on the grid)"
+PROFILE_LOWER = ("Lower limit {low}{unit} (1σ, 84 % one-sided; from Δχ² = 1 in units of the best fit's χ²ᵣ); no "
+                 "upper limit: Δχ² stays below 1 up to {top}{unit}, the end of the grid. Report “> {low}{unit}”, not "
+                 "the best fit ({best}{unit}): Δχ² hardly changes above the limit.")
+PROFILE_UPPER = ("Upper limit {high}{unit} (1σ, 84 % one-sided; from Δχ² = 1 in units of the best fit's χ²ᵣ); no "
+                 "lower limit: Δχ² stays below 1 down to {bottom}{unit}, the end of the grid. Report “< {high}{unit}”, "
+                 "not the best fit ({best}{unit}): Δχ² hardly changes below the limit.")
+STRICT_LOWER = "At 95 % one-sided (Δχ² = 2.71): > {value}{unit}."
+STRICT_UPPER = "At 95 % one-sided (Δχ² = 2.71): < {value}{unit}."
+SPARSE_GRID = ("The nearest grid points lie at {a} and {b}{unit}: more points (up to 41) place the limit more "
+               "precisely.")
+SPARSE = 1.25
+"""Ratio of the grid points either side of a one-sided limit above which more points are suggested."""
+ABOVE_NOTE = "{count} of {total} points lie above Δχ² = {top}, outside the view (zoom out to see them)."
+PROFILE_NONE = ("Not determined: Δχ² stays below 1 over the whole grid ({bottom} – {top}{unit}). Widen the grid "
+                "(its range follows the value's range in Model) or fix the value from other knowledge.")
+NOT_CONVERGED = "not converged"
+UNCONVERGED_NOTE = ("The grid fits at {name} = {values}{unit} did not converge (hollow points): their Δχ² can be too "
+                    "high. They are not next to a limit.")
+UNCONVERGED_NEXT = ("The grid fits at {name} = {values}{unit} did not converge (hollow points): their Δχ² can be too "
+                    "high, and one is next to a limit. Refine, then run the profile again.")
+BOUND_NOTE = "{names} reached a bound in the fit or on the grid: the interval depends on that limit."
+HELD_SPREAD = "It holds for σL/L = {spread} (held): another spread of lengths moves it."
+BOUND_NEAR = 4.0
+"""Δχ² up to which a grid fit's bounds count for the interval: farther points do not set a crossing."""
+OFF_AT_ZERO = (("globals", "res_amplitude"), ("globals", "diffuse_amplitude"))
+VIEW_TOP = 10.0
+"""Δχ² above which grid points do not set the profile's automatic view: the Δχ² = 1 crossing stays visible."""
+PROFILE_ABOVE = "Δχ² > {top}, outside the view"
 FOUND_BETTER = "A point of the grid fits better than the fit itself (Δχ² below 0): Refine again from there."
 BETTER = 0.1
 UNDETERMINED_TIP = "Not determined by the curve: the error is not finite or above 10× the value"
@@ -63,6 +92,11 @@ DIFFUSE_LINE = ("⚠ Diffuse term: {name} {what}. Narrow its range, fix it, or s
                 "fixed).")
 UNDETERMINED_LINE = "⚠ Not determined by the curve (error not finite or above 10× the value): {names}."
 REPORT_FILTER = "Markdown (*.md);;HTML (*.html);;Text (*.txt)"
+
+
+def _end(value: float) -> str:
+    """An end of the grid: three digits, without an exponent up to 10⁶."""
+    return f"{value:.0f}" if 1000 <= abs(value) < 1e6 else f"{value:.3g}"
 
 
 class _ProfileProgress(QObject):
@@ -284,27 +318,134 @@ class UncertaintyMixin(ProfileExportMixin):
         from ...application.single_fit import INFO
         unit = INFO[profile.path[-1]].unit
         self.profile_plot.set_labels(f"{name} ({unit})" if unit else name, "Δχ²")
-        self.profile_plot.set_curves([("Δχ²", x, delta), ("Δχ² = 1", np.array([x.min(), x.max()]),
-                                                                       np.ones(2))], markers=[True, None])
+        self._draw_profile(profile, x, delta)
         if profile.stopped or not np.isfinite(delta).all():
             self.profile_result.setText(tr("Profile incomplete. Run it again before reading an interval or saving."))
             return
         self._profile_result = profile
         self.profile_save.setEnabled(True)
-        low, high = profile.interval()
-        error = result.errors.get(profile.path)
-        _, lo_text, hi_text = fit_names.interval_values(profile.best_value, low, high)
-        text = trf(PROFILE_RESULT, low=tr(OPEN_SIDE) if low is None else lo_text,
-                   high=tr(OPEN_SIDE) if high is None else hi_text,
-                   best=format_number(profile.best_value, error, value_only=True),
-                   error=format_number(error, error, value_only=True))
+        unit = f" {unit}" if unit else ""
+        text = self._profile_text(profile, result, unit)
         if np.nanmin(delta) < -BETTER:  # a point of the grid, the others fitted again, beat the fit
             text += " " + tr(FOUND_BETTER)
-        if any(trial.status != "converged" for trial in profile.trials):
-            text += " " + tr("Some grid fits did not converge. Check the saved grid.")
-        if result.at_bounds or any(trial.bounds for trial in profile.trials):
-            text += " " + tr("A parameter reached a bound. The interval depends on that limit.")
+        text += self._unconverged_note(profile, result, unit)
+        bounded = self._profile_bounds(profile, result, delta)
+        if bounded:
+            text += " " + trf(BOUND_NOTE, names=", ".join(path_name(result.model, tuple(path)) for path in bounded))
+        above = int(np.sum(delta > VIEW_TOP))
+        if above and np.sum(delta <= VIEW_TOP) >= 3:
+            text += " " + trf(ABOVE_NOTE, count=above, total=delta.size, top=f"{VIEW_TOP:g}")
         self.profile_result.setText(text)
+        if profile.path[-1] == "L":  # the table's L of a lying cylinder gives the limit too
+            self._fill_parameters(result if self.session.result_is_current() else None)
+
+    def profile_lower_limit(self, path, result):
+        """The one-sided lower limit (Δχ² = 1) of ``path`` from the last complete profile of ``result``, else None."""
+        profile, context = getattr(self, "_profile_result", None), getattr(self, "_profile_context", None)
+        if profile is None or context is None or context[1] is not result or tuple(profile.path) != tuple(path):
+            return None
+        low, high = profile.interval()
+        return low if high is None else None
+
+    @staticmethod
+    def _neighbours(values: np.ndarray, delta: np.ndarray, limit: float) -> tuple[float, float]:
+        """The grid points either side of a limit, among the finite ones."""
+        good = np.isfinite(delta)
+        below, above = values[good & (values <= limit)], values[good & (values >= limit)]
+        return (float(below.max()) if below.size else limit), (float(above.min()) if above.size else limit)
+
+    def _unconverged_note(self, profile, result, unit: str) -> str:
+        """The grid fits that did not converge, and whether one of them is next to a limit."""
+        values, delta = np.asarray(profile.values, float), profile.delta
+        failed = [value for value, trial in zip(values, profile.trials)
+                  if trial is not None and trial.status != "converged"]
+        if not failed:
+            return ""
+        near, sides = set(), profile.interval()
+        strict = profile.interval(ONE_SIDED_95) if None in sides else (None, None)  # a one-sided limit has its 95 %
+        for limit in sides + strict:
+            if limit is not None:
+                near.update(self._neighbours(values, delta, limit))
+        shown = ", ".join(_end(value) for value in failed)
+        return " " + trf(UNCONVERGED_NEXT if near.intersection(failed) else UNCONVERGED_NOTE,
+                         name=path_name(result.model, tuple(profile.path)), values=shown, unit=unit)
+
+    @staticmethod
+    def _profile_bounds(profile, result, delta) -> list:
+        """The values at a bound that can move the interval: in the fit (not a term's amplitude at 0, which only
+        switches the term off) or in a grid fit near the crossings (Δχ² ≤ ``BOUND_NEAR``)."""
+        def absent(path) -> bool:
+            try:
+                return tuple(path) in OFF_AT_ZERO and result.model.get(tuple(path)).value <= 0.0
+            except (KeyError, IndexError, TypeError):
+                return False
+        near = [path for trial, d in zip(profile.trials, delta) if trial is not None and d <= BOUND_NEAR
+                for path in trial.bounds]
+        paths = [tuple(path) for path in tuple(result.at_bounds) + tuple(near)]
+        return [path for path in dict.fromkeys(paths) if path != tuple(profile.path) and not absent(path)]
+
+    def _draw_profile(self, profile, x, delta) -> None:
+        """The grid's Δχ², grid fits that did not converge hollow; points above ``VIEW_TOP`` do not set the view (a
+        steep side would flatten the crossing), unless too few points are left. Copy Data gives every point."""
+        if not x.size:
+            self.profile_plot.set_curves([])
+            return
+        good = np.array([trial is None or trial.status == "converged" for trial in profile.trials], bool)
+        if good.size != x.size:
+            good = np.ones(x.size, bool)
+        low = np.isfinite(delta) & (delta <= VIEW_TOP)
+        if low.sum() < 3:
+            low = np.ones(x.size, bool)
+        above = trf(PROFILE_ABOVE, top=f"{VIEW_TOP:g}")
+        curves, markers, legend, auto, colors = [], [], [], [], []
+        for keep, name, marker, color in ((good, "Δχ²", True, CURVE_COLORS[0]),
+                                          (~good, tr(NOT_CONVERGED), Marker("o", 7.0, True), CURVE_COLORS[2])):
+            inside, outside = keep & low, keep & ~low
+            for part, label, shown in ((inside, name, True), (outside, f"{name}, {above}", False)):
+                if part.any():
+                    curves.append((label, x[part], delta[part]))
+                    markers.append(marker)
+                    legend.append(shown)  # the points out of view: a note under the graph
+                    auto.append(shown)
+                    colors.append(color)
+        curves.append(("Δχ² = 1", np.array([x.min(), x.max()]), np.ones(2)))
+        self.profile_plot.set_curves(curves, colors + [CURVE_COLORS[3]], markers=markers + [None],
+                                     legend=legend + [True], auto_range=auto + [True])
+
+    def _profile_text(self, profile, result, unit: str) -> str:
+        """The answer first: an interval, a one-sided limit with what to report, or not determined."""
+        low, high = profile.interval()
+        error = result.errors.get(profile.path)
+        values = np.asarray(profile.values, float)
+        _, lo_text, hi_text = fit_names.interval_values(profile.best_value, low, high)
+        best = format_number(profile.best_value, error, value_only=True)
+        ends = dict(bottom=_end(values.min()), top=_end(values.max()), unit=unit, best=_end(profile.best_value))
+        strict_low, strict_high = profile.interval(ONE_SIDED_95)
+        if low is not None and high is not None:
+            text = trf(PROFILE_RESULT, low=lo_text, high=hi_text, unit=unit, best=best,
+                       error=format_number(error, error, value_only=True))
+        elif low is not None:
+            text = trf(PROFILE_LOWER, low=lo_text, **ends)
+            text += self._one_sided_notes(values, profile.delta, low, strict_low, STRICT_LOWER, unit)
+        elif high is not None:
+            text = trf(PROFILE_UPPER, high=hi_text, **ends)
+            text += self._one_sided_notes(values, profile.delta, high, strict_high, STRICT_UPPER, unit)
+        else:
+            text = trf(PROFILE_NONE, **ends)
+        index, key = profile.path[0], profile.path[-1]
+        if key == "L" and isinstance(index, int) and index < len(result.model.components):
+            spread = result.model.components[index].params.get("sigma_L")
+            if spread is not None and not spread.free and not spread.tie:
+                text += " " + trf(HELD_SPREAD, spread=f"{spread.value:.2g}")
+        return text
+
+    def _one_sided_notes(self, values, delta, limit, strict, strict_text, unit) -> str:
+        """The 95 % one-sided limit, and a hint for more points when the grid is sparse around the limit."""
+        text = " " + trf(strict_text, value=_end(strict), unit=unit) if strict is not None else ""
+        a, b = self._neighbours(values, delta, limit)
+        if a > 0 and b / a > SPARSE:
+            text += " " + trf(SPARSE_GRID, a=_end(a), b=_end(b), unit=unit)
+        return text
 
     # -- the report ---------------------------------------------------------------------------------
 
@@ -348,7 +489,13 @@ class UncertaintyMixin(ProfileExportMixin):
 
     def flag_lines(self, result) -> list[str]:
         """Warnings of the values the curve does not determine and of a beam tail at an edge (``beam_tail``)."""
-        lines = ["⚠ " + tr(TAIL_CAUTION)] if sensitive_tail_errors(result) else []
+        lines = []
+        if sensitive_tail_errors(result):
+            tail_off = ("globals", "res_amplitude")  # at 0: its own line (results) says the same and what to do
+            said = (tail_off in tuple(getattr(result, "at_bounds", ()) or ())
+                    and bool(self.zero_term_text(tail_off, result.model)))
+            if not said:
+                lines.append("⚠ " + tr(TAIL_CAUTION))
         tail = tail_flags(result)
         for path, why in tail:
             lines.append(trf(DIFFUSE_LINE if path[1] in DIFFUSE else TAIL_LINE, name=self._path_name(path),

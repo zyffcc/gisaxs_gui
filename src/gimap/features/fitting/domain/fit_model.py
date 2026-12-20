@@ -15,7 +15,8 @@ The intensity is GIMaP's one forward model of a cut, ``cut_model`` (Physics and 
 * the families: sphere, random cylinder, vertical cylinder (the proposal network's, ``NETWORK_FAMILIES``) and, for
   manual fits, the core–shell sphere (``model_library.core_shell``) and the hemispheroid on the substrate
   (``hemispheroid``: base radius R, height a R; in the effective interface a sphere of radius R, so a is fitted only
-  with the angles of the cut or in a vertical cut, ``fit_engine.fitted_parameters``);
+  with the angles of the cut or in a vertical cut, ``fit_engine.fitted_parameters``) and lying cylinders
+  (``lying_cylinder``: radius R, length L, the axis in the plane at a random azimuth);
 * links between parameters (``Parameter.tie``) and inequalities (``FitModel.inequalities``): ``fit_links``;
 * BG a constant background, A/(1+(|q|/w)^ν) the beam tail at q = 0 (key ``resolution peak``; Predict parameters
   takes ν = 2, the Lorentzian wings of the resolution function), A_d (1 + (|q|/w_d)²)^−(1+H) the diffuse scattering
@@ -51,7 +52,7 @@ from .cut_model.model import diffuse, tail
 from . import fit_resolution
 from .cut_model.shapes import RADIUS_POWER
 from .cut_model.structure import paracrystal
-from . import model_library
+from . import lying_cylinder, model_library
 from .substrates import Substrate
 from .vertical_cut import VerticalCut
 from .vertical_cut import component_term as vertical_term
@@ -64,6 +65,7 @@ FAMILIES = {
     "vertical_cylinder": ("Vertical cylinder", ("R", "sigma_R")),
     "core_shell_sphere": ("Core–shell sphere", ("R", "sigma_R", "t_shell", "core_contrast")),
     "hemispheroid": ("Hemispheroid", ("R", "sigma_R", "aspect")),
+    "lying_cylinder": ("Lying cylinder", ("R", "sigma_R", "L", "sigma_L")),
 }
 NETWORK_FAMILIES = ("sphere", "cylinder", "vertical_cylinder")
 """The families of Predict parameters; the others are for Refine and Search (``model_library``)."""
@@ -127,6 +129,12 @@ INFO = {
                             tip="Height over base radius of the islands, the same for every size (1: a hemisphere, "
                                 "below 1: flatter; half an ellipsoid, not a spherical cap). It is seen only with the "
                                 "cut's angles (Grazing incidence and substrate) or in a vertical cut"),
+    "L": ParameterInfo("L", "nm", 50.0, 1.0, 5000.0,
+                       tip="Length of the lying cylinders, the same for every radius; beyond 2π/q of the lowest q of "
+                           "the curve the curve does not show it (only that it is at least that long)"),
+    "sigma_L": ParameterInfo("σL/L", "", 0.2, 0.0, 0.5, free=False,
+                             tip="Relative spread of the length (a Gaussian by number), held at 0.2 unless fitted: "
+                                 "rods of one length would give sharp features the curves of real rods do not show"),
     "R_hs": ParameterInfo("R_HS", "nm", 6.0, 0.3, 1000.0,
                           tip="Hard-sphere radius: half the closest distance between the centres (Percus–Yevick)"),
     "phi": ParameterInfo("φ", "", 0.2, 0.0, 0.55, tip="Volume fraction of the hard spheres (Percus–Yevick)"),
@@ -332,6 +340,8 @@ def qz_plus_r(model: FitModel) -> list[tuple[int, float]]:
 
 
 def _radius_power(family: str) -> int:
+    if family == "lying_cylinder":
+        return lying_cylinder.POWER  # V² ∝ R⁴ at a fixed length
     return RADIUS_POWER.get(family, model_library.SHELL_POWER)
 
 

@@ -20,9 +20,9 @@ JOINT_HEIGHT_ZH = {
     "See Physics and Methods §9.18 for height biases in the BornAgain benchmark.":
         "{name} 的垂直切线约化 χ² 为 {chi2}（> 3）。模型未计入颗粒层的有效折射率，致密层或高原子序数元素层的拟合高度很可能偏低。"
         "BornAgain 基准中的高度偏差见《物理与方法》9.18 节。",
-    "The angles and wavelength set the scattering paths for spheres, hemispheroids and upright cylinders with a "
-    "height distribution in DA. Choose a substrate for the four-term DWBA. With an unknown substrate, |r| and arg r "
-    "set the effective reflection coefficient.":
-        "角度和波长确定球、半椭球以及 DA 中有高度分布的竖直圆柱的散射路径。选择基底可使用四项 DWBA。"
+    "The angles and wavelength set the scattering paths for spheres, hemispheroids, lying cylinders and upright "
+    "cylinders with a height distribution in DA. Choose a substrate for the four-term DWBA. With an unknown "
+    "substrate, |r| and arg r set the effective reflection coefficient.":
+        "角度和波长确定球、半椭球、平躺圆柱以及 DA 中有高度分布的竖直圆柱的散射路径。选择基底可使用四项 DWBA。"
         "基底未知时，|r| 和 arg r 决定有效反射系数。",
 }

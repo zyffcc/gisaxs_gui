@@ -55,8 +55,8 @@ class Predicted:
 
 
 MANUAL_ONLY = ("Predict parameters knows spheres, random and vertical cylinders with the 1D paracrystal: Model has a "
-               "core–shell sphere, a hemispheroid or another interference function. Use Refine or Search, or set "
-               "Particles to a choice.")
+               "core–shell sphere, a hemispheroid, a lying cylinder or another interference function. Use Refine or "
+               "Search, or set Particles to a choice.")
 
 
 def predict_knows(model: fm.FitModel) -> bool:

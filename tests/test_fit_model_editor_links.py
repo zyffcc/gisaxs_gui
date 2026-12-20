@@ -45,7 +45,8 @@ def test_a_parameter_is_one_line_with_value_error_range_fit_and_link():
         page.show_ranges_check.setChecked(False)
         assert not row.lower.isVisibleTo(page) and row.link.isVisibleTo(page)
         combo = editor.findChild(QComboBox, "fitFamily_0")
-        assert [combo.itemData(i) for i in range(combo.count())][-2:] == ["core_shell_sphere", "hemispheroid"]
+        assert [combo.itemData(i) for i in range(combo.count())][-3:] == ["core_shell_sphere", "hemispheroid",
+                                                                      "lying_cylinder"]
     finally:
         page.dispose()
 
@@ -126,7 +127,8 @@ def test_after_a_fit_the_uncertainty_window_shows_the_matrix_a_profile_and_saves
             QApplication.processEvents()
             time.sleep(0.01)
         QApplication.processEvents()
-        assert "68 % interval" in page.profile_result.text() and page.profile_plot.curve_count() == 2
+        assert "68 % interval" in page.profile_result.text() and page.profile_plot.curve_count() >= 2
+        assert page.profile_plot._source[-1][0] == "Δχ² = 1" and "res_amplitude" not in page.profile_result.text()
         saved = page.save_report_dialog(str(tmp_path / "report.html"))
         text = (tmp_path / "report.html").read_text(encoding="utf-8")
         assert saved and text.startswith("<!doctype html>") and "R_1" in text and "χ²ᵣ" in text

@@ -42,12 +42,16 @@ LOCAL_STEP = 0.02
 """First steps of a local fit, as a fraction of each parameter's range (log range when log-scaled)."""
 SOLVING, SEARCHING, REFINING = PHASES = ("Solving the scales", "Searching the ranges", "Refining")
 CHOOSING_ASPECT = "Choosing a starting H/R …"
+CHOOSING_LENGTH = "Choosing a starting length L …"
+CHOOSING = {"aspect": CHOOSING_ASPECT, "L": CHOOSING_LENGTH}
 ASPECT_STARTS = (0.1, 0.17, 0.28, 0.45, 0.75, 1.25, 2.0, 3.0)
-"""H/R of a hemispheroid compared before a local fit (``aspect_starts``)."""
-ASPECT_FITS = 3
+"""H/R of a hemispheroid compared before a local fit (``shape_starts``)."""
+LENGTH_STARTS = (1.5, 3.0, 6.0, 12.0, 25.0, 50.0, 100.0, 200.0)
+"""L/R of a lying cylinder compared before a local fit (``shape_starts``)."""
+START_FITS = 3
 """Values of that comparison a local fit also starts from: its lowest local minimum, that minimum's lower neighbour
 on the grid, the next minima."""
-ASPECT_APART = 1.25
+START_APART = 1.25
 """A minimum this close (as a ratio) to the value given adds no start."""
 PROGRESS_LINE = "{phase} — {evaluations} evaluations, best χ²ᵣ {chi2}"
 """What a running fit says of itself (``progress(fraction, line)``): ``PROGRESS_LINE`` with one of ``PHASES``.
@@ -144,7 +148,7 @@ class FitResult:
     population_seeds: tuple = field(default=(), compare=False, repr=False)
     starts: tuple = ()
     """(path, value) of the further starting values the local fit refined from besides the values given: a
-    hemispheroid's H/R (``aspect_starts``); empty when it started from the values given only."""
+    hemispheroid's H/R, a lying cylinder's L (``shape_starts``); empty when it started from the values given only."""
     stopped_after: Optional[int] = None
     restart_budget: Optional[int] = None
     systematic: float = math.nan
@@ -432,13 +436,27 @@ class _Problem:
             phase=self.phase, evaluations=self.evaluations, chi2=f"{self.best[0] / points:.3g}"))
 
 
-def aspect_values(parameter, cost, stop=None) -> list[float]:
-    """Further starting values of a free H/R, compared by ``cost(value)`` (the other values as they are, the scales
-    solved) at ``ASPECT_STARTS`` within its range: the lowest local minimum, the lower of its two neighbours (a
-    comparison at values that are themselves off is flat near the bottom, and a second minimum can lie between two
-    values of the grid), then the next minima; at most ``ASPECT_FITS`` that lie more than a factor ``ASPECT_APART``
-    from the value given. Raises ``FitStopped`` when ``stop()`` says so."""
-    grid = [v for v in ASPECT_STARTS if parameter.lower <= v <= parameter.upper]
+def shape_grid(model: FitModel, path: tuple) -> tuple:
+    """The values ``shape_starts`` compares for ``path``: ``ASPECT_STARTS`` for a hemispheroid's H/R,
+    ``LENGTH_STARTS`` times R for a lying cylinder's L; empty for any other parameter."""
+    owner, key = path
+    if owner == "globals":
+        return ()
+    component = model.components[owner]
+    if (component.family, key) == ("hemispheroid", "aspect"):
+        return ASPECT_STARTS
+    if (component.family, key) == ("lying_cylinder", "L"):
+        return tuple(factor * component.value("R") for factor in LENGTH_STARTS)
+    return ()
+
+
+def start_values(parameter, cost, grid, stop=None) -> list[float]:
+    """Further starting values of a free shape parameter, compared by ``cost(value)`` (the other values as they are,
+    the scales solved) at the values of ``grid`` within its range: the lowest local minimum, the lower of its two
+    neighbours (a comparison at values that are themselves off is flat near the bottom, and a second minimum can lie
+    between two values of the grid), then the next minima; at most ``START_FITS`` that lie more than a factor
+    ``START_APART`` from the value given. Raises ``FitStopped`` when ``stop()`` says so."""
+    grid = [v for v in grid if parameter.lower <= v <= parameter.upper]
     if len(grid) < 2:
         return []
     costs = []
@@ -454,37 +472,47 @@ def aspect_values(parameter, cost, stop=None) -> list[float]:
     if order:
         beside = [k for k in (order[0] - 1, order[0] + 1) if 0 <= k <= last and math.isfinite(costs[k])]
         order[1:1] = sorted(beside, key=costs.__getitem__)[:1]
-    apart = [k for k in order if max(grid[k], parameter.value) > ASPECT_APART * min(grid[k], parameter.value)]
-    return [float(grid[k]) for k in apart[:ASPECT_FITS]]
+    apart = [k for k in order if max(grid[k], parameter.value) > START_APART * min(grid[k], parameter.value)]
+    return [float(grid[k]) for k in apart[:START_FITS]]
 
 
-def aspect_starts(model: FitModel, data: FitData, stop=None, progress=None) -> tuple:
-    """Further starting values of a local fit, ((path, value), …): ``aspect_values`` of a free H/R of a hemispheroid
-    that the curve depends on (``fitted_parameters``). Local steps from far away reach H/R poorly (from H/R = 1, flat
-    islands took a whole budget of evaluations), and a comparison at values that are themselves off can point the
-    wrong way, so the fit refines from the value given and from these, and keeps the lowest χ²."""
+def shape_starts(model: FitModel, data: FitData, stop=None, progress=None, fraction: float = 0.0) -> tuple:
+    """Further starting values of a local fit, ((path, value), …): ``start_values`` on ``shape_grid`` of a free H/R
+    of a hemispheroid or L of a lying cylinder that the curve depends on (``fitted_parameters``). Local steps from far
+    away reach them poorly (from H/R = 1, flat islands took a whole budget of evaluations; L has minima wherever the
+    sinc's side lobes meet the cross-section's minima). A comparison at values that are themselves off can point the
+    wrong way (at a radius 25 % off, short rods compare best whatever their length), so ``fit`` compares at the values
+    of a first refinement, refines from these too, and keeps the lowest χ². ``fraction``: the progress so far."""
     found = []
     for path, parameter in fitted_parameters(model):
-        if path[0] == "globals" or path[1] != "aspect" or model.components[path[0]].family != "hemispheroid":
+        grid = shape_grid(model, path)
+        if not grid:
             continue
         if progress is not None:
-            progress(0.0, CHOOSING_ASPECT)
+            progress(fraction, CHOOSING[path[1]])
 
-        def cost(value, path=path):  # values linked to H/R follow it
+        def cost(value, path=path):  # values linked to it follow it
             r = residuals(fit_scales(fit_links.apply_links(model.with_values({path: value})), data), data)
             return float(r @ r) if np.all(np.isfinite(r)) else math.inf
 
-        found += [(path, value) for value in aspect_values(parameter, cost, stop)]
+        found += [(path, value) for value in start_values(parameter, cost, grid, stop)]
     return tuple(found)
+
+
+def _refine(problem, start, steps: int):
+    """A local least-squares fit from ``start``. Offsets from the start: the trust region begins at ~``LOCAL_STEP``
+    of every range and grows only while the steps pay off, so Refine stays near the values it was given."""
+    return least_squares(lambda u: problem.residual(start + u), np.zeros_like(start), bounds=(-start, 1.0 - start),
+                         x_scale=LOCAL_STEP, method="trf", max_nfev=steps, ftol=1e-6, xtol=1e-6, gtol=1e-8)
 
 
 def fit(model: FitModel, data: FitData, *, method: str = "local", max_evaluations: Optional[int] = None,
         seed: int = 1729, progress: Optional[Callable[[float, str], None]] = None,
-        stop: Optional[Callable[[], bool]] = None, seeds: tuple = (), aspect_start: bool = True) -> FitResult:
+        stop: Optional[Callable[[], bool]] = None, seeds: tuple = (), shape_start: bool = True) -> FitResult:
     """Fit the free parameters of ``model`` to ``data`` (q in nm⁻¹). ``seeds``: models of the same parameters whose
-    values join the first population of ``global`` (the proposal network's samples). ``aspect_start``: a local fit
-    also refines from other starting H/R of hemispheroids (``aspect_starts``); off when it starts from a fitted
-    model."""
+    values join the first population of ``global`` (the proposal network's samples). ``shape_start``: a local fit
+    also refines from other starting H/R of hemispheroids and L of lying cylinders, compared at the values of its
+    first refinement (``shape_starts``); off when it starts from a fitted model."""
     if method not in ("local", "global"):
         raise ValueError(f"Unknown fitting method {method!r}")
     if data.q.size < 3:
@@ -493,9 +521,10 @@ def fit(model: FitModel, data: FitData, *, method: str = "local", max_evaluation
     start_model = model
     model = fit_links.apply_links(model)  # the model itself when it has no link
     chosen = ()
-    if method == "local" and aspect_start:
+    shaped = method == "local" and shape_start and any(shape_grid(model, path) for path, _p in fitted_parameters(model))
+    if shaped:
         try:
-            chosen = aspect_starts(model, data, stop, progress)
+            chosen = shape_starts(model, data, stop, progress)
         except FitStopped:
             pass  # the first evaluation below stops the fit with the values given
     count = len(fitted_parameters(model))
@@ -522,17 +551,29 @@ def fit(model: FitModel, data: FitData, *, method: str = "local", max_evaluation
                 starts = _search(problem, budget, seed,
                                  [problem.encode([m.get(path).value for path, _p in problem.nonlinear]) for m in seeds])
             problem.phase = REFINING
-            local_budget = max(20, (budget if method == "local" else budget // 4) // len(starts))
+            shares = len(starts) + (1 if shaped else 0)  # one share left for the second comparison's starts
+            local_budget = max(20, (budget if method == "local" else budget // 4) // shares)
             steps = max(5, local_budget // (len(problem.nonlinear) + 1))  # each step also costs a Jacobian
             best = None
             for start in starts:
-                # Offsets from the start: the trust region begins at ~LOCAL_STEP of every range and
-                # grows only while the steps pay off, so Refine stays near the values it was given.
-                result = least_squares(lambda u, t0=start: problem.residual(t0 + u), np.zeros_like(start),
-                                       bounds=(-start, 1.0 - start), x_scale=LOCAL_STEP, method="trf",
-                                       max_nfev=steps, ftol=1e-6, xtol=1e-6, gtol=1e-8)
+                result = _refine(problem, start, steps)
                 if best is None or result.cost < best.cost:
                     best = result
+            if shaped:  # further H/R or L, compared again at the values refined so far
+                at = problem.best[1]
+                tried = list(chosen) + [(path, m.get(path).value) for path, _p in fitted_parameters(model)
+                                        for m in (model, at) if shape_grid(model, path)]
+                compared = shape_starts(at, data, stop, progress, min(0.99, problem.evaluations / problem.total))
+                later = [(path, value) for path, value in compared if all(
+                    key != path or max(value, done) > START_APART * min(value, done) for key, done in tried)]
+                remaining = max(budget - problem.evaluations, local_budget) // max(1, len(later))
+                for path, value in later:
+                    start = problem.encode([value if key == path else at.get(key).value
+                                            for key, _p in problem.nonlinear])
+                    result = _refine(problem, start, max(5, remaining // (len(problem.nonlinear) + 1)))
+                    if result.cost < best.cost:
+                        best = result
+                chosen = tuple(chosen) + tuple(later)
             converged = bool(best.status > 0)
             message = str(best.message)
     except FitStopped:
@@ -688,6 +729,6 @@ def errors(model: FitModel, data: FitData) -> tuple[dict, tuple]:
 contact_inequalities = linked_fit.contact_inequalities
 
 __all__ = ["BEYOND_POINT", "BEYOND_WINDOW", "PHASES", "PROGRESS_LINE", "START_KEPT", "TERM_SHAPES", "FitData",
-           "FitResult", "FitStopped", "aspect_starts", "aspect_values", "contact_inequalities", "errors",
+           "FitResult", "FitStopped", "shape_grid", "shape_starts", "start_values", "contact_inequalities", "errors",
            "fit", "fit_scales", "fitted_parameters",
            "log_rmse", "residuals", "stopped_result"]

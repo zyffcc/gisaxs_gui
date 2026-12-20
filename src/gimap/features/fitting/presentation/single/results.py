@@ -26,7 +26,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 from ...application.fit_quality import MISFITS, caution, solution_caution
-from ...application.fit_uncertainty import island_heights
+from ...application.fit_uncertainty import island_heights, rod_lengths
 from ...application.solution_export import intervals_by_path, posterior_by_path, unconstrained_paths
 from ...application.single_fit import (
     GRAZING,
@@ -60,9 +60,99 @@ PLOT_FILTER = "PNG image (*.png);;SVG vector (*.svg);;PDF (*.pdf)"
 SAVE_DATA_FILTER = "CSV (*.csv);;NXcanSAS (*.h5)"
 """Save Data and Fit: the table with every term, or NXcanSAS for SasView and other NeXus programs."""
 BY_NUMBER = "Sizes by number | by intensity: {values}"
+THICKNESS = "Thickness 2R of the cylinders (their diameter; R is the radius): {values}"
+THICKNESS_FAMILIES = ("cylinder", "vertical_cylinder", "lying_cylinder")
+
+
+def _three(value: float) -> str:
+    """Three significant digits, trailing zeros kept (5.00, 12.3, 123)."""
+    text = f"{value:#.3g}"
+    return text[:-1] if text.endswith(".") else text
 ISLAND_HEIGHT = "Island height H = (H/R)·R, its ± from R and H/R with their correlation: {values}"
 HEIGHT_OPEN = "not determined"
 HEIGHT_AT_BOUND = "not determined (R or H/R at a bound)"
+
+
+ROD_LENGTH_OPEN = ("Length L of particle {n}: not determined. A curve from q_min = {q} nm⁻¹ shows the length of rods "
+                   "up to about 2π/q_min = {limit} nm; these rods are longer. Run the χ² profile of L (Uncertainty and "
+                   "Report…) for the lower limit to report, often well above {limit} nm; R is not affected, and a "
+                   "curve to lower q shows longer rods.")
+ROD_LENGTH_LOOSE = ("Length L of particle {n}: not determined ({value} nm); the curve changes little with L. Check the "
+                    "χ² profile of L (Uncertainty and Report…); if the rods' length is known (SEM, AFM), enter it and "
+                    "untick fit on L.")
+ROD_LENGTH_BEYOND = ("Length L of particle {n} = {value} nm lies beyond 2π/q_min = {limit} nm: the curve shows it only "
+                     "through its lowest points; check the χ² profile of L (Uncertainty and Report…) before reporting "
+                     "it.")
+
+
+def length_lines(lengths) -> list[str]:
+    """The lines of rods whose length the curve does not determine, or determines only beyond 2π/q_min
+    (``fit_uncertainty.rod_lengths``); none for a length within what the curve shows. Not determined: open towards
+    long rods from L ≥ 2π/(2 q_min) on (the upper bound too), else loose (a short L, or one at its lower bound)."""
+    lines = []
+    for index, length, sigma, determined, longest in lengths:
+        if not determined and length >= 0.5 * longest:
+            lines.append(trf(ROD_LENGTH_OPEN, n=index + 1, limit=f"{longest:.3g}", q=f"{2 * math.pi / longest:.3g}"))
+        elif not determined:
+            shown = format_number(length, sigma) if math.isfinite(sigma) else f"{length:.3g}"
+            lines.append(trf(ROD_LENGTH_LOOSE, n=index + 1, value=shown))
+        elif length > longest:
+            lines.append(trf(ROD_LENGTH_BEYOND, n=index + 1, value=format_number(length, sigma),
+                             limit=f"{longest:.3g}"))
+    return lines
+
+
+LOG_RMSE_DEFINITION = ("log RMSE = √(mean of (ln I − ln model)²) over the fitted points: the typical relative misfit "
+                       "(0.1 ≈ 10 %), without σ")
+LENGTH_AT_LEAST = "not determined (longer than ~{limit} nm)"
+LENGTH_LOOSE_VALUE = "not determined ({value} nm)"
+LENGTH_PROFILED = "not determined (> {limit} nm, χ² profile)"
+SPREAD_HELD_CELL = "{plus} (σL/L {spread} held)"
+
+
+def length_cells(entry, value: str, plus: str, why: str, limit=None) -> tuple[str, str, str]:
+    """The table's value, ± and tooltip of a lying cylinder's L (an entry of ``fit_uncertainty.rod_lengths``): *not
+    determined* first, with the length the rods are at least (``limit``, the lower limit of a χ² profile of L, once it
+    has run; else 2π/q_min) or the loose value, or a caution beyond 2π/q_min; the line of ``length_lines`` as the
+    tooltip. Unchanged when the curve shows L."""
+    lines = length_lines([entry])
+    if not lines:
+        return value, plus, why
+    _index, length, sigma, determined, longest = entry
+    if determined:
+        return value, (plus + " ⚠").strip(), lines[0]
+    if length >= 0.5 * longest:
+        if limit is not None:
+            shown = f"{limit:.0f}" if 1000 <= abs(limit) < 1e6 else f"{limit:.3g}"  # as the profile writes it
+            return trf(LENGTH_PROFILED, limit=shown), "⚠", lines[0]
+        return trf(LENGTH_AT_LEAST, limit=f"{longest:.3g}"), "⚠", lines[0]
+    shown = format_number(length, sigma) if math.isfinite(sigma) else f"{length:.3g}"
+    return trf(LENGTH_LOOSE_VALUE, value=shown), "⚠", lines[0]
+
+
+ROD_SPREAD_HELD = ("Length L of particle {n} assumes σL/L = {spread} (held): another spread of lengths can change L "
+                   "by much more than its ±, even twofold. The curve reaches only q_min·L = {reach}, too high to fit "
+                   "the spread (about 3 or less is needed): enter the spread from microscopy (SEM, TEM), or report "
+                   "the range of L from fits with σL/L 0.1 and 0.3.")
+ROD_SPREAD_FREE = ("Length L of particle {n} assumes σL/L = {spread} (held): another spread of lengths can change L "
+                   "by much more than its ±, even twofold. The curve reaches q_min·L = {reach}, low enough to fit the "
+                   "spread: tick fit on σL/L and Refine, or enter it from microscopy.")
+SPREAD_REACH = 3.0
+"""q_min·L up to which the curve shows the spread of lengths well enough to fit it (Physics and Methods 9.10)."""
+
+
+def spread_lines(model, lengths) -> list[str]:
+    """For each length the curve determines (``fit_uncertainty.rod_lengths``) with σL/L held: the assumption it rests
+    on, and how to remove it."""
+    lines = []
+    for index, length, _sigma, determined, longest in lengths:
+        spread = model.components[index].params["sigma_L"]
+        if not determined or spread.free or spread.tie:
+            continue
+        reach = 2.0 * math.pi * length / longest if math.isfinite(longest) and longest > 0 else math.inf
+        lines.append(trf(ROD_SPREAD_FREE if reach <= SPREAD_REACH else ROD_SPREAD_HELD, n=index + 1,
+                         spread=f"{spread.value:.2g}", reach=f"{reach:.2g}"))
+    return lines
 
 
 def height_lines(heights) -> list[str]:
@@ -74,7 +164,7 @@ def height_lines(heights) -> list[str]:
         else:
             parts.append(f"{index + 1}: {height:.4g} ± {sigma:.2g} nm")
     return [trf(ISLAND_HEIGHT, values="; ".join(parts))] if parts else []
-WHICH_R = ("Which radius to report: R of the table, {meanings}, with its interval, the size law and its width. The two "
+WHICH_R = ("Which radius to report: R of the table, {meanings}, with its ±, the size law and its width. The two "
            "means above describe the same sizes for comparison: by number as a microscope counts, by intensity "
            "(weighted by V²) as the curve sees them.")
 R_MEANING = {"gaussian": "the mean by number", "lognormal_median": "the median by number",
@@ -91,7 +181,7 @@ MEDIAN_TIP = ("Posterior median: the middle of the values that describe the curv
 
 
 TERM_ABSENT = ("{name} is 0, its lower limit: the curve shows no such term. To leave it out, untick fit on {name}; its "
-               "width and exponent then do not count.")
+               "width and exponent then do not count, and the errors no longer depend on their starting values.")
 BACKGROUND_AT_ZERO = ("Background is 0, its lower limit. If a background frame or the solvent was subtracted from "
                       "the curve, the constant left can lie below zero: lower Background's limit in Model (Ranges).")
 
@@ -386,11 +476,12 @@ class FitResultsMixin:
                 self.quality_label.setText(self.quality_label.text() + "\n" + note)
             self._correlated_tip = ""
             self.warnings_label.setText("\n".join(self._size_lines() + self._height_lines(result)
-                                                   + self._grazing_lines() + self._warnings(result) + search_note))
+                                                   + self._length_lines(result) + self._grazing_lines()
+                                                   + self._warnings(result) + search_note))
             self.warnings_label.setToolTip(self._correlated_tip)
             show_line(self.step_intro["results"], "")  # the box right below has it all (and a stale fit: its warnings)
         self.quality_label.setToolTip("" if result is None and not session.solutions
-                                      else predict_texts.chi2_definition())
+                                      else predict_texts.chi2_definition() + "\n" + tr(LOG_RMSE_DEFINITION))
         self._fill_parameters(result if session.result_is_current() else None)
         self._fill_solutions()
 
@@ -465,15 +556,28 @@ class FitResultsMixin:
             if values["R_number_mean_nm"] is None:
                 text = f"{index}: R " + tr("not defined (the distribution rises towards small R)")
             else:
-                text = f"{index}: R {values['R_number_mean_nm']:.3g} nm, σR/R {values['sigma_R_number_rel']:.2g}"
-            text += f" | R {values['R_intensity_mean_nm']:.3g} nm, σR/R {values['sigma_R_intensity_rel']:.2g}"
+                text = f"{index}: R {_three(values['R_number_mean_nm'])} nm, σR/R {values['sigma_R_number_rel']:.2g}"
+            text += f" | R {_three(values['R_intensity_mean_nm'])} nm, σR/R {values['sigma_R_intensity_rel']:.2g}"
             parts.append(text)
         if not parts:
             return []
         components = self.session.model.components
         meanings = [tr(self._r_meaning(component)) for component in components]
         said = meanings[0] if len(meanings) == 1 else "; ".join(f"{i}: {m}" for i, m in enumerate(meanings, start=1))
-        return [trf(BY_NUMBER, values="; ".join(parts)), trf(WHICH_R, meanings=said)]
+        return [trf(BY_NUMBER, values="; ".join(parts)), trf(WHICH_R, meanings=said)] + self._thickness_lines()
+
+    def _thickness_lines(self) -> list[str]:
+        """The thickness 2R of cylinders, with its ± when the fit is current: what microscopy calls their size."""
+        result = self.session.result if self.session.result_is_current() else None
+        parts = []
+        for index, component in enumerate(self.session.model.components):
+            if component.family not in THICKNESS_FAMILIES:
+                continue
+            radius, sigma = component.value("R"), (result.errors.get((index, "R")) if result is not None else None)
+            shown = (format_number(2.0 * radius, 2.0 * sigma) if sigma is not None and math.isfinite(sigma)
+                     else _three(2.0 * radius))
+            parts.append(f"{index + 1}: {shown} nm")
+        return [trf(THICKNESS, values="; ".join(parts))] if parts else []
 
     @staticmethod
     def _r_meaning(component) -> str:
@@ -489,6 +593,18 @@ class FitResultsMixin:
         if not self.session.result_is_current():
             return []
         return height_lines(island_heights(self.session.model, result))
+
+    def _rod_lengths(self, result) -> list:
+        """``fit_uncertainty.rod_lengths`` of the current fit (Physics and Methods, section 9.14)."""
+        data = self.session.data() if result is not None and self.session.result_is_current() else None
+        if data is None or not data.q.size:
+            return []
+        return rod_lengths(self.session.model, result, float(np.min(data.q)))
+
+    def _length_lines(self, result) -> list[str]:
+        """Rods whose length the curve does not show, and the spread of lengths a length rests on."""
+        lengths = self._rod_lengths(result)
+        return length_lines(lengths) + spread_lines(self.session.model, lengths)
 
     def _grazing_lines(self) -> list[str]:
         """q₊R of the spheres, as information (the range of each sphere model is in the Physics Manual)."""
@@ -521,6 +637,7 @@ class FitResultsMixin:
         self.parameters_table.horizontalHeaderItem(1).setText(tr("least-squares\nvalue") if predicted else tr("value"))
         self.parameters_table.horizontalHeaderItem(1).setToolTip(tr(LEAST_SQUARES_TIP) if predicted else "")
         self.parameters_table.horizontalHeaderItem(3).setToolTip(tr(MEDIAN_TIP))
+        lengths = {(entry[0], "L"): entry for entry in self._rod_lengths(result)}
         for path, parameter in self.session.model.parameters():
             if self._unused(path, parameter):
                 continue  # an unused term (no resolution peak, no background, spheres at q_z = 0)
@@ -537,6 +654,14 @@ class FitResultsMixin:
             if result is not None and parameter.free and not plus:  # a free value the fit gives no error for
                 plus, why = "–", predict_texts.no_error_reason(path, parameter, result, self.session.model)
             plus, why = self.flag_cell(path, result, plus, why)
+            if path in lengths:  # L of a lying cylinder: not determined first (Physics and Methods 9.14)
+                value, plus, why = length_cells(lengths[path], value, plus, why,
+                                                self.profile_lower_limit(path, result))
+                held = spread_lines(self.session.model, [lengths[path]])
+                if held and plus.startswith("±"):  # the spread it rests on, beside the ±
+                    spread = self.session.model.components[path[0]].value("sigma_L")
+                    plus = trf(SPREAD_HELD_CELL, plus=plus, spread=f"{spread:.2g}")
+                    why = why + "\n" + held[0] if why else held[0]
             if path in loose and parameter.free and plus:  # Predict: the curve says little about it
                 plus, why = plus + " ⚠", trf(LOOSE_TIP, name=self._path_name(path)) + ("\n" + why if why else "")
             rows.append(((self._path_name(path), full), value, (plus, why), posterior.get(path)))

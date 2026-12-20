@@ -11,6 +11,8 @@ q in nm⁻¹, lengths in nm.
   P̂ = ⟨A²⟩/⟨A(0)²⟩ and, for the decoupling approximation, C = ⟨A⟩²/⟨A(0)²⟩ (number averages over R).
 * ``hemispheroid`` (``hemispheroid.horizontal_averages``): islands of base radius R and height a R on the substrate,
   on the paths of the cut's geometry (the effective interface: a sphere of radius R).
+* ``lying_cylinder`` (``lying_cylinder.horizontal_averages``): cylinders of radius R and length L lying on the
+  substrate at a random azimuth, on the paths of the cut's geometry.
 * ``hard_sphere``: the Percus–Yevick structure factor of hard spheres of radius R_HS at volume fraction φ
   (Percus & Yevick 1958, solved by Wertheim 1963 and Thiele 1963; the closed form of Kinning & Thomas 1984, as in
   SasView's ``hardsphere``): S = 1 / (1 + 24 φ I(2 q R_HS)), I(x) = ∫₀¹ (α s² + β s³ + γ s⁵) sin(x s)/(x s) ds,
@@ -30,7 +32,7 @@ import math
 
 import numpy as np
 
-from . import hemispheroid
+from . import hemispheroid, lying_cylinder
 from .cut_model import sizes
 from .cut_model.model import size_averages
 from .cut_model.shapes import sphere_amplitude, upright_height_coherence
@@ -167,8 +169,8 @@ def component_term(family: str, law: str, kind: str, coupling: str, structure: b
                    geometry) -> np.ndarray:
     """T(q) (unit scale) of a component whose family or interference function is of this module (``fit_model``
     evaluates the others itself). ``values``: its parameters by key; ``cached(key, compute)``: the fit's cache;
-    ``geometry``: the cut's (core–shell spheres are evaluated at q_z = 0, the effective interface; hemispheroids on
-    its paths)."""
+    ``geometry``: the cut's (core–shell spheres are evaluated at q_z = 0, the effective interface; hemispheroids and
+    lying cylinders on its paths)."""
     if not structure:
         structured = False
     elif kind == "hard_sphere":
@@ -181,6 +183,11 @@ def component_term(family: str, law: str, kind: str, coupling: str, structure: b
         key = ("hemispheroid", law, values["R"], values["sigma_R"], values["aspect"], terms, coherent)
         form, average = cached(key, lambda: hemispheroid.horizontal_averages(
             q, terms, law, values["R"], values["sigma_R"], values["aspect"], coherent))
+    elif family == "lying_cylinder":
+        terms = geometry.sphere_terms()
+        key = ("lying cylinder", law, values["R"], values["sigma_R"], values["L"], values["sigma_L"], terms, coherent)
+        form, average = cached(key, lambda: lying_cylinder.horizontal_averages(
+            q, terms, law, values["R"], values["sigma_R"], values["L"], values["sigma_L"], coherent))
     elif family == "core_shell_sphere":
         key = ("core-shell", law, values["R"], values["sigma_R"], values["t_shell"], values["core_contrast"], coherent)
         form, average = cached(key, lambda: core_shell(q, values["R"], values["sigma_R"], values["t_shell"],

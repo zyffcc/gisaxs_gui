@@ -259,7 +259,7 @@ def test_vertical_model_terms_structure_and_refusals():
     assert np.allclose(fm.evaluate(da, qz), fm.evaluate(model, qz), rtol=1e-10)  # one size: DA = LMA
     q_sigma = model.with_values({("globals", "q_resolution"): 0.01})  # no resolution in a vertical cut
     assert np.array_equal(fm.evaluate(q_sigma, qz), fm.evaluate(model, qz))
-    with pytest.raises(ValueError, match="spheres, upright cylinders and hemispheroids"):
+    with pytest.raises(ValueError, match="spheres, upright cylinders, hemispheroids and lying cylinders"):
         fm.evaluate(fm.FitModel((fm.new_component("cylinder", radius=4.0),), cut=cut), qz)
     with pytest.raises(ValueError, match="height"):
         fm.evaluate(fm.FitModel((fm.new_component("vertical_cylinder", radius=4.0),), cut=cut), qz)

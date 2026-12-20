@@ -79,7 +79,7 @@ def test_the_shortcuts_of_the_size_average_agree_with_a_finer_full_one(monkeypat
         patch.setattr(hs, "NODES_PER_UNIT", 1.2)
         patch.setattr(hs, "NODES_BASE", 40)
         patch.setattr(hs, "TAIL", 0.0)
-        patch.setattr(hs, "SMOOTH", math.inf)
+        patch.setattr(hs.smooth_tail, "SMOOTH", math.inf)
         full = hs.horizontal_averages(q, PATHS, law, radius, spread, aspect, True)
     assert np.max(np.abs(fast[0] - full[0]) / full[0]) < 2e-5
     assert np.max(np.abs(fast[1] - full[1]) / full[0]) < 2e-5
@@ -220,18 +220,18 @@ def test_refine_also_starts_from_the_heights_that_compare_best():
     data = fe.FitData.prepare(q, counts, np.sqrt(np.maximum(counts, 1.0)), weighting="file")
     start = truth.with_values({(0, "R"): 11.5, (0, "aspect"): 1.0, (0, "sigma_R"): 0.2, (0, "D"): 22.5})
     # From H/R = 1 alone a local fit ends near H/R = 1.7 with χ²ᵣ in the hundreds.
-    found = fe.aspect_starts(start, data)
-    assert 1 <= len(found) <= fe.ASPECT_FITS and all(path == (0, "aspect") for path, _v in found)
+    found = fe.shape_starts(start, data)
+    assert 1 <= len(found) <= fe.START_FITS and all(path == (0, "aspect") for path, _v in found)
     assert min(value for _path, value in found) <= 0.28
     result = fe.fit(start, data)
-    assert result.starts == found and result.converged and result.chi2_reduced < 1.3
+    assert result.starts[:len(found)] == found and result.converged and result.chi2_reduced < 1.3
     assert result.model.get((0, "aspect")).value == pytest.approx(0.2, abs=3 * result.errors[(0, "aspect")] + 0.01)
     assert result.start_model.get((0, "aspect")).value == 1.0  # the record keeps the values given
     from src.gimap.features.fitting.application.fit_state import result_from_dict, result_to_dict
 
     assert result_from_dict(result_to_dict(result)).starts == result.starts
     held = start.with_parameter((0, "aspect"), free=False)
-    assert fe.aspect_starts(held, data) == () and fe.aspect_starts(replace(start, substrate=None).with_values(
+    assert fe.shape_starts(held, data) == () and fe.shape_starts(replace(start, substrate=None).with_values(
         {("globals", "alpha_i"): 0.0, ("globals", "alpha_f"): 0.0}), data) == ()  # fixed, or not seen
 
 
@@ -289,7 +289,8 @@ def test_the_model_step_offers_hemispheroids_and_says_what_their_height_needs():
         page.set_model(fm.FitModel((cylinder,)))
         editor = page.model_editor
         combo = editor.findChild(QComboBox, "fitFamily_0")
-        assert [combo.itemData(i) for i in range(combo.count())][-2:] == ["core_shell_sphere", "hemispheroid"]
+        assert [combo.itemData(i) for i in range(combo.count())][-3:] == ["core_shell_sphere", "hemispheroid",
+                                                                          "lying_cylinder"]
         combo.setCurrentIndex(combo.findData("hemispheroid"))
         component = editor.model.components[0]
         assert component.family == "hemispheroid" and component.value("R") == pytest.approx(4.0)
@@ -349,7 +350,7 @@ def test_a_joint_fit_also_starts_from_the_heights_that_compare_best(monkeypatch)
     [(index, height, sigma, bound)] = ja.joint_island_heights(result)  # the record and the summary give H in nm
     assert height == pytest.approx(found * result.models[0].get((0, "R")).value) and 0 < sigma < 0.3 and not bound
     assert ja.joint_record(result, specs, si)["island_heights"][0]["H_nm"] == pytest.approx(height, abs=1e-6)
-    monkeypatch.setattr(ja, "start_aspects", lambda *args, **kwargs: [])
+    monkeypatch.setattr(ja, "start_shapes", lambda *args, **kwargs: [])
     alone = ja.run_joint_fit(specs, start, si, shared)  # from H/R = 1 alone: a second minimum, fair χ²ᵣ
     assert alone.models[1].get((0, "aspect")).value > 0.35 and alone.chi2_reduced > result.chi2_reduced
 
@@ -370,6 +371,27 @@ def test_a_stop_during_a_later_start_keeps_the_better_fit_before_it(monkeypatch)
     trial, kept = ja._refine_from(curves, (0, "aspect"), [1.0, 0.45], frozenset(), None, None)
     assert kept.chi2_reduced == 1.01 and kept.stopped and not kept.converged and kept.message == "Stopped"
     assert trial[0].model.get((0, "aspect")).value == 1.0  # and the start it came from
+
+
+def test_a_stop_during_the_second_comparisons_starts_keeps_the_better_first_fit(monkeypatch):
+    from src.gimap.features.fitting.application import joint_fit as ja
+    from src.gimap.features.fitting.domain import joint_fit as jf
+
+    model = _island_model(6.0, 0.6, 0.15, None)
+    q = np.linspace(0.1, 1.0, 10)
+    curves = [jf.JointCurve("cut", fe.FitData.prepare(q, np.ones_like(q), np.ones_like(q)), model)]
+    done = jf.JointResult(models=(model,), shared=frozenset(), method="local", points=(10,), free=3, chi2_reduced=1.01,
+                          curve_chi2=(1.0,), weightings=("sigma",), evaluations=50, seconds=1.0, converged=True,
+                          stopped=False, message="")
+    halted = replace(done, chi2_reduced=80.0, converged=False, stopped=True, message="Stopped")
+    answers = iter([done, halted])  # the first comparison's fit, then the second's, stopped and worse
+    monkeypatch.setattr(ja, "joint_curves", lambda *args, **kwargs: curves)
+    monkeypatch.setattr(ja, "_seen_shapes", lambda *args: [(0, "aspect")])
+    monkeypatch.setattr(ja, "start_shapes", lambda *args, **kwargs: [])
+    monkeypatch.setattr(ja, "_later_shapes", lambda curves, *args: (curves, [0.2]))
+    monkeypatch.setattr(ja, "fit_curves", lambda *args, **kwargs: next(answers))
+    kept = ja.run_joint_fit([], model, None, frozenset())
+    assert kept.chi2_reduced == 1.01 and kept.stopped and not kept.converged and kept.message == "Stopped"
 
 
 def test_the_height_of_a_tied_radius_or_one_at_a_bound_is_not_settled():

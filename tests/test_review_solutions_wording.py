@@ -290,7 +290,7 @@ def test_the_solutions_table_shows_every_population_the_points_and_what_differs(
         assert "χ²ᵣ is over 596 of 598 points; 2 below the network's q window." in table.item(0, 4).toolTip()
         assert "Differs from solution 1 in: σnn/D (1) 0.20 " in table.item(1, 1).toolTip()
         assert page.quality_label.text().startswith("2 solutions below")
-        assert page.quality_label.toolTip() == fit_names.CHI2_DEFINITION
+        assert page.quality_label.toolTip().startswith(fit_names.CHI2_DEFINITION + "\nlog RMSE = ")
         page.session.solutions = [first]
         page.render_results()
         assert page.quality_label.text().startswith("1 solution below.")

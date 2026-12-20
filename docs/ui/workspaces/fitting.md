@@ -158,7 +158,13 @@ Save Model…、Save Data and Fit…、Save Plot…、In-situ Series ▸ Start /
   `fit_resolving` 本身不改范围）和标记；`series_fit.flagged_fit`。
 - `domain/fit_profile.py`、`application/fit_uncertainty.py`（相关矩阵、强相关对、记录）、`application/fit_report.py`（报告）。
 - 界面：`single/parameter_row.py`（每个参数一行）、`single/model_links.py`（链接与约束卡片）、`single/tail_ranges.py`、
-  `single/uncertainty.py` 与 `views/fit_uncertainty_view.py`（不确定度与报告窗口）。
+  `single/uncertainty.py` 与 `views/fit_uncertainty_view.py`（不确定度与报告窗口）。χ² 剖面的结论先写答案
+  （`_profile_text`：双侧区间、单侧下限或上限及报告写法、未确定；L 在 σL/L 固定时注明）；`_draw_profile` 把未收敛的点画成
+  空心点，Δχ² > `VIEW_TOP`（10）的点不参与自动视图（仍画出，复制数据包含它们）；`_profile_bounds` 只列出最佳拟合中
+  （不含幅度为 0 的项）和 Δχ² ≤ `BOUND_NEAR`（4）的网格拟合中触及边界的值。单侧限另给出单侧 95 %
+  （`domain/fit_profile.ONE_SIDED_95`，`Profile.interval(level)`），限两边网格点之比超过 `SPARSE`（1.25）时建议加点；
+  `_unconverged_note` 列出未收敛的点并说明是否紧邻某个限；`profile_lower_limit` 把 L 的单侧下限交给结果表
+  （`single/results.length_cells` 的 `limit`）。圆柱的厚度 2R 一行在 `single/results._thickness_lines`。
 - 测试：`tests/test_fit_links.py`、`test_fit_model_library.py`（对照 SasView 公式、Wertheim 解析解和 BornAgain）、
   `test_fit_uncertainty.py`、`test_fit_model_editor_links.py`。
 
@@ -175,14 +181,37 @@ Save Model…、Save Data and Fit…、Save Plot…、In-situ Series ▸ Start /
   （`application/single_predict.predict_knows`，`single/method_hint.poor_fit_next`）；没有 S(q) 而曲线上有模型漏掉的
   干涉峰时（`application/fit_quality.missed_peak`），提示给出峰位，按钮 `_structure_after_poor_fit` 打开 S(q)、
   D 取 max(2π/q, 2.1R) 后精修；新的拟合开始时关闭上一次结果的提示（`single/run._close_outcome`）。
-- 多起点：`fit_engine.aspect_values`（在 `ASPECT_STARTS` 上比较，取最低局部极小、它较低的相邻值和其次的极小，
-  至多 `ASPECT_FITS`）；单条曲线由 `fit_engine.aspect_starts` 交给 `fit` 的起点，联合拟合由
-  `application/joint_fit.start_aspects`、`_refine_from` 做同样的事。`domain/joint_fit._with_shared` 把只有部分曲线
-  拟合的共享值（无角度的水平切线上的 H/R）抄给其余曲线。
+- 多起点（形状参数：半椭球的 H/R、平躺圆柱的 L）：`fit_engine.shape_grid` 给出比较的值（`ASPECT_STARTS`，或
+  `LENGTH_STARTS` 乘以 R），`fit_engine.start_values` 比较后取最低局部极小、它较低的相邻值和其次的极小，至多
+  `START_FITS`；单条曲线由 `fit_engine.shape_starts` 交给 `fit` 的起点，第一轮精修之后在得到的值上再比较一次，
+  只加与已试过的值相差超过 `START_APART` 的起点，用剩下的求值次数（`shape_start=False` 时不做，例如从拟合过的模型
+  出发）；联合拟合由 `application/joint_fit._seen_shapes`、`start_shapes`、`_refine_from`、`_later_shapes` 做同样的事
+  （H/R 需要角度或垂直切线，L 总能看到）。只比较一次时，偏离 25 % 的半径会让最短的棒总是比较最好。`domain/joint_fit._with_shared` 把只有部分曲线拟合的共享值（无角度的水平切线上的 H/R）抄给
+  其余曲线。
 - 岛高：`application/fit_uncertainty.island_heights`（H = aR，σ 用 R、a 的协方差），结果页与联合拟合摘要的一行
   （`single/results.height_lines`），记录里的 `island_heights`（`fit_record`、`joint_record`）。
 - 测试 `tests/test_hemispheroid.py`；对照 BornAgain 的曲线存在 `tests/data/hemispheroid_bornagain_reference.json`，
   由 `tools/benchmarks/hemispheroid_bornagain.py --reference` 重新生成（需要 BornAgain）。
+
+## 平躺圆柱（《物理与方法》9.4、9.10、9.14、9.18 节）
+
+- `domain/lying_cylinder.py`：振幅 sinc(aL)·Λ·e^{−iQR}，长度平均的闭式 `axial_factors`（S₂、S₁），θ 的求积
+  `theta_rule`（16 节点的 Gauss–Legendre 分段：主瓣一段，之后每两个旁瓣或截面每四次振荡一段（`waves_of`），到 a s = 8
+  为止，之后宽度加倍；L 到 5000 nm 也不解大的本征值问题）；水平切线 `horizontal_averages`：H(u)、M(u) 在 u = q cos θ 的网格上算一次
+  （`_table` 分块，末尾不留细条，按 `disc_bound` 略去大半径，`grid_step` 随保留的最大半径），三次样条插值后对 θ 平均；垂直切线
+  `vertical_averages` 直接求和。`domain/smooth_tail.py` 是与半椭球共用的大 q 插值。
+- `fit_model.FAMILIES["lying_cylinder"]`（参数 R、sigma_R、L、sigma_L；sigma_L 默认 0.2、不拟合），
+  `model_library.component_term` 和 `vertical_cut.component_term` 调用它；从有高度 h 的圆柱换过来时 L 取 h，其他卡片取
+  50 nm 与 4R 中较大的（`single/model_editor.set_family`）。
+- 长度：`application/fit_uncertainty.rod_lengths`（1σ 超过 L/3、非有限或到边界为未确定；给出 2π/q_min），结果页与联合拟合
+  摘要的一行（`single/results.length_lines`：L ≥ π/q_min 时说向长棒一侧未定，否则说短 L 定不住、已知长度时填入并固定），
+  记录里的 `rod_lengths`（`fit_record`、`joint_record`）。结果表的 L 格由 `single/results.length_cells` 改写（未确定时值以
+  “not determined”开头、± 列为 ⚠，工具提示是那一行）；σL/L 固定、L 已确定时 `single/results.spread_lines` 说明所假定的宽度，
+  q_min·L ≤ `SPREAD_REACH`（3）时建议放开 σL/L（数值依据见《物理与方法》9.14）。三种圆柱的工具提示在
+  `single/model_editor.FAMILY_TIPS`。
+- 测试 `tests/test_lying_cylinder.py`；对照 BornAgain 的曲线存在 `tests/data/lying_cylinder_bornagain_reference.json`，
+  由 `tools/benchmarks/lying_cylinder_bornagain.py --reference` 重新生成（需要 BornAgain；BornAgain 的圆柱用转平并在
+  `Compound` 中居中的 `Cylinder`，`HorizontalCylinder` 在部分半径下无法构建）。
 
 ## 已知基底的四项 DWBA、多条曲线联合拟合与 MCMC 检验（2026-11-22）
 

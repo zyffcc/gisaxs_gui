@@ -404,7 +404,7 @@ def converged_again(result, data: FitData, *, restarts: int = REFINE_RESTARTS, m
         if stop is not None and stop():
             break
         again = fit(result.model, data, method="local", max_evaluations=max_evaluations, progress=progress, stop=stop,
-                    aspect_start=False)
+                    shape_start=False)
         if again.stopped or not again.chi2_reduced < result.chi2_reduced * (1.0 - RESTART_TOLERANCE):
             break
         done += 1
@@ -490,7 +490,7 @@ def fit_record(model: FitModel, data: FitData, curve: Optional[Curve], *, side: 
     from .curve_sources import source_record
     from .fit_reproduction import fit_recipe
     from .fit_state import number
-    from .fit_uncertainty import describe_links, island_heights, uncertainty_record
+    from .fit_uncertainty import describe_links, island_heights, rod_lengths, uncertainty_record
 
     made_of = None if curve is None else prepare_points(curve, side, q_range, excluded, weighting=data.weight_mode,
                                                         resolution=model.resolution_mode)
@@ -527,6 +527,11 @@ def fit_record(model: FitModel, data: FitData, curve: Optional[Curve], *, side: 
     if heights:  # H = (H/R)·R of the islands, its 1σ with the correlation of R and H/R
         record["island_heights"] = [{"particle": index + 1, "H_nm": round(height, 6), "H_sigma_nm": number(sigma),
                                      "H_over_R_at_bound": bound} for index, height, sigma, bound in heights]
+    lengths = rod_lengths(model, result, float(np.min(data.q))) if result is not None and data.q.size else []
+    if lengths:  # whether the curve shows the rods' length (2π/q_min: the longest it resolves well)
+        record["rod_lengths"] = [{"particle": index + 1, "L_nm": round(length, 6), "L_sigma_nm": number(sigma),
+                                  "determined": determined, "two_pi_over_q_min_nm": round(longest, 6)}
+                                 for index, length, sigma, determined, longest in lengths]
     source = None
     if curve is not None and curve.path:
         record["curve"]["source"] = source = curve.source or source_record(curve.path)

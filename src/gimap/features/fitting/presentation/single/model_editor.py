@@ -51,6 +51,15 @@ from .parameter_row import ParameterRow, header, label_text
 from .substrate_row import SubstrateControls
 
 MANUAL_ONLY = "For Refine and Search: Predict parameters does not propose this family"
+FAMILY_TIPS = {
+    "cylinder": "Cylinders in every orientation, as in a solution or a bulk sample: radius R (half the thickness) and "
+                "height h",
+    "vertical_cylinder": "Cylinders standing upright on the substrate (pillars): radius R; the height from the vertical "
+                         "cut",
+    "lying_cylinder": "Rods or wires lying flat on the substrate in any in-plane direction: radius R (half the "
+                      "thickness) and number-mean length L",
+}
+"""The tooltip of each cylinder in the family list: the three differ by orientation only."""
 STRUCTURE_HINT = ("Turn on S(q) when the particles are dense or the curve shows an interference peak; for a "
                   "dilute sample leave it off.")
 """Beside S(q) (its tooltip). A new particle starts without S(q): with it, a curve of dilute particles gets a false
@@ -230,6 +239,10 @@ class FitModelEditor(QWidget):
             aspect = params["aspect"]
             params["aspect"] = replace(aspect, value=min(max(old.value("h") / old.value("R"), aspect.lower),
                                                          aspect.upper))
+        if "L" in params and "L" not in old.params:  # a cylinder's height, else at least twice the diameter
+            length = params["L"]
+            start = old.value("h") if "h" in old.params else max(length.value, 4.0 * params["R"].value)
+            params["L"] = replace(length, value=min(max(start, length.lower), length.upper))
         self._replace_component(index, replace(fresh, params=params, coupling=old.coupling))
 
     def _interference(self, index: int, kind: str) -> None:
@@ -340,9 +353,12 @@ class FitModelEditor(QWidget):
         _narrow(family)
         for key, (name, _keys) in FAMILIES.items():
             family.addItem(tr(name), key)
-            if key not in NETWORK_FAMILIES:
-                family.setItemData(family.count() - 1, tr(MANUAL_ONLY), Qt.ToolTipRole)
+            tips = ([tr(FAMILY_TIPS[key])] if key in FAMILY_TIPS else []) + ([] if key in NETWORK_FAMILIES
+                                                                            else [tr(MANUAL_ONLY)])
+            if tips:
+                family.setItemData(family.count() - 1, "\n".join(tips), Qt.ToolTipRole)
         family.setCurrentIndex(family.findData(component.family))
+        family.setToolTip(tr(FAMILY_TIPS[component.family]) if component.family in FAMILY_TIPS else "")
         self._connect_choice(family, lambda value: self.set_family(index, value))
         structure = QCheckBox("S(q)", card)
         structure.setObjectName(f"fitStructure_{index}")
@@ -495,9 +511,10 @@ class FitModelEditor(QWidget):
         card, layout = self._card("fitGrazing")
         title = QLabel(tr(GRAZING_TITLE), card)
         title.setProperty("gimapRole", "strong")
-        title.setToolTip(tr("The angles and wavelength set the scattering paths for spheres, hemispheroids and "
-                            "upright cylinders with a height distribution in DA. Choose a substrate for the four-term "
-                            "DWBA. With an unknown substrate, |r| and arg r set the effective reflection coefficient."))
+        title.setToolTip(tr("The angles and wavelength set the scattering paths for spheres, hemispheroids, lying "
+                            "cylinders and upright cylinders with a height distribution in DA. Choose a substrate for "
+                            "the four-term DWBA. With an unknown substrate, |r| and arg r set the effective reflection "
+                            "coefficient."))
         layout.addWidget(title)
         layout.addLayout(self._grid(card, GRAZING, "globals"))
         self._substrate = SubstrateControls(self, card)

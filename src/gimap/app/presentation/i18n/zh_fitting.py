@@ -137,10 +137,10 @@ FITTING_ZH = {
     "Phase of the effective reflection coefficient (spheres and hemispheroids)": "有效反射系数的相位（球和半椭球）",
     "q₊R of the spheres (q₊ = kᵢ + k_f): {values}": "球的 q₊R（q₊ = kᵢ + k_f）：{values}",
     "Sizes by number | by intensity: {values}": "尺寸 按数目 | 按强度：{values}",
-    "Which radius to report: R of the table, {meanings}, with its interval, the size law and its width. The two means "
-    "above describe the same sizes for comparison: by number as a microscope counts, by intensity (weighted by V²) "
-    "as the curve sees them.":
-        "该报哪个半径：表中的 R（{meanings}），连同它的区间、尺寸分布类型和宽度。上面的两个平均值描述的是同一组尺寸，"
+    "Which radius to report: R of the table, {meanings}, with its ±, the size law and its width. The two means above "
+    "describe the same sizes for comparison: by number as a microscope counts, by intensity (weighted by V²) as the "
+    "curve sees them.":
+        "该报哪个半径：表中的 R（{meanings}），连同它的 ±、尺寸分布类型和宽度。上面的两个平均值描述的是同一组尺寸，"
         "供比较：按数目即显微镜计数的方式，按强度（以 V² 加权）即曲线看到的方式。",
     "the mean by number": "按数目的平均值",
     "the centre of the Gaussian by number (at this width the Gaussian is cut at R = 0, so its mean by number above is "
@@ -225,8 +225,9 @@ FITTING_ZH = {
         "{quality}\nlog RMSE {rmse} · 计算 {evaluations} 次 · {seconds} s · {method}",
     "The model was changed after this fit: the errors belong to the fitted values.": "这次拟合之后模型改过了：误差对应的是拟合出的值。",
     "{name} is 0, its lower limit: the curve shows no such term. To leave it out, untick fit on {name}; its width and "
-    "exponent then do not count.":
-        "{name} 为 0，即其下限：曲线中没有这一项。要去掉它，取消勾选 {name} 的“拟合”；它的宽度和指数随之不再计入。",
+    "exponent then do not count, and the errors no longer depend on their starting values.":
+        "{name} 为 0，即其下限：曲线中没有这一项。要去掉它，取消勾选 {name} 的“拟合”；它的宽度和指数随之不计入，误差也不再"
+        "依赖它们的初值。",
     "Background is 0, its lower limit. If a background frame or the solvent was subtracted from the curve, the "
     "constant left can lie below zero: lower Background's limit in Model (Ranges).":
         "背景为 0，即其下限。若曲线已减去背景帧或溶剂，剩下的常数可能低于零：在模型中（范围）降低背景的下限。",

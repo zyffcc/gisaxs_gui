@@ -7,7 +7,8 @@ and constraints between parameters (the API the page uses; the work is in the do
 * ``strong_pairs``: |r| above ``SHOWN_CORRELATION`` (0.9);
 * ``uncertainty_record``: all of it for the JSON record of a save;
 * ``chi2_profile``: ``domain.fit_profile`` (Δχ² = 1 in units of the best fit's χ²ᵣ);
-* ``island_heights``: the height H = (H/R)·R of each hemispheroid, its 1σ from the covariance of R and H/R.
+* ``island_heights``: the height H = (H/R)·R of each hemispheroid, its 1σ from the covariance of R and H/R;
+* ``rod_lengths``: whether the curve determines the length L of each lying cylinder, and 2π/q_min.
 """
 
 from __future__ import annotations
@@ -110,6 +111,29 @@ def interference_label(component) -> str:
     return INTERFERENCES[component.interference][0] if component.structure else "none"
 
 
+LENGTH_OPEN = 1.0 / 3.0
+"""σ_L above this fraction of L: the length is not determined (its interval is open towards long rods)."""
+
+
+def rod_lengths(model: FitModel, result, q_min: float, key=None) -> list[tuple[int, float, float, bool, float]]:
+    """(index, L in nm, its 1σ in nm, determined, 2π/q_min in nm) of each lying cylinder whose L the fit took. Not
+    determined: no finite error, an error above ``LENGTH_OPEN`` × L, or L at a bound. ``q_min``: the lowest q fitted
+    (nm⁻¹); rods much longer than 2π/q_min change the curve little. ``key`` as in ``island_heights``."""
+    key = key or (lambda path: path)
+    errors = getattr(result, "errors", {}) or {}
+    bounds = set(getattr(result, "at_bounds", ()) or ())
+    longest = 2.0 * math.pi / q_min if q_min > 0 else math.inf
+    out = []
+    for index, component in enumerate(model.components):
+        path = key((index, "L"))
+        if component.family != "lying_cylinder" or path not in errors:
+            continue
+        length, sigma = component.value("L"), float(errors[path])
+        determined = math.isfinite(sigma) and sigma <= LENGTH_OPEN * length and path not in bounds
+        out.append((index, length, sigma, determined, longest))
+    return out
+
+
 def island_heights(model: FitModel, result, key=None) -> list[tuple[int, float, float, bool]]:
     """(index, H in nm, its 1σ in nm, H/R at a bound) of each hemispheroid whose H/R the fit took (not one the curve
     does not depend on, nor one held): H = a R with σ_H² = a² C_RR + R² C_aa + 2 a R C_Ra from the covariance. NaN
@@ -138,7 +162,7 @@ def island_heights(model: FitModel, result, key=None) -> list[tuple[int, float, 
 
 
 __all__ = ["DIFFUSE", "SHOWN_CORRELATION", "TAIL_CAUTION", "sensitive_tail_errors", "Expression", "Inequality", "Profile", "chi2_profile", "correlation", "describe_links",
-           "flagged", "interference_label", "island_heights", "link_names", "linked", "parameter_label",
+           "flagged", "interference_label", "island_heights", "rod_lengths", "link_names", "linked", "parameter_label",
            "parameter_name",
            "profile_values", "prune_links", "renumbered", "strong_pairs", "tail_flags", "uncertainty_record",
            "undetermined", "with_inequalities"]

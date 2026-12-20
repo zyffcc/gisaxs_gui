@@ -22,7 +22,50 @@ FIT_MODEL_ZH = {
     # the model library
     "Core–shell sphere": "核壳球",
     "Hemispheroid": "半椭球",
+    "Lying cylinder": "平躺圆柱",
+    "Length of the lying cylinders, the same for every radius; beyond 2π/q of the lowest q of the curve the curve does "
+    "not show it (only that it is at least that long)":
+        "平躺圆柱的长度，各个半径相同；超过曲线最低 q 处的 2π/q 时，曲线看不出它（只能说明至少这么长）",
+    "Relative spread of the length (a Gaussian by number), held at 0.2 unless fitted: rods of one length would give "
+    "sharp features the curves of real rods do not show":
+        "长度的相对分布宽度（按数目的高斯分布），不拟合时保持 0.2：长度完全相同的棒会给出真实棒的曲线上没有的尖锐特征",
     "Choosing a starting H/R …": "正在选择 H/R 的起点……",
+    "Choosing a starting length L …": "正在选择长度 L 的起点……",
+    "not determined (longer than ~{limit} nm)": "未确定（长于约 {limit} nm）",
+    "Length L of particle {n} assumes σL/L = {spread} (held): another spread of lengths can change L by much more "
+    "than its ±, even twofold. The curve reaches only q_min·L = {reach}, too high to fit the spread (about 3 or less "
+    "is needed): enter the spread from microscopy (SEM, TEM), or report the range of L from fits with σL/L 0.1 and "
+    "0.3.":
+        "颗粒 {n} 的长度 L 假定 σL/L = {spread}（固定）：长度分布宽度不同，L 的变化可能远超它的 ±，甚至相差一倍。"
+        "曲线只到达 q_min·L = {reach}，太高，拟合不了分布宽度（需要约 3 或更低）：请填入显微镜（SEM、TEM）得到的宽度，"
+        "或报告 σL/L 取 0.1 和 0.3 时拟合得到的 L 的范围。",
+    "Length L of particle {n} assumes σL/L = {spread} (held): another spread of lengths can change L by much more "
+    "than its ±, even twofold. The curve reaches q_min·L = {reach}, low enough to fit the spread: tick fit on σL/L "
+    "and Refine, or enter it from microscopy.":
+        "颗粒 {n} 的长度 L 假定 σL/L = {spread}（固定）：长度分布宽度不同，L 的变化可能远超它的 ±，甚至相差一倍。"
+        "曲线到达 q_min·L = {reach}，足以拟合分布宽度：勾选 σL/L 的“拟合”再精修，或填入显微镜得到的值。",
+    "Cylinders in every orientation, as in a solution or a bulk sample: radius R (half the thickness) and height h":
+        "各种取向的圆柱，如在溶液或块体样品中：半径 R（厚度的一半）和高度 h",
+    "Cylinders standing upright on the substrate (pillars): radius R; the height from the vertical cut":
+        "直立在衬底上的圆柱（柱子）：半径 R；高度由垂直切线给出",
+    "Rods or wires lying flat on the substrate in any in-plane direction: radius R (half the thickness) and "
+    "number-mean length L":
+        "平躺在衬底上、面内方向任意的棒或线：半径 R（厚度的一半）和按数目平均的长度 L",
+    "not determined ({value} nm)": "未确定（{value} nm）",
+    "Length L of particle {n}: not determined. A curve from q_min = {q} nm⁻¹ shows the length of rods up to about "
+    "2π/q_min = {limit} nm; these rods are longer. Run the χ² profile of L (Uncertainty and Report…) for the lower "
+    "limit to report, often well above {limit} nm; R is not affected, and a curve to lower q shows longer rods.":
+        "颗粒 {n} 的长度 L：未确定。从 q_min = {q} nm⁻¹ 开始的曲线能显示长到约 2π/q_min = {limit} nm 的棒长；这些棒更长。"
+        "请计算 L 的 χ² 剖面（不确定度与报告…），得到可以报告的下限，它常常远高于 {limit} nm；R 不受影响，测到更低 q 的"
+        "曲线能看出更长的棒。",
+    "Length L of particle {n}: not determined ({value} nm); the curve changes little with L. Check the χ² profile of "
+    "L (Uncertainty and Report…); if the rods' length is known (SEM, AFM), enter it and untick fit on L.":
+        "颗粒 {n} 的长度 L：未确定（{value} nm）；曲线随 L 变化很小。请查看 L 的 χ² 剖面（不确定度与报告…）；如果已知"
+        "棒的长度（SEM、AFM），填入该值并取消勾选 L 的“拟合”。",
+    "Length L of particle {n} = {value} nm lies beyond 2π/q_min = {limit} nm: the curve shows it only through its "
+    "lowest points; check the χ² profile of L (Uncertainty and Report…) before reporting it.":
+        "颗粒 {n} 的长度 L = {value} nm 超过 2π/q_min = {limit} nm：曲线只通过最低的几个点显示它；报告前请查看 L 的 "
+        "χ² 剖面（不确定度与报告…）。",
     "Height over base radius of the islands, the same for every size (1: a hemisphere, below 1: flatter; half an "
     "ellipsoid, not a spherical cap). It is seen only with the cut's angles (Grazing incidence and substrate) or in a "
     "vertical cut":
@@ -99,8 +142,6 @@ FIT_MODEL_ZH = {
     "Save the profile plot, grid and fit record together in a new folder.": "将剖面图、逐点数据和拟合记录一起保存到新文件夹。",
     "Save χ² Profile": "保存 χ² 剖面",
     "Profile incomplete. Run it again before reading an interval or saving.": "剖面不完整，请重新计算后再读取区间或保存。",
-    "Some grid fits did not converge. Check the saved grid.": "部分网格点的拟合未收敛，请核对导出的逐点数据。",
-    "A parameter reached a bound. The interval depends on that limit.": "有参数触及边界，区间受此限制影响。",
     "Saved plot (PNG), grid (CSV) and record (JSON) in {folder}.": "已将剖面图 (PNG)、逐点数据 (CSV) 和记录 (JSON) 保存到 {folder}。",
     "Run Profile": "计算剖面",
     "Format": "格式",
@@ -120,10 +161,46 @@ FIT_MODEL_ZH = {
     "not defined: the curve does not see this direction": "无定义：曲线对这个方向没有响应",
     "Fitting the other values at each point of the grid …": "正在网格的每个点上重新拟合其他值 …",
     "The profile failed: {reason}": "剖面计算失败：{reason}",
-    "68 % interval from Δχ² = 1 (Δχ² in units of the best fit's χ²ᵣ): {low} – {high} (best {best}; ± from the "
-    "covariance {error}).": "由 Δχ² = 1 得到的 68 % 区间（Δχ² 以最佳拟合的 χ²ᵣ 为单位）：{low} – {high}（最佳 {best}；"
-    "协方差给出的 ± {error}）。",
-    "open (Δχ² stays below 1 on the grid)": "开放（网格内 Δχ² 始终低于 1）",
+    "68 % interval from Δχ² = 1 (Δχ² in units of the best fit's χ²ᵣ): {low} – {high}{unit} (best {best}; ± from "
+    "the covariance {error}).": "由 Δχ² = 1 得到的 68 % 区间（Δχ² 以最佳拟合的 χ²ᵣ 为单位）：{low} – {high}{unit}（最佳 "
+    "{best}；协方差给出的 ± {error}）。",
+    "Lower limit {low}{unit} (1σ, 84 % one-sided; from Δχ² = 1 in units of the best fit's χ²ᵣ); no upper limit: Δχ² "
+    "stays below 1 up to {top}{unit}, the end of the grid. Report “> {low}{unit}”, not the best fit ({best}{unit}): Δχ² "
+    "hardly changes above the limit.":
+        "下限 {low}{unit}（1σ，单侧 84 %；由 Δχ² = 1 得到，Δχ² 以最佳拟合的 χ²ᵣ 为单位）；没有上限：直到网格末端 "
+        "{top}{unit}，Δχ² 都低于 1。请报告“> {low}{unit}”，而不是最佳拟合（{best}{unit}）：高于下限时 Δχ² 几乎不变。",
+    "Upper limit {high}{unit} (1σ, 84 % one-sided; from Δχ² = 1 in units of the best fit's χ²ᵣ); no lower limit: Δχ² "
+    "stays below 1 down to {bottom}{unit}, the end of the grid. Report “< {high}{unit}”, not the best fit "
+    "({best}{unit}): Δχ² hardly changes below the limit.":
+        "上限 {high}{unit}（1σ，单侧 84 %；由 Δχ² = 1 得到，Δχ² 以最佳拟合的 χ²ᵣ 为单位）；没有下限：直到网格起点 "
+        "{bottom}{unit}，Δχ² 都低于 1。请报告“< {high}{unit}”，而不是最佳拟合（{best}{unit}）：低于上限时 Δχ² 几乎不变。",
+    "At 95 % one-sided (Δχ² = 2.71): > {value}{unit}.": "单侧 95 %（Δχ² = 2.71）：> {value}{unit}。",
+    "At 95 % one-sided (Δχ² = 2.71): < {value}{unit}.": "单侧 95 %（Δχ² = 2.71）：< {value}{unit}。",
+    "The nearest grid points lie at {a} and {b}{unit}: more points (up to 41) place the limit more precisely.":
+        "最近的网格点在 {a} 和 {b}{unit}：增加点数（最多 41 个）能更准确地定出这个限。",
+    "{count} of {total} points lie above Δχ² = {top}, outside the view (zoom out to see them).":
+        "{total} 个点中有 {count} 个高于 Δχ² = {top}，在视图之外（缩小视图可见）。",
+    "Not determined: Δχ² stays below 1 over the whole grid ({bottom} – {top}{unit}). Widen the grid (its range follows "
+    "the value's range in Model) or fix the value from other knowledge.":
+        "未确定：整个网格（{bottom} – {top}{unit}）上 Δχ² 都低于 1。请放宽网格（它跟随模型中该值的范围），或根据其他信息"
+        "固定这个值。",
+    "not converged": "未收敛",
+    "log RMSE = √(mean of (ln I − ln model)²) over the fitted points: the typical relative misfit (0.1 ≈ 10 %), "
+    "without σ": "log RMSE = √(拟合点上 (ln I − ln model)² 的平均)：典型的相对偏差（0.1 ≈ 10 %），不用 σ",
+    "The grid fits at {name} = {values}{unit} did not converge (hollow points): their Δχ² can be too high. They are "
+    "not next to a limit.": "{name} = {values}{unit} 处的网格拟合未收敛（空心点）：它们的 Δχ² 可能偏高。它们不紧邻任何限。",
+    "The grid fits at {name} = {values}{unit} did not converge (hollow points): their Δχ² can be too high, and one is "
+    "next to a limit. Refine, then run the profile again.":
+        "{name} = {values}{unit} 处的网格拟合未收敛（空心点）：它们的 Δχ² 可能偏高，其中一个紧邻某个限。请先精修，"
+        "再重新计算剖面。",
+    "{names} reached a bound in the fit or on the grid: the interval depends on that limit.":
+        "{names} 在拟合中或网格上触及边界：区间受这个限制影响。",
+    "It holds for σL/L = {spread} (held): another spread of lengths moves it.":
+        "它对应 σL/L = {spread}（固定）：长度分布宽度不同，它也会变。",
+    "Δχ² > {top}, outside the view": "Δχ² > {top}，在视图之外",
+    "not determined (> {limit} nm, χ² profile)": "未确定（> {limit} nm，χ² 剖面）",
+    "{plus} (σL/L {spread} held)": "{plus}（σL/L {spread} 固定）",
+    "Thickness 2R of the cylinders (their diameter; R is the radius): {values}": "圆柱的厚度 2R（即直径；R 是半径）：{values}",
     "A point of the grid fits better than the fit itself (Δχ² below 0): Refine again from there.":
         "网格上有一点比拟合结果更好（Δχ² 小于 0）：请从那里再精修一次。",
     "Stopped: the values done so far are shown.": "已停止：显示已完成的点。",
@@ -140,9 +217,10 @@ FIT_MODEL_ZH = {
     "⚠ Not determined by the curve (error not finite or above 10× the value): {names}.":
         "⚠ 曲线无法确定（误差不是有限数或超过数值的 10 倍）：{names}。",
     "Predict parameters knows spheres, random and vertical cylinders with the 1D paracrystal: Model has a core–shell "
-    "sphere, a hemispheroid or another interference function. Use Refine or Search, or set Particles to a choice.":
-        "预测参数只认识球、随机取向圆柱和竖直圆柱（带一维次晶）：模型里有核壳球、半椭球或其他干涉函数。请用精修或搜索，"
-        "或把粒子设为一个选择。",
+    "sphere, a hemispheroid, a lying cylinder or another interference function. Use Refine or Search, or set "
+    "Particles to a choice.":
+        "预测参数只认识球、随机取向圆柱和竖直圆柱（带一维次晶）：模型里有核壳球、半椭球、平躺圆柱或其他干涉函数。"
+        "请用精修或搜索，或把粒子设为一个选择。",
     # the beam tail's ranges, series flags
     "The beam tail's ranges were set from this curve: A ≤ {amplitude}, w {low}–{high} nm⁻¹, ν ≤ {exponent} (Ranges "
     "shows them in Model).": "束尾的范围已按这条曲线设置：A ≤ {amplitude}，w {low}–{high} nm⁻¹，ν ≤ {exponent}（勾选“范围”可在模型中看到）。",
