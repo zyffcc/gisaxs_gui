@@ -94,6 +94,7 @@ from ..application.peak_window import (
     window_curve_of,
     window_fit_curve,
     window_row,
+    window_sectors,
 )
 from ..application.peak_reproduction import fit_recorded_peaks
 
@@ -383,7 +384,8 @@ class BatchModelMixin:
             reason = NO_WINDOW_CURVE.format(curve=setup.curve_title or setup.curve)
         else:
             result = with_saturation(fit_peaks_in_window(outcome.window_curve, setup,
-                                                         start=run.starts.for_key(WINDOW_KEY)),
+                                                         start=run.starts.for_key(WINDOW_KEY),
+                                                         sectors=getattr(outcome, "window_sectors", None)),
                                      getattr(outcome, "window_saturated", ()), outcome.window_curve.q)
             begin = clean_start(result)
             if begin is not None:  # the next frame starts from the last clean fit (``clean``)
@@ -395,7 +397,8 @@ class BatchModelMixin:
         self._remember_batch_preview(run, window_preview(outcome, result, values))
         fitted = result is not None and result.ok
         run.fit_frames.append({"frame": label, "state": "ok" if fitted else "failed", "reason": reason,
-                               "xc_determined": bool(fitted and math.isfinite(values["Xc"])) if "Xc" in values else None})
+                               "xc_determined": bool(fitted and math.isfinite(values["Xc"])) if "Xc" in values else None,
+                               "texture": result.texture.summary() if fitted and result.texture is not None else {}})
         run.fit_keys = run.fit_keys or [WINDOW_KEY]
         if not fitted:
             run.last_fit = reason
@@ -515,7 +518,7 @@ class BatchModelMixin:
             curve = window_curve_of(analysis, setup.curve)
             if curve is None:
                 raise ValueError(NO_WINDOW_CURVE.format(curve=setup.curve_title or setup.curve))
-            return fit_peaks_in_window(curve, setup)
+            return fit_peaks_in_window(curve, setup, sectors=window_sectors(analysis, setup.curve))
         if choices.fit == FIT_PEAKS:
             fits = fit_peaks(analysis, choices.fit_profile, maps=self._analyze_frame.maps_of(analysis))
             if not fits:
@@ -558,7 +561,7 @@ class BatchModelMixin:
         # The halves a fit takes of the cut: of a batch of GISAXS frames only (an I(q) has none).
         halves = choices.fit_halves if is_gisaxs(run) else None
         if run.fit_table is not None and run.fit_table.rows:
-            comments = window_comments(run.window_setup, choices.fit_start) if choices.fit == FIT_WINDOW else (
+            comments = window_comments(run.window_setup, choices.fit_start, run.fit_frames) if choices.fit == FIT_WINDOW else (
                 numbers_comments(run.fit_table.rows, run.fit_frames) if choices.fit == FIT_NUMBERS else None) or (
                 orientation_comments(run.orientation_setup, run.fit_table.rows,
                                      exposure_divided=all(frame.get("exposure_divided") for frame in run.fit_frames),

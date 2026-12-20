@@ -206,6 +206,11 @@ def test_a_gisaxs_batch_writes_the_numbers_of_every_frame(cbf_page, tmp_path) ->
     assert table.rowCount() == 3 and table.item(0, columns.index("State")).text() == "Check geometry"
     assert page.series_fit_plot.plot.getAxis("bottom").labelText == "αf (°)"
     assert page.series_fit_tabs.tabText(0) == "Vertical cut"
+    import pyqtgraph as pg
+
+    guides = {item.label.toPlainText(): item.value() for item in page.series_fit_plot.plot.items
+              if isinstance(item, pg.InfiniteLine)}  # where the cut is read, so the frame to check shows why
+    assert guides["sample horizon"] == 0.0 and guides["brightest row"] <= 0.0  # at or below it: check the geometry
     trend = [page.series_fit_parameter.itemData(index) for index in range(page.series_fit_parameter.count())]
     assert "below_horizon" not in columns + trend and "2pi/q* (nm)" in trend  # a state, not a number to plot
     try:  # and the tab keeps its name for this run in the other language

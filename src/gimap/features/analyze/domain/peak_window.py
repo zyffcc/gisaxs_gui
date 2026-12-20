@@ -158,6 +158,10 @@ class WindowFit:
     fitted: np.ndarray = field(default_factory=lambda: np.empty(0))
     parts: dict = field(default_factory=dict)
     """The fitted parts on ``x``: ``peak 1``, ``peak 2``…, ``halo``, ``background``."""
+    shapes: dict = field(default_factory=dict)
+    """The fitted peaks and halo as numbers, so their shapes can be drawn on any q (``peak_window_sectors``):
+    ``profile``, ``eta``, ``peaks`` ((centre, FWHM, area, kernel or None) each) and ``halo`` (None,
+    ``("gaussian", centre, FWHM, area)`` or ``("reference", q, values)``)."""
 
     def as_start(self) -> dict:
         """Starting values for the next frame of a series."""
@@ -536,12 +540,20 @@ def fit_window(
     if halo != HALO_NONE:
         parts["halo"] = halo_part(popt, x)
     parts["background"] = background_part(popt, x)
+    halo_shape = None
+    if halo == HALO_GAUSSIAN:
+        halo_shape = ("gaussian", *(float(value) for value in popt[halo_at:halo_at + 3]))
+    elif halo == HALO_REFERENCE:
+        halo_shape = ("reference", x.copy(), parts["halo"].copy())
+    shapes = {"profile": profile, "eta": float(eta if seeds else 0.5), "halo": halo_shape,
+              "peaks": tuple((float(popt[3 * k]), float(popt[3 * k + 1]), float(popt[3 * k + 2]), kernels[k])
+                             for k in range(n_peaks))}
     return WindowFit(
         ok=True, window=(low, high), profile=profile, eta=eta, eta_err=eta_err, peaks=tuple(peaks), halo=halo_fit,
         background=(float(popt[-2]), float(popt[-1])), background_err=(float(errors[-2]), float(errors[-1])),
         crystallinity=xc, crystallinity_err=xc_err, crystallinity_note=xc_note, crystallinity_bound=xc_bound,
         crystalline_area=float(crystalline(popt)), chi2_red=float(chi2_red), points=int(x.size), x=x, y=y,
-        fitted=model(x, *popt), parts=parts,
+        fitted=model(x, *popt), parts=parts, shapes=shapes,
     )
 
 

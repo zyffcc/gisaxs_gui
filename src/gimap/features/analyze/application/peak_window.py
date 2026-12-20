@@ -34,8 +34,10 @@ from ..domain.peak_window import (
     WindowFit,
     fit_window,
 )
+from ..domain.peak_window_sectors import IN_PLANE as IN_PLANE_SECTOR, OUT_OF_PLANE, SectorTexture
 from .models import FrameAnalysis
 from .peak_window_orders import orders_record
+from .peak_window_texture import TEXTURE_COMMENT, texture_change_line, texture_columns, texture_note, texture_of
 from .peak_window_footprint import (
     FOOTPRINT_NOT_REMOVED,
     SENSITIVITY,
@@ -269,6 +271,9 @@ class WindowSetup:
     curve: str = ""
     """The key of the curve fitted (``radial``, ``region1``…)."""
     curve_title: str = ""
+    sectors: bool = False
+    """The full ring of a GIWAXS frame: Xc is also fitted in its out-of-plane and in-plane sectors
+    (``peak_window_texture``)."""
 
     @property
     def footprint(self) -> Footprint:
@@ -290,6 +295,8 @@ class WindowSetup:
             record["halo_fwhm_at_least_A^-1"] = self.halo_min_fwhm
         if self.halo == HALO_REFERENCE and self.amorphous is not None:
             record["amorphous_curve"] = self.amorphous.source
+        if self.sectors and self.halo != HALO_NONE:
+            record["sectors"] = "Xc also of the out-of-plane and the in-plane sector, with the shapes of this fit"
         return record
 
 
@@ -342,6 +349,8 @@ class WindowResult:
     reflections: dict = field(default_factory=dict)
     """``window_reflections.assign_window``: the reflection of the phases shown each peak lies on (empty: no phase
     shown, or a cut along qy)."""
+    texture: Optional[SectorTexture] = None
+    """Xc out of plane and in plane (the full ring of a GIWAXS frame with Xc determined), else ``None``."""
 
     @property
     def refraction_note(self) -> str:
@@ -408,6 +417,8 @@ class WindowResult:
                 "formula": "Xc = C / (C + H), C and H the peaks' and the halo's areas inside the window",
                 "crystalline_area_window": fit.crystalline_area,
             }
+        if self.texture is not None:
+            record["sectors"] = self.texture.record()
         return record
 
 
@@ -443,9 +454,11 @@ def no_peak_note(fit: WindowFit) -> str:
     return NO_CRYSTALLINE_PEAK.format(bound=f"{fit.crystallinity_bound:.2g}")
 
 
-def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Optional[dict] = None) -> WindowResult:
+def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Optional[dict] = None,
+                        sectors: Optional[dict] = None) -> WindowResult:
     """``setup`` fitted to ``curve``. ``start``: an earlier frame's ``clean_start``; when the fit from it is not
-    ``clean``, the frame is fitted afresh too and the better of the two kept (a clean one, else the lower χ²ᵣ)."""
+    ``clean``, the frame is fitted afresh too and the better of the two kept (a clean one, else the lower χ²ᵣ).
+    ``sectors``: the frame's ``window_sectors``, whose Xc is fitted with the shapes of this fit."""
     reference = None
     if setup.halo == HALO_REFERENCE and setup.amorphous is not None:
         reference = (setup.amorphous.q, setup.amorphous.intensity)
@@ -477,7 +490,8 @@ def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Option
     rows = _rows(fit, setup, step, convolved, variants) if fit.ok else ()
     return WindowResult(setup, fit, rows, f"{curve.source}, {curve.title}", footprint_record(curve, setup, why),
                         lateral=bool(curve.lateral), grazing=bool(curve.grazing), convolved=convolved,
-                        refraction=refraction_record(curve, fit))
+                        refraction=refraction_record(curve, fit),
+                        texture=texture_of(fit, sectors) if setup.sectors else None)
 
 
 TABLE_COLUMNS = ("peak", "q (1/A)", "q err (1/A)", "d (A)", "d err (A)", "FWHM (1/A)", "FWHM err (1/A)", "area",
@@ -599,6 +613,16 @@ def window_curve_of(analysis: Optional[FrameAnalysis], key: str) -> Optional[Win
     return curve_named(window_curves(analysis), key)
 
 
+def window_sectors(analysis: Optional[FrameAnalysis], key: str) -> dict:
+    """The out-of-plane and in-plane sector curves of a GIWAXS frame whose full ring ``key`` is fitted (``{}``
+    otherwise): Xc of each with the shapes of the ring's fit (``peak_window_texture``)."""
+    if key != "radial" or analysis is None or analysis.reduction is None or analysis.reduction.kind != GIWAXS:
+        return {}
+    curves = window_curves(analysis)
+    found = {OUT_OF_PLANE: curve_named(curves, "out_of_plane"), IN_PLANE_SECTOR: curve_named(curves, "in_plane")}
+    return found if all(curve is not None for curve in found.values()) else {}
+
+
 def window_row(label: str, setup: WindowSetup, result: Optional[WindowResult], reason: str = "") -> dict[str, Any]:
     """One row of a batch table: ``Xc`` and ``Xc err`` (with a halo; the Gaussian halo's q and FWHM), then
     ``peak k`` q, d, FWHM, area and Scherrer L of every starting peak, η, χ²ᵣ and a ``note``. Every frame has the
@@ -643,6 +667,10 @@ def window_row(label: str, setup: WindowSetup, result: Optional[WindowResult], r
         notes.append(XC_SATURATED)
     if ok and result.structure.ok:
         notes.append(structure_text(result.structure) + (f" ({IN_PLANE})" if result.lateral else ""))
+    if setup.sectors and setup.halo != HALO_NONE:
+        texture = result.texture if ok else None
+        row.update(texture_columns(texture))
+        notes.append(texture_note(texture))
     row["eta"] = fit.eta if ok and setup.profile == PSEUDO_VOIGT else nan
     row["chi2 red"] = fit.chi2_red if ok else nan
     row["note"] = "; ".join(note for note in notes if note)
@@ -682,8 +710,9 @@ def _instrument_source(setup: WindowSetup) -> str:
     return f" (from the rings of the calibrant {source.get('calibrant_file')}: {how})"
 
 
-def window_comments(setup: WindowSetup, start: str) -> list[str]:
-    """The ``#`` lines of a batch table of window fits: what was fitted, and how to read Xc and L."""
+def window_comments(setup: WindowSetup, start: str, frames: Sequence[dict] = ()) -> list[str]:
+    """The ``#`` lines of a batch table of window fits: what was fitted, how to read Xc and L, and whether the
+    texture changes across ``frames`` (the batch's, each with its ``texture`` summary)."""
     lines = [
         f"curve: {setup.curve_title or setup.curve} ({setup.curve}); window: q = {setup.window[0]:.6g} to "
         f"{setup.window[1]:.6g} 1/A; starting peaks at q = {', '.join(f'{seed:.6g}' for seed in setup.seeds)} 1/A",
@@ -696,6 +725,11 @@ def window_comments(setup: WindowSetup, start: str) -> list[str]:
                      "NaN: not determined, the note says why")
     if setup.halo == HALO_REFERENCE and setup.amorphous is not None:
         lines.append(f"amorphous curve: {setup.amorphous.source}")
+    if setup.sectors and setup.halo != HALO_NONE:
+        lines.append(TEXTURE_COMMENT)
+        check = texture_change_line([frame.get("texture") for frame in frames])
+        if check:
+            lines.append(check)
     return lines
 
 
@@ -718,5 +752,5 @@ __all__ = [
     "TABLE_COLUMNS", "WINDOW_KEY", "WindowCurve", "WindowResult", "WindowSetup", "XC_MEANING", "clean",
     "clean_start", "curve_named", "no_peak_note",
     "SCATTERED", "SCATTERED_CHI2", "SEED_MIN_BINS", "SEED_SEPARATION", "STATISTICAL", "default_window", "find_seeds", "fit_peaks_in_window", "read_amorphous_curve", "table_comments", "table_rows", "window_comments",
-    "window_curve_of", "window_curves", "window_fit_curve", "window_row", "write_window_table",
+    "window_curve_of", "window_curves", "window_fit_curve", "window_row", "window_sectors", "write_window_table",
 ]

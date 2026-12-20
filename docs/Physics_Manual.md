@@ -2956,6 +2956,30 @@ factors, the Debye–Waller factor, incoherent scattering or the different scatt
 amorphous phase (Ruland, 1961), and it depends on the window. It compares frames of one sample measured and cut
 alike, such as a crystallisation series; it is not a mass fraction.
 
+**Out of plane and in plane.** On the full ring of a GIWAXS frame Xc is also found in the out-of-plane and the
+in-plane sector I(q) of §7.6. Each is fitted over the window with every shape of (7.51)–(7.52) fixed at the ring's
+fit and only the amplitudes and the straight background free, a weighted linear least squares with the amplitudes of
+the peaks and the halo ≥ 0:
+
+```text
+I_s(q) = Σ_k a_k,s A_k S_k(q) + a_h,s H(q) + b_s(q),        s = op, ip                        (7.56a)
+Xc,s = Σ_k a_k,s C_k / (Σ_k a_k,s C_k + a_h,s H)                                               (7.56b)
+```
+
+C_k and H are the areas of (7.54) and σ(Xc,s) comes from the covariance of (7.56a), scaled by max(1, χ²ᵣ). The
+amorphous halo is the internal standard: absorption, polarisation, the footprint and the solid angle scale the peaks
+and the halo of one sector alike and cancel in Xc,s to first order, so crystallites without a preferred direction
+give Xc,op ≈ Xc,ip. The peaks are *textured* when |Xc,op − Xc,ip| ≥ 3σ and either |Xc,op − Xc,ip| ≥ 0.10, or
+(C/H)op and (C/H)ip differ by a factor 3 (also beyond 3σ), or one sector holds no peak. The Xc of the full ring
+weighs the crystallites by detector pixels, so it then changes with the texture as well as with the crystalline
+fraction; the rDoC of a ring (§7.13) weighs them by sin χ. A sector's Xc is not determined when its points span less
+than 80 % of the window or leave a gap wider than 20 % of it (the missing wedge, which widens with q, or the mask),
+when its halo amplitude is below 3σ, or when its χ²ᵣ exceeds 3 max(1, χ²ᵣ of the ring): its peaks are then moved
+(refraction moves the out-of-plane q_z, §2.6; strain) or broadened, and fixed shapes would underestimate them. The
+halo is assumed nearly isotropic (a strongly drawn polymer can orient its amorphous phase too). Across a batch, the
+texture changes when Xc,op − Xc,ip spans at least 0.10, or (C/H)op / (C/H)ip a factor 2, each beyond 3σ of the two
+extremes.
+
 The size of every resolved peak is the Scherrer size of §7.8 (K = 0.9 by default, FWHM_instr given by the user;
 without it every size is a lower bound). The centres of three or more significant, resolved peaks are checked
 against the ordered structures of §6.12 (δ = 2 σ of the least certain centre). On a GISAXS cut along qy the

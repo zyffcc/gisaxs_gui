@@ -39,7 +39,7 @@ from .batch_orientation import OrientationSetup, frame_orientation
 from .geometry_checks import geometry_checks
 from .models import AnalysisRequest, FrameAnalysis
 from .peak_pixels import saturated_bins
-from .peak_window import window_curve_of
+from .peak_window import window_curve_of, window_sectors
 from .ports import FigureWriter
 from .series import CorrectSeriesFrame
 from .export_record import frame_cuts, frame_name
@@ -173,6 +173,9 @@ class FrameOutcome:
     """The curve of the window fit (``peak_window.WindowCurve``; ``None``: the frame has none)."""
     window_saturated: tuple = ()
     """Where the window's curve averages saturated pixels (``peak_pixels.saturated_bins``)."""
+    window_sectors: dict = field(default_factory=dict)
+    """The out-of-plane and in-plane sector curves of a GIWAXS frame whose full ring is fitted
+    (``peak_window.window_sectors``)."""
     orientation: Optional[dict] = None
     """The orientation of the frame's ring: its row, the points of its pole figure and whether the frame was
     divided by its exposure or a monitor (``batch_orientation.frame_orientation``)."""
@@ -320,6 +323,7 @@ def run_frame_job(tools: FrameTools, job: FrameJob) -> FrameOutcome:
     elif choices.fit == FIT_WINDOW and job.window_curve:
         outcome.window_curve = window_curve_of(analysis, job.window_curve)
         outcome.window_saturated = saturated_bins(analysis, job.window_curve)
+        outcome.window_sectors = window_sectors(analysis, job.window_curve)
     elif choices.fit == FIT_ORIENTATION and job.orientation is not None:
         outcome.orientation = frame_orientation(analysis, job.orientation, outcome.label)
     elif choices.fit == FIT_NUMBERS:

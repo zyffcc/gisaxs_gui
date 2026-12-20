@@ -15,7 +15,7 @@ import numpy as np
 
 from src.gimap.shared.figures import COLUMN_WIDTH_CM, publication_figure, save_figure, style_publication_axes
 
-from .figures import draw_curves
+from .figures import draw_curves, limit_to_view
 
 GUTTER_CM = 0.4
 DOUBLE_WIDTH_CM = 2 * COLUMN_WIDTH_CM + GUTTER_CM
@@ -33,10 +33,11 @@ def _letter(axes, index: int) -> None:
 def write_image_and_plots(
     path: Path, image, *, plots: Sequence[dict], extent: Optional[tuple[float, float, float, float]] = None,
     origin_upper: bool = True, x_label: str = "x (pixel)", y_label: str = "y (pixel)", colormap: str = "viridis",
-    log_scale: bool = True, levels: Optional[tuple[float, float]] = None, title: str = "", layers=None,
+    log_scale: bool = True, levels: Optional[tuple[float, float]] = None, title: str = "", layers=None, view=None,
 ) -> Path:
     """``image`` as shown (already log-scaled when ``log_scale``; without ``extent`` a detector frame with square
-    pixels) and ``plots``: each plot's ``figure_state()`` (curves, colours, labels, log axes, title)."""
+    pixels; ``view``: the area on screen, which it then shows) and ``plots``: each plot's ``figure_state()``
+    (curves, colours, labels, log axes, title)."""
     plots = [plot for plot in plots if plot.get("curves")]
     if not plots:
         raise ValueError("The plots show no curve.")
@@ -52,6 +53,7 @@ def write_image_and_plots(
         origin="upper" if origin_upper else "lower", aspect="equal" if extent is None else "auto",
         interpolation="nearest",
     )
+    whole = (picture.get_xlim(), picture.get_ylim())
     if layers is None or layers.get("colorbar", True):
         bar = figure.colorbar(artist, ax=picture, fraction=0.05, pad=0.02, aspect=28)
         bar.set_label("log₁₀ I" if log_scale else "I", size=FONT_PT)
@@ -63,6 +65,7 @@ def write_image_and_plots(
         from .qmap_layers import draw_layers
 
         draw_layers(picture, layers, FONT_PT)
+    limit_to_view(picture, view, whole)
     if title:
         picture.set_title(title, fontsize=FONT_PT)
     _letter(picture, 0)

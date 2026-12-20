@@ -138,9 +138,10 @@ class MatplotlibFigureWriter:
         title: str = "",
         y_ticks: Optional[Sequence[tuple[float, str]]] = None,
         layers=None, width_cm=COLUMN_WIDTH_CM, height_cm=COLUMN_WIDTH_CM * 0.85,
-        font_pt=8, font_family=None, dpi=None,
+        font_pt=8, font_family=None, dpi=None, view=None,
     ) -> Path:
-        """``image`` as shown (already log-scaled when ``log_scale``), with a colour bar.
+        """``image`` as shown (already log-scaled when ``log_scale``), with a colour bar; ``view``: the area on
+        screen, ``((x0, x1), (y0, y1))``, which the axes then show (inside the image).
 
         Without ``extent`` it is a detector frame, drawn with square pixels; with it a map on its own axes.
         ``y_ticks``: ``(position, label)`` of every tick of the y axis (the numbers of the rows of a Series map
@@ -163,6 +164,7 @@ class MatplotlibFigureWriter:
             aspect="equal" if extent is None else "auto",
             interpolation="nearest",
         )
+        whole = (axes.get_xlim(), axes.get_ylim())
         # The bar is BAR_FRACTION of the frame's width wide and BAR_ASPECT times as long, at most as long as the
         # frame. For a frame taller than wide that is too thin and too short (a fifth of the frame for 1500 × 300):
         # the fractions grow with rows / columns, so the bar is as wide as for a square frame and as tall as this
@@ -199,6 +201,7 @@ class MatplotlibFigureWriter:
             if font_family:
                 for label in figure.findobj(Text):
                     label.set_fontfamily([font_family, "DejaVu Sans"])
+        limit_to_view(axes, view, whole)
         return save_figure(figure, path) if dpi is None else save_figure(figure, path, dpi=dpi)
 
     def write_frame(
@@ -271,6 +274,19 @@ class MatplotlibFigureWriter:
         from .combined_figure import write_image_and_plots
 
         return write_image_and_plots(Path(path), image, **parts)
+
+
+def limit_to_view(axes, view, whole) -> None:
+    """The limits of ``axes`` set to ``view``, the area on screen ``((x0, x1), (y0, y1))``, inside ``whole``, the
+    image's limits as drawn (their direction kept: a detector frame has row 0 at the top). Nothing without a view, or
+    where the view holds none of the image along an axis."""
+    if view is None:
+        return
+    for (low, high), (first, last), setter in zip(view, whole, (axes.set_xlim, axes.set_ylim)):
+        inside = sorted((first, last))
+        low, high = max(min(low, high), inside[0]), min(max(low, high), inside[1])
+        if high > low:
+            setter((low, high) if first <= last else (high, low))
 
 
 def draw_curves(axes, curves, *, log_y: bool = True, log_x: bool = False, sides=None, colors=None, show_points=None,

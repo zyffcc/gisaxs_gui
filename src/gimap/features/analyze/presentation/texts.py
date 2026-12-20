@@ -37,6 +37,8 @@ from ..application.peak_window import NO_WINDOW_CURVE
 from ..application.qmap_gallery import NO_Q_MAP
 from ..application.batch_orientation import TEMPLATES as ORIENTATION_TEMPLATES
 from ..application.peak_window_footprint import TEMPLATES as FOOTPRINT_TEMPLATES
+from ..application.peak_window_texture import SECTORS_NOT_DETERMINED, TEXTURED_NOTE
+from ..domain.peak_window_sectors import TEMPLATES as SECTOR_TEMPLATES
 from src.gimap.shared.material_formula import TEMPLATES as FORMULA_TEMPLATES
 from src.gimap.shared.mesophase import TEMPLATES as MESOPHASE_TEMPLATES
 from src.gimap.shared.crystallite_size import SIZE_TEMPLATES
@@ -95,6 +97,16 @@ def _same(text: str) -> str:
     return text
 
 
+def _sector_reasons(text: str) -> str:
+    """“out of plane: why; in plane: why” (``peak_window_texture.texture_note``) in the interface language."""
+    parts = []
+    for part in text.split("; "):
+        name, colon, reason = part.partition(": ")
+        parts.append(trf("{sector}: {reason}", sector=tr(name), reason=message_text(reason)) if colon
+                     else message_text(part))
+    return tr("; ").join(parts)
+
+
 def _frame_beyond(text: str) -> str:
     """“frame 40 of 12” as the reader says it, in the interface language (anything else: as it came)."""
     found = _FRAME_BEYOND.fullmatch(text)
@@ -143,6 +155,8 @@ TEMPLATES: tuple[tuple[str, dict[str, Callable[[str], str]]], ...] = (
     *((template, {}) for template in ORIENTATION_TEMPLATES),  # the note of a frame of an orientation batch
     *((template, {}) for template in SIZE_TEMPLATES),  # why a peak has no Scherrer size
     *((template, {}) for template in FOOTPRINT_TEMPLATES),  # the footprint: why it is not removed, how L moves
+    *((template, {}) for template in (*SECTOR_TEMPLATES, TEXTURED_NOTE)),  # Xc out of plane and in plane
+    (SECTORS_NOT_DETERMINED, {"reasons": lambda text: _sector_reasons(text)}),
     *((template, {}) for template in MESOPHASE_TEMPLATES),  # why the peaks name no ordered structure
     *((template, {"error": _frame_beyond} if template == FEWER_FRAMES else {}) for template in READ_ERRORS),
     *((template, {}) for template in FORMULA_TEMPLATES),  # a film's formula that cannot be used

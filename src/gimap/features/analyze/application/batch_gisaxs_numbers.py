@@ -173,8 +173,11 @@ def numbers_preview(outcome, values: dict) -> FrameFitPreview:
                                   np.full(angles.shape, np.nan)),)
     summary = found.get("summary") or {}
     ok = summary.get("state") == "ok"
+    band = summary.get("yoneda_band") or {}
+    brightest = band.get("alpha_f_deg") if band.get("found") else None  # (also at or below the horizon)
     return FrameFitPreview(outcome.label, outcome.number, outcome_ref(outcome), ok,
-                           {**values, "below_horizon": bool(summary.get("below_horizon"))}, curves,
+                           {**values, "below_horizon": bool(summary.get("below_horizon")),
+                            "brightest_row_deg": math.nan if brightest is None else float(brightest)}, curves,
                            str(values.get("note") or ""))
 
 

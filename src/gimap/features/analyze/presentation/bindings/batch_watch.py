@@ -179,6 +179,7 @@ class BatchWatchMixin(ExportTargetMixin, WatchSeriesMixin):
         state = self.detector_view.display_state()
         if state is None:
             return None
+        state["view"] = self.detector_view.view_range()  # the figure shows the area on screen (Fit view: all of it)
         view = self.view_combo.currentIndex()
         if view == 0:
             # Detector axes use square pixel units, even for a non-square array.

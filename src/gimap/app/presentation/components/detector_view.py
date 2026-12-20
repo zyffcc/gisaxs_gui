@@ -429,6 +429,11 @@ class DetectorView(QWidget):
             self.color_bar.set_compact(compact)  # slim, but its handles still drag
             self.plot.getAxis("bottom").setTickDensity(0.5 if compact else 1.0)  # labels that do not run together
 
+    def view_range(self) -> tuple[tuple[float, float], tuple[float, float]]:
+        """The area on screen, ``((x0, x1), (y0, y1))`` in the image's coordinates (a figure of the view shows it)."""
+        (x0, x1), (y0, y1) = self.view_box.viewRange()
+        return (float(x0), float(x1)), (float(y0), float(y1))
+
     def fit_view(self) -> None:
         """The whole image — and the beam centre when it is to stay in view (``show_beam_center``)."""
         if getattr(self, "_fit_rect", None) is not None:

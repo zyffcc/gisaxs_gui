@@ -152,6 +152,28 @@ PEAK_WINDOW_ZH = {
     "{count} peaks at q = {values} Å⁻¹": "{count} 个峰，q = {values} Å⁻¹",
     "1 peak at q = {values} Å⁻¹": "1 个峰，q = {values} Å⁻¹",
     "Apparent crystallinity Xc = {value} ({meaning})": "表观结晶度 Xc = {value}（{meaning}）",
+    ("Xc is {out} out of plane and {inside} in plane: the peaks are textured, so the Xc of the full ring changes with "
+     "the texture as well as with the crystalline fraction. Compare it only between frames of like texture, or compare "
+     "the rDoC of a ring (Batch Export ▸ Orientation)."):
+        "面外 Xc 为 {out}，面内为 {inside}：这些峰有织构，所以整个环的 Xc 不仅随结晶分数变化，也随织构变化。"
+        "只在织构相同的帧之间比较它，或者比较某个环的 rDoC（批量导出 ▸ 取向）。",
+    "textured: Xc out of plane {out}, in plane {inside}": "有织构：面外 Xc {out}，面内 {inside}",
+    "Xc of the sectors not determined: {reasons}": "扇区的 Xc 未确定：{reasons}",
+    "out of plane": "面外",
+    "in plane": "面内",
+    "{sector}: {reason}": "{sector}：{reason}",
+    "the sector covers {share} of the window (the missing wedge, the mask or the detector's edge)":
+        "该扇区只覆盖窗口的 {share}（缺失楔形区、掩膜或探测器边缘）",
+    "the sector has a gap of {share} of the window": "该扇区有一段占窗口 {share} 的空缺",
+    "the sector holds {points} points for {free} amplitudes": "该扇区只有 {points} 个点，却要拟合 {free} 个幅度",
+    "no amorphous halo in the sector above {sigmas}σ (amplitude {value} times the ring's)":
+        "该扇区中没有高于 {sigmas}σ 的非晶峰（幅度为整个环的 {value} 倍）",
+    ("the sector's peaks do not keep the shapes of the full ring (χ²ᵣ {chi2} against {ring}): refraction or strain "
+     "moves them, or they are broader"):
+        "该扇区的峰与整个环的峰形不符（χ²ᵣ {chi2}，整个环为 {ring}）：折射或应变使峰移动，或峰更宽",
+    "the window fit keeps no shapes to fit the sectors with": "窗口拟合没有留下可用于拟合扇区的峰形",
+    "the texture changes across the frames, and Xc follows it as well (CHECK in the README)":
+        "各帧的织构在变化，Xc 也随之变化（见 README 中的 CHECK）",
     "Xc not determined: {reason}": "Xc 未确定：{reason}",
     "No halo: add one to get the apparent crystallinity.": "没有非晶峰：加上非晶峰才能得到表观结晶度。",
     "χ²ᵣ = {chi2} · {points} points · {source}": "χ²ᵣ = {chi2} · {points} 个点 · {source}",

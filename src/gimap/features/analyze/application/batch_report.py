@@ -47,6 +47,7 @@ from .batch_fit import (
 from .batch_folder import RECORD_FORMAT
 from .batch_gisaxs_numbers import numbers_record
 from .geometry_checks import check_record, conflict_lines
+from .peak_window_texture import texture_change_line
 
 FAILED_LISTED = 30
 """The README lists at most this many failed frames with their reasons (the record has every one)."""
@@ -335,6 +336,9 @@ def result_lines(run: BatchRun, names: Mapping[str, str]) -> list[str]:
         lines.append(f"CHECK: in {below} of {len(run.fit_frames)} frames the brightest diffuse row lies at or below the "
                      f"sample horizon: alpha_i or the beam centre is likely off, so the exit angles and d_perp of those "
                      f"frames are in doubt. Check them (Geometry > Measure from frame) and export again.")
+    texture = texture_change_line([frame.get("texture") for frame in run.fit_frames])
+    if texture:  # (peaks in a window: Xc of the full ring follows a texture that changes)
+        lines.append(texture)
     return lines
 
 

@@ -1356,9 +1356,17 @@ the end of this version before you update.
   fitting, and a summary per frame in the batch record. No model and no network: a growing film's d⊥(t) in seconds.
   The table has the same columns in every batch, and its header gives αi with where it came from. A frame whose
   brightest diffuse row lies below the sample horizon is marked *Check geometry*: αi or the beam centre is likely off, and
-  the header, the README and the end of the batch say in how many frames. User Manual 5.7, Physics and Methods 8.8.
+  the header, the README and the end of the batch say in how many frames; its vertical cut in Series ▸ Results shows
+  the horizon, the brightest row and the film's αc. User Manual 5.7, Physics and Methods 8.8.
 - **Batch Export ▸ Settings gives αi and its source.** An αi nobody typed is shown with where it came from: the
   instrument profile, the file, or measured on the frame. User Manual 5.7.
+- **Save Image and View as Figure keep the zoom.** The figure of the detector image, the q map or the cake shows the
+  area on screen; Fit view first gives the whole frame. Save Image and Plots does the same. User Manual 5.8.
+- **Xc out of plane and in plane (GIWAXS).** On the full ring, Fit Peaks in a Window also fits the out-of-plane and
+  in-plane sectors with the ring's shapes, the amorphous halo as the internal standard. Where their Xc differ, the
+  result says that the peaks are textured and that the Xc of the full ring then follows the texture as well as the
+  crystalline fraction. Batch Export ▸ Peaks in a window writes `Xc out of plane` and `Xc in plane` and says when
+  the texture changes across the frames. Physics and Methods 7.14; User Manual 5.4, 5.7.
 - **The second ring of the reflected beam is named only where it can be seen (GIWAXS).** The Phase assignment
   report gives the share of the beam in the film that a silicon or glass substrate reflects at the frame's αi and
   names a second ring for each hkl, with its offset in q_z, from 1 %; below that it says none is expected.

@@ -23,6 +23,7 @@ from src.gimap.shared.signed_cut import MISSING_HALF
 from ..application import FIT_NUMBERS, FIT_ORIENTATION, FIT_WINDOW, NO_INTENSITY
 from ..application.batch_gisaxs_numbers import numbers_end_text_values
 from ..application.batch_preview import component_intervals
+from ..application.peak_window_texture import texture_change_line
 from .texts import message_text
 
 HALVES_TEXTS = {"mean": "Mean of both halves", "positive": "q > 0 half", "negative": "q < 0 half"}
@@ -183,6 +184,8 @@ def _window_end_text(frames) -> str:
     no_xc = sum(1 for frame in frames if frame.get("state") == "ok" and frame.get("xc_determined") is False)
     if no_xc:
         said.append(trf("Xc not determined in {n} frame(s): the note column says why", n=no_xc))
+    if texture_change_line([frame.get("texture") for frame in frames]):
+        said.append(tr("the texture changes across the frames, and Xc follows it as well (CHECK in the README)"))
     if not said:
         return trf("peaks in a window: {fitted} of {frames} frames fitted", fitted=fitted, frames=len(frames))
     return trf("peaks in a window: {fitted} of {frames} frames fitted — {why}", fitted=fitted, frames=len(frames),

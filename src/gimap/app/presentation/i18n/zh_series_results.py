@@ -31,6 +31,8 @@ SERIES_RESULTS_ZH = {
      "off (Geometry)"):
         "{count} 帧需检查：最亮的漫散射行在样品地平线以下，αi 或光束中心很可能有偏差（几何）",
     "Check geometry": "检查几何",
+    "sample horizon": "样品地平线",
+    "brightest row": "最亮的行",
     "Fits appear here as each frame finishes.": "每帧完成后，其拟合结果显示在这里。",
     "Points fitted": "实际拟合点",
     "No fitted curve for this frame.": "这一帧没有拟合曲线。",

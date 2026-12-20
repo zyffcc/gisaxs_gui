@@ -29,6 +29,9 @@ TABLE_FILTER = "CSV (*.csv)"
 RENDER_EVERY_MS = 250
 """While a batch runs the table is redrawn at most this often, and never more than a fifth of the time (``_render_wait``)."""
 
+HORIZON_COLOUR, BRIGHTEST_COLOUR, BELOW_COLOUR, CRITICAL_COLOUR = "#94a3b8", "#a855f7", "#f97316", "#14b8a6"
+"""The guides of a vertical cut (sample horizon, brightest diffuse row, the same at or below the horizon, the film's
+αc): mid tones that read on the light and the dark plot background alike."""
 NUMBERS_SUMMARY = "{state}: {done}/{total} frames · {found} with numbers · {empty} without · {failed} failed"
 NUMBERS_CHECK = ("{count} to check: the brightest diffuse row lies below the sample horizon, so αi or the beam centre "
                  "is likely off (Geometry)")
@@ -283,6 +286,8 @@ class SeriesFitResultsMixin:
                             markers=[True] * len(previews))
             plot.plot.setLabel("bottom", "αf (°)")
             plot.plot.setLabel("left", tr("Intensity"))
+            if previews:
+                self._series_numbers_guides(entry.values)
             note = tr(entry.note) if entry.note else ""
             if not previews:
                 plot.set_empty_text(note or tr("No vertical cut for this frame."))
@@ -311,6 +316,24 @@ class SeriesFitResultsMixin:
             if previews and all(not curve.observed.size for curve in previews):
                 note += " " + tr("Model only: the fit did not return its observed points.")
         self.series_fit_note.setText(note)
+
+    def _series_numbers_guides(self, values) -> None:
+        """Where the vertical cut is read: the sample horizon (αf = 0), the brightest diffuse row (the Yoneda band
+        when it lies above the horizon) and the film's αc when it is set, so a frame to check shows why."""
+        plot = self.series_fit_plot
+        guides = [(0.0, tr("sample horizon"), HORIZON_COLOUR, Qt.DashLine)]
+        brightest = _finite(values.get("brightest_row_deg"))
+        if brightest is not None:
+            guides.append((brightest, tr("brightest row"), BELOW_COLOUR if brightest <= 0 else BRIGHTEST_COLOUR,
+                           Qt.SolidLine))
+        critical = _finite(values.get("film ac (deg)"))
+        if critical is not None:
+            guides.append((critical, "αc", CRITICAL_COLOUR, Qt.DotLine))
+        for position, (angle, label, colour, style) in enumerate(guides):
+            line = pg.InfiniteLine(pos=angle, angle=90, movable=False, pen=pg.mkPen(colour, width=1, style=style),
+                                   label=label, labelOpts={"position": 0.92 - 0.1 * position, "color": colour})
+            plot.plot.addItem(line, ignoreBounds=True)
+            plot.add_extra(line)
 
     def _series_fit_parameters(self, columns) -> None:
         combo = self.series_fit_parameter
@@ -482,6 +505,15 @@ class SeriesFitResultsMixin:
         self.series_fit_tabs.setTabText(1, tr("Parameter trend"))
         self._series_fit_painted = None  # every cell in the new language
         self._series_fit_render()
+
+
+def _finite(value) -> Optional[float]:
+    """``value`` as a float, or None when it is missing or not finite."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
 
 
 __all__ = ["SeriesFitResultsMixin", "parameter_label"]

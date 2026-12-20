@@ -2311,6 +2311,13 @@ amorphous curve. When no peak stands above 3 × its error, Xc is close to 0 and 
 detected (Xc < … at 95 %)*. Under a Gaussian halo a peak is at most 0.6 × **At least** wide; for broader peaks
 (a π-stacking peak of a poorly ordered polymer), raise **At least**.
 
+On the full ring I(q) of a GIWAXS frame, the out-of-plane and in-plane sectors are also fitted with the shapes of this
+fit, the halo serving as the internal standard (Physics and Methods 7.14). When their Xc differ — the peaks lie
+mostly out of plane or mostly in plane — a second line gives both, for example *Xc is 0.31 ± 0.01 out of plane and
+0.05 ± 0.01 in plane*: the Xc of the full ring then changes with the texture as well as with the crystalline
+fraction, so compare it only between frames of like texture, or compare the rDoC of a ring (**Batch Export ▸
+Orientation**). Try on This Frame in Batch Export says the same.
+
 When three or more of the fitted peaks are the orders of one spacing (1:2:3 …, such as the lamellar stacking of a
 polymer or the (00l) series of a layered perovskite), a line under the table says what their widths give: widths
 that grow with q point to strain (*Williamson–Hall*, ε), widths that grow with the square of the order to a spread
@@ -3266,7 +3273,9 @@ scan, without `_m01`.
   (without αc the two ends of the range, each with its bars), 2π/q* (without an error marked ≈ and drawn on an axis at
   least ±5 % wide, so that the scatter of a broad peak does not look like a trend) and the Yoneda band against frame;
   *Results: batch fitting* in the Series tab lists the frames (*Done*, *Check geometry*, or *No numbers* when none of the
-  three was found), gives the three rows of the frame picked and draws its vertical cut, and the end of the batch says
+  three was found), gives the three rows of the frame picked and draws its vertical cut with the sample horizon
+  (dashed, αf = 0), the brightest diffuse row (purple, orange when it lies at or below the horizon) and the film's αc when it
+  is set (dotted), so the reason for *Check geometry* can be seen; the end of the batch says
   in how many frames each number was found and in how many the cut shows no fringes. **Try on This Frame** shows the
   three rows.
 - **Particle model of the horizontal cut** (GISAXS): the half or the mean chosen in **Halves of the
@@ -3287,7 +3296,10 @@ scan, without `_m01`.
   the end of the batch says in how many frames it happened. The trend plot shows Xc and the peaks against frame.
   A frame starts from the last frame whose fit was clean (Xc determined, no peak at a limit or below 3 × its error),
   so the amorphous frames before a crystallisation do not lead the next ones astray; when the fit from there is not
-  clean, the frame is also fitted afresh and the better fit kept.
+  clean, the frame is also fitted afresh and the better fit kept. On the full ring of GIWAXS frames the rows also hold
+  `Xc out of plane` and `Xc in plane` with their errors (section 5.4); the note says *textured: …* where they differ,
+  or why a sector gave none. When the texture changes across the frames beyond the errors, the header, the README and
+  the end of the batch say so (**CHECK**): Xc then follows the texture as well as the crystalline fraction.
 - **Orientation of the I(χ) ring** (GIWAXS): the ring of the I(χ) window on screen (the purple band over I(q)),
   fitted in every frame with the **Model** and **Direction** of **Phases and Indexing ▸ Pole Figure**; the line under
   the choice names them, and without a ring in I(χ) the choice is greyed out. The q window is the same in every frame.
@@ -3451,7 +3463,7 @@ Figures, map data and settings files:
 
 | Entry | Where | Writes |
 |---|---|---|
-| **Save Image…** | Export step, **Export ▾**, **Analyze ▸ Figures** | the detector image or q map as shown, with a colour bar (PNG, TIFF, SVG, PDF) |
+| **Save Image…** | Export step, **Export ▾**, **Analyze ▸ Figures** | the detector image or q map as shown, the area on screen (**Fit view** first for all of it), with a colour bar (PNG, TIFF, SVG, PDF) |
 | **Save q-Map Data…** | Export step, **Export ▾**, **Analyze ▸ Figures** | the intensity on a regular q grid (qy–qz or q∥–qz) as a CSV table with its axes |
 | **Save Plots…** | Export step | the upper and lower plots as figures, one column wide, or with the image as one figure |
 | **Save Upper Plot…** / **Save Lower Plot…** | **Export ▾** | one of the two plots; the menu names each by its title (*Save Upper Plot: I(q)…*) |

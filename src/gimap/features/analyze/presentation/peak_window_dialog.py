@@ -41,10 +41,12 @@ from ..application.peak_window import (
     refraction_values,
     relative_areas,
     window_curves,
+    window_sectors,
     with_saturation,
     XC_SATURATED,
     saturated_pixels,
 )
+from ..application.peak_window_texture import TEXTURED, textured_values
 from ..application.window_reflections import (assign_window, assigned_reflections, reflection_cell,
                                               reflection_lines, under_peak)
 from .peak_orders_text import orders_line
@@ -388,7 +390,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             shape_factor=self.shape_factor_spin.value(), instrument_fwhm=self.instrument_spin.value(),
             instrument_from=self._resolution_record(),
             beam_height_mm=self.beam_height_spin.value(), sample_length_mm=self.sample_length_spin.value(),
-            curve=curve.key, curve_title=curve.title,
+            curve=curve.key, curve_title=curve.title, sectors=curve.key == "radial" and bool(curve.grazing),
         )
 
     def _setup_changed(self, *_):
@@ -410,8 +412,9 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self._say("Fitting…")
         analysis = self._page.view_model.state.analysis
         self._page.tasks.submit(
-            self._key, lambda: with_saturation(fit_peaks_in_window(curve, setup), saturated_bins(analysis, curve.key),
-                                               curve.q),
+            self._key, lambda: with_saturation(fit_peaks_in_window(curve, setup,
+                                                                   sectors=window_sectors(analysis, curve.key)),
+                                               saturated_bins(analysis, curve.key), curve.q),
             on_done=self._fitted, on_error=self._fit_failed)
 
     def _fit_failed(self, reason, _details):
@@ -505,7 +508,9 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             amorphous = no_peak_note(fit)  # every peak below its significance: an upper bound says more
             if saturated_pixels(result):
                 amorphous = "; ".join(part for part in (amorphous, XC_SATURATED) if part)
-            self.crystallinity_label.setText(text + (" — " + message_text(amorphous) if amorphous else ""))
+            textured = textured_values(result.texture)  # the sectors' Xc differ: this Xc follows the texture too
+            self.crystallinity_label.setText(text + (" — " + message_text(amorphous) if amorphous else "")
+                                             + ("\n" + trf(TEXTURED, **textured) if textured else ""))
             self.crystallinity_label.setProperty("gimapRole", "")
         else:
             reasons = "; ".join(message_text(part) for part in fit.crystallinity_note.split("; "))
