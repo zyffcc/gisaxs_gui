@@ -53,6 +53,7 @@ def test_a_folder_of_frames_is_cut_as_in_analyze_and_fitted(tmp_path) -> None:
         assert curve.q_source_unit == "angstrom" and np.allclose(curve.q, expected.x)
         assert np.allclose(curve.intensity[keep], expected.intensity[keep])
         assert curve.observation["source"] == "native_detector_columns" and curve.observation["halves"] == "mean"
+        assert curve.observation["cut"] == "horizontal" and 0 < curve.observation["alpha_f_deg"] < 1  # its own αf
         assert series.load_series_curve(LoadCurveRequest(series.paths[1], "angstrom")) is outcome  # cut once
         series.start()
         _wait(series, 300)

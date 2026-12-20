@@ -2965,7 +2965,8 @@ Export, a Send Series to Fitting and a watched folder's export — is cut where 
 for GISAXS the selected horizontal rows and vertical columns, for GIWAXS the ring of I(χ). The rows
 of the map then differ only by the sample. The line under the buttons names the cut and where it lies (*Cut of
 the series — horizontal cut: rows 202–206, the Yoneda band of this frame, for every frame*; without a Yoneda band,
-*just above the sample horizon*). A cut you set yourself is the same for every frame anyway.
+*just above the sample horizon*). A cut you set yourself is the same for every frame anyway. Fitting's In-situ series fits every frame at the exit
+angle of its own cut (section 6.5).
 
 In GISAXS the Yoneda band can move during a run: the film's critical angle changes as it forms, or αi changes as a
 heated stage tilts. After **Build Map** the status line warns when the band of some frames lies outside the held
@@ -4484,6 +4485,15 @@ counted as a failed fit. **Pause** lets the current frame finish first. Complete
   (*2 at another αi*), and the record lists them under `other_angle`. To fit another angle, set the model up on
   one of its frames and run a series of its own. Curves without an αi in their header, and a model with αi 0,
   are fitted without this check.
+- **The exit angle of each frame**: Analyze also names the αf of each horizontal cut, and every frame is fitted at
+  the αf of its own cut; the αf in Model ▸ Geometry is that of the frame Single analysis was set up on. With the cut
+  held for the series (section 5.6) every frame has that αf. With **Find the cut again in every frame** the cut
+  follows the Yoneda band as it moves, every frame has its own αf, and the log says so at the first frame whose αf
+  differs from the model's (*Each frame is fitted at the exit angle of its own cut: frame 6 at αf 0.183° …*). The
+  table then has an `alpha_f_deg` column, and the record gives each frame's αf. The substrate of the model stays as
+  it is. This matters near the critical
+  angle: fitted at the model's αf instead, a band that moved by 0.02° can give a radius a third too small with an
+  equally good fit. A free αf (Model) is fitted instead.
 - **Halves of the cut**: every frame is fitted on one curve — **Mean of both halves**, **q > 0 half** or **q < 0
   half**. Until you choose, it takes the halves Analyze sent the curves with; else those of Single analysis, unless
   they are both on |q|; else the mean. The line under it says where the value comes from. Curves with q on one side

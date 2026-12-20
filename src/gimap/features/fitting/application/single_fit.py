@@ -129,6 +129,9 @@ class Curve:
     dq: Optional[np.ndarray] = None
     """Measured Gaussian resolution widths, in nm⁻¹ and aligned with the signed q."""
     source: Optional[dict] = None
+    exit_angle_deg: Optional[float] = None
+    """The exit angle αf (°) of the horizontal cut the curve is, as its file states it; an In-situ series fits the
+    frame at it (``series_incidence.at_frame_exit``). ``None``: not stated."""
 
     def without_missing_text_sigma(self) -> "Curve":
         """For file weighting, form the halves from the same observations the text reader historically supplied.

@@ -5654,7 +5654,19 @@ or keep it to compare one exit angle in every frame. A move alone is said as inf
 is the physics. The `#` lines of the map's exports record Δrow, Δαf, the frames of m_{j*} and of m_0, and the frames
 outside the cut.
 
-Implementation: `src/gimap/features/analyze/application/series_drift.py`
+**Fitting a band that moves.** Each fit input names the exit angle of its horizontal cut (`alpha_f_deg`, section
+14.3), and Fitting ▸ In-situ series fits every frame at the αf of its own cut, in place of the single αf of the model
+(that of the frame Single analysis was set up on), when the model has a grazing geometry (αi and αf set) with αf
+fixed; a free αf is fitted, and two exit angles within 10⁻⁴° are the same. A cut held for the series gives every frame
+one αf and the fit is unchanged. Only the exit angle follows the frame: the substrate of the model, whose
+reflection makes the four paths, stays as it is. Near the critical angle the cut's αf sets the DWBA weights of the four scattering
+paths through the Fresnel coefficients and their q_z = k(sin αf ± sin αi): for spheres of R = 5.8 nm on Si at λ =
+0.1 nm, αi = 0.4°, a cut at αf = 0.22° fitted at αf = 0.18° gives R ≈ 3.6 nm with χ²ᵣ ≈ 1, and at its own αf R within
+the noise. The series table has an `alpha_f_deg` column when the frames were fitted at more than one exit angle or at
+another than the model's, and the record gives each frame's αf.
+
+Implementation: `src/gimap/features/analyze/application/series_drift.py`;
+`src/gimap/features/fitting/application/series_incidence.py` (`at_frame_exit`)
 
 ### 11.18 Quantities of the file names as the frame axis
 
@@ -6917,7 +6929,8 @@ UTF-8 without a byte-order mark; GIMaP's own symbols are written in ASCII (`1/A`
   was set), `gap_guard_px`, `summed_frames`, for GISAXS the halves a fit should take when they were chosen and
   `alpha_i_deg` (the αi the q of the cut were computed with; Fitting's In-situ series fits the frames of the
   model's αi only), `wavelength_nm`, `cut` = `horizontal` and `alpha_f_deg` (the exit angle of the band's centre row
-  on the beam-centre column; Fitting takes αi, αf and λ as Model's cut geometry), `background_subtracted` (a background
+  on the beam-centre column; Fitting takes αi, αf and λ as Model's cut geometry, and an In-situ series fits each
+  frame at its own αf, section 11.17), `background_subtracted` (a background
   frame was subtracted; Fitting then starts without the beam tail, section 9.6), and for a frame of a multi-frame source `frame_index` (0-based) and `frame_count`. The file is written under a temporary name
   and renamed when complete.
 - q-map and cake CSV: a title line saying what the cells hold (mean intensity per cell, blank = no pixel), the

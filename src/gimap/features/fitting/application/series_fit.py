@@ -28,6 +28,7 @@ from ..domain import beam_tail
 from ..domain.fit_engine import FitResult
 from ..domain.fit_model import FAMILIES, INFO, FitModel, model_to_dict
 from .fit_uncertainty import TAIL_CAUTION
+from .series_incidence import EXIT_TOLERANCE_DEG, at_frame_exit, exit_used, model_exit
 from .fit_quality import POOR_CHI2
 from .single_fit import Curve, PreparedCurve, fit_resolving, prepare_points, tail_for_curve
 from .models import InSituSourceFrame
@@ -135,6 +136,9 @@ class FrameFit:
     """Reduced χ² of the fit kept at that frame, when available."""
     other_angle: str = ""
     """Why the frame was not fitted: measured at another αi than the model's (English, ``series_incidence``)."""
+    exit_angle: Optional[float] = None
+    """The exit angle αf (°) the frame was fitted at, that of its own cut (``series_incidence.exit_used``); ``None``:
+    the model's (the curve states none, or the model has no grazing geometry or a free αf)."""
 
     @property
     def ok(self) -> bool:
@@ -212,12 +216,14 @@ def fit_frame(index: int, path: str, curve: Curve, start: FitModel, settings: Se
 
 def _fit_frame(index: int, path: str, curve: Curve, start: FitModel, settings: SeriesSettings,
                stop: Optional[Callable[[], bool]], predict: Optional[Callable]) -> FrameFit:
+    exit_deg = getattr(curve, "exit_angle_deg", None)
+    start = at_frame_exit(start, exit_deg)  # (a cut that follows the Yoneda band: every frame its own αf)
     try:
         prepared = prepare_frame(curve, settings, start)
     except ValueError as exc:  # no points on the chosen half
         return FrameFit(index, path, error=str(exc) or type(exc).__name__)
     made_of = dict(points=prepared.points, halves_used=prepared.halves_used, averaged=prepared.averaged,
-                   left_out=prepared.left_out)
+                   left_out=prepared.left_out, exit_angle=exit_used(start, exit_deg))
     if prepared.points < 3:
         return FrameFit(index, path, error=TOO_FEW_POINTS, **made_of)
     try:
@@ -226,6 +232,7 @@ def _fit_frame(index: int, path: str, curve: Curve, start: FitModel, settings: S
             proposed = predict(prepared.data, start)
             if isinstance(proposed, PredictedStart):
                 prediction, proposed = proposed, proposed.model
+            proposed = at_frame_exit(proposed, exit_deg)
             choice = getattr(predict, "choice", None)
             if choice is not None:
                 rule = f"closest to frame {choice.reference_frame}" if choice.reference_frame else choice.rule
@@ -402,6 +409,9 @@ def series_table(frames: list[FrameFit], model: FitModel, *, details: bool = Fal
     header = ["frame", "file", "chi2_reduced", "log_rmse", "converged"] + (list(MADE_OF_COLUMNS) if details else [])
     if elapsed:
         header.append("elapsed_time_s")
+    with_exit = details and several_exits(frames, model)
+    if with_exit:
+        header.append("alpha_f_deg")
     if with_sources:
         header += ["source_file", "q_column_1based", "intensity_column_1based", "sigma_column_1based", "sigma_source"]
     for _path, name in columns:
@@ -424,6 +434,8 @@ def series_table(frames: list[FrameFit], model: FitModel, *, details: bool = Fal
         made_of = [frame.points, frame.halves_used] if details else []
         if elapsed:
             made_of.append(elapsed.get(frame.index, ""))
+        if with_exit:
+            made_of.append("" if frame.exit_angle is None else frame.exit_angle)
         if with_sources:
             source = InSituSourceFrame.from_token(frame.path)
             mapping = source.columns
@@ -440,6 +452,16 @@ def series_table(frames: list[FrameFit], model: FitModel, *, details: bool = Fal
             row += [result.model.get(path).value, result.errors.get(path, math.nan)]
         rows.append(row + tail)
     return header + (list(FLAG_COLUMNS) if flags else []), rows
+
+
+def several_exits(frames: Sequence[FrameFit], model: Optional[FitModel] = None) -> bool:
+    """Whether the frames were fitted at more than one exit angle (cuts that follow the Yoneda band), or at another
+    than ``model``'s."""
+    exits = [frame.exit_angle for frame in frames if frame.exit_angle is not None]
+    own = model_exit(model) if model is not None else None
+    if own is not None:
+        exits.append(own)
+    return bool(exits) and max(exits) - min(exits) > EXIT_TOLERANCE_DEG
 
 
 def series_record(model: FitModel, settings: SeriesSettings, folder: str, pattern: str, frames: list[FrameFit], *,
@@ -482,6 +504,7 @@ def series_record(model: FitModel, settings: SeriesSettings, folder: str, patter
                        "averaged": frame.averaged, "left_out": frame.left_out,
                        "q_unit": frame.q_unit, "q_unit_from": frame.q_unit_from,
                        **({"acquisition": frame.acquisition} if frame.acquisition else {}),
+                       **({"alpha_f_deg": frame.exit_angle} if frame.exit_angle is not None else {}),
                        **({"elapsed_time_s": elapsed[frame.index]} if frame.index in elapsed else {}),
                        **({"chain_reference_frame": frame.chain_reference_frame,
                            "chain_reference_chi2": frame.chain_reference_chi2}
@@ -524,4 +547,5 @@ def curve_source_record(token: str) -> dict:
 __all__ = ["FLAG_COLUMNS", "FrameFit", "FrameStages", "MADE_OF_COLUMNS", "POOR_CHI2", "STARTS", "STATES", "SeriesSettings", "TOO_FEW_POINTS",
            "UNREADABLE", "file_name", "fit_frame", "flag_names", "flagged_fit", "next_start", "parameter_columns", "poor_fit",
            "prepare_frame",
-           "series_counts", "series_record", "series_side", "series_table", "stages_of_curves", "unusable_curves"]
+           "series_counts", "series_record", "series_side", "series_table", "several_exits", "stages_of_curves",
+           "unusable_curves"]

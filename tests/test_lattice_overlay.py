@@ -250,7 +250,7 @@ def test_the_lattice_window_draws_the_film_reflections_and_records_them(page, tm
     assert top_marks > 0
 
     written = page.view_model.export(tmp_path / "out")
-    record = json.loads(next(path for path in written if path.name.endswith("_analysis.json")).read_text())
+    record = json.loads(next(path for path in written if path.name.endswith("_analysis.json")).read_text(encoding="utf-8"))
     assert record["lattice_overlay"]["structure"] == BCC_110
     assert record["lattice_overlay"]["film_critical_angle_deg"] == pytest.approx(0.16)
 

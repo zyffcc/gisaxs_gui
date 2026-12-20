@@ -25,7 +25,7 @@ from src.gimap.app.presentation.task_runner import TaskRunner
 
 from ...application import LoadCurveRequest
 from ...application.series_chain import acquisition_fields
-from ...application.series_incidence import other_angle
+from ...application.series_incidence import EXIT_TOLERANCE_DEG, OWN_EXIT, frame_exit, model_exit, other_angle
 from ...application.series_fit import (
     POOR_CHI2,
     FrameFit,
@@ -305,6 +305,7 @@ class FitSeriesPage(FitSeriesProjectMixin, FitSeriesImportsMixin, FitSeriesLoadi
         if self.watch_check.isChecked() and not self.imported_mode():
             self._watch.start()
         self._log(tr("Started: {count} frames, {model}.").format(count=len(listed), model=model_label(model)))
+        self._own_exit_said = False
         self._log(self._points_text(self._settings, self._side_from))
         if self._settings.start == "stages" and self._series_stages is None:  # not found (yet): none steer this run
             self._log(tr(NO_STAGES_AT_START))
@@ -354,8 +355,9 @@ class FitSeriesPage(FitSeriesProjectMixin, FitSeriesImportsMixin, FitSeriesLoadi
             if outcome.error is not None:
                 return FrameFit(index, path, error=outcome.error.message), None, stamp, None
             value = outcome.value
-            curve = Curve.from_arrays(value.q, value.intensity, value.error, name=file_name(path), path=path,
-                                      unit=value.q_source_unit, unit_from=value.q_unit_from, dq=value.dq)
+            curve = replace(Curve.from_arrays(value.q, value.intensity, value.error, name=file_name(path), path=path,
+                                              unit=value.q_source_unit, unit_from=value.q_unit_from, dq=value.dq),
+                            exit_angle_deg=frame_exit(value.observation))
             skip = other_angle(start, value.observation)  # a frame of another αi: not fitted, not chained
             if skip:
                 return FrameFit(index, path, other_angle=skip), curve, stamp, value
@@ -407,12 +409,22 @@ class FitSeriesPage(FitSeriesProjectMixin, FitSeriesImportsMixin, FitSeriesLoadi
         elif not frame.ok:
             self._log(tr("Frame {frame} ({name}) failed: {reason}").format(
                 frame=frame.index + 1, name=file_name(frame.path), reason=self._reason_text(frame.error)))
+        self._say_own_exit(frame)
         if self._selected is None or self._selected == self._last_done:  # following the run
             self._select(frame.index, follow=True)
         self._last_done = frame.index
         self._draw_trend()
         self.refresh()
         QTimer.singleShot(0, self._next)
+
+    def _say_own_exit(self, frame: FrameFit) -> None:
+        """Once a run: the first frame fitted at another αf than the model's (its cut follows the Yoneda band)."""
+        model = model_exit(self._start_model)
+        if (getattr(self, "_own_exit_said", False) or not frame.ok or frame.exit_angle is None or model is None
+                or abs(frame.exit_angle - model) <= EXIT_TOLERANCE_DEG):
+            return
+        self._own_exit_said = True
+        self._log(trf(OWN_EXIT, frame=frame.index + 1, exit=f"{frame.exit_angle:.4g}", model=f"{model:.4g}"))
 
     def _pause_toggled(self, paused: bool) -> None:
         self.pause_button.setText(tr("Continue") if paused else tr("Pause"))

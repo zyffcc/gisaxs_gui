@@ -1923,6 +1923,12 @@ the end of this version before you update.
   analysis' model; a frame at another angle is listed as *at another αi* with the reason, not fitted, and neither
   breaks nor feeds the chain (before, a run that switched angles was fitted with one αi and chained across them).
   Curves without an αi and models with αi 0 are fitted as before. User Manual 6.5.
+- **An In-situ series fits every frame at the exit angle of its own cut.** With **Find the cut again in every frame**
+  the horizontal cut follows a Yoneda band that moves as the film forms, and each frame's αf differs from that of the
+  model set up on one frame; fitted at the model's αf, a band that moved by 0.02° could give a radius a third too small
+  with an equally good fit. Each frame now takes the αf its fit input names (detector frames cut in Fitting too); the
+  log says so at the first frame that differs, the table gains an `alpha_f_deg` column and the record gives each
+  frame's αf. A held cut and a free αf are fitted as before. User Manual 6.5; *Physics and Methods* 11.17.
 - **Predict parameters** describes the rise at low q with two physical terms: the beam tail, with the exponent 2 of the Lorentzian wings of the resolution function, and a new **diffuse term** A_d (1 + (|q|/w)²)^−(1+H), the diffuse scattering of a rough interface (w = 1/ξ with ξ the correlation length, H the Hurst exponent). The low-q rise of a rough film is no longer taken up by a very large particle population. Model has the term too (Diffuse A, w, H), off in a new model. The proposal network was retrained for it (encoding 6). *Physics and Methods* 9.2 and 9.13.
 - **Predict parameters** runs on several threads: half the logical processors, at most 12 (`GIMAP_PREDICT_THREADS` sets another number). The results are the same as on one thread. Sizes *Gaussian, by intensity*, which have no tables, gain most: on a cut of several hundred points the network's step went from about 6 to about 1 minute per composition.
 

@@ -6,8 +6,8 @@ when the frames are listed (``recipe``): the request Analyze's Batch Export buil
 instrument profile, αi, beam centre, masks and corrections, the widths of the cuts), cut where the frame on screen is
 cut (``series_cut``, when the pin is on), summed by Analyze's Sum N, without the q map. ``cut`` (thread-safe) analyses
 the frame with ``AnalyzeViewModel.analyze`` and gives the curve and observation record Analyze writes into
-``<stem>_fit_input.dat`` (``fit_input_curve`` / ``fit_input_observation``), in memory: nothing is written beside the
-data. The recipe's ``record`` (Analyze's settings record and where the cut is pinned) goes into the series record.
+``<stem>_fit_input.dat`` (``fit_input_curve`` / ``fit_input_metadata``: with the αf of the frame's own horizontal
+cut), in memory: nothing is written beside the data. The recipe's ``record`` (Analyze's settings record and where the cut is pinned) goes into the series record.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Optional
 
-from src.gimap.features.analyze.application.export_record import fit_input_curve, fit_input_observation
+from src.gimap.features.analyze.application.export_record import fit_input_curve, fit_input_metadata
 from src.gimap.features.analyze.application.models import AnalysisRequest
 from src.gimap.features.analyze.application.settings_file import settings_record
 from src.gimap.features.analyze.infrastructure.adapters.frames import DetectorIoFrameSource
@@ -114,7 +114,7 @@ class SeriesFrames:
         if curve is None:
             raise ValueError(NOTHING_TO_FIT)
         return dict(q=curve.x, intensity=curve.intensity, sigma=curve.sigma, pixels=curve.pixels,
-                    observation=fit_input_observation(analysis, recipe.halves))
+                    observation=fit_input_metadata(analysis, {}, recipe.halves)["observation"])
 
 
 __all__ = ["FrameRecipe", "NOTHING_TO_FIT", "NOT_OPEN", "NOT_SET_UP", "SeriesFrames"]

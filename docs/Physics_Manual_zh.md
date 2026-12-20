@@ -4546,7 +4546,15 @@ k = min(15, max(3, ⌊n/5⌋)),   m_j = median(row_j … row_{j+k−1}),
 两种做法：在每一帧里重新找切线以跟随 Yoneda 带，或者保持切线以在每一帧比较同一个出射角。只是移动时作为提示说出来，因为对生长中的
 薄膜这就是物理本身。热图导出文件的 `#` 行记下 Δrow、Δαf、m_{j*} 和 m_0 的帧，以及落在切线外的帧。
 
-实现：`src/gimap/features/analyze/application/series_drift.py`
+**拟合移动的带。** 每个拟合输入写明其水平切线的出射角（`alpha_f_deg`，14.3 节）。模型有掠入射几何（αi 和 αf 都已设置）且 αf
+固定时，拟合 ▸ 原位序列让每帧都在它自己切线的 αf 处拟合，取代模型的单一 αf（设置单条分析的那一帧的值）；αf 自由时由拟合求出，
+相差 10⁻⁴° 以内的两个出射角视为相同。整个序列保持同一条切线时，每帧的 αf 相同，拟合不变。只有出射角随帧改变：模型的衬底（它的反射构成四条路径）保持不变。在临界角附近，切线的 αf 通过菲涅耳
+系数及 q_z = k(sin αf ± sin αi) 决定四条散射路径的 DWBA 权重：Si 上 R = 5.8 nm 的球，λ = 0.1 nm、αi = 0.4°，αf = 0.22° 处的
+切线若按 αf = 0.18° 拟合，得到 R ≈ 3.6 nm，χ²ᵣ ≈ 1；按它自己的 αf 拟合，R 在噪声范围内。各帧在不止一个出射角处拟合、
+或在与模型不同的出射角处拟合时，序列结果表多一列 `alpha_f_deg`，记录中给出每帧的 αf。
+
+实现：`src/gimap/features/analyze/application/series_drift.py`；
+`src/gimap/features/fitting/application/series_incidence.py`（`at_frame_exit`）
 
 ### 11.18 文件名中的物理量作为帧轴
 
@@ -5447,7 +5455,8 @@ NXcanSAS：`src/gimap/shared/nxcansas.py`、`src/gimap/features/analyze/applicat
 
 - 曲线 CSV `<stem>_<curve>.csv`：标题行 `# GIMaP Analyze export (q in 1/A, angles in deg)`，然后是 `# source:`（原样的路径）、`# frame:`、帧被求和时的 `# sum of …`、从多个文件读取该帧时的 `# files:`、14.10 节的记录行（`# GIMaP v… (Analyze); settings and decisions in <stem>_analysis.json`，每个输入文件一行 `# input: <文件> sha256 <摘要>`，`# geometry:`）、`# curve:` 和 `# region:`（JSON）。拟合输入、q 图和展开图带同样的记录行。
 - 拟合输入 `<stem>_fit_input.dat`（q 以 Å⁻¹ 计，拟合工作区读取的曲线）：标题 `# GIMaP Analyze fit input (q in 1/A)`，来源、帧和曲线行，`# observation:`（JSON）和 `# columns:`。observation 说明这些点是怎样测量的：`source`（GISAXS 为 `native_detector_columns`，GIWAXS 和透射为 `radial_bins`）、径向曲线的 `measurement`（`giwaxs` 或 `transmission`）、`file_format`、`intensity_unit`（默认为 `counts_per_pixel`，绝对强度用 cm⁻¹）、`counting_model_valid`（σ 能否取自泊松统计：6.4 节意义下的光子计数、没有 GIWAXS 强度校正也没有参考峰归一化时为 true）、`threshold_enabled`（设置了数值范围）、`gap_guard_px`、`summed_frames`，对 GISAXS 还有选定时拟合应取的那一半或两半，以及 `alpha_i_deg`（计算这条切线的 q 所用的 αi；拟合的原位序列只拟合与模型 αi 相同的帧）、`wavelength_nm`、
-`cut` = `horizontal` 和 `alpha_f_deg`（条带中心行在光束中心列上的出射角；拟合把 αi、αf 和 λ 作为模型的切线几何），`background_subtracted`（减去了背景帧；拟合因此在不带光束尾项的情况下开始，9.6 节），对多帧源中的一帧还有 `frame_index`（从 0 计数）和 `frame_count`。文件先以临时名称写出，完成后再改名。
+`cut` = `horizontal` 和 `alpha_f_deg`（条带中心行在光束中心列上的出射角；拟合把 αi、αf 和 λ 作为模型的切线几何，原位序列让每帧都在它自己的 αf 处
+拟合，11.17 节），`background_subtracted`（减去了背景帧；拟合因此在不带光束尾项的情况下开始，9.6 节），对多帧源中的一帧还有 `frame_index`（从 0 计数）和 `frame_count`。文件先以临时名称写出，完成后再改名。
 - q 图和展开图 CSV：一行标题说明格子里是什么（每个格子的平均强度，空白 = 没有像素），来源和帧行，以及一行写明行轴和列轴。
 
 一个用编造文件名的示例：
