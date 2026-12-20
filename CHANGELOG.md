@@ -965,6 +965,18 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Lattice ▸ Refine from the Frame: d₁, s and αc of an ordered film with their errors.** With the drawn spots near
+  the bright ones, the Lattice window fits the first spacing d₁, the shrinkage normal to the substrate s and, if
+  ticked, the film's αc to the positions of the spots on the frame (lying cylinders, BCC, FCC). It gives each value
+  with its error from the scatter of the spot positions, the spacing normal to the substrate with its error and how
+  much smaller it is than in the plane, how much s changes for 0.01° of αi and of a fixed αc, the T and R spots it
+  rests on and their RMS distance in pixels, and draws the maxima used; **Apply** puts the values in the fields and
+  moves the drawn spots, **Undo** takes them back. A start up to about 10 % off is found by a search first. It uses only the channels the frame shows (R fades where the
+  substrate reflects little), and says when α_c stays fixed and how much s depends on it. A structure the spots do
+  not follow, a start too far off, a row of neighbouring spots taken for the drawn ones, or a left–right offset from
+  the beam centre or the sample roll fits nothing and says what to check; lying cylinders on a BCC (110) film point
+  to BCC (110). The export records the refinement (`refined_from_frame`). *User Manual* 5.10, *Physics and Methods*
+  8.9.
 - **Phases ▸ Add Common Phase: twelve phases often met in thin films, each with its reference.** Under *Substrates
   and electrodes*: Si, Au, Ag, In₂O₃ (ITO), SnO₂ (FTO), TiO₂ (anatase) and ZnO (wurtzite); under *Perovskites and
   precursors*: PbI₂, MAPbI₃ (tetragonal), α-FAPbI₃ (cubic), δ-FAPbI₃ (hexagonal) and CsPbBr₃ (orthorhombic). Each is a

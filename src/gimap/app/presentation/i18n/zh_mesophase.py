@@ -106,6 +106,106 @@ MESOPHASE_ZH = {
     "R: scattered from the wave the substrate reflected": "R：由衬底反射的波散射",
     "{tip}; {gap} Å⁻¹ inside the missing wedge, seen through the width of the spot":
         "{tip}；位于缺失楔内 {gap} Å⁻¹，靠衍射点的宽度可见",
+    # Analyze ▸ Lattice ▸ Refine from the Frame (application/lattice_refine.py, lattice_dialog.py).
+    "Refine from the Frame": "从帧精修",
+    "Find the spots drawn on the frame and fit d₁ and s (and αc, if ticked) to their positions; start with the drawn "
+    "spots near the bright ones (d₁ and s within about 10 %)":
+        "在帧上找到画出的衍射点，用它们的位置拟合 d₁ 和 s（勾选时还有 αc）；先让画出的衍射点靠近亮点（d₁ 和 s 相差约 10 % 以内）",
+    "Also fit αc": "同时拟合 αc",
+    "αc moves the spots up as a smaller s does; it is fitted only when T and R spots of two rows or more are found, and "
+    "kept when the two cannot be told apart":
+        "αc 和较小的 s 一样会把衍射点往上移；只有找到两行以上的 T 和 R 衍射点时才拟合它，两者分不开时保持不变",
+    "Put the refined values in the fields above": "把精修得到的值填进上面的输入框",
+    "Put back the values from before Apply": "恢复应用之前的值",
+    "Looking for the spots drawn on the frame…": "正在帧上寻找画出的衍射点……",
+    "Undo": "撤销",
+    "{values}.": "{values}。",
+    "s = {scale}: the spacing normal to the substrate is {normal} nm, {change} % {way} than in the plane":
+        "s = {scale}：垂直于衬底的间距是 {normal} nm，比面内{way} {change} %",
+    "s changes by {change} for +0.01° of αi": "αi 每增加 0.01°，s 变化 {change}",
+    "αc of the film {critical}° kept: s changes by {change} for +0.01° of αc and by {incidence} for +0.01° of αi":
+        "薄膜的 αc 保持 {critical}°：αc 每增加 0.01°，s 变化 {change}；αi 每增加 0.01°，s 变化 {incidence}",
+    "smaller": "小",
+    "larger": "大",
+    "a = {a} nm, the {length} in the plane": "a = {a} nm，即面内的{length}",
+    "typed in this window": "在此窗口中输入",
+    "Apply puts these values in the fields and moves the drawn spots.": "“应用”把这些值填进输入框，并移动画出的衍射点。",
+    "Applied: the fields and the drawn spots hold these values.": "已应用：输入框和画出的衍射点都已是这些值。",
+    "These spots can fix αc as well: tick Also fit αc and refine again.":
+        "这些衍射点也能确定 αc：勾选“同时拟合 αc”，再精修一次。",
+    "αc of the film = {critical}°": "薄膜的 αc = {critical}°",
+    "αc of the film {critical}° kept: s changes by {change} for +0.01° of αc":
+        "薄膜的 αc 保持 {critical}°：αc 每增加 0.01°，s 变化 {change}",
+    "From {used} of the {drawn} spots drawn off the specular rod ({t} T, {r} R), RMS {rms} px ({share} % of the "
+    "distance between neighbouring spots).":
+        "来自镜面反射杆以外画出的 {drawn} 个衍射点中的 {used} 个（{t} 个 T，{r} 个 R），RMS {rms} px（相邻衍射点距离的 {share} %）。",
+    "From {used} of the {drawn} spots drawn off the specular rod ({t} T, {r} R; {out} left out, far from the fit), RMS "
+    "{rms} px ({share} % of the distance between neighbouring spots).":
+        "来自镜面反射杆以外画出的 {drawn} 个衍射点中的 {used} 个（{t} 个 T，{r} 个 R；{out} 个离拟合太远，已舍去），"
+        "RMS {rms} px（相邻衍射点距离的 {share} %）。",
+    "higher": "高",
+    "lower": "低",
+    "{label} {channel}: maximum used by Refine from the Frame": "{label} {channel}：从帧精修用到的极大值",
+    "Refine from the Frame needs spots: for standing lamellae and standing cylinders take d₁ from q* in Results, for "
+    "lamellae parallel to the substrate from the peaks of the vertical cut.":
+        "从帧精修需要衍射点：垂直立于衬底的层状结构和柱，请从结果中的 q* 得到 d₁；平行于衬底的层状结构，请从垂直切线的峰得到。",
+    "Found {found} of the {drawn} spots drawn, {needed} needed: move the drawn spots onto the bright ones with d₁ and "
+    "s first, then refine again.":
+        "画出的 {drawn} 个衍射点中只找到 {found} 个，至少需要 {needed} 个：先用 d₁ 和 s 把画出的衍射点移到亮点上，再精修。",
+    "The fit did not settle ({names} at the edge of the range or not fixed by these spots): bring the drawn spots "
+    "nearer with d₁ and s, then refine again.":
+        "拟合没有收敛（{names} 停在范围的边上，或这些衍射点确定不了它）：请用 d₁ 和 s 把画出的衍射点移近，再精修。",
+    "αc kept at {critical}°: its fit ran to the edge of 0–αi or is not fixed by these spots.":
+        "αc 保持 {critical}°：它的拟合跑到了 0–αi 的边上，或这些衍射点确定不了它。",
+    "Of the lowest spots drawn ({labels}) fewer than half are on maxima of the frame: check the structure, d₁ and s, "
+    "or αi in Geometry.":
+        "画出的最低阶衍射点（{labels}）中不到一半落在帧的极大值上：请检查结构、d₁ 和 s，或“几何”中的 αi。",
+    "The spots found lie {rms} px from the fitted lattice on average, {share} % of the spacing between spots: the film "
+    "may have another structure, a spacing far from the one set, or another αc (tick Also fit αc).":
+        "找到的衍射点平均离拟合的晶格 {rms} px，是衍射点间距的 {share} %：薄膜可能是另一种结构，间距与所设的相差很远，"
+        "或 αc 不同（勾选“同时拟合 αc”）。",
+    "At least as many spots of the frame lie away from the spots drawn ({count}, one at x = {x}, y = {y} px) as on "
+    "them ({used}): the film has another structure, or the spacing is far from the one set.":
+        "帧上离画出的衍射点很远的衍射点（{count} 个，其中一个在 x = {x}、y = {y} px）不少于落在上面的（{used} 个）："
+        "薄膜是另一种结构，或间距与所设的相差很远。",
+    "At least as many spots of the frame lie away from the spots drawn ({count}, one at x = {x}, y = {y} px) as on "
+    "them ({used}): BCC (110) gives every spot of lying cylinders and more; try it.":
+        "帧上离画出的衍射点很远的衍射点（{count} 个，其中一个在 x = {x}、y = {y} px）不少于落在上面的（{used} 个）："
+        "BCC (110) 给出平躺的柱的全部衍射点，而且更多；请试试它。",
+    "The spots on the left of the beam lie {offset} px {way} than their partners on the right, so no lattice fits both "
+    "sides: check the beam centre and the sample roll in Geometry, then refine again.":
+        "光束左边的衍射点比右边对应的衍射点{way} {offset} px，没有一个晶格能同时拟合两边：请检查“几何”中的光束中心和样品滚转，再精修。",
+    "No T spots stand out on the frame: only R spots were used.": "帧上没有显出 T 衍射点：只用了 R 衍射点。",
+    "No R spots stand out on the frame (the substrate reflects little at this αi): only T spots were used.":
+        "帧上没有显出 R 衍射点（在这个 αi 下衬底反射很少）：只用了 T 衍射点。",
+    "The T spots fall on or next to R spots on this frame: only R spots were used.":
+        "这一帧上 T 衍射点落在 R 衍射点上或紧挨着：只用了 R 衍射点。",
+    "The R spots fall on or next to T spots on this frame: only T spots were used.":
+        "这一帧上 R 衍射点落在 T 衍射点上或紧挨着：只用了 T 衍射点。",
+    "The spots of the row of {label} lie {offset} px {way} than the fit puts them: either neighbouring spots were "
+    "taken for them (bring the drawn spots nearer with d₁ and s), or the film's αc is off (set it, or tick Also fit "
+    "αc); then refine again.":
+        "{label} 所在那一行的衍射点比拟合给出的位置{way} {offset} px：要么相邻的衍射点被当成了它们（请用 d₁ 和 s 把画出的"
+        "衍射点移近），要么薄膜的 αc 不对（请设置它，或勾选“同时拟合 αc”）；然后再精修。",
+    "s kept at {scale}: the spots found lie in fewer than two rows.": "s 保持 {scale}：找到的衍射点不到两行。",
+    "αc kept at {critical}°: it moves the spots as s does (correlation {correlation}).":
+        "αc 保持 {critical}°：它和 s 对衍射点的移动一样（相关系数 {correlation}）。",
+    "αc kept at {critical}°: fitting it needs T spots of two rows and three R spots at least.":
+        "αc 保持 {critical}°：拟合它至少需要两行 T 衍射点和三个 R 衍射点。",
+    "The spots on the left of the beam lie {offset} px {way} than their partners on the right: check the beam centre "
+    "and the sample roll in Geometry.":
+        "光束左边的衍射点比右边对应的衍射点{way} {offset} px：请检查“几何”中的光束中心和样品滚转。",
+    "± from the scatter of the spot positions only: distance, wavelength, αi and a fixed αc are taken as exact. d₁ "
+    "grows with the distance and the wavelength (1 % in either, about 1 % in d₁); s hardly changes with them.":
+        "± 只来自衍射点位置的离散：距离、波长、αi 和固定的 αc 都当作精确值。d₁ 随距离和波长增大（任一个变 1 %，d₁ 约变 "
+        "1 %）；s 几乎不随它们变。",
+    "{count} spots of the frame lie away from every spot drawn (one at x = {x}, y = {y} px): a structure with more "
+    "spots, a second one, or another αc of the film (which moves R more than T) may explain them.":
+        "帧上有 {count} 个衍射点离画出的每个衍射点都很远（其中一个在 x = {x}、y = {y} px）：衍射点更多的结构、第二种结构，"
+        "或薄膜的另一个 αc（它移动 R 比移动 T 多）可能解释它们。",
+    "{count} spots of the frame lie away from every spot drawn (one at x = {x}, y = {y} px): BCC (110) gives every spot "
+    "of lying cylinders and more; try it.":
+        "帧上有 {count} 个衍射点离画出的每个衍射点都很远（其中一个在 x = {x}、y = {y} px）：BCC (110) 给出平躺的柱的全部衍射点，而且更多；请试试它。",
 }
 
 __all__ = ["MESOPHASE_ZH"]

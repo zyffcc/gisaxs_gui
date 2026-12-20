@@ -15,13 +15,21 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.geometry.q_inverse import q_of_positions
 
 from ...application import GISAXS
-from ...application.lattice_overlay import LatticeOverlay, LatticeSetup, cut_marks, cut_spans, lattice_overlay
+from ...application.lattice_overlay import (NO_GEOMETRY, LatticeOverlay, LatticeSetup, cut_marks, cut_spans,
+                                             lattice_overlay)
+from ...application.lattice_refine import LatticeFit, refine_lattice
 from ...domain.crystal import REFLECTED, TRANSMITTED
 from ...domain.mesophase_lattice import BY_KEY, ROD
 from ..reflection_layer import ReflectionLayer, Spots
 from ..views.lattice_view import make_lattice_button
 
 LATTICE_COLOR = "#ff5fd2"
+FOUND_COLOR = "#38e8ff"
+"""The maxima Refine from the Frame used."""
+FOUND_SIZE = 5.0
+FOUND_TIP = "{label} {channel}: maximum used by Refine from the Frame"
+SAME = (0.0005, 0.00005, 0.0005)
+"""d₁ (nm), s and αc (°) closer than these are the refined values: the record then carries the refinement."""
 SPOT_SIZE = 9.0
 LEGEND = "{structure}, d₁ = {d} nm"
 SPOT_TIP = "{label}  q∥ = {q_parallel} Å⁻¹, qz = {qz} Å⁻¹ ({channel})"
@@ -84,6 +92,38 @@ class LatticeMixin:
     def _lattice_analysis_shown(self, analysis) -> None:
         gisaxs = analysis is not None and analysis.kind == GISAXS
         self.lattice_button.setVisible(gisaxs or self.lattice_button.isChecked())
+        fit = self._lattice_dialog.fit if self._lattice_dialog is not None else None
+        frame = getattr(self, "_lattice_fit_frame", None)
+        if fit is not None and (analysis is None or frame is None or frame[0] is not analysis.data
+                                or frame[1] != analysis.geometry):
+            self.tasks.cancel("lattice-refine")
+            self._lattice_dialog.clear_fit()  # (the maxima found are those of another frame)
+
+    def _lattice_refine(self, fit_critical: bool) -> None:
+        """Refine from the Frame, in the background: the spots of the window's structure on the frame shown."""
+        dialog, analysis = self._lattice_dialog, self.view_model.state.analysis
+        if dialog is None:
+            return
+        if analysis is None or analysis.reduction is None or analysis.kind != GISAXS or analysis.geometry is None:
+            dialog.show_fit(LatticeFit(dialog.setup(), dialog.setup(), reason=NO_GEOMETRY, values={}))
+            return
+        setup, geometry, map_range = dialog.setup(), analysis.geometry, _map_range(analysis)
+        data, valid = analysis.data, analysis.valid
+
+        def work():
+            return refine_lattice(setup, geometry, map_range, data, valid, fit_critical=fit_critical)
+
+        def done(fit):
+            if self._lattice_dialog is dialog and self.view_model.state.analysis is analysis:
+                self._lattice_fit_frame = (analysis.data, analysis.geometry)
+                dialog.show_fit(fit)
+                self._sync_lattice()
+
+        def failed(message, _trace):
+            if self._lattice_dialog is dialog:
+                dialog.show_fit(LatticeFit(setup, setup, reason=message, values={}))
+
+        self.tasks.submit("lattice-refine", work, on_done=done, on_error=failed)
 
     # -- the window ------------------------------------------------------------------------
 
@@ -94,6 +134,7 @@ class LatticeMixin:
 
             self._lattice_dialog = LatticeDialog(self, self.lattice_setup)
             self._lattice_dialog.changed.connect(self._lattice_changed)
+            self._lattice_dialog.refineRequested.connect(self._lattice_refine)
             self._lattice_dialog.finished.connect(self._lattice_closed)
         dialog = self._lattice_dialog
         dialog.show()
@@ -157,7 +198,7 @@ class LatticeMixin:
         overlay = self.lattice_overlay_now()
         dialog.show_overlay(overlay)
         drawn = overlay is not None and not overlay.reason and dialog.shown
-        self.view_model.lattice_notes = {"lattice_overlay": overlay.record()} if drawn else {}
+        self.view_model.lattice_notes = {"lattice_overlay": self._lattice_record(overlay)} if drawn else {}
         if not drawn:
             self._clear_lattice()
             return
@@ -175,6 +216,38 @@ class LatticeMixin:
         top, bottom = cut_marks(overlay, *cut_spans(analysis))
         for layer, marks in zip(self._lattice_cuts, (top, bottom)):
             layer.draw([], lines=[(LATTICE_COLOR, x, text) for x, text in marks])
+
+    def _lattice_record(self, overlay: LatticeOverlay) -> dict:
+        """The overlay's record, with the refinement when the fields hold its values."""
+        record = overlay.record()
+        fit = self._lattice_dialog.fit if self._lattice_dialog is not None else None
+        if fit is not None and fit.fitted:
+            setup, refined = overlay.setup, fit.setup
+            if all(abs(a - b) <= tolerance for a, b, tolerance in zip(
+                    (setup.d1_nm, setup.vertical_scale, setup.critical_angle_deg),
+                    (refined.d1_nm, refined.vertical_scale, refined.critical_angle_deg), SAME)):
+                record["refined_from_frame"] = fit.record()
+        return record
+
+    def _found_spots(self, detector: bool, inside) -> Optional[Spots]:
+        """The maxima the last refinement used, on this frame."""
+        fit = self._lattice_dialog.fit if self._lattice_dialog is not None else None
+        if fit is None or not fit.spots:
+            return None
+        analysis = self.view_model.state.analysis
+        found = Spots(FOUND_COLOR)
+        x = np.array([spot.x_px for spot in fit.spots])
+        y = np.array([spot.y_px for spot in fit.spots])
+        if not detector:
+            x, y = q_of_positions(analysis.geometry, x, y)
+        for spot, xi, yi in zip(fit.spots, x, y):
+            if math.isfinite(xi) and math.isfinite(yi) and inside(xi, yi):
+                found.x.append(float(xi))
+                found.y.append(float(yi))
+                found.sizes.append(FOUND_SIZE)
+                found.hollow.append(True)
+                found.tips.append(trf(FOUND_TIP, label=spot.label, channel=spot.channel))
+        return found
 
     def _draw_lattice_image(self, overlay: LatticeOverlay, *, detector: bool, extent) -> None:
         """Spots, rods and sheets inside ``extent`` (``((x0, x1), (y0, y1))`` of the view). A reflection is labelled
@@ -227,7 +300,9 @@ class LatticeMixin:
         texts = [(x, y, text, LATTICE_COLOR) for x, y, text in [*rods.values(), *ends]]
         setup = overlay.setup
         legend = [(trf(LEGEND, structure=tr(BY_KEY[setup.structure].short), d=f"{setup.d1_nm:g}"), LATTICE_COLOR)]
-        self._lattice_image.draw([spots], arcs=arcs, legend=legend, texts=texts)
+        found = self._found_spots(detector, inside)
+        self._lattice_image.draw([spots, found] if found is not None else [spots], arcs=arcs, legend=legend,
+                                 texts=texts)
 
     def _lattice_char_width(self, extent_width: float) -> float:
         """A label character's width in the view's x units, from the view's current scale (else from the extent)."""

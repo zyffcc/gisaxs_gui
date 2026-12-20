@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QPushButton,
     QTableWidget,
     QToolButton,
     QVBoxLayout,
@@ -55,7 +56,7 @@ class LatticeView:
     def setup_ui(self, dialog) -> None:
         dialog.setObjectName("analyzeLatticeWindow")
         dialog.setWindowTitle("Lattice of an Ordered Film")
-        dialog.resize(640, 560)
+        dialog.resize(660, 620)
         layout = QVBoxLayout(dialog)
         form = QFormLayout()
         self.structure_combo = QComboBox(dialog)
@@ -63,7 +64,7 @@ class LatticeView:
             self.structure_combo.addItem(structure.name, structure.key)
         form.addRow("Structure", self.structure_combo)
         spacing = QHBoxLayout()
-        self.spacing_spin = _spin(dialog, 1.0, 1000.0, 20.0, 2, " nm")
+        self.spacing_spin = _spin(dialog, 1.0, 1000.0, 20.0, 3, " nm")
         self.spacing_spin.setToolTip("d₁ of the first reflection: the lamellar period, d₁₀ of the cylinders, d₁₁₀ of "
                                      "BCC or d₁₁₁ of FCC (2π/q₁)")
         self.length_label = QLabel(dialog)
@@ -71,7 +72,7 @@ class LatticeView:
         spacing.addWidget(self.spacing_spin)
         spacing.addWidget(self.length_label, 1)
         form.addRow("First spacing d₁", spacing)
-        self.scale_spin = _spin(dialog, 0.3, 2.0, 1.0, 3, "")
+        self.scale_spin = _spin(dialog, 0.3, 2.0, 1.0, 4, "")
         self.scale_spin.setSingleStep(0.01)
         self.scale_spin.setToolTip("The lattice's spacing normal to the substrate divided by its spacing in the plane: "
                                    "below 1 for a film that shrank on drying or calcination. d₁ is the spacing before "
@@ -100,6 +101,30 @@ class LatticeView:
         self.show_check.setChecked(True)
         form.addRow(self.show_check)
         layout.addLayout(form)
+        refine = QHBoxLayout()
+        self.refine_button = QPushButton("Refine from the Frame", dialog)
+        self.refine_button.setObjectName("analyzeLatticeRefine")
+        self.refine_button.setToolTip("Find the spots drawn on the frame and fit d₁ and s (and αc, if ticked) to their "
+                                      "positions; start with the drawn spots near the bright ones")
+        self.critical_fit_check = QCheckBox("Also fit αc", dialog)
+        self.critical_fit_check.setToolTip("αc moves the spots up as a smaller s does; it is fitted only when T and R "
+                                           "spots of two rows or more are found, and kept when the two cannot be told "
+                                           "apart")
+        self.apply_fit_button = QPushButton("Apply", dialog)
+        self.apply_fit_button.setToolTip("Put the refined values in the fields above")
+        self.undo_fit_button = QPushButton("Undo", dialog)
+        self.undo_fit_button.setToolTip("Put back the values from before Apply")
+        refine.addWidget(self.refine_button)
+        refine.addWidget(self.critical_fit_check)
+        refine.addStretch(1)
+        refine.addWidget(self.apply_fit_button)
+        refine.addWidget(self.undo_fit_button)
+        layout.addLayout(refine)
+        self.fit_label = QLabel(dialog)
+        self.fit_label.setObjectName("analyzeLatticeFit")
+        self.fit_label.setWordWrap(True)
+        self.fit_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        layout.addWidget(self.fit_label)
         self.note_label = QLabel(dialog)
         self.note_label.setObjectName("analyzeLatticeNote")
         self.note_label.setWordWrap(True)

@@ -3715,7 +3715,8 @@ superlattices), so you can see which structure and spacing your spots fit.
    (10) parallel to the substrate or standing on it, or spheres in a BCC lattice with (110) or an FCC lattice with
    (111) parallel to the substrate.
 2. Type the **First spacing d₁** in nm: the lamellar period, d₁₀ of the cylinders, d₁₁₀ (BCC) or d₁₁₁ (FCC), that is
-   2π/q of the first reflection. The lattice length that follows is shown next to it. For standing lamellae and
+   2π/q of the first reflection, in the plane of the film when it shrank (step 3). The lattice length that follows is
+   shown next to it. For standing lamellae and
    standing cylinders, the in-plane length 2π/q* of Results (section 5.4) is d₁.
 3. **Spacing normal ÷ in plane** (lying cylinders, BCC, FCC): below 1 for a film that shrank normal to the substrate
    on drying or calcination; the spots move up. d₁ is then the spacing before it shrank; the spacing normal to the
@@ -3725,6 +3726,20 @@ superlattices), so you can see which structure and spacing your spots fit.
 5. **T** and **R**: each spot and Bragg sheet appears twice, T (filled) scattered from the incident wave and R
    (hollow) scattered from the wave the substrate reflected, higher in qz. Untick one to see the other alone. Rods
    (standing lamellae and cylinders) have no T and R.
+6. **Refine from the Frame** (lying cylinders, BCC, FCC): with the drawn spots near the bright ones (d₁ and s within
+   about 10 %), press it to fit d₁ and s to the positions of the spots on the frame; tick **Also fit αc** to fit the
+   film's αc too, which needs T and R spots (the line says when the spots found allow it). The line below gives d₁
+   and s with their errors, the spacing normal to the substrate with its error and how much smaller (or larger) it is
+   than in the plane, the spots the fit rests on (T and R, off the specular rod, where the specular beam lies) and
+   their RMS distance from the fit in pixels. The errors come from the scatter of the spot positions only; the line
+   says how much s changes for +0.01° of αi and of a fixed αc, and d₁ grows with the sample–detector distance and
+   the wavelength (1 % in either, about 1 % in d₁). The maxima used are drawn as small cyan rings. **Apply** puts
+   the values in the fields and moves the drawn spots; **Undo** puts back the previous ones until a field is changed
+   by hand. When the spots do not follow the structure (another structure, a start too far off, a wrong αc, an
+   offset beam centre or sample roll) nothing is fitted and the line says what to check. Lying cylinders fit a part
+   of the spots of a BCC (110) film; the line then says that as many spots or more lie away from the drawn ones and
+   suggests BCC (110). Rods and sheets are not refined: their d₁ comes from q* in Results or from the peaks of the
+   vertical cut.
 
 The reflections are drawn on the detector image and on the q map with their indices: spots, Bragg rods (lines along
 qz) and Bragg sheets (lines across). Each reflection is labelled once; where labels would overlap on a row, one is left
@@ -3739,12 +3754,13 @@ reflections drawn.
 
 The marks stay while **Show on the image and the cuts** is ticked, also after the window is closed; the legend on the
 image names the structure and d₁. While they are shown, an export records the structure, d₁, the lattice length, the
-channels and αc in `<stem>_analysis.json` (`lattice_overlay`). The window gives positions only: the intensities
-depend on the shape of the domains and are not computed, so a reflection can be missing where the form factor has a
-minimum. The window does not index the spots for you and does not refine d₁. The formulas are in
+channels and αc in `<stem>_analysis.json` (`lattice_overlay`), and after **Apply** the refinement with its errors
+and spots (`refined_from_frame`). The window gives positions only: the intensities depend on the shape of the
+domains and are not computed, so a reflection can be missing where the form factor has a minimum. The window does not
+choose the structure for you. The formulas and the refinement are in
 [Physics and Methods 8.9](Physics_Manual.md#89-lattice-of-an-ordered-film).
 
-![A synthetic BCC film, (110) parallel to the substrate, d₁ = 15 nm, αc = 0.16°: T spots filled, R hollow, and their marks on the cuts](manual_images/en/07g_lattice.png)
+![A synthetic BCC film, (110) parallel to the substrate, d₁ = 15 nm, s = 0.90, αc = 0.16°, after Refine from the Frame and Apply: T spots filled, R hollow, the maxima used as small cyan rings, and the marks on the cuts](manual_images/en/07g_lattice.png)
 
 ## 6. Fitting
 

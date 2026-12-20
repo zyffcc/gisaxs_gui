@@ -3615,12 +3615,70 @@ k_z,i = 0.040202 Å⁻¹, and the first order at q_z = 0.041888 Å⁻¹ appears 
 (α_f = 0.1607°) in T and at 0.127809 Å⁻¹ (α_f = 0.7655°) in R. Without refraction (α_c = 0) its T lies below the
 horizon, since q_z < k sin α_i.
 
+**Refine from the Frame** fits d₁, s and, when asked, α_c of the film to the positions of the spots on the frame
+(lying cylinders, BCC, FCC). A spot's position follows from the start values by scaling, q_∥ ∝ 1/d₁ and the film's
+q_z ∝ 1/(s d₁), then refraction and its channel as above.
+
+1. *Search.* q_∥ and q_z together, and q_z alone, are scaled by up to ±15 % of the start in steps of 0.25 %. Each step
+   scores the mean of log(1 + c) at its T spots plus that at its R spots, at most the T one, where c is the frame
+   smoothed over 2 pixels minus its mean over 17 × 17 pixels, in units of the pixel-to-pixel noise. Capping R at T
+   keeps the R spots of one spacing from standing in for the T spots of another: a step scores only where its T spots
+   lie on spots of the frame (above the critical angle |r_i| < |t_i|, so an R spot is seldom the brighter). A best
+   step on the edge of the range is not taken.
+2. *Channels.* A channel is used when log(1 + c) at its lowest spots (the twelve lowest reflections, 4 pixels or
+   more from a spot of the other channel) averages 0.8 or more and at least 0.3 of the other channel's; noise alone
+   gives about 0.3. R fades where the substrate reflects little (α_i well above its α_c); where the R spots fall on T
+   spots they cannot be judged and T alone is used. The window says which.
+3. *Matching.* Each spot drawn is looked for within 0.4 × the distance to the nearest other spot drawn, T or R (at
+   most 25 pixels; not at all below 2), in the first round among the six lowest reflections only. A maximum of the
+   frame smoothed over one pixel counts when it lies inside that circle, stands 5 noise levels above the ring around
+   it and 3 above the frame on its left and right at its height, which a band along q_y (the Yoneda band, a Bragg
+   sheet) does not; for photon counts the noise at the maximum is at least √N of its N counts. Its position is the
+   centroid of the 5 × 5 pixels around it above the higher of the ring and the edge of those pixels, so that a
+   sloping background does not pull it. Two spots on one maximum are both left out. Spots on the specular rod
+   (q_∥ = 0), where the specular beam and its fringes lie, are not used; spots with q_z = 0 in the film (T on the
+   Yoneda band, drawn out along it) give their side position only.
+4. *Fit.* Least squares in pixels; a spot farther from the fit than 4 robust standard deviations of the residuals
+   (and 1 pixel) is left out and the fit repeated, and the spots are matched again around the new positions until
+   the same ones are found; what the spots left can fix (s needs two rows) is decided again after each cut. α_c is
+   fitted only from T spots of two rows and three R spots, between 0 and 0.99 α_i (at α_i ≤ α_c T and R coincide),
+   and kept when its correlation with s exceeds 0.95 or its fit ends on the edge of that range; when the spots found
+   could fix it and it was not asked for, the window says so. The errors are √(χ²_r (JᵀJ)⁻¹) of the positions:
+   distance, wavelength, α_i and a fixed α_c count as exact. The spacing normal to the substrate s·d₁ has the error
+   √((s σ_d)² + (d₁ σ_s)² + 2 s d₁ cov(d₁, s)). The window gives the change of s for +0.01° of α_i (the fit repeated
+   at α_i + 0.01°) and, with α_c fixed, for +0.01° of α_c. d₁ scales with the sample–detector distance and the
+   wavelength (q ∝ sin 2θ / λ with the angle ∝ pixels / distance at small angles); s, a ratio of two such lengths,
+   to first order does not.
+5. *Checks.* Nothing is fitted when the solver does not converge or a parameter ends on the edge of its range or
+   without a finite error; when fewer than three spots are found; when fewer than half of
+   the six lowest reflections drawn are; when the RMS residual exceeds 15 % of the median distance between
+   neighbouring spots; when the spots of one row (one film q_z and channel, three or more) lie off by more than
+   1 pixel and 8 standard errors of their mean, the mark of neighbouring spots taken for them or of a wrong α_c,
+   which shifts the lowest rows most; or when as many maxima of the frame or more lie away from every spot drawn as
+   on them
+   (within the area of the spots drawn: the window lists the lowest reflections only; farther than 0.4 spacing from
+   a spot drawn, outside
+   0.3 q₁ of q_y = 0, as strong as the weakest quarter of the spots used, T and R of the channels seen). Lying
+   cylinders with (10) parallel to the substrate have the spots of BCC (110) with d₁₀ = d₁₁₀ and lack others, such
+   as 1-10 at q_∥ = q₁, q_z = 0; for them the window names BCC (110). From 3 such maxima and 10 % of the spots
+   used, the fit is given with a note. Spots left of the beam lying more than 2 pixels higher or lower on average
+   than their partners on the right point to the beam centre or the sample roll: a note, or the reason when the fit
+   is poor.
+
+Tested on invented frames (Poisson noise, T and R, a Yoneda band): BCC (110) with d₁ = 15 nm and s = 0.85 refined
+from starts 5 % off in d₁ and 8 % in s gives both back within three errors (about ± 0.004 nm and ± 0.0004 from some
+40 spots); α_c, fitted from 0.14°, comes back as 0.160°; FCC (111) refined as BCC or as lying cylinders, and lying
+cylinders on a BCC film, are refused.
+
 While the lattice is drawn, an export records it in `<stem>_analysis.json` under `lattice_overlay`: the structure,
-d₁, the lattice length, s, the channels, α_c and where it came from, α_i, and `positions_only: true`. Not done:
-intensities, automatic indexing, other structures (gyroid, HCP), a refinement of d₁ against the peaks.
+d₁, the lattice length, s, the channels, α_c and where it came from, α_i, and `positions_only: true`; while the fields
+hold refined values, also `refined_from_frame`: d₁, s and α_c with their errors, the spacing normal to the substrate
+with its error, the change of s per 0.01° of α_i and of a fixed α_c, the spots used (T, R), drawn and left out, the RMS residual in pixels and what the errors include. Not done:
+intensities, the choice of the structure, other structures (gyroid, HCP), a refinement of rods and sheets (their d₁
+comes from q* or the peaks of the vertical cut).
 
 Implementation: `src/gimap/features/analyze/domain/mesophase_lattice.py`,
-`src/gimap/features/analyze/application/lattice_overlay.py`
+`src/gimap/features/analyze/application/lattice_overlay.py`, `src/gimap/features/analyze/application/lattice_refine.py`
 
 ## 9. Model fitting of 1D curves (Fitting)
 
