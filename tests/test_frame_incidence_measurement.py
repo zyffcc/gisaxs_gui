@@ -212,3 +212,31 @@ def test_a_second_feature_corroborates_only_when_it_excludes_the_nominal_angle_o
     assert incidence_choice(.075, record) == (None, "uncorroborated")
     record["horizon"] = {"deg": .48, "error_deg": .05}  # resolved and excludes 0.075°, at 5 % of the weight
     assert incidence_choice(.075, record) == (.501, "disagreement")
+
+
+def _bright_above_quiet(bump=None, spot=None, seed=11):
+    """A bright diffuse band above the horizon (7000 counts), the sample's shadow (1 count) and a beam stop (0) below
+    it, on the specular axis up to a detector gap: the quiet rows are half of that stretch and lower its noise."""
+    g = DetectorGeometry(172e-6, 172e-6, 2.0, 243.5, 590.5, 1.0, .4)
+    row, col = np.ogrid[:619, :487]
+    angle = np.degrees(np.arctan((g.beam_center_y_px - row - .5) * 172e-6 / 2.0))  # above the direct beam
+    across = (col + .5 - g.beam_center_x_px) * 172e-6 / 2.0
+    light = np.where(angle > .4, 7000. * np.exp(-np.clip(angle - .4, 0, None) / 1.5), 1.)
+    for centre, height in ((bump, 150.), (spot, 2e5)):
+        if centre is not None:
+            light = light + height * np.exp(-.5 * ((angle - 2 * centre) / .006) ** 2 - .5 * (np.degrees(across) / .004) ** 2)
+    data = np.random.default_rng(seed).poisson(light).astype(float)
+    data[(np.abs(col + .5 - g.beam_center_x_px) < 7) & (row > 570)] = 0  # the beam stop, not masked
+    valid = np.ones_like(data, dtype=bool)
+    valid[407:424] = False  # a detector gap ends the axis's unbroken stretch some 85 rows above the horizon
+    return data, valid, g
+
+
+def test_a_fluctuation_on_a_bright_band_above_a_quiet_shadow_is_not_a_spot():
+    """The noise of the axis is also taken beside the candidate: a bump of 2 % of the band is not a specular spot,
+    though the shadow and the beam stop below the band make the axis as a whole quiet; a reflected beam still is."""
+    data, valid, g = _bright_above_quiet(bump=.3525)
+    assert measure_incidence(data, g, valid=valid, roll_deg=0.).specular is None
+    data, valid, g = _bright_above_quiet(bump=.3525, spot=.47)
+    found = measure_incidence(data, g, valid=valid, roll_deg=0.).specular
+    assert found is not None and abs(found.deg - .47) < .01

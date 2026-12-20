@@ -545,3 +545,23 @@ def test_unverified_geometry_stops_before_a_fallback_or_profile_write(tmp_path, 
         from src.gimap.features.assistant.application.models import ToolInputError
         with pytest.raises(ToolInputError, match="Unverified geometry"):
             catalog._geometry_values(dict(source="file", path=str(path)))
+
+
+def test_an_open_question_without_an_option_carries_its_next_step_into_the_summary() -> None:
+    """The αi a frame measures alone is a question without a command-line option: the batch summary gives its report's
+    next step, for that frame only (the other frames of a growth series keep their angle)."""
+    from src.gimap.features.assistant.application.pipeline_report import batch_markdown
+    from src.gimap.features.assistant.application.pipeline_roll import FRAME_INCIDENCE_ITEM, UNCORROBORATED_HINT
+    from tests.test_release_assistant_pipeline import ALPHA_GISAXS, _gisaxs
+
+    values = {"rounded": "0.5", "option": "0.5", "reference": "0.4"}
+    hint = UNCORROBORATED_HINT.format(**values)
+    measured = {"item": FRAME_INCIDENCE_ITEM, "why": "The frame estimate αi = 0.5004 ± 0.0065° rests on the "
+                "specular-like spot alone.", "option": None, "hint": hint}
+    lines = batch_markdown([_gisaxs("growth_0003.tif"), _gisaxs("growth_0004.tif", needs_attention=[measured]),
+                            _gisaxs("growth_0005.tif", needs_attention=[ALPHA_GISAXS])]).splitlines()
+    at = lines.index(f"- **{FRAME_INCIDENCE_ITEM}** — {measured['why']}")
+    assert lines[at + 1] == f"  - next step, for these frames only: {hint}"
+    assert lines[at + 2] == "  - asked for: growth_0004.tif"
+    asked = lines.index("- **incidence angle αi** — " + ALPHA_GISAXS["why"] + " → `--incidence-deg A`")
+    assert lines[asked + 1].startswith("  - asked for:")  # an option is the next step already

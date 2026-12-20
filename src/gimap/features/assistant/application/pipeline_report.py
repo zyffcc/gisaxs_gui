@@ -576,6 +576,8 @@ def batch_markdown(reports: list[dict], *, language: str = ENGLISH) -> str:
         for item, frames in questions.values():
             option = OPTION_FLAGS.get(item.get("option") or "", "")
             lines.append(f"- **{item['item']}** — {item['why']}" + (f" → `{option}`" if option else ""))
+            if item.get("hint") and not option:  # the next step its report gives, for these frames
+                lines.append(f"  - next step, for these frames only: {item['hint']}")
             lines.append(f"  - asked for: {', '.join(frames)}")
         lines.append("")
     return "\n".join(lines) + "\n"

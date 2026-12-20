@@ -4705,8 +4705,9 @@ compare the vertical curves and residuals before quoting a height.
 - **Parameters**: every free value of Model, **Shared** (fitted once; by default every particle value) or not (one
   value per curve). The scales — every population's Int, the background, Tail A — always belong to each curve, so
   every curve has its own scale and background. When a vertical cut is listed, upright cylinders get their height h
-  and σh/h, shared. If the model has no starting height and the exit-angle limit is positive, Refine tries 10, 5 and
-  20 nm and starts at the value with the smallest residual sum of squares.
+  and σh/h, shared. If the model has no starting height, Refine scans heights
+  from 2 to 100 nm (*Choosing starting heights for the vertical cut …*), refines from the three best and keeps the
+  fit with the lowest χ²ᵣ: the fringes of the vertical cut make a start a few nanometres off end in a wrong height.
 - **Fit Together** with *Refine* (from the values in Model) or *Search the ranges, then refine*; a progress bar and
   **Stop** (the best values so far are kept). The summary gives χ²ᵣ over all points and each curve's Σr²/N; **Show**
   and the selected table row follow each other. When names repeat, **Show** includes row numbers. **Use in Model** puts the values of the first horizontal cut (shared values
@@ -4721,7 +4722,9 @@ compare the vertical curves and residuals before quoting a height.
   exit-angle limit in substrate critical angles and in degrees. With supplied or Poisson uncertainties,
   **Needs attention** flags a vertical reduced χ² above 3. The model leaves out the particle layer’s effective refractive
   index, so the fitted height is likely too low for a dense or high-Z layer. The warning points to *Physics and
-  Methods* §9.18 for the height biases measured in the BornAgain benchmark.
+  Methods* §9.18 for the height biases measured in the BornAgain benchmark. After *Refine* with a fitted height it
+  adds the next step: fit again with *Search the ranges, then refine*, since a refinement can end at a neighbouring
+  fringe of the height; a height that stays is the model's answer.
   For a fitted cylinder height, the report also gives the height from a second fit over the full vertical range
   (from 2 αc if you selected the full range). A warning appears if the two heights differ by more than twice their
   combined standard error or by more than 2 % of the selected height. The report says when the two ranges contain
@@ -6038,7 +6041,8 @@ frame with every decision and what needs your answer. A series is analysed in it
 fifth of its frames summed, at most 10 (below ten frames the last frame alone); `--frame N` and `--sum K`
 choose other frames; `--max-peaks N` fits more than the 12 most prominent candidate peaks. The module files of
 one detector are analysed once, however many of them are given, in a folder named by the scan (a missing part is
-an open item of its report); `--series` takes files that hold one frame each as one series.
+an open item of its report). Files that hold one frame each are analysed one by one, which gives the trend of a
+series in time (growth, annealing); `--series` takes them as one series in its final state instead.
 
 - **Technique.** Each frame is run as Auto takes it once its geometry is applied: GIWAXS, GISAXS or SAXS in
   transmission; `--technique giwaxs|gisaxs|saxs` forces one. A SAXS frame without `--mask` gets its beam stop masked

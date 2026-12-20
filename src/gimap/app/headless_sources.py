@@ -269,8 +269,9 @@ def source_notes(reports: Sequence[dict]) -> list[str]:
         first, last = Path(group[0].path).name, Path(group[-1].path).name
         lines += [
             f"{first} … {last} ({len(group)} files) look like one series stored as one frame per file: each was "
-            "analysed on its own. `--series` analyses them as one series (its last files summed, like the "
-            "frames of a multi-frame file; `--frame N --sum K` choose by position).", "",
+            "analysed on its own, which gives the trend of a series in time (growth, annealing). `--series` analyses "
+            "them as one series in its final state instead (its last files summed, like the frames of a multi-frame "
+            "file; `--frame N --sum K` choose by position).", "",
         ]
     return lines
 

@@ -476,10 +476,13 @@ class JointFitDialog(JointInputs):
         attention = [trf(template, **values) for template, values in needs_attention(result, self.result_specs)]
         if len(set(result.weightings)) > 1:
             attention.append(tr(MIXED))
-        if result.at_bounds:
-            from ...application.joint_fit import key_name
+        if result.at_bounds:  # named as in the parameter table, with the curve of a value that is not shared
+            from ...application.joint_fit import SHARED
 
-            attention.append(trf(BOUNDS, names=", ".join(key_name(key) for key in result.at_bounds)))
+            names = [path_name(result.models[0 if owner == SHARED else owner], path, full=True)
+                     + ("" if owner == SHARED else f" ({curve_label(self.result_specs, owner)})")
+                     for owner, path in result.at_bounds]
+            attention.append(trf(BOUNDS, names=", ".join(names)))
         blocks = [("p", line) for line in lines]
         if attention:
             blocks += [("h2", tr("Needs attention")), ("ul", attention)]

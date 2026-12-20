@@ -45,6 +45,13 @@ FEW_ABOVE_CUTOFF = "{name} has fewer than 3 usable points above the exit-angle l
 DEFAULT_MIN_EXIT_ANGLE_AC = 2.0
 HEIGHT_ASSUMPTION = "The fitted height assumes a dilute particle layer and no correlations between height and radius."
 CHECKING_HEIGHT = "Checking the height on a second vertical range …"
+CHOOSING_HEIGHT = "Choosing starting heights for the vertical cut …"
+START_HEIGHT_RANGE_NM = (2.0, 100.0)
+START_HEIGHT_RATIO = 1.12
+START_HEIGHT_FITS = 3
+"""A new height is started from the lowest local minima of the vertical cuts' residual on a geometric grid over this
+range (heights START_HEIGHT_RATIO apart), each refined; the best fit is kept (Physics and Methods 9.18). The fringes of
+the vertical cut give the residual a local minimum every few nanometres: one start ends in the nearest."""
 SAME_POINTS = "Both vertical ranges contain the same usable points. The height comparison is unavailable."
 CHECK_FAILED = "The second vertical range could not be fitted. The height comparison is unavailable."
 CHECK_STOPPED = "The height comparison was stopped."
@@ -59,6 +66,9 @@ HORIZONTAL_WARNING = ("Poor fit on {name} (horizontal χ²ᵣ = {chi2} > 10). Ch
 LAYER_WARNING = ("{name} has a vertical reduced χ² of {chi2} (> 3). The model omits the effective refractive index "
                  "of the particle layer. For dense or high-Z layers the fitted height is likely underestimated. "
                  "See Physics and Methods §9.18 for height biases in the BornAgain benchmark.")
+SEARCH_AGAIN = ("First fit again with Search the ranges, then refine: a refinement can end at a neighbouring fringe "
+                "of the height, a few nanometres off. A height that stays is the model's answer.")
+"""After a Refine whose vertical cut fits poorly (``LAYER_WARNING``): the next step that tells the two causes apart."""
 ON_SPECULAR = ("{name}: a vertical cut at q∥ = {q} nm⁻¹ lies on or near the specular rod, which the particles' model "
                "leaves out: take the vertical cut beside it in Analyze (Cuts step), e.g. at the structure peak.")
 CROSSES_ROD = ("The vertical band of {name} crosses the specular rod (qy = 0). The particle model excludes this "
@@ -249,11 +259,16 @@ def run_joint_fit(specs: Sequence[CurveSpec], model: FitModel, substrate: Option
     curves = joint_curves(specs, model, substrate, min_exit_angle_ac=min_exit_angle_ac)
     heights = {(owner, key) for owner, c in enumerate(curves[0].model.components) if c.heights
                for key in ("h", "sigma_h")}
-    if method == "local" and min_exit_angle_ac > 0:
+    fitted = frozenset(shared) | heights
+    result = None
+    if method == "local":
         for owner, component in enumerate(model.components):
             if (owner, "h") in heights and "h" not in component.params:
-                curves = _start_height(curves, (owner, "h"), stop)
-    result = fit_curves(curves, frozenset(shared) | heights, method=method, progress=progress, stop=stop)
+                curves, result = _start_height(curves, (owner, "h"), fitted, progress, stop)
+                if result.stopped:
+                    return result
+    if result is None:
+        result = fit_curves(curves, fitted, method=method, progress=progress, stop=stop)
     fitted_heights = [path for path in sorted(heights) if path[1] == "h"
                       and (result.models[0].get(path).free or result.models[0].get(path).tie)]
     if not fitted_heights or not any(c.model.cut for c in curves) or not result.converged:
@@ -287,23 +302,55 @@ def _compare_height_range(result, specs, alternate, fitted_heights, stop) -> Hei
     return replace(check, estimates={p: values_of(second, p)[0] for p in fitted_heights})
 
 
-def _start_height(curves, path, stop) -> list[JointCurve]:
-    """Choose a start for a newly introduced height on the retained points. The fringes have local minima."""
+def start_heights(curves, path, stop=None) -> list[float]:
+    """The starting heights of a newly introduced height on the retained points: the lowest local minima of the
+    residual of the vertical cuts (free intensity scales solved) on the grid of ``START_HEIGHT_RANGE_NM``, at most
+    ``START_HEIGHT_FITS``. A horizontal cut has no height fringes: at an unrefined radius it only adds noise. A run of
+    equal residuals gives one start (its first point)."""
     parameter = curves[0].model.get(path)
-    best, best_cost = curves, math.inf
-    for factor in (1.0, 0.5, 2.0):
+    low, high = max(parameter.lower, START_HEIGHT_RANGE_NM[0]), min(parameter.upper, START_HEIGHT_RANGE_NM[1])
+    if not low < high:
+        return [parameter.value]
+    grid = np.geomspace(low, high, int(math.ceil(math.log(high / low) / math.log(START_HEIGHT_RATIO))) + 1)
+    vertical = [curve for curve in curves if curve.model.cut is not None] or list(curves)
+    costs = []
+    for height in grid:
         if stop is not None and stop():
             break
-        height = parameter.value * factor
-        if not parameter.lower <= height <= parameter.upper:
-            continue
-        trial = [replace(c, model=c.model.with_values({path: height})) for c in curves]
         cost = 0.0
-        for curve in trial:
-            r = residuals(fit_scales(curve.model, curve.data), curve.data)
+        for curve in vertical:
+            trial = curve.model.with_values({path: float(height)})
+            r = residuals(fit_scales(trial, curve.data), curve.data)
             cost += float(r @ r)
-        if cost < best_cost:
-            best, best_cost = trial, cost
+        costs.append(cost)
+    if not costs:
+        return [parameter.value]
+    last = len(costs) - 1
+    minima = [i for i, cost in enumerate(costs) if (i == 0 or cost < costs[i - 1]) and (i == last or cost <= costs[i + 1])]
+    return [float(grid[i]) for i in sorted(minima, key=costs.__getitem__)[:START_HEIGHT_FITS]]
+
+
+def _rank(result: JointResult) -> tuple[bool, float]:
+    """Converged before not, then the lower χ²ᵣ (a fit without a finite χ²ᵣ last)."""
+    chi2 = result.chi2_reduced
+    return result.converged, -chi2 if math.isfinite(chi2) else -math.inf
+
+
+def _start_height(curves, path, fitted, progress, stop) -> tuple[list[JointCurve], JointResult]:
+    """Refine from each starting height (``start_heights``); keep the fit of the lowest χ²ᵣ and its start."""
+    if progress is not None:
+        progress(0.0, CHOOSING_HEIGHT)
+    starts = start_heights(curves, path, stop)
+    best = None
+    for number, height in enumerate(starts):
+        trial = [replace(c, model=c.model.with_values({path: height})) for c in curves]
+        share = None if progress is None else (
+            lambda fraction, line, number=number: progress((number + fraction) / len(starts), line))
+        result = fit_curves(trial, fitted, method="local", progress=share, stop=stop)
+        if best is None or result.stopped or _rank(result) > _rank(best[1]):
+            best = trial, result
+        if result.stopped:
+            break
     return best
 
 
@@ -383,6 +430,10 @@ def page_geometry(specs: Sequence[CurveSpec]) -> list[tuple[str, dict]]:
     return messages
 
 
+def _fits_height(result: JointResult) -> bool:
+    return any(path[1] == "h" and (parameter.free or parameter.tie) for path, parameter in result.models[0].parameters())
+
+
 def needs_attention(result: JointResult, specs: Sequence[CurveSpec]) -> list[tuple[str, dict]]:
     messages = warnings(specs) + page_geometry(specs)
     for index, spec in enumerate(specs):
@@ -398,6 +449,8 @@ def needs_attention(result: JointResult, specs: Sequence[CurveSpec]) -> list[tup
             chi2 = result.reduced_chi2_for(index)
             if chi2 > 3.0:
                 messages.append((LAYER_WARNING, {"name": curve_label(specs, index), "chi2": f"{chi2:.3g}"}))
+                if result.method == "local" and _fits_height(result) and (SEARCH_AGAIN, {}) not in messages:
+                    messages.append((SEARCH_AGAIN, {}))
     if result.height_range_check is not None and result.height_range_check.unavailable:
         messages.append((result.height_range_check.unavailable, {}))
     messages.extend((HEIGHT_RANGE_WARNING, {"height": row["height"]}) for row in height_range_rows(result)
@@ -476,9 +529,9 @@ def model_for_page(page_model: FitModel, result: JointResult, number: int = 0) -
     return model
 
 
-__all__ = ["DEFAULT_MIN_EXIT_ANGLE_AC", "FEW_ABOVE_CUTOFF", "HEIGHT_ASSUMPTION", "HEIGHT_RANGE_LINE", "KINDS",
+__all__ = ["CHOOSING_HEIGHT", "SEARCH_AGAIN", "DEFAULT_MIN_EXIT_ANGLE_AC", "FEW_ABOVE_CUTOFF", "HEIGHT_ASSUMPTION", "HEIGHT_RANGE_LINE", "KINDS",
            "CurveSpec", "SHARED", "curve_data", "curve_errors", "curve_model", "default_shared",
            "height_range_rows", "hints", "curve_label", "horizontal_review", "HORIZONTAL_WARNING", "joint_curves", "joint_record",
            "PAGE_GEOMETRY", "page_geometry",
            "key_name", "model_for_page", "needs_attention", "plot_points", "run_joint_fit", "shareable", "substrate_of",
-           "values_of", "warnings", "with_heights"]
+           "start_heights", "values_of", "warnings", "with_heights"]

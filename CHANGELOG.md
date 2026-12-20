@@ -1914,6 +1914,12 @@ the end of this version before you update.
 
 ### Fitting
 
+- **The height of upright cylinders in Fit Several Curves Together.** When Model has no height, *Refine* scans
+  starting heights from 2 to 100 nm, refines from the three best and keeps the fit with the lowest χ²ᵣ. A single
+  start could end at a neighbouring fringe of the vertical cut, a few nanometres off, with a poor vertical fit; the
+  scan takes a few seconds. After a Refine whose vertical cut fits poorly, **Needs attention** asks for *Search the
+  ranges, then refine*, which tells a neighbouring fringe from the model's limits, and it names a value at a bound
+  as the parameter table does, with its curve. User Manual 6.6; Physics and Methods 9.18.
 - **Fitting starts without the beam tail when Analyze subtracted a background frame.** The background frame holds the
   beam's tail, so a free tail only sat at zero and traded with the scale. The fit input records the subtraction, and
   a curve opened with the starting model has the tail off (Tail A = 0; A, w and ν fixed) and a Background that may

@@ -161,7 +161,8 @@ def test_files_of_a_possible_series_are_analysed_one_by_one_and_the_summary_says
     assert [Path(report["frame"]).name for report in reports] == [path.name for path in films]
     summary = (tmp_path / "out" / "summary.md").read_text(encoding="utf-8")
     assert "film_0001.tif … film_0003.tif (3 files) look like one series stored as one frame per file" in summary
-    assert "each was analysed on its own" in summary and "`--series`" in summary
+    assert "each was analysed on its own, which gives the trend of a series in time" in summary
+    assert "`--series` analyses them as one series in its final state instead" in summary  # not for a growth series
     assert batch_summary(reports) == summary  # what the command prints
 
 

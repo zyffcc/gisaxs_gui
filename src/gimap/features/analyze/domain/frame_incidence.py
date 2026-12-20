@@ -153,6 +153,8 @@ def _specular(frame, valid, g):
             if (index*norm < 5 or width > .45*index or smoothed[peak] < max(6*noise, 1e-12)
                     or min(peak, stop-index-1) < max(width, 2)):
                 continue
+            if prominence < 6*_local_noise(differences, peak, width):
+                continue  # the stretch's noise can come from a quiet shadow or beam stop below a bright band
             # The brightest transverse column must lie on the predicted specular axis.
             line = np.where(usable[index], samples[index], -np.inf)
             if np.max(line[abs(offsets) <= 3]) < np.max(line[abs(offsets) >= 5]):
@@ -183,6 +185,18 @@ def _specular(frame, valid, g):
                              {"scattering_angle_deg": math.degrees(theta[index]), "prominence": prominence,
                               "fwhm_scattering_deg": width*step_deg*2, "arc_to_axis_ratio": arc_ratio,
                               "axial_profile": trace, "direct_beam_px": (g.beam_center_x_px, g.beam_center_y_px)})
+
+
+def _local_noise(differences, peak: int, width: float, reach: int = 15) -> float:
+    """The noise of the axial excess beside a candidate: the robust spread of its sample-to-sample differences within
+    ``reach`` samples on either side of the peak's own width (0 when too few remain)."""
+    half = int(math.ceil(max(width, 2.)))
+    beside = np.r_[differences[max(0, peak-half-reach):max(0, peak-half)],
+                   differences[min(len(differences), peak+half):min(len(differences), peak+half+reach)]]
+    beside = beside[np.isfinite(beside)]
+    if beside.size < 6:
+        return 0.
+    return float(1.4826*np.median(abs(beside-np.median(beside)))/math.sqrt(2))
 
 
 def _incidence_at_band(g, row, critical_deg):
