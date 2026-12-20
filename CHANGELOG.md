@@ -965,6 +965,13 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Fit trend: a model through the Parameter trend of a batch fit.** Folded under the Parameter trend: a straight
+  line, an exponential approach, Avrami (JMAK) or a power law fitted between Fit from and Fit to, weighted by the
+  bars, drawn over the points and saved with the trend table. A straight line through Δd/d₀ against a temperature
+  gives the apparent thermal expansion α along that spacing; Avrami gives n and t½ (k in the tooltip), says when the
+  points put the start of growth elsewhere than t₀ with the n it then gives, and is not offered against a
+  temperature. A fit the points cannot settle (no plateau, the transformation between two frames,
+  τ longer than the range) gives no numbers and says what to change. User Manual 5.6, Physics and Methods 11.21.
 - **Background of a frame in transmission: Auto scales by T / T_B; a curve below zero after the background is
   said.** In **SAXS** mode, **Auto** beside the background's **Scale** multiplies the dose ratio by T / T_B: the
   sample's **Transmission T** (Normalisation) over the new **Background transmission T_B** (1 for air or the empty

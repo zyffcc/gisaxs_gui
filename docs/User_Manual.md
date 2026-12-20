@@ -3183,7 +3183,25 @@ Each peak's d is also offered as **Δd/d₀ (%)**, its change from the first fit
 line under the plot gives d₀ and its frame, and for frames at grazing incidence says that a change of the sample's
 height moves every peak too, with how far 10 µm can move d at the frames' αi and distance (up to about 1 % at
 αi = 0.2° and 300 mm), unless the batch aligned the distance to a reference peak (**In-situ corrections (reference peak)**). Its **Save** menu writes it as a figure (**Plot as Figure…**) or its values as a table (**Curves as Data…**). It works also when the fitted curves are not
-exported; q is in Å⁻¹ and lengths in nm. The results stay after Pause, Stop or the end, until **Clear**,
+exported; q is in Å⁻¹ and lengths in nm.
+
+**Fit trend** (folded under the Parameter trend) fits a model to the parameter shown between **Fit from** and
+**Fit to**: a **Straight line**, an **Exponential approach**, **Avrami (JMAK)** for a transformation against time
+(t₀, its start, is set beside it), or a **Power law** (x₀ beside it). The fitted curve is drawn dashed over the
+points, and the line under it gives the answer first, with its range, points and χ²ᵥ, e.g. *Avrami (20–300 s,
+t₀ = 20 s, 45 points): n = 2.15 ± 0.09, t½ = 64 ± 2 s after t₀ (half transformed at 84 ± 2 s) …*; t½ counts from
+t₀. A straight line through Δd/d₀ against a temperature in K
+or °C gives the apparent thermal expansion α along that spacing in 10⁻⁶ K⁻¹. When the points cannot settle the
+model, the line starts with *Not determined* or *Not fitted* and says what to change (extend Fit to, set t₀ to the start of growth,
+try another model); what may mislead (a large χ²ᵥ, frame numbers used as time, a peak area taken as the fraction
+transformed) is said below it. n depends strongly on t₀: when the points put the start of growth elsewhere, the line
+below gives that t₀ with the n and t½ it yields, and **Use t₀ = …** beside it sets t₀ if the transformation began
+then. When they agree, a second line gives the fit with t₀ fitted as well: its errors include the uncertainty of t₀,
+which those of a t₀ you typed do not, so quote it unless t₀ is known from the experiment. Avrami needs time on the
+axis (**Frame axis**: Time, or a logged time); against a temperature it says so instead of fitting. The saved table then has a `fit` column and the
+fit's parameters, α and the notes in `#` lines. Physics and Methods 11.21 gives the models and limits.
+
+The results stay after Pause, Stop or the end, until **Clear**,
 a new batch fit or another import selection.
 
 **Stages.** Stages follow the shape of the curve, so the overall intensity may rise and fall within one

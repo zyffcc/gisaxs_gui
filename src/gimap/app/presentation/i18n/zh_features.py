@@ -24,6 +24,7 @@ from .zh_mesophase import MESOPHASE_ZH
 from .zh_model_free import MODEL_FREE_ZH
 from .zh_refracted_film import REFRACTED_FILM_ZH
 from .zh_ring_spacing import RING_SPACING_ZH
+from .zh_trend_fit import TREND_FIT_ZH
 from .zh_fit_data import FIT_DATA_ZH
 from .zh_fitting_numbers import FITTING_NUMBERS_ZH
 from .zh_flat_field import FLAT_FIELD_ZH
@@ -118,7 +119,7 @@ FEATURES_ZH = {
     **COVERAGE_REPORT_ZH, **POLE_REFERENCE_ZH, **CRYSTAL_ORIENTATION_ZH, **TEXTURE_POPULATIONS_ZH,
     **ORIENTATION_VERDICT_ZH,
     **CRYSTAL_FILM_ZH, **REFRACTED_FILM_ZH, **AUTOMATIC_REPLAY_ZH, **DIFFUSE_ZH, **MODEL_FREE_ZH, **MESOPHASE_ZH,
-    **RING_SPACING_ZH,
+    **RING_SPACING_ZH, **TREND_FIT_ZH,
 }
 
 __all__ = ["FEATURES_ZH"]

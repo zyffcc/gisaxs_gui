@@ -2,10 +2,11 @@
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
-    QAbstractItemView, QComboBox, QGroupBox, QHBoxLayout, QLabel, QTableWidget, QTabWidget, QVBoxLayout, QWidget,
+    QAbstractItemView, QComboBox, QDoubleSpinBox, QGroupBox, QHBoxLayout, QLabel, QTableWidget, QTabWidget,
+    QVBoxLayout, QWidget,
 )
 
-from src.gimap.app.presentation.components import CurvePlot
+from src.gimap.app.presentation.components import AdvancedSection, CurvePlot
 from src.gimap.app.presentation.components.table_copy import enable_table_copy
 from src.gimap.app.presentation.i18n import DATA_HEADERS
 
@@ -63,10 +64,62 @@ class SeriesFitView:
         self.series_fit_trend_note.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.series_fit_trend_note.hide()
         layout.addWidget(self.series_fit_trend_note)
+        self._setup_trend_fit(trend, layout)
         self.series_fit_tabs.addTab(trend, "Parameter trend")
         box.addWidget(self.series_fit_tabs)
         self.series_fit_results.hide()
         host.addWidget(self.series_fit_results)
+
+
+    def _setup_trend_fit(self, parent: QWidget, layout: QVBoxLayout) -> None:
+        """Fit trend (folded): a model through the points shown, between Fit from and Fit to."""
+        self.trend_fit_section = AdvancedSection(
+            "Fit trend", "Fit a straight line, an exponential approach, Avrami (JMAK) or a power law to the trend "
+            "shown, between Fit from and Fit to; the fitted curve is drawn over the points.", parent)
+        self.trend_fit_section.setObjectName("analyzeTrendFit")
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Model", self.trend_fit_section))
+        self.trend_fit_model = QComboBox(self.trend_fit_section)
+        self.trend_fit_model.setObjectName("analyzeTrendFitModel")
+        for text, model in (("Straight line", "line"), ("Exponential approach", "exponential"),
+                            ("Avrami (JMAK)", "avrami"), ("Power law", "power law")):
+            self.trend_fit_model.addItem(text, model)
+        row.addWidget(self.trend_fit_model, 1)
+        self.trend_fit_section.add_layout(row)
+        limits = QHBoxLayout()
+        self.trend_fit_from, self.trend_fit_to, self.trend_fit_origin = (_trend_spin(self.trend_fit_section)
+                                                                         for _ in range(3))
+        self.trend_fit_from.setToolTip("The first x fitted.")
+        self.trend_fit_to.setToolTip("The last x fitted.")
+        self.trend_fit_origin_label = QLabel("t₀", self.trend_fit_section)
+        for widget in (QLabel("Fit from", self.trend_fit_section), self.trend_fit_from,
+                       QLabel("Fit to", self.trend_fit_section), self.trend_fit_to, self.trend_fit_origin_label,
+                       self.trend_fit_origin):
+            limits.addWidget(widget)
+        limits.addStretch(1)
+        self.trend_fit_section.add_layout(limits)
+        self.trend_fit_result = QLabel("", self.trend_fit_section)  # the answer first
+        self.trend_fit_result.setObjectName("analyzeTrendFitResult")
+        self.trend_fit_result.setWordWrap(True)
+        self.trend_fit_result.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.trend_fit_section.add_widget(self.trend_fit_result)
+        self.trend_fit_note = QLabel("", self.trend_fit_section)  # what may mislead, and what to do
+        self.trend_fit_note.setObjectName("analyzeTrendFitNote")
+        self.trend_fit_note.setWordWrap(True)
+        self.trend_fit_note.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.LinksAccessibleByMouse)
+        self.trend_fit_note.setTextFormat(Qt.RichText)  # (the notes escaped; a link sets the t₀ the data give)
+        self.trend_fit_note.hide()
+        self.trend_fit_section.add_widget(self.trend_fit_note)
+        layout.addWidget(self.trend_fit_section)
+
+
+def _trend_spin(parent) -> QDoubleSpinBox:
+    spin = QDoubleSpinBox(parent)
+    spin.setRange(-1e12, 1e12)
+    spin.setDecimals(4)
+    spin.setKeyboardTracking(False)
+    spin.setMinimumWidth(80)
+    return spin
 
 
 __all__ = ["SeriesFitView"]

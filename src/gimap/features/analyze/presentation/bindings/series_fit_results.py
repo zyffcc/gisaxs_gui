@@ -13,6 +13,7 @@ import pyqtgraph as pg
 from PyQt5.QtCore import QSignalBlocker, QTimer, Qt
 from PyQt5.QtWidgets import QFileDialog, QTableWidgetItem
 
+from src.gimap.app.presentation.components.curve_plot import LineStyle
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.numbers import format_number
 
@@ -111,6 +112,7 @@ class SeriesFitResultsMixin:
         self.series_fit_trend_plot.saveFigureRequested.connect(
             lambda: self.save_plot(self.series_fit_trend_plot, f"fit_{self._series_fit_trend_name()}"))
         self.series_fit_trend_plot.saveDataRequested.connect(lambda: self.save_series_fit_trend())
+        self._connect_trend_fit()
 
     def _series_fit_start(self, run) -> None:
         if run.choices.fit == FIT_NONE:
@@ -366,7 +368,12 @@ class SeriesFitResultsMixin:
         x, x_label = self._series_fit_trend_x(entries)
         found = trend_values([entry.values if entry.ok else None for entry in entries], key)
         y = found.values
-        plot.set_curves([(parameter_label(key), x, y)], markers=[True])
+        fitted = self._series_trend_fit(entries, key, x, y, parameter_label(key))  # Fit trend, when it is open
+        curves, styles = [(parameter_label(key), x, y)], [None]
+        if fitted is not None:
+            curves.append((fitted[2], fitted[0], fitted[1]))
+            styles.append(LineStyle(width=1.8, style=Qt.DashLine, z=1.0))
+        plot.set_curves(curves, markers=[True] + [False] * (len(curves) - 1), line_styles=styles)
         plot.set_title(parameter_label(key))
         plot.plot.setLabel("bottom", x_label)
         plot.plot.setLabel("left", parameter_label(key))
@@ -444,8 +451,10 @@ class SeriesFitResultsMixin:
         extra = [column for column in (("f sys low", "f sys high") if key == "f measured" else ())
                  if any(column in entry.values for entry in entries)]
         x_column = axis.column if along is not None and axis is not None else "x"
+        fitted = self._trend_fit_column(x)  # Fit trend's model at each frame in its range
         columns = ["frame", "frame number", *([x_column] if along is not None else []), name,
-                   *([error_name] if found.errors is not None else []), *extra]
+                   *([error_name] if found.errors is not None else []), *extra,
+                   *(["fit"] if fitted is not None else [])]
         rows = []
         for index, entry in enumerate(entries):
             cells = [entry.label, entry.number if entry.number is not None else index + 1]
@@ -457,6 +466,8 @@ class SeriesFitResultsMixin:
             for column in extra:
                 value = entry.values.get(column, math.nan) if entry.ok else math.nan
                 cells.append(value if isinstance(value, (int, float, np.number)) else math.nan)
+            if fitted is not None:
+                cells.append(float(fitted[index]))
             rows.append(cells)
         comments = ["GIMaP Analyze batch fit: one parameter of every frame (Results: batch fitting, Parameter trend)",
                     "frame number: the place of the frame among the listed frames, counted from 1"]
@@ -474,6 +485,7 @@ class SeriesFitResultsMixin:
         if "f sys low" in extra:
             comments.append("f measured err: statistical; f sys low/high: its systematic range (background, "
                             "exit-angle cut, missing wedge)")
+        comments.extend(self._trend_fit_comments())
         comments.append("the batch folder holds the whole table of the fit (<batch>_<kind>_fits.csv) and its record")
         try:
             written = self.view_model.write_fit_trend(path, comments, columns, rows)

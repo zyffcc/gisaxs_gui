@@ -40,6 +40,7 @@ from .series_display import SeriesDisplayMixin
 from .series_exports import SeriesExportsMixin
 from .series_pick import SeriesPickMixin
 from .series_fit_results import SeriesFitResultsMixin
+from .series_trend_fit import SeriesTrendFitMixin
 from .series_depth import SeriesDepthMixin
 from .series_events import SeriesEventsMixin
 from .series_log import SeriesLogMixin
@@ -59,7 +60,8 @@ REDRAW_EVERY = 5
 """Rows added between redraws of the growing map."""
 
 
-class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, SeriesFitResultsMixin, SeriesTimelineMixin,
+class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, SeriesFitResultsMixin,
+                  SeriesTrendFitMixin, SeriesTimelineMixin,
                   SeriesMixedMixin, SeriesEventsMixin, SeriesLogMixin, SeriesMonitorMixin, SeriesNamesMixin,
                   SeriesPreviewMixin, SeriesRangeMixin, SeriesLaterMixin, SeriesPinsMixin, SeriesGalleryMixin):
     """Needs the Series widgets (``views/series_view.py``), ``view_model``, ``tasks`` and ``_status``."""

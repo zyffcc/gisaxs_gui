@@ -6049,8 +6049,8 @@ with its error and its change:
 `σ_q0` is err(q_0) of (11.21). d₀ is d of the first frame that has one: the first fitted frame, or for the trace the
 first frame with a peak in the window. That frame has Δd/d₀ = 0 by definition and no bar; its error enters every other
 frame through the second term of (11.78), so a change smaller than its bar is not resolved. Because every other frame
-shares σ_d₀, their bars are correlated: to compare two later frames, or to fit a slope (a thermal expansion
-coefficient), use d and σ_d. The batch peak table has
+shares σ_d₀, their bars are correlated: to compare two later frames use d and σ_d; Fit trend (section 11.21) fits a
+slope with each frame's own error. The batch peak table has
 `<name> d err` beside `<name> d (A)`; the table of the trend writes `dd/d0 (%)` and `dd/d0 err (%)`, with d₀, its error
 and its frame in a `#` line.
 
@@ -6073,6 +6073,78 @@ grazing-incidence frames, and the Parameter trend of d or q of such a batch, giv
 not change (In-situ corrections, section 6.10) says that instead.
 
 Implementation: `src/gimap/features/analyze/domain/spacing_change.py`,
+`src/gimap/features/analyze/application/fit_trend.py`
+
+### 11.21 A model through a parameter trend
+
+**Fit trend** (folded, under the Parameter trend of a batch fit, section 11.3) fits one model to the points of the
+trend shown between **Fit from** and **Fit to**, by least squares from several starts:
+
+```text
+straight line:         y = a + b x                                                              (11.80)
+exponential approach:  y = y∞ + (y₀ − y∞) exp(−(x − x₁) / τ)                                     (11.81)
+Avrami (JMAK):         y = y_a + (y_b − y_a) X,   X = 1 − exp(−ln 2 · ((x − t₀) / t½)ⁿ)            (11.82)
+power law:             y = A (x − x₀)^β                                                         (11.83)
+```
+
+x₁ is the first x fitted; X = 0 for x ≤ t₀. t₀ (default: Fit from) and x₀ (default 0) are entered, not fitted; a power
+law leaves out the points with x ≤ x₀ and says how many. Avrami gives t½, the time from t₀ to half transformation
+(with t₀ + t½, the time at which it is half transformed), rather than
+the rate constant k of X = 1 − exp(−k (t − t₀)ⁿ): k = ln 2 / t½ⁿ has a unit that changes with n and is strongly
+correlated with it. k and its error, from the covariance of t½ and n, are in the tooltip of the result and in the saved
+table.
+
+The fit is weighted by 1/σ² when every point has an error (its bar), and its covariance is scaled by max(1, χ²ᵥ),
+χ²ᵥ = Σ((y − model)/σ)² / (N − p). Without errors it is unweighted and the covariance is scaled by the residual
+variance, so the errors come from the scatter about the model. Every error given is 1σ.
+
+**Δd/d₀ and the thermal expansion.** A change Δd/d₀ is fitted with each frame's own error 100 σ_d / d₀, the reference
+frame's too, not the correlated bars of (11.78). A straight line through Δd/d₀ against a temperature in K or °C gives
+
+```text
+α = b / 100,   σ_α = √( (σ_b / 100)² + (α σ_d₀ / d₀)² )                                            (11.84)
+```
+
+in 10⁻⁶ K⁻¹, called the apparent linear thermal expansion along this spacing. In a film on a substrate the in-plane
+expansion is held by the substrate and the out-of-plane one is larger than in the bulk (Poisson); a heating stage that
+moves the sample shifts every q by (11.79) unless a reference peak aligns the distance (section 6.10).
+
+**What is refused, and why.** A fit with fewer than max(6, p + 3) points or fewer than p + 1 distinct x, that does not
+converge or leaves an error undetermined, or with a parameter at a physical limit (n in [0.25, 6], β in [−10, 10])
+gives no numbers; neither does a curved model that explains less than half of the weighted scatter (R² < 0.5). Each
+model has its own limits:
+
+- exponential approach: τ more than twice the range fitted, or σ_τ above τ / 2 (the points cannot tell the approach
+  from a straight line); τ below 0.3 of the smallest step between points (faster than the frames);
+- Avrami: X below 0.85 at the last point (no plateau, so y_b and n trade off); more than 25 % transformed at the first
+  point after t₀, or fewer than two points with 0.1 < X < 0.9 (the transformation between frames); a step
+  |y_b − y_a| below 5 times its error. Avrami (JMAK) describes an isothermal transformation against time: it is offered
+  against time or a logged column in a unit of time, against frame numbers with the caveat that they stand for equally
+  spaced times, and not against another logged quantity such as a temperature;
+- power law: a value ≤ 0 in the range; (x_max − x₀)/(x_min − x₀) < 2 (β not resolved).
+
+**The start of the transformation.** n depends strongly on t₀: growth that starts 60 s after a t₀ entered at 0 gives
+n ≈ 4 for a true n of 2.3, with an acceptable χ²ᵥ. Avrami is therefore refitted with t₀ free, between half the span
+before the first point and t₀ + t½. When the t₀ found lies more than 2σ, and more than one step between points, from
+the one entered, it is given beside the result (or beside the reason none is given) with the n and t½ it yields; the
+user decides whether the transformation began then (an incubation time). When the two agree, the refit is given as a
+second line: the errors with t₀ fixed take t₀ as exact, those of the refit include its uncertainty. The refit is
+given only when it converges inside its limits, fits no worse and passes the checks above (R², plateau, points in
+the transformation, step); its
+covariance is scaled by its own χ²ᵥ. Without it, points that stay within 5 % of the step from y_a for longer than
+0.58 t½ after t₀ are noted as a delay: a JMAK curve without one passes 5 % by 0.52 t½ for n ≤ 4.
+
+**Notes beside the numbers.** χ²ᵥ > 5: the model may not follow the trend, or the frames scatter more than their
+errors; n outside 0.5–4.5; an unweighted fit. A peak area used as the
+transformed fraction assumes that the orientation and the dose do not change; with a changing texture a ring's
+crystallinity or rDoC is the better measure. A power law assumes y → 0 at x₀; growth from a finite size
+(L³ − L₀³ = k t of Ostwald ripening) gives a lower apparent β.
+
+The fitted curve is drawn over the points between Fit from and Fit to. The saved trend table gets a `fit` column (the
+model at each frame in the range) and `#` lines with the model, range, origin, weighting, parameters with their errors
+and χ²ᵥ (α; k and the refit with t₀ free for Avrami), or the reason none were given, and the notes said.
+
+Implementation: `src/gimap/features/analyze/domain/trend_fit.py`,
 `src/gimap/features/analyze/application/fit_trend.py`
 
 ## 12. Sputter
