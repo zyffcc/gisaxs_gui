@@ -2,7 +2,37 @@
 
 from __future__ import annotations
 
+import math
+
+from src.gimap.shared.material_optics import interface_reflectivity, optical_constants
 from src.gimap.shared.numbers import applied_angle, format_number
+
+SPLIT_WEIGHT = 0.01
+"""The share of the beam in the film reflected by the substrate (silicon or glass) from which a second ring for each
+hkl is named (Physics and Methods 7.11)."""
+SPLIT_LIKELY = (" The substrate reflects about {weight} % of the beam in the film at this αi (silicon or glass; more "
+                "for heavier elements): each hkl can give a second ring, higher in q_z by up to 2 k_z,i = {shift} Å⁻¹, "
+                "which the assignment does not tell from the first.")
+SPLIT_WEAK = (" The substrate reflects below 1 % of the beam in the film at this αi (silicon or glass): a second ring "
+              "for each hkl is not expected unless the substrate holds heavier elements.")
+SPLIT_UNKNOWN = " Above the film critical angle, transmitted and reflected channels can give two rings for one hkl."
+
+
+def reflected_weight(incidence_deg: float, scale: float, critical_deg) -> tuple:
+    """(|r|² of the film–substrate interface for the larger of silicon and glass, 2 k_z,i in Å⁻¹) at αi, from k sin αi
+    (``scale``, Å⁻¹) and the film's αc (None: none), or (None, None) outside the tabulated energies."""
+    sine = math.sin(math.radians(incidence_deg))
+    if not sine > 0 or not scale > 0:
+        return None, None
+    wavelength_nm = 2.0 * math.pi * sine / scale / 10.0
+    film = math.sin(math.radians(critical_deg or 0.0)) ** 2 / 2.0
+    try:
+        weight = max(interface_reflectivity(sine, film, *optical_constants(material, wavelength_nm))
+                     for material in ("Si", "glass"))
+    except ValueError:  # outside the tables' energies
+        return None, None
+    inside = math.sqrt(max(sine * sine - 2.0 * film, 0.0))
+    return weight, 2.0 * scale / sine * inside
 
 
 def axis_text(axis: dict, measurement=None) -> str:
@@ -21,7 +51,14 @@ def axis_text(axis: dict, measurement=None) -> str:
         basis = f"Assignment used transmitted-channel |q| with refracted qz (αi = {incidence_text}°, αc = {critical:g}°)."
     consequence = f" Near the horizon the refraction shift in qz can be of order k sin αi = {scale:.4g} Å⁻¹."
     if critical is None or incidence > critical:
-        consequence += " Above the film critical angle, transmitted and reflected channels can give two rings for one hkl."
+        weight, shift = reflected_weight(incidence, scale, critical)
+        if weight is None:
+            consequence += SPLIT_UNKNOWN
+        elif weight >= SPLIT_WEIGHT:
+            shown = f"{100 * weight:.0f}" if weight >= 0.1 else f"{100 * weight:.1f}"
+            consequence += SPLIT_LIKELY.format(weight=shown, shift=f"{shift:.3g}")
+        else:
+            consequence += SPLIT_WEAK
     return basis + consequence
 
 

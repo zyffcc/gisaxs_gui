@@ -2652,7 +2652,18 @@ The *Phase assignment* report identifies the q used for I(q). With no film refra
 |q|. With a film α_c applied to the reduction it is the transmitted-channel |q| using the internal q_z of (2.6).
 Near the horizon q_z can shift by about k sin α_i; the report gives this value for the frame. Above α_c one reflection
 can give two rings, one per channel; the assignment compares radial peak centres with powder positions and does not
-tell the channels apart.
+tell the channels apart. The reflected channel carries the share of the beam in the film that the substrate reflects,
+
+```text
+|r|² = | (k_z,i − k_z,s) / (k_z,i + k_z,s) |²,     k_z,s = k √( sin²α_i − 2δ_s + 2iβ_s )                    (7.40a)
+```
+
+with k_z,i of (7.38) (k sin α_i without a film α_c) and δ_s, β_s of silicon and of glass at the frame's wavelength
+(§9.17; the larger |r|² is used). It is near 1 between the film's and the substrate's critical angles and falls as
+((α_c,s² − α_c²) / 4α_i²)² above both ((α_c,s / 2α_i)⁴ without a film α_c): for silicon at λ = 1 Å (α_c,s = 0.144°) and a film α_c of 0.1°, 28 % at α_i = 0.15°, 1.4 % at 0.2° and
+0.1 % at 0.3°. From 1 % the report names a second ring for each hkl, up to 2 k_z,i higher in q_z; below 1 % it says
+that none is expected unless the substrate holds heavier elements (ITO, metals), which reflect more; outside the
+tabulated 4.9–30 keV it names the two channels without a weight.
 
 Provide candidate phases in the Phases window or with `--phase CIF` of `tools/gimap_agent.py auto`. The report
 lists the nearest and alternative reflections, marks ambiguous assignments and lists the measured q of unassigned

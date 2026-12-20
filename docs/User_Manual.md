@@ -3650,7 +3650,9 @@ Results gets the columns **phase**, **hkl** and **Δq**. An hkl marked **ambiguo
 reflections within the window. Hover over hkl for alternatives and over Δq for the window and the fractional
 spacing difference Δd/d. **Unassigned** means no reflection matched. The **Phase assignment** report lists these
 results and identifies the q axis used, including the film critical angle if refraction was applied.
-Transmitted and reflected channels can split a ring above the film critical angle.
+Above the film critical angle the beam reflected by the substrate gives each hkl a second ring higher in q_z; the
+report gives the share of the beam the substrate reflects at the frame's αi (silicon or glass) and names the second
+ring from 1 %, with how far it lies, or says that none is expected (Physics and Methods 7.11).
 Each analysed ring also gets a pole-figure fit next to its Hermans f. When the joint crystal orientation of a phase
 is not determined, **To check** says what to do next for its reason: with a reduced χ² above 5, look at the ring with
 the largest χ² in **Crystal orientation (from phase)**; when random material describes the rings as well, the phase

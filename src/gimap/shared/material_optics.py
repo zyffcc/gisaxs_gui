@@ -83,6 +83,15 @@ def critical_angle_deg(material: str, wavelength_nm: float) -> float:
     return math.degrees(math.sqrt(2.0 * delta))
 
 
+def interface_reflectivity(sine: float, upper_delta: float, lower_delta: float, lower_beta: float = 0.0) -> float:
+    """|r|² at a flat interface for a wave of glancing angle α in vacuum (``sine`` = sin α) travelling down in a medium
+    of δ ``upper_delta`` onto one of n = 1 − δ + iβ: r = (k_z,upper − k_z,lower) / (k_z,upper + k_z,lower)."""
+    upper = normal_wavevector_ratio(float(sine), upper_delta, 0.0)
+    lower = normal_wavevector_ratio(float(sine), lower_delta, lower_beta)
+    total = upper + lower
+    return float(abs((upper - lower) / total) ** 2) if abs(total) > 0 else 1.0
+
+
 def normal_wavevector_ratio(sine, delta: float, beta: float):
     """Refracted kz/k for sin(α) in vacuum and n = 1 − δ + iβ, using the decaying root."""
     real = sine * sine - 2 * delta

@@ -1359,6 +1359,10 @@ the end of this version before you update.
   the header, the README and the end of the batch say in how many frames. User Manual 5.7, Physics and Methods 8.8.
 - **Batch Export ▸ Settings gives αi and its source.** An αi nobody typed is shown with where it came from: the
   instrument profile, the file, or measured on the frame. User Manual 5.7.
+- **The second ring of the reflected beam is named only where it can be seen (GIWAXS).** The Phase assignment
+  report gives the share of the beam in the film that a silicon or glass substrate reflects at the frame's αi and
+  names a second ring for each hkl, with its offset in q_z, from 1 %; below that it says none is expected.
+  Physics and Methods 7.11; User Manual 5.9.
 - **A ring with two directions is read as such (GIWAXS).** Crystallites with a set of planes parallel to the
   substrate and others with them perpendicular to it — edge-on and face-on crystallites of a conjugated polymer —
   give a Hermans f that averages the two and can be near 0 though no crystallite is random. Every ring is also

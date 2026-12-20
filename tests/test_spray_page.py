@@ -73,7 +73,7 @@ class Computing(Workers):
         self.ended += 1
 
 
-def wait(condition, seconds: float = 10.0) -> None:
+def wait(condition, seconds: float = 30.0) -> None:  # (only a hang reaches it: a slow runner can take 10 s)
     end = time.monotonic() + seconds
     while not condition():
         assert time.monotonic() < end, "the page did not get there in time"

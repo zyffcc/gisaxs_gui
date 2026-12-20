@@ -243,8 +243,32 @@ def test_report_names_the_radial_axis_and_every_unassigned_peak():
         expected = geometry.wavevector_inv_angstrom * math.sin(geometry.incidence_rad)
         assert assignment["q_axis"]["k_sin_alpha_i_inv_A"] == pytest.approx(expected)
         report = "\n".join(assignment_lines({"phase_assignment": assignment}))
-        assert basis in report and "transmitted and reflected channels" in report
+        assert basis in report and "each hkl can give a second ring" in report  # αi 0.2° at 1 Å: 1–4 %
         assert "Δd/d = " in report and "Δq = " in report and "1.32000 Å⁻¹ unassigned" in report
+
+
+def test_a_second_ring_for_each_hkl_is_named_where_the_substrate_reflects_the_beam_in_the_film() -> None:
+    """The reflected channel carries |r|² of the film–substrate interface (Physics and Methods 7.11): strong just
+    above the substrate's critical angle, below 1 % from about 1.5 times it; outside the tables the channels are named
+    without a weight."""
+    from src.gimap.features.assistant.application.pipeline_assignment import axis_text, reflected_weight
+
+    k = 2 * math.pi / 1.0  # 1 Å: αc of silicon 0.144°, of glass 0.146°
+    weights = [reflected_weight(angle, k * math.sin(math.radians(angle)), 0.1)[0] for angle in (0.15, 0.2, 0.3)]
+    assert weights[0] > 0.2 and 0.01 < weights[1] < 0.02 and weights[2] < 0.002
+    _, shift = reflected_weight(0.2, k * math.sin(math.radians(0.2)), 0.1)
+    assert shift == pytest.approx(2 * k * math.sqrt(math.sin(math.radians(0.2)) ** 2 - math.sin(math.radians(0.1)) ** 2))
+
+    def axis(angle, critical, wavelength=1.0):
+        scale = 2 * math.pi / wavelength * math.sin(math.radians(angle))
+        return axis_text({"kind": "refracted_transmitted", "incidence_deg": angle, "critical_angle_deg": critical,
+                          "k_sin_alpha_i_inv_A": scale})
+
+    assert "reflects about 28 % of the beam in the film" in axis(0.15, 0.1) and "second ring" in axis(0.15, 0.1)
+    assert "reflects about 98 % " in axis(0.12, 0.1) and "reflects about 1.4 % " in axis(0.2, 0.1)  # (no 1e+02)
+    assert "reflects below 1 %" in axis(0.3, 0.1) and "is not expected" in axis(0.3, 0.1)
+    assert "second ring" not in axis(0.1, 0.15)  # below the film's αc: the beam does not reach the substrate
+    assert "transmitted and reflected channels can give two rings" in axis(0.2, 0.1, wavelength=4.0)  # 3.1 keV
 
 
 def test_xeuss_example_cif_predicts_the_bulk_rock_salt_reference_rings() -> None:
