@@ -21,6 +21,9 @@ from .normalisation import Normalisation
 MAX_GAP_GUARD_PX = 20
 
 
+BAD_BACKGROUND_TRANSMISSION = "The background's transmission T_B must be above 0 and at most 1."
+
+
 @dataclass(frozen=True)
 class Corrections:
     """What to correct; the defaults change nothing."""
@@ -38,6 +41,10 @@ class Corrections:
     background_scale_auto: bool = False
     """Scale the background by the dose ratio of each frame and the background (exposure times, or the monitor of
     the normalisation; ``background_scale.py``); ``background_scale`` where the headers do not give it."""
+    background_transmission: Optional[float] = None
+    """A frame in transmission: the background measurement's transmission T_B against the empty beam (1 for air or
+    the empty beam, the empty cell's or the buffer's); with the normalisation's T, Auto scales by the dose ratio
+    times T / T_B. ``None``: not known."""
     flat_field_path: Optional[str] = None
     """A flat field (detector response) of the frame's shape: every frame is divided by it, normalised to mean 1
     over the pixels it keeps; pixels at or below the response floor or not finite are left out (``flat_field.py``).
@@ -126,6 +133,8 @@ class Corrections:
             raise ValueError("The background dark scale must be nonnegative and finite.")
         if self.poisson_variance not in ("observed", "smoothed"):
             raise ValueError("Unknown Poisson variance model.")
+        if self.background_transmission is not None and not 0.0 < float(self.background_transmission) <= 1.0:
+            raise ValueError(BAD_BACKGROUND_TRANSMISSION)
 
     @property
     def is_identity(self) -> bool:

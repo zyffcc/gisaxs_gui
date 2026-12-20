@@ -111,8 +111,8 @@ class OptionsPanelView(NormalisationView, ReductionErrorsView):
         self.background_scale_auto.setToolTip(
             "Auto scales the background by each frame's dose over the background's: the ratio of the exposure "
             "times, or of the monitor chosen under Normalisation (times the exposure ratio when the exposure is "
-            "also divided out). It does not include the sample's transmission: multiply by it yourself for a "
-            "background measured without the sample. Where the headers give no ratio, Scale is used.")
+            "also divided out); for SAXS in transmission also by T / T_B when both transmissions are entered. "
+            "Where the headers give no ratio, Scale is used.")
         self.background_scale_spin = _spin(section, -1e6, 1e6, 1.0, decimals=4, step=0.05)
         self.background_scale_spin.setToolTip("Scale applied to the background after its dark subtraction.")
         background_scale.addWidget(self.background_scale_auto)
@@ -126,6 +126,20 @@ class OptionsPanelView(NormalisationView, ReductionErrorsView):
         self.background_frame_spin.setToolTip("Frame of a NeXus background file")
         form.addRow("Scale", background_scale)
         form.addRow("", self.background_ratio_label)
+        self.background_transmission_row = QWidget(section)  # SAXS in transmission only (the page shows it)
+        transmission = QHBoxLayout(self.background_transmission_row)
+        transmission.setContentsMargins(0, 0, 0, 0)
+        self.background_transmission_check = QCheckBox("Background transmission T_B", self.background_transmission_row)
+        self.background_transmission_check.setToolTip(
+            "The transmission of the background measurement against the empty beam: 1 for air or the empty beam, "
+            "that of the empty cell or of the buffer in it. With the sample's Transmission T under Normalisation, "
+            "Auto scales the background by the dose ratio times T / T_B.")
+        self.background_transmission_spin = _spin(self.background_transmission_row, 0.0001, 1.0, 1.0, decimals=4,
+                                                  step=0.01)
+        self.background_transmission_spin.setEnabled(False)
+        transmission.addWidget(self.background_transmission_check)
+        transmission.addWidget(self.background_transmission_spin, 1)
+        form.addRow(self.background_transmission_row)
         form.addRow("Frame", self.background_frame_spin)
         section.add_layout(form)
         self.background_dark_check = QCheckBox("Background is already\ndark-subtracted", section)

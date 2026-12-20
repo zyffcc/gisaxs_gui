@@ -46,6 +46,8 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         for spin in (self.background_scale_spin, self.background_frame_spin):
             spin.valueChanged.connect(self._background_changed)
         self.background_scale_auto.toggled.connect(self._background_changed)
+        self.background_transmission_check.toggled.connect(self._background_transmission_toggled)
+        self.background_transmission_spin.valueChanged.connect(self._background_changed)
         self.background_scale_label.linkActivated.connect(self._use_background_ratio)
         for widget in (self.minimum_check, self.maximum_check):
             widget.toggled.connect(self._limits_changed)
@@ -111,6 +113,8 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
             frame=self.background_frame_spin.value(),
             scale=self._entered_background_scale(),
             auto=self.background_scale_auto.isChecked(),
+            transmission=(self.background_transmission_spin.value() if self.background_transmission_check.isChecked()
+                          else None),
         )
         self.background_label.setText(Path(path).name)
         self.background_label.setToolTip(path)
@@ -121,6 +125,10 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         self.background_label.setText(tr("No background"))
         self.background_label.setToolTip("")
         self._options_changed()
+
+    def _background_transmission_toggled(self, checked: bool) -> None:
+        self.background_transmission_spin.setEnabled(bool(checked))
+        self._background_changed()
 
     def _background_changed(self, *_args) -> None:
         path = self.view_model.state.corrections.background_path
@@ -326,6 +334,7 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         self.regions_panel.setVisible(kind in ("giwaxs", "transmission"))
         self.gisaxs_cuts.setVisible(kind == "gisaxs")
         self.mirror_fill_check.setVisible(grazing_wide)  # a GIWAXS correction: not offered for GISAXS
+        self.background_transmission_row.setVisible(kind == "transmission")  # T_B: SAXS in transmission only
         self.intensity_section.setVisible(grazing_wide)  # GIWAXS corrections: not offered for GISAXS
         self._show_flat_field()  # (GISAXS and GIWAXS) what it did to the frame now shown
         self._sync_reduction_errors()

@@ -235,7 +235,7 @@ def test_the_mask_step_asks_to_look_at_scale_one_and_one_click_uses_the_ratio(tm
         assert analysis.background_scale_used.value == pytest.approx(3.0) and label.isHidden()
         assert page.step_rail.state("mask") == "ok"
         assert page.background_ratio_label.text() == (
-            "Background × 3 from the exposure ratio (30 s / 10 s); the sample's transmission is not included.")
+            "Background × 3 from the exposure ratio (30 s / 10 s).")
         assert toasts == ["The background is now scaled by each frame's dose ratio; this frame: × 3."]
         spin = page.background_scale_spin  # shows the scale subtracted, greyed out; the entered 1 is kept
         assert spin.value() == pytest.approx(3.0) and not spin.isEnabled() and "1 is used" in spin.toolTip()
@@ -272,3 +272,209 @@ def test_a_series_of_different_exposures_says_the_background_is_subtracted_with_
     finally:
         page.dispose()
         assert page.tasks.wait(10)
+
+
+# -- the transmissions of a frame in transmission ----------------------------------------------------------------
+
+def _in_transmission(ratio, sample=None, background=None, **corrections):
+    return background_scale(Corrections(normalisation=Normalisation(transmission=sample),
+                                        background_transmission=background, **corrections),
+                            ratio, in_transmission=True)
+
+
+def test_in_transmission_auto_scales_by_t_over_t_b_and_asks_for_the_one_missing():
+    from src.gimap.features.analyze.application.settings_file import (AnalyzeSettings, settings_from_record,
+                                                                      settings_record)
+    from src.gimap.features.analyze.domain.background_scale import with_transmissions
+
+    ratio = BackgroundRatio(3.0, EXPOSURES, exposures=(30.0, 10.0))
+    air = _in_transmission(ratio, 0.5, 1.0, background_scale_auto=True)  # an empty-beam background
+    assert air.value == pytest.approx(1.5) and air.check == "" and air.ratio.transmitted
+    buffer = _in_transmission(ratio, 0.39, 0.40, background_scale_auto=True)  # a dilute sample in its buffer
+    assert buffer.value == pytest.approx(3.0 * 0.975) and buffer.check == ""
+    solvent = _in_transmission(ratio, 0.5, 0.4, background_scale_auto=True)  # the solute absorbs less: above 1
+    assert solvent.value == pytest.approx(3.75)
+    grazing = background_scale(Corrections(background_scale_auto=True, background_transmission=0.4,
+                                           normalisation=Normalisation(transmission=0.5)), ratio)
+    assert grazing.value == pytest.approx(3.0) and not grazing.ratio.transmitted  # not used in grazing incidence
+    for sample, background in ((None, None), (0.39, None), (None, 0.4)):  # one missing: not T alone
+        used = _in_transmission(ratio, sample, background, background_scale_auto=True)
+        assert used.value == pytest.approx(3.0) and used.check == "transmission"
+        assert used.ratio.transmissions == (sample, background)
+    same_dose = BackgroundRatio(1.0, EXPOSURES, exposures=(10.0, 10.0))
+    assert _in_transmission(same_dose).check == "transmission"  # scale 1 leaves T / T_B out
+    assert _in_transmission(same_dose, background_scale=0.6).check == ""  # an entered scale is the user's
+    untouched = _in_transmission(same_dose, 0.5, 1.0)
+    assert untouched.check == "ratio" and untouched.ratio.value == pytest.approx(0.5)
+    no_ratio = BackgroundRatio(None, why="no exposure time in this frame's header")
+    entered = _in_transmission(no_ratio, 0.5, 1.0, background_scale_auto=True)  # T is set: not "T is not set"
+    assert entered.ratio.transmissions == (0.5, 1.0) and entered.value == 1.0 and not entered.auto
+    assert entered.check == "transmission_scale"  # no dose ratio is invented: Scale is the user's to enter
+    assert _in_transmission(no_ratio, 0.5, 1.0, background_scale=0.5).check == ""
+    assert with_transmissions(ratio, 1.5, 1.0).transmissions == (None, 1.0)  # not a transmission
+    record = air.record()
+    assert record["ratio"]["transmissions"] == [0.5, 1.0] and record["ratio"]["transmitted"] is True
+    assert record["in_transmission"] is True
+    with pytest.raises(ValueError, match="T_B must be above 0"):
+        Corrections(background_transmission=1.2)
+    saved = settings_from_record(settings_record(AnalyzeSettings(corrections=Corrections(background_transmission=0.8))))
+    assert saved.corrections.background_transmission == 0.8
+
+
+def test_a_frame_in_transmission_subtracts_the_background_times_t_over_t_b_and_says_so(tmp_path):
+    from src.gimap.features.analyze.domain import TRANSMISSION
+    from src.gimap.shared.methods_text import methods_text
+
+    refs = References(tmp_path)
+    background = np.array([[20, 40, 10]])
+    path = refs.add("background", background, 10)
+    analyze = AnalyzeFrame(refs, None)
+    sample = np.array([[100, 150, 30]])
+    options = Corrections(bad_pixels=False, background_path=path, background_scale_auto=True, error_model="poisson",
+                          background_transmission=0.8, normalisation=Normalisation(transmission=0.4))
+    common = {"metadata": {"stored_dtype": sample.dtype.str, "exposure_time_s": 30}, "summed_frames": ()}
+    analyze.correct_pixels(common, sample.astype(np.float32), np.ones(sample.shape, bool), options, None, TRANSMISSION)
+    np.testing.assert_allclose(common["data"], sample - 1.5 * background)
+    np.testing.assert_allclose(common["extra_variance"], 2.25 * background)
+    used = common["background_scale_used"]
+    record = {"corrections": {"background_path": path, "background_frame": 0, "background_scale_used": used.record()}}
+    assert intensity_lines(record)[0] == ("background frame: background.edf (index 0) x 1.5 (dose ratio: exposure "
+                                          "times 30 s / 10 s, transmissions T = 0.4, T_B = 0.8), subtracted after "
+                                          "the dark frame")
+    from tests.test_methods_text import GIWAXS as RECORD
+
+    text = methods_text({**RECORD, "measurement": "transmission",
+                         "corrections": {**RECORD["corrections"], **record["corrections"]}})
+    assert ("ratio of the two frames' exposure times times the ratio of the sample's to the background's "
+            "transmission, T / T_B = 0.4 / 0.8 (1.5), was subtracted") in text
+
+
+def test_the_mask_step_asks_for_the_transmission_of_a_frame_in_transmission(tmp_path, qt_application):
+    from PyQt5.QtTest import QTest
+    from PyQt5.QtWidgets import QApplication
+
+    page = _page(tmp_path)
+    try:
+        page.view_model.set_mode("transmission")
+        page.add_paths([tmp_path / "film.cbf"])
+        assert page.tasks.wait(20)
+        page.background_scale_auto.setChecked(True)
+        page._apply_background(str(tmp_path / "substrate.cbf"))
+
+        def settled(previous):
+            for _ in range(200):
+                QTest.qWait(20)
+                if page.view_model.state.analysis is not previous and page.tasks.wait(0):
+                    break
+            assert page.tasks.wait(20)
+            QApplication.processEvents()
+            return page.view_model.state.analysis
+
+        analysis = settled(page.view_model.state.analysis)
+        used = analysis.background_scale_used
+        assert used.auto and used.value == pytest.approx(3.0) and used.check == "transmission"
+        assert not page.background_transmission_row.isHidden()  # T_B: offered in transmission
+        label = page.background_scale_label
+        assert not label.isHidden() and label.text().startswith("This frame is in transmission and neither the "
+                                                                "sample's transmission T nor the background's T_B")
+        assert page.step_rail.state("mask") == "warn"
+        assert "transmission T or T_B of the background not set" in page.step_rail.detail("mask")
+        page.transmission_check.setChecked(True)
+        page.transmission_spin.setValue(0.5)
+        page._options_timer.stop()
+        page.run_analysis()
+        analysis = settled(analysis)
+        assert analysis.background_scale_used.value == pytest.approx(3.0)  # T alone is not used
+        assert label.text().startswith("The sample's transmission T = 0.5 is set, the background's T_B is not")
+        page.background_transmission_check.setChecked(True)
+        assert page.background_transmission_spin.isEnabled()
+        page.background_transmission_spin.setValue(0.8)
+        analysis = settled(analysis)
+        assert analysis.corrections.background_transmission == pytest.approx(0.8)
+        assert analysis.background_scale_used.value == pytest.approx(1.875) and label.isHidden()
+        assert page.background_ratio_label.text() == ("Background × 1.875 from the exposure ratio (30 s / 10 s) and "
+                                                      "the transmissions T / T_B = 0.5 / 0.8.")
+        assert page.step_rail.state("mask") == "ok"
+    finally:
+        page.dispose()
+        assert page.tasks.wait(10)
+
+
+# -- a curve well below zero after the background -----------------------------------------------------------------
+
+def _curve(intensity, x_label="q (Å⁻¹)", title="Radial"):
+    from src.gimap.features.analyze.domain.models import Curve
+
+    intensity = np.asarray(intensity, dtype=float)
+    x = np.linspace(0.1, 1.0, intensity.size)
+    return Curve("radial", title, x, intensity, np.ones_like(intensity), np.full(intensity.size, 50), x_label)
+
+
+def test_five_points_in_a_row_below_minus_three_sigma_are_found_with_their_q_range():
+    from src.gimap.features.analyze.domain.below_zero import below_zero, first_below_zero
+
+    noise = np.random.default_rng(3).normal(5.0, 1.0, 200)
+    assert below_zero(_curve(noise)) is None
+    low = noise.copy()
+    low[150:156] = -4.0  # six points at −4σ
+    found = below_zero(_curve(low))
+    x = np.linspace(0.1, 1.0, 200)
+    assert found.points == 6 and found.x_from == pytest.approx(x[150]) and found.x_to == pytest.approx(x[155])
+    assert found.lowest == pytest.approx(-4.0)
+    four = noise.copy()
+    four[150:154] = -4.0
+    assert below_zero(_curve(four)) is None  # four in a row: noise can do that over many curves
+    edge = noise.copy()
+    edge[:3] = np.nan  # no data under the beam stop
+    edge[3:9] = -4.0  # the first bins with data: the beam stop's edge, not looked at
+    assert below_zero(_curve(edge)) is None
+    gap = low.copy()
+    gap[153] = np.nan  # a bin without data (a gap) ends a run: 3 and 2 points
+    assert below_zero(_curve(gap)) is None
+    signed = np.random.default_rng(4).normal(5.0, 1.0, 201)  # a signed cut, q_y from −1 to 1
+    q_y = np.linspace(-1.0, 1.0, 201)
+    signed[97:104] = np.nan  # the beam stop at q_y = 0
+    signed[94:97] = signed[104:107] = -4.0  # three points on each side of it: its edge
+    from src.gimap.features.analyze.domain.models import Curve
+
+    cut = Curve("horizontal", "Horizontal", q_y, signed, np.ones(201), np.full(201, 50), "qy (Å⁻¹)")
+    assert below_zero(cut) is None
+    signed[0:5] = -4.0  # the high-|q_y| end of a signed cut is looked at
+    found = below_zero(cut)
+    assert found.points == 5 and found.x_from == pytest.approx(-1.0)
+    assert first_below_zero([_curve(low, "χ (°)", "Azimuthal")]) is None  # angular profiles are not looked at
+    assert first_below_zero([_curve(noise), _curve(low, title="Out-of-plane")]).curve == "Out-of-plane"
+
+
+def test_the_mask_step_says_where_the_curve_lies_below_zero_and_why(qt_application):
+    from types import SimpleNamespace
+
+    from PyQt5.QtWidgets import QLabel
+
+    from src.gimap.features.analyze.presentation.bindings.background_scale import (STEP_BELOW_ZERO,
+                                                                                    BackgroundScaleMixin)
+
+    class Host(BackgroundScaleMixin):
+        background_scale_label = None
+
+    host = Host()
+    host.background_scale_label = QLabel()
+    low = np.full(100, 5.0)
+    low[60:66] = -4.0
+    curves = SimpleNamespace(curves=[_curve(low)])
+    film = SimpleNamespace(kind="giwaxs", reduction=curves)
+    manual = SimpleNamespace(auto=False, ratio=BackgroundRatio(None))
+    assert host._show_below_zero(film, manual) == STEP_BELOW_ZERO
+    text = host.background_scale_label.text()
+    assert "the curve Radial lies below zero at q = 0.645–0.691 Å⁻¹ (6 points in a row, down to -4.0 σ)" in text
+    assert "the film attenuates the substrate's scattering" in text
+    solution = SimpleNamespace(kind="transmission", reduction=curves)
+    assert host._show_below_zero(solution, manual) == STEP_BELOW_ZERO
+    assert "(dose ratio, T and T_B)" in host.background_scale_label.text()
+    assert "displace some of it" in host.background_scale_label.text()
+    settled = SimpleNamespace(auto=True, ratio=BackgroundRatio(1.2, transmitted=True))
+    assert host._show_below_zero(solution, settled) == ""  # said, but the step stays ok
+    assert not host.background_scale_label.isHidden()
+    clean = SimpleNamespace(kind="giwaxs", reduction=SimpleNamespace(curves=[_curve(np.full(100, 5.0))]))
+    host.background_scale_label.hide()
+    assert host._show_below_zero(clean, manual) == "" and host.background_scale_label.isHidden()

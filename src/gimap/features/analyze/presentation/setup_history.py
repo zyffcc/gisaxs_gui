@@ -71,7 +71,8 @@ def restore(view_model, setup: Setup) -> None:
 _CORRECTIONS = (
     (("mask_shapes", "mask_path"), "mask"),
     (("dark_path", "dark_frame", "dark_scale"), "dark frame"),
-    (("background_path", "background_frame", "background_scale", "background_scale_auto"), "background"),
+    (("background_path", "background_frame", "background_scale", "background_scale_auto", "background_transmission"),
+     "background"),
     (("flat_field_path",), "flat field"),
     (("normalisation",), "normalisation"),
     (("mirror_fill",), "mirror filling"),

@@ -572,6 +572,7 @@ class BatchExportMixin(SettingsImportMixin):
             (self.minimum_check, corrections.minimum is not None), (self.maximum_check, corrections.maximum is not None),
             (self.solid_angle_check, corrections.solid_angle), (self.polarization_check, corrections.polarization is not None),
             (self.background_scale_auto, corrections.background_scale_auto),
+            (self.background_transmission_check, corrections.background_transmission is not None),
             (self.refraction_check, bool(corrections.critical_angle_deg)),
             (self.sector_check, giwaxs.sector is not None), (self.box_check, giwaxs.box is not None),
         ]
@@ -580,10 +581,12 @@ class BatchExportMixin(SettingsImportMixin):
                 check.setChecked(bool(value))
         for spin, value in ((self.minimum_spin, corrections.minimum), (self.maximum_spin, corrections.maximum),
                             (self.polarization_spin, corrections.polarization),
-                            (self.critical_angle_spin, corrections.critical_angle_deg)):
+                            (self.critical_angle_spin, corrections.critical_angle_deg),
+                            (self.background_transmission_spin, corrections.background_transmission)):
             if value is not None:
                 with QSignalBlocker(spin):
                     spin.setValue(value)
+        self.background_transmission_spin.setEnabled(corrections.background_transmission is not None)
         if giwaxs.sector is not None:
             sector = giwaxs.sector
             for spin, value in ((self.sector_chi_min, sector.chi_min_deg), (self.sector_chi_max, sector.chi_max_deg),

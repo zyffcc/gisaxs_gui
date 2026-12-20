@@ -22,7 +22,8 @@ NORMALISATION = Normalisation(exposure="header", monitor="header", monitor_key="
                               thickness_mm=1.5, absolute_factor=2e-3)
 CHANGED = dict(
     dark_path="dark.tif", dark_frame=2, dark_scale=0.5, background_path="empty.tif", background_frame=1,
-    background_scale=2.5, background_scale_auto=True, flat_field_path="flat.edf", minimum=1.0, maximum=1e6,
+    background_scale=2.5, background_scale_auto=True, background_transmission=0.8, flat_field_path="flat.edf",
+    minimum=1.0, maximum=1e6,
     gap_guard_px=2, mask_path="mask.tif",
     mask_shapes=(MaskShape("polygon", ((0, 0), (5, 0), (5, 5)), origin="beam_stop"),
                  MaskShape("rectangle", ((10, 10), (20, 20)), mode="include")),

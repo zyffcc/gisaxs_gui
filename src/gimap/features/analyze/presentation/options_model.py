@@ -37,15 +37,17 @@ class OptionsModelMixin:
     # -- corrections -------------------------------------------------------------------
 
     def set_background(self, path: Optional[str | Path], *, frame: int = 0, scale: float = 1.0,
-                       auto: bool = False) -> None:
+                       auto: bool = False, transmission: Optional[float] = None) -> None:
         """Subtract ``scale ×`` this frame from every analysed frame (``None`` stops); with ``auto`` the scale is
-        each frame's dose ratio to the background where the headers give it."""
+        each frame's dose ratio to the background where the headers give it. ``transmission``: the background
+        measurement's T_B (a frame in transmission), ``None`` when not known."""
         self.state.corrections = replace(
             self.state.corrections,
             background_path=str(path) if path else None,
             background_frame=max(0, int(frame)),
             background_scale=float(scale),
             background_scale_auto=bool(auto) and bool(path),
+            background_transmission=float(transmission) if transmission is not None and path else None,
         )
 
     def set_dark(self, path: Optional[str | Path], *, frame: int = 0, scale: float = 1.0) -> None:

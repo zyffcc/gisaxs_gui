@@ -70,6 +70,9 @@ DARK = "A dark frame was subtracted."
 DARK_SCALED = "A dark frame scaled by {scale} was subtracted."
 BACKGROUND = "A background frame scaled by {scale} was subtracted."
 BACKGROUND_DOSE = "A background frame scaled by the ratio of the two frames' {dose} ({scale}) was subtracted."
+BACKGROUND_DOSE_T = ("A background frame scaled by the ratio of the two frames' {dose} times the ratio of the "
+                     "sample's to the background's transmission, T / T_B = {sample} / {background} ({scale}), was "
+                     "subtracted.")
 DOSE_EXPOSURE, DOSE_MONITOR, DOSE_BOTH = "exposure times", "monitor counts", "exposure times and monitor rates"
 FLAT = "The intensities were divided by a flat field."
 EXCLUDED = "The reduction left out {items}."
@@ -216,7 +219,14 @@ def _subtracted(record: Mapping[str, Any]) -> list:
         if used.get("auto") and source:
             dose = DOSE_BOTH if "exposure" in source and "monitor" in source else (
                 DOSE_EXPOSURE if "exposure" in source else DOSE_MONITOR)
-            sentences.append(Phrase(BACKGROUND_DOSE, {"dose": Phrase(dose), "scale": _g(scale)}))
+            ratio = used.get("ratio") or {}
+            sample, background = (list(ratio.get("transmissions") or []) + [None, None])[:2]
+            if ratio.get("transmitted") and _number(sample) is not None and _number(background) is not None:
+                sentences.append(Phrase(BACKGROUND_DOSE_T, {"dose": Phrase(dose), "scale": _g(scale),
+                                                            "sample": _g(_number(sample)),
+                                                            "background": _g(_number(background))}))
+            else:
+                sentences.append(Phrase(BACKGROUND_DOSE, {"dose": Phrase(dose), "scale": _g(scale)}))
         else:
             sentences.append(Phrase(BACKGROUND, {"scale": _g(scale)}))
     if corrections.get("flat_field") or corrections.get("flat_field_path"):

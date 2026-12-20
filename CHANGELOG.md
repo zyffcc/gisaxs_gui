@@ -965,6 +965,13 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Background of a frame in transmission: Auto scales by T / T_B; a curve below zero after the background is
+  said.** In **SAXS** mode, **Auto** beside the background's **Scale** multiplies the dose ratio by T / T_B: the
+  sample's **Transmission T** (Normalisation) over the new **Background transmission T_B** (1 for air or the empty
+  beam, else the empty cell's or the buffer's). Without one of them, the Mask step asks for it; without a dose ratio
+  it asks for the scale. When a curve along q lies below −3σ for 5 points in a row after the background, the Mask step
+  names the q range and what to check. The curve header, the record and the Methods paragraph name T and T_B.
+  Grazing incidence does not use them. User Manual 5.2, Physics and Methods 4.6.
 - **Fit Peaks in a Window ▸ d Along the Ring: d along the surface normal and in the plane, for the strain of a film.**
   On the full ring of a GIWAXS frame, the selected peak is fitted again in sectors of 10° of χ, and a straight line
   of d against sin²ψ gives d⊥, d∥ and how many % larger or smaller d∥ is, with errors, plotted with the sectors.

@@ -28,6 +28,7 @@ from src.gimap.shared.reproduction import file_reference
 from ..domain import (
     GISAXS,
     GIWAXS,
+    TRANSMISSION,
     Corrections,
     apply_flat_field,
     intensity_factor,
@@ -208,9 +209,10 @@ class FramePreprocessingMixin(FlatFieldMixin):
         the mask is kept, so a mask of another detector is refused instead of failing every later analysis."""
         self._file_mask(str(path), (int(frame_shape[0]), int(frame_shape[1])))
 
-    def _corrected(self, raw, valid, corrections, record, exposures, header=None):
+    def _corrected(self, raw, valid, corrections, record, exposures, header=None, kind=None):
         """Convert ADU, subtract references, apply validity limits and divide by the flat response. ``header``: the
-        frame's ``header_values`` (of a sum, the sums), for the background's dose ratio."""
+        frame's ``header_values`` (of a sum, the sums), for the background's dose ratio; ``kind``: the measurement
+        (in transmission the background's scale includes the sample's transmission)."""
         data = detector_counts(raw, corrections, exposures=exposures)
         model = record["error_model_used"]
         if model == "poisson" and (corrections.dark_path or corrections.background_path or corrections.offset_adu
@@ -241,7 +243,7 @@ class FramePreprocessingMixin(FlatFieldMixin):
             if scale:
                 net, usable = subtract_background(net, usable, dark_counts, dark.valid, scale, what="dark")
             ratio = background_ratio(header or {}, background.header, corrections.normalisation, exposures)
-            used = background_scale(corrections, ratio, exposures)
+            used = background_scale(corrections, ratio, exposures, in_transmission=kind == TRANSMISSION)
             record["background_scale_used"] = used
             background_factor = used.value
             data, valid = subtract_background(data, valid, net, usable, background_factor)
@@ -274,7 +276,7 @@ class FramePreprocessingMixin(FlatFieldMixin):
     def _preprocess(
         self, raw_data: np.ndarray, raw_valid: np.ndarray, corrections: Corrections,
         metadata: Mapping[str, Any], mirror_geometry: Optional[DetectorGeometry], geometry=None, exposures=1,
-        *, mask_bitmap=None, header=None,
+        *, mask_bitmap=None, header=None, kind=None,
     ) -> dict:
         """The frame to reduce and what was done to it (fields of ``FrameAnalysis``).
 
@@ -300,7 +302,7 @@ class FramePreprocessingMixin(FlatFieldMixin):
                 record["raw_valid"] = raw_valid  # re-analysing without them starts from the detector's mask
             return record
         data, valid = self._corrected(raw_data, usable, corrections, record, exposures,
-                                      header if header is not None else header_values(metadata))
+                                      header if header is not None else header_values(metadata), kind)
         filled = None
         if corrections.mirror_fill and mirror_geometry is not None:
             if not ((mirror_geometry.tilted or mirror_geometry.sample_roll_deg) and has_intensity_corrections(corrections)):
@@ -337,7 +339,7 @@ class FramePreprocessingMixin(FlatFieldMixin):
                 common["correction_files"][corrections.film_cif_path] = file_reference(corrections.film_cif_path)
         common.update(self._preprocess(raw_data, raw_valid, corrections, common["metadata"], mirror_geometry, geometry,
                                        exposures=1 + len(common.get("summed_frames", ())), mask_bitmap=mask_bitmap,
-                                       header=common.get("header_values")))
+                                       header=common.get("header_values"), kind=kind))
         counting = common["error_model_used"] == "poisson"
         if kind == GIWAXS and geometry is not None and has_intensity_corrections(corrections):
             self._correct_intensity(common, raw_data, raw_valid, geometry, corrections, counting)

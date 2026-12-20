@@ -411,9 +411,57 @@ ANALYZE_RUNTIME_ZH = {
         "这一帧由 {frames} 帧相加而成，文件头没有曝光时间：比例 1 只扣除一帧背景。请在“校正”中输入背景的比例"
         "（例如 {frames}）。",
     "background scale 1, dose ratio {ratio}": "背景比例 1，剂量比 {ratio}",
+    "The background frame was measured with {background}, this frame with {sample}, and the transmissions are "
+    "T = {sample_t}, T_B = {background_t}: Scale 1 subtracts {share} of the background this frame holds. "
+    "<a href=\"auto\">Use the {what} times T / T_B</a>.":
+        "背景帧的测量条件是 {background}，这一帧是 {sample}，透射率 T = {sample_t}、T_B = {background_t}：比例 1 扣除的是"
+        "这一帧所含背景的 {share}。<a href=\"auto\">改用{what}乘以 T / T_B</a>。",
+    "This frame is in transmission and neither the sample's transmission T nor the background's T_B is set: the "
+    "background behind the sample is attenuated by T / T_B, which the scale leaves out. Enter T under Mask & "
+    "corrections ▸ Normalisation ▸ Transmission T and T_B in Background transmission T_B below the background's Scale (1 for air or "
+    "the empty beam, else the empty cell's or the buffer's); Auto then scales by the dose ratio times T / T_B.":
+        "这一帧是透射测量，但样品的透射率 T 和背景的 T_B 都没有设置：样品后面的背景被衰减 T / T_B，而比例没有计入。"
+        "请在 掩膜与校正 ▸ 归一化 ▸ 透射率 T 中输入 T，在背景“比例”下方的 背景透射率 T_B 中输入 T_B（空气或空光束为 1，否则为空样品池或"
+        "缓冲液的透射率）；“自动”随后按剂量比乘以 T / T_B 缩放。",
+    "The sample's transmission T = {sample_t} is set, the background's T_B is not: enter it in Background transmission T_B "
+    "below the background's Scale (1 for air or the empty beam, else the empty cell's or the buffer's); Auto then scales by the dose "
+    "ratio times T / T_B.":
+        "样品的透射率 T = {sample_t} 已设置，背景的 T_B 没有：请在背景“比例”下方的 背景透射率 T_B 中输入（空气或空光束为 1，否则为空样品池"
+        "或缓冲液的透射率）；“自动”随后按剂量比乘以 T / T_B 缩放。",
+    "The background's transmission T_B = {background_t} is set, the sample's T is not: enter it under Mask & "
+    "corrections ▸ Normalisation ▸ Transmission T; Auto then scales by the dose ratio times T / T_B.":
+        "背景的透射率 T_B = {background_t} 已设置，样品的 T 没有：请在 掩膜与校正 ▸ 归一化 ▸ 透射率 T 中输入；"
+        "“自动”随后按剂量比乘以 T / T_B 缩放。",
+    "This frame is in transmission and the headers give no dose ratio: Scale 1 subtracts the background as if "
+    "this frame and the background had the same dose and T = T_B. Enter Scale = dose ratio × T / T_B (T the "
+    "sample's, T_B the background measurement's transmission, both against the empty beam).":
+        "这一帧是透射测量，文件头没有剂量比：比例 1 相当于假设这一帧与背景剂量相同且 T = T_B。请输入 比例 = 剂量比 × "
+        "T / T_B（T 为样品的、T_B 为背景测量的透射率，都相对空光束）。",
+    "With the transmissions entered, T / T_B = {factor}.": "按已输入的透射率，T / T_B = {factor}。",
+    "background scale 1, expected {ratio} (dose ratio × T / T_B)": "背景比例 1，应为 {ratio}（剂量比 × T / T_B）",
+    "transmission T or T_B of the background not set": "未设置透射率 T 或背景的 T_B",
+    "background scale 1 in transmission without a dose ratio": "透射测量没有剂量比时用背景比例 1",
+    "Background × {ratio} from the {what} ({detail}) and the transmissions T / T_B = {sample_t} / {background_t}.":
+        "背景 × {ratio}，取自{what}（{detail}）和透射率 T / T_B = {sample_t} / {background_t}。",
+    "Dose ratio from the {what} times T / T_B = {sample_t} / {background_t}: {ratio}.":
+        "{what}给出的剂量比乘以 T / T_B = {sample_t} / {background_t}：{ratio}。",
+    "The background is now scaled by each frame's dose ratio times T / T_B; this frame: × {ratio}.":
+        "背景现在按每帧的剂量比乘以 T / T_B 缩放；这一帧：× {ratio}。",
     "background scale 1 for a sum of {frames}": "{frames} 帧之和用背景比例 1",
-    "Background × {ratio} from the {what} ({detail}); the sample's transmission is not included.":
-        "背景 × {ratio}，取自{what}（{detail}）；未计入样品的透射率。",
+    "After the background, the curve {curve} lies below zero at {name} = {start}–{end}{unit} ({points} points in a "
+    "row, down to {lowest} σ): the background subtracted holds more than this frame there. Check the background's "
+    "Scale{what} and that the background was measured like this frame.":
+        "扣除背景后，曲线 {curve} 在 {name} = {start}–{end}{unit} 处低于零（连续 {points} 个点，最低 {lowest} σ）："
+        "那里扣除的背景比这一帧所含的多。请检查背景的比例{what}，以及背景是否与这一帧在相同条件下测得。",
+    " (dose ratio, T and T_B)": "（剂量比、T 和 T_B）",
+    " Particles in a solvent displace some of it: a small negative constant at high q is real, and Fitting's "
+    "Background may then lie below zero.":
+        "溶剂中的颗粒会排开一部分溶剂：高 q 处略低于零的常数是真实的，这时拟合中的背景（Background）可以低于零。",
+    " In grazing incidence the film attenuates the substrate's scattering, so a substrate frame subtracted whole is "
+    "too much; a different αi also moves the Yoneda band.":
+        "掠入射下薄膜会衰减衬底的散射，整帧扣除衬底帧会扣得过多；αi 不同也会移动 Yoneda 带。",
+    "curve below zero after the background": "扣除背景后曲线低于零",
+    "Background × {ratio} from the {what} ({detail}).": "背景 × {ratio}，取自{what}（{detail}）。",
     "The scale Auto uses for this frame. Where the headers give no dose ratio, {scale} is used: untick Auto to "
     "change it.": "自动比例用于此帧的比例。文件头没有剂量比时使用 {scale}：取消勾选“自动”即可修改。",
     "Auto: no dose ratio, {why}: Scale {scale} is used.": "自动：没有剂量比，{why}：使用比例 {scale}。",

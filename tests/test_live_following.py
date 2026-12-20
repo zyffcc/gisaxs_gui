@@ -490,10 +490,13 @@ def test_the_page_follows_a_growing_file_and_exports_every_frame_once(tmp_path: 
         new = [text for text, level in said if text.startswith("live_00001.h5: ") and level == "ok"]
         arrived = [text for text in new if text.endswith(("new frames", "new frame"))]
         assert arrived and all(text in arrived or " curves in " in text for text in new)  # (and each frame's curves)
-        # Whenever the Data step said which frame was the newest complete one, more were counted already.
+        # Whenever the Data step said which frame was the newest complete one, more were counted already. (The line
+        # is written when the frame is analysed; on a busy machine the watch may have handed out the rest of the
+        # frames by the time the test reads it, so it is compared with what was handed out at most.)
         assert all(text.startswith("Still growing: frame ") and text.endswith(" is the newest complete one")
                    for text, _handed, _frames in notes)
-        assert all(int(text.split()[3]) <= handed + 1 < frames_then for text, handed, frames_then in notes)
+        assert all(int(text.split()[3]) <= handed + 1 and int(text.split()[3]) < frames_then
+                   for text, handed, frames_then in notes)
         assert "Still growing" not in page.source_label.text()  # the run is over: every frame counted is complete
         # At the end: every frame, the last one on screen.
         analysis = page.view_model.state.analysis

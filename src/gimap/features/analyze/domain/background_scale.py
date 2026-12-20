@@ -5,14 +5,17 @@ holds of it; the curves still look plausible. The dose follows the frame normali
 (section 4.12): with a monitor from the header and an exposure time, the monitor is a rate (a flux, a ring current)
 and the ratio is (t_I / t_B)(M_I / M_B); with a monitor and no exposure it is an integrated count, M_I / M_B; else
 t_I / t_B. For a sum of N frames the header gives the sums: a rate is their mean weighted by the exposures
-(``summed_header_values``). The sample's transmission is not part of it: a background measured without the sample in the beam is
-scaled by T as well, by hand.
+(``summed_header_values``). For a frame in transmission, with the sample's total transmission T (Normalisation) and the
+background measurement's T_B (1 for air or the empty beam, the empty cell's or the buffer's transmission), both against
+the empty beam: I = D_I T (S + S_B) and B = D_B T_B S_B, so S = (I − r (T/T_B) B) / (D_I T) and the scale is
+r · T / T_B. In grazing incidence no constant scale is exact (the film attenuates the substrate's scattering by an
+amount that depends on q and the exit angle), and the transmissions are not used.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Mapping, Optional
 
 from .normalisation import EXPOSURE_KEY, HEADER, OFF, VALUE
@@ -34,7 +37,9 @@ NO_SAMPLE_MONITOR = "this frame's header has no monitor {key}"
 @dataclass(frozen=True)
 class BackgroundRatio:
     """``value``: the sample's dose over the background's, or ``None`` with ``why``; ``source``: what it was taken
-    from. ``exposures`` and ``monitors``: (sample, background), each ``None`` where not used or not known."""
+    from. ``exposures`` and ``monitors``: (sample, background), each ``None`` where not used or not known.
+    ``transmissions``: the sample's and the background's transmission (T, T_B) entered for a frame in transmission,
+    each ``None`` when not; ``transmitted``: ``value`` includes T / T_B."""
 
     value: Optional[float]
     source: str = ""
@@ -42,10 +47,28 @@ class BackgroundRatio:
     exposures: tuple[Optional[float], Optional[float]] = (None, None)
     monitors: tuple[Optional[float], Optional[float]] = (None, None)
     monitor_key: Optional[str] = None
+    transmissions: tuple[Optional[float], Optional[float]] = (None, None)
+    transmitted: bool = False
 
     def record(self) -> dict:
         return {"value": self.value, "source": self.source or None, "why": self.why or None,
-                "exposure_s": list(self.exposures), "monitor": list(self.monitors), "monitor_key": self.monitor_key}
+                "exposure_s": list(self.exposures), "monitor": list(self.monitors), "monitor_key": self.monitor_key,
+                "transmissions": list(self.transmissions), "transmitted": self.transmitted}
+
+
+def _transmission(value: Any) -> Optional[float]:
+    t = _positive(value)
+    return t if t is not None and t <= 1.0 else None
+
+
+def with_transmissions(ratio: BackgroundRatio, sample: Optional[float], background: Optional[float]) -> BackgroundRatio:
+    """``ratio`` of a frame in transmission with the sample's transmission ``sample`` and the background's
+    ``background`` (each 0 < T ≤ 1, against the empty beam) kept, and the value times T / T_B when both are known
+    (which can exceed 1: a dilute sample in a buffer that absorbs more than the solute)."""
+    known = (_transmission(sample), _transmission(background))
+    if ratio.value is None or None in known:
+        return replace(ratio, transmissions=known)
+    return replace(ratio, value=ratio.value * known[0] / known[1], transmissions=known, transmitted=True)
 
 
 def _positive(value: Any) -> Optional[float]:
@@ -104,20 +127,32 @@ def background_ratio(sample: Mapping[str, Any], background: Mapping[str, Any], n
 class BackgroundScale:
     """The scale used (``value``), whether it came from the ratio (``auto``) and the ratio found. ``check``: what
     the Mask step asks to look at — ``"ratio"`` (scale 1 left while the dose ratio differs), ``"sum"`` (scale 1 left
-    for a sum of frames with no exposure times), else ``""``."""
+    for a sum of frames with no exposure times), ``"transmission"`` (a frame in transmission with a dose ratio, Auto
+    or scale 1, without the sample's or the background's transmission: the background behind the sample is attenuated
+    by T / T_B, which the scale leaves out; after ``"ratio"``, which offers the dose ratio first),
+    ``"transmission_scale"`` (a frame in transmission, scale 1, no dose
+    ratio: the scale is the user's to enter, the dose ratio times T / T_B), else ``""``. An entered scale other than 1
+    is the user's and never checked. ``in_transmission``: the frame is measured in transmission."""
 
     value: float
     auto: bool
     ratio: BackgroundRatio
     summed: int = 1
+    in_transmission: bool = False
 
     @property
     def check(self) -> str:
-        if self.auto or self.value != 1.0:
-            return ""
-        if self.ratio.value is not None:
-            return "ratio" if abs(self.ratio.value - 1.0) > MISMATCH else ""
-        return "sum" if self.summed > 1 else ""
+        untouched = not self.auto and self.value == 1.0
+        known = self.ratio.value is not None
+        if untouched and known and abs(self.ratio.value - 1.0) > MISMATCH:
+            return "ratio"
+        if self.in_transmission and known and (untouched or self.auto) and None in self.ratio.transmissions:
+            return "transmission"
+        if untouched and not known and self.summed > 1:
+            return "sum"
+        if self.in_transmission and untouched and not known:
+            return "transmission_scale"
+        return ""
 
     @property
     def source(self) -> str:
@@ -125,7 +160,8 @@ class BackgroundScale:
 
     def record(self) -> dict:
         return {"value": float(self.value), "source": self.source, "auto": bool(self.auto), "check": self.check or None,
-                "summed_frames": int(self.summed), "ratio": self.ratio.record(), "tolerance": MISMATCH}
+                "summed_frames": int(self.summed), "ratio": self.ratio.record(), "tolerance": MISMATCH,
+                "in_transmission": bool(self.in_transmission)}
 
 
 def _dose_text(ratio: Mapping[str, Any]) -> str:
@@ -136,6 +172,9 @@ def _dose_text(ratio: Mapping[str, Any]) -> str:
         parts.append(f"exposure times {times[0]:g} s / {times[1]:g} s")
     if ratio.get("source") and "monitor" in ratio["source"] and None not in monitors:
         parts.append(f"monitor {ratio.get('monitor_key')} {monitors[0]:.4g} / {monitors[1]:.4g}")
+    if ratio.get("transmitted"):
+        sample, background = ratio["transmissions"]
+        parts.append(f"transmissions T = {sample:.4g}, T_B = {background:.4g}")
     return ", ".join(parts) or str(ratio.get("source") or "")
 
 
@@ -154,13 +193,19 @@ def record_line(record: Mapping[str, Any], name: str, index: int = 0) -> str:
     return f"background frame: {name} (index {int(index)}) x {float(record['value']):.4g} ({how}), subtracted after the dark frame"
 
 
-def background_scale(corrections, ratio: BackgroundRatio, summed: int = 1) -> BackgroundScale:
-    """``corrections.background_scale``, or with ``background_scale_auto`` the dose ratio when there is one."""
+def background_scale(corrections, ratio: BackgroundRatio, summed: int = 1, *,
+                     in_transmission: bool = False) -> BackgroundScale:
+    """``corrections.background_scale``, or with ``background_scale_auto`` the dose ratio when there is one (for a
+    frame ``in_transmission``, times T / T_B when the normalisation's transmission T and the background's
+    ``background_transmission`` are both entered)."""
+    if in_transmission:
+        ratio = with_transmissions(ratio, getattr(getattr(corrections, "normalisation", None), "transmission", None),
+                                   getattr(corrections, "background_transmission", None))
     auto = bool(getattr(corrections, "background_scale_auto", False)) and ratio.value is not None
     value = float(ratio.value) if auto else float(corrections.background_scale)
-    return BackgroundScale(value, auto, ratio, max(1, int(summed)))
+    return BackgroundScale(value, auto, ratio, max(1, int(summed)), bool(in_transmission))
 
 
 __all__ = ["record_line", "EXPOSURES", "EXPOSURES_AND_MONITOR", "MISMATCH", "MONITOR", "NO_BACKGROUND_EXPOSURE", "NO_BACKGROUND_MONITOR",
            "NO_SAMPLE_EXPOSURE", "NO_SAMPLE_MONITOR", "BackgroundRatio", "BackgroundScale", "background_ratio",
-           "background_scale"]
+           "background_scale", "with_transmissions"]

@@ -25,11 +25,16 @@ REDUCTION_ERRORS_ZH = {
     "Scale applied to the background after its dark subtraction.": "对已扣除暗场的背景乘以此比例。",
     "Auto scales the background by each frame's dose over the background's: the ratio of the exposure "
     "times, or of the monitor chosen under Normalisation (times the exposure ratio when the exposure is "
-    "also divided out). It does not include the sample's transmission: multiply by it yourself for a "
-    "background measured without the sample. Where the headers give no ratio, Scale is used.":
+    "also divided out); for SAXS in transmission also by T / T_B when both transmissions are entered. "
+    "Where the headers give no ratio, Scale is used.":
         "自动按每帧的剂量与背景帧剂量之比缩放背景：取曝光时间之比，或“归一化”中所选监视器之比（同时除以曝光时间时，"
-        "再乘以曝光时间之比）。不包含样品的透过率：背景是在样品不在光路中时测得的，请自己再乘以透过率。"
-        "文件头给不出比值时，使用“比例”中的值。",
+        "再乘以曝光时间之比）；透射 SAXS 在两个透射率都输入时还乘以 T / T_B。文件头给不出比值时，使用“比例”中的值。",
+    "Background transmission T_B": "背景透射率 T_B",
+    "The transmission of the background measurement against the empty beam: 1 for air or the empty beam, that "
+    "of the empty cell or of the buffer in it. With the sample's Transmission T under Normalisation, Auto scales "
+    "the background by the dose ratio times T / T_B.":
+        "背景测量相对空光束的透射率：空气或空光束为 1，否则为空样品池或池中缓冲液的透射率。与“归一化”中样品的"
+        "透射率 T 一起，“自动”按剂量比乘以 T / T_B 缩放背景。",
     "Background is already\ndark-subtracted": "背景已扣除暗场",
     "Dark scale for background": "背景的暗场比例",
     "Auto uses the background-to-dark exposure ratio, or the sample dark scale if either time is missing.":

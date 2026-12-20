@@ -1200,23 +1200,45 @@ and the background, counted as the normalisation counts the dose (section 4.12):
 r = t_I / t_B                              no header monitor in the normalisation
 r = M_I / M_B                              a header monitor without the exposure (an integrated count)
 r = (t_I / t_B) · (M̄_I / M_B)              a header monitor with the exposure (a rate; M̄ the mean over a sum)   (4.6a)
+s_B = r · T / T_B                          a frame in transmission with T and T_B entered                       (4.6b)
 ```
 
 `t` are the header exposure times (of a sum, their sum; a typed exposure time stands for a frame without one) and
 `M` the monitor of that name in both headers. A missing or non-positive value gives no ratio: Auto then uses the
 entered Scale and says which value is missing; with a monitor missing in one header, the exposure ratio is used.
-The ratio does not include the sample's transmission: a background measured without the sample in the beam (an
-empty cell) is scaled by `T` as well, by hand; under a film in grazing incidence the substrate's scattering is
-attenuated by the film by an amount that depends on q and α_f, and no constant scale is exact. `s_B` enters (4.6),
+For a frame in transmission (**SAXS** mode) the two measurements see the background through different
+absorbers. With `T` the sample's transmission (Normalisation; the sample in its cell, against the empty beam) and
+`T_B` that of the background measurement (**Background transmission T_B**; 1 for air or the empty beam, the empty
+cell's or the cell with the buffer otherwise, against the empty beam), `I = D_I T (S + S_B)` and `B = D_B T_B S_B`,
+so that `S = (I − r (T/T_B) B) / (D_I T)`: Auto uses (4.6b) and the normalisation divides by `T` (section 4.12),
+which keeps the absolute scale. `T / T_B` can exceed 1 (a solute that absorbs less than its solvent). With one of the two
+missing, Auto uses `r` alone and the Mask step asks for the other: `T` alone would be exact only for an empty-beam
+background (for a dilute sample in water, `T ≈ T_B ≈ 0.3`, the scale `r · T` would leave 70 % of the buffer). A frame in
+transmission with the untouched Scale 1 and no dose ratio is also asked about: the scale, `r · T / T_B`, is then the
+user's to enter. In grazing incidence `T` and `T_B` are not used: the film attenuates the substrate's scattering by
+an amount that depends on q and α_f, and no constant scale is exact. `s_B` enters (4.6),
 the dark coefficient `c_K` and the variance (section 4.10) as used. While Scale is the untouched 1, Auto is off and
-`|r − 1| > 0.02`, the Mask step asks to look at it: a 10 s background subtracted from a 30 s frame with scale 1
+`|r − 1| > 0.02` (`|r · T / T_B − 1|` when T and T_B are entered), the Mask step asks to look at it:
+a 10 s background subtracted from a 30 s frame with scale 1
 removes a third of the background the frame holds. A sum of N > 1 frames with no exposure times and scale 1 is
 said too (one background frame is subtracted from N). Exposure times are exact and monitors fluctuate by a few
 tenths of a percent, so 2 % separates a real mismatch from noise. The record keeps `corrections.background_scale_used`
-(value, source, the ratio with its exposure times and monitors, and why there is none); each curve file has a
+(value, source, the ratio with its exposure times, monitors and the transmissions it includes, and why there is
+none); each curve file has a
 header line `background frame: <name> (index k) x s_B (<source>), subtracted after the dark frame`.
 
-Implementation: `src/gimap/features/analyze/domain/background_scale.py`, `src/gimap/features/analyze/application/frame_preprocessing.py`
+**A curve below zero after the background.** When at least 5 adjacent bins with data of a curve along q lie below
+`−3σ` (a bin without data ends a run; the 3 bins with data at the beam stop's edge are not looked at: the first of
+the curve, or on a signed cut those nearest q = 0 on each side), the background subtracted holds more than the frame there;
+Gaussian noise puts five such points in a row at a given bin with a probability of about 10⁻¹⁴. Unless the scale
+itself is asked about (above), the Mask step names the curve and its q range and asks
+to check the scale (the dose ratio and, in transmission, `T` and `T_B`) and that the background was measured like
+the frame. Two causes are physical: particles in a solvent displace some of it, which leaves a small negative constant
+at high q (in transmission with Auto, the dose ratio and both transmissions, the line is shown without marking the
+step); and in grazing incidence the film attenuates the substrate's scattering, so a substrate frame subtracted
+whole is too much.
+
+Implementation: `src/gimap/features/analyze/domain/background_scale.py`, `src/gimap/features/analyze/application/frame_preprocessing.py`, `src/gimap/features/analyze/domain/below_zero.py`
 
 ### 4.7 Gap guard
 

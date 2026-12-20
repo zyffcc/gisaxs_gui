@@ -1859,9 +1859,16 @@ Set **Dark scale** for the sample and **Scale** for the background. **Auto** bes
 by each frame's dose: the ratio of the exposure times, or of the monitor chosen under **Normalisation** (times the
 exposure ratio when the exposure is divided out too). Each frame of a Series or Batch Export gets its own ratio.
 Scale then shows, greyed out, the ratio used for the frame shown, and the line under it where the ratio came from;
-or which header value is missing, and the entered Scale is used (untick Auto to change it). Auto does not
-include the sample's transmission: for a background measured without the sample, multiply by it yourself and
-enter the scale. While Scale is the untouched 1 and the headers give another ratio (by more than 2 %), the Mask step
+or which header value is missing, and the entered Scale is used (untick Auto to change it). For a frame in
+transmission (**SAXS** mode), Auto also multiplies by T / T_B: **Transmission T** under **Normalisation** is the
+sample's (in its cell), **Background transmission T_B** below Scale is the background measurement's (1 for air or the
+empty beam, else the empty cell's or the cell with the buffer), both against the empty beam. Without one of them, with
+Auto or the untouched Scale 1, the Mask step asks for it; without a dose ratio in the headers it asks for Scale =
+dose ratio × T / T_B. In grazing incidence T and T_B are not used: no constant scale is exact under a film. When a
+curve along q lies below zero after the background (5 points in a row below −3σ), the Mask step names the q range
+and what to check: the scale, and whether the background was measured like the frame; particles in a solvent can
+leave a small negative constant at high q, which is real.
+While Scale is the untouched 1 and the headers give another ratio (by more than 2 %), the Mask step
 asks to look at it, for example "The background frame was measured with 10 s, this frame with 30 s: Scale 1
 subtracts 33 % of the background this frame holds"; **Use the exposure ratio** in that line ticks Auto. An entered
 scale other than 1 is kept, with the ratio shown beside it. A Series map over frames of different exposure times

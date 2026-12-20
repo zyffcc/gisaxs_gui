@@ -38,6 +38,9 @@ METHODS_ZH = {
     "A background frame scaled by {scale} was subtracted.": "扣除了乘以 {scale} 的背景帧。",
     "A background frame scaled by the ratio of the two frames' {dose} ({scale}) was subtracted.":
         "扣除了背景帧，比例取两帧{dose}之比（{scale}）。",
+    "A background frame scaled by the ratio of the two frames' {dose} times the ratio of the sample's to the "
+    "background's transmission, T / T_B = {sample} / {background} ({scale}), was subtracted.":
+        "扣除了背景帧，比例取两帧{dose}之比乘以样品与背景的透射率之比 T / T_B = {sample} / {background}（{scale}）。",
     "exposure times": "曝光时间",
     "monitor counts": "监视器计数",
     "exposure times and monitor rates": "曝光时间和监视器计数率",
