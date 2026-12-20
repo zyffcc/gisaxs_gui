@@ -13,7 +13,9 @@ The intensity is GIMaP's one forward model of a cut, ``cut_model`` (Physics and 
   (``model_library``), the 2D hexagonal paracrystal (D, σnn/D) or Percus–Yevick hard spheres (R_HS, φ); in the LMA
   (P·S) or the DA (P + |<F>|²(S − 1));
 * the families: sphere, random cylinder, vertical cylinder (the proposal network's, ``NETWORK_FAMILIES``) and, for
-  manual fits, the core–shell sphere (``model_library.core_shell``);
+  manual fits, the core–shell sphere (``model_library.core_shell``) and the hemispheroid on the substrate
+  (``hemispheroid``: base radius R, height a R; in the effective interface a sphere of radius R, so a is fitted only
+  with the angles of the cut or in a vertical cut, ``fit_engine.fitted_parameters``);
 * links between parameters (``Parameter.tie``) and inequalities (``FitModel.inequalities``): ``fit_links``;
 * BG a constant background, A/(1+(|q|/w)^ν) the beam tail at q = 0 (key ``resolution peak``; Predict parameters
   takes ν = 2, the Lorentzian wings of the resolution function), A_d (1 + (|q|/w_d)²)^−(1+H) the diffuse scattering
@@ -61,6 +63,7 @@ FAMILIES = {
     "cylinder": ("Random cylinder", ("R", "sigma_R", "h", "sigma_h")),
     "vertical_cylinder": ("Vertical cylinder", ("R", "sigma_R")),
     "core_shell_sphere": ("Core–shell sphere", ("R", "sigma_R", "t_shell", "core_contrast")),
+    "hemispheroid": ("Hemispheroid", ("R", "sigma_R", "aspect")),
 }
 NETWORK_FAMILIES = ("sphere", "cylinder", "vertical_cylinder")
 """The families of Predict parameters; the others are for Refine and Search (``model_library``)."""
@@ -112,13 +115,18 @@ INFO = {
     "sigma_R": ParameterInfo("σR/R", "", 0.2, 0.01, 1.0, tip="Relative spread of the radius (of the size distribution chosen in Sizes)"),
     "h": ParameterInfo("h", "nm", 10.0, 0.5, 1000.0, tip="Mean height (length) of the cylinders"),
     "sigma_h": ParameterInfo("σh/h", "", 0.2, 0.01, 1.0, tip="Relative spread of the height"),
-    "D": ParameterInfo("D", "nm", 30.0, 1.0, 3000.0, tip="Mean distance between neighbours (paracrystal)"),
+    "D": ParameterInfo("D", "nm", 30.0, 1.0, 3000.0,
+                       tip="Mean centre-to-centre distance between neighbours (paracrystal; the gap is D − 2R)"),
     "sigma_nn": ParameterInfo("σnn/D", "", 0.25, 0.01, 1.0,
                               tip="Relative standard deviation of the distance between neighbours (Hosemann paracrystal)"),
     "t_shell": ParameterInfo("t", "nm", 2.0, 0.0, 200.0, tip="Thickness of the shell: the outer radius is R + t"),
     "core_contrast": ParameterInfo("ρc/ρs", "", 2.0, 0.0, 100.0,
                                    tip="Scattering contrast of the core relative to that of the shell (0: a hollow "
                                        "shell, 1: a homogeneous sphere of radius R + t)"),
+    "aspect": ParameterInfo("H/R", "", 1.0, 0.1, 3.0,
+                            tip="Height over base radius of the islands, the same for every size (1: a hemisphere, "
+                                "below 1: flatter; half an ellipsoid, not a spherical cap). It is seen only with the "
+                                "cut's angles (Grazing incidence and substrate) or in a vertical cut"),
     "R_hs": ParameterInfo("R_HS", "nm", 6.0, 0.3, 1000.0,
                           tip="Hard-sphere radius: half the closest distance between the centres (Percus–Yevick)"),
     "phi": ParameterInfo("φ", "", 0.2, 0.0, 0.55, tip="Volume fraction of the hard spheres (Percus–Yevick)"),
@@ -146,9 +154,10 @@ INFO = {
                              tip="Exit angle of the cut (the detector row of the horizontal cut)"),
     "wavelength": ParameterInfo("λ", "nm", 0.1, 0.005, 1.0, free=False, tip="Wavelength"),
     "refl_amp": ParameterInfo("|r|", "", 0.0, 0.0, 1.0, free=False,
-                              tip="Size of the effective reflection coefficient of the exit-reflected path (spheres)"),
+                              tip="Size of the effective reflection coefficient of the exit-reflected path "
+                                  "(spheres and hemispheroids)"),
     "refl_phase": ParameterInfo("arg r", "rad", 0.0, -math.pi, math.pi, free=False,
-                                tip="Phase of the effective reflection coefficient (spheres)"),
+                                tip="Phase of the effective reflection coefficient (spheres and hemispheroids)"),
 }
 
 

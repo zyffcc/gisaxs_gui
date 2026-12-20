@@ -544,7 +544,7 @@ def test_a_giwaxs_curve_or_series_in_fitting_is_said_to_be_one_and_no_particle_f
             transmission = kind == "transmission"
             assert ("evaluated at q_z = 0" in note.message_label.text()) is transmission
             assert page.reflected_beam.isHidden() is transmission and page.predict_substrate_button.isHidden() is transmission
-            assert page.model_editor._grazing.isHidden() is transmission  # Spheres in grazing incidence: not here
+            assert page.model_editor._grazing.isHidden() is transmission  # Grazing incidence and substrate: not here
         page.open_curve(ring)
         _settle()
         # In-situ series: the same for a folder of GIWAXS curves; Single keeps its own

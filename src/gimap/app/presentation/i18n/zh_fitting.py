@@ -109,7 +109,8 @@ FITTING_ZH = {
     "Relative spread of the radius (of the size distribution chosen in Sizes)": "半径的相对分布宽度（尺寸分布中所选的分布）",
     "Mean height (length) of the cylinders": "圆柱的平均高度（长度）",
     "Relative spread of the height": "高度的相对分布宽度",
-    "Mean distance between neighbours (paracrystal)": "相邻颗粒的平均间距（次晶）",
+    "Mean centre-to-centre distance between neighbours (paracrystal; the gap is D − 2R)":
+        "相邻颗粒中心之间的平均距离（次晶；间隙为 D − 2R）",
     "Relative standard deviation of the distance between neighbours (Hosemann paracrystal)":
         "相邻颗粒间距的相对标准差（Hosemann 次晶）",
     "Constant added to the whole curve": "加在整条曲线上的常数",
@@ -122,7 +123,7 @@ FITTING_ZH = {
     "Exponent ν of the beam tail (how fast it falls)": "光束尾项的指数 ν（下降的快慢）",
     "Factor k": "因子 k",
     "Overall factor of everything but the background (usually fixed at 1)": "除背景外所有项的总因子（通常固定为 1）",
-    "Spheres in grazing incidence": "掠入射下的球",
+    "Grazing incidence and substrate": "掠入射与基底",
     "αi = αf = 0: spheres at q_z = 0 (effective interface approximation, no substrate needed). With αi, αf and λ of the cut: direct and exit-reflected path, with a free effective reflection coefficient r = |r|·e^(i·arg r); free |r| and arg r to fit it. Cylinders are not affected.":
         "αi = αf = 0：球在 q_z = 0 处计算（有效界面近似，不需要基底信息）。给出切线的 αi、αf 和 λ：直射与出射反射两条路径，"
         "有效反射系数 r = |r|·e^(i·arg r) 可以拟合（把 |r| 和 arg r 设为自由）。圆柱不受影响。",
@@ -130,9 +131,10 @@ FITTING_ZH = {
         "切线的入射角；与 αf 都为 0 时，球在 q_z = 0 处计算（有效界面）",
     "Exit angle of the cut (the detector row of the horizontal cut)": "切线的出射角（水平切线所在的探测器行）",
     "Wavelength": "波长",
-    "Size of the effective reflection coefficient of the exit-reflected path (spheres)": "出射反射路径的有效反射系数的大小（球）",
+    "Size of the effective reflection coefficient of the exit-reflected path (spheres and hemispheroids)":
+        "出射反射路径的有效反射系数的大小（球和半椭球）",
     "Gaussian q resolution (1σ) applied to the particle terms; 0: none": "作用于颗粒项的高斯 q 分辨率（1σ）；0：不展宽",
-    "Phase of the effective reflection coefficient (spheres)": "有效反射系数的相位（球）",
+    "Phase of the effective reflection coefficient (spheres and hemispheroids)": "有效反射系数的相位（球和半椭球）",
     "q₊R of the spheres (q₊ = kᵢ + k_f): {values}": "球的 q₊R（q₊ = kᵢ + k_f）：{values}",
     "Sizes by number | by intensity: {values}": "尺寸 按数目 | 按强度：{values}",
     "Which radius to report: R of the table, {meanings}, with its interval, the size law and its width. The two means "

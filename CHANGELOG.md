@@ -241,7 +241,7 @@ the end of this version before you update.
   pass, show a Flags column, draw the trend against time, and save the fits as NXcanSAS or into the results database.
   Compare ▸ Add ▸ **Series from a Results Database…** reads a recorded series without its frames. Manual sections 5.1, 5.6,
   6.5, 7.2, 12 and 13; *Physics and Methods* 11.12–11.14.
-- **Fitting: several curves fitted together, the four-term DWBA with a known substrate, and an MCMC check.** **Fitting ▸ Fit Several Curves Together…** fits a list of curves with one χ², values shared or each curve's own, every curve with its own scale and background; **Analyze ▸ Send Both Cuts to Fitting** writes a frame's horizontal cut and its vertical cut (`<stem>_fit_input_qz.dat`, with its geometry) and lists both there. The vertical cut is computed in the four-term DWBA of spheres or upright cylinders on the substrate, point by point along αf, and holds the cylinders' height that a horizontal cut cannot see. Model's card *Spheres in grazing incidence* has a **Substrate** (Si, SiO₂, plate glass, Au from Henke's tables at 4.9–30 keV, or δ and β typed): with αi and αf the spheres of a manual fit are then in the four-term DWBA, and the line below names the level in use. Results ▸ Uncertainty and Report… has a **Posterior check (MCMC)** tab: a short ensemble MCMC run on the posterior of the solution in Model (Predict's own, or the last Refine or Search) beside the intervals it checks, with τ, R̂ and a verdict; a check only, it changes no value. The original three levels of Predict parameters retain their benchmark results. Checked against BornAgain 24.1 to 4 · 10⁻⁴ (horizontal cut) and 2 · 10⁻⁴ (vertical cut) with size distributions. Manual 6.2, 6.4, 6.6, chapter 13; *Physics and Methods* 9.17–9.19.
+- **Fitting: several curves fitted together, the four-term DWBA with a known substrate, and an MCMC check.** **Fitting ▸ Fit Several Curves Together…** fits a list of curves with one χ², values shared or each curve's own, every curve with its own scale and background; **Analyze ▸ Send Both Cuts to Fitting** writes a frame's horizontal cut and its vertical cut (`<stem>_fit_input_qz.dat`, with its geometry) and lists both there. The vertical cut is computed in the four-term DWBA of spheres or upright cylinders on the substrate, point by point along αf, and holds the cylinders' height that a horizontal cut cannot see. Model's card *Grazing incidence and substrate* has a **Substrate** (Si, SiO₂, plate glass, Au from Henke's tables at 4.9–30 keV, or δ and β typed): with αi and αf the spheres of a manual fit are then in the four-term DWBA, and the line below names the level in use. Results ▸ Uncertainty and Report… has a **Posterior check (MCMC)** tab: a short ensemble MCMC run on the posterior of the solution in Model (Predict's own, or the last Refine or Search) beside the intervals it checks, with τ, R̂ and a verdict; a check only, it changes no value. The original three levels of Predict parameters retain their benchmark results. Checked against BornAgain 24.1 to 4 · 10⁻⁴ (horizontal cut) and 2 · 10⁻⁴ (vertical cut) with size distributions. Manual 6.2, 6.4, 6.6, chapter 13; *Physics and Methods* 9.17–9.19.
 - **Sputter ▸ Analyze: Au and Ag on TiO₂ at any energy from 8 to 15 keV.** The TiO₂ network was retrained on images
   simulated at 8–15 keV and αi 0.25–0.55°, with optical constants that follow the energy (the earlier ones exactly at
   12 keV) and with parts of the detector cut away, so a TiO₂ scan in that range is analysed as usual at its own energy,
@@ -644,7 +644,7 @@ the end of this version before you update.
 - **Physics and Methods, section 9.12:** a record of fit1d (removed in this version) — its model and how well it
   recovered known parameters on 200 curves it had never seen, against which section 9.13 compares Predict parameters
   (the benchmark is `tools/benchmarks/fit1d_recovery.py`, with an independent forward model).
-- **Fitting, spheres in grazing incidence:** a new card in Model, *Spheres in grazing incidence*. By default
+- **Fitting, spheres in grazing incidence:** a new card in Model, *Grazing incidence and substrate*. By default
   nothing changes: spheres are evaluated at q_z = 0 (the effective interface approximation, no substrate
   needed). Entering αi, αf and λ of the cut evaluates spheres as the direct plus the exit-reflected path with a
   free effective reflection coefficient |r|·e^(i·arg r); the results then show q₊R of each sphere. Physics and
@@ -1969,6 +1969,22 @@ the end of this version before you update.
 
 ### Fitting
 
+- **Hemispheroids: islands on the substrate, with their height.** A new particle family in the Model step for Refine
+  and Search: base radius R, its size distribution, and **H/R**, the same for every size (1 a hemisphere, below 1
+  flatter), on every level of *Grazing incidence and substrate* and in the vertical cut of Fit Several Curves
+  Together. Without the cut's angles a hemispheroid scatters like a sphere of the same radius, so the fit keeps H/R at
+  its value; with the angles and a known substrate one horizontal cut at the Yoneda angle gives it (on simulated cuts
+  H/R to ±0.003–0.02 and R to 0.1 %); Refine and Fit Several Curves Together also start from the best of eight
+  compared values of H/R, so flat islands are found from the default of 1. A note under the card says when H/R is left
+  out, trades off against a free reflection coefficient or is fitted, and links to the card of the angles, *Grazing
+  incidence and substrate*. Results and the joint fit give the island height H = (H/R)·R in nm, its ± from R and H/R
+  with their correlation. Low, narrow islands leave H/R open on one cut, which its error shows. A broad log-normal
+  size distribution takes about a second per evaluation. Checked against BornAgain 24.1 (median deviation 2 × 10⁻⁴ to
+  1.7 × 10⁻³). User Manual 6.2; *Physics and Methods* 9.4, 9.10, 9.14.
+- **Fitting, a peak the model misses.** After a poor fit in which no particle has S(q) on, when the curve has an
+  interference peak the model misses, the line under the quality names its position and **Turn On S(q) and Refine**
+  turns S(q) on, starts the distance from the peak and refines. For particles that Predict parameters does not propose
+  (core–shell spheres, hemispheroids) the advice does not offer it. User Manual 6.2; *Physics and Methods* 9.8.
 - **The height of upright cylinders in Fit Several Curves Together.** When Model has no height, *Refine* scans
   starting heights from 2 to 100 nm, refines from the three best and keeps the fit with the lowest χ²ᵣ. A single
   start could end at a neighbouring fringe of the vertical cut, a few nanometres off, with a poor vertical fit; the
@@ -1988,7 +2004,7 @@ the end of this version before you update.
 - **A term held off adds no free values.** With Tail A or Diffuse A fixed at 0, the term's width and exponent are not
   fitted or counted. A free amplitude at 0, or Background at 0, says what that means and what to do instead of
   *widen the range* (User Manual 6.2; *Physics and Methods* 9.6).
-- **Transmission curves in Fitting.** A transmission I(q) no longer shows Model ▸ Spheres in grazing incidence while
+- **Transmission curves in Fitting.** A transmission I(q) no longer shows Model ▸ Grazing incidence and substrate while
   Model holds no angles or substrate. The Start page's nanostructure card reads *GISAXS · SAXS*, and the automatic
   report names a traced beam stop as such (User Manual 3.2, 6.2).
 - **Predict parameters gives the same solutions in every run on Apple silicon.** On a Mac with Apple silicon the

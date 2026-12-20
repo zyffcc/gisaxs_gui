@@ -26,6 +26,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 from ...application.fit_quality import MISFITS, caution, solution_caution
+from ...application.fit_uncertainty import island_heights
 from ...application.solution_export import intervals_by_path, posterior_by_path, unconstrained_paths
 from ...application.single_fit import (
     GRAZING,
@@ -59,6 +60,20 @@ PLOT_FILTER = "PNG image (*.png);;SVG vector (*.svg);;PDF (*.pdf)"
 SAVE_DATA_FILTER = "CSV (*.csv);;NXcanSAS (*.h5)"
 """Save Data and Fit: the table with every term, or NXcanSAS for SasView and other NeXus programs."""
 BY_NUMBER = "Sizes by number | by intensity: {values}"
+ISLAND_HEIGHT = "Island height H = (H/R)·R, its ± from R and H/R with their correlation: {values}"
+HEIGHT_OPEN = "not determined"
+HEIGHT_AT_BOUND = "not determined (R or H/R at a bound)"
+
+
+def height_lines(heights) -> list[str]:
+    """The line of the islands' heights (``fit_uncertainty.island_heights``); a value not determined says so first."""
+    parts = []
+    for index, height, sigma, bound in heights:
+        if bound or not math.isfinite(sigma):
+            parts.append(f"{index + 1}: " + tr(HEIGHT_AT_BOUND if bound else HEIGHT_OPEN) + f" ({height:.3g} nm)")
+        else:
+            parts.append(f"{index + 1}: {height:.4g} ± {sigma:.2g} nm")
+    return [trf(ISLAND_HEIGHT, values="; ".join(parts))] if parts else []
 WHICH_R = ("Which radius to report: R of the table, {meanings}, with its interval, the size law and its width. The two "
            "means above describe the same sizes for comparison: by number as a microscope counts, by intensity "
            "(weighted by V²) as the curve sees them.")
@@ -366,12 +381,12 @@ class FitResultsMixin:
                 self.quality_label.setText("⚠ " + tr("Changed after the fit: Fit again") + "\n" + self.quality_label.text())
             elif warning := caution(result):
                 self.quality_label.setText(self.quality_label.text() + "\n⚠ " + tr(warning)
-                                           + ("\n" + tr(self.poor_fit_next(result)[0]) if warning in MISFITS else ""))
+                                           + ("\n" + self.poor_fit_next(result)[0] if warning in MISFITS else ""))
             elif note := precise_data_text(result):
                 self.quality_label.setText(self.quality_label.text() + "\n" + note)
             self._correlated_tip = ""
-            self.warnings_label.setText("\n".join(self._size_lines() + self._grazing_lines() + self._warnings(result)
-                                                   + search_note))
+            self.warnings_label.setText("\n".join(self._size_lines() + self._height_lines(result)
+                                                   + self._grazing_lines() + self._warnings(result) + search_note))
             self.warnings_label.setToolTip(self._correlated_tip)
             show_line(self.step_intro["results"], "")  # the box right below has it all (and a stale fit: its warnings)
         self.quality_label.setToolTip("" if result is None and not session.solutions
@@ -467,6 +482,13 @@ class FitResultsMixin:
         if component.law in ("gaussian", "number_gauss") and mean is not None and abs(mean - radius) > 0.005 * radius:
             return R_CUT
         return R_MEANING.get(component.law, "the mean by number")
+
+    def _height_lines(self, result) -> list[str]:
+        """The height of the islands of a fit that took H/R (Physics and Methods, section 9.14): a value the curve does
+        not determine says so first."""
+        if not self.session.result_is_current():
+            return []
+        return height_lines(island_heights(self.session.model, result))
 
     def _grazing_lines(self) -> list[str]:
         """q₊R of the spheres, as information (the range of each sphere model is in the Physics Manual)."""

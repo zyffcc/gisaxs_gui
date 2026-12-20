@@ -855,3 +855,23 @@ def test_the_fit_details_window_comes_back_after_escape() -> None:
     finally:
         page.fit_notes_dialog.hide()
         page.dispose()
+
+
+def test_a_new_fit_closes_the_advice_of_the_last_one(tmp_path) -> None:
+    from src.gimap.app.presentation.components import visible_toasts
+
+    page = _page()
+    try:
+        assert page.open_curve(_curve_file(tmp_path))
+        poor = _sphere(2.0).with_parameter((0, "R"), free=False)  # a radius far off: a poor fit and its advice
+        page.set_model(poor)
+        page.run_fit("local")
+        _wait(page)
+        advice = page._outcome
+        assert advice is not None and advice in visible_toasts(page.window())
+        page.set_model(_truth())
+        page.run_fit("local")  # a warning lasts 10 s; the next result must not stand beside it
+        assert advice not in visible_toasts(page.window())
+        _wait(page)
+    finally:
+        page.dispose()

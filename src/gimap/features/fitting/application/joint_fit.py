@@ -29,9 +29,9 @@ from src.gimap.shared.version import SOFTWARE
 
 from .fit_quality import POOR_CHI2, poor_agreement
 from ..domain import fit_links
-from ..domain.fit_engine import FitData, fit_scales, residuals
+from ..domain.fit_engine import CHOOSING_ASPECT, FitData, FitStopped, aspect_values, fit_scales, residuals
 from ..domain.fit_resolution import MISSING_DQ
-from ..domain.fit_model import FitModel, evaluate, model_to_dict
+from ..domain.fit_model import FitModel, evaluate, grazing, model_to_dict
 from ..domain.joint_fit import SHARED, HeightRangeCheck, JointCurve, JointResult, curve_errors, default_shared, fit_curves
 from ..domain.substrates import CUSTOM, MATERIALS, Substrate
 from ..domain.vertical_cut import VerticalCut
@@ -267,6 +267,11 @@ def run_joint_fit(specs: Sequence[CurveSpec], model: FitModel, substrate: Option
                 curves, result = _start_height(curves, (owner, "h"), fitted, progress, stop)
                 if result.stopped:
                     return result
+        for path in _seen_aspects(curves, fitted):
+            curves, result = _refine_from(curves, path, [curves[0].model.get(path).value]
+                                          + start_aspects(curves, path, stop, progress), fitted, progress, stop)
+            if result.stopped:
+                return result
     if result is None:
         result = fit_curves(curves, fitted, method=method, progress=progress, stop=stop)
     fitted_heights = [path for path in sorted(heights) if path[1] == "h"
@@ -336,21 +341,59 @@ def _rank(result: JointResult) -> tuple[bool, float]:
     return result.converged, -chi2 if math.isfinite(chi2) else -math.inf
 
 
+def _seen_aspects(curves, fitted) -> list:
+    """The shared, free H/R of hemispheroids that some curve depends on (a vertical cut, or a horizontal cut with its
+    angles: in the effective interface a hemispheroid is a sphere)."""
+    model = curves[0].model
+    if not any(c.model.cut is not None or grazing(c.model) is not None for c in curves):
+        return []
+    return [(owner, "aspect") for owner, component in enumerate(model.components)
+            if component.family == "hemispheroid" and (owner, "aspect") in fitted
+            and model.get((owner, "aspect")).free and not model.get((owner, "aspect")).tie]
+
+
+def start_aspects(curves, path, stop=None, progress=None) -> list[float]:
+    """Further starting H/R (``aspect_values``) by the residuals of all curves added, their scales solved. Local steps
+    from H/R = 1 can end at a wrong H/R of flat islands with a fair χ²ᵣ. Stopped: none."""
+    if progress is not None:
+        progress(0.0, CHOOSING_ASPECT)
+
+    def cost(value):
+        total = 0.0
+        for curve in curves:  # values linked to H/R follow it
+            trial = fit_links.apply_links(curve.model.with_values({path: value}))
+            r = residuals(fit_scales(trial, curve.data), curve.data)
+            total += float(r @ r)
+        return total
+
+    try:
+        return aspect_values(curves[0].model.get(path), cost, stop)
+    except FitStopped:
+        return []
+
+
 def _start_height(curves, path, fitted, progress, stop) -> tuple[list[JointCurve], JointResult]:
     """Refine from each starting height (``start_heights``); keep the fit of the lowest χ²ᵣ and its start."""
     if progress is not None:
         progress(0.0, CHOOSING_HEIGHT)
-    starts = start_heights(curves, path, stop)
+    return _refine_from(curves, path, start_heights(curves, path, stop), fitted, progress, stop)
+
+
+def _refine_from(curves, path, starts, fitted, progress, stop) -> tuple[list[JointCurve], JointResult]:
+    """Refine from each value of ``path`` in ``starts``; keep the fit of the lowest χ²ᵣ and its start. Stopped: the
+    lower χ²ᵣ of the fits so far and the one stopped, marked as stopped."""
     best = None
-    for number, height in enumerate(starts):
-        trial = [replace(c, model=c.model.with_values({path: height})) for c in curves]
+    for number, value in enumerate(starts):
+        trial = [replace(c, model=c.model.with_values({path: value})) for c in curves]
         share = None if progress is None else (
             lambda fraction, line, number=number: progress((number + fraction) / len(starts), line))
         result = fit_curves(trial, fitted, method="local", progress=share, stop=stop)
-        if best is None or result.stopped or _rank(result) > _rank(best[1]):
-            best = trial, result
         if result.stopped:
-            break
+            if best is not None and not result.chi2_reduced < best[1].chi2_reduced:
+                return best[0], replace(best[1], stopped=True, converged=False, message=result.message)
+            return trial, result
+        if best is None or _rank(result) > _rank(best[1]):
+            best = trial, result
     return best
 
 
@@ -501,10 +544,20 @@ def joint_record(result: JointResult, specs: Sequence[CurveSpec], substrate: Opt
                                    "alternate_points_per_curve": list(check.points), "unavailable": check.unavailable,
                                    "heights": height_range_rows(result)}} if check is not None else {}),
         "needs_attention": [template.format(**values) for template, values in needs_attention(result, specs)],
+        **({"island_heights": [{"particle": index + 1, "H_nm": round(height, 6), "H_sigma_nm": number(sigma),
+                                "H_over_R_at_bound": bound} for index, height, sigma, bound in heights]}
+           if (heights := joint_island_heights(result)) else {}),
         "covariance_keys": [key_name(key) for key in result.covariance_keys],
         "covariance": [[number(v) for v in row] for row in result.covariance],
         "curves": curves,
     }
+
+
+def joint_island_heights(result: JointResult) -> list[tuple[int, float, float, bool]]:
+    """``fit_uncertainty.island_heights`` of the shared R and H/R of a joint fit."""
+    from .fit_uncertainty import island_heights
+
+    return island_heights(result.models[0], result, key=lambda path: (SHARED, path))
 
 
 def model_for_page(page_model: FitModel, result: JointResult, number: int = 0) -> FitModel:
@@ -534,4 +587,4 @@ __all__ = ["CHOOSING_HEIGHT", "SEARCH_AGAIN", "DEFAULT_MIN_EXIT_ANGLE_AC", "FEW_
            "height_range_rows", "hints", "curve_label", "horizontal_review", "HORIZONTAL_WARNING", "joint_curves", "joint_record",
            "PAGE_GEOMETRY", "page_geometry",
            "key_name", "model_for_page", "needs_attention", "plot_points", "run_joint_fit", "shareable", "substrate_of",
-           "start_heights", "values_of", "warnings", "with_heights"]
+           "joint_island_heights", "start_aspects", "start_heights", "values_of", "warnings", "with_heights"]

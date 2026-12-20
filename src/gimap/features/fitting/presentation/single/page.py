@@ -34,6 +34,7 @@ from ...application.single_fit import (
     SIDES,
     Curve,
     fit_scales,
+    fitted_parameters,
     model_from_dict,
     model_from_solution,
     model_to_dict,
@@ -190,7 +191,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         check_file = self._curve_rail(curve, data)
         count = len(session.model.components)
         names = model_label(session.model)
-        free = sum(1 for _path, parameter in session.model.parameters() if parameter.free)
+        free = len(fitted_parameters(session.model))  # those the fit takes (an H/R the curve does not see: not)
         self.step_rail.set_state("model", "ok" if count else "warn", f"{names} · " + tr("{free} free").format(free=free))
         show_line(self.step_intro["model"], "" if session.edited else tr(STARTING_MODEL))  # its values: only a start
         result, solutions = session.result, session.solutions

@@ -124,7 +124,7 @@ class PredictPageMixin(PredictProgressMixin):
     def refresh_predict_cut(self) -> None:
         """The cut's angles and the level they give, under the method; without both angles, the reflected-beam
         choice of the effective interface instead. A transmission I(q) has neither: the cut settings, and Model's
-        Spheres in grazing incidence, show only while Model still holds angles or a substrate, to remove them."""
+        Grazing incidence and substrate, show only while Model still holds angles or a substrate, to remove them."""
         model = self.session.model
         geometry = cut_geometry_of(model)
         active = geometry["alpha_i"] > 0 and geometry["alpha_f"] > 0

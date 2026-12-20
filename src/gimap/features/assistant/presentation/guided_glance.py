@@ -40,6 +40,7 @@ from .guided_text import attention_title, label, ring_summary
 from .guided_words import why_words, words
 
 OK, CHECK, NONE, PARTIAL = "ok", "check", "none", "partial"
+D_TIP = "Mean centre-to-centre distance between neighbours (paracrystal; the gap is D − 2R)"
 MARKS = {OK: ("✓", "success"), CHECK: ("!", "warning"), NONE: ("—", "muted"), PARTIAL: ("≈", "info")}
 """PARTIAL: a usable answer that is a range or lacks a part (a ring's f as its systematic range, no pole-fit width)."""
 """A row's mark and the role that colours it."""
@@ -182,7 +183,7 @@ def _distance(solution: dict, fact: dict, count: int, spacing: dict | None = Non
         if spacing:
             value += ("；" if current_language() == "zh" else "; ") + trf(SEE_LENGTH, d=f"{spacing['distance_nm']:.3g}")
         tip = trf(THIS_FIT_D, value=format_number(float(component["D"]), digits=3))
-        return Row(name, value, CHECK, tip + "\n" + tr("Mean distance between neighbours (paracrystal)"))
+        return Row(name, value, CHECK, tip + "\n" + tr(D_TIP))
     reasons = []
     disordered = _at_bound(solution, "sigma_nn", index, "upper")  # the largest disorder: no peak left to place D
     if disordered:
@@ -193,7 +194,7 @@ def _distance(solution: dict, fact: dict, count: int, spacing: dict | None = Non
     unsettled = _at_bound(solution, "D", index) or _kinds(solution, "D", number) & UNDETERMINED_FLAGS or disordered
     value = trf(UNSETTLED, value=shown) if unsettled else f"{shown} nm"
     return Row(name, value + (" — " + _joined(reasons) if reasons else ""),
-               CHECK if reasons or unsettled else OK, tr("Mean distance between neighbours (paracrystal)"))
+               CHECK if reasons or unsettled else OK, tr(D_TIP))
 
 
 def _incidence(report: dict) -> list[Row]:

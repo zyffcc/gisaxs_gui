@@ -5,7 +5,7 @@ Four modes (Physics and Methods, section 9.10):
 * ``eia``: the effective interface approximation, the form factor at q_z = 0; needs nothing about the substrate;
 * ``born``: the Born term at the vacuum q_z of the cut, Q = k_i + k_f (fit1d's *Cut qz*);
 * ``two_path``: the direct and the exit-reflected path with a free effective reflection coefficient r = |r| e^{i arg r}
-  (Fitting's *Spheres in grazing incidence*):  A = f(√(q²+q₊²)R) e^{−iq₊R} + r f(√(q²+q₋²)R) e^{−iq₋R},
+  (Fitting's *Grazing incidence and substrate*):  A = f(√(q²+q₊²)R) e^{−iq₊R} + r f(√(q²+q₋²)R) e^{−iq₋R},
   q₊ = k_i + k_f, q₋ = k_i − k_f;
 * ``dwba``: the four terms of a particle on a substrate of refractive index 1 − δ + iβ (Renaud, Lazzari & Leroy 2009;
   fit1d's DWBA, ``tools/benchmarks/yoneda_truth``):  A = F(q, k_f+k_i) + r_i F(q, k_f−k_i) + r_f F(q, k_i−k_f)

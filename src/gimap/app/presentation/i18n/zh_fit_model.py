@@ -21,6 +21,28 @@ FIT_MODEL_ZH = {
     "Links or constraints that no longer hold were removed: {items}": "已删除不再成立的链接或约束：{items}",
     # the model library
     "Core–shell sphere": "核壳球",
+    "Hemispheroid": "半椭球",
+    "Choosing a starting H/R …": "正在选择 H/R 的起点……",
+    "Height over base radius of the islands, the same for every size (1: a hemisphere, below 1: flatter; half an "
+    "ellipsoid, not a spherical cap). It is seen only with the cut's angles (Grazing incidence and substrate) or in a "
+    "vertical cut":
+        "岛的高度与底面半径之比，各尺寸相同（1：半球，小于 1：更扁；是半个椭球，不是球冠）。只有给出切线的角度（掠入射与基底）"
+        "或在垂直切线中才能看出",
+    "H/R: without the cut's angles a hemispheroid scatters like a sphere of the same radius, so the fit keeps H/R at "
+    "its value. Enter αi, αf and λ of the cut under <a href=\"grazing\">Grazing incidence and substrate</a> to fit it.":
+        "H/R：没有切线的角度时，半椭球的散射与同半径的球相同，拟合保持 H/R 的数值不变。在"
+        "<a href=\"grazing\">掠入射与基底</a>中输入切线的 αi、αf 和 λ 后才拟合它。",
+    "H/R: with no substrate, the reflection coefficient |r|, arg r is fitted as well and takes over part of the effect "
+    "of the height, so H/R comes out poorly determined. Choose the substrate under <a href=\"grazing\">Grazing "
+    "incidence and substrate</a>, or fit a vertical cut as well (Fitting ▸ Fit Several Curves Together…).":
+        "H/R：没有基底时，反射系数 |r|、arg r 也一起拟合，并承担了高度的一部分效应，H/R 因而定得不准。请在"
+        "<a href=\"grazing\">掠入射与基底</a>中选择基底，或同时拟合一条垂直切线（拟合 ▸ 多条曲线联合拟合…）。",
+    "H/R is fitted from this cut (its angles and the substrate).": "H/R 由这条切线拟合（用它的角度和基底）。",
+    "Island height H = (H/R)·R, its ± from R and H/R with their correlation: {values}":
+        "岛高 H = (H/R)·R，± 由 R、H/R 及其相关性给出：{values}",
+    "not determined (R or H/R at a bound)": "未确定（R 或 H/R 到达边界）",
+    "H/R is fitted from this cut (its angles, with |r| and arg r as set).":
+        "H/R 由这条切线拟合（用它的角度，|r| 和 arg r 取所设的值）。",
     "For Refine and Search: Predict parameters does not propose this family": "用于精修和搜索：预测参数不会给出这一类粒子",
     "1D paracrystal": "一维次晶",
     "2D hexagonal paracrystal": "二维六方次晶",
@@ -118,8 +140,9 @@ FIT_MODEL_ZH = {
     "⚠ Not determined by the curve (error not finite or above 10× the value): {names}.":
         "⚠ 曲线无法确定（误差不是有限数或超过数值的 10 倍）：{names}。",
     "Predict parameters knows spheres, random and vertical cylinders with the 1D paracrystal: Model has a core–shell "
-    "sphere or another interference function. Use Refine or Search, or set Particles to a choice.":
-        "预测参数只认识球、随机取向圆柱和竖直圆柱（带一维次晶）：模型里有核壳球或其他干涉函数。请用精修或搜索，或把粒子设为一个选择。",
+    "sphere, a hemispheroid or another interference function. Use Refine or Search, or set Particles to a choice.":
+        "预测参数只认识球、随机取向圆柱和竖直圆柱（带一维次晶）：模型里有核壳球、半椭球或其他干涉函数。请用精修或搜索，"
+        "或把粒子设为一个选择。",
     # the beam tail's ranges, series flags
     "The beam tail's ranges were set from this curve: A ≤ {amplitude}, w {low}–{high} nm⁻¹, ν ≤ {exponent} (Ranges "
     "shows them in Model).": "束尾的范围已按这条曲线设置：A ≤ {amplitude}，w {low}–{high} nm⁻¹，ν ≤ {exponent}（勾选“范围”可在模型中看到）。",

@@ -22,7 +22,7 @@ from typing import Callable, Mapping, Optional, Sequence
 import numpy as np
 from scipy.optimize import least_squares
 
-from . import fit_engine
+from . import fit_engine, fit_links
 from .fit_engine import LOCAL_STEP, PROGRESS_LINE, REFINING, SOLVING, FitData, FitStopped
 from .fit_model import LINEAR, FitModel
 
@@ -82,6 +82,18 @@ class JointResult:
             return math.nan
         dof = self.curve_dof[index]
         return self.curve_chi2[index] * self.points[index] / dof if dof > 1e-8 else math.nan
+
+
+def _with_shared(models, problem) -> tuple:
+    """Every model with the shared values that some curve does not fit itself, from the curve that fits them: a
+    hemispheroid's H/R is fitted by the vertical cut, not by a horizontal cut without its angles (whose curve does not
+    depend on it), and the horizontal cut's model is the one Use in Model takes."""
+    values = {}
+    for model, sub in zip(models, problem.problems):
+        for path, _p in sub.nonlinear:
+            if path in problem.shared and path not in values:
+                values[path] = model.get(path).value
+    return tuple(fit_links.apply_links(model.with_values(values)) if values else model for model in models)
 
 
 def default_shared(model: FitModel) -> frozenset:
@@ -227,7 +239,7 @@ def fit_curves(curves: Sequence[JointCurve], shared=None, *, method: str = "loca
             converged, message = bool(best.status > 0), str(best.message)
     except FitStopped:
         stopped, converged, message = True, False, "Stopped: the best values so far are kept."
-    models = problem.best[1]
+    models = _with_shared(problem.best[1], problem)
     residual = joint_residuals(models, curves)
     errors, covariance, keys, curve_dof = _covariance(models, curves, problem)
     edges = []

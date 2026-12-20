@@ -45,7 +45,7 @@ def test_a_parameter_is_one_line_with_value_error_range_fit_and_link():
         page.show_ranges_check.setChecked(False)
         assert not row.lower.isVisibleTo(page) and row.link.isVisibleTo(page)
         combo = editor.findChild(QComboBox, "fitFamily_0")
-        assert [combo.itemData(i) for i in range(combo.count())][-1] == "core_shell_sphere"
+        assert [combo.itemData(i) for i in range(combo.count())][-2:] == ["core_shell_sphere", "hemispheroid"]
     finally:
         page.dispose()
 

@@ -1,0 +1,110 @@
+{
+ "wavelength_nm": 0.1045,
+ "alpha_i_deg": 0.4,
+ "substrate": "Si (GIMaP's table)",
+ "delta": 3.4628850486392357e-06,
+ "beta": 3.736670125155363e-08,
+ "horizontal_alpha_f_deg": [
+  0.15078448877144895,
+  0.6
+ ],
+ "vertical_q_y": 0.3,
+ "vertical_alpha_f_deg": [
+  0.02,
+  1.2
+ ],
+ "average_materials": false,
+ "checks": [
+  {
+   "name": "horizontal at Yoneda: R 6.0 a 1.0",
+   "max_rel": 0.02072965184248443,
+   "median_rel": 0.0009688286883791086,
+   "x_at_max": 2.379567287607925,
+   "points": 471
+  },
+  {
+   "name": "horizontal at Yoneda: R 8.0 a 0.5",
+   "max_rel": 0.04762907076464129,
+   "median_rel": 0.001671616695291922,
+   "x_at_max": 2.499175937805593,
+   "points": 471
+  },
+  {
+   "name": "horizontal at Yoneda: R 5.0 a 1.6",
+   "max_rel": 0.009170231825270658,
+   "median_rel": 0.0005779367305067673,
+   "x_at_max": 2.218351926613036,
+   "points": 471
+  },
+  {
+   "name": "horizontal at Yoneda: R 6 σ_R/R 0.10 a 0.6 (24 radii)",
+   "max_rel": 0.0008105812253751399,
+   "median_rel": 0.0002598955530810354,
+   "x_at_max": 1.6410662978427635,
+   "points": 471
+  },
+  {
+   "name": "horizontal at α_f 0.6°: R 6.0 a 1.0",
+   "max_rel": 0.007222442888205949,
+   "median_rel": 0.0005078551124698683,
+   "x_at_max": 2.364027136765863,
+   "points": 471
+  },
+  {
+   "name": "horizontal at α_f 0.6°: R 8.0 a 0.5",
+   "max_rel": 0.02168283873226673,
+   "median_rel": 0.0008615635678073108,
+   "x_at_max": 2.478438683838079,
+   "points": 471
+  },
+  {
+   "name": "horizontal at α_f 0.6°: R 5.0 a 1.6",
+   "max_rel": 0.005984935664201885,
+   "median_rel": 0.0007318594497131015,
+   "x_at_max": 2.499240545507361,
+   "points": 471
+  },
+  {
+   "name": "horizontal at α_f 0.6°: R 6 σ_R/R 0.10 a 0.6 (24 radii)",
+   "max_rel": 0.0006163207475176069,
+   "median_rel": 0.00020117271543318438,
+   "x_at_max": 2.1247962076244438,
+   "points": 471
+  },
+  {
+   "name": "horizontal at Yoneda: R 6 a 0.6, radial paracrystal",
+   "max_rel": 0.035460181034021376,
+   "median_rel": 0.0011137567260049996,
+   "x_at_max": 2.3743668572664784,
+   "points": 471
+  },
+  {
+   "name": "vertical: R 6.0 a 1.0",
+   "max_rel": 0.0006406698106757869,
+   "median_rel": 2.5152734298761192e-05,
+   "x_at_max": 1.0525,
+   "points": 300
+  },
+  {
+   "name": "vertical: R 8.0 a 0.5",
+   "max_rel": 0.0005516597076682395,
+   "median_rel": 4.519181803519512e-05,
+   "x_at_max": 1.1980333333333333,
+   "points": 300
+  },
+  {
+   "name": "vertical: R 5.0 a 1.6",
+   "max_rel": 0.0002511984465858319,
+   "median_rel": 9.745309201014685e-05,
+   "x_at_max": 0.7378333333333333,
+   "points": 300
+  },
+  {
+   "name": "vertical: R 6 σ_R/R 0.10 a 0.6 (24 radii)",
+   "max_rel": 9.080611280853912e-05,
+   "median_rel": 4.889916212497125e-05,
+   "x_at_max": 0.15176666666666666,
+   "points": 300
+  }
+ ]
+}

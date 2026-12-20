@@ -403,7 +403,8 @@ def converged_again(result, data: FitData, *, restarts: int = REFINE_RESTARTS, m
     while done < restarts and not result.stopped and not result.start_kept and math.isfinite(result.chi2_reduced):
         if stop is not None and stop():
             break
-        again = fit(result.model, data, method="local", max_evaluations=max_evaluations, progress=progress, stop=stop)
+        again = fit(result.model, data, method="local", max_evaluations=max_evaluations, progress=progress, stop=stop,
+                    aspect_start=False)
         if again.stopped or not again.chi2_reduced < result.chi2_reduced * (1.0 - RESTART_TOLERANCE):
             break
         done += 1
@@ -411,7 +412,8 @@ def converged_again(result, data: FitData, *, restarts: int = REFINE_RESTARTS, m
                          seconds=result.seconds + again.seconds)
     if not done:
         return first
-    return replace(result, restarts=done, start_model=first.start_model, restart_budget=result.evaluation_budget,
+    return replace(result, restarts=done, start_model=first.start_model, starts=first.starts,
+                   restart_budget=result.evaluation_budget,
                    evaluation_budget=first.evaluation_budget, seed=first.seed, population_seeds=first.population_seeds)
 
 
@@ -488,7 +490,7 @@ def fit_record(model: FitModel, data: FitData, curve: Optional[Curve], *, side: 
     from .curve_sources import source_record
     from .fit_reproduction import fit_recipe
     from .fit_state import number
-    from .fit_uncertainty import describe_links, uncertainty_record
+    from .fit_uncertainty import describe_links, island_heights, uncertainty_record
 
     made_of = None if curve is None else prepare_points(curve, side, q_range, excluded, weighting=data.weight_mode,
                                                         resolution=model.resolution_mode)
@@ -521,6 +523,10 @@ def fit_record(model: FitModel, data: FitData, curve: Optional[Curve], *, side: 
         "derived": [derived_values(component) for component in model.components],
         "links": describe_links(model),
     }
+    heights = island_heights(model, result) if result is not None else []
+    if heights:  # H = (H/R)·R of the islands, its 1σ with the correlation of R and H/R
+        record["island_heights"] = [{"particle": index + 1, "H_nm": round(height, 6), "H_sigma_nm": number(sigma),
+                                     "H_over_R_at_bound": bound} for index, height, sigma, bound in heights]
     source = None
     if curve is not None and curve.path:
         record["curve"]["source"] = source = curve.source or source_record(curve.path)

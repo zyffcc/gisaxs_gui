@@ -3986,7 +3986,7 @@ Other ways to get a single curve in:
    **Analyze ▸ Batch Export ▸ Peaks of the ring regions**.
    A transmission I(q) is identified separately: no substrate or angles apply, the particle models are evaluated at
    q_z = 0, and Fit hides **Cut geometry and substrate…** and **Reflected beam present in the data**, Model hides
-   **Spheres in grazing incidence** (the button and the section show while Model still holds angles or a substrate,
+   **Grazing incidence and substrate** (the button and the section show while Model still holds angles or a substrate,
    to remove them). A radial curve whose file does not record the
    measurement opens as *Radial I(q) · measurement geometry unknown*. Neither starts a particle search automatically.
 
@@ -4083,9 +4083,19 @@ Contributions are intensities that add up to the model, not particle fractions. 
 
 **2. Model**
 
-- **Add Particle** adds one card per particle: **Sphere**, **Random cylinder**, **Vertical cylinder** or
-  **Core–shell sphere** (a core of radius R in a shell of thickness **t**, the core's contrast **ρc/ρs** times the
-  shell's; for Refine and Search only, since Predict parameters does not propose it).
+- **Add Particle** adds one card per particle: **Sphere**, **Random cylinder**, **Vertical cylinder**, **Core–shell
+  sphere** (a core of radius R in a shell of thickness **t**, the core's contrast **ρc/ρs** times the shell's) or
+  **Hemispheroid** (islands with their base on the substrate, such as metal islands grown by sputtering: base radius
+  R, height **H/R** times R, the same ratio for every size; half an ellipsoid of revolution, not a spherical cap). The
+  last two are for Refine and Search only, since Predict parameters does not propose them. H/R shows in the curve only
+  with the cut's angles: without them a hemispheroid scatters like a sphere of the same radius, so the fit keeps H/R
+  at its value and does not count it as free; with the angles and the substrate chosen, one horizontal cut gives H/R;
+  with |r| free and no substrate it trades off against the reflection, and the vertical cut fitted together with the
+  horizontal one gives it. The note under the card says which applies; its link goes to **Grazing incidence and
+  substrate**. Refine compares eight values of H/R and also refines from up to three that compare best, keeping the
+  lowest χ² (Fit Several Curves Together does the same), so flat islands are found from the default of 1; this makes a
+  Refine of hemispheroids take a few seconds. Low, narrow islands (R about 3 nm or less with H below about 1.3 nm, at
+  αi ≈ 0.4°) leave H/R open on one cut: its ± or *at a bound* says so, and the vertical cut gives it.
 - Each card has **S(q)** on or off (the interference between neighbours; off in a new card). Turn it on when the
   particles are dense or the curve shows an interference peak; for a dilute sample leave it off (its tooltip says
   the same). With it on, **Interference** chooses the
@@ -4095,7 +4105,8 @@ Contributions are intensities that add up to the model, not particle fractions. 
   two are for Refine and Search. **Coupling** is LMA (P·S, the default) or DA (sizes independent of positions)
   ([Physics and Methods, sections 9.5](Physics_Manual.md#95-structure-factor-one-dimensional-paracrystal) and
   [9.14](Physics_Manual.md#914-models-for-manual-fitting)). The values are scale, R and **σR/R**, h and **σh/h** for
-  random cylinders, t and ρc/ρs for core–shell spheres, and those of the interference function. Spreads are relative
+  random cylinders, t and ρc/ρs for core–shell spheres, H/R for hemispheroids, and those of the interference
+  function. Spreads are relative
   everywhere (as in Analyze's results and in 1D Predict). The scale is the intensity of the particles at q = 0,
   where every form factor is 1.
   For upright cylinders with a height distribution, DA averages the scattering amplitude over heights as well as
@@ -4114,7 +4125,9 @@ Contributions are intensities that add up to the model, not particle fractions. 
   size law and its width: the mean by number, or the median for **Log-normal, by number (median)**; a line under
   the averages says which. A Gaussian by number wider than σR/R = 0.25 is cut at R = 0, so R is its centre and the
   mean by number above it is larger. The two means are for comparison with microscopy (by number) and other scattering
-  results (by intensity). After Predict parameters, report the least-squares value with its interval; a posterior
+  results (by intensity). For hemispheroids whose H/R was fitted, a further line gives the island height H = (H/R)·R
+  in nm, its ± from R and H/R with their correlation (*not determined* first when the curve leaves it open); Fit
+  Several Curves Together gives the same line. After Predict parameters, report the least-squares value with its interval; a posterior
   median far from it means the curve determines the value poorly (the column tooltips say so). Saved models keep their
   original laws. Models with these laws, weights or file resolution are saved in the `gimap_fit_model_v3` JSON
   format.
@@ -4159,11 +4172,12 @@ Contributions are intensities that add up to the model, not particle fractions. 
 - **Diffuse term**: the diffuse scattering of a rough interface, A_d (1 + (|q|/w)²)^−(1+H) (**Diffuse A**,
   **Diffuse w** = 1/ξ with ξ the correlation length, **Diffuse H** the Hurst exponent). It is off in a new model
   (Diffuse A = 0, fixed); free Diffuse A, w and H to use it. Predict parameters uses it.
-- **Spheres in grazing incidence**: αi, αf, λ and the effective reflection coefficient |r|, arg r. With αi = αf = 0
+- **Grazing incidence and substrate**: αi, αf, λ and the effective reflection coefficient |r|, arg r. With αi = αf = 0
   (the default), spheres are evaluated at q_z = 0, the effective interface approximation, which needs nothing about
   the substrate. Enter αi, αf (the row of the cut) and λ to evaluate spheres as the direct plus the exit-reflected
   path, and free |r| and arg r to fit the reflection. The manual DA uses the same paths for upright cylinders with a
-  height distribution. After a fit with the angles entered, the results show q₊R of every sphere.
+  height distribution, and hemispheroids use them (and the four-term DWBA below) as spheres do. After a fit with the
+  angles entered, the results show q₊R of every sphere.
   **Substrate** (under the values): *Unknown* (the default, the levels above), a material of the table (**Si**,
   **SiO₂**, **Glass (plate)**, **Au**: δ and β at the cut's λ, 4.9–30 keV) or **Typed δ, β**. With a substrate and
   both angles, spheres use the four-term DWBA, with Fresnel reflection for a bare interface or Parratt reflection
@@ -4209,8 +4223,11 @@ how far the model departs from the curve there and says that the errors treat th
 small. A fit that did not converge is marked as provisional.
 Under a poor fit a line says what to try next: after **Refine** or **Search the ranges**, **Predict parameters**,
 which proposes particle shapes and start values from the curve (the warning's **Predict Parameters** button runs it
-on this curve); once Predict parameters has run on this curve, also after a Refine of its proposal, the model
-(particle shape, structure factor) and the fitting range.
+on this curve); once Predict parameters has run on this curve, also after a Refine of its proposal, and for particles
+it does not propose (core–shell spheres, hemispheroids), the model (particle shape, structure factor), the fitting
+range or **Search the ranges**. When no particle has S(q) on and the curve has a peak the model misses, the line names
+its position and **Turn On S(q) and Refine** turns S(q) on, starts the distance from the peak (D = 2π/q for the 1D
+paracrystal) and refines (*Physics and Methods* 9.8).
 
 **Restore fit and errors** returns from a prediction to the preceding fit on the same curve without a new
 calculation; **Undo** and **Redo** go one step at a time. The solutions of **Predict parameters** belong to the
@@ -6603,9 +6620,9 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 | **A fixed import cannot watch for new files or columns.** | Import again to change the selection, or use folder mode to watch single-curve files (§6.1). |
 | **Broad sizes, roughness or a low-q rise can favour the wrong particle shape.** | From the cut alone, Run Automatic Analysis and Batch Export try one or two populations of spheres or upright cylinders (Gaussian sizes by number, local monodisperse approximation, §5.5). To test a known composition, including random cylinders, choose **The particles in Model** in **Fitting**, run Predict parameters, refine and check the residuals. |
 | **A side peak can appear without particle interference.** | Report 2π/q\* as a characteristic length. Use independent evidence to establish particle spacing. [Physics and Methods, section 8.5](Physics_Manual.md#85-the-model-fit-and-how-the-solution-is-chosen) |
-| **Core–shell spheres and two interference models need a manual fit.** | In Model, select core–shell spheres (q_z = 0), the 2D hexagonal paracrystal (infinite domains) or Percus–Yevick hard spheres (3D liquid). Run Refine or Search from known values or a Predict solution with spheres. [Physics and Methods, section 9.14](Physics_Manual.md#914-models-for-manual-fitting) |
+| **Core–shell spheres, hemispheroids and two interference models need a manual fit.** | In Model, select core–shell spheres (q_z = 0), hemispheroids, the 2D hexagonal paracrystal (infinite domains) or Percus–Yevick hard spheres (3D liquid). Run Refine or Search from known values or a Predict solution with spheres. [Physics and Methods, section 9.14](Physics_Manual.md#914-models-for-manual-fitting) |
 | **Intensity weighting and random cylinders slow the fit.** | Allow tens of seconds for **Search the ranges** with *Gaussian, by intensity* and up to minutes for random cylinders. Narrow the R, h and σR/R ranges, set **Sizes** to *Gaussian, by number* if appropriate, or start **Refine** close to the curve. |
-| **Vertical cuts support spheres and upright cylinders only.** | Take the vertical cut beside the specular rod and use horizontal cuts for random cylinders and core–shell spheres. Fitting ▸ Fit Several Curves Together uses the columns’ q∥, omits q resolution and the rod, and fits each cut’s population scales separately (§6.6). |
+| **Vertical cuts support spheres, upright cylinders and hemispheroids only.** | Take the vertical cut beside the specular rod and use horizontal cuts for random cylinders and core–shell spheres. Fitting ▸ Fit Several Curves Together uses the columns’ q∥, omits q resolution and the rod, and fits each cut’s population scales separately (§6.6). |
 | **Joint refinement can converge at an incorrect cylinder height.** | Different starting values or SciPy builds can lead to different local minima, even on the same computer. Inspect the vertical fit, compare both ranges and repeat with **Search the ranges, then refine** (section 6.6). An unstable height can have a small reported fit error. |
 | **Correlated radii and heights can bias cylinder heights in both fit ranges.** | The joint fit assumes a dilute layer with independent radii and heights. Compare heights from the two ranges and check the vertical cut’s reduced χ² (§6.6). |
 | **The substrate table covers Si, SiO₂, plate glass and Au from 4.9 to 30 keV.** | Enter δ and β for other substrates. At level 4 (smooth interfaces, particles in air), enter a known oxide or polymer film’s thickness, δ and β under **Top layer** (§6.4). |

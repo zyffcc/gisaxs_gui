@@ -5,12 +5,15 @@ other curve keeps the method chosen before. Also the texts of a fit's notes (``n
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Optional
 
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application.single_fit import ONE_CURVE_METHODS, TOO_FEW_FOR_FREE
+from ...application.fit_quality import missed_peak, with_structure_from_peak
+from ...application.single_predict import predict_knows
 from .predict import MISSING
 from ..views.step_widgets import show_line
 
@@ -64,25 +67,43 @@ def note_text(note: dict, name=None) -> str:
 POOR_NEXT_PREDICT = ("Next: Predict parameters proposes particle shapes and start values from the curve; then check "
                      "the model (shape, structure factor) and the fitting range.")
 POOR_NEXT_MODEL = "Next: check the model (particle shape, structure factor) and the fitting range, or Search the ranges."
+POOR_NEXT_PEAK = ("Next: the curve has a peak near q = {q} nm⁻¹ (2π/q = {d} nm) that the model misses: turn on S(q), "
+                  "the interference between neighbours, and Refine; the button starts the distance from the peak.")
+TURN_ON_SQ = "Turn On S(q) and Refine"
 """What to try after a poor fit (``poor_fit_next``): a fit from the start values of Model (Refine, Search) is best
-followed by the network's proposals; after them (also a Refine of a proposal), the model itself is what to look at."""
+followed by the network's proposals; after them (also a Refine of a proposal), a peak the model misses without S(q)
+(``fit_quality.missed_peak``), or else the model itself is what to look at."""
 
 
 class MethodHintMixin:
     def poor_fit_next(self, result) -> tuple[str, Optional[tuple]]:
-        """``(line, action)`` after a poor fit: the next step in words and, where one click does it, the button
-        (Predict parameters on this curve)."""
+        """``(line, action)`` after a poor fit: the next step in words (translated) and, where one click does it, the
+        button (Predict parameters on this curve; S(q) on and Refine). Not Predict for particles it does not propose
+        (a hemispheroid): it would refuse them, or put spheres and cylinders in their place."""
         run = self.session.predict_run or {}
         # Predict ran on this curve to the end (its record names the network; a solution Analyze proposed, Results ▸
         # Show in Fitting, carries only Analyze's recipe and asks for a run here)
         predicted = "network" in run and not run.get("stopped")
-        if getattr(result, "method", "") != "predict" and not predicted and self.predict_available():
-            return POOR_NEXT_PREDICT, (tr("Predict Parameters"), self._predict_after_poor_fit)
-        return POOR_NEXT_MODEL, None
+        if (getattr(result, "method", "") != "predict" and not predicted and self.predict_available()
+                and predict_knows(self.session.model)):
+            return tr(POOR_NEXT_PREDICT), (tr("Predict Parameters"), self._predict_after_poor_fit)
+        data = self._data()
+        peak = missed_peak(self.session.model, data) if data is not None else None
+        if peak is not None:
+            return (trf(POOR_NEXT_PEAK, q=f"{peak:.3g}", d=f"{2 * math.pi / peak:.3g}"),
+                    (tr(TURN_ON_SQ), lambda: self._structure_after_poor_fit(peak)))
+        return tr(POOR_NEXT_MODEL), None
 
     def _predict_after_poor_fit(self) -> None:
         self.set_method("predict")
         self.run_fit("predict")
+
+    def _structure_after_poor_fit(self, peak: float) -> None:
+        """S(q) on for every particle, its distance from the peak (``fit_quality.with_structure_from_peak``), and
+        Refine."""
+        self.set_model(with_structure_from_peak(self.session.model, peak), label=("S(q) turned on", {}))
+        self.set_method("local")
+        self.run_fit("local")
 
     def recommended_method(self) -> str:
         """``predict`` for a GISAXS horizontal cut not fitted yet when the network is there; else empty."""

@@ -110,6 +110,7 @@ FIT_DATA_ZH = {
     "the fitting range": "拟合范围",
     "the left-out points": "排除的点",
     "the fit ({method})": "拟合（{method}）",
+    "S(q) turned on": "打开 S(q)",
     "Predict parameters: solution 1 in Model": "预测参数：解 1 放入模型",
     "solution {number} in Model": "解 {number} 放入模型",
     "the model from {name}": "来自 {name} 的模型",

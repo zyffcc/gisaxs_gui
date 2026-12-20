@@ -111,7 +111,7 @@ def profile(model: FitModel, data: FitData, path: tuple, values, *, progress: Op
                 break
             trial = start.with_parameter(path, value=float(values[index]), free=False)
             try:
-                result = fit(trial, data, method="local", stop=stop)
+                result = fit(trial, data, method="local", stop=stop, aspect_start=False)
             except FitStopped:
                 stopped = True
                 break

@@ -2,8 +2,12 @@
 from __future__ import annotations
 
 import math
+from typing import Optional
+
+import numpy as np
 
 from ..domain.fit_engine import relative_misfit, residuals, systematic_misfit
+from ..domain.fit_model import evaluate
 
 POOR_CHI2 = 10.0
 """The same threshold as in the fitted series. A warning, never a rejection of points."""
@@ -111,3 +115,82 @@ def solution_caution(model, data, chi2_reduced) -> str:
     if poor_agreement("sigma", model.weighting, chi2_reduced, share):
         return POOR_FIT
     return SYSTEMATIC_FIT if systematic_disagreement("sigma", model.weighting, size, share) else ""
+
+
+PEAK_RISE = math.log(1.25)
+"""How much the measured curve must rise into a maximum (in ln I) for ``missed_peak``."""
+PEAK_QR = 3.5
+"""Highest q·R of such a maximum: below the first maximum of a form factor after its first minimum (q·R ≈ 5–6)."""
+PEAK_BELOW = math.log(30.0)
+"""How far such a maximum may lie below the highest intensity at smaller q (a bright beam tail): a form factor's
+first maximum after its minimum is below 1/58 of I(0)."""
+
+
+def missed_peak(model, data) -> Optional[float]:
+    """q (nm⁻¹) of an interference peak that a model of a horizontal cut without S(q) misses, else None. The measured
+    curve (ln I, a running median of seven points) has a maximum (the highest within three points either side, and
+    falling by more than 10 % after it) that is not among the first or last 5 % of the points nor below 1.3 q_min (a
+    beamstop edge), into which it rises by more than 25 % from points above 2σ, at q·R ≤ ``PEAK_QR`` for the largest
+    R of the model (a form factor alone does not rise there) and less than ``PEAK_BELOW`` below the highest intensity
+    at smaller q; the model lies more than 10 % and, with σ, more than 3σ below it. None for a vertical cut and when a
+    particle has S(q) on."""
+    if not model.components or any(c.structure for c in model.components) or getattr(model, "cut", None) is not None:
+        return None
+    q, y = np.asarray(data.q, float), np.asarray(data.intensity, float)
+    sigma = None if data.sigma is None else np.asarray(data.sigma, float)
+    keep = np.isfinite(q) & (q > 0) & np.isfinite(y) & (y > 0)
+    if sigma is not None:
+        keep &= np.isfinite(sigma) & (sigma > 0)
+    order = np.argsort(q[keep])
+    q, y = q[keep][order], y[keep][order]
+    sigma = None if sigma is None else sigma[keep][order]
+    if q.size < 15:
+        return None
+    ln = np.log(y)
+    smooth = np.array([np.median(ln[max(0, k - 3):k + 4]) for k in range(ln.size)])
+    clear = np.ones(q.size, bool) if sigma is None else y > 2.0 * sigma  # a trough of noise near zero is no rise
+    radius = max(c.value("R") for c in model.components)
+    edge = max(3, q.size // 20)
+    best = None
+    for k in range(edge, q.size - edge):
+        if (q[k] * radius > PEAK_QR or q[k] <= 1.3 * q[0] or smooth[k] < smooth[k - 3:k + 4].max()
+                or smooth[k] <= smooth[k + 1:].min() + 0.1 or not clear[:k].any()):
+            continue
+        rise = smooth[k] - smooth[:k][clear[:k]].min()
+        if rise > PEAK_RISE and smooth[k] > smooth[:k].max() - PEAK_BELOW and (best is None or rise > best[1]):
+            best = (k, rise)
+    if best is None:
+        return None
+    k = best[0]
+    with np.errstate(all="ignore"):
+        expected = float(evaluate(model, q[k:k + 1])[0])
+    if not (math.isfinite(expected) and expected > 0) or smooth[k] - math.log(expected) <= 0.1:
+        return None
+    if sigma is not None and math.exp(smooth[k]) - expected <= 3.0 * sigma[k]:
+        return None
+    return float(q[k])
+
+
+def with_structure_from_peak(model, peak: float):
+    """``model`` with S(q) on for every particle and its distance started from the peak at ``peak`` (nm⁻¹): D = 2π/q
+    for the 1D paracrystal, the lattice constant 4π/(√3 q) for the 2D hexagonal one (its first peak at 4π/(√3 a)),
+    R_HS = π/q for hard spheres (φ at least 0.2), never below what keeps neighbours apart (2.1 R; R). The distance is
+    freed unless it is linked: a value held while S(q) was off was not in use."""
+    from dataclasses import replace
+
+    components = []
+    for component in model.components:
+        params, radius = dict(component.params), component.value("R")
+        if component.interference == "hard_sphere" and "R_hs" in params:
+            starts = {"R_hs": max(math.pi / peak, radius)}
+            if "phi" in params and params["phi"].value < 0.2:
+                starts["phi"] = 0.2
+        else:
+            spacing = 4 * math.pi / (math.sqrt(3) * peak) if component.interference == "hex2d" else 2 * math.pi / peak
+            starts = {"D": max(spacing, 2.1 * radius)}
+        for key, value in starts.items():
+            parameter = params[key]
+            params[key] = replace(parameter, value=float(min(max(value, parameter.lower), parameter.upper)),
+                                  free=parameter.free or not parameter.tie)
+        components.append(replace(component, structure=True, params=params))
+    return replace(model, components=tuple(components))

@@ -30,7 +30,7 @@ from scipy.stats import qmc
 
 from . import fit_links, linked_fit
 from .fit_resolution import INVALID_DQ
-from .fit_model import CURVE_SCALES, LINEAR, NETWORK_FAMILIES, FitModel, evaluate, particle_forms, term_shape
+from .fit_model import CURVE_SCALES, LINEAR, NETWORK_FAMILIES, FitModel, evaluate, grazing, particle_forms, term_shape
 
 TINY = 1e-300
 CORRELATED = 0.95
@@ -41,6 +41,14 @@ CONTACT = 2.0
 LOCAL_STEP = 0.02
 """First steps of a local fit, as a fraction of each parameter's range (log range when log-scaled)."""
 SOLVING, SEARCHING, REFINING = PHASES = ("Solving the scales", "Searching the ranges", "Refining")
+CHOOSING_ASPECT = "Choosing a starting H/R …"
+ASPECT_STARTS = (0.1, 0.17, 0.28, 0.45, 0.75, 1.25, 2.0, 3.0)
+"""H/R of a hemispheroid compared before a local fit (``aspect_starts``)."""
+ASPECT_FITS = 3
+"""Values of that comparison a local fit also starts from: its lowest local minimum, that minimum's lower neighbour
+on the grid, the next minima."""
+ASPECT_APART = 1.25
+"""A minimum this close (as a ratio) to the value given adds no start."""
 PROGRESS_LINE = "{phase} — {evaluations} evaluations, best χ²ᵣ {chi2}"
 """What a running fit says of itself (``progress(fraction, line)``): ``PROGRESS_LINE`` with one of ``PHASES``.
 English, like every text of the domain; the page says it in the interface language."""
@@ -134,6 +142,9 @@ class FitResult:
     evaluation_budget: Optional[int] = None
     seed: int = 1729
     population_seeds: tuple = field(default=(), compare=False, repr=False)
+    starts: tuple = ()
+    """(path, value) of the further starting values the local fit refined from besides the values given: a
+    hemispheroid's H/R (``aspect_starts``); empty when it started from the values given only."""
     stopped_after: Optional[int] = None
     restart_budget: Optional[int] = None
     systematic: float = math.nan
@@ -230,11 +241,15 @@ they change nothing (a fit would report them free, without errors)."""
 
 
 def fitted_parameters(model: FitModel) -> list:
-    """The parameters a fit varies: free, not tied, and not a shape value of a term held off (``TERM_SHAPES``)."""
+    """The parameters a fit varies: free, not tied, and not a shape value of a term held off (``TERM_SHAPES``) nor
+    the height/radius of a hemispheroid in the effective interface, which the curve does not depend on."""
     held = {key for amplitude, keys in TERM_SHAPES.items()
             if not model.globals[amplitude].free and model.globals[amplitude].value == 0.0 for key in keys}
+    flat = grazing(model) is None
     return [(path, parameter) for path, parameter in model.parameters()
-            if parameter.free and not parameter.tie and not (path[0] == "globals" and path[1] in held)]
+            if parameter.free and not parameter.tie and not (path[0] == "globals" and path[1] in held)
+            and not (flat and path[0] != "globals" and path[1] == "aspect"
+                     and model.components[path[0]].family == "hemispheroid")]
 
 
 class _Problem:
@@ -417,11 +432,59 @@ class _Problem:
             phase=self.phase, evaluations=self.evaluations, chi2=f"{self.best[0] / points:.3g}"))
 
 
+def aspect_values(parameter, cost, stop=None) -> list[float]:
+    """Further starting values of a free H/R, compared by ``cost(value)`` (the other values as they are, the scales
+    solved) at ``ASPECT_STARTS`` within its range: the lowest local minimum, the lower of its two neighbours (a
+    comparison at values that are themselves off is flat near the bottom, and a second minimum can lie between two
+    values of the grid), then the next minima; at most ``ASPECT_FITS`` that lie more than a factor ``ASPECT_APART``
+    from the value given. Raises ``FitStopped`` when ``stop()`` says so."""
+    grid = [v for v in ASPECT_STARTS if parameter.lower <= v <= parameter.upper]
+    if len(grid) < 2:
+        return []
+    costs = []
+    for value in grid:
+        if stop is not None and stop():
+            raise FitStopped()
+        found = cost(float(value))
+        costs.append(found if math.isfinite(found) else math.inf)
+    last = len(costs) - 1
+    minima = [k for k, found in enumerate(costs) if math.isfinite(found) and (k == 0 or found < costs[k - 1])
+              and (k == last or found <= costs[k + 1])]
+    order = sorted(minima, key=costs.__getitem__)
+    if order:
+        beside = [k for k in (order[0] - 1, order[0] + 1) if 0 <= k <= last and math.isfinite(costs[k])]
+        order[1:1] = sorted(beside, key=costs.__getitem__)[:1]
+    apart = [k for k in order if max(grid[k], parameter.value) > ASPECT_APART * min(grid[k], parameter.value)]
+    return [float(grid[k]) for k in apart[:ASPECT_FITS]]
+
+
+def aspect_starts(model: FitModel, data: FitData, stop=None, progress=None) -> tuple:
+    """Further starting values of a local fit, ((path, value), …): ``aspect_values`` of a free H/R of a hemispheroid
+    that the curve depends on (``fitted_parameters``). Local steps from far away reach H/R poorly (from H/R = 1, flat
+    islands took a whole budget of evaluations), and a comparison at values that are themselves off can point the
+    wrong way, so the fit refines from the value given and from these, and keeps the lowest χ²."""
+    found = []
+    for path, parameter in fitted_parameters(model):
+        if path[0] == "globals" or path[1] != "aspect" or model.components[path[0]].family != "hemispheroid":
+            continue
+        if progress is not None:
+            progress(0.0, CHOOSING_ASPECT)
+
+        def cost(value, path=path):  # values linked to H/R follow it
+            r = residuals(fit_scales(fit_links.apply_links(model.with_values({path: value})), data), data)
+            return float(r @ r) if np.all(np.isfinite(r)) else math.inf
+
+        found += [(path, value) for value in aspect_values(parameter, cost, stop)]
+    return tuple(found)
+
+
 def fit(model: FitModel, data: FitData, *, method: str = "local", max_evaluations: Optional[int] = None,
         seed: int = 1729, progress: Optional[Callable[[float, str], None]] = None,
-        stop: Optional[Callable[[], bool]] = None, seeds: tuple = ()) -> FitResult:
+        stop: Optional[Callable[[], bool]] = None, seeds: tuple = (), aspect_start: bool = True) -> FitResult:
     """Fit the free parameters of ``model`` to ``data`` (q in nm⁻¹). ``seeds``: models of the same parameters whose
-    values join the first population of ``global`` (the proposal network's samples)."""
+    values join the first population of ``global`` (the proposal network's samples). ``aspect_start``: a local fit
+    also refines from other starting H/R of hemispheroids (``aspect_starts``); off when it starts from a fitted
+    model."""
     if method not in ("local", "global"):
         raise ValueError(f"Unknown fitting method {method!r}")
     if data.q.size < 3:
@@ -429,6 +492,12 @@ def fit(model: FitModel, data: FitData, *, method: str = "local", max_evaluation
     tick = time.perf_counter()
     start_model = model
     model = fit_links.apply_links(model)  # the model itself when it has no link
+    chosen = ()
+    if method == "local" and aspect_start:
+        try:
+            chosen = aspect_starts(model, data, stop, progress)
+        except FitStopped:
+            pass  # the first evaluation below stops the fit with the values given
     count = len(fitted_parameters(model))
     budget = int(max_evaluations or (4000 if method == "global" else 150 * (count + 1)))
     problem = _Problem(model, data, stop, progress, budget)
@@ -447,7 +516,8 @@ def fit(model: FitModel, data: FitData, *, method: str = "local", max_evaluation
             problem.solve(np.zeros(0))
             message = "Only scales were free: solved exactly."
         else:
-            starts = [problem.start()]
+            starts = [problem.start()] + [problem.encode([value if key == path else p.value
+                                                          for key, p in problem.nonlinear]) for path, value in chosen]
             if method == "global":
                 starts = _search(problem, budget, seed,
                                  [problem.encode([m.get(path).value for path, _p in problem.nonlinear]) for m in seeds])
@@ -481,7 +551,7 @@ def fit(model: FitModel, data: FitData, *, method: str = "local", max_evaluation
         errors=errors, correlated=correlated, at_bounds=_at_bounds(fitted, problem), start_kept=kept,
         covariance=() if covariance is None else tuple(tuple(float(v) for v in row) for row in covariance),
         covariance_paths=tuple(paths),
-        start_model=start_model, evaluation_budget=budget, seed=seed, population_seeds=tuple(seeds),
+        start_model=start_model, evaluation_budget=budget, seed=seed, population_seeds=tuple(seeds), starts=chosen,
         stopped_after=problem.evaluations if stopped else None,
         systematic=systematic_misfit(residuals(fitted, data), data.q) if data.sigma is not None else math.nan,
         **dict(zip(("systematic_relative", "point_relative"), relative_misfit(fitted, data))),
@@ -618,6 +688,6 @@ def errors(model: FitModel, data: FitData) -> tuple[dict, tuple]:
 contact_inequalities = linked_fit.contact_inequalities
 
 __all__ = ["BEYOND_POINT", "BEYOND_WINDOW", "PHASES", "PROGRESS_LINE", "START_KEPT", "TERM_SHAPES", "FitData",
-           "FitResult", "FitStopped", "contact_inequalities", "errors",
+           "FitResult", "FitStopped", "aspect_starts", "aspect_values", "contact_inequalities", "errors",
            "fit", "fit_scales", "fitted_parameters",
            "log_rmse", "residuals", "stopped_result"]

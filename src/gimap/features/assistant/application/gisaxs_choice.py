@@ -73,7 +73,7 @@ QZ_R = (
     "usually too small."
 )
 QZ_R_HINT = (
-    "Send to Fitting, enter αi, αf and λ of the cut under Model ▸ Spheres in grazing incidence and run Predict "
+    "Send to Fitting, enter αi, αf and λ of the cut under Model ▸ Grazing incidence and substrate and run Predict "
     "parameters again: spheres are then fitted with the exit-reflected path. Random cylinders stay at q_z = 0."
 )
 """A reported solution with the flag ``qzR`` (``interface_caveat``)."""

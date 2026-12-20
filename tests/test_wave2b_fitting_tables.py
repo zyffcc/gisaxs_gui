@@ -73,7 +73,8 @@ def test_a_model_of_one_particle_names_its_values_short_and_the_full_name_is_on_
     table = page.parameters_table
     names = {table.item(line, 0).text(): table.item(line, 0).toolTip() for line in range(table.rowCount())}
     assert names["R"].splitlines() == ["1·Sphere R", "Mean radius (of the size distribution chosen in Sizes)"]
-    assert names["D"].splitlines() == ["1·Sphere D", "Mean distance between neighbours (paracrystal)"]
+    assert names["D"].splitlines() == ["1·Sphere D",
+                                       "Mean centre-to-centre distance between neighbours (paracrystal; the gap is D − 2R)"]
     assert "1·Sphere R" not in names
     page.set_model(two)
     names = [table.item(line, 0).text() for line in range(table.rowCount())]

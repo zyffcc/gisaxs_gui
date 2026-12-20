@@ -64,6 +64,7 @@ def result_to_dict(result: Optional[FitResult]) -> Optional[dict]:
         "stopped_after": result.stopped_after, "systematic": number(result.systematic),
         "systematic_relative": number(result.systematic_relative), "point_relative": number(result.point_relative),
         **({"restarts": int(result.restarts), "restart_budget": result.restart_budget} if result.restarts else {}),
+        **({"starts": [[path_key(path), number(value)] for path, value in result.starts]} if result.starts else {}),
     }
 
 
@@ -87,7 +88,8 @@ def result_from_dict(data: Optional[dict]) -> Optional[FitResult]:
         stopped_after=data.get("stopped_after"), restarts=int(data.get("restarts") or 0),
         restart_budget=data.get("restart_budget"), systematic=read_number(data.get("systematic")),
         systematic_relative=read_number(data.get("systematic_relative")),
-        point_relative=read_number(data.get("point_relative")))
+        point_relative=read_number(data.get("point_relative")),
+        starts=tuple((path_of(key), read_number(value)) for key, value in data.get("starts") or ()))
 
 
 def selection_to_dict(selection) -> Optional[dict]:

@@ -6,7 +6,8 @@ and constraints between parameters (the API the page uses; the work is in the do
   the curve does not see);
 * ``strong_pairs``: |r| above ``SHOWN_CORRELATION`` (0.9);
 * ``uncertainty_record``: all of it for the JSON record of a save;
-* ``chi2_profile``: ``domain.fit_profile`` (Δχ² = 1 in units of the best fit's χ²ᵣ).
+* ``chi2_profile``: ``domain.fit_profile`` (Δχ² = 1 in units of the best fit's χ²ᵣ);
+* ``island_heights``: the height H = (H/R)·R of each hemispheroid, its 1σ from the covariance of R and H/R.
 """
 
 from __future__ import annotations
@@ -109,7 +110,35 @@ def interference_label(component) -> str:
     return INTERFERENCES[component.interference][0] if component.structure else "none"
 
 
+def island_heights(model: FitModel, result, key=None) -> list[tuple[int, float, float, bool]]:
+    """(index, H in nm, its 1σ in nm, H/R at a bound) of each hemispheroid whose H/R the fit took (not one the curve
+    does not depend on, nor one held): H = a R with σ_H² = a² C_RR + R² C_aa + 2 a R C_Ra from the covariance. NaN
+    when either is not determined, or R is tied to another value (its correlation with a is not kept); at a bound when
+    R or H/R stopped at the end of its range. ``key``: the result's key of a path (a joint fit's
+    ``("shared", path)``)."""
+    key = key or (lambda path: path)
+    errors = getattr(result, "errors", {}) or {}
+    paths = list(getattr(result, "covariance_paths", ()) or getattr(result, "covariance_keys", ()) or ())
+    covariance = np.asarray(getattr(result, "covariance", ()) or (), float)
+    usable = covariance.shape == (len(paths), len(paths))
+    bounds = set(getattr(result, "at_bounds", ()) or ())
+    out = []
+    for index, component in enumerate(model.components):
+        aspect, radius = key((index, "aspect")), key((index, "R"))
+        if component.family != "hemispheroid" or aspect not in errors:
+            continue
+        a, r = component.value("aspect"), component.value("R")
+        sigma, held = math.nan, model.get((index, "R"))
+        if usable and aspect in paths and (radius in paths or not (held.free or held.tie)):
+            terms = [(paths.index(path), slope) for path, slope in ((radius, a), (aspect, r)) if path in paths]
+            variance = sum(si * sj * covariance[i, j] for i, si in terms for j, sj in terms)
+            sigma = math.sqrt(variance) if math.isfinite(variance) and variance > 0 else math.nan
+        out.append((index, a * r, sigma, aspect in bounds or radius in bounds))
+    return out
+
+
 __all__ = ["DIFFUSE", "SHOWN_CORRELATION", "TAIL_CAUTION", "sensitive_tail_errors", "Expression", "Inequality", "Profile", "chi2_profile", "correlation", "describe_links",
-           "flagged", "interference_label", "link_names", "linked", "parameter_label", "parameter_name",
+           "flagged", "interference_label", "island_heights", "link_names", "linked", "parameter_label",
+           "parameter_name",
            "profile_values", "prune_links", "renumbered", "strong_pairs", "tail_flags", "uncertainty_record",
            "undetermined", "with_inequalities"]

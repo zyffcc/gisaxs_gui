@@ -13,6 +13,7 @@ for particles standing on the substrate (their base at z = 0):
 
     sphere            F(q, Q) = V f(√(q² + Q²) R) e^{−iQR},          f(x) = 3 (sin x − x cos x)/x³,  V ∝ R³
     upright cylinder  F(q, Q) = V [2J₁(qR)/(qR)] sinc(QH/2) e^{−iQH/2},  V ∝ R² H
+    hemispheroid      F(q, Q) = V A(qR, QaR),  H = a R,  V ∝ R³  (``hemispheroid``)
 
 averaged over the sizes by number (``cut_model.sizes``; R and H independent):
 
@@ -34,13 +35,13 @@ from typing import Callable, Mapping, Optional
 
 import numpy as np
 
-from . import model_library
+from . import hemispheroid, model_library
 from .cut_model import sizes
 from .cut_model.exact_complex import multiply  # not a * b, abs(a)**2: those repeat only to ±1 ulp on arm64
 from .cut_model.shapes import disc_amplitude, sphere_amplitude, squared_modulus, upright_axial_amplitude
 from .cut_model.structure import paracrystal
 
-FAMILIES = ("sphere", "vertical_cylinder")
+FAMILIES = ("sphere", "vertical_cylinder", "hemispheroid")
 CHUNK = 2_000_000
 """Complex elements of the largest temporary (nodes × points) evaluated at once."""
 
@@ -189,14 +190,18 @@ def component_term(family: str, law: str, interference: str, coupling: str, stru
     """T(q_z) (unit scale up to the cut's own factor) of one component on a vertical cut. ``values``: its parameters
     by key (an upright cylinder needs ``h`` and ``sigma_h``); ``cached(key, compute)``: the fit's cache."""
     if family not in FAMILIES:
-        raise ValueError("A vertical cut takes spheres and upright cylinders (the four-term DWBA of particles on the "
-                         "substrate); this model has another family")
+        raise ValueError("A vertical cut takes spheres, upright cylinders and hemispheroids (the four-term DWBA of "
+                         "particles on the substrate); this model has another family")
     cached = cached or (lambda _key, compute: compute())
     qz = np.abs(np.asarray(qz, float))
     factor = structure_value(interference, values, cut.q_parallel) if structure else None
     coherent = factor is not None and coupling == "da"
     paths = cached(("vertical paths", cut), lambda: cut.paths(qz))
-    if family == "sphere":
+    if family == "hemispheroid":
+        key = ("vertical", family, law, values["R"], values["sigma_R"], values["aspect"], cut, coherent)
+        form, coh = cached(key, lambda: hemispheroid.vertical_averages(
+            cut.q_parallel, *paths, law, values["R"], values["sigma_R"], values["aspect"], coherent))
+    elif family == "sphere":
         key = ("vertical", family, law, values["R"], values["sigma_R"], cut, coherent)
         form, coh = cached(key, lambda: sphere_averages(cut.q_parallel, *paths, law, values["R"], values["sigma_R"],
                                                          coherent))

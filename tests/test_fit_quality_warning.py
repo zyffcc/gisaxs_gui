@@ -199,3 +199,114 @@ def test_the_precision_note_is_shown_under_the_quality_and_in_the_record(tmp_pat
         assert precision_note(p.session.result) in p._report_text("markdown")
     finally:
         p.dispose()
+
+
+def _curve_of(model, tmp_path, name):
+    """A curve of ``model`` (|q| in Å⁻¹, counts with σ) as the page opens it."""
+    import numpy as np
+
+    from src.gimap.features.fitting.domain.fit_model import evaluate
+
+    q = np.linspace(0.04, 2.0, 300)
+    clean = evaluate(model, q)
+    counts = np.random.default_rng(3).poisson(clean / clean.max() * 1e5).astype(float)
+    path = tmp_path / name
+    np.savetxt(path, np.column_stack([q / 10.0, counts, np.sqrt(np.maximum(counts, 1.0))]))
+    return path
+
+
+def test_a_peak_the_model_misses_without_sq_is_named_with_one_click_to_turn_it_on(tmp_path):
+    from src.gimap.features.fitting.domain import fit_model as fm
+    from src.gimap.features.fitting.domain.substrates import Substrate
+    from src.gimap.features.fitting.presentation.single.method_hint import TURN_ON_SQ
+
+    si = Substrate("Si")
+    islands = fm.FitModel((fm.new_component("hemispheroid", radius=6.0, structure=True, distance=20.0),),
+                          substrate=si).with_values({(0, "sigma_R"): 0.15, (0, "aspect"): 0.6,
+                                                     ("globals", "alpha_i"): 0.4, ("globals", "wavelength"): 0.1045,
+                                                     ("globals", "alpha_f"): si.critical_angle_deg(0.1045)})
+    p = _page()
+    try:
+        assert p.open_curve(_curve_of(islands, tmp_path, "islands_fit_input.dat"))
+        start = replace(islands, components=(replace(islands.components[0], structure=False),))
+        p.set_model(start.with_values({(0, "R"): 5.0, (0, "aspect"): 1.0}))
+        p.run_fit("local")
+        _wait(p)
+        assert caution(p.session.result) == POOR_FIT
+        line, action = p.poor_fit_next(p.session.result)
+        assert line.startswith("Next: the curve has a peak near q = 0.2") and action[0] == TURN_ON_SQ
+        assert line in p.quality_label.text()
+        action[1]()  # S(q) on, D from the peak, Refine
+        _wait(p)
+        component = p.session.model.components[0]
+        assert component.structure and component.value("D") == pytest.approx(20.0, rel=0.02)
+        assert p.session.result.chi2_reduced < 1.5 and component.value("aspect") == pytest.approx(0.6, abs=0.03)
+        # a dilute curve whose model is off has no such peak: the advice stays general
+        sphere = fm.FitModel((fm.new_component("sphere", radius=6.0, structure=False),))
+        sphere = sphere.with_values({(0, "sigma_R"): 0.1})
+        assert p.open_curve(_curve_of(sphere, tmp_path, "dilute_fit_input.dat"))
+        p.set_model(sphere.with_parameter((0, "R"), value=4.2, free=False))
+        p.run_fit("local")
+        _wait(p)
+        assert caution(p.session.result) == POOR_FIT
+        assert p.poor_fit_next(replace(p.session.result, method="predict"))[0].startswith("Next: check the model")
+    finally:
+        p.dispose()
+
+
+def test_the_peak_check_sees_past_a_bright_beam_tail_and_ignores_edges_noise_and_vertical_cuts():
+    import math
+
+    import numpy as np
+
+    from src.gimap.features.fitting.application.fit_quality import missed_peak
+    from src.gimap.features.fitting.domain import fit_model as fm
+    from src.gimap.features.fitting.domain.fit_engine import FitData
+    from src.gimap.features.fitting.domain.vertical_cut import VerticalCut
+
+    q = np.linspace(0.04, 2.0, 300)
+    rng = np.random.default_rng(5)
+
+    def measured(intensity):
+        counts = rng.poisson(intensity).astype(float)
+        return FitData.prepare(q, counts, np.sqrt(np.maximum(counts, 1.0)), weighting="file")
+
+    dense = fm.FitModel((fm.new_component("sphere", radius=4.0, structure=True, distance=15.0),)).with_values(
+        {(0, "sigma_R"): 0.3})
+    peaked = fm.evaluate(dense, q)
+    peaked = peaked / peaked.max() * 1e4
+    dilute = fm.FitModel((fm.new_component("sphere", radius=4.0, structure=False),)).with_values({(0, "sigma_R"): 0.3})
+    tail = 2e5 * (0.04 / q) ** 3  # a beam tail 20 times the peak at the lowest q
+    found = missed_peak(dilute, measured(peaked + tail))
+    assert found is not None and 2 * math.pi / found == pytest.approx(16.5, rel=0.1)
+    # a vertical cut: its maxima are not in-plane order
+    assert missed_peak(replace(dilute, cut=VerticalCut(0.3, 0.1045, 0.4, 5e-6, 1e-7)), measured(peaked + tail)) is None
+    # a beamstop shadow that rises over the first points, then the curve of dilute particles
+    plain = fm.evaluate(dilute, q) / fm.evaluate(dilute, q).max() * 1e4
+    shadow = np.clip((q - 0.04) / 0.06, 0.05, 1.0)
+    assert missed_peak(dilute.with_values({(0, "R"): 3.0}), measured(plain * shadow)) is None
+    # a background-subtracted tail: counts near zero, some negative, a few tiny positive ones
+    weak = plain * 0.02 + rng.normal(0.0, 5.0, q.size)
+    data = FitData.prepare(q, weak, np.full(q.size, 5.0), weighting="file")
+    assert missed_peak(dilute.with_values({(0, "R"): 3.0}), data) is None
+
+
+@pytest.mark.parametrize("kind,key,expected", [
+    ("paracrystal", "D", 2 * 3.141592653589793 / 0.3),
+    ("hex2d", "D", 4 * 3.141592653589793 / (3 ** 0.5 * 0.3)),
+    ("hard_sphere", "R_hs", 3.141592653589793 / 0.3),
+])
+def test_turning_on_sq_starts_the_distance_from_the_peak_for_each_interference(kind, key, expected):
+    from src.gimap.features.fitting.application.fit_quality import with_structure_from_peak
+    from src.gimap.features.fitting.domain import fit_model as fm
+
+    component = fm.new_component("sphere", radius=4.0, structure=False, interference=kind)
+    params = {name: replace(parameter, free=False) for name, parameter in component.params.items()}
+    if "phi" in params:
+        params["phi"] = replace(params["phi"], value=0.0)
+    model = fm.FitModel((replace(component, params=params),))
+    turned = with_structure_from_peak(model, 0.3).components[0]
+    assert turned.structure and turned.value(key) == pytest.approx(expected)
+    assert turned.params[key].free  # held while S(q) was off: not in use, so it is fitted now
+    if kind == "hard_sphere":
+        assert turned.value("phi") == pytest.approx(0.2) and turned.params["phi"].free

@@ -40,6 +40,7 @@ from ...application.joint_fit import (
     curve_label,
     default_shared,
     height_range_rows,
+    joint_island_heights,
     joint_record,
     model_for_page,
     needs_attention,
@@ -55,7 +56,7 @@ from ...application.single_fit import FAMILIES
 from ...application.substrate_level import CUSTOM, SUBSTRATE_CHOICES
 from ..views.joint_fit_view import build_joint_dialog
 from .joint_inputs import CHANGED, JointCurveDrop, JointInputs
-from .results import folder_action
+from .results import folder_action, height_lines
 from .run import progress_line
 from .session import path_name
 
@@ -471,6 +472,7 @@ class JointFitDialog(JointInputs):
                              selected=format_number(row["selected_nm"], row["selected_sigma_nm"]),
                              alternate=format_number(row["alternate_nm"], row["alternate_sigma_nm"]),
                              multiple=f"{result.height_range_check.min_exit_angle_ac:g}"))
+        lines += height_lines(joint_island_heights(result))  # H = (H/R)·R of shared hemispheroids
         if any(s.kind == "vertical" for s in self.result_specs):
             lines.append(tr(HEIGHT_ASSUMPTION))
         attention = [trf(template, **values) for template, values in needs_attention(result, self.result_specs)]

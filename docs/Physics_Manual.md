@@ -4049,7 +4049,48 @@ In the two-path or DWBA geometry the sphere's amplitude is the sum of its paths 
 averaged at |q| = √(q² + q_z²): with q_z = 0 in the effective interface and the two-path model, with the cut's vacuum
 q_z in the Born and DWBA geometries of `cut_model`.
 
-Implementation: `src/gimap/features/fitting/domain/cut_model/shapes.py`
+**Hemispheroid** (islands with their base on the substrate at z = 0: base radius R, height H = a R, V = 2π a R³/3; the
+aspect a is the same for every size, so V ∝ R³; manual fits, 9.14):
+
+```text
+A(q, Q) = (1/V) ∫₀ᴴ e^{−iQz} π ρ(z)² · 2 J₁(q ρ(z)) / (q ρ(z)) dz,   ρ(z) = R √(1 − (z/H)²)                (9.10a)
+        = 3 ∫₀¹ e^{−i y u} (1 − u²) J₁(x √(1 − u²)) / (x √(1 − u²)) du,   x = q R,  y = Q H
+Re A = F_s(√(x² + y²)),   A(q, −Q) = A(q, Q)*,   A(q, 0) = F_s(q R)                                        (9.10b)
+P̂ = Σ_j n_j R_j⁶ |Σ_m c_m A(q R_j, Q_m a R_j)|² / Σ_j n_j R_j⁶,   C = |Σ_j n_j R_j³ Σ_m c_m A|² / Σ_j n_j R_j⁶  (9.10c)
+```
+
+The island and its mirror image below z = 0 make a spheroid, whose amplitude is real: Re A is the sphere's amplitude
+(9.5) at the spheroid's scaled |q|. Im A is taken by Gauss–Legendre in u on 24 + ⌈0.6 (x + |y|)⌉ nodes: J₁(t)/t
+depends on t² only, so the integrand is an entire function of u, and the rule is within 10⁻⁹ of the envelope
+3/(1 + x² + y²) of |A|. At Q = 0 every aspect gives F_s(qR): in the effective interface a hemispheroid scatters like
+a sphere of the same radius (9.10). A flat island (a → 0) keeps the lens profile of a hemisphere, F_s(qR), not the disc
+2J₁(qR)/(qR). The paths (c_m, Q_m) are those of the cut: one at Q = 0 in the effective interface, two with r free
+(9.29) or the four of the DWBA on a known substrate (9.40), and the vertical cut's (9.18). The base on the substrate
+sets the phase, so no factor e^{−iQR} is added. Sizes are averaged by number as for a sphere (V² ∝ R⁶).
+
+The points are taken in blocks of increasing q (in a vertical cut, of increasing |Q|), each with the rule in R its
+largest q needs (one panel per period π/q over the span of 9.3); within a block the radii are grouped by the rule in u
+they need. At large q R the largest radii add almost nothing to P̂, yet need the longest rules in u: they are left out
+where a bound of |A| without Bessel functions (|J₁(t)/t| ≤ min(1/2, 0.83 t^−3/2), |J₂(t)| ≤ min(0.487, 0.87 t^−1/2),
+Im A also integrated by parts, which gives its 1/y fall-off) shows that they change P̂ and C by less than 10⁻⁷ of P̂
+at every point. For log-normal and Schulz sizes, from q = 6/σ on (σ = R_I s/(1 + s), R_I and s the mean radius and
+relative width weighted by intensity) the curve has no oscillation left (damped by e^{−2(qσ)²}): there P̂ and C are
+taken at 32 points per decade and interpolated (cubic splines in ln q, of ln P̂ and of C), checked at the middle of
+the first two intervals and of every fourth; a miss larger than 10⁻⁵ of P̂ makes every point exact. The four paths of
+the DWBA are two pairs ±Q, and A(q, −Q) = A(q, Q)*: each pair is computed once. Against the same averages with twice
+the rules in R and u, nothing left out and nothing interpolated, P̂ and C differ by less than 10⁻⁵ of P̂ (in half of
+the cases tested below 10⁻⁸). One evaluation of a horizontal cut of 600 points in the four-term DWBA takes 10–60 ms
+for Gaussian sizes by number, 0.1–0.2 s for log-normal or Schulz sizes up to σR/R = 0.3, and 0.3–1.1 s for broad ones
+(0.4–0.5); a vertical cut of 300 points takes 10–70 ms up to σR/R = 0.3 and 0.2–1.3 s for broad log-normal sizes.
+
+Checked against BornAgain 24.1 (`SpheroidalSegment`, the four-term DWBA on Si, λ 0.1045 nm, α_i 0.40°;
+`tools/benchmarks/hemispheroid_bornagain.py`): horizontal cuts at the Yoneda angle and at α_f = 0.60° of
+(R, a) = (6, 1.0), (8, 0.5), (5, 1.6) nm, sizes σR/R = 0.10 and a radial paracrystal deviate by a median 2 × 10⁻⁴ to
+1.7 × 10⁻³; the largest relative deviations, 1–5 %, lie in the deepest form-factor minima (10⁻⁵ of the peak), as for
+spheres; vertical cuts at q_y ≈ 0.3 nm⁻¹ by at most 6 × 10⁻⁴.
+
+Implementation: `src/gimap/features/fitting/domain/cut_model/shapes.py`,
+`src/gimap/features/fitting/domain/hemispheroid.py`
 
 ### 9.5 Structure factor: one-dimensional paracrystal
 
@@ -4127,10 +4168,12 @@ Implementation: `src/gimap/features/fitting/domain/cut_model/structure.py`, `src
 | refl_phase | arg r | rad | 0 | −π–π | no |
 | t_shell | t (core–shell sphere, 9.14) | nm | 2 | 0–200 | yes |
 | core_contrast | ρc/ρs (core–shell sphere) | – | 2 | 0–100 | yes |
+| aspect | H/R (hemispheroid, 9.14) | – | 1 | 0.1–3 | yes |
 | R_hs | R_HS (hard spheres, 9.14) | nm | 1.1 × the outer radius | 0.3–1000 | yes |
 | phi | φ (hard spheres) | – | 0.2 | 0–0.55 | yes |
 
-Each component has Int, R, σR/R (h and σh/h for random cylinders; t and ρc/ρs for core–shell spheres) and, with its
+Each component has Int, R, σR/R (h and σh/h for random cylinders; t and ρc/ρs for core–shell spheres; H/R for
+hemispheroids) and, with its
 structure factor (**S(q)**), the values of its **Interference** function — D and σnn/D of the 1D paracrystal (the
 default) or the 2D hexagonal paracrystal, R_HS and φ of hard spheres (9.14), its **Sizes** (9.3) and,
 with S(q), its **Coupling**.
@@ -4249,6 +4292,21 @@ to the solution of Predict parameters shown in Model, on the points it fitted. C
 are screening thresholds: χ²ᵣ ≤ 3 does not ensure that the model and the σ values are appropriate. Relative, generated Poisson and log-intensity weights do not trigger this test.
 When the optimizer has not converged, parameters and errors remain provisional. The fit record
 stores the warning separately from the numerical convergence flag (`fit.quality_warning`).
+
+**A peak the model misses.** After a flagged fit of a horizontal cut in which no particle has S(q) on, the next step
+names S(q) when the curve shows an interference peak the model misses. On ln I as a running median of seven points, the
+peak is a maximum (the highest within three points either side, falling by more than 10 % after it) that is not among
+the first or last 5 % of the points nor below 1.3 q_min (a beamstop edge); the curve rises into it by more than ln 1.25
+from points above 2σ (a trough of noise near zero is no rise); it lies at q R ≤ 3.5 for the largest R of the model (a
+form factor alone does not rise there; its first maximum after a minimum lies at q R ≈ 5–6) and less than a factor 30
+below the highest intensity at smaller q (a bright beam tail is allowed; a form factor's first maximum after its minimum
+is below 1/58 of I(0)); and the model lies more than 10 % and, with σ, more than 3σ below the curve there. Its button
+turns S(q) on and starts the distance from the peak: D = 2π/q for the 1D paracrystal, the lattice constant 4π/(√3 q) for
+the 2D hexagonal one, R_HS = π/q for hard spheres (φ at least 0.2), never below 2.1 R (R for R_HS); the distance is
+freed unless it is linked; then it refines. On simulated cuts with D = 12, 15, 20 and 30 nm the peak was found at q =
+0.47, 0.38, 0.28 and 0.19 nm⁻¹ (2π/q = 13.5, 16.5, 22 and 33 nm), also beside a beam tail 20 times brighter than the
+peak; dilute spheres fitted with a wrong radius (nine cases), a beamstop shadow and a background-subtracted tail near
+zero showed no such peak. Otherwise the advice stays general (`fit_quality.missed_peak`).
 
 **Coordinates.** Every free non-linear parameter needs a finite range [l, u] and is mapped to t ∈ [0, 1]:
 
@@ -4384,7 +4442,8 @@ Heights correlated with radii would also change the radial weighting (section 9.
 |q| = √(q_y² + Q²), and the four terms have different Q. The two that matter at the Yoneda angle (|r_f| ≈ 0.8,
 |r_i| ≈ 0.04 at α_i = 0.4°) are q₊ = k_i + k_f and q₋ = k_i − k_f. Setting Q = 0 changes the positions of the
 minima, and the radius moves to compensate. The error grows with q₊R. A hemisphere at q_z = 0 has exactly half
-the amplitude of the full sphere, so the EIA cannot tell them apart; R is the in-plane radius.
+the amplitude of the full sphere, so the EIA cannot tell them apart; R is the in-plane radius. With the cut's
+angles the height is seen (*Hemispheroids*, below).
 
 Simulated cuts (four-term DWBA, checked against BornAgain 24.1), λ = 0.1045 nm, α_i = 0.40°, cut at the Si Yoneda
 angle α_f = 0.150° (q₊ = 0.577 nm⁻¹), σ_R/R = 0.15, D = 3.2R, σ_nn/D = 0.2, 10⁵ counts at the peak, fitted in the EIA
@@ -4411,7 +4470,29 @@ with the right family:
 - With α_i and α_f entered, Fitting shows q₊R of every sphere under the result, as information. Predict parameters
   fitted at q_z = 0 flags a sphere above q₊R 1.7 when it knows the cut's angles (*qzR*, section 9.13).
 
-**Two paths with a free reflection coefficient.** In *Spheres in grazing incidence* (Model step), α_i, α_f and λ
+**Hemispheroids.** The family *Hemispheroid* (9.4, 9.14) models islands with their base on the substrate. Its height
+needs the angles of the cut. On simulated cuts as above (four-term DWBA on Si, a radial paracrystal of D = 20 nm, 10⁵
+counts at the peak, the substrate known), fitted from a = 1 and R 15 % too large, one horizontal cut at the Yoneda angle
+gives a = 0.594 ± 0.004, 1.008 ± 0.003 and 0.380 ± 0.021 for (R, σR/R, a) = (6 nm, 0.15, 0.6), (6 nm, 0.15, 1.0) and (4
+nm, 0.2, 0.4), and R within 0.1 % (one fit 2–5 s); with a held at 1 the fit is poor (χ²ᵣ 75 and 31 for a = 0.6 and 0.4).
+Local steps from a far value reach a poorly, so Refine compares the curve at a = 0.1, 0.17, 0.28, 0.45, 0.75, 1.25, 2
+and 3 (the other values as they are, the scales solved) and refines from the value given and from up to three values of
+that comparison more than a factor 1.25 away from it: its lowest local minimum, the lower of that minimum's two
+neighbours, and the next minima. It shares its evaluations among them and keeps the lowest χ². The comparison alone is
+not used as the start: at values that are themselves off (R and D of a fit without S(q)) it pointed to a = 3 for islands
+of a = 0.6, and near its bottom it is flat, so a second minimum can lie between two of its values. From a = 1 alone, a
+local fit ended at a = 1.70 (χ²ᵣ 545) for R = 10 nm and a = 0.2, and used up its evaluations near a = 0.21 for R = 8 nm
+and a = 0.15; with the further starts it gives 0.197 ± 0.004 and 0.139 ± 0.008 (about 4 and 5 s). Fit Several Curves
+Together does the same with the residuals of all its curves added. A horizontal cut without angles fitted with a
+vertical cut (9.18; α_i = 0.4°, α_f up to 1.3°) ended, from a = 1 alone, at a = 1.17 (χ²ᵣ 1.37) for R = 8 nm and a =
+0.15, and at 0.46 ± 0.04 (χ²ᵣ 1.05) for R = 5 nm and a = 0.2; with the further starts it gives 0.21 ± 0.07 and 0.202 ±
+0.018 (about 1 s). The height shows through the phases Q H of the paths (Q₊ = k_i + k_f = 0.58 nm⁻¹ here), so low,
+narrow islands leave it open: for R = 3 nm and H = 0.9 nm a stopped at its lower limit 0.1 without an error, and for R =
+2.5 nm and H = 1.25 nm it came out as 0.47 ± 0.24, whereas R = 5 nm with H = 1.0 nm gave 0.225 ± 0.017 (true value 0.2).
+With r free (two paths, an unknown substrate), R stays within 1 % but a trades off against r (its 1σ from ±0.1 to not
+determined). In these cases choose the substrate, or fit the vertical cut as well (9.18).
+
+**Two paths with a free reflection coefficient.** In *Grazing incidence and substrate* (Model step), α_i, α_f and λ
 of the cut switch spheres to the two terms that dominate:
 
 ```text
@@ -4683,7 +4764,7 @@ correct it.
 1. the effective interface, the form factor at q_z = 0 (the default; no angle needed);
 2. the Born term at the cut's vacuum q₊ = k(sin α_i + sin α_f) (q_z alone: *Cut qz* of the 1D Predict window);
 3. the two paths of spheres, the Born term and the exit-reflected path with a free r (both angles: α_i, α_f and λ
-   under Model ▸ *Spheres in grazing incidence* on the Fit page), for an unknown substrate.
+   under Model ▸ *Grazing incidence and substrate* on the Fit page), for an unknown substrate.
 4. the four DWBA paths of equation (9.40) with α_i, α_f, λ and a known substrate. For each proposed sphere radius,
    the form factor uses P = ⟨|A|²⟩/⟨V²⟩ and, for DA, C = |⟨A⟩|²/⟨V²⟩, where A is the coherent sum of the four
    volume amplitudes at that radius. The fixed r_i and r_f come from (9.41) for a bare interface or (9.41a) for
@@ -4775,9 +4856,9 @@ Implementation: `src/gimap/features/fitting/domain/posterior/`, `application/sin
 
 Refine and Search also fit the models below. Predict parameters does not propose them: it knows only the families it
 was trained on (sphere, random cylinder, vertical cylinder, each with or without the 1D paracrystal, 9.13). In the
-Model step they are the family **Core–shell sphere** and, with **S(q)** on, the **Interference** choices
-**2D hexagonal paracrystal** and **Hard spheres (Percus–Yevick)**. The LMA and the DA (9.5) apply to every
-interference function. Each is unit-scale like the others: a form factor is 1 at q = 0, a structure factor → 1 at
+Model step they are the families **Core–shell sphere** and **Hemispheroid** and, with **S(q)** on, the
+**Interference** choices **2D hexagonal paracrystal** and **Hard spheres (Percus–Yevick)**. The LMA and the DA (9.5)
+apply to every interference function. Each is unit-scale like the others: a form factor is 1 at q = 0, a structure factor → 1 at
 large q.
 
 **Core–shell sphere.** A core of radius R (its size distribution as chosen in **Sizes**, 9.3) inside a shell of fixed
@@ -4790,10 +4871,20 @@ P̂(q) = ⟨A²⟩ / ⟨A(0)²⟩,    C(q) = ⟨A⟩² / ⟨A(0)²⟩      (numb
 ```
 
 This is SasView's `core_shell_sphere` with ρc/ρs = (ρ_core − ρ_solvent)/(ρ_shell − ρ_solvent) (Guinier & Fournet,
-1955). It is evaluated at q_z = 0 (the effective interface; the angles of *Spheres in grazing incidence* do not apply).
-The quadrature over R is that of 9.3 (Gauss–Legendre panels following q_max times the width of the distribution),
+1955). It is evaluated at q_z = 0 (the effective interface; the angles of *Grazing incidence and substrate* do not
+apply). The quadrature over R is that of 9.3 (Gauss–Legendre panels following q_max times the width of the distribution),
 without the envelope at large q. With *Gaussian, by intensity* the intensity weight of a core radius is taken as R⁶
 (the core's V²), an approximation: V² of a core–shell particle depends on t and ρc/ρs too.
+
+**Hemispheroid.** Islands with their base on the substrate: base radius R (its size distribution as chosen in
+**Sizes**), height H = a R with **H/R** = a the same for every size (default 1, a hemisphere; range 0.1–3), on the paths
+of the cut (9.10a–c). Metal islands grown by sputtering or evaporation flatten as they grow (a < 1). In the effective
+interface (no α_i, α_f) a hemispheroid scatters like a sphere of radius R, and H/R is left out of the fit (the Model
+step says so under the card); with the angles it is fitted from a horizontal cut, best with a known substrate (9.10),
+and from a vertical cut (9.18). Refine also starts from the H/R that compare best among eight values (9.10). The results
+give the height H = a R with σ_H² = a² C_RR + R² C_aa + 2 a R C_Ra from the covariance of R and a (`island_heights` in
+the exported record), for a fit that took a. Switching a vertical cylinder with a height to a hemispheroid starts H/R at
+h/R. The contact limit of the paracrystal uses the base radius (D ≥ 2R).
 
 **Hard spheres (Percus–Yevick).** The structure factor of hard spheres of radius R_HS at volume fraction φ in the
 Percus–Yevick closure (Percus & Yevick, 1958; solved by Wertheim, 1963, and Thiele, 1963), in the closed form of
@@ -4943,7 +5034,7 @@ Implementation: `src/gimap/features/fitting/domain/fit_profile.py`, `application
 ### 9.17 The four-term DWBA with a known substrate
 
 **What it is.** A fourth level beside the three of section 9.10 (q_z = 0; the Born term at the cut's q_z; two paths
-with a free effective r): when the substrate is known, Model's **Substrate** (card *Spheres in grazing incidence*)
+with a free effective r): when the substrate is known, Model's **Substrate** (card *Grazing incidence and substrate*)
 takes a material of a small table or δ and β typed, and with αi and αf of the cut the spheres are evaluated in the
 four-term DWBA of a particle on that substrate (Renaud, Lazzari & Leroy, 2009; IsGISAXS, Lazzari, 2002):
 
@@ -4960,7 +5051,8 @@ The four terms in (9.40) use the reflection amplitudes at αi and αf. Equation 
 amplitude and (9.41a) below gives it for a layered substrate. Both coefficients are fixed by the optical inputs.
 Random cylinders are averaged at |q| = √(q² + (k_i + k_f)²) using only the direct Born path.
 The likelihood and refinement both omit their reflected-wave interference. Upright cylinders with a height
-distribution use these four paths for the horizontal DA (sections 9.5, 9.10). Core–shell spheres stay at q_z = 0.
+distribution use these four paths for the horizontal DA (sections 9.5, 9.10). Hemispheroids use them too (9.10a–c);
+core–shell spheres stay at q_z = 0.
 The size average uses the quadrature of section 9.3. For batches of resolved sphere intensities, six-point
 interpolation in radius lets the size distributions share one table. On a densely sampled cut, a single
 distribution can be evaluated on a grid in q and interpolated with eight points. The largest lateral separation
@@ -5102,6 +5194,7 @@ For particles standing on the substrate (base at z = 0):
 ```text
 sphere            F(q_∥, Q) = V f(√(q_∥² + Q²) R) e^{−iQR}                                                       (9.45)
 upright cylinder  F(q_∥, Q) = V [2 J₁(q_∥ R)/(q_∥ R)] sinc(QH/2) e^{−iQH/2}
+hemispheroid      F(q_∥, Q) = V A(q_∥ R, Q a R),  H = a R  (9.10a)
 P̂(α_f) = ⟨V²|A|²⟩ / ⟨V²⟩,   C(α_f) = |⟨V A⟩|² / ⟨V²⟩,   T = P̂ S(q_∥) (LMA) or P̂ + C (S(q_∥) − 1) (DA)
 ```
 
@@ -5112,8 +5205,9 @@ a vertical cut is among the curves, upright cylinders get their height h and σh
 (shared). The vertical cut samples the height oscillations. In the horizontal DA, height enters through the single
 coherence factor of section 9.5. Use in Model keeps h fixed at the joint value. A vertical cut
 has no beam tail and no diffuse term (Tail A and Diffuse A fixed at 0) and no q resolution; a term held at 0 has its
-shape fixed. Random
-cylinders and core–shell spheres are not available in a vertical cut.
+shape fixed. A hemispheroid's H/R is a parameter like R: shared, the vertical cut and the horizontal cut fit it
+together; a horizontal cut without its angles does not depend on it and takes the value the vertical cut fits (also
+in Use in Model). Random cylinders and core–shell spheres are not available in a vertical cut.
 
 **Analyze ▸ Send Both Cuts to Fitting** writes the horizontal cut as Send to Fitting does (`<stem>_fit_input.dat`)
 and the vertical cut beside it as `<stem>_fit_input_qz.dat` (q_z in Å⁻¹; a series folder's `*_fit_input.dat` does not
@@ -7612,6 +7706,7 @@ GIWAXS, pyFAI silver behenate).
 | 1D GISAXS cut in the four-term DWBA | BornAgain 24; an implementation without shared code | spheres and upright cylinders on Si, σR/R = 0.2, q = 0.02–3 nm⁻¹ | largest relative deviation 3.9 × 10⁻⁴ (BornAgain), 2.7 × 10⁻⁵ (independent) | 9.2; `tools/benchmarks/cut_model_bornagain.py`, `tools/benchmarks/yoneda_truth.py` |
 | Sphere radius from a measured cut | BornAgain's model of the GALAXI frame | public GALAXI frame | R = 9.4–11.5 nm from the measured cut, 8.5–10.0 nm from BornAgain's model simulated with the same counts | 9.10 |
 | δ and β of a material | CXRO (Henke, Gullikson & Davis, 1993) | Si, SiO₂, Au | 1 % (δ), 2 % (β) | 9.17; `tests/test_joint_dwba.py` |
+| Hemispheroids on a substrate, horizontal and vertical cuts | BornAgain 24.1 (`SpheroidalSegment`) | Si, three aspects, sizes σR/R = 0.10, a paracrystal | median deviation 2 × 10⁻⁴ to 1.7 × 10⁻³ (horizontal), largest 6 × 10⁻⁴ (vertical) | 9.4; `tools/benchmarks/hemispheroid_bornagain.py`, `tests/test_hemispheroid.py` |
 | 2D spray model | BornAgain 24 | eight cases | median deviation 1–3 × 10⁻³ | 13.4; `tests/test_spray_model.py` |
 
 Numbers fitted to a sample (sizes, spacings, Xc, f) have no independent reference value; their methods are tested on
@@ -7628,8 +7723,9 @@ fits, and names the section that states it in full.
 - **Refraction and the DWBA.** Every q of Analyze, Fitting and 1D Predict is the kinematic vacuum value unless
   Analyze is given the film's critical angle (q_z of one film, section 2.6). The reflected-wave terms of the
   distorted-wave Born approximation are left out (sections 2.5, 8.6, 9.2), except in Fitting's optional two-path
-  sphere with a free effective reflection coefficient (section 9.10), the four-term DWBA on a known bare or layered
-  substrate for a horizontal cut (section 9.17) and the vertical cut of a fit of several curves (section 9.18);
+  sphere or hemispheroid with a free effective reflection coefficient (section 9.10), the four-term DWBA on a known
+  bare or layered substrate for a horizontal cut (section 9.17) and the vertical cut of a fit of several curves
+  (section 9.18);
   these models assume smooth interfaces. The Yoneda band is located empirically (sections 6.7, 8.1). GIWAXS
   intensity corrections and orientation fits can use refracted waves in a uniform film (sections 5.4, 7.11). The Sputter island height H(t) uses the refracted wavevector transfer for fringe minima (section 12.12). The GIWAXS
   and GISAXS reports say in their *Decisions* that q is kinematic and give the q_z shift of up to about k sin α_i

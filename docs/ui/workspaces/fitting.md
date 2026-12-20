@@ -162,13 +162,35 @@ Save Model…、Save Data and Fit…、Save Plot…、In-situ Series ▸ Start /
 - 测试：`tests/test_fit_links.py`、`test_fit_model_library.py`（对照 SasView 公式、Wertheim 解析解和 BornAgain）、
   `test_fit_uncertainty.py`、`test_fit_model_editor_links.py`。
 
+## 半椭球（《物理与方法》9.4、9.10、9.14 节）
+
+- `domain/hemispheroid.py`：振幅（Re A 是球的振幅，Im A 用 u 上的 Gauss–Legendre）、不含 Bessel 函数的上界、按数目的
+  尺寸平均（按 q 分块的 R 求积、按 u 节点数分组、按上界略去最大的半径、宽的对数正态和 Schulz 在 q ≥ 6/σ 插值并核对）；
+  `horizontal_averages`（水平切线的路径）和 `vertical_averages`（垂直切线逐点的路径）。
+- `fit_model.FAMILIES["hemispheroid"]`（参数 R、sigma_R、aspect），`model_library.component_term` 和
+  `vertical_cut.component_term` 调用它；`fit_engine.fitted_parameters` 在没有角度（`grazing(model) is None`）时不拟合
+  aspect，模型步骤的“N 个自由参数”也按它计数。界面：`single/model_editor.py` 卡片下的说明
+  `fitHemispheroidNote_<n>`（没有角度；|r| 自由且没有基底；已拟合），其中的链接用 `show_grazing` 滚到
+  *掠入射与基底*；从带 h 的竖直圆柱换过来时 aspect 取 h/R。拟合差时的下一步对预测参数不认识的模型不提预测参数
+  （`application/single_predict.predict_knows`，`single/method_hint.poor_fit_next`）；没有 S(q) 而曲线上有模型漏掉的
+  干涉峰时（`application/fit_quality.missed_peak`），提示给出峰位，按钮 `_structure_after_poor_fit` 打开 S(q)、
+  D 取 max(2π/q, 2.1R) 后精修；新的拟合开始时关闭上一次结果的提示（`single/run._close_outcome`）。
+- 多起点：`fit_engine.aspect_values`（在 `ASPECT_STARTS` 上比较，取最低局部极小、它较低的相邻值和其次的极小，
+  至多 `ASPECT_FITS`）；单条曲线由 `fit_engine.aspect_starts` 交给 `fit` 的起点，联合拟合由
+  `application/joint_fit.start_aspects`、`_refine_from` 做同样的事。`domain/joint_fit._with_shared` 把只有部分曲线
+  拟合的共享值（无角度的水平切线上的 H/R）抄给其余曲线。
+- 岛高：`application/fit_uncertainty.island_heights`（H = aR，σ 用 R、a 的协方差），结果页与联合拟合摘要的一行
+  （`single/results.height_lines`），记录里的 `island_heights`（`fit_record`、`joint_record`）。
+- 测试 `tests/test_hemispheroid.py`；对照 BornAgain 的曲线存在 `tests/data/hemispheroid_bornagain_reference.json`，
+  由 `tools/benchmarks/hemispheroid_bornagain.py --reference` 重新生成（需要 BornAgain）。
+
 ## 已知基底的四项 DWBA、多条曲线联合拟合与 MCMC 检验（2026-11-22）
 
 - 基底层次：`domain/substrates.py`（Si、SiO₂、平板玻璃、Au 的 δ、β，Henke f₁/f₂ 4.9–30 keV；或输入 δ、β），
   `FitModel.substrate`；`fit_model.grazing` 在有基底且 αi、αf 都给出时返回 `Geometry("dwba", …)`。界面：模型卡片
-  *掠入射下的球* 里的 `single/substrate_row.py`（`fitSubstrate`、`fitLevel` 行，`application/substrate_level.py`）。
+  *掠入射与基底* 里的 `single/substrate_row.py`（`fitSubstrate`、`fitLevel` 行，`application/substrate_level.py`）。
   预测参数的请求与有无基底无关（`tests/test_joint_fit_gui.py` 比较两者）。
-- 联合拟合：`domain/vertical_cut.py`（垂直切线：逐点 α_f 的四项 DWBA，球和竖直圆柱；`FitModel.cut`），
+- 联合拟合：`domain/vertical_cut.py`（垂直切线：逐点 α_f 的四项 DWBA，球、竖直圆柱和半椭球；`FitModel.cut`），
   `domain/joint_fit.py`（共享 / 各曲线自有的非线性值，每条曲线各自的标度用 `fit_engine._Problem` 求解；联合协方差），
   `application/joint_fit.py`（曲线类型与几何、每条曲线的模型、记录、`model_for_page`），窗口 `single/joint_fit_dialog.py`
   与 `views/joint_fit_view.py`，工作区入口 `workspace_joint.py`（拟合 ▸ 多条曲线联合拟合…，`fitting_joint`）。

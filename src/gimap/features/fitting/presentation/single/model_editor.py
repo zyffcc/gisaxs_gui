@@ -21,6 +21,7 @@ from PyQt5.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QScrollArea,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -40,6 +41,7 @@ from ...application.single_fit import (
     SIZE_LAWS,
     Component,
     FitModel,
+    grazing,
     new_component,
     with_interference,
 )
@@ -57,6 +59,18 @@ UPRIGHT_HEIGHT = ("Height: a horizontal cut does not show it. To fit it, fit the
                   "Analyze ▸ Send Both Cuts to Fitting, or Fitting ▸ Fit Several Curves Together….")
 """Under a Vertical cylinder card without a given height, where the parameters are only R and σR/R (grazing
 incidence: a curve measured in transmission has no vertical cut)."""
+GRAZING_TITLE = "Grazing incidence and substrate"
+HEMISPHEROID_FLAT = ("H/R: without the cut's angles a hemispheroid scatters like a sphere of the same radius, so the "
+                     "fit keeps H/R at its value. Enter αi, αf and λ of the cut under "
+                     "<a href=\"grazing\">Grazing incidence and substrate</a> to fit it.")
+HEMISPHEROID_TRADE = ("H/R: with no substrate, the reflection coefficient |r|, arg r is fitted as well and takes over "
+                      "part of the effect of the height, so H/R comes out poorly determined. Choose the substrate "
+                      "under <a href=\"grazing\">Grazing incidence and substrate</a>, or fit a vertical cut as well "
+                      "(Fitting ▸ Fit Several Curves Together…).")
+HEMISPHEROID_SEEN = "H/R is fitted from this cut (its angles and the substrate)."
+HEMISPHEROID_SEEN_R = "H/R is fitted from this cut (its angles, with |r| and arg r as set)."
+"""Under a Hemispheroid card: what its height needs in the model as it stands, or that it is fitted
+(``FitModelEditor._aspect_note``); a link shows the card of the angles."""
 DROPPED = "Links or constraints that no longer hold were removed: {items}"
 SIZES_TIP = ("Choose the size distribution for this population. The parameter labels give its location and width. "
              "Results also show the mean radius and relative spread by number and by intensity.")
@@ -212,6 +226,10 @@ class FitModelEditor(QWidget):
             return
         fresh = new_component(family, structure=old.structure, law=old.law, interference=old.interference)
         params = {key: old.params.get(key, value) for key, value in fresh.params.items()}
+        if "aspect" in params and "h" in old.params and old.value("R") > 0:  # an upright cylinder's height and radius
+            aspect = params["aspect"]
+            params["aspect"] = replace(aspect, value=min(max(old.value("h") / old.value("R"), aspect.lower),
+                                                         aspect.upper))
         self._replace_component(index, replace(fresh, params=params, coupling=old.coupling))
 
     def _interference(self, index: int, kind: str) -> None:
@@ -232,6 +250,7 @@ class FitModelEditor(QWidget):
     def _refresh_rows(self) -> None:
         for row in self._rows.values():
             row.refresh(self._errors, self._at_bounds)
+        self._refresh_aspect_notes()
         if self._substrate is not None:
             self._substrate.refresh()
         if self._links_signature(self.model) != self._links_shape:
@@ -257,6 +276,7 @@ class FitModelEditor(QWidget):
                 widget.deleteLater()
         self._rows = {}
         self._height_notes = ()
+        self._aspect_notes = ()
         self._shape = self._structure(self.model)
         for index, component in enumerate(self.model.components):
             self._layout.addWidget(self._component_card(index, component))
@@ -358,6 +378,15 @@ class FitModelEditor(QWidget):
             note.setVisible(self.grazing_shown)
             layout.addWidget(note)
             self._height_notes = (*self._height_notes, note)
+        if component.family == "hemispheroid":
+            note = QLabel(card)
+            note.setObjectName(f"fitHemispheroidNote_{index}")
+            note.setWordWrap(True)
+            note.setProperty("gimapRole", "muted")
+            note.linkActivated.connect(lambda _link: self.show_grazing())
+            layout.addWidget(note)
+            self._aspect_notes = (*self._aspect_notes, (index, note))
+            self._refresh_aspect_notes()
         laws = {key: label for key, label in SIZE_LAWS.items()
                 if key not in ("lognormal", "number_gauss") or key == component.law}
         layout.addLayout(self._choice(card, "Sizes", f"fitSizes_{index}", laws, component.law, index, "law",
@@ -411,11 +440,13 @@ class FitModelEditor(QWidget):
         return card
 
     grazing_shown = True
-    """Spheres in grazing incidence is shown (not for an I(q) measured in transmission whose model holds no angles
+    """Grazing incidence and substrate is shown (not for an I(q) measured in transmission whose model holds no angles
     and no substrate: ``set_grazing_shown``)."""
     _grazing = None
     _height_notes: tuple = ()
     """The lines under Vertical cylinder cards on where their height comes from (``UPRIGHT_HEIGHT``)."""
+    _aspect_notes: tuple = ()
+    """(component index, line) under Hemispheroid cards (``_aspect_note``)."""
 
     def set_grazing_shown(self, on: bool) -> None:
         self.grazing_shown = bool(on)
@@ -423,14 +454,50 @@ class FitModelEditor(QWidget):
             self._grazing.setVisible(self.grazing_shown)
         for note in self._height_notes:
             note.setVisible(self.grazing_shown)
+        self._refresh_aspect_notes()
+
+    def _aspect_note(self, index: int) -> str:
+        """What a hemispheroid's H/R needs as the model stands: the cut's angles, or something that sets |r|; that it
+        is fitted from this curve; empty when it is held fixed."""
+        component = self.model.components[index] if index < len(self.model.components) else None
+        if component is None or component.family != "hemispheroid" or not self.grazing_shown:
+            return ""
+        aspect = component.params["aspect"]
+        if not aspect.free or aspect.tie:
+            return ""
+        if grazing(self.model) is None:
+            return HEMISPHEROID_FLAT
+        globals_ = self.model.globals
+        if self.model.substrate is None and (globals_["refl_amp"].free or globals_["refl_phase"].free):
+            return HEMISPHEROID_TRADE
+        return HEMISPHEROID_SEEN if self.model.substrate is not None else HEMISPHEROID_SEEN_R
+
+    def show_grazing(self) -> None:
+        """Scroll to the card of the angles and the substrate and put the cursor in αi."""
+        if self._grazing is None or self._grazing.isHidden():
+            return
+        scroll = self.parentWidget()
+        while scroll is not None and not isinstance(scroll, QScrollArea):
+            scroll = scroll.parentWidget()
+        if scroll is not None:
+            scroll.ensureWidgetVisible(self._grazing, 0, 8)
+        row = self.row(("globals", "alpha_i"))
+        if row is not None:
+            row.value.setFocus(Qt.OtherFocusReason)
+
+    def _refresh_aspect_notes(self) -> None:
+        for index, note in self._aspect_notes:
+            text = self._aspect_note(index)
+            note.setText(tr(text) if text else "")
+            note.setVisible(bool(text))
 
     def _grazing_card(self) -> QFrame:
         card, layout = self._card("fitGrazing")
-        title = QLabel(tr("Spheres in grazing incidence"), card)
+        title = QLabel(tr(GRAZING_TITLE), card)
         title.setProperty("gimapRole", "strong")
-        title.setToolTip(tr("The angles and wavelength set the scattering paths for spheres and for upright cylinders "
-                            "with a height distribution in DA. Choose a substrate for the four-term DWBA. With an "
-                            "unknown substrate, |r| and arg r set the effective reflection coefficient."))
+        title.setToolTip(tr("The angles and wavelength set the scattering paths for spheres, hemispheroids and "
+                            "upright cylinders with a height distribution in DA. Choose a substrate for the four-term "
+                            "DWBA. With an unknown substrate, |r| and arg r set the effective reflection coefficient."))
         layout.addWidget(title)
         layout.addLayout(self._grid(card, GRAZING, "globals"))
         self._substrate = SubstrateControls(self, card)

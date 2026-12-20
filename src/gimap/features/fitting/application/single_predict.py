@@ -55,7 +55,14 @@ class Predicted:
 
 
 MANUAL_ONLY = ("Predict parameters knows spheres, random and vertical cylinders with the 1D paracrystal: Model has a "
-               "core–shell sphere or another interference function. Use Refine or Search, or set Particles to a choice.")
+               "core–shell sphere, a hemispheroid or another interference function. Use Refine or Search, or set "
+               "Particles to a choice.")
+
+
+def predict_knows(model: fm.FitModel) -> bool:
+    """Whether Predict parameters can propose the particles of Model as they are (``MANUAL_ONLY`` otherwise)."""
+    return all(c.family in fm.NETWORK_FAMILIES and not (c.structure and c.interference != fm.DEFAULT_INTERFERENCE)
+               for c in model.components)
 
 
 def compositions(model: fm.FitModel, particles: str) -> dict:
@@ -64,8 +71,7 @@ def compositions(model: fm.FitModel, particles: str) -> dict:
         if not 1 <= len(model.components) <= E.SLOTS:
             raise ValueError(f"Predict needs 1–{E.SLOTS} particles in Model, or Particles set to a choice")
         ordered = sorted(model.components, key=lambda c: c.value("R"))
-        if any(c.family not in fm.NETWORK_FAMILIES or (c.structure and c.interference != fm.DEFAULT_INTERFERENCE)
-               for c in ordered):
+        if not predict_knows(model):
             raise ValueError(MANUAL_ONLY)
         return {"compositions": [E.composition_index([(c.family, bool(c.structure)) for c in ordered])]}
     if particles == "spheres_cylinders":

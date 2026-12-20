@@ -140,6 +140,15 @@ class FitRunMixin:
                 return False
         return True
 
+    def _close_outcome(self) -> None:
+        """Close the toast of the last fit's outcome when a new fit starts: a warning lasts 10 s, and a fit can end
+        sooner, so a poor fit's advice would stand beside the next result."""
+        from src.gimap.app.presentation.components import visible_toasts
+
+        toast, self._outcome = getattr(self, "_outcome", None), None
+        if toast is not None and toast in visible_toasts(self.window()):
+            toast.close()
+
     def run_fit(self, method: Optional[str] = None) -> None:
         """``method``: one of ``METHOD_NAMES``; the one chosen in the Fit step if None."""
         if self.fit_running() or self.reviewing_unit():
@@ -179,6 +188,7 @@ class FitRunMixin:
         if method in ("local", "global"):
             self.tie_tail_before_fit(data)  # generic beam-tail ranges: set from this curve, in Model (tail_ranges.py)
         self._stop_event.clear()
+        self._close_outcome()
         self._running = method
         self._busy(True)
         budget = self.budget_spin.value() or None
@@ -310,16 +320,17 @@ class FitRunMixin:
         if getattr(result, "restarts", 0):
             self._log(trf(RESTARTED, count=result.restarts, share=f"{100 * RESTART_TOLERANCE:g}"))
         if result.stopped:
-            self._status(lambda: tr("Stopped: the best values so far are kept ({quality}).").format(
+            self._outcome = self._status(lambda: tr("Stopped: the best values so far are kept ({quality}).").format(
                 quality=self._quality_text(result)), "warning")
         elif caution(result) in MISFITS:
-            line, action = self.poor_fit_next(result)
-            self._status(lambda: tr(caution(result)) + " " + tr(line), "warning", action=action)
+            action = self.poor_fit_next(result)[1]
+            self._outcome = self._status(lambda: tr(caution(result)) + " " + self.poor_fit_next(result)[0], "warning",
+                                         action=action)
         elif caution(result):
-            self._status(lambda: tr(caution(result)), "warning")
+            self._outcome = self._status(lambda: tr(caution(result)), "warning")
         else:
-            self._status(lambda: trf("Fit finished: {state}.", state=self._state_text(result)),  # the rest: Results
-                         "ok" if result.converged else "warning")
+            self._outcome = self._status(lambda: trf("Fit finished: {state}.", state=self._state_text(result)),
+                                         "ok" if result.converged else "warning")  # the rest: Results
         self.show_step("results")
 
     def _solutions_found(self, solutions, curve=None, selection=None, message=None) -> None:
@@ -353,8 +364,8 @@ class FitRunMixin:
                        model=numbered_labels(solutions)[0], chi2=chi2)
 
         misfit = "" if message else self.solution_caution()  # (the solution in Model, as Results says)
-        self._status(message or ((lambda: found() + " " + tr(misfit)) if misfit else found),
-                     "warning" if message or misfit else "ok")
+        self._outcome = self._status(message or ((lambda: found() + " " + tr(misfit)) if misfit else found),
+                                     "warning" if message or misfit else "ok")
         self._log(trf("{method}: {solutions}", method=tr(METHOD_NAMES.get(method, "")),
                       solutions=count_solutions(len(solutions))))
         self.show_step("results")
