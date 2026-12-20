@@ -30,6 +30,18 @@ def _spacing(q: float) -> Optional[float]:
     return 2.0 * math.pi / q if q > 1e-9 else None
 
 
+CU_KALPHA_ANGSTROM = 1.5406
+"""λ of Cu Kα (Å): the 2θ of a laboratory diffractometer, for comparing a GIWAXS spacing with a powder pattern."""
+
+
+def lab_two_theta_deg(d_angstrom: Optional[float]) -> Optional[float]:
+    """2θ of the spacing ``d_angstrom`` with Cu Kα (Bragg: λ = 2 d sin θ); ``None`` beyond its reach (d < λ/2)."""
+    if d_angstrom is None or not d_angstrom > 0:
+        return None
+    ratio = CU_KALPHA_ANGSTROM / (2.0 * d_angstrom)
+    return math.degrees(2.0 * math.asin(ratio)) if ratio <= 1.0 else None
+
+
 def rod_rotation_deg(geometry: DetectorGeometry, first, second) -> float:
     """Rotation nearest the current rot3 that puts the picked ridge in the sample incidence plane.
 
@@ -86,4 +98,4 @@ def cake_point(geometry: DetectorGeometry, q: float, chi: float) -> dict:
             "d_angstrom": _spacing(q)}
 
 
-__all__ = ["cake_point", "detector_point", "map_point"]
+__all__ = ["CU_KALPHA_ANGSTROM", "cake_point", "detector_point", "lab_two_theta_deg", "map_point"]

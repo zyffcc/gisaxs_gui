@@ -149,8 +149,8 @@ SERIES_MAP_ZH = {
     "Could not append {name} to the Series map: {error}": "无法将 {name} 加入序列热图：{error}",
     # -- one cut for a series (analyze/presentation/frames_model.py: ``series_cut_text``) ---------------------------
     "horizontal cut: rows {low}–{high} for every frame": "水平切线：每一帧都取第 {low}–{high} 行",
-    "horizontal cut: rows {low}–{high}, the Yoneda band of this frame, for every frame":
-        "水平切线：每一帧都取第 {low}–{high} 行，即这一帧的 Yoneda 带",
+    "horizontal cut: rows {low}–{high}, at the brightest diffuse row (Yoneda band) of this frame, for every frame":
+        "水平切线：每一帧都取第 {low}–{high} 行，即这一帧最亮的漫散射行（Yoneda 带）",
     "horizontal cut: rows {low}–{high}, just above the sample horizon (no Yoneda band found), for every frame":
         "水平切线：每一帧都取第 {low}–{high} 行，紧贴样品水平线上方（没有找到 Yoneda 带）",
     "horizontal cut: found again in each frame": "水平切线：在每一帧里重新找",

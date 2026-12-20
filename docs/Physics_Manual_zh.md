@@ -165,6 +165,8 @@
   - [14.9 记录中还缺少什么](#149-记录中还缺少什么)
   - [14.10 不用窗口运行时的记录](#1410-不用窗口运行时的记录)
   - [14.11 喷涂分析的记录](#1411-喷涂分析的记录)
+  - [14.12 方法段落](#1412-方法段落)
+  - [14.13 与独立参照的比对](#1413-与独立参照的比对)
 - [15. GIMaP 不建模的内容](#15-gimap-不建模的内容)
   - [15.1 散射物理](#151-散射物理)
   - [15.2 仪器与几何](#152-仪器与几何)
@@ -5731,6 +5733,27 @@ SHA-256 摘要标识内容重要的文件：
 - 句子是英文模板；中文段落用同样的模板翻译，数字相同。
 
 实现：`src/gimap/shared/methods_text.py`、`src/gimap/features/analyze/presentation/bindings/methods_copy.py`。
+
+### 14.13 与独立参照的比对
+
+每一行把 GIMaP 算出的一个量与独立的程序或表列值比较；细节见所列的节。公开帧是 `tests/data/external/` 中的帧
+（GALAXI GISAXS、P08 MAPbI₃ GIWAXS、Xeuss PbTe GIWAXS、pyFAI 山嵛酸银）。
+
+| 量 | 参照 | 数据 | 符合程度 | 节、脚本 |
+|---|---|---|---|---|
+| 每个像素的 \|q\|、2θ、q∥ 和 q_z | pyFAI 2026.9（fiber 单位，样品取向 4） | 四张公开帧，探测器倾斜 0–6.06° | 10⁻¹³ Å⁻¹ | 3.7；`tools/benchmarks/pyfai_comparison.py`、`tests/test_external_reference.py` |
+| 每个像素的 q∥ 和 q_z | pygid 0.2.20 | 同上 | 10⁻¹⁵ Å⁻¹（直射束移动半个像素，换到 pygid 的像素原点） | 3.7；`tools/benchmarks/pygid_comparison.py` |
+| 立体角、偏振因子 | pyFAI 2026.9 | 同上 | 立体角除一个常数外 10⁻⁷；偏振完全一致 | 3.7 |
+| I(q) | pyFAI `integrate1d`（直方图，不拆分像素） | 同上 | 含相同像素的区间 10⁻⁷；加上立体角和偏振时，Xeuss 帧的中位差 0.26 %（Σ I / Σ F 与 I / F 的平均之差） | 6.1 |
+| 光束中心、距离、探测器倾斜 | pyFAI 的标定；Xeuss 的 `.poni` | 公开的山嵛酸银帧和 Xeuss 帧 | 直射束相距 0.193 px，距离 1633.473 与 1634.053 mm；rot₁、rot₂ 相差不到 0.012° | 3.8 |
+| 晶胞的环位置 | LaB₆，a = 4.1569 Å | 计算 | d 到 10⁻⁴ Å；标样线到 10⁻⁶ Å⁻¹ | 7.10 |
+| 四项 DWBA 的一维 GISAXS 切线 | BornAgain 24；一份不共用代码的独立实现 | Si 上的球和直立圆柱，σR/R = 0.2，q = 0.02–3 nm⁻¹ | 最大相对偏差 3.9 × 10⁻⁴（BornAgain）、2.7 × 10⁻⁵（独立实现） | 9.2；`tools/benchmarks/cut_model_bornagain.py`、`tools/benchmarks/yoneda_truth.py` |
+| 实测切线给出的球半径 | BornAgain 对 GALAXI 帧的模型 | 公开的 GALAXI 帧 | 实测切线给出 R = 9.4–11.5 nm，用相同计数模拟的 BornAgain 模型给出 8.5–10.0 nm | 9.10 |
+| 材料的 δ 和 β | CXRO（Henke、Gullikson 和 Davis，1993） | Si、SiO₂、Au | 1 %（δ）、2 %（β） | 9.17；`tests/test_joint_dwba.py` |
+| 二维喷涂模型 | BornAgain 24 | 八种情形 | 中位偏差 1–3 × 10⁻³ | 13.4；`tests/test_spray_model.py` |
+
+从样品拟合出的数（尺寸、间距、Xc、f）没有独立的参照值；它们的方法用已知数值的合成数据检验，每种方法都给出不确定度，
+并说明在什么条件下给不出值。
 
 ## 15. GIMaP 不建模的内容
 

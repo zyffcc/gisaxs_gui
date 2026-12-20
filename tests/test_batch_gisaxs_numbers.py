@@ -22,6 +22,7 @@ from src.gimap.features.analyze.application.batch_gisaxs_numbers import (
     numbers_comments,
     numbers_end_text_values,
     numbers_panels,
+    numbers_plot_text,
     numbers_row,
     numbers_state,
     row_lines,
@@ -170,6 +171,14 @@ def test_the_dialog_offers_the_numbers_for_gisaxs_only_and_names_their_files() -
 
 
 @requires_data
+def test_the_readme_names_the_panels_drawn_and_the_numbers_no_frame_gave() -> None:
+    assert numbers_plot_text(["d⊥ (nm)", "2π/q* (nm)", "Yoneda αf (°)"]) == (
+        "d_perp, 2pi/q* and the Yoneda band's exit angle against frame, with 1 sigma bars where they have them")
+    text = numbers_plot_text(["≈ 2π/q* (nm), no error"])
+    assert text.startswith("2pi/q* (without an error) against frame; no panel")
+    assert text.endswith("; no panel for d_perp or the Yoneda band's exit angle: no frame gave a value")
+
+
 def test_a_gisaxs_batch_writes_the_numbers_of_every_frame(cbf_page, tmp_path) -> None:
     from src.gimap.features.analyze.presentation.bindings.batch_export import fit_summary
 
@@ -197,6 +206,8 @@ def test_a_gisaxs_batch_writes_the_numbers_of_every_frame(cbf_page, tmp_path) ->
     readme = (target / "README.txt").read_text(encoding="utf-8")
     assert "run_gisaxs_numbers.csv" in readme and "the numbers without a model of the GISAXS cuts" in readme
     assert "CHECK: in 3 of 3 frames the brightest diffuse row" in readme
+    plot_line = next(line for line in readme.splitlines() if line.startswith("run_gisaxs_numbers.png"))
+    assert plot_line.endswith("no panel for d_perp or the Yoneda band's exit angle: no frame gave a value")
     status = page.status_text()
     assert "numbers without a model: " in status and "no fringes along the vertical cut in 3" in status
     assert "below the sample horizon in 3: check αi and the beam centre" in status

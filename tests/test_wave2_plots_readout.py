@@ -111,23 +111,33 @@ def test_the_readout_shows_data_units_and_unlogs_only_a_log_axis() -> None:
         assert label.isHidden()
         _hover(plot, 0.05, np.log10(400.0))
         assert not label.isHidden()
-        assert plot.readout.text == "q = 0.05 Å⁻¹ · I = 400 counts/pixel"
+        assert plot.readout.text == "q = 0.05 Å⁻¹ (d = 12.57 nm) · I = 400 counts/pixel"  # 2π/q: a spacing
         assert label.text() == plot.readout.text
         plot.log_x_check.setChecked(True)  # both axes on log
         _settle()
         _hover(plot, np.log10(0.05), np.log10(400.0))
-        assert plot.readout.text == "q = 0.05 Å⁻¹ · I = 400 counts/pixel"
+        assert plot.readout.text == "q = 0.05 Å⁻¹ (d = 12.57 nm) · I = 400 counts/pixel"
         plot.log_x_check.setChecked(False)
         plot.log_check.setChecked(False)  # both linear: the view values are the values
         _settle()
         _hover(plot, 0.12, 2500.0)
-        assert plot.readout.text == "q = 0.12 Å⁻¹ · I = 2500 counts/pixel"
+        assert plot.readout.text == "q = 0.12 Å⁻¹ (d = 52.36 Å) · I = 2500 counts/pixel"
         plot.set_labels("frame", "")  # no unit, no y label (the left axis narrows)
         _settle()
         _hover(plot, 0.12, 2500.0)
         assert plot.readout.text == "frame = 0.12 · y = 2500"
     finally:
         _close(host, plot)
+
+
+def test_a_q_axis_reads_out_its_spacing_and_other_axes_do_not() -> None:
+    from src.gimap.app.presentation.components.curve_plot_readout import spacing_text
+
+    assert spacing_text("q", 0.997, "Å⁻¹") == "d = 6.302 Å"  # a GIWAXS ring
+    assert spacing_text("|q|", 0.2, "nm⁻¹") == "d = 31.42 nm"  # Fitting's axis in nm⁻¹
+    assert spacing_text("qz", 0.0314159, "Å⁻¹") == "2π/qz = 20 nm"  # along one direction
+    assert spacing_text("qy", -0.01, "Å⁻¹") == spacing_text("|qy|", 0.01, "Å⁻¹") == "2π/|qy| = 62.83 nm"
+    assert spacing_text("q", 0.0, "Å⁻¹") == spacing_text("FWHM", 0.01, "Å⁻¹") == spacing_text("χ", 10, "°") == ""
 
 
 def test_bin_readout_respects_gaps_log_and_empty_bins():
@@ -139,7 +149,7 @@ def test_bin_readout_respects_gaps_log_and_empty_bins():
         return sample.text(q, "q", "Å⁻¹", "I", "counts/pixel", log_y=log)
 
     assert all(read(q) == "No bin here" for q in (0, 2, 21, 42, 43, float("inf")))
-    assert read(40) == "q = 40 Å⁻¹\nI = -3 counts/pixel\nBin · 4 pixels"
+    assert read(40) == "q = 40 Å⁻¹ (d = 0.1571 Å)\nI = -3 counts/pixel\nBin · 4 pixels"
     assert read(41, True) == read(40, True) == "Non-positive bin hidden on log scale"
     assert read(2.8) == read(3) and read(1.3) == read(1)
     with pytest.raises(ValueError):
@@ -193,15 +203,15 @@ def test_the_readout_names_the_halves_on_abs_x() -> None:
     host, plot = _plot(signed=True, log_x=False)
     try:
         _hover(plot, -0.1, 2.0)
-        assert plot.readout.text.startswith("qy = -0.1 Å⁻¹ · I = 100 counts")
+        assert plot.readout.text.startswith("qy = -0.1 Å⁻¹ (2π/|qy| = 62.83 Å) · I = 100 counts")
         plot.set_side("folded")
         _settle()
         _hover(plot, 0.1, 2.0)
-        assert plot.readout.text.startswith("|qy| = 0.1 Å⁻¹ · I = 100 counts")
+        assert plot.readout.text.startswith("|qy| = 0.1 Å⁻¹ (2π/|qy| = 62.83 Å) · I = 100 counts")
         plot.set_side("positive")
         _settle()
         _hover(plot, 0.1, 2.0)
-        assert plot.readout.text.startswith("qy = 0.1 Å⁻¹")
+        assert plot.readout.text.startswith("qy = 0.1 Å⁻¹ (2π/qy = 62.83 Å)")
     finally:
         _close(host, plot)
 
@@ -231,7 +241,7 @@ def test_the_readout_never_changes_the_plot_or_its_compact_header() -> None:
         area = view_rect(plot)
         assert area.contains(label.geometry()), (area, label.geometry())  # shortened to the plot area
         assert label.text().endswith("…") or label.width() <= area.width()
-        assert label.text().startswith("qy = 0.25") and plot.readout.text.startswith("qy = 0.25 Å⁻¹ · I =")
+        assert label.text().startswith("qy = 0.25") and plot.readout.text.startswith("qy = 0.25 Å⁻¹ (2π/qy = 25.13 Å) · I =")
     finally:
         _close(host, plot)
 

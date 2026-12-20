@@ -100,8 +100,8 @@ def test_every_frame_of_a_gisaxs_series_is_cut_where_the_frame_on_screen_is(tmp_
     assert cut == {"technique": "gisaxs", "horizontal_rows": (low, high),
                    "vertical_columns": tuple(shown.reduction.markers["vertical_band"]), "frame": (shown.path, 0)}
     # The rows as the Cuts step counts them: the band 202.0 … 207.0 covers the pixel rows 202–206.
-    assert model.series_cut_text() == ("horizontal cut: rows {low}–{high}, the Yoneda band of this frame, for every "
-                                       "frame", {"low": "202", "high": "206"})
+    assert model.series_cut_text() == ("horizontal cut: rows {low}–{high}, at the brightest diffuse row (Yoneda band) of "
+                                       "this frame, for every frame", {"low": "202", "high": "206"})
     requests = model.batch_requests()
     assert len(requests) == 5 and {request.gisaxs.horizontal_row for request in requests} == {0.5 * (low + high)}
     assert {request.gisaxs.vertical_column for request in requests} == {140.0}
@@ -339,12 +339,12 @@ def test_a_map_is_built_on_one_cut_and_says_which(tmp_path: Path) -> None:
     page = _gisaxs_page(tmp_path)
     try:
         assert page.series_curve_combo.currentData() == "horizontal"
-        assert "horizontal cut: rows 202–206, the Yoneda band of this frame, for every frame" in page.series_info_label.text()
+        assert "horizontal cut: rows 202–206, at the brightest diffuse row (Yoneda band) of this frame, for every frame" in page.series_info_label.text()
         _build(page, 5)
         series = page._series_map
         assert np.isfinite(series.image).all() and series.x.size == 240  # every row on the same columns
         assert series.built_with["cut"]["horizontal_rows"] == (202.0, 207.0)
-        assert "horizontal cut: rows 202–206, the Yoneda band of this frame, for every frame" in page.series_title_label.text()
+        assert "horizontal cut: rows 202–206, at the brightest diffuse row (Yoneda band) of this frame, for every frame" in page.series_title_label.text()
         # Open shows the frame of a row with the cut of the map, not with the one found in it.
         page._series_pick_row(2.5)
         assert page.open_series_row()

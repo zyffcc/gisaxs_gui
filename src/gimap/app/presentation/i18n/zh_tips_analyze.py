@@ -23,6 +23,8 @@ TIPS_ANALYZE_ZH = {
     "Pixel size {size} µm": "像素尺寸 {size} µm",
     "1 frame imported": "已导入 1 帧",
     "I(q) of the regions": "各区域的 I(q)",
+    # the cursor readout of a GIWAXS frame (bindings/display.py): the 2θ of the same spacing on a lab diffractometer
+    "lab XRD (Cu Kα): 2θ = {angle}°": "实验室 XRD（Cu Kα）：2θ = {angle}°",
     # -- Geometry, Mask, Cuts ----------------------------------------------------------------------------------------
     "Instrument profile: the detector geometry used for q — distance, beam centre, wavelength, αi":
         "仪器配置：用于计算 q 的探测器几何——距离、光束中心、波长、αi",

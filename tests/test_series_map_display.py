@@ -887,7 +887,7 @@ def test_a_gisaxs_map_is_stacked_in_the_halves_chosen_and_says_so(tmp_path: Path
         lines = written.read_text(encoding="utf-8").splitlines()
         assert "# halves: mean of both halves on |qy| (a point of one half alone where the other has none)" in lines
         # the pixel rows of the band, and where they came from
-        assert "# cut of the series: horizontal cut: rows 202-206, the Yoneda band of this frame, for every frame" in lines
+        assert "# cut of the series: horizontal cut: rows 202-206, at the brightest diffuse row (Yoneda band) of this frame, for every frame" in lines
         assert next(line for line in lines if not line.startswith("#")).startswith("frame \\ |qy| (1/A),")
         both = combo.findData("both")
         combo.setCurrentIndex(both)

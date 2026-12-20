@@ -13,6 +13,8 @@ from .detector_range import DetectorRangeMixin
 from .detector_sum import DetectorSumMixin
 from ...application import (
     GISAXS,
+    GIWAXS,
+    lab_two_theta_deg,
     X_AXIS_TWO_THETA,
     FrameAnalysis,
     gisaxs_cut_tools,
@@ -491,6 +493,9 @@ class DisplayMixin(DetectorRangeMixin, DetectorSumMixin):
                   f"χ = {point['chi_deg']:.1f}°",
                   f"αf = {point['alpha_f_deg']:.3f}°" if point.get("alpha_f_deg") is not None else "",
                   f"d = {point['d_angstrom']:.4g} Å" if point.get("d_angstrom") is not None else ""]
+        lab = lab_two_theta_deg(point.get("d_angstrom")) if kind == GIWAXS else None
+        if lab is not None:  # the 2θ of a powder pattern of the same spacing
+            angles.append(trf("lab XRD (Cu Kα): 2θ = {angle}°", angle=f"{lab:.2f}"))
         return "   ".join(parts) + "\n" + "   ".join(part for part in angles if part)
 
 

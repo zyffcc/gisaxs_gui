@@ -45,7 +45,7 @@ MAX_SUM = 10000
 PIN_KEY = "pin_series_cuts"
 """Settings ▸ ``analyze.pin_series_cuts``: one cut for every frame of a series (on unless turned off)."""
 CUT_ROWS = "horizontal cut: rows {low}–{high} for every frame"
-CUT_ROWS_YONEDA = "horizontal cut: rows {low}–{high}, the Yoneda band of this frame, for every frame"
+CUT_ROWS_YONEDA = "horizontal cut: rows {low}–{high}, at the brightest diffuse row (Yoneda band) of this frame, for every frame"
 CUT_ROWS_HORIZON = "horizontal cut: rows {low}–{high}, just above the sample horizon (no Yoneda band found), for every frame"
 CUT_EACH = "horizontal cut: found again in each frame"
 RING_Q = "I(χ) ring: q {low}–{high} Å⁻¹ for every frame"

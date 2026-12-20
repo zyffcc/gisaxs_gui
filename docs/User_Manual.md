@@ -13,7 +13,8 @@ folder lists the changes since 0.0.2 and the known limitations; chapter 13 colle
 This manual says what to do and what you get. How GIMaP computes what it shows (formulas, thresholds,
 error models) is in a separate reference, Physics and Methods
 ([`docs/Physics_Manual.md`](Physics_Manual.md), **Help ▸ Physics and Methods**). Where a method matters
-for a decision, this manual links to its section there.
+for a decision, this manual links to its section there. Its section 14.13 lists the checks of GIMaP's numbers
+against independent programs (pyFAI, pygid, BornAgain) and tabulated values.
 
 New to GIMaP? Start with chapter 1: two walk-throughs of about ten minutes each, on public data.
 
@@ -1523,7 +1524,7 @@ The page has five parts (the picture in section 3.1 shows them with a GIWAXS fra
 |---|---|
 | Command bar | **Open…** (its arrow: **Open Folder…**), ↶ ↷ (Undo / Redo), ‹ › (previous / next frame, when more than one frame is listed), the mode **Auto / GISAXS / GIWAXS / SAXS**, αi, **Run Automatic Analysis** (with **Stop** while it runs), **Ask AI…**, **Export Curves** ▾ (its arrow: **Export Folder: …**, **Batch Export…**, **Export New Frames While Watching**, settings and figures), **Batch Export…** (when more than one frame is listed), **Send to Fitting** ▾ (**Send Curve** in a narrow window) |
 | Steps (left) | **Data**, **Geometry**, **Mask & corrections**, **Cuts**, **Results**, **Export**. Each shows its state (✓, !, × or …, as in 3.3) and one line of what it found; click a step for its controls. Rarely used options are folded away. |
-| Image (middle) | **Detector**, **q map** or **Cake** (GIWAXS), **Log**, **Levels** ▾ (with the colour map), **Marks**, Zoom, **Fit view**, **Sources**, **Phases** (not on a GISAXS frame), **Save** ▾, **Panels** ▾ (these two in **⋯** when the panel is narrow). Below the image, two lines give the values under the cursor: the pixel and its value, q with q_y or q_∥ and q_z, then 2θ, χ, αf (grazing incidence) and d = 2π/q (on the q map and the cake the point is given in q). The image is the widest panel; **Panels ▾** hides the steps or the curves and results to give it the whole room, and shows them again |
+| Image (middle) | **Detector**, **q map** or **Cake** (GIWAXS), **Log**, **Levels** ▾ (with the colour map), **Marks**, Zoom, **Fit view**, **Sources**, **Phases** (not on a GISAXS frame), **Save** ▾, **Panels** ▾ (these two in **⋯** when the panel is narrow). Below the image, two lines give the values under the cursor: the pixel and its value, q with q_y or q_∥ and q_z, then 2θ, χ, αf (grazing incidence) and d = 2π/q (on the q map and the cake the point is given in q); on a GIWAXS frame also the 2θ of that d on a laboratory diffractometer, *lab XRD (Cu Kα): 2θ = …°*, to compare with a powder pattern. The image is the widest panel; **Panels ▾** hides the steps or the curves and results to give it the whole room, and shows them again |
 | Tabs (right) | **Curves** (an upper and a lower plot), **Results** (what the automatic analysis or the AI found, with its evidence), **Series** (every frame as intensity against frame and q) |
 | Status line | What is happening, a progress bar and **Cancel**. A note at the bottom right says when a file was written, with **Open Folder**. |
 
@@ -2167,8 +2168,9 @@ In **SAXS** transmission mode, **Cuts ▸ Full ring** covers every valid azimuth
 detector may cover only part of it). Set **Radial bins**, in q or 2θ, under **More cut settings**; sparse
 bins may merge, so the exported curve can have fewer points. The CSV header records the q window and the
 azimuth range. With only the whole-ring I(q) shown in the upper plot, the readout under the pointer gives
-the nearest bin: its q, mean intensity and pixel count. A bin position is a grid position, not a fitted
-peak centre.
+the nearest bin: its q with d = 2π/q, mean intensity and pixel count. A bin position is a grid position, not a
+fitted peak centre. Over any plot with q on its axis the readout adds the spacing: d = 2π/q on q, 2π/qz or 2π/qy
+along one direction, in Å below 100 Å and in nm above.
 
 **Numbers without a model (SAXS).** In **SAXS** transmission mode the right-hand **Results** tab opens with
 **Without a model: full-ring I(q)**: four numbers of the full-ring curve that need no particle model, recomputed
@@ -2980,7 +2982,7 @@ film set under Film… (open below the plots).*
 Export, a Send Series to Fitting and a watched folder's export — is cut where the frame on screen is:
 for GISAXS the selected horizontal rows and vertical columns, for GIWAXS the ring of I(χ). The rows
 of the map then differ only by the sample. The line under the buttons names the cut and where it lies (*Cut of
-the series — horizontal cut: rows 202–206, the Yoneda band of this frame, for every frame*; without a Yoneda band,
+the series — horizontal cut: rows 202–206, at the brightest diffuse row (Yoneda band) of this frame, for every frame*; without a Yoneda band,
 *just above the sample horizon*). A cut you set yourself is the same for every frame anyway. Fitting's In-situ series fits every frame at the exit
 angle of its own cut (section 6.5).
 

@@ -45,7 +45,7 @@ from .batch_fit import (
     model_fit_record,
 )
 from .batch_folder import RECORD_FORMAT
-from .batch_gisaxs_numbers import numbers_record
+from .batch_gisaxs_numbers import numbers_plot_text, numbers_record
 from .geometry_checks import check_record, conflict_lines
 from .peak_window_texture import texture_change_line
 
@@ -84,6 +84,8 @@ class BatchRun:
     """The latest fit in a few words (shown while the batch runs)."""
     fit_frames: list = field(default_factory=list)
     """The model fit of every frame done (``model_fit_frame``): fitted on which halves and points, or why not."""
+    fit_panels: list = field(default_factory=list)
+    """The labels of the panels the trend figure drew (empty before it is written, or when none was)."""
     fit_previews: list = field(default_factory=list)
     """Frame metadata and best-fit previews for Series Results; temporary curve-cache keys are never exported."""
     preview_cache: Any = None
@@ -203,8 +205,8 @@ _MEANING = {
                       "horizontal cut with its kind, and the exit angle of the Yoneda band (with alpha_i measured on "
                       "the frame also the critical angle and the electron density); NaN: not determined, the note "
                       "says why; its header says how to read each number",
-    "gisaxs_numbers_plot": "d_perp, 2pi/q* and the Yoneda band's exit angle against frame, with 1 sigma bars where "
-                           "they have them (a range of d_perp as a band)",
+    "gisaxs_numbers_plot": "d_perp (or both ends of its range), 2pi/q* and the Yoneda band's exit angle against "
+                           "frame, with 1 sigma bars where they have them",
     "model_curves": "per frame: |q| in 1/nm (q in 1/A = q in 1/nm / 10), the points fitted, their sigma and the model",
     "model_fit": "the model fit of every frame (Predict parameters), one row per frame: the halves and points it was "
                  "fitted on, the most probable model ((S): with a paracrystal distance D), chi2 = the reduced chi2 "
@@ -386,6 +388,8 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
         meaning["fit"] = meaning["orientation_fit"]
     elif choices.fit == FIT_NUMBERS:
         meaning["fit"], meaning["fit_plot"] = meaning["gisaxs_numbers"], meaning["gisaxs_numbers_plot"]
+        if run is not None and run.fit_panels:  # the panels drawn, and the quantities no frame gave
+            meaning["fit_plot"] = numbers_plot_text(run.fit_panels)
     lines = [f"{BATCH_TITLE} - {batch}" + (f" - {started}" if started else ""), f"{frames} frames.",
              f"Written by {RELEASE}."]
     if run is not None:

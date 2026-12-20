@@ -1360,6 +1360,12 @@ the end of this version before you update.
   the horizon, the brightest row and the film's αc. User Manual 5.7, Physics and Methods 8.8.
 - **Batch Export ▸ Settings gives αi and its source.** An αi nobody typed is shown with where it came from: the
   instrument profile, the file, or measured on the frame. User Manual 5.7.
+- **One table of the checks against independent references.** Physics and Methods 14.13 lists where GIMaP's pixel q,
+  I(q), calibration, cut model, optical constants and spray model were compared with pyFAI, pygid, BornAgain and
+  CXRO, on which data, and how closely they agree.
+- **The readout gives the spacing.** Over a plot with q on its axis the readout adds d = 2π/q (2π/qz or 2π/qy along
+  one direction); over a GIWAXS frame it adds the 2θ of that spacing on a laboratory diffractometer (Cu Kα), to
+  compare with a powder pattern. User Manual 5 (the window of Analyze), 5.4.
 - **Save Image and View as Figure keep the zoom.** The figure of the detector image, the q map or the cake shows the
   area on screen; Fit view first gives the whole frame. Save Image and Plots does the same. User Manual 5.8.
 - **Xc out of plane and in plane (GIWAXS).** On the full ring, Fit Peaks in a Window also fits the out-of-plane and

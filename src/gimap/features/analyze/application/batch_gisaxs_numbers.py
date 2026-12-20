@@ -235,6 +235,32 @@ MIN_SPAN = 0.1
 peak's position, a fraction of a per cent, does not look like a trend."""
 
 
+PANEL_WORDS = {
+    "d⊥ (nm)": "d_perp", "d⊥ range (nm)": "both ends of the d_perp range", "2π/q* (nm)": "2pi/q*",
+    "≈ 2π/q* (nm), no error": "2pi/q* (without an error)", "Yoneda αf (°)": "the Yoneda band's exit angle",
+}
+"""The README's words for the panels of ``numbers_panels`` (by their labels)."""
+_QUANTITIES = (("d_perp", ("d⊥ (nm)", "d⊥ range (nm)")), ("2pi/q*", ("2π/q* (nm)", "≈ 2π/q* (nm), no error")),
+               ("the Yoneda band's exit angle", ("Yoneda αf (°)",)))
+
+
+def numbers_plot_text(labels: Sequence[str]) -> str:
+    """The README's line on the trend figure: the panels drawn (their ``numbers_panels`` labels) and the quantities
+    no frame gave a value of, which have no panel."""
+    drawn = [PANEL_WORDS.get(label, label) for label in labels]
+    missing = [word for word, keys in _QUANTITIES if not any(key in labels for key in keys)]
+    text = f"{_listed(drawn, 'and')} against frame"
+    if any(label != "≈ 2π/q* (nm), no error" for label in labels):
+        text += ", with 1 sigma bars where they have them"
+    if missing:
+        text += f"; no panel for {_listed(missing, 'or')}: no frame gave a value"
+    return text
+
+
+def _listed(words: Sequence[str], last: str) -> str:
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} {last} {words[-1]}"
+
+
 def numbers_panels(table: FitTable) -> list:
     """The trend figure: d⊥ (one value; without the film's αc the two ends of the range, each with its bars), 2π/q*
     and the Yoneda band's exit angle against frame, each with its 1σ bars where it has them. A panel may carry its
@@ -290,5 +316,5 @@ def numbers_record(frames: Sequence[dict]) -> dict[str, Any]:
 
 
 __all__ = ["FOUND_KEYS", "METHOD_LINES", "MIN_SPAN", "NOT_GISAXS", "NUMBERS_TITLE", "NUMBER_KEYS", "found_numbers",
-           "numbers_comments", "numbers_end_text_values", "numbers_panels", "numbers_preview", "numbers_record",
+           "numbers_comments", "numbers_end_text_values", "numbers_panels", "numbers_plot_text", "numbers_preview", "numbers_record",
            "numbers_row", "numbers_state", "row_lines"]

@@ -166,6 +166,8 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [14.9 What the records do not yet contain](#149-what-the-records-do-not-yet-contain)
   - [14.10 The record of a run without the window](#1410-the-record-of-a-run-without-the-window)
   - [14.11 The record of a spray run](#1411-the-record-of-a-spray-run)
+  - [14.12 The Methods paragraph](#1412-the-methods-paragraph)
+  - [14.13 Checks against independent references](#1413-checks-against-independent-references)
 - [15. What GIMaP does not model](#15-what-gimap-does-not-model)
   - [15.1 Scattering physics](#151-scattering-physics)
   - [15.2 Instrument and geometry](#152-instrument-and-geometry)
@@ -7314,6 +7316,29 @@ each cut), the normalisation and its unit (4.12), the error model (14.2) and the
   numbers.
 
 Implementation: `src/gimap/shared/methods_text.py`, `src/gimap/features/analyze/presentation/bindings/methods_copy.py`.
+
+### 14.13 Checks against independent references
+
+Each row compares a number GIMaP computes with an independent program or tabulated value; the section named gives
+the details. The public frames are those of `tests/data/external/` (GALAXI GISAXS, P08 MAPbI₃ GIWAXS, Xeuss PbTe
+GIWAXS, pyFAI silver behenate).
+
+| Quantity | Reference | Data | Agreement | Section, script |
+|---|---|---|---|---|
+| \|q\|, 2θ, q∥ and q_z of every pixel | pyFAI 2026.9 (fiber units, sample orientation 4) | four public frames, detector tilt 0–6.06° | 10⁻¹³ Å⁻¹ | 3.7; `tools/benchmarks/pyfai_comparison.py`, `tests/test_external_reference.py` |
+| q∥ and q_z of every pixel | pygid 0.2.20 | the same frames | 10⁻¹⁵ Å⁻¹, with the direct beam moved by half a pixel to pygid's pixel origin | 3.7; `tools/benchmarks/pygid_comparison.py` |
+| Solid angle, polarisation factor | pyFAI 2026.9 | the same frames | solid angle 10⁻⁷ up to one constant; polarisation exactly | 3.7 |
+| I(q) | pyFAI `integrate1d` (histogram, no pixel splitting) | the same frames | 10⁻⁷ on bins with the same pixels; with solid angle and polarisation a median 0.26 % on the Xeuss frame (Σ I / Σ F against the mean of I / F) | 6.1 |
+| Beam centre, distance, detector tilt | pyFAI's calibration; the Xeuss `.poni` | public silver behenate and Xeuss frames | direct beam 0.193 px apart, distance 1633.473 against 1634.053 mm; rot₁ and rot₂ within 0.012° | 3.8 |
+| Ring positions of a cell | LaB₆, a = 4.1569 Å | calculated | d to 10⁻⁴ Å; the calibrant lines to 10⁻⁶ Å⁻¹ | 7.10 |
+| 1D GISAXS cut in the four-term DWBA | BornAgain 24; an implementation without shared code | spheres and upright cylinders on Si, σR/R = 0.2, q = 0.02–3 nm⁻¹ | largest relative deviation 3.9 × 10⁻⁴ (BornAgain), 2.7 × 10⁻⁵ (independent) | 9.2; `tools/benchmarks/cut_model_bornagain.py`, `tools/benchmarks/yoneda_truth.py` |
+| Sphere radius from a measured cut | BornAgain's model of the GALAXI frame | public GALAXI frame | R = 9.4–11.5 nm from the measured cut, 8.5–10.0 nm from BornAgain's model simulated with the same counts | 9.10 |
+| δ and β of a material | CXRO (Henke, Gullikson & Davis, 1993) | Si, SiO₂, Au | 1 % (δ), 2 % (β) | 9.17; `tests/test_joint_dwba.py` |
+| 2D spray model | BornAgain 24 | eight cases | median deviation 1–3 × 10⁻³ | 13.4; `tests/test_spray_model.py` |
+
+Numbers fitted to a sample (sizes, spacings, Xc, f) have no independent reference value; their methods are tested on
+synthetic data of known values, and each method gives its uncertainty and the conditions under which a value is not
+determined.
 
 ## 15. What GIMaP does not model
 

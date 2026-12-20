@@ -589,6 +589,7 @@ class BatchModelMixin:
                     written.append(self.figures.write_panels(
                         panels, destination / names["fit_plot"],
                         x_label=run.fit_table.x_label() or "frame (its place among the listed frames)"))
+                    run.fit_panels = [panel[0] for panel in panels]  # the README names the panels drawn
                 except (ValueError, OSError):
                     pass  # no frame gave a value: the README says that the plot is missing
         record_path, readme_path = destination / names["record"], destination / names["readme"]

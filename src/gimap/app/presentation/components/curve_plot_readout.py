@@ -38,7 +38,7 @@ class BinReadout:
         if log_y and y <= 0:
             return tr("Non-positive bin hidden on log scale")
         return "\n".join((
-            _quantity(x_symbol, self.x[index], x_unit, digits=6),
+            _with_spacing(_quantity(x_symbol, self.x[index], x_unit, digits=6), x_symbol, self.x[index], x_unit),
             _quantity(y_symbol, y, y_unit, digits=6),
             trf("Bin · {count} pixels", count=int(pixels)),
         ))
@@ -104,6 +104,31 @@ def _quantity(symbol: str, value: float, unit: str, *, digits=4) -> str:
     return f"{symbol} = {value:.{digits}g}" + (unit if unit in ("°", "%") else f" {unit}" if unit else "")
 
 
+Q_COMPONENTS = ("qy", "qz", "q∥", "q_y", "q_z", "qyz", "qr", "q_r", "qxy", "q_xy")
+"""Axes along one component of q: the readout gives 2π over it (a spacing along that direction)."""
+
+
+def spacing_text(symbol: str, value: float, unit: str) -> str:
+    """The spacing 2π/q of a q axis' value: “d = 6.302 Å” on q or |q|, “2π/qz = 12.57 nm” on a component (with bars,
+    2π/|qy|, for a negative value); in Å below 100 Å, in nm from there. “” on any other axis or at q = 0."""
+    bare = symbol.strip("|")
+    if unit not in ("Å⁻¹", "nm⁻¹") or not np.isfinite(value) or value == 0:
+        return ""
+    if bare in ("q", "Q"):
+        name = "d"
+    elif bare in Q_COMPONENTS:
+        name = f"2π/|{bare}|" if value < 0 or symbol.startswith("|") else f"2π/{bare}"
+    else:
+        return ""
+    angstrom = 2.0 * np.pi / abs(value) * (10.0 if unit == "nm⁻¹" else 1.0)
+    return f"{name} = {angstrom:.4g} Å" if angstrom < 100.0 else f"{name} = {angstrom / 10.0:.4g} nm"
+
+
+def _with_spacing(text: str, symbol: str, value: float, unit: str) -> str:
+    spacing = spacing_text(symbol, value, unit)
+    return f"{text} ({spacing})" if spacing else text
+
+
 def readout_text(plot, x: float, y: float) -> str:
     """“q = 0.0213 Å⁻¹ · I = 1.52e+04 counts/pixel” at the view position ``(x, y)`` of a ``CurvePlot``: an axis
     on log holds log10 of the value (10**v only there); quantities and units from the axis labels."""
@@ -115,4 +140,4 @@ def readout_text(plot, x: float, y: float) -> str:
     y_symbol, y_unit = axis_parts(plot.plot.getAxis("left").labelText, fallback="y")
     if plot.bin_readout is not None:
         return plot.bin_readout.text(x, x_symbol, x_unit, y_symbol, y_unit, log_y=plot.log_check.isChecked())
-    return f"{_quantity(x_symbol, x, x_unit)} · {_quantity(y_symbol, y, y_unit)}"
+    return f"{_with_spacing(_quantity(x_symbol, x, x_unit), x_symbol, x, x_unit)} · {_quantity(y_symbol, y, y_unit)}"

@@ -214,7 +214,7 @@ from .use_cases import (
 )
 from .ring_frame import ring_frame
 from .technique import TECHNIQUE_NAMES
-from .readout import cake_point, detector_point, map_point
+from .readout import cake_point, detector_point, lab_two_theta_deg, map_point
 from .batch_geometry import NO_GEOMETRY, batch_geometry_lines
 from .geometry_files import SiblingPoni, poni_problem, poni_profile, read_poni_file, sibling_poni, write_poni_file
 
@@ -430,6 +430,7 @@ __all__ = [
     "write_poni_file",
     "detector_point",
     "map_point",
+    "lab_two_theta_deg",
     "GeometryResolution",
     "GisaxsCutSettings",
     "GiwaxsSettings",
