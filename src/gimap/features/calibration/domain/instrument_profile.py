@@ -132,10 +132,14 @@ def calibration_record(result: CalibrationResult) -> dict:
 
 
 def _line_summary(check: Optional[dict]) -> Optional[dict]:
+    """How many lines the line check measured, their mean and largest |Δq/q|, and the q range they span (Å⁻¹): a
+    peak beyond it lies where the check says nothing."""
     if not check or not check.get("lines_checked"):
         return None
+    q = [float(line["q"]) for line in check.get("lines") or () if line.get("q") is not None]
     return {"lines": int(check["lines_checked"]), "mean_relative": float(check["mean_relative"]),
-            "max_relative": float(check["max_relative"])}
+            "max_relative": float(check["max_relative"]),
+            **({"q_min_A^-1": min(q), "q_max_A^-1": max(q)} if q else {})}
 
 
 def profile_from_calibration(

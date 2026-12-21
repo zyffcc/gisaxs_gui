@@ -132,6 +132,20 @@ PEAK_WINDOW_ZH = {
         "窗口每边收窄或放宽 10 % 时，{axis} 最多移动 {dq} Å⁻¹（{spacing} 移动 {dd} Å）",
     "{axis} moves by up to {dq} Å⁻¹ with the window 10 % narrower or wider at each edge":
         "窗口每边收窄或放宽 10 % 时，{axis} 最多移动 {dq} Å⁻¹",
+    "calibration: this geometry places the {lines} lines of its standard (q = {low}–{high} Å⁻¹) within {largest} % of "
+    "their q, so no q or d here is known better than that; a shift between frames with this geometry is not limited "
+    "by it":
+        "标定：这个几何使其标样的 {lines} 条谱线（q = {low}–{high} Å⁻¹）落在各自 q 的 {largest} % 以内，所以这里的 q 或 d "
+        "都不会比这更准；同一几何下各帧之间的移动不受此限",
+    "calibration: this geometry places the {lines} lines of its standard within {largest} % of their q, so no q or d "
+    "here is known better than that; a shift between frames with this geometry is not limited by it":
+        "标定：这个几何使其标样的 {lines} 条谱线落在各自 q 的 {largest} % 以内，所以这里的 q 或 d 都不会比这更准；"
+        "同一几何下各帧之间的移动不受此限",
+    "peaks above {high} Å⁻¹ lie beyond the standard's lines, where the calibration's error can be larger":
+        "高于 {high} Å⁻¹ 的峰在标样谱线范围以外，那里标定的误差可能更大",
+    "this curve is not a full ring: an error of the beam centre does not cancel on it as on the standard's rings, so "
+    "the calibration's error can be larger":
+        "这条曲线不是完整的环：光束中心的误差不像在标样的环上那样相互抵消，所以标定的误差可能更大",
     "the footprint is not removed: {why}": "未去除光斑足迹：{why}",
     "the footprint removed at each frame's αi": "按每一帧的 αi 去除光斑足迹",
     "Peak positions: {text}": "峰位：{text}",

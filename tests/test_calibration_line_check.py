@@ -73,7 +73,9 @@ def test_the_profile_keeps_the_calibration_in_numbers_and_the_candidate_record_s
     result = _result(candidate)
     record = calibration_record(result)
     assert record["status"] == "fitted" and record["distance_sigma_mm"] == 0.39 and record["image"] == "AgBh_0001.cbf"
-    assert record["line_check"] == {"lines": 3, "mean_relative": 2.6e-4, "max_relative": 7.5e-4}
+    lines = sorted(line["q"] for line in CHECK["lines"])  # and the q range they span: beyond it the check says nothing
+    assert record["line_check"] == {"lines": 3, "mean_relative": 2.6e-4, "max_relative": 7.5e-4,
+                                    "q_min_A^-1": lines[0], "q_max_A^-1": lines[-1]}
     assert record["wavelength_A"] == pytest.approx(12.398419843320026 / 12.0)
     assert "line_check" not in candidate.to_dict()  # a saved candidate reads as before
     profile = profile_from_calibration(result)

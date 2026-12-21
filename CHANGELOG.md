@@ -987,7 +987,20 @@ the end of this version before you update.
   χ²ᵣ is above 10, each peak's note says how far q (and d) moves with the window 10 % narrower or wider at each edge;
   give the larger of that and the ± (neither includes a bias from the peak's shape or the calibration). The note on
   the ± says that the calibration's beam centre and tilt move each ring differently, on the standard by as much as
-  its line check finds (*Physics and Methods* 7.14).
+  its line check finds. When the geometry is a calibration made in GIMaP and unchanged, a line gives that check
+  (*within 0.077 % of their q* on the public silver behenate frame, with the q range of the standard's lines), also
+  in the saved table and record, and says when a peak lies beyond those lines or the curve is not a full ring. That
+  bound applies to absolute q and d; a shift between frames with the same geometry is not limited by it
+  (*Physics and Methods* 7.14).
+- **Find beam stop** traces a holder of thin wires in transmission frames, which the threshold on the 3 × 3 mean
+  missed: thin dark lines that leave the stop and run towards the detector edge are added to the polygon, and the lit
+  area between two wires stays unmasked. The status line and Run Automatic Analysis say how many lines were added
+  (on the public silver behenate frame, both wires of the holder, one to the detector edge and the other to 20 px
+  from it).
+- **Geometry…** with a saved profile in use says how that profile was made (calibrated in GIMaP on a standard, with
+  its rings and date, or the source it was saved with).
+- **Copy Methods Text** says how many bins of I(q) hold measured pixels when some do not (behind the beam stop, in
+  detector gaps or masked), so a curve with fewer points than bins is explained.
 - **Compare** notes when GISAXS curves were measured at different incidence angles.
 - **Transmission frames** grey out what belongs to grazing incidence, each saying why: αi, Keep entered αi, the sample
   roll, Refraction in the film with From composition, the halves of Send to Fitting, and Beam height and Sample length

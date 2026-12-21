@@ -76,6 +76,21 @@ def _galaxi_profile() -> InstrumentProfile:
     return InstrumentProfile("GALAXI", geometry, None, (1043, 981), source="test")
 
 
+def test_a_profile_calibrated_in_gimap_is_named_with_its_standard_rings_and_date() -> None:
+    from src.gimap.features.analyze.presentation.geometry_dialog import profile_line
+
+    calibrated = InstrumentProfile("SAXS 1.5 m", _galaxi_profile().geometry, geometry_calibration={
+        "status": "fitted", "standard_name": "silver behenate (AgBH)", "rings": 5, "date": "2026-12-01T10:00:00+00:00"})
+    template, values = profile_line(calibrated)
+    assert template.format(**values) == ("Saved profile SAXS 1.5 m: calibrated in GIMaP on silver behenate (AgBH) "
+                                         "(5 rings, 2026-12-01).")
+    undated = InstrumentProfile("SAXS", _galaxi_profile().geometry, geometry_calibration={
+        "status": "fitted", "standard_name": "silver behenate (AgBH)", "rings": 5})
+    template, values = profile_line(undated)
+    assert template.format(**values) == "Saved profile SAXS: calibrated in GIMaP on silver behenate (AgBH) (5 rings)."
+    assert profile_line(None) is None and profile_line(InstrumentProfile("bare", _galaxi_profile().geometry)) is None
+
+
 def test_export_suggestion_avoids_repeated_poni_and_existing_calibration(tmp_path, monkeypatch):
     from dataclasses import replace
     from PyQt5.QtWidgets import QFileDialog
@@ -155,6 +170,9 @@ def test_the_geometry_dialog_has_the_tilt_and_says_where_the_wavelength_comes_fr
         assert dialog.wavelength_spin.value() == pytest.approx(1.34)
         assert dialog.energy_spin.value() == pytest.approx(12.398419843320026 / 1.34, rel=1e-4)
         assert dialog.wavelength_source_label.text() == "Wavelength of profile “GALAXI”."
+        assert dialog.geometry_source_label.text() == "Saved profile GALAXI: test."  # how the profile was made
+        dialog.distance_spin.setValue(dialog.distance_spin.value() + 1.0)  # edited: no longer the profile's values
+        assert "Saved profile" not in dialog.geometry_source_label.text()
         dialog.energy_spin.setValue(10.0)
         assert dialog.wavelength_spin.value() == pytest.approx(1.23984, abs=1e-5)
         assert dialog.wavelength_source_label.text() == "Wavelength entered by you."

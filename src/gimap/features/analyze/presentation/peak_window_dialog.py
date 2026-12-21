@@ -675,6 +675,8 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             eta = 0.0 if abs(fit.eta) < 1e-6 else fit.eta  # on its bound: 0, not 3.8e-19
             details += " · " + trf(ETA, eta=_with_error(eta, fit.eta_err))
         details += "\n" + tr(STATISTICAL)
+        for template, values in result.calibration_lines:  # how far the calibration lets a q be trusted
+            details += "\n" + trf(template, **values)
         phases = {phase for phase, _ in assigned_reflections(result.reflections)}
         if len(phases) > 1:  # (the column's tip says it too: said where two phases' areas sit side by side)
             details += "\n" + trf(NOT_AMOUNTS, n=len(phases))

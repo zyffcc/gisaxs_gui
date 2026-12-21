@@ -257,7 +257,7 @@ def analysis_metadata(analysis: FrameAnalysis, *, curve_keys=None, with_reproduc
         "markers": _plain(reduction.markers) if reduction is not None else {},
         "curves": [
             {"key": curve.key, "title": curve.title, "x_label": curve.x_label, "y_label": curve.y_label,
-             "region": recorded_region(analysis, curve), **_gaps(curve)}
+             "points": int(len(curve.x)), "region": recorded_region(analysis, curve), **_gaps(curve)}
             for curve in (reduction.curves if reduction is not None else ())
         ],
         "messages": list(analysis.messages),

@@ -15,7 +15,7 @@ from PyQt5.QtCore import QSignalBlocker, pyqtSignal
 from PyQt5.QtWidgets import QDialog, QWidget
 
 from src.gimap.app.presentation.components.spin_input import replace_placeholder_on_click
-from src.gimap.app.presentation.i18n import tr
+from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.theme import set_role
 
 from ..application import DetectorGeometry, header_beam_center
@@ -47,6 +47,24 @@ GEOMETRY_PLACEHOLDER = {
                  "on a standard.",
 }
 """The line under the beam centre: where the distance and the centre a dialog opens with came from."""
+PROFILE_CALIBRATED = "Saved profile {name}: calibrated in GIMaP on {standard} ({rings} rings, {date})."
+PROFILE_CALIBRATED_UNDATED = "Saved profile {name}: calibrated in GIMaP on {standard} ({rings} rings)."
+PROFILE_FROM = "Saved profile {name}: {source}."
+"""The same line for the geometry of a saved profile: how the profile was made (``profile_line``)."""
+
+
+def profile_line(profile) -> Optional[tuple[str, dict]]:
+    """(template, values) of where the saved ``profile`` came from: its fitted calibration (standard, rings, date),
+    else the source it was saved with; ``None`` without a profile."""
+    if profile is None:
+        return None
+    found = getattr(profile, "geometry_calibration", None) or {}
+    if found.get("status") == "fitted" and (found.get("standard_name") or found.get("standard")):
+        standard, date = str(found.get("standard_name") or found.get("standard")), str(found.get("date") or "")[:10]
+        values = {"name": profile.name, "standard": standard, "rings": str(int(found.get("rings") or 0))}
+        return (PROFILE_CALIBRATED, {**values, "date": date}) if date else (PROFILE_CALIBRATED_UNDATED, values)
+    source = str(getattr(profile, "source", "") or "").strip()
+    return (PROFILE_FROM, {"name": profile.name, "source": source}) if source else None
 
 
 def geometry_defaults(metadata: dict, shape: tuple[int, int]) -> dict:
@@ -138,6 +156,7 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
         self.energy_spin.valueChanged.connect(self._energy_typed)
         self._show_wavelength_source()
         self._geometry_sources = dict(defaults.get("geometry_sources") or {})
+        self._profile_line = defaults.get("profile_line")  # (template, values): where the saved profile came from
         self.distance_spin.valueChanged.connect(lambda _value: self._geometry_entered("distance"))
         for spin in (self.center_x_spin, self.center_y_spin):
             spin.valueChanged.connect(lambda _value: self._geometry_entered("centre"))
@@ -189,6 +208,9 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
             set_role(spin, None if known else "error")
 
     def _geometry_entered(self, field: str) -> None:
+        if self._profile_line is not None:  # the values are no longer the saved profile's
+            self._profile_line = None
+            self._show_geometry_source()
         if self._geometry_sources.get(field) not in (None, ENTERED):
             self._geometry_sources[field] = ENTERED
             self._show_geometry_source()
@@ -204,6 +226,9 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
         placeholder = tuple(field for field in fields if self._geometry_sources.get(field) == PLACEHOLDER)
         lines = [tr(texts[found]) for texts, found in ((GEOMETRY_PLACEHOLDER, placeholder),
                                                        (GEOMETRY_FROM_HEADER, header)) if found]
+        if self._profile_line is not None and not self._geometry_sources:
+            template, values = self._profile_line
+            lines.append(trf(template, **values))
         self.geometry_source_label.setText("\n".join(lines))
         self.geometry_source_label.setVisible(bool(lines))
         set_role(self.geometry_source_label, "warning" if placeholder else None)
@@ -308,5 +333,6 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
         return f"entered by hand · wavelength: {origin}" + (f" · {known}" if known else "") + warning
 
 
-__all__ = ["GeometryDialog", "SOURCE_HEADER", "SOURCE_NONE", "SOURCE_PONI", "SOURCE_PROFILE", "SOURCE_USER",
-           "WAVELENGTH_REQUIRED", "geometry_defaults"]
+__all__ = ["GeometryDialog", "PROFILE_CALIBRATED", "PROFILE_CALIBRATED_UNDATED", "PROFILE_FROM", "SOURCE_HEADER",
+           "SOURCE_NONE", "SOURCE_PONI",
+           "SOURCE_PROFILE", "SOURCE_USER", "WAVELENGTH_REQUIRED", "geometry_defaults", "profile_line"]

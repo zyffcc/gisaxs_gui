@@ -34,6 +34,7 @@ from ..application.powder_procedure import (INDEXED_LINE, OUTSIDE, PEAKS_LINE, P
                                             WIDTHS_LINE_ONE)
 from src.gimap.shared.mesophase_text import ALSO, NOT_SEEN, ORDERS_VALUE, STRUCTURE_VALUE
 from ..application.transmission_procedure import (BEAM_STOP_FAILED, BEAM_STOP_LARGE, BEAM_STOP_MASKED,
+                                                   BEAM_STOP_MASKED_HOLDER, BEAM_STOP_MASKED_HOLDER_ONE,
                                                   INCIDENCE_NOT_USED, INCIDENCE_NOT_USED_WHY)
 from ..application.pipeline_roll import (
     COARSE_WHY, COMBINED_ONLY_WHY, SINGLE_FEATURE_WHY, SUPPORTED, UNCORROBORATED_HINT, UNCORROBORATED_WHY,
@@ -228,6 +229,7 @@ SENTENCES = (
     WIDTHS_DECISION_ONE, PEAKS_LINE_ONE, WIDTHS_LINE_ONE, RINGS_KEPT_ONE,
     ORDERS_VALUE, STRUCTURE_VALUE, NOT_SEEN, ALSO, OUTSIDE, SECOND,  # a powder run's ordered structure
     BEAM_STOP_LARGE, BEAM_STOP_FAILED, BEAM_STOP_MASKED,  # transmission_procedure: the beam stop of a SAXS frame
+    BEAM_STOP_MASKED_HOLDER, BEAM_STOP_MASKED_HOLDER_ONE,
     INCIDENCE_NOT_USED, INCIDENCE_NOT_USED_WHY,
 ) + tuple(fit_names.SENTENCES.values())  # the notes of a Predict-parameters solution, with the Model table's names
 """English templates of the sentences a run writes; ``{name}`` is a value written as it is (or ``NESTED``).

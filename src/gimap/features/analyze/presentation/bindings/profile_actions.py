@@ -16,7 +16,9 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 import math
 
-from ..geometry_dialog import HC_KEV_ANGSTROM, SOURCE_PONI, SOURCE_PROFILE, GeometryDialog, geometry_defaults
+from ..geometry_dialog import (
+    HC_KEV_ANGSTROM, SOURCE_PONI, SOURCE_PROFILE, GeometryDialog, geometry_defaults, profile_line,
+)
 from ..preferences import AnalyzePreferences, load_preferences, save_preferences
 from ..views.analyze_page_view import AUTO_PROFILE_TEXT
 from .distance_review import DistanceReviewMixin
@@ -131,6 +133,8 @@ class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMi
                 orientation=current.orientation,
             )
         saved = profile is not None and analysis.resolution.how != "file"  # (a .poni beside the frame is no profile)
+        if saved and current is not None:
+            defaults["profile_line"] = profile_line(profile)  # how the profile in use was made
         name = profile.name if saved else self.view_model.suggested_profile_name()
         dialog = GeometryDialog(
             name, defaults, self, allow_delete=saved, center_step_px=self._center_step_px(),

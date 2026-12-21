@@ -128,7 +128,8 @@ ABOVE = "pixels above {high} counts"
 USER_MASK = "the regions of a user-defined mask"
 INVALID = "the pixels the detector marked invalid in the frame"
 GUARD = "the pixels within {guard} px of any of these"
-BEAM_STOP_MASK = "the shadow of the beam stop, traced in the frame as the pixels darker than a threshold"
+BEAM_STOP_MASK = ("the shadow of the beam stop, traced in the frame as the pixels darker than a threshold and any thin "
+                  "dark lines of its holder")
 MIRROR = "Masked pixels were filled from their mirror image about q_y = 0."
 CORRECTED = "The intensities were corrected for {items}."
 SOLID_ANGLE = "the pixels' solid angle"
@@ -158,6 +159,8 @@ GIWAXS_REDUCTION = ("The patterns were converted to q = (4π/λ) sin θ (2θ the
                     "above the sample horizon into {bins} bins between {low} and {high} Å⁻¹.")
 TRANSMISSION_REDUCTION = ("The patterns were converted to q = (4π/λ) sin θ (2θ the scattering angle) and azimuthally "
                           "averaged over the full ring into {bins} bins between {low} and {high} Å⁻¹.")
+EMPTY_BINS = ("{points} of the bins hold measured pixels; the others (behind the beam stop, in detector gaps or "
+              "masked) are left out.")
 SECTORS = "Sectors were averaged in the same way: {items}."
 OUT_OF_PLANE = "an out-of-plane sector (|χ| = {low}–{high}°)"
 IN_PLANE = "an in-plane sector (|χ| = {low}–{high}°)"
@@ -256,17 +259,30 @@ def _recorded(record: Mapping[str, Any]) -> list:
     return sentences + _calibrated(record, distance, wavelength)
 
 
-def _calibrated(record: Mapping[str, Any], distance_m: float, wavelength: float) -> list:
-    """How the geometry in use was calibrated (``InstrumentProfile.geometry_calibration``): only when the frame's
-    distance, wavelength, beam centre and tilt are the calibrated profile's, and the geometry was fitted to the rings.
-    No file name."""
+def calibration_in_use(record: Mapping[str, Any]) -> Optional[dict]:
+    """The fitted calibration of the record's instrument profile (``InstrumentProfile.geometry_calibration``) when
+    the frame's distance, wavelength, beam centre and tilt are still the calibrated ones, else ``None``: a geometry
+    changed by hand after the calibration is not the calibration's."""
     profile = record.get("instrument_profile") or {}
     found = profile.get("geometry_calibration") or {}
+    geometry = record.get("geometry") or {}
+    distance_m, wavelength = _number(geometry.get("distance_m")), _number(geometry.get("wavelength_angstrom"))
     distance, measured = _number(found.get("distance_mm")), _number(found.get("wavelength_A"))
-    if (found.get("status") != "fitted" or not distance or abs(distance - distance_m * 1e3) > 1e-6 * distance
-            or not measured or abs(measured - wavelength) > 1e-6 * wavelength
-            or not _same_centre_and_tilt(record.get("geometry") or {}, profile.get("geometry") or {})):
+    if (found.get("status") != "fitted" or not distance or not distance_m
+            or abs(distance - distance_m * 1e3) > 1e-6 * distance
+            or not measured or not wavelength or abs(measured - wavelength) > 1e-6 * wavelength
+            or not _same_centre_and_tilt(geometry, profile.get("geometry") or {})):
+        return None
+    return dict(found)
+
+
+def _calibrated(record: Mapping[str, Any], distance_m: float, wavelength: float) -> list:
+    """How the geometry in use was calibrated (``calibration_in_use``), with the geometry fitted to the rings. No
+    file name."""
+    found = calibration_in_use(record)
+    if found is None:
         return []
+    distance = _number(found.get("distance_mm"))
     standard, rings = str(found.get("standard_name") or found.get("standard") or ""), int(found.get("rings") or 0)
     first = standard.split()[0] if standard.split() else ""
     if len(first) > 2 and first.isalpha() and first[1:].islower():  # "silver behenate (AgBH)"; "LaB6", "Si" as they are
@@ -533,6 +549,9 @@ def _reduction(record: Mapping[str, Any]) -> list:
         return sentences
     template = GIWAXS_REDUCTION if kind == "giwaxs" else TRANSMISSION_REDUCTION
     sentences.append(Phrase(template, {"bins": str(int(bins)), "low": _g(low, 3), "high": _g(high, 3)}))
+    points = next((curve.get("points") for curve in record.get("curves") or () if curve.get("key") == "radial"), None)
+    if isinstance(points, int) and 0 < points < int(bins):  # the curve has fewer points than bins: said, not hidden
+        sentences.append(Phrase(EMPTY_BINS, {"points": str(points)}))
     sectors = []
     for key, template in (("out_of_plane", OUT_OF_PLANE), ("in_plane", IN_PLANE)):
         chi = regions.get(key, {}).get("chi_deg")
@@ -647,4 +666,5 @@ TEMPLATES = tuple(dict.fromkeys(
     + list(CALIBRATION_METHODS.values()) + list(ENERGY_SOURCES.values())))
 """Every template a paragraph can use (each needs its translation)."""
 
-__all__ = ["Listing", "Phrase", "TEMPLATES", "methods_sentences", "methods_text", "render", "value_range"]
+__all__ = ["Listing", "Phrase", "TEMPLATES", "calibration_in_use", "methods_sentences", "methods_text", "render",
+           "value_range"]

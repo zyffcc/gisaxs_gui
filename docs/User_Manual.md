@@ -1219,7 +1219,9 @@ rot3** (pyFAI's rotations in degrees; 0 is a detector perpendicular to the beam)
   (EDF `SampleDistance`, `Center_1/2`; CBF `Detector_distance`, `Beam_xy`; NeXus), and the line under
   **Centre step** says *Distance and beam centre from the file header: check them*. A value the file does not
   state is a placeholder — 1000 mm, or the middle of the frame — and the line says so in orange until you type a
-  value, find the distance from a known peak, or calibrate on a standard.
+  value, find the distance from a known peak, or calibrate on a standard. With a saved profile in use, the line
+  says how that profile was made: *calibrated in GIMaP on silver behenate (AgBH) (5 rings, date)*, or the source it
+  was saved with.
 
 - **Save Profile** saves every value as an instrument profile for this detector and frame size. The
   saved geometry is used at once: a centre set earlier in this session for this detector is dropped,
@@ -1854,7 +1856,7 @@ Choose a tool under **User mask**. **Exclude pixels** adds the selected area to 
 
 | To select | What to do |
 |---|---|
-| The beam stop and its holder | Choose **Find beam stop** (the first tool) and press **Preview mask**. GIMaP traces the dark area at the beam centre with a 2 px margin and shows it in red (in GISAXS and GIWAXS only above the sample horizon, and only an area about as dark as the sample's shadow below it: weak scattering is not taken for a stop); **Darker than** shows the threshold it used, in the frame's units. Check the red area and press **Apply mask edit**: the stop becomes one polygon in the list, the same pixels in every frame. If the area is too large (the status line says so above 15 % of the detector) or too small, change **Darker than** and preview again; empty the field (it then reads **Suggested**) to find the threshold anew. A holder that crosses a module gap or fades into a weak far field ends there: add the rest with **Polygon**. Run Automatic Analysis of a SAXS frame does this step by itself when the mask is empty (section 5.5). While no user mask is set, GIMaP looks for this dark area by itself, once per folder and detector set-up (in GISAXS and GIWAXS once αi is known, since αi places the horizon): when it finds one, the Mask step reads *Beam stop not masked?* instead of ✓, and a line in the step offers **Preview beam stop**, which does the same as Find beam stop; nothing is masked until you press **Apply mask edit**. The record and the Methods paragraph name the polygon as the beam stop's traced shadow, not as a mask you drew. |
+| The beam stop and its holder | Choose **Find beam stop** (the first tool) and press **Preview mask**. GIMaP traces the dark area at the beam centre with a 2 px margin and shows it in red (in GISAXS and GIWAXS only above the sample horizon, and only an area about as dark as the sample's shadow below it: weak scattering is not taken for a stop); **Darker than** shows the threshold it used, in the frame's units. Check the red area and press **Apply mask edit**: the stop becomes one polygon in the list, the same pixels in every frame. If the area is too large (the status line says so above 15 % of the detector) or too small, change **Darker than** and preview again; empty the field (it then reads **Suggested**) to find the threshold anew. In transmission a holder of thin wires is traced too, from the stop towards the detector edge, and the status line says how many thin dark lines it added; the lit area between two wires stays unmasked. A holder that crosses a module gap or fades into a weak far field ends there: add the rest with **Polygon**. Run Automatic Analysis of a SAXS frame does this step by itself when the mask is empty (section 5.5). While no user mask is set, GIMaP looks for this dark area by itself, once per folder and detector set-up (in GISAXS and GIWAXS once αi is known, since αi places the horizon): when it finds one, the Mask step reads *Beam stop not masked?* instead of ✓, and a line in the step offers **Preview beam stop**, which does the same as Find beam stop; nothing is masked until you press **Apply mask edit**. The record and the Methods paragraph name the polygon as the beam stop's traced shadow, not as a mask you drew. |
 | Rectangle or ellipse | Press **Draw** and click opposite corners of its bounding box. |
 | Polygon | Press **Draw** and click the vertices. Double-click or press `Enter` to close, `Backspace` to remove a vertex, or `Esc` to cancel. |
 | Circle or annulus | Press **Draw** and click the centre. For a circle, click the rim. For an annulus, click the inner rim, then the outer rim. |
@@ -2385,7 +2387,11 @@ frame's distance, wavelength and pixel size, with the date it was given; **Use T
 itself: the beam size and the slits change the widths too, so use it only for the same beam. The ± are statistical
 only: the calibration moves q and d too, its distance and λ every peak alike, its beam centre and tilt each ring
 differently (on the standard as much as the line check of **Matched rings** in Geometry Calibration finds, section
-4.3; on a partial arc possibly more). When χ²ᵣ
+4.3; on a partial arc possibly more). When the geometry is a calibration made in GIMaP and not changed since, a
+line under the plot gives that check (*calibration: this geometry places the 5 lines of its standard (q =
+0.108–0.538 Å⁻¹) within 0.077 % of their q, so no q or d here is known better than that; a shift between frames
+with this geometry is not limited by it* on the public silver behenate frame), and says so when a peak lies beyond
+the standard's lines or the curve is not a full ring. When χ²ᵣ
 is above 10 the line under the plot says so: the points scatter about the fit far more than their σ (for a strong
 peak the σ of its counts are small), the ± are scaled by √χ²ᵣ, and each peak's note says how far q (and d) moves
 with the window 10 % narrower or wider at each edge (*q moves by up to 1.4e-05 Å⁻¹ (d by 0.0077 Å) …* on the first
@@ -3795,7 +3801,7 @@ the wavelength and energy, the distance and αi; the frames summed and the expos
 subtracted (with the background's scale and, under **Auto**, the dose it came from) and the flat field; the pixels
 left out; the intensity corrections applied and, for GIWAXS, those left off with how much they would change the
 relative intensities (a factor from a change of 100 % on); whether q_z is the one inside the film (with αc and where it
-came from) or the one in vacuum at an αi near the film's critical angle; the bins and q range of I(q), the sectors, or the GISAXS cuts; the normalisation and the unit; what
+came from) or the one in vacuum at an αi near the film's critical angle; the bins and q range of I(q) (and how many bins hold measured pixels, when some do not), the sectors, or the GISAXS cuts; the normalisation and the unit; what
 the uncertainties are; and the release of GIMaP with its address. An unknown incidence angle is said as such. Only
 what the record holds is written: no file names, folders or instrument-profile names. A geometry calibrated in GIMaP
 is said with its standard, its 1σ, how far the standard's lines lie from their q, the fitted tilt with its 1σ and

@@ -14,6 +14,12 @@ SAXS_RUN_ZH = {
     "not used in transmission": "透射测量中不使用",
     "a transmission measurement: the beam passes through the sample, so there is no sample horizon":
         "透射测量：光束穿过样品，没有样品地平线",
+    "masked: {pixels} pixels darker than {threshold} at the beam and {lines} thin dark lines running from it, its "
+    "holder (one polygon with a 2-pixel margin)":
+        "已掩去：光束处暗于 {threshold} 的 {pixels} 个像素，以及从那里伸出的 {lines} 条细暗线，即其支架（一个多边形，留 2 像素余量）",
+    "masked: {pixels} pixels darker than {threshold} at the beam and a thin dark line running from it, its holder "
+    "(one polygon with a 2-pixel margin)":
+        "已掩去：光束处暗于 {threshold} 的 {pixels} 个像素，以及从那里伸出的一条细暗线，即其支架（一个多边形，留 2 像素余量）",
     "masked: {pixels} pixels darker than {threshold} at the beam (one polygon with a 2-pixel margin)":
         "已掩去：光束处暗于 {threshold} 的 {pixels} 个像素（一个多边形，留 2 像素余量）",
     # points to check (transmission_procedure, ring_frames)

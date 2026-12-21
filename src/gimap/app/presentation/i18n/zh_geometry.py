@@ -99,6 +99,11 @@ GEOMETRY_ZH = {
     "Wavelength from the file header.": "波长来自文件头。",
     "Distance and beam centre from the file header: check them, headers are not always updated.":
         "距离和光束中心来自文件头：请核对，文件头不一定随实验更新。",
+    "Saved profile {name}: calibrated in GIMaP on {standard} ({rings} rings, {date}).":
+        "已保存的仪器配置 {name}：在 GIMaP 中以 {standard} 标定（{rings} 个环，{date}）。",
+    "Saved profile {name}: {source}.": "已保存的仪器配置 {name}：{source}。",
+    "Saved profile {name}: calibrated in GIMaP on {standard} ({rings} rings).":
+        "已保存的仪器配置 {name}：在 GIMaP 中以 {standard} 标定（{rings} 个环）。",
     "Distance from the file header: check it, headers are not always updated.":
         "距离来自文件头：请核对，文件头不一定随实验更新。",
     "Beam centre from the file header: check it, headers are not always updated.":

@@ -27,6 +27,10 @@ FIT_NOT_RUN = ("Predict parameters is trained on GISAXS cuts; Send to Fitting ta
 BEAM_STOP_ITEM = "beam stop"
 BEAM_STOP_STEP = "mask_beam_stop"
 BEAM_STOP_MASKED = "masked: {pixels} pixels darker than {threshold} at the beam (one polygon with a 2-pixel margin)"
+BEAM_STOP_MASKED_HOLDER = ("masked: {pixels} pixels darker than {threshold} at the beam and {lines} thin dark lines "
+                           "running from it, its holder (one polygon with a 2-pixel margin)")
+BEAM_STOP_MASKED_HOLDER_ONE = ("masked: {pixels} pixels darker than {threshold} at the beam and a thin dark line "
+                               "running from it, its holder (one polygon with a 2-pixel margin)")
 BEAM_STOP_MASKED_WHY = ("Find beam stop at its suggested threshold: its shadow and holder would otherwise enter I(q) at "
                         "low q as a false rise or peak. The polygon is in Analyze ▸ Mask & corrections")
 BEAM_STOP_KEPT = "not traced"
@@ -108,7 +112,10 @@ class TransmissionProcedureMixin:
         if found.get("status"):
             self.catalog.results.status = found["status"]
         if found.get("applied"):
-            said = BEAM_STOP_MASKED.format(pixels=found.get("pixels"), threshold=f"{float(found['threshold']):.4g}")
+            lines, threshold = int(found.get("holder_lines") or 0), f"{float(found['threshold']):.4g}"
+            pixels = found.get("pixels")
+            template = {0: BEAM_STOP_MASKED, 1: BEAM_STOP_MASKED_HOLDER_ONE}.get(lines, BEAM_STOP_MASKED_HOLDER)
+            said = template.format(pixels=pixels, threshold=threshold, lines=lines)
             self._decide(BEAM_STOP_ITEM, said, BEAM_STOP_MASKED_WHY)
             return said
         if found.get("large"):
@@ -126,5 +133,7 @@ class TransmissionProcedureMixin:
 
 
 __all__ = ["BEAM_STOP_FAILED", "BEAM_STOP_ITEM", "BEAM_STOP_KEPT", "BEAM_STOP_LARGE", "BEAM_STOP_LARGE_HINT",
-           "BEAM_STOP_MASKED", "BEAM_STOP_MASKED_WHY", "BEAM_STOP_NOT_FOUND", "BEAM_STOP_STEP", "FIT_NOT_RUN", "INCIDENCE_NOT_USED", "INCIDENCE_NOT_USED_WHY", "MARKS", "NO_NUMBERS", "NUMBERS_ITEM",
-           "TRANSMISSION", "TransmissionProcedureMixin"]
+           "BEAM_STOP_MASKED", "BEAM_STOP_MASKED_HOLDER",
+           "BEAM_STOP_MASKED_HOLDER_ONE", "BEAM_STOP_MASKED_WHY", "BEAM_STOP_NOT_FOUND",
+           "BEAM_STOP_STEP", "FIT_NOT_RUN", "INCIDENCE_NOT_USED", "INCIDENCE_NOT_USED_WHY", "MARKS", "NO_NUMBERS",
+           "NUMBERS_ITEM", "TRANSMISSION", "TransmissionProcedureMixin"]

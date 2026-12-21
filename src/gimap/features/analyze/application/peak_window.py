@@ -54,6 +54,7 @@ from .peak_window_footprint import (
     footprint_record,
     peak_size,
 )
+from .peak_window_calibration import calibration_lines, calibration_of, calibration_record
 from .peak_window_provenance import cut_line, cut_of, frame_lines, window_source
 from .ports import CurveWriter
 from ....shared.mesophase_text import IN_PLANE, structure_text
@@ -125,6 +126,15 @@ class WindowCurve:
     """The q box a curve is cut from, ``{"q_parallel": (low, high), "qz": (low, high)}`` in Å⁻¹, else ``None``."""
     cut: Optional[dict] = None
     """Where a region or sector was cut (``peak_window_provenance.cut_of``: q, χ, both sides folded), else ``None``."""
+    calibration: dict = field(default_factory=dict)
+    """The line check of the fitted calibration the frame's geometry is (``peak_window_calibration.calibration_of``);
+    empty without one."""
+
+    @property
+    def full_ring(self) -> bool:
+        """The azimuthal average of a whole ring (a transmission frame's I(q)), on which an error of the beam centre
+        cancels to first order as on the standard's rings."""
+        return self.key == "radial" and not (self.grazing or self.lateral or self.sector or self.box is not None)
 
 
 BOX_AXES = {"box_qz": "qz", "box_qpar": "qpar"}
@@ -263,6 +273,7 @@ def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
     if reduction is None:
         return []
     source = window_source(analysis)
+    calibration = calibration_of(analysis)
     geometry = analysis.geometry
     known = {} if geometry is None else {
         "wavelength": float(geometry.wavelength_angstrom), "distance_mm": 1000.0 * float(geometry.distance_m),
@@ -296,7 +307,7 @@ def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
                                   along_normal=normal, sector=sector,
                                   background_subtracted=bool(getattr(analysis, "corrections", None) and
                                                              analysis.corrections.background_path),
-                                  axis=axis, box=box, cut=None if box else cut_of(region)))
+                                  axis=axis, box=box, cut=None if box else cut_of(region), calibration=calibration))
     return curves
 
 
@@ -552,6 +563,16 @@ class WindowResult:
     slope: dict = field(default_factory=dict)
     """On a cut along q_z or q∥: the largest spread of a ring across the box (``ring_slope``) of the peaks it makes
     ``SLOPE``, in Å⁻¹ and as a share of their FWHM; empty when it makes none."""
+    calibration: dict = field(default_factory=dict)
+    """``WindowCurve.calibration``."""
+    full_ring: bool = False
+    """``WindowCurve.full_ring``."""
+
+    @property
+    def calibration_lines(self) -> list[tuple[str, dict]]:
+        """(template, values) of what the calibration's line check means for these peaks (``calibration_lines``)."""
+        significant = [row.q for row in self.rows if NOT_SIGNIFICANT not in row.note.split("; ")]
+        return calibration_lines(self.calibration, significant, self.full_ring)
 
     @property
     def in_plane(self) -> bool:
@@ -627,6 +648,8 @@ class WindowResult:
         }
         if self.cut:
             record["cut"] = self.cut
+        if self.calibration:
+            record["calibration_line_check"] = calibration_record(self.calibration, self.full_ring)
         if self.grazing:
             record["grazing"] = True
         if self.slope:
@@ -845,7 +868,7 @@ def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Option
                         texture=texture_of(fit, sectors) if setup.sectors else None,
                         background_subtracted=bool(curve.background_subtracted), axis=curve.axis, box=curve.box,
                         across_deg=across, split=split_record(curve), cut=curve.cut,
-                        slope=_slope_record(rows, curve))
+                        slope=_slope_record(rows, curve), calibration=curve.calibration, full_ring=curve.full_ring)
 
 
 TABLE_COLUMNS = ("peak", "q (1/A)", "q err (1/A)", "d (A)", "d err (A)", "FWHM (1/A)", "FWHM err (1/A)", "area",
@@ -955,6 +978,7 @@ def table_comments(result: WindowResult) -> list[str]:
            "the residual variance"),
         f"chi2_red: {fit.chi2_red:.4g}",
         STATISTICAL,
+        *(template.format(**values) for template, values in result.calibration_lines),
         RELATIVE_AREA,
         AREA_UNITS.format(x=axis),
         _scherrer_line(setup, result),

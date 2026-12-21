@@ -110,8 +110,9 @@ METHODS_ZH = {
     "the regions of a user-defined mask": "用户掩膜中的区域",
     "the pixels the detector marked invalid in the frame": "探测器在帧中标为无效的像素",
     "the pixels within {guard} px of any of these": "距以上任一处 {guard} px 以内的像素",
-    "the shadow of the beam stop, traced in the frame as the pixels darker than a threshold":
-        "束流挡块的阴影（在帧中按低于阈值的像素勾出）",
+    "the shadow of the beam stop, traced in the frame as the pixels darker than a threshold and any thin dark lines of "
+    "its holder":
+        "束流挡块的阴影（在帧中按低于阈值的像素以及其支架的细暗线勾出）",
     "Masked pixels were filled from their mirror image about q_y = 0.": "被掩膜的像素用其关于 q_y = 0 的镜像填充。",
     # intensity corrections
     "The intensities were corrected for {items}.": "强度做了{items}校正。",
@@ -152,6 +153,9 @@ METHODS_ZH = {
     "full ring into {bins} bins between {low} and {high} Å⁻¹.":
         "图样换算为 q = (4π/λ) sin θ（2θ 为散射角），在整环上按方位角平均到 {low} 与 {high} Å⁻¹ 之间的 "
         "{bins} 个区间。",
+    "{points} of the bins hold measured pixels; the others (behind the beam stop, in detector gaps or masked) are "
+    "left out.":
+        "其中 {points} 个区间含有测得的像素；其余区间（在束流挡块后、探测器缝隙中或被掩膜）不计入。",
     "Sectors were averaged in the same way: {items}.": "以同样方式平均的扇区：{items}。",
     "an out-of-plane sector (|χ| = {low}–{high}°)": "面外扇区（|χ| = {low}–{high}°）",
     "an in-plane sector (|χ| = {low}–{high}°)": "面内扇区（|χ| = {low}–{high}°）",

@@ -450,7 +450,7 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
             return
         level, stop = page.view_model.find_beam_stop(analysis, corrections, None)
         self.beam_stop_found = {"applied": False, "reason": stop.reason, "threshold": level, "pixels": stop.pixels,
-                                "share": stop.share, "large": stop.large}
+                                "share": stop.share, "large": stop.large, "holder_lines": stop.holder_lines}
         if stop.reason or stop.large or not stop.polygon:
             done(True, "")
             return

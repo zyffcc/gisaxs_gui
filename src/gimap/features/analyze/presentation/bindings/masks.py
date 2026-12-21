@@ -173,6 +173,14 @@ class MaskToolsMixin(MaskFilesMixin, StopCheckMixin):
                 self._status(trf("The dark area found covers {share} % of the detector: more than a beam stop. "
                                  "Lower the threshold, or draw the beam stop with Polygon.",
                                  share=f"{100 * stop.share:.0f}"), "warning")
+            elif stop.holder_lines == 1:
+                self._status(trf("Beam stop: the dark area at the beam below {level} (the frame's units) and a thin "
+                                 "dark line running from it (its holder), with a 2-pixel margin. Check the red area, "
+                                 "then press Apply mask edit.", level=f"{level:.4g}"))
+            elif stop.holder_lines:
+                self._status(trf("Beam stop: the dark area at the beam below {level} (the frame's units) and {lines} "
+                                 "thin dark lines running from it (its holder), with a 2-pixel margin. Check the red "
+                                 "area, then press Apply mask edit.", level=f"{level:.4g}", lines=stop.holder_lines))
             else:
                 self._status(trf("Beam stop: the dark area at the beam below {level} (the frame's units), with a "
                                  "2-pixel margin. Check the red area, then press Apply mask edit.", level=f"{level:.4g}"))

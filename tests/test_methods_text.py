@@ -77,6 +77,18 @@ def test_a_giwaxs_record_gives_its_paragraph():
     assert methods_text(copy.deepcopy(GIWAXS)) == methods_text(GIWAXS)  # the same record, the same text
 
 
+def test_bins_without_measured_pixels_are_said():
+    """A curve with fewer points than bins (bins behind the beam stop, in gaps): the paragraph says how many hold
+    pixels, so that 1500 bins and a curve of 1460 points do not look like a mistake."""
+    record = copy.deepcopy(GIWAXS)
+    record["curves"][0]["points"] = 1460
+    text = methods_text(record)
+    assert ("into 1500 bins between 0.05 and 3.2 Å⁻¹. 1460 of the bins hold measured pixels; the others (behind the "
+            "beam stop, in detector gaps or masked) are left out.") in text
+    record["curves"][0]["points"] = 1500  # every bin has pixels: nothing more said
+    assert "hold measured pixels" not in methods_text(record)
+
+
 def test_a_traced_beam_stop_is_named_as_such_and_a_drawn_mask_as_the_user_s():
     """Find beam stop (by hand or in a SAXS run) traces the shadow from the frame: its shape says so (``origin``),
     and the paragraph names it instead of calling it a user-defined mask."""
@@ -90,7 +102,8 @@ def test_a_traced_beam_stop_is_named_as_such_and_a_drawn_mask_as_the_user_s():
     record["corrections"].update(mask_path=None, mask_shapes=[{"kind": "polygon", "origin": "beam_stop"}])
     record["drawn_mask_pixels"] = 2821
     text = methods_text(record)
-    assert "the shadow of the beam stop, traced in the frame as the pixels darker than a threshold" in text
+    assert ("the shadow of the beam stop, traced in the frame as the pixels darker than a threshold and any thin dark "
+            "lines of its holder") in text
     assert "user-defined mask" not in text
     record["corrections"]["mask_shapes"].append({"kind": "rectangle", "origin": ""})
     assert "beam stop" in methods_text(record) and "user-defined mask" in methods_text(record)

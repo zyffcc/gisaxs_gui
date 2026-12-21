@@ -1,6 +1,7 @@
 """The beam stop found in a frame: the dark area at the beam, traced as one polygon of the user mask. Synthetic
-frames: a round stop with its holder and a module gap (transmission), the same in normalised and
-background-subtracted units, a rod stop at grazing incidence above a dark sample shadow, a frame without a stop."""
+frames: a round stop with its holder and a module gap (transmission), a stop held by two thin wires, the same
+in normalised and background-subtracted units, a rod stop at grazing incidence above a dark sample shadow, a frame
+without a stop."""
 
 from __future__ import annotations
 
@@ -67,6 +68,87 @@ def test_the_stop_and_its_holder_are_found_and_nothing_else(spot) -> None:
     assert found.pixels == np.count_nonzero(painted)
     if spot:
         assert painted[np.hypot(*(np.subtract(_grid(), np.reshape(CENTRE, (2, 1, 1))))) <= 3.0].all()
+
+
+def _wires(wires=True, seed=5):
+    """A round stop held by two thin wires (2 px) that part towards the left edge, over a far field of 200 counts:
+    narrower than the window of the mean, so only the line test finds them."""
+    x, y = _grid()
+    r = np.hypot(x - CENTRE[0], y - CENTRE[1])
+    expected = 2e4 / (1 + (r / 30.0) ** 2) ** 2 + 200.0
+    stop = np.hypot(x - 232.0, y - 192.0) <= 25.0
+    lines = [(x < 232.0) & (np.abs(y - (192.0 + slope * (232.0 - x))) <= 1.0) for slope in (-0.25, 0.25)]
+    expected = np.where(stop | (wires & (lines[0] | lines[1])), 0.5, expected)
+    data = np.random.default_rng(seed).poisson(expected).astype(float)
+    return data, np.ones(SHAPE, bool), stop, lines
+
+
+def test_a_holder_of_thin_wires_is_traced_with_the_stop_and_the_lit_wedge_between_them_is_kept() -> None:
+    data, valid, stop, lines = _wires()
+    _threshold, found = _found(data, valid, _geometry())
+    assert found.holder_lines == 2 and not found.reason and not found.large
+    painted = _painted(found)
+    assert painted[stop].all()
+    for line in lines:  # each wire to the detector edge, with its half-lit edge
+        assert np.count_nonzero(painted[binary_dilation(line & ~stop, iterations=1)]) >= 0.98 * np.count_nonzero(
+            binary_dilation(line & ~stop, iterations=1))
+    x, y = _grid()
+    wedge = (x < 180.0) & (np.abs(y - 192.0) < 0.25 * (232.0 - x) - 6.0)  # between the wires, 6 px clear of both
+    assert np.count_nonzero(wedge) > 2000 and not painted[wedge].any()
+    assert not painted[~binary_dilation(stop | lines[0] | lines[1], iterations=6)].any()
+    assert found.pixels == np.count_nonzero(painted)
+    _threshold, plain = _found(*_wires(wires=False)[:2], _geometry())  # without wires: the stop alone
+    assert plain.holder_lines == 0 and not _painted(plain)[~binary_dilation(stop, iterations=6)].any()
+
+
+def test_a_lit_area_enclosed_by_the_holder_stays_unmasked() -> None:
+    """Two wires that leave the stop apart and meet 60 px out, then run on as one to the edge: the lit area between
+    them is a hole of the traced shape, and the polygon goes round it."""
+    x, y = _grid()
+    r = np.hypot(x - CENTRE[0], y - CENTRE[1])
+    expected = 2e4 / (1 + (r / 30.0) ** 2) ** 2 + 200.0
+    stop = np.hypot(x - 232.0, y - 192.0) <= 25.0
+    wires = (x < 232.0) & (x >= 120.0) & (np.abs(np.abs(y - 192.0) - 0.25 * (x - 120.0)) <= 1.0)
+    wires |= (x < 120.0) & (np.abs(y - 192.0) <= 1.0)
+    data = np.random.default_rng(7).poisson(np.where(stop | wires, 0.5, expected)).astype(float)
+    _threshold, found = _found(data, np.ones(SHAPE, bool), _geometry())
+    assert found.holder_lines == 1
+    painted = _painted(found)
+    assert np.count_nonzero(painted[wires & ~stop]) >= 0.98 * np.count_nonzero(wires & ~stop)
+    enclosed = (x > 130.0) & (x < 200.0) & (np.abs(y - 192.0) < 0.25 * (x - 120.0) - 6.0) & ~stop
+    assert np.count_nonzero(enclosed) > 500 and not painted[enclosed].any()
+    assert found.pixels == np.count_nonzero(painted)
+
+
+def test_a_holder_wire_crossing_a_module_gap_is_traced_beyond_it() -> None:
+    """A module gap of 8 columns cuts both wires: the line is chained across it and the polygon keeps its outer part
+    (the gap's pixels are left out anyway)."""
+    data, valid, stop, lines = _wires()
+    valid[:, 100:108] = False
+    data[:, 100:108] = -1.0
+    _threshold, found = _found(data, valid, _geometry())
+    assert found.holder_lines == 2
+    painted = _painted(found)
+    x, _y = _grid()
+    for line in lines:
+        beyond = binary_dilation(line, iterations=1) & (x < 95.0)
+        assert np.count_nonzero(painted[beyond]) >= 0.98 * np.count_nonzero(beyond)
+
+
+@pytest.mark.parametrize("case", ["dead pixel", "nearly empty frame", "offset below zero"])
+def test_no_holder_is_made_of_noise_or_a_dead_pixel_and_an_offset_changes_nothing(case) -> None:
+    data, valid, stop, lines = _wires(wires=case == "offset below zero")
+    if case == "dead pixel":  # one dark pixel 8 px out from the stop
+        data[192, 232 - 25 - 8] = 0.0
+    elif case == "nearly empty frame":  # a far field of 0.5 counts: most pixels 0 or 1
+        x, y = _grid()
+        r = np.hypot(x - CENTRE[0], y - CENTRE[1])
+        far = np.where(stop, 0.01, 50.0 / (1 + (r / 30.0) ** 2) ** 2 + 0.5)
+        data = np.random.default_rng(11).poisson(far).astype(float)
+    else:
+        data = data - 10.0
+    _threshold, found = _found(data, valid, _geometry())
+    assert found.holder_lines == (2 if case == "offset below zero" else 0)
 
 
 @pytest.mark.parametrize("units", ["normalised", "offset below zero", "pedestal"])
