@@ -3,8 +3,9 @@
 A card of a few rows, each a name, a mark and the value: ✓ the value can be used as it is, ! it needs a look (the
 reason follows the value), — nothing was found or nothing applies. Only the marks are coloured; the values are plain
 text that can be selected. Under the card, **To check** lists the points of the report a person looks at, one line
-each, with what to do in its tooltip. Every mark is read from a field of the report: no threshold of its own except
-``POOR_CHI2`` for a GISAXS fit and the shares that make a population ``MINOR`` or ``NEGLIGIBLE``.
+each, with what to do in its tooltip. Every mark is read from a field of the report (a GISAXS fit's quality from
+``gisaxs_choice.poor_fit``, as Fitting judges it): no threshold of its own except the shares that make a population
+``MINOR`` or ``NEGLIGIBLE``.
 
 GISAXS: the length scale 2π/q*, the model, the radius of each population (its share of the scattered intensity when
 there are several), the paracrystal distance D, χ²ᵣ and αi. GIWAXS: the peaks, the phases, the orientation of each
@@ -29,8 +30,9 @@ from src.gimap.shared.orientation_notes import background_above, range_ends, wid
 from ..application import chosen_solution, rivals
 from ..application.giwaxs_summary import review_count
 from ..application.powder_procedure import STRUCTURE_WHY, structure_said, width_range
-from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, model_probability, radius_error,
-                                         undecided_values, weight_text)
+from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, main_population,
+                                         model_probability, model_spread, poor_fit, radius_error, undecided_values,
+                                         weight_text)
 from ..application.peak_status import no_detection, search_problem
 from ..application.report_numbers import gisaxs_chi2
 from .guided_inputs import angle_note, incidence_line, transmission_geometry
@@ -44,8 +46,6 @@ D_TIP = "Mean centre-to-centre distance between neighbours (paracrystal; the gap
 MARKS = {OK: ("✓", "success"), CHECK: ("!", "warning"), NONE: ("—", "muted"), PARTIAL: ("≈", "info")}
 """PARTIAL: a usable answer that is a range or lacks a part (a ring's f as its systematic range, no pole-fit width)."""
 """A row's mark and the role that colours it."""
-POOR_CHI2 = 10.0
-"""A GISAXS fit with χ²ᵣ above this misses its curve by far more than its σ: marked to look at."""
 MINOR, NEGLIGIBLE = 0.05, NEGLIGIBLE_SHARE
 """A population scattering less than these shares of the intensity is said to be minor, or negligible (then its
 radius is not given: a share this small fixes it hardly at all)."""
@@ -70,6 +70,12 @@ UNDECIDED = "not determined (this fit {value} nm; others of this model {values} 
 UNSETTLED = "not determined (this fit {value} nm)"
 """A value the curve does not fix leads with that, not with the number a novice would read first (Gemini, round 9)."""
 NOT_UNIQUE = "{chi} — other models or values fit as well"
+OVER_MODELS = "{low}–{high} nm over the probable models"
+OVER_MODELS_TIP = ("R of the population that accounts for most of the curve, in each of the {models} probable models "
+                   "({percent} % of the weight): the size depends on the particle shape assumed. If you know the "
+                   "shape, give it (Particle shape in Results) and run again, or refine a model in Fitting.")
+OVER_MODELS_D_TIP = ("D of the population that accounts for most of the curve, in each of the {models} probable models "
+                     "({percent} % of the weight): the distance depends on the model assumed.")
 SIZE_UNSETTLED = "tentative: the size of a population is not determined"
 SIZE_UNSETTLED_TIP = ("A composition with a population whose size the curve does not determine is one description of "
                       "the curve, not a finding about the sample. Refine the model you expect in Fitting.")
@@ -244,12 +250,28 @@ def gisaxs_rows(report: dict) -> list[Row]:
     if "(S)" in model:  # what the letter means, before anything else the row's tooltip says
         rows[-1] = Row(rows[-1].name, rows[-1].value, rows[-1].mark,
                        "\n".join(part for part in (tr(WITH_SPACING), rows[-1].tip) if part))
-    rows += [_radius(fact, len(facts)) for fact in facts]
-    rows += [row for row in (_distance(best, fact, len(facts), spacing) for fact in facts) if row is not None]
-    try:
-        poor = float(best.get("chi2")) > POOR_CHI2
-    except (TypeError, ValueError):
-        poor = False
+    spread, main = model_spread(solutions, best), main_population(best)
+    for fact in facts:
+        row = _radius(fact, len(facts))
+        if spread and fact["index"] == main and not _unsettled(fact, len(facts)):  # how far the model moves it
+            between = trf(OVER_MODELS, low=f"{spread['low']:.3g}", high=f"{spread['high']:.3g}")
+            head, sep, rest = row.value.partition(" — ")  # (after the value and its model, before any reason)
+            tip = trf(OVER_MODELS_TIP, models=spread["models"], percent=f"{100 * spread['weight']:.0f}")
+            row = Row(row.name, f"{head} · {between}{sep}{rest}", row.mark,
+                      "\n".join(part for part in (tip, row.tip) if part))
+        rows.append(row)
+    spacing_spread = model_spread(solutions, best, "D")
+    for fact in facts:
+        row = _distance(best, fact, len(facts), spacing)
+        if row is not None and spacing_spread and fact["index"] == main and row.value.endswith(" nm"):
+            between = trf(OVER_MODELS, low=f"{spacing_spread['low']:.3g}", high=f"{spacing_spread['high']:.3g}")
+            tip = trf(OVER_MODELS_D_TIP, models=spacing_spread["models"],
+                      percent=f"{100 * spacing_spread['weight']:.0f}")
+            row = Row(row.name, f"{row.value} · {between}", row.mark,
+                      "\n".join(part for part in (tip, row.tip) if part))
+        if row is not None:
+            rows.append(row)
+    poor = poor_fit(best)  # (as the Needs attention list and Fitting say it)
     chi2 = gisaxs_chi2(best.get("chi2"))
     if others or any(fact["competing"] or fact["undetermined"] for fact in facts):  # a good χ² is not a unique answer
         chi2 = trf(NOT_UNIQUE, chi=chi2)
@@ -472,5 +494,5 @@ def short_title(report: dict, points: int) -> str:
     return trf("done · {n} to check", n=points) if points else tr("done")
 
 
-__all__ = ["CHECK", "GlanceCard", "NONE", "OK", "POOR_CHI2", "Row", "ToCheck", "giwaxs_rows",
+__all__ = ["CHECK", "GlanceCard", "NONE", "OK", "Row", "ToCheck", "giwaxs_rows",
            "gisaxs_rows", "short_title"]

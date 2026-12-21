@@ -221,6 +221,16 @@ ASSISTANT_RUNTIME_ZH = {
     "Open the curve in Fitting (Send to Fitting) and refine it with a chosen model.": "在拟合中打开这条曲线（发送到拟合），用选定的模型精修。",
     "The reported solution ({model}) has χ²ᵣ = {chi2}, above {limit}: it misses the curve by far more than the σ of its points, so none of the compositions Predict parameters tried describes this cut, and its R and D are not measurements.":
         "报告的解（{model}）的 χ²ᵣ = {chi2}，大于 {limit}：它与曲线的偏差远大于数据点的 σ，预测参数尝试过的组成没有一种能描述这条切线，它的 R 和 D 不是测量值。",
+    "The reported solution ({model}) misses the curve systematically: the residuals stay on one side along stretches of it, so the model leaves out something the curve shows: check the residuals before quoting its R and D.":
+        "报告的解（{model}）系统性地偏离曲线：残差沿曲线成段地偏在一侧，说明模型漏掉了曲线显示的某种结构：引用它的 R 和 D 之前请先查看残差。",
+    "The reported solution ({model}) misses the curve systematically: the residuals stay on one side along stretches of it, by about {percent} % of the intensity where they exceed the noise, so the model leaves out something the curve shows: check the residuals before quoting its R and D.":
+        "报告的解（{model}）系统性地偏离曲线：残差沿曲线成段地偏在一侧，超出噪声处约为强度的 {percent} %，说明模型漏掉了曲线显示的某种结构：引用它的 R 和 D 之前请先查看残差。",
+    "χ²ᵣ = {chi2}: where the reported solution departs from the curve by more than the counting noise, it departs by about {percent} % of the intensity":
+        "χ²ᵣ = {chi2}：报告的解偏离曲线超过计数噪声之处，偏离约为强度的 {percent} %",
+    "deviations of {limit} % of the intensity or less are the precision of the data (binning, q resolution, the shape of the size distribution), not a poor fit; R and D are usable, and their ± treat these deviations as noise, so they may be too small":
+        "不超过强度 {limit} % 的偏离反映的是数据的精度（分箱、q 分辨率、尺寸分布的形状），不是拟合差；R 和 D 可以使用，但它们的 ± 把这些偏离当作噪声，可能偏小",
+    "Over the probable models, R of the population that accounts for most of the curve lies between {low} and {high} nm ({models} models, {percent} % of the weight).":
+        "在各个可能的模型中，贡献了曲线大部分强度的颗粒群的 R 介于 {low} 与 {high} nm 之间（{models} 个模型，占权重的 {percent} %）。",
     "Look at the fit over the curve (the Results tab, fit_curve.csv): Bragg rings of a powder or a calibrant, a cut off the Yoneda band or a second population give such a misfit. Refine a model you expect in Fitting.":
         "请对照曲线查看拟合（结果标签页、fit_curve.csv）：粉末或标样的布拉格环、偏离 Yoneda 带的切线或第二种颗粒群都会造成这样的失配。请在拟合中精修你预期的模型。",
     "{texture} — but the strongest measured |χ| ({chi}°) borders an unmeasured range, so the true maximum may lie inside it":

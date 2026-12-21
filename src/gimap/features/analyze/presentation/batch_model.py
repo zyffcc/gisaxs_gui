@@ -56,6 +56,7 @@ from ..application import (
     model_fit_frame,
     model_name,
     model_row,
+    model_table_lines,
     model_preview,
     failed_preview,
     other_records,
@@ -646,6 +647,7 @@ class BatchModelMixin:
                     "chi2: the reduced chi2 = sum((I - model)^2 / sigma^2) / (N - number of free values) over the "
                     "points Predict parameters fitted (it leaves out those below the network's q window), with the "
                     "curve's sigma; the number Fitting shows for the same solution")
+                comments.extend(model_table_lines(run.fit_table.rows))
             written.append(run.fit_table.write(writer, destination / names["fit"], comments))
             panels = _trend_panels(run.fit_table, choices.fit, run.window_setup)
             if panels and self.figures is not None:

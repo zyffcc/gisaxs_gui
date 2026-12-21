@@ -2694,9 +2694,14 @@ Fitting with its sizes as a log-normal by number of the same mean and spread by 
 number (median)*) and runs Refine at once. Fitting then gives R as the median by number, with the means by number and
 by intensity beside it; compare its χ²ᵣ with the solution's in **Results**, and **Undo** brings the solution back.
 
-A reported solution with χ²ᵣ above 10, the limit of Fitting's poor fits (section 6.5), misses the curve by far
-more than its noise. A point to check (**Fit**) then says that none of the compositions tried describes the cut
-and that its R and D are not measurements. The Bragg rings of a powder or a calibrant give such a misfit.
+The reported solution is judged as Fitting's **Results** judges a fit (section 6.5), on the points it fitted with
+their σ. With χ²ᵣ above 10 it misses the curve by far more than its noise; with residuals that stay on one side along
+stretches of the curve it misses it systematically. A point to check (**Fit**) then says so: with χ²ᵣ above 10 its R
+and D are not measurements; with a systematic misfit, check the residuals before quoting them. The saved figure's
+title reads *Poor fit · check residuals*. The Bragg rings of a powder or a
+calibrant give such a misfit. When the deviations the noise does not explain are 1 % of the intensity or less, they
+are the precision of the data, not a poor fit: the Decisions say so (fit caveat), R and D are usable, and their ± may
+be too small.
 
 At level 3, Predict parameters flags a sphere or random cylinder with q_z·R > 1.7 as `qzR_cov` (its interval may
 underestimate the uncertainty). When the network chose the composition, the radius then reads *not determined*:
@@ -2742,8 +2747,9 @@ The line of the Results step (*GISAXS — …*) names every radius of the report
 and, with several populations, the population's weight, in the order of the radii: *R 5.5 nm (upright
 cylinder, weight 0.028) / not determined (this fit 9.1 nm; sphere (S), weight 0.972, other fits of this model give
 6.51, 29.7 nm)*. A population with less than 1 % of the intensity, or one the solution does not use, is left out
-of the line (the Results card shows it as *negligible* or *not used*). The weight is the population's share of the
-scattered intensity; a population with a small weight can still have a well-determined radius. A radius begins with
+of the line (the Results card shows it as *negligible* or *not used*). The weight is the population's normalised
+amplitude; the Results card gives instead each population's share of the intensity over the fitted points, the part
+of the curve it accounts for. A population with a small weight can still have a well-determined radius. A radius begins with
 *not determined*, the value of the fit after it, when its 68 % interval spans most of its range, whose interval is not calibrated at this q_z·R (with the shape given, the radius
 reads *within about 23 %*, or its wider 68 % interval, instead), that the model does not
 describe at this q_z·R, or that ended at a bound of its search range; *other fits of this
@@ -2756,7 +2762,10 @@ R as tentative* (with more such models, their number).
 
 **Save Fitted Curve…** (q in Å⁻¹, I, σ and the fit the run reports), **Save Fit Table…** (every solution with its
 probability, parameters in nm, the 68 % intervals of R, h and D, χ²ᵣ and the number of fitted points, the values at
-a bound in `at_bounds` and the reported one in `chosen`) and **Save Plot…** save the results. **Refine in Fitting**
+a bound in `at_bounds` and the reported one in `chosen`) and **Save Plot…** save the results; **Save Plot…** draws
+the solution selected in the table as Fitting's **Save Plot…** does: the fitted points with their σ, the points not
+fitted in grey, the fit, the residuals (I − fit)/σ under it and, in the title, the state of the fit (*Most probable
+of 2 models*, *Poor fit · check residuals*), as PNG, TIFF, SVG or PDF. **Refine in Fitting**
 opens the prepared curve (the halves chosen) in Fitting.
 
 As for GIWAXS, the report's *Decisions* (**Show the Full Text**) say what the numbers are. q is kinematic. Near
@@ -2813,7 +2822,11 @@ assumed, is in the tooltip) and points to the length scale 2π/q\* above, which 
 is at its upper bound is not determined either (the curve shows no neighbour order). *(S)* after a shape means a
 structure factor: the distance D between neighbours is fitted with the particles; the model row is then marked ! (*tentative: the size of a population is not
 determined*): the composition describes the curve, and the model to refine in Fitting is yours to choose. A
-population with less than 1 % of the intensity is shown as *negligible*, without R or D. An
+population with less than 1 % of the intensity is shown as *negligible*, without R or D. When the probable models
+place the radius of the population that accounts for most of the curve differently, by more than its 68 % interval
+and 2 %, its R row adds the range (*7.2 nm · sphere · 6.8–8.4 nm over the probable models*; its D row likewise for D) and the
+point to check on the model gives the range of R with the number of models and their weight: the size then depends on the particle shape
+assumed, and giving the shape (**Particle shape**) settles it. An
 upright cylinder with q_z·R above 2 may stand for spheres of a similar radius: its R row says so and keeps the value,
 and the model row is marked ! (*tentative: spheres of a similar radius may describe this cut as well*). When
 several models or values fit, the χ²ᵣ row says so; an αi kept against a frame estimate more than 3σ away is marked
@@ -3433,7 +3446,11 @@ scan, without `_m01`.
   one sphere, random cylinder or vertical cylinder with a paracrystal; a cut of more than 1000 points is merged
   first). Every frame is predicted from its own data, without start values. The two halves are never fitted
   together. One row per frame, the most probable solution: `halves`, `points`, model, `chi2` (χ²ᵣ, as in section
-  5.5), `probability` and the parameters in nm. From some seconds to a few minutes per frame, depending on the number of points and the computer. The halves
+  5.5), `probability`, `fit` (*ok*, *poor fit*, *systematic misfit*, *precise data* or *not converged*, as Fitting's
+  Results would say it), and for each population its `weight` (normalised amplitude), `share` (its part of the fitted curve) and
+  the parameters in nm, R, h and D with their 68 % interval (`low68`, `high68`). When the most probable composition
+  is not the same in every frame, a line at the top of the table says how often each was chosen: compare a size only
+  between frames of one composition, or choose the **Model**. From some seconds to a few minutes per frame, depending on the number of points and the computer. The halves
   preselected are those of the Cuts step when it shows the mean or one half, otherwise those of the last batch.
   A frame without counts, or without points on the chosen half (*No points on the q > 0 half*), is not fitted
   and its reason is listed. The curves for Fitting still hold both halves with signed qy and name the choice.

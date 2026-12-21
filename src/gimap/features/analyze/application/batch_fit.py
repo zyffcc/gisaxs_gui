@@ -234,6 +234,28 @@ def model_name(row: dict) -> str:
     return str(row.get("composition") or row.get("combination") or "")
 
 
+def component_intervals(solution):
+    """The reported 68% intervals of Predict, keyed by their columns in the batch parameter table."""
+    intervals = {}
+    posterior = solution.get("posterior") or {}
+    for index, component in enumerate(solution.get("components") or (), 1):
+        prefix = f"c{index} {component.get('type', '')}"
+        for key in component.get("params") or {}:
+            source = "sigma_nn" if key == "sigma_D" else key
+            values = posterior.get(f"{source}_{index}") or ()
+            if len(values) < 4 or values[2] is None or values[3] is None:
+                continue
+            low, high = values[2:4]
+            if math.isfinite(low) and math.isfinite(high) and low <= high:
+                scale = 1 / math.sqrt(2 * math.pi) if key == "sigma_D" else 1
+                intervals[f"{prefix} {key}"] = (low * scale, high * scale)
+    return intervals
+
+
+MISFIT_WORDS = {"": "ok", "poor": "poor fit", "systematic": "systematic misfit", "precise": "precise data"}
+"""The column ``fit`` of the model table: what Fitting's Results would say of the solution (``misfit`` of its row)."""
+
+
 def model_row(label: str, rows: Sequence[dict], *, error: str = "", halves: str = "mean") -> dict[str, Any]:
     """One row of the model table: the halves and the number of points the frame was fitted on, then the most
     probable solution (model, χ²ᵣ as ``chi2``, log RMSE, its probability, parameters in nm); without a solution
@@ -250,16 +272,45 @@ def model_row(label: str, rows: Sequence[dict], *, error: str = "", halves: str 
     for key in ("probability", "bic_weight"):
         if best.get(key) is not None:
             row[key] = float(best[key])
+    if not best.get("converged", True):
+        row["fit"] = "not converged"
+    elif best.get("misfit") is not None:
+        row["fit"] = MISFIT_WORDS.get(str(best["misfit"]), str(best["misfit"]))
+    intervals = component_intervals(best)
     for index, component in enumerate(best.get("components") or (), start=1):
         prefix = f"c{index} {component.get('type', '')}"
         row[f"{prefix} weight"] = float(component.get("weight", math.nan))
+        if component.get("intensity_share") is not None:
+            row[f"{prefix} share"] = float(component["intensity_share"])
         for key, value in (component.get("params") or {}).items():
             try:
                 row[f"{prefix} {key}"] = float(value)
             except (TypeError, ValueError):
                 continue
+            if key in ("R", "h", "D") and f"{prefix} {key}" in intervals:
+                row[f"{prefix} {key} low68"], row[f"{prefix} {key} high68"] = intervals[f"{prefix} {key}"]
     row["note"] = "; ".join(str(item) for item in best.get("warnings") or ())
     return row
+
+
+def model_table_lines(rows: Sequence[dict]) -> list[str]:
+    """The ``#`` lines that say what the columns of the model table hold beyond the parameters, and — when the most
+    probable composition is not the same in every frame — how often each was chosen: a size is then comparable only
+    between frames of one composition."""
+    lines = ["fit: what Fitting's Results would say of the solution (ok, poor fit, systematic misfit, precise data, "
+             "not converged; blank: the curve's sigma was estimated); c<n> <type> share: the population's mean "
+             "share of the model's intensity over the fitted points; weight: its normalised amplitude; <value> "
+             "low68, high68: the 68 % interval of Predict parameters (nm)"]
+    counts: dict[str, int] = {}
+    for row in rows:
+        if row.get("model"):
+            counts[str(row["model"])] = counts.get(str(row["model"]), 0) + 1
+    if len(counts) > 1:
+        chosen = ", ".join(f"{name} ({count} frame{'' if count == 1 else 's'})"
+                           for name, count in sorted(counts.items(), key=lambda item: -item[1]))
+        lines.append(f"the most probable composition differs between frames: {chosen}; compare a size only between "
+                     "frames of one composition, or choose the model of the batch fit")
+    return lines
 
 
 def model_fit_frame(label: str, rows: Sequence[dict], *, error: str = "", halves: str = "mean") -> dict[str, Any]:
@@ -471,5 +522,6 @@ __all__ = [
     "START_FIRST",
     "START_FRESH",
     "START_PREVIOUS", "STARTS", "fit_model", "fit_model_curve", "fit_peak_inputs", "fit_peaks", "model_fit_curve",
-    "model_fit_frame", "model_fit_record", "model_name", "model_row", "peak_inputs", "peak_row", "peak_targets",
+    "MISFIT_WORDS", "component_intervals", "model_fit_frame", "model_fit_record", "model_name", "model_row",
+    "model_table_lines", "peak_inputs", "peak_row", "peak_targets",
 ]

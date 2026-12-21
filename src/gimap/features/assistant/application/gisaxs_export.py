@@ -110,7 +110,8 @@ def fit_solutions_csv(fit: dict, provenance: str = "") -> str:
         "chi2 (the reduced chi^2 = sum((I - model)^2 / sigma^2) / (N - number of free values) over the fitted "
         "points, with the curve's sigma), "
         + ("bic_weight (normalised BIC weight)" if by_bic else "probability (relative to the compositions tried)")
-        + ", log_rmse, amplitude and weight have no unit; "
+        + ", log_rmse, amplitude, weight (the normalised amplitude) and intensity_share (the population's mean share "
+        "of the model's intensity over the fitted points) have no unit; "
         + (("R_low68 ... D_high68: the 68 % least-squares interval in nm; " if by_bic else
             "R_low68 ... D_high68: the reported 68 % interval in nm; ") if ranges else "")
         + "at_bounds: values that ended on a bound of their range (not determined by the curve); chosen: the solution "

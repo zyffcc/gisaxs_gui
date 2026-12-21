@@ -17,6 +17,7 @@ with a value of a population at a bound of its range, or with a sphere too large
 
 from __future__ import annotations
 
+import math
 from typing import Optional
 
 from src.gimap.shared import fit_names
@@ -31,6 +32,7 @@ from .gisaxs_choice import (
     LINEAR_TERMS,
     ORDERED_NO_FIT,
     POOR_CHI2,
+    PRECISE_SHARE,
     QZ_R_HINT,
     bounds_text,
     chance,
@@ -42,6 +44,8 @@ from .gisaxs_choice import (
     interval,
     model_probability,
     open_radii,
+    misfit,
+    model_spread,
     poor_fit,
     rivals,
     sizes,
@@ -93,6 +97,21 @@ POOR_FIT = (
     "its points, so none of the compositions Predict parameters tried describes this cut, and its R and D are not "
     "measurements."
 )
+SYSTEMATIC_MISFIT = (
+    "The reported solution ({model}) misses the curve systematically: the residuals stay on one side along stretches "
+    "of it, so the model leaves out something the curve shows: check the residuals before quoting its R and D."
+)
+SYSTEMATIC_SIZE = (
+    "The reported solution ({model}) misses the curve systematically: the residuals stay on one side along stretches "
+    "of it, by about {percent} % of the intensity where they exceed the noise, so the model leaves out something the "
+    "curve shows: check the residuals before quoting its R and D."
+)
+"""A converged reported solution whose residuals Fitting calls systematic (``gisaxs_choice.misfit``)."""
+PRECISE_FIT = ("χ²ᵣ = {chi2}: where the reported solution departs from the curve by more than the counting noise, it "
+               "departs by about {percent} % of the intensity")
+PRECISE_WHY = ("deviations of {limit} % of the intensity or less are the precision of the data (binning, q resolution, "
+               "the shape of the size distribution), not a poor fit; R and D are usable, and their ± treat these "
+               "deviations as noise, so they may be too small")
 POOR_FIT_HINT = (
     "Look at the fit over the curve (the Results tab, fit_curve.csv): Bragg rings of a powder or a calibrant, a cut "
     "off the Yoneda band or a second population give such a misfit. Refine a model you expect in Fitting."
@@ -101,6 +120,9 @@ POOR_FIT_HINT = (
 PROBABLE = "The curve alone does not decide the model. Model probabilities: {models}."
 BIC_DECISION = "Predict parameters on {curve} compared the solutions by BIC weight after evidence sampling failed."
 BIC_RIVALS = "The curve alone does not decide the model. Model BIC weights: {models}."
+MODEL_SPREAD = ("Over the probable models, R of the population that accounts for most of the curve lies between {low} "
+                "and {high} nm ({models} models, {percent} % of the weight).")
+"""``gisaxs_choice.model_spread``: how much the size depends on the model, said with the competing models."""
 SUBSTRATE_GIVEN = "as given (Results: Substrate, or --substrate)"
 SUBSTRATE_IN_NOTES = "from the notes"
 SUBSTRATE_IN_FILE = "from the file's header"
@@ -448,9 +470,19 @@ class GisaxsProcedureMixin:
                     self._attention("fit", note, ask, SHAPE_HINT)
                 else:
                     self._attention("fit", note, None, "")
-        if poor_fit(best):  # converged, but far from the curve: Fitting's poor-fit limit
+        verdict = misfit(best)  # converged, but not describing the curve: as Fitting's Results says it
+        percent = best.get("misfit_percent")
+        percent = percent if isinstance(percent, (int, float)) and math.isfinite(percent) and percent > 0 else None
+        if verdict == "poor":
             self._attention("fit", POOR_FIT.format(model=best["model"], chi2=gisaxs_chi2(best["chi2"]), limit=f"{POOR_CHI2:g}"),
                             None, POOR_FIT_HINT)
+        elif verdict == "systematic":
+            said = (SYSTEMATIC_SIZE.format(model=best["model"], percent=f"{percent:.2g}") if percent
+                    else SYSTEMATIC_MISFIT.format(model=best["model"]))
+            self._attention("fit", said, None, POOR_FIT_HINT)
+        elif verdict == "precise" and percent:
+            self._decide("fit caveat", PRECISE_FIT.format(chi2=gisaxs_chi2(best["chi2"]), percent=f"{percent:.2g}"),
+                         PRECISE_WHY.format(limit=f"{100 * PRECISE_SHARE:g}"))
 
     def _model_question(self, probable: list[dict], solutions: list[dict], shape: Optional[str] = None) -> None:
         """Name the competing compositions and keep the spacing comparison tied to their representative fits."""
@@ -466,7 +498,12 @@ class GisaxsProcedureMixin:
                      + " (2π/q* is a length scale, not necessarily the particle spacing). ")
         listed = ", ".join(f"{item['model']} ({weight_text(model_probability(item))})" for item in probable)
         template = BIC_RIVALS if fit_names.weight_key(probable[0]) == "bic_weight" else PROBABLE
-        self._attention("model", template.format(models=listed), None if shape else SHAPE_OPTION,
+        said = template.format(models=listed)
+        spread = model_spread(solutions, probable[0])
+        if spread:
+            said += " " + MODEL_SPREAD.format(low=f"{spread['low']:.3g}", high=f"{spread['high']:.3g}",
+                                              models=spread["models"], percent=f"{100 * spread['weight']:.0f}")
+        self._attention("model", said, None if shape else SHAPE_OPTION,
                         hint + (PARACRYSTAL_HINT if shape else SHAPE_HINT))
 
     def _gisaxs_report(self) -> Optional[dict]:
@@ -490,5 +527,6 @@ class GisaxsProcedureMixin:
         }
 
 
-__all__ = ["AT_BOUND", "AT_ZERO", "GisaxsProcedureMixin", "POOR_FIT", "POOR_FIT_HINT", "PROBABLE", "TWO_BANDS_CUT",
-           "TWO_BANDS_WHY", "YONEDA_CUT", "YONEDA_WHY"]
+__all__ = ["AT_BOUND", "AT_ZERO", "GisaxsProcedureMixin", "MODEL_SPREAD", "POOR_FIT", "POOR_FIT_HINT",
+    "PRECISE_FIT", "PRECISE_WHY", "SYSTEMATIC_MISFIT", "SYSTEMATIC_SIZE", "PROBABLE", "TWO_BANDS_CUT",
+    "TWO_BANDS_WHY", "YONEDA_CUT", "YONEDA_WHY"]

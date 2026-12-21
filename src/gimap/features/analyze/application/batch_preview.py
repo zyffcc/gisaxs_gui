@@ -7,14 +7,13 @@ No detector frames or discarded candidate solutions are retained.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
 
-from .batch_fit import model_name
+from .batch_fit import component_intervals, model_name
 
 
 @dataclass(frozen=True)
@@ -46,24 +45,6 @@ def _array(values) -> np.ndarray:
 def outcome_ref(outcome) -> tuple[Path, int]:
     """The frame of a batch outcome: its source file and frame index."""
     return Path(outcome.metadata.get("source_file") or outcome.label), int(outcome.metadata.get("frame_index") or 0)
-
-
-def component_intervals(solution):
-    """The reported 68% intervals of Predict, keyed by their columns in the batch parameter table."""
-    intervals = {}
-    posterior = solution.get("posterior") or {}
-    for index, component in enumerate(solution.get("components") or (), 1):
-        prefix = f"c{index} {component.get('type', '')}"
-        for key in component.get("params") or {}:
-            source = "sigma_nn" if key == "sigma_D" else key
-            values = posterior.get(f"{source}_{index}") or ()
-            if len(values) < 4 or values[2] is None or values[3] is None:
-                continue
-            low, high = values[2:4]
-            if math.isfinite(low) and math.isfinite(high) and low <= high:
-                scale = 1 / math.sqrt(2 * math.pi) if key == "sigma_D" else 1
-                intervals[f"{prefix} {key}"] = (low * scale, high * scale)
-    return intervals
 
 
 def model_preview(outcome, rows, values: dict, *, error: str = "") -> FrameFitPreview:

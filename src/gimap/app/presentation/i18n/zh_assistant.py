@@ -369,6 +369,9 @@ ASSISTANT_ZH = {
     "along the normal are the orders of one layer spacing.":
         "物相 ▸ 相排序…会把一个文件夹里的 CIF 文件与未解释的峰比对排序；沿法向位于 q、2q、3q 的峰是同一层间距的各级衍射。",
     " ({percent} % of the χ range measured)": "（测到 χ 范围的 {percent} %）",
+    "The selected solution as a figure: the fitted points with σ, the fit, the residuals under it and the state of the "
+    "fit in the title (PNG, TIFF, SVG or PDF).":
+        "把所选的解存为图：拟合的点及其 σ、拟合曲线、下方的残差，标题写明拟合的状态（PNG、TIFF、SVG 或 PDF）。",
 }
 
 __all__ = ["ASSISTANT_ZH"]

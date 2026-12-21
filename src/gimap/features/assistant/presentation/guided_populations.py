@@ -29,7 +29,7 @@ from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 
 from ..application.gisaxs_choice import (AT_LOWER, AT_UPPER, NEGLIGIBLE_SHARE, component_estimate, component_number,
-                                         interval, rivals)
+                                         intensity_share, interval, rivals)
 from .guided_words import words
 
 FAMILY_NAMES = {"sphere": "sphere", "vertical_cylinder": "upright cylinder", "cylinder": "random cylinder",
@@ -165,10 +165,8 @@ def population_facts(solution: dict, undecided: dict | None = None, error: float
         if competing:
             alike = {f"{value:.2g}": format_number(value, digits=3) for value in reversed(competing)}  # one per mode
             shown = ("、" if zh else ", ").join(sorted(alike.values(), key=float))
-        try:
-            share = float(components[index].get("weight"))
-        except (TypeError, ValueError):
-            share = None
+        share = intensity_share(components[index])  # of the intensity over the fitted points
+        share = share if math.isfinite(share) else None
         within = error if error and "qzR_cov" in kinds else None
         radius, span = component_number(solution, "R", index), ""  # its decimal place from the 68 % interval …
         if within:  # … which is too narrow here: two digits, as the stated error allows

@@ -12,8 +12,8 @@ range (``at_bounds`` of a solution, e.g. D at its upper bound) is not determined
 
 The linear terms — the particle amplitudes, the Background and the beam tail's amplitude Tail A — cannot go below 0 and
 are not in ``at_bounds``: one that ends at 0 is held there by that limit, which the report says for the reported
-solution (``zero_terms``). A converged reported solution with χ²ᵣ above ``POOR_CHI2`` misses the curve by far more
-than its σ (``poor_fit``). A sphere or random cylinder fitted at q_z = 0 whose q_z·R at the cut is above
+solution (``zero_terms``). A converged reported solution misses the curve when Fitting's Results would say so of it
+(``misfit``, ``poor_fit``). A sphere or random cylinder fitted at q_z = 0 whose q_z·R at the cut is above
 ``QZ_R_LIMIT`` has a biased radius (``interface_caveat``, from the flag ``qzR``).
 """
 
@@ -64,6 +64,9 @@ POOR_CHI2 = 10.0
 """A converged reported solution whose χ²ᵣ is above this is a poor fit: it misses the curve by far more than the σ
 of its points. The limit is Fitting's (``fitting/application/series_fit.POOR_CHI2``, for the same χ²ᵣ); features
 import nothing of each other, so a test keeps the two equal."""
+PRECISE_SHARE = 0.01
+"""Deviations the noise does not explain of no more than this share of the intensity are the precision of the data,
+not a misfit: Fitting's ``fit_quality.SYSTEMATIC_RELATIVE`` (a test keeps the two equal)."""
 QZ_R_LIMIT = 1.7
 """q_z·R of the cut above which the form factor at q_z = 0 biases a sphere's radius: Fitting's ``refine.QZR_LIMIT``,
 the limit of its flag ``qzR`` (features import nothing of each other, so a test keeps the two equal)."""
@@ -136,12 +139,25 @@ def rivals(solutions: list[dict], reported: Optional[dict] = None) -> list[dict]
     return list(representatives.values())
 
 
-def poor_fit(solution: Optional[dict]) -> bool:
-    """A converged solution with χ²ᵣ above ``POOR_CHI2`` (a fit that did not converge is said as such)."""
+def misfit(solution: Optional[dict]) -> str:
+    """What Fitting's Results would say of a converged solution, on the points it fitted with the σ of the cut (the
+    row's ``misfit``, ``fitting/application/fit_quality.solution_verdict``): "poor" (χ²ᵣ above ``POOR_CHI2``),
+    "systematic" (residuals on one side along stretches of the curve), "precise" (beyond the noise, but by no more
+    than ``PRECISE_SHARE`` of the intensity: the data's precision) or "". A solution saved without it: "poor" when its
+    χ²ᵣ is above ``POOR_CHI2``. A fit that did not converge is said as such: ""."""
     if not solution or not solution.get("converged", True):
-        return False
+        return ""
+    word = solution.get("misfit")
+    if word is not None:
+        return str(word)
     chi2 = _chi2(solution)
-    return math.isfinite(chi2) and chi2 > POOR_CHI2
+    return "poor" if math.isfinite(chi2) and chi2 > POOR_CHI2 else ""
+
+
+def poor_fit(solution: Optional[dict]) -> bool:
+    """A converged solution that misses the curve (``misfit``: "poor" or "systematic"), as Fitting's figure calls it a
+    poor fit."""
+    return misfit(solution) in ("poor", "systematic")
 
 
 def zero_terms(solution: Optional[dict]) -> list[str]:
@@ -291,13 +307,100 @@ def open_radii(solution: dict, fit: Optional[dict]) -> list[str]:
     return list(dict.fromkeys(names))
 
 
+def intensity_share(component: dict) -> float:
+    """A population's share of its solution's intensity: the mean over the fitted points of I_p/I that Fitting records
+    (``intensity_share``); a record without it, the normalised amplitude ``weight``; NaN when neither is known."""
+    value = component.get("intensity_share")
+    return _finite(component.get("weight") if value is None else value)
+
+
+SPREAD_WEIGHT = 0.05
+"""A solution with at least this probability (or BIC weight) is one of the probable models over which
+``model_spread`` compares the main population's values."""
+SPREAD_RELATIVE = 0.02
+"""``model_spread`` reports a spread only when it exceeds this share of the reported value and the half-width of its
+68 % interval: below that, the models agree within what the fit can tell."""
+
+
+def main_population(solution: Optional[dict]) -> Optional[int]:
+    """The index (from 0) of the population with the largest ``intensity_share`` of a solution: the one that accounts
+    for most of the fitted curve; None without populations."""
+    components = (solution or {}).get("components") or ()
+    candidates = [(intensity_share(component), index) for index, component in enumerate(components)
+                  if component.get("R") is not None]
+    known = [item for item in candidates if math.isfinite(item[0])]
+    return max(known)[1] if known else (candidates[0][1] if candidates else None)
+
+
+def model_spread(solutions: list[dict], reported: Optional[dict] = None, key: str = "R") -> Optional[dict]:
+    """How far the main population's ``key`` (nm) moves with the choice of model: one value per model of weight at
+    least ``SPREAD_WEIGHT`` — the reported solution for its own model, for another its most probable solution that is
+    not a poor fit (poor fits count only when all solutions are poor) — with that value off its bounds. Given when the
+    reported solution's value is among them, they come from two or more models, and their range exceeds both
+    ``SPREAD_RELATIVE`` of the reported value and the half-width of its 68 % interval: ``{"low", "high", "models",
+    "weight"}`` (weight: the summed weight of those models), else None. Modes of one model are not compared here
+    (``undecided_values``)."""
+    reported = reported or (solutions[0] if solutions else None)
+    if reported is None or main_population(reported) is None or not reported.get("converged", True):
+        return None
+    groups: dict = {}
+    for row in [reported, *(row for row in solutions if row is not reported)]:
+        groups.setdefault(row.get("model"), []).append(row)
+    all_poor = all(poor_fit(row) for row in [reported, *solutions])
+    picks = []
+    for model, rows in groups.items():
+        if model == reported.get("model"):
+            chosen_row = reported
+        else:
+            usable = [row for row in rows if row.get("converged", True) and (all_poor or not poor_fit(row))]
+            if not usable or not _model_weight(rows) >= SPREAD_WEIGHT:
+                continue
+            chosen_row = max(usable, key=lambda row: probability(row) if math.isfinite(probability(row)) else -1.0)
+        value = _off_bounds(chosen_row, key)
+        if chosen_row is reported and (not math.isfinite(value) or (poor_fit(reported) and not all_poor)):
+            return None  # the reported value itself is not one to compare
+        if math.isfinite(value):
+            picks.append((value, _model_weight(rows)))
+    if len(picks) < 2:
+        return None
+    index = main_population(reported)
+    best = _off_bounds(reported, key)
+    low, high = min(value for value, _weight in picks), max(value for value, _weight in picks)
+    bounds = interval(reported, key, index)
+    half = (bounds[1] - bounds[0]) / 2 if bounds else 0.0
+    if high - low <= max(half, SPREAD_RELATIVE * best):
+        return None
+    weights = [weight for _value, weight in picks if math.isfinite(weight)]
+    return {"low": low, "high": high, "models": len(picks), "weight": sum(weights)}
+
+
+def _model_weight(rows: list[dict]) -> float:
+    """The weight of a model from its solutions: the composition's recorded weight, else the sum of theirs."""
+    recorded = [model_probability(row) for row in rows if (row.get("diagnostics") or {}).get(
+        "composition_" + fit_names.weight_key(row)) is not None]
+    if recorded:
+        return max(recorded)
+    own = [probability(row) for row in rows if math.isfinite(probability(row))]
+    return sum(own) if own else math.nan
+
+
+def _off_bounds(solution: dict, key: str) -> float:
+    """The main population's ``key`` of a solution, NaN when it is at a bound of its range or not known."""
+    number = main_population(solution)
+    if number is None or any(item.get("parameter") == key and item.get("component") == number
+                             for item in solution.get("at_bounds") or ()):  # (``component``: from 0, as here)
+        return math.nan
+    return _finite(component_estimate(solution, key, number))
+
+
 def negligible(solution: dict, index: int) -> bool:
-    """Whether population ``index`` (from 0) has less than ``NEGLIGIBLE_SHARE`` of the solution's intensity (a solution
-    of one population, or without shares — none, or all 0 as the record keeps missing ones — has none)."""
+    """Whether population ``index`` (from 0) has less than ``NEGLIGIBLE_SHARE`` of the solution's intensity
+    (``intensity_share``; a solution of one population, or without shares — none, or all 0 as the record keeps missing
+    ones — has none)."""
     components = solution.get("components") or ()
     if len(components) < 2 or index >= len(components):
         return False
-    shares = [_finite(component.get("weight")) for component in components]
+    shares = [intensity_share(component) for component in components]
     if not any(share > 0 for share in shares):
         return False
     return shares[index] < NEGLIGIBLE_SHARE
@@ -436,12 +539,10 @@ def interface_caveat(solution: Optional[dict], cut: Optional[dict]) -> str:
                        names=", ".join(names), limit=f"{QZ_R_LIMIT:g}")
 
 
-__all__ = [
-    "ASK_PROBABILITY", "AT_LOWER", "AT_UPPER", "BOUND_NAMES", "INTERVAL_KEYS", "LENGTH_SCALE", "LINEAR_TERMS",
-    "GIVEN_SHAPE_RADIUS_ERROR", "NEGLIGIBLE_SHARE", "ORDERED_NO_FIT", "POOR_CHI2", "negligible", "open_radii",
-    "radius_error",
-    "SAME_MODEL_DELTA_BIC", "SAME_MODEL_POOR_BIC", "SAME_MODEL_RATIO", "undecided_values",
-    "QZ_R", "QZ_R_HINT", "QZ_R_LIMIT", "bound_phrases", "bounds_text", "chance", "chosen", "compare_same_model",
-    "composition_modes", "interface_caveat", "interval", "model_probability", "poor_fit", "probability", "rivals",
-    "sizes", "weight_text", "zero_terms",
-]
+__all__ = ["ASK_PROBABILITY", "AT_LOWER", "AT_UPPER", "BOUND_NAMES", "INTERVAL_KEYS", "LENGTH_SCALE",
+    "LINEAR_TERMS", "GIVEN_SHAPE_RADIUS_ERROR", "NEGLIGIBLE_SHARE", "ORDERED_NO_FIT", "POOR_CHI2", "PRECISE_SHARE",
+    "SPREAD_RELATIVE", "SPREAD_WEIGHT", "negligible", "open_radii", "radius_error", "SAME_MODEL_DELTA_BIC",
+    "SAME_MODEL_POOR_BIC", "SAME_MODEL_RATIO", "undecided_values", "QZ_R", "QZ_R_HINT", "QZ_R_LIMIT",
+    "bound_phrases", "bounds_text", "chance", "chosen", "compare_same_model", "composition_modes",
+    "interface_caveat", "intensity_share", "interval", "main_population", "misfit", "model_spread",
+    "model_probability", "poor_fit", "probability", "rivals", "sizes", "weight_text", "zero_terms"]

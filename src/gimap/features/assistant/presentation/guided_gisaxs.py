@@ -110,6 +110,9 @@ def report_warning(report: dict) -> str:
     return ""
 
 
+SAVE_PLOT_TIP = ("The selected solution as a figure: the fitted points with σ, the fit, the residuals under it and "
+                 "the state of the fit in the title (PNG, TIFF, SVG or PDF).")
+
 def model_name(model: str) -> str:
     return str(model or "").replace("_", " ")
 
@@ -327,7 +330,7 @@ class GisaxsResults(QWidget):
         save_plot = QToolButton(self.fit_plot)
         save_plot.setObjectName("guidedSaveFitPlot")
         save_plot.setText(tr("Save Plot…"))
-        save_plot.setToolTip(tr("The plot as shown: PNG (image) or SVG (vector)."))
+        save_plot.setToolTip(tr(SAVE_PLOT_TIP))
         save_plot.clicked.connect(lambda: self.save_plot())
         self.fit_plot.header_layout.insertWidget(1, save_plot)
         layout.addWidget(self.fit_plot)
@@ -427,7 +430,7 @@ class GisaxsResults(QWidget):
         if index < len(fitted):
             model = fit_on(q[order], fitted[index])
             curves.append((f"fit {index + 1}: {model_name(self.fit['solutions'][index]['model'])}", q[order], model))
-        self.fit_plot.set_curves(curves)
+        self.fit_plot.set_curves(curves, markers=[True] + [False] * (len(curves) - 1))  # (measured: points)
         if self.solution_details is not None:
             self.solution_details.show_solution(self.fit, index)
 
@@ -466,16 +469,19 @@ class GisaxsResults(QWidget):
         return self._written(path, write)
 
     def save_plot(self, path: Optional[str] = None) -> Optional[str]:
-        """The fit plot as shown, PNG, TIFF, SVG or PDF by the file suffix (one column wide)."""
+        """The solution selected in the table as a publication figure (``gisaxs_fit_figure``: the fitted points with
+        σ, the residuals under them, the state of the fit in the title), PNG, TIFF, SVG or PDF by the file suffix."""
         if self.fit_plot is None:
             return None
-        from src.gimap.app.presentation.components.plot_export import PLOT_FILE_FILTER, export_plot
+        from src.gimap.shared.figures import FIGURE_FILE_FILTER
 
-        path = self._path(path, "Save Fit Plot", "gisaxs_fit.png", PLOT_FILE_FILTER)
+        from .gisaxs_fit_figure import write_fit_figure
+
+        path = self._path(path, "Save Fit Plot", "gisaxs_fit.png", FIGURE_FILE_FILTER)
         if not path:
             return None
-        plot = self.fit_plot  # on the light plot palette in either theme, as Compare and Fitting save theirs
-        return self._written(path, lambda: export_plot(plot, path))
+        index = max(0, self.fit_table.currentRow()) if self.fit_table is not None else None
+        return self._written(path, lambda: write_fit_figure(self.fit, index, path) is not None)
 
     def dispose(self) -> None:
         if self.fit_plot is not None:

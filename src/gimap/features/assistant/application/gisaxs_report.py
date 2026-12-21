@@ -11,7 +11,8 @@ from src.gimap.shared.numbers import format_number
 
 from .report_numbers import gisaxs_chi2
 from .gisaxs_choice import (
-    ASK_PROBABILITY, LENGTH_SCALE, ORDERED_NO_FIT, POOR_CHI2, SAME_MODEL_DELTA_BIC, SAME_MODEL_POOR_BIC, SAME_MODEL_RATIO,
+    ASK_PROBABILITY, LENGTH_SCALE, ORDERED_NO_FIT, POOR_CHI2, PRECISE_SHARE, SAME_MODEL_DELTA_BIC, SAME_MODEL_POOR_BIC,
+    SAME_MODEL_RATIO, SPREAD_RELATIVE, SPREAD_WEIGHT,
     bounds_text, chance, chosen, component_estimate, component_number, composition_modes, model_probability,
     probability, sizes,
     undecided_values, weight_text,
@@ -243,7 +244,11 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
             "upright cylinders with size dispersity, \"(S)\" with a paracrystal distance D — and their values; each "
             f"solution is refined by least squares. {comparison} The run reports the highest-weight solution (chosen), "
             f"with its refined sizes and their 68 % intervals in the Decisions. Another model with weight "
-            f"at least {ASK_PROBABILITY:g} prompts a model choice. For another solution of the reported model that "
+            f"at least {ASK_PROBABILITY:g} prompts a model choice; with it the run gives the range of R of the "
+            "population that accounts for most of the curve (the largest mean share of the model's intensity over the "
+            f"fitted points) over the solutions of weight at least {SPREAD_WEIGHT:g} whose R is off its bounds, poor "
+            f"fits left out, when it exceeds both {100 * SPREAD_RELATIVE:g} % of the reported R and the half-width of "
+            "its 68 % interval. For another solution of the reported model that "
             f"the curve does not strongly reject (BIC at its optimum at most {SAME_MODEL_DELTA_BIC:g} above the "
             f"reported solution's, or weight at least e^−{SAME_MODEL_DELTA_BIC / 2:g} ≈ {SAME_MODEL_RATIO:.2f} of its "
             f"weight and BIC at most {SAME_MODEL_POOR_BIC:g} above), the run checks whether each solution's R, h and "
@@ -251,8 +256,11 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
             f"{fit_names.CHI2_DEFINITION}; it is the number Fitting shows for the same solution. A "
             "non-linear value at a bound of its range (the note column) is not determined by the curve. The "
             "particle amplitudes (Scale), the Background and the beam tail's amplitude Tail A cannot go below 0; one "
-            f"at 0 is named in the Decisions (fit caveat). A reported solution with χ²ᵣ above {POOR_CHI2:g} is a "
-            "poor fit (Needs attention). Refine the model you expect in Fitting.",
+            "at 0 is named in the Decisions (fit caveat). The reported solution is judged as Fitting's Results judges "
+            f"a fit, on the points it fitted with their σ: with χ²ᵣ above {POOR_CHI2:g}, or with residuals that stay "
+            "on one side along stretches of the curve, it misses the curve (Needs attention), unless the deviations "
+            f"the noise does not explain are {100 * PRECISE_SHARE:g} % of the intensity or less: the precision of the "
+            "data, said in the Decisions (fit caveat). Refine the model you expect in Fitting.",
             "",
             "Names and units: R, h, D in nm; σR/R, σh/h, σnn/D relative; Tail w and σ_q in nm⁻¹. With several "
             "populations a value carries its population's number, R (1), D (1), R (2): the populations as the "

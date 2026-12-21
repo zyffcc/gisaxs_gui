@@ -213,8 +213,10 @@ def test_the_fit_reports_the_most_probable_and_asks_for_the_model_when_another_i
         "R 6.10 [5.92, 6.28] nm, D 398 [358, 438] nm (refined value [68 % posterior interval])")
     assert any(item["what"] == "fit caveat" and "no interparticle correlation" in item["decision"] for item in report["decisions"])
     model = next(item for item in report["needs_attention"] if item["item"] == "model")
-    assert model["why"] == (
-        "The curve alone does not decide the model. Model probabilities: random_cylinder (0.62), sphere (0.38).")
+    assert model["why"] == (  # (and how far R moves between the two)
+        "The curve alone does not decide the model. Model probabilities: random_cylinder (0.62), sphere (0.38). Over "
+        "the probable models, R of the population that accounts for most of the curve lies between 6.1 and 9.4 nm "
+        "(2 models, 100 % of the weight).")
     assert "sphere" in model["hint"] and "53.4" in model["hint"]  # the solution that agrees with the spacing
     compact = compact_report(report)
     assert "data" not in compact["gisaxs"]["fit"] and "curves" not in compact["gisaxs"]["fit"]
@@ -346,6 +348,7 @@ def test_the_results_panel_shows_the_fit_and_saves_it(galaxi_run, tmp_path: Path
     assert rows["Model"].tip.endswith("another computer, or a slightly different angle or cut, may put a different "
                                       "one first.")
     assert rows["R"].value.startswith("6.10 nm · random cylinder") and rows["Length scale 2π/q*"].mark == "none"
+    assert rows["R"].value.endswith(" · 6.1–9.4 nm over the probable models")  # (the sphere's R is 9.4 nm)
     assert rows["Length scale 2π/q*"].value == "No side maximum or change of slope away from qy = 0"
     assert rows["Fit quality χ²ᵣ"].value == "1.22 — other models or values fit as well"  # good, but not unique
     assert rows["Fit quality χ²ᵣ"].mark == "ok"

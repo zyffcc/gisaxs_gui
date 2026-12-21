@@ -102,19 +102,31 @@ def caution(result):
     return ""
 
 
-def solution_caution(model, data, chi2_reduced) -> str:
-    """What ``caution`` says of a solution of Predict parameters (which has no fit result): ``POOR_FIT`` or
-    ``SYSTEMATIC_FIT`` on ``data``, the points it fitted, with σ from the file; else ""."""
+def solution_verdict(model, data, chi2_reduced) -> tuple[str, float]:
+    """What ``caution`` says of a solution of Predict parameters (which has no fit result), on ``data``, the points it
+    fitted, with σ from the file, as a word for records: "poor" (``POOR_FIT``), "systematic" (``SYSTEMATIC_FIT``),
+    "precise" (beyond the noise by no more than ``SYSTEMATIC_RELATIVE`` of the intensity: ``PRECISE_DATA``) or "";
+    and the size (%) of the deviations the noise does not explain (``misfit_share``; NaN when not known)."""
     if data is None or data.sigma is None or not data.q.size:
-        return ""
+        return "", math.nan
     try:
         size = systematic_misfit(residuals(model, data), data.q)
         share = misfit_share(*relative_misfit(model, data))
     except (ValueError, FloatingPointError):
         size = share = math.nan
+    percent = 100.0 * share if share is not None and math.isfinite(share) else math.nan
     if poor_agreement("sigma", model.weighting, chi2_reduced, share):
-        return POOR_FIT
-    return SYSTEMATIC_FIT if systematic_disagreement("sigma", model.weighting, size, share) else ""
+        return "poor", percent
+    if systematic_disagreement("sigma", model.weighting, size, share):
+        return "systematic", percent
+    beyond = (_too_large("sigma", model.weighting, chi2_reduced, POOR_CHI2)
+              or _too_large("sigma", model.weighting, size, SYSTEMATIC_LIMIT))
+    return ("precise" if beyond and _precise(share) else ""), percent
+
+
+def solution_caution(model, data, chi2_reduced) -> str:
+    """``POOR_FIT``, ``SYSTEMATIC_FIT`` or "" for a solution of Predict parameters (``solution_verdict``)."""
+    return {"poor": POOR_FIT, "systematic": SYSTEMATIC_FIT}.get(solution_verdict(model, data, chi2_reduced)[0], "")
 
 
 PEAK_RISE = math.log(1.25)

@@ -17,7 +17,6 @@ import io
 import time
 from typing import Callable, Optional
 
-import numpy as np
 from PyQt5.QtGui import QTextDocument
 
 from src.gimap.app.presentation.i18n import current_language
@@ -25,16 +24,12 @@ from src.gimap.shared import fit_names
 from src.gimap.shared.version import SOFTWARE
 
 from ..application import (
-    bound_phrases,
     chosen_solution,
-    fit_on,
     peak_markers,
     pipeline_markdown,
     ring_overlays,
     series_markdown,
 )
-from ..application.report_numbers import gisaxs_chi2
-from ..application.gisaxs_choice import chance, population_values
 from ..application.run_record import run_record
 from ..application.report_language import CHINESE, ENGLISH, heading
 from ..application.pipeline_report import MODEL_FREE_HEADING
@@ -69,8 +64,9 @@ CAPTIONS = {
     ),
     "gisaxs": (
         "The q map (q∥–qz, log intensity) of the analysed frames.",
-        "The fitted horizontal cut I(|qy|) on log–log axes: the data (points) and the fit the run reports, the most "
-        "probable solution of Predict parameters (line).",
+        "The fitted horizontal cut I(|qy|) on log–log axes: the fitted points with their σ, points not fitted in grey, "
+        "the fit the run reports, the most probable solution of Predict parameters (line), and under it the "
+        "residuals (I − fit)/σ.",
     ),
     "geometry": ("The q map of the frame with the geometry found.", ""),
 }
@@ -79,9 +75,9 @@ TITLES = {"gisaxs": "GISAXS report", "giwaxs": "GIWAXS report", "transmission": 
 _GIWAXS_HEADING = "# GIWAXS — "
 _GIWAXS_CLOSING = "Sizes are Scherrer lower bounds"
 GISAXS_CUT_CAPTION = "The horizontal cut I(qy) at the Yoneda band (not fitted here)."
-BIC_CAPTION = "Horizontal cut I(|qy|) on log–log axes, with the fit of highest BIC weight drawn over the data."
+BIC_CAPTION = ("Horizontal cut I(|qy|) on log–log axes, with the fit of highest BIC weight drawn over the data and "
+               "the residuals (I − fit)/σ under it.")
 NO_RINGS_CAPTION = "The q map of the analysed frames."
-FIT_COLOURS = ("#1f4e79", "#c62828")
 
 
 def attach_record(report: dict, automation) -> None:
@@ -200,49 +196,16 @@ def _geometry_markdown(text: str) -> str:
 
 
 def fit_png(report: dict, width: int = 1000) -> Optional[bytes]:
-    """The GISAXS fit as in the Results tab: the fitted data and the most probable solution on |qy| (Å⁻¹), log–log."""
-    from matplotlib.backends.backend_agg import FigureCanvasAgg
-    from matplotlib.figure import Figure
+    """The GISAXS fit the run reports, as Save Fit Plot saves it (``gisaxs_fit_figure``), ``width`` pixels wide."""
+    from src.gimap.shared.figures import COLUMN_WIDTH_CM, CM_PER_INCH
 
-    fit = (report.get("gisaxs") or {}).get("fit") or {}
-    solutions = fit.get("solutions") or []
-    data = fit.get("data") or {}
-    q = np.abs(np.asarray(data.get("q_inv_angstrom") or (), dtype=float))
-    intensity = np.asarray(data.get("intensity") or (), dtype=float)
-    if not solutions or q.size < 2 or q.size != intensity.size:
+    from .gisaxs_fit_figure import fit_figure
+
+    figure = fit_figure((report.get("gisaxs") or {}).get("fit") or {})
+    if figure is None:
         return None
-    order = np.argsort(q)
-    q, intensity = q[order], intensity[order]
-    index, top = chosen_solution(fit)  # the solution the run reports, as the Results tab selects it
-    curves = fit.get("curves") or []
-    model = fit_on(q, (curves[index] if index < len(curves) else None) or fit.get("best_curve"))
-    shown = np.isfinite(q) & np.isfinite(intensity) & (q > 0) & (intensity > 0)
-    if not shown.any():
-        return None
-    inches = width / 100.0
-    figure = Figure(figsize=(inches, inches * 0.5), dpi=100, constrained_layout=True)
-    FigureCanvasAgg(figure)
-    axes = figure.add_subplot()
-    axes.loglog(q[shown], intensity[shown], ".", color=FIT_COLOURS[0], markersize=2.5, label="data")
-    fitted = shown & np.isfinite(model) & (model > 0)
-    if fitted.any():
-        radii = population_values(top, "R")
-        name = str(top.get("model") or "").replace("_", " ")
-        detail = f" R {radii} nm" if radii != "—" else ""
-        weight = chance(top, solutions)
-        by_bic = fit_names.weight_key(top) == "bic_weight"
-        which = "best fit" if not weight or top.get("alone") or by_bic else "most probable fit"
-        bounds = ", ".join(bound_phrases(top))
-        axes.loglog(q[fitted], model[fitted], "-", color=FIT_COLOURS[1], linewidth=1.4,
-                    label=f"{which}: {name}{detail} ("
-                    + (f"{weight}, " if weight else "")
-                    + f"χ²ᵣ {gisaxs_chi2(top.get('chi2'))})" + (f" ⚠ {bounds}" if bounds else ""))
-    axes.set_xlabel("|qy| (Å⁻¹)")
-    axes.set_ylabel("Intensity")
-    axes.set_title(str(fit.get("curve") or "horizontal cut"), fontsize=9)
-    axes.legend(fontsize=8, loc="best")
     buffer = io.BytesIO()
-    figure.savefig(buffer, format="png")
+    figure.savefig(buffer, format="png", dpi=width / (COLUMN_WIDTH_CM / CM_PER_INCH), facecolor="white")
     return buffer.getvalue()
 
 

@@ -130,6 +130,9 @@ def _solution(row: dict) -> dict:
         fit_names.weight_key(row): None if math.isnan(probability(row)) else round(probability(row), 4),
         "components": [
             {"type": component["type"], "weight": round(float(component.get("weight", 0.0)), 3),
+             # its share of the model's intensity over the fitted points (None: not recorded)
+             "intensity_share": (None if component.get("intensity_share") is None
+                                 else round(float(component["intensity_share"]), 4)),
              "amplitude": float(component.get("amplitude", math.nan)),
              **{key: round(float(value), 4) for key, value in component["params"].items()}}
             for component in row.get("components") or ()
@@ -138,6 +141,10 @@ def _solution(row: dict) -> dict:
         # χ²ᵣ over the fitted points, the number Fitting shows for the same solution; ``points``: how many those
         # are (fitted, given, below_window: below the network's q window, unusable).
         "chi2": round(_chi2(row), 3),
+        # What Fitting's Results would say of it ("poor", "systematic", "precise", ""; None: σ estimated, not said)
+        # and the size of the deviations the noise does not explain, % of the intensity.
+        "misfit": row.get("misfit"),
+        "misfit_percent": row.get("misfit_percent"),
         "points": None if not row.get("points") else dict(row["points"]),
         "compared_by": row.get("compared_by"),
         "diagnostics": row.get("diagnostics") or {},

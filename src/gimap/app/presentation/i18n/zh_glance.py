@@ -84,4 +84,9 @@ GLANCE_ZH = {
     "Fit the {n} Most Prominent": "拟合最突出的 {n} 个",
     "Runs the automatic analysis again on this frame, fitting up to {n} peaks (slower).":
         "在这一帧上重新运行自动分析，最多拟合 {n} 个峰（较慢）。",
+    "{low}–{high} nm over the probable models": "在各可能模型中为 {low}–{high} nm",
+    "R of the population that accounts for most of the curve, in each of the {models} probable models ({percent} % of the weight): the size depends on the particle shape assumed. If you know the shape, give it (Particle shape in Results) and run again, or refine a model in Fitting.":
+        "贡献了曲线大部分强度的颗粒群在 {models} 个可能模型（占权重的 {percent} %）中各自的 R：尺寸取决于所假设的颗粒形状。如果知道形状，请给出（结果中的颗粒形状）并重新运行，或在拟合中精修一个模型。",
+    "D of the population that accounts for most of the curve, in each of the {models} probable models ({percent} % of the weight): the distance depends on the model assumed.":
+        "贡献了曲线大部分强度的颗粒群在 {models} 个可能模型（占权重的 {percent} %）中各自的 D：距离取决于所假设的模型。",
 }

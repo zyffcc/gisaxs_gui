@@ -36,12 +36,31 @@ from ...domain.posterior import network as posterior_network
 from ...domain.posterior import parallel
 from ...domain.posterior import refine
 from . import posterior_pool
+from ...application.fit_quality import solution_verdict
 from ...application.fit_reproduction import prediction_record
+from ...domain.fit_engine import FitData
 from ..reproduce_fit import predict_options, prediction_plan
 
 
 def _number(value):
     return None if value is None or not math.isfinite(float(value)) else float(value)
+
+
+def intensity_shares(model, q) -> list:
+    """Each population's share of the model's intensity over ``q`` (nm⁻¹, the fitted points): the mean over the points
+    of I_p(q)/I(q), I the whole model with its background and other terms; None where no point has I > 0. Unlike the
+    normalised amplitude ``weight``, this is the part of the measured curve the population accounts for."""
+    from ...domain.fit_model import evaluate
+
+    count = len(model.components)
+    if not np.size(q):
+        return [None] * count
+    total, terms = evaluate(model, q, parts=True)
+    curves = list(terms.values())[:count]  # (the populations come first, in their order)
+    good = np.isfinite(total) & (total > 0)
+    if not good.any():
+        return [None] * count
+    return [float(np.mean(curve[good] / total[good])) for curve in curves]
 
 
 def amplitudes(model) -> dict:
@@ -271,7 +290,10 @@ def solution_row(solution, item, render_q, points=None) -> dict:
     degrees of freedom), the same number wherever the solution is shown; ``points`` (``fitted_points``) says how
     many points that is and how many lay below the network's q window. The weighted RMS and the Huber loss are of
     the fitted points too. ``flags``: the solution's, cleaned of absent terms; ``warnings``: the sentences of those
-    of the populations and of the solution, ``more_warnings``: of background, beam tail and resolution."""
+    of the populations and of the solution, ``more_warnings``: of background, beam tail and resolution. ``misfit``:
+    what Fitting's Results would say of the solution on the fitted points (``fit_quality.solution_verdict``: "poor",
+    "systematic", "precise" or ""), None when σ was estimated for the curve; ``misfit_percent``: the size of the
+    deviations the noise does not explain, % of the intensity."""
     from ...domain.fit_model import evaluate
 
     model = solution.model
@@ -285,6 +307,10 @@ def solution_row(solution, item, render_q, points=None) -> dict:
     # table use precisely the q grid of the fit, not a crop of the display grid.
     on_fit = fitted if used.all() else evaluate(model, q[used])
     residual = (on_fit - y[used]) / sigma[used]
+    misfit, misfit_percent = None, math.nan
+    if item.get("sigma_level") is None and used.any():  # (σ came with the curve: a noise scale)
+        misfit, misfit_percent = solution_verdict(model, FitData.prepare(q[used], y[used], sigma[used]),
+                                                  float(solution.chi2_reduced))
     flags = solution_flags(solution)
     first, second = fit_names.split_flags(flags)
     many = len(model.components) > 1
@@ -297,8 +323,9 @@ def solution_row(solution, item, render_q, points=None) -> dict:
         components.append(dict(type=TYPE_NAMES[component.family], type_id=TYPE_IDS[component.family], params=p,
                                amplitude=float(component.value("Int")), structure_factor=bool(component.structure)))
     total = sum(c["amplitude"] for c in components)
-    for c in components:
+    for c, share in zip(components, intensity_shares(model, q[used])):
         c["weight"] = c["amplitude"] / total if total > 0 else 0.0
+        c["intensity_share"] = share
     g = model.globals
     record = encode(solution)
     key = fit_names.weight_key(record)
@@ -323,7 +350,7 @@ def solution_row(solution, item, render_q, points=None) -> dict:
         flags=list(flags), warnings=flag_sentences(first, many), more_warnings=flag_sentences(second, many),
         compared_by=(solution.extras or {}).get("compared_by"), ess=_number(solution.ess),
         used_in_fit=used.tolist() if int(used.sum()) == points.get("fitted") else None,
-        fitted_intensity=on_fit.tolist(),
+        fitted_intensity=on_fit.tolist(), misfit=misfit, misfit_percent=_number(misfit_percent),
         native_q=(q * item["sign"]).tolist(), observed=y.tolist(), sigma=sigma.tolist(), native_fit=fitted.tolist(),
         display_q=(render_q * item["sign"]).tolist(), display_fit=evaluate(model, render_q).tolist())
 

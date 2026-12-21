@@ -1507,6 +1507,22 @@ the end of this version before you update.
   heat map is built and after the list is cleared.
 - **Automatic analysis of one-frame files.** For a list of files with one frame each, *Decisions* says that the
   frame shown was analysed and how to analyse the final state (**Sum last files…**); the progress names it.
+- **Automatic GISAXS: Save Plot… saves a figure for a paper.** The solution selected in the table is drawn as
+  Fitting's Save Plot draws its own: the fitted points with σ, the points not fitted in grey, the fit, the residuals
+  under it and the state of the fit in the title, on a q axis that starts near the fitted range; the report's picture
+  is the same figure.
+- **Automatic GISAXS: one verdict on a fit.** The reported solution is judged as Fitting's Results judges a fit: a
+  χ²ᵣ above 10 or residuals on one side along stretches of the curve make it a poor fit (Needs attention, and the
+  figure's title), while deviations within 1 % of the intensity are said as the precision of the data, with usable
+  values whose ± may be too small. The overview card marks the fit quality by the same rule.
+- **Automatic GISAXS: how far the size moves with the model.** When the probable models place the radius of the
+  population that accounts for most of the curve differently, by more than the fit's own interval, the R row of the
+  Results card (and its D row for D) and the point to check on the model give the range (*6.8–8.4 nm over the probable
+  models*) with the number of models and their weight. The share of the intensity a population is given is now its
+  part of the fitted curve (the mean of I_p/I over the fitted points), no longer its normalised amplitude.
+- **Batch Export: the GISAXS model table says more of each fit.** Each frame's row adds the verdict Fitting would give
+  (`fit`), each population's part of the fitted curve (`share`) and the 68 % intervals of R, h and D; when the most
+  probable composition changes between frames, a line at the top says how often each was chosen.
 - **Clear says the αi it clears.** The notice after **Clear** names an αi that was set and is now cleared with the
   data.
 - **Time Step… reaches Fitting.** With a constant time step set in the Series tab, **Send Series to Fitting** and

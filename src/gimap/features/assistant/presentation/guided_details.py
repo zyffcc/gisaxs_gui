@@ -224,7 +224,8 @@ def candidate_row(fit: dict, index: int) -> Optional[dict]:
     solution = solutions[index]
     components = []
     for component in solution.get("components") or ():
-        params = {key: value for key, value in component.items() if key not in ("type", "weight", "amplitude")}
+        params = {key: value for key, value in component.items()
+                  if key not in ("type", "weight", "amplitude", "intensity_share")}
         components.append({"type": component.get("type"), "weight": component.get("weight", 0.0), "params": params})
     points = native[index]
     if not points.get("q_inv_nm") or not points.get("observed") or not points.get("display_q"):

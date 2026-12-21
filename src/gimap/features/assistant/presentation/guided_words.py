@@ -18,6 +18,8 @@ from src.gimap.shared.model_free_words import row_words
 from src.gimap.shared.numbers import FACTOR
 from src.gimap.shared.orientation_notes import COVERAGE_WARNING, NO_EXCESS
 
+from ..application.gisaxs_procedure import (MODEL_SPREAD, PRECISE_FIT, PRECISE_WHY, SYSTEMATIC_MISFIT,
+                                            SYSTEMATIC_SIZE)
 from ..application.gisaxs_procedure import (BIC_RIVALS, DIFFERENT_VALUES, FORM_FACTOR_PEAK, FORM_FACTOR_PEAK_WHY, OVERLAP,
                                             PROBABLE, RADIUS_OPEN, SEVERAL_VALUES, TWO_BANDS_CUT, TWO_BANDS_WHY,
                                             YONEDA_CUT, YONEDA_WHY)
@@ -113,6 +115,7 @@ SENTENCES = (
     "The reported solution ({model}) has χ²ᵣ = {chi2}, above {limit}: it misses the curve by far more than the σ of "
     "its points, so none of the compositions Predict parameters tried describes this cut, and its R and D are not "
     "measurements.",  # gisaxs_procedure.POOR_FIT, character for character
+    SYSTEMATIC_MISFIT, SYSTEMATIC_SIZE, PRECISE_FIT, PRECISE_WHY, MODEL_SPREAD,
     "Solutions whose D is within {percent} of 2π/q* of the cut: {solutions} (2π/q* is a length scale, not necessarily "
     "the particle spacing).",
     "The reported solution ({model}) has {bounds}: those values are not determined by the curve.",

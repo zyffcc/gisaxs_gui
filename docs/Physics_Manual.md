@@ -3487,6 +3487,17 @@ Further rules of the report (`gisaxs_choice.py`):
   composition and each such alternative with its composition probability or BIC weight. Each composition is represented
   by its most probable solution, and the report marks representatives whose D is within 15 % of D* (section 8.4).
   For a model with several solutions, the fit decision gives both the model's total weight and the reported solution's weight.
+  The same point gives the range of R of the main population over the probable models. The main population of a
+  solution is the one with the largest share of the model's intensity over the fitted points,
+  s_p = ⟨I_p(q_j)/I(q_j)⟩_j, I the whole model with its background and other terms. Its R is taken from every
+  solution of probability or BIC weight ≥ 0.05 whose main R is off its bounds, poor fits left out unless all are,
+  and the range min–max is given, with the number of models and their summed weight, when these solutions are of
+  two or more models and the range exceeds both 2 % of the reported R and the half-width of its 68 % interval. Each
+  model counts once, with its composition weight (else the sum of its solutions' weights): the reported solution for
+  its own model, the most probable solution for another; the reported R must be among the values compared. The R row
+  of the Results overview carries the same range, and its D row the range of D found the same way. s_p is also the share of the intensity the overview gives a
+  population and the share below which (1 %) a population is left out of the comparisons below; a record without
+  s_p uses the normalised amplitude a_p/Σa.
 - Another solution of the reported composition is compared with the reported one on the refined R, h and D of each
   population when the curve does not strongly reject it: its BIC at its own optimum (with the model error σ_m of
   section 9.13) is at most 6 above that of the reported solution, or its weight is at least e⁻³ ≈ 0.05 of the reported
@@ -3528,9 +3539,13 @@ Further rules of the report (`gisaxs_choice.py`):
   were right in 37 and every R within 15 % of the truth in 90 (median of the largest R error 10 %). In the other 65
   the families were right in 47 and every R within 15 % in 49 (median 5.0 %). Over all 200 cuts the families were
   right in 84 and every R within 15 % in 139, against 66 and 118 at level 2.
-- A reported solution with χ²ᵣ > 10 is a **poor fit** (*Needs attention*, **fit**): none of the compositions tried
-  describes the cut, and its R and D are not measurements. Fitting uses the same limit for the poor fits of a series
-  (User Manual, section 6.5).
+- The reported solution is tested as Fitting tests a fit (section 9.8), on the points it fitted with the σ of the
+  cut: with χ²ᵣ > 10, or with the windowed residual s > 1, it is a **poor fit** (*Needs attention*, **fit**). With
+  χ²ᵣ > 10 none of the compositions tried describes the cut, and its R and D are not measurements; with s > 1 alone
+  the model leaves out something the curve shows, and the residuals are to be checked before R and D are quoted.
+  With 0 < ε ≤ 1 % the
+  deviations are the precision of the data and the Decisions say so (fit caveat) instead. Fitting uses the same
+  limit of χ²ᵣ for the poor fits of a series (User Manual, section 6.5).
 
 The table and *Needs attention* use the same fit record. Where a 68 % interval is available, its half-width sets the decimal place for R, h and D. **Save Fit Table…** writes one line per
 population of each solution: rank, model, χ²ᵣ (`chi2`; a `#` line gives the fitted points), probability, log RMSE, the parameters (nm; the spreads relative), the
@@ -4409,7 +4424,8 @@ noise of the weakest points rather than the model. Single points enter at their 
 such as a missed peak, is not averaged away. With 0 < ε ≤ 1 % neither χ²ᵣ > 10 nor s > 1 flags the fit; a note says
 that where the model departs from the curve beyond the noise, it does so by about ε of the intensity, so the values are usable and their errors, which treat these deviations as noise, may
 be too small (`fit.quality_note`). A result saved without ε is tested on χ²ᵣ and s alone. The same tests are applied
-to the solution of Predict parameters shown in Model, on the points it fitted. Curves of fewer than 22 points are not tested. These
+to the solution of Predict parameters shown in Model, on the points it fitted, and to the solutions an automatic
+GISAXS analysis reports (section 8.5). Curves of fewer than 22 points are not tested. These
 are screening thresholds: χ²ᵣ ≤ 3 does not ensure that the model and the σ values are appropriate. Relative, generated Poisson and log-intensity weights do not trigger this test.
 When the optimizer has not converged, parameters and errors remain provisional. The fit record
 stores the warning separately from the numerical convergence flag (`fit.quality_warning`).
