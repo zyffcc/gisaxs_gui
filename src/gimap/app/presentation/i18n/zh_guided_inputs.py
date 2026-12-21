@@ -92,6 +92,8 @@ GUIDED_INPUTS_ZH = {
     "Beside frame · {name}": "原图同目录 · {name}",
     "Profile · {name}": "仪器配置 · {name}",
     " · Picked from the saved profiles by detector: check it is this experiment's": " · 按探测器从已存配置中选出：请确认它属于本次实验",
+    " · Picked from the saved profiles by frame size (the file names no detector): check it is this experiment's":
+        " · 按帧尺寸从已存配置中选出（文件未写明探测器）：请确认它属于本次实验",
     "No calibration · Search on run": "暂无标定 · 运行时搜索",
     "Previous results expired · Run again": "上次结果已过期 · 请重新运行",
     "Previous results expired: {what} changed · Run again": "上次结果已过期：{what}已改变 · 请重新运行",

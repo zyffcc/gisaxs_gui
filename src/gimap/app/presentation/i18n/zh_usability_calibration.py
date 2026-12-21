@@ -13,6 +13,8 @@ USABILITY_CALIBRATION_ZH = {
     "The energy exceeds {maximum} keV. Check the wavelength in Å.": "能量超过 {maximum} keV。请核对以 Å 为单位的波长。",
     "{x} × {y} µm (from frame size; check)": "{x} × {y} µm（根据图像尺寸推定，请核对）",
     "Model unknown. Check the pixel size above.": "型号未知。请核对上面的像素尺寸。",
+    "{name} by its frame size. If it is another detector, choose that under Detector model.":
+        "按帧尺寸应是 {name}。若是另一台探测器，请在“探测器型号”中选它。",
     "Image loaded{notes}. Enter the energy or wavelength to calibrate.": "已载入图像{notes}。请输入能量或波长再标定。",
     "Matched rings: {n}. Confidence: {level}.": "匹配环数：{n}。置信度：{level}。",
     "Check the ring overlay before Apply.": "点击“应用”前请核对图中的匹配环。",

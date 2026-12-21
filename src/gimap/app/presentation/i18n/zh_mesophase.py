@@ -9,6 +9,9 @@ MESOPHASE_ZH = {
     "also consistent with {structure} if {unseen} is too weak to see": "若 {unseen} 太弱而看不到，也与{structure}一致",
     "the fitted rings at q = {q} Å⁻¹ are not its reflections (another phase, or weaker rings)":
         "q = {q} Å⁻¹ 处拟合的环不是它的反射（另一相，或较弱的环）",
+    "the fitted rings at q = {q} Å⁻¹ are consistent with a second lamellar series, d = {d} nm from {count} orders at "
+    "{ratios} (another phase, or in a calibrant an impurity)":
+        "q = {q} Å⁻¹ 处拟合的环与第二个层状系列相符，d = {d} nm，来自 {ratios} 的 {count} 级（另一相，在标样中则为杂质）",
     "A reflection only one of them has decides: look at the 2D pattern, or measure to higher q.":
         "只有其中一种结构才有的反射可以判定：请看二维图样，或测到更高的 q。",
     "lamellae": "层状结构",

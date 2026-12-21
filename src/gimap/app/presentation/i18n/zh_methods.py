@@ -39,6 +39,19 @@ METHODS_ZH = {
     "of their q (mean {mean} %).": "用这个几何积分标定图像，标准样的 {lines} 条谱线与其 q 的偏差在 {largest} % 以内（平均 {mean} %）。",
     "leaving out one ring at a time": "每次去掉一个环",
     "leaving out one ring at a time, and least squares": "每次去掉一个环，以及最小二乘",
+    "The detector tilt was fitted with it: rot1 = {rot1}°, rot2 = {rot2}° (pyFAI angles; 1σ).":
+        "探测器倾斜与之一同拟合：rot1 = {rot1}°，rot2 = {rot2}°（pyFAI 角度；1σ）。",
+    "The X-ray energy was {source} and not fitted: at small angles the rings of a standard fix only the product of "
+    "distance and wavelength.":
+        "X 射线能量{source}，未经拟合：小角度下标样的衍射环只确定距离与波长的乘积。",
+    "The X-ray energy was not fitted: at small angles the rings of a standard fix only the product of distance and "
+    "wavelength.":
+        "X 射线能量未经拟合：小角度下标样的衍射环只确定距离与波长的乘积。",
+    "taken from the file header": "取自文件头",
+    "taken from the companion NeXus file": "取自配套的 NeXus 文件",
+    "entered by hand": "为手动输入",
+    "taken from an imported calibration": "取自导入的标定",
+    "taken from the geometry in use": "取自正在使用的几何",
     "A sample roll of {roll}° about the beam was included in the conversion to q.":
         "换算 q 时计入了样品绕光束 {roll}° 的滚转。",
     "{frames} frames were summed (total exposure {seconds} s).": "{frames} 帧求和（总曝光 {seconds} s）。",

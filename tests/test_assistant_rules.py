@@ -499,7 +499,8 @@ def test_complete_rings_about_the_beam_mark_a_calibrant_frame_and_a_gisaxs_frame
 def test_the_spacing_of_an_ordered_structure_is_from_all_its_fitted_orders_and_weaker_rings_are_named() -> None:
     """Orders 4 and 5 of a lamellar calibrant are a few % of the first; a weak second series sits between them.
     The rings above 1 % of the strongest fit one stack: all five orders give the spacing, the weaker series is named
-    as not its reflections. Without the weak series every fitted ring is judged."""
+    as a second lamellar series (in a calibrant, an impurity); weaker rings that form none are named as not its
+    reflections. Without the weak series every fitted ring is judged."""
     from types import SimpleNamespace
 
     from src.gimap.features.assistant.application.powder_procedure import PowderProcedureMixin
@@ -515,5 +516,14 @@ def test_the_spacing_of_an_ordered_structure_is_from_all_its_fitted_orders_and_w
     assert alone["record"]["ratios"] == "1:2:3:4:5" and not alone["notes"]
     mixed = run(stack + [(0.130, 130), (0.260, 2), (0.390, 15)])
     assert mixed["record"]["ratios"] == "1:2:3:4:5" and mixed["record"]["d1_A"] == pytest.approx(58.45, abs=0.01)
-    assert mixed["notes"] == [["the fitted rings at q = {q} Å⁻¹ are not its reflections (another phase, or weaker "
-                               "rings)", {"q": "0.13, 0.26, 0.39"}]]
+    (template, values), = mixed["notes"]
+    assert template.startswith("the fitted rings at q = {q} Å⁻¹ are consistent with a second lamellar series, "
+                               "d = {d} nm")
+    assert values["q"] == "0.13, 0.26, 0.39" and values["ratios"] == "1:2:3" and values["d"].startswith("4.83")
+    assert mixed["record"]["second_lamellar"]["d1_A"] == pytest.approx(48.33, abs=0.01)
+    scattered = run(stack + [(0.130, 130), (0.170, 2), (0.390, 15)])  # 0.13, 0.17, 0.39: no series of their own
+    assert scattered["notes"] == [["the fitted rings at q = {q} Å⁻¹ are not its reflections (another phase, or weaker "
+                                   "rings)", {"q": "0.13, 0.17, 0.39"}]]
+    assert "second_lamellar" not in scattered["record"]
+    gapped = run(stack + [(0.130, 130), (0.260, 2), (0.650, 15)])  # 1:2:5: two orders missing in a row, not named
+    assert "second_lamellar" not in gapped["record"] and gapped["notes"][0][1] == {"q": "0.13, 0.26, 0.65"}

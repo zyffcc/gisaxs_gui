@@ -77,10 +77,15 @@ def test_a_profile_matched_by_detector_is_said_to_be_picked_for_it_and_to_be_che
     try:
         guided._shown_path = "frame.tif"
         status = {"geometry": {"resolved_by": "matched", "instrument_profile": "Detector 2048×2048", "incidence_deg": .2},
-                  "profile_source": "entered in GIMaP"}
+                  "profile_source": "entered in GIMaP", "detector": "Eiger 4M"}
         monkeypatch.setattr(guided, "_status", lambda: status)
         guided._refresh_inputs()
         assert "Picked from the saved profiles by detector: check it is this experiment's" in guided.input_summary.text()
+        status["detector"] = None  # the file names none: matched by its frame size only
+        guided._refresh_inputs()
+        assert ("Picked from the saved profiles by frame size (the file names no detector): check it is this "
+                "experiment's") in guided.input_summary.text()
+        status["detector"] = "Eiger 4M"
         assert guided.input_summary.text().count("Saved profile · Detector 2048×2048") == 1  # not "Chosen ·"
         apply_language("zh")
         guided._refresh_inputs()

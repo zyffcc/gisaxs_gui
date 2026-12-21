@@ -102,10 +102,13 @@ def test_the_window_shows_the_largest_offset_beside_the_matched_rings_and_each_l
         assert "line 1 (q = 0.10763 Å⁻¹): -0.075 %" in tip and "line 3 (q = 0.32288 Å⁻¹): +0.002 %" in tip
         assert "largest 0.075 %" in tip
         candidate.tilt_refined, candidate.rot1_deg, candidate.rot2_deg, candidate.tilt_effect = True, -0.2, 0.6, 1.2e-3
+        candidate.rot1_sigma_deg, candidate.rot2_sigma_deg = 0.15, 0.18
+        candidate.uncertainty_method = "ring jackknife"
         _show(dialog, _result(candidate))
-        assert dialog.result_labels["Detector rotation"].text().endswith("° · Δq/q ≤ 0.12 %")
+        assert dialog.result_labels["Detector rotation"].text() == "-0.20 ± 0.15°,\n0.60 ± 0.18°\nΔq/q ≤ 0.12 %"
         tilt_tip = dialog.result_labels["Detector rotation"].toolTip()
         assert "differs by up to 0.12 % from an untilted detector" in tilt_tip
+        assert "An angle smaller than twice its 1σ is consistent with zero." in tilt_tip  # rot1: 0.20 < 2 × 0.15
         plain = CalibrationCandidate("agbh", 123.5, 234.5, 1456.7, matched_ring_count=3, rms_residual_px=1.25,
                                      confidence="High")  # read from a file: the count alone
         _show(dialog, _result(plain))

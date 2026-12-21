@@ -6,6 +6,7 @@ The records are invented, in the shape of ``analysis_metadata``; one test export
 from __future__ import annotations
 
 import copy
+import math
 import json
 import re
 from types import SimpleNamespace
@@ -114,15 +115,19 @@ def test_a_calibrated_geometry_says_its_standard_and_one_sigma_but_no_file_name(
                    "uncertainty_method": "ring jackknife", "date": "2026-12-21T10:00:00+00:00",
                    "image": "AgBh_calib_0001.edf"}
     record = copy.deepcopy(GIWAXS)
-    record["geometry"].update(beam_center_x_px=612.4, beam_center_y_px=88.25)
+    calibration["energy_source"] = "entered by user"
+    record["geometry"].update(beam_center_x_px=612.4, beam_center_y_px=88.25, rot1_rad=math.radians(-0.21),
+                              rot2_rad=math.radians(0.59))
     record["instrument_profile"]["geometry"] = {**record["geometry"], "rot3_rad": 0.0}  # the calibrated geometry
     record["instrument_profile"]["geometry_calibration"] = calibration
     text = methods_text(record)
     assert ("The geometry was calibrated on silver behenate (AgBH) (5 rings; ring-point RMS 0.14 px): distance "
             "284.500 ± 0.070 mm, beam centre ± 0.11 px horizontally and ± 0.21 px vertically (1σ, leaving out one ring "
-            "at a time); σ_D/D = 0.025 % is the most the distance adds to the relative error of a d-spacing. On the "
+            "at a time); σ_D/D = 0.025 % is the most the distance adds to the relative error of a d-spacing. The "
+            "detector tilt was fitted with it: rot1 = -0.21 ± 0.15°, rot2 = 0.59 ± 0.18° (pyFAI angles; 1σ). On the "
             "calibration image integrated with this geometry, the 5 lines of the standard lie within 0.075 % of their "
-            "q (mean 0.026 %).") in text
+            "q (mean 0.026 %). The X-ray energy was entered by hand and not fitted: at small angles the rings of a "
+            "standard fix only the product of distance and wavelength.") in text
     assert "AgBh_calib" not in text and ".edf" not in text
     for change in ({"distance_mm": 300.0}, {"wavelength_A": 1.54}, {"status": "manual"}):
         other = copy.deepcopy(record)
@@ -135,6 +140,9 @@ def test_a_calibrated_geometry_says_its_standard_and_one_sigma_but_no_file_name(
     record["instrument_profile"]["geometry_calibration"].update(standard_name="LaB6", distance_sigma_mm=1.23)
     assert "calibrated on LaB6 (5 rings" in methods_text(record)  # a formula keeps its capitals
     assert "distance 284.5 ± 1.2 mm" in methods_text(record)  # the digits of the 1σ
+    record["instrument_profile"]["geometry_calibration"]["distance_sigma_mm"] = 0.0  # no 1σ: the plain sentence
+    plain = methods_text(record)
+    assert "The geometry was calibrated on LaB6 (5 rings)." in plain and " ± " not in plain
 
 
 def test_corrections_left_off_and_q_z_in_vacuum_are_said():

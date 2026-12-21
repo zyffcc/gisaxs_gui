@@ -637,6 +637,11 @@ pixels unchanged, so the ring residual does not test the absolute length scale: 
 The window needs both pitches before fitting. The JSON record identifies their source in `metadata.pixel_size_source`
 (file header, inference from frame shape, detector model, manual input or imported calibration).
 A pitch inferred from the frame shape is wrong for a cropped or binned image of the same dimensions.
+The energy is not refined either. A line of spacing d lies at r = L tan 2θ with sin θ = λ/2d; at small angles
+r ≈ Lλ/d, so the rings fix only the product Lλ, and a wrong energy gives a distance wrong by the inverse factor with
+the same residual. At larger angles the compensation is incomplete: a relative error ε of λ changes r by the
+relative amount Δr/r = ε/(cos²θ cos 2θ) instead of ε (1.48 ε at 2θ = 40°), so the lines of a wide-angle calibrant drift apart in the line
+check (3.4).
 
 Inputs: the image, the energy (λ from (1.1)), the pixel sizes, the standard or Auto, an optional estimated distance, and a distance range of 30 to 10 000 mm. Internally all positions are index coordinates (section 1.3), and so are the candidates of the result and of the exported `.json`; the window, Apply (section 3.5) and the summary of the automatic analysis shift them by +0.5 px with (1.5).
 
@@ -2083,16 +2088,21 @@ R_g and the Porod exponent are not given (Analyze ▸ Results still shows them, 
 powder rings). The report gives:
 
 - q, d = 2π/q, FWHM and area of every peak, with the warnings of §7.4, and the phases given assigned (§7.10);
-- the range of the FWHM over the peaks without a caveat. No instrumental width is removed: on a calibrant these widths
-  are the instrument's resolution, which Fit Peaks in a Window removes from a sample's peaks (7.31, §7.14);
+- the range of the FWHM over the peaks without a caveat. No instrumental width is removed: only on a calibrant of large
+  crystallites (LaB₆, Si, CeO₂) are these widths the instrument's resolution, which Fit Peaks in a Window removes from
+  a sample's peaks (7.31, §7.14); silver behenate's small crystallites widen its rings;
 - the Scherrer length L of each peak without a caveat (§7.8), a lower bound;
 - the ordered structure the positions of the peaks without a caveat are consistent with, by the ratio test of §6.12
   (lamellae, hexagonally packed cylinders, BCC and FCC spheres, the double gyroid; a first reflection below
   0.3 Å⁻¹), with d₁ from all its reflections. A position counts as known to half a bin or to twice the median fitted
   error of the peaks, whichever is larger, so that one uncertain peak does not widen the match for all. All the peaks
   are judged; when they name no structure, those higher than 1 % of the highest, then 5 % as in §6.12. The peaks left
-  out within the structure's range are named (a second phase, or weaker rings). On the public silver behenate frame
-  the peaks above 1 % are its orders 1–5; three weaker peaks at 0.130, 0.260 and 0.390 Å⁻¹ are named apart. Analyze ▸
+  out within the structure's range are named (a second phase, or weaker rings); when three or more of them stand at
+  the ratios of lamellae by the same test, with never two orders missing in a row (three peaks at 1:2:5 match by
+  chance too often), they are said to be consistent with a second lamellar series with its own d₁ (another phase, or
+  in a calibrant an impurity). On the public silver behenate frame the peaks above 1 % are its orders 1–5; the three
+  weaker peaks at 0.130, 0.260 and 0.390 Å⁻¹ are consistent with a second lamellar series, d₁ = 4.833 nm (orders
+  1:2:3). Analyze ▸
   Results then gives this structure's spacing in the row *Characteristic length 2π/q\** of the same frames, in place of
   the estimate from the maxima of the curve. Heights and
   areas are not corrected for solid angle or polarisation (§6.11): compare them only between peaks close in q.
@@ -3194,7 +3204,14 @@ peaks of the window. A_k is the integrated intensity of peak k. The halo is a un
 measured amorphous curve I_ref interpolated linearly onto the points and scaled by s, not shifted. The fit is weighted
 least squares with the curve's σ as in §7.4; the covariance is scaled by max(1, χ²ᵣ). A curve without σ is fitted
 unweighted, and the covariance is scaled by χ²ᵣ, which is then the residual variance; the notes on χ²ᵣ below are not
-given for it.
+given for it. Above χ²ᵣ = 10 the scaled errors still assume the model's shape, so the window is refitted with each
+edge moved inward and outward by 10 % of its width (from the first fit; an inward window that would leave out a
+starting position is skipped), and each peak's note gives the largest |Δq| (and d·|Δq|/q) over the windows that keep
+the same peaks. The spread measures how much the window and the background under it move a peak, not the bias of
+its shape. Neither contains the calibration: on the public silver-behenate frame (pseudo-Voigt, windows of
+±0.012 Å⁻¹) the first order gives d = 58.437 ± 0.011 Å and moves by 0.0077 Å with the window, but lies 0.073 % from
+the spacing of the second and third orders, about four times its scaled σ and as large as the largest |Δq/q| of the
+calibration's line check (0.077 %).
 
 Each c_k stays between the midpoints to its neighbours' starting positions (two peaks cannot swap) and inside the
 window; starting positions closer than one point step to the one before are fitted as one peak, and the result names
@@ -3205,7 +3222,9 @@ starting peak width, 4 point steps) to twice the window, with halo_min_fwhm = 0.
 of a polymer or a glass is about 0.3–0.6 Å⁻¹ wide). With a halo, b_lo and b_hi are ≥ 0: a broad halo and a background
 that falls below zero would otherwise trade off. The starting widths and areas of the peaks are measured on the curve
 above its lower envelope (a grey opening, smoothed), which follows a halo. The errors are statistical (σ of the points, scaled by √χ²ᵣ above 1);
-the calibration (distance, λ) moves every q and d alike and is not in them. Above χ²ᵣ = 10 the dialog and the table
+the calibration moves q and d too and is not in them: its distance and λ every peak alike, its beam centre and tilt
+each line differently: on the standard by as much as its line check (3.4) finds, on a partial arc or beyond the
+standard's lines possibly more. Above χ²ᵣ = 10 the dialog and the table
 say that the scatter about the fit, not σ, makes the errors; below χ²ᵣ = 0.2 they say that the points scatter much
 less than σ, so the errors, not scaled down, are conservative. **Find Peaks** starts a peak on every local
 maximum that stands at least 5σ above the envelope and at least 1 % as prominent as the most prominent one (the
@@ -8139,9 +8158,11 @@ named by these ranges and not by their names; the q box; for GISAXS the q range 
   calibration (`geometry_calibration`, 3.5) and the frame has its distance, wavelength, beam centre and tilt (a
   centre moved by hand afterwards is not the calibration's): the standard and the number of rings, the ring-point
   RMS, the distance with its 1σ, the 1σ of the beam centre with how it was found, σ_L/L as the most the distance
-  adds to the relative error of a d-spacing (3.5), and the line check (the number of lines, the largest and mean
-  |Δq/q|, 3.4). A manual or unverified geometry gives no such sentence; a fitted one without 1σ gives
-  the standard and the rings only.
+  adds to the relative error of a d-spacing (3.5), the tilt angles rot1 and rot2 with their 1σ when the tilt was
+  fitted, the line check (the number of lines, the largest and mean |Δq/q|, 3.4), and where the energy came from with
+  the remark that it was not fitted (at small angles the rings fix only the product of distance and wavelength,
+  3.3). A manual or unverified geometry gives no such sentence; a fitted one without 1σ gives the standard, the rings,
+  the line check and the energy remark only.
 - File names, folders and instrument-profile names are never written, nor the calibration image's name; they remain
   in the record and in the `#` lines (14.3). The beamline and the sample are not in the record and are not said.
 - Numbers have fixed digits: λ to 6 significant digits, E to 0.01 keV, the distance to 0.1 mm, angles and q to 3–4

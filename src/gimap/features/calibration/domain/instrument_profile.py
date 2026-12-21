@@ -124,6 +124,7 @@ def calibration_record(result: CalibrationResult) -> dict:
         "center_sigma_px": [sigma(candidate.center_x_sigma_px), sigma(candidate.center_y_sigma_px)],
         "tilt_sigma_deg": rotations, "uncertainty_method": candidate.uncertainty_method or None if fitted else None,
         "wavelength_A": float(result.wavelength_angstrom),
+        "energy_source": (result.metadata or {}).get("energy_source") or None,
         "line_check": _line_summary(candidate.line_check) if fitted else None,
         "tilt_effect_relative": sigma(candidate.tilt_effect) if candidate.tilt_refined else None,
         "date": result.calibration_timestamp, "image": Path(str(result.source_image)).name,

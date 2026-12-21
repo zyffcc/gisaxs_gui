@@ -1292,7 +1292,8 @@ Start page (*Calibrate the detector*).
    `geometry in Analyze`. The **Standard** tooltip points to **Distance from a known peak** (section 4.2) for a
    sample without a measured standard.
 3. Check the pixel size. For a CBF or EDF whose dimensions match a known detector, it can read
-   *from frame size; check*. If the size is right, leave **Detector model** on **Auto detected**;
+   *from frame size; check*, and the detector line names the model that size belongs to (*Pilatus 1M by its frame
+   size*). If the size is right, leave **Detector model** on **Auto detected**;
    otherwise select the correct model or enter **Pixel X (µm)** and **Pixel Y (µm)** in **Experiment**.
    Use the effective pitch after binning or resizing. For square pixels enter the same value twice.
    For example, combining pairs of rows on a 75 µm detector gives X = 75 µm and Y = 150 µm.
@@ -1346,8 +1347,10 @@ Start page (*Calibrate the detector*).
    calculation runs in the background; **Cancel** stops it after the current step.
 7. Check the result. **Run** shows the number of matched rings, the confidence and the first warning.
    **Selected solution** shows the beam centre, the distance, **Detector tilt** (rot1 and rot2, for
-   example *0.372°, 0.433° · Δq/q ≤ 0.15 %*, or *not refined*; the tooltip gives the 1σ, and Δq/q is the most the
-   tilt changes q on this image), the matched rings, **Ring-point RMS**, the confidence and the warnings (marked ⚠;
+   example *-0.30 ± 0.15°* and *0.67 ± 0.18°*, one a line, then *Δq/q ≤ 0.15 %* on the public silver behenate
+   frame, or *not refined*;
+   with their 1σ, an angle smaller than twice its 1σ is consistent with zero, and Δq/q is the most the tilt changes q
+   on this image), the matched rings, **Ring-point RMS**, the confidence and the warnings (marked ⚠;
    the tooltip says why each matters). **Matched rings** also gives how far the standard's lines lie from their q on
    the image integrated with this geometry, as the largest |Δq/q| (*5 · |Δq/q| ≤ 0.077 %*); its tooltip lists every
    line. One line far off points to a misidentified ring; all of them off together, to a wrong energy or standard.
@@ -2380,11 +2383,16 @@ is not used (another distance, wavelength or pixel size). A value you type is ke
 In a later session, while **Instrument FWHM** is *not known*, the line offers the newest calibrant given for the
 frame's distance, wavelength and pixel size, with the date it was given; **Use Them** takes it. It is never taken by
 itself: the beam size and the slits change the widths too, so use it only for the same beam. The ± are statistical
-only: the calibration (distance, λ) moves every q and d alike. When χ²ᵣ is above 10 the line under the plot says so:
-the points scatter about the fit far more than their σ, the ± are scaled by √χ²ᵣ, and how much a value moves when
-you change the window is the better guide. Below 0.2 it says the opposite: the points scatter much less than their
-σ (neighbouring bins share pixels, or a summed or smoothed curve has too large σ), and the ± are larger than the
-scatter alone would give. In GIWAXS the lit length of the sample
+only: the calibration moves q and d too, its distance and λ every peak alike, its beam centre and tilt each ring
+differently (on the standard as much as the line check of **Matched rings** in Geometry Calibration finds, section
+4.3; on a partial arc possibly more). When χ²ᵣ
+is above 10 the line under the plot says so: the points scatter about the fit far more than their σ (for a strong
+peak the σ of its counts are small), the ± are scaled by √χ²ᵣ, and each peak's note says how far q (and d) moves
+with the window 10 % narrower or wider at each edge (*q moves by up to 1.4e-05 Å⁻¹ (d by 0.0077 Å) …* on the first
+order of the public silver behenate frame); give the larger of that and the ±. Neither includes a bias from the
+peak's shape or the calibration. Below 0.2 it says the opposite: the
+points scatter much less than their σ (neighbouring bins share pixels, or a summed or smoothed curve has too large
+σ), and the ± are larger than the scatter alone would give. In GIWAXS the lit length of the sample
 broadens every peak too (a 10 mm footprint 300 mm from the detector broadens a peak about as much as 30 nm
 crystallites do): give **Beam height** (FWHM at the sample) and/or **Sample length** along the beam, and each peak is
 fitted convolved with that footprint at the frame's αi, so that its FWHM and L are the crystallites' own. The line
@@ -2615,7 +2623,8 @@ powder in transmission has no surface normal:
   when every ring is a *shape misfit*;
 - **Ordered structure**: when the rings stand at the ratios of lamellae, hexagonally packed cylinders or cubic
   spheres, the spacing from all of them, as in section 5.4 (*d = 5.661 ± 0.004 nm from 3 orders at 1:2:3 (a lamellar stack)*).
-  Weak orders count. Weaker rings that are not its reflections (a second phase) are listed after it. The row
+  Weak orders count. Weaker rings that are not its reflections (a second phase) are listed after it, as a second
+  lamellar series with its own d when three or more of them stand at 1:2:3… (in a calibrant, an impurity). The row
   **Characteristic length 2π/q*** of the numbers without a model then gives this spacing for the frame, marked
   *from the fitted ring peaks of Run Automatic Analysis*, so the frame has one spacing;
 - **Phases**: the rings indexed to the phases given in **Phases** (section 5.9).
@@ -3789,8 +3798,9 @@ relative intensities (a factor from a change of 100 % on); whether q_z is the on
 came from) or the one in vacuum at an αi near the film's critical angle; the bins and q range of I(q), the sectors, or the GISAXS cuts; the normalisation and the unit; what
 the uncertainties are; and the release of GIMaP with its address. An unknown incidence angle is said as such. Only
 what the record holds is written: no file names, folders or instrument-profile names. A geometry calibrated in GIMaP
-is said with its standard, its 1σ and how far the standard's lines lie from their q, unless its beam centre or tilt
-was changed afterwards. Add what it cannot know, such as the beamline, the sample, and the calibrant when the
+is said with its standard, its 1σ, how far the standard's lines lie from their q, the fitted tilt with its 1σ and
+where the energy came from (the energy is not fitted), unless its beam centre or tilt was changed
+afterwards. Add what it cannot know, such as the beamline, the sample, and the calibrant when the
 geometry came from elsewhere. The button copies the paragraph in the program's language; its arrow
 offers **Copy in English** and **Copy in Chinese**. **Show** on the message that confirms the copy opens the paragraph
 in a window, to read before pasting it; its **Save As…** writes it as a text file (as for every **Copy Methods Text**

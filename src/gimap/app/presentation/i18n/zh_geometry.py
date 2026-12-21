@@ -54,6 +54,9 @@ GEOMETRY_ZH = {
     "From the file header.": "来自文件头。",
     "From the companion NXS file.": "来自配套的 NXS 文件。",
     "Entered by you.": "由你输入。",
+    "Entered by you. At small angles the rings cannot check it: another energy gives another distance that fits as "
+    "well.":
+        "由你输入。小角度下衍射环无法检验它：换一个能量，会得到另一个同样拟合良好的距离。",
     "From the imported calibration.": "来自导入的标定。",
     "Not in the file: enter the X-ray energy (it sets the wavelength of the calibration).":
         "文件中没有：请输入 X 射线能量（它决定标定的波长）。",

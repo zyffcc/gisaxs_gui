@@ -76,6 +76,15 @@ CALIBRATED = ("The geometry was calibrated on {standard} ({rings} rings; ring-po
 CALIBRATED_PLAIN = "The geometry was calibrated on {standard} ({rings} rings)."
 LINES_WITHIN = ("On the calibration image integrated with this geometry, the {lines} lines of the standard lie within "
                 "{largest} % of their q (mean {mean} %).")
+TILT_FITTED = "The detector tilt was fitted with it: rot1 = {rot1}°, rot2 = {rot2}° (pyFAI angles; 1σ)."
+ENERGY_UNCHECKED = ("The X-ray energy was {source} and not fitted: at small angles the rings of a standard fix only "
+                    "the product of distance and wavelength.")
+ENERGY_UNCHECKED_PLAIN = ("The X-ray energy was not fitted: at small angles the rings of a standard fix only the "
+                          "product of distance and wavelength.")
+ENERGY_SOURCES = {"file header": "taken from the file header", "companion NXS": "taken from the companion NeXus file",
+                  "entered by user": "entered by hand", "imported calibration": "taken from an imported calibration",
+                  "geometry in Analyze": "taken from the geometry in use"}
+"""Where the calibration's energy came from (``CalibrationRequest.energy_source``), as ENERGY_UNCHECKED says it."""
 CALIBRATION_METHODS = {"ring jackknife": "leaving out one ring at a time",
                        "ring jackknife and least squares": "leaving out one ring at a time, and least squares",
                        "least squares": "least squares"}
@@ -268,14 +277,22 @@ def _calibrated(record: Mapping[str, Any], distance_m: float, wavelength: float)
     lines = found.get("line_check") or {}
     within = [Phrase(LINES_WITHIN, {"lines": str(int(lines["lines"])), "largest": f"{100 * lines['max_relative']:.2g}",
                                     "mean": f"{100 * lines['mean_relative']:.2g}"})] if lines.get("lines") else []
-    if None in (sigma, rms, *centre) or not method:
-        return [Phrase(CALIBRATED_PLAIN, {"standard": standard, "rings": str(rings)})] + within
+    source = ENERGY_SOURCES.get(str(found.get("energy_source") or ""))
+    energy = [Phrase(ENERGY_UNCHECKED, {"source": Phrase(source)}) if source else Phrase(ENERGY_UNCHECKED_PLAIN)]
+    if None in (sigma, rms, *centre) or not method or not sigma > 0:
+        return [Phrase(CALIBRATED_PLAIN, {"standard": standard, "rings": str(rings)})] + within + energy
+    tilt = [_number(value) for value in (list(found.get("tilt_sigma_deg") or []) + [None, None])[:2]]
+    geometry = record.get("geometry") or {}
+    angles = [_number(geometry.get(key)) for key in ("rot1_rad", "rot2_rad")]
+    fitted = [] if None in (*tilt, *angles) else [Phrase(TILT_FITTED, {
+        "rot1": format_number(math.degrees(angles[0]), tilt[0]),
+        "rot2": format_number(math.degrees(angles[1]), tilt[1])})]
     return [Phrase(CALIBRATED, {
         "standard": standard, "rings": str(rings), "rms": f"{rms:.2g}",
         "distance": format_number(distance, sigma, value_only=True),
         "sigma": format_number(distance, sigma).split(" ± ")[-1],
         "sigma_x": f"{centre[0]:.2g}", "sigma_y": f"{centre[1]:.2g}",
-        "method": Phrase(method), "relative": f"{100 * sigma / distance:.2g}"})] + within
+        "method": Phrase(method), "relative": f"{100 * sigma / distance:.2g}"})] + fitted + within + energy
 
 
 def _same_centre_and_tilt(frame: Mapping[str, Any], calibrated: Mapping[str, Any]) -> bool:
@@ -627,7 +644,7 @@ def methods_text(record: Mapping[str, Any], translate: Callable[[str], str] = st
 TEMPLATES = tuple(dict.fromkeys(
     [value for name, value in globals().items() if name.isupper() and isinstance(value, str)
      and name not in ("REPOSITORY_URL", "SOFTWARE", "CRITICAL_DEFAULT")] + list(ERRORS.values())
-    + list(CALIBRATION_METHODS.values())))
+    + list(CALIBRATION_METHODS.values()) + list(ENERGY_SOURCES.values())))
 """Every template a paragraph can use (each needs its translation)."""
 
 __all__ = ["Listing", "Phrase", "TEMPLATES", "methods_sentences", "methods_text", "render", "value_range"]

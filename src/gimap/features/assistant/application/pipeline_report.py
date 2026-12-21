@@ -286,7 +286,8 @@ def _hints_title(report: dict) -> str:
     return "Series hints (reliable peaks only)"
 
 
-NOTHING_TO_ANSWER = "None: no question only you can answer. The defaults taken are under Decisions."
+NOTHING_TO_ANSWER = ("None: no question only you can answer. Warnings on single results (a peak, a ring) are beside "
+                     "them; the defaults taken are under Decisions.")
 
 
 def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: str = ENGLISH, summary_word=str) -> str:

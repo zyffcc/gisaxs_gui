@@ -15,7 +15,7 @@ import statistics
 from pathlib import Path
 from typing import Optional
 
-from src.gimap.shared.mesophase import PROMINENT_SHARE, RATIO_TOLERANCE, structure
+from src.gimap.shared.mesophase import LAMELLAE, MIN_PEAKS, PROMINENT_SHARE, RATIO_TOLERANCE, structure
 from src.gimap.shared.mesophase_text import SEPARATOR, fill, structure_values
 from src.gimap.shared.instrument_resolution import InstrumentResolution
 from src.gimap.shared.numbers import format_number
@@ -45,9 +45,9 @@ WIDTHS_ITEM = "peak widths"
 WIDTHS_DECISION = "FWHM = {low}–{high} Å⁻¹ across {count} fitted rings"
 WIDTHS_DECISION_ONE = "FWHM = {low} Å⁻¹ (one fitted ring)"
 WIDTHS_WHY = (
-    "the instrument's broadening is not removed: on a calibrant these widths are the instrument's resolution, and "
-    "the Scherrer lengths of a sample are lower bounds (Analyze ▸ Fit Peaks in a Window removes a given "
-    "instrumental FWHM)"
+    "the instrument's broadening is not removed: only a calibrant of large crystallites (LaB₆, Si, CeO₂) gives the "
+    "instrument's resolution (silver behenate's small crystallites widen its rings), and the Scherrer lengths of a "
+    "sample are lower bounds (Analyze ▸ Fit Peaks in a Window removes a given instrumental FWHM)"
 )
 
 
@@ -114,9 +114,17 @@ class PowderProcedureMixin:
         template, values, notes = structure_values(found)
         inside, judged = (*found.positions, *found.below), found.q1 * found.lattice.ratios()[-1] * (1 + RATIO_TOLERANCE)
         outside = [q for q in positions if q <= judged and min(abs(q - p) for p in inside) > 1e-9 * q]
+        record = found.record()
+        second = structure(outside, delta) if len(outside) >= MIN_PEAKS else None
+        if second is not None and _series(second):  # a second lamellar phase, named
+            values_two = structure_values(second)[1]
+            notes = (*notes, (SECOND, {"q": ", ".join(f"{q:.4g}" for q in second.positions), "d": values_two["d"],
+                                       "count": values_two["count"], "ratios": values_two["ratios"]}))
+            record["second_lamellar"] = second.record()
+            outside = [q for q in outside if min(abs(q - p) for p in second.positions) > 1e-9 * q]
         if outside:  # weaker rings of another phase or structure: not the spacing's, and said so
             notes = (*notes, (OUTSIDE, {"q": ", ".join(f"{q:.4g}" for q in outside)}))
-        self._powder["structure"] = {"record": found.record(), "template": template, "values": values,
+        self._powder["structure"] = {"record": record, "template": template, "values": values,
                                      "notes": [[note, note_values] for note, note_values in notes]}
         self._decide(STRUCTURE_ITEM, structure_said(self._powder), STRUCTURE_WHY)
 
@@ -125,16 +133,29 @@ class PowderProcedureMixin:
         return self._powder
 
 
+def _series(found) -> bool:
+    """Whether ``found`` (``shared.mesophase.structure``) is a lamellar series without two orders missing in a row:
+    three leftover rings at gapped ratios (1:2:5) match by chance too often to be named."""
+    if not found.ok or found.lattice is not LAMELLAE or not found.q1 > 0:
+        return False
+    orders = [round(q / found.q1) for q in found.positions]
+    return len(orders) >= MIN_PEAKS and all(1 <= later - earlier <= 2 for earlier, later in zip(orders, orders[1:]))
+
+
 SHARES = (0.0, 0.01, PROMINENT_SHARE)
 """Fitted rings judged for an ordered structure: above these shares of the strongest ring's height, the first that
 names one (Physics and Methods, powder rings in transmission)."""
 OUTSIDE = "the fitted rings at q = {q} Å⁻¹ are not its reflections (another phase, or weaker rings)"
+SECOND = ("the fitted rings at q = {q} Å⁻¹ are consistent with a second lamellar series, d = {d} nm from {count} "
+          "orders at {ratios} (another phase, or in a calibrant an impurity)")
+"""The rings outside the structure that form a lamellar series of their own (at least ``MIN_PEAKS`` orders, never two
+missing in a row: ``_series``)."""
 PEAKS_LINE = "{total} peaks fitted on the full-ring I(q) ({flagged} with a warning)."
 PEAKS_LINE_ONE = "1 peak fitted on the full-ring I(q) ({flagged} with a warning)."
-WIDTHS_LINE = ("FWHM = {low}–{high} Å⁻¹ across {count} fitted rings, with the instrument's broadening: on a "
-               "calibrant these are the instrument's resolution.")
-WIDTHS_LINE_ONE = ("FWHM = {low} Å⁻¹ (one fitted ring), with the instrument's broadening: on a calibrant this is the "
-                   "instrument's resolution.")
+WIDTHS_LINE = ("FWHM = {low}–{high} Å⁻¹ across {count} fitted rings, with the instrument's broadening; only a "
+               "calibrant of large crystallites (LaB₆, Si, CeO₂) gives the instrument's resolution.")
+WIDTHS_LINE_ONE = ("FWHM = {low} Å⁻¹ (one fitted ring), with the instrument's broadening; only a calibrant of large "
+                   "crystallites (LaB₆, Si, CeO₂) gives the instrument's resolution.")
 INDEXED_LINE = "{matched} of {total} peaks indexed to the phases given ({ambiguous} ambiguous)."
 NOT_INDEXED = "No phase matched the measured peaks."
 NO_PHASES = "No phases given: name the material in Analyze ▸ Phases to index the rings."

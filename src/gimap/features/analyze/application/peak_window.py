@@ -508,6 +508,9 @@ class PeakRow:
     """The FWHM the footprint and the instrument add at this peak (Å⁻¹, as a Gaussian); 0 without a footprint."""
     saturated: int = 0
     """Saturated pixels within its FWHM (``with_saturation``)."""
+    window_spread: Optional[float] = None
+    """The largest |Δq| (Å⁻¹) with the window ``WINDOW_STEP`` narrower or wider at each edge, when χ²ᵣ is above
+    ``SCATTERED_CHI2``; ``None``: not measured."""
 
 
 
@@ -718,6 +721,60 @@ def _rows(fit: WindowFit, setup: WindowSetup, step: float, convolved: str = "",
     return tuple(rows)
 
 
+WINDOW_STEP = 0.1
+"""Each edge of the window moved by this share of its width, inward and outward, for ``WINDOW_SPREAD``."""
+WINDOW_SPREAD = ("{axis} moves by up to {dq} Å⁻¹ ({spacing} by {dd} Å) with the window 10 % narrower or wider at each "
+                 "edge")
+WINDOW_SPREAD_ONLY = "{axis} moves by up to {dq} Å⁻¹ with the window 10 % narrower or wider at each edge"
+"""A peak's note when χ²ᵣ is above ``SCATTERED_CHI2``: how much the window and the background under it move the peak
+(not its shape's bias, nor the calibration's); ``WINDOW_SPREAD_ONLY`` when it has no spacing."""
+
+
+def _window_spread(curve: WindowCurve, setup: WindowSetup, fit: WindowFit, refit) -> Optional[list[float]]:
+    """The largest |Δq| of each peak of ``fit`` over the window ``WINDOW_STEP`` narrower and wider at each edge
+    (``refit(window)``); a narrower window that leaves out a seed, or a fit with other peaks, is not counted.
+    ``None``: no window counted."""
+    low, high = setup.window
+    step = WINDOW_STEP * (high - low)
+    finite = curve.q[np.isfinite(curve.q)]
+    if not finite.size or not step > 0:
+        return None
+    starts = [float(seed["center"]) if isinstance(seed, dict) else float(seed) for seed in setup.seeds]
+    starts += [float(peak.center) for peak in fit.peaks]  # (the refits start from these)
+    windows = [(max(low - step, float(finite.min())), min(high + step, float(finite.max())))]
+    if all(low + step < start < high - step for start in starts):
+        windows.append((low + step, high - step))
+    spread = None
+    for window in windows:
+        if abs(window[0] - low) <= 1e-12 * (high - low) and abs(window[1] - high) <= 1e-12 * (high - low):
+            continue  # the window already spans the curve: not moved
+        other = refit(window)
+        if not other.ok or len(other.peaks) != len(fit.peaks):
+            continue
+        moved = [abs(a.center - b.center) for a, b in zip(other.peaks, fit.peaks)]
+        spread = moved if spread is None else [max(a, b) for a, b in zip(spread, moved)]
+    return spread
+
+
+def _with_window_spread(rows: tuple[PeakRow, ...], spread: Optional[list[float]], axis: str = ""):
+    """``rows`` with ``WINDOW_SPREAD`` in the note of each peak that moved (and ``window_spread`` set); along a
+    q-box cut (``axis``) named by its axis and 2π/|axis|; none for a peak below its significance."""
+    if spread is None:
+        return rows
+    name = AXIS_NAMES.get(axis, "q")
+    spacing = f"2π/|{name}|" if axis else "d"
+    marked = []
+    for row, moved in zip(rows, spread):
+        if NOT_SIGNIFICANT in row.note.split("; ") or not moved > 0:
+            marked.append(row)
+            continue
+        centre = abs(row.q)
+        text = (WINDOW_SPREAD.format(axis=name, dq=f"{moved:.2g}", spacing=spacing, dd=f"{row.d * moved / centre:.2g}")
+                if centre > 0 and math.isfinite(row.d) else WINDOW_SPREAD_ONLY.format(axis=name, dq=f"{moved:.2g}"))
+        marked.append(replace(row, window_spread=moved, note="; ".join(part for part in (row.note, text) if part)))
+    return tuple(marked)
+
+
 def clean(fit: WindowFit) -> bool:
     """A fit good enough to start the next frame from: fitted, Xc determined (with a halo), and no peak at a limit
     of its width or position or below its significance (an amorphous frame's peaks would lead the next astray)."""
@@ -751,8 +808,8 @@ def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Option
     across = across if across is not None and across > ACROSS_MAX_DEG else None
     kernel_at, why = footprint_kernel(curve, setup)
 
-    def fitted(begin, kernel=kernel_at):
-        return fit_window(curve.q, curve.intensity, curve.sigma, setup.window, setup.seeds, profile=setup.profile,
+    def fitted(begin, kernel=kernel_at, window=setup.window):
+        return fit_window(curve.q, curve.intensity, curve.sigma, window, setup.seeds, profile=setup.profile,
                           halo=setup.halo, reference=reference, halo_min_fwhm=setup.halo_min_fwhm, start=begin,
                           kernel_at=kernel)
 
@@ -775,6 +832,9 @@ def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Option
     step = float(np.median(np.diff(fit.x))) if fit.x.size > 1 else math.nan
     sizing = setup if across is None else replace(setup, instrument_fwhm=0.0, instrument_from=None)
     rows = _rows(fit, sizing, step, convolved, variants, curve.axis) if fit.ok else ()
+    if rows and fit.weighted and fit.chi2_red > SCATTERED_CHI2:  # the scaled ± say little: how far q moves
+        rows = _with_window_spread(rows, _window_spread(curve, setup, fit, lambda window: fitted(
+            fit.as_start(), kernel_at, window)), curve.axis)
     if across is not None:  # the width of an arc across |q| is no size: L only in the note, for a spot
         rows = tuple(_across_row(row) for row in rows)
     elif curve.axis:
@@ -856,14 +916,16 @@ def table_rows(result: WindowResult) -> list[list[Any]]:
     return rows
 
 
-STATISTICAL = "± are statistical only: the calibration (distance, λ) moves every q and d alike"
+STATISTICAL = ("± are statistical only: the calibration moves q and d too, its distance and λ every peak alike, its "
+               "beam centre and tilt each ring differently (on the standard, as much as its line check finds)")
 BOUND_ERROR = ("L err of a lower bound: the statistical error of the bound itself, not a range the size lies in "
                "(the size can be any length above L)")
 """What the errors of a window fit include, and what they leave out."""
 SCATTERED_CHI2 = 10.0
 """χ²ᵣ above which the scatter about the fit, not the σ of the points, makes the errors (``SCATTERED``)."""
 SCATTERED = ("χ²ᵣ = {chi2}: the points scatter about the fit far more than their σ (another peak shape, a missing peak, "
-             "a sloping background); the ± are scaled by √χ²ᵣ, and how much the values move with the window says more")
+             "a sloping background; for a strong peak the σ of its counts are small); the ± are scaled by √χ²ᵣ, and "
+             "each peak's note says how far it moves with the window")
 TIGHT_CHI2 = 0.2
 """χ²ᵣ below which the points scatter about the fit much less than their σ (``TIGHT``)."""
 TIGHT = ("χ²ᵣ = {chi2}: the points scatter about the fit much less than their σ (neighbouring bins share pixels, "

@@ -2,8 +2,12 @@
 from PyQt5.QtCore import QSignalBlocker
 
 from src.gimap.app.presentation.components import install_safe_wheel_behavior
-from src.gimap.app.presentation.i18n import tr
+from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.theme import set_role
+from src.gimap.shared.detector_io.module_gaps import SHAPES
+
+LIKELY_MODEL = "{name} by its frame size. If it is another detector, choose that under Detector model."
+"""The detector line when a Pilatus frame size gave the pixel size and the file names no detector."""
 
 
 class PixelSourceMixin:
@@ -112,5 +116,9 @@ class PixelSourceMixin:
             self.detector_label.setText(tr("Not identified — choose a detector model"))
         elif name == "custom":
             self.detector_label.setText(tr("Custom pixel size"))
-        else:
-            self.detector_label.setText(tr("Model unknown. Check the pixel size above."))
+        else:  # a Pilatus frame size gave the pixel size: the model it is, to be confirmed
+            metadata = getattr(self.image, "metadata", None) or {}
+            guess = (SHAPES.get(tuple(self.image.data.shape)) if self.image is not None
+                     and metadata.get("pixel_size_source") == "frame shape" else None)
+            self.detector_label.setText(trf(LIKELY_MODEL, name=guess) if guess
+                                        else tr("Model unknown. Check the pixel size above."))

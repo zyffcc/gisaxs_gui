@@ -120,12 +120,18 @@ PEAK_WINDOW_ZH = {
     "≥: a lower bound. The width the instrument adds is not removed: give Instrument FWHM (from a standard) under "
     "Crystallite size.":
         "≥：下限。仪器带来的展宽没有扣除：请在“晶粒尺寸（Scherrer）”下给出仪器半高宽（由标样得到）。",
-    "± are statistical only: the calibration (distance, λ) moves every q and d alike":
-        "± 只含统计误差：标定（距离、λ）会使所有 q 和 d 一起移动",
+    "± are statistical only: the calibration moves q and d too, its distance and λ every peak alike, its beam centre "
+    "and tilt each ring differently (on the standard, as much as its line check finds)":
+        "± 只含统计误差：标定也会移动 q 和 d，其距离和 λ 使所有峰一起移动，其光束中心和倾斜使各环移动不同（在标样上，幅度与其谱线检查所得相当）",
     "χ²ᵣ = {chi2}: the points scatter about the fit far more than their σ (another peak shape, a missing peak, a "
-    "sloping background); the ± are scaled by √χ²ᵣ, and how much the values move with the window says more":
-        "χ²ᵣ = {chi2}：数据点围绕拟合的离散远大于它们的 σ（峰形不同、少了一个峰、背景倾斜）；± 已乘以 √χ²ᵣ，"
-        "改变窗口时数值变化多少更能说明问题",
+    "sloping background; for a strong peak the σ of its counts are small); the ± are scaled by √χ²ᵣ, and each peak's "
+    "note says how far it moves with the window":
+        "χ²ᵣ = {chi2}：数据点围绕拟合的离散远大于它们的 σ（峰形不同、少了一个峰、背景倾斜；强峰计数的 σ 很小）；"
+        "± 已乘以 √χ²ᵣ，每个峰的备注给出它随窗口移动多少",
+    "{axis} moves by up to {dq} Å⁻¹ ({spacing} by {dd} Å) with the window 10 % narrower or wider at each edge":
+        "窗口每边收窄或放宽 10 % 时，{axis} 最多移动 {dq} Å⁻¹（{spacing} 移动 {dd} Å）",
+    "{axis} moves by up to {dq} Å⁻¹ with the window 10 % narrower or wider at each edge":
+        "窗口每边收窄或放宽 10 % 时，{axis} 最多移动 {dq} Å⁻¹",
     "the footprint is not removed: {why}": "未去除光斑足迹：{why}",
     "the footprint removed at each frame's αi": "按每一帧的 αi 去除光斑足迹",
     "Peak positions: {text}": "峰位：{text}",

@@ -22,7 +22,8 @@ FROM_HEADER, FROM_NXS, FROM_USER, FROM_IMPORT, MISSING, KEPT, FROM_ANALYZE = (
 SOURCE_TEXT = {
     FROM_HEADER: "From the file header.",
     FROM_NXS: "From the companion NXS file.",
-    FROM_USER: "Entered by you.",
+    FROM_USER: "Entered by you. At small angles the rings cannot check it: another energy gives another distance "
+               "that fits as well.",
     FROM_IMPORT: "From the imported calibration.",
     MISSING: "Not in the file. Enter the energy in keV or the wavelength in Å.",
     KEPT: "Not in this file: the energy entered for the image before is used — check it.",

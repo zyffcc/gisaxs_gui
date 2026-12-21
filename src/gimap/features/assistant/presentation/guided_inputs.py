@@ -19,6 +19,9 @@ from .guided_questions import answer_text, calibration_filters
 from .guided_text import label
 
 AUTOMATIC_MATCH = " · Picked from the saved profiles by detector: check it is this experiment's"
+AUTOMATIC_MATCH_BY_SIZE = (" · Picked from the saved profiles by frame size (the file names no detector): check it is "
+                           "this experiment's")
+"""The same when the frame's file names no detector: a profile of another experiment of the same size matches too."""
 KEEPS_ANGLE = ("Run Analysis keeps this αi unless two features of the frame (the specular spot, the Yoneda band, the "
                "horizon) agree on another angle; Keep entered αi keeps it in any case.")
 KEEPS_ANGLE_PEAKS = ("Run Analysis finds the peaks and keeps this αi unless two features of the frame (the specular "
@@ -394,7 +397,7 @@ class GuidedInputsMixin:
                 # a profile matched by detector, read from the file beside the frame: that file
                 name = trf("Beside frame · {name}", name=_location(current or ref.get("path")))
             elif geometry.get("resolved_by") == "matched" and not (self.report or {}).get("ok"):
-                name += tr(AUTOMATIC_MATCH)  # which profile, and why it may not be this experiment's
+                name += tr(AUTOMATIC_MATCH if status.get("detector") else AUTOMATIC_MATCH_BY_SIZE)  # why it may not be
                 if source.partition(" [")[0].endswith(" keV used)") and geometry.get("wavelength_A"):
                     name += trf(" · Previous override λ {value} Å", value=f"{geometry['wavelength_A']:.7g}")
         else:

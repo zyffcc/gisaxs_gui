@@ -60,9 +60,9 @@ SAXS_RUN_ZH = {
     "1 resolution-limited peak far above the background kept as a ring": "1 个受分辨率限制、远高于背景的峰按衍射环保留",
     "FWHM = {low} Å⁻¹ (one fitted ring)": "FWHM = {low} Å⁻¹（拟合了一个环）",
     "1 peak fitted on the full-ring I(q) ({flagged} with a warning).": "在整环 I(q) 上拟合了 1 个峰（{flagged} 个有警告）。",
-    "FWHM = {low} Å⁻¹ (one fitted ring), with the instrument's broadening: on a calibrant this is the instrument's "
-    "resolution.":
-        "FWHM = {low} Å⁻¹（拟合了一个环），包含仪器展宽：在标样上它就是仪器的分辨率。",
+    "FWHM = {low} Å⁻¹ (one fitted ring), with the instrument's broadening; only a calibrant of large crystallites "
+    "(LaB₆, Si, CeO₂) gives the instrument's resolution.":
+        "FWHM = {low} Å⁻¹（拟合了一个环），包含仪器展宽；只有大晶粒的标样（LaB₆、Si、CeO₂）给出仪器的分辨率。",
     "FWHM {low} Å⁻¹ (1 ring)": "FWHM 为 {low} Å⁻¹（1 个环）",
     "1 peak ({flagged} with a warning)": "1 个峰（{flagged} 个有警告）",
     "FWHM {low} Å⁻¹": "FWHM 为 {low} Å⁻¹",
@@ -72,15 +72,16 @@ SAXS_RUN_ZH = {
     "one place":
         "每个峰在至少 80 % 的已测方向上都高出两侧，正如粉末环那样；热像素和宇宙射线只出现在一处",
     "FWHM = {low}–{high} Å⁻¹ across {count} fitted rings": "拟合的 {count} 个环的 FWHM = {low}–{high} Å⁻¹",
-    "the instrument's broadening is not removed: on a calibrant these widths are the instrument's resolution, and the "
-    "Scherrer lengths of a sample are lower bounds (Analyze ▸ Fit Peaks in a Window removes a given instrumental FWHM)":
-        "未扣除仪器展宽：对标样而言这些宽度就是仪器分辨率，样品的 Scherrer 长度则是下限（分析 ▸ 窗口内拟合峰 可以扣除"
-        "给定的仪器 FWHM）",
+    "the instrument's broadening is not removed: only a calibrant of large crystallites (LaB₆, Si, CeO₂) gives the "
+    "instrument's resolution (silver behenate's small crystallites widen its rings), and the Scherrer lengths of a "
+    "sample are lower bounds (Analyze ▸ Fit Peaks in a Window removes a given instrumental FWHM)":
+        "未扣除仪器展宽：只有大晶粒的标样（LaB₆、Si、CeO₂）给出仪器分辨率（山嵛酸银的小晶粒会使其环变宽），样品的 "
+        "Scherrer 长度则是下限（分析 ▸ 窗口内拟合峰 可以扣除给定的仪器 FWHM）",
     "{total} peaks fitted on the full-ring I(q) ({flagged} with a warning).":
         "在整环 I(q) 上拟合了 {total} 个峰（{flagged} 个有警告）。",
-    "FWHM = {low}–{high} Å⁻¹ across {count} fitted rings, with the instrument's broadening: on a calibrant these are "
-    "the instrument's resolution.":
-        "拟合的 {count} 个环的 FWHM = {low}–{high} Å⁻¹，含仪器展宽：对标样而言这就是仪器分辨率。",
+    "FWHM = {low}–{high} Å⁻¹ across {count} fitted rings, with the instrument's broadening; only a calibrant of large "
+    "crystallites (LaB₆, Si, CeO₂) gives the instrument's resolution.":
+        "拟合的 {count} 个环的 FWHM = {low}–{high} Å⁻¹，含仪器展宽；只有大晶粒的标样（LaB₆、Si、CeO₂）给出仪器分辨率。",
     "{matched} of {total} peaks indexed to the phases given ({ambiguous} ambiguous).":
         "{total} 个峰中有 {matched} 个标定到给出的物相（{ambiguous} 个有歧义）。",
     "No phases given: name the material in Analyze ▸ Phases to index the rings.":

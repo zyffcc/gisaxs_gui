@@ -28,6 +28,25 @@ def _app() -> QApplication:
     return QApplication.instance() or QApplication([])
 
 
+def test_a_pilatus_frame_size_names_the_likely_model_to_confirm() -> None:
+    """A file that names no detector but has a Pilatus 1M frame size: the pixel size came from the size, and the
+    detector line names the model to confirm instead of “Model unknown”."""
+    _app()
+    dialog = GeometryCalibrationDialog(app_context=_calibration_context())
+    try:
+        image = DetectorImage(np.ones((1043, 981), np.float32), np.zeros((1043, 981), bool), Path("agbh_0001.edf"),
+                              pixel_size_x_m=172e-6, pixel_size_y_m=172e-6,
+                              metadata={"pixel_size_source": "frame shape"})
+        dialog._image_loaded(image)
+        assert dialog.detector_label.text().startswith("Pilatus 1M by its frame size. If it is another detector")
+        dialog._image_loaded(DetectorImage(np.ones((32, 40), np.float32), np.zeros((32, 40), bool), Path("s.cbf"),
+                                           pixel_size_x_m=75e-6, pixel_size_y_m=75e-6))
+        assert dialog.detector_label.text() == "Model unknown. Check the pixel size above."
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+
+
 def test_the_calibration_energy_is_required_when_the_file_states_none() -> None:
     _app()
     dialog = GeometryCalibrationDialog(app_context=_calibration_context())
@@ -41,7 +60,7 @@ def test_the_calibration_energy_is_required_when_the_file_states_none() -> None:
         assert dialog.energy_source_label.property("gimapRole") == "warning"
         dialog.energy_spin.setValue(10.0)  # typed by the person
         assert dialog.calibrate_button.isEnabled() and dialog.run_energy_source() == "entered by user"
-        assert dialog.energy_source_label.text() == "Entered by you."
+        assert dialog.energy_source_label.text().startswith("Entered by you. At small angles the rings cannot check it")
         dialog._image_loaded(image)  # the next image without energy: the value is kept, and said to be checked
         assert dialog.energy_spin.value() == 10.0 and dialog.energy_source_label.text().startswith("Not in this file")
         stated = DetectorImage(np.ones((32, 40), np.float32), np.zeros((32, 40), bool), Path("s.cbf"), energy_kev=8.04)
