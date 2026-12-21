@@ -1,0 +1,432 @@
+"""Combine Detector Positions: frames of one sample taken with the detector moved, put on the pixel grid of the
+frame on screen to fill its module gaps (``domain.detector_positions``; Physics and Methods 4.13).
+
+The result is written as a TIFF with a JSON record beside it, as Save raw sum writes a sum, and opens like any frame:
+geometry, masks and corrections of the frame on screen apply to it unchanged, since it is on the same grid.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import shutil
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional, Sequence
+
+import numpy as np
+
+from src.gimap.shared.bad_pixels import find_bad_pixels
+from src.gimap.shared.detector_io import load_detector_image, output_frame, write_frame
+from src.gimap.shared.detector_io.models import detector_values
+from src.gimap.shared.detector_io.radiation import HC_KEV_ANGSTROM
+from src.gimap.shared.reproduction import file_reference
+from src.gimap.shared.version import SOFTWARE as RELEASE
+
+from ..domain.detector_positions import Agreement, FoundShift, agreement, combine, find_shift, residual, shifted
+from ..domain.normalisation import header_values
+from ..domain.corrections import guard_invalid
+from ..domain.validity import valid_pixels
+from .frame_preprocessing import floating
+
+SCHEMA = 1
+RATIO_WARN, RATIO_STOP = 0.05, 0.15
+"""The moved frame, dose-scaled, may differ from the frame on screen where both are bright by up to ``RATIO_WARN``
+(beam current, a monitor's noise) unremarked; beyond ``RATIO_STOP`` the two are not combined unless the moved frame
+is scaled to the overlap."""
+EXCESS_WARN, EXCESS_STOP = 0.03, 0.10
+"""The scatter of the ratio between 16-px blocks beyond counting statistics: a pattern that differs (a moved sample,
+beam damage, another αi, a wrong shift) rather than a brightness."""
+RESIDUAL_WARN = 0.25
+"""A shift whose fraction of a pixel is larger than this is said with the error it leaves in q."""
+"""A typed shift that the overlap puts farther than this away is said, with the shift the overlap gives."""
+WRITTEN_KEYS = ("detector_name", "pixel_size_x_m", "pixel_size_y_m", "energy_kev", "wavelength_angstrom",
+                "distance_m")
+
+NO_DARK = ("The dark frame and the flat field move with the detector, so they cannot be applied to frames combined "
+           "on one grid. Combine frames without them (Mask & corrections ▸ Corrections); photon-counting detectors "
+           "with module gaps need neither.")
+OTHER_DETECTOR = "{name} is {shape} pixels, the frame on screen {reference}: combine frames of one detector."
+NEEDS_EXPOSURE = ("{name} has no exposure time in its header, the frame on screen has one: the two cannot be put on "
+                  "one dose. Scale it to the overlap.")
+SAME_FRAME = "{name} is the frame on screen."
+NO_OVERLAP = "{name} does not overlap the frame on screen enough to find the shift: type it."
+OK_LINE = "Overlap: {ratio}× the intensity of the frame on screen, the same pattern ({pixels} bright pixels)."
+BRIGHTER = ("Overlap: {ratio}× the intensity of the frame on screen: more than the beam drifts. Check the exposure and "
+            "monitor, or scale this frame to the overlap.")
+BRIGHTER_TIME = ("Overlap: {ratio}× the intensity of the frame on screen: more than the beam drifts. Its header gives "
+                 "t = {exposure} s, the frame on screen t = {reference} s; the overlap matches t = {implied} s. "
+                 "Check the exposure and monitor, or scale this frame to the overlap.")
+PATTERN = ("Overlap: the pattern differs by {excess} % beyond counting noise ({pixels} bright pixels): a moved sample, "
+           "beam damage, another αi or a wrong shift.")
+FEW_BRIGHT = "Overlap: too few bright pixels in common to compare the two frames."
+RATIO_ONLY = ("Overlap: {ratio}× the intensity of the frame on screen ({pixels} bright pixels); too few bright regions "
+              "to compare the pattern.")
+NEEDS_MONITOR = ("{name} has no monitor {monitor} in its header, the frame on screen has one: the two cannot be put on "
+                 "one dose. Scale it to the overlap.")
+CANNOT_SCALE = "{name} cannot be scaled to the overlap: too few bright pixels in common."
+REPEATS_AT = ("The overlap matches almost as well at Δrow {rows}, Δcol {cols} px: the pattern repeats. Check that the "
+              "shift is the one the detector was moved by, or type it.")
+TYPED_ELSEWHERE = "The overlap fits best at Δrow {rows}, Δcol {cols} px (typed: {typed_rows}, {typed_cols})."
+FRACTION = "The shift is applied in whole pixels: {fraction} px off, Δq up to {dq} Å⁻¹ in the pixels it fills."
+FRACTION_NO_Q = "The shift is applied in whole pixels: {fraction} px off in the pixels it fills."
+SCALED = "Scaled to the overlap: ×{factor}."
+POSITION_TEMPLATES = (OTHER_DETECTOR, SAME_FRAME, NO_OVERLAP, NEEDS_EXPOSURE, NEEDS_MONITOR)
+"""Messages with values that the interface translates (``presentation/texts.TEMPLATES``)."""
+NO_EXPOSURES = ("No exposure time in the headers: the frames are combined as equally exposed. The overlap ratio "
+                "shows whether they were.")
+
+
+@dataclass(frozen=True)
+class PositionFrame:
+    """A frame read for combining: counts, the pixels with data (bad pixels removed on its own grid) and its dose."""
+
+    path: Path
+    frame_index: int
+    data: np.ndarray
+    valid: np.ndarray
+    exposure_s: Optional[float]
+    monitors: dict
+    metadata: dict = field(repr=False, default_factory=dict)
+    bad_pixels: int = 0
+    frames_in_file: int = 1
+    guard_px: int = 0
+    """The gap guard (Physics and Methods 4.7) applied on the frame's own grid."""
+
+    @property
+    def name(self) -> str:
+        return self.path.name + (f" · frame {self.frame_index + 1}" if self.frames_in_file > 1 else "")
+
+    def has_monitor(self, monitor: str) -> bool:
+        return bool(monitor) and _positive(self.monitors.get(monitor))
+
+    def dose(self, monitor: str = "") -> float:
+        """Exposure × the named monitor where the header has them, else 1 for what it lacks."""
+        value = float(self.exposure_s) if _positive(self.exposure_s) else 1.0
+        if self.has_monitor(monitor):
+            value *= float(self.monitors[monitor])
+        return value
+
+
+def _without_bad(data, valid, metadata, remove_bad: bool, guard_px: int = 0) -> tuple[np.ndarray, int]:
+    """Hot and dead pixels found on the frame's own grid, then the gap guard around every invalid pixel: both move
+    with the detector, so they are applied before the shift."""
+    bad_count = 0
+    if remove_bad:
+        bad = find_bad_pixels(data, valid, counts=not floating(metadata)).mask
+        bad_count = int(np.count_nonzero(bad & valid))
+        valid = valid & ~bad
+    if guard_px > 0:
+        valid = guard_invalid(valid, int(guard_px))
+    return valid, bad_count
+
+
+def _exposure(values: dict) -> Optional[float]:
+    value = values.get("exposure_time_s")
+    return float(value) if _positive(value) else None
+
+
+def read_position(path, frame_index: int = 0, *, remove_bad: bool = True, frames_in_file: int = 1,
+                  guard_px: int = 0) -> PositionFrame:
+    """A frame of a file, read as Analyze reads it; ``guard_px``: the gap guard of the frame on screen."""
+    image = load_detector_image(path, frame_idx=int(frame_index))
+    data = detector_values(image.data)
+    metadata = dict(image.metadata or {})
+    valid = valid_pixels(data, image.mask, negatives_valid=floating(metadata))
+    valid, bad = _without_bad(data, valid, metadata, remove_bad, guard_px)
+    values = header_values(metadata)
+    return PositionFrame(Path(path), int(frame_index), np.asarray(data, dtype=np.float64), valid, _exposure(values),
+                         dict(values.get("monitors") or {}), metadata, bad, max(1, int(frames_in_file)),
+                         max(0, int(guard_px)))
+
+
+def reference_position(analysis, *, remove_bad: bool = True) -> PositionFrame:
+    """The frame on screen (of a sum, the sum) before masks and corrections."""
+    corrections = getattr(analysis, "corrections", None)
+    if corrections is not None and (getattr(corrections, "dark_path", "")
+                                    or getattr(corrections, "flat_field_path", "")):
+        raise ValueError(NO_DARK)
+    raw = analysis.raw_data if analysis.raw_data is not None else analysis.data
+    valid = analysis.raw_valid if analysis.raw_valid is not None else analysis.valid
+    metadata = dict(analysis.metadata or {})
+    guard = max(0, int(getattr(corrections, "gap_guard_px", 0) or 0))
+    valid, bad = _without_bad(raw, np.asarray(valid, bool), metadata, remove_bad, guard)
+    values = analysis.header_values or header_values(metadata)
+    return PositionFrame(Path(analysis.path), int(analysis.frame_index), np.asarray(raw, dtype=np.float64), valid,
+                         _exposure(values), dict(values.get("monitors") or {}), metadata, bad,
+                         max(1, int(getattr(analysis, "frame_count", 1) or 1)), guard)
+
+
+def same_detector(reference: PositionFrame, frame: PositionFrame) -> None:
+    if frame.data.shape != reference.data.shape:
+        raise ValueError(OTHER_DETECTOR.format(name=frame.name, shape="×".join(map(str, frame.data.shape)),
+                                               reference="×".join(map(str, reference.data.shape))))
+    if frame.path == reference.path and frame.frame_index == reference.frame_index:
+        raise ValueError(SAME_FRAME.format(name=frame.name))
+
+
+def find_position(reference: PositionFrame, frame: PositionFrame) -> FoundShift:
+    """The shift of ``frame`` against the frame on screen, from their overlap."""
+    same_detector(reference, frame)
+    found = find_shift(reference.data, reference.valid, frame.data, frame.valid)
+    if found is None:
+        raise ValueError(NO_OVERLAP.format(name=frame.name))
+    return found
+
+
+def q_per_pixel(geometry, metadata: Optional[dict] = None) -> Optional[float]:
+    """2π·p / (λ·D) in Å⁻¹: an upper bound of the change of q across one pixel (largest at small angles). From the
+    geometry in use, else from the header's pixel size, wavelength (or energy) and distance (a frame without a beam
+    centre has no geometry yet)."""
+    metadata = metadata or {}
+    energy = metadata.get("energy_kev")
+    sources = (
+        (getattr(geometry, "pixel_size_x_m", None), getattr(geometry, "wavelength_angstrom", None),
+         getattr(geometry, "distance_m", None)),
+        (metadata.get("pixel_size_x_m"),
+         metadata.get("wavelength_angstrom") or (HC_KEV_ANGSTROM / float(energy) if _positive(energy) else None),
+         metadata.get("distance_m")),
+    )
+    for pixel, wavelength, distance in sources:
+        if all(_positive(value) for value in (pixel, wavelength, distance)):
+            return 2.0 * math.pi * float(pixel) / (float(wavelength) * float(distance))
+    return None
+
+
+def _positive(value) -> bool:
+    try:
+        return math.isfinite(float(value)) and float(value) > 0
+    except (TypeError, ValueError):
+        return False
+
+
+@dataclass(frozen=True)
+class PositionCheck:
+    """What the dialog says under a moved frame, and whether it may be combined."""
+
+    rows: int
+    cols: int
+    scale: float
+    """The factor on the frame's dose from scaling it to the overlap (1: not scaled)."""
+    agreement: Optional[Agreement]
+    blocked: bool
+    lines: tuple = ()
+    """``(template, values, level)``: level ``ok``, ``warn`` or ``stop``."""
+
+
+def check_position(reference: PositionFrame, frame: PositionFrame, rows: float, cols: float, *, monitor: str = "",
+                   found: Optional[FoundShift] = None, typed: bool = False, scale_to_overlap: bool = False,
+                   dq_per_px: Optional[float] = None) -> PositionCheck:
+    """The frame moved by the whole shift nearest (``rows``, ``cols``) against the frame on screen."""
+    same_detector(reference, frame)
+    lines = []
+    whole_rows, whole_cols = int(round(rows)), int(round(cols))
+    fraction = found.residual if found is not None and not typed else residual(rows, cols)
+    if fraction > RESIDUAL_WARN:
+        if dq_per_px:
+            lines.append((FRACTION, {"fraction": f"{fraction:.2f}", "dq": f"{fraction * dq_per_px:.2g}"}, "warn"))
+        else:
+            lines.append((FRACTION_NO_Q, {"fraction": f"{fraction:.2f}"}, "warn"))
+    if typed and found is not None and found.whole != (whole_rows, whole_cols):
+        lines.append((TYPED_ELSEWHERE, {"rows": f"{found.rows:.1f}", "cols": f"{found.cols:.1f}",
+                                        "typed_rows": f"{rows:g}", "typed_cols": f"{cols:g}"}, "warn"))
+    elif not typed and found is not None and found.repeat is not None:
+        lines.append((REPEATS_AT, {"rows": found.repeat[0], "cols": found.repeat[1]}, "warn"))
+    blocked = False
+    if not scale_to_overlap:
+        if (reference.exposure_s is None) != (frame.exposure_s is None):
+            lines.append((NEEDS_EXPOSURE, {"name": frame.name}, "stop"))
+            blocked = True
+        elif reference.exposure_s is None:
+            lines.append((NO_EXPOSURES, {}, "warn"))  # an assumption to check, not a silent default
+        if monitor and reference.has_monitor(monitor) != frame.has_monitor(monitor):
+            lines.append((NEEDS_MONITOR, {"name": frame.name, "monitor": monitor}, "stop"))
+            blocked = True
+    moved, moved_valid = shifted(frame.data, frame.valid, whole_rows, whole_cols)
+    dose_ratio = reference.dose(monitor) / frame.dose(monitor)
+    found_agreement = agreement(reference.data, reference.valid, moved, moved_valid, dose_ratio)
+    scale = 1.0
+    usable = found_agreement is not None and math.isfinite(found_agreement.ratio) and found_agreement.ratio > 0
+    if scale_to_overlap and not usable:
+        lines.append((CANNOT_SCALE, {"name": frame.name}, "stop"))
+        blocked = True
+    if found_agreement is None:
+        lines.append((FEW_BRIGHT, {}, "warn"))
+    else:
+        ratio = found_agreement.ratio
+        excess = found_agreement.excess
+        if scale_to_overlap and usable:
+            scale = ratio
+            lines.append((SCALED, {"factor": f"{1.0 / ratio:.3g}"}, "ok"))
+            ratio = 1.0
+        if excess is None:
+            level = "stop" if abs(ratio - 1.0) > RATIO_STOP else "warn"
+            blocked = blocked or level == "stop"
+            lines.append((RATIO_ONLY, {"ratio": f"{ratio:.3g}", "pixels": found_agreement.pixels}, level))
+        elif excess > EXCESS_STOP:
+            lines.append((PATTERN, {"excess": f"{100 * excess:.0f}", "pixels": found_agreement.pixels}, "stop"))
+            blocked = True
+        elif abs(ratio - 1.0) > RATIO_WARN:
+            level = "stop" if abs(ratio - 1.0) > RATIO_STOP else "warn"
+            blocked = blocked or level == "stop"
+            if frame.exposure_s and reference.exposure_s and not monitor:
+                lines.append((BRIGHTER_TIME, {"ratio": f"{ratio:.3g}", "exposure": f"{frame.exposure_s:g}",
+                                              "reference": f"{reference.exposure_s:g}",
+                                              "implied": f"{frame.exposure_s * ratio:.3g}"}, level))
+            else:
+                lines.append((BRIGHTER, {"ratio": f"{ratio:.3g}"}, level))
+        elif excess > EXCESS_WARN:
+            lines.append((PATTERN, {"excess": f"{100 * excess:.0f}", "pixels": found_agreement.pixels}, "warn"))
+        else:
+            lines.append((OK_LINE, {"ratio": f"{ratio:.3g}", "pixels": found_agreement.pixels}, "ok"))
+    return PositionCheck(whole_rows, whole_cols, scale, found_agreement, blocked, tuple(lines))
+
+
+@dataclass(frozen=True)
+class PositionChoice:
+    """A moved frame with the shift chosen for it."""
+
+    frame: PositionFrame
+    rows: float
+    cols: float
+    how: str
+    """``typed`` or ``found`` (from the overlap)."""
+    check: PositionCheck
+    found: Optional[FoundShift] = None
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _reserve(folder: Path, stem: str) -> tuple[Path, Path, Path]:
+    for index in range(1, 10001):
+        base = stem if index == 1 else f"{stem}_{index}"
+        paths = (folder / f"{base}.tif", folder / f"{base}_sigma.tif", folder / f"{base}.json")
+        made = []
+        try:
+            for path in paths:
+                path.touch(exist_ok=False)
+                made.append(path)
+            return paths
+        except FileExistsError:
+            for path in made:
+                path.unlink(missing_ok=True)
+    raise ValueError("No free file name for the combined frame in this folder.")
+
+
+def combine_positions(reference: PositionFrame, choices: Sequence[PositionChoice], folder, *, monitor: str = "",
+                      software: str = "") -> Path:
+    """Write the frames combined on the grid of ``reference`` (TIFF, its σ as ``_sigma.tif``, a JSON record) and
+    check the TIFF read back; the TIFF's path."""
+    if not choices:
+        raise ValueError("Add at least one frame taken at another detector position.")
+    blocked = [choice.frame.name for choice in choices if choice.check.blocked]
+    if blocked:
+        raise ValueError("Not combined: " + ", ".join(blocked) + " (see the lines under each frame).")
+    frames = [(reference.data, reference.valid, reference.dose(monitor))]
+    for choice in choices:
+        moved, moved_valid = shifted(choice.frame.data, choice.frame.valid, choice.check.rows, choice.check.cols)
+        frames.append((moved, moved_valid, choice.frame.dose(monitor) * choice.check.scale))
+    combined = combine(frames)
+    covered = np.bincount(combined.coverage.ravel(), minlength=len(frames) + 1)
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    stem = f"{reference.path.stem[:48]}_positions{len(frames)}"
+    image, sigma_path, record_path = _reserve(folder, stem)
+    written = output_frame(combined.data, "tiff", invalid=~combined.valid)
+    digest = hashlib.sha256(np.ascontiguousarray(written.data, dtype=written.data.dtype.newbyteorder("<"))).hexdigest()
+    header = {key: reference.metadata[key] for key in WRITTEN_KEYS if reference.metadata.get(key) is not None}
+    if reference.exposure_s:
+        header["exposure_time_s"] = float(reference.exposure_s)
+    if monitor and reference.monitors.get(monitor):
+        header.update(monitor=float(reference.monitors[monitor]), monitor_source=monitor)
+    angle = reference.metadata.get("incidence_deg")  # (a header's or a file name's: the frames are of one sample)
+    if isinstance(angle, (int, float)) and math.isfinite(angle) and 0 < angle < 90:
+        said = str(reference.metadata.get("incidence_source") or "header")[:200]
+        header.update(incidence_deg=float(angle), incidence_source=f"{said} (of {reference.path.name[:80]})")
+    info = {"schema": SCHEMA, "frames": len(frames), "shape": list(combined.data.shape),
+            "dtype": written.data.dtype.name, "pixels_sha256": digest, "record": record_path.name,
+            "sigma": sigma_path.name}
+    header["gimap_detector_positions"] = info
+    inputs = [{"file": str(reference.path), "frame": reference.frame_index + 1, "role": "reference",
+               "exposure_s": reference.exposure_s, "monitor": reference.monitors.get(monitor) if monitor else None,
+               "bad_pixels_removed": reference.bad_pixels, "gap_guard_px": reference.guard_px,
+               "sha256": _sha256(reference.path)}]
+    for choice in choices:
+        check = choice.check
+        inputs.append({
+            "file": str(choice.frame.path), "frame": choice.frame.frame_index + 1, "role": "moved detector",
+            "shift_px": {"rows": choice.rows, "cols": choice.cols, "how": choice.how},
+            "applied_px": {"rows": check.rows, "cols": check.cols},
+            "fraction_left_px": residual(choice.rows, choice.cols) if choice.how == "typed" else (
+                choice.found.residual if choice.found is not None else None),
+            "overlap_score": choice.found.score if choice.found is not None else None,
+            "overlap_ratio": check.agreement.ratio if check.agreement is not None else None,
+            "overlap_pattern_excess": check.agreement.excess if check.agreement is not None else None,
+            "scaled_to_overlap": check.scale if check.scale != 1.0 else None,
+            "exposure_s": choice.frame.exposure_s,
+            "monitor": choice.frame.monitors.get(monitor) if monitor else None,
+            "bad_pixels_removed": choice.frame.bad_pixels, "gap_guard_px": choice.frame.guard_px,
+            "sha256": _sha256(choice.frame.path)})
+    record = {
+        "gimap_detector_positions": info,
+        "operation": ("frames of one sample with the detector moved, shifted in whole pixels onto the grid of the "
+                      "reference (no interpolation) after removing each frame's own invalid and bad pixels; each "
+                      "pixel = reference dose × sum of counts / sum of doses of the frames valid there "
+                      "(Physics and Methods 4.13)"),
+        "dose": "exposure" + (f" × monitor {monitor}" if monitor else "") if reference.exposure_s else "equal",
+        "inputs": inputs,
+        "pixels_filled": combined.filled,
+        "pixels_by_frames": {str(n): int(covered[n]) for n in range(len(covered)) if covered[n]},
+        "sigma_frame": sigma_path.name,
+        "pixel_values": written.record,
+        "software": software or RELEASE,
+    }
+    try:
+        write_frame(image, written.data, "tiff", header)
+        sigma = output_frame(combined.sigma, "tiff", invalid=~combined.valid)
+        write_frame(sigma_path, sigma.data, "tiff", {"gimap_sigma_of": image.name, "gimap_sigma_of_sha256": digest})
+        check = load_detector_image(image)
+        read_valid = valid_pixels(detector_values(check.data), check.mask,
+                                  negatives_valid=written.data.dtype.kind == "f")
+        if (check.data.shape != combined.data.shape or not np.array_equal(read_valid, combined.valid)
+                or not np.allclose(check.data[combined.valid], written.data[combined.valid], rtol=0, atol=0)):
+            raise ValueError("The combined frame did not read back as written. Check the folder and try again.")
+        record.update(output=file_reference(image), tiff_readback="verified")
+        record_path.write_text(json.dumps(record, indent=2, allow_nan=False), encoding="utf-8")
+    except Exception:
+        for path in (image, sigma_path, record_path):
+            path.unlink(missing_ok=True)
+        raise
+    return image
+
+
+def carry_calibration(profile, combined) -> Optional[Path]:
+    """The calibration of the reference frame (``profile``, read from a calibration file) beside the combined frame
+    under its name, so Analyze finds it there (``geometry_files.sibling_poni``): the ``.poni`` it was read from,
+    copied; or, from another file, its geometry written as a ``.poni``. ``None``: nothing placed (a file of that
+    name is there already, or it could not be written)."""
+    from .geometry_files import write_poni_file
+
+    source, target = Path(profile.calibration_file or ""), Path(combined).with_suffix(".poni")
+    try:
+        if target.exists():
+            return None
+        if source.suffix.lower() == ".poni" and source.is_file():
+            shutil.copyfile(source, target)
+        else:
+            write_poni_file(profile.geometry, target, shape=profile.detector_shape, source=str(profile.source or ""))
+    except (OSError, ValueError):
+        return None
+    return target
+
+
+__all__ = ["EXCESS_STOP", "EXCESS_WARN", "NO_DARK", "POSITION_TEMPLATES", "PositionCheck", "PositionChoice",
+           "PositionFrame", "RATIO_STOP", "RATIO_WARN", "RESIDUAL_WARN", "carry_calibration", "check_position",
+           "combine_positions", "find_position", "q_per_pixel", "read_position", "reference_position", "same_detector"]

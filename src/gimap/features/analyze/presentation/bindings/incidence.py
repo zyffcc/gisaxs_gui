@@ -43,7 +43,8 @@ NOT_USED_NOTICE = (
 )
 NOT_USED_NO_PROFILE = "αi {value}° of your last session is not used: this detector has no instrument profile yet"
 USE_IT = "Use {value}°"
-CARRIED_TIP = "αi {value}° was entered for the frames in {folder}. Press Enter to keep it for this folder, or enter this folder's αi."
+CARRIED_TIP = ("αi {value}° was entered for the frames in {folder}. Click Keep (or press Enter in αi) to keep it for "
+               "this folder, or enter this folder's αi.")
 CARRIED_HEADER = "αi {value}° was entered for the frames in {folder}; the file header of this frame gives {header}°."
 KEEP_FOR_FOLDER = "Keep αi for This Folder"
 CARRIED_NOTE = "From another folder"
@@ -100,6 +101,15 @@ class IncidenceMixin:
         self._status(trf("αi {value}° kept for the frames in {folder}.", value=_degrees(self.view_model.state.incidence_deg),
                          folder=folder.name or str(folder)), "ok")
 
+    def carry_incidence_to(self, folder) -> Optional[float]:
+        """A frame made from the frame shown (Combine Detector Positions…) is written into ``folder``: the αi set by
+        hand for the frame shown is kept for that folder too. The value kept (``None``: none set for this frame)."""
+        value = self.view_model.state.incidence_deg
+        if value is None or self._incidence_folder is None or self.incidence_carried() is not None:
+            return None
+        self._incidence_kept = self._incidence_kept | {folder_key(Path(folder))}
+        return value
+
     def export_incidence_notes(self) -> dict:
         """For the record of an export: an αi carried over from another folder and not kept for this one."""
         carried = self.incidence_carried()
@@ -120,7 +130,7 @@ class IncidenceMixin:
         """What the Geometry step says of a value set by hand and not kept for the frame shown (English)."""
         if self.incidence_carried() is None:
             return ""
-        return "αi from another folder: press Enter in αi to keep it"
+        return "αi from another folder: click Keep beside αi, or enter this folder's αi"
 
     def _tell_carried_header(self, analysis) -> None:
         """Once per folder: the carried αi differs from the one this frame's header gives."""

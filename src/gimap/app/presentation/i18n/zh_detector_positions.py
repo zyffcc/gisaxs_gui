@@ -1,0 +1,113 @@
+"""Analyze ▸ Combine Detector Positions: frames taken with the detector moved fill the gaps of the frame shown."""
+
+DETECTOR_POSITIONS_ZH = {
+    "Combine &Detector Positions…": "合并探测器位置(&D)…",
+    "Fill the module gaps of the frame shown with frames taken with the detector moved":
+        "用探测器移位后拍的帧填补当前帧的模块缝隙",
+    "Combine Detector Positions": "合并探测器位置",
+    "Frames of this sample taken with the detector moved fill the gaps of the frame on screen. Each is shifted by "
+    "whole pixels onto it and combined by its exposure; the result opens as a new frame.":
+        "探测器移位后拍下的同一样品的帧可以填补当前帧的缝隙。每一帧按整像素移到当前帧上，并按曝光量合并；"
+        "结果作为新的一帧打开。",
+    "Frames at other detector positions": "其他探测器位置的帧",
+    "Add Frames…": "添加帧…",
+    "Shift of the selected frame": "所选帧的移位",
+    "Δrow (px)": "Δ行（px）",
+    "Δcol (px)": "Δ列（px）",
+    "Find from Overlap": "从重叠区求出",
+    "Scale this frame to the overlap": "按重叠区缩放这一帧",
+    "Combine and Open…": "合并并打开…",
+    "Frame on screen: {name} · {exposure}": "当前帧：{name} · {exposure}",
+    "no exposure time in the header": "文件头中没有曝光时间",
+    "1 px = {mm} mm. Typed shifts are checked against the overlap.": "1 px = {mm} mm。手动输入的移位会与重叠区核对。",
+    "Found from the overlap: Δrow {rows}, Δcol {cols} px (match {score}).":
+        "由重叠区求出：Δ行 {rows}，Δ列 {cols} px（匹配度 {score}）。",
+    "Typed.": "手动输入。",
+    "Reading the frames and finding their shifts …": "正在读取各帧并求移位 …",
+    "Comparing the overlap …": "正在比较重叠区 …",
+    "Combining and checking the written frame …": "正在合并并检查写出的帧 …",
+    "Add the frames taken with the detector moved (Add Frames…).": "添加探测器移位后拍的帧（添加帧…）。",
+    "Ready: Combine and Open… writes the combined frame in a folder you choose and opens it.":
+        "就绪：“合并并打开…”把合并后的帧写到你选的文件夹并打开它。",
+    "Not ready: see the lines under {name}.": "尚不能合并：请看 {name} 下面的说明。",
+    "Save the combined frame in": "把合并后的帧保存到",
+    "Open the frame whose gaps are to be filled first.": "请先打开要填补缝隙的那一帧。",
+    "Combined frame saved and opened: {name}": "合并后的帧已保存并打开：{name}",
+    # application messages
+    "The dark frame and the flat field move with the detector, so they cannot be applied to frames combined on one "
+    "grid. Combine frames without them (Mask & corrections ▸ Corrections); photon-counting detectors with module gaps "
+    "need neither.":
+        "暗场和平场随探测器移动，无法用在合并到同一网格上的帧上。请在不用它们的情况下合并（掩膜与校正 ▸ 校正）；"
+        "有模块缝隙的光子计数探测器两者都不需要。",
+    "{name} is {shape} pixels, the frame on screen {reference}: combine frames of one detector.":
+        "{name} 为 {shape} 像素，当前帧为 {reference}：请合并同一探测器的帧。",
+    "{name} has no exposure time in its header, the frame on screen has one: the two cannot be put on one dose. "
+    "Scale it to the overlap.":
+        "{name} 的文件头中没有曝光时间，而当前帧有：两者无法换算到同一剂量。请按重叠区缩放它。",
+    "{name} is the frame on screen.": "{name} 就是当前帧。",
+    "{name} does not overlap the frame on screen enough to find the shift: type it.":
+        "{name} 与当前帧的重叠太少，求不出移位：请手动输入。",
+    "Overlap: {ratio}× the intensity of the frame on screen, the same pattern ({pixels} bright pixels).":
+        "重叠区：强度为当前帧的 {ratio} 倍，图样相同（{pixels} 个亮像素）。",
+    "Overlap: {ratio}× the intensity of the frame on screen: more than the beam drifts. Check the exposure and "
+    "monitor, or scale this frame to the overlap.":
+        "重叠区：强度为当前帧的 {ratio} 倍，超出光束的正常漂移。请核对曝光时间和监测器，或按重叠区缩放这一帧。",
+    "Overlap: the pattern differs by {excess} % beyond counting noise ({pixels} bright pixels): a moved sample, beam "
+    "damage, another αi or a wrong shift.":
+        "重叠区：图样的差别超出计数噪声 {excess} %（{pixels} 个亮像素）：样品移动、辐照损伤、αi 不同或移位有误。",
+    "Overlap: too few bright pixels in common to compare the two frames.": "重叠区：共同的亮像素太少，无法比较两帧。",
+    "The overlap fits best at Δrow {rows}, Δcol {cols} px (typed: {typed_rows}, {typed_cols}).":
+        "重叠区在 Δ行 {rows}、Δ列 {cols} px 处吻合最好（输入的是 {typed_rows}、{typed_cols}）。",
+    "The shift is applied in whole pixels: {fraction} px off, Δq up to {dq} Å⁻¹ in the pixels it fills.":
+        "移位按整像素施加：偏差 {fraction} px，所填像素的 Δq 至多 {dq} Å⁻¹。",
+    "The shift is applied in whole pixels: {fraction} px off in the pixels it fills.":
+        "移位按整像素施加：所填像素偏差 {fraction} px。",
+    "Scaled to the overlap: ×{factor}.": "已按重叠区缩放：×{factor}。",
+    "No exposure time in the headers: the frames are combined as equally exposed. The overlap ratio shows whether "
+    "they were.":
+        "文件头中没有曝光时间：各帧按相同曝光合并。重叠区的强度比可以看出是否真的相同。",
+    "Listed already: {names}.": "已在列表中：{names}。",
+    "Overlap: {ratio}× the intensity of the frame on screen ({pixels} bright pixels); too few bright regions to "
+    "compare the pattern.":
+        "重叠区：强度为当前帧的 {ratio} 倍（{pixels} 个亮像素）；亮区太少，无法比较图样。",
+    "{name} has no monitor {monitor} in its header, the frame on screen has one: the two cannot be put on one dose. "
+    "Scale it to the overlap.":
+        "{name} 的文件头中没有监视器 {monitor}，而当前帧有：两者无法换算到同一剂量。请按重叠区缩放它。",
+    "{name} cannot be scaled to the overlap: too few bright pixels in common.":
+        "{name} 无法按重叠区缩放：共同的亮像素太少。",
+    "The overlap matches almost as well at Δrow {rows}, Δcol {cols} px: the pattern repeats. Check that the shift is "
+    "the one the detector was moved by, or type it.":
+        "重叠区在 Δ行 {rows}、Δ列 {cols} px 处几乎同样吻合：图样是重复的。请确认这个移位就是探测器移动的距离，或手动输入。",
+    "Ready, with points to check under {names}: Combine and Open… writes the combined frame in a folder you choose "
+    "and opens it.":
+        "可以合并，但请查看 {names} 下面的说明：“合并并打开…”把合并后的帧写到你选的文件夹并打开它。",
+    "Overlap: {ratio}× the intensity of the frame on screen: more than the beam drifts. Its header gives t = {exposure} "
+    "s, the frame on screen t = {reference} s; the overlap matches t = {implied} s. Check the exposure and monitor, or "
+    "scale this frame to the overlap.":
+        "重叠区：强度为当前帧的 {ratio} 倍，超出光束的正常漂移。它的文件头给出 t = {exposure} s，当前帧为 t = {reference} s；"
+        "重叠区对应 t = {implied} s。请核对曝光时间和监视器，或按重叠区缩放这一帧。",
+    "How far the detector was moved, in pixels: the moved frame shows at (i − Δrow, j − Δcol) what the frame on screen "
+    "shows at (i, j). Found from the overlap, or typed":
+        "探测器移动的距离，单位为像素：移位帧在 (i − Δ行, j − Δ列) 处显示的就是当前帧在 (i, j) 处显示的。由重叠区求出，或手动输入",
+    "Match: how alike the two frames are where both have data (1: identical; counting noise lowers it). Overlap: their "
+    "intensity at the same dose, and whether the pattern differs beyond counting noise":
+        "匹配度：两帧在都有数据的地方有多相似（1 为完全相同；计数噪声会使它降低）。重叠区：同一剂量下两者的强度，"
+        "以及图样的差别是否超出计数噪声",
+    "Find the shift again from where this frame and the frame on screen match best":
+        "按这一帧与当前帧最吻合的位置重新求移位",
+    "Put this frame on the dose of the frame on screen by the intensity of their overlap: for an exposure time or "
+    "monitor that is missing or wrong":
+        "按重叠区的强度把这一帧换算到当前帧的剂量：用于缺失或有误的曝光时间或监视器",
+    "Combined frame · {n} detector positions · record {record}": "合并帧 · {n} 个探测器位置 · 记录 {record}",
+    "Error bars from its σ frame {name}": "误差棒来自它的 σ 帧 {name}",
+    "Its σ frame {name} is not used: Error model is not Automatic (Detector and curve errors)":
+        "未使用它的 σ 帧 {name}：误差模型不是“自动”（探测器与曲线误差）",
+    "Its σ frame {name} is not used: a dark or background frame is subtracted":
+        "未使用它的 σ 帧 {name}：扣除了暗场或背景帧",
+    "Its σ frame {name} is not used: the frame is mirror-filled": "未使用它的 σ 帧 {name}：该帧做了镜像补齐",
+    "Its σ frame {name} is not beside the frame or is another frame's: error bars from the pixel scatter":
+        "它的 σ 帧 {name} 不在该帧旁边，或属于别的帧：误差棒来自像素离散度",
+    "Calibration “{name}” is used for it too.": "它也使用标定“{name}”。",
+    "The calibration of the frame shown is copied beside it: {name}.": "当前帧的标定已复制到它旁边：{name}。",
+    "αi {value}° is kept for it.": "它沿用 αi {value}°。",
+}

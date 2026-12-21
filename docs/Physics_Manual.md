@@ -53,6 +53,7 @@ To cite GIMaP, use the metadata in [`CITATION.cff`](../CITATION.cff) at the root
   - [4.10 Flat field (detector response)](#410-flat-field-detector-response)
   - [4.11 Dark frame](#411-dark-frame)
   - [4.12 Normalisation: exposure, monitor, transmission, thickness, absolute scale](#412-normalisation-exposure-monitor-transmission-thickness-absolute-scale)
+  - [4.13 Frames with the detector moved](#413-frames-with-the-detector-moved)
 - [5. Intensity corrections for GIWAXS](#5-intensity-corrections-for-giwaxs)
   - [5.1 Definition](#51-definition)
   - [5.2 Solid angle](#52-solid-angle)
@@ -1418,6 +1419,46 @@ Accumulating the interpolated contributions at each original reference point acc
 
 Implementation: `src/gimap/features/analyze/domain/absolute_scale.py`, `src/gimap/features/analyze/domain/normalisation.py`, `src/gimap/features/analyze/application/frame_preprocessing.py`, `src/gimap/features/analyze/application/export_record.py`.
 
+
+### 4.13 Frames with the detector moved
+
+Detectors built from modules leave gaps of invalid pixels. A second frame of the same sample with the detector moved puts other pixels at those positions. **Analyze ▸ Combine Detector Positions…** puts such frames on the pixel grid of the frame on screen (the reference) and combines them. The detector is translated in its own plane; the beam, the sample, the beam stop and the incidence angle stay. A pixel of the moved frame then sees the same direction as the reference pixel it lands on, with the same q and solid angle. A frame taken with the detector moved by (Δrow, Δcol) pixels records at its pixel (i − Δrow, j − Δcol) what the reference records at (i, j). A change of distance or tilt between the positions is not modelled.
+
+Each frame keeps the pixels its reader marks invalid (gap codes, NaN, the zero-filled module gaps of a known Pilatus size; section 4.1). Its hot and dead pixels (section 4.4) are found, and the gap guard of the frame on screen (section 4.7) is applied, on its own grid before the shift, because both move with the detector. Masks drawn or loaded in Analyze are not applied to the frames being combined; they apply to the combined frame when it is analysed. A dark frame or a flat field also moves with the detector, so frames are not combined while either is set; photon-counting detectors with module gaps need neither.
+
+**Finding the shift.** The shift maximises the normalised cross-correlation of a = ln(1 + I_ref) and b = ln(1 + I) over the pixels valid in both frames (masked correlation; Padfield, 2012):
+
+```text
+C(u) = Σ' (a(x) − ā)(b(x − u) − b̄) / √[ Σ' (a(x) − ā)² · Σ' (b(x − u) − b̄)² ]           (4.20)
+```
+
+Σ' runs over the pixels x valid in the reference and at x − u in the moved frame, and ā, b̄ are means over the same pixels. Gaps and masks carry no weight, so the gaps, which sit on the same pixels of both frames, do not pull the match to zero shift. The logarithm lets faint rings and bands count as much as the region near the beam. All shifts are evaluated at once with FFTs of arrays padded to twice their size. Shifts whose overlap is below 5 % of the reference's valid pixels are not considered. A frame larger than 1.5 million pixels is searched first in n × n blocks (the mean of the valid pixels, a block valid when half of them are), and the shift is then refined at full resolution around the block shift. A parabola through the best whole-pixel value of (4.20) and its two neighbours along each axis gives the sub-pixel estimate. A regular pattern (a lattice of spots, fringes) matches at every period, the smaller overlaps a few % better by chance: of the local maxima more than 3 px apart that come within 5 % of the highest, the one with the largest overlap, the smallest move, is taken. Another local maximum at least 90 % as high is reported with its shift, as the pattern repeats. A typed shift is checked against the one found and reported when they differ by more than 1 px.
+
+**Applying it.** The shift is applied in whole pixels, rounded. No pixel is interpolated, so counts stay counts. The fraction left over, f = max(|Δrow − round Δrow|, |Δcol − round Δcol|), is reported above 0.25 px together with the q offset it causes in the pixels a frame fills, at most f · 2πp/(λD) (p the pixel size, D the distance).
+
+**Combining.** With the dose d of a frame its exposure time, times the monitor reading when **Normalisation ▸ Monitor M** is a monitor of the header, each pixel of the combined frame is
+
+```text
+Î(p) = d_ref Σ_k I_k(p) / Σ_k d_k,      σ_Î(p) = d_ref √(Σ_k max(I_k(p), 1)) / Σ_k d_k      (4.21)
+```
+
+The sums run over the frames valid at p. Î is in counts at the reference's dose: where only the reference is valid it is the reference's value; where several frames are valid it is the maximum-likelihood estimate for Poisson counts, which for equal doses is the mean. A pixel that no frame covers stays invalid. σ_Î is written as a second frame (`_sigma.tif`) beside the combined frame. With **Error model** Automatic, Analyze takes the curve errors of the combined frame from it (the given σ frame of section 6.4), unless a dark or background frame is subtracted, whose noise σ_Î does not hold, or the frame is mirror-filled or summed with others; then its floating-point values give the scatter model. The σ frame names the frame it belongs to (its file name and the SHA-256 of its pixels, so a renamed combined frame keeps it) and is refused on any other frame, and on its own once its pixels changed.
+
+**Checking the overlap.** Each moved frame, scaled to the reference's dose, is compared with the reference over the pixels valid in both with at least 20 counts in both (bright pixels):
+
+```text
+R = Σ_bright I·d_ref/d / Σ_bright I_ref
+e = √max(s² − c², 0)                                                                       (4.22)
+```
+
+R compares the intensities. For e, the moved frame is scaled by d_ref/(d R), so that the choice of bright pixels does not depend on a wrong dose, and the bright pixels are summed in 16 × 16-pixel blocks with at least 32 of them; s is the spread of the block ratios divided by their overall ratio (interquartile range / 1.349), and c the median of their counting error, √(1/A_b + d_ref/(d R B_b)), with A_b and B_b the block sums of the reference and of the scaled frame. e is the structure of the ratio beyond counting noise: a moved sample, beam damage, another αi or a wrong shift leave it, while blocks absorb a ring or band displaced by the fraction f. |R − 1| above 0.05 is reported and above 0.15 stops the combination; e above 0.03 is reported and above 0.10 stops it. With fewer than four blocks, R is given without a verdict on the pattern; with fewer than 32 bright pixels in common the comparison is not made. Both are said.
+
+**Scale this frame to the overlap** multiplies the dose of that frame by R, so that R becomes 1: for frames without monitor, or when only one of the two headers gives an exposure time or the monitor in use (the combination stops then until it is set). It needs the bright pixels of R; without them the frame is not combined. When neither header gives an exposure time, the frames are combined as equally exposed and that is said; R shows whether they were.
+
+**Record.** The TIFF keeps the reference's pixel size, energy, wavelength, distance, exposure time and monitor, and the αi its header or file name gives; it is read back and compared with what was written. Reopened, it is recognised by the SHA-256 of its pixels, and its curves' CSV header, `_analysis.json` (`combined_positions`) and Methods text say that it is combined from n positions and that its counts are at the reference's dose. The JSON record lists for each input its file, frame and SHA-256, the shift found or typed, the shift applied and the fraction left, the match C, R and e, any scaling, the exposure and monitor, the bad pixels removed and the gap guard, and the number of pixels filled and of pixels covered by 1, 2, … frames.
+
+Implementation: `src/gimap/features/analyze/domain/detector_positions.py`, `src/gimap/features/analyze/application/detector_positions.py`
+
 ## 5. Intensity corrections for GIWAXS
 
 ### 5.1 Definition
@@ -1616,7 +1657,7 @@ Implementation: `src/gimap/features/analyze/domain/binning.py`
 
 ### 6.4 Curve error models
 
-Automatic mode chooses Poisson errors for integer storage and scatter for floating-point, dark-subtracted or background-subtracted data. Integer storage alone gives no detector noise calibration. A CCD or flat panel can store offset ADU, and an Eiger can store counts after detector corrections. Choose the detector model under **Detector and curve errors**. The instrument profile stores gain `g` (counts per ADU), offset `o` (ADU), model and optional σ frame. The JSON record gives both the request and the model used. Mirror filling uses scatter because it duplicates measurements.
+Automatic mode chooses Poisson errors for integer storage and scatter for floating-point, dark-subtracted or background-subtracted data; a frame combined from detector positions takes its own σ frame (section 4.13). Integer storage alone gives no detector noise calibration. A CCD or flat panel can store offset ADU, and an Eiger can store counts after detector corrections. Choose the detector model under **Detector and curve errors**. The instrument profile stores gain `g` (counts per ADU), offset `o` (ADU), model and optional σ frame. The JSON record gives both the request and the model used. Mirror filling uses scatter because it duplicates measurements.
 
 **(a) Poisson.** For raw sample and reference frames use `C = g (raw − o)`, with `g = 1` and `o = 0` by default. For a sum, subtract one offset per exposure. Already dark-subtracted references use `g raw`. Negative corrected intensities remain valid. The shot variance estimate in counts is `max(C, 0)`. For an unscaled bin of `n` pixels with total counts `S` the default error of its mean is
 
@@ -8155,6 +8196,7 @@ The list follows the style of the IUCr journals: titles are given for books, pro
 - Morháč, M. & Matoušek, V. (2008). *Appl. Spectrosc.* **62**, 91–106. https://doi.org/10.1366/000370208783412762
 - NIST (2017). *Certificate of Analysis, Standard Reference Material 674b, X-Ray Powder Diffraction Intensity Set*. Gaithersburg: National Institute of Standards and Technology. https://tsapps.nist.gov/srmext/certificates/674b.pdf
 - Otsu, N. (1979). *IEEE Trans. Syst. Man Cybern.* **9**, 62–66. https://doi.org/10.1109/TSMC.1979.4310076
+- Padfield, D. (2012). *IEEE Trans. Image Process.* **21**, 2706–2718. https://doi.org/10.1109/TIP.2011.2181402
 - Palasantzas, G. (1993). *Phys. Rev. B*, **48**, 14472–14478. https://doi.org/10.1103/PhysRevB.48.14472
 - Parratt, L. G. (1954). *Phys. Rev.* **95**, 359–369. https://doi.org/10.1103/PhysRev.95.359
 - Patterson, A. L. (1939). *Phys. Rev.* **56**, 978–982. https://doi.org/10.1103/PhysRev.56.978

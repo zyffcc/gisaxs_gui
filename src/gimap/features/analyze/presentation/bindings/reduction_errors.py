@@ -64,7 +64,9 @@ class ReductionErrorsMixin:
 
     def _choose_sigma(self):
         patterns = " ".join("*" + suffix for suffix in (*DETECTOR_SUFFIXES, ".npy"))
-        path, _ = QFileDialog.getOpenFileName(self, tr("Choose a σ frame"), self._last_folder,
+        analysis = self.view_model.state.analysis  # (a σ frame lies beside its frame, as GIMaP writes one)
+        start = str(Path(analysis.path).parent) if analysis is not None else self._last_folder
+        path, _ = QFileDialog.getOpenFileName(self, tr("Choose a σ frame"), start,
                                               trf("σ frames ({patterns});;All files (*)", patterns=patterns))
         if path:
             self._set_response(sigma_path=path)

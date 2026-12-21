@@ -77,4 +77,9 @@ FRAME_INCIDENCE_ZH = {
     "from the frame": "取自帧",
     "the image header": "图像文件头",
     "entered by hand": "手动输入",
+    "αi from another folder: click Keep beside αi, or enter this folder's αi":
+        "αi 沿用自另一个文件夹：点 αi 旁的“保留”，或输入这个文件夹的 αi",
+    "αi {value}° was entered for the frames in {folder}. Click Keep (or press Enter in αi) to keep it for this folder, "
+    "or enter this folder's αi.":
+        "αi {value}° 是为 {folder} 里的帧输入的。点“保留”（或在 αi 框里按回车）把它保留给这个文件夹，或输入这个文件夹的 αi。",
 }

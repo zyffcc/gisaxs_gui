@@ -78,6 +78,34 @@ def effective_error_model(metadata, corrections, *, mirror_filled: bool) -> str:
     return "poisson"
 
 
+SIGMA_OF_OTHER = ("The σ frame {sigma} was written for {other}, not for {frame}. Choose the σ frame of this frame, "
+                  "or another Error model (Detector and curve errors).")
+SIGMA_OF_CHANGED = ("The σ frame {sigma} was written for other pixels of {frame}: the frame was changed or replaced. "
+                    "Choose another Error model (Detector and curve errors).")
+
+
+def frame_owner(common: Mapping[str, Any]) -> Optional[dict]:
+    """The frame analysed, as a σ frame GIMaP wrote names its frame: its file name and, of a combined frame, the
+    SHA-256 of its pixels (``None``: no file)."""
+    if not common.get("path"):
+        return None
+    combined = (common.get("metadata") or {}).get("combined_positions") or {}
+    return {"name": Path(common["path"]).name, "sha256": combined.get("pixels_sha256")}
+
+
+def own_sigma(corrections: Corrections, common: Mapping[str, Any], *, mirrored: bool = False) -> Corrections:
+    """A frame combined from detector positions (Combine Detector Positions…) has the σ of its counts beside it: in
+    Automatic mode it is used, unless a dark or background frame is subtracted (their noise is not in it), or the frame
+    is summed with others or ``mirrored`` (filled from the mirror side, which repeats measured pixels)."""
+    combined = (common.get("metadata") or {}).get("combined_positions") or {}
+    name, path = combined.get("sigma"), common.get("path")
+    if (corrections.error_model != "auto" or not name or not path or common.get("summed_frames")
+            or corrections.dark_path or corrections.background_path or mirrored):
+        return corrections
+    sigma = Path(path).parent / name
+    return replace(corrections, error_model="sigma", sigma_path=str(sigma)) if sigma.is_file() else corrections
+
+
 NO_GEOMETRY = "Set the beam centre first (Geometry step), or draw the beam stop with Polygon."
 NO_CONTRAST = ("Near the beam centre no area is much darker than the rest: enter a threshold, or draw the beam stop "
                "with Polygon.")
@@ -211,7 +239,15 @@ class FramePreprocessingMixin(FlatFieldMixin):
         the mask is kept, so a mask of another detector is refused instead of failing every later analysis."""
         self._file_mask(str(path), (int(frame_shape[0]), int(frame_shape[1])), kept=False)
 
-    def _corrected(self, raw, valid, corrections, record, exposures, header=None, kind=None):
+    def _sigma_fits(self, path, shape, owner) -> bool:
+        """Whether the σ frame at ``path`` can be read, is of ``shape`` and belongs to the frame ``owner``."""
+        try:
+            sigma = self._reference("sigma", str(path))
+        except (OSError, ValueError):
+            return False
+        return sigma.data.shape == tuple(shape) and sigma.belongs_to(owner)
+
+    def _corrected(self, raw, valid, corrections, record, exposures, header=None, kind=None, frame=None):
         """Convert ADU, subtract references, apply validity limits and divide by the flat response. ``header``: the
         frame's ``header_values`` (of a sum, the sums), for the background's dose ratio; ``kind``: the measurement
         (in transmission the background's scale includes the sample's transmission)."""
@@ -224,6 +260,10 @@ class FramePreprocessingMixin(FlatFieldMixin):
             if not corrections.sigma_path:
                 raise ValueError("Choose a sigma frame for the supplied error model.")
             sigma = self._reference("sigma", corrections.sigma_path)
+            if not sigma.belongs_to(frame):  # (a σ frame kept from another frame, or from this one before it changed)
+                said = dict(sigma=Path(corrections.sigma_path).name, other=sigma.sigma_of, frame=frame["name"])
+                changed = sigma.sigma_of == frame["name"]
+                raise ValueError((SIGMA_OF_CHANGED if changed else SIGMA_OF_OTHER).format(**said))
             if sigma.data.shape != raw.shape:
                 raise ValueError("The sigma frame must have the same shape as the sample.")
             valid = valid & sigma.valid & (sigma.data >= 0)
@@ -278,7 +318,7 @@ class FramePreprocessingMixin(FlatFieldMixin):
     def _preprocess(
         self, raw_data: np.ndarray, raw_valid: np.ndarray, corrections: Corrections,
         metadata: Mapping[str, Any], mirror_geometry: Optional[DetectorGeometry], geometry=None, exposures=1,
-        *, mask_bitmap=None, header=None, kind=None,
+        *, mask_bitmap=None, header=None, kind=None, frame=None,
     ) -> dict:
         """The frame to reduce and what was done to it (fields of ``FrameAnalysis``).
 
@@ -304,7 +344,7 @@ class FramePreprocessingMixin(FlatFieldMixin):
                 record["raw_valid"] = raw_valid  # re-analysing without them starts from the detector's mask
             return record
         data, valid = self._corrected(raw_data, usable, corrections, record, exposures,
-                                      header if header is not None else header_values(metadata), kind)
+                                      header if header is not None else header_values(metadata), kind, frame)
         filled = None
         if corrections.mirror_fill and mirror_geometry is not None:
             if not ((mirror_geometry.tilted or mirror_geometry.sample_roll_deg) and has_intensity_corrections(corrections)):
@@ -331,6 +371,10 @@ class FramePreprocessingMixin(FlatFieldMixin):
     def correct_pixels(self, common: dict, raw_data, raw_valid, corrections, geometry, kind, *, mask_bitmap=None) -> bool:
         """Apply the pixel-dependent corrections shared by sample and standard. Return the counting model."""
         mirror_geometry = geometry if kind == GIWAXS else None
+        owner = frame_owner(common)
+        own = own_sigma(corrections, common, mirrored=corrections.mirror_fill and mirror_geometry is not None)
+        if own is not corrections and self._sigma_fits(own.sigma_path, raw_data.shape, owner):
+            corrections = own  # (a σ frame that is not its own, or of another size, leaves the pixel scatter)
         if mirror_geometry is not None and corrections.film_cif_path:
             spec = phase_from_cif(corrections.film_cif_path)
             optics = film_optics(spec.phase(), geometry.wavelength_angstrom)
@@ -341,7 +385,7 @@ class FramePreprocessingMixin(FlatFieldMixin):
                 common["correction_files"][corrections.film_cif_path] = file_reference(corrections.film_cif_path)
         common.update(self._preprocess(raw_data, raw_valid, corrections, common["metadata"], mirror_geometry, geometry,
                                        exposures=1 + len(common.get("summed_frames", ())), mask_bitmap=mask_bitmap,
-                                       header=common.get("header_values"), kind=kind))
+                                       header=common.get("header_values"), kind=kind, frame=owner))
         counting = common["error_model_used"] == "poisson"
         if kind == GIWAXS and geometry is not None and has_intensity_corrections(corrections):
             self._correct_intensity(common, raw_data, raw_valid, geometry, corrections, counting)

@@ -157,6 +157,7 @@ class AnalyzeFrame(FramePreprocessingMixin):
             data, valid = total.result()
             meta = common["metadata"]
             meta.pop("saved_detector_sum", None)
+            meta.pop("combined_positions", None)  # (a sum is no longer the combined frame: its σ is not the sum's)
             meta.pop("sum_unconfirmed_exposures", None)
             meta.pop("sum_first_unconfirmed", None)
             if contains_sums:

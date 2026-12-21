@@ -119,6 +119,10 @@ def _frame_lines(metadata: Mapping[str, Any]) -> list[str]:
         else:
             lines.append(f"# sum of {len(frames)} frames: {_names([path for path, _index in frames])}; "
                          "intensities are sums over these frames\n")
+    combined = metadata.get("combined_positions")
+    if isinstance(combined, Mapping) and combined.get("frames"):
+        lines.append(f"# combined from {combined['frames']} detector positions (record "
+                     f"{combined.get('record') or 'beside the frame'}): counts at the dose of the first frame\n")
     files = metadata.get("source_files") or ()
     if len(files) > 1:
         lines.append(f"# files: this frame is read from {len(files)} files: {_names(files)}\n")

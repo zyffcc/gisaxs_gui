@@ -33,6 +33,14 @@ METHODS_ZH = {
         "换算 q 时计入了样品绕光束 {roll}° 的滚转。",
     "{frames} frames were summed (total exposure {seconds} s).": "{frames} 帧求和（总曝光 {seconds} s）。",
     "{frames} frames were summed.": "{frames} 帧求和。",
+    "The frame was combined from {frames} frames taken with the detector at different positions, shifted onto one "
+    "pixel grid in whole pixels and weighted by their dose; intensities are counts at the dose of the first frame "
+    "(exposure {seconds} s).":
+        "该帧由探测器在不同位置拍摄的 {frames} 帧合并而成：各帧按整像素移到同一像素网格上，并按剂量加权；"
+        "强度为第一帧剂量下的计数（曝光 {seconds} s）。",
+    "The frame was combined from {frames} frames taken with the detector at different positions, shifted onto one "
+    "pixel grid in whole pixels and weighted by their dose.":
+        "该帧由探测器在不同位置拍摄的 {frames} 帧合并而成：各帧按整像素移到同一像素网格上，并按剂量加权。",
     "The exposure time was {seconds} s.": "曝光时间 {seconds} s。",
     # what was subtracted and divided
     "A dark frame was subtracted.": "扣除了暗场帧。",

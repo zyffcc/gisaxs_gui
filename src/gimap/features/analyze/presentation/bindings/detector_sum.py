@@ -11,12 +11,54 @@ from PyQt5.QtWidgets import QFileDialog, QInputDialog
 
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
+from src.gimap.shared.geometry.instrument_profile import folder_key
 
 from ...application.detector_sum import confirmed_exposure, missing_durations, save_detector_sum
+from ...domain.models import GIWAXS
+from ..texts import message_text
+
+
+def _inside(folder, parent) -> bool:
+    """Whether ``folder`` lies inside ``parent`` (a subfolder of the data, such as ``gimap_analysis``)."""
+    try:
+        Path(folder).resolve().relative_to(Path(parent).resolve())
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+COMBINED_LINE = "Combined frame · {n} detector positions · record {record}"
+CARRIED_PROFILE = "Calibration “{name}” is used for it too."
+CARRIED_PONI = "The calibration of the frame shown is copied beside it: {name}."
+CARRIED_ANGLE = "αi {value}° is kept for it."
+COMBINED_SIGMA = "Error bars from its σ frame {name}"
+SIGMA_NOT_USED = {
+    "model": "Its σ frame {name} is not used: Error model is not Automatic (Detector and curve errors)",
+    "subtracted": "Its σ frame {name} is not used: a dark or background frame is subtracted",
+    "mirror": "Its σ frame {name} is not used: the frame is mirror-filled",
+    "missing": "Its σ frame {name} is not beside the frame or is another frame's: error bars from the pixel scatter",
+}
+
+
+def _combined_summary(analysis, combined) -> str:
+    """A frame of Combine Detector Positions…: how many positions, its record, and whether its σ frame is used."""
+    lines = [trf(COMBINED_LINE, n=combined["frames"], record=combined.get("record") or "—")]
+    corrections, name = analysis.corrections, combined.get("sigma")
+    if getattr(analysis, "error_model_used", None) == "sigma" and corrections.sigma_path:
+        lines.append(trf(COMBINED_SIGMA, name=Path(corrections.sigma_path).name))
+    elif name:
+        why = ("model" if corrections.error_model != "auto" else
+               "subtracted" if corrections.dark_path or corrections.background_path else
+               "mirror" if corrections.mirror_fill and analysis.kind == GIWAXS else "missing")
+        lines.append(trf(SIGMA_NOT_USED[why], name=name))
+    return "\n".join(lines)
 
 
 def _summary(analysis):
     meta = analysis.metadata
+    combined = meta.get("combined_positions")
+    if combined and not analysis.summed_frames:
+        return _combined_summary(analysis, combined)
     if not analysis.summed_frames and not meta.get("saved_detector_sum"):
         return ""
     nested = meta.get("sum_contains_sums")
@@ -267,6 +309,65 @@ class DetectorSumMixin:
         self.tasks.submit("save-raw-sum", lambda: save_detector_sum(frame, Path(target)),
                           on_done=lambda path: self._sum_saved(path, frame),
                           on_error=lambda message, _: self._sum_saved(None, frame, message))
+
+    def detector_positions_dialog(self):
+        """Analyze ▸ Combine Detector Positions…: frames with the detector moved fill the gaps of the frame shown."""
+        from ...application.detector_positions import q_per_pixel, reference_position
+        from ..detector_positions_dialog import DetectorPositionsDialog
+
+        frame = self.view_model.state.analysis
+        if frame is None:
+            self._status(tr("Open the frame whose gaps are to be filled first."), "warning")
+            return
+        try:
+            reference = reference_position(frame)
+        except ValueError as exc:
+            show_toast(self.window(), message_text(exc), level="warning")
+            return
+        normalisation = getattr(frame.corrections, "normalisation", None)
+        monitor = (normalisation.monitor_key or "") if normalisation is not None and \
+            normalisation.monitor == "header" else ""
+        folder = self.view_model.last_export_folder() or frame.path.parent
+
+        def opened(path):
+            carried = self._carry_to_combined(frame, path)
+            self.view_model.remember_export_folder(path.parent)
+            self.add_paths([path])
+            # (sentences joined, not concatenated: each is translated on its own)
+            self.notify_written("  ".join([trf("Combined frame saved and opened: {name}", name=str(path)), *carried]),
+                                path.parent, keep=bool(carried))  # (what it keeps stays until read)
+
+        dq = q_per_pixel(frame.geometry, reference.metadata)
+        dialog = DetectorPositionsDialog(reference, monitor=monitor, dq_per_px=dq, folder=folder, opened=opened,
+                                         parent=self.window())
+        try:
+            dialog.exec_()
+        finally:
+            dialog.deleteLater()  # (its frames are large: not kept with the window)
+
+    def _carry_to_combined(self, frame, path) -> list:
+        """A combined frame written into another folder than its reference frame keeps the reference's calibration
+        and the αi typed for it. A calibration file is confirmed for a folder inside the reference's (its
+        ``gimap_analysis``); for any other folder, which may hold other experiments' frames, the calibration is placed
+        beside the combined frame alone. The sentences that say so."""
+        from ...application.detector_positions import carry_calibration
+
+        folder, notes = path.parent, []
+        if folder_key(folder) == folder_key(frame.path.parent):
+            return notes  # (the same folder: the same calibration and αi)
+        resolution = frame.resolution
+        profile = resolution.profile if resolution is not None else None
+        held = profile is not None and resolution.how in ("chosen", "matched") and not profile.confirmed_for(folder)
+        if held and _inside(folder, frame.path.parent) and self.view_model.confirm_profile_folder(profile.name, folder):
+            notes.append(trf(CARRIED_PROFILE, name=profile.name))
+        elif held or (profile is not None and resolution.how == "file"):
+            placed = carry_calibration(profile, path)
+            if placed is not None:
+                notes.append(trf(CARRIED_PONI, name=placed.name))
+        angle = self.carry_incidence_to(folder)
+        if angle is not None:
+            notes.append(trf(CARRIED_ANGLE, value=f"{angle:g}"))
+        return notes
 
     def _stale_sum(self):
         show_toast(self.window(), tr("The frame or selection changed. Recompute the sum before saving."),

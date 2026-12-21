@@ -64,6 +64,13 @@ REDUCTION_ERRORS_ZH = {
     "Unknown detector error model.": "未知的探测器误差模型。",
     "Unknown Poisson variance model.": "未知的泊松方差模型。",
     "Choose a sigma frame for the supplied error model.": "请为指定的误差模型选择 σ 帧。",
+    "The σ frame {sigma} was written for {other}, not for {frame}. Choose the σ frame of this frame, or another "
+    "Error model (Detector and curve errors).":
+        "σ 帧 {sigma} 是为 {other} 写的，不是为 {frame}。请选这一帧自己的 σ 帧，或换一种误差模型"
+        "（探测器与曲线误差）。",
+    "The σ frame {sigma} was written for other pixels of {frame}: the frame was changed or replaced. Choose another "
+    "Error model (Detector and curve errors).":
+        "σ 帧 {sigma} 是为 {frame} 原来的像素写的：这一帧已被修改或替换。请换一种误差模型（探测器与曲线误差）。",
     "The sigma frame must have the same shape as the sample.": "σ 帧与样品帧的尺寸必须相同。",
     "The reference frame must be a single 2D image.": "参考帧必须是单张二维图像。",
     "The reference frame must contain numeric values.": "参考帧必须包含数值。",

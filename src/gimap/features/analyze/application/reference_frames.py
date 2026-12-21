@@ -21,6 +21,20 @@ class ReferenceFrame:
     version: tuple
     header: dict = field(default_factory=dict, compare=False)
     """Exposure time and monitors of the header (``header_values``): the dose of a background frame."""
+    sigma_of: str | None = field(default=None, compare=False)
+    """Of a σ frame GIMaP wrote: the name of the frame it belongs to (``None``: not said)."""
+    sigma_of_sha256: str | None = field(default=None, compare=False)
+    """… and the SHA-256 of that frame's stored pixels (its frame also when renamed)."""
+
+    def belongs_to(self, frame) -> bool:
+        """Whether this σ frame may be used for ``frame`` (``{"name", "sha256"}`` of the frame analysed): one that
+        names the pixels of its frame, only for those pixels (also renamed, never replaced); one that names only a
+        file name, for that name; one that names no frame, for any."""
+        if not self.sigma_of or not frame:
+            return True
+        if self.sigma_of_sha256:
+            return frame.get("sha256") == self.sigma_of_sha256
+        return self.sigma_of == frame.get("name")
 
 
 def file_version(path, index, frames) -> tuple:
@@ -48,7 +62,8 @@ def read_reference(frames, version, kind) -> ReferenceFrame:
         raise ValueError("The reference frame must be a single 2D image.")
     valid = valid_pixels(data, mask, negatives_valid=floating(meta.get("stored_dtype", "")))
     header = header_values(meta)
-    return ReferenceFrame(data, valid, header[EXPOSURE_KEY], version, header)
+    return ReferenceFrame(data, valid, header[EXPOSURE_KEY], version, header, meta.get("sigma_of"),
+                          meta.get("sigma_of_sha256"))
 
 
 def dark_scale(reference: ReferenceFrame, dark: ReferenceFrame | None, fallback: float,

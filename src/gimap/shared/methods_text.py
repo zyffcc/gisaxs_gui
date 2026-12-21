@@ -68,6 +68,11 @@ ROLL = "A sample roll of {roll}° about the beam was included in the conversion 
 SUMMED_EXPOSURE = "{frames} frames were summed (total exposure {seconds} s)."
 SUMMED = "{frames} frames were summed."
 EXPOSURE = "The exposure time was {seconds} s."
+COMBINED_EXPOSURE = ("The frame was combined from {frames} frames taken with the detector at different positions, "
+                     "shifted onto one pixel grid in whole pixels and weighted by their dose; intensities are counts "
+                     "at the dose of the first frame (exposure {seconds} s).")
+COMBINED = ("The frame was combined from {frames} frames taken with the detector at different positions, shifted onto "
+            "one pixel grid in whole pixels and weighted by their dose.")
 DARK = "A dark frame was subtracted."
 DARK_SCALED = "A dark frame scaled by {scale} was subtracted."
 BACKGROUND = "A background frame scaled by {scale} was subtracted."
@@ -201,6 +206,11 @@ def _exposure(record: Mapping[str, Any]) -> list:
     seconds = _number(term.get("value")) if isinstance(term, Mapping) else None
     if seconds is None:  # the header's, of a sum the summed exposure (``summed_header_values``)
         seconds = _number((record.get("header_values") or {}).get("exposure_time_s"))
+    combined = record.get("combined_positions")
+    if isinstance(combined, Mapping) and combined.get("frames") and frames == 1:
+        values = {"frames": str(combined["frames"])}
+        return [Phrase(COMBINED_EXPOSURE, dict(values, seconds=_g(seconds))) if seconds
+                else Phrase(COMBINED, values)]
     if frames > 1:
         return [Phrase(SUMMED_EXPOSURE, {"frames": str(frames), "seconds": _g(seconds)}) if seconds
                 else Phrase(SUMMED, {"frames": str(frames)})]

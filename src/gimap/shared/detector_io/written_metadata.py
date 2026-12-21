@@ -87,6 +87,20 @@ def restore_written(metadata: dict, text: Any) -> list[str]:
             metadata["pixel_size_source"] = "frame shape"  # the source's own was a guess: still one to check
         elif guessed:
             del metadata["pixel_size_source"]
+    monitor = record.get("monitor")  # the monitor a combined frame is scaled to (Combine Detector Positions)
+    if metadata.get("monitor") is None and _positive(monitor):
+        source = record.get("monitor_source")
+        metadata["monitor"] = float(monitor)
+        metadata["monitor_source"] = source.strip() if isinstance(source, str) and 0 < len(source.strip()) <= 80 \
+            else "monitor"
+        restored.append("monitor")
+    angle = record.get("incidence_deg")  # of a combined frame: its reference frame's (Combine Detector Positions)
+    if (metadata.get("incidence_deg") is None and type(angle) in (int, float) and math.isfinite(angle)
+            and 0 < angle < 90):
+        source = record.get("incidence_source")
+        metadata["incidence_deg"] = float(angle)
+        metadata["incidence_source"] = source if isinstance(source, str) and 0 < len(source) <= 300 else FROM
+        restored.append("incidence_deg")
     if "energy_kev" in restored and metadata.get("wavelength_angstrom") is None:
         metadata["wavelength_angstrom"] = energy_to_wavelength(metadata["energy_kev"])
         restored.append("wavelength_angstrom")

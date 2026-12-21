@@ -626,7 +626,7 @@ spreadsheet.
 | File | Open Data… (`Ctrl+O`), Open Folder… (`Ctrl+Shift+O`), Open Recent, Reproduce from Record…, Open Project… (`Ctrl+Shift+P`), Save Project (`Ctrl+S`), Save Project As… (`Ctrl+Shift+S`), Close Project, Fitting Parameters ▸ Load… / Save As…, Exit |
 | Edit | Undo (`Ctrl+Z`), Redo (`Ctrl+Y`; `Ctrl+Shift+Z` also works): the set-up in Analyze, the model in Fitting's Single analysis |
 | View | *Workspaces* and *Labs*: the pages (`Ctrl+1`…`Ctrl+6`), Collapse Sidebar (`Ctrl+B`), Full Screen (`F11`), Theme ▸ Light / Dark, Font Size ▸ Larger (`Ctrl++`) / Smaller (`Ctrl+-`) / Reset (`Ctrl+0`), Language ▸ English / 中文 |
-| Analyze | Run Automatic Analysis, Stop Automatic Analysis, Repeat Analysis (`F5`), Absolute Scale from a Standard…, Fit Peaks in a Window…, Export Curves (`Ctrl+E`), Batch Export… (`Ctrl+Shift+E`), Batch Export a Folder…, Send to Fitting, Send Both Cuts to Fitting, Send Series to Fitting…, Send Series to Compare, Set-up Files ▸ Save Settings… / Load Settings… / Save Cuts… / Load Cuts… / Save Masks… / Load Masks…, Figures ▸ Save Image… / Save q-Map Data… / Save View Data… / Save Image and Plots…, Tools ▸ Reproduce from Record…, Clear Frame List |
+| Analyze | Run Automatic Analysis, Stop Automatic Analysis, Repeat Analysis (`F5`), Absolute Scale from a Standard…, Combine Detector Positions…, Fit Peaks in a Window…, Export Curves (`Ctrl+E`), Batch Export… (`Ctrl+Shift+E`), Batch Export a Folder…, Send to Fitting, Send Both Cuts to Fitting, Send Series to Fitting…, Send Series to Compare, Set-up Files ▸ Save Settings… / Load Settings… / Save Cuts… / Load Cuts… / Save Masks… / Load Masks…, Figures ▸ Save Image… / Save q-Map Data… / Save View Data… / Save Image and Plots…, Tools ▸ Reproduce from Record…, Clear Frame List |
 | Fitting | Open Curve…, Import Curves…, Fit a Folder of Curves…, Fit (`Ctrl+Return`), Stop Fit, Fit Several Curves Together…, Rank Incidence Angles…, Load Model…, Save Model…, Save Curve and Parameters…, Save Plot…, Batch / In-situ Series ▸ Start / Stop, 1D Predict — Fit Many Curves… |
 | Tools | Geometry Calibration… (`Ctrl+Shift+G`), Format Converter… (`Ctrl+Shift+C`), Convert Current File…, XRR Series Extractor… (`Ctrl+Shift+R`), SEM Particle Analysis…, 1D Predict — Fit Many Curves…, Process with AI… (`Ctrl+Shift+L`), Settings… (`Ctrl+,`) |
 | Help | User Manual (`F1`), Physics and Methods, Keyboard Shortcuts…, Example Data ▸ GISAXS — Ag Nanoparticles (GALAXI)… / SAXS — AgBh Calibrant (pyFAI)… / GIWAXS — MAPbI₃ Film (DESY P08)… / GIWAXS — PbTe, Tilted Detector (Xeuss)…, Report a Problem…, Open Log Folder, Open User Data Folder, GitHub Repository, Check for Updates…, How to Cite GIMaP…, Third-party Notices, About GIMaP |
@@ -1866,6 +1866,30 @@ exit angle; on a tilted detector this partner can lie in another row. All pixels
 interpolation must be measured. The missing wedge stays empty. The export records the
 number of filled pixels. Curves using mirror filling use pixel scatter for their error bars. The orientation
 curve uses measured pixels and their own uncertainties (sections 5.4–5.5).
+
+Measured data can fill the gaps instead: frames of the same sample taken with the detector moved by a few
+millimetres. **Analyze ▸ Combine Detector Positions…** puts them on the pixel grid of the frame shown. **Add
+Frames…** reads them. The list gives each frame's exposure time (*t = 2 s*; *t = ?* when its header has none) and a
+mark: ✓ the overlap agrees, ! a point to read, ✗ not combined, … still being checked. The shift of each (**Δrow**,
+**Δcol**, in pixels) is found from its overlap with the frame shown; a shift can also be typed, and one the overlap
+puts elsewhere is said. A regular pattern (a lattice of spots, fringes) matches at every period: the smallest move is
+taken, and the line names the other shift at which the pattern repeats. The line under the shift says whether the
+overlap agrees: the same intensity at the same dose and the same pattern (*Overlap: 1.01× the intensity of the frame
+on screen, the same pattern (…)*). A frame much brighter or fainter, or with another pattern (a moved sample, beam
+damage, another αi or a wrong shift), is marked ✗ and not combined until that is resolved; a smaller difference is
+marked !. **Scale this frame to the overlap** matches a frame without a usable exposure time or monitor; it needs
+bright pixels in common. **Combine and Open…** writes `<frame>_positions<N>.tif`, its counting error `_sigma.tif` and
+a JSON record into a folder you choose, and opens the combined frame. Written into another folder, the combined frame
+keeps the calibration of the frame shown and the αi typed for it: in a folder inside the data folder (such as
+`gimap_analysis`) the calibration file is used there too; in any other folder the calibration is placed beside the
+combined frame alone, as `<frame>_positions<N>.poni`. A message that stays until closed says what was kept. With
+**Error model** Automatic its curves take their error bars from `_sigma.tif`, except when a dark or background frame
+is subtracted or the frame is mirror-filled. The Data step says so (*Combined frame · 2 detector positions · record …*), and the CSV header,
+`_analysis.json` and **Copy Methods Text** say that the frame is combined. Shifts are applied in whole pixels; a
+fraction above 0.25 px is shown with the q offset it causes. Each frame's own bad pixels and the gap guard are removed
+on its own grid before the shift; masks apply to the combined frame. The dark frame and the flat field must be off,
+as they move with the detector. A frame at another detector position, analysed on its own, needs its own beam centre:
+the calibration of the frame shown does not fit it. Method and thresholds: *Physics and Methods* 4.13.
 
 Under **Corrections**, choose a beam-off **Dark frame** `K` and a background frame `B` from the same detector.
 Set **Dark scale** for the sample and **Scale** for the background. **Auto** beside **Scale** scales the background
@@ -6704,6 +6728,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Action | Files written | Default location | Record that comes with it |
 |---|---|---|---|
 | Analyze ▸ Data ▸ **Save raw sum as TIFF…** | `<source>_from<first>_sum<count>.tif` | chosen folder | matching JSON, numbered together on a name clash |
+| Analyze ▸ **Combine Detector Positions…** | `<frame>_positions<N>.tif` and `<frame>_positions<N>_sigma.tif` | chosen folder | matching JSON (inputs with SHA-256, shifts, overlap checks), numbered together on a name clash; `<frame>_positions<N>.poni` (the calibration of the frame shown) in a folder outside the data folder |
 | Analyze ▸ Data ▸ **Pixel maxima and rates…** ▸ **Save pixel table…** | `pixel_maxima.csv` | chosen folder | source and settings in the CSV |
 | Analyze ▸ **Export Curves** (`Ctrl+E`, §5.8) | `<stem>_<curve>.csv` per curve, plus `<stem>_fit_input.dat`, `<stem>_analysis.json` and `<stem>_methods.txt` (the Methods paragraph). Names include `_frameNNNN` for a multi-frame source and `_sumN` for a sum. **Also as NXcanSAS (.h5)** adds `<stem>_nxcansas.h5`. | `gimap_analysis/` beside the data, shown under the button in the Export step; **Change…** picks another, which applies while you stay with data of the same folder. A repeated export goes into a new numbered subfolder (`curves_2`, …). | `<stem>_analysis.json` (settings, geometry with the tilt of a `.poni`, corrections, pixels left out, error model, binning, UTC time of writing) and `#` header lines |
 | Analyze plots ▸ **Save ▸ Curves as Data…** | the CSV files of that plot and `_analysis.json` | folder dialog in `gimap_analysis/` | as Export |

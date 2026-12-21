@@ -188,6 +188,7 @@ def analysis_metadata(analysis: FrameAnalysis, *, curve_keys=None, with_reproduc
         "summed_frames": [
             {"file": str(path), "frame_index": index} for path, index in analysis.summed_frames
         ],
+        **({"combined_positions": dict(loaded["combined_positions"])} if loaded.get("combined_positions") else {}),
         "detector_name": analysis.detector_name,
         "frame_shape": list(analysis.shape),
         "measurement": analysis.kind,

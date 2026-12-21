@@ -30,6 +30,7 @@ ANALYZE_ZH = {
     "· filled from the mirror side: {pixels} (now used)": "· 由镜像一侧补齐：{pixels}（已参与计算）",
     "· floating-point frame: negative values are kept as data; error bars from the pixel scatter":
         "· 浮点帧：负值作为数据保留；误差棒取自像素离散度",
+    "· floating-point frame: negative values are kept as data": "· 浮点帧：负值作为数据保留",
     "gap guard {px} px": "缝隙保护 {px} px",
     "intensity range": "强度范围",
     "background": "背景扣除",

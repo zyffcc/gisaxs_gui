@@ -20,9 +20,10 @@ from src.gimap.shared.detector_io.nexus_layout import ERROR_TEMPLATES, FRAME_BEY
 from ..application import RECTANGLE
 from ..application.flat_detector import DETECTOR_ROTATION_MESSAGE, FLAT_DETECTOR_MESSAGE
 from ..application.flat_field import FLAT_FIELD_TEMPLATES
-from ..application.frame_preprocessing import BAD_VALUE, NORMALISATION_TEMPLATES
+from ..application.frame_preprocessing import BAD_VALUE, NORMALISATION_TEMPLATES, SIGMA_OF_CHANGED, SIGMA_OF_OTHER
 from ..application.geometry_resolution import CENTER_NOT_USED, CENTER_NOT_USED_HEADER
 from ..application.gisaxs_cuts import CUT_TEMPLATES
+from ..application.detector_positions import POSITION_TEMPLATES
 from ..application.geometry_resolution import CENTER_NOT_USED, CENTER_NOT_USED_HEADER, PROFILE_HELD, PROFILE_REFUSED
 from ..application.geometry_files import PIXEL_MISMATCH, SHAPE_MISMATCH
 from ..application.frame_import import OTHER_DETECTOR
@@ -140,6 +141,9 @@ TEMPLATES: tuple[tuple[str, dict[str, Callable[[str], str]]], ...] = (
     (MASK_SHAPE, {}),
     (SPECULAR_IN_CUT, {}),  # the reflected beam in the horizontal GISAXS cut
     *((template, {}) for template in CUT_TEMPLATES),  # a GISAXS cut that cannot be made or holds nothing
+    (SIGMA_OF_OTHER, {}),  # a σ frame GIMaP wrote for another frame
+    (SIGMA_OF_CHANGED, {}),  # … or for this frame before it changed
+    *((template, {}) for template in POSITION_TEMPLATES),  # a frame Combine Detector Positions cannot take
     (PROFILE_REFUSED, {}),
     (PROFILE_HELD, {}),
     (SHAPE_MISMATCH, {}),

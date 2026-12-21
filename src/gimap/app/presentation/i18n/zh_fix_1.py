@@ -16,9 +16,6 @@ FIX_1_ZH = {
     "Calibration “{name}” is used for the frames in {folder} too.": "标定“{name}”也用于 {folder} 里的帧。",
     "Confirm “{name}” for this folder": "确认把“{name}”用于这个文件夹",
     "Unverified calibration": "标定未验证",
-    "αi from another folder: press Enter in αi to keep it": "αi 沿用自另一个文件夹：在 αi 框里按回车以保留",
-    "αi {value}° was entered for the frames in {folder}. Press Enter to keep it for this folder, or enter this folder's αi.":
-        "αi {value}° 是为 {folder} 里的帧输入的。按回车把它保留给这个文件夹，或输入这个文件夹的 αi。",
     "αi {value}° was entered for the frames in {folder}; the file header of this frame gives {header}°.":
         "αi {value}° 是为 {folder} 里的帧输入的；这一帧的文件头给出 {header}°。",
     "Keep αi for This Folder": "为这个文件夹保留 αi",

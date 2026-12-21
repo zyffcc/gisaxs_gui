@@ -965,6 +965,14 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Combine Detector Positions: frames with the detector moved fill the module gaps.** Analyze ▸ Combine Detector
+  Positions… puts frames of the same sample taken with the detector moved onto the grid of the frame shown: the shift
+  is found from their overlap (or typed) and applied in whole pixels, and the frames are combined by their exposure
+  (and monitor). Before combining, the overlap is compared: a frame of another intensity at the same dose or with
+  another pattern (a moved sample, beam damage, another αi, a wrong shift) is not combined until resolved. The
+  combined frame is written with its counting error and a record of its inputs and shifts, and opened with the
+  calibration and αi of the frame shown. Its curves take their error bars from its counting error, and its exports
+  and Methods text say that it is combined. User Manual 5.2, Physics and Methods 4.13.
 - **The film's band or the substrate's.** The electron density of a single Yoneda band is followed by those of Si,
   SiO₂ and glass at the beam's energy: a band clearly below the substrate's is the film's.
 - **The cut's line in degrees follows a new αi.** After αi was typed, the line under the cut editor kept the αf of the

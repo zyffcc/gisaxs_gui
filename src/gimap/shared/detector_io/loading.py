@@ -201,6 +201,55 @@ def _saved_detector_sum(description, data):
         return {}
 
 
+def _bare_name(name):
+    """A file name without folders (a name written in an image is never followed as a path), or ``None``."""
+    plain = isinstance(name, str) and name and "/" not in name and "\\" not in name and name not in (".", "..")
+    return name if plain and len(name) < 300 else None
+
+
+def _sigma_of(description):
+    """The frame a σ frame GIMaP wrote belongs to (its file name, ``sigma_of``), from the σ frame's own metadata."""
+    tag = "GIMaP_metadata="
+    if not isinstance(description, str) or not description.startswith(tag) or len(description) > 4_000_000:
+        return {}
+    try:
+        record = json.loads(description[len(tag):])
+        name, digest = _bare_name(record.get("gimap_sigma_of")), record.get("gimap_sigma_of_sha256")
+    except (ValueError, AttributeError, RecursionError):
+        return {}
+    if not name:
+        return {}
+    found = {"sigma_of": name}
+    if isinstance(digest, str) and len(digest) == 64 and all(c in "0123456789abcdef" for c in digest):
+        found["sigma_of_sha256"] = digest  # (the pixels of its frame: still its frame when renamed)
+    return found
+
+
+def _combined_positions(description, data):
+    """A frame GIMaP combined from several detector positions (Analyze ▸ Combine Detector Positions…), recognised
+    only with the same stored pixels: the number of frames and the name of its record beside it."""
+    import hashlib
+
+    tag = "GIMaP_metadata="
+    if not isinstance(description, str) or not description.startswith(tag) or len(description) > 4_000_000:
+        return {}
+    try:
+        info = json.loads(description[len(tag):]).get("gimap_detector_positions")
+        if not isinstance(info, dict) or info.get("schema") != 1:
+            return {}
+        frames, record = info["frames"], info.get("record")
+        if (type(frames) is not int or frames < 2 or list(data.shape) != info["shape"]
+                or data.dtype.name != info["dtype"]):
+            return {}
+        stored = np.ascontiguousarray(data, dtype=data.dtype.newbyteorder("<"))
+        if hashlib.sha256(stored).hexdigest() != info["pixels_sha256"]:
+            return {}
+        return {"combined_positions": {"frames": frames, "record": _bare_name(record),
+                                       "sigma": _bare_name(info.get("sigma")), "pixels_sha256": info["pixels_sha256"]}}
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return {}
+
+
 def _read_tiff(path: Path) -> DetectorImage:
     reader = "pillow"
     try:
@@ -235,6 +284,8 @@ def _read_tiff(path: Path) -> DetectorImage:
     stored_dtype = str(np.asarray(data).dtype)
     metadata = {"format": "tiff", "reader": reader, "transformations": [], "stored_dtype": stored_dtype}
     metadata.update(_saved_detector_sum(description, data))
+    metadata.update(_combined_positions(description, data))
+    metadata.update(_sigma_of(description))
     restore_written(metadata, description)  # a frame GIMaP saved: the values it wrote with it
     gaps = _gap_pixels(data, metadata)
     sentinel = _uint32_sentinel(data, metadata)

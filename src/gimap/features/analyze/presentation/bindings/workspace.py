@@ -62,6 +62,10 @@ IMAGE_SHARE = 0.58
 """The image's share of the room the steps leave, when the curves keep ``RIGHT_SHARE``: the largest panel."""
 
 
+FLOAT_SCATTER = "· floating-point frame: negative values are kept as data; error bars from the pixel scatter"
+FLOAT_KEPT = "· floating-point frame: negative values are kept as data"
+"""The Mask step on a frame of floating-point values; the error bars are said only when the pixel scatter gives them."""
+
 class EvenSplit(QObject):
     """Steps | image | curves and results: of what the steps leave the image takes ``IMAGE_SHARE`` (it is the
     largest panel), at least ``keep`` px, as long as the right panel keeps ``RIGHT_SHARE`` of the room and its least
@@ -378,7 +382,8 @@ class WorkspaceMixin:
                 pixels=_pixels(int(analysis.filled_pixels.sum()), total)
             ))
         if analysis.metadata and floating(analysis.metadata):
-            lines.append(tr("· floating-point frame: negative values are kept as data; error bars from the pixel scatter"))
+            scatter = getattr(analysis, "error_model_used", None) in (None, "scatter")  # (not a σ frame's errors)
+            lines.append(tr(FLOAT_SCATTER if scatter else FLOAT_KEPT))
         if extra:
             parts = []
             if corrections is not None and corrections.gap_guard_px:

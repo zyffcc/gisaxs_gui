@@ -76,6 +76,8 @@ ANALYZE_MENU = (
     Entry("analyze_repeat", "&Repeat Analysis", "Analyse the frame shown again with the set-up as it is", ("F5",)),
     Entry("analyze_absolute_scale", "Absol&ute Scale from a Standard…",
           "Calibrate intensity against water or a reference curve measured in this set-up"),
+    Entry("analyze_detector_positions", "Combine &Detector Positions…",
+          "Fill the module gaps of the frame shown with frames taken with the detector moved"),
     Entry("analyze_fit_peaks", "Fit &Peaks in a Window…",
           "Overlapping peaks and an amorphous halo in one q window of I(q): d, crystallite sizes and the apparent "
           "crystallinity"),

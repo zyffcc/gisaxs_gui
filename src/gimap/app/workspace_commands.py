@@ -240,6 +240,8 @@ class WorkspaceCommands:
             "analyze_stop_automatic": MenuEntry(analyze(lambda: page().stop_automatic()), self._stop_automatic),
             "analyze_repeat": MenuEntry(analyze(lambda: page().repeat_analysis()), self._frame),
             "analyze_absolute_scale": MenuEntry(analyze(lambda: page().absolute_scale_dialog()), self._standard_profile),
+            "analyze_detector_positions": MenuEntry(analyze(lambda: page().detector_positions_dialog()),
+                                                    self._analysis),
             "analyze_fit_peaks": MenuEntry(analyze(lambda: page().peak_window_dialog()), self._analysis),
             "analyze_export": MenuEntry(analyze(lambda: page().export_current()), self._analysis),
             "analyze_reproduce": MenuEntry(analyze(lambda: self.menus.reproduce_from_record())),
