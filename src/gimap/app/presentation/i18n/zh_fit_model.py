@@ -216,7 +216,7 @@ FIT_MODEL_ZH = {
     "is not determined": "无法确定",
     "⚠ Not determined by the curve (error not finite or above 10× the value): {names}.":
         "⚠ 曲线无法确定（误差不是有限数或超过数值的 10 倍）：{names}。",
-    "Predict parameters knows spheres, random and vertical cylinders with the 1D paracrystal: Model has a core–shell "
+    "Predict parameters knows spheres, random and upright cylinders with the 1D paracrystal: Model has a core–shell "
     "sphere, a hemispheroid, a lying cylinder or another interference function. Use Refine or Search, or set "
     "Particles to a choice.":
         "预测参数只认识球、随机取向圆柱和竖直圆柱（带一维次晶）：模型里有核壳球、半椭球、平躺圆柱或其他干涉函数。"

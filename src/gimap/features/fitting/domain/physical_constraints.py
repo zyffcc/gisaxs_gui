@@ -13,6 +13,7 @@ GEOMETRY_ALIASES = {
     "isotropic cylinder": "cylinder",
     "random cylinder": "cylinder",
     "vertical cylinder": "vertical_cylinder",
+    "upright cylinder": "vertical_cylinder",
     "verticalcylinder": "vertical_cylinder",
 }
 

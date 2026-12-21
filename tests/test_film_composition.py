@@ -11,7 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
-from src.gimap.shared.material_formula import formula_optics, parse_formula
+from src.gimap.shared.material_formula import ATOMIC_WEIGHT, formula_optics, parse_formula
 from src.gimap.shared.material_optics import optical_constants
 
 WAVELENGTH_NM = 0.10332
@@ -105,6 +105,92 @@ def test_mask_and_corrections_take_the_film_from_its_composition(monkeypatch) ->
         values = page.film_controls.values()
         assert values["film_delta"] == pytest.approx(expected[0], rel=1e-5)
         assert values["film_beta"] == pytest.approx(expected[1], rel=1e-5)
+    finally:
+        page.tasks.wait(30)
+        page.dispose()
+        page.close()
+
+
+CIF = Path(__file__).parent / "data" / "external" / "giwaxs_p08_mapi" / "MAPbI3_reference.cif"
+
+
+def test_the_film_dialog_takes_a_phase_of_phases_and_says_it_is_a_crystal_density() -> None:
+    from PyQt5.QtWidgets import QApplication, QDialogButtonBox
+
+    from src.gimap.features.analyze.application.indexing import phase_from_cif
+    from src.gimap.features.analyze.application.series_depth import film_from_cif, film_from_formula
+    from src.gimap.features.analyze.presentation.film_composition_dialog import CRYSTAL, FilmCompositionDialog
+
+    QApplication.instance() or QApplication([])
+    spec = phase_from_cif(CIF)
+    dialog = FilmCompositionDialog(None, wavelength_angstrom=1.0, phases=(spec,))
+    try:
+        assert dialog.source_combo.isVisibleTo(dialog) and dialog.phase_name == spec.name  # nothing typed: the phase
+        assert not dialog.formula_edit.isEnabled()
+        expected = film_from_cif(CIF, 1.0)
+        assert dialog.film.delta == pytest.approx(expected.delta) and dialog.film.beta == pytest.approx(expected.beta)
+        # the CIF's 4 formula units in 8.874² × 12.671 Å³: the same δ as its formula at that density
+        grams = sum(n * ATOMIC_WEIGHT[element] for element, n in parse_formula("CH3NH3PbI3").items())
+        density = 4 * grams / (6.02214076e23 * 8.874 ** 2 * 12.671e-24)
+        assert density == pytest.approx(4.127, abs=1e-3)
+        assert dialog.film.delta == pytest.approx(film_from_formula("CH3NH3PbI3", density, 1.0).delta, rel=1e-3)
+        feedback = dialog.feedback.text()
+        assert CRYSTAL in feedback and f"αc = {expected.critical_angle_deg:.4g}°" in feedback
+        assert dialog.buttons.button(QDialogButtonBox.Ok).isEnabled()
+        dialog.source_combo.setCurrentIndex(0)  # back to the formula: nothing typed, nothing to take
+        assert dialog.formula_edit.isEnabled() and dialog.film is None and dialog.phase_name == ""
+        assert not dialog.buttons.button(QDialogButtonBox.Ok).isEnabled()
+    finally:
+        dialog.deleteLater()
+    typed = FilmCompositionDialog(None, wavelength_angstrom=1.0, formula="PbI2", density="6.16", phases=(spec,))
+    try:
+        assert typed.phase_name == "" and typed.film.source == "composition"  # a formula typed before stays chosen
+    finally:
+        typed.deleteLater()
+    alone = FilmCompositionDialog(None, wavelength_angstrom=1.0)
+    try:
+        assert not alone.source_combo.isVisibleTo(alone)  # no phase loaded: the formula only, as before
+    finally:
+        alone.deleteLater()
+
+
+def test_corrections_take_alpha_c_from_a_phase_and_offer_it_again(monkeypatch) -> None:
+    import math
+
+    from PyQt5.QtWidgets import QDialog
+
+    from src.gimap.features.analyze.application.indexing import phase_from_cif
+    from src.gimap.features.analyze.application.series_depth import film_from_cif
+    from src.gimap.features.analyze.presentation import film_composition_dialog as dialogs
+    from tests.test_analyze_workspace import _context, _done, _page
+    from tests.test_review_analyze_run_and_clear import _frames, _profiles
+
+    chosen = []
+
+    def accept(dialog):
+        chosen.append(dialog.phase_name)
+        return QDialog.Accepted
+
+    monkeypatch.setattr(dialogs.FilmCompositionDialog, "exec_", accept)
+    page = _page(_context(_profiles()))
+    try:
+        page.set_mode_choice("giwaxs")
+        page.add_paths([str(path) for path in _frames(Path(os.environ["GIMAP_HOME"]), 1)])
+        _done(page)
+        spec = phase_from_cif(CIF)
+        from dataclasses import replace
+
+        page.indexing.phases.append(replace(spec, name="hidden", visible=False))  # (not offered)
+        page.indexing.phases.append(spec)
+        page.critical_angle_composition_button.click()
+        _done(page)
+        wavelength = page.view_model.state.analysis.geometry.wavelength_angstrom
+        assert page.refraction_check.isChecked()
+        assert page.critical_angle_spin.value() == pytest.approx(
+            round(film_from_cif(CIF, wavelength).critical_angle_deg, 3), abs=1e-9)
+        page.critical_angle_composition_button.click()  # the phase chosen is chosen again
+        _done(page)
+        assert chosen == [spec.name, spec.name] and math.isfinite(page.critical_angle_spin.value())
     finally:
         page.tasks.wait(30)
         page.dispose()

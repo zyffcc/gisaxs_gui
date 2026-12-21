@@ -2453,7 +2453,9 @@ those of the two rings), or the FWHM of the nearest ring when q_c lies beyond th
 (Caglioti) can swing far beyond the last one. It does so only for a frame whose distance is within 1 %, and whose
 wavelength and pixel size are within 0.1 %, of the calibrant's; on another frame the dialog says which differ and
 does not use it. Nor is it used on a GISAXS cut along q_y: the rings' widths are radial widths at their q, not the
-resolution along q_y. The record and the CSV header name the calibrant (with its SHA-256), its rings and set-up, q_c
+resolution along q_y. The calibrant is kept, with the date it was given, for later sessions, which offer it for a
+frame of its set-up and take it only when accepted: the beam size and the slits, which the set-up check does not see,
+change the widths too. The record and the CSV header name the calibrant (with its SHA-256), its rings and set-up, q_c
 and how FWHM_instr was taken. The calibrant's own crystallites must be large: LaB₆, Si or CeO₂ give the instrument's width, while the
 rings of silver behenate are wider.
 
@@ -3424,7 +3426,7 @@ Without a given composition (as in Run Automatic Analysis) the network chooses a
 spheres and upright cylinders, each with or without a paracrystal (the head's four most probable of these, and its
 most probable of one and of two populations). With the particle shape given (**Particle shape** in the Results step,
 `--shape`, the tool's `shape`), it chooses between one population of that shape with and without a paracrystal. A
-given composition (1 sphere, 2 random cylinder, 3 vertical cylinder,
+given composition (1 sphere, 2 random cylinder, 3 upright cylinder,
 each population with a paracrystal: Batch Export's **Model**, the `components` of the tool) is fitted whole. Random
 cylinders and three populations are fitted only then; random cylinders take far longer. The network needs no start.
 The fit needs at least 8 points; a cut of more than 1000 points is merged first (section 6.9). The horizontal cut lies
@@ -3981,14 +3983,14 @@ model takes up such a difference (section 9.10). One core computes 1000 curves o
 
 | Quantity | Fitting now | Fitting earlier | fit1d (until 0.2.0) | 1D Predict V5 and the quick fit (until 0.2.0) |
 |---|---|---|---|---|
-| sizes | Sizes of each component (section 9.3) | Gaussian by intensity (spheres, random cylinders), by number ±3σ (vertical cylinders) | Gaussian by number | Gaussian by intensity (all three) |
+| sizes | Sizes of each component (section 9.3) | Gaussian by intensity (spheres, random cylinders), by number ±3σ (upright cylinders) | Gaussian by number | Gaussian by intensity (all three) |
 | spacing disorder | σnn/D | σD/D = (σnn/D)/√(2π) | w = σnn (nm) | σD/D, as earlier Fitting |
-| vertical cylinder at q = 0 | P = 1 | 10⁻⁶ ⟨R⁴⟩/4 (R in nm) | P = 1 | P = 1 |
+| upright cylinder at q = 0 | P = 1 | 10⁻⁶ ⟨R⁴⟩/4 (R in nm) | P = 1 | P = 1 |
 | low-q term | A / (1 + (q/w)^ν) | the same | C / (1 + (q/w)^ν), ν = 2 by default | relative to the particle curve (10.5) |
 
 A model saved by an earlier version (`gimap_fit_model_v1`) is converted when it is read: σnn/D = √(2π)·σD/D (with its limits),
-a vertical cylinder's Int times 10⁻⁶ ⟨R⁴⟩/4, and the sizes it had (Gaussian by intensity for spheres and random
-cylinders, by number for vertical cylinders). Its curve then changes only by the size rule (section 9.3).
+an upright cylinder's Int times 10⁻⁶ ⟨R⁴⟩/4, and the sizes it had (Gaussian by intensity for spheres and random
+cylinders, by number for upright cylinders). Its curve then changes only by the size rule (section 9.3).
 
 Implementation: `src/gimap/features/fitting/domain/cut_model/`, `src/gimap/features/fitting/domain/fit_model.py`
 
@@ -4117,14 +4119,14 @@ on the grids come from the tables of section 9.3, and the orientation rule follo
 intensity-weighted distribution. A random cylinder takes 15–200 ms to evaluate once (a broad log-normal up to 0.8 s),
 much more than a sphere.
 
-**Vertical cylinder** at q_z = 0 (cylinders standing on the substrate, q in the plane; V ∝ R² at a fixed height):
+**Upright cylinder** at q_z = 0 (cylinders standing on the substrate, q in the plane; V ∝ R² at a fixed height):
 
 ```text
 P_vc(q) = ⟨R⁴ (2 J_1(q R)/(q R))²⟩ / ⟨R⁴⟩,   P_vc(0) = 1                                                (9.10)
 ```
 
 For independent radii and heights, the horizontal scale absorbs the axial factor in P_vc. The DA also needs the
-coherent height average (section 9.5). In models saved by earlier versions the vertical cylinder
+coherent height average (section 9.5). In models saved by earlier versions the upright cylinder
 is not normalised (`P_vc = 10⁻⁶ ⟨R⁴ (2 J_1(qR)/(qR))²⟩/4`, R in nm), so its Int has other units than a sphere's; such a model is
 converted when read (section 9.2).
 
@@ -4265,7 +4267,7 @@ DA:   I = P(q) + C(q) (S(q) − 1)                                              
   by |⟨G⟩|²/⟨|G|²⟩, averaging the complex amplitudes by number. At q_z = 0 this factor is ⟨H⟩²/⟨H²⟩.
   A single height gives a factor of one wherever the row scatters. Level 4 of Predict parameters carries a given
   height distribution into the DA. With fixed height, or with the LMA, the radial model suffices.
-- With one size, DA and LMA are the same curve for spheres and vertical cylinders; randomly oriented cylinders differ,
+- With one size, DA and LMA are the same curve for spheres and upright cylinders; randomly oriented cylinders differ,
   their orientation being a disorder of its own. With a size spread, DA keeps the part `P − C` free of the spacing:
   more intensity below the structure peak, a weaker peak. At σR/R = 0.2 and σnn/D = 0.75, the low-q intensity of
   spheres is about 1.5 times that of the LMA with a Gaussian by intensity, 1.2 times with a Gaussian by number.
@@ -5005,7 +5007,7 @@ Implementation: `src/gimap/features/fitting/domain/posterior/`, `application/sin
 ### 9.14 Models for manual fitting
 
 Refine and Search also fit the models below. Predict parameters does not propose them: it knows only the families it
-was trained on (sphere, random cylinder, vertical cylinder, each with or without the 1D paracrystal, 9.13). In the
+was trained on (sphere, random cylinder, upright cylinder, each with or without the 1D paracrystal, 9.13). In the
 Model step they are the families **Core–shell sphere**, **Hemispheroid** and **Lying cylinder** and, with **S(q)** on, the
 **Interference** choices **2D hexagonal paracrystal** and **Hard spheres (Percus–Yevick)**. The LMA and the DA (9.5)
 apply to every interference function. Each is unit-scale like the others: a form factor is 1 at q = 0, a structure factor → 1 at
@@ -5033,7 +5035,7 @@ interface (no α_i, α_f) a hemispheroid scatters like a sphere of radius R, and
 step says so under the card); with the angles it is fitted from a horizontal cut, best with a known substrate (9.10),
 and from a vertical cut (9.18). Refine also starts from the H/R that compare best among eight values (9.10). The results
 give the height H = a R with σ_H² = a² C_RR + R² C_aa + 2 a R C_Ra from the covariance of R and a (`island_heights` in
-the exported record), for a fit that took a. Switching a vertical cylinder with a height to a hemispheroid starts H/R at
+the exported record), for a fit that took a. Switching an upright cylinder with a height to a hemispheroid starts H/R at
 h/R. The contact limit of the paracrystal uses the base radius (D ≥ 2R).
 
 **Lying cylinder.** Rods or wires lying flat on the substrate at a random azimuth (nanorods, nanowires, cylindrical
@@ -5267,6 +5269,8 @@ CH(NH₂)₂. The mass fractions follow from the standard atomic weights; the el
 Na, Si, Ca, I, Au, Pb), and a formula with another element is refused with its name. The critical angle is
 αc = √(2δ). MAPbI₃ at 4.09 g/cm³ gives δ = 4.82 · 10⁻⁶, β = 2.90 · 10⁻⁷ at 12 keV (β/δ = 0.06) and
 δ = 1.08 · 10⁻⁵, β = 1.26 · 10⁻⁶ at 8.048 keV (β/δ = 0.12). A porous film has a lower density than its crystal.
+The same dialog takes a phase loaded in Phases instead: its atoms per cell (the CIF's sum formula × Z, else its atom
+sites) in its cell volume, as for the film transmission of section 7.11, which is the density of the crystal.
 
 **A film on the substrate.** Each finite layer has a thickness d in nm and its own δ and β at the cut's energy.
 Index the media from air (0) through the layers (1 … m) to the semi-infinite substrate (m+1). With
@@ -5753,7 +5757,7 @@ The start centre is clipped into the window. A failed fit is not remembered, so 
 
 The table gives per frame and peak: q (Å⁻¹) and its error, d (Å), FWHM (Å⁻¹) and its error, area and its error, height, η, χ²_red and the note.
 
-For GISAXS frames, the batch fit sends each frame's horizontal cut (the halves chosen) to Predict parameters, with the compositions of the automatic analysis (section 8.5); **Model** can give the composition (a sphere, a random cylinder or a vertical cylinder, with a paracrystal). Every frame is predicted from its own data, so the starting-value rule applies to the peaks only. The table has the most probable solution of each frame with its probability, χ²ᵣ (8.6) and log RMSE; lengths are in nm, q in nm⁻¹. A frame takes some seconds to a few minutes, depending on the number of points and the computer.
+For GISAXS frames, the batch fit sends each frame's horizontal cut (the halves chosen) to Predict parameters, with the compositions of the automatic analysis (section 8.5); **Model** can give the composition (a sphere, a random cylinder or an upright cylinder, with a paracrystal). Every frame is predicted from its own data, so the starting-value rule applies to the peaks only. The table has the most probable solution of each frame with its probability, χ²ᵣ (8.6) and log RMSE; lengths are in nm, q in nm⁻¹. A frame takes some seconds to a few minutes, depending on the number of points and the computer.
 
 Implementation: `src/gimap/features/analyze/application/batch_fit.py`, `src/gimap/features/analyze/domain/peak_fit.py`, `src/gimap/features/analyze/domain/regions.py`
 

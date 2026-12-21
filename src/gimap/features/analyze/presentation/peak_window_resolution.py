@@ -6,7 +6,11 @@ frame shown has the calibrant's distance, wavelength and pixel size, says where 
 window as it moves; on a frame of another set-up, or on a GISAXS cut along qy, it says why the calibrant is not used
 and leaves the field as it is. A value typed over it is the person's: the calibrant is not used again in this dialog
 until another is given. A calibrant given after a value was typed replaces that value where it applies (the person
-asked for it). Clear forgets the calibrant."""
+asked for it). Clear forgets the calibrant.
+
+A calibrant given in an earlier session (``SessionMemoryMixin.saved_resolution_for``) is offered, with the date it was
+given, when none is given in this one, the frame has its set-up and Instrument FWHM is not known: **Use Them** gives
+it to the page. It is never taken unasked, since the beam size and the slits change the widths too."""
 
 from __future__ import annotations
 
@@ -18,7 +22,12 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.instrument_resolution import DIFFERENCES, INTERPOLATED
 
 RESOLUTION_TAKEN = ("Fit Peaks in a Window removes the ring widths of {name} from the peaks of frames with the same "
-                    "distance, wavelength and pixel size, until GIMaP closes.")
+                    "distance, wavelength and pixel size; later sessions offer them for such frames.")
+OFFER = ("The rings of {name}, given as the instrument's resolution on {date}, match this frame's distance, wavelength "
+         "and pixel size. Use them only if the beam size and the slits are as they were then.")
+OFFER_UNDATED = ("The rings of {name}, given as the instrument's resolution in an earlier session, match this frame's "
+                 "distance, wavelength and pixel size. Use them only if the beam size and the slits are as they were "
+                 "then.")
 FROM_RINGS = "Instrument FWHM from the rings of {name}: interpolated at q = {q} Å⁻¹ between its rings at {low} and {high} Å⁻¹."
 FROM_RING = "Instrument FWHM from the ring of {name} at q = {ring} Å⁻¹, its ring nearest to this window."
 NOT_USED = "The ring widths of {name} are not used: this frame was measured with another {differences}."
@@ -53,6 +62,20 @@ class ResolutionMixin:
 
     def _setup_resolution(self) -> None:
         self.resolution_clear.clicked.connect(lambda: self._page.use_instrument_resolution(None))
+        self.resolution_use.clicked.connect(self._use_offered)
+
+    def _offered(self):
+        """A calibrant kept from an earlier session for the frame shown, when it can be offered (else ``None``)."""
+        finder = getattr(self._page, "saved_resolution_for", None)
+        curve = self._curve()
+        if finder is None or self.instrument_spin.value() > 0 or (curve is not None and curve.lateral):
+            return None
+        return finder(getattr(self._page.view_model.state.analysis, "geometry", None))
+
+    def _use_offered(self) -> None:
+        offered = self._offered()
+        if offered is not None:
+            self._page.use_instrument_resolution(offered[0])
 
     def resolution_changed(self) -> None:
         """Another calibrant was given (or none): it is used, from now on, wherever it applies."""
@@ -71,7 +94,13 @@ class ResolutionMixin:
             if resolution is None and self._resolution_filled is not None:
                 self._set_instrument(0.0)
                 self._resolution_filled = None
-            self._say_resolution("")
+            offered = self._offered() if resolution is None else None
+            if offered is None:
+                self._say_resolution("")
+                return
+            name, given = offered[0].source, offered[1]
+            self._say_resolution(trf(OFFER, name=name, date=given) if given else trf(OFFER_UNDATED, name=name),
+                                 offer=True)
             return
         if self._resolution_filled is None and spin.value() > 0 and not self._resolution_new:
             self._say_resolution("")  # a value of the person's, typed after the calibrant was given
@@ -106,9 +135,11 @@ class ResolutionMixin:
         with QSignalBlocker(self.instrument_spin):
             self.instrument_spin.setValue(value)
 
-    def _say_resolution(self, text: str) -> None:
+    def _say_resolution(self, text: str, offer: bool = False) -> None:
         self.resolution_label.setText(text)
         self.resolution_row.setVisible(bool(text))
+        self.resolution_use.setVisible(offer)
+        self.resolution_clear.setVisible(not offer)
 
     def _resolution_record(self) -> Optional[dict]:
         """The calibrant Instrument FWHM came from, as the record states it (``None``: typed or not given)."""
@@ -127,4 +158,5 @@ class ResolutionMixin:
             self._resolution_off, self._resolution_new = False, self._resolution() is not None
 
 
-__all__ = ["AND", "COMMA", "FROM_RING", "FROM_RINGS", "NOT_ON_QY", "NOT_USED", "RESOLUTION_TAKEN", "ResolutionMixin"]
+__all__ = ["AND", "COMMA", "FROM_RING", "FROM_RINGS", "NOT_ON_QY", "NOT_USED", "OFFER", "OFFER_UNDATED",
+           "RESOLUTION_TAKEN", "ResolutionMixin"]

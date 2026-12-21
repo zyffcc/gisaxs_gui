@@ -230,7 +230,7 @@ def tool_specs(*, allow_images: bool) -> tuple[ToolSpec, ...]:
             "GISAXS: Predict parameters on the horizontal cut (the halves chosen, or 'side'). GIMaP's network "
             "proposes the composition — one or two populations of spheres and upright cylinders with size "
             "dispersity, with or without a paracrystal distance D ('(S)' in the model's name) — or takes the one "
-            "given (1 = sphere, 2 = random cylinder, 3 = vertical cylinder, each with a paracrystal; random "
+            "given (1 = sphere, 2 = random cylinder, 3 = upright cylinder, each with a paracrystal; random "
             "cylinders take far longer); each solution is refined by least squares. Returns the distinct solutions, "
             "largest comparison weight first, with probability or bic_weight (BIC fallback), R, h, D (nm), "
             "least_squares_values, posterior_summary (sampled medians and intervals when available), diagnostics "

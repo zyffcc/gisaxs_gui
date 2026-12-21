@@ -82,10 +82,18 @@ def film_from_critical_angle(alpha_c_deg: float) -> DepthFilm:
 
 def film_from_cif(path, wavelength_angstrom: float) -> DepthFilm:
     """δ and β of the CIF's composition (sum formula × Z, else its atom sites) at ``wavelength_angstrom``."""
-    optics = film_optics(phase_from_cif(str(path)).phase(), wavelength_angstrom)
+    return _film_of(phase_from_cif(str(path)).phase(), Path(str(path)).name, wavelength_angstrom)
+
+
+def film_from_phase(spec, wavelength_angstrom: float) -> DepthFilm:
+    """δ and β of a phase shown in Phases (``PhaseSpec``), from its CIF's composition and cell: a bulk crystal's."""
+    return _film_of(spec.phase(), str(spec.name), wavelength_angstrom)
+
+
+def _film_of(phase, name: str, wavelength_angstrom: float) -> DepthFilm:
+    optics = film_optics(phase, wavelength_angstrom)
     if optics.get("delta") is None:
         raise ValueError(optics.get("reason") or "The CIF gives no composition for δ.")
-    name = Path(str(path)).name
     if optics.get("beta") is None:  # absorption factors not tabulated for an element: β guessed, and said so
         delta = float(optics["delta"])
         return DepthFilm(delta, ASSUMED_RATIO * delta, "cif", f"{name}: {optics.get('reason', '')}".strip(),
@@ -253,4 +261,5 @@ def export_series_ratio(writer: CurveWriter, series, table: RatioTable, path, *,
 __all__ = ["ANGLE", "ANGLE_NAME", "ASSUMED_RATIO", "DEPTH", "DEPTH_NAME", "DepthFilm", "RatioTable", "angle_scan",
            "critical_side",
            "default_window_b", "depth_axis_record", "depth_quantity", "export_series_ratio", "film_entered",
-           "film_from_cif", "film_from_critical_angle", "film_from_formula", "ratio_table", "row_angles"]
+           "film_from_cif", "film_from_critical_angle", "film_from_formula", "film_from_phase", "ratio_table",
+           "row_angles"]

@@ -577,8 +577,17 @@ SERIES_MAP_ZH = {
     "The film's δ and β — from a CIF, its composition and density, typed, or from its critical angle — for the penetration depth Λ of each incidence angle": '薄膜的 δ 和 β（来自 CIF、由组成和密度算出、手动输入或由临界角得出），用于计算每个入射角的穿透深度 Λ',
     'Composition and density': '组成和密度',
     "Film from Its Composition": "由组成得出薄膜",
-    ("δ, β and the critical angle αc of a film from its chemical formula and mass density, at the wavelength of "
-     "the frame (Henke's scattering factors)."): "由薄膜的化学式和质量密度，按当前帧的波长算出 δ、β 和临界角 αc（Henke 散射因子）。",
+    ("δ, β and the critical angle αc of a film from its chemical formula and mass density, or from a phase in "
+     "Phases, at the wavelength of the frame (Henke's scattering factors)."):
+        "由薄膜的化学式和质量密度，或由“物相”中的一个物相，按当前帧的波长算出 δ、β 和临界角 αc（Henke 散射因子）。",
+    "Formula and density": "化学式和密度",
+    "Phase {name} (its CIF)": "物相 {name}（其 CIF）",
+    ("The density of the crystal in the CIF: a porous or mixed film is less dense, with a smaller αc. Type its "
+     "formula and density when you know them."):
+        "这是 CIF 中晶体的密度：多孔或混合的薄膜密度更小，αc 也更小。知道薄膜的化学式和密度时，请输入它们。",
+    ("A phase gives the composition and density of its crystal (the CIF's formula and cell): a porous or mixed "
+     "film is less dense, with a smaller δ and αc"):
+        "物相给出的是其晶体的组成和密度（CIF 的化学式和晶胞）：多孔或混合的薄膜密度更小，δ 和 αc 也更小",
     "Formula": "化学式",
     "Density (g/cm³)": "密度（g/cm³）",
     " at {value} Å": "，波长 {value} Å",

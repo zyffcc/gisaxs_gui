@@ -71,6 +71,10 @@ class RingSpacingView:
         self.save_button = self.buttons.addButton("Save Table…", QDialogButtonBox.ActionRole)
         self.save_button.setToolTip("The sectors as a CSV table with the line and its settings, and a JSON record")
         self.save_button.setEnabled(False)
+        self.methods_button = self.buttons.addButton("Copy Methods Text", QDialogButtonBox.ActionRole)
+        self.methods_button.setToolTip("Copy a Methods paragraph: how the frame was reduced, how the window was fitted "
+                                       "and how d was measured along the ring")
+        self.methods_button.setEnabled(False)
         self.close_button = self.buttons.addButton(QDialogButtonBox.Close)
         for button in self.buttons.buttons():
             button.setAutoDefault(False)

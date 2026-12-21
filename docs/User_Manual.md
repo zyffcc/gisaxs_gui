@@ -151,7 +151,8 @@ using the width or the size derived from it.
 Select a peak and open **Fit details** to see the points it was fitted to, the Gaussian, its
 background and the errors. The warnings row lists the flags of the peak: a poor Gaussian fit (also
 for a peak used in the ring analysis), overlap, the data edge or the bin width. **Save Report…** saves
-a web page, Markdown and, after a completed analysis, a JSON record that can be replayed. Switch the
+a web page, Markdown or, after a completed analysis, a JSON record that can be replayed (one file, in the format
+chosen). Switch the
 image to **q map** or **Cake** to see the rings in q; **Sources** shows which pixels each curve uses.
 
 ![GIWAXS results](manual_images/en/07_giwaxs_results.png)
@@ -1892,7 +1893,8 @@ and the **Gap guard** (default 3 px; 0–20 px, remembered), which also leaves o
 pixels. **Refraction in the film, αc** computes q_z inside a film of that critical angle (q∥ does not change;
 pixels below αc are left out of the q maps and of the cuts in q_z). It is off by default; Physics and Methods 2.6.
 **From composition…** beside it computes αc from the film's chemical formula and mass density at the wavelength of the
-frame and ticks the option (Physics and Methods 9.17).
+frame and ticks the option (Physics and Methods 9.17). With a phase from a CIF shown in **Phases**, **From** offers it too: its
+CIF gives the composition and the density of the crystal, so a porous or mixed film has a smaller αc than it gives.
 
 For a **Flat field**, choose a uniform exposure `D_ff` of the sample detector's shape (the first image of a detector file, or a NumPy `.npy` array). The flat field is off by default. With a dark loaded, the flat uses the flat-to-dark exposure ratio, or the sample dark scale if an exposure is missing. Select **Flat is already dark-subtracted** for a processed flat. The response `F_ff` has mean one over kept pixels. **Flat-field threshold** excludes pixels at or below the chosen response (default 0.05). The status line gives the mean and the number excluded. For propagated uncertainties, supply the flat in raw counts or ADU. Batch Export, series and the folder watch use these settings. The JSON record includes dark scales, threshold, file digests and the error model used. A combined batch record gives the model of each frame in `frame_error_models`. [Physics and Methods 4.10](Physics_Manual.md#410-flat-field-detector-response)
 
@@ -2290,7 +2292,10 @@ more phases, a line under the plot says that their areas are not the phases' amo
 Without the instrument's FWHM every L is a lower bound, shown as "≥" and without ± (its tooltip says so). After **Use as
 Instrument Resolution** on a calibrant (section 5.5), **Instrument FWHM** fills itself from the calibrant's rings at
 the window's centre and follows the window; the line under it names the calibrant and the rings used, or says why it
-is not used (another distance, wavelength or pixel size). A value you type is kept; **Clear** forgets the calibrant. The ± are statistical
+is not used (another distance, wavelength or pixel size). A value you type is kept; **Clear** forgets the calibrant.
+In a later session, while **Instrument FWHM** is *not known*, the line offers the newest calibrant given for the
+frame's distance, wavelength and pixel size, with the date it was given; **Use Them** takes it. It is never taken by
+itself: the beam size and the slits change the widths too, so use it only for the same beam. The ± are statistical
 only: the calibration (distance, λ) moves every q and d alike. When χ²ᵣ is above 10 the line under the plot says so:
 the points scatter about the fit far more than their σ, the ± are scaled by √χ²ᵣ, and how much a value moves when
 you change the window is the better guide. Below 0.2 it says the opposite: the points scatter much less than their
@@ -2398,6 +2403,9 @@ wedge, the mask, a poor fit) or that none was, the errors and how to read the di
 reason, when the peak shows in fewer than 4 directions, when the directions span less than 0.4 in sin²ψ, when d is
 not linear in sin²ψ, or when the two sides differ by more than 2 %. **Save Table…** writes every sector (χ, sin²ψ,
 q, d, why one was left out) with the line, the geometry and the effects above in `#` lines, and a JSON record.
+**Copy Methods Text** copies three paragraphs for the Methods section: how the frame was reduced, how the window was
+fitted, and how d was measured along the ring (the sectors, the line through the means of the two sides, the
+refraction correction and the errors); it is available once d⊥ and d∥ are determined.
 
 *What to report:* (d∥ − d⊥)/d⊥ of the reflection (hkl) from a sin²ψ fit over the directions used, with its
 statistical error, the beam-centre uncertainty times its effect per pixel, and the αc used for refraction. It is not
@@ -2484,8 +2492,8 @@ powder in transmission has no surface normal:
 
 - **Peaks**: how many were fitted, and how many carry a warning;
 - **Peak widths**: the range of the FWHM. The widths include the instrument's broadening: on a calibrant they are
-  the instrument's resolution. **Use as Instrument Resolution** under the peak table keeps them until GIMaP closes:
-  Fit Peaks in a Window (Analyze menu) then fills **Instrument FWHM** from them, interpolated at its window, on frames
+  the instrument's resolution. **Use as Instrument Resolution** under the peak table gives them to Fit Peaks in a
+  Window (Analyze menu), which then fills **Instrument FWHM** from them, interpolated at its window, on frames
   with the same distance, wavelength and pixel size, and removes it from the sample's widths and sizes. Use a
   calibrant of large crystallites (LaB₆, Si, CeO₂): the rings of silver behenate are wider than the instrument's;
 - **Ordered structure**: when the rings stand at the ratios of lamellae, hexagonally packed cylinders or cubic
@@ -3443,7 +3451,7 @@ scan, without `_m01`.
 - **Particle model of the horizontal cut** (GISAXS): the half or the mean chosen in **Halves of the
   cut** fitted with **Predict parameters**, as in section 5.5 (**Model**: **Automatic (the network chooses the
   composition)** — one or two populations of spheres and upright cylinders, with or without a paracrystal — or
-  one sphere, random cylinder or vertical cylinder with a paracrystal; a cut of more than 1000 points is merged
+  one sphere, random cylinder or upright cylinder with a paracrystal; a cut of more than 1000 points is merged
   first). Every frame is predicted from its own data, without start values. The two halves are never fitted
   together. One row per frame, the most probable solution: `halves`, `points`, model, `chi2` (χ²ᵣ, as in section
   5.5), `probability`, `fit` (*ok*, *poor fit*, *systematic misfit*, *precise data* or *not converged*, as Fitting's
@@ -3484,7 +3492,9 @@ scan, without `_m01`.
   can fall toward f_iso while the crystallites turn from one direction to the other), and rDoC. A line under the table's header says when rDoC is not
   directly comparable between the frames: exposure times that differ while the frames are not divided by them
   (**Normalisation**, section 5.2), or different incidence angles. **Try on This Frame** shows f, rDoC and the pole
-  model of the frame on screen (*Physics and Methods* 11.19).
+  model of the frame on screen (*Physics and Methods* 11.19). To follow another ring (a second phase, or another
+  reflection of the same one), move the purple band onto it and export again into the same folder: **Keep Both in a
+  New Subfolder** keeps the first ring's table beside the new one.
 - **Start values** (peaks and peaks in a window): **The previous frame's result** (a slowly changing series), **The first frame's
   result, for every frame** (frames independent), or **Found anew in each frame**.
 - **Try on This Frame** fits the frame on screen with these choices before the batch.
@@ -3893,7 +3903,7 @@ apart. The formulas are in [Physics and Methods 7.10 and 7.11](Physics_Manual.md
 counted), and the effect of repeating the reduction with and without film refraction. Strain errors include the reference uncertainties supplied in the CIF. A rank-deficient phase shows the reason the cell could not be determined. With film αc set in the reduction or enabled in the overlay, the refinement uses transmitted-channel q. When every cell length differs from the reference by more than 2 % in the same direction, a warning under the summary says that a distance or wavelength error gives this; check the geometry with **Geometry… ▸ Distance from a known peak** (section 4.2) on a reflection of the substrate or a calibrant before reading the change as strain ([Physics and Methods 7.12](Physics_Manual.md#712-unit-cell-refinement-from-indexed-peaks)). When the starting cell
 was edited in Phases, a line there also gives the edited and the CIF cell: the relative changes stay against the CIF.
 
-For a fibre-textured sample, fit **Crystal orientation (from phase)** in **Pole Figure**, then return to **Unit Cell**. If one fibre axis is determined and the measured sectors constrain both projections, the tab also shows in-plane and out-of-plane strain, with the CIF uncertainties propagated through both projections. **Export Cell…** writes the results for all visible phases, full covariance, residuals, settings, frame source and CIF references to `<frame>_cells.json`, with both lines under `notes`. Automatic analysis with phases includes the same estimates and lines under **Refined unit cells** and `cell_refinement` in the report JSON.
+For a fibre-textured sample, fit **Crystal orientation (from phase)** in **Pole Figure**, then return to **Unit Cell**. If one fibre axis is determined and the measured sectors constrain both projections, the tab also shows in-plane and out-of-plane strain, with the CIF uncertainties propagated through both projections. **Export Cell…** writes the results for all visible phases, full covariance, residuals, settings, frame source and CIF references to `<frame>_cells.json`, with both lines under `notes`. **Copy Methods Text** copies two paragraphs for the Methods section: how the frame was reduced, and how the cell of the phase shown was refined (the peaks used and those left out, the zero shift, refraction, the reference cell and the errors). Automatic analysis with phases includes the same estimates and lines under **Refined unit cells** and `cell_refinement` in the report JSON.
 
 ![Only the 202 and 404 harmonics remain for MAPbI₃ on the public P08 frame. The separate lattice parameters are undetermined.](manual_images/en/07d_cell_refinement.png)
 
@@ -4223,14 +4233,14 @@ Contributions are intensities that add up to the model, not particle fractions. 
 
 **2. Model**
 
-- **Add Particle** adds one card per particle: **Sphere**, **Random cylinder**, **Vertical cylinder**, **Core–shell
+- **Add Particle** adds one card per particle: **Sphere**, **Random cylinder**, **Upright cylinder**, **Core–shell
   sphere** (a core of radius R in a shell of thickness **t**, the core's contrast **ρc/ρs** times the shell's),
   **Hemispheroid** (islands with their base on the substrate, such as metal islands grown by sputtering: base radius
   R, height **H/R** times R, the same ratio for every size; half an ellipsoid of revolution, not a spherical cap) or
   **Lying cylinder** (rods or wires lying flat on the substrate at a random azimuth, such as nanowires or
   block-copolymer cylinders in the film plane: radius R and number-mean length **L**, the same for every radius, with
   **σL/L**, the relative spread of the lengths, held at 0.2 unless you tick its **fit**). For every cylinder R is the
-  radius, half the thickness seen in microscopy. A **Vertical cylinder** stands upright on the substrate and a
+  radius, half the thickness seen in microscopy. An **Upright cylinder** stands on the substrate and a
   **Random cylinder** takes every orientation, as in a solution; the tooltip of each cylinder in the list says which.
   Rods aligned along one direction in the plane are not covered, since their cut depends on the sample's azimuth.
   Core–shell spheres, hemispheroids and lying cylinders are for Refine and Search only, since Predict parameters does
@@ -4268,7 +4278,7 @@ Contributions are intensities that add up to the model, not particle fractions. 
   where every form factor is 1.
   For upright cylinders with a height distribution, DA averages the scattering amplitude over heights as well as
   radii. This changes the contrast of the structure peak in the horizontal cut. A horizontal cut does not show the
-  height of upright cylinders, so a **Vertical cylinder** card has R and σR/R only and says where the height comes
+  height of upright cylinders, so an **Upright cylinder** card has R and σR/R only and says where the height comes
   from: the vertical cut, fitted together with the horizontal one (**Analyze ▸ Send Both Cuts to Fitting** or
   **Fitting ▸ Fit Several Curves Together…**, section 6.6).
 - Each value is one line: its name (the tooltip gives its name in links, such as `R_1`), the value, ± its error after a
@@ -4755,7 +4765,7 @@ The window runs Predict parameters on every curve listed; it has no other method
    **Open results** opens the run folder.
 4. The table lists the candidates of every curve and half: **Curve / side** (the file and + or −; for a file also
    the unit its q was read in, with its source on hover), **#**, **Components** (S sphere, RC random cylinder, VC
-   vertical cylinder), **logRMSE**, **RMS/σ** and **Stage**.
+   upright cylinder), **logRMSE**, **RMS/σ** and **Stage**.
    Select one to see, in the tabs on the right, its **Fit plot**, its **Parameters and units** and the **Batch log**.
 
 The **Stage** of every candidate is *Network + posterior* (Predict parameters); hover for its probability and
@@ -4970,7 +4980,7 @@ model in Single analysis, and the results and the saved record say so. Changing 
 particle shape or the substrate clears the fit; fit again.
 
 For one particle population, **Particle shape** also changes the model in Single analysis. To fit an independent
-height and radius for upright cylinders, choose **Vertical cylinder**. Check the measured cuts with **Show**, select
+height and radius for upright cylinders, choose **Upright cylinder**. Check the measured cuts with **Show**, select
 the sample's **Substrate**, then choose **Fit Together**. The plot shows the points used for the selected curve and
 its fitted model. The line above the plot gives the last fit's radius and, for a model with height, its height in
 nm, each with its 1σ fit error when available. Read the vertical reduced χ² and the range check before quoting a

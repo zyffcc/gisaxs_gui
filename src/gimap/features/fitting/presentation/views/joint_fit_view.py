@@ -135,7 +135,8 @@ def build_joint_dialog(owner, parent: QWidget) -> QDialog:
     parameters.addWidget(owner.joint_family_label)
     owner.joint_family = QComboBox(left)
     owner.joint_family.setObjectName("fitJointFamily")
-    owner.joint_family.setToolTip("Changes the particle in Single analysis. Choose Vertical cylinder to fit its radius and height.")
+    owner.joint_family.setToolTip("Changes the particle in Single analysis. Choose Upright cylinder to fit its radius "
+                                  "and height.")
     parameters.addWidget(owner.joint_family)
     column.addLayout(parameters)
     owner.joint_parameters = read_only_table(("Parameter", "Shared", "Value", "± 1σ"), left, "fitJointParameters")

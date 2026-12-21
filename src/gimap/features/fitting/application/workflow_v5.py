@@ -75,7 +75,7 @@ def validate_options(options: dict) -> dict:
     types = out["components"]
     # Immutable in-situ Recipe snapshots freeze JSON lists as tuples.
     if not isinstance(types, (list, tuple)) or len(types) > 3 or any(t not in (1, 2, 3) for t in types):
-        raise ValueError("Use 1–3 components: sphere=1, random cylinder=2, vertical cylinder=3; or Auto")
+        raise ValueError("Use 1–3 components: sphere=1, random cylinder=2, upright cylinder=3; or Auto")
     out["components"] = list(types)
     qz = out["cut_qz"]
     if qz is not None and (isinstance(qz, bool) or not np.isfinite(qz) or not 0 <= qz <= 10):

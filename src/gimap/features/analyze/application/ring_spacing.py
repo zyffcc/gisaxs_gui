@@ -25,7 +25,7 @@ from ..domain.binning import BinnedMean
 from ..domain.curve_errors import pixel_errors
 from ..domain.giwaxs import giwaxs_maps
 from ..domain.models import GIWAXS
-from ..domain.ring_spacing import SECTOR_DEG, RingSpacing, along_ring, fit_sector, sectors_of_chi
+from ..domain.ring_spacing import SECTOR_DEG, SIDES, RingSpacing, along_ring, fit_sector, sectors_of_chi
 from .models import FrameAnalysis
 from .ports import CurveWriter
 from .reduction_errors import reduction_errors
@@ -199,15 +199,20 @@ def write_ring_spacing(writer: CurveWriter, result: RingSpacing, window, geometr
             "sin2_psi", "q_inv_A", "q_err_inv_A", "d_A", "d_err_A", "fwhm_inv_A", "chi2_reduced")),
             row["points"], row.get("left_out", "")])
     written = writer.write_table(path, comments, list(COLUMNS), rows)
-    writer.write_record(path.with_suffix(".json"), {
-        "software": SOFTWARE, "source": window.source, "kind": "d along the ring",
-        "window_q_inv_A": list(window.setup.window), "peak_q_inv_A": window.fit.peaks[result.peak].center,
-        "incidence_deg": geometry.incidence_deg,
-        "critical_angle_deg": geometry.critical_angle_deg if geometry.refraction else None,
-        "beam_center_px": [geometry.beam_center_x_px, geometry.beam_center_y_px],
-        "beam_center_x_change_to_join_sides_px": _number(beam_x_correction(result)), **result.record()})
+    writer.write_record(path.with_suffix(".json"), ring_spacing_record(result, window, geometry))
     return written
 
 
+def ring_spacing_record(result: RingSpacing, window, geometry) -> dict:
+    """The record of a d along the ring (the JSON beside its table, and what its Methods paragraph is made from)."""
+    return {"software": SOFTWARE, "source": window.source, "kind": "d along the ring",
+            "window_q_inv_A": list(window.setup.window), "peak_q_inv_A": window.fit.peaks[result.peak].center,
+            "halo": window.fit.halo is not None, "sides_apart": SIDES in result.notes,
+            "incidence_deg": geometry.incidence_deg,
+            "critical_angle_deg": geometry.critical_angle_deg if geometry.refraction else None,
+            "beam_center_px": [geometry.beam_center_x_px, geometry.beam_center_y_px],
+            "beam_center_x_change_to_join_sides_px": _number(beam_x_correction(result)), **result.record()}
+
+
 __all__ = ["BEAM_X", "BEAM_Y", "COLUMNS", "beam_x_correction", "pixels", "CRITICAL", "INCIDENCE", "NEEDS_GIWAXS", "NEEDS_INCIDENCE", "NEEDS_PEAK", "REFRACTION", "refraction_matters",
-           "ring_spacing", "ring_spacing_comments", "write_ring_spacing"]
+           "ring_spacing", "ring_spacing_comments", "ring_spacing_record", "write_ring_spacing"]

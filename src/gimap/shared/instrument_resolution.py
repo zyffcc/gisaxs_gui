@@ -6,7 +6,11 @@ a perfect crystal gives in that set-up. Fit Peaks in a Window removes it from th
 same set-up: the same
 distance (within ``DISTANCE_TOLERANCE``), wavelength (``WAVELENGTH_TOLERANCE``) and pixel size
 (``PIXEL_TOLERANCE``). Between the calibrant's rings FWHM(q) is interpolated linearly; outside them the width of the
-nearest ring is taken, and said. A smooth law fitted to a few rings (Caglioti) could swing far beyond them."""
+nearest ring is taken, and said. A smooth law fitted to a few rings (Caglioti) could swing far beyond them.
+
+A resolution given is kept between sessions (``stored``, ``from_stored``) with the date it was given; a later session
+offers it for frames of its set-up, never takes it unasked: the beam size and the slits, which the set-up values do
+not show, change the widths too."""
 
 from __future__ import annotations
 
@@ -61,6 +65,31 @@ class InstrumentResolution:
             return None
         return cls(str(source), float(distance_m), float(wavelength_A), (pixel[0], pixel[1]), points, str(path),
                    str(sha256 or ""))
+
+    def stored(self, given: str = "") -> dict:
+        """The resolution as the user data keeps it between sessions, with the date it was ``given``."""
+        points = [[q, fwhm, err if math.isfinite(err) else None] for q, fwhm, err in self.points]
+        return {"source": self.source, "path": self.path, "sha256": self.sha256, "distance_m": self.distance_m,
+                "wavelength_A": self.wavelength_A, "pixel_m": list(self.pixel_m), "points": points,
+                "given": str(given or "")}
+
+    @classmethod
+    def from_stored(cls, item) -> Optional[tuple["InstrumentResolution", str]]:
+        """(resolution, the date it was given) from what ``stored`` wrote; ``None`` for anything else."""
+        try:
+            resolution = cls.from_peaks(item["source"], item["distance_m"], item["wavelength_A"], item["pixel_m"],
+                                        [tuple(point) for point in item["points"]], str(item.get("path") or ""),
+                                        str(item.get("sha256") or ""))
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return None
+        return None if resolution is None else (resolution, str(item.get("given") or ""))
+
+    def same(self, other: "InstrumentResolution") -> bool:
+        """The same calibrant's rings in the same set-up (file, ring widths, distance, wavelength, pixel size), whenever
+        given."""
+        return ((self.source, self.distance_m, self.wavelength_A, self.pixel_m)
+                == (other.source, other.distance_m, other.wavelength_A, other.pixel_m)
+                and [point[:2] for point in self.points] == [point[:2] for point in other.points])
 
     @property
     def q_range(self) -> tuple[float, float]:

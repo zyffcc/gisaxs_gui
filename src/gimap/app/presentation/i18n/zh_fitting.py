@@ -158,7 +158,7 @@ FITTING_ZH = {
     "Could not load the model: {reason}": "无法载入模型：{reason}",
     "Could not use this solution: {reason}": "无法使用这个解：{reason}",
     "{model} is in Model; this model draws the same curve.": "{model} 已放入模型；这个模型画出的是同一条曲线。",
-    "{model} is in Model as a start: this model differs from the solution by up to {percent} % (the Vertical Cylinder here weights radii by R⁴). Fit to refine it.":
+    "{model} is in Model as a start: this model differs from the solution by up to {percent} % (the upright cylinder here weights radii by R⁴). Fit to refine it.":
         "{model} 已作为初值放入模型：这个模型与该解最多相差 {percent} %（这里的竖直圆柱按 R⁴ 给半径加权）。请拟合来精修。",
     # -- 3 fit ----------------------------------------------------------------------------
     "Refine the current values": "精修当前的值",
@@ -368,7 +368,7 @@ FITTING_ZH = {
     "Save creates a new settings snapshot for future frames. Completed frames are unchanged.":
         "保存会为之后的帧建立新的设置快照；已完成的帧不变。",
     "Edit known components / resolution, or leave them automatic.": "编辑已知的组分 / 分辨率，或保持自动。",
-    "S: sphere; RC: random cylinder; VC: vertical cylinder. Repeated types are distinct components.":
+    "S: sphere; RC: random cylinder; VC: upright cylinder. Repeated types are distinct components.":
         "S：球；RC：随机取向圆柱；VC：竖直圆柱。重复的类型是不同的组分。",
     "Natural-log RMSE on original positive-intensity observations only.": "只在原始的正强度观测点上计算的自然对数 RMSE。",
     "RMS of (forward − observed)/sigma, including negative observations; not a calibrated probability.":

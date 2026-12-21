@@ -264,6 +264,15 @@ def test_the_window_gives_d_perp_and_d_par_of_a_strained_frame_and_says_how_far_
         record = json.loads(target.with_suffix(".json").read_text(encoding="utf-8"))
         assert record["kind"] == "d along the ring" and record["critical_angle_deg"] is None
         assert record["relative_difference_pct"] == pytest.approx(100 * result.relative)
+        assert record["halo"] is False and record["sides_apart"] is False
+        assert dialog.methods_button.isEnabled()  # Copy Methods Text: the frame, the window, then d along the ring
+        dialog.copy_methods_text()
+        paragraphs = QApplication.clipboard().text().split("\n\n")
+        assert len(paragraphs) == 3 and "(GIWAXS)" in paragraphs[0]
+        assert paragraphs[1].startswith("The peaks in q = 1–1.2 Å⁻¹")
+        centre = window._result.fit.peaks[result.peak].center  # the peak of the window's fit
+        assert paragraphs[2].startswith(f"The spacing of the reflection at q = {centre:.4g} Å⁻¹ was measured")
+        assert "q_z was not corrected for refraction in the film." in paragraphs[2]
         analysis = page.view_model.state.analysis  # with αc set, q_z inside the film moves with αc and with αi
         refracted = replace(analysis, resolution=replace(analysis.resolution, geometry=replace(
             analysis.geometry, critical_angle_deg=0.03)))  # small: the frame was drawn without refraction

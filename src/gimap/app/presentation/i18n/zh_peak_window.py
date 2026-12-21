@@ -148,8 +148,19 @@ PEAK_WINDOW_ZH = {
     "The ring widths of {name} are not used on a cut along qy: they are radial widths at the rings' q, not the "
     "resolution along qy.": "沿 qy 的切线不使用 {name} 的环宽：它们是环所在 q 处的径向宽度，不是沿 qy 的分辨率。",
     "Fit Peaks in a Window removes the ring widths of {name} from the peaks of frames with the same distance, "
-    "wavelength and pixel size, until GIMaP closes.":
-        "在关闭 GIMaP 之前，窗口内拟合峰会从距离、波长和像素尺寸相同的帧的峰中扣除 {name} 的环宽。",
+    "wavelength and pixel size; later sessions offer them for such frames.":
+        "窗口内拟合峰会从距离、波长和像素尺寸相同的帧的峰中扣除 {name} 的环宽；以后的会话会为这样的帧提供它们。",
+    "The rings of {name}, given as the instrument's resolution on {date}, match this frame's distance, wavelength "
+    "and pixel size. Use them only if the beam size and the slits are as they were then.":
+        "{name} 的环于 {date} 被用作仪器分辨率，与这一帧的距离、波长和像素尺寸一致。只有当光束尺寸和狭缝与当时相同时"
+        "才使用它们。",
+    "The rings of {name}, given as the instrument's resolution in an earlier session, match this frame's "
+    "distance, wavelength and pixel size. Use them only if the beam size and the slits are as they were "
+    "then.":
+        "{name} 的环曾在以前的会话中被用作仪器分辨率，与这一帧的距离、波长和像素尺寸一致。只有当光束尺寸和狭缝与当时"
+        "相同时才使用它们。",
+    "Use Them": "使用它们",
+    "Take Instrument FWHM from these rings, for frames of this set-up": "仪器半高宽取自这些环，用于这一装置的帧",
     "not known": "未知",
     "The FWHM a perfect crystal gives in this set-up (from a standard such as LaB₆), removed in quadrature":
         "理想晶体在本装置中给出的半高宽（由 LaB₆ 等标准样测得），按平方差扣除",

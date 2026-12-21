@@ -67,7 +67,7 @@ OUTPUTS = DATA_OUTPUTS + PICTURE_OUTPUTS + (FRAME_OUTPUT,)
 PEAK_SHAPES = (("Pseudo-Voigt", "pseudo_voigt"), ("Gaussian", "gaussian"), ("Lorentzian", "lorentzian"))
 MODELS = (
     ("Automatic (the network chooses the composition)", "auto"), ("Sphere", "sphere"),
-    ("Random cylinder", "random_cylinder"), ("Vertical cylinder", "vertical_cylinder"),
+    ("Random cylinder", "random_cylinder"), ("Upright cylinder", "vertical_cylinder"),
 )
 STARTS = (
     ("previous", "The previous frame's result", "For a series that changes slowly: the fit follows the peak"),

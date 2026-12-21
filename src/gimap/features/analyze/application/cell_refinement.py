@@ -13,6 +13,9 @@ from ..domain.crystal.refinement import refine_fibre_strain, select_peaks
 from ..domain.giwaxs import giwaxs_maps, q_from_two_theta, radial_sector_curves
 from ..domain.models import GiwaxsSettings
 from .cell_assignments import fit_assignments
+
+SET_BY_HAND = "indexing or map setting"
+"""``refraction_sensitivity["source"]`` when the film's αc was set by hand (else the CIF's composition gave it)."""
 from .indexing import IndexingSettings, assign_peaks, film_critical_angle
 from .reduction_errors import reduction_errors
 
@@ -109,7 +112,7 @@ def frame_cell_refinement(analysis, specs, settings=IndexingSettings(), *, assig
     compared = {critical: results}
     for spec, record in zip(specs, results):
         angle = float(settings.critical_angle_deg or source.critical_angle_deg or 0.)
-        origin = "indexing or map setting"
+        origin = SET_BY_HAND
         if not angle:
             optical = film_optics(spec.phase(), source.wavelength_angstrom)
             angle = optical.get("critical_angle_deg", 0.)

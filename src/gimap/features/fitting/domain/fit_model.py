@@ -62,7 +62,7 @@ CACHE_SIZE = 96
 FAMILIES = {
     "sphere": ("Sphere", ("R", "sigma_R")),
     "cylinder": ("Random cylinder", ("R", "sigma_R", "h", "sigma_h")),
-    "vertical_cylinder": ("Vertical cylinder", ("R", "sigma_R")),
+    "vertical_cylinder": ("Upright cylinder", ("R", "sigma_R")),
     "core_shell_sphere": ("Core–shell sphere", ("R", "sigma_R", "t_shell", "core_contrast")),
     "hemispheroid": ("Hemispheroid", ("R", "sigma_R", "aspect")),
     "lying_cylinder": ("Lying cylinder", ("R", "sigma_R", "L", "sigma_L")),

@@ -7,10 +7,15 @@
   masks, corrections, cut regions … as a settings file) is written to ``last_analyze_setup.json`` in
   the user folder. The next session offers it once, when its first frame is shown — never applied
   without asking, since a new beamtime may need other settings.
+* **Instrument resolutions** — every calibrant given as the instrument's resolution (Use as Instrument Resolution)
+  is kept with the date it was given, newest first, at most ``MAX_RESOLUTIONS`` (settings
+  ``analyze.instrument_resolutions``); Fit Peaks in a Window offers the newest one of the frame's set-up, never takes
+  it unasked. Clear forgets it.
 """
 
 from __future__ import annotations
 
+import datetime
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -18,12 +23,15 @@ from typing import Optional
 
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
+from src.gimap.shared.instrument_resolution import InstrumentResolution
 from src.gimap.shared.numbers import applied_angle
 
 from ...application import settings_from_record, settings_record
 
 MAX_RECENT = 8
 RECENT_KEY = "recent"
+MAX_RESOLUTIONS = 6
+RESOLUTIONS_KEY = "instrument_resolutions"
 SECTION = "analyze"
 
 
@@ -85,6 +93,51 @@ class SessionMemoryMixin:
                 settings.save()
             except Exception:
                 pass
+
+    # -- instrument resolutions -----------------------------------------------------------
+
+    def saved_resolutions(self) -> list[tuple[InstrumentResolution, str]]:
+        """The calibrants kept from earlier, (resolution, the date it was given), newest first."""
+        settings = self.view_model.settings
+        if settings is None:
+            return []
+        try:
+            items = settings.get(SECTION, RESOLUTIONS_KEY, []) or []
+        except Exception:
+            return []
+        read = [InstrumentResolution.from_stored(item) for item in items if isinstance(item, dict)]
+        return [item for item in read if item is not None]
+
+    def saved_resolution_for(self, geometry) -> Optional[tuple[InstrumentResolution, str]]:
+        """The newest kept calibrant of the set-up of ``geometry`` (its distance, wavelength and pixel size)."""
+        values = [getattr(geometry, name, None) for name in ("distance_m", "wavelength_angstrom", "pixel_size_x_m",
+                                                             "pixel_size_y_m")]
+        if not all(isinstance(value, (int, float)) and value > 0 for value in values):
+            return None  # (a set-up not complete: nothing to compare)
+        for resolution, given in self.saved_resolutions():
+            if not resolution.differences(values[0], values[1], (values[2], values[3])):
+                return resolution, given
+        return None
+
+    def remember_resolution(self, resolution: InstrumentResolution) -> None:
+        """Keep ``resolution`` first; a calibrant kept already keeps the date it was first given."""
+        kept = self.saved_resolutions()
+        given = next((date for item, date in kept if item.same(resolution)), "") or datetime.date.today().isoformat()
+        others = [(item, date) for item, date in kept if not item.same(resolution)]
+        self._store_resolutions([(resolution, given), *others][:MAX_RESOLUTIONS])
+
+    def forget_resolution(self, resolution: InstrumentResolution) -> None:
+        self._store_resolutions([(item, date) for item, date in self.saved_resolutions() if not item.same(resolution)])
+
+    def _store_resolutions(self, items) -> None:
+        settings = self.view_model.settings
+        if settings is None:
+            return
+        try:
+            settings.set(SECTION, RESOLUTIONS_KEY, [resolution.stored(given) for resolution, given in items])
+            settings.save()
+        except Exception:
+            pass
 
     # -- the last set-up -----------------------------------------------------------------
 
@@ -159,4 +212,4 @@ def _setup_summary(settings) -> str:
     return " · ".join(parts)
 
 
-__all__ = ["MAX_RECENT", "SessionMemoryMixin"]
+__all__ = ["MAX_RECENT", "MAX_RESOLUTIONS", "SessionMemoryMixin"]

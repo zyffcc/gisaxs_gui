@@ -4,7 +4,7 @@ import csv
 import json
 
 import numpy as np
-from PyQt5.QtWidgets import QFileDialog
+from PyQt5.QtWidgets import QApplication, QFileDialog
 
 from src.gimap.integrations.state import InMemoryInstrumentProfileRepository
 from tests.test_analyze_workspace import _context, _done, _page
@@ -52,6 +52,11 @@ def test_indexed_detector_series_recovers_cell_and_keeps_missing_frame(tmp_path,
         single = json.loads(cell_path.read_text(encoding="utf-8"))
         assert single["analysis"]["source_file"] == str(path)
         assert single["cell_refinement"][0]["covariance"] and single["settings"]
+        assert panel.cell_methods_button.isEnabled()  # Copy Methods Text: the frame's paragraph, then the cell's
+        panel.cell_methods_button.click()
+        frame_text, cell_text = QApplication.clipboard().text().split("\n\n")
+        assert "(GIWAXS)" in frame_text and cell_text.startswith("The tetragonal unit cell of ")
+        assert cell_text == panel.cell_methods("en").split("\n\n")[1]
         panel.cell_series_button.click()
         _done(page)
         dialog = panel._cell_series_dialog

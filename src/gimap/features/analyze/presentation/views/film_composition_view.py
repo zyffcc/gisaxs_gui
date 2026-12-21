@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt5.QtWidgets import QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QVBoxLayout
+from PyQt5.QtWidgets import QComboBox, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QVBoxLayout
 
 from src.gimap.app.presentation.components.spin_input import NumberEdit
 
@@ -11,11 +11,16 @@ class FilmCompositionView:
     def setup_film_composition(self) -> None:
         self.setWindowTitle("Film from Its Composition")
         layout = QVBoxLayout(self)
-        intro = QLabel("δ, β and the critical angle αc of a film from its chemical formula and mass density, at the "
-                       "wavelength of the frame (Henke's scattering factors).", self)
+        intro = QLabel("δ, β and the critical angle αc of a film from its chemical formula and mass density, or from "
+                       "a phase in Phases, at the wavelength of the frame (Henke's scattering factors).", self)
         intro.setWordWrap(True)
         layout.addWidget(intro)
         form = QFormLayout()
+        self.source_combo = QComboBox(self)  # the formula typed, or a phase of Phases (shown when one is loaded)
+        self.source_combo.setToolTip(
+            "A phase gives the composition and density of its crystal (the CIF's formula and cell): a porous or mixed "
+            "film is less dense, with a smaller δ and αc")
+        form.addRow("From", self.source_combo)
         self.formula_edit = QLineEdit(self)
         self.formula_edit.setPlaceholderText("CH3NH3PbI3")
         self.formula_edit.setToolTip(

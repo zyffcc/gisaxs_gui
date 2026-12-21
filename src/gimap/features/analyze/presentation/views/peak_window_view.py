@@ -255,6 +255,11 @@ class PeakWindowView:
         self.resolution_clear.setObjectName("peakWindowResolutionClear")
         self.resolution_clear.setToolTip("Stop taking Instrument FWHM from the calibrant's rings")
         resolution_row.addWidget(self.resolution_clear, 0, Qt.AlignTop)
+        self.resolution_use = QPushButton("Use Them", section)  # a calibrant kept from an earlier session
+        self.resolution_use.setObjectName("peakWindowResolutionUse")
+        self.resolution_use.setToolTip("Take Instrument FWHM from these rings, for frames of this set-up")
+        self.resolution_use.hide()
+        resolution_row.addWidget(self.resolution_use, 0, Qt.AlignTop)
         self.resolution_row = QWidget(section)
         self.resolution_row.setLayout(resolution_row)
         self.resolution_row.hide()

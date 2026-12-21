@@ -108,8 +108,9 @@ MORE_PEAKS_MOST = 60
 USE_RESOLUTION = "Use as Instrument Resolution"
 USE_RESOLUTION_TIP = (
     "Fit Peaks in a Window (Analyze menu) then removes these widths, interpolated in q, from the peaks of frames "
-    "measured with the same distance, wavelength and pixel size, until GIMaP closes. Use it on a calibrant of large "
-    "crystallites (LaB₆, Si, CeO₂): the rings of silver behenate are wider than the instrument's."
+    "measured with the same distance, wavelength and pixel size, and offers them in later sessions for such frames. "
+    "Use it on a calibrant of large crystallites (LaB₆, Si, CeO₂): the rings of silver behenate are wider than the "
+    "instrument's."
 )
 
 

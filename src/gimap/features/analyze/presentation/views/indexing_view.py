@@ -114,7 +114,11 @@ class IndexingView:
         self.cell_series_button = QPushButton("Refine Series…", tab)
         self.cell_export_button = QPushButton("Export Cell…", tab)
         self.cell_cancel_button = QPushButton("Cancel", tab)
-        for button in (self.cell_series_button, self.cell_export_button, self.cell_cancel_button):
+        self.cell_methods_button = QPushButton("Copy Methods Text", tab)
+        self.cell_methods_button.setToolTip(
+            "Copy a Methods paragraph: how the frame was reduced and how the unit cell was refined")
+        for button in (self.cell_series_button, self.cell_export_button, self.cell_methods_button,
+                       self.cell_cancel_button):
             choose.addWidget(button)
         layout.addLayout(choose)
         self.cell_summary = QLabel(tab)

@@ -5,17 +5,20 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from threading import Event
+from typing import Optional
 
 from PyQt5.QtCore import QSignalBlocker, QUrl
 from PyQt5.QtGui import QDesktopServices
-from PyQt5.QtWidgets import QFileDialog, QTableWidgetItem
+from PyQt5.QtWidgets import QApplication, QFileDialog, QTableWidgetItem
 
 from src.gimap.app.presentation.components.toast import show_toast
-from src.gimap.app.presentation.i18n import tr, trf
+from src.gimap.app.presentation.i18n import current_language, tr, trf
 from src.gimap.shared.numbers import format_number
 
 from ..application.cell_refinement import frame_cell_refinement
+from ..application.crystal_methods import NO_CELL_METHODS, cell_methods_text
 from ..application.export_record import analysis_metadata, export_stem
+from .bindings.methods_copy import COPIED, in_chinese
 from .indexing_export import _finite
 from .indexing_texts import percent_text
 
@@ -103,6 +106,7 @@ class CellRefinementMixin:
         self.tabs.currentChanged.connect(self._refresh_cell)
         self.cell_phase_combo.currentIndexChanged.connect(self._show_cell)
         self.cell_export_button.clicked.connect(self._export_cell)
+        self.cell_methods_button.clicked.connect(lambda: self.copy_cell_methods())
         self.cell_cancel_button.clicked.connect(self._stop_or_restart_cell)
         self.cell_series_button.clicked.connect(self._start_cell_series)
         self.finished.connect(self._cancel_cell)
@@ -191,6 +195,7 @@ class CellRefinementMixin:
         i = self.cell_phase_combo.currentIndex()
         fit = self._cells[i] if 0 <= i < len(self._cells) else None
         self.cell_export_button.setEnabled(bool(fit))
+        self.cell_methods_button.setEnabled(bool(fit and cell_methods_text(fit)))
         self.cell_series_button.setEnabled(any(r["seeds"] for r in self._cells)
                                            and self._page.view_model.listed_frames() > 1)
         self.cell_cancel_button.setVisible(self._cell_cancel is not None or self._cell_key is None)
@@ -239,6 +244,29 @@ class CellRefinementMixin:
         height = self.cell_values.horizontalHeader().sizeHint().height()
         self.cell_values.setMaximumHeight(height + sum(self.cell_values.rowHeight(i) for i in range(len(parameters))) + 4)
         _table(self.cell_peaks, peaks)
+
+    def cell_methods(self, language: Optional[str] = None) -> str:
+        """The frame's Methods paragraph and the cell refinement's of the phase shown after it, in ``language``
+        (``en``, ``zh``; ``None``: the program's); ``""`` without a refined cell."""
+        i = self.cell_phase_combo.currentIndex()
+        fit = self._cells[i] if 0 <= i < len(self._cells) else None
+        translate = in_chinese if (language or current_language()) == "zh" else str
+        cell = cell_methods_text(fit, translate) if fit else ""
+        if not cell:
+            return ""
+        frame = self._page.methods_text_of_frame(language)
+        return f"{frame}\n\n{cell}" if frame else cell
+
+    def copy_cell_methods(self, language: Optional[str] = None) -> None:
+        language = language or current_language()
+        text = self.cell_methods(language)
+        if not text:
+            self.cell_summary.setText(tr(NO_CELL_METHODS))
+            return
+        QApplication.clipboard().setText(text)
+        name = f"{export_stem(self._page.view_model.state.analysis)}_cell_methods.txt"
+        show_toast(self._page, tr(COPIED["zh" if language == "zh" else "en"]), level="ok",
+                   action=(tr("Show"), lambda: self._page.show_methods_text(text, name)))
 
     def _cell_provenance(self):
         return {"analysis": analysis_metadata(self._page.view_model.state.analysis),

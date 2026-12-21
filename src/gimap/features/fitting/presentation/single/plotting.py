@@ -61,7 +61,7 @@ def component_label(name: str) -> str:
     match = re.fullmatch(r"pop(\d+)_(sphere|random_cylinder|vertical_cylinder)", name)
     if match:
         family = {"sphere": "Sphere", "random_cylinder": "Random cylinder",
-                  "vertical_cylinder": "Vertical cylinder"}[match[2]]
+                  "vertical_cylinder": "Upright cylinder"}[match[2]]
         return f"{match[1]}: {tr(family)}"
     number, separator, family = name.partition(": ")
     return f"{number}: {tr(family)}" if separator and number.isdigit() else tr(name)

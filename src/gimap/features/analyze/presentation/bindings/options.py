@@ -198,17 +198,21 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         self._options_changed()
 
     def _film_from_composition(self):
-        """The film of From composition… (``None``: cancelled), at the wavelength of the frame on screen."""
+        """The film of From composition… (``None``: cancelled), at the wavelength of the frame on screen: from the
+        formula typed or a phase of Phases."""
         from ..film_composition_dialog import FilmCompositionDialog
 
         analysis = self.view_model.state.analysis
         wavelength = getattr(getattr(analysis, "geometry", None), "wavelength_angstrom", None)
-        formula, density = getattr(self, "_film_composition", ("", ""))
-        dialog = FilmCompositionDialog(self, wavelength_angstrom=wavelength, formula=formula, density=density)
+        formula, density, phase = getattr(self, "_film_composition", ("", "", ""))
+        phases = tuple(spec for spec in getattr(getattr(self, "indexing", None), "phases", ())
+                       if spec.visible and spec.source)  # shown, and from a CIF (a typed cell has no composition)
+        dialog = FilmCompositionDialog(self, wavelength_angstrom=wavelength, formula=formula, density=density,
+                                       phases=phases, phase=phase)
         try:
             if dialog.exec_() != QDialog.Accepted or dialog.film is None:
                 return None
-            self._film_composition = (dialog.formula_edit.text(), dialog.density_edit.text())
+            self._film_composition = (dialog.formula_edit.text(), dialog.density_edit.text(), dialog.phase_name)
             return dialog.film
         finally:
             dialog.deleteLater()

@@ -491,7 +491,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         if not np.isfinite(deviation) or deviation <= 0.01:
             return tr("{model} is in Model; this model draws the same curve.").format(model=label)
         return tr("{model} is in Model as a start: this model differs from the solution by up to {percent} % "
-                  "(the Vertical Cylinder here weights radii by R⁴). Fit to refine it.").format(
+                  "(the upright cylinder here weights radii by R⁴). Fit to refine it.").format(
             model=label, percent=f"{100 * deviation:.3g}")
 
     def load_model_dialog(self) -> None:

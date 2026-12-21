@@ -1523,6 +1523,21 @@ the end of this version before you update.
 - **Batch Export: the GISAXS model table says more of each fit.** Each frame's row adds the verdict Fitting would give
   (`fit`), each population's part of the fitted curve (`share`) and the 68 % intervals of R, h and D; when the most
   probable composition changes between frames, a line at the top says how often each was chosen.
+- **The film's αc from a phase.** **From composition…** (Corrections ▸ Refraction in the film, and Absorption in the
+  film) also takes a phase from a CIF shown in Phases: its CIF gives the composition and the density of the crystal. The dialog
+  says that a porous or mixed film has a smaller αc.
+- **The instrument's resolution is offered again in later sessions.** A calibrant given with **Use as Instrument
+  Resolution** is kept with the date it was given; in a later session Fit Peaks in a Window offers it, while
+  **Instrument FWHM** is not known, for frames of its distance, wavelength and pixel size. **Use Them** takes it;
+  it is never taken by itself, since the beam size and the slits change the widths too. **Clear** forgets it.
+- **Methods text for the unit cell and for d along the ring.** Unit Cell and d Along the Ring… each have **Copy
+  Methods Text**: the frame's paragraph, then how the cell was refined (peaks used and left out, zero shift,
+  refraction, reference cell, errors) or how d was measured along the ring (sectors, the line through the means of
+  the two sides, refraction, errors), in English or Chinese.
+- **One name for cylinders standing on the substrate.** Fitting, Batch Export and the 1D Predict window call them
+  *Upright cylinder*, as the automatic analysis and Predict parameters do (Chinese: 竖直圆柱, as before); the columns
+  of an in-situ table read `1_Upright_cylinder_R_nm` where they read `1_Vertical_cylinder_R_nm`. Files and saved
+  models keep reading the earlier names.
 - **Clear says the αi it clears.** The notice after **Clear** names an αi that was set and is now cleared with the
   data.
 - **Time Step… reaches Fitting.** With a constant time step set in the Series tab, **Send Series to Fitting** and

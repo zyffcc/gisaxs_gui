@@ -146,7 +146,8 @@ class AnalyzePage(
         """What Fit Peaks in a Window… was given last (``WindowSetup``): its next opening and Batch Export use it."""
         self._peak_window_dialog = None
         self.instrument_resolution = None
-        """A calibrant's ring widths (``InstrumentResolution``) that Fit Peaks in a Window removes, until GIMaP closes."""
+        """A calibrant's ring widths (``InstrumentResolution``) that Fit Peaks in a Window removes in this session (kept
+        for later sessions to offer, ``SessionMemoryMixin``)."""
         self.instrument_resolution_new = False
         """Given while Fit Peaks in a Window was closed: it replaces a value typed there before."""
         self._watch_timer = QTimer(self)
@@ -511,6 +512,10 @@ class AnalyzePage(
 
         from .peak_window_resolution import RESOLUTION_TAKEN
 
+        if resolution is not None:
+            self.remember_resolution(resolution)  # offered again in later sessions, for frames of its set-up
+        elif self.instrument_resolution is not None:
+            self.forget_resolution(self.instrument_resolution)  # Clear: not offered again
         self.instrument_resolution = resolution
         self.instrument_resolution_new = False
         if self._peak_window_dialog is not None:

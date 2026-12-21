@@ -149,3 +149,54 @@ def test_a_powder_run_offers_its_ring_widths_as_the_instrument_resolution(qt_app
         assert panel.findChild(QPushButton, "guidedUseResolution") is None
     finally:
         panel._dispose()
+
+
+def test_a_resolution_is_kept_between_sessions_with_the_date_it_was_given() -> None:
+    resolution = InstrumentResolution.from_peaks("LaB6_0001.tif", DISTANCE_M, WAVELENGTH, (PIXEL, PIXEL),
+                                                 [(1.0, 0.010, float("nan")), (2.0, 0.014, 2e-4)], sha256="ab12")
+    stored = resolution.stored("2026-12-01")
+    assert stored["points"][0][2] is None and stored["given"] == "2026-12-01"  # no NaN in the settings file
+    read, given = InstrumentResolution.from_stored(stored)
+    assert given == "2026-12-01" and read.same(resolution) and read.sha256 == "ab12"
+    assert read.at(1.5).fwhm == pytest.approx(0.012)
+    assert InstrumentResolution.from_stored({"source": "x"}) is None and InstrumentResolution.from_stored(3) is None
+
+
+def test_fit_peaks_offers_a_calibrant_of_an_earlier_session_and_never_takes_it_unasked(page) -> None:  # noqa: F811
+    from src.gimap.features.analyze.presentation.bindings.session_memory import MAX_RESOLUTIONS
+
+    page.fit_peaks_button.click()
+    dialog = page._peak_window_dialog
+    low, high = _ring_window(dialog)
+    dialog.low_spin.setValue(low)
+    dialog.high_spin.setValue(high)
+    centre = 0.5 * (low + high)
+    page.use_instrument_resolution(_resolution(centre - 0.5, centre + 0.5))  # given: kept, with today's date
+    kept = page.saved_resolutions()
+    assert len(kept) == 1 and kept[0][1] and kept[0][0].source == "LaB6_0001.tif"
+    page.instrument_resolution = None  # as in a new session: nothing given in it
+    dialog.resolution_changed()
+    assert dialog.instrument_spin.value() == 0.0  # offered, not taken
+    text = dialog.resolution_label.text()
+    assert dialog.resolution_row.isVisibleTo(dialog) and dialog.resolution_use.isVisibleTo(dialog)
+    assert not dialog.resolution_clear.isVisibleTo(dialog)
+    assert text.startswith("The rings of LaB6_0001.tif, given as the instrument's resolution on ")
+    assert "Use them only if the beam size and the slits are as they were then." in text
+    dialog.instrument_spin.setValue(0.02)  # a value of the person's: nothing is offered over it
+    dialog.low_spin.setValue(low + 0.01)
+    assert not dialog.resolution_row.isVisibleTo(dialog)
+    dialog.instrument_spin.setValue(0.0)
+    dialog.low_spin.setValue(low)
+    dialog.resolution_use.click()  # accepted: taken, said as any calibrant is
+    assert page.instrument_resolution is not None
+    assert dialog.instrument_spin.value() == pytest.approx(0.012, abs=1e-5)
+    assert "interpolated at q" in dialog.resolution_label.text() and dialog.resolution_clear.isVisibleTo(dialog)
+    assert page.saved_resolutions()[0][1] == kept[0][1]  # taken again: the date it was first given stays
+    for index in range(MAX_RESOLUTIONS + 2):  # other set-ups: the newest few are kept
+        page.remember_resolution(_resolution(centre - 0.5, centre + 0.5, distance=DISTANCE_M * (1.1 + 0.1 * index)))
+    assert len(page.saved_resolutions()) == MAX_RESOLUTIONS
+    assert page.saved_resolution_for(page.view_model.state.analysis.geometry) is None  # (pushed out)
+    page.use_instrument_resolution(_resolution(centre - 0.5, centre + 0.5))
+    dialog.resolution_clear.click()  # Clear: forgotten here and for later sessions
+    assert page.saved_resolution_for(page.view_model.state.analysis.geometry) is None
+    assert all(item.source == "LaB6_0001.tif" for item, _ in page.saved_resolutions())  # (the other set-ups stay)

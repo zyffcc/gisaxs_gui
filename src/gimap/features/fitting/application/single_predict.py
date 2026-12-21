@@ -54,7 +54,7 @@ class Predicted:
     solution_index: int = 0
 
 
-MANUAL_ONLY = ("Predict parameters knows spheres, random and vertical cylinders with the 1D paracrystal: Model has a "
+MANUAL_ONLY = ("Predict parameters knows spheres, random and upright cylinders with the 1D paracrystal: Model has a "
                "core–shell sphere, a hemispheroid, a lying cylinder or another interference function. Use Refine or "
                "Search, or set Particles to a choice.")
 

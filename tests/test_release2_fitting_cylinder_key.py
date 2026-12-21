@@ -276,6 +276,8 @@ FAMILY_SPELLINGS = [
     ("Vertical-Cylinder", "Vertical Cylinder", "vertical_cylinder"),
     ("VERTICAL CYLINDER", "Vertical Cylinder", "vertical_cylinder"),
     ("verticalcylinder", "Vertical Cylinder", "vertical_cylinder"),  # a spelling the candidate mapping knew
+    ("upright cylinder", "Vertical Cylinder", "vertical_cylinder"),  # the name the interface gives it
+    ("Upright cylinder", "Vertical Cylinder", "vertical_cylinder"),
 ]
 
 

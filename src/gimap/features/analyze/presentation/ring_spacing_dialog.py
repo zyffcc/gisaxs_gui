@@ -5,24 +5,29 @@ from __future__ import annotations
 import math
 from collections import Counter
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 from PyQt5.QtCore import QSignalBlocker, Qt, QUrl
 from PyQt5.QtGui import QDesktopServices
-from PyQt5.QtWidgets import QDialog, QFileDialog
+from PyQt5.QtWidgets import QApplication, QDialog, QFileDialog
 
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.components.curve_plot_parts import CURVE_COLORS, Marker
-from src.gimap.app.presentation.i18n import language_changed, tr, trf
+from src.gimap.app.presentation.i18n import current_language, language_changed, tr, trf
 from src.gimap.app.presentation.theme import set_role
 from src.gimap.shared.numbers import format_number
 
+from ..application.crystal_methods import NO_SPACING_METHODS, spacing_methods_text
 from ..application.ring_spacing import (
     BEAM_Y, CRITICAL, INCIDENCE, REFRACTION, beam_x_correction, pixels, refraction_matters, ring_spacing,
+    ring_spacing_record,
 )
+from ..application.window_methods import window_methods_text
 from ..domain.ring_spacing import (
     FEW_POINTS, GAPPED, NARROW, NO_SHAPES, NOT_CONVERGED, ON_BOUND, POOR_FIT, SIDES, SIDES_FAR, SIDES_UNPAIRED, WEAK,
 )
+from .bindings.methods_copy import COPIED, in_chinese
 from .views.ring_spacing_view import RingSpacingView
 
 PEAK_ITEM = "Peak {number} at q = {q} Å⁻¹"
@@ -132,6 +137,7 @@ class RingSpacingDialog(QDialog, RingSpacingView):
         self._fill_peaks()
         self.peak_combo.currentIndexChanged.connect(self._run)
         self.save_button.clicked.connect(self.save_table)
+        self.methods_button.clicked.connect(lambda: self.copy_methods_text())
         self.close_button.clicked.connect(self.close)
         self.finished.connect(self._finished)
         language_changed().connect(self._language)
@@ -169,6 +175,7 @@ class RingSpacingDialog(QDialog, RingSpacingView):
         index = self.peak_combo.currentIndex()
         self._result, self._failed = None, ""
         self.save_button.setEnabled(False)
+        self.methods_button.setEnabled(False)
         self.plot.set_curves([])
         self.plot.set_empty_text(tr("Fitting the sectors…"))
         for label in (self.result_label, self.before_label, self.geometry_label, self.details_label, self.key_label):
@@ -186,6 +193,7 @@ class RingSpacingDialog(QDialog, RingSpacingView):
             return  # another peak was chosen while it ran
         self._result = result
         self.save_button.setEnabled(True)
+        self.methods_button.setEnabled(bool(self._spacing_paragraph("en")))
         self._show()
 
     # -- the answer ---------------------------------------------------------------------------------------------
@@ -308,6 +316,36 @@ class RingSpacingDialog(QDialog, RingSpacingView):
         self._show()
 
     # -- saving -------------------------------------------------------------------------------------------------
+
+    def _spacing_paragraph(self, language: str) -> str:
+        if self._result is None or self._analysis is None or self._analysis.geometry is None:
+            return ""
+        record = ring_spacing_record(self._result, self._window, self._analysis.geometry)
+        return spacing_methods_text(record, in_chinese if language == "zh" else str)
+
+    def methods_text(self, language: Optional[str] = None) -> str:
+        """How the frame was reduced (when it is still the frame shown), how the window was fitted and how d was
+        measured along the ring, in ``language`` (``None``: the program's); "" while d⊥ and d∥ are not determined."""
+        language = language or current_language()
+        spacing = self._spacing_paragraph(language)
+        if not spacing:
+            return ""
+        window = window_methods_text(self._window.record(), in_chinese if language == "zh" else str)
+        shown = self._page.view_model.state.analysis is self._analysis
+        frame = self._page.methods_text_of_frame(language) if shown else ""
+        return "\n\n".join(part for part in (frame, window, spacing) if part)
+
+    def copy_methods_text(self) -> None:
+        language = current_language()
+        text = self.methods_text(language)
+        if not text:
+            show_toast(self, tr(NO_SPACING_METHODS), level="warning")
+            return
+        QApplication.clipboard().setText(text)
+        stem = Path(str(self._analysis.path)).stem if self._analysis is not None else "ring"
+        name = f"{stem}_peak{self._result.peak + 1}_d_along_ring_methods.txt"
+        show_toast(self, tr(COPIED["zh" if language == "zh" else "en"]), level="ok",
+                   action=(tr("Show"), lambda: self._page.show_methods_text(text, name)))
 
     def save_table(self) -> None:
         if self._result is None:

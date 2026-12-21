@@ -50,7 +50,7 @@ from .workflow_v5_units import WorkflowV5UnitsMixin
 
 HEADERS = ("Curve / side", "#", "Components", "logRMSE", "RMS/σ", "Stage")
 HEADER_TIPS = {
-    2: "S: sphere; RC: random cylinder; VC: vertical cylinder. Repeated types are distinct components.",
+    2: "S: sphere; RC: random cylinder; VC: upright cylinder. Repeated types are distinct components.",
     3: "Natural-log RMSE on original positive-intensity observations only.",
     4: "RMS of (forward − observed)/sigma, including negative observations; not a calibrated probability.",
 }

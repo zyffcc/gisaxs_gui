@@ -29,7 +29,7 @@ Q_UNITS = (("Å⁻¹", "A^-1"), ("nm⁻¹", "nm^-1"))
 """(shown, option value) of the unit of q in text files that state none in their header (``workflow_v5_units``)."""
 Q_SIDES = (("Each half separately", "both"), ("q > 0 half", "positive"), ("q < 0 half", "negative"))
 """(shown, option value) of the halves of q fitted."""
-COMPONENTS = ("Auto / unused", "Sphere", "Random cylinder", "Vertical cylinder")
+COMPONENTS = ("Auto / unused", "Sphere", "Random cylinder", "Upright cylinder")
 """The composition's choices; their position is the option value (0: none)."""
 COMPOSITION_TIP = ("Predict parameters: GIMaP's proposal network and its posterior, each solution refined by least "
                    "squares. Complete composition: 1–3 components, each with a paracrystal; Auto: the network chooses.")

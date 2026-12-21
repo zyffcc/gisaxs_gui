@@ -191,6 +191,8 @@ JOINT_FIT_ZH = {
     "step": "步",
     "The fit has no free value besides the scales: nothing to sample": "除标度外这个拟合没有自由值：无可抽样",
     "The run was stopped before it had steps to report": "运行在有可报告的步之前就停止了",
+    "Changes the particle in Single analysis. Choose Upright cylinder to fit its radius and height.":
+        "更改单曲线分析中的颗粒形状。选择竖直圆柱，可拟合半径和高度。",
 }
 
 __all__ = ["JOINT_FIT_ZH"]

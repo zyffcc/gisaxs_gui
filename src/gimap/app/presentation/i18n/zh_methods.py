@@ -416,4 +416,81 @@ METHODS_ZH = {
     "No methods text: fit the crystal orientation first.": "还没有方法段落：请先拟合晶体取向。",
     "Copy a Methods paragraph: how the frame was reduced and how the crystal orientations were fitted":
         "复制方法段落：这一帧的数据处理和晶体取向的拟合方法",
+    "The {system} unit cell of {phase} was refined by weighted least squares (weights 1/σ² of the fitted "
+    "peak centres) to the radial positions of {n} assigned peaks ({hkls}), q = 2π √(hᵀMh) for the "
+    "reciprocal metric M of the cell{shift}.":
+        "{phase} 的{system}晶胞由 {n} 个已指认峰（{hkls}）的径向位置经加权最小二乘精修得到（权重为拟合峰心的 "
+        "1/σ²），q = 2π √(hᵀMh)，M 为晶胞的倒易度规{shift}。",
+    "The {system} unit cell of {phase} was refined by weighted least squares (weights 1/σ² of the measured "
+    "positions) to the positions of {n} assigned spots on the detector ({hkls}), q = 2π √(hᵀMh) for the "
+    "reciprocal metric M of the cell{shift}.":
+        "{phase} 的{system}晶胞由探测器上 {n} 个已指认衍射斑（{hkls}）的位置经加权最小二乘精修得到（权重为"
+        "测量位置的 1/σ²），q = 2π √(hᵀMh)，M 为晶胞的倒易度规{shift}。",
+    ", with an additive zero shift of q fitted with it": "，同时拟合一个加性的 q 零点偏移",
+    "; there were too few peaks to fit an additive zero shift of q with it, so none was applied":
+        "；峰太少，无法同时拟合加性的 q 零点偏移，因此未加偏移",
+    "{n} peaks whose windows hold reflections of more than one family were left out, since texture changes "
+    "the share of each family in an unresolved peak.":
+        "窗口内含有不止一族反射的 {n} 个峰未参与精修：织构会改变未分辨峰中各族所占的份额。",
+    "One peak whose window holds reflections of more than one family was left out, since texture "
+    "changes the share of each family in an unresolved peak.":
+        "窗口内含有不止一族反射的 1 个峰未参与精修：织构会改变未分辨峰中各族所占的份额。",
+    "{n} further measured peaks could not be assigned to one reflection and were not used.":
+        "另有 {n} 个测得的峰无法指认到单一反射，未被使用。",
+    "One further measured peak could not be assigned to one reflection and was not used.":
+        "另有 1 个测得的峰无法指认到单一反射，未被使用。",
+    "The positions are those of the waves transmitted into a film of critical angle αc = {angle}° "
+    "(refraction of the incident and exit beams, q∥ conserved).":
+        "峰位取透射进临界角 αc = {angle}° 的薄膜中的波（计入入射束和出射束的折射，q∥ 不变）。",
+    "The positions are kinematic q; refraction in the film was not included.":
+        "峰位为运动学 q，未计入薄膜中的折射。",
+    "To estimate the effect of refraction, the positions were measured again and the cell refitted "
+    "with refraction in a film of αc = {angle}°{origin}.":
+        "为估计折射的影响，按 αc = {angle}° 的薄膜折射{origin}重新测量峰位并重新拟合晶胞。",
+    " (from the composition and density of the CIF)": "（αc 由 CIF 的成分和密度算得）",
+    "Strains are given relative to the cell of the CIF ({cell}){errors}.":
+        "应变相对于 CIF 的晶胞（{cell}）给出{errors}。",
+    "The reflections were assigned with a cell edited from that of the CIF ({cell}); strains are given "
+    "relative to the cell of the CIF ({reference}){errors}.":
+        "反射用由 CIF 晶胞修改得到的晶胞（{cell}）指认；应变相对于 CIF 的晶胞（{reference}）给出{errors}。",
+    "Strains are given relative to the cell entered ({cell}).": "应变相对于输入的晶胞（{cell}）给出。",
+    ", whose uncertainties are included in those of the strains": "，其不确定度已计入应变的不确定度",
+    "Directional strains in the plane and along the surface normal were fitted with the fibre axis ({axis}) of "
+    "the pole figure held fixed, to the peak positions in the in-plane and out-of-plane sectors.":
+        "面内和沿表面法线方向的应变由面内与面外扇区中的峰位拟合得到，极图给出的纤维轴（{axis}）保持固定。",
+    "The uncertainties are statistical (1σ), from the covariance of the fit scaled by max(1, χ²ᵣ) and "
+    "propagated to the cell lengths and the volume; refitting with each peak left out in turn gives the "
+    "sensitivity to any single assignment.":
+        "不确定度是统计误差（1σ），来自乘以 max(1, χ²ᵣ) 的拟合协方差，并传递到晶胞边长和体积；"
+        "依次去掉每个峰重新拟合，给出结果对单个指认的敏感程度。",
+    "The spacing of the reflection at q = {q} Å⁻¹ was measured along its ring: the window q = {low}–{high} "
+    "Å⁻¹ was fitted again in sectors of 10° of χ, the polar angle ψ of q from the surface normal, from −90° "
+    "to 90°, with the peak shapes{halo} of the fit of the full ring and free centres, widths, areas and "
+    "straight background.":
+        "沿衍射环测量了 q = {q} Å⁻¹ 处反射的面间距：在 χ（q 与表面法线的夹角 ψ）从 −90° 到 90° 的每个 10° "
+        "扇区中重新拟合 q = {low}–{high} Å⁻¹ 窗口，峰形{halo}取自整环的拟合，峰心、宽度、面积和直线背景自由。",
+    " and the amorphous halo": "和非晶晕",
+    "d(ψ) = d⊥ + (d∥ − d⊥) sin²ψ was fitted by weighted least squares to the spacing at each |χ|, the mean of "
+    "the two sides of the beam where both were measured ({used} directions, sin²ψ = {low}–{high}); d⊥ is the "
+    "spacing of planes parallel to the substrate, d∥ that of planes normal to it.":
+        "用加权最小二乘把 d(ψ) = d⊥ + (d∥ − d⊥) sin²ψ 拟合到每个 |χ| 的面间距（两侧都测到时取光束两侧的平均值；"
+        "{used} 个方向，sin²ψ = {low}–{high}）；d⊥ 是平行于基底的晶面的间距，d∥ 是垂直于基底的晶面的间距。",
+    "Because the two sides of the beam differed beyond their errors, only the directions measured on both "
+    "sides entered the line.":
+        "由于光束两侧的差别超出误差，只有两侧都测到的方向参与直线拟合。",
+    "q_z was corrected for refraction in a film of critical angle αc = {angle}°.":
+        "q_z 已按临界角 αc = {angle}° 的薄膜折射校正。",
+    "q_z was not corrected for refraction in the film.": "q_z 未做薄膜折射校正。",
+    "The uncertainties are statistical (1σ), from the sector fits and the scatter about the line "
+    "(covariance scaled by max(1, χ²ᵣ)); the distance and the wavelength cancel in (d∥ − d⊥)/d⊥, and "
+    "the change for a vertical beam-centre error of 1 pixel was computed from the geometry.":
+        "不确定度是统计误差（1σ），来自各扇区的拟合和数据点围绕直线的离散（协方差乘以 max(1, χ²ᵣ)）；"
+        "距离和波长在 (d∥ − d⊥)/d⊥ 中相互抵消，竖直光束中心偏 1 像素引起的变化由几何算出。",
+    "No methods text: no cell was refined for this phase.": "还没有方法段落：这个物相没有精修出晶胞。",
+    "No methods text: d⊥ and d∥ were not determined.": "还没有方法段落：d⊥ 和 d∥ 未确定。",
+    "Copy a Methods paragraph: how the frame was reduced and how the unit cell was refined":
+        "复制方法段落：这一帧的数据处理和晶胞的精修方法",
+    "Copy a Methods paragraph: how the frame was reduced, how the window was fitted and how d was measured "
+    "along the ring":
+        "复制方法段落：这一帧的数据处理、窗口的拟合和沿环测量 d 的方法",
 }

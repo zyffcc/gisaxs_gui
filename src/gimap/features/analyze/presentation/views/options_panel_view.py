@@ -196,16 +196,16 @@ class OptionsPanelView(NormalisationView, ReductionErrorsView):
         self.critical_angle_spin = _spin(section, 0.01, 2.0, 0.15, decimals=3, step=0.005, suffix="°")
         self.critical_angle_spin.setObjectName("analyzeCriticalAngleSpin")
         self.critical_angle_spin.setToolTip(
-            "Critical angle αc of the film at this energy: from its composition and density (From composition…), or "
-            "from the Yoneda band"
+            "Critical angle αc of the film at this energy: from its composition and density, or a phase in Phases "
+            "(From composition…), or from the Yoneda band"
         )
         self.critical_angle_spin.setMaximumWidth(130)
         self.critical_angle_composition_button = QToolButton(section)
         self.critical_angle_composition_button.setObjectName("analyzeCriticalAngleComposition")
         self.critical_angle_composition_button.setText("From composition…")
         self.critical_angle_composition_button.setToolTip(
-            "αc of the film from its chemical formula and density at the wavelength of the frame; ticks Refraction "
-            "in the film")
+            "αc of the film from its chemical formula and density, or from a phase in Phases, at the wavelength of the "
+            "frame; ticks Refraction in the film")
         angle = QHBoxLayout()
         angle.setContentsMargins(0, 0, 0, 0)
         angle.addWidget(self.critical_angle_spin)
