@@ -216,8 +216,10 @@ class ExportModelMixin:
     def write_window_table(self, path: Path, result) -> Path:
         """The peaks of Fit Peaks in a Window as a table, with its record beside it."""
         from ..application.peak_window import write_window_table
+        from ..application.peak_window_provenance import window_frame_record
 
-        written = write_window_table(self._export.writer, result, Path(path))
+        frame = window_frame_record(self.state.analysis, result.source, result.setup.curve)
+        written = write_window_table(self._export.writer, result, Path(path), frame)
         self.remember_export_folder(Path(path).parent)
         return written
 

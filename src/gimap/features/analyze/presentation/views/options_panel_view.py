@@ -348,7 +348,7 @@ class OptionsPanelView(NormalisationView, ReductionErrorsView):
 
         self.box_check = QCheckBox("q box", section)
         self.box_check.setToolTip(
-            "I(qz) and I(q∥) inside a q∥–qz rectangle; drag it on the q map to move it"
+            "I(qz) and I(q∥) inside a q∥–qz rectangle: tick it and type its edges below, or drag it on the q map"
         )
         section.add_widget(self.box_check)
         box = QGridLayout()

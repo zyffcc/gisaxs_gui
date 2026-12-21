@@ -15,8 +15,10 @@ PHASE_GEOMETRY_ZH = {
     "The CIF formula-unit count Z must be positive. Check Z before using the bulk formula.":
         "CIF 每晶胞的化学式单元数 Z 必须为正。使用总化学式前请核对 Z。",
     "Roll assuming a surface-normal fibre axis": "假定纤维轴沿表面法线得到的滚转角",
-    "The rings show a fibre tilt without an independently resolved surface tilt.":
-        "衍射环显示纤维轴倾斜，表面倾角缺乏独立测量依据。",
+    "The rings lean as a whole (Ring symmetry), but the horizon does not show the surface leaning too, so no roll was "
+    "applied. If the film's fibre axis is its surface normal, type the Ring symmetry angle as the sample roll ψ.":
+        "衍射环整体倾斜（环对称性），但地平线没有显示表面也倾斜，所以没有应用滚转角。如果薄膜的纤维轴就是表面法线，"
+        "请把环对称性给出的角度填为样品滚转角 ψ。",
     "The run assumes that the fibre axis is the surface normal.": "本次运行假定纤维轴沿表面法线。",
     "Single specular-like spot": "单个疑似镜面反射斑",
     "a single specular-like spot": "单个疑似镜面反射斑",

@@ -12,6 +12,7 @@ from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.detector_io import DETECTOR_SUFFIXES
 
+from ...domain.giwaxs import box_angles
 from ...domain.intensity import SYNCHROTRON_POLARIZATION, assumed_polarization
 from ..texts import message_text
 from ..views.analyze_page_view import FILE_FILTER
@@ -21,6 +22,9 @@ from .normalisation import NormalisationMixin
 from .reduction_errors import ReductionErrorsMixin
 
 APPLY_DELAY_MS = 250
+BOX_UNITS = "Values in Å⁻¹."
+BOX_WHERE = ("Values in Å⁻¹. Centre |q| = {q} Å⁻¹ at χ = {chi}° from the surface normal. Box I(qz) runs up to {z}° "
+             "from |q|, Box I(q∥) up to {par}°: beyond 15°, Fit Peaks in a Window gives no L on it.")
 FLAT_FIELD_FILTER = (
     f"Flat fields ({' '.join('*' + suffix for suffix in DETECTOR_SUFFIXES)} *.npy);;NumPy (*.npy);;All files (*)"
 )
@@ -359,6 +363,7 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
     def _box_changed(self, *_args) -> None:
         enabled = self.box_check.isChecked()
         self.box_grid.setEnabled(enabled)
+        self._show_box_hint()
         if not enabled:
             self.view_model.set_box(None)
         else:
@@ -367,6 +372,15 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
                 (self.box_qz_min.value(), self.box_qz_max.value()),
             )
         self._options_changed()
+
+    def _show_box_hint(self) -> None:
+        """Under the q box: its units, and where it lies (its centre's |q| and χ, how far its cuts run from |q|)."""
+        if not self.box_check.isChecked():
+            self.box_hint.setText(tr(BOX_UNITS))
+            return
+        q, chi, z, par = box_angles((self.box_par_min.value(), self.box_par_max.value()),
+                                    (self.box_qz_min.value(), self.box_qz_max.value()))
+        self.box_hint.setText(trf(BOX_WHERE, q=f"{q:.3f}", chi=f"{chi:.0f}", z=f"{z:.0f}", par=f"{par:.0f}"))
 
     def _box_dragged(self, x0: float, y0: float, x1: float, y1: float) -> None:
         """The rectangle moved on the q map: take its corners as the q box."""

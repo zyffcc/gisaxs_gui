@@ -45,7 +45,8 @@ GIWAXS = {
     "binning": {"radial_bins": 1500, "q_min": 0.05, "q_max": 3.2},
     "curves": [{"key": "radial", "region": {"sector": "full"}}, {"key": "out_of_plane", "region": {"chi_deg": [0, 10]}},
                {"key": "in_plane", "region": {"chi_deg": [80, 90]}}, {"key": "region1", "region": {"chi_deg": [40, 50]}},
-               {"key": "azimuthal", "region": {"q_window": [1.0, 1.05]}}],
+               {"key": "azimuthal", "region": {"q_window": [1.0, 1.05]}},
+               {"key": "box_qz", "region": {"q_parallel": [-0.14, -0.06], "qz": [0.93, 1.06]}}],
     "markers": {},
 }
 
@@ -60,7 +61,9 @@ GIWAXS_TEXT = (
     "the film, with a critical angle of 0.12°, for the refracted incident and exit beams. The patterns were converted "
     "to q = (4π/λ) sin θ (2θ the scattering angle) and azimuthally averaged above the sample horizon into 1500 bins "
     "between 0.05 and 3.2 Å⁻¹. Sectors were averaged in the same way: an out-of-plane sector (|χ| = 0–10°), an "
-    "in-plane sector (|χ| = 80–90°) and 1 further χ sector. The intensities were divided by the exposure time, the "
+    "in-plane sector (|χ| = 80–90°) and a region |χ| = 40–50°. The pixels of a q box q∥ = −0.14 to −0.06 Å⁻¹, "
+    "q_z = 0.93–1.06 Å⁻¹ were averaged in the same way along |q|, q_z and q∥. The intensities were divided by the "
+    "exposure time, the "
     "incident-flux monitor (I0) and the sample transmission (0.82). The intensities were put on an absolute scale with "
     "a calibrated standard and are given in cm⁻¹. The uncertainties are Poisson counting errors propagated to each "
     "point, including those of the subtracted frames and the scale factors. The data were reduced with GIMaP v0.2.0 "
@@ -127,6 +130,22 @@ def test_the_small_words_follow_the_record():
     for mode, said in (("value", "the incident-flux monitor and"), ("log", "the incident-flux monitor of the run log")):
         record["corrections"]["normalisation"] = {"monitor": mode, "monitor_key": None}
         assert said in methods_text(record) and "(log)" not in methods_text(record)
+
+
+
+def test_a_one_sided_region_below_zero_reads_as_a_range():
+    """χ = −45 to −15° on one side of the normal, not “−45–−15°”; a q box with negative edges likewise."""
+    record = copy.deepcopy(GIWAXS)
+    record["curves"] = [curve for curve in record["curves"] if curve["key"] != "region1"] + [
+        {"key": "region1", "region": {"chi_deg": [-45, -15], "both_sides": False, "q": [0.95, 1.05]}},
+        {"key": "region1_chi", "region": {"chi_deg": [-45, -15], "both_sides": False}}]
+    text = methods_text(record)
+    assert "a region χ = −45 to −15° at q = 0.95–1.05 Å⁻¹" in text and "-45–" not in text
+    from src.gimap.features.analyze.application.window_methods import _cut_sentence
+    from src.gimap.shared.methods_text import render
+
+    said = render(_cut_sentence({"chi_deg": [-45.0, -15.0], "both_sides": False}), str)
+    assert said == "The curve averages χ = −45 to −15° on one side of the surface normal (χ = 0° along the normal)."
 
 
 GISAXS = {
@@ -287,7 +306,21 @@ def test_copy_methods_text_puts_the_paragraph_on_the_clipboard(tmp_path, qt_appl
         assert window.isVisible() and window.text.isReadOnly()
         assert window.text.toPlainText() == QApplication.clipboard().text()
         assert any("film_methods.txt" in label.text() for label in window.findChildren(QLabel))
+        # Save As… writes it where chosen (it said Export Curves saves a fit's paragraph too, which nothing wrote)
+        from PyQt5.QtWidgets import QFileDialog
+        target = tmp_path / "out" / "methods.txt"
+        target.parent.mkdir()
+        offered = []
+        monkeypatch.setattr(QFileDialog, "getSaveFileName",
+                            lambda _parent, _title, start, _filter: offered.append(start) or (str(target), ""))
+        window.save_button.click()
+        assert offered == [str(tmp_path / "film_methods.txt")]  # (beside the data: nothing exported yet)
+        assert target.read_text(encoding="utf-8") == QApplication.clipboard().text() + "\n"
+        assert window.note.text() == "Saved as methods.txt."
         window.close()
+        fit = page.show_methods_text("The peaks were fitted.", "film_peaks_methods.txt")
+        assert fit.note.text() == "Copied to the clipboard; Save As… writes it as a text file."
+        fit.close()
     finally:
         page.dispose()
 

@@ -80,6 +80,14 @@ def test_regions_are_listed_plotted_and_coloured_the_same_everywhere(page) -> No
     curve = page.view_model.state.analysis.reduction.curve("region1_chi")
     _settle(page, lambda: page.view_model.state.analysis.reduction.curve("region1_chi").x.max() <= 30.0)
     assert curve is not None
+    # A range that stops at |χ| = 0 keeps the centre and ± as typed (it read 25.3 ± 25.3 after typing 5.5 ± 45)
+    page.region_chi_half.setValue(45.0)
+    page.region_chi_center.setValue(5.5)
+    _settle(page, lambda: any(tuple(row.chi_range) == (0.0, 50.5) for row in page._region_rows))  # (redrawn)
+    assert (page.region_chi_center.value(), page.region_chi_half.value()) == (5.5, 45.0)
+    page.region_chi_center.setValue(15.0)
+    page.region_chi_half.setValue(15.0)
+    _settle(page, lambda: page.view_model.state.giwaxs.regions[0].chi_range == (0.0, 30.0))
     # Unticking hides its curves and its outline.
     item = page.region_list.item(4)
     item.setCheckState(Qt.Unchecked)
@@ -217,3 +225,24 @@ def test_automatic_reads_the_angle_just_typed_without_return(page):
     assert page.tasks.wait()
     page.run_pipeline_button.click()
     assert received[-1] is None
+
+
+def test_the_q_box_says_where_it_lies(page) -> None:
+    """Under the q box: its centre's |q| and χ and how far its cuts run from |q| (a novice drew a box at 45° and read
+    its 2π/|qz| as a lattice spacing; beyond 15° Fit Peaks in a Window gives no L on the cut)."""
+    from src.gimap.features.analyze.domain.giwaxs import box_angles
+
+    q, chi, along_qz, along_par = box_angles((-0.14, -0.06), (0.93, 1.06))
+    assert q == pytest.approx(1.0, abs=1e-3) and chi == pytest.approx(5.74, abs=0.01)
+    assert along_qz == pytest.approx(8.56, abs=0.01) and along_par == pytest.approx(86.76, abs=0.01)
+    assert box_angles((-0.05, 0.05), (0.0, 0.2))[2:] == (90.0, 90.0)  # (both cuts reach 0)
+    assert page.box_hint.text() == "Values in Å⁻¹."
+    for spin, value in zip((page.box_par_min, page.box_par_max, page.box_qz_min, page.box_qz_max),
+                           (-0.14, -0.06, 0.93, 1.06)):
+        spin.setValue(value)
+    page.box_check.setChecked(True)
+    assert page.box_hint.text() == ("Values in Å⁻¹. Centre |q| = 1.000 Å⁻¹ at χ = 6° from the surface normal. Box "
+                                    "I(qz) runs up to 9° from |q|, Box I(q∥) up to 87°: beyond 15°, Fit Peaks in a "
+                                    "Window gives no L on it.")
+    page.box_check.setChecked(False)
+    assert page.box_hint.text() == "Values in Å⁻¹."

@@ -39,8 +39,8 @@ ZH = {
     "Half width of the out-of-plane sector around χ = 0°": "χ = 0° 附近面外扇区的半宽",
     "I(q) axis": "I(q) 的横轴",
     "I(q) over a χ range, and I(χ) over its q range": "一段 χ 范围内的 I(q)，以及它的 q 范围内的 I(χ)",
-    "I(qz) and I(q∥) inside a q∥–qz rectangle; drag it on the q map to move it":
-        "q∥–qz 矩形内的 I(qz) 和 I(q∥)；在 q 图上拖动可以移动它",
+    "I(qz) and I(q∥) inside a q∥–qz rectangle: tick it and type its edges below, or drag it on the q map":
+        "q∥–qz 矩形内的 I(qz) 和 I(q∥)：勾选后在下面输入四条边，或在 q 图上拖动它",
     # The card of the Series tab while several frames are listed (R14, R19)
     "No map yet": "还没有热图",
     "The map shows the chosen curve of every frame as intensity against frame and q. A Batch Export fills it as "
@@ -401,7 +401,8 @@ def test_the_options_tooltips_and_the_axis_label_have_chinese(chinese) -> None:
             page.in_plane_spin: "Half width of the in-plane sectors around χ = ±90°",
             page.out_of_plane_spin: "Half width of the out-of-plane sector around χ = 0°",
             page.sector_check: "I(q) over a χ range, and I(χ) over its q range",
-            page.box_check: "I(qz) and I(q∥) inside a q∥–qz rectangle; drag it on the q map to move it",
+            page.box_check: "I(qz) and I(q∥) inside a q∥–qz rectangle: tick it and type its edges below, or drag it "
+                            "on the q map",
         }
         for widget, english in tips.items():
             assert widget.toolTip() == english  # the key is the exact text of the code

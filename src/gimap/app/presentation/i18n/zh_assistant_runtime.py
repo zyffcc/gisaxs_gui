@@ -38,14 +38,16 @@ ASSISTANT_RUNTIME_ZH = {
     "The lattice spacing of this reflection: d = 2π / q. Each value's tooltip gives 2θ for Cu Kα, to compare with a "
     "laboratory diffractogram.": "这条衍射对应的晶面间距：d = 2π / q。每个值的提示给出 Cu Kα 下的 2θ，便于和实验室衍射谱比较。",
     "2θ = {two_theta}° for Cu Kα (λ = 1.5406 Å)": "Cu Kα（λ = 1.5406 Å）下 2θ = {two_theta}°",
+    "Not computed here: the automatic run sizes only the rings it analyses. Analyze ▸ Fit Peaks in a Window gives L "
+    "for this peak.": "此处未计算：自动分析只计算它所分析的环的尺寸。Analyze ▸ 窗口内拟合峰可给出这个峰的 L。",
     "The width of the fitted peak (full width at half maximum). It includes the instrument's broadening.":
         "拟合峰的宽度（半高全宽），其中包含仪器展宽。",
     "Scherrer: L = 2π·0.9 / FWHM. The instrument's broadening and the beam footprint are not removed, so it is a "
     "lower bound (≥) of the crystallite size. Analyze ▸ Fit Peaks in a Window removes both when you give them. — : the "
-    "size is computed only for the rings analysed (the reliable peaks with the largest areas); Fit Peaks in a Window "
-    "gives L for any peak.":
+    "size is computed only for the rings analysed (the peaks with the largest areas, without spikes, halos, weak "
+    "peaks, failed fits or peaks at the edge; a poor fit can be one); Fit Peaks in a Window gives L for any peak.":
         "Scherrer：L = 2π·0.9 / FWHM。没有扣除仪器展宽和光斑足迹，因此它是晶粒尺寸的下限（≥）。"
-        "给出这两项后，Analyze ▸ 窗口内拟合峰会去除它们。—：只为分析的环（面积最大的可靠峰）计算尺寸；"
+        "给出这两项后，Analyze ▸ 窗口内拟合峰会去除它们。—：只为分析的环（面积最大的峰，不含尖峰、晕、弱峰、拟合失败的峰和边缘处的峰；拟合较差的峰也可能在内）计算尺寸；"
         "窗口内拟合峰可给出任一峰的 L。",
     "The net intensity per pixel at this q in the out-of-plane sector (χ ≈ 0°, along the surface normal) compared "
     "with the in-plane sector (χ ≈ ±90°). OOP: mainly out-of-plane; IP: mainly in-plane; both: alike in the two; "

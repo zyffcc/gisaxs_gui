@@ -140,6 +140,29 @@ def _sector_curves(sector: Sector, maps, values, usable, *, low, high, bins, cou
     return curves
 
 
+def box_angles(q_parallel, qz) -> tuple[float, float, float, float]:
+    """Where a q box lies: |q| and χ (°, from the surface normal) of its centre, and the largest angle (°) between
+    |q| and its cut along q_z, and along q∥ (90 when the box reaches 0 along the cut). Over the whole box, so at
+    least the angle Fit Peaks in a Window finds in a window of the cut."""
+    (par_low, par_high), (z_low, z_high) = sorted(map(float, q_parallel)), sorted(map(float, qz))
+    par, z = 0.5 * (par_low + par_high), 0.5 * (z_low + z_high)
+
+    def across(other, low, high):
+        nearest = 0.0 if low <= 0.0 <= high else min(abs(low), abs(high))
+        reach = max(abs(other[0]), abs(other[1]))
+        return 90.0 if nearest <= 0.0 else math.degrees(math.atan2(reach, nearest))
+
+    return (math.hypot(par, z), math.degrees(math.atan2(abs(par), z)),
+            across((par_low, par_high), z_low, z_high), across((z_low, z_high), par_low, par_high))
+
+
+def _range(low: float, high: float) -> str:
+    """A box edge range in a curve title: “0.100–0.200”, or “−0.140 to −0.060” with a negative end."""
+    if low >= 0.0:
+        return f"{low:.3f}–{high:.3f}"
+    return f"{low:.3f} to {high:.3f}".replace("-", "−")
+
+
 def _box_curves(box: QBox, maps, values, usable, *, counts: bool | np.ndarray | PixelErrors = True) -> list[Curve]:
     par_low, par_high = sorted(float(value) for value in box.q_parallel)
     z_low, z_high = sorted(float(value) for value in box.qz)
@@ -158,12 +181,12 @@ def _box_curves(box: QBox, maps, values, usable, *, counts: bool | np.ndarray | 
             low=q_low, high=max(q_high, q_low + 1e-9), bins=bins, region=region, counts=counts,
         ),
         _profile(
-            "box_qz", f"Box I(qz), q∥ = {par_low:.3f}–{par_high:.3f} Å⁻¹", "qz (Å⁻¹)",
+            "box_qz", f"Box I(qz), q∥ = {_range(par_low, par_high)} Å⁻¹", "qz (Å⁻¹)",
             maps.qz, values, inside, low=z_low, high=max(z_high, z_low + 1e-9), bins=bins, region=region,
             counts=counts,
         ),
         _profile(
-            "box_qpar", f"Box I(q∥), qz = {z_low:.3f}–{z_high:.3f} Å⁻¹", "q∥ (Å⁻¹)",
+            "box_qpar", f"Box I(q∥), qz = {_range(z_low, z_high)} Å⁻¹", "q∥ (Å⁻¹)",
             maps.q_parallel, values, inside,
             low=par_low, high=max(par_high, par_low + 1e-9), bins=bins, region=region, counts=counts,
         ),

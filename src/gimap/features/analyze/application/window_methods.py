@@ -12,16 +12,17 @@ from __future__ import annotations
 import math
 from typing import Any, Callable, Mapping, Optional
 
-from src.gimap.shared.methods_text import SENTENCES, Listing, Phrase, render
+from src.gimap.shared.methods_text import SENTENCES, Listing, Phrase, render, value_range
 
 FITTED = ("The peaks in q = {low}–{high} Å⁻¹ of the curve {curve} were fitted by {method} with {profiles} on a "
           "straight-line background.")
 FITTED_LATERAL = ("The peaks in q_y = {low}–{high} Å⁻¹ of the curve {curve} were fitted by {method} with {profiles} "
                   "on a straight-line background.")
-FITTED_AXIS = ("The peaks in {axis} = {low}–{high} Å⁻¹ of a cut along {axis} through the q box "
-               "q∥ = {par_low}–{par_high} Å⁻¹, q_z = {z_low}–{z_high} Å⁻¹ were fitted by {method} with {profiles} "
-               "on a straight-line background; 2π/|{axis}| is the spacing of the reflecting planes measured along "
-               "{axis}.")
+FITTED_AXIS = ("The peaks in {axis} = {window} Å⁻¹ of a cut along {axis} through the q box q∥ = {par} Å⁻¹, "
+               "q_z = {z} Å⁻¹ were fitted by {method} with {profiles} on a straight-line background; 2π/|{axis}| is "
+               "the spacing of the reflecting planes measured along {axis}.")
+CUT_FOLDED = "The curve averages |χ| = {low}–{high}° on both sides of the surface normal (χ = 0° along the normal)."
+CUT_ONE_SIDE = "The curve averages χ = {chi}° on one side of the surface normal (χ = 0° along the normal)."
 WEIGHTED = "weighted least squares (weights 1/σ² of the points)"
 UNWEIGHTED = "unweighted least squares (the curve has no point uncertainties)"
 PSEUDO_VOIGT, PSEUDO_VOIGT_ONE = "{n} pseudo-Voigt profiles sharing one mixing parameter η", "one pseudo-Voigt profile"
@@ -61,10 +62,13 @@ SIZE_LATERAL_LOWER = ("Lateral coherence lengths were estimated as L∥ = 2πK/F
 SIZE_AXIS = ("Coherence lengths along {axis} were estimated as L = 2πK/β, K = {k}, from the FWHM along {axis} after "
              "subtracting an instrumental FWHM of {instrument} Å⁻¹ in quadrature.")
 SIZE_AXIS_LOWER = ("Coherence lengths along {axis} were estimated as L = 2πK/FWHM, K = {k}, without subtracting an "
-                   "instrumental width, so they are lower bounds.")
-SIZE_ACROSS = ("Coherence lengths along {axis} were estimated as L = 2πK/FWHM, K = {k}; the cut runs up to {angle}° "
-               "from |q|, and neither the instrumental width (measured along |q|) nor the beam-footprint broadening "
-               "(along |q|) was removed, so the lengths are lower bounds.")
+                   "instrumental width or the broadening by the beam footprint, so they are lower bounds.")
+SIZE_ACROSS = ("No coherence lengths are given along {axis}: the cut runs up to {angle}° from |q|, across which the "
+               "width of the arc of a ring is not a crystallite size.")
+FOOTPRINT_KEPT = ("The broadening by the beam footprint on the sample at grazing incidence was not removed, so the "
+                  "sizes are lower bounds.")
+SLOPED = ("Where a peak is the arc of a ring, its slope across the box widens it along {axis} by up to {percent} % of "
+          "its FWHM, so these lengths are lower bounds.")
 SECOND_PEAKS = ("At this incidence angle the substrate reflects about {weight} % of the beam in the film, so each "
                 "reflection can also appear up to 2k_z,i = {shift} Å⁻¹ higher in q_z.")
 ASSIGNED = "Each peak was assigned to the nearest powder reflection of {phases} within max(3σ(q₀), FWHM/2)."
@@ -130,13 +134,16 @@ def window_methods_sentences(record: Mapping[str, Any]) -> list[Phrase]:
               "profiles": _profiles(str(setup.get("peak_shape") or ""), len(peaks))}
     box = record.get("q_box_A^-1") or {}
     if record.get("axis") and len(box.get("q_parallel") or ()) == 2 and len(box.get("qz") or ()) == 2:
-        (par_low, par_high), (z_low, z_high) = box["q_parallel"], box["qz"]
-        values.update(axis=str(record["axis"]), par_low=f"{par_low:.4g}", par_high=f"{par_high:.4g}",
-                      z_low=f"{z_low:.4g}", z_high=f"{z_high:.4g}")
-        values.pop("curve")
+        values.update(axis=str(record["axis"]), window=value_range(low, high), par=value_range(*box["q_parallel"]),
+                      z=value_range(*box["qz"]))
+        for key in ("curve", "low", "high"):
+            values.pop(key)
         sentences = [Phrase(FITTED_AXIS, values)]
     else:
         sentences = [Phrase(FITTED_LATERAL if lateral else FITTED, values)]
+        cut = _cut_sentence(record.get("cut") or {})
+        if cut is not None:
+            sentences.append(cut)
     if record.get("halo") is not None:
         width = _number(setup.get("halo_fwhm_at_least_A^-1"))
         sentences.append(Phrase(HALO_GAUSSIAN, {"width": f"{width:.3g}"}) if width is not None
@@ -149,6 +156,15 @@ def window_methods_sentences(record: Mapping[str, Any]) -> list[Phrase]:
     size = _size(record, setup, lateral)
     if size is not None:
         sentences.append(size)
+        footprint = record.get("footprint") or {}
+        axis, across = record.get("axis"), record.get("across_q_deg")
+        instrument = _number(setup.get("instrument_fwhm_A^-1")) or 0.0
+        if record.get("grazing") and not lateral and across is None and not footprint.get("removed") and (
+                instrument or not axis):  # (SIZE_AXIS_LOWER says it already)
+            sentences.append(Phrase(FOOTPRINT_KEPT))
+        share = _number((record.get("ring_slope") or {}).get("largest_share_of_fwhm"))
+        if axis and across is None and share is not None:
+            sentences.append(Phrase(SLOPED, {"axis": str(axis), "percent": f"{100 * share:.0f}"}))
     reflections = record.get("reflections") or {}
     names = [str(phase.get("name")) for phase in reflections.get("phases") or () if phase.get("name")]
     if names and any(item and item.get("assigned") for item in reflections.get("peaks") or ()):
@@ -161,6 +177,18 @@ def window_methods_sentences(record: Mapping[str, Any]) -> list[Phrase]:
                                                f"{100 * weight:.1f}", "shift": f"{shift:.3g}"}))
     sentences.append(Phrase(ERRORS if weighted else ERRORS_UNWEIGHTED))
     return sentences
+
+
+def _cut_sentence(cut: Mapping[str, Any]) -> Optional[Phrase]:
+    """Which χ a region or sector of a GIWAXS frame averages (``peak_window_provenance.cut_of``); ``None`` for the
+    full ring, a transmission frame or no χ range."""
+    chi = [_number(value) for value in cut.get("chi_deg") or ()]
+    if cut.get("sector") == "full" or cut.get("chi_convention") or len(chi) != 2 or None in chi:
+        return None
+    low, high = sorted(chi)
+    if cut.get("both_sides") is False:
+        return Phrase(CUT_ONE_SIDE, {"chi": value_range(low, high)})  # (“χ = −45 to −15°”)
+    return Phrase(CUT_FOLDED, {"low": f"{low:.4g}", "high": f"{high:.4g}"})
 
 
 def window_methods_text(record: Mapping[str, Any], translate: Callable[[str], str] = str) -> str:

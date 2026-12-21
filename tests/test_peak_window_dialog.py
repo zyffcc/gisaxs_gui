@@ -88,9 +88,22 @@ def test_peaks_in_a_window_from_the_curves_tab(page, tmp_path: Path, monkeypatch
     dialog.save_table()
     text = target.read_text(encoding="utf-8")
     assert "# source: film_00000.edf" in text and "q (1/A)" in text and "every L is a lower bound" in text
-    assert "area (% of largest)" in text
+    assert "area (% of largest)" in text and "# area: the integral of a peak over q, in the curve's intensity" in text
+    assert "intensity × Å⁻¹" in dialog.peak_table.horizontalHeaderItem(4).toolTip()
     record = json.loads(target.with_suffix(".json").read_text(encoding="utf-8"))
     assert record["setup"]["window_q_A^-1"] == pytest.approx([low, high], abs=1e-4) and record["peaks"]
+    # the table names the calibration, αi and frame its q, d and L rest on, also without the JSON beside it
+    lines = text.splitlines()
+    inputs = [line for line in lines if line.startswith("# input: film_00000.edf sha256 ")]
+    geometry = [line for line in lines if line.startswith("# geometry: distance ")]
+    assert inputs and geometry and lines.index(inputs[0]) < lines.index(geometry[0]) < lines.index(
+        next(line for line in lines if line.startswith("# model:")))
+    assert "alpha_i 0.2 deg" in geometry[0]
+    frame = record["frame_record"]
+    assert frame["input_sha256"][0]["file"] == "film_00000.edf" and frame["geometry"]["incidence_deg"] == 0.2
+    assert [curve["key"] for curve in frame["curves"]] == [record["setup"]["curve"]]  # only the curve fitted
+    if record.get("cut"):
+        assert any(line.startswith("# cut: ") for line in lines)
 
     dialog.halo_combo.setCurrentIndex(dialog.halo_combo.findData("gaussian"))
     assert dialog._result is None and not dialog.save_button.isEnabled()  # another setup: the fit shown is gone

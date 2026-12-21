@@ -65,7 +65,8 @@ AT_LIMIT = 0.005
 _SIGMA_OF_FWHM = 1.0 / (2.0 * math.sqrt(2.0 * math.log(2.0)))
 
 NO_PEAKS = "no peaks to fit: add at least one"
-TOO_FEW_POINTS = "only {points} points in the window for {values} values: widen the window"
+TOO_FEW_POINTS = ("only {points} points of the curve lie in the window, fewer than the {values} values to fit: widen "
+                  "the window, or move it onto the curve")
 NO_REFERENCE = "no amorphous curve given"
 REFERENCE_SHORT = "the amorphous curve does not cover the window"
 REFERENCE_EMPTY = "the amorphous curve has no intensity in the window"

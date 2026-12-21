@@ -41,8 +41,9 @@ PEAK_COLUMNS = (
     ("trust", "✓ means no peak warnings. Hover over ⚠ or select the peak and open Fit details to see what to check."),
     ("size (nm)", "Scherrer: L = 2π·0.9 / FWHM. The instrument's broadening and the beam footprint are not removed, "
                   "so it is a lower bound (≥) of the crystallite size. Analyze ▸ Fit Peaks in a Window removes both "
-                  "when you give them. — : the size is computed only for the rings analysed (the reliable peaks with "
-                  "the largest areas); Fit Peaks in a Window gives L for any peak."),
+                  "when you give them. — : the size is computed only for the rings analysed (the peaks with the "
+                  "largest areas, without spikes, halos, weak peaks, failed fits or peaks at the edge; a poor fit can "
+                  "be one); Fit Peaks in a Window gives L for any peak."),
     ("in-/out-of-plane", "The net intensity per pixel at this q in the out-of-plane sector (χ ≈ 0°, along the "
                          "surface normal) compared with the in-plane sector (χ ≈ ±90°). OOP: mainly out-of-plane; "
                          "IP: mainly in-plane; both: alike in the two; OOP* or IP*: only that sector could be "
@@ -79,6 +80,8 @@ SIZE_NEXT_TRANSMISSION = ("L is a lower bound: the instrument widens every peak.
 EDGE_VERDICT = "at the end of the data: check"
 EDGE_NOTE = ("The peak lies within 1.5 widths of the end of the measured q range: its shape and position may be "
              "cut off. Look at I(q) before using it.")
+NOT_SIZED = ("Not computed here: the automatic run sizes only the rings it analyses. Analyze ▸ Fit Peaks in a Window "
+             "gives L for this peak.")
 TRUST_WORDS = (("a spike", "artefact (spike)", "spike"), ("a broad halo", "halo, not a crystal peak", "halo"),
                ("weak", "weak, tentative", "weak"), ("its shape could not", "fit failed: check the image", "no fit"))
 """(start of the caveat, the verdict, the short verdict of the compact table)."""
@@ -173,7 +176,7 @@ def _peak_rows(peaks):
         yield [
             *(peak_value(peak, key, compact=True) for key in ("q", "d_A", "fwhm")),
             review,
-            (size_text, tr(str(peak.get("size_note") or ""))),
+            (size_text, tr(str(peak.get("size_note") or (NOT_SIZED if size is None else "")))),
             (short_orientation(orientation), tr(orientation)),
         ], short
 

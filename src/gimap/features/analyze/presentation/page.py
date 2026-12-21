@@ -576,6 +576,7 @@ class AnalyzePage(
         self._show_incidence_state()  # the αi field's tooltip names a value set by hand
         self.incidence_spin.updateGeometry()  # “αi from profile” is as wide as the new language writes it
         self._sync_fit_side()  # Send to Fitting's tooltip names the half chosen
+        self._show_box_hint()  # where the q box lies
         self._refresh_mask_list()  # the drawn masks are described in words
         self._file_list_language()  # the rows (“· 12 frames”), “3 / 40” and its tooltip
         self.refresh_batch_entry()  # “Batch Export 40 Frames…” (its first-time note is said once only)

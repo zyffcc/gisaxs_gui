@@ -94,7 +94,7 @@ def curve_title(title: str) -> str:
     """A curve's title in the interface language: its name translated, its values after the comma kept
     (“Box I(qz), q∥ = 0.100–0.200 Å⁻¹” → “框 I(qz), q∥ = 0.100–0.200 Å⁻¹”)."""
     head, comma, values = str(title).partition(", ")
-    return tr(head) + comma + values
+    return tr(head) + comma + values.replace(" to ", tr(" to "))  # (“q∥ = −0.140 to −0.060 Å⁻¹”)
 
 
 def _same(text: str) -> str:

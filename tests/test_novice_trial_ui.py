@@ -89,6 +89,28 @@ def test_a_profile_matched_by_detector_is_said_to_be_picked_for_it_and_to_be_che
         page.dispose()
 
 
+def test_a_profile_matched_from_a_file_beside_the_frame_is_named_by_that_file(tmp_path, monkeypatch) -> None:
+    """A walkthrough saw one .poni beside the frame labelled "Beside frame", then "Found automatically", then "Picked
+    from the saved profiles by detector: check it". Matched by detector from the file in the frame's folder, it reads
+    "Beside frame" without the check; opened with the frames, it stays the person's ("Opened with frames")."""
+    page, guided = _page()
+    try:
+        frame, poni = tmp_path / "frame.tif", tmp_path / "setup.poni"
+        guided._shown_path = str(frame)
+        geometry = {"resolved_by": "matched", "instrument_profile": "Detector 2048×2048", "incidence_deg": .2,
+                    "poni_reference": {"path": str(poni), "file": "setup.poni"}}
+        status = {"path": str(frame), "geometry": geometry, "profile_source": "entered in GIMaP"}
+        monkeypatch.setattr(guided, "_status", lambda: status)
+        guided._refresh_inputs()
+        text = guided.input_summary.text()
+        assert "Beside frame · " in text and "setup.poni" in text and "Picked from the saved profiles" not in text
+        geometry["calibration_origin"] = "opened_with_frames"
+        guided._refresh_inputs()
+        assert "Opened with frames · " in guided.input_summary.text()
+    finally:
+        page.dispose()
+
+
 def test_a_poni_opened_with_the_frame_is_their_calibration_and_the_run_does_not_search(tmp_path) -> None:
     from src.gimap.features.analyze.application.export_record import analysis_metadata
     from src.gimap.features.assistant.application.pipeline_geometry import OPENED_DECISION, SEARCHED

@@ -170,3 +170,16 @@ def test_measure_before_film_lorentz_and_fill_retains_observed_pixel_corrections
 
     monkeypatch.setattr(sample_roll, "measure_sample_roll", capture)
     sample_roll.measure_frame_roll(corrected, frames)
+
+
+def test_a_fibre_tilt_says_what_to_do():
+    """The rings lean but the horizon does not: the line said only "a fibre tilt without an independently resolved
+    surface tilt", and a novice could not tell whether to act. It names the next step."""
+    from src.gimap.features.analyze.presentation.bindings.sample_roll import _measurement_text
+    from src.gimap.shared.geometry.sample_roll import FIBRE_TILT
+
+    measured = {"method": "unsupported fibre tilt", "deg": None, "symmetry_feature": "fibre rings",
+                "horizon": {"deg": 0.1, "error_deg": 0.2}, "symmetry": {"deg": 2.5, "error_deg": 0.3}}
+    text = _measurement_text(measured, "giwaxs")
+    assert "Ring symmetry  2.5" in text and text.endswith(FIBRE_TILT)
+    assert "type the Ring symmetry angle as the sample roll ψ" in FIBRE_TILT

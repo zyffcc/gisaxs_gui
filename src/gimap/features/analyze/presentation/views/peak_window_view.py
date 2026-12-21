@@ -178,8 +178,25 @@ class PeakWindowView:
         buttons.addWidget(self.clear_peaks_button)
         buttons.addStretch(1)
         form.addRow(buttons)
-        hint = QLabel("Click the plot to add a peak; drag its line to move it; Remove Peak, or a right-click on the "
-                      "line, removes it.", group)
+        typed = QHBoxLayout()
+        self.add_peak_spin = QDoubleSpinBox(group)
+        self.add_peak_spin.setObjectName("peakWindowAddAt")
+        self.add_peak_spin.setRange(-100.0, 100.0)
+        self.add_peak_spin.setDecimals(4)
+        self.add_peak_spin.setSingleStep(0.001)
+        self.add_peak_spin.setSuffix(" Å⁻¹")
+        self.add_peak_spin.setToolTip("Where to add a starting peak, on the plot's x axis: the q of a reflection the "
+                                      "search did not start on (a shoulder, the second of a close pair)")
+        self.add_peak_button = QPushButton("Add Peak", group)
+        self.add_peak_button.setToolTip("Add a starting peak at the position typed beside it, as a click on the plot "
+                                        "does")
+        typed.addWidget(QLabel("At", group))
+        typed.addWidget(self.add_peak_spin)
+        typed.addWidget(self.add_peak_button)
+        typed.addStretch(1)
+        form.addRow(typed)
+        hint = QLabel("Click the plot, or type a position and press Add Peak, to add a peak; drag its line to move "
+                      "it; Remove Peak, or a right-click on the line, removes it.", group)
         hint.setWordWrap(True)
         hint.setProperty("gimapRole", "muted")
         form.addRow(hint)
@@ -241,7 +258,9 @@ class PeakWindowView:
         self.instrument_spin.setSingleStep(0.001)
         self.instrument_spin.setSpecialValueText("not known")
         self.instrument_spin.setToolTip(
-            "The FWHM a perfect crystal gives in this set-up (from a standard such as LaB₆), removed in quadrature")
+            "The FWHM a perfect crystal gives in this set-up, removed in quadrature. A .poni holds no width: open a "
+            "frame of a calibrant of large crystallites (LaB₆, Si, CeO₂) taken in this set-up, Run Automatic "
+            "Analysis, and press Use as Instrument Resolution under its peak table; or type it here")
         form.addRow("Instrument FWHM", self.instrument_spin)
         # Where Instrument FWHM came from when a calibrant's rings gave it (Use as Instrument Resolution), and Clear.
         resolution_row = QHBoxLayout()

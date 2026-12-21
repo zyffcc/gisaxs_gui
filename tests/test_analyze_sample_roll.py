@@ -299,10 +299,11 @@ def test_measure_from_frame_applies_only_a_psi_beyond_three_sigma(page, monkeypa
     assert "0.43 ± 0.30°" in text and "Within 3σ of 0°: not applied. Enter ψ to use it." in text
 
 
-def test_keep_entered_angle_leaves_the_results_current_while_the_angle_used_stays_the_same():
+def test_keep_entered_angle_and_measure_from_frame_leave_the_results_current_while_the_angle_used_stays_the_same():
     """The automatic results expire when a scientific input changes (``analysis_inputs``). Keep entered αi changes the
-    request (the lock and the measurement's decision) but not the αi used when it was already the entered one: the
-    geometry, which holds the αi used, decides."""
+    request (the lock and the measurement's decision), and Measure from frame its measurement, but not the αi used
+    when it stays the one applied: the geometry, which holds the αi used, decides ("Previous results expired" after
+    Measure from frame had changed nothing)."""
     from dataclasses import replace
     from pathlib import Path
     from types import SimpleNamespace
@@ -325,7 +326,8 @@ def test_keep_entered_angle_leaves_the_results_current_while_the_angle_used_stay
     assert inputs(locked, geometry) == inputs(request, geometry)
     assert inputs(locked, SimpleNamespace(incidence_deg=0.45)) != inputs(request, geometry)  # another αi used
     remeasured = replace(request, incidence_measurement=dict(measured, deg=0.48))
-    assert inputs(remeasured, geometry) != inputs(request, geometry)  # the measurement itself changed
+    assert inputs(remeasured, geometry) == inputs(request, geometry)  # measured again, the αi applied the same
+    assert inputs(replace(request, incidence_measurement=None), geometry) == inputs(request, geometry)
 
 
 def test_a_pole_figure_of_one_ring_leaves_the_automatic_results_current():
@@ -349,5 +351,11 @@ def test_a_pole_figure_of_one_ring_leaves_the_automatic_results_current():
 
     windowed = replace(request, giwaxs=replace(request.giwaxs, chi_q_window=(0.98, 1.02)))
     assert inputs(windowed) == inputs(request)
+    # nor a q box, a χ sector or a region of the person's ("Previous results expired" on ticking q box)
+    from src.gimap.features.analyze.domain.models import QBox
+    from src.gimap.features.analyze.domain.regions import CutRegion
+    cut = replace(request, giwaxs=replace(request.giwaxs, box=QBox((0.6, 0.8), (0.6, 0.8)),
+                                          regions=(CutRegion("ring", (0.95, 1.05), (3.0, 8.0), True),)))
+    assert inputs(cut) == inputs(request)
     assert inputs(replace(request, giwaxs=replace(request.giwaxs, chi_q_window=(0.98, 1.02), bins=777))) != \
         inputs(request)

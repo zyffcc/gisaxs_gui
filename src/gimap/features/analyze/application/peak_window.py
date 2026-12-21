@@ -40,10 +40,12 @@ from .models import FrameAnalysis
 from .peak_window_orders import orders_record
 from .peak_window_texture import TEXTURE_COMMENT, texture_change_line, texture_columns, texture_note, texture_of
 from .peak_window_footprint import (
-    ACROSS_LOWER,
     ACROSS_MAX_DEG,
+    ACROSS_SIZE,
+    SLOPE,
+    SLOPE_SHARE,
+    ring_slope,
     FOOTPRINT_NOT_REMOVED,
-    NO_INSTRUMENT,
     across_angle,
     SENSITIVITY,
     TOO_WIDE,
@@ -52,6 +54,7 @@ from .peak_window_footprint import (
     footprint_record,
     peak_size,
 )
+from .peak_window_provenance import cut_line, cut_of, frame_lines, window_source
 from .ports import CurveWriter
 from ....shared.mesophase_text import IN_PLANE, structure_text
 from .standard_curves import read_standard_curve
@@ -120,6 +123,8 @@ class WindowCurve:
     is |q|, or q_y with ``lateral``)."""
     box: Optional[dict] = None
     """The q box a curve is cut from, ``{"q_parallel": (low, high), "qz": (low, high)}`` in Å⁻¹, else ``None``."""
+    cut: Optional[dict] = None
+    """Where a region or sector was cut (``peak_window_provenance.cut_of``: q, χ, both sides folded), else ``None``."""
 
 
 BOX_AXES = {"box_qz": "qz", "box_qpar": "qpar"}
@@ -129,9 +134,10 @@ AXIS_ASCII = {"qz": "qz", "qpar": "qpar"}
 SPACING_IS = ("2π/|{axis}|: the spacing of the reflecting planes measured along {axis}, not their spacing "
               "d = 2π/|q| (q box I(q) gives |q|)")
 L_ALONG = "L (nm): the coherence length 2πK/FWHM along {axis}"
-ACROSS_NOTE = ("the cut runs up to {angle}° from |q| in this window: the instrument's width is measured along |q| and "
-               "the beam footprint broadens peaks along |q|, so neither is removed from it and every L is a lower "
-               "bound (q box I(q) is along |q|)")
+ACROSS_NOTE = ("the cut runs up to {angle}° from |q| in this window: if a peak is the arc of a ring, 2π/|{axis}| is "
+               "not its d but d/cos χ (qz) or d/sin χ (q∥), χ its angle from the surface normal, and its width "
+               "along {axis} is not a crystallite size, so L is not given; q box I(q) gives d and L along |q|")
+ACROSS_SIZE_START = ACROSS_SIZE.split("{")[0]
 BOX_CURVE = "q box: q∥ = {par_low} to {par_high} 1/A, qz = {z_low} to {z_high} 1/A"
 SPLIT_WEIGHT = 0.01
 """The share of the beam in the film the substrate reflects from which a cut along q_z says each peak can be two."""
@@ -157,11 +163,19 @@ REFRACTION_NOTE = ("q is not corrected for refraction in the film: at αi = {ang
                    "(common at this wavelength) can make q_z too large by up to {shift} Å⁻¹, {percent} % of q = {q} Å⁻¹ "
                    "if this peak lies along the surface normal, and d too small by as much. Set the film's αc under "
                    "Mask & corrections ▸ Corrections ▸ Refraction in the film, αc, then Fit again.")
+REFRACTION_NOTE_CHI = ("q is not corrected for refraction in the film: at αi = {angle}° a critical angle up to "
+                       "{critical}° (common at this wavelength) can make q too large by up to {shift} Å⁻¹ at |χ| = "
+                       "{chi}°, the nearest this cut comes to the surface normal, {percent} % of q = {q} Å⁻¹, and d "
+                       "too small by as much. Set the film's αc under Mask & corrections ▸ Corrections ▸ Refraction "
+                       "in the film, αc, then Fit again.")
 REFRACTION_NOTE_QZ = ("qz is not corrected for refraction in the film: at αi = {angle}° a critical angle up to "
                       "{critical}° (common at this wavelength) can make qz too large by up to {shift} Å⁻¹, {percent} % "
                       "of qz = {q} Å⁻¹, and 2π/|qz| too small by as much. Set the film's αc under Mask & corrections ▸ "
                       "Corrections ▸ Refraction in the film, αc, then Fit again.")
 REFRACTED = "q_z corrected for refraction in the film (αc = {critical}°)."
+REFRACTED_BELOW = ("q_z corrected for refraction in the film (αc = {critical}°). αi = {angle}° is below αc: the "
+                   "incident wave is evanescent in the film and reaches only its top nanometres (a few well below αc, "
+                   "tens just below it), so these peaks come from the top of the film, and q_z has no incident term.")
 """What a fit says of refraction (English: ``zh_analyze_runtime`` translates them)."""
 
 
@@ -171,17 +185,36 @@ def refraction_record(curve: "WindowCurve", fit: Optional[WindowFit]) -> dict[st
     if not curve.along_normal:
         return {}
     if curve.critical_angle_deg > 0:
-        return {"corrected": True, "critical_angle_deg": float(curve.critical_angle_deg)}
+        below = math.isfinite(curve.incidence_deg) and 0.0 < curve.incidence_deg < curve.critical_angle_deg
+        return {"corrected": True, "critical_angle_deg": float(curve.critical_angle_deg),
+                **({"incidence_deg": float(curve.incidence_deg), "incidence_below_critical": True} if below else {})}
     if not refraction_matters(curve.wavelength, curve.incidence_deg):
         return {"corrected": False}
     peaks = [] if fit is None or not fit.ok else [peak.center for peak in fit.peaks
                                                     if NOT_SIGNIFICANT not in peak.note and peak.center > 0]
     q = min(peaks) if peaks else (fit.window[0] if fit is not None and fit.window[0] > 0 else None)
     critical = assumed_critical(curve.wavelength)
-    shift = refraction_shift(curve.wavelength, curve.incidence_deg, critical, q)
+    chi = _nearest_chi(curve.cut)
+    if chi is None:
+        shift = refraction_shift(curve.wavelength, curve.incidence_deg, critical, q)
+    else:  # q_z = q cos χ moves by Δq_z, and |q| by Δq_z cos χ (to first order)
+        lean = math.cos(math.radians(chi))
+        at = None if q is None else q * lean
+        shift = refraction_shift(curve.wavelength, curve.incidence_deg, critical, at) * lean
     return {"corrected": False, "incidence_deg": float(curve.incidence_deg), "critical_assumed_deg": critical,
             "max_shift_A_inv": shift, "at_q_A_inv": q, "percent": None if not q else 100.0 * shift / q,
-            **({"along": "qz"} if curve.axis == "qz" else {})}
+            **({"along": "qz"} if curve.axis == "qz" else {}), **({"at_chi_deg": chi} if chi is not None else {})}
+
+
+def _nearest_chi(cut: Optional[dict]) -> Optional[float]:
+    """The |χ| (°) nearest the surface normal of a sector or region of a GIWAXS frame, when the cut does not reach
+    the normal; ``None`` otherwise (the full ring, a transmission frame, a cut through χ = 0)."""
+    chi = (cut or {}).get("chi_deg")
+    if not chi or len(chi) != 2 or cut.get("sector") == "full" or cut.get("chi_convention"):
+        return None
+    low, high = sorted(float(value) for value in chi)
+    nearest = 0.0 if low <= 0.0 <= high else min(abs(low), abs(high))
+    return nearest if nearest >= 0.5 else None  # (a cut from |χ| < 0.5° reaches the normal for this purpose)
 
 
 def split_record(curve: "WindowCurve") -> dict[str, Any]:
@@ -209,13 +242,18 @@ def split_values(record: dict[str, Any]) -> Optional[tuple[str, dict[str, str]]]
 def refraction_values(record: dict[str, Any]) -> Optional[tuple[str, dict[str, str]]]:
     """The template and values of what a fit says of refraction, or ``None``."""
     if record.get("corrected"):
+        if record.get("incidence_below_critical"):
+            return REFRACTED_BELOW, {"critical": f"{record['critical_angle_deg']:.3g}",
+                                     "angle": f"{record['incidence_deg']:g}"}
         return REFRACTED, {"critical": f"{record['critical_angle_deg']:.3g}"}
     if record.get("max_shift_A_inv") is None or not record.get("at_q_A_inv"):
         return None
-    template = REFRACTION_NOTE_QZ if record.get("along") == "qz" else REFRACTION_NOTE
+    template = REFRACTION_NOTE_QZ if record.get("along") == "qz" else (
+        REFRACTION_NOTE_CHI if record.get("at_chi_deg") else REFRACTION_NOTE)
     return template, {"angle": f"{record['incidence_deg']:g}", "critical": f"{record['critical_assumed_deg']:.2g}",
-                             "shift": f"{record['max_shift_A_inv']:.2g}", "percent": f"{record['percent']:.2g}",
-                             "q": f"{record['at_q_A_inv']:.4g}"}
+                      "shift": f"{record['max_shift_A_inv']:.2g}", "percent": f"{record['percent']:.2g}",
+                      "q": f"{record['at_q_A_inv']:.4g}", **({"chi": f"{record['at_chi_deg']:.0f}"}
+                                                             if record.get("at_chi_deg") else {})}
 
 
 def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
@@ -224,8 +262,7 @@ def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
     reduction = None if analysis is None else analysis.reduction
     if reduction is None:
         return []
-    source = Path(str(analysis.path)).name + (
-        f", frame {analysis.frame_index + 1} of {analysis.frame_count}" if analysis.frame_count > 1 else "")
+    source = window_source(analysis)
     geometry = analysis.geometry
     known = {} if geometry is None else {
         "wavelength": float(geometry.wavelength_angstrom), "distance_mm": 1000.0 * float(geometry.distance_m),
@@ -259,7 +296,7 @@ def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
                                   along_normal=normal, sector=sector,
                                   background_subtracted=bool(getattr(analysis, "corrections", None) and
                                                              analysis.corrections.background_path),
-                                  axis=axis, box=box))
+                                  axis=axis, box=box, cut=None if box else cut_of(region)))
     return curves
 
 
@@ -507,6 +544,11 @@ class WindowResult:
     the footprint nor the instrument's width was removed; else ``None``."""
     split: dict = field(default_factory=dict)
     """``split_record``: on a cut along q_z, how much the substrate reflects and how far the second peak lies."""
+    cut: Optional[dict] = None
+    """``WindowCurve.cut``."""
+    slope: dict = field(default_factory=dict)
+    """On a cut along q_z or q∥: the largest spread of a ring across the box (``ring_slope``) of the peaks it makes
+    ``SLOPE``, in Å⁻¹ and as a share of their FWHM; empty when it makes none."""
 
     @property
     def in_plane(self) -> bool:
@@ -516,7 +558,8 @@ class WindowResult:
     @property
     def across_note(self) -> str:
         """``ACROSS_NOTE`` in English (empty: the cut is along |q|, or near it)."""
-        return "" if self.across_deg is None else ACROSS_NOTE.format(angle=f"{self.across_deg:.0f}")
+        return "" if self.across_deg is None else ACROSS_NOTE.format(angle=f"{self.across_deg:.0f}",
+                                                                      axis=AXIS_NAMES.get(self.axis, "q"))
 
     @property
     def split_note(self) -> str:
@@ -579,6 +622,12 @@ class WindowResult:
             "peaks": [vars(row) for row in self.rows],
             "areas": "integrated intensity of the unit-area shape; area_window: the part inside the window",
         }
+        if self.cut:
+            record["cut"] = self.cut
+        if self.grazing:
+            record["grazing"] = True
+        if self.slope:
+            record["ring_slope"] = self.slope
         if self.footprint:
             record["footprint"] = self.footprint
         if self.refraction:
@@ -594,6 +643,8 @@ class WindowResult:
             record["axis"] = name
             record["spacing_is"] = SPACING_IS.format(axis=name)
             record["size_along"] = f"coherence length 2πK/FWHM along {name}"
+            record["peak_keys"] = (f"in peaks, q is the peak's {name} (1/A, signed), d is 2π/|{name}| (A) and size_nm "
+                                   f"the coherence length along {name}")
         if self.box:
             record["q_box_A^-1"] = {key: list(value) for key, value in self.box.items()}
         if self.across_deg is not None:
@@ -617,6 +668,37 @@ class WindowResult:
         if self.texture is not None:
             record["sectors"] = self.texture.record()
         return record
+
+
+def _across_row(row: PeakRow) -> PeakRow:
+    """A peak of a cut across |q|: no L (``ACROSS_SIZE`` keeps 2πK/FWHM in the note, for a spot)."""
+    if row.size_nm is None:
+        return row
+    return replace(row, size_nm=None, size_err_nm=None, size_lower_bound=False, size_range_nm=None,
+                   size_note=ACROSS_SIZE.format(value=f"{row.size_nm:.3g}"))
+
+
+def _sloped_row(row: PeakRow, curve: WindowCurve) -> PeakRow:
+    """A peak of a cut along q_z or q∥ whose L the slope of a ring across the box makes too small (``SLOPE``)."""
+    spread = ring_slope(curve, abs(row.q)) if row.q is not None else None
+    if row.size_nm is None or spread is None or not (row.fwhm and row.fwhm > 0) or spread < SLOPE_SHARE * row.fwhm:
+        return row
+    note = SLOPE.format(spread=f"{spread:.2g}", axis=AXIS_NAMES[curve.axis], percent=f"{100 * spread / row.fwhm:.0f}",
+                        other=AXIS_NAMES["qpar" if curve.axis == "qz" else "qz"])
+    return replace(row, size_lower_bound=True, size_note="; ".join(part for part in (row.size_note, note) if part))
+
+
+def _slope_record(rows, curve: WindowCurve) -> dict:
+    """``WindowResult.slope`` of the rows ``_sloped_row`` gave a ``SLOPE`` note."""
+    start = SLOPE.split("{")[0]
+    spreads = [(ring_slope(curve, abs(row.q)), row.fwhm) for row in rows
+               if row.q is not None and start in row.size_note]
+    spreads = [(spread, fwhm) for spread, fwhm in spreads if spread is not None and fwhm]
+    if not spreads:
+        return {}
+    return {"largest_A^-1": max(spread for spread, _ in spreads),
+            "largest_share_of_fwhm": max(spread / fwhm for spread, fwhm in spreads),
+            "meaning": "how far the arc of a ring through the peak moves along the cut across the box"}
 
 
 def _rows(fit: WindowFit, setup: WindowSetup, step: float, convolved: str = "",
@@ -693,14 +775,17 @@ def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Option
     step = float(np.median(np.diff(fit.x))) if fit.x.size > 1 else math.nan
     sizing = setup if across is None else replace(setup, instrument_fwhm=0.0, instrument_from=None)
     rows = _rows(fit, sizing, step, convolved, variants, curve.axis) if fit.ok else ()
-    if across is not None:  # (no width along |q| is removed from a cut across it: not "not given")
-        rows = tuple(replace(row, size_note=row.size_note.replace(NO_INSTRUMENT, ACROSS_LOWER)) for row in rows)
+    if across is not None:  # the width of an arc across |q| is no size: L only in the note, for a spot
+        rows = tuple(_across_row(row) for row in rows)
+    elif curve.axis:
+        rows = tuple(_sloped_row(row, curve) for row in rows)
     return WindowResult(setup, fit, rows, f"{curve.source}, {curve.title}", footprint_record(curve, setup, why),
                         lateral=bool(curve.lateral), grazing=bool(curve.grazing), convolved=convolved,
                         refraction=refraction_record(curve, fit),
                         texture=texture_of(fit, sectors) if setup.sectors else None,
                         background_subtracted=bool(curve.background_subtracted), axis=curve.axis, box=curve.box,
-                        across_deg=across, split=split_record(curve))
+                        across_deg=across, split=split_record(curve), cut=curve.cut,
+                        slope=_slope_record(rows, curve))
 
 
 TABLE_COLUMNS = ("peak", "q (1/A)", "q err (1/A)", "d (A)", "d err (A)", "FWHM (1/A)", "FWHM err (1/A)", "area",
@@ -772,6 +857,8 @@ def table_rows(result: WindowResult) -> list[list[Any]]:
 
 
 STATISTICAL = "± are statistical only: the calibration (distance, λ) moves every q and d alike"
+BOUND_ERROR = ("L err of a lower bound: the statistical error of the bound itself, not a range the size lies in "
+               "(the size can be any length above L)")
 """What the errors of a window fit include, and what they leave out."""
 SCATTERED_CHI2 = 10.0
 """χ²ᵣ above which the scatter about the fit, not the σ of the points, makes the errors (``SCATTERED``)."""
@@ -798,6 +885,7 @@ def table_comments(result: WindowResult) -> list[str]:
     lines = [
         "GIMaP Analyze: peaks fitted in a q window", f"software: {SOFTWARE}", f"source: {result.source}",
         *([_box_line(result.box)] if result.box else []),
+        *([cut_line(result.cut)] if result.cut and cut_line(result.cut) else []),
         f"window: {axis} = {setup.window[0]:.6g} to {setup.window[1]:.6g} 1/A ({fit.points} points)",
         f"model: {SHAPE_WORDS.get(setup.profile, setup.profile)} peaks + halo: {HALO_WORDS[setup.halo]} + straight "
         + ("background; weighted least squares, errors scaled by sqrt(chi2_red) when it is above 1" if fit.weighted
@@ -806,12 +894,17 @@ def table_comments(result: WindowResult) -> list[str]:
         f"chi2_red: {fit.chi2_red:.4g}",
         STATISTICAL,
         RELATIVE_AREA,
+        AREA_UNITS.format(x=axis),
         _scherrer_line(setup, result),
     ]
     if fit.weighted and chi2_note(fit.chi2_red):
         lines.append(chi2_note(fit.chi2_red))
+    if any(row.size_nm is not None and row.size_lower_bound for row in result.rows):
+        lines.append(BOUND_ERROR)
     if result.axis:
-        lines += [SPACING_IS.format(axis=AXIS_NAMES[result.axis]), L_ALONG.format(axis=AXIS_NAMES[result.axis])]
+        lines.append(SPACING_IS.format(axis=AXIS_NAMES[result.axis]))
+        if result.across_deg is None:  # (across |q| no L is given: ACROSS_NOTE says so)
+            lines.append(L_ALONG.format(axis=AXIS_NAMES[result.axis]))
     if result.refraction_note:
         lines.append(result.refraction_note)
     elif result.refraction:
@@ -838,12 +931,20 @@ def table_comments(result: WindowResult) -> list[str]:
     return lines + reflection_comments(result.reflections)
 
 
-def write_window_table(writer: CurveWriter, result: WindowResult, path: Path) -> Path:
-    """The table of the peaks at ``path`` (``#`` lines: source, window, model, Xc) and ``<name>.json`` beside it."""
+def write_window_table(writer: CurveWriter, result: WindowResult, path: Path,
+                       frame: Optional[dict] = None) -> Path:
+    """The table of the peaks at ``path`` (``#`` lines: source, window, model, Xc) and ``<name>.json`` beside it;
+    with the ``frame``'s record (``peak_window_provenance.window_frame_record``) also its inputs with their SHA-256,
+    its geometry and corrections, as every curve export has them."""
     path = Path(path)
-    comments = [*table_comments(result), f"record with the settings: {path.with_suffix('.json').name}"]
+    said = table_comments(result)
+    comments = [*said[:3], *frame_lines(frame), *said[3:],
+                f"record with the settings: {path.with_suffix('.json').name}"]
     written = writer.write_table(path, comments, table_columns(result), table_rows(result))
-    writer.write_record(path.with_suffix(".json"), result.record())
+    record = result.record()
+    if frame:
+        record["frame_record"] = frame
+    writer.write_record(path.with_suffix(".json"), record)
     return written
 
 
@@ -906,7 +1007,7 @@ def window_row(label: str, setup: WindowSetup, result: Optional[WindowResult], r
         if peak is not None and peak.note:
             notes.append(f"peak {number}: {peak.note}")
         said = "; ".join(part for part in (peak.size_note.split("; ") if peak is not None else ())
-                         if part and part != ACROSS_LOWER)  # (the cut across |q|: said once, below)
+                         if part and not part.startswith(ACROSS_SIZE_START))  # (across |q|: said once, below)
         if peak is not None and setup.footprint.given and said:
             notes.append(f"peak {number} L: {said}")
     if ok and result.footprint_note and not result.across_note:
@@ -975,6 +1076,8 @@ def _instrument_source(setup: WindowSetup) -> str:
 
 AXIS_BATCH = ("this curve is a cut of a q box along {axis}: the columns q, d and L of each peak are its {axis}, "
               "2π/|{axis}| and its coherence length along {axis}")
+AREA_UNITS = ("area: the integral of a peak over {x}, in the curve's intensity times 1/A; height: its maximum, in the "
+              "curve's intensity (as reduced, after the corrections of Mask & corrections)")
 AREA_COMMENT = ("area: the integral of a peak over q (halo area in window: of the halo inside the window), in the "
                 "curve's intensity times 1/A (the intensity as the README's Units say)")
 
@@ -995,7 +1098,7 @@ def window_comments(setup: WindowSetup, start: str, frames: Sequence[dict] = ())
     across = next((frame["across"] for frame in frames if frame.get("across") is not None), None)
     if across is not None:  # (the box is the same in every frame, and so is the window)
         lines[2] = (f"L (nm): Scherrer: L = 2 pi K / FWHM, K = {setup.shape_factor:g}; "
-                    + ACROSS_NOTE.format(angle=f"{across:.0f}"))
+                    + ACROSS_NOTE.format(angle=f"{across:.0f}", axis=AXIS_NAMES.get(axis, "q")))
     if axis:
         lines.append(AXIS_BATCH.format(axis=AXIS_NAMES[axis]) + "; " + SPACING_IS.format(axis=AXIS_NAMES[axis]))
     if any(setup.labels):

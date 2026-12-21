@@ -997,7 +997,8 @@ when |ψ| reaches three standard errors. The analysis JSON records ψ and the es
 writes them as GIMaP comments beside the standard pyFAI detector geometry. On the command line,
 `--sample-roll-deg 0` reduces with zero roll. If you know independently that the fibre axis is the
 surface normal, `--assume-fibre-normal` lets the ring symmetry give ψ; the report records this
-assumption.
+assumption. When the rings lean but the horizon does not, the line under **Measure from frame** says so and applies no
+roll: if the fibre axis is the surface normal, type the **Ring symmetry** angle as **Sample roll ψ**.
 
 **Incidence angle from the frame.** The same **Measure from frame** button measures αi on the selected
 exposure or frame sum. Check the calibrated direct-beam position first. The panel lists the features
@@ -2230,7 +2231,9 @@ prominent ring. A q typed for the ring takes effect as it is typed; a ring not f
 
 **More cut settings** (folded): **Radial bins** (auto by default), the **I(q) axis** (q or 2θ),
 and a **q box** (a q∥ × qz rectangle, values in Å⁻¹, draggable on the q map), which gives I(qz)
-and I(q∥). The lower plot's drop-down chooses **I(χ) of the regions**, **q box: I(qz)** or
+and I(q∥). The line under its edges gives the centre's |q| and χ (from the surface normal) and how far Box I(qz)
+and Box I(q∥) run from |q|: beyond 15° the width of a ring's arc along the cut is no crystallite size (section 5.4).
+The lower plot's drop-down chooses **I(χ) of the regions**, **q box: I(qz)** or
 **q box: I(q∥)**.
 
 ### 5.4 Curves and results
@@ -2325,12 +2328,13 @@ semicrystalline polymer, a perovskite or another film with a broad amorphous hum
 1. Choose the **Curve** and the window (**Window from** … **to**, in Å⁻¹, or drag the shaded band on the plot); a
    window typed fills the plot, with a tenth of it either side.
    **Find Peaks** puts a starting peak on every maximum that stands clearly above the curve's lower envelope; click
-   the plot to add a peak, drag its line to move it. A maximum as broad as an amorphous halo is the top of one: with
+   the plot to add a peak, or type its position in **At** and press **Add Peak** (or Enter); drag its line to move it. A maximum as broad as an amorphous halo is the top of one: with
    **Amorphous halo** set to **None** the dialog says so (choose **Broad Gaussian** and Find Peaks again); with a halo
    it gets no starting peak, the halo fits it. **Remove Peak** removes the peak selected in the table (none
    selected: the one added last), as does a right-click on its line. Find Peaks again (in another
    window, say) keeps the peaks you added; **Clear** removes them too. Closed and opened again, the dialog comes back
-   with its curve, window and peaks.
+   with its curve, window and peaks. Another **Curve** keeps the window when at least half of it lies on that curve;
+   otherwise the window spans the whole new curve, its peaks are found again, and the dialog says so.
 2. Choose the **Peak shape** (Pseudo-Voigt with one η for all peaks, Gaussian or Lorentzian) and the **Halo**:
    **None**; **Broad Gaussian**, no narrower than **At least** (0.25 Å⁻¹ by default) and 3 × the widest peak; or
    **Measured amorphous curve**, scaled but not shifted: **From a File…** (an I(q) table of the amorphous state) or
@@ -2391,11 +2395,17 @@ along qz and not their d (fit q box I(q) for d), and **L along qz (nm)**; a peak
 curve of a box offers a halo (a box holds only part of the rings), and on Box I(qz) and Box I(q∥) the phases' rings are
 neither drawn nor assigned. The footprint broadens peaks along |q|, and **Instrument FWHM** is measured along |q|: on
 Box I(qz) and Box I(q∥) they are removed only when the cut runs within 15° of |q| in the whole window (up the specular
-rod, for example); otherwise every L is a lower bound, the line under the table gives the angle, and the widths are not
-analysed as orders. Refraction is said on Box I(qz), on
+rod, for example). Otherwise the line under the table gives the angle and the **L** column shows —: across |q| the
+width of the arc of a ring is not a crystallite size (the tooltip keeps 2πK/FWHM, a coherence length only if the peak
+is a spot), and 2π/|qz| of an arc at χ from the surface normal is d/cos χ (d/sin χ on Box I(q∥)), not a lattice
+spacing; fit **q box I(q)** for d and L. Such widths are not analysed as orders. Within 15°, a ring that slopes across
+a wide box still widens its peak along the cut: when it spreads the peak over 20 % of its FWHM or more, L is shown as
+a lower bound and its tooltip says by how much; narrow the box across the cut (in q∥ for Box I(qz)). Refraction is said on Box I(qz), on
 q box I(q) unless the box lies near the sample plane, and never on Box I(q∥). On Box I(qz) at a small αi the line also
 says how much of the beam the substrate reflects: each reflection can then give a second peak up to 2 k_z,i higher in
-qz, which the fit does not tell from another reflection.
+qz, which the fit does not tell from another reflection. With the film's **αc** set (Mask & corrections ▸
+Corrections) and αi below it, the line says that the beam reaches only the top nanometres of the film: the peaks come
+from its top.
 
 While the **Phases** window shows phases (section 5.9), their rings inside the window are dotted lines in each
 phase's colour, the strongest labelled with their (hkl) (fewer where labels would crowd; after **Fit** the reflections
@@ -2483,7 +2493,10 @@ the in-plane strain ε∥ = (d∥ − d₀)/d₀, which needs the unstrained d�
 of planes. The absolute d⊥ and d∥ carry the error of the distance and the wavelength; the difference does not. The
 method is in [Physics and Methods 7.15](Physics_Manual.md#715-d-of-one-peak-along-its-ring-sin²ψ).
 
-**Save Table…** writes the peaks as CSV with a JSON record beside it (the window, the model, the source).
+**Save Table…** writes the peaks as CSV, `<stem>_<curve>_peaks.csv` by default, with a JSON record beside it: the
+source, where the curve was cut (the χ and q range, folded onto |χ| or one side of the surface normal), the input
+files with their SHA-256, the geometry and corrections, the window and the model. The table's `#` lines carry the
+same, so the table says which calibration and αi its q, d and L rest on without the JSON.
 **Copy Methods Text** copies two paragraphs for a paper's Methods in the program's language: how the curve was made
 (as Analyze's **Copy Methods Text**, section 5.8) and how its peaks were fitted, with the halo, Xc and how the sizes
 were made (and whether they are lower bounds); the toast's **Show** opens them.
@@ -2648,7 +2661,7 @@ peak table say how many candidates there were and how many of the 12 gave a peak
 reject one); the peak table, the rings and the series hints come from these 12. **Fit the 24 Most Prominent** under
 the line runs the analysis again on the frame with twice the cap (at most 60), which the next runs keep; the command
 line's `--max-peaks N` does the same. The saved report gives q, d and the FWHM of each peak with their ±; its size column has the Scherrer
-size only for the rings analysed (the reliable peaks with the largest areas) and *—* for the others, as a note under
+size only for the rings analysed (the peaks with the largest areas, without spikes, halos, weak peaks, failed fits or peaks at the edge; a poor fit can be one) and *—* for the others, as a note under
 the table says (**Fit Peaks in a Window** gives L for any peak). When a fit's reduced χ² is
 above 1, its ± are multiplied by √χ²_r. A peak whose fit has χ²_r above 10 is marked *poor fit* in the caveat
 column: its shape is not one Gaussian on a line, so read its width and size with care. Neighbouring peaks whose fit
@@ -3716,7 +3729,8 @@ the uncertainties are; and the release of GIMaP with its address. An unknown inc
 what the record holds is written: no file names, folders or instrument-profile names. Add what it cannot know, such
 as the beamline, the calibrant and the sample. The button copies the paragraph in the program's language; its arrow
 offers **Copy in English** and **Copy in Chinese**. **Show** on the message that confirms the copy opens the paragraph
-in a window, to read before pasting it. **Export Curves** writes it as `<stem>_methods.txt`, the
+in a window, to read before pasting it; its **Save As…** writes it as a text file (as for every **Copy Methods Text**
+of a fit or a panel, whose paragraphs are not written by any export). **Export Curves** writes it as `<stem>_methods.txt`, the
 `README.txt` of **Batch Export** carries that of the first frame, and the report of **Run Automatic Analysis** has it
 under *Methods* (in English). The rules are in *Physics and Methods* 14.12.
 
@@ -6781,7 +6795,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Analyze ▸ **Save q-Map Data…**, **View Data as CSV…** (also **Analyze ▸ Figures**) | `<stem>_qmap.csv`, `<stem>_cake.csv` | dialog in `gimap_analysis/` | `#` header lines (source, frame, axes) |
 | Analyze ▸ Series ▸ **Export** (**Map as CSV Table…**, **Map as Figure…**, **Stages as Table…**, **Selected Frame's Curve as Figure…** / **as Table…**, **Shown Frames as q Maps…**, **Trace as Figure…** / **Trace as Table…**, **Map and Trace as Figure…**, **Peak in the Window as Table…**) | `<series>_<curve>[_<halves>]_map.csv`, `…_map.png`, `…_stages.csv`, `…_trace_<value>.csv` and `….png`, `…_map_trace.png`, `…_peaks.csv`, `…_qmaps.png` with `…_qmaps.json`; the frame picked as `<frame>_<curve>[_<halves>].csv` and `.png` (figures also as TIFF, SVG or PDF) | dialog in `gimap_analysis/` | `#` header lines (curve, halves, frames, cut) and a `.json` of the settings next to each table and to the q maps; none for the other figures |
 | Analyze ▸ Series ▸ **Export ▸ Save Results Database…**; Watch ▾ ▸ **Record Every Frame in the Results Database** | `gimap_series.sqlite` (SQLite: every frame's curve as reduced, with its frame, file and time; the skipped files) | dialog in `gimap_analysis/`; while watching, `gimap_analysis/` next to the data | the settings of the map, in the database |
-| Analyze ▸ **Fit Peaks in a Window…** ▸ **Save Table…**; ▸ **d Along the Ring…** ▸ **Save Table…** | `<stem>_peaks.csv`; `<stem>_peak<k>_d_along_ring.csv`; each with a `.json` beside it | dialog in the last export folder, else beside the data | `#` header lines (source, window, model; for d along the ring also the line, the geometry and how far it moves the difference) and the `.json` |
+| Analyze ▸ **Fit Peaks in a Window…** ▸ **Save Table…**; ▸ **d Along the Ring…** ▸ **Save Table…** | `<stem>_<curve>_peaks.csv`; `<stem>_peak<k>_d_along_ring.csv`; each with a `.json` beside it | dialog in the last export folder, else beside the data | `#` header lines (source, the cut, the input files with their SHA-256, the geometry, window, model; for d along the ring also the line, the geometry and how far it moves the difference) and the `.json` |
 | Analyze ▸ Series ▸ **Export ▸ Timeline as Table…** | `<series>_<curve>[_<halves>]_timeline.csv` | dialog in `gimap_analysis/` | `#` header lines and a `.json` (method, reference frame, jumps) |
 | Fitting ▸ In-situ series ▸ **Save ▸ Fits as NXcanSAS…** / **Results Database…** | `series_fits.h5` (points fitted and model of every fitted frame); `gimap_series.sqlite` (every frame's fit) | the folder of the curves; a database found there or up to two folders above | each entry holds the frame's record; the database the fit settings |
 | Analyze ▸ **Send to Fitting** | `<stem>_fit_input.dat` (q in Å⁻¹) and `<stem>_fit_input.json`. **Send Both Cuts to Fitting** also writes the vertical cut as `<stem>_fit_input_qz.dat` and `.json`. | The folder Export writes to (`gimap_analysis/` beside the data unless another was chosen), or the writable folder chosen for this session | JSON reduction record and `#` header lines (source, frame, sum, curve and observation) |
@@ -6903,6 +6917,8 @@ that folder, `Start_GIMaP.bat` keeps Matplotlib's font cache in `%LOCALAPPDATA%\
 
 These are the limitations of version 0.2.0. For the assumptions of each method, see [Physics and Methods, chapter 15](Physics_Manual.md#15-what-gimap-does-not-model).
 
+### 13.1 Calibration, frames and corrections
+
 | Limitation | What to do |
 |---|---|
 | **Signed directions differ between pyFAI versions.** | For reversed detector axes (PONI orientations 1, 2 and 4), check the coordinate convention before comparing signed maps. GIMaP agrees with pyFAI 2026.9.0. The sign of a transverse component can differ from 2025.3.0 even when radial q agrees. See *Physics and Methods* §3.6. |
@@ -6914,15 +6930,25 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 | **Flat-field errors treat the measured flat mean as fixed.** | Supply a uniform exposure in counts or ADU to estimate Poisson noise. Account for shared uncertainty when comparing curves that use the same flat (§5.2). |
 | **GIMaP subtracts dark and background in frame units before normalisation.** | Set **Scale** and **Dark scale** from the exposure or monitor ratio of the sample to each reference (**Auto** beside **Scale** does it for the background in every frame). Enter the sample transmission and thickness (§5.2). |
 | **A frame may give an ambiguous incidence angle.** A single feature (a compact diffraction spot on the specular axis, a spot at the edge of a beamstop shadow) can carry almost all the weight of the frame estimate. | Check the direct-beam calibration and the estimates from the shadow edge, specular spot and Yoneda band (**Review αi**). One feature alone does not replace a reference angle; compare its value with the logbook before **Use frame αi**. If a feature is missing or ambiguous, use a known reference and **Keep entered αi**. |
+
+### 13.2 Analyze
+
+| Limitation | What to do |
+|---|---|
 | **At ψ = 0 the automatic Yoneda search and horizontal cut average detector rows.** | Analyze warns if the horizon varies by more than half a row across the frame. Add a horizontal band in q for a constant exit angle. |
 | **Kinematic q omits film refraction.** | Near the critical angle, q_z can shift by order k·sin αi, and a reflected-beam ring can remain after a transmitted-channel correction. Check the reported q axis, apply the film critical angle if known, and quote geometry uncertainty separately from peak-fit errors. |
 | **Run Automatic Analysis (GIWAXS) fits at most 12 candidate peaks.** | The peak table, sectors, rings and series hints use the most prominent candidates. The line under the peak table gives the total; **Fit the 24 Most Prominent** there fits more, as do `tools/gimap_agent.py auto … --max-peaks N` (§10.7) and `find_peaks` with `max_peaks` from the AI. |
-| **On a q-box cut along qz or q∥ far from \|q\|, Fit Peaks in a Window gives sizes as lower bounds only.** The footprint and **Instrument FWHM** are not removed there (section 5.4). | For the size of a peak with both removed, fit it on **q box I(q)**; quote 2π/\|qz\| or 2π/\|q∥\| as the spacing along that axis, and d from q box I(q). |
+| **On a q-box cut along qz or q∥ more than 15° from \|q\|, Fit Peaks in a Window gives no sizes; nearer \|q\|, a wide box makes them too small.** Across \|q\| the width of the arc of a ring is not a crystallite size; a ring sloping across the box widens its peak (section 5.4). | Fit the peak on **q box I(q)** for d and L; quote 2π/\|qz\| or 2π/\|q∥\| only as the spacing along that axis; narrow the box across the cut until the tooltip no longer says the slope widens it. |
 | **A q-scale error can mimic lattice strain.** | Check the calibrant and sample distance before interpreting strain. Cell errors assume the calibration and chosen indices, so compare the measured ring sequence with those indices and inspect peak residuals (§5.9). |
 | **The film transmission model misses asymmetric ring shadows.** | Measure incidence and roll, compare signed sectors and check the q window on the frame. Use the size and χ of the largest residual to judge whether the fit supports reporting an oriented fraction (§5.9). |
 | **Mirror filling needs a measured partner and leaves the missing wedge empty.** | For the Hermans factor f, check f_iso, the assumptions at both systematic limits and the pole fit (§5.9). A hidden peak stronger than the edge band can put f outside that range. |
 | **Series maps store x and I without σ.** | Read timeline χ² as a distance scaled by each column’s frame-to-frame noise (§5.6). For pointwise σ, use Batch Export ▸ Each frame: its curves, with error bars. |
 | **Quitting during Batch Export skips the batch summary.** | Completed frame files stay. End the batch with **Stop** to write the batch tables, `README.txt` and the JSON record; after a forced exit, export again into a new subfolder. |
+
+### 13.3 Fitting, Predict parameters and Compare
+
+| Limitation | What to do |
+|---|---|
 | **Cancel waits for the current Compare or Fitting read.** | Press Cancel or Stop once. When the read finishes, GIMaP discards the unfinished import or skips the frame fit and keeps completed results (§§6.5, 7.2). |
 | **Curve import cannot identify three headerless columns or read interleaved errors.** | Choose `q I [sigma]` or `q I1 I2 …` in **Import Curves…** (§6.1). Split `q I1 sigma1 I2 sigma2` into one `q I sigma` file per curve. |
 | **A fixed import cannot watch for new files or columns.** | Import again to change the selection, or use folder mode to watch single-curve files (§6.1). |
@@ -6938,22 +6964,36 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 | **Predict results can differ between computers.** Another processor, operating system or NumPy/SciPy build changes the last digits. On a cut with several solutions of nearly the same probability this can change which solution comes first and whether the compositions are compared by evidence or by BIC; rarely, two runs on the same computer differ in that way. | Keep the cut and settings, record the operating system and the Python, NumPy and SciPy versions, and reproduce a result on the same kind of computer. |
 | **Surface reflection affects sphere radii above q₊R ≈ 1.7.** | Without both incidence and exit angles, Predict uses the Born term at the cut’s q_z or the effective interface. Give both angles above this threshold (R ≈ 3 nm at α_i = 0.4°, 12 keV) and use level 4 (four-term DWBA) for a known substrate. [Physics and Methods, section 9.13](Physics_Manual.md#913-predict-parameters) |
 | **Weak reflection leaves the sphere radius ambiguous.** | With both angles and an unknown substrate, a smaller sphere with a larger \|r\| can give the same two-path fit. Far above the critical angle, compare `refl_amp` in Model with the substrate value and fix it to that value before refining if they differ substantially. |
+| **A joint search is sensitive to the numerical environment, even on the same computer.** Small changes in a calculated intensity can change the search path and the effective degrees of freedom. | Keep the original result. Compare the sizes, residuals and parameter uncertainties of both fits, and the per-column differences in `comparison.json` (§12). |
+
+### 13.4 Tools
+
+| Limitation | What to do |
+|---|---|
 | **XRR exports raw intensities.** | Check the ROI and valid-pixel counts because XRR skips Analyze masks and bad-pixel detection. Apply monitor, footprint, background, resolution and θ-offset corrections to the exported curve as needed (§9.2). |
 | **Format Converter does not read EDF.** | Use **Analyze ▸ Batch Export ▸ Converted detector frames**. |
 | **A TIFF that GIMaP writes holds values that are not whole numbers as 32-bit float** (about 7 significant digits). Whole-number data, a floating-point sum of counts included, are written in an integer type that holds them (uint32 or int32); whole numbers that no 32-bit integer type holds, and values beyond the float32 range, are written as float64, which some programs do not open, and the completion message says so. In Format Converter, **Save as 32-bit float** rounds counts above 16,777,216. | For full double precision, use HDF5 or NumPy; for exact counts in Format Converter, keep the stored data type (§9.1). |
 | **In uint16 TIFF or CBF, missing pixels read back as valid 65535 values.** | In Format Converter, keep the stored data type (the default) or write HDF5 to preserve gaps and bad pixels (§9.1). |
 | **SEM extraction needs a scale for each image.** | Enter the known nm per pixel or calibrate from a scale bar of known length. |
 | **SEM sizes depend on segmentation.** | Check every outline and prefer a model trained on SEM images. The default StarDist weights were trained on cell nuclei. |
+| **Reproduce from Record needs a record with a reproduction recipe** (its `reproduction` block). | For a record without one, export a fresh record from the original inputs and settings (§12). |
+| **Without a supported credential store, saved API keys are plain text.** | Anyone who can read your user data folder can read the keys. On a shared computer, use the provider’s environment variable or **Remove** the saved key after use (§10.1). |
+
+### 13.5 Labs ▸ 2D Prediction
+
+| Limitation | What to do |
+|---|---|
 | **2D Prediction: a fit can be wrong without a warning.** In simulated tests 2 of 12 fits on cellulose films with a start close to the truth ended at a wrong state, and 2 of 8 on silicon, all below the 10 % limit (*Physics and Methods* 13.4). | Enter the measured dry film, use frames at several angles, and compare neighbouring states, the residual and other solutions before you use a value. |
 | **2D Prediction on cellulose films needs the dry film as measured.** Without it 200 nm and 70 % are assumed (the page says so); a wrong film makes wrong values without a warning. | Enter the thickness (ellipsometry, X-ray reflectivity) and the cellulose share under **Options**. |
 | **2D Prediction intervals can be too narrow even for a good fit.** The 68 % interval describes uncertainty within the model and can miss the true radius. | Compare with independent size measurements such as SEM and check the residuals at several angles (§11.1). |
 | **2D Prediction comes without a trained network.** | Fits work without one; the first fit of a run searches and takes longer. Networks are trained with `tools/ml2d` and installed under **Options** (§11.1). |
 | **2D Prediction models gold spheres only and has been checked with simulated data only.** Rods, wires and stacked layers are not in the model; the gold amounts are relative while the intensity scale is not calibrated. | Judge a fit by its model error and residual, and compare with SEM where you can (§11.1). |
 | **2D Prediction reads folders of CBF, EDF and TIFF frames, not NeXus/HDF5 series.** | Convert a series with the Format Converter (§9.1). |
-| **Some text keeps its original language after a language switch.** | Run the analysis again or restart GIMaP. |
-| **A joint search is sensitive to the numerical environment, even on the same computer.** Small changes in a calculated intensity can change the search path and the effective degrees of freedom. | Keep the original result. Compare the sizes, residuals and parameter uncertainties of both fits, and the per-column differences in `comparison.json` (§12). |
-| **Reproduce from Record needs a record with a reproduction recipe** (its `reproduction` block). | For a record without one, export a fresh record from the original inputs and settings (§12). |
-| **Without a supported credential store, saved API keys are plain text.** | Anyone who can read your user data folder can read the keys. On a shared computer, use the provider’s environment variable or **Remove** the saved key after use (§10.1). |
+
+### 13.6 Sputter
+
+| Limitation | What to do |
+|---|---|
 | **Sputter ▸ Analyze reads Cu with networks trained for Cu on two polymer films (a homopolymer and a block copolymer)**. | For Cu on another substrate, choose **Polymer** for a polymer film and compare the model image with the measured one before using the values. |
 | **Sputter draws and reports no metal inside a polymer film.** The model has no metal that went into the polymer. For Cu on polymer films two forms were tested — clusters buried below the film, also in the whole-scan fit, and a Cu/polymer composite layer with Cu domains — and the data resolve neither; Ag on polymer films was not tested. Why these measurements cannot tell: the incidence angle (0.4°) is above the critical angles of the metal, the polymer and Si, so the beam goes through the whole film and the image holds no depth selection; clusters smaller than about 1.5 nm and dissolved atoms scatter almost evenly over the measured q_y range; the polymer films have no lateral structure of their own that metal in one of their phases could make stronger; and metal missing against the quartz balance cannot be told from an error of the balance or of the intensity scale. A line under the **Real Space** views and the last section of the report (*What the model does not describe*) say so. | Do not read the missing metal in the picture as no metal: GISAXS here cannot tell. Use a depth-resolved measurement for it: GISAXS at several incidence angles around the critical angles of the polymer and the metal, XRR or neutron reflectivity, or cross-section microscopy (TEM with EDX). |
 | **Sputter can miss the thickness fringes of a continuous film on a polymer** — the horizontal stripes along the exit angle once the film has formed. Refine and Full start the film windows from a dense film with the film-density fluctuation on and keep only the metal amount and the film thickness from decreasing, which matches them on the tested scans; a window whose joint solution does not take that film, and a result of Quick (no joint fit), can miss them and then has part of its fit deviation from them. | Take the film thickness from the fringes themselves (the report's film thickness is read from them); in the film stage read the model's base layer as its closest description, not as a measurement, and compare the model image with the measured one (**Patterns**, a line drawn on the images). |
@@ -6964,6 +7004,12 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 | **Sputter ▸ Analyze runs the analysis package that comes with GIMaP**, which analyses only the pairs of metal and substrate the package has a network for; its values are model values that were not compared with an independent measurement of your sample (section 8.1). The frames it reads are kept, one copy per request that changes the import (rate, geometry, mask, substrate …), in GIMaP's local folder, at most 5 GB together by default: the ones not used for the longest time are removed first. | Judge a solution by its model image beside the measured one, and compare with SEM, AFM or XRR where you can. **Details ▸ Storage** lists the imports, removes them and sets the limit. |
 | **Sputter reads folders of CBF frames only** (chapter 8). | For NeXus series, use Analyze's series map (section 5.6) and Fitting's in-situ series (section 6.5). |
 | **Sputter keeps every result folder** in the user data folder unless you chose another place; nothing removes them, and **File ▸ Save Project** holds the Sputter form and references its result folder. | For long scans choose **More options ▸ Save results in** on a data disk; delete old folders yourself; open a result again with **Open Result…**. |
+
+### 13.7 Everywhere
+
+| Limitation | What to do |
+|---|---|
+| **Some text keeps its original language after a language switch.** | Run the analysis again or restart GIMaP. |
 
 ## 14. Troubleshooting, FAQ, version and contact
 

@@ -302,7 +302,13 @@ class RegionsMixin(GisaxsCutsMixin):
             self.region_chi_center.setRange(*full)
             self.region_chi_half.setMaximum(full[1])
             low, high = row.chi_range
-            if row.both_sides and self._transmission_regions() and not every_chi and (low == 0 or high == 180):
+            typed = getattr(self, "_typed_chi", None)
+            if typed is not None and typed[0] == row.key and np.allclose(typed[3], row.chi_range):
+                # The range just typed: keep the centre and ± as typed, also where the range stops at a limit
+                # (|χ| 5.5 ± 45 is |χ| 0–50.5, not 25.3 ± 25.3); the label below says the range.
+                self.region_chi_center.setValue(typed[1])
+                self.region_chi_half.setValue(typed[2])
+            elif row.both_sides and self._transmission_regions() and not every_chi and (low == 0 or high == 180):
                 # The two mirror intervals meet at the horizontal. Show the real half angle.
                 self.region_chi_center.setValue(0 if low == 0 else 180)
                 self.region_chi_half.setValue(high - low)
@@ -350,9 +356,10 @@ class RegionsMixin(GisaxsCutsMixin):
         if self.region_all_chi_check.isChecked():
             chi_range = full
         else:
-            center, half = self.region_chi_center.value(), self.region_chi_half.value()
-            center = abs(center) if both else center
+            typed_center, half = self.region_chi_center.value(), self.region_chi_half.value()
+            center = abs(typed_center) if both else typed_center
             chi_range = (max(full[0], center - half), min(full[1], center + half))
+            self._typed_chi = (row.key, typed_center, half, chi_range)
         self.region_range_label.setText(_range_text(q_range, chi_range, both))
         if row.index is None:  # the custom sector: its own widgets, so the automation sees the same values
             self._set_sector(chi_range, q_range)

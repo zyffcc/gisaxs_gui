@@ -1,6 +1,7 @@
 """Choose the sample frame before reducing cuts or fitting crystal orientations."""
 
 from src.gimap.shared.geometry.incidence_support import corroborated, leading_feature, supporting_features
+from src.gimap.shared.geometry.sample_roll import FIBRE_TILT
 from src.gimap.shared.numbers import applied_angle, format_number
 
 from .pipeline_geometry import INCIDENCE_ITEM
@@ -69,7 +70,7 @@ def choose_frame_angles(pipeline):
     if policy == "measure":
         measurement = status.get("sample_roll_measurement") or {}
         if measurement.get("method") == "unsupported fibre tilt":
-            why = "The rings show a fibre tilt without an independently resolved surface tilt."
+            why = FIBRE_TILT
         elif measurement.get("method") == "fibre assumption":
             why = "The run assumes that the fibre axis is the surface normal."
         elif measurement.get("significant"):

@@ -119,8 +119,13 @@ METHODS_ZH = {
     "Sectors were averaged in the same way: {items}.": "以同样方式平均的扇区：{items}。",
     "an out-of-plane sector (|χ| = {low}–{high}°)": "面外扇区（|χ| = {low}–{high}°）",
     "an in-plane sector (|χ| = {low}–{high}°)": "面内扇区（|χ| = {low}–{high}°）",
-    "{n} further χ sectors": "另外 {n} 个 χ 扇区",
-    "{n} further χ sector": "另外 {n} 个 χ 扇区",
+    "The pixels of a q box q∥ = {par} Å⁻¹, q_z = {z} Å⁻¹ were averaged in the same way along |q|, q_z and q∥.":
+        "q 框 q∥ = {par} Å⁻¹、q_z = {z} Å⁻¹ 内的像素以同样的方式沿 |q|、q_z 和 q∥ 平均。",
+    "{low} to {high}": "{low} 至 {high}",
+    "a region |χ| = {low}–{high}°": "一个 |χ| = {low}–{high}° 的区域",
+    "a region χ = {chi}°": "一个 χ = {chi}° 的区域",
+    "a region |χ| = {low}–{high}° at q = {q_low}–{q_high} Å⁻¹": "一个 q = {q_low}–{q_high} Å⁻¹、|χ| = {low}–{high}° 的区域",
+    "a region χ = {chi}° at q = {q_low}–{q_high} Å⁻¹": "一个 q = {q_low}–{q_high} Å⁻¹、χ = {chi}° 的区域",
     "A horizontal cut I(q_y) was taken at q_z = {low}–{high} Å⁻¹": "水平切线 I(q_y) 取在 q_z = {low}–{high} Å⁻¹",
     "A horizontal cut I(q_y) was taken through the Yoneda band at q_z = {low}–{high} Å⁻¹":
         "水平切线 I(q_y) 穿过 Yoneda 带，取在 q_z = {low}–{high} Å⁻¹",
@@ -165,6 +170,12 @@ METHODS_ZH = {
     "Methods Text": "方法段落",
     "Copied to the clipboard. Export Curves also saves it beside the curves as {name}.":
         "已复制到剪贴板。导出曲线（Export Curves）也会把它保存在曲线旁边，名为 {name}。",
+    "Copied to the clipboard; Save As… writes it as a text file.": "已复制到剪贴板；“另存为…”可把它写成文本文件。",
+    "Save As…": "另存为…",
+    "Save the Methods text": "保存方法段落",
+    "Text files (*.txt)": "文本文件 (*.txt)",
+    "Saved as {name}.": "已保存为 {name}。",
+    "Could not save {name}: {error}": "无法保存 {name}：{error}",
     # Fitting ▸ Results ▸ Copy Methods Text (``features/fitting/application/fit_methods.py``)
     "The curve ({points} points, |q| = {low}–{high} nm⁻¹) was fitted with {software} ({url}).":
         "曲线（{points} 个点，|q| = {low}–{high} nm⁻¹）用 {software}（{url}）拟合。",
@@ -293,6 +304,10 @@ METHODS_ZH = {
     "{name} not determined (its χ² profile stays within Δχ² = 1 over {low}–{high}{unit})":
         "{name} 未确定（其 χ² 剖面在 {low}–{high}{unit} 内都不超过 Δχ² = 1）",
     # Fit Peaks in a Window ▸ Copy Methods Text (``features/analyze/application/window_methods.py``)
+    "The curve averages |χ| = {low}–{high}° on both sides of the surface normal (χ = 0° along the normal).":
+        "该曲线平均了表面法线两侧 |χ| = {low}–{high}° 的范围（χ = 0° 沿法线）。",
+    "The curve averages χ = {chi}° on one side of the surface normal (χ = 0° along the normal).":
+        "该曲线只平均了表面法线一侧 χ = {chi}° 的范围（χ = 0° 沿法线）。",
     "The peaks in q = {low}–{high} Å⁻¹ of the curve {curve} were fitted by {method} with {profiles} on a "
     "straight-line background.":
         "曲线 {curve} 在 q = {low}–{high} Å⁻¹ 内的峰用{profiles}加直线背景，以{method}拟合。",
@@ -523,14 +538,23 @@ METHODS_ZH = {
     "Copy a Methods paragraph: how the frame was reduced, how the window was fitted and how d was measured "
     "along the ring":
         "复制方法段落：这一帧的数据处理、窗口的拟合和沿环测量 d 的方法",
-    'The peaks in {axis} = {low}–{high} Å⁻¹ of a cut along {axis} through the q box q∥ = {par_low}–{par_high} Å⁻¹, q_z = {z_low}–{z_high} Å⁻¹ were fitted by {method} with {profiles} on a straight-line background; 2π/|{axis}| is the spacing of the reflecting planes measured along {axis}.':
-        '沿 {axis} 穿过 q 框 q∥ = {par_low}–{par_high} Å⁻¹、q_z = {z_low}–{z_high} Å⁻¹ 的切线在 {axis} = {low}–{high} Å⁻¹ 内的峰用{profiles}加直线背景，以{method}拟合；2π/|{axis}| 是沿 {axis} 量得的反射晶面间距。',
+    "The peaks in {axis} = {window} Å⁻¹ of a cut along {axis} through the q box q∥ = {par} Å⁻¹, q_z = {z} Å⁻¹ were "
+    "fitted by {method} with {profiles} on a straight-line background; 2π/|{axis}| is the spacing of the reflecting "
+    "planes measured along {axis}.":
+        '沿 {axis} 穿过 q 框 q∥ = {par} Å⁻¹、q_z = {z} Å⁻¹ 的切线在 {axis} = {window} Å⁻¹ 内的峰用{profiles}加直线背景，以{method}拟合；2π/|{axis}| 是沿 {axis} 量得的反射晶面间距。',
     'Coherence lengths along {axis} were estimated as L = 2πK/β, K = {k}, from the FWHM along {axis} after subtracting an instrumental FWHM of {instrument} Å⁻¹ in quadrature.':
         '沿 {axis} 的相干长度按 L = 2πK/β（K = {k}）估算，β 为沿 {axis} 的半高宽按平方差扣除 {instrument} Å⁻¹ 的仪器半高宽后的值。',
-    'Coherence lengths along {axis} were estimated as L = 2πK/FWHM, K = {k}, without subtracting an instrumental width, so they are lower bounds.':
-        '沿 {axis} 的相干长度按 L = 2πK/FWHM（K = {k}）估算，没有扣除仪器展宽，所以是下限。',
-    'Coherence lengths along {axis} were estimated as L = 2πK/FWHM, K = {k}; the cut runs up to {angle}° from |q|, and neither the instrumental width (measured along |q|) nor the beam-footprint broadening (along |q|) was removed, so the lengths are lower bounds.':
-        '沿 {axis} 的相干长度按 L = 2πK/FWHM（K = {k}）估算；切线与 |q| 最多相差 {angle}°，仪器展宽（沿 |q| 测得）和光束足迹的展宽（沿 |q|）都没有扣除，所以相干长度是下限。',
+    "Coherence lengths along {axis} were estimated as L = 2πK/FWHM, K = {k}, without subtracting an instrumental "
+    "width or the broadening by the beam footprint, so they are lower bounds.":
+        "沿 {axis} 的相干长度按 L = 2πK/FWHM（K = {k}）估算，没有扣除仪器展宽和光束足迹造成的展宽，所以是下限。",
+    "No coherence lengths are given along {axis}: the cut runs up to {angle}° from |q|, across which the width of the "
+    "arc of a ring is not a crystallite size.":
+        "沿 {axis} 不给出相干长度：切线与 |q| 最多相差 {angle}°，横穿 |q| 时衍射环一段弧的宽度不是晶粒尺寸。",
+    "The broadening by the beam footprint on the sample at grazing incidence was not removed, so the sizes are lower "
+    "bounds.": "掠入射时样品上光束足迹造成的展宽没有扣除，所以尺寸是下限。",
+    "Where a peak is the arc of a ring, its slope across the box widens it along {axis} by up to {percent} % of its "
+    "FWHM, so these lengths are lower bounds.":
+        "如果峰是衍射环的一段弧，环在框内的倾斜会使它沿 {axis} 再展宽最多为其 FWHM 的 {percent} %，所以这些长度是下限。",
     'At this incidence angle the substrate reflects about {weight} % of the beam in the film, so each reflection can also appear up to 2k_z,i = {shift} Å⁻¹ higher in q_z.':
         '在这个入射角下衬底反射薄膜中约 {weight} % 的光束，所以每个反射还可能出现在 q_z 高出最多 2k_z,i = {shift} Å⁻¹ 处。',
 }

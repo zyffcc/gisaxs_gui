@@ -13,6 +13,7 @@ from src.gimap.shared.geometry.header_check import (
 from ..application import conflicting_energies, energy_from_notes, incidence_from_notes
 from ..application.peak_export import reported_incidence
 from .guided_angle import AngleReview, features_text, kept_line
+from .guided_expiry import changed_parts
 from .guided_frames import frame_key
 from .guided_questions import answer_text, calibration_filters
 from .guided_text import label
@@ -70,6 +71,27 @@ def _location(path):
     if len(folder) > 20:
         folder = folder[:8] + "…" + folder[-9:]
     return f"{folder}/{file}"
+
+
+PERSONS = ("opened_with_frames", "chosen")
+"""Calibration origins (``shared/geometry/calibration_origin``) of the person's own choice: named as such."""
+
+
+def _found_beside(geometry, frame, calibration) -> bool:
+    """A calibration matched by detector, not opened or picked by the person, read from a file in the frame's folder
+    (the label says "Beside frame", whatever the profile it came through)."""
+    return (geometry.get("resolved_by") == "matched" and geometry.get("calibration_origin") not in PERSONS
+            and _beside_frame(frame, calibration))
+
+
+def _beside_frame(frame, calibration) -> bool:
+    """The calibration file lies in the frame's folder (the label then says so, whoever picked it)."""
+    if not frame or not calibration:
+        return False
+    try:
+        return Path(str(calibration)).resolve().parent == Path(str(frame)).resolve().parent
+    except (OSError, ValueError):
+        return False
 
 
 def calibration_hint(report):
@@ -360,7 +382,10 @@ class GuidedInputsMixin:
             shown = _location(current or filename) or geometry.get("instrument_profile")
             name = (trf(ORIGIN_LABELS.get(geometry.get("calibration_origin"), "Profile · {name}"), name=shown) if shown
                     else tr("Current geometry"))  # no file or profile name to show (never "None")
-            if geometry.get("resolved_by") == "matched" and not (self.report or {}).get("ok"):
+            if _found_beside(geometry, status.get("path"), current or ref.get("path")):
+                # a profile matched by detector, read from the file beside the frame: that file
+                name = trf("Beside frame · {name}", name=_location(current or ref.get("path")))
+            elif geometry.get("resolved_by") == "matched" and not (self.report or {}).get("ok"):
                 name += tr(AUTOMATIC_MATCH)  # which profile, and why it may not be this experiment's
                 if source.partition(" [")[0].endswith(" keV used)") and geometry.get("wavelength_A"):
                     name += trf(" · Previous override λ {value} Å", value=f"{geometry['wavelength_A']:.7g}")
@@ -375,7 +400,11 @@ class GuidedInputsMixin:
         if self.report and self.report.get("ok") and angle_note(self.report) and not self._other_frames():
             angle = applied_inputs(self.report).splitlines()[-1]
         if self.report and self.report.get("ok") and not self._other_frames():
-            name = _saved_profile_summary(self.report.get("geometry") or {}, digest=False) or name
+            ran = self.report.get("geometry") or {}
+            used = (ran.get("poni_reference") or {}).get("path")
+            name = (trf("Beside frame · {name}", name=_location(used))
+                    if _found_beside(ran, status.get("path"), used)
+                    else _saved_profile_summary(ran, digest=False) or name)
         energy = self._answer("energy_kev")
         if energy:
             name += trf(" · Answer {value} keV", value=energy)
@@ -471,14 +500,18 @@ class GuidedInputsMixin:
             self._expire()
         self._refresh_inputs()
 
-    def _expire(self):
+    def _expire(self, changed=()):
         self._reports.pop(self._shown_path, None)
         self._snapshots.pop(self._shown_path, None)
         self._expired = True
         self.report = self.start_report = None
         self.results.hide()
         self.progress_panel.dismiss()
-        self._say(lambda: tr("Previous results expired · Run again"))
+        if changed:
+            self._say(lambda: trf("Previous results expired: {what} changed · Run again",
+                                  what=", ".join(tr(part) for part in changed)))
+        else:
+            self._say(lambda: tr("Previous results expired · Run again"))
         self._sync_actions()
         self.invalidated.emit()
 
@@ -491,6 +524,7 @@ class GuidedInputsMixin:
     def _review_inputs(self):
         if self.report and self.report.get("ok") and self._other_frames() is None:
             previous = self._snapshots.get(frame_key(self.report.get("frame")))
-            if previous is not None and previous != self._snapshot():
-                self._expire()
+            now = self._snapshot()
+            if previous is not None and previous != now:
+                self._expire(changed_parts(previous, now))
         self._refresh_inputs()

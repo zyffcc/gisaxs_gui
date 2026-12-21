@@ -539,7 +539,9 @@ q_y and q_∥ do not change; |q| of (2.10) and χ of (2.13) use the q_z of (2.18
   not confined to |χ| ≥ 70°) say how far refraction can move q_z when 0 < α_i < 2 α_c,max, with α_c,max = 0.25° × λ/Å
   the largest critical angle of common films (organic films 0.10° × λ/Å to lead-halide perovskites): the
   difference of (2.7) and (2.18) at the lowest significant peak taken along the normal,
-  k Σ (sin α − Re√(sin²α − sin²α_c,max)) over the incident and exit angle. With α_c given, Fit Peaks says *q_z
+  k Σ (sin α − Re√(sin²α − sin²α_c,max)) over the incident and exit angle. On a sector or region that does not reach
+  the normal, the nearest |χ| = χ_n of the cut is used instead: the shift of |q| is Δq_z(q cos χ_n) cos χ_n (to first
+  order), and the line names χ_n. With α_c given, Fit Peaks says *q_z
   corrected for refraction in the film (α_c = …)*. Example (a synthetic lamellar film, λ = 1 Å, α_i = 0.15°,
   α_c = 0.12°, d = 15.0 Å along the normal): with α_c the out-of-plane peak gives d = 15.000 Å; without, 14.763 Å
   (1.6 % too small), and the line gives the bound for α_c up to 0.25°: up to 0.017 Å⁻¹, 4.1 % at q = 0.43 Å⁻¹.
@@ -3139,19 +3141,35 @@ On I(q) the fit is as above, with d = 2π/c_k. On I(q_z) and I(q_∥) the abscis
 component (q_∥ signed), and the table gives 2π/|c_k|, the spacing of the reflecting planes measured along the axis
 (d / cos ψ, ψ the angle between q and the axis), not d; none when |c_k| ≤ 3σ(c_k). On the Bragg rod of a crystal
 tilted from the surface normal the peaks lie at q_z = q_z,0 + l c*: the repeat along the normal is 2π/Δq_z between
-consecutive peaks, not 2π/|q_z| of one. τ = 2πK/w_k is the coherence length along the axis. A box holds a part of the rings, so no halo is fitted on any of its curves; on I(q) a peak is
+consecutive peaks, not 2π/|q_z| of one. τ = 2πK/w_k is the coherence length along the axis (within 15° of |q|, below). A box holds a part of the rings, so no halo is fitted on any of its curves; on I(q) a peak is
 matched to the powder reflections of §7.10 by |q| alone, and on I(q_z) and I(q_∥) to none. The footprint broadens a
 peak along |q| and FWHM_instr is measured along |q| (on a calibrant's rings); how either projects onto a cut across
 |q| depends on whether the peak is a spot or the arc of a ring. On I(q_z) and I(q_∥) they are therefore taken into account only when the cut runs within 15° of
 |q| everywhere in the window, θ_max = arctan(largest |other component| of the box / smallest |c| of the window) ≤ 15°
-(cos 15° = 0.966); beyond that neither is removed, every τ is a lower bound, and the result says so. Such a cut has
+(cos 15° = 0.966). Beyond that the width of the arc of a ring along the cut is not a crystallite size, so no τ is
+given: 2πK/w_k stays in the peak's note, a coherence length only if the peak is a spot. For the arc of a ring at χ
+from the surface normal, 2π/|c_k| is then d / cos χ on I(q_z) and d / sin χ on I(q_∥), and the result says so (I(q)
+of the box gives d and τ along |q|). Within 15° a ring still slopes across the box: the ring through c_k at the middle
+of the box's other side, q² = c_k² + m², m = (a + b)/2, with a and b the smallest and largest |other component| in
+the box (a = 0 when the box spans 0), moves along the cut by s = |√(q² − a²) − √(q² − b²)| from one side of the box to
+the other. When s ≥ 0.2 w_k the peak's τ is marked as too small if the peak is the arc of a ring (a lower bound),
+with s, s / w_k and the advice to narrow the box in the other component. Such a cut has
 no orders (Williamson–Hall, paracrystal) and no ordered-structure check: the q of its peaks turn along the cut, so
 they are not n q₁ of one set of planes. Refraction in the
 film moves q_z and not q_∥ (§2.6): the note on refraction is given on I(q_z), on I(q) unless the whole box lies within
 15° of the sample plane (largest |q_z| ≤ sin 15° × smallest |q| of the box), and never on I(q_∥). On I(q_z), when the
 substrate reflects 1 % or more of the beam in the film at αi ((7.40a), silicon or glass, the larger), the result says
 that each reflection can give a second peak up to 2 k_z,i = 2k √(sin²αi − sin²αc) higher in q_z. The table, its
-record and the Methods text give the axis and the box (`axis`, `q_box_A^-1`, `across_q_deg`, `second_peaks`).
+record and the Methods text give the axis and the box (`axis`, `q_box_A^-1`, `across_q_deg`, `second_peaks`,
+`ring_slope`: the largest s and s / w_k of the peaks marked).
+
+**What the curve is.** The table names where its curve was cut (a `cut:` line: the χ range, folded onto |χ| or on one
+side of the surface normal, and the q range of a region or sector; the record's `cut`) and, before the window and the
+model, the frame's inputs with their SHA-256, the frame, the geometry (distance, direct beam, λ, α_i, sample roll,
+detector tilt, α_c) and the intensity corrections, as the `#` lines of every curve export (14.3); the record keeps
+them as `frame_record`. When α_c of the film is set and 0 < α_i < α_c, the result says that the incident wave is
+evanescent in the film (2.6): it reaches only the top nanometres (a few well below α_c, tens just below it), the peaks
+come from the top of the film, and q_z has no incident term.
 
 **The beam footprint.** At grazing incidence the beam lights a length of the sample along its path, and every
 point of it is a source: a scatterer x along the beam moves a ring by Δ(2θ) = x sin 2θ / R on the detector, R the
@@ -7955,8 +7973,8 @@ and pixel size, λ with E = hc/λ, hc = 12.398 keV·Å, the distance, α_i), a d
 more, the frames summed and the exposure, the dark and background frames and the flat field, the pixels left out
 (hot, dead, defective lines, module gaps, a value range, the shadow of the beam stop traced by Find beam stop, a user
 mask) and a mirror fill, the intensity corrections
-(5.1–5.4), refraction (2.6), the reduction (bins and q range of I(q), the χ of the sectors; for GISAXS the q range of
-each cut), the normalisation and its unit (4.12), the error model (14.2) and the release that wrote the record.
+(5.1–5.4), refraction (2.6), the reduction (bins and q range of I(q), the χ of the sectors and the χ and q range of each region,
+named by these ranges and not by their names; the q box; for GISAXS the q range of each cut), the normalisation and its unit (4.12), the error model (14.2) and the release that wrote the record.
 
 - An item the record does not hold gives no sentence; nothing is estimated or assumed in its place. A record with an
   incidence preview says that α_i was not known and q_z is not to be used.
@@ -8006,8 +8024,10 @@ profiles (one η for a pseudo-Voigt) on a straight-line background; the halo (a 
 measured curve scaled, not shifted) with the background kept non-negative, the definition of Xc and what it is not
 corrected for, and the two sectors when they were fitted; how the sizes were made (7.8): K, the instrumental FWHM
 subtracted in quadrature and whether it was measured on a calibrant, or the footprint and instrument convolved into
-the fit, or neither, in which case the sentence says that the sizes are lower bounds; on a cut along q_y the lateral
-coherence length; the phases the peaks were assigned to with the rule of (7.42) (by |q| alone on a χ sector); and the uncertainties
+the fit, or neither, in which case the sentence says that the sizes are lower bounds (at grazing incidence it also says
+that the footprint was not removed); on a cut along q_y the lateral
+coherence length; the χ and q range the curve averages; on a cut of a q box along q_z or q_∥ the box, no coherence
+lengths when the cut runs more than 15° from |q|, and the largest s / w_k when a ring's slope makes them too small; the phases the peaks were assigned to with the rule of (7.42) (by |q| alone on a χ sector); and the uncertainties
 (the covariance scaled by max(1, χ²ᵣ), or by the residual variance for a curve without σ; the calibration not
 included). Xc is called a one-dimensional area ratio not corrected for preferred orientation, structure or
 Debye–Waller factors, with the substrate's share of H said when no bare-substrate frame was subtracted; sizes made

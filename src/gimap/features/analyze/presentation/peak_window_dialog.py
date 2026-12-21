@@ -23,7 +23,7 @@ from src.gimap.app.presentation.components.curve_plot_parts import CURVE_COLORS
 
 from ..application.peak_pixels import saturated_bins
 from ..domain import GIWAXS
-from ..application.peak_window_footprint import ACROSS_LOWER, FOOTPRINT_RANGE, NO_INSTRUMENT
+from ..application.peak_window_footprint import FOOTPRINT_RANGE, NO_INSTRUMENT
 from src.gimap.shared.mesophase_text import IN_PLANE, fill, structure_text
 from ..application.peak_window import (
     ACROSS_NOTE,
@@ -72,8 +72,8 @@ BROAD_FOUND = ("The maximum at q = {values} Å⁻¹ is as broad as an amorphous 
                "Gaussian (or Measured amorphous curve) and Find Peaks again, so that it is fitted as the halo.")
 HALO_ONLY = ("Find Peaks found only the halo, at q = {values} Å⁻¹, and no peak standing 5σ above the curve beside it: "
              "click the plot at a peak to add one.")
-PEAKS_LIST = "{count} starting peaks at q = {values} Å⁻¹"
-ONE_PEAK = "1 starting peak at q = {values} Å⁻¹"
+PEAKS_LIST = "{count} starting peaks at {axis} = {values} Å⁻¹"
+ONE_PEAK = "1 starting peak at {axis} = {values} Å⁻¹"
 XC_VALUE = "Apparent crystallinity Xc = {value} ({meaning})"
 XC_NONE = "Xc not determined: {reason}"
 NO_HALO = "No halo: add one to get the apparent crystallinity."
@@ -116,7 +116,12 @@ NEED_AMORPHOUS = "Choose the amorphous curve first (Amorphous Curve…)."
 SAVED = "Saved {name} and its settings record."
 FOR_BATCH = "Batch Export ▸ Fitting ▸ Peaks in a window now fits these peaks in every frame."
 STALE = "The frame changed: fit again for this frame."
-OUTSIDE = "Click inside the window to add a peak."
+WINDOW_RESET = "The window did not lie on this curve: it now spans the whole curve, with the peaks found on it."
+AREA_TIP = ("The integral of the peak over {axis}, in the curve's intensity × Å⁻¹ (as reduced, after Mask & "
+            "corrections); with several peaks, also in % of the largest in the window")
+NOTE_LINES = 3
+"""A row of the peak table is at most this many lines high: a long note wrapped in a narrow column hid the numbers."""
+OUTSIDE = "Add a peak inside the window: click there, or type a position between its ends."
 PEAK_COLOURS = ("#16a34a", "#9333ea", "#f97316", "#0891b2", "#b45309", "#be185d", "#4d7c0f", "#7c3aed")
 
 
@@ -191,6 +196,8 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self.find_button.clicked.connect(self.find_peaks)
         self.clear_peaks_button.clicked.connect(self.clear_peaks)
         self.remove_peak_button.clicked.connect(self.remove_peak)
+        self.add_peak_button.clicked.connect(self.add_typed_peak)
+        self.add_peak_spin.lineEdit().returnPressed.connect(self.add_typed_peak)
         self.shape_combo.currentIndexChanged.connect(self._setup_changed)
         self.halo_combo.currentIndexChanged.connect(self._halo_changed)
         self.halo_width_spin.valueChanged.connect(self._setup_changed)
@@ -270,6 +277,17 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         good = np.isfinite(curve.q) & np.isfinite(curve.intensity)
         return curve.q[good], curve.intensity[good]
 
+    def _window_on_curve(self) -> bool:
+        """At least half of the window lies on the curve shown (its finite points)."""
+        curve = self._curve()
+        if curve is None:
+            return True
+        q, _ = self._finite(curve)
+        low, high = self._window()
+        if q.size < 2 or not high > low:
+            return False
+        return min(high, float(q.max())) - max(low, float(q.min())) >= 0.5 * (high - low)
+
     def _whole_window(self) -> None:
         curve = self._curve()
         if curve is None:
@@ -284,12 +302,21 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             with QSignalBlocker(spin):
                 spin.setValue(value)
         self.fit_plot.show_window(low, high)
+        self._typed_in_window()
+
+    def _typed_in_window(self) -> None:
+        """Add Peak's box starts in the middle of a window it is not in."""
+        low, high = self._window()
+        if not low <= self.add_peak_spin.value() <= high:
+            with QSignalBlocker(self.add_peak_spin):
+                self.add_peak_spin.setValue(0.5 * (low + high))
 
     def _window(self) -> tuple[float, float]:
         return tuple(sorted((self.low_spin.value(), self.high_spin.value())))
 
     def _window_typed(self, *_):
         self.fit_plot.show_window(*self._window())
+        self._typed_in_window()
         self._setup_changed()
         self._zoom_to_window()
 
@@ -312,6 +339,10 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
     def _curve_changed(self, *_):
         self._clear_result("")
         self._lateral_or_not()
+        if not self._window_on_curve():  # (the full ring's 0.02–4.75 Å⁻¹ kept on a box cut of 0.93–1.06 Å⁻¹)
+            self._whole_window()
+            self._say(WINDOW_RESET)
+            self.find_peaks()  # (says so when it finds none)
         self._say_footprint()
         self._draw()
         self._zoom_to_window()
@@ -342,6 +373,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
                        5: (trf(L_ALONG_HEADER, axis=name), trf(L_ALONG_TIP, axis=name))}
         else:
             headers = {1: ("q (Å⁻¹)", ""), 2: ("d (Å)", ""), 5: ("L (nm)", "")}  # (symbols and units)
+        headers[AREA_COLUMN] = (tr("Area"), trf(AREA_TIP, axis=name))
         for column, (text, tip) in headers.items():
             item = self.peak_table.horizontalHeaderItem(column)
             if item is not None:
@@ -377,6 +409,10 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
     def set_seeds(self, seeds) -> None:
         self._seeds = sorted(float(seed) for seed in seeds)
         self._setup_changed()
+
+    def add_typed_peak(self) -> None:
+        """A starting peak at the position typed in the box beside Add Peak (as a click there on the plot)."""
+        self._clicked(self.add_peak_spin.value(), None)
 
     def _clicked(self, x, _y):
         low, high = self._window()
@@ -548,7 +584,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             if row.size_range_nm is not None and row.size_note.endswith(RANGE_SUFFIX):  # L moves by more than 5 %
                 size += f" ({_rounded(row.size_range_nm[0])}–{_rounded(row.size_range_nm[1])})"
             sizes = [part for part in row.size_note.split("; ") if row.size_nm is None or (
-                part not in (NO_INSTRUMENT, ACROSS_LOWER) and not part.endswith(RANGE_SUFFIX))]
+                part != NO_INSTRUMENT and not part.endswith(RANGE_SUFFIX))]
             parts = [*row.note.split("; "), *sizes]  # (a lower bound without the instrument: said by "≥")
             assigned = reflected[index] if index < len(reflected) else None
             hidden = under_peak_note(under_peak(assigned)) if row.size_nm is not None else ""
@@ -565,7 +601,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
                     item.setFont(font)
                     item.setToolTip(tr(STRONGEST))
                 if column == 5 and (row.size_note or row.size_lower_bound or hidden):
-                    said = [tr(LOWER_BOUND)] if row.size_lower_bound and ACROSS_LOWER not in row.size_note else []
+                    said = [tr(LOWER_BOUND)] if row.size_lower_bound else []
                     item.setToolTip("\n".join(said + [message_text(part) for part in row.size_note.split("; ")
                                                        if part and part != NO_INSTRUMENT] + ([hidden] if hidden else [])))
                 if column == REFLECTION_COLUMN:
@@ -581,7 +617,11 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         if header is not None:
             header.setText(tr("Reflection"))
             header.setToolTip(tr(COLUMN_TIP))
-        self.peak_table.resizeRowsToContents()  # the notes wrap in their column
+        self.peak_table.resizeRowsToContents()  # the notes wrap in their column, at most NOTE_LINES high
+        tallest = NOTE_LINES * self.peak_table.fontMetrics().lineSpacing() + 8  # (the whole note: its tooltip)
+        for number in range(self.peak_table.rowCount()):
+            if self.peak_table.rowHeight(number) > tallest:
+                self.peak_table.setRowHeight(number, tallest)
         if result.lateral or result.box:
             self.crystallinity_label.hide()
         elif fit.halo is None:
@@ -619,7 +659,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             details += "\n" + trf(FOOTPRINT_REMOVED, length=f"{footprint['lit_length_fwhm_mm']:.3g}",
                                    alpha=f"{footprint['incidence_deg']:.3g}")
         elif result.across_deg is not None:  # (said once, for the footprint and the instrument alike)
-            details += "\n" + trf(ACROSS_NOTE, angle=f"{result.across_deg:.0f}")
+            details += "\n" + trf(ACROSS_NOTE, angle=f"{result.across_deg:.0f}", axis=result.axis_name)
         elif result.footprint_note:
             details += "\n" + message_text(result.footprint_note)
         if result.axis:
@@ -767,8 +807,10 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             self.peaks_label.setText(tr(PEAKS_NONE))
         else:
             values = ", ".join(f"{seed:.4f}" for seed in self._seeds)
-            self.peaks_label.setText(trf(ONE_PEAK, values=values) if len(self._seeds) == 1 else
-                                     trf(PEAKS_LIST, count=len(self._seeds), values=values))
+            curve = self._curve()
+            axis = "q" if curve is None else "qy" if curve.lateral else AXIS_NAMES.get(curve.axis, "q")
+            self.peaks_label.setText(trf(ONE_PEAK, values=values, axis=axis) if len(self._seeds) == 1 else
+                                     trf(PEAKS_LIST, count=len(self._seeds), values=values, axis=axis))
 
     def _say(self, template: str, **values) -> None:
         self._feedback = (template, values)
@@ -798,8 +840,10 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             return
         analysis = self._page.view_model.state.analysis
         stem = Path(str(analysis.path)).stem if analysis is not None else "peaks"
+        curve = self._result.setup.curve or "curve"  # (fits of two curves of a frame do not overwrite each other)
         folder = self._page.view_model.last_export_folder() or self._data_folder()
-        path, _ = QFileDialog.getSaveFileName(self, tr("Save the peaks"), str(Path(folder) / f"{stem}_peaks.csv"),
+        path, _ = QFileDialog.getSaveFileName(self, tr("Save the peaks"),
+                                              str(Path(folder) / f"{stem}_{curve}_peaks.csv"),
                                               tr("CSV files (*.csv)"))
         if not path:
             return

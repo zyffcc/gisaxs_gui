@@ -46,6 +46,8 @@ class Listing:
 
 PAIR, SEPARATOR, SENTENCES = "{a} and {b}", "{a}, {b}", "{a} {b}"
 """How a list and the sentences are joined (translated like the templates)."""
+RANGE_TO = "{low} to {high}"
+"""A range with a negative end (“−0.14 to −0.06”, not “−0.14–−0.06”); others are written “0.1–0.2”."""
 
 GIWAXS_WORDS = "Grazing-incidence wide-angle X-ray scattering (GIWAXS)"
 GISAXS_WORDS = "Grazing-incidence small-angle X-ray scattering (GISAXS)"
@@ -126,7 +128,10 @@ TRANSMISSION_REDUCTION = ("The patterns were converted to q = (4π/λ) sin θ (2
 SECTORS = "Sectors were averaged in the same way: {items}."
 OUT_OF_PLANE = "an out-of-plane sector (|χ| = {low}–{high}°)"
 IN_PLANE = "an in-plane sector (|χ| = {low}–{high}°)"
-OTHER_SECTORS, OTHER_SECTOR = "{n} further χ sectors", "{n} further χ sector"
+Q_BOX = "The pixels of a q box q∥ = {par} Å⁻¹, q_z = {z} Å⁻¹ were averaged in the same way along |q|, q_z and q∥."
+REGION_FOLDED, REGION_SIGNED = "a region |χ| = {low}–{high}°", "a region χ = {chi}°"
+REGION_FOLDED_Q = "a region |χ| = {low}–{high}° at q = {q_low}–{q_high} Å⁻¹"
+REGION_SIGNED_Q = "a region χ = {chi}° at q = {q_low}–{q_high} Å⁻¹"
 HORIZONTAL_CUT = "A horizontal cut I(q_y) was taken at q_z = {low}–{high} Å⁻¹"
 HORIZONTAL_YONEDA = "A horizontal cut I(q_y) was taken through the Yoneda band at q_z = {low}–{high} Å⁻¹"
 VERTICAL_CUT = "a vertical cut I(q_z) at q_y = {low}–{high} Å⁻¹"
@@ -375,6 +380,15 @@ def _regions(record: Mapping[str, Any]) -> dict:
     return {str(curve.get("key")): curve.get("region") or {} for curve in record.get("curves") or ()}
 
 
+def value_range(low: float, high: float, digits: int = 4):
+    """``low``–``high`` sorted, to ``digits`` significant digits: a string, or ``RANGE_TO`` when an end is negative
+    (written with the minus sign −)."""
+    low, high = sorted((float(low), float(high)))
+    if low >= 0.0:
+        return f"{_g(low, digits)}–{_g(high, digits)}"
+    return Phrase(RANGE_TO, {"low": _g(low, digits).replace("-", "−"), "high": _g(high, digits).replace("-", "−")})
+
+
 def _span(values: Sequence[Any], digits: int = 3) -> dict:
     low, high = sorted(float(value) for value in values)
     return {"low": _g(low, digits), "high": _g(high, digits)}
@@ -404,12 +418,35 @@ def _reduction(record: Mapping[str, Any]) -> list:
         chi = regions.get(key, {}).get("chi_deg")
         if chi:
             sectors.append(Phrase(template, _span(chi, 3)))
-    others = sum(1 for key in regions if key.startswith("region"))
-    if others:
-        sectors.append(_counted(others, OTHER_SECTORS, OTHER_SECTOR))
+    sectors += _region_items(regions)
     if sectors:
         sentences.append(Phrase(SECTORS, {"items": Listing(tuple(sectors))}))
+    box = next((regions[key] for key in ("box_qz", "box_qpar", "box_q") if key in regions), None) or {}
+    if kind == "giwaxs" and len(box.get("q_parallel") or ()) == 2 and len(box.get("qz") or ()) == 2:
+        sentences.append(Phrase(Q_BOX, {"par": value_range(*box["q_parallel"], digits=3),
+                                        "z": value_range(*box["qz"], digits=3)}))
     return sentences
+
+
+def _region_items(regions: Mapping[str, Mapping[str, Any]]) -> list:
+    """Each region of the cut set-up by its χ (|χ| when both sides are folded) and q, in the order made; never by
+    its name, a label of the person's (each region gives an I(q) and an I(χ), ``<key>_chi``: counted once)."""
+    items = []
+    for key in sorted((key for key in regions if key.startswith("region") and not key.endswith("_chi")),
+                      key=lambda key: (len(key), key)):
+        region = regions[key]
+        chi, q = region.get("chi_deg"), region.get("q")
+        if not chi or len(chi) != 2:
+            continue
+        folded = region.get("both_sides") is not False
+        values = _span(chi, 3) if folded else {"chi": value_range(*chi, digits=3)}  # (−45 to −15°)
+        if q and len(q) == 2:
+            q_span = _span(q, 3)
+            values.update(q_low=q_span["low"], q_high=q_span["high"])
+            items.append(Phrase(REGION_FOLDED_Q if folded else REGION_SIGNED_Q, values))
+        else:
+            items.append(Phrase(REGION_FOLDED if folded else REGION_SIGNED, values))
+    return items
 
 
 def _normalisation(record: Mapping[str, Any]) -> list:
@@ -489,4 +526,4 @@ TEMPLATES = tuple(dict.fromkeys(
      and name not in ("REPOSITORY_URL", "SOFTWARE")] + list(ERRORS.values())))
 """Every template a paragraph can use (each needs its translation)."""
 
-__all__ = ["Listing", "Phrase", "TEMPLATES", "methods_sentences", "methods_text", "render"]
+__all__ = ["Listing", "Phrase", "TEMPLATES", "methods_sentences", "methods_text", "render", "value_range"]

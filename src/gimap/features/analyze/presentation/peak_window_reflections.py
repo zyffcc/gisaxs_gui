@@ -19,10 +19,12 @@ ALSO_WITHIN = "Also within δ: {items}."
 TENTATIVE = "Tentative (?): this phase gives positions only, without extinctions or intensities."
 NONE_WITHIN = "No reflection of the phases shown within δ = {tolerance} Å⁻¹ = max(3σ(q), FWHM/2)."
 NEAREST_NOT_PROOF = "The nearest reflection, not a proof: check the other peaks of the phase."
-UNDER_ONE = ("Another reflection of the phases shown lies under this peak (within FWHM/2): the width may hold both, "
-             "so L may be too small.")
-UNDER_MORE = ("{count} more reflections of the phases shown lie under this peak (within FWHM/2): the width may hold "
-              "them, so L may be too small.")
+UNDER_ONE = ("Another reflection of the phases shown lies under this peak (within FWHM/2): one peak may hold both, "
+             "so its q and d can lie between theirs and L may be too small. Add a starting peak at the other "
+             "reflection (Add Peak), or fit a χ region where one of them dominates.")
+UNDER_MORE = ("{count} more reflections of the phases shown lie under this peak (within FWHM/2): one peak may hold "
+              "them, so its q and d can lie between theirs and L may be too small. Add a starting peak at each "
+              "(Add Peak), or fit a χ region where one of them dominates.")
 COLUMN_TIP = ("The nearest reflection of the phases shown (Phases) within δ = max(3σ(q), FWHM/2), the rule of Run "
               "Automatic Analysis. ?: tentative; (+n): n more reflections within δ.")
 

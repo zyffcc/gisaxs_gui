@@ -51,9 +51,13 @@ ACROSS_MAX_DEG = 15.0
 differ from 1 by under 4 %)."""
 ACROSS_Q = ("the cut runs up to {angle}° from |q| in this window; the footprint broadens peaks along |q| and the "
             "instrument's width is measured along |q|: neither is removed (q box I(q) is along |q|)")
-ACROSS_LOWER = ("a lower bound: the cut runs across |q|, along which the footprint broadens peaks and the instrument's "
-                "width is measured")
-TEMPLATES = (FOOTPRINT_NOT_REMOVED, FOOTPRINT_RANGE, TOO_WIDE, ACROSS_Q)
+ACROSS_SIZE = ("not given: the cut runs across |q| (2πK/FWHM = {value} nm along it is a coherence length only if "
+               "the peak is a spot, not the arc of a ring)")
+SLOPE_SHARE = 0.2
+"""The arc of a ring sloping across a q box by this share of a peak's FWHM or more along the cut: ``SLOPE``."""
+SLOPE = ("too small if the peak is the arc of a ring: its slope across the box spreads it over {spread} Å⁻¹ along "
+         "{axis}, {percent} % of the FWHM (narrow the box in {other})")
+TEMPLATES = (FOOTPRINT_NOT_REMOVED, FOOTPRINT_RANGE, TOO_WIDE, ACROSS_Q, ACROSS_SIZE, SLOPE)
 
 
 def across_angle(curve, window) -> Optional[float]:
@@ -68,6 +72,20 @@ def across_angle(curve, window) -> Optional[float]:
     low, high = sorted(float(value) for value in window)
     nearest = 0.0 if low <= 0.0 <= high else min(abs(low), abs(high))
     return 90.0 if nearest <= 0.0 else math.degrees(math.atan2(reach, nearest))
+
+
+def ring_slope(curve, centre: float) -> Optional[float]:
+    """How far the arc of a ring through a peak at ``centre`` (Å⁻¹ along a q-box cut) moves along the cut across the
+    box: |√(q² − a²) − √(q² − b²)|, with a and b the nearest and farthest the box reaches across the cut and q the
+    ring through the peak at the box's middle (Physics and Methods 7.14); ``None`` off a q-box cut."""
+    axis, box = getattr(curve, "axis", ""), getattr(curve, "box", None)
+    if axis not in ("qz", "qpar") or not box or not math.isfinite(centre):
+        return None
+    low, high = sorted(float(value) for value in (box["q_parallel"] if axis == "qz" else box["qz"]))
+    near = 0.0 if low <= 0.0 <= high else min(abs(low), abs(high))
+    far = max(abs(low), abs(high))
+    radius = centre * centre + (0.5 * (near + far)) ** 2
+    return abs(math.sqrt(max(radius - near * near, 0.0)) - math.sqrt(max(radius - far * far, 0.0)))
 
 
 def footprint_fits(fit: WindowFit, plain: WindowFit) -> bool:
@@ -170,6 +188,7 @@ def peak_size(k: int, fit: WindowFit, setup, step: float, convolved: str,
     return result
 
 
-__all__ = ["ACROSS_LOWER", "ACROSS_MAX_DEG", "ACROSS_Q", "FOOTPRINT_HIDES", "across_angle",
+__all__ = ["ACROSS_MAX_DEG", "ACROSS_Q", "ACROSS_SIZE", "FOOTPRINT_HIDES", "SLOPE", "SLOPE_SHARE", "across_angle",
+           "ring_slope",
            "FOOTPRINT_NOT_REMOVED", "FOOTPRINT_RANGE", "NO_GEOMETRY", "NO_INCIDENCE", "SENSITIVITY",
            "TEMPLATES", "TOO_WIDE", "footprint_fits", "footprint_kernel", "footprint_record", "peak_size"]

@@ -881,6 +881,8 @@ the end of this version before you update.
 
 ### Menus and Help
 
+- **Known limitations** (manual chapter 13) are grouped by workspace: calibration and frames, Analyze, Fitting,
+  Tools, Labs ▸ 2D Prediction, Sputter.
 - **Help ▸ Check for Updates…** updates a source folder from GitHub and starts GIMaP again. A Git clone moves forward to its branch (it stops before changing anything when you edited a file the update changes, or when the branch has commits of its own); a folder from Code ▸ Download ZIP gets only the files that differ, each checked against GitHub's hash, and keeps the files it replaces in `updates/` of the user data folder. The dialog lists what is new first, and waits when the list of Python packages changed. The portable version and a copy installed with pip still open the releases page. GIMaP goes online only when you choose this entry (User Manual 2.4).
 - The menu bar is **File, Edit, View, Analyze, Fitting, Tools, Help** (manual section 3.6):
   - **Edit ▸ Undo / Redo** (`Ctrl+Z`, `Ctrl+Y`) act on the set-up in Analyze or the model in Fitting's Single
@@ -992,9 +994,35 @@ the end of this version before you update.
   or q∥, 2π/|qz| or 2π/|q∥| (the spacing of the planes measured along that axis, not d) and L along the axis, and the
   saved table, its record and the Methods text name the axis and the box. No curve of a box offers a halo; on Box I(qz)
   and Box I(q∥) no powder ring is drawn or assigned; the footprint and the instrument's width are removed only when the
-  cut runs within 15° of |q|, otherwise every L is a lower bound and the angle is said; refraction is said on qz, not
-  on q∥; and on Box I(qz) the line under the table says when the substrate's reflection can give each reflection a
-  second peak 2 k_z,i higher. Before, these cuts were fitted as I(|q|).
+  cut runs within 15° of |q|. Beyond 15° no L is given (the width of the arc of a ring across |q| is not a crystallite
+  size) and the line under the table says that 2π/|qz| of an arc is d/cos χ; within 15°, a peak that a ring's slope
+  across a wide box widens by 20 % of its FWHM or more has its L marked as too small, with the advice to narrow the
+  box. Refraction is said on qz, not on q∥; and on Box I(qz) the line under the table says when the substrate's
+  reflection can give each reflection a second peak 2 k_z,i higher. Before, these cuts were fitted as I(|q|).
+  Physics and Methods 7.14, User Manual 5.4.
+- **The peak table says what its curve is.** Fit Peaks in a Window ▸ Save Table… writes where the curve was cut (the χ
+  and q range, folded onto |χ| or one side of the surface normal), the input files with their SHA-256, the geometry
+  (αi included) and the corrections in its `#` lines and its record, and is named `<stem>_<curve>_peaks.csv` by
+  default. When any L is a lower bound, a line says that its error is the bound's own, not a range the size lies in.
+  The table and the Area column's tooltip give the units of area and height (the curve's intensity × Å⁻¹, and the
+  intensity).
+- **Fit Peaks in a Window: a peak at a typed position, and a window on the curve chosen.** Type a position in **At**
+  and press **Add Peak**. Choosing a curve the window does not lie on sets the window to the whole curve and finds its
+  peaks (the full ring's window kept on a box cut left no points to fit). The starting peaks are named by the curve's
+  axis (qz, q∥), and a window with too few points says to move it onto the curve.
+- **A peak between two reflections is said to be a possible blend.** Its q and d can lie between theirs; the note
+  suggests Add Peak or a χ region to separate them.
+- **The refraction line of a χ sector names its own χ.** On a sector or region that does not reach the surface
+  normal, the possible shift is that of |q| at the nearest |χ| of the cut, not of a peak along the normal.
+- **αi below the film's αc is said.** With αc set and αi below it, Fit Peaks in a Window says the peaks come from the
+  top few nanometres of the film.
+- **A fibre tilt says what to do.** When the rings lean but the horizon does not, the roll line says that no roll was
+  applied and to type the Ring symmetry angle as ψ if the fibre axis is the surface normal. Instrument FWHM's
+  tooltip says where the value comes from (a calibrant frame and Use as Instrument Resolution; a .poni holds none).
+- **The Methods Text window saves its paragraph.** Save As… writes it as a text file. The window of a fit's or a
+  panel's paragraph no longer says that Export Curves saves it too (only the frame's paragraph is exported).
+- **Box edges below zero read as ranges.** Curve titles and Methods text write “q∥ = −0.140 to −0.060 Å⁻¹”, not
+  “-0.140–-0.060”.
 - **No beam-stop note before αi is known (GISAXS, GIWAXS).** The check looks above the sample horizon, which αi places:
   with αi missing (0° used) it took the stop over the direct beam for one that reaches the scattering.
 - **The beam centre of each detector position.** A moved frame opened alone with the beam centre of the frame it was
@@ -1758,6 +1786,15 @@ the end of this version before you update.
 
 ### Automatic analysis and AI
 
+- **"Previous results expired" says what changed, and only when it matters.** The note names the part (the frame, the
+  calibration, αi, the cuts, Mask & corrections …). A q box, a χ sector or a region of your own, and a Measure from
+  Frame that leaves the αi in use unchanged, no longer expire the automatic results, since the run fits the full
+  rings and its own sectors.
+- **A calibration beside the frame is named as such.** A `.poni` found in the frame's folder reads "Beside frame ·
+  name" instead of an automatic match to check. A size cell showing "—" says in its tooltip that the run sizes only
+  the rings it analyses and that Fit Peaks in a Window gives L.
+- **Methods text names each region by its χ and q range.** Two regions read as "4 further χ sectors" before (their
+  I(χ) curves were counted too); a q box gets its own sentence.
 - **An αi the frame cannot resolve; a calibration named in brackets.** When the shadow edge or the specular spot
   gives αi within three of its errors of 0° (at a short distance one pixel spans 0.1° of exit angle), the report and
   the αi question give that value and say it is too coarse, instead of "unresolved". A calibration file named in the

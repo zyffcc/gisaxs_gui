@@ -189,6 +189,14 @@ ANALYZE_RUNTIME_ZH = {
     "Sector I(2θ)": "扇区 I(2θ)",
     "Sector I(χ)": "扇区 I(χ)",
     "Box I(qz)": "框 I(qz)",
+    " to ": " 至 ",
+    "Twice as wide as the standard in-plane and out-of-plane sectors (10° each, under More cut settings): more "
+    "intensity for weak rings, less selective in χ": "宽度是标准面内、面外扇区（各 10°，见“更多切线设置”）的两倍：弱环的强度更高，"
+    "但对 χ 的选择性较低",
+    "Values in Å⁻¹. Centre |q| = {q} Å⁻¹ at χ = {chi}° from the surface normal. Box I(qz) runs up to {z}° from |q|, "
+    "Box I(q∥) up to {par}°: beyond 15°, Fit Peaks in a Window gives no L on it.":
+        "单位为 Å⁻¹。中心 |q| = {q} Å⁻¹，与表面法线成 χ = {chi}°。框 I(qz) 与 |q| 最多相差 {z}°，框 I(q∥) 最多 {par}°："
+        "超过 15° 时，窗口内拟合峰在其上不给出 L。",
     "Box I(q∥)": "框 I(q∥)",
     "No instrument profile for {detector} ({shape}). Calibrate once or enter the geometry to get q curves.":
         "{detector}（{shape}）没有仪器配置。标定一次或输入几何，即可得到 q 曲线。",
@@ -368,8 +376,8 @@ ANALYZE_RUNTIME_ZH = {
     "Half width of the out-of-plane sector around χ = 0°": "χ = 0° 附近面外扇区的半宽",
     "I(q) axis": "I(q) 的横轴",
     "I(q) over a χ range, and I(χ) over its q range": "一段 χ 范围内的 I(q)，以及它的 q 范围内的 I(χ)",
-    "I(qz) and I(q∥) inside a q∥–qz rectangle; drag it on the q map to move it":
-        "q∥–qz 矩形内的 I(qz) 和 I(q∥)；在 q 图上拖动可以移动它",
+    "I(qz) and I(q∥) inside a q∥–qz rectangle: tick it and type its edges below, or drag it on the q map":
+        "q∥–qz 矩形内的 I(qz) 和 I(q∥)：勾选后在下面输入四条边，或在 q 图上拖动它",
     "No map yet": "还没有热图",
     "The map shows the chosen curve of every frame as intensity against frame and q. A Batch Export fills it as it goes.":
         "热图把每一帧所选的曲线显示为强度随帧和 q 的变化。批量导出会边导出边填充它。",
@@ -499,7 +507,19 @@ ANALYZE_RUNTIME_ZH = {
         "q 没有做薄膜内的折射校正：在 αi = {angle}° 时，临界角最大 {critical}°（这一波长下常见的薄膜）可使 q_z 偏大最多 "
         "{shift} Å⁻¹，若此峰沿表面法线，相当于 q = {q} Å⁻¹ 的 {percent} %，d 也偏小同样多。请在 掩膜与校正 › 校正 › "
         "薄膜内的折射，αc 中设置薄膜的 αc，然后重新拟合。",
+    "q is not corrected for refraction in the film: at αi = {angle}° a critical angle up to {critical}° (common at "
+    "this wavelength) can make q too large by up to {shift} Å⁻¹ at |χ| = {chi}°, the nearest this cut comes to the "
+    "surface normal, {percent} % of q = {q} Å⁻¹, and d too small by as much. Set the film's αc under Mask & "
+    "corrections ▸ Corrections ▸ Refraction in the film, αc, then Fit again.":
+        "q 没有做薄膜内的折射校正：在 αi = {angle}° 时，临界角最大 {critical}°（这一波长下常见的薄膜）可使 q 在 |χ| = "
+        "{chi}°（这条切线最接近表面法线处）偏大最多 {shift} Å⁻¹，相当于 q = {q} Å⁻¹ 的 {percent} %，d 也偏小同样多。请在 "
+        "掩膜与校正 › 校正 › 薄膜内的折射，αc 中设置薄膜的 αc，然后重新拟合。",
     "q_z corrected for refraction in the film (αc = {critical}°).": "q_z 已做薄膜内的折射校正（αc = {critical}°）。",
+    "q_z corrected for refraction in the film (αc = {critical}°). αi = {angle}° is below αc: the incident wave is "
+    "evanescent in the film and reaches only its top nanometres (a few well below αc, tens just below it), so these "
+    "peaks come from the top of the film, and q_z has no incident term.":
+        "q_z 已做薄膜内的折射校正（αc = {critical}°）。αi = {angle}° 低于 αc：入射波在膜内是倏逝波，只进入薄膜顶部的"
+        "纳米深度（远低于 αc 时几纳米，略低于 αc 时几十纳米），所以这些峰来自薄膜表层，q_z 中也没有入射一侧的项。",
 }
 
 __all__ = ["ANALYZE_RUNTIME_ZH"]

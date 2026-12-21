@@ -108,6 +108,10 @@ class RegionsView(GisaxsCutsView):
         self.region_add_ring_action = menu.addAction("Ring at the Strongest Peak")
         self.region_add_in_plane_action = menu.addAction("In-plane Band (|χ| 70–90°)")
         self.region_add_out_of_plane_action = menu.addAction("Out-of-plane Band (|χ| 0–20°)")
+        for action in (self.region_add_in_plane_action, self.region_add_out_of_plane_action):
+            action.setToolTip("Twice as wide as the standard in-plane and out-of-plane sectors (10° each, under More "
+                              "cut settings): more intensity for weak rings, less selective in χ")
+        menu.setToolTipsVisible(True)
         self.region_add_whole_action = menu.addAction("Whole Pattern")
         menu.addSeparator()
         self.region_save_action = menu.addAction("Save Cuts…")

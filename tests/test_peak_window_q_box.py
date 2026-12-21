@@ -6,6 +6,7 @@ and on a cut along q_z says when the substrate's reflection can double every pea
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
@@ -25,7 +26,7 @@ from src.gimap.features.analyze.application.peak_window import (
     window_curves,
     window_row,
 )
-from src.gimap.features.analyze.application.peak_window_footprint import ACROSS_LOWER, ACROSS_Q
+from src.gimap.features.analyze.application.peak_window_footprint import ACROSS_Q, ACROSS_SIZE, ring_slope
 from src.gimap.features.analyze.application.window_methods import window_methods_text
 from src.gimap.features.analyze.domain import GIWAXS
 from src.gimap.features.analyze.domain.peak_window import HALO_GAUSSIAN
@@ -70,9 +71,10 @@ def test_window_curves_know_the_axis_and_where_refraction_acts() -> None:
     assert not in_plane["box_qpar"].along_normal and not upright["box_qpar"].along_normal
 
 
-def test_a_cut_along_qz_far_from_q_names_its_columns_and_removes_no_width_along_q() -> None:
-    """q∥ = 1.0–1.2 Å⁻¹ and q_z = 0.2–0.6 Å⁻¹: the cut runs up to ~80° from |q|. The footprint and the instrument's
-    width, which act along |q|, are not taken off: every L is a lower bound from the FWHM along q_z as fitted."""
+def test_a_cut_along_qz_far_from_q_names_its_columns_and_gives_no_size() -> None:
+    """q∥ = 1.0–1.2 Å⁻¹ and q_z = 0.2–0.6 Å⁻¹: the cut runs up to ~80° from |q|. Across |q| the width of the arc of
+    a ring is no crystallite size (a novice quoted "L along qz ≥ 26.6 nm" of a box at 45°, and 2π/|qz| = d/cos 45° as
+    a lattice spacing): no L, 2πK/FWHM only in each peak's note, for a spot; the footprint is not taken off."""
     x = np.linspace(0.2, 0.6, 200)
     curve = _cut("box_qz", x, (0.30, 0.45), {"q_parallel": (1.0, 1.2), "qz": (0.2, 0.6)})
     setup = WindowSetup((0.2, 0.6), (0.30, 0.45), instrument_fwhm=0.01, beam_height_mm=0.1, sample_length_mm=10.0,
@@ -83,26 +85,52 @@ def test_a_cut_along_qz_far_from_q_names_its_columns_and_removes_no_width_along_
     for row, centre in zip(result.rows, (0.30, 0.45)):
         assert row.q == pytest.approx(centre, abs=0.002)
         assert row.d == pytest.approx(2.0 * math.pi / row.q)
-        assert row.size_lower_bound and ACROSS_LOWER in row.size_note
-        assert row.size_nm == pytest.approx(2.0 * math.pi * setup.shape_factor / row.fwhm / 10.0, rel=1e-6)
+        assert row.size_nm is None and not row.size_lower_bound
+        assert row.size_note == ACROSS_SIZE.format(value=f"{2.0 * math.pi * setup.shape_factor / row.fwhm / 10.0:.3g}")
     columns = table_columns(result)
     assert columns[1:5] == ["qz (1/A)", "qz err (1/A)", "2pi/|qz| (A)", "2pi/|qz| err (A)"]
     assert "L along qz (nm)" in columns and "d (A)" not in columns
     comments = "\n".join(table_comments(result))
     assert "window: qz = 0.2 to 0.6 1/A" in comments and "q box: q∥ = 1 to 1.2 1/A, qz = 0.2 to 0.6 1/A" in comments
-    assert ACROSS_NOTE.format(angle="81") in comments and "not their spacing d = 2π/|q|" in comments
+    assert ACROSS_NOTE.format(angle="81", axis="qz") in comments and "not their spacing d = 2π/|q|" in comments
+    assert "L (nm): the coherence length" not in comments  # (no L across |q|)
+    assert "d/cos χ (qz)" in comments and "L is not given" in comments
     record = result.record()
     assert record["axis"] == "qz" and record["q_box_A^-1"] == {"q_parallel": [1.0, 1.2], "qz": [0.2, 0.6]}
     assert record["across_q_deg"] == pytest.approx(result.across_deg)
+    assert record["peak_keys"].startswith("in peaks, q is the peak's qz (1/A, signed), d is 2π/|qz| (A)")
     text = window_methods_text(record)
     assert "of a cut along qz through the q box q∥ = 1–1.2 Å⁻¹, q_z = 0.2–0.6 Å⁻¹" in text
-    assert "the cut runs up to 81° from |q|" in text and "subtracting" not in text
+    assert "No coherence lengths are given along qz: the cut runs up to 81° from |q|" in text
+    assert "subtracting" not in text and "footprint" not in text
     row = window_row("frame 1", setup, result)
     assert row["peak 1 d (A)"] == pytest.approx(2.0 * math.pi / result.rows[0].q)
-    assert any(ACROSS_NOTE.format(angle="81") in part for part in row["note"].split("; ")) or \
-        ACROSS_NOTE.format(angle="81") in row["note"]
+    assert ACROSS_NOTE.format(angle="81", axis="qz") in row["note"] and math.isnan(row["peak 1 L (nm)"])
     batch = "\n".join(window_comments(setup, "fresh", [{"across": result.across_deg}]))
     assert "this curve is a cut of a q box along qz" in batch and "removed in quadrature" not in batch
+
+
+def test_the_slope_of_a_ring_across_a_wide_box_makes_l_along_qz_a_lower_bound() -> None:
+    """A box beside the surface normal, q∥ = −0.14 to −0.06 Å⁻¹: the arc of the ring through q_z ≈ 0.994 Å⁻¹ moves
+    by √(q² − 0.06²) − √(q² − 0.14²) ≈ 0.008 Å⁻¹ along q_z across it, 40 % of a 0.02 Å⁻¹ peak (a novice saw L
+    along q_z go from 40.6 to 46.6 nm when only the box narrowed). Narrowed to q∥ = −0.09 to −0.06 Å⁻¹ it moves
+    0.0023 Å⁻¹, 11 %: no note."""
+    x = np.linspace(0.93, 1.06, 130)
+    wide = _cut("box_qz", x, (0.994,), {"q_parallel": (-0.14, -0.06), "qz": (0.93, 1.06)})
+    q = math.hypot(0.994, 0.10)
+    assert ring_slope(wide, 0.994) == pytest.approx(math.sqrt(q * q - 0.06 ** 2) - math.sqrt(q * q - 0.14 ** 2))
+    setup = WindowSetup((0.93, 1.06), (0.994,), instrument_fwhm=0.002, curve="box_qz")
+    result = fit_peaks_in_window(wide, setup)
+    row = result.rows[0]
+    assert result.across_deg is None and row.size_nm is not None and row.size_lower_bound
+    assert "its slope across the box spreads it over 0.0081 Å⁻¹ along qz, 40 % of the FWHM" in row.size_note
+    assert "(narrow the box in q∥)" in row.size_note
+    assert result.record()["ring_slope"]["largest_share_of_fwhm"] == pytest.approx(0.4, abs=0.05)
+    assert "its slope across the box widens it along qz by up to 4" in window_methods_text(result.record())
+    narrow = _cut("box_qz", x, (0.994,), {"q_parallel": (-0.09, -0.06), "qz": (0.93, 1.06)})
+    result = fit_peaks_in_window(narrow, setup)
+    assert "slope" not in result.rows[0].size_note and "ring_slope" not in result.record()
+    assert not result.rows[0].size_lower_bound  # (the instrument's width given: a value)
 
 
 def test_peaks_along_an_off_axis_rod_are_no_orders_and_name_no_structure() -> None:
@@ -143,6 +171,22 @@ def test_a_cut_along_negative_q_parallel_gives_a_positive_spacing_and_none_at_ze
     assert far.q == pytest.approx(-1.0, abs=0.003) and far.d == pytest.approx(2.0 * math.pi / abs(far.q))
     assert math.isnan(zero.d) and math.isnan(zero.d_err)
     assert table_columns(result)[3] == "2pi/|qpar| (A)"
+    # a range with a negative end reads "−1.2 to 0.2", not "-1.2–0.2" (a novice could not read "-0.140–-0.060")
+    text = window_methods_text(result.record())
+    assert "q∥ = −1.2 to 0.2 Å⁻¹ of a cut along q∥ through the q box q∥ = −1.2 to 0.2 Å⁻¹, q_z = 0–0.05 Å⁻¹" in text
+
+
+def test_a_box_title_with_negative_edges_says_to_in_either_language() -> None:
+    from src.gimap.app.presentation.i18n import apply_language
+    from src.gimap.features.analyze.domain.giwaxs import _range
+    from src.gimap.features.analyze.presentation.texts import curve_title
+
+    assert _range(0.1, 0.2) == "0.100–0.200" and _range(-0.14, -0.06) == "−0.140 to −0.060"
+    apply_language("zh")
+    try:
+        assert curve_title("Box I(qz), q∥ = −0.140 to −0.060 Å⁻¹") == "框 I(qz), q∥ = −0.140 至 −0.060 Å⁻¹"
+    finally:
+        apply_language("en")
 
 
 def test_the_q_box_i_of_q_keeps_d_and_its_columns_and_no_curve_of_a_box_has_a_halo() -> None:
@@ -187,6 +231,8 @@ def test_the_dialog_names_the_axis_offers_no_halo_and_draws_no_powder_rings_on_a
     headers = [dialog.peak_table.horizontalHeaderItem(column).text() for column in (1, 2, 5)]
     assert headers == ["qz (Å⁻¹)", "2π/|qz| (Å)", "L along qz (nm)"]
     assert dialog._overlays() == ()
+    dialog.set_seeds([0.30])
+    assert dialog.peaks_label.text() == "1 starting peak at qz = 0.3000 Å⁻¹"
     dialog.low_spin.setValue(0.2)
     dialog.high_spin.setValue(0.6)
     dialog.set_seeds([0.30, 0.45])
@@ -198,8 +244,9 @@ def test_the_dialog_names_the_axis_offers_no_halo_and_draws_no_powder_rings_on_a
     assert "the cut runs up to 81° from |q|" in details  # (giving the instrument's width would not change L)
     assert "qz is not corrected for refraction" in details and "2π/|qz| too small" in details
     assert "second peak" in details
-    size = dialog.peak_table.item(0, 5)
-    assert size.text().startswith("≥")
+    assert "L is not given" in details and "d/cos χ (qz)" in details
+    assert dialog.peak_table.item(0, 5).text() == "—"
+    assert "a coherence length only if the peak is a spot" in dialog.peak_table.item(0, 7).toolTip()
 
     along = _cut("box_qpar", np.linspace(-1.2, -0.8, 160), (-1.0,), {"q_parallel": (-1.2, -0.8), "qz": (0.0, 0.05)})
     dialog.load([along])  # q∥ is signed: the window takes negative values
@@ -210,3 +257,83 @@ def test_the_dialog_names_the_axis_offers_no_halo_and_draws_no_powder_rings_on_a
     assert dialog._result is not None and dialog._result.ok and dialog._result.rows[0].q < 0
     assert dialog.peak_table.item(0, 2).text().startswith("6.2")  # 2π/|q∥| of a peak at q∥ = −1.0 Å⁻¹
     assert "qz is not corrected" not in dialog.details_label.text()  # (refraction keeps q∥)
+
+
+def test_below_the_critical_angle_the_fit_says_the_peaks_come_from_the_top_of_the_film() -> None:
+    """αi = 0.2° below the film's αc = 0.25°: the incident wave is evanescent in the film, so the peaks come from its
+    top few nanometres (a novice had set αi below αc and took the peaks for the whole film's)."""
+    x = np.linspace(0.8, 1.2, 200)
+    curve = _cut("box_qz", x, (1.0,), {"q_parallel": (-0.05, 0.05), "qz": (0.8, 1.2)}, critical_angle_deg=0.25)
+    result = fit_peaks_in_window(curve, WindowSetup((0.8, 1.2), (1.0,), curve="box_qz"))
+    assert result.refraction == {"corrected": True, "critical_angle_deg": 0.25, "incidence_deg": 0.2,
+                                 "incidence_below_critical": True}
+    assert "αi = 0.2° is below αc: the incident wave is evanescent" in result.refraction_note
+    assert not result.split  # (no substrate reflection reaches the film below αc)
+    above = _cut("box_qz", x, (1.0,), {"q_parallel": (-0.05, 0.05), "qz": (0.8, 1.2)}, critical_angle_deg=0.15)
+    note = fit_peaks_in_window(above, WindowSetup((0.8, 1.2), (1.0,), curve="box_qz")).refraction_note
+    assert note == "q_z corrected for refraction in the film (αc = 0.15°)."
+
+
+def test_a_lower_bound_says_what_its_error_is(tmp_path) -> None:
+    """Every L a lower bound (no instrument width): the table says the L err is the bound's own statistical error,
+    not a range the size lies in; with the instrument's width given and a value, it does not."""
+    x = np.linspace(0.8, 1.2, 200)
+    curve = _cut("box_q", x, (1.0,), {"q_parallel": (0.0, 0.3), "qz": (0.8, 1.2)})
+    bound = fit_peaks_in_window(curve, WindowSetup((0.8, 1.2), (1.0,), curve="box_q"))
+    assert bound.rows[0].size_lower_bound and any(line.startswith("L err of a lower bound") for line in
+                                                   table_comments(bound))
+    valued = fit_peaks_in_window(curve, WindowSetup((0.8, 1.2), (1.0,), instrument_fwhm=0.002, curve="box_q"))
+    assert not valued.rows[0].size_lower_bound
+    assert not any(line.startswith("L err of a lower bound") for line in table_comments(valued))
+
+
+def test_another_curve_with_the_window_off_it_gets_a_window_on_it(page) -> None:  # noqa: F811
+    """The full ring's window 1.5–2.0 Å⁻¹ kept on a box cut of 0.93–1.06 Å⁻¹ left no point to fit ("only 0 points
+    … widen the window"): on the box's curve the window spans it, with the peaks found on it, and it says so.
+    Add Peak puts a starting peak at the position typed, and says so when it is outside the window."""
+    from src.gimap.features.analyze.presentation.peak_window_dialog import OUTSIDE, WINDOW_RESET
+
+    ring = _cut("radial", np.linspace(0.3, 2.5, 600), (1.0, 1.7), None)
+    box = _cut("box_q", np.linspace(0.93, 1.06, 130), (1.0,), {"q_parallel": (0.0, 0.3), "qz": (0.9, 1.1)})
+    dialog = page.peak_window_dialog()
+    dialog.load([ring, box])
+    dialog.curve_combo.setCurrentIndex(0)
+    dialog.low_spin.setValue(1.5)
+    dialog.high_spin.setValue(2.0)
+    dialog.curve_combo.setCurrentIndex(1)
+    low, high = dialog._window()
+    assert low == pytest.approx(0.93, abs=0.01) and high == pytest.approx(1.06, abs=0.01)
+    assert dialog._feedback[0] == WINDOW_RESET
+    assert any(abs(seed - 1.0) < 0.01 for seed in dialog._seeds)
+    dialog.curve_combo.setCurrentIndex(0)  # 0.93–1.06 lies on the ring's curve: kept
+    assert dialog._window() == pytest.approx((low, high), abs=1e-6)
+
+    dialog.set_seeds([])
+    dialog.add_peak_spin.setValue(0.97)
+    dialog.add_peak_button.click()
+    assert dialog._seeds == pytest.approx([0.97])
+    dialog.add_peak_spin.setValue(1.30)
+    dialog.add_peak_button.click()
+    assert dialog._seeds == pytest.approx([0.97]) and dialog._feedback[0] == OUTSIDE
+
+
+def test_a_sector_away_from_the_normal_gives_the_refraction_shift_at_its_own_chi() -> None:
+    """A region |χ| = 40–50°: refraction moves q_z = q cos χ, so |q| by Δq_z(q cos 40°) cos 40° at most (the note said
+    "if this peak lies along the surface normal" on a 45° sector, which it does not)."""
+    from src.gimap.features.analyze.application.peak_window import refraction_record
+    from src.gimap.shared.refraction_notes import assumed_critical, refraction_shift
+
+    x = np.linspace(0.8, 1.2, 200)
+    y, sigma = _peaks(x, (1.0,))
+    cut = {"cut_region": "ring", "chi_deg": [40.0, 50.0], "both_sides": True}
+    curve = WindowCurve("region1", "region1", x, y, sigma, "film.tif", **GEOMETRY, grazing=True, along_normal=True,
+                        sector=True, cut=cut)
+    result = fit_peaks_in_window(curve, WindowSetup((0.8, 1.2), (1.0,), curve="region1"))
+    record = result.refraction
+    lean = math.cos(math.radians(40.0))
+    expected = refraction_shift(1.0, 0.2, assumed_critical(1.0), record["at_q_A_inv"] * lean) * lean
+    assert record["at_chi_deg"] == 40.0 and record["max_shift_A_inv"] == pytest.approx(expected)
+    assert "at |χ| = 40°, the nearest this cut comes to the surface normal" in result.refraction_note
+    assert "if this peak lies along the surface normal" not in result.refraction_note
+    folded_through_normal = replace(curve, cut={**cut, "chi_deg": [0.0, 20.0]})
+    assert "at_chi_deg" not in refraction_record(folded_through_normal, result.fit)

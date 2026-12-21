@@ -64,8 +64,20 @@ PEAK_WINDOW_ZH = {
     "Find Peaks": "找峰",
     "Start from the peaks the automatic search finds in the window": "以自动寻峰在窗口内找到的峰作为初值",
     "No peaks: add them by clicking the plot": "清空峰：之后在图上点击添加",
-    "Click the plot to add a peak; drag its line to move it; Remove Peak, or a right-click on the line, removes it.":
-        "在图上点击添加一个峰；拖动它的竖线可移动；“删除峰”或右键单击竖线可删除它。",
+    "Click the plot, or type a position and press Add Peak, to add a peak; drag its line to move it; Remove Peak, or "
+    "a right-click on the line, removes it.":
+        "在图上点击，或输入位置后按“添加峰”，即可添加一个峰；拖动它的竖线可移动；“删除峰”或右键单击竖线可删除它。",
+    "At": "位置",
+    "Add Peak": "添加峰",
+    "The integral of the peak over {axis}, in the curve's intensity × Å⁻¹ (as reduced, after Mask & corrections); "
+    "with several peaks, also in % of the largest in the window":
+        "峰对 {axis} 的积分，单位为曲线强度 × Å⁻¹（约化后的强度，已做掩膜与校正）；有多个峰时还给出占窗口内最大峰的百分比",
+    "The window did not lie on this curve: it now spans the whole curve, with the peaks found on it.":
+        "原来的窗口不在这条曲线上：现在窗口覆盖整条曲线，起始峰也在这条曲线上重新查找。",
+    "Where to add a starting peak, on the plot's x axis: the q of a reflection the search did not start on (a "
+    "shoulder, the second of a close pair)": "在图的横轴上添加起始峰的位置：自动搜索没有给出的衍射的 q（肩峰、相距很近的一对峰中的第二个）",
+    "Add a starting peak at the position typed beside it, as a click on the plot does":
+        "在旁边输入的位置添加一个起始峰，与在图上点击相同",
     "Remove Peak": "删除峰",
     "Remove the peak selected in the table; none selected: the last one added": "删除表中选中的峰；未选中时删除最后添加的峰",
     "One shape for every peak; the pseudo-Voigt fits one Lorentzian fraction η for all":
@@ -162,8 +174,11 @@ PEAK_WINDOW_ZH = {
     "Use Them": "使用它们",
     "Take Instrument FWHM from these rings, for frames of this set-up": "仪器半高宽取自这些环，用于这一装置的帧",
     "not known": "未知",
-    "The FWHM a perfect crystal gives in this set-up (from a standard such as LaB₆), removed in quadrature":
-        "理想晶体在本装置中给出的半高宽（由 LaB₆ 等标准样测得），按平方差扣除",
+    "The FWHM a perfect crystal gives in this set-up, removed in quadrature. A .poni holds no width: open a frame of "
+    "a calibrant of large crystallites (LaB₆, Si, CeO₂) taken in this set-up, Run Automatic Analysis, and press Use "
+    "as Instrument Resolution under its peak table; or type it here":
+        "理想晶体在本装置中给出的半高宽，按平方差扣除。.poni 文件不含宽度：请打开在本装置中测得的大晶粒标准样（LaB₆、Si、CeO₂）"
+        "的帧，运行自动分析，然后按其峰表下方的“用作仪器分辨率”；或在此直接输入",
     # what it says
     "No peaks yet: Find Peaks, or click the plot.": "还没有峰：点击“找峰”，或在图上点击。",
     "A paragraph for a paper's Methods: how the curve was made and how its peaks were fitted, in the program's "
@@ -178,8 +193,8 @@ PEAK_WINDOW_ZH = {
     "Find Peaks found only the halo, at q = {values} Å⁻¹, and no peak standing 5σ above the curve beside it: "
     "click the plot at a peak to add one.":
         "“找峰”只找到了 q = {values} Å⁻¹ 处的非晶峰，旁边没有高出曲线 5σ 的峰：请在图上点击峰的位置来加一个。",
-    "{count} starting peaks at q = {values} Å⁻¹": "{count} 个起始峰，q = {values} Å⁻¹",
-    "1 starting peak at q = {values} Å⁻¹": "1 个起始峰，q = {values} Å⁻¹",
+    "{count} starting peaks at {axis} = {values} Å⁻¹": "{count} 个起始峰，{axis} = {values} Å⁻¹",
+    "1 starting peak at {axis} = {values} Å⁻¹": "1 个起始峰，{axis} = {values} Å⁻¹",
     "η = {eta} (0: Gaussian, 1: Lorentzian)": "η = {eta}（0：高斯，1：洛伦兹）",
     "Apparent crystallinity Xc = {value} ({meaning})": "表观结晶度 Xc = {value}（{meaning}）",
     ("Xc is {out} out of plane and {inside} in plane: the peaks are textured, so the Xc of the full ring changes with "
@@ -216,7 +231,8 @@ PEAK_WINDOW_ZH = {
     "Batch Export ▸ Fitting ▸ Peaks in a window now fits these peaks in every frame.":
         "批量导出 ▸ 拟合 ▸ 窗口内的峰 现在会在每一帧拟合这些峰。",
     "The frame changed: fit again for this frame.": "帧已更换：请对这一帧重新拟合。",
-    "Click inside the window to add a peak.": "请在窗口内点击来添加峰。",
+    "Add a peak inside the window: click there, or type a position between its ends.":
+        "请在窗口内添加峰：在窗口内点击，或输入窗口两端之间的位置。",
     "Fitting…": "正在拟合…",
     "Amorphous curve": "非晶曲线",
     "Curve tables (*.csv *.txt *.dat);;All files (*)": "曲线表格 (*.csv *.txt *.dat);;所有文件 (*)",
@@ -254,7 +270,8 @@ PEAK_WINDOW_ZH = {
     "a lower bound: the instrument's width is not given": "下限：没有给出仪器展宽",
     "a lower bound: the peak spans few points": "下限：峰只覆盖很少几个点",
     "no peaks to fit: add at least one": "没有可拟合的峰：请至少添加一个",
-    "only {points} points in the window for {values} values: widen the window": "窗口内只有 {points} 个点，要拟合 {values} 个量：请加宽窗口",
+    "only {points} points of the curve lie in the window, fewer than the {values} values to fit: widen the window, "
+    "or move it onto the curve": "曲线只有 {points} 个点落在窗口内，少于要拟合的 {values} 个参数：请加宽窗口，或把窗口移到曲线上",
     "no amorphous curve given": "没有给出非晶曲线",
     "the amorphous curve does not cover the window": "非晶曲线没有覆盖整个窗口",
     "the amorphous curve has no intensity in the window": "非晶曲线在窗口内没有强度",
@@ -286,10 +303,16 @@ PEAK_WINDOW_ZH = {
         "{phase} ({hkl}) 位于 q = {q_hkl} Å⁻¹：峰与它相差 {delta} Å⁻¹（d 相差 {relative} %），在 "
         "δ = {tolerance} Å⁻¹ = max(3σ(q), FWHM/2) 之内。",
     "Also within δ: {items}.": "δ 之内还有：{items}。",
-    "Another reflection of the phases shown lies under this peak (within FWHM/2): the width may hold both, so L may "
-    "be too small.": "所示物相的另一个衍射也在这个峰下面（FWHM/2 之内）：峰宽可能同时包含两者，L 因而可能偏小。",
-    "{count} more reflections of the phases shown lie under this peak (within FWHM/2): the width may hold them, so L "
-    "may be too small.": "所示物相另有 {count} 个衍射在这个峰下面（FWHM/2 之内）：峰宽可能包含它们，L 因而可能偏小。",
+    "Another reflection of the phases shown lies under this peak (within FWHM/2): one peak may hold both, so its q "
+    "and d can lie between theirs and L may be too small. Add a starting peak at the other reflection (Add Peak), or "
+    "fit a χ region where one of them dominates.":
+        "所示物相的另一个衍射也在这个峰下面（FWHM/2 之内）：一个峰可能包含两者，它的 q 和 d 因而可能落在两者之间，"
+        "L 也可能偏小。可在另一个衍射处添加起始峰（添加峰），或拟合其中一个占优的 χ 区域。",
+    "{count} more reflections of the phases shown lie under this peak (within FWHM/2): one peak may hold them, so its "
+    "q and d can lie between theirs and L may be too small. Add a starting peak at each (Add Peak), or fit a χ "
+    "region where one of them dominates.":
+        "所示物相另有 {count} 个衍射在这个峰下面（FWHM/2 之内）：一个峰可能包含它们，它的 q 和 d 因而可能落在它们"
+        "之间，L 也可能偏小。可在每个衍射处添加起始峰（添加峰），或拟合其中一个占优的 χ 区域。",
     "Tentative (?): this phase gives positions only, without extinctions or intensities.":
         "待定（?）：这个物相只给出位置，没有消光和强度。",
     "No reflection of the phases shown within δ = {tolerance} Å⁻¹ = max(3σ(q), FWHM/2).":
@@ -315,16 +338,25 @@ PEAK_WINDOW_ZH = {
     "texture and absorption).": "峰属于 {n} 个物相：峰面积不代表各物相的含量（每个面积还包含结构因子、多重性、织构和吸收）。",
     '2π/|{axis}|: the spacing of the reflecting planes measured along {axis}, not their spacing d = 2π/|q| (q box I(q) gives |q|)':
         '2π/|{axis}|：沿 {axis} 量得的反射晶面间距，不是晶面间距 d = 2π/|q|（q 框 I(q) 给出 |q|）',
-    "the cut runs up to {angle}° from |q| in this window: the instrument's width is measured along |q| and the beam footprint broadens peaks along |q|, so neither is removed from it and every L is a lower bound (q box I(q) is along |q|)":
-        '在这个窗口里切线与 |q| 最多相差 {angle}°：仪器展宽是沿 |q| 测得的，光束足迹沿 |q| 展宽峰，所以两者都不从这条切线中扣除，每个 L 都是下限（q 框 I(q) 沿 |q|）',
+    "the cut runs up to {angle}° from |q| in this window: if a peak is the arc of a ring, 2π/|{axis}| is not its d "
+    "but d/cos χ (qz) or d/sin χ (q∥), χ its angle from the surface normal, and its width along {axis} is not a "
+    "crystallite size, so L is not given; q box I(q) gives d and L along |q|":
+        "在这个窗口里切线与 |q| 最多相差 {angle}°：如果峰是衍射环的一段弧，2π/|{axis}| 不是它的 d，而是 d/cos χ（qz）"
+        "或 d/sin χ（q∥），χ 为它与表面法线的夹角；它沿 {axis} 的宽度也不是晶粒尺寸，所以不给出 L。q 框 I(q) 给出沿 "
+        "|q| 的 d 和 L",
     'The substrate reflects about {weight} % of the beam in the film at αi = {angle}° (silicon or glass; more for heavier elements): each reflection can give a second peak up to 2 k_z,i = {shift} Å⁻¹ higher in qz, which this fit does not tell from another reflection.':
         '在 αi = {angle}° 时衬底反射薄膜中约 {weight} % 的光束（硅或玻璃；含较重元素时更多）：每个反射还可能在 qz 上高出最多 2 k_z,i = {shift} Å⁻¹ 处给出第二个峰，这次拟合分不出它和另一个反射。',
     "qz is not corrected for refraction in the film: at αi = {angle}° a critical angle up to {critical}° (common at this wavelength) can make qz too large by up to {shift} Å⁻¹, {percent} % of qz = {q} Å⁻¹, and 2π/|qz| too small by as much. Set the film's αc under Mask & corrections ▸ Corrections ▸ Refraction in the film, αc, then Fit again.":
         'qz 没有做薄膜内的折射校正：在 αi = {angle}° 时，临界角最大 {critical}°（这一波长下常见的薄膜）可使 qz 偏大最多 {shift} Å⁻¹，相当于 qz = {q} Å⁻¹ 的 {percent} %，2π/|qz| 也偏小同样多。请在 掩膜与校正 › 校正 › 薄膜内的折射，αc 中设置薄膜的 αc，然后重新拟合。',
     "the cut runs up to {angle}° from |q| in this window; the footprint broadens peaks along |q| and the instrument's width is measured along |q|: neither is removed (q box I(q) is along |q|)":
         '在这个窗口里切线与 |q| 最多相差 {angle}°；足迹沿 |q| 展宽峰，仪器展宽是沿 |q| 测得的：两者都不扣除（q 框 I(q) 沿 |q|）',
-    "a lower bound: the cut runs across |q|, along which the footprint broadens peaks and the instrument's width is measured":
-        '下限：切线横穿 |q|，而足迹沿 |q| 展宽峰，仪器展宽也是沿 |q| 测得的',
+    "not given: the cut runs across |q| (2πK/FWHM = {value} nm along it is a coherence length only if the peak is a "
+    "spot, not the arc of a ring)":
+        "不给出：切线横穿 |q|（沿切线的 2πK/FWHM = {value} nm 只有当峰是斑点而不是衍射环的一段弧时才是相干长度）",
+    "too small if the peak is the arc of a ring: its slope across the box spreads it over {spread} Å⁻¹ along {axis}, "
+    "{percent} % of the FWHM (narrow the box in {other})":
+        "如果峰是衍射环的一段弧则偏小：环在框内的倾斜使它沿 {axis} 展开 {spread} Å⁻¹，为 FWHM 的 {percent} %"
+        "（请把框在 {other} 方向缩窄）",
     'A q box holds a part of the rings: an amorphous halo cannot be separated in it (fit the full ring for Xc)':
         'q 框只含衍射环的一部分：其中分不出非晶弥散峰（要得到 Xc，请拟合整环）',
     'L along {axis} (nm)':

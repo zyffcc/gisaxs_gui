@@ -160,3 +160,23 @@ def test_a_peak_spacing_gives_its_cu_kalpha_two_theta_for_laboratory_patterns():
         assert "28.44°" in peak_cells(peaks)[0][1][1] and "下 2θ" in peak_cells(peaks)[0][1][1]
     finally:
         apply_language(previous)
+
+
+def test_a_peak_without_a_size_says_why_and_where_to_get_one():
+    """A novice saw "—" in the size column of a ring the automatic run did not size and could not tell why: the
+    cell's tooltip says the run sizes only the rings it analyses and that Fit Peaks in a Window gives L."""
+    from src.gimap.app.presentation.i18n import apply_language, current_language
+    from src.gimap.features.assistant.presentation.guided_tables import NOT_SIZED, peak_cells
+
+    peaks = [{"q": 1.0, "d_A": 6.283, "flags": []},
+             {"q": 1.5, "d_A": 4.189, "flags": [], "size_nm": 20.0, "size_err_nm": 1.0}]
+    previous = current_language()
+    try:
+        apply_language("en")
+        unsized, sized = (cells[4] for cells in peak_cells(peaks))
+        assert unsized == ("—", NOT_SIZED) and "Fit Peaks in a Window" in unsized[1]
+        assert sized[0] != "—" and sized[1] == ""
+        apply_language("zh")
+        assert peak_cells(peaks)[0][4][1] != NOT_SIZED
+    finally:
+        apply_language(previous)

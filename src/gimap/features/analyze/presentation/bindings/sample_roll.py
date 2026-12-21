@@ -3,6 +3,7 @@
 from PyQt5.QtCore import QSignalBlocker
 
 from src.gimap.app.presentation.i18n import tr, trf
+from src.gimap.shared.geometry.sample_roll import FIBRE_TILT
 from src.gimap.shared.numbers import format_number
 
 from ...application.incidence_record import frame_incidence_record, incidence_choice, nominal_incidence
@@ -33,7 +34,7 @@ def _measurement_text(measured, kind):
         elif not measured.get("significant"):
             lines.append(tr("Within 3σ of 0°: not applied. Enter ψ to use it."))
     elif method == "unsupported fibre tilt":
-        lines.append(tr("The rings show a fibre tilt without an independently resolved surface tilt."))
+        lines.append(tr(FIBRE_TILT))
     elif method == "disagreement":
         lines.append(tr("Estimates disagree. Current roll retained."))
     else:

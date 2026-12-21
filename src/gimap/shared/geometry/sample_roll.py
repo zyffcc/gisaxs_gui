@@ -11,6 +11,12 @@ from .detector_geometry import DetectorGeometry
 from .roll_symmetry import fibre_symmetry, rod_symmetry
 
 
+
+FIBRE_TILT = ("The rings lean as a whole (Ring symmetry), but the horizon does not show the surface leaning too, so no "
+              "roll was applied. If the film's fibre axis is its surface normal, type the Ring symmetry angle as the "
+              "sample roll ψ.")
+"""What a roll measurement of ``unsupported fibre tilt`` means and what to do (Analyze and the automatic run)."""
+
 @dataclass(frozen=True)
 class RollEstimate:
     deg: float

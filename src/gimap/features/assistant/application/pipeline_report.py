@@ -77,9 +77,9 @@ FLAG_WORDS = {
 FITTED_WITH = ("fitted together with its neighbour at q = {q} Å⁻¹: their fit windows overlap, so the Gaussians share "
                "one line background")
 """The note under the peak table for a peak fitted together with its neighbours (Physics and Methods 7.4)."""
-SIZE_ONLY_RINGS = ("size: the Scherrer size of the rings analysed (the reliable peaks with the largest areas); — for "
-                   "the other peaks, whose size is not computed here. Analyze ▸ Fit Peaks in a Window gives L for any "
-                   "peak.")
+SIZE_ONLY_RINGS = ("size: the Scherrer size of the rings analysed (the peaks with the largest areas, without spikes, "
+                   "halos, weak peaks, failed fits or peaks at the edge; a poor fit can be one); — for the other "
+                   "peaks, whose size is not computed here. Analyze ▸ Fit Peaks in a Window gives L for any peak.")
 """The note under the peak table when only some peaks have a size (the rings analysed, Physics and Methods 7.8)."""
 
 

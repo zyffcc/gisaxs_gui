@@ -12,19 +12,18 @@ from ..application.sample_roll import measure_frame_angles, measure_frame_roll
 class SampleRollAutomationMixin:
     def analysis_inputs(self):
         """Scientific inputs only. Display scale, zoom and theme do not change a result; nor does Keep entered αi
-        while the αi applied stays the same (the geometry holds the αi used, so a change of it still counts); nor
-        does the q window of I(χ), which a pole figure of one ring sets (the automatic analysis cuts each ring
-        itself)."""
+        while the αi applied stays the same, nor a measurement of αi from the frame (Measure from frame) that left
+        it so: the geometry holds the αi used, so a change of it still counts; nor does the q window of I(χ), which
+        a pole figure of one ring sets, nor a cut of the person's (a χ sector, a q box, a region): the automatic
+        analysis cuts each ring itself and fits the full ring and its own sectors."""
         analysis = self._page.view_model.state.analysis
         if analysis is not None:
             profile = analysis.resolution.profile if analysis.resolution else None
             reference = profile.poni_reference if profile else None
-            measured = analysis.request.incidence_measurement
-            request = replace(analysis.request, incidence_locked=False, incidence_measurement=None if measured is None
-                              else {key: value for key, value in measured.items()
-                                    if key not in ("decision", "applied_deg")})
+            request = replace(analysis.request, incidence_locked=False, incidence_measurement=None)
             if getattr(request, "giwaxs", None) is not None:
-                request = replace(request, giwaxs=replace(request.giwaxs, chi_q_window=None))
+                request = replace(request, giwaxs=replace(request.giwaxs, chi_q_window=None, sector=None, box=None,
+                                                          regions=()))
             return request, analysis.geometry, dict(reference) if reference else None
 
     @staticmethod
