@@ -64,8 +64,9 @@ def crystal_hint(reasons) -> str:
 
 RESULT_CHECKS = {"orientation factor", "pole figure", "film absorption", "saturation", "peak edge", "refraction",
                  "distance from known peak", "crystal orientation", "beam stop", "Radius of gyration R_g",
-                 "Porod exponent p", "Characteristic length 2π/q*", "Invariant Q (measured q)"}
-"""Points that qualify results the run computed (it completed with checks); every other point asks for something."""
+                 "Porod exponent p", "Characteristic length 2π/q*", "Invariant Q (measured q)", "fit"}
+"""Points that qualify results the run computed (it completed with checks); every other point asks for something. A
+GISAXS ``fit`` point that asks a question (the particle shape) has an option and so still asks."""
 OPTIONAL_ANSWERS = {"refraction"}
 """Result checks with a value the person may give (the critical angle), without which the results still stand."""
 

@@ -42,6 +42,8 @@ def test_trial_and_stale_graphs_identify_the_displayed_model(tmp_path, monkeypat
         page.run_fit()
         _wait(page)
         check("fitted", "Fitted model", "_fit.png", False)
+        caption = page.figure_request(tmp_path / "named.png").caption  # the model drawn and its χ²ᵣ, in its title
+        assert caption.startswith("Fitted model: sphere + 1D paracrystal\nχ²ᵣ ") and caption.endswith(" · I (column 3)")
         page.set_model(page.session.model.with_values({(0, "R"): 8.0}))
         check("stale", "out of date", "_stale.png", True)
     finally:

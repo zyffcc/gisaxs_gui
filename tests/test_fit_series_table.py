@@ -412,7 +412,7 @@ def test_saved_plots_say_what_they_show(tmp_path, monkeypatch) -> None:
     assert starts == [str(folder / "series_trend_1_Sphere_R_nm.png"), str(folder / "series_frame_00002.png"),
                       str(folder / "series_trend_chi2_reduced.png")]  # a second trend does not overwrite the first
     assert series._plot_words("frame")[1] == "2 · run_00002_fit_input.dat"
-    assert series._plot_words("trend")[1] == f"χ²ᵣ · {tmp_path.name} · Sphere"  # the folder that holds gimap_analysis
+    assert series._plot_words("trend")[1] == f"Sphere: χ²ᵣ · {tmp_path.name}"  # the folder that holds gimap_analysis
     titles = []
     from src.gimap.features.fitting.presentation.single import series_results
 
@@ -614,7 +614,7 @@ def test_the_page_and_a_saved_trend_name_the_series_of_analyze(tmp_path, monkeyp
     series.stop()
     _wait(series)
     series.watch_check.setChecked(False)
-    assert series._plot_words("trend")[1] == "1·Sphere R (nm) · sampleA · Sphere"
+    assert series._plot_words("trend")[1] == "Sphere: R (nm) · sampleA"  # (the model named once)
     other = tmp_path / "sampleB" / "gimap_analysis" / "fit_input"  # another series of Analyze: another title
     other.mkdir(parents=True)
     for index, radius in enumerate(RADII[:3]):
@@ -623,7 +623,7 @@ def test_the_page_and_a_saved_trend_name_the_series_of_analyze(tmp_path, monkeyp
     assert _open_series(series, other)
     series.start()
     _wait(series)
-    assert series._plot_words("trend")[1] == "1·Sphere R (nm) · sampleB · Sphere"
+    assert series._plot_words("trend")[1] == "Sphere: R (nm) · sampleB"
     series.dispose()
     single.dispose()
 

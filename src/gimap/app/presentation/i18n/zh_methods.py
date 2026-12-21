@@ -225,6 +225,10 @@ METHODS_ZH = {
     "ln I − ln M; for {name}, a profile of that sum (the other parameters fitted again at each value) gives the limit.":
         "不确定度是拟合的协方差矩阵（按残差 ln I − ln M 的方差缩放）给出的 1σ 误差；{name} 的界限由这一残差平方和的剖面"
         "给出（在每个取值处重新拟合其余参数）。",
+    "These errors do not include the choice of model (shape, size distribution, structure factor).":
+        "这些误差不包含模型选择（形状、尺寸分布、结构因子）带来的差别。",
+    "D not determined (σnn/D at the upper end of its range: no neighbour order)":
+        "D 未确定（σnn/D 停在范围上端：没有近邻有序）",
     "Held fixed: {items}.": "固定不拟合：{items}。",
     "Linked: {items}.": "关联：{items}。",
     "The fit gave {values} (χ²ᵣ = {chi2}, {points} points, {free} free parameters).":

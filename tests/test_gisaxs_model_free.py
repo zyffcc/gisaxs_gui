@@ -197,6 +197,12 @@ def test_the_critical_angle_of_the_band_needs_an_incidence_measured_without_it()
     assert yoneda.value == CRITICAL_VALUE and report.yoneda["critical_angle_deg"] == pytest.approx(0.18)
     density = math.pi * math.sin(math.radians(0.18)) ** 2 / (2.8179403262e-5 * WAVELENGTH ** 2)
     assert report.yoneda["electron_density_e_per_A3"] == pytest.approx(density)
+    # which layer it is: the substrates of the table at this λ say it (a band clearly below them is the film's)
+    from src.gimap.features.analyze.application.gisaxs_model_free import SUBSTRATE_DENSITIES
+    from src.gimap.features.analyze.application.model_free import row_text
+    (template, compared), = yoneda.notes
+    assert template == SUBSTRATE_DENSITIES and set(compared) == {"si", "sio2", "glass"}
+    assert 0.6 < float(compared["si"]) < 0.8 and "Si 0." in row_text(yoneda)
     below = next(row for row in gisaxs_model_free_report(_frame(measurement=from_specular, band=-0.05)).rows
                  if row.key == "yoneda")  # a band at or below the horizon: the geometry is off, no αc
     assert below.mark == "check" and below.value == BELOW_VALUE  # the text, not only its tooltip, says it is none

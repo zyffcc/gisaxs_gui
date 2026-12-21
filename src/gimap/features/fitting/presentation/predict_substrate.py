@@ -17,6 +17,8 @@ ON_SUBSTRATE = "four-term DWBA on {substrate}"
 BAD_ANGLES = "Enter both cut angles between 0° and 90° for the known substrate."
 BAD_NUMBER = "Enter a finite number for {field}."
 TABLE_RANGE = "The material table covers 4.9–30 keV. Enter δ and β at this energy."
+LAYER_MATERIAL = "Layer material"
+"""Top layer: δ and β typed, or a material of the table (SiO₂ for a thermally oxidised wafer) at the beam's λ."""
 
 
 class PredictSubstrateDialog(QDialog):
@@ -54,6 +56,13 @@ class PredictSubstrateDialog(QDialog):
         self.lower_layers = list(layers[1:])
         self.coated.setChecked(bool(layers))
         self.thickness = self._field("Layer thickness (nm)", layer.get("thickness_nm"))
+        self.layer_material = QComboBox()
+        for key, label in SUBSTRATE_CHOICES:
+            if key:  # (the typed constants last, as in the substrate combo)
+                self.layer_material.addItem(tr(label), key)
+        self.form.addRow(tr(LAYER_MATERIAL), self.layer_material)
+        self.layer_material.setCurrentIndex(self.layer_material.findData(
+            _table_material(layer, grazing.get("wavelength")) or CUSTOM))
         self.layer_delta = self._field("Layer δ", layer.get("delta"))
         self.layer_beta = self._field("Layer β", layer.get("beta"))
         self.level_note = QLabel()
@@ -70,6 +79,9 @@ class PredictSubstrateDialog(QDialog):
         self.ok = buttons.button(QDialogButtonBox.Ok)
         self.beam_unit.currentIndexChanged.connect(self._convert)
         self.support.currentIndexChanged.connect(self.refresh)
+        self.layer_material.currentIndexChanged.connect(self._fill_layer)
+        self.beam.textChanged.connect(self._fill_layer)
+        self._fill_layer()
         self.coated.toggled.connect(self.refresh)
         for field in self.findChildren(QLineEdit):
             field.textChanged.connect(self.refresh)
@@ -130,6 +142,32 @@ class PredictSubstrateDialog(QDialog):
         self.form.addRow(tr(title), field)
         return field
 
+    def _wavelength(self):
+        """The beam field in nm, or None while it holds no positive number."""
+        try:
+            beam = float(self.beam.text().replace(",", "."))
+        except ValueError:
+            return None
+        if not (math.isfinite(beam) and beam > 0):
+            return None
+        return beam if self.beam_unit.currentData() == "wavelength" else HC_KEV_NM / beam
+
+    def _fill_layer(self, *_):
+        """δ and β of a table material at the beam's λ, shown in the layer's fields (read only)."""
+        material = self.layer_material.currentData()
+        tabled = material != CUSTOM
+        for field in (self.layer_delta, self.layer_beta):
+            field.setReadOnly(tabled)
+        wavelength = self._wavelength()
+        if not tabled or wavelength is None:
+            return
+        try:
+            delta, beta = Substrate(material).optical(wavelength)
+        except ValueError:  # beyond the table: said by ``cut`` at OK
+            return
+        self.layer_delta.setText(f"{delta:.6g}")
+        self.layer_beta.setText(f"{beta:.6g}")
+
     def _convert(self):
         try:
             value = float(self.beam.text().replace(",", "."))
@@ -142,7 +180,8 @@ class PredictSubstrateDialog(QDialog):
         material = self.support.currentData()
         self.coated.setVisible(bool(material))
         rows = ((material == CUSTOM, (self.delta, self.beta)),
-                (material and self.coated.isChecked(), (self.thickness, self.layer_delta, self.layer_beta)),
+                (material and self.coated.isChecked(),
+                 (self.thickness, self.layer_material, self.layer_delta, self.layer_beta)),
                 (material or not self.batch, (self.incidence, self.exit, self.beam)))
         for visible, fields in rows:
             for field in fields:
@@ -200,8 +239,17 @@ class PredictSubstrateDialog(QDialog):
             if material == CUSTOM:
                 support.update(delta=self._number(self.delta, "Substrate δ"), beta=self._number(self.beta, "Substrate β"))
             if self.coated.isChecked():
-                top = dict(thickness_nm=self._number(self.thickness, "Layer thickness (nm)"),
-                           delta=self._number(self.layer_delta, "Layer δ"), beta=self._number(self.layer_beta, "Layer β"))
+                top = dict(thickness_nm=self._number(self.thickness, "Layer thickness (nm)"))
+                layer_material = self.layer_material.currentData()
+                if layer_material == CUSTOM:
+                    top.update(delta=self._number(self.layer_delta, "Layer δ"),
+                               beta=self._number(self.layer_beta, "Layer β"))
+                else:  # the table's values at this λ, not the rounded ones shown
+                    try:
+                        delta, beta = Substrate(layer_material).optical(wavelength)
+                    except ValueError as exc:
+                        raise ValueError(tr(TABLE_RANGE)) from exc
+                    top.update(delta=float(delta), beta=float(beta))
                 support["layers"] = [top, *self.lower_layers]
             elif self.lower_layers:
                 support["layers"] = self.lower_layers
@@ -212,3 +260,21 @@ class PredictSubstrateDialog(QDialog):
                 raise ValueError(tr(TABLE_RANGE if str(exc).startswith("The table of substrates") else str(exc))) from exc
             cut["substrate"] = known.to_dict()
         return cut
+
+
+def _table_material(layer, wavelength):
+    """The table material whose δ and β at ``wavelength`` a saved layer holds (to show it chosen again), or None."""
+    try:
+        delta, beta, wavelength = float(layer["delta"]), float(layer["beta"]), float(wavelength)
+    except (KeyError, TypeError, ValueError):
+        return None
+    for key, _label in SUBSTRATE_CHOICES:
+        if key in ("", CUSTOM):
+            continue
+        try:
+            known = Substrate(key).optical(wavelength)
+        except ValueError:
+            continue
+        if all(math.isclose(value, table, rel_tol=1e-9, abs_tol=1e-15) for value, table in zip((delta, beta), known)):
+            return key
+    return None

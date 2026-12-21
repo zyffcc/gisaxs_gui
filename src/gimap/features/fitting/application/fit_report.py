@@ -16,6 +16,8 @@ from src.gimap.shared.numbers import format_number
 from .solution_export import composition_of, intervals_by_path, posterior_by_path
 from ..domain.fit_model import INFO, SIZE_LAWS
 from .fit_uncertainty import (
+    NO_ORDER,
+    disordered_distances,
     SHOWN_CORRELATION,
     describe_links,
     interference_label,
@@ -178,6 +180,7 @@ def blocks(model, data, curve, *, side: str, q_range, result, excluded=(), solut
                   for path in undetermined(result)]
         notes += [f"Beam tail: {parameter_name(path)} " + ("at a bound of its range" if why == "bound" else "not determined")
                   for path, why in tail_flags(result)]
+        notes += [NO_ORDER.format(name=parameter_name(path)) for path in disordered_distances(result.model, result)]
         if sensitive_tail_errors(result):
             notes.append(TAIL_CAUTION)
         if notes:

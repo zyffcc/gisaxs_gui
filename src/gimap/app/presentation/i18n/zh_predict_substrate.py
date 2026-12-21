@@ -53,6 +53,7 @@ PREDICT_SUBSTRATE_ZH = {
     "Photon energy (keV)": "光子能量（keV）",
     "Top layer": "表层薄膜",
     "Layer thickness (nm)": "膜厚（nm）",
+    "Layer material": "膜层材料",
     "Layer δ": "薄膜 δ",
     "Layer β": "薄膜 β",
     "Enter both cut angles between 0° and 90° for the known substrate.": "请为已知基底输入切线的两个角度，均须在 0° 和 90° 之间。",
@@ -64,4 +65,7 @@ PREDICT_SUBSTRATE_ZH = {
     "A substrate needs δ > 0 and β ≥ 0": "基底须满足 δ > 0 且 β ≥ 0",
     "A layer needs a finite thickness > 0 nm": "膜厚须大于 0 nm 且为有限值",
     "A layer needs finite δ ≥ 0 and β ≥ 0": "薄膜的 δ 和 β 须为有限的非负数",
+    "not the Analyze record of this curve (αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm): Cut geometry "
+    "and substrate… copies it":
+        "与这条曲线的分析记录不同（αi {alpha_i}°，αf {alpha_f}°，λ {wavelength} nm）：用“切线几何与基底…”可以复制过来",
 }

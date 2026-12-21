@@ -183,3 +183,27 @@ def test_discover_insitu_curves_in_natural_order_and_restore_tokens(tmp_path):
     ]
     restored = InSituSourceFrame.from_token(direct[-1].token)
     assert restored.path == direct[-1].path and restored.display_name == "s_00010_fit_input.dat"
+
+
+def test_curve_figure_title_fits_and_the_model_is_drawn_over_the_points(tmp_path, monkeypatch):
+    """A long title (state, model, χ²ᵣ) wraps within the figure; the model line lies over the points; the shaded
+    fitting range is named in the legend. Invented curve."""
+    from src.gimap.features.fitting.infrastructure.adapters import curve_figures
+
+    kept = []
+    monkeypatch.setattr(curve_figures, "save_figure", lambda figure, path: kept.append(figure) or Path(path))
+    q = np.linspace(0.01, 0.3, 40)
+    caption = "Fitted model: upright cylinder + 1D paracrystal & sphere + hard spheres (Percus–Yevick)\nχ²ᵣ 1.37 · I"
+    request = ExportCurveFigureRequest(
+        path=tmp_path / "plot.png", series=(FigureSeries("data", q, 100 * np.exp(-q / 0.05), "#1f4e9c", "scatter"),
+                                            FigureSeries("model", q, 100 * np.exp(-q / 0.05), "#c92a2a", "line")),
+        x_label="q (nm⁻¹)", y_label="Intensity (a.u.)", log_y=True, band=(0.05, 0.25), caption=caption)
+    MatplotlibCurveFigureWriter().write(request)
+    figure = kept[0]
+    axes = figure.axes[0]
+    figure.canvas.draw()
+    box = axes.title.get_window_extent().transformed(figure.transFigure.inverted())
+    assert box.x0 >= -0.01 and box.x1 <= 1.01
+    line = next(item for item in axes.get_lines() if item.get_label() == "model")
+    assert line.get_zorder() > max(item.get_zorder() for item in axes.collections)
+    assert "fitted q range" in [text.get_text() for text in axes.get_legend().get_texts()]

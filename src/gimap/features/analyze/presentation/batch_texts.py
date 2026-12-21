@@ -20,9 +20,10 @@ from src.gimap.shared.fit_names import interval_text
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.signed_cut import MISSING_HALF
 
-from ..application import FIT_NUMBERS, FIT_ORIENTATION, FIT_WINDOW, NO_INTENSITY
+from ..application import FIT_NUMBERS, FIT_ORIENTATION, FIT_WINDOW, NO_INTENSITY, poor_frames
 from ..application.batch_gisaxs_numbers import numbers_end_text_values
 from ..application.batch_preview import component_intervals
+from ..application.batch_fit import column_prefix
 from ..application.peak_window_texture import texture_change_line
 from .texts import message_text
 
@@ -109,7 +110,7 @@ def model_parameters_text(solution):
         params = []
         for key, value in (component.get("params") or {}).items():
             if key in ("R", "h", "D", "sigma_R", "pdi") and isinstance(value, (int, float)):
-                interval = intervals.get(f"c{index} {component.get('type', '')} {key}")
+                interval = intervals.get(f"{column_prefix(index, component)} {key}")
                 shown = model_value_text(value, interval, "nm" if key in ("R", "h", "D") else "")
                 params.append(f"{key} = {shown}")
         if params:
@@ -167,6 +168,11 @@ def latest_fit_text(run) -> str:
     if not run.last_fit:
         return ""
     return trf("Latest fit ({frame}): {fit}", frame=run.frames[-1] if run.frames else "", fit=_fit_words(run.last_fit))
+
+
+POOR_FITS = ("{n} of them fit poorly (fit column): their values are not measurements; Send Series to Fitting… "
+             "(Export step) fits the series frame by frame")
+"""Said first among a batch's model fits when some fitted frames have a verdict of ``batch_fit.POOR_VERDICTS``."""
 
 
 def fits_failed(run) -> int:
@@ -258,6 +264,9 @@ def fit_end_text(run) -> str:
                 if chosen == "mean" and frame.get("state") == "ok" and frame.get("halves") in ("positive", "negative"))
     if alone:
         said.append(trf("{n} frame(s) on one half alone", n=alone))
+    poor = poor_frames(frames)
+    if poor:  # (fitted, but not measurements: said before anything else, with what to do)
+        said.insert(0, trf(POOR_FITS, n=poor))
     if not said:
         return trf("model fit: {fitted} of {frames} frames fitted", **values)
     return trf("model fit: {fitted} of {frames} frames fitted — {why}", why=_joined(said), **values)
@@ -466,7 +475,8 @@ def batch_end_text(run, *, seconds: float, tables_error: str = "") -> tuple[str,
     failed = len(getattr(run, "failed", ()) or ())
     values = dict(done=len(run.frames), total=_frames_asked(run), folder=short_folder(run.destination),
                   seconds=f"{seconds:.0f}")
-    level = "warning" if failed or fits_failed(run) or getattr(run, "stopped", False) else "ok"
+    level = ("warning" if failed or fits_failed(run) or poor_frames(getattr(run, "fit_frames", ()) or ())
+             or getattr(run, "stopped", False) else "ok")
     if getattr(run, "write_error", ""):
         text, level = trf("Stopped: {folder} takes no more files ({error}); {done} of {total} frames were exported",
                           error=run.write_error, **values), "error"
@@ -490,6 +500,7 @@ def batch_end_text(run, *, seconds: float, tables_error: str = "") -> tuple[str,
 
 __all__ = [
     "HALVES_FITTED", "HALVES_KEPT", "HALVES_NOTES", "HALVES_TEXTS", "HALVES_UNUSED", "MODEL_LINES", "ONE_HALF_REASONS",
+    "POOR_FITS",
     "CURVE_FIT_REASONS", "FAILED_SHOWN", "SENT_GIWAXS", "SENT_TO_FITTING", "TRY_OTHER_HALVES", "batch_end_text", "end_title",
     "end_toast_text", "failed_line", "failed_lines", "failure_reason", "fit_end_text", "fit_reason_text",
     "fit_toast_text", "fits_failed", "halves_text", "latest_fit_text", "made_of_text", "short_folder", "try_failed_text",

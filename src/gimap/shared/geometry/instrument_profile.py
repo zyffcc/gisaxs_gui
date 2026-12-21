@@ -132,6 +132,11 @@ class InstrumentProfile:
                                                                ".poni opened with the frames: "))
                     or (source.startswith(("automatic analysis:", "assistant:")) and ".poni" in source.lower()))
 
+    @property
+    def calibration_file(self) -> Optional[str]:
+        """The calibration file (``.poni``, GIMaP calibration JSON) the geometry was read from, when known."""
+        return (self.poni_reference or {}).get("path") or _source_file(self.source) or None
+
     def calibration_folders(self) -> tuple[str, ...]:
         """The folders whose frames this profile is matched to without asking: the folder of its calibration file
         and the folders it was confirmed for. Empty for a profile entered or calibrated in GIMaP."""

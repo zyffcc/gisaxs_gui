@@ -9,7 +9,7 @@ from src.gimap.shared import fit_names
 from src.gimap.shared.mesophase_text import IN_PLANE
 from src.gimap.shared.numbers import format_number
 
-from .report_numbers import gisaxs_chi2
+from .report_numbers import gisaxs_chi2, spacing_number
 from .gisaxs_choice import (
     ASK_PROBABILITY, LENGTH_SCALE, ORDERED_NO_FIT, POOR_CHI2, PRECISE_SHARE, SAME_MODEL_DELTA_BIC, SAME_MODEL_POOR_BIC,
     SAME_MODEL_RATIO, SPREAD_RELATIVE, SPREAD_WEIGHT,
@@ -206,7 +206,7 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
     else:
         where = {"maximum": "at the peak of the cut", "broad_maximum": "at a broad peak of the cut"}.get(
             spacing.get("kind"), "at a shoulder of the cut (a change of slope, not a resolved peak)")
-        lines.append(f"- 2π/q* = {_number(spacing['distance_nm'], 3)} nm {where}, |qy| = {_number(spacing['q'])} Å⁻¹: "
+        lines.append(f"- 2π/q* = {spacing_number(spacing)} nm {where}, |qy| = {_number(spacing['q'])} Å⁻¹: "
                      f"{LENGTH_SCALE}.")
         if spacing.get("reading") == "form factor":  # (gisaxs_procedure.FORM_FACTOR)
             lines.append(f"- {FORM_FACTOR_LINE}")
@@ -315,7 +315,7 @@ def gisaxs_batch_row(report: dict) -> tuple[str, str, str]:
     gisaxs = report.get("gisaxs") or {}
     halves = (gisaxs.get("halves") or {}).get("side") or "—"
     spacing = gisaxs.get("spacing")
-    spacing_text = "—" if not spacing else _number(spacing["distance_nm"], 3) + {
+    spacing_text = "—" if not spacing else spacing_number(spacing) + {
         "maximum": "", "broad_maximum": " (broad peak)"}.get(spacing.get("kind"), " (shoulder)")
     _index, best = chosen(gisaxs.get("fit"))
     if best is None:

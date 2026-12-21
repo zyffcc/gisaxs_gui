@@ -177,6 +177,15 @@ SERIES_ZH = {
         "已导出 {done}/{total} 帧到 {folder}，但所有帧的汇总表格无法写入：{error}",
     "Stopped: {done} of {total} frames exported to {folder} in {seconds} s ({left} not started)":
         "已停止：{total} 帧中导出了 {done} 帧到 {folder}，用时 {seconds} s（{left} 帧未开始）",
+    # Batch Export's particle model: poor fits said, the model of Fitting (analyze/presentation/batch_texts.POOR_FITS,
+    # application/batch_fit.NO_CUT_GEOMETRY)
+    "{n} of them fit poorly (fit column): their values are not measurements; Send Series to Fitting… "
+    "(Export step) fits the series frame by frame":
+        "其中 {n} 帧拟合不佳（fit 列）：它们的数值不是测量结果；“把序列发送到拟合…”（导出步骤）可逐帧拟合这个序列",
+    "systematic misfit": "系统性偏差",
+    "fitted without the cut's geometry (no incidence angle or no exit angle of the cut): the effective "
+    "interface at q_z = 0, not the model of Fitting":
+        "拟合时没有切线的几何（缺少入射角或切线的出射角）：用的是 q_z = 0 处的等效界面，而不是“拟合”中的模型",
 }
 
 __all__ = ["SERIES_ZH"]

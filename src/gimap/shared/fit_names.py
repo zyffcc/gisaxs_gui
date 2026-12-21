@@ -70,7 +70,7 @@ PEAK_SPACING = ("At the intensity maximum (|q| = {peak} nm⁻¹), Δq is {spacin
                 "({ratio} times the validation spacing).")
 SPARSE_SAMPLING = "Fewer than 80 fitted points. Check whether the measured features are resolved."
 DENSE_SAMPLING = ("With more than 400 fitted points, sampling may fail and the fits may be compared by BIC. "
-                  "Try rebinning to 150–250 log-spaced points.")
+                  "To fit fewer, narrow the Fitting range (Curve step) to the q where the curve has its features.")
 BIC_WEIGHT = "BIC weight"
 MC_ERROR = "Mode log evidence {estimate} (bootstrap Monte Carlo error)."
 COMPOSITION_RANGE = "Composition probability {p} (68 % Monte Carlo range {low}–{high})."
@@ -104,7 +104,7 @@ def diagnostic_lines(diagnostics, ess=None):
         template = ("Network-proposal log evidence {estimate} (bootstrap Monte Carlo error)."
                     if d.get("log_evidence_source") == "network" else MC_ERROR)
         lines.append((template, {"estimate": format_number(d["log_evidence"], d["log_evidence_mc_error"])}))
-    if d.get("composition_bic_weight") is not None:
+    if d.get("composition_bic_weight") is not None and d.get("composition_count") != 1:  # (one: a weight of 1)
         lines.append(("Composition BIC weight {weight}.", {"weight": f"{d['composition_bic_weight']:.4g}"}))
     if d.get("composition_modes", 1) > 1 and d.get("composition_log_evidence_mc_error") is not None:
         lines.append(("Composition log evidence {estimate} (bootstrap Monte Carlo error).", {

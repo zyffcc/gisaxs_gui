@@ -204,8 +204,10 @@ def create_curve_fit(*, predict_settings=None):
         proposals = network.load()
         if substrate is not None:
             chosen.update(substrate=substrate, grazing=grazing)
-        elif grazing and cut_qz and two_paths:
-            chosen["qz_minus"] = exit_path_qz(grazing)
+        elif grazing and cut_qz:  # the solution keeps the measured angles and λ (not their equivalent at 0.1 nm)
+            chosen["grazing"] = grazing
+            if two_paths:
+                chosen["qz_minus"] = exit_path_qz(grazing)
         settings = predict_options({"seed": CURVE_FIT_SEED, "qz": cut_qz,
                                     "reflected_beam": True if cut_qz else None, **chosen, **algorithm})
         heard = {}

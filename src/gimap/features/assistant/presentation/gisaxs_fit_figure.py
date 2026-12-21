@@ -7,6 +7,7 @@ as its axes do."""
 from __future__ import annotations
 
 import math
+import textwrap
 from pathlib import Path
 from typing import Optional
 
@@ -24,6 +25,9 @@ WIDEN = 1.6
 """The q axis runs from the fitted range's ends, widened by this factor on the log scale, within the data: points
 far inside the beam stop (|q| ≈ 10⁻⁴ Å⁻¹) are no part of the figure."""
 POOR = "Poor fit · check residuals"
+TITLE_WIDTH, LEGEND_WIDTH = 50, 66
+"""Characters per line of the title (7 pt) and of a legend entry (6 pt) on a figure one column wide: longer text is
+wrapped, not cut at the figure's edges."""
 STATES = {"alone": "Fitted model", "reported": "Most probable of {n} models", "other": "Solution {k} of {n}, not the "
           "most probable"}
 
@@ -127,20 +131,30 @@ def fit_figure(fit: dict, index: Optional[int] = None, *, width_cm: float = COLU
     below.scatter(q[good], residual[good], s=2.5, color=DATA_COLOUR, linewidths=0)
     below.set_ylabel(ylabel)
     below.set_xlabel("|qy| (Å⁻¹)")
-    axes.set_ylabel("Intensity")
+    axes.set_ylabel(intensity_label(data))
     axes.tick_params(labelbottom=False)
-    axes.set_title(f"{fit.get('curve') or 'horizontal cut'}\n{fit_state(fit, index)}", fontsize=7, parse_math=False)
+    title = textwrap.fill(str(fit.get("curve") or "horizontal cut"), TITLE_WIDTH)
+    axes.set_title(f"{title}\n{fit_state(fit, index)}", fontsize=7, parse_math=False)
     from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 
     below.xaxis.set_major_locator(LogLocator(subs=(1.0, 2.0, 5.0)))  # (a cut spans about a decade: 0.01, 0.02, 0.05)
     below.xaxis.set_major_formatter(FuncFormatter(lambda value, _position: f"{value:g}"))
     below.xaxis.set_minor_formatter(NullFormatter())
-    figure.legend(handles, [handle.get_label() for handle in handles], loc="outside lower center", fontsize=6,
-                  frameon=False, markerscale=2, ncols=1)
+    figure.legend(handles, [textwrap.fill(handle.get_label(), LEGEND_WIDTH) for handle in handles],
+                  loc="outside lower center", fontsize=6, frameon=False, markerscale=2, ncols=1)
     style_publication_axes(axes)
     style_publication_axes(below)
     axes.tick_params(which="both", labelbottom=False)
     return figure
+
+
+def intensity_label(data: dict) -> str:
+    """The y axis: the intensity with its unit as Analyze named the cut's (``I (counts/pixel)`` → *Intensity
+    (counts/pixel)*), else in arbitrary units."""
+    label = str(data.get("intensity_label") or "")
+    if label.startswith("I (") and label.endswith(")"):
+        return f"Intensity {label[2:]}"
+    return f"Intensity ({label})" if label and label != "I" else "Intensity (arb. units)"
 
 
 def write_fit_figure(fit: dict, index: Optional[int], path) -> Optional[Path]:
@@ -154,4 +168,5 @@ def _column(data: dict, key: str, size: int) -> np.ndarray:
     return values if values.size == size else np.full(size, math.nan)
 
 
-__all__ = ["POOR", "STATES", "fit_figure", "fit_label", "fit_state", "fitted_points", "write_fit_figure"]
+__all__ = ["POOR", "STATES", "fit_figure", "fit_label", "fit_state", "fitted_points", "intensity_label",
+           "write_fit_figure"]

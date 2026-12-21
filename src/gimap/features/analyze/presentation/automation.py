@@ -251,7 +251,7 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
         return {
             "key": curve.key, "title": curve.title, "x": x, "y": np.asarray(curve.intensity, dtype=float),
             "sigma": np.asarray(curve.sigma, dtype=float), "pixels": np.asarray(curve.pixels, dtype=float),
-            "x_label": x_label, "region": dict(curve.region),
+            "x_label": x_label, "region": dict(curve.region), "y_label": curve.y_label,
         }
 
     def peak_pixel_checks(self, peaks) -> list[dict]:

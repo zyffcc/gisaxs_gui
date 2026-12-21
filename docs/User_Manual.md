@@ -2230,7 +2230,7 @@ the file, αi and the columns and rows of the two cuts.
 |---|---|---|
 | **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with the αc it was read at and how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength), whose **Next:** line opens the αc setting | No fringes: the row reads *none*, a result (the cut shows no layer of one thickness), not a missing value; fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
 | **In-plane length 2π/q*** | The strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (the slope of the falling cut flattens, no peak) are marked ≈, without ±; an ordered film names its structure | No side maximum or change of slope away from qy = 0 (the bend of a central peak is none). **Next:** Send to Fitting fits particles and the distance between them |
-| **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), the critical angle αc (apparent) and the electron density of the layer that makes the band | No band between the horizon and αf = 1.5°, or the brightest row at or below the horizon (check αi and the beam centre); no αi |
+| **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), the critical angle αc (apparent) and the electron density of the layer that makes the band, with those of Si, SiO₂ and glass at the beam's energy beside it: a band clearly below the substrate's is the film's | No band between the horizon and αf = 1.5°, or the brightest row at or below the horizon (check αi and the beam centre); no αi |
 
 **Plots** shows the vertical cut against αf with its maxima and minima, the fringes' k′z against their order with the
 straight line through them, and the horizontal cut with q*. **Save…** writes the rows as `<stem>_model_free.csv` with
@@ -2705,7 +2705,12 @@ by intensity beside it; compare its χ²ᵣ with the solution's in **Results**, 
 The reported solution is judged as Fitting's **Results** judges a fit (section 6.5), on the points it fitted with
 their σ. With χ²ᵣ above 10 it misses the curve by far more than its noise; with residuals that stay on one side along
 stretches of the curve it misses it systematically. A point to check (**Fit**) then says so: with χ²ᵣ above 10 its R
-and D are not measurements; with a systematic misfit, check the residuals before quoting them. The saved figure's
+and D are not measurements; with a systematic misfit, check the residuals before quoting them. The R and D rows of
+the card carry **!** with the same words, as does a fit that did not converge; for χ²ᵣ above 10 and an unconverged
+fit they begin with *not determined (this fit 4.7 nm)*. A run whose only points are such
+checks of its fit lists them under **Checks of the results** and is *completed with checks*: there is nothing to
+answer, and running it again gives the same fit; a point that asks for the particle shape asks for input. The saved
+figure's
 title reads *Poor fit · check residuals*. The Bragg rings of a powder or a
 calibrant give such a misfit. When the deviations the noise does not explain are 1 % of the intensity or less, they
 are the precision of the data, not a poor fit: the Decisions say so (fit caveat), R and D are usable, and their ± may
@@ -2773,7 +2778,8 @@ probability, parameters in nm, the 68 % intervals of R, h and D, χ²ᵣ and the
 a bound in `at_bounds` and the reported one in `chosen`) and **Save Plot…** save the results; **Save Plot…** draws
 the solution selected in the table as Fitting's **Save Plot…** does: the fitted points with their σ, the points not
 fitted in grey, the fit, the residuals (I − fit)/σ under it and, in the title, the state of the fit (*Most probable
-of 2 models*, *Poor fit · check residuals*), as PNG, TIFF, SVG or PDF. **Refine in Fitting**
+of 2 models*, *Poor fit · check residuals*), with the intensity in the cut's unit (*counts/pixel* unless the frame
+was normalised), as PNG, TIFF, SVG or PDF. **Refine in Fitting**
 opens the prepared curve (the halves chosen) in Fitting.
 
 As for GIWAXS, the report's *Decisions* (**Show the Full Text**) say what the numbers are. q is kinematic. Near
@@ -3176,7 +3182,7 @@ record them (section 5.3).
   the files' modification times (Physics and Methods 11.1). The note below **Frame axis** names the
   time source, or why seconds are unavailable: **Time (s)** chosen for frames without a time gives frame numbers
   and says so there; frames taken at a constant interval then get their time from **Time Step…** (under **Logged
-  quantity**), or a log of the run with a time column (**Log File…**) can be the axis. With a log loaded (**Logged quantity**, below), its quantities are
+  quantity**; offered with the step, as *time (min) · Δt = 150 s*), or a log of the run with a time column (**Log File…**) can be the axis. With a log loaded (**Logged quantity**, below), its quantities are
   choices here too. When the file names give a quantity with its unit — `film_T120C_0003.tif`, `anneal_t30min`,
   `cell_-0.2V`, `x12.5mm` — in at least half of the rows and it changes, it is offered as well, as
   **Temperature (°C) · file names**, as soon as the frames are listed; its tooltip shows one name with its value, and
@@ -3375,8 +3381,9 @@ a frame fails. Stopping keeps the frames completed.
 **The dialog:**
 
 - Top: **Frames** (**Every** n-th listed frame), **Settings** (a summary, with **Load Settings…** /
-  **Save Settings…**; for GISAXS and GIWAXS it gives αi and, when nobody typed it, where it came from: the
-  instrument profile, the file, or measured on the frame), **Cuts** (the cut every frame gets, with the box **Find the cut again in every
+  **Save Settings…**; it names the geometry, with the calibration file an instrument profile was read from, as
+  *profile “Detector 1043×981” · from lab_geometry.poni*; for GISAXS and GIWAXS it gives αi and, when nobody typed
+  it, where it came from: the instrument profile, the file, or measured on the frame), **Cuts** (the cut every frame gets, with the box **Find the cut again in every
   frame**, section 5.6), **Speed**.
 - Middle, four groups:
 
@@ -3452,13 +3459,19 @@ scan, without `_m01`.
   cut** fitted with **Predict parameters**, as in section 5.5 (**Model**: **Automatic (the network chooses the
   composition)** — one or two populations of spheres and upright cylinders, with or without a paracrystal — or
   one sphere, random cylinder or upright cylinder with a paracrystal; a cut of more than 1000 points is merged
-  first). Every frame is predicted from its own data, without start values. The two halves are never fitted
+  first). Every frame is predicted from its own data, without start values, and fitted with the model of Fitting:
+  its own αi and wavelength and the exit angle of its cut, as **Send to Fitting** gives them. A frame without αi is
+  fitted at the effective interface (q_z = 0) and its note says so. The two halves are never fitted
   together. One row per frame, the most probable solution: `halves`, `points`, model, `chi2` (χ²ᵣ, as in section
   5.5), `probability`, `fit` (*ok*, *poor fit*, *systematic misfit*, *precise data* or *not converged*, as Fitting's
   Results would say it), and for each population its `weight` (normalised amplitude), `share` (its part of the fitted curve) and
   the parameters in nm, R, h and D with their 68 % interval (`low68`, `high68`). When the most probable composition
   is not the same in every frame, a line at the top of the table says how often each was chosen: compare a size only
-  between frames of one composition, or choose the **Model**. From some seconds to a few minutes per frame, depending on the number of points and the computer. The halves
+  between frames of one composition, or choose the **Model**. Frames whose `fit` is *poor fit*, *systematic
+  misfit* or *not converged* are counted in a line at the top of the table, in the README (**CHECK**) and at the
+  end of the batch: their values are not measurements; leave them out of a trend, or fit the series frame by frame in Fitting
+  (**Send Series to Fitting…**). The trend plot shows χ²ᵣ, then R, D and h of each population with their 68 % intervals as bars;
+  the points of poor fits are hollow and not joined to the others. From some seconds to a few minutes per frame, depending on the number of points and the computer. The halves
   preselected are those of the Cuts step when it shows the mean or one half, otherwise those of the last batch.
   A frame without counts, or without points on the chosen half (*No points on the q > 0 half*), is not fitted
   and its reason is listed. The curves for Fitting still hold both halves with signed qy and name the choice.
@@ -4302,7 +4315,9 @@ Contributions are intensities that add up to the model, not particle fractions. 
   (> its lower limit, χ² profile)* —, *not determined (L ± σ)* or marks the ± with ⚠, its tooltip the line. A length
   the curve determines with σL/L held shows *(σL/L 0.2 held)* beside its ± and gets a line on the spread it assumes:
   for q_min·L ≤ 3 it suggests fitting the spread, above it entering the spread from microscopy or reporting the range
-  of L from fits with σL/L 0.1 and 0.3. After Predict parameters, report the least-squares value with its interval; a posterior
+  of L from fits with σL/L 0.1 and 0.3. When σnn/D of a component ends at its upper limit, the curve shows no
+  neighbour order: D reads *not determined (value nm)* with ⚠, its tooltip what to do ([Physics and Methods,
+  section 9.5](Physics_Manual.md#95-structure-factor-one-dimensional-paracrystal)). After Predict parameters, report the least-squares value with its interval; a posterior
   median far from it means the curve determines the value poorly (the column tooltips say so). Saved models keep their
   original laws. Models with these laws, weights or file resolution are saved in the `gimap_fit_model_v3` JSON
   format.
@@ -4508,7 +4523,10 @@ The results, from the top:
   the type **NXcanSAS (*.h5)** for an HDF5 file with two SASentry groups: the points fitted (Idev = the σ used for
   fitting, Qdev = dQ when used) and the model, with Q = |q| in 1/nm. The record is then next to the file and inside
   it. **Save Plot…** writes the plot and residuals as a PNG, SVG or PDF on white, with the visible terms, the shaded
-  fitting range and, with file-σ weighting, the measured error bars. **Save Model…** writes the model as JSON, to
+  fitting range (named in the legend) and, with file-σ weighting, the measured error bars. Its title says what the
+  line is (*Fitted model*, *Trial model · no fit*, *Poor fit · check residuals* …) and the model, as *upright
+  cylinder + 1D paracrystal*; under it χ²ᵣ of a current fit and the intensity column read. The model is drawn over
+  the points. **Save Model…** writes the model as JSON, to
   load for another curve with **Load Model…**; it carries no fit statistics and can be saved before any curve is
   open (a plot needs a curve).
 - **Copy Methods Text** (beside **Save Plot…**) copies two paragraphs for a paper from the last Refine or Search. The
@@ -4601,13 +4619,17 @@ simulated cuts ([README](../tools/benchmarks/README.md)).
 2. A cut sent from Analyze brings its incidence angle, exit angle and wavelength into Model when it opens. The line
    under **Particles** names them and the level they give (*Cut from Analyze: αi 0.463°, αf 0.1755°, λ 0.134 nm ·
    two paths, reflection fitted*), and the Run Log records them. A curve opened afterwards without such a record
-   returns these values to what Model held before, unless you entered them yourself. To enter or change the
+   returns these values to what Model held before, unless you entered them yourself. When Model's angles or
+   wavelength differ from those recorded with the open curve (an edit, a model loaded afterwards), the line says so
+   in colour and gives the recorded values. To enter or change the
    geometry, open **Cut geometry and substrate…** and enter the incidence and exit angles in degrees and the
    wavelength in nm or the photon energy in keV. The geometry recorded with the curve is shown above the form;
    **Copy αi, αf and λ to model fields** copies it (for a record without the exit angle, **Copy αi and λ to model
    fields**; enter αf yourself). **OK** applies the values to the model. For a known substrate, select Si, SiO₂, plate glass or Au (4.9–30 keV), or select
    **Typed δ, β** and enter both optical constants at the cut's wavelength. For a coated substrate, tick **Top layer**
-   and enter the film thickness in nm and its δ and β. The Fit panel and Fit details name the substrate.
+   and enter the film thickness in nm; under **Layer material** choose a material of the table — SiO₂ for a
+   thermally oxidised Si wafer — whose δ and β at the beam's wavelength fill the two fields, or **Typed δ, β** and
+   enter them. The Fit panel and Fit details name the substrate.
    The geometry sets the level of the scattering model:
    - level 1, the effective interface: both angles zero;
    - level 2, the Born term at the cut's q_z: a single angle;
@@ -4684,8 +4706,8 @@ its curve. A fixed value or a narrower range in the receiving Model can change t
 - **Fit details…** gives, under *Sampling details*, the number of fitted points and the point spacing near the
   measured intensity maximum, as a ratio to the validation grid (397 linearly spaced points over 0.02–2 nm⁻¹, Δq = 0.005 nm⁻¹). A ratio of 3 means
   that the points near the maximum are three times as far apart as on that grid. Below 80 points, check whether the
-  cut resolves its features. Above 400 points, sampling can fall back to BIC: rebin to 150–250 log-spaced points and
-  run Predict parameters again.
+  cut resolves its features. Above 400 points, sampling can fall back to BIC: narrow the **Fitting range** (Curve
+  step) to the q where the curve has its features and run Predict parameters again.
 - For a measured cut with a reflected beam, select **Reflected beam present in the data**. For a level-1 fit, enter
   the measured q₊ under **Measured q_z for level-1 flags (nm⁻¹)** if you know it; this value affects only the flags.
   In Single analysis, opening another curve or a project clears both settings.
@@ -4909,7 +4931,10 @@ counted as a failed fit. **Pause** lets the current frame finish first. Complete
 
 - How many frames were fitted, failed or did not converge, with the halves and points per frame. A frame whose beam
   tail stopped at an edge of its range, or with a value without a finite error, is **flagged**: marked in the list,
-  counted at the end of the run and listed under `flagged` in the record.
+  counted at the end of the run and listed under `flagged` in the record. Hovering over its row names the values as
+  the Model step does (*Flagged: Tail A (at an edge of its range)*); when only terms of the background are flagged,
+  it adds that the particle values are fitted but their ± can come out too small: compare them with the
+  neighbouring frames.
 - A table with a row per frame: χ²ᵣ, each free value ± 1σ, **Started from**, the **Flags**, the **Points** fitted
   and the **Halves**. Click a row to see that frame's curve and model; a failed frame shows its reason. **Started
   from** says where the frame's kept fit started: *continued from frame n* (the frame before; in the *backward
@@ -4928,7 +4953,9 @@ counted as a failed fit. **Pause** lets the current frame finish first. Complete
   The plot is titled with the name of the series. When the curves record when their frames were measured (curves
   for Fitting that Analyze wrote from frames with a time stamp, or text curves whose header has a line such as
   `# time 80 s`, `# t = 1.5 min` or `# elapsed time: 12 s` — with its unit; exposure and counting times are not
-  read), the box beside the value plots it against **Time (s)** since the first fitted frame.
+  read), the box beside the value plots it against **Time (s)** since the first fitted frame; a run of 10 min or
+  more is drawn in minutes. A red ring marks each frame whose value is not a plain result (poor fit, not converged or
+  flagged). A saved trend is titled with the model, the value and the series, as *Sphere: R (nm) · sampleA*.
 - Select **Radius and spacing (nm)** to plot R and D for the same particle on one axis. The legend names the
   estimates and the error bars. **Save Trend…** writes the displayed trend. **Save Table…** writes all fitted
   parameters and their errors. When detector times are available on a common clock, the CSV includes

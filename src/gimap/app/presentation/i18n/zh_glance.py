@@ -89,4 +89,16 @@ GLANCE_ZH = {
         "贡献了曲线大部分强度的颗粒群在 {models} 个可能模型（占权重的 {percent} %）中各自的 R：尺寸取决于所假设的颗粒形状。如果知道形状，请给出（结果中的颗粒形状）并重新运行，或在拟合中精修一个模型。",
     "D of the population that accounts for most of the curve, in each of the {models} probable models ({percent} % of the weight): the distance depends on the model assumed.":
         "贡献了曲线大部分强度的颗粒群在 {models} 个可能模型（占权重的 {percent} %）中各自的 D：距离取决于所假设的模型。",
+    # R and D of a fit whose values cannot be quoted as they are (guided_glance.FIT_DOUBTS)
+    "from a poor fit: not a measurement": "来自拟合不佳的结果：不是测量值",
+    "None of the compositions tried describes the cut (Fit quality χ²ᵣ below), so this value is not a measurement. "
+    "To check says what to try.":
+        "试过的组成都描述不了这条切线（见下方的拟合质量 χ²ᵣ），所以这个值不是测量值。待查看里写了可以怎么做。",
+    "the model leaves out part of the curve: look at the residuals first": "模型漏掉了曲线的一部分：先看残差",
+    "The residuals lie on one side along stretches of the curve: the model leaves out something the curve shows. "
+    "Look at the fit over the curve (the Results tab, fit_curve.csv) before you quote this value.":
+        "残差在曲线的一段段上偏向同一侧：模型漏掉了曲线显示的某些东西。引用这个值之前，先看拟合曲线与数据的对比（结果标签页，fit_curve.csv）。",
+    "the fit did not converge: not a measurement": "拟合没有收敛：不是测量值",
+    "The fit stopped before it converged, so this value is not a measurement. Refine the model in Fitting.":
+        "拟合在收敛之前就停止了，所以这个值不是测量值。请在拟合中精修这个模型。",
 }

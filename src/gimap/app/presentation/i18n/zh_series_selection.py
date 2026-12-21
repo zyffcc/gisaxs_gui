@@ -17,6 +17,7 @@ SERIES_SELECTION_ZH = {
     "Predict least squares": "预测解最小二乘值",
     "Posterior median (68%)": "后验中位数（68% 区间）",
     "Refined fit (±1σ)": "精修值（±1σ）",
+    "poor fit, not converged or flagged": "拟合差、未收敛或已标记",
     "Chosen by": "选解规则",
     "Rank": "排名",
     "p chosen": "所选概率",

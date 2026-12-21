@@ -278,6 +278,7 @@ class GisaxsToolsMixin:
         if side is None:
             choice = self.results.gisaxs.get("halves") or choose_halves(curve.x, curve.y, curve.pixels)
             side = choice.fit_side
+        self._intensity_label = getattr(curve, "y_label", "")  # (the unit of the fit record's data)
         return side, prepare_cut(curve.x, curve.y, curve.sigma, curve.pixels, side)
 
     def _tool_in_plane_spacing(self, side: Optional[str] = None, min_points: int = SPACING_MIN_POINTS,
@@ -291,6 +292,8 @@ class GisaxsToolsMixin:
         spacing, note = found.spacing, found.note
         record = None if spacing is None else {
             "q": spacing.q, "distance_nm": spacing.distance_nm, "snr": spacing.snr, "kind": spacing.kind,
+            # (the standard error of a resolved maximum; None for a broad peak or a shoulder)
+            "distance_err_nm": spacing.distance_err_nm if math.isfinite(spacing.distance_err_nm) else None,
         }
         self.results.gisaxs["spacing"] = record
         ordered = found.structure
@@ -364,8 +367,10 @@ class GisaxsToolsMixin:
         # As the fit reports it; else as the fitter's contract says (``CurveFitter``): both angles make level 3.
         level = diagnostics.get("substrate_level") or (4 if surface else 3 if grazing else 2 if cut is not None else 1)
         solutions = [_solution(row) for row in rows]  # most probable first: the first is the one reported
-        if len(solutions) == 1 and (components or shape):  # one composition, given: its probability of 1 is no finding
-            solutions[0]["alone"] = True
+        compared = (rows[0].get("diagnostics") or {}).get("composition_count")
+        if len(solutions) == 1 and (components or (shape and compared in (None, 1))):
+            solutions[0]["alone"] = True  # one composition, given: its probability of 1 is no finding (a shape given
+            # compares its population with and without a paracrystal: the one left has a weight that says something)
         self.results.gisaxs["fit"] = {
             "side": side, "curve": note, "points": int(x.size), "q_range_inv_angstrom": [float(x.min()), float(x.max())],
             "substrate_level": level,
@@ -388,7 +393,7 @@ class GisaxsToolsMixin:
             "curves": [_curve(row) for row in rows],
             "native": [_native(row) for row in rows],
             "data": {"q_inv_angstrom": x.tolist(), "intensity": y.tolist(), "sigma": marginal.tolist(),
-                     "fit_sigma": sigma.tolist()},
+                     "fit_sigma": sigma.tolist(), "intensity_label": getattr(self, "_intensity_label", "")},
         }
         head = solutions[0]
         plan = rows[0].get("reproduction")

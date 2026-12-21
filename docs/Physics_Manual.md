@@ -3418,6 +3418,10 @@ Otherwise it uses the Born term at the cut's vacuum q₊ = (2π/λ)(sin α_i + s
 spheres also the exit-reflected path at k_i − k_f = (2π/λ)(sin α_i − sin α_f) with a free effective reflection
 coefficient r (level 3, section 9.13). When either angle is unknown, it uses the effective interface at q_z = 0
 (level 1).
+Batch Export gives each frame its own α_i and λ and the α_f of its cut, as Send to Fitting does, and no substrate:
+its frames are fitted at level 3, a frame without α_i at level 1 with a note in its row. It counts the frames whose
+verdict (section 9.8) is *poor fit*, *systematic misfit* or *not converged* and draws their values apart in its
+trend, since they are not measurements.
 The report states the level under *Decisions*. The other model settings are Fitting's defaults: sizes Gaussian
 by number, the paracrystal of section 9.5 in the LMA, the beam tail A / (1 + (q/w)²), the diffuse term of a rough
 interface and a constant background (9.1).
@@ -4251,6 +4255,11 @@ A model saved by an earlier version is converted when read, its limits too: σD/
 
 D is kept at or above 2R by the fits (section 9.6).
 
+**No neighbour order.** As σnn/D grows, p falls and S(q) flattens towards one: at the upper end of its range
+(σnn/D = 1, section 9.6) the structure factor has no peak and the curve no longer fixes D. When a fit leaves σnn/D
+of a component at that end, Fitting reports D of that component as *not determined (value nm)* with ⚠, and the
+saved report and Copy Methods Text say so (*D not determined*): fit the curve without the structure factor.
+
 **Coupling: LMA or DA.** With **Coupling** of a card (shown when Distance D is on) the paracrystal enters in one of
 two ways:
 
@@ -4990,7 +4999,8 @@ points per decade). To compare the sampling at a feature, the report gives the n
 and Δq at the measured intensity maximum, in nm⁻¹ and as a multiple of 0.005 nm⁻¹. This Δq is the mean of the gaps to
 the nearest distinct |q| on each side, or the one gap at an endpoint. A log-binned cut can have several times the
 validation spacing near its maximum. Below 80 fitted points, check that the features are resolved. Above 400,
-importance sampling may fall back to a BIC comparison: rebin to 150–250 log-spaced points.
+importance sampling may fall back to a BIC comparison: a narrower fitting range, over the q where the curve has its
+features, fits fewer points.
 
 **Benchmark.** On 200 simulated cuts that the network was not trained on, half in Fitting's own model and half with
 a resolution, a beam tail and roughness, the most probable solution has the true composition in 83 % and 65 % of the
@@ -7907,8 +7917,8 @@ halves of a cut, and the points left out by hand), the model (each population's 
 factor with LMA or DA, 9.2–9.5; the background, beam-tail and diffuse terms that are in the model), the scattering
 geometry (q_z = 0, 9.10; the Born or two-path terms; the four-term DWBA on the substrate with α_i, α_f and λ, 9.17; a
 vertical cut, 9.18), the q resolution, the objective and the method (9.7, 9.8), that the errors are the 1σ errors of
-(9.25), scaled by χ²_red (by the variance of ln I − ln M for a curve without point errors), the values held with their
-values, and the links (9.15). The Results paragraph gives each
+(9.25), scaled by χ²_red (by the variance of ln I − ln M for a curve without point errors) and do not include the
+choice of model, the values held with their values, and the links (9.15). The Results paragraph gives each
 population's free values with the error rounded to two significant digits and the value to the same place, 2R of
 cylinders and H = (H/R)·R of islands with its error (9.14), χ²_red (log RMSE for a curve without point errors) with
 the points and the free parameters, and the caution of 9.8 when the fit has one. A value the fit did not take (H/R at

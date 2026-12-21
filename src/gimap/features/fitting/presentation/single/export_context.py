@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import math
+
 from ...application.fit_quality import MISFITS, caution, solution_caution
+from ...domain.fit_model import FAMILIES, INTERFERENCES
 from .plotting import from_q
 
 
@@ -64,14 +67,32 @@ def column_details(curve):
     return " · ".join(parts), tuple(i + 1 for i in range(count) if i not in used)
 
 
-def figure_caption(curve, state):
+def model_words(model) -> str:
+    """The model in a figure's own words (not translated): ``sphere + 1D paracrystal``, components joined by ``&``."""
+    parts = []
+    for component in model.components:
+        label = FAMILIES[component.family][0]
+        words = label[:1].lower() + label[1:]
+        if component.structure:
+            interference = INTERFERENCES[component.interference][0]
+            words += " + " + interference[:1].lower() + interference[1:]
+        parts.append(words)
+    return " & ".join(parts)
+
+
+def figure_caption(curve, state, model=None, chi2=None):
+    """The figure's title: the state of the line drawn and the model; under it, for a fit, its χ²ᵣ and the intensity
+    column read."""
     text = CAPTIONS[state]
+    if model is not None and model.components:
+        text += ": " + model_words(model)
+    under = [f"χ²ᵣ {chi2:.3g}"] if chi2 is not None and math.isfinite(chi2) else []
     mapping = curve.columns or {}
     index = mapping.get("intensity")
-    if index is None:
-        return text
-    names = mapping.get("column_names") or ()
-    name = " ".join(names[index].split()) if index < len(names) else ""
-    if not name or len(name) > 24 or "$" in name:
-        name = "I"
-    return f"{text}\n{name} (column {index + 1})"
+    if index is not None:
+        names = mapping.get("column_names") or ()
+        name = " ".join(names[index].split()) if index < len(names) else ""
+        if not name or len(name) > 24 or "$" in name:
+            name = "I"
+        under.append(f"{name} (column {index + 1})")
+    return "\n".join([text, " · ".join(under)] if under else [text])

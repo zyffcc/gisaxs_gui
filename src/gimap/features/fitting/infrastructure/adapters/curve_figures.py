@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import textwrap
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +19,9 @@ from ...application.models import ExportCurveFigureRequest
 
 SUFFIXES = (".png", ".svg", ".pdf", ".tif", ".tiff")
 """The formats written (``shared/figures.save_figure``)."""
+TITLE_WIDTH = 52
+"""Characters of a title line at 8 pt across one column: longer lines wrap instead of running off the figure."""
+BAND_LABEL = "fitted q range"
 
 
 def _draw(axes, series, log_y: bool) -> None:
@@ -36,7 +40,8 @@ def _draw(axes, series, log_y: bool) -> None:
         axes.scatter(x, y, s=2.5 if series.marker == "o" else 6, color=series.color, label=series.label,
                      linewidths=0 if series.marker == "o" else 0.6, marker=series.marker)
     else:
-        axes.plot(x, y, lw=0.9, color=series.color, label=series.label, ls="--" if series.dashed else "-")
+        axes.plot(x, y, lw=0.9, color=series.color, label=series.label, ls="--" if series.dashed else "-",
+                  zorder=3)  # (the model over the points it is compared with)
 
 
 class MatplotlibCurveFigureWriter:
@@ -57,7 +62,8 @@ class MatplotlibCurveFigureWriter:
         if request.band is not None:
             for panel in (axes, below):
                 if panel is not None:
-                    panel.axvspan(*request.band, color="#f97316", alpha=0.06, lw=0)
+                    panel.axvspan(*request.band, color="#f97316", alpha=0.06, lw=0,
+                                  label=BAND_LABEL if panel is axes else None)
         for series in request.series:
             _draw(axes, series, request.log_y)
         if request.x_scale == "symlog":
@@ -73,9 +79,11 @@ class MatplotlibCurveFigureWriter:
             if shown.size:  # the points and curves decide the axis; an error bar below 0 runs off it
                 axes.set_ylim(0.5 * shown.min(), 2.0 * shown.max())
         if request.caption:
-            axes.set_title(request.caption, fontsize=8, parse_math=False)
+            title = "\n".join(textwrap.fill(line, TITLE_WIDTH, break_on_hyphens=False)
+                              for line in request.caption.splitlines())
+            axes.set_title(title, fontsize=8, parse_math=False)
         axes.set_ylabel(request.y_label)
-        if len(request.series) > 1:
+        if len(request.series) > 1 or request.band is not None:
             axes.legend(fontsize=7, frameon=False, markerscale=3)
         style_publication_axes(axes)
         if below is None:

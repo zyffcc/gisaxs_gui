@@ -59,6 +59,7 @@ def test_a_sphere_fit_says_how_it_was_fitted_and_what_it_gave_in_english_and_chi
             "in the local monodisperse approximation, plus a constant background") in methods
     assert "(effective-interface approximation)" in methods and "bounded least squares" in methods
     assert "1σ errors from the covariance matrix of the fit, scaled by χ²ᵣ" in methods and "Held fixed" not in methods
+    assert "These errors do not include the choice of model" in methods  # (another model can move R by more)
     model, errors = result.model, result.errors
     assert results.startswith("The fit gave R = " + format_number(model.get((0, "R")).value, errors[(0, "R")]) + " nm")
     assert f"χ²ᵣ = {result.chi2_reduced:.3g}, 220 points, {result.free} free parameters" in results
@@ -231,3 +232,17 @@ def test_a_settled_length_beyond_the_curve_says_so_a_two_sided_profile_keeps_2r_
         ("globals", "refl_amp"): 0.5, ("globals", "refl_phase"): 0.2, (0, "Int"): 10.0})
     text = fit_methods_text(sphere, _data(sphere, q), _result(sphere, {(0, "R"): 0.1, (0, "Int"): 1.0}))
     assert "reflection coefficient |r| = 0.5, arg r = 0.2 rad" in text
+
+
+def test_a_distance_without_neighbour_order_is_not_determined_in_the_paragraph():
+    """σnn/D at the upper end of its range: S(q) has no peak, so the Results paragraph says D is not determined, as the
+    Results table does, and gives no number for it (Physics and Methods 9.5)."""
+    model = FitModel((new_component("sphere", radius=6.0, distance=25.0),)).with_values(
+        {(0, "Int"): 5000.0, (0, "sigma_R"): 0.12, (0, "sigma_nn"): 1.0, ("globals", "background"): 3.0})
+    errors = {(0, "Int"): 50.0, (0, "R"): 0.1, (0, "sigma_R"): 0.01, (0, "D"): 1.5, (0, "sigma_nn"): math.nan,
+              ("globals", "background"): 0.1}
+    text = fit_methods_text(model, _data(model), _result(model, errors, at_bounds=[(0, "sigma_nn")]))
+    results = text.split("\n\n")[1]
+    assert "D not determined (σnn/D at the upper end of its range: no neighbour order)" in results
+    assert "D = 25" not in results and "R = 6.00 ± 0.10 nm" in results
+    assert _zh(fmt.NO_ORDER_SAID) != fmt.NO_ORDER_SAID

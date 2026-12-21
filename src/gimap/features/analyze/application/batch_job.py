@@ -33,7 +33,7 @@ from ..domain import GISAXS, Curve, SeriesCorrection
 from .export_record import detector_title
 from .batch_export import BALANCED, FAST, FOLDERS, GENTLE, SPEEDS, BatchChoices, chosen_curves, export_frame
 from .batch_geometry import FolderCalibration
-from .batch_fit import FIT_MODEL, FIT_NUMBERS, FIT_ORIENTATION, FIT_PEAKS, FIT_WINDOW, peak_inputs
+from .batch_fit import FIT_MODEL, FIT_NUMBERS, FIT_ORIENTATION, FIT_PEAKS, FIT_WINDOW, cut_geometry, peak_inputs
 from .batch_gisaxs_numbers import numbers_row
 from .batch_orientation import OrientationSetup, frame_orientation
 from .geometry_checks import geometry_checks
@@ -172,6 +172,8 @@ class FrameOutcome:
     """``(x, intensity, x_label, label, (path, frame_index))`` of the live curve."""
     peak_inputs: list = field(default_factory=list)
     model_curve: Optional[Curve] = None
+    model_geometry: dict = field(default_factory=dict)
+    """The geometry of the model curve's cut (``batch_fit.cut_geometry``; ``{}``: not known)."""
     window_curve: Any = None
     """The curve of the window fit (``peak_window.WindowCurve``; ``None``: the frame has none)."""
     window_saturated: tuple = ()
@@ -333,6 +335,7 @@ def run_frame_job(tools: FrameTools, job: FrameJob) -> FrameOutcome:
         outcome.peak_inputs = peak_inputs(analysis, maps=tools.analyze_frame.maps_of(analysis))
     elif choices.fit == FIT_MODEL:
         outcome.model_curve = fit_input_curve(analysis)
+        outcome.model_geometry = cut_geometry(analysis)
     elif choices.fit == FIT_WINDOW and job.window_curve:
         outcome.window_curve = window_curve_of(analysis, job.window_curve)
         outcome.window_saturated = saturated_bins(analysis, job.window_curve)

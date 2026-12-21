@@ -61,7 +61,10 @@ class MatplotlibFigureWriter:
     def write_panels(self, panels, path: Path, *, x_label: str = "frame", title: str = "") -> Path:
         """Stacked panels sharing x: ``panels`` = ``[(y_label, [(name, x, y[, error[, (low, high)]]), …][,
         options]), …]`` (a fit trend); ``options`` ``{"min_span": f}`` keeps the y axis at least ``f`` times the values
-        wide (values without bars whose scatter is not a trend).
+        wide (values without bars whose scatter is not a trend); ``{"poor": mask}`` draws the points of the frames
+        ``mask`` marks (fits that are not measurements) hollow and not joined to the others, named in the legend;
+        ``{"unjoined": True}`` draws points without lines (values of different models from frame to frame).
+        ``error`` is one σ per point, or two rows (below, above) for an interval that is not symmetric.
 
         A curve without any value is left out (no empty entry in the legend), ``error`` is drawn as bars and
         ``(low, high)`` as a shaded band behind them (a systematic range), the
@@ -85,17 +88,26 @@ class MatplotlibFigureWriter:
                 x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
                 error = np.asarray(rest[0], dtype=float) if rest and rest[0] is not None else None
                 color = CURVE_COLORS[index % len(CURVE_COLORS)]
+                poor = np.asarray(option.get("poor", np.zeros(x.shape, dtype=bool)), dtype=bool)
+                if poor.shape == x.shape and poor.any():
+                    shown = poor & np.isfinite(y)
+                    axes.plot(x[shown], y[shown], ls="none", marker="o", markersize=3.2, mfc="white", mec=color,
+                              mew=0.8, label=f"{name}: poor fit, not a measurement" if shown.any() else None)
+                    y = np.where(poor, np.nan, y)
                 if len(rest) > 1 and rest[1] is not None:
                     low, high = (np.asarray(part, dtype=float) for part in rest[1])
                     shown = np.isfinite(low) & np.isfinite(high)
                     if shown.any():
                         axes.fill_between(x, np.where(shown, low, np.nan), np.where(shown, high, np.nan), where=shown,
                                           color=color, alpha=0.18, lw=0, label=f"{name}: systematic range")
-                if error is not None and np.isfinite(error).any():
-                    axes.errorbar(x, y, yerr=np.where(np.isfinite(error), error, 0.0), marker="o", markersize=2.5, lw=0.8,
-                                  elinewidth=0.6, capsize=1.2, color=color, label=name)
+                line = 0.0 if option.get("unjoined") else 0.8
+                drawn_any = np.isfinite(y).any()  # (every point poor: only the hollow ones, no empty legend entry)
+                if error is not None and np.isfinite(error).any() and drawn_any:
+                    bars = np.where(np.isfinite(error) & (error > 0), error, 0.0)  # matplotlib refuses a negative bar
+                    axes.errorbar(x, y, yerr=bars, marker="o", markersize=2.5,
+                                  lw=line, elinewidth=0.6, capsize=1.2, color=color, label=name)
                 else:
-                    axes.plot(x, y, marker="o", markersize=2.5, lw=0.8, color=color, label=name)
+                    axes.plot(x, y, marker="o", markersize=2.5, lw=line, color=color, label=name if drawn_any else None)
             axes.set_ylabel(y_label)
             style_publication_axes(axes)
             if option.get("min_span"):

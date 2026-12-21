@@ -30,7 +30,7 @@ from ...application.single_fit import FAMILIES
 from ...application.series_fit import (
     POOR_CHI2,
     file_name,
-    flag_names,
+    flag_paths,
     flagged_fit,
     parameter_columns,
     poor_fit,
@@ -49,6 +49,9 @@ from .start_texts import START, START_TIP, start_text, start_tip
 
 FLAGGED_LINE = "Flagged (a value not determined, or the beam tail at an edge of its range): frames {frames}"
 FLAGGED_FRAME = "Flagged: {values}"
+FLAG_WHY = {"bound": "at an edge of its range", "undetermined": "not determined"}
+BACKGROUND_ONLY = ("Only terms of the background are flagged: the particle values are fitted, but with a term at an "
+                   "edge their ± can come out too small; compare them with the neighbouring frames.")
 STALE = "Changed after the fit: Start again"
 """The halves, the fitting range or the left-out points are no longer those of the run."""
 UNTOUCHED = "The model was the starting guess of Single analysis: it was never set up or fitted there."
@@ -230,7 +233,12 @@ class FitSeriesResultsMixin:
         if frame.ok and frame.state != "ok" and frame.reason:
             lines.append(tr(frame.reason))
         if flagged_fit(frame):
-            lines.append(trf(FLAGGED_FRAME, values=", ".join(flag_names(frame))))
+            flags = flag_paths(frame)
+            model = frame.result.model
+            values = ", ".join(f"{path_name(model, path, full=True)} ({tr(FLAG_WHY[why])})" for path, why in flags)
+            lines.append(trf(FLAGGED_FRAME, values=values))
+            if all(path[0] == "globals" for path, _why in flags):
+                lines.append(tr(BACKGROUND_ONLY))
         return "\n".join(lines)
 
     def _select_table_row(self, row: int) -> None:
@@ -506,17 +514,17 @@ class FitSeriesResultsMixin:
     def _plot_words(self, name: str) -> tuple[str, str]:
         """``(file name, title)`` of a saved plot: which value through which series, or which frame — and on
         which points. The words of the title are English, as the axes of a figure are."""
-        folder = self._folder_name()
         if name == "trend":
+            folder = self._folder_name()  # which sample: the files are in the saved table and record
             key, model = self.trend_combo.currentData(), self._start_model
             if model is None or not any(frame.ok for frame in self.fits.values()) or key is None:
                 return "series_trend", ""
             if paired_choice(key):
                 title = paired_label(model, key[0], translate=False)
-                return f"series_trend_{key[0] + 1}_R_D_nm", f"{title} · {folder} · {model_label_plain(model)}"
+                return f"series_trend_{key[0] + 1}_R_D_nm", f"{model_label_plain(model)}: {title} · {folder}"
             column = "chi2_reduced" if key == CHI2 else dict(parameter_columns(model)).get(key, "value")
-            value = "χ²ᵣ" if key == CHI2 else path_name(model, key, unit=True, translate=False, full=True)
-            return f"series_trend_{column}", f"{value} · {folder} · {model_label_plain(model)}"
+            value = "χ²ᵣ" if key == CHI2 else path_name(model, key, unit=True, translate=False)
+            return f"series_trend_{column}", f"{model_label_plain(model)}: {value} · {folder}"
         index = self._selected
         if index is None or not 0 <= index < len(self.paths) or not self.frame_plot.has_curves():
             return "series_frame", ""

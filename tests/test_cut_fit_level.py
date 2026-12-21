@@ -3,6 +3,7 @@ of a replayed record, and says how far it is while it runs."""
 
 from __future__ import annotations
 
+import copy
 import math
 
 import numpy as np
@@ -34,6 +35,8 @@ def test_both_angles_without_a_substrate_fit_the_exit_reflected_path_and_the_fit
     assert diagnostics["substrate_level"] == 3
     assert diagnostics["cut_qz_minus"] == pytest.approx(exit_path_qz(GRAZING))
     assert rows[0]["reproduction"]["options"]["qz_minus"] == pytest.approx(exit_path_qz(GRAZING))
+    kept = {key: rows[0]["global_params"][key] for key in GRAZING}  # the measured geometry, as Fitting shows it
+    assert kept == pytest.approx(GRAZING)
     stages = [item["stage"] for item in heard if "stage" in item]
     assert stages[0] == "proposals" and "refinement" in stages and stages[-1] == "sampling"
     assert all(0 <= item["done"] <= item["total"] for item in heard if "stage" in item)
@@ -56,3 +59,26 @@ def test_the_exit_reflected_path_needs_both_angles() -> None:
         2 * math.pi / .105 * (math.sin(math.radians(.4)) - math.sin(math.radians(.15))))
     with pytest.raises(ValueError, match="both positive grazing angles"):
         exit_path_qz({**GRAZING, "alpha_f": 0.})
+
+
+def test_a_solution_saved_with_angles_at_a_tenth_of_a_nanometre_keeps_the_measured_geometry_in_fitting() -> None:
+    """Solutions of earlier versions hold angles at λ = 0.1 nm that give the cut's k_i ± k_f: shown in Fitting,
+    Model keeps the measured αi, αf and λ of the curve (the same curve); other angles are the solution's."""
+    from src.gimap.features.fitting.application.single_fit import cut_model_solution, model_from_solution
+
+    q, y, sigma = _cut()
+    row = create_curve_fit()(q, y, sigma, components=(1,), cut_qz=_cut_qz(), grazing=GRAZING)[0]
+    plus, minus = _cut_qz(), exit_path_qz(GRAZING)
+    k = 2 * math.pi / 0.1
+    equivalent = {"wavelength": 0.1, "alpha_i": math.degrees(math.asin(0.5 * (plus + minus) / k)),
+                  "alpha_f": math.degrees(math.asin(0.5 * (plus - minus) / k))}
+    record = copy.deepcopy(row["model"])
+    for key, value in equivalent.items():
+        record["globals"][key]["value"] = value
+    older = dict(row, model=record, global_params={**row["global_params"], **equivalent})
+    base = cut_model_solution(row)  # Model of the curve, with its measured geometry
+    model, _ = model_from_solution(older, base)
+    assert {key: model.globals[key].value for key in GRAZING} == pytest.approx(GRAZING)
+    elsewhere = base.with_parameter(("globals", "alpha_i"), value=0.6)  # another cut: the solution's angles
+    model, _ = model_from_solution(older, elsewhere)
+    assert model.globals["wavelength"].value == pytest.approx(0.1)

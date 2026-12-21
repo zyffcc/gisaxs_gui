@@ -356,6 +356,23 @@ def _within(parameter: Parameter, value: float) -> Parameter:
     return Parameter(value, parameter.free, min(parameter.lower, value), max(parameter.upper, value))
 
 
+def _transfers(model: FitModel) -> Optional[tuple[float, float]]:
+    """(k_i + k_f, k_i − k_f) in nm⁻¹ of Model's grazing angles and λ; ``None`` without both angles."""
+    alpha_i, alpha_f, wavelength = (float(model.globals[key].value) for key in ("alpha_i", "alpha_f", "wavelength"))
+    if min(alpha_i, alpha_f, wavelength) <= 0:
+        return None
+    k = 2 * math.pi / wavelength
+    incident, exit_angle = math.sin(math.radians(alpha_i)), math.sin(math.radians(alpha_f))
+    return k * (incident + exit_angle), k * (incident - exit_angle)
+
+
+def _same_transfers(first: FitModel, second: FitModel) -> bool:
+    """Both models' angles and λ give the same vertical transfers (to 1e-6): the same curve."""
+    one, other = _transfers(first), _transfers(second)
+    return one is not None and other is not None and all(
+        math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-9) for a, b in zip(one, other))
+
+
 def model_from_solution(row: Mapping, base: Optional[FitModel] = None) -> tuple[FitModel, float]:
     """A quick-fit or 1D Predict solution as a model (free/fixed and ranges from ``base``), and the
     largest relative difference between the model's curve and the solution's own curve. ``row["sizes"]`` =
@@ -365,7 +382,11 @@ def model_from_solution(row: Mapping, base: Optional[FitModel] = None) -> tuple[
         proposed = cut_model_solution(row)
         model = constrain_proposal(proposed, base) if base is not None else proposed
         if proposed.substrate is not None or proposed.predict_level is not None:
-            model = replace(model, globals={**model.globals, **{key: proposed.globals[key] for key in GRAZING}})
+            kept = {key: proposed.globals[key] for key in GRAZING}
+            if base is not None and proposed.substrate is None and _same_transfers(proposed, base):
+                # (a solution that holds the angles at λ = 0.1 nm equivalent to the measured ones: Model's stay)
+                kept.update({key: base.globals[key] for key in ("alpha_i", "alpha_f", "wavelength")})
+            model = replace(model, globals={**model.globals, **kept})
     else:
         converted = native_solution_mapping(row)
         proposed = from_manual(converted.mapping)

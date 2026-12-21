@@ -184,17 +184,22 @@ def flagged_fit(frame) -> bool:
     return bool(frame.fitted and beam_tail.flagged(frame.result))
 
 
-def flag_names(frame) -> list[str]:
-    """What is flagged in a frame (``flagged_fit``): ``res_amplitude (bound)``, ``sigma_nn_1 (undetermined)`` …."""
+def flag_paths(frame) -> list[tuple]:
+    """What is flagged in a frame (``flagged_fit``): ``(path, "bound" | "undetermined")``."""
     if not frame.fitted:
         return []
+    result = frame.result
+    named = list(beam_tail.tail_flags(result))
+    tail = {path for path, _why in named}
+    return named + [(path, "undetermined") for path in beam_tail.undetermined(result, finite_only=True)
+                    if path not in tail]
+
+
+def flag_names(frame) -> list[str]:
+    """What is flagged in a frame, as the record names it: ``res_amplitude (bound)``, ``sigma_nn_1 (undetermined)``."""
     from .fit_uncertainty import parameter_name
 
-    result = frame.result
-    named = [f"{parameter_name(path)} ({why})" for path, why in beam_tail.tail_flags(result)]
-    tail = {path for path, _why in beam_tail.tail_flags(result)}
-    loose = [path for path in beam_tail.undetermined(result, finite_only=True) if path not in tail]
-    return named + [f"{parameter_name(path)} (undetermined)" for path in loose]
+    return [f"{parameter_name(path)} ({why})" for path, why in flag_paths(frame)]
 
 
 def prepare_frame(curve: Curve, settings: SeriesSettings, model: Optional[FitModel] = None) -> PreparedCurve:
@@ -544,8 +549,9 @@ def curve_source_record(token: str) -> dict:
                              "sigma_source": "none" if source.columns.sigma is None else "column"}}
 
 
-__all__ = ["FLAG_COLUMNS", "FrameFit", "FrameStages", "MADE_OF_COLUMNS", "POOR_CHI2", "STARTS", "STATES", "SeriesSettings", "TOO_FEW_POINTS",
-           "UNREADABLE", "file_name", "fit_frame", "flag_names", "flagged_fit", "next_start", "parameter_columns", "poor_fit",
-           "prepare_frame",
-           "series_counts", "series_record", "series_side", "series_table", "several_exits", "stages_of_curves",
-           "unusable_curves"]
+__all__ = [
+    "FLAG_COLUMNS", "FrameFit", "FrameStages", "MADE_OF_COLUMNS", "POOR_CHI2", "STARTS", "STATES", "SeriesSettings",
+    "TOO_FEW_POINTS", "UNREADABLE", "file_name", "fit_frame", "flag_names", "flag_paths", "flagged_fit",
+    "next_start", "parameter_columns", "poor_fit", "prepare_frame", "series_counts", "series_record", "series_side",
+    "series_table", "several_exits", "stages_of_curves", "unusable_curves",
+]

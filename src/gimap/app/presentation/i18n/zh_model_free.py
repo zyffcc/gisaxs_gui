@@ -172,6 +172,8 @@ MODEL_FREE_ZH = {
     "αc = {critical}° (apparent), electron density {rho} e⁻/Å³: the brightest Yoneda band, of the film or the "
     "substrate":
         "αc = {critical}°（表观值），电子密度 {rho} e⁻/Å³：最亮的 Yoneda 带，来自薄膜或衬底",
+    "Si {si}, SiO₂ {sio2}, glass {glass} e⁻/Å³ at this energy: a band clearly below the substrate's is the film's":
+        "此能量下 Si 为 {si}、SiO₂ 为 {sio2}、玻璃为 {glass} e⁻/Å³：明显低于衬底的带来自薄膜",
     "The Yoneda band lies where the exit angle equals the critical angle of the layer that makes it: αc = √(2δ), "
     "ρe = π sin²αc / (r_e λ²). Absorption moves the maximum slightly below αc, the angular resolution slightly "
     "above. αi = {incidence}° was measured on the frame from the specular reflection or the sample horizon.":

@@ -54,3 +54,25 @@ def test_a_cut_without_sigma_shows_the_relative_residual() -> None:
     top, below = figure.axes[:2]
     assert below.get_ylabel() == "(I − fit)/fit" and len(below.collections[0].get_offsets()) > 50
     assert figure.legends[0].get_texts()[0].get_text() == "data"
+
+
+def test_a_long_curve_note_and_legend_wrap_inside_the_figure_and_the_intensity_has_its_unit() -> None:
+    """The note of a prepared cut and the fit's legend can be long: they wrap within the figure's width, not cut at
+    its edges; the y axis names the intensity's unit as Analyze named the cut's (arbitrary units without one)."""
+    fit = _fit()
+    fit["curve"] = ("mean of both halves up to |qy| = 0.179 Å⁻¹; then the qy < 0 half alone to 0.278 Å⁻¹; 369 points "
+                    "averaged, 229 from one half alone (15 of them inside that range, where the other half has none)")
+    fit["solutions"][0].update(at_bounds=[{"parameter": "sigma_R", "component": 0, "bound": "upper"}])
+    fit["data"]["intensity_label"] = "I (counts/pixel)"
+    figure = fit_figure(fit)
+    figure.canvas.draw()
+    renderer = figure.canvas.get_renderer()
+    box = figure.bbox
+    texts = [figure.axes[0].title, *figure.legends[0].get_texts()]
+    for text in texts:
+        extent = text.get_window_extent(renderer)
+        assert box.x0 + 0.01 * box.width <= extent.x0 and extent.x1 <= box.x1 - 0.01 * box.width, text.get_text()
+        assert box.y0 - 1 <= extent.y0 and extent.y1 <= box.y1 + 1, text.get_text()
+    assert figure.axes[0].get_ylabel() == "Intensity (counts/pixel)"
+    del fit["data"]["intensity_label"]
+    assert fit_figure(fit).axes[0].get_ylabel() == "Intensity (arb. units)"

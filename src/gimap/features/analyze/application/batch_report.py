@@ -34,6 +34,7 @@ from src.gimap.shared.version import SOFTWARE as RELEASE
 from ..domain import GISAXS
 from .batch_export import BATCH_TITLE, FOLDERS, BatchChoices, CurveTables, output_names
 from .batch_fit import (
+    poor_frames,
     FIT_MODEL,
     FIT_NONE,
     FIT_NUMBERS,
@@ -174,6 +175,10 @@ class BatchRun:
 
 
 _KINDS = ("tables", "per_frame", "nxcansas", "fit_input", "q_map", "cake", "detector_image", "q_map_image", "frames")
+MODEL_PLOT = ("the fitted values against the frame number: chi2 of each frame, then R, D (and h) with their 68 % "
+              "intervals as bars; hollow points are poor fits (fit column), whose values are not measurements")
+"""What the trend plot of a particle-model batch shows (README)."""
+
 _MEANING = {
     "tables": "one table per curve: x in the first column, then one column per frame (mean intensity per pixel; "
               "blank = no data); its header says how the frames were put on one x",
@@ -263,9 +268,10 @@ def _span(pairs: Sequence[Sequence[float]], digits: Optional[int] = None) -> str
     return text(unique[0]) if len(unique) == 1 else f"{text(unique[0])} to {text(unique[-1])}"
 
 
-def geometry_lines(run: BatchRun) -> list[str]:
+def geometry_lines(run: BatchRun, per_frame: bool = True) -> list[str]:
     """The geometry of the first frame in one line: distance, wavelength and the incidence angle with where it came
-    from (a 0° preview said as such). Every frame's own is in its ``_analysis.json``."""
+    from (a 0° preview said as such); where every frame's own is: its ``_analysis.json`` in ``curves/`` when those
+    were written (``per_frame``), else the batch record."""
     meta = run.first_metadata or {}
     geometry, resolution = meta.get("geometry") or {}, meta.get("geometry_resolution") or {}
     if not geometry.get("wavelength_angstrom") or not geometry.get("distance_m"):
@@ -280,8 +286,9 @@ def geometry_lines(run: BatchRun) -> list[str]:
         if source and nominal is not None and abs(float(nominal) - used) > 1e-6:  # Run Analysis took the frame's
             source = f"from the frame; {source} value {float(nominal):g} deg"
         parts.append(f"incidence angle {used:g} deg" + (f" ({source})" if source else ""))
-    return [f"Geometry of the first frame: {', '.join(parts)}. Every frame's settings are in its _analysis.json "
-            "(curves/) and the first frame's in the batch record."]
+    where = ("Every frame's settings are in its _analysis.json (curves/) and the first frame's in the batch record."
+             if per_frame else "The first frame's settings and each frame's cuts are in the batch record.")
+    return [f"Geometry of the first frame: {', '.join(parts)}. {where}"]
 
 
 def cut_lines(run: BatchRun, record_name: str) -> list[str]:
@@ -340,6 +347,12 @@ def result_lines(run: BatchRun, names: Mapping[str, str]) -> list[str]:
     if unfitted:
         lines.append(f"{len(unfitted)} of {len(run.fit_frames)} frames were not fitted: their reasons are in the note "
                      f"column of {names['fit']}.")
+    poor = poor_frames(run.fit_frames)
+    if poor:
+        lines.append(f"CHECK: {poor} of {len(run.fit_frames)} fitted frames fit poorly (the fit column of "
+                     f"{names['fit']}: poor fit, systematic misfit or not converged): their values are not "
+                     "measurements. Leave them out of a trend, or fit the series frame by frame in Fitting "
+                     "(Analyze > Send Series to Fitting...).")
     below = sum(bool(frame.get("below_horizon")) for frame in run.fit_frames)
     if below:  # (the numbers without a model: a Yoneda row below the horizon puts the geometry in doubt)
         lines.append(f"CHECK: in {below} of {len(run.fit_frames)} frames the brightest diffuse row lies at or below the "
@@ -387,6 +400,7 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
     if choices.fit == FIT_MODEL:
         meaning["fit_curves"] = meaning["model_curves"]
         meaning["fit"] = meaning["model_fit"]  # its chi2 is chi2/N, not a reduced chi2 (batch_model.py's header)
+        meaning["fit_plot"] = MODEL_PLOT
     elif choices.fit == FIT_WINDOW:
         meaning["fit_curves"] = meaning["window_curves"]
         meaning["fit"] = meaning["window_fit"]
@@ -429,7 +443,7 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
         quantity = f"absolute intensity in {export_text(unit)}"
     lines += ["", f"Units: q in 1/A (Angstrom^-1), angles in degrees, {quantity}.", NAMES]
     if run is not None:
-        lines += geometry_lines(run) + cut_lines(run, names["record"]) + sum_lines(run)
+        lines += geometry_lines(run, choices.per_frame) + cut_lines(run, names["record"]) + sum_lines(run)
         methods = methods_text(run.first_metadata or {})
         if methods:  # one paragraph for the batch: the frames share the settings, not their exposures
             lines += ["", f"Methods (from the record of the first of the {frames} frames; each frame's own is in its "

@@ -7,6 +7,7 @@ import pytest
 
 from src.gimap.features.fitting.application.series_selection import PredictAttempt
 from src.gimap.features.fitting.application.single_predict import Predicted
+from src.gimap.features.fitting.presentation.single.series_trend import DOUBTFUL
 from tests.test_fit_series import _model, _open_series, _pages, _series, _wait
 
 
@@ -47,18 +48,19 @@ def test_series_path_probabilities_quantiles_and_least_squares_toggle(tmp_path, 
         assert "HMM (s = 0.1" in page.selection_summary.text() and "68%" in page.selection_summary.text()
         plot = page.trend_plot
         points = np.arange(4) * 0.05 + 5
-        assert len(plot._source) == 1 and plot._source[0][0] == "Posterior median (68%)"
+        # (the frames of these invented fits that are poor or flagged also get a ring: the last curve, DOUBTFUL)
+        assert [name for name, _, _ in plot._source] == ["Posterior median (68%)", DOUBTFUL]
         np.testing.assert_allclose(plot._source[0][2], points + 0.05)
         assert plot.legend.isVisible() and not plot._source_markers[0].hollow
         _, bounds = plot._items[-1].getOriginalDataset()
         np.testing.assert_allclose(bounds[0::2], points - 0.10)
         np.testing.assert_allclose(bounds[1::2], points + 0.25)
         page.least_squares_check.setChecked(True)
-        assert [name for name, _, _ in plot._source] == ["Posterior median (68%)", "Predict least squares"]
+        assert [name for name, _, _ in plot._source] == ["Posterior median (68%)", "Predict least squares", DOUBTFUL]
         np.testing.assert_allclose(plot._source[1][2], points)
         assert plot._source_markers[1].hollow and plot._source_markers[1].size < plot._source_markers[0].size
         page.least_squares_check.setChecked(False)
-        assert len(plot._source) == 1
+        assert len(plot._source) == 2
         assert page.project_state()["smooth"] and page.project_state()["smooth_scale"] == 0.1
 
         # A discarded Predict retry gets probability columns, while its interval cannot appear on the trend.

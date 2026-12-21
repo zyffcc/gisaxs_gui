@@ -89,6 +89,8 @@ class CurveData:
     pixels: np.ndarray
     x_label: str
     region: dict = field(default_factory=dict)
+    y_label: str = ""
+    """The intensity and its unit, as Analyze names it (``I (counts/pixel)``); empty when not known."""
 
 
 @dataclass(frozen=True)

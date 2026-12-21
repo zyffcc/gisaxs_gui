@@ -240,9 +240,17 @@ FIT_MODEL_ZH = {
     "Flagged (a value not determined, or the beam tail at an edge of its range): frames {frames}":
         "已标记（有值无法确定，或束尾停在范围边界）：第 {frames} 帧",
     "Flagged: {values}": "已标记：{values}",
+    "at an edge of its range": "停在范围边缘",
+    "Only terms of the background are flagged: the particle values are fitted, but with a term at an edge their ± can "
+    "come out too small; compare them with the neighbouring frames.":
+        "被标记的只有背景项：颗粒参数已拟合，但有一项停在边缘时，它们的 ± 可能偏小；请与相邻帧比较。",
     "{flagged} of the fitted frames are flagged: a value the curve does not determine, or the beam tail at an edge of "
     "its range.": "拟合的帧中有 {flagged} 帧被标记：有曲线无法确定的值，或束尾停在范围边界。",
     "Height: a horizontal cut does not show it. To fit it, fit the vertical cut as well: Analyze ▸ Send Both Cuts to "
     "Fitting, or Fitting ▸ Fit Several Curves Together….":
         "高度：水平切线看不到它。要拟合高度，请把垂直切线一起拟合：分析 ▸ 把两条切线都发送到拟合，或 拟合 ▸ 多条曲线联合拟合…。",
+    # D of a population whose σnn/D ended at its upper limit (fit_uncertainty.NO_ORDER)
+    "{name}: σnn/D of this population is at its upper limit, so the curve shows no neighbour order and does not "
+    "determine the distance D. Fit without the structure factor.":
+        "{name}：这群颗粒的 σnn/D 停在上限，曲线显示不出近邻有序，所以确定不了距离 D。请去掉结构因子再拟合。",
 }

@@ -41,6 +41,9 @@ from ...application.series_chain import (
     keep_pass_attempts,
 )
 from ...application.series_fit import file_name, parameter_columns
+
+MINUTES_FROM_S = 600.0
+"""A trend over time spanning this many seconds or more is drawn in minutes (as Analyze's series map)."""
 from ...application.single_predict import MAX_PARTICLES
 from .results import folder_action, start_folder
 
@@ -167,12 +170,15 @@ class FitSeriesChainMixin:
 
     def trend_x(self, indices) -> tuple:
         """``(x of each frame, axis label)`` of the trend: the frame numbers, or — Time chosen and every frame drawn
-        with a time — the seconds since the earliest of them."""
+        with a time — the time since the earliest of them, in minutes for a run of ``MINUTES_FROM_S`` or more."""
         indices = list(indices)
         if self.trend_axis_combo.currentData() == "time" and indices:
             elapsed = elapsed_times(self.fits.values())
             if all(index in elapsed for index in indices):
-                return [elapsed[index] for index in indices], "time (s)"
+                seconds = [elapsed[index] for index in indices]
+                if max(seconds) - min(seconds) >= MINUTES_FROM_S:
+                    return [value / 60.0 for value in seconds], "time (min)"
+                return seconds, "time (s)"
         return [index + 1 for index in indices], "frame"
 
     def flags_cell(self, frame) -> str:

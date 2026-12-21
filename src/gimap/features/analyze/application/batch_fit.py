@@ -12,7 +12,10 @@ chosen by the person, or a particle model of the horizontal cut (GISAXS) by Pred
   own it): GIMaP's network proposes the composition — one or two populations of spheres and upright
   cylinders, with or without a paracrystal distance D — or takes the one chosen (``MODEL_COMPONENTS``),
   and each solution is refined by least squares; it needs no starting values, so every frame is
-  predicted from its own data. The fit gets the halves to fit (``halves``: ``mean`` / ``positive`` /
+  predicted from its own data. Like Send to Fitting, the fit is given the cut's geometry (``cut_geometry``:
+  αi and λ of the frame, αf of the cut), so that the model is that of Fitting and Run Automatic Analysis
+  (the Born term at the cut's q_z and the exit-reflected path); a frame without αi is fitted without it
+  and its row says so (``NO_CUT_GEOMETRY``). The fit gets the halves to fit (``halves``: ``mean`` / ``positive`` /
   ``negative`` — a model is a function of |q| and a fit takes one curve, never both halves together),
   prepares the curve itself (``shared/signed_cut``: the mean without drawing across holes, neighbouring
   points merged above 1000) and says what it fitted. The table has the most probable solution per frame
@@ -46,6 +49,7 @@ from src.gimap.shared.signed_cut import fit_halves
 from ..domain import GISAXS, PeakFit, fit_peak, q_from_two_theta
 from ..domain.regions import window_profile
 from ..domain.spacing_change import spacing_error
+from .export_record import horizontal_exit_angle
 from .reduction_errors import reduction_errors
 from .models import FrameAnalysis
 from .ports import CurveWriter
@@ -70,6 +74,8 @@ HALVES_WORDS = {"mean": "mean of both halves", "positive": "q > 0 half", "negati
 NO_CURVE = "This frame has no curve to fit."
 NO_FITTER = "no particle-model fit in this session"
 NO_SOLUTION = "no solution"
+NO_CUT_GEOMETRY = ("fitted without the cut's geometry (no incidence angle or no exit angle of the cut): the effective "
+                   "interface at q_z = 0, not the model of Fitting")
 """Why a frame has no model fit, besides the reasons the fit itself gives (a ``ValueError``'s text)."""
 NO_INTENSITY = {
     "mean": "The horizontal cut has no intensity above zero",
@@ -234,12 +240,22 @@ def model_name(row: dict) -> str:
     return str(row.get("composition") or row.get("combination") or "")
 
 
+COLUMN_TYPES = {"vertical_cylinder": "upright cylinder", "cylinder": "random cylinder"}
+"""The particle types as the model column and Fitting name them (``c1 upright cylinder R``)."""
+
+
+def column_prefix(index: int, component: dict) -> str:
+    """``c<n> <type>``: the start of the columns of population ``index`` (from 1) in the model table."""
+    kind = str(component.get("type", ""))
+    return f"c{index} {COLUMN_TYPES.get(kind, kind)}"
+
+
 def component_intervals(solution):
     """The reported 68% intervals of Predict, keyed by their columns in the batch parameter table."""
     intervals = {}
     posterior = solution.get("posterior") or {}
     for index, component in enumerate(solution.get("components") or (), 1):
-        prefix = f"c{index} {component.get('type', '')}"
+        prefix = column_prefix(index, component)
         for key in component.get("params") or {}:
             source = "sigma_nn" if key == "sigma_D" else key
             values = posterior.get(f"{source}_{index}") or ()
@@ -254,6 +270,25 @@ def component_intervals(solution):
 
 MISFIT_WORDS = {"": "ok", "poor": "poor fit", "systematic": "systematic misfit", "precise": "precise data"}
 """The column ``fit`` of the model table: what Fitting's Results would say of the solution (``misfit`` of its row)."""
+NOT_CONVERGED = "not converged"
+POOR_VERDICTS = ("poor fit", "systematic misfit", NOT_CONVERGED)
+"""The verdicts of a fit whose values are not measurements: the batch counts them and its trend marks them."""
+
+
+def fit_verdict(best: Optional[dict]) -> str:
+    """What Fitting's Results would say of a solution, in the words of the ``fit`` column (``""``: not known, the
+    curve's σ was estimated)."""
+    if not best:
+        return ""
+    if not best.get("converged", True):
+        return NOT_CONVERGED
+    misfit = best.get("misfit")
+    return "" if misfit is None else MISFIT_WORDS.get(str(misfit), str(misfit))
+
+
+def poor_frames(rows: Sequence[dict]) -> int:
+    """How many rows (of the model table or of the batch record) carry a verdict of ``POOR_VERDICTS``."""
+    return sum(1 for row in rows if row.get("fit") in POOR_VERDICTS)
 
 
 def model_row(label: str, rows: Sequence[dict], *, error: str = "", halves: str = "mean") -> dict[str, Any]:
@@ -272,13 +307,11 @@ def model_row(label: str, rows: Sequence[dict], *, error: str = "", halves: str 
     for key in ("probability", "bic_weight"):
         if best.get(key) is not None:
             row[key] = float(best[key])
-    if not best.get("converged", True):
-        row["fit"] = "not converged"
-    elif best.get("misfit") is not None:
-        row["fit"] = MISFIT_WORDS.get(str(best["misfit"]), str(best["misfit"]))
+    if fit_verdict(best):
+        row["fit"] = fit_verdict(best)
     intervals = component_intervals(best)
     for index, component in enumerate(best.get("components") or (), start=1):
-        prefix = f"c{index} {component.get('type', '')}"
+        prefix = column_prefix(index, component)
         row[f"{prefix} weight"] = float(component.get("weight", math.nan))
         if component.get("intensity_share") is not None:
             row[f"{prefix} share"] = float(component["intensity_share"])
@@ -301,6 +334,11 @@ def model_table_lines(rows: Sequence[dict]) -> list[str]:
              "not converged; blank: the curve's sigma was estimated); c<n> <type> share: the population's mean "
              "share of the model's intensity over the fitted points; weight: its normalised amplitude; <value> "
              "low68, high68: the 68 % interval of Predict parameters (nm)"]
+    poor = poor_frames(rows)
+    if poor:
+        lines.append(f"{poor} of {len(rows)} frames fit poorly (fit column: poor fit, systematic misfit or not "
+                     "converged): their values are not measurements; leave them out of a trend, or fit the series "
+                     "frame by frame in Fitting (Analyze > Send Series to Fitting...)")
     counts: dict[str, int] = {}
     for row in rows:
         if row.get("model"):
@@ -317,7 +355,8 @@ def model_fit_frame(label: str, rows: Sequence[dict], *, error: str = "", halves
     """What the batch record keeps of one frame's model fit: ``state`` (``ok`` / ``failed``), the ``halves``
     and ``points`` fitted, the note of the preparation as the fit gave it (``prepared``) with its numbers
     (``averaged``: points with two measurements, ``one_half``: with one, ``merged``: neighbouring points per
-    point of the fit) — or the ``reason`` there is no solution."""
+    point of the fit), and ``fit``, the verdict of the most probable solution (``fit_verdict``) — or the ``reason``
+    there is no solution."""
     used, points, made_of = _made_of(rows, halves)
     if not rows:
         return {"frame": label, "state": "failed", "reason": error or NO_SOLUTION, "halves": used, "points": 0,
@@ -325,7 +364,7 @@ def model_fit_frame(label: str, rows: Sequence[dict], *, error: str = "", halves
     return {
         "frame": label, "state": "ok", "halves": used, "points": points, "prepared": str(rows[0].get("prepared") or ""),
         "averaged": int(made_of.get("averaged") or 0), "one_half": int(made_of.get("one_half") or 0),
-        "merged": int(made_of.get("merged") or 1),
+        "merged": int(made_of.get("merged") or 1), "fit": fit_verdict(rows[0]),
     }
 
 
@@ -375,17 +414,39 @@ def _no_intensity(curve, halves: str) -> str:
     return ""
 
 
+def cut_geometry(analysis: Optional[FrameAnalysis]) -> dict[str, Any]:
+    """What the fit of a GISAXS frame's horizontal cut takes of its geometry, as Send to Fitting records it: the
+    vacuum q_z of the cut, k(sin αi + sin αf) in nm⁻¹ (``cut_qz``), and ``grazing`` (λ in nm, αi and αf in degrees),
+    so that Predict fits the Born term at the cut and the exit-reflected path (``create_curve_fit``, level 3).
+    ``{}`` when αi, λ or the cut's αf is not known: nothing is guessed."""
+    geometry = getattr(analysis, "geometry", None)
+    if analysis is None or geometry is None:
+        return {}
+    exit_angle = horizontal_exit_angle(analysis)
+    try:
+        incidence, wavelength = float(geometry.incidence_deg), float(geometry.wavelength_angstrom)
+    except (TypeError, ValueError):
+        return {}
+    if exit_angle is None or not (0 < incidence < 90 and 0 < exit_angle < 90 and 0 < wavelength < math.inf):
+        return {}
+    k = 2.0 * math.pi / (wavelength / 10.0)
+    return {"cut_qz": k * (math.sin(math.radians(incidence)) + math.sin(math.radians(exit_angle))),
+            "grazing": {"wavelength": wavelength / 10.0, "alpha_i": incidence, "alpha_f": float(exit_angle)}}
+
+
 def fit_model(
     analysis: FrameAnalysis, fitter: Callable, model: str = "auto",
     cancelled: Optional[Callable[[], bool]] = None, *, halves: str = "mean",
 ) -> list[dict]:
     """The solutions of Predict parameters for the frame's fit curve, most probable first."""
-    return fit_model_curve(fit_input_curve(analysis), fitter, model, cancelled, halves=halves)
+    return fit_model_curve(fit_input_curve(analysis), fitter, model, cancelled, halves=halves,
+                           geometry=cut_geometry(analysis))
 
 
 def fit_model_curve(
     curve, fitter: Callable, model: str = "auto",
     cancelled: Optional[Callable[[], bool]] = None, *, halves: str = "mean",
+    geometry: Optional[dict] = None,
 ) -> list[dict]:
     """The solutions of Predict parameters for one curve (the frame's ``fit_input_curve``), most probable first.
 
@@ -394,7 +455,8 @@ def fit_model_curve(
     ``mean``, ``positive`` or ``negative`` (anything else, like the display choice ``both_abs``, is the mean).
     The fitter gets the whole cut and this choice, and raises ``ValueError`` with the reason when the chosen
     half has no points or too few. A cut whose points to fit hold no intensity above zero is not given to the
-    fitter: ``ValueError`` with one of ``NO_INTENSITY``."""
+    fitter: ``ValueError`` with one of ``NO_INTENSITY``. ``geometry``: the cut's (``cut_geometry``); without it
+    every row is told so in its ``warnings`` (``NO_CUT_GEOMETRY``)."""
     if curve is None or curve.is_empty:
         raise ValueError(NO_CURVE)
     halves = fit_halves(halves)
@@ -402,9 +464,12 @@ def fit_model_curve(
     if blank:
         raise ValueError(blank)
     components = MODEL_COMPONENTS.get(model, ())
-    rows = fitter(curve.x, curve.intensity, curve.sigma, components=tuple(components), cancelled=cancelled,
-                  halves=halves)
-    return list(rows or ())
+    rows = list(fitter(curve.x, curve.intensity, curve.sigma, components=tuple(components), cancelled=cancelled,
+                       halves=halves, **(geometry or {})) or ())
+    if not geometry:
+        for row in rows:
+            row["warnings"] = [NO_CUT_GEOMETRY, *(row.get("warnings") or ())]
+    return rows
 
 
 NUMBER_COLUMN = "frame number"
@@ -499,6 +564,23 @@ class FitTable:
         return np.array([float(row.get(column, math.nan)) if row.get(column, "") != "" else math.nan
                          for row in self.rows], dtype=float)
 
+    def interval(self, column: str) -> Optional[np.ndarray]:
+        """Two rows, the distances below and above the values of ``column`` to ``<column> low68`` and ``high68`` (bars
+        of a trend), or ``None`` without those columns. The value is the least-squares one and the interval Predict's
+        posterior: a skewed posterior can leave the value outside it, and that side's bar is then 0, not negative."""
+        columns = self.columns()
+        if f"{column} low68" not in columns or f"{column} high68" not in columns:
+            return None
+        values = self._values(column)
+        with np.errstate(invalid="ignore"):  # (NaN stays NaN: no bar)
+            below = np.maximum(values - self._values(f"{column} low68"), 0.0)
+            above = np.maximum(self._values(f"{column} high68") - values, 0.0)
+        return np.vstack([below, above])
+
+    def poor(self) -> np.ndarray:
+        """Per row: the fit's verdict is one of ``POOR_VERDICTS`` (its values are not measurements)."""
+        return np.array([row.get("fit") in POOR_VERDICTS for row in self.rows], dtype=bool)
+
     def trend(self, column_suffix: str, error_suffix: str = "") -> list[tuple]:
         """``(name, x, value, error or None)`` of every column ending in ``column_suffix`` that holds a value (for
         a trend plot; x: ``trend_x``); the error is the column ``<name><error_suffix>`` when there is one."""
@@ -517,11 +599,11 @@ class FitTable:
 
 
 __all__ = [
-    "FIT_MARGIN", "FIT_MODEL", "FIT_NONE", "FIT_NUMBERS", "FIT_ORIENTATION", "FIT_PEAKS", "FIT_WINDOW", "FitStarts", "FitTable", "HALVES_WORDS",
-    "MODEL_COMPONENTS", "NO_CURVE", "NO_FITTER", "NO_INTENSITY", "NO_SOLUTION", "NUMBER_COLUMN", "PeakInput", "PeakTarget",
-    "START_FIRST",
-    "START_FRESH",
-    "START_PREVIOUS", "STARTS", "fit_model", "fit_model_curve", "fit_peak_inputs", "fit_peaks", "model_fit_curve",
-    "MISFIT_WORDS", "component_intervals", "model_fit_frame", "model_fit_record", "model_name", "model_row",
+    "FIT_MARGIN", "FIT_MODEL", "FIT_NONE", "FIT_NUMBERS", "FIT_ORIENTATION", "FIT_PEAKS", "FIT_WINDOW", "FitStarts",
+    "FitTable", "HALVES_WORDS", "MODEL_COMPONENTS", "NO_CURVE", "NO_CUT_GEOMETRY", "NO_FITTER", "NO_INTENSITY",
+    "NO_SOLUTION", "NUMBER_COLUMN", "PeakInput", "PeakTarget", "START_FIRST", "START_FRESH", "START_PREVIOUS",
+    "STARTS", "cut_geometry", "fit_model", "fit_model_curve", "fit_peak_inputs", "fit_peaks", "model_fit_curve",
+    "MISFIT_WORDS", "COLUMN_TYPES", "column_prefix", "NOT_CONVERGED", "POOR_VERDICTS", "component_intervals",
+    "fit_verdict", "poor_frames", "model_fit_frame", "model_fit_record", "model_name", "model_row",
     "model_table_lines", "peak_inputs", "peak_row", "peak_targets",
 ]

@@ -11,6 +11,8 @@ from src.gimap.app.presentation.i18n import tr, trf
 CHI2 = "chi2"
 PAIR = "R+D"
 PAIR_NAME = "Radius and spacing (nm)"
+DOUBTFUL = "poor fit, not converged or flagged"
+LEAST_SQUARES_COLOR = "#777777"
 
 
 def paired_choice(key):
@@ -62,5 +64,21 @@ def trend_series(key, name, groups, positions, *, show_least_squares, pair=False
         x = np.array([positions[i] for i in indices])
         lsq = np.array([posterior[i][0] for i in indices])
         label = (name + " · " if pair else "") + tr("Predict least squares")
-        curves.append((label, x, lsq, "#777777", Marker("s", 4, hollow=True), None))
+        curves.append((label, x, lsq, LEAST_SQUARES_COLOR, Marker("s", 4, hollow=True), None))
     return curves, bool(posterior)
+
+
+def doubtful_marks(entries, doubtful) -> object:
+    """``(x, y, color, marker)`` of rings around the points drawn at the positions in ``doubtful`` (poor fits,
+    unconverged or flagged frames), or None when there are none."""
+    xs, ys = [], []
+    for _label, x, y, color, _marker, _bounds in entries:
+        if color == LEAST_SQUARES_COLOR:
+            continue
+        for position, value in zip(np.asarray(x, float), np.asarray(y, float)):
+            if position in doubtful and np.isfinite(value):
+                xs.append(position)
+                ys.append(value)
+    if not xs:
+        return None
+    return np.array(xs), np.array(ys), "#dc2626", Marker("o", 12, hollow=True)

@@ -15,6 +15,7 @@ import logging
 from PyQt5.QtCore import QSignalBlocker
 
 from src.gimap.app.presentation.i18n import tr, trf
+from src.gimap.app.presentation.theme import set_role
 
 from ...application.single_predict import PARTICLES, network_available, predict_request, predicted
 from ...application.substrate_level import (cut_geometry_of, prediction_model, recorded_cut_geometry, same_geometry,
@@ -34,6 +35,9 @@ KEPT_SUBSTRATE = "Substrate {substrate} kept from Model: Predict uses the four-t
 TRANSMISSION_CUT = ("Measured in transmission: no substrate or angles apply. Remove those in Model with Cut geometry "
                     "and substrate.")
 GEOMETRY_REMOVED = "{name} has no recorded cut geometry: the αi, αf and λ taken from the previous cut were removed."
+NOT_THE_RECORD = ("not the Analyze record of this curve (αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm): Cut "
+                  "geometry and substrate… copies it")
+"""Said after Model's cut when the open curve's record holds other angles or another λ (an edit, an earlier model)."""
 
 
 def _shown(geometry) -> dict:
@@ -144,8 +148,14 @@ class PredictPageMixin(PredictProgressMixin):
             from_record = bool(held) and same_geometry(geometry, held.get("taken"))
             level = (trf(ON_SUBSTRATE, substrate=tr(model.substrate.label)) if model.substrate is not None
                      else tr(TWO_PATHS))
-            self.predict_substrate_note.setText(" · ".join(
-                (trf(CUT_FROM_ANALYZE if from_record else CUT_IN_MODEL, **_shown(geometry)), level)))
+            parts = [trf(CUT_FROM_ANALYZE if from_record else CUT_IN_MODEL, **_shown(geometry)), level]
+            curve, record = self._cut_record
+            recorded = recorded_cut_geometry(record) if curve is not None and curve is self.session.curve else None
+            other = recorded is not None and not same_geometry(geometry, recorded)
+            if other:
+                parts.append(trf(NOT_THE_RECORD, **_shown(recorded)))
+            self.predict_substrate_note.setText(" · ".join(parts))
+            set_role(self.predict_substrate_note, "warning" if other else "muted")
         else:
             self.predict_substrate_note.setText("")
         self.predict_substrate_note.setVisible(active)

@@ -25,7 +25,7 @@ from src.gimap.shared.mesophase_text import IN_PLANE
 
 from ..domain.notes import substrate_from_notes
 from ..domain.substrate_optics import substrate_record
-from .report_numbers import gisaxs_chi2
+from .report_numbers import gisaxs_chi2, spacing_number
 from .gisaxs_choice import (
     INTERVAL_KEYS,
     LENGTH_SCALE,
@@ -315,7 +315,7 @@ class GisaxsProcedureMixin:
         elif spacing["kind"] in ("maximum", "broad_maximum"):  # the decision says where; the reason what it is, once
             where = "the peak" if spacing["kind"] == "maximum" else "a broad peak"
             self._decide(
-                SPACING, f"2π/q* = {spacing['distance_nm']:.3g} nm at {where} of the cut (|qy| = {spacing['q']:.4g} Å⁻¹)",
+                SPACING, f"2π/q* = {spacing_number(spacing)} nm at {where} of the cut (|qy| = {spacing['q']:.4g} Å⁻¹)",
                 LENGTH_SCALE,
             )
         else:
@@ -430,7 +430,7 @@ class GisaxsProcedureMixin:
         if (spacing and spacing.get("kind") in ("maximum", "broad_maximum") and not others and _distance(best) is None
                 and best.get("converged", True) and not poor_fit(best)):  # the fit answers "check it with a model fit"
             spacing["reading"] = FORM_FACTOR
-            self._decide(SPACING, FORM_FACTOR_PEAK.format(d=f"{spacing['distance_nm']:.3g}"),
+            self._decide(SPACING, FORM_FACTOR_PEAK.format(d=spacing_number(spacing)),
                          FORM_FACTOR_PEAK_WHY.format(model=best["model"], chi2=gisaxs_chi2(best["chi2"])))
         if differences:
             grouped: dict[str, tuple[str, list[str]]] = {}

@@ -51,3 +51,29 @@ def test_fit_details_names_an_upright_cylinder_as_the_card_does(qt_application) 
         assert not any("vertical cylinder" in text for text in texts)
     finally:
         details.deleteLater()
+
+
+def test_the_values_of_a_poor_or_unfinished_fit_carry_no_check_mark(qt_application) -> None:
+    """R and D of a fit that misses the curve are not measurements: their rows say so beside the number, with the
+    χ²ᵣ row, and never show ✓ (a good fit's rows do)."""
+    from src.gimap.features.assistant.presentation.guided_glance import FIT_DOUBTS, gisaxs_rows
+
+    def rows(**extra):
+        solution = {"model": "sphere (S)", "chi2": 1.1, "rank": 1, "flags": [], "at_bounds": [], "intervals": {},
+                    "components": [{"type": "sphere", "weight": 1.0, "amplitude": 1.0, "R": 4.7, "D": 18.0}]}
+        solution.update(extra)
+        report = {"gisaxs": {"fit": {"solutions": [solution], "chosen": 0}}}
+        return {row.name: row for row in gisaxs_rows(report)}
+
+    good = rows()
+    assert good["R"].mark == good["D"].mark == good["Fit quality χ²ᵣ"].mark == "ok"
+    for extra, kind in (({"misfit": "poor", "chi2": 24.0}, "poor"),
+                        ({"misfit": "systematic", "chi2": 6.9}, "systematic"), ({"converged": False}, "unconverged")):
+        found = rows(**extra)
+        for name in ("R", "D", "Fit quality χ²ᵣ"):
+            assert found[name].mark == "check", (kind, name)
+        # a poor or unconverged fit's value is not a measurement: “not determined” first; a systematic misfit's is
+        # checked against the residuals first, its number kept in front
+        lead = "4.7 nm" if kind == "systematic" else "not determined (this fit 4.7 nm)"
+        assert found["R"].value.startswith(lead) and FIT_DOUBTS[kind][0] in found["R"].value, found["R"].value
+        assert FIT_DOUBTS[kind][0] in found["D"].value and FIT_DOUBTS[kind][1] in found["D"].tip

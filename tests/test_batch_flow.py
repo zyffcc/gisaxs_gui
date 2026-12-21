@@ -1301,6 +1301,13 @@ def test_the_readme_says_the_geometry_and_an_unknown_angle_loudly(tmp_path: Path
     run = _run(tmp_path, requested=1, frames=["a"], first_metadata=meta)
     text = readme_text(run.choices, batch="run", frame="a", frames=1, curves=[], run=run)
     assert "Geometry of the first frame: distance 1730.0 mm, wavelength 1.34 A, incidence angle 0.463 deg (entered)." in text
+    from dataclasses import replace as replaced  # where each frame's settings are: only files that were written
+    assert ("(curves/)" in text) == run.choices.per_frame
+    for per_frame in (True, False):
+        said = readme_text(replaced(run.choices, per_frame=per_frame), batch="run", frame="a", frames=1, curves=[],
+                           run=run)
+        assert ("its _analysis.json (curves/)" in said) == per_frame
+        assert per_frame or "The first frame's settings and each frame's cuts are in the batch record." in said
     measured = dict(meta, geometry=dict(meta["geometry"], incidence_deg=0.471))
     run = _run(tmp_path, requested=1, frames=["a"], first_metadata=measured)
     assert "incidence angle 0.471 deg (from the frame; entered value 0.463 deg)" in readme_text(

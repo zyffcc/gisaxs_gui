@@ -10,6 +10,14 @@ def gisaxs_chi2(value):
     return format_number(value, digits=12)
 
 
+def spacing_number(spacing) -> str:
+    """2π/q* of a GISAXS spacing record in nm: with its standard error from the fit of a resolved maximum
+    (``distance_err_nm``), three significant digits for a broad peak or a shoulder, whose position the form factor and
+    the background move by more than a statistical error (they are said as such beside it)."""
+    error = spacing.get("distance_err_nm") if spacing.get("kind") == "maximum" else None
+    return format_number(spacing["distance_nm"], error)
+
+
 def peak_value(peak, key, *, compact=False, value_only=False):
     errors = {"q": "q_err", "d_A": "d_err_A", "fwhm": "fwhm_err"}
     error = (peak.get("fit") or {}).get(errors[key])

@@ -116,8 +116,8 @@ class SeriesLogMixin:
         combo = self.series_axis_combo
         unit = "time (min)" if seconds * (len(log.times) - 1) >= LONG_RUN_S else "time (s)"
         with QSignalBlocker(combo):
-            for name in log.names():
-                combo.addItem(name, f"{LOG_PREFIX}{name}")
+            for name in log.names():  # (the step beside the name: not taken for the frames' own clock, Time (s))
+                combo.addItem(f"{name} · Δt = {seconds:g} s", f"{LOG_PREFIX}{name}")
             combo.setCurrentIndex(combo.findData(f"{LOG_PREFIX}{unit}"))
             clock = combo.findData("time")  # the frames' own clock: not beside “time (s)” unless the map has one
             series = getattr(self, "_series_map", None)

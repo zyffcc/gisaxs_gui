@@ -27,7 +27,7 @@ from ..domain.fit_model import grazing, parameter_info
 from ..domain.fit_profile import ONE_SIDED_95
 from ..domain.vertical_cut import VerticalCut
 from .fit_quality import PRECISE_DATA, caution, precise_data
-from .fit_uncertainty import describe_links, island_heights, rod_lengths
+from .fit_uncertainty import describe_links, disordered_distances, island_heights, rod_lengths
 
 FITTED = "The curve ({points} points, |q| = {low}–{high} nm⁻¹) was fitted with {software} ({url})."
 FITTED_HALVES = "The curve ({points} points, |q| = {low}–{high} nm⁻¹; {halves}) was fitted with {software} ({url})."
@@ -91,6 +91,7 @@ ERRORS_PROFILE = ("The uncertainties are 1σ errors from the covariance matrix o
 ERRORS_LOG_PROFILE = ("The uncertainties are 1σ errors from the covariance matrix of the fit, scaled by the variance "
                       "of the residuals ln I − ln M; for {name}, a profile of that sum (the other parameters fitted "
                       "again at each value) gives the limit.")
+MODEL_NOT_INCLUDED = "These errors do not include the choice of model (shape, size distribution, structure factor)."
 HELD = "Held fixed: {items}."
 LINKED = "Linked: {items}."
 NAMED_VALUE = "{name} = {value}{unit}"
@@ -114,6 +115,7 @@ BEYOND = ("L = {value} nm, beyond 2π/q_min = {limit} nm, where the curve shows 
 AT_END = "{name} not determined (at the {end} of its range, {value}{unit})"
 LOWER_END, UPPER_END = "lower end", "upper end"
 LONGER = "L not determined (the rods are longer than about 2π/q_min = {limit} nm)"
+NO_ORDER_SAID = "D not determined (σnn/D at the upper end of its range: no neighbour order)"
 PROFILE_ABOVE = ("{name} not determined by the covariance; its χ² profile gives {name} > {low}{unit} "
                  "(1σ, 84 % one-sided)")
 PROFILE_ABOVE_95 = ("{name} not determined by the covariance; its χ² profile gives {name} > {low}{unit} "
@@ -293,6 +295,7 @@ def methods_sentences(model, data, result, *, curve=None, side: str = "mean", ex
                                 {"name": _name(model, tuple(profile.path))}))
     else:
         sentences.append(Phrase(ERRORS_LOG if logarithmic else ERRORS))
+    sentences.append(Phrase(MODEL_NOT_INCLUDED))  # (another model fitted to the curve can move a value by more)
     return sentences + _held_sentences(model)
 
 
@@ -327,6 +330,7 @@ def _values(model, data, result, index, profile) -> list:
     lengths = {i: (length, sigma, determined, longest)
                for i, length, sigma, determined, longest in rod_lengths(model, result, q_min)}
     heights = {i: (height, sigma, bound) for i, height, sigma, bound in island_heights(model, result)}
+    unordered = set(disordered_distances(model, result))
     out = []
     for key in component.keys():
         parameter, path = component.params[key], (index, key)
@@ -340,6 +344,8 @@ def _values(model, data, result, index, profile) -> list:
             out.append(_profile_value(model, path, profiled, shown))
             if profiled.interval()[0] is not None and profiled.interval()[1] is not None:
                 out += _derived(component, index, key, value, error, heights)
+        elif path in unordered:  # (as Results says it: Physics and Methods 9.5)
+            out.append(Phrase(NO_ORDER_SAID))
         elif path in bounds:
             end = LOWER_END if bound_side(parameter) == "lower" else UPPER_END  # (as the fit's notes say it)
             out.append(Phrase(AT_END, {"name": info.label, "end": Phrase(end), "value": _g(value, 3), "unit": unit}))

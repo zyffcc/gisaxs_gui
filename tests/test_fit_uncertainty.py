@@ -135,7 +135,15 @@ def test_a_runaway_tail_is_flagged_and_a_series_counts_it():
     assert (0, "sigma_nn") in beam_tail.undetermined(loose) and not beam_tail.flagged(loose)
     frames = [FrameFit(0, "a.dat", result), FrameFit(1, "b.dat", at_top), FrameFit(2, "c.dat", error="no data")]
     assert [flagged_fit(frame) for frame in frames] == [False, True, False]
-    assert flag_names(frames[1]) == ["res_amplitude (bound)"]
+    assert flag_names(frames[1]) == ["res_amplitude (bound)"]  # (the record keeps the keys)
+    # On screen: the name of the Model step, why, and whether the particle values are among them.
+    from types import SimpleNamespace
+    from src.gimap.features.fitting.presentation.single.series_results import BACKGROUND_ONLY, FitSeriesResultsMixin
+
+    shown = SimpleNamespace(folder="", _frame_state=lambda index: ("warn", ""), curves_signed=lambda: False)
+    tip = FitSeriesResultsMixin._frame_tip(shown, frames[1])
+    assert "Flagged: Tail A (at an edge of its range)" in tip and BACKGROUND_ONLY in tip
+    assert "res_amplitude" not in tip
 
 
 def test_free_tail_at_zero_warns_about_covariance_in_single_and_series_exports():

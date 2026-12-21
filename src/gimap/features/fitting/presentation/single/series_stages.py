@@ -28,12 +28,13 @@ from src.gimap.app.presentation.task_runner import TaskRunner
 from src.gimap.app.presentation.theme import theme_manager
 
 from ...application import LoadCurveRequest
-from ...application.series_fit import SeriesSettings, file_name, stages_of_curves, unusable_curves
+from ...application.series_fit import (SeriesSettings, file_name, flagged_fit, poor_fit, stages_of_curves,
+                                       unusable_curves)
 from ...application.single_fit import Curve
 from ..views.fit_series_view import TREND_EMPTY
 from .series_text import STATE_COLOR
 from .session import path_name
-from .series_trend import CHI2, paired_choice, trend_series
+from .series_trend import CHI2, DOUBTFUL, doubtful_marks, paired_choice, trend_series
 
 ICON_SIZE = 10
 LOOKING = "Looking for stages and odd frames …"
@@ -401,8 +402,11 @@ class FitSeriesStagesMixin:
             entries.extend(lines)
             posterior = posterior or has_intervals
         self.least_squares_check.setVisible(posterior)
+        doubtful = {positions[frame.index] for frame in frames
+                    if not frame.result.converged or poor_fit(frame) or flagged_fit(frame)}
+        marks = doubtful_marks(entries, doubtful)
         curves = [(label, x, y) for label, x, y, _color, _marker, _bounds in entries]
-        legend = len(groups) > 1 or posterior or pair
+        legend = len(groups) > 1 or posterior or pair or marks is not None
         offset = self._legend_corner(curves, pair=pair) if legend else (-10, 10)
         if offset[1] == 0:
             self.trend_plot.legend.anchor((1, 0.5), (1, 0.5), offset=offset)
@@ -412,7 +416,12 @@ class FitSeriesStagesMixin:
         value_axis = "R, D (nm)" if pair else (
             "χ²ᵣ" if key == CHI2 else path_name(self._start_model, key, unit=True, translate=False))
         self.trend_plot.set_labels(axis, value_axis)
-        self.trend_plot.set_curves(curves, [line[3] for line in entries], markers=[line[4] for line in entries])
+        styles = [(line[3], line[4]) for line in entries]
+        if marks is not None:  # a ring around each frame whose value is not a plain result
+            curves.append((tr(DOUBTFUL), *marks[:2]))
+            styles.append(marks[2:])
+        self.trend_plot.set_curves(curves, [color for color, _marker in styles],
+                                   markers=[marker for _color, marker in styles])
         if axis == "frame":
             first, last = frames[0].index + 1, frames[-1].index + 1
             self.trend_plot.plot.setXRange(first - 0.5, last + 0.5, padding=0)  # no point on the edge of the plot

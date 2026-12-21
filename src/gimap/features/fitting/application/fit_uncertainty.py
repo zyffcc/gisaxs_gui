@@ -19,6 +19,7 @@ from typing import Optional
 import numpy as np
 
 from ..domain import beam_tail, fit_links
+from ..domain.fit_edges import bound_side
 from ..domain.fit_engine import FitData
 from ..domain.fit_model import FAMILIES, FitModel, INTERFERENCES, parameter_info
 from ..domain.fit_profile import POINTS, Profile, grid, profile
@@ -161,8 +162,31 @@ def island_heights(model: FitModel, result, key=None) -> list[tuple[int, float, 
     return out
 
 
-__all__ = ["DIFFUSE", "SHOWN_CORRELATION", "TAIL_CAUTION", "sensitive_tail_errors", "Expression", "Inequality", "Profile", "chi2_profile", "correlation", "describe_links",
-           "flagged", "interference_label", "island_heights", "rod_lengths", "link_names", "linked", "parameter_label",
-           "parameter_name",
-           "profile_values", "prune_links", "renumbered", "strong_pairs", "tail_flags", "uncertainty_record",
-           "undetermined", "with_inequalities"]
+NO_ORDER = ("{name}: σnn/D of this population is at its upper limit, so the curve shows no neighbour order and does "
+            "not determine the distance D. Fit without the structure factor.")
+"""The note and tooltip of a paracrystal distance whose disorder ended at its upper limit (``disordered_distances``)."""
+
+
+def disordered_distances(model: FitModel, result) -> list[tuple]:
+    """The paths ``(index, "D")`` of free distances whose population's σnn/D stopped at the upper end of its range:
+    the structure factor then has no peak, so the curve does not fix D (Physics and Methods 9.5)."""
+    if result is None:
+        return []
+    found = []
+    for path in result.at_bounds:
+        if path[0] == "globals" or path[1] != "sigma_nn" or bound_side(model.get(path)) != "upper":
+            continue
+        distance = (path[0], "D")
+        component = model.components[path[0]]
+        if "D" in component.params and component.params["D"].free:
+            found.append(distance)
+    return found
+
+
+__all__ = [
+    "DIFFUSE", "NO_ORDER", "disordered_distances", "SHOWN_CORRELATION", "TAIL_CAUTION", "sensitive_tail_errors",
+    "Expression", "Inequality", "Profile", "chi2_profile", "correlation", "describe_links", "flagged",
+    "interference_label", "island_heights", "rod_lengths", "link_names", "linked", "parameter_label",
+    "parameter_name", "profile_values", "prune_links", "renumbered", "strong_pairs", "tail_flags",
+    "uncertainty_record", "undetermined", "with_inequalities",
+]

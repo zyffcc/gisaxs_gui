@@ -133,9 +133,9 @@ class _Fitter:
     def __init__(self, fail=()):
         self.calls, self.fail = [], dict(fail)
 
-    def __call__(self, q, intensity, sigma, *, components=(), cancelled=None, halves=None):
+    def __call__(self, q, intensity, sigma, *, components=(), cancelled=None, halves=None, **geometry):
         index = len(self.calls)
-        self.calls.append({"q": np.asarray(q), "halves": halves, "components": components})
+        self.calls.append({"q": np.asarray(q), "halves": halves, "components": components, **geometry})
         if index in self.fail:
             raise self.fail[index]
         radius = 5.0 + index
@@ -192,7 +192,7 @@ def test_the_fit_of_a_frame_is_asked_for_the_chosen_halves_and_the_row_says_what
     assert model_fit_curve("frame 1", _Fitter()(curve.x, None, None, halves="mean"))[1] == ["q (1/nm)", "fit"]
     assert [frame["state"] for frame in frames] == ["ok", "failed", "ok"]
     assert frames[0] == {"frame": "frame 1", "state": "ok", "halves": "positive", "points": 59,
-                         "prepared": "the positive of the cut", "averaged": 0, "one_half": 0, "merged": 1}
+                         "prepared": "the positive of the cut", "averaged": 0, "one_half": 0, "merged": 1, "fit": ""}
     assert frames[1] == {"frame": "frame 2", "state": "failed", "reason": "No points on the q > 0 half",
                          "halves": "positive", "points": 0, "prepared": ""}
 
@@ -831,3 +831,38 @@ def test_every_new_sentence_is_said_in_chinese_and_the_reasons_are_recognised() 
     assert batch_texts.fit_toast_text(run).startswith("Batch Export done; model fit: 1 of 3 frames fitted — ")
     # a batch that was stopped is not “done”: the notice says which
     assert batch_texts.fit_toast_text(run, stopped=True).startswith("Batch Export stopped; model fit: 1 of 3 frames fitted — ")
+
+
+def test_the_batch_fits_the_model_of_fitting_with_the_geometry_of_each_cut() -> None:
+    """Like Send to Fitting, the fit of a frame gets the cut's q_z and its grazing angles (the Born term at the cut
+    and the exit-reflected path); without αi it is fitted without them and every row says so."""
+    import math
+    from types import SimpleNamespace
+
+    from src.gimap.features.analyze.application import batch_fit
+    from src.gimap.features.analyze.application.batch_fit import NO_CUT_GEOMETRY, cut_geometry
+
+    curve = _signed_cut()
+    geometry = {"cut_qz": 0.5, "grazing": {"wavelength": 0.134, "alpha_i": 0.46, "alpha_f": 0.18}}
+    fitter = _Fitter()
+    rows = fit_model_curve(curve, fitter, "sphere", halves="mean", geometry=geometry)
+    assert fitter.calls[0]["cut_qz"] == 0.5 and fitter.calls[0]["grazing"]["alpha_i"] == 0.46
+    assert NO_CUT_GEOMETRY not in rows[0]["warnings"]
+    rows = fit_model_curve(curve, fitter, "sphere", halves="mean")
+    assert "cut_qz" not in fitter.calls[1] and rows[0]["warnings"][0] == NO_CUT_GEOMETRY
+    assert model_row("frame 1", rows)["note"].startswith("fitted without the cut's geometry")
+    frame = SimpleNamespace(geometry=SimpleNamespace(incidence_deg=0.46, wavelength_angstrom=1.34))
+    original = batch_fit.horizontal_exit_angle
+    try:
+        batch_fit.horizontal_exit_angle = lambda analysis: 0.18
+        found = cut_geometry(frame)
+        k = 2 * math.pi / 0.134
+        assert found["cut_qz"] == pytest.approx(k * (math.sin(math.radians(0.46)) + math.sin(math.radians(0.18))))
+        assert found["grazing"] == {"wavelength": pytest.approx(0.134), "alpha_i": 0.46, "alpha_f": 0.18}
+        frame.geometry.incidence_deg = 0.0  # no αi: nothing guessed
+        assert cut_geometry(frame) == {}
+        batch_fit.horizontal_exit_angle = lambda analysis: None  # a cut without an exit angle
+        frame.geometry.incidence_deg = 0.46
+        assert cut_geometry(frame) == {} and cut_geometry(None) == {}
+    finally:
+        batch_fit.horizontal_exit_angle = original

@@ -26,7 +26,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 from ...application.fit_quality import MISFITS, caution, solution_caution
-from ...application.fit_uncertainty import island_heights, rod_lengths
+from ...application.fit_uncertainty import NO_ORDER, disordered_distances, island_heights, rod_lengths
 from ...application.solution_export import intervals_by_path, posterior_by_path, unconstrained_paths
 from ...application.single_fit import (
     GRAZING,
@@ -107,6 +107,8 @@ LOG_RMSE_DEFINITION = ("log RMSE = √(mean of (ln I − ln model)²) over the f
 LENGTH_AT_LEAST = "not determined (longer than ~{limit} nm)"
 LENGTH_LOOSE_VALUE = "not determined ({value} nm)"
 LENGTH_PROFILED = "not determined (> {limit} nm, χ² profile)"
+NO_ORDER_VALUE = "not determined ({value} nm)"
+"""D of a population whose σnn/D ended at its upper limit (``fit_uncertainty.disordered_distances``)."""
 SPREAD_HELD_CELL = "{plus} (σL/L {spread} held)"
 
 
@@ -638,6 +640,7 @@ class FitResultsMixin:
         self.parameters_table.horizontalHeaderItem(1).setToolTip(tr(LEAST_SQUARES_TIP) if predicted else "")
         self.parameters_table.horizontalHeaderItem(3).setToolTip(tr(MEDIAN_TIP))
         lengths = {(entry[0], "L"): entry for entry in self._rod_lengths(result)}
+        unordered = set(disordered_distances(self.session.model, result))
         for path, parameter in self.session.model.parameters():
             if self._unused(path, parameter):
                 continue  # an unused term (no resolution peak, no background, spheres at q_z = 0)
@@ -662,7 +665,10 @@ class FitResultsMixin:
                     spread = self.session.model.components[path[0]].value("sigma_L")
                     plus = trf(SPREAD_HELD_CELL, plus=plus, spread=f"{spread:.2g}")
                     why = why + "\n" + held[0] if why else held[0]
-            if path in loose and parameter.free and plus:  # Predict: the curve says little about it
+            if path in unordered:  # D without neighbour order: not determined first (Physics and Methods 9.5)
+                value = trf(NO_ORDER_VALUE, value=f"{parameter.value:.3g}")
+                plus, why = "⚠", trf(NO_ORDER, name=self._path_name(path)) + ("\n" + why if why else "")
+            if path in loose and parameter.free and plus and path not in unordered:  # Predict: the curve says little
                 plus, why = plus + " ⚠", trf(LOOSE_TIP, name=self._path_name(path)) + ("\n" + why if why else "")
             rows.append(((self._path_name(path), full), value, (plus, why), posterior.get(path)))
         self.parameters_table.setRowCount(len(rows))

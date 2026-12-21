@@ -229,7 +229,9 @@ class GisaxsCutsMixin(GisaxsCutDisplayMixin, SpecularCutMixin, YonedaBandsMixin)
             return
         rows = cut_rows(self.view_model.state.gisaxs, analysis.reduction.markers)
         wheres = [self._where(row) for row in rows]
-        state = (rows, wheres)  # (a tick is the table's own: nothing to rebuild for it)
+        # (a tick is the table's own: nothing to rebuild for it.) The rows in the other units too: a new αi keeps the
+        # qz of a band of rows (it sets αi + αf) but moves its αf, which the editor's line says
+        state = (rows, wheres, [self._cut_equivalents(row) for row in rows])
         selected = self._selected_cut()
         wanted = self._pending_cut_key or (selected.key if selected is not None else None)
         self._pending_cut_key = None

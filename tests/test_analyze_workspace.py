@@ -990,3 +990,22 @@ def test_an_incidence_set_by_hand_is_marked_and_undone_in_one_step(monkeypatch, 
     assert second.view_model.state.incidence_deg is None and second.incidence_spin.property("override") is False
     second.dispose()
     second.close()
+
+
+@requires_public
+def test_the_cut_line_in_degrees_follows_a_new_incidence(tmp_path) -> None:
+    """A new αi keeps the q_z of a band of rows (it sets αi + αf) but moves its αf: the line under the cut editor
+    said the αf of the earlier αi until the rows changed."""
+    frame = tmp_path / GALAXI.name
+    shutil.copy2(GALAXI, frame)
+    page = _public_page(_context(InMemoryInstrumentProfileRepository([_galaxi_profile()])))
+    try:
+        page.choose_mode("gisaxs")
+        page.add_paths([str(frame)])
+        _done(page)
+        assert "αf 0.176 ± 0.014 °" in page.cut_range_label.text()  # rows 605–609, αi 0.463°
+        page.incidence_spin.setValue(0.3)
+        _done(page)
+        assert "αf 0.339 ± 0.014 °" in page.cut_range_label.text()  # the same rows: 0.639° above the direct beam
+    finally:
+        page.dispose()

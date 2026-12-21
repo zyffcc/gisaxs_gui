@@ -74,7 +74,8 @@ class FigureExportMixin:
             Path(path), tuple(series), "|q| (nm⁻¹)", INTENSITY, "log" if self.plot.log_x_check.isChecked() else "linear",
             log_y=self.plot.log_check.isChecked(), residuals=tuple(below),
             residual_label="Δ/σ" if weighted else "Δ ln I", band=tuple(band),
-            caption=figure_caption(session.curve, state))
+            caption=figure_caption(session.curve, state, session.model,
+                                   session.result.chi2_reduced if session.result_is_current() else None))
 
     def write_figure(self, path):
         from .results import folder_action

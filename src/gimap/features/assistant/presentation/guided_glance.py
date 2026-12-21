@@ -4,8 +4,8 @@ A card of a few rows, each a name, a mark and the value: ✓ the value can be us
 reason follows the value), — nothing was found or nothing applies. Only the marks are coloured; the values are plain
 text that can be selected. Under the card, **To check** lists the points of the report a person looks at, one line
 each, with what to do in its tooltip. Every mark is read from a field of the report (a GISAXS fit's quality from
-``gisaxs_choice.poor_fit``, as Fitting judges it): no threshold of its own except the shares that make a population
-``MINOR`` or ``NEGLIGIBLE``.
+``gisaxs_choice.poor_fit``, as Fitting judges it, which also takes the ✓ from R and D): no threshold of its own except
+the shares that make a population ``MINOR`` or ``NEGLIGIBLE``.
 
 GISAXS: the length scale 2π/q*, the model, the radius of each population (its share of the scattered intensity when
 there are several), the paracrystal distance D, χ²ᵣ and αi. GIWAXS: the peaks, the phases, the orientation of each
@@ -30,7 +30,7 @@ from src.gimap.shared.orientation_notes import background_above, range_ends, wid
 from ..application import chosen_solution, rivals
 from ..application.giwaxs_summary import review_count
 from ..application.powder_procedure import STRUCTURE_WHY, structure_said, width_range
-from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, main_population,
+from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, main_population, misfit,
                                          model_probability, model_spread, poor_fit, radius_error, undecided_values,
                                          weight_text)
 from ..application.peak_status import no_detection, search_problem
@@ -76,6 +76,19 @@ OVER_MODELS_TIP = ("R of the population that accounts for most of the curve, in 
                    "shape, give it (Particle shape in Results) and run again, or refine a model in Fitting.")
 OVER_MODELS_D_TIP = ("D of the population that accounts for most of the curve, in each of the {models} probable models "
                      "({percent} % of the weight): the distance depends on the model assumed.")
+FIT_DOUBTS = {
+    "poor": ("from a poor fit: not a measurement",
+             "None of the compositions tried describes the cut (Fit quality χ²ᵣ below), so this value is not a "
+             "measurement. To check says what to try."),
+    "systematic": ("the model leaves out part of the curve: look at the residuals first",
+                   "The residuals lie on one side along stretches of the curve: the model leaves out something the "
+                   "curve shows. Look at the fit over the curve (the Results tab, fit_curve.csv) before you quote this "
+                   "value."),
+    "unconverged": ("the fit did not converge: not a measurement",
+                    "The fit stopped before it converged, so this value is not a measurement. Refine the model in "
+                    "Fitting."),
+}
+"""The reason on the R and D rows of a fit whose values cannot be quoted as they are (``_doubted``), and its tooltip."""
 SIZE_UNSETTLED = "tentative: the size of a population is not determined"
 SIZE_UNSETTLED_TIP = ("A composition with a population whose size the curve does not determine is one description of "
                       "the curve, not a finding about the sample. Refine the model you expect in Fitting.")
@@ -205,6 +218,21 @@ def _distance(solution: dict, fact: dict, count: int, spacing: dict | None = Non
                CHECK if reasons or unsettled else OK, tr(D_TIP))
 
 
+def _doubted(row: Row, best: dict) -> Row:
+    """``row`` (a value of the fit) with the doubt of the whole fit: no ✓ on a value of a poor or unfinished fit."""
+    kind = "unconverged" if not best.get("converged", True) else misfit(best)
+    if kind not in FIT_DOUBTS or row.mark == NONE:
+        return row
+    reason, tip = FIT_DOUBTS[kind]
+    head, sep, rest = row.value.partition(" — ")
+    first, dot, more = head.partition(" · ")
+    if kind != "systematic" and first.endswith(" nm") and not first.startswith(tr("not determined")):
+        # not a measurement: “not determined” first, the number of this fit after it (``UNSETTLED``)
+        head = trf(UNSETTLED, value=first[:-3]) + dot + more
+    reasons = _joined([tr(reason), rest] if rest else [tr(reason)])
+    return Row(row.name, f"{head} — {reasons}", CHECK, "\n".join(part for part in (tr(tip), row.tip) if part))
+
+
 def _incidence(report: dict) -> list[Row]:
     if transmission_geometry(report) or not report.get("geometry"):
         return []
@@ -259,7 +287,7 @@ def gisaxs_rows(report: dict) -> list[Row]:
             tip = trf(OVER_MODELS_TIP, models=spread["models"], percent=f"{100 * spread['weight']:.0f}")
             row = Row(row.name, f"{head} · {between}{sep}{rest}", row.mark,
                       "\n".join(part for part in (tip, row.tip) if part))
-        rows.append(row)
+        rows.append(_doubted(row, best))
     spacing_spread = model_spread(solutions, best, "D")
     for fact in facts:
         row = _distance(best, fact, len(facts), spacing)
@@ -270,8 +298,8 @@ def gisaxs_rows(report: dict) -> list[Row]:
             row = Row(row.name, f"{row.value} · {between}", row.mark,
                       "\n".join(part for part in (tip, row.tip) if part))
         if row is not None:
-            rows.append(row)
-    poor = poor_fit(best)  # (as the Needs attention list and Fitting say it)
+            rows.append(_doubted(row, best))
+    poor = poor_fit(best) or not best.get("converged", True)  # (as the Needs attention list and Fitting say it)
     chi2 = gisaxs_chi2(best.get("chi2"))
     if others or any(fact["competing"] or fact["undetermined"] for fact in facts):  # a good χ² is not a unique answer
         chi2 = trf(NOT_UNIQUE, chi=chi2)

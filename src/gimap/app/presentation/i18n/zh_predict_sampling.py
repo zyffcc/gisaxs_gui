@@ -10,6 +10,6 @@ PREDICT_SAMPLING_ZH = {
     "Fewer than 80 fitted points. Check whether the measured features are resolved.":
         "参与拟合的点少于 80 个。请检查数据点能否分辨曲线上的特征。",
     "With more than 400 fitted points, sampling may fail and the fits may be compared by BIC. "
-    "Try rebinning to 150–250 log-spaced points.":
-        "参与拟合的点多于 400 个时，抽样可能失败，此时将用 BIC 比较各解。可尝试按对数间距重新分箱为 150–250 个点。",
+    "To fit fewer, narrow the Fitting range (Curve step) to the q where the curve has its features.":
+        "参与拟合的点多于 400 个时，抽样可能失败，此时将用 BIC 比较各解。要减少点数，请把拟合范围（曲线步骤）收窄到曲线有特征的 q 区间。",
 }

@@ -965,6 +965,11 @@ the end of this version before you update.
 
 ### Analyze
 
+- **The film's band or the substrate's.** The electron density of a single Yoneda band is followed by those of Si,
+  SiO₂ and glass at the beam's energy: a band clearly below the substrate's is the film's.
+- **The cut's line in degrees follows a new αi.** After αi was typed, the line under the cut editor kept the αf of the
+  angle before (a band of rows keeps its q_z, as it fixes αi + αf), so it could show the angle from the direct beam;
+  it is now worked out again with every analysis.
 - **Fit trend: a model through the Parameter trend of a batch fit.** Folded under the Parameter trend: a straight
   line, an exponential approach, Avrami (JMAK) or a power law fitted between Fit from and Fit to, weighted by the
   bars, drawn over the points and saved with the trend table. A straight line through Δd/d₀ against a temperature
@@ -1827,7 +1832,11 @@ the end of this version before you update.
   pixels in a peak make its height and area too small and its orientation look more isotropic; a frame without a
   known full-scale value is recorded as not checked. **Peak edge**: a detector gap, the beamstop or a mask edge across
   a peak. **Checks** and the peak table note a peak on less than 25 % of its ring. These points end the run with
-  exit code 2 and the status *completed with checks*.
+  exit code 2 and the status *completed with checks*. So do the GISAXS points on the fit (a poor fit, a value at a
+  bound), unless one asks for the particle shape. For a poor or unconverged fit, the R and D rows of the card begin
+  with *not determined (this fit … nm)*.
+- **The in-plane length of a resolved peak has its ±.** The GISAXS card, report and decisions give 2π/q* of a
+  resolved side maximum with the standard error of its position, as Analyze's Results do.
 - **Results say what is done and what to check.** After a complete run that asks for a check, the
   Results step reads *Done · Review αi* or *Done · Several models fit · Compare solutions*. The GIWAXS summary gives
   the orientation of the analysed rings that no phase explains (*Rings without a phase*, with the reason when it is
@@ -1904,6 +1913,8 @@ the end of this version before you update.
 
 ### Analyze: series
 
+- **A constant time step is named as such.** The Frame axis items it gives read *time (min) · Δt = 150 s*, apart
+  from the frames' own **Time (s)**.
 - **αi measured in each frame of a series.** When αi was entered or comes from the profile, Build Map and the live map
   of a Batch Export measure αi in every grazing-incidence frame from its specular spot and shadow edge, never applying
   it, and name a frame taken at another angle with what to do (leave it out of the map and analyse it on its own), or
@@ -2107,6 +2118,14 @@ the end of this version before you update.
 
 ### Batch Export and Send Series to Fitting
 
+- **One geometry, named once.** The Settings line names the calibration file an instrument profile was read from
+  (*profile “…” · from lab_geometry.poni*), and the README points to per-frame `_analysis.json` files only when they
+  were written.
+- **The particle model of a batch is the model of Fitting, and poor fits are said.** Each frame's horizontal cut is
+  fitted with its own αi, wavelength and exit angle, as Send to Fitting gives them, so a batch gives the same sizes as
+  Fitting for the same cut. Frames whose fit is poor, a systematic misfit or not converged are counted at the end of
+  the batch, in `README.txt` and in the table; the trend plot draws them as hollow points and gives R, D and h their
+  68 % intervals as bars (User Manual 5.7; *Physics and Methods* 8.5).
 - **Batch Export gives the orientation of a ring in every GIWAXS frame.** **Orientation of the I(χ) ring** fits the
   ring of the I(χ) window in every frame with the model of the Pole Figure: the measured Hermans f with its error and
   systematic range, f_iso, rDoC and the pole model, against frame or against the logged quantity of the Series map. A
@@ -2150,6 +2169,23 @@ the end of this version before you update.
 
 ### Fitting
 
+- **The cut geometry stays the measured one.** A solution of the automatic analysis shown in Fitting (**Show in
+  Fitting**, **Refine with Log-normal Sizes**) keeps the αi, αf and λ recorded with the cut, and so does a saved
+  report. When Model's angles or wavelength differ from the open curve's record, the line under **Particles** says so
+  in colour (User Manual 6.4).
+- **Figures and trends say what they show.** Save Plot's title names the line and the model (*Fitted model: upright
+  cylinder + 1D paracrystal*) with χ²ᵣ under it; the model is drawn over the points and the shaded fitting range is
+  in the legend. The in-situ trend is drawn in minutes for runs of 10 min or more, rings poor, unconverged and flagged
+  frames, and a saved trend is titled *Sphere: R (nm) · sample*. A flagged frame's tooltip names its values as the
+  Model step does and says when only background terms are flagged.
+- **A top layer of a known material.** Under Top layer in Cut geometry and substrate, **Layer material** takes
+  δ and β of SiO₂, Si, plate glass or Au from the material table at the beam's wavelength — a thermally oxidised Si
+  wafer is Si with an SiO₂ layer of its thickness — or leaves them to be typed.
+- **What the ± leave out.** The Methods paragraph adds that the errors do not include the choice of model; with more
+  than 400 points, Predict parameters suggests narrowing the Fitting range.
+- **D without neighbour order is not determined.** When σnn/D of a component ends at the upper limit of its range,
+  the structure factor has no peak: Results gives that component's D as *not determined (value nm)* with ⚠ and what
+  to do; the saved report and Copy Methods Text say so too (Physics and Methods 9.5).
 - **Hemispheroids: islands on the substrate, with their height.** A new particle family in the Model step for Refine
   and Search: base radius R, its size distribution, and **H/R**, the same for every size (1 a hemisphere, below 1
   flatter), on every level of *Grazing incidence and substrate* and in the vertical cut of Fit Several Curves

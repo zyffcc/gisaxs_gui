@@ -58,6 +58,8 @@ from ..application import (
     model_row,
     model_table_lines,
     model_preview,
+    POOR_VERDICTS,
+    fit_verdict,
     failed_preview,
     other_records,
     outcome_ref,
@@ -184,8 +186,12 @@ def _trend_panels(table: FitTable, kind: str, setup=None) -> list:
                                                 (AREA_PANEL, " area", " area err"))]
         return [panel for panel in panels if panel[1]]
     panels = [("χ²ᵣ", table.trend("chi2"))]  # the reduced χ² of Predict parameters, over the points it fitted
+    models = {row.get("model") for row in table.rows if row.get("model")}
+    # (hollow, not joined: a poor fit's values are not measurements; no lines between values of different models)
+    poor = {"poor": table.poor(), "unjoined": len(models) > 1}
     for label, suffix in (("R (nm)", " R"), ("D (nm)", " D"), ("h (nm)", " h")):
-        panels.append((label, table.trend(suffix)))
+        series = [(name, x, y, table.interval(f"{name}{suffix}")) for name, x, y, _ in table.trend(suffix)]
+        panels.append((label, series, poor))  # with the 68 % interval of each value as its bar
     return [panel for panel in panels if panel[1]]
 
 
@@ -194,8 +200,10 @@ def _latest_model(rows) -> str:
     best = rows[0]
     label = tr("BIC weight") if "bic_weight" in best else "p"
     chance = best.get("bic_weight", best.get("probability"))
+    verdict = fit_verdict(best)
     return (f"{model_name(best)}" + ("" if chance is None else f", {label} {float(chance):.2f}")
-            + f", χ²ᵣ {float(best.get('best_chi2_weighted', float('nan'))):.3g}")
+            + f", χ²ᵣ {float(best.get('best_chi2_weighted', float('nan'))):.3g}"
+            + (f" — {tr(verdict)}" if verdict in POOR_VERDICTS else ""))
 
 
 ROW_ONLY = BatchChoices(tables=False)
@@ -425,7 +433,8 @@ class BatchModelMixin:
             error = NO_FITTER
         else:
             try:
-                rows = fit_model_curve(outcome.model_curve, self.model_fitter, choices.fit_model, halves=halves)
+                rows = fit_model_curve(outcome.model_curve, self.model_fitter, choices.fit_model, halves=halves,
+                                       geometry=outcome.model_geometry)
             except (ValueError, RuntimeError) as exc:
                 error = str(exc)
         values = model_row(label, rows, error=error, halves=halves)
@@ -635,8 +644,9 @@ class BatchModelMixin:
                 if choices.fit == FIT_ORIENTATION else None) or [
                 f"start values: {choices.fit_start}; peak shape: {choices.fit_profile} on a straight background"
                 if choices.fit == FIT_PEAKS else
-                f"model: {choices.fit_model} (Predict parameters, the most probable solution of each frame; q of the "
-                "fit in 1/nm, sizes in nm)",
+                f"model: {choices.fit_model} (Predict parameters, the most probable solution of each frame, fitted "
+                "with the frame's alpha_i and wavelength and the cut's alpha_f as Fitting does; q of the fit in 1/nm, "
+                "sizes in nm)",
             ]
             if choices.fit == FIT_MODEL:
                 chosen = fit_halves(choices.fit_halves)

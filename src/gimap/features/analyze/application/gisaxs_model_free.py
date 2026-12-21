@@ -24,6 +24,7 @@ from typing import Optional
 import numpy as np
 
 from ....shared.cut_spacing import CutSpacing, cut_spacing
+from ....shared.material_optics import optical_constants
 from ....shared.mesophase_text import NEXT_STRUCTURE, structure_values
 from ....shared.numbers import format_number
 from ....shared.refraction_notes import assumed_critical
@@ -75,6 +76,10 @@ NO_SPACING = "none: no side maximum or change of slope of the horizontal cut awa
 
 CRITICAL_VALUE = ("αc = {critical}° (apparent), electron density {rho} e⁻/Å³: the brightest Yoneda band, of the film "
                   "or the substrate")
+SUBSTRATE_DENSITIES = ("Si {si}, SiO₂ {sio2}, glass {glass} e⁻/Å³ at this energy: a band clearly below the "
+                       "substrate's is the film's")
+"""Said after the electron density of one band: the substrates of the material table at the frame's λ, so that the
+band can be told the film's or the substrate's."""
 CRITICAL_TIP = ("The Yoneda band lies where the exit angle equals the critical angle of the layer that makes it: "
                 "αc = √(2δ), ρe = π sin²αc / (r_e λ²). Absorption moves the maximum slightly below αc, the angular "
                 "resolution slightly above. "
@@ -268,13 +273,28 @@ def _yoneda(analysis, estimate) -> tuple[Row, dict]:
                   electron_density_error=density_error, incidence=measured)
     values = {"critical": _n(angle, error), "rho": _n(density, density_error)}
     if other is None or other <= 0:
-        return Row("yoneda", YONEDA, OK, CRITICAL_VALUE, values, CRITICAL_TIP, {"incidence": incidence}), record
+        compared = _substrate_densities(wavelength)
+        return Row("yoneda", YONEDA, OK, CRITICAL_VALUE, values, CRITICAL_TIP, {"incidence": incidence},
+                   notes=((SUBSTRATE_DENSITIES, compared),) if compared else ()), record
     other = float(other)
     other_density = math.pi * math.sin(math.radians(other)) ** 2 / (ELECTRON_RADIUS_A * wavelength * wavelength)
     other_error = other_density * 2.0 * error / other
     record.update(second_band_electron_density_e_per_A3=other_density, second_band_electron_density_error=other_error)
     values.update(other=_n(other, error), rho_other=_n(other_density, other_error))
     return Row("yoneda", YONEDA, OK, CRITICAL_TWO, values, CRITICAL_TIP, {"incidence": incidence}), record
+
+
+def _substrate_densities(wavelength_angstrom: float) -> dict:
+    """ρe = 2πδ / (r_e λ²) of Si, SiO₂ and plate glass at ``wavelength_angstrom`` (the relation the band's ρe is read
+    with), to two decimals; ``{}`` beyond the material table."""
+    found = {}
+    for key, name in (("Si", "si"), ("SiO2", "sio2"), ("glass", "glass")):
+        try:
+            delta, _beta = optical_constants(key, wavelength_angstrom / 10.0)
+        except ValueError:
+            return {}
+        found[name] = f"{2.0 * math.pi * delta / (ELECTRON_RADIUS_A * wavelength_angstrom ** 2):.2f}"
+    return found
 
 
 def gisaxs_model_free_report(analysis) -> Optional[GisaxsModelFreeReport]:

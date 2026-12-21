@@ -18,7 +18,7 @@ own subfolder ``<name>_fitting``.
 from __future__ import annotations
 
 import math
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Callable, Optional
 
 from dataclasses import replace
@@ -498,9 +498,14 @@ class BatchExportMixin(SettingsImportMixin):
 
     def _geometry_source_text(self, analysis) -> str:
         resolution = analysis.resolution
-        name = resolution.profile.name if resolution.profile is not None else ""
-        return {"chosen": trf("profile “{name}”", name=name), "matched": trf("profile “{name}” (matched)", name=name),
+        profile = resolution.profile
+        name = profile.name if profile is not None else ""
+        text = {"chosen": trf("profile “{name}”", name=name), "matched": trf("profile “{name}” (matched)", name=name),
                 "file": trf("{name} beside the frame", name=name)}.get(resolution.how, tr("geometry in use"))
+        calibration = profile.calibration_file if profile is not None and resolution.how != "file" else None
+        if calibration:  # the profile holds a calibration file's geometry: the same one the line above names
+            text += " · " + trf("from {file}", file=PureWindowsPath(calibration).name)  # (either separator)
+        return text
 
     def settings_summary(self, *, by_folder=False) -> str:
         """The set-up in one line: mode, the geometry of the frame on screen, αi, cuts, masks, corrections."""

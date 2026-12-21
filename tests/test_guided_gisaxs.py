@@ -1169,3 +1169,36 @@ def test_a_broad_peak_is_named_so_wherever_the_length_scale_is_shown(shoulder_ru
         assert f"2π/q* = {d} nm（宽峰）" in outcome_summary(report)
     finally:
         apply_language(DEFAULT_LANGUAGE)
+
+
+def test_a_poor_fit_is_a_check_of_the_result_not_a_question() -> None:
+    """A finished GISAXS run whose only points are checks of its fit (a poor fit, a value at a bound) completed with
+    checks: nothing to answer and run again. A point that asks the particle shape still asks for input."""
+    from src.gimap.features.assistant.application.pipeline_report import pipeline_markdown
+
+    check = {"item": "fit", "why": "The reported solution (sphere) misses the curve.", "option": None, "hint": ""}
+    report = {"ok": True, "procedure": "gisaxs", "frame": "synthetic.tif", "needs_attention": [check]}
+    text = pipeline_markdown(report)
+    assert "Status: **COMPLETED WITH CHECKS**" in text and "## Checks of the results" in text
+    assert "answer, then run again" not in text
+    asking = dict(check, option="shape")
+    text = pipeline_markdown(dict(report, needs_attention=[check, asking]))
+    assert "Status: **COMPLETED, NEEDS INPUT**" in text and "answer, then run again" in text
+
+
+def test_the_length_scale_of_a_resolved_peak_carries_its_error_and_a_shoulder_none():
+    """2π/q* of a resolved side maximum is said with the standard error of its fitted position; a shoulder or a broad
+    peak, whose position the form factor and the background move by more, with three digits and its kind."""
+    from src.gimap.features.assistant.application.report_numbers import spacing_number
+    from src.gimap.shared.cut_spacing import cut_spacing
+    from src.gimap.shared.numbers import format_number
+    from tests.test_gisaxs_model_free import _peak_cut
+
+    cut = _peak_cut()
+    spacing = cut_spacing(cut.x, cut.intensity, cut.sigma, cut.pixels).spacing
+    assert spacing.kind == "maximum" and math.isfinite(spacing.distance_err_nm)
+    record = {"kind": "maximum", "distance_nm": spacing.distance_nm, "distance_err_nm": spacing.distance_err_nm}
+    assert spacing_number(record) == format_number(spacing.distance_nm, spacing.distance_err_nm)
+    assert " ± " in spacing_number(record)
+    assert spacing_number({"kind": "shoulder", "distance_nm": 55.62, "distance_err_nm": None}) == "55.6"
+    assert spacing_number({"kind": "broad_maximum", "distance_nm": 7.624}) == "7.62"

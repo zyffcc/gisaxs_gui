@@ -103,6 +103,7 @@ def test_time_chosen_for_frames_without_a_clock_says_why_the_axis_shows_frames(t
         # Frames taken every 150 s: the step gives the time axis, in minutes for a run of 10 min or more.
         assert page.use_series_time_step(150.0)
         assert combo.currentData() == "log:time (min)" and combo.findData("log:time (s)") >= 0
+        assert combo.currentText() == "time (min) · Δt = 150 s"  # not to be taken for the frames' own Time (s)
         assert page._series_axis_values(page._series_map) == pytest.approx([0.0, 2.5, 5.0, 7.5, 10.0, 12.5])
         assert "a constant time step of 150 s per frame" in page.series_log_label.text()
         assert page._series_map.built_with["log"]["clock"] == "frame"  # (the exports say where the time comes from)

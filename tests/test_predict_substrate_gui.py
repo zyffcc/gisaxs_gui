@@ -127,3 +127,35 @@ def test_curve_record_and_model_geometry_are_separate_and_do_not_leak(tmp_path, 
         page.edit_predict_cut()
     finally:
         window.close()
+
+
+def test_a_top_layer_of_a_table_material_takes_its_constants_at_the_beam_energy():
+    """A thermally oxidised wafer: Si below 300 nm of SiO₂. Choosing SiO₂ fills the layer's δ and β from the material
+    table at the beam's λ (read only), the cut keeps the table's values, and a saved cut shows SiO₂ chosen again."""
+    from src.gimap.features.fitting.application.substrate_level import Substrate
+
+    dialog = PredictSubstrateDialog({})
+    try:
+        dialog.support.setCurrentIndex(dialog.support.findData("Si"))
+        dialog.beam.setText("0.1")
+        dialog.incidence.setText("0.4")
+        dialog.exit.setText("0.2")
+        dialog.coated.setChecked(True)
+        dialog.thickness.setText("300")
+        assert dialog.layer_material.currentData() == "custom" and not dialog.layer_delta.isReadOnly()
+        dialog.layer_material.setCurrentIndex(dialog.layer_material.findData("SiO2"))
+        delta, beta = Substrate("SiO2").optical(0.1)
+        assert dialog.layer_delta.isReadOnly() and float(dialog.layer_delta.text()) == pytest.approx(delta, rel=1e-5)
+        cut = dialog.cut()
+        assert cut["substrate"]["layers"] == [{"thickness_nm": 300.0, "delta": delta, "beta": beta}]
+        dialog.beam_unit.setCurrentIndex(dialog.beam_unit.findData("energy"))  # 12.4 keV: the same λ
+        assert float(dialog.layer_delta.text()) == pytest.approx(delta, rel=1e-5)
+        dialog.beam.setText("40")  # beyond the table
+        assert not dialog.ok.isEnabled() and "4.9–30 keV" in dialog.note.text()
+    finally:
+        dialog.deleteLater()
+    again = PredictSubstrateDialog(cut)
+    try:
+        assert again.coated.isChecked() and again.layer_material.currentData() == "SiO2"
+    finally:
+        again.deleteLater()

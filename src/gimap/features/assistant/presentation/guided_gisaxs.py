@@ -33,7 +33,7 @@ from ..application import (
     probability,
     rivals,
 )
-from ..application.report_numbers import gisaxs_chi2
+from ..application.report_numbers import gisaxs_chi2, spacing_number
 from ..application.gisaxs_report import FORM_FACTOR_LINE
 from ..application.gisaxs_choice import (
     chance, component_number, model_probability, population_values, radius_error, undecided_values, weight_text,
@@ -195,7 +195,7 @@ def outcome_summary(report: dict) -> str:
     if spacing:
         gap = "" if current_language() == "zh" else " "  # a Chinese full-width bracket needs no space before it
         kind = spacing.get("kind")
-        parts.append(f"2π/q* = {spacing['distance_nm']:.3g} nm" + (
+        parts.append(f"2π/q* = {spacing_number(spacing)} nm" + (
             "" if kind == "maximum" else gap + tr("(broad peak)" if kind == "broad_maximum" else "(shoulder)")))
     fit = gisaxs.get("fit") or {}
     _index, best = chosen_solution(fit)
@@ -294,7 +294,7 @@ class GisaxsResults(QWidget):
             layout.addWidget(label(tr("No side maximum or change of slope away from qy = 0 in the measured range: the model "
                                        "fit gives the distance between particles."), self))
             return
-        values = {"d": f"{spacing['distance_nm']:.3g}", "q": f"{spacing['q']:.4g}"}
+        values = {"d": spacing_number(spacing), "q": f"{spacing['q']:.4g}"}
         if spacing.get("reading") == "form factor":  # the fit answered what the note below asks to check
             layout.addWidget(badge(tr(FORM_FACTOR_LINE), NOTE, self))
         # A note either way: a length the curve shows, which a form factor or the beam tail makes as well.

@@ -200,6 +200,7 @@ ANALYZE_RUNTIME_ZH = {
     "No frame loaded": "未载入帧",
     "{frame} · no geometry": "{frame} · 没有几何",
     "profile “{name}” (matched)": "配置 “{name}”（自动匹配）",
+    "from {file}": "来自 {file}",
     "Open detector frames": "打开探测器帧",
     "Open a folder of detector frames": "打开探测器帧所在的文件夹",
     "Analysing {name} …": "正在分析 {name} …",

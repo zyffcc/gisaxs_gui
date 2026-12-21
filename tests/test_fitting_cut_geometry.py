@@ -133,9 +133,11 @@ def test_fitting_takes_the_cut_geometry_says_so_and_gives_it_back_for_a_plain_cu
         monkeypatch.setattr(PredictSubstrateDialog, "exec_", entered)
         page.edit_predict_cut()
         assert page.session.model.globals["alpha_f"].value == 0.25
+        assert "not the Analyze record of this curve (αi 0.4°, αf 0.21°, λ 0.1 nm)" in note.text()  # said, in colour
+        assert note.property("gimapRole") == "warning"
         assert page.open_curve(plain)
         assert page.session.model.globals["alpha_f"].value == 0.25
-        assert note.text().startswith("Cut: αi 0.4°")
+        assert note.text().startswith("Cut: αi 0.4°") and "Analyze record" not in note.text()  # no record to differ
     finally:
         page.dispose()
         page.deleteLater()
