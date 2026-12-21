@@ -28,8 +28,32 @@ from ...application import (
     q_from_two_theta,
     two_theta_deg,
 )
+from ...domain.specular_cut import specular_point
 from ..texts import curve_title, message_text
 from .regions import STANDARD_COLORS
+
+SPECULAR_FOUND = ("Circle: the specular-like spot found on this frame at ({x}, {y}) px, which gives αi = {angle}°: "
+                  "check that it is a reflected beam, not a hot pixel or the edge of the beam stop.")
+SPECULAR_EXPECTED = "Cross: where the specular beam falls for the αi in use, {angle}°."
+
+
+def show_specular_marks(view, analysis) -> None:
+    """Once αi was measured on this frame: the specular-like spot found and where the αi in use puts it. The record is
+    the one the analysis applies (``FrameAnalysis.incidence_measurement``: the same frame, sum and calibration);
+    without it, or for a missing αi shown at 0°, nothing is drawn."""
+    record = getattr(analysis, "incidence_measurement", None) or {}
+    if not record or getattr(analysis, "incidence_preview", False):
+        view.show_specular(None, None)
+        return
+    found = (record.get("specular") or {}).get("position_px")
+    expected = specular_point(analysis.geometry)
+    parts = []
+    if found is not None:
+        parts.append(trf(SPECULAR_FOUND, x=f"{found[0]:.1f}", y=f"{found[1]:.1f}",
+                         angle=f"{record['specular']['deg']:.3g}"))
+    if expected is not None:
+        parts.append(trf(SPECULAR_EXPECTED, angle=f"{analysis.geometry.incidence_deg:.3g}"))
+    view.show_specular(found, expected, "\n".join(parts))
 
 LOWER_PROFILES = (
     ("chi", "I(χ) of the regions"),
@@ -324,6 +348,7 @@ class DisplayMixin(DetectorRangeMixin, DetectorSumMixin, PositionCentreMixin):
             if line is not None:
                 (x, y), angle = line
                 view.show_horizon(y, x=x, angle=angle)
+            show_specular_marks(view, analysis)
         if reduction.kind == GISAXS and geometry is not None and not geometry.sample_roll_deg:
             if "gisaxs_cut" not in reduction.curve("horizontal").region:
                 view.show_horizontal_band(*markers["horizontal_band"])

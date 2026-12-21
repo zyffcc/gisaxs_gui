@@ -359,3 +359,42 @@ def test_a_pole_figure_of_one_ring_leaves_the_automatic_results_current():
     assert inputs(cut) == inputs(request)
     assert inputs(replace(request, giwaxs=replace(request.giwaxs, chi_q_window=(0.98, 1.02), bins=777))) != \
         inputs(request)
+
+
+def test_the_specular_spot_found_and_the_one_the_angle_in_use_expects_are_marked(page, monkeypatch):
+    """A walkthrough looked for the "specular-like spot" its αi verdict named and found no mark on the image. After
+    Measure from frame: a circle where it was found and a cross where the αi in use puts the specular beam."""
+    from src.gimap.features.analyze.domain.specular_cut import specular_point
+
+    found = (310.5, 120.4)
+    measured = _incidence("specular")
+    record = dict(measured.as_dict(), specular={"deg": 0.50, "error_deg": 0.012, "position_px": found})
+    monkeypatch.setattr(sample_roll, "measure_frame_angles", lambda *_a, **_k: (
+        RollMeasurement(None, None, None, None, "none", ""), SimpleNamespace(as_dict=lambda: dict(record))))
+    page._use_incidence(.075)
+    assert page.tasks.wait(10)
+    view = page.detector_view
+    assert not view.specular_item.isVisible()  # nothing measured yet: no mark
+    page.show_step("geometry")
+    page.measure_roll_button.click()
+    assert page.tasks.wait(10)
+    analysis = page.view_model.state.analysis
+    assert analysis.geometry.incidence_deg == pytest.approx(.075)  # one feature: the nominal angle is kept
+    xs, ys = view.specular_item.getData()
+    points = sorted(zip(xs, ys))
+    expected = specular_point(analysis.geometry)
+    assert view.specular_item.isVisible() and len(points) == 2
+    assert any(point == pytest.approx(found) for point in points)
+    assert any(point == pytest.approx(expected) for point in points)
+    tip = view.specular_item.toolTip()
+    assert "(310.5, 120.4) px" in tip and "αi = 0.5°" in tip and "0.075°" in tip
+    assert "Specular spot (found and expected)" in [view.marks._titles[key] for key in view.marks.present()]
+    # Other views and a transmission frame clear them (each view clears its overlays first).
+    page.set_view(1)  # the q map
+    assert not view.specular_item.isVisible()
+    page.set_view(0)
+    assert view.specular_item.isVisible()
+    page.choose_mode("transmission")
+    assert page.tasks.wait(10)
+    assert page.view_model.state.analysis.kind == "transmission"
+    assert not view.specular_item.isVisible() and "specular" not in view.marks.present()

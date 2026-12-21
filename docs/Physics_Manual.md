@@ -2724,6 +2724,9 @@ ring position |q_hkl| of the phases shown when
 reflection within the half width still lies under the peak; the window therefore takes the larger of the two. For each candidate the differences are `Δq = q_0 − q_hkl` and
 `Δd/d = (d_0 − d_hkl)/d_hkl = q_hkl/q_0 − 1`. The latter is the exact fractional difference relative to the reference
 spacing. Two or more reflection families in the window make the assignment ambiguous, even if all belong to one phase.
+The name of the peak then joins the hkl of that phase within δ in order of q_hkl (*002/110*), in the report, on the
+plot and in the table of Fit Peaks in a Window: which of two reflections closer than δ is nearest changes with the
+noise in q_0 and with a refraction correction, the peak does not.
 
 The *Phase assignment* report identifies the q used for I(q). With no film refraction correction it is the kinematic
 |q|. With a film α_c applied to the reduction it is the transmitted-channel |q| using the internal q_z of (2.6).

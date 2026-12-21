@@ -168,6 +168,7 @@ class DetectorView(QWidget):
         self.marker_item = pg.ScatterPlotItem(
             symbol="+", size=16, pen=pg.mkPen("#22d3ee", width=2), brush=None
         )
+        self.specular_item = pg.ScatterPlotItem(size=18, brush=None)
         self.beam_target = pg.TargetItem(
             pos=(0.0, 0.0),
             size=22,
@@ -188,6 +189,7 @@ class DetectorView(QWidget):
             self.second_band,
             self.horizon_line,
             self.marker_item,
+            self.specular_item,
             self.beam_target,
         ):
             item.setZValue(10)
@@ -488,10 +490,12 @@ class DetectorView(QWidget):
             ("bands", self.second_band),
             ("horizon", self.horizon_line),
             ("points", self.marker_item),
+            ("specular", self.specular_item),
             ("beam", self.beam_target),
             ("box", self.box_roi),
         ):
             self.marks.track(key, item, False)
+        self.marks.withdraw("specular")  # (offered in Marks only while a view draws it: ``show_specular``)
 
     def show_box(self, x0: float, y0: float, x1: float, y1: float) -> None:
         """Show the draggable rectangle between two corners (view units)."""
@@ -598,6 +602,22 @@ class DetectorView(QWidget):
 
     def hide_markers(self) -> None:
         self.marks.track("points", self.marker_item, False)
+
+    def show_specular(self, found, expected, tip: str = "") -> None:
+        """A circle where the specular-like spot was found and a cross where the specular beam falls for the αi in
+        use (image positions; ``None``: not drawn). Where both coincide, the frame agrees with that αi."""
+        import pyqtgraph as pg
+
+        spots = [{"pos": (float(x), float(y)), "symbol": symbol, "size": size, "pen": pg.mkPen(color, width=2)}
+                 for point, symbol, size, color in ((found, "o", 20, "#f97316"), (expected, "x", 14, "#22d3ee"))
+                 if point is not None for x, y in (point,) if np.isfinite(x) and np.isfinite(y)]
+        if not spots:
+            self.marks.track("specular", self.specular_item, False)
+            self.marks.withdraw("specular")  # (not offered in Marks on a frame without a measurement)
+            return
+        self.specular_item.setData(spots=spots, brush=None)
+        self.specular_item.setToolTip(tip)
+        self.marks.track("specular", self.specular_item, True)
 
     def _horizontal_finished(self) -> None:
         if not self._updating_bands:

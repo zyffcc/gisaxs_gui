@@ -87,6 +87,20 @@ def test_several_reflections_within_delta_tentative_phases_and_sectors():
     assert "tentative (the phase gives positions only)" in reflection_comments(loose)[1]
 
 
+def test_two_reflections_of_one_phase_within_delta_keep_one_name_whichever_is_nearer():
+    """A walkthrough saw one peak named 002/110 by Run Automatic Analysis, (110) (+1) in Fit Peaks and (002) once αc
+    moved q: the cell joins the hkl of the same phase within δ by q_hkl, as the automatic table and the plot do."""
+    tetragonal = _overlay("T", (6.0, 6.0, 6.06, 90.0, 90.0, 90.0))
+    lines = [line for line in reflection_lines([tetragonal], (0.9, 1.2), labels=False)]
+    q001, q100 = sorted(line.q for line in lines)[:2]
+    cells = {reflection_cell(assign_window([_row(1, q, fwhm=0.03)], [tetragonal])["peaks"][0])
+             for q in (q001 + 1e-4, q100 - 1e-4)}
+    assert cells == {"T (001/100)"}  # the same name on either side of the midpoint
+    other = _overlay("B", (6.03, 6.03, 6.03, 90.0, 90.0, 90.0))
+    both = assign_window([_row(1, q001 + 1e-4, fwhm=0.03)], [tetragonal, other])["peaks"][0]
+    assert reflection_cell(both) == "T (001/100) (+1)"  # (+n) counts the other phases only
+
+
 def test_after_a_fit_the_assigned_reflections_are_labelled_first():
     """Two rings 0.0035 Å⁻¹ apart get one label: the one a fitted peak was assigned to, not the other."""
     overlays = [_overlay(), _overlay("B", (6.02, 6.02, 6.02, 90.0, 90.0, 90.0))]

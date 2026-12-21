@@ -126,16 +126,18 @@ def under_peak(record: Optional[dict]) -> int:
 
 
 def reflection_cell(record: Optional[dict]) -> str:
-    """The table cell: ``PbI2 (001)``, `` ?`` when tentative, `` (+n)`` for the others within δ; ``—`` none within
-    δ; empty for a peak that is not significant."""
+    """The table cell: ``PbI2 (001)``, with the hkl of the same phase also within δ joined by q_hkl (``M (002/110)``,
+    ``shared/hkl_labels``: the name Run Automatic Analysis and the plot give, which does not flip with the noise in q
+    or with αc), `` ?`` when tentative, `` (+n)`` for the reflections of other phases within δ; ``—`` none within δ;
+    empty for a peak that is not significant."""
     if record is None:
         return ""
     if not record.get("assigned"):
         return "—"
-    text = f"{record['phase']} ({record['hkl']})"
+    text = f"{record['phase']} ({hkl_label(record)})"
     if record.get("tentative"):
         text += " ?"
-    others = len(record.get("alternatives") or [])
+    others = sum(1 for item in record.get("alternatives") or [] if item.get("phase") != record.get("phase"))
     return text + (f" (+{others})" if others else "")
 
 

@@ -320,9 +320,10 @@ PEAK_WINDOW_ZH = {
     "The nearest reflection, not a proof: check the other peaks of the phase.":
         "这是最近的衍射，不是证明：请核对该物相的其他峰。",
     "The nearest reflection of the phases shown (Phases) within δ = max(3σ(q), FWHM/2), the rule of Run "
-    "Automatic Analysis. ?: tentative; (+n): n more reflections within δ.":
-        "所显示物相（物相窗口）在 δ = max(3σ(q), FWHM/2) 之内最近的衍射，与“运行自动分析”的规则相同。"
-        "?：待定；(+n)：δ 之内另有 n 个衍射。",
+    "Automatic Analysis, with the other reflections of its phase within δ joined in order of q (002/110). "
+    "?: tentative; (+n): n reflections of other phases within δ.":
+        "所显示物相（物相窗口）在 δ = max(3σ(q), FWHM/2) 之内最近的衍射，与“运行自动分析”的规则相同；同一物相在 δ 之内的"
+        "其他衍射按 q 的顺序并列写出（002/110）。?：待定；(+n)：δ 之内另有 n 个其他物相的衍射。",
     "Matched by |q| only: check χ on the q map.": "只按 |q| 匹配：请在 q 图上核对 χ。",
     # the strongest peak (peak_window_dialog.py)
     ("The integrated intensity of each peak; in brackets, in % of the largest in the window. Intensities are as "

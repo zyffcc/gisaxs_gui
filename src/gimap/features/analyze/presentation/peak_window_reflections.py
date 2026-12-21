@@ -26,7 +26,8 @@ UNDER_MORE = ("{count} more reflections of the phases shown lie under this peak 
               "them, so its q and d can lie between theirs and L may be too small. Add a starting peak at each "
               "(Add Peak), or fit a χ region where one of them dominates.")
 COLUMN_TIP = ("The nearest reflection of the phases shown (Phases) within δ = max(3σ(q), FWHM/2), the rule of Run "
-              "Automatic Analysis. ?: tentative; (+n): n more reflections within δ.")
+              "Automatic Analysis, with the other reflections of its phase within δ joined in order of q (002/110). "
+              "?: tentative; (+n): n reflections of other phases within δ.")
 
 
 def _signed(value: Optional[float], digits: int = 4) -> str:

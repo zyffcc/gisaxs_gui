@@ -190,6 +190,10 @@ ANALYZE_RUNTIME_ZH = {
     "Sector I(χ)": "扇区 I(χ)",
     "Box I(qz)": "框 I(qz)",
     " to ": " 至 ",
+    "Circle: the specular-like spot found on this frame at ({x}, {y}) px, which gives αi = {angle}°: check that it "
+    "is a reflected beam, not a hot pixel or the edge of the beam stop.":
+        "圆圈：在这一帧上找到的类镜面斑，位于 ({x}, {y}) px，由它得到 αi = {angle}°：请确认它是反射光束，而不是热像素或束流挡块的边缘。",
+    "Cross: where the specular beam falls for the αi in use, {angle}°.": "十字：按当前使用的 αi（{angle}°）镜面反射光束应落在的位置。",
     "Twice as wide as the standard in-plane and out-of-plane sectors (10° each, under More cut settings): more "
     "intensity for weak rings, less selective in χ": "宽度是标准面内、面外扇区（各 10°，见“更多切线设置”）的两倍：弱环的强度更高，"
     "但对 χ 的选择性较低",

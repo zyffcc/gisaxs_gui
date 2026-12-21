@@ -1012,6 +1012,12 @@ the end of this version before you update.
   axis (qz, q∥), and a window with too few points says to move it onto the curve.
 - **A peak between two reflections is said to be a possible blend.** Its q and d can lie between theirs; the note
   suggests Add Peak or a χ region to separate them.
+- **The specular spot is marked.** After Measure from frame or an automatic run, the Detector view shows the
+  specular-like spot found (circle) and where the αi in use puts the specular beam (cross), under Marks ▸ Specular
+  spot (found and expected).
+- **One peak, one name.** In Fit Peaks in a Window, reflections of one phase within δ are joined
+  (*MAPbI₃ (002/110)*) as in the automatic table and the plot, so the name no longer changes with the noise in q or
+  after setting αc; (+n) counts the reflections of other phases.
 - **The refraction line of a χ sector names its own χ.** On a sector or region that does not reach the surface
   normal, the possible shift is that of |q| at the nearest |χ| of the cut, not of a peak along the normal.
 - **αi below the film's αc is said.** With αc set and αi below it, Fit Peaks in a Window says the peaks come from the
@@ -2247,6 +2253,9 @@ the end of this version before you update.
 
 ### Fitting
 
+- **The diffuse term as a Debye–Bueche (DAB) term.** With Diffuse H held at 1 the diffuse term has the form
+  (1 + q²ξ²)⁻² of a random two-phase structure (polymer blends, bulk heterojunctions, porous films); the manual says how
+  to use it, and the Methods text names the term by this form.
 - **The cut geometry stays the measured one.** A solution of the automatic analysis shown in Fitting (**Show in
   Fitting**, **Refine with Log-normal Sizes**) keeps the αi, αf and λ recorded with the cut, and so does a saved
   report. When Model's angles or wavelength differ from the open curve's record, the line under **Particles** says so

@@ -214,6 +214,7 @@ METHODS_ZH = {
     "a constant background": "常数背景",
     "an empirical beam tail A/(1 + (|q|/w)^ν)": "经验性的光束尾 A/(1 + (|q|/w)^ν)",
     "the diffuse scattering of a rough interface": "粗糙界面的漫散射",
+    "a diffuse term of the Debye–Bueche form (1 + q²ξ²)⁻²": "Debye–Bueche 形式 (1 + q²ξ²)⁻² 的漫散射项",
     "The particle terms were evaluated at q_z = 0 (effective-interface approximation).":
         "粒子项在 q_z = 0 处计算（有效界面近似）。",
     "The particle terms were evaluated at the q_z of the cut in the Born approximation (αi = {alpha_i}°, "

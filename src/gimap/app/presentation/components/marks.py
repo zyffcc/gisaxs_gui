@@ -21,6 +21,7 @@ from PyQt5.QtWidgets import QMenu, QToolButton, QWidget
 DETECTOR_MARKS = (
     ("beam", "Beam centre"),
     ("horizon", "Sample horizon"),
+    ("specular", "Specular spot (found and expected)"),
     ("bands", "Cut bands"),
     ("shapes", "Masks and cut regions"),
     ("pixels", "Pixel overlay (masked pixels, curve sources)"),

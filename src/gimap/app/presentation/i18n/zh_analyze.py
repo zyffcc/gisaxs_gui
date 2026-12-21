@@ -479,6 +479,7 @@ ANALYZE_ZH = {
     'Masks and cut regions': '掩膜和切线区域',
     'Pixel overlay (masked pixels, curve sources)': '像素叠加层（排除的像素、曲线来源）',
     'Marked pixels (hot and dead)': '标出的像素（热 / 死像素）',
+    "Specular spot (found and expected)": "镜面斑（找到的与预期的）",
     'Colour bar': '色标',
     'Window band': '窗口带',
     'Error bars (1σ)': '误差棒（1σ）',

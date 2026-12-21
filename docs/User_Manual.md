@@ -108,8 +108,10 @@ and where it came from, the frame estimate and each feature, the angle in use, *
 shows the peaks and ring orientations. The run compares the entered 0.075° with the angle measured on
 the frame, 0.501 ± 0.012°. Only the specular spot gives that value; the shadow edge does not resolve the
 angle. The run therefore keeps 0.075° and lists *frame estimate of αi* under *Needs attention*; the **Results**
-step reads *Done · Review αi*: the run is complete and asks you to check the angle. The rings
-agree better with the frame value: the ring near 1.00 Å⁻¹ loses its intensity at |χ| ≈ 84–86°, where the
+step reads *Done · Review αi*: the run is complete and asks you to check the angle. The run counts only the
+specular spot, the shadow edge and the Yoneda band, so it reports that no second feature excludes 0.075°. The rings,
+which it does not count, are a check of your own, and they favour the frame value: the ring near 1.00 Å⁻¹ loses its
+intensity at |χ| ≈ 84–86°, where the
 sample horizon lies for αi ≈ 0.50° (for 0.075° it would lie near 89°), and the orientation fit of the rings
 is closer to the data at 0.501° than at 0.075°. If the experiment log gives 0.5°, choose **Review αi ▸ Use frame αi**.
 With **Keep entered αi** selected, the run uses 0.075° without asking, and the bar above the image says
@@ -1006,7 +1008,10 @@ found, the angle from each and its uncertainty. A narrow specular spot gives αi
 the direct beam. A maximum confined to one pixel row (a hot pixel, a read-out spike, a one-row streak) is
 not taken as the specular spot. When one feature carries at least 90 % of the weight (inverse variance), the panel
 and the report name it. The report also gives the feature positions and the shadow intercept near the
-direct beam. In GISAXS, set **Yoneda critical angle** to the film or substrate that makes the band:
+direct beam. On the Detector view an orange circle marks the specular-like spot found and a cross where the specular
+beam falls for the αi in use (**Marks ▸ Specular spot (found and expected)**; hover for both positions): where they coincide, the frame
+agrees with that angle; check that the circle sits on a reflected beam, not on a hot pixel or the edge of the beam
+stop. In GISAXS, set **Yoneda critical angle** to the film or substrate that makes the band:
 Si, SiO₂, plate glass or Au (αc is calculated at the frame's wavelength), **Enter angle** for a known
 αc, or **From film** for the film critical angle set for refraction. This choice does not change the
 refraction setting for q.
@@ -2410,8 +2415,10 @@ from its top.
 While the **Phases** window shows phases (section 5.9), their rings inside the window are dotted lines in each
 phase's colour, the strongest labelled with their (hkl) (fewer where labels would crowd; after **Fit** the reflections
 the peaks lie on are labelled first; **hkl labels** off leaves them out); hover a line for its hkl, q and d. After **Fit** the table has a **Reflection** column: the nearest
-reflection within δ = max(3σ(q), FWHM/2), the rule of Run Automatic Analysis, such as *PbI₂ (001)*. **?** marks a phase
-known only by its reflection positions, **(+n)** that n more reflections lie within δ (the tooltip lists them with
+reflection within δ = max(3σ(q), FWHM/2), the rule of Run Automatic Analysis, such as *PbI₂ (001)*; other reflections
+of the same phase within δ are joined to it in order of q, such as *MAPbI₃ (002/110)*, the name the automatic table
+and the plot labels give, so it does not change with the noise in q or after setting αc. **?** marks a phase
+known only by its reflection positions, **(+n)** that n reflections of other phases lie within δ (the tooltip lists them with
 q − q_hkl and the difference in d), and — that none does; a peak that is not significant gets none. When others lie
 within FWHM/2 of the peak, under it, its Note and the tooltip of L say so: the width may hold them, so L may be too
 small. It is the nearest
@@ -4444,7 +4451,11 @@ Contributions are intensities that add up to the model, not particle fractions. 
   [section 9.5](Physics_Manual.md#95-structure-factor-one-dimensional-paracrystal).
 - **Diffuse term**: the diffuse scattering of a rough interface, A_d (1 + (|q|/w)²)^−(1+H) (**Diffuse A**,
   **Diffuse w** = 1/ξ with ξ the correlation length, **Diffuse H** the Hurst exponent). It is off in a new model
-  (Diffuse A = 0, fixed); free Diffuse A, w and H to use it. Predict parameters uses it.
+  (Diffuse A = 0, fixed); free Diffuse A, w and H to use it. Predict parameters uses it. With **Diffuse H** held at 1
+  it has the Debye–Bueche (Debye–Anderson–Brumberger) form A_d (1 + q²ξ²)⁻² of a random two-phase structure, such as a
+  polymer blend, a bulk heterojunction or a porous film: free Diffuse A and w only, and ξ = 1/w is the correlation
+  length of the two phases; the Methods text then names the term by this form. The fit sets ξ only when the bend of
+  the curve near q = 1/ξ lies inside its q range.
 - **Grazing incidence and substrate**: αi, αf, λ and the effective reflection coefficient |r|, arg r. With αi = αf = 0
   (the default), spheres are evaluated at q_z = 0, the effective interface approximation, which needs nothing about
   the substrate. Enter αi, αf (the row of the cut) and λ to evaluate spheres as the direct plus the exit-reflected

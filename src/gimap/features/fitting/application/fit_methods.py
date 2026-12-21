@@ -59,6 +59,9 @@ COUPLING_WORDS = {"lma": "local monodisperse approximation", "da": "decoupling a
 BACKGROUND_TERM = "a constant background"
 TAIL_TERM = "an empirical beam tail A/(1 + (|q|/w)^ν)"
 DIFFUSE_TERM = "the diffuse scattering of a rough interface"
+DIFFUSE_DEBYE = "a diffuse term of the Debye–Bueche form (1 + q²ξ²)⁻²"
+"""The diffuse term with its Hurst exponent held at 1: the form of a random two-phase structure (Debye–Anderson–
+Brumberger), named by its form, not by what it is taken for."""
 
 EIA = "The particle terms were evaluated at q_z = 0 (effective-interface approximation)."
 BORN = ("The particle terms were evaluated at the q_z of the cut in the Born approximation (αi = {alpha_i}°, "
@@ -210,7 +213,9 @@ def _model_sentences(model) -> list:
     if _on(model.globals["res_amplitude"]):
         terms.append(Phrase(TAIL_TERM))
     if _on(model.globals["diffuse_amplitude"]):
-        terms.append(Phrase(DIFFUSE_TERM))
+        hurst = model.globals["diffuse_hurst"]
+        debye = not hurst.free and not hurst.tie and hurst.value == 1.0
+        terms.append(Phrase(DIFFUSE_DEBYE if debye else DIFFUSE_TERM))
     components = Listing(tuple(_component(component) for component in model.components))
     if terms:
         return [Phrase(MODELLED, {"components": components, "terms": Listing(tuple(terms))})]

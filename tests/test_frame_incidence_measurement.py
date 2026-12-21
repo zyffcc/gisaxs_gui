@@ -255,3 +255,20 @@ def test_an_edge_too_close_to_the_beam_for_its_error_is_said_too_coarse():
     lines = incidence_text(result.as_dict(), "giwaxs").splitlines()
     assert lines[0] == COARSE and lines[1].startswith("Shadow edge  0.30 ± 0.10°")
     assert incidence_text(dict(result.as_dict(), horizon=None), "giwaxs").startswith("No incidence angle could be measured.")
+
+
+def test_the_spot_found_lies_where_the_angle_it_gives_puts_the_specular_beam_and_on_its_brightest_pixel():
+    """The Detector view draws the spot found (``position_px``) and the specular beam of the αi in use
+    (``specular_point``) in the image's pixel coordinates (corners on integers, pixel (i, j) centred at
+    (j + 0.5, i + 0.5)): at the measured angle both coincide, and the specular beam of the true angle lies on the
+    intensity centroid of the simulated spot (half a pixel off would be ~0.01° of αi here)."""
+    from src.gimap.features.analyze.domain.specular_cut import specular_point
+
+    data, valid, g = _frame(spot=.43, roll=0.)
+    found = measure_incidence(data, g, valid=valid, roll_deg=0.).specular
+    assert np.hypot(*np.subtract(found.position_px, specular_point(g.with_incidence(found.deg)))) < 0.2
+    row, column = np.unravel_index(np.argmax(np.where(valid, data, 0)), data.shape)
+    rows, columns = np.mgrid[row - 4:row + 5, column - 4:column + 5]
+    weight = data[row - 4:row + 5, column - 4:column + 5] - 6.0  # (the simulated background is 6)
+    centroid = ((weight * (columns + 0.5)).sum() / weight.sum(), (weight * (rows + 0.5)).sum() / weight.sum())
+    assert np.hypot(*np.subtract(centroid, specular_point(g.with_incidence(.43)))) < 0.15

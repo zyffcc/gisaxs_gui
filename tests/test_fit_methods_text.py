@@ -69,6 +69,18 @@ def test_a_sphere_fit_says_how_it_was_fitted_and_what_it_gave_in_english_and_chi
     assert not any(word in chinese for word in ("The ", " was ", " with ", "fitted", "uncertaint"))
 
 
+def test_a_diffuse_term_held_at_h_1_is_named_by_its_debye_bueche_form():
+    """With the Hurst exponent held at 1 the diffuse term is the Debye–Anderson–Brumberger form of a two-phase
+    structure (a polymer blend, a bulk heterojunction): the paragraph names that form, not a rough interface."""
+    base = FitModel((new_component("sphere", radius=6.0),)).with_values({("globals", "diffuse_amplitude"): 50.0})
+    debye = base.with_values({("globals", "diffuse_hurst"): 1.0})
+    for model, words in ((base, "the diffuse scattering of a rough interface"),
+                         (debye, "a diffuse term of the Debye–Bueche form (1 + q²ξ²)⁻²")):
+        text = fit_methods_text(model, _data(model), _result(model, {(0, "R"): 0.1}))
+        assert words in text
+        assert _zh(words) in fit_methods_text(model, _data(model), _result(model, {(0, "R"): 0.1}), translate=_zh)
+
+
 def test_every_template_has_its_chinese_and_the_neutral_ones_need_none():
     assert [template for template in TEMPLATES if not translate(template, "zh")] == []
     assert all(template not in TEMPLATES for template in fmt.NEUTRAL)
