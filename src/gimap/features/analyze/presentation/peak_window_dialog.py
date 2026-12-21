@@ -23,9 +23,13 @@ from src.gimap.app.presentation.components.curve_plot_parts import CURVE_COLORS
 
 from ..application.peak_pixels import saturated_bins
 from ..domain import GIWAXS
-from ..application.peak_window_footprint import FOOTPRINT_RANGE, NO_INSTRUMENT
+from ..application.peak_window_footprint import ACROSS_LOWER, FOOTPRINT_RANGE, NO_INSTRUMENT
 from src.gimap.shared.mesophase_text import IN_PLANE, fill, structure_text
 from ..application.peak_window import (
+    ACROSS_NOTE,
+    AXIS_NAMES,
+    SPACING_IS,
+    split_values,
     AmorphousCurve,
     HALO_MIN_FWHM,
     NO_CURVES,
@@ -89,6 +93,13 @@ PEAK_POSITIONS = "Peak positions: {text}"
 NO_HALO_ON_QY = "A cut along qy has no amorphous halo to separate: no Xc"
 LATERAL_SIZE = ("Lateral coherence length L∥ = 2πK / FWHM along qy: the in-plane extent of ordered domains (a lower "
                 "bound without the instrument's width along qy)")
+NO_HALO_IN_BOX = ("A q box holds a part of the rings: an amorphous halo cannot be separated in it (fit the full ring "
+                  "for Xc)")
+L_ALONG_HEADER = "L along {axis} (nm)"
+L_ALONG_TIP = ("Coherence length 2πK / FWHM along {axis} (a lower bound without the instrument's width; and so is "
+               "every L of a cut that runs far from |q|)")
+NOT_ON_AXIS = ("The phases' reflections are positions in |q|: they are not drawn on a cut along {axis}, nor assigned "
+               "(fit q box I(q) to assign the peaks).")
 LIT = "Lit: {length} mm of the sample along the beam at αi = {alpha}° ({how})"
 LIT_HOW = {
     "beam": "beam height / sin αi",
@@ -306,23 +317,36 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self._zoom_to_window()
 
     def _lateral_or_not(self) -> None:
-        """A GISAXS cut along qy: no halo (no Xc), no footprint, L the lateral coherence length."""
+        """A GISAXS cut along qy: no halo (no Xc), no footprint, L the lateral coherence length. A cut of a GIWAXS q
+        box: no halo (it holds a part of the rings); along qz or q∥, the q, d and L columns named by the axis."""
         curve = self._curve()
         lateral = curve is not None and curve.lateral
-        if lateral and self.halo_combo.currentData() != "none":
+        boxed = curve is not None and curve.box is not None
+        axis = "" if curve is None else curve.axis
+        if (lateral or boxed) and self.halo_combo.currentData() != "none":
             self.halo_combo.setCurrentIndex(max(0, self.halo_combo.findData("none")))
-        self.halo_combo.setEnabled(not lateral)
-        self.halo_combo.setToolTip(tr(NO_HALO_ON_QY) if lateral else "")
+        self.halo_combo.setEnabled(not (lateral or boxed))
+        self.halo_combo.setToolTip(tr(NO_HALO_ON_QY) if lateral else tr(NO_HALO_IN_BOX) if boxed else "")
         for spin in (self.beam_height_spin, self.sample_length_spin):
             spin.setEnabled(not lateral)
-        axis = "qy (Å⁻¹)" if lateral else "q (Å⁻¹)"
-        self.fit_plot.set_labels(axis, "I")
-        self.residual_plot.set_labels(axis, "(I − fit) / σ")
-        for column, (plain, along) in ((1, ("q (Å⁻¹)", "qy (Å⁻¹)")), (5, ("L (nm)", "L∥ (nm)"))):
+        for spin in (self.low_spin, self.high_spin):  # q∥ and qz are signed; |q| and the side qy > 0 are not
+            with QSignalBlocker(spin):
+                spin.setMinimum(-spin.maximum() if axis else 0.0)
+        name = "qy" if lateral else AXIS_NAMES.get(axis, "q")
+        self.fit_plot.set_labels(f"{name} (Å⁻¹)", "I")
+        self.residual_plot.set_labels(f"{name} (Å⁻¹)", "(I − fit) / σ")
+        if lateral:
+            headers = {1: ("qy (Å⁻¹)", ""), 2: ("d (Å)", ""), 5: ("L∥ (nm)", tr(LATERAL_SIZE))}
+        elif axis:
+            headers = {1: (f"{name} (Å⁻¹)", ""), 2: (f"2π/|{name}| (Å)", trf(SPACING_IS, axis=name)),
+                       5: (trf(L_ALONG_HEADER, axis=name), trf(L_ALONG_TIP, axis=name))}
+        else:
+            headers = {1: ("q (Å⁻¹)", ""), 2: ("d (Å)", ""), 5: ("L (nm)", "")}  # (symbols and units)
+        for column, (text, tip) in headers.items():
             item = self.peak_table.horizontalHeaderItem(column)
             if item is not None:
-                item.setText(along if lateral else tr(plain))
-                item.setToolTip(tr(LATERAL_SIZE) if lateral and column == 5 else "")
+                item.setText(text)
+                item.setToolTip(tip)
 
     def find_peaks(self) -> None:
         """Starting peaks on the maxima of the window, and those the person put in it that none of them is near."""
@@ -523,8 +547,8 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
                 size = bound_size(row.size_nm, row.size_err_nm, row.size_lower_bound)
             if row.size_range_nm is not None and row.size_note.endswith(RANGE_SUFFIX):  # L moves by more than 5 %
                 size += f" ({_rounded(row.size_range_nm[0])}–{_rounded(row.size_range_nm[1])})"
-            sizes = [part for part in row.size_note.split("; ")
-                     if row.size_nm is None or (part != NO_INSTRUMENT and not part.endswith(RANGE_SUFFIX))]
+            sizes = [part for part in row.size_note.split("; ") if row.size_nm is None or (
+                part not in (NO_INSTRUMENT, ACROSS_LOWER) and not part.endswith(RANGE_SUFFIX))]
             parts = [*row.note.split("; "), *sizes]  # (a lower bound without the instrument: said by "≥")
             assigned = reflected[index] if index < len(reflected) else None
             hidden = under_peak_note(under_peak(assigned)) if row.size_nm is not None else ""
@@ -541,7 +565,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
                     item.setFont(font)
                     item.setToolTip(tr(STRONGEST))
                 if column == 5 and (row.size_note or row.size_lower_bound or hidden):
-                    said = [tr(LOWER_BOUND)] if row.size_lower_bound else []
+                    said = [tr(LOWER_BOUND)] if row.size_lower_bound and ACROSS_LOWER not in row.size_note else []
                     item.setToolTip("\n".join(said + [message_text(part) for part in row.size_note.split("; ")
                                                        if part and part != NO_INSTRUMENT] + ([hidden] if hidden else [])))
                 if column == REFLECTION_COLUMN:
@@ -558,7 +582,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             header.setText(tr("Reflection"))
             header.setToolTip(tr(COLUMN_TIP))
         self.peak_table.resizeRowsToContents()  # the notes wrap in their column
-        if result.lateral:
+        if result.lateral or result.box:
             self.crystallinity_label.hide()
         elif fit.halo is None:
             self.crystallinity_label.setText(tr(NO_HALO))
@@ -577,7 +601,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             reasons = "; ".join(message_text(part) for part in fit.crystallinity_note.split("; "))
             self.crystallinity_label.setText(trf(XC_NONE, reason=reasons))
             set_role(self.crystallinity_label, "warning")
-        self.crystallinity_label.setVisible(not result.lateral)
+        self.crystallinity_label.setVisible(not (result.lateral or result.box))
         details = trf(DETAILS, chi2=f"{fit.chi2_red:.3g}", points=fit.points, source=result.source)
         if result.setup.profile == "pseudo_voigt" and math.isfinite(fit.eta):
             eta = 0.0 if abs(fit.eta) < 1e-6 else fit.eta  # on its bound: 0, not 3.8e-19
@@ -594,15 +618,25 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         if footprint.get("removed"):
             details += "\n" + trf(FOOTPRINT_REMOVED, length=f"{footprint['lit_length_fwhm_mm']:.3g}",
                                    alpha=f"{footprint['incidence_deg']:.3g}")
+        elif result.across_deg is not None:  # (said once, for the footprint and the instrument alike)
+            details += "\n" + trf(ACROSS_NOTE, angle=f"{result.across_deg:.0f}")
         elif result.footprint_note:
             details += "\n" + message_text(result.footprint_note)
+        if result.axis:
+            name = AXIS_NAMES[result.axis]
+            details += "\n" + trf(SPACING_IS, axis=name)
+            if self._page_overlays():
+                details += "\n" + trf(NOT_ON_AXIS, axis=name)
         refraction = refraction_values(result.refraction)  # q_z inside the film, or how far refraction can move it
         if refraction is not None:
             details += "\n" + trf(refraction[0], **refraction[1])
+        split = split_values(result.split)  # a second peak of each reflection, from the wave the substrate reflects
+        if split is not None:
+            details += "\n" + trf(split[0], **split[1])
         if result.structure_said:
             ordered = result.structure
             said = structure_text(ordered, tr) if ordered.ok else fill(ordered.reason, ordered.reason_values, tr)
-            details += "\n" + trf(PEAK_POSITIONS, text=said) + (" — " + tr(IN_PLANE) if result.lateral else "")
+            details += "\n" + trf(PEAK_POSITIONS, text=said) + (" — " + tr(IN_PLANE) if result.in_plane else "")
         orders = orders_line(result)
         if orders:
             details += "\n" + orders
@@ -675,11 +709,16 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
     # -- the phases shown (Phases window) ------------------------------------------------------------------------
 
     def _overlays(self):
-        """The visible phases of the frame shown, or ``()`` (none, a GISAXS frame, a cut along qy)."""
+        """The visible phases of the frame shown, or ``()`` (none, a GISAXS frame, a cut along qy, qz or q∥: their
+        reflections are positions in |q|)."""
         curve = self._curve()
-        if curve is None or curve.lateral or not hasattr(self._page, "indexing_overlays"):
+        if curve is None or curve.lateral or curve.axis:
             return ()
-        return self._page.indexing_overlays()
+        return self._page_overlays()
+
+    def _page_overlays(self):
+        """The visible phases of the frame shown, whatever the curve."""
+        return self._page.indexing_overlays() if hasattr(self._page, "indexing_overlays") else ()
 
     def _phase_lines(self):
         overlays = self._overlays()

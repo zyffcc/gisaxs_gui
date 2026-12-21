@@ -472,7 +472,8 @@ class BatchModelMixin:
         run.fit_frames.append({"frame": label, "state": "ok" if fitted else "failed", "reason": reason,
                                "xc_determined": bool(fitted and math.isfinite(values["Xc"])) if "Xc" in values else None,
                                "texture": result.texture.summary() if fitted and result.texture is not None else {},
-                               "substrate": bool(fitted and result.substrate_note)})
+                               "substrate": bool(fitted and result.substrate_note),
+                               "across": result.across_deg if fitted else None})
         run.fit_keys = run.fit_keys or [WINDOW_KEY]
         if not fitted:
             run.last_fit = reason

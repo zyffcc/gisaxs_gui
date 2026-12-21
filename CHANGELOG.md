@@ -988,6 +988,13 @@ the end of this version before you update.
   missing wedge), where no rows are written; inside a gap the plot's readout names them too.
 - **Error bars on the plots.** Marks (eye) ▸ **Error bars (1σ)** draws ±σ on every point of the cuts and ring curves,
   correctly on a log axis, and in **Plot as Figure…** while shown. Off at first; the choice is remembered.
+- **Fit Peaks in a Window on the cuts of a q box (GIWAXS).** On Box I(qz) and Box I(q∥) the table gives the peak's qz
+  or q∥, 2π/|qz| or 2π/|q∥| (the spacing of the planes measured along that axis, not d) and L along the axis, and the
+  saved table, its record and the Methods text name the axis and the box. No curve of a box offers a halo; on Box I(qz)
+  and Box I(q∥) no powder ring is drawn or assigned; the footprint and the instrument's width are removed only when the
+  cut runs within 15° of |q|, otherwise every L is a lower bound and the angle is said; refraction is said on qz, not
+  on q∥; and on Box I(qz) the line under the table says when the substrate's reflection can give each reflection a
+  second peak 2 k_z,i higher. Before, these cuts were fitted as I(|q|).
 - **No beam-stop note before αi is known (GISAXS, GIWAXS).** The check looks above the sample horizon, which αi places:
   with αi missing (0° used) it took the stop over the direct beam for one that reaches the scattering.
 - **The beam centre of each detector position.** A moved frame opened alone with the beam centre of the frame it was

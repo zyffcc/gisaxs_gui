@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from src.gimap.shared.hkl_labels import hkl_label
-from src.gimap.shared.material_optics import interface_reflectivity, optical_constants
+from src.gimap.shared.material_optics import substrate_reflection
 from src.gimap.shared.numbers import applied_angle, format_number
 
 SPLIT_WEIGHT = 0.01
@@ -25,15 +25,7 @@ def reflected_weight(incidence_deg: float, scale: float, critical_deg) -> tuple:
     sine = math.sin(math.radians(incidence_deg))
     if not sine > 0 or not scale > 0:
         return None, None
-    wavelength_nm = 2.0 * math.pi * sine / scale / 10.0
-    film = math.sin(math.radians(critical_deg or 0.0)) ** 2 / 2.0
-    try:
-        weight = max(interface_reflectivity(sine, film, *optical_constants(material, wavelength_nm))
-                     for material in ("Si", "glass"))
-    except ValueError:  # outside the tables' energies
-        return None, None
-    inside = math.sqrt(max(sine * sine - 2.0 * film, 0.0))
-    return weight, 2.0 * scale / sine * inside
+    return substrate_reflection(incidence_deg, 2.0 * math.pi * sine / scale, critical_deg or 0.0)
 
 
 def axis_text(axis: dict, measurement=None) -> str:

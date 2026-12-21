@@ -2384,6 +2384,19 @@ without the instrument's width along qy). A cut along qy holds the in-plane spac
 1:√3:2; standing lamellae and lying cylinders both give 1:2:3 (lying cylinders also have peaks off the Yoneda band);
 lamellae parallel to the substrate give none along qy (their peaks lie along qz).
 
+On a GIWAXS frame with a **q box** (section 5.3, GIWAXS: regions) the **Curve** can also be one of the box's curves.
+**q box I(q)** is fitted like any I(q), with d = 2π/q. On **Box I(qz)** and **Box I(q∥)** the x is one component of q,
+so the table's columns read **qz (Å⁻¹)** (or **q∥ (Å⁻¹)**, signed), **2π/|qz| (Å)**, the spacing of the planes measured
+along qz and not their d (fit q box I(q) for d), and **L along qz (nm)**; a peak within 3σ of 0 gets no spacing. No
+curve of a box offers a halo (a box holds only part of the rings), and on Box I(qz) and Box I(q∥) the phases' rings are
+neither drawn nor assigned. The footprint broadens peaks along |q|, and **Instrument FWHM** is measured along |q|: on
+Box I(qz) and Box I(q∥) they are removed only when the cut runs within 15° of |q| in the whole window (up the specular
+rod, for example); otherwise every L is a lower bound, the line under the table gives the angle, and the widths are not
+analysed as orders. Refraction is said on Box I(qz), on
+q box I(q) unless the box lies near the sample plane, and never on Box I(q∥). On Box I(qz) at a small αi the line also
+says how much of the beam the substrate reflects: each reflection can then give a second peak up to 2 k_z,i higher in
+qz, which the fit does not tell from another reflection.
+
 While the **Phases** window shows phases (section 5.9), their rings inside the window are dotted lines in each
 phase's colour, the strongest labelled with their (hkl) (fewer where labels would crowd; after **Fit** the reflections
 the peaks lie on are labelled first; **hkl labels** off leaves them out); hover a line for its hkl, q and d. After **Fit** the table has a **Reflection** column: the nearest
@@ -6904,6 +6917,7 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 | **At ψ = 0 the automatic Yoneda search and horizontal cut average detector rows.** | Analyze warns if the horizon varies by more than half a row across the frame. Add a horizontal band in q for a constant exit angle. |
 | **Kinematic q omits film refraction.** | Near the critical angle, q_z can shift by order k·sin αi, and a reflected-beam ring can remain after a transmitted-channel correction. Check the reported q axis, apply the film critical angle if known, and quote geometry uncertainty separately from peak-fit errors. |
 | **Run Automatic Analysis (GIWAXS) fits at most 12 candidate peaks.** | The peak table, sectors, rings and series hints use the most prominent candidates. The line under the peak table gives the total; **Fit the 24 Most Prominent** there fits more, as do `tools/gimap_agent.py auto … --max-peaks N` (§10.7) and `find_peaks` with `max_peaks` from the AI. |
+| **On a q-box cut along qz or q∥ far from \|q\|, Fit Peaks in a Window gives sizes as lower bounds only.** The footprint and **Instrument FWHM** are not removed there (section 5.4). | For the size of a peak with both removed, fit it on **q box I(q)**; quote 2π/\|qz\| or 2π/\|q∥\| as the spacing along that axis, and d from q box I(q). |
 | **A q-scale error can mimic lattice strain.** | Check the calibrant and sample distance before interpreting strain. Cell errors assume the calibration and chosen indices, so compare the measured ring sequence with those indices and inspect peak residuals (§5.9). |
 | **The film transmission model misses asymmetric ring shadows.** | Measure incidence and roll, compare signed sectors and check the q window on the frame. Use the size and χ of the largest residual to judge whether the fit supports reporting an oriented fraction (§5.9). |
 | **Mirror filling needs a measured partner and leaves the missing wedge empty.** | For the Hermans factor f, check f_iso, the assumptions at both systematic limits and the pole fit (§5.9). A hidden peak stronger than the edge band can put f outside that range. |

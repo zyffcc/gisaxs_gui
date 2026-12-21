@@ -47,8 +47,9 @@ def _eta(result) -> float:
 
 def order_series(result) -> OrderSeries:
     """The orders among the usable peaks of a ``WindowResult`` and the lines through their breadths (``ok`` false
-    when fewer than three are orders of one spacing)."""
-    if result is None or not result.ok:
+    when fewer than three are orders of one spacing). A cut of a q box far from |q| has none: the q of its peaks
+    turn as they go along the cut, so they are no orders n·q₁ of one set of planes."""
+    if result is None or not result.ok or getattr(result, "across_deg", None) is not None:
         return OrderSeries()
     convolved = getattr(result, "convolved", "")
     instrument = 0.0 if "instrument" in convolved else max(0.0, float(result.setup.instrument_fwhm or 0.0))
@@ -93,6 +94,8 @@ def orders_record(result) -> dict[str, Any]:
         return {}
     record = {**series.record(), "d_nm": 2.0 * math.pi / series.q1 / 10.0, "method": ORDERS_METHOD,
               "L0_is": ("lateral coherence length (along qy)" if result.lateral
+                        else "coherence length along q∥ (K = 1, integral breadth)"
+                        if getattr(result, "axis", "") == "qpar"
                         else "volume-weighted thickness of the coherent stacks (K = 1, integral breadth)"),
               "strain_is": "apparent strain Δd/d of the Williamson-Hall form (rms ≈ 0.80 ε for a Gaussian spread)"}
     notes = [note for note in (ORDERS_LOWER if orders_lower_bound(result) else "", orders_footprint(result, series))

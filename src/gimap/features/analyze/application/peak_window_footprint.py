@@ -5,6 +5,11 @@ and/or the sample length given, each peak is fitted as its own shape convolved w
 instrument's width), so that its FWHM is the crystallites' own. The fit is repeated with the footprint 10 % shorter
 and longer: a size that moves by more than 5 % says by how much, and a peak whose own width the footprint hides (at the fit's
 narrowest, below 2 σ, or halved by a 10 % longer footprint) gives a lower bound only.
+
+The footprint broadens a peak along |q|, and the instrument's width is measured along |q| (on a calibrant's rings). A
+cut of a q box along q_z or q∥ that runs more than ``ACROSS_MAX_DEG`` from |q| in the window takes neither off
+(``across_angle``): how either projects onto the cut depends on whether the peak is a spot or the arc of a ring, which
+one cut cannot tell.
 """
 
 from __future__ import annotations
@@ -41,7 +46,28 @@ SHOWN_ABOVE = 0.05
 """… and the sizes are given as a range when one of them moves by more than this."""
 HIDDEN_BELOW = 0.5
 """A peak whose own width falls below this share of it when the footprint is 10 % longer is hidden by the footprint."""
-TEMPLATES = (FOOTPRINT_NOT_REMOVED, FOOTPRINT_RANGE, TOO_WIDE)
+ACROSS_MAX_DEG = 15.0
+"""A cut along q_z or q∥ within this angle of |q| everywhere in its window is taken as along |q| (cos and 1/cos of it
+differ from 1 by under 4 %)."""
+ACROSS_Q = ("the cut runs up to {angle}° from |q| in this window; the footprint broadens peaks along |q| and the "
+            "instrument's width is measured along |q|: neither is removed (q box I(q) is along |q|)")
+ACROSS_LOWER = ("a lower bound: the cut runs across |q|, along which the footprint broadens peaks and the instrument's "
+                "width is measured")
+TEMPLATES = (FOOTPRINT_NOT_REMOVED, FOOTPRINT_RANGE, TOO_WIDE, ACROSS_Q)
+
+
+def across_angle(curve, window) -> Optional[float]:
+    """The largest angle (°) between a q-box cut along q_z or q∥ and |q| in ``window``: the box's widest reach across
+    the cut against the nearest the window comes to 0 along it (90: the window reaches 0); ``None`` for a curve along
+    |q| or q_y."""
+    axis, box = getattr(curve, "axis", ""), getattr(curve, "box", None)
+    if axis not in ("qz", "qpar") or not box:
+        return None
+    other = box["q_parallel"] if axis == "qz" else box["qz"]
+    reach = max(abs(float(other[0])), abs(float(other[1])))
+    low, high = sorted(float(value) for value in window)
+    nearest = 0.0 if low <= 0.0 <= high else min(abs(low), abs(high))
+    return 90.0 if nearest <= 0.0 else math.degrees(math.atan2(reach, nearest))
 
 
 def footprint_fits(fit: WindowFit, plain: WindowFit) -> bool:
@@ -62,6 +88,9 @@ def footprint_kernel(curve, setup, factor: float = 1.0) -> tuple[Optional[Callab
         return None, ""
     if getattr(curve, "lateral", False):
         return None, ALONG_QY
+    angle = across_angle(curve, setup.window)
+    if angle is not None and angle > ACROSS_MAX_DEG:
+        return None, ACROSS_Q.format(angle=f"{angle:.0f}")
     wavelength, distance = float(curve.wavelength), float(curve.distance_mm)
     if not (math.isfinite(wavelength) and wavelength > 0 and math.isfinite(distance) and distance > 0):
         return None, NO_GEOMETRY
@@ -141,5 +170,6 @@ def peak_size(k: int, fit: WindowFit, setup, step: float, convolved: str,
     return result
 
 
-__all__ = ["FOOTPRINT_HIDES", "FOOTPRINT_NOT_REMOVED", "FOOTPRINT_RANGE", "NO_GEOMETRY", "NO_INCIDENCE", "SENSITIVITY",
+__all__ = ["ACROSS_LOWER", "ACROSS_MAX_DEG", "ACROSS_Q", "FOOTPRINT_HIDES", "across_angle",
+           "FOOTPRINT_NOT_REMOVED", "FOOTPRINT_RANGE", "NO_GEOMETRY", "NO_INCIDENCE", "SENSITIVITY",
            "TEMPLATES", "TOO_WIDE", "footprint_fits", "footprint_kernel", "footprint_record", "peak_size"]

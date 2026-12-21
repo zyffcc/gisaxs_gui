@@ -92,6 +92,24 @@ def interface_reflectivity(sine: float, upper_delta: float, lower_delta: float, 
     return float(abs((upper - lower) / total) ** 2) if abs(total) > 0 else 1.0
 
 
+def substrate_reflection(incidence_deg: float, wavelength_angstrom: float, critical_deg: float = 0.0) -> tuple:
+    """(|r|² of the film–substrate interface for the larger of silicon and glass, 2 k_z,i inside the film in Å⁻¹) at
+    the incidence angle, for a film of critical angle ``critical_deg`` (0: none); (None, None) outside the tabulated
+    energies or without an angle and a wavelength. The wave the substrate reflects scatters a second peak of each
+    reflection, higher in q_z by up to 2 k_z,i (Physics and Methods 7.11)."""
+    sine = math.sin(math.radians(incidence_deg)) if math.isfinite(incidence_deg) else 0.0
+    if not sine > 0 or not (math.isfinite(wavelength_angstrom) and wavelength_angstrom > 0):
+        return None, None
+    film = math.sin(math.radians(critical_deg or 0.0)) ** 2 / 2.0
+    try:
+        weight = max(interface_reflectivity(sine, film, *optical_constants(material, wavelength_angstrom / 10.0))
+                     for material in ("Si", "glass"))
+    except ValueError:  # outside the tables' energies
+        return None, None
+    inside = math.sqrt(max(sine * sine - 2.0 * film, 0.0))
+    return weight, 2.0 * (2.0 * math.pi / wavelength_angstrom) * inside
+
+
 def normal_wavevector_ratio(sine, delta: float, beta: float):
     """Refracted kz/k for sin(α) in vacuum and n = 1 − δ + iβ, using the decaying root."""
     real = sine * sine - 2 * delta

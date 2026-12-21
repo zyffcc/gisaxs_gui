@@ -523,4 +523,14 @@ METHODS_ZH = {
     "Copy a Methods paragraph: how the frame was reduced, how the window was fitted and how d was measured "
     "along the ring":
         "复制方法段落：这一帧的数据处理、窗口的拟合和沿环测量 d 的方法",
+    'The peaks in {axis} = {low}–{high} Å⁻¹ of a cut along {axis} through the q box q∥ = {par_low}–{par_high} Å⁻¹, q_z = {z_low}–{z_high} Å⁻¹ were fitted by {method} with {profiles} on a straight-line background; 2π/|{axis}| is the spacing of the reflecting planes measured along {axis}.':
+        '沿 {axis} 穿过 q 框 q∥ = {par_low}–{par_high} Å⁻¹、q_z = {z_low}–{z_high} Å⁻¹ 的切线在 {axis} = {low}–{high} Å⁻¹ 内的峰用{profiles}加直线背景，以{method}拟合；2π/|{axis}| 是沿 {axis} 量得的反射晶面间距。',
+    'Coherence lengths along {axis} were estimated as L = 2πK/β, K = {k}, from the FWHM along {axis} after subtracting an instrumental FWHM of {instrument} Å⁻¹ in quadrature.':
+        '沿 {axis} 的相干长度按 L = 2πK/β（K = {k}）估算，β 为沿 {axis} 的半高宽按平方差扣除 {instrument} Å⁻¹ 的仪器半高宽后的值。',
+    'Coherence lengths along {axis} were estimated as L = 2πK/FWHM, K = {k}, without subtracting an instrumental width, so they are lower bounds.':
+        '沿 {axis} 的相干长度按 L = 2πK/FWHM（K = {k}）估算，没有扣除仪器展宽，所以是下限。',
+    'Coherence lengths along {axis} were estimated as L = 2πK/FWHM, K = {k}; the cut runs up to {angle}° from |q|, and neither the instrumental width (measured along |q|) nor the beam-footprint broadening (along |q|) was removed, so the lengths are lower bounds.':
+        '沿 {axis} 的相干长度按 L = 2πK/FWHM（K = {k}）估算；切线与 |q| 最多相差 {angle}°，仪器展宽（沿 |q| 测得）和光束足迹的展宽（沿 |q|）都没有扣除，所以相干长度是下限。',
+    'At this incidence angle the substrate reflects about {weight} % of the beam in the film, so each reflection can also appear up to 2k_z,i = {shift} Å⁻¹ higher in q_z.':
+        '在这个入射角下衬底反射薄膜中约 {weight} % 的光束，所以每个反射还可能出现在 q_z 高出最多 2k_z,i = {shift} Å⁻¹ 处。',
 }

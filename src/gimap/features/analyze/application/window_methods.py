@@ -18,6 +18,10 @@ FITTED = ("The peaks in q = {low}–{high} Å⁻¹ of the curve {curve} were fit
           "straight-line background.")
 FITTED_LATERAL = ("The peaks in q_y = {low}–{high} Å⁻¹ of the curve {curve} were fitted by {method} with {profiles} "
                   "on a straight-line background.")
+FITTED_AXIS = ("The peaks in {axis} = {low}–{high} Å⁻¹ of a cut along {axis} through the q box "
+               "q∥ = {par_low}–{par_high} Å⁻¹, q_z = {z_low}–{z_high} Å⁻¹ were fitted by {method} with {profiles} "
+               "on a straight-line background; 2π/|{axis}| is the spacing of the reflecting planes measured along "
+               "{axis}.")
 WEIGHTED = "weighted least squares (weights 1/σ² of the points)"
 UNWEIGHTED = "unweighted least squares (the curve has no point uncertainties)"
 PSEUDO_VOIGT, PSEUDO_VOIGT_ONE = "{n} pseudo-Voigt profiles sharing one mixing parameter η", "one pseudo-Voigt profile"
@@ -54,6 +58,15 @@ SIZE_LATERAL = ("Lateral coherence lengths were estimated as L∥ = 2πK/β, K =
                 "subtracting an instrumental FWHM of {instrument} Å⁻¹ in quadrature.")
 SIZE_LATERAL_LOWER = ("Lateral coherence lengths were estimated as L∥ = 2πK/FWHM(q_y), K = {k}, without subtracting "
                       "an instrumental width, so they are lower bounds.")
+SIZE_AXIS = ("Coherence lengths along {axis} were estimated as L = 2πK/β, K = {k}, from the FWHM along {axis} after "
+             "subtracting an instrumental FWHM of {instrument} Å⁻¹ in quadrature.")
+SIZE_AXIS_LOWER = ("Coherence lengths along {axis} were estimated as L = 2πK/FWHM, K = {k}, without subtracting an "
+                   "instrumental width, so they are lower bounds.")
+SIZE_ACROSS = ("Coherence lengths along {axis} were estimated as L = 2πK/FWHM, K = {k}; the cut runs up to {angle}° "
+               "from |q|, and neither the instrumental width (measured along |q|) nor the beam-footprint broadening "
+               "(along |q|) was removed, so the lengths are lower bounds.")
+SECOND_PEAKS = ("At this incidence angle the substrate reflects about {weight} % of the beam in the film, so each "
+                "reflection can also appear up to 2k_z,i = {shift} Å⁻¹ higher in q_z.")
 ASSIGNED = "Each peak was assigned to the nearest powder reflection of {phases} within max(3σ(q₀), FWHM/2)."
 ASSIGNED_BY_Q = ("Each peak was assigned by |q| alone to the nearest powder reflection of {phases} within "
                  "max(3σ(q₀), FWHM/2).")
@@ -86,7 +99,12 @@ def _size(record: Mapping[str, Any], setup: Mapping[str, Any], lateral: bool) ->
     values = {"k": f"{k:.3g}", "instrument": f"{instrument:.4g}"}
     if lateral:
         return Phrase(SIZE_LATERAL if instrument else SIZE_LATERAL_LOWER, values)
+    axis, across = record.get("axis"), _number(record.get("across_q_deg"))
+    if axis and across is not None:
+        return Phrase(SIZE_ACROSS, {**values, "axis": str(axis), "angle": f"{across:.0f}"})
     footprint = record.get("footprint") or {}
+    if axis and not footprint.get("removed"):
+        return Phrase(SIZE_AXIS if instrument else SIZE_AXIS_LOWER, {**values, "axis": str(axis)})
     lit, incidence = _number(footprint.get("lit_length_fwhm_mm")), _number(footprint.get("incidence_deg"))
     if footprint.get("removed") and lit is not None and incidence is not None:
         values.update(lit=f"{lit:.3g}", incidence=f"{incidence:.3g}")
@@ -107,10 +125,18 @@ def window_methods_sentences(record: Mapping[str, Any]) -> list[Phrase]:
     low, high = sorted(window)
     weighted = record.get("weighted", True) is not False
     curve = str(setup.get("curve_title") or setup.get("curve") or "I(q)")
-    sentences = [Phrase(FITTED_LATERAL if lateral else FITTED, {
-        "low": f"{low:.4g}", "high": f"{high:.4g}", "curve": curve,
-        "method": Phrase(WEIGHTED if weighted else UNWEIGHTED),
-        "profiles": _profiles(str(setup.get("peak_shape") or ""), len(peaks))})]
+    values = {"low": f"{low:.4g}", "high": f"{high:.4g}", "curve": curve,
+              "method": Phrase(WEIGHTED if weighted else UNWEIGHTED),
+              "profiles": _profiles(str(setup.get("peak_shape") or ""), len(peaks))}
+    box = record.get("q_box_A^-1") or {}
+    if record.get("axis") and len(box.get("q_parallel") or ()) == 2 and len(box.get("qz") or ()) == 2:
+        (par_low, par_high), (z_low, z_high) = box["q_parallel"], box["qz"]
+        values.update(axis=str(record["axis"]), par_low=f"{par_low:.4g}", par_high=f"{par_high:.4g}",
+                      z_low=f"{z_low:.4g}", z_high=f"{z_high:.4g}")
+        values.pop("curve")
+        sentences = [Phrase(FITTED_AXIS, values)]
+    else:
+        sentences = [Phrase(FITTED_LATERAL if lateral else FITTED, values)]
     if record.get("halo") is not None:
         width = _number(setup.get("halo_fwhm_at_least_A^-1"))
         sentences.append(Phrase(HALO_GAUSSIAN, {"width": f"{width:.3g}"}) if width is not None
@@ -128,6 +154,11 @@ def window_methods_sentences(record: Mapping[str, Any]) -> list[Phrase]:
     if names and any(item and item.get("assigned") for item in reflections.get("peaks") or ()):
         by_q = str(reflections.get("matched_by") or "").startswith("matched by |q| only")  # (a χ sector)
         sentences.append(Phrase(ASSIGNED_BY_Q if by_q else ASSIGNED, {"phases": Listing(tuple(names))}))
+    second = record.get("second_peaks") or {}
+    weight, shift = _number(second.get("substrate_reflects")), _number(second.get("second_peak_higher_by_up_to_A^-1"))
+    if weight is not None and shift is not None:
+        sentences.append(Phrase(SECOND_PEAKS, {"weight": f"{100 * weight:.0f}" if weight >= 0.1 else
+                                               f"{100 * weight:.1f}", "shift": f"{shift:.3g}"}))
     sentences.append(Phrase(ERRORS if weighted else ERRORS_UNWEIGHTED))
     return sentences
 

@@ -313,4 +313,24 @@ PEAK_WINDOW_ZH = {
         "除非减去了裸衬底的帧（掩膜与校正 ▸ 背景），弥散峰也包括非晶衬底（玻璃、SiO₂）的散射：这时 Xc 不只是薄膜的。",
     "Peaks of {n} phases: their areas are not the phases' amounts (each carries its structure factor, multiplicity, "
     "texture and absorption).": "峰属于 {n} 个物相：峰面积不代表各物相的含量（每个面积还包含结构因子、多重性、织构和吸收）。",
+    '2π/|{axis}|: the spacing of the reflecting planes measured along {axis}, not their spacing d = 2π/|q| (q box I(q) gives |q|)':
+        '2π/|{axis}|：沿 {axis} 量得的反射晶面间距，不是晶面间距 d = 2π/|q|（q 框 I(q) 给出 |q|）',
+    "the cut runs up to {angle}° from |q| in this window: the instrument's width is measured along |q| and the beam footprint broadens peaks along |q|, so neither is removed from it and every L is a lower bound (q box I(q) is along |q|)":
+        '在这个窗口里切线与 |q| 最多相差 {angle}°：仪器展宽是沿 |q| 测得的，光束足迹沿 |q| 展宽峰，所以两者都不从这条切线中扣除，每个 L 都是下限（q 框 I(q) 沿 |q|）',
+    'The substrate reflects about {weight} % of the beam in the film at αi = {angle}° (silicon or glass; more for heavier elements): each reflection can give a second peak up to 2 k_z,i = {shift} Å⁻¹ higher in qz, which this fit does not tell from another reflection.':
+        '在 αi = {angle}° 时衬底反射薄膜中约 {weight} % 的光束（硅或玻璃；含较重元素时更多）：每个反射还可能在 qz 上高出最多 2 k_z,i = {shift} Å⁻¹ 处给出第二个峰，这次拟合分不出它和另一个反射。',
+    "qz is not corrected for refraction in the film: at αi = {angle}° a critical angle up to {critical}° (common at this wavelength) can make qz too large by up to {shift} Å⁻¹, {percent} % of qz = {q} Å⁻¹, and 2π/|qz| too small by as much. Set the film's αc under Mask & corrections ▸ Corrections ▸ Refraction in the film, αc, then Fit again.":
+        'qz 没有做薄膜内的折射校正：在 αi = {angle}° 时，临界角最大 {critical}°（这一波长下常见的薄膜）可使 qz 偏大最多 {shift} Å⁻¹，相当于 qz = {q} Å⁻¹ 的 {percent} %，2π/|qz| 也偏小同样多。请在 掩膜与校正 › 校正 › 薄膜内的折射，αc 中设置薄膜的 αc，然后重新拟合。',
+    "the cut runs up to {angle}° from |q| in this window; the footprint broadens peaks along |q| and the instrument's width is measured along |q|: neither is removed (q box I(q) is along |q|)":
+        '在这个窗口里切线与 |q| 最多相差 {angle}°；足迹沿 |q| 展宽峰，仪器展宽是沿 |q| 测得的：两者都不扣除（q 框 I(q) 沿 |q|）',
+    "a lower bound: the cut runs across |q|, along which the footprint broadens peaks and the instrument's width is measured":
+        '下限：切线横穿 |q|，而足迹沿 |q| 展宽峰，仪器展宽也是沿 |q| 测得的',
+    'A q box holds a part of the rings: an amorphous halo cannot be separated in it (fit the full ring for Xc)':
+        'q 框只含衍射环的一部分：其中分不出非晶弥散峰（要得到 Xc，请拟合整环）',
+    'L along {axis} (nm)':
+        '沿 {axis} 的 L（nm）',
+    "Coherence length 2πK / FWHM along {axis} (a lower bound without the instrument's width; and so is every L of a cut that runs far from |q|)":
+        '沿 {axis} 的相干长度 2πK / 半高宽（不给仪器展宽时是下限；切线远离 |q| 时每个 L 也都是下限）',
+    "The phases' reflections are positions in |q|: they are not drawn on a cut along {axis}, nor assigned (fit q box I(q) to assign the peaks).":
+        '物相的反射是 |q| 上的位置：在沿 {axis} 的切线上不画出，也不指认（要指认峰，请拟合 q 框 I(q)）。',
 }

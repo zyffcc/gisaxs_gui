@@ -2656,6 +2656,21 @@ C_k 和 H 是 (7.54) 的面积，σ(Xc,s) 来自 (7.56a) 的协方差，按 max(
 三个或更多显著且分开的峰，其峰位按 §6.12 的有序结构检查（δ 取最不确定峰位的 2 σ）。在 GISAXS 沿 qy 的切线上，
 窗口内没有非晶峰，也不使用光斑足迹（它几乎不使 qy 变宽），τ = 2πK/w_k 是面内有序的横向相干长度 L∥。
 
+**q 框的切线。** GIWAXS 帧的 q 框（§6.6）给出框内的 I(q)，以及沿其两边的 I(q_z)、I(q_∥)。在 I(q) 上拟合如上，
+d = 2π/c_k。在 I(q_z) 和 I(q_∥) 上横坐标是 q 的一个分量：c_k 就是这个分量（q_∥ 带符号），表中给出 2π/|c_k|，即沿该轴
+量得的反射晶面间距（d / cos ψ，ψ 为 q 与该轴的夹角），而不是 d；|c_k| ≤ 3σ(c_k) 时不给。对于相对表面法线倾斜的
+晶体，其 Bragg 杆上的峰位于 q_z = q_z,0 + l c*：沿法线的周期是相邻两峰之间的 2π/Δq_z，而不是单个峰的 2π/|q_z|。
+τ = 2πK/w_k 是沿该轴的相干长度。q 框只含衍射环的一部分，所以它的任何曲线上都不拟合非晶峰；在 I(q) 上只按 |q| 与 §7.10 的粉末反射对应，在
+I(q_z) 和 I(q_∥) 上不与任何反射对应。光斑足迹沿 |q| 展宽峰，FWHM_instr 是沿 |q| 测得的（在标样的环上）；它们在横穿
+|q| 的切线上的投影取决于这个峰是斑点还是环上的一段弧。因此在 I(q_z) 和 I(q_∥) 上，只有当切线在整个窗口内都与 |q| 相差不超过 15° 时才考虑它们，
+θ_max = arctan(框内另一分量的最大绝对值 / 窗口内 |c| 的最小值) ≤ 15°（cos 15° = 0.966）；超过时两者都不扣除，每个 τ
+都是下限，结果中会说明。这样的切线不做级数分析（Williamson–Hall、准晶），也不做有序结构检查：它的峰的 q 沿切线转动，
+不是同一组晶面的 n q₁。薄膜内的折射改变 q_z 而不改变 q_∥（§2.6）：折射的提示在 I(q_z) 上给出；在 I(q) 上，除非整个框
+都在样品平面 15° 以内（框内 |q_z| 的最大值 ≤ sin 15° × 框内 |q| 的最小值），也给出；在 I(q_∥) 上从不给出。在 I(q_z) 上，
+当衬底在 αi 下反射薄膜中 1 % 或更多的光束时（(7.40a)，取硅和玻璃中较大者），结果说明每个反射还可能在 q_z 上高出至多
+2 k_z,i = 2k √(sin²αi − sin²αc) 处给出第二个峰。表格、它的记录和方法文本写明轴和 q 框（`axis`、`q_box_A^-1`、
+`across_q_deg`、`second_peaks`）。
+
 **光斑足迹。** 掠入射时光束沿其路径照亮样品的一段长度，其上每一点都是散射源：沿光束偏离 x 的散射体使环在探测器上移动
 Δ(2θ) = x sin 2θ / R，R 为样品到像素的距离，环上各个方向都一样（Smilgies, 2009）。对于与光束垂直、距离为 D 的探测器
 （R = D / cos 2θ）：
@@ -2708,7 +2723,7 @@ FWHM/2 再加半个分箱的范围内（FWHM 为探测器上的宽度：峰自�
 才计数（有效原始强度范围的上限，或单帧达到计数器的满量程）；有效范围外的像素不参与平均，因此也不计数。
 
 实现：`src/gimap/features/analyze/domain/peak_window.py`（`fit_window`）、
-`src/gimap/features/analyze/application/peak_window.py`（`fit_peaks_in_window`、`window_row`）、
+`src/gimap/features/analyze/application/peak_window.py`（`fit_peaks_in_window`、`window_curves`、`window_row`）、
 `src/gimap/features/analyze/application/peak_window_footprint.py`、`src/gimap/shared/crystallite_size.py`
 （`broadening_kernel`）、`src/gimap/features/analyze/application/peak_pixels.py`（`saturated_bins`）、
 `src/gimap/features/analyze/domain/peak_orders.py`（`analyse_orders`）、

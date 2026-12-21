@@ -3134,6 +3134,25 @@ against the ordered structures of §6.12 (δ = 2 σ of the least certain centre)
 window holds no halo, the footprint is not applied (it broadens qy little), and τ = 2πK/w_k is the lateral coherence
 length L∥ of the in-plane order.
 
+**Cuts of a q box.** The q box of a GIWAXS frame (§6.6) gives I(q) over the box and I(q_z), I(q_∥) along its sides.
+On I(q) the fit is as above, with d = 2π/c_k. On I(q_z) and I(q_∥) the abscissa is one component of q: c_k is that
+component (q_∥ signed), and the table gives 2π/|c_k|, the spacing of the reflecting planes measured along the axis
+(d / cos ψ, ψ the angle between q and the axis), not d; none when |c_k| ≤ 3σ(c_k). On the Bragg rod of a crystal
+tilted from the surface normal the peaks lie at q_z = q_z,0 + l c*: the repeat along the normal is 2π/Δq_z between
+consecutive peaks, not 2π/|q_z| of one. τ = 2πK/w_k is the coherence length along the axis. A box holds a part of the rings, so no halo is fitted on any of its curves; on I(q) a peak is
+matched to the powder reflections of §7.10 by |q| alone, and on I(q_z) and I(q_∥) to none. The footprint broadens a
+peak along |q| and FWHM_instr is measured along |q| (on a calibrant's rings); how either projects onto a cut across
+|q| depends on whether the peak is a spot or the arc of a ring. On I(q_z) and I(q_∥) they are therefore taken into account only when the cut runs within 15° of
+|q| everywhere in the window, θ_max = arctan(largest |other component| of the box / smallest |c| of the window) ≤ 15°
+(cos 15° = 0.966); beyond that neither is removed, every τ is a lower bound, and the result says so. Such a cut has
+no orders (Williamson–Hall, paracrystal) and no ordered-structure check: the q of its peaks turn along the cut, so
+they are not n q₁ of one set of planes. Refraction in the
+film moves q_z and not q_∥ (§2.6): the note on refraction is given on I(q_z), on I(q) unless the whole box lies within
+15° of the sample plane (largest |q_z| ≤ sin 15° × smallest |q| of the box), and never on I(q_∥). On I(q_z), when the
+substrate reflects 1 % or more of the beam in the film at αi ((7.40a), silicon or glass, the larger), the result says
+that each reflection can give a second peak up to 2 k_z,i = 2k √(sin²αi − sin²αc) higher in q_z. The table, its
+record and the Methods text give the axis and the box (`axis`, `q_box_A^-1`, `across_q_deg`, `second_peaks`).
+
 **The beam footprint.** At grazing incidence the beam lights a length of the sample along its path, and every
 point of it is a source: a scatterer x along the beam moves a ring by Δ(2θ) = x sin 2θ / R on the detector, R the
 sample–pixel distance, in every direction around the ring (Smilgies, 2009). For a detector normal to the beam at
@@ -3204,7 +3223,7 @@ counted only when a level is known (the upper limit of the valid raw range, or t
 single frame); pixels outside the valid range are not averaged, so they are not counted.
 
 Implementation: `src/gimap/features/analyze/domain/peak_window.py` (`fit_window`),
-`src/gimap/features/analyze/application/peak_window.py` (`fit_peaks_in_window`, `window_row`),
+`src/gimap/features/analyze/application/peak_window.py` (`fit_peaks_in_window`, `window_curves`, `window_row`),
 `src/gimap/features/analyze/application/peak_window_footprint.py`, `src/gimap/shared/crystallite_size.py`
 (`broadening_kernel`), `src/gimap/features/analyze/application/peak_pixels.py` (`saturated_bins`),
 `src/gimap/features/analyze/domain/peak_orders.py` (`analyse_orders`),
