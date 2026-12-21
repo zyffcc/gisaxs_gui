@@ -465,7 +465,7 @@ class WindowResult:
         fit = self.fit
         record: dict[str, Any] = {
             "software": SOFTWARE, "source": self.source, "setup": self.setup.record(), "ok": fit.ok,
-            "message": fit.message, "points": fit.points, "chi2_reduced": fit.chi2_red,
+            "message": fit.message, "points": fit.points, "chi2_reduced": fit.chi2_red, "weighted": fit.weighted,
             "eta": fit.eta, "eta_err": fit.eta_err,
             "background_at_window_ends": list(fit.background), "background_err": list(fit.background_err),
             "peaks": [vars(row) for row in self.rows],
@@ -654,13 +654,15 @@ def table_comments(result: WindowResult) -> list[str]:
         "GIMaP Analyze: peaks fitted in a q window", f"software: {SOFTWARE}", f"source: {result.source}",
         f"window: q = {setup.window[0]:.6g} to {setup.window[1]:.6g} 1/A ({fit.points} points)",
         f"model: {SHAPE_WORDS.get(setup.profile, setup.profile)} peaks + halo: {HALO_WORDS[setup.halo]} + straight "
-        "background; weighted least squares, errors scaled by sqrt(chi2_red) when it is above 1",
+        + ("background; weighted least squares, errors scaled by sqrt(chi2_red) when it is above 1" if fit.weighted
+           else "background; unweighted least squares (the curve has no sigma), errors scaled by sqrt(chi2_red), "
+           "the residual variance"),
         f"chi2_red: {fit.chi2_red:.4g}",
         STATISTICAL,
         RELATIVE_AREA,
         _scherrer_line(setup, result),
     ]
-    if chi2_note(fit.chi2_red):
+    if fit.weighted and chi2_note(fit.chi2_red):
         lines.append(chi2_note(fit.chi2_red))
     if result.refraction_note:
         lines.append(result.refraction_note)

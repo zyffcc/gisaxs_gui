@@ -233,8 +233,10 @@ def export_frame(
     cake=None,
     extra_metadata: Optional[Mapping[str, Any]] = None,
     frame_record: Optional[dict] = None,
+    frame_time: Optional[Mapping[str, Any]] = None,
 ) -> list[Path]:
-    """What ``choices`` asks for of one frame, except the images, the fits and the tables."""
+    """What ``choices`` asks for of one frame, except the images, the fits and the tables (``frame_time``: the
+    Fitting input's time from a constant time step, ``batch_job.step_time``)."""
     destination = Path(destination)
     written: list[Path] = []
     stem = export_stem(analysis)
@@ -247,7 +249,8 @@ def export_frame(
             ))
     if choices.fit_input:
         try:
-            path = export.fit_input(analysis, destination / FOLDERS["fit_input"], halves=choices.fit_halves)
+            path = export.fit_input(analysis, destination / FOLDERS["fit_input"], halves=choices.fit_halves,
+                                    **({"frame_time": frame_time} if frame_time else {}))
             written.extend((path, path.with_suffix(".json")))
         except ValueError:
             pass  # a frame without a usable curve: nothing to fit

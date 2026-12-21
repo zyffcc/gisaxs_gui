@@ -262,4 +262,158 @@ METHODS_ZH = {
         "{name} 未由协方差确定；其 χ² 剖面给出 {name} < {high}{unit}（1σ，单侧 84 %），单侧 95 % 时 < {strict}{unit}",
     "{name} not determined (its χ² profile stays within Δχ² = 1 over {low}–{high}{unit})":
         "{name} 未确定（其 χ² 剖面在 {low}–{high}{unit} 内都不超过 Δχ² = 1）",
+    # Fit Peaks in a Window ▸ Copy Methods Text (``features/analyze/application/window_methods.py``)
+    "The peaks in q = {low}–{high} Å⁻¹ of the curve {curve} were fitted by {method} with {profiles} on a "
+    "straight-line background.":
+        "曲线 {curve} 在 q = {low}–{high} Å⁻¹ 内的峰用{profiles}加直线背景，以{method}拟合。",
+    "The peaks in q_y = {low}–{high} Å⁻¹ of the curve {curve} were fitted by {method} with {profiles} "
+    "on a straight-line background.":
+        "曲线 {curve} 在 q_y = {low}–{high} Å⁻¹ 内的峰用{profiles}加直线背景，以{method}拟合。",
+    "weighted least squares (weights 1/σ² of the points)": "加权最小二乘（权重为数据点的 1/σ²）",
+    "unweighted least squares (the curve has no point uncertainties)": "非加权最小二乘（曲线没有数据点的不确定度）",
+    "{n} pseudo-Voigt profiles sharing one mixing parameter η": " {n} 个共用一个混合参数 η 的赝 Voigt 峰形",
+    "one pseudo-Voigt profile": "一个赝 Voigt 峰形",
+    "{n} Gaussian profiles": " {n} 个高斯峰形",
+    "one Gaussian profile": "一个高斯峰形",
+    "{n} Lorentzian profiles": " {n} 个洛伦兹峰形",
+    "one Lorentzian profile": "一个洛伦兹峰形",
+    "An amorphous halo was fitted with them as a Gaussian at least {width} Å⁻¹ wide (FWHM), the "
+    "background kept non-negative.":
+        "非晶峰作为半高宽至少 {width} Å⁻¹ 的高斯峰一同拟合，背景限制为非负。",
+    "An amorphous halo was fitted with them as a measured amorphous curve, scaled but not shifted, the "
+    "background kept non-negative.":
+        "非晶峰作为实测的非晶曲线一同拟合（只缩放、不平移），背景限制为非负。",
+    "The apparent crystallinity Xc = C / (C + H) is the share of the integrated intensity inside the "
+    "window that lies in the peaks (C) rather than in the halo (H): a one-dimensional area ratio, not "
+    "corrected for preferred orientation, structure factors or Debye–Waller factors, that compares "
+    "frames measured and cut alike.":
+        "表观结晶度 Xc = C / (C + H) 是窗口内积分强度中属于各峰（C）而非非晶峰（H）的份额：它是一维的面积比，"
+        "没有做择优取向、结构因子或德拜–沃勒因子的校正，用于比较以同样方式测量和切线的帧。",
+    "No frame of the bare substrate was subtracted, so H also holds any scattering of an amorphous "
+    "substrate.":
+        "没有扣除裸衬底的帧，所以 H 也包含非晶衬底的散射。",
+    "Xc was also determined in an out-of-plane and an in-plane sector with the peak and halo shapes of this "
+    "fit held fixed.":
+        "Xc 也在一个面外扇区和一个面内扇区中求得，峰和非晶峰的形状固定为这次拟合的结果。",
+    "Apparent crystallite sizes (coherence lengths, microstrain broadening neglected) were estimated with the "
+    "Scherrer equation L = 2πK/β, K = {k}, from the FWHM in q after subtracting an instrumental FWHM of "
+    "{instrument} Å⁻¹ in quadrature.":
+        "表观晶粒尺寸（相干长度，忽略微应变展宽）用 Scherrer 公式 L = 2πK/β（K = {k}）估算，β 是按平方差扣除 "
+        "{instrument} Å⁻¹ 仪器半高宽后 q 方向的半高宽。",
+    "Apparent crystallite sizes (coherence lengths, microstrain broadening neglected) were estimated "
+    "with the Scherrer equation L = 2πK/β, K = {k}, from the FWHM in q after subtracting in quadrature "
+    "the instrumental FWHM of {instrument} Å⁻¹ measured on the rings of a calibrant.":
+        "表观晶粒尺寸（相干长度，忽略微应变展宽）用 Scherrer 公式 L = 2πK/β（K = {k}）估算，β 是按平方差扣除在标准样"
+        "衍射环上测得的 {instrument} Å⁻¹ 仪器半高宽后 q 方向的半高宽。",
+    "Crystallite sizes were estimated with the Scherrer equation L = 2πK/FWHM, K = {k}, without subtracting "
+    "an instrumental width, so they are lower bounds.":
+        "晶粒尺寸用 Scherrer 公式 L = 2πK/FWHM（K = {k}）估算，没有扣除仪器展宽，所以是下限。",
+    "Each peak was fitted as its own shape convolved with the beam footprint on the sample (lit length "
+    "{lit} mm at αi = {incidence}°) and with an instrumental Gaussian of FWHM {instrument} Å⁻¹; the "
+    "apparent crystallite size (coherence length, microstrain broadening neglected) is L = 2πK/w, "
+    "K = {k}, with w the peak's own FWHM.":
+        "每个峰按其本身峰形与样品上的光斑足迹（αi = {incidence}° 时被照亮长度 {lit} mm）以及半高宽 {instrument} Å⁻¹ "
+        "的仪器高斯展宽的卷积拟合；表观晶粒尺寸（相干长度，忽略微应变展宽）为 L = 2πK/w（K = {k}），w 是峰本身的半高宽。",
+    "Each peak was fitted as its own shape convolved with the beam footprint on the sample (lit "
+    "length {lit} mm at αi = {incidence}°), and the crystallite size is L = 2πK/w, K = {k}, with "
+    "w the peak's FWHM; the instrument's width was not included, so the sizes are lower bounds.":
+        "每个峰按其本身峰形与样品上的光斑足迹（αi = {incidence}° 时被照亮长度 {lit} mm）的卷积拟合，"
+        "晶粒尺寸为 L = 2πK/w（K = {k}），w 是峰的半高宽；没有计入仪器展宽，所以尺寸是下限。",
+    "Lateral coherence lengths were estimated as L∥ = 2πK/β, K = {k}, from the FWHM in q_y after "
+    "subtracting an instrumental FWHM of {instrument} Å⁻¹ in quadrature.":
+        "面内相干长度按 L∥ = 2πK/β（K = {k}）估算，β 是按平方差扣除 {instrument} Å⁻¹ 仪器半高宽后 q_y 方向的半高宽。",
+    "Lateral coherence lengths were estimated as L∥ = 2πK/FWHM(q_y), K = {k}, without subtracting "
+    "an instrumental width, so they are lower bounds.":
+        "面内相干长度按 L∥ = 2πK/FWHM(q_y)（K = {k}）估算，没有扣除仪器展宽，所以是下限。",
+    "Each peak was assigned to the nearest powder reflection of {phases} within max(3σ(q₀), FWHM/2).":
+        "每个峰指认为 {phases} 在 max(3σ(q₀), FWHM/2) 以内最近的粉末衍射。",
+    "Each peak was assigned by |q| alone to the nearest powder reflection of {phases} within "
+    "max(3σ(q₀), FWHM/2).":
+        "每个峰只按 |q| 指认为 {phases} 在 max(3σ(q₀), FWHM/2) 以内最近的粉末衍射。",
+    "The uncertainties are statistical, from the covariance of the fit scaled by max(1, χ²ᵣ); calibration "
+    "uncertainties of the distance and the wavelength are not included.":
+        "不确定度是统计误差，来自乘以 max(1, χ²ᵣ) 的拟合协方差；不包括距离和波长标定的不确定度。",
+    "The uncertainties are statistical, from the covariance of the fit scaled by the residual "
+    "variance; calibration uncertainties of the distance and the wavelength are not included.":
+        "不确定度是统计误差，来自乘以残差方差的拟合协方差；不包括距离和波长标定的不确定度。",
+    "No methods text: fit the window first.": "还没有方法段落：请先拟合这个窗口。",
+    # Pole Figure ▸ Crystal orientation (from phase) ▸ Copy Methods Text (``shared/orientation_methods.py``)
+    "The crystal orientation of {phase} was fitted jointly to the azimuthal profiles of its {n} assigned rings "
+    "(q = {qs} Å⁻¹), each integrated over ±max(0.75 FWHM, 2 bins) about its fitted peak with a local "
+    "background from the radial intensity beside the ring.":
+        "{phase} 的晶体取向由指认给它的 {n} 个衍射环（q = {qs} Å⁻¹）的方位角分布联合拟合得到；每个环在其拟合峰两侧 "
+        "±max(0.75 FWHM, 2 个格点) 内积分，背景取自环旁的径向强度。",
+    "The crystal orientation of {phase} was fitted to the azimuthal profile of its assigned ring (q = {qs} Å⁻¹), "
+    "integrated over ±max(0.75 FWHM, 2 bins) about the fitted peak with a local background from the radial "
+    "intensity beside the ring.":
+        "{phase} 的晶体取向由指认给它的衍射环（q = {qs} Å⁻¹）的方位角分布拟合得到；该环在拟合峰两侧 "
+        "±max(0.75 FWHM, 2 个格点) 内积分，背景取自环旁的径向强度。",
+    "The ring at q = {q} Å⁻¹ was integrated over the band q = {low}–{high} Å⁻¹ chosen on I(q) instead.":
+        "q = {q} Å⁻¹ 的环改为在 I(q) 上选定的 q = {low}–{high} Å⁻¹ 区间内积分。",
+    "Where the background differed between sectors of the ring, it was taken to vary with χ.":
+        "环的各扇区背景不同时，背景按随 χ 变化处理。",
+    "Pole densities N(χ) = I(χ) sin|χ| were formed in 1° bins of χ, the polar angle of the plane normal "
+    "from the surface normal{polarisation}, {exits}.":
+        "极密度 N(χ) = I(χ) sin|χ| 按 1° 的 χ 格点求得（χ 是晶面法线与表面法线的夹角{polarisation}），{exits}。",
+    "from every exit angle above the sample horizon": "用样品地平线以上所有出射角的数据",
+    "from exit angles of at least {limit}° ({source})": "只用出射角至少 {limit}°（{source}）的数据",
+    "from exit angles of at least {limit}°": "只用出射角至少 {limit}° 的数据",
+    "twice the critical angle": "临界角的两倍",
+    "twice the incidence angle": "入射角的两倍",
+    "set by hand": "手动设定",
+    ", after correction for polarisation": "，已做偏振校正",
+    "The model includes the transmission of the exit wave through the film surface and the absorption along "
+    "the refracted paths, with δ = {delta} and β = {beta} from the composition in the CIF at λ = {wavelength} "
+    "Å ({depth}), and χ is the polar angle inside the film.":
+        "模型包含出射波穿过薄膜表面的透射和沿折射路径的吸收，δ = {delta}、β = {beta} 由 CIF 中的组成在 "
+        "λ = {wavelength} Å 下算出（{depth}），χ 是薄膜内的极角。",
+    "The frame had been corrected for the refracted waves in the film (δ = {delta}, β = {beta}), and χ "
+    "is the polar angle inside the film.":
+        "这一帧已按薄膜内的折射波校正（δ = {delta}，β = {beta}），χ 是薄膜内的极角。",
+    "thick-film limit": "厚膜极限",
+    "film thickness {thickness} nm": "膜厚 {thickness} nm",
+    "absorption depth fitted": "吸收深度为拟合参数",
+    "The transmission of the film surface was not modelled, because the optical constants of the phase were "
+    "not available.":
+        "没有对薄膜表面的透射建模，因为缺少该物相的光学常数。",
+    "The pole density was modelled as an isotropic part plus up to two fibre-textured populations, each a "
+    "Gaussian mosaic distribution (FWHM {low}°–{high}°) of a plane normal (hkl), |h|, |k|, |l| ≤ {limit}, about "
+    "the surface normal; every ring has its own scale, and the reflections in its window contribute with "
+    "{weights}.":
+        "极密度的模型是一个各向同性部分加上至多两个纤维织构组分，每个组分是晶面法线 (hkl)（|h|、|k|、|l| ≤ {limit}）"
+        "绕表面法线的高斯镶嵌分布（半高宽 {low}°–{high}°）；每个环有自己的标度，窗口内各衍射的贡献按{weights}。",
+    "weights |F|² from the CIF, each symmetry-equivalent reflection counted":
+        "由 CIF 算出的 |F|² 加权，每个对称等价衍射都计入",
+    "equal weights per allowed reflection (the CIF has no atom sites)": "每个允许衍射等权（CIF 中没有原子位置）",
+    "fitted family weights (the ratios within each family from |F|²)": "拟合的晶面族权重（族内比例由 |F|² 给出）",
+    "Candidate models were compared by the Bayesian information criterion BIC = χ² + k ln N, χ² from the "
+    "statistical errors. An orientation is reported as determined when the best candidate is at least "
+    "{delta} BIC units below the next; the reduced χ² of the joint fit and of every ring is at most {chi2}, "
+    "with {floor} % of each bin's pole density before background subtraction added in quadrature to its "
+    "error; the total share of each oriented axis exceeds three standard errors; and no width lies at a "
+    "bound. For two widths about one axis, the split between them is given only when each share exceeds "
+    "three standard errors.":
+        "候选模型用贝叶斯信息准则 BIC = χ² + k ln N 比较，χ² 由统计误差算出。只有同时满足以下条件才报告取向已确定："
+        "最优候选比次优低至少 {delta} 个 BIC 单位；联合拟合和每个环的约化 χ² 都不超过 {chi2}（每个格点的误差按平方和"
+        "加入扣背景前极密度的 {floor} %）；每个取向轴的总份额超过三倍标准误差；没有宽度停在边界上。同一个轴上有两个宽度时，"
+        "只有两者的份额都超过三倍标准误差才给出它们之间的分配。",
+    "The Hermans factor of the crystals, f = Σₐ pₐ (3⟨cos²γ⟩ₐ − 1)/2, weights the alignment of each "
+    "population's plane normal with the surface normal by its share pₐ (0: random, 1: perfect fibre "
+    "alignment; the isotropic part contributes 0). The Hermans factor of each ring, f = (3⟨cos²χ⟩ − 1)/2 "
+    "(−0.5 in the plane, 0 random, 1 along the surface normal), is evaluated over its measured χ bins.":
+        "晶体的 Hermans 因子 f = Σₐ pₐ (3⟨cos²γ⟩ₐ − 1)/2 按份额 pₐ 对各组分晶面法线与表面法线的取向程度加权"
+        "（0：随机，1：理想纤维取向；各向同性部分贡献为 0）。每个环的 Hermans 因子 f = (3⟨cos²χ⟩ − 1)/2"
+        "（面内为 −0.5，随机为 0，沿表面法线为 1）只在其测到的 χ 格点上计算。",
+    "The crystal orientation of {phase} was fitted to the azimuthal profile of its assigned ring (q = {qs} "
+    "Å⁻¹), integrated over the band q = {low}–{high} Å⁻¹ chosen on I(q) with a local background from the "
+    "radial intensity beside the ring.":
+        "{phase} 的晶体取向由指认给它的衍射环（q = {qs} Å⁻¹）的方位角分布拟合得到；该环在 I(q) 上选定的 "
+        "q = {low}–{high} Å⁻¹ 区间内积分，背景取自环旁的径向强度。",
+    "The uncertainties are statistical (1σ), from the covariance of the joint fit scaled by max(1, χ²ᵣ); the "
+    "background under each ring and the q windows are taken as exact, and the oriented share depends on them.":
+        "不确定度是统计误差（1σ），来自乘以 max(1, χ²ᵣ) 的联合拟合协方差；各环下的背景和 q 窗口视为精确，"
+        "取向份额依赖于它们。",
+    "No methods text: fit the crystal orientation first.": "还没有方法段落：请先拟合晶体取向。",
+    "Copy a Methods paragraph: how the frame was reduced and how the crystal orientations were fitted":
+        "复制方法段落：这一帧的数据处理和晶体取向的拟合方法",
 }

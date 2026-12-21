@@ -10,6 +10,8 @@ Rows of different exposure times, with the intensity not divided by the exposure
 a note under the sentence says so, and its link turns on the exposure from the file header and builds the map again.
 A background frame subtracted with the one entered scale 1 from frames of different exposure times is too much for
 some and too little for others: the note says so too, and its link scales it by each frame's dose (Auto).
+A beam monitor of the file headers that changes by more than 10 % over the rows, with the frames not divided by a
+monitor, would read as a change of the sample: the note says so, and its link divides by that header value.
 """
 
 from __future__ import annotations
@@ -22,6 +24,8 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application.live_rows import row_identity
 from ...application.series_angles import ALL, AngleSplit, same_incidence
+from ...application.series_monitor import header_monitor_spread
+from .normalisation import HEADER_ITEM
 
 ANGLE_ITEM = "αi {angle}° · {n} frames"
 ALL_ITEM = "All angles · {n} frames"
@@ -34,6 +38,15 @@ BACKGROUND_NOTE = ("The background frame is subtracted with scale 1 from each of
                    "times.")
 BACKGROUND_LINK = "Scale it by each frame's exposure"
 BACKGROUND_HTML = '{note} <a href="background">{link}</a>'
+MONITOR_NOTE = ("The beam monitor {name} of the file headers changes by {spread} % over these frames ({low}–{high}) "
+                "and the intensities are not divided by it: a change of the beam would look like a change of the "
+                "sample.")
+MONITOR_LINK = "Divide by {name} of the file header"
+MONITOR_HTML = '{note} <a href="monitor">{link}</a>'
+COUNTER_NOTE = ("The beam monitor {name} of the file headers counts over each exposure, and its rate changes by "
+                "{spread} % over these frames ({low}–{high} per s): the beam changed. Divide the frames by {name} in "
+                "place of the exposure time, not by both.")
+COUNTER_LINK = "Divide by {name} in place of the exposure time"
 
 
 class SeriesMixedMixin:
@@ -43,8 +56,7 @@ class SeriesMixedMixin:
     def _connect_series_mixed(self) -> None:
         self._series_forget_angles()
         self.series_angle_combo.activated.connect(self._series_angle_chosen)
-        self.series_exposure_label.linkActivated.connect(
-            lambda link: self.series_scale_background() if link == "background" else self.series_divide_by_exposure())
+        self.series_exposure_label.linkActivated.connect(self._series_note_link)
 
     def _series_forget_angles(self) -> None:
         """A new map: no rows aside, its angle chosen afresh."""
@@ -122,12 +134,22 @@ class SeriesMixedMixin:
         times = sorted(self._series_exposures())
         corrections = self.view_model.state.corrections
         notes = []
-        if len(times) >= 2 and corrections.normalisation.exposure == "off":
+        norm = corrections.normalisation
+        counted = norm.monitor == "header" and norm.monitor_key and header_monitor_spread(
+            (row[3] for row in self._series_rows), limit=-1.0, name=norm.monitor_key)
+        counted = bool(counted and counted.per_second)  # (divided by a monitor that counts over each exposure)
+        if len(times) >= 2 and corrections.normalisation.exposure == "off" and not counted:
             listed = ", ".join(f"{value:g}" for value in times[:4]) + (" …" if len(times) > 4 else "")
             notes.append(trf(EXPOSURE_HTML, note=trf(EXPOSURE_NOTE, times=listed), link=tr(EXPOSURE_LINK)))
         if (len(times) >= 2 and corrections.background_path and not corrections.background_scale_auto
                 and corrections.background_scale == 1.0):
             notes.append(trf(BACKGROUND_HTML, note=tr(BACKGROUND_NOTE), link=tr(BACKGROUND_LINK)))
+        spread = self._series_monitor_spread() if corrections.normalisation.monitor == "off" else None
+        if spread is not None:
+            values = dict(name=spread.name, spread=f"{100 * spread.spread:.0f}", low=f"{spread.low:.4g}",
+                          high=f"{spread.high:.4g}")
+            note, link = (COUNTER_NOTE, COUNTER_LINK) if spread.per_second else (MONITOR_NOTE, MONITOR_LINK)
+            notes.append(trf(MONITOR_HTML, note=trf(note, **values), link=trf(link, name=spread.name)))
         label.setText(" ".join(str(note) for note in notes))
         label.setVisible(bool(notes))
 
@@ -143,6 +165,41 @@ class SeriesMixedMixin:
         times |= {round(float(row[3].exposure_s), 6) for row in rows[len(seen):] if getattr(row[3], "exposure_s", None)}
         self._series_exposures_kept = (list(rows), frozenset(times))
         return times
+
+    def _series_monitor_spread(self):
+        """The header monitor that changes over the rows (``header_monitor_spread``), found again only when rows
+        were added or replaced."""
+        rows = self._series_rows
+        key = (len(rows), id(rows[0]) if rows else None, id(rows[-1]) if rows else None)
+        kept = getattr(self, "_series_spread_kept", None)
+        if kept is None or kept[0] != key:
+            kept = self._series_spread_kept = (key, header_monitor_spread(row[3] for row in rows))
+        return kept[1]
+
+    def _series_note_link(self, link: str) -> None:
+        if link == "background":
+            self.series_scale_background()
+        elif link == "monitor":
+            self.series_divide_by_monitor()
+        else:
+            self.series_divide_by_exposure()
+
+    def series_divide_by_monitor(self) -> None:
+        """Mask & corrections ▸ Normalisation ▸ Monitor: the header value that changes over the rows, and the map
+        built again with it. A monitor that counts over each exposure replaces the exposure time (dividing by both
+        would divide by the exposure twice)."""
+        spread = self._series_monitor_spread()
+        index = -1 if spread is None else self.monitor_combo.findData(HEADER_ITEM + spread.name)
+        if index < 0:
+            return
+        self.monitor_combo.setCurrentIndex(index)
+        if spread.per_second:
+            with QSignalBlocker(self.exposure_combo):
+                self.exposure_combo.setCurrentIndex(max(0, self.exposure_combo.findData("off")))
+        self._normalisation_changed()
+        self._series_check_exposures()
+        if self._series_map is not None and not self.batch_running():
+            self.build_series_map()
 
     def series_divide_by_exposure(self) -> None:
         """Mask & corrections ▸ Normalisation ▸ Exposure: from the file header, and the map built again with it."""

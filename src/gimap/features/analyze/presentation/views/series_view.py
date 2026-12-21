@@ -169,7 +169,7 @@ class SeriesView(SeriesFitView):
         self.series_export_map_trace_action.setToolTip(
             "One figure for a paper: the run along x (frame, time or a logged quantity that only rises or falls), the "
             "map's axis up, and the trace below on the same x; events as dashed lines, pauses of the run left blank")
-        self.series_export_track_action = menu.addAction("Peak Table of Every Frame…")
+        self.series_export_track_action = menu.addAction("Peak in the Window as Table…")
         menu.addSeparator()
         self.series_export_store_action = menu.addAction("Save Results Database…")
         self.series_export_store_action.setToolTip(

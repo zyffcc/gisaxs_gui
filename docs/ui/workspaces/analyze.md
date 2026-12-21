@@ -196,7 +196,7 @@ Ask AI… 用同样的工具（GIWAXS 或 GISAXS 的结果选项随当前模式�
   更早的点写入临时缓存，选择时在后台读取；Clear、改变导入选择、下一次拟合或关闭页面会清理缓存。
 - Export ▾ 的文件按序列、曲线和两半命名（`bindings/series_exports.py`）：Map as CSV Table… `<序列>_<曲线>[_<两半>]_map.csv`
   （首行 x，首列帧号，每帧一行 `#` 注明文件）、Map as Figure… `…_map.png`、Trace as Figure / Table… `…_trace_<量>.csv`、
-  Peak Table of Every Frame… `…_peaks.csv`、Stages as Table… `…_stages.csv`；所选帧的曲线用 Batch Export 给这一帧的名字
+  Peak in the Window as Table… `…_peaks.csv`、Stages as Table… `…_stages.csv`；所选帧的曲线用 Batch Export 给这一帧的名字
   `<帧>_<曲线>[_<两半>].csv / .png`（帧号从 0 数）。每个表的 `#` 头写出曲线、两半、帧、序列的切线、相加和帧号的含义，
   旁边写同名 `.json`（`application/series_map.series_record`：建图的设置、每行的文件、帧号、时间）。
 - 序列轨迹图的下拉：Mean intensity（q 窗口内的平均强度随帧）或 Peak position / width / area / height（窗口内的峰：

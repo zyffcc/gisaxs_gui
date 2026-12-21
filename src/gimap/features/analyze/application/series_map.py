@@ -18,6 +18,7 @@ import numpy as np
 from src.gimap.shared.version import SOFTWARE as RELEASE
 
 from ..domain import GISAXS, GIWAXS, SeriesMap, q_from_two_theta, series_map
+from ..domain.normalisation import header_values
 from ..domain.series_map import VIEW_BOTH, VIEW_FOLDED, VIEW_MEAN, VIEW_NEGATIVE, VIEW_POSITIVE, RowFacts
 from .batch_names import with_suffix
 from .incidence_record import nominal_incidence
@@ -73,7 +74,7 @@ WIDTH_NOTE = (
 """Said with the peak table and at the trace (``track_peak``)."""
 _FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s",
           "incidence_deg", "file_time", "header_checks", "saturated", "yoneda", "held_rows", "specular",
-          "incidence_estimate")
+          "incidence_estimate", "monitors")
 
 
 class RowLabel(str):
@@ -106,6 +107,8 @@ class RowLabel(str):
     """``(αi in °, detector row)`` of the specular reflection in the frame's horizontal cut, or ``None``."""
     incidence_estimate: Optional[tuple] = None
     """``(αi in °, error, feature)`` measured in the frame, not applied (``series_frame_incidence``), or ``None``."""
+    monitors: tuple = ()
+    """``(name, value)`` of each monitor the frame's header offers (``header_values``; none for a sum of frames)."""
 
     def __new__(cls, text: str = "", **facts):
         label = super().__new__(cls, text)
@@ -160,6 +163,7 @@ def row_label(analysis: FrameAnalysis, key: str = "") -> RowLabel:
         file_time=str(metadata.get("file_time") or "") if not summed > 1 else "",
         saturated=saturated_bins(analysis, key) if key else (), **_band_facts(analysis),
         incidence_estimate=frame_estimate(analysis) if key and grazing else None,
+        monitors=() if summed > 1 else tuple(sorted(header_values(metadata)["monitors"].items())),
     )
 
 

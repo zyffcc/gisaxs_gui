@@ -722,6 +722,18 @@ def test_locking_the_entered_angle_keeps_the_step_rail_in_place(monkeypatch, tmp
         assert ("尚未寻峰" if language == "zh" else "Peak search has not run") in guided.input_summary.text()
         assert guided.keep_angle.isChecked()
         assert [layout.heightForWidth(width) for width in (740, 1040)] == heights
+        # Ticked or unticked in the Geometry step: the box follows at once and stays so, whatever the last run had.
+        page_box = [False]
+        guided.angle_kept = lambda: page_box[0]
+        guided.show_angle_kept(False)
+        guided._refresh_inputs()
+        assert not guided.keep_angle.isChecked()
+        page_box[0] = True
+        guided.show_angle_kept(True)
+        status["incidence_locked"] = False  # (the last run's request)
+        guided._refresh_inputs()
+        assert guided.keep_angle.isChecked()
+        guided.angle_kept = None
         status["mode"] = "transmission"
         guided._refresh_inputs()
         assert ("Radial q" if language == "en" else "径向 q") in guided.input_summary.text()

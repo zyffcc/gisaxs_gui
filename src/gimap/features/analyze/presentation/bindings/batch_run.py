@@ -209,6 +209,7 @@ class BatchRunMixin(BatchPanelMixin, BatchLiveMixin, BatchFinishMixin):
             run.fit_table.axis = self._batch_frame_axis()
         run.folder_sources = folders
         run.display = self.batch_display(choices)
+        run.time_step_s = getattr(self, "_series_time_step", None)  # (frames without a clock: Fitting gets the time)
         run.requested, run.earlier = len(requests), earlier or {}
         self._series_fit_start(run)
         if not map_only:

@@ -111,7 +111,9 @@ def test_clear_forgets_the_typed_alpha_i_the_lock_and_the_intensity_corrections(
     normalisation = state.corrections.normalisation
     assert normalisation.transmission is None and normalisation.thickness_mm is None  # the sample's T and d
     assert state.sample_roll_deg is None and state.yoneda_critical_deg is None
-    assert not toasts  # nothing of the sample stays to be named
+    assert toasts == ["αi = 0.3° is cleared with the data: the next frames take αi from their header or profile, or "
+                      "enter it again."]  # the typed αi is said to go; nothing of the sample stays to be named
+    toasts.clear()
     assert state.incidence_deg is None and not state.incidence_locked and not page.incidence_lock_check.isChecked()
     assert not any(check.isChecked() for check in (page.solid_angle_check, page.polarization_check, page.lorentz_check,
                                                   page.film_controls.check, page.refraction_check))

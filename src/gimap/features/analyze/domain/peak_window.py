@@ -153,6 +153,9 @@ class WindowFit:
     """C: the peaks' area inside the window."""
     chi2_red: float = math.nan
     points: int = 0
+    weighted: bool = True
+    """Weighted by the points' σ; ``False``: the curve has none, the fit is unweighted and χ²ᵣ is the residual
+    variance, which scales the covariance."""
     x: np.ndarray = field(default_factory=lambda: np.empty(0))
     y: np.ndarray = field(default_factory=lambda: np.empty(0))
     fitted: np.ndarray = field(default_factory=lambda: np.empty(0))
@@ -243,6 +246,7 @@ def fit_window(
         raise ValueError(f"Unknown halo {halo!r}.")
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
+    weighted = sigma is not None
     s = np.ones_like(y) if sigma is None else np.asarray(sigma, dtype=float)
     low, high = sorted(window) if window is not None else (float(np.nanmin(x)), float(np.nanmax(x)))
     keep = np.isfinite(x) & np.isfinite(y) & np.isfinite(s) & (x >= low) & (x <= high)
@@ -418,7 +422,7 @@ def fit_window(
     popt, pcov, chi2, scales, bounds = best
     dof = max(1, x.size - popt.size)
     chi2_red = chi2 / dof
-    inflate = max(1.0, chi2_red)
+    inflate = max(1.0, chi2_red) if weighted else chi2_red  # (unit weights: χ²ᵣ is the residual variance, σ²)
     pcov = np.where(np.isfinite(pcov), pcov, 0.0) * inflate
     errors = np.sqrt(np.clip(np.diag(pcov), 0.0, None))
     eta = float(popt[3 * n_peaks]) if eta_free else (fixed_eta if seeds else math.nan)
@@ -552,7 +556,8 @@ def fit_window(
         ok=True, window=(low, high), profile=profile, eta=eta, eta_err=eta_err, peaks=tuple(peaks), halo=halo_fit,
         background=(float(popt[-2]), float(popt[-1])), background_err=(float(errors[-2]), float(errors[-1])),
         crystallinity=xc, crystallinity_err=xc_err, crystallinity_note=xc_note, crystallinity_bound=xc_bound,
-        crystalline_area=float(crystalline(popt)), chi2_red=float(chi2_red), points=int(x.size), x=x, y=y,
+        crystalline_area=float(crystalline(popt)), chi2_red=float(chi2_red), points=int(x.size), weighted=weighted,
+        x=x, y=y,
         fitted=model(x, *popt), parts=parts, shapes=shapes,
     )
 

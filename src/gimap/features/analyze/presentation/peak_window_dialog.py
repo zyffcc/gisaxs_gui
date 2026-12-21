@@ -11,11 +11,11 @@ from typing import Optional
 import numpy as np
 from PyQt5.QtCore import QSignalBlocker, Qt, QUrl
 from PyQt5.QtGui import QDesktopServices, QKeySequence
-from PyQt5.QtWidgets import QDialog, QFileDialog, QShortcut, QTableWidgetItem
+from PyQt5.QtWidgets import QApplication, QDialog, QFileDialog, QShortcut, QTableWidgetItem
 
 from src.gimap.app.presentation.components import return_enters_fields, show_toast
 from src.gimap.app.presentation.components.table_copy import enable_table_copy
-from src.gimap.app.presentation.i18n import language_changed, tr, trf
+from src.gimap.app.presentation.i18n import current_language, language_changed, tr, trf
 from src.gimap.app.presentation.theme import set_role
 from src.gimap.shared.crystallite_size import Footprint
 from src.gimap.shared.numbers import format_number, size_text as bound_size
@@ -51,8 +51,10 @@ from ..application.peak_window import (
     seed_search,
 )
 from ..application.peak_window_texture import sector_line
+from ..application.window_methods import NO_FIT, window_methods_text
 from ..application.window_reflections import (assign_window, assigned_reflections, peak_labels, reflection_cell,
                                               reflection_lines, under_peak)
+from .bindings.methods_copy import COPIED, in_chinese
 from .peak_orders_text import orders_line
 from .peak_window_resolution import ResolutionMixin
 from .peak_window_reflections import COLUMN_TIP, draw_reflection_lines, reflection_tip, under_peak_note
@@ -189,6 +191,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self.amorphous_frame_action.triggered.connect(self.use_frame_as_amorphous)
         self.fit_button.clicked.connect(self.fit)
         self.save_button.clicked.connect(self.save_table)
+        self.methods_button.clicked.connect(self.copy_methods_text)
         self.batch_button.clicked.connect(self.use_in_batch)
         self.ring_button.clicked.connect(self.along_ring)
         self.close_button.clicked.connect(self.close)
@@ -484,6 +487,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             return
         self._result = self._with_reflections(result)
         self.save_button.setEnabled(True)
+        self.methods_button.setEnabled(True)
         self.batch_button.setEnabled(True)
         self.ring_button.setEnabled(self._along_ring_possible())
         self._say(FITTED)
@@ -493,6 +497,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
     def _clear_result(self, message: str) -> None:
         self._result = None
         self.save_button.setEnabled(False)
+        self.methods_button.setEnabled(False)
         self.batch_button.setEnabled(False)
         self.ring_button.setEnabled(False)
         self.peak_table.setRowCount(0)
@@ -581,9 +586,9 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         phases = {phase for phase, _ in assigned_reflections(result.reflections)}
         if len(phases) > 1:  # (the column's tip says it too: said where two phases' areas sit side by side)
             details += "\n" + trf(NOT_AMOUNTS, n=len(phases))
-        if fit.chi2_red > SCATTERED_CHI2:
+        if fit.weighted and fit.chi2_red > SCATTERED_CHI2:
             details += "\n" + trf(SCATTERED, chi2=f"{fit.chi2_red:.3g}")
-        elif fit.chi2_red < TIGHT_CHI2:
+        elif fit.weighted and fit.chi2_red < TIGHT_CHI2:
             details += "\n" + trf(TIGHT, chi2=f"{fit.chi2_red:.3g}")
         footprint = result.footprint
         if footprint.get("removed"):
@@ -766,6 +771,28 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             return
         show_toast(self, trf(SAVED, name=saved.name),
                    action=(tr("Open Folder"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(saved.parent)))))
+
+    def methods_text(self, language: Optional[str] = None) -> str:
+        """How the frame's curve was made (Export ▸ Copy Methods Text) and how its peaks were fitted, in ``language``
+        (``None``: the program's); "" without a fit."""
+        if self._result is None:
+            return ""
+        language = language or current_language()
+        fit = window_methods_text(self._result.record(), in_chinese if language == "zh" else str)
+        frame = self._page.methods_text_of_frame(language) if fit else ""
+        return "\n\n".join(part for part in (frame, fit) if part)
+
+    def copy_methods_text(self) -> None:
+        language = current_language()
+        text = self.methods_text(language)
+        if not text:
+            self._say(NO_FIT)
+            return
+        QApplication.clipboard().setText(text)
+        analysis = self._page.view_model.state.analysis
+        name = f"{Path(str(analysis.path)).stem if analysis is not None else 'peaks'}_peaks_methods.txt"
+        show_toast(self, tr(COPIED["zh" if language == "zh" else "en"]), level="ok",
+                   action=(tr("Show"), lambda: self._page.show_methods_text(text, name)))
 
     def _along_ring_possible(self) -> bool:
         """A fit of the full ring I(q) of a GIWAXS frame (``ring_spacing``)."""

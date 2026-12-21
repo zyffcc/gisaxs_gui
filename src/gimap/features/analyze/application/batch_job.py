@@ -152,6 +152,9 @@ class FrameJob:
     """The key of the curve whose window is fitted (``FIT_WINDOW``)."""
     orientation: Optional[OrientationSetup] = None
     """The ring and pole model fitted in every frame (``FIT_ORIENTATION``)."""
+    time_step_s: Optional[float] = None
+    """Series ▸ Time Step…: frame ``number`` was taken at ``(number − 1) × time_step_s``. A Fitting input whose frame
+    carries no clock of its own records that time (``step_time``), so that Fitting can draw its trend against it."""
 
 
 @dataclass
@@ -244,6 +247,15 @@ def keep_written_references(metadata: dict, choices: BatchChoices) -> None:
                            if choices.fit_input and name.startswith("fit_input")}
 
 
+def step_time(step_s: Optional[float], number: Optional[int]) -> Optional[dict]:
+    """The time of frame ``number`` (from 1) of a run taken every ``step_s`` seconds, as a Fitting input records it
+    (``frame_time_s`` and where it comes from); ``None`` without a step or a place in the list."""
+    if step_s is None or number is None or not (math.isfinite(float(step_s)) and float(step_s) > 0):
+        return None
+    return {"frame_time_s": (int(number) - 1) * float(step_s),
+            "frame_time_from": f"constant time step of {float(step_s):g} s (Series ▸ Time Step…)"}
+
+
 def run_frame_job(tools: FrameTools, job: FrameJob) -> FrameOutcome:
     """Reduce the frame, write what the choices ask for, and return the outcome (thread- and process-safe)."""
     started = time.perf_counter()
@@ -284,6 +296,7 @@ def run_frame_job(tools: FrameTools, job: FrameJob) -> FrameOutcome:
     written = export_frame(
         tools.export, analysis, Path(job.destination), choices, cake=cake,
         extra_metadata={"series": info} if info else None, frame_record=frame_record,
+        frame_time=step_time(job.time_step_s, job.number),
     )
     if (choices.detector_image or choices.q_map_image) and tools.figures is not None:
         written.extend(write_frame_images(

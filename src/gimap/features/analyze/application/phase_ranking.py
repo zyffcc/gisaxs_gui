@@ -218,6 +218,7 @@ def ranking_record(frame: FramePeaks, results: Sequence[RankedPhase], *, analysi
             "name": entry.name, "source": entry.source, "note": entry.note_text,
             **({} if entry.score is None else {
                 "explained_peaks": len(entry.score.explained), "explained_share": entry.score.explained_share,
+                "explained_q": [frame.peaks[i].q for i in entry.score.explained if i < len(frame.peaks)],
                 "seen_share": entry.score.seen_share, "seen_share_of": _seen_of(entry.score),
                 "merit": entry.score.merit, "chance": entry.score.chance, "chance_probability": entry.score.chance_p,
                 "coincidence": entry.score.coincidence, "strong_missing": list(entry.score.strong_missing),

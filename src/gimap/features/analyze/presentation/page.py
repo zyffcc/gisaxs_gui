@@ -52,6 +52,8 @@ HALVES_SENT = ("Send to Fitting sends the horizontal cut as: {half}. The upper p
 WATCH_INTERVAL_MS = 2000
 SAMPLE_KEPT = ("Cleared. Kept for the next frames: {kept}. Change it under Mask & corrections if the next sample "
                "differs.")
+ANGLE_FORGOTTEN = ("αi = {angle}° is cleared with the data: the next frames take αi from their header or profile, "
+                   "or enter it again.")
 STATUS_LEVELS = ("info", "ok", "warning", "error")
 FIT_TIP_GIWAXS = ("Send the I(q) curve (q in Å⁻¹) to Fitting for particle models. "
                   "For GIWAXS peaks use Run Automatic Analysis, or Batch Export for ring regions.")
@@ -353,6 +355,7 @@ class AnalyzePage(
         self._cancel_roll_measurement()
         self.forget_sample_angles()  # (the roll and the film's αc of the sample cleared)
         self._sync_sample_roll_widgets()
+        typed = self.view_model.state.incidence_deg  # (said: a sample at the same αi would otherwise get the header's)
         self.forget_typed_incidence()  # the next data set, often another sample, gets its own αi
         self._forget_incidence()  # nor the αi of the frame before
         self.reset_intensity_corrections()  # (sample and source settings: off, as before the first file)
@@ -362,8 +365,11 @@ class AnalyzePage(
         if self.view_model.state.corrections.background_path:
             self._clear_background()  # (a bare substrate or an empty cell at one αi and distance: the sample's)
         kept = self.forget_sample_normalisation()
-        if kept:
-            show_toast(self.window(), trf(SAMPLE_KEPT, kept="; ".join(kept)), level="info", timeout_ms=15000)
+        said = [trf(SAMPLE_KEPT, kept="; ".join(kept))] if kept else []
+        if typed is not None:
+            said.append(trf(ANGLE_FORGOTTEN, angle=f"{float(typed):g}"))
+        if said:
+            show_toast(self.window(), " ".join(said), level="info", timeout_ms=15000)
         self.fit_button.setEnabled(False)  # nothing to send to Fitting
         self._sync_fit_side()  # (nor a GIWAXS I(q) to say anything about)
         self._reset_series()

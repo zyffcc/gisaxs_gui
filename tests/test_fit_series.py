@@ -1169,3 +1169,20 @@ def test_the_new_sentences_of_the_series_page_have_their_chinese() -> None:
         import re
 
         assert sorted(re.findall(r"\{(\w+)\}", template)) == sorted(re.findall(r"\{(\w+)\}", ZH[template])), template
+
+
+def test_the_trend_shown_first_is_the_r_of_the_population_with_the_largest_scale() -> None:
+    """Two populations: the small one, barely determined beside the main particles, is not the trend shown first;
+    with equal scales (or none to compare) the first population's R is."""
+    single, series = _pages()
+    try:
+        small = new_component("sphere", radius=1.5, distance=8.0)
+        main = new_component("sphere", radius=5.5, distance=18.0)
+        model = FitModel((small, main)).with_values({(0, "Int"): 40.0, (1, "Int"): 900.0})
+        series._fill_trend_choices(model)
+        assert series.trend_combo.currentData() == (1, "R")
+        series._fill_trend_choices(model.with_values({(0, "Int"): 900.0}))
+        assert series.trend_combo.currentData() == (0, "R")
+    finally:
+        series.dispose()
+        single.dispose()

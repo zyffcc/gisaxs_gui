@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 from threading import Event
+from typing import Optional
 
 import numpy as np
 from PyQt5.QtCore import QSignalBlocker, Qt
+from PyQt5.QtWidgets import QApplication
 
 from src.gimap.app.presentation.components.curve_plot import LineStyle
-from src.gimap.app.presentation.i18n import tr, trf
+from src.gimap.app.presentation.components.toast import show_toast
+from src.gimap.app.presentation.i18n import current_language, tr, trf
 from src.gimap.shared.numbers import format_number
+from src.gimap.shared.orientation_methods import orientation_methods_text
 
 from ..application.crystal_orientation import BAND_WINDOW
+from ..application.export_record import export_stem
+from .bindings.methods_copy import COPIED, in_chinese
 from .indexing_texts import percent_text, ring_text
 
 CRYSTAL_MODE = "crystal_orientation"
@@ -25,6 +31,7 @@ SPLIT_OPEN = ("share not determined (below 3σ): the {plane} orientation and its
 WINDOW_BAND = "This ring: q {low}–{high} Å⁻¹, the I(χ) band set on I(q)"
 WINDOW_AUTOMATIC = "This ring: q {low}–{high} Å⁻¹, automatic (±max(0.75 FWHM, 2 bins) about the fitted peak)"
 WINDOW_NOTE = "The oriented share depends on this window through the background under the ring."
+NO_ORIENTATION_METHODS = "No methods text: fit the crystal orientation first."
 SHARED_RING_KINEMATIC = ("This ring holds {hkls}: reflections at nearly the same q, one peak in I(q). Their "
                          "shares (the % in the legend) follow from their structure factors and multiplicities.")
 
@@ -143,6 +150,7 @@ class CrystalOrientationMixin:
         self.model_combo.currentIndexChanged.connect(self._model_chosen)
         self.chi_max_spin.valueChanged.connect(self._refresh_crystal_options)
         self.cancel_crystal_button.clicked.connect(self._cancel_crystal)
+        self.orientation_methods_button.clicked.connect(lambda: self.copy_orientation_methods())
         self.finished.connect(self._cancel_crystal)
 
     def _crystal_mode(self):
@@ -177,6 +185,8 @@ class CrystalOrientationMixin:
         for widget in (self.crystal_ring_label, self.crystal_ring_combo):
             widget.setVisible(crystal and self.crystal_ring_combo.count() > 0)
         self.cancel_crystal_button.setVisible(crystal and self._crystal_cancel is not None)
+        self.orientation_methods_button.setVisible(crystal)
+        self.orientation_methods_button.setEnabled(bool(orientation_methods_text(self._crystal_result)))
         self.fit_button.setEnabled(not crystal or self._crystal_cancel is None)
         self.fit_button.setText(tr("Fit Crystal Orientation") if crystal else tr("Fit Pole Figure"))
         self.export_button.setToolTip(tr("Export the displayed ring as CSV and the phase fits as JSON")
@@ -217,6 +227,27 @@ class CrystalOrientationMixin:
         self._displayed_pole = None
         self._clear_crystal_plot()
         self.forget_cells()  # (nor the Unit Cell of the frame before)
+
+    def orientation_methods(self, language: Optional[str] = None) -> str:
+        """The frame's Methods paragraph and the crystal orientation's after it, in ``language`` (``en``, ``zh``;
+        ``None``: the program's); ``""`` before a fit."""
+        translate = in_chinese if (language or current_language()) == "zh" else str
+        orientation = orientation_methods_text(self._crystal_result, translate)
+        if not orientation:
+            return ""
+        frame = self._page.methods_text_of_frame(language)
+        return f"{frame}\n\n{orientation}" if frame else orientation
+
+    def copy_orientation_methods(self, language: Optional[str] = None) -> None:
+        language = language or current_language()
+        text = self.orientation_methods(language)
+        if not text:
+            self.result_label.setText(tr(NO_ORIENTATION_METHODS))
+            return
+        QApplication.clipboard().setText(text)
+        name = f"{export_stem(self._page.view_model.state.analysis)}_orientation_methods.txt"
+        show_toast(self._page, tr(COPIED["zh" if language == "zh" else "en"]), level="ok",
+                   action=(tr("Show"), lambda: self._page.show_methods_text(text, name)))
 
     def _fit_crystal_orientation(self):
         from ..application.crystal_orientation import frame_crystal_orientation

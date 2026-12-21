@@ -224,6 +224,7 @@ COMPARE_ZH = {
     "{name}: one stage": "{name}：一个阶段",
     "odd: {label} — {why}": "异常：{label}——{why}",
     "Main component: {share:.0f} % of the change": "主成分：占变化的 {share:.0f} %",
+    "Change (main component, {share} %)": "变化（主成分，{share} %）",
     "At the start, {name} differs most ({low}–{high} %).": "开始时 {name} 差别最大（{low}–{high} %）。",
     "The percentage shows how much the curves differ. Check the intensities to see which is stronger.":
         "百分比只表示差异大小。要判断哪组更强，请对照原始强度。",

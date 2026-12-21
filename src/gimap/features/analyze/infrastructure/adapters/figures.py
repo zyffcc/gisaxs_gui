@@ -263,15 +263,18 @@ class MatplotlibFigureWriter:
         ``mark_names``: the reflections drawn over the curves (``draw_curves``); ``error_bars``: ``(x, y, error,
         colour)`` ±1σ bars, as on screen. A long axis title is wrapped, not cut at the figure's edge."""
         figure = publication_figure(COLUMN_WIDTH_CM, COLUMN_WIDTH_CM * 0.75)
-        axes = figure.add_subplot()
+        axes, sticks = curve_axes(figure, None, marks)
         draw_curves(axes, curves, log_y=log_y, log_x=log_x, sides=sides, colors=colors, show_points=show_points,
-                    marks=marks, mark_names=mark_names)
+                    marks=marks, mark_names=mark_names, sticks=sticks)
         draw_error_bars(axes, error_bars, log_y=log_y)
-        axes.set_xlabel(wrapped_label(x_label, 48))
+        (sticks or axes).set_xlabel(wrapped_label(x_label, 48))
         axes.set_ylabel(wrapped_label(y_label, 36))
         if title:
             axes.set_title(title, fontsize=8)
         style_publication_axes(axes)
+        if sticks is not None:
+            style_publication_axes(sticks)
+            sticks.tick_params(left=False, right=False, labelleft=False)
         return save_figure(figure, path)
 
     def write_image_and_plots(self, image, path: Path, **parts) -> Path:
@@ -295,13 +298,16 @@ def limit_to_view(axes, view, whole) -> None:
 
 
 def draw_curves(axes, curves, *, log_y: bool = True, log_x: bool = False, sides=None, colors=None, show_points=None,
-                legend_pt: float = 7, marks=(), mark_names=()) -> None:
+                legend_pt: float = 7, marks=(), mark_names=(), sticks=None) -> None:
     """One line per curve on ``axes`` (in ``colors`` when given, as on screen; a curve with ``sides`` each half in its
     own colour), log axes as asked, and a legend when there is more than one line.
 
-    ``marks``: ``(colour, x, label)`` dashed vertical lines over the curves (the reflections of known phases, as on the
-    plot; a label written along its line) within the curves' x range, and ``mark_names`` the ``(name, colour)`` of the
-    phases, added to the legend."""
+    ``marks``: ``(colour, x, label[, intensity])`` the reflections of known phases within the curves' x range, and
+    ``mark_names`` the ``(name, colour)`` of the phases, added to the legend. With ``sticks`` (the strip of
+    ``curve_axes``) every reflection is a stick there, one row per phase, its height its intensity relative to the
+    phase's strongest, and over the curves a dashed line and its label only where the label is given (the
+    reflections a peak was measured at); without, every reflection is a dashed line over the curves, labelled
+    where the label is given."""
     for index, (name, x, y) in enumerate(curves):
         x = np.asarray(x, dtype=float)
         y = np.asarray(y, dtype=float)
@@ -330,7 +336,15 @@ def draw_curves(axes, curves, *, log_y: bool = True, log_x: bool = False, sides=
     if marks:
         from matplotlib.lines import Line2D
 
-        _draw_marks(axes, marks, legend_pt)
+        if sticks is not None:
+            limits = axes.get_xlim()
+            inside = [mark for mark in marks if min(limits) <= float(mark[1]) <= max(limits)]
+            _draw_sticks(sticks, inside, [color for _name, color in mark_names])
+            axes.set_xlim(limits)  # (the curves' range, as on the plot)
+            _draw_marks(axes, [mark for mark in inside if mark[2]], legend_pt)
+            axes.tick_params(labelbottom=False)
+        else:
+            _draw_marks(axes, marks, legend_pt)
         handles = handles + [Line2D([], [], color=color, lw=0.8, linestyle="--", label=name)
                              for name, color in mark_names]
     if handles:
@@ -364,19 +378,83 @@ def wrapped_label(text: str, width: int) -> str:
     return "\n".join(textwrap.wrap(text, width, break_long_words=False)) if len(text) > width else text
 
 
+MARK_LEVELS = 3
+"""Rows of labels along the top of a plot: a label with no room in a row goes in the next one below."""
+
+
 def _draw_marks(axes, marks, font_pt: float) -> None:
-    """The dashed lines of ``draw_curves``'s ``marks``; the x range stays the curves' (as on the plot)."""
+    """The dashed lines of ``draw_curves``'s ``marks``; the x range stays the curves' (as on the plot). A label written
+    along its line at the top, left of the line or, where a label already stands there, right of it; with neither
+    side free it goes in the next row below the labels in its way, and with every row taken it is left out (its line
+    stays)."""
     limits = axes.get_xlim()
     low, high = min(limits), max(limits)
-    for color, x, text in marks:
+    size = max(4, font_pt - 1)
+    width = 1.25 * size * axes.figure.dpi / 72.0  # (a rotated label's width in pixels: one line of text)
+    rows: list[list[tuple[float, float, int]]] = [[] for _ in range(MARK_LEVELS)]
+    for color, x, text, *_rest in sorted(marks, key=lambda mark: float(mark[1])):
         if not low <= float(x) <= high:
             continue
         axes.axvline(float(x), color=color, lw=0.6, linestyle="--", zorder=0.5)
-        if text:
-            axes.annotate(text, xy=(float(x), 1.0), xycoords=("data", "axes fraction"), xytext=(-1.5, -2),
-                          textcoords="offset points", rotation=90, ha="right", va="top", color=color,
-                          fontsize=max(4, font_pt - 1))
+        if not text:
+            continue
+        at = axes.transData.transform((float(x), 0.0))[0]
+        place = _free_place(rows, at, width)
+        if place is None:
+            continue
+        level, side = place
+        drop = 2.0 + sum(max(n for lo, hi, n in rows[above] if hi > at - width and lo < at + width) * 0.6 * size + 4.0
+                         for above in range(level))
+        span = (at - width, at) if side < 0 else (at, at + width)
+        rows[level].append((*span, len(str(text))))
+        axes.annotate(text, xy=(float(x), 1.0), xycoords=("data", "axes fraction"), xytext=(1.5 * side, -drop),
+                      textcoords="offset points", rotation=90, ha="right" if side < 0 else "left", va="top",
+                      color=color, fontsize=size)
     axes.set_xlim(limits)
 
 
-__all__ = ["MatplotlibFigureWriter", "draw_curves", "draw_error_bars", "wrapped_label"]
+def _free_place(rows, at: float, width: float):
+    """The first row, and side of the line (-1 left, 1 right), where a label at pixel ``at`` overlaps none."""
+    for level, row in enumerate(rows):
+        for side in (-1, 1):
+            lo, hi = (at - width, at) if side < 0 else (at, at + width)
+            if all(hi <= left or lo >= right for left, right, _n in row):
+                return level, side
+    return None
+
+
+STICK_ROW = 0.1
+"""Height of a phase's row of sticks under a curve plot, as a share of the plot's height."""
+
+
+def curve_axes(figure, cell, marks):
+    """The axes of a curve plot in ``cell`` (a grid cell; ``None``: the whole figure) and, when ``marks`` holds
+    reflections, a strip under it sharing x for their sticks, one row per phase (``None`` without)."""
+    rows = len({mark[0] for mark in marks}) if marks else 0
+    if not rows:
+        return (figure.add_subplot(cell) if cell is not None else figure.add_subplot()), None
+    ratios = (1.0, STICK_ROW * rows + 0.03)
+    grid = cell.subgridspec(2, 1, height_ratios=ratios, hspace=0.0) if cell is not None else figure.add_gridspec(
+        2, 1, height_ratios=ratios, hspace=0.0)
+    axes = figure.add_subplot(grid[0])
+    return axes, figure.add_subplot(grid[1], sharex=axes)
+
+
+def _draw_sticks(sticks, marks, order) -> None:
+    """Every reflection of ``marks`` as a stick in its phase's row (``order``: the phases' colours, top row first),
+    its height its intensity (``1`` when the mark gives none)."""
+    colors = list(dict.fromkeys([*order, *(mark[0] for mark in marks)]))
+    colors = [color for color in colors if any(mark[0] == color for mark in marks)]
+    for row, color in enumerate(colors):
+        base = len(colors) - 1 - row
+        mine = [mark for mark in marks if mark[0] == color]
+        x = [float(mark[1]) for mark in mine]
+        height = [0.85 * min(max(float(mark[3]) if len(mark) > 3 else 1.0, 0.04), 1.0) for mark in mine]
+        sticks.vlines(x, base + 0.05, [base + 0.05 + value for value in height], color=color, lw=0.8)
+        if row:
+            sticks.axhline(base + 1.0, color="#b0b0b0", lw=0.4)
+    sticks.set_ylim(0.0, max(len(colors), 1))
+    sticks.set_yticks([])
+
+
+__all__ = ["MatplotlibFigureWriter", "curve_axes", "draw_curves", "draw_error_bars", "wrapped_label"]

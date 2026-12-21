@@ -52,8 +52,13 @@ def test_the_page_saves_i_of_q_with_the_reflections_it_shows(tmp_path: Path, mon
         _done(page)
         state = page.top_plot.figure_state()
         assert state["marks"] and state["mark_names"] == [("cubic", state["marks"][0][0])]
-        shown = [text for _color, _x, text in state["marks"] if text]
+        shown = [mark[2] for mark in state["marks"] if mark[2]]
         assert shown  # the labels the plot shows
+        # The figure labels only the reflections a peak of I(q) was measured at: the ring at 1.1 Å⁻¹ (111).
+        assert [round(mark[1], 2) for mark in state["marks"] if mark[2]] == [1.1]
+        assert all(len(mark) == 4 and 0 < mark[3] <= 1 for mark in state["marks"])  # with its relative intensity
+        on_screen = [text for _color, _x, text in page._curve_reflections.figure_lines() if text]
+        assert len(on_screen) > len(shown)
         target = tmp_path / "out" / "plot.svg"
         target.parent.mkdir()
         monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *_args, **_kw: (str(target), "")))

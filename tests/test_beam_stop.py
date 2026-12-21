@@ -110,6 +110,48 @@ def test_at_grazing_incidence_the_rod_is_masked_above_the_horizon_only() -> None
     assert not painted[~binary_dilation(rod, iterations=5)].any()
 
 
+@pytest.mark.parametrize("offset", [0.0, 500.0, -3.0])  # counts, a pedestal, a dark frame subtracted (float)
+def test_at_grazing_incidence_weak_scattering_between_the_correlation_peaks_is_no_stop(offset) -> None:
+    """The stop holds the direct beam below the horizon; above it the dip of the structure factor between two
+    correlation peaks and the band below the Yoneda band are 4× and more darker than the peaks, yet lit: well above
+    the sample's shadow below the horizon. No stop is offered there, whatever the frame's zero."""
+    geometry = _geometry(incidence=0.5, centre=(250.0, 350.0), distance=2.0)
+    horizon = geometry.horizon_row(250.0)
+    x, y = _grid()
+    above = y < horizon
+    lobes = 30.0 + 900.0 * (np.exp(-0.5 * ((x - 170.0) / 15.0) ** 2) + np.exp(-0.5 * ((x - 330.0) / 15.0) ** 2))
+    band = np.clip((horizon - y) / 30.0, 0.15, 1.0)  # transmission rising to the Yoneda band
+    expected = np.where(above, lobes * band * (1 + ((horizon - y) / 120.0) ** 2) ** -1 + 5.0, 1.5)
+    stop = np.hypot(x - 250.0, y - 350.0) <= 14.0
+    expected = np.where(stop, 0.3, expected)
+    data = np.random.default_rng(9).poisson(expected).astype(float) + offset
+    valid = np.ones(SHAPE, bool)
+    seeds, region = seeds_and_region(geometry, True, SHAPE)
+    assert suggested_threshold(data, valid, seeds, allowed=region) is None
+    # The same frame with a rod stop reaching above the horizon: that rod is still found.
+    rod = (np.abs(x - 250.0) <= 6.0) & (y >= 120.0)
+    with_rod = np.where(rod, np.random.default_rng(10).poisson(0.3, SHAPE) + offset, data)
+    _threshold, found = _found(with_rod, valid, geometry, grazing=True)
+    painted = _painted(found)
+    assert painted[binary_dilation(rod & above, iterations=2) & above].all()
+    assert not painted[~binary_dilation(rod, iterations=5)].any()
+
+
+@pytest.mark.parametrize("leak, offset", [(1.0, 0.0), (3.0, 0.0), (3.0, 500.0), (3.0, -3.0)])
+def test_a_rod_that_lets_a_few_counts_through_over_a_shadow_of_none_is_still_found(leak, offset) -> None:
+    """Below the horizon no count at all; the rod above it lets one to three through: still far darker than the
+    scattering beside it, so it is offered."""
+    geometry = _geometry(incidence=0.5, centre=(250.0, 350.0), distance=2.0)
+    horizon = geometry.horizon_row(250.0)
+    x, y = _grid()
+    above = y < horizon
+    expected = np.where(above, 3e3 / (1 + ((horizon - y) / 40.0) ** 2) / (1 + ((x - 250.0) / 60.0) ** 2) + 10.0, 0.0)
+    rod = (np.abs(x - 250.0) <= 6.0) & (y >= 120.0)
+    data = np.random.default_rng(5).poisson(np.where(rod, leak, expected)).astype(float) + offset
+    _threshold, found = _found(data, np.ones(SHAPE, bool), geometry, grazing=True)
+    assert _painted(found)[binary_dilation(rod & above, iterations=2) & above].all()
+
+
 def test_without_a_dark_area_at_the_beam_it_says_so() -> None:
     data, valid, _shadow = _transmission()
     seeds, _region = seeds_and_region(_geometry(), False, SHAPE)

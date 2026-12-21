@@ -397,6 +397,18 @@ SERIES_MAP_ZH = {
     "The background frame is subtracted with scale 1 from each of these frames of different exposure times.":
         "这些帧的曝光时间不同，背景帧却都以比例 1 扣除。",
     "Scale it by each frame's exposure": "按每帧的曝光时间缩放背景",
+    "The beam monitor {name} of the file headers changes by {spread} % over these frames ({low}–{high}) "
+    "and the intensities are not divided by it: a change of the beam would look like a change of the "
+    "sample.":
+        "文件头中的光束监测值 {name} 在这些帧之间变化了 {spread} %（{low}–{high}），强度却没有除以它："
+        "光束的变化会被看成样品的变化。",
+    "Divide by {name} of the file header": "除以文件头中的 {name}",
+    "The beam monitor {name} of the file headers counts over each exposure, and its rate changes by "
+    "{spread} % over these frames ({low}–{high} per s): the beam changed. Divide the frames by {name} in "
+    "place of the exposure time, not by both.":
+        "文件头中的光束监测值 {name} 是按每次曝光累计的计数，它的速率在这些帧之间变化了 {spread} %（每秒 {low}–{high}）："
+        "光束变了。请用 {name} 代替曝光时间去除各帧，不要两者都除。",
+    "Divide by {name} in place of the exposure time": "用 {name} 代替曝光时间去除",
     # -- events of the run on the map (bindings/series_events.py)
     "Events": "事件",
     "Events File…": "事件文件…",

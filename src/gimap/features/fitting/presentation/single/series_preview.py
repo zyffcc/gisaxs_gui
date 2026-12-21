@@ -38,6 +38,17 @@ DATA_COLOR, MODEL_COLOR, OUTSIDE_COLOR, LEFT_OUT_COLOR = "#2563eb", "#f97316", "
 """As in Single analysis: the points fitted, the model, the points outside the range, those left out."""
 
 
+
+
+def _scale(model, owner: int) -> float:
+    """The scale (Int) of population ``owner``: its intensity at q = 0, every family normalised to P(0) = 1."""
+    try:
+        value = float(model.components[owner].value("Int"))
+    except (IndexError, KeyError, TypeError, ValueError):
+        return -1.0
+    return value if value == value else -1.0
+
+
 class FitSeriesPreviewMixin:
     """Needs the series page: ``paths``, ``fits``, ``_curves``, ``_settings``, ``_stage_settings()``,
     ``single``, ``view_model``, ``frame_list``, ``frame_plot``, ``trend_combo``, ``trend_plot``."""
@@ -221,7 +232,9 @@ class FitSeriesPreviewMixin:
     # -- the trend's choices ----------------------------------------------------------------
 
     def _fill_trend_choices(self, model=None) -> None:
-        """χ²ᵣ and every value of ``model`` (the started model by default); R first when there is one."""
+        """χ²ᵣ and every value of ``model`` (the started model by default); shown first the R of the population with
+        the largest scale (the main particles: a small population that is barely determined is not the trend to
+        read first), else χ²ᵣ."""
         model = self._start_model if model is None else model
         self.trend_combo.blockSignals(True)
         self.trend_combo.clear()
@@ -237,8 +250,9 @@ class FitSeriesPreviewMixin:
             self.trend_combo.addItem(labels[-1], path)
             self.trend_combo.setItemData(self.trend_combo.count() - 1, path_name(model, path, unit=True, full=True),
                                          Qt.ToolTipRole)  # “1·Sphere R (nm)” when the list says “R (nm)”
-        index = next((i for i in range(self.trend_combo.count()) if isinstance(self.trend_combo.itemData(i), tuple)
-                      and self.trend_combo.itemData(i)[1] == "R"), 0)
+        radii = [i for i in range(self.trend_combo.count()) if isinstance(self.trend_combo.itemData(i), tuple)
+                 and self.trend_combo.itemData(i)[1] == "R"]
+        index = max(radii, key=lambda i: _scale(model, self.trend_combo.itemData(i)[0]), default=0)
         self.trend_combo.setCurrentIndex(index)
         self.trend_combo.blockSignals(False)
         self._trend_labels = tuple(labels)

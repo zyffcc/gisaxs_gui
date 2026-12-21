@@ -1173,7 +1173,7 @@ Implementation: `src/gimap/shared/bad_pixels.py`
 - **Pixel shapes.** Test the centre of each pixel, `(j + 0.5, i + 0.5)`. Rectangle edges are included. Polygons use Matplotlib's point-in-path test. For a centre `(cx, cy)`, write `u = x − cx`, `v = y − cy`. A disk has `u² + v² ≤ R²` and an annulus has `r² ≤ u² + v² ≤ R²`. An axis-aligned ellipse with semiaxes `a, b` has `(u/a)² + (v/b)² ≤ 1`. A brush or eraser selects centres within the chosen radius of any segment of the stroke, including the endpoints. A single click gives a disk.
 - **Beam-centred q annulus.** Select `q_min ≤ |q| ≤ q_max`, in Å⁻¹, where `|q| = (4π/λ) sin(2θ/2)`. The laboratory scattering angle 2θ is measured from the direct beam to the ray through the pixel centre. It includes detector tilt and both pixel pitches (section 2). The limits refer to vacuum scattering angles for any film refraction setting.
 - **Value rules.** Write `I` for the finite raw value in the frame in Analyze (section 4.1), before subtracting dark or background frames. During frame summing, `I` is the sum (section 4.3). Above and below select `I > T` and `I < T`. An absolute threshold is in the frame's units. A relative threshold is `T = k × median(I)`, computed over detector-valid pixels remaining after automatic bad-pixel removal and preceding user edits. The saturation rule uses `I ≥ S` with an explicitly supplied saturation level. The negative rule uses `I < 0`.
-- **Beam stop.** Find beam stop traces the shadow as one exclude polygon, a fixed edit replayed unchanged on every frame. On the raw frame `I` of the value rules, with the automatic bad pixels left out, each valid pixel gets the mean `Ī` of the valid pixels of its 3 × 3 neighbourhood, so that a gap does not darken its neighbours. The shadow is the 8-connected set of pixels with `Ī < T` that meets a disk of 20 px about the beam centre. At grazing incidence it is limited to the pixels above the sample horizon (α_f > 0) and seeded also where the plane of incidence meets the horizon and at the specular beam: below the horizon the sample's own shadow is as dark as the stop. The set is dilated four times with the 3 × 3 square and its outer outline, through the centres of the outermost pixels, is simplified to within 1 px: the shadow, any bright spot inside it (the direct beam through a semi-transparent stop), a margin of 2 px for the half-lit edge and 1 px that the mean can lose next to a bright edge. The suggested `T` comes from the pixels within 0.15 of the detector's smaller side of a seed, counted from their darkest level `I₀` (the 0.5th percentile of `Ī`: zero, a pedestal, or below zero after an offset). Otsu's method on `log₁₀(max(Ī − I₀, 0) + f)`, with `f` = 10⁻³ × the median of `Ī − I₀` (its 90th percentile when the median is 0; a stop and its holder can cover less than 5 % of these pixels), splits them into a dark and a lit group (the middle of the range of best splits). Then `T = I₀ + max(2d, s)`, not above the split, with `d` the 99th percentile of `Ī − I₀` over the dark pixels whose whole 3 × 3 window is dark and `s` the smaller of the 1st percentile of the positive `Ī − I₀` and `f/10` (a shadow of exactly zero counts has no spread): just above the shadow, since the holder runs out into a far field weaker than the lit pixels near the beam. No `T` is suggested when the two groups' medians differ by less than a factor of 4 on that axis, or when fewer than 20 dark pixels have a wholly dark 3 × 3 window (scattered dark pixels of the noise, no shadow). A shadow larger than 15 % of the detector is flagged. While the frame has no user mask, the same trace at the
+- **Beam stop.** Find beam stop traces the shadow as one exclude polygon, a fixed edit replayed unchanged on every frame. On the raw frame `I` of the value rules, with the automatic bad pixels left out, each valid pixel gets the mean `Ī` of the valid pixels of its 3 × 3 neighbourhood, so that a gap does not darken its neighbours. The shadow is the 8-connected set of pixels with `Ī < T` that meets a disk of 20 px about the beam centre. At grazing incidence it is limited to the pixels above the sample horizon (α_f > 0) and seeded also where the plane of incidence meets the horizon and at the specular beam: below the horizon the sample's own shadow is as dark as the stop. The set is dilated four times with the 3 × 3 square and its outer outline, through the centres of the outermost pixels, is simplified to within 1 px: the shadow, any bright spot inside it (the direct beam through a semi-transparent stop), a margin of 2 px for the half-lit edge and 1 px that the mean can lose next to a bright edge. The suggested `T` comes from the pixels within 0.15 of the detector's smaller side of a seed, counted from their darkest level `I₀` (the 0.5th percentile of `Ī`: zero, a pedestal, or below zero after an offset). Otsu's method on `log₁₀(max(Ī − I₀, 0) + f)`, with `f` = 10⁻³ × the median of `Ī − I₀` (its 90th percentile when the median is 0; a stop and its holder can cover less than 5 % of these pixels), splits them into a dark and a lit group (the middle of the range of best splits). Then `T = I₀ + max(2d, s)`, not above the split, with `d` the 99th percentile of `Ī − I₀` over the dark pixels whose whole 3 × 3 window is dark and `s` the smaller of the 1st percentile of the positive `Ī − I₀` and `f/10` (a shadow of exactly zero counts has no spread): just above the shadow, since the holder runs out into a far field weaker than the lit pixels near the beam. No `T` is suggested when the two groups' medians differ by less than a factor of 4 on that axis, or when fewer than 20 dark pixels have a wholly dark 3 × 3 window (scattered dark pixels of the noise, no shadow). At grazing incidence none is suggested either when the median `D` of `Ī` over the dark group lies above `S` by more than 5 σ_S and by more than 1/30 of `L − S`, with `S` and σ_S the median and 1.4826 × the median absolute deviation of `Ī` (3 × 3 mean over those pixels) of the valid pixels below the horizon and `L` the lit group's median: behind a stop there is only background, about as dark as the sample's own shadow or far below the scattering beside it, while the weak scattering above the horizon (the band below the Yoneda band, a dip of the structure factor between correlation peaks) lies well above that shadow and is only a few times weaker than the lit pixels. Measured from `S`, a pedestal or an offset cancels. A shadow larger than 15 % of the detector is flagged. While the frame has no user mask, the same trace at the
   suggested `T` runs once per folder, frame size, kind of frame, geometry and corrections; a shadow found that is not larger
   than 15 % of the detector makes the Mask step one to check. It masks nothing by itself.
 - **Morphology.** For an integer radius n in pixels, use the disk of integer offsets satisfying `dx² + dy² ≤ n²`. Dilation masks a centre if any pixel in that disk was masked. Erosion keeps it masked if all pixels in the disk were masked. Pixels outside the frame count as unmasked. Inversion complements the user mask within the detector array. Clearing returns it to zero everywhere.
@@ -3003,7 +3003,9 @@ b(q) = b_lo + (b_hi − b_lo) (q − low) / (high − low)                      
 S is the unit-area Gaussian, Lorentzian or pseudo-Voigt of §7.4 with FWHM w_k; the pseudo-Voigt has one η for all
 peaks of the window. A_k is the integrated intensity of peak k. The halo is a unit-area Gaussian G of FWHM w_h, or a
 measured amorphous curve I_ref interpolated linearly onto the points and scaled by s, not shifted. The fit is weighted
-least squares with the curve's σ as in §7.4; the covariance is scaled by max(1, χ²ᵣ).
+least squares with the curve's σ as in §7.4; the covariance is scaled by max(1, χ²ᵣ). A curve without σ is fitted
+unweighted, and the covariance is scaled by χ²ᵣ, which is then the residual variance; the notes on χ²ᵣ below are not
+given for it.
 
 Each c_k stays between the midpoints to its neighbours' starting positions (two peaks cannot swap) and inside the
 window; w_k lies between half a point step and half the window, and with a Gaussian halo at most 0.6 × the lower
@@ -4939,7 +4941,9 @@ index and need no such approximation, so GIMaP says when it matters:
   as not calibrated above q₊R = 1.2: on simulated DWBA cuts at q₊R 1.2–1.7, the 68 % intervals hold the true radius
   in only 20–24 % of cases. Level 2 adds `qzR_fail:R_n` above 2, where its model error becomes strong: use level 3 or
   a four-term DWBA fit. Level 3 raises `qzR_cov:R_n` above q₊R = 1.7. These sphere thresholds also apply to random
-  cylinders, as a precaution.
+  cylinders, as a precaution. The flag's sentence offers the four-term DWBA only on a bare substrate of known material
+  and asks for the two χ²ᵣ to be compared: its fixed reflection coefficients describe a film or oxide under the
+  particles only when that layer is entered (section 9.17).
 - At levels 2–4, an upright cylinder with fitted q₊R > 2 receives `cyl_sphere:R_n`: its radial profile can fit the
   scattering of spheres of a similar radius, also at level 4 with the known substrate (see the
   [paired benchmark results](../tools/benchmarks/README.md)). The horizontal cut alone leaves the cylinder height
@@ -6096,6 +6100,19 @@ its value over the median, and the map is built again. Columns with no value abo
 like a monitor (`i0`, `ion…`, `mon…`, `flux`, `…curr…`, `ring`, `diode`) are listed first. Frames listed after the
 column was chosen have no value until it is chosen again. The record of every frame gives the value, the median and
 the column; the settings record how the column was matched. Implementation:
+`src/gimap/features/analyze/application/series_monitor.py`.
+
+**A header monitor that changes.** When the frames are divided by no monitor, the map is checked for a monitor of
+the file headers (the names of §4.12) held with a value above zero by at least half of its rows: when its spread
+(max − min) / median over them exceeds 10 %, the note under the map says so, with the name and the range, since a
+change of the beam (a decaying ring current, a refill, a dip) then reads as a change of the sample. Its link divides
+every frame by that header value (Normalisation ▸ Monitor) and builds the map again. Of several such monitors the one
+that changes most is named. A sum of frames gives no header value to this check. A monitor that counts over each
+exposure (the exposures differing by more than 1 %, the values correlated with them above 0.7 and their scatter
+reduced to below 0.75 of itself once divided by the exposure, as for a log column above) is judged by its rate M/t,
+since its counts change with the exposure alone; its note says so, and its link divides by it in place of the
+exposure time (both would divide by the exposure twice), after which the note on different exposure times is not
+given either. Implementation: `header_monitor_spread` and `follows_exposure` in
 `src/gimap/features/analyze/application/series_monitor.py`.
 
 **The column chosen first.** Every column of numbers is offered under the frame axis. The one chosen when the log
@@ -7890,6 +7907,39 @@ q_z = 0) is not said; a population whose values are all held or linked says so. 
 
 Implementation: `src/gimap/features/fitting/application/fit_methods.py`,
 `src/gimap/features/fitting/presentation/single/methods_copy.py`.
+
+**Fit Peaks in a Window.** **Copy Methods Text** in the dialog gives the frame's paragraph above and a second one
+from the record of the last fit (7.14), built in the same way: the window and the curve, the number and shape of the
+profiles (one η for a pseudo-Voigt) on a straight-line background; the halo (a Gaussian and its least FWHM, or a
+measured curve scaled, not shifted) with the background kept non-negative, the definition of Xc and what it is not
+corrected for, and the two sectors when they were fitted; how the sizes were made (7.8): K, the instrumental FWHM
+subtracted in quadrature and whether it was measured on a calibrant, or the footprint and instrument convolved into
+the fit, or neither, in which case the sentence says that the sizes are lower bounds; on a cut along q_y the lateral
+coherence length; the phases the peaks were assigned to with the rule of (7.42) (by |q| alone on a χ sector); and the uncertainties
+(the covariance scaled by max(1, χ²ᵣ), or by the residual variance for a curve without σ; the calibration not
+included). Xc is called a one-dimensional area ratio not corrected for preferred orientation, structure or
+Debye–Waller factors, with the substrate's share of H said when no bare-substrate frame was subtracted; sizes made
+with an instrumental width are called apparent (coherence lengths, microstrain neglected). A footprint the fit did not keep is not said. File
+names (the calibrant's, the amorphous curve's) are not written.
+
+Implementation: `src/gimap/features/analyze/application/window_methods.py`.
+
+**Crystal orientation.** *Copy Methods Text* in **Pole Figure** with *Crystal orientation (from phase)*, and the
+**Methods** section of report.md when the automatic analysis fitted it, add a paragraph from the fit records of the
+phases (§7.11): for each phase, its rings with their q, the window (±max(0.75 FWHM, 2 bins) about the fitted peak,
+or the band chosen on I(q)) and the local background (varying with χ where the sectors differed); the pole density
+N(χ) = I(χ) sin χ in 1° bins with the polarisation correction when it was made and the exit angles used (every one
+above the horizon with film optics, else those above the threshold of §7.7); the film optics (δ, β from the CIF
+at λ, thick-film limit, thickness or fitted depth; χ inside the film) or that they were not available; the model
+(an isotropic part and up to two Gaussian mosaic populations within the width bounds, |h|, |k|, |l| ≤ 2, the
+reflection weights: |F|² from the CIF, equal per reflection without atom sites, or fitted per family); the BIC
+selection (χ² from the statistical errors) and the criteria for *determined* (χ²ᵣ with the floor of (7.48a), the total
+share of each axis above 3σ, the split of two widths about one axis only when each share is); the Hermans factor of
+the crystals (0 random, 1 perfect) and of each ring over its measured bins (−0.5 to 1); and the
+uncertainties (the covariance scaled by max(1, χ²ᵣ), the background and windows taken as exact). Phases whose fit
+did not run are not named. The paragraph gives the method, not the results.
+
+Implementation: `src/gimap/shared/orientation_methods.py`.
 
 ### 14.13 Checks against independent references
 

@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -149,7 +150,15 @@ def test_rank_phases_in_the_phases_window_adds_the_best_phase_then_ranks_what_it
         assert "6 peaks of I(q)" in dialog.ranking_status.text()
         assert table.item(0, 3).text().startswith("≈ ") and "(p" in table.item(0, 3).text()
         assert "p = <" not in table.item(0, 3).text()
+        assert "among its 20 most prominent maxima" in dialog.ranking_status.text()
+        said = dialog.ranking_peaks_label
+        assert said.text() == "Select phases in the table to see which peaks of I(q) they explain."
         table.selectRow(0)
+        explained = said.text().splitlines()
+        assert explained[0].startswith("MAPbI3 (tetragonal) explains q = ") and explained[0].count(",") == 3
+        assert explained[1].startswith("Not explained by the selected phases: q = ") and explained[1].count(",") == 1
+        record = json.loads(json.dumps(phase_ranking.ranking_record(dialog._frame, dialog._results)))
+        assert len(record["phases"][0]["explained_q"]) == 4
         dialog.add_ranked_button.click()
         assert [spec.name for spec in page.indexing.phases] == ["MAPbI3 (tetragonal)"]
         dialog.add_ranked_button.click()  # a second click adds nothing
@@ -241,3 +250,9 @@ def test_a_minor_phase_that_is_chance_among_all_peaks_says_what_it_explains_of_t
     first = SimpleNamespace(score=score(1e-5, (0, 1, 2)), given_score=None, given="", given_peaks=0)
     assert _given_notes(first) == []
 
+
+
+def test_rank_fits_more_peaks_than_the_results_table_by_default_as_its_status_and_the_manual_say() -> None:
+    from src.gimap.features.assistant.application.giwaxs_decisions import MAX_PEAKS
+
+    assert phase_ranking.RANK_PEAKS == 20 and MAX_PEAKS == 12  # the numbers the User Manual gives (section 7)

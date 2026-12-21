@@ -184,6 +184,8 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             guided.invalidated.connect(page.forget_results)
             guided.outcomeTranslated.connect(lambda state, text: page.set_step_state("results", state, text))
             guided.keep_angle.clicked.connect(page.incidence_lock_check.setChecked)
+            page.incidence_lock_check.toggled.connect(guided.show_angle_kept)  # (and back: one choice, two boxes)
+            guided.angle_kept = page.incidence_lock_check.isChecked
             review = guided.angle_review  # Review αi: the comparison under the bar, one click for either angle
             review.use_frame.clicked.connect(page.use_frame_incidence)
             review.keep_nominal.clicked.connect(lambda: page.incidence_lock_check.setChecked(True))

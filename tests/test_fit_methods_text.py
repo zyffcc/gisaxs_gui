@@ -138,6 +138,18 @@ def test_two_populations_a_value_at_its_end_and_a_loose_value_begin_with_not_det
     assert "differential evolution" in results[0]
 
 
+def test_a_distance_at_a_bound_is_said_at_the_end_the_fit_notes_name_on_a_log_scale() -> None:
+    from src.gimap.features.fitting.domain.fit_edges import bound_side
+
+    model = FitModel((new_component("sphere", radius=4.0),))
+    model = model.with_parameter((0, "D"), lower=0.36, upper=21606.0).with_values({(0, "D"): 157.7})
+    data = _data(model, np.linspace(0.05, 2.0, 50))
+    errors = {(0, "R"): 0.2, (0, "Int"): 1.0, (0, "D"): 250.0, (0, "sigma_R"): 0.01, (0, "sigma_nn"): 0.01}
+    text = fit_methods_text(model, data, _result(model, errors, at_bounds=[(0, "D")]))
+    assert bound_side(model.get((0, "D"))) == "upper"  # (the note: "… is still at the upper edge of its range")
+    assert "D not determined (at the upper end of its range, 158 nm)" in text
+
+
 @pytest.fixture
 def fitted(tmp_path):
     from tests.test_fit_page import _curve_file, _page, _wait

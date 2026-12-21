@@ -15,7 +15,7 @@ from src.gimap.app.presentation.i18n import language_changed, tr, trf
 
 from ..application.export_record import export_stem
 from ..application.phase_ranking import (
-    ALL_EXPLAINED, NO_PEAKS, TRUNCATED, candidate_sources, frame_peaks, rank_phases, ranking_record,
+    ALL_EXPLAINED, NO_PEAKS, RANK_PEAKS, TRUNCATED, candidate_sources, frame_peaks, rank_phases, ranking_record,
 )
 from ..domain.crystal.phase_library import is_library_source, library_phase
 from .views.phase_ranking_view import PhaseRankingView
@@ -25,7 +25,8 @@ NO_SOURCES = "Choose a folder of CIF files, or include the common phases."
 LISTING = "Looking for CIF files in the folder …"
 RANKING = "Ranking: {done} of {total} phases read …"
 STOPPED = "Stopped."
-RANKED = "{n} phases ranked against {k} peaks of I(q), {low}–{high} Å⁻¹."
+RANKED = ("{n} phases ranked against {k} peaks of I(q), {low}–{high} Å⁻¹: those fitted among its {cap} most prominent "
+          "maxima, more than the peak table of Results fits by default.")
 RANKED_REST = ("{n} phases ranked against the {k} of {found} peaks of I(q) ({low}–{high} Å⁻¹) that {phases} leave "
                "unexplained.")
 EXPLAINS = "{n} of {total} ({share} of the area)"
@@ -48,6 +49,11 @@ ADDED_ALREADY = "Added {names} to the phases. Already in the phases: {already}."
 SAVED = "Saved {name} and its record."
 SHOWN_MISSING = 4
 """Strong rings named in the cell; all of them in its tooltip."""
+PEAKS_SELECT = "Select phases in the table to see which peaks of I(q) they explain."
+PEAKS_EXPLAINED = "{name} explains q = {qs} Å⁻¹"
+PEAKS_NONE = "{name} explains none of the peaks"
+PEAKS_LEFT = "Not explained by the selected phases: q = {qs} Å⁻¹"
+PEAKS_ALL = "The selected phases explain every peak ranked against."
 
 
 def _probability(p: float) -> str:
@@ -208,7 +214,7 @@ class PhaseRankingDialog(QDialog, PhaseRankingView):
             self._set_status(ALL_EXPLAINED if frame.found else NO_PEAKS)
         else:
             low, high = (f"{value:.3g}" for value in frame.q_range)
-            values = {"n": len(self._results), "k": len(frame.peaks), "low": low, "high": high}
+            values = {"n": len(self._results), "k": len(frame.peaks), "low": low, "high": high, "cap": RANK_PEAKS}
             template = RANKED
             if frame.listed:
                 template = RANKED_REST
@@ -264,7 +270,37 @@ class PhaseRankingDialog(QDialog, PhaseRankingView):
         return [row for row in rows if row < len(self._results) and self._results[row].score is not None]
 
     def _selection_changed(self) -> None:
-        self.add_ranked_button.setEnabled(bool(self._selected_rows()))
+        rows = self._selected_rows()
+        self.add_ranked_button.setEnabled(bool(rows))
+        self._show_explained(rows)
+
+    def _show_explained(self, rows: list[int]) -> None:
+        """The peaks each selected phase explains, and those none of them does: the peak a candidate leaves is the
+        one to look for in the next."""
+        peaks = self._frame.peaks if self._frame is not None else ()
+        label = self.ranking_peaks_label
+        if not peaks or not self._results:
+            label.clear()
+            label.hide()
+            return
+        label.show()
+        if not rows:
+            label.setText(tr(PEAKS_SELECT))
+            return
+
+        def listed(indices) -> str:
+            return ", ".join(f"{peaks[i].q:.3f}" for i in sorted(indices))
+
+        lines, explained = [], set()
+        for row in rows:
+            entry = self._results[row]
+            found = {i for i in entry.score.explained if i < len(peaks)}
+            explained |= found
+            lines.append(trf(PEAKS_EXPLAINED, name=entry.name, qs=listed(found)) if found
+                         else trf(PEAKS_NONE, name=entry.name))
+        left = set(range(len(peaks))) - explained
+        lines.append(trf(PEAKS_LEFT, qs=listed(left)) if left else tr(PEAKS_ALL))
+        label.setText("\n".join(lines))
 
     def _add_selected(self) -> None:
         added, already, index = [], [], None

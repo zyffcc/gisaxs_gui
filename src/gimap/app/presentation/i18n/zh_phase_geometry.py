@@ -3,8 +3,11 @@
 PHASE_GEOMETRY_ZH = {
     "Expanded sites per cell: {sites}. CIF sum formula: {formula}. Z = {z}.":
         "每晶胞展开的原子：{sites}。CIF 总化学式：{formula}。Z = {z}。",
-    "Expanded sites differ from the CIF sum formula × Z. Check the site model before using its reflection intensities.":
-        "展开后的原子数与 CIF 总化学式乘以 Z 不符。使用计算反射强度前，请核查原子占位模型。",
+    "Expanded sites differ from the CIF sum formula × Z. Reflection positions and peak assignments do not depend on "
+    "it; the computed intensities (strong rings in Rank Phases, orientation weights) may be off. Check the occupancies "
+    "and the sites on special positions in the CIF, or use another CIF of the phase.":
+        "展开后的原子数与 CIF 总化学式乘以 Z 不符。衍射位置和峰的指认与此无关；计算的强度（相排序中的强环、取向权重）可能不准。"
+        "请核查 CIF 中的占位率和位于特殊位置的原子，或换用该物相的另一个 CIF。",
     "Expanded site ratios differ from the CIF sum formula. Z was not given.":
         "展开后的原子数之比与 CIF 总化学式不符。文件未给出 Z。",
     "No hydrogen sites, as usual in an X-ray structure: hydrogen is left out of the comparison and of the intensities.":

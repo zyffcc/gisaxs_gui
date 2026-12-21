@@ -18,6 +18,7 @@ Nothing is written next to the data.
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
@@ -96,6 +97,11 @@ REPLACES_COMMAND_BAR = {
 }
 """Why αi is what it is when Analyze already has one set by hand (or by ``set_incidence_angle``): Analyze uses a
 value set there instead of the instrument profile's, so the run takes it, or sets the value it was given there."""
+
+
+ONE_FRAME_FILES = ("{n} files of one frame each are listed, and the run analyses the frame shown; for the final state "
+                   "of a series, sum its last files first (Data ▸ Sum last files…) and run again")
+"""Why a run over a list of one-frame files answers for one of them (a file with many frames: ``default_sum``)."""
 
 
 def default_sum(total: int) -> int:
@@ -506,6 +512,10 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         status = self.catalog.results.status or {}
         total = int(status.get("frames") or 1)
         if total <= 1:
+            listed = int(status.get("files_listed") or 1)
+            if listed > 1:  # one-frame files: a series to the eye, analysed one at a time
+                self._decide("frames", f"the frame shown, {Path(str(status.get('path') or '')).name}",
+                             ONE_FRAME_FILES.format(n=listed))
             return
         frame = -1 if self.options.frame is None else int(self.options.frame)
         count = self.options.sum_frames or default_sum(total)

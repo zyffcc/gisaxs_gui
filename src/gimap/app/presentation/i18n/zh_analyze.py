@@ -300,6 +300,7 @@ ANALYZE_ZH = {
     "Orientation of the ring at q = {q}": "q = {q} 处环的取向",
     "Crystallite size (Scherrer) at q = {q}": "q = {q} 处的晶粒尺寸（Scherrer）",
     "not needed": "不需要",
+    "one frame, the one shown": "一帧，即显示的这一帧",
     "It finished the last step before it could stop.": "在停止之前已完成最后一步。",
     # Batch Export: groups, formats, fitting
     'Data (numbers)': '数据（数值）',

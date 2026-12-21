@@ -119,6 +119,10 @@ class SeriesLogMixin:
             for name in log.names():
                 combo.addItem(name, f"{LOG_PREFIX}{name}")
             combo.setCurrentIndex(combo.findData(f"{LOG_PREFIX}{unit}"))
+            clock = combo.findData("time")  # the frames' own clock: not beside “time (s)” unless the map has one
+            series = getattr(self, "_series_map", None)
+            if clock >= 0:
+                combo.view().setRowHidden(clock, series is None or getattr(series, "times", None) is None)
         self.series_log_clear_button.show()
         self.series_log_offset_row.hide()  # (frame numbers: no clock to offset)
         self._series_axis_chosen()

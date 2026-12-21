@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 from src.gimap.shared.methods_text import methods_text
+from src.gimap.shared.orientation_methods import orientation_methods_text
 from src.gimap.shared.numbers import applied_angle, format_number, size_text as bound_size
 from src.gimap.shared.orientation_notes import (
     coverage_warning, crystallinity_text, measured_f_text, one_direction_text, orientation_notes, two_directions_found,
@@ -319,7 +320,8 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
         lines += [section("Record", language), "", *record_lines(report), ""]
     methods = methods_text(report.get("analysis_record") or {}) if report.get("ok") else ""
     if methods:  # a paragraph for a paper's Methods, from the frame's record (``shared/methods_text``)
-        lines += [section("Methods", language), "", methods, ""]
+        orientation = orientation_methods_text(report.get("crystal_orientation") or [])
+        lines += [section("Methods", language), "", methods, "", *([orientation, ""] if orientation else [])]
     if frames.get("total") and frames["total"] > 1:
         lines += [
             section("Frames", language), "",

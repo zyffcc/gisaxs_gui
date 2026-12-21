@@ -55,8 +55,9 @@ SENTENCES = {
     "qzR": "{name}: q_z·R is above 1.7 at the cut's q_z, where the form factor at q_z = 0 (the default effective "
            "interface) biases the radius, usually too small; give both angles of the cut (αi, αf) so that spheres are "
            "fitted with the exit-reflected path (random cylinders stay at q_z = 0)",
-    "qzR_cov": "{name}: at this q_z·R its 68 % interval is probably too narrow (DWBA data): read it as approximate, "
-               "or set the substrate in Model so that Predict uses the four-term DWBA",
+    "qzR_cov": "{name}: at this q_z·R its 68 % interval is probably too narrow (DWBA data): read it as approximate. "
+               "On a bare substrate of known material, setting it in Model lets Predict use the four-term DWBA; "
+               "compare the two χ²ᵣ, since a film or oxide under the particles that it leaves out makes that fit worse",
     "qzR_fail": "{name}: the second level does not describe this q_z·R; use the third level or the four-term DWBA",
     "cyl_sphere": "{name}: may stand for a sphere of this radius at high q_z·R",
     "absent": "population {name} has Scale 0: this solution does not use it",

@@ -125,7 +125,7 @@ def test_change_along_the_series_has_a_short_title_and_its_share_in_the_y_label(
     page._show_stages()
     share = 100.0 * float(stages.explained[0])
     assert plot.title_label.text() == CHANGE_TITLE == "Change along the series"
-    assert plot.plot.getAxis("left").labelText == f"Change ({share:.0f} %)"
+    assert plot.plot.getAxis("left").labelText == f"Change (main component, {share:.0f} %)"
     sentence = f"Main component: {share:.0f} % of the change"
     assert plot.title_label.toolTip() == sentence
     index = page.series_trace_combo.findData("change")

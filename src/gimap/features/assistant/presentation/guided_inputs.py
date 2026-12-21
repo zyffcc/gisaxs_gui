@@ -229,6 +229,7 @@ class GuidedInputsMixin:
         labels.addWidget(self._angle_hint_size)
         layout.addLayout(labels, 1)
         self.keep_angle = QCheckBox(self.inputs)
+        self.angle_kept = None  # () -> bool: the page's Keep entered αi as it is now (set by the main window)
         layout.addWidget(self.keep_angle)
         self.choose_file = QPushButton(self.inputs)
         self.choose_file.clicked.connect(self._choose_file)
@@ -251,6 +252,12 @@ class GuidedInputsMixin:
         if shown:
             self._refresh_angle_review()
         self.angle_review.setVisible(bool(shown))
+
+    def show_angle_kept(self, kept: bool) -> None:
+        """The box follows Keep entered αi of the Geometry step when that is ticked or unticked there."""
+        self.keep_angle.setChecked(bool(kept))
+        if kept:
+            self.keep_angle.setEnabled(True)
 
     def _refresh_angle_review(self):
         status = self._status()
@@ -391,11 +398,12 @@ class GuidedInputsMixin:
         if self.edit_angle.isChecked():
             self._refresh_angle_review()
         self.keep_angle.setVisible(not transmission)
-        self.keep_angle.setChecked(bool(status.get("incidence_locked")))
+        kept = self.angle_kept() if self.angle_kept is not None else status.get("incidence_locked")
+        self.keep_angle.setChecked(bool(kept))  # (as the Geometry step has it now, not as the last run had it)
         self.keep_angle.setEnabled(self.keep_angle.isChecked() or _angle_source(status, notes, answer)[0] is not None)
         if transmission:
             angle = tr("Transmission · Radial q does not require αi")
-        elif status.get("incidence_locked") and not self.report:
+        elif kept and not self.report:
             angle += "\n" + tr("Keep entered αi")
             if before_run:
                 unlocked = dict(status, incidence_locked=False)

@@ -53,7 +53,9 @@ class Note:
         return dict(template=self.template, values=dict(self.values), text=self.text)
 
 
-def _side(parameter) -> str:
+def bound_side(parameter) -> str:
+    """The end of its range a value at a bound is at, ``"lower"`` or ``"upper"``: the nearer one, on a log scale for
+    a positive range (sizes and distances span decades)."""
     low, high = parameter.lower, parameter.upper
     if not math.isfinite(high):
         return "lower"
@@ -69,7 +71,7 @@ def answer(model: FitModel, path: tuple) -> Optional[tuple[FitModel, dict]]:
     parameter = model.get(path)
     if key in LEFT_ALONE or key in SPREADS or not parameter.free:
         return None
-    side = _side(parameter)
+    side = bound_side(parameter)
     if side == "upper":
         if not math.isfinite(parameter.upper):
             return None
@@ -109,7 +111,7 @@ def settle(fit: Callable[[FitModel], object], result, *, limit: int = 3,
         if cancelled():
             return stopped_result(result), actions
         parameter = result.model.get(path)
-        side = _side(parameter)
+        side = bound_side(parameter)
         kept = None
         for step in range(1, STEP_COUNT + 1):
             if cancelled():
@@ -177,10 +179,10 @@ def resolve(fit: Callable[[FitModel], object], result, *, rounds: int = ROUNDS,
         if path[1] in LEFT_ALONE or not result.model.get(path).free:
             continue
         parameter = result.model.get(path)
-        remaining.append(Note(REMAINING, dict(path=list(path), name=f"{path[0]}:{path[1]}", side=_side(parameter),
+        remaining.append(Note(REMAINING, dict(path=list(path), name=f"{path[0]}:{path[1]}", side=bound_side(parameter),
                                               value=f"{parameter.value:.4g}")))
     return result, actions, remaining
 
 
-__all__ = ["ACCEPT", "BOUNDED", "KEPT", "Note", "REMAINING", "ROUNDS", "SPREADS", "WIDENED", "answer", "resolve", "settle",
-           "unused"]
+__all__ = ["ACCEPT", "BOUNDED", "KEPT", "Note", "REMAINING", "ROUNDS", "SPREADS", "WIDENED", "answer", "bound_side",
+           "resolve", "settle", "unused"]

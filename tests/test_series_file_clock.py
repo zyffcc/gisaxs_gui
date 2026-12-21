@@ -122,6 +122,12 @@ def test_time_chosen_for_frames_without_a_clock_says_why_the_axis_shows_frames(t
         page._reset_sample_choices()
         assert page._series_time_step is None and combo.findData("log:time (s)") < 0
         assert not page.use_series_time_step(float("inf"))
+        # Time Step before any map, and the map gone again (Clear): never “Time (s)” beside “time (s)”.
+        page._reset_series()
+        assert page.use_series_time_step(150.0) and page._series_map is None
+        assert combo.view().isRowHidden(combo.findData("time"))
+        page._reset_series()
+        assert combo.findData("log:time (s)") >= 0 and combo.view().isRowHidden(combo.findData("time"))
     finally:
         _close(page)
 

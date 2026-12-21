@@ -69,6 +69,11 @@ def _failure_text(message: str) -> str:
     return tr(message)
 
 
+END_ODD = ("frame {frames} differs most from its neighbours at an end of the series and is kept: an end is "
+           "compared on one side only, and the first frames of a fast change differ most")
+"""An odd frame first or last among the curves compared: said, not left out (``_at_end``)."""
+
+
 class FitSeriesStagesMixin:
     """Needs the series page: ``paths``, ``_listed()``, ``single``, ``view_model``, ``tasks``, the widgets."""
 
@@ -227,7 +232,7 @@ class FitSeriesStagesMixin:
         self._series_stages, self._stages_failure = stages, failure or None
         self._stage_rows = {index: row for row, index in enumerate(listed)} if stages is not None else {}
         self._show_stages_text(listed)
-        self.skip_odd_check.setVisible(stages is not None and bool(stages.odd))
+        self.skip_odd_check.setVisible(stages is not None and any(not self._at_end(f.row) for f in stages.odd))
         self._frames_changed()
         if self.fits:
             self._draw_trend()  # in the colours of the stages (a run that started before they were found)
@@ -249,12 +254,17 @@ class FitSeriesStagesMixin:
             ranges = ", ".join(f"{listed[first] + 1}–{listed[last] + 1}" for first, last in stages.ranges())
             text = (tr("{count} stages: frames {ranges}").format(count=stages.count, ranges=ranges) if stages.count > 1
                     else one_shape_stage(stages))
-            if stages.odd:
-                text += " · " + tr("odd frames: {frames}").format(frames=", ".join(str(listed[f.row] + 1) for f in stages.odd))
+            inner = [f for f in stages.odd if not self._at_end(f.row)]
+            ends = [f for f in stages.odd if self._at_end(f.row)]
+            if inner:
+                frames = ", ".join(str(listed[f.row] + 1) for f in inner)
+                text += " · " + tr("odd frames: {frames}").format(frames=frames)
+            if ends:
+                text += " · " + trf(END_ODD, frames=", ".join(str(listed[f.row] + 1) for f in ends))
             steady = steady_detail(stages, lambda row: str(listed[row] + 1))
             self.stages_label.setToolTip("\n".join([change_text(change) for change in stages.stage_changes()]
                                                    + ([steady] if steady else [])))
-            self.skip_odd_check.setText(tr("Leave out the odd frames ({count})").format(count=len(stages.odd)))
+            self.skip_odd_check.setText(tr("Leave out the odd frames ({count})").format(count=len(inner)))
         if self._skipped:
             text += " · " + trf("cannot be used: frames {frames}", frames=", ".join(str(index + 1) for index in sorted(self._skipped)))
         self._stages_wait = ""
@@ -307,6 +317,11 @@ class FitSeriesStagesMixin:
         row = self._stage_rows.get(index)
         return row is not None and self._series_stages is not None and row in self._series_stages.odd_rows
 
+    def _at_end(self, row: int) -> bool:
+        """The first or last curve compared: the search sees only one side of it, and the first frames of a fast
+        change differ most from the rest (``shared.series_stages.comparable``), so it is said but kept."""
+        return row in (0, len(self._stage_rows) - 1)
+
     def _frame_text(self, index: int) -> str:
         """A frame's line in the list: its state and file, and “· odd” for an odd frame."""
         text = self._item_text(index)
@@ -344,7 +359,7 @@ class FitSeriesStagesMixin:
     def _without_odd(self, listed: list) -> list:
         if not self.skip_odd_check.isChecked() or self._series_stages is None:
             return listed
-        kept = [index for index in listed if not self.is_odd_frame(index)]
+        kept = [index for index in listed if not self.is_odd_frame(index) or self._at_end(self._stage_rows[index])]
         if len(kept) < len(listed):
             left_out = len(listed) - len(kept)
             self._log(trf("1 odd frame left out." if left_out == 1 else "{n} odd frames left out.", n=left_out))

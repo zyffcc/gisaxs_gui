@@ -247,3 +247,15 @@ def test_the_top_of_a_tall_halo_is_reported_and_left_to_the_halo_when_the_fit_ha
     assert with_halo.broad == plain.broad and plain.broad[0] not in with_halo.seeds
     assert min(abs(seed - 1.4) for seed in with_halo.seeds) < 0.005
     assert find_seeds(curve, (0.5, 2.0), halo=True) == with_halo.seeds
+
+
+def test_a_curve_without_sigma_is_fitted_unweighted_with_errors_from_the_residual_variance() -> None:
+    """With unit weights χ²ᵣ is the residual variance in intensity units: scaling the covariance by max(1, χ²ᵣ) left
+    the errors of a curve of small numbers (variance below 1) far too small."""
+    q = np.linspace(1.0, 2.0, 200)
+    clean = 0.05 + 0.4 * np.exp(-4 * np.log(2) * ((q - 1.5) / 0.05) ** 2)
+    noisy = clean + np.random.default_rng(4).normal(0, 0.01, q.size)  # variance 1e-4: χ²ᵣ ≈ 1e-4 with σ = 1
+    fit = fit_window(q, noisy, None, (1.0, 2.0), (1.5,))
+    weighted = fit_window(q, noisy, np.full(q.size, 0.01), (1.0, 2.0), (1.5,))
+    assert not fit.weighted and weighted.weighted and fit.chi2_red < 1e-3
+    assert fit.peaks[0].center_err == pytest.approx(weighted.peaks[0].center_err, rel=0.1)

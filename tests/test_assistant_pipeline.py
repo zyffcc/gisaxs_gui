@@ -92,6 +92,19 @@ def test_the_pipeline_finds_a_calibration_and_says_why_it_did_everything(tmp_pat
     ]
 
 
+def test_a_list_of_one_frame_files_is_said_to_be_answered_for_the_frame_shown(tmp_path: Path) -> None:
+    """Twelve TIFFs of a growth run: nothing is summed, and Decisions says which frame the run answers for and how to
+    analyse the final state instead."""
+    catalog, workbench, _calibrator = setup(tmp_path, frames=1)
+    original = workbench.status
+    workbench.status = lambda: {**original(), "files_listed": 12}
+    report = StandardPipeline(catalog, PipelineOptions(energy_kev=12.4)).run()
+    assert report["ok"] and not any(call[0] == "set_frame" for call in workbench.calls)
+    made = decision(report, "frames")
+    assert made["decision"] == "the frame shown, film_00001_m01.nxs"
+    assert made["why"].startswith("12 files of one frame each are listed") and "Sum last files" in made["why"]
+
+
 @pytest.mark.parametrize("frames, first, count", [
     (403, 394, 10), (50, 41, 10), (49, 41, 9), (10, 9, 2), (9, 9, 1), (4, 4, 1), (2, 2, 1),
 ])

@@ -307,6 +307,7 @@ class BatchModelMixin:
             display=run.display, number=number, series_spool=self.series_spool if run.live_key else None,
             window_curve=run.window_setup.curve if run.window_setup is not None and run.choices.fit == FIT_WINDOW else "",
             orientation=run.orientation_setup if run.choices.fit == FIT_ORIENTATION else None,
+            time_step_s=run.time_step_s,
         )
 
     def watch_frame_job(self, request: AnalysisRequest, key: str) -> FrameJob:

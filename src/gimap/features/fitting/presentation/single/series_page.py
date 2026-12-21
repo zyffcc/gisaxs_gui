@@ -59,6 +59,9 @@ from .session import model_label
 PREFERENCES_KEY = "fitting_series_page"
 NOT_SET_UP = "Model not set up yet: fit one frame in Single analysis"
 NOT_SET_UP_NOTE = "Start would fit this starting guess to every frame."
+ELSEWHERE = "{model} · set up on {name}, not a curve of this series"
+ELSEWHERE_NOTE = ("Start would fit the model of another curve, with its fitting range, to every frame. Open a frame of "
+                  "this series in Single analysis and check the model there (Predict parameters), or Start to keep it.")
 """Under the Start step's model while it is the starting guess (the rail says that nothing was set up)."""
 END_SENTENCES = {
     (False, False): "Series done: {count} frames fitted, {failed} failed.",
@@ -187,11 +190,14 @@ class FitSeriesPage(FitSeriesProjectMixin, FitSeriesImportsMixin, FitSeriesLoadi
         if self._smooth_active():
             start = tr("HMM")
         untouched = bool(model.components) and not session.edited  # the starting guess: nobody set it up
-        self.step_rail.set_state("start", "ok" if model.components and not untouched else "warn",
+        elsewhere = self.model_elsewhere() if model.components and not untouched else ""
+        self.step_rail.set_state("start", "ok" if model.components and not untouched and not elsewhere else "warn",
                                  tr("No model: set one in Single analysis") if not model.components else
-                                 tr(NOT_SET_UP) if untouched else f"{model_label(model)} · {start}")
-        self.setup_note.setText(tr(NOT_SET_UP_NOTE) if untouched else "")
-        self.setup_note.setVisible(untouched)
+                                 tr(NOT_SET_UP) if untouched else
+                                 trf(ELSEWHERE, model=model_label(model), name=elsewhere) if elsewhere else
+                                 f"{model_label(model)} · {start}")
+        self.setup_note.setText(tr(NOT_SET_UP_NOTE) if untouched else tr(ELSEWHERE_NOTE) if elsewhere else "")
+        self.setup_note.setVisible(untouched or bool(elsewhere))
         self._show_set_up()  # (what Start does: its tooltip; how to read the table of every frame: the table's)
         self._refresh_results(listed)
         self.start_button.setVisible(not self.running and not self._listing_busy)
@@ -214,6 +220,20 @@ class FitSeriesPage(FitSeriesProjectMixin, FitSeriesImportsMixin, FitSeriesLoadi
             return None
         listed = self._listed()
         return self._selected if self._selected in listed else (listed[0] if listed else None)
+
+    def model_elsewhere(self) -> str:
+        """The file name of the curve the model of Single analysis was set up on, when that is no curve of this
+        series (another sample or run, whose model and fitting range Start would carry over): "" when it is one of
+        them (by file name: Send Curve and Send Series name a frame's curve alike), or with nothing listed."""
+        single, session = self.single, self.single.session
+        curve = session.curve
+        if curve is None or not self.paths:
+            return ""
+        carried = (curve is getattr(single, "_carry_curve", None) and not session.result_is_current()
+                   and session.model is getattr(single, "_initial_model", None))
+        origin = str(getattr(single, "_carry_source", "") or "") if carried else str(curve.path or curve.name or "")
+        origin = Path(origin).name
+        return "" if not origin or origin in {Path(str(path)).name for path in self.paths} else origin
 
     def _show_set_up(self) -> None:
         """The Start step's button: to Single analysis — with the selected frame while it holds no curve."""

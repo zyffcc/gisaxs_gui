@@ -63,6 +63,8 @@ ANALYZE_RUNTIME_ZH = {
     "Check input {n} in the sum": "请检查求和时的第 {n} 个输入",
     "Also sets the group size for Series, Batch Export and watching.": "序列、批量导出和监视也将按这个数量分组。",
     "Sum last files…": "将最后几张图求和…",
+    "αi = {angle}° is cleared with the data: the next frames take αi from their header or profile, or enter it again.":
+        "αi = {angle}° 随数据一起清除：之后的帧从文件头或仪器配置取 αi，或重新输入。",
     "Sum last files": "将最后几张图求和",
     "Choose how many single-frame files to add from the end of the list": "从列表末尾选取若干单帧文件求和",
     "Number of files, ending with the last one listed. Repeat for new arrivals.":

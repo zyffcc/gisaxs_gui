@@ -155,6 +155,8 @@ PEAK_WINDOW_ZH = {
         "理想晶体在本装置中给出的半高宽（由 LaB₆ 等标准样测得），按平方差扣除",
     # what it says
     "No peaks yet: Find Peaks, or click the plot.": "还没有峰：点击“找峰”，或在图上点击。",
+    "A paragraph for a paper's Methods: how the curve was made and how its peaks were fitted, in the program's "
+    "language": "供论文方法部分使用的段落：曲线是怎样得到的，峰是怎样拟合的；使用程序当前的语言",
     "Find Peaks found no peak above the background of this window. A peak needs background on both sides: "
     "widen the window, or click the plot at the peak.":
         "“找峰”在这个窗口里没有找到高于背景的峰。峰的两侧都需要有背景：请加宽窗口，或在图上点击峰的位置。",

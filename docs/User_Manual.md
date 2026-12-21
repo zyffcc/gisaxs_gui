@@ -1631,7 +1631,8 @@ or from a NeXus stack:
   critical angle entered for the Yoneda band, the background frame (a bare substrate or an empty cell belongs to one
   sample, αi and distance) and the sample's transmission T and thickness (**Normalisation**; a thickness that a
   standard calibration needs stays, and a notice says so), and turns the intensity corrections off. The geometry, the
-  mask, the dark frame, the flat field, the exposure and monitor settings and the absolute-scale factor stay.
+  mask, the dark frame, the flat field, the exposure and monitor settings and the absolute-scale factor stay. A
+  notice names what stayed and the αi that was cleared.
 - **Data ▸ Sum 12 frames into one** (the number is the size of your selection of consecutive frames
   from one multi-frame source, up to 10,000) sums the selection from its first frame. **Data ▸ Sum last
   files…** sums the last few single-frame files of the list (consecutive, in one folder, with the same
@@ -1825,7 +1826,7 @@ Choose a tool under **User mask**. **Exclude pixels** adds the selected area to 
 
 | To select | What to do |
 |---|---|
-| The beam stop and its holder | Choose **Find beam stop** (the first tool) and press **Preview mask**. GIMaP traces the dark area at the beam centre with a 2 px margin and shows it in red (in GISAXS and GIWAXS only above the sample horizon); **Darker than** shows the threshold it used, in the frame's units. Check the red area and press **Apply mask edit**: the stop becomes one polygon in the list, the same pixels in every frame. If the area is too large (the status line says so above 15 % of the detector) or too small, change **Darker than** and preview again; empty the field (it then reads **Suggested**) to find the threshold anew. A holder that crosses a module gap or fades into a weak far field ends there: add the rest with **Polygon**. Run Automatic Analysis of a SAXS frame does this step by itself when the mask is empty (section 5.5). While no user mask is set, GIMaP looks for this dark area by itself, once per folder and detector set-up: when it finds one, the Mask step reads *Beam stop not masked?* instead of ✓, and a line in the step offers **Preview beam stop**, which does the same as Find beam stop; nothing is masked until you press **Apply mask edit**. The record and the Methods paragraph name the polygon as the beam stop's traced shadow, not as a mask you drew. |
+| The beam stop and its holder | Choose **Find beam stop** (the first tool) and press **Preview mask**. GIMaP traces the dark area at the beam centre with a 2 px margin and shows it in red (in GISAXS and GIWAXS only above the sample horizon, and only an area about as dark as the sample's shadow below it: weak scattering is not taken for a stop); **Darker than** shows the threshold it used, in the frame's units. Check the red area and press **Apply mask edit**: the stop becomes one polygon in the list, the same pixels in every frame. If the area is too large (the status line says so above 15 % of the detector) or too small, change **Darker than** and preview again; empty the field (it then reads **Suggested**) to find the threshold anew. A holder that crosses a module gap or fades into a weak far field ends there: add the rest with **Polygon**. Run Automatic Analysis of a SAXS frame does this step by itself when the mask is empty (section 5.5). While no user mask is set, GIMaP looks for this dark area by itself, once per folder and detector set-up: when it finds one, the Mask step reads *Beam stop not masked?* instead of ✓, and a line in the step offers **Preview beam stop**, which does the same as Find beam stop; nothing is masked until you press **Apply mask edit**. The record and the Methods paragraph name the polygon as the beam stop's traced shadow, not as a mask you drew. |
 | Rectangle or ellipse | Press **Draw** and click opposite corners of its bounding box. |
 | Polygon | Press **Draw** and click the vertices. Double-click or press `Enter` to close, `Backspace` to remove a vertex, or `Esc` to cancel. |
 | Circle or annulus | Press **Draw** and click the centre. For a circle, click the rim. For an annulus, click the inner rim, then the outer rim. |
@@ -2406,6 +2407,9 @@ of planes. The absolute d⊥ and d∥ carry the error of the distance and the wa
 method is in [Physics and Methods 7.15](Physics_Manual.md#715-d-of-one-peak-along-its-ring-sin²ψ).
 
 **Save Table…** writes the peaks as CSV with a JSON record beside it (the window, the model, the source).
+**Copy Methods Text** copies two paragraphs for a paper's Methods in the program's language: how the curve was made
+(as Analyze's **Copy Methods Text**, section 5.8) and how its peaks were fitted, with the halo, Xc and how the sizes
+were made (and whether they are lower bounds); the toast's **Show** opens them.
 **Use in Batch Export** keeps the set-up for **Batch Export ▸ Fitting ▸ Peaks in a window** (section 5.7), which
 fits it in every frame. The model and the formulas are in
 [Physics and Methods 7.14](Physics_Manual.md#714-peaks-and-an-amorphous-halo-in-one-window-apparent-crystallinity).
@@ -2542,8 +2546,10 @@ quantity without thousands separators.
 
 1. finds the geometry (the instrument profile, a calibration file near the data, or an image of a
    standard);
-2. sums the last frames of a series: the last fifth of its frames, at most 10 (of fewer than ten
-   frames, the last one alone);
+2. sums the last frames of a series in one file: the last fifth of its frames, at most 10 (of fewer than ten
+   frames, the last one alone). Of a list of files with one frame each it analyses the frame shown, and
+   *Decisions* says so: **Sum last files…** in the Data step first makes the final state of such a series one
+   frame;
 3. finds the peaks and fits them;
 4. compares in-plane and out-of-plane;
 5. reports the orientation of the selected rings and Scherrer sizes.
@@ -3018,7 +3024,7 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    Maps…**), **Trace as Figure… / Trace as
    Table…** (the value of the lower plot for every frame), **Map and Trace as Figure…** (one figure: the run along
    x — frame, time or a logged quantity that only rises or falls —, the map's axis up and the trace below on the same
-   x; events as dashed lines, a pause of the run blank), **Peak Table of Every Frame…**, **Save Results
+   x; events as dashed lines, a pause of the run blank), **Peak in the Window as Table…**, **Save Results
    Database…** (every frame's curve into `gimap_series.sqlite`, which Compare reads, with the fits of *Results: batch
    fitting* when a Batch Export fitted the frames; added to a database that is there, a frame recorded before
    replaced) and **Timeline as Table…**.
@@ -3129,6 +3135,12 @@ record them (section 5.3).
 - **Frames of different exposure times** (0.1 s during spraying, 1 s afterwards) while **Normalisation ▸
   Exposure t_exp** is off: a note under the line says so; its link **Divide by the exposure time of the file header**
   turns the exposure on and builds the map again.
+- **A beam monitor that changes** by more than 10 % over the frames (a ring current that decays or is refilled, an
+  ion chamber) while the frames are divided by no monitor: the note names the header value and its range, since a
+  change of the beam would look like a change of the sample; its link **Divide by … of the file header** sets
+  **Normalisation ▸ Monitor** to it and builds the map again. A monitor that counts over each exposure (an ion
+  chamber counter, with exposures that differ) is judged by its rate per second, and its link **Divide by … in place
+  of the exposure time** also turns the exposure off, so that the frames are not divided by the exposure twice.
 
 **Options: frames, cut, axes** (folded under the plots):
 
@@ -3187,7 +3199,8 @@ record them (section 5.3).
   **Time Step…** is for frames taken at a constant interval without a clock of their own: the seconds from one frame
   to the next give frame n of the list the time (n − 1) × step (a row of summed frames: its first frame's), offered as
   **time (s)** and **time (min)** under **Frame axis**, minutes chosen when the run lasts 10 min or more. It is used
-  like a logged quantity: in the exports, in **Parameter trend** and in a Batch Export started afterwards. **Clear**
+  like a logged quantity: in the exports, in **Parameter trend** and in a Batch Export started afterwards, whose
+  Fitting inputs record each frame's time, so that a series sent to Fitting has its trend against time. **Clear**
   removes it, as it removes a log.
   **Divide frames by** (under the log, once a map is built): a monitor of the log — an ion chamber before the
   sample (`ion1`, `i0`), the ring current — that every frame is divided by, over its median, so that a beam that
@@ -3685,13 +3698,17 @@ like a CIF; the tooltip in the menu and **Selected Phase** give the publication 
 7.10 lists them). A film can differ from the bulk cell by strain, composition or temperature: fit its cell in
 **Unit Cell** and read the change. **Rank Phases…** answers which phase explains the peaks: choose a folder of CIF
 files (its subfolders are read too); with **Include the common phases** the twelve phases above are ranked with them
-against the peaks of the frame's I(q). **Rank** fills a table, best first: **Explains** (how many peaks lie at a ring
+against the peaks of the frame's I(q): those fitted among its 20 most prominent maxima, more than the peak table of
+Results fits by default (12), so the two counts can differ. **Rank** fills a table, best first: **Explains** (how many peaks lie at a ring
 of the phase, and their share of the peak area), **Its strong rings** (the share of the phase's powder intensity that
 lies at a measured peak, then strong rings with no peak), **By chance** (how many peaks rings as dense as the
 phase's explain at random, and the probability *p* of explaining as many; above 0.05 a note says the match could be
 chance), **Δd/d** (the median spacing difference: strain or a distance error) and **Note** (a file not read, a cell
-too large, a phase known only by positions). **Add Selected** adds the selected phases (a phase already listed is
-not added twice); **Save…** writes the table as CSV with a JSON record of the frame, the peaks and what was ranked.
+too large, a phase known only by positions). Under the table, the selected phases are listed with the q of the
+peaks each explains, then the peaks none of them explains: the peak a candidate leaves is the one to look for in
+the next. **Add Selected** adds the selected phases (a phase already listed is
+not added twice); **Save…** writes the table as CSV with a JSON record of the frame, the peaks and what was ranked
+(each phase with the q of the peaks it explains, `explained_q`).
 The **Note** of every phase after the first also says how many of the peaks the first phase leaves it explains,
 with their *p*: a minor phase can look like chance among all the peaks (most of what its rings match are the main
 phase's) and stand out among those left, and the note then says to add the first phase and rank again.
@@ -3705,7 +3722,12 @@ group, greyed: its symmetry operations set the extinctions. Under **Selected Pha
 surface normal**, with the three indices. Click the **Show** cell to hide or show a phase. When switching samples, check the visible phases before running the analysis. Each phase has its colour; the names are
 written in the corner of the image. **Overlay** sets **q max** (3 Å⁻¹), the **hkl labels**, and **Shift the fibre spots
 for refraction in the film**, with **αc of the film** (0: the αc of the refraction correction, section 5.2) and
-**Also the reflected channel (DWBA)**.
+**Also the reflected channel (DWBA)**. I(q) saved with **Save Plot…** or **Save Image and Plots as One Figure…** draws the
+reflections as sticks in a strip under the curve, one row per phase, each as high as its intensity relative to the
+phase's strongest (all of one height for a phase without atom sites, which has no intensities); over the curve only
+the reflections a peak of I(q) lies at (within max(3σ(q₀), FWHM/2)) keep a dashed line and, with **hkl labels**,
+their label; reflections of one phase at the same peak share one line and one label (*002, 110*). A label with no
+room beside its line goes in a row below.
 
 **Selected Phase** and the assignment report list the occupied atoms per unit cell after symmetry expansion, the CIF sum formula and Z. A difference is flagged, also when the diffraction model lists only part of the bulk composition; hydrogen missing from the sites, as in most X-ray structures, is noted instead. The optical calculation uses the complete sum formula and Z when both are usable.
 
@@ -3825,8 +3847,12 @@ PbI₂ (001) gives 32–49 % for bands 0.012–0.038 Å⁻¹ wide. Compare frame
 The crystal Hermans factor describes the fitted distribution of fibre axes. The measured ring f describes that
 ring over its measured angles. The panel gives δ and β when film optics are available.
 **Export…** writes the selected ring and its component curves to `<frame>_crystal_orientation.csv`
-and the phase results, settings and sources to `<frame>_crystal_orientation.json`. Automatic analysis with phases also
-includes a **Crystal orientation** section and a `crystal_orientation` record in the report JSON.
+and the phase results, settings and sources to `<frame>_crystal_orientation.json`. **Copy Methods Text** copies two
+paragraphs for a paper's Methods in the program's language: how the frame was reduced (as Analyze's **Copy Methods
+Text**, section 5.8) and how the crystal orientations were fitted (rings and windows, background, film optics, model,
+selection rule, uncertainties); the results stay in the panel and the export. Automatic analysis with phases also
+includes a **Crystal orientation** section and a `crystal_orientation` record in the report JSON, and the same
+paragraph under **Methods** in report.md.
 
 ![Phase-aware joint fit and reflection contributions to a MAPbI₃ ring in the public P08 frame](manual_images/en/07c_crystal_orientation.png)
 
@@ -4808,7 +4834,9 @@ counted as a failed fit. **Pause** lets the current frame finish first. Complete
   only have no halves: the box is switched off, and its tooltip says why. A frame without points on the chosen half
   fails with *No points on the q > 0 half* (or *q < 0*); it is not fitted on the other half.
 - Once the curves are listed, they are compared in the background (section 7.1). The step says how many stages
-  and odd frames there are, and the list is coloured by stage. **Leave out the odd frames** is on by default.
+  and odd frames there are, and the list is coloured by stage. **Leave out the odd frames** is on by default. An
+  odd frame that is the first or last of the series is said but kept: it is compared on one side only, and the
+  first frames of a fast change differ most from the rest.
 
 **2. Start**
 
@@ -6627,7 +6655,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Analyze plots ▸ **Save ▸ Curves as Data…** | the CSV files of that plot and `_analysis.json` | folder dialog in `gimap_analysis/` | as Export |
 | Analyze plots and images ▸ figures (**Plot as Figure…**, **View as Figure…**, **Analyze ▸ Figures ▸ Save Image…** …) | PNG, TIFF, SVG or PDF, light colours | dialog in `gimap_analysis/` | none |
 | Analyze ▸ **Save q-Map Data…**, **View Data as CSV…** (also **Analyze ▸ Figures**) | `<stem>_qmap.csv`, `<stem>_cake.csv` | dialog in `gimap_analysis/` | `#` header lines (source, frame, axes) |
-| Analyze ▸ Series ▸ **Export** (**Map as CSV Table…**, **Map as Figure…**, **Stages as Table…**, **Selected Frame's Curve as Figure…** / **as Table…**, **Shown Frames as q Maps…**, **Trace as Figure…** / **Trace as Table…**, **Map and Trace as Figure…**, **Peak Table of Every Frame…**) | `<series>_<curve>[_<halves>]_map.csv`, `…_map.png`, `…_stages.csv`, `…_trace_<value>.csv` and `….png`, `…_map_trace.png`, `…_peaks.csv`, `…_qmaps.png` with `…_qmaps.json`; the frame picked as `<frame>_<curve>[_<halves>].csv` and `.png` (figures also as TIFF, SVG or PDF) | dialog in `gimap_analysis/` | `#` header lines (curve, halves, frames, cut) and a `.json` of the settings next to each table and to the q maps; none for the other figures |
+| Analyze ▸ Series ▸ **Export** (**Map as CSV Table…**, **Map as Figure…**, **Stages as Table…**, **Selected Frame's Curve as Figure…** / **as Table…**, **Shown Frames as q Maps…**, **Trace as Figure…** / **Trace as Table…**, **Map and Trace as Figure…**, **Peak in the Window as Table…**) | `<series>_<curve>[_<halves>]_map.csv`, `…_map.png`, `…_stages.csv`, `…_trace_<value>.csv` and `….png`, `…_map_trace.png`, `…_peaks.csv`, `…_qmaps.png` with `…_qmaps.json`; the frame picked as `<frame>_<curve>[_<halves>].csv` and `.png` (figures also as TIFF, SVG or PDF) | dialog in `gimap_analysis/` | `#` header lines (curve, halves, frames, cut) and a `.json` of the settings next to each table and to the q maps; none for the other figures |
 | Analyze ▸ Series ▸ **Export ▸ Save Results Database…**; Watch ▾ ▸ **Record Every Frame in the Results Database** | `gimap_series.sqlite` (SQLite: every frame's curve as reduced, with its frame, file and time; the skipped files) | dialog in `gimap_analysis/`; while watching, `gimap_analysis/` next to the data | the settings of the map, in the database |
 | Analyze ▸ **Fit Peaks in a Window…** ▸ **Save Table…**; ▸ **d Along the Ring…** ▸ **Save Table…** | `<stem>_peaks.csv`; `<stem>_peak<k>_d_along_ring.csv`; each with a `.json` beside it | dialog in the last export folder, else beside the data | `#` header lines (source, window, model; for d along the ring also the line, the geometry and how far it moves the difference) and the `.json` |
 | Analyze ▸ Series ▸ **Export ▸ Timeline as Table…** | `<series>_<curve>[_<halves>]_timeline.csv` | dialog in `gimap_analysis/` | `#` header lines and a `.json` (method, reference frame, jumps) |

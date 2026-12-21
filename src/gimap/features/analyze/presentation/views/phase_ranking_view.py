@@ -61,6 +61,10 @@ class PhaseRankingView:
         header.setSectionResizeMode(5, QHeaderView.Stretch)  # the note: whole in its tooltip
         enable_table_copy(self.ranking_table)
         layout.addWidget(self.ranking_table, 1)
+        self.ranking_peaks_label = QLabel(dialog)  # which peaks the selected phases explain, which none of them
+        self.ranking_peaks_label.setWordWrap(True)
+        self.ranking_peaks_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        layout.addWidget(self.ranking_peaks_label)
         legend = QLabel(
             "Explains: the measured peaks within the assignment tolerance of a ring of the phase, and their share of "
             "the peak area. Its strong rings: the share of the phase's powder intensity in the measured q range that "

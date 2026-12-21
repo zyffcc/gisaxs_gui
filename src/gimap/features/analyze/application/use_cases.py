@@ -525,9 +525,10 @@ class ExportAnalysis:
         return self.writer.write_map(cake.image, q_axis, chi_axis, Path(path), ("q (Å⁻¹)", "χ (°)"), metadata)
 
     def fit_input(self, analysis: FrameAnalysis, destination: Path, halves: Optional[str] = None, *,
-                  horizontal_exit_deg: Optional[float] = None) -> Path:
-        """Write the Fitting input as ``<stem>_fit_input.dat`` (q in Å⁻¹; ``halves``: ``fit_input_observation``)."""
-        return write_fit_input(self.writer, analysis, destination, halves, horizontal_exit_deg)
+                  horizontal_exit_deg: Optional[float] = None, frame_time: Optional[Mapping[str, Any]] = None) -> Path:
+        """Write the Fitting input as ``<stem>_fit_input.dat`` (q in Å⁻¹; ``halves``: ``fit_input_observation``;
+        ``frame_time``: the frame's time from a constant time step, kept only when the frame carries no clock)."""
+        return write_fit_input(self.writer, analysis, destination, halves, horizontal_exit_deg, frame_time)
 
     def __call__(
         self,

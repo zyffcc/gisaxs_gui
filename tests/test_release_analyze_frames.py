@@ -241,8 +241,11 @@ def test_an_incidence_set_by_hand_stays_when_a_frame_cannot_be_read(tmp_path: Pa
         _done(page)
         assert page.incidence_spin.value() == pytest.approx(0.31) and page.incidence_spin.property("override") is True
         assert page.view_model.state.incidence_deg == pytest.approx(0.31)
+        from src.gimap.app.presentation.components.toast import visible_toasts
         page.clear_files()  # another data set: the value typed for this one is not carried into it
         assert page.view_model.state.incidence_deg is None and page.incidence_spin.property("override") is not True
+        said = " ".join(toast.label.text() for toast in visible_toasts(page.window()))
+        assert "αi = 0.31° is cleared with the data" in said  # (not forgotten without a word)
     finally:
         page.view_model.set_incidence(None)
         page._remember()

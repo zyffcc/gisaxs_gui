@@ -125,6 +125,10 @@ class PeakWindowView:
         self.save_button = self.buttons.addButton("Save Table…", QDialogButtonBox.ActionRole)
         self.save_button.setToolTip("The peaks as a CSV table with its settings, and a JSON record beside it")
         self.save_button.setEnabled(False)
+        self.methods_button = self.buttons.addButton("Copy Methods Text", QDialogButtonBox.ActionRole)
+        self.methods_button.setToolTip("A paragraph for a paper's Methods: how the curve was made and how its peaks "
+                                       "were fitted, in the program's language")
+        self.methods_button.setEnabled(False)
         self.batch_button = self.buttons.addButton("Use in Batch Export", QDialogButtonBox.ActionRole)
         self.batch_button.setToolTip(
             "Batch Export ▸ Fitting fits these peaks in every frame, each frame starting from the one before")

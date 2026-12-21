@@ -32,7 +32,8 @@ def series_name(folder) -> str:
     ``gimap_analysis/fit_input``, so those names tell no series from another: it is named by the folder that
     holds ``gimap_analysis`` and, after “ · ”, the folders below it (a Batch Export) —
     ``…/sampleA/gimap_analysis/fit_input`` is “sampleA”, ``…/sampleA/gimap_analysis/run_2/fit_input``
-    “sampleA · run_2”. Any other folder: its last two names (without a ``fit_input`` at the end)."""
+    “sampleA · run_2”. Any other folder: its last two names (without a ``fit_input`` at the end), also joined by
+    “ · ”: a title names the series, it does not show a path."""
     names = list(Path(folder).parts) if folder else []
     if names and Path(folder).anchor:
         names = names[1:]  # not the drive or the root
@@ -40,7 +41,7 @@ def series_name(folder) -> str:
     at = max((place for place, name in enumerate(kept) if name.casefold() == ANALYZE_FOLDER), default=-1)
     if at > 0:
         return " · ".join([kept[at - 1]] + (["/".join(kept[at + 1:])] if kept[at + 1:] else []))
-    return "/".join((kept or names)[-2:])
+    return " · ".join((kept or names)[-2:])
 
 
 def _common_prefix(names: Sequence[str]) -> str:

@@ -17,7 +17,13 @@ range of best splits. The threshold is ``I₀ + max(2 d, s)``, ``d`` the 99th pe
 whose whole window is dark and ``s`` the smaller of the 1st percentile of its positive values and f/10, and not above
 the split: just above the shadow, since the holder runs out into
 a far field weaker than the lit pixels near the beam. It is offered only when the two groups' medians differ by a
-factor of ``CONTRAST`` or more and at least ``MIN_INSIDE_PX`` dark pixels have a wholly dark window. The polygon is an ordinary user-mask edit: the same pixels in every frame of a series.
+factor of ``CONTRAST`` or more and at least ``MIN_INSIDE_PX`` dark pixels have a wholly dark window. At grazing
+incidence the dark group must also be about as dark as the sample's own shadow below the horizon (within
+``SHADE_NOISE`` times its spread) or far below the lit group (``SHADE_DEPTH``), both measured from that shadow, so that
+a pedestal or an offset cancels: behind a stop there is only background, while the weak scattering above the horizon
+(the band below the Yoneda band, a dip of the structure factor between correlation peaks) is well above that shadow and
+only a few times weaker than the lit pixels. The polygon is an ordinary user-mask edit: the same pixels in every frame
+of a series.
 """
 
 from __future__ import annotations
@@ -38,6 +44,12 @@ CONTRAST = 4.0
 MIN_INSIDE_PX = 20
 """Pixels of the dark group whose whole smoothing window is dark: fewer means scattered dark pixels of the noise, not
 an area a stop and its holder shadow."""
+SHADE_NOISE = 5.0
+SHADE_DEPTH = 30.0
+"""At grazing incidence, with ``S`` and ``σ_S`` the median and the spread (1.4826 × MAD) of the smoothed valid pixels
+below the horizon: a dark group whose smoothed median ``D`` lies more than ``SHADE_NOISE`` σ_S above ``S`` and more than
+1/``SHADE_DEPTH`` of the lit group's ``L − S`` above it is weak scattering, not the shadow of a stop (a stop that lets a
+few counts through over a sample shadow of none is still far below the scattering beside it)."""
 LARGE_SHARE = 0.15
 """A shadow larger than this share of the detector is shown with a warning: it may have joined a dark region that is
 not the stop (a weak area between rings, a dark corner)."""
@@ -129,6 +141,22 @@ def seeds_and_region(geometry, grazing: bool, shape: tuple[int, int]) -> tuple[l
     return near, region
 
 
+def _shade(data, valid, allowed) -> Optional[tuple[float, float]]:
+    """The median and the spread (1.4826 × MAD) of the smoothed valid pixels outside ``allowed`` (at grazing
+    incidence: below the horizon, the sample's own shadow; smoothed as the dark group is); ``None`` in transmission or
+    with fewer than 100 such pixels."""
+    if allowed is None:
+        return None
+    data = np.asarray(data, dtype=float)
+    below = np.asarray(valid, dtype=bool) & np.isfinite(data) & ~np.asarray(allowed, dtype=bool)
+    if np.count_nonzero(below) < 100:
+        return None
+    smooth = _smoothed(data, below)
+    values = smooth[below & np.isfinite(smooth)]
+    level = float(np.median(values))
+    return level, 1.4826 * float(np.median(np.abs(values - level)))
+
+
 def _inputs(data, valid, allowed):
     data = np.asarray(data, dtype=float)
     valid = np.asarray(valid, dtype=bool) & np.isfinite(data)
@@ -143,6 +171,7 @@ def suggested_threshold(data: np.ndarray, valid: np.ndarray, seeds: Sequence[See
     there or no dark group ``CONTRAST`` times below the lit one."""
     from scipy.ndimage import binary_erosion
 
+    shade = _shade(data, valid, allowed)
     data, valid = _inputs(data, valid, allowed)
     smooth = _smoothed(data, valid)
     reach = NEAR_SHARE * min(data.shape) / SEED_RADIUS_PX
@@ -164,6 +193,11 @@ def suggested_threshold(data: np.ndarray, valid: np.ndarray, seeds: Sequence[See
     if (np.count_nonzero(dark) < 20 or np.count_nonzero(lit) < 20
             or np.median(logs[lit]) - np.median(logs[dark]) < math.log10(CONTRAST)):
         return None
+    if shade is not None:  # (differences from the sample's shadow: a pedestal or an offset cancels)
+        level, spread = shade
+        excess = float(np.median(values[dark])) - level
+        if excess > SHADE_NOISE * spread and SHADE_DEPTH * excess > float(np.median(values[lit])) - level:
+            return None  # lit by the sample, only weaker than near the beam: no stop shadows it
     # The shadow's own spread, from its inside (pixels whose whole window is dark: a mean across the edge is not the
     # shadow's), not from the lit pixels near the beam: the holder runs out into a far field weaker than those.
     region = np.zeros(data.shape, dtype=bool)

@@ -13,6 +13,7 @@ import numpy as np
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import GISAXS, TRANSMISSION, X_AXIS_TWO_THETA, two_theta_deg
+from ...application.known_peak import radial_peaks
 from ..indexing_model import IndexingModel
 from ..reflection_layer import ReflectionLayer, Spots, marker_size
 from ..views.indexing_view import make_phases_button
@@ -28,6 +29,10 @@ def _tip(overlay, group, channel: str = "") -> str:
         text += f"  q∥ = {group.q_parallel:.4f}, qz = {group.qz:.4f}  χ = {group.chi_deg:.1f}°"
     text += f"  m = {group.multiplicity}"
     return text + (f"  ({channel})" if channel else "")
+
+
+UNIFORM_STICK = 0.5
+"""The height of every stick of a phase without atom sites in a saved I(q): its reflections have no intensities."""
 
 
 class IndexingMixin:
@@ -185,7 +190,12 @@ class IndexingMixin:
                 spots.labels.append((float(x), float(y), group.label, group.intensity))
         return [spots], arcs, lines
 
-    def _curve_lines(self, overlays) -> list:
+    def _curve_lines(self, overlays, observed: Optional[list] = None) -> list:
+        """``(colour, x, label)`` of every reflection on I(q); labelled: the strongest of each phase. With
+        ``observed`` peaks (a saved figure) ``(colour, x, label, intensity)``, the intensity relative to the phase's
+        strongest reflection (``UNIFORM_STICK`` for a phase without atom sites: it has no intensities) and labelled
+        those within max(3σ(q₀), FWHM/2) of a peak (eq. 7.42: the reflections a peak was measured at); reflections of
+        one phase at the same peak share one label, at the strongest of them."""
         analysis = self.view_model.state.analysis
         two_theta = self.view_model.state.giwaxs.x_axis == X_AXIS_TWO_THETA and analysis is not None
         lines = []
@@ -193,23 +203,64 @@ class IndexingMixin:
             strongest = max((ring.intensity for ring in overlay.rings), default=1.0) or 1.0
             ranked = sorted(overlay.rings, key=lambda ring: -ring.intensity)[:CURVE_LABELS]
             labelled = {id(ring) for ring in ranked if ring.intensity >= self.indexing.settings.label_fraction * strongest}
+            names = {}
+            if observed is not None:
+                at_peak = {}
+                for ring in overlay.rings:
+                    found = _matched(ring.q, observed)
+                    if found is not None:
+                        at_peak.setdefault(found, []).append(ring)
+                for rings in at_peak.values():  # (002 and 110 of a tetragonal cell at one peak: one line, both names)
+                    names[id(max(rings, key=lambda ring: ring.intensity))] = ", ".join(
+                        ring.label for ring in sorted(rings, key=lambda ring: ring.q))
+                labelled = set(names)
             for ring in overlay.rings:
                 x = ring.q
                 if two_theta and analysis.geometry is not None:
                     x = float(two_theta_deg(np.array([ring.q]), analysis.geometry.wavelength_angstrom)[0])
                 if np.isfinite(x):
-                    lines.append((overlay.spec.color, x, ring.label if id(ring) in labelled else ""))
+                    line = (overlay.spec.color, x, names.get(id(ring), ring.label) if id(ring) in labelled else "")
+                    height = ring.intensity / strongest if overlay.with_atoms else UNIFORM_STICK
+                    lines.append(line if observed is None else (*line, height))
         return lines
 
     def _curve_figure_marks(self) -> tuple[list, list]:
-        """The reflections drawn on the upper plot and the phases they belong to, for a saved figure."""
+        """The reflections drawn on the upper plot and the phases they belong to, for a saved figure: every
+        reflection with its relative intensity (sticks under the curves), labelled (when the plot shows labels)
+        only where a peak of I(q) was measured."""
         lines = self._curve_reflections.figure_lines()
-        colors = {color for color, _x, _text in lines}
+        overlays = self.indexing_overlays() if lines else ()
+        if overlays:
+            observed = []
+            if any(text for _color, _x, text in lines):
+                try:
+                    observed = radial_peaks(self.view_model.state.analysis)
+                except ValueError:
+                    observed = []
+            lines = self._curve_lines(overlays, observed)
+        colors = {line[0] for line in lines}
         return lines, [(name, color) for name, color in self._image_reflections.legend if color in colors]
 
     def reflection_count(self) -> Optional[int]:
         """Items of the overlay on the image (tests)."""
         return self._image_reflections.shown if hasattr(self, "_image_reflections") else None
+
+
+def _matched(q: float, peaks) -> Optional[int]:
+    """The nearest peak within max(3σ(q₀), FWHM/2) of ``q`` (eq. 7.42), by its place in ``peaks``; else ``None``."""
+    best = None
+    for index, peak in enumerate(peaks):
+        error = peak.q_err if math.isfinite(peak.q_err) else 0.0
+        distance = abs(peak.q - q)
+        if (distance <= max(3.0 * error, 0.5 * peak.fwhm if math.isfinite(peak.fwhm) else 0.0)
+                and (best is None or distance < best[0])):
+            best = (distance, index)
+    return None if best is None else best[1]
+
+
+def _observed(q: float, peaks) -> bool:
+    """A peak lies within max(3σ(q₀), FWHM/2) of ``q`` (eq. 7.42)."""
+    return _matched(q, peaks) is not None
 
 
 __all__ = ["IndexingMixin"]

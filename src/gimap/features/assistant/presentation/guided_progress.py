@@ -20,6 +20,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.theme import theme_manager
 
 from ..application.peak_status import search_problem
+from ..application.pipeline_progress import FRAMES
 from ..application import PHASES, SLOW, fit_best_text, fit_stage_text, phase_of, step_text
 
 INTERRUPTIBLE = ("calibrate_geometry", "fit_horizontal_cut")
@@ -279,7 +280,8 @@ class GuidedProgressPanel(QFrame):
         for index, phase in enumerate(self._expected):
             seconds = self._phase_seconds.get(phase)
             if phase not in self._phases and index < last:  # passed over: e.g. the geometry was already known
-                rows.append(f"<span style='color:{faint}'>– {tr(phase)}: {tr('not needed')}</span>")
+                why = tr("one frame, the one shown") if phase == FRAMES else tr("not needed")  # (nothing summed)
+                rows.append(f"<span style='color:{faint}'>– {tr(phase)}: {why}</span>")
                 continue
             time_text = f" <span style='color:{muted}'>{_seconds(seconds)}</span>" if seconds else ""
             if phase in self._done_phases:

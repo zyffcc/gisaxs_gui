@@ -554,8 +554,10 @@ def fit_input_metadata(analysis: FrameAnalysis, metadata: Mapping[str, Any], hal
 
 
 def write_fit_input(writer, analysis: FrameAnalysis, destination: Path, halves: Optional[str],
-                    horizontal_exit_deg: Optional[float]) -> Path:
-    """Save a cut and its matching record, including the exit angle for a pair of cuts."""
+                    horizontal_exit_deg: Optional[float], frame_time: Optional[Mapping[str, Any]] = None) -> Path:
+    """Save a cut and its matching record, including the exit angle for a pair of cuts. ``frame_time``
+    (``frame_time_s`` and ``frame_time_from``, from a constant time step) is recorded only when the frame's own
+    record says nothing of when it was measured: a clock of the detector wins."""
     curve = fit_input_curve(analysis)
     if curve is None:
         raise ValueError("Nothing to fit: this frame has no usable curve.")
@@ -563,6 +565,9 @@ def write_fit_input(writer, analysis: FrameAnalysis, destination: Path, halves: 
     metadata = fit_input_metadata(analysis, analysis_metadata(analysis, curve_keys=["fit_input"]), halves)
     if horizontal_exit_deg is not None:
         metadata["observation"].update(cut="horizontal", alpha_f_deg=horizontal_exit_deg)
+    observation = metadata["observation"]
+    if frame_time and "frame_time_s" not in observation and "timestamp" not in observation:
+        observation.update({key: frame_time[key] for key in ("frame_time_s", "frame_time_from") if key in frame_time})
     writer.write_record(path.with_suffix(".json"), {**metadata, "files": [path.name]})
     return writer.write_xy(curve, path, metadata)
 

@@ -57,6 +57,14 @@ FIT_SERIES_ZH = {
     "No stages are known: every frame starts from the previous frame's result.":
         "没有可用的阶段：每一帧都从上一帧的结果开始。",
     "Model not set up yet: fit one frame in Single analysis": "模型还没有设置：请先在单条分析中拟合一帧",
+    "{model} · set up on {name}, not a curve of this series": "{model} · 在 {name} 上设置，不是这个序列的曲线",
+    "frame {frames} differs most from its neighbours at an end of the series and is kept: an end is compared on one "
+    "side only, and the first frames of a fast change differ most":
+        "第 {frames} 帧在序列一端，与相邻帧差别最大，予以保留：端点只能与一侧比较，而快速变化的最初几帧本来差别就最大",
+    "Start would fit the model of another curve, with its fitting range, to every frame. Open a frame of this series in "
+    "Single analysis and check the model there (Predict parameters), or Start to keep it.":
+        "现在开始会用另一条曲线的模型及其拟合范围拟合每一帧。请在单条分析中打开这个序列的一帧并在那里检查模型（预测参数），"
+        "或直接开始以保留它。",
     "The model is still the starting guess: nothing was set up or fitted in Single analysis. Start would fit this guess to every frame.":
         "模型还是初始猜测：单条分析里没有设置或拟合过。现在开始，会用这个猜测去拟合每一帧。",
     "Set Up on Frame {n} in Single Analysis": "在单条分析中用第 {n} 帧设置",

@@ -21,6 +21,7 @@ from src.gimap.shared.numbers import format_number
 from src.gimap.shared.version import REPOSITORY_URL, SOFTWARE
 
 from ..domain.beam_tail import undetermined
+from ..domain.fit_edges import bound_side
 from ..domain.fit_engine import log_rmse
 from ..domain.fit_model import grazing, parameter_info
 from ..domain.fit_profile import ONE_SIDED_95
@@ -340,7 +341,7 @@ def _values(model, data, result, index, profile) -> list:
             if profiled.interval()[0] is not None and profiled.interval()[1] is not None:
                 out += _derived(component, index, key, value, error, heights)
         elif path in bounds:
-            end = LOWER_END if abs(value - parameter.lower) <= abs(value - parameter.upper) else UPPER_END
+            end = LOWER_END if bound_side(parameter) == "lower" else UPPER_END  # (as the fit's notes say it)
             out.append(Phrase(AT_END, {"name": info.label, "end": Phrase(end), "value": _g(value, 3), "unit": unit}))
         elif key == "L" and index in lengths and not lengths[index][2]:
             longest = lengths[index][3]

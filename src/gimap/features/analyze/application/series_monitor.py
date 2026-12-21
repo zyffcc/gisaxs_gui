@@ -31,12 +31,64 @@ variation, and it follows the exposure with a correlation above this."""
 _MONITOR_LIKE = re.compile(r"(?:^|[^a-z])(?:i_?0|ion|mon|flux|curr|ring|diode)|beam_?curr", re.IGNORECASE)
 """Log columns named like a monitor: an ion chamber (i0, ion1), a monitor or diode, a flux, the ring or beam current."""
 
+HEADER_SPREAD = 0.10
+"""A header monitor whose (largest − smallest) / median over the rows exceeds this is said beside the map when the
+frames are not divided by a monitor (Physics and Methods 11.15): the beam's changes would read as the sample's."""
+
 NO_ROWS = "Build the Series map first: the monitor is matched to its frames"
 NOT_POSITIVE = "{column} cannot be a monitor: {n} of its values at the frames are negative"
 NO_BEAM_AT_ALL = "{column} cannot be a monitor: it is zero at most frames"
 TOO_FEW = ("Only {n} of {total} frames have a value of {column}: the frames are not divided by it (check Log clock − "
            "detector clock)")
 NO_MATCH = "{column} cannot be matched to the frames"
+
+
+@dataclass(frozen=True)
+class HeaderSpread:
+    """A header monitor that changes over the rows of a map: its name, its smallest and largest value and the
+    spread (largest − smallest) / median. ``per_second``: it counts over each exposure (``follows_exposure``), so
+    these are of its rate, value / exposure time."""
+
+    name: str
+    low: float
+    high: float
+    spread: float
+    per_second: bool = False
+
+
+def _positive(value) -> Optional[float]:
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return None
+    return value if math.isfinite(value) and value > 0 else None
+
+
+def header_monitor_spread(labels, limit: float = HEADER_SPREAD, name: Optional[str] = None) -> Optional[HeaderSpread]:
+    """The header monitor (``RowLabel.monitors``; ``name``: that one only) that changes most over ``labels``, when it
+    is held by at least half of them with positive values and changes by more than ``limit``; else ``None``. A
+    monitor that counts over each exposure, the exposures differing, is judged by its rate: its counts change with
+    the exposure alone."""
+    pairs: dict[str, list[tuple[float, Optional[float]]]] = {}
+    labels = list(labels)
+    for label in labels:
+        exposure = _positive(getattr(label, "exposure_s", None))
+        for key, value in getattr(label, "monitors", ()) or ():
+            if _positive(value) is not None and (name is None or str(key) == name):
+                pairs.setdefault(str(key), []).append((float(value), exposure))
+    found = None
+    for key, seen in pairs.items():
+        if len(seen) < max(2, LEAST_MATCHED * len(labels)):
+            continue
+        values = np.array([m for m, _t in seen])
+        timed = [(m, t) for m, t in seen if t is not None]
+        per_second = len(timed) == len(seen) and follows_exposure(*(np.array(c) for c in zip(*timed)))
+        if per_second:
+            values = np.array([m / t for m, t in timed])
+        spread = float((values.max() - values.min()) / np.median(values))
+        if spread > limit and (found is None or spread > found.spread):
+            found = HeaderSpread(key, float(values.min()), float(values.max()), spread, per_second)
+    return found
 
 
 class MonitorRefused(ValueError):
@@ -215,17 +267,11 @@ def monitor_table(series, log, column: str, *, offset_s: float = 0.0) -> Monitor
     return MonitorTable(column, log.name, found.unit, median, tuple(entries), matched, total, tuple(dark), record)
 
 
-def counts_over_exposure(table: MonitorTable, series) -> bool:
-    """Whether the column counts over each frame's exposure (it follows the exposure time): dividing by it and by the
-    exposure divides by the exposure twice. Only when the exposures differ (by more than 1 %)."""
-    exposures = {(_path_key(fact.source), int(fact.frame_index)): getattr(fact, "exposure_s", None)
-                 for fact in series.facts}
-    pairs = [(value, exposures.get((_path_key(source), index))) for source, index, value in table.values if value > 0]
-    pairs = [(m, float(t)) for m, t in pairs if t is not None and math.isfinite(float(t)) and float(t) > 0]
-    if len(pairs) < 3:
-        return False
-    m, t = (np.array(column, dtype=float) for column in zip(*pairs))
-    if not t.max() > 1.01 * t.min() or not np.std(m) > 0:  # (a steady ring current: no correlation to tell)
+def follows_exposure(m: np.ndarray, t: np.ndarray) -> bool:
+    """Whether monitor values ``m`` count over the exposure times ``t`` (positive, one per frame): they follow ``t``
+    and vary less once divided by it. Only when the exposures differ (by more than 1 %)."""
+    m, t = np.asarray(m, dtype=float), np.asarray(t, dtype=float)
+    if m.size < 3 or not t.max() > 1.01 * t.min() or not np.std(m) > 0:  # (a steady ring current: nothing to tell)
         return False
 
     def spread(values):
@@ -235,6 +281,19 @@ def counts_over_exposure(table: MonitorTable, series) -> bool:
     return correlated and spread(m / t) < TWICE_CV * spread(m)
 
 
-__all__ = ["DARK_SHARE", "LEAST_MATCHED", "MonitorRefused", "MonitorTable", "NOT_POSITIVE", "NO_BEAM_AT_ALL", "NO_MATCH", "NO_ROWS",
+def counts_over_exposure(table: MonitorTable, series) -> bool:
+    """Whether the column counts over each frame's exposure (``follows_exposure``): dividing by it and by the
+    exposure divides by the exposure twice."""
+    exposures = {(_path_key(fact.source), int(fact.frame_index)): getattr(fact, "exposure_s", None)
+                 for fact in series.facts}
+    pairs = [(value, exposures.get((_path_key(source), index))) for source, index, value in table.values if value > 0]
+    pairs = [(m, float(t)) for m, t in pairs if t is not None and math.isfinite(float(t)) and float(t) > 0]
+    if len(pairs) < 3:
+        return False
+    return follows_exposure(*(np.array(column, dtype=float) for column in zip(*pairs)))
+
+
+__all__ = ["DARK_SHARE", "HEADER_SPREAD", "HeaderSpread", "LEAST_MATCHED", "MonitorRefused", "MonitorTable",
+           "NOT_POSITIVE", "NO_BEAM_AT_ALL", "NO_MATCH", "NO_ROWS",
            "TOO_FEW", "AXIS_LEAST_CHANGE", "axis_column", "counts_over_exposure", "job_request", "monitor_columns",
-           "monitor_table"]
+           "follows_exposure", "header_monitor_spread", "monitor_table"]

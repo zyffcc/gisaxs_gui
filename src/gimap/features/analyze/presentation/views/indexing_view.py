@@ -348,6 +348,11 @@ class IndexingView:
         buttons.addWidget(self.fit_button)
         buttons.addWidget(self.cancel_crystal_button)
         buttons.addWidget(self.export_button)
+        self.orientation_methods_button = QPushButton("Copy Methods Text", tab)
+        self.orientation_methods_button.setToolTip(
+            "Copy a Methods paragraph: how the frame was reduced and how the crystal orientations were fitted")
+        self.orientation_methods_button.hide()
+        buttons.addWidget(self.orientation_methods_button)
         buttons.addStretch(1)
         layout.addLayout(buttons)
         self.pole_plot = CurvePlot("", tab, log_y=False, log_x=None, sides=False)

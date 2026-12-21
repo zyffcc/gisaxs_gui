@@ -1484,6 +1484,42 @@ the end of this version before you update.
   frame, and uses round time ticks; the README says what the plot is drawn against. A peak on two reflections of
   one phase keeps one label in every frame (*002/110*).
 - **Parameter trend fits** say when χ²ᵥ is below 0.2 and which errors the numbers rest on.
+- **Fit Peaks in a Window: Copy Methods Text.** Two paragraphs for a paper's Methods: how the curve was made and how
+  its peaks were fitted (profiles, halo, the definition of Xc, how the sizes were made and whether they are lower
+  bounds, the phases assigned, the uncertainties). A curve without point uncertainties is fitted unweighted, and its
+  errors come from the scatter of the points.
+- **Saved I(q) with phases: a stick pattern under the curve.** Every reflection is a stick in a strip under the
+  curve, one row per phase, as high as its relative intensity; over the curve only the reflections a peak was
+  measured at keep a dashed line and their label (reflections of one phase at one peak share it), and labels no
+  longer print over each other. A phase without atom sites has sticks of one height.
+- **Rank Phases: which peaks a phase explains.** Under the table, the selected phases with the q of the peaks each
+  explains, and the peaks none of them does; the record gives `explained_q` for every phase.
+- **Series: a changing beam is said.** When a beam monitor of the file headers changes by more than 10 % over the
+  frames and the frames are divided by no monitor, a note names it with its range, and its link divides by it.
+- **Crystal orientation: Copy Methods Text.** In **Pole Figure ▸ Crystal orientation (from phase)**, and under
+  **Methods** in report.md: how the rings were integrated, the film optics, the texture model, the rule for
+  *determined* and the uncertainties.
+- **GISAXS: weak scattering is no beam stop.** Above the horizon, only an area about as dark as the sample's shadow
+  below it is offered as the stop: the band below the Yoneda band or a dip between correlation peaks no longer is.
+- **Keep entered αi: one choice in two places.** The box in the bar of the automatic analysis and the one in the
+  Geometry step now follow each other both ways.
+- **Series: one time axis.** With **Time Step…**, the frame axis lists the step's time columns only, also before the
+  heat map is built and after the list is cleared.
+- **Automatic analysis of one-frame files.** For a list of files with one frame each, *Decisions* says that the
+  frame shown was analysed and how to analyse the final state (**Sum last files…**); the progress names it.
+- **Clear says the αi it clears.** The notice after **Clear** names an αi that was set and is now cleared with the
+  data.
+- **Time Step… reaches Fitting.** With a constant time step set in the Series tab, **Send Series to Fitting** and
+  Batch Export record each frame's time in its Fitting input (`frame_time_s`, `frame_time_from`), so that Fitting's
+  trend is drawn against time; a clock of the detector wins.
+- **Fitting in-situ: the model's origin and the first frames.** Before Start, a model set up on a curve of another
+  series is said, with how to check it on a frame of this one. A first or last frame that differs most from its
+  neighbours is named but fitted (an end has only one neighbour, and a fast change starts there). The trend shown
+  first is the R of the population with the largest scale, and a saved trend's title names the series without a
+  path.
+- **Fitting: one end of a range in the words of the fit.** A distance at its upper bound on a log scale is said at
+  the end the fit's notes name; the note on DWBA intervals at large q_z·R points to the four-term DWBA only for a bare
+  substrate of known material and asks to compare the two χ²ᵣ.
 - **Series stages name the reflection.** With phases listed, what grows or falls most between stages names the
   reflection at that q (*q 0.9 (PbI2 001, +76 %)*), not the q alone.
 - **Results: the peak cap is in view.** Under the peak table a line says how many of how many candidate peaks were

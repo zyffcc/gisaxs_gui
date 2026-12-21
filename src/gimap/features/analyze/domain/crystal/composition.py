@@ -6,7 +6,10 @@ import re
 from .scattering import ATOMIC_NUMBER
 from .symmetry import expand_sites
 
-SITE_MISMATCH = "Expanded sites differ from the CIF sum formula × Z. Check the site model before using its reflection intensities."
+SITE_MISMATCH = ("Expanded sites differ from the CIF sum formula × Z. Reflection positions and peak assignments do "
+                 "not depend on it; the computed intensities (strong rings in Rank Phases, orientation weights) "
+                 "may be off. Check the occupancies and the sites on special positions in the CIF, or use another "
+                 "CIF of the phase.")
 RATIO_MISMATCH = "Expanded site ratios differ from the CIF sum formula. Z was not given."
 INVALID_Z = "The CIF formula-unit count Z must be positive. Check Z before using the bulk formula."
 NO_HYDROGEN = "No hydrogen sites, as usual in an X-ray structure: hydrogen is left out of the comparison and of the intensities."

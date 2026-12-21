@@ -172,7 +172,10 @@ INDEXING_ZH = {
     "Choose a folder of CIF files, or include the common phases.": "请选择存放 CIF 文件的文件夹，或包括常见物相。",
     "Ranking: {done} of {total} phases read …": "正在排序：已读入 {total} 个物相中的 {done} 个 …",
     "Stopped.": "已停止。",
-    "{n} phases ranked against {k} peaks of I(q), {low}–{high} Å⁻¹.": "已将 {n} 个物相与 I(q) 中的 {k} 个峰（{low}–{high} Å⁻¹）比对排序。",
+    "{n} phases ranked against {k} peaks of I(q), {low}–{high} Å⁻¹: those fitted among its {cap} most prominent "
+    "maxima, more than the peak table of Results fits by default.":
+        "已将 {n} 个物相与 I(q) 中的 {k} 个峰（{low}–{high} Å⁻¹）比对排序：这些峰拟合自 I(q) 最显著的 {cap} 个极大值，"
+        "比“结果”的峰位表默认拟合的多。",
     "{n} phases ranked against the {k} of {found} peaks of I(q) ({low}–{high} Å⁻¹) that {phases} leave unexplained.":
         "已将 {n} 个物相与 I(q)（{low}–{high} Å⁻¹）的 {found} 个峰中 {phases} 解释不了的 {k} 个峰比对排序。",
     "{n} of {total} ({share} of the area)": "{total} 个中的 {n} 个（占面积的 {share}）",
@@ -195,6 +198,11 @@ INDEXING_ZH = {
     "Already in the phases: {names}.": "已在物相中：{names}。",
     "Added {names} to the phases. Already in the phases: {already}.": "已将 {names} 加入物相。已在物相中：{already}。",
     "Saved {name} and its record.": "已保存 {name} 及其记录。",
+    "Select phases in the table to see which peaks of I(q) they explain.": "在表中选择物相，可查看它们解释了 I(q) 的哪些峰。",
+    "{name} explains q = {qs} Å⁻¹": "{name} 解释了 q = {qs} Å⁻¹",
+    "{name} explains none of the peaks": "{name} 没有解释任何峰",
+    "Not explained by the selected phases: q = {qs} Å⁻¹": "所选物相没有解释的峰：q = {qs} Å⁻¹",
+    "The selected phases explain every peak ranked against.": "所选物相解释了参与比对的每一个峰。",
     "Save Phase Ranking": "保存相排序",
     "Save the ranking as a table, with a record of the peaks and of what was ranked beside it":
         "把排序保存为表格，旁边附上峰和排序对象的记录",

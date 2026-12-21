@@ -99,6 +99,8 @@ class BatchRun:
     """Coordinate a worker publishing a preview with Clear/dispose releasing the same batch."""
     display: Optional[dict] = None
     """How the pictures are drawn (``FrameJob.display``)."""
+    time_step_s: Optional[float] = None
+    """Series ▸ Time Step…: the frames' constant interval (``FrameJob.time_step_s``)."""
     requested: int = 0
     """The frames the batch was to export (every n-th of the listed ones)."""
     stopped: bool = False

@@ -319,6 +319,52 @@ def test_an_untouched_model_is_said_before_start_and_its_run_is_not_green(tmp_pa
     single.dispose()
 
 
+def test_a_model_set_up_on_another_sample_is_said_before_start(tmp_path) -> None:
+    """A single frame of another sample fitted earlier: its model and fitting range would start the series."""
+    single, series = _pages()
+    other = tmp_path / "elsewhere"
+    other.mkdir()
+    _write(other / "film_b_fit_input.dat", 3.0, 7)
+    single.open_curve(other / "film_b_fit_input.dat")
+    single.set_model(_model(3.0))
+    folder = _series(tmp_path)
+    assert _open_series(series, folder)
+    assert series.step_rail.state("start") == "warn"
+    assert series.step_rail.detail("start").endswith("set up on film_b_fit_input.dat, not a curve of this series")
+    assert not series.setup_note.isHidden() and "model of another curve" in series.setup_note.text()
+    single.open_curve(folder / "run_00002_fit_input.dat")  # a frame of the series, the model carried over unchanged
+    series.refresh()
+    assert "film_b_fit_input.dat" in series.step_rail.detail("start")
+    single.set_model(_model(5.2))  # set up on this frame
+    series.refresh()
+    assert series.step_rail.state("start") == "ok" and series.setup_note.isHidden()
+    series.dispose()
+    single.dispose()
+
+
+def test_a_first_frame_that_differs_most_is_said_but_fitted(tmp_path) -> None:
+    """Growth from small particles: the first frame differs most from the rest, which the search compares on one side
+    only; it is the start of the kinetics, so it is kept."""
+    radii = [2.0] + [5.0 + 0.01 * index for index in range(11)]
+    folder = _series(tmp_path, radii)
+    single, series = _pages()
+    single.open_curve(folder / "run_00002_fit_input.dat")
+    single.set_model(_model(5.0))
+    assert _open_series(series, folder)
+    end = time.monotonic() + 60
+    while series._series_stages is None and time.monotonic() < end:
+        series.stage_tasks.wait(0.1)
+        QApplication.processEvents()
+    stages = series._series_stages
+    assert stages is not None and 0 in stages.odd_rows
+    assert "frame 1 differs most from its neighbours at an end of the series and is kept" in series.stages_label.text()
+    assert "odd frames: 1" not in series.stages_label.text()
+    assert series.skip_odd_check.isHidden() or "(0)" not in series.skip_odd_check.text()
+    assert series._without_odd(series._listed())[0] == 0
+    series.dispose()
+    single.dispose()
+
+
 def test_a_second_start_asks_before_results_that_were_not_saved_go(tmp_path, monkeypatch) -> None:
     single, series, folder = _fitted(tmp_path, RADII[:3])
     before = dict(series.fits)
@@ -540,8 +586,8 @@ def test_a_series_is_named_by_the_folder_that_holds_it() -> None:
     assert series_name("/data/beamtime/sampleA/gimap_analysis/handover/fit_input") == "sampleA · handover"  # a Batch Export
     assert series_name("/data/beamtime/sampleA/gimap_analysis") == "sampleA"  # listed with its subfolders
     assert series_name("/data/beamtime/sampleA/GIMaP_Analysis/Fit_Input") == "sampleA"
-    assert series_name("/data/beamtime/curves") == "beamtime/curves"  # any other folder: its last two names
-    assert series_name("/data/beamtime/sampleA/fit_input") == "beamtime/sampleA"
+    assert series_name("/data/beamtime/curves") == "beamtime · curves"  # any other folder: its last two names
+    assert series_name("/data/beamtime/sampleA/fit_input") == "beamtime · sampleA"
     assert series_name("/gimap_analysis/fit_input") == "gimap_analysis"  # nothing above it to name it by
     assert series_name("curves") == "curves" and series_name("") == ""
 

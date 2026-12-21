@@ -408,7 +408,8 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
         self._series_q_chosen = False  # (another series: its window starts where it changes most)
         self.series_clock_label.hide()
         self.series_axis_combo.model().item(self.series_axis_combo.findData("time")).setEnabled(True)
-        self.series_axis_combo.view().setRowHidden(self.series_axis_combo.findData("time"), False)
+        self.series_axis_combo.view().setRowHidden(self.series_axis_combo.findData("time"),
+                                                   getattr(self, "_series_log", None) is not None)  # (Time Step kept)
         self.series_selection.hide()
         self._series_rows = []
         self._series_forget_angles()

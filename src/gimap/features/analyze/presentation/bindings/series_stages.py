@@ -34,6 +34,9 @@ ODD_SPECULAR = "{why}; the specular reflection lies in this frame's cut (αi = {
 from ..excluded_frames import ExcludedFrames
 from ..views.series_view import CHANGE_TITLE
 
+CHANGE_AXIS = "Change (main component, {share} %)"
+"""The trace's y axis: the main component of the change along the series and its share of the change."""
+
 ZOOM_SETTLES_MS = 700
 """The stages of “the x range shown” are found again this long after the map's view last moved."""
 
@@ -302,7 +305,7 @@ class SeriesStagesMixin:
         share = change_share(stages)
         self.series_trace_plot.set_title(CHANGE_TITLE)
         self.series_trace_plot.title_label.setToolTip(trf("Main component: {share:.0f} % of the change", share=share))
-        self.series_trace_plot.set_labels(frame_axis, f"Change ({share:.0f} %)")  # (short: a plot's height)
+        self.series_trace_plot.set_labels(frame_axis, trf(CHANGE_AXIS, share=f"{share:.0f}"))
         if timed:
             self._series_whole_frames(frames)
         self.series_trace_plot.set_curves(curves, colors, markers=markers)

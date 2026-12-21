@@ -15,7 +15,7 @@ import numpy as np
 
 from src.gimap.shared.figures import COLUMN_WIDTH_CM, publication_figure, save_figure, style_publication_axes
 
-from .figures import draw_curves, draw_error_bars, limit_to_view, wrapped_label
+from .figures import curve_axes, draw_curves, draw_error_bars, limit_to_view, wrapped_label
 
 GUTTER_CM = 0.4
 DOUBLE_WIDTH_CM = 2 * COLUMN_WIDTH_CM + GUTTER_CM
@@ -70,12 +70,15 @@ def write_image_and_plots(
         picture.set_title(title, fontsize=FONT_PT)
     _letter(picture, 0)
     for row, plot in enumerate(plots):
-        axes = figure.add_subplot(grid[row, 1])
+        axes, sticks = curve_axes(figure, grid[row, 1], plot.get("marks", ()))
         draw_curves(axes, plot["curves"], log_y=plot.get("log_y", True), log_x=plot.get("log_x", False),
                     colors=plot.get("colors"), legend_pt=FONT_PT - 1, marks=plot.get("marks", ()),
-                    mark_names=plot.get("mark_names", ()), show_points=plot.get("show_points"))
+                    mark_names=plot.get("mark_names", ()), show_points=plot.get("show_points"), sticks=sticks)
         draw_error_bars(axes, plot.get("error_bars", ()), log_y=plot.get("log_y", True))
-        axes.set_xlabel(wrapped_label(plot.get("x_label", ""), 48))
+        (sticks or axes).set_xlabel(wrapped_label(plot.get("x_label", ""), 48))
+        if sticks is not None:
+            style_publication_axes(sticks)
+            sticks.tick_params(left=False, right=False, labelleft=False)
         axes.set_ylabel(wrapped_label(plot.get("y_label", ""), 36))
         if plot.get("title"):
             axes.set_title(plot["title"], fontsize=FONT_PT)

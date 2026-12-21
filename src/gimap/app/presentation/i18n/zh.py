@@ -515,7 +515,7 @@ ZH = {
     "Peak FWHM": "峰宽 FWHM",
     "Peak area": "峰面积",
     "Peak height": "峰高",
-    "Peak Table of Every Frame…": "每帧的峰表…",
+    "Peak in the Window as Table…": "窗口内的峰（表格）…",
     # -- Fitting steps (fit_steps.py) ---------------------------------------------------
     'Open a curve, or Send to Fitting in Analyze': '打开一条曲线，或在分析中“发送到拟合”',
     'Choose at least one component (Components)': '至少选择一个组分（组分）',
