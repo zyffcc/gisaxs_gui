@@ -240,7 +240,7 @@ def test_find_beam_stop_is_the_first_tool_of_the_mask_step(tmp_path) -> None:
         page.close()
 
 
-def _stop_page(tmp_path, data):
+def _stop_page(tmp_path, data, mode="transmission"):
     from src.gimap.features.analyze.bootstrap import create_analyze_view_model
     from src.gimap.features.analyze.presentation.page import AnalyzePage
     from src.gimap.integrations.state import InMemoryInstrumentProfileRepository
@@ -255,7 +255,7 @@ def _stop_page(tmp_path, data):
     page = AnalyzePage(create_analyze_view_model(_context(InMemoryInstrumentProfileRepository([profile]))))
     page.resize(1500, 950)
     page.show()
-    page.set_mode_choice("transmission")
+    page.set_mode_choice(mode)
     page.add_paths([str(frame)])
     _settle(page, lambda: page.view_model.state.analysis is not None
             and page.view_model.state.analysis.reduction is not None)
@@ -351,3 +351,25 @@ def test_the_check_runs_once_per_folder_and_set_up(tmp_path) -> None:
         page.dispose()
         page.close()
     assert page._stop_runner is None and page._stop_key is None
+
+
+def test_without_an_incidence_angle_a_grazing_frame_is_not_checked_for_a_beam_stop(tmp_path) -> None:
+    """At grazing incidence the shadow is looked for above the sample horizon, which αi places. With αi missing (0°
+    used) a stop over the direct beam looked as if it reached the scattering, and the note went away once αi was
+    typed; now nothing is said until αi is known (the Geometry step asks for it)."""
+    from tests.test_giwaxs_workspace import _settle
+
+    data, valid, _shadow = _transmission()
+    data[~valid] = np.nan
+    page = _stop_page(tmp_path, data, mode="gisaxs")
+    try:
+        assert page.view_model.state.analysis.incidence_preview
+        assert page._stop_key is None and page.mask_stop_label.isHidden()
+        assert "Beam stop" not in page.step_rail.detail("mask") and "αi missing" in page.step_rail.detail("geometry")
+        page._use_incidence(0.2)
+        _settle(page, lambda: not page.view_model.state.analysis.incidence_preview)
+        assert page._stop_key is not None  # (checked once αi places the horizon)
+    finally:
+        page.tasks.wait(30)
+        page.dispose()
+        page.close()

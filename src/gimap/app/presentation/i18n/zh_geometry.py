@@ -42,6 +42,7 @@ GEOMETRY_ZH = {
         "⚠ 请核对距离 · 当前曲线采用 {used} mm · 文件头 {header} mm",
     "Bin · {count} pixels": "分箱 · {count} 个像素",
     "No bin here": "此处没有分箱数据",
+    "No points between {low} and {high} {unit}": "{low} 到 {high} {unit} 之间没有数据点",
     "Non-positive bin hidden on log scale": "对数显示已隐藏非正强度的分箱",
     # -- Geometry Calibration: energy and tilt ------------------------------------------------
     "Required": "必填",

@@ -1827,7 +1827,7 @@ Choose a tool under **User mask**. **Exclude pixels** adds the selected area to 
 
 | To select | What to do |
 |---|---|
-| The beam stop and its holder | Choose **Find beam stop** (the first tool) and press **Preview mask**. GIMaP traces the dark area at the beam centre with a 2 px margin and shows it in red (in GISAXS and GIWAXS only above the sample horizon, and only an area about as dark as the sample's shadow below it: weak scattering is not taken for a stop); **Darker than** shows the threshold it used, in the frame's units. Check the red area and press **Apply mask edit**: the stop becomes one polygon in the list, the same pixels in every frame. If the area is too large (the status line says so above 15 % of the detector) or too small, change **Darker than** and preview again; empty the field (it then reads **Suggested**) to find the threshold anew. A holder that crosses a module gap or fades into a weak far field ends there: add the rest with **Polygon**. Run Automatic Analysis of a SAXS frame does this step by itself when the mask is empty (section 5.5). While no user mask is set, GIMaP looks for this dark area by itself, once per folder and detector set-up: when it finds one, the Mask step reads *Beam stop not masked?* instead of ✓, and a line in the step offers **Preview beam stop**, which does the same as Find beam stop; nothing is masked until you press **Apply mask edit**. The record and the Methods paragraph name the polygon as the beam stop's traced shadow, not as a mask you drew. |
+| The beam stop and its holder | Choose **Find beam stop** (the first tool) and press **Preview mask**. GIMaP traces the dark area at the beam centre with a 2 px margin and shows it in red (in GISAXS and GIWAXS only above the sample horizon, and only an area about as dark as the sample's shadow below it: weak scattering is not taken for a stop); **Darker than** shows the threshold it used, in the frame's units. Check the red area and press **Apply mask edit**: the stop becomes one polygon in the list, the same pixels in every frame. If the area is too large (the status line says so above 15 % of the detector) or too small, change **Darker than** and preview again; empty the field (it then reads **Suggested**) to find the threshold anew. A holder that crosses a module gap or fades into a weak far field ends there: add the rest with **Polygon**. Run Automatic Analysis of a SAXS frame does this step by itself when the mask is empty (section 5.5). While no user mask is set, GIMaP looks for this dark area by itself, once per folder and detector set-up (in GISAXS and GIWAXS once αi is known, since αi places the horizon): when it finds one, the Mask step reads *Beam stop not masked?* instead of ✓, and a line in the step offers **Preview beam stop**, which does the same as Find beam stop; nothing is masked until you press **Apply mask edit**. The record and the Methods paragraph name the polygon as the beam stop's traced shadow, not as a mask you drew. |
 | Rectangle or ellipse | Press **Draw** and click opposite corners of its bounding box. |
 | Polygon | Press **Draw** and click the vertices. Double-click or press `Enter` to close, `Backspace` to remove a vertex, or `Esc` to cancel. |
 | Circle or annulus | Press **Draw** and click the centre. For a circle, click the rim. For an annulus, click the inner rim, then the outer rim. |
@@ -1868,28 +1868,42 @@ number of filled pixels. Curves using mirror filling use pixel scatter for their
 curve uses measured pixels and their own uncertainties (sections 5.4–5.5).
 
 Measured data can fill the gaps instead: frames of the same sample taken with the detector moved by a few
-millimetres. **Analyze ▸ Combine Detector Positions…** puts them on the pixel grid of the frame shown. **Add
+millimetres. **Analyze ▸ Combine Detector Positions…** puts them on the pixel grid of the frame shown (the Mask step
+points to it when the gaps leave out more than 1 % of the detector). **Add
 Frames…** reads them. The list gives each frame's exposure time (*t = 2 s*; *t = ?* when its header has none) and a
-mark: ✓ the overlap agrees, ! a point to read, ✗ not combined, … still being checked. The shift of each (**Δrow**,
-**Δcol**, in pixels) is found from its overlap with the frame shown; a shift can also be typed, and one the overlap
+mark: ✓ the overlap agrees, ! a point to read, ✗ not combined, … still being checked. The box under the list is about
+the selected frame and names it. The shift of each (**Δrow**, **Δcol**, in pixels) is found from its overlap with the
+frame shown; a shift can also be typed, and one the overlap
 puts elsewhere is said. A regular pattern (a lattice of spots, fringes) matches at every period: the smallest move is
 taken, and the line names the other shift at which the pattern repeats. The line under the shift says whether the
 overlap agrees: the same intensity at the same dose and the same pattern (*Overlap: 1.01× the intensity of the frame
 on screen, the same pattern (…)*). A frame much brighter or fainter, or with another pattern (a moved sample, beam
 damage, another αi or a wrong shift), is marked ✗ and not combined until that is resolved; a smaller difference is
 marked !. **Scale this frame to the overlap** matches a frame without a usable exposure time or monitor; it needs
-bright pixels in common. **Combine and Open…** writes `<frame>_positions<N>.tif`, its counting error `_sigma.tif` and
-a JSON record into a folder you choose, and opens the combined frame. Written into another folder, the combined frame
-keeps the calibration of the frame shown and the αi typed for it: in a folder inside the data folder (such as
-`gimap_analysis`) the calibration file is used there too; in any other folder the calibration is placed beside the
-combined frame alone, as `<frame>_positions<N>.poni`. A message that stays until closed says what was kept. With
+bright pixels in common. **Gap guard of the frames** leaves out the pixels next to each frame's module gaps and bad
+pixels on its own grid, before the shift (it starts at the **Gap guard** of Corrections; changed here, it is used for
+this combination only, and the overlaps are checked again with it). The line beside it counts the pixels no frame covers once combined. A shift smaller than a gap
+widened by the guard on both sides leaves the middle of that gap empty; the line then names the largest guard that
+fills it (*… with a guard of 1 px: 1650 px (0.17 %)*). A smaller guard keeps pixels nearer the module edges: look
+for spikes at the gaps in the cuts. **Combine and Open…** writes `<frame>_positions<N>.tif` (N: the detector
+positions; frames taken at one position count once), its counting error `_sigma.tif` and a JSON record into a folder
+you choose, and opens the combined frame; the message says how many pixels no frame covers. The combined frame keeps
+the calibration of the frame shown and the αi typed for it. A calibration chosen for the data (**Load .poni…**,
+**Choose calibration…**) is used for a folder inside the data folder (such as `gimap_analysis`) too; in any other
+folder, and for a `.poni` beside the frame wherever the combined frame goes, the calibration is placed beside the
+combined frame as `<frame>_positions<N>.poni`. A message that stays until closed says what was kept. With
 **Error model** Automatic its curves take their error bars from `_sigma.tif`, except when a dark or background frame
-is subtracted or the frame is mirror-filled. The Data step says so (*Combined frame · 2 detector positions · record …*), and the CSV header,
-`_analysis.json` and **Copy Methods Text** say that the frame is combined. Shifts are applied in whole pixels; a
-fraction above 0.25 px is shown with the q offset it causes. Each frame's own bad pixels and the gap guard are removed
-on its own grid before the shift; masks apply to the combined frame. The dark frame and the flat field must be off,
+is subtracted or the frame is mirror-filled. The Data step says so (*Combined frame · 2 detector positions · record
+…*, with the gap guard and the pixels no frame covers). The CSV header and `_analysis.json` name the frames with their
+shifts, a frame scaled to the overlap with its factor, the gap guard and the pixels no frame covers; **Copy Methods
+Text** gives the frames, positions, shifts, guard and scaling, and error bars from the counting statistics. The
+combined frame is not guarded again when it is analysed (the Mask step says so). A sum of a combined frame and a
+frame it holds, or of two combined frames that hold the same frame, is refused: it would count that frame twice. Shifts are applied in whole pixels; a fraction above
+0.25 px is shown with the q offset it causes. Each frame's own bad pixels are removed on its own grid before the
+shift; masks apply to the combined frame. The dark frame and the flat field must be off,
 as they move with the detector. A frame at another detector position, analysed on its own, needs its own beam centre:
-the calibration of the frame shown does not fit it. Method and thresholds: *Physics and Methods* 4.13.
+the calibration of the frame shown does not fit it. Opened in the same session with that beam centre, its Geometry
+step says so and gives its own beam centre (x − Δcol, y − Δrow). Method and thresholds: *Physics and Methods* 4.13.
 
 Under **Corrections**, choose a beam-off **Dark frame** `K` and a background frame `B` from the same detector.
 Set **Dark scale** for the sample and **Scale** for the background. **Auto** beside **Scale** scales the background
@@ -1914,7 +1928,7 @@ says so as well. [Physics and Methods 4.6](Physics_Manual.md#46-background-subtr
 lacks an exposure; clear **Auto** to enter another ratio. Select **Background is already dark-subtracted** for a processed
 background. For NeXus, choose the frame number. You can also set a valid raw intensity range (**Min** / **Max**)
 and the **Gap guard** (default 3 px; 0–20 px, remembered), which also leaves out pixels this close to gaps and bad
-pixels. **Refraction in the film, αc** computes q_z inside a film of that critical angle (q∥ does not change;
+pixels. The Mask step says when it is off or not 3 px, since it is kept between sessions. **Refraction in the film, αc** computes q_z inside a film of that critical angle (q∥ does not change;
 pixels below αc are left out of the q maps and of the cuts in q_z). It is off by default; Physics and Methods 2.6.
 **From composition…** beside it computes αc from the film's chemical formula and mass density at the wavelength of the
 frame and ticks the option (Physics and Methods 9.17). With a phase from a CIF shown in **Phases**, **From** offers it too: its
@@ -6728,9 +6742,9 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Action | Files written | Default location | Record that comes with it |
 |---|---|---|---|
 | Analyze ▸ Data ▸ **Save raw sum as TIFF…** | `<source>_from<first>_sum<count>.tif` | chosen folder | matching JSON, numbered together on a name clash |
-| Analyze ▸ **Combine Detector Positions…** | `<frame>_positions<N>.tif` and `<frame>_positions<N>_sigma.tif` | chosen folder | matching JSON (inputs with SHA-256, shifts, overlap checks), numbered together on a name clash; `<frame>_positions<N>.poni` (the calibration of the frame shown) in a folder outside the data folder |
+| Analyze ▸ **Combine Detector Positions…** | `<frame>_positions<N>.tif` and `<frame>_positions<N>_sigma.tif` | chosen folder | matching JSON (inputs with SHA-256, shifts, overlap checks, gap guard, pixels covered by each number of frames), numbered together on a name clash; `<frame>_positions<N>.poni` (the calibration of the frame shown) unless a calibration chosen for the data applies to the folder; N counts detector positions |
 | Analyze ▸ Data ▸ **Pixel maxima and rates…** ▸ **Save pixel table…** | `pixel_maxima.csv` | chosen folder | source and settings in the CSV |
-| Analyze ▸ **Export Curves** (`Ctrl+E`, §5.8) | `<stem>_<curve>.csv` per curve, plus `<stem>_fit_input.dat`, `<stem>_analysis.json` and `<stem>_methods.txt` (the Methods paragraph). Names include `_frameNNNN` for a multi-frame source and `_sumN` for a sum. **Also as NXcanSAS (.h5)** adds `<stem>_nxcansas.h5`. | `gimap_analysis/` beside the data, shown under the button in the Export step; **Change…** picks another, which applies while you stay with data of the same folder. A repeated export goes into a new numbered subfolder (`curves_2`, …). | `<stem>_analysis.json` (settings, geometry with the tilt of a `.poni`, corrections, pixels left out, error model, binning, UTC time of writing) and `#` header lines |
+| Analyze ▸ **Export Curves** (`Ctrl+E`, §5.8) | `<stem>_<curve>.csv` per curve, plus `<stem>_fit_input.dat`, `<stem>_analysis.json` and `<stem>_methods.txt` (the Methods paragraph). Names include `_frameNNNN` for a multi-frame source and `_sumN` for a sum. **Also as NXcanSAS (.h5)** adds `<stem>_nxcansas.h5`. | `gimap_analysis/` beside the data, shown under the button in the Export step; **Change…** picks another, which applies while you stay with data of the same folder. A repeated export goes into a new numbered subfolder (`curves_2`, …). | `<stem>_analysis.json` (settings, geometry with the tilt of a `.poni`, corrections, pixels left out, error model, binning, the ranges each curve has no points in, UTC time of writing) and `#` header lines (`# no points between` names where a curve has no rows: a module gap, a masked range) |
 | Analyze plots ▸ **Save ▸ Curves as Data…** | the CSV files of that plot and `_analysis.json` | folder dialog in `gimap_analysis/` | as Export |
 | Analyze plots and images ▸ figures (**Plot as Figure…**, **View as Figure…**, **Analyze ▸ Figures ▸ Save Image…** …) | PNG, TIFF, SVG or PDF, light colours | dialog in `gimap_analysis/` | none |
 | Analyze ▸ **Save q-Map Data…**, **View Data as CSV…** (also **Analyze ▸ Figures**) | `<stem>_qmap.csv`, `<stem>_cake.csv` | dialog in `gimap_analysis/` | `#` header lines (source, frame, axes) |

@@ -304,3 +304,23 @@ def test_an_incidence_angle_of_zero_is_not_stated_as_the_angle_of_the_measuremen
     assert "at an incidence angle of 0°" not in text
     assert ("The incidence angle was recorded as 0°, so q_z, the exit angles and the Yoneda band are not to be "
             "used.") in text
+
+
+def test_a_frame_at_the_first_position_is_no_move_and_a_scaled_frame_is_named_by_its_shift():
+    """Combine Detector Positions: a second frame at the first one's position is not listed as a move of (0, 0); a
+    frame scaled to the overlap is named by its shift (a file name is no part of a paper's methods), and frames all
+    at one position are said to be so."""
+    from src.gimap.shared.methods_text import _combined, render
+
+    def said(inputs, positions):
+        combined = {"frames": len(inputs), "positions": positions, "inputs": inputs}
+        return " ".join(render(item) for item in _combined(combined))
+
+    first = {"name": "a.tif", "rows": 0, "cols": 0}
+    text = said([first, {"name": "b.tif", "rows": 0, "cols": 0, "intensity_factor": 0.5},
+                 {"name": "c.tif", "rows": 20, "cols": 9}], 2)
+    assert "3 frames taken at 2 detector positions (moved by (20, 9) pixels" in text and "(0, 0)" not in text
+    assert "A frame at the position of the first was put on the dose of the first frame" in text
+    assert ".tif" not in text
+    assert said([first, {"name": "b.tif", "rows": 0, "cols": 0}], 1) == (
+        "The frame was combined from 2 frames taken at one detector position, weighted by their dose.")

@@ -1202,3 +1202,14 @@ def test_the_length_scale_of_a_resolved_peak_carries_its_error_and_a_shoulder_no
     assert " ± " in spacing_number(record)
     assert spacing_number({"kind": "shoulder", "distance_nm": 55.62, "distance_err_nm": None}) == "55.6"
     assert spacing_number({"kind": "broad_maximum", "distance_nm": 7.624}) == "7.62"
+
+
+def test_the_angle_review_names_the_entered_angle_before_a_frame_estimate():
+    """Before any frame estimate (a new frame, or one made by Combine Detector Positions), Review αi names the αi of
+    the bar with its source, not “No αi given” beside “In use: αi …”."""
+    from src.gimap.features.assistant.presentation.guided_angle import comparison_lines
+
+    lines = comparison_lines(None, 0.35, (0.35, "Entered"))
+    assert lines[0] == "Nominal αi 0.35° · Entered" and lines[-1].startswith("In use: αi 0.35°")
+    assert comparison_lines(None, None)[0] == "No αi given"
+    assert comparison_lines({}, None, ("not a number", "Notes"))[0] == "No αi given"

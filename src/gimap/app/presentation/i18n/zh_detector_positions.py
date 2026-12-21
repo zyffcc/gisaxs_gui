@@ -110,4 +110,41 @@ DETECTOR_POSITIONS_ZH = {
     "Calibration “{name}” is used for it too.": "它也使用标定“{name}”。",
     "The calibration of the frame shown is copied beside it: {name}.": "当前帧的标定已复制到它旁边：{name}。",
     "αi {value}° is kept for it.": "它沿用 αi {value}°。",
+    # gap guard and the pixels no frame covers
+    "Gap guard of the frames": "各帧的缝隙保护",
+    "Pixels this close to a module gap or a bad pixel are left out of each frame before the frames are combined (edge "
+    "pixels often read wrong). For this combination only: Corrections ▸ Gap guard stays as it is":
+        "合并前，各帧中距模块缝隙或坏像素这么近的像素会被排除（边缘像素读数常常不准）。只用于这次合并：校正 ▸ 缝隙保护"
+        "的设置不变",
+    "Without data after combining: {pixels} px ({share} % of the detector).": "合并后没有数据：{pixels} px（占探测器的 {share} %）。",
+    "Without data after combining: {pixels} px ({share} %). The gap guard widens every gap by {guard} px on each side, "
+    "more than the shifts cover; with a guard of {smaller} px: {fewer} px ({fewer_share} %). It keeps pixels nearer "
+    "the module edges: look for spikes at the gaps in the cuts.":
+        "合并后没有数据：{pixels} px（{share} %）。缝隙保护让每条缝隙两侧各加宽 {guard} px，超过了移位能覆盖的范围；"
+        "保护设为 {smaller} px 时：{fewer} px（{fewer_share} %）。这样会保留更靠近模块边缘的像素：请检查切线在缝隙"
+        "处有没有尖峰。",
+    "Counting the pixels no frame covers …": "正在统计没有任何帧覆盖的像素 …",
+    "Shift and overlap of {name}": "{name} 的移位和重叠",
+    "Combined frame · {frames} frames at {n} detector positions · record {record}":
+        "合并帧 · {n} 个探测器位置的 {frames} 帧 · 记录 {record}",
+    "Gap guard {guard} px on each frame · no frame covers {pixels} px ({share} %)":
+        "每帧缝隙保护 {guard} px · 没有任何帧覆盖 {pixels} px（{share} %）",
+    "No frame covers {pixels} px of it ({share} % of the detector).": "其中 {pixels} px 没有任何帧覆盖（占探测器的 {share} %）。",
+    "{combined} holds {frame} already (Combine Detector Positions): a sum of the two counts it twice. Leave one of "
+    "them out of the sum.":
+        "{combined} 已经包含 {frame}（合并探测器位置）：两者相加会把它算两次。请从求和中去掉其中一个。",
+    # the Mask step
+    "· gap guard: {px} px on each frame before they were combined, not again": "· 缝隙保护：合并前每帧 {px} px，合并后不再重复",
+    "· gap guard off (0 px, kept between sessions): pixels next to module gaps are used":
+        "· 缝隙保护已关闭（0 px，会在下次启动时保留）：模块缝隙旁的像素也被使用",
+    "· gap guard {px} px (kept between sessions; usually {default} px)": "· 缝隙保护 {px} px（会在下次启动时保留；通常为 {default} px）",
+    "gap guard off": "缝隙保护已关闭",
+    "Detector moved by {rows} rows, {cols} columns from {reference}, whose beam centre is in use: this frame's "
+    "is at x {x}, y {y} px":
+        "探测器相对 {reference} 移动了 {rows} 行、{cols} 列，当前用的是 {reference} 的光束中心：这一帧的光束中心在 x {x}、y {y} px",
+    "· frames taken with the detector moved fill the gaps: Analyze ▸ Combine Detector Positions…":
+        "· 探测器移动后拍的帧可以填补缝隙：分析 ▸ 合并探测器位置…",
+    "{first} and {second} both hold {frame} (Combine Detector Positions): a sum of them counts it twice. "
+    "Leave one of them out of the sum.":
+        "{first} 和 {second} 都含有 {frame}（合并探测器位置）：把它们相加会把这一帧算两次。请从求和中去掉其中一个。",
 }

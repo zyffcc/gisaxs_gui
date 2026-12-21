@@ -56,6 +56,7 @@ from .geometry_checks import geometry_header
 from .geometry_files import SiblingPoni, geometry_references
 from .incidence_record import selected_incidence_record
 from .detector_response import with_profile_response
+from .detector_positions import counted_twice
 from .reduction_errors import reduction_errors
 from .geometry_resolution import (ResolveGeometry, SaveInstrumentProfile, center_not_used_message, header_beam_center,
                                   held_profile_message, refused_profile_message)
@@ -120,10 +121,15 @@ class AnalyzeFrame(FramePreprocessingMixin):
             total = FrameSum()  # one frame in memory at a time: Sum 40 of a 15 Mpx detector held 3 GB as a list
             counts = not floating(image.metadata)
             total.add(data, valid, counts=counts)
+            seen = [(Path(request.path).name, image.metadata)]  # (a combined frame and a frame it holds)
             for path, index in request.summed_frames:
                 if on_frame is not None:
                     on_frame(len(headers))
                 extra = self.frames.load(path, index)
+                seen.append((Path(path).name, extra.metadata))
+                twice = counted_twice(seen)
+                if twice is not None:
+                    raise ValueError(twice)
                 contains_sums |= bool((extra.metadata or {}).get("saved_detector_sum"))
                 extra_data = detector_values(extra.data)
                 counts = counts and not floating(extra.metadata)

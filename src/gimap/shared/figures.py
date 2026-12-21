@@ -61,21 +61,34 @@ def break_at_gaps(x, y) -> tuple[np.ndarray, np.ndarray]:
     """
     x = np.asarray(x, dtype=np.float64)
     y = np.asarray(y, dtype=np.float64)
-    if x.size < 3:
+    gaps = gap_steps(x)
+    if gaps.size == 0:
         return x, y
+    return np.insert(x, gaps + 1, np.nan), np.insert(y, gaps + 1, np.nan)
+
+
+def gap_steps(x) -> np.ndarray:
+    """The indices i at which the step from ``x[i]`` to ``x[i + 1]`` is a gap, as ``break_at_gaps`` finds them."""
+    x = np.asarray(x, dtype=np.float64).ravel()
+    if x.size < 3:
+        return np.zeros(0, dtype=int)
     step = np.abs(np.diff(x))
     usable = np.isfinite(step) & (step > 0)
     if not usable.any():
-        return x, y
+        return np.zeros(0, dtype=int)
     typical = float(np.median(step[usable]))
     before = np.concatenate([[np.inf], step[:-1]])
     after = np.concatenate([step[1:], [np.inf]])
     local = np.minimum(before, after)
     local = np.where(np.isfinite(local), local, typical)
-    gaps = np.flatnonzero(usable & (step > GAP_FACTOR * np.maximum(local, typical)))
-    if gaps.size == 0:
-        return x, y
-    return np.insert(x, gaps + 1, np.nan), np.insert(y, gaps + 1, np.nan)
+    return np.flatnonzero(usable & (step > GAP_FACTOR * np.maximum(local, typical)))
+
+
+def gap_ranges(x) -> list[tuple[float, float]]:
+    """The measured points on either side of each gap of ``x`` (``gap_steps``), ``[(before, after), …]``: the ranges
+    a curve has no point in, as its CSV header and record name them."""
+    x = np.asarray(x, dtype=np.float64).ravel()
+    return [(float(x[i]), float(x[i + 1])) for i in gap_steps(x)]
 
 
 CJK_FONTS = ("Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "SimHei",

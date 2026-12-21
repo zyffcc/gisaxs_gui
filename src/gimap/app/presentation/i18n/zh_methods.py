@@ -33,11 +33,29 @@ METHODS_ZH = {
         "换算 q 时计入了样品绕光束 {roll}° 的滚转。",
     "{frames} frames were summed (total exposure {seconds} s).": "{frames} 帧求和（总曝光 {seconds} s）。",
     "{frames} frames were summed.": "{frames} 帧求和。",
-    "The frame was combined from {frames} frames taken with the detector at different positions, shifted onto one "
-    "pixel grid in whole pixels and weighted by their dose; intensities are counts at the dose of the first frame "
-    "(exposure {seconds} s).":
-        "该帧由探测器在不同位置拍摄的 {frames} 帧合并而成：各帧按整像素移到同一像素网格上，并按剂量加权；"
+    "The frame was combined from {frames} frames taken with the detector at different positions (moved by {shifts} "
+    "pixels in rows and columns), shifted onto the pixel grid of the first in whole pixels and weighted by their "
+    "dose.":
+        "该帧由探测器在不同位置拍摄的 {frames} 帧合并而成（探测器按行、列移动 {shifts} 像素）：各帧按整像素移到"
+        "第一帧的像素网格上，并按剂量加权。",
+    "The frame was combined from {frames} frames taken at {positions} detector positions (moved by {shifts} pixels in "
+    "rows and columns), shifted onto the pixel grid of the first in whole pixels and weighted by their dose.":
+        "该帧由在 {positions} 个探测器位置拍摄的 {frames} 帧合并而成（探测器按行、列移动 {shifts} 像素）：各帧按"
+        "整像素移到第一帧的像素网格上，并按剂量加权。",
+    "Pixels within {guard} px of a module gap or a bad pixel were left out of each frame before combining.":
+        "合并前，各帧中距模块缝隙或坏像素 {guard} px 以内的像素已排除。",
+    "The frame moved by ({rows}, {cols}) pixels was put on the dose of the first frame by the intensity of their "
+    "overlap (×{factor}).":
+        "移动了 ({rows}, {cols}) 像素的那一帧按两帧重叠区的强度换算到第一帧的剂量（×{factor}）。",
+    "A frame at the position of the first was put on the dose of the first frame by the intensity of their overlap "
+    "(×{factor}).":
+        "与第一帧位置相同的一帧按两帧重叠区的强度换算到第一帧的剂量（×{factor}）。",
+    "The frame was combined from {frames} frames taken at one detector position, weighted by their dose.":
+        "这一帧由在同一探测器位置拍摄的 {frames} 帧按剂量加权合并而成。",
+    "Intensities are counts at the dose of the first frame (exposure {seconds} s).":
         "强度为第一帧剂量下的计数（曝光 {seconds} s）。",
+    "The uncertainties are the counting errors of the combined frames, propagated through the combination.":
+        "不确定度为参与合并各帧的计数误差，经合并传递而来。",
     "The frame was combined from {frames} frames taken with the detector at different positions, shifted onto one "
     "pixel grid in whole pixels and weighted by their dose.":
         "该帧由探测器在不同位置拍摄的 {frames} 帧合并而成：各帧按整像素移到同一像素网格上，并按剂量加权。",

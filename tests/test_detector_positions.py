@@ -343,8 +343,10 @@ def test_the_combined_frame_says_so_in_its_record_csv_and_methods_and_keeps_the_
     assert "combined_positions" not in load_detector_image(changed).metadata
     lines = _frame_lines({"frame_index": 0, "frame_count": 1, "combined_positions": combined})
     assert any("combined from 2 detector positions" in line and combined["record"] in line for line in lines)
-    said = render(_exposure({"combined_positions": combined, "header_values": {"exposure_time_s": 1.0}})[0])
+    said = " ".join(render(item) for item in _exposure({"combined_positions": combined,
+                                                        "header_values": {"exposure_time_s": 1.0}}))
     assert "combined from 2 frames" in said and "dose of the first frame (exposure 1 s)" in said
+    assert "moved by (17, -5) pixels in rows and columns" in said and "film_pos1" not in said
     assert combined["record"] not in said  # (a local file name is no part of a paper's Methods)
 
 
@@ -425,6 +427,7 @@ def test_the_combined_frame_opens_with_the_calibration_and_angle_of_the_frame_sh
         page.add_paths([first])
         _done(page)
         assert page.view_model.state.analysis.resolution.how == "file"
+        assert "Analyze ▸ Combine Detector Positions…" in page.mask_summary_label.text()  # (its module gaps)
         page._use_incidence(0.35)
         _done(page)
         page.detector_positions_dialog()
@@ -434,8 +437,22 @@ def test_the_combined_frame_opens_with_the_calibration_and_angle_of_the_frame_sh
         assert analysis.resolution.how == "file" and analysis.geometry.incidence_deg == pytest.approx(0.35)
         assert page.incidence_carried() is None and analysis.error_model_used == "sigma"
         assert "2 detector positions" in page.sum_summary.text() and "σ frame" in page.sum_summary.text()
+        assert "Gap guard 3 px on each frame" in page.sum_summary.text()
+        assert "gap guard: 3 px on each frame before they were combined" in page.mask_summary_label.text()
+        assert "Combine Detector Positions" not in page.mask_summary_label.text()  # (its gaps are filled)
         said, options = next(toast for toast in toasts if "Combined frame saved" in toast[0])
         assert "copied beside it" in said and "αi 0.35°" in said and options["timeout_ms"] == 0
+        centre = page.view_model.state.analysis.geometry
+        page.add_paths([second])  # the moved frame on its own, with the calibration beside it (film.poni)
+        names = [page.file_list.item(row).text() for row in range(page.file_list.count())]
+        page.file_list.setCurrentRow(next(row for row, name in enumerate(names) if "film_pos2" in name))
+        _done(page)
+        assert page.view_model.state.analysis.path == second
+        assert page.step_rail.state("geometry") == "warn"
+        detail = page.step_rail.detail("geometry")
+        x, y = centre.beam_center_x_px + 5, centre.beam_center_y_px - 17  # (x − Δcol, y − Δrow)
+        assert "Detector moved by 17 rows, -5 columns from film_pos1.tif" in detail
+        assert f"x {x:.1f}, y {y:.1f} px" in detail
     finally:
         page.dispose()
 
@@ -461,3 +478,162 @@ def test_a_calibration_file_is_confirmed_only_for_a_folder_inside_the_data(folde
     assert "copied beside it" in " ".join(page._carry_to_combined(analysis, elsewhere))
     assert not profiles.find(name).confirmed_for(elsewhere.parent)
     assert elsewhere.with_suffix(".poni").read_bytes() == calibration.read_bytes()
+
+
+def _at_twenty_nine(tmp_path, guard=3):
+    """The frame on screen with its gap guard and a frame with the detector moved by 20 rows and 9 columns: more
+    than the gaps (17 rows, 7 columns), less than the gaps widened by a guard of 3 px on each side."""
+    first = _write(tmp_path / "film_pos1.tif", _frame((0, 0)))
+    second = _write(tmp_path / "film_pos2.tif", _frame((20, 9), seed=3))
+    reference = reference_position(_analysis(first, gap_guard_px=guard))
+    moved = read_position(second, guard_px=guard)
+    found = find_position(reference, moved)
+    check = check_position(reference, moved, found.rows, found.cols, found=found)
+    assert (check.rows, check.cols) == (20, 9) and not check.blocked
+    return first, reference, PositionChoice(moved, found.rows, found.cols, "found", check, found)
+
+
+def test_a_gap_guard_wider_than_the_shift_is_said_with_the_guard_that_fills_and_is_not_applied_again(tmp_path):
+    """Each frame's gap guard widens its gaps before the shift; when the shift does not cover the widened gaps, the
+    dialog's count says so and names the largest guard that fills them. The combined frame records the guard of its
+    frames and is not guarded again when it is analysed (its edges next to a hole are no detector edges)."""
+    from src.gimap.features.analyze.application import AnalyzeFrame, Corrections
+    from src.gimap.features.analyze.application.detector_positions import COVERAGE, COVERAGE_GUARD, coverage
+
+    first, reference, choice = _at_twenty_nine(tmp_path)
+    counted = coverage(reference, [(choice.frame, 20, 9)], 3)
+    template, values = counted.line()
+    assert template == COVERAGE_GUARD and counted.suggested == 1 and values["fewer"] == counted.without[1]
+    assert counted.without[3] > counted.without[1] and coverage(reference, [(choice.frame, 20, 9)], 1).line()[0] == (
+        COVERAGE)
+    held = load_detector_image(combine_positions(reference, [choice], tmp_path / "guard3"))
+    path = combine_positions(reference, [choice], tmp_path / "guard1", guard_px=1)
+    image = load_detector_image(path)
+    assert not np.isfinite(held.data[60, 126:150]).all() and np.isfinite(image.data[60, 126:150]).all()
+    assert not np.isfinite(held.data[136:180, 60]).all() and np.isfinite(image.data[136:180, 60]).all()
+    combined = image.metadata["combined_positions"]
+    record = json.loads(path.with_suffix(".json").read_text())
+    assert combined["gap_guard_px"] == 1 and combined["positions"] == 2 and path.stem.endswith("_positions2")
+    assert combined["uncovered"] == record["pixels_by_frames"].get("0", 0) and record["inputs"][1]["gap_guard_px"] == 1
+    assert [(item["name"], item["rows"], item["cols"]) for item in combined["inputs"]] == [
+        ("film_pos1.tif", 0, 0), ("film_pos2.tif", 20, 9)]
+    analyze, guarded = AnalyzeFrame(_Files(), None), Corrections(bad_pixels=False, gap_guard_px=3)
+    data, valid = _pixels(image)
+    common = {"metadata": image.metadata, "path": path}
+    analyze.correct_pixels(common, data, valid, guarded, None, None)
+    assert np.array_equal(common["valid"], valid)  # not guarded a second time
+    plain = read_position(first, remove_bad=False)  # (its gaps as Analyze reads them)
+    common = {"metadata": plain.metadata, "path": first}
+    analyze.correct_pixels(common, plain.data, plain.valid, guarded, None, None)
+    assert np.count_nonzero(common["valid"]) < np.count_nonzero(plain.valid)  # a frame of the detector is guarded
+
+
+def test_frames_at_one_position_count_once_and_the_record_csv_and_methods_name_them_and_the_scaling(tmp_path):
+    """Two frames taken at the same detector position are two frames but one position: the file name, the CSV header
+    and the Methods text say 3 frames at 2 positions, the shifts and the frame scaled to the overlap."""
+    from src.gimap.features.analyze.infrastructure.adapters.csv_export import _frame_lines
+    from src.gimap.shared.methods_text import _exposure, render
+
+    first, reference, choice = _at_twenty_nine(tmp_path, guard=0)
+    third = read_position(_write(tmp_path / "film_pos2b.tif", _frame((20, 9), seed=5, dose=2.0)))  # header: 1 s
+    found = find_position(reference, third)
+    scaled = check_position(reference, third, found.rows, found.cols, found=found, scale_to_overlap=True)
+    assert scaled.scale == pytest.approx(2.0, rel=0.03) and not scaled.blocked
+    path = combine_positions(reference, [choice, PositionChoice(third, found.rows, found.cols, "found", scaled,
+                                                                found)], tmp_path / "out")
+    combined = load_detector_image(path).metadata["combined_positions"]
+    assert path.stem == "film_pos1_positions2" and (combined["frames"], combined["positions"]) == (3, 2)
+    assert combined["inputs"][2]["intensity_factor"] == pytest.approx(0.5, rel=0.03)
+    lines = "".join(_frame_lines({"frame_index": 0, "frame_count": 1, "combined_positions": combined}))
+    assert "# combined from 3 frames at 2 detector positions" in lines
+    assert "film_pos2.tif (shifted 20 rows, 9 columns)" in lines and "film_pos1.tif (reference)" in lines
+    assert "film_pos2b.tif (shifted 20 rows, 9 columns, intensity ×0.5" in lines
+    assert "# gap guard of each frame before combining: 0 px; pixels no frame covers:" in lines
+    said = " ".join(render(item) for item in _exposure({"combined_positions": combined}))
+    assert "3 frames taken at 2 detector positions (moved by (20, 9) pixels in rows and columns)" in said
+    assert "The frame moved by (20, 9) pixels was put on the dose of the first frame by the intensity of their " \
+        "overlap (×0.5" in said and "film_pos" not in said  # (no file names in a paper's methods)
+    assert "Pixels within" not in said  # no gap guard
+
+
+def test_a_sum_of_a_combined_frame_and_a_frame_it_holds_is_refused_and_its_methods_say_counting_errors(tmp_path):
+    from src.gimap.features.analyze.application import AnalysisRequest, AnalyzeFrame
+    from src.gimap.features.analyze.application.export_record import counting_model_why_not
+    from src.gimap.features.analyze.application.models import Corrections
+    from src.gimap.shared.methods_text import SIGMA_COMBINED, methods_sentences, render
+
+    first, path = _combined(tmp_path)
+
+    class Files(_Files):
+        def frame_count(self, _path):
+            return 1
+
+    analyze = AnalyzeFrame(Files(), None)
+    with pytest.raises(ValueError, match="holds film_pos1.tif already"):
+        analyze._load_frames(AnalysisRequest(path=path, summed_frames=((first, 0),)))
+    other = _write(tmp_path / "film_spot2.tif", _frame((0, 0), seed=9))  # another spot: not held, summed
+    analyze._load_frames(AnalysisRequest(path=path, summed_frames=((other, 0),)))
+    combined = load_detector_image(path).metadata["combined_positions"]
+    record = {"geometry": {"wavelength_angstrom": 1.0, "distance_m": 2.0}, "curves": [{}], "error_model": "sigma_frame",
+              "combined_positions": combined, "corrections": {"sigma_path": str(path.parent / combined["sigma"])}}
+    assert SIGMA_COMBINED in [render(item) for item in methods_sentences(record)]
+    record["corrections"]["sigma_path"] = "/elsewhere/detector_sigma.tif"
+    assert SIGMA_COMBINED not in [render(item) for item in methods_sentences(record)]
+    image = load_detector_image(first)
+    shown = SimpleNamespace(metadata=image.metadata, filled_pixels=None, intensity_scale=None, kind="gisaxs")
+    assert counting_model_why_not(shown, Corrections(bad_pixels=False)) == ""
+    assert counting_model_why_not(shown, Corrections(error_model="sigma")) == "the errors come from a σ frame"
+
+
+def test_the_dialog_counts_what_stays_empty_and_its_own_gap_guard_is_the_one_combined(tmp_path, monkeypatch,
+                                                                                       qt_application):
+    """Under the list the dialog says how many pixels no frame covers; when the gap guard leaves the gaps, it names
+    the guard that fills them. The guard typed there is used for the overlap check and the combination only (the
+    Corrections setting of the page stays), and the title of the shift box names the frame it is about."""
+    from src.gimap.features.analyze.presentation import detector_positions_dialog as dialog_module
+    from src.gimap.features.analyze.presentation.detector_positions_dialog import DetectorPositionsDialog
+
+    first, reference, choice = _at_twenty_nine(tmp_path)
+    opened = []
+    dialog = DetectorPositionsDialog(reference, folder=tmp_path, opened=opened.append)
+    try:
+        assert dialog.guard_box.value() == 3 and dialog.coverage_label.text() == ""
+        other = _write(tmp_path / "film_pos3.tif", _frame((20, 9), seed=7))  # (two frames: each is checked again)
+        monkeypatch.setattr(dialog_module.QFileDialog, "getOpenFileNames",
+                            staticmethod(lambda *args, **kwargs: ([str(choice.frame.path), str(other)], "")))
+        dialog._add()
+        assert dialog.tasks.wait(30)
+        dialog._render()
+        assert dialog.tasks.wait(30)
+        assert "with a guard of 1 px" in dialog.coverage_label.text() and "film_pos3.tif" in dialog.shift_group.title()
+        dialog.guard_box.setValue(1)  # (the overlap is checked again with it)
+        assert all(entry["check"] is None and entry["frame"].guard_px == 1 for entry in dialog.entries)
+        assert len(dialog.entries) == 2 and not dialog.combine_button.isEnabled()
+        dialog._timer.timeout.emit()
+        assert dialog.tasks.wait(30) and dialog.tasks.wait(30)
+        assert all(entry["check"] is not None for entry in dialog.entries) and dialog.combine_button.isEnabled()
+        assert "with a guard of" not in dialog.coverage_label.text()
+        assert dialog.coverage_label.text().startswith("Without data after combining")
+        monkeypatch.setattr(dialog_module.QFileDialog, "getExistingDirectory",
+                            staticmethod(lambda *args, **kwargs: str(tmp_path / "out")))
+        dialog._combine()
+        assert dialog.tasks.wait(30) and opened
+        assert load_detector_image(opened[0]).metadata["combined_positions"]["gap_guard_px"] == 1
+        assert reference.guard_px == 3  # (the page's guard is untouched)
+    finally:
+        dialog.tasks.shutdown(2000)
+        dialog.deleteLater()
+
+
+def test_a_sum_counting_a_frame_twice_is_named_in_either_form():
+    """A combined frame summed with a frame it holds, or two combined frames that hold the same frame: each sum counts
+    that frame twice and is named; combined frames of different frames are summed."""
+    from src.gimap.features.analyze.application.detector_positions import counted_twice
+
+    def combined(*names):
+        return {"combined_positions": {"inputs": [{"name": name, "rows": 0, "cols": 0} for name in names]}}
+
+    a, b = combined("p1.tif", "p2.tif"), combined("p1.tif", "p3.tif")
+    assert "a.tif holds p2.tif already" in counted_twice([("a.tif", a), ("p2.tif", {})])
+    assert "a.tif and b.tif both hold p1.tif" in counted_twice([("a.tif", a), ("b.tif", b)])
+    assert counted_twice([("a.tif", a), ("c.tif", combined("p4.tif", "p5.tif")), ("p6.tif", {})]) is None

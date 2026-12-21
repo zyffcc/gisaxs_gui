@@ -10,6 +10,9 @@ from src.gimap.shared.figures import break_at_gaps
 from ..i18n import tr, trf
 
 
+NO_POINTS = "No points between {low} and {high} {unit}"
+
+
 class BinReadout:
     """One ascending profile. A break in the drawn line must not suggest a measured sample."""
 
@@ -30,8 +33,10 @@ class BinReadout:
         if right and x - self.x[right - 1] <= self.x[index] - x:
             index = right - 1
         if not np.isclose(x, self.x[index], atol=0, rtol=1e-12):
-            if right == 0 or right == len(self.x) or self.gaps[right - 1]:
+            if right == 0 or right == len(self.x):
                 return missing
+            if self.gaps[right - 1]:  # (a detector gap, a masked range: the curve and its CSV have no point there)
+                return trf(NO_POINTS, low=f"{self.x[right - 1]:.4g}", high=f"{self.x[right]:.4g}", unit=x_unit).strip()
         y, pixels = self.y[index], self.pixels[index]
         if not np.isfinite(y) or not np.isfinite(pixels) or pixels <= 0:
             return missing

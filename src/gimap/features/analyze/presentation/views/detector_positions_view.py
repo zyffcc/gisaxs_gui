@@ -4,7 +4,7 @@ the one selected and what its overlap says."""
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QCheckBox, QDialogButtonBox, QDoubleSpinBox, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QListWidget, QPushButton,
-    QVBoxLayout,
+    QSpinBox, QVBoxLayout,
 )
 
 INTRO = ("Frames of this sample taken with the detector moved fill the gaps of the frame on screen. Each is shifted "
@@ -13,6 +13,9 @@ INTRO = ("Frames of this sample taken with the detector moved fill the gaps of t
 
 SHIFT_TIP = ("How far the detector was moved, in pixels: the moved frame shows at (i − Δrow, j − Δcol) what the frame "
              "on screen shows at (i, j). Found from the overlap, or typed")
+GUARD_TIP = ("Pixels this close to a module gap or a bad pixel are left out of each frame before the frames are "
+             "combined (edge pixels often read wrong). For this combination only: Corrections ▸ Gap guard stays as "
+             "it is")
 CHECK_TIP = ("Match: how alike the two frames are where both have data (1: identical; counting noise lowers it). "
              "Overlap: their intensity at the same dose, and whether the pattern differs beyond counting noise")
 
@@ -51,6 +54,21 @@ class DetectorPositionsView:
         buttons.addStretch(1)
         frames_layout.addLayout(buttons)
         layout.addWidget(frames, 1)
+
+        guard_row = QHBoxLayout()
+        guard_caption = QLabel("Gap guard of the frames", self)
+        guard_caption.setToolTip(GUARD_TIP)
+        guard_row.addWidget(guard_caption, 0, Qt.AlignTop)
+        self.guard_box = QSpinBox(self)
+        self.guard_box.setRange(0, 20)
+        self.guard_box.setSuffix(" px")
+        self.guard_box.setKeyboardTracking(False)
+        self.guard_box.setToolTip(GUARD_TIP)
+        guard_row.addWidget(self.guard_box, 0, Qt.AlignTop)
+        self.coverage_label = QLabel(self)
+        self.coverage_label.setWordWrap(True)
+        guard_row.addWidget(self.coverage_label, 1)
+        layout.addLayout(guard_row)
 
         self.shift_group = QGroupBox("Shift of the selected frame", self)
         grid = QGridLayout(self.shift_group)

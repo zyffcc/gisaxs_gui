@@ -262,7 +262,8 @@ class GuidedInputsMixin:
     def _refresh_angle_review(self):
         status = self._status()
         used = (status.get("geometry") or {}).get("incidence_deg")
-        self.angle_review.show_record(status.get("incidence_measurement"), None if used is None else float(used))
+        given = _angle_source(status, self.notes_edit.toPlainText(), self._answer("incidence_deg"))
+        self.angle_review.show_record(status.get("incidence_measurement"), None if used is None else float(used), given)
 
     def _choose_file(self):
         path, _ = QFileDialog.getOpenFileName(self.inputs, tr("Calibration File"), self._frame_folder(),

@@ -13,7 +13,7 @@ from src.gimap.app.presentation.task_runner import TaskRunner
 from src.gimap.app.presentation.theme import set_role
 
 from ..application.detector_positions import (
-    PositionChoice, check_position, combine_positions, find_position, read_position, same_detector,
+    PositionChoice, check_position, combine_positions, coverage, find_position, read_position, same_detector,
 )
 from .texts import message_text
 from .views.analyze_page_view import FILE_FILTER
@@ -33,6 +33,9 @@ READY_CHECK = ("Ready, with points to check under {names}: Combine and Open… w
                "choose and opens it.")
 BLOCKED = "Not ready: see the lines under {name}."
 LISTED = "Listed already: {names}."
+COUNTING = "Counting the pixels no frame covers …"
+SELECTED = "Shift and overlap of {name}"
+UNSELECTED = "Shift of the selected frame"
 COLOURS = {"ok": "", "warn": "warning", "stop": "danger"}
 
 
@@ -53,6 +56,9 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
         self.software = software
         self.entries: list[dict] = []
         self.written = None
+        self._counting = None
+        self._coverage = None
+        """``(key, Coverage)`` of the frames and gap guard it was counted for (``_coverage_key``)."""
         self._busy = ""
         self._notice = ""
         self.tasks = TaskRunner(QApplication.instance(), max_threads=1)
@@ -61,6 +67,7 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
         self._timer.setInterval(250)
         self._timer.timeout.connect(self._recheck)
         self.setup_positions_view()
+        self.guard_box.setValue(int(reference.guard_px))
         self._wire()
         self.refresh_language()
 
@@ -72,6 +79,7 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
         self.rows_box.valueChanged.connect(self._typed)
         self.cols_box.valueChanged.connect(self._typed)
         self.scale_check.toggled.connect(self._scale_toggled)
+        self.guard_box.valueChanged.connect(self._guard_changed)
         self.buttons.rejected.connect(self.reject)
         self.combine_button.clicked.connect(self._combine)
         self.finished.connect(self._finished)
@@ -126,6 +134,46 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
             frame = item["frame"]
             exposure = f"t = {frame.exposure_s:g} s" if frame.exposure_s else "t = ?"  # a unit and a file name
             self.frames_list.item(index).setText("  ".join((_mark(item), frame.name, "·", exposure)))
+        self._show_coverage()
+
+    def _coverage_key(self):
+        placed = tuple((id(item["frame"]), item["check"].rows, item["check"].cols) for item in self.entries
+                       if item["check"] is not None and not item["check"].blocked and not item["error"])
+        return (self.guard_box.value(), placed) if placed else None
+
+    def _show_coverage(self) -> None:
+        """How many pixels no frame covers with the frames ready and the gap guard chosen (counted in the
+        background; a count for other frames or another guard is dropped)."""
+        key = self._coverage_key()
+        if key is None:
+            self.coverage_label.setText("")
+            set_role(self.coverage_label, "")
+            return
+        if self._coverage is not None and self._coverage[0] == key:
+            template, values = self._coverage[1].line()
+            self.coverage_label.setText(trf(template, **values))
+            set_role(self.coverage_label, "warning" if self._coverage[1].suggested is not None else "")
+            return
+        self.coverage_label.setText(tr(COUNTING))
+        set_role(self.coverage_label, "")
+        if self._counting == key:
+            return
+        self._counting = key
+        guard = key[0]
+        reference = self.reference
+        placed = [(item["frame"], item["check"].rows, item["check"].cols) for item in self.entries
+                  if item["check"] is not None and not item["check"].blocked and not item["error"]]
+
+        def done(result):
+            self._coverage, self._counting = (key, result), None
+            self._show_coverage()
+
+        self.tasks.submit("positions-coverage", lambda: coverage(reference, placed, guard), on_done=done,
+                          on_error=lambda _message, _detail: self._coverage_failed())
+
+    def _coverage_failed(self) -> None:
+        self._counting = None
+        self.coverage_label.setText("")
 
     def _show_selected(self) -> None:
         entry = self._selected()
@@ -140,6 +188,7 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
             for box in (self.rows_box, self.cols_box):
                 box.blockSignals(False)
             self.scale_check.blockSignals(False)
+        self.shift_group.setTitle(trf(SELECTED, name=entry["frame"].name) if entry else tr(UNSELECTED))
         lines = []
         if entry is not None:
             found = entry["found"]
@@ -206,11 +255,15 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
 
     def _added(self, entries) -> None:
         self._busy = ""
-        unread = []
+        unread, guard, stale = [], self.guard_box.value(), False
         for entry in entries:
             if isinstance(entry["frame"], _Unread):
                 unread.append(f"{entry['frame'].name}: {message_text(entry['error'])}")
                 continue
+            if entry["frame"].guard_px != guard:  # (the guard was changed while the frame was read and checked)
+                entry["frame"] = entry["frame"].with_guard(guard)
+                entry.update(check=None, error="")
+                stale = True
             self.entries.append(entry)
             self.frames_list.addItem(QListWidgetItem(entry["frame"].name))
         if unread:
@@ -218,6 +271,8 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
         if self.entries:
             self.frames_list.setCurrentRow(len(self.entries) - 1)
         self._show_selected()
+        if stale:
+            self._timer.start()
 
     def _failed(self, message: str) -> None:
         self._busy = ""
@@ -265,6 +320,18 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
         self._set_busy(READING)
         self.tasks.submit("positions-find", work, on_done=done,
                           on_error=lambda message, _detail: self._check_failed(entry, version, message))
+
+    def _guard_changed(self, guard: int) -> None:
+        """Another gap guard of the frames: the overlap of every frame is checked again with it (its pixels near the
+        gaps come in or go out), and the combination and its record use it."""
+        self.reference = self.reference.with_guard(guard)
+        for entry in self.entries:
+            entry["frame"] = entry["frame"].with_guard(guard)
+            entry.update(check=None, error="", version=entry["version"] + 1)
+        self._notice = ""
+        self._render()
+        if self.entries:
+            self._timer.start()
 
     def _typed(self, _value) -> None:
         entry = self._selected()
@@ -318,10 +385,11 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
             return
         choices = [PositionChoice(item["frame"], item["rows"], item["cols"], item["how"], item["check"],
                                   item["found"]) for item in self.entries]
-        reference, monitor, software = self.reference, self.monitor, self.software
+        reference, monitor, software, guard = self.reference, self.monitor, self.software, self.guard_box.value()
         self._set_busy(WRITING)
         self.tasks.submit("positions-write",
-                          lambda: combine_positions(reference, choices, folder, monitor=monitor, software=software),
+                          lambda: combine_positions(reference, choices, folder, monitor=monitor, software=software,
+                                                    guard_px=guard),
                           on_done=self._written, on_error=lambda message, _detail: self._failed(message))
 
     def _written(self, path) -> None:

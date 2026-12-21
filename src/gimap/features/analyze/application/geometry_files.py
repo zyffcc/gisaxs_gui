@@ -7,8 +7,9 @@
   from the user.
 * **Export .poni…** writes the geometry in use as PONI version 2.1 (pixel sizes, frame shape, distance, PONI,
   rot1–rot3, wavelength). The incidence angle is no part of a ``.poni``.
-* **The .poni beside a frame**: in the frame's own folder, the ``.poni`` whose name begins like the frame's (or the
-  frame's like its), else the only ``.poni`` there. Several unrelated ones are no answer (none is taken). Its
+* **The .poni beside a frame**: in the frame's own folder, the ``.poni`` of the frame's own name, else the longest
+  name the frame's begins with, else a single longer one that begins like the frame's (and is not the calibration of
+  a frame of its own name), else the only ``.poni`` there. Several unrelated ones are no answer (none is taken). Its
   geometry is used for the frame when the file fits it (as above), ahead of an instrument profile matched only by
   detector name and frame size; the source says which file it was. The ``.poni`` files of a folder of few entries are
   listed at every call; those of a folder of more than ``SLOW_LISTING_ENTRIES`` once ``SIBLING_PACE`` times what its
@@ -174,9 +175,18 @@ def sibling_poni(frame_path) -> Optional[Path]:
     if not found:
         return None
     stem = frame.stem.lower()
-    named = [entry for entry in found if stem.startswith(entry.stem.lower()) or entry.stem.lower().startswith(stem)]
-    if named:
-        return max(named, key=lambda entry: len(entry.stem))  # the most specific name
+    exact = [entry for entry in found if entry.stem.lower() == stem]
+    if exact:
+        return exact[0]
+    begins = [entry for entry in found if stem.startswith(entry.stem.lower())]  # ``run7.poni`` of ``run7_00012``
+    if begins:
+        return max(begins, key=lambda entry: len(entry.stem))  # the most specific name
+    # A longer name that begins like the frame's (``LaB6_calibrated.poni`` of ``LaB6.tif``), when it is the only one
+    # and not the calibration of a frame of its own name (``run_2.poni`` of ``run_2.tif``, not of ``run.tif``).
+    longer = [entry for entry in found if entry.stem.lower().startswith(stem)
+              and not (folder / f"{entry.stem}{frame.suffix}").exists()]
+    if len(longer) == 1:
+        return longer[0]
     return found[0] if len(found) == 1 else None
 
 

@@ -148,7 +148,8 @@ def test_bin_readout_respects_gaps_log_and_empty_bins():
     def read(q, log=False):
         return sample.text(q, "q", "Å⁻¹", "I", "counts/pixel", log_y=log)
 
-    assert all(read(q) == "No bin here" for q in (0, 2, 21, 42, 43, float("inf")))
+    assert all(read(q) == "No bin here" for q in (0, 2, 42, 43, float("inf")))
+    assert read(21) == "No points between 3 and 40 Å⁻¹"  # (a gap: named as the CSV header names it)
     assert read(40) == "q = 40 Å⁻¹ (d = 0.1571 Å)\nI = -3 counts/pixel\nBin · 4 pixels"
     assert read(41, True) == read(40, True) == "Non-positive bin hidden on log scale"
     assert read(2.8) == read(3) and read(1.3) == read(1)

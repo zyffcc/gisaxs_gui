@@ -971,8 +971,23 @@ the end of this version before you update.
   (and monitor). Before combining, the overlap is compared: a frame of another intensity at the same dose or with
   another pattern (a moved sample, beam damage, another αi, a wrong shift) is not combined until resolved. The
   combined frame is written with its counting error and a record of its inputs and shifts, and opened with the
-  calibration and αi of the frame shown. Its curves take their error bars from its counting error, and its exports
-  and Methods text say that it is combined. User Manual 5.2, Physics and Methods 4.13.
+  calibration and αi of the frame shown. The dialog counts the pixels no frame covers and, when the gap guard widens
+  the gaps beyond what the shift covers, names the guard that fills them (for this combination only); the combined
+  frame is not guarded again. Its curves take their error bars from its counting error, and its exports and Methods
+  text name the frames, positions, shifts, gap guard and any frame scaled to the overlap. A sum of a combined frame and
+  a frame it holds, or of two combined frames that hold the same frame, is refused. User Manual 5.2, Physics and Methods 4.13.
+- **The `.poni` of a frame's own name comes first.** A `.poni` beside a frame named exactly like it is taken before
+  one whose name only begins like the frame's (`run_2.poni` was taken for `run.tif`).
+- **The Mask step names a gap guard that is off or not 3 px**, since the setting is kept between sessions.
+- **Review αi names the entered αi before a frame estimate exists**, instead of “No αi given” beside the αi in use.
+- **Where a curve has no points is named.** The CSV header (`# no points between`), the fit input and
+  `_analysis.json` give the measured points on either side of each gap of a curve (a module gap, a masked range, the
+  missing wedge), where no rows are written; inside a gap the plot's readout names them too.
+- **No beam-stop note before αi is known (GISAXS, GIWAXS).** The check looks above the sample horizon, which αi places:
+  with αi missing (0° used) it took the stop over the direct beam for one that reaches the scattering.
+- **A moved frame opened alone** after Combine Detector Positions, with the beam centre of the frame it was combined
+  onto, is named in the Geometry step with its own beam centre. The Mask step points to Combine Detector Positions
+  when module gaps leave out more than 1 % of the detector.
 - **The film's band or the substrate's.** The electron density of a single Yoneda band is followed by those of Si,
   SiO₂ and glass at the beam's energy: a band clearly below the substrate's is the film's.
 - **The cut's line in degrees follows a new αi.** After αi was typed, the line under the cut editor kept the αf of the

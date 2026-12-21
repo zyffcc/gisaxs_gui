@@ -11,7 +11,7 @@ import hashlib
 import json
 import math
 import shutil
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Optional, Sequence
 
@@ -24,7 +24,9 @@ from src.gimap.shared.detector_io.radiation import HC_KEV_ANGSTROM
 from src.gimap.shared.reproduction import file_reference
 from src.gimap.shared.version import SOFTWARE as RELEASE
 
-from ..domain.detector_positions import Agreement, FoundShift, agreement, combine, find_shift, residual, shifted
+from ..domain.detector_positions import (
+    Agreement, FoundShift, agreement, combine, find_shift, residual, shifted, shifted_valid,
+)
 from ..domain.normalisation import header_values
 from ..domain.corrections import guard_invalid
 from ..domain.validity import valid_pixels
@@ -72,8 +74,23 @@ TYPED_ELSEWHERE = "The overlap fits best at Δrow {rows}, Δcol {cols} px (typed
 FRACTION = "The shift is applied in whole pixels: {fraction} px off, Δq up to {dq} Å⁻¹ in the pixels it fills."
 FRACTION_NO_Q = "The shift is applied in whole pixels: {fraction} px off in the pixels it fills."
 SCALED = "Scaled to the overlap: ×{factor}."
-POSITION_TEMPLATES = (OTHER_DETECTOR, SAME_FRAME, NO_OVERLAP, NEEDS_EXPOSURE, NEEDS_MONITOR)
+DOUBLE_COUNTED = ("{combined} holds {frame} already (Combine Detector Positions): a sum of the two counts it twice. "
+                  "Leave one of them out of the sum.")
+DOUBLE_HELD = ("{first} and {second} both hold {frame} (Combine Detector Positions): a sum of them counts it twice. "
+               "Leave one of them out of the sum.")
+POSITION_TEMPLATES = (OTHER_DETECTOR, SAME_FRAME, NO_OVERLAP, NEEDS_EXPOSURE, NEEDS_MONITOR, DOUBLE_COUNTED,
+                      DOUBLE_HELD)
 """Messages with values that the interface translates (``presentation/texts.TEMPLATES``)."""
+COVERAGE = "Without data after combining: {pixels} px ({share} % of the detector)."
+COVERAGE_GUARD = ("Without data after combining: {pixels} px ({share} %). The gap guard widens every gap by {guard} px "
+                  "on each side, more than the shifts cover; with a guard of {smaller} px: {fewer} px "
+                  "({fewer_share} %). It keeps pixels nearer the module edges: look for spikes at the gaps in the "
+                  "cuts.")
+GUARD_SAID, GUARD_SAID_ABOVE = 0.001, 0.5
+"""The gap guard is named as what leaves pixels without data when it leaves more than ``GUARD_SAID`` of the detector
+and more than ``GUARD_SAID_ABOVE`` of what no guard leaves (where gaps of the frames cross) empty beyond that …"""
+FILLED_SHARE = 0.1
+"""… and the smaller guard offered is the largest that leaves at most this share of that excess."""
 NO_EXPOSURES = ("No exposure time in the headers: the frames are combined as equally exposed. The overlap ratio "
                 "shows whether they were.")
 
@@ -93,6 +110,15 @@ class PositionFrame:
     frames_in_file: int = 1
     guard_px: int = 0
     """The gap guard (Physics and Methods 4.7) applied on the frame's own grid."""
+    detector_valid: Optional[np.ndarray] = field(repr=False, default=None)
+    """The pixels with data before the gap guard (bad pixels removed): ``with_guard`` starts from them."""
+
+    def with_guard(self, guard_px: int) -> "PositionFrame":
+        """The frame with the gap guard ``guard_px`` instead of its own."""
+        guard = max(0, int(guard_px))
+        if guard == self.guard_px or self.detector_valid is None:
+            return self
+        return replace(self, valid=guard_invalid(self.detector_valid, guard), guard_px=guard)
 
     @property
     def name(self) -> str:
@@ -109,17 +135,15 @@ class PositionFrame:
         return value
 
 
-def _without_bad(data, valid, metadata, remove_bad: bool, guard_px: int = 0) -> tuple[np.ndarray, int]:
+def _without_bad(data, valid, metadata, remove_bad: bool, guard_px: int = 0) -> tuple[np.ndarray, int, np.ndarray]:
     """Hot and dead pixels found on the frame's own grid, then the gap guard around every invalid pixel: both move
-    with the detector, so they are applied before the shift."""
+    with the detector, so they are applied before the shift. Also the pixels before the guard."""
     bad_count = 0
     if remove_bad:
         bad = find_bad_pixels(data, valid, counts=not floating(metadata)).mask
         bad_count = int(np.count_nonzero(bad & valid))
         valid = valid & ~bad
-    if guard_px > 0:
-        valid = guard_invalid(valid, int(guard_px))
-    return valid, bad_count
+    return (guard_invalid(valid, int(guard_px)) if guard_px > 0 else valid), bad_count, valid
 
 
 def _exposure(values: dict) -> Optional[float]:
@@ -134,11 +158,11 @@ def read_position(path, frame_index: int = 0, *, remove_bad: bool = True, frames
     data = detector_values(image.data)
     metadata = dict(image.metadata or {})
     valid = valid_pixels(data, image.mask, negatives_valid=floating(metadata))
-    valid, bad = _without_bad(data, valid, metadata, remove_bad, guard_px)
+    valid, bad, before = _without_bad(data, valid, metadata, remove_bad, guard_px)
     values = header_values(metadata)
     return PositionFrame(Path(path), int(frame_index), np.asarray(data, dtype=np.float64), valid, _exposure(values),
                          dict(values.get("monitors") or {}), metadata, bad, max(1, int(frames_in_file)),
-                         max(0, int(guard_px)))
+                         max(0, int(guard_px)), before)
 
 
 def reference_position(analysis, *, remove_bad: bool = True) -> PositionFrame:
@@ -151,11 +175,11 @@ def reference_position(analysis, *, remove_bad: bool = True) -> PositionFrame:
     valid = analysis.raw_valid if analysis.raw_valid is not None else analysis.valid
     metadata = dict(analysis.metadata or {})
     guard = max(0, int(getattr(corrections, "gap_guard_px", 0) or 0))
-    valid, bad = _without_bad(raw, np.asarray(valid, bool), metadata, remove_bad, guard)
+    valid, bad, before = _without_bad(raw, np.asarray(valid, bool), metadata, remove_bad, guard)
     values = analysis.header_values or header_values(metadata)
     return PositionFrame(Path(analysis.path), int(analysis.frame_index), np.asarray(raw, dtype=np.float64), valid,
                          _exposure(values), dict(values.get("monitors") or {}), metadata, bad,
-                         max(1, int(getattr(analysis, "frame_count", 1) or 1)), guard)
+                         max(1, int(getattr(analysis, "frame_count", 1) or 1)), guard, before)
 
 
 def same_detector(reference: PositionFrame, frame: PositionFrame) -> None:
@@ -284,6 +308,74 @@ def check_position(reference: PositionFrame, frame: PositionFrame, rows: float, 
 
 
 @dataclass(frozen=True)
+class Coverage:
+    """How many pixels no frame has data for once combined, for each gap guard up to ``guard_px``."""
+
+    guard_px: int
+    total: int
+    without: dict
+    """Gap guard (px) → pixels without data."""
+
+    @property
+    def suggested(self) -> Optional[int]:
+        """A smaller gap guard that fills most of what this one leaves empty, or ``None``."""
+        now, least = self.without[self.guard_px], self.without[0]
+        if now - least <= max(GUARD_SAID * self.total, GUARD_SAID_ABOVE * least):
+            return None
+        return next(guard for guard in range(self.guard_px - 1, -1, -1)
+                    if self.without[guard] - least <= FILLED_SHARE * (now - least))
+
+    def line(self) -> tuple[str, dict]:
+        """What the dialog says of it: ``(template, values)``."""
+        def share(pixels):
+            return f"{100.0 * pixels / max(self.total, 1):.2g}"
+        now, smaller = self.without[self.guard_px], self.suggested
+        if smaller is None:
+            return COVERAGE, {"pixels": now, "share": share(now)}
+        fewer = self.without[smaller]
+        return COVERAGE_GUARD, {"pixels": now, "share": share(now), "guard": self.guard_px, "smaller": smaller,
+                                "fewer": fewer, "fewer_share": share(fewer)}
+
+
+def coverage(reference: PositionFrame, placed: Sequence[tuple[PositionFrame, int, int]], guard_px: int) -> Coverage:
+    """The pixels left without data when the frames ``placed`` (frame, Δrow, Δcol in whole pixels) are combined with
+    ``reference``, with each gap guard from 0 to ``guard_px``."""
+    guard = max(0, int(guard_px))
+    without = {}
+    for value in range(guard + 1):
+        covered = reference.with_guard(value).valid.copy()
+        for frame, rows, cols in placed:
+            covered |= shifted_valid(frame.with_guard(value).valid, int(rows), int(cols))
+        without[value] = int(covered.size - np.count_nonzero(covered))
+    return Coverage(guard, int(reference.valid.size), without)
+
+
+def counted_twice(frames) -> Optional[str]:
+    """Why a sum of ``frames`` (file name, metadata) counts a frame twice: a frame of them is one a combined frame
+    among them was made from (``DOUBLE_COUNTED``), or two combined frames hold the same frame (``DOUBLE_HELD``);
+    ``None`` otherwise."""
+    names = {name for name, _metadata in frames}
+    holders: dict[str, str] = {}
+    for name, metadata in frames:
+        combined = (metadata or {}).get("combined_positions") or {}
+        for item in combined.get("inputs") or ():
+            other = item.get("name") if isinstance(item, dict) else None
+            if not other or other == name:
+                continue
+            if other in names:
+                return DOUBLE_COUNTED.format(combined=name, frame=other)
+            if holders.get(other, name) != name:
+                return DOUBLE_HELD.format(first=holders[other], second=name, frame=other)
+            holders[other] = name
+    return None
+
+
+def positions_count(choices) -> int:
+    """The detector positions among the reference and ``choices`` (frames at the same whole shift are one)."""
+    return len({(0, 0)} | {(choice.check.rows, choice.check.cols) for choice in choices})
+
+
+@dataclass(frozen=True)
 class PositionChoice:
     """A moved frame with the shift chosen for it."""
 
@@ -321,9 +413,12 @@ def _reserve(folder: Path, stem: str) -> tuple[Path, Path, Path]:
 
 
 def combine_positions(reference: PositionFrame, choices: Sequence[PositionChoice], folder, *, monitor: str = "",
-                      software: str = "") -> Path:
+                      software: str = "", guard_px: Optional[int] = None) -> Path:
     """Write the frames combined on the grid of ``reference`` (TIFF, its σ as ``_sigma.tif``, a JSON record) and
-    check the TIFF read back; the TIFF's path."""
+    check the TIFF read back; the TIFF's path. ``guard_px``: the gap guard of every frame (default: their own)."""
+    if guard_px is not None:
+        reference = reference.with_guard(guard_px)
+        choices = [replace(choice, frame=choice.frame.with_guard(guard_px)) for choice in choices]
     if not choices:
         raise ValueError("Add at least one frame taken at another detector position.")
     blocked = [choice.frame.name for choice in choices if choice.check.blocked]
@@ -337,7 +432,8 @@ def combine_positions(reference: PositionFrame, choices: Sequence[PositionChoice
     covered = np.bincount(combined.coverage.ravel(), minlength=len(frames) + 1)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    stem = f"{reference.path.stem[:48]}_positions{len(frames)}"
+    positions = positions_count(choices)
+    stem = f"{reference.path.stem[:48]}_positions{positions}"
     image, sigma_path, record_path = _reserve(folder, stem)
     written = output_frame(combined.data, "tiff", invalid=~combined.valid)
     digest = hashlib.sha256(np.ascontiguousarray(written.data, dtype=written.data.dtype.newbyteorder("<"))).hexdigest()
@@ -350,9 +446,16 @@ def combine_positions(reference: PositionFrame, choices: Sequence[PositionChoice
     if isinstance(angle, (int, float)) and math.isfinite(angle) and 0 < angle < 90:
         said = str(reference.metadata.get("incidence_source") or "header")[:200]
         header.update(incidence_deg=float(angle), incidence_source=f"{said} (of {reference.path.name[:80]})")
-    info = {"schema": SCHEMA, "frames": len(frames), "shape": list(combined.data.shape),
+    placed = [{"name": reference.path.name[:120], "rows": 0, "cols": 0}]
+    for choice in choices:
+        entry = {"name": choice.frame.path.name[:120], "rows": choice.check.rows, "cols": choice.check.cols}
+        if choice.check.scale != 1.0:
+            entry["intensity_factor"] = float(f"{1.0 / choice.check.scale:.6g}")  # (scaled to the overlap)
+        placed.append(entry)
+    info = {"schema": SCHEMA, "frames": len(frames), "positions": positions, "shape": list(combined.data.shape),
             "dtype": written.data.dtype.name, "pixels_sha256": digest, "record": record_path.name,
-            "sigma": sigma_path.name}
+            "sigma": sigma_path.name, "gap_guard_px": reference.guard_px, "uncovered": int(covered[0]),
+            "inputs": placed}
     header["gimap_detector_positions"] = info
     inputs = [{"file": str(reference.path), "frame": reference.frame_index + 1, "role": "reference",
                "exposure_s": reference.exposure_s, "monitor": reference.monitors.get(monitor) if monitor else None,
@@ -428,5 +531,7 @@ def carry_calibration(profile, combined) -> Optional[Path]:
 
 
 __all__ = ["EXCESS_STOP", "EXCESS_WARN", "NO_DARK", "POSITION_TEMPLATES", "PositionCheck", "PositionChoice",
-           "PositionFrame", "RATIO_STOP", "RATIO_WARN", "RESIDUAL_WARN", "carry_calibration", "check_position",
-           "combine_positions", "find_position", "q_per_pixel", "read_position", "reference_position", "same_detector"]
+           "PositionFrame", "RATIO_STOP", "RATIO_WARN", "RESIDUAL_WARN", "Coverage", "carry_calibration",
+           "check_position", "combine_positions", "counted_twice", "coverage", "find_position", "positions_count",
+           "q_per_pixel",
+           "read_position", "reference_position", "same_detector"]

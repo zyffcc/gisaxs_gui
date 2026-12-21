@@ -22,6 +22,7 @@ from typing import Any, Mapping, Optional
 
 import numpy as np
 
+from src.gimap.shared.figures import gap_ranges
 from src.gimap.shared.file_digest import input_digests
 from src.gimap.shared.geometry.header_check import incidence_evidence
 from src.gimap.shared.geometry.calibration_origin import origin_of
@@ -43,7 +44,7 @@ from ..domain.gisaxs import QY_SAMPLING, exit_angle_deg_at_row
 from ..domain.mask_edits import MaskImage, mask_edit_record
 from .batch_names import with_suffix
 from .flat_detector import flat_detector_record
-from .frame_preprocessing import photon_counts
+from .frame_preprocessing import floating, photon_counts
 from .incidence_record import nominal_incidence
 from .models import FrameAnalysis
 from .ports import frame_label, source_name, source_stem
@@ -70,6 +71,13 @@ MERGE_RULE = (
     "the original q bin centres and intensities"
 )
 """How the sparse bins of an I(q) are joined (``domain/binning.merge_sparse_bins``), for the record's ``binning``."""
+
+
+def _gaps(curve) -> dict:
+    """``{"no_points_between": [[before, after], …]}`` where the curve has no point (``shared.figures.gap_ranges``:
+    a detector gap, a masked range, the missing wedge), in the unit of its x; ``{}`` without a gap."""
+    ranges = [[float(f"{low:.6g}"), float(f"{high:.6g}")] for low, high in gap_ranges(curve.x)]
+    return {"no_points_between": ranges} if ranges else {}
 
 
 def frame_stem(path: str | Path, source: Any = None, *, frame_index: int = 0, frame_count: int = 1,
@@ -237,7 +245,7 @@ def analysis_metadata(analysis: FrameAnalysis, *, curve_keys=None, with_reproduc
         "markers": _plain(reduction.markers) if reduction is not None else {},
         "curves": [
             {"key": curve.key, "title": curve.title, "x_label": curve.x_label, "y_label": curve.y_label,
-             "region": recorded_region(analysis, curve)}
+             "region": recorded_region(analysis, curve), **_gaps(curve)}
             for curve in (reduction.curves if reduction is not None else ())
         ],
         "messages": list(analysis.messages),
@@ -447,6 +455,27 @@ def fit_input_curve(analysis: FrameAnalysis) -> Optional[Curve]:
     return _for_fitting(curve)
 
 
+def counting_model_why_not(analysis: FrameAnalysis, corrections) -> str:
+    """Why the points of ``analysis`` are not plain photon counts with Poisson errors (``""``: they are)."""
+    mirrored = getattr(analysis, "filled_pixels", None) is not None
+    reasons = (
+        (mirrored, "pixels were filled from the mirror side"),
+        (corrections.error_model == "sigma", "the errors come from a σ frame"),
+        (corrections.error_model == "scatter", "the errors come from the scatter of the pixels"),
+        (corrections.error_model == "auto" and floating(analysis.metadata),
+         "the frame holds floating-point values, not counts"),
+        (bool(corrections.flat_field_path or corrections.dark_path or corrections.background_path),
+         "a dark, background or flat-field frame was applied"),
+        (not photon_counts(analysis.metadata, corrections, mirror_filled=mirrored),
+         "the errors are not counting errors"),
+        (analysis.intensity_scale is not None, "the intensities are scaled (normalisation)"),
+        (corrections.counts_per_adu != 1 or corrections.offset_adu != 0, "the pixel values were converted from ADU"),
+        (analysis.kind == GIWAXS and has_intensity_corrections(corrections),
+         "the GIWAXS intensity corrections were applied"),
+    )
+    return next((reason for broken, reason in reasons if broken), "")
+
+
 def fit_input_observation(analysis: FrameAnalysis, halves: Optional[str] = None) -> dict[str, Any]:
     """How the fit-input points were measured, for Fitting's counting-statistics contract.
 
@@ -469,25 +498,23 @@ def fit_input_observation(analysis: FrameAnalysis, halves: Optional[str] = None)
     file says when the frame was measured, ``"timestamp"`` (as the file writes it) and ``"frame_time_s"`` (a time of
     each frame of a series) are recorded too: Fitting's trend can then be drawn against time.
     ``"background_subtracted"``: a background frame was subtracted (Fitting's starting model then has no beam tail).
+    ``"counting_model_why_not"``: why the points are not plain counts, when they are not.
     """
     corrections = analysis.corrections
+    combined = (analysis.metadata or {}).get("combined_positions") or {}  # (its frames were guarded one by one)
+    why_not_counts = counting_model_why_not(analysis, corrections)
     record = {
         "source": "native_detector_columns" if analysis.kind == GISAXS else "radial_bins",
         "file_format": analysis.path.suffix.lower().lstrip("."),
         "intensity_unit": ("counts_per_pixel" if getattr(analysis, "normalisation", None) is None
                            else getattr(analysis, "calibrated_curve_unit", None) or analysis.normalisation.unit),
-        "counting_model_valid": (
-            photon_counts(analysis.metadata, corrections, mirror_filled=getattr(analysis, "filled_pixels", None) is not None)
-            and analysis.intensity_scale is None
-            and not (corrections.flat_field_path or corrections.dark_path or corrections.background_path)
-            and corrections.error_model not in ("scatter", "sigma")
-            and corrections.counts_per_adu == 1 and corrections.offset_adu == 0
-            and not (analysis.kind == GIWAXS and has_intensity_corrections(corrections))
-        ),
+        "counting_model_valid": not why_not_counts,
         "threshold_enabled": corrections.minimum is not None or corrections.maximum is not None,
-        "gap_guard_px": int(corrections.gap_guard_px),
+        "gap_guard_px": int(combined.get("gap_guard_px", 0) if combined else corrections.gap_guard_px),
         "summed_frames": analysis.frame_total,
     }
+    if why_not_counts:
+        record["counting_model_why_not"] = why_not_counts
     if corrections.background_path:
         record["background_subtracted"] = True  # Fitting then starts without the beam tail (the frame held it)
     if analysis.kind != GISAXS:

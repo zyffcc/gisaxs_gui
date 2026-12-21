@@ -235,6 +235,18 @@ def shifted(data: np.ndarray, valid: np.ndarray, rows: int, cols: int) -> tuple[
     return out, kept
 
 
+def shifted_valid(valid: np.ndarray, rows: int, cols: int) -> np.ndarray:
+    """The pixels with data of a frame moved as ``shifted`` moves it."""
+    valid = np.asarray(valid, bool)
+    h, w = valid.shape
+    out = np.zeros((h, w), dtype=bool)
+    r0, r1 = max(0, rows), min(h, h + rows)
+    c0, c1 = max(0, cols), min(w, w + cols)
+    if r1 > r0 and c1 > c0:
+        out[r0:r1, c0:c1] = valid[r0 - rows:r1 - rows, c0 - cols:c1 - cols]
+    return out
+
+
 @dataclass(frozen=True)
 class Combined:
     """Frames on the reference grid combined pixel by pixel."""

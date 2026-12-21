@@ -24,6 +24,7 @@ from ...application import GISAXS, TRANSMISSION, FrameAnalysis, export_stem, sou
 from ...application.frame_preprocessing import floating
 from ..geometry_summary import incidence_angle_text
 from ..mask_texts import user_mask_line, user_mask_state
+from ..options_model import DEFAULT_GAP_GUARD_PX
 from ..texts import flat_detector_summary, message_text, tilt_summary
 from .display import PLOT_SIDES, VIEW_DETECTOR, cut_lines
 
@@ -65,6 +66,13 @@ IMAGE_SHARE = 0.58
 FLOAT_SCATTER = "· floating-point frame: negative values are kept as data; error bars from the pixel scatter"
 FLOAT_KEPT = "· floating-point frame: negative values are kept as data"
 """The Mask step on a frame of floating-point values; the error bars are said only when the pixel scatter gives them."""
+GUARD_COMBINED = "· gap guard: {px} px on each frame before they were combined, not again"
+GUARD_OFF = "· gap guard off (0 px, kept between sessions): pixels next to module gaps are used"
+GUARD_OTHER = "· gap guard {px} px (kept between sessions; usually {default} px)"
+"""The gap guard, said when it is not the usual one (it is kept between sessions) or the frame is combined."""
+GAPS_FILLED_BY = "· frames taken with the detector moved fill the gaps: Analyze ▸ Combine Detector Positions…"
+GAPS_SAID = 0.01
+"""Detector gaps above this share of the pixels name the frames that can fill them."""
 
 class EvenSplit(QObject):
     """Steps | image | curves and results: of what the steps leave the image takes ``IMAGE_SHARE`` (it is the
@@ -347,7 +355,9 @@ class WorkspaceMixin:
         profile = analysis.resolution.profile if analysis.resolution is not None else None
         unverified = profile is not None and UNVERIFIED_RINGS in (profile.source or "")
         carried = self.incidence_step_note()
+        moved = getattr(self, "moved_frame_note", None)
         notes = [tr("Check wavelength" if wave else "Check distance")] if wave or distance else []
+        notes += [moved(analysis)] if moved and moved(analysis) else []
         notes += [tr("Unverified calibration")] if unverified else []
         notes += [tr(carried)] if carried else []
         notes += [tr("αi missing · 0° used")] if getattr(analysis, "incidence_preview", False) else []
@@ -365,6 +375,8 @@ class WorkspaceMixin:
         extra = int((raw & ~valid & ~flagged & ~drawn).sum())
         lines = [tr("Left out: {pixels}").format(pixels=_pixels(total - int(valid.sum()), total))]
         lines.append(tr("· detector gaps and flagged pixels: {pixels}").format(pixels=_pixels(int((~raw).sum()), total)))
+        if int((~raw).sum()) > GAPS_SAID * total and not (analysis.metadata or {}).get("combined_positions"):
+            lines.append(tr(GAPS_FILLED_BY))
         corrections = analysis.corrections
         if bad is not None:
             found = bad.hot_count + bad.dead_count
@@ -384,9 +396,18 @@ class WorkspaceMixin:
         if analysis.metadata and floating(analysis.metadata):
             scatter = getattr(analysis, "error_model_used", None) in (None, "scatter")  # (not a σ frame's errors)
             lines.append(tr(FLOAT_SCATTER if scatter else FLOAT_KEPT))
+        combined = (analysis.metadata or {}).get("combined_positions") or {}
+        guard = None if corrections is None else corrections.gap_guard_px
+        if combined:
+            if "gap_guard_px" in combined:
+                lines.append(trf(GUARD_COMBINED, px=combined["gap_guard_px"]))
+        elif guard == 0:
+            lines.append(tr(GUARD_OFF))
+        elif guard is not None and guard != DEFAULT_GAP_GUARD_PX:
+            lines.append(trf(GUARD_OTHER, px=guard, default=DEFAULT_GAP_GUARD_PX))
         if extra:
             parts = []
-            if corrections is not None and corrections.gap_guard_px:
+            if corrections is not None and corrections.gap_guard_px and not combined:
                 parts.append(tr("gap guard {px} px").format(px=corrections.gap_guard_px))
             if corrections is not None and (corrections.minimum is not None or corrections.maximum is not None):
                 parts.append(tr("intensity range"))
@@ -406,6 +427,8 @@ class WorkspaceMixin:
         if corrections is not None and getattr(corrections, "lorentz", False):
             said.append(tr("Lorentz factor"))
         said.append(tr("{share} % of the pixels left out").format(share=f"{share:.2g}"))
+        if guard == 0 and not combined:
+            said.append(tr("gap guard off"))
         uncorrected = self._show_correction_spread(analysis)  # solid angle and polarisation left off (GIWAXS)
         if uncorrected:
             said.append(uncorrected)

@@ -120,6 +120,10 @@ def test_the_poni_beside_a_frame(tmp_path: Path) -> None:
     assert sibling_poni(frame) is None  # two unrelated files: none is taken
     (tmp_path / "run7.poni").write_text("x", encoding="utf-8")
     assert sibling_poni(frame).name == "run7.poni"  # named like the frame
+    (tmp_path / "run7_00012_2.poni").write_text("x", encoding="utf-8")  # of run7_00012_2.cbf: longer, not its own
+    assert sibling_poni(frame).name == "run7.poni"
+    (tmp_path / "run7_00012.poni").write_text("x", encoding="utf-8")
+    assert sibling_poni(frame).name == "run7_00012.poni"  # its own name comes first
 
 
 # -- where the geometry comes from ---------------------------------------------------------------------

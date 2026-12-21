@@ -247,10 +247,12 @@ class FramePreprocessingMixin(FlatFieldMixin):
             return False
         return sigma.data.shape == tuple(shape) and sigma.belongs_to(owner)
 
-    def _corrected(self, raw, valid, corrections, record, exposures, header=None, kind=None, frame=None):
+    def _corrected(self, raw, valid, corrections, record, exposures, header=None, kind=None, frame=None,
+                   guard_px=None):
         """Convert ADU, subtract references, apply validity limits and divide by the flat response. ``header``: the
         frame's ``header_values`` (of a sum, the sums), for the background's dose ratio; ``kind``: the measurement
-        (in transmission the background's scale includes the sample's transmission)."""
+        (in transmission the background's scale includes the sample's transmission); ``guard_px``: the gap guard
+        instead of the corrections' (0 for a frame whose frames were guarded before they were combined)."""
         data = detector_counts(raw, corrections, exposures=exposures)
         model = record["error_model_used"]
         if model == "poisson" and (corrections.dark_path or corrections.background_path or corrections.offset_adu
@@ -301,7 +303,7 @@ class FramePreprocessingMixin(FlatFieldMixin):
             record["flat_field"] = use
             flat_dark_scale = use.dark_scale
             valid = valid & flat.kept
-        valid = guard_invalid(valid, corrections.gap_guard_px)
+        valid = guard_invalid(valid, corrections.gap_guard_px if guard_px is None else guard_px)
         valid = apply_valid_range(data, valid, corrections.minimum, corrections.maximum)
         if model != "scatter":
             record["extra_variance"] = reference_variance(
@@ -318,7 +320,7 @@ class FramePreprocessingMixin(FlatFieldMixin):
     def _preprocess(
         self, raw_data: np.ndarray, raw_valid: np.ndarray, corrections: Corrections,
         metadata: Mapping[str, Any], mirror_geometry: Optional[DetectorGeometry], geometry=None, exposures=1,
-        *, mask_bitmap=None, header=None, kind=None, frame=None,
+        *, mask_bitmap=None, header=None, kind=None, frame=None, guard_px=None,
     ) -> dict:
         """The frame to reduce and what was done to it (fields of ``FrameAnalysis``).
 
@@ -344,7 +346,8 @@ class FramePreprocessingMixin(FlatFieldMixin):
                 record["raw_valid"] = raw_valid  # re-analysing without them starts from the detector's mask
             return record
         data, valid = self._corrected(raw_data, usable, corrections, record, exposures,
-                                      header if header is not None else header_values(metadata), kind, frame)
+                                      header if header is not None else header_values(metadata), kind, frame,
+                                      guard_px)
         filled = None
         if corrections.mirror_fill and mirror_geometry is not None:
             if not ((mirror_geometry.tilted or mirror_geometry.sample_roll_deg) and has_intensity_corrections(corrections)):
@@ -383,9 +386,11 @@ class FramePreprocessingMixin(FlatFieldMixin):
             corrections = replace(corrections, film_delta=optics["delta"], film_beta=optics["beta"])
             if "correction_files" in common:
                 common["correction_files"][corrections.film_cif_path] = file_reference(corrections.film_cif_path)
+        combined = (common.get("metadata") or {}).get("combined_positions")  # (its frames were guarded one by one)
         common.update(self._preprocess(raw_data, raw_valid, corrections, common["metadata"], mirror_geometry, geometry,
                                        exposures=1 + len(common.get("summed_frames", ())), mask_bitmap=mask_bitmap,
-                                       header=common.get("header_values"), kind=kind, frame=owner))
+                                       header=common.get("header_values"), kind=kind, frame=owner,
+                                       guard_px=0 if combined else None))
         counting = common["error_model_used"] == "poisson"
         if kind == GIWAXS and geometry is not None and has_intensity_corrections(corrections):
             self._correct_intensity(common, raw_data, raw_valid, geometry, corrections, counting)

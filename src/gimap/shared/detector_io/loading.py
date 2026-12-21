@@ -244,10 +244,44 @@ def _combined_positions(description, data):
         stored = np.ascontiguousarray(data, dtype=data.dtype.newbyteorder("<"))
         if hashlib.sha256(stored).hexdigest() != info["pixels_sha256"]:
             return {}
-        return {"combined_positions": {"frames": frames, "record": _bare_name(record),
-                                       "sigma": _bare_name(info.get("sigma")), "pixels_sha256": info["pixels_sha256"]}}
+        combined = {"frames": frames, "record": _bare_name(record), "sigma": _bare_name(info.get("sigma")),
+                    "pixels_sha256": info["pixels_sha256"]}
+        combined.update(_combined_details(info, frames))
+        return {"combined_positions": combined}
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return {}
+
+
+def _whole(value, low: int, high: int):
+    return value if type(value) is int and low <= value <= high else None
+
+
+def _combined_details(info: dict, frames: int) -> dict:
+    """What a combined frame says of how it was made, each value checked (anything else is left out): the detector
+    positions, the gap guard of its frames, the pixels no frame covered, and each frame's name and whole-pixel shift
+    (with the intensity factor of one scaled to the overlap)."""
+    details = {}
+    for key, high in (("positions", frames), ("gap_guard_px", 20), ("uncovered", 10**9)):
+        value = _whole(info.get(key), 1 if key == "positions" else 0, high)
+        if value is not None:
+            details[key] = value
+    inputs = info.get("inputs")
+    if isinstance(inputs, list) and len(inputs) == frames:
+        read = []
+        for entry in inputs:
+            if not isinstance(entry, dict):
+                return details
+            name = _bare_name(entry.get("name"))
+            rows, cols = _whole(entry.get("rows"), -100_000, 100_000), _whole(entry.get("cols"), -100_000, 100_000)
+            if name is None or rows is None or cols is None:
+                return details
+            item = {"name": name, "rows": rows, "cols": cols}
+            factor = entry.get("intensity_factor")
+            if isinstance(factor, (int, float)) and not isinstance(factor, bool) and 0 < factor < 1e6:
+                item["intensity_factor"] = float(factor)
+            read.append(item)
+        details["inputs"] = read
+    return details
 
 
 def _read_tiff(path: Path) -> DetectorImage:

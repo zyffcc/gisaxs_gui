@@ -31,6 +31,7 @@ from typing import Any, Mapping, Sequence
 import numpy as np
 
 from src.gimap.shared.export_text import export_text
+from src.gimap.shared.figures import gap_ranges
 from src.gimap.shared.nxcansas import write_nxcansas
 
 from ...application.export_record import provenance_lines
@@ -121,12 +122,45 @@ def _frame_lines(metadata: Mapping[str, Any]) -> list[str]:
                          "intensities are sums over these frames\n")
     combined = metadata.get("combined_positions")
     if isinstance(combined, Mapping) and combined.get("frames"):
-        lines.append(f"# combined from {combined['frames']} detector positions (record "
-                     f"{combined.get('record') or 'beside the frame'}): counts at the dose of the first frame\n")
+        lines.extend(_combined_lines(combined))
     files = metadata.get("source_files") or ()
     if len(files) > 1:
         lines.append(f"# files: this frame is read from {len(files)} files: {_names(files)}\n")
     return lines
+
+
+def _combined_lines(combined: Mapping[str, Any]) -> list[str]:
+    """A frame combined from detector positions: its frames with their whole-pixel shifts (and the factor of one
+    scaled to the overlap), the gap guard of each, the pixels no frame covered and its record."""
+    frames = combined["frames"]
+    positions = combined.get("positions")
+    said = f"{frames} frames at {positions} detector positions" if positions and positions < frames else (
+        f"{frames} detector positions")
+    lines = [f"# combined from {said} (record {export_text(str(combined.get('record') or 'beside the frame'))}): "
+             "counts at the dose of the first frame\n"]
+    inputs = [item for item in combined.get("inputs") or () if isinstance(item, Mapping)]
+    if inputs:
+        parts = []
+        for number, item in enumerate(inputs):
+            shift = "reference" if number == 0 else f"shifted {item.get('rows')} rows, {item.get('cols')} columns"
+            factor = f", intensity ×{item['intensity_factor']:.4g} (scaled to the overlap)" if item.get(
+                "intensity_factor") else ""
+            parts.append(f"{export_text(str(item.get('name')))} ({shift}{factor})")
+        lines.append(f"# frames combined: {'; '.join(parts)}\n")
+    if combined.get("gap_guard_px") is not None:
+        uncovered = combined.get("uncovered")
+        left = f"; pixels no frame covers: {uncovered}" if uncovered is not None else ""
+        lines.append(f"# gap guard of each frame before combining: {combined['gap_guard_px']} px{left}\n")
+    return lines
+
+
+def _gap_lines(curve: Curve) -> list[str]:
+    """Where the curve has no point (a detector gap, a masked range, the missing wedge): no row is written there."""
+    ranges = gap_ranges(curve.x)
+    if not ranges:
+        return []
+    said = "; ".join(f"{low:.6g} and {high:.6g}" for low, high in ranges)
+    return [f"# no points between (unit of the first column): {said}\n"]
 
 
 def _record_lines(metadata: Mapping[str, Any], settings: str = "") -> list[str]:
@@ -174,6 +208,7 @@ class CsvCurveWriter:
                 stream.writelines(_frame_lines(metadata))
                 stream.writelines(_record_lines(metadata))
                 stream.write(f"# curve: {export_text(curve.title)}\n")
+                stream.writelines(_gap_lines(curve))
                 if observation:
                     stream.write(f"# observation: {json.dumps(_jsonable(observation), sort_keys=True)}\n")
                 stream.write(f"# columns: {export_text(curve.x_label)}  I  sigma  pixels\n")
@@ -268,6 +303,7 @@ class CsvCurveWriter:
                 stream.writelines(_record_lines(metadata, f"{stem}_analysis.json"))
                 stream.write(f"# curve: {export_text(curve.title)}\n")
                 stream.write(f"# region: {json.dumps(_jsonable(curve.region))}\n")
+                stream.writelines(_gap_lines(curve))
                 writer = _table(stream, separator)
                 writer.writerow(
                     [_cell(export_text(curve.x_label), separator), _cell(export_text(curve.y_label), separator), "sigma", "pixels"]

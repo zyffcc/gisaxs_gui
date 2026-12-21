@@ -7,6 +7,7 @@ estimate of every feature, the agreeing group and its weights, the nominal angle
 
 from __future__ import annotations
 
+import math
 from typing import Optional
 
 from PyQt5.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
@@ -86,10 +87,18 @@ def _feature_values(record: dict) -> str:
     return " · ".join(shown)
 
 
-def comparison_lines(record: Optional[dict], used: Optional[float]) -> list[str]:
-    """The nominal αi, the frame estimate with its features, and the angle in use with why."""
+def comparison_lines(record: Optional[dict], used: Optional[float], given=(None, None)) -> list[str]:
+    """The nominal αi, the frame estimate with its features, and the angle in use with why. ``given``: the αi of
+    the bar and its source (``(value, source)``), said while no frame estimate names a nominal αi."""
     record = record or {}
     value, source = nominal(record)
+    if value is None and given[0] not in (None, ""):
+        try:
+            value, source = float(given[0]), given[1] or ""
+        except (TypeError, ValueError):
+            value = None
+        if value is not None and not (math.isfinite(value) and value > 0):
+            value = None
     lines = [trf("Nominal αi {value}° · {source}", value=f"{value:g}", source=source) if value is not None
              else tr("No αi given")]
     if not record:
@@ -134,9 +143,9 @@ class AngleReview(QWidget):
         layout.addLayout(row)
         self.hide()
 
-    def show_record(self, record: Optional[dict], used: Optional[float]) -> None:
+    def show_record(self, record: Optional[dict], used: Optional[float], given=(None, None)) -> None:
         record = record or {}
-        self.text.setText("\n".join(comparison_lines(record, used)))
+        self.text.setText("\n".join(comparison_lines(record, used, given)))
         theme.set_role(self.text, "warning" if record.get("decision") == "uncorroborated" else None)
         frame, (value, _source) = record.get("deg"), nominal(record)
         self.use_frame.setVisible(frame is not None and (used is None or abs(used - round(frame, 3)) > 5e-4))

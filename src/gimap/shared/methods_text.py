@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from pathlib import PurePath
 from typing import Any, Callable, Mapping, Optional, Sequence
 
 from src.gimap.shared.refraction_notes import refraction_matters
@@ -68,11 +69,22 @@ ROLL = "A sample roll of {roll}° about the beam was included in the conversion 
 SUMMED_EXPOSURE = "{frames} frames were summed (total exposure {seconds} s)."
 SUMMED = "{frames} frames were summed."
 EXPOSURE = "The exposure time was {seconds} s."
-COMBINED_EXPOSURE = ("The frame was combined from {frames} frames taken with the detector at different positions, "
-                     "shifted onto one pixel grid in whole pixels and weighted by their dose; intensities are counts "
-                     "at the dose of the first frame (exposure {seconds} s).")
 COMBINED = ("The frame was combined from {frames} frames taken with the detector at different positions, shifted onto "
             "one pixel grid in whole pixels and weighted by their dose.")
+COMBINED_MOVED = ("The frame was combined from {frames} frames taken with the detector at different positions (moved "
+                  "by {shifts} pixels in rows and columns), shifted onto the pixel grid of the first in whole pixels "
+                  "and weighted by their dose.")
+COMBINED_AT = ("The frame was combined from {frames} frames taken at {positions} detector positions (moved by {shifts} "
+               "pixels in rows and columns), shifted onto the pixel grid of the first in whole pixels and weighted by "
+               "their dose.")
+COMBINED_GUARD = "Pixels within {guard} px of a module gap or a bad pixel were left out of each frame before combining."
+COMBINED_ONE = ("The frame was combined from {frames} frames taken at one detector position, weighted by their "
+                "dose.")
+COMBINED_SCALED = ("The frame moved by ({rows}, {cols}) pixels was put on the dose of the first frame by the intensity "
+                   "of their overlap (×{factor}).")
+COMBINED_SCALED_AT = ("A frame at the position of the first was put on the dose of the first frame by the intensity of "
+                      "their overlap (×{factor}).")
+COMBINED_DOSE = "Intensities are counts at the dose of the first frame (exposure {seconds} s)."
 DARK = "A dark frame was subtracted."
 DARK_SCALED = "A dark frame scaled by {scale} was subtracted."
 BACKGROUND = "A background frame scaled by {scale} was subtracted."
@@ -138,6 +150,7 @@ ERRORS = {
                       "point."),
     "sigma_frame": "The uncertainties were propagated from the detector's σ frame.",
 }
+SIGMA_COMBINED = "The uncertainties are the counting errors of the combined frames, propagated through the combination."
 SOFTWARE_LINE = "The data were reduced with {software} ({url})."
 
 
@@ -200,6 +213,37 @@ def _recorded(record: Mapping[str, Any]) -> list:
     return sentences
 
 
+def _combined(combined: Mapping[str, Any]) -> list:
+    """How a frame was combined from detector positions: the frames, the positions and their shifts, the gap guard of
+    each frame and any frame scaled to the overlap."""
+    frames = int(combined["frames"])
+    inputs = [item for item in combined.get("inputs") or () if isinstance(item, Mapping)]
+    shifts = list(dict.fromkeys((item.get("rows"), item.get("cols")) for item in inputs[1:]))
+    shifts = [shift for shift in shifts if shift != (0, 0)]  # (a frame at the first one's position is not moved)
+    positions = int(combined.get("positions") or frames)
+    if not shifts:
+        sentences = [Phrase(COMBINED_ONE if inputs and positions == 1 else COMBINED, {"frames": str(frames)})]
+    else:
+        values = {"frames": str(frames), "shifts": Listing(tuple(f"({rows}, {cols})" for rows, cols in shifts))}
+        sentences = [Phrase(COMBINED_AT, dict(values, positions=str(positions))) if positions < frames
+                     else Phrase(COMBINED_MOVED, values)]
+    if combined.get("gap_guard_px"):
+        sentences.append(Phrase(COMBINED_GUARD, {"guard": str(combined["gap_guard_px"])}))
+    for item in inputs[1:]:  # (named by their shift: a file name is no part of a paper's methods)
+        if item.get("intensity_factor"):
+            rows, cols, factor = item.get("rows"), item.get("cols"), _g(float(item["intensity_factor"]), 3)
+            sentences.append(Phrase(COMBINED_SCALED_AT, {"factor": factor}) if (rows, cols) == (0, 0) else
+                             Phrase(COMBINED_SCALED, {"rows": str(rows), "cols": str(cols), "factor": factor}))
+    return sentences
+
+
+def _own_sigma(record: Mapping[str, Any]) -> bool:
+    """Whether the σ frame used is the one Combine Detector Positions wrote for this frame."""
+    combined = record.get("combined_positions")
+    used = str((record.get("corrections") or {}).get("sigma_path") or "")
+    return isinstance(combined, Mapping) and bool(combined.get("sigma")) and PurePath(used).name == combined["sigma"]
+
+
 def _exposure(record: Mapping[str, Any]) -> list:
     frames = 1 + len(record.get("summed_frames") or ())
     term = (record.get("normalisation") or {}).get("exposure_time_s")
@@ -208,9 +252,8 @@ def _exposure(record: Mapping[str, Any]) -> list:
         seconds = _number((record.get("header_values") or {}).get("exposure_time_s"))
     combined = record.get("combined_positions")
     if isinstance(combined, Mapping) and combined.get("frames") and frames == 1:
-        values = {"frames": str(combined["frames"])}
-        return [Phrase(COMBINED_EXPOSURE, dict(values, seconds=_g(seconds))) if seconds
-                else Phrase(COMBINED, values)]
+        sentences = _combined(combined)
+        return sentences + ([Phrase(COMBINED_DOSE, {"seconds": _g(seconds)})] if seconds else [])
     if frames > 1:
         return [Phrase(SUMMED_EXPOSURE, {"frames": str(frames), "seconds": _g(seconds)}) if seconds
                 else Phrase(SUMMED, {"frames": str(frames)})]
@@ -404,7 +447,8 @@ def methods_sentences(record: Mapping[str, Any]) -> list[Phrase]:
         return []
     sentences += _exposure(record) + _subtracted(record) + _excluded(record) + _intensity(record)
     sentences += _refraction(record) + _reduction(record) + _normalisation(record)
-    error = ERRORS.get(str(record.get("error_model") or ""))
+    model = str(record.get("error_model") or "")
+    error = SIGMA_COMBINED if model == "sigma_frame" and _own_sigma(record) else ERRORS.get(model)
     if error and record.get("curves"):
         sentences.append(Phrase(error))
     software = str(record.get("software_version") or SOFTWARE)

@@ -1279,7 +1279,7 @@ V_b = Σ_i (h_i u_i)² + b² Σ_j (s_j Σ_i h_i L_ij)² + max(0, χ²/(n−1) �
 
 由模块拼成的探测器有一条条无效像素的缝隙。把探测器移一下再拍同一样品，缝隙处就由别的像素来测。**分析 ▸ 合并探测器位置…**（Analyze ▸ Combine Detector Positions…）把这样的帧放到当前帧（参考帧）的像素网格上并合并。探测器在自身平面内平移；光束、样品、束流挡块和入射角不变。于是移位帧的一个像素看到的方向与它落到的参考像素相同，q 和立体角也相同。探测器移动 (Δ行, Δ列) 像素后拍的帧，在它的像素 (i − Δ行, j − Δ列) 记录的就是参考帧在 (i, j) 记录的。两个位置之间距离或倾角的变化不在模型之内。
 
-每一帧保留读取器标为无效的像素（缝隙码、NaN、已知尺寸 Pilatus 中以零填充的模块缝隙；4.1 节）。它的热像素和死像素（4.4 节）的查找以及当前帧的缝隙保护（4.7 节）都在移位之前、在它自己的网格上进行，因为两者都随探测器移动。在分析页中绘制或载入的掩膜不用于参与合并的帧；分析合并后的帧时才使用。暗场和平场也随探测器移动，所以设了其中任一项时不合并；有模块缝隙的光子计数探测器两者都不需要。
+每一帧保留读取器标为无效的像素（缝隙码、NaN、已知尺寸 Pilatus 中以零填充的模块缝隙；4.1 节）。它的热像素和死像素（4.4 节）的查找以及缝隙保护（4.7 节）都在移位之前、在它自己的网格上进行，因为两者都随探测器移动。缝隙保护取当前帧的值，除非在对话框中为这次合并另行修改，重叠区（4.22）用所用的保护值核对；合并帧记录这一保护值，分析时不再做缝隙保护，因为没有任何帧覆盖的像素的边缘不是探测器的边缘。宽为 w 的缝隙两侧各加宽 g 个像素后，只有沿缝隙法向至少移动 w + 2g 的移位才能把它填满。因此对话框对 0 到 g 的每个保护值统计没有任何帧覆盖的像素。当保护值比保护为 0 时多留空的像素超过探测器的 0.1 %，并且超过保护为 0 时留空像素（两帧缝隙交叉处）的一半时，对话框给出更小的保护值中最大的那个，它多留空的像素不超过上述多出部分的十分之一。在分析页中绘制或载入的掩膜不用于参与合并的帧；分析合并后的帧时才使用。暗场和平场也随探测器移动，所以设了其中任一项时不合并；有模块缝隙的光子计数探测器两者都不需要。
 
 **求移位。** 移位使 a = ln(1 + I_ref) 与 b = ln(1 + I) 在两帧都有效的像素上的归一化互相关最大（带掩膜的相关；Padfield, 2012）：
 
@@ -1310,7 +1310,7 @@ R 比较强度。计算 e 时，移位帧按 d_ref/(d R) 缩放，使亮像素�
 
 **按重叠区缩放这一帧**（Scale this frame to the overlap）把该帧的剂量乘以 R，使 R 变为 1：用于没有监视器的帧，或只有一个文件头给出曝光时间或所用监视器的情形（这时在勾选之前停止合并）。它需要计算 R 的亮像素；没有时不合并这一帧。两个文件头都没有曝光时间时，各帧按相同曝光合并并说明这一点；R 可以看出是否真的相同。
 
-**记录。** TIFF 保留参考帧的像素尺寸、能量、波长、距离、曝光时间和监视器，以及其文件头或文件名给出的 αi；写完后读回并与写入的内容比较。重新打开时按像素的 SHA-256 认出合并帧，其曲线 CSV 的表头、`_analysis.json`（`combined_positions`）和方法段落写明它由 n 个位置合并、计数是参考帧剂量下的计数。JSON 记录对每个输入列出文件、帧号和 SHA-256，求出或输入的移位，施加的移位和剩下的零头，匹配度 C、R 和 e，缩放（如有），曝光时间、监视器、去掉的坏像素和缝隙保护，以及填补的像素数和被 1、2 … 帧覆盖的像素数。
+**记录。** TIFF 保留参考帧的像素尺寸、能量、波长、距离、曝光时间和监视器，以及其文件头或文件名给出的 αi；写完后读回并与写入的内容比较。它还写明参与合并的各帧及其整像素移位（按重叠区缩放的帧还有强度系数 1/R）、各帧的缝隙保护，以及没有任何帧覆盖的像素数。探测器位置数是互不相同的移位数（含参考帧）：在同一位置拍的两帧是两帧、一个位置，文件按位置数命名。重新打开时按像素的 SHA-256 认出合并帧，其曲线 CSV 的表头、`_analysis.json`（`combined_positions`）和方法段落写明它是合并的、由哪些帧在几个位置以什么移位合并、缝隙保护和缩放（如有），以及计数是参考帧剂量下的计数；使用它自己的 σ 帧时，方法段落把各帧的计数误差作为不确定度。把合并帧与它所含的某一帧相加，或把含有同一帧的两个合并帧相加，会被拒绝，因为那一帧会被算两次。JSON 记录对每个输入列出文件、帧号和 SHA-256，求出或输入的移位，施加的移位和剩下的零头，匹配度 C、R 和 e，缩放（如有），曝光时间、监视器、去掉的坏像素和缝隙保护，以及填补的像素数和被 1、2 … 帧覆盖的像素数。
 
 实现：`src/gimap/features/analyze/domain/detector_positions.py`, `src/gimap/features/analyze/application/detector_positions.py`
 
@@ -1468,7 +1468,7 @@ sin χ = q_xy/q,   q_xy = √(q_x² + q_y²)                                    
 - 曲线上的点通常是相应分箱内有效像素的平均值。启用洛伦兹加权时，GIWAXS 径向曲线给出各 q 分箱内校正后像素强度之和（5.6 节）。各像素独立时，分箱的方差为校正后各像素方差之和。求均值时，强度和标准误差都要除以参与求和的像素数。归一化前，均值的强度单位是每像素计数（`I (counts/pixel)`）。
 - **不拆分像素。** 每个像素整个归入其中心坐标所在的那一个分箱或那一条探测器线；pyFAI 的像素拆分积分器则把像素分摊开。
 - **与 pyFAI 的比较。** 在四帧公开数据上，GIMaP 的 I(q) 与 pyFAI 的 `integrate1d`（2026.9，直方图，不拆分像素）在两者像素相同的每个分箱上相差 10⁻⁷ 以内。加立体角和偏振校正时，pyFAI 用计数之和除以因子之和（`Σ I / Σ F`），GIMaP 取 `I / F` 的平均。F 和 I 在一个分箱内都变化时两者不同，在靠近样品的 Xeuss 帧上中位数相差 0.26 %（`tools/benchmarks/pyfai_comparison.py`）。
-- 不平滑，也不跨缝隙插值。没有像素的分箱不给出点，画出的曲线在那里断开。
+- 不平滑，也不跨缝隙插值。没有像素的分箱不给出点，画出的曲线在那里断开。相邻两点的间距超过局部间距（中位间距与前后两个间距中较小者，取两者中较大的）的 5 倍时算作空缺。CSV 表头（`# no points between`）、拟合输入和记录中的曲线条目（`no_points_between`）写出每个空缺两侧的点，曲线图在空缺处的读数也给出它们。
 - 每条曲线的每个点都带有 x、I、σ 和 n（像素数）。
 - 使用两种采样方式：每条探测器线一个点（GISAXS 切线，6.3 节），以及固定边界的分箱（GIWAXS，6.2 节）。
 
@@ -5939,8 +5939,8 @@ NXcanSAS：`src/gimap/shared/nxcansas.py`、`src/gimap/features/analyze/applicat
 
 文本表格以 `#` 行开头，使 `numpy.loadtxt`、Origin 和电子表格程序跳过它们。文件为不带字节顺序标记（BOM）的 UTF-8；GIMaP 自己的符号用 ASCII 写出（`1/A`、`deg`）。
 
-- 曲线 CSV `<stem>_<curve>.csv`：标题行 `# GIMaP Analyze export (q in 1/A, angles in deg)`，然后是 `# source:`（原样的路径）、`# frame:`、帧被求和时的 `# sum of …`、从多个文件读取该帧时的 `# files:`、14.10 节的记录行（`# GIMaP v… (Analyze); settings and decisions in <stem>_analysis.json`，每个输入文件一行 `# input: <文件> sha256 <摘要>`，`# geometry:`）、`# curve:` 和 `# region:`（JSON）。拟合输入、q 图和展开图带同样的记录行。
-- 拟合输入 `<stem>_fit_input.dat`（q 以 Å⁻¹ 计，拟合工作区读取的曲线）：标题 `# GIMaP Analyze fit input (q in 1/A)`，来源、帧和曲线行，`# observation:`（JSON）和 `# columns:`。observation 说明这些点是怎样测量的：`source`（GISAXS 为 `native_detector_columns`，GIWAXS 和透射为 `radial_bins`）、径向曲线的 `measurement`（`giwaxs` 或 `transmission`）、`file_format`、`intensity_unit`（默认为 `counts_per_pixel`，绝对强度用 cm⁻¹）、`counting_model_valid`（σ 能否取自泊松统计：6.4 节意义下的光子计数、没有 GIWAXS 强度校正也没有参考峰归一化时为 true）、`threshold_enabled`（设置了数值范围）、`gap_guard_px`、`summed_frames`，对 GISAXS 还有选定时拟合应取的那一半或两半，以及 `alpha_i_deg`（计算这条切线的 q 所用的 αi；拟合的原位序列只拟合与模型 αi 相同的帧）、`wavelength_nm`、
+- 曲线 CSV `<stem>_<curve>.csv`：标题行 `# GIMaP Analyze export (q in 1/A, angles in deg)`，然后是 `# source:`（原样的路径）、`# frame:`、帧被求和时的 `# sum of …`、从多个文件读取该帧时的 `# files:`、14.10 节的记录行（`# GIMaP v… (Analyze); settings and decisions in <stem>_analysis.json`，每个输入文件一行 `# input: <文件> sha256 <摘要>`，`# geometry:`）、`# curve:` 和 `# region:`（JSON）。拟合输入、q 图和展开图带同样的记录行。曲线有空缺时，它的 CSV 和拟合输入还有 `# no points between`。
+- 拟合输入 `<stem>_fit_input.dat`（q 以 Å⁻¹ 计，拟合工作区读取的曲线）：标题 `# GIMaP Analyze fit input (q in 1/A)`，来源、帧和曲线行，`# observation:`（JSON）和 `# columns:`。observation 说明这些点是怎样测量的：`source`（GISAXS 为 `native_detector_columns`，GIWAXS 和透射为 `radial_bins`）、径向曲线的 `measurement`（`giwaxs` 或 `transmission`）、`file_format`、`intensity_unit`（默认为 `counts_per_pixel`，绝对强度用 cm⁻¹）、`counting_model_valid`（σ 能否取自泊松统计：6.4 节意义下的光子计数、没有 GIWAXS 强度校正也没有参考峰归一化时为 true；为 false 时 `counting_model_why_not` 给出第一个原因）、`threshold_enabled`（设置了数值范围）、`gap_guard_px`（合并帧为合并前各帧的缝隙保护）、`summed_frames`，对 GISAXS 还有选定时拟合应取的那一半或两半，以及 `alpha_i_deg`（计算这条切线的 q 所用的 αi；拟合的原位序列只拟合与模型 αi 相同的帧）、`wavelength_nm`、
 `cut` = `horizontal` 和 `alpha_f_deg`（条带中心行在光束中心列上的出射角；拟合把 αi、αf 和 λ 作为模型的切线几何，原位序列让每帧都在它自己的 αf 处
 拟合，11.17 节），`background_subtracted`（减去了背景帧；拟合因此在不带光束尾项的情况下开始，9.6 节），对多帧源中的一帧还有 `frame_index`（从 0 计数）和 `frame_count`。文件先以临时名称写出，完成后再改名。
 - q 图和展开图 CSV：一行标题说明格子里是什么（每个格子的平均强度，空白 = 没有像素），来源和帧行，以及一行写明行轴和列轴。

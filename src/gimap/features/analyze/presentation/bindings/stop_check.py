@@ -5,7 +5,9 @@ of frame, geometry and corrections (a series in one folder is checked once; fram
 again, though their set-up is the same), never in a batch or series worker. When it
 finds a dark area at the beam that covers no more than a beam stop does (``beam_stop.LARGE_SHARE``), the Mask step is
 to check and a line in it offers Preview beam stop, which traces it as Find beam stop does: nothing is masked until
-the person applies the edit. A user mask of any kind ends the check.
+the person applies the edit. A user mask of any kind ends the check. At grazing incidence the shadow is looked for
+above the sample horizon, which αi places: while αi is missing (0° used, which the Geometry step says), nothing is
+said.
 """
 
 from __future__ import annotations
@@ -15,6 +17,8 @@ from typing import Optional
 
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.task_runner import TaskRunner
+
+from ...domain.models import GISAXS, GIWAXS
 
 UNMASKED_STOP = "A dark area at the beam ({share} % of the detector) is not masked: the beam stop?"
 UNMASKED_STOP_STEP = "Beam stop not masked?"
@@ -38,7 +42,8 @@ class StopCheckMixin:
             self.mask_stop_label.hide()  # no frame, as while the next loads: what was found stays for it
             return
         corrections = analysis.corrections
-        if (analysis.geometry is None or corrections is None
+        no_horizon = getattr(analysis, "incidence_preview", False) and analysis.kind in (GISAXS, GIWAXS)
+        if (analysis.geometry is None or corrections is None or no_horizon
                 or corrections.mask_path or corrections.mask_shapes):  # nothing to trace, or the person masks
             self._stop_key = self._stop_found = None
             if self._stop_runner is not None:

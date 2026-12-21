@@ -28,6 +28,9 @@ def _inside(folder, parent) -> bool:
 
 
 COMBINED_LINE = "Combined frame · {n} detector positions · record {record}"
+COMBINED_AT = "Combined frame · {frames} frames at {n} detector positions · record {record}"
+COMBINED_LEFT = "Gap guard {guard} px on each frame · no frame covers {pixels} px ({share} %)"
+UNCOVERED = "No frame covers {pixels} px of it ({share} % of the detector)."
 CARRIED_PROFILE = "Calibration “{name}” is used for it too."
 CARRIED_PONI = "The calibration of the frame shown is copied beside it: {name}."
 CARRIED_ANGLE = "αi {value}° is kept for it."
@@ -42,7 +45,13 @@ SIGMA_NOT_USED = {
 
 def _combined_summary(analysis, combined) -> str:
     """A frame of Combine Detector Positions…: how many positions, its record, and whether its σ frame is used."""
-    lines = [trf(COMBINED_LINE, n=combined["frames"], record=combined.get("record") or "—")]
+    frames, positions, record = combined["frames"], combined.get("positions"), combined.get("record") or "—"
+    lines = [trf(COMBINED_AT, frames=frames, n=positions, record=record) if positions and positions < frames
+             else trf(COMBINED_LINE, n=frames, record=record)]
+    if combined.get("gap_guard_px") is not None and combined.get("uncovered") is not None:
+        total = max(1, int(analysis.shape[0]) * int(analysis.shape[1]))
+        lines.append(trf(COMBINED_LEFT, guard=combined["gap_guard_px"], pixels=combined["uncovered"],
+                         share=f"{100.0 * combined['uncovered'] / total:.2g}"))
     corrections, name = analysis.corrections, combined.get("sigma")
     if getattr(analysis, "error_model_used", None) == "sigma" and corrections.sigma_path:
         lines.append(trf(COMBINED_SIGMA, name=Path(corrections.sigma_path).name))
@@ -52,6 +61,44 @@ def _combined_summary(analysis, combined) -> str:
                "mirror" if corrections.mirror_fill and analysis.kind == GIWAXS else "missing")
         lines.append(trf(SIGMA_NOT_USED[why], name=name))
     return "\n".join(lines)
+
+
+def _uncovered(path, total: int) -> list:
+    """The sentence of the pixels no frame covers in the combined frame ``path`` (from its record), if any."""
+    import json
+
+    try:
+        record = json.loads(Path(path).with_suffix(".json").read_text(encoding="utf-8"))
+        pixels = int((record.get("pixels_by_frames") or {}).get("0") or 0)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return []
+    return [trf(UNCOVERED, pixels=pixels, share=f"{100.0 * pixels / max(total, 1):.2g}")] if pixels else []
+
+
+MOVED_FRAME = ("Detector moved by {rows} rows, {cols} columns from {reference}, whose beam centre is in use: "
+               "this frame's is at x {x}, y {y} px")
+
+
+def _moved_inputs(path, geometry) -> dict:
+    """The frames of the combined frame ``path`` taken with the detector moved (from its record), each with the
+    reference's name, the whole shift and the beam centre of the reference's calibration (``geometry``)."""
+    import json
+
+    if geometry is None:
+        return {}
+    try:
+        record = json.loads(Path(path).with_suffix(".json").read_text(encoding="utf-8"))
+        inputs = record["inputs"]
+        reference = Path(inputs[0]["file"]).name
+        moved = {}
+        for item in inputs[1:]:
+            rows, cols = int(item["applied_px"]["rows"]), int(item["applied_px"]["cols"])
+            if rows or cols:
+                moved[str(Path(item["file"]).resolve())] = (
+                    reference, rows, cols, geometry.beam_center_x_px, geometry.beam_center_y_px)
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+        return {}
+    return moved
 
 
 def _summary(analysis):
@@ -102,6 +149,20 @@ class DetectorSumMixin:
     _saving_sum = False
     _one_click_sum = False
     _sum_job = None
+    _moved_frames: dict = {}
+    """Frames combined this session with the detector moved: path → (reference, rows, cols, its beam centre x, y)."""
+
+    def moved_frame_note(self, analysis) -> str:
+        """A frame taken with the detector moved, analysed with the beam centre of the frame it was combined onto:
+        where its own beam centre is (x − Δcol, y − Δrow)."""
+        geometry = analysis.geometry
+        entry = self._moved_frames.get(str(Path(analysis.path).resolve())) if geometry is not None else None
+        if entry is None:
+            return ""
+        reference, rows, cols, x, y = entry
+        if abs(geometry.beam_center_x_px - x) > 0.5 or abs(geometry.beam_center_y_px - y) > 0.5:
+            return ""  # (its own beam centre is set)
+        return trf(MOVED_FRAME, rows=rows, cols=cols, reference=reference, x=f"{x - cols:.1f}", y=f"{y - rows:.1f}")
 
     def _connect_sum_tools(self):
         self.sum_progress.cancelRequested.connect(self._cancel_full_sum)
@@ -330,12 +391,14 @@ class DetectorSumMixin:
         folder = self.view_model.last_export_folder() or frame.path.parent
 
         def opened(path):
+            self._moved_frames = {**self._moved_frames, **_moved_inputs(path, frame.geometry)}
             carried = self._carry_to_combined(frame, path)
             self.view_model.remember_export_folder(path.parent)
             self.add_paths([path])
             # (sentences joined, not concatenated: each is translated on its own)
-            self.notify_written("  ".join([trf("Combined frame saved and opened: {name}", name=str(path)), *carried]),
-                                path.parent, keep=bool(carried))  # (what it keeps stays until read)
+            uncovered = _uncovered(path, reference.data.size)
+            said = [trf("Combined frame saved and opened: {name}", name=str(path)), *uncovered, *carried]
+            self.notify_written("  ".join(said), path.parent, keep=bool(carried or uncovered))  # (stays until read)
 
         dq = q_per_pixel(frame.geometry, reference.metadata)
         dialog = DetectorPositionsDialog(reference, monitor=monitor, dq_per_px=dq, folder=folder, opened=opened,
@@ -353,10 +416,14 @@ class DetectorSumMixin:
         from ...application.detector_positions import carry_calibration
 
         folder, notes = path.parent, []
-        if folder_key(folder) == folder_key(frame.path.parent):
-            return notes  # (the same folder: the same calibration and αi)
         resolution = frame.resolution
         profile = resolution.profile if resolution is not None else None
+        if folder_key(folder) == folder_key(frame.path.parent):  # the same folder: the same profile and αi …
+            if profile is not None and resolution.how == "file":  # … and its calibration under the frame's name
+                placed = carry_calibration(profile, path)  # (another .poni of the folder may begin like it)
+                if placed is not None:
+                    notes.append(trf(CARRIED_PONI, name=placed.name))
+            return notes
         held = profile is not None and resolution.how in ("chosen", "matched") and not profile.confirmed_for(folder)
         if held and _inside(folder, frame.path.parent) and self.view_model.confirm_profile_folder(profile.name, folder):
             notes.append(trf(CARRIED_PROFILE, name=profile.name))
