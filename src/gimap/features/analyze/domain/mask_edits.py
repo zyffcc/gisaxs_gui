@@ -18,7 +18,8 @@ def _sources(paths) -> tuple[str, ...]:
 
 
 BEAM_STOP_TRACED = "beam_stop"
-ORIGINS = ("", BEAM_STOP_TRACED)
+EDGE_SHADOW_TRACED = "edge_shadow"
+ORIGINS = ("", BEAM_STOP_TRACED, EDGE_SHADOW_TRACED)
 
 
 @dataclass(frozen=True)
@@ -33,7 +34,8 @@ class MaskShape:
     """JSON mask files from which this edit was imported, oldest first."""
     origin: str = ""
     """``"beam_stop"``: the beam stop's shadow traced from the frame (Find beam stop: pixels darker than a threshold,
-    with a margin); ``""``: drawn or imported. The Methods paragraph says which."""
+    with a margin); ``"edge_shadow"``: a dark region at the detector's edge traced from the frame (Preview shadow,
+    ``edge_shadow.py``); ``""``: drawn or imported. The Methods paragraph says which."""
 
     def __post_init__(self) -> None:
         if self.origin not in ORIGINS:

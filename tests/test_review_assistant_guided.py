@@ -75,7 +75,7 @@ def test_save_report_json_keeps_the_recipe_and_structural_results(tmp_path, monk
         Path(name).write_text(text, encoding="utf-8")
         return name
 
-    def choose(parent, title, source, suffix, filters):
+    def choose(parent, title, source, suffix, filters, folder=None):
         assert "(*.json)" in filters
         return str(path), "Replayable report (*.json)"
 

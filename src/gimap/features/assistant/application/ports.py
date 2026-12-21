@@ -109,6 +109,12 @@ class AnalysisWorkbench(Protocol):
         and the ``status`` after it. Optional: without it a transmission run masks nothing."""
         ...
 
+    def edge_shadow(self) -> dict:
+        """A large dark region at the detector's edge away from the beam that no mask leaves out (transmission):
+        ``found``, ``share``, ``inner_q`` (Å⁻¹, where it begins), ``inner_px``; nothing changes. Optional: without it
+        the run does not look."""
+        ...
+
     def model_free(self) -> dict:
         """Transmission (SAXS): ``rows`` of the numbers of the full-ring I(q) that need no particle model (``key``,
         ``name``, ``mark`` ok/check/none/partial, ``text``, ``tip``, ``next``) and their ``record``; no rows and

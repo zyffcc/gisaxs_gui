@@ -178,10 +178,10 @@ class GeometryCalibrationSections:
             ("resultCenterXTitle", "result_center_x"),
             ("resultCenterYTitle", "result_center_y"),
             ("resultDistanceTitle", "result_distance"),
-            ("resultRotationTitle", "result_rotation"),
             ("resultRingsTitle", "result_rings"),
             ("resultRmsTitle", "result_rms"),
             ("resultConfidenceTitle", "result_confidence"),
+            ("resultRotationTitle", "result_rotation"),  # across the width: both angles with their 1σ on one line
             ("resultWarningTitle", "result_warning"),
         ):
             title = QtWidgets.QLabel(self.result_form_widget)
@@ -228,7 +228,7 @@ class GeometryCalibrationSections:
     def place_result_rows(self, two_columns: bool) -> None:
         """Lay out the selected-solution rows.
 
-        Two columns: Center X | Center Y, Distance | Rotation, Rings | RMS, then Confidence and
+        Two columns: Center X | Center Y, Distance | Rings, RMS | Confidence, then Detector tilt and
         Warning across the full width. One column: the eight rows under each other. The ± line follows.
         """
         grid = self.resultForm

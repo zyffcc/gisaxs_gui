@@ -75,6 +75,18 @@ def header_values(metadata: dict) -> dict:
     return {key: value for key, value in values.items() if value not in (None, [None, None])}
 
 
+
+def _calibrated_in_gimap(profile) -> dict:
+    """``{"calibrated_in_gimap": {standard, rings, date}}`` for a profile whose geometry Geometry Calibration fitted;
+    ``{}`` otherwise."""
+    found = getattr(profile, "geometry_calibration", None) or {}
+    standard = found.get("standard_name") or found.get("standard")
+    if found.get("status") != "fitted" or not standard:
+        return {}
+    return {"calibrated_in_gimap": {"standard": str(standard), "rings": int(found.get("rings") or 0),
+                                    "date": str(found.get("date") or "")[:10]}}
+
+
 class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, GeometryOriginAutomationMixin):
     def __init__(self, page):
         self._page = page
@@ -168,6 +180,7 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
             "pixel_size_um": [geometry.pixel_size_x_m * 1e6, geometry.pixel_size_y_m * 1e6],
             "instrument_profile": profile.name if profile else None,
             **({"poni_reference": dict(profile.poni_reference)} if profile and profile.poni_reference else {}),
+            **_calibrated_in_gimap(profile),  # a profile Geometry Calibration saved: on which standard, when
             "resolved_by": analysis.resolution.how, **self.geometry_origin(analysis),  # who picked it; distance kept
             "flat_detector": analysis.flat_detector.to_dict() if analysis.flat_detector is not None else None,
             "tilt_deg": geometry.tilt_deg,
@@ -458,6 +471,16 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
         page._refresh_mask_list()
         self.beam_stop_found["applied"] = True
         self.reanalyse(done)
+
+    def edge_shadow(self) -> dict:
+        """A large dark region at the detector's edge away from the beam that no mask leaves out, in a transmission
+        frame (``find_edge_shadow``); nothing changes."""
+        state = self._page.view_model.state
+        if state.analysis is None:
+            return {"found": False}
+        shadow = self._page.view_model.find_edge_shadow(state.analysis, state.corrections)
+        return {"found": bool(shadow.polygons), "share": shadow.share, "pixels": shadow.pixels,
+                "inner_q": shadow.inner_q, "inner_px": shadow.inner_px}
 
     def model_free(self) -> dict:
         """The model-free numbers of a frame reduced in transmission (``model_free_summary``), as Results shows them;

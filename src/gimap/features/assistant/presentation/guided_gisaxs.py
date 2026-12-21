@@ -229,9 +229,11 @@ class GisaxsResults(QWidget):
     """… with the selected solution drawn (Fit details ▸ Show in Fitting)."""
 
     def __init__(self, report: dict, parent: Optional[QWidget] = None, *,
-                 details: Optional[Callable[[], AdvancedSection]] = None, aside: Optional[QVBoxLayout] = None):
+                 details: Optional[Callable[[], AdvancedSection]] = None, aside: Optional[QVBoxLayout] = None,
+                 folder: Optional[Callable[[], object]] = None):
         """``details`` makes the (empty) Fit details section to put under the table; ``aside``: where the cut and the
-        length scale go (the Results tab's Details), else above the fit."""
+        length scale go (the Results tab's Details), else above the fit; ``folder``: where Analyze's Export writes
+        for the frame, where a save dialog starts."""
         super().__init__(parent)
         self.setObjectName("guidedGisaxs")
         self.report = report
@@ -239,6 +241,7 @@ class GisaxsResults(QWidget):
         self.fit_plot: Optional[CurvePlot] = None
         self.fit_table = None
         self._make_details = details
+        self._folder = folder
         self.fit_details: Optional[AdvancedSection] = None
         self.solution_details: Optional[SolutionDetails] = None
         layout = QVBoxLayout(self)
@@ -435,8 +438,9 @@ class GisaxsResults(QWidget):
             self.solution_details.show_solution(self.fit, index)
 
     def _path(self, path: Optional[str], title: str, suffix: str, filters: str) -> str:
-        """``path``, or one chosen in a dialog that starts next to the data (``<stem>_<suffix>``)."""
-        return path or ask_save_path(self, title, self.report.get("frame"), suffix, filters)[0]
+        """``path``, or one chosen in a dialog (``<stem>_<suffix>``) that starts where Analyze's Export writes."""
+        folder = self._folder() if self._folder is not None else None
+        return path or ask_save_path(self, title, self.report.get("frame"), suffix, filters, folder)[0]
 
     def _written(self, path: str, write: Callable[[], object]) -> Optional[str]:
         """Write, then say so with Open Folder; a failure (an error, or an exporter that returns False) is a toast too."""

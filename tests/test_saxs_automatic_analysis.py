@@ -23,9 +23,10 @@ def _geometry() -> DetectorGeometry:
     return DetectorGeometry(172e-6, 172e-6, 2.0, CENTRE[0], CENTRE[1], 1.54)
 
 
-def _spheres(tmp_path):
+def _spheres(tmp_path, shadow=False):
     """Spheres in transmission: their form factor over a flat background, a beam stop of radius 15 px and its holder to
-    the left edge at almost no counts; the frame as TIFF beside its .poni."""
+    the left edge at almost no counts; the frame as TIFF beside its .poni. ``shadow``: the corner beyond
+    x + y = 620 px (7 % of the detector) shaded too, as by a flight tube."""
     rows, columns = np.indices(SHAPE)
     dx, dy = columns + 0.5 - CENTRE[0], rows + 0.5 - CENTRE[1]
     two_theta = np.arctan(np.hypot(dx, dy) * 172e-6 / 2.0)
@@ -35,6 +36,8 @@ def _spheres(tmp_path):
     expected = 4e4 * form + 2.0
     stop = (np.hypot(dx, dy) <= 15.0) | ((dx <= 0) & (np.abs(dy) <= 3.0))
     expected[stop] = 0.1
+    if shadow:
+        expected[(columns + rows) > 620] = 0.05
     data = np.random.default_rng(5).poisson(expected).astype(np.int32)
     path = tmp_path / "spheres_0001.tif"
     Image.fromarray(data).save(path)
@@ -59,7 +62,8 @@ def test_a_sample_in_transmission_gets_its_numbers_without_a_model_and_no_incide
     decisions = {item["what"]: item["decision"] for item in report["decisions"]}
     assert report["ok"] and report["procedure"] == "transmission" and technique_run(report) == "transmission"
     assert decisions["technique"] == "SAXS (transmission)" and decisions["incidence angle"] == "not used in transmission"
-    assert not any(item["item"] == "incidence angle αi" for item in report["needs_attention"])
+    assert not any(item["item"] in ("incidence angle αi", "shadow at the detector's edge")
+                   for item in report["needs_attention"])
     assert decisions["beam stop"].startswith("masked: ") and decisions["fit"] == "not run"
     rows = {row["key"]: row for row in report["transmission"]["rows"]}
     assert rows["rg"]["mark"] == "ok"
@@ -166,10 +170,30 @@ def test_no_incidence_angle_is_asked_for_a_frame_the_run_takes_for_saxs(techniqu
     assert GeometryStepsMixin._saxs_expected(run) is saxs
 
 
+def test_a_shadow_at_the_detector_edge_is_a_point_to_check_and_is_not_masked_by_the_run(tmp_path, monkeypatch):
+    """A shaded corner pulled I(q) down at high q while the report said “Status: OK”; now the run names it as a point
+    to check with where it begins in q, and leaves masking it to the person (Mask step ▸ Preview shadow)."""
+    from src.gimap.app.headless_assistant import open_headless_session
+    from src.gimap.features.assistant.application.transmission_procedure import SHADOW_HINT, SHADOW_ITEM
+
+    monkeypatch.setenv("GIMAP_HOME", str(tmp_path / "home"))
+    frame, poni = _spheres(tmp_path, shadow=True)
+    session = open_headless_session(frame, saved_profiles=False, out_dir=tmp_path / "out")
+    try:
+        report = session.run_pipeline(PipelineOptions(calibration=str(poni)))
+    finally:
+        session.close()
+    (point,) = [item for item in report["needs_attention"] if item["item"] == SHADOW_ITEM]
+    assert "A dark region at the edge of the detector (" in point["why"] and "beginning at q = " in point["why"]
+    assert point["hint"] == SHADOW_HINT
+    shapes = report["analysis_record"]["corrections"]["mask_shapes"] if report.get("analysis_record") else None
+    assert not shapes or all(shape.get("origin") != "edge_shadow" for shape in shapes)  # only the beam stop masked
+
+
 def test_the_run_record_names_a_traced_beam_stop_as_such():
     """The report's mask line said “1 drawn shape(s)” for the beam stop the run traced itself."""
     from src.gimap.features.assistant.application.run_record import (
-        BEAM_STOP_TRACED, MASK_SHAPES, SHAPES_AND_STOP, mask_record,
+        BEAM_STOP_TRACED, MASK_SHAPES, SHADOW_TRACED, SHAPES_AND_STOP, mask_record,
     )
 
     def kind(*origins):
@@ -180,3 +204,5 @@ def test_the_run_record_names_a_traced_beam_stop_as_such():
     assert kind("beam_stop") == BEAM_STOP_TRACED
     assert kind("beam_stop", "") == SHAPES_AND_STOP.format(count=1)
     assert kind("", "") == MASK_SHAPES.format(count=2)
+    assert kind("edge_shadow") == SHADOW_TRACED  # a shadow at the detector's edge the person applied (Preview shadow)
+    assert kind("beam_stop", "edge_shadow") == f"{BEAM_STOP_TRACED}; {SHADOW_TRACED}"

@@ -158,11 +158,15 @@ class MaskFilesMixin:
             self._status(trf("Could not save the mask: {error}", error=message_text(exc)), "error")
             return None
         self.notify_written(trf("Saved {name}", name=path.name), path.parent)
+        self._masks_folder = path.parent
         return path
 
     def load_masks(self, path: str | Path | None = None) -> bool:
         if path is None:
-            path, _ = QFileDialog.getOpenFileName(self, tr("Load Masks"), self._last_folder, tr(ALL_MASKS))
+            # where masks were saved or loaded last (a mask often lies beside the data), else the data folder
+            kept = getattr(self, "_masks_folder", None)
+            start = kept if kept is not None and Path(kept).is_dir() else self._last_folder
+            path, _ = QFileDialog.getOpenFileName(self, tr("Load Masks"), str(start or ""), tr(ALL_MASKS))
             if not path:
                 return False
         path = Path(path)
@@ -202,5 +206,6 @@ class MaskFilesMixin:
             return False
         self._refresh_mask_list()
         self._status(trf("Masks loaded from {name}", name=path.name), "ok")
+        self._masks_folder = path.parent
         self.run_analysis()
         return True

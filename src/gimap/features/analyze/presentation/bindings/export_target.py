@@ -63,6 +63,15 @@ class ExportTargetMixin(ExportReportMixin, MethodsCopyMixin):  # with the automa
             return chosen[1]
         return self.view_model.default_export_dir()
 
+    def start_folder(self) -> Optional[Path]:
+        """Where a save or load dialog starts: the folder Export writes to for the frame when it is there, else the
+        data folder (``None``: no frame)."""
+        target = self.export_target()
+        if target is not None and target.is_dir():
+            return target
+        path = self.view_model.current_path
+        return Path(path).parent if path is not None else None
+
     def keep_export_folder(self, folder) -> None:
         """``folder`` chosen by the person: Export writes there for the frames of this data folder."""
         path = self.view_model.current_path

@@ -311,7 +311,12 @@ class DisplayMixin(DetectorRangeMixin, DetectorSumMixin, PositionCentreMixin):
         edits = self.view_model.state.corrections.mask_shapes
         simple = all(edit.kind in ("rectangle", "polygon") and edit.mode == "exclude" for edit in edits)
         analysis = self.view_model.state.analysis
+        preview = getattr(self, "_mask_candidate_image", None)  # an edit previewed, not yet applied: it stays shown
+        candidate = getattr(self, "_mask_candidate", None)
+        if preview is not None and (candidate is None or candidate[0] is not analysis):  # (on its own frame only)
+            preview = None
         self.shape_layer.set_mask_image(
+            preview if index == VIEW_DETECTOR and preview is not None else
             analysis.drawn_mask if index == VIEW_DETECTOR and analysis is not None and not simple else None)
         if index == VIEW_DETECTOR:
             outlines = []

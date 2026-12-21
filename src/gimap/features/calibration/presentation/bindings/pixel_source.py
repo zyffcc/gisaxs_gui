@@ -26,9 +26,16 @@ class PixelSourceMixin:
                                          and self.energy_spin.value() > 0 and self._pixels_ready())
 
     def run_detector_name(self) -> str:
-        """The detector model chosen in the list (not Auto detected or Custom pixel size), or ""."""
+        """The detector model chosen in the list (not Auto detected or Custom pixel size); else the Pilatus model whose
+        frame size gave both pixel sizes, as the detector line says (the saved profile is named after it); or ""."""
         model = self.detector_combo.currentData()
-        return model if isinstance(model, str) and model in self.detector_models else ""
+        if isinstance(model, str) and model in self.detector_models:
+            return model
+        metadata = getattr(self.image, "metadata", None) or {}
+        if (model != "custom" and self.image is not None and metadata.get("pixel_size_source") == "frame shape"
+                and self._pixel_sources == ("frame shape", "frame shape")):
+            return SHAPES.get(tuple(self.image.data.shape)) or ""
+        return ""
 
     def run_pixel_source(self):
         x, y = self._pixel_sources

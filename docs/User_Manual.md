@@ -1064,7 +1064,9 @@ calibration…**, a geometry you entered or calibrated); or `automatic_search` (
 or a calibration the automatic analysis found). Above the image, Results names the calibration the same
 way (*Opened with frames · …*, *Chosen · …*, *Found automatically · …*; a `.poni` beside the frame reads
 *Beside frame · …*; a saved profile picked for the frame's detector reads *Saved profile · …* with *Picked from the
-saved profiles by detector: check it is this experiment's*). Only a calibration of the automatic search is reported as found by the search;
+saved profiles by detector: check it is this experiment's*). A profile that Geometry Calibration saved reads
+*Saved profile · Pilatus 1M 1043×981 · calibrated in GIMaP with silver behenate (AgBH) on 2026-12-21*, with the standard and the day of the
+calibration. Only a calibration of the automatic search is reported as found by the search;
 a calibration opened with the frames is used without a search.
 
 **Load .poni…** reads a pyFAI `.poni` you choose. If the file states another frame size, or a pixel size
@@ -1349,8 +1351,8 @@ Start page (*Calibrate the detector*).
    calculation runs in the background; **Cancel** stops it after the current step.
 7. Check the result. **Run** shows the number of matched rings, the confidence and the first warning.
    **Selected solution** shows the beam centre, the distance, **Detector tilt** (rot1 and rot2, for
-   example *-0.30 ± 0.15°* and *0.67 ± 0.18°*, one a line, then *Δq/q ≤ 0.15 %* on the public silver behenate
-   frame, or *not refined*;
+   example *-0.30 ± 0.15°, 0.67 ± 0.18° · Δq/q ≤ 0.15 %* on the public silver behenate frame, in a row across
+   the section, or *not refined*;
    with their 1σ, an angle smaller than twice its 1σ is consistent with zero, and Δq/q is the most the tilt changes q
    on this image), the matched rings, **Ring-point RMS**, the confidence and the warnings (marked ⚠;
    the tooltip says why each matters). **Matched rings** also gives how far the standard's lines lie from their q on
@@ -1405,7 +1407,7 @@ Start page (*Calibrate the detector*).
 
    ![Checking a manual geometry before export](manual_images/en/calibration_manual.png)
 9. Click **Apply** to save the geometry as the instrument profile of the detector, named after the detector the
-   file names (or else the one chosen in **Detector model**) and the frame size in rows × columns, as Analyze
+   file names (or else the one chosen in **Detector model**, or else the detector of that frame size) and the frame size in rows × columns, as Analyze
    shows it (*Pilatus 1M 1043×981*). One note says what
    was applied and which profile Analyze will use. When the result moves the beam centre of a saved
    profile by more than 10 px or its distance by more than 5 %, the window asks before it overwrites
@@ -1857,6 +1859,7 @@ Choose a tool under **User mask**. **Exclude pixels** adds the selected area to 
 | To select | What to do |
 |---|---|
 | The beam stop and its holder | Choose **Find beam stop** (the first tool) and press **Preview mask**. GIMaP traces the dark area at the beam centre with a 2 px margin and shows it in red (in GISAXS and GIWAXS only above the sample horizon, and only an area about as dark as the sample's shadow below it: weak scattering is not taken for a stop); **Darker than** shows the threshold it used, in the frame's units. Check the red area and press **Apply mask edit**: the stop becomes one polygon in the list, the same pixels in every frame. If the area is too large (the status line says so above 15 % of the detector) or too small, change **Darker than** and preview again; empty the field (it then reads **Suggested**) to find the threshold anew. In transmission a holder of thin wires is traced too, from the stop towards the detector edge, and the status line says how many thin dark lines it added; the lit area between two wires stays unmasked. A holder that crosses a module gap or fades into a weak far field ends there: add the rest with **Polygon**. Run Automatic Analysis of a SAXS frame does this step by itself when the mask is empty (section 5.5). While no user mask is set, GIMaP looks for this dark area by itself, once per folder and detector set-up (in GISAXS and GIWAXS once αi is known, since αi places the horizon): when it finds one, the Mask step reads *Beam stop not masked?* instead of ✓, and a line in the step offers **Preview beam stop**, which does the same as Find beam stop; nothing is masked until you press **Apply mask edit**. The record and the Methods paragraph name the polygon as the beam stop's traced shadow, not as a mask you drew. |
+| A shadow at the edge of the detector | In transmission GIMaP also looks for a large dark region at the edge of the detector, away from the beam, in rings that are lit elsewhere: the shadow of a flight tube, a window frame or a slit. When it finds one that is not masked, the Mask step reads *Shadow at the edge?* instead of ✓, and a line in the step says how much of the detector it covers and from which q on it pulls I(q) down. **Preview shadow** shows its outline in red, a few pixels larger than the dark region; press **Apply mask edit** to mask it, or **Cancel** when the region belongs to the sample's pattern. Of two shaded regions the larger comes first; once it is masked, the line names the other. The check runs again after each mask edit and masks nothing by itself. The record and the Methods paragraph name the polygon as the traced shadow at the edge of the detector. |
 | Rectangle or ellipse | Press **Draw** and click opposite corners of its bounding box. |
 | Polygon | Press **Draw** and click the vertices. Double-click or press `Enter` to close, `Backspace` to remove a vertex, or `Esc` to cancel. |
 | Circle or annulus | Press **Draw** and click the centre. For a circle, click the rim. For an annulus, click the inner rim, then the outer rim. |
@@ -2389,9 +2392,10 @@ only: the calibration moves q and d too, its distance and λ every peak alike, i
 differently (on the standard as much as the line check of **Matched rings** in Geometry Calibration finds, section
 4.3; on a partial arc possibly more). When the geometry is a calibration made in GIMaP and not changed since, a
 line under the plot gives that check (*calibration: this geometry places the 5 lines of its standard (q =
-0.108–0.538 Å⁻¹) within 0.077 % of their q, so no q or d here is known better than that; a shift between frames
-with this geometry is not limited by it* on the public silver behenate frame), and says so when a peak lies beyond
-the standard's lines or the curve is not a full ring. When χ²ᵣ
+0.108–0.538 Å⁻¹) within 0.077 % of their q, so no q or d here is known better than that, and another peak
+shape, fit window or sample position adds to it; a shift between frames with this geometry is not limited by it* on
+the public silver behenate frame), and says so when a peak lies beyond the standard's lines or the curve is not a
+full ring. When χ²ᵣ
 is above 10 the line under the plot says so: the points scatter about the fit far more than their σ (for a strong
 peak the σ of its counts are small), the ± are scaled by √χ²ᵣ, and each peak's note says how far q (and d) moves
 with the window 10 % narrower or wider at each edge (*q moves by up to 1.4e-05 Å⁻¹ (d by 0.0077 Å) …* on the first
@@ -2607,7 +2611,8 @@ transmission. It needs no AI.
 calibration selected in the bar above the image is applied, and an energy or calibration choice still pending is asked
 in **Results** (**Apply and Run Analysis** keeps the SAXS mode). When the mask is empty, it traces the beam stop and its
 holder as **Find beam stop** does (section 5.2) and masks them; a dark area larger than 15 % of the detector is not
-masked but listed to check. It then gives the numbers without a model of section 5.4: R_g, the Porod exponent, the
+masked but listed to check. A dark region at the edge of the detector (a shadow, section 5.2) is never masked by the
+run: it is listed to check, with the q above which it pulls I(q) and the invariant down. It then gives the numbers without a model of section 5.4: R_g, the Porod exponent, the
 characteristic length 2π/q\* and the invariant. **Results** shows them in the panel of section 5.4, with the outcome line
 (*SAXS — R_g = 4.690 ± 0.003 nm*) and **Save Report…** under it; the report lists a row marked ! among its checks. No
 particle model is fitted: **Send to Fitting** takes the I(q) curve to fit one. **Export Curves** saves the
@@ -3762,7 +3767,8 @@ GIMaP ask for another one. If any file name is already in use or the folder cont
 The same rule applies when saving the curves of a plot. The completion message shows the destination.
 **Batch Export…** processes multiple frames; **Save Settings…** saves the set-up only. The results of
 automatic analysis are saved in the Results step with **Save Report…**, **Save Peak Table…**, **Save Fitted
-Curve…** and **Save Fit Table…** (section 5.5). After **Run Automatic Analysis**, the Export step also offers
+Curve…** and **Save Fit Table…** (section 5.5); their dialogs start in the folder chosen last for this data, else in
+the folder **Export Curves** writes to. After **Run Automatic Analysis**, the Export step also offers
 **Include the automatic analysis report** (on by default): **Export Curves** then writes the report as a web
 page, the same as **Save Report…** writes, into the same folder (`<stem>_report.html`), and the completion
 message counts and names it. When the results shown belong to another frame, the box cannot be ticked and the
@@ -3809,8 +3815,9 @@ where the energy came from (the energy is not fitted), unless its beam centre or
 afterwards. Add what it cannot know, such as the beamline, the sample, and the calibrant when the
 geometry came from elsewhere. The button copies the paragraph in the program's language; its arrow
 offers **Copy in English** and **Copy in Chinese**. **Show** on the message that confirms the copy opens the paragraph
-in a window, to read before pasting it; its **Save As…** writes it as a text file (as for every **Copy Methods Text**
-of a fit or a panel, whose paragraphs are not written by any export). **Export Curves** writes it as `<stem>_methods.txt`, the
+in a window, to read before pasting it; its **Save As…** writes it as a text file, starting in the folder **Export
+Curves** writes to (as for every **Copy Methods Text** of a fit or a panel, whose paragraphs are not written by any
+export). **Export Curves** writes it as `<stem>_methods.txt`, the
 `README.txt` of **Batch Export** carries that of the first frame, and the report of **Run Automatic Analysis** has it
 under *Methods* (in English). The rules are in *Physics and Methods* 14.12.
 
@@ -6564,7 +6571,7 @@ series in time (growth, annealing); `--series` takes them as one series in its f
 
 - **Technique.** Each frame is run as Auto takes it once its geometry is applied: GIWAXS, GISAXS or SAXS in
   transmission; `--technique giwaxs|gisaxs|saxs` forces one. A SAXS frame without `--mask` gets its beam stop masked
-  as in the window (section 5.5), and `summary.md` gives R_g, the Porod exponent and 2π/q\* of each frame; frames of
+  as in the window (section 5.5), a shadow at the detector's edge is listed under **Needs attention** and not masked, and `summary.md` gives R_g, the Porod exponent and 2π/q\* of each frame; frames of
   powder rings get the table of their peaks (section 5.5).
 - **Frames.** An argument may be a file, a pattern such as `*.tif` or a folder. A pattern the shell did not
   expand (PowerShell does not) is expanded by GIMaP, in natural order (`f2` before `f10`); a folder stands for

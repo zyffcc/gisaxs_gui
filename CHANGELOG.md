@@ -967,6 +967,27 @@ the end of this version before you update.
 
 ### Analyze
 
+- **A shadow at the edge of the detector.** In transmission GIMaP looks for a large dark region at the edge of the
+  detector, away from the beam, in rings that are lit elsewhere (a flight tube, a window frame or a slit). When one is
+  not masked, the Mask step reads *Shadow at the edge?*, says how much of the detector it covers and from which q on it
+  pulls I(q) down, and offers **Preview shadow**; Run Automatic Analysis and the command line list it to check, with
+  that q. Nothing is masked until you apply the preview, which the record and Methods paragraph name as the traced
+  shadow (on the public silver behenate frame, its lower right corner: 3.7 % of the detector, from q = 0.627 Å⁻¹).
+- **Save dialogs start in the export folder.** **Save Report…**, **Save Peak Table…** and the other saves of the
+  automatic analysis start in the folder chosen last for the data, else where **Export Curves** writes; so do
+  **Save As…** of the Methods text and **Save Table…** of Fit Peaks in a Window. **Load Masks…** starts in the folder
+  of the masks saved or loaded last.
+- **A pending mask preview stays** when you switch between Detector, q map and Cake, and is drawn again on Detector.
+- **Calibration numbers ranked.** The Methods paragraph says that the statistical 1σ of the distance adds at most
+  σ_D/D to a d-spacing's relative error and that the line check gives the calibration's systematic uncertainty of
+  absolute q and d within the q range of the standard's lines;
+  Fit Peaks in a Window adds that another peak shape, fit window or sample position adds to the line-check bound.
+- **The bar above the image** names a profile made by Geometry Calibration with its standard and date
+  (*calibrated in GIMaP with silver behenate (AgBH) on …*) instead of *its stored values (no calibration file read)*,
+  and Geometry Calibration names such a profile after the detector of its frame size (*Pilatus 1M 1043×981*) when
+  neither the file nor **Detector model** names one.
+- **The powder run's spacing** says that it comes from fitted peaks and replaces the one Results reads off the maxima
+  of the curve.
 - **Peaks with tails.** The automatic analysis fits a peak whose tails a Gaussian misses again as a pseudo-Voigt and
   keeps it when it fits clearly better; Fit details names the shape. Widths and Scherrer sizes of such peaks follow the
   half-maximum width (on silver behenate the Gaussian gave FWHM 25 % too wide). A peak still badly described is marked

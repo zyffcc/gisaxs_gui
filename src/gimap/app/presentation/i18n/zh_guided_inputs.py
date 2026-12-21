@@ -56,6 +56,9 @@ GUIDED_INPUTS_ZH = {
     "Saved profile · {name} · its stored values (no calibration file read)":
         "已保存的仪器配置 · {name} · 用其保存的数值（未读取标定文件）",
     "Saved profile · {name}": "已保存的仪器配置 · {name}",
+    "Saved profile · {name} · calibrated in GIMaP with {standard} on {date}":
+        "已保存的仪器配置 · {name} · {date} 在 GIMaP 中用 {standard} 标定",
+    "Saved profile · {name} · calibrated in GIMaP with {standard}": "已保存的仪器配置 · {name} · 在 GIMaP 中用 {standard} 标定",
     "Calibration · {name}": "标定 · {name}",
     " · Kept by request · Frame estimate {value}° differs by more than 3σ": " · 按要求保留输入值 · 与帧估计值 {value}° 相差超过 3σ",
     "Previous results expired": "上次结果已过期",

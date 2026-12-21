@@ -42,6 +42,20 @@ MASK_TOOLS_ZH = {
         "光束处有一块暗区（占探测器的 {share} %）没有遮蔽：是束流挡块吗？",
     "Beam stop not masked?": "束流挡块未遮蔽？",
     "Preview beam stop": "预览束流挡块",
+    "A dark region at the edge of the detector ({share} % of it, beginning at q = {q} Å⁻¹) is not masked: a shadow of "
+    "the flight tube or a window? Left in, it pulls I(q) down above that q.":
+        "探测器边缘有一片暗区（占 {share} %，从 q = {q} Å⁻¹ 开始）没有遮蔽：是飞行管或窗口的阴影吗？留在数据里，它会使该 q "
+        "以上的 I(q) 偏低。",
+    "A dark region at the edge of the detector ({share} % of it, {inner} px or more from the beam) is not masked: a "
+    "shadow of the flight tube or a window? Left in, it pulls I(q) down at high q.":
+        "探测器边缘有一片暗区（占 {share} %，离光束 {inner} px 以上）没有遮蔽：是飞行管或窗口的阴影吗？留在数据里，它会使"
+        "高 q 处的 I(q) 偏低。",
+    "Shadow at the edge?": "边缘有阴影？",
+    "Preview shadow": "预览阴影",
+    "Shadow: the dark region at the edge of the detector, traced in the frame, with a margin of a few pixels. Check "
+    "the red area, then press Apply mask edit; if it is part of the sample's pattern, Cancel.":
+        "阴影：在帧中勾出的探测器边缘暗区，留几个像素的余量。请检查红色区域，然后点“应用掩膜编辑”；如果它是样品图样的一部分，"
+        "请点“取消”。",
     "Darker than": "暗于",
     "Pixels near the beam darker than this (the frame's units) are the beam stop's shadow. Empty: found in the frame "
     "when you press Preview mask, just above the shadow.":

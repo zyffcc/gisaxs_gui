@@ -9,6 +9,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.geometry.header_check import (
     header_distance_disagreement, header_wavelength_disagreement, incidence_evidence,
 )
+from src.gimap.shared.methods_text import standard_in_sentence
 
 from ..application import conflicting_energies, energy_from_notes, incidence_from_notes
 from ..application.peak_export import reported_incidence
@@ -106,6 +107,10 @@ def calibration_hint(report):
 
 STORED_VALUES = "Saved profile · {name} · its stored values (no calibration file read)"
 """A run's geometry from a saved profile whose calibration file was not read again."""
+CALIBRATED_PROFILE = "Saved profile · {name} · calibrated in GIMaP with {standard} on {date}"
+CALIBRATED_PROFILE_UNDATED = "Saved profile · {name} · calibrated in GIMaP with {standard}"
+"""A run's geometry from a profile Geometry Calibration saved (no file: “no calibration file read” was taken for
+“your calibration was not used”)."""
 MATCHED_LABEL = "Saved profile · {name}"
 """A profile Analyze matched to the frame's detector (``AUTOMATIC_MATCH`` follows before a run) whose calibration was
 picked in another session ("Chosen" beside "picked by detector" read as a contradiction); a calibration opened with
@@ -131,6 +136,12 @@ def _saved_profile_summary(geometry, digest=True):
             if not digest:
                 return trf("Saved geometry · {file} at load", file=file)
             return trf("Saved geometry · {file} at load · SHA-256 {digest}…", file=file, digest=short)
+        calibrated = geometry.get("calibrated_in_gimap") or {}
+        if calibrated.get("standard"):
+            date, standard = str(calibrated.get("date") or "")[:10], str(calibrated["standard"])
+            standard = tr(standard) if tr(standard) != standard else standard_in_sentence(standard)  # 山嵛酸银（AgBH）
+            return (trf(CALIBRATED_PROFILE, name=name, standard=standard, date=date) if date else
+                    trf(CALIBRATED_PROFILE_UNDATED, name=name, standard=standard))
         return trf(STORED_VALUES, name=name)
     return ""
 

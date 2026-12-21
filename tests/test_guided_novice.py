@@ -670,6 +670,27 @@ def test_matched_profile_is_not_evidence_a_calibration_file_was_reloaded():
     assert "Calibration · example.poni" in applied_inputs(dict(geometry=geometry))
 
 
+def test_a_profile_calibrated_in_gimap_names_its_standard_and_date():
+    """“its stored values (no calibration file read)” for a profile Geometry Calibration saved was read as “your
+    calibration was not used”: such a profile has no file, and the line now says what it was calibrated on."""
+    geometry = dict(instrument_profile="Pilatus 1M 1043×981", source="instrument profile 'Pilatus 1M 1043×981'",
+                    resolved_by="matched", calibrated_in_gimap={"standard": "Silver behenate (AgBH)", "rings": 5,
+                                                                "date": "2026-03-01"})
+    summary = applied_inputs(dict(geometry=geometry))
+    assert ("Saved profile · Pilatus 1M 1043×981 · calibrated in GIMaP with silver behenate (AgBH) on 2026-03-01"
+            in summary)
+    assert "no calibration file read" not in summary
+    from src.gimap.app.presentation.i18n import apply_language, current_language
+
+    _app()
+    language = current_language()
+    try:
+        apply_language("zh")
+        assert "2026-03-01 在 GIMaP 中用 山嵛酸银（AgBH） 标定" in applied_inputs(dict(geometry=geometry))
+    finally:
+        apply_language(language)
+
+
 def test_reference_angle_explains_the_choice_only_before_an_unlocked_run():
     from src.gimap.app.presentation.i18n import apply_language, current_language
     from src.gimap.features.assistant.presentation.guided_inputs import reference_angle

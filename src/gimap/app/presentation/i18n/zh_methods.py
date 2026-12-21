@@ -30,13 +30,17 @@ METHODS_ZH = {
         "记录的入射角为 0°，因此 q_z、出射角和 Yoneda 带不可使用。",
     "The detector tilt of {tilt}° was included in the conversion to q.": "换算 q 时计入了 {tilt}° 的探测器倾斜。",
     "The geometry was calibrated on {standard} ({rings} rings; ring-point RMS {rms} px): distance {distance} ± "
-    "{sigma} mm, beam centre ± {sigma_x} px horizontally and ± {sigma_y} px vertically (1σ, {method}); σ_D/D = "
-    "{relative} % is the most the distance adds to the relative error of a d-spacing.":
+    "{sigma} mm, beam centre ± {sigma_x} px horizontally and ± {sigma_y} px vertically (1σ, {method}); the statistical "
+    "uncertainty of the distance adds at most σ_D/D = {relative} % to the relative error of a d-spacing.":
         "几何由 {standard} 标定（{rings} 个环；环上点的 RMS 为 {rms} px）：距离 {distance} ± {sigma} mm，光束中心水平方向"
-        " ± {sigma_x} px、竖直方向 ± {sigma_y} px（1σ，{method}）；σ_D/D = {relative} %，是距离对 d 间距相对误差的最大贡献。",
+        " ± {sigma_x} px、竖直方向 ± {sigma_y} px（1σ，{method}）；距离的统计不确定度使 d 间距的相对误差至多增加 "
+        "σ_D/D = {relative} %。",
     "The geometry was calibrated on {standard} ({rings} rings).": "几何由 {standard} 标定（{rings} 个环）。",
     "On the calibration image integrated with this geometry, the {lines} lines of the standard lie within {largest} % "
-    "of their q (mean {mean} %).": "用这个几何积分标定图像，标准样的 {lines} 条谱线与其 q 的偏差在 {largest} % 以内（平均 {mean} %）。",
+    "of their q (mean {mean} %): the systematic uncertainty this calibration gives absolute q values and d-spacings "
+    "within the q range of those lines, to which the sample's position and the peak shape add.":
+        "用这个几何积分标定图像，标准样的 {lines} 条谱线与其 q 的偏差在 {largest} % 以内（平均 {mean} %）：这是这次标定在这些"
+        "谱线的 q 范围内给绝对 q 值和 d 间距带来的系统不确定度，样品位置和峰形还会再加上一些。",
     "leaving out one ring at a time": "每次去掉一个环",
     "leaving out one ring at a time, and least squares": "每次去掉一个环，以及最小二乘",
     "The detector tilt was fitted with it: rot1 = {rot1}°, rot2 = {rot2}° (pyFAI angles; 1σ).":
@@ -113,6 +117,9 @@ METHODS_ZH = {
     "the shadow of the beam stop, traced in the frame as the pixels darker than a threshold and any thin dark lines of "
     "its holder":
         "束流挡块的阴影（在帧中按低于阈值的像素以及其支架的细暗线勾出）",
+    "a shadow at the edge of the detector, traced in the frame as a large dark region away from the beam in rings "
+    "that are lit elsewhere":
+        "探测器边缘的阴影（在帧中按远离束流、所在圆环其余部分有信号的大片暗区勾出）",
     "Masked pixels were filled from their mirror image about q_y = 0.": "被掩膜的像素用其关于 q_y = 0 的镜像填充。",
     # intensity corrections
     "The intensities were corrected for {items}.": "强度做了{items}校正。",

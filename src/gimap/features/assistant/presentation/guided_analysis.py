@@ -56,7 +56,7 @@ from .guided_questions import AnswerForm
 from .guided_report import attach_record, report_markdown, report_page
 from .guided_results import GuidedResultsPanel, automatic_outcome
 from .guided_words import words
-from .peak_copy import preview_copy
+from .peak_copy import export_folder, preview_copy
 from .guided_text import (
     GEOMETRY_MESSAGE,
     IDLE_TEXT,
@@ -570,7 +570,8 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
     def save_peak_table(self) -> None:
         if not self._save_text or not self.report or not self.report.get("peaks") or not self._for_this_frame():
             return
-        path, _ = ask_save_path(self.controls, "Save Peak Table", self.report.get("frame"), "peaks.csv", tr("CSV (*.csv)"))
+        path, _ = ask_save_path(self.controls, "Save Peak Table", self.report.get("frame"), "peaks.csv",
+                                tr("CSV (*.csv)"), export_folder(self, self.report))
         if not path:
             return
         try:
@@ -599,7 +600,7 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
             filters += f";;{tr('Replayable report')} (*.json)"
         path, chosen = ask_save_path(
             self.controls, "Save Report", self.report.get("frame"), "report.html",
-            filters,
+            filters, export_folder(self, self.report),
         )
         if not path:
             return None

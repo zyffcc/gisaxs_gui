@@ -40,7 +40,8 @@ POWDER_WHY = (
 )
 STRUCTURE_ITEM = "ordered structure"
 STRUCTURE_WHY = ("the fitted positions of these rings stand at the ratios of this lattice's reflections (Physics and "
-                 "Methods 6.12): consistent with it, which does not prove it")
+                 "Methods 6.12): consistent with it, which does not prove it. This d, from fitted peaks, replaces the "
+                 "one Analyze ▸ Results reads off the maxima of the curve (the two can differ within their ±)")
 WIDTHS_ITEM = "peak widths"
 WIDTHS_DECISION = "FWHM = {low}–{high} Å⁻¹ across {count} fitted rings"
 WIDTHS_DECISION_ONE = "FWHM = {low} Å⁻¹ (one fitted ring)"
@@ -68,6 +69,7 @@ class PowderProcedureMixin:
                 self._run.decisions.append(decision)
         self._phases_given()
         self._mask_beam_stop()
+        self._shadow_check()
         search = self._radial_peaks()
         if search is None:
             return

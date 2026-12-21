@@ -35,6 +35,7 @@ def test_wavelength_to_checked_calibration_and_direct_poni(qt_application, tmp_p
         _wait(qt_application, lambda: dialog.image is not None and dialog.open_button.isEnabled(), 30)
         assert "from frame size" in dialog.pixel_label.text()
         assert dialog.detector_label.text().startswith("Pilatus 1M by its frame size.")  # the model to confirm
+        assert dialog.run_detector_name() == "Pilatus 1M"  # the saved profile is named after it, as the line says
         assert not dialog.calibrate_button.isEnabled()
         viewport = dialog.calibrationControlsScroll.viewport()
         assert viewport.rect().contains(dialog.energy_spin.mapTo(viewport, dialog.energy_spin.rect().center()))

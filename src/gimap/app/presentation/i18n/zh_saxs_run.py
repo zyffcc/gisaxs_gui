@@ -30,6 +30,19 @@ SAXS_RUN_ZH = {
         "请在 分析 ▸ 掩膜与校正 中用“多边形”画出束流挡块，然后重新运行。",
     "Find beam stop failed ({error}); I(q) at low q may hold the shadow of the beam stop.":
         "查找束流挡块失败（{error}）；低 q 处的 I(q) 可能含有束流挡块的阴影。",
+    "A dark region at the edge of the detector ({share} % of it, beginning at q = {q} Å⁻¹) is not masked: a shadow of "
+    "the flight tube or a window? Left in, it pulls I(q) down above that q, and the invariant with it.":
+        "探测器边缘有一片暗区（占 {share} %，从 q = {q} Å⁻¹ 开始）没有掩去：是飞行管或窗口的阴影吗？留在数据里，它会使该 q "
+        "以上的 I(q) 偏低，不变量也随之偏低。",
+    "A dark region at the edge of the detector ({share} % of it, {inner} px or more from the beam) is not masked: a "
+    "shadow of the flight tube or a window? Left in, it pulls I(q) down at high q, and the invariant with it.":
+        "探测器边缘有一片暗区（占 {share} %，离光束 {inner} px 以上）没有掩去：是飞行管或窗口的阴影吗？留在数据里，它会使"
+        "高 q 处的 I(q) 偏低，不变量也随之偏低。",
+    "Analyze ▸ Mask & corrections ▸ Preview shadow, check the red area and Apply mask edit, then run again; if the dark "
+    "region is part of the sample's pattern, leave it.":
+        "在 分析 ▸ 掩膜与校正 中点“预览阴影”，检查红色区域后点“应用掩膜编辑”，再重新运行；如果这片暗区是样品图样的一部分，"
+        "就保留它。",
+    "shadow at the detector's edge": "探测器边缘的阴影",
     # powder rings in transmission (powder_procedure; the run's line, glance rows and table in Results)
     "powder rings in transmission ({rings} complete sharp rings about the beam centre)":
         "透射中的粉末环（围绕光束中心有 {rings} 个完整的锐环）",
@@ -43,8 +56,10 @@ SAXS_RUN_ZH = {
     "peak widths": "峰宽",
     "ordered structure": "有序结构",
     "the fitted positions of these rings stand at the ratios of this lattice's reflections (Physics and Methods "
-    "6.12): consistent with it, which does not prove it":
-        "这些环的拟合峰位位于这种晶格反射的比值上（《物理与方法》6.12）：与它一致，但这不是证明",
+    "6.12): consistent with it, which does not prove it. This d, from fitted peaks, replaces the one Analyze ▸ "
+    "Results reads off the maxima of the curve (the two can differ within their ±)":
+        "这些环的拟合峰位位于这种晶格反射的比值上（《物理与方法》6.12）：与它一致，但这不是证明。这个 d 来自拟合的峰，"
+        "取代 分析 ▸ 结果 从曲线极大值读出的 d（两者可在各自的 ± 范围内不同）",
     "spikes": "尖峰",
     "Use as Instrument Resolution": "用作仪器分辨率",
     "Fit Peaks in a Window (Analyze menu) then removes these widths, interpolated in q, from the peaks of frames "

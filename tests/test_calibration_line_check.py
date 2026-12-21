@@ -107,7 +107,7 @@ def test_the_window_shows_the_largest_offset_beside_the_matched_rings_and_each_l
         candidate.rot1_sigma_deg, candidate.rot2_sigma_deg = 0.15, 0.18
         candidate.uncertainty_method = "ring jackknife"
         _show(dialog, _result(candidate))
-        assert dialog.result_labels["Detector rotation"].text() == "-0.20 ± 0.15°,\n0.60 ± 0.18°\nΔq/q ≤ 0.12 %"
+        assert dialog.result_labels["Detector rotation"].text() == "-0.20 ± 0.15°, 0.60 ± 0.18° · Δq/q ≤ 0.12 %"
         tilt_tip = dialog.result_labels["Detector rotation"].toolTip()
         assert "differs by up to 0.12 % from an untilted detector" in tilt_tip
         assert "An angle smaller than twice its 1σ is consistent with zero." in tilt_tip  # rot1: 0.20 < 2 × 0.15

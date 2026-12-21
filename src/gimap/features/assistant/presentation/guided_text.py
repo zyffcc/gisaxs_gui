@@ -369,10 +369,11 @@ def _folder_key(folder: Path) -> str:
     return os.path.normcase(os.path.abspath(str(folder)))
 
 
-def proposed_save_path(frame, suffix: str) -> str:
+def proposed_save_path(frame, suffix: str, folder=None) -> str:
     """Where to save ``<stem>_<suffix>`` of ``frame``: next to the data, in its ``gimap_analysis`` folder when it exists.
 
-    The folder chosen last for data of the same folder (this session) comes first.
+    The folder chosen last for data of the same folder (this session) comes first, then ``folder`` (where Analyze's
+    Export writes for the frame) when it is there: a save never starts in the data folder when another was chosen.
     """
     if not frame:
         return f"frame_{suffix}"
@@ -381,6 +382,8 @@ def proposed_save_path(frame, suffix: str) -> str:
     remembered = _SAVE_FOLDERS.get(_folder_key(source.parent))
     if remembered and Path(remembered).is_dir():
         return str(Path(remembered) / name)
+    if folder and Path(str(folder)).is_dir():
+        return str(Path(str(folder)) / name)
     exports = source.parent / EXPORT_FOLDER
     return str((exports if exports.is_dir() else source.parent) / name)
 
@@ -391,9 +394,10 @@ def remember_save_folder(frame, path: str) -> None:
         _SAVE_FOLDERS[_folder_key(Path(str(frame)).parent)] = str(Path(path).parent)
 
 
-def ask_save_path(parent: QWidget, title: str, frame, suffix: str, filters: str) -> tuple[str, str]:
-    """``(path, chosen filter)`` from a save dialog that starts next to the data; ``("", "")`` when cancelled."""
-    path, chosen = QFileDialog.getSaveFileName(parent, tr(title), proposed_save_path(frame, suffix), filters)
+def ask_save_path(parent: QWidget, title: str, frame, suffix: str, filters: str, folder=None) -> tuple[str, str]:
+    """``(path, chosen filter)`` from a save dialog that starts where ``proposed_save_path`` says; ``("", "")`` when
+    cancelled."""
+    path, chosen = QFileDialog.getSaveFileName(parent, tr(title), proposed_save_path(frame, suffix, folder), filters)
     if path:
         remember_save_folder(frame, path)
     return path or "", chosen or ""

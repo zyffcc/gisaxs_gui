@@ -191,7 +191,7 @@ def test_narrow_solution_pane_shows_both_signed_tilts():
             app.processEvents()
         label = dialog.result_rotation
         assert "17.99895 ± " in label.text() and "-12.00022 ± " in label.text()  # each with its 1σ
-        assert label.text().replace(",\n", ", ") in label.toolTip()  # one angle a line in the row
+        assert label.text() in label.toolTip()  # both angles on one line, wrapped only in a narrow pane
         assert label.wordWrap()
         assert label.height() >= label.heightForWidth(label.width()) > 0
         assert dialog.result_form_widget.width() <= dialog.result_scroll.viewport().width()

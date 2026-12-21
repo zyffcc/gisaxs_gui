@@ -45,6 +45,12 @@ def add_mask_editor(view, page, layout):
     view.mask_stop_label.setProperty("gimapRole", "hint")
     view.mask_stop_label.hide()
     layout.addWidget(view.mask_stop_label)
+    view.mask_shadow_label = QLabel("", page)  # a dark region at the detector's edge: Preview shadow (shadow_check.py)
+    view.mask_shadow_label.setObjectName("analyzeMaskShadow")
+    view.mask_shadow_label.setWordWrap(True)
+    view.mask_shadow_label.setProperty("gimapRole", "hint")
+    view.mask_shadow_label.hide()
+    layout.addWidget(view.mask_shadow_label)
     row = QHBoxLayout()
     view.mask_tool = QComboBox(page)
     for key, label in FINDERS.items():

@@ -308,6 +308,7 @@ class WorkspaceMixin:
                 self._intro(key)
             show_card(self.mask_summary_label, "")  # nothing is left out of no frame
             self._check_beam_stop(None)
+            self._check_edge_shadow(None)
             self.corrections_spread_label.hide()
             self.background_scale_label.hide()
             self.background_ratio_label.hide()
@@ -325,6 +326,7 @@ class WorkspaceMixin:
         self._show_geometry_state(analysis)
         self._offer_mask_beside(analysis)
         self._check_beam_stop(analysis)  # with no user mask, a dark area at the beam (stop_check.py)
+        self._check_edge_shadow(analysis)  # in transmission, a dark region at the detector's edge (shadow_check.py)
         self._show_mask_state(analysis)
         self._show_cut_state(analysis)
         self._show_export_target()  # where Export writes; “saved” only for the analysis it saved
@@ -440,8 +442,10 @@ class WorkspaceMixin:
         beside = self._mask_beside_step(coverage)  # a mask file beside the frame and no user mask (mask_files.py)
         stop = self._stop_step_note()  # a dark area at the beam and no user mask (stop_check.py)
         self._show_stop_line()
+        shadow = self._shadow_step_note()  # a dark region at the detector's edge not masked (shadow_check.py)
+        self._show_shadow_line()
         background = self._show_background_scale(analysis)  # Scale 1 left while the dose ratio differs
-        first = [note for note in (beside, stop, background) if note]
+        first = [note for note in (beside, stop, shadow, background) if note]
         self.set_step_state("mask", "warn" if first else "ok", " · ".join(first + said))
         self._intro("mask")
 

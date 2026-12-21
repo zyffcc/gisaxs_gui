@@ -39,6 +39,15 @@ BEAM_STOP_LARGE = ("The dark area at the beam covers {share} % of the detector: 
                    "masked, and I(q) at low q may hold the edge of the shadow.")
 BEAM_STOP_LARGE_HINT = "Draw the beam stop with Polygon in Analyze ▸ Mask & corrections, then run again."
 BEAM_STOP_FAILED = "Find beam stop failed ({error}); I(q) at low q may hold the shadow of the beam stop."
+SHADOW_ITEM = "shadow at the detector's edge"
+SHADOW_FOUND = ("A dark region at the edge of the detector ({share} % of it, beginning at q = {q} Å⁻¹) is not masked: "
+                "a shadow of the flight tube or a window? Left in, it pulls I(q) down above that q, and the invariant "
+                "with it.")
+SHADOW_FOUND_PX = ("A dark region at the edge of the detector ({share} % of it, {inner} px or more from the beam) is "
+                   "not masked: a shadow of the flight tube or a window? Left in, it pulls I(q) down at high q, and "
+                   "the invariant with it.")
+SHADOW_HINT = ("Analyze ▸ Mask & corrections ▸ Preview shadow, check the red area and Apply mask edit, then run again; "
+               "if the dark region is part of the sample's pattern, leave it.")
 MARKS = {"ok": "usable as it is", "partial": "a range: the curve does not fix one value", "none": "no value"}
 """Why a row of the numbers is what it is, when it says nothing more (its fit range, its next step)."""
 
@@ -60,6 +69,7 @@ class TransmissionProcedureMixin:
         if uncorrected is not None:
             self._run.decisions.append(uncorrected)
         self._mask_beam_stop()
+        self._shadow_check()
         found = self._call("model_free")
         if found is None:
             return
@@ -104,6 +114,25 @@ class TransmissionProcedureMixin:
             self.events({"state": "done", "tool": BEAM_STOP_STEP, "arguments": {}, "index": index, "summary": summary,
                          "error": bool(error), "seconds": time.monotonic() - started})
 
+    def _shadow_check(self) -> None:
+        """A dark region at the detector's edge that no mask leaves out (``AnalysisWorkbench.edge_shadow``): a point
+        to check, never masked by the run (the dark sector of an oriented sample can look alike)."""
+        look = getattr(self.catalog.workbench, "edge_shadow", None)
+        if look is None:
+            return
+        try:
+            found = look() or {}
+        except (FrameChanged, PipelineStopped):
+            raise
+        except Exception:  # (a check of its own: the run goes on without it)
+            return
+        if not found.get("found"):
+            return
+        share, q = f"{100 * float(found.get('share') or 0.0):.2g}", found.get("inner_q")
+        text = (SHADOW_FOUND.format(share=share, q=f"{float(q):.3g}") if q is not None else
+                SHADOW_FOUND_PX.format(share=share, inner=f"{float(found.get('inner_px') or 0.0):.0f}"))
+        self._attention(SHADOW_ITEM, text, None, SHADOW_HINT)
+
     def _beam_stop_said(self, found: dict, error: str) -> str:
         """The decision or point to check for what ``mask_beam_stop`` found; the step's summary."""
         if error:
@@ -133,7 +162,7 @@ class TransmissionProcedureMixin:
 
 
 __all__ = ["BEAM_STOP_FAILED", "BEAM_STOP_ITEM", "BEAM_STOP_KEPT", "BEAM_STOP_LARGE", "BEAM_STOP_LARGE_HINT",
-           "BEAM_STOP_MASKED", "BEAM_STOP_MASKED_HOLDER",
-           "BEAM_STOP_MASKED_HOLDER_ONE", "BEAM_STOP_MASKED_WHY", "BEAM_STOP_NOT_FOUND",
-           "BEAM_STOP_STEP", "FIT_NOT_RUN", "INCIDENCE_NOT_USED", "INCIDENCE_NOT_USED_WHY", "MARKS", "NO_NUMBERS",
-           "NUMBERS_ITEM", "TRANSMISSION", "TransmissionProcedureMixin"]
+           "BEAM_STOP_MASKED", "BEAM_STOP_MASKED_HOLDER", "BEAM_STOP_MASKED_HOLDER_ONE", "BEAM_STOP_MASKED_WHY",
+           "BEAM_STOP_NOT_FOUND", "BEAM_STOP_STEP", "FIT_NOT_RUN", "INCIDENCE_NOT_USED", "INCIDENCE_NOT_USED_WHY",
+           "MARKS", "NO_NUMBERS", "NUMBERS_ITEM", "SHADOW_FOUND", "SHADOW_FOUND_PX", "SHADOW_HINT", "SHADOW_ITEM",
+           "TRANSMISSION", "TransmissionProcedureMixin"]

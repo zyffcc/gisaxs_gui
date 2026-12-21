@@ -14,11 +14,13 @@ from typing import Any, Optional, Sequence
 from src.gimap.shared.methods_text import calibration_in_use
 
 CALIBRATION_LINES = ("calibration: this geometry places the {lines} lines of its standard (q = {low}–{high} Å⁻¹) "
-                     "within {largest} % of their q, so no q or d here is known better than that; a shift between "
-                     "frames with this geometry is not limited by it")
+                     "within {largest} % of their q, so no q or d here is known better than that, and another peak "
+                     "shape, fit window or sample position adds to it; a shift between frames with this geometry is "
+                     "not limited by it")
 CALIBRATION_LINES_PLAIN = ("calibration: this geometry places the {lines} lines of its standard within {largest} % "
-                           "of their q, so no q or d here is known better than that; a shift between frames with this "
-                           "geometry is not limited by it")
+                           "of their q, so no q or d here is known better than that, and another peak shape, fit "
+                           "window or sample position adds to it; a shift between frames with this geometry is not "
+                           "limited by it")
 BEYOND_LINES = ("peaks above {high} Å⁻¹ lie beyond the standard's lines, where the calibration's error can be "
                 "larger")
 ON_AN_ARC = ("this curve is not a full ring: an error of the beam centre does not cancel on it as on the standard's "

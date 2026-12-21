@@ -39,8 +39,8 @@ def test_the_calibration_line_check_bounds_every_q_and_says_where():
     result = fit_peaks_in_window(_curve(found), WindowSetup((0.092, 0.122), (0.1075,), curve="radial"))
     lines = table_comments(result)
     said = ("calibration: this geometry places the 5 lines of its standard (q = 0.107–0.538 Å⁻¹) within 0.077 % of "
-            "their q, so no q or d here is known better than that; a shift between frames with this geometry is not "
-            "limited by it")
+            "their q, so no q or d here is known better than that, and another peak shape, fit window or sample "
+            "position adds to it; a shift between frames with this geometry is not limited by it")
     assert said in lines and not any("beyond the standard" in line or "not a full ring" in line for line in lines)
     assert result.record()["calibration_line_check"]["max_relative"] == 0.00077
     # a half ring of a grazing-incidence frame: the beam centre's error does not cancel there
@@ -61,7 +61,8 @@ def test_no_calibration_line_when_the_geometry_was_changed_or_has_no_check():
     found = calibration_of(_analysis(check=plain))
     result = fit_peaks_in_window(_curve(found), WindowSetup((0.092, 0.122), (0.1075,), curve="radial"))
     assert ("calibration: this geometry places the 5 lines of its standard within 0.077 % of their q, so no q or d "
-            "here is known better than that; a shift between frames with this geometry is not limited by it"
+            "here is known better than that, and another peak shape, fit window or sample position adds to it; a "
+            "shift between frames with this geometry is not limited by it"
             ) in table_comments(result)
     none = fit_peaks_in_window(_curve({}), WindowSetup((0.092, 0.122), (0.1075,), curve="radial"))
     assert not any(line.startswith("calibration:") for line in table_comments(none))

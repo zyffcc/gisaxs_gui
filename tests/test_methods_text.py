@@ -136,11 +136,13 @@ def test_a_calibrated_geometry_says_its_standard_and_one_sigma_but_no_file_name(
     text = methods_text(record)
     assert ("The geometry was calibrated on silver behenate (AgBH) (5 rings; ring-point RMS 0.14 px): distance "
             "284.500 ± 0.070 mm, beam centre ± 0.11 px horizontally and ± 0.21 px vertically (1σ, leaving out one ring "
-            "at a time); σ_D/D = 0.025 % is the most the distance adds to the relative error of a d-spacing. The "
-            "detector tilt was fitted with it: rot1 = -0.21 ± 0.15°, rot2 = 0.59 ± 0.18° (pyFAI angles; 1σ). On the "
-            "calibration image integrated with this geometry, the 5 lines of the standard lie within 0.075 % of their "
-            "q (mean 0.026 %). The X-ray energy was entered by hand and not fitted: at small angles the rings of a "
-            "standard fix only the product of distance and wavelength.") in text
+            "at a time); the statistical uncertainty of the distance adds at most σ_D/D = 0.025 % to the relative "
+            "error of a d-spacing. The detector tilt was fitted with it: rot1 = -0.21 ± 0.15°, rot2 = 0.59 ± 0.18° "
+            "(pyFAI angles; 1σ). On the calibration image integrated with this geometry, the 5 lines of the standard "
+            "lie within 0.075 % of their q (mean 0.026 %): the systematic uncertainty this calibration gives absolute "
+            "q values and d-spacings within the q range of those lines, to which the sample's position and the peak "
+            "shape add. The X-ray energy was entered by hand and not fitted: at small "
+            "angles the rings of a standard fix only the product of distance and wavelength.") in text
     assert "AgBh_calib" not in text and ".edf" not in text
     for change in ({"distance_mm": 300.0}, {"wavelength_A": 1.54}, {"status": "manual"}):
         other = copy.deepcopy(record)
@@ -398,8 +400,11 @@ def test_copy_methods_text_puts_the_paragraph_on_the_clipboard(tmp_path, qt_appl
         assert target.read_text(encoding="utf-8") == QApplication.clipboard().text() + "\n"
         assert window.note.text() == "Saved as methods.txt."
         window.close()
+        page.keep_export_folder(target.parent)  # a folder chosen for Export: Save As… starts there, not by the data
         fit = page.show_methods_text("The peaks were fitted.", "film_peaks_methods.txt")
         assert fit.note.text() == "Copied to the clipboard; Save As… writes it as a text file."
+        fit.save_button.click()
+        assert offered[-1] == str(target.parent / "film_peaks_methods.txt")
         fit.close()
     finally:
         page.dispose()

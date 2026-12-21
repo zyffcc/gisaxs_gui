@@ -16,6 +16,7 @@ from ..texts import mask_text, message_text
 from ..views.mask_tools_view import SHAPES
 from .display import VIEW_DETECTOR
 from .mask_files import MaskFilesMixin
+from .shadow_check import ShadowCheckMixin
 from .stop_check import StopCheckMixin
 
 
@@ -30,9 +31,10 @@ HINTS = {
 }
 
 
-class MaskToolsMixin(MaskFilesMixin, StopCheckMixin):
+class MaskToolsMixin(MaskFilesMixin, StopCheckMixin, ShadowCheckMixin):
     def _connect_masks(self) -> None:
         self._mask_candidate = None
+        self._mask_candidate_image = None  # the pixels the edit would mask, drawn again after a view switch
         self._mask_count = None
         self.mirror_fill_check.setChecked(self.view_model.state.corrections.mirror_fill)
         self.mirror_fill_check.toggled.connect(self._mirror_fill_changed)
@@ -55,6 +57,7 @@ class MaskToolsMixin(MaskFilesMixin, StopCheckMixin):
         self.mask_load_button.clicked.connect(lambda: self.load_masks())
         self.mask_beside_label.linkActivated.connect(self._load_mask_beside)
         self.mask_stop_label.linkActivated.connect(self._preview_stop)
+        self.mask_shadow_label.linkActivated.connect(self._preview_shadow)
         self._mask_tool_changed()
         self._refresh_mask_list()
 
@@ -214,7 +217,7 @@ class MaskToolsMixin(MaskFilesMixin, StopCheckMixin):
             if state.analysis is not analysis or state.corrections != current:
                 self._cancel_mask_preview()
                 return
-            self._mask_candidate = (analysis, current, edit)
+            self._mask_candidate, self._mask_candidate_image = (analysis, current, edit), mask
             self._mask_count = int(np.count_nonzero(mask))
             self._show_mask_count()
             self.mask_apply.show()
@@ -238,7 +241,7 @@ class MaskToolsMixin(MaskFilesMixin, StopCheckMixin):
     def _cancel_mask_preview(self) -> None:
         self.tasks.cancel("mask_preview")
         redraw = self._mask_candidate is not None
-        self._mask_candidate = self._mask_count = None
+        self._mask_candidate = self._mask_count = self._mask_candidate_image = None
         self.mask_apply.hide()
         self.mask_cancel.hide()
         self.mask_preview.setVisible(self.mask_tool.currentData() not in HINTS)

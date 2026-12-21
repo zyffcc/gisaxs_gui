@@ -30,7 +30,7 @@ ZH_GEOMETRY_TILT = {
     "The export records how many pixels were filled.":
         "假设样品的散射左右对称。缺失像素取相同出射角、相反面内角处的插值强度，且参与插值的各个像素都须有实测值。"
         "导出文件记录填充的像素数。",
-    "{angles}\nΔq/q ≤ {effect} %": "{angles}\n对 q 的影响 ≤ {effect} %",
+    "{angles} · Δq/q ≤ {effect} %": "{angles} · 对 q 的影响 ≤ {effect} %",
     "With these angles q differs by up to {effect} % from an untilted detector at the same beam centre and distance, "
     "beyond the lowest matched ring of this image.":
         "在同一光束中心和距离下，这组倾角使 q 与不倾斜的探测器最多相差 {effect} %（这张图上最低匹配环以外）。",

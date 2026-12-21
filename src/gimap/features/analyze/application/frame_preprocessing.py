@@ -22,7 +22,8 @@ import numpy as np
 
 from src.gimap.shared.detector_io.mask_files import read_mask_image
 from src.gimap.shared.detector_io.output_values import floating as _floating_dtype
-from src.gimap.shared.geometry import DetectorGeometry
+from src.gimap.shared.geometry import DetectorGeometry, lab_rays
+from src.gimap.shared.geometry.q_mapping import transmission_q
 from src.gimap.shared.reproduction import file_reference
 
 from ..domain import (
@@ -46,6 +47,7 @@ from ..domain.crystal.film_optics import film_optics
 from ..domain.normalisation import BAD_VALUE, NORMALISATION_TEMPLATES  # noqa: F401 - the page translates them
 from ..domain.normalisation import header_values
 from ..domain.beam_stop import OFF_DETECTOR, BeamStop, beam_stop, seeds_and_region, suggested_threshold
+from ..domain.edge_shadow import EdgeShadow, edge_shadow, shadow_seeds_valid
 from ..domain.mask_edits import MaskShape
 from ..domain.mask_bitmap import read_bitmap
 from ..domain.mask_raster import evaluate_mask
@@ -216,6 +218,24 @@ class FramePreprocessingMixin(FlatFieldMixin):
             if threshold is None:
                 return None, BeamStop(reason=NO_CONTRAST)
         return float(threshold), beam_stop(raw, valid, seeds, threshold, allowed=region)
+
+    def find_edge_shadow(self, analysis, corrections: Corrections) -> EdgeShadow:
+        """A large dark region away from the beam at the detector's edge (a flight tube's or window's shadow) among
+        the pixels of the displayed raw frame that no mask leaves out; transmission frames only."""
+        if analysis.geometry is None or analysis.kind != TRANSMISSION:
+            return EdgeShadow()
+        raw, valid = self._mask_frame(analysis, corrections)
+        masked = self._user_mask(raw, valid, corrections, analysis.geometry)
+        geometry = analysis.geometry
+        shadow = edge_shadow(raw, shadow_seeds_valid(valid, masked), float(geometry.beam_center_x_px),
+                             float(geometry.beam_center_y_px))
+        if not shadow.polygons:
+            return shadow
+        x, y = shadow.inner_point
+        along, right, up = lab_rays(geometry, (x - geometry.beam_center_x_px) * geometry.pixel_size_x_m,
+                                    (geometry.beam_center_y_px - y) * geometry.pixel_size_y_m)
+        q = float(transmission_q(along, right, up, geometry.wavevector_inv_angstrom)[0])
+        return replace(shadow, inner_q=q if np.isfinite(q) else None)
 
     def _file_mask(self, path: str, frame_shape: tuple[int, int], *, kept: bool = True) -> np.ndarray:
         """Non-zero pixels of a mask image, read once per file version. ``kept``: the mask is in use (the error

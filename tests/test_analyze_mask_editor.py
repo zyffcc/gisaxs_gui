@@ -271,3 +271,29 @@ def test_curve_set_rolls_back_partial_writes_on_failure(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="disk full"):
         save_curve_set(tmp_path, write)
     assert list(tmp_path.iterdir()) == [original] and original.read_text(encoding="utf-8") == "old"
+
+
+def test_load_masks_starts_where_masks_were_saved_not_in_the_export_folder(page, tmp_path, monkeypatch):
+    """A mask often lies beside the data or in a folder of its own: Load Masks starts where masks were saved or
+    loaded last, while the saves of results start in the export folder."""
+    from PyQt5.QtWidgets import QFileDialog
+
+    out = tmp_path / "exports"
+    out.mkdir()
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: str(out))
+    page.choose_export_folder()
+    bitmap = np.zeros(page.view_model.state.analysis.shape, dtype=bool)
+    bitmap[:4, :] = True
+    masks = tmp_path / "masks"
+    masks.mkdir()
+    np.save(masks / "rows.npy", bitmap)
+    assert page.load_masks(masks / "rows.npy") and page.tasks.wait()
+    started = []
+
+    def opened(_parent, _title, start, _filters):
+        started.append(start)
+        return "", ""
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", opened)
+    assert not page.load_masks()
+    assert started == [str(masks)] and page.start_folder() == page.export_target()

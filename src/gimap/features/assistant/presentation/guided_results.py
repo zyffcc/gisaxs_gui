@@ -56,7 +56,7 @@ from .guided_outcome import (
 )
 from .guided_questions import candidate_prompt, candidate_summary
 from .guided_report import report_markdown
-from .peak_copy import peak_actions
+from .peak_copy import export_folder, peak_actions
 from .guided_tables import PEAK_LEGEND, SIZE_NEXT, SIZE_NEXT_TRANSMISSION, peak_table, selected_row
 from .guided_text import (
     GOOD,
@@ -169,7 +169,7 @@ class GuidedResultsPanel(QWidget):
         if report.get("procedure") == "gisaxs":
             if report.get("ok"):
                 self.gisaxs = GisaxsResults(report, self, details=lambda: self._details_section("guidedFitDetailsSection"),
-                                            aside=self.more.content_layout)
+                                            aside=self.more.content_layout, folder=lambda: export_folder(self, report))
                 self.gisaxs.refineRequested.connect(self.refineRequested)
                 self.gisaxs.solutionRequested.connect(self.solutionRequested)
                 self.layout_.addWidget(self.gisaxs)

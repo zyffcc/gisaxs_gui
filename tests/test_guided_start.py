@@ -375,6 +375,11 @@ def test_saves_start_next_to_the_data(tmp_path: Path, monkeypatch) -> None:
     assert guided_text.proposed_save_path(frame, "report.html") == str(frame.parent / "P3HT_00012_report.html")
     (frame.parent / "gimap_analysis").mkdir()  # where Analyze's exports go: used when it exists
     assert guided_text.proposed_save_path(frame, "report.html") == str(frame.parent / "gimap_analysis" / "P3HT_00012_report.html")
+    chosen = tmp_path / "work"  # the folder chosen for Analyze's Export: saves start there, not beside the data
+    assert (guided_text.proposed_save_path(frame, "report.md", chosen)
+            == str(frame.parent / "gimap_analysis" / "P3HT_00012_report.md"))
+    chosen.mkdir()
+    assert guided_text.proposed_save_path(frame, "report.md", chosen) == str(chosen / "P3HT_00012_report.md")
     guided_text.remember_save_folder(frame, str(tmp_path / "results" / "x.html"))
     (tmp_path / "results").mkdir()
     assert guided_text.proposed_save_path(frame, "fit.png") == str(tmp_path / "results" / "P3HT_00012_fit.png")

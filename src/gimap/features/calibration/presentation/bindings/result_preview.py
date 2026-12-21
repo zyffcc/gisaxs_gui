@@ -54,7 +54,7 @@ CENTRE_CONVENTION = ("Pixels from the left edge (X) and the top edge (Y) of the 
                      "whole numbers: the centre of the first pixel is at 0.5, 0.5. Analyze and the saved profile use "
                      "the same pixels.")
 
-TILT_ROW = "{angles}\nΔq/q ≤ {effect} %"
+TILT_ROW = "{angles} · Δq/q ≤ {effect} %"
 WITHIN_TWO_SIGMA = "An angle smaller than twice its 1σ is consistent with zero."
 TILT_EFFECT = ("With these angles q differs by up to {effect} % from an untilted detector at the same beam centre and "
                "distance, beyond the lowest matched ring of this image.")
@@ -72,7 +72,7 @@ class ResultPreviewMixin:
             max(titles[0::2])
             + metrics.horizontalAdvance("10000.000 mm")  # distance, the widest left value
             + max(titles[1::2])
-            + max(metrics.horizontalAdvance("10000.000 px"), self.result_rotation.sizeHint().width())
+            + max(metrics.horizontalAdvance("10000.000 px"), self.result_confidence.sizeHint().width())
             + 3 * self.resultForm.horizontalSpacing()
             + form.left() + form.right() + group.left() + group.right()
             + 12  # the group box frame
@@ -263,10 +263,9 @@ class ResultPreviewMixin:
             return
         rot1 = format_number(candidate.rot1_deg, candidate.rot1_sigma_deg)  # “−0.21 ± 0.15”: the 1σ in sight
         rot2 = format_number(candidate.rot2_deg, candidate.rot2_sigma_deg)
-        angles = f"{rot1}°, {rot2}°"
-        shown = f"{rot1}°,\n{rot2}°"  # one angle a line: the pane keeps two columns
+        angles = f"{rot1}°, {rot2}°"  # the row spans the pane: one line, also on Windows' taller fonts
         effect = None if candidate.manually_adjusted else candidate.tilt_effect
-        label.setText(shown if effect is None else trf(TILT_ROW, angles=shown, effect=f"{100 * effect:.2g}"))
+        label.setText(angles if effect is None else trf(TILT_ROW, angles=angles, effect=f"{100 * effect:.2g}"))
         tip = trf("The fit refined rot1 and rot2 with the centre and distance. It held rot3 fixed at {rot3}°.",
                   rot3=f"{candidate.rot3_deg:g}")
         if candidate.rot1_sigma_deg is not None and candidate.rot2_sigma_deg is not None:

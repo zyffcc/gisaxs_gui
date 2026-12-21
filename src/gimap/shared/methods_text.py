@@ -71,11 +71,13 @@ INCIDENCE_ZERO = ("The incidence angle was recorded as 0°, so q_z, the exit ang
 TILT = "The detector tilt of {tilt}° was included in the conversion to q."
 CALIBRATED = ("The geometry was calibrated on {standard} ({rings} rings; ring-point RMS {rms} px): distance "
               "{distance} ± {sigma} mm, beam centre ± {sigma_x} px horizontally and ± {sigma_y} px vertically "
-              "(1σ, {method}); σ_D/D = {relative} % is the most the distance adds to the relative error of a "
-              "d-spacing.")
+              "(1σ, {method}); the statistical uncertainty of the distance adds at most σ_D/D = {relative} % to the "
+              "relative error of a d-spacing.")
 CALIBRATED_PLAIN = "The geometry was calibrated on {standard} ({rings} rings)."
 LINES_WITHIN = ("On the calibration image integrated with this geometry, the {lines} lines of the standard lie within "
-                "{largest} % of their q (mean {mean} %).")
+                "{largest} % of their q (mean {mean} %): the systematic uncertainty this calibration gives absolute q "
+                "values and d-spacings within the q range of those lines, to which the sample's position and the "
+                "peak shape add.")
 TILT_FITTED = "The detector tilt was fitted with it: rot1 = {rot1}°, rot2 = {rot2}° (pyFAI angles; 1σ)."
 ENERGY_UNCHECKED = ("The X-ray energy was {source} and not fitted: at small angles the rings of a standard fix only "
                     "the product of distance and wavelength.")
@@ -130,6 +132,8 @@ INVALID = "the pixels the detector marked invalid in the frame"
 GUARD = "the pixels within {guard} px of any of these"
 BEAM_STOP_MASK = ("the shadow of the beam stop, traced in the frame as the pixels darker than a threshold and any thin "
                   "dark lines of its holder")
+EDGE_SHADOW_MASK = ("a shadow at the edge of the detector, traced in the frame as a large dark region away from the "
+                    "beam in rings that are lit elsewhere")
 MIRROR = "Masked pixels were filled from their mirror image about q_y = 0."
 CORRECTED = "The intensities were corrected for {items}."
 SOLID_ANGLE = "the pixels' solid angle"
@@ -259,6 +263,14 @@ def _recorded(record: Mapping[str, Any]) -> list:
     return sentences + _calibrated(record, distance, wavelength)
 
 
+def standard_in_sentence(standard: str) -> str:
+    """A calibration standard's name inside a sentence: "silver behenate (AgBH)"; "LaB6", "Si" as they are."""
+    first = standard.split()[0] if standard.split() else ""
+    if len(first) > 2 and first.isalpha() and first[1:].islower():
+        return standard[:1].lower() + standard[1:]
+    return standard
+
+
 def calibration_in_use(record: Mapping[str, Any]) -> Optional[dict]:
     """The fitted calibration of the record's instrument profile (``InstrumentProfile.geometry_calibration``) when
     the frame's distance, wavelength, beam centre and tilt are still the calibrated ones, else ``None``: a geometry
@@ -283,10 +295,8 @@ def _calibrated(record: Mapping[str, Any], distance_m: float, wavelength: float)
     if found is None:
         return []
     distance = _number(found.get("distance_mm"))
-    standard, rings = str(found.get("standard_name") or found.get("standard") or ""), int(found.get("rings") or 0)
-    first = standard.split()[0] if standard.split() else ""
-    if len(first) > 2 and first.isalpha() and first[1:].islower():  # "silver behenate (AgBH)"; "LaB6", "Si" as they are
-        standard = standard[:1].lower() + standard[1:]
+    standard = standard_in_sentence(str(found.get("standard_name") or found.get("standard") or ""))
+    rings = int(found.get("rings") or 0)
     sigma, rms = _number(found.get("distance_sigma_mm")), _number(found.get("point_rms_px"))
     centre = [_number(value) for value in (list(found.get("center_sigma_px") or []) + [None, None])[:2]]
     method = CALIBRATION_METHODS.get(str(found.get("uncertainty_method") or ""))
@@ -424,9 +434,11 @@ def _excluded(record: Mapping[str, Any]) -> list:
     elif high is not None:
         items.append(Phrase(ABOVE, {"high": _g(high, 6)}))
     shapes = [shape for shape in corrections.get("mask_shapes") or () if isinstance(shape, Mapping)]
-    traced = [shape for shape in shapes if shape.get("origin") == "beam_stop"]
-    if traced:
+    traced = [shape for shape in shapes if shape.get("origin") in ("beam_stop", "edge_shadow")]
+    if any(shape.get("origin") == "beam_stop" for shape in traced):
         items.append(Phrase(BEAM_STOP_MASK))
+    if any(shape.get("origin") == "edge_shadow" for shape in traced):
+        items.append(Phrase(EDGE_SHADOW_MASK))
     drawn = (record.get("drawn_mask_pixels") or 0) > 0 and not (traced and len(traced) == len(shapes))
     coverage = record.get("user_mask_before_corrections")
     nothing = isinstance(coverage, Mapping) and coverage.get("marked") and coverage.get("newly_excluded") == 0

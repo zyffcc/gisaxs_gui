@@ -158,6 +158,10 @@ class OptionsModelMixin:
         suggested one)."""
         return self._analyze_frame.find_beam_stop(analysis, corrections, threshold)
 
+    def find_edge_shadow(self, analysis, corrections):
+        """``EdgeShadow``: a large dark region at the detector's edge away from the beam, not masked (transmission)."""
+        return self._analyze_frame.find_edge_shadow(analysis, corrections)
+
     def set_mask_path(self, path: Optional[str | Path]) -> None:
         self.state.corrections = replace(self.state.corrections, mask_path=str(path) if path else None)
 

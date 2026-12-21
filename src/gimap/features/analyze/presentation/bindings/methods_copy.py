@@ -7,7 +7,6 @@ from the frame's record, the one Export Curves writes as ``<stem>_analysis.json`
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Optional
 
 from PyQt5.QtWidgets import QApplication
@@ -58,15 +57,13 @@ class MethodsCopyMixin:
                    action=(tr("Show"), lambda: self.show_methods_text(text, name, exported=True)))
 
     def show_methods_text(self, text: str, file_name: str, exported: bool = False) -> MethodsTextWindow:
-        """The paragraph copied, read-only and selectable, in a window of its own; Save As… starts in the folder
-        exported to last, else beside the data. ``exported``: Export Curves writes it as ``file_name`` too."""
+        """The paragraph copied, read-only and selectable, in a window of its own; Save As… starts where Export writes
+        for the frame, else beside the data. ``exported``: Export Curves writes it as ``file_name`` too."""
         window = getattr(self, "_methods_window", None)
         if window is not None:
             window.close()
             window.deleteLater()
-        analysis = self.view_model.state.analysis
-        folder = self.view_model.last_export_folder() or (
-            Path(str(analysis.path)).parent if analysis is not None else None)
+        folder = self.start_folder()
         window = self._methods_window = MethodsTextWindow(self.window(), text, file_name, folder, exported)
         window.show()
         return window

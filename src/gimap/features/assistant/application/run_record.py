@@ -32,6 +32,8 @@ MASK_SHAPES = "GIMaP masks file: {count} drawn shape(s) left out"
 BEAM_STOP_TRACED = "the shadow of the beam stop, traced in the frame (Find beam stop), left out"
 SHAPES_AND_STOP = "GIMaP masks file: {count} drawn shape(s) and the shadow of the beam stop traced in the frame left out"
 TRACED_ORIGIN = "beam_stop"
+SHADOW_TRACED = "a shadow at the edge of the detector, traced in the frame (Preview shadow), left out"
+SHADOW_ORIGIN = "edge_shadow"
 """A mask edit's ``origin`` when Find beam stop traced it (Analyze's ``mask_edits.BEAM_STOP_TRACED``)."""
 FILES_LISTED = 6
 """A report lists at most this many frame files by name and SHA-256; report.json has every one."""
@@ -117,9 +119,12 @@ def mask_record(record: Optional[dict], mask_path: Optional[str] = None) -> dict
     elif image or not shapes:
         kind = MASK_IMAGE if image else None
     else:
-        drawn = sum(edit.get("origin") != TRACED_ORIGIN for edit in shapes)
-        kind = (MASK_SHAPES.format(count=drawn) if drawn == len(shapes) else
+        rest = [edit for edit in shapes if edit.get("origin") != SHADOW_ORIGIN]
+        drawn = sum(edit.get("origin") != TRACED_ORIGIN for edit in rest)
+        kind = (None if not rest else MASK_SHAPES.format(count=drawn) if drawn == len(rest) else
                 SHAPES_AND_STOP.format(count=drawn) if drawn else BEAM_STOP_TRACED)
+        if len(rest) < len(shapes):
+            kind = SHADOW_TRACED if kind is None else f"{kind}; {SHADOW_TRACED}"
     return {
         "applied": bool(image or shapes),
         "file": _existing(path) if (image or shapes) else None,
