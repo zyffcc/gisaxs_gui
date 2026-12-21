@@ -147,9 +147,10 @@ def saturation_decision(rows) -> Optional[dict]:
     if not rows or any(row.get("saturation_level") is not None for row in rows):
         return None
     return {"what": "saturation", "decision": "not checked",
-            "why": "the frame has no known full-scale value (a floating-point or processed frame, or a sum of frames); "
-                   "enter the largest valid raw intensity under Analyze ▸ Corrections ▸ Valid raw intensity to check "
-                   "the peaks for saturated pixels"}
+            "why": "no saturation level is known: the frame's highest value is no counter's full scale (2ⁿ − 1), or "
+                   "it is a floating-point frame or a sum, and no valid raw range is set; a detector can lose counts "
+                   "below its full scale at high count rates. Enter the largest valid raw intensity under Analyze ▸ "
+                   "Corrections ▸ Valid raw intensity to check the peaks for saturated pixels"}
 
 
 CALIBRATION_REFERENCE_NOTE = ("calibration reference: the detector distance was set so that this peak lies at its "

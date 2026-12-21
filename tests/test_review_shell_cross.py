@@ -153,7 +153,7 @@ def test_the_automatic_analysis_learns_the_frames_shown_and_analyze_the_frames_a
     components._frame_shown(components.guided, SimpleNamespace(path=Path("C:/data/b.tif")))  # nothing known
     assert shown[-1] == (str(Path("C:/data/b.tif")), None, None)
 
-    def automatic_finished(state, detail, *, show_results=True, path=None, frames=None):
+    def automatic_finished(state, detail, *, show_results=True, path=None, frames=None, ordered=None):
         finished.append((state, show_results, path, frames))
 
     monkeypatch.setattr(main_window_module, "_automatic_outcome", lambda _report: ("ok", "GISAXS"))

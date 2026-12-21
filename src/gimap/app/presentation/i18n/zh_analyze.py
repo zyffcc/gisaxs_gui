@@ -301,6 +301,7 @@ ANALYZE_ZH = {
     "Orientation of the ring at q = {q}": "q = {q} 处环的取向",
     "Crystallite size (Scherrer) at q = {q}": "q = {q} 处的晶粒尺寸（Scherrer）",
     "not needed": "不需要",
+    "already set (the geometry in use)": "已设定（使用中的几何）",
     "one frame, the one shown": "一帧，即显示的这一帧",
     "It finished the last step before it could stop.": "在停止之前已完成最后一步。",
     # Batch Export: groups, formats, fitting
@@ -578,6 +579,9 @@ ANALYZE_ZH = {
     'crystallite size': '晶粒尺寸',
     'out-of-plane / in-plane': '面外 / 面内',
     'Gaussian on a local linear background': '局部线性背景上的高斯峰',
+    'pseudo-Voigt on a local linear background (the Gaussian missed its tails)':
+        '局部线性背景上的赝 Voigt 峰（高斯峰拟合不到它的峰尾）',
+    'pseudo-Voigt + background': '赝 Voigt + 背景',
     '{model}, least squares weighted by the {errors} of each bin; errors × √χ²ᵣ when χ²ᵣ > 1. Found in the radial I(q) of the whole detector: a SNIP background (window {window} Å⁻¹), at least {snr}σ and {height} % above it. Size: Scherrer, L = 2π·0.9 / FWHM (instrument broadening not removed).':
         '{model}，按每个区间的{errors}加权的最小二乘；χ²ᵣ > 1 时误差乘以 √χ²ᵣ。在整个探测器的径向 I(q) 中寻峰：SNIP 背景（窗口 {window} Å⁻¹），至少高出背景 {snr}σ 且 {height} %。尺寸：Scherrer，L = 2π·0.9 / FWHM（未扣除仪器展宽）。',
     'No warnings for this peak.': '这个峰没有警告。',

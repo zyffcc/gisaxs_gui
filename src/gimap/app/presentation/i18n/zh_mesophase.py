@@ -7,6 +7,8 @@ MESOPHASE_ZH = {
         "与{structure}一致（{ratios}）：d{index} = {d} nm，{length} {a} nm",
     "{ratios} not seen (a form factor can extinguish reflections)": "未见 {ratios}（形状因子可使反射消光）",
     "also consistent with {structure} if {unseen} is too weak to see": "若 {unseen} 太弱而看不到，也与{structure}一致",
+    "the fitted rings at q = {q} Å⁻¹ are not its reflections (another phase, or weaker rings)":
+        "q = {q} Å⁻¹ 处拟合的环不是它的反射（另一相，或较弱的环）",
     "A reflection only one of them has decides: look at the 2D pattern, or measure to higher q.":
         "只有其中一种结构才有的反射可以判定：请看二维图样，或测到更高的 q。",
     "lamellae": "层状结构",

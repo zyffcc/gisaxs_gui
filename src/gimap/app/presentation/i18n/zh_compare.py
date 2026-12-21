@@ -355,6 +355,9 @@ COMPARE_ZH.update({  # -- samples: one curve per file (compare/presentation/samp
     "Background subtracted for {yes} but not for {no}: the % apart includes the background.":
         "{yes} 扣除了背景，{no} 没有扣除：相差的百分比包含了背景的差别。",
     "Intensity in different units ({units}): only the shapes are compared.": "强度单位不同（{units}）：只比较形状。",
+    "Measured at different incidence angles ({angles}): the depth probed and the reflected beams change with αi, so "
+    "part of a difference can come from αi, not from the sample.":
+        "入射角不同（{angles}）：探测的深度和反射束随 αi 变化，所以差别的一部分可能来自 αi，而不是样品。",
     "Intensity in different units ({units}): their levels cannot be compared. Compare the shape only.":
         "强度单位不同（{units}）：强度水平无法比较。请勾选“只比较形状”。",
     "{a} and {b}: {value} % apart.": "{a} 与 {b}：相差 {value} %。",

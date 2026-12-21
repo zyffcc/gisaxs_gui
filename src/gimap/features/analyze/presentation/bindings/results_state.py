@@ -224,12 +224,14 @@ class ResultsStateMixin:
         return True
 
     def automatic_finished(self, state: str, detail: str, *, show_results: bool = True, path=None,
-                           frames: Optional[dict] = None) -> None:
+                           frames: Optional[dict] = None, ordered: Optional[dict] = None) -> None:
         """``state``: ``ok`` or ``warn`` (questions only a person can answer). ``path``: the file the results
         belong to (the report's frame); by default the file shown. ``frames``: in a series, the frames the
         run analysed (``{"first": 1-based, "summed": n, "total": frames in the file}``; ``None``: the file).
         The outcome is shown as this frame's only when it is the file (and the frames) shown; results of
-        another file are kept for it and named, those of other frames of the series say which frames."""
+        another file are kept for it and named, those of other frames of the series say which frames. ``ordered``:
+        the ordered structure the run named on the fitted rings of a powder frame (``powder.structure``), which the
+        numbers without a model then give as the frame's spacing."""
         if self._end_run():
             return
         analysis = self.view_model.state.analysis
@@ -237,6 +239,9 @@ class ResultsStateMixin:
         if path is None and analysis is not None:
             path = analysis.path
         key = results_key(path)
+        numbers = getattr(self, "model_free_panel", None)
+        if numbers is not None and key is not None:
+            numbers.ordered_found(key, dict(frames) if isinstance(frames, dict) else None, ordered)
         if key is not None:
             kept = self._results_by_path
             kept.pop(key, None)
@@ -420,6 +425,7 @@ class ResultsStateMixin:
         self._results_elsewhere = False
         panel = getattr(self, "model_free_panel", None)
         if panel is not None:
+            panel.forget_ordered()
             panel.follow(None)
         self.set_step_state("results", "pending")
         self._intro("results", RESULTS_INTRO)

@@ -370,7 +370,9 @@ class CompareService:
                  "time_from": item.time_from or None,
                  **({"sample": True} if result.rows < 2 else {}),
                  **({"intensity_unit": item.observation.get("intensity_unit"),
-                     "background_subtracted": bool(item.observation.get("background_subtracted"))}
+                     "background_subtracted": bool(item.observation.get("background_subtracted")),
+                     **({"alpha_i_deg": item.observation["alpha_i_deg"]}
+                        if item.observation.get("alpha_i_deg") is not None else {})}
                     if isinstance(item.observation, dict) else {}),
                  "inputs": [{"path": path, "sha256": sha,
                              **({"finite_points": item.file_points[i]} if item.file_points else {}),

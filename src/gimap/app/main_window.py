@@ -55,6 +55,17 @@ def _accepts(function, name: str) -> bool:
         for parameter in parameters)
 
 
+def _ordered_with_geometry(report: dict):
+    """The ordered structure a run named (``powder.structure``), with the geometry its rings were measured in: a
+    spacing measured at another distance or centre is not the frame's once the geometry has changed."""
+    found = (report.get("powder") or {}).get("structure")
+    if not found:
+        return found
+    geometry = report.get("geometry") or {}
+    keys = ("distance_mm", "wavelength_A", "beam_center_px", "rotations_deg")
+    return {**found, "geometry": {key: geometry.get(key) for key in keys}}
+
+
 class MainWindowComponents(LazyPagesMixin, HandoverMixin):
     """Builds and owns the feature pages and the navigation sidebar (Compare, Sputter and 2D Prediction on first
     use: ``lazy_pages.py``)."""
@@ -230,7 +241,8 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
         self.analyze_page.automatic_finished(*_automatic_outcome(report),
                                              show_results=report.get("procedure") != "geometry" or any(
                                                  item.get("candidates") for item in report.get("needs_attention", [])),
-                                             path=report.get("frame"), frames=report.get("frames"))
+                                             path=report.get("frame"), frames=report.get("frames"),
+                                             ordered=_ordered_with_geometry(report))
 
     @staticmethod
     def _frame_shown(guided, analysis) -> None:

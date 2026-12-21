@@ -36,17 +36,27 @@ SAXS_RUN_ZH = {
         "它们）；标样帧请在 工具 ▸ 几何标定 中用于标定",
     "peak widths": "峰宽",
     "ordered structure": "有序结构",
-    "the rings without a caveat stand at the ratios of this lattice's reflections (Physics and Methods 6.12): "
-    "consistent with it, which does not prove it":
-        "无警告的环位于这种晶格反射的比值上（《物理与方法》6.12）：与它一致，但这不是证明",
+    "the fitted positions of these rings stand at the ratios of this lattice's reflections (Physics and Methods "
+    "6.12): consistent with it, which does not prove it":
+        "这些环的拟合峰位位于这种晶格反射的比值上（《物理与方法》6.12）：与它一致，但这不是证明",
     "spikes": "尖峰",
     "Use as Instrument Resolution": "用作仪器分辨率",
     "Fit Peaks in a Window (Analyze menu) then removes these widths, interpolated in q, from the peaks of frames "
     "measured with the same distance, wavelength and pixel size, and offers them in later sessions for such frames. "
-    "Use it on a calibrant of large crystallites (LaB₆, Si, CeO₂): the rings of silver behenate are wider than the "
-    "instrument's.":
+    "Use it on a calibrant of large crystallites (LaB₆, Si, CeO₂). The widths are those of the fitted shape (a "
+    "pseudo-Voigt where the Gaussian misses the tails), as Fit Peaks fits them.":
         "之后窗口内拟合峰（分析菜单）会把这些宽度按 q 插值，从距离、波长和像素尺寸相同的帧的峰中扣除，以后的会话中也会"
-        "为这样的帧提供它们。请在晶粒较大的标样（LaB₆、Si、CeO₂）上使用：山嵛酸银的环比仪器宽度更宽。",
+        "为这样的帧提供它们。请在晶粒较大的标样（LaB₆、Si、CeO₂）上使用。宽度是所拟合峰形的宽度（高斯峰拟合不到峰尾时用"
+        "赝 Voigt 峰），与窗口内拟合峰的拟合方式一致。",
+    "Not offered for silver behenate: its small crystallites widen its rings beyond the instrument's width. A "
+    "calibrant of large crystallites (LaB₆, Si, CeO₂) gives the resolution.":
+        "不适用于山嵛酸银：它的小晶粒使环宽超过仪器宽度。晶粒较大的标样（LaB₆、Si、CeO₂）才能给出分辨率。",
+    "Not offered for an ordered mesophase: the size of its ordered domains widens its rings beyond the instrument's "
+    "width. A calibrant of large crystallites (LaB₆, Si, CeO₂) gives the resolution.":
+        "不适用于有序介观相：其有序畴的尺寸使环宽超过仪器宽度。晶粒较大的标样（LaB₆、Si、CeO₂）才能给出分辨率。",
+    "Not offered: every ring is a shape misfit (asymmetric), so its FWHM is approximate. Fit a ring in Fit Peaks in "
+    "a Window and type its FWHM as the instrument's.":
+        "不提供：每个环的峰形都不符（不对称），FWHM 只是近似。请在“窗口内拟合峰”中拟合一个环，并把它的 FWHM 填作仪器宽度。",
     "1 resolution-limited peak far above the background kept as a ring": "1 个受分辨率限制、远高于背景的峰按衍射环保留",
     "FWHM = {low} Å⁻¹ (one fitted ring)": "FWHM = {low} Å⁻¹（拟合了一个环）",
     "1 peak fitted on the full-ring I(q) ({flagged} with a warning).": "在整环 I(q) 上拟合了 1 个峰（{flagged} 个有警告）。",

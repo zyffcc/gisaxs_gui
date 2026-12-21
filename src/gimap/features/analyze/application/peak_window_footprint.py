@@ -24,6 +24,7 @@ from src.gimap.shared.crystallite_size import Footprint, broadening_kernel, sche
 from ..domain.peak_window import AS_WIDE, AT_NARROWEST, NOT_SIGNIFICANT, WindowFit, WindowPeak
 
 NO_INCIDENCE = "the frame has no incidence angle αi"
+NOT_GRAZING = "the frame is in transmission: the beam crosses the sample instead of lighting a length of it"
 NO_GEOMETRY = "the frame has no sample–detector distance or wavelength"
 FOOTPRINT_NOT_REMOVED = "the footprint is not removed: {why}"
 ALONG_QY = "a cut along qy, which the footprint along the beam hardly broadens"
@@ -107,6 +108,8 @@ def footprint_kernel(curve, setup, factor: float = 1.0) -> tuple[Optional[Callab
     footprint: Footprint = setup.footprint
     if not footprint.given:
         return None, ""
+    if not getattr(curve, "grazing", True):  # (a transmission frame may still carry its profile's αi)
+        return None, NOT_GRAZING
     if getattr(curve, "lateral", False):
         return None, ALONG_QY
     angle = across_angle(curve, setup.window)

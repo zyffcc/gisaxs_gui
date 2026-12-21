@@ -15,12 +15,13 @@ import statistics
 from pathlib import Path
 from typing import Optional
 
-from src.gimap.shared.mesophase import structure
+from src.gimap.shared.mesophase import PROMINENT_SHARE, RATIO_TOLERANCE, structure
 from src.gimap.shared.mesophase_text import SEPARATOR, fill, structure_values
 from src.gimap.shared.instrument_resolution import InstrumentResolution
 from src.gimap.shared.numbers import format_number
 
 from ..domain import reliable as is_reliable
+from ..domain import standard_from_name
 from .giwaxs_decisions import correction_spread_decision, flat_field_decision, uncertainty_decision
 from .giwaxs_summary import review_count
 from .peak_status import MORE_DATA, RETRY, no_detection, search_problem
@@ -38,8 +39,8 @@ POWDER_WHY = (
     "calibrant frame calibrates in Tools ▸ Geometry Calibration"
 )
 STRUCTURE_ITEM = "ordered structure"
-STRUCTURE_WHY = ("the rings without a caveat stand at the ratios of this lattice's reflections (Physics and Methods "
-                 "6.12): consistent with it, which does not prove it")
+STRUCTURE_WHY = ("the fitted positions of these rings stand at the ratios of this lattice's reflections (Physics and "
+                 "Methods 6.12): consistent with it, which does not prove it")
 WIDTHS_ITEM = "peak widths"
 WIDTHS_DECISION = "FWHM = {low}–{high} Å⁻¹ across {count} fitted rings"
 WIDTHS_DECISION_ONE = "FWHM = {low} Å⁻¹ (one fitted ring)"
@@ -86,7 +87,10 @@ class PowderProcedureMixin:
             low, high = min(peak.fwhm for peak in reliable), max(peak.fwhm for peak in reliable)
             self._powder.update({"fwhm_range": [float(low), float(high)], "fitted": len(reliable),
                                  "widths": [[float(peak.q), float(peak.fwhm), float(peak.fwhm_err)]
-                                            for peak in sorted(reliable, key=lambda peak: peak.q)]})
+                                            for peak in sorted(reliable, key=lambda peak: peak.q)],
+                                 # A shape misfit's FWHM is approximate: not the instrument's resolution.
+                                 "resolution_widths": [[float(peak.q), float(peak.fwhm), float(peak.fwhm_err)]
+                                                       for peak in reliable if "poor_fit" not in peak.flags]})
             template = WIDTHS_DECISION if len(reliable) > 1 else WIDTHS_DECISION_ONE
             low_text, high_text = width_range(low, high)
             self._decide(WIDTHS_ITEM, template.format(low=low_text, high=high_text, count=len(reliable)), WIDTHS_WHY)
@@ -95,13 +99,23 @@ class PowderProcedureMixin:
         """The ordered structure (lamellae, cylinders, cubic spheres) the rings are consistent with, at mesoscale q
         (``shared/mesophase``): its spacing from all its orders, as the numbers without a model give it. A position
         is known to half a bin or twice the median fitted error, whichever is larger: one uncertain peak does not
-        widen the match for all."""
+        widen the match for all. The most fitted rings that fit one structure are judged (``SHARES``): all of them
+        (each passed the search's significance and caveat rules, so a weak high order counts, and fixes the spacing
+        best), else those above 1 %, else above 5 % of the strongest; the weaker rings left out are named."""
         errors = [peak.q_err for peak in reliable if math.isfinite(peak.q_err)]
         delta = max(0.5 * float(step or 0.0), 2.0 * float(statistics.median(errors)) if errors else 0.0)
-        found = structure([peak.q for peak in reliable], delta, [peak.height for peak in reliable])
+        positions, heights = [peak.q for peak in reliable], [peak.height for peak in reliable]
+        for share in SHARES:
+            found = structure(positions, delta, heights, share=share)
+            if found.ok:
+                break
         if not found.ok:
             return
         template, values, notes = structure_values(found)
+        inside, judged = (*found.positions, *found.below), found.q1 * found.lattice.ratios()[-1] * (1 + RATIO_TOLERANCE)
+        outside = [q for q in positions if q <= judged and min(abs(q - p) for p in inside) > 1e-9 * q]
+        if outside:  # weaker rings of another phase or structure: not the spacing's, and said so
+            notes = (*notes, (OUTSIDE, {"q": ", ".join(f"{q:.4g}" for q in outside)}))
         self._powder["structure"] = {"record": found.record(), "template": template, "values": values,
                                      "notes": [[note, note_values] for note, note_values in notes]}
         self._decide(STRUCTURE_ITEM, structure_said(self._powder), STRUCTURE_WHY)
@@ -111,6 +125,10 @@ class PowderProcedureMixin:
         return self._powder
 
 
+SHARES = (0.0, 0.01, PROMINENT_SHARE)
+"""Fitted rings judged for an ordered structure: above these shares of the strongest ring's height, the first that
+names one (Physics and Methods, powder rings in transmission)."""
+OUTSIDE = "the fitted rings at q = {q} Å⁻¹ are not its reflections (another phase, or weaker rings)"
 PEAKS_LINE = "{total} peaks fitted on the full-ring I(q) ({flagged} with a warning)."
 PEAKS_LINE_ONE = "1 peak fitted on the full-ring I(q) ({flagged} with a warning)."
 WIDTHS_LINE = ("FWHM = {low}–{high} Å⁻¹ across {count} fitted rings, with the instrument's broadening: on a "
@@ -142,10 +160,42 @@ def width_range(low: float, high: float) -> tuple[str, str]:
     return f"{low:.{places}f}", f"{high:.{places}f}"
 
 
+NOT_RESOLUTION_AGBH = ("Not offered for silver behenate: its small crystallites widen its rings beyond the "
+                       "instrument's width. A calibrant of large crystallites (LaB₆, Si, CeO₂) gives the resolution.")
+NOT_RESOLUTION_MESOPHASE = ("Not offered for an ordered mesophase: the size of its ordered domains widens its rings "
+                            "beyond the instrument's width. A calibrant of large crystallites (LaB₆, Si, CeO₂) gives "
+                            "the resolution.")
+NOT_RESOLUTION_SHAPES = ("Not offered: every ring is a shape misfit (asymmetric), so its FWHM is approximate. Fit a "
+                         "ring in Fit Peaks in a Window and type its FWHM as the instrument's.")
+
+
+def resolution_refusal(report: dict) -> str:
+    """Why a powder run's ring widths cannot be the instrument's resolution (``""`` when they can): silver behenate by
+    its file name, an ordered mesophase (its structure named), or no ring whose shape the fit describes."""
+    powder = report.get("powder") or {}
+    if standard_from_name(Path(str(report.get("frame") or "")).name) == "agbh":
+        return NOT_RESOLUTION_AGBH
+    if powder.get("structure"):
+        return NOT_RESOLUTION_MESOPHASE
+    if powder.get("widths") and not _resolution_widths(powder):
+        return NOT_RESOLUTION_SHAPES
+    return ""
+
+
+def _resolution_widths(powder: dict) -> list:
+    """The rings whose widths can be a resolution: those without a caveat that are no shape misfit (a report written
+    before shape misfits were left out: all its widths)."""
+    widths = powder.get("resolution_widths")
+    return list(powder.get("widths") or []) if widths is None else list(widths)
+
+
 def powder_resolution(report: dict) -> Optional[InstrumentResolution]:
-    """The widths of a powder run's rings without a caveat as the instrument's resolution in its set-up (a calibrant's:
-    ``shared/instrument_resolution``); ``None`` without them or without a geometry."""
-    widths = (report.get("powder") or {}).get("widths") or []
+    """The widths of a powder run's rings without a caveat, and no shape misfit, as the instrument's resolution in its
+    set-up (a calibrant's: ``shared/instrument_resolution``); ``None`` without them, without a geometry, or when
+    ``resolution_refusal`` gives a reason."""
+    if resolution_refusal(report):
+        return None
+    widths = _resolution_widths(report.get("powder") or {})
     geometry = report.get("geometry") or {}
     pixel = [float(value) * 1e-6 for value in geometry.get("pixel_size_um") or ()]
     frame = str(report.get("frame") or "")

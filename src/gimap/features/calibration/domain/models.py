@@ -109,6 +109,13 @@ class CalibrationCandidate:
     """A zero-tilt refit on the final points, or the original circle-fit RMS in a legacy tilted record."""
     initial_point_rms_px: Optional[float] = None
     """Starting geometry on the same final points. Absent in older calibrations."""
+    line_check: Optional[dict] = None
+    """Where each line of the standard lands on the image integrated with this geometry (``check_lines``): measured
+    minus expected q. Computed when the calibration ran; not kept in the saved candidate (its record's metadata keeps
+    the selected one's)."""
+    tilt_effect: Optional[float] = None
+    """The largest |Δq/q| the fitted tilt makes on the image beyond the lowest matched ring, against the same detector
+    untilted (``tilt_effect``). Computed when the calibration ran, like ``line_check``."""
 
     @property
     def tilt_uncertainty_method(self) -> str:
@@ -153,6 +160,7 @@ class CalibrationCandidate:
     def clear_fit_statistics(self) -> None:
         """A manually adjusted centre or distance no longer describes the fitted geometry."""
         self.initial_point_rms_px = self.point_rms_px = self.untilted_point_rms_px = None
+        self.line_check = self.tilt_effect = None
         self.center_x_sigma_px = self.center_y_sigma_px = self.distance_sigma_mm = None
         self.rot1_sigma_deg = self.rot2_sigma_deg = None
         self.uncertainty_method = ""
@@ -161,6 +169,8 @@ class CalibrationCandidate:
         """Version 1 candidate fields. The enclosing record keeps newer diagnostics in metadata."""
         values = asdict(self)
         values.pop("initial_point_rms_px")
+        values.pop("line_check")
+        values.pop("tilt_effect")
         if not (self.tilt_refined or self.rot1_deg or self.rot2_deg or self.rot3_deg):
             for key in TILT_KEYS:
                 values.pop(key, None)

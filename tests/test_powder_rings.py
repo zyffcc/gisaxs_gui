@@ -122,9 +122,9 @@ def test_the_peaks_of_powder_rings_are_fitted_and_no_particle_numbers_given(tmp_
     assert text.startswith("# Powder rings (transmission) — powder_0001.tif") and "## Result summary" in text
     assert "## Peaks (radial I(q))" in text and "Ring orientation" not in text and "Without a model" not in text
     assert "no orientation is measured" in text
-    assert "| q (Å⁻¹) | d (Å) | FWHM (Å⁻¹) | SNR | size (nm) | caveat |" in text  # no in-/out-of-plane column
-    if lamellar:  # 1 : 2 : 3: the orders of one spacing, read as the numbers without a model read them
-        assert any("lamellar" in hint for hint in report["series_hints"])
+    assert "| q (Å⁻¹) | d (Å) | FWHM (Å⁻¹) | SNR | size (nm) | notes |" in text  # no in-/out-of-plane column
+    if lamellar:  # 1 : 2 : 3: the orders of one spacing, read as the numbers without a model read them (not a hint)
+        assert not any("lamellar" in hint for hint in report["series_hints"])
         found = report["powder"]["structure"]["record"]
         assert found["structure"] == "lamellae" and found["d1_A"] == pytest.approx(LAMELLAR_A, rel=0.005)
         assert decisions["ordered structure"].endswith("from 3 orders at 1:2:3 (a lamellar stack)")

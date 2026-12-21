@@ -151,6 +151,45 @@ def test_a_powder_run_offers_its_ring_widths_as_the_instrument_resolution(qt_app
         panel._dispose()
 
 
+def test_rings_wider_than_the_instrument_s_are_not_offered_as_its_resolution(qt_application) -> None:
+    """Silver behenate's rings are widened by its few stacked layers, a mesophase's by its domains: the button is
+    greyed out, with the reason in view. Rings whose shape the fit does not describe are left out; with none left,
+    the reason is said too. A report from before shape misfits were left out keeps all its widths."""
+    from PyQt5.QtWidgets import QLabel, QPushButton
+
+    from src.gimap.features.assistant.application.powder_procedure import (
+        NOT_RESOLUTION_AGBH, NOT_RESOLUTION_MESOPHASE, NOT_RESOLUTION_SHAPES, powder_resolution, resolution_refusal)
+    from src.gimap.features.assistant.presentation.guided_results import GuidedResultsPanel
+
+    powder = {"rings": 3, "fwhm_range": [0.012, 0.014], "fitted": 2,
+              "widths": [[1.51, 0.012, 1e-4], [1.75, 0.014, 1e-4]], "resolution_widths": [[1.51, 0.012, 1e-4]]}
+    report = {"ok": True, "procedure": "transmission", "frame": "/data/LaB6_0001.tif", "needs_attention": [],
+              "rings": [], "decisions": [], "transmission": None, "peak_search": {"status": "ok"},
+              "peaks": [{"q": 1.51, "d_A": 4.16, "fwhm": 0.012, "snr": 40.0, "flags": [], "caveat": ""}],
+              "powder": powder, "geometry": {"source": "setup.poni", "distance_mm": 200.0, "wavelength_A": 1.0,
+                                             "pixel_size_um": [172.0, 172.0]}}
+    assert resolution_refusal(report) == "" and powder_resolution(report).points == ((1.51, 0.012, 1e-4),)
+    old = {**report, "powder": {key: value for key, value in powder.items() if key != "resolution_widths"}}
+    assert len(powder_resolution(old).points) == 2
+    cases = ({**report, "frame": "/data/AgBe_0001.tif"}, NOT_RESOLUTION_AGBH), (
+        {**report, "powder": {**powder, "structure": {"record": {}, "template": "lamellae", "values": {}}}},
+        NOT_RESOLUTION_MESOPHASE), (
+        {**report, "powder": {**powder, "resolution_widths": []}}, NOT_RESOLUTION_SHAPES)
+    panel = GuidedResultsPanel(lambda: None)
+    try:
+        for refused, reason in cases:
+            assert resolution_refusal(refused) == reason and powder_resolution(refused) is None
+            panel.show_report(refused)
+            button = panel.findChild(QPushButton, "guidedUseResolution")
+            assert button is not None and not button.isEnabled()
+            assert panel.findChild(QLabel, "guidedResolutionRefused").text() == reason
+        panel.show_report(report)
+        assert panel.findChild(QPushButton, "guidedUseResolution").isEnabled()
+        assert panel.findChild(QLabel, "guidedResolutionRefused") is None
+    finally:
+        panel._dispose()
+
+
 def test_a_resolution_is_kept_between_sessions_with_the_date_it_was_given() -> None:
     resolution = InstrumentResolution.from_peaks("LaB6_0001.tif", DISTANCE_M, WAVELENGTH, (PIXEL, PIXEL),
                                                  [(1.0, 0.010, float("nan")), (2.0, 0.014, 2e-4)], sha256="ab12")

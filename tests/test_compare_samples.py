@@ -61,8 +61,9 @@ def test_samples_alone_show_their_curves_how_far_apart_and_what_that_rests_on(tm
 
     monkeypatch.setattr(page_module, "show_toast", lambda *args, **kw: None)
     wide = np.linspace(0.05, 6.0, 400)
-    paths = [_sample(tmp_path / "A" / "radial.dat", _sphere(3.0), observation={"background_subtracted": True}),
-             _sample(tmp_path / "B" / "radial.dat", _sphere(3.1), observation={}),
+    paths = [_sample(tmp_path / "A" / "radial.dat", _sphere(3.0), observation={"background_subtracted": True,
+                                                                                "alpha_i_deg": 0.15}),
+             _sample(tmp_path / "B" / "radial.dat", _sphere(3.1), observation={"alpha_i_deg": 0.4}),
              _sample(tmp_path / "C" / "big.dat", _sphere(5.0, wide), q=wide, observation={})]
     page = _shown_page()
     try:
@@ -86,6 +87,7 @@ def test_samples_alone_show_their_curves_how_far_apart_and_what_that_rests_on(tm
         assert f"Compared on q {low:.4g}–{high:.4g} Å⁻¹, where every curve has data." in summary
         assert "Only part of these curves lies in this range (big: 47 % of its points)" in summary  # (its wide range)
         assert "Background subtracted for A / radial but not for B / radial, big" in summary
+        assert "Measured at different incidence angles (A / radial 0.15°, B / radial 0.4°)" in summary
         assert "x % apart" in page.summary_label.toolTip() and "beam stop" in page.summary_label.toolTip()
         # Offset Curves: each curve 10 times above the one before; Copy Data keeps the measured values.
         drawn = [item.yData.copy() for item in page.end_plot._items[:3]]
@@ -104,6 +106,7 @@ def test_samples_alone_show_their_curves_how_far_apart_and_what_that_rests_on(tm
         assert readme.splitlines()[2] == "Samples: A / radial, B / radial, big."
         record = json.loads((folder / "compare_series.json").read_text(encoding="utf-8"))
         assert record["series"][0]["sample"] is True and record["series"][0]["background_subtracted"] is True
+        assert record["series"][0]["alpha_i_deg"] == 0.15 and "alpha_i_deg" not in record["series"][2]
     finally:
         _close(page)
 

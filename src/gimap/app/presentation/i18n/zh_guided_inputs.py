@@ -53,7 +53,9 @@ GUIDED_INPUTS_ZH = {
     " · No verified incidence angle": " · 入射角未经核实",
     " · Kept by request": " · 按要求保留参考值",
     " · Reference agrees with frame": " · 参考值与帧测量一致",
-    "Saved profile · {name} · Original file not reloaded": "已保存的仪器配置 · {name} · 本次未重读原标定文件",
+    "Saved profile · {name} · its stored values (no calibration file read)":
+        "已保存的仪器配置 · {name} · 用其保存的数值（未读取标定文件）",
+    "Saved profile · {name}": "已保存的仪器配置 · {name}",
     "Calibration · {name}": "标定 · {name}",
     " · Kept by request · Frame estimate {value}° differs by more than 3σ": " · 按要求保留输入值 · 与帧估计值 {value}° 相差超过 3σ",
     "Previous results expired": "上次结果已过期",

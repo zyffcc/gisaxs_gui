@@ -72,10 +72,12 @@ def _result(tmp_path: Path) -> CalibrationResult:
 
 
 def _former_payload(result: CalibrationResult) -> dict:
-    """Earlier candidate fields, before the ring-point refinement diagnostics."""
+    """Earlier candidate fields, before the ring-point refinement diagnostics (and without the line check and the
+    tilt's effect, which a candidate holds only in memory)."""
     payload = asdict(result)
     for candidate in (payload["selected_candidate"], *payload["candidates"]):
-        candidate.pop("initial_point_rms_px")
+        for key in ("initial_point_rms_px", "line_check", "tilt_effect"):
+            candidate.pop(key)
     payload["format"] = "gimap-geometry-calibration"
     payload["format_version"] = 1
     return payload

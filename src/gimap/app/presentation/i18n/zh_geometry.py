@@ -163,6 +163,8 @@ GEOMETRY_ZH = {
     "Taken as SAXS/WAXS in transmission: below the beam the frame scatters as strongly as above it (no sample "
     "shadows it) and no incidence angle is known.":
         "按透射 SAXS/WAXS 处理：光束下方的散射与上方一样强（没有样品遮挡），且没有已知的入射角。",
+    "A grazing-incidence frame: choose GISAXS or GIWAXS in the command bar, then enter αi.":
+        "若是掠入射的帧：在命令栏中选 GISAXS 或 GIWAXS，再输入 αi。",
     "No valid pixels.": "没有有效像素。",
     "Auto: GISAXS or GIWAXS from the angles the detector covers (a calibrant: transmission)":
         "自动：按探测器覆盖的散射角判断 GISAXS 或 GIWAXS（标样按透射）",

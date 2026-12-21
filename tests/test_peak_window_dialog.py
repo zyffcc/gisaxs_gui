@@ -155,6 +155,22 @@ def test_the_footprint_given_says_how_much_is_lit_before_the_fit(page) -> None:
     assert dialog.footprint_label.isHidden()
 
 
+def test_a_transmission_curve_greys_out_the_footprint_and_says_why(page) -> None:
+    from src.gimap.features.analyze.application.peak_window import WindowCurve
+    from src.gimap.features.analyze.presentation.peak_window_dialog import NO_FOOTPRINT_IN_TRANSMISSION
+
+    q = np.linspace(0.5, 1.5, 400)
+    intensity = 100.0 + 1e3 * np.exp(-0.5 * ((q - 1.0) / 0.01) ** 2)
+    dialog = page.peak_window_dialog()
+    own = dialog.beam_height_spin.toolTip()
+    dialog.load([WindowCurve("radial", "I(q)", q, intensity, np.sqrt(intensity), "powder.tif", 1.0, 200.0, 0.2)])
+    for spin in (dialog.beam_height_spin, dialog.sample_length_spin):
+        assert not spin.isEnabled() and spin.toolTip().startswith(NO_FOOTPRINT_IN_TRANSMISSION)
+    dialog.load([WindowCurve("radial", "I(q)", q, intensity, np.sqrt(intensity), "film.tif", 1.0, 200.0, 0.2,
+                             grazing=True)])
+    assert dialog.beam_height_spin.isEnabled() and dialog.beam_height_spin.toolTip() == own
+
+
 def test_a_cut_along_qy_has_no_halo_no_footprint_and_a_lateral_size(page) -> None:
     from src.gimap.features.analyze.application.peak_window import WindowCurve
     from tests.test_mesophase import _qy_cut
@@ -277,3 +293,22 @@ def test_find_peaks_on_a_tall_halo_asks_for_the_halo_and_then_leaves_its_top_to_
     dialog.halo_combo.setCurrentIndex(dialog.halo_combo.findData("gaussian"))
     dialog.find_peaks()
     assert dialog._feedback[0] == HALO_ONLY and not dialog._seeds
+
+
+def test_a_peak_added_where_there_is_none_shows_where_it_ended_without_digits_it_does_not_have(page) -> None:
+    """Its area goes to 0 and the fit's covariance with it: no ± of 13 digits, no width of a peak that is not there."""
+    from src.gimap.features.analyze.domain.peak_window import NOT_SIGNIFICANT
+
+    dialog = page.peak_window_dialog()
+    low, high = _ring_window(dialog)
+    dialog._set_window(low, high)
+    dialog._window_typed()
+    dialog.find_peaks()
+    dialog._clicked(low + 0.08 * (high - low), 0.0)  # on the flat background
+    _fit(page, dialog)
+    rows = [row for row in range(dialog.peak_table.rowCount())
+            if NOT_SIGNIFICANT in dialog.peak_table.item(row, 7).toolTip() + dialog.peak_table.item(row, 7).text()]
+    assert rows, [dialog.peak_table.item(row, 7).text() for row in range(dialog.peak_table.rowCount())]
+    q, d, fwhm = (dialog.peak_table.item(rows[0], column).text() for column in (1, 2, 3))
+    assert fwhm == "—" and "(" not in q and "(" not in d
+    assert len(q.replace("0.", "").replace(".", "").lstrip("0")) <= 4  # four significant digits

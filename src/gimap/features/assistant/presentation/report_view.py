@@ -18,6 +18,7 @@ from src.gimap.shared.orientation_notes import (
 )
 
 from ..application.calibration_report import calibration_rms
+from ..application.pipeline_layers import search_layers
 from ..application.pipeline_phases import pole_estimate
 from ..application.report_evidence import NOT_CHECKED, review_report
 from ..application import BILLING_SUBSCRIPTION, GOALS, RunOutcome
@@ -93,6 +94,9 @@ def _table(headers, rows) -> str:
     return f"<table cellspacing='0' cellpadding='4' border='1'><tr>{head}</tr>{body}</table>"
 
 
+LAYER_LINE = "Layer period: "
+
+
 def _peak_tables(results, t, compact=False) -> str:
     parts = []
     for curve, search in results.peak_searches.items():
@@ -108,7 +112,8 @@ def _peak_tables(results, t, compact=False) -> str:
             for index, peak in enumerate(search.peaks)
         ]
         warning = f"<p>{t(POOR_FIT)}</p>" if any("poor_fit" in peak.flags for peak in search.peaks) else ""
-        hints = "".join(f"<li>{_e(hint)}</li>" for hint in search.series)
+        hints = "".join(f"<li>{_e(LAYER_LINE + layer['text'])}</li>" for layer in search_layers(search))
+        hints += "".join(f"<li>{_e(hint)}</li>" for hint in search.series)
         cut = (f"<p>{search.candidates} candidate peaks found; the {search.max_peaks} most prominent were fitted, and "
                "the series hints use these only.</p>") if search.truncated else ""
         headers = ["#", "q (Å⁻¹)", "d (Å)", "FWHM (Å⁻¹)", "height", "area", "SNR", "flags"]

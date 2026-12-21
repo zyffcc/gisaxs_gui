@@ -574,6 +574,8 @@ class AnalyzePage(
         self._update_center_control()
         self._sync_sample_roll_widgets()
         self._show_incidence_state()  # the αi field's tooltip names a value set by hand
+        if analysis is not None:  # the reason a control of grazing incidence is greyed out, in the new language
+            self._sync_grazing_controls(analysis.kind in ("gisaxs", "giwaxs"))
         self.incidence_spin.updateGeometry()  # “αi from profile” is as wide as the new language writes it
         self._sync_fit_side()  # Send to Fitting's tooltip names the half chosen
         self._show_box_hint()  # where the q box lies
@@ -625,9 +627,11 @@ class AnalyzePage(
         """The halves menu of Send to Fitting, and its tooltip: what is sent — on a GIWAXS frame, also what Fitting
         fits it with and where its peaks are fitted instead."""
         side = self.view_model.fit_side
+        analysis = self.view_model.state.analysis
+        halves = analysis is None or analysis.kind == GISAXS  # a GIWAXS or transmission frame sends I(q): no halves
         for key, action in self.fit_side_actions.items():
             action.setChecked(key == side)
-        analysis = self.view_model.state.analysis
+            action.setEnabled(halves)
         if analysis is not None and analysis.reduction is not None and analysis.kind != GISAXS:
             self.fit_button.setToolTip(tr(FIT_TIP_GIWAXS))
             return

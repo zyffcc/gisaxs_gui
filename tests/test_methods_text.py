@@ -103,6 +103,40 @@ def test_no_file_name_folder_or_profile_name_is_written():
         assert secret not in text
 
 
+def test_a_calibrated_geometry_says_its_standard_and_one_sigma_but_no_file_name():
+    """The geometry in use was fitted to a calibrant's rings: the standard, the ring-point RMS and the 1σ of the
+    distance and the centre, and what σ_D/D adds to a d-spacing at most; not the calibration image's name. A profile
+    used at another distance or wavelength, or a manual geometry, says nothing of it."""
+    calibration = {"standard": "agbh", "standard_name": "Silver behenate (AgBH)", "status": "fitted", "rings": 5,
+                   "lines": [1, 2, 3, 4, 5], "point_rms_px": 0.144, "distance_mm": 284.5, "distance_sigma_mm": 0.07,
+                   "center_sigma_px": [0.11, 0.21], "tilt_sigma_deg": [0.15, 0.18], "wavelength_A": 1.0,
+                   "line_check": {"lines": 5, "mean_relative": 2.6e-4, "max_relative": 7.5e-4},
+                   "uncertainty_method": "ring jackknife", "date": "2026-12-21T10:00:00+00:00",
+                   "image": "AgBh_calib_0001.edf"}
+    record = copy.deepcopy(GIWAXS)
+    record["geometry"].update(beam_center_x_px=612.4, beam_center_y_px=88.25)
+    record["instrument_profile"]["geometry"] = {**record["geometry"], "rot3_rad": 0.0}  # the calibrated geometry
+    record["instrument_profile"]["geometry_calibration"] = calibration
+    text = methods_text(record)
+    assert ("The geometry was calibrated on silver behenate (AgBH) (5 rings; ring-point RMS 0.14 px): distance "
+            "284.500 ± 0.070 mm, beam centre ± 0.11 px horizontally and ± 0.21 px vertically (1σ, leaving out one ring "
+            "at a time); σ_D/D = 0.025 % is the most the distance adds to the relative error of a d-spacing. On the "
+            "calibration image integrated with this geometry, the 5 lines of the standard lie within 0.075 % of their "
+            "q (mean 0.026 %).") in text
+    assert "AgBh_calib" not in text and ".edf" not in text
+    for change in ({"distance_mm": 300.0}, {"wavelength_A": 1.54}, {"status": "manual"}):
+        other = copy.deepcopy(record)
+        other["instrument_profile"]["geometry_calibration"].update(change)
+        assert "geometry was calibrated" not in methods_text(other)
+    for change in ({"beam_center_x_px": 613.0}, {"rot1_rad": 0.002}):  # moved by hand after the calibration
+        other = copy.deepcopy(record)
+        other["geometry"].update(change)
+        assert "geometry was calibrated" not in methods_text(other)
+    record["instrument_profile"]["geometry_calibration"].update(standard_name="LaB6", distance_sigma_mm=1.23)
+    assert "calibrated on LaB6 (5 rings" in methods_text(record)  # a formula keeps its capitals
+    assert "distance 284.5 ± 1.2 mm" in methods_text(record)  # the digits of the 1σ
+
+
 def test_corrections_left_off_and_q_z_in_vacuum_are_said():
     record = copy.deepcopy(GIWAXS)
     record["intensity_corrections"] = None

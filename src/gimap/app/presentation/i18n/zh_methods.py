@@ -29,6 +29,16 @@ METHODS_ZH = {
     "The incidence angle was recorded as 0°, so q_z, the exit angles and the Yoneda band are not to be used.":
         "记录的入射角为 0°，因此 q_z、出射角和 Yoneda 带不可使用。",
     "The detector tilt of {tilt}° was included in the conversion to q.": "换算 q 时计入了 {tilt}° 的探测器倾斜。",
+    "The geometry was calibrated on {standard} ({rings} rings; ring-point RMS {rms} px): distance {distance} ± "
+    "{sigma} mm, beam centre ± {sigma_x} px horizontally and ± {sigma_y} px vertically (1σ, {method}); σ_D/D = "
+    "{relative} % is the most the distance adds to the relative error of a d-spacing.":
+        "几何由 {standard} 标定（{rings} 个环；环上点的 RMS 为 {rms} px）：距离 {distance} ± {sigma} mm，光束中心水平方向"
+        " ± {sigma_x} px、竖直方向 ± {sigma_y} px（1σ，{method}）；σ_D/D = {relative} %，是距离对 d 间距相对误差的最大贡献。",
+    "The geometry was calibrated on {standard} ({rings} rings).": "几何由 {standard} 标定（{rings} 个环）。",
+    "On the calibration image integrated with this geometry, the {lines} lines of the standard lie within {largest} % "
+    "of their q (mean {mean} %).": "用这个几何积分标定图像，标准样的 {lines} 条谱线与其 q 的偏差在 {largest} % 以内（平均 {mean} %）。",
+    "leaving out one ring at a time": "每次去掉一个环",
+    "leaving out one ring at a time, and least squares": "每次去掉一个环，以及最小二乘",
     "A sample roll of {roll}° about the beam was included in the conversion to q.":
         "换算 q 时计入了样品绕光束 {roll}° 的滚转。",
     "{frames} frames were summed (total exposure {seconds} s).": "{frames} 帧求和（总曝光 {seconds} s）。",

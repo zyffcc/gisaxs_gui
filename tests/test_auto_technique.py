@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 from src.gimap.features.analyze.application import AnalysisRequest, AnalyzeFrame
-from src.gimap.features.analyze.application.technique import BY_SYMMETRY, TechniqueGuess
+from src.gimap.features.analyze.application.technique import BY_NAME, BY_SYMMETRY, GRAZING_INSTEAD, TechniqueGuess
 from src.gimap.features.analyze.domain.ring_frame import below_beam_ratio
 from src.gimap.features.analyze.infrastructure.adapters import DetectorIoFrameSource
 from src.gimap.shared.geometry import DetectorGeometry, best_profile
@@ -83,21 +83,36 @@ def test_choosing_saxs_for_a_frame_that_shows_nothing_below_the_beam_is_no_misma
     Image.fromarray(data.astype(np.int32)).save(path)
     (tmp_path / "edge.poni").write_text(format_poni(_geometry(cx, cy), shape=SHAPE), encoding="utf-8")
 
-    class Store:
-        def load_all(self):
-            return []
-
-        def find(self, _name):
-            return None
-
-        def save(self, _profile):
-            pass
-
-        def match(self, *, detector_name, shape):
-            return best_profile([], detector_name=detector_name, shape=shape)
-
-    analyze = AnalyzeFrame(DetectorIoFrameSource(), Store())
+    analyze = AnalyzeFrame(DetectorIoFrameSource(), _Store())
     automatic = analyze(AnalysisRequest(path))
     assert automatic.kind == "gisaxs"
     chosen = analyze(AnalysisRequest(path, mode="transmission"))
     assert chosen.kind == "transmission" and chosen.detected_kind is None
+
+
+class _Store:
+    def load_all(self):
+        return []
+
+    def find(self, _name):
+        return None
+
+    def save(self, _profile):
+        pass
+
+    def match(self, *, detector_name, shape):
+        return best_profile([], detector_name=detector_name, shape=shape)
+
+
+def test_a_frame_taken_as_transmission_by_its_scattering_says_how_to_go_back(tmp_path):
+    """The αi field is greyed out in transmission: after Auto's guess from the scattering, the status says to choose
+    GISAXS or GIWAXS for a grazing-incidence frame. A file named after a calibrant does not need saying."""
+    cx, cy = 180.3, 200.7
+    analyze = AnalyzeFrame(DetectorIoFrameSource(), _Store())
+    for name, notes in (("sample_0001.tif", [BY_SYMMETRY, GRAZING_INSTEAD]), ("agbh_0001.tif", [BY_NAME])):
+        path = tmp_path / name
+        Image.fromarray(_transmission(cx, cy).astype(np.int32)).save(path)
+        (tmp_path / (path.stem + ".poni")).write_text(format_poni(_geometry(cx, cy), shape=SHAPE), encoding="utf-8")
+        analysis = analyze(AnalysisRequest(path))
+        assert analysis.kind == "transmission"
+        assert [message for message in analysis.messages if message in (BY_NAME, BY_SYMMETRY, GRAZING_INSTEAD)] == notes

@@ -42,7 +42,7 @@ def test_uncomputed_size_is_shown_as_not_checked_beside_the_real_peak_table(requ
         assert page.rfind("color:#888888", 0, size) > page.rfind("</div>", 0, size)  # the size claim is grey
         assert "Four peaks." in page and page.rfind("color:#888888", 0, page.index("Four peaks.")) < page.rfind(
             "</div>", 0, page.index("Four peaks."))  # the backed peak finding is not
-        assert "lamellar (1:2:3)" in page and "1:2:3:4" not in page
+        assert "Layer period: D = " in page and "from orders 1–3 at q = " in page and "lamellar" not in page
         assert ("峰形拟合欠佳" if language == "中文" else "peak shape fits poorly") in page
     assert text not in AssistantPanel._tooltip(outcome.steps[-1])
 

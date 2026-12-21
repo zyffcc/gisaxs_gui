@@ -1063,7 +1063,8 @@ Analyze's record (`geometry_resolution.calibration_origin`) and the automatic an
 calibration…**, a geometry you entered or calibrated); or `automatic_search` (the `.poni` beside the frame,
 or a calibration the automatic analysis found). Above the image, Results names the calibration the same
 way (*Opened with frames · …*, *Chosen · …*, *Found automatically · …*; a `.poni` beside the frame reads
-*Beside frame · …*). Only a calibration of the automatic search is reported as found by the search;
+*Beside frame · …*; a saved profile picked for the frame's detector reads *Saved profile · …* with *Picked from the
+saved profiles by detector: check it is this experiment's*). Only a calibration of the automatic search is reported as found by the search;
 a calibration opened with the frames is used without a search.
 
 **Load .poni…** reads a pyFAI `.poni` you choose. If the file states another frame size, or a pixel size
@@ -1345,8 +1346,11 @@ Start page (*Calibrate the detector*).
    calculation runs in the background; **Cancel** stops it after the current step.
 7. Check the result. **Run** shows the number of matched rings, the confidence and the first warning.
    **Selected solution** shows the beam centre, the distance, **Detector tilt** (rot1 and rot2, for
-   example *0.372°, 0.433°*, or *not refined*; the tooltip gives the 1σ), the matched rings,
-   **Ring-point RMS**, the confidence and the warnings (marked ⚠; the tooltip says why each matters).
+   example *0.372°, 0.433° · Δq/q ≤ 0.15 %*, or *not refined*; the tooltip gives the 1σ, and Δq/q is the most the
+   tilt changes q on this image), the matched rings, **Ring-point RMS**, the confidence and the warnings (marked ⚠;
+   the tooltip says why each matters). **Matched rings** also gives how far the standard's lines lie from their q on
+   the image integrated with this geometry, as the largest |Δq/q| (*5 · |Δq/q| ≤ 0.077 %*); its tooltip lists every
+   line. One line far off points to a misidentified ring; all of them off together, to a wrong energy or standard.
    The tooltip of **Ring-point RMS** also gives the RMS on the same points before refinement and, for a
    fitted tilt, the RMS with centre and distance refitted at zero tilt. Without a point fit,
    **Ring-radius RMS** is shown. A line under these values gives the 1σ of the beam centre and the distance and how
@@ -1408,7 +1412,9 @@ Analyze and select this file with **Geometry ▸ Load .poni…**. For a transmis
 the mode is **SAXS** and look at I(q) and I(χ) in **Curves**; I(χ) names its q interval.
 
 **Export Calibration…** writes the result as a `.json` file, or as a pyFAI `.poni` (choose *pyFAI geometry
-(*.poni)* in the file dialog; the tilt is written as Rot1, Rot2, Rot3). It proposes
+(*.poni)* in the file dialog; the tilt is written as Rot1, Rot2, Rot3). The `.poni` distance is pyFAI's, to the
+point of normal incidence: D cos rot1 cos rot2, a little shorter than the distance D along the direct beam that
+GIMaP shows; a comment line in the file gives D. It proposes
 `<image name>.gimap-calibration.json` next to the calibration image; choose another folder when the
 data folder should stay untouched. The record names the frame used, or that frames were summed. The
 note shown afterwards opens the folder. **Import Calibration…** reads such a file back and selects its standard;
@@ -1560,7 +1566,10 @@ tell and Auto takes GISAXS: choose **SAXS** for a transmission frame of that kin
 wrong). When you select **SAXS**, or Auto takes the frame for SAXS, **Run Automatic Analysis** runs the SAXS
 procedure (section 5.5): it asks for no αi and never switches to a grazing-incidence procedure. Save the curves and
 analysis record with **Export Curves**. If the frame is a grazing-incidence one after all, choose GISAXS or GIWAXS and
-check αi.
+check αi. On a SAXS frame the controls of grazing incidence are greyed out, each tooltip saying why: the αi field,
+**Keep entered αi**, the sample roll ψ, **Refraction in the film, αc** with **From composition…**, the footprint of
+**Fit Peaks in a Window** and the halves of **Send to Fitting** (which sends I(q), as for GIWAXS). If Auto took a
+grazing-incidence frame as SAXS, choose **GISAXS** or **GIWAXS** in the command bar, then enter αi.
 
 The αi field shows the profile's αi until you type a value; a typed value is shown in orange and
 kept until you right-click it ▸ **Back to Profile αi** (section 4.1).
@@ -2380,7 +2389,8 @@ broadens every peak too (a 10 mm footprint 300 mm from the detector broadens a p
 crystallites do): give **Beam height** (FWHM at the sample) and/or **Sample length** along the beam, and each peak is
 fitted convolved with that footprint at the frame's αi, so that its FWHM and L are the crystallites' own. The line
 below the boxes says how many millimetres are lit (a beam height typed in µm instead of mm shows there); delete a
-value to leave it out (*not given*, as **Instrument FWHM** shows *not known*). When L
+value to leave it out (*not given*, as **Instrument FWHM** shows *not known*). On a curve of a transmission frame
+the two boxes are greyed out: the beam crosses the sample and lights no length of it. When L
 moves by more than 5 % for the footprint 10 % shorter and longer, both are shown beside it, as in
 "≥ 30.0 ± 0.1 (27–34)": quote the range, not only the ±. The note says when the footprint hides the peak's width
 (then L is only a lower bound) and when the peaks are narrower than the footprint allows (it is then not removed:
@@ -2600,9 +2610,14 @@ powder in transmission has no surface normal:
   the instrument's resolution. **Use as Instrument Resolution** under the peak table gives them to Fit Peaks in a
   Window (Analyze menu), which then fills **Instrument FWHM** from them, interpolated at its window, on frames
   with the same distance, wavelength and pixel size, and removes it from the sample's widths and sizes. Use a
-  calibrant of large crystallites (LaB₆, Si, CeO₂): the rings of silver behenate are wider than the instrument's;
+  calibrant of large crystallites (LaB₆, Si, CeO₂). The button is greyed out, with the reason under it, for silver
+  behenate (named in the file name) and for an ordered mesophase, whose rings are wider than the instrument's, and
+  when every ring is a *shape misfit*;
 - **Ordered structure**: when the rings stand at the ratios of lamellae, hexagonally packed cylinders or cubic
-  spheres, the spacing from all of them, as in section 5.4 (*d = 5.661 ± 0.004 nm from 3 orders at 1:2:3 (a lamellar stack)*);
+  spheres, the spacing from all of them, as in section 5.4 (*d = 5.661 ± 0.004 nm from 3 orders at 1:2:3 (a lamellar stack)*).
+  Weak orders count. Weaker rings that are not its reflections (a second phase) are listed after it. The row
+  **Characteristic length 2π/q*** of the numbers without a model then gives this spacing for the frame, marked
+  *from the fitted ring peaks of Run Automatic Analysis*, so the frame has one spacing;
 - **Phases**: the rings indexed to the phases given in **Phases** (section 5.9).
 
 The size L of each peak is a Scherrer lower bound. A ring narrower than three bins and far above the background,
@@ -2707,13 +2722,14 @@ the line runs the analysis again on the frame with twice the cap (at most 60), w
 line's `--max-peaks N` does the same. The saved report gives q, d and the FWHM of each peak with their ±; its size column has the Scherrer
 size only for the rings analysed (the peaks with the largest areas, without spikes, halos, weak peaks, failed fits or peaks at the edge; a poor fit can be one) and *—* for the others, as a note under
 the table says (**Fit Peaks in a Window** gives L for any peak). When a fit's reduced χ² is
-above 1, its ± are multiplied by √χ²_r. A peak whose fit has χ²_r above 10 is marked *poor fit* in the caveat
-column: its shape is not one Gaussian on a line, so read its width and size with care. Neighbouring peaks whose fit
+above 1, its ± are multiplied by √χ²_r. A peak with tails that a Gaussian misses (χ²_r above 10) is fitted again
+as a pseudo-Voigt, which is kept when it fits clearly better; Fit details names the shape. A peak that still has χ²_r
+above 10 is marked *shape misfit* in the trust column and in the report's notes column: it is asymmetric or has an
+unresolved shoulder, so its position and width are approximate. Neighbouring peaks whose fit
 windows overlap are fitted together, their Gaussians on one line background; a note under the table names them
-([Physics and Methods 7.4](Physics_Manual.md#74-peak-profile-fit-and-its-uncertainties)). A *lamellar* hint
-starts from a peak below 0.5 Å⁻¹, requires consecutive orders and lists only those matched. For example, *lamellar (1:2:3)* means that three
-orders matched. A peak near five times the first q without the third and fourth order is not listed. When a
-**Layer period** is reported, the lamellar hints are left out of the report.
+([Physics and Methods 7.4](Physics_Manual.md#74-peak-profile-fit-and-its-uncertainties)). Orders 1 : 2 : 3 … of
+one spacing are judged only by the **Layer period** rule above, with their errors; peak ratios are checked only for a
+*hexagonal* series (1 : √3 : 2 …, a mesophase), from a peak below 0.5 Å⁻¹, listing the ratios matched.
 Peak ratios alone cannot establish the phase. A peak within 1.5 widths of the end of the data (*at the end of the data: check*) is not used for the
 rings, the sizes or the series hints, because its shape may be cut off.
 
@@ -3772,8 +3788,10 @@ left out; the intensity corrections applied and, for GIWAXS, those left off with
 relative intensities (a factor from a change of 100 % on); whether q_z is the one inside the film (with αc and where it
 came from) or the one in vacuum at an αi near the film's critical angle; the bins and q range of I(q), the sectors, or the GISAXS cuts; the normalisation and the unit; what
 the uncertainties are; and the release of GIMaP with its address. An unknown incidence angle is said as such. Only
-what the record holds is written: no file names, folders or instrument-profile names. Add what it cannot know, such
-as the beamline, the calibrant and the sample. The button copies the paragraph in the program's language; its arrow
+what the record holds is written: no file names, folders or instrument-profile names. A geometry calibrated in GIMaP
+is said with its standard, its 1σ and how far the standard's lines lie from their q, unless its beam centre or tilt
+was changed afterwards. Add what it cannot know, such as the beamline, the sample, and the calibrant when the
+geometry came from elsewhere. The button copies the paragraph in the program's language; its arrow
 offers **Copy in English** and **Copy in Chinese**. **Show** on the message that confirms the copy opens the paragraph
 in a window, to read before pasting it; its **Save As…** writes it as a text file (as for every **Copy Methods Text**
 of a fit or a panel, whose paragraphs are not written by any export). **Export Curves** writes it as `<stem>_methods.txt`, the
@@ -5443,8 +5461,9 @@ own.*
   One sample alone waits for another sample or a series.
 - The summary gives the q range compared (where every curve has data). It also says when less than half of a curve's
   points lie in that range (the percentage then describes only that part), when Analyze's curves say that a
-  background was subtracted from some samples only, and when they give different intensity units (with **Compare the
-  shape only** off, their levels cannot be compared).
+  background was subtracted from some samples only, when they give different intensity units (with **Compare the
+  shape only** off, their levels cannot be compared), and when GISAXS curves were measured at different incidence
+  angles (the depth probed and the reflected beams change with αi).
 - A noisy tail or the edge of the beam stop raises *x % apart*: narrow the q range to the part that matters.
 - **Offset Curves** (above the curves) draws each curve 10 times above the one before (on a linear axis: one step);
   the legend gives the factor or the shift. Copied and saved data keep the measured values.
@@ -6520,7 +6539,7 @@ experiment (chapter 13).
 
 `tools/gimap_agent.py` runs the same standard procedure without the window, for scripts and other
 agents: `python tools/gimap_agent.py auto <frames> --notes "…" --out <folder>` writes a `report.md` per
-frame with every decision and what needs your answer. A series is analysed in its final state: the last
+frame with every decision and what needs your answer (*Needs attention*, which says *None* when nothing does). A series is analysed in its final state: the last
 fifth of its frames summed, at most 10 (below ten frames the last frame alone); `--frame N` and `--sum K`
 choose other frames; `--max-peaks N` fits more than the 12 most prominent candidate peaks. The module files of
 one detector are analysed once, however many of them are given, in a folder named by the scan (a missing part is

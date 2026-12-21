@@ -29,7 +29,9 @@ def geometry_estimates(geometry, calibration):
     def shown(value, original, sigma, *, pixel=False):
         if sigma is not None and value is not None and original is not None and math.isclose(value, original, rel_tol=1e-12):
             return format_number(value, sigma)
-        return f"{value:.2f}" if pixel and value is not None else format_number(value)
+        if value is None:
+            return format_number(value)
+        return f"{value:.2f}" if pixel else f"{value:.1f}"  # px to 0.01, mm to 0.1 (not three digits: 1.58e+03)
 
     distance = shown(geometry.get("distance_mm"), record.get("distance_mm"), errors.get("distance_mm"))
     centre = geometry.get("beam_center_px") or (None, None)

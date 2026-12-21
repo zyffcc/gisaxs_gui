@@ -179,6 +179,14 @@ def test_every_number_of_the_window_is_the_centre_of_the_saved_profile(window, y
     dialog = window.dialog
     candidate = dialog.result.selected_candidate
     fitted = (candidate.center_x_px, candidate.center_y_px, candidate.distance_mm)
+    # The rings' radii are measured within a radial bin: a good fit has a small residual, not exactly 0 (whole bins).
+    assert 0.0 < candidate.rms_residual_px < 1.0
+    assert all(ring.residual_px != 0.0 for ring in candidate.matched_rings)
+    # Starts the point fit takes to one geometry are one row of Candidate solutions, not several identical ones.
+    from src.gimap.features.calibration.domain.candidate_ranker import same_solution
+
+    others = dialog.result.candidates
+    assert not any(same_solution(a, b) for i, a in enumerate(others) for b in others[i + 1:])
     # until it is applied, Analyze does not use the result: Close says so
     assert dialog.close_button.text() == "Close Without Applying"
     profile = _apply(dialog)

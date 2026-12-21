@@ -19,7 +19,10 @@ from ...domain.giwaxs import box_angles
 from ...domain.intensity import SYNCHROTRON_POLARIZATION, assumed_polarization
 from ..texts import message_text
 from ..views.analyze_page_view import FILE_FILTER
+from src.gimap.app.presentation.components.disabled_reason import explain_disabled
+
 from .background_scale import BackgroundScaleMixin
+from .incidence import NOT_IN_TRANSMISSION
 from .correction_spread import CorrectionSpreadMixin
 from .normalisation import NormalisationMixin
 from .reduction_errors import ReductionErrorsMixin
@@ -430,9 +433,25 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         self.mirror_fill_check.setVisible(grazing_wide)  # a GIWAXS correction: not offered for GISAXS
         self.background_transmission_row.setVisible(kind == "transmission")  # T_B: SAXS in transmission only
         self.intensity_section.setVisible(grazing_wide)  # GIWAXS corrections: not offered for GISAXS
+        self._sync_grazing_controls(kind in ("gisaxs", "giwaxs"))
         self._show_flat_field()  # (GISAXS and GIWAXS) what it did to the frame now shown
         self._sync_reduction_errors()
         self._show_normalisation()  # what the header offers, and by what the frame was multiplied
+
+
+    def _sync_grazing_controls(self, grazing: bool) -> None:
+        """In transmission there is no incidence angle and no film surface: αi, Keep entered αi, ψ and the film's αc
+        are greyed out, with the reason in their tooltips (not hidden: Auto decides the technique frame by frame, and
+        controls that come and go confuse more). Measure from Frame follows its own rule (``sample_roll``); the αi
+        field's tooltip is rebuilt by ``_show_incidence_state``."""
+        self.incidence_spin.setEnabled(grazing)
+        self._show_incidence_state()
+        widgets = [getattr(self, name, None) for name in (
+            "incidence_lock_check", "sample_roll_spin", "refraction_check", "critical_angle_composition_button")]
+        for widget in filter(None, widgets):
+            explain_disabled(widget, None if grazing else NOT_IN_TRANSMISSION)
+        if getattr(self, "critical_angle_spin", None) is not None:
+            self.critical_angle_spin.setEnabled(grazing and self.refraction_check.isChecked())
 
 
 __all__ = ["OptionsMixin"]

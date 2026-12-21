@@ -3,7 +3,8 @@
 The background under the peaks is a SNIP baseline; each candidate is then
 fitted with a Gaussian on a local linear background, weighted by the bins' own
 errors (Poisson for photon counts as measured, else the scatter of each bin's
-pixels).  At most ``max_peaks`` candidates (``MAX_PEAKS``), the most prominent, are
+pixels); a single peak whose tails the Gaussian misses is refitted as a
+pseudo-Voigt.  At most ``max_peaks`` candidates (``MAX_PEAKS``), the most prominent, are
 fitted; the search records how many qualified (``PeakSearch.candidates``), so a
 report can say when the list was cut.  A peak must rise ``min_snr`` standard errors *and* ``min_relative_height``
 above the background (many pixels per bin make tiny ripples statistically
@@ -43,20 +44,23 @@ def _area_error(height: float, fwhm: float, covariance, first: int, scale: float
     return float(GAUSS_AREA * math.sqrt(max(variance, 0.0)) * scale)
 
 SERIES = {
-    "lamellar": (("1", 1.0), ("2", 2.0), ("3", 3.0), ("4", 4.0)),
     "hexagonal": (("1", 1.0), ("√3", math.sqrt(3.0)), ("2", 2.0), ("√7", math.sqrt(7.0)), ("3", 3.0)),
 }
+"""Ratio series hinted at from a low-q peak. The orders 1 : 2 : 3 … of one spacing are not among them: they are the
+layer period (``shared/layer_orders``), found from a spacing fitted to all orders with their errors, which a check of
+ratios within 2 % of the lowest peak would contradict."""
 SERIES_TOLERANCE = 0.02
 SERIES_BELOW = 0.5
 """Series hints start only from a peak below this q (Å⁻¹; d above 12.6 Å): a lamellar stack or a mesophase. The orders
 of an atomic lattice (h00 of a perovskite at 1:2:3) are its reflections, which the phases index."""
-CONSECUTIVE_SERIES = frozenset({"lamellar"})
-"""Series whose orders must be found one after the other: a peak at five times the first with the third and
-fourth order missing (ratios 1 : 1.99 : 4.92) is no lamellar series."""
 POOR_FIT_CHI2 = 10.0
-"""A peak fit with a reduced χ² above this is flagged ``poor_fit``: the points lie much further from the Gaussian
-on a line than their σ (another shape, a shoulder, a sloping halo). Its errors are scaled by √χ²_r, as for every
-fit with χ²_r above 1 (``_fit_peak``), but the shape they belong to does not describe the points."""
+"""A peak fit with a reduced χ² above this is flagged ``poor_fit``: the points lie much further from the fitted shape
+than their σ (an asymmetric peak, a shoulder, a sloping halo). Its errors are scaled by √χ²_r, as for every fit with
+χ²_r above 1 (``_fit_peak``), but the shape they belong to does not describe the points."""
+PSEUDO_VOIGT_GAIN = 0.5
+"""A single peak a Gaussian leaves above ``POOR_FIT_CHI2`` is refitted as a pseudo-Voigt, which is kept when its χ²_red
+is at most this share of the Gaussian's: the tails of a peak broadened by small or strained crystallites, which a
+Gaussian widens to take in (its FWHM then exceeds the half-maximum width)."""
 BROAD_RELATIVE_WIDTH = 0.15
 """A peak wider than this fraction of its q is a halo (amorphous or liquid-like order)."""
 SPIKE_HEIGHT_OVER_BACKGROUND = 5.0
@@ -105,6 +109,11 @@ class Peak:
     stays the peak's own."""
     area_err: float = math.nan
     """σ of ``area``, from the fit's covariance of height and FWHM (scaled like the other errors)."""
+    eta: Optional[float] = None
+    """The Lorentzian share η of a pseudo-Voigt (``_refit_pseudo_voigt``); ``None``: the peak is a Gaussian."""
+    eta_err: float = math.nan
+    gaussian_chi2: Optional[float] = None
+    """χ²_red the Gaussian left, for a peak refitted as a pseudo-Voigt."""
 
 
 GROUP_MAX = 4
@@ -213,6 +222,56 @@ def _fit_peak(data: Profile, index: int, width_points: float, baseline: np.ndarr
     errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None)) * scale
     errors = np.append(errors, _area_error(height, fwhm, covariance, 0, scale))  # [5]: σ of the area
     return height, center, fwhm, b0, errors, chi2, b1, (float(x[0]), float(x[-1]))
+
+
+def _pseudo_voigt_line(x, height, center, fwhm, eta, b0, b1):
+    u = (x - center) / fwhm
+    shape = eta / (1.0 + 4.0 * u * u) + (1.0 - eta) * np.exp(-4.0 * math.log(2.0) * u * u)
+    return height * shape + b0 + b1 * (x - center)
+
+
+def pseudo_voigt_area(height: float, fwhm: float, eta: float) -> float:
+    """Area of η L + (1 − η) G of one height and FWHM: h w (η π/2 + (1 − η) √(π / (4 ln 2)))."""
+    return height * fwhm * (eta * 0.5 * math.pi + (1.0 - eta) * GAUSS_AREA)
+
+
+def _refit_pseudo_voigt(data: Profile, peak: Peak, step: float) -> Peak:
+    """``peak`` refitted as η L + (1 − η) G of one FWHM on its line, over its window, when that describes the points
+    clearly better (``PSEUDO_VOIGT_GAIN``); else ``peak`` as it was."""
+    from scipy.optimize import curve_fit
+
+    low, high = peak.window
+    inside = (data.x >= low) & (data.x <= high) & np.isfinite(data.y) & np.isfinite(data.sigma) & (data.sigma > 0)
+    x, y, sigma = data.x[inside], data.y[inside], data.sigma[inside]
+    if x.size < 9:
+        return peak
+    lower = [0.0, low, 0.5 * step, 0.0, -np.inf, -np.inf]
+    upper = [np.inf, high, high - low, 1.0, np.inf, np.inf]
+    start = np.clip([peak.height, peak.q, peak.fwhm, 0.5, peak.background, peak.slope], np.add(lower, 1e-12),
+                    np.subtract(upper, 1e-12))
+    try:
+        params, covariance = curve_fit(_pseudo_voigt_line, x, y, p0=start, sigma=sigma, absolute_sigma=True,
+                                       bounds=(lower, upper), maxfev=10000)
+    except (RuntimeError, ValueError):
+        return peak
+    if not np.all(np.isfinite(params)) or not np.all(np.isfinite(covariance)):
+        return peak
+    height, center, fwhm, eta, b0, b1 = (float(value) for value in params)
+    chi2 = float((((y - _pseudo_voigt_line(x, *params)) / sigma) ** 2).sum() / max(1, x.size - 6))
+    edge = 1e-6 * (high - low)
+    if (height <= 0 or not low + edge < center < high - edge or fwhm >= 0.999 * (high - low)
+            or fwhm <= 1.01 * lower[2] or not chi2 <= PSEUDO_VOIGT_GAIN * peak.reduced_chi2):  # (at a width bound)
+        return peak
+    scale = max(1.0, math.sqrt(chi2))
+    errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None)) * scale
+    shape = eta * 0.5 * math.pi + (1.0 - eta) * GAUSS_AREA
+    gradient = np.array([fwhm * shape, height * shape, height * fwhm * (0.5 * math.pi - GAUSS_AREA)])
+    area_err = float(math.sqrt(max(gradient @ covariance[np.ix_((0, 2, 3), (0, 2, 3))] @ gradient, 0.0)) * scale)
+    return replace(peak, q=center, q_err=float(errors[1]), d=2.0 * math.pi / center,
+                   d_err=float(2.0 * math.pi * errors[1] / center ** 2), fwhm=fwhm, fwhm_err=float(errors[2]),
+                   height=height, area=pseudo_voigt_area(height, fwhm, eta), area_err=area_err, background=b0,
+                   slope=b1, snr=float(height / errors[0]) if errors[0] > 0 else peak.snr, reduced_chi2=chi2,
+                   eta=eta, eta_err=float(errors[3]), gaussian_chi2=peak.reduced_chi2)
 
 
 def _apart_from_groups(peak: "Peak", data: Profile, residual: np.ndarray, step: float) -> bool:
@@ -456,7 +515,7 @@ def _series_hints(qs: list[float]) -> tuple[str, ...]:
     hints: list[str] = []
     for base in [q for q in qs[:3] if q < SERIES_BELOW]:
         for name, ratios in SERIES.items():
-            orders, own = [base], name in CONSECUTIVE_SERIES
+            orders, own = [base], False
             matched = [ratios[0][0]]
             for label, ratio in ratios[1:]:
                 target = base * ratio
@@ -465,8 +524,6 @@ def _series_hints(qs: list[float]) -> tuple[str, ...]:
                     matched.append(label)
                     orders.append(min(match, key=lambda q: abs(q - target)))
                     own = own or abs(ratio - round(ratio)) > 1e-6  # √3 or √7: what tells it from 1:2:3
-                elif name in CONSECUTIVE_SERIES:
-                    break
             if len(orders) >= 3 and own:
                 listed = ", ".join(f"{q:.4g}" for q in orders)
                 hints.append(
@@ -554,6 +611,10 @@ def find_peaks(
         ))
     peaks.sort(key=lambda peak: peak.q)
     peaks = _fit_neighbours_together(data, peaks, residual, step, min_snr, min_relative_height)
+    peaks = [_refit_pseudo_voigt(data, peak, step)
+             if (peak.window and not peak.joint_with and peak.reduced_chi2 is not None
+                 and peak.reduced_chi2 > POOR_FIT_CHI2 and 3.0 * step <= peak.fwhm <= BROAD_RELATIVE_WIDTH * peak.q)
+             else peak for peak in peaks]
     finished: list[Peak] = []
     for peak in peaks:
         flags = list(peak.flags)

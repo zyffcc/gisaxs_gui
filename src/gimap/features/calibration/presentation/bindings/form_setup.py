@@ -278,7 +278,11 @@ class FormSetupMixin:
         fields = self.manual_x, self.manual_y, self.manual_distance
         self._geometry_edits = (*fields, self.rot3_spin)
         replace_placeholder_on_click(*self._geometry_edits)
-        for widget in self._geometry_edits:
+        # Return confirms a typed value in every field; it never starts a run (Auto Calibration is pressed).
+        self._confirm_edits = (*self._geometry_edits, self.energy_spin, self.wavelength_spin,
+                               self.estimated_distance_spin, self.pixel_x_spin, self.pixel_y_spin,
+                               self.custom_min_spin, self.custom_max_spin)
+        for widget in self._confirm_edits:
             widget.installEventFilter(self)
         for widget in fields:
             widget.valueChanged.connect(self._manual_entry_changed)
@@ -355,7 +359,7 @@ class FormSetupMixin:
 
     def eventFilter(self, watched, event) -> bool:
         if (event.type() == QEvent.KeyPress and event.key() in (Qt.Key_Return, Qt.Key_Enter)
-                and watched in getattr(self, "_geometry_edits", ())):
+                and watched in getattr(self, "_confirm_edits", ())):
             # Confirm the typed value without passing Return on to the dialog's default action.
             watched.interpretText()
             watched.selectAll()

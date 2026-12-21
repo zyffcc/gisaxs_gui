@@ -72,7 +72,9 @@ FLAG_WORDS = {
     "at_edge": AT_EDGE,
     "resolution_limited": "narrower than 3 bins (its width is set by the binning)",
     "overlap": "overlaps a neighbouring peak",
-    "poor_fit": "poor fit (χ²_r above 10): not one Gaussian on a line; its ± are scaled by √χ²_r",
+    "poor_fit": ("shape misfit (χ²_r above 10): an asymmetric peak or an unresolved shoulder, which neither a Gaussian "
+                 "nor a pseudo-Voigt on a line describes; its position and width are approximate, its ± scaled by "
+                 "√χ²_r"),
 }
 """A flag without a caveat in the words of the peak table (report.json keeps the flags themselves)."""
 FITTED_WITH = ("fitted together with its neighbour at q = {q} Å⁻¹: their fit windows overlap, so the Gaussians share "
@@ -112,6 +114,12 @@ def _fixed(value, decimals):
     return "—" if value is None else f"{value:.{decimals}f}"
 
 
+def _wavelength(geometry: dict) -> str:
+    """λ (Å) to five significant digits, as the Methods text gives it (1.0332, not 1.03)."""
+    value = geometry.get("wavelength_A")
+    return f"{float(value):.5g}" if isinstance(value, (int, float)) and math.isfinite(value) else "—"
+
+
 def _geometry_lines(report: dict) -> list[str]:
     geometry = report.get("geometry") or {}
     if not geometry.get("distance_mm"):
@@ -119,8 +127,9 @@ def _geometry_lines(report: dict) -> list[str]:
     distance, centre = geometry_estimates(geometry, report.get("calibration"))
     lines = [
         f"- source: {geometry.get('source') or 'instrument profile'}",
-        f"- distance {distance} mm, beam centre ({centre[0]}, {centre[1]}) px, λ {format_number(geometry.get('wavelength_A'))} Å, "
-        f"αi {applied_angle(geometry.get('incidence_deg'), report.get('incidence_measurement'))}°",
+        f"- distance {distance} mm, beam centre ({centre[0]}, {centre[1]}) px, λ {_wavelength(geometry)} Å"
+        + ("" if report.get("procedure") == "transmission" else
+           f", αi {applied_angle(geometry.get('incidence_deg'), report.get('incidence_measurement'))}°"),
     ]
     pixel, wavelength = geometry.get("pixel_size_um") or (), geometry.get("wavelength_A")
     original = (report.get("calibration") or {}).get("wavelength_angstrom")
@@ -183,10 +192,10 @@ def _peak_table(peaks: list[dict], orientation: bool = True) -> list[str]:
     if not peaks:
         return ["No peak found."]
     lines = [
-        "| q (Å⁻¹) | d (Å) | FWHM (Å⁻¹) | SNR | in-/out-of-plane | size (nm) | caveat |",
+        "| q (Å⁻¹) | d (Å) | FWHM (Å⁻¹) | SNR | in-/out-of-plane | size (nm) | notes |",
         "|---|---|---|---|---|---|---|",
     ] if orientation else [
-        "| q (Å⁻¹) | d (Å) | FWHM (Å⁻¹) | SNR | size (nm) | caveat |",
+        "| q (Å⁻¹) | d (Å) | FWHM (Å⁻¹) | SNR | size (nm) | notes |",
         "|---|---|---|---|---|---|",
     ]
     notes = []
@@ -277,6 +286,9 @@ def _hints_title(report: dict) -> str:
     return "Series hints (reliable peaks only)"
 
 
+NOTHING_TO_ANSWER = "None: no question only you can answer. The defaults taken are under Decisions."
+
+
 def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: str = ENGLISH, summary_word=str) -> str:
     frame = report.get("frame") or ""
     name = title or Path(frame).name or "frame"
@@ -313,6 +325,8 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
             lines.append(f"{number}. **{item['item']}** — {item['why']}{fix}  ")
             lines.append(f"   {item.get('hint', '')}")
         lines.append("")
+    elif report.get("ok") and not report.get("failed"):  # said, so that a reader knows it was looked at
+        lines += [section("Needs attention (answer, then run again)", language), "", NOTHING_TO_ANSWER, ""]
     frames = report.get("frames") or {}
     lines += [section("Geometry", language), "", *_geometry_lines(report), ""]
     if report.get("mask") is not None:
@@ -344,8 +358,8 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
                       "Decisions: peak search).", ""]
         layers = report.get("layer_periods") or []
         lines += [f"Layer period: {layer['text']}" for layer in layers] + ([""] if layers else [])
-        hints = [hint for hint in report.get("series_hints") or [] if not (layers and " match lamellar " in hint)]
-        if hints:  # (a lamellar series is the layer period above, when there is one)
+        hints = list(report.get("series_hints") or [])
+        if hints:
             lines += [_hints_title(report) + ": " + "; ".join(hints), ""]
         lines += phase_sections(report, language, summary_word)
         if not powder:  # a powder in transmission has no surface normal to orient to

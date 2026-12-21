@@ -36,6 +36,10 @@ NARROW_SHARE = 0.5
 BACKGROUND_MIXED = "Background subtracted for {yes} but not for {no}: the % apart includes the background."
 UNITS_SHAPE = "Intensity in different units ({units}): only the shapes are compared."
 UNITS_LEVEL = "Intensity in different units ({units}): their levels cannot be compared. Compare the shape only."
+ANGLES_MIXED = ("Measured at different incidence angles ({angles}): the depth probed and the reflected beams change "
+                "with αi, so part of a difference can come from αi, not from the sample.")
+ANGLE_SAME = 0.005
+"""Incidence angles (°) that differ by no more than this are one angle (rounding in the files)."""
 TWO_APART = "{a} and {b}: {value} % apart."
 ALL_APART = "Every two samples are {value} % apart."
 FAR_ONE = "{name} differs most from the others ({value} % apart)."
@@ -156,6 +160,10 @@ class CompareSamplesMixin:
         units = sorted({str(record["intensity_unit"]) for _name, record in said if record.get("intensity_unit")})
         if len(units) > 1:
             lines.append(trf(UNITS_SHAPE if comparison.shape_only else UNITS_LEVEL, units=", ".join(units)))
+        angles = [(name, float(record["alpha_i_deg"])) for name, record in said
+                  if isinstance(record.get("alpha_i_deg"), (int, float)) and np.isfinite(record["alpha_i_deg"])]
+        if angles and max(value for _n, value in angles) - min(value for _n, value in angles) > ANGLE_SAME:
+            lines.append(trf(ANGLES_MIXED, angles=", ".join(f"{name} {value:.3g}°" for name, value in angles)))
         return lines
 
     def _offset(self, curves: list) -> list:

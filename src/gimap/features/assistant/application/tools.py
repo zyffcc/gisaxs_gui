@@ -52,6 +52,7 @@ from .models import (
 from .calibration_tools import CalibrationToolsMixin
 from .operation_tools import OperationToolsMixin
 from .operations import OPERATION_TOOLS
+from .pipeline_layers import search_layers
 from .pipeline_phases import fit_ring_pole, ring_step_summary
 from .pipeline_progress import FrameChanged
 from .ports import AnalysisWorkbench, Chooser, Confirmer, CurveFitter, FileExplorer, GeometryCalibrator, ResultStore
@@ -422,6 +423,7 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
                 for index, peak in enumerate(search.peaks)
             ],
             "series_hints": search.series,
+            "layer_periods": [layer["text"] for layer in search_layers(search)],
         }
         if not search.peaks:  # with peaks listed it would only invite reading a spike as one
             payload["strongest_feature"] = search.strongest

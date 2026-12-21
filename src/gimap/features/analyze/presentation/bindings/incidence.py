@@ -35,6 +35,8 @@ from src.gimap.shared.numbers import format_number
 from ..views.analyze_page_view import INCIDENCE_FROM_PROFILE, INCIDENCE_TIP
 from .incidence_text import measured_incidence
 
+NOT_IN_TRANSMISSION = ("Not used in transmission: there is no incidence angle and no film surface. A grazing-incidence "
+                       "frame: choose GISAXS or GIWAXS in the command bar.")
 OVERRIDE_TIP = "αi set by you: {value}° · profile: {profile}°"
 RESTORED_NOTICE = "αi {value}° from your last session (profile: {profile}°)"
 NOT_USED_NOTICE = (
@@ -366,25 +368,32 @@ class IncidenceMixin:
         set_state(self.incidence_spin, "override", value is not None or active)
         self.incidence_reset_action.setEnabled(value is not None or bool(measured))
         if active:
-            self.incidence_spin.setToolTip(measured_incidence(measured))
+            self.incidence_spin.setToolTip(self._grazing_tip(measured_incidence(measured)))
             return
         if named is not None:
-            self.incidence_spin.setToolTip(named)
+            self.incidence_spin.setToolTip(self._grazing_tip(named))
             return
         if header is not None:
-            self.incidence_spin.setToolTip(
+            self.incidence_spin.setToolTip(self._grazing_tip(
                 trf("Frame header αi  {value}°", value=_degrees(header)) if value is None
-                else trf("Entered αi  {value}° · frame header  {header}°", value=_degrees(value), header=_degrees(header)))
+                else trf("Entered αi  {value}° · frame header  {header}°", value=_degrees(value),
+                         header=_degrees(header))))
             return
         if value is None:
-            self.incidence_spin.setToolTip(tr(INCIDENCE_TIP))
+            self.incidence_spin.setToolTip(self._grazing_tip(tr(INCIDENCE_TIP)))
             return
         tip = tr(OVERRIDE_TIP).format(value=_degrees(value), profile=_degrees(self._profile_incidence()))
         carried = self.incidence_carried()
         if carried is not None:
             tip = trf(CARRIED_TIP, value=_degrees(value), folder=carried.name or str(carried)) + "\n" + tip
             self.incidence_note_label.setToolTip(tip)
-        self.incidence_spin.setToolTip(tip + "\n" + tr("Right-click: Back to Profile αi"))
+        self.incidence_spin.setToolTip(self._grazing_tip(tip + "\n" + tr("Right-click: Back to Profile αi")))
+
+    def _grazing_tip(self, tip: str) -> str:
+        """A transmission frame has no incidence angle: the field is greyed out (``_sync_grazing_controls``), and its
+        tooltip says why first."""
+        analysis = self.view_model.state.analysis
+        return tr(NOT_IN_TRANSMISSION) + "\n" + tip if analysis is not None and analysis.kind == "transmission" else tip
 
     def _tell_restored_incidence(self, analysis) -> None:
         """Once, with the first frame that has a profile: αi comes from the last session, not from the profile."""

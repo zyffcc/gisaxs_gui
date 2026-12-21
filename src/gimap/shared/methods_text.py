@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import PurePath
 from typing import Any, Callable, Mapping, Optional, Sequence
 
+from src.gimap.shared.numbers import format_number
 from src.gimap.shared.refraction_notes import CRITICAL_DEFAULT, refraction_matters
 from src.gimap.shared.version import REPOSITORY_URL, SOFTWARE
 
@@ -68,6 +69,16 @@ INCIDENCE_UNKNOWN = ("The incidence angle was not known: 0° was assumed, so q_z
 INCIDENCE_ZERO = ("The incidence angle was recorded as 0°, so q_z, the exit angles and the Yoneda band are not to be "
                   "used.")
 TILT = "The detector tilt of {tilt}° was included in the conversion to q."
+CALIBRATED = ("The geometry was calibrated on {standard} ({rings} rings; ring-point RMS {rms} px): distance "
+              "{distance} ± {sigma} mm, beam centre ± {sigma_x} px horizontally and ± {sigma_y} px vertically "
+              "(1σ, {method}); σ_D/D = {relative} % is the most the distance adds to the relative error of a "
+              "d-spacing.")
+CALIBRATED_PLAIN = "The geometry was calibrated on {standard} ({rings} rings)."
+LINES_WITHIN = ("On the calibration image integrated with this geometry, the {lines} lines of the standard lie within "
+                "{largest} % of their q (mean {mean} %).")
+CALIBRATION_METHODS = {"ring jackknife": "leaving out one ring at a time",
+                       "ring jackknife and least squares": "leaving out one ring at a time, and least squares",
+                       "least squares": "least squares"}
 ROLL = "A sample roll of {roll}° about the beam was included in the conversion to q."
 SUMMED_EXPOSURE = "{frames} frames were summed (total exposure {seconds} s)."
 SUMMED = "{frames} frames were summed."
@@ -233,7 +244,51 @@ def _recorded(record: Mapping[str, Any]) -> list:
     roll = _number(geometry.get("sample_roll_deg")) or 0.0
     if kind in ("giwaxs", "gisaxs") and abs(roll) >= TILT_SAID_DEG:
         sentences.append(Phrase(ROLL, {"roll": _g(roll, 3)}))
-    return sentences
+    return sentences + _calibrated(record, distance, wavelength)
+
+
+def _calibrated(record: Mapping[str, Any], distance_m: float, wavelength: float) -> list:
+    """How the geometry in use was calibrated (``InstrumentProfile.geometry_calibration``): only when the frame's
+    distance, wavelength, beam centre and tilt are the calibrated profile's, and the geometry was fitted to the rings.
+    No file name."""
+    profile = record.get("instrument_profile") or {}
+    found = profile.get("geometry_calibration") or {}
+    distance, measured = _number(found.get("distance_mm")), _number(found.get("wavelength_A"))
+    if (found.get("status") != "fitted" or not distance or abs(distance - distance_m * 1e3) > 1e-6 * distance
+            or not measured or abs(measured - wavelength) > 1e-6 * wavelength
+            or not _same_centre_and_tilt(record.get("geometry") or {}, profile.get("geometry") or {})):
+        return []
+    standard, rings = str(found.get("standard_name") or found.get("standard") or ""), int(found.get("rings") or 0)
+    first = standard.split()[0] if standard.split() else ""
+    if len(first) > 2 and first.isalpha() and first[1:].islower():  # "silver behenate (AgBH)"; "LaB6", "Si" as they are
+        standard = standard[:1].lower() + standard[1:]
+    sigma, rms = _number(found.get("distance_sigma_mm")), _number(found.get("point_rms_px"))
+    centre = [_number(value) for value in (list(found.get("center_sigma_px") or []) + [None, None])[:2]]
+    method = CALIBRATION_METHODS.get(str(found.get("uncertainty_method") or ""))
+    lines = found.get("line_check") or {}
+    within = [Phrase(LINES_WITHIN, {"lines": str(int(lines["lines"])), "largest": f"{100 * lines['max_relative']:.2g}",
+                                    "mean": f"{100 * lines['mean_relative']:.2g}"})] if lines.get("lines") else []
+    if None in (sigma, rms, *centre) or not method:
+        return [Phrase(CALIBRATED_PLAIN, {"standard": standard, "rings": str(rings)})] + within
+    return [Phrase(CALIBRATED, {
+        "standard": standard, "rings": str(rings), "rms": f"{rms:.2g}",
+        "distance": format_number(distance, sigma, value_only=True),
+        "sigma": format_number(distance, sigma).split(" ± ")[-1],
+        "sigma_x": f"{centre[0]:.2g}", "sigma_y": f"{centre[1]:.2g}",
+        "method": Phrase(method), "relative": f"{100 * sigma / distance:.2g}"})] + within
+
+
+def _same_centre_and_tilt(frame: Mapping[str, Any], calibrated: Mapping[str, Any]) -> bool:
+    """Whether the frame's beam centre (within 0.001 px) and detector rotations (within 1e-6 rad) are the calibrated
+    profile's: a centre moved by hand after the calibration is not the calibration's."""
+    for key, tolerance in (("beam_center_x_px", 1e-3), ("beam_center_y_px", 1e-3), ("rot1_rad", 1e-6),
+                           ("rot2_rad", 1e-6), ("rot3_rad", 1e-6)):
+        here, there = _number(frame.get(key)), _number(calibrated.get(key))
+        if key.startswith("rot"):
+            here, there = here or 0.0, there or 0.0
+        if here is None or there is None or abs(here - there) > tolerance:
+            return False
+    return True
 
 
 def _combined(combined: Mapping[str, Any]) -> list:
@@ -571,7 +626,8 @@ def methods_text(record: Mapping[str, Any], translate: Callable[[str], str] = st
 
 TEMPLATES = tuple(dict.fromkeys(
     [value for name, value in globals().items() if name.isupper() and isinstance(value, str)
-     and name not in ("REPOSITORY_URL", "SOFTWARE", "CRITICAL_DEFAULT")] + list(ERRORS.values())))
+     and name not in ("REPOSITORY_URL", "SOFTWARE", "CRITICAL_DEFAULT")] + list(ERRORS.values())
+    + list(CALIBRATION_METHODS.values())))
 """Every template a paragraph can use (each needs its translation)."""
 
 __all__ = ["Listing", "Phrase", "TEMPLATES", "methods_sentences", "methods_text", "render", "value_range"]

@@ -20,7 +20,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.theme import theme_manager
 
 from ..application.peak_status import search_problem
-from ..application.pipeline_progress import FRAMES
+from ..application.pipeline_progress import FRAMES, GEOMETRY
 from ..application import PHASES, SLOW, fit_best_text, fit_stage_text, phase_of, step_text
 
 INTERRUPTIBLE = ("calibrate_geometry", "fit_horizontal_cut")
@@ -30,6 +30,10 @@ STOPPING_WITHIN = "Stopping “{step}” at its next round ({time} so far) …"
 
 def _seconds(value: float) -> str:
     return f"{value:.0f} s" if value >= 10 else f"{value:.1f} s"
+
+
+PASSED_OVER = {FRAMES: "one frame, the one shown", GEOMETRY: "already set (the geometry in use)"}
+"""Why a step was passed over, where not because it was not needed."""
 
 
 class GuidedProgressPanel(QFrame):
@@ -280,7 +284,7 @@ class GuidedProgressPanel(QFrame):
         for index, phase in enumerate(self._expected):
             seconds = self._phase_seconds.get(phase)
             if phase not in self._phases and index < last:  # passed over: e.g. the geometry was already known
-                why = tr("one frame, the one shown") if phase == FRAMES else tr("not needed")  # (nothing summed)
+                why = tr(PASSED_OVER.get(phase, "not needed"))  # (nothing summed; the geometry was already set)
                 rows.append(f"<span style='color:{faint}'>– {tr(phase)}: {why}</span>")
                 continue
             time_text = f" <span style='color:{muted}'>{_seconds(seconds)}</span>" if seconds else ""

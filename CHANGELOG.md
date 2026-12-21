@@ -967,6 +967,25 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Peaks with tails.** The automatic analysis fits a peak whose tails a Gaussian misses again as a pseudo-Voigt and
+  keeps it when it fits clearly better; Fit details names the shape. Widths and Scherrer sizes of such peaks follow the
+  half-maximum width (on silver behenate the Gaussian gave FWHM 25 % too wide). A peak still badly described is marked
+  *shape misfit* (asymmetric or with a shoulder) instead of *poor fit*, and the report's last column is now *notes*.
+- **One spacing for an ordered structure.** The automatic analysis names the structure from every fitted ring, weak
+  high orders included, and lists the weaker rings that are not its reflections (a second phase). The model-free row
+  *Characteristic length 2π/q** then gives that spacing for the same frames, so Results shows one number.
+- **Use as Instrument Resolution** is greyed out, with the reason, on silver behenate and on an ordered mesophase,
+  whose rings are wider than the instrument's; rings that are shape misfits are left out of the resolution.
+- **Fit Peaks in a Window.** A peak added where there is none shows where it ended without digits it does not have;
+  the series line says that L₀ (integral breadths, K = 1) and the per-peak L (FWHM, K = 0.9) are compared only with
+  their own kind. The old lamellar ratio hint is gone: orders of one spacing follow only the Layer period rule.
+- **Compare** notes when GISAXS curves were measured at different incidence angles.
+- **Transmission frames** grey out what belongs to grazing incidence, each saying why: αi, Keep entered αi, the sample
+  roll, Refraction in the film with From composition, the halves of Send to Fitting, and Beam height and Sample length
+  in Fit Peaks in a Window. When Auto took a frame as transmission by its rings, the status line says how to go back:
+  choose GISAXS or GIWAXS, then enter αi. A footprint typed there is no longer applied to a transmission curve whose
+  profile carried an αi.
+
 - **Layer period.** When three or more peaks are the orders of one spacing, the automatic analysis reports the
   repeat distance of the stack with its error, out of plane or in plane; orders that lie at one spacing only to within
   a few percent give the range of their spacings instead. The orders are found from the spacing fitted to all of
@@ -1754,6 +1773,21 @@ the end of this version before you update.
 
 ### Geometry and calibration
 
+- **Calibration window.** Return confirms the value typed in any field and never starts a calibration. File names
+  with *AgBe* or *behenate* select silver behenate. Identical candidate rows are shown once. Ring residuals in the
+  calibration file are measured to a fraction of a pixel (they read 0 before). The `.poni` comments name the standard
+  in words and say that its distance is pyFAI's (to the point of normal incidence), which differs from GIMaP's
+  distance along the beam on a tilted detector. A saved profile matched by detector reads *Saved profile*.
+- **Reports** give the distance to 0.1 mm and the wavelength to five digits, and no αi for transmission. The
+  saturation check names every reason it could not run, with the next step.
+- **How good is the calibration in q.** Every calibration integrates its image and measures where each line of the
+  standard lands: *Matched rings* shows the largest |Δq/q| (for example *5 · |Δq/q| ≤ 0.077 %*) and its tooltip each
+  line. *Detector tilt* shows how much the fitted tilt changes q on the image. A calibrant far from the detector is
+  checked in bins of one pixel, so narrow rings are measured too.
+- **The profile keeps the calibration in numbers** (standard, lines, ring-point RMS, 1σ, wavelength, line check), every
+  analysis record copies it, and *Copy Methods Text* states it when the frame's distance and wavelength are the
+  calibration's, without the calibration image's name.
+
 - **Geometry… takes the beam centre from the file header and names what it could not find.** Without a saved
   profile, the dialog opens with the distance and the beam centre a frame's header states, and says so under the
   fields; a distance or a centre the file does not state is called a placeholder in orange (1000 mm, the middle of
@@ -1843,6 +1877,8 @@ the end of this version before you update.
 
 ### Automatic analysis and AI
 
+- **Reports** say *None* under *Needs attention* when nothing needs an answer, so a reader knows it was looked
+  at.
 - **"Previous results expired" says what changed, and only when it matters.** The note names the part (the frame, the
   calibration, αi, the cuts, Mask & corrections …). A q box, a χ sector or a region of your own, and a Measure from
   Frame that leaves the αi in use unchanged, no longer expire the automatic results, since the run fits the full

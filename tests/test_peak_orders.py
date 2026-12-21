@@ -90,6 +90,9 @@ def test_a_window_fit_of_four_orders_names_the_paracrystal_and_saves_it() -> Non
     line = orders_line(result)
     assert line.startswith("Widths of orders 1, 2, 3, 4 (d = 20 nm) grow with the square of the order (paracrystal)")
     assert "lower bound" not in line
+    # L₀ (integral breadths, K = 1) need not lie near the L column (FWHM, K = 0.9): the line says which is which.
+    assert line.endswith(" — L₀ is from integral breadths (area ÷ height) with K = 1, the L column from each FWHM with "
+                         "K = 0.9: compare L₀ with L₀ only")
     assert result.record()["orders"]["verdict"] == PARACRYSTAL
 
 

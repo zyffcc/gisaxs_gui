@@ -169,11 +169,18 @@ class PeakDetails(QWidget):
             dense = np.linspace(float(x.min()), float(x.max()), 200)
             width = float(peak["fwhm"]) / (2.0 * math.sqrt(2.0 * math.log(2.0)))
             background = float(fit.get("background") or 0.0) + float(fit.get("slope") or 0.0) * (dense - float(peak["q"]))
-            model = float(fit.get("height") or 0.0) * np.exp(-0.5 * ((dense - float(peak["q"])) / width) ** 2) + background
+            eta = fit.get("eta")
+            if eta is None:
+                shape = np.exp(-0.5 * ((dense - float(peak["q"])) / width) ** 2)
+            else:  # a pseudo-Voigt: η Lorentzian + (1 − η) Gaussian of one FWHM
+                u = (dense - float(peak["q"])) / float(peak["fwhm"])
+                shape = float(eta) / (1.0 + 4.0 * u * u) + (1.0 - float(eta)) * np.exp(-4.0 * math.log(2.0) * u * u)
+            model = float(fit.get("height") or 0.0) * shape + background
             for other in fit.get("neighbours") or ():  # fitted together: their flanks are part of the model here
                 spread = float(other["fwhm"]) / (2.0 * math.sqrt(2.0 * math.log(2.0)))
                 model = model + float(other["height"]) * np.exp(-0.5 * ((dense - float(other["q"])) / spread) ** 2)
-            name = "Gaussians + background" if fit.get("neighbours") else "Gaussian + background"
+            name = ("Gaussians + background" if fit.get("neighbours") else "pseudo-Voigt + background"
+                    if eta is not None else "Gaussian + background")
             self.plot.set_curves(
                 [(tr(name), dense, model), (tr("local background"), dense, background),
                  (tr("measured"), x, np.asarray(fit["y"], dtype=float))],  # the points on top of the fit

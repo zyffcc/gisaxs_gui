@@ -238,6 +238,60 @@ def test_each_plot_view_chooses_its_axes_and_draws_only_a_determined_fit():
         host.deleteLater()
 
 
+def test_after_an_automatic_analysis_the_frame_has_one_spacing_the_fitted_rings_one(tmp_path):
+    """The maxima of the curve and the fitted ring peaks give two estimates of one spacing: once Run Automatic
+    Analysis named the structure on the fitted rings of this file and frames, the row gives that one, says where it
+    is from, and writes it into the CSV; other frames of the series keep the curve's own estimate."""
+    from PyQt5.QtWidgets import QWidget
+
+    from src.gimap.features.analyze.presentation.bindings.results_state import results_key
+    from src.gimap.features.analyze.presentation.model_free_panel import ModelFreePanel
+
+    curve = Curve("radial", "I(q)", Q, *_layers((1, 2, 3, 4, 5)), np.ones_like(Q), "q (Å⁻¹)")
+    analysis = _analysis(curve)
+    analysis.frame_total = 1  # frame 1 of the file, not summed
+    report = model_free_report(analysis)
+    own = row_text({row.key: row for row in report.rows}["spacing"])
+    found = {"template": "d = {d} nm from {count} orders at {ratios} (a lamellar stack)",
+             "values": {"d": "5.8384(24)", "count": 5, "ratios": "1:2:3:4:5"}, "record": {"d1_A": 58.384},
+             "notes": [["the fitted rings at q = {q} Å⁻¹ are not its reflections (another phase, or weaker rings)",
+                        {"q": "0.13"}]]}
+    host = QWidget()
+    panel = ModelFreePanel(host)
+    try:
+        panel._show(report, analysis)
+        assert _spacing_text(panel) == own and "fitted ring peaks" not in own
+        panel.ordered_found(results_key(analysis.path), None, found)
+        said = _spacing_text(panel)
+        assert said.startswith("d = 5.8384(24) nm from 5 orders at 1:2:3:4:5") and own not in said
+        assert "q = 0.13 Å⁻¹ are not its reflections" in said and said.endswith("of Run Automatic Analysis")
+        path = write_model_free(panel.report, tmp_path / "numbers.csv")
+        text = path.read_text(encoding="utf-8")
+        assert "5.8384(24)" in text and '"spacing_from_fitted_rings": {"d1_A": 58.384}' in text
+        # Another frame of the series: the run's frames were 3–4, the panel shows frame 1.
+        panel.ordered_found(results_key(analysis.path), {"first": 3, "summed": 2, "total": 10}, found)
+        assert _spacing_text(panel) == own
+        panel.ordered_found(results_key(analysis.path), None, None)  # a later run named none
+        assert _spacing_text(panel) == own and panel.report.ordered is None
+        # The run measured its rings in this geometry; once the distance is changed, its spacing is not the frame's.
+        analysis.geometry = SimpleNamespace(wavelength_angstrom=1.0, distance_m=1.6, beam_center_x_px=500.5,
+                                            beam_center_y_px=480.25, rot1_rad=0.0, rot2_rad=0.0, rot3_rad=0.0)
+        measured = {"distance_mm": 1600.0, "wavelength_A": 1.0, "beam_center_px": [500.5, 480.25],
+                    "rotations_deg": [0.0, 0.0, 0.0]}
+        panel.ordered_found(results_key(analysis.path), None, {**found, "geometry": measured})
+        assert _spacing_text(panel).startswith("d = 5.8384(24) nm")
+        analysis.geometry.distance_m = 1.58
+        panel._show(report, analysis)
+        assert _spacing_text(panel) == own
+    finally:
+        panel.dispose()
+        host.deleteLater()
+
+
+def _spacing_text(panel) -> str:
+    return row_text({row.key: row for row in panel.report.rows}["spacing"])
+
+
 def test_the_porod_view_is_flat_where_the_curve_falls_as_q_to_the_minus_four():
     """I·q⁴ against q, with the power-law fit drawn in the same view: for sharp interfaces and no background the fit
     is flat at the Porod constant."""

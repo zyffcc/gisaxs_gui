@@ -58,6 +58,14 @@ def _settle(app, seconds: float = 0.15) -> None:
         time.sleep(0.01)
 
 
+def _until(app, condition, seconds: float = 10.0) -> None:
+    """Process events until ``condition()`` holds or ``seconds`` pass (a debounced redraw on a busy runner)."""
+    end = time.monotonic() + seconds
+    while not condition() and time.monotonic() < end:
+        app.processEvents()
+        time.sleep(0.01)
+
+
 def _context(profiles=None) -> AppContext:
     return AppContext(
         settings=InMemorySettingsRepository({}),
@@ -188,8 +196,11 @@ def test_a_centre_typed_on_an_edge_is_saved_exported_and_read_back_as_typed(wind
     dialog.manual_group.setChecked(True)
     dialog.manual_x.setValue(typed[0])
     dialog.manual_y.setValue(typed[1])
-    _settle(_app(), 0.2)  # the overlay follows the fields
+    def drawn():
+        vertical, horizontal = dialog.axes.lines
+        return vertical.get_xdata()[0], horizontal.get_ydata()[0]
 
+    _until(_app(), lambda: drawn() == pytest.approx(typed, abs=1e-9))  # the overlay follows the fields (debounced)
     vertical, horizontal = dialog.axes.lines
     assert (vertical.get_xdata()[0], horizontal.get_ydata()[0]) == pytest.approx(typed, abs=1e-9)
     geometry = _apply(dialog).geometry
@@ -486,6 +497,16 @@ def test_enter_confirms_a_manual_distance_without_starting_another_fit(window, t
         spin.setFocus()
         QTest.keyClick(spin, Qt.Key_Enter)
     assert not started
+    # The inputs of a run too: Return confirms the typed estimate and starts nothing.
+    field = window.estimated_distance_spin
+    field.setFocus()
+    field.selectAll()
+    QTest.keyClicks(field, "1600")
+    QTest.keyClick(field, Qt.Key_Return)
+    for spin in (window.energy_spin, window.wavelength_spin, window.pixel_x_spin):
+        spin.setFocus()
+        QTest.keyClick(spin, Qt.Key_Return)
+    assert not started and field.value() == 1600.0
 
 
 def test_revised_import_updates_the_selected_row_and_keeps_original_evidence(window, tmp_path, monkeypatch):

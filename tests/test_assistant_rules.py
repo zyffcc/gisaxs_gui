@@ -57,16 +57,22 @@ def test_a_spike_is_flagged_and_completes_no_series() -> None:
     spike = min(search.peaks, key=lambda peak: abs(peak.q - 1.08))
     assert abs(spike.q - 1.08) < 0.01 and "spike" in spike.flags
     assert caveat(spike).startswith("a spike")
-    assert not search.series, search.series
+    from src.gimap.features.assistant.application.pipeline_layers import search_layers
+
+    assert not search.series and not search_layers(search), search.series
     real = find_peaks(_profile((*lamellar, (1.08, 0.03, 6.0))))
-    assert any(hint.startswith("q = 0.36") and "lamellar" in hint for hint in real.series), real.series
+    layer, = search_layers(real)
+    assert layer["orders"] == [1, 2, 3] and layer["q_A^-1"][0] == pytest.approx(0.36, abs=0.005)
 
 
 def test_the_orders_of_an_atomic_lattice_are_no_series_hint() -> None:
     """002, 004 and 006 of a perovskite (1 : 2 : 3 from 1.0 Å⁻¹) are reflections the phases index, not a lamellar
     stack: hints start only from a peak below 0.5 Å⁻¹ (d above 12.6 Å)."""
+    from src.gimap.features.assistant.application.pipeline_layers import search_layers
+
     orders = ((1.0, 0.012, 30.0), (2.0, 0.018, 12.0), (2.5, 0.02, 6.0), (1.41, 0.015, 8.0))
-    assert not find_peaks(_profile(orders)).series
+    search = find_peaks(_profile(orders))
+    assert not search.series and not search_layers(search)
 
 
 Q0, Q_PER_PIXEL = 0.8, 0.0020
@@ -488,3 +494,26 @@ def test_complete_rings_about_the_beam_mark_a_calibrant_frame_and_a_gisaxs_frame
     frame = load_detector_image(external / manifest["saxs_agbh_pyfai"]["frame"])
     off = rings_about_beam(frame.data, valid_pixels(frame.data, frame.mask), 600.0, 700.0)
     assert not off.is_ring_frame
+
+
+def test_the_spacing_of_an_ordered_structure_is_from_all_its_fitted_orders_and_weaker_rings_are_named() -> None:
+    """Orders 4 and 5 of a lamellar calibrant are a few % of the first; a weak second series sits between them.
+    The rings above 1 % of the strongest fit one stack: all five orders give the spacing, the weaker series is named
+    as not its reflections. Without the weak series every fitted ring is judged."""
+    from types import SimpleNamespace
+
+    from src.gimap.features.assistant.application.powder_procedure import PowderProcedureMixin
+
+    def run(rings):
+        peaks = [SimpleNamespace(q=q, q_err=1e-4, height=height) for q, height in sorted(rings)]
+        host = SimpleNamespace(_powder={}, _decide=lambda *args: None)
+        PowderProcedureMixin._structure(host, peaks, 6.6e-4)
+        return host._powder.get("structure")
+
+    stack = [(0.1075 * order, height) for order, height in zip((1, 2, 3, 4, 5), (22000, 3600, 2000, 700, 530))]
+    alone = run(stack)
+    assert alone["record"]["ratios"] == "1:2:3:4:5" and not alone["notes"]
+    mixed = run(stack + [(0.130, 130), (0.260, 2), (0.390, 15)])
+    assert mixed["record"]["ratios"] == "1:2:3:4:5" and mixed["record"]["d1_A"] == pytest.approx(58.45, abs=0.01)
+    assert mixed["notes"] == [["the fitted rings at q = {q} Å⁻¹ are not its reflections (another phase, or weaker "
+                               "rings)", {"q": "0.13, 0.26, 0.39"}]]

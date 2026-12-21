@@ -77,6 +77,10 @@ class InstrumentProfile:
     """
     standard_calibration: Optional[dict] = field(default=None, hash=False)
     """Absolute intensity scale and its measurement record, saved separately from the geometry source."""
+    geometry_calibration: Optional[dict] = field(default=None, hash=False)
+    """The calibration the geometry was fitted by, in numbers (``calibration_record``: standard, orders, ring-point RMS,
+    1σ of the distance, centre and tilt, date, image name); ``None`` for a geometry from a file, entered, or saved by
+    an older GIMaP. The ``source`` says the same in words."""
     detector_response: DetectorResponse = field(default_factory=DetectorResponse)
     sample_roll_measurement: Optional[dict] = field(default=None, hash=False)
     manual_only: bool = False
@@ -180,6 +184,7 @@ class InstrumentProfile:
             updated_at=datetime.now(timezone.utc).isoformat(),
             dropped_tilt=dropped_tilt,
             sample_roll_measurement=(self.sample_roll_measurement if self.geometry.sample_roll_deg == geometry.sample_roll_deg else None),
+            geometry_calibration=None,  # a geometry from elsewhere: its calibration, if any, is set by the caller
             standard_calibration=(self.standard_calibration if scale_geometry(self.geometry) == scale_geometry(geometry)
                                   else None),
         )
@@ -205,6 +210,8 @@ class InstrumentProfile:
             values["sample_roll_measurement"] = self.sample_roll_measurement
         if self.standard_calibration is not None:
             values["standard_calibration"] = self.standard_calibration
+        if self.geometry_calibration is not None:  # written only when there is one: older files stay as they were
+            values["geometry_calibration"] = dict(self.geometry_calibration)
         if self.detector_response != DetectorResponse():
             values["detector_response"] = asdict(self.detector_response)
         return values
@@ -221,6 +228,8 @@ class InstrumentProfile:
             updated_at=str(values.get("updated_at", "")),
             dropped_tilt=DetectorTilt.from_dict(values.get(TILT_KEY) or values.get(OLD_TILT_KEY)),
             standard_calibration=values.get("standard_calibration"),
+            geometry_calibration=(dict(values["geometry_calibration"])
+                                  if isinstance(values.get("geometry_calibration"), Mapping) else None),
             detector_response=DetectorResponse(**(values.get("detector_response") or {})),
             sample_roll_measurement=measurement_record(values.get("sample_roll_measurement")),
             manual_only=bool(values.get("manual_only", False)),

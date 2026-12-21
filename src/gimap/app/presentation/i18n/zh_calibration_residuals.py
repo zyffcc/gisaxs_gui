@@ -21,4 +21,13 @@ CALIBRATION_RESIDUALS_ZH = {
         "精修前，同一组点的 RMS 为 {rms} px。",
     "Fitting the same points with zero tilt gives {rms} px.":
         "在倾斜为零时拟合同一组点，RMS 为 {rms} px。",
+    "{n} · |Δq/q| ≤ {largest} %": "{n} 个 · |Δq/q| ≤ {largest} %",
+    "The image integrated with this geometry puts the lines of the standard at q measured − q expected (Δq/q):\n"
+    "{each}\nMean |Δq/q| {mean} %, largest {largest} %. This is the error of q the geometry gives. One line far from "
+    "the others points to a misidentified ring or an asymmetric peak; all of them off together, to a wrong wavelength "
+    "or standard.":
+        "用这个几何积分图像后，标准样各条谱线的位置偏差（q 测量 − q 理论，Δq/q）：\n{each}\n平均 |Δq/q| {mean} %，"
+        "最大 {largest} %。这就是这个几何给出的 q 的误差。只有一条线明显偏离，多半是环认错或峰不对称；所有线一起偏离，"
+        "多半是波长或标准样不对。",
+    "line {line} (q = {q} Å⁻¹): {relative} %": "第 {line} 条线（q = {q} Å⁻¹）：{relative} %",
 }

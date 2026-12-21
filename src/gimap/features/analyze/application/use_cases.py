@@ -61,7 +61,7 @@ from .reduction_errors import reduction_errors
 from .geometry_resolution import (ResolveGeometry, SaveInstrumentProfile, center_not_used_message, header_beam_center,
                                   held_profile_message, refused_profile_message)
 from .nxcansas_export import nxcansas_name, sas_curves
-from .technique import TechniqueGuess
+from .technique import BY_NAME, GRAZING_INSTEAD, TechniqueGuess
 from .symmetry_center import refine_center_by_symmetry
 from .ports import CurveWriter, FrameSource, InstrumentProfileStore
 from .reduction_inputs import correction_references, frame_references
@@ -384,7 +384,7 @@ class AnalyzeFrame(FramePreprocessingMixin):
                 f"frames; this frame is {shape[0]}×{shape[1]}."
             )
         if technique_note and kind == TRANSMISSION and request.mode == AUTO:
-            messages.append(technique_note)
+            messages += [technique_note] + ([] if technique_note == BY_NAME else [GRAZING_INSTEAD])  # a calibrant: no
         if kind == TRANSMISSION:
             reduction = reduce_transmission(
                 data, valid, geometry, request.giwaxs, maps=self._giwaxs_maps(shape, geometry, TRANSMISSION),

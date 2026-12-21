@@ -146,6 +146,13 @@ ORIENTATION_REPORT_ZH = {
     "calibration reference: the detector distance was set so that this peak lies at its known spacing, so its q and d "
     "are not measurements":
         "标定参考：探测器距离是按这个峰的已知间距定的，所以它的 q 和 d 不是测量值",
+    "no saturation level is known: the frame's highest value is no counter's full scale (2ⁿ − 1), or it is a "
+    "floating-point frame or a sum, and no valid raw range is set; a detector can lose counts below its full scale at "
+    "high count rates. Enter the largest valid raw intensity under Analyze ▸ Corrections ▸ Valid raw intensity to "
+    "check the peaks for saturated pixels":
+        "饱和值未知：帧的最大值不是计数器的满量程（2ⁿ − 1），或者它是浮点帧或多帧之和，也没有设定有效原始强度范围；"
+        "计数率高时，探测器在满量程以下就可能丢失计数。在 分析 ▸ 校正 ▸ 有效原始强度 中输入最大的有效原始强度，"
+        "即可检查峰内的饱和像素",
     "A detector gap, the beamstop or a mask edge crosses the peak at q = {q} Å⁻¹: its position, width and area in "
     "I(q) are partly those of the edge.":
         "探测器缝隙、束流阻挡器或掩膜边缘穿过 q = {q} Å⁻¹ 的峰：它在 I(q) 中的位置、宽度和面积部分来自这条边缘。",

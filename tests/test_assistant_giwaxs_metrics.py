@@ -45,7 +45,10 @@ def test_peaks_have_the_right_positions_widths_and_d_spacings() -> None:
         assert peak.d == pytest.approx(2 * math.pi / peak.q)
         assert peak.q_err > 0 and peak.snr > 5
     assert len(found) == len(PEAKS)
-    assert any("lamellar" in hint and "0.36" in hint for hint in search.series)
+    from src.gimap.features.assistant.application.pipeline_layers import search_layers
+
+    layer, = search_layers(search)  # the orders 1 : 2 of 0.36 Å⁻¹ and more are the layer period, not a ratio hint
+    assert layer["q_A^-1"][0] == pytest.approx(0.36, abs=0.005) and not search.series
 
 
 def test_background_only_explains_why_there_is_no_peak() -> None:

@@ -15,7 +15,7 @@ from src.gimap.features.analyze.application.peak_window import (
     fit_peaks_in_window,
     window_row,
 )
-from src.gimap.features.analyze.application.peak_window_footprint import FOOTPRINT_HIDES, NO_INCIDENCE
+from src.gimap.features.analyze.application.peak_window_footprint import FOOTPRINT_HIDES, NO_INCIDENCE, NOT_GRAZING
 from src.gimap.features.analyze.domain import reduce_giwaxs
 from src.gimap.features.analyze.domain.giwaxs import giwaxs_maps
 from src.gimap.features.analyze.domain.peak_fit import shape
@@ -73,7 +73,7 @@ def _frame(size_nm: float, footprint: Footprint, eta: float = 0.5):
     radial = reduction.curve("radial")
     sigma = None if radial.sigma is None else np.asarray(radial.sigma, dtype=float)
     return WindowCurve("radial", "I(q)", np.asarray(radial.x, dtype=float), np.asarray(radial.intensity, dtype=float),
-                       sigma, "synthetic.tif", WAVELENGTH, DISTANCE_MM, ALPHA)
+                       sigma, "synthetic.tif", WAVELENGTH, DISTANCE_MM, ALPHA, grazing=True)
 
 
 def _setup(**footprint) -> WindowSetup:
@@ -107,11 +107,23 @@ def test_without_a_footprint_every_number_is_as_before_and_a_frame_without_alpha
     before = fit_peaks_in_window(curve, _setup())
     assert before.footprint == {} and before.rows[0].size_range_nm is None and before.rows[0].broadening == 0.0
     no_alpha = WindowCurve(curve.key, curve.title, curve.q, curve.intensity, curve.sigma, curve.source,
-                           WAVELENGTH, DISTANCE_MM, 0.0)
+                           WAVELENGTH, DISTANCE_MM, 0.0, grazing=True)
     result = fit_peaks_in_window(no_alpha, _setup(sample_length_mm=10.0))
     assert result.footprint["removed"] is False and NO_INCIDENCE in result.footprint_note
     assert result.rows[0].size_nm == before.rows[0].size_nm  # fitted as without a footprint
     assert NO_INCIDENCE in window_row("frame 1", result.setup, result)["note"]
+
+
+def test_a_transmission_frame_is_fitted_without_the_footprint_though_its_profile_has_an_alpha() -> None:
+    """A transmission frame read with a profile measured at grazing incidence still carries that αi; the beam crosses
+    the sample, so the footprint typed is not removed, and the result says why."""
+    curve = _frame(30.0, Footprint(None, 10.0))
+    before = fit_peaks_in_window(curve, _setup())
+    crossing = WindowCurve(curve.key, curve.title, curve.q, curve.intensity, curve.sigma, curve.source,
+                           WAVELENGTH, DISTANCE_MM, ALPHA, grazing=False)
+    result = fit_peaks_in_window(crossing, _setup(sample_length_mm=10.0))
+    assert result.footprint["removed"] is False and NOT_GRAZING in result.footprint_note
+    assert result.rows[0].size_nm == before.rows[0].size_nm
 
 
 def test_a_peak_whose_width_the_footprint_hides_gives_only_a_lower_bound() -> None:

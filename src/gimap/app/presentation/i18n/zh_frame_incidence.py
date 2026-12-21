@@ -82,4 +82,6 @@ FRAME_INCIDENCE_ZH = {
     "αi {value}° was entered for the frames in {folder}. Click Keep (or press Enter in αi) to keep it for this folder, "
     "or enter this folder's αi.":
         "αi {value}° 是为 {folder} 里的帧输入的。点“保留”（或在 αi 框里按回车）把它保留给这个文件夹，或输入这个文件夹的 αi。",
+    "Not used in transmission: there is no incidence angle and no film surface. A grazing-incidence frame: choose GISAXS "
+    "or GIWAXS in the command bar.": "透射测量不用：没有入射角，也没有薄膜表面。掠入射的帧请在命令栏中选 GISAXS 或 GIWAXS。",
 }

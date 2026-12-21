@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from pathlib import Path
 from typing import Optional
 
 from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile
@@ -15,6 +16,10 @@ from src.gimap.shared.geometry.conventions import (
 
 from .manual_refinement import geometry_change_is_significant
 from .models import CalibrationCandidate, CalibrationResult
+from .standard_selection import standard_display_name
+
+POINT_OF_NORMAL_INCIDENCE = ("Distance is pyFAI's: from the sample to the point of normal incidence on the detector "
+                             "(D cos rot1 cos rot2); GIMaP's distance D, along the direct beam, is {distance} mm")
 
 ROTATION_NOTE_LIMIT_DEG = 0.05
 """Detector tilt the flat, perpendicular DetectorGeometry cannot represent."""
@@ -83,13 +88,53 @@ def calibration_poni_text(result: CalibrationResult) -> str:
     """The selected geometry as a pyFAI ``.poni`` (``shared/geometry/poni.format_poni``): pixel sizes, frame shape,
     distance, PONI, rot1–rot3 and wavelength; the standard and the image as comments."""
     candidate = result.selected_candidate
-    comments = (f"Written by GIMaP from a {candidate.standard_key} calibration of {result.source_image}",
-                f"Calibration done on {result.calibration_timestamp}")
+    comments = (f"Written by GIMaP from a calibration on {standard_display_name(candidate.standard_key)} of "
+                f"{result.source_image}",
+                f"Calibration done on {result.calibration_timestamp}",
+                POINT_OF_NORMAL_INCIDENCE.format(distance=f"{float(candidate.distance_mm):.2f}"))
     if candidate.manually_adjusted:
         comments += ("Manual geometry, unverified. The calibration image precedes the adjustment.",)
     elif candidate.insufficient_support:
         comments += (UNVERIFIED_RINGS,)
     return format_poni(calibrated_geometry(result), shape=calibrated_shape(result), comments=comments)
+
+
+def calibration_record(result: CalibrationResult) -> dict:
+    """The calibration a geometry was fitted by, in numbers (``InstrumentProfile.geometry_calibration``): the standard,
+    the lines matched (1-based: the orders of silver behenate), the ring-point RMS (px) and the 1σ of the distance (mm),
+    the centre (px) and the tilt angles (°), by ``uncertainty_method``; the 1σ and the RMS only for a fitted geometry
+    with enough ring support (``None`` for a manual or unverified one, which ``status`` names). ``line_check``: how many
+    lines the image integrated with this geometry placed, and their mean and largest |Δq/q| (fitted only);
+    ``tilt_effect_relative``: the largest |Δq/q| the fitted tilt makes on the calibration image."""
+    candidate = result.selected_candidate
+    fitted = not candidate.manually_adjusted and not candidate.insufficient_support
+    status = "manual" if candidate.manually_adjusted else "unverified" if candidate.insufficient_support else "fitted"
+
+    def sigma(value):
+        return float(value) if fitted and value is not None and math.isfinite(float(value)) else None
+
+    rotations = ([sigma(candidate.rot1_sigma_deg), sigma(candidate.rot2_sigma_deg)] if candidate.tilt_refined
+                 else None)
+    return {
+        "standard": candidate.standard_key, "standard_name": standard_display_name(candidate.standard_key),
+        "status": status, "rings": int(candidate.matched_ring_count),
+        "lines": sorted(int(ring.theoretical_index) + 1 for ring in candidate.matched_rings),
+        "point_rms_px": sigma(candidate.point_rms_px),
+        "distance_mm": float(candidate.distance_mm), "distance_sigma_mm": sigma(candidate.distance_sigma_mm),
+        "center_sigma_px": [sigma(candidate.center_x_sigma_px), sigma(candidate.center_y_sigma_px)],
+        "tilt_sigma_deg": rotations, "uncertainty_method": candidate.uncertainty_method or None if fitted else None,
+        "wavelength_A": float(result.wavelength_angstrom),
+        "line_check": _line_summary(candidate.line_check) if fitted else None,
+        "tilt_effect_relative": sigma(candidate.tilt_effect) if candidate.tilt_refined else None,
+        "date": result.calibration_timestamp, "image": Path(str(result.source_image)).name,
+    }
+
+
+def _line_summary(check: Optional[dict]) -> Optional[dict]:
+    if not check or not check.get("lines_checked"):
+        return None
+    return {"lines": int(check["lines_checked"]), "mean_relative": float(check["mean_relative"]),
+            "max_relative": float(check["max_relative"])}
 
 
 def profile_from_calibration(
@@ -107,13 +152,14 @@ def profile_from_calibration(
         shape = calibrated_shape(result)
         if shape is not None and updated.detector_shape is None:
             updated = replace(updated, detector_shape=shape)
-        return updated
+        return replace(updated, geometry_calibration=calibration_record(result))
     return InstrumentProfile(
         name=profile_name_for(result),
         geometry=calibrated_geometry(result),
         detector_name=result.detector_name,
         detector_shape=calibrated_shape(result),
         source=source,
+        geometry_calibration=calibration_record(result),
     )
 
 
@@ -137,6 +183,7 @@ def profile_change_is_significant(
 
 __all__ = [
     "calibration_poni_text",
+    "calibration_record",
     "calibrated_geometry",
     "calibrated_shape",
     "profile_change_is_significant",

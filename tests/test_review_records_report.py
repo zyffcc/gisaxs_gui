@@ -134,7 +134,7 @@ def test_the_peak_table_gives_the_errors_and_says_how_many_peaks_passed(tmp_path
     row = next(line for line in text.splitlines() if line.startswith("| 0.2212"))
     assert row.startswith("| 0.22120(77) | 28.410(98) | 0.021000(20) | 11.3 |")
     assert len(row) < 100 and row.endswith("| [1] |")
-    assert "- [1] poor fit (χ²_r above 10)" in text
+    assert "- [1] shape misfit (χ²_r above 10)" in text
     assert "The 12 most prominent of 21 candidate peaks were fitted; 9 of them gave a peak and are in the table" in text
     assert "Only the 12" not in text
 
@@ -145,14 +145,12 @@ def test_the_peak_table_gives_the_errors_and_says_how_many_peaks_passed(tmp_path
         "21 candidate peaks found; the 12 most prominent were fitted, 9 of them gave a peak")
 
 
-def test_a_lamellar_hint_needs_consecutive_orders() -> None:
-    assert _series_hints([0.4524, 0.8989, 2.225]) == ()  # ratios 1 : 1.99 : 4.92: orders 3 and 4 are missing
-    hints = _series_hints([0.2, 0.4, 0.6])
-    assert len(hints) == 1 and "lamellar (1:2:3)" in hints[0] and "0.2, 0.4, 0.6" in hints[0]
-    assert _series_hints([0.2, 0.4, 0.6, 0.825]) == hints  # fourth peak misses the 2% window
-    assert "lamellar (1:2:3:4)" in _series_hints([0.2, 0.4, 0.6, 0.8])[0]
+def test_orders_of_one_spacing_are_no_ratio_hint_but_a_hexagonal_series_is() -> None:
+    """1 : 2 : 3 is the layer period (``shared/layer_orders``), whose spacing is fitted to every order with its error;
+    a ratio check within 2 % of the lowest peak would contradict it. A hexagonal series stays a hint."""
+    for orders in ([0.4524, 0.8989, 2.225], [0.2, 0.4, 0.6], [0.2, 0.4, 0.6, 0.8]):
+        assert _series_hints(orders) == ()
     assert "hexagonal (1:2:√7)" in _series_hints([0.2, 0.4, 0.2 * 7 ** 0.5])[0]
-    assert _series_hints([0.2, 0.4, 0.6, 1.0]) == hints  # a fifth order is no part of a 1:2:3:4 series
     hexagonal = _series_hints([0.2, 0.2 * 3 ** 0.5, 0.4])
     assert len(hexagonal) == 1 and "hexagonal" in hexagonal[0]  # named only with an order 1:2:3 does not have
 
@@ -222,7 +220,7 @@ def test_the_record_keeps_the_geometry_as_applied(tmp_path: Path) -> None:
     report = StandardPipeline(catalog, PipelineOptions(energy_kev=12.4, incidence_deg=0.2)).run()
     assert report["geometry"]["distance_mm"] == 147.582320121856  # 15 significant digits, not 147.6
     assert report["geometry"]["tilt_deg"] == pytest.approx(6.05813304651471, abs=1e-12)
-    assert "distance 148 mm" in pipeline_markdown(report)  # the text rounds for reading
+    assert "distance 147.6 mm" in pipeline_markdown(report)  # the text rounds for reading (0.1 mm)
 
     rounded = {"from_file": True, "distance_mm": 147.6, "beam_center_px": [7.048, 589.5], "wavelength_angstrom": 1.54,
                "detector_tilt": {"rot1_rad": -0.08902}}

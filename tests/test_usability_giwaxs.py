@@ -79,7 +79,7 @@ def test_peak_export_writes_report_values_and_keeps_ambiguity(tmp_path, monkeypa
         if not section.is_expanded():
             QTest.mouseClick(section.toggle_button, Qt.LeftButton)
         warning = section.findChild(PeakDetails).warnings.text()
-        assert "poor fit" in warning and "overlaps a neighbouring peak" in warning
+        assert "shape misfit" in warning and "overlaps a neighbouring peak" in warning
         QTest.mouseClick(section.toggle_button, Qt.LeftButton)
         QTest.mouseClick(button, Qt.LeftButton)
         contents = path.read_text(encoding="utf-8")
@@ -127,8 +127,8 @@ def test_peak_review_is_separate_from_selection_for_ring_analysis():
     previous = current_language()
     try:
         for language, count, reason, action in (
-            ("en", "(6 with a warning)", "overlaps a neighbouring peak", "poor fit"),
-            ("zh", "（6 个有警告）", "与邻峰重叠", "拟合不佳"),
+            ("en", "(6 with a warning)", "overlaps a neighbouring peak", "shape misfit"),
+            ("zh", "（6 个有警告）", "与邻峰重叠", "峰形不符"),
         ):
             apply_language(language)
             assert count in giwaxs_summary(report)

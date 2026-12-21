@@ -85,7 +85,17 @@ def _evidence(analysis, cx, cy, dx, dy, radii, nominal, index, q, window, flank)
     if n_found >= max(4, math.ceil(0.2 * n_valid)):
         # Report residuals in the untilted equivalent-radius convention of MatchedRing.
         local_radius = radii.reshape(N_SECTORS, RAYS_PER_SECTOR).mean(axis=1)
-        shift = float(np.median(shifts[significant] * nominal / local_radius[significant]))
+        # The vertex of a parabola through the maximum and its neighbours: offsets within a bin, so that a ring
+        # on its predicted radius gives a residual near zero, not exactly zero (whole bins).
+        rows, last = np.arange(N_SECTORS), peaks.shape[1] - 1
+        middle, left, right = (peaks[rows, np.clip(argmax + step, 0, last)] for step in (0, -1, 1))
+        inside = (argmax > 0) & (argmax < last) & np.isfinite(left) & np.isfinite(right) & np.isfinite(middle)
+        left, middle, right = (np.where(inside, values, 0.0) for values in (left, middle, right))
+        curvature = left - 2 * middle + right
+        inside &= curvature < 0
+        vertex = np.clip(np.divide(0.5 * (left - right), curvature, out=np.zeros(N_SECTORS), where=inside), -0.5, 0.5)
+        fine = shifts + vertex
+        shift = float(np.median(fine[significant] * nominal / local_radius[significant]))
         match = MatchedRing(index, q, nominal + shift, nominal, shift,
                             float(np.median(height[significant])), n_found / N_SECTORS)
         # Use the same radial units as the independent profile, also for tilted detectors.

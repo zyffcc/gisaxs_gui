@@ -14,6 +14,7 @@ from PyQt5.QtGui import QDesktopServices, QKeySequence
 from PyQt5.QtWidgets import QApplication, QDialog, QFileDialog, QShortcut, QTableWidgetItem
 
 from src.gimap.app.presentation.components import return_enters_fields, show_toast
+from src.gimap.app.presentation.components.disabled_reason import explain_disabled
 from src.gimap.app.presentation.components.table_copy import enable_table_copy
 from src.gimap.app.presentation.i18n import current_language, language_changed, tr, trf
 from src.gimap.app.presentation.theme import set_role
@@ -23,6 +24,7 @@ from src.gimap.app.presentation.components.curve_plot_parts import CURVE_COLORS
 
 from ..application.peak_pixels import saturated_bins
 from ..domain import GIWAXS
+from ..domain.peak_window import NOT_SIGNIFICANT
 from ..application.peak_window_footprint import FOOTPRINT_RANGE, NO_INSTRUMENT
 from src.gimap.shared.mesophase_text import IN_PLANE, fill, structure_text
 from ..application.peak_window import (
@@ -108,6 +110,7 @@ LIT_HOW = {
     "sample cuts": "the sample's length: the beam is longer",
 }
 LIT_NO_ALPHA = "This curve's frame has no αi: the footprint cannot be removed"
+NO_FOOTPRINT_IN_TRANSMISSION = "Not used in transmission: the beam crosses the sample instead of grazing along it."
 RANGE_SUFFIX = FOOTPRINT_RANGE.rsplit("}", 1)[1]  # " nm for the footprint ±10 %": shown beside L instead
 FITTED = "Fitted. Check the residual: a pattern in it means a peak is missing or the window is too wide."
 FAILED = "Not fitted: {reason}"
@@ -166,9 +169,13 @@ def _share_text(share) -> str:
 
 def _with_error(value: float, error: float, *, compact: bool = False) -> str:
     """The value to the place of its error's two significant digits (``compact``: 0.87071(11))."""
-    if error is not None and not math.isfinite(error):
-        error = None
+    if error is not None and (not math.isfinite(error) or 0.0 < error < DEGENERATE * abs(value)):
+        error = None  # (a degenerate covariance, e.g. a peak whose area went to 0: no error, not 13 digits)
     return format_number(value, error, compact=compact)
+
+
+DEGENERATE = 1e-9
+"""An error below this share of its value is no measurement of the error (the fit's covariance is degenerate)."""
 
 
 class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
@@ -361,8 +368,10 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             self.halo_combo.setCurrentIndex(max(0, self.halo_combo.findData("none")))
         self.halo_combo.setEnabled(not (lateral or boxed))
         self.halo_combo.setToolTip(tr(NO_HALO_ON_QY) if lateral else tr(NO_HALO_IN_BOX) if boxed else "")
-        for spin in (self.beam_height_spin, self.sample_length_spin):
-            spin.setEnabled(not lateral)
+        grazing = curve is None or bool(curve.grazing) or lateral  # (a cut along qy is GISAXS)
+        for spin in (self.beam_height_spin, self.sample_length_spin):  # transmission: no footprint (despite any αi)
+            explain_disabled(spin, None if grazing else NO_FOOTPRINT_IN_TRANSMISSION)
+            spin.setEnabled(grazing and not lateral)
         for spin in (self.low_spin, self.high_spin):  # q∥ and qz are signed; |q| and the side qy > 0 are not
             with QSignalBlocker(spin):
                 spin.setMinimum(-spin.maximum() if axis else 0.0)
@@ -604,8 +613,12 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             if assigned and assigned.get("not_indexed"):
                 hidden = tr(assigned["not_indexed"])
             note = "; ".join([*(message_text(part) for part in parts if part), *([hidden] if hidden else [])])
-            cells = (str(row.number), _with_error(row.q, row.q_err, compact=True),
-                     _with_error(row.d, row.d_err, compact=True), _with_error(row.fwhm, row.fwhm_err, compact=True),
+            if NOT_SIGNIFICANT in row.note.split("; "):  # no peak there: where it ended, without a ± or a width
+                position = (format_number(row.q, digits=4), format_number(row.d, digits=4), "—")
+            else:
+                position = (_with_error(row.q, row.q_err, compact=True), _with_error(row.d, row.d_err, compact=True),
+                            _with_error(row.fwhm, row.fwhm_err, compact=True))
+            cells = (str(row.number), *position,
                      _with_error(row.area, row.area_err) + _share_text(shares[index] if several else None),
                      size, reflection_cell(assigned), note)
             for column, text in enumerate(cells):

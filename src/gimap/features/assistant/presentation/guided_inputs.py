@@ -101,6 +101,12 @@ def calibration_hint(report):
     return ""
 
 
+STORED_VALUES = "Saved profile · {name} · its stored values (no calibration file read)"
+"""A run's geometry from a saved profile whose calibration file was not read again."""
+MATCHED_LABEL = "Saved profile · {name}"
+"""A profile Analyze matched to the frame's detector (``AUTOMATIC_MATCH`` follows before a run) whose calibration was
+picked in another session ("Chosen" beside "picked by detector" read as a contradiction); a calibration opened with
+the frames or found by the search keeps its own label."""
 ORIGIN_LABELS = {"opened_with_frames": "Opened with frames · {name}", "chosen": "Chosen · {name}",
                  "automatic_search": "Found automatically · {name}"}
 """The calibration's label by who picked it (``shared/geometry/calibration_origin``)."""
@@ -122,7 +128,7 @@ def _saved_profile_summary(geometry, digest=True):
             if not digest:
                 return trf("Saved geometry · {file} at load", file=file)
             return trf("Saved geometry · {file} at load · SHA-256 {digest}…", file=file, digest=short)
-        return trf("Saved profile · {name} · Original file not reloaded", name=name)
+        return trf(STORED_VALUES, name=name)
     return ""
 
 
@@ -380,8 +386,10 @@ class GuidedInputsMixin:
             path = source
             filename = (geometry.get("poni_reference") or {}).get("file") or source.partition(" [")[2].removesuffix("]")
             shown = _location(current or filename) or geometry.get("instrument_profile")
-            name = (trf(ORIGIN_LABELS.get(geometry.get("calibration_origin"), "Profile · {name}"), name=shown) if shown
-                    else tr("Current geometry"))  # no file or profile name to show (never "None")
+            origin = geometry.get("calibration_origin")
+            label = (MATCHED_LABEL if geometry.get("resolved_by") == "matched" and origin in (None, "chosen")
+                     else ORIGIN_LABELS.get(origin, "Profile · {name}"))
+            name = trf(label, name=shown) if shown else tr("Current geometry")  # (never "None")
             if _found_beside(geometry, status.get("path"), current or ref.get("path")):
                 # a profile matched by detector, read from the file beside the frame: that file
                 name = trf("Beside frame · {name}", name=_location(current or ref.get("path")))

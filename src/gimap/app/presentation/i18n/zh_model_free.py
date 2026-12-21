@@ -40,6 +40,12 @@ MODEL_FREE_ZH = {
     "{d} nm (peak of I at q* = {q} Å⁻¹); long period {long} nm from the peak of I·q²":
         "{d} nm（I 在 q* = {q} Å⁻¹ 处的峰）；由 I·q² 的峰得长周期 {long} nm",
     "d = {d} nm from {count} orders at {ratios} (a lamellar stack)": "d = {d} nm，由 {ratios} 的 {count} 级峰得到（层状堆叠）",
+    "from the fitted ring peaks of Run Automatic Analysis": "来自“运行自动分析”拟合的环峰",
+    "Run Automatic Analysis fitted a peak to every ring: the spacing is from the fitted positions of all the structure's "
+    "orders (its report: Ordered structure). It replaces the estimate from the maxima of the curve, so that the frame "
+    "has one spacing.":
+        "运行自动分析为每个环拟合了一个峰：间距由该结构所有级次的拟合峰位求得（见其报告的“有序结构”）。它取代由曲线极大"
+        "得到的估计，使这一帧只有一个间距。",
     "2π/q* is a length the curve shows: a spacing when the peak comes from order between particles or layers. The "
     "Lorentz-corrected peak of I·q² gives the long period of stacked layers. The ± of one peak is half the bin width "
     "at q*; of several orders, their scatter about n·q₁.":

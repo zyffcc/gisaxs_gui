@@ -182,7 +182,7 @@ def test_tables_copy_their_rows_and_result_lines_can_be_selected() -> None:
     selectable = [line for line in panel.findChildren(QLabel) if line.textInteractionFlags() & Qt.TextSelectableByMouse]
     texts = [line.text() for line in selectable]
     assert any(text.startswith("GIWAXS — 5 peaks") for text in texts)  # the outcome line
-    assert "233 mm" in texts and any(text.startswith("Ring q ≈ 0.9931") for text in texts)
+    assert "233.2 mm" in texts and any(text.startswith("Ring q ≈ 0.9931") for text in texts)  # to 0.1 mm
     assert label("x", panel).textInteractionFlags() & Qt.TextSelectableByMouse
     assert badge("x", "success", panel).textInteractionFlags() & Qt.TextSelectableByMouse
     panel.deleteLater()

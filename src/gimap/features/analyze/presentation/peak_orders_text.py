@@ -25,6 +25,9 @@ ORDERS_SCATTERED = ("Widths of orders {orders} (d = {d} nm) scatter about both l
 ORDERS_SIZE = ("Widths of orders {orders} (d = {d} nm) do not grow with the order beyond their errors: the size alone "
                "broadens them, L₀ = {size}")
 NOT_DETERMINED = "not determined"
+MEASURES = ("L₀ is from integral breadths (area ÷ height) with K = 1, the L column from each FWHM with K = 0.9: "
+            "compare L₀ with L₀ only")
+"""Why L₀ need not lie near the L of the peaks: another measure of the width and another constant."""
 
 
 def _number(value: float, error: float, unit: str, scale: float = 1.0) -> str:
@@ -57,8 +60,10 @@ def orders_line(result) -> str:
         assert series.verdict == BOTH
         text = trf(ORDERS_BOTH, **values, wh_size=wh_size, strain=strain, pc_size=pc_size, g=disorder,
                    why=tr(orders_why_both(series)))
+    sized = series.verdict != SCATTERED and any(math.isfinite(value) for value in (
+        series.size_nm, series.size(series.williamson_hall)[0], series.size(series.paracrystal)[0]))
     notes = [tr(note) for note in (ORDERS_LOWER if orders_lower_bound(result) else "",
-                                   orders_footprint(result, series)) if note]
+                                   orders_footprint(result, series), MEASURES if sized else "") if note]
     return text + "".join(" — " + note for note in notes)
 
 

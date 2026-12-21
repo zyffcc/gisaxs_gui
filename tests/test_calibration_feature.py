@@ -201,6 +201,10 @@ def test_standard_detection_preserves_legacy_filename_aliases() -> None:
     # A mixed calibrant is fitted with both line sets first; the single standards stay as alternatives.
     assert detect_standard_keys("scan_lab6_ceo2_001.nxs") == ("lab6_ceo2", "lab6", "ceo2")
     assert detect_standard_keys("unknown.cbf") == ()
+    # AgBe is how many beamlines spell silver behenate; only as a word of its own (not inside "ragbeam").
+    assert detect_standard_keys("AgBe_20s_SAXS_0000.edf") == ("agbh",)
+    assert detect_standard_keys("AgBehenate-01.tif") == ("agbh",)
+    assert detect_standard_keys("ragbeam_0001.tif") == ()
 
 
 def test_ring_geometry_preserves_overlay_and_manual_distance_results(tmp_path: Path) -> None:

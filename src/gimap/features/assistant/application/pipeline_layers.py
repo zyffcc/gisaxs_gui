@@ -265,6 +265,18 @@ def layer_series(peaks: Sequence[dict], refraction_removed: bool = True, data_fr
     return found
 
 
+def search_layers(search) -> list[dict]:
+    """The layer periods of a peak search alone: its reliable peaks as one radial series, without the sector
+    comparison or the phases the automatic analysis adds (``LayerStepsMixin._layer_periods``); for the tool
+    find_peaks and its report, so that orders of one spacing follow one rule everywhere."""
+    peaks = [{"q": float(peak.q), "q_err": float(peak.q_err) if math.isfinite(peak.q_err) else 0.0, "side": "",
+              "poor_fit": "poor_fit" in peak.flags}
+             for peak in search.peaks
+             if not caveat(peak) and "at_edge" not in peak.flags and math.isfinite(peak.q) and peak.q > 0]
+    span = getattr(search, "x_range", None) or ()
+    return layer_series(peaks, data_from=min(span) if span else 0.0)
+
+
 METHODS_STRICT = ("The layer period D = 2π/q₁ was obtained from the orders q_h = h q₁ (h = {orders}) of the peaks "
                   "{where}, with q₁ fitted to all of them through the origin.")
 METHODS_SLOPE = ("The layer period D = 2π/q₁ was obtained from the orders q_h = h q₁ (h = {orders}) of the peaks "
@@ -338,4 +350,5 @@ class LayerStepsMixin:
 __all__ = ["ALONG_NORMAL", "CRYSTAL_CRITICAL", "CRYSTAL_ONLY", "DEFAULT_CRITICAL", "FILM_AXIS", "FILM_NONE",
            "FILM_TOO", "GIVE_CRITICAL", "IN_PLANE", "LAYER_ITEM", "LAYER_RANGE", "LAYER_RULE", "LAYER_STRICT",
            "LEFT_OUT", "LayerStepsMixin", "OFFSET", "OFFSET_CENTRE", "OFFSET_REFRACTION", "OTHER_NONE", "OTHER_RANGE",
-           "OTHER_STRICT", "POOR_FIT", "POOR_FITS", "SCALE_TOO", "VACUUM_TOO", "layer_methods_text", "layer_series"]
+           "OTHER_STRICT", "POOR_FIT", "POOR_FITS", "SCALE_TOO", "VACUUM_TOO", "layer_methods_text", "layer_series",
+           "search_layers"]

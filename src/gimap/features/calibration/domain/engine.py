@@ -11,8 +11,10 @@ from typing import Callable, Optional
 
 import numpy as np
 
+from src.gimap.shared.geometry.conventions import canonical_from_index_center
+
 from .candidate_ranker import (
-    TILT_RMS_LIMIT_PX, check_arc_support, rank_candidates, score_candidate, score_ring_evidence,
+    TILT_RMS_LIMIT_PX, check_arc_support, distinct, rank_candidates, score_candidate, score_ring_evidence,
 )
 from .center_estimator import estimate_center_candidates
 from .center_polish import polished_centers
@@ -20,6 +22,7 @@ from .ellipse_seed import agbh_proposals, supported_sequence
 from .geometry_model import energy_to_wavelength, q_to_ring_radius_m
 from .gisaxs_features import LitHalf, follows_horizontal_line, specular_rod_columns, without_columns
 from .guided_rings import search_rings
+from .line_check import check_lines, tilt_effect
 from .models import CalibrationCandidate, CalibrationResult, DetectorImage
 from .optimizer import estimate_uncertainty, refine_candidate
 from .peak_detector import detect_radial_peaks
@@ -164,6 +167,36 @@ def _refinement_seeds(
             selected.append(max(near, key=lambda item: item.score + 40.0 * item.center_support))
     return selected
 
+
+def _line_check(image, candidate, wavelength: float, px: float, py: float) -> Optional[dict]:
+    """``check_lines`` of the standard on the image with the candidate's geometry (``None``: an unverified solution,
+    or no line measured)."""
+    standard = STANDARDS.get(candidate.standard_key)
+    if standard is None or candidate.insufficient_support:
+        return None
+    data = np.asarray(image.data, dtype=np.float64)
+    valid = np.isfinite(data) & (data >= 0)
+    if image.mask is not None:
+        valid &= ~np.asarray(image.mask, dtype=bool)
+    x, y = canonical_from_index_center(candidate.center_x_px, candidate.center_y_px)
+    check = check_lines(data, valid, center_x_px=x, center_y_px=y, distance_mm=candidate.distance_mm,
+                        pixel_size_x_m=px, pixel_size_y_m=py, wavelength_angstrom=wavelength,
+                        q_lines=standard.q_values_inv_angstrom,
+                        rotations_deg=(candidate.rot1_deg, candidate.rot2_deg, candidate.rot3_deg))
+    return check if check.get("lines_checked") else None
+
+
+def _tilt_effect(image, candidate, wavelength: float, px: float, py: float) -> Optional[float]:
+    """How much the fitted tilt changes q on the image, beyond the lowest matched ring (``None``: not refined)."""
+    if not candidate.tilt_refined or candidate.insufficient_support:
+        return None
+    x, y = canonical_from_index_center(candidate.center_x_px, candidate.center_y_px)
+    lowest = min((ring.q_inv_angstrom for ring in candidate.matched_rings), default=0.0)
+    valid = None if image.mask is None else ~np.asarray(image.mask, dtype=bool)
+    return tilt_effect(np.shape(image.data), center_x_px=x, center_y_px=y, distance_mm=candidate.distance_mm,
+                       pixel_size_x_m=px, pixel_size_y_m=py, wavelength_angstrom=wavelength,
+                       rotations_deg=(candidate.rot1_deg, candidate.rot2_deg, candidate.rot3_deg), q_from=lowest,
+                       valid=valid)
 
 def _guided_matches(candidate, evidence):
     """Once two guided rings verify the scale, retain measured lines with independent arc support."""
@@ -416,6 +449,7 @@ class CalibrationEngine:
                     break
             estimate_uncertainty(points, candidate, wavelength, px, py)
         candidates.sort(key=lambda item: item.score, reverse=True)
+        candidates = distinct(candidates)  # starts the point fit took to one geometry: one row, not three
         best = candidates[0]
         # At steep tilt even the distance can be absent from the radial shortlist.
         if (tilt != "off" and rod is None and "agbh" in standard_keys and best.confidence != "High"):
@@ -445,7 +479,7 @@ class CalibrationEngine:
                     estimate_uncertainty(points, item, wavelength, px, py)
                     candidates.append(item)
             candidates.sort(key=lambda c: c.score, reverse=True)
-            candidates = candidates[:5]
+            candidates = distinct(candidates)  # starts the point fit took to one geometry: one row, not three
             best = candidates[0]
         for candidate in candidates[1:]:
             # The rings on the image favour the best solution clearly: an alternative far below it is no solution to
@@ -465,6 +499,9 @@ class CalibrationEngine:
         path = Path(image.source_path)
         stat = path.stat()
         self._stage(96, "Recording calibration")
+        for candidate in candidates:
+            candidate.line_check = _line_check(image, candidate, wavelength, px, py)
+            candidate.tilt_effect = _tilt_effect(image, candidate, wavelength, px, py)
         result = CalibrationResult(
             source_image=str(path),
             source_image_size=int(stat.st_size),
@@ -487,6 +524,7 @@ class CalibrationEngine:
                 "tilt_mode": tilt,
                 "tilt_restarts": tilt_restarts,
                 "guided_ring_ranking": True,
+                **({"line_check": best.line_check} if best.line_check else {}),
                 "radial_profile_unit": "mean_pixel_pitch",
                 **({"energy_source": energy_source} if energy_source else {}),
                 **({"pixel_size_source": pixel_size_source} if pixel_size_source else {}),

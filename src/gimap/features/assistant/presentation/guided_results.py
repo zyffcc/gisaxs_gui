@@ -34,6 +34,7 @@ from ..application.giwaxs_checks import peak_notes
 from ..application.report_numbers import peak_value
 from ..application import found_by_search, ring_overlays, series_changes
 from ..application.peak_status import comparison_problem, search_problem
+from ..application.powder_procedure import resolution_refusal
 from ..application.giwaxs_summary import result_lines, review_count
 from .guided_details import PeakDetails, SolutionDetails, method_text
 from .guided_gisaxs import GisaxsResults, report_warning
@@ -109,8 +110,8 @@ USE_RESOLUTION = "Use as Instrument Resolution"
 USE_RESOLUTION_TIP = (
     "Fit Peaks in a Window (Analyze menu) then removes these widths, interpolated in q, from the peaks of frames "
     "measured with the same distance, wavelength and pixel size, and offers them in later sessions for such frames. "
-    "Use it on a calibrant of large crystallites (LaB₆, Si, CeO₂): the rings of silver behenate are wider than the "
-    "instrument's."
+    "Use it on a calibrant of large crystallites (LaB₆, Si, CeO₂). The widths are those of the fitted shape (a "
+    "pseudo-Voigt where the Gaussian misses the tails), as Fit Peaks fits them."
 )
 
 
@@ -328,6 +329,12 @@ class GuidedResultsPanel(QWidget):
             use.setToolTip(tr(USE_RESOLUTION_TIP))
             use.clicked.connect(self.resolutionRequested.emit)
             self.layout_.addWidget(use, 0, Qt.AlignLeft)
+            refused = resolution_refusal(report)
+            if refused:  # disabled, and why in view (a disabled button's tooltip is not shown everywhere)
+                use.setEnabled(False)
+                why = label(tr(refused), self, role="muted")
+                why.setObjectName("guidedResolutionRefused")
+                self.layout_.addWidget(why)
         self.peak_details = self._details_section("guidedPeakDetailsSection")
         details = PeakDetails(self._picture, self.peak_details)
         self.peak_details.add_widget(details)

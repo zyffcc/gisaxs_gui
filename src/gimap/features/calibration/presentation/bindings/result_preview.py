@@ -25,7 +25,7 @@ from ...domain.candidate_ranker import short_of_high
 
 
 from ..pixel_coordinates import image_extent, image_limits, shown_center
-from ..residual_text import rms_text, rms_tip, rms_title
+from ..residual_text import lines_text, lines_tip, rms_text, rms_tip, rms_title
 from ..result_numbers import geometry_text, uncertainty_text
 from ..preview_style import (
     CENTER_COLOR,
@@ -54,6 +54,9 @@ CENTRE_CONVENTION = ("Pixels from the left edge (X) and the top edge (Y) of the 
                      "whole numbers: the centre of the first pixel is at 0.5, 0.5. Analyze and the saved profile use "
                      "the same pixels.")
 
+TILT_ROW = "{angles} · Δq/q ≤ {effect} %"
+TILT_EFFECT = ("With these angles q differs by up to {effect} % from an untilted detector at the same beam centre and "
+               "distance, beyond the lowest matched ring of this image.")
 
 class ResultPreviewMixin:
     """Own result preview presentation behavior."""
@@ -182,7 +185,9 @@ class ResultPreviewMixin:
         self.result_labels["Distance"].setText(f"{distance} mm")
         self._show_uncertainty(candidate)
         self._show_tilt(candidate)
-        self.result_labels["Matched rings"].setText("—" if candidate.manually_adjusted or candidate.insufficient_support else str(candidate.matched_ring_count))
+        self.result_labels["Matched rings"].setText(lines_text(candidate))
+        lines = self.view_model.standard_q_values(candidate.standard_key)
+        self.result_labels["Matched rings"].setToolTip(lines_tip(candidate, lines))
         self._show_rms(candidate)
         # Confidence and warnings are the engine's English (also in the exported record), shown translated.
         self.result_labels["Confidence"].setText(tr(candidate.confidence))
@@ -258,7 +263,8 @@ class ResultPreviewMixin:
         rot1 = format_number(candidate.rot1_deg, candidate.rot1_sigma_deg, value_only=True)
         rot2 = format_number(candidate.rot2_deg, candidate.rot2_sigma_deg, value_only=True)
         angles = f"{rot1}°, {rot2}°"
-        label.setText(angles)
+        effect = None if candidate.manually_adjusted else candidate.tilt_effect
+        label.setText(angles if effect is None else trf(TILT_ROW, angles=angles, effect=f"{100 * effect:.2g}"))
         tip = trf("The fit refined rot1 and rot2 with the centre and distance. It held rot3 fixed at {rot3}°.",
                   rot3=f"{candidate.rot3_deg:g}")
         if candidate.rot1_sigma_deg is not None and candidate.rot2_sigma_deg is not None:
@@ -266,6 +272,8 @@ class ResultPreviewMixin:
                              rot1=format_number(candidate.rot1_sigma_deg, candidate.rot1_sigma_deg, value_only=True),
                              rot2=format_number(candidate.rot2_sigma_deg, candidate.rot2_sigma_deg, value_only=True),
                              method=tr(candidate.tilt_uncertainty_method))
+        if effect is not None:
+            tip += "\n" + trf(TILT_EFFECT, effect=f"{100 * effect:.2g}")
         label.setToolTip(trf("rot1, rot2 = {angles}\n{tip}", angles=angles, tip=tip))
 
     def _show_warnings(self, warnings) -> None:

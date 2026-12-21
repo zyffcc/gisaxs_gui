@@ -189,15 +189,21 @@ def rank_candidates(candidates: list[CalibrationCandidate], estimated_distance_m
                     grazing: bool = False) -> list[CalibrationCandidate]:
     scored = [score_candidate(candidate, estimated_distance_mm, grazing) for candidate in candidates]
     scored.sort(key=lambda item: item.score, reverse=True)
+    return distinct(scored, limit)
+
+
+def same_solution(item: CalibrationCandidate, other: CalibrationCandidate) -> bool:
+    """One standard, distances within 1.5 % and centres within 5 px: one solution reached from two starts."""
+    return (item.standard_key == other.standard_key
+            and abs(item.distance_mm - other.distance_mm) / max(item.distance_mm, 1.0) < 0.015
+            and math.hypot(item.center_x_px - other.center_x_px, item.center_y_px - other.center_y_px) < 5.0)
+
+
+def distinct(candidates: list[CalibrationCandidate], limit: int = 5) -> list[CalibrationCandidate]:
+    """The first of each solution (``same_solution``), in the given order, at most ``limit``."""
     unique: list[CalibrationCandidate] = []
-    for item in scored:
-        duplicate = any(
-            item.standard_key == old.standard_key
-            and abs(item.distance_mm - old.distance_mm) / max(item.distance_mm, 1.0) < 0.015
-            and math.hypot(item.center_x_px - old.center_x_px, item.center_y_px - old.center_y_px) < 5.0
-            for old in unique
-        )
-        if not duplicate:
+    for item in candidates:
+        if not any(same_solution(item, old) for old in unique):
             unique.append(item)
         if len(unique) >= limit:
             break

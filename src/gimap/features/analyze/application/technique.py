@@ -30,6 +30,9 @@ BY_RINGS = ("Taken as SAXS/WAXS in transmission: {n} complete rings about the di
             "known.")
 BY_SYMMETRY = ("Taken as SAXS/WAXS in transmission: below the beam the frame scatters as strongly as above it (no "
                "sample shadows it) and no incidence angle is known.")
+GRAZING_INSTEAD = "A grazing-incidence frame: choose GISAXS or GIWAXS in the command bar, then enter αi."
+"""After a frame Auto took as transmission by its rings or its lower half: the αi field is greyed out there, so the
+way back is the mode."""
 TECHNIQUE_NAMES = {GISAXS: "GISAXS", GIWAXS: "GIWAXS", TRANSMISSION: "SAXS/WAXS (transmission)"}
 
 
@@ -78,4 +81,4 @@ class TechniqueGuess:
         return by_angle, None, ratio is not None and ratio[1] < SHADOWED
 
 
-__all__ = ["BY_NAME", "BY_RINGS", "BY_SYMMETRY", "TECHNIQUE_NAMES", "TechniqueGuess"]
+__all__ = ["BY_NAME", "BY_RINGS", "BY_SYMMETRY", "GRAZING_INSTEAD", "TECHNIQUE_NAMES", "TechniqueGuess"]

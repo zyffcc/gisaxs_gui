@@ -81,6 +81,7 @@ def test_a_profile_matched_by_detector_is_said_to_be_picked_for_it_and_to_be_che
         monkeypatch.setattr(guided, "_status", lambda: status)
         guided._refresh_inputs()
         assert "Picked from the saved profiles by detector: check it is this experiment's" in guided.input_summary.text()
+        assert guided.input_summary.text().count("Saved profile · Detector 2048×2048") == 1  # not "Chosen ·"
         apply_language("zh")
         guided._refresh_inputs()
         assert "按探测器从已存配置中选出：请确认它属于本次实验" in guided.input_summary.text()

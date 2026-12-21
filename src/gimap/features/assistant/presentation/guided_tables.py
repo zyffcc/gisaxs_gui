@@ -32,8 +32,8 @@ from ..application.report_numbers import peak_value
 from .guided_words import words
 
 PEAK_COLUMNS = (
-    ("q (Å⁻¹)", "Where the peak is: the centre of a Gaussian fitted on a local linear background to the "
-                "radial I(q) of the whole detector (all χ)."),
+    ("q (Å⁻¹)", "Where the peak is: the centre of the peak fitted on a local linear background to the radial I(q) "
+                "of the whole detector (all χ): a Gaussian, or a pseudo-Voigt where the Gaussian misses its tails."),
     ("d (Å)", "The lattice spacing of this reflection: d = 2π / q. Each value's tooltip gives 2θ for Cu Kα, to "
               "compare with a laboratory diffractogram."),
     ("FWHM (Å⁻¹)", "The width of the fitted peak (full width at half maximum). It includes the instrument's "
@@ -155,7 +155,7 @@ def _peak_review(peak):
     elif "at_edge" in flags:
         verdict, short = tr(EDGE_VERDICT), compact_trust("", True)
     else:
-        labels = (("poor_fit", "poor fit"), ("overlap", "overlap"), ("resolution_limited", "bin limit"))
+        labels = (("poor_fit", "shape misfit"), ("overlap", "overlap"), ("resolution_limited", "bin limit"))
         verdict = next((tr(label) for flag, label in labels if flag in flags), tr("check"))
         short = "⚠ " + verdict
     return (verdict, "\n".join(reasons)), short

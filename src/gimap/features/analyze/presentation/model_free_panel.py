@@ -27,7 +27,7 @@ from src.gimap.app.presentation.components import AdvancedSection, CurvePlot, sh
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ..application import (analysis_metadata, curve_in_q, export_stem, intensity_unit, model_free_report, row_text,
-                           write_model_free)
+                           with_ordered_structure, write_model_free)
 from ..application.gisaxs_model_free import gisaxs_model_free_report, write_gisaxs_model_free
 from ..domain.film_fringes import exit_kz
 
@@ -50,6 +50,28 @@ GISAXS_PLOTS = (("fringes", "Vertical cut and its fringes"),
                 ("orders", "Fringes: k′z against order"), ("horizontal", "Horizontal cut: I against |qy|"))
 GISAXS_PLOTS_TIP = "The vertical cut with its fringes, the straight line through them, the horizontal cut with q*"
 SAXS_PLOTS_TIP = "The curve as a Guinier plot, on log–log axes, as I·q² or as I·q⁴ (Porod)"
+
+
+def _same_geometry(measured, geometry) -> bool:
+    """Whether the geometry an automatic analysis measured its rings in (``distance_mm``, ``wavelength_A``,
+    ``beam_center_px``, ``rotations_deg``; ``None``: not given) is still the frame's."""
+    if not measured:
+        return True
+    if geometry is None:
+        return False
+    now = {"distance_mm": [geometry.distance_m * 1e3], "wavelength_A": [geometry.wavelength_angstrom],
+           "beam_center_px": [geometry.beam_center_x_px, geometry.beam_center_y_px],
+           "rotations_deg": list(np.degrees([geometry.rot1_rad, geometry.rot2_rad, geometry.rot3_rad]))}
+    tolerance = {"distance_mm": 1e-6, "wavelength_A": 1e-6, "beam_center_px": 1e-3, "rotations_deg": 1e-4}
+    for key, values in now.items():
+        then = measured.get(key)
+        if then is None:
+            continue
+        then = np.atleast_1d(np.asarray(then, dtype=float))
+        scale = np.abs(then) if key in ("distance_mm", "wavelength_A") else 1.0
+        if then.shape != (len(values),) or not np.all(np.abs(np.asarray(values) - then) <= tolerance[key] * scale):
+            return False
+    return True
 
 
 class ModelFreePanel(QFrame):
@@ -107,6 +129,9 @@ class ModelFreePanel(QFrame):
         self.plots.expandedChanged.connect(lambda _open: self._draw())
         layout.addWidget(self.plots)
         self._row_widgets: list = []
+        self._analysis = None
+        self._plain = None  # the report as computed, before an automatic analysis's ordered structure replaced a row
+        self._ordered: dict = {}  # results key → (frames, powder structure) of the automatic analyses
         self.hide()
 
     # -- following the frame ---------------------------------------------------------------------------------------
@@ -117,7 +142,7 @@ class ModelFreePanel(QFrame):
         kind = getattr(reduction, "kind", None)
         if kind not in ("transmission", GISAXS):
             self._page.tasks.cancel("model-free")
-            self.report = None
+            self.report = self._plain = None
             self.hide()
             return
         build = model_free_report if kind == "transmission" else gisaxs_model_free_report
@@ -125,10 +150,37 @@ class ModelFreePanel(QFrame):
                                 on_done=lambda report: self._show(report, analysis), on_error=self._failed)
 
     def _failed(self, _kind: str, _message: str) -> None:
-        self.report = None
+        self.report = self._plain = None
         self.hide()
 
+    def ordered_found(self, key, frames, found) -> None:
+        """The ordered structure Run Automatic Analysis named on the fitted rings of the file ``key`` (``frames``: the
+        frames it analysed), or ``None``: the spacing row gives it instead of its own estimate, for those frames."""
+        if found:
+            self._ordered[key] = (frames, found)
+        else:
+            self._ordered.pop(key, None)
+        if self._plain is not None and self._analysis is not None:
+            self._show(self._plain, self._analysis)
+
+    def forget_ordered(self) -> None:
+        """No files any more: no automatic analysis's structure stands in for a spacing."""
+        self._ordered.clear()
+
+    def _ordered_for(self, analysis):
+        from .bindings.results_state import other_frames, results_key
+
+        entry = self._ordered.get(results_key(getattr(analysis, "path", None)))
+        if entry is None or analysis.reduction.kind != "transmission" or other_frames(entry[0], analysis):
+            return None
+        if not _same_geometry((entry[1] or {}).get("geometry"), getattr(analysis, "geometry", None)):
+            return None  # measured before the distance, wavelength, centre or tilt was changed
+        return entry[1]
+
     def _show(self, report, analysis) -> None:
+        self._plain = report
+        if report is not None:
+            report = with_ordered_structure(report, self._ordered_for(analysis))
         self.report = report
         if report is None:
             self.hide()

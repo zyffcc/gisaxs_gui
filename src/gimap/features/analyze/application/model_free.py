@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Optional
 
@@ -115,11 +115,34 @@ class ModelFreeReport:
     powder_rings: int = 0
     """Complete powder rings of the frame (``domain/ring_frame``; 0 below ``POWDER_MIN_RINGS``): Bragg rings of a
     powder, calibrant or ordered mesophase, which these numbers do not describe."""
+    ordered: Optional[dict] = None
+    """The record of the ordered structure Run Automatic Analysis named on the fitted rings, which the spacing row
+    gives instead of its own estimate (``with_ordered_structure``)."""
 
     def record(self) -> dict:
         return {"kind": "model-free numbers of an isotropic SAXS curve (Physics and Methods 6.10)",
                 "source": dict(self.source), **self.result.record(),
-                **({"powder_rings": self.powder_rings} if self.powder_rings else {})}
+                **({"powder_rings": self.powder_rings} if self.powder_rings else {}),
+                **({"spacing_from_fitted_rings": dict(self.ordered)} if self.ordered else {})}
+
+
+FROM_FITTED_RINGS = "from the fitted ring peaks of Run Automatic Analysis"
+ORDERED_TIP = ("Run Automatic Analysis fitted a peak to every ring: the spacing is from the fitted positions of all "
+               "the structure's orders (its report: Ordered structure). It replaces the estimate from the maxima of "
+               "the curve, so that the frame has one spacing.")
+
+
+def with_ordered_structure(report: ModelFreeReport, found: Optional[dict]) -> ModelFreeReport:
+    """``report`` whose spacing row is the ordered structure Run Automatic Analysis named on the fitted rings
+    (``found``: its ``powder.structure``, with ``template``, ``values``, ``notes`` and ``record``); unchanged without
+    one."""
+    if not found or not found.get("template"):
+        return report
+    notes = (*((str(note), dict(values)) for note, values in found.get("notes") or ()), (FROM_FITTED_RINGS, {}))
+    row = Row("spacing", SPACING, OK, str(found["template"]), dict(found.get("values") or {}), ORDERED_TIP,
+              notes=notes)
+    return replace(report, rows=tuple(row if item.key == "spacing" else item for item in report.rows),
+                   ordered=dict(found.get("record") or {}))
 
 
 def _n(value, error=None) -> str:
@@ -317,4 +340,5 @@ def write_model_free(report: ModelFreeReport, path: Path, header: Optional[dict]
 
 
 __all__ = ["CHECK", "ModelFreeReport", "NONE", "NOT_TRANSMISSION", "OK", "PARTIAL", "Row", "TOO_FEW_POINTS",
-           "curve_in_q", "intensity_unit", "model_free_report", "model_free_summary", "row_text", "write_model_free"]
+           "curve_in_q", "intensity_unit", "model_free_report", "model_free_summary", "row_text",
+           "with_ordered_structure", "write_model_free"]

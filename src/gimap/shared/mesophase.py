@@ -183,16 +183,18 @@ def _match(lattice: Lattice, positions: Sequence[float], delta: float) -> Option
     return matched, q1, max(scatter, delta / math.sqrt(norm))
 
 
-def structure(positions: Sequence[float], delta: float, strengths: Optional[Sequence[float]] = None) -> Structure:
+def structure(positions: Sequence[float], delta: float, strengths: Optional[Sequence[float]] = None, *,
+              share: float = PROMINENT_SHARE) -> Structure:
     """The structure the maxima at ``positions`` (Å⁻¹) are consistent with (module docstring); ``delta`` is the
     uncertainty of one position (Å⁻¹): half a bin of a maximum found on the curve, or its fitted error.
-    ``strengths`` (a significance or height per maximum): maxima below ``PROMINENT_SHARE`` of the strongest are left
-    out, and the second prominent maximum is tried as the first reflection too (the first can be the edge of the
-    beam stop's shadow): the maxima below a structure's first reflection are then given in ``below``."""
+    ``strengths`` (a significance or height per maximum): maxima below ``share`` (``PROMINENT_SHARE``) of the
+    strongest are left out, and the second prominent maximum is tried as the first reflection too (the first can be
+    the edge of the beam stop's shadow): the maxima below a structure's first reflection are then given in
+    ``below``."""
     pairs = [(float(p), 1.0 if strengths is None else float(w)) for p, w in
              zip(positions, strengths if strengths is not None else positions) if math.isfinite(p) and p > 0]
     strongest = max((w for _p, w in pairs), default=0.0)
-    positions = sorted(p for p, w in pairs if w >= PROMINENT_SHARE * strongest)
+    positions = sorted(p for p, w in pairs if w >= share * strongest)
     first = _named(positions, delta)
     if first.ok or strengths is None:
         return first

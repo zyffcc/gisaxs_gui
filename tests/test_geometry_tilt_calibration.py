@@ -143,7 +143,12 @@ def test_the_engine_finds_the_tilt_of_a_synthetic_lab6_frame_and_records_it() ->
     assert record["selected_candidate"]["rot1_deg"] == pytest.approx(best.rot1_deg)
     again = CalibrationResult.from_dict(record)
     assert again.selected_candidate.rot2_deg == pytest.approx(best.rot2_deg) and again.selected_candidate.tilt_refined
-    poni = read_poni(calibration_poni_text(result))  # Export Calibration… as .poni gives the same geometry back
+    text = calibration_poni_text(result)
+    poni = read_poni(text)  # Export Calibration… as .poni gives the same geometry back
+    assert text.startswith("# Written by GIMaP from a calibration on Lanthanum hexaboride (LaB6) of ")
+    assert f"(D cos rot1 cos rot2); GIMaP's distance D, along the direct beam, is {best.distance_mm:.2f} mm" in text
+    tilted = math.cos(geometry.rot1_rad) * math.cos(geometry.rot2_rad)
+    assert poni.tilt.distance_m == pytest.approx(geometry.distance_m * tilted, rel=1e-12)  # what the comment says
     back = poni.geometry()
     assert (back.beam_center_x_px, back.beam_center_y_px, back.distance_m) == pytest.approx(
         (geometry.beam_center_x_px, geometry.beam_center_y_px, geometry.distance_m), rel=1e-12)

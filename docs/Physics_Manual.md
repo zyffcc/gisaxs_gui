@@ -742,7 +742,8 @@ GIMaP uses two measures of a calibration.
 
 For a guided match, the recorded observed radius is r₀ + medianₛ(δₛ r₀/rₛ). Here r₀ = L tan(2θ)/p̄
 is the equivalent radius on a perpendicular detector, rₛ is the mean predicted radius of the rays in
-supporting sector s, and δₛ is the measured radial peak offset sampled in integer pixel steps.
+supporting sector s, and δₛ is the measured radial peak offset: the maximum of the sector's profile, sampled in
+integer pixel steps, refined to the vertex of the parabola through it and its two neighbours (at most half a step).
 Thus the record gives one radius per matched order in units of the mean pixel size. The ring-point RMS uses
 individual subpixel centroids on the detector.
 
@@ -773,11 +774,23 @@ An automatic assignment with too few confirmed orders is marked unverified, as a
 candidate in a GIMaP calibration JSON and as a comment in a PONI written by GIMaP. Automatic analysis does
 not adopt such a calibration for fitting or for a saved profile, and its report says why.
 
-**Line positions (Run Automatic Analysis, `tools/gimap_agent.py`).** The ring residual depends on how many rings are fitted and on what the model cannot describe. The automatic analysis therefore also checks where the standard's lines land in q:
+**Line positions (the Geometry Calibration window, Run Automatic Analysis, `tools/gimap_agent.py`).** The ring residual depends on how many rings are fitted and on what the model cannot describe. Every calibration therefore also checks where the standard's lines land in q:
 
-1. The calibration image is integrated with the candidate geometry, canonical centre and flat detector: `q = (4π/λ) sin(½ atan2(r, L))`, with r from the pixel centres; a tilted candidate is integrated with its rotations (GIMaP's pixel→q mapping, section 3.7). Bins are 0.0015 Å⁻¹ wide; bins with at least 20 pixels count.
+1. The calibration image is integrated with the candidate geometry, canonical centre and flat detector: `q = (4π/λ) sin(½ atan2(r, L))`, with r from the pixel centres; a tilted candidate is integrated with its rotations (GIMaP's pixel→q mapping, section 3.7). Bins are 0.0015 Å⁻¹ wide, or one pixel in q at the lowest line of the standard when that is finer, `Δq_px = (4π/λ) cos θ · ½ cos²2θ · p̄/L` (a calibrant far from the detector); bins with at least 20 pixels count.
 2. For every line with at least 12 such bins within ±0.025 Å⁻¹, a Gaussian on a linear background is fitted.
-3. A line is accepted when the amplitude exceeds 5 times the noise (the standard deviation of the points more than 3 widths from the centre), the fitted centre lies within 0.02 Å⁻¹ of the line, and the Gaussian σ lies between 0.0008 and 0.015 Å⁻¹.
+3. A line is accepted when the amplitude exceeds 5 times the noise (the standard deviation of the points more than 3 widths from the centre), the fitted centre lies within 0.02 Å⁻¹ of the line, and the Gaussian σ lies between 0.0008 Å⁻¹ (times the bin width over 0.0015 Å⁻¹ with finer bins) and 0.015 Å⁻¹.
+
+The Geometry Calibration window shows, beside *Matched rings*, the largest |q_m,fit − q_m,line| / q_m,line of the
+selected solution, and each line's signed value in the tooltip: the error of q the geometry gives on this image. On
+the public AgBh frame at λ = 1.0 Å (section 3.8) the five orders lie at −0.077, −0.009, −0.021, +0.005 and +0.023 %
+(ε = 0.027 %).
+One line off alone points to a misidentified ring or an asymmetric peak; all lines off together, to a wrong
+wavelength or standard. A harmonic assignment (every second order) also places its lines; the tooltip then lists
+only every second line number. The guided-match offsets above are not used as errors of q: they are maxima of
+sector profiles of the log-contrast image with its smooth background subtracted (made to find weak rings), and on
+the public AgBH frame they lie +0.05 to +0.08 % out from these line positions. Measured on the recorded counts at the
+same geometry they lie −0.01 to +0.05 % out; the rest is the difference between a sector's maximum and the centre of
+an asymmetric ring.
 
 ```text
 ε = (1/M) Σ_m |q_m,fit − q_m,line| / q_m,line          (M accepted lines)          (3.9)
@@ -813,7 +826,16 @@ Apply in Geometry Calibration turns the selected candidate into an instrument pr
 - `α_i = 0` for a new profile; an updated profile keeps its α_i;
 - GIMaP asks before an update moves the beam centre by more than 10 px or the distance by more than 5 %;
 - the detector tilt: rot1, rot2, rot3 of the candidate become the rotations of the geometry (centre and distance stay those of the direct beam);
-- the profile's `source` names the standard, the time, the image, the 1σ of centre and distance, the fitted tilt with its 1σ and where the energy came from.
+- the profile's `source` names the standard, the time, the image, the 1σ of centre and distance, the fitted tilt with its 1σ and where the energy came from;
+- the calibration in numbers (`geometry_calibration`): the standard, the lines matched, the ring-point RMS, the 1σ of distance, centre and tilt with their method, the wavelength, the line check (number of lines, mean and largest |Δq/q|) and the largest |Δq/q| the tilt makes (section 3.8). Changing the geometry afterwards removes it. The analysis record of every frame reduced with the profile copies it, and *Copy Methods Text* states the standard, the ring-point RMS, the 1σ and the line check when the frame's distance, wavelength, beam centre and tilt are the calibration's (never the image's name).
+
+How the 1σ of the distance enters a d-spacing: with r = L tan 2θ fixed on the detector, `Δd/d = cos²θ cos2θ · σ_L/L`
+(at most σ_L/L, reached at small angles). The beam centre enters through the radius: on a full ring the shifts on
+opposite sides cancel to first order; on a partial ring (a GIWAXS half-ring, a sector) of radius r it adds about
+`cos²θ cos2θ · f σ_c / r`, with f = 2/π for a half-ring averaged across the horizon and f = 1 for a narrow sector
+along the shift. Errors common to the calibrant and the sample cancel (a wrong wavelength the same for both); the
+calibration does not cover a sample displaced from the calibrant's position along the beam, nor a different
+wavelength.
 
 Implementation: `src/gimap/features/calibration/domain/instrument_profile.py`, `src/gimap/features/calibration/domain/manual_refinement.py`
 
@@ -979,6 +1001,12 @@ are fitted at fixed tilt. An explicit engine request for `tilt="on"` allows two 
 In a calibration JSON, `metadata.ring_point_fits` stores the before and after values for each geometry and its matched lines. Headless summaries give both values directly on each solution.
 
 **Uncertainty.** Section 3.3 gives the uncertainty for each parameter from the final set of centroids. For a fitted tilt, the record includes `rot1_sigma_deg` and `rot2_sigma_deg`.
+
+**What the tilt changes.** Beside rot1 and rot2 the window gives the largest `|q_tilted/q_flat − 1|` over the valid
+pixels of the calibration image at q at or above the lowest matched line (every second pixel in each direction), with
+the tilted and the untilted detector at the same direct-beam centre and distance. It tells whether the tilt matters
+for the error of q a result needs; the fitted tilt is always used. On the public AgBh frame rot_1 = −0.30 ± 0.15° and
+rot_2 = 0.67 ± 0.18° change q by up to 0.15 %.
 
 A manual centre or distance change does not refit the rings. It invalidates the assignments,
 the confidence rating, both kinds of RMS and their uncertainties. The current solution is unverified.
@@ -2061,7 +2089,12 @@ powder rings). The report gives:
 - the ordered structure the positions of the peaks without a caveat are consistent with, by the ratio test of §6.12
   (lamellae, hexagonally packed cylinders, BCC and FCC spheres, the double gyroid; a first reflection below
   0.3 Å⁻¹), with d₁ from all its reflections. A position counts as known to half a bin or to twice the median fitted
-  error of the peaks, whichever is larger, so that one uncertain peak does not widen the match for all. Heights and
+  error of the peaks, whichever is larger, so that one uncertain peak does not widen the match for all. All the peaks
+  are judged; when they name no structure, those higher than 1 % of the highest, then 5 % as in §6.12. The peaks left
+  out within the structure's range are named (a second phase, or weaker rings). On the public silver behenate frame
+  the peaks above 1 % are its orders 1–5; three weaker peaks at 0.130, 0.260 and 0.390 Å⁻¹ are named apart. Analyze ▸
+  Results then gives this structure's spacing in the row *Characteristic length 2π/q\** of the same frames, in place of
+  the estimate from the maxima of the curve. Heights and
   areas are not corrected for solid angle or polarisation (§6.11): compare them only between peaks close in q.
 
 A peak narrower than three bins and higher than five times its background is a *spike* (§7.4), as hot pixels and
@@ -2226,6 +2259,23 @@ with rings at 0.913 and 1.010 Å⁻¹ (FWHM 0.024 and 0.026 Å⁻¹, 3.9 FWHM ap
 single fits give χ²_red = 780 and 1480 (poor fits, SNR 29 and 24 after (7.12)); fitted together, χ²_red = 1.07, SNR
 798 and 912, and both centres lie within their errors of the truth.
 
+**Peaks with tails.** A single peak (not fitted with neighbours, neither narrower than 3 Δq nor a halo) that the
+Gaussian leaves at χ²_red > 10 is fitted again over its window, from the Gaussian's values, as a pseudo-Voigt of one
+FWHM on the same line:
+
+```text
+I(q) = h_pk [ η / (1 + 4u²) + (1 − η) exp(−4 ln 2 · u²) ] + b_0 + b_1 (q − q_0),   u = (q − q_0) / FWHM        (7.9a)
+```
+
+with 0 ≤ η ≤ 1 and the bounds of the Gaussian. It replaces the Gaussian when its χ²_red (n − 6 degrees of freedom)
+is at most half the Gaussian's. Small or strained crystallites give a peak Lorentzian tails, which a Gaussian widens
+to take in: its FWHM then exceeds the width at half maximum. The area is A = h_pk FWHM (η π/2 + (1 − η) √(π / (4 ln 2))),
+σ_A from the covariance of h_pk, FWHM and η; the report names the shape and η. On the public silver behenate frame the
+Gaussians of orders 1–5 leave χ²_red = 3 100–160 000 with FWHM 0.0045–0.0050 Å⁻¹. The pseudo-Voigts (η = 0.82–0.98) give
+FWHM 0.0038–0.0039 Å⁻¹, within 2 % of the widths at half maximum of the points, χ²_red 3–14 times lower, and centres
+that move by less than 5 × 10⁻⁵ Å⁻¹. A peak still above χ²_red = 10 is asymmetric or has an unresolved shoulder
+(*poor_fit*).
+
 **Goodness of fit and errors.** With n points in the window and C the covariance matrix returned for absolute σ:
 
 ```text
@@ -2266,7 +2316,7 @@ covariance of h_pk and FWHM from C (indices h and w), so their correlation is in
 | step_edges (with spike) | a flat-topped box: its 20 %→80 % rise or fall within 3 bins of the 3-bin average, half-maximum width ≥ 15 bins and ≥ 3 × its edges, top ≥ 10 σ | caveat |
 | broad | FWHM above 0.15 q_0 (a halo) | caveat; no size |
 | overlap | another peak closer than 0.75 (FWHM_1 + FWHM_2) | reported only |
-| poor_fit | χ²_red of the peak fit above 10 | reported ("poor fit") in the peak table; the errors are those of equation 7.12 |
+| poor_fit | χ²_red of the peak fit above 10 (of the pseudo-Voigt when it replaced the Gaussian) | reported ("shape misfit") in the peak table; the errors are those of equation 7.12; position and width are approximate; not used as the instrument's resolution |
 | fit_failed | no usable profile fit | caveat |
 
 A peak with a caveat (step_edges, spike, fit_failed, weak or broad, in this order of precedence) is listed in the
@@ -2276,11 +2326,12 @@ end of the data: check". The peaks left, without a caveat and not at the edge, a
 
 **Series hints.** From each of the three lowest-q reliable peaks below 0.5 Å⁻¹ (d above 12.6 Å: a lamellar stack or a
 mesophase; the orders of an atomic lattice, such as h00 of a perovskite, are reflections the phases index), GIMaP looks
-for the orders of a lamellar series (1 : 2 : 3 : 4) and of a hexagonal series (1 : √3 : 2 : √7 : 3), each order matched within 2 % of its
-expected q. A series is reported when at least three orders (the first included) match. The orders of a lamellar
-series must follow one another: the search ends at the first missing order. A hexagonal series must include √3 or √7, the orders a
-lamellar series does not have. Only the matched ratios are listed beside the series name. No phase is assigned.
-When the layer period below is reported, report.md leaves out the lamellar hints.
+for the orders of a hexagonal series (1 : √3 : 2 : √7 : 3), each order matched within 2 % of its expected q. A series
+is reported when at least three orders (the first included) match, √3 or √7 among them. Only the matched ratios are
+listed beside the series name. No phase is assigned. Orders 1 : 2 : 3 … of one spacing are not a hint: they are the
+layer period below, whose spacing is fitted to every order with its error (a check of ratios within 2 % of the lowest
+peak would call series that the layer period rejects); the tool find_peaks gives them by the same rule, without the
+sector comparison and the phases.
 
 **Layer period.** The orders q_h = h q₁ of one spacing among the reliable peaks give the repeat distance D = 2π/q₁
 of a layer stack: a layer and its spacer, not the thickness of one layer. Peaks that the phases given index are left
@@ -2534,7 +2585,7 @@ Implementation: `src/gimap/features/assistant/domain/orientation.py` and `src/gi
 
 ### 7.8 Crystallite size (Scherrer)
 
-The Scherrer equation (Scherrer, 1918) written in q gives the crystallite size τ (the code's `L`) from the FWHM of the Gaussian fit (7.9) in Å⁻¹:
+The Scherrer equation (Scherrer, 1918) written in q gives the crystallite size τ (the code's `L`) from the FWHM of the peak fit (7.9, or the pseudo-Voigt 7.9a) in Å⁻¹:
 
 ```text
 τ = 2π K / β_q                                                                               (7.30)
@@ -2552,7 +2603,9 @@ none of them is subtracted. **Fit Peaks in a Window** removes the footprint by c
 Process with AI can pass K and FWHM_instr to the tool.
 
 **FWHM_instr from a calibrant.** **Use as Instrument Resolution** in the results of a powder run (§6.13) keeps the
-FWHM of its rings without a caveat, (q_k, FWHM_k, σ_k), with the run's distance, wavelength and pixel size. Fit Peaks
+FWHM of its rings without a caveat whose shape the fit describes (not *poor_fit*), (q_k, FWHM_k, σ_k): of the
+Gaussian, or of the pseudo-Voigt (7.9a) of a ring with tails, as Fit Peaks in a Window measures a width. It keeps
+them with the run's distance, wavelength and pixel size. Fit Peaks
 in a Window then takes FWHM_instr at the centre q_c of its window, linearly between the two rings about q_c (σ from
 those of the two rings), or the FWHM of the nearest ring when q_c lies beyond them; a law fitted to a few rings
 (Caglioti) can swing far beyond the last one. It does so only for a frame whose distance is within 1 %, and whose
@@ -2562,7 +2615,9 @@ resolution along q_y. The calibrant is kept, with the date it was given, for lat
 frame of its set-up and take it only when accepted: the beam size and the slits, which the set-up check does not see,
 change the widths too. The record and the CSV header name the calibrant (with its SHA-256), its rings and set-up, q_c
 and how FWHM_instr was taken. The calibrant's own crystallites must be large: LaB₆, Si or CeO₂ give the instrument's width, while the
-rings of silver behenate are wider.
+rings of silver behenate, and of any ordered mesophase, are wider. The button is therefore not offered for a frame
+whose file name names silver behenate, for rings that name an ordered structure (§6.12), or when every ring is
+*poor_fit*; the Results say which.
 
 No size is given when FWHM ≤ FWHM_instr or FWHM > 0.15 q_0. For such a halo the report gives 2π/FWHM as a correlation
 length.
@@ -2624,8 +2679,8 @@ check (exit code 2). They qualify results the run computed, so the run is *compl
   side by side (4-neighbours), or one with a pixel above half the level among its 8 neighbours. The level is the upper
   limit of the valid raw range when one is set, else the counter's full scale 2ⁿ − 1 (12 ≤ n ≤ 32) when it equals the
   frame's highest value (single frames only). Saturation lowers the height and area and flattens I(χ), so f moves
-  towards the isotropic value. A frame with neither level (floating-point or processed frames, sums) is not checked,
-  and a decision of the run says so.
+  towards the isotropic value. A frame with neither level (an integer frame whose highest value is no full scale, a
+  floating-point or processed frame, a sum) is not checked, and a decision of the run says so.
 - *peak edge*: the share of valid pixels among those above the horizon differs by more than 20 % between the six equal
   q slices of q₀ ± w: a gap, the beamstop or a mask edge runs along the peak and shapes its position, width and area
   in I(q).
@@ -3282,8 +3337,9 @@ starting centre and with a Gaussian of FWHM_instr, as discrete weights v_j at of
 of a point step. w_k is then the peak's own width, and τ = 2πK / w_k with no subtraction; it may go down to a tenth
 of a point step. Subtracting the footprint's FWHM in quadrature instead is wrong when the sample cuts the footprint
 (a box) or the peak has Lorentzian content: for 30 nm crystallites under a 10 mm box (D = 300 mm, 2θ = 10°,
-λ = 1 Å) it gives 46–108 nm, the convolution 30 nm. αi, D and λ are the frame's; a frame without αi is fitted without the footprint, and the
-result says so. The window is also fitted without the footprint; when its χ²ᵣ exceeds 5 χ²ᵣ(without) + 5, or
+λ = 1 Å) it gives 46–108 nm, the convolution 30 nm. αi, D and λ are the frame's; a frame without αi, and a transmission frame (whose profile may still carry an αi),
+are fitted without the footprint, and the result says so; for a transmission curve **Beam height** and **Sample
+length** are greyed out. The window is also fitted without the footprint; when its χ²ᵣ exceeds 5 χ²ᵣ(without) + 5, or
 2 χ²ᵣ(without) + 2 with a peak pinned at its narrowest, the footprint given is longer than the peaks allow (a sample only partly
 lit, a wrong αi or h), and the fit without it is kept with that said. The fit is repeated with h and L_s 10 %
 smaller and larger; when the size moves by more than 5 %, the sizes of both are given beside it. A peak whose own width the footprint hides — w_k at its lower limit, below
@@ -8079,8 +8135,15 @@ named by these ranges and not by their names; the q box; for GISAXS the q range 
   screen. Without α_c and with 0 < α_i < 2 α_c,max (2.6) the paragraph says that q_z is the one in vacuum. With α_c it
   says where α_c came from when the record knows (2.6): a composition and density, the crystal's composition and
   density, the Yoneda band, tabulated constants, or the program's starting value.
-- File names, folders and instrument-profile names are never written; they remain in the record and in the `#` lines
-  (14.3). The calibrant, the beamline and the sample are not in the record and are not said.
+- After the tilt and roll comes how the geometry was calibrated, when the instrument profile holds a fitted
+  calibration (`geometry_calibration`, 3.5) and the frame has its distance, wavelength, beam centre and tilt (a
+  centre moved by hand afterwards is not the calibration's): the standard and the number of rings, the ring-point
+  RMS, the distance with its 1σ, the 1σ of the beam centre with how it was found, σ_L/L as the most the distance
+  adds to the relative error of a d-spacing (3.5), and the line check (the number of lines, the largest and mean
+  |Δq/q|, 3.4). A manual or unverified geometry gives no such sentence; a fitted one without 1σ gives
+  the standard and the rings only.
+- File names, folders and instrument-profile names are never written, nor the calibration image's name; they remain
+  in the record and in the `#` lines (14.3). The beamline and the sample are not in the record and are not said.
 - Numbers have fixed digits: λ to 6 significant digits, E to 0.01 keV, the distance to 0.1 mm, angles and q to 3–4
   significant digits. The same record gives the same paragraph.
 - The sentences are English templates; the Chinese paragraph uses the same templates translated, with the same

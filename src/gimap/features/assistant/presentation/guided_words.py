@@ -29,8 +29,9 @@ from ..application.pipeline_layers import (CRYSTAL_CRITICAL, CRYSTAL_ONLY, DEFAU
                                            FILM_TOO, LAYER_RANGE, LAYER_STRICT, LEFT_OUT, OFFSET, OTHER_RANGE,
                                            OTHER_STRICT, POOR_FIT, POOR_FITS, SCALE_TOO, VACUUM_TOO)
 from ..application.pipeline_phases import PHASE_SCALE, TWO_DECIDED
-from ..application.powder_procedure import (INDEXED_LINE, PEAKS_LINE, PEAKS_LINE_ONE, POWDER_DECISION, POWDER_WHY,
-                                            WIDTHS_DECISION, WIDTHS_DECISION_ONE, WIDTHS_LINE, WIDTHS_LINE_ONE)
+from ..application.powder_procedure import (INDEXED_LINE, OUTSIDE, PEAKS_LINE, PEAKS_LINE_ONE, POWDER_DECISION,
+                                            POWDER_WHY, WIDTHS_DECISION, WIDTHS_DECISION_ONE, WIDTHS_LINE,
+                                            WIDTHS_LINE_ONE)
 from src.gimap.shared.mesophase_text import ALSO, NOT_SEEN, ORDERS_VALUE, STRUCTURE_VALUE
 from ..application.transmission_procedure import (BEAM_STOP_FAILED, BEAM_STOP_LARGE, BEAM_STOP_MASKED,
                                                   INCIDENCE_NOT_USED, INCIDENCE_NOT_USED_WHY)
@@ -225,7 +226,7 @@ SENTENCES = (
     "q is computed with the calibration's.",
     POWDER_DECISION, POWDER_WHY, WIDTHS_DECISION, PEAKS_LINE, WIDTHS_LINE, INDEXED_LINE, RINGS_KEPT,  # powder rings
     WIDTHS_DECISION_ONE, PEAKS_LINE_ONE, WIDTHS_LINE_ONE, RINGS_KEPT_ONE,
-    ORDERS_VALUE, STRUCTURE_VALUE, NOT_SEEN, ALSO,  # the ordered structure of a powder run's rings (shared/mesophase)
+    ORDERS_VALUE, STRUCTURE_VALUE, NOT_SEEN, ALSO, OUTSIDE,  # a powder run's ordered structure (shared/mesophase)
     BEAM_STOP_LARGE, BEAM_STOP_FAILED, BEAM_STOP_MASKED,  # transmission_procedure: the beam stop of a SAXS frame
     INCIDENCE_NOT_USED, INCIDENCE_NOT_USED_WHY,
 ) + tuple(fit_names.SENTENCES.values())  # the notes of a Predict-parameters solution, with the Model table's names

@@ -33,6 +33,8 @@ PEAK_WINDOW_ZH = {
     "the fit of each peak":
         "{orders} 级衍射峰（d = {d} nm）的宽度在两条直线周围的分散都超出其误差，两组数值都不可靠（Williamson–Hall："
         "L₀ = {wh_size}，ε = {strain}；仲晶：L₀ = {pc_size}，g = {g}）：请检查每个峰的拟合",
+    "L₀ is from integral breadths (area ÷ height) with K = 1, the L column from each FWHM with K = 0.9: compare L₀ with "
+    "L₀ only": "L₀ 由积分宽度（面积 ÷ 峰高）按 K = 1 得到，L 列由各峰的 FWHM 按 K = 0.9 得到：L₀ 只与 L₀ 比较",
     "Widths of orders {orders} (d = {d} nm) do not grow with the order beyond their errors: the size alone broadens "
     "them, L₀ = {size}":
         "{orders} 级衍射峰（d = {d} nm）的宽度不随级数增大（在误差范围内）：只有尺寸展宽，L₀ = {size}",
@@ -143,6 +145,10 @@ PEAK_WINDOW_ZH = {
     "check Beam height and Sample length":
         "峰比照亮 {length} mm 时应有的宽度还窄（带足迹 χ²ᵣ {with_it}，不带 {without}）：请检查光束高度和样品长度",
     "the frame has no incidence angle αi": "这一帧没有入射角 αi",
+    "the frame is in transmission: the beam crosses the sample instead of lighting a length of it":
+        "这一帧是透射测量：光束穿过样品，不在样品上照亮一段长度",
+    "Not used in transmission: the beam crosses the sample instead of grazing along it.":
+        "透射测量不用：光束穿过样品，而不是掠过样品表面。",
     "the frame has no sample–detector distance or wavelength": "这一帧没有样品到探测器的距离或波长",
     "a lower bound: the footprint's width hides the peak's own": "下限：光斑足迹的展宽掩盖了峰本身的宽度",
     "{low}–{high} nm for the footprint ±10 %": "足迹 ±10 % 时为 {low}–{high} nm",

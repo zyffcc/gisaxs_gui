@@ -665,7 +665,7 @@ def test_matched_profile_is_not_evidence_a_calibration_file_was_reloaded():
     geometry = dict(instrument_profile="Example", profile_source="automatic analysis: example.poni [/test/example.poni]",
                     source="instrument profile 'Example'", resolved_by="matched", incidence_deg=.25)
     summary = applied_inputs(dict(geometry=geometry))
-    assert "Saved profile" in summary and "not reloaded" in summary and "example.poni" not in summary
+    assert "Saved profile" in summary and "no calibration file read" in summary and "example.poni" not in summary
     geometry["source"] = "example.poni"
     assert "Calibration · example.poni" in applied_inputs(dict(geometry=geometry))
 

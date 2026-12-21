@@ -17,7 +17,9 @@ USABILITY_GIWAXS_ZH = {
         "✓ 表示该峰无警告。将鼠标停在 ⚠ 上，或选中峰并打开拟合细节，查看需核对的原因。",
     "narrower than 3 bins (its width is set by the binning)": "窄于 3 个分箱（峰宽受分箱限制）",
     "overlaps a neighbouring peak": "与邻峰重叠",
-    "poor fit (χ²_r above 10): not one Gaussian on a line; its ± are scaled by √χ²_r":
-        "拟合不佳（约化 χ² 大于 10）：单高斯峰加线性背景不能充分描述峰形；误差已乘以约化 χ² 的平方根。",
+    "shape misfit (χ²_r above 10): an asymmetric peak or an unresolved shoulder, which neither a Gaussian nor a "
+    "pseudo-Voigt on a line describes; its position and width are approximate, its ± scaled by √χ²_r":
+        "峰形不符（约化 χ² 大于 10）：峰不对称或有未分开的肩峰，高斯峰和赝 Voigt 峰加线性背景都描述不了；峰位和宽度只是近似，"
+        "误差已乘以约化 χ² 的平方根。",
     "Orientation checks": "取向核查",
 }

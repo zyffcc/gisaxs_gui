@@ -33,8 +33,10 @@ ASSISTANT_RUNTIME_ZH = {
     "at the end of the data: check": "位于数据末端：请检查",
     "The peak lies within 1.5 widths of the end of the measured q range: its shape and position may be cut off. Look at I(q) before using it.":
         "这个峰距测量 q 范围的末端不到 1.5 个峰宽：它的形状和位置可能被截断。使用前请查看 I(q)。",
-    "Where the peak is: the centre of a Gaussian fitted on a local linear background to the radial I(q) of the whole detector (all χ).":
-        "峰的位置：在整个探测器（所有 χ）的径向 I(q) 上，以局部线性背景拟合的高斯峰的中心。",
+    "Where the peak is: the centre of the peak fitted on a local linear background to the radial I(q) of the whole "
+    "detector (all χ): a Gaussian, or a pseudo-Voigt where the Gaussian misses its tails.":
+        "峰的位置：在整个探测器（所有 χ）的径向 I(q) 上，以局部线性背景拟合的峰的中心：高斯峰，或在高斯峰拟合不到峰尾时用赝 Voigt 峰。",
+    "shape misfit": "峰形不符",
     "The lattice spacing of this reflection: d = 2π / q. Each value's tooltip gives 2θ for Cu Kα, to compare with a "
     "laboratory diffractogram.": "这条衍射对应的晶面间距：d = 2π / q。每个值的提示给出 Cu Kα 下的 2θ，便于和实验室衍射谱比较。",
     "2θ = {two_theta}° for Cu Kα (λ = 1.5406 Å)": "Cu Kα（λ = 1.5406 Å）下 2θ = {two_theta}°",

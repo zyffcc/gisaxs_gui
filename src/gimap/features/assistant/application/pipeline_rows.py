@@ -58,6 +58,7 @@ def peak_rows(results) -> list[dict]:
 
 
 JOINT_MODEL = "Gaussians of neighbouring peaks fitted together on one local linear background"
+PSEUDO_VOIGT_MODEL = "pseudo-Voigt on a local linear background (the Gaussian missed its tails)"
 
 
 def peak_fit(search, peak) -> Optional[dict]:
@@ -70,7 +71,10 @@ def peak_fit(search, peak) -> Optional[dict]:
     neighbours = [{"q": other.q, "height": other.height, "fwhm": other.fwhm}
                   for other in search.peaks if other is not peak and other.q in getattr(peak, "joint_with", ())]
     record = clean({
-        "model": JOINT_MODEL if neighbours else "Gaussian on a local linear background",
+        "model": (JOINT_MODEL if neighbours else PSEUDO_VOIGT_MODEL if peak.eta is not None
+                  else "Gaussian on a local linear background"),
+        "eta": peak.eta, "eta_err": peak.eta_err if peak.eta is not None else None,
+        "gaussian_reduced_chi2": peak.gaussian_chi2,
         "window": [low, high], "points": int(inside.sum()),
         "height": peak.height, "background": peak.background, "slope": peak.slope, "area": peak.area,
         "area_err": peak.area_err,
