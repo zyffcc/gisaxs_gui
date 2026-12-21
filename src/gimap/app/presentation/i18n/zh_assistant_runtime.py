@@ -87,8 +87,8 @@ ASSISTANT_RUNTIME_ZH = {
         "无法比较：面内扇区未测量，面外扇区在阴影中",
     "a spike one or two bins wide far above the background: hot pixels, a module edge or a zinger rather than diffraction (check whether the calibration image shows it too)":
         "一个只有一两个 bin 宽、远高于背景的尖峰：更可能是热像素、模块边缘或宇宙射线（zinger），而不是衍射（请检查标定图像中是否也有）",
-    "its shape could not be fitted: look at the image at this q (module gap, detector edge, overlap)":
-        "无法拟合它的形状：请在图像上查看这个 q 处（模块缝隙、探测器边缘、重叠）",
+    "its shape could not be fitted: look at the image at this q (module gap, detector edge, a shadow, overlap)":
+        "无法拟合它的形状：请在图像上查看这个 q 处（模块缝隙、探测器边缘、阴影、重叠）",
     "weak (3–5σ): tentative, may be noise": "弱（3–5σ）：待定，可能是噪声",
     "a broad halo (amorphous or liquid-like order), not a crystalline reflection": "宽的晕环（非晶或类液体有序），不是晶体衍射",
     "{ranges} at q {q}": "{ranges}（q {q}）",

@@ -8048,7 +8048,13 @@ window's records:
   spelling of the units in the column names: `qy (A^-1), I, sigma`, `q (A^-1), I, sigma, I_fit`, `chi (deg)`) and
   begins with the same `#` lines: `# GIMaP v… (command line); settings and decisions in report.json`, one
   `# input: <file> sha256 <digest>` line per input file, `# frame:` and `# geometry:` (distance, direct beam,
-  wavelength, α_i, detector tilt, and α_c when q_z is refracted). `fit_solutions.csv` then says what the table is
+  wavelength, α_i, detector tilt, and α_c when q_z is refracted), then `# user mask:` when it leaves pixels out
+  (`# mask traced in the frame:` when it holds only traced shadows; its pixels and share of the detector, and each
+  edit after the last Clear in short: the mask image by name, a beam stop or a shadow at the edge traced in the frame,
+  each q annulus with its limits, each value rule with its level, grow and shrink with their radius, invert, eraser,
+  the number of regions drawn and of drawn regions restored) and `# bad pixels left out:` (hot, dead, in defective
+  lines) when there are any.
+  `fit_solutions.csv` then says what the table is
   and the units of its columns. One function writes these lines for the command line and for the files Analyze
   exports in the window (`export_record.provenance_lines`; there the first line reads `(Analyze)`).
   Read through all initial `#` lines. The number of input files can vary even for a single frame.
@@ -8146,8 +8152,13 @@ Implementation: `src/gimap/features/prediction/application/record.py`,
 record (14.2) alone. Each sentence states one item of the record, in this order: the measurement (technique, detector
 and pixel size, λ with E = hc/λ, hc = 12.398 keV·Å, the distance, α_i), a detector tilt or sample roll of 0.01° or
 more, the frames summed and the exposure, the dark and background frames and the flat field, the pixels left out
-(hot, dead, defective lines, module gaps, a value range, the shadow of the beam stop traced by Find beam stop, a user
-mask) and a mirror fill, the intensity corrections
+(hot, dead, defective lines, module gaps, a value range, the shadow of the beam stop traced by Find beam stop, a
+shadow at the edge of the detector, and the user mask's own edits: a mask image, each q annulus with its limits, each
+value rule with its level, and the number of regions drawn; the general phrase *the regions of a user-defined mask*
+when an edit restores, grows, shrinks or inverts pixels; only the edits after the last Clear, which also removes a mask
+image; nothing when the mask leaves no pixel out; file names are not written) with the pixels and share of the
+detector the mask covered (*the user mask*, or *the mask traced in the frame* when it holds only traced shadows), and
+a mirror fill, the intensity corrections
 (5.1–5.4), refraction (2.6), the reduction (bins and q range of I(q), and how many bins hold measured pixels when some do not; the χ of the sectors and the χ and q range of each region,
 named by these ranges and not by their names; the q box; for GISAXS the q range of each cut), the normalisation and its unit (4.12), the error model (14.2) and the release that wrote the record.
 

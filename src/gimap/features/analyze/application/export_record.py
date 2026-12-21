@@ -28,6 +28,7 @@ from src.gimap.shared.geometry.header_check import incidence_evidence
 from src.gimap.shared.geometry.calibration_origin import origin_of
 from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS
 from src.gimap.shared.geometry.q_inverse import q_of_positions
+from src.gimap.shared.methods_text import mask_edits_in_effect
 from src.gimap.shared.signed_cut import FIT_HALVES
 from src.gimap.shared.version import SOFTWARE as RELEASE
 
@@ -341,7 +342,58 @@ def provenance_lines(record: Mapping[str, Any], written_by: str, settings: Optio
             lines[-1] += ", geometry: unverified"
         if record.get("incidence_carried_from_folder"):
             lines[-1] += f", alpha_i carried over from {record['incidence_carried_from_folder']} (not confirmed)"
-    return lines + intensity_lines(record)
+    return lines + mask_lines(record) + intensity_lines(record)
+
+
+def mask_lines(record: Mapping[str, Any]) -> list[str]:
+    """What was masked, from the record: the user mask's pixels and share and each of its edits in short (traced
+    shadows, q ranges, value rules, regions drawn, a mask image by name), and the bad pixels left out."""
+    corrections, parts = record.get("corrections") or {}, []
+    pixels, shape = record.get("drawn_mask_pixels") or 0, record.get("frame_shape") or ()
+    image, edits = mask_edits_in_effect(corrections)  # (a Clear removes what came before it, the image too)
+    if image:
+        parts.append(f"mask image {Path(str(corrections['mask_path'])).name}")
+    drawn = restored = 0
+    own = image or any(edit.get("origin") not in ("beam_stop", "edge_shadow") for edit in edits)
+    for edit in edits:
+        kind, origin, value = edit.get("kind"), edit.get("origin"), edit.get("value")
+        restore = " (restored)" if edit.get("mode") == "include" else ""
+        if kind == "image" and edit.get("path"):
+            parts.append(f"mask image {Path(str(edit['path'])).name}")
+        elif origin == "beam_stop":
+            parts.append("beam stop traced in the frame")
+        elif origin == "edge_shadow":
+            parts.append("shadow at the detector edge traced in the frame")
+        elif kind == "q_annulus" and edit.get("points") and len(edit["points"][0]) == 2:
+            low, high = sorted(float(v) for v in edit["points"][0])
+            parts.append(f"|q| {low:.4g}-{high:.4g} A^-1{restore}")
+        elif kind in ("above", "below", "saturated") and value is not None:
+            parts.append(f"{kind} {float(value):g}" + (" x median" if edit.get("relative") else ""))
+        elif kind == "negative":
+            parts.append("negative")
+        elif kind in ("grow", "shrink") and value is not None:
+            parts.append(f"{kind} {float(value):g} px")
+        elif kind in ("invert", "eraser"):
+            parts.append(kind)
+        elif restore:
+            restored += 1
+        else:
+            drawn += 1
+    if drawn:
+        parts.append(f"{drawn} drawn region" + ("s" if drawn != 1 else ""))
+    if restored:
+        parts.append(f"{restored} drawn region" + ("s" if restored != 1 else "") + " restored")
+    lines, size = [], math.prod(shape) if shape else 0
+    if pixels:  # (a user mask that leaves nothing out: no line)
+        share = f" ({100 * pixels / size:.2g} % of the detector)" if size else ""
+        label = "user mask" if own or not parts else "mask traced in the frame"
+        lines.append(f"{label}: {int(pixels)} px{share}" + (": " + "; ".join(parts) if parts else ""))
+    bad = record.get("bad_pixels_left_out") or {}
+    found = {key: int(bad.get(key) or 0) for key in ("hot", "dead", "defective_line_pixels")}
+    if any(found.values()):
+        lines.append(f"bad pixels left out: {found['hot']} hot, {found['dead']} dead, "
+                     f"{found['defective_line_pixels']} in defective lines")
+    return lines
 
 
 def intensity_lines(record: Mapping[str, Any]) -> list[str]:

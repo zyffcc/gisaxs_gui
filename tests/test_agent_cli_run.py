@@ -300,15 +300,17 @@ def test_every_csv_starts_with_the_same_lines_that_name_the_inputs(two_of_one_na
     assert {path.name for path in tables} == {"horizontal.csv", "vertical.csv", "fit_curve.csv", "fit_solutions.csv"}
     poni = two_of_one_name["poni"]
     inputs = [f"# input: galaxi_data.tif sha256 {digest}", f"# input: {poni.name} sha256 {_sha256(poni)}"]
-    common = 1 + len(inputs) + 3  # software, every input, frame, geometry, error model
+    common = 1 + len(inputs) + 4  # software, every input, frame, geometry, bad pixels left out, error model
     heads = {path.name: path.read_text(encoding="utf-8").splitlines()[:common] for path in tables}
     assert len({tuple(head) for head in heads.values()}) == 1, heads
     head = heads["fit_solutions.csv"]
     assert head[0] == f"# {SOFTWARE} (command line); settings and decisions in report.json"
-    assert head[1:-3] == inputs and head[-3].startswith("# frame: ")
+    assert head[1:-4] == inputs and head[-4].startswith("# frame: ")
     report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
     angle = report["geometry"]["incidence_deg"]
-    assert head[-2].startswith("# geometry: distance 1730.0000 mm, direct beam (") and f"alpha_i {angle:.4g} deg" in head[-2]
+    assert head[-3].startswith("# geometry: distance 1730.0000 mm, direct beam (")
+    assert f"alpha_i {angle:.4g} deg" in head[-3]
+    assert head[-2].startswith("# bad pixels left out: ") and head[-2].endswith(" in defective lines")
     assert head[-1] == "# error model: poisson, observed sample shot variance"
     solutions = (folder / "fit_solutions.csv").read_text(encoding="utf-8").splitlines()[common:]
     assert solutions[0].startswith("# GISAXS fit solutions [") and solutions[1].startswith("# units: ")

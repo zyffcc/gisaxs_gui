@@ -264,7 +264,10 @@ def test_after_an_automatic_analysis_the_frame_has_one_spacing_the_fitted_rings_
         panel.ordered_found(results_key(analysis.path), None, found)
         said = _spacing_text(panel)
         assert said.startswith("d = 5.8384(24) nm from 5 orders at 1:2:3:4:5") and own not in said
-        assert "q = 0.13 Å⁻¹ are not its reflections" in said and said.endswith("of Run Automatic Analysis")
+        assert "q = 0.13 Å⁻¹ are not its reflections" in said
+        before = {row.key: row for row in report.rows}["spacing"].values["d"]  # the number it replaces, said first
+        assert (f"(a lamellar stack); from the fitted ring peaks of Run Automatic Analysis (the maxima of the curve "
+                f"gave d = {before} nm); the fitted rings") in said
         path = write_model_free(panel.report, tmp_path / "numbers.csv")
         text = path.read_text(encoding="utf-8")
         assert "5.8384(24)" in text and '"spacing_from_fitted_rings": {"d1_A": 58.384}' in text

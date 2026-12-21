@@ -492,7 +492,8 @@ def caveat(peak: "Peak") -> str:
             "zinger rather than diffraction (check whether the calibration image shows it too)"
         )
     if "fit_failed" in peak.flags:
-        return "its shape could not be fitted: look at the image at this q (module gap, detector edge, overlap)"
+        return ("its shape could not be fitted: look at the image at this q (module gap, detector edge, a shadow, "
+                "overlap)")
     if "weak" in peak.flags:
         return "weak (3–5σ): tentative, may be noise"
     if "broad" in peak.flags:

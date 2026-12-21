@@ -56,8 +56,8 @@ GIWAXS_TEXT = (
     "(981 × 1043 pixels of 172 µm) at a wavelength of 1 Å (12.40 keV), 284.5 mm from the sample, at an incidence angle "
     "of 0.15°. 2 frames were summed (total exposure 20 s). A dark frame was subtracted. A background frame scaled by "
     "the ratio of the two frames' exposure times (3) was subtracted. The intensities were divided by a flat field. "
-    "The reduction left out 3 hot pixels, 1 dead pixel, the gaps between the detector modules and the regions of a "
-    "user-defined mask. The intensities were corrected for the pixels' solid angle, the polarisation of the beam "
+    "The reduction left out 3 hot pixels, 1 dead pixel, the gaps between the detector modules and the pixels of a "
+    "mask image. The intensities were corrected for the pixels' solid angle, the polarisation of the beam "
     "(horizontal fraction 0.95) and absorption in a 300 nm film (attenuation length 12 µm). q_z was calculated inside "
     "the film, with a critical angle of 0.12°, for the refracted incident and exit beams. The patterns were converted "
     "to q = (4π/λ) sin θ (2θ the scattering angle) and azimuthally averaged above the sample horizon into 1500 bins "
@@ -105,9 +105,57 @@ def test_a_traced_beam_stop_is_named_as_such_and_a_drawn_mask_as_the_user_s():
     assert ("the shadow of the beam stop, traced in the frame as the pixels darker than a threshold and any thin dark "
             "lines of its holder") in text
     assert "user-defined mask" not in text
+    assert "The mask traced in the frame covered 2821 pixels (0.28 % of the detector)." in text
     record["corrections"]["mask_shapes"].append({"kind": "rectangle", "origin": ""})
-    assert "beam stop" in methods_text(record) and "user-defined mask" in methods_text(record)
+    assert "beam stop" in methods_text(record) and "one region drawn on the detector" in methods_text(record)
+    assert "The user mask covered 2821 pixels" in methods_text(record)
     assert "束流挡块的阴影" in methods_text(record, in_chinese)
+
+
+def test_the_user_mask_says_what_its_edits_left_out() -> None:
+    """“the regions of a user-defined mask” told a reader nothing to repeat: the q ranges, value rules and the
+    number of regions drawn are named (no file names), with the share of the detector; an edit that restores or
+    grows pixels keeps the general phrase."""
+    from src.gimap.features.analyze.presentation.bindings.methods_copy import in_chinese
+
+    record = copy.deepcopy(GIWAXS)
+    record["corrections"].update(mask_path=None, mask_shapes=[
+        {"kind": "q_annulus", "points": [[0.02, 0.01]]}, {"kind": "above", "value": 1e6},
+        {"kind": "below", "value": 0.2, "relative": True}, {"kind": "rectangle", "points": [[0, 0], [5, 5]]},
+        {"kind": "polygon", "points": [[0, 0], [5, 0], [5, 5]]}])
+    record["drawn_mask_pixels"] = 51160
+    text = methods_text(record)
+    assert ("the pixels at |q| = 0.01–0.02 Å⁻¹, the pixels above 1000000 counts, the pixels below 0.2 × the median and "
+            "2 regions drawn on the detector.") in text
+    assert "The user mask covered 51160 pixels (5 % of the detector)." in text
+    assert "|q| = 0.01–0.02 Å⁻¹ 处的像素" in methods_text(record, in_chinese)
+    record["corrections"]["mask_shapes"].append({"kind": "eraser", "points": [[1, 1]], "radius": 2})
+    assert "the regions of a user-defined mask" in methods_text(record)
+
+
+def test_what_a_clear_or_an_invert_did_to_the_mask_is_not_said_of_the_edits_before_it() -> None:
+    """A Clear removes the edits before it and the mask image; after an Invert a traced shadow is what is kept, not
+    what is left out; a mask that leaves no pixel out says nothing; with only a traced shadow, the share is the
+    traced mask's, not a user mask's."""
+    record = copy.deepcopy(GIWAXS)
+    stop = {"kind": "polygon", "origin": "beam_stop", "points": [[0, 0], [5, 0], [5, 5]]}
+    record["corrections"].update(mask_path="masks/old.edf", mask_shapes=[stop, {"kind": "clear"},
+                                                                          {"kind": "above", "value": 5e4}])
+    record["drawn_mask_pixels"] = 120
+    text = methods_text(record)
+    assert "the pixels above 50000 counts" in text and "beam stop" not in text and "mask image" not in text
+    record["corrections"].update(mask_path=None, mask_shapes=[stop, {"kind": "invert"}])
+    text = methods_text(record)
+    assert "beam stop" not in text and "the regions of a user-defined mask" in text
+    record["corrections"]["mask_shapes"] = [stop]
+    text = methods_text(record)
+    assert "the shadow of the beam stop" in text and "The mask traced in the frame covered 120 pixels" in text
+    assert "user mask" not in text and "user-defined" not in text
+    record["corrections"]["mask_shapes"] = [stop, {"kind": "image", "path": "masks/stripes.edf"}]  # an image as an edit
+    text = methods_text(record)
+    assert "the pixels of a mask image" in text and "stripes" not in text and "The user mask covered 120" in text
+    record["drawn_mask_pixels"] = 0  # e.g. every masked pixel restored
+    assert "beam stop" not in methods_text(record) and "covered" not in methods_text(record)
 
 
 def test_no_file_name_folder_or_profile_name_is_written():
@@ -463,4 +511,4 @@ def test_a_mask_on_pixels_left_out_anyway_is_not_said_and_the_gap_guard_is() -> 
     assert render(_excluded(record)[0]) == ("The reduction left out the pixels the detector marked invalid in the "
                                             "frame and the pixels within 3 px of any of these.")
     record["user_mask_before_corrections"]["newly_excluded"] = 50
-    assert "the regions of a user-defined mask and the pixels within 3 px" in render(_excluded(record)[0])
+    assert "the pixels of a mask image and the pixels within 3 px" in render(_excluded(record)[0])

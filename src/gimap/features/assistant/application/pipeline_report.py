@@ -73,8 +73,8 @@ FLAG_WORDS = {
     "resolution_limited": "narrower than 3 bins (its width is set by the binning)",
     "overlap": "overlaps a neighbouring peak",
     "poor_fit": ("shape misfit (χ²_r above 10): an asymmetric peak or an unresolved shoulder, which neither a Gaussian "
-                 "nor a pseudo-Voigt on a line describes; its position and width are approximate, its ± scaled by "
-                 "√χ²_r"),
+                 "nor a pseudo-Voigt on a line describes (with many counts a slight asymmetry is enough, as on the "
+                 "strong rings of a calibrant); its position and width are approximate, its ± scaled by √χ²_r"),
 }
 """A flag without a caveat in the words of the peak table (report.json keeps the flags themselves)."""
 FITTED_WITH = ("fitted together with its neighbour at q = {q} Å⁻¹: their fit windows overlap, so the Gaussians share "

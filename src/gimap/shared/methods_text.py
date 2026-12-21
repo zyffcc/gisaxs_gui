@@ -128,6 +128,17 @@ RANGE = "pixels outside {low} to {high} counts"
 BELOW = "pixels below {low} counts"
 ABOVE = "pixels above {high} counts"
 USER_MASK = "the regions of a user-defined mask"
+"""The user mask when its edits do not say simply what they left out (pixels restored, grown, shrunk, inverted)."""
+MASK_IMAGE = "the pixels of a mask image"
+Q_RANGE = "the pixels at |q| = {low}–{high} Å⁻¹"
+VALUE_ABOVE, VALUE_BELOW = "the pixels above {value} counts", "the pixels below {value} counts"
+MEDIAN_ABOVE, MEDIAN_BELOW = "the pixels above {value} × the median", "the pixels below {value} × the median"
+SATURATED = "the pixels at or above the saturation level of {value} counts"
+NEGATIVE = "the pixels below zero"
+DRAWN, DRAWN_ONE = "{n} regions drawn on the detector", "one region drawn on the detector"
+USER_SHARE = "The user mask covered {pixels} pixels ({share} % of the detector)."
+TRACED_SHARE = "The mask traced in the frame covered {pixels} pixels ({share} % of the detector)."
+DRAWN_KINDS = ("rectangle", "polygon", "circle", "annulus", "ellipse", "brush")
 INVALID = "the pixels the detector marked invalid in the frame"
 GUARD = "the pixels within {guard} px of any of these"
 BEAM_STOP_MASK = ("the shadow of the beam stop, traced in the frame as the pixels darker than a threshold and any thin "
@@ -214,6 +225,11 @@ def _g(value: float, digits: int = 4) -> str:
 def _seconds(value: float) -> str:
     """An exposure as a paper writes it: 18000 s, not 1.8e+04 s (four significant digits below 10⁴ s)."""
     return f"{value:.0f}" if 1e4 <= abs(value) < 1e9 else _g(value)
+
+
+def _level(value: float, digits: int = 4) -> str:
+    """A level in counts as a paper writes it: 1000000, not 1e+06 (whole numbers below 10⁹)."""
+    return f"{value:.0f}" if 1e4 <= abs(value) < 1e9 and value == round(value) else _g(value, digits)
 
 
 def _counted(n: int, many: str, one: str) -> Phrase:
@@ -433,23 +449,69 @@ def _excluded(record: Mapping[str, Any]) -> list:
         items.append(Phrase(BELOW, {"low": _g(low, 6)}))
     elif high is not None:
         items.append(Phrase(ABOVE, {"high": _g(high, 6)}))
-    shapes = [shape for shape in corrections.get("mask_shapes") or () if isinstance(shape, Mapping)]
-    traced = [shape for shape in shapes if shape.get("origin") in ("beam_stop", "edge_shadow")]
+    image, shapes = mask_edits_in_effect(corrections)
+    covered = record.get("drawn_mask_pixels")
+    if covered == 0:  # the user mask left nothing out: none of its edits is said
+        image, shapes = False, []
+    inverted = any(shape.get("kind") == "invert" for shape in shapes)  # a traced shadow is then what is kept
+    traced = [] if inverted else [shape for shape in shapes if shape.get("origin") in ("beam_stop", "edge_shadow")]
     if any(shape.get("origin") == "beam_stop" for shape in traced):
         items.append(Phrase(BEAM_STOP_MASK))
     if any(shape.get("origin") == "edge_shadow" for shape in traced):
         items.append(Phrase(EDGE_SHADOW_MASK))
-    drawn = (record.get("drawn_mask_pixels") or 0) > 0 and not (traced and len(traced) == len(shapes))
+    drawn = (covered or 0) > 0 and not (traced and len(traced) == len(shapes))
     coverage = record.get("user_mask_before_corrections")
     nothing = isinstance(coverage, Mapping) and coverage.get("marked") and coverage.get("newly_excluded") == 0
-    if (corrections.get("mask_path") or len(shapes) > len(traced) or drawn) and not nothing:
-        items.append(Phrase(USER_MASK))  # (not a mask on pixels left out anyway: it changed nothing)
+    user = bool(image or len(shapes) > len(traced) or drawn) and not nothing
+    if user:  # (not a mask on pixels left out anyway: it changed nothing)
+        items.extend(_user_mask(image, [shape for shape in shapes if shape not in traced]))
     if items and (guarded.get("left_out") or 0) > 0:
         items.append(Phrase(GUARD, {"guard": str(guarded["guard_px"])}))
     sentences = [Phrase(EXCLUDED, {"items": Listing(tuple(items))})] if items else []
+    pixels, size = covered or 0, math.prod(record.get("frame_shape") or (0,))
+    if (user or traced) and pixels > 0 and size > 0:
+        sentences.append(Phrase(USER_SHARE if user else TRACED_SHARE,
+                                {"pixels": str(int(pixels)), "share": f"{100 * pixels / size:.2g}"}))
     if (record.get("pixels_filled_from_mirror") or 0) > 0:
         sentences.append(Phrase(MIRROR))
     return sentences
+
+
+def mask_edits_in_effect(corrections: Mapping[str, Any]) -> tuple[bool, list]:
+    """Whether a mask image is part of the user mask, and the mask edits that are: those after the last Clear,
+    which clears the mask image as well."""
+    shapes = [shape for shape in corrections.get("mask_shapes") or () if isinstance(shape, Mapping)]
+    last = max((index for index, shape in enumerate(shapes) if shape.get("kind") == "clear"), default=-1)
+    return bool(corrections.get("mask_path")) and last < 0, shapes[last + 1:]
+
+
+def _user_mask(image: bool, shapes: list) -> list:
+    """What the user mask's own edits left out (the traced shadows are said apart): a mask image, q ranges, value
+    rules and the number of regions drawn; the general phrase when an edit restores, grows, shrinks or inverts."""
+    if any(shape.get("mode", "exclude") != "exclude" or shape.get("kind") not in (*DRAWN_KINDS, "q_annulus", "above",
+                                                                                    "below", "saturated", "negative",
+                                                                                    "image")
+           for shape in shapes):
+        return [Phrase(USER_MASK)]
+    parts = [Phrase(MASK_IMAGE)] if image or any(shape.get("kind") == "image" for shape in shapes) else []
+    for shape in shapes:
+        kind, value = shape.get("kind"), _number(shape.get("value"))
+        points = shape.get("points") or ()
+        if kind == "q_annulus" and points and len(points[0]) == 2:
+            low, high = sorted(float(v) for v in points[0])
+            parts.append(Phrase(Q_RANGE, {"low": _g(low, 3), "high": _g(high, 3)}))
+        elif kind in ("above", "below") and value is not None:
+            template = {("above", False): VALUE_ABOVE, ("below", False): VALUE_BELOW, ("above", True): MEDIAN_ABOVE,
+                        ("below", True): MEDIAN_BELOW}[kind, bool(shape.get("relative"))]
+            parts.append(Phrase(template, {"value": _g(value, 4) if shape.get("relative") else _level(value)}))
+        elif kind == "saturated" and value is not None:
+            parts.append(Phrase(SATURATED, {"value": _level(value, 6)}))
+        elif kind == "negative":
+            parts.append(Phrase(NEGATIVE))
+    drawn = sum(1 for shape in shapes if shape.get("kind") in DRAWN_KINDS)
+    if drawn:
+        parts.append(_counted(drawn, DRAWN, DRAWN_ONE))
+    return parts or [Phrase(USER_MASK)]
 
 
 def _intensity(record: Mapping[str, Any]) -> list:
@@ -678,5 +740,5 @@ TEMPLATES = tuple(dict.fromkeys(
     + list(CALIBRATION_METHODS.values()) + list(ENERGY_SOURCES.values())))
 """Every template a paragraph can use (each needs its translation)."""
 
-__all__ = ["Listing", "Phrase", "TEMPLATES", "calibration_in_use", "methods_sentences", "methods_text", "render",
-           "value_range"]
+__all__ = ["Listing", "Phrase", "TEMPLATES", "calibration_in_use", "mask_edits_in_effect", "methods_sentences",
+           "methods_text", "render", "value_range"]

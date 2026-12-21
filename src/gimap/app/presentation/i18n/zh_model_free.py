@@ -41,6 +41,8 @@ MODEL_FREE_ZH = {
         "{d} nm（I 在 q* = {q} Å⁻¹ 处的峰）；由 I·q² 的峰得长周期 {long} nm",
     "d = {d} nm from {count} orders at {ratios} (a lamellar stack)": "d = {d} nm，由 {ratios} 的 {count} 级峰得到（层状堆叠）",
     "from the fitted ring peaks of Run Automatic Analysis": "来自“运行自动分析”拟合的环峰",
+    "from the fitted ring peaks of Run Automatic Analysis (the maxima of the curve gave d = {d} nm)":
+        "来自“运行自动分析”拟合的环峰（曲线的极大值给出 d = {d} nm）",
     "Run Automatic Analysis fitted a peak to every ring: the spacing is from the fitted positions of all the structure's "
     "orders (its report: Ordered structure). It replaces the estimate from the maxima of the curve, so that the frame "
     "has one spacing.":

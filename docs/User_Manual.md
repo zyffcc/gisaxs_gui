@@ -2637,7 +2637,8 @@ powder in transmission has no surface normal:
   Weak orders count. Weaker rings that are not its reflections (a second phase) are listed after it, as a second
   lamellar series with its own d when three or more of them stand at 1:2:3… (in a calibrant, an impurity). The row
   **Characteristic length 2π/q*** of the numbers without a model then gives this spacing for the frame, marked
-  *from the fitted ring peaks of Run Automatic Analysis*, so the frame has one spacing;
+  *from the fitted ring peaks of Run Automatic Analysis (the maxima of the curve gave d = …)*, so the frame has one
+  spacing and the number it replaces stays in sight;
 - **Phases**: the rings indexed to the phases given in **Phases** (section 5.9).
 
 The size L of each peak is a Scherrer lower bound. A ring narrower than three bins and far above the background,
@@ -2745,7 +2746,8 @@ the table says (**Fit Peaks in a Window** gives L for any peak). When a fit's re
 above 1, its ± are multiplied by √χ²_r. A peak with tails that a Gaussian misses (χ²_r above 10) is fitted again
 as a pseudo-Voigt, which is kept when it fits clearly better; Fit details names the shape. A peak that still has χ²_r
 above 10 is marked *shape misfit* in the trust column and in the report's notes column: it is asymmetric or has an
-unresolved shoulder, so its position and width are approximate. Neighbouring peaks whose fit
+unresolved shoulder, so its position and width are approximate. With many counts a slight asymmetry is enough (χ²_r
+grows with the counts for the same relative mismatch), so the strong rings of a calibrant are often marked so. Neighbouring peaks whose fit
 windows overlap are fitted together, their Gaussians on one line background; a note under the table names them
 ([Physics and Methods 7.4](Physics_Manual.md#74-peak-profile-fit-and-its-uncertainties)). Orders 1 : 2 : 3 … of
 one spacing are judged only by the **Layer period** rule above, with their errors; peak ratios are checked only for a
@@ -3805,7 +3807,8 @@ line under it says why; without results it is hidden. A full export includes the
 paper, made from the record of the frame shown. It gives the technique, the detector with its size and pixel size,
 the wavelength and energy, the distance and αi; the frames summed and the exposure; the dark and background frames
 subtracted (with the background's scale and, under **Auto**, the dose it came from) and the flat field; the pixels
-left out; the intensity corrections applied and, for GIWAXS, those left off with how much they would change the
+left out (for the user mask, each q annulus with its limits, each threshold with its level and the number of regions
+drawn, with the share of the detector it covered); the intensity corrections applied and, for GIWAXS, those left off with how much they would change the
 relative intensities (a factor from a change of 100 % on); whether q_z is the one inside the film (with αc and where it
 came from) or the one in vacuum at an αi near the film's critical angle; the bins and q range of I(q) (and how many bins hold measured pixels, when some do not), the sectors, or the GISAXS cuts; the normalisation and the unit; what
 the uncertainties are; and the release of GIMaP with its address. An unknown incidence angle is said as such. Only

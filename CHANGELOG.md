@@ -977,6 +977,13 @@ the end of this version before you update.
   automatic analysis start in the folder chosen last for the data, else where **Export Curves** writes; so do
   **Save As…** of the Methods text and **Save Table…** of Fit Peaks in a Window. **Load Masks…** starts in the folder
   of the masks saved or loaded last.
+- **The mask in the Methods paragraph and the curve files.** Instead of *the regions of a user-defined mask*, the
+  Methods paragraph names what the user mask left out: a mask image, each q annulus with its limits, each value rule
+  with its level, the number of regions drawn, and the pixels and share of the detector it covered (*the mask traced
+  in the frame* when it holds only a traced beam stop or edge shadow). The `#` lines of every curve file add
+  `# user mask:` with each edit in short, and `# bad pixels left out:`.
+- **Shape misfit explained.** The note says that with many counts a slight asymmetry is enough, as on the strong
+  rings of a calibrant.
 - **A pending mask preview stays** when you switch between Detector, q map and Cake, and is drawn again on Detector.
 - **Calibration numbers ranked.** The Methods paragraph says that the statistical 1σ of the distance adds at most
   σ_D/D to a d-spacing's relative error and that the line check gives the calibration's systematic uncertainty of
@@ -987,7 +994,7 @@ the end of this version before you update.
   and Geometry Calibration names such a profile after the detector of its frame size (*Pilatus 1M 1043×981*) when
   neither the file nor **Detector model** names one.
 - **The powder run's spacing** says that it comes from fitted peaks and replaces the one Results reads off the maxima
-  of the curve.
+  of the curve; the row in Results says so first and names the value it replaces.
 - **Peaks with tails.** The automatic analysis fits a peak whose tails a Gaussian misses again as a pseudo-Voigt and
   keeps it when it fits clearly better; Fit details names the shape. Widths and Scherrer sizes of such peaks follow the
   half-maximum width (on silver behenate the Gaussian gave FWHM 25 % too wide). A peak still badly described is marked

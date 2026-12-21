@@ -18,8 +18,9 @@ USABILITY_GIWAXS_ZH = {
     "narrower than 3 bins (its width is set by the binning)": "窄于 3 个分箱（峰宽受分箱限制）",
     "overlaps a neighbouring peak": "与邻峰重叠",
     "shape misfit (χ²_r above 10): an asymmetric peak or an unresolved shoulder, which neither a Gaussian nor a "
-    "pseudo-Voigt on a line describes; its position and width are approximate, its ± scaled by √χ²_r":
-        "峰形不符（约化 χ² 大于 10）：峰不对称或有未分开的肩峰，高斯峰和赝 Voigt 峰加线性背景都描述不了；峰位和宽度只是近似，"
-        "误差已乘以约化 χ² 的平方根。",
+    "pseudo-Voigt on a line describes (with many counts a slight asymmetry is enough, as on the strong rings of a "
+    "calibrant); its position and width are approximate, its ± scaled by √χ²_r":
+        "峰形不符（约化 χ² 大于 10）：峰不对称或有未分开的肩峰，高斯峰和赝 Voigt 峰加线性背景都描述不了（计数很多时，"
+        "轻微的不对称就足以如此，例如标准样的强环）；峰位和宽度只是近似，误差已乘以约化 χ² 的平方根。",
     "Orientation checks": "取向核查",
 }

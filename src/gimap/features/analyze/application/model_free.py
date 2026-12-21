@@ -127,6 +127,9 @@ class ModelFreeReport:
 
 
 FROM_FITTED_RINGS = "from the fitted ring peaks of Run Automatic Analysis"
+FROM_FITTED_RINGS_REPLACING = ("from the fitted ring peaks of Run Automatic Analysis (the maxima of the curve gave "
+                               "d = {d} nm)")
+"""First among the row's notes, so that a changed number says at once why it changed."""
 ORDERED_TIP = ("Run Automatic Analysis fitted a peak to every ring: the spacing is from the fitted positions of all "
                "the structure's orders (its report: Ordered structure). It replaces the estimate from the maxima of "
                "the curve, so that the frame has one spacing.")
@@ -138,7 +141,9 @@ def with_ordered_structure(report: ModelFreeReport, found: Optional[dict]) -> Mo
     one."""
     if not found or not found.get("template"):
         return report
-    notes = (*((str(note), dict(values)) for note, values in found.get("notes") or ()), (FROM_FITTED_RINGS, {}))
+    before = next((item.values.get("d") for item in report.rows if item.key == "spacing" and item.values), None)
+    source = (FROM_FITTED_RINGS_REPLACING, {"d": before}) if before else (FROM_FITTED_RINGS, {})
+    notes = (source, *((str(note), dict(values)) for note, values in found.get("notes") or ()))
     row = Row("spacing", SPACING, OK, str(found["template"]), dict(found.get("values") or {}), ORDERED_TIP,
               notes=notes)
     return replace(report, rows=tuple(row if item.key == "spacing" else item for item in report.rows),
