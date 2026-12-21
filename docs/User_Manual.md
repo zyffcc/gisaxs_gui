@@ -2665,6 +2665,17 @@ footprint widen every peak, as the line under the table says. **Fit Peaks in a W
 when you give the instrument's FWHM, the beam height and the sample length. Peaks are assigned only to
 the phases you give (**Phases**, section 5.9).
 
+When three or more peaks are the orders q₁, 2q₁, 3q₁ … of one spacing (the lamellar stacking of a polymer, the (00l)
+series of a layered perovskite, a stack of nanoplatelets), Results has a **Layer period** row: the repeat distance
+D = 2π/q₁ of the stack (a layer and its spacer, not one layer), the orders, and whether they lie out of plane or in
+plane. When the orders lie at one spacing only to within a few percent, more than their errors allow, the row gives
+the range of the spacings of the single orders and is marked for checking (*2.84–2.97 nm · orders 1–4 · out of plane ·
+not one strict spacing (up to 3.9 % off)*): an asymmetric or overlapping peak, a peak of another origin among them or
+the geometry can cause it. The errors of the wavelength and the distance are not in the ±. *Decisions* names the peaks
+and how D was found; peaks that the phases given index are left out, since a crystal with a large cell has such orders
+too. **Fit Peaks in a Window** on the orders gives the coherence length from their widths
+([Physics and Methods 7.4](Physics_Manual.md#74-peak-profile-fit-and-its-uncertainties)).
+
 The *Decisions* section of the report (**Show the Full Text**) states which q axis was used. For kinematic q
 it gives the size of the refraction shift of q_z near the horizon, about k·sin αi near or below the film's
 critical angle. The statistical peak uncertainties come from the recorded reduction model (Poisson, pixel scatter
@@ -2682,7 +2693,8 @@ column: its shape is not one Gaussian on a line, so read its width and size with
 windows overlap are fitted together, their Gaussians on one line background; a note under the table names them
 ([Physics and Methods 7.4](Physics_Manual.md#74-peak-profile-fit-and-its-uncertainties)). A *lamellar* hint
 starts from a peak below 0.5 Å⁻¹, requires consecutive orders and lists only those matched. For example, *lamellar (1:2:3)* means that three
-orders matched. A peak near five times the first q without the third and fourth order is not listed.
+orders matched. A peak near five times the first q without the third and fourth order is not listed. When a
+**Layer period** is reported, the lamellar hints are left out of the report.
 Peak ratios alone cannot establish the phase. A peak within 1.5 widths of the end of the data (*at the end of the data: check*) is not used for the
 rings, the sizes or the series hints, because its shape may be cut off.
 

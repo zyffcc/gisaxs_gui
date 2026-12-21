@@ -58,7 +58,9 @@ def test_equal_widths_are_size_alone_and_three_orders_name_no_winner() -> None:
 
 
 def test_only_harmonic_orders_are_taken() -> None:
-    assert harmonic_orders([0.1, 0.173, 0.2], [0.001] * 3) == ((1, 2), (0, 2))
+    assert harmonic_orders([0.1, 0.173, 0.2], [0.001] * 3) == ((), ())  # (√3 is no order; two orders, no series)
+    assert harmonic_orders([0.1, 0.173, 0.2, 0.3], [0.001] * 4) == ((1, 2, 3), (0, 2, 3))
+    assert harmonic_orders([0.104, 0.2, 0.3, 0.4], [0.0005] * 4) == ((), ())  # (4 % off at h = 1: not strict)
     assert harmonic_orders([0.1, 0.2, 0.3, 0.41], [0.0005] * 4) == ((1, 2, 3), (0, 1, 2))
     assert not analyse_orders([0.1, 0.173, 0.2], [0.001] * 3, [0.01] * 3, [0.001] * 3, 0.5).ok
 

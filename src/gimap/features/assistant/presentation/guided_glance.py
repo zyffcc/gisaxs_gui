@@ -452,9 +452,39 @@ def giwaxs_rows(report: dict) -> list[Row]:
             rows.append(Row(tr("Phases"), tr("No phase matched the measured peaks."), CHECK))
         else:
             rows.append(Row(tr("Phases"), tr("None given: add candidate phases in Phases to index the peaks"), NONE))
+    rows += [_layer_row(layer) for layer in report.get("layer_periods") or ()]
     rows += [_ring_row(ring) for ring in report.get("rings") or () if ring.get("q") is not None]
     rows += [_phase_row(fit) for fit in report.get("crystal_orientation") or ()]
     return rows + _incidence(report)
+
+
+LAYER_VALUE = "{period} nm · orders {orders}{where}"
+LAYER_RANGE_VALUE = "{low}–{high} nm · orders {orders}{where} · not one strict spacing (up to {deviation} % off)"
+LAYER_OUT = " · out of plane"
+LAYER_IN = " · in plane"
+LAYER_SLOPE = " · from the slope (every order shifted by {offset} Å⁻¹)"
+LAYER_WHY = ("The repeat distance of a layer stack (a layer and its spacer, not one layer), D = 2π/q₁ from peaks at "
+             "q₁, 2q₁, 3q₁ …; Decisions ▸ layer period names the peaks. The errors of the wavelength and the distance "
+             "are not in the ±. Fit Peaks in a Window on these orders gives the coherence length from their widths. "
+             "A crystal with a large cell has such orders too: with its CIF in Phases its peaks are indexed instead.")
+
+
+def _layer_row(layer: dict) -> Row:
+    """A layer period (``pipeline_layers.layer_series``): D ± σ of a strict series, else the range of 2π h/q_h."""
+    orders = [int(order) for order in layer.get("orders") or ()]
+    contiguous = orders == list(range(orders[0], orders[-1] + 1)) if orders else False
+    values = {"orders": f"{orders[0]}–{orders[-1]}" if contiguous and len(orders) > 2 else ", ".join(map(str, orders)),
+              "where": tr(LAYER_OUT) if layer.get("orientation") == "out"
+              else tr(LAYER_IN) if layer.get("orientation") == "in" else ""}
+    if layer.get("strict"):
+        text = trf(LAYER_VALUE, period=format_number(layer["period_nm"], layer.get("period_err_nm")), **values)
+    else:
+        low, high = layer.get("period_range_nm") or (float("nan"), float("nan"))
+        text = trf(LAYER_RANGE_VALUE, low=f"{low:.3g}", high=f"{high:.3g}",
+                   deviation=f"{100.0 * float(layer.get('largest_deviation_of_q1') or 0.0):.2g}", **values)
+    if str(layer.get("period_from") or "").startswith("slope"):
+        text += trf(LAYER_SLOPE, offset=format_number(layer.get("offset_A^-1"), layer.get("offset_err_A^-1")))
+    return Row(tr("Layer period"), text, OK if layer.get("strict") else CHECK, tr(LAYER_WHY))
 
 
 class GlanceCard(QFrame):

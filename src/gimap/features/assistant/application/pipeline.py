@@ -50,6 +50,7 @@ from .peak_status import FAILED as SEARCH_FAILED, RETRY, problem_text, search_re
 from .calibration_match import UnverifiedCalibration
 from .known_peak_step import known_peak_distance
 from .pipeline_geometry import GeometryStepsMixin
+from .pipeline_layers import LayerStepsMixin
 from .pipeline_phases import PhaseStepsMixin
 from .pipeline_progress import FrameChanged, PipelineStopped, frame_changed, same_file
 from .pipeline_report import calibration_quality, compact_report
@@ -222,8 +223,8 @@ class _Run:
     """Why the run failed (the frame changed, the peak search broke); ``None`` otherwise."""
 
 
-class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin, TransmissionProcedureMixin,
-                       PowderProcedureMixin):
+class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, LayerStepsMixin, PhaseStepsMixin,
+                       TransmissionProcedureMixin, PowderProcedureMixin):
     def __init__(
         self,
         catalog: ToolCatalog,
@@ -537,6 +538,7 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         flat = flat_field_decision(status)
         if flat is not None:
             self._run.decisions.append(flat)
+        self._layers = []
         search = self._radial_peaks()
         if search is None:
             return
@@ -553,6 +555,7 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
         search = self._rings_not_spikes(search)
         self._assign(search)
         self._call("compare_sectors")
+        self._layer_periods(search)
         reliable = [peak for peak in search.peaks if is_reliable(peak)]  # no caveat, not cut off at the end of the data
         chosen = sorted(reliable, key=lambda peak: -peak.area)[: max(0, int(self.options.rings))]
         skipped = [f"{format_number(p.q, p.q_err, value_only=True)} ({(caveat(p) or AT_EDGE).split(':')[0]})"
@@ -691,6 +694,7 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, PhaseStepsMixin
             "peak_search": search_record(None) if run.failed == SEARCH_FAILED else _peak_search(results),
             "rings": rings,
             "series_hints": list(getattr(results.peak_searches.get("radial"), "series", ()) or ()),
+            "layer_periods": list(self._layers or ()),
             "error_model": status.get("error_model"),
             "decisions": run.decisions,
             "needs_attention": run.attention,

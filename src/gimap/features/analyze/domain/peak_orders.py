@@ -25,6 +25,8 @@ from typing import Optional, Sequence
 
 import numpy as np
 
+from src.gimap.shared.layer_orders import find_orders
+
 LORENTZ_HEIGHT = 2.0 / math.pi
 GAUSS_HEIGHT = 2.0 * math.sqrt(math.log(2.0) / math.pi)
 """The heights of a unit-area Lorentzian and Gaussian of unit FWHM."""
@@ -34,10 +36,6 @@ CHOOSE_CHI2 = 4.0
 SCATTERED_CHI2 = 9.0
 """χ²/ν of the better line above which neither describes the widths."""
 SLOPE_SIGMA = 2.0
-ORDER_TOLERANCE = 0.02
-"""An order lies within this share of h q₁ (or three of its errors, but never more than ``MOST_REACH``) of it."""
-MOST_REACH = 0.12
-HIGHEST_ORDER = 10
 
 WILLIAMSON_HALL = "Williamson–Hall"
 PARACRYSTAL = "paracrystal"
@@ -151,25 +149,12 @@ class OrderSeries:
 
 
 def harmonic_orders(centres: Sequence[float], errors: Sequence[float]) -> tuple[tuple[int, ...], tuple[int, ...]]:
-    """The peaks at q_h = h q₁ (h = 1 for the lowest, each h once): their orders and indices."""
-    if not centres:
+    """The peaks at q_h = h q₁ of one spacing, their orders and indices: a strict series of ``find_orders`` (every
+    order within 2 % of q₁, or three errors, of h q₁; empty without one)."""
+    series = find_orders(list(centres), list(errors))
+    if series is None or not series.strict:
         return (), ()
-    centres = np.asarray(centres, dtype=float)
-    errors = np.nan_to_num(np.asarray(errors, dtype=float), nan=0.0)
-    first = int(np.argmin(centres))
-    q1 = centres[first]
-    if not q1 > 0:
-        return (), ()
-    taken: dict[int, int] = {}
-    for index in np.argsort(centres):
-        ratio = centres[index] / q1
-        order = int(round(ratio))
-        reach = min(MOST_REACH, max(ORDER_TOLERANCE * order,
-                                    3.0 * math.hypot(errors[index], order * errors[first]) / q1))
-        if 1 <= order <= HIGHEST_ORDER and abs(ratio - order) <= reach and order not in taken:
-            taken[order] = int(index)
-    orders = tuple(sorted(taken))
-    return orders, tuple(taken[order] for order in orders)
+    return series.orders, series.peaks
 
 
 def analyse_orders(centres, centre_errors, fwhm, fwhm_errors, eta: float) -> OrderSeries:

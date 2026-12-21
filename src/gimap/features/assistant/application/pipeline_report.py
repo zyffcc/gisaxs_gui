@@ -339,8 +339,10 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
             lines += [f"The {search.get('max_peaks')} most prominent of {search.get('candidates')} candidate peaks "
                       f"were fitted; {len(report.get('peaks') or [])} of them gave a peak and are in the table (see "
                       "Decisions: peak search).", ""]
-        hints = report.get("series_hints") or []
-        if hints:
+        layers = report.get("layer_periods") or []
+        lines += [f"Layer period: {layer['text']}" for layer in layers] + ([""] if layers else [])
+        hints = [hint for hint in report.get("series_hints") or [] if not (layers and " match lamellar " in hint)]
+        if hints:  # (a lamellar series is the layer period above, when there is one)
             lines += [_hints_title(report) + ": " + "; ".join(hints), ""]
         lines += phase_sections(report, language, summary_word)
         if not powder:  # a powder in transmission has no surface normal to orient to

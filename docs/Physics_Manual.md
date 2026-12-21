@@ -2273,8 +2273,48 @@ for the orders of a lamellar series (1 : 2 : 3 : 4) and of a hexagonal series (1
 expected q. A series is reported when at least three orders (the first included) match. The orders of a lamellar
 series must follow one another: the search ends at the first missing order. A hexagonal series must include √3 or √7, the orders a
 lamellar series does not have. Only the matched ratios are listed beside the series name. No phase is assigned.
+When the layer period below is reported, report.md leaves out the lamellar hints.
 
-Implementation: `src/gimap/features/assistant/domain/peaks.py`
+**Layer period.** The orders q_h = h q₁ of one spacing among the reliable peaks give the repeat distance D = 2π/q₁
+of a layer stack: a layer and its spacer, not the thickness of one layer. Peaks that the phases given index are left
+out, and peaks the sector comparison marks out of plane are never put into one series with peaks it marks in plane.
+The seeds for q₁ are each of the three lowest peaks as the first order, the lowest as the second, and the distance from
+the lowest peak to each of the next two. From each seed the orders are taken one after the other, each the peak
+nearest h q₁ within 0.10 q₁, with q₁ fitted through the origin after each order,
+
+```text
+q₁ = Σ h q_h / Σ h²                                                                             (7.16b)
+```
+
+so that a high order is predicted from the lower ones and cannot pull q₁. Then the order furthest beyond
+min(0.10 q₁, max(0.05 q₁, 3σ_h)) of h q₁ is dropped and q₁ fitted again, until every order lies within it; the
+tolerance is a share of the spacing, the same for every order. A series has at least three orders, at least 60 % of
+the orders from its lowest to its highest (1, 3, 5 is a series, 1, 5, 9 is none), no common factor (2, 4, 6 of q₁ are
+1, 2, 3 of 2q₁), q₁ below 0.5 Å⁻¹, and its first order, unless q₁ lies below the start of the data. Of several, the
+one with most orders is kept, then a strict one, then the one with fewer missing orders, then the larger q₁. The series is strict when
+every |q_h − h q₁| ≤ min(0.05 q₁, max(0.02 q₁, 3σ_h)), and is reported as
+
+```text
+D = 2π/q₁ ± 2π σ(q₁)/q₁²,   σ(q₁) = max( √(Σ h² σ_h²) / Σ h² ,  s / √(Σ h²) ),
+s² = Σ (q_h − h q₁)² / (N − 1)                                                                  (7.16c)
+```
+
+Otherwise the orders do not lie at one spacing within their errors (an asymmetric or overlapping peak, a peak of
+another origin among them, the geometry): with four or more orders only the range of 2π h/q_h is reported, without ±,
+and a series of three orders that is not strict is not reported. With four or more orders the line q_h = c + h b is
+fitted as well, σ(c) and σ(b) the larger of the scatter about the line and the peaks' errors propagated through it.
+When |c| > 3σ(c) (and above 10⁻⁶ b, the rounding of exact positions) and the line is a strict series, every order is
+shifted by c, which the line through the origin cannot take up: the refraction of the
+incident beam (out of plane, c > 0, no film critical angle given) or the beam centre. Then D = 2π/b, and the
+deviations and the spacings 2π h/(q_h − c) are taken about that line. Peaks whose fit is poor (χ²_red > 10, 7.4) count
+for their position and are named. The errors of the wavelength and the distance are not in the ±. The coherence length
+of the stack follows from the widths of its orders (Fit Peaks in a Window, 7.14). Among peak positions drawn at random
+(uniform in 0.15–3 Å⁻¹, σ = 0.001 Å⁻¹), a strict series appears in 1.0 % of sets of six peaks and a reported range in
+0.3 % (3.8 % and 3.6 % of sets of ten); the rings of fcc, diamond and bcc lattices give none up to a = 15 Å, and above
+that the orders 1, 2, 3 of their lowest ring, which are orders of one spacing.
+
+Implementation: `src/gimap/features/assistant/domain/peaks.py`, `src/gimap/shared/layer_orders.py`,
+`src/gimap/features/assistant/application/pipeline_layers.py`
 
 ### 7.5 Which rings are analysed
 
@@ -3227,8 +3267,8 @@ around the ring. FWHM_instr, measured on a standard, holds the rest: the beam's 
 size and the binning.
 
 **Widths against the order.** When three or more usable peaks of a fit (no note, no saturated pixel under them) are
-the orders q_h = h q₁ of one spacing d = 2π/q₁ (h = 1 the lowest, h ≤ 10; |q_h/q₁ − h| within 2 % of h or three
-errors, at most 0.12),
+the orders q_h = h q₁ of one spacing d = 2π/q₁, a strict series as in 7.4 "Layer period" (h ≤ 10, the lowest
+order 1 or 2; every |q_h − h q₁| within 2 % of q₁ or three errors, at most 5 % of q₁),
 their own widths tell size from strain or disorder (Williamson & Hall, 1953; Hosemann & Bagchi, 1962). The own
 width is the fitted FWHM when the footprint and the instrument were convolved in the fit, else w_k with the
 instrument's width taken off in quadrature (as for L); without the instrument's width L₀ is a lower bound. S of

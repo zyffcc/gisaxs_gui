@@ -396,6 +396,20 @@ ASSISTANT_ZH = {
     "(Geometry… ▸ Distance from a known peak) before reading it as strain.":
         "样品–探测器距离或波长有误时，所有 d 都按几乎同一个比例变化，晶格按这个比例变大或变小也是这样。“需要注意”写明是哪些峰、"
         "偶然吻合的可能性多大；在把它当作应变之前先检查几何（几何… ▸ 由已知峰求距离）。",
+    "Layer period": "层周期",
+    "{period} nm · orders {orders}{where}": "{period} nm · 第 {orders} 级{where}",
+    "{low}–{high} nm · orders {orders}{where} · not one strict spacing (up to {deviation} % off)":
+        "{low}–{high} nm · 第 {orders} 级{where} · 不是严格的同一间距（最多偏离 {deviation} %）",
+    " · out of plane": " · 面外",
+    " · in plane": " · 面内",
+    " · from the slope (every order shifted by {offset} Å⁻¹)": " · 由斜率得出（每一级都偏移了 {offset} Å⁻¹）",
+    "The repeat distance of a layer stack (a layer and its spacer, not one layer), D = 2π/q₁ from peaks at q₁, 2q₁, "
+    "3q₁ …; Decisions ▸ layer period names the peaks. The errors of the wavelength and the distance are not in the ±. "
+    "Fit Peaks in a Window on these orders gives the coherence length from their widths. A crystal with a large cell "
+    "has such orders too: with its CIF in Phases its peaks are indexed instead.":
+        "层状堆叠的重复距离（一层加上它的间隔层，不是单层的厚度），D = 2π/q₁，来自位于 q₁、2q₁、3q₁ … 的峰；"
+        "Decisions（决策）▸ layer period 列出所用的峰。± 不含波长和距离的误差。对这些级次使用“窗口内拟合峰”"
+        "可由峰宽得到相干长度。晶胞很大的晶体也有这样的级次：在“物相”中给出它的 CIF，这些峰就会被指标化。",
 }
 
 __all__ = ["ASSISTANT_ZH"]

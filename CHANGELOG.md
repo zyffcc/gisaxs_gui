@@ -967,6 +967,11 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Layer period.** When three or more peaks are the orders of one spacing, the automatic analysis reports the
+  repeat distance of the stack with its error, out of plane or in plane; orders that lie at one spacing only to within
+  a few percent give the range of their spacings instead. The orders are found from the spacing fitted to all of
+  them, so a first order a few percent off no longer hides the series; Fit Peaks in a Window finds its orders the
+  same way.
 - **Methods text.** A long exposure is written as 18000 s, not 1.8e+04 s; a mask that covers only pixels left out
   anyway is no longer named, and the pixels the gap guard leaves out are.
 - **Review αi follows the frame.** An open Review αi shows the new comparison once αi is measured or used again; the
