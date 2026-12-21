@@ -37,7 +37,8 @@ def test_the_cell_paragraph_says_what_the_fit_did() -> None:
     assert "One peak whose window holds reflections of more than one family was left out" in text
     assert "The positions are kinematic q; refraction in the film was not included." in text
     assert "relative to the cell of the CIF (a = 10 Å, b = 10 Å, c = 16 Å)." in text
-    assert text.endswith("gives the sensitivity to any single assignment.")
+    assert "gives the sensitivity to any single assignment." in text
+    assert text.endswith("sample–detector distance, which scale every length by nearly the same fraction.")
     assert "Directional strains" not in text and "\n" not in text
 
 

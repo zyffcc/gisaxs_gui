@@ -73,6 +73,8 @@ def test_peaks_in_a_window_from_the_curves_tab(page, tmp_path: Path, monkeypatch
     dialog.set_seeds(dialog._seeds[:1])
     dialog._clicked(low - 0.5, 0.0)  # outside the window: said, not added
     assert len(dialog._seeds) == 1 and "inside the window" in dialog.feedback.text()
+    dialog._clicked(dialog._seeds[0], 0.0)  # on a starting peak there already: said, not added
+    assert len(dialog._seeds) == 1 and "already at" in dialog.feedback.text()
 
     _fit(page, dialog)
     assert dialog._result is not None and dialog._result.ok, dialog.feedback.text()

@@ -78,6 +78,24 @@ def test_a_poni_written_from_its_geometry_reads_back_the_same(path: Path, tmp_pa
     assert np.max(np.abs(transmission_map(shape, again.geometry()).q - q)) <= 1e-12
 
 
+def test_a_poni_s_own_comments_are_kept_to_be_shown_and_gimap_s_own_lines_are_not() -> None:
+    """pyFAI's "Calibration done on …", "Calibrant: …" and "Image: …" say when and from what the geometry was made:
+    shown beside it, never read for a value (here they name a calibrant and a frame of the sample, which the person
+    can then see); the array-order note and the lines GIMaP writes are no comment of the file's maker."""
+    from src.gimap.shared.geometry.poni import format_poni, poni_comments
+
+    public = Path(__file__).parent / "data" / "external" / "giwaxs_xeuss_pbte"
+    text = next(public.glob("*.poni")).read_text(encoding="utf-8")
+    when, calibrant, image = read_poni(text).comments  # (pyFAI-calib2 writes the last two at the end)
+    assert (when, calibrant) == ("Calibration done on Thu Apr  3 17:52:35 2025", "Calibrant: AgBh")
+    assert image.startswith("Image: ") and image.endswith(".edf")
+    own = format_poni(read_poni(text).geometry(), comments=("Written by GIMaP (Analyze ▸ Geometry ▸ Export .poni…)",))
+    assert poni_comments(own) == ()
+    many = "\n".join(f"# line {number} " + "x" * 200 for number in range(5)) + "\n" + text
+    kept = poni_comments(many)
+    assert len(kept) == 3 and all(len(line) == 160 and line.endswith("…") for line in kept)
+
+
 def test_the_assistant_reads_a_poni_as_before() -> None:
     from src.gimap.features.assistant.domain import parse_poni
 

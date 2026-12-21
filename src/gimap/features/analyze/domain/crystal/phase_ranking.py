@@ -17,7 +17,8 @@ lies within δ_i of one of them at random with probability
     c_i = 1 − exp(−2 δ_i ρ_i),    ρ_i = 3 N q_i² / (q_max³ − q_min³),    C = Σ_i c_i
 
 and the chance of explaining at least the n peaks it explains is p = Prob(Σ_i B_i ≥ n), B_i = 1 with probability c_i
-(a Poisson-binomial tail). A phase with p > 0.05 is marked as possibly a coincidence. The ranking is a pointer to
+(a Poisson-binomial tail). Among N_ph phases ranked together one reaches p at random with probability
+p_N = 1 − (1 − p)^N_ph (Šidák); a phase with p_N > 0.05 is marked as possibly a coincidence. The ranking is a pointer to
 phases to check (Unit Cell, pole figures), not an identification: texture, strain or a wrong geometry change which
 rings are seen and where.
 """
@@ -75,10 +76,19 @@ class PhaseScore:
     rings_in_range: int
     intensities: bool = True
     """False: a phase known only by positions; S is the share of its rings seen."""
+    trials: int = 1
+    """N_ph: the phases ranked together (``family_p``)."""
+
+    @property
+    def family_p(self) -> float:
+        """p_N = 1 − (1 − p)^N_ph: the chance that one of the N_ph phases ranked explains as many peaks at random."""
+        if self.chance_p >= 1.0:
+            return 1.0
+        return float(-math.expm1(max(1, self.trials) * math.log1p(-self.chance_p)))
 
     @property
     def coincidence(self) -> bool:
-        return bool(self.explained) and self.chance_p > CHANCE_LEVEL
+        return bool(self.explained) and self.family_p > CHANCE_LEVEL
 
 
 def _weight(peak: MeasuredPeak) -> float:

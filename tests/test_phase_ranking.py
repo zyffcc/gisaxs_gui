@@ -71,6 +71,29 @@ def test_the_chance_of_explaining_as_many_peaks_is_the_poisson_binomial_tail():
                                                                for k in range(3, 11)))
 
 
+def test_a_small_p_among_many_phases_ranked_is_marked_as_possibly_chance():
+    """p is the chance for one phase; among N_ph phases ranked one reaches it with p_N = 1 − (1 − p)^N_ph (eq. 7.42f).
+    A phase at p = 0.015 is no coincidence alone, but among 12 phases (p_N ≈ 0.17) it is, and the cell and the note
+    give both numbers."""
+    from dataclasses import replace
+
+    from src.gimap.features.analyze.domain.crystal.phase_ranking import PhaseScore
+    from src.gimap.features.analyze.presentation.phase_ranking_dialog import _chance_cell, _chance_note
+
+    alone = PhaseScore((0, 1, 2), 0.25, 0.84, 0.21, 0.6, 0.015, (), 0.001, 30)
+    among = replace(alone, trials=12)
+    assert not alone.coincidence and alone.family_p == pytest.approx(0.015)
+    assert among.coincidence and among.family_p == pytest.approx(1 - 0.985 ** 12)
+    assert _chance_cell(among) == "≈ 0.6 (p = 0.015; 0.17 among the 12 phases)"
+    from dataclasses import replace as _replace
+
+    tiny = _replace(among, chance_p=5e-5, trials=2000)  # (p_N about 0.1: never “p = 5e-05”)
+    assert "(p < 0.001 for this phase alone)" in _chance_note(tiny) and "e-0" not in _chance_note(tiny)
+    assert _chance_note(among) == ("could be chance: among the 12 phases ranked, one explains as many peaks at random "
+                                   "with probability 0.17 (p = 0.015 for this phase alone)")
+    assert replace(alone, chance_p=1e-9, trials=2000).family_p == pytest.approx(2e-6, rel=1e-3)  # (no 1 − 1 = 0)
+
+
 def test_a_folder_of_cifs_and_the_common_phases_are_ranked_and_the_listed_phases_peaks_can_be_left_out(tmp_path):
     (tmp_path / "sub").mkdir()
     (tmp_path / "MAPbI3.cif").write_text(MAPI_CIF, encoding="utf-8")

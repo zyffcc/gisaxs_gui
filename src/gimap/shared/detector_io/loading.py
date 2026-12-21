@@ -157,6 +157,10 @@ def _read_edf(path: Path) -> DetectorImage:
     gaps = _gap_pixels(raw, metadata)
     if gaps is not None:
         invalid |= gaps
+    # Center_1/2 are (column, row) in pixels of the stored array, from the corner of the first pixel (the SAXS
+    # package's keywords, as pyFAI reads them); like Beam_xy, used only when asked for or with no geometry in use.
+    if metadata.get("header_beam_xy_px") is not None:
+        metadata["header_beam_center"] = tuple(float(v) for v in metadata["header_beam_xy_px"])
     metadata["reader"] = "fabio"
     fields = {key: metadata[key] for key in (
         "detector_name", "pixel_size_x_m", "pixel_size_y_m", "energy_kev", "wavelength_angstrom", "distance_m",

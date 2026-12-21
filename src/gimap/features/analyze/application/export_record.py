@@ -251,6 +251,7 @@ def analysis_metadata(analysis: FrameAnalysis, *, curve_keys=None, with_reproduc
         },
         "module_gaps_left_out": (analysis.metadata or {}).get("module_gaps"),
         "user_mask_before_corrections": analysis.user_mask_coverage,
+        "gap_guard_left_out": getattr(analysis, "gap_guard_record", None),
         "drawn_mask_pixels": None if analysis.drawn_mask is None else int(analysis.drawn_mask.sum()),
         "pixels_filled_from_mirror": None if analysis.filled_pixels is None else int(analysis.filled_pixels.sum()),
         "markers": _plain(reduction.markers) if reduction is not None else {},

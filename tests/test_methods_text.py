@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from src.gimap.shared.methods_text import TEMPLATES, methods_text
+from src.gimap.shared.methods_text import TEMPLATES, methods_text, render
 from src.gimap.shared.version import REPOSITORY_URL
 
 GIWAXS = {
@@ -357,3 +357,25 @@ def test_a_frame_at_the_first_position_is_no_move_and_a_scaled_frame_is_named_by
     assert ".tif" not in text
     assert said([first, {"name": "b.tif", "rows": 0, "cols": 0}], 1) == (
         "The frame was combined from 2 frames taken at one detector position, weighted by their dose.")
+
+
+def test_a_long_exposure_is_written_as_a_paper_writes_it() -> None:
+    """A laboratory frame of 5 h: 18000 s, not 1.8e+04 s."""
+    from src.gimap.shared.methods_text import _exposure
+
+    assert render(_exposure({"header_values": {"exposure_time_s": 18000.0}})[0]) == "The exposure time was 18000 s."
+    assert render(_exposure({"header_values": {"exposure_time_s": 0.5}})[0]) == "The exposure time was 0.5 s."
+
+
+def test_a_mask_on_pixels_left_out_anyway_is_not_said_and_the_gap_guard_is() -> None:
+    """A mask file that covers only the detector's invalid pixels changed nothing: the text names the invalid pixels
+    and the guard around them, not a mask."""
+    from src.gimap.shared.methods_text import _excluded
+
+    record = {"corrections": {"mask_path": "mask.edf", "gap_guard_px": 3}, "drawn_mask_pixels": 1000,
+              "user_mask_before_corrections": {"marked": 1000, "already_excluded": 1000, "newly_excluded": 0},
+              "gap_guard_left_out": {"guard_px": 3, "invalid_in_frame": 1000, "left_out": 4200}}
+    assert render(_excluded(record)[0]) == ("The reduction left out the pixels the detector marked invalid in the "
+                                            "frame and the pixels within 3 px of any of these.")
+    record["user_mask_before_corrections"]["newly_excluded"] = 50
+    assert "the regions of a user-defined mask and the pixels within 3 px" in render(_excluded(record)[0])

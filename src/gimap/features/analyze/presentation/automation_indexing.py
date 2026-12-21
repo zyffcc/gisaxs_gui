@@ -13,6 +13,7 @@ from typing import Optional, Sequence
 
 from ..application import TRANSMISSION
 from ..application.indexing import PLANE, POWDER, PhaseSpec, phase_from_cif
+from ..application.phase_ranking import scale_matches
 from ..application.pole_figure import CHI_MAX, GAUSSIAN, pole_figure
 
 
@@ -51,6 +52,10 @@ class IndexingAutomationMixin:
             page.indexing.add(spec)
         page.indexing_changed()
         return self.indexing_phases()
+
+    def phase_scales(self, peaks: Sequence[dict], q_range) -> list[dict]:
+        """The phases that explain ``peaks`` only at one common scale of every d (``scale_matches``)."""
+        return scale_matches(list(peaks), self._page.indexing.phases, tuple(q_range))
 
     def indexing_phases(self) -> dict:
         return {"phases": [spec.record() for spec in self._page.indexing.phases if spec.visible]}

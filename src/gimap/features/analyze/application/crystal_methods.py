@@ -47,7 +47,8 @@ FIBRE = ("Directional strains in the plane and along the surface normal were fit
          "the pole figure held fixed, to the peak positions in the in-plane and out-of-plane sectors.")
 CELL_ERRORS = ("The uncertainties are statistical (1σ), from the covariance of the fit scaled by max(1, χ²ᵣ) and "
                "propagated to the cell lengths and the volume; refitting with each peak left out in turn gives the "
-               "sensitivity to any single assignment.")
+               "sensitivity to any single assignment. They do not include the uncertainty of the wavelength or of "
+               "the sample–detector distance, which scale every length by nearly the same fraction.")
 
 SPACING = ("The spacing of the reflection at q = {q} Å⁻¹ was measured along its ring: the window q = {low}–{high} "
            "Å⁻¹ was fitted again in sectors of 10° of χ, the polar angle ψ of q from the surface normal, from −90° "

@@ -24,6 +24,12 @@ MAX_GAP_GUARD_PX = 20
 BAD_BACKGROUND_TRANSMISSION = "The background's transmission T_B must be above 0 and at most 1."
 
 
+CRITICAL_ENTERED = "entered in Mask & Corrections"
+CRITICAL_RUN = "given to the automatic analysis"
+CRITICAL_SETTINGS = "read from a settings file"
+"""Where the film's critical angle came from (``Corrections.critical_angle_source``)."""
+
+
 @dataclass(frozen=True)
 class Corrections:
     """What to correct; the defaults change nothing."""
@@ -85,6 +91,9 @@ class Corrections:
     """GISAXS and GIWAXS: the critical angle α_c of the film; q_z is then the one inside it (refraction,
     ``q_mapping.refracted_qz``) and pixels below α_c are left out of the maps and cuts that use q_z. ``None``: the
     kinematic q_z in vacuum. Part of the geometry of the analysis, not of ``is_identity``."""
+    critical_angle_source: Optional[str] = None
+    """Where α_c came from, for the record: entered in Mask & Corrections, given to the automatic analysis, read
+    from a settings file (``None`` without α_c)."""
     lorentz_band_px: float = 2.0
     """Half-width of the excluded incidence-plane band in direct-beam horizontal pixel widths."""
     orientation_min_exit_deg: Optional[float] = None
@@ -242,6 +251,9 @@ def subtract_background(
 
 
 __all__ = [
+    "CRITICAL_ENTERED",
+    "CRITICAL_RUN",
+    "CRITICAL_SETTINGS",
     "Corrections",
     "MAX_GAP_GUARD_PX",
     "apply_valid_range",

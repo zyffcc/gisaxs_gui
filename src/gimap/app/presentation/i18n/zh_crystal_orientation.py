@@ -22,7 +22,11 @@ CRYSTAL_ORIENTATION_ZH = {
         "镶嵌展宽（半高宽）{width}° · 取向晶粒 {oriented}% · 各向同性晶粒 {isotropic}%",
     "Runner-up {axes} · ΔBIC {delta}": "次优轴 {axes} · ΔBIC {delta}",
     "This fit: joint χ²red {joint} · ring χ²red {ring}": "本次拟合：联合拟合约化 χ² {joint} · 此环约化 χ² {ring}",
-    "Crystal Hermans f {crystal} · measured ring f {ring}": "晶体 Hermans 因子 f {crystal} · 此环实测 f {ring}",
+    "Crystal Hermans f {crystal} (of {plane}) · measured ring f {ring} (of this ring's own poles)":
+        "晶体 Hermans 因子 f {crystal}（{plane} 的）· 此环实测 f {ring}（此环自身极点的）",
+    "Crystal Hermans f not determined (the orientation is not) · measured ring f {ring} (of this ring's own poles, "
+    "without a model)":
+        "晶体 Hermans 因子 f 未确定（取向未确定）· 此环实测 f {ring}（此环自身极点的，不依赖模型）",
     "Joint fit": "联合拟合",
     "Isotropic": "各向同性",
     "Shares of the oriented population {shares}": "取向晶粒中各纤维轴所占比例 {shares}",

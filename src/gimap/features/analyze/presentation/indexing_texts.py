@@ -134,10 +134,10 @@ def pole_result_text(result) -> str:
     """Show fit quality and the independently measured moment on the requested angular range."""
     fit = result.fit
     lines = []
-    warning = coverage_warning(result.systematics, trf)
+    missing = getattr(result, "ring_note", None)  # no ring above the background: no pole fit to speak of
+    warning = "" if missing else coverage_warning(result.systematics, trf)  # (no range of an f not determined)
     if warning:
         lines.append(warning)
-    missing = getattr(result, "ring_note", None)  # no ring above the background: no pole fit to speak of
     if missing:
         pass
     elif not fit.ok:

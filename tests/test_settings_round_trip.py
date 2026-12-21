@@ -15,7 +15,7 @@ import json
 from src.gimap.features.analyze.application import AnalyzeSettings
 from src.gimap.features.analyze.application.settings_file import settings_from_record, settings_record
 from src.gimap.features.analyze.domain import Corrections
-from src.gimap.features.analyze.domain.corrections import Normalisation
+from src.gimap.features.analyze.domain.corrections import CRITICAL_ENTERED, CRITICAL_SETTINGS, Normalisation
 from src.gimap.features.analyze.domain.mask_edits import MaskShape
 
 NORMALISATION = Normalisation(exposure="header", monitor="header", monitor_key="I0", transmission=0.8,
@@ -29,6 +29,7 @@ CHANGED = dict(
                  MaskShape("rectangle", ((10, 10), (20, 20)), mode="include")),
     mirror_fill=True, bad_pixels=False, solid_angle=True, polarization=0.95, film_thickness_nm=300.0,
     attenuation_length_um=12.0, lorentz=True, normalisation=NORMALISATION, critical_angle_deg=0.12,
+    critical_angle_source=CRITICAL_SETTINGS,
     lorentz_band_px=3.0, orientation_min_exit_deg=0.5, orientation_polarization=False, background_dark_scale=0.7,
     background_already_dark_subtracted=True, flat_already_dark_subtracted=True, flat_field_floor=0.1,
     counts_per_adu=2.0, offset_adu=10.0, use_profile_response=False, error_model="poisson", pooled_scatter=False,
@@ -63,3 +64,14 @@ def test_every_correction_comes_back_from_the_settings_record():
         saved = Corrections(**{**CHANGED, **other})
         lost = _differences(saved, _round_trip(saved))
         assert lost == []
+    # An αc typed in Mask & Corrections and saved is, once read back, an αc read from a settings file.
+    typed = Corrections(**{**CHANGED, "critical_angle_source": CRITICAL_ENTERED})
+    assert _round_trip(typed).critical_angle_source == CRITICAL_SETTINGS
+    assert _round_trip(Corrections()).critical_angle_source is None
+
+
+def test_an_alpha_c_from_the_film_composition_names_it_in_the_record() -> None:
+    from src.gimap.features.analyze.application.series_depth import composition_source, film_from_formula
+
+    film = film_from_formula("PbI2", 6.16, 1.0)
+    assert composition_source(film) == "computed from the composition PbI2 at 6.16 g/cm³"

@@ -14,6 +14,7 @@ from src.gimap.shared.geometry.detector_tilt import FlatDetectorError
 from ..domain import GISAXS, GIWAXS, BadPixels, Corrections, GisaxsCutSettings, GiwaxsSettings, NormalisationUse, Reduction
 from ..domain.background_scale import BackgroundScale
 from ..domain.correction_spread import CorrectionSpread
+from ..domain.corrections import guard_invalid
 from .flat_field import FlatFieldUse
 from .incidence_record import nominal_incidence, same_measurement_frame, selected_incidence_record
 
@@ -221,6 +222,24 @@ class FrameAnalysis:
         before = int(raw.size - np.count_nonzero(usable))
         return {"marked": marked, "already_excluded": marked - added, "newly_excluded": added,
                 "excluded_before": before, "excluded_after": before + added}
+
+    @property
+    def gap_guard_record(self) -> Optional[dict[str, int]]:
+        """What the gap guard left out of this frame: the pixels invalid in it (stored codes, bad pixels, the user
+        mask) and those within the guard of them (``None`` without a guard, or for a combined frame, whose frames
+        were guarded before combining). The flat field's own exclusions are not counted."""
+        guard = int(getattr(self.corrections, "gap_guard_px", 0) or 0)
+        raw = self.raw_valid if self.raw_valid is not None else None
+        if guard <= 0 or raw is None or (self.metadata or {}).get("combined_positions"):
+            return None
+        usable = np.asarray(raw, dtype=bool)
+        if self.bad_pixels is not None:
+            usable = usable & ~self.bad_pixels.mask
+        if self.drawn_mask is not None:
+            usable = usable & ~np.asarray(self.drawn_mask, dtype=bool)
+        guarded = guard_invalid(usable, guard)
+        return {"guard_px": guard, "invalid_in_frame": int(np.count_nonzero(~np.asarray(raw, dtype=bool))),
+                "left_out": int(np.count_nonzero(usable & ~guarded))}
 
     @property
     def incidence_preview(self) -> bool:

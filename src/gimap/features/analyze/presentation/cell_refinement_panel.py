@@ -47,8 +47,12 @@ def _fibre_text(fit):
                op=percent_text(fit["values"]["out_of_plane"], fit["errors"]["out_of_plane"]))
 
 
+GEOMETRY_NOT_IN_ERRORS = ("± is from the peak positions alone: a wavelength 1 % off changes every length by 1 %, a "
+                          "sample–detector distance 1 % off by up to 1 % (less at wide angles).")
+
+
 def _sensitivity(fit):
-    lines = []
+    lines = [tr(GEOMETRY_NOT_IN_ERRORS)] if fit.get("ok") else []
     sensitivity = fit.get("assignment_sensitivity", {})
     if sensitivity:
         bounds = ", ".join(f"{k} = {lo:.6g}–{hi:.6g} Å" for k, (lo, hi) in sensitivity["range_A"].items())

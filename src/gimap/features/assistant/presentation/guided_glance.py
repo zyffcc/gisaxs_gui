@@ -411,6 +411,22 @@ def powder_rows(report: dict) -> list[Row]:
     return rows
 
 
+SCALE_LARGER = ("None at its own cell; {phase} matches {n} peaks if every d is {change} % larger: check the distance "
+                "first")
+SCALE_SMALLER = ("None at its own cell; {phase} matches {n} peaks if every d is {change} % smaller: check the distance "
+                 "first")
+SCALE_WHY = ("A wrong sample–detector distance or wavelength scales every d by nearly one factor, as a lattice larger "
+             "or smaller by that factor does. Needs attention says which peaks and how likely chance is; check the "
+             "geometry (Geometry… ▸ Distance from a known peak) before reading it as strain.")
+
+
+def scale_text(match: dict) -> str:
+    """The Phases row of a phase that matches only at one common scale of every d (``phase_scale``)."""
+    change = 100.0 * float(match["relative_d"])
+    return trf(SCALE_LARGER if change > 0 else SCALE_SMALLER, phase=match["phase"], n=len(match["explained_q"]),
+               change=f"{abs(change):.1f}")
+
+
 def giwaxs_rows(report: dict) -> list[Row]:
     peaks = report.get("peaks") or []
     if problem := search_problem(report, tr):
@@ -430,7 +446,9 @@ def giwaxs_rows(report: dict) -> list[Row]:
             value += " — " + trf("{k} ambiguous", k=ambiguous)
         rows.append(Row(tr("Phases"), value, CHECK if ambiguous else OK))
     elif peaks:
-        if report.get("phase_assignment"):
+        if report.get("phase_scale"):
+            rows.append(Row(tr("Phases"), scale_text(report["phase_scale"][0]), CHECK, tr(SCALE_WHY)))
+        elif report.get("phase_assignment"):
             rows.append(Row(tr("Phases"), tr("No phase matched the measured peaks."), CHECK))
         else:
             rows.append(Row(tr("Phases"), tr("None given: add candidate phases in Phases to index the peaks"), NONE))

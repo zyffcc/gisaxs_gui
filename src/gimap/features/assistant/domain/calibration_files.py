@@ -221,6 +221,8 @@ class PoniGeometry:
     sample_roll_deg: float = 0.0
     sample_roll_measurement: Optional[dict] = None
     insufficient_support: bool = False
+    comments: tuple = ()
+    """The file's own comment lines (``poni.poni_comments``): shown, never read for a value."""
 
 
 def parse_poni(text: str, *, frame_shape=None) -> PoniGeometry:
@@ -254,6 +256,7 @@ def parse_poni(text: str, *, frame_shape=None) -> PoniGeometry:
         sample_roll_deg=stated.sample_roll_deg or 0.0,
         sample_roll_measurement=stated.sample_roll_measurement,
         insufficient_support=stated.insufficient_support,
+        comments=stated.comments,
     )
 
 

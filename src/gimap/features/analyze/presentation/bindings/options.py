@@ -12,6 +12,8 @@ from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.detector_io import DETECTOR_SUFFIXES
 
+from ...application.series_depth import composition_source
+from ...domain.corrections import CRITICAL_ENTERED
 from ...domain.giwaxs import box_angles
 from ...domain.intensity import SYNCHROTRON_POLARIZATION, assumed_polarization
 from ..texts import message_text
@@ -195,10 +197,10 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         )
         self._options_changed()
 
-    def _refraction_changed(self, *_args) -> None:
+    def _refraction_changed(self, *_args, source: str = CRITICAL_ENTERED) -> None:
         on = self.refraction_check.isChecked()
         self.critical_angle_spin.setEnabled(on)
-        self.view_model.set_critical_angle(self.critical_angle_spin.value() if on else None)
+        self.view_model.set_critical_angle(self.critical_angle_spin.value() if on else None, source)
         self._options_changed()
 
     def _film_from_composition(self):
@@ -229,7 +231,7 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         with QSignalBlocker(self.critical_angle_spin), QSignalBlocker(self.refraction_check):
             self.critical_angle_spin.setValue(round(film.critical_angle_deg, 3))
             self.refraction_check.setChecked(True)
-        self._refraction_changed()
+        self._refraction_changed(source=composition_source(film))
 
     def film_constants_from_composition(self) -> None:
         """Intensity corrections ▸ Absorption in the film: δ and β from the film's formula and density."""

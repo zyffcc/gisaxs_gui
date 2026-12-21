@@ -121,10 +121,11 @@ class SettingsDialogView(object):
         self.header_center_check.setToolTip(
             "Off (recommended): every new frame keeps the beam centre of the "
             "instrument profile — the one you calibrated — even if the CBF "
-            "(Beam_xy) or NeXus header says otherwise; many beamlines never "
+            "(Beam_xy), EDF (Center_1/2) or NeXus header says otherwise; many beamlines never "
             "update the header. On: a centre found in the header replaces the "
-            "profile centre for that file. Either way the centre can be changed "
-            "in Analyze at any time."
+            "profile centre for that file (EDF writers differ in where Center_2 "
+            "counts from: check the beam-centre mark on the image). Either way the "
+            "centre can be changed in Analyze at any time."
         )
         layout.addWidget(self.header_center_check)
         layout.addWidget(_hint(page, "Off (recommended): new frames keep the beam centre of your calibrated instrument profile."))

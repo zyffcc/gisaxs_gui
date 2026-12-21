@@ -55,6 +55,9 @@ class GuidedFramesMixin:
         refresh = getattr(self.results, "refresh_incidence", None)
         if refresh is not None:  # the Results geometry says the αi in use (the command bar's), also after a change
             refresh()
+        review = getattr(self, "angle_review", None)
+        if review is not None and review.isVisible():  # Review αi open: its comparison follows the frame's new αi
+            self._refresh_angle_review()
         before = getattr(self, "_before_notice", None)
         if before is not None:  # “Open a frame first.” was said (``GuidedAnalysis._no_frame``): here is one
             self._say(before)

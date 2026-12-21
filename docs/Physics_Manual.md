@@ -2723,7 +2723,9 @@ ring position |q_hkl| of the phases shown when
 σ(q_0) of a strong ring is often 10⁻⁴ Å⁻¹, below the accuracy of the cell constants and the geometry, while a
 reflection within the half width still lies under the peak; the window therefore takes the larger of the two. For each candidate the differences are `Δq = q_0 − q_hkl` and
 `Δd/d = (d_0 − d_hkl)/d_hkl = q_hkl/q_0 − 1`. The latter is the exact fractional difference relative to the reference
-spacing. Two or more reflection families in the window make the assignment ambiguous, even if all belong to one phase.
+spacing. For a CIF phase whose cell was edited (a trial cell), q_hkl comes from the edited cell, and each match also
+gives Δd/d against the CIF's own cell, from the same hkl; the phase's name carries the edited values
+(*PbTe, cell edited: a = 6.9 Å*). Two or more reflection families in the window make the assignment ambiguous, even if all belong to one phase.
 The name of the peak then joins the hkl of that phase within δ in order of q_hkl (*002/110*), in the report, on the
 plot and in the table of Fit Peaks in a Window: which of two reflections closer than δ is nearest changes with the
 noise in q_0 and with a refraction correction, the peak does not.
@@ -2768,6 +2770,7 @@ S = Σ_r P_r [∃ j: |q_j − q_r| ≤ δ_j] / Σ_r P_r,     P_r = m_r |F_r|² /
 M = E · S                                                                                         (7.42c)
 c_i = 1 − exp(−2 δ_i ρ_i),     ρ_i = 3 N q_i² / (q_max³ − q_min³),     C = Σ_i c_i                  (7.42d)
 p = Prob( Σ_i B_i ≥ n ),     B_i = 1 with probability c_i, else 0                                     (7.42e)
+p_N = 1 − (1 − p)^N_ph                                                                              (7.42f)
 ```
 
 with δ_i of (7.42), A_i the fitted peak area (7.4), P_r the ring's intensity in an azimuthally averaged powder I(q)
@@ -2777,16 +2780,16 @@ the share of its powder intensity that lies at a measured peak; the candidates a
 known only by its cell (no space group) has P_r = 1: S is the share of its rings seen, and no ring is called strong.
 A phase with many rings explains peaks at random: with its N rings spread as reciprocal lattice points are (density
 ∝ q²), c_i is the probability that peak i lies within δ_i of one of them, C the expected number explained and p
-(7.42e, a Poisson-binomial tail) the probability of explaining at least the n peaks it explains. A phase with
-p > 0.05 is marked as possibly a coincidence. Every phase after the first phase that is no coincidence is also
+(7.42e, a Poisson-binomial tail) the probability of explaining at least the n peaks it explains. Among the N_ph
+phases ranked together, one reaches p at random with probability p_N (7.42f, Šidák's correction for many
+comparisons); a phase with p_N > 0.05 is marked as possibly a coincidence, and the table gives both p and p_N. Every phase after the first phase that is no coincidence is also
 scored against the peaks that first phase leaves (with C and p over those peaks alone), as if it were added and the
 ranking run again: a minor phase's few peaks lie among many, and most of what rings as dense as its own match by
 chance are the first phase's peaks. A phase that could be chance among all the peaks but not among those left is
 said so, with both p. The strong rings (P_r at least 10 % of the strongest in the range)
 without a peak are listed, and the median Δd/d of the explained peaks is given. A cell with more than 2 × 10⁵
 reciprocal lattice points up to the largest q, (4/3)π q³ V/(2π)³, is not ranked; at most 2000 CIFs of a folder are
-read, and the count of the rest is reported. p is the chance for one phase: among hundreds of candidates a few reach
-a small p at random, so a phase high in the ranking is a lead, not a result. Texture lowers S (rings whose poles lie
+read, and the count of the rest is reported. Even with p_N, a phase high in the ranking is a lead, not a result. Texture lowers S (rings whose poles lie
 outside the measured χ are weak in I(q)), and strain or a geometry error moves rings out of δ_i: the ranking points
 to the phases to check with the unit cell (7.12) and pole figures (7.11) and does not identify a phase. With peaks at
 the positions of the public P08 frame and the MAPbI₃ and PbI₂ CIFs, MAPbI₃ ranks first; ranked against the peaks
@@ -2794,6 +2797,25 @@ MAPbI₃ leaves unexplained, PbI₂ ranks first (tested). A phase with rings on 
 a single peak; one with 400 rings in the range is marked as a possible coincidence, three rings on three broad peaks
 are not (tested). On the public frame's own peak search, MAPbI₃ explains 15 of 18 peaks with p < 10⁻⁷, and ZnO, with
 3 of 18 at p = 0.10, is marked.
+
+**A phase at one common scale.** A wrong sample–detector distance or wavelength scales every q by nearly one factor
+(exactly for the wavelength; for the distance by −cos²θ cos 2θ ΔL/L, which drifts with 2θ), as a lattice larger or
+smaller by that factor does. A phase given that explains at most one peak at its own cell in a run of the automatic
+analysis is therefore tried at factors g = q_obs/q_hkl from 0.90 to 1.10, outside 1 ± 0.015 (where (7.42) decides):
+
+```text
+|q_i − g q_r| ≤ δ'_i = max(δ_i, 0.005 q_i)                                                         (7.42g)
+K = ⌈ ln(1.10/0.90) / median(δ'_i/q_i) ⌉,     p_K = 1 − (1 − p(g))^K                                  (7.42h)
+```
+
+with p(g) of (7.42e) for the rings at g q_r and the windows δ'_i (the 0.005 q_i allows for the drift of a distance
+error across the frame). The factor that explains the most peak area is refined to the geometric mean of q_i/q_r of
+its matches and reported, with (d_obs − d_hkl)/d_hkl = 1/g − 1, when it explains at least three peaks, no strong ring
+of the phase in the range lacks a peak, and p_K < 0.1: the phase is one the person gave, tested once, and the result
+is a pointer to the geometry, not an identification. Only the scale is searched, not an offset (with three peaks a
+scale and an offset leave one degree of freedom). On the public Xeuss frame (`.poni` as shipped) the bulk PbTe CIF
+explains none of the peaks; at g = 0.935 (every d 7.0 % larger) its 111, 200 and 220 explain three, with p_K = 0.06,
+and no library phase passes (tested).
 
 Validation (tested). The first nine LaB₆ rings (Pm3̄m, a = 4.1569 Å) fall on their d-spacings to 10⁻⁴ Å and on
 GIMaP's LaB₆ calibrant lines (3.1) to 10⁻⁶ Å⁻¹. In MAPbI₃ (I4/mcm, from a CIF with its 32 operations) 111, 101, 100,
@@ -2988,7 +3010,7 @@ has is undetermined, since a cell fitted without it absorbs the offset (tested).
 
 **Refraction.** With a supplied film critical angle, use transmitted-channel q for both the incoming and outgoing beam as in §7.10. For a propagating exit ray, q∥ is conserved and qz = k[√(sin²αf − sin²αc) + Re√(sin²αi − sin²αc)]. When the overlay selects a different αc, the frame is binned again on this map and peak positions and errors are fitted again. A full ring has no single exit angle. A curve already reduced with that αc supplies its fitted centres directly. For a supplied 2D spot, the measured direction gives its exit angle, and its radial error is propagated at fixed direction as σT = |∂qT/∂qmap| σmap. The model assumes the transmitted branch for these positions. [Jiang, J. Appl. Cryst. 48, 917–926 (2015)](https://journals.iucr.org/j/issues/2015/03/00/rg5085/).
 
-**Errors.** For the weighted Jacobian J and ν = N − number of fitted parameters, C = (JᵀJ)⁻¹ max(1, χ²/ν). At ν = 0 the supplied absolute peak errors determine C and χ²red is undefined. The full covariance propagates to the direct cell and V = |det A|. For a length u, εᵤ = u/u₀ − 1 and σ²(εᵤ) = (σᵤ/u₀)² + (u σ₀/u₀²)² for independent measured and reference cells. The volume change follows the same formula, with reference-cell errors propagated through V. Dimensions tied by symmetry share their CIF uncertainty. Other reference parameters are treated as independent. A missing CIF uncertainty contributes no known variance. Leave-one-centre-out fits give the range of parameters over the subsets that determine the cell and the number of subsets that do not (for example, of insufficient rank). Separate fits remeasure radial positions with refraction off and on at the supplied film critical angle or the angle from CIF optics. Residuals are observed minus fitted q in Å⁻¹.
+**Errors.** For the weighted Jacobian J and ν = N − number of fitted parameters, C = (JᵀJ)⁻¹ max(1, χ²/ν). At ν = 0 the supplied absolute peak errors determine C and χ²red is undefined. The full covariance propagates to the direct cell and V = |det A|. For a length u, εᵤ = u/u₀ − 1 and σ²(εᵤ) = (σᵤ/u₀)² + (u σ₀/u₀²)² for independent measured and reference cells. The volume change follows the same formula, with reference-cell errors propagated through V. Dimensions tied by symmetry share their CIF uncertainty. Other reference parameters are treated as independent. A missing CIF uncertainty contributes no known variance. Leave-one-centre-out fits give the range of parameters over the subsets that determine the cell and the number of subsets that do not (for example, of insufficient rank). The errors of the wavelength and of the sample–detector distance are not included: a relative wavelength error ε scales every length by ε, a distance error ε by cos²θ cos 2θ ε, which falls with 2θ (for ε > 0 both make every d too large, as q is then too small). Separate fits remeasure radial positions with refraction off and on at the supplied film critical angle or the angle from CIF optics. Residuals are observed minus fitted q in Å⁻¹.
 
 **A change like a calibration error.** When every refined length a, b, c (one for a cubic cell) differs from the reference by more than 2 % in the same direction, the Unit Cell tab says that an error of the sample–detector distance or the wavelength gives this pattern and asks for the geometry to be checked against a known reflection first. A wavelength error scales every q alike; a distance error moves every q the same way, by a fraction that falls with the scattering angle; strain or a change of composition of several percent in every direction is rarer.
 
@@ -3056,7 +3078,8 @@ unweighted, and the covariance is scaled by χ²ᵣ, which is then the residual 
 given for it.
 
 Each c_k stays between the midpoints to its neighbours' starting positions (two peaks cannot swap) and inside the
-window; w_k lies between half a point step and half the window, and with a Gaussian halo at most 0.6 × the lower
+window; starting positions closer than one point step to the one before are fitted as one peak, and the result names
+them (two peaks there would share one bound); w_k lies between half a point step and half the window, and with a Gaussian halo at most 0.6 × the lower
 limit of w_h, so that a peak cannot widen into the halo (a π-stacking peak of 0.1–0.2 Å⁻¹ fits under the default).
 w_h runs from max(halo_min_fwhm, 3 × the widest
 starting peak width, 4 point steps) to twice the window, with halo_min_fwhm = 0.25 Å⁻¹ by default (the amorphous halo

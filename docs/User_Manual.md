@@ -837,7 +837,7 @@ last arrow click, or at once with Enter); only the keys of the AI are stored wit
 | Page | What it sets |
 |---|---|
 | **Appearance** | Light or dark theme, the font size, the interface language (English by default, or 中文). Values, units and file names are never translated. |
-| **Analyze** | **Use the beam centre written in the file header** (CBF `Beam_xy`, NeXus `beam_center_x/y`): off by default, so the calibrated profile centre is used; many beamlines never update the header centre. **Send horizontal cut to Fitting**: which half of the GISAXS horizontal cut Send to Fitting passes on (by default both halves on \|qy\| in two colours). |
+| **Analyze** | **Use the beam centre written in the file header** (CBF `Beam_xy`, EDF `Center_1/2`, NeXus `beam_center_x/y`): off by default, so the calibrated profile centre is used; many beamlines never update the header centre. EDF writers differ in where `Center_2` counts from: with this on, check the beam-centre mark on the image. **Send horizontal cut to Fitting**: which half of the GISAXS horizontal cut Send to Fitting passes on (by default both halves on \|qy\| in two colours). |
 | **Data** | Where the user data folder is (**Open**), and **Reset All Settings…** (instrument profiles are kept; restart GIMaP afterwards) |
 | **Assistant** | The AI: which one, its standing instructions, models, keys and permissions (chapter 10) |
 
@@ -1051,6 +1051,11 @@ applies it as **Load .poni…** does, without questions, and saves it as the ins
 them; the Geometry step's summary says *opened with the frames*. A file for another frame size or pixel
 size, or one without a wavelength, is not used, and the status line says why; several `.poni` files opened
 at once select none.
+
+The comment lines a calibration program writes in a `.poni` (pyFAI: *Calibration done on …*, *Calibrant: …*,
+*Image: …*) are shown as the file has them, up to three, when the file is loaded, and the automatic analysis's
+**Decisions** give them beside the geometry. Nothing is read from them: compare them with what you know (a
+calibrant named, but an image of the sample, for example).
 
 Analyze's record (`geometry_resolution.calibration_origin`) and the automatic analysis's report
 (`geometry.calibration_origin`) say who picked the calibration: `opened_with_frames`; `chosen` (**Load
@@ -1953,6 +1958,8 @@ pixels below αc are left out of the q maps and of the cuts in q_z). It is off b
 **From composition…** beside it computes αc from the film's chemical formula and mass density at the wavelength of the
 frame and ticks the option (Physics and Methods 9.17). With a phase from a CIF shown in **Phases**, **From** offers it too: its
 CIF gives the composition and the density of the crystal, so a porous or mixed film has a smaller αc than it gives.
+The export record says where αc came from (`corrections.critical_angle_source`: entered here, computed from a
+composition or a CIF, given to the automatic analysis, or read from a settings file).
 
 For a **Flat field**, choose a uniform exposure `D_ff` of the sample detector's shape (the first image of a detector file, or a NumPy `.npy` array). The flat field is off by default. With a dark loaded, the flat uses the flat-to-dark exposure ratio, or the sample dark scale if an exposure is missing. Select **Flat is already dark-subtracted** for a processed flat. The response `F_ff` has mean one over kept pixels. **Flat-field threshold** excludes pixels at or below the chosen response (default 0.05). The status line gives the mean and the number excluded. For propagated uncertainties, supply the flat in raw counts or ADU. Batch Export, series and the folder watch use these settings. The JSON record includes dark scales, threshold, file digests and the error model used. A combined batch record gives the model of each frame in `frame_error_models`. [Physics and Methods 4.10](Physics_Manual.md#410-flat-field-detector-response)
 
@@ -2333,7 +2340,7 @@ semicrystalline polymer, a perovskite or another film with a broad amorphous hum
 1. Choose the **Curve** and the window (**Window from** … **to**, in Å⁻¹, or drag the shaded band on the plot); a
    window typed fills the plot, with a tenth of it either side.
    **Find Peaks** puts a starting peak on every maximum that stands clearly above the curve's lower envelope; click
-   the plot to add a peak, or type its position in **At** and press **Add Peak** (or Enter); drag its line to move it. A maximum as broad as an amorphous halo is the top of one: with
+   the plot to add a peak, or type its position in **At** and press **Add Peak** (or Enter); drag its line to move it. A peak within one point of the curve of one already there is not added (two peaks there cannot be told apart), and the dialog says so. A maximum as broad as an amorphous halo is the top of one: with
    **Amorphous halo** set to **None** the dialog says so (choose **Broad Gaussian** and Find Peaks again); with a halo
    it gets no starting peak, the halo fits it. **Remove Peak** removes the peak selected in the table (none
    selected: the one added last), as does a right-click on its line. Find Peaks again (in another
@@ -3832,8 +3839,8 @@ against the peaks of the frame's I(q): those fitted among its 20 most prominent 
 Results fits by default (12), so the two counts can differ. **Rank** fills a table, best first: **Explains** (how many peaks lie at a ring
 of the phase, and their share of the peak area), **Its strong rings** (the share of the phase's powder intensity that
 lies at a measured peak, then strong rings with no peak), **By chance** (how many peaks rings as dense as the
-phase's explain at random, and the probability *p* of explaining as many; above 0.05 a note says the match could be
-chance), **Δd/d** (the median spacing difference: strain or a distance error) and **Note** (a file not read, a cell
+phase's explain at random, the probability *p* of explaining as many, and the probability that one of all the
+phases ranked does; when that is above 0.05 a note says the match could be chance), **Δd/d** (the median spacing difference: strain or a distance error) and **Note** (a file not read, a cell
 too large, a phase known only by positions). Under the table, the selected phases are listed with the q of the
 peaks each explains, then the peaks none of them explains: the peak a candidate leaves is the one to look for in
 the next. **Add Selected** adds the selected phases (a phase already listed is
@@ -3848,7 +3855,10 @@ are more. The ranking points to the phases to check with **Unit Cell** and the p
 wrong geometry change which rings are seen, and among many candidates a few match by chance (*Physics and
 Methods* 7.10). For a phase from a CIF, **Centring** shows the lattice letter of its space
 group, greyed: its symmetry operations set the extinctions. Under **Selected Phase** you change the name, the cell and the
-**Orientation**: **Powder (random orientation)**, **Plane (hkl) parallel to the substrate** or **Axis [uvw] along the
+**Orientation**. A cell changed from the CIF's renames the phase in every table, plot and report
+(*PbTe (bulk rock salt), cell edited: a = 6.9 Å*), and the assignment also gives each peak's Δd/d against the CIF's
+own cell (in the report and the tooltip of Δq), so a match to a trial cell is not read as a match to the published
+structure; the CIF's cell again gives back the name. The orientation is one of **Powder (random orientation)**, **Plane (hkl) parallel to the substrate** or **Axis [uvw] along the
 surface normal**, with the three indices. Click the **Show** cell to hide or show a phase. When switching samples, check the visible phases before running the analysis. Each phase has its colour; the names are
 written in the corner of the image. **Overlay** sets **q max** (3 Å⁻¹), the **hkl labels**, and **Shift the fibre spots
 for refraction in the film**, with **αc of the film** (0: the αc of the refraction correction, section 5.2) and
@@ -3883,7 +3893,8 @@ Gaussian peak on a local baseline in the radial pixel means, straight or curved 
 falling back to the adjacent bins.
 You can also type b. When the band holds no ring above the background (rDoC not above three times its error, or I(q)
 in the band not above I(q) beside it in any 15° of χ), the result gives rDoC and says *f not determined* with the
-reason instead of a measured f; Run Automatic Analysis does the same for each ring it analyses, the q you ask for
+reason instead of a measured f (with a b you typed: *the ring does not stand above the background you gave*), and no
+range of f; Run Automatic Analysis does the same for each ring it analyses, the q you ask for
 included. An rDoC far below zero (more than three errors) is not an absent ring: the background beside the ring lies
 above the background under it, as near a low-q peak beside the specular rod. The result row then reads *Background
 beside the ring above it*, a point to check: untick **Automatic** and type b, or narrow the band. The minimum exit angle from **Mask & Corrections** applies to the fit.
@@ -3974,8 +3985,10 @@ their total share are then judged together: when one of the two shares is below 
 The line under the comparison gives the ring's q window and where it comes from: automatic, or the I(χ) band set on
 I(q). The oriented share depends on that window through the background under the ring; on the public P08 frame,
 PbI₂ (001) gives 32–49 % for bands 0.012–0.038 Å⁻¹ wide. Compare frames with the same window.
-The crystal Hermans factor describes the fitted distribution of fibre axes. The measured ring f describes that
-ring over its measured angles. The panel gives δ and β when film optics are available.
+The crystal Hermans factor describes the fitted distribution of fibre axes (of the plane named beside it); the
+measured ring f describes that ring's own poles over its measured angles, without a model, so the two differ for a
+ring whose poles lie at an angle to the fibre axis. While the orientation is not determined the crystal f reads
+*not determined*; the measured ring f stands either way. The panel gives δ and β when film optics are available.
 **Export…** writes the selected ring and its component curves to `<frame>_crystal_orientation.csv`
 and the phase results, settings and sources to `<frame>_crystal_orientation.json`. **Copy Methods Text** copies two
 paragraphs for a paper's Methods in the program's language: how the frame was reduced (as Analyze's **Copy Methods
@@ -3992,7 +4005,14 @@ Results gets the columns **phase**, **hkl** and **Δq**. An hkl marked **ambiguo
 reflections within the window; reflections of the same phase are joined in order of q (*002/110*, at most three,
 then */…*), so the peak keeps one label from frame to frame. Hover over hkl for alternatives and over Δq for the window and the fractional
 spacing difference Δd/d. **Unassigned** means no reflection matched. The **Phase assignment** report lists these
-results and identifies the q axis used, including the film critical angle if refraction was applied.
+results and identifies the q axis used, including the film critical angle if refraction was applied. A phase given
+that explains no peak, or one, at its own cell is tried at one common scale of every d (up to ±10 %): when its rings
+then explain three or more peaks and none of its strong rings lacks a peak, **Phases** in Results says so
+(*None at its own cell; PbTe (bulk rock salt) matches 3 peaks if every d is 7.0 % larger: check the distance first*)
+and **Needs attention** names the peaks, their hkl and the chance of such a match. A wrong distance or wavelength
+gives this, and so does a lattice larger or smaller by that factor: check the geometry with **Geometry… ▸ Distance
+from a known peak** on a calibrant or substrate reflection before reading it as strain
+([Physics and Methods 7.10](Physics_Manual.md#710-reflection-overlay-and-phase-assignment)).
 Above the film critical angle the beam reflected by the substrate gives each hkl a second ring higher in q_z; the
 report gives the share of the beam the substrate reflects at the frame's αi (silicon or glass) and names the second
 ring from 1 %, with how far it lies, or says that none is expected (Physics and Methods 7.11).
@@ -4003,7 +4023,7 @@ may be randomly oriented; when two orientations fit about equally, a ring of the
 apart. The formulas are in [Physics and Methods 7.10 and 7.11](Physics_Manual.md#710-reflection-overlay-and-phase-assignment).
 
 **Unit Cell.** After loading the reference phases, open **Unit Cell**. Select a phase to see its free lattice parameters in Å or degrees, volume in Å³, one-standard-error uncertainties, and relative changes against the CIF. The reference keeps the original CIF values if you edit the trial cell for indexing. For a hand-entered phase, the typed cell supplies the reference. After fitting, the program updates the expected reflection positions and checks the assignments again. It excludes overlapping families because texture can change their relative intensities. The table lists measured q, the residual for each accepted reflection and reasons for exclusions. The results give the fitted q zero shift and its standard error, the range from omitting each accepted centre (a subset too small to refit the zero shift is undetermined, not
-counted), and the effect of repeating the reduction with and without film refraction. Strain errors include the reference uncertainties supplied in the CIF. A rank-deficient phase shows the reason the cell could not be determined. With film αc set in the reduction or enabled in the overlay, the refinement uses transmitted-channel q. When every cell length differs from the reference by more than 2 % in the same direction, a warning under the summary says that a distance or wavelength error gives this; check the geometry with **Geometry… ▸ Distance from a known peak** (section 4.2) on a reflection of the substrate or a calibrant before reading the change as strain ([Physics and Methods 7.12](Physics_Manual.md#712-unit-cell-refinement-from-indexed-peaks)). When the starting cell
+counted), and the effect of repeating the reduction with and without film refraction. Strain errors include the reference uncertainties supplied in the CIF. The ± comes from the peak positions alone, not from the wavelength or the sample–detector distance: a wavelength 1 % off changes every length by 1 %, a distance 1 % off by up to 1 % (less at wide angles); a line under the results and the Methods text say so. A rank-deficient phase shows the reason the cell could not be determined. With film αc set in the reduction or enabled in the overlay, the refinement uses transmitted-channel q. When every cell length differs from the reference by more than 2 % in the same direction, a warning under the summary says that a distance or wavelength error gives this; check the geometry with **Geometry… ▸ Distance from a known peak** (section 4.2) on a reflection of the substrate or a calibrant before reading the change as strain ([Physics and Methods 7.12](Physics_Manual.md#712-unit-cell-refinement-from-indexed-peaks)). When the starting cell
 was edited in Phases, a line there also gives the edited and the CIF cell: the relative changes stay against the CIF.
 
 For a fibre-textured sample, fit **Crystal orientation (from phase)** in **Pole Figure**, then return to **Unit Cell**. If one fibre axis is determined and the measured sectors constrain both projections, the tab also shows in-plane and out-of-plane strain, with the CIF uncertainties propagated through both projections. **Export Cell…** writes the results for all visible phases, full covariance, residuals, settings, frame source and CIF references to `<frame>_cells.json`, with both lines under `notes`. **Copy Methods Text** copies two paragraphs for the Methods section: how the frame was reduced, and how the cell of the phase shown was refined (the peaks used and those left out, the zero shift, refraction, the reference cell and the errors). Automatic analysis with phases includes the same estimates and lines under **Refined unit cells** and `cell_refinement` in the report JSON.

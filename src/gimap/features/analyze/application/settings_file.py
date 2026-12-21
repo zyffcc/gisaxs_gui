@@ -32,6 +32,7 @@ from ..domain import (
     X_AXIS_Q,
     X_AXIS_TWO_THETA,
 )
+from ..domain.corrections import CRITICAL_SETTINGS
 from ..domain.mask_edits import mask_edit_from_record, mask_edit_record
 from .cut_regions import region_to_dict, regions_from_dicts
 from .gisaxs_cuts import cut_to_dict, cuts_from_dicts
@@ -232,6 +233,7 @@ def settings_from_record(record: Any) -> AnalyzeSettings:
             film_cif_path=values.get("film_cif_path") or None,
             attenuation_length_um=_optional_float(values.get("attenuation_length_um")),
             critical_angle_deg=_optional_float(values.get("critical_angle_deg")),
+            critical_angle_source=CRITICAL_SETTINGS if _optional_float(values.get("critical_angle_deg")) else None,
         )
         values = record.get("giwaxs") or {}
         sector = values.get("sector")

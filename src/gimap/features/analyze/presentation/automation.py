@@ -25,6 +25,7 @@ from ..application import model_free_summary, q_from_two_theta, refine_center_by
 from ..application.export_record import analysis_metadata, binning, error_model
 from ..application.known_peak import known_peak_summary, reference_q, with_record
 from ..application.peak_pixels import peak_pixel_checks
+from ..domain.corrections import CRITICAL_RUN
 from ..domain.mask_edits import BEAM_STOP_TRACED, MaskShape
 from .bindings.batch_watch import exported_text
 from .automation_indexing import IndexingAutomationMixin
@@ -306,7 +307,7 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
         page.refraction_check.setChecked(on)
         page.refraction_check.blockSignals(False)
         page.critical_angle_spin.setEnabled(on)
-        page.view_model.set_critical_angle(float(degrees) if on else None)
+        page.view_model.set_critical_angle(float(degrees) if on else None, CRITICAL_RUN)
         page._remember()
         self.reanalyse(done)
 

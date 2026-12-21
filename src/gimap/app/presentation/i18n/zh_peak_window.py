@@ -227,6 +227,11 @@ PEAK_WINDOW_ZH = {
     "Fitted. Check the residual: a pattern in it means a peak is missing or the window is too wide.":
         "已拟合。请看残差：残差中若有规律的起伏，说明缺了峰或窗口太宽。",
     "Not fitted: {reason}": "未能拟合：{reason}",
+    "Fitted; {note}. Check the residual: a pattern in it means a peak is missing or the window is too wide.":
+        "已拟合；{note}。请检查残差：残差中有规律说明缺少一个峰或窗口太宽。",
+    "A starting peak is already at {value} Å⁻¹, within one point of the curve: two peaks there cannot be told apart. "
+    "Drag its line to move it.":
+        "{value} Å⁻¹ 处已有一个起始峰，相距不到曲线上的一个点：那里的两个峰无法区分。拖动它的竖线来移动它。",
     "Choose the amorphous curve first (Amorphous Curve…).": "请先选择非晶曲线（非晶曲线…）。",
     "Batch Export ▸ Fitting ▸ Peaks in a window now fits these peaks in every frame.":
         "批量导出 ▸ 拟合 ▸ 窗口内的峰 现在会在每一帧拟合这些峰。",
@@ -243,6 +248,9 @@ PEAK_WINDOW_ZH = {
      "move Xc too: compare only curves measured, cut and fitted alike"):
         "一维，未做取向校正；± 只含统计误差，窗口、非晶峰的形状和织构也会改变 Xc：只在测量、切线和拟合方式都相同的曲线之间比较",
     "no crystalline peak detected (Xc < {bound} at 95 %)": "未检测到晶体峰（Xc < {bound}，95 % 置信）",
+    "starting peaks at {values} Å⁻¹ lie within one point of the curve of another and were fitted as one: two peaks "
+    "there cannot be told apart":
+        "位于 {values} Å⁻¹ 的起始峰与另一个相距不到曲线上的一个点，已合并为一个峰拟合：那里的两个峰无法区分",
     # Batch Export ▸ Fitting ▸ Peaks in a window
     "Peaks in a window": "窗口内的峰",
     "The peaks (and the amorphous halo) set in Curves ▸ Fit Peaks in a Window, fitted in every frame: Xc and the "

@@ -13,6 +13,7 @@ import numpy as np
 from src.gimap.shared.material_formula import formula_optics
 from src.gimap.shared.quantity_log import FRAME, Matched, QuantityLog
 
+from ..domain.corrections import CRITICAL_ENTERED
 from ..domain.crystal.film_optics import film_optics
 from ..domain.depth_scan import (
     DETECTED, LEAST_CHANGE, LEAST_RANK, LEAST_RANK_MANY, MIN_ANGLES, SIGMAS, DepthTrend, area_errors,
@@ -55,6 +56,15 @@ class DepthFilm:
                 "beta_assumed": self.beta_assumed, "critical_angle_deg": self.critical_angle_deg,
                 **({"assumption": f"beta = {ASSUMED_RATIO:g} delta"} if self.beta_assumed else {}),
                 **({"formula": self.formula, "density_g_cm3": self.density_g_cm3} if self.formula else {})}
+
+
+def composition_source(film: DepthFilm) -> str:
+    """Where an αc computed for ``film`` came from, for the record (``Corrections.critical_angle_source``)."""
+    if film.formula:
+        return f"computed from the composition {film.formula} at {film.density_g_cm3:g} g/cm³"
+    if film.source == "cif":
+        return f"computed from the composition and crystal density of a CIF: {film.detail}"
+    return CRITICAL_ENTERED
 
 
 def film_entered(delta: float, beta: float) -> DepthFilm:
@@ -259,7 +269,7 @@ def export_series_ratio(writer: CurveWriter, series, table: RatioTable, path, *,
 
 
 __all__ = ["ANGLE", "ANGLE_NAME", "ASSUMED_RATIO", "DEPTH", "DEPTH_NAME", "DepthFilm", "RatioTable", "angle_scan",
-           "critical_side",
+           "composition_source", "critical_side",
            "default_window_b", "depth_axis_record", "depth_quantity", "export_series_ratio", "film_entered",
            "film_from_cif", "film_from_critical_angle", "film_from_formula", "film_from_phase", "ratio_table",
            "row_angles"]

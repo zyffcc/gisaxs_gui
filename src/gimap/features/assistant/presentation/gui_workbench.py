@@ -176,6 +176,9 @@ class GuiWorkbench:
     def assign_peaks(self, peaks) -> dict:
         return self._call(self._automation.assign_peaks, list(peaks))
 
+    def phase_scales(self, peaks, q_range) -> list[dict]:
+        return self._call(self._automation.phase_scales, list(peaks), tuple(q_range))
+
     def pole_figure(self, background=None, model: str = "gaussian", chi0_deg=None) -> dict:
         fit = self._call(self._automation.prepare_pole, background, model, chi0_deg)
         return self._call(self._automation.store_pole, fit())

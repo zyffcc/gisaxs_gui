@@ -36,6 +36,8 @@ OPENED_NO_WAVELENGTH = "{name} states no wavelength: use Load .poni… to enter 
 """A ``.poni`` opened together with the frames (``opened_calibration``): used as Load .poni… uses a file, nothing
 asked while the frames open; what keeps it from being used is said in the status line."""
 EXPORTED = "Geometry written to {name}."
+FILE_COMMENTS = "The file's own comments: {comments}"
+READ_WITH_COMMENTS = "Read {name}: check the values, then Save Profile. The file's own comments: {comments}"
 
 
 class GeometryFilesMixin:
@@ -99,8 +101,12 @@ class GeometryFilesMixin:
             dialog.roll_measurement = poni.sample_roll_measurement
             dialog.unverified_rings = poni.insufficient_support
             dialog._poni_tilt = poni.tilt if poni.tilted else None
-            self._set_geometry_editor_status(dialog, "Read {name}: check the values, then Save Profile.", "info",
-                                             name=name)
+            if poni.comments:  # (what the file says of itself, such as when it was calibrated)
+                self._set_geometry_editor_status(dialog, READ_WITH_COMMENTS, "info", name=name,
+                                                 comments=" · ".join(poni.comments))
+            else:
+                self._set_geometry_editor_status(dialog, "Read {name}: check the values, then Save Profile.", "info",
+                                                 name=name)
             return True
         profile_name = self.view_model.suggested_profile_name()
         profile = poni_profile(poni, path, name=profile_name, detector_name=analysis.detector_name,
@@ -120,7 +126,10 @@ class GeometryFilesMixin:
         if poni.insufficient_support:
             self._status(tr(UNVERIFIED_RINGS), "warning")
         else:
-            self._status(trf(OPENED if opened else LOADED, name=name, profile=profile.name), "ok")
+            said = trf(OPENED if opened else LOADED, name=name, profile=profile.name)
+            if poni.comments:
+                said += " " + trf(FILE_COMMENTS, comments=" · ".join(poni.comments))
+            self._status(said, "ok")
         self.run_analysis()
         return True
 

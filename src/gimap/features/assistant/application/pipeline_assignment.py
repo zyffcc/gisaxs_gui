@@ -62,6 +62,8 @@ def assignment_text(item: dict) -> str:
         return f"q = {q} Å⁻¹ unassigned (window ±{item['tolerance']:.4f} Å⁻¹)"
     relative = item.get("relative_d")
     spacing = "" if relative is None else f", Δd/d = {relative:+.3%}"
+    if item.get("relative_d_reference") is not None:
+        spacing += f"; {item['relative_d_reference']:+.3%} against the CIF's cell"
     text = (f"q = {q} → {item['phase']} {hkl_label(item)} (q_hkl = {item['q_hkl']:.4f}, "
             f"Δq = {item['delta_q']:+.4f} Å⁻¹ within ±{item['tolerance']:.4f}{spacing})")
     if item.get("ambiguous") or item.get("alternatives"):
@@ -94,4 +96,10 @@ def assignment_lines(report: dict) -> list[str]:
             d = "" if spacing is None else f", Δd/d = {spacing:+.3%}"
             others.append(f"{other['phase']} {other['hkl']} (Δq = {other['delta_q']:+.4f} Å⁻¹{d})")
         lines.append(f"- {assignment_text(item)}" + (f"; also within the window: {'; '.join(others)}" if others else ""))
+    for match in report.get("phase_scale") or ():
+        change = 100.0 * match["relative_d"]
+        lines.append(f"- {match['phase']} at one common scale of every d ({change:+.2f} %): "
+                     f"{', '.join(match['hkl'])} at q = {', '.join(f'{q:.4g}' for q in match['explained_q'])} Å⁻¹ "
+                     f"(chance among the {match['factors_searched']} scales searched p = "
+                     f"{match['corrected_probability']:.2g}; Physics and Methods 7.10)")
     return lines

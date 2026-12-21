@@ -126,6 +126,9 @@ GEOMETRY_ZH = {
     "{problem}\n\nUse this geometry for the frame shown anyway?": "{problem}\n\n仍然把这个几何用于当前显示的帧吗？",
     "{name} not used: {problem}": "未使用 {name}：{problem}",
     "Read {name}: check the values, then Save Profile.": "已读取 {name}：请核对数值，然后点“保存配置”。",
+    "Read {name}: check the values, then Save Profile. The file's own comments: {comments}":
+        "已读取 {name}：请核对数值，然后点“保存配置”。文件自身的注释：{comments}",
+    "The file's own comments: {comments}": "文件自身的注释：{comments}",
     "Geometry from {name} saved as instrument profile “{profile}” and used for this detector.":
         "{name} 的几何已保存为仪器配置“{profile}”，并用于这台探测器。",
     "Geometry written to {name}.": "几何已写入 {name}。",

@@ -83,7 +83,8 @@ def test_the_frame_angle_is_checked_against_the_command_bar(p08, how: str) -> No
     markdown = pipeline_markdown(report)
     assert "differ by more than 3σ" in markdown and "0.075°" in markdown
     assert "Fewer than two features exclude the nominal angle on their own" in markdown
-    assert "a single specular-like spot" in markdown and "near-beam shadow intercept" in markdown
+    assert "a single specular-like spot" in markdown and "the trace near the beam alone would give" in markdown
+    assert ", not used)" in markdown  # (an intercept that is no measured αi says so)
     assert "relative to the calibrated direct beam at" in markdown
     assert "0° is used" not in markdown
 

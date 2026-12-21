@@ -37,11 +37,14 @@ MORE = " (+{n} more)"
 NO_RING = "no ring in the q range"
 CHANCE = "≈ {n} (p = {p})"
 CHANCE_SMALL = "≈ {n} (p < 0.001)"
+CHANCE_AMONG = "≈ {n} ({p}; {family} among the {trials} phases)"
 COINCIDENCE = "could be chance: rings at random explain as many peaks with probability {p}"
-GIVEN = "given {first}: explains {n} of the {left} peaks it leaves (p = {p})"
+COINCIDENCE_AMONG = ("could be chance: among the {trials} phases ranked, one explains as many peaks at random with "
+                     "probability {family} ({p} for this phase alone)")
+GIVEN = "given {first}: explains {n} of the {left} peaks it leaves ({p})"
 GIVEN_NONE = "given {first}: explains none of the {left} peaks it leaves"
-CHANCE_ALONE = ("alone it could be chance (p = {p}), but it explains {n} of the {left} peaks {first} leaves "
-                "(p = {after}): add {first} and rank again to check")
+CHANCE_ALONE = ("alone it could be chance ({p}), but it explains {n} of the {left} peaks {first} leaves "
+                "({after}): add {first} and rank again to check")
 COMMON_PHASE = "common phase"
 ADDED = "Added {names} to the phases."
 ALREADY = "Already in the phases: {names}."
@@ -60,18 +63,41 @@ def _probability(p: float) -> str:
     return f"{p:.2g}"
 
 
+def _p(p: float) -> str:
+    """“p = 0.015”, or “p < 0.001” (no “p = 5e-05”)."""
+    return "p < 0.001" if p < 0.001 else f"p = {p:.2g}"
+
+
+def _chance_note(score) -> str:
+    """Why a phase could be chance: its p, and p_N among the phases ranked together (``PhaseScore.family_p``)."""
+    trials = getattr(score, "trials", 1)
+    if trials > 1:
+        return trf(COINCIDENCE_AMONG, trials=trials, family=_probability(score.family_p), p=_p(score.chance_p))
+    return trf(COINCIDENCE, p=_probability(score.chance_p))
+
+
+def _chance_cell(score) -> str:
+    trials = getattr(score, "trials", 1)
+    if trials > 1 and score.family_p >= 0.001:
+        return trf(CHANCE_AMONG, n=f"{score.chance:.1f}", p=_p(score.chance_p),
+                   family=_probability(score.family_p), trials=trials)
+    if score.chance_p < 0.001:
+        return trf(CHANCE_SMALL, n=f"{score.chance:.1f}")
+    return trf(CHANCE, n=f"{score.chance:.1f}", p=_probability(score.chance_p))
+
+
 def _given_notes(entry) -> list[str]:
     """Whether the phase could be chance, and what it explains of the peaks the first phase leaves: a minor phase
     that is chance among all the peaks can stand out among those (``rank_phases``)."""
     score, given = entry.score, entry.given_score
     if given is None:
-        return [trf(COINCIDENCE, p=_probability(score.chance_p))] if score.coincidence else []
+        return [_chance_note(score)] if score.coincidence else []
     values = dict(first=entry.given, n=len(given.explained), left=entry.given_peaks)
     if score.coincidence and given.explained and not given.coincidence:
-        return [trf(CHANCE_ALONE, p=_probability(score.chance_p), after=_probability(given.chance_p), **values)]
-    notes = [trf(COINCIDENCE, p=_probability(score.chance_p))] if score.coincidence else []
+        return [trf(CHANCE_ALONE, p=_p(score.chance_p), after=_p(given.chance_p), **values)]
+    notes = [_chance_note(score)] if score.coincidence else []
     if given.explained:
-        notes.append(trf(GIVEN, p=_probability(given.chance_p), **values))
+        notes.append(trf(GIVEN, p=_p(given.chance_p), **values))
     elif score.explained:
         notes.append(trf(GIVEN_NONE, first=entry.given, left=entry.given_peaks))
     return notes
@@ -250,8 +276,7 @@ class PhaseRankingDialog(QDialog, PhaseRankingView):
                         cells[2] += trf(NOT_SEEN, rings=", ".join(score.strong_missing[:SHOWN_MISSING]))
                         if len(score.strong_missing) > SHOWN_MISSING:
                             cells[2] += trf(MORE, n=len(score.strong_missing) - SHOWN_MISSING)
-                cells[3] = (trf(CHANCE_SMALL, n=f"{score.chance:.1f}") if score.chance_p < 0.001 else
-                            trf(CHANCE, n=f"{score.chance:.1f}", p=_probability(score.chance_p)))
+                cells[3] = _chance_cell(score)
                 if score.relative_d is not None:
                     cells[4] = f"{100.0 * score.relative_d:+.2f} %"
                 notes.extend(_given_notes(entry))

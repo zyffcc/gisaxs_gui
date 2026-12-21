@@ -85,8 +85,10 @@ TRADES_BACKGROUND = ("the halo trades off with the background (ρ = {rho}): wide
 TRADES_PEAKS = "the halo trades off with the peaks (ρ = {rho})"
 TRADES_PEAK = "the halo trades off with peak {number} (ρ = {rho})"
 NO_CRYSTALLINE_PEAK = "no crystalline peak detected (Xc < {bound} at 95 %)"
+MERGED = ("starting peaks at {values} Å⁻¹ lie within one point of the curve of another and were fitted as one: two "
+          "peaks there cannot be told apart")
 TEMPLATES = (TOO_FEW_POINTS, TOO_NARROW, NOT_CONVERGED, UNRESOLVED_NOTE, HALO_OUT, TRADES_BACKGROUND, TRADES_PEAKS,
-             TRADES_PEAK, NO_CRYSTALLINE_PEAK)
+             TRADES_PEAK, NO_CRYSTALLINE_PEAK, MERGED)
 """The messages and notes with values (each note of a peak, or reason of Xc, is one of these or a fixed one;
 several are joined by "; ")."""
 
@@ -230,6 +232,19 @@ def _gradient(function, values: np.ndarray, scales: np.ndarray) -> np.ndarray:
     return gradient
 
 
+def _distinct(seeds: list, step: float) -> tuple[list, str]:
+    """The seeds (sorted) without those within one point of the curve of the one before: two peaks there have the
+    same bounds and cannot be told apart. The note names those left out (empty when none is)."""
+    kept: list = []
+    dropped = []
+    for seed in seeds:
+        if kept and float(seed["center"]) - float(kept[-1]["center"]) < max(step, 1e-12):  # (step 0: equal x)
+            dropped.append(float(seed["center"]))
+        else:
+            kept.append(seed)
+    return kept, MERGED.format(values=", ".join(f"{value:.4g}" for value in dropped)) if dropped else ""
+
+
 def fit_window(
     x, y, sigma=None, window: Optional[tuple[float, float]] = None, seeds: Sequence = (), *,
     profile: str = PSEUDO_VOIGT, halo: str = HALO_NONE, reference: Optional[tuple] = None,
@@ -262,6 +277,7 @@ def fit_window(
                  for seed, previous in zip(seeds, start["peaks"])]
     if not seeds and halo == HALO_NONE:
         return WindowFit(False, NO_PEAKS, **fail)
+    seeds, merged = _distinct(seeds, float(np.median(np.diff(x))) if x.size > 1 else 0.0)
     eta_free = profile == PSEUDO_VOIGT and bool(seeds)
     count = 3 * len(seeds) + int(eta_free) + {HALO_NONE: 0, HALO_GAUSSIAN: 3, HALO_REFERENCE: 1}[halo] + 2
     if x.size < count + 3:
@@ -554,7 +570,8 @@ def fit_window(
               "peaks": tuple((float(popt[3 * k]), float(popt[3 * k + 1]), float(popt[3 * k + 2]), kernels[k])
                              for k in range(n_peaks))}
     return WindowFit(
-        ok=True, window=(low, high), profile=profile, eta=eta, eta_err=eta_err, peaks=tuple(peaks), halo=halo_fit,
+        ok=True, message=merged, window=(low, high), profile=profile, eta=eta, eta_err=eta_err, peaks=tuple(peaks),
+        halo=halo_fit,
         background=(float(popt[-2]), float(popt[-1])), background_err=(float(errors[-2]), float(errors[-1])),
         crystallinity=xc, crystallinity_err=xc_err, crystallinity_note=xc_note, crystallinity_bound=xc_bound,
         crystalline_area=float(crystalline(popt)), chi2_red=float(chi2_red), points=int(x.size), weighted=weighted,

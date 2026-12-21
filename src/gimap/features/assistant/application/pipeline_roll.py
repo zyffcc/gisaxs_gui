@@ -190,6 +190,7 @@ def incidence_lines(report):
         if method == "horizon" and estimate:
             near = estimate.get("details", {}).get("near_beam_deg")
             if near is not None:
-                value += f" (full trace; near-beam shadow intercept gives {near:.3g}°)"
+                value += (f" (from the full shadow trace; the trace near the beam alone would give {near:.3g}°, "
+                          "not used)")
         lines.append(f"  - {method}: {value}")
     return lines

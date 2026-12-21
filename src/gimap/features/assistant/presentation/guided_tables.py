@@ -232,6 +232,9 @@ def assignment_cells(peak: dict) -> list:
                      window=f"{window:.4f}") if window is not None else "")
     if relative is not None:
         delta_tip = _joined(delta_tip, f"Δd/d = {relative:+.3%}")
+    if peak.get("relative_d_reference") is not None:
+        delta_tip = _joined(delta_tip, trf("Δd/d against the CIF's own cell: {value}",
+                                           value=f"{peak['relative_d_reference']:+.3%}"))
     return [
         (f"{peak['phase']}?" if tentative else str(peak["phase"]), phase_tip, "warning" if tentative else ""),
         (trf("{hkl} (ambiguous)", hkl=hkl) if ambiguous else hkl, hkl_tip, "warning" if ambiguous else ""),

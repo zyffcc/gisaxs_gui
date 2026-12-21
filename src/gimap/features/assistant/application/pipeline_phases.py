@@ -105,6 +105,14 @@ UNASSIGNED = "{n} clear peak(s) match none of the phases given: q = {q} Å⁻¹ 
 """A phase matched some peaks and an unflagged peak is left: another phase, or an intermediate, may be there."""
 UNASSIGNED_NEXT = ("Phases ▸ Rank Phases… ranks the CIF files of a folder against the peaks left unexplained; peaks at "
                    "q, 2q, 3q along the normal are the orders of one layer spacing.")
+PHASE_SCALE = ("{phase} explains {own} at its own cell, but {n} peaks ({hkl} at q = {q} Å⁻¹) if every d is "
+               "{change} % {direction}: an error of the sample–detector distance or the wavelength gives this, as "
+               "does a lattice changed by the same factor (chance among the scales searched p = {p})")
+"""A phase given that explains the peaks at one common scale of every d (``scale_matches``, Physics and Methods
+7.10)."""
+PHASE_SCALE_NEXT = ("Check the geometry before reading this as strain: Geometry… ▸ Distance from a known peak on a "
+                    "reflection of the substrate or a calibrant, or a calibration image taken in the same set-up. "
+                    "With the geometry checked, Phases ▸ Unit Cell refines the cell.")
 ASSIGN_RULE = (
     "Nearest powder-ring position of the phases given ({phases}) within max(3 σ(q0), FWHM/2). "
     "Multiple reflection families in the window make the assignment ambiguous."
@@ -117,6 +125,7 @@ class PhaseStepsMixin:
     _assignment: Optional[dict] = None
     _crystal_orientation: Optional[list] = None
     _refined_cells: Optional[list] = None
+    _scales: list = []
     _reported_pole: bool = False
 
     def _workbench_with(self, name: str):
@@ -127,6 +136,7 @@ class PhaseStepsMixin:
         """The phases of the options replace those of the Phases window (``--phase``)."""
         self._reported_pole = False
         self._assignment = None
+        self._scales = []
         self._crystal_orientation = None
         self._refined_cells = None
         phases = tuple(getattr(self.options, "phases", ()) or ())
@@ -163,10 +173,38 @@ class PhaseStepsMixin:
             q = ", ".join(format_number(item["q"], item.get("q_err"), value_only=True) for item, _ in clear)
             d = ", ".join(f"{2 * math.pi / peak.q:.3g}" for _, peak in clear)
             self._attention("unassigned peaks", UNASSIGNED.format(n=len(clear), q=q, d=d), None, UNASSIGNED_NEXT)
+        self._phase_scales(found, search)
         names = ", ".join(phase.get("name", "?") for phase in found["phases"])
         incidence = (self.catalog.results.status or {}).get("incidence_measurement")
         axis = axis_text(found.get("q_axis") or {}, incidence)
         self._decide("phase assignment", decision, ASSIGN_RULE.format(phases=names) + " " + axis)
+
+    def _phase_scales(self, found: dict, search) -> None:
+        """A phase given that explains at most one peak at its own cell, tested at one common scale of every d."""
+        self._scales = []
+        workbench = self._workbench_with("phase_scales")
+        if workbench is None or not getattr(search, "x_range", None):
+            return
+        items = found.get("assignments") or []
+        counts = {phase.get("name"): 0 for phase in found.get("phases") or ()}
+        for item in items:
+            if item.get("assigned") and item.get("phase") in counts:
+                counts[item["phase"]] += 1
+        if not any(count <= 1 for count in counts.values()):
+            return
+        rows = orientation_peak_rows(search)
+        for match in workbench.phase_scales(rows, search.x_range):
+            own = counts.get(match["phase"])
+            if own is None or own > 1:
+                continue
+            self._scales.append(match)
+            change = 100.0 * match["relative_d"]
+            q = ", ".join(f"{value:.4g}" for value in match["explained_q"])
+            self._attention("phase scale", PHASE_SCALE.format(
+                phase=match["phase"], own="no peak" if own == 0 else "one peak", n=len(match["explained_q"]),
+                hkl=", ".join(match["hkl"]), q=q, change=f"{abs(change):.1f}",
+                direction="larger" if change > 0 else "smaller", p=f"{match['corrected_probability']:.2g}"),
+                None, PHASE_SCALE_NEXT)
 
     def _pole(self) -> None:
         ring = self.catalog.results.rings[-1]
@@ -178,7 +216,7 @@ class PhaseStepsMixin:
             self._reported_pole = True
         reasons = pole.get("quality_reasons") or []
         q = sum(ring.q_window) / 2
-        limits = wide_range(pole.get("systematics") or {})
+        limits = None if pole.get("ring_not_determined") else wide_range(pole.get("systematics") or {})
         if limits:  # the range is the answer: said in the ring's row, no point to check
             low, high = range_ends(limits)
             self._decide("orientation factor", f"q = {q:.4g} Å⁻¹: f between {low} and {high}", RANGE_RULE)
@@ -236,6 +274,8 @@ class PhaseStepsMixin:
         """The assignment in the peak rows and the pole figures in the ring rows of ``report``."""
         if self._assignment:
             report["phase_assignment"] = dict(self._assignment)
+            if self._scales:
+                report["phase_scale"] = list(self._scales)
             if self._refined_cells is not None:
                 report["cell_refinement"] = self._refined_cells
             if self._crystal_orientation is not None:
@@ -245,7 +285,8 @@ class PhaseStepsMixin:
                 match = min(items, key=lambda item: abs(item["q"] - row.get("q", math.inf)), default=None)
                 if match is not None and abs(match["q"] - row.get("q", math.inf)) < 1e-9 + 1e-6 * match["q"]:
                     row.update({key: match.get(key) for key in ("phase", "hkl", "q_hkl", "delta_q", "delta_sigma",
-                                                                 "relative_d", "ambiguous", "tolerance", "tentative")})
+                                                                 "relative_d", "relative_d_reference", "ambiguous",
+                                                                 "tolerance", "tentative")})
                     row["alternatives"] = match.get("alternatives") or []
         return report
 

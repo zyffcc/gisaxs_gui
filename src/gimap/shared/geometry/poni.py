@@ -64,6 +64,8 @@ class PoniFile:
     sample_roll_measurement: Optional[dict] = field(default=None, hash=False)
     reference: Optional[dict] = field(default=None, hash=False, compare=False)
     insufficient_support: bool = False
+    comments: tuple[str, ...] = field(default=(), hash=False, compare=False)
+    """The file's own comment lines (``poni_comments``), shown beside its geometry and read for nothing."""
 
     @property
     def tilted(self) -> bool:
@@ -80,6 +82,29 @@ class PoniFile:
         return DetectorGeometry(tilt.pixel2_m, tilt.pixel1_m, tilt.beam_distance_m, x, y, float(wavelength),
                                 incidence_deg, tilt.rot1_rad, tilt.rot2_rad, tilt.rot3_rad, orientation=tilt.orientation,
                                 sample_roll_deg=self.sample_roll_deg or 0.0)
+
+
+COMMENTS_SHOWN = 3
+COMMENT_LENGTH = 160
+_LAYOUT_NOTE = "nota: c-order"
+
+
+def poni_comments(text: str) -> tuple[str, ...]:
+    """The comment lines a calibration program or a person wrote in a ``.poni`` (such as pyFAI's "Calibration done on
+    …"), at most ``COMMENTS_SHOWN`` of at most ``COMMENT_LENGTH`` characters: the array-order note and GIMaP's own
+    lines are left out. Shown as the file says them; no value is taken from them."""
+    found = []
+    for line in str(text).splitlines():
+        comment = line.strip()
+        if not comment.startswith("#"):
+            continue
+        comment = comment.lstrip("#").strip()
+        if (not comment or comment.lower().startswith(_LAYOUT_NOTE) or comment.startswith("GIMaP ")
+                or comment == UNVERIFIED_RINGS or comment.startswith("Written by GIMaP")
+                or comment.startswith("Geometry: ")):
+            continue
+        found.append(comment if len(comment) <= COMMENT_LENGTH else comment[:COMMENT_LENGTH - 1] + "…")
+    return tuple(found[:COMMENTS_SHOWN])
 
 
 def poni_values(text: str) -> dict[str, str]:
@@ -151,7 +176,7 @@ def read_poni(text: str, *, frame_shape: tuple[int, int] | None = None) -> PoniF
     measured = json.loads(metadata["sample_roll_measurement"]) if "sample_roll_measurement" in metadata else None
     unsupported = any(line.strip() == "# " + UNVERIFIED_RINGS for line in text.splitlines())
     return PoniFile(tilt, wavelength * 1e10 if wavelength else None, detector, shape, roll,
-                    measurement_record(measured), insufficient_support=unsupported)
+                    measurement_record(measured), insufficient_support=unsupported, comments=poni_comments(text))
 
 
 def tilt_from_geometry(geometry: DetectorGeometry, *, shape=None) -> DetectorTilt:
@@ -197,5 +222,5 @@ def format_poni(
     return "\n".join(lines) + "\n"
 
 
-__all__ = ["DETECTOR_PIXELS_M", "MISSING_VALUES", "PoniFile", "format_poni", "poni_values", "read_poni",
-           "tilt_from_geometry"]
+__all__ = ["DETECTOR_PIXELS_M", "MISSING_VALUES", "PoniFile", "format_poni", "poni_comments", "poni_values",
+           "read_poni", "tilt_from_geometry"]

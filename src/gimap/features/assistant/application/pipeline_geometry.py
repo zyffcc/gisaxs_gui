@@ -592,10 +592,16 @@ class GeometryStepsMixin(CalibrationChoices):
             return False
         self._run.geometry_source = name
         self._run.calibration = {**values, "calibration_file": path}
-        self._decide("geometry", f"from {name}", str(info.get("assessment") or info.get("kind")))
+        why = str(info.get("assessment") or info.get("kind"))
+        if info.get("comments"):
+            why = FILE_COMMENTS.format(why=why, comments=" · ".join(info["comments"]))
+        self._decide("geometry", f"from {name}", why)
         if self._incidence is None:
             self._incidence_missing()
         return True
+
+
+FILE_COMMENTS = "{why}; the file's own comments: {comments}"
 
 
 def _placed(item: dict) -> str:
@@ -604,5 +610,6 @@ def _placed(item: dict) -> str:
     return name if not place or place.startswith("same folder") else f"{name} ({place})"
 
 
-__all__ = ["ACCEPTED", "GeometryStepsMixin", "MAX_FILES", "MAX_IMAGES", "DISTANCE_KEPT", "OPENED_DECISION", "OPENED_WHY", "SEARCHED", "TILT_HINT", "TILT_ITEM", "TILT_SMALL",
+__all__ = ["ACCEPTED", "FILE_COMMENTS", "GeometryStepsMixin", "MAX_FILES", "MAX_IMAGES", "DISTANCE_KEPT",
+           "OPENED_DECISION", "OPENED_WHY", "SEARCHED", "TILT_HINT", "TILT_ITEM", "TILT_SMALL",
            "TILT_WHY", "ROTATION_HINT", "ROTATION_ITEM", "ROTATION_WHY", "rotation_entry", "tilt_entry"]

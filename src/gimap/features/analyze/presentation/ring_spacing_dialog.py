@@ -89,6 +89,8 @@ def open_ring_spacing(parent, page, window, index: int) -> "RingSpacingDialog":
     """The dialog for ``window`` (a ``WindowResult`` of the frame shown), starting with peak ``index``."""
     dialog = RingSpacingDialog(parent, page, window, page.view_model.state.analysis)
     dialog.show()
+    dialog.raise_()
+    dialog.activateWindow()  # (in front of Fit Peaks in a Window, which opened it)
     dialog.choose(index)
     return dialog
 

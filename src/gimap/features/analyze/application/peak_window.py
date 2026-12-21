@@ -992,7 +992,7 @@ def window_row(label: str, setup: WindowSetup, result: Optional[WindowResult], r
             row["halo FWHM err"] = halo.fwhm_err if halo is not None else nan
         row["halo area in window"] = halo.area_window if halo is not None else nan
     rows = result.rows if ok else ()
-    notes = [reason or ("" if ok or fit is None else fit.message)]
+    notes = [reason or ("" if fit is None else fit.message)]  # (why not, or the seeds fitted as one)
     if ok and fit.halo is not None and not math.isfinite(fit.crystallinity):
         notes.append(f"Xc not determined: {fit.crystallinity_note}")
     if ok:

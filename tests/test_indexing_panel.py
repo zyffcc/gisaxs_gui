@@ -305,6 +305,45 @@ def test_a_cubic_cell_keeps_b_and_c_with_a_and_return_adds_no_phase(tmp_path: Pa
         _close(page)
 
 
+def test_a_cif_cell_edited_renames_the_phase_and_its_peaks_say_both_spacing_differences() -> None:
+    """A trial cell typed over a CIF's (here a = 6.9 Å over bulk PbTe's) renames the phase in every table, plot and
+    report (``…, cell edited: a = 6.9 Å``), and each assigned peak also gives Δd/d against the CIF's own cell, so
+    a match to the trial cell does not read as one to the published structure. The CIF's cell again: its name."""
+    import math
+
+    from src.gimap.features.analyze.application.indexing import assign_peaks, edited_name
+
+    assert edited_name("X", (4.0, 4.0, 6.5, 90, 90, 120), (4.1, 4.1, 6.5, 90, 90, 120)) == "X, cell edited: a = 4 Å"
+    assert edited_name("X", (4.0, 4.0, 6.5, 90, 90, 90), (4.0, 4.3, 6.5, 90, 90, 90)) == "X, cell edited: b = 4 Å"
+    assert edited_name("X", (4.2, 4.2, 6.5, 90, 90, 90), (4.0, 4.3, 6.5, 90, 90, 90)) == (
+        "X, cell edited: a = 4.2 Å, b = 4.2 Å")  # (b was not a in the CIF: kept)
+    assert edited_name("X, cell edited: a = 4 Å", (4.1, 4.2, 6.5, 90, 91, 120), (4.1, 4.1, 6.5, 90, 90, 120)) == (
+        "X, cell edited: b = 4.2 Å, β = 91°")
+    assert edited_name("typed", (5.0,) * 3 + (90.0,) * 3, None) == "typed"
+    cif = P08.parent / "giwaxs_xeuss_pbte" / "PbTe_bulk_reference.cif"
+    page = _page(_context(_profiles()))
+    try:
+        page.indexing.add_cif(str(cif))
+        base = page.indexing.phases[0].name
+        own = page.indexing.phases[0].cell[0]
+        panel = page.open_indexing()
+        panel.phase_table.selectRow(0)
+        panel.cell_spins[0].setValue(6.9)
+        spec = page.indexing.phases[0]
+        assert spec.name == f"{base}, cell edited: a = 6.9 Å" and spec.cell_edited
+        assert panel.phase_table.item(0, 1).text() == spec.name
+        q200 = 2 * math.pi / (6.9 / 2)
+        record = assign_peaks([{"q": q200, "q_err": 1e-4, "fwhm": 0.01}], page.indexing.phases)["assignments"][0]
+        assert record["phase"] == spec.name and record["relative_d"] == pytest.approx(0.0, abs=1e-9)
+        assert record["relative_d_reference"] == pytest.approx(6.9 / own - 1.0, rel=1e-9)
+        panel.cell_spins[0].setValue(own)
+        assert page.indexing.phases[0].name == base and not page.indexing.phases[0].cell_edited
+        record = assign_peaks([{"q": q200, "q_err": 1e-4, "fwhm": 0.5}], page.indexing.phases)["assignments"][0]
+        assert "relative_d_reference" not in record
+    finally:
+        _close(page)
+
+
 def test_the_unit_cell_tab_points_to_the_calibration_when_every_length_is_off_the_same_way() -> None:
     page = _page(_context(_profiles()))
     try:
@@ -321,6 +360,7 @@ def test_the_unit_cell_tab_points_to_the_calibration_when_every_length_is_off_th
         text = panel.cell_calibration_label.text()
         assert not panel.cell_calibration_label.isHidden() and "larger than the reference (+5.7 %)" in text
         assert "Distance from a known peak" in text
+        assert panel.cell_fibre_label.text().startswith("± is from the peak positions alone: a wavelength 1 % off")
         panel._cells = [{**fit, "strain": {"a": 0.004}, "uniform_change": None}]
         panel._show_cell()
         assert panel.cell_calibration_label.isHidden()

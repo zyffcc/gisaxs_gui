@@ -20,7 +20,7 @@ from src.gimap.app.presentation.i18n import language_changed, tr, trf
 from src.gimap.app.presentation.theme import theme_color, theme_manager
 
 from ..application.export_record import export_stem
-from ..application.indexing import POWDER, PhaseSpec, table_rows
+from ..application.indexing import POWDER, PhaseSpec, edited_name, table_rows
 from ..application.pole_figure import pole_figure
 from ..domain.crystal.phase_library import GROUPS, LIBRARY, library_phase
 from ..domain.crystal.pole_models import MODELS
@@ -189,6 +189,7 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
             dialog = self._ranking_dialog = PhaseRankingDialog(self)
         dialog.show()
         dialog.raise_()
+        dialog.activateWindow()  # (in front of Phases, which is a window of its own)
 
     def _add_cell(self) -> None:
         index = self.model.add(PhaseSpec(trf("Phase {n}", n=len(self.model.phases) + 1),
@@ -268,8 +269,11 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
             return
         spec = self.model.phases[index]
         centring = self.centring_combo.currentText() if self.centring_combo.isEnabled() else spec.centring
-        self.model.replace(index, name=self.name_edit.text().strip() or spec.name, cell=cell,
-                           centring=centring, orientation=orientation, indices=indices)
+        name = edited_name(self.name_edit.text().strip() or spec.name, cell, spec.cif_cell)
+        chosen = getattr(self, "_chosen_system", None)
+        if chosen and chosen[:2] == (index, spec.name):  # the crystal system chosen stays with the renamed phase
+            self._chosen_system = (index, name, chosen[2])
+        self.model.replace(index, name=name, cell=cell, centring=centring, orientation=orientation, indices=indices)
         for spin in self.index_spins:
             spin.setEnabled(orientation != POWDER)
         self._changed(select=index)

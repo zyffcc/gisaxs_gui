@@ -303,6 +303,16 @@ def test_results_orientation_of_one_frame_applies_the_same_test_of_a_ring() -> N
     assert "# pole figure summary: f not determined" in pole_figure_csv(empty)
     ring = pole_figure(_analysis(1.0))
     assert ring.ring_note is None and "Measured f =" in pole_result_text(ring)
+    # A background typed in that the ring does not stand above is named as such, and a ring without f gets no range
+    # of f beside it (no "f lies between" next to "f not determined").
+    from dataclasses import replace
+
+    given = pole_figure(_analysis(1.0), background=10.0 * ring.background + 10.0)  # (above the ring itself)
+    assert given.ring_note.endswith("(the ring does not stand above the background you gave)")
+    wide = replace(empty, systematics={**empty.systematics, "range": (0.50, 0.85)})
+    assert wide.ring_note and "f lies between" not in pole_result_text(wide)
+    assert "f lies between 0.50 and 0.85" in pole_result_text(replace(ring, systematics={**ring.systematics,
+                                                                                       "range": (0.50, 0.85)}))
 
 
 def test_try_on_this_frame_has_the_ring_before_ok(batch_page, monkeypatch) -> None:  # noqa: F811

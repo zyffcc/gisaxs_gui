@@ -111,6 +111,18 @@ class PhaseSpec:
     def positions_only(self) -> bool:
         return self.symmetry == "none"
 
+    @property
+    def cell_edited(self) -> bool:
+        """A phase read from a CIF whose cell was changed from the CIF's (a trial cell)."""
+        return self.cif_cell is not None and not all(
+            math.isclose(value, own, rel_tol=1e-9, abs_tol=1e-12) for value, own in zip(self.cell, self.cif_cell))
+
+    def relative_d_reference(self, hkl, q: float) -> Optional[float]:
+        """(d_obs − d_hkl)/d_hkl of a peak at ``q`` against the CIF's own cell (None unless the cell was edited)."""
+        if not self.cell_edited or not q > 0:
+            return None
+        return float(UnitCell(*self.cif_cell).q_of(hkl)[0]) / q - 1.0
+
     @cached_property
     def composition(self) -> dict:
         return phase_composition(self.phase())
@@ -252,6 +264,30 @@ def saved_phase(spec: PhaseSpec) -> dict:
     return {"name": spec.name, "cif": spec.source, "sha256": spec.source_sha256, "cell": [float(v) for v in spec.cell],
             "centring": spec.centring, "orientation": spec.orientation, "indices": [int(v) for v in spec.indices],
             "color": spec.color, "visible": bool(spec.visible)}
+
+
+EDITED = ", cell edited: "
+"""Joins a CIF phase's name and the cell values that differ from the CIF's (``edited_name``)."""
+CELL_NAMES = (("a", "Å"), ("b", "Å"), ("c", "Å"), ("α", "°"), ("β", "°"), ("γ", "°"))
+
+
+def edited_name(name: str, cell, reference) -> str:
+    """``PbTe, cell edited: a = 6.9 Å``: the name of a CIF phase whose cell differs from the CIF's, so that no table,
+    plot or report reads a trial cell as the published one; the name alone when the cell is the CIF's again (or for
+    a cell typed in, ``reference`` None). b and c equal to an edited a (cubic, tetragonal, hexagonal) are not
+    repeated."""
+    base = name.split(EDITED)[0]
+    if reference is None:
+        return name
+    changed = []
+    for index, ((label, unit), value, own) in enumerate(zip(CELL_NAMES, cell, reference)):
+        if math.isclose(value, own, rel_tol=1e-9, abs_tol=1e-12):
+            continue
+        if (index in (1, 2) and "a" in (item[0] for item in changed) and math.isclose(value, cell[0], rel_tol=1e-12)
+                and math.isclose(own, reference[0], rel_tol=1e-9)):  # (b or c equal to a in the CIF too)
+            continue
+        changed.append((label, f"{label} = {value:.6g} {unit}".replace(" °", "°")))
+    return base + EDITED + ", ".join(text for _label, text in changed) if changed else base
 
 
 def phase_from_saved(record: dict) -> tuple[PhaseSpec, bool]:
@@ -454,6 +490,7 @@ def assign_peaks(peaks: Sequence[dict], specs: Sequence[PhaseSpec], q_max: Optio
     triples = [(float(peak["q"]), float(peak.get("q_err") or math.nan), float(peak.get("fwhm") or math.nan))
                for peak in observed]
     loose = {spec.name for spec in visible if spec.positions_only}
+    by_name = {spec.name: spec for spec in visible}
     assignments = []
     for item, peak in zip(assign_all(triples, found), observed):
         record = item.record()
@@ -461,6 +498,9 @@ def assign_peaks(peaks: Sequence[dict], specs: Sequence[PhaseSpec], q_max: Optio
             if coordinate in peak:
                 record[coordinate] = peak[coordinate]
         record["tentative"] = bool(record["phase"] in loose)  # positions only: no extinctions, no intensities
+        spec = by_name.get(record["phase"])
+        if spec is not None and spec.cell_edited and record.get("families"):  # a trial cell: also against the CIF's
+            record["relative_d_reference"] = spec.relative_d_reference(record["families"][0]["hkl"], record["q"])
         if "q_window" in peak:
             low, high = peak["q_window"]
             record["q_window"] = [low, high]
@@ -516,7 +556,8 @@ __all__ = [
     "ASSIGNMENT_RULE", "AXIS", "DEFAULT_Q_MAX", "IndexingSettings", "Marker", "ORIENTATIONS", "PHASE_COLORS", "PLANE",
     "POWDER",
     "SYMMETRY_TEMPLATES", "SYMMETRY_TEXTS",
-    "PhaseOverlay", "PhaseSpec", "assign_peaks", "candidates", "detector_positions", "film_critical_angle",
+    "PhaseOverlay", "PhaseSpec", "EDITED", "assign_peaks", "edited_name",
+    "candidates", "detector_positions", "film_critical_angle",
     "indexing_record", "overlays", "phase_from_cif", "phase_from_saved", "phase_overlay", "q_y_of",
     "reflection_names", "saved_phase",
     "table_rows", "with_color",

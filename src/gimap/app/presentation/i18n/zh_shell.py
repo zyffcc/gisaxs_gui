@@ -56,8 +56,8 @@ SHELL_ZH = {
         "界面语言。数值、单位和文件名从不翻译；工作时生成的少数文字仍为英文。",
     "The interface follows the display scaling of the operating system (for example 125 % or 150 % in Windows), so it looks the same on every monitor. Use the font size for larger or smaller text; Ctrl + / Ctrl − / Ctrl 0 do the same from anywhere.":
         "界面跟随操作系统的显示缩放（例如 Windows 中的 125 % 或 150 %），因此在每台显示器上看起来都一样。要放大或缩小文字请用字号；在任何地方按 Ctrl + / Ctrl − / Ctrl 0 效果相同。",
-    "Off (recommended): every new frame keeps the beam centre of the instrument profile — the one you calibrated — even if the CBF (Beam_xy) or NeXus header says otherwise; many beamlines never update the header. On: a centre found in the header replaces the profile centre for that file. Either way the centre can be changed in Analyze at any time.":
-        "关闭（推荐）：每个新帧都保留仪器配置中的光束中心——也就是你标定的那个——即使 CBF（Beam_xy）或 NeXus 文件头写的不同；很多光束线从不更新文件头。打开：文件头中找到的中心替换该文件的配置中心。无论哪种，都可以随时在分析中修改中心。",
+    "Off (recommended): every new frame keeps the beam centre of the instrument profile — the one you calibrated — even if the CBF (Beam_xy), EDF (Center_1/2) or NeXus header says otherwise; many beamlines never update the header. On: a centre found in the header replaces the profile centre for that file (EDF writers differ in where Center_2 counts from: check the beam-centre mark on the image). Either way the centre can be changed in Analyze at any time.":
+        "关闭（推荐）：每个新帧都保留仪器配置中的光束中心——也就是你标定的那个——即使 CBF（Beam_xy）、EDF（Center_1/2）或 NeXus 文件头写的不同；很多光束线从不更新文件头。打开：文件头中找到的中心替换该文件的配置中心（不同程序写的 EDF 中 Center_2 的起点不同：请看图上的光束中心标记核对）。无论哪种，都可以随时在分析中修改中心。",
     "Which half of the horizontal cut Fit… sends. The default keeps both halves as |qy| in two colours so asymmetry stays visible.":
         "Fit… 发送水平切线的哪一半。默认把两半都画在 |qy| 上、用两种颜色，这样不对称仍然可见。",
     "settings.json (all settings and preferences), instrument_profiles.json, session.json and model_parameters.json live here, outside the program folder, so updates never overwrite them. Set the GIMAP_HOME environment variable to use another folder.":

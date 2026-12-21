@@ -160,10 +160,11 @@ INDEXING_ZH = {
     "Explains: the measured peaks within the assignment tolerance of a ring of the phase, and their share of the peak "
     "area. Its strong rings: the share of the phase's powder intensity in the measured q range that lies at a measured "
     "peak, then strong rings with no peak. By chance: the peaks rings as dense as the phase's explain at random, and "
-    "the probability of explaining as many. Δd/d: the median spacing difference of the explained peaks (strain, or a "
-    "distance error).":
+    "the probability of explaining as many (p, and among all the phases ranked). Δd/d: the median spacing difference "
+    "of the explained peaks (strain, or a distance error).":
         "解释：落在该相某个环的指认容差内的实测峰，以及它们占峰面积的份额。其强环：该相在实测 q 范围内的粉末强度中落在实测峰上的"
-        "份额，以及没有对应峰的强环。偶然吻合：与该相同样密的随机环能解释的峰数，以及随机解释同样多峰的概率。Δd/d：被解释峰的"
+        "份额，以及没有对应峰的强环。偶然吻合：与该相同样密的随机环能解释的峰数，以及随机解释同样多峰的概率（p，以及在所有参与"
+        "排序的物相中的概率）。Δd/d：被解释峰的"
         "面间距差的中位数（应变或距离误差）。",
     "Add Selected": "添加所选",
     "Add the selected phases to the list of phases, as Add from CIF does": "像从 CIF 添加一样，把所选物相加入物相列表",
@@ -184,17 +185,21 @@ INDEXING_ZH = {
     "no ring in the q range": "q 范围内没有环",
     "could be chance: rings at random explain as many peaks with probability {p}":
         "可能是偶然吻合：随机的环以 {p} 的概率解释同样多的峰",
-    "given {first}: explains {n} of the {left} peaks it leaves (p = {p})":
-        "在 {first} 之外：解释它剩下的 {left} 个峰中的 {n} 个（p = {p}）",
+    "given {first}: explains {n} of the {left} peaks it leaves ({p})":
+        "在 {first} 之外：解释它剩下的 {left} 个峰中的 {n} 个（{p}）",
     "given {first}: explains none of the {left} peaks it leaves": "在 {first} 之外：它剩下的 {left} 个峰一个也解释不了",
-    "alone it could be chance (p = {p}), but it explains {n} of the {left} peaks {first} leaves (p = {after}): "
+    "alone it could be chance ({p}), but it explains {n} of the {left} peaks {first} leaves ({after}): "
     "add {first} and rank again to check":
-        "单独看可能是偶然吻合（p = {p}），但它解释了 {first} 剩下的 {left} 个峰中的 {n} 个（p = {after}）：添加 {first} 后再排序以确认",
+        "单独看可能是偶然吻合（{p}），但它解释了 {first} 剩下的 {left} 个峰中的 {n} 个（{after}）：添加 {first} 后再排序以确认",
     "Looking for CIF files in the folder …": "正在文件夹中查找 CIF 文件 …",
     "{share} of its rings seen (no intensities)": "看到其环中的 {share}（没有强度）",
     " (+{n} more)": "（另有 {n} 个）",
     "≈ {n} (p = {p})": "≈ {n}（p = {p}）",
     "≈ {n} (p < 0.001)": "≈ {n}（p < 0.001）",
+    "≈ {n} ({p}; {family} among the {trials} phases)": "≈ {n}（{p}；在 {trials} 个物相中为 {family}）",
+    "could be chance: among the {trials} phases ranked, one explains as many peaks at random with probability "
+    "{family} ({p} for this phase alone)":
+        "可能是偶然吻合：在参与排序的 {trials} 个物相中，有一个随机解释同样多峰的概率为 {family}（单看这个物相 {p}）",
     "Already in the phases: {names}.": "已在物相中：{names}。",
     "Added {names} to the phases. Already in the phases: {already}.": "已将 {names} 加入物相。已在物相中：{already}。",
     "Saved {name} and its record.": "已保存 {name} 及其记录。",

@@ -80,6 +80,21 @@ def test_two_peaks_closer_than_their_width_are_unresolved_but_their_sum_is_kept(
     assert abs(sum(peak.area for peak in fit.peaks) - 1.6) < 0.05
 
 
+def test_starting_peaks_at_one_place_are_fitted_as_one_and_said_so() -> None:
+    """Three clicks on one peak (or a saved list with a peak twice): one peak, with a plain note, not the optimiser's
+    complaint about its bounds."""
+    q, y, sigma, _, _ = _curve(centres=(1.50,), widths=(0.03,), areas=(1.0,))
+    fit = fit_window(q, y, sigma, WINDOW, [1.50, 1.50, 1.50])
+    one = fit_window(q, y, sigma, WINDOW, [1.50])
+    assert fit.ok and len(fit.peaks) == 1 and fit.peaks[0].area == pytest.approx(one.peaks[0].area, rel=1e-6)
+    assert fit.message.startswith("starting peaks at 1.5, 1.5 Å⁻¹ lie within one point of the curve of another")
+    assert one.message == ""
+    from src.gimap.features.analyze.domain.peak_window import _distinct
+
+    kept, note = _distinct([{"center": 1.5}, {"center": 1.5}], 0.0)  # (repeated x: a step of 0)
+    assert len(kept) == 1 and note
+
+
 def test_peaks_without_a_halo_may_sit_on_any_straight_background() -> None:
     q = np.linspace(0.2, 0.6, 300)
     clean = 2.0 * shape(q, 0.35, 0.01, 0.0, "gaussian") + 1.5 * shape(q, 0.42, 0.015, 0.0, "gaussian") - 2.0 + q

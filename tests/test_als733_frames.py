@@ -242,6 +242,19 @@ def test_the_edf_date_is_a_time_stamp_and_the_file_time_is_kept(tmp_path: Path) 
     assert metadata["file_time"].startswith(time.strftime("%Y-%m-%d", time.localtime(path.stat().st_mtime)))
 
 
+def test_the_edf_beam_centre_is_offered_as_the_header_centre(tmp_path: Path) -> None:
+    """Center_1/2 of an EDF header are the beam centre a file states, as Beam_xy of a CBF: Enter Geometry starts
+    from it and Beam centre ▸ Use File Header Centre offers it (never used unasked)."""
+    from src.gimap.features.analyze.application.geometry_resolution import header_beam_center
+
+    path = _save_edf(tmp_path / "run_2m_00001.edf", np.ones((40, 30), dtype=np.int32),
+                     {"Center_1": "8.25", "Center_2": "31.5", "SampleDistance": "0.37"})
+    image = load_detector_image(path)
+    assert image.metadata["header_beam_center"] == (8.25, 31.5)
+    assert header_beam_center(image.metadata, image.data.shape) == (8.25, 31.5)
+    assert image.beam_center_x_px is None  # the stored value is offered, not applied
+
+
 def test_frames_faster_than_whole_second_stamps_take_their_file_times() -> None:
     from src.gimap.features.analyze.application.series_map import series_times
     from src.gimap.features.analyze.domain.series_map import RowFacts

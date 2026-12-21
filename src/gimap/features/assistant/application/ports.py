@@ -124,6 +124,11 @@ class AnalysisWorkbench(Protocol):
         reflection of the phases given (empty lists without phases); nothing changes."""
         ...
 
+    def phase_scales(self, peaks: list[dict], q_range) -> list[dict]:
+        """Optional: the phases given that explain ``peaks`` only at one common scale of every d (``phase``,
+        ``relative_d``, ``hkl``, ``explained_q``, ``corrected_probability``…); nothing changes."""
+        ...
+
     def pole_figure(self, background: Optional[float] = None, model: str = "gaussian",
                     chi0_deg: Optional[float] = None) -> dict:
         """Optional: the pole figure of the ring in the I(χ) window and the fit of its orientation distribution."""

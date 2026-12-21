@@ -69,7 +69,8 @@ class PhaseRankingView:
             "Explains: the measured peaks within the assignment tolerance of a ring of the phase, and their share of "
             "the peak area. Its strong rings: the share of the phase's powder intensity in the measured q range that "
             "lies at a measured peak, then strong rings with no peak. By chance: the peaks rings as dense as the "
-            "phase's explain at random, and the probability of explaining as many. Δd/d: the median spacing "
+            "phase's explain at random, and the probability of explaining as many (p, and among all the phases "
+            "ranked). Δd/d: the median spacing "
             "difference of the explained peaks (strain, or a distance error).", dialog)
         legend.setWordWrap(True)
         legend.setProperty("gimapRole", "muted")

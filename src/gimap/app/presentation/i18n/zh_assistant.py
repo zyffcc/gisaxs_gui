@@ -372,6 +372,30 @@ ASSISTANT_ZH = {
     "The selected solution as a figure: the fitted points with σ, the fit, the residuals under it and the state of the "
     "fit in the title (PNG, TIFF, SVG or PDF).":
         "把所选的解存为图：拟合的点及其 σ、拟合曲线、下方的残差，标题写明拟合的状态（PNG、TIFF、SVG 或 PDF）。",
+    "Δd/d against the CIF's own cell: {value}": "相对 CIF 原有晶胞的 Δd/d：{value}",
+    "{phase} explains {own} at its own cell, but {n} peaks ({hkl} at q = {q} Å⁻¹) if every d is {change} % "
+    "{direction}: an error of the sample–detector distance or the wavelength gives this, as does a lattice changed by "
+    "the same factor (chance among the scales searched p = {p})":
+        "{phase} 按自己的晶胞能解释的峰：{own}；但如果每个 d 都{direction} {change} %，它能解释 {n} 个峰（{hkl}，位于 "
+        "q = {q} Å⁻¹）：样品–探测器距离或波长的误差会造成这种情况，晶格常数按同一比例变化也会（在搜索的比例中偶然"
+        "吻合的 p = {p}）",
+    "{why}; the file's own comments: {comments}": "{why}；文件自身的注释：{comments}",
+    "no peak": "没有",
+    "one peak": "一个",
+    "Check the geometry before reading this as strain: Geometry… ▸ Distance from a known peak on a reflection of the "
+    "substrate or a calibrant, or a calibration image taken in the same set-up. With the geometry checked, Phases ▸ "
+    "Unit Cell refines the cell.":
+        "在把它当作应变之前先检查几何：用 几何… ▸ 由已知峰求距离（Distance from a known peak）测衬底或标样的一个衍射，或在同一装置下"
+        "拍一张标定图像。几何确认后，物相 ▸ 晶胞（Unit Cell）会精修晶胞。",
+    "None at its own cell; {phase} matches {n} peaks if every d is {change} % larger: check the distance first":
+        "按自身晶胞无匹配；如果每个 d 都大 {change} %，{phase} 能匹配 {n} 个峰：先检查距离",
+    "None at its own cell; {phase} matches {n} peaks if every d is {change} % smaller: check the distance first":
+        "按自身晶胞无匹配；如果每个 d 都小 {change} %，{phase} 能匹配 {n} 个峰：先检查距离",
+    "A wrong sample–detector distance or wavelength scales every d by nearly one factor, as a lattice larger or "
+    "smaller by that factor does. Needs attention says which peaks and how likely chance is; check the geometry "
+    "(Geometry… ▸ Distance from a known peak) before reading it as strain.":
+        "样品–探测器距离或波长有误时，所有 d 都按几乎同一个比例变化，晶格按这个比例变大或变小也是这样。“需要注意”写明是哪些峰、"
+        "偶然吻合的可能性多大；在把它当作应变之前先检查几何（几何… ▸ 由已知峰求距离）。",
 }
 
 __all__ = ["ASSISTANT_ZH"]

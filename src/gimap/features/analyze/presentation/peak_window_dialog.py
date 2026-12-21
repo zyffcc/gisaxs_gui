@@ -111,6 +111,9 @@ LIT_NO_ALPHA = "This curve's frame has no αi: the footprint cannot be removed"
 RANGE_SUFFIX = FOOTPRINT_RANGE.rsplit("}", 1)[1]  # " nm for the footprint ±10 %": shown beside L instead
 FITTED = "Fitted. Check the residual: a pattern in it means a peak is missing or the window is too wide."
 FAILED = "Not fitted: {reason}"
+FITTED_NOTE = "Fitted; {note}. Check the residual: a pattern in it means a peak is missing or the window is too wide."
+NEAR_SEED = ("A starting peak is already at {value} Å⁻¹, within one point of the curve: two peaks there cannot be told "
+             "apart. Drag its line to move it.")
 NO_AMORPHOUS = "No amorphous curve"
 NEED_AMORPHOUS = "Choose the amorphous curve first (Amorphous Curve…)."
 SAVED = "Saved {name} and its settings record."
@@ -419,6 +422,13 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         if not low < x < high:
             self._say(OUTSIDE)
             return
+        curve = self._curve()
+        q = np.sort(self._finite(curve)[0]) if curve is not None else np.empty(0)
+        step = float(np.median(np.diff(q))) if q.size > 1 else 0.0
+        near = [seed for seed in self._seeds if abs(seed - float(x)) < max(step, 1e-12)]
+        if near:
+            self._say(NEAR_SEED, value=f"{near[0]:.4f}")
+            return
         self._added.append(float(x))
         self.set_seeds([*self._seeds, x])
 
@@ -550,7 +560,10 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self.methods_button.setEnabled(True)
         self.batch_button.setEnabled(True)
         self.ring_button.setEnabled(self._along_ring_possible())
-        self._say(FITTED)
+        if result.fit.message:  # (starting peaks fitted as one)
+            self._say(FITTED_NOTE, note=message_text(result.fit.message))
+        else:
+            self._say(FITTED)
         self._show_result()
         self._draw()
 

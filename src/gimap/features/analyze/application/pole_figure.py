@@ -16,8 +16,8 @@ from typing import Optional
 
 import numpy as np
 
-from ....shared.orientation_notes import (NO_EXCESS, NO_RING, RING_STANDS, crystallinity_text, measured_f_text,
-                                          orientation_notes)
+from ....shared.orientation_notes import (NO_EXCESS, NO_RING, NO_RING_GIVEN, RING_STANDS, crystallinity_text,
+                                          measured_f_text, orientation_notes)
 from ..domain.crystal import GAUSSIAN, MAIER_SAUPE, MODELS, PoleFit, fit_pole_figure, fold_profile
 from ..domain.crystal.pole_figure import CHI_MAX, crystallinity, over_band
 from ..domain.crystal.pole_systematics import orientation_systematics
@@ -81,7 +81,8 @@ class PoleFigure:
             excess = self.ring_excess
             return NO_EXCESS.format(sector=f"{SECTOR_DEG:g}") if excess and not _finite(
                 excess.get("sigmas")) > RING_STANDS else None
-        return ring_stands(crystallinity.get("measured"), crystallinity.get("measured_err"), self.ring_excess)
+        note = ring_stands(crystallinity.get("measured"), crystallinity.get("measured_err"), self.ring_excess)
+        return NO_RING_GIVEN if note == NO_RING and self.background_source == BACKGROUND_GIVEN else note
 
     @property
     def q_center(self) -> float:

@@ -85,6 +85,8 @@ METHODS_ZH = {
     "pixels below {low} counts": "计数低于 {low} 的像素",
     "pixels above {high} counts": "计数高于 {high} 的像素",
     "the regions of a user-defined mask": "用户掩膜中的区域",
+    "the pixels the detector marked invalid in the frame": "探测器在帧中标为无效的像素",
+    "the pixels within {guard} px of any of these": "距以上任一处 {guard} px 以内的像素",
     "the shadow of the beam stop, traced in the frame as the pixels darker than a threshold":
         "束流挡块的阴影（在帧中按低于阈值的像素勾出）",
     "Masked pixels were filled from their mirror image about q_y = 0.": "被掩膜的像素用其关于 q_y = 0 的镜像填充。",
@@ -506,9 +508,11 @@ METHODS_ZH = {
         "面内和沿表面法线方向的应变由面内与面外扇区中的峰位拟合得到，极图给出的纤维轴（{axis}）保持固定。",
     "The uncertainties are statistical (1σ), from the covariance of the fit scaled by max(1, χ²ᵣ) and "
     "propagated to the cell lengths and the volume; refitting with each peak left out in turn gives the "
-    "sensitivity to any single assignment.":
+    "sensitivity to any single assignment. They do not include the uncertainty of the wavelength or of the "
+    "sample–detector distance, which scale every length by nearly the same fraction.":
         "不确定度是统计误差（1σ），来自乘以 max(1, χ²ᵣ) 的拟合协方差，并传递到晶胞边长和体积；"
-        "依次去掉每个峰重新拟合，给出结果对单个指认的敏感程度。",
+        "依次去掉每个峰重新拟合，给出结果对单个指认的敏感程度。不确定度不包括波长和样品–探测器距离的不确定度，"
+        "它们使每个边长按几乎相同的比例变化。",
     "The spacing of the reflection at q = {q} Å⁻¹ was measured along its ring: the window q = {low}–{high} "
     "Å⁻¹ was fitted again in sectors of 10° of χ, the polar angle ψ of q from the surface normal, from −90° "
     "to 90°, with the peak shapes{halo} of the fit of the full ring and free centres, widths, areas and "

@@ -15,6 +15,7 @@ from src.gimap.shared.radial_peaks import find_peaks
 from src.gimap.shared.version import SOFTWARE
 
 from ..domain.crystal import powder_rings, reflections
+from ..domain.crystal.common_scale import G_MIN, common_scale
 from ..domain.crystal.phase_library import LIBRARY
 from ..domain.crystal.phase_ranking import CHANCE_LEVEL, MeasuredPeak, PhaseScore, Ring, ranked, score_phase
 from ..domain.giwaxs import q_from_two_theta
@@ -37,7 +38,8 @@ POSITIONS_ONLY = "positions only (no space group): every hkl counts, without int
 TRUNCATED = ("Only the first {kept} of {total} CIF files (by path) were read: choose a smaller folder to rank the "
              "rest.")
 COLUMNS = ("rank", "phase", "explained_peaks", "peaks", "explained_area_share", "seen_share", "seen_share_of",
-           "merit", "chance_expected_peaks", "chance_probability", "possible_coincidence", "strong_rings_not_seen",
+           "merit", "chance_expected_peaks", "chance_probability", "chance_probability_among_ranked",
+           "possible_coincidence", "strong_rings_not_seen",
            "median_delta_d_over_d", "rings_in_range", "given_first", "given_first_explained_peaks",
            "given_first_peaks_left", "given_first_chance_probability", "note", "source")
 
@@ -170,6 +172,7 @@ def rank_phases(sources: Sequence[str], frame: FramePeaks,
         scored.append(RankedPhase(spec.name, source, score, POSITIONS_ONLY if spec.positions_only else "",
                                   spec.positions_only))
         ring_sets.append(rings)
+    scored = [replace(entry, score=replace(entry.score, trials=len(scored))) for entry in scored]  # (Šidák: p_N)
     order = ranked([entry.score for entry in scored])
     return _given_first([scored[index] for index in order], [ring_sets[index] for index in order], frame,
                         check_cancel) + rest
@@ -193,9 +196,35 @@ def _given_first(results: list[RankedPhase], ring_sets: list, frame: FramePeaks,
         check_cancel()
         given.append(entry if index == first else replace(
             entry, given=results[first].name, given_peaks=len(left),
-            given_score=score_phase(left, rings, frame.q_range, intensities=not entry.positions_only,
-                                    seen_peaks=seen)))
+            given_score=replace(score_phase(left, rings, frame.q_range, intensities=not entry.positions_only,
+                                            seen_peaks=seen), trials=max(1, len(results) - 1))))
     return given
+
+
+def scale_matches(rows: Sequence[dict], specs: Sequence[PhaseSpec], q_range: tuple[float, float]) -> list[dict]:
+    """The visible phases of ``specs`` whose rings explain the peaks ``rows`` (``{"q", "q_err", "fwhm"[, "area"]}``)
+    once every d is scaled by one common factor (``common_scale``, Physics and Methods 7.10, eq. 7.42g–h): the
+    phases a wrong distance or wavelength, or a lattice changed by that factor, keeps from matching."""
+    peaks = [MeasuredPeak(float(row["q"]), row.get("q_err"), row.get("fwhm"), row.get("area"))
+             for row in rows if row.get("q")]
+    low, high = sorted(float(value) for value in q_range)
+    found = []
+    for spec in specs:
+        if not spec.visible or not peaks or not high > low:
+            continue
+        count = _reflection_count(spec, high / G_MIN)
+        if not math.isfinite(count) or count <= 0 or count > MAX_REFLECTIONS:  # (as Rank Phases: not in reach)
+            continue
+        phase = spec.phase()
+        rings = [Ring(ring.q, ring.intensity, ring.labels[0] if ring.labels else "")
+                 for ring in powder_rings(reflections(phase, high / G_MIN), phase.operations)]
+        match = common_scale(peaks, rings, (low, high), intensities=not spec.positions_only)
+        if match is not None and match.found:
+            found.append({"phase": spec.name, "factor": match.factor, "relative_d": match.relative_d,
+                          "explained_q": [peaks[index].q for index in match.explained], "hkl": list(match.labels),
+                          "chance_probability": match.chance_p, "factors_searched": match.trials,
+                          "corrected_probability": match.corrected_p})
+    return found
 
 
 def ranking_record(frame: FramePeaks, results: Sequence[RankedPhase], *, analysis=None,
@@ -212,8 +241,8 @@ def ranking_record(frame: FramePeaks, results: Sequence[RankedPhase], *, analysi
         "all_peaks": [{"q": peak.q, "q_err": peak.q_err, "fwhm": peak.fwhm, "area": peak.area}
                       for peak in frame.all_peaks] if frame.listed else None,
         "rule": ("merit = explained share of the peak area x seen share of the powder intensity; possible "
-                 "coincidence when rings at random explain as many peaks with probability > "
-                 f"{CHANCE_LEVEL:g} (Physics and Methods 7.10, eq. 7.42a-e)"),
+                 "coincidence when, among the phases ranked, one explains as many peaks at random with probability "
+                 f"p_N = 1 - (1 - p)^N > {CHANCE_LEVEL:g} (Physics and Methods 7.10, eq. 7.42a-f)"),
         "phases": [{
             "name": entry.name, "source": entry.source, "note": entry.note_text,
             **({} if entry.score is None else {
@@ -221,6 +250,7 @@ def ranking_record(frame: FramePeaks, results: Sequence[RankedPhase], *, analysi
                 "explained_q": [frame.peaks[i].q for i in entry.score.explained if i < len(frame.peaks)],
                 "seen_share": entry.score.seen_share, "seen_share_of": _seen_of(entry.score),
                 "merit": entry.score.merit, "chance": entry.score.chance, "chance_probability": entry.score.chance_p,
+                "chance_probability_among_ranked": entry.score.family_p, "phases_ranked": entry.score.trials,
                 "coincidence": entry.score.coincidence, "strong_missing": list(entry.score.strong_missing),
                 "relative_d": entry.score.relative_d, "rings_in_range": entry.score.rings_in_range}),
             **({} if entry.given_score is None else {
@@ -268,7 +298,8 @@ def write_phase_ranking(writer, path: Path, record: dict) -> Path:
             rank if scored else "", phase["name"], phase.get("explained_peaks"),
             len(record["peaks"]) if scored else None,
             phase.get("explained_share"), phase.get("seen_share"), phase.get("seen_share_of"), phase.get("merit"),
-            phase.get("chance"), phase.get("chance_probability"), phase.get("coincidence"),
+            phase.get("chance"), phase.get("chance_probability"), phase.get("chance_probability_among_ranked"),
+            phase.get("coincidence"),
             " ".join(phase.get("strong_missing", ())), phase.get("relative_d"), phase.get("rings_in_range"),
             phase.get("given_first", ""), phase.get("given_first_explained_peaks"),
             phase.get("given_first_peaks_left"), phase.get("given_first_chance_probability"),
@@ -281,4 +312,5 @@ def write_phase_ranking(writer, path: Path, record: dict) -> Path:
 
 __all__ = ["ALL_EXPLAINED", "BAD_CELL", "COLUMNS", "Candidates", "FramePeaks", "MAX_FILES", "MAX_REFLECTIONS",
            "NOT_READ", "NO_PEAKS", "POSITIONS_ONLY", "RANK_PEAKS", "RankedPhase", "TOO_LARGE", "TRUNCATED",
-           "candidate_sources", "frame_peaks", "rank_phases", "ranking_record", "unexplained", "write_phase_ranking"]
+           "candidate_sources", "frame_peaks", "rank_phases", "ranking_record", "scale_matches", "unexplained",
+           "write_phase_ranking"]

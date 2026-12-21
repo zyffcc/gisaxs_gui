@@ -105,6 +105,8 @@ RANGE = "pixels outside {low} to {high} counts"
 BELOW = "pixels below {low} counts"
 ABOVE = "pixels above {high} counts"
 USER_MASK = "the regions of a user-defined mask"
+INVALID = "the pixels the detector marked invalid in the frame"
+GUARD = "the pixels within {guard} px of any of these"
 BEAM_STOP_MASK = "the shadow of the beam stop, traced in the frame as the pixels darker than a threshold"
 MIRROR = "Masked pixels were filled from their mirror image about q_y = 0."
 CORRECTED = "The intensities were corrected for {items}."
@@ -169,6 +171,11 @@ def _number(value: Any) -> Optional[float]:
 
 def _g(value: float, digits: int = 4) -> str:
     return f"{value:.{digits}g}"
+
+
+def _seconds(value: float) -> str:
+    """An exposure as a paper writes it: 18000 s, not 1.8e+04 s (four significant digits below 10⁴ s)."""
+    return f"{value:.0f}" if 1e4 <= abs(value) < 1e9 else _g(value)
 
 
 def _counted(n: int, many: str, one: str) -> Phrase:
@@ -258,11 +265,11 @@ def _exposure(record: Mapping[str, Any]) -> list:
     combined = record.get("combined_positions")
     if isinstance(combined, Mapping) and combined.get("frames") and frames == 1:
         sentences = _combined(combined)
-        return sentences + ([Phrase(COMBINED_DOSE, {"seconds": _g(seconds)})] if seconds else [])
+        return sentences + ([Phrase(COMBINED_DOSE, {"seconds": _seconds(seconds)})] if seconds else [])
     if frames > 1:
-        return [Phrase(SUMMED_EXPOSURE, {"frames": str(frames), "seconds": _g(seconds)}) if seconds
+        return [Phrase(SUMMED_EXPOSURE, {"frames": str(frames), "seconds": _seconds(seconds)}) if seconds
                 else Phrase(SUMMED, {"frames": str(frames)})]
-    return [Phrase(EXPOSURE, {"seconds": _g(seconds)})] if seconds else []
+    return [Phrase(EXPOSURE, {"seconds": _seconds(seconds)})] if seconds else []
 
 
 def _subtracted(record: Mapping[str, Any]) -> list:
@@ -305,8 +312,11 @@ def _excluded(record: Mapping[str, Any]) -> list:
     if lines:
         items.append(Phrase(LINES, {"n": str(lines)}))
     gaps = record.get("module_gaps_left_out")
+    guarded = record.get("gap_guard_left_out") if isinstance(record.get("gap_guard_left_out"), Mapping) else {}
     if (bool(gaps.get("pixels") or gaps.get("count")) if isinstance(gaps, Mapping) else bool(gaps)):
         items.append(Phrase(GAPS))
+    elif (guarded.get("invalid_in_frame") or 0) > 0:
+        items.append(Phrase(INVALID))
     low, high = _number(corrections.get("minimum")), _number(corrections.get("maximum"))
     if low is not None and high is not None:
         items.append(Phrase(RANGE, {"low": _g(low, 6), "high": _g(high, 6)}))
@@ -319,8 +329,12 @@ def _excluded(record: Mapping[str, Any]) -> list:
     if traced:
         items.append(Phrase(BEAM_STOP_MASK))
     drawn = (record.get("drawn_mask_pixels") or 0) > 0 and not (traced and len(traced) == len(shapes))
-    if corrections.get("mask_path") or len(shapes) > len(traced) or drawn:
-        items.append(Phrase(USER_MASK))
+    coverage = record.get("user_mask_before_corrections")
+    nothing = isinstance(coverage, Mapping) and coverage.get("marked") and coverage.get("newly_excluded") == 0
+    if (corrections.get("mask_path") or len(shapes) > len(traced) or drawn) and not nothing:
+        items.append(Phrase(USER_MASK))  # (not a mask on pixels left out anyway: it changed nothing)
+    if items and (guarded.get("left_out") or 0) > 0:
+        items.append(Phrase(GUARD, {"guard": str(guarded["guard_px"])}))
     sentences = [Phrase(EXCLUDED, {"items": Listing(tuple(items))})] if items else []
     if (record.get("pixels_filled_from_mirror") or 0) > 0:
         sentences.append(Phrase(MIRROR))

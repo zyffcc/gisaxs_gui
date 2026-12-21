@@ -20,7 +20,7 @@ NO_WAVELENGTH = "No wavelength yet: open a frame of the series first (a CIF need
 CHOOSE = "Choose one of the four ways to give the film."
 NEEDS_DENSITY = "Enter the density in g/cm³."
 RESULT = "δ = {delta} × 10⁻⁶, β = {beta} × 10⁻⁶, αc = {alpha_c}°"
-ASSUMED = " (β assumed δ / 100)"
+ASSUMED = " (β assumed δ / 100: Λ above αc is approximate; give the composition or a CIF for β)"
 CIF_FILTER = "CIF files (*.cif);;All files (*)"
 
 

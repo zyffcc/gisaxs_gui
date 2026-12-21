@@ -23,6 +23,7 @@ from ..application import (
     Sector,
     SeriesCorrection,
 )
+from ..domain.corrections import CRITICAL_ENTERED
 from .geometry_model import SECTION
 
 GAP_GUARD_KEY = "gap_guard_px"
@@ -206,11 +207,12 @@ class OptionsModelMixin:
         value = self._read_setting(SECTION, BAD_PIXELS_KEY, True)
         return str(value).strip().lower() not in ("false", "0", "no", "off")
 
-    def set_critical_angle(self, critical_angle_deg: Optional[float]) -> None:
-        """The film's critical angle for the refraction of q_z (``None``: kinematic q_z)."""
+    def set_critical_angle(self, critical_angle_deg: Optional[float], source: str = CRITICAL_ENTERED) -> None:
+        """The film's critical angle for the refraction of q_z (``None``: kinematic q_z), and where it came from."""
         self.state.corrections = replace(
             self.state.corrections,
             critical_angle_deg=None if not critical_angle_deg else float(critical_angle_deg),
+            critical_angle_source=source if critical_angle_deg else None,
         )
 
     def set_intensity_corrections(

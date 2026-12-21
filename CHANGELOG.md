@@ -967,6 +967,33 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Methods text.** A long exposure is written as 18000 s, not 1.8e+04 s; a mask that covers only pixels left out
+  anyway is no longer named, and the pixels the gap guard leaves out are.
+- **Review αi follows the frame.** An open Review αi shows the new comparison once αi is measured or used again; the
+  report says when the shadow trace near the beam gives an angle that was not used.
+- **Where αc came from.** The export record names the source of the film's critical angle (entered, computed from a
+  composition or a CIF, given to the automatic analysis, or read from a settings file).
+- **A .poni's own comments are shown.** Loading a `.poni` shows the comment lines its calibration program wrote
+  (when, with which calibrant, from which image), and the automatic analysis gives them beside the geometry.
+- **Unit Cell says what its ± leaves out.** A line under the results, and the Methods text, say that the
+  uncertainties come from the peak positions alone and that a wavelength or distance error scales every length.
+- **Starting peaks at one place in Fit Peaks in a Window.** Add Peak on a starting peak that is already there says
+  so instead of adding a second; peaks at one place in a saved list are fitted as one, with a note.
+- **No range of an f that is not determined.** A ring that does not stand above the background gets *f not
+  determined* without a range of f beside it; with a background you typed, the reason says so. The crystal
+  orientation panel names the plane of the crystal f, reads *not determined* while the orientation is, and says that
+  the measured ring f is that of the ring's own poles.
+- **A phase that matches only at another scale is named.** When a phase you gave explains no peak at its own cell,
+  Run Automatic Analysis tries one common scale of every d (up to ±10 %); if its rings then explain three or more
+  peaks, Results says so (*None at its own cell; … matches 3 peaks if every d is 7.0 % larger: check the distance
+  first*) and Needs attention names the peaks and the chance of such a match (Physics and Methods 7.10).
+- **Rank Phases corrects for the number of phases ranked.** Beside each phase's p, the table gives the chance that one
+  of all the phases ranked explains as many peaks at random; a match is marked as possibly chance from that number.
+- **A trial cell is named as one.** A cell changed from its CIF's in Phases ▸ Selected Phase renames the phase in
+  every table, plot and report (*…, cell edited: a = 6.9 Å*), and each assigned peak also gives its Δd/d against the
+  CIF's own cell.
+- **EDF header beam centre.** `Center_1/2` of an EDF header is read as the centre the file states: Enter Geometry
+  starts from it and **Beam centre ▸ Use File Header Centre** offers it, as for CBF and NeXus.
 - **Combine Detector Positions: frames with the detector moved fill the module gaps.** Analyze ▸ Combine Detector
   Positions… puts frames of the same sample taken with the detector moved onto the grid of the frame shown: the shift
   is found from their overlap (or typed) and applied in whole pixels, and the frames are combined by their exposure

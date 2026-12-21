@@ -624,7 +624,8 @@ SERIES_MAP_ZH = {
     'Wavelength {value} Å, from the geometry of the frame on screen.': '波长 {value} Å，来自当前显示帧的几何。',
     'No wavelength yet: open a frame of the series first (a CIF needs it, and so does Λ).': '还没有波长：请先打开序列中的一帧（CIF 和 Λ 都需要它）。',
     'Choose one of the four ways to give the film.': '请选择以上四种方式之一给出薄膜。',
-    ' (β assumed δ / 100)': '（β 假定为 δ / 100）',
+    ' (β assumed δ / 100: Λ above αc is approximate; give the composition or a CIF for β)':
+        '（β 假定为 δ / 100：高于 αc 的 Λ 只是近似值；给出成分或 CIF 才有 β）',
     'Choose a CIF of the film.': '请选择薄膜的 CIF。',
     'Enter numbers.': '请输入数字。',
     'The film needs δ > 0 and β > 0.': '薄膜需要 δ > 0 且 β > 0。',

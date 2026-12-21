@@ -45,6 +45,8 @@ def inspect_poni(explorer, path, shape):
         "energy_kev": energy_kev(geometry.wavelength_angstrom),
         "detector": geometry.detector, "tilt_deg": geometry.tilt_deg, "notes": list(geometry.notes),
     }
+    if geometry.comments:  # (what the file says of itself, such as when and with what it was calibrated)
+        payload["comments"] = list(geometry.comments)
     shape_in_file = poni_shape(text)
     if shape_in_file:
         payload["poni_shape"] = shape_in_file

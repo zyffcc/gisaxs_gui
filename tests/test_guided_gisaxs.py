@@ -1213,3 +1213,23 @@ def test_the_angle_review_names_the_entered_angle_before_a_frame_estimate():
     assert lines[0] == "Nominal αi 0.35° · Entered" and lines[-1].startswith("In use: αi 0.35°")
     assert comparison_lines(None, None)[0] == "No αi given"
     assert comparison_lines({}, None, ("not a number", "Notes"))[0] == "No αi given"
+
+
+def test_an_open_angle_review_follows_the_frame_shown_again(tmp_path) -> None:
+    """Measure αi, or Use frame αi, analyses the frame again: an open Review αi says the new comparison, not the old
+    one (it was refreshed only when opened)."""
+    from types import SimpleNamespace
+
+    from src.gimap.features.assistant.presentation.guided_frames import GuidedFramesMixin
+
+    frame = tmp_path / "frame.tif"
+    frame.write_bytes(b"")
+    refreshed = []
+    fake = SimpleNamespace(results=SimpleNamespace(), _busy=lambda: True, _frames_given=None, _pending_path=None,
+                           angle_review=SimpleNamespace(isVisible=lambda: True),
+                           _refresh_angle_review=lambda: refreshed.append(True))
+    GuidedFramesMixin.frame_shown(fake, str(frame))
+    assert refreshed == [True]
+    fake.angle_review = SimpleNamespace(isVisible=lambda: False)
+    GuidedFramesMixin.frame_shown(fake, str(frame))
+    assert refreshed == [True]

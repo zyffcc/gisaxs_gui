@@ -62,6 +62,11 @@ def _window_text(ring) -> str:
     return trf(template, low=f"{low:.4f}", high=f"{high:.4f}") + ". " + tr(WINDOW_NOTE)
 
 
+CRYSTAL_F = "Crystal Hermans f {crystal} (of {plane}) · measured ring f {ring} (of this ring's own poles)"
+CRYSTAL_F_OPEN = ("Crystal Hermans f not determined (the orientation is not) · measured ring f {ring} (of this "
+                  "ring's own poles, without a model)")
+
+
 def _summary(phase, ring):
     status = tr("Orientation determined") if phase["determined"] else tr("Orientation not determined")
     reasons = [tr(reason) for reason in phase.get("reasons", [])]
@@ -96,9 +101,11 @@ def _summary(phase, ring):
             isotropic=percent_text(phase["fraction_iso"], phase["fraction_iso_err"])),
         comparison,
         _window_text(ring),
-        trf("Crystal Hermans f {crystal} · measured ring f {ring}",
-            crystal=format_number(phase["herman_crystal"]),
-            ring=format_number(ring["herman_measured"], ring.get("herman_measured_err")))
+        (trf(CRYSTAL_F, crystal=format_number(phase["herman_crystal"]),
+             plane=_axes([phase["populations"][0]["axis"]]) if phase.get("populations") else "—",
+             ring=format_number(ring["herman_measured"], ring.get("herman_measured_err")))
+         if phase["determined"] else
+         trf(CRYSTAL_F_OPEN, ring=format_number(ring["herman_measured"], ring.get("herman_measured_err"))))
         + f" · {weights}",
         _film_summary(phase.get("film_optics", {})),
     ]

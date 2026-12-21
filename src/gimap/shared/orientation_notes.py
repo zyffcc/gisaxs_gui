@@ -77,6 +77,8 @@ COVERAGE_WARNING = "f lies between {low} and {high} (systematic range): the meas
 RANDOM_INCLUDED = "The range includes 0: a random orientation is not excluded."
 """Said after a range of f that crosses zero: it does not tell along the normal from in the plane."""
 NO_RING = "f not determined: rDoC is not above 3 times its error (no ring above the background in this frame)"
+NO_RING_GIVEN = ("f not determined: rDoC is not above 3 times its error (the ring does not stand above the background "
+                 "you gave)")
 NO_EXCESS = ("f not determined: I(q) in the window does not stand above I(q) beside it, in any {sector} deg of chi "
              "(no ring in this frame)")
 """Why a ring has rDoC and no f: no ring stands above the background of its frame (Physics and Methods 11.19).
