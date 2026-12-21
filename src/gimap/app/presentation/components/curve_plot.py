@@ -20,12 +20,16 @@ from .curve_plot_extras import (
 )
 from .curve_plot_parts import (  # noqa: F401 - names other modules import from here
     CURVE_COLORS, LEGEND_ALPHA, SIDE_TIPS, SIDES, LineStyle, Marker, _halves, _has_both_signs, _Title, legend_text,
-    readable_log_ticks, second_shade,
+    error_bar_geometry, readable_log_ticks, second_shade,
 )
 from .curve_plot_readout import BinReadout, PointReadout
 from .curve_plot_window import CurveWindow
 from .plot_wheel import install_plot_wheel
 from .segmented import SegmentedControl
+
+
+ERRORS_TITLE = "Error bars (1σ)"
+"""The Marks kind of the ±σ bars of curves drawn with ``errors``."""
 
 
 class CurvePlot(QWidget):
@@ -100,6 +104,7 @@ class CurvePlot(QWidget):
         self.reset_button.clicked.connect(self.reset_view)
         self.marks = MarkLayers(self)
         self.marks.add_layer("window", "Window band")
+        self.marks.add_layer("errors", ERRORS_TITLE, shown=False)  # (listed once a curve with σ is drawn)
         self.marks_button = self.marks.menu_button(self, icon=tool_icon("marks", icon_color))
         header.addWidget(self.zoom_button)
         header.addWidget(self.reset_button)
@@ -117,6 +122,7 @@ class CurvePlot(QWidget):
         self._window = CurveWindow(self)
         self.x_window = self._window.item
         self._items = []
+        self._bar_items: list = []  # the ±σ bars drawn by ``_draw_bars``: not curves (``curve_count``)
         self._extras: list = []
         self._error_bars: list = []  # (x, y, error, colour) of add_error_bars, for a figure of the plot
         """Items a caller added to the curves shown (``add_extra``)."""
@@ -129,6 +135,9 @@ class CurvePlot(QWidget):
         self._source_legend: Optional[list] = None
         self._source_line_styles: Optional[list] = None
         self._source_auto_range: Optional[list] = None
+        self._source_errors: Optional[list] = None
+        self._bars: list = []
+        """``(x, y, σ, colour)`` of each half shown with σ (``set_curves(errors=…)``), as measured: a figure's bars."""
         self._curves: list[tuple[str, np.ndarray, np.ndarray]] = []
         """The curves as shown (after choosing a half); ``figure_state`` and the log range use them."""
         self._colors: list[str] = []
@@ -274,6 +283,11 @@ class CurvePlot(QWidget):
         for item in self._items:
             self.plot.removeItem(item)
         self._items.clear()
+        for item in self._bar_items:
+            self.plot.removeItem(item)
+        self._bar_items.clear()
+        self.marks.withdraw("errors")  # offered again when a curve with σ is drawn
+        self._bars = []
         self.legend.clear()
         self._style_legend()
         self.compact_header.show_sides(False)  # shown again by ``set_curves`` when a curve has both signs
@@ -360,7 +374,7 @@ class CurvePlot(QWidget):
                    line_styles: Optional[Sequence[Optional[LineStyle]]] = None,
                    auto_range: Optional[Sequence[bool]] = None, preserve_view: bool = False,
                    bin_pixels: Optional[np.ndarray] = None, read_points: bool = False,
-                   point_names: Optional[Sequence] = None) -> None:
+                   point_names: Optional[Sequence] = None, errors: Optional[Sequence] = None) -> None:
         """``curves`` is a sequence of ``(name, x, y)``; non-positive y is hidden in log mode.
 
         ``colors``: one colour per curve (e.g. the colour of the region it comes from); by default
@@ -377,6 +391,8 @@ class CurvePlot(QWidget):
         instead of the cursor coordinates. Each count corresponds to the point at the same index.
         ``read_points``: the readout gives the measured point nearest the cursor along x (one point per frame of a
         series), with ``point_names`` (per curve, one name per point: the frame's file) under it.
+        ``errors``: per curve, the 1σ of each point (or ``None``): ±σ bars, shown while Marks ▸ Error bars (1σ) is
+        ticked (off at first), and in a figure of the plot when shown.
 
         A name is shown in the legend whole and in the interface language (``legend_text``); a figure of the
         plot (``plot_export.export_plot``) has it as given here, as its axis titles are.
@@ -387,6 +403,7 @@ class CurvePlot(QWidget):
             self.bin_readout = BinReadout(curves[0][1], curves[0][2], bin_pixels)
         elif read_points and curves:
             self.bin_readout = PointReadout(curves, point_names)
+        self._source_errors = None if errors is None else list(errors)
         self._draw(list(curves), colors, markers, legend, line_styles, auto_range, view)
         self.readout.refresh()
 
@@ -461,6 +478,7 @@ class CurvePlot(QWidget):
             self._items.append(item)
             if entry is not None and self.legend.items:  # what a figure of the plot says: the name as given
                 self.legend.items[-1][1].export_text = legend_text(name)
+        self._draw_bars(curves, signed)
         self._style_legend()
         if view is None:
             self.reset_view()
@@ -471,6 +489,43 @@ class CurvePlot(QWidget):
             for axis, enabled in enumerate(automatic):
                 box.enableAutoRange(axis, enabled)
         self._overlays()
+
+    def _draw_bars(self, curves, signed: bool) -> None:
+        """±σ bars of the curves given with ``errors``, for the halves shown (in log10 on a log axis), tracked as the
+        Marks kind ``errors``; they go with the curves (``_clear_items``)."""
+        import pyqtgraph as pg
+
+        self._bars = []
+        errors = self._source_errors or ()
+        positive = [values[np.isfinite(values) & (values > 0)]
+                    for values in (np.asarray(y, float) for _name, _x, y in self._curves)]
+        lowest = min((float(values.min()) for values in positive if values.size), default=None)
+        floor = None if lowest is None else lowest / 10.0  # one for every curve: a bar to zero passes them all
+        for origin, (name, x, _y) in enumerate(curves):
+            sigma = errors[origin] if origin < len(errors) else None
+            if sigma is None or len(sigma) != len(x):
+                continue
+            side = self._side if signed else "both"  # (the halves the curves are drawn with)
+            for index, (_name, shown_x, shown_sigma, _half) in enumerate(_halves(name, x, sigma, side)):
+                shown = [i for i, o in enumerate(self._origin) if o == origin]
+                if index >= len(shown):
+                    break
+                _label, _x, shown_y = self._curves[shown[index]]
+                color = self._colors[shown[index]]
+                if not len(shown_x) == len(shown_y) == len(shown_sigma):
+                    continue
+                self._bars.append((np.asarray(shown_x, float), np.asarray(shown_y, float),
+                                   np.asarray(shown_sigma, float), color))
+                geometry = error_bar_geometry(shown_x, shown_y, shown_sigma, log_x=self.log_x_check.isChecked(),
+                                              log_y=self.log_check.isChecked(), floor=floor)
+                if geometry is None:
+                    continue
+                bx, by, top, bottom = geometry
+                bars = pg.ErrorBarItem(x=bx, y=by, top=top, bottom=bottom, beam=0.0,
+                                       pen=pg.mkPen(color, width=0.8))
+                self.plot.addItem(bars, ignoreBounds=True)
+                self.marks.track("errors", bars)
+                self._bar_items.append(bars)
 
     def _in_auto_range(self, index: int) -> bool:
         source = self._origin[index]
@@ -545,7 +600,7 @@ class CurvePlot(QWidget):
             "marks": list(marks), "mark_names": list(names),
             "show_points": [bool(self._markers[origin]) if origin < len(self._markers) else False
                             for origin in self._origin],
-            "error_bars": list(self._error_bars),
+            "error_bars": list(self._error_bars) + (list(self._bars) if self.marks.is_visible("errors") else []),
         }
 
     def dispose(self) -> None:
@@ -555,6 +610,9 @@ class CurvePlot(QWidget):
         except TypeError:
             pass
         self._items.clear()
+        self._bar_items.clear()
+        self._bars = []
+        self._source_errors = None
         self._extras.clear()
         self._error_bars.clear()
         self.bin_readout = None

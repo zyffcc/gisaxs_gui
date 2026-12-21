@@ -1600,7 +1600,8 @@ same size taken with different set-ups: keep different calibrations or manually 
 separate batches.
 
 When replacing a sample, check the selected calibration, phases, hidden cuts and typed αi.
-**Replace** keeps a manually selected profile. **Replace and reset** clears the listed `.poni` choice
+**Replace** keeps a manually selected profile and the angles typed for the sample (αi, ψ and the critical angle
+of the Yoneda band). **Replace and reset** clears the listed `.poni` choice
 without deleting the saved profile and checks for a calibration beside the new frame.
 **Replace and reset** uses the new frame's incidence setting, hides the previous sample's phases,
 forgets the window and halo of **Fit Peaks in a Window** and a Series **Time Step**, and shows all cuts and marks. The phases stay defined in
@@ -1649,7 +1650,10 @@ or from a NeXus stack:
   frame shown plus the next ones (the following files, or the following frames of a NeXus file).
   Batch Export and watching use the same group size. A change of folder ends a sum, even
   if the files have the same format. With three files per folder and Sum 4, two folders give
-  two groups of three.
+  two groups of three. A sum with fewer frames than asked for says why (*Showing 1 of 2 frames: the next
+  listed file is in another folder …*). When a sum cannot be made (it would count a frame twice), the
+  list says *Current frame not analysed*, the step says why, and **Show individual frames** shows the frame
+  on its own.
 - Above the list the Data step says what the source shown consists of (for example *11 module files ·
   240 frames · stitched*), how its frames are oriented, and — in the warning colour — what is missing
   from it. **File header** gives the energy, distance and exposure (in s) the file states.
@@ -1879,7 +1883,10 @@ taken, and the line names the other shift at which the pattern repeats. The line
 overlap agrees: the same intensity at the same dose and the same pattern (*Overlap: 1.01× the intensity of the frame
 on screen, the same pattern (…)*). A frame much brighter or fainter, or with another pattern (a moved sample, beam
 damage, another αi or a wrong shift), is marked ✗ and not combined until that is resolved; a smaller difference is
-marked !. **Scale this frame to the overlap** matches a frame without a usable exposure time or monitor; it needs
+marked !. For a frame of the wrong intensity the line names the usual causes (a wrong exposure or monitor in a
+header, an attenuator, a change of the beam) and says whether the pattern is the same; when the other frames fill
+the gaps, leave it out with **Remove**. A frame taken out is named in the JSON record with what its check said.
+**Scale this frame to the overlap** matches a frame without a usable exposure time or monitor; it needs
 bright pixels in common. **Gap guard of the frames** leaves out the pixels next to each frame's module gaps and bad
 pixels on its own grid, before the shift (it starts at the **Gap guard** of Corrections; changed here, it is used for
 this combination only, and the overlaps are checked again with it). The line beside it counts the pixels no frame covers once combined. A shift smaller than a gap
@@ -1894,16 +1901,23 @@ folder, and for a `.poni` beside the frame wherever the combined frame goes, the
 combined frame as `<frame>_positions<N>.poni`. A message that stays until closed says what was kept. With
 **Error model** Automatic its curves take their error bars from `_sigma.tif`, except when a dark or background frame
 is subtracted or the frame is mirror-filled. The Data step says so (*Combined frame · 2 detector positions · record
-…*, with the gap guard and the pixels no frame covers). The CSV header and `_analysis.json` name the frames with their
+…*, with the gap guard and the pixels no frame covers), and gives the exposure of the frame shown, the dose its
+counts are at, with the time measured in all (*exposure 1 s (the counts are at this dose; 3 s measured in all)*).
+Where a cut of the combined frame still has no points, the Cuts step names the range (*No points in I(qy) at qy
+(Å⁻¹) …: the mask, or pixels no frame of the combination covers*): a smaller gap guard may fill it. The CSV header and `_analysis.json` name the frames with their
 shifts, a frame scaled to the overlap with its factor, the gap guard and the pixels no frame covers; **Copy Methods
 Text** gives the frames, positions, shifts, guard and scaling, and error bars from the counting statistics. The
 combined frame is not guarded again when it is analysed (the Mask step says so). A sum of a combined frame and a
-frame it holds, or of two combined frames that hold the same frame, is refused: it would count that frame twice. Shifts are applied in whole pixels; a fraction above
+frame it holds, or of two combined frames that hold the same frame, is refused, and so is combining them: it would
+count that frame twice. Shifts are applied in whole pixels; a fraction above
 0.25 px is shown with the q offset it causes. Each frame's own bad pixels are removed on its own grid before the
 shift; masks apply to the combined frame. The dark frame and the flat field must be off,
 as they move with the detector. A frame at another detector position, analysed on its own, needs its own beam centre:
-the calibration of the frame shown does not fit it. Opened in the same session with that beam centre, its Geometry
-step says so and gives its own beam centre (x − Δcol, y − Δrow). Method and thresholds: *Physics and Methods* 4.13.
+the calibration of the frame shown does not fit it. Opened with that beam centre (in the session of the combination,
+or after the combined frame was opened), its Geometry step says so and gives its own beam centre (x − Δcol,
+y − Δrow); **Use This Frame's Beam Centre** sets it. The other way round, a beam centre set by hand for a moved
+frame is named on the frame shown and on the combined frame (*Beam centre of … in use (detector moved)*), with the
+same button for theirs. Method and thresholds: *Physics and Methods* 4.13.
 
 Under **Corrections**, choose a beam-off **Dark frame** `K` and a background frame `B` from the same detector.
 Set **Dark scale** for the sample and **Scale** for the background. **Auto** beside **Scale** scales the background
@@ -2295,6 +2309,10 @@ the colours of the plots. Click a curve to see only its region.
   **|qy|** / **|χ|** (both halves on |x|, the negative one dashed in a second shade). This changes
   only the display and **Plot as Figure…**; the exported data and the curve for Fitting stay as they are.
 - Zoom (drag a rectangle; `Shift` + drag works in every view), Reset, and the Marks (eye) button.
+- **Error bars (1σ)** in the Marks (eye) menu: ±σ on every point of the curves, σ as described above. They are off
+  at first, and once switched on they stay on for other frames and the next session. Shown, they are also drawn in
+  **Plot as Figure…**. On a log axis a bar whose lower end would be zero or below runs to a tenth of the lowest
+  positive point of the plot's curves: such a point is consistent with zero.
 - **Save ▾**: **Plot as Figure…** (a publication figure) or **Curves as Data…** (one CSV per curve
   plus a JSON record).
 - The right-button menu (**Copy Image**, **Copy Data** …), zooming with the right button and the
@@ -2495,8 +2513,8 @@ keeps a readable bar. This changes only the display.
 
 **Marks.** Every image has **Marks ▾**, every curve plot an eye button: one switch per kind of
 mark — beam centre, sample horizon, cut bands, masks and cut regions, the pixel overlay, marked hot
-and dead pixels, the q box, the colour bar, the window band — and **Show All Marks** / **Hide All
-Marks**. Hidden marks stay hidden for other frames and the next session. The same menu removes
+and dead pixels, the q box, the colour bar, the window band, the error bars of a plot (off at first) — and
+**Show All Marks** / **Hide All Marks**. Hidden marks stay hidden for other frames and the next session. The same menu removes
 what you made: **Remove the Drawn Masks**, **Remove All Cut Regions**, **Remove the q Box** (Undo
 brings them back). On the q map the beam centre is the direct beam (q∥ = 0, qz = 0), just below
 the map; the sample horizon is drawn dashed at qz = k sin αi.

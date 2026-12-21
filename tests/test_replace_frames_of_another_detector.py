@@ -4,6 +4,8 @@
   detector, so they stay for frames of the same size);
 - frames of another size replace the listed ones: those references are taken out and said, instead of every frame
   failing with "the mask is 619×487; the frame is 2048×2048";
+- the sample's angles the question lists (the αi typed, ψ, the film's critical angle) stay with Replace and go with
+  Replace and reset;
 - the αi field: typing 0 or deleting the value means no angle is given (as Back to Profile αi), never "0° set by
   you" stated in the Methods text.
 """
@@ -168,6 +170,44 @@ def test_replace_and_reset_forgets_the_fit_peaks_window_that_replace_names_and_k
         assert page._peak_window_last is None and page.view_model.peak_window_setup is None
         assert "Fit Peaks window" not in page._sample_choices()
     finally:
+        page.tasks.wait(30)
+        page.dispose()
+        page.close()
+
+
+@pytest.mark.parametrize("answer", ["replace", "reset"])
+def test_replace_keeps_the_angles_it_names_and_replace_and_reset_forgets_them(tmp_path, monkeypatch, answer):
+    first, second = _frames(tmp_path, 2)
+    from src.gimap.features.analyze.presentation import page as page_module
+
+    toasts = []
+    monkeypatch.setattr(page_module, "show_toast", lambda _window, text, **_kw: toasts.append(text))
+    page = _page(_context(_profiles()))
+    try:
+        page.set_mode_choice("gisaxs")
+        page.add_paths([str(first)])
+        _done(page)
+        page.incidence_spin.setValue(0.463)
+        page.commit_pending_incidence()
+        page.view_model.set_sample_roll(0.4)
+        page.view_model.state.yoneda_critical_deg = 0.21
+        _done(page)
+        kept = page._sample_choices()
+        assert "Incidence override: 0.463°" in kept and "ψ 0.4°" in kept and "0.21°" in kept
+        monkeypatch.setattr(type(page), "ask_replace_or_add", lambda self, paths: answer)
+        page.import_paths([str(second)])
+        _done(page)
+        state = page.view_model.state
+        assert [path.name for path in state.files] == [second.name]
+        if answer == "replace":  # as the question said
+            assert state.incidence_deg == pytest.approx(0.463) and page.incidence_spin.value() == pytest.approx(0.463)
+            assert state.sample_roll_deg == pytest.approx(0.4) and state.yoneda_critical_deg == pytest.approx(0.21)
+            assert state.analysis.geometry.incidence_deg == pytest.approx(0.463)
+            assert not any("cleared with the data" in text for text in toasts)
+        else:
+            assert state.incidence_deg is None and state.sample_roll_deg is None and state.yoneda_critical_deg is None
+    finally:
+        page.view_model.set_incidence(None)
         page.tasks.wait(30)
         page.dispose()
         page.close()

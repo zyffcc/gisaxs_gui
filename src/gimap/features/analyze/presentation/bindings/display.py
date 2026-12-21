@@ -7,10 +7,12 @@ from PyQt5.QtCore import QSignalBlocker
 
 from src.gimap.app.presentation.components.image_extent import filled_extent
 from src.gimap.app.presentation.i18n import tr, trf
+from src.gimap.shared.figures import gap_ranges
 from src.gimap.shared.geometry.q_inverse import horizon_qz
 
 from .detector_range import DetectorRangeMixin
 from .detector_sum import DetectorSumMixin
+from .position_centre import PositionCentreMixin
 from ...application import (
     GISAXS,
     GIWAXS,
@@ -37,6 +39,8 @@ LOWER_PROFILES = (
 """GIWAXS profiles the lower plot can show, in menu order."""
 CHI_PROFILES = ("azimuthal", "sector_chi")
 """Curves shown with ``chi`` (and every region's I(χ))."""
+COMBINED_GAPS = "No points in {curve} at {axis} {ranges}: the mask, or pixels no frame of the combination covers."
+"""A cut of a combined frame with a gap: the frames were combined to fill the gaps, so where one is left is said."""
 BOX_COLOR = "#facc15"
 MASK_OUTLINE = "#f43f5e"
 VIEW_DETECTOR, VIEW_Q_MAP, VIEW_CAKE = range(3)
@@ -117,10 +121,17 @@ def cut_lines(analysis: FrameAnalysis) -> list[str]:
             else "Vertical cut I(qz) over columns {columns} (set by hand)."
         )
         lines.append(tr(template).format(columns=pixel_range(*vertical.region["columns"])))
+    if (getattr(analysis, "metadata", None) or {}).get("combined_positions"):
+        for name, curve in (("I(qy)", horizontal), ("I(qz)", vertical)):
+            ranges = gap_ranges(curve.x) if curve is not None else []
+            if ranges:
+                said = ", ".join(f"{low:.3g}–{high:.3g}" for low, high in ranges[:3])
+                said += " …" if len(ranges) > 3 else ""
+                lines.append(trf(COMBINED_GAPS, curve=name, axis=curve.x_label, ranges=said))
     return lines
 
 
-class DisplayMixin(DetectorRangeMixin, DetectorSumMixin):
+class DisplayMixin(DetectorRangeMixin, DetectorSumMixin, PositionCentreMixin):
     """Own the image view, its overlays and both curve plots."""
 
     def _view_chosen(self, _index: int) -> None:
@@ -391,6 +402,7 @@ class DisplayMixin(DetectorRangeMixin, DetectorSumMixin):
             [color or BOX_COLOR for _name, _curve, color in family],
             bin_pixels=(family[0][1].pixels if reduction.kind == TRANSMISSION and len(family) == 1
                         and family[0][1].key == "radial" else None),
+            errors=[curve.sigma for _name, curve, _color in family],
         )
         self._plot_keys["top"] = [curve.key for _name, curve, _color in family]
         window = reduction.markers.get("chi_q_window")
@@ -435,7 +447,8 @@ class DisplayMixin(DetectorRangeMixin, DetectorSumMixin):
             labels = {curve.x_label for _name, curve, _color in shown}
             bottom.set_labels(labels.pop() if len(labels) == 1 else "χ or |χ| (°)", shown[0][1].y_label)
             bottom.set_curves([(name, curve.x, curve.intensity) for name, curve, _color in shown],
-                              [color for _name, _curve, color in shown])
+                              [color for _name, _curve, color in shown],
+                              errors=[curve.sigma for _name, curve, _color in shown])
             self._plot_keys["bottom"] = [curve.key for _name, curve, _color in shown]
             return
         curve = reduction.curve(key) if reduction is not None and key else None
@@ -447,7 +460,7 @@ class DisplayMixin(DetectorRangeMixin, DetectorSumMixin):
         bottom.set_title(curve_title(curve.title))
         bottom.set_labels(curve.x_label, curve.y_label)
         bottom.set_curves([(curve.title.split(",")[0], curve.x, curve.intensity)], [BOX_COLOR],  # a key: translated
-                          legend=[False])  # one curve, named by the title
+                          legend=[False], errors=[curve.sigma])  # one curve, named by the title
         self._plot_keys["bottom"] = [curve.key]
 
     # -- q ↔ 2θ for the I(χ) window ------------------------------------------------------

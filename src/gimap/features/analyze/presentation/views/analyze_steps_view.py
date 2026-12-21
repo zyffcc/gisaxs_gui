@@ -33,6 +33,7 @@ from PyQt5.QtWidgets import (
 )
 
 from src.gimap.app.presentation.components import EmptyState, StepRail
+from src.gimap.app.presentation.theme import set_role
 
 from .mask_tools_view import add_mask_editor
 from .step_options import add_distance_review, add_report_option
@@ -424,6 +425,19 @@ class AnalyzeStepsView:
         self.center_menu.addAction(self.save_center_action)
         self.center_button.setMenu(self.center_menu)
         layout.addWidget(self.center_button, 0, Qt.AlignLeft)
+        # The centre of another detector position in use (Combine Detector Positions): where this frame's is.
+        self.position_note_label = QLabel(page)
+        self.position_note_label.setObjectName("analyzePositionNote")
+        self.position_note_label.setWordWrap(True)
+        set_role(self.position_note_label, "warning")
+        self.position_note_label.hide()
+        layout.addWidget(self.position_note_label)
+        self.position_center_button = QPushButton("Use This Frame's Beam Centre", page)
+        self.position_center_button.setObjectName("analyzePositionCenterButton")
+        self.position_center_button.setToolTip("Set the beam centre of this frame's detector position; it then holds "
+                                               "for every frame until it is changed again")
+        self.position_center_button.hide()
+        layout.addWidget(self.position_center_button, 0, Qt.AlignLeft)
         self.roll_button = QToolButton(page)
         self.roll_button.setText("Check rot3")
         self.roll_button.setPopupMode(QToolButton.InstantPopup)

@@ -1,10 +1,12 @@
 """Parts of ``CurvePlot`` that need no plot: its colours, readable log ticks, the marker of a curve drawn as
-points, the title that shortens itself, the halves of a curve with a signed x, and the text of a legend entry."""
+points, the title that shortens itself, the halves of a curve with a signed x, the text of a legend entry and the
+error bars on log axes."""
 
 from __future__ import annotations
 
 import html
 from dataclasses import dataclass
+from typing import Optional
 
 import numpy as np
 from PyQt5.QtCore import Qt
@@ -142,5 +144,34 @@ def legend_text(name: str) -> str:
     return html.escape(str(name), quote=False)
 
 
-__all__ = ["CURVE_COLORS", "LEGEND_ALPHA", "LineStyle", "Marker", "SIDES", "SIDE_TIPS", "legend_text", "readable_log_ticks",
-           "second_shade"]
+__all__ = ["CURVE_COLORS", "LEGEND_ALPHA", "LineStyle", "Marker", "SIDES", "SIDE_TIPS", "error_bar_geometry",
+           "legend_text", "readable_log_ticks", "second_shade"]
+
+
+def error_bar_geometry(x, y, sigma, *, log_x: bool, log_y: bool, floor: Optional[float] = None) -> Optional[tuple]:
+    """``(x, y, top, bottom)`` of ±σ bars as pyqtgraph draws them on the axes shown (``None``: no bar to draw).
+
+    On a log axis pyqtgraph draws log10 of the values but leaves bars as given, so the bars are made in log10 too:
+    from log10(y − σ) to log10(y + σ). A bar that reaches zero or below runs to ``floor``: by default a decade below
+    the lowest positive point of these values, given by the plot as one for all its curves, so it never seems to end
+    at a value. Points without σ > 0, or not shown on a log axis, have none."""
+    x, y, sigma = (np.asarray(values, dtype=np.float64).ravel() for values in (x, y, sigma))
+    if not (x.shape == y.shape == sigma.shape):
+        return None
+    keep = np.isfinite(x) & np.isfinite(y) & np.isfinite(sigma) & (sigma > 0)
+    if log_x:
+        keep &= x > 0
+    if log_y:
+        keep &= y > 0
+    if not keep.any():
+        return None
+    x, y, sigma = x[keep], y[keep], sigma[keep]
+    top = bottom = sigma
+    if log_y:
+        floor = float(np.min(y)) / 10.0 if floor is None or not floor > 0 else float(floor)
+        top = np.log10(y + sigma) - np.log10(y)
+        bottom = np.log10(y) - np.log10(np.maximum(y - sigma, floor))
+        y = np.log10(y)
+    if log_x:
+        x = np.log10(x)
+    return x, y, top, bottom

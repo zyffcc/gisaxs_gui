@@ -49,9 +49,13 @@ DETECTOR_POSITIONS_ZH = {
         "{name} 与当前帧的重叠太少，求不出移位：请手动输入。",
     "Overlap: {ratio}× the intensity of the frame on screen, the same pattern ({pixels} bright pixels).":
         "重叠区：强度为当前帧的 {ratio} 倍，图样相同（{pixels} 个亮像素）。",
-    "Overlap: {ratio}× the intensity of the frame on screen: more than the beam drifts. Check the exposure and "
-    "monitor, or scale this frame to the overlap.":
-        "重叠区：强度为当前帧的 {ratio} 倍，超出光束的正常漂移。请核对曝光时间和监测器，或按重叠区缩放这一帧。",
+    "Overlap: {ratio}× the intensity of the frame on screen: more than the beam drifts. Usual causes: a wrong "
+    "exposure or monitor in a header, an attenuator, a change of the beam. Leave this frame out when the others fill "
+    "the gaps, or scale it to the overlap.":
+        "重叠区：强度为当前帧的 {ratio} 倍，超出光束的正常漂移。常见原因：文件头里的曝光时间或监视器值有误、加了衰减片、"
+        "光束变了。其他帧已能填满缝隙时可以不用这一帧，或按重叠区缩放它。",
+    "The pattern of the overlap is the same ({pixels} bright pixels): only the intensity differs.":
+        "重叠区的图样相同（{pixels} 个亮像素）：只有强度不同。",
     "Overlap: the pattern differs by {excess} % beyond counting noise ({pixels} bright pixels): a moved sample, beam "
     "damage, another αi or a wrong shift.":
         "重叠区：图样的差别超出计数噪声 {excess} %（{pixels} 个亮像素）：样品移动、辐照损伤、αi 不同或移位有误。",
@@ -82,10 +86,12 @@ DETECTOR_POSITIONS_ZH = {
     "and opens it.":
         "可以合并，但请查看 {names} 下面的说明：“合并并打开…”把合并后的帧写到你选的文件夹并打开它。",
     "Overlap: {ratio}× the intensity of the frame on screen: more than the beam drifts. Its header gives t = {exposure} "
-    "s, the frame on screen t = {reference} s; the overlap matches t = {implied} s. Check the exposure and monitor, or "
-    "scale this frame to the overlap.":
+    "s, the frame on screen t = {reference} s; the overlap matches t = {implied} s. Usual causes: a wrong exposure in a "
+    "header, an attenuator, a change of the beam. Leave this frame out when the others fill the gaps, or scale it to "
+    "the overlap.":
         "重叠区：强度为当前帧的 {ratio} 倍，超出光束的正常漂移。它的文件头给出 t = {exposure} s，当前帧为 t = {reference} s；"
-        "重叠区对应 t = {implied} s。请核对曝光时间和监视器，或按重叠区缩放这一帧。",
+        "重叠区对应 t = {implied} s。常见原因：文件头里的曝光时间有误、加了衰减片、光束变了。其他帧已能填满缝隙时可以不用"
+        "这一帧，或按重叠区缩放它。",
     "How far the detector was moved, in pixels: the moved frame shows at (i − Δrow, j − Δcol) what the frame on screen "
     "shows at (i, j). Found from the overlap, or typed":
         "探测器移动的距离，单位为像素：移位帧在 (i − Δ行, j − Δ列) 处显示的就是当前帧在 (i, j) 处显示的。由重叠区求出，或手动输入",
@@ -147,4 +153,23 @@ DETECTOR_POSITIONS_ZH = {
     "{first} and {second} both hold {frame} (Combine Detector Positions): a sum of them counts it twice. "
     "Leave one of them out of the sum.":
         "{first} 和 {second} 都含有 {frame}（合并探测器位置）：把它们相加会把这一帧算两次。请从求和中去掉其中一个。",
+    "{combined} holds {frame} already (an earlier Combine Detector Positions): combining the two counts it twice. "
+    "Combine the original frames instead.":
+        "{combined} 已经包含 {frame}（之前的合并探测器位置）：把两者合并会把它算两次。请改用原始帧合并。",
+    "{first} and {second} both hold {frame} (Combine Detector Positions): combining them counts it twice. "
+    "Combine the original frames instead.":
+        "{first} 和 {second} 都含有 {frame}（合并探测器位置）：把它们合并会把这一帧算两次。请改用原始帧合并。",
+    # the Geometry step: the beam centre of another detector position
+    "Beam centre of {name} in use (detector moved)": "正在用 {name} 的光束中心（探测器移动过）",
+    "The beam centre in use was set for {moved}, taken with the detector moved by {rows} rows, {cols} columns: "
+    "this frame's is at x {x}, y {y} px":
+        "当前的光束中心是为 {moved} 设的，那一帧拍摄时探测器移动了 {rows} 行、{cols} 列：这一帧的光束中心在 x {x}、y {y} px",
+    "Use This Frame's Beam Centre (x {x}, y {y} px)": "使用这一帧的光束中心（x {x}、y {y} px）",
+    "Use This Frame's Beam Centre": "使用这一帧的光束中心",
+    "Set the beam centre of this frame's detector position; it then holds for every frame until it is changed again":
+        "设为这一帧所在探测器位置的光束中心；之后对所有帧都有效，直到再次更改",
+    "exposure {value} s (the counts are at this dose; {total} s measured in all)":
+        "曝光 {value} s（计数按这一剂量；总共测了 {total} s）",
+    "No points in {curve} at {axis} {ranges}: the mask, or pixels no frame of the combination covers.":
+        "{curve} 在 {axis} {ranges} 没有数据点：是掩膜，或者合并的各帧都没有覆盖的像素。",
 }

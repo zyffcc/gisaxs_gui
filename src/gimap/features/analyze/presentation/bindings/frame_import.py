@@ -120,7 +120,7 @@ class FrameImportMixin(OpenedCalibrationMixin):  # a .poni opened with the frame
 
     def _show_imported(self):
         count = self.frame_listing_model.rowCount()
-        text = (trf("Listed: {n} · Current frame unreadable", n=count)
+        text = (trf("Listed: {n} · Current frame not analysed", n=count)
                 if count and self._failed and self._failed[1] else imported_text(count))
         self.frames_imported_label.setText(text)
         self.frames_imported_label.setVisible(bool(text))
@@ -345,8 +345,7 @@ class FrameImportMixin(OpenedCalibrationMixin):  # a .poni opened with the frame
         self._cut_table_state = None
         self._hidden_cuts.clear()
         for view in self._mark_views().values():
-            for key in view.marks.hidden():
-                view.marks.set_visible(key, True)
+            view.marks.reset()
         self._remember_marks()
         self._adopt_incidence(None)
         self.view_model.state.incidence_locked = False
@@ -546,7 +545,7 @@ class FrameImportMixin(OpenedCalibrationMixin):  # a .poni opened with the frame
             self._status(tr("Frame import cancelled. Wait for the current task before changing imported frames."), "warning")
             return
         if replacement:
-            self.clear_files()
+            self.clear_files(keep_sample=replacement == "replace")  # (what the question listed as kept)
             if replacement == "reset":
                 self._reset_sample_choices()
             self._drop_other_detector_references(sources, replaced)

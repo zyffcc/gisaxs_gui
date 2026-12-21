@@ -314,6 +314,7 @@ class WorkspaceMixin:
             self._show_scale_used(None, None)  # no frame, no ratio: the scale entered, editable
             self.cuts_info_label.setText("")
             self.cuts_yoneda_label.hide()  # no frame: no bands
+            self.position_note(None)  # (nor the centre of another detector position)
             return
         self._show_step_states(analysis)
         self._refresh_overlay()
@@ -332,12 +333,14 @@ class WorkspaceMixin:
         geometry = analysis.geometry
         self._intro("geometry")  # the step rail, the card and (without a geometry) the banner say it
         if geometry is None:
+            self.position_note(None)
             held = analysis.resolution.held_profile if analysis.resolution is not None else None
             self.set_step_state("geometry", "warn", trf("Confirm “{name}” for this folder", name=held) if held
                                 else tr("No geometry yet"))
             return
         pending = getattr(self, "pending_calibration", None)
         if pending and pending():
+            self.position_note(None)
             self.set_step_state("geometry", "warn", tr("Previous geometry · Run again"))
             return
         detail = f"{geometry.distance_m * 1e3:.1f} mm · λ {geometry.wavelength_angstrom:.4g} Å"
@@ -355,9 +358,9 @@ class WorkspaceMixin:
         profile = analysis.resolution.profile if analysis.resolution is not None else None
         unverified = profile is not None and UNVERIFIED_RINGS in (profile.source or "")
         carried = self.incidence_step_note()
-        moved = getattr(self, "moved_frame_note", None)
+        position = self.position_note(analysis)  # (the centre of another detector position: says where this one's is)
         notes = [tr("Check wavelength" if wave else "Check distance")] if wave or distance else []
-        notes += [moved(analysis)] if moved and moved(analysis) else []
+        notes += [position] if position else []
         notes += [tr("Unverified calibration")] if unverified else []
         notes += [tr(carried)] if carried else []
         notes += [tr("αi missing · 0° used")] if getattr(analysis, "incidence_preview", False) else []

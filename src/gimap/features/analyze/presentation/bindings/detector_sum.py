@@ -35,6 +35,7 @@ CARRIED_PROFILE = "Calibration “{name}” is used for it too."
 CARRIED_PONI = "The calibration of the frame shown is copied beside it: {name}."
 CARRIED_ANGLE = "αi {value}° is kept for it."
 COMBINED_SIGMA = "Error bars from its σ frame {name}"
+SUM_SHORT = "{shown}: {reason} (a sum adds the files that follow in the list, of one folder and one format)"
 SIGMA_NOT_USED = {
     "model": "Its σ frame {name} is not used: Error model is not Automatic (Detector and curve errors)",
     "subtracted": "Its σ frame {name} is not used: a dark or background frame is subtracted",
@@ -73,32 +74,6 @@ def _uncovered(path, total: int) -> list:
     except (OSError, ValueError, TypeError, AttributeError):
         return []
     return [trf(UNCOVERED, pixels=pixels, share=f"{100.0 * pixels / max(total, 1):.2g}")] if pixels else []
-
-
-MOVED_FRAME = ("Detector moved by {rows} rows, {cols} columns from {reference}, whose beam centre is in use: "
-               "this frame's is at x {x}, y {y} px")
-
-
-def _moved_inputs(path, geometry) -> dict:
-    """The frames of the combined frame ``path`` taken with the detector moved (from its record), each with the
-    reference's name, the whole shift and the beam centre of the reference's calibration (``geometry``)."""
-    import json
-
-    if geometry is None:
-        return {}
-    try:
-        record = json.loads(Path(path).with_suffix(".json").read_text(encoding="utf-8"))
-        inputs = record["inputs"]
-        reference = Path(inputs[0]["file"]).name
-        moved = {}
-        for item in inputs[1:]:
-            rows, cols = int(item["applied_px"]["rows"]), int(item["applied_px"]["cols"])
-            if rows or cols:
-                moved[str(Path(item["file"]).resolve())] = (
-                    reference, rows, cols, geometry.beam_center_x_px, geometry.beam_center_y_px)
-    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
-        return {}
-    return moved
 
 
 def _summary(analysis):
@@ -149,21 +124,6 @@ class DetectorSumMixin:
     _saving_sum = False
     _one_click_sum = False
     _sum_job = None
-    _moved_frames: dict = {}
-    """Frames combined this session with the detector moved: path → (reference, rows, cols, its beam centre x, y)."""
-
-    def moved_frame_note(self, analysis) -> str:
-        """A frame taken with the detector moved, analysed with the beam centre of the frame it was combined onto:
-        where its own beam centre is (x − Δcol, y − Δrow)."""
-        geometry = analysis.geometry
-        entry = self._moved_frames.get(str(Path(analysis.path).resolve())) if geometry is not None else None
-        if entry is None:
-            return ""
-        reference, rows, cols, x, y = entry
-        if abs(geometry.beam_center_x_px - x) > 0.5 or abs(geometry.beam_center_y_px - y) > 0.5:
-            return ""  # (its own beam centre is set)
-        return trf(MOVED_FRAME, rows=rows, cols=cols, reference=reference, x=f"{x - cols:.1f}", y=f"{y - rows:.1f}")
-
     def _connect_sum_tools(self):
         self.sum_progress.cancelRequested.connect(self._cancel_full_sum)
         self._sum_timer = QTimer(self)
@@ -209,7 +169,9 @@ class DetectorSumMixin:
         if analysis is not None and analysis.frame_total < count:
             nested = analysis.metadata.get("sum_contains_sums") or analysis.metadata.get("saved_detector_sum")
             template = "Showing {actual} of {asked} images" if nested else "Showing {actual} of {asked} frames"
-            return trf(template, actual=analysis.frame_total, asked=count)
+            shown = trf(template, actual=analysis.frame_total, asked=count)
+            reason = "" if nested else self.view_model.sum_stop_reason(analysis.path, analysis.frame_index)
+            return trf(SUM_SHORT, shown=shown, reason=tr(reason)) if reason else shown
         return ""
 
     def _last_files(self, limit):
@@ -250,10 +212,12 @@ class DetectorSumMixin:
         self._show_one_sum(len(self.view_model.state.files) - count, 0, count)
 
     def _toggle_full_sum(self):
-        analysis = self.view_model.state.analysis
+        analysis, model = self.view_model.state.analysis, self.view_model
+        if analysis is None and model.sum_count > 1 and model.state.current_index >= 0 and not self._frame_kept():
+            self._show_one_sum(model.state.current_index, model.state.frame_index, 1)  # (a sum refused)
+            return
         if analysis is None or self._frame_kept():
             return
-        model = self.view_model
         if model.sum_count > 1 and not self.batch_running():
             self._show_one_sum(model.state.current_index, analysis.frame_index, 1)
             return
@@ -391,10 +355,17 @@ class DetectorSumMixin:
         folder = self.view_model.last_export_folder() or frame.path.parent
 
         def opened(path):
-            self._moved_frames = {**self._moved_frames, **_moved_inputs(path, frame.geometry)}
+            geometry = frame.geometry
+            self.register_positions(path, None if geometry is None else (geometry.beam_center_x_px,
+                                                                         geometry.beam_center_y_px))
             carried = self._carry_to_combined(frame, path)
             self.view_model.remember_export_folder(path.parent)
-            self.add_paths([path])
+            announced = getattr(self, "_batch_announced", False)
+            self._batch_announced = True  # (a frame and its own combination are no series for Batch Export)
+            try:
+                self.add_paths([path])
+            finally:
+                self._batch_announced = announced
             # (sentences joined, not concatenated: each is translated on its own)
             uncovered = _uncovered(path, reference.data.size)
             said = [trf("Combined frame saved and opened: {name}", name=str(path)), *uncovered, *carried]

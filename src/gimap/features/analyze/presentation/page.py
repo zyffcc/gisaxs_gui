@@ -325,9 +325,11 @@ class AnalyzePage(
         added = self.add_paths(paths)
         return bool(added) or bool(self.view_model.already_listed)
 
-    def clear_files(self) -> None:
+    def clear_files(self, *, keep_sample: bool = False) -> None:
         """No frames any more (Analyze ▸ Clear, and before a project opens): every view as before the first
-        file. An automatic analysis still working stops and its results are dropped with its files."""
+        file. An automatic analysis still working stops and its results are dropped with its files.
+        ``keep_sample`` (Open ▸ Replace): the αi typed (and Keep entered αi), ψ and the film's critical angle stay, as
+        the question said; Replace and reset and Clear forget them."""
         self.cancel_frame_import(silent=True)
         self._close_geometry_editors()
         self._cancel_center_refinement()
@@ -354,11 +356,13 @@ class AnalyzePage(
         self._update_frame_controls(None)
         self._update_center_control()  # no frame: "Beam centre", disabled
         self._cancel_roll_measurement()
-        self.forget_sample_angles()  # (the roll and the film's αc of the sample cleared)
+        typed = None
+        if not keep_sample:
+            self.forget_sample_angles()  # (the roll and the film's αc of the sample cleared)
+            typed = self.view_model.state.incidence_deg  # (said: the same αi would otherwise get the header's)
+            self.forget_typed_incidence()  # the next data set, often another sample, gets its own αi
         self._sync_sample_roll_widgets()
-        typed = self.view_model.state.incidence_deg  # (said: a sample at the same αi would otherwise get the header's)
-        self.forget_typed_incidence()  # the next data set, often another sample, gets its own αi
-        self._forget_incidence()  # nor the αi of the frame before
+        self._forget_incidence()  # nor the αi of the frame before (a value typed and kept stays in the field)
         self.reset_intensity_corrections()  # (sample and source settings: off, as before the first file)
         self.indexing.last_pole = None  # (the pole figure of the frame before: not this sample's)
         if self._indexing_panel is not None:

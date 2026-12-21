@@ -154,7 +154,7 @@ def test_a_frame_that_cannot_be_read_takes_the_frame_before_off_the_screen(tmp_p
         page.add_paths([str(broken)])
         _done(page)
         assert page.view_model.current_path == broken.resolve()
-        assert "Current frame unreadable" in page.frames_imported_label.text()
+        assert "Current frame not analysed" in page.frames_imported_label.text()
         assert len(failed) == 1 and failed[0].startswith("broken_frame.cbf ")  # English, for the assistant
         # Nothing of the frame before under the new file's name.
         assert page.view_model.state.analysis is None
@@ -170,7 +170,7 @@ def test_a_frame_that_cannot_be_read_takes_the_frame_before_off_the_screen(tmp_p
             assert not plot.save_button.isEnabled()
             save = [a for a in plot.plot_menu.fill().actions() if a.text() in ("Plot as Figure…", "Curves as Data…")]
             assert len(save) == 2 and not any(a.isEnabled() for a in save)
-        assert page.file_chip.full_text() == "broken_frame.cbf" and page.file_meta.text() == "could not be read"
+        assert page.file_chip.full_text() == "broken_frame.cbf" and page.file_meta.text() == "not analysed"
         assert page.status_level() == "error" and page.status_text().startswith(
             "Could not analyse the frame: broken_frame.cbf ")
         assert page.data_info_label.text().startswith("broken_frame.cbf ")  # not the frame before's card
@@ -188,7 +188,7 @@ def test_a_frame_that_cannot_be_read_takes_the_frame_before_off_the_screen(tmp_p
 
         # A language switch does not bring the frame before back (it used to rewrite the name and the steps).
         page.refresh_language()
-        assert page.file_meta.text() == "could not be read" and page.step_rail.state("data") == "error"
+        assert page.file_meta.text() == "not analysed" and page.step_rail.state("data") == "error"
         assert page.view_model.state.analysis is None
 
         page.file_list.setCurrentRow(0)  # the good frame again: shown as before

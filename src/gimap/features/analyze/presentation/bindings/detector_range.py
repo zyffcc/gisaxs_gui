@@ -309,6 +309,7 @@ class DetectorRangeMixin:
         self.range_action.triggered.connect(self._start_detector_range)
         self.pixel_maxima_button.clicked.connect(self.show_pixel_maxima)
         self._connect_sum_tools()
+        self._connect_position_centre()
         menu.aboutToShow.connect(self._offer_detector_range)
         self.filesCleared.connect(self._forget_range)
         self.detector_view.levels.lockChanged.connect(self._forget_range)

@@ -2,7 +2,8 @@
 
 Every image (detector, q map, cake, the Series map) and every curve plot has a **Marks** menu
 (``components/marks.py``). The choices are remembered between sessions (settings
-``analyze.hidden_marks``, per view). On the image, the marks you made can be removed from the same
+``analyze.hidden_marks`` and, for the kinds off at first such as a plot's error bars, ``analyze.shown_marks``, per
+view). On the image, the marks you made can be removed from the same
 menu — the drawn masks, the cut regions, the q box — and Undo (Ctrl+Z) brings them back. Pressing
 **Sources** or **Show Masked Pixels** shows the pixel overlay again even if it was hidden.
 """
@@ -10,6 +11,7 @@ menu — the drawn masks, the cut regions, the q box — and Undo (Ctrl+Z) bring
 from __future__ import annotations
 
 HIDDEN_KEY = "hidden_marks"
+SHOWN_KEY = "shown_marks"
 SECTION = "analyze"
 
 
@@ -25,9 +27,10 @@ class MarksMixin:
         }
 
     def _connect_marks(self) -> None:
-        stored = self._stored_hidden_marks()
+        stored, shown = self._stored_hidden_marks(), self._stored_hidden_marks(SHOWN_KEY)
         for name, view in self._mark_views().items():
             view.marks.set_hidden(stored.get(name, ()))
+            view.marks.set_shown(shown.get(name, ()))
             view.marks.changed.connect(lambda _key, _visible: self._remember_marks())
         self.series_map_view.marks.set_title("bands", "Frame and q bands")
         marks = self.detector_view.marks
@@ -53,12 +56,12 @@ class MarksMixin:
         self._hidden_regions.clear()
         self.run_analysis()
 
-    def _stored_hidden_marks(self) -> dict:
+    def _stored_hidden_marks(self, key: str = HIDDEN_KEY) -> dict:
         settings = self.view_model.settings
         if settings is None:
             return {}
         try:
-            stored = settings.get(SECTION, HIDDEN_KEY, {}) or {}
+            stored = settings.get(SECTION, key, {}) or {}
         except Exception:  # noqa: BLE001 - a preference only
             return {}
         return {str(name): [str(key) for key in keys] for name, keys in stored.items() if isinstance(keys, list)}
@@ -68,8 +71,10 @@ class MarksMixin:
         if settings is None:
             return
         hidden = {name: view.marks.hidden() for name, view in self._mark_views().items() if view.marks.hidden()}
+        shown = {name: view.marks.shown() for name, view in self._mark_views().items() if view.marks.shown()}
         try:
             settings.set(SECTION, HIDDEN_KEY, hidden)
+            settings.set(SECTION, SHOWN_KEY, shown)
             settings.save()
         except Exception:  # noqa: BLE001 - a preference only
             pass

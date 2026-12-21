@@ -127,7 +127,8 @@ def test_a_brighter_frame_needs_scaling_and_a_written_monitor_is_read_back(tmp_p
     reference, moved = reference_position(_analysis(first)), read_position(second)
     assert reference.monitors == {"I0": 1000.0}  # the monitor GIMaP wrote with the frame
     check = check_position(reference, moved, 0, 20, monitor="I0")
-    assert check.blocked and check.lines[-1][2] == "stop"  # 30 % brighter than the beam drifts
+    assert check.blocked and check.lines[-2][2] == "stop"  # 30 % brighter than the beam drifts …
+    assert check.lines[-1][0].startswith("The pattern of the overlap is the same")  # … and of the same spot
     scaled = check_position(reference, moved, 0, 20, monitor="I0", scale_to_overlap=True)
     assert not scaled.blocked and scaled.scale == pytest.approx(1.3, rel=0.02)
     path = combine_positions(reference, [PositionChoice(moved, 0, 20, "typed", scaled)], tmp_path, monitor="I0")
@@ -396,13 +397,17 @@ def test_a_combined_frame_takes_its_own_sigma_frame_and_another_frame_refuses_it
 
 def test_the_combined_frame_opens_with_the_calibration_and_angle_of_the_frame_shown(tmp_path, monkeypatch):
     """Written into another folder, the combined frame keeps the calibration beside the reference (copied beside it)
-    and the αi typed for the reference; the Data step says it is combined and that its σ frame gives the error bars."""
+    and the αi typed for the reference; the Data step says it is combined, that its σ frame gives the error bars and
+    how long the frames were measured in all, and the Cuts step where a cut still has no points."""
     from src.gimap.features.analyze.presentation import detector_positions_dialog as dialog_module
     from src.gimap.features.analyze.presentation.bindings import workspace
     from tests.test_analyze_workspace import _context, _done, _page
 
+    from src.gimap.features.analyze.presentation.bindings import batch_export
+
     toasts = []
     monkeypatch.setattr(workspace, "show_toast", lambda _parent, text, **options: toasts.append((text, options)))
+    monkeypatch.setattr(batch_export, "show_toast", lambda _parent, text, **options: toasts.append((text, options)))
     data = tmp_path / "data"
     data.mkdir()
     first = _write(data / "film_pos1.tif", _frame((0, 0)))
@@ -437,6 +442,10 @@ def test_the_combined_frame_opens_with_the_calibration_and_angle_of_the_frame_sh
         assert analysis.resolution.how == "file" and analysis.geometry.incidence_deg == pytest.approx(0.35)
         assert page.incidence_carried() is None and analysis.error_model_used == "sigma"
         assert "2 detector positions" in page.sum_summary.text() and "σ frame" in page.sum_summary.text()
+        assert not [text for text, _options in toasts if "Batch Export does them all" in text]  # (no series)
+        assert "No points in I(qy) at qy (Å⁻¹) 0.00364–0.0085: the mask, or pixels" in page.cuts_info_label.text()
+        assert "No points in I(qz)" not in page.cuts_info_label.text()  # (a gap left in a cut is said: not the rest)
+        assert "exposure 1 s (the counts are at this dose; 2 s measured in all)" in page.data_info_label.text()
         assert "Gap guard 3 px on each frame" in page.sum_summary.text()
         assert "gap guard: 3 px on each frame before they were combined" in page.mask_summary_label.text()
         assert "Combine Detector Positions" not in page.mask_summary_label.text()  # (its gaps are filled)
@@ -449,10 +458,30 @@ def test_the_combined_frame_opens_with_the_calibration_and_angle_of_the_frame_sh
         _done(page)
         assert page.view_model.state.analysis.path == second
         assert page.step_rail.state("geometry") == "warn"
-        detail = page.step_rail.detail("geometry")
+        assert page.step_rail.detail("geometry").startswith("Beam centre of film_pos1.tif in use (detector moved)")
         x, y = centre.beam_center_x_px + 5, centre.beam_center_y_px - 17  # (x − Δcol, y − Δrow)
-        assert "Detector moved by 17 rows, -5 columns from film_pos1.tif" in detail
-        assert f"x {x:.1f}, y {y:.1f} px" in detail
+        said = page.position_note_label.text()
+        assert "Detector moved by 17 rows, -5 columns from film_pos1.tif" in said and f"x {x:.1f}, y {y:.1f} px" in said
+        assert not page.position_center_button.isHidden()
+        assert page.position_center_button.text() == f"Use This Frame's Beam Centre (x {x:.1f}, y {y:.1f} px)"
+        page.position_center_button.click()  # its own centre: it holds for the session …
+        _done(page)
+        moved = page.view_model.state.analysis.geometry
+        assert (moved.beam_center_x_px, moved.beam_center_y_px) == pytest.approx((x, y))
+        assert page.step_rail.state("geometry") == "ok" and page.position_note_label.isHidden()
+        for name in ("film_pos1", "film_pos1_positions2"):  # … so the reference and the combined frame say so
+            names = [page.file_list.item(row).text() for row in range(page.file_list.count())]
+            page.file_list.setCurrentRow(next(row for row, text in enumerate(names) if text.startswith(name + ".")))
+            _done(page)
+            assert page.step_rail.detail("geometry").startswith("Beam centre of film_pos2.tif in use"), name
+            assert "set for film_pos2.tif, taken with the detector moved by 17 rows, -5 columns" in \
+                page.position_note_label.text()
+        page.position_center_button.click()  # theirs is the calibration's again
+        _done(page)
+        shown = page.view_model.state.analysis.geometry
+        assert (shown.beam_center_x_px, shown.beam_center_y_px) == pytest.approx(
+            (centre.beam_center_x_px, centre.beam_center_y_px))
+        assert page.view_model.state.beam_center is None and page.position_note_label.isHidden()
     finally:
         page.dispose()
 
@@ -583,6 +612,12 @@ def test_a_sum_of_a_combined_frame_and_a_frame_it_holds_is_refused_and_its_metho
     shown = SimpleNamespace(metadata=image.metadata, filled_pixels=None, intensity_scale=None, kind="gisaxs")
     assert counting_model_why_not(shown, Corrections(bad_pixels=False)) == ""
     assert counting_model_why_not(shown, Corrections(error_model="sigma")) == "the errors come from a σ frame"
+    from src.gimap.features.analyze.application.export_record import _guard_applied
+
+    guard = _guard_applied(SimpleNamespace(metadata={"combined_positions": combined}))
+    assert guard["gap_guard_px"] == 0 and "not again" in guard["gap_guard_note"]  # (not the page's 3 px)
+    assert _guard_applied(SimpleNamespace(metadata=image.metadata)) == {}
+    assert [item.get("exposure_s") for item in combined["inputs"]] == [1.0, 1.0]  # (the Data step adds them)
 
 
 def test_the_dialog_counts_what_stays_empty_and_its_own_gap_guard_is_the_one_combined(tmp_path, monkeypatch,
@@ -637,3 +672,114 @@ def test_a_sum_counting_a_frame_twice_is_named_in_either_form():
     assert "a.tif holds p2.tif already" in counted_twice([("a.tif", a), ("p2.tif", {})])
     assert "a.tif and b.tif both hold p1.tif" in counted_twice([("a.tif", a), ("b.tif", b)])
     assert counted_twice([("a.tif", a), ("c.tif", combined("p4.tif", "p5.tif")), ("p6.tif", {})]) is None
+
+
+def test_combining_a_combined_frame_with_a_frame_it_holds_is_refused_either_way(tmp_path):
+    """A blind trial combined the combined frame with its own reference (and the reverse): the overlap agrees, so it was
+    "Ready", and the frame held was counted twice at the dose of one exposure. Each way is stopped, and Combine
+    refuses."""
+    first, path = _combined(tmp_path)
+    combined = read_position(path)
+    assert combined.metadata.get("combined_positions")
+    for reference_path, other_path in ((first, path), (path, first)):
+        reference = reference_position(_analysis(reference_path))
+        other = read_position(other_path)
+        check = check_position(reference, other, 0, 0)
+        assert check.blocked and check.lines[0][2] == "stop"
+        template, values, _level = check.lines[0]
+        said = template.format(**values)
+        assert said.startswith("film_pos1_positions2.tif holds film_pos1.tif already") and "counts it twice" in said
+        with pytest.raises(ValueError, match="Not combined"):
+            combine_positions(reference, [PositionChoice(other, 0, 0, "typed", check)], tmp_path / "again")
+    from src.gimap.features.analyze.application.detector_positions import combined_twice
+
+    a = {"combined_positions": {"inputs": [{"name": "p1.tif"}, {"name": "p2.tif"}]}}
+    b = {"combined_positions": {"inputs": [{"name": "p1.tif"}, {"name": "p3.tif"}]}}
+    template, values = combined_twice([("p9.tif", {}), ("a.tif", a), ("b.tif", b)])
+    assert template.format(**values).startswith("a.tif and b.tif both hold p1.tif")
+
+
+def test_a_frame_too_bright_names_the_causes_and_its_lines_are_not_cut(tmp_path, monkeypatch, qt_application):
+    """A blind trial read the lines under a frame cut at the top and bottom of their box, and took "scale it" for the
+    only way: the lines name the usual causes and that the frame can be left out, say whether the pattern is the same
+    before scaling, and each wrapped line is as tall as its text. A frame taken out again is named in the record of
+    the combination with what its check said."""
+    from src.gimap.features.analyze.presentation import detector_positions_dialog as dialog_module
+    from src.gimap.features.analyze.presentation.detector_positions_dialog import DetectorPositionsDialog
+
+    first = _write(tmp_path / "film_pos1.tif", _frame((0, 0)))
+    bright = _write(tmp_path / "film_pos2.tif", 2 * _frame((20, 9), seed=5))
+    reference = reference_position(_analysis(first, gap_guard_px=3))
+    dialog = DetectorPositionsDialog(reference, folder=tmp_path, opened=lambda _path: None)
+    monkeypatch.setattr(dialog_module.QFileDialog, "getOpenFileNames",
+                        staticmethod(lambda *args, **kwargs: ([str(bright)], "")))
+    try:
+        dialog.show()
+        dialog._add()
+        for _ in range(4):
+            dialog.tasks.wait(30)
+            qt_application.processEvents()
+        said = dialog.check_label.text()
+        assert "Usual causes: a wrong exposure in a header, an attenuator" in said
+        assert "Leave this frame out when the others fill the gaps, or scale it to the overlap." in said
+        assert "The pattern of the overlap is the same" in said and not dialog.combine_button.isEnabled()
+        label = dialog.check_label
+        assert label.minimumHeight() >= label.heightForWidth(label.width()) > 4 * label.fontMetrics().height()
+
+        dialog.frames_list.setCurrentRow(0)  # left out, and named in the record of the combination
+        dialog._remove()
+        good = _write(tmp_path / "film_pos3.tif", _frame((20, 9), seed=3))
+        monkeypatch.setattr(dialog_module.QFileDialog, "getOpenFileNames",
+                            staticmethod(lambda *args, **kwargs: ([str(good)], "")))
+        dialog._add()
+        for _ in range(4):
+            dialog.tasks.wait(30)
+            qt_application.processEvents()
+        assert dialog.combine_button.isEnabled()
+        monkeypatch.setattr(dialog_module.QFileDialog, "getExistingDirectory",
+                            staticmethod(lambda *args, **kwargs: str(tmp_path / "out")))
+        dialog._combine()
+        assert dialog.tasks.wait(30) and dialog.written is not None
+        record = json.loads((dialog.written.parent / load_detector_image(dialog.written).metadata[
+            "combined_positions"]["record"]).read_text(encoding="utf-8"))
+        assert [item["file"] for item in record["left_out"]] == [str(bright)]
+        assert "Usual causes" in record["left_out"][0]["check"]
+        assert [Path(item["file"]).name for item in record["inputs"]] == ["film_pos1.tif", "film_pos3.tif"]
+    finally:
+        dialog.tasks.shutdown(2000)
+        dialog.deleteLater()
+
+
+def test_three_positions_name_the_centre_of_another_moved_frame_and_a_renamed_frame_keeps_its_record(tmp_path):
+    """With frames at three detector positions, the centre set for one moved frame is named on the other (each was
+    compared with the reference's only), but not on a frame taken at the same position; a combined frame renamed
+    after it was written finds its record by the name its header gives."""
+    from src.gimap.features.analyze.presentation.bindings.position_centre import PositionCentreMixin, positions_of
+
+    record = {"inputs": [{"file": str(tmp_path / "ref.tif")},
+                         {"file": str(tmp_path / "a.tif"), "applied_px": {"rows": 20, "cols": 0}},
+                         {"file": str(tmp_path / "b.tif"), "applied_px": {"rows": 0, "cols": 9}},
+                         {"file": str(tmp_path / "b2.tif"), "applied_px": {"rows": 0, "cols": 9}}]}
+    (tmp_path / "ref_positions3.json").write_text(json.dumps(record), encoding="utf-8")
+    renamed = tmp_path / "film_combined.tif"
+    assert positions_of(renamed, (100.0, 50.0)) == ({}, {})  # (no record of that name)
+    moved, same = positions_of(renamed, (100.0, 50.0), "ref_positions3.json")
+    assert len(same[str(renamed.resolve())]) == 3
+
+    class Page(PositionCentreMixin):
+        pass
+
+    page = Page()
+    page.register_positions(renamed, (100.0, 50.0), "ref_positions3.json")
+
+    def shown(name, x, y):
+        geometry = SimpleNamespace(beam_center_x_px=x, beam_center_y_px=y)
+        return SimpleNamespace(path=tmp_path / name, geometry=geometry, metadata={}, resolution=None)
+
+    rail, sentence, target = page._other_position(shown("b.tif", 100.0, 30.0))  # a.tif's centre on b.tif
+    assert rail == "Beam centre of a.tif in use (detector moved)" and target == (91.0, 50.0)
+    assert "set for a.tif" in sentence and "x 91.0, y 50.0 px" in sentence
+    assert page._other_position(shown("b.tif", 100.0, 50.0))[0] == "Beam centre of ref.tif in use (detector moved)"
+    assert page._other_position(shown("b.tif", 91.0, 50.0)) is None  # its own
+    assert page._other_position(shown("b2.tif", 91.0, 50.0)) is None  # b.tif's, at the same position: its own too
+    assert page._other_position(shown("b2.tif", 100.0, 30.0))[0] == "Beam centre of a.tif in use (detector moved)"

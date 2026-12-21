@@ -95,7 +95,17 @@ ANALYZE_RUNTIME_ZH = {
     "Sum verification failed. Check the detector pixels and exposure.": "求和图核对失败。请检查探测器像素与曝光。",
     "The sum exceeds the exact integer range (2^53). Sum fewer frames.": "和值超出精确整数范围（2^53）。请减少求和帧数。",
 
-    "Listed: {n} · Current frame unreadable": "列表 {n} 帧 · 当前帧无法读取",
+    "Listed: {n} · Current frame not analysed": "列表 {n} 帧 · 当前帧未能分析",
+    "not analysed": "未能分析",
+    "{shown}: {reason} (a sum adds the files that follow in the list, of one folder and one format)":
+        "{shown}：{reason}（求和只加列表中紧随其后、同一文件夹且同一格式的文件）",
+    "the next listed file is in another folder": "列表中的下一个文件在另一个文件夹",
+    "the next listed file is of another format": "列表中的下一个文件是另一种格式",
+    "the next listed file holds several frames": "列表中的下一个文件含有多帧",
+    "the next listed file is not imported": "列表中的下一个文件没有导入",
+    "no more files follow in the list": "列表中后面没有更多文件",
+    "the file has no more frames to add": "这个文件没有更多可加的帧",
+    "the next frame is left out of the selection": "下一帧不在所选的帧里",
     "Save a geometry profile before applying the centre.": "请先保存几何配置，再应用中心。",
     "Curves use beam centre ({x}, {y}) px.": "当前曲线使用的光束中心为 ({x}, {y}) px。",
     "Updating curves for beam centre ({x}, {y}) px …": "正在按光束中心 ({x}, {y}) px 更新曲线…",

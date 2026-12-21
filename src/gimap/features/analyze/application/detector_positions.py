@@ -55,11 +55,14 @@ NEEDS_EXPOSURE = ("{name} has no exposure time in its header, the frame on scree
 SAME_FRAME = "{name} is the frame on screen."
 NO_OVERLAP = "{name} does not overlap the frame on screen enough to find the shift: type it."
 OK_LINE = "Overlap: {ratio}× the intensity of the frame on screen, the same pattern ({pixels} bright pixels)."
-BRIGHTER = ("Overlap: {ratio}× the intensity of the frame on screen: more than the beam drifts. Check the exposure and "
-            "monitor, or scale this frame to the overlap.")
+BRIGHTER = ("Overlap: {ratio}× the intensity of the frame on screen: more than the beam drifts. Usual causes: a wrong "
+            "exposure or monitor in a header, an attenuator, a change of the beam. Leave this frame out when the "
+            "others fill the gaps, or scale it to the overlap.")
 BRIGHTER_TIME = ("Overlap: {ratio}× the intensity of the frame on screen: more than the beam drifts. Its header gives "
-                 "t = {exposure} s, the frame on screen t = {reference} s; the overlap matches t = {implied} s. "
-                 "Check the exposure and monitor, or scale this frame to the overlap.")
+                 "t = {exposure} s, the frame on screen t = {reference} s; the overlap matches t = {implied} s. Usual "
+                 "causes: a wrong exposure in a header, an attenuator, a change of the beam. Leave this frame out when "
+                 "the others fill the gaps, or scale it to the overlap.")
+SAME_PATTERN = "The pattern of the overlap is the same ({pixels} bright pixels): only the intensity differs."
 PATTERN = ("Overlap: the pattern differs by {excess} % beyond counting noise ({pixels} bright pixels): a moved sample, "
            "beam damage, another αi or a wrong shift.")
 FEW_BRIGHT = "Overlap: too few bright pixels in common to compare the two frames."
@@ -78,8 +81,12 @@ DOUBLE_COUNTED = ("{combined} holds {frame} already (Combine Detector Positions)
                   "Leave one of them out of the sum.")
 DOUBLE_HELD = ("{first} and {second} both hold {frame} (Combine Detector Positions): a sum of them counts it twice. "
                "Leave one of them out of the sum.")
+COMBINED_HOLDS = ("{combined} holds {frame} already (an earlier Combine Detector Positions): combining the two counts "
+                  "it twice. Combine the original frames instead.")
+COMBINED_BOTH_HOLD = ("{first} and {second} both hold {frame} (Combine Detector Positions): combining them counts it "
+                      "twice. Combine the original frames instead.")
 POSITION_TEMPLATES = (OTHER_DETECTOR, SAME_FRAME, NO_OVERLAP, NEEDS_EXPOSURE, NEEDS_MONITOR, DOUBLE_COUNTED,
-                      DOUBLE_HELD)
+                      DOUBLE_HELD, COMBINED_HOLDS, COMBINED_BOTH_HOLD)
 """Messages with values that the interface translates (``presentation/texts.TEMPLATES``)."""
 COVERAGE = "Without data after combining: {pixels} px ({share} % of the detector)."
 COVERAGE_GUARD = ("Without data after combining: {pixels} px ({share} %). The gap guard widens every gap by {guard} px "
@@ -245,6 +252,9 @@ def check_position(reference: PositionFrame, frame: PositionFrame, rows: float, 
     """The frame moved by the whole shift nearest (``rows``, ``cols``) against the frame on screen."""
     same_detector(reference, frame)
     lines = []
+    twice = combined_twice([(reference.path.name, reference.metadata), (frame.path.name, frame.metadata)])
+    if twice is not None:  # (a combined frame and one it holds: the overlap would agree, the counts would not)
+        return PositionCheck(int(round(rows)), int(round(cols)), 1.0, None, True, ((*twice, "stop"),))
     whole_rows, whole_cols = int(round(rows)), int(round(cols))
     fraction = found.residual if found is not None and not typed else residual(rows, cols)
     if fraction > RESIDUAL_WARN:
@@ -300,6 +310,10 @@ def check_position(reference: PositionFrame, frame: PositionFrame, rows: float, 
                                               "implied": f"{frame.exposure_s * ratio:.3g}"}, level))
             else:
                 lines.append((BRIGHTER, {"ratio": f"{ratio:.3g}"}, level))
+            if excess > EXCESS_WARN:  # (whether the frame is of this spot at all: said before it is scaled)
+                lines.append((PATTERN, {"excess": f"{100 * excess:.0f}", "pixels": found_agreement.pixels}, "warn"))
+            elif math.isfinite(excess):
+                lines.append((SAME_PATTERN, {"pixels": found_agreement.pixels}, "ok"))
         elif excess > EXCESS_WARN:
             lines.append((PATTERN, {"excess": f"{100 * excess:.0f}", "pixels": found_agreement.pixels}, "warn"))
         else:
@@ -350,10 +364,9 @@ def coverage(reference: PositionFrame, placed: Sequence[tuple[PositionFrame, int
     return Coverage(guard, int(reference.valid.size), without)
 
 
-def counted_twice(frames) -> Optional[str]:
-    """Why a sum of ``frames`` (file name, metadata) counts a frame twice: a frame of them is one a combined frame
-    among them was made from (``DOUBLE_COUNTED``), or two combined frames hold the same frame (``DOUBLE_HELD``);
-    ``None`` otherwise."""
+def _held_twice(frames) -> Optional[tuple]:
+    """``("holds", values)``: a frame of ``frames`` (file name, metadata) is one a combined frame among them was made
+    from; ``("both", values)``: two combined frames hold the same frame; ``None`` otherwise."""
     names = {name for name, _metadata in frames}
     holders: dict[str, str] = {}
     for name, metadata in frames:
@@ -363,11 +376,29 @@ def counted_twice(frames) -> Optional[str]:
             if not other or other == name:
                 continue
             if other in names:
-                return DOUBLE_COUNTED.format(combined=name, frame=other)
+                return "holds", {"combined": name, "frame": other}
             if holders.get(other, name) != name:
-                return DOUBLE_HELD.format(first=holders[other], second=name, frame=other)
+                return "both", {"first": holders[other], "second": name, "frame": other}
             holders[other] = name
     return None
+
+
+def counted_twice(frames) -> Optional[str]:
+    """Why a sum of ``frames`` (file name, metadata) counts a frame twice (``DOUBLE_COUNTED`` or ``DOUBLE_HELD``),
+    or ``None``."""
+    found = _held_twice(frames)
+    if found is None:
+        return None
+    return (DOUBLE_COUNTED if found[0] == "holds" else DOUBLE_HELD).format(**found[1])
+
+
+def combined_twice(frames) -> Optional[tuple]:
+    """Why combining ``frames`` (file name, metadata) counts a frame twice: ``(template, values)`` with
+    ``COMBINED_HOLDS`` or ``COMBINED_BOTH_HOLD``, or ``None``."""
+    found = _held_twice(frames)
+    if found is None:
+        return None
+    return (COMBINED_HOLDS if found[0] == "holds" else COMBINED_BOTH_HOLD), found[1]
 
 
 def positions_count(choices) -> int:
@@ -413,9 +444,10 @@ def _reserve(folder: Path, stem: str) -> tuple[Path, Path, Path]:
 
 
 def combine_positions(reference: PositionFrame, choices: Sequence[PositionChoice], folder, *, monitor: str = "",
-                      software: str = "", guard_px: Optional[int] = None) -> Path:
+                      software: str = "", guard_px: Optional[int] = None, left_out: Sequence = ()) -> Path:
     """Write the frames combined on the grid of ``reference`` (TIFF, its σ as ``_sigma.tif``, a JSON record) and
-    check the TIFF read back; the TIFF's path. ``guard_px``: the gap guard of every frame (default: their own)."""
+    check the TIFF read back; the TIFF's path. ``guard_px``: the gap guard of every frame (default: their own).
+    ``left_out``: ``(path, what its check said)`` of each frame taken out again, named in the record."""
     if guard_px is not None:
         reference = reference.with_guard(guard_px)
         choices = [replace(choice, frame=choice.frame.with_guard(guard_px)) for choice in choices]
@@ -424,6 +456,10 @@ def combine_positions(reference: PositionFrame, choices: Sequence[PositionChoice
     blocked = [choice.frame.name for choice in choices if choice.check.blocked]
     if blocked:
         raise ValueError("Not combined: " + ", ".join(blocked) + " (see the lines under each frame).")
+    twice = combined_twice([(reference.path.name, reference.metadata),
+                            *((choice.frame.path.name, choice.frame.metadata) for choice in choices)])
+    if twice is not None:
+        raise ValueError(twice[0].format(**twice[1]))
     frames = [(reference.data, reference.valid, reference.dose(monitor))]
     for choice in choices:
         moved, moved_valid = shifted(choice.frame.data, choice.frame.valid, choice.check.rows, choice.check.cols)
@@ -446,9 +482,12 @@ def combine_positions(reference: PositionFrame, choices: Sequence[PositionChoice
     if isinstance(angle, (int, float)) and math.isfinite(angle) and 0 < angle < 90:
         said = str(reference.metadata.get("incidence_source") or "header")[:200]
         header.update(incidence_deg=float(angle), incidence_source=f"{said} (of {reference.path.name[:80]})")
-    placed = [{"name": reference.path.name[:120], "rows": 0, "cols": 0}]
+    placed = [{"name": reference.path.name[:120], "rows": 0, "cols": 0,
+               **({"exposure_s": float(reference.exposure_s)} if reference.exposure_s else {})}]
     for choice in choices:
         entry = {"name": choice.frame.path.name[:120], "rows": choice.check.rows, "cols": choice.check.cols}
+        if choice.frame.exposure_s:
+            entry["exposure_s"] = float(choice.frame.exposure_s)  # (the Data step says the time measured in all)
         if choice.check.scale != 1.0:
             entry["intensity_factor"] = float(f"{1.0 / choice.check.scale:.6g}")  # (scaled to the overlap)
         placed.append(entry)
@@ -485,6 +524,8 @@ def combine_positions(reference: PositionFrame, choices: Sequence[PositionChoice
                       "(Physics and Methods 4.13)"),
         "dose": "exposure" + (f" × monitor {monitor}" if monitor else "") if reference.exposure_s else "equal",
         "inputs": inputs,
+        **({"left_out": [{"file": str(path), "check": str(said)[:600]} for path, said in left_out]}
+           if left_out else {}),
         "pixels_filled": combined.filled,
         "pixels_by_frames": {str(n): int(covered[n]) for n in range(len(covered)) if covered[n]},
         "sigma_frame": sigma_path.name,
@@ -532,6 +573,5 @@ def carry_calibration(profile, combined) -> Optional[Path]:
 
 __all__ = ["EXCESS_STOP", "EXCESS_WARN", "NO_DARK", "POSITION_TEMPLATES", "PositionCheck", "PositionChoice",
            "PositionFrame", "RATIO_STOP", "RATIO_WARN", "RESIDUAL_WARN", "Coverage", "carry_calibration",
-           "check_position", "combine_positions", "counted_twice", "coverage", "find_position", "positions_count",
-           "q_per_pixel",
-           "read_position", "reference_position", "same_detector"]
+           "check_position", "combine_positions", "combined_twice", "counted_twice", "coverage", "find_position",
+           "positions_count", "q_per_pixel", "read_position", "reference_position", "same_detector"]

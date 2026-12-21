@@ -57,6 +57,17 @@ to be a key of the table as it stands."""
 NOTHING_FOUND = "No new detector frames ({formats}) found."
 SENTENCE = "{text}."
 """A warning of a layout (the reader ends none with a full stop) among the messages of a frame."""
+COMBINED_EXPOSURE = "exposure {value} s (the counts are at this dose; {total} s measured in all)"
+"""A frame of Combine Detector Positions: the header's exposure is the first frame's, the dose its counts are at."""
+
+
+def combined_exposure(metadata) -> Optional[float]:
+    """The exposure of every frame of a combined frame together (``None``: not a combined frame, or one unknown)."""
+    inputs = ((metadata or {}).get("combined_positions") or {}).get("inputs") or ()
+    times = [item.get("exposure_s") for item in inputs if isinstance(item, dict)]
+    return float(sum(times)) if len(times) > 1 and all(times) else None
+
+
 GROWING = "Still growing: frame {n} is the newest complete one"
 """Under what a watched source consists of, while its file(s) change at every look (``view_model.growing``)."""
 FOUND_BELOW = "{folder} holds no frames itself: its subfolders {names} were opened"
@@ -146,7 +157,10 @@ class DataStepMixin:
             header.append(trf("distance {value} mm", value=f"{float(metadata['header_distance_m']) * 1e3:g}"))
         exposure = ((analysis.header_values or {}).get("exposure_time_s") if analysis.summed_frames
                     else metadata.get("exposure_time_s"))
-        if exposure:
+        measured = combined_exposure(metadata)
+        if exposure and measured:  # (a combined frame: its counts are at the first frame's dose)
+            header.append(trf(COMBINED_EXPOSURE, value=f"{float(exposure):g}", total=f"{measured:g}"))
+        elif exposure:
             header.append(trf("total exposure {value} s", value=f"{float(exposure):g}") if (analysis.summed_frames or metadata.get("saved_detector_sum"))
                           else trf("exposure {value} s", value=f"{float(exposure):g}"))
         if header:

@@ -73,6 +73,16 @@ MERGE_RULE = (
 """How the sparse bins of an I(q) are joined (``domain/binning.merge_sparse_bins``), for the record's ``binning``."""
 
 
+def _guard_applied(analysis) -> dict:
+    """A combined frame is not guarded again (its frames were, before combining): the record says the guard applied
+    to it, 0 px, and where the frames' guard is, not the page's setting."""
+    combined = (getattr(analysis, "metadata", None) or {}).get("combined_positions")
+    if not combined:
+        return {}
+    return {"gap_guard_px": 0, "gap_guard_note": "combined frame: each frame was guarded before combining "
+                                                 "(combined_positions.gap_guard_px), not again"}
+
+
 def _gaps(curve) -> dict:
     """``{"no_points_between": [[before, after], …]}`` where the curve has no point (``shared.figures.gap_ranges``:
     a detector gap, a masked range, the missing wedge), in the unit of its x; ``{}`` without a gap."""
@@ -220,7 +230,8 @@ def analysis_metadata(analysis: FrameAnalysis, *, curve_keys=None, with_reproduc
             if profile is not None
             else None
         ),
-        "corrections": {**_plain(analysis.corrections), "flat_field": flat_field_record(analysis),
+        "corrections": {**_plain(analysis.corrections), **_guard_applied(analysis),
+                        "flat_field": flat_field_record(analysis),
                         "reference_dark": getattr(analysis, "reference_dark", None),
                         **({"background_scale_used": analysis.background_scale_used.record()}
                            if getattr(analysis, "background_scale_used", None) is not None else {})},

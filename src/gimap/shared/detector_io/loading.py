@@ -259,7 +259,7 @@ def _whole(value, low: int, high: int):
 def _combined_details(info: dict, frames: int) -> dict:
     """What a combined frame says of how it was made, each value checked (anything else is left out): the detector
     positions, the gap guard of its frames, the pixels no frame covered, and each frame's name and whole-pixel shift
-    (with the intensity factor of one scaled to the overlap)."""
+    (with its exposure, and the intensity factor of one scaled to the overlap)."""
     details = {}
     for key, high in (("positions", frames), ("gap_guard_px", 20), ("uncovered", 10**9)):
         value = _whole(info.get(key), 1 if key == "positions" else 0, high)
@@ -276,9 +276,10 @@ def _combined_details(info: dict, frames: int) -> dict:
             if name is None or rows is None or cols is None:
                 return details
             item = {"name": name, "rows": rows, "cols": cols}
-            factor = entry.get("intensity_factor")
-            if isinstance(factor, (int, float)) and not isinstance(factor, bool) and 0 < factor < 1e6:
-                item["intensity_factor"] = float(factor)
+            for key in ("intensity_factor", "exposure_s"):
+                value = entry.get(key)
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 < value < 1e6:
+                    item[key] = float(value)
             read.append(item)
         details["inputs"] = read
     return details

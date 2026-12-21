@@ -481,6 +481,7 @@ ANALYZE_ZH = {
     'Marked pixels (hot and dead)': '标出的像素（热 / 死像素）',
     'Colour bar': '色标',
     'Window band': '窗口带',
+    'Error bars (1σ)': '误差棒（1σ）',
     'Frame and q bands': '帧与 q 选择带',
     'Remove the Drawn Masks': '删除画的掩膜',
     'Remove All Cut Regions': '删除全部切线区域',

@@ -133,8 +133,11 @@ class FrameChecksMixin:
         if said is None or self.status_text() == said:
             self._status(trf("Could not analyse the frame: {error}", error=shown), "error")
             self._failed = (message, forgotten, self.status_text())
-        self.file_meta.setText(tr("could not be read"))
+        self.file_meta.setText(tr("not analysed"))  # (the line above says why: a file not read, a sum refused …)
         self.set_step_state("data", "error", shown)
+        if self.view_model.sum_count > 1:  # a sum refused (a frame held twice …): the way back to single frames
+            self.sum_group_button.setText(tr("Show individual frames"))
+            self.sum_group_button.setVisible(True)
         if forgotten:  # the card described the frame before
             show_card(self.data_info_label, shown)
             path = self.view_model.current_path  # what is known of the file asked for (its files, its warnings)

@@ -13,7 +13,8 @@ from src.gimap.app.presentation.task_runner import TaskRunner
 from src.gimap.app.presentation.theme import set_role
 
 from ..application.detector_positions import (
-    PositionChoice, check_position, combine_positions, coverage, find_position, read_position, same_detector,
+    PositionChoice, check_position, combine_positions, combined_twice, coverage, find_position, read_position,
+    same_detector,
 )
 from .texts import message_text
 from .views.analyze_page_view import FILE_FILTER
@@ -55,6 +56,8 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
         self.opened = opened
         self.software = software
         self.entries: list[dict] = []
+        self.left_out: list[tuple] = []
+        """``(path, why)`` of each frame checked and removed: the combination's record names them."""
         self.written = None
         self._counting = None
         self._coverage = None
@@ -112,7 +115,10 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
         waiting = any(item["check"] is None and not item["error"] for item in self.entries)
         blocked = next((item for item in self.entries if item["error"] or (
             item["check"] is not None and item["check"].blocked)), None)
-        self.combine_button.setEnabled(bool(self.entries) and blocked is None and not waiting and not busy)
+        twice = combined_twice([(self.reference.path.name, self.reference.metadata),
+                                *((item["frame"].path.name, item["frame"].metadata) for item in self.entries)])
+        self.combine_button.setEnabled(bool(self.entries) and blocked is None and twice is None and not waiting
+                                       and not busy)
         if busy:
             text, role = tr(self._busy), ""
         elif self._notice:
@@ -121,6 +127,8 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
             text, role = tr(ADD_FIRST), ""
         elif blocked is not None:
             text, role = trf(BLOCKED, name=blocked["frame"].name), "warning"
+        elif twice is not None:  # (two added frames that hold the same one)
+            text, role = trf(twice[0], **twice[1]), "warning"
         elif waiting:
             text, role = tr(CHECKING), ""
         elif any(_mark(item) == "!" for item in self.entries):
@@ -135,6 +143,29 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
             exposure = f"t = {frame.exposure_s:g} s" if frame.exposure_s else "t = ?"  # a unit and a file name
             self.frames_list.item(index).setText("  ".join((_mark(item), frame.name, "·", exposure)))
         self._show_coverage()
+        self._fit_text()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        QTimer.singleShot(0, self._fit_text)
+
+    def _fit_text(self) -> None:
+        """Each wrapped line as tall as its text at the width it has, the dialog taller when they need it (within
+        the screen): Qt does not grow a dialog for a label whose height depends on its width, and cut the lines.
+        Measured once shown (``showEvent``): before, a label has no width of its own yet."""
+        if not self.isVisible():
+            return
+        for label in (self.check_label, self.coverage_label, self.status_label):
+            width = label.width() if label.width() > 50 else max(label.sizeHint().width(), 300)
+            label.setMinimumHeight(0)  # (a label's height for a width counts its minimum height)
+            label.setMinimumHeight(max(0, label.heightForWidth(width)) if label.text() else 0)
+        layout = self.layout()
+        layout.activate()
+        needed = max(layout.minimumSize().height(),
+                     layout.totalHeightForWidth(self.width()) if layout.hasHeightForWidth() else 0)
+        screen = self.screen().availableGeometry().height() if self.screen() is not None else needed
+        if self.height() < min(needed, int(0.9 * screen)):
+            self.resize(self.width(), min(needed, int(0.9 * screen)))
 
     def _coverage_key(self):
         placed = tuple((id(item["frame"]), item["check"].rows, item["check"].cols) for item in self.entries
@@ -167,6 +198,7 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
         def done(result):
             self._coverage, self._counting = (key, result), None
             self._show_coverage()
+            self._fit_text()
 
         self.tasks.submit("positions-coverage", lambda: coverage(reference, placed, guard), on_done=done,
                           on_error=lambda _message, _detail: self._coverage_failed())
@@ -282,8 +314,12 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
     def _remove(self) -> None:
         row = self.frames_list.currentRow()
         if 0 <= row < len(self.entries):
-            del self.entries[row]
+            entry = self.entries.pop(row)
             self.frames_list.takeItem(row)
+            why = _checked_lines(entry)
+            if why:
+                self.left_out = [item for item in self.left_out if item[0] != entry["frame"].path]
+                self.left_out.append((entry["frame"].path, why))
         self._notice = ""
         self._show_selected()
 
@@ -386,10 +422,12 @@ class DetectorPositionsDialog(QDialog, DetectorPositionsView):
         choices = [PositionChoice(item["frame"], item["rows"], item["cols"], item["how"], item["check"],
                                   item["found"]) for item in self.entries]
         reference, monitor, software, guard = self.reference, self.monitor, self.software, self.guard_box.value()
+        listed = {item["frame"].path for item in self.entries}
+        left_out = [(path, why) for path, why in self.left_out if path not in listed]
         self._set_busy(WRITING)
         self.tasks.submit("positions-write",
                           lambda: combine_positions(reference, choices, folder, monitor=monitor, software=software,
-                                                    guard_px=guard),
+                                                    guard_px=guard, left_out=left_out),
                           on_done=self._written, on_error=lambda message, _detail: self._failed(message))
 
     def _written(self, path) -> None:
@@ -418,6 +456,16 @@ def _mark(item) -> str:
     return "!" if any(level == "warn" for _template, _values, level in item["check"].lines) else "✓"
 
 
+def _checked_lines(entry) -> str:
+    """What the check of a frame said, in English (the combination's record): ``""`` before it was checked."""
+    if entry["error"]:
+        return str(entry["error"])
+    if entry["check"] is None:
+        return ""
+    lines = entry["check"].lines
+    return " ".join(template.format(**values) if values else template for template, values, _level in lines)
+
+
 class _Unread:
     """A file that could not be read (said in the status line, not listed)."""
 
@@ -427,3 +475,4 @@ class _Unread:
 
 
 __all__ = ["DetectorPositionsDialog"]
+

@@ -48,6 +48,24 @@ def test_a_hidden_kind_keeps_what_the_page_wants() -> None:
     assert not box.visible and marks.hidden() == ["box"]
 
 
+def test_a_kind_off_at_first_is_remembered_when_switched_on_and_a_reset_restores_the_defaults() -> None:
+    marks = MarkLayers()
+    marks.add_layer("window", "Window band")
+    marks.add_layer("errors", "Error bars (1σ)", shown=False)
+    bars = Item()
+    marks.track("errors", bars)
+    assert not bars.visible and marks.hidden() == [] and marks.shown() == []  # off at first is not "hidden"
+    marks.set_visible("errors", True)
+    marks.set_visible("window", False)
+    assert bars.visible and marks.shown() == ["errors"] and marks.hidden() == ["window"]
+    again = MarkLayers()
+    again.set_shown(["errors"])  # (remembered before the kind is added, as at the start of a session)
+    again.add_layer("errors", "Error bars (1σ)", shown=False)
+    assert again.is_visible("errors")
+    marks.reset()
+    assert not bars.visible and marks.is_visible("window")
+
+
 def test_the_menu_offers_the_kinds_present_all_at_once_and_the_removals() -> None:
     _app()
     marks = MarkLayers()
@@ -130,9 +148,12 @@ def test_analyze_remembers_hidden_marks_and_removes_what_you_made(page) -> None:
     assert view.marks.is_visible("beam") and view.marks.wanted(view.beam_target)
     view.marks.set_visible("beam", False, notify=True)
     page.top_plot.marks.set_visible("window", False, notify=True)
+    assert not page.bottom_plot.marks.is_visible("errors")  # the ±σ bars: off at first
+    page.bottom_plot.marks.set_visible("errors", True, notify=True)
     again = page.make()  # the next session: the same choices
     assert not again.detector_view.marks.is_visible("beam") and not again.top_plot.marks.is_visible("window")
     assert not again.detector_view.beam_target.isVisible()
+    assert again.bottom_plot.marks.is_visible("errors") and not again.top_plot.marks.is_visible("errors")
     again.dispose()
     again.close()
 

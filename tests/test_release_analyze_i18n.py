@@ -237,14 +237,14 @@ def test_the_page_says_a_frame_it_cannot_read_in_chinese_and_again_after_a_switc
         assert said.startswith("无法读取 broken_frame.cbf") and said != english
         assert page.status_text() == f"无法分析这一帧：{said}" and page.status_level() == "error"
         assert page.step_rail.detail("data") == said and page.data_info_label.text() == said
-        assert page.file_meta.text() == "无法读取"
+        assert page.file_meta.text() == "未能分析"
         assert page.top_plot.empty_overlay.label.text() == "没有曲线：这一帧无法分析"
 
         apply_language("en", [page])
         page.refresh_language()
         assert page.status_text() == f"Could not analyse the frame: {english}"
         assert page.step_rail.detail("data") == english and page.data_info_label.text() == english
-        assert page.file_meta.text() == "could not be read"
+        assert page.file_meta.text() == "not analysed"
         assert page.top_plot.empty_overlay.label.text() == "No curves: this frame could not be analysed"
         page._status("Ready")  # the status line says something else by now: it is left alone
         apply_language("zh", [page])

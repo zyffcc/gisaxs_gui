@@ -391,3 +391,58 @@ def test_summing_a_saved_sum_marks_inputs_as_images_even_after_another_reopen(tm
     finally:
         page.dispose()
         page.close()
+
+
+def test_a_short_sum_says_why_and_a_refused_sum_offers_single_frames(tmp_path):
+    """A blind trial set Sum 2 over two files in two folders and read "Showing 1 of 2 frames" with no reason; with
+    a combined frame and a frame it holds in one folder the sum was refused, the list said the frame was
+    unreadable and nothing led back. The short sum names the file that stops it, a refused sum says the frame was
+    not analysed (the line above says why) and offers single frames again."""
+    from tests.test_assistant_calibration import save_tiff
+    from tests.test_detector_positions import _frame, _write
+    from src.gimap.features.analyze.application.detector_positions import (
+        PositionChoice, check_position, combine_positions, find_position, read_position, reference_position)
+    from tests.test_detector_positions import _analysis
+
+    data = np.ones((32, 32), np.float32)
+    first = save_tiff(tmp_path / "a" / "0.tif", data)
+    other = save_tiff(tmp_path / "b" / "1.tif", data)
+    page = _page(_context())
+    try:
+        page.show()
+        page.add_paths([first, other])
+        _done(page)
+        page._series_set_sum(2)
+        page._options_timer.stop()
+        page.show_frame(0)
+        _done(page)
+        assert page.view_model.state.analysis.summed_frames == ()
+        said = page.sum_summary.text()
+        assert "Showing 1 of 2 frames: the next listed file is in another folder" in said
+        assert "of one folder and one format" in said
+
+        held = _write(tmp_path / "c" / "film_pos1.tif", _frame((0, 0)))
+        moved = read_position(_write(tmp_path / "c" / "film_pos2.tif", _frame((20, 9), seed=3)), guard_px=3)
+        reference = reference_position(_analysis(held, gap_guard_px=3))
+        found = find_position(reference, moved)
+        check = check_position(reference, moved, found.rows, found.cols, found=found)
+        combined = combine_positions(reference, [PositionChoice(moved, found.rows, found.cols, "found", check, found)],
+                                     tmp_path / "c")
+        page.clear_files()
+        _done(page)
+        page.add_paths([held, combined])
+        _done(page)
+        page._series_set_sum(2)
+        page._options_timer.stop()
+        page.show_frame(0)
+        _done(page)
+        assert page.view_model.state.analysis is None and "holds" in page.step_rail.detail("data")
+        assert "Current frame not analysed" in page.frames_imported_label.text()
+        assert page.file_meta.text() == "not analysed"
+        assert page.sum_group_button.isVisible() and page.sum_group_button.text() == "Show individual frames"
+        page.sum_group_button.click()
+        _done(page)
+        assert page.view_model.sum_count == 1 and page.view_model.state.analysis.path == held
+    finally:
+        page.dispose()
+        page.close()

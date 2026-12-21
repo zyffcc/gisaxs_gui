@@ -39,15 +39,18 @@ class MarkLayers(QObject):
         super().__init__(parent)
         self._titles: dict[str, str] = {}
         self._visible: dict[str, bool] = {}
+        self._defaults: dict[str, bool] = {}
         self._items: dict[str, dict] = {}
         self._used: set[str] = set()
         self._removals: list[tuple[str, Callable[[], None], Optional[Callable[[], bool]], str]] = []
 
     # -- kinds and items -----------------------------------------------------------------
 
-    def add_layer(self, key: str, title: str) -> None:
+    def add_layer(self, key: str, title: str, *, shown: bool = True) -> None:
+        """``shown=False``: a kind off until the person switches it on (the ±σ bars of a plot)."""
         self._titles[key] = title
-        self._visible.setdefault(key, True)
+        self._defaults[key] = bool(shown)
+        self._visible.setdefault(key, bool(shown))
         self._items.setdefault(key, {})
 
     def set_title(self, key: str, title: str) -> None:
@@ -65,6 +68,11 @@ class MarkLayers(QObject):
 
     def forget(self, key: str, item) -> None:
         self._items.get(key, {}).pop(item, None)
+
+    def withdraw(self, key: str) -> None:
+        """The view no longer draws this kind: it is not offered in the menu until it is drawn again."""
+        self._items.get(key, {}).clear()
+        self._used.discard(key)
 
     def wanted(self, item) -> bool:
         return any(items.get(item, False) for items in self._items.values())
@@ -87,7 +95,24 @@ class MarkLayers(QObject):
             self.changed.emit(key, visible)
 
     def hidden(self) -> list[str]:
-        return [key for key, visible in self._visible.items() if not visible]
+        """The kinds shown by default that are hidden (a kind off at first is not "hidden": ``shown``)."""
+        return [key for key, visible in self._visible.items() if not visible and self._defaults.get(key, True)]
+
+    def shown(self) -> list[str]:
+        """The kinds off by default that the person switched on."""
+        return [key for key, visible in self._visible.items() if visible and not self._defaults.get(key, True)]
+
+    def set_shown(self, keys) -> None:
+        """Restore remembered kinds switched on (``shown``)."""
+        for key in keys or ():
+            self._visible[str(key)] = True
+        for key in self._titles:
+            self.set_visible(key, self._visible.get(key, self._defaults.get(key, True)))
+
+    def reset(self) -> None:
+        """Every kind as it is at first (shown, or off for a kind added with ``shown=False``)."""
+        for key in self._titles:
+            self.set_visible(key, self._defaults.get(key, True))
 
     def hidden_titles(self) -> list[str]:
         return [self._titles[key] for key in self.hidden() if key in self._titles]

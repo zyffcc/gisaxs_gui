@@ -89,7 +89,8 @@ class GisaxsCutDisplayMixin:
         top.set_labels("qy (Å⁻¹)", horizontal.y_label)
         if keys == ["horizontal"]:
             names = ["I(qy)"]  # the one curve, as it always was
-        top.set_curves([(name, curve.x, curve.intensity) for name, curve in zip(names, curves)], colors)
+        top.set_curves([(name, curve.x, curve.intensity) for name, curve in zip(names, curves)], colors,
+                       errors=[curve.sigma for curve in curves])
         self._plot_keys["top"] = keys
         self._fill_gisaxs_lower(reduction)
         self._show_gisaxs_lower(analysis)
@@ -135,7 +136,8 @@ class GisaxsCutDisplayMixin:
             bottom.set_title(LOWER_TITLES[choice])
         bottom.set_labels(LOWER_LABELS[choice], vertical.y_label)
         legend = [False] if keys == ["vertical"] else None  # one automatic curve: the title names it
-        bottom.set_curves([(name, curve.x, curve.intensity) for name, curve in zip(names, curves)], colors, legend=legend)
+        bottom.set_curves([(name, curve.x, curve.intensity) for name, curve in zip(names, curves)], colors,
+                          legend=legend, errors=[curve.sigma for curve in curves])
         self._plot_keys["bottom"] = keys
         bottom.setVisible(bool(keys) or not self._plot_keys.get("top") or not self.lower_choice.isHidden())
 

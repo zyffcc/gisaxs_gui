@@ -58,6 +58,15 @@ BY_USER, BY_AUTOMATIC = "user", "automatic"
 """Who set the Sum N in force (``sum_set_by``): the person, or Run Automatic Analysis for its own result."""
 
 
+SUM_STOPS = ("the next listed file is in another folder", "the next listed file is of another format",
+             "the next listed file holds several frames", "the next listed file is not imported")
+"""Why a sum of single-frame files stops before it has the frames asked for: it takes the files that follow in
+the list, of one folder and one format."""
+SUM_END_OF_LIST = "no more files follow in the list"
+SUM_END_OF_FILE = "the file has no more frames to add"
+SUM_NOT_SELECTED = "the next frame is left out of the selection"
+
+
 @dataclass(frozen=True)
 class SumGroup:
     """One request of a series run: the frame it is named after and how many frames it sums."""
@@ -277,14 +286,38 @@ class FramesModelMixin(ImportSelectionMixin):
         except ValueError:
             return ()
         for candidate in files[position + 1 :]:
-            if len(following) >= extra:
-                break
-            if (candidate.parent != path.parent or candidate.suffix.lower() != path.suffix.lower()
-                    or self.frame_count(candidate) > 1
-                    or not self.frame_is_imported(candidate, 0)):
+            if len(following) >= extra or self.sum_stops_at(path, candidate):
                 break
             following.append((Path(candidate), 0))
         return tuple(following)
+
+    def sum_stops_at(self, path: Path, candidate: Path) -> str:
+        """Why the listed file ``candidate`` is not added to a sum of single-frame files that starts at ``path``
+        (``SUM_STOPS``), ``""`` when it is."""
+        candidate = Path(candidate)
+        if candidate.parent != Path(path).parent:
+            return SUM_STOPS[0]
+        if candidate.suffix.lower() != Path(path).suffix.lower():
+            return SUM_STOPS[1]
+        if self.frame_count(candidate) > 1:
+            return SUM_STOPS[2]
+        return SUM_STOPS[3] if not self.frame_is_imported(candidate, 0) else ""
+
+    def sum_stop_reason(self, path: Path, frame_index: int = 0) -> str:
+        """Why a sum at ``(path, frame_index)`` has fewer frames than asked for (``SUM_STOPS``, or the end of the
+        list or of the file), ``""`` when it has them all."""
+        summed = len(self.summed_frames_for(path, frame_index))
+        if self.state.sum_count <= 1 or summed >= self.state.sum_count - 1:
+            return ""
+        if self.frame_count(path) > 1:
+            following = frame_index + 1 + summed
+            usable = following < self._usable_frames(path)
+            return SUM_NOT_SELECTED if usable else SUM_END_OF_FILE
+        keys = [str(item).casefold() for item in self.state.files]
+        if str(path).casefold() not in keys:
+            return ""
+        following = self.state.files[keys.index(str(path).casefold()) + 1 + summed:]
+        return self.sum_stops_at(path, following[0]) if following else SUM_END_OF_LIST
 
     def all_frames(self, paths: Optional[Sequence[Path]] = None) -> Sequence[FrameRef]:
         """Every frame of the listed files (or of ``paths``), in list order — of a source that grows while the

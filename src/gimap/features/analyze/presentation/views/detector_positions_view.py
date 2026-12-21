@@ -4,7 +4,7 @@ the one selected and what its overlap says."""
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QCheckBox, QDialogButtonBox, QDoubleSpinBox, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QListWidget, QPushButton,
-    QSpinBox, QVBoxLayout,
+    QSizePolicy, QSpinBox, QVBoxLayout,
 )
 
 INTRO = ("Frames of this sample taken with the detector moved fill the gaps of the frame on screen. Each is shifted "
@@ -44,6 +44,9 @@ class DetectorPositionsView:
         frames = QGroupBox("Frames at other detector positions", self)
         frames_layout = QHBoxLayout(frames)
         self.frames_list = QListWidget(frames)
+        # The room left over (at least about three rows): the lines under a frame need theirs first.
+        self.frames_list.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
+        self.frames_list.setMinimumHeight(4 * self.fontMetrics().height() + 8)
         frames_layout.addWidget(self.frames_list, 1)
         buttons = QVBoxLayout()
         self.add_button = QPushButton("Add Frames…", frames)
