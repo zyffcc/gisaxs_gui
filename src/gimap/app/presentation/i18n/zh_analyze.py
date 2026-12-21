@@ -618,6 +618,9 @@ ANALYZE_ZH = {
     "q box: I(q∥)": "q 框：I(q∥)",
     "Analyze was cleared.": "分析页已清空。",
     "Refraction in the film, αc": "薄膜内的折射，αc",
+    "Refraction in the film uses αc = {critical}°, the field's starting value, not this film's: enter the film's "
+    "critical angle, or use From composition….":
+        "薄膜内的折射使用 αc = {critical}°，这是输入框的初始值，不是这一薄膜的：请输入薄膜的临界角，或使用“由组成计算…”。",
     "From composition…": "由组成计算…",
     ("αc of the film from its chemical formula and density, or from a phase in Phases, at the wavelength of the "
      "frame; ticks Refraction in the film"):

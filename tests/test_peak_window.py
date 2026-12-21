@@ -14,8 +14,9 @@ from src.gimap.features.analyze.application.peak_window import (
     relative_areas, table_rows,
 )
 from src.gimap.features.analyze.domain.peak_fit import shape
+from src.gimap.features.analyze.application.peak_window_footprint import AS_WIDE_SIZE, NOT_SIGNIFICANT_SIZE
 from src.gimap.features.analyze.domain.peak_window import (
-    HALO_GAUSSIAN, HALO_NONE, HALO_REFERENCE, _inside, fit_window,
+    AT_GAP, HALO_GAUSSIAN, HALO_NONE, HALO_REFERENCE, NOT_SIGNIFICANT, _inside, fit_window,
 )
 
 WINDOW = (1.1, 2.1)
@@ -274,3 +275,21 @@ def test_a_curve_without_sigma_is_fitted_unweighted_with_errors_from_the_residua
     weighted = fit_window(q, noisy, np.full(q.size, 0.01), (1.0, 2.0), (1.5,))
     assert not fit.weighted and weighted.weighted and fit.chi2_red < 1e-3
     assert fit.peaks[0].center_err == pytest.approx(weighted.peaks[0].center_err, rel=0.1)
+
+
+def test_a_gap_of_the_curve_under_a_peak_is_noted() -> None:
+    q, y, sigma, _, _ = _curve(centres=(1.50, 1.80), widths=(0.012, 0.012), areas=(1.0, 1.0), halo_area=0.0)
+    keep = ~((q > 1.505) & (q < 1.53))  # bins without pixels beside the first peak, none near the second
+    fit = fit_window(q[keep], y[keep], sigma[keep], WINDOW, [1.50, 1.80])
+    assert fit.ok and AT_GAP in fit.peaks[0].note and AT_GAP not in fit.peaks[1].note
+    assert AT_GAP not in fit_window(q, y, sigma, WINDOW, [1.50, 1.80]).peaks[0].note
+
+
+def test_a_peak_whose_width_is_not_determined_has_no_size_and_no_halo_verdict() -> None:
+    """A weak order fitted wide is not significant: no size, and not "a broad halo … amorphous"."""
+    q, y, sigma, _, _ = _curve(centres=(1.50, 1.80), widths=(0.012, 0.3), areas=(1.0, 0.002), halo_area=0.0)
+    curve = WindowCurve("radial", "Full ring", q, y, sigma, "film.tif")
+    result = fit_peaks_in_window(curve, WindowSetup(WINDOW, (1.50, 1.80), curve="radial"))
+    weak = result.rows[1]
+    assert NOT_SIGNIFICANT in weak.note and weak.size_nm is None
+    assert weak.size_note in (NOT_SIGNIFICANT_SIZE, AS_WIDE_SIZE) and "halo" not in weak.size_note

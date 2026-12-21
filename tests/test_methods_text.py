@@ -122,6 +122,31 @@ def test_corrections_left_off_and_q_z_in_vacuum_are_said():
     assert " %" not in methods_text(record)
 
 
+def test_a_spread_from_100_percent_reads_as_a_factor_as_on_the_screen():
+    record = copy.deepcopy(GIWAXS)
+    record["intensity_corrections"] = None
+    record["correction_spread"] = {"change": 2.38, "q_range": [0.05, 3.2]}
+    text = methods_text(record)
+    assert "would change the relative intensities over q = 0.05–3.2 Å⁻¹ by up to a factor of 3.4." in text
+    assert "238" not in text
+
+
+@pytest.mark.parametrize("source, said", [
+    ("computed from the composition PbTe at 8.16 g/cm³", "0.12° computed from the composition PbTe at 8.16 g/cm³,"),
+    ("computed from the composition and crystal density of a CIF: PbTe_9008696.cif",
+     "0.12° computed from the composition and density of the crystal "
+     "(a film with pores or ligands has a smaller one),"),
+    ("Yoneda critical angle", "0.12° from the Yoneda band,"),
+    ("entered in Mask & Corrections", "0.12°, for the refracted"),
+])
+def test_the_source_of_the_critical_angle_is_said_without_a_file_name(source, said):
+    record = copy.deepcopy(GIWAXS)
+    record["corrections"]["critical_angle_source"] = source
+    text = methods_text(record)
+    assert "q_z was calculated inside the film, with a critical angle of " + said in text
+    assert ".cif" not in text and "9008696" not in text
+
+
 def test_the_small_words_follow_the_record():
     record = copy.deepcopy(GIWAXS)
     record["detector_name"], record["module_gaps_left_out"] = "Eiger2 4M", {"detector": "Eiger2 4M", "pixels": 0}

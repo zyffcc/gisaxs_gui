@@ -529,6 +529,13 @@ q_y and q_∥ do not change; |q| of (2.10) and χ of (2.13) use the q_z of (2.18
 - The model is one homogeneous film with the transmitted waves only, without the reflected-wave terms of the DWBA, a
   substrate or a depth profile. α_c is taken as given (for example from the film's density, or from the Yoneda band,
   section 2.3). A wrong α_c moves q_z most near α_f ≈ α_c.
+- **From composition…** beside the field computes α_c = √(2δ) from a formula and density or from a phase in Phases
+  (9.17); a phase gives the density of its crystal, the α_c of a dense film (a film with pores or ligands has a
+  smaller one). The record keeps where α_c came from (`corrections.critical_angle_source`), and the Methods paragraph
+  names it (a composition, the crystal, the Yoneda band, tabulated constants; never a file name). The field starts at
+  0.15°, a value of no film: ticked with that value neither typed nor computed, the source reads *the field's default,
+  not entered*, a warning says so, Run Automatic Analysis lists it under *Needs attention* and Methods calls it the
+  program's starting value.
 - The value is a setting of the measurement, kept with the Analyze settings and not in the instrument profile. The
   record gives it as `geometry.critical_angle_deg` (0: kinematic), `geometry_convention` says what q_z is, the CSV headers of
   the command line name it, and the automatic report's *q* decision reads *q_z corrected for refraction in the film
@@ -2289,10 +2296,11 @@ q₁ = Σ h q_h / Σ h²                                                        
 so that a high order is predicted from the lower ones and cannot pull q₁. Then the order furthest beyond
 min(0.10 q₁, max(0.05 q₁, 3σ_h)) of h q₁ is dropped and q₁ fitted again, until every order lies within it; the
 tolerance is a share of the spacing, the same for every order. A series has at least three orders, at least 60 % of
-the orders from its lowest to its highest (1, 3, 5 is a series, 1, 5, 9 is none), no common factor (2, 4, 6 of q₁ are
-1, 2, 3 of 2q₁), q₁ below 0.5 Å⁻¹, and its first order, unless q₁ lies below the start of the data. Of several, the
-one with most orders is kept, then a strict one, then the one with fewer missing orders, then the larger q₁. The series is strict when
-every |q_h − h q₁| ≤ min(0.05 q₁, max(0.02 q₁, 3σ_h)), and is reported as
+the orders from its lowest to its highest (1, 3, 5 is a series, 1, 5, 9 is none), no two missing orders in a row (it
+ends before them: a peak near 5q₁ without 3q₁ and 4q₁ is not taken as the fifth order; single orders may be missing,
+as a layer's form factor can extinguish them), no common factor (2, 4, 6 of q₁ are 1, 2, 3 of 2q₁), q₁ below 0.5 Å⁻¹, and its first order, unless q₁ lies below the start of the
+data. Of several, the one with most orders is kept, then a strict one, then the one with fewer missing orders, then
+the larger q₁. The series is strict when every |q_h − h q₁| ≤ min(0.05 q₁, max(0.02 q₁, 3σ_h)), and is reported as
 
 ```text
 D = 2π/q₁ ± 2π σ(q₁)/q₁²,   σ(q₁) = max( √(Σ h² σ_h²) / Σ h² ,  s / √(Σ h²) ),
@@ -2309,9 +2317,23 @@ incident beam (out of plane, c > 0, no film critical angle given) or the beam ce
 deviations and the spacings 2π h/(q_h − c) are taken about that line. Peaks whose fit is poor (χ²_red > 10, 7.4) count
 for their position and are named. The errors of the wavelength and the distance are not in the ±. The coherence length
 of the stack follows from the widths of its orders (Fit Peaks in a Window, 7.14). Among peak positions drawn at random
-(uniform in 0.15–3 Å⁻¹, σ = 0.001 Å⁻¹), a strict series appears in 1.0 % of sets of six peaks and a reported range in
-0.3 % (3.8 % and 3.6 % of sets of ten); the rings of fcc, diamond and bcc lattices give none up to a = 15 Å, and above
+(uniform in 0.15–3 Å⁻¹, σ = 0.001 Å⁻¹), a strict series appears in 0.8 % of sets of six peaks and a reported range in
+0.3 % (3.1 % and 2.6 % of sets of ten); the rings of fcc, diamond and bcc lattices give none up to a = 15 Å, and above
 that the orders 1, 2, 3 of their lowest ring, which are orders of one spacing.
+
+Out of plane, refraction in the film moves the low orders most (2.6), so the spacing depends on the film's critical
+angle α_c. A series out of plane (at least one of its orders marked out of plane by the sector comparison, none in
+plane) is therefore also computed on the other q_z axis: in vacuum when α_c was given (the kinematic q_z of each peak
+by inverting (2.18), sin α_f = √((q_z/k − Re√(sin²α_i − sin²α_c))² + sin²α_c)), else inside a film of
+α_c,max = 0.25° × λ/Å, the largest critical angle of common films (2.6), where a peak below the exit angle α_c,max is
+left out. When D ± 2σ (or the ranges) of the two do not overlap, both are reported (or that the other axis gives no
+series), and D is marked to check unless α_c was given, not computed from the density of a crystal and not left at
+the field's starting value: a film with pores or ligands has a smaller α_c, and its D lies between the two. Without α_c, a series found only inside the film of α_c,max is reported, marked to
+check, when it is strict with at least four orders: among random peaks (as above, α_i = 0.1–0.2°) this adds one to
+0.02 % of sets of six and 0.18 % of sets of ten. The peaks left out within 0.10 q₁ of an order, up to one order beyond
+the highest, and the peaks that are orders only on the other axis are named with their distance from h q₁. A phase
+scale (7.10) is named beside D: an error of the geometry moves D by the same share. The Methods of report.md describe
+the series and the other axis.
 
 Implementation: `src/gimap/features/assistant/domain/peaks.py`, `src/gimap/shared/layer_orders.py`,
 `src/gimap/features/assistant/application/pipeline_layers.py`
@@ -2794,7 +2816,9 @@ known only by its reflection positions is also marked tentative.
 
 **Fit Peaks in a Window** (7.14) applies (7.42) to each fitted peak whose area is at least 3 × its error, with
 σ(c_k) and the FWHM as observed: √(w_k² + w_b²) when the peak is fitted convolved with the footprint (w_b the
-Gaussian FWHM the footprint and the instrument add at c_k), so that removing them does not narrow δ. The match uses |q| only; on a χ sector a
+Gaussian FWHM the footprint and the instrument add at c_k), so that removing them does not narrow δ. A peak wider
+than 0.15 of its q, or whose width ended at its limit (half the window), is not assigned: its δ would hold
+reflections far from it, and the note says so. The match uses |q| only; on a χ sector a
 reflection of another direction at the same |q| can match. A cut along qy gets no assignment. A reflection other than
 the assigned one with |c_k − q_hkl| ≤ FWHM/2 lies under the peak: a single peak may then hold both, and the size (7.8)
 from its width is too small by an unknown amount; the peak's note and the saved table say so. After a fit the labels on
@@ -3160,7 +3184,10 @@ Xc is *not determined*, and the reason given, when the halo's area correlates wi
 the peaks' or with one peak's by |ρ| > 0.95; when w_h ends within 0.5 % of its range of a limit; or when more than
 20 % of a Gaussian halo lies outside the window. Two neighbouring peaks are *not resolved* when their centres are
 closer than half their mean FWHM or their areas anti-correlate by ρ < −0.95: their sum holds, their single areas do
-not, and they get no size. A peak whose area is below 3 × its error is *not significant*. When every peak of the
+not, and they get no size. A peak whose area is below 3 × its error is *not significant*; it, and a peak whose width
+ended at its limit, gets no size and no verdict of a broad halo, since the fit does not determine its width. A gap of
+the curve (a step of more than 1.5 bins between the points left, from bins without pixels) within 1.5 FWHM of a
+peak's centre is noted: its width and area rest on fewer points. When every peak of the
 window is not significant, Xc is near 0 and is also given as an upper bound, Xc < max(0, Xc) + 1.96 σ(Xc) (95 %).
 
 Xc is the share of the intensity in the window that lies in the peaks. It is apparent: one-dimensional (a cut of the
@@ -3867,7 +3894,9 @@ row gives
 with r_e = 2.818 × 10⁻⁵ Å and σ_α the half row combined with the error of α_i. An α_i measured from the band itself
 assumed an α_c and cannot give it back, and a typed α_i is not checked on the frame: the row then gives the exit angle
 and asks for the measurement. A brightest row at or below the sample horizon (α_Y ≤ 0) cannot be a Yoneda band where α_i and
-the beam centre place the horizon: one of them is likely off, and the row says so and asks to check them. Absorption moves the maximum of the band slightly below α_c and the angular resolution
+the beam centre place the horizon: one of them is likely off, and the row says so and asks to check them. A brightest
+row within one row of an end of the search window (α_f = 1.5° or the top of the frame) is no band either: the intensity
+still rises there, and the row says that none lies inside and gives no α_c or ρ_e. Absorption moves the maximum of the band slightly below α_c and the angular resolution
 slightly above, so α_c is called apparent. Example (invented): α_Y = 0.180° at λ = 1 Å gives ρ_e = 1.10 e⁻/Å³.
 With a second band (section 6.7) the row gives its exit angle too, and with α_i measured on the frame its α_c and ρ_e
 by (8.9), with the same σ_α: a film and its substrate.
@@ -6311,7 +6340,8 @@ asks for a choice. Implementation: `axis_column` in `src/gimap/features/analyze/
 αc = √(2δ)                                                                                 (11.69)
 ```
 
-Below αc the wave is evanescent and Λ is a few nanometres; well above it Λ approaches sin αi / (2kβ), the absorption length along the path. δ and β come from a CIF of the film at the wavelength of the frame on screen (as for the film correction, chapter 5), follow from its formula and density (eq. 9.42, section 9.17), are typed, or follow from a typed αc with β = δ/100 assumed. With the assumed β, Λ below αc is right (it hardly depends on β there); above αc it scales as 1/β, and a film of heavy elements absorbs more than β = δ/100 says (β/δ = 0.06 for MAPbI₃ at 12 keV), so Λ there is several times too large. Λ describes the incident side only.
+Below αc the wave is evanescent and Λ is a few nanometres; well above it Λ approaches sin αi / (2kβ), the absorption length along the path. δ and β come from a CIF of the film at the wavelength of the frame on screen (as for the film correction, chapter 5), follow from its formula and density (eq. 9.42, section 9.17), are typed, or follow from a typed αc with β = δ/100 assumed; a CIF with an element whose f₂ GIMaP does not hold gives β = δ/100
+as well, and the dialog says so. With the assumed β, Λ below αc is right (it hardly depends on β there); above αc it scales as 1/β, and a film of heavy elements absorbs more than β = δ/100 says (β/δ = 0.06 for MAPbI₃ at 12 keV), so Λ there is several times too large. Λ describes the incident side only.
 
 **Ratio of two peak areas.** The area of a peak (eq. 11.13) at incidence αi is proportional to the beam, the footprint, |t(αi)|² and the scatterers weighted by the depth profile of the incident wave. For two peaks of the same frame, in window A and window B, the first three cancel in
 
@@ -8045,8 +8075,10 @@ named by these ranges and not by their names; the q box; for GISAXS the q range 
 - An item the record does not hold gives no sentence; nothing is estimated or assumed in its place. A record with an
   incidence preview says that α_i was not known and q_z is not to be used.
 - For GIWAXS the solid-angle and polarisation corrections left off are said, with their spread over the curves'
-  q range when the record has it (5.1a). Without α_c and with 0 < α_i < 2 α_c,max (2.6) the paragraph says that q_z is
-  the one in vacuum.
+  q range when the record has it (5.1a): as a percentage below 100 %, from 100 % on as a factor 1 + s, as on the
+  screen. Without α_c and with 0 < α_i < 2 α_c,max (2.6) the paragraph says that q_z is the one in vacuum. With α_c it
+  says where α_c came from when the record knows (2.6): a composition and density, the crystal's composition and
+  density, the Yoneda band, tabulated constants, or the program's starting value.
 - File names, folders and instrument-profile names are never written; they remain in the record and in the `#` lines
   (14.3). The calibrant, the beamline and the sample are not in the record and are not said.
 - Numbers have fixed digits: λ to 6 significant digits, E to 0.01 keV, the distance to 0.1 mm, angles and q to 3–4

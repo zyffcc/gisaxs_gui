@@ -175,6 +175,8 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
             "rotations_deg": [math.degrees(geometry.rot1_rad), math.degrees(geometry.rot2_rad),
                               math.degrees(geometry.rot3_rad)],
             "critical_angle_deg": geometry.critical_angle_deg or None,  # None: none given, q is kinematic
+            "critical_angle_source": (state.corrections.critical_angle_source or None)
+            if geometry.critical_angle_deg else None,  # where αc came from (a CIF's crystal: a dense film's)
         }
         corrections = state.corrections
         info["corrections"] = {
@@ -303,6 +305,7 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
         on = bool(degrees)
         if on:
             self._set(page.critical_angle_spin, float(degrees))
+            page._critical_angle_untouched = False
         page.refraction_check.blockSignals(True)
         page.refraction_check.setChecked(on)
         page.refraction_check.blockSignals(False)

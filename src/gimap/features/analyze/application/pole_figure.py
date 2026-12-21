@@ -16,8 +16,8 @@ from typing import Optional
 
 import numpy as np
 
-from ....shared.orientation_notes import (NO_EXCESS, NO_RING, NO_RING_GIVEN, RING_STANDS, crystallinity_text,
-                                          measured_f_text, orientation_notes)
+from ....shared.orientation_notes import (NO_EXCESS, NO_RING, NO_RING_BELOW, NO_RING_GIVEN, RING_STANDS,
+                                          crystallinity_text, measured_f_text, orientation_notes)
 from ..domain.crystal import GAUSSIAN, MAIER_SAUPE, MODELS, PoleFit, fit_pole_figure, fold_profile
 from ..domain.crystal.pole_figure import CHI_MAX, crystallinity, over_band
 from ..domain.crystal.pole_systematics import orientation_systematics
@@ -82,7 +82,8 @@ class PoleFigure:
             return NO_EXCESS.format(sector=f"{SECTOR_DEG:g}") if excess and not _finite(
                 excess.get("sigmas")) > RING_STANDS else None
         note = ring_stands(crystallinity.get("measured"), crystallinity.get("measured_err"), self.ring_excess)
-        return NO_RING_GIVEN if note == NO_RING and self.background_source == BACKGROUND_GIVEN else note
+        given = note in (NO_RING, NO_RING_BELOW) and self.background_source == BACKGROUND_GIVEN
+        return NO_RING_GIVEN if given else note
 
     @property
     def q_center(self) -> float:
@@ -157,7 +158,8 @@ def ring_stands(rdoc, rdoc_err, excess: Optional[dict]) -> Optional[str]:
     rdoc, rdoc_err = _finite(rdoc), _finite(rdoc_err)
     if not (math.isfinite(rdoc) and math.isfinite(rdoc_err) and rdoc_err >= 0.0 and rdoc > RING_STANDS * rdoc_err
             and rdoc > 0.0):
-        return NO_RING
+        below = math.isfinite(rdoc) and math.isfinite(rdoc_err) and rdoc_err > 0.0 and rdoc < -RING_STANDS * rdoc_err
+        return NO_RING_BELOW if below else NO_RING
     if excess and not _finite(excess.get("sigmas")) > RING_STANDS:
         return NO_EXCESS.format(sector=f"{SECTOR_DEG:g}")
     return None

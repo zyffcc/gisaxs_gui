@@ -275,6 +275,11 @@ PEAK_WINDOW_ZH = {
     "Xc not determined in {n} frame(s): the note column says why": "{n} 帧的 Xc 未确定：原因见“说明”列",
     # the notes of a peak and the reasons
     "no size: the peak is not resolved from its neighbour": "无尺寸：这个峰与相邻峰没有分开",
+    "no size: the peak is not significant, so its width is not determined": "无尺寸：这个峰不显著，宽度无法确定",
+    "not indexed: the peak is too wide (FWHM above 15 % of its q, or at its limit) to name one reflection":
+        "未指标化：这个峰太宽（FWHM 超过其 q 的 15 %，或停在上限），无法对应到一个反射",
+    "no size: the width ended at its limit (half the window), so it is not determined":
+        "无尺寸：宽度停在上限（窗口的一半），无法确定",
     "a lower bound: the instrument's width is not given": "下限：没有给出仪器展宽",
     "a lower bound: the peak spans few points": "下限：峰只覆盖很少几个点",
     "no peaks to fit: add at least one": "没有可拟合的峰：请至少添加一个",
@@ -290,6 +295,8 @@ PEAK_WINDOW_ZH = {
     "not significant (area < 3 × its error)": "不显著（面积小于其误差的 3 倍）",
     "as wide as half the window": "宽达窗口的一半",
     "at the edge of its range": "位于允许范围的边缘",
+    "a gap of the curve (bins without pixels) lies under the peak: its width and area rest on fewer points":
+        "峰下有曲线的缺口（没有像素的格点）：它的宽度和面积依据的点更少",
     "the halo's width ended at its lower limit": "非晶峰的宽度停在了下限",
     "the halo's width ended at its upper limit: widen the window": "非晶峰的宽度停在了上限：请加宽窗口",
     "{share} of the halo lies outside the window: widen it": "非晶峰有 {share} 落在窗口外：请加宽窗口",

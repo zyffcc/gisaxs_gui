@@ -167,6 +167,21 @@ class _Following:
 # -- the watch itself --------------------------------------------------------------------------------------------------
 
 
+
+def _grow_closed(page, path: Path, frames: int) -> None:
+    """``_grow`` once the page's reader has let go of the file: in one process HDF5 refuses to open for writing a
+    file that a reader thread still holds (a writer in its own process, as at a beamline, is not held up)."""
+    from tests.test_analyze_nexus_sources import _grow
+
+    for _ in range(100):
+        try:
+            _grow(path, frames)
+            return
+        except OSError:
+            _done(page)
+            time.sleep(0.02)
+    _grow(path, frames)
+
 def test_the_watch_says_which_sources_changed_again_and_what_they_were_at_the_look_before(tmp_path: Path) -> None:
     """``moving``: a source seen changed at two looks in a row, with its state at the look before."""
     sizes = {"a.cbf": 10}
@@ -639,7 +654,7 @@ def test_what_the_watch_waits_for_is_said_once_also_while_another_source_grows(t
             for look in range(count):
                 if look % 2 == 0:
                     frames[0] += 1
-                    _grow(growing, frames[0])
+                    _grow_closed(page, growing, frames[0])
                 page.poll_watch()
                 _done(page)
 
@@ -682,7 +697,7 @@ def test_with_a_sum_the_frames_on_screen_end_at_the_newest_complete_one(tmp_path
         _done(page)
         shown = []  # (the frames summed on screen, the newest frame handed out) after every look that brought frames
         for frames in range(6, 18, 2):
-            _grow(path, frames)
+            _grow_closed(page, path, frames)
             page.poll_watch()
             _done(page)
             if page.view_model.watch_grown:
@@ -777,15 +792,15 @@ def test_modules_written_one_after_the_other_are_no_warning_while_the_set_grows(
         page._watch_timer.stop()
         _done(page)
         said = _statuses(page)
-        _grow(paths[0], 5)
+        _grow_closed(page, paths[0], 5)
         page.poll_watch()  # seen changed for the first time
         _done(page)
-        _grow(paths[1], 6)
-        _grow(paths[0], 7)
+        _grow_closed(page, paths[1], 6)
+        _grow_closed(page, paths[0], 7)
         page.poll_watch()  # changed again: it grows (7 and 6 frames; both held 4 at the look before: nothing new)
         _done(page)
-        _grow(paths[1], 8)
-        _grow(paths[0], 9)
+        _grow_closed(page, paths[1], 8)
+        _grow_closed(page, paths[0], 9)
         page.poll_watch()  # and again: 9 and 8 frames now, and the 6 that both held at the look before are handed out
         _done(page)
         layout = page.view_model.describe(paths[0])

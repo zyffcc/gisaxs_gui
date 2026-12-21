@@ -20,6 +20,7 @@ from src.gimap.features.analyze.application.indexing import IndexingSettings, Ph
 from src.gimap.features.analyze.application.window_reflections import (
     BY_Q_ONLY,
     LABEL_GAP,
+    WIDE_NOT_INDEXED,
     MAX_LABELS,
     assign_window,
     assigned_reflections,
@@ -28,7 +29,7 @@ from src.gimap.features.analyze.application.window_reflections import (
     reflection_lines,
     under_peak,
 )
-from src.gimap.features.analyze.domain.peak_window import NOT_SIGNIFICANT
+from src.gimap.features.analyze.domain.peak_window import AS_WIDE, NOT_SIGNIFICANT
 from tests.test_peak_window_dialog import _app, _fit, _ring_window, page  # noqa: F401  (the fixture)
 
 Q100, Q110 = 2 * math.pi / 6.0, 2 * math.pi * math.sqrt(2) / 6.0
@@ -73,6 +74,17 @@ def test_each_peak_gets_the_nearest_reflection_within_delta():
     assert "peak 3: not significant, not assigned" in lines
     no_error = assign_window([_row(1, Q100 + 0.004, q_err=None)], [_overlay()])["peaks"][0]
     assert no_error["assigned"] and no_error["tolerance"] == pytest.approx(0.005)  # δ = FWHM/2 without σ(q)
+
+
+def test_a_peak_too_wide_to_name_one_reflection_is_not_indexed():
+    """A weak order fitted 0.3 Å⁻¹ wide would reach a ring 10 % away within FWHM/2; at its width limit likewise."""
+    rows = [_row(1, Q100 * 1.1, fwhm=0.3), _row(2, Q110, fwhm=0.01, note=AS_WIDE), _row(3, Q110, fwhm=0.2)]
+    found = assign_window(rows, [_overlay()])["peaks"]
+    assert [record["not_indexed"] for record in found[:2]] == [WIDE_NOT_INDEXED] * 2
+    assert not found[0]["assigned"] and reflection_cell(found[0]) == "—" and under_peak(found[0]) == 0
+    assert found[2]["assigned"] and found[2]["hkl"] == "110"  # (0.2 < 15 % of 1.48 Å⁻¹)
+    assert reflection_comments(assign_window(rows, [_overlay()]))[1] == "peak 1: " + WIDE_NOT_INDEXED
+    assert assigned_reflections(assign_window(rows, [_overlay()])) == (("A", "110"),)
 
 
 def test_several_reflections_within_delta_tentative_phases_and_sectors():

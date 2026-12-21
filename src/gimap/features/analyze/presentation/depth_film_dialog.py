@@ -21,7 +21,27 @@ CHOOSE = "Choose one of the four ways to give the film."
 NEEDS_DENSITY = "Enter the density in g/cm³."
 RESULT = "δ = {delta} × 10⁻⁶, β = {beta} × 10⁻⁶, αc = {alpha_c}°"
 ASSUMED = " (β assumed δ / 100: Λ above αc is approximate; give the composition or a CIF for β)"
+ASSUMED_ELEMENTS = (" (GIMaP holds no absorption factor f₂ of an element of this composition, so β is taken as δ / "
+                    "100: it matters only for the depth Λ above αc, not for αc)")
 CIF_FILTER = "CIF files (*.cif);;All files (*)"
+
+
+def assumed_text(film: DepthFilm) -> str:
+    """What a film with β assumed says beside δ and β: an element without f₂ for a composition, else how to give β."""
+    if not film.beta_assumed:
+        return ""
+    return tr(ASSUMED_ELEMENTS if film.source in ("cif", "composition") else ASSUMED)
+
+
+def fit_height(dialog: QDialog) -> None:
+    """Grow ``dialog`` to the height its wrapped text needs at its width (a longer result is not cut off)."""
+    layout = dialog.layout()
+    if layout is None:
+        return
+    width = dialog.width()
+    needed = layout.totalHeightForWidth(width) if layout.hasHeightForWidth() else layout.totalSizeHint().height()
+    if needed > dialog.height():
+        dialog.resize(width, needed)
 
 
 class DepthFilmDialog(QDialog, DepthFilmView):
@@ -122,9 +142,10 @@ class DepthFilmDialog(QDialog, DepthFilmView):
             text = tr("Enter numbers.") if "could not convert" in str(exc) else message_text(exc)
         if self.film is not None:
             text = RESULT.format(delta=f"{self.film.delta * 1e6:.4g}", beta=f"{self.film.beta * 1e6:.4g}",
-                       alpha_c=f"{self.film.critical_angle_deg:.4g}") + (tr(ASSUMED) if self.film.beta_assumed else "")
+                       alpha_c=f"{self.film.critical_angle_deg:.4g}") + assumed_text(self.film)
         self.feedback.setText(text)
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(self.film is not None)
+        fit_height(self)
 
 
-__all__ = ["DepthFilmDialog"]
+__all__ = ["ASSUMED_ELEMENTS", "DepthFilmDialog", "assumed_text", "fit_height"]

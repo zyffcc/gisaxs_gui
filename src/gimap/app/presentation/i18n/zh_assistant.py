@@ -397,6 +397,57 @@ ASSISTANT_ZH = {
         "样品–探测器距离或波长有误时，所有 d 都按几乎同一个比例变化，晶格按这个比例变大或变小也是这样。“需要注意”写明是哪些峰、"
         "偶然吻合的可能性多大；在把它当作应变之前先检查几何（几何… ▸ 由已知峰求距离）。",
     "Layer period": "层周期",
+    # The sentences of a layer period in Decisions (pipeline_layers).
+    "D = {period} nm from orders {orders} at q = {q} Å⁻¹{where}.": "D = {period} nm，来自第 {orders} 级，q = {q} Å⁻¹{where}。",
+    "D between {low} and {high} nm from orders {orders} at q = {q} Å⁻¹{where}: they lie up to {deviation} % of q₁ from "
+    "h q₁, further than their errors allow, so they are not one strict spacing.":
+        "D 在 {low} 到 {high} nm 之间，来自第 {orders} 级，q = {q} Å⁻¹{where}：它们离 h q₁ 最多 q₁ 的 {deviation} %，"
+        "超出误差所允许的范围，所以不是严格的同一间距。",
+    " (out of plane: layers parallel to the substrate)": "（面外：层平行于基底）",
+    " (in plane: layers perpendicular to the substrate)": "（面内：层垂直于基底）",
+    "The fit of the peak at q = {q} Å⁻¹ is poor; its position is used.": "q = {q} Å⁻¹ 处的峰拟合较差；只用它的位置。",
+    "The fits of the peaks at q = {q} Å⁻¹ are poor; their positions are used.":
+        "q = {q} Å⁻¹ 处的峰拟合较差；只用它们的位置。",
+    "The peak at q = {q} Å⁻¹ lies {off} % of q₁ from order {order} and is left out.":
+        "q = {q} Å⁻¹ 处的峰离第 {order} 级 q₁ 的 {off} %，没有使用。",
+    "Every order is shifted by {offset} Å⁻¹ ({why}), so D is from the slope of q_h against h.":
+        "每一级都偏移了 {offset} Å⁻¹（{why}），所以 D 由 q_h 对 h 的斜率得出。",
+    "the refraction of the incident beam, not removed here, or the beam centre": "入射光的折射（这里未去除）或光束中心",
+    "the beam centre or the geometry": "光束中心或几何",
+    "With q_z in vacuum (no refraction) these peaks give {other_axis}.": "按真空中的 q_z（不计折射），这些峰给出 {other_axis}。",
+    "The αc of {critical}° is that of the crystal, from the density in its CIF: a film with pores or ligands has a "
+    "smaller αc, and its D lies between the two.":
+        "{critical}° 的 αc 是晶体的，来自其 CIF 中的密度：有孔隙或配体的薄膜 αc 更小，它的 D 在两者之间。",
+    "Refraction is not removed: with q_z inside a film of αc = {critical}° (the largest of common films at this "
+    "wavelength) these peaks give {other_axis}, and a film with a smaller αc lies between the two.":
+        "折射未去除：按 αc = {critical}° 的薄膜内的 q_z（这个波长下常见薄膜中最大的），这些峰给出 {other_axis}；"
+        "αc 更小的薄膜在两者之间。",
+    "Give the film's critical angle (Mask & corrections ▸ Corrections ▸ Refraction in the film, αc) before reporting "
+    "D.": "报告 D 之前请给出薄膜的临界角（掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc）。",
+    "D = {period} nm (orders {orders})": "D = {period} nm（第 {orders} 级）",
+    "D between {low} and {high} nm (orders {orders})": "D 在 {low} 到 {high} nm 之间（第 {orders} 级）",
+    "no series of one spacing": "没有同一间距的序列",
+    "orders q_h = h q₁ of one spacing among the reliable peaks (q₁ below 0.5 Å⁻¹), out-of-plane and in-plane peaks "
+    "apart; D = 2π/q₁ with q₁ fitted through the origin; reported with ± when every order lies within 2 % of q₁ (or "
+    "3σ) of h q₁, else as the range of 2π h/q_h when four or more orders lie within 5 %; out of plane also on the "
+    "other q_z axis (in vacuum, or in a film of the largest common αc) when the two differ. D is the repeat distance "
+    "of the stack (a layer and its spacer), not the thickness of one layer; the errors of the wavelength and the "
+    "distance are not in the ±":
+        "可靠峰中同一间距的各级 q_h = h q₁（q₁ 低于 0.5 Å⁻¹），面外峰和面内峰分开；D = 2π/q₁，q₁ 按过原点拟合；"
+        "每一级离 h q₁ 都不超过 q₁ 的 2 %（或 3σ）时给出 ±，否则在四级或更多级都在 5 % 以内时给出 2π h/q_h 的范围；"
+        "面外的序列在两种 q_z 轴给出的值不同时也给出另一种（真空中，或常见薄膜中最大 αc 的薄膜内）。D 是堆叠的重复距离"
+        "（一层加上它的间隔层），不是单层的厚度；± 不含波长和距离的误差",
+    "A phase scale ({phase}: every d {change} % {direction}) is a changed lattice or an error of the geometry; an error "
+    "of the geometry moves D by the same share.":
+        "物相比例（{phase}：每个 d {direction} {change} %）来自晶格的变化或几何的误差；几何的误差使 D 以同样的比例变化。",
+    " · {other} without refraction": " · 不计折射时为 {other}",
+    " · {other} with αc {critical}°": " · αc 为 {critical}° 时为 {other}",
+    " · see the phase scale under To check": " · 见“待查看”中的物相比例",
+    " · q_z in a film of αc {critical}° (αc not given)": " · 按 αc {critical}° 的薄膜内的 q_z（未给出 αc）",
+    "This D is with q_z inside a film of αc = {critical}° (the largest of common films at this wavelength): in vacuum "
+    "q_z these peaks are no series of one spacing, as refraction moves the low orders most.":
+        "这个 D 是按 αc = {critical}° 的薄膜内的 q_z 得到的（这个波长下常见薄膜中最大的）：按真空中的 q_z，"
+        "这些峰不是同一间距的序列，因为折射使低级次移动最多。",
     "{period} nm · orders {orders}{where}": "{period} nm · 第 {orders} 级{where}",
     "{low}–{high} nm · orders {orders}{where} · not one strict spacing (up to {deviation} % off)":
         "{low}–{high} nm · 第 {orders} 级{where} · 不是严格的同一间距（最多偏离 {deviation} %）",
@@ -405,11 +456,26 @@ ASSISTANT_ZH = {
     " · from the slope (every order shifted by {offset} Å⁻¹)": " · 由斜率得出（每一级都偏移了 {offset} Å⁻¹）",
     "The repeat distance of a layer stack (a layer and its spacer, not one layer), D = 2π/q₁ from peaks at q₁, 2q₁, "
     "3q₁ …; Decisions ▸ layer period names the peaks. The errors of the wavelength and the distance are not in the ±. "
-    "Fit Peaks in a Window on these orders gives the coherence length from their widths. A crystal with a large cell "
-    "has such orders too: with its CIF in Phases its peaks are indexed instead.":
+    "Out of plane, refraction moves the low orders most: D depends on the film's critical angle αc, and the row gives "
+    "D on the other q_z axis too when the two differ. Fit Peaks in a Window on these orders gives the coherence length "
+    "from their widths. A crystal with a large cell has such orders too: with its CIF in Phases its peaks are indexed "
+    "instead.":
         "层状堆叠的重复距离（一层加上它的间隔层，不是单层的厚度），D = 2π/q₁，来自位于 q₁、2q₁、3q₁ … 的峰；"
-        "Decisions（决策）▸ layer period 列出所用的峰。± 不含波长和距离的误差。对这些级次使用“窗口内拟合峰”"
+        "Decisions（决策）▸ layer period 列出所用的峰。± 不含波长和距离的误差。面外方向，折射使低级次移动最多："
+        "D 取决于薄膜的临界角 αc，两种 q_z 轴给出的 D 不同时，这一行也给出另一种轴上的 D。对这些级次使用“窗口内拟合峰”"
         "可由峰宽得到相干长度。晶胞很大的晶体也有这样的级次：在“物相”中给出它的 CIF，这些峰就会被指标化。",
+    "Refraction is not removed: with q_z inside a film of αc = {critical}° (the largest of common films at this "
+    "wavelength) these peaks are no series of one spacing, so D holds for a film of small αc only.":
+        "折射未去除：按 αc = {critical}° 的薄膜内的 q_z（这个波长下常见薄膜中最大的），这些峰不构成同一间距的序列，"
+        "所以 D 只对 αc 小的薄膜成立。",
+    "The αc of {critical}° is that of the crystal, from the density in its CIF: a film with pores or ligands has a "
+    "smaller αc.":
+        "{critical}° 的 αc 是晶体的，来自其 CIF 中的密度：有孔隙或配体的薄膜 αc 更小。",
+    "The αc of {critical}° is the field's starting value, not entered for this film.":
+        "{critical}° 的 αc 是输入框的初始值，不是为这个薄膜输入的。",
+    " · no series without refraction": " · 不计折射时不构成序列",
+    " · no series with αc {critical}°": " · αc 为 {critical}° 时不构成序列",
+    " · αc is the field's starting value": " · αc 是输入框的初始值",
 }
 
 __all__ = ["ASSISTANT_ZH"]

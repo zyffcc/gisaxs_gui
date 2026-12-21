@@ -352,7 +352,7 @@ def _ring_row(ring: dict) -> Row:
         crystallinity = pole.get("relative_crystallinity") or {}
         above = background_above(crystallinity)  # (a point to check, with what to do: not the answer "no ring")
         parts.append(tr(BACKGROUND_ABOVE_ROW if above else NO_RING_ROW))
-        if crystallinity.get("measured") is not None:
+        if crystallinity.get("measured") is not None and not above:  # (far below zero: no rDoC, the tooltip says)
             parts.append("rDoC = " + format_number(crystallinity["measured"], crystallinity.get("measured_err")))
         summary, detail = ring_summary(ring)
         return Row(trf("Ring {q} Å⁻¹", q=f"{float(ring['q']):.3f}"), " · ".join(parts), CHECK if above else NONE,
@@ -463,10 +463,21 @@ LAYER_RANGE_VALUE = "{low}–{high} nm · orders {orders}{where} · not one stri
 LAYER_OUT = " · out of plane"
 LAYER_IN = " · in plane"
 LAYER_SLOPE = " · from the slope (every order shifted by {offset} Å⁻¹)"
+LAYER_VACUUM = " · {other} without refraction"
+LAYER_FILM = " · {other} with αc {critical}°"
+LAYER_OTHER = "{period} nm"
+LAYER_OTHER_RANGE = "{low}–{high} nm"
+LAYER_SCALE = " · see the phase scale under To check"
+LAYER_AXIS = " · q_z in a film of αc {critical}° (αc not given)"
+LAYER_NONE_VACUUM = " · no series without refraction"
+LAYER_NONE_FILM = " · no series with αc {critical}°"
+LAYER_DEFAULT = " · αc is the field's starting value"
 LAYER_WHY = ("The repeat distance of a layer stack (a layer and its spacer, not one layer), D = 2π/q₁ from peaks at "
              "q₁, 2q₁, 3q₁ …; Decisions ▸ layer period names the peaks. The errors of the wavelength and the distance "
-             "are not in the ±. Fit Peaks in a Window on these orders gives the coherence length from their widths. "
-             "A crystal with a large cell has such orders too: with its CIF in Phases its peaks are indexed instead.")
+             "are not in the ±. Out of plane, refraction moves the low orders most: D depends on the film's critical "
+             "angle αc, and the row gives D on the other q_z axis too when the two differ. Fit Peaks in a Window on "
+             "these orders gives the coherence length from their widths. A crystal with a large cell has such orders "
+             "too: with its CIF in Phases its peaks are indexed instead.")
 
 
 def _layer_row(layer: dict) -> Row:
@@ -484,7 +495,27 @@ def _layer_row(layer: dict) -> Row:
                    deviation=f"{100.0 * float(layer.get('largest_deviation_of_q1') or 0.0):.2g}", **values)
     if str(layer.get("period_from") or "").startswith("slope"):
         text += trf(LAYER_SLOPE, offset=format_number(layer.get("offset_A^-1"), layer.get("offset_err_A^-1")))
-    return Row(tr("Layer period"), text, OK if layer.get("strict") else CHECK, tr(LAYER_WHY))
+    if layer.get("q_axis_critical_angle_deg"):
+        text += trf(LAYER_AXIS, critical=f"{float(layer['q_axis_critical_angle_deg']):.3g}")
+    other = layer.get("other_q_axis")
+    if other and other.get("orders"):
+        if other.get("strict"):
+            value = LAYER_OTHER.format(period=format_number(other["period_nm"], other.get("period_err_nm")))
+        else:
+            low, high = other.get("period_range_nm") or (float("nan"), float("nan"))
+            value = LAYER_OTHER_RANGE.format(low=f"{low:.3g}", high=f"{high:.3g}")
+        critical = float(other.get("critical_angle_deg") or 0.0)
+        text += (trf(LAYER_FILM, other=value, critical=f"{critical:.3g}") if critical > 0
+                 else trf(LAYER_VACUUM, other=value))
+    elif other:
+        critical = float(other.get("critical_angle_deg") or 0.0)
+        text += trf(LAYER_NONE_FILM, critical=f"{critical:.3g}") if critical > 0 else tr(LAYER_NONE_VACUUM)
+    if layer.get("default_critical"):
+        text += tr(LAYER_DEFAULT)
+    if layer.get("scale_note"):
+        text += tr(LAYER_SCALE)
+    good = layer.get("strict") and not layer.get("check")
+    return Row(tr("Layer period"), text, OK if good else CHECK, tr(LAYER_WHY))
 
 
 class GlanceCard(QFrame):

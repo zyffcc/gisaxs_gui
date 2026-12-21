@@ -26,6 +26,7 @@ from .giwaxs_checks import peak_notes
 from .giwaxs_summary import result_lines
 from .peak_status import EMPTY, comparison_problem, no_detection, search_problem
 from .pipeline_geometry import ROTATION_WHY, SEARCHED
+from .pipeline_layers import layer_methods_text
 from .pipeline_roll import incidence_lines
 from .pipeline_crystal import compact_crystal
 from .report_numbers import peak_shift, peak_value
@@ -321,7 +322,9 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
     methods = methods_text(report.get("analysis_record") or {}) if report.get("ok") else ""
     if methods:  # a paragraph for a paper's Methods, from the frame's record (``shared/methods_text``)
         orientation = orientation_methods_text(report.get("crystal_orientation") or [])
-        lines += [section("Methods", language), "", methods, "", *([orientation, ""] if orientation else [])]
+        layers = layer_methods_text(report.get("layer_periods") or [])
+        lines += [section("Methods", language), "", methods, "", *([orientation, ""] if orientation else []),
+                  *([layers, ""] if layers else [])]
     if frames.get("total") and frames["total"] > 1:
         lines += [
             section("Frames", language), "",

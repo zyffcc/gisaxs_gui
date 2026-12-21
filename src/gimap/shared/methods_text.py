@@ -13,11 +13,12 @@ automatic analysis's report write English.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from pathlib import PurePath
 from typing import Any, Callable, Mapping, Optional, Sequence
 
-from src.gimap.shared.refraction_notes import refraction_matters
+from src.gimap.shared.refraction_notes import CRITICAL_DEFAULT, refraction_matters
 from src.gimap.shared.version import REPOSITORY_URL, SOFTWARE
 
 HC_KEV_A = 12.398419843320026
@@ -118,10 +119,20 @@ LORENTZ = "the Lorentz factor"
 NOT_CORRECTED = "{items} corrections were not applied to the curves."
 NOT_CORRECTED_SPREAD = ("{items} corrections were not applied to the curves; they would change the relative intensities "
                         "over q = {low}–{high} Å⁻¹ by up to {percent} %.")
+NOT_CORRECTED_FACTOR = ("{items} corrections were not applied to the curves; they would change the relative "
+                        "intensities over q = {low}–{high} Å⁻¹ by up to a factor of {factor}.")
 SOLID_ANGLE_WORD, POLARISATION_WORD = "Solid-angle", "polarisation"
 SOLID_ANGLE_FIRST, POLARISATION_FIRST = "Solid-angle", "Polarisation"
 REFRACTED = ("q_z was calculated inside the film, with a critical angle of {critical}°, for the refracted incident and "
              "exit beams.")
+REFRACTED_FROM = ("q_z was calculated inside the film, with a critical angle of {critical}° {source}, for the "
+                  "refracted incident and exit beams.")
+CRITICAL_COMPOSITION = "computed from the composition {formula} at {density} g/cm³"
+CRITICAL_CRYSTAL = ("computed from the composition and density of the crystal (a film with pores or ligands has a "
+                    "smaller one)")
+CRITICAL_YONEDA = "from the Yoneda band"
+CRITICAL_OPTICS = "from tabulated optical constants of the material"
+CRITICAL_UNSET = "(the program's starting value, not one determined for this film)"
 VACUUM = "q_z was calculated in the vacuum approximation, without refraction in the film."
 GIWAXS_REDUCTION = ("The patterns were converted to q = (4π/λ) sin θ (2θ the scattering angle) and azimuthally averaged "
                     "above the sample horizon into {bins} bins between {low} and {high} Å⁻¹.")
@@ -369,9 +380,12 @@ def _intensity(record: Mapping[str, Any]) -> list:
             change, span = _number(spread.get("change")), spread.get("q_range") or []
             limit = _number(spread.get("limit")) or SPREAD_SAID
             if change is not None and change >= limit and len(span) == 2:
-                sentences.append(Phrase(NOT_CORRECTED_SPREAD, {
-                    "items": Listing(names), "low": _g(float(span[0]), 3), "high": _g(float(span[1]), 3),
-                    "percent": f"{100.0 * change:.0f}"}))
+                values = {"items": Listing(names), "low": _g(float(span[0]), 3), "high": _g(float(span[1]), 3)}
+                if change < 1.0:  # (from 100 % on as a factor, as on the screen: ``numbers.change_text``)
+                    sentences.append(Phrase(NOT_CORRECTED_SPREAD, {**values, "percent": f"{100.0 * change:.0f}"}))
+                else:
+                    factor = f"{1.0 + change:.1f}" if change < 9.0 else f"{1.0 + change:.0f}"
+                    sentences.append(Phrase(NOT_CORRECTED_FACTOR, {**values, "factor": factor}))
             else:
                 sentences.append(Phrase(NOT_CORRECTED, {"items": Listing(names)}))
     return sentences
@@ -383,11 +397,31 @@ def _refraction(record: Mapping[str, Any]) -> list:
     geometry = record.get("geometry") or {}
     critical = _number(geometry.get("critical_angle_deg")) or 0.0
     if critical > 0:
+        source = _critical_source(str((record.get("corrections") or {}).get("critical_angle_source") or ""))
+        if source is not None:
+            return [Phrase(REFRACTED_FROM, {"critical": _g(critical, 3), "source": source})]
         return [Phrase(REFRACTED, {"critical": _g(critical, 3)})]
     preview = (record.get("geometry_resolution") or {}).get("incidence_preview")
     if not preview and refraction_matters(geometry.get("wavelength_angstrom"), geometry.get("incidence_deg")):
         return [Phrase(VACUUM)]
     return []
+
+
+def _critical_source(source: str) -> Optional[Phrase]:
+    """Where a critical angle came from, for Methods (``Corrections.critical_angle_source``); ``None`` for one entered
+    or given to the run. A CIF's file name is not said."""
+    composition = re.fullmatch(r"computed from the composition (.+) at ([0-9.eE+-]+) g/cm³", source)
+    if composition:
+        return Phrase(CRITICAL_COMPOSITION, {"formula": composition.group(1), "density": composition.group(2)})
+    if "crystal density of a CIF" in source:
+        return Phrase(CRITICAL_CRYSTAL)
+    if "Yoneda" in source:
+        return Phrase(CRITICAL_YONEDA)
+    if "optical constants" in source:
+        return Phrase(CRITICAL_OPTICS)
+    if source == CRITICAL_DEFAULT:
+        return Phrase(CRITICAL_UNSET)
+    return None
 
 
 def _regions(record: Mapping[str, Any]) -> dict:
@@ -537,7 +571,7 @@ def methods_text(record: Mapping[str, Any], translate: Callable[[str], str] = st
 
 TEMPLATES = tuple(dict.fromkeys(
     [value for name, value in globals().items() if name.isupper() and isinstance(value, str)
-     and name not in ("REPOSITORY_URL", "SOFTWARE")] + list(ERRORS.values())))
+     and name not in ("REPOSITORY_URL", "SOFTWARE", "CRITICAL_DEFAULT")] + list(ERRORS.values())))
 """Every template a paragraph can use (each needs its translation)."""
 
 __all__ = ["Listing", "Phrase", "TEMPLATES", "methods_sentences", "methods_text", "render", "value_range"]

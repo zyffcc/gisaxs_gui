@@ -76,6 +76,9 @@ UNRESOLVED_NOTE = "unresolved from peak {others}: only their sum is determined"
 NOT_SIGNIFICANT = f"not significant (area < {SIGNIFICANCE:g} × its error)"
 AS_WIDE = "as wide as half the window"
 AT_EDGE = "at the edge of its range"
+AT_GAP = "a gap of the curve (bins without pixels) lies under the peak: its width and area rest on fewer points"
+GAP_REACH = 1.5
+"""A gap of the curve within GAP_REACH × FWHM of a peak's centre lies under the peak (``AT_GAP``)."""
 AT_NARROWEST = "as narrow as the fit allows: the broadening hides the peak's own width"
 HALO_LOW = "the halo's width ended at its lower limit"
 HALO_HIGH = "the halo's width ended at its upper limit: widen the window"
@@ -485,6 +488,8 @@ def fit_window(
         denominator = math.sqrt(max(variance(a), 0.0) * max(variance(b), 0.0))
         return variance(a, b) / denominator if denominator > 0 else 0.0
 
+    # The gaps of the curve: steps of more than 1.5 bins between the points left (bins without pixels).
+    gaps = [(float(x[i]), float(x[i + 1])) for i in np.flatnonzero(np.diff(x) > 1.5 * step)] if step > 0 else []
     # The peaks, and which of them cannot be told apart.
     unresolved: dict[int, set] = {k: set() for k in range(n_peaks)}
     for k in range(n_peaks - 1):
@@ -508,6 +513,9 @@ def fit_window(
             notes.append(AT_NARROWEST)
         if not unresolved[k] and min(c - bounds[0][3 * k], bounds[1][3 * k] - c) <= AT_LIMIT * span:
             notes.append(AT_EDGE)
+        reach = GAP_REACH * math.hypot(w, added[k])
+        if any(right > c - reach and left < c + reach for left, right in gaps):
+            notes.append(AT_GAP)
         peaks.append(WindowPeak(
             center=c, center_err=float(errors[3 * k]), fwhm=w, fwhm_err=float(errors[3 * k + 1]), area=a,
             area_err=float(errors[3 * k + 2]), area_window=float(peak_window_area(popt, k)),

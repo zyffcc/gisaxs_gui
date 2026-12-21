@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from src.gimap.features.analyze.domain import locate_yoneda, valid_pixels
+from src.gimap.features.analyze.domain.gisaxs import exit_angle_deg_at_row
 from src.gimap.shared.geometry import InstrumentProfile, grazing_q_map
 from tests.test_analyze_domain import _gisaxs_geometry
 
@@ -55,6 +56,17 @@ def test_a_second_band_is_found_whichever_is_brighter(bands, other, roll) -> Non
         else:
             assert band.other_alpha_f_deg == pytest.approx(other, abs=0.01)
             assert abs(band.other_row - geometry.row_for_exit_angle(other)) <= 1.5
+
+
+def test_a_brightest_row_at_the_end_of_the_rows_searched_is_marked() -> None:
+    """Intensity that still rises at αf = 1.5° (a strong band above it) puts the brightest row at the end: no band."""
+    geometry = _gisaxs_geometry()
+    inside = _frame(geometry, [(0.22, 60)])
+    assert not locate_yoneda(inside, valid_pixels(inside), geometry).at_end
+    top = exit_angle_deg_at_row(geometry, 0.5)  # (this frame ends below αf = 1.5°: its top row ends the search)
+    rising = _frame(geometry, [(top + 0.05, 4000)])
+    band = locate_yoneda(rising, valid_pixels(rising), geometry)
+    assert band.at_end and band.alpha_f_deg == pytest.approx(top, abs=0.02)
 
 
 def test_fringes_or_a_detector_gap_give_no_second_band() -> None:

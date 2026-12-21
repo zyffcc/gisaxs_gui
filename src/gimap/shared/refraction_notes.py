@@ -34,6 +34,31 @@ def refraction_shift(wavelength: float, incidence: float, critical: float, q_z: 
     return k * (part(sin_in) + part(sin_exit))
 
 
+CRITICAL_DEFAULT = "the field's default, not entered"
+"""``Corrections.critical_angle_source`` of an αc ticked on with the field's starting value untouched: a value that
+belongs to no film, said in the run's Needs attention and in Methods."""
+
+
+def film_qz(q_z: float, wavelength: float, incidence: float, critical: float) -> float:
+    """The q_z inside a film of critical angle ``critical`` (degrees) of a kinematic ``q_z`` (Å⁻¹); NaN below the
+    exit angle αc, where q_z in the film tells no exit angle (``q_mapping.refracted_qz``)."""
+    k = 2.0 * math.pi / wavelength
+    if q_z / k - math.sin(math.radians(incidence)) < math.sin(math.radians(critical)):
+        return math.nan
+    return q_z - refraction_shift(wavelength, incidence, critical, q_z)
+
+
+def vacuum_qz(q_z: float, wavelength: float, incidence: float, critical: float) -> float:
+    """The kinematic q_z of ``q_z`` inside a film of critical angle ``critical``: the exact inverse of ``film_qz``,
+    sin αf = √((q_z/k − √(sin²αi − sin²αc))² + sin²αc); NaN for a q_z below the incident part alone."""
+    k = 2.0 * math.pi / wavelength
+    sin_in, sin_c = math.sin(math.radians(incidence)), math.sin(math.radians(critical))
+    exit_part = q_z / k - math.sqrt(max(0.0, sin_in * sin_in - sin_c * sin_c))
+    if exit_part < 0:
+        return math.nan
+    return k * (sin_in + math.sqrt(exit_part * exit_part + sin_c * sin_c))
+
+
 def assumed_critical(wavelength: float) -> float:
     """The largest critical angle of common films at ``wavelength`` (Å), in degrees."""
     return CRITICAL_DEG_PER_A[1] * float(wavelength)
@@ -66,5 +91,6 @@ def near_sample_plane(chi_deg) -> bool:
     return nearest >= IN_PLANE_CHI_DEG
 
 
-__all__ = ["CRITICAL_DEG_PER_A", "IN_PLANE_CHI_DEG", "REFRACTION_DEG_PER_A", "assumed_critical",
-           "common_critical_range", "near_sample_plane", "refraction_matters", "refraction_shift"]
+__all__ = ["CRITICAL_DEFAULT", "CRITICAL_DEG_PER_A", "IN_PLANE_CHI_DEG", "REFRACTION_DEG_PER_A", "assumed_critical",
+           "film_qz", "vacuum_qz", "common_critical_range", "near_sample_plane", "refraction_matters",
+           "refraction_shift"]

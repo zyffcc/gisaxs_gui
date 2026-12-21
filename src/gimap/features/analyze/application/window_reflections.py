@@ -9,9 +9,10 @@ Assignment: each significant fitted peak goes to the nearest of these reflection
 δ = max(3 σ(q₀), FWHM/2) (``domain/crystal/assignment``, eq. 7.42, the rule of Run Automatic Analysis), with the FWHM as
 observed (the peak's own and the footprint's), so that a peak fitted convolved with the footprint keeps its window.
 The others within δ are listed too: the assignment is the nearest, not a proof. Those within FWHM/2 of the peak lie
-under it (``under_peak``): its width may hold them, so a size from it may be too small. The match uses |q| only; on a
-χ sector a reflection of another direction can lie at the same |q|. A cut along qy gets none: the powder rings are not
-its axis.
+under it (``under_peak``): its width may hold them, so a size from it may be too small. A peak wider than
+BROAD_RELATIVE_WIDTH of its q, or whose width ended at its limit, is not indexed (``WIDE_NOT_INDEXED``): its δ would
+hold reflections far from it. The match uses |q| only; on a χ sector a reflection of another direction can lie at the
+same |q|. A cut along qy gets none: the powder rings are not its axis.
 """
 
 from __future__ import annotations
@@ -21,15 +22,18 @@ from dataclasses import dataclass
 from typing import Any, Optional, Sequence
 
 from src.gimap.shared.hkl_labels import hkl_label
+from src.gimap.shared.radial_peaks import BROAD_RELATIVE_WIDTH
 
 from ..domain.crystal.assignment import assign
-from ..domain.peak_window import NOT_SIGNIFICANT
+from ..domain.peak_window import AS_WIDE, NOT_SIGNIFICANT
 from .indexing import ASSIGNMENT_RULE, PhaseOverlay, candidates
 
 LABEL_GAP = 0.06
 """Fraction of the window width two labelled reflections are at least apart."""
 MAX_LABELS = 12
 BY_Q_ONLY = "matched by |q| only: check χ on the q map"
+WIDE_NOT_INDEXED = (f"not indexed: the peak is too wide (FWHM above {100 * BROAD_RELATIVE_WIDTH:.0f} % of its q, or "
+                    "at its limit) to name one reflection")
 """Said on a χ sector, where a reflection of another direction can lie at the same |q|."""
 
 
@@ -99,7 +103,12 @@ def assign_window(rows: Sequence[Any], overlays: Sequence[PhaseOverlay], *, late
             peaks.append(None)
             continue
         error = row.q_err if row.q_err is not None and math.isfinite(row.q_err) else math.nan  # none: δ = FWHM/2
-        item = assign(float(row.q), float(error), _observed_width(row), found)
+        width = _observed_width(row)
+        if AS_WIDE in (row.note or "") or (math.isfinite(width) and width > BROAD_RELATIVE_WIDTH * abs(float(row.q))):
+            peaks.append({"peak": int(row.number), "q": float(row.q), "fwhm": width, "assigned": False,
+                          "phase": None, "hkl": None, "tolerance": math.nan, "not_indexed": WIDE_NOT_INDEXED})
+            continue
+        item = assign(float(row.q), float(error), width, found)
         peaks.append({"peak": int(row.number), **item.record(),
                       "tentative": bool(item.match is not None and item.match.phase in loose)})
     return {"phases": [overlay.spec.record() for overlay in shown], "rule": ASSIGNMENT_RULE,
@@ -170,6 +179,9 @@ def reflection_comments(reflections: dict[str, Any]) -> list[str]:
         if record is None:
             lines.append(f"peak {number}: not significant, not assigned")
             continue
+        if record.get("not_indexed"):
+            lines.append(f"peak {number}: {record['not_indexed']}")
+            continue
         if not record["assigned"]:
             lines.append(f"peak {number}: no reflection within delta = {record['tolerance']:.4f} 1/A")
             continue
@@ -185,6 +197,6 @@ def reflection_comments(reflections: dict[str, Any]) -> list[str]:
     return lines
 
 
-__all__ = ["BY_Q_ONLY", "LABEL_GAP", "MAX_LABELS", "ReflectionLine", "assign_window", "assigned_reflections",
-           "peak_labels",
-           "reflection_cell", "reflection_comments", "reflection_lines", "under_peak"]
+__all__ = ["BY_Q_ONLY", "WIDE_NOT_INDEXED", "LABEL_GAP", "MAX_LABELS", "ReflectionLine", "assign_window",
+           "assigned_reflections", "peak_labels", "reflection_cell", "reflection_comments", "reflection_lines",
+           "under_peak"]

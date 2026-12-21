@@ -102,11 +102,22 @@ METHODS_ZH = {
     "{items} corrections were not applied to the curves; they would change the relative intensities over "
     "q = {low}–{high} Å⁻¹ by up to {percent} %.":
         "曲线没有做{items}校正；这些校正会使 q = {low}–{high} Å⁻¹ 范围内的相对强度最多改变 {percent} %。",
+    "{items} corrections were not applied to the curves; they would change the relative intensities over "
+    "q = {low}–{high} Å⁻¹ by up to a factor of {factor}.":
+        "曲线没有做{items}校正；这些校正会使 q = {low}–{high} Å⁻¹ 范围内的相对强度最多改变到 {factor} 倍。",
     "Solid-angle": "立体角",
     "polarisation": "偏振",
     "Polarisation": "偏振",
     "q_z was calculated inside the film, with a critical angle of {critical}°, for the refracted incident and exit "
     "beams.": "q_z 按薄膜内折射后的入射束和出射束计算，临界角 {critical}°。",
+    "q_z was calculated inside the film, with a critical angle of {critical}° {source}, for the refracted incident and "
+    "exit beams.": "q_z 按薄膜内折射后的入射束和出射束计算，临界角 {critical}°（{source}）。",
+    "computed from the composition {formula} at {density} g/cm³": "由组分 {formula}、密度 {density} g/cm³ 算出",
+    "computed from the composition and density of the crystal (a film with pores or ligands has a smaller one)":
+        "由晶体的组分和密度算出（有孔隙或配体的薄膜临界角更小）",
+    "from the Yoneda band": "来自 Yoneda 峰",
+    "from tabulated optical constants of the material": "来自材料的光学常数表",
+    "(the program's starting value, not one determined for this film)": "程序的初始值，不是为这一薄膜确定的值",
     "q_z was calculated in the vacuum approximation, without refraction in the film.":
         "q_z 按真空近似计算，未计入薄膜内的折射。",
     # reduction

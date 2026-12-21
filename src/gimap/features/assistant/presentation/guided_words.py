@@ -25,6 +25,9 @@ from ..application.gisaxs_procedure import (BIC_RIVALS, DIFFERENT_VALUES, FORM_F
                                             YONEDA_CUT, YONEDA_WHY)
 from ..application.giwaxs_decisions import ASSUMED_POLARIZATION, RINGS_KEPT, RINGS_KEPT_ONE, UNAFFECTED
 from ..application.pipeline_geometry import FILE_COMMENTS
+from ..application.pipeline_layers import (CRYSTAL_CRITICAL, CRYSTAL_ONLY, DEFAULT_CRITICAL, FILM_AXIS, FILM_NONE,
+                                           FILM_TOO, LAYER_RANGE, LAYER_STRICT, LEFT_OUT, OFFSET, OTHER_RANGE,
+                                           OTHER_STRICT, POOR_FIT, POOR_FITS, SCALE_TOO, VACUUM_TOO)
 from ..application.pipeline_phases import PHASE_SCALE, TWO_DECIDED
 from ..application.powder_procedure import (INDEXED_LINE, PEAKS_LINE, PEAKS_LINE_ONE, POWDER_DECISION, POWDER_WHY,
                                             WIDTHS_DECISION, WIDTHS_DECISION_ONE, WIDTHS_LINE, WIDTHS_LINE_ONE)
@@ -43,6 +46,9 @@ SENTENCES = (
     "{n} clear peak(s) match none of the phases given: q = {q} Å⁻¹ (d = {d} Å)",  # pipeline_phases.UNASSIGNED
     TWO_DECIDED,  # a ring with two directions (pipeline_phases)
     PHASE_SCALE,  # a phase given that matches at one common scale of every d (pipeline_phases)
+    LAYER_STRICT, LAYER_RANGE, POOR_FIT, POOR_FITS, LEFT_OUT, OFFSET,  # a layer period (pipeline_layers)
+    VACUUM_TOO, CRYSTAL_CRITICAL, CRYSTAL_ONLY, DEFAULT_CRITICAL, FILM_TOO, FILM_NONE, FILM_AXIS, OTHER_STRICT,
+    OTHER_RANGE, SCALE_TOO,
     FILE_COMMENTS,  # a calibration file's own comments beside why it was used (pipeline_geometry)
     "used the calibration opened with the frames (instrument profile '{name}')",  # pipeline_geometry.OPENED_DECISION
     "The estimate draws {weight}% of its weight from {feature}.",
@@ -227,7 +233,8 @@ SENTENCES = (
 The fixed sentences (no values) are plain keys of the table. The form with the most fixed text is tried first,
 so a short form never takes a sentence of a longer one ("clear: … beats …")."""
 NESTED = frozenset({"texture", "agree", "extend", "now", "place", "feature", "method", "first_value", "second_value",
-                    "fit_values", "fit_weight", "factor", "why", "change", "where", "own", "direction"})
+                    "fit_values", "fit_weight", "factor", "why", "change", "where", "own", "direction",
+                    "other_axis"})
 """Values that are sentences themselves (a texture, whether the halves agree, how far one goes on, "no frame",
 where the search found a file)."""
 LISTS = frozenset({"bounds", "features", "reasons"})

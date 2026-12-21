@@ -626,6 +626,9 @@ SERIES_MAP_ZH = {
     'Choose one of the four ways to give the film.': '请选择以上四种方式之一给出薄膜。',
     ' (β assumed δ / 100: Λ above αc is approximate; give the composition or a CIF for β)':
         '（β 假定为 δ / 100：高于 αc 的 Λ 只是近似值；给出成分或 CIF 才有 β）',
+    ' (GIMaP holds no absorption factor f₂ of an element of this composition, so β is taken as δ / 100: it matters '
+    'only for the depth Λ above αc, not for αc)':
+        '（GIMaP 没有这一组分中某个元素的吸收因子 f₂，所以 β 取 δ / 100：它只影响高于 αc 时的深度 Λ，不影响 αc）',
     'Choose a CIF of the film.': '请选择薄膜的 CIF。',
     'Enter numbers.': '请输入数字。',
     'The film needs δ > 0 and β > 0.': '薄膜需要 δ > 0 且 β > 0。',

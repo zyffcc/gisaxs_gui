@@ -168,6 +168,8 @@ def locate_yoneda(
     if not np.any(np.isfinite(smoothed)):
         return None
     peak = int(np.nanargmax(smoothed))
+    measured = np.flatnonzero(np.isfinite(smoothed))
+    at_end = bool(peak <= measured[0] + 1 or peak >= measured[-1] - 1)
     error_rows = None
     if require_peak:
         from scipy.signal import peak_prominences, peak_widths
@@ -221,6 +223,7 @@ def locate_yoneda(
         error_rows=error_rows,
         other_row=other_row,
         other_alpha_f_deg=other_alpha,
+        at_end=at_end,
     )
 
 

@@ -25,6 +25,7 @@ from src.gimap.features.analyze.application.batch_orientation import (
     rdoc_cautions,
     ring_stands,
 )
+from src.gimap.shared.orientation_notes import NO_RING_BELOW
 from src.gimap.features.analyze.domain.ring_background import (
     BACKGROUND_CURVED,
     BACKGROUND_PEAK,
@@ -107,6 +108,8 @@ def test_a_ring_stands_only_on_a_known_error_and_above_its_sides() -> None:
     assert ring_stands(10.0, 1.0, None) is None  # (a reduction without the comparison: rDoC alone)
     assert ring_stands(10.0, float("nan"), {"sigmas": 8.0}) == NO_RING
     assert ring_stands(2.0, 1.0, {"sigmas": 8.0}) == NO_RING
+    assert ring_stands(-1.0, 1.0, {"sigmas": 8.0}) == NO_RING  # (barely below: no ring, or the background too high)
+    assert ring_stands(-30.0, 1.0, {"sigmas": 8.0}) == NO_RING_BELOW  # (far below: measured where it is higher)
     assert ring_stands(10.0, 1.0, {"sigmas": 2.0}) == NO_EXCESS.format(sector="15")
 
 

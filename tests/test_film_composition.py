@@ -195,3 +195,66 @@ def test_corrections_take_alpha_c_from_a_phase_and_offer_it_again(monkeypatch) -
         page.tasks.wait(30)
         page.dispose()
         page.close()
+
+
+def test_ticking_refraction_with_the_fields_starting_value_says_so_and_a_typed_one_does_not(monkeypatch) -> None:
+    """The αc field starts at a value that belongs to no film: ticked untouched, the source says so, a warning shows,
+    and the run lists it under Needs attention; a value typed, or computed, is the film's."""
+    from src.gimap.features.analyze.presentation.bindings import options
+    from src.gimap.features.assistant.application.giwaxs_checks import default_critical_check
+    from src.gimap.shared.refraction_notes import CRITICAL_DEFAULT
+    from tests.test_analyze_workspace import _context, _done, _page
+    from tests.test_review_analyze_run_and_clear import _frames, _profiles
+
+    toasts = []
+    monkeypatch.setattr(options, "show_toast", lambda _window, text, **_kw: toasts.append(text))
+    page = _page(_context(_profiles()))
+    try:
+        page.set_mode_choice("giwaxs")
+        page.add_paths([str(path) for path in _frames(Path(os.environ["GIMAP_HOME"]), 1)])
+        _done(page)
+        page.refraction_check.setChecked(True)
+        _done(page)
+        corrections = page.view_model.state.corrections
+        assert corrections.critical_angle_source == CRITICAL_DEFAULT and corrections.critical_angle_deg == 0.15
+        assert len(toasts) == 1 and "the field's starting value" in toasts[0]
+        geometry = {"critical_angle_deg": 0.15, "critical_angle_source": CRITICAL_DEFAULT}
+        assert default_critical_check(geometry).startswith("q_z is calculated inside a film of αc = 0.15°, the start")
+        page.critical_angle_spin.lineEdit().textEdited.emit("0.15")  # (the starting value typed again: no value change)
+        _done(page)
+        corrections = page.view_model.state.corrections
+        assert corrections.critical_angle_source == "entered in Mask & Corrections" and len(toasts) == 1
+        page.critical_angle_spin.setValue(0.21)
+        _done(page)
+        corrections = page.view_model.state.corrections
+        assert corrections.critical_angle_source == "entered in Mask & Corrections" and len(toasts) == 1
+        assert default_critical_check({**geometry, "critical_angle_source": corrections.critical_angle_source}) is None
+    finally:
+        page.tasks.wait(30)
+        page.dispose()
+        page.close()
+
+
+def test_a_phase_with_an_element_without_f2_says_why_beta_is_assumed_and_the_dialog_shows_it_all() -> None:
+    """PbTe: Te has no absorption factor in GIMaP's table, so β is δ / 100, which does not change αc; the text says
+    so (not "give the composition or a CIF", which was given) and the dialog grows to show it."""
+    from PyQt5.QtWidgets import QApplication
+
+    from src.gimap.features.analyze.application.indexing import phase_from_cif
+    from src.gimap.features.analyze.presentation.depth_film_dialog import ASSUMED, ASSUMED_ELEMENTS
+    from src.gimap.features.analyze.presentation.film_composition_dialog import FilmCompositionDialog
+
+    QApplication.instance() or QApplication([])
+    spec = phase_from_cif(Path(__file__).parent / "data" / "external" / "giwaxs_xeuss_pbte" / "PbTe_bulk_reference.cif")
+    dialog = FilmCompositionDialog(None, wavelength_angstrom=1.5406, phases=(spec,))
+    try:
+        dialog.show()
+        QApplication.processEvents()
+        assert dialog.film.beta_assumed and ASSUMED_ELEMENTS in dialog.feedback.text()
+        assert ASSUMED not in dialog.feedback.text()
+        layout = dialog.layout()
+        assert dialog.height() >= layout.totalHeightForWidth(dialog.width())
+        assert dialog.feedback.geometry().bottom() <= dialog.buttons.geometry().top()
+    finally:
+        dialog.close()
+        dialog.deleteLater()

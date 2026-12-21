@@ -64,6 +64,9 @@ class YonedaEstimate:
     other_row: float | None = None
     """A second Yoneda band, clear and the only one (a film and its substrate: ``yoneda_bands.second_band``)."""
     other_alpha_f_deg: float | None = None
+    at_end: bool = False
+    """The brightest row is within a row of an end of the rows searched: the intensity still rises there, so no band
+    lies inside them (``row`` places a cut, but measures no angle)."""
 
 
 @dataclass(frozen=True)

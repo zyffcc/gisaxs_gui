@@ -1959,7 +1959,10 @@ pixels below αc are left out of the q maps and of the cuts in q_z). It is off b
 frame and ticks the option (Physics and Methods 9.17). With a phase from a CIF shown in **Phases**, **From** offers it too: its
 CIF gives the composition and the density of the crystal, so a porous or mixed film has a smaller αc than it gives.
 The export record says where αc came from (`corrections.critical_angle_source`: entered here, computed from a
-composition or a CIF, given to the automatic analysis, or read from a settings file).
+composition or a CIF, given to the automatic analysis, or read from a settings file), and the Methods paragraph names
+it without file names. The field starts at 0.15°, a value of no particular film: ticked without a value typed or
+computed, a warning says so, the record reads *the field's default, not entered*, and Run Automatic Analysis lists it
+under **To check**.
 
 For a **Flat field**, choose a uniform exposure `D_ff` of the sample detector's shape (the first image of a detector file, or a NumPy `.npy` array). The flat field is off by default. With a dark loaded, the flat uses the flat-to-dark exposure ratio, or the sample dark scale if an exposure is missing. Select **Flat is already dark-subtracted** for a processed flat. The response `F_ff` has mean one over kept pixels. **Flat-field threshold** excludes pixels at or below the chosen response (default 0.05). The status line gives the mean and the number excluded. For propagated uncertainties, supply the flat in raw counts or ADU. Batch Export, series and the folder watch use these settings. The JSON record includes dark scales, threshold, file digests and the error model used. A combined batch record gives the model of each frame in `frame_error_models`. [Physics and Methods 4.10](Physics_Manual.md#410-flat-field-detector-response)
 
@@ -2297,7 +2300,7 @@ the file, αi and the columns and rows of the two cuts.
 |---|---|---|
 | **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with the αc it was read at and how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength), whose **Next:** line opens the αc setting | No fringes: the row reads *none*, a result (the cut shows no layer of one thickness), not a missing value; fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
 | **In-plane length 2π/q*** | The strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (the slope of the falling cut flattens, no peak) are marked ≈, without ±; an ordered film names its structure | No side maximum or change of slope away from qy = 0 (the bend of a central peak is none). **Next:** Send to Fitting fits particles and the distance between them |
-| **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), the critical angle αc (apparent) and the electron density of the layer that makes the band, with those of Si, SiO₂ and glass at the beam's energy beside it: a band clearly below the substrate's is the film's | No band between the horizon and αf = 1.5°, or the brightest row at or below the horizon (check αi and the beam centre); no αi |
+| **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), the critical angle αc (apparent) and the electron density of the layer that makes the band, with those of Si, SiO₂ and glass at the beam's energy beside it: a band clearly below the substrate's is the film's | No band between the horizon and αf = 1.5° (also when the brightest row lies at the end of that range or at the top of the frame: the intensity still rises there), or the brightest row at or below the horizon (check αi and the beam centre); no αi |
 
 **Plots** shows the vertical cut against αf with its maxima and minima, the fringes' k′z against their order with the
 straight line through them, and the horizontal cut with q*. **Save…** writes the rows as `<stem>_model_free.csv` with
@@ -2387,7 +2390,10 @@ refraction in the film (αc = …)* with **Refraction in the film, αc** set (se
 critical angle of common films at the wavelength (0.5° at 1 Å), how far refraction can make q_z too large at the
 lowest peak, and d too small: at αi = 0.15° and λ = 1 Å up to 4.1 % at q = 0.43 Å⁻¹ (the bound for αc up to 0.25°). The saved table, its record and
 Batch Export say the same. Two peaks closer than half their FWHM are
-*not resolved*: their sum holds, their single areas do not, and they get no size. Three or more significant,
+*not resolved*: their sum holds, their single areas do not, and they get no size. A peak that is not significant, or
+whose width ended at its limit (half the window), gets no size either, since the fit does not determine its width. A
+gap of the curve under a peak (bins without pixels, as between detector modules) is named in its Note: its width and
+area rest on fewer points. Three or more significant,
 resolved peaks at low q (below 0.3 Å⁻¹) are checked for an ordered structure as in the numbers without a model: the
 line **Peak positions** under the table says which one they are consistent with, with d₁ and the lattice length
 (saved with the table and in the Batch Export note of every frame).
@@ -2426,7 +2432,9 @@ reflection within δ = max(3σ(q), FWHM/2), the rule of Run Automatic Analysis, 
 of the same phase within δ are joined to it in order of q, such as *MAPbI₃ (002/110)*, the name the automatic table
 and the plot labels give, so it does not change with the noise in q or after setting αc. **?** marks a phase
 known only by its reflection positions, **(+n)** that n reflections of other phases lie within δ (the tooltip lists them with
-q − q_hkl and the difference in d), and — that none does; a peak that is not significant gets none. When others lie
+q − q_hkl and the difference in d), and — that none does; a peak that is not significant gets none, and a peak wider
+than 15 % of its q, or whose width ended at its limit, is not assigned (its Note says so): δ would reach reflections
+far from it. When others lie
 within FWHM/2 of the peak, under it, its Note and the tooltip of L say so: the width may hold them, so L may be too
 small. It is the nearest
 reflection, not a proof: check the other peaks of the phase. The match uses |q| only, so on a χ sector check on the
@@ -2459,7 +2467,8 @@ the two sector values. Its ± is statistical; the window and the halo's shape mo
 comparison alike (**Use in Batch Export**). To compare samples or frames of different texture, compare a ring's rDoC.
 
 When three or more of the fitted peaks are the orders of one spacing (1:2:3 …, such as the lamellar stacking of a
-polymer or the (00l) series of a layered perovskite), a line under the table says what their widths give: widths
+polymer or the (00l) series of a layered perovskite; each within 2 % of the spacing of its place, or three of its
+errors, and never two orders missing in a row), a line under the table says what their widths give: widths
 that grow with q point to strain (*Williamson–Hall*, ε), widths that grow with the square of the order to a spread
 of the spacing (*paracrystal*, g = σ_d/d), and equal widths to the size alone, each with the coherent thickness L₀.
 With only three orders, or when both lines fit about as well, both are given; when the widths scatter about both
@@ -2670,10 +2679,20 @@ series of a layered perovskite, a stack of nanoplatelets), Results has a **Layer
 D = 2π/q₁ of the stack (a layer and its spacer, not one layer), the orders, and whether they lie out of plane or in
 plane. When the orders lie at one spacing only to within a few percent, more than their errors allow, the row gives
 the range of the spacings of the single orders and is marked for checking (*2.84–2.97 nm · orders 1–4 · out of plane ·
-not one strict spacing (up to 3.9 % off)*): an asymmetric or overlapping peak, a peak of another origin among them or
+not one strict spacing (up to 3.8 % off)*): an asymmetric or overlapping peak, a peak of another origin among them or
 the geometry can cause it. The errors of the wavelength and the distance are not in the ±. *Decisions* names the peaks
-and how D was found; peaks that the phases given index are left out, since a crystal with a large cell has such orders
-too. **Fit Peaks in a Window** on the orders gives the coherence length from their widths
+and how D was found, and the peaks near an order that were left out; peaks that the phases given index are left out,
+since a crystal with a large cell has such orders too.
+
+Out of plane, refraction in the film moves the low orders most, so D depends on the film's critical angle αc. When D
+with q_z in vacuum and D with q_z inside the film differ, the row gives both. Without αc the second is for a film of the
+largest αc common at the wavelength (*… · 3.066 ± 0.013 nm with αc 0.385°*), and a film with a smaller αc lies between
+the two; with αc given, the second is without refraction (*… · 2.84–2.97 nm without refraction*). The row is marked as
+fine only when you gave αc, not computed from a crystal's density and not left at the field's starting value, since a
+film with pores or ligands has a smaller αc than its crystal. Give the film's αc under **Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**
+(**From composition…** beside it computes it) before you report D. A phase scale under **To check** is named on the
+row too: an error of the geometry moves D by the same share. The *Methods* section of the report describes how D
+was found. **Fit Peaks in a Window** on the orders gives the coherence length from their widths
 ([Physics and Methods 7.4](Physics_Manual.md#74-peak-profile-fit-and-its-uncertainties)).
 
 The *Decisions* section of the report (**Show the Full Text**) states which q axis was used. For kinematic q
@@ -3304,7 +3323,8 @@ record them (section 5.3).
   `CH3NH3PbI3` or `FA0.85MA0.15PbI3`, and g/cm³); typed (× 10⁻⁶); or from its critical angle αc, with β = δ / 100
   assumed. With αc alone, Λ is right below αc; above it absorption sets Λ, and a film of heavy elements (Pb, I)
   absorbs far more than β = δ / 100 says, so Λ there comes out several times too large: give the composition when
-  the angles reach above αc. The film CIF, δ and β or the refraction αc of Mask & corrections are offered first.
+  the angles reach above αc. A CIF with an element whose absorption GIMaP does not hold also gives β = δ / 100, and
+  the dialog says so beside δ and β. The film CIF, δ and β or the refraction αc of Mask & corrections are offered first.
   Until a film is set, **Penetration depth Λ (nm)** under **Frame axis** stays grey.
 - **Logged quantity**: **Log File…** reads a quantity logged during the run — a stage temperature, a potential, a
   humidity — and offers each of its columns of numbers under **Frame axis**. The first column that changes along the
@@ -3749,8 +3769,8 @@ paper, made from the record of the frame shown. It gives the technique, the dete
 the wavelength and energy, the distance and αi; the frames summed and the exposure; the dark and background frames
 subtracted (with the background's scale and, under **Auto**, the dose it came from) and the flat field; the pixels
 left out; the intensity corrections applied and, for GIWAXS, those left off with how much they would change the
-relative intensities; whether q_z is the one inside the film (with αc) or the one in vacuum at an αi near the film's
-critical angle; the bins and q range of I(q), the sectors, or the GISAXS cuts; the normalisation and the unit; what
+relative intensities (a factor from a change of 100 % on); whether q_z is the one inside the film (with αc and where it
+came from) or the one in vacuum at an αi near the film's critical angle; the bins and q range of I(q), the sectors, or the GISAXS cuts; the normalisation and the unit; what
 the uncertainties are; and the release of GIMaP with its address. An unknown incidence angle is said as such. Only
 what the record holds is written: no file names, folders or instrument-profile names. Add what it cannot know, such
 as the beamline, the calibrant and the sample. The button copies the paragraph in the program's language; its arrow
@@ -3909,7 +3929,8 @@ reason instead of a measured f (with a b you typed: *the ring does not stand abo
 range of f; Run Automatic Analysis does the same for each ring it analyses, the q you ask for
 included. An rDoC far below zero (more than three errors) is not an absent ring: the background beside the ring lies
 above the background under it, as near a low-q peak beside the specular rod. The result row then reads *Background
-beside the ring above it*, a point to check: untick **Automatic** and type b, or narrow the band. The minimum exit angle from **Mask & Corrections** applies to the fit.
+beside the ring above it*, without a number, a point to check: untick **Automatic** and type b, or narrow the band;
+Batch Export's note gives the same reason for *f not determined*. The minimum exit angle from **Mask & Corrections** applies to the fit.
 **Fit up to χ** restricts it further (default 90°).
 
 Choose a **Model** for the oriented population. **Gaussian + isotropic** is a Gaussian in polar angle about a

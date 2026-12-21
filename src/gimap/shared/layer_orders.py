@@ -11,7 +11,8 @@ The tolerance is a share of the spacing, the same at every order, so a high orde
 low one.
 
 A series has at least LEAST_ORDERS orders, the lowest at most 2, at least DENSITY of the orders from its lowest to
-its highest (1, 2, 4 and 1, 3, 5 are series; 1, 5, 9 is none), and no common factor (2, 4, 6 of q₁ are the orders 1, 2,
+its highest (1, 2, 4 and 1, 3, 5 are series; 1, 5, 9 is none), no two missing orders in a row (it ends before them:
+1, 2, 5 is none), and no common factor (2, 4, 6 of q₁ are the orders 1, 2,
 3 of 2q₁). Of the seeds' series the one with most orders is kept, then a strict one (below), then the one with fewer
 orders missing between its lowest and highest, then the one with the larger q₁ (not a sub-multiple of it), then the
 smaller largest deviation.
@@ -40,6 +41,9 @@ COARSE = 0.10
 LEAST_ORDERS = 3
 HIGHEST_ORDER = 10
 DENSITY = 0.6
+MOST_MISSING = 1
+"""Orders missing in a row inside a series: it ends before two (a peak near 5q₁ without 3q₁ and 4q₁ is not taken as
+the fifth order); a single order may be missing, as a layer's form factor can extinguish it."""
 OFFSET_ORDERS = 4
 OFFSET_SIGMA = 3.0
 OFFSET_FLOOR = 1e-6
@@ -123,11 +127,21 @@ def _grow(q: np.ndarray, sigma: np.ndarray, seed: float, first: int) -> dict[int
     return assigned
 
 
+def _before_gap(assigned: dict[int, int]) -> dict[int, int]:
+    """The orders up to the first run of more than MOST_MISSING missing orders."""
+    orders = sorted(assigned)
+    for low, high in zip(orders, orders[1:]):
+        if high - low > MOST_MISSING + 1:
+            return {order: assigned[order] for order in orders if order <= low}
+    return assigned
+
+
 def _from_seed(q: np.ndarray, sigma: np.ndarray, seed: float, first: int) -> Optional[tuple[float, dict[int, int]]]:
     if not seed > 0:
         return None
     assigned = _grow(q, sigma, seed, first)
     for _ in range(HIGHEST_ORDER):  # the orders further than the series' own reach from h q₁ go, one at a time
+        assigned = _before_gap(assigned)
         if len(assigned) < LEAST_ORDERS:
             return None
         q1 = _through_origin(q, assigned)

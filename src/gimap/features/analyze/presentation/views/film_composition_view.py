@@ -38,7 +38,7 @@ class FilmCompositionView:
         layout.addWidget(self.feedback)
         self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
         layout.addWidget(self.buttons)
-        self.resize(420, self.sizeHint().height())
+        self.resize(480, self.sizeHint().height())
 
 
 __all__ = ["FilmCompositionView"]

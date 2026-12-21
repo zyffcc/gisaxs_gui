@@ -121,11 +121,17 @@ ORIENTATION_REPORT_ZH = {
     "can be too large by up to {shift} Å⁻¹ at αi = {angle}°; in-plane peaks barely move.":
         "q_z 未做折射校正：薄膜临界角最大取 {critical}°（这个波长下常见的上限）时，αi = {angle}° 的 q_z 最多可能偏大 "
         "{shift} Å⁻¹；面内的峰几乎不动。",
+    "q_z is calculated inside a film of αc = {critical}°, the starting value of the field, ticked but not entered: it "
+    "belongs to no film, and the out-of-plane d and a layer period rest on it.":
+        "q_z 按 αc = {critical}° 的薄膜内计算，这是输入框的初始值：勾选了但没有输入，它不属于任何薄膜，面外的 d 和层周期都依赖它。",
     "Give the film's critical angle αc in degrees to correct q_z (typically {low}–{high}° at this wavelength, from "
-    "organic films to lead-halide perovskites; from the film's density in tables such as CXRO, or from the Yoneda "
-    "band); in Analyze it is under Mask & corrections ▸ Corrections ▸ Refraction in the film, αc.":
-        "给出薄膜的临界角 αc（单位：度）即可校正 q_z（这个波长下一般为 {low}–{high}°，从有机薄膜到铅卤钙钛矿；可由薄膜"
-        "密度查 CXRO 等表格，或由 Yoneda 带得到）；在“分析”中位于：掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc。",
+    "organic films to lead-halide perovskites): in Analyze under Mask & corrections ▸ Corrections ▸ Refraction in the "
+    "film, αc, where From composition… computes it from the film's formula and density or from a phase in Phases. A "
+    "crystal's density gives the αc of a dense film; one with pores or ligands has a smaller αc. A GISAXS frame of the "
+    "same film at a measured αi gives it from the Yoneda band.":
+        "给出薄膜的临界角 αc（单位：度）即可校正 q_z（这个波长下一般为 {low}–{high}°，从有机薄膜到铅卤钙钛矿）：在“分析”"
+        "中位于 掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc，旁边的“由组成计算…”可由薄膜的化学式和密度、或由“物相”中的一个物相算出它。"
+        "晶体的密度给出致密薄膜的 αc；有孔隙或配体的薄膜 αc 更小。同一薄膜在已测 αi 下的 GISAXS 帧可由 Yoneda 带给出它。",
     "Saturation": "饱和",
     "{n} saturated pixels (raw value {level} or more) lie in the peak at q = {q} Å⁻¹: its height and area are too "
     "small, and its orientation looks more isotropic than it is.":

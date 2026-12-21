@@ -12,7 +12,7 @@ from PyQt5.QtWidgets import QDialog, QDialogButtonBox, QFormLayout
 from src.gimap.app.presentation.i18n import apply_to, current_language, language_changed, tr, trf
 
 from ..application.series_depth import DepthFilm, film_from_formula, film_from_phase
-from .depth_film_dialog import ASSUMED, NEEDS_DENSITY, NO_WAVELENGTH, RESULT
+from .depth_film_dialog import NEEDS_DENSITY, NO_WAVELENGTH, RESULT, assumed_text, fit_height
 from .texts import message_text
 from .views.film_composition_view import FilmCompositionView
 
@@ -97,12 +97,12 @@ class FilmCompositionDialog(QDialog, FilmCompositionView):
             text = RESULT.format(delta=f"{self.film.delta * 1e6:.4g}", beta=f"{self.film.beta * 1e6:.4g}",
                                  alpha_c=f"{self.film.critical_angle_deg:.4g}") + trf(
                 AT_WAVELENGTH, value=f"{self._wavelength:.6g}")
-            if self.film.beta_assumed:
-                text += tr(ASSUMED)
+            text += assumed_text(self.film)
             if spec is not None:
                 text += "\n" + tr(CRYSTAL)
         self.feedback.setText(text)
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(self.film is not None)
+        fit_height(self)
 
 
 __all__ = ["FilmCompositionDialog"]

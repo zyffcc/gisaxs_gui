@@ -12,9 +12,11 @@ import numpy as np
 import pytest
 
 from src.gimap.features.analyze.application.gisaxs_model_free import (
+    AT_END_VALUE,
     BELOW_VALUE,
     CRITICAL_VALUE,
     EXIT_VALUE,
+    NEXT_BAND,
     NEXT_CRITICAL,
     NEXT_MEASURE,
     exit_angles,
@@ -146,7 +148,7 @@ def _peak_cut():
     return Curve("horizontal", "Yoneda cut I(qy)", q, measured, np.sqrt(measured), np.full(q.size, 5), "qy (Å⁻¹)")
 
 
-def _frame(thickness=50.0, *, critical=0.0, measurement=None, preview=False, band=CRITICAL):
+def _frame(thickness=50.0, *, critical=0.0, measurement=None, preview=False, band=CRITICAL, at_end=False):
     alpha, intensity, sigma = _film(thickness)
     k = 2 * math.pi / WAVELENGTH
     qz = k * (math.sin(math.radians(INCIDENCE)) + np.sin(np.radians(alpha)))
@@ -160,7 +162,7 @@ def _frame(thickness=50.0, *, critical=0.0, measurement=None, preview=False, ban
         above = np.sin(np.radians(alpha)) > sine_c
         vertical = Curve("vertical", vertical.title, (exit_part + incident)[above], intensity[above], sigma[above],
                          np.full(int(above.sum()), 10), "qz (Å⁻¹)")
-    yoneda = None if band is None else YonedaEstimate(800.0, band, (700, 890), ((380, 480), (520, 620)))
+    yoneda = None if band is None else YonedaEstimate(800.0, band, (700, 890), ((380, 480), (520, 620)), at_end=at_end)
     reduction = Reduction(GISAXS, (_peak_cut(), vertical), {"yoneda": yoneda, "vertical_band": (515.0, 525.0),
                                                             "horizontal_band": (797.5, 802.5)})
     return SimpleNamespace(reduction=reduction, path="film_0001.tif", frame_index=0, geometry=geometry,
@@ -210,6 +212,16 @@ def test_the_critical_angle_of_the_band_needs_an_incidence_measured_without_it()
     from_band = dict(from_specular, used_estimators=["yoneda", "specular"])
     report = gisaxs_model_free_report(_frame(measurement=from_band, band=0.18))
     assert next(row for row in report.rows if row.key == "yoneda").value == EXIT_VALUE  # circular: not αc
+
+
+def test_a_brightest_row_at_the_end_of_the_range_searched_is_no_band_and_no_critical_angle():
+    from_specular = {"used_estimators": ["specular"], "decision": "measured", "deg": INCIDENCE, "error_deg": 0.002,
+                     "applied_deg": INCIDENCE}
+    report = gisaxs_model_free_report(_frame(measurement=from_specular, band=1.499, at_end=True))
+    yoneda = next(row for row in report.rows if row.key == "yoneda")
+    assert yoneda.mark == "check" and yoneda.value == AT_END_VALUE and yoneda.next == NEXT_BAND
+    assert row_text(yoneda).startswith("none inside the range searched: the brightest row is at its end (αf = 1.4")
+    assert not report.yoneda["found"] and "critical_angle_deg" not in report.yoneda
 
 
 def test_without_incidence_angle_or_yoneda_band_the_rows_say_what_to_do():

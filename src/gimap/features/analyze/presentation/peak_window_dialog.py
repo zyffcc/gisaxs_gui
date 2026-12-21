@@ -601,6 +601,8 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             parts = [*row.note.split("; "), *sizes]  # (a lower bound without the instrument: said by "≥")
             assigned = reflected[index] if index < len(reflected) else None
             hidden = under_peak_note(under_peak(assigned)) if row.size_nm is not None else ""
+            if assigned and assigned.get("not_indexed"):
+                hidden = tr(assigned["not_indexed"])
             note = "; ".join([*(message_text(part) for part in parts if part), *([hidden] if hidden else [])])
             cells = (str(row.number), _with_error(row.q, row.q_err, compact=True),
                      _with_error(row.d, row.d_err, compact=True), _with_error(row.fwhm, row.fwhm_err, compact=True),

@@ -971,13 +971,32 @@ the end of this version before you update.
   repeat distance of the stack with its error, out of plane or in plane; orders that lie at one spacing only to within
   a few percent give the range of their spacings instead. The orders are found from the spacing fitted to all of
   them, so a first order a few percent off no longer hides the series; Fit Peaks in a Window finds its orders the
-  same way.
+  same way. A series ends before two missing orders in a row.
+- **The layer period and αc.** Out of plane, D depends on the film's critical angle: when D in vacuum and D inside the
+  film differ, the row gives both and is marked to check until you give αc (one computed from a crystal's density
+  counts as an upper bound). Peaks near an order that were left out are named, a phase scale under To check is named
+  beside D, and the Methods section of the report describes how D was found.
+- **The film's αc default.** Refraction in the film ticked with the field's starting value (0.15°), neither typed nor
+  computed, shows a warning, becomes a point to check in the automatic analysis and is named as such in the record
+  and the Methods text, which also say where a given αc came from. The hint for αc names From composition…, a
+  crystal's density and the Yoneda band.
+- **Fit Peaks in a Window: widths it cannot determine.** A peak that is not significant or whose width ended at its
+  limit gets no size; a peak wider than 15 % of its q is not assigned to a reflection; a gap of the curve under a peak
+  is named in its note.
+- **A Yoneda band at the end of the search.** When the brightest row lies at the end of the range searched (αf = 1.5°
+  or the top of the frame), the model-free values say that no band lies inside instead of giving αc and a density.
+- **A background above the ring.** When the background beside a ring lies above it (rDoC far below zero), the row
+  gives the reason without a number, and Batch Export's note gives it for *f not determined*.
+- **Film… with a CIF of uncommon elements.** When GIMaP holds no absorption factor of an element of the CIF, the
+  dialog says that β is taken as δ / 100 and that this matters only above αc; the dialog grows to show the whole
+  result.
 - **Methods text.** A long exposure is written as 18000 s, not 1.8e+04 s; a mask that covers only pixels left out
   anyway is no longer named, and the pixels the gap guard leaves out are.
 - **Review αi follows the frame.** An open Review αi shows the new comparison once αi is measured or used again; the
   report says when the shadow trace near the beam gives an angle that was not used.
 - **Where αc came from.** The export record names the source of the film's critical angle (entered, computed from a
-  composition or a CIF, given to the automatic analysis, or read from a settings file).
+  composition or a CIF, given to the automatic analysis, or read from a settings file); the Methods text names it
+  without file names, and gives a correction left off that changes the intensities by 100 % or more as a factor.
 - **A .poni's own comments are shown.** Loading a `.poni` shows the comment lines its calibration program wrote
   (when, with which calibrant, from which image), and the automatic analysis gives them beside the geometry.
 - **Unit Cell says what its ± leaves out.** A line under the results, and the Methods text, say that the

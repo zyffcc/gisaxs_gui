@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import QDialog, QFileDialog
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.detector_io import DETECTOR_SUFFIXES
+from src.gimap.shared.refraction_notes import CRITICAL_DEFAULT
 
 from ...application.series_depth import composition_source
 from ...domain.corrections import CRITICAL_ENTERED
@@ -38,6 +39,9 @@ POLARIZATION_FOLLOWS = ("Polarisation factor {factor}: this frame's wavelength i
 POLARIZATION_FOLLOWS_LAB = ("Polarisation factor {factor}: this frame's wavelength is the {line} line of a laboratory "
                             "source, whose beam is unpolarised. Enter another factor in Mask & corrections if a "
                             "monochromator crystal polarises it.")
+
+CRITICAL_DEFAULT_TOAST = ("Refraction in the film uses αc = {critical}°, the field's starting value, not this "
+                          "film's: enter the film's critical angle, or use From composition….")
 
 class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMixin, BackgroundScaleMixin):
     """Own the Options panel; every change re-runs the analysis once it settles."""
@@ -68,7 +72,8 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         for spin in (self.minimum_spin, self.maximum_spin):
             spin.valueChanged.connect(self._limits_changed)
         self.refraction_check.toggled.connect(self._refraction_changed)
-        self.critical_angle_spin.valueChanged.connect(self._refraction_changed)
+        self.critical_angle_spin.valueChanged.connect(self._critical_angle_typed)
+        self.critical_angle_spin.lineEdit().textEdited.connect(self._critical_angle_edited)
         self.critical_angle_composition_button.clicked.connect(self.critical_angle_from_composition)
         self.film_controls.compositionRequested.connect(self.film_constants_from_composition)
         self.polarization_check.toggled.connect(self._propose_polarization)  # before the factor is used
@@ -197,9 +202,24 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         )
         self._options_changed()
 
+    def _critical_angle_typed(self, *_args) -> None:
+        self._critical_angle_untouched = False
+        self._refraction_changed()
+
+    def _critical_angle_edited(self, *_args) -> None:
+        """Typed into the field (the starting value typed again changes no value): no longer the field's default."""
+        first = getattr(self, "_critical_angle_untouched", True)
+        self._critical_angle_untouched = False
+        if first and self.refraction_check.isChecked():
+            self._refraction_changed()
+
     def _refraction_changed(self, *_args, source: str = CRITICAL_ENTERED) -> None:
         on = self.refraction_check.isChecked()
         self.critical_angle_spin.setEnabled(on)
+        if on and source == CRITICAL_ENTERED and getattr(self, "_critical_angle_untouched", True):
+            source = CRITICAL_DEFAULT  # ticked with the field's starting value: no film's αc
+            show_toast(self.window(), trf(CRITICAL_DEFAULT_TOAST, critical=f"{self.critical_angle_spin.value():g}"),
+                       level="warning", timeout_ms=20000)
         self.view_model.set_critical_angle(self.critical_angle_spin.value() if on else None, source)
         self._options_changed()
 
@@ -231,6 +251,7 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         with QSignalBlocker(self.critical_angle_spin), QSignalBlocker(self.refraction_check):
             self.critical_angle_spin.setValue(round(film.critical_angle_deg, 3))
             self.refraction_check.setChecked(True)
+        self._critical_angle_untouched = False
         self._refraction_changed(source=composition_source(film))
 
     def film_constants_from_composition(self) -> None:
@@ -287,6 +308,7 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         self._polarization_proposed = False
         self.orientation_polar_check.setEnabled(True)
         self.critical_angle_spin.setEnabled(False)
+        self._critical_angle_untouched = True
         self.lorentz_band_spin.setEnabled(False)
         self.view_model.set_intensity_corrections(solid_angle=False, polarization=None, film_thickness_nm=None,
                                                   attenuation_length_um=None)

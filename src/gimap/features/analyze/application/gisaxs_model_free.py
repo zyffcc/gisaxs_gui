@@ -95,6 +95,10 @@ EXIT_TIP_BAND = ("The exit angle of the brightest diffuse row between the horizo
                  "of the film or the substrate. αi = {incidence}° was measured from this band, with a critical angle "
                  "assumed, so the band cannot give the critical angle back.")
 NO_BAND = "none: no Yoneda band between the horizon and αf = 1.5°"
+AT_END_VALUE = "none inside the range searched: the brightest row is at its end (αf = {angle}°)"
+AT_END_TIP = ("The intensity beside the specular rod still rises at the end of the range searched (from the horizon to "
+              "αf = 1.5° or the top of the frame), so no band lies inside it, and no critical angle or electron "
+              "density is read from it.")
 BELOW_HORIZON_TIP = ("The brightest diffuse row lies at or below the sample horizon, where no Yoneda band can be: "
                      "αi = {incidence}° or the beam centre is likely off.")
 
@@ -257,6 +261,10 @@ def _yoneda(analysis, estimate) -> tuple[Row, dict]:
     if angle <= 0:  # no band below the horizon: the geometry is off, and the row is no critical angle
         return Row("yoneda", YONEDA, CHECK, BELOW_VALUE, {"angle": _n(angle, pixel)}, BELOW_HORIZON_TIP,
                    {"incidence": incidence}, NEXT_BAND), record
+    if getattr(estimate, "at_end", False):  # (domain YonedaEstimate.at_end: the intensity still rises there)
+        record.update(found=False, at_end=True)
+        return Row("yoneda", YONEDA, CHECK, AT_END_VALUE, {"angle": _n(angle, pixel)}, AT_END_TIP,
+                   next=NEXT_BAND), record
     measured = measured_incidence(analysis)
     if measured is None:
         used = tuple(((analysis.incidence_measurement or {}).get("used_estimators")) or ())

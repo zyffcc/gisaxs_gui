@@ -31,6 +31,7 @@ from src.gimap.app.presentation.components.detector_view import display_image, d
 from src.gimap.app.presentation.components.levels import to_intensity
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.numbers import applied_angle, format_number
+from src.gimap.shared.refraction_notes import CRITICAL_DEFAULT
 
 from ...application import (
     AUTO,
@@ -611,6 +612,8 @@ class BatchExportMixin(SettingsImportMixin):
         self.orientation_polar_check.setEnabled(corrections.polarization is None)
         self.film_controls.restore(corrections)
         self.critical_angle_spin.setEnabled(bool(corrections.critical_angle_deg))
+        if corrections.critical_angle_deg is not None:  # (a restored default stays the default until typed over)
+            self._critical_angle_untouched = corrections.critical_angle_source == CRITICAL_DEFAULT
         self.sector_grid.setEnabled(giwaxs.sector is not None)
         self.box_grid.setEnabled(giwaxs.box is not None)
         self.x_axis_control.setCurrentIndex(max(0, self.x_axis_control.findData(giwaxs.x_axis)))

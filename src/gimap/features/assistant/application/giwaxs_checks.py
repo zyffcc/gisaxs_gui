@@ -21,6 +21,7 @@ from typing import Optional
 
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.refraction_notes import (  # noqa: F401 - the rule Fit Peaks in a Window shares
+    CRITICAL_DEFAULT,
     CRITICAL_DEG_PER_A,
     REFRACTION_DEG_PER_A,
     assumed_critical,
@@ -48,9 +49,11 @@ REFRACTION_WHY_NO_PEAK = ("q_z is not corrected for refraction: for a film criti
                           "this wavelength) q_z can be too large by up to {shift} Å⁻¹ at αi = {angle}°; in-plane peaks "
                           "barely move.")
 REFRACTION_HINT = ("Give the film's critical angle αc in degrees to correct q_z (typically {low}–{high}° at this "
-                   "wavelength, from organic films to lead-halide perovskites; from the film's density in tables such "
-                   "as CXRO, or from the Yoneda band); in Analyze it is under Mask & corrections ▸ Corrections ▸ "
-                   "Refraction in the film, αc.")
+                   "wavelength, from organic films to lead-halide perovskites): in Analyze under Mask & corrections ▸ "
+                   "Corrections ▸ Refraction in the film, αc, where From composition… computes it from the film's "
+                   "formula and density or from a phase in Phases. A crystal's density gives the αc of a dense film; "
+                   "one with pores or ligands has a smaller αc. A GISAXS frame of the same film at a measured αi gives "
+                   "it from the Yoneda band.")
 
 
 SATURATION_ITEM = "saturation"
@@ -84,6 +87,18 @@ def refraction_hint(geometry: Optional[dict]) -> str:
         wavelength = 1.0
     low, high = common_critical_range(wavelength)
     return REFRACTION_HINT.format(low=f"{low:.2g}", high=f"{high:.2g}")
+
+
+CRITICAL_DEFAULT_WHY = ("q_z is calculated inside a film of αc = {critical}°, the starting value of the field, ticked "
+                        "but not entered: it belongs to no film, and the out-of-plane d and a layer period rest on it.")
+
+
+def default_critical_check(geometry: Optional[dict]) -> Optional[str]:
+    """The point to check of a run whose αc is the field's starting value (``CRITICAL_DEFAULT``)."""
+    geometry = geometry or {}
+    if geometry.get("critical_angle_source") != CRITICAL_DEFAULT or not geometry.get("critical_angle_deg"):
+        return None
+    return CRITICAL_DEFAULT_WHY.format(critical=f"{float(geometry['critical_angle_deg']):g}")
 
 
 def refraction_check(geometry: Optional[dict], lowest_q: Optional[float]) -> Optional[str]:
@@ -157,7 +172,7 @@ def _signed(text: str) -> str:
 __all__ = [
     "ABSORPTION_HINT", "ABSORPTION_ITEM", "ABSORPTION_WHY", "REFRACTION_HINT", "REFRACTION_ITEM", "REFRACTION_OPTION",
     "REFRACTION_WHY", "REFRACTION_WHY_NO_PEAK", "SATURATION_HINT", "SATURATION_ITEM", "SATURATION_WHY",
-    "refraction_hint", "refraction_shift",
+    "refraction_hint", "refraction_shift", "CRITICAL_DEFAULT_WHY", "default_critical_check",
     "CALIBRATION_REFERENCE_NOTE", "LOW_COVERAGE_NOTE", "PEAK_EDGE_HINT", "PEAK_EDGE_ITEM", "PEAK_EDGE_WHY", "absorption_check",
     "peak_edge_checks", "peak_notes", "refraction_check", "saturation_check", "saturation_decision",
 ]

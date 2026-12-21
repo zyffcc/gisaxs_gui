@@ -393,6 +393,7 @@ def test_the_public_giwaxs_frame_still_runs_giwaxs_without_a_technique(tmp_path:
     # The rings' f as ranges and their pole fits are in Decisions, not points to check.
     assert {item["item"] for item in report["needs_attention"]} == {"frame estimate of αi", "refraction"}  # no αc
     assert report["geometry"]["incidence_deg"] == 0.075
+    assert report["layer_periods"] == []  # (0.45, 0.90 and 2.23 Å⁻¹ are not orders 1, 2, 5 of one stack)
     assert _decisions(report, "technique")[0]["why"] == DETECTED
     assert (tmp_path / "S121_MAI_A2_00841" / "report.md").is_file()
     assert _snapshot(folder) == before

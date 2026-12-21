@@ -63,10 +63,14 @@ def test_a_ring_that_is_not_there_is_an_answer_and_not_a_point_to_check() -> Non
     assert orientation_text(ring, str) == "no ring above the background"
     # Far below zero (the walkthrough's −2.935 ± 0.017 at a low-q peak): no absent ring does that. The row is a point to
     # check that says what to do, not the answer "no ring".
-    below = {**ring, "pole_figure": {**ring["pole_figure"], "relative_crystallinity": {
-        "measured": -2.935, "measured_err": 0.017, "filled": None}}}
+    from src.gimap.shared.orientation_notes import NO_RING_BELOW
+
+    below = {**ring, "reason": NO_RING_BELOW, "pole_figure": {
+        **ring["pole_figure"], "ring_not_determined": NO_RING_BELOW,
+        "relative_crystallinity": {"measured": -2.935, "measured_err": 0.017, "filled": None}}}
     row = _row(below)
-    assert row.mark == CHECK and row.value == "Background beside the ring above it · rDoC = -2.935 ± 0.017"
+    assert row.mark == CHECK and row.value == "Background beside the ring above it"  # (no bare negative rDoC)
+    assert "no ring above the background" not in row.tip and "-2.935 ± 0.017" in row.tip
     assert orientation_text(below, str) == "background beside the ring above it"
     from src.gimap.shared.orientation_notes import crystallinity_text
 

@@ -61,7 +61,8 @@ from .pipeline_rows import header_values, peak_search as _peak_search
 from .pipeline_rows import ring_row as _ring_row
 from .giwaxs_checks import (ABSORPTION_HINT, ABSORPTION_ITEM, PEAK_EDGE_HINT, PEAK_EDGE_ITEM, REFRACTION_ITEM,
                             REFRACTION_OPTION, SATURATION_HINT, SATURATION_ITEM, absorption_check, peak_edge_checks,
-                            refraction_check, refraction_hint, saturation_check, saturation_decision)
+                            refraction_check, refraction_hint, saturation_check, saturation_decision,
+                            default_critical_check)
 from .ring_frames import transmission_rings
 from .transmission_procedure import TRANSMISSION, TransmissionProcedureMixin
 from .run_record import exact_calibration
@@ -581,7 +582,8 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, LayerStepsMixin
             if any(abs(peak.q - q) <= 0.5 * peak.fwhm for peak in reliable):
                 self._call("crystallite_size", {"q_center": q})
         self._ring_on_screen(asked)
-        refraction = refraction_check(status.get("geometry"), min((peak.q for peak in reliable), default=None))
+        refraction = (default_critical_check(status.get("geometry"))
+                      or refraction_check(status.get("geometry"), min((peak.q for peak in reliable), default=None)))
         if refraction:
             self._attention(REFRACTION_ITEM, refraction, REFRACTION_OPTION, refraction_hint(status.get("geometry")))
         rings = self.catalog.results.rings

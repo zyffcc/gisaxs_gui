@@ -21,7 +21,7 @@ import numpy as np
 
 from src.gimap.shared.crystallite_size import Footprint, broadening_kernel, scherrer_size
 
-from ..domain.peak_window import AT_NARROWEST, WindowFit, WindowPeak
+from ..domain.peak_window import AS_WIDE, AT_NARROWEST, NOT_SIGNIFICANT, WindowFit, WindowPeak
 
 NO_INCIDENCE = "the frame has no incidence angle αi"
 NO_GEOMETRY = "the frame has no sample–detector distance or wavelength"
@@ -40,6 +40,9 @@ FOOTPRINT_HIDES = "a lower bound: the footprint's width hides the peak's own"
 FOOTPRINT_RANGE = "{low}–{high} nm for the footprint ±10 %"
 NO_INSTRUMENT = "a lower bound: the instrument's width is not given"
 FEW_POINTS = "a lower bound: the peak spans few points"
+NOT_SIGNIFICANT_SIZE = "no size: the peak is not significant, so its width is not determined"
+AS_WIDE_SIZE = "no size: the width ended at its limit (half the window), so it is not determined"
+"""A peak whose width the fit does not determine has no size, and no verdict of a halo either."""
 SENSITIVITY = 0.1
 """The footprint is also taken this much shorter and longer."""
 SHOWN_ABOVE = 0.05
@@ -157,6 +160,9 @@ def peak_size(k: int, fit: WindowFit, setup, step: float, convolved: str,
     if peak.unresolved_with:
         return {"size_nm": None, "size_err_nm": None, "lower": False, "range_nm": None,
                 "note": "no size: the peak is not resolved from its neighbour"}
+    for flag, note in ((NOT_SIGNIFICANT, NOT_SIGNIFICANT_SIZE), (AS_WIDE, AS_WIDE_SIZE)):
+        if flag in peak.note:
+            return {"size_nm": None, "size_err_nm": None, "lower": False, "range_nm": None, "note": note}
     size = _size_nm(peak, setup, convolved, step)
     if size.size is None:
         return {"size_nm": None, "size_err_nm": None, "lower": False, "range_nm": None, "note": size.reason}

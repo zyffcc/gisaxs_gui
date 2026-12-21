@@ -6,7 +6,11 @@
   and only with four or more orders;
 - a shift common to every order (refraction, the beam centre) gives D from the slope;
 - out-of-plane and in-plane peaks are never one series; sparse orders (1, 5, 9) and the rings of a crystal are none;
-- on the public Xeuss frame the run reports D between 2.84 and 2.97 nm from orders 1–4, out of plane, as a range.
+- out of plane, D depends on the film's critical angle: the row gives D on the other q_z axis too when the two differ,
+  and a ✓ only when αc was given and not taken from a crystal's density; a stack seen only inside the largest common
+  film is reported with four strict orders; a phase scale moves D as it moves every d;
+- on the public Xeuss frame the run reports D between 2.84 and 2.97 nm from orders 1–4, out of plane, as a range, and
+  about 3.07 nm inside the largest common film.
 """
 
 from __future__ import annotations
@@ -20,12 +24,15 @@ import pytest
 
 from src.gimap.features.assistant.application.pipeline_layers import layer_series
 from src.gimap.shared.layer_orders import find_orders
+from src.gimap.shared.refraction_notes import film_qz, vacuum_qz
 
 EXTERNAL = Path(__file__).parent / "data" / "external"
 Q1 = 0.31
 PUBLIC_Q = [0.2212, 0.4249, 0.6348, 0.8638, 1.3149, 1.5673, 1.8200, 2.5811, 2.7053]
 PUBLIC_ERR = [0.0008, 0.0003, 0.0007, 0.0012, 0.0011, 0.0076, 0.0025, 0.0004, 0.0010]
 """Peaks of the public Xeuss PbTe frame (rounded): four along the normal, then in-plane and other peaks."""
+CU = {"wavelength": 1.5406, "incidence": 0.235}
+CRYSTAL = "computed from the composition and crystal density of a CIF: PbTe"
 
 
 def _rows(q, side="", err=4e-4, poor=()):
@@ -76,6 +83,15 @@ def test_a_shift_of_every_order_gives_the_period_from_the_slope():
     assert "the refraction of the incident beam, not removed here" in layer["text"]
     layer, = layer_series(rows, refraction_removed=True)
     assert "the beam centre or the geometry" in layer["text"]
+
+
+def test_a_series_ends_before_two_missing_orders():
+    """The public MAPbI3 frame: a broad hump at 0.452 Å⁻¹, PbI₂ (001) at 0.899 and a perovskite peak at 2.225 lie at
+    1, 2 and 5 times one spacing; without the third and fourth order that is no series."""
+    assert find_orders([0.4524, 0.8989, 0.9972, 1.4091, 1.7247, 1.9902, 2.2255, 2.4382],
+                       [7e-4, 3e-4, 1e-4, 2e-4, 3e-4, 3e-4, 3e-4, 4e-4], below=0.5, data_from=0.15) is None
+    series = find_orders([0.1, 0.2, 0.4, 0.5, 0.7], [3e-4] * 5)  # (single missing orders: 3 and 6)
+    assert series.orders == (1, 2, 4, 5, 7)
 
 
 def test_exact_positions_show_no_shift_and_the_record_agrees_with_the_period():
@@ -169,6 +185,141 @@ def test_the_public_xeuss_frame_reports_its_layer_period_as_a_range(tmp_path):
     assert layer["period_range_nm"] == pytest.approx([2.84, 2.97], abs=0.01)
     decision, = [entry for entry in report["decisions"] if entry["what"] == "layer period"]
     assert decision["decision"].startswith("D between 2.84 and 2.97 nm from orders 1–4")
-    assert "Layer period: D between 2.84 and 2.97 nm" in pipeline_markdown(report)
+    markdown = pipeline_markdown(report)
+    assert "Layer period: D between 2.84 and 2.97 nm" in markdown
+    record = {"measurement": "giwaxs", "geometry": {"distance_m": 0.3, "wavelength_angstrom": 1.5406,
+                                                    "incidence_deg": 0.235}}  # (a run writes its frame's record)
+    methods = pipeline_markdown({**report, "analysis_record": record}).split("## Methods", 1)[1]
+    assert ("The orders q_h = h q₁ (h = 1, 2, 3, 4) of the peaks along the surface normal lie further from one spacing "
+            "than their errors allow; the range of 2π h/q_h is given for the layer period. It was also calculated with "
+            "q_z inside a film of critical angle 0.385°") in methods
     row, = [row for row in giwaxs_rows(report) if row.name == "Layer period"]
     assert row.mark == CHECK and row.value.startswith("2.84–2.97 nm · orders 1–4 · out of plane")
+    assert row.value.endswith(" · 3.066 ± 0.013 nm with αc 0.385°")
+    assert "Refraction is not removed: with q_z inside a film of αc = 0.385°" in decision["decision"]
+
+
+def test_without_the_films_critical_angle_the_row_also_gives_d_inside_the_largest_common_film():
+    from src.gimap.features.assistant.presentation.guided_glance import CHECK, _layer_row
+
+    layer, = layer_series(_rows(PUBLIC_Q[:4], side="out"), refraction_removed=False, optics=CU)
+    other = layer["other_q_axis"]
+    assert other["critical_angle_deg"] == pytest.approx(0.385, abs=5e-4) and other["orders"] == [1, 2, 3]
+    assert other["strict"]
+    assert other["period_nm"] == pytest.approx(3.066, abs=0.002) and layer["check"]
+    assert ("Refraction is not removed: with q_z inside a film of αc = 0.385° (the largest of common films at this "
+            "wavelength) these peaks give D = 3.06") in layer["text"]
+    assert layer["text"].endswith("before reporting D.")
+    row = _layer_row(layer)
+    assert row.mark == CHECK and row.value.endswith(" nm with αc 0.385°")
+
+
+def test_a_critical_angle_from_a_crystals_density_is_no_check_mark_and_the_order_it_drops_is_named():
+    from src.gimap.features.assistant.presentation.guided_glance import CHECK, OK, _layer_row
+
+    film = [film_qz(q, CU["wavelength"], CU["incidence"], 0.3724) for q in PUBLIC_Q[:4]]
+    for source, mark in ((CRYSTAL, CHECK), ("entered in Mask & Corrections", OK)):
+        optics = {**CU, "critical": 0.3724, "source": source}
+        layer, = layer_series(_rows(film, side="out"), optics=optics)
+        assert layer["orders"] == [1, 2, 3] and layer["strict"] and layer["check"] == (mark == CHECK)
+        assert "lies 13 % of q₁ from order 4 and is left out." in layer["text"]
+        assert "With q_z in vacuum (no refraction) these peaks give D between 2.84 and 2.97 nm (orders 1–4)." \
+            in layer["text"]
+        assert ("that of the crystal, from the density in its CIF" in layer["text"]) == (source == CRYSTAL)
+        row = _layer_row(layer)
+        assert row.mark == mark and row.value.endswith(" · 2.84–2.97 nm without refraction")
+
+
+def test_the_two_axes_agreeing_add_nothing():
+    q = [vacuum_qz(h * Q1, CU["wavelength"], 2.0, 0.2) for h in range(1, 4)]
+    layer, = layer_series(_rows(q, side="out"), optics={"wavelength": CU["wavelength"], "incidence": 2.0,
+                                                        "critical": 0.2})
+    assert "other_q_axis" not in layer and not layer["check"] and "vacuum" not in layer["text"]
+
+
+def test_a_stack_seen_only_inside_the_largest_common_film_needs_four_strict_orders():
+    from src.gimap.features.assistant.presentation.guided_glance import CHECK, _layer_row
+
+    q = [vacuum_qz(h * 0.20944, CU["wavelength"], CU["incidence"], 0.30) for h in range(1, 5)]
+    assert layer_series(_rows(q, side="out"), refraction_removed=False) == []
+    layer, = layer_series(_rows(q, side="out"), refraction_removed=False, optics=CU)
+    assert layer["q_axis_critical_angle_deg"] == pytest.approx(0.385, abs=5e-4) and layer["check"]
+    assert layer["orders"] == [1, 2, 3, 4]
+    assert "in vacuum q_z these peaks are no series of one spacing" in layer["text"]
+    assert _layer_row(layer).mark == CHECK and "q_z in a film of αc 0.385° (αc not given)" in _layer_row(layer).value
+    assert layer_series(_rows(q[:3], side="out"), refraction_removed=False, optics=CU) == []
+
+
+def test_a_phase_scale_is_named_beside_d():
+    from src.gimap.features.assistant.presentation.guided_glance import CHECK, _layer_row
+
+    scale = {"phase": "PbTe", "relative_d": -0.07}
+    layer, = layer_series(_rows([h * Q1 for h in range(1, 4)], side="out"), scales=[scale])
+    assert layer["check"] and layer["text"].endswith("(PbTe: every d 7.0 % smaller) is a changed lattice or an error "
+                                                     "of the geometry; an error of the geometry moves D by the same "
+                                                     "share.")
+    assert _layer_row(layer).mark == CHECK and _layer_row(layer).value.endswith("see the phase scale under To check")
+
+
+def test_the_decision_reads_in_chinese():
+    from src.gimap.app.presentation.i18n import apply_language
+    from src.gimap.features.assistant.presentation.guided_words import words
+
+    rows = _rows(PUBLIC_Q[:4], side="out", poor=PUBLIC_Q[:2])
+    layer, = layer_series(rows + _rows([1.25], side="out"), refraction_removed=False, optics=CU)
+    apply_language("zh")
+    try:
+        text = words(layer["text"])
+    finally:
+        apply_language("en")
+    assert text.startswith("D 在 2.84 到 2.97 nm 之间，来自第 1–4 级")
+    assert "折射未去除" in text and "D = 3.065 ± 0.012 nm（第 1–3 级）" in text and "q₁ 的" in text
+    assert not any(word in text for word in ("Refraction", "The fits", "Give the", "left out", "these peaks"))
+
+
+@pytest.mark.parametrize("ratio", [1.0005, 1.05, 1.15, 2.0, 10.0])
+def test_vacuum_qz_inverts_film_qz_also_just_above_the_critical_exit(ratio):
+    """The inverse is exact: a fixed-point iteration would oscillate where sin αf < 1.155 sin αc."""
+    wavelength, critical = 1.5406, 0.385
+    k = 2 * math.pi / wavelength
+    for incidence in (0.1, 0.235, 0.6):
+        kinematic = k * (math.sin(math.radians(incidence)) + ratio * math.sin(math.radians(critical)))
+        film = film_qz(kinematic, wavelength, incidence, critical)
+        assert vacuum_qz(film, wavelength, incidence, critical) == pytest.approx(kinematic, rel=1e-12)
+
+
+def test_the_fields_starting_value_is_never_a_check_mark():
+    from src.gimap.features.assistant.presentation.guided_glance import CHECK, _layer_row
+    from src.gimap.shared.refraction_notes import CRITICAL_DEFAULT
+
+    q = [vacuum_qz(h * Q1, CU["wavelength"], 2.0, 0.15) for h in range(1, 4)]
+    layer, = layer_series(_rows(q, side="out"), optics={"wavelength": CU["wavelength"], "incidence": 2.0,
+                                                        "critical": 0.15, "source": CRITICAL_DEFAULT})
+    assert layer["check"] and layer["default_critical"] and "the field's starting value" in layer["text"]
+    row = _layer_row(layer)
+    assert row.mark == CHECK and row.value.endswith(" · αc is the field's starting value")
+
+
+def test_peaks_no_sector_puts_near_the_normal_get_no_other_q_z_axis():
+    q = [vacuum_qz(h * 0.20944, CU["wavelength"], CU["incidence"], 0.30) for h in range(1, 5)]
+    assert layer_series(_rows(q), refraction_removed=False, optics=CU) == []  # (only a film axis series: needs "out")
+    layer, = layer_series(_rows(PUBLIC_Q[:4]), refraction_removed=False, optics=CU)
+    assert "other_q_axis" not in layer and "Refraction is not removed" not in layer["text"]
+
+
+def test_no_series_on_the_other_axis_is_said_without_a_range_of_two():
+    from src.gimap.features.assistant.presentation.guided_glance import CHECK, _layer_row
+
+    layer, = layer_series(_rows([0.06, 0.12, 0.18], side="out"), refraction_removed=False, optics=CU)
+    assert layer["strict"] and layer["check"] and not layer["other_q_axis"].get("orders")
+    assert "these peaks are no series of one spacing, so D holds for a film of small αc only." in layer["text"]
+    assert "between the two" not in layer["text"]
+    row = _layer_row(layer)
+    assert row.mark == CHECK and row.value.endswith(" · no series with αc 0.385°")
+
+
+def test_a_left_out_peak_is_measured_from_the_shifted_line():
+    rows = _rows([h * Q1 + 0.008 for h in range(1, 5)] + [5 * Q1 + 0.008 - 0.026], side="out")
+    layer, = layer_series(rows, refraction_removed=True)
+    assert layer["period_from"].startswith("slope") and layer["orders"] == [1, 2, 3, 4]
+    assert "lies 8.4 % of q₁ from order 5 and is left out." in layer["text"]  # (5.8 % from h b alone)

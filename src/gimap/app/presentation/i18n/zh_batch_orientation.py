@@ -21,6 +21,8 @@ BATCH_ORIENTATION_ZH = {
     "This frame has no I(χ) ring.": "这一帧没有 I(χ) 环。",
     "f not determined: rDoC is not above 3 times its error (no ring above the background in this frame)":
         "f 未确定：rDoC 未超过其误差的 3 倍（这一帧中没有高出背景的环）",
+    "f not determined: rDoC lies more than 3 times its error below zero (the background beside the ring lies above "
+    "it)": "f 未确定：rDoC 低于零超过其误差的 3 倍（环旁的背景高于环）",
     "f not determined: rDoC is not above 3 times its error (the ring does not stand above the background you gave)":
         "f 未确定：rDoC 未超过其误差的 3 倍（环不高于你给出的背景）",
     "f not determined: I(q) in the window does not stand above I(q) beside it, in any {sector} deg of chi "

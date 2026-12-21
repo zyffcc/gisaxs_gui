@@ -198,6 +198,12 @@ MODEL_FREE_ZH = {
     "The brightest diffuse row lies at or below the sample horizon, where no Yoneda band can be: αi = {incidence}° or "
     "the beam centre is likely off.":
         "最亮的漫散射行位于样品地平线上或地平线以下，那里不可能有 Yoneda 带：αi = {incidence}° 或光束中心很可能有偏差。",
+    "none inside the range searched: the brightest row is at its end (αf = {angle}°)":
+        "搜索范围内没有：最亮的行在范围的端点（αf = {angle}°）",
+    "The intensity beside the specular rod still rises at the end of the range searched (from the horizon to αf = 1.5° "
+    "or the top of the frame), so no band lies inside it, and no critical angle or electron density is read from it.":
+        "镜面反射杆旁的强度在搜索范围（从地平线到 αf = 1.5° 或帧的顶端）的端点仍在上升，所以范围内没有 Yoneda 带，"
+        "也不从中读出临界角或电子密度。",
     "none: no Yoneda band between the horizon and αf = 1.5°": "无：地平线与 αf = 1.5° 之间没有 Yoneda 带",
     "For one value, give the film's critical angle: Mask & corrections ▸ Corrections ▸ Refraction in the film, αc.":
         "要得到单一数值，请给出薄膜的临界角：掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc。",
