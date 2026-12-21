@@ -31,10 +31,15 @@ def odd_reason(frame, axis: str = "q") -> str:
         times=f"{frame.z:.0f}", axis=axis, q=f"{frame.q:.4g}")
 
 
-def change_text(change, axis: str = "q") -> str:
-    """What grows and falls from one stage to the next; ``axis`` names the x of the series."""
-    grows = ", ".join(f"{q:.4g} (+{percent:.0f} %)" for q, percent in change.rises)
-    drops = ", ".join(f"{q:.4g} ({percent:.0f} %)" for q, percent in change.falls)
+def change_text(change, axis: str = "q", names=None) -> str:
+    """What grows and falls from one stage to the next; ``axis`` names the x of the series; ``names``: x → the
+    reflection there (``PbI2 001``; "" for none), said beside the change."""
+    def entry(q, percent: str) -> str:
+        name = names(q) if names is not None else ""
+        return f"{q:.4g} ({name}, {percent})" if name else f"{q:.4g} ({percent})"
+
+    grows = ", ".join(entry(q, f"+{percent:.0f} %") for q, percent in change.rises)
+    drops = ", ".join(entry(q, f"{percent:.0f} %") for q, percent in change.falls)
     parts = [tr("grows most at {axis} {list}").format(axis=axis, list=grows) if grows else "",
              tr("falls most at {axis} {list}").format(axis=axis, list=drops) if drops else ""]
     return tr("Stage {a} → {b}: {what}").format(a=change.stage - 1, b=change.stage,

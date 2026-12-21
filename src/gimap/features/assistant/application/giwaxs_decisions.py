@@ -28,7 +28,8 @@ from src.gimap.shared.orientation_notes import TILT_SOLID_ANGLE, polarization_te
 from ..domain import MAX_PEAKS
 from ..domain.orientation import NORMAL_CHI, PLANE_CHI, TEXTURE_SIGMAS, WEAK_HERMAN
 
-MORE_PEAKS = "--max-peaks N on the command line; max_peaks of find_peaks or run_standard_pipeline"
+MORE_PEAKS = ("Fit More Peaks under the peak table of Results, --max-peaks N on the command line; max_peaks of "
+              "find_peaks or run_standard_pipeline")
 """How to fit more candidates than the default (the GUI's Run Automatic Analysis has no setting for it)."""
 
 

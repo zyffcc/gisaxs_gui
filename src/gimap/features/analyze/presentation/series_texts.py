@@ -72,6 +72,13 @@ VIEW_WORDS = {
 }
 """The halves a map of a signed cut holds, in its title line (nothing for both halves as measured)."""
 STALE_SETTINGS = "Built with other settings — Build Map again."
+STALE_NAMED = "Built with other settings ({changes}) — Build Map again."
+"""(``changes``: the settings that differ, ``settings_changes``, translated)"""
+
+
+def changes_text(changes) -> str:
+    """``geometry: A → B; mask`` from ``settings_changes``, the words translated."""
+    return "; ".join(tr(word) + (f": {detail}" if detail else "") for word, detail in changes)
 STALE_CURVE = "The Curve box shows another curve ({curve}) — Build Map stacks it."
 
 FRAME_TITLE = "Frame {n}: {label}"
@@ -165,6 +172,9 @@ GRAZING_NOTE = ("At grazing incidence a change of the sample's height (a heating
                 "too, by about Δz / (L tan αi). A peak that does not change (substrate, internal standard) removes this: "
                 "In-situ corrections (reference peak) in Batch Export.")
 NO_TIME = "The frames of this map carry no time (no time stamp per frame, no exposure time of one file)."
+TIME_UNAVAILABLE = ("Time (s) is not available: the frames of this map carry no time stamp and no exposure time. The "
+                    "axis shows frame numbers. Frames taken at a constant interval: Time Step… (Options ▸ Logged "
+                    "quantity); else a log of the run with a time column (Log File…).")
 STAGES_NEED = "Stages need {n} frames or more (this map has {rows})."
 STAGES_NEED_EXPORT = "Stages are found in a map of {n} frames or more (this map has {rows})."
 TEMPLATES = (
@@ -174,7 +184,8 @@ TEMPLATES = (
     OPTIONS_TITLE, OPTIONS_RANGE, OPTIONS_FROM,
     SUM_SWITCHED_OFF, NO_FRAMES_IN_RANGE, MAP_FRAMES, MAP_FRAMES_OF, MAP_ROWS, MAP_SUMS, MAP_SUMS_SHORT,
     *MAP_TIME.values(),
-    *VIEW_WORDS.values(), STALE_SETTINGS, STALE_CURVE, FRAME_TITLE, FRAME_OF_TITLE, SUM_OF, SUM_SHORT, FRAME_NAME,
+    *VIEW_WORDS.values(), STALE_SETTINGS, STALE_NAMED, STALE_CURVE, FRAME_TITLE, FRAME_OF_TITLE, SUM_OF, SUM_SHORT,
+    FRAME_NAME,
     READOUT, TRACE_INTENSITY, TRACE_PEAK, TRACE_NEAREST, TRACE_NO_POINT, NO_STAGES, NO_TIME, STAGES_NEED,
     STAGES_NEED_EXPORT, SPACING_NEEDS_Q, STRAIN_REFERENCE, SPACING_ALIGNED, PEAK_WINDOW_FIRST, GRAZING_HERE, GRAZING_NOTE,
 )
@@ -299,7 +310,8 @@ __all__ = [
     "MAP_WAITING", "MAP_ALIGNED", "MAP_NORMALISED",
     "NEEDS_GEOMETRY", "NO_FRAMES_IN_RANGE", "NO_STAGES", "NO_TIME", "OPTIONS_FROM", "OPTIONS_RANGE", "OPTIONS_TITLE",
     "FIRST_PEAK_KINDS", "GRAZING_HERE", "GRAZING_NOTE", "SPACING_ALIGNED", "PEAK_LABELS", "PEAK_WINDOW_FIRST", "TRACE_PEAK_FIRST", "PEAK_NAMES", "SPACING_KINDS", "SPACING_NEEDS_Q", "STRAIN_REFERENCE", "RANGE_FROM", "RANGE_ONLY", "READOUT", "STAGES_NEED",
-    "STAGES_NEED_EXPORT", "STALE_CURVE", "STALE_SETTINGS", "SUM_OF", "SUM_SHORT", "SUM_SWITCHED_OFF", "TEMPLATES",
+    "STAGES_NEED_EXPORT", "STALE_CURVE", "STALE_NAMED", "STALE_SETTINGS", "changes_text", "SUM_OF", "SUM_SHORT",
+    "SUM_SWITCHED_OFF", "TEMPLATES",
     "TRACE_INTENSITY", "TRACE_NEAREST", "TRACE_NO_POINT", "TRACE_PEAK", "TRACE_WORDS", "VIEW_WORDS", "cut_sentence",
     "frame_title", "grazing_note", "grazing_text", "halves_words", "map_group", "map_title", "map_words", "range_words", "row_fact", "sum_note",
     "offsets_text",

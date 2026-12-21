@@ -58,8 +58,9 @@ SYMMETRY_TEXTS = (NO_SPACE_GROUP, POSITIONS_ONLY)
 """The same, without values."""
 POWDER, PLANE, AXIS = "powder", "plane", "axis"
 ORIENTATIONS = (POWDER, PLANE, AXIS)
-PHASE_COLORS = ("#f97316", "#22d3ee", "#a3e635", "#f472b6", "#facc15", "#c084fc", "#38bdf8", "#fb7185")
-"""Marker colours of the phases in order (data colours, readable on the light and dark image backgrounds)."""
+PHASE_COLORS = ("#eab308", "#22d3ee", "#a3e635", "#f472b6", "#c084fc", "#38bdf8", "#fb7185", "#14b8a6")
+"""Marker colours of the phases in order (data colours, readable on the light and dark image backgrounds), none of
+them a region's (the in-plane I(q) is orange, the full ring blue …): a reflection mark is never read as a curve."""
 DEFAULT_Q_MAX = 3.0
 ASSIGNMENT_RULE = "nearest reflection within max(3 σ(q0), FWHM/2)"
 """The rule of ``assign_peaks`` and Fit Peaks in a Window, as records state it (Physics and Methods eq. 7.42)."""
@@ -463,6 +464,8 @@ def assign_peaks(peaks: Sequence[dict], specs: Sequence[PhaseSpec], q_max: Optio
         if "q_window" in peak:
             low, high = peak["q_window"]
             record["q_window"] = [low, high]
+            if "q_window_source" in peak:
+                record["q_window_source"] = peak["q_window_source"]
             record["overlapping_phases"] = sorted({line.phase for line in found
                                                    if low <= line.q <= high and line.phase != record["phase"]})
         assignments.append(record)
@@ -497,11 +500,24 @@ def with_color(spec: PhaseSpec, index: int) -> PhaseSpec:
     return replace(spec, color=PHASE_COLORS[index % len(PHASE_COLORS)])
 
 
+def reflection_names(qs: Sequence[float], specs: Sequence[PhaseSpec], half_width: float) -> list[str]:
+    """``PbI2 001`` (with the hkl of the same phase also near: ``002/110``) of the reflection of the visible phases
+    nearest each q within ``half_width`` (Å⁻¹: a point of a map stands for its bin), else ""."""
+    from src.gimap.shared.hkl_labels import hkl_label
+
+    if not qs or not any(spec.visible for spec in specs) or not half_width > 0:
+        return ["" for _ in qs]
+    rows = [{"q": float(q), "q_err": None, "fwhm": 2.0 * half_width} for q in qs]
+    found = assign_peaks(rows, specs)["assignments"]
+    return [f"{record['phase']} {hkl_label(record)}" if record.get("assigned") else "" for record in found]
+
+
 __all__ = [
     "ASSIGNMENT_RULE", "AXIS", "DEFAULT_Q_MAX", "IndexingSettings", "Marker", "ORIENTATIONS", "PHASE_COLORS", "PLANE",
     "POWDER",
     "SYMMETRY_TEMPLATES", "SYMMETRY_TEXTS",
     "PhaseOverlay", "PhaseSpec", "assign_peaks", "candidates", "detector_positions", "film_critical_angle",
-    "indexing_record", "overlays", "phase_from_cif", "phase_from_saved", "phase_overlay", "q_y_of", "saved_phase",
+    "indexing_record", "overlays", "phase_from_cif", "phase_from_saved", "phase_overlay", "q_y_of",
+    "reflection_names", "saved_phase",
     "table_rows", "with_color",
 ]

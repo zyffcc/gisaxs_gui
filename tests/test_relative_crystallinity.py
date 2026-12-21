@@ -103,7 +103,7 @@ def test_an_rdoc_below_zero_or_within_three_errors_is_not_determined_and_says_wh
 
     negative = crystallinity_text({"measured": -2.94, "measured_err": 0.8, "filled": None, "unmeasured_deg": [[0, 1]]})
     assert negative.startswith("Relative crystallinity (rDoC) not determined: -2.94 ± 0.80 is not above 3 times")
-    assert "background lies above" in negative and "at least" not in negative
+    assert "lies above" in negative and "at least" not in negative  # (far below zero: the background beside it)
     small = crystallinity_text({"measured": 1.0, "measured_err": 0.5, "filled": 1.1, "filled_share": 0.1})
     assert small.startswith("Relative crystallinity (rDoC) not determined") and "no ring stands above" in small
     assert crystallinity_text({"measured": 5.0, "measured_err": 0.1, "filled": None,

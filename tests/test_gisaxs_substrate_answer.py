@@ -47,6 +47,7 @@ def test_the_substrate_chosen_goes_to_the_run(qt_application, monkeypatch) -> No
     stand_in.notes_edit = type("Notes", (), {"toPlainText": lambda self: ""})()
     stand_in._answers = {"substrate": "glass", "incidence_deg": "0.2"}
     stand_in._status = lambda: {}
+    stand_in.peak_cap = None
     options = guided_analysis.GuidedAnalysis.options(stand_in)
     assert options.substrate == "glass" and options.incidence_deg == 0.2
 

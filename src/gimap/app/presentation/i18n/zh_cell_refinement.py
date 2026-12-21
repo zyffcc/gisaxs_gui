@@ -54,4 +54,6 @@ CELL_REFINEMENT_ZH = {
     "a calibrant.":
         "每个晶胞边长都比参考值{direction}（{change} %）。样品到探测器距离或波长的误差会使所有 q 同向移动，"
         "正好给出这种结果；这么大的应变或成分变化较少见。请先检查几何：几何… ▸ 按已知峰定距离，用衬底的衍射或标样。",
+    "Starting cell edited from the CIF: {cell} (CIF {reference}); the changes are against the CIF.":
+        "起始晶胞已在 CIF 基础上修改：{cell}（CIF 为 {reference}）；相对变化仍以 CIF 为参考。",
 }

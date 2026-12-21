@@ -81,6 +81,15 @@ def test_a_log_monitor_divides_a_frame_by_its_value_over_the_median() -> None:
 def test_the_column_is_matched_to_the_rows_and_refused_when_it_cannot_be_a_monitor(tmp_path: Path) -> None:
     log = read_quantity_log(_fio(tmp_path / "scan_00012.fio"))
     assert monitor_columns(log) == ["petra_beamcurrent", "ion1", "temperature"]  # (named like a monitor first)
+    # A clock and a point counter are never offered (the walkthrough was offered the time column); an exposure time,
+    # named like a clock but not rising, is.
+    from types import SimpleNamespace
+
+    clocked = SimpleNamespace(names=lambda: ["time_s", "pt_no", "exposure_time", "ion1"], quantities={
+        "time_s": [0.0, 10.0, 20.0], "pt_no": [1, 2, 3], "exposure_time": [0.5, 0.5, 0.5], "ion1": [9.0, 8.0, 9.5]})
+    assert monitor_columns(clocked) == ["ion1", "exposure_time"]
+    stepped = SimpleNamespace(names=lambda: ["exposure_time"], quantities={"exposure_time": [0.5, 0.5, 1.0, 1.0]})
+    assert monitor_columns(stepped) == ["exposure_time"]  # stepped up during the run: an exposure, not a clock
     table = monitor_table(_series(), log, "petra_beamcurrent")
     assert (table.name, table.matched, table.total, table.dark) == ("petra_beamcurrent of scan_00012.fio", 8, 8, ())
     assert table.median == pytest.approx(np.median(CURRENT))

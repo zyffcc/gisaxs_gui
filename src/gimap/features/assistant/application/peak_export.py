@@ -32,7 +32,7 @@ def peak_table_csv(report: dict) -> str:
     for key in ("frame", "frames", "software_version", "created", "inputs", "analysis_record",
                 "geometry", "header_wavelength_A", "header_distance_mm", "mask", "peak_search", "error_model"):
         if key in report:
-            output.write(f"# {key}: {json.dumps(report[key], ensure_ascii=False)}\n")
+            output.write(f"# {key}: {json.dumps(_compact(key, report[key]), ensure_ascii=False)}\n")
     for key, value in reported_incidence(report).items():
         output.write(f"# {key}: {json.dumps(value, ensure_ascii=False)}\n")
     # Keep a compact decision when the report has no embedded Analyze record.
@@ -57,6 +57,19 @@ def peak_table_csv(report: dict) -> str:
                          peak.get("phase"), peak.get("hkl"), peak.get("delta_q"), peak.get("ambiguous"),
                          peak.get("tentative"), json.dumps(peak.get("alternatives") or [], ensure_ascii=False)))
     return output.getvalue()
+
+
+REPRODUCTION_ELSEWHERE = ("the recipe to repeat the reduction (its reference values, about 100-200 kB) is in the "
+                          "report's record (Save Report..., report.json), not in this table")
+
+
+def _compact(key, value):
+    """The Analyze record without its reproduction recipe: the table keeps how the curve was made (geometry, mask,
+    corrections, incidence), the report keeps how to repeat it (a header line of 0.2 MB opens badly)."""
+    if key != "analysis_record" or not isinstance(value, dict) or "reproduction" not in value:
+        return value
+    return {**{name: item for name, item in value.items() if name != "reproduction"},
+            "reproduction": REPRODUCTION_ELSEWHERE}
 
 
 def _number(value):

@@ -175,6 +175,16 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         self.results.refineRequested.connect(lambda: self._for_this_frame() and self.refineRequested.emit())
         self.results.solutionRequested.connect(lambda row: self._for_this_frame() and self.solutionRequested.emit(row))
         self.results.resolutionRequested.connect(self._offer_resolution)
+        self.results.morePeaksRequested.connect(self._fit_more_peaks)
+
+    peak_cap: Optional[int] = None
+    """Candidate peaks to fit, when Fit More Peaks asked for more than the default (kept for the next runs)."""
+
+    def _fit_more_peaks(self, cap: int) -> None:
+        if self._busy():
+            return
+        self.peak_cap = int(cap)
+        self.run()
 
     def _offer_resolution(self) -> None:
         resolution = powder_resolution(self.report or {})
@@ -268,6 +278,8 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
                     values[option] = float(text.replace(",", "."))
                 except ValueError:
                     continue
+        if self.peak_cap:
+            values["max_peaks"] = self.peak_cap
         technique = detected_technique(self._status(), bool(values.get("calibration")))
         if technique is not None:  # Analyze on Auto: the technique it detected, without switching its mode
             values["technique"] = technique

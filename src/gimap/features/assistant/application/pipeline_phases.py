@@ -100,6 +100,10 @@ def pole_direction(ring) -> Optional[float]:
     return 0.0 if top < 20.0 else 90.0 if top > 70.0 else None
 
 
+UNASSIGNED = "{n} clear peak(s) match none of the phases given: q = {q} Å⁻¹ (d = {d} Å)"
+"""A phase matched some peaks and an unflagged peak is left: another phase, or an intermediate, may be there."""
+UNASSIGNED_NEXT = ("Phases ▸ Rank Phases… ranks the CIF files of a folder against the peaks left unexplained; peaks at "
+                   "q, 2q, 3q along the normal are the orders of one layer spacing.")
 ASSIGN_RULE = (
     "Nearest powder-ring position of the phases given ({phases}) within max(3 σ(q0), FWHM/2). "
     "Multiple reflection families in the window make the assignment ambiguous."
@@ -151,6 +155,13 @@ class PhaseStepsMixin:
         decision = f"{len(assigned)} of {len(items)} peaks: " + "; ".join(assignment_text(item) for item in assigned)
         if missing:
             decision += f"; not assigned: {', '.join(missing)}"
+        measured = [peak for peak in search.peaks if peak.q]  # (as the assignment lists them: ``assign_peaks``)
+        clear = [(item, peak) for item, peak in zip(items, measured)
+                 if not item.get("assigned") and not peak.flags and math.isfinite(peak.q) and peak.q > 0]
+        if assigned and clear:  # (no phase matched at all: the assignment's own line says so)
+            q = ", ".join(format_number(item["q"], item.get("q_err"), value_only=True) for item, _ in clear)
+            d = ", ".join(f"{2 * math.pi / peak.q:.3g}" for _, peak in clear)
+            self._attention("unassigned peaks", UNASSIGNED.format(n=len(clear), q=q, d=d), None, UNASSIGNED_NEXT)
         names = ", ".join(phase.get("name", "?") for phase in found["phases"])
         incidence = (self.catalog.results.status or {}).get("incidence_measurement")
         axis = axis_text(found.get("q_axis") or {}, incidence)
@@ -167,7 +178,7 @@ class PhaseStepsMixin:
         reasons = pole.get("quality_reasons") or []
         q = sum(ring.q_window) / 2
         limits = wide_range(pole.get("systematics") or {})
-        if ring.herman is not None and limits:  # the range is the answer: said in the ring's row, no point to check
+        if limits:  # the range is the answer: said in the ring's row, no point to check
             low, high = range_ends(limits)
             self._decide("orientation factor", f"q = {q:.4g} Å⁻¹: f between {low} and {high}", RANGE_RULE)
         two = (pole.get("systematics") or {}).get("two_directions") or {}

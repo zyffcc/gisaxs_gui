@@ -9,6 +9,13 @@ def _estimate(value, sigma, scale=1, *, compact=False):
     return format_number(value * scale, None if sigma is None else sigma * scale, compact=compact)
 
 
+def _cell(cell):
+    a, b, c, alpha, beta, gamma = (float(value) for value in cell)
+    angles = "" if all(abs(angle - 90.0) < 1e-6 for angle in (alpha, beta, gamma)) else \
+        f", α = {alpha:.6g}°, β = {beta:.6g}°, γ = {gamma:.6g}°"
+    return f"a = {a:.6g} Å, b = {b:.6g} Å, c = {c:.6g} Å" + angles
+
+
 def cell_lines(records):
     lines = ["The fit uses peak-centre errors and checks the reflection windows again at the fitted metrics "
              "and offsets. Unresolved families share an unknown intensity ratio on a textured frame and "
@@ -16,6 +23,11 @@ def cell_lines(records):
              "more peaks than metric parameters and an independent shift column.", ""]
     for phase in records:
         lines += [f"**{phase['phase']}** ({phase['system']})", ""]
+        spec = phase.get("phase_spec") or {}
+        start, reference = spec.get("cell"), spec.get("reference_cell")
+        if start and reference and any(abs(float(x) - float(y)) > 1e-6 for x, y in zip(start, reference)):
+            lines += [f"Starting cell edited from the CIF: {_cell(start)} (CIF {_cell(reference)}); the relative "
+                      "changes are against the CIF.", ""]
         if phase["ok"]:
             lines += ["| Parameter | Refined ± 1σ | Reference | Relative change (%) |",
                       "|---|---:|---:|---:|"]
@@ -26,6 +38,13 @@ def cell_lines(records):
                              f"{format_number(phase['reference'][key], phase.get('reference_errors', {}).get(key), compact=True, digits=5)} | {delta} |")
             shift = (_estimate(phase["zero_shift"], phase["zero_shift_error"])
                      if phase["zero_shift_error"] is not None else "0 (fixed)")
+            change = phase.get("uniform_change")
+            if change:
+                low, high = (f"{100.0 * value:+.1f}" for value in change)
+                lines += ["", f"Every cell length is {'larger' if change[0] > 0 else 'smaller'} than the reference "
+                          f"({low if low == high else f'{low} … {high}'} %). An error of the sample–detector "
+                          "distance or the wavelength moves every q the same way and gives this; check the geometry "
+                          "(Geometry… ▸ Distance from a known peak) before reading it as strain."]
             lines += ["", f"χ²red = {format_number(phase['chi2_red'])}, {phase['dof']} degrees of freedom. "
                       f"Additive q shift = {shift} Å⁻¹.", "",
                       "| h k l | Measured q ± σ (Å⁻¹) | Observed − fitted (Å⁻¹) |",

@@ -73,6 +73,11 @@ TREND_FIT_ZH = {
     "scatter more than their errors; the errors given are scaled by √χ²ᵥ.":
         "残差超出数据点的误差（χ²ᵥ = {chi2}）：模型可能没有跟上趋势，或各帧的离散大于其误差；给出的误差已"
         "乘以 √χ²ᵥ。",
+    "The points scatter about the model much less than their errors (χ²ᵥ = {chi2}): their errors may be too "
+    "large, or neighbouring frames share their errors (a common background or normalisation); the errors "
+    "given rest on the points' errors, not on the scatter.":
+        "数据点相对模型的离散远小于其误差（χ²ᵥ = {chi2}）：可能是数据点的误差偏大，或相邻帧的误差相关（共同的背景或归一化）；"
+        "给出的误差基于数据点的误差，而不是离散。",
     "The points have no errors: the fit is unweighted, its errors from the scatter about the model.":
         "数据点没有误差：拟合未加权，误差由数据点相对模型的离散得到。",
     "n lies outside the usual 0.5–4.5 of JMAK: check t₀ and that the temperature was constant.":

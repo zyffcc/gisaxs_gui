@@ -314,6 +314,21 @@ def test_a_saved_instrument_profile_is_kept(tmp_path: Path) -> None:
     assert report["ok"] and "kept the instrument profile" in decision(report, "geometry")["decision"]
     assert not any(step["tool"] == "find_calibration_files" for step in report["steps"])
     assert besides_refraction(report) == []  # the profile has αi
+    assert "the person's own calibration" in decision(report, "geometry")["why"]
+
+
+def test_a_profile_made_from_a_calibration_nobody_named_is_not_called_the_persons_own(monkeypatch) -> None:
+    """A profile saved earlier from the .poni beside a frame (or a search) was found, not chosen: the decision says
+    so and where to replace it, instead of calling it the person's own calibration."""
+    workbench = FakeWorkbench()
+    status = workbench.status
+    monkeypatch.setattr(workbench, "status", lambda: {**status(), "geometry": {
+        **status()["geometry"], "calibration_origin": "automatic_search"}})
+    catalog = ToolCatalog(workbench, AnalysisGoals(goals=tuple(GOALS), permission=PERMISSION_AUTO), RunResults())
+    report = StandardPipeline(catalog).run()
+    kept = decision(report, "geometry")
+    assert "kept the instrument profile" in kept["decision"]
+    assert "found without being named" in kept["why"] and "own calibration" not in kept["why"]
 
 
 def test_the_ring_left_on_screen_is_the_strongest_one_analysed(monkeypatch) -> None:

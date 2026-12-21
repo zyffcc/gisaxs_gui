@@ -46,8 +46,16 @@ def crystal_lines(phases: list[dict], word=str) -> list[str]:
                         plane = axes_text([population["axis"]])
                         width = format_number(population["fwhm_deg"], population["fwhm_err_deg"], compact=True)
                         fraction = format_number(population["fraction"], population["fraction_err"], compact=True)
+                        if population.get("share_determined", True) is False:  # (said below the table)
+                            fraction = f"not determined ({fraction})"
                         lines.append(f"| {plane} | {width} | {fraction} |")
                     lines.append("")
+                    for population in phase["populations"]:
+                        if population.get("share_determined", True) is False:
+                            plane = axes_text([population["axis"]])
+                            lines += [f"The share of the {population['fwhm_deg']:.3g}° population is not determined "
+                                      f"(below three standard errors): the {plane} orientation and its total share are "
+                                      "determined, not the split between the two widths.", ""]
                 else:
                     # Archived reports used a common mosaic width for all populations.
                     lines.append(f"Shared mosaic FWHM {format_number(phase['fwhm_deg'], phase['fwhm_err_deg'])}°.")
@@ -88,7 +96,12 @@ def crystal_lines(phases: list[dict], word=str) -> list[str]:
             elif len(phase["rings"]) == 1:
                 lines += ["Only one ring constrains this phase. Its polar angles provide the axis comparison.", ""]
             for ring in phase["rings"]:
-                line = (f"- q = {format_number(ring['q'])} Å⁻¹, χ²_red = {format_number(ring['reduced_chi2'])}, "
+                low, high = ring.get("q_window") or (None, None)
+                # (Analyze's BAND_WINDOW: features do not import each other)
+                band = ", the I(χ) band" if ring.get("q_window_source") == "the I(χ) band" else ""
+                window = "" if low is None else f" (window {low:.4g}–{high:.4g} Å⁻¹{band})"
+                line = (f"- q = {format_number(ring['q'])} Å⁻¹{window}, "
+                        f"χ²_red = {format_number(ring['reduced_chi2'])}, "
                         f"measured ring f = {format_number(ring['herman_measured'], ring.get('herman_measured_err'))}.")
                 residual = ring.get("largest_residual")
                 if residual and ring["reduced_chi2"] is not None and ring["reduced_chi2"] > phase["max_reduced_chi2"]:

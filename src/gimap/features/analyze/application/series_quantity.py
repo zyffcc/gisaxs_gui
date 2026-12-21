@@ -14,6 +14,7 @@ samples gets their linear interpolation; a row outside the log, in a gap of it, 
 
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -118,6 +119,22 @@ SCAN_SUFFIXES = (".fio", ".spec")
 """Beamline scan files: never a detector frame; read as the run's log (``read_quantity_log``)."""
 
 
+TIME_STEP_NAME = "a constant time step of {step} s per frame"
+"""The log of ``time_step_log``, named where a log file's name stands."""
+
+
+def time_step_log(step_s: float, frames: int) -> QuantityLog:
+    """The log of a run taken at a constant interval, for frames without a clock of their own: frame ``n`` of the
+    list (from 1) at ``t = (n − 1) · step_s``, as ``time (s)`` and ``time (min)`` (Physics and Methods 11.1). A row of
+    summed frames takes the time of its first frame."""
+    if not (math.isfinite(step_s) and step_s > 0):
+        raise ValueError("the time step is a positive number of seconds")
+    numbers = np.arange(1, max(int(frames), 2) + 1, dtype=float)
+    seconds = (numbers - 1.0) * float(step_s)
+    return QuantityLog(TIME_STEP_NAME.format(step=f"{float(step_s):g}"), FRAME, "frame", numbers,
+                       {"time (s)": seconds, "time (min)": seconds / 60.0}, {"time (s)": "s", "time (min)": "min"})
+
+
 def is_scan_file(path) -> bool:
     return Path(str(path)).suffix.casefold() in SCAN_SUFFIXES
 
@@ -142,6 +159,6 @@ def scan_file_beside(frames: Sequence) -> Optional[Path]:
 
 
 __all__ = ["ABSOLUTE", "ELAPSED", "FRAME", "NO_CLOCK", "NO_FIRST_TIME", "NO_FRAME_TIME", "NO_QUANTITY", "NO_SAMPLES",
-           "ROWS_NOT_FRAMES", "SeveralScans",
+           "ROWS_NOT_FRAMES", "SeveralScans", "TIME_STEP_NAME", "time_step_log",
            "QuantityLog", "RowQuantity", "SCAN_SUFFIXES", "is_scan_file", "read_quantity_log", "row_clock",
            "row_quantity", "scan_file_beside"]

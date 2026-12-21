@@ -115,6 +115,9 @@ ASSISTANT_RUNTIME_ZH = {
     "a saved calibration (not re-checked against a standard image)": "已保存的标定（没有再用标样图像检查）",
     "kept the instrument profile “{name}” this detector already has": "沿用了这台探测器已有的仪器配置“{name}”",
     "a saved profile is the person's own calibration (recalibrate to replace it)": "保存的仪器配置是你自己的标定（重新标定可以替换它）",
+    "a profile saved from a calibration found without being named (a .poni beside a frame, or an earlier search): "
+    "Geometry names its file; choose another calibration if it is not of these frames":
+        "这个仪器配置保存自一个未经指定而找到的标定（帧旁的 .poni，或之前的搜索）：几何步骤会给出它的文件；如果它不属于这些帧，请选择其他标定",
     "A series of {total} frames: these results are frames {first}–{last} (the final state).":
         "共 {total} 帧的序列：这些结果来自第 {first}–{last} 帧（最终状态）。",
     "at the start": "开头",

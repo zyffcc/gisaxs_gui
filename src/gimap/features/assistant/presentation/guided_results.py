@@ -99,6 +99,12 @@ def _heading(text: str, parent: QWidget) -> QLabel:
     return heading
 
 
+CAPPED = ("The {cap} most prominent of {candidates} candidate peaks were fitted: the others are not in the table, "
+          "the phases or the rings. Many candidates merge or fail when fitted.")
+MORE_PEAKS_BUTTON = "Fit the {n} Most Prominent"
+MORE_PEAKS_TIP = "Runs the automatic analysis again on this frame, fitting up to {n} peaks (slower)."
+MORE_PEAKS_MOST = 60
+"""Fit More Peaks asks for twice the cap (at least 12 more), at most this many."""
 USE_RESOLUTION = "Use as Instrument Resolution"
 USE_RESOLUTION_TIP = (
     "Fit Peaks in a Window (Analyze menu) then removes these widths, interpolated in q, from the peaks of frames "
@@ -122,6 +128,8 @@ class GuidedResultsPanel(QWidget):
     """GISAXS: … with the selected solution drawn (``guided_details.candidate_row``)."""
     resolutionRequested = pyqtSignal()
     """Powder rings: take their widths as the instrument's resolution (Use as Instrument Resolution)."""
+    morePeaksRequested = pyqtSignal(int)
+    """Run again fitting up to this many candidate peaks (the cap cut the list)."""
 
     def __init__(self, automation: Callable[[], object], parent: Optional[QWidget] = None):
         super().__init__(parent)
@@ -310,6 +318,7 @@ class GuidedResultsPanel(QWidget):
         self.peak_table.setMinimumHeight(min(360, 60 + 30 * len(peaks)))
         self.layout_.addWidget(self.peak_table)
         self.layout_.addWidget(label(tr(PEAK_LEGEND), self, role="muted"))
+        self._capped(report.get("peak_search") or {})
         if any(peak.get("size_nm") is not None for peak in peaks):
             self.layout_.addWidget(label(tr(SIZE_NEXT_TRANSMISSION if powder else SIZE_NEXT), self, role="muted"))
         if (report.get("powder") or {}).get("widths"):
@@ -328,6 +337,22 @@ class GuidedResultsPanel(QWidget):
         first = next((index for index, peak in enumerate(peaks) if not peak.get("caveat")), 0)
         self._details_tip(peaks[first] if peaks else {}, report)  # how the peaks were found and fitted
         self.peak_table.selectRow(first)
+
+    def _capped(self, search: dict) -> None:
+        """When the cap cut the candidate peaks: how many were fitted of how many, and a button to fit more."""
+        cap, candidates = int(search.get("max_peaks") or 0), int(search.get("candidates") or 0)
+        if not search.get("truncated") or cap <= 0:
+            return
+        line = label(trf(CAPPED, cap=cap, candidates=candidates), self, role="muted")
+        line.setObjectName("guidedPeaksCapped")
+        self.layout_.addWidget(line)
+        more = min(candidates, MORE_PEAKS_MOST, max(2 * cap, cap + 12))
+        if more > cap:
+            button = QPushButton(trf(MORE_PEAKS_BUTTON, n=more), self)
+            button.setObjectName("guidedMorePeaks")
+            button.setToolTip(trf(MORE_PEAKS_TIP, n=more))
+            button.clicked.connect(lambda: self.morePeaksRequested.emit(more))
+            self.layout_.addWidget(button, 0, Qt.AlignLeft)
 
     def _ring(self, ring: dict) -> None:
         text, detail = ring_summary(ring)

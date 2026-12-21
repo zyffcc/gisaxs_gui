@@ -22,7 +22,7 @@ TIPS_ANALYZE_ZH = {
         "打开或拖入探测器帧（CBF、NeXus/HDF5、TIFF、EDF）或文件夹。",
     "Pixel size {size} µm": "像素尺寸 {size} µm",
     "1 frame imported": "已导入 1 帧",
-    "I(q) of the regions": "各区域的 I(q)",
+    "I(q): full ring and sectors": "I(q)：整环与扇区",
     # the cursor readout of a GIWAXS frame (bindings/display.py): the 2θ of the same spacing on a lab diffractometer
     "lab XRD (Cu Kα): 2θ = {angle}°": "实验室 XRD（Cu Kα）：2θ = {angle}°",
     # -- Geometry, Mask, Cuts ----------------------------------------------------------------------------------------

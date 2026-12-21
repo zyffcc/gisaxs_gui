@@ -36,6 +36,12 @@ def _pixels(analysis, frame_source):
         analysis.path.name, bitmap_record(analysis.drawn_mask, analysis.shape))
 
 
+BAND_WINDOW = "the I(χ) band"
+"""A ring integrated over the band set on I(q), not over the window of its fitted peak (``AUTOMATIC_WINDOW``)."""
+AUTOMATIC_WINDOW = "automatic"
+"""h = max(0.75 FWHM, 2 Δq) about the fitted peak (Physics and Methods 7.7, 7.11)."""
+
+
 def _assign(analysis, specs):
     radial = _radial_in_q(analysis)
     if radial is None:
@@ -49,12 +55,12 @@ def _assign(analysis, specs):
         low, high = sorted(window)
         inside = [row for row in rows if low <= row["q"] <= high]
         if len(inside) == 1:
-            inside[0]["q_window"] = [low, high]
+            inside[0].update(q_window=[low, high], q_window_source=BAND_WINDOW)
         elif not inside:
             selected = fit_peak(*radial, (low, high), profile=GAUSSIAN)
             if selected.ok:
                 rows.append({"q": selected.center, "q_err": selected.center_err,
-                             "fwhm": selected.fwhm, "q_window": [low, high]})
+                             "fwhm": selected.fwhm, "q_window": [low, high], "q_window_source": BAND_WINDOW})
     return assign_peaks(sorted(rows, key=lambda row: row["q"]), specs, geometry=analysis.geometry)
 
 
@@ -155,6 +161,7 @@ def frame_crystal_orientation(analysis, specs, *, chi_max=90.0, frame_source=Non
             if check_cancel:
                 check_cancel()
             window = item["q_window"]
+            source = item.get("q_window_source", AUTOMATIC_WINDOW)
             reason = _skip(item)
             if reason is None:
                 if phase is None:
@@ -172,13 +179,13 @@ def frame_crystal_orientation(analysis, specs, *, chi_max=90.0, frame_source=Non
                 elif np.max(profile.value[use] / profile.sigma[use]) < 3:
                     reason = "No measured bin reaches three standard errors above background."
             if reason:
-                excluded.append({"q": item["q"], "q_window": window, "reason": reason,
+                excluded.append({"q": item["q"], "q_window": window, "q_window_source": source, "reason": reason,
                                  "overlapping_phases": item.get("overlapping_phases", [])})
                 continue
             rings.append(TextureRing(index, item["q"], *window, replace(profile, measured=use),
                                      transmission=factor, absorption=absorption))
             transmission = settings.pop("exit_transmission", None)
-            metadata[index] = {"q_window": window, "profile_settings": settings,
+            metadata[index] = {"q_window": window, "q_window_source": source, "profile_settings": settings,
                                "exit_transmission": transmission,
                                "measured": profile.measured.tolist(), "fit_mask": use.tolist(),
                                "observed": [float(v) if m else None for v, m in zip(profile.value, profile.measured)],

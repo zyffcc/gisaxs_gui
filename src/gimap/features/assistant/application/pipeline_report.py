@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 from src.gimap.shared.methods_text import methods_text
-from src.gimap.shared.numbers import applied_angle, format_number
+from src.gimap.shared.numbers import applied_angle, format_number, size_text as bound_size
 from src.gimap.shared.orientation_notes import (
     coverage_warning, crystallinity_text, measured_f_text, one_direction_text, orientation_notes, two_directions_found,
     two_fit_line,
@@ -190,8 +190,8 @@ def _peak_table(peaks: list[dict], orientation: bool = True) -> list[str]:
     notes = []
     for peak in peaks:
         size = peak.get("size_nm")
-        size_text = "—" if size is None else ("≥ " if peak.get("size_is_lower_bound") else "") + format_number(
-            size, peak.get("size_err_nm"), compact=True)
+        size_text = "—" if size is None else bound_size(size, peak.get("size_err_nm"), peak.get("size_is_lower_bound"),
+                                                         compact=True)
         if size is None and peak.get("size_note"):
             size_text = "n/a"
         flags = "; ".join(FLAG_WORDS.get(flag, flag) for flag in peak.get("flags") or () if flag in FLAG_WORDS)
@@ -279,7 +279,8 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
     frame = report.get("frame") or ""
     name = title or Path(frame).name or "frame"
     attention = report.get("needs_attention") or []
-    state = "OK" if report.get("ok") and not attention else ("NEEDS INPUT" if attention else "FAILED")
+    state = "OK" if report.get("ok") and not attention else (
+        ("COMPLETED, NEEDS INPUT" if report.get("ok") else "NEEDS INPUT") if attention else "FAILED")
     if orientation_checks_only(report):
         state = "COMPLETED WITH CHECKS"
     if report.get("failed"):  # ended early (the frame changed, the file could not be read): its point says why
@@ -452,7 +453,10 @@ def _state(report: dict) -> str:
         return f"failed: {report['failed']}"
     if orientation_checks_only(report):
         return "completed with checks"
-    return "OK" if report.get("ok") and not attention else ("needs input" if attention else "failed")
+    # (completed: what it asks is in the open questions beside it; "completed, needs input" pushed the values of the
+    # row into notes under the table)
+    return "OK" if report.get("ok") and not attention else (
+        ("completed" if report.get("ok") else "needs input") if attention else "failed")
 
 
 def _asked(report: dict) -> str:

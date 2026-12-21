@@ -117,7 +117,9 @@ def test_every_text_of_the_phases_window_has_its_chinese() -> None:
     sources = [ANALYZE / name for name in (
         "presentation/views/indexing_view.py", "presentation/indexing_panel.py", "presentation/indexing_texts.py",
         "presentation/bindings/indexing.py", "application/pole_figure.py", "domain/ring_background.py",
-        "domain/crystal/phase_library.py", "presentation/bindings/project.py", "presentation/cell_system.py")]
+        "domain/crystal/phase_library.py", "presentation/bindings/project.py", "presentation/cell_system.py",
+        "presentation/views/phase_ranking_view.py", "presentation/phase_ranking_dialog.py",
+        "application/phase_ranking.py")]
     text = "\n".join(path.read_text(encoding="utf-8") for path in sources)
     for english, chinese in INDEXING_ZH.items():
         assert ZH[english] == chinese, english
@@ -171,7 +173,8 @@ def test_the_automatic_analysis_assigns_the_rings_and_fits_their_pole_figures(tm
             phases=(str(tmp_path / "mapi.cif"), str(tmp_path / "pbi2.cif")),
         ))
         decision = next(item for item in report["decisions"] if item["what"] == "phase assignment")
-        assert "MAPbI3 (tetragonal) 110" in decision["decision"] and "PbI2 001" in decision["decision"]
+        # 002 and 110 of the tetragonal cell both lie under the 1.0 Å⁻¹ peak: one label, by q, in every frame
+        assert "MAPbI3 (tetragonal) 002/110" in decision["decision"] and "PbI2 001" in decision["decision"]
         assert "max(3 σ(q0), FWHM/2)" in decision["why"]
         rows = {round(row["q"], 2): row for row in report["peaks"]}
         assert rows[1.0]["hkl"] == "110" and abs(rows[1.0]["delta_q"]) < 0.006
@@ -321,5 +324,16 @@ def test_the_unit_cell_tab_points_to_the_calibration_when_every_length_is_off_th
         panel._cells = [{**fit, "strain": {"a": 0.004}, "uniform_change": None}]
         panel._show_cell()
         assert panel.cell_calibration_label.isHidden()
+        edited = {**fit, "phase": "PbTe", "phase_spec": {"cell": [6.9] * 3 + [90] * 3,
+                                                         "reference_cell": [6.462] * 3 + [90] * 3}}
+        panel._cells = [edited]
+        panel._show_cell()
+        text = panel.cell_calibration_label.text()
+        assert "Starting cell edited from the CIF: a = 6.9 Å" in text and "(CIF a = 6.462 Å" in text
+        assert "larger than the reference" in text
+        from src.gimap.features.analyze.presentation.cell_refinement_panel import cell_notes
+
+        notes = [template.format(**values) for template, values in cell_notes(edited)]  # what Export writes
+        assert notes[0].startswith("Starting cell edited") and "Every cell length is larger" in notes[1]
     finally:
         _close(page)

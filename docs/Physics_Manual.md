@@ -2710,6 +2710,43 @@ the assigned one with |c_k − q_hkl| ≤ FWHM/2 lies under the peak: a single p
 from its width is too small by an unknown amount; the peak's note and the saved table say so. After a fit the labels on
 the plot go to the assigned reflections first.
 
+**Ranking candidate phases (Rank Phases).** The peaks i of the frame's radial I(q) (the 20 most prominent; with
+*Only the peaks the listed phases leave unexplained*, those that (7.42) assigns to no phase shown) are compared with
+the N powder rings r of each candidate inside the q range [q_min, q_max] of I(q):
+
+```text
+E = Σ_i A_i [∃ r: |q_i − q_r| ≤ δ_i] / Σ_i A_i                                                   (7.42a)
+S = Σ_r P_r [∃ j: |q_j − q_r| ≤ δ_j] / Σ_r P_r,     P_r = m_r |F_r|² / q_r²                          (7.42b)
+M = E · S                                                                                         (7.42c)
+c_i = 1 − exp(−2 δ_i ρ_i),     ρ_i = 3 N q_i² / (q_max³ − q_min³),     C = Σ_i c_i                  (7.42d)
+p = Prob( Σ_i B_i ≥ n ),     B_i = 1 with probability c_i, else 0                                     (7.42e)
+```
+
+with δ_i of (7.42), A_i the fitted peak area (7.4), P_r the ring's intensity in an azimuthally averaged powder I(q)
+(the 1/q² Lorentz factor of a ring; no polarisation, absorption or Debye–Waller factor) and j over all peaks found,
+so that a ring under a peak of a listed phase counts as seen. E is the share of the peak area the phase explains, S
+the share of its powder intensity that lies at a measured peak; the candidates are ranked by M, then by E. A phase
+known only by its cell (no space group) has P_r = 1: S is the share of its rings seen, and no ring is called strong.
+A phase with many rings explains peaks at random: with its N rings spread as reciprocal lattice points are (density
+∝ q²), c_i is the probability that peak i lies within δ_i of one of them, C the expected number explained and p
+(7.42e, a Poisson-binomial tail) the probability of explaining at least the n peaks it explains. A phase with
+p > 0.05 is marked as possibly a coincidence. Every phase after the first phase that is no coincidence is also
+scored against the peaks that first phase leaves (with C and p over those peaks alone), as if it were added and the
+ranking run again: a minor phase's few peaks lie among many, and most of what rings as dense as its own match by
+chance are the first phase's peaks. A phase that could be chance among all the peaks but not among those left is
+said so, with both p. The strong rings (P_r at least 10 % of the strongest in the range)
+without a peak are listed, and the median Δd/d of the explained peaks is given. A cell with more than 2 × 10⁵
+reciprocal lattice points up to the largest q, (4/3)π q³ V/(2π)³, is not ranked; at most 2000 CIFs of a folder are
+read, and the count of the rest is reported. p is the chance for one phase: among hundreds of candidates a few reach
+a small p at random, so a phase high in the ranking is a lead, not a result. Texture lowers S (rings whose poles lie
+outside the measured χ are weak in I(q)), and strain or a geometry error moves rings out of δ_i: the ranking points
+to the phases to check with the unit cell (7.12) and pole figures (7.11) and does not identify a phase. With peaks at
+the positions of the public P08 frame and the MAPbI₃ and PbI₂ CIFs, MAPbI₃ ranks first; ranked against the peaks
+MAPbI₃ leaves unexplained, PbI₂ ranks first (tested). A phase with rings on every peak ranks above one with a ring on
+a single peak; one with 400 rings in the range is marked as a possible coincidence, three rings on three broad peaks
+are not (tested). On the public frame's own peak search, MAPbI₃ explains 15 of 18 peaks with p < 10⁻⁷, and ZnO, with
+3 of 18 at p = 0.10, is marked.
+
 Validation (tested). The first nine LaB₆ rings (Pm3̄m, a = 4.1569 Å) fall on their d-spacings to 10⁻⁴ Å and on
 GIMaP's LaB₆ calibrant lines (3.1) to 10⁻⁶ Å⁻¹. In MAPbI₃ (I4/mcm, from a CIF with its 32 operations) 111, 101, 100,
 001, 113 and 301 are absent by (7.34). On the public P08 frame the peaks at 0.8989, 0.9972, 1.4091, 1.9902 and
@@ -2721,7 +2758,8 @@ I column are m|F|²), peak widths, the DWBA amplitudes of the channels (the refl
 weight), more than one film layer, and anomalous scattering.
 
 Implementation: `src/gimap/features/analyze/domain/crystal/` (`cell.py`, `symmetry.py`, `cif.py`,
-`scattering.py`, `reflections.py`, `fibre.py`, `assignment.py`), `src/gimap/features/analyze/application/indexing.py`,
+`scattering.py`, `reflections.py`, `fibre.py`, `assignment.py`, `phase_ranking.py`),
+`src/gimap/features/analyze/application/indexing.py`, `src/gimap/features/analyze/application/phase_ranking.py`,
 `src/gimap/features/assistant/application/pipeline_phases.py`
 
 ### 7.11 Pole figure of a ring and its orientation distribution
@@ -2871,7 +2909,13 @@ The search compares isotropic material with one or two oriented populations. Eac
 
 An orientation is **determined** when the joint and every ring’s reduced χ² with the systematic error of (7.48a) are ≤ 5, the next candidate is at least 6 BIC units worse, the parameters are identifiable, widths lie away from their bounds and φ is below the isotropic limit. The per-ring degrees of freedom subtract that ring’s share of the weighted Jacobian leverage. The full covariance, scaled by max(1, χ²_red) with σ alone, gives conditional 1σ errors for each width and each absolute fraction including their correlations. These local errors exclude uncertainty in the background, optical constants, phase assignment and model choice. A parameter on a bound can have an asymmetric interval.
 
-Each population is tested against an isotropic replacement on the measured bins, with the other populations and the ring amplitudes refitted. A BIC increase below 6 is weak evidence for that population. If either of two components can be removed, the better single-component fit is kept (the closer width for a tie). A second test uses the joint covariance. If pₐ < 3σ(pₐ) and corr(pₐ, φ) < −1/√2, more than half the local variance of pₐ is exchange with random material; the component is **near-random** when its replacement also raises χ² by at most one per measured bin on average. In a two-component fit the broader fraction is also pooled when |corr(p_broad, φ)| > 0.99 and p_broad < 3σ(p_broad), even when it improves the profile shape. For a single fibre component φ = 1 − p forces correlation −1, so this test does not apply. Near-random components and components with weak BIC support are pooled with φ, and their axes are omitted. The pooled error follows from the covariance of 1 − Σ pₐ over the retained components. An oriented fraction below three standard errors among the remaining components leaves the axis undetermined. The saved record gives the replacement ΔBIC, the fraction correlation and the original fitted width.
+Each population is tested against an isotropic replacement on the measured bins, with the other populations and the ring amplitudes refitted. A BIC increase below 6 is weak evidence for that population. If either of two components can be removed, the better single-component fit is kept (the closer width for a tie). A second test uses the joint covariance. If pₐ < 3σ(pₐ) and corr(pₐ, φ) < −1/√2, more than half the local variance of pₐ is exchange with random material; the component is **near-random** when its replacement also raises χ² by at most one per measured bin on average. In a two-component fit the broader fraction is also pooled when |corr(p_broad, φ)| > 0.99 and p_broad < 3σ(p_broad), even when it improves the profile shape. For a single fibre component φ = 1 − p forces correlation −1, so this test does not apply. Near-random components and components with weak BIC support are pooled with φ, and their axes are omitted. The pooled error follows from the covariance of 1 − Σ pₐ over the retained components. An axis whose share is below three standard errors leaves the orientation undetermined. For two widths about one
+axis the share is their sum 1 − φ with σ(φ): their widths and shares trade with each other, which inflates the error
+of each share but not that of the sum. Such a pair describes one non-Gaussian mosaic distribution; a share of one
+width below 3σ leaves only the split between the widths *not determined*. The oriented share also depends on the ring
+window through the background b under the ring (§7.7): on the public P08 frame the PbI₂ (001) ring gives
+1 − φ = 0.32–0.49 for windows 0.012–0.038 Å⁻¹ wide, each with σ = 0.04–0.08, so frames are compared with the same
+window, which the result states with its source (automatic, (7.21), or the I(χ) band). The saved record gives the replacement ΔBIC, the fraction correlation and the original fitted width.
 
 The reported crystal Hermans factor is Σₐ pₐ ∫ Kₐ(γ) P₂(cos γ) sin γ dγ over the hemisphere, with P₂(x) = (3x²−1)/2. The sum includes the resolved populations, and each population’s own axis defines γ. Each ring also reports its model-free f over the measured bins (§7.7). When the fit fails the quality criteria, its axes, widths and fractions are diagnostic estimates.
 
@@ -2890,7 +2934,9 @@ q̂ⱼ = 2π √(hⱼᵀ M hⱼ) + Δq₀
 
 The cubic cell has one independent length, tetragonal and hexagonal/trigonal cells have a and c, and orthorhombic cells have a, b and c. A monoclinic cell also has the unique-axis angle (normally β), and a triclinic cell has all three angles. For rhombohedral CIF indices, the reported conventional hexagonal lengths are |bᵣ−aᵣ| and |aᵣ+bᵣ+cᵣ| and the reported volume is 3Vᵣ. The CIF symmetry defines the constraints; for a typed cell with centring alone the reference metric sets them.
 
-An additive q zero shift Δq₀ represents an empirical offset over the measured range. For p independent metric parameters, it is fitted only with at least p+2 usable peaks and an independent shift column in the weighted Jacobian. Otherwise it is fixed at zero. The report gives the fitted offset and its standard error. A wavelength error rescales q. A detector-distance error approximates a common scale only at small scattering angles. The metric design must have full rank. For example, tetragonal 202 and 404 constrain only 4/a² + 4/c², even with both centres measured precisely.
+An additive q zero shift Δq₀ represents an empirical offset over the measured range. For p independent metric parameters, it is fitted only with at least p+2 usable peaks and an independent shift column in the weighted Jacobian. Otherwise it is fixed at zero. The report gives the fitted offset and its standard error. The sensitivity to each
+centre refits the metric and the offset with that centre left out; a subset too small to refit an offset the full fit
+has is undetermined, since a cell fitted without it absorbs the offset (tested). A wavelength error rescales q. A detector-distance error approximates a common scale only at small scattering angles. The metric design must have full rank. For example, tetragonal 202 and 404 constrain only 4/a² + 4/c², even with both centres measured precisely.
 
 **Refraction.** With a supplied film critical angle, use transmitted-channel q for both the incoming and outgoing beam as in §7.10. For a propagating exit ray, q∥ is conserved and qz = k[√(sin²αf − sin²αc) + Re√(sin²αi − sin²αc)]. When the overlay selects a different αc, the frame is binned again on this map and peak positions and errors are fitted again. A full ring has no single exit angle. A curve already reduced with that αc supplies its fitted centres directly. For a supplied 2D spot, the measured direction gives its exit angle, and its radial error is propagated at fixed direction as σT = |∂qT/∂qmap| σmap. The model assumes the transmitted branch for these positions. [Jiang, J. Appl. Cryst. 48, 917–926 (2015)](https://journals.iucr.org/j/issues/2015/03/00/rg5085/).
 
@@ -2923,7 +2969,10 @@ The result is reported as rDoC ± σ(rDoC_meas) when the fit passes its quality 
 it, with s when s ≥ 0.5 %; as rDoC_meas ± σ(rDoC_meas) and rDoC with s when s ≥ 5 %, because the fill depends on the
 model below χ_min; and as the lower bound rDoC ≥ rDoC_meas when the fit is not determined. A ring with rDoC_meas ≤ 3
 σ(rDoC_meas), or below zero (the background above the intensity of the band), does not stand above its background:
-its rDoC is *not determined*, with the value and the reason, and is not compared. When the ring has two
+its rDoC is *not determined*, with the value and the reason, and is not compared. An rDoC_meas more than 3
+σ(rDoC_meas) below zero is not an absent ring: the background b, measured beside the ring, lies above the background
+under it (at low q the specular rod, the beam-stop tail or a neighbouring peak), and the report says so and that b can
+be typed. When the ring has two
 directions (§7.11), N_fit is their model. The error is that of the
 counting statistics; with a background measured in sectors (§7.7) σ(rDoC_meas)² also gains Σ_s (Δq Σ_k m_sk Δχ)²,
 m_sk the change one σ_s of sector level s makes in N_k with the mean kept at b, so each sector moves all its bins
@@ -2965,10 +3014,16 @@ of a polymer or a glass is about 0.3–0.6 Å⁻¹ wide). With a halo, b_lo and 
 that falls below zero would otherwise trade off. The starting widths and areas of the peaks are measured on the curve
 above its lower envelope (a grey opening, smoothed), which follows a halo. The errors are statistical (σ of the points, scaled by √χ²ᵣ above 1);
 the calibration (distance, λ) moves every q and d alike and is not in them. Above χ²ᵣ = 10 the dialog and the table
-say that the scatter about the fit, not σ, makes the errors. **Find Peaks** starts a peak on every local
+say that the scatter about the fit, not σ, makes the errors; below χ²ᵣ = 0.2 they say that the points scatter much
+less than σ, so the errors, not scaled down, are conservative. **Find Peaks** starts a peak on every local
 maximum that stands at least 5σ above the envelope and at least 1 % as prominent as the most prominent one (the
 weak higher reflections of an ordered film are 1–2 % of its first), the 8 most prominent of them; a maximum closer
-to a more prominent one than half its FWHM (and at least 3 bins) is its flank and gets none. On a cut along q_y
+to a more prominent one than half its FWHM (and at least 3 bins) is its flank and gets none. Its envelope opens over
+a twelfth of the window's points or three FWHM of the most prominent peak, whichever is wider (at most a quarter of
+the window), so a peak in a narrow window is not followed by the envelope. The top of a tall halo, which an envelope
+narrower than the halo cuts off, stands above it as a maximum at least 0.125 Å⁻¹ wide (half the narrowest Gaussian
+halo): when the fit has a halo it gets no starting peak, nor do the maxima on its flanks; without one the dialog says
+that it is as broad as a halo. On a cut along q_y
 the window opens at the first minimum of the smoothed curve beyond q_y = 0, past the specular reflection and the beam
 tail. A Gaussian halo is started at the window's
 centre, quarter and three quarters, and the lowest χ² is kept. In a batch a frame can start from the last frame
@@ -2999,7 +3054,10 @@ Xc is the share of the intensity in the window that lies in the peaks. It is app
 2D pattern of an oriented film holds only part of each ring), not corrected for the Lorentz and polarisation
 factors, the Debye–Waller factor, incoherent scattering or the different scattering of the crystalline and the
 amorphous phase (Ruland, 1961), and it depends on the window. It compares frames of one sample measured and cut
-alike, such as a crystallisation series; it is not a mass fraction.
+alike, such as a crystallisation series; it is not a mass fraction. At grazing incidence the halo H also holds the
+scattering of an amorphous substrate (glass, SiO₂) unless a frame of the bare substrate was subtracted (§4.6); a frame at
+grazing incidence with no background frame gets this caveat beside Xc, in the record (`crystallinity.substrate`) and in
+the table header (tested).
 
 **Out of plane and in plane.** On the full ring of a GIWAXS frame Xc is also found in the out-of-plane and the
 in-plane sector I(q) of §7.6. Each is fitted over the window with every shape of (7.51)–(7.52) fixed at the ring's
@@ -5560,7 +5618,7 @@ t_r = (j_r − j_1) · t_exp                         (one multi-frame source, ex
 t_r = (T_file(r) + j_r · t_exp) − (T_file(1) + j_1 · t_exp)   (several multi-frame sources)      (11.3)
 ```
 
-Here `T` is a time stamp, `T_file(r)` the start time of the file of row `r`, `j_r` the frame index in its file and t_exp the single exposure time of all frames. Times from (11.2) and (11.3) are lower bounds: the read-out time between frames is not in the file. The time axis changes only the drawing and the exports. Stages (section 11.7) are always cut in row order.
+Here `T` is a time stamp, `T_file(r)` the start time of the file of row `r`, `j_r` the frame index in its file and t_exp the single exposure time of all frames. Times from (11.2) and (11.3) are lower bounds: the read-out time between frames is not in the file. Frames without a time of their own that were taken at a constant interval Δt (**Time Step…**) get t_n = (n − 1) · Δt, `n` the frame's number in the list from 1; a row of summed frames takes the time of its first frame. This time is a column of a log on the frame clock (section 11.15), in seconds and in minutes. The time axis changes only the drawing and the exports. Stages (section 11.7) are always cut in row order.
 
 **Frames faster than their time stamps.** For one file per row, the modification times `M_r` can
 estimate intervals below the resolution of the header stamps `T_r`. At least one pair of stamps must
@@ -6344,7 +6402,8 @@ covariance is scaled by its own χ²ᵥ. Without it, points that stay within 5 %
 0.58 t½ after t₀ are noted as a delay: a JMAK curve without one passes 5 % by 0.52 t½ for n ≤ 4.
 
 **Notes beside the numbers.** χ²ᵥ > 5: the model may not follow the trend, or the frames scatter more than their
-errors; n outside 0.5–4.5; an unweighted fit. A peak area used as the
+errors; χ²ᵥ < 0.2: the points scatter much less than their errors (errors too large, or shared by neighbouring frames),
+and the errors given rest on the points' errors; n outside 0.5–4.5; an unweighted fit. A peak area used as the
 transformed fraction assumes that the orientation and the dose do not change; with a changing texture a ring's
 crystallinity or rDoC is the better measure. A power law assumes y → 0 at x₀; growth from a finite size
 (L³ − L₀³ = k t of Ostwald ripening) gives a lower apparent β.

@@ -219,3 +219,46 @@ def test_a_length_or_width_typed_by_mistake_is_cleared_by_deleting_it(page) -> N
         QTest.keyClicks(spin.lineEdit(), "0.5")  # (a number typed into “not given” is taken)
         QTest.keyClick(spin.lineEdit(), Qt.Key_Return)
         assert spin.value() == 0.5
+
+
+def test_the_plot_zooms_to_the_window_and_remove_peak_takes_the_selected_or_the_last_one(page) -> None:
+    """The window typed fills the plot (a tenth of it either side); Remove Peak removes the peak selected in the
+    table, else the one added last (right-click on its line was the only way)."""
+    dialog = page.peak_window_dialog()
+    low, high = _ring_window(dialog)
+    dialog._set_window(low, high)
+    dialog._window_typed()
+    shown = dialog.fit_plot.plot.getViewBox().viewRange()[0]
+    low, high = dialog._window()  # (as the fields round it)
+    pad = 0.1 * (high - low)
+    assert shown == pytest.approx([low - pad, high + pad], abs=1e-6)
+    dialog.find_peaks()
+    found = list(dialog._seeds)
+    added = low + 0.1 * (high - low)
+    dialog._clicked(added, 0.0)
+    dialog.remove_peak_button.click()  # nothing selected: the one added last goes
+    assert dialog._seeds == pytest.approx(found)
+    _fit(page, dialog)
+    assert dialog.peak_table.rowCount() == len(found) >= 1
+    dialog.peak_table.selectRow(0)
+    dialog.remove_peak_button.click()
+    assert dialog._seeds == pytest.approx(found[1:])
+
+
+def test_find_peaks_on_a_tall_halo_asks_for_the_halo_and_then_leaves_its_top_to_it(page, monkeypatch) -> None:
+    from src.gimap.features.analyze.application.peak_window import WindowCurve
+    from src.gimap.features.analyze.presentation.peak_window_dialog import BROAD_FOUND, HALO_ONLY
+
+    q = np.linspace(0.5, 2.0, 300)
+    model = 100.0 + 1000.0 * np.exp(-4 * np.log(2) * ((q - 1.1) / 0.6) ** 2)
+    intensity = np.random.default_rng(3).poisson(model).astype(float)
+    dialog = page.peak_window_dialog()
+    monkeypatch.setattr(dialog, "_curve", lambda: WindowCurve("radial", "I(q)", q, intensity, np.sqrt(model), "x"))
+    monkeypatch.setattr(dialog, "_window", lambda: (0.5, 2.0))
+    dialog.halo_combo.setCurrentIndex(dialog.halo_combo.findData("none"))
+    dialog.find_peaks()
+    assert dialog._feedback[0] == BROAD_FOUND and dialog._seeds  # the top is a starting peak, and the person is told
+    dialog.clear_peaks()
+    dialog.halo_combo.setCurrentIndex(dialog.halo_combo.findData("gaussian"))
+    dialog.find_peaks()
+    assert dialog._feedback[0] == HALO_ONLY and not dialog._seeds

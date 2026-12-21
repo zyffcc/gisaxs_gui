@@ -398,6 +398,19 @@ def test_only_the_horizontal_cut_has_halves_and_the_stages_name_their_axis(tmp_p
     assert all(" at χ " in text for text in stages_record(ring, stages)["changes"])
     cut = SeriesMap(np.linspace(-0.1, 0.1, 21), np.ones((2, 21), dtype=np.float32), ("a", "b"), "qy (Å⁻¹)", "horizontal")
     assert view_words(cut) == "both halves, on the signed qy"
+    # The stages table carries the frame axis as the other tables do: the time, and a logged quantity.
+    log = {"column": "T (C)", "values": [20.0 + row for row in range(12)], "file": "run.log", "matched": 12,
+           "rows": 12, "interpolation": "nearest", "clock_offset_s": 0}
+    timed = SeriesMap(chi, ring.image, ring.labels, "χ (°)", "azimuthal", times=np.arange(12) * 2.0,
+                      time_from="exposure", built_with={"log": log})
+    lines = export_series_stages(CsvCurveWriter(), timed, stages_of(timed), tmp_path / "timed.csv").read_text(
+        encoding="utf-8").splitlines()
+    rows = [line for line in lines if not line.startswith("#")]
+    assert rows[0].startswith("frame,time (s),T (C),file,stage") and rows[2].startswith("2,2,21,f1,")
+    untimed = SeriesMap(chi, ring.image, ring.labels, "χ (°)", "azimuthal", built_with={"log": log})
+    lines = export_series_stages(CsvCurveWriter(), untimed, stages_of(untimed), tmp_path / "log.csv").read_text(
+        encoding="utf-8").splitlines()
+    assert any(line.startswith("# time check of the frames' own clock: No reliable time") for line in lines)
 
 
 # == the Series tab ====================================================================================================
@@ -590,13 +603,14 @@ def test_the_title_line_says_what_the_map_is_and_when_it_no_longer_is(tmp_path: 
         assert title.text() == "I(q) · 6 frames of film"  # … the map is still the one it was
         combo.setCurrentIndex(combo.findData("radial"))
         assert stale.isHidden()
-        page.view_model.set_incidence(0.35)  # the settings are no longer those of the map
+        page.view_model.set_incidence(0.35)  # the settings are no longer those of the map: it says which
         page.run_analysis()
         _done(page)
-        assert not stale.isHidden() and stale.text() == "Built with other settings — Build Map again."
+        assert not stale.isHidden() and stale.text() == (
+            "Built with other settings (incidence angle αi) — Build Map again.")
         apply_language("zh", [page])
         page.refresh_language()
-        assert stale.text() == "这张热图是用另一套设置生成的——请再点“生成热图”。" and title.text() == "I(q) · film 的 6 帧"
+        assert stale.text() == "这张热图是用另一套设置生成的（入射角 αi）——请再点“生成热图”。" and title.text() == "I(q) · film 的 6 帧"
         apply_language("en", [page])
         page.refresh_language()
         _build(page, 6)

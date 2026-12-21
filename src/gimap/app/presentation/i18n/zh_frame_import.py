@@ -30,4 +30,18 @@ FRAME_IMPORT_ZH = {
     "The first frame must not be after the last frame.": "第一帧不能在最后一帧之后。",
     "Enter frame numbers separated by commas, for example 1, 5, 20.": "请输入用逗号分隔的帧号，例如 1, 5, 20。",
     "Every frame number must be within this source.": "每个帧号都必须在该源的范围内。",
+    "Masks: {names}": "掩膜：{names}",
+    "{n} drawn": "{n} 个手绘",
+    "Flat field: {name}": "平场：{name}",
+    "Dark frame: {name}": "暗场：{name}",
+    "Masks, the flat field and the dark frame belong to the detector: they stay, unless the frames opened are of "
+    "another size.":
+        "掩膜、平场和暗场属于探测器：它们保留，除非打开的帧大小不同。",
+    "The frames opened are {shape}, those before {before}: another detector. Not kept, as they cannot fit these "
+    "frames: {names}. Load the ones of this detector in Mask & corrections.":
+        "打开的帧是 {shape}，之前的是 {before}：另一台探测器。以下设置放不进这些帧，没有保留：{names}。请在掩膜与校正中载入"
+        "这台探测器的文件。",
+    "Reset uses the frame’s incidence, hides the previous phases, forgets the Fit Peaks window and shows all cuts "
+    "and marks.": "重置将使用新帧的入射角，隐藏先前的物相，忘掉“窗口内拟合峰”的窗口，并显示所有切线和标记。",
+    "Fit Peaks window: {setup}": "窗口内拟合峰的窗口：{setup}",
 }

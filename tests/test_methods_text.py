@@ -296,3 +296,11 @@ def test_copy_methods_text_puts_the_paragraph_on_the_clipboard(tmp_path, qt_appl
 def test_every_error_model_has_its_sentence(key):
     record = {**GIWAXS, "error_model": key}
     assert "ncertainties" in methods_text(record)
+
+
+def test_an_incidence_angle_of_zero_is_not_stated_as_the_angle_of_the_measurement():
+    record = {**GIWAXS, "geometry": {**GIWAXS["geometry"], "incidence_deg": 0.0}}
+    text = methods_text(record)
+    assert "at an incidence angle of 0°" not in text
+    assert ("The incidence angle was recorded as 0°, so q_z, the exit angles and the Yoneda band are not to be "
+            "used.") in text

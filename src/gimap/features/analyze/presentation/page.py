@@ -356,6 +356,9 @@ class AnalyzePage(
         self.forget_typed_incidence()  # the next data set, often another sample, gets its own αi
         self._forget_incidence()  # nor the αi of the frame before
         self.reset_intensity_corrections()  # (sample and source settings: off, as before the first file)
+        self.indexing.last_pole = None  # (the pole figure of the frame before: not this sample's)
+        if self._indexing_panel is not None:
+            self._indexing_panel.forget_frame_results()
         if self.view_model.state.corrections.background_path:
             self._clear_background()  # (a bare substrate or an empty cell at one αi and distance: the sample's)
         kept = self.forget_sample_normalisation()

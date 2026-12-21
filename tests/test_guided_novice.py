@@ -257,17 +257,23 @@ def test_unknown_incidence_warns_on_screen_and_in_exports_without_relabeling_rea
 
         initial = exported("initial", True)
         assert initial["geometry_resolution"]["nominal_incidence_source"] == "missing"
-        for angle in (.123, 0.):
-            page.incidence_spin.setValue(angle)
-            page.commit_pending_incidence()
-            assert page.tasks.wait(60)
-            assert not state.analysis.incidence_preview
-            page.results_prompt.refresh()
-            assert "Curves ready" in card.title_label.text()
-            assert "Entered" in guided.input_summary.text() and "unknown" not in guided.input_summary.text()
-            record = exported(str(angle), False)
-            assert record["geometry_resolution"]["nominal_incidence_source"] == "entered"
-            assert record["geometry"]["incidence_deg"] == angle
+        page.incidence_spin.setValue(.123)
+        page.commit_pending_incidence()
+        assert page.tasks.wait(60)
+        assert not state.analysis.incidence_preview
+        page.results_prompt.refresh()
+        assert "Curves ready" in card.title_label.text()
+        assert "Entered" in guided.input_summary.text() and "unknown" not in guided.input_summary.text()
+        record = exported("entered", False)
+        assert record["geometry_resolution"]["nominal_incidence_source"] == "entered"
+        assert record["geometry"]["incidence_deg"] == .123
+        # A typed 0 is no angle given (0° is not a measured grazing angle): back to the preview, never "entered 0°".
+        page.incidence_spin.setValue(0.)
+        page.commit_pending_incidence()
+        assert page.tasks.wait(60)
+        assert state.analysis.incidence_preview and state.incidence_deg is None
+        record = exported("typed_zero", True)
+        assert record["geometry_resolution"]["nominal_incidence_source"] == "missing"
     finally:
         page.dispose()
         page.close()

@@ -135,7 +135,9 @@ using the width or the size derived from it.
   compare the measured Hermans f with f_iso, the value of an isotropic ring over the same angles. Each
   ring also gives the statistical error, the systematic range, the pole fit and the position of the
   intensity maximum. A pole fit that fails its quality criteria shows its numbers as *Diagnostic only, not a
-  result*, and the ring's row reads *width not determined*: f stands, because it comes from the measured bins. A
+  result*, and the ring's row reads *width not determined*: f stands, because it comes from the measured bins. When
+  too little of the χ range was measured for one value, the row gives the range f lies in, with the share measured
+  (*f between 0.05 and 0.33 (77 % of the χ range measured)*), as **Pole Figure** does. A
   measured f outside −0.5 to 1 (net ring intensity near zero) is marked as no orientation. Rings that no given phase
   explains are summarised in one line, grouped by answer. For this frame it reads *Rings without a phase — 0.9972 Å⁻¹ ·
   f between 0.07 and 0.16 (systematic range) / 1.9902 Å⁻¹ · f between 0.05 and 0.11 (systematic range) / 2.2255 Å⁻¹ ·
@@ -941,8 +943,9 @@ the new folder gives another αi, a note says so once for that folder. If the gr
 are a **preview at 0°**: **αi missing · 0° used** stands beside the field and in the Geometry step until you
 enter the logged angle and press Enter. An export records `incidence_preview`, each curve file's header
 says *PREVIEW: incidence unknown, 0 deg assumed*, and a warning stays on screen until you close it. Read
-q_z only after that. A zero entered explicitly or read from the image header has a known
-source and is shown as such. A project or settings file can supply its own angle. For other remembered profiles, a note on the first frame of the
+q_z only after that. Typing 0 or deleting the value means no angle is given: the field returns to the frame's or
+the profile's αi, as **Back to Profile αi** does. A zero read from the image header is shown as such, and the Methods
+text then says that q_z is not to be used. A project or settings file can supply its own angle. For other remembered profiles, a note on the first frame of the
 next session tells you when an entered angle has been restored. Right-click the field ▸
 **Back to Profile αi** to drop it. The remembered value belongs to
 the instrument profile it was set with. If the first frame of the next session has another profile,
@@ -1598,8 +1601,12 @@ separate batches.
 When replacing a sample, check the selected calibration, phases, hidden cuts and typed αi.
 **Replace** keeps a manually selected profile. **Replace and reset** clears the listed `.poni` choice
 without deleting the saved profile and checks for a calibration beside the new frame.
-**Replace and reset** uses the new frame's incidence setting, hides the previous sample's phases
-and shows all cuts and marks. The phases stay defined in **Phases**.
+**Replace and reset** uses the new frame's incidence setting, hides the previous sample's phases,
+forgets the window and halo of **Fit Peaks in a Window** and a Series **Time Step**, and shows all cuts and marks. The phases stay defined in
+**Phases**; **Replace** keeps the window, named in the question. The question also names the masks, flat field
+and dark frame in use: they belong to the detector and stay with either choice. When the frames opened are of
+another size (another detector), they cannot fit and are taken out; a note names them, and **Mask & corrections**
+loads the ones of the new detector.
 
 **The frame list** (Data step) has one row per imported frame, whether it comes from a file of its own
 or from a NeXus stack:
@@ -2256,9 +2263,13 @@ the colours of the plots. Click a curve to see only its region.
 fits several overlapping peaks, and an amorphous halo under them, in one q window of an I(q) curve of the frame: a
 semicrystalline polymer, a perovskite or another film with a broad amorphous hump under its rings.
 
-1. Choose the **Curve** and the window (**Window from** … **to**, in Å⁻¹, or drag the shaded band on the plot).
+1. Choose the **Curve** and the window (**Window from** … **to**, in Å⁻¹, or drag the shaded band on the plot); a
+   window typed fills the plot, with a tenth of it either side.
    **Find Peaks** puts a starting peak on every maximum that stands clearly above the curve's lower envelope; click
-   the plot to add a peak, drag its line to move it, right-click the line to remove it. Find Peaks again (in another
+   the plot to add a peak, drag its line to move it. A maximum as broad as an amorphous halo is the top of one: with
+   **Amorphous halo** set to **None** the dialog says so (choose **Broad Gaussian** and Find Peaks again); with a halo
+   it gets no starting peak, the halo fits it. **Remove Peak** removes the peak selected in the table (none
+   selected: the one added last), as does a right-click on its line. Find Peaks again (in another
    window, say) keeps the peaks you added; **Clear** removes them too. Closed and opened again, the dialog comes back
    with its curve, window and peaks.
 2. Choose the **Peak shape** (Pseudo-Voigt with one η for all peaks, Gaussian or Lorentzian) and the **Halo**:
@@ -2272,15 +2283,18 @@ semicrystalline polymer, a perovskite or another film with a broad amorphous hum
 
 The table gives every peak's q, d = 2π/q, FWHM and area with their errors (the area also in % of the largest in
 the window; the strongest peak is in bold, and the saved table has the column `area (% of largest)`; intensities
-are as reduced, so the corrections of Mask & corrections change them), and its Scherrer size L
+are as reduced, so the corrections of Mask & corrections change them; when the peaks lie on reflections of two or
+more phases, a line under the plot says that their areas are not the phases' amounts), and its Scherrer size L
 (**Crystallite size (Scherrer)**: K = 0.9 by default, and the **Instrument FWHM** from a standard such as LaB₆).
-Without the instrument's FWHM every L is a lower bound, shown as "≥" (its tooltip says so). After **Use as
+Without the instrument's FWHM every L is a lower bound, shown as "≥" and without ± (its tooltip says so). After **Use as
 Instrument Resolution** on a calibrant (section 5.5), **Instrument FWHM** fills itself from the calibrant's rings at
 the window's centre and follows the window; the line under it names the calibrant and the rings used, or says why it
 is not used (another distance, wavelength or pixel size). A value you type is kept; **Clear** forgets the calibrant. The ± are statistical
 only: the calibration (distance, λ) moves every q and d alike. When χ²ᵣ is above 10 the line under the plot says so:
 the points scatter about the fit far more than their σ, the ± are scaled by √χ²ᵣ, and how much a value moves when
-you change the window is the better guide. In GIWAXS the lit length of the sample
+you change the window is the better guide. Below 0.2 it says the opposite: the points scatter much less than their
+σ (neighbouring bins share pixels, or a summed or smoothed curve has too large σ), and the ± are larger than the
+scatter alone would give. In GIWAXS the lit length of the sample
 broadens every peak too (a 10 mm footprint 300 mm from the detector broadens a peak about as much as 30 nm
 crystallites do): give **Beam height** (FWHM at the sample) and/or **Sample length** along the beam, and each peak is
 fitted convolved with that footprint at the frame's αi, so that its FWHM and L are the crystallites' own. The line
@@ -2323,7 +2337,9 @@ record. A cut along qy (GISAXS) gets none.
 With a halo, the window gives the **apparent crystallinity** Xc = C/(C + H), C and H the areas of the peaks and of
 the halo inside the window, with its error. It is one-dimensional, from this curve, and not corrected for
 orientation: compare it only between curves measured and cut alike, such as the frames of one crystallisation.
-Xc is *not determined*, with the reason, when the halo trades off with the background or with the peaks, when its
+At grazing incidence the halo also holds the scattering of an amorphous substrate (glass, SiO₂): without a frame of the
+bare substrate subtracted (**Mask & corrections ▸ Background**), a line under Xc says so, and the saved record and
+table header carry it. Xc is *not determined*, with the reason, when the halo trades off with the background or with the peaks, when its
 width ends at a limit, or when more than 20 % of it lies outside the window: widen the window, or give a measured
 amorphous curve. When no peak stands above 3 × its error, Xc is close to 0 and the line adds *no crystalline peak
 detected (Xc < … at 95 %)*. Under a Gaussian halo a peak is at most 0.6 × **At least** wide; for broader peaks
@@ -2335,7 +2351,9 @@ fit, the halo serving as the internal standard (Physics and Methods 7.14). A sec
 or more, or the peaks against the halo by a factor 2, beyond their errors, the line says the peaks are textured: the
 Xc of the full ring then changes with the texture as well as with the crystalline fraction, so compare it only
 between frames of like texture, or compare a ring's rDoC, its relative crystallinity from the intensity over every
-orientation (**Batch Export ▸ Orientation**). Try on This Frame in Batch Export says the same.
+orientation (**Batch Export ▸ Orientation**). Try on This Frame in Batch Export says the same. The full-ring Xc can
+be lower than both sector values: the full ring takes in the directions between the sectors, where the halo is present
+and the textured peaks are weak.
 
 **What to report.** Xc of the full ring is an apparent crystallinity: give it with the window, the halo's shape and
 the two sector values. Its ± is statistical; the window and the halo's shape move Xc too, so fit every frame of a
@@ -2498,7 +2516,8 @@ nominal αi** (selects **Keep entered αi**) and **Edit αi…** (the αi field)
 disagrees with the calibration is said on its own line (section 4.2). A warning about several GISAXS
 models means that their radii are candidates.
 
-Changing analysis inputs expires previous results. Starting a new run removes the old numbers
+Changing analysis inputs expires previous results; the display, and the q window of I(χ) that a pole figure of one
+ring sets, do not. Starting a new run removes the old numbers
 and the previous report, even if the new run fails. Answers to questions stay for the next frames of the
 same folder. For a frame of another folder, that folder's own calibration answer applies (otherwise the last
 one is preselected) and an αi answer is marked as carried over (section 4.2). Clearing the frame list or
@@ -2541,10 +2560,11 @@ it gives the size of the refraction shift of q_z near the horizon, about k·sin 
 critical angle. The statistical peak uncertainties come from the recorded reduction model (Poisson, pixel scatter
 or a supplied σ frame) and exclude geometry uncertainty.
 
-GIMaP fits up to 12 of the most prominent candidate peaks (the command line's `--max-peaks` fits more). When more
-qualify, *Decisions* and the line under the peak table say how many candidates there were and how many of the 12
-gave a peak (a fit can merge two candidates or reject one); the peak table, the rings and the series hints come
-from these 12. The saved report gives q, d and the FWHM of each peak with their ±; its size column has the Scherrer
+GIMaP fits up to 12 of the most prominent candidate peaks. When more qualify, *Decisions* and the line under the
+peak table say how many candidates there were and how many of the 12 gave a peak (a fit can merge two candidates or
+reject one); the peak table, the rings and the series hints come from these 12. **Fit the 24 Most Prominent** under
+the line runs the analysis again on the frame with twice the cap (at most 60), which the next runs keep; the command
+line's `--max-peaks N` does the same. The saved report gives q, d and the FWHM of each peak with their ±; its size column has the Scherrer
 size only for the rings analysed (the reliable peaks with the largest areas) and *—* for the others, as a note under
 the table says (**Fit Peaks in a Window** gives L for any peak). When a fit's reduced χ² is
 above 1, its ± are multiplied by √χ²_r. A peak whose fit has χ²_r above 10 is marked *poor fit* in the caveat
@@ -2798,6 +2818,8 @@ fitted, the checks with the q map, the geometry and **Report** with **Show the F
 
 The GIWAXS **Result summary** (in **Details**) gives the number of indexed and ambiguous peaks and the measured
 ring orientations by candidate phase. Read the flags before assigning a phase or quoting an orientation.
+When a phase matched some peaks and a clear peak (no warning) matches none of the phases given, **To check** has a
+point *Peaks without a phase* with its q and d; the next step is **Phases ▸ Rank Phases…** on a folder of CIF files.
 One sentence answers whether the film shows preferred orientation: it counts the peaks that are mainly out of plane,
 mainly in plane or in both sectors (a sector at least twice as strong as the other counts as *mainly*; a peak whose
 sectors could not be compared is left out). It says *a sign of preferred orientation (texture)* when at least as
@@ -2871,7 +2893,9 @@ so its q and d are not measurements.
 
 **Whose results.** The results belong to the frame they were run on. While a run lasts, the file
 list is locked. When you show another frame, the Results step says which frame the results are
-from; they come back with that frame. Under **Save Report…**, choose **Replayable report** (`.json`) to repeat the analysis later. To read the results, save a web page with pictures (`.html`) or Markdown (`.md`).
+from; they come back with that frame. **Save Report…** writes one file, in the format chosen under the file type of
+its save dialog: **Web page with pictures** (`.html`, the default) or **Markdown text** (`.md`) to read the results,
+or **Replayable report** (`.json`) to repeat the analysis later. Save it once for each format you need.
 Both readable formats carry a section **Mask** and a section **Record**: the GIMaP version, the input file with its
 SHA-256, the calibration file with its path and SHA-256 when the run took the geometry from one, the
 instrument profile with its source (a profile made from a file names that file's path), and the
@@ -3091,8 +3115,9 @@ record them (section 5.3).
   **+** or **−** one half, **|x|** both on |x|, or **mean**. The stages, the traces and the exports
   follow the choice.
 - The line above the map says what it holds: the curve, its halves, the frames, the cut and any sum.
-  When the settings change after the map was built it says *Built with other settings — Build Map
-  again.*
+  When the settings change after the map was built it says which, e.g. *Built with other settings (incidence angle
+  αi) — Build Map again.*; a geometry from another profile names both (after Run Automatic Analysis has saved the
+  calibration it found as a profile, for instance).
 - **Wide** gives the Series tab more room; the frame's curve and the trace below the map grow with it.
 - **Frames at several incidence angles** (a reference angle and short looks at other angles between spray
   pulses): the cut lies at the same detector rows in every frame, which is another exit angle at another αi, so a
@@ -3116,7 +3141,9 @@ record them (section 5.3).
   unevenly timed frames does not show real time intervals; the CSV keeps every row's frame and time.
   EDF headers often give whole seconds; when some time stamps repeat, GIMaP can take the intervals from
   the files' modification times (Physics and Methods 11.1). The note below **Frame axis** names the
-  time source, or why seconds are unavailable. With a log loaded (**Logged quantity**, below), its quantities are
+  time source, or why seconds are unavailable: **Time (s)** chosen for frames without a time gives frame numbers
+  and says so there; frames taken at a constant interval then get their time from **Time Step…** (under **Logged
+  quantity**), or a log of the run with a time column (**Log File…**) can be the axis. With a log loaded (**Logged quantity**, below), its quantities are
   choices here too. When the file names give a quantity with its unit — `film_T120C_0003.tif`, `anneal_t30min`,
   `cell_-0.2V`, `x12.5mm` — in at least half of the rows and it changes, it is offered as well, as
   **Temperature (°C) · file names**, as soon as the frames are listed; its tooltip shows one name with its value, and
@@ -3157,10 +3184,15 @@ record them (section 5.3).
   click on it picks the frame of the branch clicked. A log that grows during the run is read again whenever the map
   is drawn. The trace and peak tables add the value of every frame as a column, and their records name the file,
   the column, the offset and the frames matched. How it is matched: [Physics and Methods, section 11.15](Physics_Manual.md#1115-a-logged-quantity-as-the-frame-axis-and-the-map-along-the-run).
+  **Time Step…** is for frames taken at a constant interval without a clock of their own: the seconds from one frame
+  to the next give frame n of the list the time (n − 1) × step (a row of summed frames: its first frame's), offered as
+  **time (s)** and **time (min)** under **Frame axis**, minutes chosen when the run lasts 10 min or more. It is used
+  like a logged quantity: in the exports, in **Parameter trend** and in a Batch Export started afterwards. **Clear**
+  removes it, as it removes a log.
   **Divide frames by** (under the log, once a map is built): a monitor of the log — an ion chamber before the
   sample (`ion1`, `i0`), the ring current — that every frame is divided by, over its median, so that a beam that
-  decays or is topped up during the run no longer shows in the map. Columns named like a monitor come first. The
-  map is built again; the frame shown and a Batch Export are divided alike, and **Mask & corrections ▸
+  decays or is topped up during the run no longer shows in the map. Columns named like a monitor come first; a clock
+  (a rising `time`, `elapsed`) and a point counter (`pt_no`, `frame`) are not offered. The map is built again; the frame shown and a Batch Export are divided alike, and **Mask & corrections ▸
   Normalisation ▸ Monitor M** shows *Log: …* (choose *Off* there, or **Not divided** here, to stop). The line under it
   says the median and how many frames have a value. A column with a negative value, zero at most frames, or with
   values for fewer than half of the frames (check **Log clock − detector clock**), is refused with the reason. A
@@ -3193,7 +3225,8 @@ stays, marked as the map of the earlier list; **Clear** under the frame list rem
 — and the frame picked after that frame, as Batch Export names it (`<frame>_<curve>[_<halves>].csv`).
 Every table says in `#` lines which curve, halves, frames and cut it holds, the sampling step (`sampling
 step: N`, every N-th frame or sum; 1 for every one) and the background frame subtracted with its scale (or
-`none subtracted`), with a JSON record of the settings next to it.
+`none subtracted`), with a JSON record of the settings next to it. The stages table also has the frame's time
+(`time (s)`) when the frames carry one and the logged quantity of the frame axis when a log is chosen.
 
 **Results: batch fitting.** When a Batch Export fits every frame (section 5.7), a panel *Results: batch
 fitting* appears below the map. Each frame done adds a row with its parameters, state and any reason it
@@ -3217,7 +3250,7 @@ t₀ = 20 s, 45 points): n = 2.15 ± 0.09, t½ = 64 ± 2 s after t₀ (half tran
 t₀. A straight line through Δd/d₀ against a temperature in K
 or °C gives the apparent thermal expansion α along that spacing in 10⁻⁶ K⁻¹. When the points cannot settle the
 model, the line starts with *Not determined* or *Not fitted* and says what to change (extend Fit to, set t₀ to the start of growth,
-try another model); what may mislead (a large χ²ᵥ, frame numbers used as time, a peak area taken as the fraction
+try another model); what may mislead (a χ²ᵥ far from 1, frame numbers used as time, a peak area taken as the fraction
 transformed) is said below it. n depends strongly on t₀: when the points put the start of growth elsewhere, the line
 below gives that t₀ with the n and t½ it yields, and **Use t₀ = …** beside it sets t₀ if the transformation began
 then. When they agree, a second line gives the fit with t₀ fitted as well: its errors include the uncertainty of t₀,
@@ -3396,7 +3429,11 @@ scan, without `_m01`.
   says the set-up. One row per frame: with a halo `Xc` and `Xc err` (and the Gaussian halo's q and FWHM), then
   for every peak q, d, FWHM and area with errors and the Scherrer size `L (nm)`, η, χ²ᵣ and a note. A value
   that was not determined is NaN, and the note says why (*Xc not determined: …*, a frame without the curve);
-  the end of the batch says in how many frames it happened. The trend plot shows Xc and the peaks against frame.
+  the end of the batch says in how many frames it happened. The trend plot shows Xc and the peaks against frame
+  (or the Frame axis of the Series map): the peaks carry the phase and hkl Fit Peaks assigned them (*PbI2 001*; the
+  columns keep `peak 1`, and a `#` line of the table gives each name), the area is in the curve's intensity × Å⁻¹,
+  and with several peaks the positions are drawn as the change of d, in %, each peak from its own d₀ in the first
+  frame it was fitted in (a peak that appears later starts there); the error bars are those of each frame.
   A frame starts from the last frame whose fit was clean (Xc determined, no peak at a limit or below 3 × its error),
   so the amorphous frames before a crystallisation do not lead the next ones astray; when the fit from there is not
   clean, the frame is also fitted afresh and the better fit kept. On the full ring of GIWAXS frames the rows also hold
@@ -3635,8 +3672,9 @@ cannot (a symbol it cannot read or does not know, a cell of another shape than t
 named), the phase gives **positions only**: every hkl of the cell, without intensities or extinctions. The
 **Symmetry** column then starts with ⚠ while the phase is listed, its tooltip and **Selected Phase** say why,
 and peaks assigned to this phase are *tentative* (marked **?** in the peak table, said so in the report). The phase
-is named after `_chemical_name_common`, `_chemical_name_mineral` or the data block; the sum formula is the tooltip
-of the name. **Add Cell** adds a cell you type in, with its lattice **Centring** (P, A, B, C, I, F, R): its
+is named after `_chemical_name_common`, `_chemical_name_mineral` or the data block, else after its formula (a data
+block named by a database number, such as `data_9009114`, does not name it); the sum formula is the tooltip of the
+name. **Add Cell** adds a cell you type in, with its lattice **Centring** (P, A, B, C, I, F, R): its
 allowed reflections all get intensity 1. Its **System** (cubic to triclinic, read from the cell of a selected phase)
 ties the lengths and angles: for a cubic cell, typing a sets b and c, and the values the system ties or fixes are
 greyed. **Add Common Phase** lists twelve phases often met in thin films — under
@@ -3645,7 +3683,23 @@ greyed. **Add Common Phase** lists twelve phases often met in thin films — und
 (orthorhombic). Each is a published bulk structure at room temperature from the Crystallography Open Database, read
 like a CIF; the tooltip in the menu and **Selected Phase** give the publication and the entry (*Physics and Methods*
 7.10 lists them). A film can differ from the bulk cell by strain, composition or temperature: fit its cell in
-**Unit Cell** and read the change. For a phase from a CIF, **Centring** shows the lattice letter of its space
+**Unit Cell** and read the change. **Rank Phases…** answers which phase explains the peaks: choose a folder of CIF
+files (its subfolders are read too); with **Include the common phases** the twelve phases above are ranked with them
+against the peaks of the frame's I(q). **Rank** fills a table, best first: **Explains** (how many peaks lie at a ring
+of the phase, and their share of the peak area), **Its strong rings** (the share of the phase's powder intensity that
+lies at a measured peak, then strong rings with no peak), **By chance** (how many peaks rings as dense as the
+phase's explain at random, and the probability *p* of explaining as many; above 0.05 a note says the match could be
+chance), **Δd/d** (the median spacing difference: strain or a distance error) and **Note** (a file not read, a cell
+too large, a phase known only by positions). **Add Selected** adds the selected phases (a phase already listed is
+not added twice); **Save…** writes the table as CSV with a JSON record of the frame, the peaks and what was ranked.
+The **Note** of every phase after the first also says how many of the peaks the first phase leaves it explains,
+with their *p*: a minor phase can look like chance among all the peaks (most of what its rings match are the main
+phase's) and stand out among those left, and the note then says to add the first phase and rank again.
+Once phases are listed, **Only the peaks the listed phases leave unexplained** ranks against the rest: add the main
+phase, then rank again to find a second one. At most 2000 CIFs of a folder are read; the status line says when there
+are more. The ranking points to the phases to check with **Unit Cell** and the pole figures; texture, strain or a
+wrong geometry change which rings are seen, and among many candidates a few match by chance (*Physics and
+Methods* 7.10). For a phase from a CIF, **Centring** shows the lattice letter of its space
 group, greyed: its symmetry operations set the extinctions. Under **Selected Phase** you change the name, the cell and the
 **Orientation**: **Powder (random orientation)**, **Plane (hkl) parallel to the substrate** or **Axis [uvw] along the
 surface normal**, with the three indices. Click the **Show** cell to hide or show a phase. When switching samples, check the visible phases before running the analysis. Each phase has its colour; the names are
@@ -3678,7 +3732,9 @@ falling back to the adjacent bins.
 You can also type b. When the band holds no ring above the background (rDoC not above three times its error, or I(q)
 in the band not above I(q) beside it in any 15° of χ), the result gives rDoC and says *f not determined* with the
 reason instead of a measured f; Run Automatic Analysis does the same for each ring it analyses, the q you ask for
-included. The minimum exit angle from **Mask & Corrections** applies to the fit.
+included. An rDoC far below zero (more than three errors) is not an absent ring: the background beside the ring lies
+above the background under it, as near a low-q peak beside the specular rod. The result row then reads *Background
+beside the ring above it*, a point to check: untick **Automatic** and type b, or narrow the band. The minimum exit angle from **Mask & Corrections** applies to the fit.
 **Fit up to χ** restricts it further (default 90°).
 
 Choose a **Model** for the oriented population. **Gaussian + isotropic** is a Gaussian in polar angle about a
@@ -3718,7 +3774,11 @@ not determined, the measured part as a lower bound. Between frames of the same �
 compare the measured values then, since the filled part depends on the fit. The value is in the frame's intensity
 units × Å⁻¹ × rad: divide it by the same reflection's value in a reference frame of the same film thickness, αi,
 exposure and corrections, for example the film before annealing. A film that turns face-on moves intensity into the
-unmeasured χ near the normal, which the measured value does not see: look at the pole figures of both frames. [Physics and Methods, section
+unmeasured χ near the normal, which the measured value does not see: look at the pole figures of both frames. The
+ratio of two rings' rDoC differs from the ratio of their peak areas in I(q): the area of a cut or of the full ring
+weights the directions as the detector samples them, rDoC weights every direction by sin χ, as the crystallites of
+the film are spread over it. Neither is the ratio of two phases' amounts: both still carry each reflection's
+structure factor and multiplicity. [Physics and Methods, section
 7.13](Physics_Manual.md#713-relative-degree-of-crystallinity-of-a-ring)
 
 ![The pole figure of the MAPbI₃ ring at 0.997 Å⁻¹ (public P08 frame)](manual_images/en/07b_pole_figure.png)
@@ -3756,6 +3816,12 @@ that phase. The ± values are statistical standard errors. The component percent
 **Near-random** marks a component whose inclusion has weak support or whose weak angular modulation leaves its fraction poorly separated from random material. The panel pools these crystallites under **isotropic including near-random**. Only resolved components have a plane label. The exported JSON records the fitted width, fraction uncertainty and change in BIC when the component is replaced with random material.
 Check ΔBIC and the reduced χ² for the joint fit and the displayed ring; above 5 (with the 2 % systematic error per bin) the orientation is not determined.
 When the orientation is undetermined, all listed planes, widths and fractions are conditional on the preferred candidate. A broad fraction below three standard errors with absolute correlation above 0.99 with the isotropic fraction is pooled in a two-population fit.
+Two populations about the same plane describe one mosaic distribution with a sharp core and broad wings. The plane and
+their total share are then judged together: when one of the two shares is below three standard errors, that line says
+*share not determined*, and the orientation and **Total oriented** still stand.
+The line under the comparison gives the ring's q window and where it comes from: automatic, or the I(χ) band set on
+I(q). The oriented share depends on that window through the background under the ring; on the public P08 frame,
+PbI₂ (001) gives 32–49 % for bands 0.012–0.038 Å⁻¹ wide. Compare frames with the same window.
 The crystal Hermans factor describes the fitted distribution of fibre axes. The measured ring f describes that
 ring over its measured angles. The panel gives δ and β when film optics are available.
 **Export…** writes the selected ring and its component curves to `<frame>_crystal_orientation.csv`
@@ -3767,7 +3833,8 @@ includes a **Crystal orientation** section and a `crystal_orientation` record in
 **In the automatic analysis.** With phases shown (or `--phase FILE.cif` on the command line, `--phase library:mapbi3` for a common phase, repeated for several),
 **Run Automatic Analysis** assigns each peak to the nearest reflection within max(3σ, FWHM/2): the **Peaks** table of
 Results gets the columns **phase**, **hkl** and **Δq**. An hkl marked **ambiguous** has two or more candidate
-reflections within the window. Hover over hkl for alternatives and over Δq for the window and the fractional
+reflections within the window; reflections of the same phase are joined in order of q (*002/110*, at most three,
+then */…*), so the peak keeps one label from frame to frame. Hover over hkl for alternatives and over Δq for the window and the fractional
 spacing difference Δd/d. **Unassigned** means no reflection matched. The **Phase assignment** report lists these
 results and identifies the q axis used, including the film critical angle if refraction was applied.
 Above the film critical angle the beam reflected by the substrate gives each hkl a second ring higher in q_z; the
@@ -3779,9 +3846,11 @@ the largest χ² in **Crystal orientation (from phase)**; when random material d
 may be randomly oriented; when two orientations fit about equally, a ring of the phase at another q can tell them
 apart. The formulas are in [Physics and Methods 7.10 and 7.11](Physics_Manual.md#710-reflection-overlay-and-phase-assignment).
 
-**Unit Cell.** After loading the reference phases, open **Unit Cell**. Select a phase to see its free lattice parameters in Å or degrees, volume in Å³, one-standard-error uncertainties, and relative changes against the CIF. The reference keeps the original CIF values if you edit the trial cell for indexing. For a hand-entered phase, the typed cell supplies the reference. After fitting, the program updates the expected reflection positions and checks the assignments again. It excludes overlapping families because texture can change their relative intensities. The table lists measured q, the residual for each accepted reflection and reasons for exclusions. The results give the fitted q zero shift and its standard error, the range from omitting each accepted centre, and the effect of repeating the reduction with and without film refraction. Strain errors include the reference uncertainties supplied in the CIF. A rank-deficient phase shows the reason the cell could not be determined. With film αc set in the reduction or enabled in the overlay, the refinement uses transmitted-channel q. When every cell length differs from the reference by more than 2 % in the same direction, a warning under the summary says that a distance or wavelength error gives this; check the geometry with **Geometry… ▸ Distance from a known peak** (section 4.2) on a reflection of the substrate or a calibrant before reading the change as strain ([Physics and Methods 7.12](Physics_Manual.md#712-unit-cell-refinement-from-indexed-peaks)).
+**Unit Cell.** After loading the reference phases, open **Unit Cell**. Select a phase to see its free lattice parameters in Å or degrees, volume in Å³, one-standard-error uncertainties, and relative changes against the CIF. The reference keeps the original CIF values if you edit the trial cell for indexing. For a hand-entered phase, the typed cell supplies the reference. After fitting, the program updates the expected reflection positions and checks the assignments again. It excludes overlapping families because texture can change their relative intensities. The table lists measured q, the residual for each accepted reflection and reasons for exclusions. The results give the fitted q zero shift and its standard error, the range from omitting each accepted centre (a subset too small to refit the zero shift is undetermined, not
+counted), and the effect of repeating the reduction with and without film refraction. Strain errors include the reference uncertainties supplied in the CIF. A rank-deficient phase shows the reason the cell could not be determined. With film αc set in the reduction or enabled in the overlay, the refinement uses transmitted-channel q. When every cell length differs from the reference by more than 2 % in the same direction, a warning under the summary says that a distance or wavelength error gives this; check the geometry with **Geometry… ▸ Distance from a known peak** (section 4.2) on a reflection of the substrate or a calibrant before reading the change as strain ([Physics and Methods 7.12](Physics_Manual.md#712-unit-cell-refinement-from-indexed-peaks)). When the starting cell
+was edited in Phases, a line there also gives the edited and the CIF cell: the relative changes stay against the CIF.
 
-For a fibre-textured sample, fit **Crystal orientation (from phase)** in **Pole Figure**, then return to **Unit Cell**. If one fibre axis is determined and the measured sectors constrain both projections, the tab also shows in-plane and out-of-plane strain, with the CIF uncertainties propagated through both projections. **Export Cell…** writes the results for all visible phases, full covariance, residuals, settings, frame source and CIF references to `<frame>_cells.json`. Automatic analysis with phases includes the same estimates under **Refined unit cells** and `cell_refinement` in the report JSON.
+For a fibre-textured sample, fit **Crystal orientation (from phase)** in **Pole Figure**, then return to **Unit Cell**. If one fibre axis is determined and the measured sectors constrain both projections, the tab also shows in-plane and out-of-plane strain, with the CIF uncertainties propagated through both projections. **Export Cell…** writes the results for all visible phases, full covariance, residuals, settings, frame source and CIF references to `<frame>_cells.json`, with both lines under `notes`. Automatic analysis with phases includes the same estimates and lines under **Refined unit cells** and `cell_refinement` in the report JSON.
 
 ![Only the 202 and 404 harmonics remain for MAPbI₃ on the public P08 frame. The separate lattice parameters are undetermined.](manual_images/en/07d_cell_refinement.png)
 
@@ -5007,7 +5076,8 @@ The criteria and the stopping rule are in [Physics and Methods, chapter 11](Phys
 - **Analyze ▸ Series** (section 5.6): a colour strip beside the map, dashed lines where a stage begins, red arrows
   at odd frames (**Marks ▸ Stages** hides them). **Stages** is *Auto (n)* or a number you choose. The folded
   *What changes, and the odd frames* lists the typical frame of each stage, what grows or falls most between
-  stages, the half / 90 % frames and the reason of each odd frame. **Leave the odd frames out of Batch Export**
+  stages (on a q axis with phases listed under **Phases**, with the reflection there: *q 0.9 (PbI2 001, +76 %)*),
+  the half / 90 % frames and the reason of each odd frame. **Leave the odd frames out of Batch Export**
   does what it says. The plot under the map can show *Change along the series*. **Export ▸ Stages as Table…**
   writes every frame's stage, odd or not and why, with a JSON record of the method. The reasons are given on the
   map's own axis (χ, qy or q). **Options ▸ Stages compare** chooses the whole x axis or the range the map shows.
@@ -6694,7 +6764,7 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 | **A frame may give an ambiguous incidence angle.** A single feature (a compact diffraction spot on the specular axis, a spot at the edge of a beamstop shadow) can carry almost all the weight of the frame estimate. | Check the direct-beam calibration and the estimates from the shadow edge, specular spot and Yoneda band (**Review αi**). One feature alone does not replace a reference angle; compare its value with the logbook before **Use frame αi**. If a feature is missing or ambiguous, use a known reference and **Keep entered αi**. |
 | **At ψ = 0 the automatic Yoneda search and horizontal cut average detector rows.** | Analyze warns if the horizon varies by more than half a row across the frame. Add a horizontal band in q for a constant exit angle. |
 | **Kinematic q omits film refraction.** | Near the critical angle, q_z can shift by order k·sin αi, and a reflected-beam ring can remain after a transmitted-channel correction. Check the reported q axis, apply the film critical angle if known, and quote geometry uncertainty separately from peak-fit errors. |
-| **Run Automatic Analysis (GIWAXS) fits at most 12 candidate peaks.** | The peak table, sectors, rings and series hints use the most prominent candidates. Check the total in *Decisions* (§5.5) and fit more with `tools/gimap_agent.py auto … --max-peaks N` (§10.7) or ask the AI to run `find_peaks` with `max_peaks`. |
+| **Run Automatic Analysis (GIWAXS) fits at most 12 candidate peaks.** | The peak table, sectors, rings and series hints use the most prominent candidates. The line under the peak table gives the total; **Fit the 24 Most Prominent** there fits more, as do `tools/gimap_agent.py auto … --max-peaks N` (§10.7) and `find_peaks` with `max_peaks` from the AI. |
 | **A q-scale error can mimic lattice strain.** | Check the calibrant and sample distance before interpreting strain. Cell errors assume the calibration and chosen indices, so compare the measured ring sequence with those indices and inspect peak residuals (§5.9). |
 | **The film transmission model misses asymmetric ring shadows.** | Measure incidence and roll, compare signed sectors and check the q window on the frame. Use the size and χ of the largest residual to judge whether the fit supports reporting an oriented fraction (§5.9). |
 | **Mirror filling needs a measured partner and leaves the missing wedge empty.** | For the Hermans factor f, check f_iso, the assumptions at both systematic limits and the pole fit (§5.9). A hidden peak stronger than the edge band can put f outside that range. |

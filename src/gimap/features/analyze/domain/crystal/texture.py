@@ -193,6 +193,29 @@ def _populations(trial, axes, covariance, trials, points):
     return records, near_random, error
 
 
+def _weak(population) -> bool:
+    error = population["fraction_err"]
+    return error is not None and population["fraction"] < MIN_FRACTION_SIGMA * error
+
+
+def _by_axis(populations) -> list[list[dict]]:
+    """The retained populations grouped by axis: two widths about one axis (a repeated-axis hypothesis) are one
+    group."""
+    groups: dict = {}
+    for population in populations:
+        groups.setdefault(tuple(population["axis"]), []).append(population)
+    return list(groups.values())
+
+
+def _axis_share_weak(group, resolved_err) -> bool:
+    """The share of one axis below three standard errors. For two widths about one axis the share and its error are
+    those of their sum (``resolved_err``: the group holds every retained population, as a trial has at most two):
+    their widths and shares trade with each other, which inflates each one's error but not that of the sum."""
+    if len(group) == 1:
+        return _weak(group[0])
+    return resolved_err is not None and sum(p["fraction"] for p in group) < MIN_FRACTION_SIGMA * resolved_err
+
+
 def fit_crystal_orientation(phase: Phase, rings: Sequence[TextureRing], *, check_cancel=None) -> dict:
     """Fit all supplied profiles of one phase. Each extraction window is in Å⁻¹.
 
@@ -276,9 +299,12 @@ def fit_crystal_orientation(phase: Phase, rings: Sequence[TextureRing], *, check
     if best.indices and (phi_err is None or any(p["fwhm_err_deg"] is None or p["fraction_err"] is None
                                                 for p in populations)):
         reasons.append("fit parameters are not identifiable")
-    if any(p["fraction_err"] is not None and p["fraction"] < MIN_FRACTION_SIGMA*p["fraction_err"]
-           for p in populations):
+    if any(_axis_share_weak(group, resolved_err) for group in _by_axis(populations)):
         reasons.append("an oriented fraction is below three standard errors")
+    for group in _by_axis(populations):
+        for p in group:
+            if len(group) > 1 and _weak(p):  # the axis and its share stand; the split between the widths does not
+                p["share_determined"] = False
     width_at_bound = any(abs(p["fwhm_deg"] - b) < 1e-3 for p in populations for b in WIDTH_BOUNDS)
     if best.indices and (abs(phi-1.) < 1e-5 or width_at_bound):
         reasons.append("the width or isotropic limit is at a bound")

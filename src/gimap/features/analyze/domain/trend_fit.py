@@ -31,6 +31,9 @@ MIN_POINTS = 6
 """At least this many points, and three more than the model's parameters."""
 CHI2_NOTE = 5.0
 """Above this χ²_ν the residuals exceed the points' errors: said beside the numbers."""
+CHI2_TIGHT = 0.2
+"""Below this χ²_ν the points scatter about the model much less than their errors: said beside the numbers (the
+errors given rest on the points' errors, which the covariance is not scaled down to)."""
 R2_MIN = 0.5
 """A curved model that explains less than half of the scatter (weighted R²) does not describe the trend."""
 N_BOUNDS = (0.25, 6.0)
@@ -58,6 +61,7 @@ NO_PLATEAU, JUMP, NO_STEP = "no plateau", "jump", "no step"
 TAU_LONG, TAU_SHORT = "tau long", "tau short"
 NONPOSITIVE, SHORT_RANGE = "nonpositive", "short range"
 CHI2, N_UNUSUAL, DELAY, UNWEIGHTED, ORIGIN = "chi2", "n unusual", "delay", "unweighted", "origin"
+TIGHT = "tight"
 PHYSICAL_BOUNDS = ("n", "beta")
 """Parameters whose limits are physical: stopping at one is a refusal. The others' limits only keep the solver in
 range (A > 0, τ and t½ within 10⁻⁹–10³ of the span)."""
@@ -241,6 +245,8 @@ def fit_trend(model: str, x, y, sigma=None, *, x_from: float = -math.inf, x_to: 
     notes = [] if weighted else [UNWEIGHTED]
     if weighted and chi2r > CHI2_NOTE:
         notes.append(CHI2)
+    elif weighted and chi2r < CHI2_TIGHT:
+        notes.append(TIGHT)
     grid = np.linspace(x[0], x[-1], 240)
     curve = (grid, model_values(model, grid, parameters, origin, float(x[0])))
     result = {**base, "parameters": parameters, "chi2r": chi2r if weighted else math.nan, "r2": r2,
@@ -400,8 +406,9 @@ def avrami_rate(fit: TrendFit) -> tuple[float, float]:
     return k, k * math.sqrt(max(variance, 0.0))
 
 
-__all__ = ["AVRAMI", "AT_BOUND", "CHI2", "DELAY", "EXPONENTIAL", "FEW", "FEW_X", "JUMP", "LINE", "MODELS",
+__all__ = ["AVRAMI", "AT_BOUND", "CHI2", "CHI2_TIGHT", "DELAY", "EXPONENTIAL", "FEW", "FEW_X", "JUMP", "LINE", "MODELS",
            "NONPOSITIVE",
            "NOT_CONVERGED", "NO_PLATEAU", "NO_STEP", "N_UNUSUAL", "PARAMETERS", "POOR", "POWER_LAW", "SHORT_RANGE",
-           "TAU_LONG", "TAU_SHORT", "UNWEIGHTED", "ORIGIN", "TrendFit", "avrami_rate", "fit_trend", "model_values",
+           "TAU_LONG", "TAU_SHORT", "TIGHT", "UNWEIGHTED", "ORIGIN", "TrendFit", "avrami_rate", "fit_trend",
+           "model_values",
            "transformed_fraction"]

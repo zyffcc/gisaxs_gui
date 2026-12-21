@@ -202,6 +202,11 @@ CRYSTALLINITY_NEGATIVE = "Relative crystallinity (rDoC) not determined: {value} 
 """The same without an error: the value is below zero."""
 RDOC_NEGATIVE = ("below zero: the background lies above the intensity of the ring's q band, because no ring is at this "
                  "q or the background is set too high")
+RDOC_BACKGROUND_ABOVE = ("far below zero: the background beside the ring lies above its q band. At low q the "
+                         "background beside a ring (the specular rod, the beam-stop tail) or a peak next to it can be "
+                         "higher than the background under it: type the background (Phases ▸ Pole Figure, untick "
+                         "Automatic) or narrow the I(χ) band")
+"""rDoC more than 3 errors below zero: no missing ring makes that; the background was measured where it is higher."""
 RDOC_SMALL = "no ring stands above the background in this frame"
 CRYSTALLINITY_NOTE = ("rDoC is the ring's background-subtracted intensity integrated over its q band and over χ "
                       "(intensity units × Å⁻¹ × rad). Divide it by the same reflection's rDoC in a reference frame (for "
@@ -218,6 +223,14 @@ def _share_text(share: float) -> str:
     return f"{percent:.1f} %" if percent < 10 else f"{percent:.0f} %"
 
 
+def background_above(record) -> bool:
+    """rDoC more than 3 errors below zero (``RDOC_BACKGROUND_ABOVE``): the background beside the ring lies above it."""
+    if not record or record.get("measured") is None:
+        return False
+    measured, error = record["measured"], record.get("measured_err")
+    return error is not None and math.isfinite(error) and error > 0.0 and measured < -RING_STANDS * error
+
+
 def crystallinity_text(record, format_text=str.format) -> str:
     """The relative crystallinity of a pole-figure record (``PoleFit.relative_crystallinity``) in one sentence: the
     value when the fit fills less than ``FILLED_SHARE`` of it (with that share), a range when more (the measured end
@@ -228,7 +241,8 @@ def crystallinity_text(record, format_text=str.format) -> str:
     if error is not None and not math.isfinite(error):
         error = None  # no uncertainty: the value is given without ±
     if not (measured > 0.0 and (error is None or measured > RING_STANDS * error)):
-        why = format_text(RDOC_NEGATIVE) if measured < 0.0 else format_text(RDOC_SMALL)
+        why = format_text(RDOC_BACKGROUND_ABOVE if background_above(record) else RDOC_NEGATIVE) if measured < 0.0 \
+            else format_text(RDOC_SMALL)
         template = CRYSTALLINITY_NONE if error is not None else CRYSTALLINITY_NEGATIVE
         return format_text(template, value=format_number(measured, error), why=why)
     missing = _missing_text(record.get("unmeasured_deg"))

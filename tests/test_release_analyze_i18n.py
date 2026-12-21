@@ -216,6 +216,10 @@ def test_the_reason_is_said_in_the_interface_language_with_its_names_kept(tmp_pa
         assert all(value in shown for value in said.values())  # the file and the reader's own words stay
     assert message_text(MASK_SHAPE.format(name="mask_a.edf", mask_shape="619×487", shape="1043×981")) == (
         "掩膜 mask_a.edf 的大小是 619×487；这一帧是 1043×981。")
+    from src.gimap.features.analyze.presentation.texts import MASK_SHAPE_KEPT
+
+    assert message_text(MASK_SHAPE_KEPT.format(name="mask_a.edf", mask_shape="619×487", shape="1043×981")) == (
+        "掩膜 mask_a.edf 的大小是 619×487；这一帧是 1043×981。请清除它（掩膜与校正 › 清除掩膜），或载入这台探测器的掩膜。")
 
 
 def test_the_page_says_a_frame_it_cannot_read_in_chinese_and_again_after_a_switch(tmp_path: Path, chinese) -> None:

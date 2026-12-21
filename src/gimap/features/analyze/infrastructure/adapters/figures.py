@@ -65,9 +65,9 @@ class MatplotlibFigureWriter:
 
         A curve without any value is left out (no empty entry in the legend), ``error`` is drawn as bars and
         ``(low, high)`` as a shaded band behind them (a systematic range), the
-        values are written in full on the axis (no offset in a corner that hides which q a peak is at), and x —
-        frame numbers — has whole-number ticks. Panels that all hold the one same series (a single peak) have no
-        legend: its name is the title."""
+        values are written in full on the axis (no offset in a corner that hides which q a peak is at), and x has
+        whole-number ticks for frame numbers, round steps (1, 2, 2.5, 5 × 10ⁿ) for a time or a logged value.
+        Panels that all hold the one same series (a single peak) have no legend: its name is the title."""
         drawn, options = [], []
         for y_label, curves, *rest in panels:
             curves = [curve for curve in curves if np.isfinite(np.asarray(curve[2], dtype=float)).any()]
@@ -113,7 +113,8 @@ class MatplotlibFigureWriter:
                 axes.yaxis.set_major_formatter(formatter)
             if len(curves) > 1:
                 axes.legend(fontsize=6, frameon=False)
-        axes_list[-1].xaxis.set_major_locator(MaxNLocator(integer=True))
+        frames = not x_label or x_label.lower().startswith("frame")  # (a time or a logged value: round steps)
+        axes_list[-1].xaxis.set_major_locator(MaxNLocator(integer=frames, steps=[1, 2, 2.5, 5, 10]))
         axes_list[-1].set_xlabel(x_label)
         names = {str(curves[0][0]) for _label, curves in drawn if len(curves) == 1}
         if not title and len(names) == 1 and all(len(curves) == 1 for _label, curves in drawn):
@@ -255,15 +256,19 @@ class MatplotlibFigureWriter:
         show_points: Optional[Sequence[bool]] = None,
         marks: Sequence = (),
         mark_names: Sequence = (),
+        error_bars: Sequence = (),
     ) -> Path:
-        """One line per curve (in ``colors`` when given, as on screen); a curve with ``sides`` draws each half in its own
-        colour; ``marks`` and ``mark_names``: the reflections drawn over the curves (``draw_curves``)."""
+        """One line per curve (in ``colors`` when given, as on screen; points where ``show_points`` says so, as
+        measured values are drawn there); a curve with ``sides`` draws each half in its own colour; ``marks`` and
+        ``mark_names``: the reflections drawn over the curves (``draw_curves``); ``error_bars``: ``(x, y, error,
+        colour)`` ±1σ bars, as on screen. A long axis title is wrapped, not cut at the figure's edge."""
         figure = publication_figure(COLUMN_WIDTH_CM, COLUMN_WIDTH_CM * 0.75)
         axes = figure.add_subplot()
         draw_curves(axes, curves, log_y=log_y, log_x=log_x, sides=sides, colors=colors, show_points=show_points,
                     marks=marks, mark_names=mark_names)
-        axes.set_xlabel(x_label)
-        axes.set_ylabel(y_label)
+        draw_error_bars(axes, error_bars, log_y=log_y)
+        axes.set_xlabel(wrapped_label(x_label, 48))
+        axes.set_ylabel(wrapped_label(y_label, 36))
         if title:
             axes.set_title(title, fontsize=8)
         style_publication_axes(axes)
@@ -332,6 +337,33 @@ def draw_curves(axes, curves, *, log_y: bool = True, log_x: bool = False, sides=
         axes.legend(handles=handles, fontsize=legend_pt, frameon=False)
 
 
+def draw_error_bars(axes, bars, *, log_y: bool = False) -> None:
+    """±1σ bars ``(x, y, error, colour)`` without caps or lines between them (the points are the curve's); on a log
+    axis a bar reaching below the curves' lower limit stops there, so a noisy point does not push the axis down by
+    decades."""
+    floor = axes.get_ylim()[0] if log_y and bars else None
+    drawn = False
+    for x, y, error, color in bars:
+        x, y, error = (np.asarray(values, dtype=float) for values in (x, y, error))
+        keep = np.isfinite(x) & np.isfinite(y) & np.isfinite(error) & (error > 0) & ((y > 0) if log_y else True)
+        if keep.any():
+            low = np.minimum(error[keep], np.maximum(y[keep] - floor, 0.0)) if floor else error[keep]
+            axes.errorbar(x[keep], y[keep], yerr=(low, error[keep]), fmt="none", ecolor=color, elinewidth=0.6,
+                          capsize=0, zorder=1.5)
+            drawn = True
+    if floor and drawn:
+        axes.set_ylim(floor, axes.get_ylim()[1])  # (the top may grow with the bars; the bottom stays the curves')
+
+
+def wrapped_label(text: str, width: int) -> str:
+    """An axis title over ``width`` characters on two (or more) lines, broken at spaces: at 8 pt a title longer than
+    the axis is cut at the figure's edge."""
+    import textwrap
+
+    text = str(text or "")
+    return "\n".join(textwrap.wrap(text, width, break_long_words=False)) if len(text) > width else text
+
+
 def _draw_marks(axes, marks, font_pt: float) -> None:
     """The dashed lines of ``draw_curves``'s ``marks``; the x range stays the curves' (as on the plot)."""
     limits = axes.get_xlim()
@@ -347,4 +379,4 @@ def _draw_marks(axes, marks, font_pt: float) -> None:
     axes.set_xlim(limits)
 
 
-__all__ = ["MatplotlibFigureWriter", "draw_curves"]
+__all__ = ["MatplotlibFigureWriter", "draw_curves", "draw_error_bars", "wrapped_label"]

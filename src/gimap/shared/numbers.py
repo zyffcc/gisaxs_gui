@@ -124,3 +124,12 @@ def change_text(change, format_text=str.format) -> str:
     if change < 1.0:
         return f"{100.0 * change:.0f} %"
     return str(format_text(FACTOR, value=f"{1.0 + change:.1f}" if change < 9.0 else f"{1.0 + change:.0f}"))
+
+
+def size_text(value, error=None, lower_bound: bool = False, *, compact: bool = False) -> str:
+    """A size, or ``≥`` its lower bound: a bound is given to the place of its error but without ±, since the bound,
+    not the error, says how far the true value may lie (a Scherrer L without the instrument's width)."""
+    if lower_bound and _finite(value) is not None:
+        return "≥ " + format_number(value, error, value_only=True)
+    return format_number(value, error, compact=compact)
+

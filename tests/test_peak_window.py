@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from src.gimap.features.analyze.application.peak_window import (
+    seed_search,
     TABLE_COLUMNS, AmorphousCurve, WindowCurve, WindowSetup, find_seeds, fit_peaks_in_window, read_amorphous_curve,
     relative_areas, table_rows,
 )
@@ -165,3 +166,84 @@ def test_a_shoulder_on_the_flank_of_a_strong_peak_gets_no_starting_peak_but_a_re
 
     assert seeds(1.004) == pytest.approx((1.0,), abs=0.002)  # 0.4 FWHM away: a flank
     assert seeds(1.015) == pytest.approx((1.0, 1.015), abs=0.002)  # 1.5 FWHM away: two peaks
+
+
+def test_a_chi2_far_from_one_says_what_the_errors_rest_on() -> None:
+    """Above 10 the scatter makes the errors; below 0.2 the points scatter much less than their σ (bins sharing
+    pixels, a summed or smoothed curve), so the ± kept from σ are larger than the scatter gives."""
+    from src.gimap.features.analyze.application.peak_window import chi2_note, table_comments
+
+    assert chi2_note(1.0) == "" and chi2_note(float("nan")) == ""
+    assert chi2_note(25.0).startswith("χ²ᵣ = 25: the points scatter about the fit far more")
+    assert chi2_note(0.05).startswith("χ²ᵣ = 0.05: the points scatter about the fit much less than their σ")
+    q, y, sigma, _, _ = _curve()
+    setup = WindowSetup(WINDOW, (1.50, 1.54), halo=HALO_GAUSSIAN, curve="radial")
+    loose = fit_peaks_in_window(WindowCurve("radial", "Full ring", q, y, 10.0 * sigma, "film.tif"), setup)
+    assert loose.fit.chi2_red < 0.2 and any("much less than their σ" in line for line in table_comments(loose))
+
+
+def test_xc_at_grazing_incidence_names_the_substrate_unless_a_background_frame_was_subtracted() -> None:
+    """The halo of a film on glass or SiO₂ holds the substrate's scattering too: a frame at grazing incidence without
+    a frame of the bare substrate subtracted says so beside Xc, in the record and in the table header."""
+    from src.gimap.features.analyze.application.peak_window import XC_SUBSTRATE, table_comments
+
+    q, y, sigma, _, _ = _curve()
+    setup = WindowSetup(WINDOW, (1.50, 1.54), halo=HALO_GAUSSIAN, curve="radial")
+    grazing = fit_peaks_in_window(WindowCurve("radial", "Full ring", q, y, sigma, "film.tif", grazing=True), setup)
+    assert grazing.substrate_note == XC_SUBSTRATE and grazing.record()["crystallinity"]["substrate"] == XC_SUBSTRATE
+    assert XC_SUBSTRATE in table_comments(grazing)
+    for curve in (WindowCurve("radial", "Full ring", q, y, sigma, "film.tif", grazing=True, background_subtracted=True),
+                  WindowCurve("radial", "Full ring", q, y, sigma, "powder.tif")):
+        result = fit_peaks_in_window(curve, setup)
+        assert not result.substrate_note and result.record()["crystallinity"]["substrate"] is None
+    from src.gimap.features.analyze.application.peak_window import window_comments
+
+    assert XC_SUBSTRATE in window_comments(setup, "fresh", [{"substrate": True}])
+    assert XC_SUBSTRATE not in window_comments(setup, "fresh", [{"substrate": False}])
+
+
+def test_window_curves_read_the_background_frame_of_the_analysis() -> None:
+    """Whether a frame of the bare substrate was subtracted comes from the analysis's own corrections (the field of
+    FrameAnalysis), so the substrate note is not given for a frame that had one."""
+    import dataclasses
+    from types import SimpleNamespace
+
+    from src.gimap.features.analyze.application.models import FrameAnalysis
+    from src.gimap.features.analyze.application.peak_window import window_curves
+    from src.gimap.features.analyze.domain import GIWAXS, Corrections
+
+    assert "corrections" in {item.name for item in dataclasses.fields(FrameAnalysis)}
+    curve = SimpleNamespace(key="full", title="full", x=np.linspace(0.5, 2.0, 50), intensity=np.ones(50), sigma=None,
+                            x_label="q (Å⁻¹)", is_empty=False, region={"sector": "full"})
+    for background, subtracted in (("", False), ("bare_substrate.tif", True)):
+        analysis = SimpleNamespace(reduction=SimpleNamespace(kind=GIWAXS, curves=[curve]), path="frame.tif",
+                                   frame_index=0, frame_count=1, geometry=None,
+                                   corrections=Corrections(background_path=background))
+        assert [item.background_subtracted for item in window_curves(analysis)] == [subtracted]
+
+
+def test_find_peaks_finds_a_peak_a_narrow_window_holds_few_widths_of() -> None:
+    """A twelfth of 80 bins is narrower than a peak of 9 bins FWHM: the envelope followed the peak and Find Peaks
+    found nothing in 0.38-0.56 Å⁻¹, though it did in 0.10-0.60 (a blind walkthrough on the public P08 frame)."""
+    q = np.arange(0.30, 0.66, 0.00225)
+    model = 40.0 + 30.0 * np.exp(-q / 0.2) + 25.0 * np.exp(-4 * np.log(2) * ((q - 0.452) / 0.02) ** 2)
+    intensity = np.random.default_rng(8).poisson(model * 50.0) / 50.0
+    curve = WindowCurve("radial", "I(q)", q, intensity, np.sqrt(intensity / 50.0), "film.tif")
+    for window in ((0.38, 0.56), (0.30, 0.65)):
+        assert find_seeds(curve, window) == pytest.approx((0.452,), abs=0.003), window
+
+
+def test_the_top_of_a_tall_halo_is_reported_and_left_to_the_halo_when_the_fit_has_one() -> None:
+    """On a polymer the halo is far taller than the weak Bragg peaks: an envelope narrower than the halo cuts its top
+    off, which then stood as a "peak" that Fit Peaks fitted as a crystalline one."""
+    q = np.linspace(0.5, 2.0, 300)
+    halo = 1000.0 * np.exp(-4 * np.log(2) * ((q - 1.1) / 0.6) ** 2)
+    model = 100.0 + halo + 300.0 * np.exp(-4 * np.log(2) * ((q - 1.4) / 0.03) ** 2)
+    intensity = np.random.default_rng(3).poisson(model).astype(float)
+    curve = WindowCurve("radial", "I(q)", q, intensity, np.sqrt(model), "film.tif")
+    plain, with_halo = seed_search(curve, (0.5, 2.0)), seed_search(curve, (0.5, 2.0), halo=True)
+    assert len(plain.broad) == 1 and abs(plain.broad[0] - 1.1) < 0.1
+    assert plain.broad[0] in plain.seeds  # without a halo in the fit the person is told, and nothing is lost
+    assert with_halo.broad == plain.broad and plain.broad[0] not in with_halo.seeds
+    assert min(abs(seed - 1.4) for seed in with_halo.seeds) < 0.005
+    assert find_seeds(curve, (0.5, 2.0), halo=True) == with_halo.seeds

@@ -189,8 +189,9 @@ class FramePreprocessingMixin(FlatFieldMixin):
                 return None, BeamStop(reason=NO_CONTRAST)
         return float(threshold), beam_stop(raw, valid, seeds, threshold, allowed=region)
 
-    def _file_mask(self, path: str, frame_shape: tuple[int, int]) -> np.ndarray:
-        """Non-zero pixels of a mask image, read once per file version."""
+    def _file_mask(self, path: str, frame_shape: tuple[int, int], *, kept: bool = True) -> np.ndarray:
+        """Non-zero pixels of a mask image, read once per file version. ``kept``: the mask is in use (the error
+        says how to take it out); ``False``: it is being loaded, and is refused."""
         key = image_stamp(path, self.frames)
         cache = self._file_mask_cache
         if cache is None or cache[0] != key:
@@ -200,14 +201,15 @@ class FramePreprocessingMixin(FlatFieldMixin):
         if mask.shape != tuple(frame_shape):
             raise ValueError(
                 f"The mask {Path(path).name} is {mask.shape[0]}×{mask.shape[1]}; the frame is "
-                f"{frame_shape[0]}×{frame_shape[1]}."
+                f"{frame_shape[0]}×{frame_shape[1]}." + (" Clear it (Mask & corrections ▸ Clear Masks) or load the "
+                                                         "mask of this detector." if kept else "")
             )
         return mask
 
     def check_mask_file(self, path: str | Path, frame_shape: tuple[int, int]) -> None:
         """Raise ``ValueError`` when the mask image cannot be read or is not of ``frame_shape`` — asked before
         the mask is kept, so a mask of another detector is refused instead of failing every later analysis."""
-        self._file_mask(str(path), (int(frame_shape[0]), int(frame_shape[1])))
+        self._file_mask(str(path), (int(frame_shape[0]), int(frame_shape[1])), kept=False)
 
     def _corrected(self, raw, valid, corrections, record, exposures, header=None, kind=None):
         """Convert ADU, subtract references, apply validity limits and divide by the flat response. ``header``: the

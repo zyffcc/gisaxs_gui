@@ -12,6 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from ..application import SeriesMap, export_series_timeline, settings_record
+from ..application.settings_file import settings_changes
 from ..application.qmap_gallery import gallery_panels, write_qmap_gallery
 from ..application.series_monitor import job_request
 from ..application.series_depth import export_series_ratio
@@ -64,6 +65,12 @@ class SeriesModelMixin:
         """The settings in force are no longer those ``built`` (``series_built_with``) was taken with."""
         before = settings_key((built or {}).get("settings") or {})
         return bool(before) and before != settings_key(self._series_settings())
+
+    def series_settings_changes(self, built: dict) -> list[tuple[str, str]]:
+        """What differs (in words, ``settings_changes``) between the settings ``built`` was taken with and those in
+        force."""
+        before = settings_key((built or {}).get("settings") or {})
+        return settings_changes(before, settings_key(self._series_settings())) if before else []
 
     def write_series_curve(self, series: SeriesMap, row: int, path: Path) -> Path:
         """The curve of one row of the map as a table."""

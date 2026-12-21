@@ -1445,6 +1445,80 @@ the end of this version before you update.
   laboratory Kα line), with a notice; a factor you typed stays.
 - **Peak areas are not amounts.** The sentence under **Ratio of two peak areas (A / B)**, the **Area** column of **Fit
   Peaks in a Window** and its CSV say that the areas of two phases' peaks are not their amounts.
+- **Replace and reset forgets the Fit Peaks window.** The next sample starts Fit Peaks in a Window afresh; Replace
+  keeps the window and names it among what it keeps.
+- **Another detector's mask is not kept.** Replacing the frames with frames of another size takes out the masks,
+  flat field and dark frame of the detector before, with a note naming them, instead of failing every frame; the
+  replace question names them among the settings it keeps. A mask of the wrong size says how to clear it.
+- **αi: 0 means not given.** Typing 0 or deleting the value in the αi field returns to the frame's or the profile's
+  angle, as **Back to Profile αi** does; the Methods text never states an incidence angle of 0° as the measurement's.
+- **A pole figure keeps the automatic results.** Opening the pole figure of one ring no longer expires the results
+  of Run Automatic Analysis.
+- **Unit Cell: omitting one centre compares the same model.** A subset too small to refit the q zero shift of the
+  full fit is undetermined instead of giving a range beside the main value.
+- **The report keeps the Unit Cell warnings.** Its refined-cell section says when every cell length changed the same
+  way beyond 2 % (check the geometry first) and when the starting cell was edited away from the CIF.
+- **Xc at grazing incidence names the substrate.** Without a frame of the bare substrate subtracted, a line under Xc
+  says that the halo also holds the amorphous substrate's scattering; the record and table header carry it.
+- **Series: a refused Time (s) says why.** Time chosen for frames without a time stamp or exposure time shows frame
+  numbers and says so under the axis, pointing to a log of the run. The stages table carries the frame's time and the
+  logged quantity like the other tables.
+- **Fit Peaks in a Window: Remove Peak, and the plot on the window.** Remove Peak removes the peak selected in the
+  table, or the one added last; a window typed fills the plot.
+- **Batch Export starts by a click.** Enter in a field (Save to) no longer starts the export.
+- **Series: a clock is not offered as a monitor.** Divide frames by leaves out a rising time column and a point
+  counter.
+- **A peak no phase explains is a point to check.** When a phase matched and a clear peak is left, To check names
+  its q and d and points to Rank Phases.
+- **Crystal orientation: two widths about one plane are judged by their total share.** A sharp core and broad wings
+  about the same plane describe one mosaic distribution; when only one of the two shares is below three standard
+  errors, the orientation and its total share are determined and that line says *share not determined*. The result
+  also states each ring's q window and whether it is automatic or the I(χ) band, since the oriented share depends on
+  it.
+- **Rank Phases: a minor phase among the main phase's peaks.** Each phase after the first also says how many of the
+  peaks the first phase leaves it explains, with their probability; a phase that could be chance among all the peaks
+  but not among those left says to add the first phase and rank again. A CIF whose data block is a database number
+  (`data_9009114`) is named after its formula.
+- **Batch peak fits ready for a figure.** The trend plot of Peaks in a window names each peak by the phase and hkl
+  Fit Peaks assigned it, gives the area its unit, shows several peaks' positions as the change of d from the first
+  frame, and uses round time ticks; the README says what the plot is drawn against. A peak on two reflections of
+  one phase keeps one label in every frame (*002/110*).
+- **Parameter trend fits** say when χ²ᵥ is below 0.2 and which errors the numbers rest on.
+- **Series stages name the reflection.** With phases listed, what grows or falls most between stages names the
+  reflection at that q (*q 0.9 (PbI2 001, +76 %)*), not the q alone.
+- **Results: the peak cap is in view.** Under the peak table a line says how many of how many candidate peaks were
+  fitted, and **Fit the 24 Most Prominent** runs the analysis again with a larger cap.
+- **Find Peaks in a narrow window** finds a peak that fills much of it, and says what to do when it finds none.
+  On a tall amorphous halo it no longer starts a peak on the halo's top when the fit has a halo, and without one
+  it says that the maximum is as broad as a halo.
+- **Series: a map built with other settings says which** (the incidence angle, the mask, a geometry from another
+  profile with both names).
+- **Saved files say what they hold.** The Rank Phases table names its frame; the full peak table keeps how the curve
+  was made and leaves the replay recipe to the report (its header line was 0.2 MB); a finished automatic analysis
+  that asks for an answer reads *COMPLETED, NEEDS INPUT*.
+- **Use in Batch Export** opens Batch Export with Fitting ▸ Peaks in a window chosen. A lower-bound size reads
+  "≥ 50.03 nm", without ±. The Frame axis no longer lists a greyed Time (s) beside the time of Time Step….
+- **Fit Peaks: a note when χ²ᵣ is below 0.2.** The points then scatter much less than their σ, and the ± kept from σ
+  are larger than the scatter alone would give.
+- **An rDoC far below zero is a point to check, not "no ring".** When the background measured beside a ring lies above
+  it (a low-q peak beside the specular rod), the ring's row reads *Background beside the ring above it* and says to type
+  the background in Pole Figure or narrow the band.
+- **Series: Time Step… for frames taken at a constant interval.** Frames without a clock of their own get the time
+  (n − 1) × step as the frame axis, in seconds or minutes, used in the exports, Parameter trend and Batch Export.
+- **Exported plots keep their points and error bars.** Save Plot and the trend of fitted values draw measured values as
+  points with their ±1σ bars, wrap an axis title too long for the axis, and the trace under a Series map names its
+  window. Phases are drawn in colours no region curve uses; the GIWAXS I(q) plot is titled *I(q): full ring and
+  sectors*.
+- **Fit Peaks: Remove Peak removes the peak of the selected row** (the seed nearest its fitted q). Replace clears the
+  Unit Cell results of the frame before. An αi typed without the space before ° is read.
+- **A ring's f as a range when one value is open.** When too little of the χ range was measured for one value, the
+  ring's row in Results gives the range f lies in, as Pole Figure does, instead of *f not determined*.
+- **Rank Phases.** **Phases ▸ Rank Phases…** ranks the CIFs of a folder and the twelve common phases by how well
+  their powder rings explain the peaks of the frame's I(q): the share of the peak area explained times the share of the
+  phase's strong rings seen, with the probability that rings at random explain as many peaks, the strong rings not
+  seen and the median Δd/d. After adding the main phase, rank the peaks it leaves unexplained to find the next.
+  **Add Selected** adds the chosen phases; **Save…** writes the ranking as CSV with its record. User Manual, Phases;
+  *Physics and Methods* 7.10.
 - **Pole figures: reflections in one ring.** When a ring holds reflections at nearly the same q (002 and 110 of
   tetragonal MAPbI₃), the pole figure says so and where their shares in the legend come from.
 - **Fit Peaks in a Window: a value can be deleted.** Deleting **Beam height**, **Sample length** or **Instrument

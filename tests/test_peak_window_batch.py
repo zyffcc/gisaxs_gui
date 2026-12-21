@@ -155,3 +155,40 @@ def test_the_end_of_a_batch_says_how_many_windows_were_fitted(frames, said) -> N
 
     run = SimpleNamespace(fit_frames=frames, choices=BatchChoices(fit=FIT_WINDOW))
     assert fit_end_text(run) == said
+
+
+def test_use_in_batch_export_opens_batch_export_with_the_window_fit_chosen(  # noqa: F811
+        batch_page, monkeypatch) -> None:
+    """Its notice says Batch Export now fits these peaks in every frame: the dialog opens with Fitting ▸ Peaks in a
+    window chosen, until a batch has run (then the remembered choice), and not after Replace and reset."""
+    from PyQt5.QtWidgets import QDialog
+
+    from src.gimap.features.analyze.presentation.batch_dialog import BatchExportDialog
+
+    page = batch_page
+    page.view_model.peak_window_setup = WindowSetup(window=(0.95, 1.25), seeds=(1.10,), curve="radial",
+                                                    curve_title="I(q)")
+    page.view_model.peak_window_for_batch = True  # (as Use in Batch Export leaves it)
+    chosen = []
+    monkeypatch.setattr(BatchExportDialog, "exec_",
+                        lambda dialog: chosen.append(dialog.choices().fit) or QDialog.Rejected)
+    page.batch_export_dialog()
+    page.batch_export_dialog()  # (cancelled: still promised)
+    assert chosen == [FIT_WINDOW, FIT_WINDOW]
+    page._forget_peak_window()
+    assert not page.view_model.peak_window_for_batch
+
+
+def test_a_peak_on_two_reflections_of_one_phase_keeps_one_label_whichever_is_nearer() -> None:
+    """The nearest of 002 and 110 changes with the noise in q from frame to frame; the label joins them by q_hkl."""
+    from src.gimap.shared.hkl_labels import hkl_label
+
+    near_110 = {"phase": "P", "hkl": "110", "q_hkl": 1.0018,
+                "alternatives": [{"phase": "P", "hkl": "002", "q_hkl": 0.9926},
+                                 {"phase": "Q", "hkl": "100", "q_hkl": 1.0}]}
+    near_002 = {"phase": "P", "hkl": "002", "q_hkl": 0.9926,
+                "alternatives": [{"phase": "P", "hkl": "110", "q_hkl": 1.0018}]}
+    assert hkl_label(near_110) == hkl_label(near_002) == "002/110"
+    crowded = {"phase": "P", "hkl": "a", "q_hkl": 4.0,
+               "alternatives": [{"phase": "P", "hkl": name, "q_hkl": 4.0 + k / 100} for k, name in enumerate("bcd", 1)]}
+    assert hkl_label(crowded) == "a/b/c/…" and hkl_label({"phase": "P", "hkl": "001", "q_hkl": 0.9}) == "001"

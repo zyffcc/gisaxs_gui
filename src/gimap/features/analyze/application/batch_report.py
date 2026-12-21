@@ -397,6 +397,9 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
         meaning["fit"], meaning["fit_plot"] = meaning["gisaxs_numbers"], meaning["gisaxs_numbers_plot"]
         if run is not None and run.fit_panels:  # the panels drawn, and the quantities no frame gave
             meaning["fit_plot"] = numbers_plot_text(run.fit_panels)
+    axis = run.fit_table.x_label() if run is not None and run.fit_table is not None else ""
+    if axis:  # drawn against the frame axis of the Series map (a time, a logged value), not the frame number
+        meaning["fit_plot"] = meaning["fit_plot"].replace("against the frame number", f"against {axis}")
     lines = [f"{BATCH_TITLE} - {batch}" + (f" - {started}" if started else ""), f"{frames} frames.",
              f"Written by {RELEASE}."]
     if run is not None:

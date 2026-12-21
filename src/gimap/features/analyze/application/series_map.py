@@ -447,8 +447,12 @@ def series_header(series: SeriesMap) -> list[str]:
     lines.append("frame: the number of the frame in the listed series, counted from 1 (for one file: the frame in the file)")
     if series.times is not None:
         lines.append(f"time: {TIME_WORDS.get(series.time_from, series.time_from)}")
-    if note := clock_note(series):
-        lines.append(f"time check: {note}")
+    stepped = log.get("clock") == "frame" and str(log.get("column", "")).startswith("time")
+    if stepped and series.times is None:  # (Time Step…: the time is the person's interval, not a missing clock)
+        lines.append("time check: the time comes from the constant time step given; the frames carry no clock")
+    elif note := clock_note(series):  # (of the frames' own clock: a logged quantity on the axis has its own line)
+        whose = " of the frames' own clock" if log or named or depth else ""
+        lines.append(f"time check{whose}: {note}")
     return lines
 
 
@@ -507,7 +511,7 @@ def _peak_settings(track) -> dict:
                 missing="too few finite points or no signal above background")
 
 
-def _logged(series: SeriesMap) -> tuple[list[str], list[list[float]]]:
+def logged_column(series: SeriesMap) -> tuple[list[str], list[list[float]]]:
     """The column of the logged quantity on the frame axis, if any (``built_with["log"]``): its header and its cell
     of every row (NaN: no value at that row)."""
     built = series.built_with
@@ -531,7 +535,7 @@ def export_series_track(writer: CurveWriter, series: SeriesMap, track, path: Pat
         WIDTH_NOTE,
         f"blank = fewer than {track.MIN_POINTS} finite points or no intensity above the straight background",
     ]
-    logged, cells = _logged(series)
+    logged, cells = logged_column(series)
     rows = [
         [series.number(index), label, float(track.position[index]), float(track.fwhm[index]), float(track.area[index]),
          float(track.height[index]), *cells[index]]
@@ -583,7 +587,7 @@ def export_series_trace(writer: CurveWriter, series: SeriesMap, name: str, value
     """One value per frame (the trace under the map) as a table: frame, file, the value (``name``).
     ``what``: one English line saying how the value was made (the window, the kind)."""
     comments = ["GIMaP Analyze series: one value per frame (the trace of the map)", *series_header(series), what]
-    logged, logged_cells = _logged(series)
+    logged, logged_cells = logged_column(series)
     header = ["frame", "file", name] + (["time_s"] if series.times is not None else []) + logged
     rows = []
     for row, label in enumerate(series.labels):

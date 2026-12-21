@@ -15,7 +15,7 @@ from src.gimap.shared.series_stages import SHORTEST, SeriesStages, find_stages
 from src.gimap.shared.version import SOFTWARE as RELEASE
 
 from .ports import CurveWriter
-from .series_map import SeriesMap, axis_name, series_header, view_words
+from .series_map import SeriesMap, axis_name, logged_column, series_header, view_words
 
 STAGES_LEAST_FRAMES = SHORTEST
 """Stages are looked for in a map of at least this many frames (a stage is at least that long)."""
@@ -123,11 +123,15 @@ def export_series_stages(writer: CurveWriter, series: SeriesMap, stages: SeriesS
     odd = {frame.row: frame for frame in stages.odd}
     axis = axis_name(series)
     components = stages.scores.shape[1]
-    header = ["frame", "file", "stage", "odd", "why", "level_log10"] + [f"component_{i + 1}" for i in range(components)]
+    timed = series.times is not None
+    logged, cells = logged_column(series)  # the frame axis as on screen: the time, a logged quantity
+    header = (["frame", *(["time (s)"] if timed else []), *logged, "file", "stage", "odd", "why", "level_log10"]
+              + [f"component_{i + 1}" for i in range(components)])
     rows = []
     for row in range(series.rows):
         frame = odd.get(row)
-        rows.append([series.number(row), series.labels[row], stages.stage_of(row), bool(frame),
+        rows.append([series.number(row), *([float(series.times[row])] if timed else []), *cells[row],
+                     series.labels[row], stages.stage_of(row), bool(frame),
                      odd_words(frame, axis) if frame else "", float(stages.level[row]) if np.isfinite(stages.level[row]) else ""]
                     + [float(value) if np.isfinite(value) else "" for value in stages.scores[row]])
     comments = ["GIMaP Analyze series: stages and odd frames", *series_header(series),

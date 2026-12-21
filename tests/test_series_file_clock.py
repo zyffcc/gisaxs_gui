@@ -80,3 +80,64 @@ def test_time_chosen_before_first_frame_returns_when_a_clock_becomes_available(t
         np.testing.assert_allclose(page._series_map.times, np.arange(6)*.1)
     finally:
         _close(page)
+
+
+def test_time_chosen_for_frames_without_a_clock_says_why_the_axis_shows_frames(tmp_path):
+    """Time (s) chosen before the map and refused when the frames carry no time: the line under the axis says so
+    and points to a log of the run, instead of the axis quietly going back to frame numbers."""
+    from tests.test_series_map_display import _page, _context, _profiles, _done, _build, _close, _ring_stack
+    from src.gimap.features.analyze.presentation.series_texts import TIME_UNAVAILABLE
+    page = _page(_context(_profiles()))
+    stack = _ring_stack(tmp_path / "stack.h5", 6)
+    try:
+        page.set_mode_choice("giwaxs")
+        page.add_paths([str(stack)])
+        _done(page)
+        combo = page.series_axis_combo
+        combo.setCurrentIndex(combo.findData("time"))
+        combo.activated.emit(combo.currentIndex())
+        _build(page, 6)
+        assert page._series_map.times is None and combo.currentData() == "frame"
+        assert page.series_clock_label.text() == TIME_UNAVAILABLE and not page.series_clock_label.isHidden()
+        assert not combo.model().item(combo.findData("time")).isEnabled()
+        # Frames taken every 150 s: the step gives the time axis, in minutes for a run of 10 min or more.
+        assert page.use_series_time_step(150.0)
+        assert combo.currentData() == "log:time (min)" and combo.findData("log:time (s)") >= 0
+        assert page._series_axis_values(page._series_map) == pytest.approx([0.0, 2.5, 5.0, 7.5, 10.0, 12.5])
+        assert "a constant time step of 150 s per frame" in page.series_log_label.text()
+        assert page._series_map.built_with["log"]["clock"] == "frame"  # (the exports say where the time comes from)
+        time_row = combo.findData("time")
+        assert combo.view().isRowHidden(time_row)  # (no greyed “Time (s)” beside the step's “time (s)”)
+        from src.gimap.features.analyze.application.series_map import series_header
+        comments = series_header(page._series_map)
+        assert "time check: the time comes from the constant time step given; the frames carry no clock" in comments
+        assert not any("Use frame numbers" in line for line in comments)
+        assert not page.use_series_time_step(0.0)  # no step: nothing changes
+        assert combo.currentData() == "log:time (min)"
+        page.clear_series_log()
+        assert combo.currentData() == "frame" and combo.findData("log:time (s)") < 0
+        assert not combo.view().isRowHidden(combo.findData("time"))  # (greyed, with why, while nothing else is offered)
+        # The interval belongs to one run: Replace and reset (another sample) forgets it, Replace keeps it.
+        assert page.use_series_time_step(150.0)
+        page._reset_sample_choices()
+        assert page._series_time_step is None and combo.findData("log:time (s)") < 0
+        assert not page.use_series_time_step(float("inf"))
+    finally:
+        _close(page)
+
+
+def test_a_map_built_with_other_settings_says_which() -> None:
+    """“Built with other settings” named nothing: after the automatic analysis saved its calibration as a profile,
+    the geometry had changed under the map without a word."""
+    from src.gimap.features.analyze.application.settings_file import settings_changes
+    from src.gimap.features.analyze.presentation.series_texts import changes_text
+
+    before = {"profile_name": "a.poni beside the frame", "profile": {"d": 1}, "incidence_deg": 0.5,
+              "corrections": {"mask_path": None, "solid_angle": True}, "giwaxs": {"bins": 500}}
+    after = {**before, "profile_name": 'profile "Detector"', "profile": {"d": 2},
+             "corrections": {"mask_path": "m.npy", "solid_angle": False}}
+    changes = settings_changes(before, after)
+    assert changes == [("geometry", 'a.poni beside the frame → profile "Detector"'), ("mask", ""), ("corrections", "")]
+    assert changes_text(changes) == 'geometry: a.poni beside the frame → profile "Detector"; mask; corrections'
+    assert settings_changes(before, dict(before, giwaxs={"bins": 800})) == [("cuts", "")]
+    assert settings_changes(before, before) == []

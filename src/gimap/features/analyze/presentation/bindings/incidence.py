@@ -297,7 +297,11 @@ class IncidenceMixin:
 
     def _incidence_changed(self, value: float) -> None:
         self._set_incidence_pending(False)
-        degrees = None if value <= INCIDENCE_FROM_PROFILE + 1e-9 else value
+        if value <= 1e-9 and self.view_model.state.analysis is not None:
+            # 0 or a deleted field: no grazing angle is given (0° is not a measurement), as Back to Profile αi
+            self.reset_incidence()
+            return
+        degrees = None if value <= 1e-9 else value
         request = self.view_model.request()
         record = request.incidence_measurement if request else None
         self._adopt_incidence(degrees)

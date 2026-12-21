@@ -25,7 +25,7 @@ from src.gimap.app.presentation.components import CurvePlot
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.theme import theme_manager
 from src.gimap.shared import fit_names
-from src.gimap.shared.numbers import format_number
+from src.gimap.shared.numbers import format_number, size_text as bound_size
 
 from ..application import bound_phrases, probability
 from ..application.gisaxs_choice import composition_modes, displayed_estimate, model_probability, weight_text
@@ -182,8 +182,7 @@ class PeakDetails(QWidget):
         size = peak.get("size_nm")
         size_text = "—"
         if size is not None:
-            lower = "≥ " if peak.get("size_is_lower_bound") else ""
-            size_text = lower + format_number(size, peak.get("size_err_nm")) + " nm"
+            size_text = bound_size(size, peak.get("size_err_nm"), peak.get("size_is_lower_bound")) + " nm"
         pairs = [
             ("q", peak_value(peak, "q") + " Å⁻¹"),
             ("d = 2π/q", peak_value(peak, "d_A") + " Å"),

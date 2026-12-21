@@ -60,7 +60,10 @@ REGION_Q_EMPTY = "Region {name}: the q range is empty."
 REGION_CHI_EMPTY = "Region {name}: the χ range is empty."
 """A region set by hand that holds nothing (``domain/regions.py``; the name comes quoted)."""
 MASK_SHAPE = "The mask {name} is {mask_shape}; the frame is {shape}."
-"""A mask image of another detector size (``application/frame_preprocessing.py``)."""
+"""A mask image of another detector size, refused on loading (``application/frame_preprocessing.py``)."""
+MASK_SHAPE_KEPT = ("The mask {name} is {mask_shape}; the frame is {shape}. Clear it (Mask & corrections ▸ Clear Masks) "
+                   "or load the mask of this detector.")
+"""… a mask in use that does not fit the frame shown: how to take it out."""
 FEWER_FRAMES = "{name} has fewer frames than asked for ({error})."
 """``error`` is the reader's “frame 40 of 12” (``nexus_layout.FRAME_BEYOND``), said in the interface language too."""
 READ_ERRORS = (
@@ -133,6 +136,7 @@ TEMPLATES: tuple[tuple[str, dict[str, Callable[[str], str]]], ...] = (
     *((template, {}) for template in FLAT_FIELD_TEMPLATES),  # a flat field that cannot be used, and why
     (REGION_Q_EMPTY, {}),
     (REGION_CHI_EMPTY, {}),
+    (MASK_SHAPE_KEPT, {}),  # (before the shorter form, which would match its first sentence)
     (MASK_SHAPE, {}),
     (SPECULAR_IN_CUT, {}),  # the reflected beam in the horizontal GISAXS cut
     *((template, {}) for template in CUT_TEMPLATES),  # a GISAXS cut that cannot be made or holds nothing

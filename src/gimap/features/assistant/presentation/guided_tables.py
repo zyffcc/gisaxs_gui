@@ -19,7 +19,8 @@ from PyQt5.QtWidgets import QHeaderView, QSizePolicy, QTableWidget, QTableWidget
 from src.gimap.app.presentation.components.table_copy import enable_table_copy
 from src.gimap.app.presentation.i18n import current_language, tr, trf
 from src.gimap.app.presentation.theme import theme_manager
-from src.gimap.shared.numbers import format_number
+from src.gimap.shared.hkl_labels import hkl_label
+from src.gimap.shared.numbers import size_text as bound_size
 from src.gimap.shared.orientation_notes import (POLE_DIAGNOSTIC, POLE_RESULT, coverage_warning, crystallinity_text,
                                                 one_direction_text, orientation_notes, two_directions_found,
                                                 two_fit_line)
@@ -166,8 +167,8 @@ def _peak_rows(peaks):
     for peak in peaks:
         size = peak.get("size_nm")
         orientation = str(peak.get("orientation") or "")
-        size_text = "—" if size is None else ("≥ " if peak.get("size_is_lower_bound") else "") + format_number(
-            size, peak.get("size_err_nm"), compact=True)
+        size_text = "—" if size is None else bound_size(size, peak.get("size_err_nm"), peak.get("size_is_lower_bound"),
+                                                         compact=True)
         review, short = _peak_review(peak)
         yield [
             *(peak_value(peak, key, compact=True) for key in ("q", "d_A", "fwhm")),
@@ -221,7 +222,7 @@ def assignment_cells(peak: dict) -> list:
     tentative = bool(peak.get("tentative"))
     phase_tip = tr("Tentative: this phase gives positions only (no symmetry operations).") if tentative else ""
     ambiguous = bool(peak.get("ambiguous") or others)
-    hkl = str(peak.get("hkl") or "")
+    hkl = hkl_label(peak)
     hkl_tip = trf("Also within the window:\n{others}", others=others) if others else ""
     relative = peak.get("relative_d")
     delta_tip = (trf("q_hkl = {q_hkl} Å⁻¹; window ±{window} Å⁻¹", q_hkl=f"{peak.get('q_hkl', 0.0):.4f}",

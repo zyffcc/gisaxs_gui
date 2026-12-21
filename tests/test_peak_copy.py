@@ -168,3 +168,14 @@ def test_missing_header_is_unverified_and_legacy_conflict_is_retained(tmp_path):
     report["needs_attention"] = []
     report["header_distance_mm"] = 225.
     assert peak_export.geometry_checks(report) == ("within_tolerance", "conflict")
+
+
+def test_the_full_table_keeps_how_the_curve_was_made_and_leaves_the_replay_recipe_to_the_report(tmp_path):
+    """The recipe's reference values (some 0.2 MB) made one header line that spreadsheets open badly."""
+    report = sample(tmp_path)
+    report["analysis_record"] = {"corrections": {"solid_angle": True}, "reproduction": {"reference": "x" * 200_000}}
+    full = peak_export.peak_table_csv(report)
+    line = next(text for text in full.splitlines() if text.startswith("# analysis_record:"))
+    record = json.loads(line.split(": ", 1)[1])
+    assert record["corrections"] == {"solid_angle": True} and len(line) < 1000
+    assert record["reproduction"] == peak_export.REPRODUCTION_ELSEWHERE and "report.json" in record["reproduction"]

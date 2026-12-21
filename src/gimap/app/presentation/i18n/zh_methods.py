@@ -26,6 +26,8 @@ METHODS_ZH = {
     "an area detector": "面探测器",
     "The incidence angle was not known: 0° was assumed, so q_z, the exit angles and the Yoneda band are not to be "
     "used.": "入射角未知，按 0° 计算，因此 q_z、出射角和 Yoneda 带不可使用。",
+    "The incidence angle was recorded as 0°, so q_z, the exit angles and the Yoneda band are not to be used.":
+        "记录的入射角为 0°，因此 q_z、出射角和 Yoneda 带不可使用。",
     "The detector tilt of {tilt}° was included in the conversion to q.": "换算 q 时计入了 {tilt}° 的探测器倾斜。",
     "A sample roll of {roll}° about the beam was included in the conversion to q.":
         "换算 q 时计入了样品绕光束 {roll}° 的滚转。",

@@ -184,3 +184,47 @@ def test_system_inference_respects_declared_symmetry_of_an_accidentally_cubic_me
     assert system_for_cell(cell, operations=("x,y,z", "z,x,y", "y,z,x")) == "trigonal"
     peak = CellPeak((1, 0, 0), 2*np.pi/5, .001, equivalents=((1, 0, 0), (0, 1, 0)))
     assert "coincident" in refine_cell(cell, "orthorhombic", [peak])["excluded"][0]["reason"]
+
+
+def test_omitting_a_centre_compares_the_same_model_with_its_q_offset():
+    """With the fewest centres that still fit a q offset, a centre left out leaves too few to refit it: such a trial
+    is another model (the cell absorbs the offset) and is undetermined, never a range beside the main value (the
+    walkthrough saw "a = 6.8853–6.90854 Å" for a main a = 6.830 Å). With more centres the main value lies inside."""
+    from types import SimpleNamespace
+
+    from src.gimap.features.analyze.application.cell_assignments import OFFSET_NOT_REFIT, _omissions
+
+    cell = UnitCell(6.46, 6.46, 6.46, 90, 90, 90)
+    true = UnitCell(6.83, 6.83, 6.83, 90, 90, 90)
+    spec = SimpleNamespace(reference_cell=cell)
+    rng = np.random.default_rng(3)
+    for hkls, determined in ((((2, 0, 0), (2, 2, 0), (2, 2, 2)), False),
+                             (((1, 1, 1), (2, 0, 0), (2, 2, 0), (3, 1, 1), (2, 2, 2), (4, 0, 0)), True)):
+        measured = true.q_of(hkls) - 0.02 + rng.normal(0, 3e-4, len(hkls))
+        peaks = [CellPeak(h, q, 3e-4) for h, q in zip(hkls, measured)]
+        fit = refine_cell(cell, "cubic", peaks)
+        assert fit["ok"] and fit["zero_shift_fitted"] and fit["values"]["a"] == pytest.approx(6.83, abs=0.01)
+        omitted = _omissions(spec, fit, peaks)
+        if determined:
+            low, high = omitted["range_A"]["a"]
+            assert low <= fit["values"]["a"] <= high
+        else:
+            assert all(trial["reason"] == OFFSET_NOT_REFIT for trial in omitted["fits"]) and not omitted["range_A"]
+
+
+def test_the_report_keeps_the_calibration_like_warning_and_an_edited_starting_cell():
+    """What the Unit Cell window warns on screen goes into the report: every length changed the same way beyond 2 %,
+    and a starting cell edited away from the CIF (the changes are against the CIF)."""
+    from src.gimap.features.assistant.application.pipeline_cell import cell_lines
+
+    phase = {"ok": True, "phase": "Rock salt", "system": "cubic", "values": {"a": 6.830}, "errors": {"a": 0.022},
+             "strain": {"a": 0.0569}, "strain_errors": {"a": 0.0034}, "reference": {"a": 6.462}, "zero_shift": None,
+             "zero_shift_error": None, "chi2_red": 0.54, "dof": 3, "residuals": [], "uniform_change": [0.0569, 0.0569],
+             "phase_spec": {"cell": [6.9, 6.9, 6.9, 90, 90, 90], "reference_cell": [6.462, 6.462, 6.462, 90, 90, 90]}}
+    text = "\n".join(cell_lines([phase]))
+    assert "Every cell length is larger than the reference (+5.7 %)" in text and "check the geometry" in text
+    assert "Starting cell edited from the CIF: a = 6.9 Å, b = 6.9 Å, c = 6.9 Å (CIF a = 6.462 Å" in text
+    plain = dict(phase, uniform_change=None, phase_spec={"cell": [6.462] * 3 + [90] * 3,
+                                                         "reference_cell": [6.462] * 3 + [90] * 3})
+    text = "\n".join(cell_lines([plain]))
+    assert "Every cell length" not in text and "edited" not in text

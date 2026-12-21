@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 from PyQt5.QtCore import QSignalBlocker, Qt
-from PyQt5.QtWidgets import QApplication, QDialog, QListWidgetItem
+from PyQt5.QtWidgets import QApplication, QDialog, QListWidgetItem, QPushButton
 
 from src.gimap.app.presentation import theme
 from src.gimap.app.presentation.i18n import tr, trf
@@ -380,6 +380,13 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
             self._fit_curve_list()  # the rows' height with the style sheet applied
             self._sync()  # … and the file names with its fonts
             self.fit_to_screen()
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt API
+        """Enter in a field (Save to, a number) starts nothing: a long export starts by a click on Export only."""
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter) and not isinstance(self.focusWidget(), QPushButton):
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt API
         super().resizeEvent(event)

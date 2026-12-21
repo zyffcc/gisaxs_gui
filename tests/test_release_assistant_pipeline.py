@@ -185,9 +185,10 @@ def test_a_mixed_batch_keeps_the_results_of_its_gisaxs_frames() -> None:
     assert text.startswith("# GIMaP — batch\n\n3 frame(s); each has its own report.md.\n")
     giwaxs, gisaxs, rest = text.index("## GIWAXS"), text.index("## GISAXS"), text.index("## Not analysed")
     assert giwaxs < gisaxs < rest < text.index("Open questions")
-    assert "| film.tif | needs input | 1 | agbh.poni | 0.899, 1.41* | 0.899: 0.61 | incidence angle αi |" in text[giwaxs:gisaxs]
+    row = "| film.tif | completed | 1 | agbh.poni | 0.899, 1.41* | 0.899: 0.61 | incidence angle αi |"
+    assert row in text[giwaxs:gisaxs]
     # Halves, spacing and best fit of the GISAXS frame: they were dropped from a table of GIWAXS columns.
-    assert "| dots.tif | needs input | mean | 53.5 (shoulder) | [1] | incidence angle αi |" in text[gisaxs:rest]
+    assert "| dots.tif | completed | mean | 53.5 (shoulder) | [1] | incidence angle αi |" in text[gisaxs:rest]
     assert "- [1] sphere R 9.4 nm, D 53.4 nm, χ²ᵣ 1.31" in text[gisaxs:rest]
     assert "| missing.tif | error: No such file: missing.tif | — | — |" in text[rest:]
     # αi is asked once for each procedure, in its words, with the flag that answers it.

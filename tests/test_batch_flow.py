@@ -377,7 +377,7 @@ def test_the_fit_trend_is_drawn_against_the_frame_with_errors_and_without_empty_
                    "B FWHM (1/A)": float("nan"), "B FWHM err": float("nan"), "B area": float("nan"), "B area err": float("nan"),
                    "B note": "no significant peak"}, number)
     panels = _trend_panels(table, "peaks")
-    assert [label for label, _curves in panels] == ["q (1/A)", "FWHM (1/A)", "area"]
+    assert [label for label, _curves in panels] == ["q (Å⁻¹)", "FWHM (Å⁻¹)", "area (I·Å⁻¹)"]
     (name, x, y, error), = panels[0][1]  # the peak that was never found is no series
     assert name == "A" and x.tolist() == [1.0, 3.0, 5.0] and error.tolist() == [2e-6] * 3
     written = table.write(CsvCurveWriter(), tmp_path / "fits.csv").read_text(encoding="utf-8").splitlines()
@@ -394,6 +394,26 @@ def test_the_fit_trend_is_drawn_against_the_frame_with_errors_and_without_empty_
     assert len(top.containers) == 1 and top.containers[0].has_yerr  # error bars
     assert top.get_title() == "A" and top.get_legend() is None  # one peak left: named above, not in an empty-looking legend
     assert all(tick == int(tick) for tick in figure.axes[-1].get_xticks())  # frame numbers are whole
+    # A window fit names its peaks as Fit Peaks assigned them; two peaks far apart in q show their shifts on one axis
+    # as the change of d from the first frame (each from its own d₀), and a time axis has round ticks.
+    from src.gimap.features.analyze.application.peak_window import WindowSetup, window_comments
+
+    window = FitTable("window")
+    for number, (low, high) in enumerate(((0.4521, 0.9972), (0.4520, 0.99641), (0.4519, 0.9956)), 1):
+        window.add({"frame": f"f{number}", "peak 1 q (1/A)": low, "peak 1 q err": 1e-5, "peak 2 q (1/A)": high,
+                    "peak 2 q err": 1e-5, "peak 1 area": 1.0, "peak 1 area err": 0.1, "peak 2 area": 4.0,
+                    "peak 2 area err": 0.1}, number)
+    setup = WindowSetup((0.3, 1.1), (0.452, 0.997), labels=("PbI2 001", "MAPbI3 110/002"))
+    shown = dict(_trend_panels(window, "window", setup))
+    shift = {name: values for name, _x, values, _error in shown["d change from each peak's first frame (%)"]}
+    assert set(shift) == {"PbI2 001", "MAPbI3 110/002"} and shift["MAPbI3 110/002"][0] == 0.0
+    assert shift["MAPbI3 110/002"][2] == pytest.approx(100 * (0.9972 / 0.9956 - 1))
+    assert [name for name, *_ in shown["area (I·Å⁻¹)"]] == ["PbI2 001", "MAPbI3 110/002"]
+    assert "peak 1 = PbI2 001" in window_comments(setup, "first frame")[-1]
+    drawn.clear()
+    MatplotlibFigureWriter().write_panels(list(shown.items()), tmp_path / "w.png", x_label="time (min)")
+    drawn[0].canvas.draw()
+    assert drawn[0].axes[0].get_legend() is not None
     # rows without their number (an older caller): 1, 2, 3 as before
     plain = FitTable("model")
     plain.add({"frame": "a", "chi2": 1.0})

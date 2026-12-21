@@ -362,6 +362,13 @@ ASSISTANT_ZH = {
         "你在 {done} 步后停止了运行：目前找到的内容在下方（{peaks} 个峰，分析了 {rings} 个环）。",
     "At the Yoneda band (αf = {alpha}°), rows {rows}.": "在 Yoneda 带处（αf = {alpha}°），第 {rows} 行。",
     "Set by hand: rows {rows}.": "手动设置：第 {rows} 行。",
+    "Peaks without a phase": "没有物相的峰",
+    "{n} clear peak(s) match none of the phases given: q = {q} Å⁻¹ (d = {d} Å)":
+        "{n} 个清楚的峰不属于给出的任何物相：q = {q} Å⁻¹（d = {d} Å）",
+    "Phases ▸ Rank Phases… ranks the CIF files of a folder against the peaks left unexplained; peaks at q, 2q, 3q "
+    "along the normal are the orders of one layer spacing.":
+        "物相 ▸ 相排序…会把一个文件夹里的 CIF 文件与未解释的峰比对排序；沿法向位于 q、2q、3q 的峰是同一层间距的各级衍射。",
+    " ({percent} % of the χ range measured)": "（测到 χ 范围的 {percent} %）",
 }
 
 __all__ = ["ASSISTANT_ZH"]

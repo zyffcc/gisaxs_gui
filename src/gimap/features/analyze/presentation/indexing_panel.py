@@ -82,6 +82,7 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         self.add_cell_button.clicked.connect(self._add_cell)
         self._fill_library_menu()
         self.remove_button.clicked.connect(self._remove)
+        self.rank_phases_button.clicked.connect(self._rank_phases)
         self.phase_table.itemSelectionChanged.connect(self._fill_editor)
         self.name_edit.editingFinished.connect(self._edited)
         for spin in (*self.cell_spins, *self.angle_spins, *self.index_spins):
@@ -179,6 +180,15 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
                 lines.append(read + (" ⚠ " + tr("See the Symmetry column.") if warning else ""))
         self._last_read_text = "\n".join(lines)
         self.status_label.setText(self._last_read_text)
+
+    def _rank_phases(self) -> None:
+        from .phase_ranking_dialog import PhaseRankingDialog
+
+        dialog = getattr(self, "_ranking_dialog", None)
+        if dialog is None:
+            dialog = self._ranking_dialog = PhaseRankingDialog(self)
+        dialog.show()
+        dialog.raise_()
 
     def _add_cell(self) -> None:
         index = self.model.add(PhaseSpec(trf("Phase {n}", n=len(self.model.phases) + 1),
@@ -333,6 +343,9 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         """The phase list, the overlay settings, the reflections and the ring of I(χ) as they are now (also after a
         project replaced them)."""
         self._fill_settings()
+        dialog = getattr(self, "_ranking_dialog", None)
+        if dialog is not None:
+            dialog.sync_phases()
         selected = self._selected()
         with QSignalBlocker(self.phase_table):
             self.phase_table.setRowCount(len(self.model.phases))

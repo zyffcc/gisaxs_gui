@@ -385,7 +385,7 @@ def test_the_check_box_marks_the_map_as_built_with_other_settings_at_once(tmp_pa
         stale = page.series_stale_label
         assert stale.isHidden()
         page.series_each_cut_check.setChecked(True)
-        assert not stale.isHidden() and stale.text() == "Built with other settings — Build Map again."
+        assert not stale.isHidden() and stale.text() == "Built with other settings (cuts) — Build Map again."
         page.series_each_cut_check.setChecked(False)
         assert stale.isHidden()
     finally:

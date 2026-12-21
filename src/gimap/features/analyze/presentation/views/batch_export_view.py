@@ -486,7 +486,6 @@ class BatchExportView:
         self.export_button.setObjectName("batchExportButton")
         self.export_button.setProperty("gimapRole", "primary")
         self.buttons.addButton(self.export_button, QDialogButtonBox.AcceptRole)
-        self.export_button.setDefault(True)
         layout.addWidget(self.buttons)
 
     def setup_folder_angles(self, title, labels, defaults, hint, options):

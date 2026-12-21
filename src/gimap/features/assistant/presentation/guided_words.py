@@ -37,6 +37,7 @@ from ..application.giwaxs_checks import (ABSORPTION_WHY, PEAK_EDGE_WHY, REFRACTI
 SENTENCES = (
     "Peak search skipped · {points} of {minimum} required points",
     "Crystal orientation of {phase} not determined: {reasons}",  # pipeline_phases.CRYSTAL_UNDETERMINED
+    "{n} clear peak(s) match none of the phases given: q = {q} Å⁻¹ (d = {d} Å)",  # pipeline_phases.UNASSIGNED
     TWO_DECIDED,  # a ring with two directions (pipeline_phases)
     "used the calibration opened with the frames (instrument profile '{name}')",  # pipeline_geometry.OPENED_DECISION
     "The estimate draws {weight}% of its weight from {feature}.",

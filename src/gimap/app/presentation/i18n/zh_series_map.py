@@ -212,6 +212,15 @@ SERIES_MAP_ZH = {
     "both halves on |{axis}|": "两半都画在 |{axis}| 上",
     "mean of both halves": "两半取平均",
     "Built with other settings — Build Map again.": "这张热图是用另一套设置生成的——请再点“生成热图”。",
+    "Built with other settings ({changes}) — Build Map again.": "这张热图是用另一套设置生成的（{changes}）——请再点“生成热图”。",
+    "geometry": "几何",
+    "technique": "技术",
+    "incidence angle αi": "入射角 αi",
+    "sample roll ψ": "样品滚转角 ψ",
+    "beam centre": "光束中心",
+    "Sum N": "求和 N",
+    "mask": "掩膜",
+    "cuts": "切线",
     "The Curve box shows another curve ({curve}) — Build Map stacks it.":
         "“曲线”框里现在是另一条曲线（{curve}）——点“生成热图”才会叠它。",
 
@@ -446,7 +455,17 @@ SERIES_MAP_ZH = {
     "{column}, the arrows showing the direction of the run.":
         "{column} 有升有降：热图的行保持测量顺序；下方的图以 {column} 为横轴，箭头表示运行的方向。",
     "Could not read the log: {error}": "无法读取日志：{error}",
-    "No logged quantity: the frame axis counts frames or seconds again": "不用记录的物理量：帧轴重新按帧号或秒计数",
+    "No logged quantity or time step: the frame axis counts frames or seconds again":
+        "不用记录的物理量或时间步长：帧轴重新按帧号或秒计数",
+    "Time Step…": "时间步长…",
+    "Time Step": "时间步长",
+    "Frames taken at a constant interval and without a clock of their own: the seconds from one frame to the next "
+    "give each frame its time, as the frame axis in seconds or minutes":
+        "以固定间隔采集、本身不带时钟的帧：给出相邻两帧之间的秒数，每一帧由此得到时间，作为以秒或分钟计的帧轴",
+    "Seconds from one frame to the next (frames taken at a constant interval). Frame n of the list is at (n − 1) × "
+    "this step; the axis is in minutes when the run lasts 10 min or more.":
+        "相邻两帧之间的秒数（以固定间隔采集的帧）。列表中的第 n 帧位于 (n − 1) × 步长；运行持续 10 min 或更长时，坐标轴以分钟计。",
+    "a constant time step of {step} s per frame": "每帧 {step} s 的固定时间步长",
     "Log clock − detector clock": "日志时钟 − 探测器时钟",
     "Divide frames by": "每帧除以",
     "Not divided": "不使用",
@@ -644,6 +663,11 @@ SERIES_MAP_ZH = {
          "请把它们从热图中去掉（“移除所选帧”；多帧文件用“选择帧…”），再用各自的 αi 单独分析"),
     "the specular spot": "镜面反射斑",
     "the specular spot and the shadow edge": "镜面反射斑和阴影边缘",
+    "Time (s) is not available: the frames of this map carry no time stamp and no exposure time. The axis shows "
+    "frame numbers. Frames taken at a constant interval: Time Step… (Options ▸ Logged quantity); else a log of the "
+    "run with a time column (Log File…).":
+        "无法使用时间 (s)：这张图的帧既没有时间戳，也没有曝光时间。坐标轴显示帧号。以固定间隔采集的帧：用时间步长…"
+        "（选项 ▸ 记录的物理量）；否则用带时间列的运行日志（日志文件…）。",
 }
 
 __all__ = ["SERIES_MAP_ZH"]

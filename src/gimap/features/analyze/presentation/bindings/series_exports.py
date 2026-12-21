@@ -159,9 +159,14 @@ class SeriesExportsMixin:
             elif np.isfinite(along[after]):  # between that frame and the one before, as on the map
                 before = along[after - 1] if after >= 1 and np.isfinite(along[after - 1]) else along[after]
                 events.append((event["label"], 0.5 * (before + along[after])))
+        trace_label = self.series_trace_plot.plot.getAxis("left").labelText
+        if found[0] in PEAK_NAMES or found[0] == "intensity":  # (alone under the map: the window it is of, too)
+            low, high = self._series_q
+            name, _, unit = series.x_label.partition(" (")
+            # “area (q 0.875–0.925 Å⁻¹)”
+            trace_label += f" ({name} {low:.4g}–{high:.4g} {unit.rstrip(')')}".rstrip() + ")"
         parts = dict(x_edges=np.linspace(left, right, image.shape[1] + 1), along=along, along_label=along_label,
-                     x_label=state["x_label"], trace=found[1],
-                     trace_label=self.series_trace_plot.plot.getAxis("left").labelText,
+                     x_label=state["x_label"], trace=found[1], trace_label=trace_label,
                      colormap=state["colormap"], log_scale=state["log_scale"], levels=state["levels"],
                      title=state.get("title", ""), events=events, whole=whole)
         return self._series_saved(lambda target: self.view_model.save_map_and_trace_figure(target, image, **parts),

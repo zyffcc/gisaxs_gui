@@ -403,6 +403,12 @@ Send to Fitting（命令栏和 Export 步骤的按钮都走 `bindings/fit_handov
 - 项目保存物相：`saved_phase` / `phase_from_saved`（CIF 路径或 `library:<key>` 加 SHA-256，或手动输入的晶胞；编辑过的晶胞、取向、
   是否显示），连同叠加设置写进项目的 `analyze.phases` 和 `analyze.indexing`，由 `bindings/project.py` 的 `restore_phases` 恢复
   （CIF 不在或有改动时给出说明）；测试在 `tests/test_phase_library.py` 和 `tests/test_project.py`。
+- **Rank Phases…**：`phase_ranking_dialog.PhaseRankingDialog`（布局 `views/phase_ranking_view.py`）在任务线程上调用
+  `application/phase_ranking.py`：`frame_peaks` 在径向 I(q) 上找峰（可去掉已列出物相解释的峰，`unexplained`），
+  `candidate_sources` 在任务线程上列出文件夹（含子文件夹）中的 CIF（最多 2000 个，报告总数）和常见物相，`rank_phases` 逐个读入并由
+  `domain/crystal/phase_ranking.py` 打分（E·S、偶然吻合数 C 与泊松二项尾概率 p、未见强环、Δd/d）；**Add Selected** 经
+  `IndexingModel.add_cif` 加入（不重复），**Save…** 经 `AnalyzeViewModel.write_phase_ranking` 写 CSV 和 JSON 记录。
+  测试在 `tests/test_phase_ranking.py`。
 - 给其他组件：`automation_indexing.IndexingAutomationMixin`（`set_phases`、`assign_peaks`、`pole_figure`），经 assistant 的
   `GuiWorkbench` 到 `pipeline_phases.PhaseStepsMixin`：决策 *phase assignment*、峰行的 `phase`/`hkl`/`delta_q`、环行的 `pole_figure`、
   `report.md` 的 *Phase assignment* 一节。

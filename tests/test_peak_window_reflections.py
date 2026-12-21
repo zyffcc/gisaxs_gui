@@ -190,3 +190,18 @@ def test_the_dialog_draws_the_lines_and_fills_the_column(page, tmp_path: Path, m
     page.indexing_changed()
     assert dialog._reflection_lines == [] and dialog.peak_table.isColumnHidden(REFLECTION_COLUMN)
     assert dialog._result.reflections == {}
+    assert "areas are not the phases' amounts" not in dialog.details_label.text()
+
+    # Peaks of two phases side by side: their areas are said not to be the phases' amounts.
+    page.indexing.replace(0, visible=True)
+    page.indexing.replace(1, visible=True)
+    page.indexing_changed()
+    _app().processEvents()
+    from dataclasses import replace
+
+    two = dict(dialog._result.reflections)
+    first = dict(two["peaks"][0])
+    two["peaks"] = [first, {**first, "phase": "near", "peak": 2}]
+    dialog._result = replace(dialog._result, reflections=two)
+    dialog._show_result()
+    assert "Peaks of 2 phases: their areas are not the phases' amounts" in dialog.details_label.text()

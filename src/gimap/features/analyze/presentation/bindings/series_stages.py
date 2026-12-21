@@ -26,6 +26,7 @@ from src.gimap.app.presentation.stage_text import (axis_symbol, change_text, odd
                                                   steady_detail)
 
 from ...application import change_curve, odd_frame_refs, stages_of
+from ...application.indexing import reflection_names
 from ...application.series_stages import STAGES_LEAST_FRAMES
 from ..series_texts import AXIS_LABELS, NO_STAGES, STAGES_NEED, STAGES_NEED_EXPORT
 
@@ -41,6 +42,18 @@ def frame_number(series, row: int) -> int:
     """The frame of a map row as its frame axis counts it (the row from 1 for a map that has no numbers)."""
     number = getattr(series, "number", None)
     return int(number(row)) if callable(number) else int(row) + 1
+
+
+def stage_reflections(phases, grid, changes):
+    """x → the reflection of the ``phases`` there (``reflection_names``, within two points of the ``grid`` the
+    stages compared), or ``None`` without phases."""
+    qs = sorted({float(q) for change in changes for q, _percent in (*change.rises, *change.falls)})
+    x = np.sort(np.asarray(grid, dtype=float))
+    step = float(np.nanmedian(np.abs(np.diff(x)))) if x.size > 1 else 0.0
+    if not phases or not qs or not step > 0:
+        return None
+    found = dict(zip(qs, reflection_names(qs, phases, max(2.0 * step, 0.003 * max(qs)))))
+    return lambda q: found.get(float(q), "")
 
 
 class SeriesStagesMixin:
@@ -230,7 +243,10 @@ class SeriesStagesMixin:
             lines.append(tr("Stage {n}: frames {a}–{b} (typical: frame {t})").format(
                 n=index + 1, a=frame_number(series, first), b=frame_number(series, last),
                 t=frame_number(series, typical[index])))
-        lines += [change_text(change, axis) for change in stages.stage_changes()]
+        changes = stages.stage_changes()
+        phases = getattr(getattr(self, "indexing", None), "phases", None) or []
+        names = stage_reflections(phases, stages.q, changes) if axis == "q" else None
+        lines += [change_text(change, axis, names) for change in changes]
         if stages.count > 1 and stages.half_row is not None:
             lines.append(pace_text(stages, lambda row: str(frame_number(series, row))))
         steady = steady_detail(stages, lambda row: str(frame_number(series, row)))

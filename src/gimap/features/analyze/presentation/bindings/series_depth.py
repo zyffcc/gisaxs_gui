@@ -268,10 +268,10 @@ class SeriesDepthMixin:
 
     def _series_depth_say_log(self) -> bool:
         """With αi or Λ on the frame axis, the log line names the log's columns only; ``False``: not that case."""
-        log, path = getattr(self, "_series_log", None), getattr(self, "_series_log_path", None)
-        if self._series_depth_kind() is None or log is None or path is None:
+        log = getattr(self, "_series_log", None)
+        if self._series_depth_kind() is None or log is None:
             return False
-        self.series_log_label.setText(trf(LOG_READ, name=path.name, names=", ".join(log.names())))
+        self.series_log_label.setText(trf(LOG_READ, name=self._series_log_name(), names=", ".join(log.names())))
         return True
 
     def _series_points_only(self) -> bool:

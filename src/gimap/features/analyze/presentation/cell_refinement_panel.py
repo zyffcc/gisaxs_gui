@@ -69,6 +69,32 @@ CALIBRATION_LIKE_TEXT = (
     "a calibrant.")
 
 
+EDITED_CELL = "Starting cell edited from the CIF: {cell} (CIF {reference}); the changes are against the CIF."
+
+
+def _cell_text(cell):
+    a, b, c, alpha, beta, gamma = (float(value) for value in cell)
+    text = f"a = {a:.6g} Å, b = {b:.6g} Å, c = {c:.6g} Å"
+    if any(abs(angle - 90.0) > 1e-6 for angle in (alpha, beta, gamma)):
+        text += f", α = {alpha:.6g}°, β = {beta:.6g}°, γ = {gamma:.6g}°"
+    return text
+
+
+def cell_notes(fit):
+    """What the Unit Cell window says beside the numbers, as (template, values) pairs: a starting cell edited away from
+    the CIF, and every length changed the same way beyond 2 % (``uniform_change``)."""
+    notes = []
+    spec = fit.get("phase_spec") or {}
+    start, reference = spec.get("cell"), spec.get("reference_cell")
+    if start and reference and any(abs(float(x) - float(y)) > 1e-6 for x, y in zip(start, reference)):
+        notes.append((EDITED_CELL, {"cell": _cell_text(start), "reference": _cell_text(reference)}))
+    if fit.get("ok") and fit.get("uniform_change"):
+        low, high = (f"{100.0 * change:+.1f}" for change in fit["uniform_change"])
+        notes.append((CALIBRATION_LIKE_TEXT, {"change": low if low == high else f"{low} … {high}",
+                                              "direction": "larger" if fit["uniform_change"][0] > 0 else "smaller"}))
+    return notes
+
+
 class CellRefinementMixin:
     def _setup_cell(self):
         self._cell_key = self._cell_cancel = None
@@ -94,6 +120,16 @@ class CellRefinementMixin:
             self._cell_cancel.set()
             self._page.tasks.cancel("cell_refinement")
             self._cell_cancel = self._cell_key = None
+
+    def forget_cells(self) -> None:
+        """No frame (Clear, frames replaced): the refined cells of the frame before go."""
+        self._cancel_cell()
+        self._cell_key = None
+        self._cells = []
+        self._cell_message = ""
+        with QSignalBlocker(self.cell_phase_combo):
+            self.cell_phase_combo.clear()
+        self._show_cell()
 
     def _cell_source(self):
         analysis = self._page.view_model.state.analysis
@@ -192,11 +228,11 @@ class CellRefinementMixin:
                 peaks.append((str(row.get("candidate_hkl") or "—"), format_number(row["q"], row.get("sigma")),
                               "—", tr(row["reason"])))
             self.cell_fibre_label.setText("\n".join([*_sensitivity(fit), _fibre_text(fit.get("fibre_strain"))]))
-            if fit.get("uniform_change"):
-                low, high = (f"{100.0 * change:+.1f}" for change in fit["uniform_change"])
-                self.cell_calibration_label.setText(trf(
-                    CALIBRATION_LIKE_TEXT, change=low if low == high else f"{low} … {high}",
-                    direction=tr("larger") if fit["uniform_change"][0] > 0 else tr("smaller")))
+        if fit:
+            warnings = [trf(template, **{k: tr(v) if k == "direction" else v for k, v in values.items()})
+                        for template, values in cell_notes(fit)]
+            if warnings:
+                self.cell_calibration_label.setText("\n".join(warnings))
                 self.cell_calibration_label.show()
         _table(self.cell_values, parameters)
         self.cell_values.setVisible(bool(parameters))
@@ -222,7 +258,9 @@ class CellRefinementMixin:
         if not name:
             return
         path = Path(name)
-        payload = {**self._cell_provenance(), "cell_refinement": self._cells}
+        notes = {fit["phase"]: [template.format(**values) for template, values in cell_notes(fit)]
+                 for fit in self._cells if cell_notes(fit)}
+        payload = {**self._cell_provenance(), "cell_refinement": self._cells, **({"notes": notes} if notes else {})}
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(_finite(payload), ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")

@@ -149,3 +149,13 @@ def test_a_footprint_longer_than_the_lit_length_is_not_removed_and_the_result_sa
     assert wrong.rows[0].size_range_nm is None and wrong.rows[0].broadening == 0.0
     right = fit_peaks_in_window(curve, _setup(sample_length_mm=2.0))
     assert right.footprint["removed"] and right.rows[0].size_nm == pytest.approx(30.0, abs=3.0)
+
+
+def test_a_lower_bound_size_is_given_without_plus_minus() -> None:
+    """“≥ 50.03 ± 0.70 nm” reads as a measured size; a bound keeps the place of its error but not the ±."""
+    from src.gimap.shared.numbers import size_text
+
+    assert size_text(50.0312, 0.70, True) == "≥ 50.03"
+    assert size_text(50.0312, 0.70, False) == "50.03 ± 0.70"
+    assert size_text(50.0312, None, True).startswith("≥ 50")
+    assert size_text(None, None, True) == "—"

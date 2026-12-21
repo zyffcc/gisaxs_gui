@@ -60,6 +60,9 @@ NO_CURVES = "This frame has no I(q) curve to fit."
 SATURATED_PEAK = ("{n} saturated pixels lie under it: its height and area are too small and its FWHM too wide (L too "
                   "small); measure it with a shorter exposure or an attenuator")
 XC_SATURATED = "Xc too small: the top of a peak is saturated"
+XC_SUBSTRATE = ("The halo includes the scattering of an amorphous substrate (glass, SiO₂) unless a frame of the bare "
+                "substrate was subtracted (Mask & corrections ▸ Background): then Xc is not the film's alone.")
+"""Said with an Xc of a frame at grazing incidence with no background frame subtracted."""
 XC_MEANING = ("1D and not corrected for orientation; the ± is statistical, and the window, the halo's shape and the "
               "texture move Xc too: compare only curves measured, cut and fitted alike")
 
@@ -105,6 +108,8 @@ class WindowCurve:
     """The film's critical angle the q_z of the curve is corrected with (0: the q_z in vacuum)."""
     sector: bool = False
     """A χ sector or region (not the full ring): a reflection matched by |q| may lie in another direction."""
+    background_subtracted: bool = False
+    """A background frame (the bare substrate, an empty cell) was subtracted from the frame."""
 
 
 REFRACTION_NOTE = ("q is not corrected for refraction in the film: at αi = {angle}° a critical angle up to {critical}° "
@@ -175,7 +180,9 @@ def window_curves(analysis: Optional[FrameAnalysis]) -> list[WindowCurve]:
         normal = reduction.kind == GIWAXS and not near_sample_plane(chi)
         curves.append(WindowCurve(curve.key, str(curve.title), q, np.asarray(curve.intensity, dtype=float), sigma,
                                   source, **known, lateral=lateral, grazing=reduction.kind in (GISAXS, GIWAXS),
-                                  along_normal=normal, sector=bool(chi) and region.get("sector") != "full"))
+                                  along_normal=normal, sector=bool(chi) and region.get("sector") != "full",
+                                  background_subtracted=bool(getattr(analysis, "corrections", None) and
+                                                             analysis.corrections.background_path)))
     return curves
 
 
@@ -210,12 +217,52 @@ peak of its own; half the FWHM, as for peaks that are not resolved, keeps real d
 SEED_MIN_BINS = 3
 
 
-def find_seeds(curve: WindowCurve, window: tuple[float, float], *, max_peaks: int = 8) -> tuple[float, ...]:
+BROAD_HUMP = HALO_MIN_FWHM / 2.0
+"""Å⁻¹: a maximum whose FWHM above the envelope is this wide (half the narrowest halo) is the top of a halo, not a
+peak: ``find_seeds`` starts no peak on it when the fit has a halo, and ``seed_search`` reports it otherwise."""
+
+
+@dataclass(frozen=True)
+class SeedSearch:
+    """What Find Peaks found in a window: the starting peaks (Å⁻¹) and the maxima as broad as a halo
+    (``BROAD_HUMP``; left out of ``seeds`` when the fit has a halo)."""
+
+    seeds: tuple[float, ...] = ()
+    broad: tuple[float, ...] = ()
+
+
+def _envelope_size(y: np.ndarray, points: int) -> int:
+    """Points of the grey opening under the curve: a twelfth of the window, and at least three FWHM of its most
+    prominent peak (measured above a coarse envelope), so that a peak a narrow window holds few FWHM of is not
+    followed by the envelope and lost; at most a quarter of the window, so that a halo filling it stays background."""
+    from scipy.ndimage import grey_opening
+    from scipy.signal import find_peaks as local_maxima, peak_widths
+
+    least, most = max(7, points // 12), max(7, points // 4)
+    coarse = y - grey_opening(y, size=most)
+    found, properties = local_maxima(coarse, prominence=0.0)
+    if not found.size:
+        return least
+    top = found[int(np.argmax(properties["prominences"]))]
+    width = float(peak_widths(coarse, [top], rel_height=0.5)[0][0])
+    return int(min(most, max(least, round(3.0 * width))))
+
+
+def find_seeds(curve: WindowCurve, window: tuple[float, float], *, max_peaks: int = 8,
+               halo: bool = False) -> tuple[float, ...]:
+    """The starting peaks of ``seed_search``."""
+    return seed_search(curve, window, max_peaks=max_peaks, halo=halo).seeds
+
+
+def seed_search(curve: WindowCurve, window: tuple[float, float], *, max_peaks: int = 8,
+                halo: bool = False) -> SeedSearch:
     """Starting peaks in ``window``: the local maxima of the curve above its lower envelope (a grey opening over a
-    twelfth of the window's points, smoothed) by ``SEED_SIGNIFICANCE`` σ and by ``SEED_SHARE`` of the most
-    prominent and not on the flank of a more prominent one (``SEED_SEPARATION``), the ``max_peaks`` most prominent
-    of them, by q. The envelope follows a broad halo, so peaks on it are found as well as peaks on a flat
-    background."""
+    twelfth of the window's points or three FWHM of its most prominent peak, ``_envelope_size``, smoothed) by
+    ``SEED_SIGNIFICANCE`` σ and by ``SEED_SHARE`` of the most prominent and not on the flank of a more prominent one
+    (``SEED_SEPARATION``), the ``max_peaks`` most prominent of them, by q. The envelope follows a broad halo, so
+    peaks on it are found as well as peaks on a flat background; the top of a tall halo, which an envelope narrower
+    than the halo cuts off, stands above it as a maximum ``BROAD_HUMP`` wide or more: with ``halo`` (the fit has
+    one) it gets no peak."""
     from scipy.ndimage import gaussian_filter1d, grey_opening
     from scipy.signal import find_peaks as local_maxima, peak_widths
 
@@ -224,9 +271,9 @@ def find_seeds(curve: WindowCurve, window: tuple[float, float], *, max_peaks: in
     order = np.argsort(curve.q[good])
     x, y = curve.q[good][order], curve.intensity[good][order]
     if x.size < 7:
-        return ()
+        return SeedSearch()
     sigma = None if curve.sigma is None else np.asarray(curve.sigma, dtype=float)[good][order]
-    size = max(7, x.size // 12)
+    size = _envelope_size(y, x.size)
     net = y - gaussian_filter1d(grey_opening(y, size=size), size / 3.0)
     if sigma is not None and np.isfinite(sigma).any() and np.nanmedian(sigma) > 0:
         noise = float(np.nanmedian(sigma))
@@ -234,19 +281,29 @@ def find_seeds(curve: WindowCurve, window: tuple[float, float], *, max_peaks: in
         noise = float(1.4826 * np.median(np.abs(np.diff(net)))) / math.sqrt(2.0) or 1.0
     found, properties = local_maxima(net, prominence=SEED_SIGNIFICANCE * noise, height=SEED_SIGNIFICANCE * noise)
     if not found.size:
-        return ()
+        return SeedSearch()
     prominence = properties["prominences"]
-    keep = prominence >= SEED_SHARE * prominence.max()
-    found, prominence = found[keep], prominence[keep]
     widths = peak_widths(net, found, rel_height=0.5)[0]  # in points
+    step = float(np.median(np.diff(x))) if x.size > 1 else 0.0
+    wide = widths * step >= BROAD_HUMP
+    broad = tuple(sorted(float(x[index]) for index in found[wide]))
+    # (with a halo in the fit, the top of the halo gets no peak, and neither do the wiggles on its flanks)
+    tops = [(int(index), float(width)) for index, width in zip(found[wide], widths[wide])] if halo else []
+    if halo:
+        found, prominence, widths = found[~wide], prominence[~wide], widths[~wide]
+    if not found.size:
+        return SeedSearch((), broad)
+    keep = prominence >= SEED_SHARE * prominence.max()
+    found, prominence, widths = found[keep], prominence[keep], widths[keep]
     best: list[tuple[int, float]] = []
     for order in np.argsort(prominence)[::-1]:  # the most prominent first; a flank of a kept one is left out
         index, width = int(found[order]), float(widths[order])
-        if all(abs(index - other) > max(SEED_MIN_BINS, SEED_SEPARATION * other_width) for other, other_width in best):
+        if all(abs(index - other) > max(SEED_MIN_BINS, SEED_SEPARATION * other_width)
+               for other, other_width in (*tops, *best)):
             best.append((index, width))
         if len(best) == max_peaks:
             break
-    return tuple(sorted(float(x[index]) for index, _width in best))
+    return SeedSearch(tuple(sorted(float(x[index]) for index, _width in best)), broad)
 
 
 @dataclass(frozen=True)
@@ -275,6 +332,9 @@ class WindowSetup:
     sectors: bool = False
     """The full ring of a GIWAXS frame: Xc is also fitted in its out-of-plane and in-plane sectors
     (``peak_window_texture``)."""
+    labels: tuple[str, ...] = ()
+    """The phase and hkl of each starting peak (``PbI2 001``; empty: not assigned), from the fit the setup was taken
+    from: a batch names its peaks by them (the columns keep ``peak k``)."""
 
     @property
     def footprint(self) -> Footprint:
@@ -298,7 +358,14 @@ class WindowSetup:
             record["amorphous_curve"] = self.amorphous.source
         if self.sectors and self.halo != HALO_NONE:
             record["sectors"] = "Xc also of the out-of-plane and the in-plane sector, with the shapes of this fit"
+        if any(self.labels):
+            record["peak_labels"] = list(self.labels)
         return record
+
+    def peak_name(self, number: int) -> str:
+        """``PbI2 001`` for peak ``number`` (from 1) when it was assigned, else ``peak <number>``."""
+        label = self.labels[number - 1] if 0 < number <= len(self.labels) else ""
+        return label or f"peak {number}"
 
 
 @dataclass(frozen=True)
@@ -352,6 +419,15 @@ class WindowResult:
     shown, or a cut along qy)."""
     texture: Optional[SectorTexture] = None
     """Xc out of plane and in plane (the full ring of a GIWAXS frame with Xc determined), else ``None``."""
+    background_subtracted: bool = False
+    """``WindowCurve.background_subtracted``."""
+
+    @property
+    def substrate_note(self) -> str:
+        """``XC_SUBSTRATE`` for an Xc of a frame at grazing incidence without a background frame, else empty."""
+        determined = self.fit.halo is not None and math.isfinite(self.fit.crystallinity)
+        return XC_SUBSTRATE if determined and self.grazing and not self.lateral and not self.background_subtracted \
+            else ""
 
     @property
     def refraction_note(self) -> str:
@@ -414,6 +490,7 @@ class WindowResult:
                 "Xc": None if not math.isfinite(fit.crystallinity) else fit.crystallinity,
                 "Xc_err": None if not math.isfinite(fit.crystallinity_err) else fit.crystallinity_err,
                 "not_determined": fit.crystallinity_note or None, "meaning": XC_MEANING,
+                "substrate": self.substrate_note or None,
                 "upper_bound_95": None if not math.isfinite(fit.crystallinity_bound) else fit.crystallinity_bound,
                 "formula": "Xc = C / (C + H), C and H the peaks' and the halo's areas inside the window",
                 "crystalline_area_window": fit.crystalline_area,
@@ -492,7 +569,8 @@ def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Option
     return WindowResult(setup, fit, rows, f"{curve.source}, {curve.title}", footprint_record(curve, setup, why),
                         lateral=bool(curve.lateral), grazing=bool(curve.grazing), convolved=convolved,
                         refraction=refraction_record(curve, fit),
-                        texture=texture_of(fit, sectors) if setup.sectors else None)
+                        texture=texture_of(fit, sectors) if setup.sectors else None,
+                        background_subtracted=bool(curve.background_subtracted))
 
 
 TABLE_COLUMNS = ("peak", "q (1/A)", "q err (1/A)", "d (A)", "d err (A)", "FWHM (1/A)", "FWHM err (1/A)", "area",
@@ -555,6 +633,19 @@ SCATTERED_CHI2 = 10.0
 """χ²ᵣ above which the scatter about the fit, not the σ of the points, makes the errors (``SCATTERED``)."""
 SCATTERED = ("χ²ᵣ = {chi2}: the points scatter about the fit far more than their σ (another peak shape, a missing peak, "
              "a sloping background); the ± are scaled by √χ²ᵣ, and how much the values move with the window says more")
+TIGHT_CHI2 = 0.2
+"""χ²ᵣ below which the points scatter about the fit much less than their σ (``TIGHT``)."""
+TIGHT = ("χ²ᵣ = {chi2}: the points scatter about the fit much less than their σ (neighbouring bins share pixels, "
+         "or the σ of a summed or smoothed curve are too large); the ± keep the σ of the points and are larger than "
+         "the scatter alone would give")
+
+
+def chi2_note(chi2_red: float) -> str:
+    """The note on the errors for a χ²ᵣ far from 1 (``SCATTERED`` above 10, ``TIGHT`` below 0.2), else ""."""
+    if not math.isfinite(chi2_red):
+        return ""
+    template = SCATTERED if chi2_red > SCATTERED_CHI2 else TIGHT if chi2_red < TIGHT_CHI2 else ""
+    return template.format(chi2=f"{chi2_red:.3g}") if template else ""
 
 
 def table_comments(result: WindowResult) -> list[str]:
@@ -569,8 +660,8 @@ def table_comments(result: WindowResult) -> list[str]:
         RELATIVE_AREA,
         _scherrer_line(setup, result),
     ]
-    if fit.chi2_red > SCATTERED_CHI2:
-        lines.append(SCATTERED.format(chi2=f"{fit.chi2_red:.3g}"))
+    if chi2_note(fit.chi2_red):
+        lines.append(chi2_note(fit.chi2_red))
     if result.refraction_note:
         lines.append(result.refraction_note)
     elif result.refraction:
@@ -580,6 +671,8 @@ def table_comments(result: WindowResult) -> list[str]:
     if fit.halo is not None:
         if math.isfinite(fit.crystallinity):
             lines.append(f"Xc = {fit.crystallinity:.4f} +- {fit.crystallinity_err:.4f}: {XC_MEANING}")
+            if result.substrate_note:
+                lines.append(result.substrate_note)
             if no_peak_note(fit):
                 lines.append(no_peak_note(fit))
         else:
@@ -728,9 +821,14 @@ def window_comments(setup: WindowSetup, start: str, frames: Sequence[dict] = ())
         "L (nm): " + _scherrer_line(setup, None),
         AREA_COMMENT,
     ]
+    if any(setup.labels):
+        lines.append("peaks, as Fit Peaks in a Window assigned them on the frame it fitted: " + ", ".join(
+            f"peak {number} = {label}" for number, label in enumerate(setup.labels, 1) if label))
     if setup.halo != HALO_NONE:
         lines.append(f"Xc = C / (C + H), C and H the peaks' and the halo's areas inside the window: {XC_MEANING}; "
                      "NaN: not determined, the note says why")
+    if setup.halo != HALO_NONE and any(frame.get("substrate") for frame in frames):
+        lines.append(XC_SUBSTRATE)
     if setup.halo == HALO_REFERENCE and setup.amorphous is not None:
         lines.append(f"amorphous curve: {setup.amorphous.source}")
     if setup.sectors and setup.halo != HALO_NONE:
@@ -759,6 +857,9 @@ __all__ = [
     "SHAPE_WORDS", "relative_areas",
     "TABLE_COLUMNS", "WINDOW_KEY", "WindowCurve", "WindowResult", "WindowSetup", "XC_MEANING", "clean",
     "clean_start", "curve_named", "no_peak_note",
-    "SCATTERED", "SCATTERED_CHI2", "SEED_MIN_BINS", "SEED_SEPARATION", "STATISTICAL", "default_window", "find_seeds", "fit_peaks_in_window", "read_amorphous_curve", "table_comments", "table_rows", "window_comments",
+    "BROAD_HUMP", "SCATTERED", "SCATTERED_CHI2", "SeedSearch", "TIGHT", "TIGHT_CHI2", "chi2_note", "SEED_MIN_BINS",
+    "SEED_SEPARATION", "seed_search",
+    "STATISTICAL", "default_window", "find_seeds", "fit_peaks_in_window", "read_amorphous_curve", "table_comments",
+    "table_rows", "window_comments",
     "window_curve_of", "window_curves", "window_fit_curve", "window_row", "window_sectors", "write_window_table",
 ]

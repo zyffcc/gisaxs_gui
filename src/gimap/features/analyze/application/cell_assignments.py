@@ -51,13 +51,21 @@ def _fit(spec, system, rows):
     return fit, peaks
 
 
+OFFSET_NOT_REFIT = ("Too few centres left to refit the q offset of the full fit: a fit without it is another model, "
+                    "not comparable.")
+
+
 def _omissions(spec, fit, peaks):
-    """Influence of each retained singleton, conditional on the other final index assignments."""
+    """Influence of each retained singleton, conditional on the other final index assignments. A trial that can no
+    longer fit the q offset the full fit has is another model (its cell absorbs the offset): undetermined."""
     draws = []
     for i, peak in enumerate(peaks):
         trial = refine_cell(spec.reference_cell, fit["system"], peaks[:i] + peaks[i+1:])
-        draws.append({"omitted_q": peak.q, "omitted_hkl": list(peak.hkl), "reason": trial["reason"],
-                      "values": trial["values"], "chi2_red": trial["chi2_red"],
+        reason, values = trial["reason"], trial["values"]
+        if not reason and fit.get("zero_shift_fitted") and not trial.get("zero_shift_fitted"):
+            reason, values = OFFSET_NOT_REFIT, {}
+        draws.append({"omitted_q": peak.q, "omitted_hkl": list(peak.hkl), "reason": reason,
+                      "values": values, "chi2_red": trial["chi2_red"] if not reason else None,
                       "zero_shift_fitted": trial.get("zero_shift_fitted")})
     return {"method": "Omit one retained centre in turn with the other indices fixed. Refit the metric and offset.",
             "fits": draws, "range_A": {k: [min(vals), max(vals)] for k in ("a", "b", "c")

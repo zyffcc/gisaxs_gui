@@ -12,7 +12,9 @@ from ..application.sample_roll import measure_frame_angles, measure_frame_roll
 class SampleRollAutomationMixin:
     def analysis_inputs(self):
         """Scientific inputs only. Display scale, zoom and theme do not change a result; nor does Keep entered αi
-        while the αi applied stays the same (the geometry holds the αi used, so a change of it still counts)."""
+        while the αi applied stays the same (the geometry holds the αi used, so a change of it still counts); nor
+        does the q window of I(χ), which a pole figure of one ring sets (the automatic analysis cuts each ring
+        itself)."""
         analysis = self._page.view_model.state.analysis
         if analysis is not None:
             profile = analysis.resolution.profile if analysis.resolution else None
@@ -21,6 +23,8 @@ class SampleRollAutomationMixin:
             request = replace(analysis.request, incidence_locked=False, incidence_measurement=None if measured is None
                               else {key: value for key, value in measured.items()
                                     if key not in ("decision", "applied_deg")})
+            if getattr(request, "giwaxs", None) is not None:
+                request = replace(request, giwaxs=replace(request.giwaxs, chi_q_window=None))
             return request, analysis.geometry, dict(reference) if reference else None
 
     @staticmethod

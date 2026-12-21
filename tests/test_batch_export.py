@@ -239,6 +239,17 @@ def test_every_nth_frame_is_remembered_and_counted() -> None:
     assert dialog.frame_count() == 26 and "26" in dialog.export_button.text() and dialog.choices().every == 10
     dialog.every_spin.setValue(1)
     assert "257" in dialog.export_button.text()
+    # Enter in Save to starts nothing (a long export starts by a click on Export only).
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtTest import QTest
+
+    accepted = []
+    dialog.accepted.connect(lambda: accepted.append(True))
+    dialog.show()
+    dialog.destination_edit.setFocus()
+    QTest.keyClick(dialog.destination_edit, Qt.Key_Return)
+    QTest.keyClick(dialog.destination_edit, Qt.Key_Enter)
+    assert not accepted and dialog.isVisible()
     dialog.done(QDialog.Rejected)
 
 

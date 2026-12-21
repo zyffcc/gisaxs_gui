@@ -17,7 +17,7 @@ from typing import Any, Callable, Optional
 
 import numpy as np
 
-from src.gimap.shared.numbers import format_number
+from src.gimap.shared.numbers import format_number, size_text as bound_size
 from src.gimap.shared.radial_peaks import orientation_half_width
 from src.gimap.shared.ring_sectors import ChiBackground
 
@@ -585,8 +585,8 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
         if size.size is None:
             summary = f"q = {centre}: {size.reason}"
         else:
-            length = format_number(size.size / 10, None if size.size_err is None else size.size_err / 10)
-            summary = f"q = {centre}: L {'≥ ' if size.lower_bound else ''}{length} nm"
+            length = bound_size(size.size / 10, None if size.size_err is None else size.size_err / 10, size.lower_bound)
+            summary = f"q = {centre}: L {length} nm"
         return ToolOutcome(json.dumps(payload, ensure_ascii=False), summary, data=payload)
 
     def _tool_show_view(self, view=None, lower_plot=None) -> ToolOutcome:

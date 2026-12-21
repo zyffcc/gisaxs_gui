@@ -47,8 +47,8 @@ first file)."""
 NOT_ANALYSED_TEXT = "No curves: this frame could not be analysed"
 """What both curve plots say for a frame that could not be read or reduced (``CurvePlot.set_empty_text``: shown in
 the interface language): a failure is said where the curves would be."""
-TOP_TITLE_GIWAXS = "I(q) of the regions"
-TOP_TIP_GIWAXS = "I(q) of the regions — drag the purple band to move the ring of I(χ)"
+TOP_TITLE_GIWAXS = "I(q): full ring and sectors"
+TOP_TIP_GIWAXS = "I(q): full ring and sectors — drag the purple band to move the ring of I(χ)"
 """The upper plot of a GIWAXS frame: a short title, how to move the ring of I(χ) in its tooltip."""
 PLOT_SIDES ={"both_abs": "folded", "mean": "folded", "positive": "positive", "negative": "negative"}
 """The halves chosen for Fitting (Cuts step) → what the upper plot of a GISAXS frame shows first."""

@@ -3,7 +3,7 @@
 from math import isclose
 
 from src.gimap.shared.numbers import applied_angle, format_number
-from src.gimap.shared.orientation_notes import range_ends, wide_range
+from src.gimap.shared.orientation_notes import background_above, range_ends, wide_range
 
 from .peak_status import CAUTION, EMPTY, MORE_DATA, RETRY, no_detection, search_problem
 from .report_numbers import peak_value
@@ -49,8 +49,8 @@ OUT_OF_REACH = ("The out-of-plane sector does not reach the rings at q = {qs} Å
                 "(the detector higher or closer) or a specular scan measures them.")
 """Peaks seen only in the in-plane sector because the out-of-plane one has no pixels there: the count above leaves
 them out, and a size from them is not a thickness …"""
-OUT_OF_REACH_ONE = ("The out-of-plane sector does not reach the ring at q = {qs} Å⁻¹ on this detector (outside it or in "
-                    "the missing wedge): its orientation and its size along the surface normal (a platelet's "
+OUT_OF_REACH_ONE = ("The out-of-plane sector does not reach the ring at q = {qs} Å⁻¹ on this detector (outside it "
+                    "or in the missing wedge): its orientation and its size along the surface normal (a platelet's "
                     "thickness, for example) are not measured in this frame; any size given for it comes from "
                     "directions tilted away from the normal and is not a thickness. A frame that reaches a higher q_z "
                     "(the detector higher or closer) or a specular scan measures it.")
@@ -130,11 +130,13 @@ def orientation_text(ring, word) -> str:
     only; f comes from the measured bins (Physics and Methods 7.7)."""
     pole = ring.get("pole_figure") or {}
     if pole.get("ring_not_determined"):  # Analyze's test: no ring stands above the background at this q
+        if background_above(pole.get("relative_crystallinity")):  # (far below it: measured where it is higher)
+            return word("background beside the ring above it")
         return word("no ring above the background")
-    if ring.get("herman") is None:
-        return word("orientation undetermined")
     limits = wide_range(pole.get("systematics") or {})
-    if limits:
+    if ring.get("herman") is None and not limits:
+        return word("orientation undetermined")
+    if limits:  # (also with too little measured for one value: the range is the answer, as Pole Figure gives it)
         low, high = range_ends(limits)
         return word("f between {low} and {high} (systematic range)").format(low=low, high=high)
     return word(ring.get("texture") or "measured ring") + f" (f = {format_number(ring['herman'], ring.get('herman_err'))})"

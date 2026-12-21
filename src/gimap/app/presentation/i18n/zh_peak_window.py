@@ -1,6 +1,10 @@
 """Chinese for Fit Peaks in a Window (Analyze): several peaks and an amorphous halo in one q window, Xc and sizes."""
 
 PEAK_WINDOW_ZH = {
+    "χ²ᵣ = {chi2}: the points scatter about the fit much less than their σ (neighbouring bins share pixels, or the σ "
+    "of a summed or smoothed curve are too large); the ± keep the σ of the points and are larger than the scatter "
+    "alone would give": "χ²ᵣ = {chi2}：数据点围绕拟合的散布远小于它们的 σ（相邻分箱共用像素，或求和、平滑后的曲线 σ 偏大）；"
+    "± 仍按数据点的 σ 计算，比只按散布得到的误差大",
     # where it opens
     "Fit Peaks…": "拟合峰…",
     "Fit Peaks in a Window: overlapping peaks and an amorphous halo in one q window of I(q), with d, crystallite "
@@ -60,8 +64,10 @@ PEAK_WINDOW_ZH = {
     "Find Peaks": "找峰",
     "Start from the peaks the automatic search finds in the window": "以自动寻峰在窗口内找到的峰作为初值",
     "No peaks: add them by clicking the plot": "清空峰：之后在图上点击添加",
-    "Click the plot to add a peak; drag its line to move it; right-click the line to remove it.":
-        "在图上点击添加一个峰；拖动它的竖线可移动；右键单击竖线可删除。",
+    "Click the plot to add a peak; drag its line to move it; Remove Peak, or a right-click on the line, removes it.":
+        "在图上点击添加一个峰；拖动它的竖线可移动；“删除峰”或右键单击竖线可删除它。",
+    "Remove Peak": "删除峰",
+    "Remove the peak selected in the table; none selected: the last one added": "删除表中选中的峰；未选中时删除最后添加的峰",
     "One shape for every peak; the pseudo-Voigt fits one Lorentzian fraction η for all":
         "所有峰用同一峰形；Pseudo-Voigt 对所有峰拟合同一个洛伦兹比例 η",
     "Amorphous halo": "非晶峰",
@@ -149,6 +155,16 @@ PEAK_WINDOW_ZH = {
         "理想晶体在本装置中给出的半高宽（由 LaB₆ 等标准样测得），按平方差扣除",
     # what it says
     "No peaks yet: Find Peaks, or click the plot.": "还没有峰：点击“找峰”，或在图上点击。",
+    "Find Peaks found no peak above the background of this window. A peak needs background on both sides: "
+    "widen the window, or click the plot at the peak.":
+        "“找峰”在这个窗口里没有找到高于背景的峰。峰的两侧都需要有背景：请加宽窗口，或在图上点击峰的位置。",
+    "The maximum at q = {values} Å⁻¹ is as broad as an amorphous halo: choose Amorphous halo ▸ Broad "
+    "Gaussian (or Measured amorphous curve) and Find Peaks again, so that it is fitted as the halo.":
+        "q = {values} Å⁻¹ 处的极大和非晶峰一样宽：请选择“非晶峰 ▸ 宽高斯峰”（或“实测非晶曲线”）后再点“找峰”，"
+        "让它作为非晶峰拟合。",
+    "Find Peaks found only the halo, at q = {values} Å⁻¹, and no peak standing 5σ above the curve beside it: "
+    "click the plot at a peak to add one.":
+        "“找峰”只找到了 q = {values} Å⁻¹ 处的非晶峰，旁边没有高出曲线 5σ 的峰：请在图上点击峰的位置来加一个。",
     "{count} starting peaks at q = {values} Å⁻¹": "{count} 个起始峰，q = {values} Å⁻¹",
     "1 starting peak at q = {values} Å⁻¹": "1 个起始峰，q = {values} Å⁻¹",
     "η = {eta} (0: Gaussian, 1: Lorentzian)": "η = {eta}（0：高斯，1：洛伦兹）",
@@ -279,4 +295,9 @@ PEAK_WINDOW_ZH = {
         "每个峰的积分强度；括号内为占窗口中最大峰的百分比。强度按约化结果给出：掩膜与校正中的校正会改变它们。"
         "两个物相的峰面积不代表它们的含量：每个面积还包含各自的结构因子、多重度、织构和吸收。",
     "The strongest peak in the window: the largest area.": "窗口中最强的峰：面积最大。",
+    "The halo includes the scattering of an amorphous substrate (glass, SiO₂) unless a frame of the bare substrate "
+    "was subtracted (Mask & corrections ▸ Background): then Xc is not the film's alone.":
+        "除非减去了裸衬底的帧（掩膜与校正 ▸ 背景），弥散峰也包括非晶衬底（玻璃、SiO₂）的散射：这时 Xc 不只是薄膜的。",
+    "Peaks of {n} phases: their areas are not the phases' amounts (each carries its structure factor, multiplicity, "
+    "texture and absorption).": "峰属于 {n} 个物相：峰面积不代表各物相的含量（每个面积还包含结构因子、多重性、织构和吸收）。",
 }

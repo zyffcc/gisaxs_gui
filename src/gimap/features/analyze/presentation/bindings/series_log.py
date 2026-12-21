@@ -24,7 +24,8 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application.series_monitor import axis_column
 from ...application.series_quantity import (
-    FRAME, RowQuantity, SeveralScans, is_scan_file, read_quantity_log, row_quantity, scan_file_beside,
+    FRAME, TIME_STEP_NAME, RowQuantity, SeveralScans, is_scan_file, read_quantity_log, row_quantity, scan_file_beside,
+    time_step_log,
 )
 from ..texts import message_text
 from .series_events import _stamp
@@ -54,6 +55,11 @@ LOG_NO_TIME = "{column} from {name}: no frame has a value, as {why}."
 LOG_BACK_AND_FORTH = ("{column} goes up and down: the map keeps its rows in the order measured; the plot under it is "
                       "drawn against {column}, the arrows showing the direction of the run.")
 LOG_FAILED = "Could not read the log: {error}"
+STEP_TITLE = "Time Step"
+STEP_ASK = ("Seconds from one frame to the next (frames taken at a constant interval). Frame n of the list is at "
+            "(n − 1) × this step; the axis is in minutes when the run lasts 10 min or more.")
+LONG_RUN_S = 600.0
+"""A run of a time step this long or longer is drawn in minutes (both columns are offered)."""
 ARROWS = 6
 """About this many arrows along a trace drawn against a quantity that goes back and forth."""
 
@@ -69,8 +75,11 @@ class SeriesLogMixin:
         self._series_log_stamp = None
         self._series_log_kept: tuple = (None, None)
         """``(key, RowQuantity)`` of the last map and quantity matched (asked for at every drawing)."""
+        self._series_time_step: Optional[float] = None
+        """Seconds per frame of a run taken at a constant interval (``use_series_time_step``), else ``None``."""
         self._series_arrows: list = []
         self.series_log_button.clicked.connect(self.choose_series_log)
+        self.series_step_button.clicked.connect(self.choose_series_time_step)
         self.series_log_label.linkActivated.connect(lambda _link: self._series_use_scan_beside())
         self._series_beside_kept: tuple = (None, None)
         self.series_log_clear_button.clicked.connect(self.clear_series_log)
@@ -86,6 +95,51 @@ class SeriesLogMixin:
         path, _ = QFileDialog.getOpenFileName(self, tr("Logged Quantity of the Run"), start, tr(LOG_FILTER))
         if path:
             self.load_series_log(Path(path))
+
+    def choose_series_time_step(self) -> None:
+        seconds, accepted = QInputDialog.getDouble(self, tr(STEP_TITLE), tr(STEP_ASK), self._series_time_step or 10.0,
+                                                   0.001, 1.0e6, 3)
+        if accepted:
+            self.use_series_time_step(seconds)
+
+    def use_series_time_step(self, seconds: float) -> bool:
+        """Frames taken at a constant interval: frame n of the list at ``(n − 1) × seconds``, in seconds and minutes,
+        as the frame axis, like the columns of a log (``time_step_log``); minutes when the run lasts 10 min or more."""
+        try:
+            log = time_step_log(seconds, self._series_step_frames())
+        except ValueError as exc:
+            self._status(trf(LOG_FAILED, error=message_text(exc)), "error")
+            return False
+        self._series_forget_log_items()
+        self._series_log, self._series_log_path, self._series_log_stamp = log, None, None
+        self._series_log_kept, self._series_log_scan, self._series_time_step = (None, None), None, float(seconds)
+        combo = self.series_axis_combo
+        unit = "time (min)" if seconds * (len(log.times) - 1) >= LONG_RUN_S else "time (s)"
+        with QSignalBlocker(combo):
+            for name in log.names():
+                combo.addItem(name, f"{LOG_PREFIX}{name}")
+            combo.setCurrentIndex(combo.findData(f"{LOG_PREFIX}{unit}"))
+        self.series_log_clear_button.show()
+        self.series_log_offset_row.hide()  # (frame numbers: no clock to offset)
+        self._series_axis_chosen()
+        self._series_say_log()
+        self._series_log_replaced()
+        return True
+
+    def _series_step_frames(self) -> int:
+        """Frames the time step's log covers: every frame listed, and every row's number of the map."""
+        series = getattr(self, "_series_map", None)
+        numbers = list(series.numbers) if series is not None else []
+        listed = int(((series.built_with if series is not None else {}) or {}).get("listed") or 0)
+        return max([self.view_model.listed_frames(), listed, *numbers, 2])
+
+    def _series_log_name(self) -> str:
+        """The log's name as the note under it says it: the file's, or the time step's."""
+        if self._series_log_path is not None:
+            return self._series_log_path.name
+        if self._series_time_step is not None:
+            return trf(TIME_STEP_NAME, step=f"{self._series_time_step:g}")
+        return self._series_log.name if self._series_log is not None else ""
 
     def take_scan_logs(self, paths) -> list:
         """``paths`` without the beamline scan files among them (``.fio``, ``.spec``: never a frame). One becomes the
@@ -131,7 +185,7 @@ class SeriesLogMixin:
             return False
         self._series_forget_log_items()
         self._series_log, self._series_log_path, self._series_log_stamp = log, Path(path), _stamp(Path(path))
-        self._series_log_kept = (None, None)
+        self._series_log_kept, self._series_time_step = (None, None), None
         self._series_log_scan = log.scan
         combo = self.series_axis_combo
         with QSignalBlocker(combo):
@@ -162,7 +216,7 @@ class SeriesLogMixin:
         self._series_log_scan = None
         self._series_forget_log_items()
         self._series_log, self._series_log_path, self._series_log_stamp = None, None, None
-        self._series_log_kept = (None, None)
+        self._series_log_kept, self._series_time_step = (None, None), None
         self.series_log_clear_button.hide()
         self.series_log_offset_row.hide()
         self._series_axis_chosen()
@@ -222,7 +276,11 @@ class SeriesLogMixin:
         if name is None:
             series.built_with.pop("log", None)  # (the exports name no quantity the axis does not count in)
             return None
-        key = (id(series), series.rows, name, float(self.series_log_offset_spin.value()), self._series_log_stamp)
+        if self._series_time_step is not None and max(series.numbers, default=0) > len(self._series_log.times):
+            self._series_log = time_step_log(self._series_time_step, self._series_step_frames())  # (more frames now)
+            self._series_log_kept = (None, None)
+        key = (id(series), series.rows, name, float(self.series_log_offset_spin.value()), self._series_log_stamp,
+               len(self._series_log.times))
         if self._series_log_kept[0] == key:
             return self._series_log_kept[1]
         found = row_quantity(series, self._series_log, name, offset_s=self.series_log_offset_spin.value())
@@ -235,24 +293,26 @@ class SeriesLogMixin:
     def _series_say_log(self) -> None:
         if self._series_depth_say_log():
             return
-        label, log, path = self.series_log_label, self._series_log, self._series_log_path
-        if log is None or path is None:
+        label, log = self.series_log_label, self._series_log
+        if log is None:
             beside = self._series_scan_beside()
             label.setText(trf(LOG_BESIDE, name=beside.name) if beside is not None else tr(LOG_NONE))
             return
         series = getattr(self, "_series_map", None)
         found = self._series_quantity(series)
+        name = self._series_log_name()
+        full = log.name if self._series_log_path is not None else name  # (a scan file's name with its scan, “#S 2”)
         if found is None or found.log is not log:  # (none of the log's columns is the axis: the file names' is)
-            label.setText(trf(LOG_READ, name=log.name, names=", ".join(log.names())))
+            label.setText(trf(LOG_READ, name=full, names=", ".join(log.names())))
             return
         matched = found.matched
         if found.why_none:
-            label.setText(trf(LOG_NO_TIME, column=found.name, name=log.name, why=self._series_log_why(found)))
+            label.setText(trf(LOG_NO_TIME, column=found.name, name=full, why=self._series_log_why(found)))
             return
         if not matched.matched and matched.untimed < matched.values.size:
-            label.setText(trf(LOG_OUTSIDE, name=path.name))
+            label.setText(trf(LOG_OUTSIDE, name=name))
             return
-        text = trf(LOG_MATCHED, column=found.name, name=path.name, n=matched.matched, total=matched.values.size)
+        text = trf(LOG_MATCHED, column=found.name, name=name, n=matched.matched, total=matched.values.size)
         reasons = [trf(template, n=count) for template, count in (
             (LOG_BEFORE, matched.before), (LOG_AFTER, matched.after), (LOG_GAP, matched.gap),
             (LOG_UNTIMED, matched.untimed)) if count]

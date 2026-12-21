@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 from src.gimap.app.presentation.i18n import translate
-from src.gimap.shared.numbers import format_number
+from src.gimap.shared.numbers import format_number, size_text as bound_size
 from src.gimap.shared.orientation_notes import (
     CRYSTALLINITY_NOTE, POLE_DIAGNOSTIC, POLE_RESULT, coverage_warning, crystallinity_text, measured_f_text,
     one_direction_text, orientation_notes, polarization_text, TILT_SOLID_ANGLE, two_directions_found, two_fit_line,
@@ -201,8 +201,8 @@ def _size_table(results) -> str:
         if size.size is None:
             rows.append([_n(size.q), _n(size.fwhm), "–", _e(size.reason)])
             continue
-        value = format_number(size.size / 10.0, None if size.size_err is None else size.size_err / 10.0)
-        rows.append([_n(size.q), _n(size.fwhm), ("≥ " if size.lower_bound else "") + value, _e(" ".join(size.notes[1:]))])
+        value = bound_size(size.size / 10.0, None if size.size_err is None else size.size_err / 10.0, size.lower_bound)
+        rows.append([_n(size.q), _n(size.fwhm), value, _e(" ".join(size.notes[1:]))])
     return "<h4>Crystallite size (Scherrer, K = 0.9)</h4>" + _table(["q (Å⁻¹)", "FWHM (Å⁻¹)", "L (nm)", "note"], rows)
 
 

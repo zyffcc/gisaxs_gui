@@ -18,7 +18,7 @@ from src.gimap.app.presentation.components.table_copy import enable_table_copy
 from src.gimap.app.presentation.i18n import language_changed, tr, trf
 from src.gimap.app.presentation.theme import set_role
 from src.gimap.shared.crystallite_size import Footprint
-from src.gimap.shared.numbers import format_number
+from src.gimap.shared.numbers import format_number, size_text as bound_size
 from src.gimap.app.presentation.components.curve_plot_parts import CURVE_COLORS
 
 from ..application.peak_pixels import saturated_bins
@@ -33,10 +33,11 @@ from ..application.peak_window import (
     XC_MEANING,
     SCATTERED,
     SCATTERED_CHI2,
+    TIGHT,
+    TIGHT_CHI2,
     STATISTICAL,
     curve_named,
     default_window,
-    find_seeds,
     fit_peaks_in_window,
     no_peak_note,
     read_amorphous_curve,
@@ -47,9 +48,10 @@ from ..application.peak_window import (
     with_saturation,
     XC_SATURATED,
     saturated_pixels,
+    seed_search,
 )
 from ..application.peak_window_texture import sector_line
-from ..application.window_reflections import (assign_window, assigned_reflections, reflection_cell,
+from ..application.window_reflections import (assign_window, assigned_reflections, peak_labels, reflection_cell,
                                               reflection_lines, under_peak)
 from .peak_orders_text import orders_line
 from .peak_window_resolution import ResolutionMixin
@@ -58,6 +60,12 @@ from .texts import curve_title, message_text
 from .views.peak_window_view import AREA_COLUMN, REFLECTION_COLUMN, PeakWindowView
 
 PEAKS_NONE = "No peaks yet: Find Peaks, or click the plot."
+NONE_FOUND = ("Find Peaks found no peak above the background of this window. A peak needs background on both sides: "
+              "widen the window, or click the plot at the peak.")
+BROAD_FOUND = ("The maximum at q = {values} Å⁻¹ is as broad as an amorphous halo: choose Amorphous halo ▸ Broad "
+               "Gaussian (or Measured amorphous curve) and Find Peaks again, so that it is fitted as the halo.")
+HALO_ONLY = ("Find Peaks found only the halo, at q = {values} Å⁻¹, and no peak standing 5σ above the curve beside it: "
+             "click the plot at a peak to add one.")
 PEAKS_LIST = "{count} starting peaks at q = {values} Å⁻¹"
 ONE_PEAK = "1 starting peak at q = {values} Å⁻¹"
 XC_VALUE = "Apparent crystallinity Xc = {value} ({meaning})"
@@ -67,6 +75,8 @@ AREA_TIP = ("The integrated intensity of each peak; in brackets, in % of the lar
             "reduced: the corrections of Mask & corrections change them. The areas of two phases' peaks are not their "
             "amounts: each also carries its structure factor, multiplicity, texture and absorption.")
 STRONGEST = "The strongest peak in the window: the largest area."
+NOT_AMOUNTS = ("Peaks of {n} phases: their areas are not the phases' amounts (each carries its structure factor, "
+               "multiplicity, texture and absorption).")
 DETAILS = "χ²ᵣ = {chi2} · {points} points · {source}"
 ETA = "η = {eta} (0: Gaussian, 1: Lorentzian)"
 FOOTPRINT_REMOVED = ("Footprint removed: {length} mm lit at αi = {alpha}°; the FWHM in the table are the peaks' own, "
@@ -167,6 +177,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self.fit_plot.curvesRedrawn.connect(self._draw_lines)
         self.find_button.clicked.connect(self.find_peaks)
         self.clear_peaks_button.clicked.connect(self.clear_peaks)
+        self.remove_peak_button.clicked.connect(self.remove_peak)
         self.shape_combo.currentIndexChanged.connect(self._setup_changed)
         self.halo_combo.currentIndexChanged.connect(self._halo_changed)
         self.halo_width_spin.valueChanged.connect(self._setup_changed)
@@ -214,6 +225,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             self._clear_result(STALE)
         self._apply_resolution()
         self._draw()
+        self._zoom_to_window()
 
     def _frame_shown(self, analysis) -> None:
         """Another frame on screen: its curves, with the same setup (the fit shown was of the frame before)."""
@@ -265,6 +277,19 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
     def _window_typed(self, *_):
         self.fit_plot.show_window(*self._window())
         self._setup_changed()
+        self._zoom_to_window()
+
+    def _zoom_to_window(self) -> None:
+        """The plot on the window and a tenth of it either side, its intensity scaled to what is in view (a window
+        set on a curve to 4 Å⁻¹ was a sliver at one side); dragging the window's edges leaves the view."""
+        low, high = self._window()
+        if not high > low:
+            return
+        view = self.fit_plot.plot.getViewBox()
+        pad = 0.1 * (high - low)
+        view.setXRange(low - pad, high + pad, padding=0)
+        view.setAutoVisible(y=True)
+        view.enableAutoRange(axis=view.YAxis)
 
     def _window_dragged(self, low, high):
         self._set_window(low, high)
@@ -275,6 +300,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self._lateral_or_not()
         self._say_footprint()
         self._draw()
+        self._zoom_to_window()
 
     def _lateral_or_not(self) -> None:
         """A GISAXS cut along qy: no halo (no Xc), no footprint, L the lateral coherence length."""
@@ -301,12 +327,21 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         if curve is None:
             return
         low, high = self._window()
-        found = list(find_seeds(curve, (low, high)))
+        halo = self.halo_combo.currentData() not in (None, "none")
+        search = seed_search(curve, (low, high), halo=halo)
+        found = list(search.seeds)
         q, _ = self._finite(curve)
         step = float(np.median(np.diff(np.sort(q)))) if q.size > 1 else 0.0
         kept = [seed for seed in self._added if low <= seed <= high
                 and all(abs(seed - other) > max(3.0 * step, 0.005 * seed) for other in found)]
         self.set_seeds(found + kept)
+        if not found:
+            if search.broad and halo:
+                self._say(HALO_ONLY, values=", ".join(f"{value:.3g}" for value in search.broad))
+            else:
+                self._say(NONE_FOUND)
+        elif search.broad and not halo:
+            self._say(BROAD_FOUND, values=", ".join(f"{value:.3g}" for value in search.broad))
 
     def clear_peaks(self) -> None:
         self._added = []
@@ -335,11 +370,24 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
 
     def _line_clicked(self, line, event):
         if event.button() == Qt.RightButton and line in self._lines:
-            index = self._lines.index(line)
             event.accept()
-            removed = self._seeds[index] if index < len(self._seeds) else None
-            self._added = [seed for seed in self._added if seed != removed]
-            self.set_seeds([seed for number, seed in enumerate(self._seeds) if number != index])
+            self._remove_seed(self._lines.index(line))
+
+    def remove_peak(self) -> None:
+        """The peak of the row selected in the table (the seed nearest its fitted q), else the one added last."""
+        rows = sorted({index.row() for index in self.peak_table.selectedIndexes()})
+        fitted = self._result.rows if self._result is not None else ()
+        if rows and rows[0] < len(fitted) and self._seeds and fitted[rows[0]].q is not None:
+            q = float(fitted[rows[0]].q)
+            self._remove_seed(min(range(len(self._seeds)), key=lambda number: abs(self._seeds[number] - q)))
+        elif self._seeds:
+            last = self._added[-1] if self._added and self._added[-1] in self._seeds else self._seeds[-1]
+            self._remove_seed(self._seeds.index(last))
+
+    def _remove_seed(self, index: int) -> None:
+        removed = self._seeds[index] if index < len(self._seeds) else None
+        self._added = [seed for seed in self._added if seed != removed]
+        self.set_seeds([seed for number, seed in enumerate(self._seeds) if number != index])
 
     # -- the halo ------------------------------------------------------------------------------------------------
 
@@ -467,7 +515,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             if row.size_nm is None:
                 size = "—"
             else:
-                size = ("≥ " if row.size_lower_bound else "") + _with_error(row.size_nm, row.size_err_nm)
+                size = bound_size(row.size_nm, row.size_err_nm, row.size_lower_bound)
             if row.size_range_nm is not None and row.size_note.endswith(RANGE_SUFFIX):  # L moves by more than 5 %
                 size += f" ({_rounded(row.size_range_nm[0])}–{_rounded(row.size_range_nm[1])})"
             sizes = [part for part in row.size_note.split("; ")
@@ -517,7 +565,8 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
                 amorphous = "; ".join(part for part in (amorphous, XC_SATURATED) if part)
             sectors = sector_line(result.texture)  # textured (this Xc follows the texture too), alike, or why not
             self.crystallinity_label.setText(text + (" — " + message_text(amorphous) if amorphous else "")
-                                             + ("\n" + message_text(sectors) if sectors else ""))
+                                             + ("\n" + message_text(sectors) if sectors else "")
+                                             + ("\n" + tr(result.substrate_note) if result.substrate_note else ""))
             set_role(self.crystallinity_label, None)
         else:
             reasons = "; ".join(message_text(part) for part in fit.crystallinity_note.split("; "))
@@ -529,8 +578,13 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             eta = 0.0 if abs(fit.eta) < 1e-6 else fit.eta  # on its bound: 0, not 3.8e-19
             details += " · " + trf(ETA, eta=_with_error(eta, fit.eta_err))
         details += "\n" + tr(STATISTICAL)
+        phases = {phase for phase, _ in assigned_reflections(result.reflections)}
+        if len(phases) > 1:  # (the column's tip says it too: said where two phases' areas sit side by side)
+            details += "\n" + trf(NOT_AMOUNTS, n=len(phases))
         if fit.chi2_red > SCATTERED_CHI2:
             details += "\n" + trf(SCATTERED, chi2=f"{fit.chi2_red:.3g}")
+        elif fit.chi2_red < TIGHT_CHI2:
+            details += "\n" + trf(TIGHT, chi2=f"{fit.chi2_red:.3g}")
         footprint = result.footprint
         if footprint.get("removed"):
             details += "\n" + trf(FOOTPRINT_REMOVED, length=f"{footprint['lit_length_fwhm_mm']:.3g}",
@@ -736,5 +790,8 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         setup = self._setup_now()
         if setup is None:
             return
+        if self._result is not None:  # a batch names its peaks by the phase and hkl assigned here
+            setup = replace(setup, labels=peak_labels(self._result.reflections, len(setup.seeds)))
         self._page.view_model.peak_window_setup = setup
+        self._page.view_model.peak_window_for_batch = True  # (Batch Export opens with Peaks in a window chosen)
         show_toast(self, tr(FOR_BATCH))

@@ -404,11 +404,8 @@ class SeriesFitResultsMixin:
         barred = np.isfinite(x) & np.isfinite(y)
         barred &= (np.isfinite(errors) & (errors > 0)) if errors is not None else False  # (the reference: 0, no bar)
         if np.any(barred):
-            bars = pg.ErrorBarItem(x=x[barred], y=y[barred], top=errors[barred], bottom=errors[barred],
-                                   beam=bar_cap(x[np.isfinite(x) & np.isfinite(y)]),  # (the frames drawn)
-                                   pen=pg.mkPen((plot.curve_colors() or ["#377ac2"])[0], width=1.2))
-            plot.plot.addItem(bars)
-            plot.add_extra(bars)
+            plot.add_error_bars(x[barred], y[barred], errors[barred],
+                                beam=bar_cap(x[np.isfinite(x) & np.isfinite(y)]))  # (the frames drawn)
         if is_change(key) and found.reference >= 0:
             entry = entries[found.reference]
             d0_error = found.d0_error if found.d0_error is not None and math.isfinite(found.d0_error) else None

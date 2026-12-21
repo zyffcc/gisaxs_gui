@@ -23,7 +23,8 @@ from src.gimap.shared.numbers import format_number
 from ...application.fit_trend import fit_parameter_trend, is_change, is_temperature, is_time, thermal_expansion
 from ...domain.trend_fit import (
     AT_BOUND, AVRAMI, CHI2, DELAY, EXPONENTIAL, FEW, FEW_X, JUMP, LINE, MIN_POINTS, N_UNUSUAL, NO_PLATEAU, NO_STEP,
-    NONPOSITIVE, NOT_CONVERGED, ORIGIN, PARAMETERS, POOR, POWER_LAW, SHORT_RANGE, TAU_LONG, TAU_SHORT, UNWEIGHTED,
+    NONPOSITIVE, NOT_CONVERGED, ORIGIN, PARAMETERS, POOR, POWER_LAW, SHORT_RANGE, TAU_LONG, TAU_SHORT, TIGHT,
+    UNWEIGHTED,
     TrendFit, avrami_rate, transformed_fraction,
 )
 
@@ -70,6 +71,9 @@ AXIS_AVRAMI = ("Not fitted: Avrami (JMAK) describes a transformation at constant
 NOTES = {
     CHI2: ("The residuals exceed the points' errors (χ²ᵥ = {chi2}): the model may not follow the trend, or the frames "
            "scatter more than their errors; the errors given are scaled by √χ²ᵥ."),
+    TIGHT: ("The points scatter about the model much less than their errors (χ²ᵥ = {chi2}): their errors may be too "
+            "large, or neighbouring frames share their errors (a common background or normalisation); the errors "
+            "given rest on the points' errors, not on the scatter."),
     UNWEIGHTED: "The points have no errors: the fit is unweighted, its errors from the scatter about the model.",
     N_UNUSUAL: "n lies outside the usual 0.5–4.5 of JMAK: check t₀ and that the temperature was constant.",
     DELAY: "The trend stays flat for a while after t₀: set t₀ to the start of growth; a delay before it inflates n.",

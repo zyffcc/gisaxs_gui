@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Iterable, Iterator, Optional
 
 from ..domain import READABLE_IMAGE_SUFFIXES, STANDARD_NAMES, assessment, energy_kev, standard_from_name, suffix
-from src.gimap.shared.geometry.calibration_origin import OPENED_WITH_FRAMES
+from src.gimap.shared.geometry.calibration_origin import AUTOMATIC_SEARCH, OPENED_WITH_FRAMES
 from src.gimap.shared.geometry.header_check import (
     HEADER_DISTANCE_HINT,
     HEADER_DISTANCE_ITEM,
@@ -43,6 +43,9 @@ NAMED = "named by the user (--calibration, then the notes): tried before the ins
 SEARCHED = "calibration found by the search"
 OPENED_DECISION = "used the calibration opened with the frames (instrument profile '{name}')"
 OPENED_WHY = "a .poni opened together with the frames is the person's choice: no search"
+KEPT_CHOSEN = "a saved profile is the person's own calibration (recalibrate to replace it)"
+KEPT_FOUND = ("a profile saved from a calibration found without being named (a .poni beside a frame, or an earlier "
+              "search): Geometry names its file; choose another calibration if it is not of these frames")
 DISTANCE_KEPT = "calibration kept by the person (Keep Calibration); the header's distance taken as nominal"
 """The decision that names a calibration nobody gave and the automatic search adopted: its full path, and where it
 lies seen from the frame. Its quality says that it agrees with its own standard, not that it belongs to this
@@ -380,7 +383,7 @@ class GeometryStepsMixin(CalibrationChoices):
         else:
             self._decide(
                 "geometry", f"kept the instrument profile '{name}' this detector already has",
-                "a saved profile is the person's own calibration (recalibrate to replace it)",
+                KEPT_FOUND if existing.get("calibration_origin") == AUTOMATIC_SEARCH else KEPT_CHOSEN,
             )
         if self._incidence is not None:
             self._call("set_incidence_angle", {"degrees": self._incidence})

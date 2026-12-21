@@ -108,8 +108,16 @@ def test_a_temperature_ramp_is_the_axis_of_the_map_and_the_trace(page, tmp_path:
     assert (record["file"], record["column"], record["clock_offset_s"], record["matched"], record["after_log"]) == \
         ("stage.csv", "temperature (°C)", 2.0, 6, 2)
     # One figure: the map with the temperature along x, the trace under it (the six frames with a value).
+    seen = {}
+    real = page.view_model.save_map_and_trace_figure
+    page.view_model.save_map_and_trace_figure = lambda target, image, **parts: seen.update(parts) or real(
+        target, image, **parts)
     figure = page.export_series_map_and_trace(tmp_path / "map_trace.png")
+    del page.view_model.save_map_and_trace_figure
     assert figure is not None and figure.stat().st_size > 1000
+    low, high = page._series_q  # the trace under the map names its window
+    name, _, unit = page._series_map.x_label.partition(" (")
+    assert seen["trace_label"].endswith(f"({name} {low:.4g}–{high:.4g} {unit}") and seen["trace_label"].endswith(")")
     # Cleared: frame numbers again, and the exports name no logged quantity.
     page.clear_series_log()
     assert page.series_axis_combo.currentData() == "frame" and page.series_log_label.text() == "No log file"

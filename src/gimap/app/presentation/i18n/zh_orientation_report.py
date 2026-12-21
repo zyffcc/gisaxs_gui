@@ -166,6 +166,11 @@ ORIENTATION_REPORT_ZH = {
     "below zero: the background lies above the intensity of the ring's q band, because no ring is at this q or the "
     "background is set too high": "小于零：背景高于该环 q 带内的强度，说明此 q 处没有环，或背景设得过高",
     "no ring stands above the background in this frame": "这一帧中没有环高出背景",
+    "far below zero: the background beside the ring lies above its q band. At low q the background beside a ring (the "
+    "specular rod, the beam-stop tail) or a peak next to it can be higher than the background under it: type the "
+    "background (Phases ▸ Pole Figure, untick Automatic) or narrow the I(χ) band":
+        "远小于零：环旁测得的背景高于环的 q 带。在低 q 处，环旁的背景（镜面反射杆、束流挡块的拖尾）或相邻的峰可能高于环下的背景："
+        "请手动输入背景（物相 ▸ 极图，取消勾选“自动”），或收窄 I(χ) 带",
     "Relative crystallinity (rDoC) at least {low} from the measured χ — compare this value between frames of the same "
     "αi: the pole fit is not determined, so |χ| {missing}° is not included":
         "相对结晶度（rDoC）至少为 {low}（实测 χ 部分）——在 αi 相同的帧之间比较这个值：极图拟合未确定，|χ| {missing}° 未计入",

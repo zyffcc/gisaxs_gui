@@ -20,6 +20,7 @@ from ..frame_listing import FrameListingModel
 from ..frame_selection import FrameSelection
 from ..source_texts import row_tooltip
 from ..texts import message_text
+from .batch_export import window_setup_text
 from .file_list import DELETE_KEYS
 from .opened_calibration import OpenedCalibrationMixin
 
@@ -29,6 +30,10 @@ SUMMED_LOCKED = {
     "watch": "Analyze is watching a folder: stop watching first.",
 }
 """Why the frames listed cannot be replaced by another workspace's now (``summed_locked``)."""
+DETECTOR_REFERENCES = ("Masks, the flat field and the dark frame belong to the detector: they stay, unless the frames "
+                       "opened are of another size.")
+OTHER_DETECTOR_DROPPED = ("The frames opened are {shape}, those before {before}: another detector. Not kept, as they "
+                          "cannot fit these frames: {names}. Load the ones of this detector in Mask & corrections.")
 FRAMES_IMPORTED = "{n} frames imported"
 FRAME_IMPORTED = "1 frame imported"
 """Under the frame list: how many frames it holds (nothing while it is empty: the Data step says what to open)."""
@@ -261,10 +266,75 @@ class FrameImportMixin(OpenedCalibrationMixin):  # a .poni opened with the frame
                                      for title in view.marks.hidden_titles())
         if hidden_marks:
             kept.append(trf("Hidden image or plot marks: {names}", names=", ".join(hidden_marks)))
+        window = self._remembered_peak_window()
+        if window is not None:
+            kept.append(trf("Fit Peaks window: {setup}", setup=window_setup_text(window)))
+        references = self._detector_references()
+        kept.extend(references)
         if not kept:
             return ""
-        return "\n".join([tr("Replace keeps these settings:"), *kept,
-                          tr("Reset uses the frame’s incidence, hides the previous phases and shows all cuts and marks.")])
+        reset = tr("Reset uses the frame’s incidence, hides the previous phases, forgets the Fit Peaks window and "
+                   "shows all cuts and marks.")
+        return "\n".join([tr("Replace keeps these settings:"), *kept, reset,
+                          *([tr(DETECTOR_REFERENCES)] if references else [])])
+
+    def _remembered_peak_window(self):
+        """The Fit Peaks in a Window setup the next frame starts from (the open dialog's, the one closed last, or
+        the one used in Batch Export), or ``None``."""
+        dialog = getattr(self, "_peak_window_dialog", None)
+        if dialog is not None and dialog._curves:
+            return dialog._setup_now()
+        return getattr(self, "_peak_window_last", None) or self.view_model.peak_window_setup
+
+    def _forget_peak_window(self) -> None:
+        """Another sample: its window and halo are its own (Replace and reset)."""
+        dialog = getattr(self, "_peak_window_dialog", None)
+        if dialog is not None:
+            dialog.close()  # (its setup is kept on closing: forgotten below)
+        self._peak_window_last = None
+        self.view_model.peak_window_setup = None
+        self.view_model.peak_window_for_batch = False
+
+    def _detector_references(self) -> list[str]:
+        """The masks, flat field and dark frame in use, named: they belong to one detector size."""
+        corrections = self.view_model.state.corrections
+        named = []
+        images = [Path(corrections.mask_path).name] if corrections.mask_path else []
+        images += [Path(edit.path).name for edit in corrections.mask_shapes if getattr(edit, "kind", "") == "image"
+                   and getattr(edit, "path", None)]
+        drawn = sum(1 for edit in corrections.mask_shapes if getattr(edit, "kind", "") != "image")
+        if images or drawn:
+            parts = images + ([trf("{n} drawn", n=drawn)] if drawn else [])
+            named.append(trf("Masks: {names}", names=", ".join(parts)))
+        if corrections.flat_field_path:
+            named.append(trf("Flat field: {name}", name=Path(corrections.flat_field_path).name))
+        if corrections.dark_path:
+            named.append(trf("Dark frame: {name}", name=Path(corrections.dark_path).name))
+        return named
+
+    def _drop_other_detector_references(self, sources, before) -> None:
+        """Frames of another size replace the listed ones: the masks, flat field and dark frame of the detector
+        before cannot fit them (every frame would fail to be analysed); they are taken out, and said."""
+        first = next((source for source in sources or () if source.shape is not None), None)
+        if first is None or before is None or tuple(first.shape[:2]) == tuple(before[:2]):
+            return
+        dropped = self._detector_references()
+        if not dropped:
+            return
+        corrections = self.view_model.state.corrections
+        flat, dark = corrections.flat_field_path, corrections.dark_path
+        self.view_model.set_mask_shapes(())
+        self.view_model.set_mask_path(None)
+        self._refresh_mask_list()
+        if flat:
+            self.view_model.set_flat_field(None)
+            self._show_flat_field()
+        if dark:
+            self.view_model.set_dark(None)
+            self._show_dark()
+        size = "{0}×{1}".format
+        show_toast(self.window(), trf(OTHER_DETECTOR_DROPPED, shape=size(*first.shape[:2]), before=size(*before[:2]),
+                                      names="; ".join(dropped)), level="warning", timeout_ms=20000)
 
     def _reset_sample_choices(self):
         self.view_model.state.frame_profile = None
@@ -284,6 +354,9 @@ class FrameImportMixin(OpenedCalibrationMixin):  # a .poni opened with the frame
         self.view_model.state.yoneda_material = None
         self.view_model.set_sample_roll(None)
         self._forget_incidence()
+        self._forget_peak_window()
+        if getattr(self, "_series_time_step", None) is not None:  # (the interval of the run before, not of this one)
+            self.clear_series_log()
         self._remember()
 
     def import_paths(self, paths, *, interactive=True, selections=None, on_imported=None):
@@ -342,14 +415,15 @@ class FrameImportMixin(OpenedCalibrationMixin):  # a .poni opened with the frame
         self.import_cancel_button.show()
         self.show_step("data")
         self.frameImportStarted.emit()
-        listed = self.view_model.state.analysis
-        listed = (listed.shape, listed.detector_name) if appending and listed is not None else None
+        shown = self.view_model.state.analysis
+        listed = (shown.shape, shown.detector_name) if appending and shown is not None else None
+        replaced = shown.shape if replacement and shown is not None else None  # another size: masks cannot fit
         self.tasks.submit("import-frames", lambda: prepare_frame_import(
             self.view_model._frames, paths,
             progress=lambda n, total, name: self._import_signals.progress.emit(cancelled, n, total, name),
-            cancelled=cancelled.is_set, probe=listed is not None),
+            cancelled=cancelled.is_set, probe=listed is not None or replaced is not None),
             on_done=lambda sources: self._frame_import_ready(sources, paths, interactive, selections, cancelled, on_imported,
-                                                             listed=listed, replacement=replacement),
+                                                             listed=listed, replacement=replacement, replaced=replaced),
             on_error=lambda message, _details: self._frame_import_failed(message, cancelled))
         return True
 
@@ -436,7 +510,7 @@ class FrameImportMixin(OpenedCalibrationMixin):  # a .poni opened with the frame
         self._status(trf("Frame import failed: {error}", error=message_text(message)), "error")
 
     def _frame_import_ready(self, sources, paths, interactive, selections, cancelled, on_imported=None,
-                            listed=None, replacement=None):
+                            listed=None, replacement=None, replaced=None):
         if cancelled is not self._import_cancelled or cancelled.is_set() or sources is None:
             return
         refused = other_detector(sources, *listed) if listed is not None else None
@@ -475,6 +549,7 @@ class FrameImportMixin(OpenedCalibrationMixin):  # a .poni opened with the frame
             self.clear_files()
             if replacement == "reset":
                 self._reset_sample_choices()
+            self._drop_other_detector_references(sources, replaced)
         calibration, refused = getattr(self, "_import_calibration", None) or (None, None)
         self._hold_opened_calibration(calibration, paths)  # used once the first of these frames is shown
         if self._apply_frame_import(sources, choices, on_imported=on_imported):

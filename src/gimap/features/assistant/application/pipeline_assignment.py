@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+from src.gimap.shared.hkl_labels import hkl_label
 from src.gimap.shared.material_optics import interface_reflectivity, optical_constants
 from src.gimap.shared.numbers import applied_angle, format_number
 
@@ -69,7 +70,7 @@ def assignment_text(item: dict) -> str:
         return f"q = {q} Å⁻¹ unassigned (window ±{item['tolerance']:.4f} Å⁻¹)"
     relative = item.get("relative_d")
     spacing = "" if relative is None else f", Δd/d = {relative:+.3%}"
-    text = (f"q = {q} → {item['phase']} {item['hkl']} (q_hkl = {item['q_hkl']:.4f}, "
+    text = (f"q = {q} → {item['phase']} {hkl_label(item)} (q_hkl = {item['q_hkl']:.4f}, "
             f"Δq = {item['delta_q']:+.4f} Å⁻¹ within ±{item['tolerance']:.4f}{spacing})")
     if item.get("ambiguous") or item.get("alternatives"):
         text += " — ambiguous"

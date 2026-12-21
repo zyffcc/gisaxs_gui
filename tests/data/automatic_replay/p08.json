@@ -252,10 +252,8 @@
       },
       {
         "phase": "PbI2",
-        "determined": false,
-        "reasons": [
-          "an oriented fraction is below three standard errors"
-        ],
+        "determined": true,
+        "reasons": [],
         "axes": [
           [
             0,
@@ -295,7 +293,8 @@
               0,
               0,
               1
-            ]
+            ],
+            "share_determined": false
           }
         ],
         "near_random": [],

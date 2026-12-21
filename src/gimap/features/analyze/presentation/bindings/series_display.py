@@ -37,7 +37,7 @@ from ..batch_texts import geometry_notice
 from ..frame_axis import MAJOR_TICKS, MINOR_ROWS, frame_ticks, nice_step
 from ..series_texts import (
     AXIS_LABELS, HOW_TO, HOW_TO_SUMS, MAP_ALIGNED, MAP_NORMALISED, MAP_TIME, MAP_WAITING, NO_TIME, STALE_CURVE,
-    STALE_SETTINGS, cut_sentence, map_group, map_words, sum_note,
+    STALE_NAMED, STALE_SETTINGS, TIME_UNAVAILABLE, changes_text, cut_sentence, map_group, map_words, sum_note,
 )
 from ..views.series_view import VIEW_TIPS
 from .series_later import made_here
@@ -287,9 +287,14 @@ class SeriesDisplayMixin:
         if item is not None:
             item.setEnabled(timed)
             item.setToolTip(tr(MAP_TIME[series.time_from]) if timed and series.time_from in MAP_TIME else tr(NO_TIME))
+            # Frames without a clock and a log (or Time Step…) that offers its own columns: no greyed “Time (s)” beside
+            # the log's “time (s)”.
+            hidden = not timed and getattr(self, "_series_log", None) is not None
+            self.series_axis_combo.view().setRowHidden(index, hidden)
         requested = self._series_axis_requested
         wanted = self.series_axis_combo.findData(requested)
-        if requested == "time" and not timed or wanted < 0:
+        refused = requested == "time" and not timed  # said in the line under the axis, not silently undone
+        if refused or wanted < 0:
             wanted = self.series_axis_combo.findData("frame")
         if wanted != self.series_axis_combo.currentIndex():
             with QSignalBlocker(self.series_axis_combo):
@@ -301,6 +306,8 @@ class SeriesDisplayMixin:
             words = trf(LOG_BACK_AND_FORTH, column=found.name)
         elif found is not None:  # the axis is a quantity, not time: what the frames' clock allows is no matter here
             words = ""
+        elif refused:
+            words = tr(TIME_UNAVAILABLE)
         else:
             words = tr(note or source) if note or source else ""
         named = self._series_name_line(series)
@@ -416,7 +423,8 @@ class SeriesDisplayMixin:
         if warning:
             notes.append(warning)
         if self.view_model.state.analysis is not None and self.view_model.series_settings_changed(self._series_built):
-            notes.append(tr(STALE_SETTINGS))
+            changes = self.view_model.series_settings_changes(self._series_built)
+            notes.append(trf(STALE_NAMED, changes=changes_text(changes)) if changes else tr(STALE_SETTINGS))
         key = self.series_curve_combo.currentData()
         if key is not None and key != getattr(self, "_series_key", key):
             notes.append(trf(STALE_CURVE, curve=self.series_curve_combo.currentText()))

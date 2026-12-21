@@ -361,6 +361,9 @@ ANALYZE_RUNTIME_ZH = {
     "The map shows the chosen curve of every frame as intensity against frame and q. A Batch Export fills it as it goes.":
         "热图把每一帧所选的曲线显示为强度随帧和 q 的变化。批量导出会边导出边填充它。",
     "Mask not loaded: {error}": "未载入掩膜：{error}",
+    "The mask {name} is {mask_shape}; the frame is {shape}. Clear it (Mask & corrections ▸ Clear Masks) or load the "
+    "mask of this detector.":
+        "掩膜 {name} 的大小是 {mask_shape}；这一帧是 {shape}。请清除它（掩膜与校正 ▸ 清除掩膜），或载入这台探测器的掩膜。",
     "The mask {name} is {mask_shape}; the frame is {shape}.": "掩膜 {name} 的大小是 {mask_shape}；这一帧是 {shape}。",
     "{name} is not a GIMaP masks file (it is not valid JSON).": "{name} 不是 GIMaP 掩膜文件（不是有效的 JSON）。",
     "{name} is not a GIMaP masks file (it has no masks list).": "{name} 不是 GIMaP 掩膜文件（里面没有掩膜列表）。",

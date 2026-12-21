@@ -18,7 +18,8 @@ Without operations they are generated from the Hall symbol, the Hermann–Maugui
 that cannot be read or is not in the table, a cell of another shape, no space group named), the phase gives
 positions only (``symmetry`` ``none``): every hkl of the cell, without intensities or extinctions, and
 ``warnings`` says why. The name is ``_chemical_name_common``, ``_chemical_name_mineral`` or the data block's name;
-the sum formula (``formula``) only when there is nothing else. Quoted values, semicolon text fields and comments are
+else the structural formula, then the sum formula (``formula``). A block named by a number (a database entry such as
+``data_9009114``) does not name the phase. Quoted values, semicolon text fields and comments are
 understood; everything else in the file (bonds, anisotropic displacements, refinement details) is ignored.
 """
 
@@ -242,7 +243,8 @@ def parse_cif(text: str) -> CifStructure:
             symmetry, operations, symbol, number_ = _derived(symbol, number_, _first(items, HALL_TAGS), cell, atoms,
                                                              warnings, notes)
         formula = " ".join(_first(items, FORMULA_TAGS).split())
-        name = _first(items, NAME_TAGS) or _block_name(block_name) or formula or "phase"
+        name = (_first(items, NAME_TAGS) or _block_name(block_name)
+                or _first(items, ("_chemical_formula_structural",)) or formula or "phase")
         tags = [*(f"_cell_length_{s}" for s in "abc"), *(f"_cell_angle_{s}" for s in ("alpha", "beta", "gamma"))]
         cell_errors = tuple(_cell_uncertainty(items, key) for key in tags)
         return CifStructure(" ".join(name.split()), cell, operations, symbol, atoms, tuple(warnings), symmetry,
@@ -260,7 +262,8 @@ def number_of(value: str) -> int:
 def _block_name(name: str) -> str:
     """The data block's name, unless it says nothing (``data_global``)."""
     text = str(name).strip()
-    return "" if not text or text.casefold() in GENERIC_BLOCKS else text
+    numbered = text.replace("-", "").replace("_", "").isdigit()  # (an entry of a database: “9009114” says no phase)
+    return "" if not text or numbered or text.casefold() in GENERIC_BLOCKS else text
 
 
 def _derived(symbol: str, number_: int, hall: str, cell: UnitCell, atoms, warnings: list, notes: list):

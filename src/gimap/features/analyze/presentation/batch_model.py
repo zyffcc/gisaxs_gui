@@ -19,6 +19,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Optional
 
+import numpy as np
+
 from src.gimap.app.presentation.i18n import tr
 from src.gimap.shared.numbers import format_number
 
@@ -123,9 +125,43 @@ def _share_trend(table: FitTable) -> list:
             for curve in table.trend(f"fraction {part}", f"fraction {part} err")]
 
 
-def _trend_panels(table: FitTable, kind: str) -> list:
+def _named(curves: list, setup) -> list:
+    """``curves`` of a window fit named ``PbI2 001`` instead of ``peak 1`` when Fit Peaks assigned them."""
+    if setup is None or not any(setup.labels):
+        return curves
+    return [(setup.peak_name(int(name.split()[-1])) if name.startswith("peak ") and name.split()[-1].isdigit()
+             else name, *rest) for name, *rest in curves]
+
+
+def _shift_trend(curves: list) -> list:
+    """(d − d₀)/d₀ in % of each peak from its first fitted frame (and its error, that of the frame alone: d₀ is
+    common to all, so frame-to-frame changes are not widened by it): peaks far apart in q share one axis on which
+    their shifts show. A peak that appears later starts from the frame it first appears in."""
+    shifted = []
+    for name, x, q, error, *_ in curves:
+        q = np.asarray(q, dtype=float)
+        valid = np.isfinite(q) & (q > 0)
+        finite = np.flatnonzero(valid)
+        if not finite.size:
+            continue
+        q0 = q[finite[0]]
+        safe = np.where(valid, q, np.nan)
+        change = 100.0 * (q0 / safe - 1.0)  # d/d₀ − 1 = q₀/q − 1
+        bars = None if error is None else 100.0 * q0 * np.asarray(error, dtype=float) / safe ** 2
+        shifted.append((name, x, change, bars))
+    return shifted
+
+
+SHIFT_PANEL = "d change from each peak's first frame (%)"
+"""The trend panel of the peaks' positions when there are several (``_shift_trend``)."""
+AREA_PANEL = "area (I·Å⁻¹)"
+"""Of a peak: its intensity integrated over q, in the curve's intensity unit times Å⁻¹."""
+
+
+def _trend_panels(table: FitTable, kind: str, setup=None) -> list:
     """The fitted values against frame: position, width and area of the peaks (and Xc of a window fit with a
-    halo), or the model's sizes."""
+    halo), or the model's sizes. A window fit's peaks carry the names Fit Peaks gave them (``setup.labels``);
+    several peaks show their positions as the change of d from the first frame, each from its own d₀."""
     if kind == FIT_ORIENTATION:  # the measured f in its systematic range, an isotropic ring's f, the shares of two
         # directions, and rDoC
         measured, low, high = table.trend("f measured", "f measured err"), table.trend("f sys low"), table.trend(
@@ -140,9 +176,11 @@ def _trend_panels(table: FitTable, kind: str) -> list:
         return numbers_panels(table)
     if kind in (FIT_PEAKS, FIT_WINDOW):  # with the errors of the fit as bars
         panels = [("Xc", _xc_trend(table))] if kind == FIT_WINDOW else []
-        panels += [(label, table.trend(suffix, error)) for label, suffix, error in (
-            ("q (1/A)", " q (1/A)", " q err"), ("FWHM (1/A)", " FWHM (1/A)", " FWHM err"), ("area", " area", " area err"),
-        )]
+        positions = _named(table.trend(" q (1/A)", " q err"), setup if kind == FIT_WINDOW else None)
+        panels.append((SHIFT_PANEL, _shift_trend(positions)) if len(positions) > 1 else ("q (Å⁻¹)", positions))
+        panels += [(label, _named(table.trend(suffix, error), setup if kind == FIT_WINDOW else None))
+                   for label, suffix, error in (("FWHM (Å⁻¹)", " FWHM (1/A)", " FWHM err"),
+                                                (AREA_PANEL, " area", " area err"))]
         return [panel for panel in panels if panel[1]]
     panels = [("χ²ᵣ", table.trend("chi2"))]  # the reduced χ² of Predict parameters, over the points it fitted
     for label, suffix in (("R (nm)", " R"), ("D (nm)", " D"), ("h (nm)", " h")):
@@ -178,6 +216,8 @@ class BatchModelMixin:
     peak_window_setup = None
     """The setup of Curves ▸ Fit Peaks in a Window that a batch fits in every frame (``peak_window.WindowSetup``;
     ``None``: none given yet)."""
+    peak_window_for_batch = False
+    """Use in Batch Export was chosen since the last batch: the dialog opens with Fitting ▸ Peaks in a window."""
     orientation_setup = None
     """The ring and pole model a batch fits in every frame (``batch_orientation.OrientationSetup``; set when the
     Batch Export dialog starts an orientation fit)."""
@@ -420,7 +460,8 @@ class BatchModelMixin:
         fitted = result is not None and result.ok
         run.fit_frames.append({"frame": label, "state": "ok" if fitted else "failed", "reason": reason,
                                "xc_determined": bool(fitted and math.isfinite(values["Xc"])) if "Xc" in values else None,
-                               "texture": result.texture.summary() if fitted and result.texture is not None else {}})
+                               "texture": result.texture.summary() if fitted and result.texture is not None else {},
+                               "substrate": bool(fitted and result.substrate_note)})
         run.fit_keys = run.fit_keys or [WINDOW_KEY]
         if not fitted:
             run.last_fit = reason
@@ -605,7 +646,7 @@ class BatchModelMixin:
                     "points Predict parameters fitted (it leaves out those below the network's q window), with the "
                     "curve's sigma; the number Fitting shows for the same solution")
             written.append(run.fit_table.write(writer, destination / names["fit"], comments))
-            panels = _trend_panels(run.fit_table, choices.fit)
+            panels = _trend_panels(run.fit_table, choices.fit, run.window_setup)
             if panels and self.figures is not None:
                 try:
                     written.append(self.figures.write_panels(

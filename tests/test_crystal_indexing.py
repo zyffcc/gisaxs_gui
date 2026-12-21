@@ -357,3 +357,15 @@ def test_a_flat_profile_is_refused_with_its_reason() -> None:
     chi = np.arange(-89.5, 90.0, 1.0)
     fit = fit_pole_figure(fold_profile(chi, np.full(chi.shape, 10.0), np.ones(chi.shape), 10.0))
     assert not fit.ok and "3 σ" in fit.message
+
+
+def test_a_block_named_by_a_database_number_does_not_name_the_phase() -> None:
+    """A CIF from a database is often ``data_9009114``: the list then reads a number, not a phase. Without a chemical
+    name the structural formula names it (“PbI2”), then the sum formula; a named block keeps its name."""
+    cell = ["_cell_length_a 4.557", "_cell_length_b 4.557", "_cell_length_c 6.979", "_cell_angle_gamma 120",
+            "_symmetry_space_group_name_H-M 'P -3 m 1'"]
+    numbered = parse_cif("\n".join(["data_9009114", "_chemical_formula_structural PbI2",
+                                    "_chemical_formula_sum 'I2 Pb'", *cell, ""]))
+    assert numbered.name == "PbI2"
+    assert parse_cif("\n".join(["data_1234567", "_chemical_formula_sum 'I2 Pb'", *cell, ""])).name == "I2 Pb"
+    assert parse_cif("\n".join(["data_lead_iodide", "_chemical_formula_sum 'I2 Pb'", *cell, ""])).name == "lead_iodide"

@@ -577,13 +577,20 @@ class SeriesView(SeriesFitView):
             "CSV table with a clock column (ISO times, seconds from the map's first row as time_s, or frame numbers "
             "as frame) and columns of numbers, the unit in brackets in the column name. Each frame takes the linear "
             "interpolation of the two samples around its time.")
+        self.series_step_button = QPushButton("Time Step…", section)
+        self.series_step_button.setObjectName("analyzeSeriesTimeStep")
+        self.series_step_button.setToolTip(
+            "Frames taken at a constant interval and without a clock of their own: the seconds from one frame to the "
+            "next give each frame its time, as the frame axis in seconds or minutes")
         self.series_log_clear_button = QPushButton("Clear", section)
         self.series_log_clear_button.setObjectName("analyzeSeriesLogClear")
-        self.series_log_clear_button.setToolTip("No logged quantity: the frame axis counts frames or seconds again")
+        self.series_log_clear_button.setToolTip("No logged quantity or time step: the frame axis counts frames or "
+                                                "seconds again")
         self.series_log_clear_button.hide()
         log.addWidget(QLabel("Logged quantity", section))
         log.addStretch(1)
         log.addWidget(self.series_log_button)
+        log.addWidget(self.series_step_button)
         log.addWidget(self.series_log_clear_button)
         section.add_layout(log)
         section.add_widget(self.series_log_label)  # (a line of its own: what was matched, and why not)

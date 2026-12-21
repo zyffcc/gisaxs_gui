@@ -88,6 +88,16 @@ def test_phase_model_shows_joint_fit_and_reflection_curves(tmp_path, monkeypatch
         assert "0 % means N(χ) does not need that reflection" in free
         alone = _summary(phase, dict(ring, components=ring["components"][:1]))
         assert "This ring holds" not in alone  # one reflection: nothing shared
+        # The window and where it comes from: the oriented share depends on it.
+        assert "This ring: q 1.0800–1.1200 Å⁻¹, automatic" in alone and "background under the ring" in alone
+        band = _summary(phase, dict(ring, q_window_source="the I(χ) band"))
+        assert "This ring: q 1.0800–1.1200 Å⁻¹, the I(χ) band set on I(q)" in band
+        # Two widths about one plane: a share below 3σ leaves only the split between them open.
+        split = [dict(p, share_determined=False) if i else p for i, p in enumerate(phase["populations"])]
+        said = _summary(dict(phase, populations=split), ring)
+        assert said.count("share not determined (below 3σ)") == len(split) - 1
+        assert any("not determined" in line and "split between the two widths" in line
+                   for line in crystal_lines([dict(phase, populations=split)]))
         assert "conditional on the preferred candidate" in "\n".join(crystal_lines([conditional]))
         panel.crystal_ring_combo.setCurrentIndex(1)
         assert "1.980" in panel.pole_plot.figure_state()["title"]

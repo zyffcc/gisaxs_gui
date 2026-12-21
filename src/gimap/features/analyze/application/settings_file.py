@@ -290,4 +290,41 @@ def settings_from_record(record: Any) -> AnalyzeSettings:
         raise ValueError(f"The settings file is not valid: {exc}") from exc
 
 
-__all__ = ["AnalyzeSettings", "SETTINGS_FORMAT", "settings_from_record", "settings_record"]
+CHANGE_WORDS = (
+    (("profile_name", "profile"), "geometry"), (("mode",), "technique"),
+    (("incidence_deg", "incidence_measurement", "incidence_locked"), "incidence angle αi"),
+    (("sample_roll_deg", "sample_roll_measurement"), "sample roll ψ"),
+    (("beam_center_px", "beam_center_shape_px"), "beam centre"), (("sum_frames",), "Sum N"),
+    (("yoneda_critical_deg", "yoneda_material"), "Yoneda critical angle"),
+)
+"""The words of the settings a change of which ``settings_changes`` names, in this order."""
+CORRECTION_WORDS = ((("mask_path", "mask_shapes"), "mask"), (("normalisation",), "normalisation"))
+
+
+def settings_changes(before: dict[str, Any], after: dict[str, Any]) -> list[tuple[str, str]]:
+    """What differs between two settings records (``settings_record``): ``(word, detail)``, the word ``geometry``,
+    ``mask``, ``corrections``, ``cuts``…, the detail the two profiles of a geometry from another (else "")."""
+    changed = {key for key in set(before) | set(after) if before.get(key) != after.get(key)}
+    words = []
+    for keys, word in CHANGE_WORDS:
+        if changed & set(keys):
+            names = before.get("profile_name"), after.get("profile_name")
+            words.append((word, f"{names[0]} → {names[1]}" if word == "geometry" and all(names)
+                          and names[0] != names[1] else ""))
+    old, new = before.get("corrections") or {}, after.get("corrections") or {}
+    differ = {key for key in set(old) | set(new) if old.get(key) != new.get(key)}
+    for keys, word in CORRECTION_WORDS:
+        if differ & set(keys):
+            words.append((word, ""))
+            differ -= set(keys)
+    if differ:
+        words.append(("corrections", ""))
+    if changed & {"giwaxs", "gisaxs", "pin_series_cuts"}:
+        words.append(("cuts", ""))
+    known = {key for keys, _word in CHANGE_WORDS for key in keys} | {"corrections", "giwaxs", "gisaxs",
+                                                                       "pin_series_cuts"}
+    words += [(key.replace("_", " "), "") for key in sorted(changed - known)]
+    return words
+
+
+__all__ = ["AnalyzeSettings", "SETTINGS_FORMAT", "settings_changes", "settings_from_record", "settings_record"]

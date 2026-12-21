@@ -20,6 +20,8 @@ import math
 from dataclasses import dataclass
 from typing import Any, Optional, Sequence
 
+from src.gimap.shared.hkl_labels import hkl_label
+
 from ..domain.crystal.assignment import assign
 from ..domain.peak_window import NOT_SIGNIFICANT
 from .indexing import ASSIGNMENT_RULE, PhaseOverlay, candidates
@@ -137,6 +139,21 @@ def reflection_cell(record: Optional[dict]) -> str:
     return text + (f" (+{others})" if others else "")
 
 
+def peak_labels(reflections: dict[str, Any], count: int) -> tuple[str, ...]:
+    """``PbI2 001`` (with the hkl of the same phase also within δ: ``110/002``) of each of ``count`` peaks; empty for
+    a peak not assigned, and none at all when the fit had no phases or another number of peaks."""
+    records = list(reflections.get("peaks", []) or []) if reflections else []
+    if len(records) != count:
+        return ()
+    labels = []
+    for record in records:
+        if not record or not record.get("assigned"):
+            labels.append("")
+            continue
+        labels.append(f"{record['phase']} {hkl_label(record)}")
+    return tuple(labels) if any(labels) else ()
+
+
 def _signed(value: Optional[float]) -> str:
     return "—" if value is None or not math.isfinite(value) else f"{value:+.4f}"
 
@@ -167,4 +184,5 @@ def reflection_comments(reflections: dict[str, Any]) -> list[str]:
 
 
 __all__ = ["BY_Q_ONLY", "LABEL_GAP", "MAX_LABELS", "ReflectionLine", "assign_window", "assigned_reflections",
+           "peak_labels",
            "reflection_cell", "reflection_comments", "reflection_lines", "under_peak"]

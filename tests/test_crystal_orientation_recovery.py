@@ -256,13 +256,23 @@ def test_measured_angles_and_absorption_reach_public_crystal_orientation():
     assert not mapi["determined"] and lead["axes"] == [[0, 0, 1], [0, 0, 1]]
     assert mapi["rings"][3]["reduced_chi2"] > 5.  # the 1.99 Å⁻¹ ring alone fails the residual check
     assert lead["reduced_chi2_statistical"] == pytest.approx(1.13, abs=.08)
+    # Two widths about (001): the narrow share alone is below 3σ, the (001) share as a whole well above it, so the
+    # orientation is determined and only the split between the widths is not (Physics and Methods 7.11).
+    narrow = min(lead["populations"], key=lambda p: p["fwhm_deg"])
+    assert narrow["fraction"] < 3. * narrow["fraction_err"] and narrow["share_determined"] is False
+    assert lead["determined"] and lead["reasons"] == []
+    assert lead["oriented_fraction"] == pytest.approx(.32, abs=.02)
+    assert lead["oriented_fraction"] > 3. * lead["oriented_fraction_err"]
+    assert all(ring["q_window_source"] == "automatic" for ring in lead["rings"])
     attenuated, basal = report["benchmark_film_absorption"]
     for fit in (attenuated, basal):  # the frame does not fix a film thickness: within two errors of the thick limit
         absorption = fit["film_absorption"]
         assert absorption["thickness_error_nm"] > .5 * absorption["thickness_nm"]
-    assert not attenuated["determined"] and not basal["determined"]
+    assert not attenuated["determined"]
     assert basal["axes"] == [[0, 0, 1], [0, 0, 1]] and not basal["near_random"]
-    assert basal["reasons"] == ["an oriented fraction is below three standard errors"]
+    # With the thickness free the (001) share keeps above 3σ (0.33 ± 0.08); the narrow width's share does not.
+    assert basal["determined"] and basal["reasons"] == []
+    assert [p.get("share_determined", True) for p in basal["populations"]] == [True, False]
     assert attenuated["points"] == mapi["points"]
     for fit in (mapi, attenuated):
         assert fit["axes"] == [[0, 0, 1], [0, 0, 1]] and not fit["near_random"]

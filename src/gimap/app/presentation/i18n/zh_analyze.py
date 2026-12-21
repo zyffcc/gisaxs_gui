@@ -196,7 +196,7 @@ ANALYZE_ZH = {
     'Which half of I(qy) the curve for Fitting uses (also in Send to Fitting ▾)': '拟合用的曲线取 I(qy) 的哪一半（也可在“发送到拟合 ▾”中选择）',
     "Export 1 Frame": "导出 1 帧",
     "1 frame from 1 file": "1 个文件中的 1 帧",
-    'I(q) of the regions — drag the purple band to move the ring of I(χ)': '各区域的 I(q) —— 拖动紫色带可移动 I(χ) 的环',
+    'I(q): full ring and sectors — drag the purple band to move the ring of I(χ)': 'I(q)：整环与扇区 —— 拖动紫色带可移动 I(χ) 的环',
     'I(χ): no ring or region selected': 'I(χ)：未选择环或区域',
     'Ring, bands and {n} region(s)': '环、条带和 {n} 个区域',
     'Ring and bands': '环和条带',

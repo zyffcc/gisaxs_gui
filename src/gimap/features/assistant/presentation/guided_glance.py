@@ -24,7 +24,7 @@ from src.gimap.shared import fit_names
 from src.gimap.shared.mesophase import LATTICES
 from src.gimap.shared.mesophase_text import ALSO, IN_PLANE, NEXT_STRUCTURE, NOT_SEEN, fill
 from src.gimap.shared.numbers import format_number
-from src.gimap.shared.orientation_notes import range_ends, wide_range
+from src.gimap.shared.orientation_notes import background_above, range_ends, wide_range
 
 from ..application import chosen_solution, rivals
 from ..application.giwaxs_summary import review_count
@@ -64,6 +64,8 @@ NEGLIGIBLE_SHARE = "— {family}: negligible ({percent} % of the intensity)"
 NOT_USED = "— {family}: not used (Scale 0)"
 CHECK_HINT = "Under each point: what to do next."
 NO_RING_ROW = "No ring above the background"
+BACKGROUND_ABOVE_ROW = "Background beside the ring above it"
+"""rDoC far below zero: not an absent ring, a background measured where it is higher (``background_above``)."""
 UNDECIDED = "not determined (this fit {value} nm; others of this model {values} nm)"
 UNSETTLED = "not determined (this fit {value} nm)"
 """A value the curve does not fix leads with that, not with the number a novice would read first (Gemini, round 9)."""
@@ -298,13 +300,20 @@ def _ring_row(ring: dict) -> Row:
     limits = wide_range(pole.get("systematics") or {})
     if pole.get("ring_not_determined"):
         crystallinity = pole.get("relative_crystallinity") or {}
-        parts.append(tr(NO_RING_ROW))
+        above = background_above(crystallinity)  # (a point to check, with what to do: not the answer "no ring")
+        parts.append(tr(BACKGROUND_ABOVE_ROW if above else NO_RING_ROW))
         if crystallinity.get("measured") is not None:
             parts.append("rDoC = " + format_number(crystallinity["measured"], crystallinity.get("measured_err")))
         summary, detail = ring_summary(ring)
-        return Row(trf("Ring {q} Å⁻¹", q=f"{float(ring['q']):.3f}"), " · ".join(parts), NONE,
+        return Row(trf("Ring {q} Å⁻¹", q=f"{float(ring['q']):.3f}"), " · ".join(parts), CHECK if above else NONE,
                    summary + ("\n" + detail if detail else ""))
-    if ring.get("herman") is None:  # too little of the χ range f weighs was measured
+    if ring.get("herman") is None and limits:  # too little measured for one value; the range is the answer
+        low, high = range_ends(limits)
+        coverage = ring.get("weighted_coverage")
+        parts.append(trf("f between {low} and {high}", low=low, high=high) + (trf(
+            " ({percent} % of the χ range measured)", percent=f"{100 * float(coverage):.0f}") if coverage else ""))
+        mark = PARTIAL
+    elif ring.get("herman") is None:  # too little of the χ range f weighs was measured
         coverage = ring.get("weighted_coverage")
         gaps.append(trf("f not determined: {percent} % of the χ range measured",
                         percent=f"{100 * float(coverage):.0f}") if coverage else tr("f not determined"))

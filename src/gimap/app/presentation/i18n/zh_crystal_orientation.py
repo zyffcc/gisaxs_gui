@@ -1,6 +1,13 @@
 """Analyze's phase-aware crystal orientation fit."""
 
 CRYSTAL_ORIENTATION_ZH = {
+    "share not determined (below 3σ): the {plane} orientation and its total share are determined, not the split "
+    "between the two widths": "比例未确定（低于 3σ）：{plane} 取向及其总比例已确定，两个宽度之间的分配未确定",
+    "This ring: q {low}–{high} Å⁻¹, the I(χ) band set on I(q)": "此环：q {low}–{high} Å⁻¹，即在 I(q) 上设定的 I(χ) 带",
+    "This ring: q {low}–{high} Å⁻¹, automatic (±max(0.75 FWHM, 2 bins) about the fitted peak)":
+        "此环：q {low}–{high} Å⁻¹，自动（拟合峰两侧各 max(0.75 FWHM, 2 个分箱)）",
+    "The oriented share depends on this window through the background under the ring.":
+        "取向部分的比例通过环下的背景依赖于这个窗口。",
     "Crystal orientation (from phase)": "晶体取向（依据物相）",
     "Fit Crystal Orientation": "拟合晶体取向",
     "Show ring": "显示衍射环",
@@ -13,8 +20,8 @@ CRYSTAL_ORIENTATION_ZH = {
     "Orientation not determined": "未能确定取向",
     "Mosaic FWHM {width}° · oriented {oriented}% · isotropic {isotropic}%":
         "镶嵌展宽（半高宽）{width}° · 取向晶粒 {oriented}% · 各向同性晶粒 {isotropic}%",
-    "Runner-up {axes} · ΔBIC {delta} · joint χ²red {joint} · ring χ²red {ring}":
-        "次优轴 {axes} · ΔBIC {delta} · 联合拟合约化 χ² {joint} · 此环约化 χ² {ring}",
+    "Runner-up {axes} · ΔBIC {delta}": "次优轴 {axes} · ΔBIC {delta}",
+    "This fit: joint χ²red {joint} · ring χ²red {ring}": "本次拟合：联合拟合约化 χ² {joint} · 此环约化 χ² {ring}",
     "Crystal Hermans f {crystal} · measured ring f {ring}": "晶体 Hermans 因子 f {crystal} · 此环实测 f {ring}",
     "Joint fit": "联合拟合",
     "Isotropic": "各向同性",

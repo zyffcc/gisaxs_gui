@@ -11,6 +11,7 @@ from src.gimap.app.presentation.components.curve_plot import LineStyle
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.numbers import format_number
 
+from ..application.crystal_orientation import BAND_WINDOW
 from .indexing_texts import percent_text, ring_text
 
 CRYSTAL_MODE = "crystal_orientation"
@@ -19,6 +20,11 @@ FAMILY_COLORS = ("#148776", "#9764bd", "#bb7524", "#cc4772", "#578b31", "#5b80b9
 SHARED_RING_FREE = ("This ring holds {hkls}: reflections at nearly the same q, one peak in I(q). Their shares "
                     "(the % in the legend) come from where their poles lie in χ; 0 % means N(χ) does not need that "
                     "reflection.")
+SPLIT_OPEN = ("share not determined (below 3σ): the {plane} orientation and its total share are determined, not the "
+              "split between the two widths")
+WINDOW_BAND = "This ring: q {low}–{high} Å⁻¹, the I(χ) band set on I(q)"
+WINDOW_AUTOMATIC = "This ring: q {low}–{high} Å⁻¹, automatic (±max(0.75 FWHM, 2 bins) about the fitted peak)"
+WINDOW_NOTE = "The oriented share depends on this window through the background under the ring."
 SHARED_RING_KINEMATIC = ("This ring holds {hkls}: reflections at nearly the same q, one peak in I(q). Their "
                          "shares (the % in the legend) follow from their structure factors and multiplicities.")
 
@@ -41,6 +47,14 @@ def _film_summary(optics):
     return trf("Film exit transmission |T|² from CIF composition · δ {delta} · β {beta}", **constants)
 
 
+def _window_text(ring) -> str:
+    """The q window of the ring and where it comes from: re-centring the I(χ) band changes the background under the
+    ring, and with it the oriented share (Physics and Methods 7.11)."""
+    low, high = ring["q_window"]
+    template = WINDOW_BAND if ring.get("q_window_source") == BAND_WINDOW else WINDOW_AUTOMATIC
+    return trf(template, low=f"{low:.4f}", high=f"{high:.4f}") + ". " + tr(WINDOW_NOTE)
+
+
 def _summary(phase, ring):
     status = tr("Orientation determined") if phase["determined"] else tr("Orientation not determined")
     reasons = [tr(reason) for reason in phase.get("reasons", [])]
@@ -48,6 +62,7 @@ def _summary(phase, ring):
         trf("{plane} ∥ substrate · mosaic FWHM {width}° · {fraction}% of phase",
             plane=_axes([p["axis"]]), width=format_number(p["fwhm_deg"], p["fwhm_err_deg"]),
             fraction=percent_text(p["fraction"], p["fraction_err"]))
+        + ("" if p.get("share_determined", True) else " · " + trf(SPLIT_OPEN, plane=_axes([p["axis"]])))
         for p in phase["populations"]
     ]
     weights = tr("Free reflection weights") if phase.get("family_weights") == "free" else tr("Kinematic reflection weights")
@@ -56,11 +71,14 @@ def _summary(phase, ring):
                       if near_random else "Total oriented {oriented}% · isotropic {isotropic}%")
     stats = dict(delta=format_number(phase.get("delta_bic")), joint=format_number(phase["reduced_chi2"]),
                  ring=format_number(ring["reduced_chi2"]))
+    # (the χ² are this fit's, not the runner-up's: a line of their own)
     if near_random:
-        comparison = trf("Profile-model ΔBIC {delta} · joint χ²red {joint} · ring χ²red {ring}", **stats)
+        comparison = trf("Profile-model ΔBIC {delta}", delta=stats["delta"])
     else:
-        comparison = trf("Runner-up {axes} · ΔBIC {delta} · joint χ²red {joint} · ring χ²red {ring}",
-                         axes=_axes(phase.get("runner_up_axes")), **stats)
+        comparison = trf("Runner-up {axes} · ΔBIC {delta}", axes=_axes(phase.get("runner_up_axes")),
+                         delta=stats["delta"])
+    comparison += "\n" + trf("This fit: joint χ²red {joint} · ring χ²red {ring}", joint=stats["joint"],
+                              ring=stats["ring"])
     lines = [
         " · ".join((f"{phase['phase']} · {status}", *reasons)),
         *([] if phase["determined"] else [tr("Parameters are conditional on the preferred candidate.")]),
@@ -70,6 +88,7 @@ def _summary(phase, ring):
             oriented=percent_text(phase["oriented_fraction"], phase["oriented_fraction_err"]),
             isotropic=percent_text(phase["fraction_iso"], phase["fraction_iso_err"])),
         comparison,
+        _window_text(ring),
         trf("Crystal Hermans f {crystal} · measured ring f {ring}",
             crystal=format_number(phase["herman_crystal"]),
             ring=format_number(ring["herman_measured"], ring.get("herman_measured_err")))
@@ -186,6 +205,18 @@ class CrystalOrientationMixin:
         self.pole_plot.set_title("")
         self.pole_plot.set_curves([])
         self.result_label.clear()
+
+    def forget_frame_results(self) -> None:
+        """No frame (Clear, frames replaced): the pole figure and crystal orientations of the frame before go, so
+        another sample's figure is never shown as this one's."""
+        self._cancel_crystal()
+        self._crystal_key = None
+        self._crystal_result = []
+        self.crystal_ring_combo.clear()
+        self.model.last_pole = None
+        self._displayed_pole = None
+        self._clear_crystal_plot()
+        self.forget_cells()  # (nor the Unit Cell of the frame before)
 
     def _fit_crystal_orientation(self):
         from ..application.crystal_orientation import frame_crystal_orientation

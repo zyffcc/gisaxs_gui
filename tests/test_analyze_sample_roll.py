@@ -326,3 +326,28 @@ def test_keep_entered_angle_leaves_the_results_current_while_the_angle_used_stay
     assert inputs(locked, SimpleNamespace(incidence_deg=0.45)) != inputs(request, geometry)  # another αi used
     remeasured = replace(request, incidence_measurement=dict(measured, deg=0.48))
     assert inputs(remeasured, geometry) != inputs(request, geometry)  # the measurement itself changed
+
+
+def test_a_pole_figure_of_one_ring_leaves_the_automatic_results_current():
+    """Pole Figure of This Ring sets the q window of I(χ); the automatic analysis cuts each ring itself, so its
+    results do not expire (they did: "Previous results expired · Run again" after opening a pole figure)."""
+    from dataclasses import replace
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from src.gimap.features.analyze.application.models import AnalysisRequest
+    from src.gimap.features.analyze.presentation.automation_sample_roll import SampleRollAutomationMixin
+
+    request = AnalysisRequest(Path("film.tif"), mode="giwaxs")
+    geometry = SimpleNamespace(incidence_deg=0.5)
+
+    def inputs(request):
+        analysis = SimpleNamespace(request=request, geometry=geometry, resolution=None)
+        automation = SampleRollAutomationMixin()
+        automation._page = SimpleNamespace(view_model=SimpleNamespace(state=SimpleNamespace(analysis=analysis)))
+        return automation.analysis_inputs()
+
+    windowed = replace(request, giwaxs=replace(request.giwaxs, chi_q_window=(0.98, 1.02)))
+    assert inputs(windowed) == inputs(request)
+    assert inputs(replace(request, giwaxs=replace(request.giwaxs, chi_q_window=(0.98, 1.02), bins=777))) != \
+        inputs(request)

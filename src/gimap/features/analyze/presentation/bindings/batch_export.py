@@ -170,6 +170,8 @@ class BatchExportMixin(SettingsImportMixin):
             choices, destination, subfolder = resume
         elif fit is not None:
             choices = replace(choices, fit=fit)
+        elif model.peak_window_for_batch and model.peak_window_setup is not None and not for_fitting:
+            choices = replace(choices, fit=FIT_WINDOW)  # (Use in Batch Export promised it)
         subfolder = subfolder or for_fitting  # a send: always its own folder ``<name>_fitting``, beside any export
         frames_text, sum_size, source_notes = self._batch_frames(requests)
         if frames is not None:  # a part of the list: said with the frame numbers of the list
@@ -241,6 +243,7 @@ class BatchExportMixin(SettingsImportMixin):
                 set_pin(bool(pinned))  # the box was tried and the dialog cancelled: as it was
             return
         chosen, series = dialog.choices(), dialog.series()
+        model.peak_window_for_batch = False  # (a batch with the fitting chosen: from now on the remembered choice)
         if for_fitting:  # its one choice; what the last Batch Export wrote, and where, stays as it was
             model.remember_halves(chosen.fit_halves)
         else:

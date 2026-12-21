@@ -165,7 +165,13 @@ class IndexingView:
         self.add_cell_button = QPushButton("Add Cell", tab)
         self.add_cell_button.setToolTip("A phase from a unit cell typed in, with its lattice centring")
         self.remove_button = QPushButton("Remove", tab)
-        for button in (self.add_cif_button, self.add_library_button, self.add_cell_button, self.remove_button):
+        self.rank_phases_button = QPushButton("Rank Phases…", tab)
+        self.rank_phases_button.setObjectName("analyzeRankPhasesOpen")
+        self.rank_phases_button.setToolTip(
+            "Which phase explains the peaks of this frame? Ranks the CIFs of a folder and the common phases against "
+            "the peaks of I(q)")
+        for button in (self.add_cif_button, self.add_library_button, self.add_cell_button, self.remove_button,
+                       self.rank_phases_button):
             buttons.addWidget(button)
         buttons.addStretch(1)
         layout.addLayout(buttons)

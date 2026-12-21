@@ -95,13 +95,10 @@ def test_angle_draft_survives_focus_loss_and_never_runs_the_old_value(locale, tm
         assert guided._angle_pending == "invalid"
         QTest.keyClick(spin, Qt.Key_Escape)
         assert not guided._angle_pending and spin.value() == .075 and spin.hasAcceptableInput()
-        for text in ("", "-", "0,", "1.", "0.0045", "1.5e-2", "1,23.4", "11", "1,,2"):
+        for text in ("-", "0,", "1.", "0.0045", "1.5e-2", "1,23.4", "11", "1,,2"):
             spin.setFocus()
             spin.selectAll()
-            if text:
-                QTest.keyClicks(spin, text)
-            else:
-                QTest.keyClick(spin, Qt.Key_Backspace)
+            QTest.keyClicks(spin, text)
             assert not spin.hasAcceptableInput(), spin.text()
             old_ticket = page._analysis_ticket
             QTest.keyClick(spin, Qt.Key_F5)
@@ -115,6 +112,13 @@ def test_angle_draft_survives_focus_loss_and_never_runs_the_old_value(locale, tm
             assert page.export_curves(tmp_path / "output") is None
             assert not (tmp_path / "output").exists()
             assert page.view_model.state.incidence_deg == .075
+        spin.setFocus()
+        spin.selectAll()
+        QTest.keyClick(spin, Qt.Key_Backspace)
+        assert spin.hasAcceptableInput(), spin.text()  # a deleted value: no angle given, as Back to Profile αi
+        QTest.keyClick(spin, Qt.Key_Return)
+        _done(page)
+        assert page.view_model.state.incidence_deg is None and not guided._angle_pending
         page.reset_incidence()
         _done(page)
         assert not guided._angle_pending and spin.hasAcceptableInput()

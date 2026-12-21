@@ -14,7 +14,7 @@ import pytest
 from src.gimap.features.analyze.application.fit_trend import change_key, fit_values, thermal_expansion
 from src.gimap.features.analyze.domain.trend_fit import (
     AT_BOUND, AVRAMI, CHI2, DELAY, EXPONENTIAL, FEW, FEW_X, JUMP, LINE, NO_PLATEAU, NONPOSITIVE, ORIGIN, POWER_LAW,
-    SHORT_RANGE, TAU_LONG, UNWEIGHTED, avrami_rate, fit_trend, model_values, transformed_fraction,
+    SHORT_RANGE, TAU_LONG, TIGHT, UNWEIGHTED, avrami_rate, fit_trend, model_values, transformed_fraction,
 )
 
 RNG = np.random.default_rng(11)
@@ -79,6 +79,10 @@ def test_the_notes_beside_the_numbers_say_what_may_mislead():
     x = np.linspace(0, 100, 30)
     noisy = 1.0 + 0.01 * x + RNG.normal(0, 0.1, x.size)
     assert CHI2 in fit_trend(LINE, x, noisy, np.full(x.size, 0.01)).notes  # errors 10 times too small
+    tight = fit_trend(LINE, x, noisy, np.full(x.size, 1.0))  # errors 10 times too large: χ²ᵥ ≈ 0.01
+    assert TIGHT in tight.notes and CHI2 not in tight.notes and tight.chi2r < 0.05
+    assert tight.error("b") > 3 * fit_trend(LINE, x, noisy).error("b")  # the points' errors, not the scatter
+    assert TIGHT not in fit_trend(LINE, x, noisy, np.full(x.size, 0.1)).notes
     unweighted = fit_trend(LINE, x, noisy)
     assert UNWEIGHTED in unweighted.notes and math.isnan(unweighted.chi2r) and unweighted.error("b") > 0
     t = np.linspace(0, 600, 80)

@@ -118,6 +118,7 @@ class CurvePlot(QWidget):
         self.x_window = self._window.item
         self._items = []
         self._extras: list = []
+        self._error_bars: list = []  # (x, y, error, colour) of add_error_bars, for a figure of the plot
         """Items a caller added to the curves shown (``add_extra``)."""
         self.figure_marks: Optional[Callable[[], tuple[Sequence, Sequence]]] = None
         """Vertical lines a caller drew over the curves, saved with the figure as on screen: ``(marks, names)``,
@@ -248,12 +249,25 @@ class CurvePlot(QWidget):
         self._extras.append(item)
         return item
 
+    def add_error_bars(self, x, y, errors, color: Optional[str] = None, beam: float = 0.0):
+        """±``errors`` bars at ``(x, y)`` over the curves shown (``color``: the first curve's), drawn here and in a
+        figure of the plot; they go with the curves at the next ``set_curves`` or ``clear_curves``."""
+        import pyqtgraph as pg
+
+        x, y, errors = (np.asarray(values, dtype=float) for values in (x, y, errors))
+        color = color or (self.curve_colors() or ["#377ac2"])[0]
+        bars = pg.ErrorBarItem(x=x, y=y, top=errors, bottom=errors, beam=beam, pen=pg.mkPen(color, width=1.2))
+        self.plot.addItem(bars)
+        self._error_bars.append((x, y, errors, color))
+        return self.add_extra(bars)
+
     def clear_curves(self) -> None:
         """No curves, and nothing a caller added to them."""
         self.bin_readout = None
         for item in self._extras:
             self.plot.removeItem(item)
         self._extras.clear()
+        self._error_bars.clear()
         self._clear_items()
 
     def _clear_items(self) -> None:
@@ -529,6 +543,9 @@ class CurvePlot(QWidget):
             "log_x": self.log_x_check.isChecked(),
             "title": self.title_label.text(),
             "marks": list(marks), "mark_names": list(names),
+            "show_points": [bool(self._markers[origin]) if origin < len(self._markers) else False
+                            for origin in self._origin],
+            "error_bars": list(self._error_bars),
         }
 
     def dispose(self) -> None:
@@ -539,6 +556,7 @@ class CurvePlot(QWidget):
             pass
         self._items.clear()
         self._extras.clear()
+        self._error_bars.clear()
         self.bin_readout = None
         self._curves = []
         self._colors = []

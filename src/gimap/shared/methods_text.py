@@ -61,6 +61,8 @@ DETECTOR_PLAIN = "an area detector"
 """Without the frame's size or its pixel size in the record."""
 INCIDENCE_UNKNOWN = ("The incidence angle was not known: 0° was assumed, so q_z, the exit angles and the Yoneda band "
                      "are not to be used.")
+INCIDENCE_ZERO = ("The incidence angle was recorded as 0°, so q_z, the exit angles and the Yoneda band are not to be "
+                  "used.")
 TILT = "The detector tilt of {tilt}° was included in the conversion to q."
 ROLL = "A sample roll of {roll}° about the beam was included in the conversion to q."
 SUMMED_EXPOSURE = "{frames} frames were summed (total exposure {seconds} s)."
@@ -177,12 +179,12 @@ def _recorded(record: Mapping[str, Any]) -> list:
               "energy": f"{HC_KEV_A / wavelength:.2f}", "distance": f"{distance * 1e3:.1f}"}
     preview = (record.get("geometry_resolution") or {}).get("incidence_preview")
     incidence = _number(geometry.get("incidence_deg"))
-    if kind in ("giwaxs", "gisaxs") and not preview and incidence is not None:
+    if kind in ("giwaxs", "gisaxs") and not preview and incidence is not None and incidence > 0:  # 0°: not known
         sentences = [Phrase(RECORDED_GRAZING, {**values, "incidence": _g(incidence)})]
     else:
         sentences = [Phrase(RECORDED, values)]
         if kind in ("giwaxs", "gisaxs"):
-            sentences.append(Phrase(INCIDENCE_UNKNOWN))
+            sentences.append(Phrase(INCIDENCE_ZERO if not preview and incidence == 0 else INCIDENCE_UNKNOWN))
     rot = [_number(geometry.get(f"rot{i}_rad")) or 0.0 for i in (1, 2)]
     tilt = math.degrees(math.acos(max(-1.0, min(1.0, math.cos(rot[0]) * math.cos(rot[1])))))
     if tilt >= TILT_SAID_DEG:

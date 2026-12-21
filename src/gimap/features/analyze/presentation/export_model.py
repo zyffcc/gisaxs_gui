@@ -229,6 +229,14 @@ class ExportModelMixin:
         self.remember_export_folder(Path(path).parent)
         return written
 
+    def write_phase_ranking(self, path: Path, record: dict) -> Path:
+        """Rank Phases as a table, with its record (peaks, what was ranked) beside it."""
+        from ..application.phase_ranking import write_phase_ranking
+
+        written = write_phase_ranking(self._export.writer, Path(path), record)
+        self.remember_export_folder(Path(path).parent)
+        return written
+
     def save_map_and_trace_figure(self, path: Path, image, **parts) -> Path:
         """The Series map with the run along x and its trace under it (one figure, one x)."""
         if self.figures is None:

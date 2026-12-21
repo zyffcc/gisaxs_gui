@@ -25,8 +25,6 @@ ROUND2_ANALYZE_ZH = {
     "Hidden cuts and regions: {names}": "已隐藏切线和区域：{names}",
     "Hidden image or plot marks: {names}": "已隐藏的图像或曲线标记：{names}",
     "Replace keeps these settings:": "替换时保留以下设置：",
-    "Reset uses the frame’s incidence, hides the previous phases and shows all cuts and marks.":
-        "重置将使用新帧的入射角，隐藏先前的物相，并显示所有切线和标记。",
     "{solutions} below. Refine reports fit quality and uncertainties where estimable.":
         "下方列出{solutions}。精修后可查看拟合质量及能估计的不确定度。",
     "Result summary": "结果摘要",

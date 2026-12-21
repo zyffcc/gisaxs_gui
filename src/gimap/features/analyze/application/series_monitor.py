@@ -119,6 +119,8 @@ _TIME_LIKE = re.compile(r"(?:^|[^a-z])(?:time|elapsed|epoch|sec|seconds)(?:$|[^a
 _INDEX_LIKE = re.compile(r"^(?:pt_?no|point(?:_?n[bo]|s)?|index|idx|nr|no|step|frame(?:_?n(?:o|um|umber))?|scan_?point)$",
                          re.IGNORECASE)
 """Log columns named like the number of a point: ``Pt_No``, ``point``, ``index``."""
+_EXPOSURE_LIKE = re.compile(r"expo|exp_?time|count_?time|acq|integ|dwell", re.IGNORECASE)
+"""Log columns named like an exposure: never a clock, also when stepped up during the run (``[1, 1, 2, 2]``)."""
 
 
 def _counts_points(name, values) -> bool:
@@ -160,10 +162,22 @@ def axis_column(log) -> Optional[str]:
     return None
 
 
+def _clock_or_index(name, values) -> bool:
+    """A clock (named like one and rising: ``time_s``, ``elapsed``) or a point counter (``pt_no``, ``frame``): never
+    something a frame's intensity is divided by. An exposure time, named like a clock but not rising, can be."""
+    finite = np.asarray(values, dtype=float)
+    finite = finite[np.isfinite(finite)]
+    rising = finite.size > 1 and _changes(finite) and bool(np.all(np.diff(finite) >= 0))
+    clock = bool(_TIME_LIKE.search(str(name))) and not _EXPOSURE_LIKE.search(str(name)) and rising
+    return bool(_INDEX_LIKE.search(str(name).strip())) or clock
+
+
 def monitor_columns(log) -> list[str]:
-    """The columns of ``log`` that can be monitors (some value above zero), those named like one first."""
+    """The columns of ``log`` that can be monitors (some value above zero, not a clock or a point counter), those
+    named like one first."""
     names = [name for name in log.names()
-             if np.any(np.asarray(log.quantities[name], dtype=float) > 0)]
+             if np.any(np.asarray(log.quantities[name], dtype=float) > 0)
+             and not _clock_or_index(name, log.quantities[name])]
     return sorted(names, key=lambda name: not _MONITOR_LIKE.search(str(name)))
 
 

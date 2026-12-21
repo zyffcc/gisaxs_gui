@@ -133,6 +133,84 @@ INDEXING_ZH = {
     "The CIF of the phase {name} ({file}) changed since the project was saved: its cell is read again":
         "物相 {name} 的 CIF（{file}）在保存项目后有改动：已重新读取其晶胞",
     "The phase {name} of the project could not be read: {reason}": "无法读取项目中的物相 {name}：{reason}",
+    # -- Rank Phases… ------------------------------------------------------------------------------------------------
+    "Rank Phases…": "相排序…",
+    "Which phase explains the peaks of this frame? Ranks the CIFs of a folder and the common phases against the "
+    "peaks of I(q)":
+        "哪个物相能解释这一帧的峰？把一个文件夹中的 CIF 和常见物相与 I(q) 的峰比对并排序",
+    "Rank Phases": "相排序",
+    "Ranks phases by how well their powder rings explain the peaks of this frame's I(q): the share of the peak area "
+    "at a ring of the phase, times the share of the phase's strong rings seen. A pointer to the phases to check (Unit "
+    "Cell, pole figures), not an identification: texture, strain or a wrong geometry change which rings are seen and "
+    "where.":
+        "按各物相的粉末衍射环对这一帧 I(q) 中峰的解释程度排序：落在该相某个环上的峰面积所占份额，乘以该相强环中被看到的份额。"
+        "这只提示该检查哪些物相（晶胞、极图），不是物相鉴定：织构、应变或几何错误都会改变看到哪些环以及环的位置。",
+    "A folder of CIF files (its subfolders too)": "存放 CIF 文件的文件夹（包括子文件夹）",
+    "Choose Folder…": "选择文件夹…",
+    "Every .cif in the folder and its subfolders is read and ranked": "读入文件夹及其子文件夹中的每个 .cif 并排序",
+    "Include the common phases": "包括常见物相",
+    "The twelve phases of Add Common Phase: substrates, electrodes and perovskites":
+        "添加常见物相中的十二个物相：衬底、电极和钙钛矿",
+    "Only the peaks the listed phases leave unexplained": "只用已列出物相解释不了的峰",
+    "Rank against the peaks that no reflection of the phases already shown explains: which phase is missing":
+        "只与已显示物相的任何反射都解释不了的峰比对：找出缺了哪个物相",
+    "Explains": "解释",
+    "Its strong rings": "其强环",
+    "By chance": "偶然吻合",
+    "Explains: the measured peaks within the assignment tolerance of a ring of the phase, and their share of the peak "
+    "area. Its strong rings: the share of the phase's powder intensity in the measured q range that lies at a measured "
+    "peak, then strong rings with no peak. By chance: the peaks rings as dense as the phase's explain at random, and "
+    "the probability of explaining as many. Δd/d: the median spacing difference of the explained peaks (strain, or a "
+    "distance error).":
+        "解释：落在该相某个环的指认容差内的实测峰，以及它们占峰面积的份额。其强环：该相在实测 q 范围内的粉末强度中落在实测峰上的"
+        "份额，以及没有对应峰的强环。偶然吻合：与该相同样密的随机环能解释的峰数，以及随机解释同样多峰的概率。Δd/d：被解释峰的"
+        "面间距差的中位数（应变或距离误差）。",
+    "Add Selected": "添加所选",
+    "Add the selected phases to the list of phases, as Add from CIF does": "像从 CIF 添加一样，把所选物相加入物相列表",
+    "Open a GIWAXS frame first: the phases are ranked against the peaks of its I(q).":
+        "请先打开一帧 GIWAXS：物相是与它的 I(q) 中的峰比对排序的。",
+    "Choose a folder of CIF files, or include the common phases.": "请选择存放 CIF 文件的文件夹，或包括常见物相。",
+    "Ranking: {done} of {total} phases read …": "正在排序：已读入 {total} 个物相中的 {done} 个 …",
+    "Stopped.": "已停止。",
+    "{n} phases ranked against {k} peaks of I(q), {low}–{high} Å⁻¹.": "已将 {n} 个物相与 I(q) 中的 {k} 个峰（{low}–{high} Å⁻¹）比对排序。",
+    "{n} phases ranked against the {k} of {found} peaks of I(q) ({low}–{high} Å⁻¹) that {phases} leave unexplained.":
+        "已将 {n} 个物相与 I(q)（{low}–{high} Å⁻¹）的 {found} 个峰中 {phases} 解释不了的 {k} 个峰比对排序。",
+    "{n} of {total} ({share} of the area)": "{total} 个中的 {n} 个（占面积的 {share}）",
+    "{share} seen": "看到 {share}",
+    "; not seen: {rings}": "；未看到：{rings}",
+    "no ring in the q range": "q 范围内没有环",
+    "could be chance: rings at random explain as many peaks with probability {p}":
+        "可能是偶然吻合：随机的环以 {p} 的概率解释同样多的峰",
+    "given {first}: explains {n} of the {left} peaks it leaves (p = {p})":
+        "在 {first} 之外：解释它剩下的 {left} 个峰中的 {n} 个（p = {p}）",
+    "given {first}: explains none of the {left} peaks it leaves": "在 {first} 之外：它剩下的 {left} 个峰一个也解释不了",
+    "alone it could be chance (p = {p}), but it explains {n} of the {left} peaks {first} leaves (p = {after}): "
+    "add {first} and rank again to check":
+        "单独看可能是偶然吻合（p = {p}），但它解释了 {first} 剩下的 {left} 个峰中的 {n} 个（p = {after}）：添加 {first} 后再排序以确认",
+    "Looking for CIF files in the folder …": "正在文件夹中查找 CIF 文件 …",
+    "{share} of its rings seen (no intensities)": "看到其环中的 {share}（没有强度）",
+    " (+{n} more)": "（另有 {n} 个）",
+    "≈ {n} (p = {p})": "≈ {n}（p = {p}）",
+    "≈ {n} (p < 0.001)": "≈ {n}（p < 0.001）",
+    "Already in the phases: {names}.": "已在物相中：{names}。",
+    "Added {names} to the phases. Already in the phases: {already}.": "已将 {names} 加入物相。已在物相中：{already}。",
+    "Saved {name} and its record.": "已保存 {name} 及其记录。",
+    "Save Phase Ranking": "保存相排序",
+    "Save the ranking as a table, with a record of the peaks and of what was ranked beside it":
+        "把排序保存为表格，旁边附上峰和排序对象的记录",
+    "Only the first {kept} of {total} CIF files (by path) were read: choose a smaller folder to rank the rest.":
+        "只读入了 {total} 个 CIF 文件中（按路径）的前 {kept} 个：请选择更小的文件夹来排序其余的文件。",
+    "not ranked: the cell has no finite volume": "未排序：晶胞体积不是有限值",
+    "common phase": "常见物相",
+    "Added {names} to the phases.": "已将 {names} 加入物相。",
+    "Folder of CIF Files": "存放 CIF 文件的文件夹",
+    "No folder {folder}.": "没有文件夹 {folder}。",
+    "No peak was found in I(q) of this frame: there is nothing to rank the phases against.":
+        "这一帧的 I(q) 中没有找到峰：没有可用来给物相排序的峰。",
+    "The listed phases explain every peak found in I(q).": "已列出的物相解释了 I(q) 中找到的每个峰。",
+    "not read: {error}": "未读入：{error}",
+    "not ranked: about {n} reflections up to {q} Å⁻¹ (a very large cell)": "未排序：到 {q} Å⁻¹ 约有 {n} 个反射（晶胞很大）",
+    "positions only (no space group): every hkl counts, without intensities": "只有位置（没有空间群）：每个 hkl 都计入，没有强度",
 }
 
 __all__ = ["INDEXING_ZH"]
