@@ -1038,6 +1038,29 @@ the end of this version before you update.
 - **Parameter trend: names and files.** A peak that moves by more than a tenth is named by the span of its centres,
   d is labelled in Å, the figure gives the parameter once (on its axis), and **Save** names the figure and the table
   after the batch, in its folder.
+- **A Yoneda band above any critical angle is a point to check.** When the brightest row beside the specular rod
+  lies above the critical angle of any material (0.44° per Å of wavelength), most often because the beam centre's y
+  was counted from the bottom edge of the image, the numbers without a model say *not a Yoneda band* and give no αc,
+  and Run Automatic Analysis lists the beam centre to check. **Enter Geometry…** says that y counts from the top edge.
+- **A predicted value at a bound of its range is marked in Fitting.** After Predict parameters, the parameter table
+  marks such a value with ⚠ beside its ±, and a D whose disorder σnn/D stopped at its upper bound reads *not
+  determined*, with the fitted value in brackets.
+- **Results of Run Automatic Analysis (GISAXS).** A population is said with its share of the intensity instead of
+  its weight; a radius from a fit whose sampling did not converge is a point to check, not ✓; after **Run Again with
+  These Answers**, the χ²ᵣ row also gives the χ²ᵣ of the run before on the same frame; the disorder of a distance is
+  σnn/D in the window as in the report; the fit plot has a short title and labels that do not overlap.
+- **αi typed and confirmed on the frame is said as set.** When the αi in use was entered and the frame's measurement
+  agrees with it, the Yoneda row's tooltip and the tables say *set; the frame's measurement agrees* and give both
+  values, and the undo step is named *αi measurement*.
+- **Methods: a distance or beam centre entered by hand is said so.** The Methods paragraph says that it was *entered
+  by hand, not refined on a calibration standard in GIMaP*; a .poni read into **Enter Geometry…** is named as the
+  source of the saved profile.
+- **Fitting exports.** **Save Curve and Parameters** writes `#` lines (source, model, χ²ᵣ, columns, software) above
+  the table; the methods file holds the paragraph in English and then in Chinese; the methods window has **Save
+  As…**.
+- **Words.** The fit levels are 第一级 … 第四级 in Chinese; the note on more than 400 fitted points and the flag of an
+  unconverged sampling no longer lead with BIC; save dialogs of Run Automatic Analysis start in the export folder
+  from the first save on.
 - **Timeline: the χ² keeps its level in a run whose intensity grows.** In a run of 100 frames or more, the noise
   of each column is taken in blocks of consecutive frames, so the χ² of frames that differ by noise alone no
   longer starts below 1 and ends above it.

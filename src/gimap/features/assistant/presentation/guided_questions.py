@@ -52,9 +52,9 @@ SHAPE_KEPT = ("The cut was fitted with one population of this shape. Choose anot
               "the fit choose the composition.")
 SHAPE_OFFER = ("The maxima of the cut were taken for Bragg reflections of an ordered structure, so no particle model "
                "was fitted. If they come from particles after all, choose the shape and run again.")
-SUBSTRATE_OFFER = ("The fit did not know the substrate: it used the Born term at the cut's q_z (third level). Choose "
-                   "the substrate and run again: the four-term DWBA then also describes the reflections at the "
-                   "surface (fourth level).")
+SUBSTRATE_OFFER = ("The fit did not know the substrate, so it left the strength of the reflection at the surface free "
+                   "(third level). Choose the substrate and run again: the four-term DWBA then computes the "
+                   "reflections at the surface from it (fourth level).")
 SUBSTRATE_KEPT = ("The cut was fitted on this substrate (four-term DWBA). Choose another and run again, or Choose… to "
                   "fit without a substrate.")
 CALIBRATION_TITLE = "Calibration File"

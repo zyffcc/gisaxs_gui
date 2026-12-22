@@ -133,7 +133,7 @@ def fit_figure(fit: dict, index: Optional[int] = None, *, width_cm: float = COLU
     below.set_xlabel("|qy| (Å⁻¹)")
     axes.set_ylabel(intensity_label(data))
     axes.tick_params(labelbottom=False)
-    title = textwrap.fill(str(fit.get("curve") or "horizontal cut"), TITLE_WIDTH)
+    title = textwrap.fill(title_of(fit.get("curve")), TITLE_WIDTH)
     axes.set_title(f"{title}\n{fit_state(fit, index)}", fontsize=7, parse_math=False)
     from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 
@@ -145,7 +145,14 @@ def fit_figure(fit: dict, index: Optional[int] = None, *, width_cm: float = COLU
     style_publication_axes(axes)
     style_publication_axes(below)
     axes.tick_params(which="both", labelbottom=False)
+    figure.align_ylabels([axes, below])
     return figure
+
+
+def title_of(note) -> str:
+    """The cut in the title: the first part of its note (*mean of both halves up to |qy| = …*); the whole note, which
+    says how the halves were joined point by point, is in the record and the report."""
+    return str(note or "horizontal cut").split("; ", 1)[0]
 
 
 def intensity_label(data: dict) -> str:
@@ -168,5 +175,5 @@ def _column(data: dict, key: str, size: int) -> np.ndarray:
     return values if values.size == size else np.full(size, math.nan)
 
 
-__all__ = ["POOR", "STATES", "fit_figure", "fit_label", "fit_state", "fitted_points", "intensity_label",
+__all__ = ["POOR", "STATES", "fit_figure", "fit_label", "fit_state", "fitted_points", "intensity_label", "title_of",
            "write_fit_figure"]

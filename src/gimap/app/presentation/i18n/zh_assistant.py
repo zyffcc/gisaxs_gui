@@ -280,7 +280,6 @@ ASSISTANT_ZH = {
     "The analysis needs your answers in the Results step before it can give results.": "分析需要你先在结果步骤中回答问题，才能给出结果。",
     "Model choice": "模型选择",
     "Measurement": "测量类型",
-    "Calibration standard": "标样",
     "Pixel size": "像素尺寸",
     "Incidence angle αi": "入射角 αi",
     "Yoneda band": "Yoneda 带",
@@ -493,6 +492,10 @@ ASSISTANT_ZH = {
     " · αc is the field's starting value": " · αc 是输入框的初始值",
     "(on the Yoneda band's row: the band's crest unless αi equals its αc)": "（位于 Yoneda 带所在行：除非 αi 等于其 αc，否则是该带的峰顶）",
     "2π/q* ≤ {d} nm (peak beyond the end of the cut)": "2π/q* ≤ {d} nm（峰在切线末端之外）",
+    ("At the brightest row beside the specular rod (αf = {alpha}°), rows {rows}: above the "
+     "critical angle of any material, so no Yoneda band. Check the beam centre and αi."):
+        "在镜面反射杆旁最亮的一行（αf = {alpha}°），第 {rows} 行：高于任何材料的临界角，所以不是 Yoneda 带。"
+        "请检查光束中心和 αi。",
 }
 
 __all__ = ["ASSISTANT_ZH"]

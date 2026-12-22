@@ -38,7 +38,7 @@ from ..application.peak_status import no_detection, search_problem
 from ..application.report_numbers import gisaxs_chi2
 from .guided_inputs import angle_note, incidence_line, transmission_geometry
 from .guided_populations import (MAY_BE_BIASED, SPAN, UNDETERMINED_FLAGS, WITHIN, left_aside, population_facts,
-                                 span_text, tentative_text)
+                                 share_percent, span_text, tentative_text)
 from .guided_text import attention_title, label, ring_summary
 from .guided_words import why_words, words
 
@@ -116,6 +116,14 @@ SHAPE_OPEN_TIP = ("At this size (q_z·R above 2) the cut of upright cylinders an
                   "alike: the cut does not tell the shape. Refine both shapes in Fitting and compare.")
 """The model of a solution with an upright cylinder flagged ``cyl_sphere``; its R row says ``SPHERES_TOO``."""
 SPHERES_TOO = "may stand for spheres of a similar radius"
+UNCONVERGED = {"bic": "the sampling of the fit did not converge", "low_ess": "few effective samples: rough interval"}
+"""A radius of a solution whose posterior sampling did not converge (``bic``) or drew few effective samples
+(``low_ess``): a point to check, not ✓, with the reason."""
+BEFORE = "the run before on this frame: {chi} ({inputs})"
+ON_SUBSTRATE, NO_SUBSTRATE, SHAPE_GIVEN = "on {substrate}", "no substrate", "{shape} given"
+GIVEN_SHAPES = {"sphere": "spheres", "vertical_cylinder": "upright cylinders"}
+"""The χ²ᵣ of the run before on the same frame (``guided_frames.remember_fit_before``), said after this one's: a run
+again with a substrate or a shape is compared by the two χ²ᵣ, as the fit's notes ask."""
 WITHIN_TIP = ("At this q_z·R the 68 % interval of the radius is narrower than its error. On simulated cuts on Si fitted "
               "with the right shape, 9 of 10 such radii lay within this percentage of the truth.")
 SPAN_TIP = ("At this q_z·R, on simulated cuts on Si fitted with the right shape, 9 of 10 radii lay within about {percent} % "
@@ -132,8 +140,7 @@ class Row:
 
 
 def _percent(share: float) -> str:
-    value = 100.0 * share
-    return f"{value:.1f}" if value < 10 else f"{value:.0f}"
+    return share_percent(share)
 
 
 def _joined(items) -> str:
@@ -190,6 +197,8 @@ def _radius(fact: dict, count: int, spread: dict | None = None) -> Row:
               else trf(SPAN, span=fact["interval"]) if fact.get("interval") else "")
     if fact["shape_open"]:
         reasons.append(tr(SPHERES_TOO))
+    if fact.get("unconverged") in UNCONVERGED and not open_:
+        reasons.append(tr(UNCONVERGED[fact["unconverged"]]))
     reasons += fact["others"]
     if not within and not spread and not open_:  # a number without its uncertainty is no ✓
         reasons.append(tr(NO_INTERVAL))
@@ -327,8 +336,20 @@ def gisaxs_rows(report: dict) -> list[Row]:
     chi2 = gisaxs_chi2(best.get("chi2"))
     if others or any(fact["competing"] or fact["undetermined"] for fact in facts):  # a good χ² is not a unique answer
         chi2 = trf(NOT_UNIQUE, chi=chi2)
+    before = fit.get("before") or {}
+    if before.get("chi2") is not None:  # the run before on this frame: the two χ²ᵣ side by side
+        chi2 += " · " + trf(BEFORE, chi=gisaxs_chi2(before["chi2"]), inputs=_inputs_of(before))
     rows.append(Row(tr("Fit quality χ²ᵣ"), chi2, CHECK if poor else OK, tr(fit_names.CHI2_DEFINITION)))
     return rows + _incidence(report)
+
+
+def _inputs_of(before: dict) -> str:
+    """What the run before was given, in a few words: its substrate and shape, or neither."""
+    parts = [trf(ON_SUBSTRATE, substrate=before["substrate"]) if before.get("substrate") else tr(NO_SUBSTRATE)]
+    if before.get("shape"):
+        shape = str(before["shape"])
+        parts.append(trf(SHAPE_GIVEN, shape=tr(GIVEN_SHAPES.get(shape, shape.replace("_", " ")))))
+    return ", ".join(parts)
 
 
 def _ordered_row(ordered: dict) -> Row:

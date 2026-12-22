@@ -421,6 +421,36 @@ ASSISTANT_RUNTIME_ZH = {
     "GISAXS fit of I(qy): particles, radius, size spread and distance D with their intervals, and the other probable solutions":
         "GISAXS I(qy) 拟合：颗粒、半径、尺寸分布和距离 D 及其区间，以及其他可能的解",
     "no side maximum or change of slope away from qy = 0": "在 qy = 0 之外既没有侧峰，也没有斜率变化",
+    # the beam centre and the Yoneda band of a GISAXS run (gisaxs_procedure)
+    "at the brightest row beside the specular rod, αf = {alpha}° ({where}): no Yoneda band":
+        "在镜面反射杆旁最亮的一行，αf = {alpha}°（{where}）：不是 Yoneda 带",
+    ("The brightest row beside the specular rod is at αf = {alpha}°, above the critical angle of any material "
+     "({limit}° at most at this wavelength): it is no Yoneda band, so the horizontal cut is not at the band."):
+        "镜面反射杆旁最亮的一行在 αf = {alpha}°，高于任何材料的临界角（这个波长下至多 {limit}°）：它不是 Yoneda 带，"
+        "所以水平切线不在带上。",
+    ("Check the beam centre in Analyze ▸ Geometry (y counts from the top edge of the image as shown) and "
+     "αi; or drag the yellow band on the image to the Yoneda row."):
+        "请在“分析 ▸ 几何”中检查光束中心（y 从所显示图像的上边缘算起）和 αi；或把图上的黄色带拖到 Yoneda 带所在的行。",
+    ("The calibration does not match this frame: the symmetry axis of the horizontal cut is at x {x} px, {shift} px "
+     "from the calibrated beam centre. A calibration of this measurement is off by a few pixels at most, so the "
+     "refined centre was not applied and every qy is that of the calibrated centre."):
+        "标定与这一帧不符：水平切线的对称轴在 x {x} px，与标定的光束中心相差 {shift} px。同一次测量的标定至多差几个像素，"
+        "所以没有采用细化后的中心，所有 qy 都按标定的中心计算。",
+    ("the symmetry axis found (x {x} px) is {shift} px away, more than a calibration of this "
+     "measurement can be off: not applied"):
+        "找到的对称轴（x {x} px）相差 {shift} px，超出同一次测量的标定可能的偏差：未采用",
+    ("Give the calibration of this measurement (--calibration); if it is the right one, check the "
+     "horizontal cut: its halves should mirror each other about the beam."):
+        "请给出这次测量的标定；如果标定没错，请看水平切线：它的两半应当关于光束互为镜像。",
+    ("The symmetry axis of the horizontal cut could not be found ({reason}): the beam-centre column is "
+     "the calibration's, not checked against the frame."):
+        "找不到水平切线的对称轴（{reason}）：光束中心的列取自标定，未用这一帧核对。",
+    ("Check that the calibration belongs to this frame and that the cut has measured pixels on "
+     "both sides of the beam."):
+        "请检查标定是否属于这一帧，以及切线在光束两侧是否都有测得的像素。",
+    "the horizontal cut must be symmetric about qy = 0; the direct beam itself is hidden by the beam stop":
+        "水平切线应当关于 qy = 0 对称；直射束本身被束流挡块遮住",
+    "already on the symmetry axis": "已在对称轴上",
 }
 
 __all__ = ["ASSISTANT_RUNTIME_ZH"]

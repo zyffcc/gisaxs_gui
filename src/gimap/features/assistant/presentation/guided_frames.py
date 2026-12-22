@@ -10,6 +10,7 @@ forgets every report and earlier answer; ``file_removed(path)`` the reports of o
 
 from __future__ import annotations
 
+import math
 import os
 from pathlib import Path
 from typing import Optional
@@ -22,6 +23,24 @@ from .guided_text import IDLE_TEXT, OTHER_FRAMES_TEXT, other_frames
 def frame_key(path) -> Optional[str]:
     """A file's identity for the results: its absolute path (frames of one file share it)."""
     return os.path.normcase(os.path.abspath(str(path))) if path else None
+
+
+def remember_fit_before(report: dict, previous: Optional[dict]) -> None:
+    """A run on the frame of the run before it, both with a GISAXS fit (a run again with a substrate or a shape given,
+    for instance): the fit record of ``report`` keeps the reported solution of the one before as ``before`` (its χ²ᵣ,
+    model, substrate and shape), so that the Results can say both χ²ᵣ side by side."""
+    fit = ((report or {}).get("gisaxs") or {}).get("fit")
+    earlier = ((previous or {}).get("gisaxs") or {}).get("fit")
+    if not fit or not earlier or fit is earlier or frame_key(report.get("frame")) != frame_key(previous.get("frame")):
+        return
+    from ..application import chosen_solution
+
+    _index, best = chosen_solution(earlier)
+    chi2 = best.get("chi2") if best is not None else None
+    if not isinstance(chi2, (int, float)) or isinstance(chi2, bool) or not math.isfinite(chi2):
+        return
+    fit["before"] = {"chi2": best.get("chi2"), "model": best.get("model"),
+                     "substrate": (earlier.get("substrate") or {}).get("material"), "shape": earlier.get("shape")}
 
 
 class GuidedFramesMixin:

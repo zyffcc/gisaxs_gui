@@ -15,7 +15,7 @@ PREDICT_SUBSTRATE_ZH = {
     "With both cut angles and a known substrate, Predict and Refine use four-term DWBA. "
     "The material table covers 4.9–30 keV. To enter a film, open Cut geometry and substrate in Fit.":
         "两个切线角度和基底已知时，预测和精修采用四项 DWBA。材料表覆盖 4.9–30 keV。若有薄膜，在拟合步骤打开“切线几何与基底”。",
-    "at the fourth level": "在第四层",
+    "at the fourth level": "在第四级",
     "four-term DWBA on {substrate}": "{substrate} 上的四项 DWBA",
     "Cut geometry and substrate…": "切线几何与基底…",
     "Measured in transmission: no substrate or angles apply. Remove those in Model with Cut geometry and substrate.":

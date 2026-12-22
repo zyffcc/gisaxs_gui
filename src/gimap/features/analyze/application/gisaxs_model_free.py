@@ -27,7 +27,7 @@ from ....shared.cut_spacing import CutSpacing, cut_spacing
 from ....shared.material_optics import optical_constants
 from ....shared.mesophase_text import NEXT_STRUCTURE, structure_values
 from ....shared.numbers import format_number
-from ....shared.refraction_notes import assumed_critical
+from ....shared.refraction_notes import assumed_critical, highest_critical
 from ..domain import GISAXS
 from ..domain.film_fringes import FEW_FRINGES, IRREGULAR, NO_FRINGES, TOO_FEW_POINTS, Fringes, film_fringes
 from ..domain.gisaxs import exit_angle_deg_at_row
@@ -93,6 +93,12 @@ CRITICAL_TIP = ("The Yoneda band lies where the exit angle equals the critical a
                 "αc = √(2δ), ρe = π sin²αc / (r_e λ²). Absorption moves the maximum slightly below αc, the angular "
                 "resolution slightly above. "
                 "αi = {incidence}° was measured on the frame from the specular reflection or the sample horizon.")
+CRITICAL_TIP_SET = ("The Yoneda band lies where the exit angle equals the critical angle of the layer that makes it: "
+                    "αc = √(2δ), ρe = π sin²αc / (r_e λ²). Absorption moves the maximum slightly below αc, the angular "
+                    "resolution slightly above. αi = {incidence}° as set; the specular reflection or the sample "
+                    "horizon on the frame gives {measured}°, which agrees.")
+"""CRITICAL_TIP when the αi in use was set (typed, or the profile's) and the frame's measurement agrees with it within
+3σ: the reader sees both numbers, not a typed value said as measured."""
 EXIT_VALUE = "at αf = {angle}° (exit angle)"
 BELOW_VALUE = "at αf = {angle}°, at or below the sample horizon: αi or the beam centre is likely off"
 EXIT_TWO = "at αf = {angle}° (exit angle), the brighter of two bands; the other at αf = {other}°"
@@ -120,6 +126,14 @@ NEXT_SHOULDER = "Send to Fitting fits particles and the distance between them."
 NEXT_MEASURE = ("To read it as the critical angle and the electron density, measure αi on the frame: Geometry ▸ Measure "
                 "from frame.")
 NEXT_BAND = "Check αi and the beam centre (Geometry)."
+ABOVE_VALUE = ("not a Yoneda band: the brightest row is at αf = {angle}°, above the critical angle of any material "
+               "({limit}° at most at this wavelength); αi or the beam centre is likely off")
+ABOVE_TIP = ("A Yoneda band lies at the critical angle of the film or the substrate, never above that of osmium, the "
+             "densest solid (0.40° per Å of wavelength; the limit adds a tenth). A brightest row higher up comes from "
+             "a beam centre or αi that "
+             "is off (in Geometry, y counts from the top edge of the image as shown), or from a Bragg or form-factor "
+             "maximum brighter than the band. No critical angle or electron density is read from it.")
+NEXT_CENTRE = "Check the beam centre (y counts from the top edge of the image) and αi in Geometry."
 
 
 @dataclass(frozen=True)
@@ -243,15 +257,17 @@ def measured_incidence(analysis) -> Optional[dict]:
         return None
     if applied is None and abs(float(measured) - incidence) > 3.0 * float(error):
         return None
-    return {"deg": incidence, "error_deg": float(error), "features": list(used)}
+    return {"deg": incidence, "error_deg": float(error), "features": list(used), "measured_deg": float(measured),
+            "set": applied is None}
 
 
 def incidence_source(analysis) -> str:
     """Where the αi in use came from, in a few words (English: the record and the table are data)."""
     if analysis.incidence_preview:
         return "not known (0° previewed)"
-    if measured_incidence(analysis) is not None:
-        return "measured on the frame"
+    measured = measured_incidence(analysis)
+    if measured is not None:
+        return "set; the frame's measurement agrees" if measured["set"] else "measured on the frame"
     if getattr(analysis, "resolution", None) is None:
         return ""
     nominal, source = nominal_incidence(analysis)
@@ -278,6 +294,11 @@ def _yoneda(analysis, estimate) -> tuple[Row, dict]:
     if angle <= 0:  # no band below the horizon: the geometry is off, and the row is no critical angle
         return Row("yoneda", YONEDA, CHECK, BELOW_VALUE, {"angle": _n(angle, pixel)}, BELOW_HORIZON_TIP,
                    {"incidence": incidence}, NEXT_BAND), record
+    if getattr(estimate, "too_high", False):  # (domain YonedaEstimate.too_high: above any critical angle)
+        record.update(found=False, too_high=True)
+        limit = f"{highest_critical(float(geometry.wavelength_angstrom)):.2g}"
+        return Row("yoneda", YONEDA, CHECK, ABOVE_VALUE, {"angle": _n(angle, pixel), "limit": limit}, ABOVE_TIP,
+                   next=NEXT_CENTRE), record
     if getattr(estimate, "at_end", False):  # (domain YonedaEstimate.at_end: the intensity still rises there)
         record.update(found=False, at_end=True)
         return Row("yoneda", YONEDA, CHECK, AT_END_VALUE, {"angle": _n(angle, pixel)}, AT_END_TIP,
@@ -297,16 +318,19 @@ def _yoneda(analysis, estimate) -> tuple[Row, dict]:
     record.update(critical_angle_deg=angle, critical_angle_error_deg=error, electron_density_e_per_A3=density,
                   electron_density_error=density_error, incidence=measured)
     values = {"critical": _n(angle, error), "rho": _n(density, density_error)}
+    tip, tip_values = (CRITICAL_TIP_SET, {"incidence": incidence,
+                                          "measured": _n(measured["measured_deg"], measured["error_deg"])}
+                       ) if measured["set"] else (CRITICAL_TIP, {"incidence": incidence})
     if other is None or other <= 0:
         compared = _substrate_densities(wavelength)
-        return Row("yoneda", YONEDA, OK, CRITICAL_VALUE, values, CRITICAL_TIP, {"incidence": incidence},
+        return Row("yoneda", YONEDA, OK, CRITICAL_VALUE, values, tip, tip_values,
                    notes=((SUBSTRATE_DENSITIES, compared),) if compared else ()), record
     other = float(other)
     other_density = math.pi * math.sin(math.radians(other)) ** 2 / (ELECTRON_RADIUS_A * wavelength * wavelength)
     other_error = other_density * 2.0 * error / other
     record.update(second_band_electron_density_e_per_A3=other_density, second_band_electron_density_error=other_error)
     values.update(other=_n(other, error), rho_other=_n(other_density, other_error))
-    return Row("yoneda", YONEDA, OK, CRITICAL_TWO, values, CRITICAL_TIP, {"incidence": incidence}), record
+    return Row("yoneda", YONEDA, OK, CRITICAL_TWO, values, tip, tip_values), record
 
 
 def _substrate_densities(wavelength_angstrom: float) -> dict:
@@ -340,7 +364,8 @@ def gisaxs_model_free_report(analysis) -> Optional[GisaxsModelFreeReport]:
         why = NO_VERTICAL
     else:
         angles = exit_angles(vertical.x, wavelength, geometry.incidence_deg, critical)
-        band = float(estimate.alpha_f_deg) if estimate is not None else None
+        band = (float(estimate.alpha_f_deg) if estimate is not None and not getattr(estimate, "too_high", False)
+                else None)  # (a row above any critical angle is no band: the window starts at the usual angle)
         common = assumed_critical(wavelength)
         high = band if band is not None and 0.0 < band < common else common
         from_band = band is not None and high == band

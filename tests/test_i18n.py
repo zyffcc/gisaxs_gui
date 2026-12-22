@@ -172,3 +172,22 @@ def test_chinese_is_applied_at_start_and_english_comes_back_exactly() -> None:
         apply_language(DEFAULT_LANGUAGE)
         window.components.analyze_page.dispose()
         window.close()
+
+
+def test_no_translation_table_gives_one_english_text_twice() -> None:
+    """A text listed twice in one table keeps only its last translation: an earlier one, perhaps the better one, is
+    dead without a word. Each table names each English text once."""
+    import ast
+    import collections
+    from pathlib import Path
+
+    folder = Path(i18n.__file__).parent
+    repeated = {}
+    for path in sorted(folder.glob("zh*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Dict):
+                keys = [key.value for key in node.keys if isinstance(key, ast.Constant)]
+                twice = [key for key, count in collections.Counter(keys).items() if count > 1]
+                if twice:
+                    repeated[path.name] = twice[:3]
+    assert repeated == {}

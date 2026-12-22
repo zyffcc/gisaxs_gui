@@ -385,6 +385,31 @@ def test_saves_start_next_to_the_data(tmp_path: Path, monkeypatch) -> None:
     assert guided_text.proposed_save_path(frame, "fit.png") == str(tmp_path / "results" / "P3HT_00012_fit.png")
 
 
+def test_the_first_save_dialog_makes_the_export_folder_so_the_next_saves_do_not_switch_folders(
+        tmp_path, monkeypatch) -> None:
+    """Export's folder (``gimap_analysis`` beside the data) is made before the first dialog of a session, as Export
+    makes it: the dialog starts there, not in the data folder and later in ``gimap_analysis``."""
+    from src.gimap.features.assistant.presentation import guided_text
+
+    frame = tmp_path / "beamtime" / "P3HT_00012.tif"
+    frame.parent.mkdir()
+    monkeypatch.setattr(guided_text, "_SAVE_FOLDERS", {})
+    offered = []
+    monkeypatch.setattr(guided_text.QFileDialog, "getSaveFileName",
+                        staticmethod(lambda _parent, _title, start, _filters: (offered.append(start), ("", ""))[1]))
+    exports = frame.parent / "gimap_analysis"
+    assert guided_text.ask_save_path(None, "Save Plot", frame, "fit.png", "PNG (*.png)", exports) == ("", "")
+    assert offered == [str(exports / "P3HT_00012_fit.png")] and not exports.exists()  # cancelled: nothing left
+    chosen = str(exports / "P3HT_00012_fit.png")
+    monkeypatch.setattr(guided_text.QFileDialog, "getSaveFileName",
+                        staticmethod(lambda _parent, _title, start, _filters: (offered.append(start), (chosen, ""))[1]))
+    assert guided_text.ask_save_path(None, "Save Plot", frame, "fit.png", "PNG (*.png)", exports)[0] == chosen
+    assert exports.is_dir()
+    gone = tmp_path / "gone" / "gimap_analysis"  # (its parents are not made)
+    guided_text.ask_save_path(None, "Save Plot", frame, "fit.png", "PNG (*.png)", gone)
+    assert not gone.parent.exists()
+
+
 def test_a_picture_shrinks_with_its_column() -> None:
     from PyQt5.QtGui import QPixmap
 

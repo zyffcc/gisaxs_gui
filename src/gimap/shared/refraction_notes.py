@@ -15,6 +15,9 @@ CRITICAL_DEG_PER_A = (0.10, 0.25)
 """Critical angles of common films per Å of wavelength (αc ∝ λ): organic films to lead-halide perovskites."""
 REFRACTION_DEG_PER_A = 2 * CRITICAL_DEG_PER_A[1]
 """αi below twice the largest common critical angle is near enough it to check."""
+DENSEST_CRITICAL_DEG_PER_A = 0.44
+"""The critical angle of osmium, the densest solid (5.4 e⁻/Å³: 0.40° per Å of wavelength), with a tenth to spare: no
+Yoneda band lies above it at any wavelength."""
 IN_PLANE_CHI_DEG = 70.0
 """A curve whose |χ| stays at or above this lies near the sample plane: refraction barely moves its q."""
 
@@ -64,6 +67,11 @@ def assumed_critical(wavelength: float) -> float:
     return CRITICAL_DEG_PER_A[1] * float(wavelength)
 
 
+def highest_critical(wavelength: float) -> float:
+    """The largest critical angle of any material at ``wavelength`` (Å), in degrees (``DENSEST_CRITICAL_DEG_PER_A``)."""
+    return DENSEST_CRITICAL_DEG_PER_A * float(wavelength)
+
+
 def common_critical_range(wavelength: float) -> tuple[float, float]:
     """The critical angles of common films at ``wavelength`` (Å), in degrees."""
     return tuple(value * float(wavelength) for value in CRITICAL_DEG_PER_A)
@@ -91,6 +99,6 @@ def near_sample_plane(chi_deg) -> bool:
     return nearest >= IN_PLANE_CHI_DEG
 
 
-__all__ = ["CRITICAL_DEFAULT", "CRITICAL_DEG_PER_A", "IN_PLANE_CHI_DEG", "REFRACTION_DEG_PER_A", "assumed_critical",
-           "film_qz", "vacuum_qz", "common_critical_range", "near_sample_plane", "refraction_matters",
-           "refraction_shift"]
+__all__ = ["CRITICAL_DEFAULT", "CRITICAL_DEG_PER_A", "DENSEST_CRITICAL_DEG_PER_A", "IN_PLANE_CHI_DEG",
+           "REFRACTION_DEG_PER_A", "assumed_critical", "film_qz", "vacuum_qz", "common_critical_range",
+           "highest_critical", "near_sample_plane", "refraction_matters", "refraction_shift"]

@@ -115,9 +115,10 @@ def describe(before: Setup, after: Setup) -> str:
         names.append("instrument profile")
     if (before.yoneda_critical_deg, before.yoneda_material) != (after.yoneda_critical_deg, after.yoneda_material):
         names.append("Yoneda critical angle")
-    if (before.incidence_deg, before.incidence_locked, before.incidence_measurement) != (
-            after.incidence_deg, after.incidence_locked, after.incidence_measurement):
+    if (before.incidence_deg, before.incidence_locked) != (after.incidence_deg, after.incidence_locked):
         names.append("αi")
+    elif before.incidence_measurement != after.incidence_measurement:  # (the value kept: only what the frame gave)
+        names.append("αi measurement")
     if before.sample_roll_deg != after.sample_roll_deg or before.sample_roll_measurement != after.sample_roll_measurement:
         names.append("Sample roll ψ")
     if before.beam_center != after.beam_center:

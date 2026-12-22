@@ -1309,3 +1309,41 @@ def test_the_length_scale_decision_gives_the_bound_of_a_peak_beyond_the_end() ->
     what, decision, why = decided[0]
     assert what == "length scale" and decision == "2π/q* ≤ 11.5 nm (peak beyond the end of the cut)"
     assert why.startswith("the cut falls from qy = 0") and why.endswith("(from |qy| = 0.0545 to 0.06 Å⁻¹)")
+
+
+def test_a_brightest_row_above_any_critical_angle_is_a_point_to_check_not_the_band() -> None:
+    """The automatic run's horizontal cut at a brightest row above the critical angle of any material (a beam centre
+    or αi that is off): its decision says it is no Yoneda band, and the beam centre goes to To check, its hint
+    saying that y counts from the top edge. Stand-in cut status."""
+    from types import SimpleNamespace
+
+    from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, apply_language
+    from src.gimap.features.assistant.application.gisaxs_procedure import (ABOVE_ANY_HINT, YONEDA_WHY,
+                                                                           GisaxsProcedureMixin)
+    from src.gimap.features.assistant.presentation.guided_words import words
+
+    decided, attention = [], []
+    cuts = {"horizontal_source": "yoneda", "yoneda_alpha_f_deg": 1.3644, "yoneda_above_any": 0.5896,
+            "horizontal_rows": [0.0, 5.0], "horizontal_pixel_rows": [0, 5]}
+    stand_in = SimpleNamespace(catalog=SimpleNamespace(results=SimpleNamespace(status={"gisaxs": cuts})),
+                               _decide=lambda what, decision, why: decided.append((what, decision, why)),
+                               _attention=lambda *item: attention.append(item))
+    GisaxsProcedureMixin._horizontal_cut(stand_in, cuts)
+    assert decided[0][1].startswith("at the brightest row beside the specular rod, αf = 1.364°")
+    assert decided[0][1].endswith(": no Yoneda band") and decided[0][2] != YONEDA_WHY
+    item, why, option, hint = attention[0]
+    assert item == "Yoneda band" and "above the critical angle of any material (0.59° at most" in why
+    assert hint == ABOVE_ANY_HINT and "y counts from the top edge" in hint
+    apply_language("zh")
+    try:
+        assert words(why).startswith("镜面反射杆旁最亮的一行在 αf = 1.364°") and "0.59" in words(why)
+        assert "y 从所显示图像的上边缘算起" in words(hint)
+        assert words(decided[0][1]).endswith("：不是 Yoneda 带")
+    finally:
+        apply_language(DEFAULT_LANGUAGE)
+    decided.clear(), attention.clear()  # a second bright row does not make it a film and its substrate
+    GisaxsProcedureMixin._horizontal_cut(stand_in, {**cuts, "yoneda_second_band_alpha_f_deg": 0.9})
+    assert decided[0][1].endswith(": no Yoneda band") and attention[0][0] == "Yoneda band"
+    decided.clear(), attention.clear()
+    GisaxsProcedureMixin._horizontal_cut(stand_in, {**cuts, "yoneda_above_any": None})
+    assert decided[0][2] == YONEDA_WHY and attention == []

@@ -246,7 +246,8 @@ measured particle distance.
 
 In **Results**, rest the pointer on a parameter name to see what it means. When
 **Review fit warnings…** appears, open it. **Save Curve and Parameters…** writes the curve to a CSV
-file and the fit parameters, in full precision, to a JSON file beside it. **Save Plot…** saves PDF, SVG
+file and the fit parameters, in full precision, to a JSON file beside it; `#` lines at the top of the CSV name the
+curve, the model's state with its χ²ᵣ, the JSON file and the GIMaP version. **Save Plot…** saves PDF, SVG
 or PNG.
 
 Sizes depend on the model and its size distribution. BornAgain's model uses a log-normal distribution
@@ -1225,7 +1226,9 @@ search), or use one of the two other ways. **Geometry…** ▸ **Delete profile*
 **Sample–detector distance**, **Pixel size x** / **y**, **Wavelength** and **Energy** (one value in two
 units: typing one sets the other), **Detector tilt rot1**, **Detector tilt rot2**, **Rotation about the beam
 rot3** (pyFAI's rotations in degrees; 0 is a detector perpendicular to the beam), **Beam centre x** / **y**
-(section 4.4), **Centre step**, **Profile αi**, and **Load .poni…** / **Export .poni…**.
+(section 4.4), **Centre step**, **Profile αi**, and **Load .poni…** / **Export .poni…**. The note under the
+fields says the convention of the beam centre: pixels of the image as shown, x from its left edge and y from its top
+edge. A beamline that gives y from the bottom edge needs it turned over: y = (image height in pixels) − y.
 
 - **Profile αi** is the angle stored with the instrument. **This frame αi** shows the angle used
   for the current curves. Enter an angle for this measurement in the command bar. Editing a
@@ -2343,7 +2346,7 @@ the file, αi and the columns and rows of the two cuts.
 |---|---|---|
 | **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with the αc it was read at and how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength), whose **Next:** line opens the αc setting | No fringes: the row reads *none*, a result (the cut shows no layer of one thickness), not a missing value; fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
 | **In-plane length 2π/q*** | The strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (the slope of the falling cut flattens, no peak) are marked ≈, without ±; an ordered film names its structure | No side maximum or change of slope away from qy = 0 (the bend of a central peak is none). **Next:** Send to Fitting fits particles and the distance between them. When the cut rises to the end of the measured range, a peak the detector cuts off: a bound, *2π/q\* is at most … nm* (scattering near the edge of the detector rises too: the image shows which). **Next:** a shorter sample–detector distance, or the frames in which the peak has moved inside |
-| **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), the critical angle αc (apparent) and the electron density of the layer that makes the band, with those of Si, SiO₂ and glass at the beam's energy beside it: a band clearly below the substrate's is the film's | No band between the horizon and αf = 1.5° (also when the brightest row lies at the end of that range or at the top of the frame: the intensity still rises there), or the brightest row at or below the horizon (check αi and the beam centre); no αi |
+| **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), or set and agreeing with that measurement (the tooltip gives both), the critical angle αc (apparent) and the electron density of the layer that makes the band, with those of Si, SiO₂ and glass at the beam's energy beside it: a band clearly below the substrate's is the film's | No band between the horizon and αf = 1.5° (also when the brightest row lies at the end of that range or at the top of the frame: the intensity still rises there), or the brightest row at or below the horizon or above the critical angle of any material (0.44° per Å of wavelength; check the beam centre, whose y counts from the top edge of the image, and αi); no αi |
 
 **Plots** shows the vertical cut against αf with its maxima and minima, the fringes' k′z against their order with the
 straight line through them, and the horizontal cut with q*. **Save…** writes the rows as `<stem>_model_free.csv` with
@@ -2849,7 +2852,9 @@ reason under *Decisions*:
 
 **Substrate.** When the fit ran at the third level (both angles known, no substrate), the Results step offers the
 optional field **Substrate (GISAXS)** (*Si*, *SiO₂*, *Glass (plate)*, *Au*): choose the substrate and press **Run
-Again with These Answers** to fit at the fourth level. The field keeps your answer for the next runs of the session;
+Again with These Answers** to fit at the fourth level; the row **Fit quality χ²ᵣ** then gives the χ²ᵣ of the run
+before on this frame beside the new one (*the run before on this frame: 1.195 (no substrate)*), to compare the two
+fits. The field keeps your answer for the next runs of the session;
 **Choose…** fits without a substrate again. You can also enter `substrate = Si` on a separate line in the session
 notes, or use `--substrate Si` on the command line; *Decisions* say where the substrate came from (*as given*, *from
 the notes*, *from the file's header*). `--substrate` sets the reflecting substrate of the fit. If you also use the Yoneda band to measure
@@ -2958,12 +2963,12 @@ the notes below the table mark that radius: it then does not give a particle siz
 interval. Only the fitted points enter χ²ᵣ, and the fitted-curve CSV marks which points they are.
 
 The line of the Results step (*GISAXS — …*) names every radius of the reported solution with its population
-and, with several populations, the population's weight, in the order of the radii: *R 5.5 nm (upright
-cylinder, weight 0.028) / not determined (this fit 9.1 nm; sphere (S), weight 0.972, other fits of this model give
-6.51, 29.7 nm)*. A population with less than 1 % of the intensity, or one the solution does not use, is left out
-of the line (the Results card shows it as *negligible* or *not used*). The weight is the population's normalised
-amplitude; the Results card gives instead each population's share of the intensity over the fitted points, the part
-of the curve it accounts for. A population with a small weight can still have a well-determined radius. A radius begins with
+and, with several populations, the population's share of the intensity over the fitted points (the part of the
+curve it accounts for), in the order of the radii: *R 5.5 nm (upright cylinder, 10 % of the intensity) / not
+determined (this fit 9.1 nm; sphere (S), 90 % of the intensity, other fits of this model give 6.51, 29.7 nm)*; a
+record without the share gives the population's weight, its normalised amplitude. A population with less than 1 % of
+the intensity, or one the solution does not use, is left out of the line (the Results card shows it as *negligible*
+or *not used*). A population with a small share can still have a well-determined radius. A radius begins with
 *not determined*, the value of the fit after it, when its 68 % interval spans most of its range, whose interval is not calibrated at this q_z·R (with the shape given, the radius
 reads *within about 23 %*, or its wider 68 % interval, instead), that the model does not
 describe at this q_z·R, or that ended at a bound of its search range; *other fits of this
@@ -3035,7 +3040,8 @@ value of the fit shown after it (*not determined (this fit 9.1 nm; others of thi
 interval in **Fit details** of such a radius holds for that model only. The D of a population whose R is not
 determined is not determined either: its row gives no number (the fitted one, which holds only for the radius the fit
 assumed, is in the tooltip) and points to the length scale 2π/q\* above, which is not necessarily the spacing. A D whose σnn/D
-is at its upper bound is not determined either (the curve shows no neighbour order). *(S)* after a shape means a
+is at its upper bound is not determined either (the curve shows no neighbour order). A radius from a fit whose
+sampling did not converge, or drew few effective samples, is marked ! with that reason. *(S)* after a shape means a
 structure factor: the distance D between neighbours is fitted with the particles; the model row is then marked ! (*tentative: the size of a population is not
 determined*): the composition describes the curve, and the model to refine in Fitting is yours to choose. A
 population with less than 1 % of the intensity is shown as *negligible*, without R or D. When the probable models
@@ -3870,7 +3876,8 @@ what the record holds is written: no file names, folders or instrument-profile n
 is said with its standard, its 1σ, how far the standard's lines lie from their q, the fitted tilt with its 1σ and
 where the energy came from (the energy is not fitted), unless its beam centre or tilt was changed
 afterwards. Without such a calibration, a distance or beam centre from the file header is said as *not checked against a
-calibration standard*, and a placeholder as *not measured: the q values are not to be used*. Add what it cannot know, such as the beamline, the sample, and the calibrant when the
+calibration standard*, a placeholder as *not measured: the q values are not to be used*, and a value typed in
+**Enter Geometry…** as *entered by hand, not refined on a calibration standard in GIMaP*. Add what it cannot know, such as the beamline, the sample, and the calibrant when the
 geometry came from elsewhere. The button copies the paragraph in the program's language; its arrow
 offers **Copy in English** and **Copy in Chinese**. **Show** on the message that confirms the copy opens the paragraph
 in a window, to read before pasting it; its **Save As…** writes it as a text file, starting in the folder **Export
@@ -4754,7 +4761,10 @@ The results, from the top:
   also say which radius to report, as after a fit. The scales and the background then show **–**:
   Predict solves them for every sample, so they have no interval. A value the curve says little about (its 68 %
   interval spans most of its allowed range) has ⚠ beside its ±; the tooltip gives the interval and the next step: fix
-  it at a value you know (TEM, SEM) or narrow its range in Model, then predict or refine again. Select values and press **Fix**, **Let It Fit** or
+  it at a value you know (TEM, SEM) or narrow its range in Model, then predict or refine again. A value that ended on
+  a bound of its range has ⚠ beside its ± as well, and its tooltip says to widen the range or fix it; when a
+  population's σnn/D ended at its upper limit, its D reads *not determined (… nm)*, as after a fit. Select values and
+  press **Fix**, **Let It Fit** or
   **Range…** (or right-click); the next fit uses them. **Range…** shows the value's min – max in Model. A
   free value without an error from the fit shows **–**, and its tooltip says why (at a bound of its range, the Scale
   of its population or Tail A at 0, or not constrained by the curve).
@@ -6993,11 +7003,11 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Analyze ▸ **Save Settings…**; Mask step ▸ **Save…**; Regions ▸ **Add ▸ Save Cuts…** | `analyze_settings.json`; `masks.json` or a mask image (section 5.2); `cuts.json` | dialog in `gimap_analysis/` | JSON recipes are self-describing. Mask images have a companion `<filename>.json`. |
 | **Preview peak CSV without paths…** ▸ **Save CSV only** | `peaks_share.csv`, then `peaks_share_2.csv`, … | folder shown below the preview | peak measurements, warnings and software version only, no report |
 | Run Automatic Analysis ▸ Peaks ▸ **Save Peak Table…** | `<stem>_peaks.csv` | the folder proposed by the save dialog | source, settings and phase assignment in the CSV header |
-| Run Automatic Analysis ▸ **Save Report…** | `.html` (with pictures), `.md`, or a replayable `.json` for a completed run | Last save folder used this session for frames from the same folder. Otherwise, an existing `gimap_analysis/` or the frame’s folder. | select JSON for replay |
-| Process with AI ▸ **Save Report…** | `<stem>_ai_report.html` + `<stem>_ai_report.json` | as above | the JSON |
+| Run Automatic Analysis ▸ **Save Report…** | `.html` (with pictures), `.md`, or a replayable `.json` for a completed run | Last save folder used this session for frames from the same folder. Otherwise, Export’s folder: `gimap_analysis/` next to the data (made when missing) or the folder chosen in the Export step. | select JSON for replay |
+| Process with AI ▸ **Save Report…** | `<stem>_ai_report.html` + `<stem>_ai_report.json` | Last save folder used this session for frames from the same folder. Otherwise, an existing `gimap_analysis/` or the frame’s folder. | the JSON |
 | Process with AI (automatic) | a record of every run; missing analyses | user data folder: `assistant_runs/`, `assistant_feature_requests.jsonl` | — |
 | Process with AI, when the AI exports | the curves as Export, and `<stem>_assistant.json` | `gimap_analysis/` next to the data | `<stem>_analysis.json`, `<stem>_assistant.json` |
-| Fitting ▸ Single analysis ▸ **Save ▸ Save Curve and Parameters…** | `<curve>_fit.csv` (or NXcanSAS `<curve>_fit.h5`) + `<curve>_fit.json` (written as a pair; `<curve>_fit_2…` when the folder already has them); after a Refine or Search also `<curve>_fit_methods.txt` (the paragraphs of Copy Methods Text) | the folder saved to last, else the folder a curve was last opened from, else the curve's folder | the JSON (model, method, range, left-out points; every solution of Predict parameters) |
+| Fitting ▸ Single analysis ▸ **Save ▸ Save Curve and Parameters…** | `<curve>_fit.csv` (or NXcanSAS `<curve>_fit.h5`) + `<curve>_fit.json` (written as a pair; `<curve>_fit_2…` when the folder already has them); after a Refine or Search also `<curve>_fit_methods.txt` (the paragraphs of Copy Methods Text, in English and then in Chinese) | the folder saved to last, else the folder a curve was last opened from, else the curve's folder | the JSON (model, method, range, left-out points; every solution of Predict parameters) |
 | Fitting ▸ Single analysis ▸ **Save ▸ Solutions…** (**Export Solutions…**) | `<curve>_solutions.csv` + `<curve>_solutions.json` (written as a pair) + `<curve>_solutions_curves.csv` | as Save Curve and Parameters | the JSON (the fit record with every solution, its values and intervals) |
 | Fitting ▸ **Save ▸ Plot…**, **Save ▸ Model…** | `<curve>_fit.png` / `.svg` / `.pdf` (suffix follows the state, e.g. `_trial`, `_stale`); `<curve>_model.json` (without a curve, `fit_model.json`) | as above | model preset and its state at save time |
 | Fitting ▸ Batch / In-situ series ▸ **Save ▸ Table of Every Frame…** | `series_fit.csv` + `series_fit.json` | the series folder | the JSON (`gimap_series_fit_v2`: start model, halves and where they came from, every frame's state and reason; for detector frames Analyze's settings) |

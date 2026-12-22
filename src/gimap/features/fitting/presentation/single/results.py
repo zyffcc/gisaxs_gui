@@ -27,11 +27,13 @@ from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 from ...application.fit_quality import MISFITS, caution, solution_caution
 from ...application.fit_uncertainty import NO_ORDER, disordered_distances, island_heights, rod_lengths
-from ...application.solution_export import intervals_by_path, posterior_by_path, unconstrained_paths
+from ...application.solution_export import (at_bound_paths, intervals_by_path, posterior_by_path,
+                                              unconstrained_paths)
 from ...application.single_fit import (
     GRAZING,
     SIDES,
     INFO,
+    export_header,
     export_table,
     grazing,
     qz_plus_r,
@@ -110,6 +112,7 @@ LENGTH_PROFILED = "not determined (> {limit} nm, χ² profile)"
 NO_ORDER_VALUE = "not determined ({value} nm)"
 """D of a population whose σnn/D ended at its upper limit (``fit_uncertainty.disordered_distances``)."""
 SPREAD_HELD_CELL = "{plus} (σL/L {spread} held)"
+AT_BOUND_CELL = "{name} stopped at a bound of its range: widen the range or fix it."
 
 
 def length_cells(entry, value: str, plus: str, why: str, limit=None) -> tuple[str, str, str]:
@@ -262,6 +265,13 @@ def write_text_whole(path, text: str) -> None:
         raise
 
 
+def record_path_of(path) -> Path:
+    """The record beside a saved table: ``x.json`` (a table named ``x.json``: ``x.record.json``)."""
+    path = Path(path)
+    record_path = path.with_suffix(".json")
+    return path.with_name(path.stem + ".record.json") if record_path == path else record_path
+
+
 def write_pair(path, write_table, record: dict) -> Path:
     """The table (``write_table(target)``) and its JSON record next to it: both or neither. Both are
     written under temporary names first and take their names only then; an earlier table of the same
@@ -269,9 +279,7 @@ def write_pair(path, write_table, record: dict) -> Path:
     was and no new file; a read-only earlier table or record is refused before anything is written.
     Returns the record's path; ``OSError`` on failure."""
     path = Path(path)
-    record_path = path.with_suffix(".json")
-    if record_path == path:  # a table named x.json: its record is x.record.json
-        record_path = path.with_name(path.stem + ".record.json")
+    record_path = record_path_of(path)
     _refuse_read_only(path, record_path)  # a protected table or record stays as it is
     table_part, record_part, earlier = _part(path), _part(record_path), _aside(path)
     text = json.dumps(record, indent=2, ensure_ascii=False)
@@ -541,7 +549,7 @@ class FitResultsMixin:
     def _bound_line(self, path, model) -> str:
         """What a value on a bound of its range means, and what to do (``zero_term_text``; otherwise a wider range or
         to fix it)."""
-        return self.zero_term_text(path, model) or tr("{name} stopped at a bound of its range: widen the range or fix it.").format(
+        return self.zero_term_text(path, model) or tr(AT_BOUND_CELL).format(
             name=self._path_name(path))
 
     def _unused(self, path: tuple, parameter) -> bool:
@@ -634,13 +642,14 @@ class FitResultsMixin:
         posterior = posterior_by_path(predicted) if predicted else {}
         reported = intervals_by_path(predicted) if predicted else {}
         loose = unconstrained_paths(predicted) if predicted else set()
+        ended = at_bound_paths(predicted) if predicted else set()  # said beside the value, as after Refine
         self.parameters_table.setColumnHidden(3, predicted is None)
         self.parameters_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeToContents)
         self.parameters_table.horizontalHeaderItem(1).setText(tr("least-squares\nvalue") if predicted else tr("value"))
         self.parameters_table.horizontalHeaderItem(1).setToolTip(tr(LEAST_SQUARES_TIP) if predicted else "")
         self.parameters_table.horizontalHeaderItem(3).setToolTip(tr(MEDIAN_TIP))
         lengths = {(entry[0], "L"): entry for entry in self._rod_lengths(result)}
-        unordered = set(disordered_distances(self.session.model, result))
+        unordered = set(disordered_distances(self.session.model, result, ended))
         for path, parameter in self.session.model.parameters():
             if self._unused(path, parameter):
                 continue  # an unused term (no resolution peak, no background, spheres at q_z = 0)
@@ -668,7 +677,11 @@ class FitResultsMixin:
             if path in unordered:  # D without neighbour order: not determined first (Physics and Methods 9.5)
                 value = trf(NO_ORDER_VALUE, value=f"{parameter.value:.3g}")
                 plus, why = "⚠", trf(NO_ORDER, name=self._path_name(path)) + ("\n" + why if why else "")
-            if path in loose and parameter.free and plus and path not in unordered:  # Predict: the curve says little
+            if path in ended and parameter.free and path not in unordered:  # Predict: the value ended on a bound
+                plus = plus + " ⚠" if plus.startswith("±") else "⚠ " + tr("at a bound")
+                bound = self.zero_term_text(path, self.session.model) or trf(AT_BOUND_CELL, name=self._path_name(path))
+                why = bound + ("\n" + why if why else "")
+            elif path in loose and parameter.free and plus and path not in unordered:  # Predict: the curve says little
                 plus, why = plus + " ⚠", trf(LOOSE_TIP, name=self._path_name(path)) + ("\n" + why if why else "")
             rows.append(((self._path_name(path), full), value, (plus, why), posterior.get(path)))
         self.parameters_table.setRowCount(len(rows))
@@ -794,8 +807,9 @@ class FitResultsMixin:
             curves = fit_curves(self.session.model, data, record, self._stem())
             write = lambda target: write_curves(target, curves)  # noqa: E731
         else:
+            lines = export_header(record, record_path_of(path).name)  # where the numbers come from, on the table
             write = lambda target: np.savetxt(  # noqa: E731
-                target, table, delimiter=",", header=",".join(names), comments="", fmt="%.17g")
+                target, table, delimiter=",", header="\n".join([*lines, ",".join(names)]), comments="", fmt="%.17g")
         try:
             record_path = write_pair(path, write, record)
             methods_path = self.write_methods_beside(path)  # the paragraphs of Copy Methods Text (methods_copy.py)

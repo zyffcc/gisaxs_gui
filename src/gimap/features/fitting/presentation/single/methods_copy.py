@@ -11,10 +11,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from PyQt5.QtWidgets import QApplication, QDialog, QDialogButtonBox, QLabel, QPlainTextEdit, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFileDialog, QLabel, QPlainTextEdit,
+                             QVBoxLayout, QWidget)
 
 from src.gimap.app.presentation.components import show_toast
-from src.gimap.app.presentation.i18n import current_language, tr, translate
+from src.gimap.app.presentation.i18n import current_language, tr, trf, translate
 
 from ...application.fit_methods import NO_RESULT, fit_methods_text
 
@@ -22,6 +23,9 @@ COPIED = {"en": "Methods text copied in English", "zh": "Methods text copied in 
 TITLE = "Methods Text"
 SAVED_TOO = "Copied to the clipboard. Save Curve and Parameters… also writes it beside the table as <name>_methods.txt."
 METHODS_SUFFIX = "_methods.txt"
+SAVE_TITLE = "Save the Methods text"
+SAVED = "Saved as {name}."
+NOT_SAVED = "Could not save {name}: {error}"
 
 
 def _in_chinese(text: str) -> str:
@@ -29,25 +33,43 @@ def _in_chinese(text: str) -> str:
 
 
 class FitMethodsWindow(QDialog):
-    """Read-only, selectable: the paragraphs as copied."""
+    """Read-only, selectable: the paragraphs as copied; Save As… writes them (UTF-8) where the person chooses,
+    starting from ``folder`` with ``file_name`` (as Analyze's Methods window)."""
 
-    def __init__(self, parent: QWidget, text: str, note: str = SAVED_TOO):
+    def __init__(self, parent: QWidget, text: str, note: str = SAVED_TOO, file_name: str = "fit" + METHODS_SUFFIX,
+                 folder: Optional[Path] = None):
         super().__init__(parent)
         self.setObjectName("fitMethodsTextWindow")
         self.setWindowTitle(tr(TITLE))
         self.resize(680, 420)
+        self._file_name, self._folder = file_name, Path(folder) if folder else Path.home()
         layout = QVBoxLayout(self)
         self.text = QPlainTextEdit(text, self)
         self.text.setReadOnly(True)
         layout.addWidget(self.text, 1)
-        label = QLabel(tr(note), self)
-        label.setProperty("gimapRole", "muted")
-        label.setWordWrap(True)
-        layout.addWidget(label)
+        self.note = QLabel(tr(note), self)
+        self.note.setProperty("gimapRole", "muted")
+        self.note.setWordWrap(True)
+        layout.addWidget(self.note)
         buttons = QDialogButtonBox(QDialogButtonBox.Close, self)
         buttons.button(QDialogButtonBox.Close).setText(tr("Close"))
+        self.save_button = buttons.addButton(tr("Save As…"), QDialogButtonBox.ActionRole)
+        self.save_button.clicked.connect(self.save_as)
         buttons.rejected.connect(self.close)
         layout.addWidget(buttons)
+
+    def save_as(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(self, tr(SAVE_TITLE), str(self._folder / self._file_name),
+                                              tr("Text files (*.txt)"))
+        if not path:
+            return
+        try:
+            Path(path).write_text(self.text.toPlainText() + "\n", encoding="utf-8")
+        except OSError as exc:
+            self.note.setText(trf(NOT_SAVED, name=Path(path).name, error=str(exc)))
+            return
+        self._folder = Path(path).parent
+        self.note.setText(trf(SAVED, name=Path(path).name))
 
 
 class FitMethodsCopyMixin:
@@ -91,15 +113,22 @@ class FitMethodsCopyMixin:
         if window is not None:
             window.close()
             window.deleteLater()
-        window = self._methods_window = FitMethodsWindow(self.window(), text)
+        curve = self.session.curve
+        folder = Path(curve.path).parent if curve is not None and curve.path else None
+        stem = self._stem() if hasattr(self, "_stem") else "fit"
+        window = self._methods_window = FitMethodsWindow(self.window(), text, file_name=f"{stem}_fit{METHODS_SUFFIX}",
+                                                         folder=folder)
         window.show()
         return window
 
     def write_methods_beside(self, table_path) -> Optional[Path]:
-        """``<name>_methods.txt`` beside a saved table, in the program's language; None without a current fit."""
-        text = self.methods_text()
+        """``<name>_methods.txt`` beside a saved table: the paragraphs in English, then in Chinese (as Analyze's
+        Export writes them: a paper is mostly in English, whatever the program's language); None without a current
+        fit."""
+        text = self.methods_text("en")
         if not text:
             return None
+        text += "\n\n" + self.methods_text("zh")
         path = Path(table_path)
         target = path.with_name(path.stem + METHODS_SUFFIX)
         target.write_text(text + "\n", encoding="utf-8")

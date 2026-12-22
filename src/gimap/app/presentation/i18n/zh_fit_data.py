@@ -66,7 +66,7 @@ FIT_DATA_ZH = {
     "at bound: {name}": "在边界：{name}",
     "correlated: {name}": "相关：{name}",
     "few samples": "有效样本少",
-    "compared by BIC": "按 BIC 比较",
+    "sampling not converged": "抽样未收敛",
     "model error": "模型误差",
     "large: {name}": "偏大：{name}",
     "small: {name}": "偏小：{name}",

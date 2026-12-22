@@ -113,4 +113,12 @@ GLANCE_ZH = {
     "position.":
         "切线从 qy = 0 下降，又升到测量范围的末端，在 |qy| = {start} 到 {end} Å⁻¹ 之间最高：探测器末端截去的一个侧峰，"
         "除非图像显示上升来自探测器边缘附近的散射。缩短样品到探测器的距离，或看峰移入范围之后的帧，可以给出它的位置。",
+    "the sampling of the fit did not converge": "拟合的抽样没有收敛",
+    "few effective samples: rough interval": "有效样本少：区间粗略",
+    "the run before on this frame: {chi} ({inputs})": "此帧上一次运行：{chi}（{inputs}）",
+    "on {substrate}": "基底 {substrate}",
+    "no substrate": "无基底",
+    "{shape} given": "给定{shape}",
+    "spheres": "球",
+    "upright cylinders": "竖直圆柱",
 }

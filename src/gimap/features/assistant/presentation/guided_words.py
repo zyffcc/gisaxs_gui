@@ -20,6 +20,8 @@ from src.gimap.shared.orientation_notes import COVERAGE_WARNING, NO_EXCESS
 
 from ..application.gisaxs_procedure import (MODEL_SPREAD, PRECISE_FIT, PRECISE_WHY, SYSTEMATIC_MISFIT,
                                             SYSTEMATIC_SIZE)
+from ..application.gisaxs_procedure import (ABOVE_ANY, ABOVE_ANY_CUT, SYMMETRY_FAILED, SYMMETRY_FAR,
+                                            SYMMETRY_FAR_DECISION, SYMMETRY_SHIFT)
 from ..application.gisaxs_procedure import (BIC_RIVALS, DIFFERENT_VALUES, FORM_FACTOR_PEAK, FORM_FACTOR_PEAK_WHY, OVERLAP,
                                             PROBABLE, RADIUS_OPEN, SEVERAL_VALUES, TWO_BANDS_CUT, TWO_BANDS_WHY,
                                             YONEDA_CUT, YONEDA_WHY)
@@ -48,6 +50,8 @@ SENTENCES = (
     "Crystal orientation of {phase} not determined: {reasons}",  # pipeline_phases.CRYSTAL_UNDETERMINED
     "{n} clear peak(s) match none of the phases given: q = {q} Å⁻¹ (d = {d} Å)",  # pipeline_phases.UNASSIGNED
     TWO_DECIDED,  # a ring with two directions (pipeline_phases)
+    # the beam centre and a brightest row above any critical angle (gisaxs_procedure)
+    ABOVE_ANY, ABOVE_ANY_CUT, SYMMETRY_FAILED, SYMMETRY_FAR, SYMMETRY_FAR_DECISION, SYMMETRY_SHIFT,
     PHASE_SCALE,  # a phase given that matches at one common scale of every d (pipeline_phases)
     LAYER_STRICT, LAYER_RANGE, POOR_FIT, POOR_FITS, LEFT_OUT, OFFSET,  # a layer period (pipeline_layers)
     VACUUM_TOO, CRYSTAL_CRITICAL, CRYSTAL_ONLY, DEFAULT_CRITICAL, FILM_TOO, FILM_NONE, FILM_AXIS, OTHER_STRICT,

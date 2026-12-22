@@ -89,6 +89,10 @@ def test_the_page_opens_every_curve_file_gimap_writes(tmp_path, monkeypatch) -> 
             assert np.allclose(mine.sigma, data.sigma, rtol=1e-6)
         record = json.loads((tmp_path / "saved.json").read_text(encoding="utf-8"))
         assert record["curve"]["columns_read"] is None  # a .dat read by place
+        head = (tmp_path / "saved.csv").read_text(encoding="utf-8").splitlines()[:5]
+        assert head[0].startswith("# GIMaP fit table of ") and "saved.json" in head[1]  # on the table itself
+        assert head[3].startswith("# software: ") and head[4].startswith("q_nm^-1,q_A^-1,I,sigma,model,residual")
+        assert "(I - model)/sigma" in head[2] or "ln(I/model) (no sigma)" in head[2]
         assert other.open_curve_file(str(_agent_csv(tmp_path / "horizontal.csv"))), other.status_label.text()
         assert np.allclose(other.session.curve.q, Q_NM)  # Å⁻¹ in the file, nm⁻¹ in Fitting
         assert other.export_data_dialog(str(tmp_path / "again.csv"))
@@ -193,3 +197,19 @@ def QLabel_text(label) -> str:  # noqa: N802 - the text Qt draws (not the whole 
     from PyQt5.QtWidgets import QLabel
 
     return QLabel.text(label)
+
+
+def test_the_header_of_a_fit_table_says_the_residual_and_the_quality_of_its_weighting() -> None:
+    """A curve without σ is fitted on ln I: its table's residual is ln(I/model) and its header gives the RMS of that,
+    not a χ²ᵣ; a χ²ᵣ that is not a number is left out. Invented records."""
+    from src.gimap.features.fitting.application.single_fit import export_header
+
+    with_sigma = {"curve": {"name": "film"}, "fit": {"chi2_reduced": 1.234}, "points": {"residual":
+                                                                                       "standardized_intensity"}}
+    lines = export_header(with_sigma, "film_fit.json")
+    assert "; chi2_reduced 1.234;" in lines[1] and "(I - model)/sigma" in lines[2]
+    logged = {"curve": {"name": "film"}, "fit": {"chi2_reduced": 0.5}, "log_rmse": 0.0712,
+              "points": {"residual": "log_intensity"}}
+    lines = export_header(logged, "film_fit.json")
+    assert "RMS of ln(I/model) 0.0712" in lines[1] and "chi2" not in lines[1] and "ln(I/model) (no sigma)" in lines[2]
+    assert "chi2" not in export_header(dict(with_sigma, fit={"chi2_reduced": float("nan")}), "x.json")[1]

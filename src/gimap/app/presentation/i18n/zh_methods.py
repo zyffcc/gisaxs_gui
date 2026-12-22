@@ -726,4 +726,11 @@ METHODS_ZH = {
         "光束中心是占位值，并非测得：q 值不能使用。",
     "The sample–detector distance and the beam centre are placeholders, not measured: the q values are not to be "
     "used.": "样品到探测器的距离和光束中心都是占位值，并非测得：q 值不能使用。",
+    "The sample–detector distance was entered by hand, not refined on a calibration standard in GIMaP.":
+        "样品到探测器的距离为手动输入，未在 GIMaP 中用标样精修。",
+    "The beam centre was entered by hand, not refined on a calibration standard in GIMaP.":
+        "光束中心为手动输入，未在 GIMaP 中用标样精修。",
+    ("The sample–detector distance and the beam centre were entered by hand, not refined on a "
+     "calibration standard in GIMaP."):
+        "样品到探测器的距离和光束中心为手动输入，未在 GIMaP 中用标样精修。",
 }

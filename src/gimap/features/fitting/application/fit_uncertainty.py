@@ -167,13 +167,12 @@ NO_ORDER = ("{name}: σnn/D of this population is at its upper limit, so the cur
 """The note and tooltip of a paracrystal distance whose disorder ended at its upper limit (``disordered_distances``)."""
 
 
-def disordered_distances(model: FitModel, result) -> list[tuple]:
+def disordered_distances(model: FitModel, result, ended=()) -> list[tuple]:
     """The paths ``(index, "D")`` of free distances whose population's σnn/D stopped at the upper end of its range:
-    the structure factor then has no peak, so the curve does not fix D (Physics and Methods 9.5)."""
-    if result is None:
-        return []
+    the structure factor then has no peak, so the curve does not fix D (Physics and Methods 9.5). Without a fit
+    (``result`` None), the paths at a bound are ``ended`` (those of a solution of Predict parameters)."""
     found = []
-    for path in result.at_bounds:
+    for path in (result.at_bounds if result is not None else ended):
         if path[0] == "globals" or path[1] != "sigma_nn" or bound_side(model.get(path)) != "upper":
             continue
         distance = (path[0], "D")

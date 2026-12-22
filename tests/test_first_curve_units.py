@@ -95,7 +95,10 @@ def test_drop_keeps_the_clean_half_during_unit_review_and_in_saved_fit(page, tmp
     assert page.session.result_is_current() and "q > 0 half" in page.quality_label.text()
     target = tmp_path / "clean.csv"
     page.export_data_dialog(target)
-    np.testing.assert_allclose(np.loadtxt(target, delimiter=",", skiprows=1)[:, 1:4], clean)
+    # (the # lines, then the column names: comments="#" skips the former once the names line is skipped)
+    names_line = next(i for i, line in enumerate(target.read_text(encoding="utf-8").splitlines())
+                      if not line.startswith("#"))
+    np.testing.assert_allclose(np.loadtxt(target, delimiter=",", skiprows=names_line + 1)[:, 1:4], clean)
     record = target.with_suffix(".json")
     assert json.loads(record.read_text(encoding="utf-8"))["points"]["halves_used"] == "positive"
     page.set_side("negative")

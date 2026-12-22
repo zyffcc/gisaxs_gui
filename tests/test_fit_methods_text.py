@@ -213,11 +213,21 @@ def test_the_button_copies_after_a_fit_in_either_language_and_the_saved_table_ge
     assert QApplication.clipboard().text().startswith("曲线（")
     window = page.show_methods_text(english)
     assert window.text.toPlainText() == english
+    saved = tmp_path / "methods_copy.txt"  # Save As…, as in Analyze's window
+    import PyQt5.QtWidgets as widgets
+    offered = []
+    def ask(_parent, _title, start, _filter):
+        offered.append(start)
+        return str(saved), ""
+    monkeypatch.setattr(widgets.QFileDialog, "getSaveFileName", staticmethod(ask))
+    window.save_button.click()
+    assert offered[0].endswith("_fit_methods.txt") and saved.read_text(encoding="utf-8").strip() == english.strip()
     window.close()
     table = tmp_path / "out" / "fit.csv"
     table.parent.mkdir()
     assert page.export_data_dialog(str(table)) == str(table)
-    assert (tmp_path / "out" / "fit_methods.txt").read_text(encoding="utf-8").strip() == page.methods_text().strip()
+    both = page.methods_text("en") + "\n\n" + page.methods_text("zh")  # English for the paper first, as Analyze's
+    assert (tmp_path / "out" / "fit_methods.txt").read_text(encoding="utf-8").strip() == both.strip()
 
 
 def test_review_points_heights_at_a_bound_log_fits_global_profiles_held_populations_and_unused_values():

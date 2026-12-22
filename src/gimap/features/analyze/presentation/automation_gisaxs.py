@@ -1,5 +1,7 @@
 """Detector anchors, measured pixels and reciprocal-space boundaries of the active GISAXS cuts."""
 
+from src.gimap.shared.refraction_notes import highest_critical
+
 
 def _pixel_span(region, axis):
     span = region.get("pixel_" + axis) if "gisaxs_cut" in region else region.get(axis)
@@ -9,7 +11,7 @@ def _pixel_span(region, axis):
     return [start, max(start, stop - 1)]
 
 
-def gisaxs_cut_status(reduction, halves, symmetry):
+def gisaxs_cut_status(reduction, halves, symmetry, wavelength=None):
     markers = reduction.markers
     yoneda = markers.get("yoneda")
     horizontal, vertical = reduction.curve("horizontal"), reduction.curve("vertical")
@@ -21,6 +23,9 @@ def gisaxs_cut_status(reduction, halves, symmetry):
         "horizontal_source": markers.get("horizontal_source"),
         "yoneda_alpha_f_deg": None if yoneda is None else float(yoneda.alpha_f_deg),
         "yoneda_row": None if yoneda is None else float(yoneda.row),
+        # the largest critical angle (°) when the brightest row lies above it: no Yoneda band (domain ``too_high``)
+        "yoneda_above_any": highest_critical(wavelength)
+        if wavelength and yoneda is not None and getattr(yoneda, "too_high", False) else None,
         "yoneda_second_band_alpha_f_deg": None if yoneda is None or yoneda.other_alpha_f_deg is None
         else float(yoneda.other_alpha_f_deg),
         "horizon_row": markers.get("horizon_row"),

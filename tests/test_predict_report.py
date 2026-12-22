@@ -196,6 +196,12 @@ def test_automatic_report_uses_each_estimates_own_interval():
         "posterior_summary": {"R_1": {"median": 5, "low68": 4.5, "high68": 6}},
     }
     assert _posterior_rows(solution)[-1] == "| R_1 | 4.0 | 5.00 | 4.50–6.00 |"
+    assert "not converged" not in _posterior_rows(solution)[1]
+    # a sampling that did not converge (compared by BIC): its median and interval columns say they are rough
+    assert _posterior_rows(dict(solution, flags=["bic"]))[1] == (
+        "| parameter | least-squares value | posterior median (sampling not converged: rough) | posterior 68 % "
+        "(sampling not converged: rough) |")
+    assert "(few effective samples: rough)" in _posterior_rows(dict(solution, flags=["low_ess"]))[1]
 
 
 def test_guided_solution_maps_global_and_derived_intervals_to_the_displayed_parameter():
@@ -245,6 +251,41 @@ def test_a_value_the_curve_says_little_about_keeps_its_digits_and_says_what_to_d
         page.session.solutions = [replace(solution, flags=())]
         page.render_results()
         assert page.parameters_table.item(row, 2).text() == "± 1.1e+4"
+    finally:
+        page.dispose()
+
+
+def test_a_predicted_value_on_a_bound_is_marked_beside_it_and_a_distance_without_order_is_not_determined(tmp_path):
+    """A value of Predict parameters that ended on a bound of its range: its ± is marked and the tooltip says what to
+    do, as after Refine; D whose population's σnn/D ended at its upper limit is not determined, its number after."""
+    from tests.test_fit_page import _curve_file, _page
+
+    page = _page()
+    try:
+        assert page.open_curve(_curve_file(tmp_path))
+        component = fm.new_component("sphere", radius=5.5, distance=222.0)
+        sigma_nn = component.params["sigma_nn"]
+        component = replace(component, params={**component.params, "sigma_nn": replace(sigma_nn, value=sigma_nn.upper)})
+        model = fm.FitModel((component,))
+        intervals = (("R_1", (5.5, 5.5, 5.0, 6.0, .5, 40000, None)), ("D_1", (222, 222, 203, 241, 1, 1000, None)))
+        solution = Solution(model, 1.17, "Predict parameters · sphere (S)", probability=1.,
+                            flags=("at_bound:R_1", "at_bound:sigma_nn_1"), intervals=intervals)
+        assert solution_export.at_bound_paths(solution) == {(0, "R"), (0, "sigma_nn")}
+        page.session.solutions = [solution]
+        page.session.solutions_selection = page.session.selection()
+        page.set_model(model)
+        page.render_results()
+        radius = page._row_paths.index((0, "R"))
+        assert page.parameters_table.item(radius, 2).text() == "± 0.50 ⚠"
+        assert page.parameters_table.item(radius, 2).toolTip().startswith(
+            "R stopped at a bound of its range: widen the range or fix it.")
+        distance = page._row_paths.index((0, "D"))
+        assert page.parameters_table.item(distance, 1).text() == "not determined (222 nm)"
+        assert page.parameters_table.item(distance, 2).text() == "⚠"
+        page.session.solutions = [replace(solution, flags=())]
+        page.render_results()
+        assert page.parameters_table.item(radius, 2).text() == "± 0.50"
+        assert page.parameters_table.item(distance, 1).text() != "not determined (222 nm)"
     finally:
         page.dispose()
 

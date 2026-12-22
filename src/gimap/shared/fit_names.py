@@ -69,7 +69,8 @@ DENSITY_NOTICE = ("This cut has {count} fitted points. The validation grid has 3
 PEAK_SPACING = ("At the intensity maximum (|q| = {peak} nm⁻¹), Δq is {spacing} nm⁻¹ "
                 "({ratio} times the validation spacing).")
 SPARSE_SAMPLING = "Fewer than 80 fitted points. Check whether the measured features are resolved."
-DENSE_SAMPLING = ("With more than 400 fitted points, sampling may fail and the fits may be compared by BIC. "
+DENSE_SAMPLING = ("With more than 400 fitted points, the sampling of the intervals may not converge; the solutions "
+                  "are then compared by χ² and their number of values. "
                   "To fit fewer, narrow the Fitting range (Curve step) to the q where the curve has its features.")
 BIC_WEIGHT = "BIC weight"
 MC_ERROR = "Mode log evidence {estimate} (bootstrap Monte Carlo error)."

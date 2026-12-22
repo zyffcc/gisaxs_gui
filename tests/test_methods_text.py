@@ -568,8 +568,8 @@ def test_a_mask_on_pixels_left_out_anyway_is_not_said_and_the_gap_guard_is() -> 
 
 
 def test_a_distance_and_centre_from_the_file_header_are_said_as_not_checked_on_a_standard():
-    """Without a fitted calibration in use, a distance or beam centre the profile took from the file header, or left
-    as a placeholder, is said as such (PM 14.12); a value typed by hand is not, nor one the frame no longer uses."""
+    """Without a fitted calibration in use, a distance or beam centre the profile took from the file header, left as a
+    placeholder or typed by hand is said as such (PM 14.12); not one the frame no longer uses."""
     record = copy.deepcopy(GIWAXS)
     record["geometry"].update(beam_center_x_px=612.4, beam_center_y_px=88.25)
     record["instrument_profile"]["geometry"] = dict(record["geometry"])
@@ -579,13 +579,19 @@ def test_a_distance_and_centre_from_the_file_header_are_said_as_not_checked_on_a
             "against a calibration standard.") in methods_text(record)
     profile["source"] = "distance: file header · beam centre: entered by hand · wavelength: file header"
     text = methods_text(record)
-    assert "The sample–detector distance was taken from the file header" in text and "beam centre was" not in text
+    assert "The sample–detector distance was taken from the file header" in text
+    assert "The beam centre was entered by hand, not refined on a calibration standard in GIMaP." in text
     profile["source"] = "distance: placeholder, not measured · beam centre: file header · wavelength: entered by hand"
     text = methods_text(record)
     assert "The sample–detector distance is a placeholder, not measured: the q values are not to be used." in text
     assert "The beam centre was taken from the file header and not checked against a calibration standard." in text
     profile["source"] = "entered by hand · wavelength: file header"
-    assert "file header and not checked" not in methods_text(record)
+    text = methods_text(record)
+    assert "file header and not checked" not in text
+    assert ("The sample–detector distance and the beam centre were entered by hand, not refined on a calibration "
+            "standard in GIMaP.") in text
+    profile["source"] = "distance: calib.poni · beam centre: calib.poni · wavelength: calib.poni"
+    assert "entered by hand" not in methods_text(record)  # a calibration made elsewhere
     profile["source"] = "distance: file header · beam centre: entered by hand · wavelength: file header"
     record["geometry"]["distance_m"] = 2 * record["geometry"]["distance_m"]  # changed since: not the header's
     assert "file header and not checked" not in methods_text(record)

@@ -64,7 +64,8 @@ TIPS_ANALYZE_ZH = {
         "拟合只用 |qy| 上的一条曲线：水平切线两半的平均，或其中一半——不会把两半放在一起拟合。拟合 ▸ 原位序列 "
         "从这个选择开始。保存拟合用曲线（上方“数据”）或拟合颗粒模型（下方）时才用到。",
     # -- Geometry… -------------------------------------------------------------------------------------------------
-    "Beam centre in pixel-edge coordinates: the first pixel's centre is 0.5.": "光束中心用像素边界坐标：第一个像素的中心是 0.5。",
+    "Beam centre in pixels of the image as shown: x from the left, y from the top; first pixel's centre 0.5.":
+        "光束中心按所显示图像的像素：x 从左、y 从上算起；第一个像素的中心是 0.5。",
     "Beam centre = direct beam in pixels, pixel j spanning [j, j+1] (the centre of the first pixel is 0.5).":
         "光束中心 = 直射束的像素位置，第 j 个像素覆盖 [j, j+1]（第一个像素的中心是 0.5）。",
     "Use this centre for this session and redraw the curves": "在本次会话中使用这个中心并重画曲线",

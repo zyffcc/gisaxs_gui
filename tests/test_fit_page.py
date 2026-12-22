@@ -367,7 +367,8 @@ def test_save_the_fit_the_plot_and_the_model_and_load_a_model(tmp_path, monkeypa
     page.run_fit()  # a curve that is not a GISAXS cut: Refine
     _wait(page)
     table = page.export_data_dialog(str(tmp_path / "fit.csv"))
-    header = (tmp_path / "fit.csv").read_text(encoding="utf-8").splitlines()[0]
+    header = next(line for line in (tmp_path / "fit.csv").read_text(encoding="utf-8").splitlines()
+                  if not line.startswith("#"))  # (after the # lines: source, model, columns, software)
     assert header.startswith("q_nm^-1,q_A^-1,I,sigma,model,residual")
     record = json.loads((tmp_path / "fit.json").read_text(encoding="utf-8"))
     assert record["model"]["spreads"] == "relative" and record["points"]["weighting"] == "sigma"
@@ -726,7 +727,8 @@ def test_the_methods_that_take_one_curve_go_over_to_the_mean_when_both_halves_ar
     assert page.export_data_dialog(tmp_path / "predicted.csv")
     record = json.loads((tmp_path / "predicted.json").read_text(encoding="utf-8"))
     assert record["points"]["side"] == record["points"]["halves_used"] == "mean" and record["points"]["count"] == 240
-    assert np.loadtxt(tmp_path / "predicted.csv", delimiter=",", skiprows=1).shape[0] == 240
+    lines = (tmp_path / "predicted.csv").read_text(encoding="utf-8").splitlines()
+    assert len([line for line in lines if line and not line.startswith("#")]) - 1 == 240  # (minus the names)
 
     # Within a fitting range: the same, on the points of the mean inside it.
     page.set_side("both")

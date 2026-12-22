@@ -87,8 +87,15 @@ PLACEHOLDER_GEOMETRY = {
     ("distance", "centre"): ("The sample–detector distance and the beam centre are placeholders, not measured: the q "
                              "values are not to be used."),
 }
+TYPED_GEOMETRY = {
+    ("distance",): "The sample–detector distance was entered by hand, not refined on a calibration standard in GIMaP.",
+    ("centre",): "The beam centre was entered by hand, not refined on a calibration standard in GIMaP.",
+    ("distance", "centre"): ("The sample–detector distance and the beam centre were entered by hand, not refined on a "
+                             "calibration standard in GIMaP."),
+}
 """When no fitted calibration is in use and the instrument profile's source names the frame's distance or beam centre
-as the file header's or a placeholder (the Enter Geometry dialog's save, ``geometry_dialog.source_text``)."""
+as the file header's, a placeholder or typed by hand (the Enter Geometry dialog's save,
+``geometry_dialog.source_text``): the reader learns which values no standard checked here."""
 LINES_WITHIN = ("On the calibration image integrated with this geometry, the {lines} lines of the standard lie within "
                 "{largest} % of their q (mean {mean} %): the systematic uncertainty this calibration gives absolute q "
                 "values and d-spacings within the q range of those lines, to which the sample's position and the "
@@ -300,9 +307,9 @@ def _recorded(record: Mapping[str, Any]) -> list:
 
 
 def _unchecked(record: Mapping[str, Any], geometry: Mapping[str, Any]) -> list:
-    """``HEADER_GEOMETRY`` and ``PLACEHOLDER_GEOMETRY`` for the distance and beam centre the frame still has from its
-    instrument profile, when no fitted calibration is in use; nothing for a value typed by hand or read from a .poni
-    file, which may come from a calibration made elsewhere."""
+    """``HEADER_GEOMETRY``, ``PLACEHOLDER_GEOMETRY`` and ``TYPED_GEOMETRY`` for the distance and beam centre the frame
+    still has from its instrument profile, when no fitted calibration is in use; nothing for a value read from a .poni
+    file, a calibration made elsewhere."""
     if calibration_in_use(record) is not None:
         return []
     from src.gimap.shared.geometry.calibration_origin import geometry_field_sources
@@ -313,7 +320,8 @@ def _unchecked(record: Mapping[str, Any], geometry: Mapping[str, Any]) -> list:
     same = {"distance": _same(geometry, given, ("distance_m",), 1e-9),
             "centre": _same(geometry, given, ("beam_center_x_px", "beam_center_y_px"), 1e-3)}
     sentences = []
-    for kind, templates in (("header", HEADER_GEOMETRY), ("placeholder", PLACEHOLDER_GEOMETRY)):
+    for kind, templates in (("header", HEADER_GEOMETRY), ("placeholder", PLACEHOLDER_GEOMETRY),
+                            ("typed", TYPED_GEOMETRY)):
         fields = tuple(field for field in ("distance", "centre") if said.get(field) == kind and same[field])
         if fields:
             sentences.append(Phrase(templates[fields]))
@@ -820,7 +828,7 @@ TEMPLATES = tuple(dict.fromkeys(
     [value for name, value in globals().items() if name.isupper() and isinstance(value, str)
      and name not in ("REPOSITORY_URL", "SOFTWARE", "CRITICAL_DEFAULT")] + list(ERRORS.values())
     + list(CALIBRATION_METHODS.values()) + list(ENERGY_SOURCES.values()) + list(HEADER_GEOMETRY.values())
-    + list(PLACEHOLDER_GEOMETRY.values())))
+    + list(PLACEHOLDER_GEOMETRY.values()) + list(TYPED_GEOMETRY.values())))
 """Every template a paragraph can use (each needs its translation)."""
 
 __all__ = ["Listing", "Phrase", "TEMPLATES", "calibration_in_use", "mask_edits_in_effect", "methods_sentences",

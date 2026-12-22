@@ -88,7 +88,9 @@ def test_manual_contributions_are_additive_and_visibility_keeps_full_export(page
     assert all(remaining_colors[name] == colors[name] for name in hidden)
     assert page.session.model == model
     assert page.export_data_dialog(after) == after
-    assert before.read_bytes() == after.read_bytes()
+    def table(path):  # (the # line naming the record beside each table differs: all_terms.json, hidden_term.json)
+        return [line for line in path.read_text(encoding="utf-8").splitlines() if not line.startswith("# model:")]
+    assert table(before) == table(after)
     page.terms_check.setChecked(False)
     page.terms_check.setChecked(True)
     assert not page._component_actions["1: Sphere"].isChecked()

@@ -8,10 +8,11 @@ PARTICLE_SHAPE_ZH = {
     "from the notes": "来自笔记",
     "from the file's header": "来自文件头",
     "its Fresnel coefficients make the four-term DWBA of the fit": "拟合的四项 DWBA 用它的 Fresnel 系数",
-    "The fit did not know the substrate: it used the Born term at the cut's q_z (third level). Choose the substrate "
-    "and run again: the four-term DWBA then also describes the reflections at the surface (fourth level).":
-        "拟合不知道基底：它用的是切线 q_z 处的 Born 项（第三层）。选择基底后再运行一次：四项 DWBA 会把表面的反射也算进去"
-        "（第四层）。",
+    "The fit did not know the substrate, so it left the strength of the reflection at the surface free "
+    "(third level). Choose the substrate and run again: the four-term DWBA then computes the "
+    "reflections at the surface from it (fourth level).":
+        "拟合不知道基底，所以表面反射的强度是自由参数（第三级）。选择基底后再运行一次：四项 DWBA 会由基底算出表面的反射"
+        "（第四级）。",
     "The cut was fitted on this substrate (four-term DWBA). Choose another and run again, or Choose… to fit without a "
     "substrate.": "切线已按这种基底拟合（四项 DWBA）。选另一种后再运行一次；或选“选择…”，不带基底拟合。",
     "The cut was fitted with one population of this shape. Choose another and run again, or Choose… to let the fit "

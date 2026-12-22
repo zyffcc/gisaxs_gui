@@ -179,6 +179,8 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
               "series": "at the cut of the series"}.get(
         cuts.get("horizontal_source"), "set by hand"
     )
+    if cuts.get("horizontal_source") == "yoneda" and cuts.get("yoneda_above_any"):
+        source = "at the brightest row beside the specular rod (above any critical angle: no Yoneda band)"
     alpha = cuts.get("yoneda_alpha_f_deg")
     lines.append(
         f"- horizontal cut I(qy) {source}: {horizontal}"
@@ -281,7 +283,11 @@ def _posterior_rows(solution):
         return []
     refined = solution.get("least_squares_values") or {}
     intervals = solution.get("intervals") or {}
-    lines = ["", "| parameter | least-squares value | posterior median | posterior 68 % |", "|---|---|---|---|"]
+    flags = {str(flag).split(":", 1)[0] for flag in solution.get("flags") or ()}
+    rough = (" (sampling not converged: rough)" if "bic" in flags
+             else " (few effective samples: rough)" if "low_ess" in flags else "")
+    lines = ["", f"| parameter | least-squares value | posterior median{rough} | posterior 68 %{rough} |",
+             "|---|---|---|---|"]
     for name, row in medians.items():
         median, low, high = fit_names.interval_values(row.get("median"), row.get("low68"), row.get("high68"))
         reported = intervals.get(name) or {}

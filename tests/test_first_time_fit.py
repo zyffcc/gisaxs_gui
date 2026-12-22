@@ -36,6 +36,7 @@ def test_predict_describes_the_halves_before_running_and_results_expose_both_exp
         QTest.mouseClick(page.export_data_step_button, Qt.LeftButton)
         record = json.loads(target.with_suffix(".json").read_text(encoding="utf-8"))
         assert record["points"]["side"] == "mean" and record["model"]["components"]
-        assert target.read_text(encoding="utf-8").startswith("q")
+        text = target.read_text(encoding="utf-8")  # the # lines of its source, then the columns
+        assert text.startswith("# GIMaP fit table of ") and "\nq_nm^-1," in text
     finally:
         page.dispose()

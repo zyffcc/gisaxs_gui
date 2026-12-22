@@ -212,6 +212,17 @@ def test_the_critical_angle_of_the_band_needs_an_incidence_measured_without_it()
     from_band = dict(from_specular, used_estimators=["yoneda", "specular"])
     report = gisaxs_model_free_report(_frame(measurement=from_band, band=0.18))
     assert next(row for row in report.rows if row.key == "yoneda").value == EXIT_VALUE  # circular: not αc
+    from src.gimap.features.analyze.application.gisaxs_model_free import (
+        CRITICAL_TIP, CRITICAL_TIP_SET, incidence_source)
+    assert yoneda.tip == CRITICAL_TIP and incidence_source(_frame(measurement=from_specular)) == "measured on the frame"
+    # αi typed and kept; the frame's measurement agrees within 3σ: said as set, with the measured value beside it
+    agrees = dict(from_specular, deg=INCIDENCE - 0.004, applied_deg=None)
+    yoneda = next(row for row in gisaxs_model_free_report(_frame(measurement=agrees, band=0.18)).rows
+                  if row.key == "yoneda")
+    assert yoneda.value == CRITICAL_VALUE and yoneda.tip == CRITICAL_TIP_SET
+    assert " ± " in yoneda.tip_values["measured"] and float(yoneda.tip_values["measured"].split()[0]) == pytest.approx(
+        INCIDENCE - 0.004, abs=0.001)
+    assert incidence_source(_frame(measurement=agrees)) == "set; the frame's measurement agrees"
 
 
 def test_a_brightest_row_at_the_end_of_the_range_searched_is_no_band_and_no_critical_angle():
@@ -578,3 +589,33 @@ def test_one_high_bin_beyond_a_gap_or_an_ordered_film_gives_no_bound():
         return 6e3 * (1 / (1 + (q / 0.01) ** 2) ** 2 + 0.02 + orders) + 4800 * (q / 0.06) ** 6
     found = cut_spacing(*_counts(lattice, 3))
     assert found.structure is not None and found.rise is None
+
+
+def test_a_beam_centre_counted_from_the_bottom_gives_no_yoneda_band_above_any_critical_angle() -> None:
+    """The public GALAXI frame with its beam centre's y counted from the bottom edge instead of the top: the brightest
+    row beside the specular rod lies at the top of the frame, above the critical angle of any material, so the card
+    reads no band and points at the beam centre, without a critical angle (PM 8.8). With the right centre: the band."""
+    from types import SimpleNamespace
+
+    from src.gimap.features.analyze.application.gisaxs_model_free import ABOVE_VALUE, NEXT_CENTRE
+    from src.gimap.features.analyze.application.model_free import CHECK, OK
+    from src.gimap.features.analyze.domain import reduce_gisaxs, valid_pixels
+    from src.gimap.shared.detector_io.loading import load_detector_image
+    from src.gimap.shared.geometry import DetectorGeometry
+    from tests.insitu_frames import GALAXI
+
+    data = np.asarray(load_detector_image(str(GALAXI)).data, dtype=float)
+    rows = {}
+    for name, y in (("right", 719.6), ("bottom", 323.4)):  # (the source documents 323.4 px from the bottom)
+        geometry = DetectorGeometry(172e-6, 172e-6, 1.730, 597.1, y, 1.34, 0.463)
+        reduction = reduce_gisaxs(data, valid_pixels(data), geometry)
+        analysis = SimpleNamespace(reduction=reduction, path="galaxi_data.tif", frame_index=0, geometry=geometry,
+                                   incidence_preview=False, incidence_measurement=None)
+        rows[name] = gisaxs_model_free_report(analysis)
+    right, wrong = rows["right"], rows["bottom"]
+    assert right.rows[2].mark == OK and not right.yoneda.get("too_high")
+    band = wrong.rows[2]
+    assert band.mark == CHECK and band.value == ABOVE_VALUE and band.next == NEXT_CENTRE
+    assert band.values["limit"] == "0.59" and band.values["angle"].startswith("1.36")
+    assert wrong.yoneda["too_high"] and not wrong.yoneda["found"] and "critical_angle_deg" not in wrong.yoneda
+    assert "y counts from the top edge" in band.tip

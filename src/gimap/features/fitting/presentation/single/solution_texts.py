@@ -19,7 +19,7 @@ from ...application.fit_quality import PRECISE_DATA, precise_data
 
 SHORT_FLAGS = {
     "unconstrained": "not determined: {name}", "at_bound": "at bound: {name}", "correlated": "correlated: {name}",
-    "low_ess": "few samples", "bic": "compared by BIC", "model_error": "model error", "large": "large: {name}",
+    "low_ess": "few samples", "bic": "sampling not converged", "model_error": "model error", "large": "large: {name}",
     "qzR_cov": "interval coverage: {name}", "qzR_fail": "level 2 fails: {name}",
     "cyl_sphere": "possible sphere: {name}",
     "small": "small: {name}", "qzR": "q_z·R high: {name}", "absent": "population {name} unused",

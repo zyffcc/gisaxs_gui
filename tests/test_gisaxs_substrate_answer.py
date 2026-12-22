@@ -60,7 +60,7 @@ def test_the_substrate_field_speaks_chinese(qt_application) -> None:
     try:
         form.show_questions([], substrate_level=3)
         field = form.fields["substrate"]
-        assert field.itemText(3) == "玻璃（平板玻璃）" and "第三层" in field.toolTip()
+        assert field.itemText(3) == "玻璃（平板玻璃）" and "第三级" in field.toolTip()
         assert form.form.labelForField(field).text() == "基底（GISAXS）"
     finally:
         form.deleteLater()

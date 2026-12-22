@@ -3992,11 +3992,17 @@ row gives
 ```
 
 with r_e = 2.818 × 10⁻⁵ Å and σ_α the half row combined with the error of α_i. An α_i measured from the band itself
-assumed an α_c and cannot give it back, and a typed α_i is not checked on the frame: the row then gives the exit angle
-and asks for the measurement. A brightest row at or below the sample horizon (α_Y ≤ 0) cannot be a Yoneda band where α_i and
+assumed an α_c and cannot give it back, and a typed α_i counts only when that measurement on the frame agrees with it
+within 3σ (the tooltip then gives both values): otherwise the row gives the exit angle and asks for the measurement. A brightest row at or below the sample horizon (α_Y ≤ 0) cannot be a Yoneda band where α_i and
 the beam centre place the horizon: one of them is likely off, and the row says so and asks to check them. A brightest
 row within one row of an end of the search window (α_f = 1.5° or the top of the frame) is no band either: the intensity
-still rises there, and the row says that none lies inside and gives no α_c or ρ_e. Absorption moves the maximum of the band slightly below α_c and the angular resolution
+still rises there, and the row says that none lies inside and gives no α_c or ρ_e. Nor is a brightest row above
+0.44° per Å of wavelength (0.59° at λ = 1.34 Å): no material has a larger critical angle, since osmium, the densest
+solid (5.4 e⁻/Å³), gives 0.40° per Å by (8.9), and the bound keeps a tenth to spare. Such a row comes from a beam centre
+or α_i that is off, most often a centre whose y was counted from the bottom edge of the image, or from a Bragg or
+form-factor maximum brighter than the band; the row says so and gives no α_c or ρ_e, and Run Automatic Analysis lists
+the beam centre to check. The horizontal cut stays at that row until the centre is corrected or the band is moved by
+hand. Absorption moves the maximum of the band slightly below α_c and the angular resolution
 slightly above, so α_c is called apparent. Example (invented): α_Y = 0.180° at λ = 1 Å gives ρ_e = 1.10 e⁻/Å³.
 With a second band (section 6.7) the row gives its exit angle too, and with α_i measured on the frame its α_c and ρ_e
 by (8.9), with the same σ_α: a film and its substrate.
@@ -8220,9 +8226,10 @@ named by these ranges and not by their names; the q box; for GISAXS the q range 
   small angles the rings fix only the product of distance and wavelength, 3.3). A manual or unverified geometry gives
   no such sentence; a fitted one without 1σ gives the standard, the rings, the line check and the energy remark only.
   Without a fitted calibration in use, a distance or beam centre that the instrument profile took from the file
-  header, or left as a placeholder, is said so while the frame still has it: *… taken from the file header and
-  not checked against a calibration standard*, or *… a placeholder, not measured: the q values are not to be used*. A value
-  typed by hand or read from a .poni file gives no sentence: it may come from a calibration made elsewhere.
+  header, left as a placeholder or that was typed by hand is said so while the frame still has it: *… taken from the
+  file header and not checked against a calibration standard*, *… a placeholder, not measured: the q values are not to
+  be used*, or *… entered by hand, not refined on a calibration standard in GIMaP*. A value read from a .poni file
+  gives no sentence: it comes from a calibration made elsewhere.
 - File names, folders and instrument-profile names are never written, nor the calibration image's name; they remain
   in the record and in the `#` lines (14.3). The beamline and the sample are not in the record and are not said.
 - Numbers have fixed digits: λ to 6 significant digits, E to 0.01 keV, the distance to 0.1 mm, angles and q to 3–4

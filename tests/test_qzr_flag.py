@@ -245,7 +245,7 @@ def test_automatic_report_records_the_level_and_the_flags_of_the_fit(known_angle
     assert decision["why"] in pipeline_markdown(report).split("## Decisions")[1].split("## Steps")[0]
     apply_language("zh")
     try:
-        assert words(decision["decision"]).startswith("第三层" if known_angles else "第一层")
+        assert words(decision["decision"]).startswith("第三级" if known_angles else "第一级")
         assert words(decision["why"]).startswith("取切线 q_z" if known_angles else "切线的入射角或出射角未知")
         assert ("出射反射路径" in words(decision["why"])) == known_angles
     finally:

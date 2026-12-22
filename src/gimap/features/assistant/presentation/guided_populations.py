@@ -44,6 +44,9 @@ NEXT_OPEN = "not determined (this fit {radius} nm; {about})"
 """A radius the curve does not determine: said first, the number after it (as the Results card says it)."""
 OTHER_FITS = "other fits of this model give {values} nm"
 WEIGHT = "weight {weight}"
+SHARE = "{percent} % of the intensity"
+"""A population's share of the intensity over the fitted points, said instead of its weight (a normalised Scale,
+which a small particle keeps tiny however much it scatters) when the record has it."""
 NOT_USED = "not used (Scale 0)"
 NOT_DETERMINED = "not determined"
 COMPETING = "not determined: other fits of this model give {values} nm"
@@ -126,6 +129,21 @@ def _weight(component: dict) -> str:
     return "< 0.001" if value <= 0.0 else f"{value:g}"
 
 
+def _scattered(component: dict):
+    """The recorded share of the intensity (``intensity_share``), or None: an older record has only the weight."""
+    try:
+        value = float(component.get("intensity_share"))
+    except (TypeError, ValueError):
+        return None
+    return value if math.isfinite(value) else None
+
+
+def share_percent(share: float) -> str:
+    """A share of the intensity in per cent: one decimal below 10 %."""
+    value = 100.0 * share
+    return f"{value:.1f}" if value < 10 else f"{value:.0f}"
+
+
 def _bounds(solution: dict, count: int) -> tuple[set, dict[int, list[str]], list[str]]:
     """(indices whose radius is at a bound, index → its other values at a bound with their numbers, the values of
     the whole curve at a bound), in the interface language."""
@@ -160,6 +178,9 @@ def population_facts(solution: dict, undecided: dict | None = None, error: float
     flagged = _flagged(solution)
     at_bound, others, _curve = _bounds(solution, len(components))
     zh = current_language() == "zh"
+    kinds_of_solution = {fit_names.flag_names(flag)[0] for flag in solution.get("flags") or ()}
+    # how the posterior's sampling ended (a least-squares fit that did not converge is the whole fit's doubt)
+    unconverged = "bic" if "bic" in kinds_of_solution else "low_ess" if "low_ess" in kinds_of_solution else ""
     order = sorted((i for i, c in enumerate(components) if c.get("R") is not None), key=lambda i: float(components[i]["R"]))
     weighed = len(order) > 1 and any(_weight(components[i]) not in ("", "< 0.001") for i in order)  # weights recorded
     facts = []
@@ -186,6 +207,7 @@ def population_facts(solution: dict, undecided: dict | None = None, error: float
             "absent": _absent(components[index], kinds),
             "weight": _weight(components[index]) if weighed else "",
             "share": share if share is not None and math.isfinite(share) else None,
+            "scattered": _scattered(components[index]),  # the share of the intensity itself, when recorded
             "competing": shown,
             "undetermined": not shown and bool(index in at_bound or ("R", number) in undecided
                                                or kinds & (UNDETERMINED_FLAGS - ({"qzR_cov"} if error else set()))),
@@ -196,6 +218,7 @@ def population_facts(solution: dict, undecided: dict | None = None, error: float
             "biased": "qzR" in kinds,
             "shape_open": "cyl_sphere" in kinds,
             "others": list(others.get(index, ())),
+            "unconverged": unconverged,  # bic or low_ess: the solution's posterior sampling did not converge
         })
     return facts
 
@@ -219,6 +242,8 @@ def population_text(solution: dict, undecided: dict | None = None, error: float 
         about = [fact["name"]]
         if fact["absent"]:
             about.append(tr(NOT_USED))
+        elif fact["scattered"] is not None and len(facts) > 1:
+            about.append(trf(SHARE, percent=share_percent(fact["scattered"])))
         elif fact["weight"]:
             about.append(trf(WEIGHT, weight=fact["weight"]))
         unsettled = bool(fact["competing"] or fact["undetermined"])
@@ -246,7 +271,7 @@ def tentative_text(fit: dict, solution: dict) -> str:
     return tr(TENTATIVE_TWO) if len(others) == 1 else trf(TENTATIVE_MANY, n=len(others) + 1)
 
 
-__all__ = ["COMPETING", "FAMILY_NAMES", "FIRST", "FIRST_OPEN", "MAY_BE_BIASED", "NEXT", "NEXT_OPEN", "NOT_DETERMINED",
-           "NOT_USED", "OTHER_FITS", "TENTATIVE_MANY", "left_aside",
-           "SPAN", "TENTATIVE_TWO", "UNDETERMINED_FLAGS", "WEIGHT", "WITHIN", "population_facts", "population_text",
-           "span_text", "tentative_text"]
+__all__ = ["COMPETING", "FAMILY_NAMES", "FIRST", "FIRST_OPEN", "MAY_BE_BIASED", "NEXT", "NEXT_OPEN",
+           "NOT_DETERMINED", "NOT_USED", "OTHER_FITS", "TENTATIVE_MANY", "left_aside", "SHARE", "SPAN",
+           "TENTATIVE_TWO", "UNDETERMINED_FLAGS", "WEIGHT", "WITHIN", "population_facts", "population_text",
+           "share_percent", "span_text", "tentative_text"]

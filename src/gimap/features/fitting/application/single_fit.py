@@ -496,6 +496,27 @@ def export_table(model: FitModel, data: FitData) -> tuple[list[str], np.ndarray]
     return names, np.column_stack(columns)
 
 
+def export_header(record: dict, record_name: str) -> list[str]:
+    """The ``#`` lines above the columns of a saved fit table (``export_table``): the curve it is from, the model's
+    state and its χ²ᵣ, the record beside it (the model, every value and error, how the fit was made) and the version,
+    so the table says where its numbers come from on its own."""
+    curve = record.get("curve") or {}
+    name = curve.get("name") or "curve"
+    lines = [f"# GIMaP fit table of {name}" + (f" ({curve['path']})" if curve.get("path") else "")]
+    fit = record.get("fit") or {}
+    state = record.get("displayed_model_state") or ("fitted" if fit else "not fitted")
+    with_sigma = (record.get("points") or {}).get("residual", "standardized_intensity") == "standardized_intensity"
+    key, said = ("chi2_reduced", "chi2_reduced") if with_sigma else ("log_rmse", "RMS of ln(I/model)")
+    value = fit.get(key) if with_sigma else record.get("log_rmse")
+    finite = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    quality = f"; {said} {value:.4g}" if finite else ""
+    lines.append(f"# model: {state}{quality}; every value with its error in {record_name}")
+    residual = "(I - model)/sigma" if with_sigma else "ln(I/model) (no sigma)"
+    lines.append(f"# the table: q in 1/nm and 1/A, I and sigma as read, the model, {residual}, each term")
+    lines.append(f"# software: {record.get('software_version') or SOFTWARE}")
+    return lines
+
+
 def derived_values(component: Component) -> dict:
     size = number_size(component)  # None: not defined for this intensity-weighted width (fit_model.number_size)
     by_intensity = intensity_size(component)
@@ -574,14 +595,14 @@ def fit_record(model: FitModel, data: FitData, curve: Optional[Curve], *, side: 
     return record
 
 
-__all__ = [
-    "ANALYZE_SIDES", "BASE_GLOBALS", "DEFAULT_INTERFERENCE", "FAMILIES", "INTERFERENCES", "NETWORK_FAMILIES",
-    "tail_for_curve", "with_interference", "GLOBALS", "GRAZING", "INFO", "RESOLUTION", "grazing", "qz_plus_r", "derived_values",
-    "intensity_size", "number_size", "sigma_nn_over_d", "SIZE_LAWS", "LINEAR", "NM_PER_A", "PHASES", "PROGRESS_LINE", "SIDES",
-    "BOTH_USES_MEAN", "NO_POSITIVE_POINT", "START_KEPT", "TOO_FEW_FOR_FREE", "ONE_CURVE_METHODS", "CURVE_FIT_MIN_POINTS", "SERIES_SIDES", "TOO_FEW_FOR_CURVE_FIT",
-    "Component", "Curve", "FitData", "FitModel", "FitResult", "FitStopped", "MissingHalf", "Parameter", "PreparedCurve",
-    "REFINE_RESTARTS", "RESTART_TOLERANCE", "converged_again", "evaluate", "export_table", "fit", "fit_record", "fit_resolving",
-    "fit_scales", "fitted_parameters", "from_manual", "left_out_points", "log_rmse",
-    "model_from_dict", "model_from_solution", "model_to_dict", "new_component", "parameter_text", "point_key",
-    "prepare_curve", "prepare_points", "residuals", "to_manual", "explicit_limits", "solution_deviation",
-]
+__all__ = ["ANALYZE_SIDES", "BASE_GLOBALS", "DEFAULT_INTERFERENCE", "FAMILIES", "INTERFERENCES", "NETWORK_FAMILIES",
+           "tail_for_curve", "with_interference", "GLOBALS", "GRAZING", "INFO", "RESOLUTION", "grazing", "qz_plus_r",
+           "derived_values", "intensity_size", "number_size", "sigma_nn_over_d", "SIZE_LAWS", "LINEAR", "NM_PER_A",
+           "PHASES", "PROGRESS_LINE", "SIDES", "BOTH_USES_MEAN", "NO_POSITIVE_POINT", "START_KEPT",
+           "TOO_FEW_FOR_FREE", "ONE_CURVE_METHODS", "CURVE_FIT_MIN_POINTS", "SERIES_SIDES", "TOO_FEW_FOR_CURVE_FIT",
+           "Component", "Curve", "FitData", "FitModel", "FitResult", "FitStopped", "MissingHalf", "Parameter",
+           "PreparedCurve", "REFINE_RESTARTS", "RESTART_TOLERANCE", "converged_again", "evaluate", "export_header",
+           "export_table", "fit", "fit_record", "fit_resolving", "fit_scales", "fitted_parameters", "from_manual",
+           "left_out_points", "log_rmse", "model_from_dict", "model_from_solution", "model_to_dict", "new_component",
+           "parameter_text", "point_key", "prepare_curve", "prepare_points", "residuals", "to_manual",
+           "explicit_limits", "solution_deviation"]

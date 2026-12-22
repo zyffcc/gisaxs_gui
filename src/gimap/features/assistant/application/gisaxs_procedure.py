@@ -163,6 +163,11 @@ RADIUS_OPEN = ("{names}: not determined by this cut alone. At this q_z·R, fits 
                "composition often place the radius elsewhere.")
 """A radius flagged ``qzR_cov`` without a stated error (``gisaxs_choice.open_radii``): a point to check, with the shape."""
 YONEDA_CUT = "at the Yoneda band, αf = {alpha}° ({where})"
+ABOVE_ANY_CUT = "at the brightest row beside the specular rod, αf = {alpha}° ({where}): no Yoneda band"
+ABOVE_ANY = ("The brightest row beside the specular rod is at αf = {alpha}°, above the critical angle of any material "
+             "({limit}° at most at this wavelength): it is no Yoneda band, so the horizontal cut is not at the band.")
+ABOVE_ANY_HINT = ("Check the beam centre in Analyze ▸ Geometry (y counts from the top edge of the image as shown) and "
+                  "αi; or drag the yellow band on the image to the Yoneda row.")
 YONEDA_WHY = "the diffuse maximum just above the sample horizon, where the in-plane structure is strongest"
 TWO_BANDS_CUT = "at the brighter of two Yoneda bands, αf = {alpha}° ({where}); the other at αf = {other}°"
 TWO_BANDS_WHY = ("two layers of different electron density, such as a film and its substrate, or, below the brighter "
@@ -221,6 +226,10 @@ SYMMETRY_FAILED = ("The symmetry axis of the horizontal cut could not be found (
                    "the calibration's, not checked against the frame.")
 SYMMETRY_FAILED_HINT = ("Check that the calibration belongs to this frame and that the cut has measured pixels on "
                         "both sides of the beam.")
+SYMMETRY_SHIFT = ("The symmetry axis is {shift} px from the calibrated centre: check the calibration or the sample "
+                  "alignment.")
+SYMMETRY_SHIFT_HINT = "Look at the horizontal cut: its halves should mirror each other."
+SYMMETRY_WHY = "the horizontal cut must be symmetric about qy = 0; the direct beam itself is hidden by the beam stop"
 
 
 class GisaxsProcedureMixin:
@@ -243,15 +252,9 @@ class GisaxsProcedureMixin:
             else:
                 self._decide(
                     "beam centre", f"x {symmetry['initial_x_px']:.2f} → {symmetry['x_px']:.2f} px ({shift:+.2f} px)"
-                    if symmetry.get("changed") else "already on the symmetry axis",
-                    "the horizontal cut must be symmetric about qy = 0; the direct beam itself is hidden by the beam stop",
-                )
+                    if symmetry.get("changed") else "already on the symmetry axis", SYMMETRY_WHY)
             if abs(shift) > 20 and not symmetry.get("not_applied"):
-                self._attention(
-                    "beam centre",
-                    f"The symmetry axis is {shift:+.0f} px from the calibrated centre: check the calibration or "
-                    "the sample alignment.", None, "Look at the horizontal cut: its halves should mirror each other.",
-                )
+                self._attention("beam centre", SYMMETRY_SHIFT.format(shift=f"{shift:+.0f}"), None, SYMMETRY_SHIFT_HINT)
         else:  # never plain OK on a centre nobody could check
             self._attention("beam centre", SYMMETRY_FAILED.format(reason=self._run.steps[-1]["summary"]), None,
                             SYMMETRY_FAILED_HINT)
@@ -282,7 +285,12 @@ class GisaxsProcedureMixin:
         # The rows the cut uses, both ends included (as Analyze's Cuts card says them).
         where = cut_locations(cuts, self.catalog.results.status)[0]
         other = cuts.get("yoneda_second_band_alpha_f_deg")
-        if source == "yoneda" and other is not None:  # a film and its substrate: the brighter band is cut
+        if source == "yoneda" and cuts.get("yoneda_above_any"):  # (a beam centre or αi that is off, as a rule)
+            alpha = f"{cuts.get('yoneda_alpha_f_deg'):.3f}"
+            self._decide("horizontal cut", ABOVE_ANY_CUT.format(alpha=alpha, where=where), "")
+            self._attention("Yoneda band", ABOVE_ANY.format(alpha=alpha, limit=f"{cuts['yoneda_above_any']:.2g}"),
+                            None, ABOVE_ANY_HINT)
+        elif source == "yoneda" and other is not None:  # a film and its substrate: the brighter band is cut
             self._decide(
                 "horizontal cut", TWO_BANDS_CUT.format(alpha=f"{cuts.get('yoneda_alpha_f_deg'):.3f}", where=where,
                                                        other=f"{other:.3f}"),
@@ -536,4 +544,6 @@ class GisaxsProcedureMixin:
 
 __all__ = ["AT_BOUND", "AT_ZERO", "GisaxsProcedureMixin", "MODEL_SPREAD", "POOR_FIT", "POOR_FIT_HINT",
     "PRECISE_FIT", "PRECISE_WHY", "SYSTEMATIC_MISFIT", "SYSTEMATIC_SIZE", "PROBABLE", "TWO_BANDS_CUT",
-    "TWO_BANDS_WHY", "YONEDA_CUT", "YONEDA_WHY"]
+    "TWO_BANDS_WHY", "YONEDA_CUT", "YONEDA_WHY", "ABOVE_ANY", "ABOVE_ANY_CUT", "ABOVE_ANY_HINT", "SYMMETRY_FAILED",
+    "SYMMETRY_FAILED_HINT", "SYMMETRY_FAR", "SYMMETRY_FAR_DECISION", "SYMMETRY_FAR_HINT", "SYMMETRY_SHIFT",
+    "SYMMETRY_SHIFT_HINT", "SYMMETRY_WHY"]

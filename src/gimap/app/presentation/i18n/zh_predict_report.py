@@ -11,8 +11,8 @@ PREDICT_REPORT_ZH = {
     "Sampled central 68 % interval [{low}, {high}].": "抽样得到的中央 68 % 区间 [{low}, {high}]。",
     "Export each solution's probability or BIC weight, χ²ᵣ, flags, least-squares values, posterior quantiles and fitted curves.":
         "导出各解的概率或 BIC 权重、χ²ᵣ、标记、最小二乘值、后验分位数和拟合曲线。",
-    "Measured q_z for level-1 flags (nm⁻¹)": "用于第一层提示的实测 q_z（nm⁻¹）",
-    "Measured q_z for level-1 flags must be within (0, 10] nm⁻¹.": "用于第一层提示的实测 q_z 须在 (0, 10] nm⁻¹ 内。",
+    "Measured q_z for level-1 flags (nm⁻¹)": "用于第一级提示的实测 q_z（nm⁻¹）",
+    "Measured q_z for level-1 flags must be within (0, 10] nm⁻¹.": "用于第一级提示的实测 q_z 须在 (0, 10] nm⁻¹ 内。",
     "Network-proposal log evidence {z} ± {error} (bootstrap Monte Carlo error).":
         "网络候选样本的对数证据 {z} ± {error}（自助法估计的蒙特卡罗误差）。",
     "± half the width of the 68 % posterior interval [{low}, {high}], extended to include the least-squares value.":
@@ -36,10 +36,10 @@ PREDICT_REPORT_ZH = {
     "error ({names}); report the interval, not the value alone":
         "精修值位于后验的边缘：模型只在模型误差之内描述这条曲线（{names}）；请报告区间，而不只报告这个值",
     "{name}: the second level does not describe this q_z·R; use the third level or the four-term DWBA":
-        "{name}：第二层模型无法描述此 q_z·R，请使用第三层或四项 DWBA",
+        "{name}：第二级模型无法描述此 q_z·R，请使用第三级或四项 DWBA",
     "{name}: may stand for a sphere of this radius at high q_z·R": "{name}：在较高 q_z·R 处可能代表具有该半径的球",
     "interval coverage: {name}": "区间覆盖率：{name}",
-    "level 2 fails: {name}": "第二层模型失效：{name}",
+    "level 2 fails: {name}": "第二级模型失效：{name}",
     "possible sphere: {name}": "可能是球：{name}",
     "Reflected beam present in the data": "数据中有反射束",
     "BIC weight": "BIC 权重",

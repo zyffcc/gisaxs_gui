@@ -44,6 +44,8 @@ from .guided_populations import population_text, tentative_text
 from .guided_text import GOOD, NOTE, WARN, ask_save_path, badge, label, listed, save_failed_toast, saved_toast, table
 from .guided_words import parts, words
 
+ABOVE_ANY_BADGE = ("At the brightest row beside the specular rod (αf = {alpha}°), rows {rows}: above the "
+                   "critical angle of any material, so no Yoneda band. Check the beam centre and αi.")
 NM_PER_A = 10.0
 LOGNORMAL_TIP = ("σR/R of this solution ended at its upper bound. Open it in Fitting with its sizes as a log-normal by "
                  "number of the same mean and spread by number, and refine it there; Fitting reports R as the median by "
@@ -67,7 +69,14 @@ FIT_NUMBERS = (1, 2, 3, 4, 5)
 FIT_COPY_HEADERS = ("model", "probability", "R (nm)", "h (nm)", "D (nm)", "χ²ᵣ")
 """The fit table's columns with their units, for copied rows."""
 DETAILS = (("R", "R", " nm"), ("sigma_R", "σR/R", ""), ("h", "h", " nm"), ("sigma_h", "σh/h", ""), ("D", "D", " nm"),
-           ("sigma_D", "σD/D", ""), ("weight", "weight", ""))
+           ("sigma_nn", "σnn/D", ""), ("sigma_D", "σD/D", ""), ("weight", "weight", ""))
+"""The values of a solution in its tooltip: the disorder of D as σnn/D, Fitting's and the report's name for it (σD/D
+only in a record without it)."""
+
+
+def shown_value(component: dict, key: str) -> bool:
+    """Whether a value of ``DETAILS`` is given for ``component``: σD/D = σnn/D / √(2π) only without σnn/D."""
+    return component.get(key) is not None and not (key == "sigma_D" and component.get("sigma_nn") is not None)
 BOUNDS_WARNING = "Not determined by the curve (at a search bound) — {rows}"
 BOUNDS_WHOLE = "Values at a search bound, not determined by the curve — {rows}."
 """The values of the solutions that ended on a bound of their range: a warning with their names by rank, which bound
@@ -122,7 +131,8 @@ def _details(row: dict, solutions: list[dict]) -> str:
     components = row.get("components") or [{}]
     values = "; ".join(
         (f"{number}: " if len(components) > 1 else "")
-        + ", ".join(f"{tr(name)} {component_number(row, key, number - 1)}{unit}" for key, name, unit in DETAILS if component.get(key) is not None)
+        + ", ".join(f"{tr(name)} {component_number(row, key, number - 1)}{unit}" for key, name, unit in DETAILS
+                    if shown_value(component, key))
         for number, component in enumerate(components, start=1))
     notes = list(row.get("warnings") or ()) + ([] if row.get("converged", True) else ["not converged"])
     weight = chance(row, solutions, render=trf)
@@ -267,7 +277,10 @@ class GisaxsResults(QWidget):
         cuts = gisaxs.get("cuts") or {}
         self._heading("Horizontal cut", layout)
         rows = cut_rows(self.report)  # the pixels the cut uses, both ends included, as in Analyze's Cuts card
-        if cuts.get("horizontal_source") == "yoneda":
+        if cuts.get("horizontal_source") == "yoneda" and cuts.get("yoneda_above_any"):  # no band: a point to check
+            layout.addWidget(badge(trf(ABOVE_ANY_BADGE, alpha=_number(cuts.get("yoneda_alpha_f_deg")), rows=rows),
+                                   WARN, self))
+        elif cuts.get("horizontal_source") == "yoneda":
             layout.addWidget(badge(
                 tr("At the Yoneda band (αf = {alpha}°), rows {rows}.").format(
                     alpha=_number(cuts.get("yoneda_alpha_f_deg")), rows=rows),

@@ -74,5 +74,9 @@ def test_a_long_curve_note_and_legend_wrap_inside_the_figure_and_the_intensity_h
         assert box.x0 + 0.01 * box.width <= extent.x0 and extent.x1 <= box.x1 - 0.01 * box.width, text.get_text()
         assert box.y0 - 1 <= extent.y0 and extent.y1 <= box.y1 + 1, text.get_text()
     assert figure.axes[0].get_ylabel() == "Intensity (counts/pixel)"
+    # the title names the cut by the first part of its note (the rest is in the report); the y labels do not overlap
+    assert figure.axes[0].get_title().startswith("mean of both halves up to |qy| = 0.179 Å⁻¹\n")
+    upper, lower = (axes.yaxis.label.get_window_extent(renderer) for axes in figure.axes[:2])
+    assert upper.y0 >= lower.y1 and abs(upper.x0 - lower.x0) < 1.0
     del fit["data"]["intensity_label"]
     assert fit_figure(fit).axes[0].get_ylabel() == "Intensity (arb. units)"

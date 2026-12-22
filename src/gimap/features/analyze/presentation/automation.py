@@ -239,7 +239,8 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
                 ],
             }
         if reduction is not None and analysis.kind == "gisaxs":
-            info["gisaxs"] = gisaxs_cut_status(reduction, view_model.fit_side, self._symmetry)
+            info["gisaxs"] = gisaxs_cut_status(reduction, view_model.fit_side, self._symmetry,
+                                               getattr(analysis.geometry, "wavelength_angstrom", None))
         curves = []
         for curve in (reduction.curves if reduction is not None else ()):
             measured = np.asarray(curve.pixels) > 0

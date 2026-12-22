@@ -16,6 +16,7 @@ import numpy as np
 from src.gimap.shared.geometry import DetectorGeometry
 from src.gimap.shared.geometry.q_inverse import positions_of_q, q_of_positions, q_per_pixel, qy_on_horizon
 from src.gimap.shared.geometry.q_mapping import grazing_q_region
+from src.gimap.shared.refraction_notes import highest_critical
 
 from .binning import binned_mean_2d, map_grid_shape, native_profile
 from .curve_errors import PixelErrors, pixel_errors
@@ -216,15 +217,20 @@ def locate_yoneda(
         if other is not None:
             other_row = start + other + 0.5
             other_alpha = exit_angle_deg_at_row(geometry, other_row)
+    alpha_f = exit_angle_deg_at_row(geometry, row)
+    too_high = bool(geometry.incidence_deg > 0 and alpha_f > highest_critical(geometry.wavelength_angstrom))
+    if too_high:  # no band, so no second band beside it
+        other_row = other_alpha = None
     return YonedaEstimate(
         row=row,
-        alpha_f_deg=exit_angle_deg_at_row(geometry, row),
+        alpha_f_deg=alpha_f,
         search_rows=(start, stop),
         side_columns=(left, right),
         error_rows=error_rows,
         other_row=other_row,
         other_alpha_f_deg=other_alpha,
         at_end=at_end,
+        too_high=too_high,
     )
 
 

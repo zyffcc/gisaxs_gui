@@ -67,6 +67,10 @@ class YonedaEstimate:
     at_end: bool = False
     """The brightest row is within a row of an end of the rows searched: the intensity still rises there, so no band
     lies inside them (``row`` places a cut, but measures no angle)."""
+    too_high: bool = False
+    """The brightest row lies above the largest critical angle of any material at the wavelength
+    (``refraction_notes.highest_critical``): no Yoneda band can be there. The beam centre or αi is off, or a Bragg or
+    form-factor maximum outshines the band (``row`` places a cut, but measures no angle)."""
 
 
 @dataclass(frozen=True)

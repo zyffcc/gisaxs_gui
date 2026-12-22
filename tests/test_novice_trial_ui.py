@@ -612,3 +612,28 @@ def test_a_mask_file_beside_the_frame_is_offered_and_loaded_only_on_request(tmp_
     finally:
         page.dispose()
         page.close()
+
+
+def test_a_population_is_said_with_its_share_of_the_intensity_when_recorded_and_an_unconverged_fit_is_no_tick(
+        qt_application) -> None:
+    """The line names a population's share of the intensity, not its weight (a normalised Scale a small particle keeps
+    tiny however much it scatters), when the record has it; an older record keeps the weight. A radius of a fit whose
+    sampling did not converge is a point to check with the reason, not ✓. Invented values."""
+    from src.gimap.features.assistant.presentation.guided_glance import UNCONVERGED, _radius
+    from src.gimap.features.assistant.presentation.guided_populations import population_facts, population_text
+
+    shared = _solution(flags=[])
+    shared["components"][0]["intensity_share"], shared["components"][1]["intensity_share"] = 0.1, 0.9
+    shared["components"][0]["weight"] = 0.0  # (rounds to 0: “< 0.001” before)
+    assert population_text(shared) == ("R 5.5 nm (upright cylinder, 10 % of the intensity) / 9.1 nm (sphere (S), "
+                                       "90 % of the intensity)")
+    assert "weight 0.97" in population_text(_solution(flags=[]))  # (an older record: the weight)
+    shared["intervals"] = {"R_1": {"low68": 5.3, "high68": 5.7}}
+    fact = population_facts(shared)[0]
+    assert not fact["unconverged"] and _radius(fact, 2).mark == "ok"
+    for flag in ("bic", "low_ess"):
+        fact = population_facts(dict(shared, flags=[flag]))[0]
+        row = _radius(fact, 2)
+        assert fact["unconverged"] == flag and row.mark == "check" and row.value.endswith(UNCONVERGED[flag])
+    # a least-squares fit that did not converge is the whole fit's doubt (``_doubted``), not a sampling note
+    assert not population_facts(dict(shared, converged=False))[0]["unconverged"]

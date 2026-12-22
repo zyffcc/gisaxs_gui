@@ -397,10 +397,26 @@ def remember_save_folder(frame, path: str) -> None:
 
 def ask_save_path(parent: QWidget, title: str, frame, suffix: str, filters: str, folder=None) -> tuple[str, str]:
     """``(path, chosen filter)`` from a save dialog that starts where ``proposed_save_path`` says; ``("", "")`` when
-    cancelled."""
+    cancelled. ``folder`` (where Analyze's Export writes) is made first when only it is missing, as Export makes it:
+    the first save of a session does not start in the data folder and the next in ``gimap_analysis``; a cancelled
+    dialog leaves no empty folder behind."""
+    made = None
+    if folder and frame and not _SAVE_FOLDERS.get(_folder_key(Path(str(frame)).parent)):
+        target = Path(str(folder))
+        try:
+            if not target.exists():
+                target.mkdir()  # (not its parents: a folder that is gone stays gone)
+                made = target
+        except OSError:
+            pass
     path, chosen = QFileDialog.getSaveFileName(parent, tr(title), proposed_save_path(frame, suffix, folder), filters)
     if path:
         remember_save_folder(frame, path)
+    elif made is not None:
+        try:
+            made.rmdir()  # (only while still empty)
+        except OSError:
+            pass
     return path or "", chosen or ""
 
 

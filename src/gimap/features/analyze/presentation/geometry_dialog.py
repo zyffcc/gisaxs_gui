@@ -32,7 +32,8 @@ SOURCE_TEXTS = {
     SOURCE_NONE: "No wavelength or energy is known for this frame: enter one (q scales with it).",
 }
 WAVELENGTH_REQUIRED = "Enter the wavelength or the energy first: the file states none."
-HEADER, PLACEHOLDER, ENTERED = "header", "placeholder", "entered"
+HEADER, PLACEHOLDER, ENTERED, FROM_FILE = "header", "placeholder", "entered", "file"
+"""Where the distance and the beam centre in the fields came from (``FROM_FILE``: a .poni read into the dialog)."""
 GEOMETRY_FROM_HEADER = {
     ("distance", "centre"): "Distance and beam centre from the file header: check them, headers are not always updated.",
     ("distance",): "Distance from the file header: check it, headers are not always updated.",
@@ -235,10 +236,11 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
         self._fit_notes()
 
     def _fit_notes(self) -> None:
-        """The wrapped notes under Energy and Centre step get the height their text needs at their width: the form
+        """The wrapped notes (the pixel convention, those under Energy and Centre step) get the height their text
+        needs at their width: the form
         kept the height of a shorter text (another language, a second line), and the note was cut off over the
         Profile αi row."""
-        for label in (self.wavelength_source_label, self.geometry_source_label):
+        for label in (self.pixel_note, self.wavelength_source_label, self.geometry_source_label):
             width = label.width() if label.isVisible() and label.width() > 80 else label.sizeHint().width()
             lines = 2 * label.fontMetrics().lineSpacing() + 2 if label is self.wavelength_source_label else 0
             label.setMinimumHeight(max(lines, label.heightForWidth(width)) if label.text() else lines)
@@ -316,6 +318,10 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
                     self._original_values[spin] = (spin.value(), value)
         self._exact_roll = geometry.sample_roll_deg
         self.set_wavelength(geometry.wavelength_angstrom, source, name)
+        if source == SOURCE_PONI:  # the saved profile names the file, not a hand entry (an edit after: entered)
+            self._poni_name = name or ".poni"
+            self._geometry_sources = {"distance": FROM_FILE, "centre": FROM_FILE}
+            self._show_geometry_source()
 
     def geometry(self) -> DetectorGeometry:
         """The geometry of the fields (``ValueError`` while the wavelength is not known)."""
@@ -341,7 +347,7 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
 
     def source_text(self) -> str:
         """The profile's source for a save: entered by hand, and where the wavelength came from; the distance and the
-        beam centre by name when one of them is the file header's or a placeholder (not measured)."""
+        beam centre by name when one of them is the file header's, a placeholder (not measured) or a .poni's."""
         source, name = self._wavelength_source
         origin = {SOURCE_HEADER: "file header", SOURCE_PONI: name or ".poni", SOURCE_PROFILE: f"profile {name}",
                   SOURCE_USER: "entered by hand"}.get(source, "entered by hand")
@@ -349,15 +355,15 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
 
         warning = " · " + UNVERIFIED_RINGS if self.unverified_rings else ""
         known = self.known_peak_record()
-        from src.gimap.shared.geometry.calibration_origin import FIELD_HEADER, FIELD_PLACEHOLDER
+        from src.gimap.shared.geometry.calibration_origin import FIELD_HEADER, FIELD_PLACEHOLDER, FIELD_TYPED
 
-        said = {HEADER: FIELD_HEADER, PLACEHOLDER: FIELD_PLACEHOLDER}
+        said = {HEADER: FIELD_HEADER, PLACEHOLDER: FIELD_PLACEHOLDER, FROM_FILE: getattr(self, "_poni_name", ".poni")}
         fields = [(label, said.get(self._geometry_sources.get(field))) for field, label in
                   (("distance", "distance"), ("centre", "beam centre"))]
         if any(found for _label, found in fields):  # (not all typed: each says where it came from)
-            first = " · ".join(f"{label}: {found or 'entered by hand'}" for label, found in fields)
+            first = " · ".join(f"{label}: {found or FIELD_TYPED}" for label, found in fields)
         else:
-            first = "entered by hand"
+            first = FIELD_TYPED
         return f"{first} · wavelength: {origin}" + (f" · {known}" if known else "") + warning
 
 

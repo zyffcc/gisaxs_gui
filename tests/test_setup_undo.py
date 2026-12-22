@@ -67,6 +67,10 @@ def test_a_step_says_what_changed() -> None:
     assert describe(BASE, replace(both, mode="gisaxs")) == "set-up"
     assert describe(BASE, replace(BASE, corrections=replace(BASE.corrections, mirror_fill=True))) == "mirror filling"
     assert describe(BASE, replace(BASE, beam_center=(1.0, 2.0))) == "beam centre"
+    # a measurement that agrees with the αi kept: the step is the measurement (its undo drops what it gave, not αi)
+    measured = replace(BASE, incidence_measurement={"decision": "agreement", "deg": 0.2})
+    assert describe(BASE, measured) == "αi measurement"
+    assert describe(BASE, replace(measured, incidence_deg=0.21)) == "αi"
 
 
 @pytest.fixture

@@ -49,7 +49,7 @@ from ..application.powder_procedure import powder_resolution
 from .gui_bridge import GuiBridge
 from .gui_workbench import GuiWorkbench
 from .guided_folders import GuidedFoldersMixin
-from .guided_frames import GuidedFramesMixin, frame_key
+from .guided_frames import GuidedFramesMixin, frame_key, remember_fit_before
 from .guided_inputs import GuidedInputsMixin
 from .guided_progress import GuidedProgressPanel
 from .guided_questions import AnswerForm
@@ -479,6 +479,7 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         self._done()
         try:
             self._expired = False
+            remember_fit_before(report, self.report)
             self.report = report
             self._keep(report, self.start_report)
             if self._shown_path is None:

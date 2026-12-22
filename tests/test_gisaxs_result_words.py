@@ -104,3 +104,26 @@ def test_a_radius_not_determined_or_from_a_poor_fit_states_no_error(qt_applicati
     assert "within about 23 %" in r_row(given, flags=["qzR_cov:R_1"]).value
     poor = r_row(given, flags=["qzR_cov:R_1"], misfit="poor", chi2=24.0)  # … is no error of a fit that misses the curve
     assert poor.value.startswith("not determined") and "within about" not in poor.value, poor.value
+
+
+def test_a_run_again_on_the_same_frame_says_the_chi2_of_the_run_before_beside_its_own(qt_application) -> None:
+    """Run Again with a substrate given: the fit's notes ask to compare the two χ²ᵣ, so the row of χ²ᵣ says the one of
+    the run before on this frame and what it was given; a run on another frame does not."""
+    from src.gimap.features.assistant.presentation.guided_frames import remember_fit_before
+    from src.gimap.features.assistant.presentation.guided_glance import gisaxs_rows
+
+    before = dict(_report(chi2=1.195), frame="/data/film_0001.tif")
+    again = dict(_report(chi2=1.148), frame="/data/film_0001.tif")
+    again["gisaxs"]["fit"]["substrate"] = {"material": "Si"}
+    remember_fit_before(again, before)
+    assert again["gisaxs"]["fit"]["before"] == {"chi2": 1.195, "model": "upright cylinder + sphere (S)",
+                                                "substrate": None, "shape": None}
+    row = {row.name: row for row in gisaxs_rows(again)}["Fit quality χ²ᵣ"]
+    assert row.value.endswith(" · the run before on this frame: 1.195 (no substrate)") and "1.148" in row.value
+    elsewhere = dict(_report(chi2=1.1), frame="/data/film_0002.tif")
+    remember_fit_before(elsewhere, again)
+    assert "before" not in elsewhere["gisaxs"]["fit"]
+    shaped = dict(_report(chi2=1.3), frame="/data/film_0001.tif")
+    remember_fit_before(shaped, dict(again, gisaxs={"fit": dict(again["gisaxs"]["fit"], shape="sphere")}))
+    row = {row.name: row for row in gisaxs_rows(shaped)}["Fit quality χ²ᵣ"]
+    assert row.value.endswith("(on Si, spheres given)")

@@ -19,7 +19,7 @@ from .known_peak_view import build_known_peak_section
 
 PROFILE_NAME_WIDTH = 260
 """Room to read a detector profile name and its frame size."""
-PIXEL_NOTE = "Beam centre in pixel-edge coordinates: the first pixel's centre is 0.5."
+PIXEL_NOTE = "Beam centre in pixels of the image as shown: x from the left, y from the top; first pixel's centre 0.5."
 """Seen at once: a centre typed in the other convention would be half a pixel off (the whole rule: the fields' tooltip)."""
 CENTER_TIP = "Beam centre = direct beam in pixels, pixel j spanning [j, j+1] (the centre of the first pixel is 0.5)."
 APPLY_TIP = "Use this centre for this session and redraw the curves"
@@ -51,7 +51,7 @@ class GeometryDialogView:
         self.setWindowTitle("Detector geometry")
         self.setObjectName("analyzeGeometryDialog")
         layout = QVBoxLayout(self)
-        note = QLabel(PIXEL_NOTE, self)
+        note = self.pixel_note = QLabel(PIXEL_NOTE, self)
         note.setObjectName("analyzeGeometryPixelNote")
         note.setWordWrap(True)
         layout.addWidget(note)

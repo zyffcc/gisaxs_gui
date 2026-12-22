@@ -44,7 +44,8 @@ NAME_WIDTH = 64
 """The narrowest a name of Fit details wraps to (px): a few words or Chinese characters per line."""
 NM_PER_A = 10.0
 COMPONENT_VALUES = (("R", "R", "nm"), ("sigma_R", "σR/R", ""), ("h", "h", "nm"), ("sigma_h", "σh/h", ""),
-                    ("D", "D", "nm"), ("sigma_D", "σD/D", ""), ("weight", "weight", ""), ("amplitude", "Scale", ""))
+                    ("D", "D", "nm"), ("sigma_nn", "σnn/D", ""), ("sigma_D", "σD/D", ""), ("weight", "weight", ""),
+                    ("amplitude", "Scale", ""))
 GLOBAL_VALUES = (("background", "Background", ""), ("resolution_amplitude", "Tail A", ""),
                  ("sigma_Res", "Tail w", "nm⁻¹"), ("nu_Res", "Tail ν", ""), ("q_resolution", "σ_q", "nm⁻¹"))
 """The names of Fitting's Model table (``shared/fit_names``): one name per quantity everywhere."""
@@ -291,8 +292,8 @@ class SolutionDetails(QWidget):
             kind = str(component.get("type", ""))
             prefix = FAMILY_NAMES.get(kind, kind.replace("_", " ")) + (
                 f" {number}" if len(solution["components"]) > 1 else "")  # (the names of the Results card)
-            for key, name, unit in COMPONENT_VALUES:
-                if component.get(key) is not None:
+            for key, name, unit in COMPONENT_VALUES:  # (σD/D only in a record without σnn/D: one name for it)
+                if component.get(key) is not None and not (key == "sigma_D" and component.get("sigma_nn") is not None):
                     shown = _parameter_text(solution, key, unit, number - 1)
                     pairs.append((f"{prefix}: {name}" if key == "R" else name, shown))
         for key, name, unit in GLOBAL_VALUES:
