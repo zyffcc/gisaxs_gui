@@ -484,6 +484,15 @@ METHODS_ZH = {
     "These uncertainties do not include the choice of model (shape, size distribution, structure factor).":
         "这些不确定度不包含模型选择（形状、尺寸分布、结构因子）带来的差别。",
     "{name} = {value}{unit} (68 % interval {low}–{high}{unit})": "{name} = {value}{unit}（68 % 区间 {low}–{high}{unit}）",
+    "{name} not determined (this fit {value}{unit}; a second search of the same model that fits about as well gives "
+    "{other}{unit})": "{name} 未确定（本次拟合为 {value}{unit}；对同一模型的第二次搜索拟合得差不多好，给出 {other}{unit}）",
+    "{name} not determined (this fit {value}{unit}; a second search of the same model that fits better gives "
+    "{other}{unit})": "{name} 未确定（本次拟合为 {value}{unit}；对同一模型的第二次搜索拟合得更好，给出 {other}{unit}）",
+    "The composition of this solution was searched a second time from other network proposals: a radius or distance "
+    "that a solution of that search with a BIC at most {limit} higher, or lower, places more than 25 % away and outside "
+    "this solution's 95 % interval is reported as not determined.":
+        "这个解的组成又从另一组网络候选值出发搜索了一次：若那次搜索中某个 BIC 至多高 {limit}（或更低）的解把某个半径或间距"
+        "放在相差 25 % 以上、且在本解 95 % 区间之外的位置，这个值就报告为未确定。",
     "{name} not determined by the curve (its 68 % interval spans most of its range)":
         "{name} 未由曲线确定（其 68 % 区间覆盖了取值范围的大部分）",
     "2R = {value} nm (68 % interval {low}–{high} nm)": "2R = {value} nm（68 % 区间 {low}–{high} nm）",

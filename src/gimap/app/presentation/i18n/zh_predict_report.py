@@ -19,6 +19,8 @@ PREDICT_REPORT_ZH = {
         "± 为 68 % 后验区间 [{low}, {high}] 宽度的一半，区间已扩展至包含最小二乘值。",
     "After Refine or Search, ± gives the least-squares error. For Predict parameters, "
     "± gives half the width of the reported 68 % interval.": "精修或搜索后，± 为最小二乘误差。预测参数后，± 为所报告的 68 % 区间宽度的一半。",
+    "{name} not determined ({value} {unit} here, {other} {unit} in a second search)":
+        "{name} 未确定（此处 {value} {unit}，第二次搜索 {other} {unit}）",
     "Values in Model with their 68 % intervals, extended to include the least-squares value — {values}.":
         "模型中的数值及其 68 % 区间（区间已扩展至包含最小二乘值）：{values}。",
     "The particles in Model uses the families in radius order, with their paracrystals. "
@@ -70,4 +72,12 @@ PREDICT_REPORT_ZH = {
     "{model} (BIC weight {p}), {params} nm, χ²ᵣ = {chi}": "{model}（BIC 权重 {p}），{params} nm，χ²ᵣ = {chi}",
     "Each candidate has an evidence-based probability or a BIC weight. logRMSE and RMS/σ include the measurement noise.":
         "每个候选解给出由证据计算的概率或 BIC 权重。logRMSE 和 RMS/σ 包含测量噪声。",
+    "{name}: not determined by the curve; a second search of the same model found a solution that fits about as "
+    "well or better with other values": "{name}：曲线确定不了；对同一模型的第二次搜索找到一个拟合得差不多好或更好、数值不同的解",
+    "Second search of the same model (seed {seed}): {solutions} solution(s); none with a BIC at most {limit} higher, or "
+    "lower, places R or D elsewhere.":
+        "同一模型的第二次搜索（种子 {seed}）：{solutions} 个解；BIC 至多高 {limit}（或更低）的解中，没有一个把 R 或 D 放在别处。",
+    "Second search of the same model (seed {seed}): {solutions} solution(s); those with a BIC at most {limit} higher, "
+    "or lower, place {names} elsewhere.":
+        "同一模型的第二次搜索（种子 {seed}）：{solutions} 个解；BIC 至多高 {limit}（或更低）的解把 {names} 放在别处。",
 }

@@ -113,13 +113,14 @@ def encode(solution, points=None) -> dict:
 
 
 STAGES = {"loading": (0.0, 0.02), "proposals": (0.02, 0.15), "refinement": (0.15, 0.5), "starts": (0.5, 0.55),
-          "search": (0.5, 0.55), "sampling": (0.55, 1.0)}
+          "search": (0.5, 0.55), "sampling": (0.55, 0.9), "second_search": (0.9, 1.0)}
 """Each stage's share of the bar (from, to): a guide only, the stages take other times on other curves."""
 STAGE_LINES = {"loading": "Loading the proposal network", "proposals": "Network proposals: composition {number} of {total}",
                "refinement": "Refining the modes: composition {number} of {total}",
                "starts": "Refining from other starts: composition {number} of {total}",
                "search": "Searching the ranges for a composition the proposals miss",
-               "sampling": "Sampling the posterior: solution {number} of {total}"}
+               "sampling": "Sampling the posterior: solution {number} of {total}",
+               "second_search": "Searching the leading model a second time, from other proposals"}
 """The English line of each stage (the log; the page builds its own from the details)."""
 
 

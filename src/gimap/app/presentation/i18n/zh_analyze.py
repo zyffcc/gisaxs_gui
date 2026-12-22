@@ -272,6 +272,7 @@ ANALYZE_ZH = {
     'Fitting again from other starting values: composition {number} of {total}':
         '从其他初值再次拟合：第 {number} / {total} 种组成',
     'Searching the parameter ranges for a model the suggestions missed': '在参数范围内搜索网络未提出的模型',
+    "Checking the leading model with a second search from other starting values": "用另一组初值对领先的模型再搜索一次，作为检查",
     '68 % intervals of the solutions: solution {number} of {total}': '计算各个解的 68 % 区间：第 {number} / {total} 个解',
     'Leading model so far: {model}': '目前领先的模型：{model}',
     'a few seconds': '需要几秒',

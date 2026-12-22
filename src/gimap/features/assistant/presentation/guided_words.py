@@ -23,8 +23,8 @@ from ..application.gisaxs_procedure import (MODEL_SPREAD, PRECISE_FIT, PRECISE_W
 from ..application.gisaxs_procedure import (ABOVE_ANY, ABOVE_ANY_CUT, ABOVE_ANY_HINT, REFLECTED_HINT, SYMMETRY_FAILED,
                                             SYMMETRY_FAR, SYMMETRY_FAR_DECISION, SYMMETRY_SHIFT)
 from ..application.gisaxs_procedure import (BIC_RIVALS, DIFFERENT_VALUES, FORM_FACTOR_PEAK, FORM_FACTOR_PEAK_WHY, OVERLAP,
-                                            PROBABLE, RADIUS_OPEN, SEVERAL_VALUES, TWO_BANDS_CUT, TWO_BANDS_WHY,
-                                            YONEDA_CUT, YONEDA_WHY)
+                                            PROBABLE, RADIUS_OPEN, SECOND_SEARCH_BETTER, SECOND_SEARCH_VALUE,
+                                            SEVERAL_VALUES, TWO_BANDS_CUT, TWO_BANDS_WHY, YONEDA_CUT, YONEDA_WHY)
 from ..application.giwaxs_decisions import ASSUMED_POLARIZATION, RINGS_KEPT, RINGS_KEPT_ONE, UNAFFECTED
 from ..application.pipeline_geometry import FILE_COMMENTS
 from ..application.pipeline_layers import (CRYSTAL_CRITICAL, CRYSTAL_ONLY, DEFAULT_CRITICAL, FILM_AXIS, FILM_NONE,
@@ -121,7 +121,8 @@ SENTENCES = (
     "two paths (direct + exit-reflected)",
     "four-term DWBA on {substrate}",
     "Unsupported substrate material {material}.",
-    PROBABLE, BIC_RIVALS, OVERLAP, DIFFERENT_VALUES, SEVERAL_VALUES, RADIUS_OPEN,
+    PROBABLE, BIC_RIVALS, OVERLAP, DIFFERENT_VALUES, SEVERAL_VALUES, RADIUS_OPEN, SECOND_SEARCH_VALUE,
+    SECOND_SEARCH_BETTER,
     "Model probabilities: {models}.",
     "Model BIC weights: {models}.",
     "{fit_values}. {n} solutions of this model with overlapping 68 % intervals.",

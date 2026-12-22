@@ -37,8 +37,9 @@ STAGES = {
     "starts": "Refining from other starts: composition {number} of {total}",
     "search": "Searching the ranges for a composition the proposals miss",
     "sampling": "Sampling the posterior: solution {number} of {total}",
+    "second_search": "Searching the leading model a second time, from other proposals",
 }
-STEPS = {"proposals": 1, "refinement": 2, "starts": 2, "search": 2, "sampling": 3}
+STEPS = {"proposals": 1, "refinement": 2, "starts": 2, "search": 2, "sampling": 3, "second_search": 3}
 STEP = "Step {step} of 3 · {stage}"
 ELAPSED = "{time} elapsed"
 LEFT = "about {time} left in this step"
@@ -46,6 +47,10 @@ STOPPING_KEEPS = "Stopping … the solutions finished so far are kept."
 KEPT = ("Stopped: {solutions} kept, of the {finished} of {total} solutions sampled before Stop — marked incomplete; "
         "their probabilities are over those alone.")
 NONE_KEPT = "Stopped before any solution was finished: no new solutions."
+SEARCH_STOPPED = ("Stopped during the second search: {solutions} kept, every one sampled; their radii and distances "
+                  "were not checked by a second search.")
+"""Stop after every solution was sampled, while the leading composition was searched a second time (Physics and
+Methods 9.13): the solutions are kept as complete, without that check."""
 BEST_SO_FAR = "Predict, best so far: {label} · χ²ᵣ {chi2}"
 JUST_REFINED = "Predict, just refined: {label} · χ²ᵣ {chi2}"
 FIRST_GUESS = "Predict, the network's first guess: {label}"
@@ -145,6 +150,8 @@ class PredictProgressMixin:
     def setup_predict_progress(self) -> None:
         self._predict_partial = None
         """(encoded solutions, finished, total) of the last report that carried them."""
+        self._predict_checking = False
+        """The second search has begun: every solution was sampled (those of ``_predict_partial``)."""
         self._predict_tried = None
         self._predict_clock = QTimer(self)
         self._predict_clock.setInterval(1000)  # the time since the start goes on between the job's reports
@@ -158,7 +165,7 @@ class PredictProgressMixin:
 
     def _predict_started(self, tried) -> None:
         self._predict_partial, self._predict_tried = None, tried
-        self._partial_plan = None
+        self._partial_plan, self._predict_checking = None, False
         self._predict_preview, self._preview_cache = None, {}
         self._predict_clock.start()
 
@@ -180,6 +187,8 @@ class PredictProgressMixin:
         if details.get("partial"):
             self._partial_plan = details.pop("prediction_plan", None)
             self._predict_partial = (details.pop("partial"), int(details.get("done") or 0), int(details.get("total") or 0))
+        if details.get("stage") == "second_search" and self._predict_partial:
+            self._predict_checking = True
         if details.get("stage"):
             details["received"] = time.monotonic()
             self._progress.changed.emit(float(progress.fraction), details)
@@ -205,21 +214,23 @@ class PredictProgressMixin:
     def _predict_stopped(self, curve, selection) -> None:
         """Stop during Predict: the solutions finished so far, if any, marked incomplete (else nothing changes)."""
         self._predict_clock.stop()
-        kept = self._predict_partial
-        self._predict_partial = None
-        solutions = [] if not kept else partial_solutions(kept[0], self._predict_tried)
+        kept, checking = self._predict_partial, self._predict_checking
+        self._predict_partial, self._predict_checking = None, False
+        solutions = [] if not kept else partial_solutions(kept[0], self._predict_tried, complete=checking)
         if not solutions:
             self._finish()
             self._status(lambda: tr(NONE_KEPT), "warning")
             return
         finished, total = kept[1], kept[2]
-        self.session.predict_run = {"stopped": True, "finished": finished, "total": total}
+        self.session.predict_run = {"stopped": True, "finished": finished, "total": total,
+                                    **({"stopped_in": "second_search"} if checking else {})}
         if self._partial_plan:
             from ...application.fit_reproduction import prediction_record
             self.session.predict_run["reproduction"] = prediction_record(
                 {**self._partial_plan, "partial_after": finished}, kept[0])
         message = ("Stopped. {solutions} kept after sampling {finished} of {total} solutions. "
                    "BIC weights refer to the finished solutions.") if any("bic" in s.flags for s in solutions) else KEPT
+        message = SEARCH_STOPPED if checking else message
         self._solutions_found(solutions, curve, selection, message=lambda: trf(
             message, solutions=count_solutions(len(solutions)), finished=finished, total=total))
 
@@ -233,9 +244,11 @@ def as_solutions(items, *, incomplete: bool = False) -> list[Solution]:
                      posterior_summary=p.posterior_summary, importance_starts=p.importance_starts) for p in items]
 
 
-def partial_solutions(encoded, tried) -> list[Solution]:
+def partial_solutions(encoded, tried, *, complete: bool = False) -> list[Solution]:
+    """The solutions a report carried; marked incomplete unless every solution was sampled (``complete``: Stop came
+    during the second search)."""
     try:
-        return as_solutions(predicted({"solutions": encoded, "tried": tried}), incomplete=True)
+        return as_solutions(predicted({"solutions": encoded, "tried": tried}), incomplete=not complete)
     except (KeyError, TypeError, ValueError):
         return []
 

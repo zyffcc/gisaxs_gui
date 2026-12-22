@@ -39,7 +39,7 @@ from .fit_methods import (
 )
 from .fit_quality import POOR_CHI2, POOR_FIT, PRECISE_DATA, SYSTEMATIC_FIT, solution_verdict
 from .fit_uncertainty import disordered_distances
-from .solution_export import at_bound_paths, intervals_by_path, unconstrained_paths
+from .solution_export import at_bound_paths, intervals_by_path, second_search_paths, unconstrained_paths
 
 PROPOSED = ("A neural network (a conditional normalising flow) trained on simulated cuts proposed particle "
             "compositions (how many populations, of which shape, each with or without a one-dimensional paracrystal "
@@ -71,6 +71,14 @@ BY_BIC_ALONE = ("The posterior sampling did not converge: the uncertainties are 
 NOT_MODEL = "These uncertainties do not include the choice of model (shape, size distribution, structure factor)."
 INTERVAL_VALUE = "{name} = {value}{unit} (68 % interval {low}–{high}{unit})"
 SPREAD_OUT = "{name} not determined by the curve (its 68 % interval spans most of its range)"
+SEARCHED = ("{name} not determined (this fit {value}{unit}; a second search of the same model that fits about as well "
+            "gives {other}{unit})")
+SEARCHED_BETTER = ("{name} not determined (this fit {value}{unit}; a second search of the same model that fits better "
+                   "gives {other}{unit})")
+"""A value the second search places elsewhere (``solution_export.second_search_paths``): both values, neither first."""
+SECOND_SEARCH = ("The composition of this solution was searched a second time from other network proposals: a radius "
+                 "or distance that a solution of that search with a BIC at most {limit} higher, or lower, places more "
+                 "than 25 % away and outside this solution's 95 % interval is reported as not determined.")
 DIAMETER_INTERVAL = "2R = {value} nm (68 % interval {low}–{high} nm)"
 RIVALS = ("Other models keep {weights} of the weight (this solution {weight}): the curve alone does not single out "
           "this model.")
@@ -112,11 +120,15 @@ def _fitted(data, q_min):
                                dq=None if getattr(data, "dq", None) is None else data.dq[keep])
 
 
-def _value(component, index, key, best, row, by_bic: bool, edges, spread, unordered) -> list:
+def _value(component, index, key, best, row, by_bic: bool, edges, spread, unordered, searched=None) -> list:
     info = parameter_info(component, key)
     unit, path = _unit(info), (index, key)
     if path in unordered:
         return [Phrase(NO_ORDER_SAID)]
+    if path in (searched or {}) and math.isfinite(searched[path][0]):
+        other, difference = searched[path]
+        return [Phrase(SEARCHED_BETTER if difference < 0 else SEARCHED,
+                       {"name": info.label, "value": _g(best, 3), "other": _g(other, 3), "unit": unit})]
     if path in edges:
         end = LOWER_END if bound_side(component.params[key]) == "lower" else UPPER_END
         return [Phrase(AT_END, {"name": info.label, "end": Phrase(end), "value": _g(best, 3), "unit": unit})]
@@ -150,7 +162,8 @@ def _view(solution):
     if not isinstance(intervals, dict):
         return solution
     return SimpleNamespace(model=solution.model, intervals=tuple(intervals.items()),
-                           flags=tuple(getattr(solution, "flags", ()) or ()))
+                           flags=tuple(getattr(solution, "flags", ()) or ()),
+                           diagnostics=getattr(solution, "diagnostics", None) or {})
 
 
 def _population_values(solution, index, by_bic: bool) -> list:
@@ -158,7 +171,7 @@ def _population_values(solution, index, by_bic: bool) -> list:
     model = solution.model
     component = model.components[index]
     reported = intervals_by_path(solution)
-    edges, spread = at_bound_paths(solution), unconstrained_paths(solution)
+    edges, spread, searched = at_bound_paths(solution), unconstrained_paths(solution), second_search_paths(solution)
     unordered = set(disordered_distances(model, None, ended=tuple(edges)))
     out = []
     for key in component.keys():
@@ -166,7 +179,7 @@ def _population_values(solution, index, by_bic: bool) -> list:
         if key in NOT_SAID or not parameter.free or parameter.tie or path not in reported:
             continue
         out += _value(component, index, key, float(parameter.value), reported[path], by_bic, edges, spread,
-                      unordered)
+                      unordered, searched)
     return out
 
 
@@ -202,6 +215,9 @@ def methods_sentences(solution, data, *, shape: str = "", sigma_estimated: bool 
     else:
         sentences.append(Phrase(SAMPLED if len(tuple(solutions)) > 1 else SAMPLED_ALONE))
         sentences.append(Phrase(INTERVALS_FEW if "low_ess" in flags else INTERVALS))
+    second = (getattr(solution, "diagnostics", None) or {}).get("second_search") or {}
+    if second.get("seed") is not None:  # (the seed is in the record, not in the paragraph)
+        sentences.append(Phrase(SECOND_SEARCH, {"limit": f"{float(second.get('bic_limit') or 0):.3g}"}))
     sentences.append(Phrase(NOT_MODEL))
     return sentences + _held_sentences(model)
 
@@ -323,7 +339,8 @@ def predict_methods_text(solution, data, *, solutions: Sequence = (), shape: str
 
 TEMPLATES = (PROPOSED, PROPOSED_SHAPE, PROPOSED_GIVEN, REFINED, OBJECTIVE_ESTIMATED, SAMPLED, SAMPLED_ALONE,
              INTERVALS, INTERVALS_FEW, BY_BIC, BY_BIC_ALONE, NOT_MODEL, INTERVAL_VALUE, SPREAD_OUT, DIAMETER_INTERVAL,
-             RIVALS, MODES, NOT_FIRST, CHOOSE, COMPARE, FREE_REFLECTION, WITH_MODEL_ERROR)
+             RIVALS, MODES, NOT_FIRST, CHOOSE, COMPARE, FREE_REFLECTION, WITH_MODEL_ERROR, SEARCHED, SEARCHED_BETTER,
+             SECOND_SEARCH)
 """Every template of this module that needs its translation (the others are ``fit_methods``')."""
 
 __all__ = ["COMPARABLE", "RIVAL_SHARE", "TEMPLATES", "methods_sentences", "predict_methods_text",

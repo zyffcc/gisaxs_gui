@@ -74,6 +74,7 @@ FIT_STAGES = {
     "starts": "Fitting again from other starting values: composition {number} of {total}",
     "search": "Searching the parameter ranges for a model the suggestions missed",
     "sampling": "68 % intervals of the solutions: solution {number} of {total}",
+    "second_search": "Checking the leading model with a second search from other starting values",
 }
 """What the fit of a GISAXS cut is doing (Predict parameters' stages, Physics and Methods 8.2), with the composition or
 solution under way."""

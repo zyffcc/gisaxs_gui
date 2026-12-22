@@ -9,8 +9,10 @@ interval, so a radius is never called undetermined for its weight.
 A radius is marked “not determined”, right beside it, when the report says so of it: its 68 % interval spans most
 of its allowed range (Fitting's flag ``unconstrained``), its interval is uncalibrated at this q_z·R (``qzR_cov``; with
 the shape given at level 3 the radius is given instead with the error such radii have, ``gisaxs_choice.radius_error``), the
-model does not describe this q_z·R (``qzR_fail``: not a measured radius), or it ended at a bound of its search range
-(``at_bounds``). A radius fitted at q_z = 0 beyond what that treatment holds for (``qzR``) may be biased: said so.
+model does not describe this q_z·R (``qzR_fail``: not a measured radius), a second search of the same model places it
+elsewhere with a fit about as good (``second_search``: said with the other value, as the other fits of the same model
+are), or it ended at a bound of its search range (``at_bounds``). A radius fitted at q_z = 0 beyond what that
+treatment holds for (``qzR``) may be biased: said so.
 Another value of a population at a bound is said with its number in the population's brackets; values of the whole
 curve at a bound (background, beam tail, resolution) are left to the table and Fit details. A population whose Scale ended at 0 (``absent``) is not used by the solution.
 When another model has weight of at least ``gisaxs_choice.ASK_PROBABILITY`` (the run then asks to compare them), one
@@ -58,7 +60,7 @@ WITHIN = "within about {percent} % (9 in 10 fits of simulated cuts like this)"
 """A radius whose 68 % interval is too narrow at its q_z·R, of a fit with the shape given: the error such radii have."""
 SPAN = "68 % interval {span} nm"
 """Such a radius whose 68 % interval is wider than that error: the interval is the larger error, and it is said."""
-UNDETERMINED_FLAGS = frozenset({"unconstrained", "qzR_cov", "qzR_fail"})
+UNDETERMINED_FLAGS = frozenset({"unconstrained", "qzR_cov", "qzR_fail", "second_search"})
 """Flags that leave a radius undetermined (as does a radius at a bound of its range)."""
 TENTATIVE_TWO = "Two models fit comparably well: treat R as tentative"
 TENTATIVE_MANY = "{n} models fit comparably well: treat R as tentative"

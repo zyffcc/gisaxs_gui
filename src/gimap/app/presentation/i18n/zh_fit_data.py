@@ -62,6 +62,7 @@ FIT_DATA_ZH = {
         "± 为由最小二乘误差得到的 68 % 区间 [{low}, {high}] 宽度的一半（这个解按 BIC 比较）。",
     "No interval: Predict parameters solves the scales and the background for every sample.":
         "没有区间：预测参数对每个样本直接求解标度和背景。",
+    "second search: {name}": "第二次搜索：{name}",
     "not determined: {name}": "未确定：{name}",
     "at bound: {name}": "在边界：{name}",
     "correlated: {name}": "相关：{name}",
@@ -90,6 +91,7 @@ FIT_DATA_ZH = {
     "Refining the modes: composition {number} of {total}": "精修各峰：组成 {number} / {total}",
     "Refining from other starts: composition {number} of {total}": "从其他起点精修：组成 {number} / {total}",
     "Searching the ranges for a composition the proposals miss": "为建议未覆盖的组成在范围内搜索",
+    "Searching the leading model a second time, from other proposals": "从另一组候选值出发，对领先的模型再搜索一次",
     "Sampling the posterior: solution {number} of {total}": "后验采样：解 {number} / {total}",
     "Step {step} of 3 · {stage}": "第 {step} 步，共 3 步 · {stage}",
     "{time} elapsed": "已用 {time}",
@@ -98,6 +100,8 @@ FIT_DATA_ZH = {
     "Stopped: {solutions} kept, of the {finished} of {total} solutions sampled before Stop — marked incomplete; their "
     "probabilities are over those alone.":
         "已停止：保留 {solutions}，来自停止前已采样的 {finished} / {total} 个解，标为不完整；它们的概率只在这些解之间计算。",
+    "Stopped during the second search: {solutions} kept, every one sampled; their radii and distances were not "
+    "checked by a second search.": "在第二次搜索时停止：保留 {solutions}，每个都已抽样；它们的半径和间距没有经过第二次搜索的检查。",
     "Stopped before any solution was finished: no new solutions.": "在任何解完成之前停止：没有新的解。",
     # Undo and Redo (single/history.py, session.py labels)
     "Undone: {step}.": "已撤销：{step}。",

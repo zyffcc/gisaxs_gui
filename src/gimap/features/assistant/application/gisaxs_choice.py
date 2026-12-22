@@ -487,10 +487,25 @@ def compare_same_model(solutions: list[dict], reported: Optional[dict] = None) -
     return overlapping, differences
 
 
+def second_search_values(solution: Optional[dict]) -> list[tuple[str, int, float, float]]:
+    """``(key, component index, other value, BIC difference)`` of each R or D that the second search of the solution's
+    composition places elsewhere (Predict's ``diagnostics["second_search"]``, Physics and Methods 9.13): a solution of
+    that search fits about as well with this other value. The BIC difference is the other's minus the solution's."""
+    record = (((solution or {}).get("diagnostics") or {}).get("second_search")) or {}
+    found = []
+    for name, other in (record.get("values") or {}).items():
+        key, slot = fit_names.split_name(str(name))
+        value = _finite((other or {}).get("value"))
+        difference = _finite((other or {}).get("bic_difference"))
+        if key in INTERVAL_KEYS and slot and math.isfinite(value) and math.isfinite(difference):
+            found.append((key, slot - 1, value, difference))
+    return found
+
+
 def undecided_values(solutions: list[dict], reported: Optional[dict] = None) -> dict[tuple[str, int], list[float]]:
     """``(key, population number from 1)`` → the other solutions' values, for each R, h and D of the reported solution
-    that another solution of its composition places elsewhere (``compare_same_model``): the curve does not decide
-    these values."""
+    that another solution of its composition places elsewhere (``compare_same_model``) or the second search of its
+    composition does (``second_search_values``): the curve does not decide these values."""
     found: dict[tuple[str, int], list[float]] = {}
     if not solutions:
         return found
@@ -501,6 +516,8 @@ def undecided_values(solutions: list[dict], reported: Optional[dict] = None) -> 
             found.setdefault((key, index + 1), [])
             if math.isfinite(value):
                 found[(key, index + 1)].append(value)
+    for key, index, value, _difference in second_search_values(reported):
+        found.setdefault((key, index + 1), []).append(value)
     return {name: sorted(values) for name, values in found.items()}
 
 
@@ -560,6 +577,7 @@ def interface_caveat(solution: Optional[dict], cut: Optional[dict]) -> str:
 __all__ = ["ASK_PROBABILITY", "AT_LOWER", "AT_UPPER", "BOUND_NAMES", "INTERVAL_KEYS", "LENGTH_SCALE", "RISE_REASON",
     "LINEAR_TERMS", "GIVEN_SHAPE_RADIUS_ERROR", "NEGLIGIBLE_SHARE", "ORDERED_NO_FIT", "POOR_CHI2", "PRECISE_SHARE",
     "SPREAD_RELATIVE", "SPREAD_WEIGHT", "negligible", "open_radii", "radius_error", "SAME_MODEL_DELTA_BIC",
+    "second_search_values",
     "SAME_MODEL_POOR_BIC", "SAME_MODEL_RATIO", "undecided_values", "QZ_R", "QZ_R_HINT", "QZ_R_LIMIT",
     "bound_phrases", "bounds_text", "chance", "chosen", "compare_same_model", "composition_modes",
     "interface_caveat", "intensity_share", "interval", "main_population", "misfit", "model_spread",

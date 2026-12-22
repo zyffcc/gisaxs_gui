@@ -45,6 +45,12 @@ SAME_MODEL_ZH = {
     "place the radius elsewhere.":
         "{names}：仅凭这条切线无法确定。在这个 q_z·R 处，换一种颗粒形状或组成的拟合常把这个半径放在别处。",
     "The curve does not decide between these values.": "仅凭这条曲线无法确定应取哪个值。",
+    "{name} is {first_value} in the reported solution and {second_value} in a second search of the same model that "
+    "fits about as well (BIC {difference} higher).":
+        "{name} 在报告的解中为 {first_value}，在对同一模型的第二次搜索中为 {second_value}，后者拟合得差不多好（BIC 高 {difference}）。",
+    "{name} is {first_value} in the reported solution and {second_value} in a second search of the same model that "
+    "fits better (BIC {difference} lower).":
+        "{name} 在报告的解中为 {first_value}，在对同一模型的第二次搜索中为 {second_value}，后者拟合得更好（BIC 低 {difference}）。",
     "In Fitting, refine from each start and compare the fitted curves and parameter values.":
         "在拟合工作区分别从各初值开始精修，比较拟合曲线和参数值。",
 }

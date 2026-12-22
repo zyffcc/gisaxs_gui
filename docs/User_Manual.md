@@ -2977,6 +2977,14 @@ example, one run found two solutions of the leading model that put the sphere ra
 reports the first and names the other. Refine from each starting solution in **Fitting** and
 compare the fits.
 
+When the reported solution has two or more populations, Predict parameters searches its model a second time from
+other proposals of the network (Physics and Methods 9.13). A radius or distance that a solution of this second search
+places more than 25 % away and outside the reported 95 % interval, with a BIC at most 9.2 above the reported
+solution's or lower, is not determined. *Needs attention* gives both values and the BIC difference (**values**: *R (2)
+is … in the reported solution and … in a second search of the same model that fits about as well (BIC … higher)*),
+*fit intervals* leaves that value out, and the decisions record the search. The table lists the solutions of the
+first search only.
+
 The report gives the refined R, h and D of the reported solution with their 68 % intervals (*fit intervals: R (1)
 3.17 [3.04, 3.26] nm …*: the refined value, then its interval). When the posterior's sampling did not converge,
 the intervals come from the least-squares errors. The table, the notes, Fit details and the report use the names
@@ -2999,17 +3007,18 @@ the intensity, or one the solution does not use, is left out of the line (the Re
 or *not used*). A population with a small share can still have a well-determined radius. A radius begins with
 *not determined*, the value of the fit after it, when its 68 % interval spans most of its range, whose interval is not calibrated at this q_z·R (with the shape given, the radius
 reads *within about 23 %*, or its wider 68 % interval, instead), that the model does not
-describe at this q_z·R, or that ended at a bound of its search range; *other fits of this
-model give …* lists the radii that other solutions of the same model put there (each value once, see
-above); *may be biased at q_z = 0* marks a radius fitted at q_z = 0 where that treatment biases it. Other
+describe at this q_z·R, that ended at a bound of its search range, or that the second search of the same model
+places elsewhere; *other fits of this model give …* lists the radii that other solutions of the same model, and
+of its second search, put there (each value once, see above); *may be biased at q_z = 0* marks a radius fitted at q_z = 0 where that treatment biases it. Other
 values of a population at a bound are named in its brackets with their numbers (values of the whole curve at a bound
 are in the table and **Fit details**). When another
 model has a probability (or BIC weight) of at least 0.2, the line adds *Two models fit comparably well: treat
 R as tentative* (with more such models, their number).
 
 **Save Fitted Curve…** (q in Å⁻¹, I, σ and the fit the run reports), **Save Fit Table…** (every solution with its
-probability, parameters in nm, the 68 % intervals of R, h and D, χ²ᵣ and the number of fitted points, the values at
-a bound in `at_bounds` and the reported one in `chosen`) and **Save Plot…** save the results; **Save Plot…** draws
+probability, parameters in nm, the 68 % intervals of R, h and D, χ²ᵣ and the number of fitted points, the values a
+second search places elsewhere with their other values in `second_search`, the values at a bound in `at_bounds` and
+the reported one in `chosen`) and **Save Plot…** save the results; **Save Plot…** draws
 the solution selected in the table as Fitting's **Save Plot…** does: the fitted points with their σ, the points not
 fitted in grey, the fit, the residuals (I − fit)/σ under it and, in the title, the state of the fit (*Most probable
 of 2 models*, *Poor fit · check residuals*), with the intensity in the cut's unit (*counts/pixel* unless the frame
@@ -3068,7 +3077,9 @@ value of the fit shown after it (*not determined (this fit 9.1 nm; others of thi
 interval in **Fit details** of such a radius holds for that model only. The D of a population whose R is not
 determined is not determined either: its row gives no number (the fitted one, which holds only for the radius the fit
 assumed, is in the tooltip) and points to the length scale 2π/q\* above, which is not necessarily the spacing. A D whose σnn/D
-is at its upper bound is not determined either (the curve shows no neighbour order). A radius from a fit whose
+is at its upper bound is not determined either (the curve shows no neighbour order). A D that the second search of
+the same model places elsewhere gives that value after its own (*a second search of the same model gives … nm*).
+A radius from a fit whose
 sampling did not converge, or drew few effective samples, is marked ! with that reason. *(S)* after a shape means a
 structure factor: the distance D between neighbours is fitted with the particles; the model row is then marked ! (*tentative: the size of a population is not
 determined*): the composition describes the curve, and the model to refine in Fitting is yours to choose. A
@@ -5017,6 +5028,12 @@ its curve. A fixed value or a narrower range in the receiving Model can change t
   to one with 0.4 means that the curve does not decide between them. With two or three populations this is common:
   another R of one population at the same D, or the paracrystals of two populations exchanged, can describe the
   curve as well. Predict tries these too and lists them; look at the others before you report one.
+  When the highest-ranked solution has two or more populations, Predict then searches its composition a second time
+  from other proposals of the network, without sampling (the last line of the progress, *Searching the leading model
+  a second time*). An R or D that a solution of that search fitting about as well places elsewhere is not determined:
+  the **Results** table shows *not determined (this fit …; second search …)* without a posterior median, Fit
+  details gives both values and no interval, and the selector marks the solution *second search: R (2)*. **Stop**
+  during the second search keeps every solution, sampled and complete, without that check.
   The order can differ from that of χ²ᵣ: the probability counts a model error (5 % of the intensity on every point
   and a smooth deviation along q) and the range of values around a solution that fit the curve, χ²ᵣ only its best
   point with the counting errors. The Fit step calls
@@ -5059,7 +5076,9 @@ its curve. A fixed value or a narrower range in the receiving Model can change t
   - few effective samples (the intervals are then rough);
   - values from a fit with the model error added to σ;
   - solutions compared by χ² and their number of values (BIC), because the posterior's sampling did not converge —
-    usually a curve the model does not describe within its errors; the intervals are then the least-squares errors.
+    usually a curve the model does not describe within its errors; the intervals are then the least-squares errors;
+  - values a second search of the same model places elsewhere (its result, also when it finds nothing, is a line
+    under *Sampling details*).
 
   The remarks about the background, the beam tail and the resolution follow in one paragraph (*Background, beam
   tail and resolution: …*); an absent term (Tail A = 0) is not flagged. The values are named as in Model (Tail ν,

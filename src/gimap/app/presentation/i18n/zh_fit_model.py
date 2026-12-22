@@ -51,6 +51,15 @@ FIT_MODEL_ZH = {
     "Rods or wires lying flat on the substrate in any in-plane direction: radius R (half the thickness) and "
     "number-mean length L":
         "平躺在衬底上、面内方向任意的棒或线：半径 R（厚度的一半）和按数目平均的长度 L",
+    "not determined (this fit {value} nm; second search {other} nm)": "未确定（本次拟合 {value} nm；第二次搜索 {other} nm）",
+    "{name}: a second search of the same model found a solution that fits about as well with {other} nm (BIC "
+    "{difference} higher): the curve does not decide between the two values.":
+        "{name}：对同一模型的第二次搜索找到一个拟合得差不多好的解，其值为 {other} nm（BIC 高 {difference}）："
+        "曲线无法在这两个值之间作出判断。",
+    "{name}: a second search of the same model found a solution that fits better with {other} nm (BIC {difference} "
+    "lower): the curve does not decide between the two values.":
+        "{name}：对同一模型的第二次搜索找到一个拟合得更好的解，其值为 {other} nm（BIC 低 {difference}）："
+        "曲线无法在这两个值之间作出判断。",
     "not determined ({value} nm)": "未确定（{value} nm）",
     "Length L of particle {n}: not determined. A curve from q_min = {q} nm⁻¹ shows the length of rods up to about "
     "2π/q_min = {limit} nm; these rods are longer. Run the χ² profile of L (Uncertainty and Report…) for the lower "

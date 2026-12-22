@@ -22,6 +22,7 @@ from typing import Optional
 
 from src.gimap.shared import fit_names
 from src.gimap.shared.mesophase_text import IN_PLANE
+from src.gimap.shared.numbers import format_number
 
 from ..domain.notes import substrate_from_notes
 from ..domain.substrate_optics import substrate_record
@@ -39,6 +40,8 @@ from .gisaxs_choice import (
     chance,
     chosen,
     compare_same_model,
+    second_search_values,
+    plain_digits,
     component_estimate,
     component_number,
     interface_caveat,
@@ -157,6 +160,12 @@ OVERLAP = "{n} solutions of this model with overlapping 68 % intervals."
 DIFFERENT_VALUES = "Two solutions of the same model give {name} values of {first_value} and {second_value}."
 SEVERAL_VALUES = "{name} is {first_value} in the reported solution; other solutions of the same model give {other_values}."
 """One sentence per value differing in more than one other solution: the reported value, then the others."""
+SECOND_SEARCH_VALUE = ("{name} is {first_value} in the reported solution and {second_value} in a second search of the "
+                       "same model that fits about as well (BIC {difference} higher).")
+SECOND_SEARCH_BETTER = ("{name} is {first_value} in the reported solution and {second_value} in a second search of the "
+                        "same model that fits better (BIC {difference} lower).")
+"""A value the second search of the reported composition places elsewhere (``gisaxs_choice.second_search_values``):
+that search's solution is not in the table, so the sentence names it."""
 VALUES_UNDECIDED = "The curve does not decide between these values."
 VALUES_HINT = "In Fitting, refine from each start and compare the fitted curves and parameter values."
 RADIUS_OPEN = ("{names}: not determined by this cut alone. At this q_z·R, fits with another particle shape or "
@@ -205,11 +214,14 @@ def _solution_text(solution: dict, solutions=()) -> str:
 def _interval_text(solution: dict) -> str:
     """The refined R, h and D of every component with their 68 % intervals, named as everywhere else
     (``R (1) 3.06 [3.02, 3.23] nm, D (1) 49.4 [37.8, 65.0] nm``; one population: ``R 9.44 [9.12, 9.68] nm``; "" when
-    the fit gave no interval)."""
+    the fit gave no interval). A value a second search places elsewhere is left out: Needs attention gives both."""
     many = len(solution.get("components") or ()) > 1
+    elsewhere = {(key, index) for key, index, _value, _difference in second_search_values(solution)}
     parts = []
     for number, component in enumerate(solution.get("components") or ()):
         for key in INTERVAL_KEYS:
+            if (key, number) in elsewhere:
+                continue
             found = interval(solution, key, number) if component.get(key) is not None else None
             if found is not None:
                 best = component_estimate(solution, key, number)  # an interval always holds its refined value (rounding apart)
@@ -452,13 +464,23 @@ class GisaxsProcedureMixin:
             spacing["reading"] = FORM_FACTOR
             self._decide(SPACING, FORM_FACTOR_PEAK.format(d=spacing_number(spacing)),
                          FORM_FACTOR_PEAK_WHY.format(model=best["model"], chi2=gisaxs_chi2(best["chi2"])))
-        if differences:
+        searched = second_search_values(best)
+        if differences or searched:
             grouped: dict[str, tuple[str, list[str]]] = {}
             for name, first, second in differences:  # one sentence per value, however many solutions differ
                 grouped.setdefault(name, (first, []))[1].append(second)
             details = [DIFFERENT_VALUES.format(name=name, first_value=first, second_value=others[0]) if len(others) == 1
                        else SEVERAL_VALUES.format(name=name, first_value=first, other_values=", ".join(others))
                        for name, (first, others) in grouped.items()]
+            count = max(len(best.get("components") or ()), 1)
+            for key, index, value, difference in searched:  # (that search's solutions are not in the table)
+                template = SECOND_SEARCH_BETTER if difference < 0 else SECOND_SEARCH_VALUE
+                shown = float(component_estimate(best, key, index))  # (its narrow interval would mislead here)
+                details.append(template.format(
+                    name=fit_names.display_name(f"{key}_{index + 1}", count > 1),
+                    first_value=f"{plain_digits(format_number(shown, digits=3))} nm",
+                    second_value=f"{plain_digits(format_number(value, digits=3))} nm",
+                    difference=f"{abs(difference):.1f}"))
             self._attention("values", " ".join([*details, VALUES_UNDECIDED]), ask, VALUES_HINT if shape else SHAPE_HINT)
         if bounds_text(best, particles=True):  # those of the background, beam tail and resolution: in the decisions
             broad = any(item.get("parameter") == "sigma_R" and item.get("bound") == "upper"

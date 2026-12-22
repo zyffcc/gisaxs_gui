@@ -14,7 +14,7 @@ from .gisaxs_choice import (
     ASK_PROBABILITY, LENGTH_SCALE, ORDERED_NO_FIT, POOR_CHI2, PRECISE_SHARE, SAME_MODEL_DELTA_BIC, SAME_MODEL_POOR_BIC,
     RISE_REASON, SAME_MODEL_RATIO, SPREAD_RELATIVE, SPREAD_WEIGHT,
     bounds_text, chance, chosen, component_estimate, component_number, composition_modes, model_probability,
-    probability, sizes,
+    probability, second_search_values, sizes,
     undecided_values, weight_text,
 )
 from .report_table import batch_table, table_row
@@ -277,6 +277,10 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
     return lines + [""]
 
 
+SEARCHED_ROW = "not determined (this fit {value} nm; second search {other} nm)"
+"""A value a second search of the same model places elsewhere (``gisaxs_choice.second_search_values``)."""
+
+
 def _posterior_rows(solution):
     medians = solution.get("posterior_summary") or {}
     if not medians:
@@ -288,7 +292,13 @@ def _posterior_rows(solution):
              else " (few effective samples: rough)" if "low_ess" in flags else "")
     lines = ["", f"| parameter | least-squares value | posterior median{rough} | posterior 68 %{rough} |",
              "|---|---|---|---|"]
+    elsewhere = {f"{key}_{index + 1}": value for key, index, value, _difference in second_search_values(solution)}
     for name, row in medians.items():
+        if name in elsewhere:  # (its narrow interval holds for this minimum only: both values, as in Needs attention)
+            lines.append(f"| {name} | " + SEARCHED_ROW.format(value=format_number(refined.get(name), digits=3),
+                                                             other=format_number(elsewhere[name], digits=3))
+                         + " | — | — |")
+            continue
         median, low, high = fit_names.interval_values(row.get("median"), row.get("low68"), row.get("high68"))
         reported = intervals.get(name) or {}
         width = fit_names.interval_half_width(reported.get("low68"), reported.get("high68"))

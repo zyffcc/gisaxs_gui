@@ -1357,3 +1357,83 @@ def test_a_brightest_row_above_any_critical_angle_is_a_point_to_check_not_the_ba
     decided.clear(), attention.clear()
     GisaxsProcedureMixin._horizontal_cut(stand_in, {**cuts, "yoneda_above_any": None})
     assert decided[0][2] == YONEDA_WHY and attention == []
+
+
+def _second_search_row():
+    # Invented: the second search of this composition places R (2) and D (1) elsewhere, the D one with a lower BIC.
+    row = _weighted_row(1, "sphere (S) + upright cylinder", 0.9, 0.9, 1, "probability", composition_count=2)
+    row["diagnostics"]["second_search"] = {"seed": 6, "solutions": 4, "bic_limit": 9.21,
+                                           "values": {"R_2": {"value": 11.0, "bic_difference": 1.5},
+                                                      "D_1": {"value": 20.0, "bic_difference": -0.8}}}
+    row["flags"] = ["second_search:D_1~R_2"]
+    return row
+
+
+def test_a_value_a_second_search_places_elsewhere_needs_attention_with_both_values_and_no_interval():
+    report = _fit_report([_second_search_row()])
+    values = next(item for item in report["needs_attention"] if item["item"] == "values")
+    assert values["why"] == (
+        "R (2) is 6 nm in the reported solution and 11 nm in a second search of the same model that fits about as "
+        "well (BIC 1.5 higher). D (1) is 50 nm in the reported solution and 20 nm in a second search of the same "
+        "model that fits better (BIC 0.8 lower). The curve does not decide between these values.")
+    assert values["option"] == "particle_shape"  # what a person can answer that the cut cannot
+    # the narrow intervals of those two would read as a precision: only the others are given
+    assert _decision(report, "fit intervals")["decision"].startswith("R (1) 3.0 [2.0, 4.0] nm, h (2) 8.0 [7.0, 9.0] nm")
+    said = ("Second search of the same model (seed 6): 4 solution(s); those with a BIC at most 9.21 higher, or "
+            "lower, place ")
+    assert any(item["decision"] == said + "R (2), D (1) elsewhere." for item in report["decisions"])
+    assert "not determined (this fit 6.0 nm; upright cylinder, other fits of this model give 11 nm)" in (
+        outcome_summary(report))
+
+
+def test_the_glance_card_reads_a_distance_the_second_search_places_elsewhere_as_not_determined(shoulder_run):
+    import copy
+
+    from src.gimap.features.assistant.application import chosen_solution
+    from src.gimap.features.assistant.presentation.guided_glance import gisaxs_rows
+
+    report = copy.deepcopy(shoulder_run[1])
+    fit = report["gisaxs"]["fit"]
+    _index, best = chosen_solution(fit)
+    fit["solutions"] = [best]
+    shown = float(best["components"][0]["D"])
+    best.setdefault("diagnostics", {})["second_search"] = {
+        "seed": 1, "solutions": 3, "bic_limit": 9.21, "values": {"D_1": {"value": 2 * shown, "bic_difference": 2.0}}}
+    best["flags"] = [*(best.get("flags") or ()), "second_search:D_1"]
+    row = {row.name: row for row in gisaxs_rows(report)}["D"]
+    assert row.value.startswith(f"not determined (this fit {shown:.3g} nm)") and row.mark == "check"
+    assert f"a second search of the same model gives {2 * shown:.3g} nm" in row.value
+
+
+def test_the_report_and_the_fit_table_mark_a_value_the_second_search_places_elsewhere():
+    from src.gimap.features.assistant.application.gisaxs_export import fit_solutions_csv
+    from src.gimap.features.assistant.application.gisaxs_report import gisaxs_sections
+
+    row = _second_search_row()
+    row["posterior_summary"] = {"R_1": {"median": 3.0, "low68": 2.0, "high68": 4.0},
+                                "R_2": {"median": 6.0, "low68": 5.9, "high68": 6.1}}
+    row["least_squares_values"] = {"R_1": 3.0, "R_2": 6.0}
+    report = _fit_report([row])
+    text = "\n".join(gisaxs_sections(report))
+    assert "| R_2 | not determined (this fit 6 nm; second search 11 nm) | — | — |" in text
+    assert "| R_1 | 3.0 | 3.0 | 2.0–4.0 |" in text  # a value it did not move: as before
+    table = fit_solutions_csv(report["gisaxs"]["fit"], "# source: invented").splitlines()
+    header = next(line for line in table if line.startswith("rank,"))
+    assert header.endswith(",second_search,at_bounds,chosen")
+    assert "second_search: the R and D that a second search of the same model places elsewhere" in "\n".join(table)
+    assert all(line.split(",")[-3] == "R2:11 D1:20" for line in table if line.startswith("1,"))
+
+
+def test_the_solutions_table_marks_a_value_the_second_search_places_elsewhere():
+    from src.gimap.features.assistant.presentation.guided_gisaxs import GisaxsResults
+
+    _app()
+    section = GisaxsResults(_fit_report([_second_search_row()]))
+    try:
+        headers = [section.fit_table.horizontalHeaderItem(i).text() for i in range(section.fit_table.columnCount())]
+        cells = {name: section.fit_table.item(0, i).text() for i, name in enumerate(headers)}
+        assert cells["R"] == "3.0 / 6.0 ⚠" and cells["D"] == "50 / – ⚠" and cells["h"] == "– / 8.0"
+        tip = section.fit_table.horizontalHeaderItem(0).toolTip()
+        assert "a second search of the same model places it elsewhere" in tip
+    finally:
+        section.deleteLater()

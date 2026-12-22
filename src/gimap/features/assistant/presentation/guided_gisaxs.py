@@ -36,7 +36,8 @@ from ..application import (
 from ..application.report_numbers import gisaxs_chi2, spacing_number
 from ..application.gisaxs_report import FORM_FACTOR_LINE
 from ..application.gisaxs_choice import (
-    chance, component_number, model_probability, population_values, radius_error, undecided_values, weight_text,
+    chance, component_number, model_probability, population_values, radius_error, second_search_values,
+    undecided_values, weight_text,
 )
 from ..application.operations import halves_label
 from .guided_details import SolutionDetails, candidate_row
@@ -53,8 +54,9 @@ LOGNORMAL_TIP = ("σR/R of this solution ended at its upper bound. Open it in Fi
 FIT_PLOT_HEIGHT = 300
 COLUMNS = (("R", "R (nm)"), ("h", "h (nm)"), ("D", "D (nm)"))
 FIT_HEADERS = (("model", "The particles of the solution: one or two populations; (S): with a paracrystal distance D. "
-                          "⚠: a warning of the fit. A value marked ⚠ ended on a bound of its range, which the curve does "
-                          "not determine (listed under the table; Fit details below: every parameter)."),
+                          "⚠: a warning of the fit. A value marked ⚠ ended on a bound of its range (listed under the "
+                          "table) or a second search of the same model places it elsewhere (Needs attention): the "
+                          "curve does not determine it. Fit details below: every parameter."),
                ("p", "p is the posterior probability of this solution among the compositions tried. The most probable "
                      "solution is listed first. A model's probability is the sum of the probabilities of its solutions."),
                ("R", "R (nm): the particle radius of every population, in the order of the radii."),
@@ -362,6 +364,7 @@ class GisaxsResults(QWidget):
             details = _details(row, solutions)
             bounds = bound_words(row)  # a value at a bound is not determined by the curve: ⚠ on its cell too
             ended = {item.get("parameter") for item in row.get("at_bounds") or ()}
+            ended |= {key for key, _index, _value, _difference in second_search_values(row)}
             particle = bound_names(row, particles=True)  # (the background's, the tail's: said apart, not as ⚠)
             flagged = bool(row.get("warnings")) or not row.get("converged", True) or bool(particle)
             rows.append([(model_name(row["model"]) + (" ⚠" if flagged else ""), details), (_probability(row), details),

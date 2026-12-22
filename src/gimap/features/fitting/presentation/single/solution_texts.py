@@ -23,6 +23,7 @@ SHORT_FLAGS = {
     "qzR_cov": "interval coverage: {name}", "qzR_fail": "level 2 fails: {name}",
     "cyl_sphere": "possible sphere: {name}",
     "small": "small: {name}", "qzR": "q_z·R high: {name}", "absent": "population {name} unused",
+    "second_search": "second search: {name}",
 }
 """A flag in a few words (the selector of solutions; Fit details has the sentences)."""
 INCOMPLETE = "incomplete"

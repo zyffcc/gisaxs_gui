@@ -26,7 +26,10 @@ central interval, which is then extended to it. Flags:
 * ``small:R_n``         q_max·R of population n below ``SMALL``: smaller than the curve resolves, it acts as a smooth
   background (as fit1d named such a population);
 * ``qzR:R_n``           (``interface_flags``, added by the caller that knows the cut's angles) a sphere or random
-  cylinder fitted at q_z = 0, the effective interface, whose radius times the cut's q₊ is above ``QZR_LIMIT``.
+  cylinder fitted at q_z = 0, the effective interface, whose radius times the cut's q₊ is above ``QZR_LIMIT``;
+* ``second_search:R_2~D_1`` (the most probable solution of two or more populations, ``prediction.second_searched``) a
+  second search of its composition found a solution that fits about as well with these values elsewhere: they are not
+  determined by the curve.
 """
 
 from __future__ import annotations

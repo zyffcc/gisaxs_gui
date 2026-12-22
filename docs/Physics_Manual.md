@@ -5198,7 +5198,33 @@ of a population whose amplitude is 0) has no least-squares error. The flags:
   q produce; on simulated curves with roughness, such an extra population sometimes takes up the roughness. *small*
   (q_max·R < 1): it acts as a smooth background;
 - *model_error*: the displayed fit is the refit with σ_m;
+- *second_search*: a second search of the same composition places this R or D elsewhere (below);
 - *qzR* and the other flags of the substrate levels (below).
+
+**Second search.** With two or more populations on one cut, intensity can pass from one population to another:
+another radius of one population, with another distance, can describe the curve about as well, and which of these
+minima steps 1–5 report then depends on the network's random draws. On the public GALAXI cut, runs with other seeds
+report other radii, each with a narrow interval. When the most probable solution has two or more populations and no
+random cylinder, Predict therefore repeats steps 1–4 for its composition alone with the next seed, but without sampling
+the posterior (its solutions are compared by BIC), and keeps every solution found (`prediction.second_searched`). A radius R or distance D of the
+reported solution is not determined when a solution of that search
+
+- has a BIC at most 2 ln 100 ≈ 9.2 above the reported solution's (a solution so far above has 1 % of the reported
+  solution's BIC weight), or a lower one,
+- gives the value more than 25 % away from the reported value, and
+- places it outside the reported 95 % interval.
+
+The flag *second_search* names each such value. The record keeps the other value and that solution's BIC minus the
+reported one's (from the solution with the lowest BIC). The value is reported as not determined, with both values
+and without its interval, which measures only the width of the reported minimum. The ranking, the weights and the
+reported values remain those of the first search. On the 64 synthetic two-population cuts of the posterior benchmark
+fitted with the true composition (`tools/benchmarks/posterior_recovery.py`, archive `posterior_r17_fresh`), the
+reported solution put a radius more than 15 % from the truth on 8 cuts, and the second search flagged 5 of
+them. It also flagged 18 of the 56 cuts whose radii lay within 15 %: there another solution fits about as well
+with other values, and the curve alone does not decide between them. A value it does not flag is not thereby
+confirmed: on 3 of the 8 cuts with a wrong radius it flagged nothing. On those cuts, where only the true composition was tried, it added a median 40 % (quartiles
+28–58 %) to the time of the run; on the public GALAXI cut, with the composition chosen by the network, 15–32 s to
+runs of 111–161 s.
 
 Predict searches its prior range for each proposed parameter and keeps supplied level-4 upright-cylinder heights and
 widths fixed. **Refine the values in Model** afterwards uses Model's fixed values and ranges.
@@ -5206,7 +5232,8 @@ widths fixed. **Refine the values in Model** afterwards uses Model's fixed value
 Time per curve on one core (Intel Core i9-13900HX): about 6 s with the composition given and about 26 s choosing
 among one or two populations (`tools/benchmarks/posterior_timing_summary.json`). Choosing among one to three spheres
 and upright cylinders takes roughly 30–70 s, a few minutes when random cylinders are among the choice, and about 2.4
-times as long with both angles (two paths).
+times as long with both angles (two paths). When the most probable solution has two or more populations, the second
+search adds to this (above: a median 40 % with the composition given, less when the network chooses it).
 
 Steps 2–4 use Model's coupling (DA) and legacy size law (the log-normal parameterized by its mean). For the other
 number distributions of manual fitting, Predict uses its Gaussian, except for upright cylinders given a height

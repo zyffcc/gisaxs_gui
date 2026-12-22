@@ -152,8 +152,11 @@ ASSISTANT_RUNTIME_ZH = {
         "预测参数：GIMaP 的网络提出颗粒（一种或两种球和竖直圆柱的颗粒群）及其数值；每个解再做最小二乘精修，p 是它的后验概率。请根据你对样品的了解选择模型，并在拟合中精修。",
     "{n} solutions have p ≥ {limit}: the curve alone does not decide the model. Compare their fits (select a row) and choose from what you know of the sample.":
         "{n} 个解的 p ≥ {limit}：仅凭这条曲线无法确定模型。请比较它们的拟合（选中一行），并根据你对样品的了解选择。",
-    "The particles of the solution: one or two populations; (S): with a paracrystal distance D. ⚠: a warning of the fit. A value marked ⚠ ended on a bound of its range, which the curve does not determine (listed under the table; Fit details below: every parameter).":
-        "解的颗粒：一种或两种颗粒群；(S)：带次晶距离 D。⚠：拟合的警告。标 ⚠ 的数值停在其范围的边界上，曲线不能确定它（列在表格下方；下方的拟合详情：每个参数）。",
+    "The particles of the solution: one or two populations; (S): with a paracrystal distance D. ⚠: a warning of the "
+    "fit. A value marked ⚠ ended on a bound of its range (listed under the table) or a second search of the same model "
+    "places it elsewhere (Needs attention): the curve does not determine it. Fit details below: every parameter.":
+        "解的颗粒：一种或两种颗粒群；(S)：带次晶距离 D。⚠：拟合的警告。标 ⚠ 的数值停在其范围的边界上（列在表格下方），"
+        "或对同一模型的第二次搜索把它放在别处（见需要留意）：曲线不能确定它。下方的拟合详情：每个参数。",
     "p: the posterior probability of the solution; the solutions are sorted by it, most probable first. Another solution with p of 0.2 or more: the curve alone does not decide the model.":
         "p：这个解的后验概率；各个解按它排序，最可能的在前。另有解的 p 不低于 0.2 时：仅凭这条曲线无法确定模型。",
     "χ²ᵣ: the mean squared σ-normalised residual, with no degrees-of-freedom correction.":

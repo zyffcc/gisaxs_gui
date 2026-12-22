@@ -53,6 +53,15 @@ LOCAL_ROUNDS, SLOW_ROUNDS = 8, 3
 cylinder, whose evaluations are slow, ``SLOW_ROUNDS``."""
 ESS_FAILED = 10
 """Use BIC for all compositions if any composition has fewer effective pooled draws than this."""
+SECOND_SEARCH_BIC = 2.0 * math.log(100.0)
+"""A solution of the second search (``second_searched``) fits about as well as the leading one when its BIC is at most
+this above the leader's: the difference at which a solution's weight falls to 1 % of the leader's, below which a run
+does not list it (``min_probability``'s default)."""
+SECOND_SEARCH_SHIFT = 0.25
+"""A value of such a solution contradicts the leader's when it lies outside the leader's 95 % interval and differs from
+the leader's value by more than this fraction of it."""
+SECOND_SEARCH_VALUES = ("R", "D")
+"""The values the second search compares: the radii and the distances between neighbours."""
 RECOUNT_MARGIN = 0.01
 """The σ_m fit of a start fits the counting errors better than its counting-error fit when its χ²ᵣ with those errors
 is lower by more than this fraction: the counting-error fit is then repeated from it (``counted_again``)."""
@@ -110,6 +119,41 @@ def counted_again(counts_fit, floor_fit, fit_data):
     return again if better and (again.converged or not counts_fit.converged) else counts_fit
 
 
+def second_searched(solutions, again, seed: int):
+    """The solutions with the second search ``again`` of the leader's composition (another ``seed``, no sampling)
+    compared to the leader, the first: ``extras["diagnostics"]["second_search"]`` records the search, and the flag
+    ``second_search:R_2~D_1`` names each R or D that a solution of it within ``SECOND_SEARCH_BIC`` of the leader's BIC
+    puts outside the leader's 95 % interval and more than ``SECOND_SEARCH_SHIFT`` away from its value; for each such
+    value the record keeps the other value and that solution's BIC minus the leader's (the lowest BIC first). The
+    ranking and the leader's values are unchanged."""
+    leader = solutions[0]
+    lead_bic = float(leader.extras.get("diagnostics", {}).get("mode_bic", math.nan))
+
+    def bic_of(solution) -> float:
+        return float(solution.extras.get("diagnostics", {}).get("mode_bic", math.nan))
+
+    found = {}
+    for other in sorted(again, key=lambda s: bic_of(s) if math.isfinite(bic_of(s)) else math.inf):
+        difference = bic_of(other) - lead_bic
+        if not (math.isfinite(difference) and difference <= SECOND_SEARCH_BIC):  # (a record JSON can hold)
+            continue
+        for name, interval in leader.values.items():
+            key, _, slot = name.rpartition("_")
+            value = other.values.get(name)
+            if key not in SECOND_SEARCH_VALUES or not slot.isdigit() or name in found or value is None:
+                continue
+            best, shown = float(value.best), float(interval.best)
+            if not (math.isfinite(best) and math.isfinite(shown)):
+                continue
+            if not interval.low95 <= best <= interval.high95 and abs(best - shown) > SECOND_SEARCH_SHIFT * abs(shown):
+                found[name] = {"value": best, "bic_difference": float(difference)}
+    leader.extras.setdefault("diagnostics", {})["second_search"] = {
+        "seed": int(seed), "solutions": len(again), "bic_limit": SECOND_SEARCH_BIC, "values": found}
+    if found:
+        leader.flags = tuple(leader.flags) + ("second_search:" + "~".join(found),)
+    return solutions
+
+
 def refined_start(start, fit_data, weighed, index: int, floor: bool):
     """Step 2 of ``predict`` for one start: least squares with the counting errors, then (``floor``) with the
     model-error floor; ``(counts fit, floor fit, centre, BIC)``. At the top of the module, so that a process pool
@@ -139,7 +183,7 @@ def predict(network, q, intensity, sigma=None, *, qz: float = 0.0, qz_minus: Opt
             refine_modes: int = REFINED, explored: int = EXPLORED, model_error_floor: float = MODEL_ERROR_FLOOR,
             cancelled=None, progress=None, partial=None, preview=None, reflected_beam=None, known_heights=None,
             measured_qz=None, substrate=None, upright_heights=None, threads: int = 1,
-            pool=None) -> list[PosteriorSolution]:
+            pool=None, replicate: bool = True) -> list[PosteriorSolution]:
     """Solutions of a cut (q in nm⁻¹, qz the vacuum q₊ = k_i + k_f of the Born term in nm⁻¹, 0: the effective
     interface; ``qz_minus`` k_i − k_f when both angles are known: spheres get the exit-reflected path with a free
     effective reflection coefficient, ``Cut.reflected``), most probable first: every distinct refined solution of every composition holding at least ``min_probability`` of
@@ -156,13 +200,17 @@ def predict(network, q, intensity, sigma=None, *, qz: float = 0.0, qz_minus: Opt
        Pool all proposal rounds within each composition for its evidence and each start's share.
     4. Normalize the evidences across compositions. If any composition fails sampling (``ESS_FAILED``),
        normalize exp(−min BIC/2) across compositions and split each weight by relative BIC.
+    5. (``replicate``) When the most probable solution has two or more populations and no random cylinder, steps 1–2
+       again for its composition with ``seed + 1`` and without sampling (``local_samples`` 0), compared with it by
+       ``second_searched``: a value another solution of about the same BIC places elsewhere is flagged.
 
     ``cancelled``: a function asked between the steps; when it returns True, ``RuntimeError("Fitting cancelled")``.
     ``progress``: given ``(stage, done, total)`` at the same points — ``proposals`` (compositions sampled by the
     network), ``refinement`` (compositions whose modes were refined), ``starts`` (compositions given moved starts),
-    ``search`` (a search of the ranges), ``sampling`` (solutions whose posterior was sampled). ``partial``: given,
-    after each sampling but the last, the solutions of those sampled so far, their probabilities over them alone
-    (step 4 on what is done). ``preview``: given ``(latest, best)``, each ``(model, χ²ᵣ)``, whenever a least-squares
+    ``search`` (a search of the ranges), ``sampling`` (solutions whose posterior was sampled), ``second_search``
+    (0 of 1, then 1 of 1: step 5). ``partial``: given, after each sampling but the last, the solutions of those sampled
+    so far, their probabilities over them alone (step 4 on what is done), and before step 5 all of them.
+    ``preview``: given ``(latest, best)``, each ``(model, χ²ᵣ)``, whenever a least-squares
     fit of step 2 is placed: that fit and the best so far (lowest BIC); before the first fit, the start of the first
     mode of the most probable composition, ``(model, None)``, and None. None of them changes what is computed nor the
     solutions returned, nor does ``threads``, the threads of the batch likelihoods of steps 1 and 3 and of the
@@ -388,7 +436,7 @@ def predict(network, q, intensity, sigma=None, *, qz: float = 0.0, qz_minus: Opt
     for number, entry in enumerate(kept):
         check()
         tell("sampling", number, len(kept))
-        if entry.centre is not None:
+        if entry.centre is not None and local_samples > 0:
             tau = entry.mode.median[tau_dim]
             entry.local = local_posterior(data, entry.result.index, entry.centre, float(tau) if np.isfinite(tau) else 0.02,
                                           rng, local_samples, law, coupling,
@@ -396,5 +444,21 @@ def predict(network, q, intensity, sigma=None, *, qz: float = 0.0, qz_minus: Opt
                                           threads=threads, pool=pool)
         if partial is not None and number + 1 < len(kept):
             partial(finish(kept[:number + 1]))
+    solutions = finish(kept, final=True)
+    leading = solutions[0].composition if solutions else None
+    if not replicate or leading is None or len(E.composition_types(leading)) < 2 or slow(leading):
+        tell("sampling", len(kept), len(kept))
+        return solutions
+    if partial is not None:
+        partial(solutions)
     tell("sampling", len(kept), len(kept))
-    return finish(kept, final=True)
+    check()
+    tell("second_search", 0, 1)
+    again = predict(network, q, intensity, sigma, qz=qz, qz_minus=qz_minus, compositions=[leading], shortlist=shortlist,
+                    samples=samples, seed=seed + 1, law=law, coupling=coupling, min_probability=np.nextafter(0.0, 1.0),
+                    grazing=grazing, local_samples=0, refine_modes=refine_modes, explored=explored,
+                    model_error_floor=model_error_floor, cancelled=cancelled, reflected_beam=reflected_beam,
+                    known_heights=known_heights, measured_qz=measured_qz, substrate=substrate,
+                    upright_heights=upright_heights, threads=threads, pool=pool, replicate=False)
+    tell("second_search", 1, 1)
+    return second_searched(solutions, again, seed + 1)

@@ -49,6 +49,7 @@ GLANCE_ZH = {
     "put a different one first.": "有几个解对这条曲线拟合得差不多好：换一台电脑，或入射角、切线稍有不同，排在最前的解都可能不同。",
     "{name} of its population not determined": "所属颗粒群的 {name} 未确定",
     "σnn/D at its upper bound: the curve shows no neighbour order": "σnn/D 停在上限：曲线上看不出近邻有序",
+    "a second search of the same model gives {value} nm": "对同一模型的第二次搜索给出 {value} nm",
     "tentative: spheres of a similar radius may describe this cut as well": "暂定：半径相近的球也可能同样描述这条切线",
     "At this size (q_z·R above 2) the cut of upright cylinders and that of spheres of a similar radius look alike: the "
     "cut does not tell the shape. Refine both shapes in Fitting and compare.":

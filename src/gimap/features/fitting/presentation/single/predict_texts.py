@@ -19,6 +19,8 @@ from .solution_texts import numbered_labels
 
 SHOWN = ("R", "sigma_R", "h", "sigma_h", "D", "sigma_nn")
 """The populations' values listed in Fit details."""
+SEARCHED_PART = "{name} not determined ({value} {unit} here, {other} {unit} in a second search)"
+"""A value of the Values line that the second search places elsewhere (Physics and Methods 9.13)."""
 VALUES = "Values in Model with their 68 % intervals, extended to include the least-squares value — {values}."
 MEDIANS = "Median of the probable values [central 68 % interval] — {values}."
 SAMPLING_HEAD = "Sampling details — how thoroughly the probable values were sampled (for a methods section):"
@@ -164,19 +166,29 @@ def probability_line(solution, solutions) -> str:
 
 
 def solution_lines(solution, solutions, many: bool) -> list[str]:
-    """Fit details of the kept mode, with separate least-squares and sampled estimates."""
+    """Fit details of the kept mode, with separate least-squares and sampled estimates. A value the second search
+    places elsewhere is said with both values and without its interval (which would read as a measured precision)."""
     flags = tuple(solution.flags)
     by_errors = "bic" in flags
     shown = list(_shown(solution, many))
+    searched = (getattr(solution, "diagnostics", None) or {}).get("second_search") or {}
+    elsewhere = {name: float(other["value"]) for name, other in (searched.get("values") or {}).items()
+                 if isinstance((other or {}).get("value"), (int, float)) and np.isfinite(other["value"])
+                 and any(flag.startswith("second_search:") and name in fit_names.flag_names(flag)[1] for flag in flags)}
     lines = []
     if shown:
-        parts = [f"{label} {fit_names.interval_text(best, low, high, unit)}" for _n, label, unit, best, low, high in shown]
+        parts = [trf(SEARCHED_PART, name=label, value=f"{best:.3g}", other=f"{elsewhere[name]:.3g}", unit=unit)
+                 if name in elsewhere else
+                 f"{label} {fit_names.interval_text(best, low, high, unit)}"
+                 for name, label, unit, best, low, high in shown]
         template = VALUES_BIC if by_errors else VALUES
         if by_errors and any(row[6] is None for _, row in solution.intervals):
             template = "Values in Model with reported 68 % intervals. Least-squares errors are used where available — {values}."
         lines.append(trf(template, values="; ".join(parts)))
     medians = []
     for name, sampled in getattr(solution, "posterior_summary", {}).items():
+        if name in elsewhere:  # (said with both values above)
+            continue
         label = fit_names.display_name(name, many, tr)
         interval = fit_names.interval_text(sampled["median"], sampled["low68"], sampled["high68"], fit_names.unit_of(name))
         medians.append(f"{label} {interval}")
@@ -191,7 +203,7 @@ def solution_lines(solution, solutions, many: bool) -> list[str]:
     if solution.points:
         lines.append(trf(POINTS, points=points_text(solution.points)))
     if not by_errors:
-        bounded = {name for flag in flags if flag.startswith(("at_bound:", "unconstrained:"))
+        bounded = {name for flag in flags if flag.startswith(("at_bound:", "unconstrained:", "second_search:"))
                    for name in fit_names.flag_names(flag)[1]}
         edged = [label for name, label, _u, best, low, high in shown
                  if name not in bounded and fit_names.at_edge(best, low, high)]

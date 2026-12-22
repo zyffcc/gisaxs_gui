@@ -234,6 +234,7 @@ def test_the_job_reports_stages_and_partial_solutions_without_changing_the_run(m
         kwargs["progress"]("sampling", 0, 2)
         kwargs["partial"]([])
         kwargs["progress"]("sampling", 2, 2)
+        kwargs["progress"]("second_search", 1, 1)
         return []
 
     monkeypatch.setattr(posterior_job.posterior_network, "load", lambda: type("N", (), {"meta": {}})())
@@ -244,9 +245,11 @@ def test_the_job_reports_stages_and_partial_solutions_without_changing_the_run(m
                                       lambda *report: reports.append(report), lambda: False)
     assert value["solutions"] == [] and callable(calls["progress"]) and callable(calls["partial"])
     stages = [(r[3]["stage"], r[3]["done"]) for r in reports if len(r) > 3]
-    assert stages == [("loading", 0), ("proposals", 0), ("sampling", 0), ("sampling", 1), ("sampling", 2)]
+    assert stages == [("loading", 0), ("proposals", 0), ("sampling", 0), ("sampling", 1), ("sampling", 2),
+                      ("second_search", 1)]
     assert reports[3][3]["partial"] == [] and reports[3][2] == "Sampling the posterior: solution 2 of 2"
-    assert [round(r[0], 3) for r in reports if len(r) > 3] == [0.0, 0.02, 0.55, 0.775, 1.0]
+    assert [round(r[0], 3) for r in reports if len(r) > 3] == [0.0, 0.02, 0.55, 0.725, 0.9, 1.0]  # (the second
+    # search of the leading composition takes the last tenth)
 
 
 def test_a_project_keeps_the_fitted_frames_of_a_series(tmp_path) -> None:

@@ -61,6 +61,8 @@ SENTENCES = {
     "qzR_fail": "{name}: the second level does not describe this q_z·R; use the third level or the four-term DWBA",
     "cyl_sphere": "{name}: may stand for a sphere of this radius at high q_z·R",
     "absent": "population {name} has Scale 0: this solution does not use it",
+    "second_search": "{name}: not determined by the curve; a second search of the same model found a solution that "
+                     "fits about as well or better with other values",
 }
 """Flag kind → the sentence a person reads (``{name}``: the display names; templates, translated by the interface)."""
 MIN_SAMPLING_POINTS, MAX_SAMPLING_POINTS = 80, 400
@@ -77,7 +79,12 @@ MC_ERROR = "Mode log evidence {estimate} (bootstrap Monte Carlo error)."
 COMPOSITION_RANGE = "Composition probability {p} (68 % Monte Carlo range {low}–{high})."
 ESS_TEXT = "Effective sample size {ess}."
 TEMPERED = "Posterior quantiles use tempered importance weights."
+SECOND_SEARCH_NONE = ("Second search of the same model (seed {seed}): {solutions} solution(s); none with a BIC at "
+                      "most {limit} higher, or lower, places R or D elsewhere.")
+SECOND_SEARCH_FOUND = ("Second search of the same model (seed {seed}): {solutions} solution(s); those with a BIC at "
+                       "most {limit} higher, or lower, place {names} elsewhere.")
 SAMPLING_DETAILS = frozenset((
+    SECOND_SEARCH_NONE, SECOND_SEARCH_FOUND,
     ESS_TEXT, "Network-proposal effective sample size {ess}.", MC_ERROR,
     "Network-proposal log evidence {estimate} (bootstrap Monte Carlo error).", "Composition BIC weight {weight}.",
     "Composition log evidence {estimate} (bootstrap Monte Carlo error).", COMPOSITION_RANGE, DENSITY_NOTICE, PEAK_SPACING,
@@ -114,6 +121,13 @@ def diagnostic_lines(diagnostics, ess=None):
         low, high = d["composition_probability_mc68"]
         probability, low, high = interval_values(d["composition_probability"], low, high)
         lines.append((COMPOSITION_RANGE, {"p": probability, "low": low, "high": high}))
+    second = d.get("second_search")
+    if isinstance(second, dict) and second.get("seed") is not None:
+        values = {"seed": second["seed"], "solutions": second.get("solutions", 0),
+                  "limit": f"{float(second.get('bic_limit') or 0.0):.3g}"}
+        found = list(second.get("values") or {})
+        lines.append((SECOND_SEARCH_FOUND, {**values, "names": ", ".join(display_name(name) for name in found)})
+                     if found else (SECOND_SEARCH_NONE, values))
     count = d.get("point_count")
     if count is not None:
         lines.append((DENSITY_NOTICE, {"count": count}))
@@ -266,7 +280,8 @@ def clean_flags(flags: Iterable[str], amplitudes: dict) -> tuple:
     kept = []
     for flag in flags:
         kind, names = flag_names(flag)
-        if names and kind in ("at_bound", "unconstrained", "correlated", "large", "small", *GRAZING_FLAGS) and any(
+        if names and kind in ("at_bound", "unconstrained", "correlated", "large", "small", "second_search",
+                              *GRAZING_FLAGS) and any(
                 map(absent, names)):
             continue
         kept.append(flag)

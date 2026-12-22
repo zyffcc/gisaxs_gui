@@ -21,10 +21,13 @@ def test_every_sampling_template_is_one_diagnostic_lines_gives() -> None:
                   "composition_bic_weight": 0.7, "composition_modes": 2, "composition_log_evidence": -9.0,
                   "composition_log_evidence_mc_error": 0.2, "composition_probability": 0.8,
                   "composition_probability_mc68": (0.7, 0.9), "composition_count": 2, "point_count": 300,
-                  "peak_spacing_nm_inv": 0.01, "peak_q_nm_inv": 0.3, "validation_spacing_nm_inv": 0.005}
+                  "peak_spacing_nm_inv": 0.01, "peak_q_nm_inv": 0.3, "validation_spacing_nm_inv": 0.005,
+                  "second_search": {"seed": 2, "solutions": 3, "bic_limit": 9.2,
+                                    "values": {"R_2": {"value": 9.0, "bic_difference": 1.0}}}}
     given = {template for template, _values in fit_names.diagnostic_lines(everything, ess=50.0)}
-    given |= {template for template, _values in fit_names.diagnostic_lines({**everything, "ess_source": "",
-                                                                            "log_evidence_source": ""}, ess=50.0)}
+    given |= {template for template, _values in fit_names.diagnostic_lines(
+        {**everything, "ess_source": "", "log_evidence_source": "",
+         "second_search": {"seed": 2, "solutions": 3, "bic_limit": 9.2, "values": {}}}, ess=50.0)}
     assert fit_names.SAMPLING_DETAILS <= given  # (a template not given would leave its line above the heading)
 
 

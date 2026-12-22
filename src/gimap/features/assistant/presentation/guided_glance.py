@@ -32,8 +32,8 @@ from ..application import chosen_solution, rivals
 from ..application.giwaxs_summary import review_count
 from ..application.powder_procedure import STRUCTURE_WHY, structure_said, width_range
 from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, interval, main_population, misfit,
-                                         model_probability, model_spread, poor_fit, radius_error, undecided_values,
-                                         weight_text)
+                                         model_probability, model_spread, poor_fit, radius_error, second_search_values,
+                                         undecided_values, weight_text)
 from ..application.peak_status import no_detection, search_problem
 from ..application.report_numbers import gisaxs_chi2
 from .guided_inputs import angle_note, incidence_line, transmission_geometry
@@ -113,6 +113,8 @@ SPACING_WORDS = "(S, with a distance D between neighbours)"
 OPEN_RADIUS_TIP = ("A 68 % interval in Fit details is of this model only: fits with another particle shape or "
                    "composition put this radius elsewhere.")
 DISORDERED = "σnn/D at its upper bound: the curve shows no neighbour order"
+SEARCHED_D = "a second search of the same model gives {value} nm"
+"""The other D of a solution of the second search that fits about as well (``gisaxs_choice.second_search_values``)."""
 SHAPE_OPEN = "tentative: spheres of a similar radius may describe this cut as well"
 SHAPE_OPEN_TIP = ("At this size (q_z·R above 2) the cut of upright cylinders and that of spheres of a similar radius look "
                   "alike: the cut does not tell the shape. Refine both shapes in Fitting and compare.")
@@ -245,6 +247,9 @@ def _distance(solution: dict, fact: dict, count: int, spacing: dict | None = Non
         reasons.append(trf("{name} not determined", name="σnn/D"))
     shown = format_number(float(component['D']), digits=3)
     unsettled = _at_bound(solution, "D", index) or _kinds(solution, "D", number) & UNDETERMINED_FLAGS or disordered
+    searched = [value for key, at, value, _difference in second_search_values(solution) if key == "D" and at == index]
+    if searched:  # the other value, as a radius row gives the other fits' radii
+        reasons.append(trf(SEARCHED_D, value=format_number(searched[0], digits=3)))
     value = trf(UNSETTLED, value=shown) if unsettled else f"{shown} nm"
     bounds = None if unsettled else interval(solution, "D", index)
     tip = tr(D_TIP)

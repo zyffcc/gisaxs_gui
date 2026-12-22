@@ -2,9 +2,11 @@
 
 import csv
 import json
+import time
 
 import numpy as np
 import pytest
+from PyQt5.QtTest import QTest
 
 from src.gimap.app.reproduce import reproduce_record
 from src.gimap.features.analyze.application import BatchChoices, CutRegion
@@ -86,6 +88,10 @@ def test_watched_map_replays_after_project_restore(tmp_path, auto_export, monkey
         write_frame(folder, 1)
         write_frame(folder, 2)
         _look(page)
+        end = time.monotonic() + 30  # (a slow runner redraws the map, once a second, after the look above)
+        while (page._series_map is None or page._series_map.rows < 3) and time.monotonic() < end:
+            QTest.qWait(200)
+            _done(page)
         page.stop_watch()
         assert page._series_map.rows == 3
         assert bool(list((folder / "gimap_analysis").glob("*_analysis.json"))) == auto_export

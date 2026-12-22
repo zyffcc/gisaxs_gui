@@ -8,7 +8,7 @@ import numpy as np
 
 from src.gimap.shared import fit_names
 
-from .gisaxs_choice import INTERVAL_KEYS, chosen, interval
+from .gisaxs_choice import INTERVAL_KEYS, chosen, interval, second_search_values
 
 A_TO_NM = 10.0
 """q in Å⁻¹ × 10 = q in nm⁻¹ (the fit works in nm⁻¹)."""
@@ -104,6 +104,7 @@ def fit_solutions_csv(fit: dict, provenance: str = "") -> str:
                   "validation_spacing_nm_inv"] if diagnostics else [])
     if diagnostics and not by_bic:
         diag_keys += ["composition_probability", "composition_probability_mc_low68", "composition_probability_mc_high68"]
+    searched = any(second_search_values(row) for row in rows)
     lines = [f"# {line}" for line in provenance.splitlines()] + [
         f"# GISAXS fit solutions [{' '.join(str(fit.get('curve')).split())}]: one line per component of each solution",
         "# units: R, h, D in nm; sigma_R, sigma_h, sigma_D are relative widths (sigma/value, no unit); "
@@ -114,17 +115,21 @@ def fit_solutions_csv(fit: dict, provenance: str = "") -> str:
         "of the model's intensity over the fitted points) have no unit; "
         + (("R_low68 ... D_high68: the 68 % least-squares interval in nm; " if by_bic else
             "R_low68 ... D_high68: the reported 68 % interval in nm; ") if ranges else "")
+        + ("second_search: the R and D that a second search of the same model places elsewhere, with the other value "
+           "in nm (not determined by the curve; their intervals hold for this minimum only); " if searched else "")
         + "at_bounds: values that ended on a bound of their range (not determined by the curve); chosen: the solution "
         "reported",
         *([f"# fitted points: {fit_names.points_text(fit.get('fitted_points'))}"] if fit.get("fitted_points") else []),
         f"rank,model,chi2,{weight_key},log_rmse,converged,component," + ",".join(keys + limits + sampled_columns + diag_keys)
-        + ",at_bounds,chosen",
+        + (",second_search" if searched else "") + ",at_bounds,chosen",
     ]
     for number, row in enumerate(rows):
         many = len(row["components"] or ()) > 1
         ended = " ".join(
             f"{item.get('parameter')}{'' if not many or item.get('component') is None else int(item['component']) + 1}"
             f":{item.get('bound')}" for item in row.get("at_bounds") or ())
+        moved = " ".join(f"{key}{index + 1 if many else ''}:{value:.4g}"
+                         for key, index, value, _difference in second_search_values(row))
         weight = row.get(weight_key, row.get("probability"))
         chance = "" if weight is None else str(weight)
         diag = {**(row.get("diagnostics") or {}), "ess": row.get("ess")}
@@ -138,7 +143,7 @@ def fit_solutions_csv(fit: dict, provenance: str = "") -> str:
                               + ["" if v is None else str(v) for v in sampled + [diag.get(k) for k in diag_keys]])
             lines.append(
                 f"{row['rank']},{row['model']},{row['chi2']},{chance},{row['log_rmse']},{row.get('converged', True)},"
-                f"{component['type']},{values},{ended},{number == index}"
+                f"{component['type']},{values},{moved + ',' if searched else ''}{ended},{number == index}"
             )
     return "\n".join(lines) + "\n"
 

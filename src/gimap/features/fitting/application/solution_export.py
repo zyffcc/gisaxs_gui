@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from typing import Optional, Sequence
 
+import math
 import numpy as np
 
 from src.gimap.shared import fit_names
@@ -77,6 +78,29 @@ def unconstrained_paths(solution) -> set:
         kind, names = fit_names.flag_names(flag)
         if kind == "unconstrained":
             found.update(path for path in (interval_path(name, solution.model) for name in names) if path is not None)
+    return found
+
+
+def second_search_paths(solution) -> dict:
+    """{path: (other value, BIC difference)} of the values a solution flags ``second_search``: a second search of its
+    composition found a solution that fits about as well with this other value (Physics and Methods 9.13), so the
+    curve does not determine it. The difference is that solution's BIC minus this one's; a record that names the
+    value without both numbers gives nothing (its flag says the rest)."""
+    record = ((getattr(solution, "diagnostics", None) or {}).get("second_search") or {}).get("values") or {}
+    found = {}
+    for flag in getattr(solution, "flags", ()) or ():
+        kind, names = fit_names.flag_names(flag)
+        if kind != "second_search":
+            continue
+        for name in names:
+            path = interval_path(name, solution.model)
+            other = record.get(name) or {}
+            try:
+                pair = (float(other.get("value")), float(other.get("bic_difference")))
+            except (TypeError, ValueError):  # (a record without both numbers: its flag says the rest)
+                continue
+            if path is not None and all(math.isfinite(number) for number in pair):
+                found[path] = pair
     return found
 
 
@@ -255,4 +279,4 @@ def table_text(names: Sequence[str], rows: Sequence[Sequence]) -> str:
 __all__ = ["GLOBAL_NAMES", "INTERVALS_NOTE", "INTERVAL_FIELDS", "PLUS_MINUS_NOTE", "TABLE_COLUMNS", "composition_of",
            "half_width", "interval_path", "intervals_by_path", "numbered_names", "parameter_rows", "points_record",
            "solution_record", "solutions_block", "solutions_curves", "solutions_table", "table_text",
-           "unconstrained_paths", "at_bound_paths"]
+           "unconstrained_paths", "at_bound_paths", "second_search_paths"]
