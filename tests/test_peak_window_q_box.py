@@ -105,6 +105,7 @@ def test_a_cut_along_qz_far_from_q_names_its_columns_and_gives_no_size() -> None
     assert "subtracting" not in text and "footprint" not in text
     row = window_row("frame 1", setup, result)
     assert row["peak 1 d (A)"] == pytest.approx(2.0 * math.pi / result.rows[0].q)
+    assert row["peak 1 d err"] == pytest.approx(row["peak 1 d (A)"] * result.rows[0].q_err / result.rows[0].q)
     assert ACROSS_NOTE.format(angle="81", axis="qz") in row["note"] and math.isnan(row["peak 1 L (nm)"])
     batch = "\n".join(window_comments(setup, "fresh", [{"across": result.across_deg}]))
     assert "this curve is a cut of a q box along qz" in batch and "removed in quadrature" not in batch

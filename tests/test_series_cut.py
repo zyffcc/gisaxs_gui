@@ -119,6 +119,28 @@ def test_every_frame_of_a_gisaxs_series_is_cut_where_the_frame_on_screen_is(tmp_
     assert context.settings.get("analyze", "pin_series_cuts") is True and model.series_cut() == cut
 
 
+def test_a_batch_started_from_a_map_is_cut_as_the_map_was_after_another_frame_is_shown(tmp_path: Path) -> None:
+    """Fit Peaks… of the map opens on another frame than the map was built at: its batch still fits the curves the
+    map shows, and its record says so."""
+    model = create_analyze_view_model(_context(_gisaxs_profiles()))
+    _shown(model, "gisaxs", _gisaxs_files(tmp_path))
+    built = model.series_built_with()
+    model.select(4)  # (the Yoneda band of the last frame lies 2 rows lower)
+    model.accept(model.analyze(model.request()))
+    assert model.series_cut()["horizontal_rows"] != built["cut"]["horizontal_rows"]
+    with model.cut_of_map(built):
+        assert model.series_cut() == built["cut"] and model.series_cut_text() == built["cut_shown"]
+        assert set(_rows_of(model, model.batch_requests())) == {(202, 207)}
+    assert model.series_cut()["frame"][0].name == "film_04.tif"  # (afterwards: the frame on screen again)
+    with model.cut_of_map(built):
+        model.set_pin_series_cuts(False)  # (Find the cut again in every frame, ticked in the dialog)
+        assert model.series_cut() is None
+        assert model.series_cut_text() == ("horizontal cut: found again in each frame", {})
+        model.set_pin_series_cuts(True)
+    with model.cut_of_map({**built, "pinned": False}):  # (a map whose frames were each cut on their own)
+        assert model.series_cut()["frame"][0].name == "film_04.tif"
+
+
 def test_a_cut_the_person_set_is_kept_and_said_as_theirs(tmp_path: Path) -> None:
     model = create_analyze_view_model(_context(_gisaxs_profiles()))
     _shown(model, "gisaxs", _gisaxs_files(tmp_path))

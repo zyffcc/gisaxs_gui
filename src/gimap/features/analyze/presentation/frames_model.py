@@ -502,6 +502,9 @@ class FramesModelMixin(ImportSelectionMixin):
         "chi_q_window": (q_low, q_high) | None, "frame": …}``; a cut the person set is ``None`` there (it is
         the same for every frame already). ``None``: nothing is pinned — the pin is off, no frame is
         shown, or every cut is the person's."""
+        held = getattr(self, "_map_cut", None)
+        if held is not None and self.pin_series_cuts:  # (a batch started from a map: cut as the map was)
+            return dict(held[0])
         found = self._automatic_cuts() if self.pin_series_cuts else None
         if found is None or all(value is None for value in found[1].values()):
             return None
@@ -511,6 +514,9 @@ class FramesModelMixin(ImportSelectionMixin):
     def series_cut_text(self) -> tuple[str, dict]:
         """``(template, values)``: one sentence for the interface (``CUT_TEXTS``; fill it with ``trf``) saying
         where the frames of a series run are cut. ``("", {})`` while no frame with a reduction is shown."""
+        held = getattr(self, "_map_cut", None)
+        if held is not None and held[1][0] and self.pin_series_cuts:
+            return held[1][0], dict(held[1][1])
         found = self._automatic_cuts()
         if found is None:
             return "", {}
@@ -532,6 +538,21 @@ class FramesModelMixin(ImportSelectionMixin):
         if not self.pin_series_cuts:
             return RING_EACH, {}
         return RING_Q, {"low": f"{window[0]:.3f}", "high": f"{window[1]:.3f}"}
+
+    @contextmanager
+    def cut_of_map(self, built_with: Optional[dict]):
+        """While it holds, a series run is cut as a map was (``built_with``: the map's ``series_built_with``, its
+        cut pinned), not where the frame on screen is now: a batch started from the map (Fit Peaks…, Orientation…,
+        its Batch Export…) fits the curves the map shows. Nothing changes without such a cut."""
+        built = built_with or {}
+        cut = built.get("cut") if built.get("pinned") else None
+        before = getattr(self, "_map_cut", None)
+        shown = built.get("cut_shown") or ("", {})
+        self._map_cut = (dict(cut), (str(shown[0]), dict(shown[1]))) if cut else before
+        try:
+            yield
+        finally:
+            self._map_cut = before
 
     def show_with_cut(self, path: Path, frame_index: int, cut: Optional[dict]) -> None:
         """Series ▸ Open: the frame of a map row is shown cut as the map was (``cut``: the ``series_cut`` kept

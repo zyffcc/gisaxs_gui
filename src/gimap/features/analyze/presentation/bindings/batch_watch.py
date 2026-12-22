@@ -163,11 +163,13 @@ class BatchWatchMixin(ExportTargetMixin, WatchSeriesMixin):
 
     FIGURE_FILTER = FIGURE_FILE_FILTER
 
-    def _figure_path(self, title: str, suffix: str) -> Optional[Path]:
+    def _figure_path(self, title: str, suffix: str, stem: Optional[str] = None,
+                     folder: Optional[Path] = None) -> Optional[Path]:
+        """``stem``/``folder``: a figure of a whole series (its batch's name and folder), not of the frame shown."""
         analysis = self.view_model.state.analysis
-        folder = self.export_target() or Path(self._last_folder or ".")
+        folder = folder or self.export_target() or Path(self._last_folder or ".")
         # Named as the frame's exports are: a set of module files by its scan, a frame of several by _frameNNNN.
-        stem = export_stem(analysis) if analysis is not None else "figure"
+        stem = stem or (export_stem(analysis) if analysis is not None else "figure")
         path, _ = QFileDialog.getSaveFileName(
             self, tr(title), str(folder / f"{stem}_{suffix}.png"), self.FIGURE_FILTER
         )
@@ -291,9 +293,9 @@ class BatchWatchMixin(ExportTargetMixin, WatchSeriesMixin):
             return
         self.notify_written(trf("Saved {name}", name=written.name), written.parent)
 
-    def save_plot(self, plot, suffix: str) -> None:
+    def save_plot(self, plot, suffix: str, stem: Optional[str] = None, folder: Optional[Path] = None) -> None:
         state = plot.figure_state()
-        path = self._figure_path("Save Plot", suffix)
+        path = self._figure_path("Save Plot", suffix, stem, folder)
         if path is None:
             return
         curves = state.pop("curves")

@@ -327,6 +327,7 @@ PEAK_WINDOW_ZH = {
     "not significant (area < 3 × its error)": "不显著（面积小于其误差的 3 倍）",
     "as wide as half the window": "宽达窗口的一半",
     "at the edge of its range": "位于允许范围的边缘",
+    "Frame on screen: {frame}": "屏幕上的帧：{frame}",
     "a gap of the curve (bins without pixels) lies under the peak: its width and area rest on fewer points":
         "峰下有曲线的缺口（没有像素的格点）：它的宽度和面积依据的点更少",
     "the halo's width ended at its lower limit": "非晶峰的宽度停在了下限",

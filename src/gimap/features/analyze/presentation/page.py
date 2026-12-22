@@ -212,7 +212,7 @@ class AnalyzePage(
             button.clicked.connect(lambda _checked=False: self.batch_export_dialog())
         # (the Series tab's: the frames of its Options ▸ Frames when they are not every frame)
         self.series_batch_button.clicked.connect(
-            lambda _checked=False: self.batch_export_dialog(frames=self._series_batch_range()))
+            lambda _checked=False: self.batch_export_dialog(frames=self._series_batch_range(), as_map=True))
         self.series_orientation_button.clicked.connect(  # the same, with the orientation of the I(χ) ring chosen
             lambda _checked=False: self.orientation_batch_dialog(frames=self._series_batch_range()))
         self.save_settings_action.triggered.connect(lambda: self.save_settings())

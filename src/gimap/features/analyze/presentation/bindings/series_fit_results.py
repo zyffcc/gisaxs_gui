@@ -14,16 +14,17 @@ from PyQt5.QtCore import QSignalBlocker, QTimer, Qt
 from PyQt5.QtWidgets import QFileDialog, QTableWidgetItem
 
 from src.gimap.app.presentation.components.curve_plot import LineStyle
+from src.gimap.app.presentation.components.curve_plot_parts import Marker
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.numbers import format_number
 
 from ...application import FIT_NONE, FIT_NUMBERS, FrameFitPreview
 from ...application.batch_gisaxs_numbers import found_numbers, numbers_state
-from ...application.fit_trend import is_change, peak_name, trend_keys, trend_values
+from ...application.fit_trend import is_change, peak_name, stands_out_in, trend_keys, trend_values, weak_rows
 from ...domain import GISAXS, GIWAXS
 from ..batch_texts import model_value_text, spacing_text
 from ..series_texts import grazing_note, grazing_text
-from ..texts import message_text
+from ..texts import message_text, note_text
 from .series_pick import distance_now
 
 TABLE_FILTER = "CSV (*.csv)"
@@ -40,6 +41,8 @@ NUMBERS_CHECK = ("{count} to check: the brightest diffuse row lies below the sam
 CHANGE_NOTE = "Δd/d₀ against frame {frame}, the first fitted (d₀ = {d0} Å)."
 CHANGE_BARS = "Bars: 1σ of the fitted centres, d₀'s included; a change smaller than its bar is not resolved."
 ERROR_NOTE = "Bars: 1σ of the fit."
+WEAK_POINTS = "not significant (area < 3σ)"
+WEAK_NOTE = "Hollow: {n} frames in which the peak does not stand out (area < 3σ): not measurements, without bars."
 ALIGNED_NOTE = ("Detector distance aligned in every frame to the reference peak at {q} Å⁻¹ (In-situ corrections "
                 "(reference peak)).")
 
@@ -92,7 +95,7 @@ def parameter_label(column: str) -> str:
         return tr(COLUMN_WORDS[column])
     if is_change(column):
         return f"{peak_name(column)} Δd/d₀ (%)"
-    text = column.replace("(1/A)", "(Å⁻¹)")
+    text = column.replace("(1/A)", "(Å⁻¹)").replace(" (A)", " (Å)")
     if column.split()[-1:] and column.split()[-1] in ("R", "D", "h"):
         text += " (nm)"
     if PEAK_NUMBER.match(column) and (column.endswith(" area") or column.endswith(" area in window")):
@@ -102,18 +105,33 @@ def parameter_label(column: str) -> str:
 
 def located(label: str, rows) -> str:
     """``peak 2 area`` → ``peak 2 (q ≈ 1.000 Å⁻¹) area``: where the peak is, the median of its fitted centres in
-    ``rows`` (the values of the frames fitted), so that a trace names its peak."""
+    ``rows`` (the values of the frames fitted), so that a trace names its peak; a peak that moves (its centres span
+    more than ``MOVES_SHARE`` of their median, 5th to 95th percentile) by that span:
+    ``peak 1 (q 0.022–0.058 Å⁻¹)``."""
     match = PEAK_NUMBER.match(label)
     if not match:
         return label
-    centres = [row.get(f"{match.group(0)} q (1/A)") for row in rows if row]
-    centres = [float(value) for value in centres if isinstance(value, (int, float, np.number)) and math.isfinite(value)]
+    rows = [row for row in rows if row]
+    key = f"{match.group(0)} q (1/A)"
+    values = [row.get(key) for row in rows]
+    finite = [isinstance(value, (int, float, np.number)) and math.isfinite(value) for value in values]
+    weak = weak_rows(rows, key)
+    faint = [False] * len(rows) if weak is None else [bool(value) for value in weak]
+    centres = [float(value) for value, ok, low in zip(values, finite, faint) if ok and not low]
+    if not centres:  # (no frame in which the peak stands out: all its centres; noise fits wander)
+        centres = [float(value) for value, ok in zip(values, finite) if ok]
     if not centres:
         return label
-    return f"{match.group(0)} (q ≈ {float(np.median(centres)):.4g} Å⁻¹){label[match.end():]}"
+    middle = float(np.median(centres))
+    low, high = (float(value) for value in np.percentile(centres, [5, 95]))
+    if middle > 0 and high - low > MOVES_SHARE * middle:
+        return f"{match.group(0)} (q {low:.3g}–{high:.3g} Å⁻¹){label[match.end():]}"
+    return f"{match.group(0)} (q ≈ {middle:.4g} Å⁻¹){label[match.end():]}"
 
 
-PEAK_WORDS = re.compile(r"^peak (\d+)( \(q ≈ [^)]*\))? (.+)$")
+MOVES_SHARE = 0.1
+"""A peak whose fitted centres span more than this share of their median is named by that span, not by one q."""
+PEAK_WORDS = re.compile(r"^peak (\d+)( \(q [^)]*\))? (.+)$")
 
 
 def peak_words(label: str) -> str:
@@ -126,6 +144,8 @@ def peak_words(label: str) -> str:
 
 
 def _cell_text(column, value, row, interval=None) -> str:
+    if column == "note":
+        return note_text(value)
     if not isinstance(value, (int, float, np.number)):
         return str(value if value is not None else "")
     if column == "points":
@@ -158,8 +178,9 @@ class SeriesFitResultsMixin:
         self._series_fit_timer.timeout.connect(self._series_fit_render)
         self.series_fit_table.currentCellChanged.connect(self._series_fit_selected)
         self.series_fit_parameter.currentIndexChanged.connect(lambda _index: self._series_fit_draw_trend())
-        self.series_fit_trend_plot.saveFigureRequested.connect(
-            lambda: self.save_plot(self.series_fit_trend_plot, f"fit_{self._series_fit_trend_name()}"))
+        self.series_fit_trend_plot.saveFigureRequested.connect(  # (named after the batch, in its folder)
+            lambda: self.save_plot(self.series_fit_trend_plot, f"fit_{self._series_fit_trend_name()}",
+                                   **self._series_fit_target()))
         self.series_fit_trend_plot.saveDataRequested.connect(lambda: self.save_series_fit_trend())
         self._connect_trend_fit()
 
@@ -244,12 +265,11 @@ class SeriesFitResultsMixin:
                     if row < len(kept) and kept[row] == keys[row]:
                         continue  # drawn already, unchanged (a long batch adds rows; it does not redraw them all)
                     for index, column in enumerate(columns):
-                        done = numbers_state(entry.values) if numbers else "Fitted"
+                        done = numbers_state(entry.values) if numbers else (
+                            "Not significant" if stands_out_in(entry.values) is False else "Fitted")
                         value = tr(done if entry.ok else "Failed") if column == "state" else entry.values.get(column, "")
                         if column == "halves":
                             value = tr({"mean": "Mean of both halves", "positive": "q > 0 half", "negative": "q < 0 half"}.get(value, value))
-                        elif column == "note":
-                            value = tr(str(value))
                         text = _cell_text(column, value, entry.values, entry.intervals.get(column))
                         item = QTableWidgetItem(text)
                         item.setToolTip(trf("{file}\nFrame {n}", file=entry.ref[0], n=entry.ref[1] + 1) if column == "frame"
@@ -418,15 +438,22 @@ class SeriesFitResultsMixin:
         entries = self._series_fit_entries
         x, x_label = self._series_fit_trend_x(entries)
         found = trend_values([entry.values if entry.ok else None for entry in entries], key)
-        y = found.values
+        weak = found.weak if found.weak is not None else np.zeros(np.shape(found.values), dtype=bool)
+        y = np.where(weak, np.nan, found.values)  # (a peak that does not stand out: hollow, no bar, not fitted)
         label = peak_words(located(parameter_label(key), [entry.values for entry in entries if entry.ok]))
         fitted = self._series_trend_fit(entries, key, x, y, label)  # Fit trend, when it is open
-        curves, styles = [(label, x, y)], [None]
+        curves, styles, markers = [(label, x, y)], [None], [True]
+        shown_weak = weak & np.isfinite(found.values) & np.isfinite(x)
+        if shown_weak.any():
+            curves.append((tr(WEAK_POINTS), x[shown_weak], found.values[shown_weak]))
+            styles.append(None)
+            markers.append(Marker("o", 6.0, hollow=True))
         if fitted is not None:
             curves.append((fitted[2], fitted[0], fitted[1]))
             styles.append(LineStyle(width=1.8, style=Qt.DashLine, z=1.0))
-        plot.set_curves(curves, markers=[True] + [False] * (len(curves) - 1), line_styles=styles)
-        plot.set_title(label)
+            markers.append(False)
+        plot.set_curves(curves, markers=markers, line_styles=styles)
+        plot.set_title("")  # (the left axis names the parameter: a figure says it once)
         plot.plot.setLabel("bottom", x_label)
         plot.plot.setLabel("left", label)
         lines = []
@@ -445,6 +472,8 @@ class SeriesFitResultsMixin:
                 lines.append(tr(CHANGE_BARS))
         elif np.any(barred):
             lines.append(tr(ERROR_NOTE))
+        if shown_weak.any():
+            lines.append(trf(WEAK_NOTE, n=int(shown_weak.sum())))
         if is_change(key) or str(key).endswith(" d (A)") or str(key).endswith(" q (1/A)"):
             lines.extend(self._series_fit_spacing_caveat())
         self.series_fit_trend_note.setText("\n".join(lines))
@@ -474,6 +503,13 @@ class SeriesFitResultsMixin:
         numbers = [entry.number if entry.number is not None else index + 1 for index, entry in enumerate(entries)]
         return np.asarray(numbers, dtype=float), tr("Frame number")
 
+    def _series_fit_target(self) -> dict:
+        """Where a figure or table of the trend goes: the batch's folder and name (``{}`` without a batch)."""
+        run = getattr(self, "_series_fit_run", None)
+        if run is None or not getattr(run, "stem", ""):
+            return {}
+        return {"stem": str(run.stem), "folder": Path(run.destination)}
+
     def _series_fit_trend_name(self) -> str:
         key = str(self.series_fit_parameter.currentData() or "trend")
         return re.sub(r"[^A-Za-z0-9]+", "_", key).strip("_") or "trend"
@@ -485,9 +521,12 @@ class SeriesFitResultsMixin:
             self._status(tr("No fitted parameter values yet."), "warning")
             return None
         if path is None:
-            folder = self.export_target() or Path(self._last_folder or ".")
+            target = self._series_fit_target()
+            folder = target.get("folder") or self.export_target() or Path(self._last_folder or ".")
+            stem = f"{target['stem']}_" if target else ""
             chosen, _ = QFileDialog.getSaveFileName(self, tr("Save the Parameter Trend"),
-                                                    str(folder / f"fit_{self._series_fit_trend_name()}.csv"), TABLE_FILTER)
+                                                    str(folder / f"{stem}fit_{self._series_fit_trend_name()}.csv"),
+                                                    TABLE_FILTER)
             if not chosen:
                 return None
             path = Path(chosen)

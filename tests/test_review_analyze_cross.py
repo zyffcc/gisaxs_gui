@@ -99,7 +99,7 @@ def test_series_stages_name_the_axis_of_the_map() -> None:
         stage_representatives=lambda: [0, 6], ranges=lambda: [(0, 4), (5, 9)], stage_changes=lambda: [change],
         half_row=None, count=2, ninety_row=None, q=np.linspace(-90.0, 90.0, 50), odd=[odd],
     )
-    series = SimpleNamespace(x_label="χ (°)", labels=[f"frame {n}" for n in range(1, 11)])
+    series = SimpleNamespace(x_label="χ (°)", labels=[f"frame {n}" for n in range(1, 11)], peak_path=lambda: None)
     text = SeriesStagesMixin._stages_text(None, series, stages)
     assert "grows most at χ 42" in text and "falls most at χ -12" in text
     assert "differs only near χ 12.5" in text

@@ -23,11 +23,15 @@ def test_the_header_distance_and_centre_are_the_starting_values_and_are_said_to_
         text = dialog.geometry_source_label.text()
         assert text.startswith("Distance and beam centre from the file header") and not dialog.geometry_source_label.isHidden()
         assert dialog.geometry_source_label.property("gimapRole") in (None, "")
+        # The saved profile's source says where each came from (the record of a batch repeats it).
+        assert dialog.source_text() == "distance: file header · beam centre: file header · wavelength: file header"
         dialog.distance_spin.setValue(300.0)
         assert dialog.geometry_sources() == {"distance": "entered", "centre": "header"}
         assert dialog.geometry_source_label.text().startswith("Beam centre from the file header")
+        assert dialog.source_text() == "distance: entered by hand · beam centre: file header · wavelength: file header"
         dialog.center_x_spin.setValue(121.0)
         assert dialog.geometry_source_label.isHidden()
+        assert dialog.source_text() == "entered by hand · wavelength: file header"
     finally:
         dialog.deleteLater()
 
@@ -43,6 +47,7 @@ def test_values_nobody_gave_are_named_placeholders_in_the_warning_style(qt_appli
     try:
         assert dialog.geometry_source_label.text().startswith(starts)
         assert dialog.geometry_source_label.property("gimapRole") == "warning"
+        assert "placeholder, not measured" in dialog.source_text()  # (saved as it is: the profile says so)
         if "header_beam_center" not in metadata or starts.endswith("no beam centre"):
             assert (dialog.center_x_spin.value(), dialog.center_y_spin.value()) == (150.0, 200.0)
     finally:

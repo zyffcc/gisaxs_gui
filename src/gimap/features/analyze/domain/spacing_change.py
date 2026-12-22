@@ -62,15 +62,21 @@ class SpacingChange:
     error: Optional[np.ndarray]
     """Its standard error in percent (``None``: no error of d was given)."""
     reference: int
-    """The row of d₀ (the first with a value), or −1 when no row has one."""
+    """The row of d₀ (the first with a value, of a peak that stands out when one does), or −1 when no row has one."""
     d0: float
     d0_error: float = math.nan
 
 
-def spacing_change(d, sigma_d=None) -> SpacingChange:
-    """Δd/d₀ of ``d`` (with its error from ``sigma_d``) against the first row that has a d."""
+def spacing_change(d, sigma_d=None, usable=None) -> SpacingChange:
+    """Δd/d₀ of ``d`` (with its error from ``sigma_d``) against the first row that has a d — the first of the rows
+    ``usable`` marks (a peak that stands out) when there is one, and of those the first whose d has an error (a d₀
+    without one would take the error of every change)."""
     d = np.asarray(d, dtype=float)
     found = np.flatnonzero(np.isfinite(d) & (d > 0))
+    if usable is not None and found.size and np.asarray(usable, dtype=bool)[found].any():
+        found = found[np.asarray(usable, dtype=bool)[found]]
+    if sigma_d is not None and found.size and np.isfinite(np.asarray(sigma_d, dtype=float)[found]).any():
+        found = found[np.isfinite(np.asarray(sigma_d, dtype=float)[found])]
     if not found.size:
         return SpacingChange(np.full(d.shape, math.nan), None, -1, math.nan)
     ref = int(found[0])

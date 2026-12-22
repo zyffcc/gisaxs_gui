@@ -703,6 +703,12 @@ SERIES_MAP_ZH = {
     "Their exposure time ({exposure} s) is not the time from one frame to the next: read-out and pauses are not in "
     "the files.":
         "帧的曝光时间（{exposure} s）不是相邻两帧之间的时间：读出和停顿不记在文件里。",
+    "The strongest peak moves steadily from about {start} to {end} {unit} ({widths} of its widths) without changing "
+    "course: stage boundaries in this map may mark where it passes a fixed {axis}, not a change of course in the "
+    "sample. Its position (Window… or Fit Peak…) shows whether it changes course.":
+        "最强的峰从约 {start} 稳定地移到 {end} {unit}（{widths} 个峰宽），途中没有改变走向：这张热图中的阶段边界可能只标出"
+        "它经过某个固定 {axis} 的时刻，而不是样品的变化在那里改变了走向。用它的位置（设置窗口… 或 拟合峰…）可以看出走向是否改变。",
+    "a peak drifts steadily through them": "其中有一个峰在稳定漂移",
     "{stated} of its {files} files state a frame period, the others none.":
         "它的 {files} 个文件中有 {stated} 个给出了帧周期，其余的没有。",
     "Hermans f, measured": "Hermans f（实测）",

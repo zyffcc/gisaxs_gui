@@ -1242,7 +1242,9 @@ rot3** (pyFAI's rotations in degrees; 0 is a detector perpendicular to the beam)
   state is a placeholder — 1000 mm, or the middle of the frame — and the line says so in orange until you type a
   value, find the distance from a known peak, or calibrate on a standard. With a saved profile in use, the line
   says how that profile was made: *calibrated in GIMaP on silver behenate (AgBH) (5 rings, date)*, or the source it
-  was saved with.
+  was saved with. That source names the distance and the beam centre that came from the file header or were left as
+  placeholders (*distance: file header · beam centre: entered by hand · wavelength: file header*); the record of a
+  batch repeats it.
 
 - **Save Profile** saves every value as an instrument profile for this detector and frame size. The
   saved geometry is used at once: a centre set earlier in this session for this detector is dropped,
@@ -3227,7 +3229,8 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    spacing d (Å)**, **Spacing change Δd/d₀ (%)** or **Peak width (2.355 σ)** trace starts instead on the strongest peak of the first
    frames (its title says *the strongest of the first frames*), the peak Δd/d₀ refers to, since a phase that appears
    later is where the series changes most; when the first frames have no peak (an amorphous start), it starts where
-   the series changes most too. A peak that moved
+   the series changes most too. A peak wider than 11 points, such as a small-angle correlation peak, gets a window of
+   its own width over its whole path through the frames, so that it stays inside while it moves. A peak that moved
    from elsewhere is not in the window of the largest change in the early frames: while it is shown, a peak trace's title says *where
    the last frames change most*, and a line above the plots says what to do for a peak that moves: set a window over
    its whole path (**Window…**, or drag on the map), with one peak and background on both sides. When the window
@@ -3308,8 +3311,9 @@ Export, a Send Series to Fitting and a watched folder's export — is cut where 
 for GISAXS the selected horizontal rows and vertical columns, for GIWAXS the ring of I(χ). The rows
 of the map then differ only by the sample. The line under the buttons names the cut and where it lies (*Cut of
 the series — horizontal cut: rows 202–206, at the brightest diffuse row (Yoneda band) of this frame, for every frame*; without a Yoneda band,
-*just above the sample horizon*). A cut you set yourself is the same for every frame anyway. Fitting's In-situ series fits every frame at the exit
-angle of its own cut (section 6.5).
+*just above the sample horizon*). A batch started from the map (**Fit Peak…**, **Orientation…**, **Batch Export…**
+of the Series tab) is cut as the map was, also after another frame is shown. A cut you set yourself is the same for
+every frame anyway. Fitting's In-situ series fits every frame at the exit angle of its own cut (section 6.5).
 
 In GISAXS the Yoneda band can move during a run: the film's critical angle changes as it forms, or αi changes as a
 heated stage tilts. After **Build Map** the status line warns when the band of some frames lies outside the held
@@ -3474,18 +3478,22 @@ failed. Select a row to see the points actually fitted with the model over them 
 N(χ) with the pole model), or open **Parameter
 trend** to follow one parameter against the frame axis of the map: the frame number, or the time or the logged
 quantity when **Frame axis** shows one (Xc against temperature, for example). A value with an error has a 1σ bar.
-A peak of a window fit is named by where it is, the median of its fitted centres (*peak 2 (q ≈ 1.000 Å⁻¹) area*), and
-its area is in the units of I(q) times Å⁻¹.
-Each peak's d is also offered as **Δd/d₀ (%)**, its change from the first fitted frame with the error of both; the
+A peak of a window fit is named by where it is, the median of its fitted centres (*peak 2 (q ≈ 1.000 Å⁻¹) area*), or,
+when its centres move by more than a tenth, by their span (*peak 1 (q 0.022–0.058 Å⁻¹) d (Å)*); its area is in the
+units of I(q) times Å⁻¹.
+Each peak's d is also offered as **Δd/d₀ (%)**, its change from the first fitted frame in which the peak stands out
+(area at least 3 × its error) with the error of both. Frames in which it does not stand out are drawn hollow, without
+a bar; the **State** of a frame in which no peak stands out is *Not significant*. The
 line under the plot gives d₀ and its frame, and for frames at grazing incidence says that a change of the sample's
 height moves every peak too, with how far 10 µm can move d at the frames' αi and distance (up to about 1 % at
-αi = 0.2° and 300 mm), unless the batch aligned the distance to a reference peak (**In-situ corrections (reference peak)**). Its **Save** menu writes it as a figure (**Plot as Figure…**) or its values as a table (**Curves as Data…**). It works also when the fitted curves are not
+αi = 0.2° and 300 mm), unless the batch aligned the distance to a reference peak (**In-situ corrections (reference peak)**). Its **Save** menu writes it as a figure (**Plot as Figure…**) or its values as a table (**Curves as Data…**), named
+after the batch and in its folder. It works also when the fitted curves are not
 exported; q is in Å⁻¹ and lengths in nm.
 
 **Fit trend** (folded under the Parameter trend) fits a model to the parameter shown between **Fit from** and
 **Fit to**: a **Straight line**, an **Exponential approach**, **Avrami (JMAK)** for a transformation against time
-(t₀, its start, is set beside it), or a **Power law** (x₀ beside it). The fitted curve is drawn dashed over the
-points, and the line under it gives the answer first, with its range, points and χ²ᵥ, e.g. *Avrami (20–300 s,
+(t₀, its start, is set beside it), or a **Power law** (x₀ beside it). Hollow points (a peak that does not stand out)
+are left out. The fitted curve is drawn dashed over the points, and the line under it gives the answer first, with its range, points and χ²ᵥ, e.g. *Avrami (20–300 s,
 t₀ = 20 s, 45 points): n = 2.15 ± 0.09, t½ = 64 ± 2 s after t₀ (half transformed at 84 ± 2 s) …*; t½ counts from
 t₀. A straight line through Δd/d₀ against a temperature in K
 or °C gives the apparent thermal expansion α along that spacing in 10⁻⁶ K⁻¹. When the points cannot settle the
@@ -3684,7 +3692,8 @@ scan, without `_m01`.
   (or the Frame axis of the Series map): the peaks carry the phase and hkl Fit Peaks assigned them (*PbI2 001*; the
   columns keep `peak 1`, and a `#` line of the table gives each name), the area is in the curve's intensity × Å⁻¹,
   and with several peaks the positions are drawn as the change of d (axis Δd/d₀ (%)), each peak from its own d₀ in the first
-  frame it was fitted in (a peak that appears later starts there); the error bars are those of each frame. A `#`
+  frame it stands out in (a peak that appears later starts there); the error bars are those of each frame, and a
+  frame in which a peak does not stand out is drawn hollow, without a bar. A `#`
   line of the table gives the first frame in which each peak stands out (area at least 3 × its error), and the end
   of the batch names a peak that first does in a later frame, or in none.
   A frame starts from the last frame whose fit was clean (Xc determined, no peak at a limit or below 3 × its error),
@@ -5382,7 +5391,8 @@ series (islands, coalescence, film) are a different thing, described in chapter 
    pace by 1.5 times or more*. A jump, a delayed start, a change of pace by 1.5 times or more and a second process
    that starts while the first runs on keep their boundary. Peaks that drift steadily by up to half their width stay
    one stage; a drift by about one width or more may be cut into stages, because the intensity at a fixed q bends as
-   a peak passes: follow its position with a trace (**Window…**).
+   a peak passes: follow its position with a trace (**Window…**). When the strongest peak drifts steadily by a width
+   or more, the stages say *a peak drifts steadily through them*, and the text below gives its path.
 5. Progress: the frame by which half and 90 % of the change along the main component had happened. The 90 % frame
    is given only once the change has levelled off; before, the text says the change still goes on at the last
    frame (*not yet* in Compare's *90 % done*).

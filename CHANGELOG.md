@@ -1022,6 +1022,26 @@ the end of this version before you update.
   error or one frame lies beyond the frame-to-frame scatter, no longer at every frame that scatters by a few rows.
 - **Series: previews of long runs.** The note under the options says that **Build with every frame**, above the map,
   builds every frame after the preview.
+- **Series: broad and moving peaks.** A position, d or Δd/d₀ trace of a peak wider than the 11-point window (a
+  small-angle correlation peak) starts with a window of the peak's own width over its whole path through the frames,
+  so the trace follows the peak; an 11-point window on its flank showed a flat position.
+- **Series stages and a drifting peak.** When the strongest peak drifts steadily by a width or more, the stages say
+  *a peak drifts steadily through them* and name its path: their boundaries may mark where the peak passes a fixed q.
+- **Peaks in a window: peaks that do not stand out.** In the figure of a batch fit and in the Parameter trend, the
+  frames in which a peak's area is below 3 times its error are drawn hollow, without their bar, so that one collapsed
+  fit no longer sets the axis; Δd/d₀ is taken from the first frame in which the peak stands out, and **Fit trend**
+  leaves those frames out. The fit table gives the error of d (`d err`); its **State** reads *Not significant* when
+  no peak of a frame stands out, and its notes are in the interface language. **Try on This Frame** names the frame
+  it fitted (last line) and is a warning when a peak carries a note.
+- **Series: a batch started from the map is cut as the map was.** **Fit Peak…**, **Orientation…** and
+  **Batch Export…** of the Series tab fit the curves the map shows, also after another frame is shown.
+- **Parameter trend: names and files.** A peak that moves by more than a tenth is named by the span of its centres,
+  d is labelled in Å, the figure gives the parameter once (on its axis), and **Save** names the figure and the table
+  after the batch, in its folder.
+- **Map and Trace as Figure: the trace's label stays inside the figure.** A label that names its window as well is
+  broken onto two lines and set smaller when the panel is too short for it.
+- **A saved profile says where its geometry came from.** Its source names the distance and the beam centre taken from
+  the file header or left as placeholders, instead of calling every value entered by hand; a batch's record repeats it.
 - **Compare: short series.** The start and end states each take at most half of a series' usable frames, so they
   never share a frame. Points where a series has no data are named by their q.
 - **Series timeline: series without noise.** When the frames differ only smoothly (synthetic or smoothed data), the

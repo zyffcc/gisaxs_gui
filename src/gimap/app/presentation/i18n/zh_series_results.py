@@ -20,6 +20,7 @@ SERIES_RESULTS_ZH = {
     "Points": "点数",
     "Note": "说明",
     "Fitted": "已拟合",
+    "Not significant": "不显著",
     "Complete": "已完成",
     "Stopped": "已中止",
     "Running": "运行中",
@@ -44,6 +45,10 @@ SERIES_RESULTS_ZH = {
     "Bars: 1σ of the fitted centres, d₀'s included; a change smaller than its bar is not resolved.":
         "误差棒：拟合峰位的 1σ，含 d₀ 的误差；小于误差棒的变化无法分辨。",
     "Bars: 1σ of the fit.": "误差棒：拟合的 1σ。",
+    "not significant (area < 3σ)": "不显著（面积 < 3σ）",
+    "{peak}: {note}": "{peak}：{note}",
+    "Hollow: {n} frames in which the peak does not stand out (area < 3σ): not measurements, without bars.":
+        "空心点：峰不显著的 {n} 帧（面积 < 3σ）：不算测量值，不画误差棒。",
     "Detector distance aligned in every frame to the reference peak at {q} Å⁻¹ (In-situ corrections (reference "
     "peak)).":
         "每一帧的探测器距离都已按 {q} Å⁻¹ 处的参考峰对齐（原位校正（参考峰））。",

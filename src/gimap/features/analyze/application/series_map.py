@@ -73,7 +73,7 @@ TIME_WORDS = {
 WIDTH_NOTE = (
     "fwhm is the moment width: 2.355 x the standard deviation of the intensity above the background inside the "
     "window. It is the FWHM of a Gaussian peak well inside the window and grows with the window; a fitted FWHM "
-    "with its error: Batch Export > Fit > Peaks of the ring regions"
+    "with its error, and the position with its error: Fit Peak... (Batch Export > Fit > Peaks in a window)"
 )
 """Said with the peak table and at the trace (``track_peak``)."""
 _FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s",

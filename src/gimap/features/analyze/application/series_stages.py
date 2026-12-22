@@ -67,6 +67,29 @@ def stage_summary(stages: SeriesStages, series: Optional[SeriesMap] = None) -> s
     return text
 
 
+DRIFT_NOTE = ("The strongest peak moves steadily from about {start} to {end} {unit} ({widths} of its widths) without "
+              "changing course: stage boundaries in this map may mark where it passes a fixed {axis}, not a change "
+              "of course in the sample. Its position (Window… or Fit Peak…) shows whether it changes course.")
+"""Said with stages of a map whose strongest peak drifts steadily (``PeakRidge.steady_move``)."""
+DRIFT_SHORT = "a peak drifts steadily through them"
+
+
+def peak_drift(series: SeriesMap, stages: SeriesStages) -> Optional[dict]:
+    """The values of ``DRIFT_NOTE`` (``start``, ``end``, ``unit``, ``widths``, ``axis``) when the stages are two or
+    more and the strongest peak of the first frames moves steadily by a width or more; ``None`` otherwise."""
+    if stages.count < 2:
+        return None
+    path = series.peak_path()
+    if path is None or not path.steady_move():
+        return None
+    kept = path.position[path.followed()]
+    label = str(series.x_label or "")
+    unit = label[label.rfind("(") + 1:label.rfind(")")] if label.endswith(")") and "(" in label else ""
+    axis = label[:label.rfind("(")].strip() if "(" in label else (label or "x")
+    return {"start": f"{float(kept[0]):.3g}", "end": f"{float(kept[-1]):.3g}", "unit": unit,
+            "widths": f"{path.span():.1f}", "axis": axis}
+
+
 def change_words(change, axis: str = "q") -> str:
     """What grows and falls from one stage to the next, on the map's own x (``axis``: q, qy, χ …) — the words of
     the screen (``stage_text.change_text``), in English for the records."""
@@ -112,6 +135,7 @@ def stages_record(series: SeriesMap, stages: SeriesStages) -> dict:
                         **({"share_of_median_intensity": round(frame.dim, 6)} if frame.dim is not None else {})}
                        for frame in stages.odd],
         "components_explained": [round(float(value), 5) for value in stages.explained[: stages.scores.shape[1]]],
+        "peak_drift": (lambda drift: None if drift is None else DRIFT_NOTE.format(**drift))(peak_drift(series, stages)),
         "half_of_the_change_by_frame": None if stages.half_row is None else number(stages.half_row),
         "ninety_percent_by_frame": None if stages.ninety_row is None else number(stages.ninety_row),
         "settings": built.get("settings"),
@@ -138,6 +162,9 @@ def export_series_stages(writer: CurveWriter, series: SeriesMap, stages: SeriesS
                 f"compared: {series.x_label} from {float(stages.q.min()):.6g} to {float(stages.q.max()):.6g} "
                 f"({int(stages.q.size)} points)", stage_summary(stages, series)]
     comments += [change_words(change, axis) for change in stages.stage_changes()]
+    drift = peak_drift(series, stages)
+    if drift is not None:
+        comments.append(DRIFT_NOTE.format(**drift))
     written = writer.write_table(Path(path), comments, header, rows)
     writer.write_record(Path(path).with_suffix(".json"), stages_record(series, stages))
     return written
@@ -157,6 +184,7 @@ def change_curve(stages: SeriesStages) -> np.ndarray:
 
 
 __all__ = [
-    "METHOD", "STAGES_LEAST_FRAMES", "change_curve", "change_words", "export_series_stages", "odd_frame_refs",
-    "odd_words", "stage_summary", "stages_of", "stages_record",
+    "DRIFT_NOTE", "DRIFT_SHORT", "METHOD", "STAGES_LEAST_FRAMES", "change_curve", "change_words",
+    "export_series_stages", "odd_frame_refs", "odd_words", "peak_drift", "stage_summary", "stages_of",
+    "stages_record",
 ]

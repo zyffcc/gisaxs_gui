@@ -128,6 +128,34 @@ def cjk_fallback(figure, texts=None) -> int:
     return len(texts)
 
 
+def fit_axis_label(axes, *, smallest: float = 6.0) -> None:
+    """The y label of ``axes`` within the height of its axes: broken before the parenthesis nearest its middle, then
+    smaller (down to ``smallest`` pt). A long label of a short panel (a trace under a map, with the window it is of)
+    ran off the figure."""
+    figure, label = axes.figure, axes.yaxis.label
+    if not label.get_text():
+        return
+    cjk_fallback(figure)  # (Chinese text measured and drawn in a Chinese font)
+
+    def too_tall() -> bool:
+        figure.canvas.draw()  # (the layout places the axes and the label)
+        renderer = figure.canvas.get_renderer()
+        return label.get_window_extent(renderer).height > axes.get_window_extent(renderer).height
+
+    if not too_tall():
+        return
+    text = label.get_text()
+    opens = [index + 1 for index in range(1, len(text) - 1) if text[index:index + 2] == " ("]
+    opens += [index for index in range(1, len(text)) if text[index] == "（"]  # (a Chinese parenthesis)
+    if opens and "\n" not in text:  # (before the parenthesis nearest the middle: two lines of a like length)
+        cut = min(opens, key=lambda index: abs(index - len(text) / 2))
+        label.set_text(text[:cut].rstrip() + "\n" + text[cut:])
+    size = float(label.get_size())
+    while too_tall() and size > smallest:
+        size = max(smallest, size - 0.5)
+        label.set_size(size)
+
+
 def save_figure(figure, path: str | Path, *, dpi=None) -> Path:
     """Write ``figure``; raster formats at :data:`RASTER_DPI`, vector formats as vectors.
 
@@ -151,6 +179,7 @@ __all__ = [
     "RASTER_DPI",
     "break_at_gaps",
     "cjk_fallback",
+    "fit_axis_label",
     "publication_figure",
     "save_figure",
     "style_publication_axes",

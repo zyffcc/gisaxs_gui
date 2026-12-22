@@ -27,7 +27,7 @@ from src.gimap.app.presentation.stage_text import (axis_symbol, change_text, odd
 
 from ...application import change_curve, odd_frame_refs, stages_of
 from ...application.indexing import reflection_names
-from ...application.series_stages import STAGES_LEAST_FRAMES
+from ...application.series_stages import DRIFT_NOTE, DRIFT_SHORT, STAGES_LEAST_FRAMES, peak_drift
 from ..series_texts import AXIS_LABELS, NO_STAGES, STAGES_NEED, STAGES_NEED_EXPORT
 
 ODD_SPECULAR = "{why}; the specular reflection lies in this frame's cut (αi = {alpha}°)"
@@ -211,8 +211,8 @@ class SeriesStagesMixin:
         self._stage_overlay.show(stages.edges, extent, odd_rows=[frame.row for frame in stages.odd], tips=tips)
         summary = stages_summary(stages, lambda row: str(frame_number(series, row)))
         preview = self._series_preview_stages(short=True)  # (a preview: on 1 in n frames)
-        self.series_stages_label.setText(" · ".join((summary, preview)) if preview
-                                         else summary)
+        drift = tr(DRIFT_SHORT) if peak_drift(series, stages) is not None else ""  # (said in full below)
+        self.series_stages_label.setText(" · ".join(part for part in (summary, drift, preview) if part))
         self.series_stages_label.setToolTip("\n".join(tips))
         self.series_changes_label.setText(self._stages_text(series, stages, self._series_preview_stages()))
         self.series_skip_odd_check.setVisible(bool(stages.odd))
@@ -252,6 +252,9 @@ class SeriesStagesMixin:
         lines += [change_text(change, axis, names) for change in changes]
         if stages.count > 1 and stages.half_row is not None:
             lines.append(pace_text(stages, lambda row: str(frame_number(series, row))))
+        drift = peak_drift(series, stages)
+        if drift is not None:  # (a peak passing fixed q bends the intensity there: Physics and Methods 11.7)
+            lines.append(trf(DRIFT_NOTE, **drift))
         steady = steady_detail(stages, lambda row: str(frame_number(series, row)))
         if steady:
             lines.append(steady)

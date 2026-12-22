@@ -151,3 +151,34 @@ def test_a_frame_of_any_shape_gives_a_picture(shape, tmp_path: Path, monkeypatch
     assert min(left, right, top, bottom) >= 10, (left, right, top, bottom)
     assert abs(left - right) <= 40 and abs(top - bottom) <= 40, (left, right, top, bottom)
     assert (width, height) == (pytest.approx(8.5 / 2.54 * 600, abs=2), pytest.approx(8.5 * 0.85 / 2.54 * 600, abs=2))
+
+
+def test_a_long_label_of_a_short_panel_is_broken_and_kept_inside_the_figure() -> None:
+    """The trace under a series map names its window too (“间距 d (Å) (|qy| 0.012–0.0607 Å⁻¹)”): on a panel a
+    third of the figure high it ran off the figure's edge."""
+    from src.gimap.shared.figures import fit_axis_label, publication_figure, style_publication_axes
+
+    figure = publication_figure(8.5, 8.0)
+    top, bottom = figure.subplots(2, 1, sharex=True, gridspec_kw={"height_ratios": (2.2, 1.0)})
+    top.set_ylabel("|qy| (Å⁻¹)")
+    bottom.set_ylabel("间距 d (Å) (|qy| 0.012–0.0607 Å⁻¹)")
+    for axes in (top, bottom):
+        style_publication_axes(axes)
+        fit_axis_label(axes)
+    figure.canvas.draw()
+    renderer = figure.canvas.get_renderer()
+    extent, whole = bottom.yaxis.label.get_window_extent(renderer), figure.bbox
+    assert bottom.yaxis.label.get_text() == "间距 d (Å)\n(|qy| 0.012–0.0607 Å⁻¹)"
+    assert extent.y0 >= whole.y0 and extent.y1 <= whole.y1 and extent.x0 >= whole.x0
+    assert top.yaxis.label.get_text() == "|qy| (Å⁻¹)" and top.yaxis.label.get_size() == 8  # (it fitted: as it was)
+
+
+def test_a_chinese_label_breaks_at_a_chinese_parenthesis() -> None:
+    from src.gimap.shared.figures import fit_axis_label, publication_figure, style_publication_axes
+
+    figure = publication_figure(8.5, 4.0)
+    axes = figure.subplots()
+    axes.set_ylabel("峰 1 的面积随时间的变化（q 0.022–0.058 Å⁻¹，强度 × Å⁻¹）")
+    style_publication_axes(axes)
+    fit_axis_label(axes)
+    assert axes.yaxis.label.get_text() == "峰 1 的面积随时间的变化\n（q 0.022–0.058 Å⁻¹，强度 × Å⁻¹）"

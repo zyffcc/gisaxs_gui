@@ -25,6 +25,8 @@ import numpy as np
 
 from src.gimap.shared.signed_cut import HOLE_STEPS, local_steps, mean_of_halves
 
+from .peak_ridge import FoundPeak, PeakRidge, follow_peak, strongest_peak
+
 VIEW_BOTH, VIEW_POSITIVE, VIEW_NEGATIVE, VIEW_FOLDED, VIEW_MEAN = "both", "positive", "negative", "folded", "mean"
 VIEWS = (VIEW_BOTH, VIEW_POSITIVE, VIEW_NEGATIVE, VIEW_FOLDED, VIEW_MEAN)
 """How a signed cut is stacked: as measured (both signs), the x > 0 half, the x < 0 half on |x|, every point of
@@ -215,6 +217,12 @@ class SeriesMap:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out
             early = np.nanmean(self.image[:quarter].astype(float), axis=0)
+        broad = strongest_peak(early, keep_from_ends=half)
+        if broad is not None and broad.width > 2 * half + 1:  # wider than the window: a running median follows it
+            window = self._broad_window(broad)
+            return window if peak_rows(self, track_peak(self, *window))[:quarter].any() else None
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out
             reach = 4 * half
             background = np.array([np.nanmedian(early[max(0, i - reach):i + reach + 1]) for i in range(x.size)])
         above = early - background
@@ -225,6 +233,28 @@ class SeriesMap:
         index = int(np.flatnonzero(inside)[np.argmax(above[inside])])
         window = float(x[index - half]), float(x[index + half])
         return window if peak_rows(self, track_peak(self, *window))[:quarter].any() else None
+
+    def _broad_window(self, broad: FoundPeak) -> tuple[float, float]:
+        """The window of a peak wider than the default one: about its whole path (``follow_peak``), one width beyond
+        it on either side, within the map's x."""
+        x = np.asarray(self.x, dtype=float)
+        ridge = follow_peak(self.image, x, broad)
+        window = ridge.window() if ridge is not None else None
+        if window is None:
+            points = np.arange(x.size, dtype=float)
+            window = (float(np.interp(broad.centre - broad.width, points, x)),
+                      float(np.interp(broad.centre + broad.width, points, x)))
+        return max(window[0], float(np.nanmin(x))), min(window[1], float(np.nanmax(x)))
+
+    def peak_path(self) -> Optional[PeakRidge]:
+        """The path through the frames of the strongest peak of the first quarter of the rows (``follow_peak``),
+        ``None`` without one."""
+        quarter = max(1, self.rows // 4)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out
+            early = np.nanmean(self.image[:quarter].astype(float), axis=0)
+        found = strongest_peak(early, keep_from_ends=2)
+        return None if found is None else follow_peak(self.image, self.x, found)
 
     def trace_columns(self, x_value: float, half_width: Optional[float] = None) -> tuple[np.ndarray, str]:
         """``(columns, how)``: the columns a trace over ``x_value ± half_width`` (default: one grid step) averages.

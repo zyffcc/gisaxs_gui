@@ -59,9 +59,11 @@ class MatplotlibFigureWriter:
         return write_gallery(Path(path), panels, **parts)
 
     def write_panels(self, panels, path: Path, *, x_label: str = "frame", title: str = "") -> Path:
-        """Stacked panels sharing x: ``panels`` = ``[(y_label, [(name, x, y[, error[, (low, high)]]), …][,
-        options]), …]`` (a fit trend); ``options`` ``{"min_span": f}`` keeps the y axis at least ``f`` times the values
-        wide (values without bars whose scatter is not a trend); ``{"poor": mask}`` draws the points of the frames
+        """Stacked panels sharing x: ``panels`` = ``[(y_label, [(name, x, y[, error[, (low, high)[, weak]]]), …][,
+        options]), …]`` (a fit trend); ``weak`` marks the points of a peak that does not stand out (area < 3 σ): drawn
+        hollow, without a bar, not joined, named in the legend; ``options`` ``{"min_span": f}`` keeps the y axis at
+        least ``f`` times the values wide (values without bars whose scatter is not a trend); ``{"poor": mask}`` draws
+        the points of the frames
         ``mask`` marks (fits that are not measurements) hollow and not joined to the others, named in the legend;
         ``{"unjoined": True}`` draws points without lines (values of different models from frame to frame).
         ``error`` is one σ per point, or two rows (below, above) for an interval that is not symmetric.
@@ -84,6 +86,7 @@ class MatplotlibFigureWriter:
         figure = publication_figure(COLUMN_WIDTH_CM, COLUMN_WIDTH_CM * (0.3 + 0.32 * len(drawn)))
         axes_list = figure.subplots(len(drawn), 1, sharex=True, squeeze=False)[:, 0]
         for axes, (y_label, curves), option in zip(axes_list, drawn, options):
+            hollow = False  # (points that are no measurement: the legend says what they are, one curve or not)
             for index, (name, x, y, *rest) in enumerate(curves):
                 x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
                 error = np.asarray(rest[0], dtype=float) if rest and rest[0] is not None else None
@@ -93,7 +96,13 @@ class MatplotlibFigureWriter:
                     shown = poor & np.isfinite(y)
                     axes.plot(x[shown], y[shown], ls="none", marker="o", markersize=3.2, mfc="white", mec=color,
                               mew=0.8, label=f"{name}: poor fit, not a measurement" if shown.any() else None)
-                    y = np.where(poor, np.nan, y)
+                    y, hollow = np.where(poor, np.nan, y), hollow or bool(shown.any())
+                weak = np.asarray(rest[2], dtype=bool) if len(rest) > 2 and rest[2] is not None else None
+                if weak is not None and weak.shape == x.shape and (weak & np.isfinite(y)).any():
+                    shown = weak & np.isfinite(y)
+                    axes.plot(x[shown], y[shown], ls="none", marker="o", markersize=2.6, mfc="white", mec=color,
+                              mew=0.6, label=f"{name}: not significant (area < 3σ)")
+                    y, hollow = np.where(weak, np.nan, y), True
                 if len(rest) > 1 and rest[1] is not None:
                     low, high = (np.asarray(part, dtype=float) for part in rest[1])
                     shown = np.isfinite(low) & np.isfinite(high)
@@ -123,7 +132,7 @@ class MatplotlibFigureWriter:
             low, high = axes.get_ylim()
             if 1e-3 <= max(abs(low), abs(high)) < 1e5:  # beyond these a power of ten on the axis is the clearer way
                 axes.yaxis.set_major_formatter(formatter)
-            if len(curves) > 1:
+            if len(curves) > 1 or hollow:
                 axes.legend(fontsize=6, frameon=False)
         frames = not x_label or x_label.lower().startswith("frame")  # (a time or a logged value: round steps)
         axes_list[-1].xaxis.set_major_locator(MaxNLocator(integer=frames, steps=[1, 2, 2.5, 5, 10]))

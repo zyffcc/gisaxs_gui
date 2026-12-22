@@ -59,6 +59,34 @@ class TrendValues:
     """For a change: the row of d₀ (−1: none)."""
     d0: float = math.nan
     d0_error: float = math.nan
+    weak: Optional[np.ndarray] = None
+    """Per row, the peak does not stand out (area < ``STANDS_OUT`` × its error): no bar, no reference, not fitted."""
+
+
+STANDS_OUT = 3.0
+"""A fitted peak stands out in a frame when its area is at least this many times its error (as the notes say)."""
+
+
+def weak_rows(rows: Sequence[Optional[dict]], key: str) -> Optional[np.ndarray]:
+    """Per row, whether the peak ``key`` belongs to (``<peak> q (1/A)``, ``<peak> d (A)``, its change …) does not
+    stand out: area < ``STANDS_OUT`` × its error; ``None`` when the rows give no area of that peak."""
+    column = str(key).removeprefix(CHANGE_KEY)
+    names = {name.removesuffix(" area err") for row in rows if row for name in row if name.endswith(" area err")}
+    found = sorted((name for name in names if column.startswith(name + " ")), key=len)
+    if not found:
+        return None
+    area, error = _column(rows, f"{found[-1]} area"), _column(rows, f"{found[-1]} area err")
+    with np.errstate(invalid="ignore"):
+        return np.isfinite(area) & np.isfinite(error) & (area < STANDS_OUT * error)
+
+
+def stands_out_in(row: Optional[dict]) -> Optional[bool]:
+    """Whether some fitted peak of one frame's row stands out (area ≥ ``STANDS_OUT`` × its error); ``None`` when
+    the row gives no area with an error."""
+    known = [(_number(row, name.removesuffix(" err")), _number(row, name)) for name in (row or {})
+             if name.endswith(" area err")]
+    known = [(area, error) for area, error in known if math.isfinite(area) and math.isfinite(error)]
+    return any(area >= STANDS_OUT * error for area, error in known) if known else None
 
 
 def _number(row: Optional[dict], column: str) -> float:
@@ -92,15 +120,17 @@ def spacing_errors(rows: Sequence[Optional[dict]], column: str) -> Optional[np.n
 
 def trend_values(rows: Sequence[Optional[dict]], key: str) -> TrendValues:
     """The values of ``key`` in ``rows`` (``None``: a frame not fitted) and their 1σ errors."""
+    weak = weak_rows(rows, key)
     if is_change(key):
         column = str(key).removeprefix(CHANGE_KEY)
-        change = spacing_change(_column(rows, column), spacing_errors(rows, column))
-        return TrendValues(change.percent, change.error, "", change.reference, change.d0, change.d0_error)
+        change = spacing_change(_column(rows, column), spacing_errors(rows, column),
+                                None if weak is None else ~weak)
+        return TrendValues(change.percent, change.error, "", change.reference, change.d0, change.d0_error, weak)
     values = _column(rows, key)
     if str(key).endswith(SPACING_SUFFIX):
-        return TrendValues(values, spacing_errors(rows, key))
+        return TrendValues(values, spacing_errors(rows, key), weak=weak)
     name = error_column(rows, key)
-    return TrendValues(values, _column(rows, name) if name else None, name)
+    return TrendValues(values, _column(rows, name) if name else None, name, weak=weak)
 
 
 TEMPERATURE_UNITS = {"k", "°c", "c", "degc", "deg c", "celsius", "kelvin", "°k"}
@@ -108,15 +138,18 @@ TEMPERATURE_UNITS = {"k", "°c", "c", "degc", "deg c", "celsius", "kelvin", "°k
 
 
 def fit_values(rows: Sequence[Optional[dict]], key: str) -> TrendValues:
-    """The values to fit for ``key``: as drawn, except a change, whose errors are each row's own σ_d / d₀ (in %),
-    the reference row's too (``trend_values`` gives it 0 ± 0 and the others d₀'s error as well)."""
+    """The values to fit for ``key``: as drawn, without the rows whose peak does not stand out (``weak``), except a
+    change, whose errors are each row's own σ_d / d₀ (in %), the reference row's too (``trend_values`` gives it
+    0 ± 0 and the others d₀'s error as well)."""
     found = trend_values(rows, key)
+    values = found.values if found.weak is None else np.where(found.weak, math.nan, found.values)
     if not is_change(key) or found.reference < 0:
-        return found
+        return TrendValues(values, found.errors, found.error_column, found.reference, found.d0, found.d0_error,
+                           found.weak)
     column = str(key).removeprefix(CHANGE_KEY)
     own = spacing_errors(rows, column)
     errors = None if own is None else 100.0 * own / found.d0
-    return TrendValues(found.values, errors, "", found.reference, found.d0, found.d0_error)
+    return TrendValues(values, errors, "", found.reference, found.d0, found.d0_error, found.weak)
 
 
 def fit_parameter_trend(rows: Sequence[Optional[dict]], key: str, x, model: str, *, x_from: float, x_to: float,
@@ -149,7 +182,7 @@ def thermal_expansion(fit: TrendFit, values: TrendValues) -> tuple[float, float]
     return slope, math.hypot(error, slope * relative)
 
 
-__all__ = ["CHANGE_KEY", "TEMPERATURE_UNITS", "TrendValues", "change_key", "fit_parameter_trend", "fit_values",
-           "is_temperature", "is_time", "TIME_UNITS",
+__all__ = ["CHANGE_KEY", "STANDS_OUT", "TEMPERATURE_UNITS", "TrendValues", "stands_out_in", "weak_rows", "change_key",
+           "fit_parameter_trend", "fit_values", "is_temperature", "is_time", "TIME_UNITS",
            "thermal_expansion", "error_column", "is_change", "peak_name", "spacing_errors",
            "trend_keys", "trend_values"]

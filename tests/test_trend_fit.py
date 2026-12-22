@@ -250,5 +250,35 @@ def test_a_trace_names_its_peak_by_where_it_is_and_an_area_has_its_unit():
         assert peak_words(located(parameter_label("peak 2 area"), rows)) == "峰 2 (q ≈ 0.901 Å⁻¹) 面积 (强度 × Å⁻¹)"
         assert peak_words(parameter_label("peak 2 q (1/A)")) == "峰 2 q (Å⁻¹)"
         assert parameter_label("f sys low") == "Hermans f（换用其他设置时的最低值）" and peak_words("chi2") == "chi2"
+        moving = [{"peak 1 q (1/A)": 0.06 - 0.04 * k / 99} for k in range(100)]
+        assert peak_words(located(parameter_label("peak 1 d (A)"), moving)) == "峰 1 (q 0.022–0.058 Å⁻¹) d (Å)"
     finally:
         apply_language(before)
+
+
+def test_a_moving_peak_is_named_by_the_span_of_its_centres_and_d_is_in_angstrom():
+    """A peak whose centres move by more than a tenth (a correlation peak of a growing film) is not named by one q in
+    the middle of its path; d is labelled in Å, not in the ASCII A of the table's key."""
+    from src.gimap.features.analyze.presentation.bindings.series_fit_results import located, parameter_label
+
+    moving = [{"peak 1 q (1/A)": 0.06 - 0.04 * k / 99} for k in range(100)]
+    assert located(parameter_label("peak 1 d (A)"), moving) == "peak 1 (q 0.022–0.058 Å⁻¹) d (Å)"
+    still = [{"peak 1 q (1/A)": 0.04 + 0.001 * (k % 3)} for k in range(100)]
+    assert located(parameter_label("peak 1 d (A)"), still) == "peak 1 (q ≈ 0.041 Å⁻¹) d (Å)"
+
+
+def test_noise_fits_do_not_make_a_still_peak_a_moving_one():
+    from src.gimap.features.analyze.presentation.bindings.series_fit_results import located, parameter_label
+
+    rows = [{"peak 1 q (1/A)": 0.050, "peak 1 area": 9.0, "peak 1 area err": 1.0} for _ in range(90)]
+    rows += [{"peak 1 q (1/A)": 0.025, "peak 1 area": 0.3, "peak 1 area err": 0.4} for _ in range(10)]  # (weak)
+    assert located(parameter_label("peak 1 d (A)"), rows) == "peak 1 (q ≈ 0.05 Å⁻¹) d (Å)"
+
+
+def test_a_peak_weak_in_every_frame_keeps_its_place_in_its_name():
+    from src.gimap.features.analyze.presentation.bindings.series_fit_results import located
+
+    nan = float("nan")
+    rows = [{"peak 1 q (1/A)": 0.05, "peak 1 area": 0.01, "peak 1 area err": 0.02},
+            {"peak 1 q (1/A)": nan, "peak 1 area": nan, "peak 1 area err": nan}]
+    assert located("peak 1 area", rows) == "peak 1 (q ≈ 0.05 Å⁻¹) area"

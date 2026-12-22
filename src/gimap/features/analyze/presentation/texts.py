@@ -284,8 +284,23 @@ def detector_text(analysis) -> Optional[str]:
     return str(profile.name) if profile is not None and getattr(profile, "name", None) else None
 
 
+def note_text(note: str) -> str:
+    """A fit table's note (English parts joined by "; ", a peak's prefixed ``peak 2:``) in the interface language."""
+    whole = message_text(str(note or ""))
+    if whole != str(note or ""):  # (a note translated as one sentence)
+        return whole
+    parts = []
+    for part in str(note or "").split("; "):
+        found = re.fullmatch(r"peak (\d+): (.*)", part.strip(), re.S)
+        words = message_text((found.group(2) if found else part).replace(" x its error", " × its error"))
+        parts.append(trf(PEAK_NOTE, peak=trf("peak {n}", n=found.group(1)), note=words) if found else words)
+    return "; ".join(part for part in parts if part)
+
+
+PEAK_NOTE = "{peak}: {note}"
+
 __all__ = [
     "BACKGROUND_MISSING", "EMPTY_CUT", "EMPTY_SECTOR", "MASK_FILE_MISSING", "MASK_SHAPE", "NO_PROFILE", "PROFILE_ADDED",
     "PROFILE_MISSING", "PROFILE_SHAPE", "READ_ERRORS", "REGION_CHI_EMPTY", "REGION_Q_EMPTY", "TEMPLATES", "curve_title",
-    "detector_text", "flat_detector_summary", "left_unfinished", "mask_text", "message_text",
+    "detector_text", "flat_detector_summary", "left_unfinished", "mask_text", "message_text", "note_text", "PEAK_NOTE",
 ]

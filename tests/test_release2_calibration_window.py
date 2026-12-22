@@ -312,9 +312,12 @@ def test_a_centre_typed_in_the_window_lands_on_that_pixel_in_analyze(window, yes
         # The centre of the pixel in row 300, column 200, as Analyze counts pixels.
         dialog.manual_x.setValue(column + 0.5)
         dialog.manual_y.setValue(row + 0.5)
-        _settle(app, 0.2)  # the overlay follows the fields
-        vertical, horizontal = dialog.axes.lines
-        assert vertical.get_xdata()[0] == column + 0.5 and horizontal.get_ydata()[0] == row + 0.5
+        def followed() -> bool:  # the overlay follows the fields (a slow runner takes longer than 0.2 s)
+            lines = dialog.axes.lines
+            return (len(lines) == 2 and lines[0].get_xdata()[0] == column + 0.5
+                    and lines[1].get_ydata()[0] == row + 0.5)
+
+        _wait(app, followed, 10.0)
 
         profile = _apply(dialog)
         geometry = profile.geometry

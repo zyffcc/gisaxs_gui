@@ -378,7 +378,8 @@ def test_the_fit_trend_is_drawn_against_the_frame_with_errors_and_without_empty_
                    "B note": "no significant peak"}, number)
     panels = _trend_panels(table, "peaks")
     assert [label for label, _curves in panels] == ["q (Å⁻¹)", "FWHM (Å⁻¹)", "area (I·Å⁻¹)"]
-    (name, x, y, error), = panels[0][1]  # the peak that was never found is no series
+    (name, x, y, error, _band, weak), = panels[0][1]  # the peak that was never found is no series
+    assert weak.shape == np.shape(y)  # (per frame: the peak stands out or not)
     assert name == "A" and x.tolist() == [1.0, 3.0, 5.0] and error.tolist() == [2e-6] * 3
     written = table.write(CsvCurveWriter(), tmp_path / "fits.csv").read_text(encoding="utf-8").splitlines()
     header = next(line for line in written if not line.startswith("#")).split(",")
@@ -405,7 +406,7 @@ def test_the_fit_trend_is_drawn_against_the_frame_with_errors_and_without_empty_
                     "peak 2 area err": 0.1}, number)
     setup = WindowSetup((0.3, 1.1), (0.452, 0.997), labels=("PbI2 001", "MAPbI3 110/002"))
     shown = dict(_trend_panels(window, "window", setup))
-    shift = {name: values for name, _x, values, _error in shown["Δd/d₀ (%)"]}
+    shift = {name: values for name, _x, values, _error, *_ in shown["Δd/d₀ (%)"]}
     assert set(shift) == {"PbI2 001", "MAPbI3 110/002"} and shift["MAPbI3 110/002"][0] == 0.0
     assert shift["MAPbI3 110/002"][2] == pytest.approx(100 * (0.9972 / 0.9956 - 1))
     assert [name for name, *_ in shown["area (I·Å⁻¹)"]] == ["PbI2 001", "MAPbI3 110/002"]

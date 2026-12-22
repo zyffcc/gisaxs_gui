@@ -1085,8 +1085,8 @@ def window_row(label: str, setup: WindowSetup, result: Optional[WindowResult], r
         notes.append(no_peak_note(fit))
     for number in range(1, len(setup.seeds) + 1):
         peak = rows[number - 1] if number <= len(rows) else None
-        values = (("q (1/A)", "q"), ("q err", "q_err"), ("d (A)", "d"), ("FWHM (1/A)", "fwhm"), ("FWHM err", "fwhm_err"),
-                  ("area", "area"), ("area err", "area_err"), ("L (nm)", "size_nm"))
+        values = (("q (1/A)", "q"), ("q err", "q_err"), ("d (A)", "d"), ("d err", "d_err"), ("FWHM (1/A)", "fwhm"),
+                  ("FWHM err", "fwhm_err"), ("area", "area"), ("area err", "area_err"), ("L (nm)", "size_nm"))
         for column, field_name in values:
             value = None if peak is None else getattr(peak, field_name)
             row[f"peak {number} {column}"] = nan if value is None else float(value)

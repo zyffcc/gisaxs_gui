@@ -70,8 +70,9 @@ from ..source_texts import warning_texts
 ANGLE_FIRST = ("αi is not known: Batch Export would compute every frame at 0°, so q_z and the Yoneda band would be "
                "wrong. Enter αi from your notes in the field above the image and press Enter: Batch Export opens then.")
 """Said, and the αi field given the focus, instead of opening Batch Export while the frame on screen is a 0° preview."""
-from ..texts import curve_title, message_text
+from ..texts import curve_title, message_text, note_text
 from ..peak_window_dialog import XC_NONE
+from ...application.export_record import frame_name
 from ...application.peak_window import no_peak_note
 from ...application.peak_window_texture import sector_line
 from ..batch_orientation_texts import batch_orientation_setup, orientation_setup_text, orientation_summary
@@ -109,14 +110,20 @@ class BatchExportMixin(SettingsImportMixin):
         return tuple(selected)
 
     def batch_export_dialog(self, *, for_fitting: bool = False, then: Optional[Callable[[Path], None]] = None,
-                            resume=None, frames: Optional[tuple[int, int]] = None, fit: Optional[str] = None) -> None:
+                            resume=None, frames: Optional[tuple[int, int]] = None, fit: Optional[str] = None,
+                            as_map: bool = False) -> None:
         """The Batch Export dialog, and the batch it starts; ``frames``: only the frames ``first``–``last`` of the
-        list (0: to the last), as a Series map takes them; ``fit``: the fit chosen in it (Series ▸ Orientation…)."""
-        if frames is None:
-            self._batch_export_dialog(for_fitting=for_fitting, then=then, resume=resume, frames=None, fit=fit)
-            return
-        with self.view_model.only_frames(int(frames[0]), int(frames[1]) or None):  # (counted, said and run so)
-            self._batch_export_dialog(for_fitting=for_fitting, then=then, resume=resume, frames=frames, fit=fit)
+        list (0: to the last), as a Series map takes them; ``fit``: the fit chosen in it (Series ▸ Orientation…);
+        ``as_map``: started from the Series map, so cut as the map was (``cut_of_map``)."""
+        built = getattr(getattr(self, "_series_map", None), "built_with", None) if as_map else None
+        with self.view_model.cut_of_map(built):
+            if frames is None:
+                self._batch_export_dialog(for_fitting=for_fitting, then=then, resume=resume, frames=None, fit=fit,
+                                          as_map=as_map)
+                return
+            with self.view_model.only_frames(int(frames[0]), int(frames[1]) or None):  # (counted, said and run so)
+                self._batch_export_dialog(for_fitting=for_fitting, then=then, resume=resume, frames=frames, fit=fit,
+                                          as_map=as_map)
 
     def orientation_batch_dialog(self, frames: Optional[tuple[int, int]] = None) -> None:
         """Batch Export with Fitting ▸ Orientation of the I(χ) ring chosen (Series ▸ Orientation…), or, when the
@@ -126,14 +133,14 @@ class BatchExportMixin(SettingsImportMixin):
             self._status(tr(ORIENTATION_FIRST), "warning")
             show_toast(self, tr(ORIENTATION_FIRST), level="warning")
             return
-        self.batch_export_dialog(frames=frames, fit=FIT_ORIENTATION)
+        self.batch_export_dialog(frames=frames, fit=FIT_ORIENTATION, as_map=True)
 
     def window_batch_dialog(self, setup, frames: Optional[tuple[int, int]] = None) -> None:
         """Batch Export with Fitting ▸ Peaks in a window chosen and ``setup`` (a ``WindowSetup``: Series ▸ Fit Peak…)
         as its window."""
         earlier, started = self.view_model.peak_window_setup, getattr(self, "_batch_run", None)
         self.view_model.peak_window_setup = setup
-        self.batch_export_dialog(frames=frames, fit=FIT_WINDOW)
+        self.batch_export_dialog(frames=frames, fit=FIT_WINDOW, as_map=True)
         if getattr(self, "_batch_run", None) is started:  # (cancelled: a window set up before stays)
             self.view_model.peak_window_setup = earlier
 
@@ -151,7 +158,7 @@ class BatchExportMixin(SettingsImportMixin):
             return found, peaks
         return check
 
-    def _batch_export_dialog(self, *, for_fitting: bool, then, resume, frames, fit=None) -> None:
+    def _batch_export_dialog(self, *, for_fitting: bool, then, resume, frames, fit=None, as_map: bool = False) -> None:
         model = self.view_model
         notes = self._batch_own_sum()  # before the frames are counted: the automatic analysis' sum is not the person's
         requests = model.batch_requests()
@@ -237,7 +244,8 @@ class BatchExportMixin(SettingsImportMixin):
             self._batch_dialog = None
         if dialog.resume_options is not None:
             QTimer.singleShot(0, lambda: self.batch_export_dialog(for_fitting=for_fitting, then=then,
-                                                                  resume=dialog.resume_options, frames=frames))
+                                                                  resume=dialog.resume_options, frames=frames,
+                                                                  as_map=as_map))
             return
         if not accepted:
             if set_pin is not None and pinned is not None and bool(model.pin_series_cuts) != bool(pinned):
@@ -653,10 +661,16 @@ class BatchExportMixin(SettingsImportMixin):
         """Fit the frame on screen with the dialog's fit choices; ``show(text, level)`` gets the outcome."""
         analysis = self.view_model.state.analysis
         show(tr("Fitting the frame on screen …"), "info")
+        named = trf(TRIED_ON, frame=frame_name(analysis)) if analysis is not None else ""
+
+        def done(result) -> None:
+            text, level = fit_summary(result, choices)
+            show("\n".join(part for part in (text, named) if part), level)  # (the answer first, then its frame)
+
         self.tasks.submit(
             "batch-try-fit",
             lambda: self.view_model.try_fit(analysis, choices),
-            on_done=lambda result: show(*fit_summary(result, choices)),
+            on_done=done,
             on_error=lambda message, _details: show(try_failed_text(message), "warning"),
         )
 
@@ -667,6 +681,7 @@ WINDOW_SETUP_ONE = "{curve}, q = {low} to {high} Å⁻¹, 1 peak, {halo}"
 WINDOW_FOOTPRINT = "the footprint removed at each frame's αi"
 WINDOW_NOT_FITTED = "Not fitted — {why}"
 WINDOW_PEAK = "Peak {number}: q = {q} Å⁻¹ (d = {d} Å), FWHM {w} Å⁻¹, area {a}"
+TRIED_ON = "Frame on screen: {frame}"
 
 
 def window_setup_text(setup) -> str:
@@ -696,9 +711,12 @@ def _window_summary(result) -> tuple[str, str]:
             level = "warning"
             lines.append(trf(XC_NONE, reason="; ".join(message_text(part) for part in fit.crystallinity_note.split("; "))))
     for row in result.rows:
-        lines.append(trf(WINDOW_PEAK, number=row.number, q=format_number(row.q, row.q_err),
-                         d=format_number(row.d, row.d_err), w=format_number(row.fwhm, row.fwhm_err),
-                         a=format_number(row.area, row.area_err)))
+        line = trf(WINDOW_PEAK, number=row.number, q=format_number(row.q, row.q_err),
+                   d=format_number(row.d, row.d_err), w=format_number(row.fwhm, row.fwhm_err),
+                   a=format_number(row.area, row.area_err))
+        if row.note:  # (not significant, at the edge of its range …: as the batch's note column says)
+            line, level = f"{line} — {note_text(row.note)}", "warning"
+        lines.append(line)
     lines.append("χ²ᵣ " + format_number(fit.chi2_red))
     return "\n".join(lines), level
 

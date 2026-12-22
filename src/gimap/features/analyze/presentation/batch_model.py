@@ -73,6 +73,7 @@ from ..application import (
     written_kinds,
 )
 from ..application.batch_report import SHARES_PANEL
+from ..application.fit_trend import STANDS_OUT
 from ..application.batch_orientation import (
     NO_RING,
     frame_orientation,
@@ -139,22 +140,38 @@ def _named(curves: list, setup) -> list:
 
 
 def _shift_trend(curves: list) -> list:
-    """(d − d₀)/d₀ in % of each peak from its first fitted frame (and its error, that of the frame alone: d₀ is
-    common to all, so frame-to-frame changes are not widened by it): peaks far apart in q share one axis on which
-    their shifts show. A peak that appears later starts from the frame it first appears in."""
+    """(d − d₀)/d₀ in % of each peak from its first fitted frame in which it stands out (and its error, that of the
+    frame alone: d₀ is common to all, so frame-to-frame changes are not widened by it): peaks far apart in q share one
+    axis on which their shifts show. A peak that appears later starts from the frame it first appears in."""
     shifted = []
-    for name, x, q, error, *_ in curves:
+    for name, x, q, error, *rest in curves:
         q = np.asarray(q, dtype=float)
+        weak = rest[1] if len(rest) > 1 and rest[1] is not None else np.zeros(q.shape, dtype=bool)
         valid = np.isfinite(q) & (q > 0)
-        finite = np.flatnonzero(valid)
+        finite = np.flatnonzero(valid & ~weak) if (valid & ~weak).any() else np.flatnonzero(valid)
         if not finite.size:
             continue
         q0 = q[finite[0]]
         safe = np.where(valid, q, np.nan)
         change = 100.0 * (q0 / safe - 1.0)  # d/d₀ − 1 = q₀/q − 1
         bars = None if error is None else 100.0 * q0 * np.asarray(error, dtype=float) / safe ** 2
-        shifted.append((name, x, change, bars))
+        shifted.append((name, x, change, bars, None, weak))
     return shifted
+
+
+def _weak(table: FitTable, curves: list) -> list:
+    """``curves`` (``FitTable.trend``) with, per frame, whether the peak does not stand out (area < 3 × its error,
+    as the note says): drawn hollow and without its bar, so a collapsed fit's error does not set the axis."""
+    columns = table.columns()
+    marked = []
+    for name, x, values, error, *_ in curves:
+        weak = np.zeros(np.shape(values), dtype=bool)
+        if f"{name} area" in columns and f"{name} area err" in columns:
+            area, area_err = table._values(f"{name} area"), table._values(f"{name} area err")
+            with np.errstate(invalid="ignore"):
+                weak = np.isfinite(area) & np.isfinite(area_err) & (area < STANDS_OUT * area_err)
+        marked.append((name, x, values, error, None, weak))
+    return marked
 
 
 SHIFT_PANEL = "Δd/d₀ (%)"  # (d₀: the peak's first frame fitted, as the README says)
@@ -181,9 +198,9 @@ def _trend_panels(table: FitTable, kind: str, setup=None) -> list:
         return numbers_panels(table)
     if kind in (FIT_PEAKS, FIT_WINDOW):  # with the errors of the fit as bars
         panels = [("Xc", _xc_trend(table))] if kind == FIT_WINDOW else []
-        positions = _named(table.trend(" q (1/A)", " q err"), setup if kind == FIT_WINDOW else None)
+        positions = _named(_weak(table, table.trend(" q (1/A)", " q err")), setup if kind == FIT_WINDOW else None)
         panels.append((SHIFT_PANEL, _shift_trend(positions)) if len(positions) > 1 else ("q (Å⁻¹)", positions))
-        panels += [(label, _named(table.trend(suffix, error), setup if kind == FIT_WINDOW else None))
+        panels += [(label, _named(_weak(table, table.trend(suffix, error)), setup if kind == FIT_WINDOW else None))
                    for label, suffix, error in (("FWHM (Å⁻¹)", " FWHM (1/A)", " FWHM err"),
                                                 (AREA_PANEL, " area", " area err"))]
         return [panel for panel in panels if panel[1]]

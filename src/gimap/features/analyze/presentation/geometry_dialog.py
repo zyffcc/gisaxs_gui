@@ -340,7 +340,8 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
         )
 
     def source_text(self) -> str:
-        """The profile's source for a save: entered by hand, and where the wavelength came from."""
+        """The profile's source for a save: entered by hand, and where the wavelength came from; the distance and the
+        beam centre by name when one of them is the file header's or a placeholder (not measured)."""
         source, name = self._wavelength_source
         origin = {SOURCE_HEADER: "file header", SOURCE_PONI: name or ".poni", SOURCE_PROFILE: f"profile {name}",
                   SOURCE_USER: "entered by hand"}.get(source, "entered by hand")
@@ -348,7 +349,14 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
 
         warning = " · " + UNVERIFIED_RINGS if self.unverified_rings else ""
         known = self.known_peak_record()
-        return f"entered by hand · wavelength: {origin}" + (f" · {known}" if known else "") + warning
+        said = {HEADER: "file header", PLACEHOLDER: "placeholder, not measured"}
+        fields = [(label, said.get(self._geometry_sources.get(field))) for field, label in
+                  (("distance", "distance"), ("centre", "beam centre"))]
+        if any(found for _label, found in fields):  # (not all typed: each says where it came from)
+            first = " · ".join(f"{label}: {found or 'entered by hand'}" for label, found in fields)
+        else:
+            first = "entered by hand"
+        return f"{first} · wavelength: {origin}" + (f" · {known}" if known else "") + warning
 
 
 __all__ = ["GeometryDialog", "PROFILE_CALIBRATED", "PROFILE_CALIBRATED_UNDATED", "PROFILE_FROM", "SOURCE_HEADER",

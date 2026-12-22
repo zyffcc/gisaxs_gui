@@ -14,7 +14,9 @@ from typing import Optional, Sequence
 
 import numpy as np
 
-from src.gimap.shared.figures import COLUMN_WIDTH_CM, break_at_gaps, publication_figure, save_figure, style_publication_axes
+from src.gimap.shared.figures import (
+    COLUMN_WIDTH_CM, break_at_gaps, fit_axis_label, publication_figure, save_figure, style_publication_axes,
+)
 
 GAP_STEPS = 2.0
 """A step of the run more than this many usual steps is a gap of the map (blank)."""
@@ -100,6 +102,8 @@ def write_map_and_trace(
     top.set_xlim(edges[0], edges[-1])
     if title:
         figure.suptitle(title, fontsize=8)
+    for axes in (top, bottom):
+        fit_axis_label(axes)  # (the trace's label names its window too: within its short panel)
     return save_figure(figure, path)
 
 
